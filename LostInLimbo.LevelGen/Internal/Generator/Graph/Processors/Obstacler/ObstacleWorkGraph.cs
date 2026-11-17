@@ -70,7 +70,7 @@ internal sealed class ObstacleWorkGraph
   /// <summary>Work index of <see cref="LilEdge.To"/> per edge.</summary>
   private readonly int[] _edgeTo;
   /// <summary>Incident edge indices per node, ascending.</summary>
-  private readonly List<int>[] _incident;
+  private readonly int[][] _incident;
 
   #endregion
 
@@ -118,13 +118,17 @@ internal sealed class ObstacleWorkGraph
     _edgeFrom = [.. edgeFrom];
     _edgeTo = [.. edgeTo];
 
-    _incident = new List<int>[_nodes.Length];
-    for (var node = 0; node < _nodes.Length; node++) _incident[node] = [];
+    var incident = new List<int>[_nodes.Length];
+    for (var node = 0; node < _nodes.Length; node++) incident[node] = [];
     for (var edge = 0; edge < _edges.Length; edge++)
     {
-      _incident[_edgeFrom[edge]].Add(edge);
-      _incident[_edgeTo[edge]].Add(edge);
+      incident[_edgeFrom[edge]].Add(edge);
+      incident[_edgeTo[edge]].Add(edge);
     }
+
+    // Arrays, so IncidentEdges can hand out allocation-free spans.
+    _incident = new int[_nodes.Length][];
+    for (var node = 0; node < _nodes.Length; node++) _incident[node] = [.. incident[node]];
 
     StartNode = FindSingleNodeWithPoi(EnPoiType.Start);
     ExitNode = FindSingleNodeWithPoi(EnPoiType.Exit);
@@ -195,8 +199,11 @@ internal sealed class ObstacleWorkGraph
 
   /// <summary>Gets the passages touching a node.</summary>
   /// <param name="node">Work index of the node.</param>
-  /// <returns>Work indices of the passages, ascending; parallel passages listed separately.</returns>
-  public IReadOnlyList<int> IncidentEdges(int node) => _incident[node];
+  /// <returns>
+  /// Work indices of the passages, ascending; parallel passages listed separately. A read-only
+  /// span, so enumerating it in hot flood loops allocates nothing (unlike a boxed list enumerator).
+  /// </returns>
+  public ReadOnlySpan<int> IncidentEdges(int node) => _incident[node];
 
   /// <summary>
   /// Checks whether a node is a dead end: all its ordinary (non-secret) passages lead to at

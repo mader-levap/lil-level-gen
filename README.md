@@ -112,7 +112,7 @@ It will generate report `coverage.cobertura.xml` in directory `LostInLimbo.Level
 
 ### Seed sweep (mass generation)
 
-`LostInLimbo.LevelGen.SeedSweep` is a console harness, not part of `dotnet test`. It generates many levels up to the graph phase through the public API and checks each graph against its props and config. It reports hard errors, such as broken structure, impossible POIs, unreachable nodes, validator failures and non-deterministic reruns. It also reports suspicious results, such as obstacles that only lock secret passages, keys lying next to their door in the start node, and connectivity shortfalls.
+`LostInLimbo.LevelGen.SeedSweep` is a console harness, not part of `dotnet test`. It generates many levels through the whole pipeline via the public API and checks each graph against its props and config. It reports hard errors, such as broken structure, impossible POIs, unreachable nodes, validator failures and non-deterministic reruns. It also reports suspicious results, such as obstacles that only lock secret passages, keys lying next to their door in the start node, and connectivity shortfalls.
 
 Run in terminal (Release is much faster):
 
@@ -149,21 +149,36 @@ Timing in the report is generation time measured by the library (`GenerationStat
 
 ### Profiling
 
-Usually, we will profile SeedSweep runs. You will need `dotnet-trace` and `speedscope`:
+Usually, we will profile SeedSweep runs. You will need `dotnet-trace`, `speedscope` and `dotnet-counters`:
 ```shell
 dotnet tool install -g dotnet-trace
 npm install -g speedscope
+dotnet tool install -g dotnet-counters
 ```
+
+#### CPU
 
 Usage:
 ```shell
 dotnet build LostInLimbo.LevelGen.SeedSweep -c Release
-dotnet-trace collect --format Speedscope -o LostInLimbo.LevelGen.SeedSweep/TestResults/Profiling/sweep.nettrace -- dotnet LostInLimbo.LevelGen.SeedSweep/bin/Release/net8.0/LostInLimbo.LevelGen.SeedSweep.dll --runs 2000 --parallel 1 --warmup 0 --determinism-every 0
+dotnet-trace collect --format Speedscope -o LostInLimbo.LevelGen.SeedSweep/TestResults/Profiling/sweep.nettrace -- dotnet LostInLimbo.LevelGen.SeedSweep/bin/Release/net8.0/LostInLimbo.LevelGen.SeedSweep.dll --runs 20000 --parallel 1 --warmup 0 --determinism-every 0
 ```
+This will generate files `sweep.nettrace` and `sweep.speedscope.json`.
 
 Viewing results (will open browser window):
 ```shell
 speedscope LostInLimbo.LevelGen.SeedSweep/TestResults/sweep.speedscope.json
 ```
+#### Memory
 
+Simple measuerement:
+```shell
+dotnet-counters collect --format csv -o LostInLimbo.LevelGen.SeedSweep/TestResults/counters.csv -- dotnet LostInLimbo.LevelGen.SeedSweep/bin/Release/net8.0/LostInLimbo.LevelGen.SeedSweep.dll --runs 20000 --parallel 1 --warmup 0 --determinism-every 0
+```
+This will generate `counters.csv` file for analysis.
 
+Advanced measurement:
+```shell
+dotnet-trace collect --profile gc-verbose -o LostInLimbo.LevelGen.SeedSweep/TestResults/alloc.nettrace -- dotnet LostInLimbo.LevelGen.SeedSweep/bin/Release/net8.0/LostInLimbo.LevelGen.SeedSweep.dll --runs 20000 --parallel 1 --warmup 0 --determinism-every 0
+```
+This will generate `alloc.nettrace` file. Needs PerfView to view results, but AI is more practical. You need to let AI download libraries to parse that binary file for analysis.

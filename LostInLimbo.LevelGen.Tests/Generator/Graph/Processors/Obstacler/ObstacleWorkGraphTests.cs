@@ -70,7 +70,7 @@ public sealed class ObstacleWorkGraphTests
       // Assert: Only the real passage is part of the view.
       Assert.Equal(1, work.EdgeCount);
       Assert.Equal(GraphTestCreate.Id(FirstEdgeId + 1), work.GetEdge(0).Id);
-      Assert.Equal([0], work.IncidentEdges(0));
+      Assert.Equal([0], work.IncidentEdges(0).ToArray());
     }
 
     [Fact]
@@ -102,10 +102,37 @@ public sealed class ObstacleWorkGraphTests
       var work = CreateWorkGraph(3, new Passage(1, 2), new Passage(2, 1), new Passage(2, 3));
 
       // Assert: Parallels stay separate edges; the far end is found from either side.
-      Assert.Equal([0, 1], work.IncidentEdges(0));
-      Assert.Equal([0, 1, 2], work.IncidentEdges(1));
+      Assert.Equal([0, 1], work.IncidentEdges(0).ToArray());
+      Assert.Equal([0, 1, 2], work.IncidentEdges(1).ToArray());
       Assert.Equal(1, work.OtherEnd(1, 0));
       Assert.Equal(0, work.OtherEnd(1, 1));
+    }
+
+    [Fact]
+    public void IncidentEdges_WhenEnumerated_DoesNotAllocate()
+    {
+      // Arrange: Small graph; one warm-up pass so JIT work is not measured.
+      var work = CreateWorkGraph(3, new Passage(1, 2), new Passage(2, 1), new Passage(2, 3));
+      SumIncidentEdges(work);
+
+      // Act: Enumerate the passages of every node and measure this thread's allocations.
+      var before = GC.GetAllocatedBytesForCurrentThread();
+      var sum = SumIncidentEdges(work);
+      var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+      // Assert: All passages were visited (0+1 for node 0, 0+1+2 for node 1, 2 for node 2) without any allocation.
+      Assert.Equal(6, sum);
+      Assert.Equal(0, allocated);
+    }
+
+    /// <summary>Sums the incident passage indices of all nodes using <c>foreach</c>, the way callers do.</summary>
+    private static int SumIncidentEdges(ObstacleWorkGraph work)
+    {
+      var sum = 0;
+      for (var node = 0; node < work.NodeCount; node++)
+        foreach (var edge in work.IncidentEdges(node)) sum += edge;
+
+      return sum;
     }
 
     [Fact]

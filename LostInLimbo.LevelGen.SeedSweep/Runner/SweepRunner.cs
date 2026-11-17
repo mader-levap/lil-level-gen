@@ -15,8 +15,8 @@ namespace LostInLimbo.LevelGen.SeedSweep.Runner;
 /// Generates levels through the public API, the way a consumer would, and analyzes them.
 /// </summary>
 /// <remarks>
-/// Each run resolves props to a config, then runs a session up to the graph phase
-/// (<see cref="EnPhase.Map"/>), so a successful run ends <see cref="EnGenResult.Paused"/>.
+/// Each run resolves props to a config, then runs a session through the whole pipeline,
+/// so a successful run ends <see cref="EnGenResult.Finished"/>.
 /// </remarks>
 internal static class SweepRunner
 {
@@ -153,7 +153,7 @@ internal static class SweepRunner
       record.GcGeneration = HighestCollectedGeneration(gcBefore, GcCounts());
       record.GenerationMs = outcome.Status.Elapsed.TotalMilliseconds;
       record.Status = outcome.TimedOut ? "Timeout" : outcome.Status.Result.ToString();
-      if (outcome.Status.Result != EnGenResult.Paused || outcome.World is null)
+      if (outcome.Status.Result != EnGenResult.Finished || outcome.World is null)
       {
         record.Error($"status {record.Status}: {outcome.Status.FailureReason ?? outcome.Status.Error?.Message}");
         return (record, config, null);
@@ -173,7 +173,7 @@ internal static class SweepRunner
   }
 
   /// <summary>
-  /// Runs a session for <paramref name="config"/> up to the graph phase.
+  /// Runs a session for <paramref name="config"/> through the whole pipeline.
   /// </summary>
   /// <param name="config">Resolved config.</param>
   /// <param name="timeout">Cancel the session after this long.</param>
@@ -249,7 +249,7 @@ internal static class SweepRunner
   private static void CheckDeterminism(RunRecord record, CnfLevelGeneration config, LilWorld world, TimeSpan timeout)
   {
     var rerun = Generate(config, timeout);
-    if (rerun.Status.Result != EnGenResult.Paused || rerun.World is null)
+    if (rerun.Status.Result != EnGenResult.Finished || rerun.World is null)
       record.Error("determinism rerun failed");
     else if (!Serialize(world).AsSpan().SequenceEqual(Serialize(rerun.World)))
       record.Error("determinism: rerun produced different world");

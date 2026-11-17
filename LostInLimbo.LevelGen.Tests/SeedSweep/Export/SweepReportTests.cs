@@ -31,7 +31,7 @@ public sealed class SweepReportTests
     // Assert: Report sections present, CSV has a header plus one row per run.
     Assert.StartsWith("# Seed sweep report", report);
     Assert.Contains("## Errors (by kind)", report);
-    Assert.Contains("- Status: Paused=3", report);
+    Assert.Contains("- Status: Finished=3", report);
     Assert.Contains("| D | n | Size |", report);
     Assert.Contains("| D | Runs | Hits | Share |", report);
     Assert.Matches(@"\| 5 \| 3 \| \d \| \d+ % \|", report);
@@ -89,7 +89,7 @@ public sealed class SweepReportTests
     Index = index,
     Builder = builder,
     Size = size,
-    Status = "Paused",
+    Status = "Finished",
     GenerationMs = generationMs,
     ThreadRunOrdinal = 2,
     JitMethods = 0,

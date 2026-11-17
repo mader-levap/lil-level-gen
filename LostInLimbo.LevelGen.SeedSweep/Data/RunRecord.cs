@@ -1,3 +1,5 @@
+using LostInLimbo.LevelGen.Data.Status;
+
 namespace LostInLimbo.LevelGen.SeedSweep.Data;
 
 /// <summary>
@@ -148,7 +150,7 @@ internal sealed class RunRecord
   public List<string> Issues { get; } = [];
 
   /// <summary>True when the run produced a graph that was analyzed.</summary>
-  public bool Generated => Status == "Paused";
+  public bool Generated => Status == nameof(EnGenResult.Finished);
 
   /// <summary>Records an error.</summary>
   /// <param name="message">Error description.</param>

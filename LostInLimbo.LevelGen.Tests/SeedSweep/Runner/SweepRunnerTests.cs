@@ -28,7 +28,7 @@ public sealed class SweepRunnerTests
 
     // Assert: Three runs in index order, all generated, no errors (incl. determinism reruns).
     Assert.Equal([0, 1, 2], records.Select(r => r.Index));
-    Assert.All(records, r => Assert.Equal("Paused", r.Status));
+    Assert.All(records, r => Assert.Equal("Finished", r.Status));
     Assert.All(records, r => Assert.Empty(r.Issues));
     Assert.All(records, r => Assert.Equal(5, r.Difficulty));
   }
