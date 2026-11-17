@@ -1,5 +1,3 @@
-using LostInLimbo.LevelGen.Data.Status;
-
 namespace LostInLimbo.LevelGen.SeedSweep.Data;
 
 /// <summary>
@@ -149,8 +147,17 @@ internal sealed class RunRecord
   /// <summary>Errors found in this run; empty for a clean run.</summary>
   public List<string> Issues { get; } = [];
 
-  /// <summary>True when the run produced a graph that was analyzed.</summary>
-  public bool Generated => Status == nameof(EnGenResult.Finished);
+  /// <summary>Backing field of <see cref="Generated"/>.</summary>
+  private bool _generated;
+
+  /// <summary>
+  /// True when the run produced a world whose graph was analyzed. Get-only, so it is not a CSV
+  /// column; set through <see cref="MarkGenerated"/>.
+  /// </summary>
+  public bool Generated => _generated;
+
+  /// <summary>Marks the run as generated successfully; called right before its graph is analyzed.</summary>
+  internal void MarkGenerated() => _generated = true;
 
   /// <summary>Records an error.</summary>
   /// <param name="message">Error description.</param>

@@ -116,6 +116,7 @@ internal static class SweepReport
     TableRow(text, "Parallelism", options.EffectiveParallelism.ToString(Invariant));
     TableRow(text, "Timeout (s)", options.TimeoutSeconds.ToString(Invariant));
     TableRow(text, "Warm-up runs", options.WarmupRuns.ToString(Invariant));
+    TableRow(text, "End at phase", options.EndAtPhase?.ToString() ?? "all");
     TableRow(text, "Output root", options.OutputRoot ?? "(default)");
     if (options.Command == EnSweepCommand.Dump)
     {

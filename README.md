@@ -132,6 +132,7 @@ dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release -- dump --text-se
 | `--start-index N` | 0 | Index of the first run. |
 | `--determinism-every N` | 25 | Generate every Nth run twice and compare; 0 disables. |
 | `--parallel N` | CPU count | Degree of parallelism. |
+| `--end-at-phase graph\|map\|all` | all | Stop each generation after this phase, e.g. `graph` to measure only prepass and graph. Successful runs then end `Paused` instead of `Finished`. |
 | `--timeout-seconds N` | 20 | Per-run timeout. |
 | `--warmup N` | 420 | Untimed warm-up runs before measuring (run in parallel); 0 disables. |
 | `--out DIR` | `LostInLimbo.LevelGen.SeedSweep/TestResults` | Output root. |

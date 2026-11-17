@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.SeedSweep.Data;
 using LostInLimbo.LevelGen.SeedSweep.Export;
 using LostInLimbo.LevelGen.SeedSweep.Runner;
@@ -63,6 +64,21 @@ public sealed class SweepReportTests
     Assert.Contains("- Command line as typed: `dump 924 967`", text);
     Assert.Contains("| Dump indices | 924 967 |", text);
     Assert.Contains("| Warm-up runs | 420 |", text);
+    Assert.Contains("| End at phase | all |", text);
+  }
+
+  [Fact]
+  public void BuildOptions_WithEndAtPhase_ListsPhase()
+  {
+    // Arrange: Sweep that stops after the graph phase.
+    var options = new SweepOptions { EndAtPhase = EnPhase.Graph };
+
+    // Act: Build the options file.
+    var text = SweepReport.BuildOptions(options, "--end-at-phase graph", "lib.dll");
+
+    // Assert: Phase in the table and in the reproduce command.
+    Assert.Contains("| End at phase | Graph |", text);
+    Assert.Contains("--end-at-phase graph", text);
   }
 
   [Fact]
@@ -83,18 +99,23 @@ public sealed class SweepReportTests
 
   #region Slow-run comments
 
-  /// <summary>Clean run: not first on its thread, no JIT, no GC.</summary>
-  private static RunRecord Run(int index, double generationMs, string builder = "Simple", int size = 10) => new()
+  /// <summary>Clean, analyzed run: not first on its thread, no JIT, no GC.</summary>
+  private static RunRecord Run(int index, double generationMs, string builder = "Simple", int size = 10)
   {
-    Index = index,
-    Builder = builder,
-    Size = size,
-    Status = "Finished",
-    GenerationMs = generationMs,
-    ThreadRunOrdinal = 2,
-    JitMethods = 0,
-    GcGeneration = -1,
-  };
+    var record = new RunRecord
+    {
+      Index = index,
+      Builder = builder,
+      Size = size,
+      Status = "Finished",
+      GenerationMs = generationMs,
+      ThreadRunOrdinal = 2,
+      JitMethods = 0,
+      GcGeneration = -1,
+    };
+    record.MarkGenerated();
+    return record;
+  }
 
   /// <summary>Peer group of <paramref name="count"/> runs, each 0.2 ms, plus <paramref name="extra"/>.</summary>
   private static PeerMedians Peers(int count, params RunRecord[] extra) =>

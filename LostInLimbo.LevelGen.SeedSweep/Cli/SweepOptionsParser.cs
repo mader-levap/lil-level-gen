@@ -1,5 +1,6 @@
 using System.Globalization;
 using LostInLimbo.LevelGen.Data.Prop;
+using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.SeedSweep.Data;
 
 namespace LostInLimbo.LevelGen.SeedSweep.Cli;
@@ -31,6 +32,7 @@ internal static class SweepOptionsParser
       --start-index N          Index of the first run (default 0).
       --determinism-every N    Generate every Nth run twice and compare; 0 disables (default 25).
       --parallel N             Degree of parallelism; 0 = processor count (default 0).
+      --end-at-phase P         Stop each generation after phase P: graph, map or all (default all).
       --timeout-seconds N      Per-run timeout (default 20).
       --warmup N               Untimed warm-up runs before measuring; 0 disables (default 420).
       --out DIR                Output root (default <project>/TestResults).
@@ -124,6 +126,7 @@ internal static class SweepOptionsParser
 
       args.AddRange(["--difficulty", difficulty, "--many-themes", manyThemes]);
       if (options.DumpTextSeed is null) args.AddRange(["--seed-prefix", options.SeedPrefix]);
+      args.AddRange(["--end-at-phase", FormatEndAtPhase(options.EndAtPhase)]);
     }
     else
     {
@@ -135,6 +138,7 @@ internal static class SweepOptionsParser
         "--start-index", Invariant(options.StartIndex),
         "--determinism-every", Invariant(options.DeterminismEvery),
         "--parallel", Invariant(options.Parallelism),
+        "--end-at-phase", FormatEndAtPhase(options.EndAtPhase),
       ]);
     }
 
@@ -155,6 +159,14 @@ internal static class SweepOptionsParser
   }
 
   #region Internals
+
+  /// <summary>Value of <c>--end-at-phase</c> meaning the whole pipeline.</summary>
+  private const string AllPhases = "all";
+
+  /// <summary>Formats an end phase as its <c>--end-at-phase</c> value.</summary>
+  /// <param name="phase">End phase; <see langword="null"/> for the whole pipeline.</param>
+  /// <returns><c>all</c>, or the lower-case phase name.</returns>
+  internal static string FormatEndAtPhase(EnPhase? phase) => phase?.ToString().ToLowerInvariant() ?? AllPhases;
 
   /// <summary>Formats an integer with the invariant culture.</summary>
   private static string Invariant(int value) => value.ToString(CultureInfo.InvariantCulture);
@@ -191,6 +203,8 @@ internal static class SweepOptionsParser
         return ApplyDifficulty(options, value, errors);
       case "--many-themes":
         return ApplyManyThemes(options, value, errors);
+      case "--end-at-phase":
+        return ApplyEndAtPhase(options, value, errors);
       default:
         errors.Add($"Unknown option {name}.");
         return options;
@@ -232,6 +246,23 @@ internal static class SweepOptionsParser
       case "both": return options with { ManyThemes = EnManyThemesMode.Both };
       default:
         errors.Add($"Option --many-themes needs on, off or both, got '{value}'.");
+        return options;
+    }
+  }
+
+  /// <summary>
+  /// Parses <c>graph</c>, <c>map</c> or <c>all</c>. Prepass is not offered (no graph to analyze yet),
+  /// nor finalization (the library never stops after it, so it equals <c>all</c>).
+  /// </summary>
+  private static SweepOptions ApplyEndAtPhase(SweepOptions options, string value, List<string> errors)
+  {
+    switch (value.ToLowerInvariant())
+    {
+      case "graph": return options with { EndAtPhase = EnPhase.Graph };
+      case "map": return options with { EndAtPhase = EnPhase.Map };
+      case AllPhases: return options with { EndAtPhase = null };
+      default:
+        errors.Add($"Option --end-at-phase needs graph, map or all, got '{value}'.");
         return options;
     }
   }

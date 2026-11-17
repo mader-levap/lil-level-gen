@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Data.Prop;
+using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.SeedSweep.Cli;
 using LostInLimbo.LevelGen.SeedSweep.Export;
 
@@ -66,6 +67,13 @@ internal sealed record SweepOptions
 
   /// <summary>Per-run timeout in seconds; at least 1.</summary>
   public int TimeoutSeconds { get; init; } = DefaultTimeoutSeconds;
+
+  /// <summary>
+  /// Phase after which each generation stops (passed to the library as <c>CnfDebug.EndAtPhase</c>);
+  /// <see langword="null"/> runs the whole pipeline. Only <see cref="EnPhase.Graph"/> and
+  /// <see cref="EnPhase.Map"/> are accepted by the parser. A stopped run ends paused instead of finished.
+  /// </summary>
+  public EnPhase? EndAtPhase { get; init; } = null;
 
   /// <summary>Output root; <see langword="null"/> uses <see cref="ResultPaths.DefaultRoot"/>.</summary>
   public string? OutputRoot { get; init; } = null;

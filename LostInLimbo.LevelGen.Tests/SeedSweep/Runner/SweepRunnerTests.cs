@@ -1,3 +1,5 @@
+using LostInLimbo.LevelGen.Data.Result.Stats;
+using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.SeedSweep.Data;
 using LostInLimbo.LevelGen.SeedSweep.Runner;
 
@@ -31,6 +33,33 @@ public sealed class SweepRunnerTests
     Assert.All(records, r => Assert.Equal("Finished", r.Status));
     Assert.All(records, r => Assert.Empty(r.Issues));
     Assert.All(records, r => Assert.Equal(5, r.Difficulty));
+    Assert.All(records, r => Assert.True(r.Generated));
+  }
+
+  [Fact]
+  public void RunAll_EndAtGraph_GeneratesCleanPausedRuns()
+  {
+    // Act: Tiny sweep that stops after the graph phase; every run checked for determinism.
+    var records = SweepRunner.RunAll(TinySweep with { EndAtPhase = EnPhase.Graph }).Records;
+
+    // Assert: Runs pause after the graph, count as generated and analyzed, no errors (incl. determinism reruns).
+    Assert.All(records, r => Assert.Equal("Paused", r.Status));
+    Assert.All(records, r => Assert.True(r.Generated));
+    Assert.All(records, r => Assert.Empty(r.Issues));
+    Assert.All(records, r => Assert.True(r.Nodes > 0, $"#{r.Index} has no nodes"));
+  }
+
+  [Theory]
+  [InlineData(null, EnGenResult.Finished)]
+  [InlineData(EnPhase.Graph, EnGenResult.Paused)]
+  [InlineData(EnPhase.Map, EnGenResult.Paused)]
+  public void ExpectedResult_ReturnsSuccessStatusForEndPhase(EnPhase? endAtPhase, EnGenResult expected)
+  {
+    // Act: Ask for the success status.
+    var result = SweepRunner.ExpectedResult(endAtPhase);
+
+    // Assert: Whole pipeline finishes; an end phase pauses.
+    Assert.Equal(expected, result);
   }
 
   [Fact]

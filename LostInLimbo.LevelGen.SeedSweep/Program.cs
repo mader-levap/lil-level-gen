@@ -91,14 +91,14 @@ internal static class Program
       : options.DumpIndices.Select(i => RunSpec.ForIndex(i, options)).ToList();
 
     // Warm up so the generation time shown for the dumped runs excludes JIT compilation.
-    var warmup = SweepRunner.WarmUp(options.WarmupRuns, options.EffectiveParallelism, TimeSpan.FromSeconds(options.TimeoutSeconds));
+    var warmup = SweepRunner.WarmUp(options.WarmupRuns, options.EffectiveParallelism, TimeSpan.FromSeconds(options.TimeoutSeconds), options.EndAtPhase);
     var text = new StringBuilder();
     var hasErrors = warmup.Any(r => r.Issues.Count > 0);
     foreach (var failed in warmup.Where(r => r.Issues.Count > 0))
       Console.Error.WriteLine($"warm-up run {failed.Label} {failed.Seed}: {string.Join("; ", failed.Issues)}");
     foreach (var spec in specs)
     {
-      var (record, config, world) = SweepRunner.RunDetailed(spec, checkDeterminism: false, TimeSpan.FromSeconds(options.TimeoutSeconds));
+      var (record, config, world) = SweepRunner.RunDetailed(spec, checkDeterminism: false, TimeSpan.FromSeconds(options.TimeoutSeconds), options.EndAtPhase);
       hasErrors |= record.Issues.Count > 0;
       if (config is null) text.AppendLine($"## {spec}").AppendLine().AppendLine($"No config: {string.Join("; ", record.Issues)}").AppendLine();
       else text.Append(GraphDumper.Dump(spec, config, world?.Graph, record));

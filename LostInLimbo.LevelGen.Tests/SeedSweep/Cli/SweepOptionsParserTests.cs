@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Data.Prop;
+using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.SeedSweep.Cli;
 using LostInLimbo.LevelGen.SeedSweep.Data;
 
@@ -24,6 +25,7 @@ public sealed class SweepOptionsParserTests
       Assert.Equal(0, result.Options.DifficultyMin);
       Assert.Equal(PropMain.MaxDifficulty, result.Options.DifficultyMax);
       Assert.Equal(420, result.Options.WarmupRuns);
+      Assert.Null(result.Options.EndAtPhase);
     }
 
     [Fact]
@@ -34,6 +36,7 @@ public sealed class SweepOptionsParserTests
       [
         "--runs", "50", "--difficulty", "3-7", "--many-themes", "on", "--seed-prefix", "x",
         "--start-index", "100", "--determinism-every", "0", "--parallel", "2", "--timeout-seconds", "5", "--warmup", "5", "--out", "dir",
+        "--end-at-phase", "graph",
       ];
 
       // Act: Parse.
@@ -53,6 +56,21 @@ public sealed class SweepOptionsParserTests
       Assert.Equal(5, options.TimeoutSeconds);
       Assert.Equal(5, options.WarmupRuns);
       Assert.Equal("dir", options.OutputRoot);
+      Assert.Equal(EnPhase.Graph, options.EndAtPhase);
+    }
+
+    [Theory]
+    [InlineData("graph", EnPhase.Graph)]
+    [InlineData("MAP", EnPhase.Map)]
+    [InlineData("all", null)]
+    public void Parse_EndAtPhase_SetsPhase(string value, EnPhase? expected)
+    {
+      // Act: Parse the end phase.
+      var result = SweepOptionsParser.Parse(["--end-at-phase", value]);
+
+      // Assert: Phase applied, case-insensitively; "all" means no end phase.
+      Assert.True(result.Success, string.Join("; ", result.Errors));
+      Assert.Equal(expected, result.Options.EndAtPhase);
     }
 
     [Fact]
@@ -117,7 +135,7 @@ public sealed class SweepOptionsParserTests
 
       // Assert: Defaults spelled out, no output root when none is set.
       Assert.Equal(
-        "--runs 10000 --difficulty 0-20 --many-themes both --seed-prefix sweep --start-index 0 --determinism-every 25 --parallel 0 --timeout-seconds 20 --warmup 420",
+        "--runs 10000 --difficulty 0-20 --many-themes both --seed-prefix sweep --start-index 0 --determinism-every 25 --parallel 0 --end-at-phase all --timeout-seconds 20 --warmup 420",
         SweepOptionsParser.JoinArguments(args));
     }
 
@@ -129,6 +147,7 @@ public sealed class SweepOptionsParserTests
       {
         Runs = 50, DifficultyMin = 3, DifficultyMax = 7, ManyThemes = EnManyThemesMode.Off, SeedPrefix = "x",
         StartIndex = 100, DeterminismEvery = 0, Parallelism = 2, TimeoutSeconds = 5, WarmupRuns = 7, OutputRoot = "my dir",
+        EndAtPhase = EnPhase.Map,
       };
 
       // Act: Round trip.
@@ -143,16 +162,22 @@ public sealed class SweepOptionsParserTests
     public void ToArguments_DumpIndices_ParsesBackToSameDump()
     {
       // Arrange: Dump of two runs with a single difficulty.
-      var options = new SweepOptions { Command = EnSweepCommand.Dump, DumpIndices = [924, 967], DifficultyMin = 5, DifficultyMax = 5 };
+      var options = new SweepOptions
+      {
+        Command = EnSweepCommand.Dump, DumpIndices = [924, 967], DifficultyMin = 5, DifficultyMax = 5, EndAtPhase = EnPhase.Graph,
+      };
 
       // Act: Round trip.
       var args = SweepOptionsParser.ToArguments(options);
       var parsed = SweepOptionsParser.Parse(args);
 
-      // Assert: Dump command first, indices and difficulty preserved.
-      Assert.Equal("dump 924 967 --difficulty 5 --many-themes both --seed-prefix sweep --timeout-seconds 20 --warmup 420", SweepOptionsParser.JoinArguments(args));
+      // Assert: Dump command first, indices, difficulty and end phase preserved.
+      Assert.Equal(
+        "dump 924 967 --difficulty 5 --many-themes both --seed-prefix sweep --end-at-phase graph --timeout-seconds 20 --warmup 420",
+        SweepOptionsParser.JoinArguments(args));
       Assert.True(parsed.Success, string.Join("; ", parsed.Errors));
       Assert.Equal([924, 967], parsed.Options.DumpIndices);
+      Assert.Equal(EnPhase.Graph, parsed.Options.EndAtPhase);
     }
 
     [Fact]
@@ -207,6 +232,9 @@ public sealed class SweepOptionsParserTests
     [InlineData("--seed-prefix", " ")]
     [InlineData("--unknown", "1")]
     [InlineData("--text-seed", "148")]
+    [InlineData("--end-at-phase", "prepass")]
+    [InlineData("--end-at-phase", "finalization")]
+    [InlineData("--end-at-phase", "1")]
     public void Parse_InvalidOption_ReturnsError(string name, string value)
     {
       // Act: Parse one bad option.
