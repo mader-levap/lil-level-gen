@@ -338,7 +338,7 @@ internal static class SweepReport
       : $"Measured after {warmup.Count} untimed warm-up runs (builders: {Counts(warmup, r => r.Builder)}); tiered JIT is off in the harness.";
     text.AppendLine(warmupNote)
       .AppendLine("Generation time is measured by the library (`GenerationStatus.Elapsed`). Wall time includes the harness'")
-      .AppendLine("status polling and rounds up to the OS timer tick. Parallel runs share the CPU; use `--parallel 1` for clean numbers.")
+      .AppendLine("status polling (spins first, then sleeps; slow runs may round up to the OS timer tick). Parallel runs share the CPU; use `--parallel 1` for clean numbers.")
       .AppendLine();
     TableHeader(text, "Time (ms)", "Mean", "Median", "p99", "Max");
     TimingRow(text, "Generation", ok.Select(r => r.GenerationMs));

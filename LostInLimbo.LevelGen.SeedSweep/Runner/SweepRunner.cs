@@ -20,8 +20,14 @@ namespace LostInLimbo.LevelGen.SeedSweep.Runner;
 /// </remarks>
 internal static class SweepRunner
 {
-  /// <summary>Poll interval of the session status loop, in milliseconds.</summary>
+  /// <summary>Poll interval of the session status loop once the spin phase is over, in milliseconds.</summary>
   private const int PollIntervalMs = 1;
+  /// <summary>
+  /// How long after the start the status loop spins and yields instead of sleeping. Most runs
+  /// finish well within it (generation takes well under a millisecond); a sleep would last at
+  /// least <see cref="PollIntervalMs"/>, often a whole OS timer tick, and dominate the run.
+  /// </summary>
+  internal static readonly TimeSpan SpinPhase = TimeSpan.FromMilliseconds(2);
   /// <summary>Text seed prefix of warm-up runs; distinct from any sweep prefix default.</summary>
   public const string WarmupSeedPrefix = "warmup";
 
@@ -177,25 +183,36 @@ internal static class SweepRunner
   {
     if (config is null) throw new ArgumentNullException(nameof(config));
 
-    var mapOnly = config with { Debug = new CnfDebug { EndAtPhase = EnPhase.Map } };
     var session = new LevelGenSession();
-    if (!session.Start(EnRunKind.All, mapOnly)) throw new InvalidOperationException("Level generation session refused to start.");
+    if (!session.Start(EnRunKind.All, config)) throw new InvalidOperationException("Level generation session refused to start.");
 
     var stopwatch = Stopwatch.StartNew();
+    var spinner = new SpinWait();
     while (true)
     {
       var status = session.Status();
       if (status.Result is not (EnGenResult.Running or EnGenResult.None)) return new GenerationOutcome(status, session.World(), false);
 
-      if (stopwatch.Elapsed > timeout)
+      var elapsed = stopwatch.Elapsed;
+      if (elapsed > timeout)
       {
         session.Cancel();
         return new GenerationOutcome(status, null, true);
       }
 
-      Thread.Sleep(PollIntervalMs);
+      // Spin/yield first (never Sleep(1)), so a fast run is picked up right after it finishes;
+      // sleep afterwards, so slow runs and timeouts do not keep a core busy.
+      if (ShouldSpin(elapsed)) spinner.SpinOnce(sleep1Threshold: -1);
+      else Thread.Sleep(PollIntervalMs);
     }
   }
+
+  /// <summary>
+  /// Whether the status loop should still spin rather than sleep; see <see cref="SpinPhase"/>.
+  /// </summary>
+  /// <param name="elapsed">Time since the session was started.</param>
+  /// <returns><see langword="true"/> while <paramref name="elapsed"/> is below <see cref="SpinPhase"/>.</returns>
+  internal static bool ShouldSpin(TimeSpan elapsed) => elapsed < SpinPhase;
 
   /// <summary>Process-wide collection counts of GC generations 0 to <see cref="GC.MaxGeneration"/>.</summary>
   private static int[] GcCounts()

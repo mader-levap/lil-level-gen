@@ -76,6 +76,30 @@ public sealed class SweepRunnerTests
   }
 
   [Fact]
+  public void ShouldSpin_BelowSpinPhase_ReturnsTrue()
+  {
+    // Act: Ask at the start and just before the spin phase ends.
+    var atStart = SweepRunner.ShouldSpin(TimeSpan.Zero);
+    var justBefore = SweepRunner.ShouldSpin(SweepRunner.SpinPhase - TimeSpan.FromTicks(1));
+
+    // Assert: Both still spin.
+    Assert.True(atStart);
+    Assert.True(justBefore);
+  }
+
+  [Fact]
+  public void ShouldSpin_AtOrAfterSpinPhase_ReturnsFalse()
+  {
+    // Act: Ask exactly at the end of the spin phase and well after it.
+    var atEnd = SweepRunner.ShouldSpin(SweepRunner.SpinPhase);
+    var later = SweepRunner.ShouldSpin(TimeSpan.FromSeconds(1));
+
+    // Assert: Both fall back to sleeping.
+    Assert.False(atEnd);
+    Assert.False(later);
+  }
+
+  [Fact]
   public void RunAll_WithWarmup_ReturnsOnlySweepRecords()
   {
     // Act: Sweep with a few warm-up runs.

@@ -145,4 +145,25 @@ Each invocation writes a new folder `LostInLimbo.LevelGen.SeedSweep/TestResults/
 
 Exit codes: 0 = no errors, 1 = at least one run with errors, 2 = invalid arguments.
 
-Timing in the report is generation time measured by the library (`GenerationStatus.Elapsed`): exact, without polling delay. The CSV also has `WallMs`, the harness' wall time including status polling (rounded up to the ~15 ms OS timer tick on Windows). Before measuring, the harness generates `--warmup` untimed levels in parallel (own `warmup-i` seeds, both builders, all difficulties) and runs with tiered JIT disabled, so measured runs see fully compiled code. Parallel runs still share the CPU; use `--parallel 1` for the cleanest numbers. The report's slowest-runs table has a Comment column with likely reasons: first run on a harness thread, JIT or garbage collection during the run (process-wide counters, so likely rather than proven), or a comparison with runs of the same builder and Size (heavy level vs. outlier worth a `dump`).
+Timing in the report is generation time measured by the library (`GenerationStatus.Elapsed`): exact, without polling delay. The CSV also has `WallMs`, the harness' wall time including status polling (the harness spins for the first 2 ms, then sleeps, so runs longer than that may round up to the ~15 ms OS timer tick on Windows). Before measuring, the harness generates `--warmup` untimed levels in parallel (own `warmup-i` seeds, both builders, all difficulties) and runs with tiered JIT disabled, so measured runs see fully compiled code. Parallel runs still share the CPU; use `--parallel 1` for the cleanest numbers. The report's slowest-runs table has a Comment column with likely reasons: first run on a harness thread, JIT or garbage collection during the run (process-wide counters, so likely rather than proven), or a comparison with runs of the same builder and Size (heavy level vs. outlier worth a `dump`).
+
+### Profiling
+
+Usually, we will profile SeedSweep runs. You will need `dotnet-trace` and `speedscope`:
+```shell
+dotnet tool install -g dotnet-trace
+npm install -g speedscope
+```
+
+Usage:
+```shell
+dotnet build LostInLimbo.LevelGen.SeedSweep -c Release
+dotnet-trace collect --format Speedscope -o LostInLimbo.LevelGen.SeedSweep/TestResults/Profiling/sweep.nettrace -- dotnet LostInLimbo.LevelGen.SeedSweep/bin/Release/net8.0/LostInLimbo.LevelGen.SeedSweep.dll --runs 2000 --parallel 1 --warmup 0 --determinism-every 0
+```
+
+Viewing results (will open browser window):
+```shell
+speedscope LostInLimbo.LevelGen.SeedSweep/TestResults/sweep.speedscope.json
+```
+
+

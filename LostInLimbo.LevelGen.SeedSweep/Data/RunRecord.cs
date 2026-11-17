@@ -50,8 +50,9 @@ internal sealed class RunRecord
   /// </summary>
   public double GenerationMs { get; set; }
   /// <summary>
-  /// Wall time of the harness session loop including status polling, in milliseconds. Coarse
-  /// (polling sleeps round up to the OS timer tick); kept for comparison.
+  /// Wall time of the harness session loop including status polling, in milliseconds. Close to
+  /// generation time for fast runs (the loop spins at first); runs longer than the spin phase can
+  /// pick up sleep delays up to the OS timer tick. Kept for comparison.
   /// </summary>
   public double WallMs { get; set; }
   /// <summary>
