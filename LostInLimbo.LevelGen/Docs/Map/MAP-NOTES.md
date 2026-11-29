@@ -21,7 +21,7 @@ Reference record of design discussions about map generation. Decisions here feed
 
 - **Openings** (doors, windows, arches, holes, vents) are separate objects: a rectangle of faces on one plane plus a kind, e.g. 1x2 door, 3x2 arch. Not per-face flags. A door is also a gameplay object that can carry a graph condition.
 - **Stairs and ramps** are **features** covering a box of cells with a direction. A real storey (3 m rise) needs ~5 m run, so rise per cell is fractional; cells inside are marked as occupied by the feature, and the walkable surface height can be derived for validation and navmesh hints.
-- **Furniture, props, entities** are not grid-snapped: world-space `Vector3` position plus **full rotation** (furniture on ceilings needs it), with an anchor cell or face for validation.
+- **Furniture, props, entities** are not grid-snapped: world-space `Vector3` position plus **full rotation** (furniture on ceilings needs it), with an anchor cell for ownership and an optional mount naming the face of that cell it hangs on (wall, floor, ceiling). Mounted entities need a boundary or solid behind the face; positions may lie on the cell's max plane.
 - **Openings work in any orientation:** trapdoors and holes are openings in a floor/ceiling slab (`Hatch`, `Hole`). The clear area is an inset in metres from the rectangle's edges, not wall-only sill/height.
 - **Climbing aids are features, not openings:** ladders and ropes occupy a column of cells. An opening lets you *through* a boundary; a feature lets you *climb*. A ladder into an attic is a hatch (opening) plus a ladder (feature).
 - **Drops are one-way:** a floor opening without a climbing aid can only be dropped through. Passages carry a direction (reusing `EnPassageDirection`), which maps naturally to one-way graph edges.
@@ -83,14 +83,14 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 ### D9. Data format details
 
 - **Ids:** map objects use `int` ids in creation order (compact enough to store in the grid). Graph objects keep their `Guid`s.
-- **Strings interned from the start:** keys, tags, theme and builder names are indices into one string table in `LilMap`.
+- **Strings interned from the start:** keys, tags, theme and builder names are indices into one string table in `LilMap`. The table is plain data; the string → id dictionary lives only in the generator (rebuilt from the table on start or resume), so equality, copying and threads never meet hidden state.
 - **Rotations:** `Quaternion`.
 - **Format version:** not bumped on data changes for now. Saved-data compatibility matters only from Early Access on.
 
 ## Practical constraints
 
-- **Size:** 300x150x18 is ~810k cells and ~2.4M faces. No object per cell: flat arrays of small structs, `ushort` indices into tables of types and finishes.
-- **Sparse chunks** of 16³ so empty volume is free, and odd shapes (1-block crawl storeys, very tall rooms) stay cheap. Fits the binary serializer.
+- **Size:** 300x150x18 is ~810k cells and ~2.4M faces. No object per cell: flat arrays of small structs, `ushort` indices into tables of types and finishes. All enums are `byte`: cell 8 bytes, face 12, owner 4, so ~48 bytes per cell with its faces (~39 MB for a dense 300x150x18 map).
+- **Chunks** of 16³. In a finite, mostly filled map their main value is growth without knowing the extent, uniform addressing independent of history, and per-chunk bookkeeping later (editor redraws, copy-on-write, parallel work); free empty volume is a bonus. Lookup by dictionary, every enumeration in (Z, Y, X) order; serialization skips all-default chunks so the format is canonical. A single dense box per space and variable-size regions were rejected (no growth without copying; regions need layout management that depends on history).
 - **Step consistency:** `GENERATOR.md` requires valid data after every step. With fractal builders a step is naturally "expand one area", so an unexpanded area must be valid output too (e.g. drawn as a placeholder box). Areas carry a state for this.
 - **Coordinates:** cell `(x, y, z)` covers `[x, x+1) × [y, y+1) × [z, z+1)` metres in its space. The floor slab of a cell is its -Z face. Z is up.
 

@@ -54,6 +54,7 @@ Design background and decisions: `MAP-NOTES.md` (referenced below as D1..D9).
 - **Identifiers:** map objects use `int` ids, assigned by the generator in creation order starting at 1, with 0 meaning "none" (deterministic, compact, cheap to store in the grid; see Map root). Graph references use the existing `Guid`s.
 - **Strings are interned:** map objects never hold a `string` directly. Every key, tag, theme or builder name is an `int` index into `LilMap.Strings`. Index 0 is the empty string (= "none").
 - **Rotations:** `System.Numerics.Quaternion` everywhere (exact, engine-neutral).
+- **Enums:** every enum is declared `: byte`, new map enums and existing library enums alike. It keeps grid structs small; the binary format already writes enums as one byte, so it doesn't change.
 - **Collections:** lists ordered by id; nothing depends on dictionary or hash-set order.
 
 ## Proposed data structures
@@ -94,7 +95,16 @@ LilMap
 
 Enums used in these structs put their "nothing" member at value 0 (e.g. `EnCellFill.Empty = 0`, `EnBoundaryKind.None = 0`).
 
-`Strings` is filled through an intern helper: a string gets the next index on first use, so order follows first use and is deterministic. The lookup dictionary behind the helper is not serialized; it is rebuilt from the list on load. In the sketches below, `StrId` means `int` index into `Strings`.
+`Strings` is filled through an intern helper: a string gets the next index on first use, so order follows first use and is deterministic. In the sketches below, `StrId` means `int` index into `Strings`.
+
+- **`LilMap.Strings` is plain data:** a `List<string>` with no hidden state, so equality, copying and serialization treat it like any other list. Reading (id → string) is a list index and needs no dictionary.
+- **The interner lives on the generator side:** an internal `MapStringInterner` (`Internal/Generator/Map/`) owns the string → id dictionary and is the only writer to `Strings`. `MapGenerator` builds it from `map.Strings` when the map phase starts or resumes (same list, same ids, so pause/resume stays deterministic) and hands it to builders and morphers through the generation context; one interner per map.
+- **String → id for consumers:** a public helper in `Api/`, `GetStringIds(map)`, returns a fresh `IReadOnlyDictionary<string, int>` built from `Strings` (O(strings), a few hundred at most). Consumers call it once per world they receive and keep it; it is a detached copy, so it can't change the map, and it can't go stale because consumers only get frozen world copies.
+  - `StringComparer.Ordinal` (case-sensitive, culture-independent), same as the interner.
+  - Duplicates (an invalid map) resolve to the lowest id, documented, so the editor can still load maps the validator rejected.
+  - Its iteration order is unspecified; anything order-sensitive goes through `Strings` (id order).
+  - `MapStringInterner` builds its starting dictionary through the same helper, so generator and consumers never disagree. Id → string stays `Strings[id]`.
+- Appending to `Strings` directly bypasses the interner and creates duplicates; the validator catches it (entry 0 is `""`, no string twice).
 
 ### Space and grid
 
@@ -111,8 +121,9 @@ LilSpace
   Owners:   LilChunkGrid<LilOwnerChunk>      // how builders divided the space
 
 LilChunkGrid<TChunk>       // sparse, chunked
-  ChunkSize = 16           // constant; 16³ = 4096 cells per chunk
-  Chunks: sorted by chunk coordinate (never hash order)
+  ChunkSize = 16, ChunkShift = 4, ChunkMask = 15   // 16³ = 4096 cells per chunk
+  Chunks: Dictionary<LilPoint, TChunk>             // keyed by chunk coordinate; lookup only
+  SortedKeys: LilPoint[]                           // cached (Z, Y, X) order; rebuilt when a chunk is added
   TryGet chunk, GetOrCreate chunk, local index helpers
 
 LilGeometryChunk
@@ -126,7 +137,13 @@ LilOwnerChunk
 ```
 
 - `Bounds` is the tight bounding box of every cell *in use*: a non-default `LilCell` or a non-zero owner. Faces written past the max edge (the +X/+Y/+Z faces of the outermost cells) don't extend it, so face-only chunks lie outside it. It grows and shrinks with every write, so it always matches the current data; `null` when no cell is in use. Kept by the access helpers (see Bounds tracking).
+- **Why chunks** in a finite, mostly filled map: growth without knowing the final extent (a write outside allocates one chunk; nothing is copied), uniform addressing independent of history, and room for per-chunk bookkeeping later (dirty flags for editor redraws, copy-on-write copies, parallel realization). Saving empty space is a minor benefit. A single dense box per space and variable-size regions were considered and rejected.
+- **Addressing:** chunk coordinate = `c >> ChunkShift`, local = `c & ChunkMask`, origin = `chunk << ChunkShift`. `>>` on `int` is arithmetic, so it floors for negatives; never `c / 16`, which rounds towards zero (−1 would land in chunk 0 at local −1). Examples: −1 → chunk −1, local 15; −16 → chunk −1, local 0; −17 → chunk −2, local 15.
 - Index inside a chunk: `x + y·16 + z·256` (local coordinates).
+- **Order:** chunks compare by Z, then Y, then X (signed). Same order as cells inside a chunk (X fastest), so the whole grid reads in one consistent order, storey by storey. Every enumeration and serialization uses `SortedKeys`; dictionary order is never observed.
+- **Lookup:** `Dictionary` gives O(1) access; the structure is hidden behind the API, so a dense chunk array can replace it if profiling asks. Hot loops avoid per-cell lookups through box helpers (fill / iterate a box chunk by chunk) and a small accessor struct that caches the last chunk itself. No cache lives in the grid: a published world may be read by several threads.
+- **Canonical form:** chunks are never freed during generation, so the allocated set depends on history. Serialization writes chunks in sorted order and skips chunks holding only defaults; equality treats a missing chunk and an all-default one as equal. Two maps with the same content serialize identically.
+- **Coordinate limits:** cell coordinates stay within ±`MaxCoordinate` (2²⁰, about ±1000 km), so `LilBox.Max` and chunk arithmetic never overflow. Checked by `LilBox`, the `LilSpace` access helpers and the validator.
 - Chunks are allocated on first write, independently in each grid. Reads of missing chunks return default (empty cell, no face, no owner).
 - Ownership is usually written long before geometry: a planned area owns its volume while nothing is built there yet. Keeping it in its own grid means that costs only owner chunks (16 KB each), not geometry chunks.
 - `LilOwnerChunk` starts as a plain `int` per cell. A compact encoding (single value for a chunk with one owner, or a small per-chunk list of owners plus short per-cell indices) can come later without changing the API.
@@ -171,7 +188,7 @@ LilFace (struct)
 
 ![Floor height with centred slabs: step next to bare rock, no step with the same slab on rock](img/floor-height.svg)
 
-Target size: a few bytes per cell and per face, so a 300×150×18 map stays in the tens of MB in memory at worst.
+Target sizes (with `byte` enums): `LilCell` 8 bytes (`Fill` 1 + `Shape` 1 + `Material` 2 + `Feature` 4), `LilFace` 12 bytes (three `ushort` + `int`, padded from 10), owner 4 bytes. Per cell with its three faces and owner: 48 bytes, so a dense 300×150×18 map (~810k cells) takes about 39 MB; sparse chunks keep real maps well below that. Field order may be tuned in code, but these sizes are the budget; a test pins them (`Unsafe.SizeOf<T>()`).
 
 ### Tables
 
@@ -355,9 +372,15 @@ LilEntity
   Position:  Vector3          // world space within the space, metres
   Rotation:  Quaternion       // full rotation (D2)
   Anchor:    LilPoint         // cell used for validation and ownership
+  Mount:     EnMount          // face of the anchor cell it hangs on; None = free-standing
   AreaId:    int
   PoiId:     Guid?            // graph POI this entity realises
 ```
+
+- `Anchor` answers "which room is it in" (owner, area, theme). `Mount` answers "what does it hang on": `None`, `Floor` (−Z), `Ceiling` (+Z), `XMinus`, `XPlus`, `YMinus`, `YPlus`, naming one of the anchor cell's six faces. The side is implied (the side facing the anchor cell), so no extra coordinates are needed. Together they are D2's "anchor cell or face".
+- Uses: morphers removing a wall know what hangs on it; degeneration mounts furniture on ceilings or walls explicitly, not just by rotation; validation rejects a clock on thin air.
+- `Position` may lie exactly on a cell's max plane (a clock on a brick mass at `x + 1`, a lamp on a rock ceiling at `z + 1`), so it is checked against the closed anchor box, not the half-open cell.
+- A prop's footprint (a 2×1 bed crossing a wall) is not checked here: it needs asset sizes from the theme catalog (06) and grid collision checks (03).
 
 ### Realization entry (type only)
 
@@ -391,6 +414,7 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03):
 
 - Table indices on cells and faces are in range.
 - Every `StrId` is in range of `Strings`; `Strings[0]` is empty and no string appears twice.
+- All cell coordinates, boxes and face rects lie within ±`MaxCoordinate`.
 - Lookup tables have their "none" entry at index 0 and `Id == index`; object lists have `Id == index + 1`.
 - Every id reference (`SpaceId`, `AreaId`, `ParentId`, `ChildIds`, `PassageId`, `OpeningIds`, `FeatureIds`, `PortalIds`, `AreaA`/`AreaB`, cell `Feature`, face `Opening`) is 0 where allowed or names an existing object. Checks apply to every list, including those still empty in 01.
 - Objects that refer to each other share a space: an entity's `SpaceId` equals its area's, and an opening's or feature's `SpaceId` is the space whose grid references it.
@@ -419,7 +443,8 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03):
 - Every area's `Bounds` equals the tight box of the cells owned by it and by its descendants in the same space (`null` when there are none). A child's `Bounds` lies within its parent's only when both are in the same space (a child may sit in another space, e.g. the inside of a room bigger on the inside).
 - A leaf with no owned cells (`Bounds == null`) is allowed: usually a builder bug, but harmless. (The validator only passes or fails; flagging it would need a warning channel, which doesn't exist yet; see `TODO.md`.)
 - Every face with a non-`None` boundary type has an owned cell on at least one side.
-- Entity anchors lie inside the space bounds and in an owned cell; `Position` lies inside the anchor cell; `AreaId` equals the anchor cell's owner.
+- Entity anchors lie inside the space bounds and in an owned cell; `Position` lies in the closed anchor box `[x, x+1] × [y, y+1] × [z, z+1]` (with a named epsilon for float noise); `AreaId` equals the anchor cell's owner.
+- An entity with `Mount != None` has something to hang on at the named face of its anchor cell: a non-`None` boundary, or a solid cell on the other side.
 - All lists sorted by id; no gaps or duplicates.
 
 Validator runs from `MapValidator` behind `CnfValidMapOpt`.
@@ -427,16 +452,22 @@ Validator runs from `MapValidator` behind `CnfValidMapOpt`.
 ## Phases
 
 1. **Review design.** Go through this document and the open questions; update `MAP-NOTES.md` with any new decisions.
-2. **Primitives.** `LilBox`, `LilFaceRef`, `LilFaceRect`, `LilInset`, `EnFaceSide`, `EnQuarterTurn`, face addressing and U/V axis helpers; compass mapping in `EnDir`'s XML docs. Tests: containment, intersection, face/neighbour mapping, negative coordinates.
-3. **Grid.** `LilChunkGrid<TChunk>`, `LilGeometryChunk`, `LilOwnerChunk`, `LilCell`, `LilFace`, access helpers on `LilSpace`. Tests: sparse allocation, reads of missing chunks, chunk borders, negative coordinates, face ownership at max edges, owner writes not allocating geometry chunks.
-4. **Map objects.** `LilMap` contents, string table with intern helper, tables, openings, area tree, entities; type-only records (features, passages, portals, pieces). Helpers to stamp an opening into faces and to fill ownership of child areas by the default rule. Extend `LilWorldCopy` to deep-copy the map. Tests: interning is deterministic and deduplicates; a copied map shares no mutable state with its source.
-5. **Serialization.** Map section in the world binary format; update the pinned-bytes test. `WorldBinaryFormat.FormatVersion` stays unchanged (no compatibility with old saves until Early Access). Tests: round trip of a hand-made map, empty map, multiple chunks.
+2. **Primitives.** Convert existing enums to `: byte` (`EnDimension`, `EnDir`, graph, config and status enums); the pinned-bytes test must stay unchanged. `LilBox`, `LilFaceRef`, `LilFaceRect`, `LilInset`, `EnFaceSide`, `EnQuarterTurn`, face addressing and U/V axis helpers; compass mapping in `EnDir`'s XML docs. Tests: containment, intersection, face/neighbour mapping, negative coordinates.
+3. **Grid.** `LilChunkGrid<TChunk>`, `LilGeometryChunk`, `LilOwnerChunk`, `LilCell`, `LilFace`, access helpers on `LilSpace`, box helpers and the cached accessor. Tests: sparse allocation, reads of missing chunks, chunk borders, negative coordinates (the floor-division examples), (Z, Y, X) enumeration order independent of allocation order, coordinate limits, face ownership at max edges, owner writes not allocating geometry chunks.
+4. **Map objects.** `LilMap` contents, string table, `MapStringInterner` and `GetStringIds`, tables, openings, area tree, entities; type-only records (features, passages, portals, pieces). Helpers to stamp an opening into faces and to fill ownership of child areas by the default rule. Extend `LilWorldCopy` to deep-copy the map. Test helpers (test project, shared; e.g. `Tests/Utils/`):
+   - `DeepAssert.Equal(expected, actual)`: reflection-based structural comparer walking public properties, lists, arrays and dictionaries, so new fields are compared without maintenance. Reports the path of the first difference (e.g. `Spaces[0].Geometry chunk (0,0,1) cell 17 Fill: Empty ≠ Solid`). Named special cases only: chunk grids compare the union of chunk keys with a missing chunk equal to an all-default one; internal caches (`SortedKeys`, bounds counts) are ignored; floats compare exactly.
+   - `DeepAssert.NoSharedReferences(source, copy)`: same walker, asserts no mutable reference object is shared; used for `LilWorldCopy`.
+   - A fully populated fixture map: every field of every map type non-default at least once (type-only records included, nullable fields both set and unset, negative coordinates, several chunks and spaces), plus a guard test that walks it by reflection and fails when some property is never non-default, so a new field must be added to the fixture.
+
+   Tests: interning is deterministic and deduplicates; an interner rebuilt from an existing list continues with the same ids; `GetStringIds` is ordinal, detached from the map, and maps duplicates to the lowest id; a copied map shares no mutable state with its source (`NoSharedReferences`) and equals it (`DeepAssert.Equal`).
+5. **Serialization.** Map section in the world binary format; update the pinned-bytes test. `WorldBinaryFormat.FormatVersion` stays unchanged (no compatibility with old saves until Early Access). Tests: round trip of the fully populated fixture, an empty map and multiple chunks, compared with `DeepAssert.Equal`; re-serializing a loaded map gives identical bytes (`write(load(write(map))) == write(map)`); all-default chunks are skipped, so the same content written through different histories gives identical bytes. Replace the hand-written `AssertSameWorld` in `LevelGenWorldSerializerTests` with `DeepAssert.Equal`, so the whole world (graph included) has one comparer.
 6. **Validation.** Structural checks above in `MapValidator`. Tests: one per check, hand-made broken maps.
 7. **Docs.** Rewrite the Map section of `GENERATOR.md` to match; update `MAP.md` overview. Align `GENERATOR.md`'s "every saved-data change bumps `FormatVersion`" rule with the decision to keep the version until Early Access.
 
 ## Done when
 
-- A hand-made map (one room, a door, a window, a few entities) can be built in a test, validated, serialized and loaded back identically.
+- A hand-made map (one room, a door, a window, a few entities) can be built in a test, validated, serialized and loaded back identically (`DeepAssert.Equal`, and identical bytes on re-serialization).
+- The fully populated fixture round-trips, and its guard test passes.
 - `dotnet build` and `dotnet test` pass with no new warnings.
 - `GENERATOR.md` no longer describes the old Area/Room/Cell model.
 
@@ -447,7 +478,7 @@ None at the moment.
 ### Answered
 
 - **Ids:** `int` per object type, in creation order.
-- **Strings:** interned into `LilMap.Strings` from the start.
+- **Strings:** interned into `LilMap.Strings` from the start. The list is plain data; the interner (string → id dictionary) lives on the generator side and is rebuilt from the list on start or resume.
 - **Format version:** not bumped for now; compatibility of saved data matters only from Early Access on.
 - **Rotation:** `Quaternion`.
 - **Chunk size:** 16³.
@@ -460,6 +491,9 @@ None at the moment.
 - **Reserved void:** deliberate gaps are owned by a leaf with `Role == Reserved`; never free, never reachable.
 - **Faces next to solid cells:** solid ↔ solid faces are empty; solid ↔ non-solid faces either carry a boundary (solid surface hidden) or none (surface from `Material` or cladding on the open side); never an opening.
 - **Floor height:** all boundaries, slabs included, are centred on the grid plane. Floor heights depend on the slab type; features and floor props read the slab at their position.
+- **Entities on faces:** cell `Anchor` plus `Mount` (which face of the anchor cell it hangs on); position checked against the closed anchor box.
+- **Chunks:** kept (growth, uniform addressing, per-chunk bookkeeping). `Dictionary` lookup plus cached (Z, Y, X) sorted keys; floor division by shift and mask; canonical serialization skips all-default chunks; coordinates within ±2²⁰.
+- **Enums:** all declared `: byte`; grid struct sizes pinned (cell 8, face 12, owner 4 bytes).
 - **Theme inheritance:** 0 = inherit; (`Theme`, `Subtheme`, `Zone`) is inherited by prefix, and setting a level resets the ones below; values read through one resolving helper. `Builder`, `Tags`, `Role`, `Priority`, `Seed` don't inherit.
 - **Areas ↔ nodes:** `GraphNodeIds` lists the nodes a subtree realises; leaf at most one, expanded area = union of children. Transit space always belongs to a node.
 - **Passages ↔ edges:** passages may join areas at any level; one passage serves at most one edge, one edge may have several passages.
@@ -487,3 +521,9 @@ None at the moment.
 - 2026-11-29: Meaning of `GraphNodeIds` (subtree contract, leaf ≤ 1 node, union rule); passages between areas at any level; one passage per edge at most.
 - 2026-11-29: Theme inheritance: 0 = inherit, prefix rule with reset, resolving helper; reserved-area theme note dropped.
 - 2026-11-29: Faces next to solid cells (empty inside masses; boundary or cladding on surfaces); slabs stay centred, with consequences for floor height, features and entities.
+- 2026-11-29: Entities get `Mount` (face of the anchor cell they hang on); position checked against the closed anchor box.
+- 2026-11-29: All enums `: byte`; target struct sizes stated and pinned by a test.
+- 2026-11-29: Chunks kept and specified: dictionary lookup with cached (Z, Y, X) order, floor-division addressing, box helpers and accessor, canonical serialization, coordinate limits.
+- 2026-11-29: String interner moved to the generator side (`MapStringInterner`); `LilMap.Strings` is plain data; public `TryGetStringId` by linear scan.
+- 2026-11-29: `TryGetStringId` replaced by `GetStringIds` (detached ordinal dictionary, shared with the interner).
+- 2026-11-29: Round-trip equality: test-only `DeepAssert` (structural compare, no-shared-references mode), fully populated fixture with guard test, byte-identical re-serialization; `AssertSameWorld` replaced.
