@@ -105,7 +105,7 @@ public sealed class GenerationProgressTests
   public void Compute_WithUndefinedPhase_ThrowsArgumentOutOfRangeException()
   {
     // Act/Assert: Unknown phase is rejected with the parameter name.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => GenerationProgress.Compute((EnPhase)999, 0.0f));
+    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => GenerationProgress.Compute((EnPhase)99, 0.0f));
     Assert.Equal("phase", exception.ParamName);
   }
 }

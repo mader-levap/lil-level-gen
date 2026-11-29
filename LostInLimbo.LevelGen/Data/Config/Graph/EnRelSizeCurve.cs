@@ -4,7 +4,7 @@ namespace LostInLimbo.LevelGen.Data.Config.Graph;
 /// Enumerates how the step values of the relative-size processor progress from the
 /// configured minimum size up to the largest value.
 /// </summary>
-public enum EnRelSizeCurve
+public enum EnRelSizeCurve : byte
 {
   /// <summary>
   /// Each step adds the growth value, for example MinSize=1 with Growth=2 and Steps=5

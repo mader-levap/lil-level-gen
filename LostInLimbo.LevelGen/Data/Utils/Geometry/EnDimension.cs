@@ -3,7 +3,7 @@ namespace LostInLimbo.LevelGen.Data.Utils.Geometry;
 /// <summary>
 /// Represents a dimension.
 /// </summary>
-public enum EnDimension
+public enum EnDimension : byte
 {
   /// <summary>Right (plus) - left (minus).</summary>
   X,

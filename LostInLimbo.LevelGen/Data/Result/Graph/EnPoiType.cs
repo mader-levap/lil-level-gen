@@ -8,7 +8,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Graph;
 /// a key/button/lever used to open a door.
 /// <para>Values are explicit because saved worlds store them (see <see cref="Api.Serializers.LevelGenWorldSerializer"/>): never change or reuse a value; add new members with new values.</para>
 /// </remarks>
-public enum EnPoiType
+public enum EnPoiType : byte
 {
   /// <summary>Place where the player starts.</summary>
   Start = 0,

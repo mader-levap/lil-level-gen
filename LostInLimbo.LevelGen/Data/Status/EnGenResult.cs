@@ -17,7 +17,7 @@ namespace LostInLimbo.LevelGen.Data.Status;
 /// and debug the issue; the issues themselves are reported through <see cref="GenerationStatus.ValidationIssues"/>.
 /// </para>
 /// </remarks>
-public enum EnGenResult
+public enum EnGenResult : byte
 {
   /// <summary>Generation has not run yet.</summary>
   None,

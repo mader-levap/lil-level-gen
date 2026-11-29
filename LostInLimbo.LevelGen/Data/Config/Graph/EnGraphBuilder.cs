@@ -3,7 +3,7 @@ namespace LostInLimbo.LevelGen.Data.Config.Graph;
 /// <summary>
 /// Enumerates known graph builders.
 /// </summary>
-public enum EnGraphBuilder
+public enum EnGraphBuilder : byte
 {
   /// <summary>Only one node with start and exit.</summary>
   OneNode,

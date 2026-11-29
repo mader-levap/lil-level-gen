@@ -112,7 +112,7 @@ internal sealed class ProcRelSizeResolver(PropData propData)
   #endregion
 
   /// <summary>Overall character of the relative sizes of one graph.</summary>
-  private enum EnProfile
+  private enum EnProfile : byte
   {
     /// <summary>One step: every node has the same size.</summary>
     SingleSize,

@@ -3,7 +3,7 @@ namespace LostInLimbo.LevelGen.Data.Status;
 /// <summary>
 /// Kind of run.
 /// </summary>
-public enum EnRunKind
+public enum EnRunKind : byte
 {
   /// <summary>Generate the entire level. Can be stopped early by an explicit pause request and resumed later.</summary>
   All,

@@ -62,7 +62,7 @@ internal sealed class GraphBuilderSimple(CnfGraphBuilder cnfGraphBuilder) : AGra
   /// algorithm: create a linear prefix of nodes, then attach the rest to a central node,
   /// handing over to a new central when the current one reaches <see cref="CnfGraphBuilderSimple.MaxExtraDegreeStar"/>.
   /// </summary>
-  private enum EnSkeletonScenario
+  private enum EnSkeletonScenario : byte
   {
     /// <summary>Linear prefix covers every node - a plain chain.</summary>
     Linear,

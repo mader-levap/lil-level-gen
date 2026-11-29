@@ -8,7 +8,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator;
 /// from a failed <b>validation</b> (graph/map is built, world stays available for debugging),
 /// which the caller maps to different terminal results.
 /// </remarks>
-internal enum EnGenerationOutcome
+internal enum EnGenerationOutcome : byte
 {
   /// <summary>The graph/map was built and validated successfully.</summary>
   Success,

@@ -3,7 +3,7 @@ namespace LostInLimbo.LevelGen.Data.Utils.Geometry;
 /// <summary>
 /// Represents a direction on a plane. All 8 directions are represented.
 /// </summary>
-public enum EnDir
+public enum EnDir : byte
 {
   /// <summary>North.</summary>
   N,
