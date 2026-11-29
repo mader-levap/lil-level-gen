@@ -32,6 +32,7 @@ public sealed class SweepReportTests
     // Assert: Report sections present, CSV has a header plus one row per run.
     Assert.StartsWith("# Seed sweep report", report);
     Assert.Contains("## Errors (by kind)", report);
+    Assert.Contains("## Warnings (count of runs)", report);
     Assert.Contains("- Status: Finished=3", report);
     Assert.Contains("| D | n | Size |", report);
     Assert.Contains("| D | Runs | Hits | Share |", report);
@@ -39,7 +40,7 @@ public sealed class SweepReportTests
     var lines = csv.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
     Assert.Equal(4, lines.Length);
     Assert.StartsWith("Index,Difficulty,", lines[0]);
-    Assert.EndsWith(",Issues", lines[0]);
+    Assert.EndsWith(",Issues,Warnings", lines[0]);
     Assert.Contains(",GenerationMs,WallMs,", lines[0]);
     Assert.Contains("## Timing", report);
     Assert.Contains("| Generation |", report);
@@ -95,6 +96,28 @@ public sealed class SweepReportTests
     Assert.DoesNotContain("--out", reproduce);
     Assert.Contains("- Command line as typed: `--runs 100 --out C:\\results`", text);
     Assert.Contains("| Output root | C:\\results |", text);
+  }
+
+  [Fact]
+  public void BuildReportAndCsv_RunsWithWarnings_ListWarningsWithoutCountingErrors()
+  {
+    // Arrange: Two runs warning the same kind (one twice), one clean run.
+    var first = Run(1, 0.2);
+    first.Warn("validator: DebugWarning: Deliberate validation warning.");
+    first.Warn("validator: DebugWarning: Deliberate validation warning.");
+    var second = Run(2, 0.2);
+    second.Warn("validator: DebugWarning: Deliberate validation warning.");
+    var result = new SweepResult([first, second, Run(3, 0.2)], []);
+
+    // Act: Build both outputs.
+    var report = SweepReport.BuildReport(result, TimeSpan.FromSeconds(1), "--runs 3");
+    var csv = SweepReport.BuildCsv(result.Records);
+
+    // Assert: The warning kind counts runs (2), not warnings (3); errors stay empty.
+    Assert.Contains("| 2 | `validator: DebugWarning: Deliberate validation warning.` |", report);
+    Assert.Contains("## Errors (by kind)" + Environment.NewLine + Environment.NewLine + "None.", report);
+    var lines = csv.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+    Assert.EndsWith(",\"\",\"validator: DebugWarning: Deliberate validation warning.\"", lines[2]);
   }
 
   #region Slow-run comments

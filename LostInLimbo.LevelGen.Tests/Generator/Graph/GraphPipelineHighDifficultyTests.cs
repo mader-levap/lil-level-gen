@@ -187,7 +187,7 @@ public sealed class GraphPipelineHighDifficultyTests
 
     if (result.Outcome != EnGenerationOutcome.Success)
     {
-      violations.Add($"outcome {result.Outcome}: {result.FailureReason} {shape}");
+      violations.Add($"outcome {result.Outcome}: {result.Result.Summary()} {shape}");
       return violations; // Graph may be partial; further structural checks would only add noise.
     }
 

@@ -4,8 +4,9 @@ namespace LostInLimbo.LevelGen.SeedSweep.Data;
 /// Everything measured for one run: props, resolved config values, graph metrics and errors.
 /// </summary>
 /// <remarks>
-/// Mutable so the runner and analyzer can fill it step by step. Every public property except
-/// <see cref="Issues"/> becomes one CSV column, in declaration order.
+/// Mutable so the runner and analyzer can fill it step by step. Every settable public property
+/// becomes one CSV column, in declaration order; <see cref="Issues"/> and <see cref="Warnings"/>
+/// follow as the last two columns.
 /// </remarks>
 internal sealed class RunRecord
 {
@@ -147,6 +148,9 @@ internal sealed class RunRecord
   /// <summary>Errors found in this run; empty for a clean run.</summary>
   public List<string> Issues { get; } = [];
 
+  /// <summary>Warnings found in this run (e.g. validator warnings); never make the run fail.</summary>
+  public List<string> Warnings { get; } = [];
+
   /// <summary>Backing field of <see cref="Generated"/>.</summary>
   private bool _generated;
 
@@ -162,6 +166,10 @@ internal sealed class RunRecord
   /// <summary>Records an error.</summary>
   /// <param name="message">Error description.</param>
   public void Error(string message) => Issues.Add(message);
+
+  /// <summary>Records a warning.</summary>
+  /// <param name="message">Warning description.</param>
+  public void Warn(string message) => Warnings.Add(message);
 
   /// <summary>Short identification for report examples, e.g. <c>#12 d5 Simple S7</c>.</summary>
   public string Label => $"#{Index} d{Difficulty} {Builder} S{Size}";

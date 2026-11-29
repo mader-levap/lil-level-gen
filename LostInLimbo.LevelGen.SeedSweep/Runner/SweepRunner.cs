@@ -160,7 +160,7 @@ internal static class SweepRunner
       record.Status = outcome.TimedOut ? "Timeout" : outcome.Status.Result.ToString();
       if (outcome.Status.Result != ExpectedResult(endAtPhase) || outcome.World is null)
       {
-        record.Error($"status {record.Status}: {outcome.Status.FailureReason ?? outcome.Status.Error?.Message}");
+        record.Error($"status {record.Status}: {StatusMessage(outcome.Status)}");
         return (record, config, null);
       }
 
@@ -226,6 +226,18 @@ internal static class SweepRunner
   /// <param name="endAtPhase">Phase after which the run stops; <see langword="null"/> for the whole pipeline.</param>
   /// <returns>Expected terminal status of a successful run.</returns>
   internal static EnGenResult ExpectedResult(EnPhase? endAtPhase) => endAtPhase is null ? EnGenResult.Finished : EnGenResult.Paused;
+
+  /// <summary>
+  /// Explains an unexpected status: its validation errors joined with "; ", else the message of its exception.
+  /// </summary>
+  /// <param name="status">Status of the run.</param>
+  /// <returns>The explanation; empty when the status carries neither.</returns>
+  internal static string StatusMessage(GenerationStatus status)
+  {
+    var errors = status.ValidationIssues.Where(issue => issue.IsError).Select(issue => $"{issue.Code}: {issue.Message}").ToList();
+    if (errors.Count > 0) return string.Join("; ", errors);
+    return status.Error?.Message ?? "";
+  }
 
   /// <summary>
   /// Whether the status loop should still spin rather than sleep; see <see cref="SpinPhase"/>.

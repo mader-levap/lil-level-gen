@@ -112,7 +112,7 @@ It will generate report `coverage.cobertura.xml` in directory `LostInLimbo.Level
 
 ### Seed sweep (mass generation)
 
-`LostInLimbo.LevelGen.SeedSweep` is a console harness, not part of `dotnet test`. It generates many levels through the whole pipeline via the public API and checks each graph against its props and config. It reports hard errors, such as broken structure, impossible POIs, unreachable nodes, validator failures and non-deterministic reruns. It also reports suspicious results, such as obstacles that only lock secret passages, keys lying next to their door in the start node, and connectivity shortfalls.
+`LostInLimbo.LevelGen.SeedSweep` is a console harness, not part of `dotnet test`. It generates many levels through the whole pipeline via the public API and checks each graph against its props and config. It reports hard errors, such as broken structure, impossible POIs, unreachable nodes, validator failures and non-deterministic reruns. It also reports suspicious results, such as obstacles that only lock secret passages, keys lying next to their door in the start node, and connectivity shortfalls. Validator warnings are listed separately (report section and a `Warnings` CSV column) and never count as errors.
 
 Run in terminal (Release is much faster):
 

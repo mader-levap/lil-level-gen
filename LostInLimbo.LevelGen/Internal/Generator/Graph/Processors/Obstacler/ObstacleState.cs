@@ -197,7 +197,7 @@ internal sealed class ObstacleState
   private bool[] FloodWithout(Guid blockedSolution)
   {
     var startId = Work.GetNode(Work.StartNode).Id;
-    var (reached, _) = _flood.Run(startId, Array.Empty<Guid>(), _solutionIds, blockedSolution);
+    var (reached, _) = _flood.Run(startId, [], _solutionIds, blockedSolution);
 
     var reachable = new bool[Work.NodeCount];
     for (var node = 0; node < reachable.Length; node++)

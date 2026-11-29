@@ -2,13 +2,14 @@ using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Config.Graph.Validator;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Validator;
+using LostInLimbo.LevelGen.Tests.Data.Status;
 using static LostInLimbo.LevelGen.Tests.Generator.Graph.GraphTestCreate;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Graph.Validator;
 
 /// <summary>
 /// Tests <see cref="GraphValidator"/>: structural prechecks, condition-aware flood-fill
-/// connectivity and the final beatability outcome with its failure reasons.
+/// connectivity and the final beatability outcome with its issues.
 /// </summary>
 /// <remarks>
 /// Grouped into suites: structure (references, POIs), the MaxEdges hard cap, connectivity
@@ -37,7 +38,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Success regardless of broken graph.
       Assert.True(result.Success);
-      Assert.Null(result.FailureReason);
+      Assert.Empty(result.Issues);
     }
 
     [Fact]
@@ -50,7 +51,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure with the dedicated reason.
       Assert.False(result.Success);
-      Assert.Equal("Graph is null.", result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.GraphNull, "Graph is null.");
     }
 
     [Fact]
@@ -64,7 +65,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure with the dedicated reason.
       Assert.False(result.Success);
-      Assert.Equal("Graph has no nodes.", result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.GraphEmpty, "Graph has no nodes.");
     }
 
     [Fact]
@@ -81,7 +82,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure with the dedicated reason.
       Assert.False(result.Success);
-      Assert.Equal("Graph has no Start POI.", result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.StartPoiMissing, "Graph has no Start POI.");
     }
 
     [Fact]
@@ -98,7 +99,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure with the dedicated reason.
       Assert.False(result.Success);
-      Assert.Equal("Graph has no Exit POI.", result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.ExitPoiMissing, "Graph has no Exit POI.");
     }
 
     [Fact]
@@ -113,9 +114,9 @@ public sealed class GraphValidatorTests
       // Act: Validate the minimal beatable graph.
       var result = Validate(graph);
 
-      // Assert: Success without a failure reason.
+      // Assert: Success without issues.
       Assert.True(result.Success);
-      Assert.Null(result.FailureReason);
+      Assert.Empty(result.Issues);
     }
 
     [Fact]
@@ -136,7 +137,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure naming the duplicated identifier.
       Assert.False(result.Success);
-      Assert.Equal($"Duplicate node id {Id(1)}.", result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.NodeIdDuplicate, $"Duplicate node id {Id(1)}.");
     }
 
     [Fact]
@@ -154,8 +155,8 @@ public sealed class GraphValidatorTests
       var second = validator.Validate();
 
       // Assert: Per-call state does not leak between calls, so both succeed.
-      Assert.True(first.Success, first.FailureReason);
-      Assert.True(second.Success, second.FailureReason);
+      Assert.True(first.Success, first.Summary());
+      Assert.True(second.Success, second.Summary());
     }
 
     [Fact]
@@ -178,8 +179,8 @@ public sealed class GraphValidatorTests
 
       // Assert: Both calls report the same unreachable-node failure.
       Assert.False(first.Success);
-      Assert.Equal("1 node(s) unreachable from start POI.", first.FailureReason);
-      Assert.Equal(first.FailureReason, second.FailureReason);
+      IssueAssert.FirstError(first, EnIssueCode.NodesUnreachable, "1 node(s) unreachable from start POI.");
+      Assert.Equal(first, second);
     }
 
     [Fact]
@@ -200,7 +201,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure naming the duplicated identifier.
       Assert.False(result.Success);
-      Assert.Equal($"Duplicate POI id {Id(10)}.", result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.PoiIdDuplicate, $"Duplicate POI id {Id(10)}.");
     }
 
     [Fact]
@@ -218,7 +219,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure naming the edge and the missing node.
       Assert.False(result.Success);
-      Assert.Equal($"Edge {Id(100)} references missing node {Id(999)}.", result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.EdgeMissingNode, $"Edge {Id(100)} references missing node {Id(999)}.");
     }
 
     [Fact]
@@ -236,7 +237,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure naming the self-looping edge.
       Assert.False(result.Success);
-      Assert.Equal($"Edge {Id(100)} connects node to itself.", result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.EdgeSelfLoop, $"Edge {Id(100)} connects node to itself.");
     }
 
     [Fact]
@@ -258,9 +259,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure naming the edge and the missing POI.
       Assert.False(result.Success);
-      Assert.Equal(
-        $"Condition on edge {Id(100)} references missing POI {Id(999)}.",
-        result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.ConditionPoiMissing, $"Condition on edge {Id(100)} references missing POI {Id(999)}.");
     }
 
     [Fact]
@@ -277,7 +276,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure naming the empty node identifier.
       Assert.False(result.Success);
-      Assert.Equal($"Node {Id(0)} has an empty id.", result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.NodeIdEmpty, $"Node {Id(0)} has an empty id.");
     }
 
     [Fact]
@@ -292,9 +291,10 @@ public sealed class GraphValidatorTests
       // Act: Validate the graph with an unassigned POI id.
       var result = Validate(graph);
 
-      // Assert: Failure naming the empty POI identifier, not a duplicate-id complaint.
-      Assert.False(result.Success);
-      Assert.Equal($"POI {Id(0)} has an empty id.", result.FailureReason);
+      // Assert: Failure naming the empty POI identifier, not a duplicate-id complaint. The
+      // broken POI is not indexed, so the graph also lacks a Start POI; both are reported.
+      IssueAssert.FirstError(result, EnIssueCode.PoiIdEmpty, $"POI {Id(0)} has an empty id.");
+      IssueAssert.Codes(result, EnIssueCode.PoiIdEmpty, EnIssueCode.StartPoiMissing);
     }
 
     [Fact]
@@ -316,7 +316,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure naming the empty edge identifier.
       Assert.False(result.Success);
-      Assert.Equal($"Edge {Id(0)} has an empty id.", result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.EdgeIdEmpty, $"Edge {Id(0)} has an empty id.");
     }
 
     [Fact]
@@ -342,7 +342,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure naming the duplicated identifier.
       Assert.False(result.Success);
-      Assert.Equal($"Duplicate edge id {Id(100)}.", result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.EdgeIdDuplicate, $"Duplicate edge id {Id(100)}.");
     }
 
     [Fact]
@@ -364,7 +364,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure reports the empty id directly instead of calling it missing.
       Assert.False(result.Success);
-      Assert.Equal($"Condition on edge {Id(100)} has an empty RequiresPoi.", result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.ConditionPoiEmpty, $"Condition on edge {Id(100)} has an empty RequiresPoi.");
     }
 
     [Fact]
@@ -387,9 +387,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure naming the edge, the POI and its offending type.
       Assert.False(result.Success);
-      Assert.Equal(
-        $"Condition on edge {Id(100)} references non-Solution POI {Id(12)} (type Goal).",
-        result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.ConditionPoiNotSolution, $"Condition on edge {Id(100)} references non-Solution POI {Id(12)} (type Goal).");
     }
   }
 
@@ -418,9 +416,9 @@ public sealed class GraphValidatorTests
       // Act: Validate the connected graph.
       var result = Validate(graph);
 
-      // Assert: Success without a failure reason.
+      // Assert: Success without issues.
       Assert.True(result.Success);
-      Assert.Null(result.FailureReason);
+      Assert.Empty(result.Issues);
     }
 
     [Fact]
@@ -441,9 +439,10 @@ public sealed class GraphValidatorTests
       // Act: Validate the graph with an unreachable exit.
       var result = Validate(graph);
 
-      // Assert: Failure reports the unreachable exit. Note this error takes precedence over the orphan node.
+      // Assert: The unreachable exit comes first, then the stuck start and the orphan node.
       Assert.False(result.Success);
-      Assert.Equal("Exit POI is not reachable from start POI.", result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.ExitUnreachable, $"Exit POI in node {Id(3)} is not reachable from any start POI.", LilIssueSubject.Node(Id(3)));
+      IssueAssert.Codes(result, EnIssueCode.ExitUnreachable, EnIssueCode.StartCannotReachExit, EnIssueCode.NodesUnreachable);
     }
 
     [Fact]
@@ -466,7 +465,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure reports how many nodes stayed unreachable.
       Assert.False(result.Success);
-      Assert.Equal("1 node(s) unreachable from start POI.", result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.NodesUnreachable, "1 node(s) unreachable from start POI.");
     }
 
     [Fact]
@@ -493,7 +492,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Success; walking against the one-way sense is not required here.
       Assert.True(result.Success);
-      Assert.Null(result.FailureReason);
+      Assert.Empty(result.Issues);
     }
 
     [Fact]
@@ -520,7 +519,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Exit itself is reachable, so the leftover count is reported.
       Assert.False(result.Success);
-      Assert.Equal("2 node(s) unreachable from start POI.", result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.NodesUnreachable, "2 node(s) unreachable from start POI.");
     }
 
     [Fact]
@@ -543,7 +542,8 @@ public sealed class GraphValidatorTests
 
       // Assert: The player cannot walk 2 -> 1, so the exit is unreachable.
       Assert.False(result.Success);
-      Assert.Equal("Exit POI is not reachable from start POI.", result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.ExitUnreachable, $"Exit POI in node {Id(1)} is not reachable from any start POI.", LilIssueSubject.Node(Id(1)));
+      IssueAssert.Codes(result, EnIssueCode.ExitUnreachable, EnIssueCode.StartCannotReachExit, EnIssueCode.NodesUnreachable);
     }
   }
 
@@ -569,7 +569,7 @@ public sealed class GraphValidatorTests
 
       // Assert: The key is collected at the start, so the door opens.
       Assert.True(result.Success);
-      Assert.Null(result.FailureReason);
+      Assert.Empty(result.Issues);
     }
 
     [Fact]
@@ -596,7 +596,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Flooding the key room unlocks the door in the next iteration.
       Assert.True(result.Success);
-      Assert.Null(result.FailureReason);
+      Assert.Empty(result.Issues);
     }
 
     [Fact]
@@ -623,7 +623,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Root cause is reported as the never-satisfied conditioned edge.
       Assert.False(result.Success);
-      Assert.Equal($"Conditioned edge {Id(101)} can never be satisfied.", result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.ConditionUnsatisfiable, $"Conditioned edge {Id(101)} can never be satisfied.");
     }
 
     [Fact]
@@ -652,7 +652,7 @@ public sealed class GraphValidatorTests
 
       // Assert: All conditions resolve after both branches flood.
       Assert.True(result.Success);
-      Assert.Null(result.FailureReason);
+      Assert.Empty(result.Issues);
     }
 
     [Fact]
@@ -679,7 +679,7 @@ public sealed class GraphValidatorTests
 
       // Assert: The conditioned edge can never be satisfied; that is the root cause.
       Assert.False(result.Success);
-      Assert.Equal($"Conditioned edge {Id(101)} can never be satisfied.", result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.ConditionUnsatisfiable, $"Conditioned edge {Id(101)} can never be satisfied.");
     }
 
     [Fact]
@@ -708,7 +708,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Both endpoints flood and the key is collected, so the shortcut passes too.
       Assert.True(result.Success);
-      Assert.Null(result.FailureReason);
+      Assert.Empty(result.Issues);
     }
 
     [Fact]
@@ -733,7 +733,7 @@ public sealed class GraphValidatorTests
       // Assert: The disconnected branch is the root cause; the gate is not a softlock
       // because the player can never stand at it.
       Assert.False(result.Success);
-      Assert.Equal("2 node(s) unreachable from start POI.", result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.NodesUnreachable, "2 node(s) unreachable from start POI.");
     }
 
     [Fact]
@@ -755,9 +755,10 @@ public sealed class GraphValidatorTests
       // Act: Validate the graph whose unreachable region contains a gated edge.
       var result = Validate(graph);
 
-      // Assert: The unreachable exit wins over the gate the player never encounters.
+      // Assert: The unreachable exit is reported; the gate the player never encounters is not.
       Assert.False(result.Success);
-      Assert.Equal("Exit POI is not reachable from start POI.", result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.ExitUnreachable, $"Exit POI in node {Id(2)} is not reachable from any start POI.", LilIssueSubject.Node(Id(2)));
+      IssueAssert.Codes(result, EnIssueCode.ExitUnreachable, EnIssueCode.StartCannotReachExit, EnIssueCode.NodesUnreachable);
     }
 
     [Fact]
@@ -786,7 +787,7 @@ public sealed class GraphValidatorTests
 
       // Assert: A gate on the reachable frontier keeps the softlock diagnosis.
       Assert.False(result.Success);
-      Assert.Equal($"Conditioned edge {Id(101)} can never be satisfied.", result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.ConditionUnsatisfiable, $"Conditioned edge {Id(101)} can never be satisfied.");
     }
 
     [Fact]
@@ -809,7 +810,7 @@ public sealed class GraphValidatorTests
 
       // Assert: One-way direction matters: only the unreachable node is reported.
       Assert.False(result.Success);
-      Assert.Equal("1 node(s) unreachable from start POI.", result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.NodesUnreachable, "1 node(s) unreachable from start POI.");
     }
   }
 
@@ -834,9 +835,11 @@ public sealed class GraphValidatorTests
       // Act: Validate the graph.
       var result = Validate(graph);
 
-      // Assert: Failure due to over-cap.
-      Assert.False(result.Success);
-      Assert.Equal($"Node {Id(1)} has 1 relationships, over its MaxEdges cap of 0.", result.FailureReason);
+      // Assert: Failure due to over-cap, reported for both capped endpoints in node order.
+      IssueAssert.FirstError(result, EnIssueCode.NodeOverMaxEdges, $"Node {Id(1)} has 1 relationships, over its MaxEdges cap of 0.",
+        LilIssueSubject.Node(Id(1)));
+      IssueAssert.Codes(result, EnIssueCode.NodeOverMaxEdges, EnIssueCode.NodeOverMaxEdges);
+      Assert.Equal([LilIssueSubject.Node(Id(2))], result.Issues[1].Subjects);
     }
 
     [Fact]
@@ -864,9 +867,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure naming the node, its degree and the cap.
       Assert.False(result.Success);
-      Assert.Equal(
-        $"Node {Id(1)} has 2 relationships, over its MaxEdges cap of 1.",
-        result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.NodeOverMaxEdges, $"Node {Id(1)} has 2 relationships, over its MaxEdges cap of 1.");
     }
 
     [Fact]
@@ -888,7 +889,7 @@ public sealed class GraphValidatorTests
 
       // Assert: The cap is inclusive, so the graph stays beatable.
       Assert.True(result.Success);
-      Assert.Null(result.FailureReason);
+      Assert.Empty(result.Issues);
     }
 
     [Fact]
@@ -909,7 +910,7 @@ public sealed class GraphValidatorTests
 
       // Assert: The negative cap disables the check entirely.
       Assert.True(result.Success);
-      Assert.Null(result.FailureReason);
+      Assert.Empty(result.Issues);
     }
 
     [Fact]
@@ -926,7 +927,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Zero relationships fit a zero cap.
       Assert.True(result.Success);
-      Assert.Null(result.FailureReason);
+      Assert.Empty(result.Issues);
     }
 
     [Fact]
@@ -952,9 +953,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Both passages count, so the first node reports two relationships.
       Assert.False(result.Success);
-      Assert.Equal(
-        $"Node {Id(1)} has 2 relationships, over its MaxEdges cap of 1.",
-        result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.NodeOverMaxEdges, $"Node {Id(1)} has 2 relationships, over its MaxEdges cap of 1.");
     }
 
     [Fact]
@@ -983,9 +982,7 @@ public sealed class GraphValidatorTests
 
       // Assert: The most structural reason is reported first.
       Assert.False(result.Success);
-      Assert.Equal(
-        $"Node {Id(1)} has 2 relationships, over its MaxEdges cap of 1.",
-        result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.NodeOverMaxEdges, $"Node {Id(1)} has 2 relationships, over its MaxEdges cap of 1.");
     }
   }
 
@@ -1015,7 +1012,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Exit must be reachable from all starts.
       Assert.False(result.Success);
-      Assert.Equal("Exit POI is not reachable from at least one start POI.", result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.StartCannotReachExit, $"Start POI in node {Id(2)} cannot reach any exit POI.", LilIssueSubject.Node(Id(2)));
     }
 
     [Fact]
@@ -1041,7 +1038,7 @@ public sealed class GraphValidatorTests
       var result = Validate(graph);
 
       // Assert: All starts can reach exit.
-      Assert.True(result.Success, result.FailureReason);
+      Assert.True(result.Success, result.Summary());
     }
 
     [Fact]
@@ -1067,7 +1064,8 @@ public sealed class GraphValidatorTests
 
       // Assert: All exits must be reachable.
       Assert.False(result.Success);
-      Assert.Equal("At least one exit POI is not reachable from any start POI.", result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.ExitUnreachable, $"Exit POI in node {Id(3)} is not reachable from any start POI.", LilIssueSubject.Node(Id(3)));
+      IssueAssert.Codes(result, EnIssueCode.ExitUnreachable, EnIssueCode.NodesUnreachable);
     }
 
     [Fact]
@@ -1093,7 +1091,7 @@ public sealed class GraphValidatorTests
       var result = Validate(graph);
 
       // Assert: All exits reachable.
-      Assert.True(result.Success, result.FailureReason);
+      Assert.True(result.Success, result.Summary());
     }
 
     [Fact]
@@ -1120,7 +1118,7 @@ public sealed class GraphValidatorTests
       var result = Validate(graph);
 
       // Assert: All starts reach at least one exit, all exits reachable by at least one start.
-      Assert.True(result.Success, result.FailureReason);
+      Assert.True(result.Success, result.Summary());
     }
 
     [Fact]
@@ -1148,7 +1146,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Some start cannot reach any exit.
       Assert.False(result.Success);
-      Assert.Equal("Exit POI is not reachable from at least one start POI.", result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.StartCannotReachExit, $"Start POI in node {Id(2)} cannot reach any exit POI.", LilIssueSubject.Node(Id(2)));
     }
 
     [Fact]
@@ -1176,7 +1174,8 @@ public sealed class GraphValidatorTests
 
       // Assert: Some exit not reachable by any start.
       Assert.False(result.Success);
-      Assert.Equal("At least one exit POI is not reachable from any start POI.", result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.ExitUnreachable, $"Exit POI in node {Id(4)} is not reachable from any start POI.", LilIssueSubject.Node(Id(4)));
+      IssueAssert.Codes(result, EnIssueCode.ExitUnreachable, EnIssueCode.NodesUnreachable);
     }
   }
 
@@ -1207,7 +1206,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure with the dedicated reason.
       Assert.False(result.Success);
-      Assert.Equal($"Goal POI {Id(12)} is in secret node {Id(3)}.", result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.GoalInSecretNode, $"Goal POI {Id(12)} is in secret node {Id(3)}.");
     }
 
     [Fact]
@@ -1233,7 +1232,7 @@ public sealed class GraphValidatorTests
       var result = Validate(graph);
 
       // Assert: An optional goal in a secret node is explicitly allowed.
-      Assert.True(result.Success, result.FailureReason);
+      Assert.True(result.Success, result.Summary());
     }
 
     [Fact]
@@ -1254,7 +1253,7 @@ public sealed class GraphValidatorTests
       var result = Validate(graph);
 
       // Assert: The rule only fires for secret nodes.
-      Assert.True(result.Success, result.FailureReason);
+      Assert.True(result.Success, result.Summary());
     }
 
     [Fact]
@@ -1277,7 +1276,7 @@ public sealed class GraphValidatorTests
       var result = Validate(graph);
 
       // Assert: Multiple goals per node are fine as far as the validator is concerned.
-      Assert.True(result.Success, result.FailureReason);
+      Assert.True(result.Success, result.Summary());
     }
 
     [Fact]
@@ -1305,7 +1304,7 @@ public sealed class GraphValidatorTests
 
       // Assert: The structural reason is reported first.
       Assert.False(result.Success);
-      Assert.Equal($"Goal POI {Id(12)} is in secret node {Id(3)}.", result.FailureReason);
+      IssueAssert.SingleError(result, EnIssueCode.GoalInSecretNode, $"Goal POI {Id(12)} is in secret node {Id(3)}.");
     }
   }
 
@@ -1347,9 +1346,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure names the stranded goal and the one-way passage that locks it out.
       Assert.False(result.Success);
-      Assert.Equal(
-        $"Goal POI {Id(12)} is stranded behind one-way passage {Id(101)}.",
-        result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.GoalStranded, $"Goal POI {Id(12)} is stranded behind one-way passage {Id(101)}.");
     }
 
     [Fact]
@@ -1376,7 +1373,7 @@ public sealed class GraphValidatorTests
       var result = Validate(graph);
 
       // Assert: The goal remains reachable from the far side, so the graph is fine.
-      Assert.True(result.Success, result.FailureReason);
+      Assert.True(result.Success, result.Summary());
     }
 
     [Fact]
@@ -1405,7 +1402,7 @@ public sealed class GraphValidatorTests
       var result = Validate(graph);
 
       // Assert: The goal is reachable from the far side via the return path.
-      Assert.True(result.Success, result.FailureReason);
+      Assert.True(result.Success, result.Summary());
     }
 
     [Fact]
@@ -1432,7 +1429,7 @@ public sealed class GraphValidatorTests
       var result = Validate(graph);
 
       // Assert: An optional goal may be left behind without softlocking the level.
-      Assert.True(result.Success, result.FailureReason);
+      Assert.True(result.Success, result.Summary());
     }
 
     [Fact]
@@ -1455,9 +1452,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure names the stranded goal and the locking one-way passage.
       Assert.False(result.Success);
-      Assert.Equal(
-        $"Goal POI {Id(12)} is stranded behind one-way passage {Id(100)}.",
-        result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.GoalStranded, $"Goal POI {Id(12)} is stranded behind one-way passage {Id(100)}.");
     }
 
     [Fact]
@@ -1487,7 +1482,7 @@ public sealed class GraphValidatorTests
       var result = Validate(graph);
 
       // Assert: Only exit-bound one-way passages are checked, so this graph is fine.
-      Assert.True(result.Success, result.FailureReason);
+      Assert.True(result.Success, result.Summary());
     }
 
     [Fact]
@@ -1517,9 +1512,7 @@ public sealed class GraphValidatorTests
 
       // Assert: The first offending one-way passage is reported, pinning list-order determinism.
       Assert.False(result.Success);
-      Assert.Equal(
-        $"Goal POI {Id(12)} is stranded behind one-way passage {Id(101)}.",
-        result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.GoalStranded, $"Goal POI {Id(12)} is stranded behind one-way passage {Id(101)}.");
     }
 
     [Fact]
@@ -1549,9 +1542,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure names the trapped goal and the locking one-way passage.
       Assert.False(result.Success);
-      Assert.Equal(
-        $"Goal POI {Id(12)} is trapped behind one-way passage {Id(100)} (far side cannot reach the Exit).",
-        result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.GoalTrapped, $"Goal POI {Id(12)} is trapped behind one-way passage {Id(100)} (far side cannot reach the Exit).");
     }
 
     [Fact]
@@ -1581,9 +1572,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure names the trapped solution and the locking one-way passage.
       Assert.False(result.Success);
-      Assert.Equal(
-        $"Solution POI {Id(12)} is trapped behind one-way passage {Id(100)} (far side cannot reach the Exit).",
-        result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.SolutionTrapped, $"Solution POI {Id(12)} is trapped behind one-way passage {Id(100)} (far side cannot reach the Exit).");
     }
 
     [Fact]
@@ -1615,9 +1604,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure names the trapped solution and the locking one-way passage.
       Assert.False(result.Success);
-      Assert.Equal(
-        $"Solution POI {Id(12)} is trapped behind one-way passage {Id(101)} (far side cannot reach the Exit).",
-        result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.SolutionTrapped, $"Solution POI {Id(12)} is trapped behind one-way passage {Id(101)} (far side cannot reach the Exit).");
     }
 
     [Fact]
@@ -1647,7 +1634,7 @@ public sealed class GraphValidatorTests
       var result = Validate(graph);
 
       // Assert: The level is winnable without ever crossing, so the dead end stays legal.
-      Assert.True(result.Success, result.FailureReason);
+      Assert.True(result.Success, result.Summary());
     }
 
     [Fact]
@@ -1675,7 +1662,7 @@ public sealed class GraphValidatorTests
       var result = Validate(graph);
 
       // Assert: Optional objectives never gate the exit, so the dead end stays legal.
-      Assert.True(result.Success, result.FailureReason);
+      Assert.True(result.Success, result.Summary());
     }
 
     [Fact]
@@ -1705,14 +1692,14 @@ public sealed class GraphValidatorTests
 
       // Assert: The unreachable region keeps the report instead of the innocent passage.
       Assert.False(result.Success);
-      Assert.Equal("1 node(s) unreachable from start POI.", result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.NodesUnreachable, "1 node(s) unreachable from start POI.");
     }
 
     [Fact]
     public void Validate_GapOneWayWithUnreachableExit_ReportsUnreachableExit()
     {
       // Arrange: The trapped-goal shape, but the exit itself is a disconnected island.
-      // The unreachable exit is the root cause of everything and must own the report, so
+      // The unreachable exit is the root cause of everything, so
       // the one-way check bails out before it can claim a trap.
       var graph = new LilGraph
       {
@@ -1728,9 +1715,10 @@ public sealed class GraphValidatorTests
       // Act: Validate the graph whose exit is broken outright.
       var result = Validate(graph);
 
-      // Assert: The guard lets CheckExits report the unreachable exit first.
+      // Assert: The guard skips the one-way check; only the exit issues are reported.
       Assert.False(result.Success);
-      Assert.Equal("Exit POI is not reachable from start POI.", result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.ExitUnreachable, $"Exit POI in node {Id(3)} is not reachable from any start POI.", LilIssueSubject.Node(Id(3)));
+      IssueAssert.Codes(result, EnIssueCode.ExitUnreachable, EnIssueCode.StartCannotReachExit, EnIssueCode.NodesUnreachable);
     }
 
     [Fact]
@@ -1755,7 +1743,7 @@ public sealed class GraphValidatorTests
 
       // Assert: The orphan keeps the unreachable report instead of a false strand claim.
       Assert.False(result.Success);
-      Assert.Equal("1 node(s) unreachable from start POI.", result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.NodesUnreachable, "1 node(s) unreachable from start POI.");
     }
 
     [Fact]
@@ -1782,8 +1770,8 @@ public sealed class GraphValidatorTests
       var result = Validate(graph);
 
       // Assert: The empty dead end is allowed.
-      Assert.True(result.Success, result.FailureReason);
-      Assert.Null(result.FailureReason);
+      Assert.True(result.Success, result.Summary());
+      Assert.Empty(result.Issues);
     }
 
     [Fact]
@@ -1810,9 +1798,7 @@ public sealed class GraphValidatorTests
 
       // Assert: The one-way is a point of no return even though the dead end is empty.
       Assert.False(result.Success);
-      Assert.Equal(
-        $"One-way passage {Id(101)} is a point of no return: the far side cannot reach the Exit.",
-        result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.OneWayPointOfNoReturn, $"One-way passage {Id(101)} is a point of no return: the far side cannot reach the Exit.");
     }
 
     [Fact]
@@ -1844,9 +1830,7 @@ public sealed class GraphValidatorTests
       // Assert: The far side of the one-way holds no exit, so the passage itself is rejected
       // before the conditioned gate is ever considered.
       Assert.False(result.Success);
-      Assert.Equal(
-        $"One-way passage {Id(101)} is a point of no return: the far side cannot reach the Exit.",
-        result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.OneWayPointOfNoReturn, $"One-way passage {Id(101)} is a point of no return: the far side cannot reach the Exit.");
     }
 
     [Fact]
@@ -1874,8 +1858,8 @@ public sealed class GraphValidatorTests
       var result = Validate(graph);
 
       // Assert: Winning requires every mandatory goal reached; both are.
-      Assert.True(result.Success, result.FailureReason);
-      Assert.Null(result.FailureReason);
+      Assert.True(result.Success, result.Summary());
+      Assert.Empty(result.Issues);
     }
 
     [Fact]
@@ -1906,9 +1890,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure names the first goal in node-list order.
       Assert.False(result.Success);
-      Assert.Equal(
-        $"Goal POI {Id(20)} is stranded behind one-way passage {Id(102)}.",
-        result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.GoalStranded, $"Goal POI {Id(20)} is stranded behind one-way passage {Id(102)}.");
     }
 
     [Fact]
@@ -1938,7 +1920,198 @@ public sealed class GraphValidatorTests
 
       // Assert: Unreachable content keeps the unreachable-node report.
       Assert.False(result.Success);
-      Assert.Equal("1 node(s) unreachable from start POI.", result.FailureReason);
+      IssueAssert.FirstError(result, EnIssueCode.NodesUnreachable, "1 node(s) unreachable from start POI.");
+    }
+  }
+
+  /// <summary>
+  /// Tests multi-issue reporting: every check of a stage reports all its problems, an error in
+  /// a stage skips the later stages, and the issue list is deterministic.
+  /// </summary>
+  public sealed class MultipleIssuesTests
+  {
+    [Fact]
+    public void Validate_SeveralDuplicateNodeIds_ReportsEach()
+    {
+      // Arrange: Two different ids, each used twice.
+      var graph = new LilGraph
+      {
+        Nodes =
+        [
+          Node(1, Poi(10, EnPoiType.Start)),
+          Node(1),
+          Node(2, Poi(11, EnPoiType.Exit)),
+          Node(2),
+        ],
+      };
+
+      // Act: Validate.
+      var result = Validate(graph);
+
+      // Assert: One issue per duplicate, in node order, each naming its node.
+      IssueAssert.Codes(result, EnIssueCode.NodeIdDuplicate, EnIssueCode.NodeIdDuplicate);
+      Assert.Equal([LilIssueSubject.Node(Id(1))], result.Issues[0].Subjects);
+      Assert.Equal([LilIssueSubject.Node(Id(2))], result.Issues[1].Subjects);
+    }
+
+    [Fact]
+    public void Validate_NoStartAndNoExit_ReportsBoth()
+    {
+      // Arrange: A single plain node.
+      var graph = new LilGraph { Nodes = [Node(1)] };
+
+      // Act: Validate.
+      var result = Validate(graph);
+
+      // Assert: Both missing POIs are reported.
+      IssueAssert.Codes(result, EnIssueCode.StartPoiMissing, EnIssueCode.ExitPoiMissing);
+    }
+
+    [Fact]
+    public void Validate_SeveralStructuralProblems_ReportsAllChecksOfStage()
+    {
+      // Arrange: Goal in a secret node, an edge to a missing node, a self-loop and a node
+      // over its MaxEdges cap - all problems of the structural stage.
+      var graph = new LilGraph
+      {
+        Nodes =
+        [
+          Node(1, 0, Poi(10, EnPoiType.Start)),
+          Node(2, Poi(11, EnPoiType.Exit)),
+          Node(3, Poi(12, EnPoiType.Goal)) with { Secret = true },
+        ],
+        Edges =
+        [
+          Edge(100, from: 1, to: 2),
+          Edge(101, from: 2, to: 999),
+          Edge(102, from: 2, to: 2),
+        ],
+      };
+
+      // Act: Validate.
+      var result = Validate(graph);
+
+      // Assert: Every problem is reported, in check order; reachability (the unreachable
+      // secret node) is skipped because the stage had errors.
+      IssueAssert.Codes(result,
+        EnIssueCode.GoalInSecretNode, EnIssueCode.EdgeMissingNode, EnIssueCode.EdgeSelfLoop, EnIssueCode.NodeOverMaxEdges);
+      Assert.Equal([LilIssueSubject.Poi(Id(12)), LilIssueSubject.Node(Id(3))], result.Issues[0].Subjects);
+      Assert.Equal([LilIssueSubject.Edge(Id(101))], result.Issues[1].Subjects);
+      Assert.Equal([LilIssueSubject.Edge(Id(102)), LilIssueSubject.Node(Id(2))], result.Issues[2].Subjects);
+      Assert.Equal([LilIssueSubject.Node(Id(1))], result.Issues[3].Subjects);
+    }
+
+    [Fact]
+    public void Validate_StructuralError_SkipsReachabilityStage()
+    {
+      // Arrange: A dangling edge plus an isolated node that reachability would report.
+      var graph = new LilGraph
+      {
+        Nodes =
+        [
+          Node(1, Poi(10, EnPoiType.Start)),
+          Node(2, Poi(11, EnPoiType.Exit)),
+          Node(3),
+        ],
+        Edges =
+        [
+          Edge(100, from: 1, to: 2),
+          Edge(101, from: 1, to: 999),
+        ],
+      };
+
+      // Act: Validate.
+      var result = Validate(graph);
+
+      // Assert: Only the structural error; the unreachable node is not reported.
+      IssueAssert.SingleError(result, EnIssueCode.EdgeMissingNode, $"Edge {Id(101)} references missing node {Id(999)}.",
+        LilIssueSubject.Edge(Id(101)));
+    }
+
+    [Fact]
+    public void Validate_SeveralUnsatisfiableGates_ReportsEach()
+    {
+      // Arrange: Two gates at the start, each locked by a solution behind the other one.
+      var graph = new LilGraph
+      {
+        Nodes =
+        [
+          Node(1, Poi(10, EnPoiType.Start)),
+          Node(2, Poi(11, EnPoiType.Exit)),
+          Node(3, Poi(13, EnPoiType.Solution)),
+          Node(4, Poi(14, EnPoiType.Solution)),
+        ],
+        Edges =
+        [
+          Edge(100, from: 1, to: 2),
+          Edge(101, from: 1, to: 3, conditions: [Condition(14)]),
+          Edge(102, from: 1, to: 4, conditions: [Condition(13)]),
+        ],
+      };
+
+      // Act: Validate.
+      var result = Validate(graph);
+
+      // Assert: Both softlocks, then the region they cut off.
+      IssueAssert.Codes(result,
+        EnIssueCode.ConditionUnsatisfiable, EnIssueCode.ConditionUnsatisfiable, EnIssueCode.NodesUnreachable);
+      Assert.Equal([LilIssueSubject.Edge(Id(101))], result.Issues[0].Subjects);
+      Assert.Equal([LilIssueSubject.Edge(Id(102))], result.Issues[1].Subjects);
+      Assert.Equal("2 node(s) unreachable from start POI.", result.Issues[2].Message);
+    }
+
+    [Fact]
+    public void Validate_TwoUnreachableExits_ReportsEachExitAndUnreachableNodes()
+    {
+      // Arrange: One reachable exit and two isolated ones.
+      var graph = new LilGraph
+      {
+        Nodes =
+        [
+          Node(1, Poi(10, EnPoiType.Start)),
+          Node(2, Poi(11, EnPoiType.Exit)),
+          Node(3, Poi(12, EnPoiType.Exit)),
+          Node(4, Poi(13, EnPoiType.Exit)),
+        ],
+        Edges = [Edge(100, from: 1, to: 2)],
+      };
+
+      // Act: Validate.
+      var result = Validate(graph);
+
+      // Assert: One issue per unreachable exit, then one listing every unreachable node.
+      IssueAssert.Codes(result, EnIssueCode.ExitUnreachable, EnIssueCode.ExitUnreachable, EnIssueCode.NodesUnreachable);
+      Assert.Equal($"Exit POI in node {Id(3)} is not reachable from any start POI.", result.Issues[0].Message);
+      Assert.Equal([LilIssueSubject.Node(Id(4))], result.Issues[1].Subjects);
+      Assert.Equal([LilIssueSubject.Node(Id(3)), LilIssueSubject.Node(Id(4))], result.Issues[2].Subjects);
+    }
+
+    [Fact]
+    public void Validate_SameBrokenGraphTwice_ProducesIdenticalIssues()
+    {
+      // Arrange: Graph with several reachability issues and one reused validator.
+      var graph = new LilGraph
+      {
+        Nodes =
+        [
+          Node(1, Poi(10, EnPoiType.Start)),
+          Node(2, Poi(11, EnPoiType.Exit)),
+          Node(3, Poi(12, EnPoiType.Exit)),
+          Node(4),
+        ],
+        Edges = [Edge(100, from: 1, to: 2)],
+      };
+      var validator = new GraphValidator(graph, CnfValidGraphOpt.DefEnabled);
+
+      // Act: Validate twice on the same instance and once on a fresh one.
+      var first = validator.Validate();
+      var second = validator.Validate();
+      var fresh = Validate(graph);
+
+      // Assert: Deterministic, and a repeated call does not accumulate issues.
+      Assert.Equal(first, second);
+      Assert.Equal(first, fresh);
+      Assert.Equal(2, first.Issues.Count);
     }
   }
 

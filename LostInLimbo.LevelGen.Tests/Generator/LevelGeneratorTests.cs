@@ -6,6 +6,7 @@ using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Internal.Generator;
 using LostInLimbo.LevelGen.Internal.Status;
+using LostInLimbo.LevelGen.Tests.Data.Status;
 
 namespace LostInLimbo.LevelGen.Tests.Generator;
 
@@ -335,7 +336,7 @@ public sealed class LevelGeneratorTests
       // consumer can never observe the invalid graph and resume cannot re-run the build.
       Assert.Equal(EnGenResult.Error, statusStore.Current.Result);
       var error = Assert.IsType<InvalidOperationException>(statusStore.Current.Error);
-      Assert.Equal("Graph generation failed. Reason: Deliberate failure at the very start.", error.Message);
+      Assert.Equal("Graph generation failed. Reason: Error DebugFailure: Deliberate failure at the very start.", error.Message);
       Assert.Null(statusStore.CurrentSnapshot.World);
     }
 
@@ -358,13 +359,36 @@ public sealed class LevelGeneratorTests
       // the reason so the consumer can show why validation failed.
       Assert.Equal(EnGenResult.ValidationError, statusStore.Current.Result);
       Assert.Null(statusStore.Current.Error);
-      Assert.Equal("Deliberate validation failure.", statusStore.Current.FailureReason);
+      IssueAssert.SingleError(LilResult.FromIssues(statusStore.Current.ValidationIssues), EnIssueCode.DebugFailure, "Deliberate validation failure.");
 
       // Assert: The fully built graph is published for debugging, still in the graph phase
       // (the map phase was never entered).
       LilWorld world = PublishedWorld(statusStore);
       Assert.Equal(EnPhase.Graph, world.Phase);
       Assert.NotEmpty(world.Graph.Nodes);
+    }
+
+    [Fact]
+    public void Execute_WithValidationWarning_FinishesAndPublishesWarning()
+    {
+      // Arrange: Generator whose graph validation reports a warning via the debug hook.
+      var statusStore = new GenerationStatusStore();
+      Assert.True(statusStore.TryBeginRun());
+      var config = CnfLevelGeneration.Default with
+      {
+        Debug = new CnfDebug { WarnGraphValidation = true, PlaceholderSleep = 0 },
+      };
+      var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
+
+      // Act: Run generation.
+      generator.Execute();
+
+      // Assert: A warning never fails the run, but reaches the consumer through the status.
+      Assert.Equal(EnGenResult.Finished, statusStore.Current.Result);
+      var issue = Assert.Single(statusStore.Current.ValidationIssues);
+      Assert.Equal(EnIssueSeverity.Warning, issue.Severity);
+      Assert.Equal(EnIssueCode.DebugWarning, issue.Code);
+      Assert.Equal(EnPhase.Completed, PublishedWorld(statusStore).Phase);
     }
 
     [Fact]
@@ -778,6 +802,27 @@ public sealed class LevelGeneratorTests
       Assert.Equal(EnGenResult.Finished, statusStore.Current.Result);
       Assert.Equal(EnPhase.Completed, PublishedWorld(statusStore).Phase);
       Assert.Equal(3L, PublishedWorld(statusStore).Stats.Steps);
+    }
+
+    [Fact]
+    public void Execute_WithGraphWarningAndResume_KeepsWarning()
+    {
+      // Arrange: Run with a graph validation warning, stopped after the graph phase.
+      var config = EndAtConfig(EnPhase.Graph, placeholderSteps: 3) with
+      {
+        Debug = EndAtConfig(EnPhase.Graph, placeholderSteps: 3).Debug! with { WarnGraphValidation = true },
+      };
+      var (statusStore, generator) = ExecuteOnce(EnRunKind.All, config);
+      Assert.Equal(EnGenResult.Paused, statusStore.Current.Result);
+      Assert.Equal(EnIssueCode.DebugWarning, Assert.Single(statusStore.Current.ValidationIssues).Code);
+
+      // Act: Resume; graph validation does not run again.
+      Assert.True(statusStore.TryBeginRun());
+      generator.Execute();
+
+      // Assert: The warning reported before the pause is still part of the finished status.
+      Assert.Equal(EnGenResult.Finished, statusStore.Current.Result);
+      Assert.Equal(EnIssueCode.DebugWarning, Assert.Single(statusStore.Current.ValidationIssues).Code);
     }
 
     [Fact]

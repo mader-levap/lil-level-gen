@@ -214,6 +214,6 @@ internal static class GraphTestAssert
 
     // Assert: The validation reports success; otherwise its reason explains the failure.
     if (failMsg != "") failMsg += "\n";
-    Assert.True(result.Success, failMsg + result.FailureReason);
+    Assert.True(result.Success, failMsg + result.Summary());
   }
 }

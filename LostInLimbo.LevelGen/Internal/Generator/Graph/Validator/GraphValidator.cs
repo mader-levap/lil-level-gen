@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Data.Config.Graph.Validator;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Meta;
+using LostInLimbo.LevelGen.Internal.Generator.Validation;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Validator;
 
@@ -22,27 +23,28 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Validator;
 /// solutions and unlock further passages. The loop stops when nothing new floods.
 /// </para>
 /// <para>
-/// Failure reasons are reported from most specific to least specific, so the message
-/// points at the root cause. Each reason is reported only for the first failing check,
-/// in this order:
+/// Checks run in gated stages. Every check of a stage runs and reports every problem it finds
+/// (see <see cref="LilResult.Issues"/>); when a stage reported an error, the later stages are
+/// skipped, because they rely on what the earlier ones verified. Warnings never gate. Stages,
+/// in order:
 /// </para>
-/// <list type="bullet">
-/// <item>Structural problems (null or empty graph, empty or duplicate identifiers, missing
-/// nodes, missing Start or Exit POIs, dangling references, conditions pointing at missing
-/// or non-Solution POIs, nodes over their <see cref="LilNode.MaxEdges"/> hard cap, a Goal
-/// POI inside a secret node) - reported before any traversal.</item>
-/// <item>A conditioned passage the player can reach but can never satisfy (softlock).</item>
-/// <item>A mandatory objective trapped behind a one-way passage whose far side never
-/// reaches an exit, or stranded behind a one-way passage leading toward the exit. The
-/// one-way checks bail out entirely when no exit is reachable at all, so their reasons
-/// never compete with the unreachable-exit reason.</item>
-/// <item>An unreachable exit.</item>
-/// <item>Leftover unreachable nodes as the catch-all (e.g. a disconnected dead-end branch
-/// while the exit itself is fine).</item>
+/// <list type="number">
+/// <item>Fundamentals: null or empty graph.</item>
+/// <item>Indexes: empty or duplicate node and POI identifiers, missing Start or Exit POIs.</item>
+/// <item>Structure: a Goal POI inside a secret node, edge identity and dangling references,
+/// conditions pointing at missing or non-Solution POIs, nodes over their
+/// <see cref="LilNode.MaxEdges"/> hard cap.</item>
+/// <item>Reachability: conditioned passages the player can reach but never satisfy (softlocks);
+/// mandatory objectives trapped behind or stranded by one-way passages; unreachable exits,
+/// starts that cannot reach an exit and leftover unreachable nodes. All three checks run, so
+/// one root cause may be reported by several of them. The one-way checks are skipped entirely
+/// when no exit is reachable at all, since then they have nothing to measure.</item>
 /// </list>
 /// <para>
 /// A conditioned edge wholly inside an unreachable branch is never a softlock - the player
-/// cannot stand at it - so it falls through to the unreachable-region reasons.
+/// cannot stand at it - so it is covered by the unreachable-region issues instead. Issues are
+/// reported in list order of nodes, POIs and edges, never in hash-set order, so the issue list
+/// is deterministic.
 /// </para>
 /// <para>
 /// Instances hold per-call state that is reset at the start of every validation, so one
@@ -67,6 +69,9 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
   private readonly LilGraph? _graph = graph;
   /// <summary>Validator options.</summary>
   private readonly CnfValidGraphOpt _options = options;
+
+  /// <summary>Issues of the current call; replaced at the start of every validation.</summary>
+  private IssueCollector _issues = new();
 
   /// <summary>All nodes mapped by id.</summary>
   private Dictionary<Guid, LilNode>? _nodesById;
@@ -93,8 +98,9 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
   /// Validates the given level graph for beatability.
   /// </summary>
   /// <returns>
-  /// A result whose <see cref="LilResult.Success"/> is <see langword="true"/> when the graph is valid
-  /// (beatable) or validation is skipped; otherwise a failed result with the reason of the first failed check.
+  /// A result with every issue found by the stages that ran (see type remarks); its
+  /// <see cref="LilResult.Success"/> is <see langword="true"/> when no error was found (the graph is
+  /// beatable) or validation is skipped. Deterministic for the same graph.
   /// </returns>
   /// <param name="cancellationToken">Token checked between checks and inside the quadratic ones.</param>
   /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
@@ -102,22 +108,33 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
   {
     if (!_options.Enabled) return LilResult.Succeed(); // Validation skipped.
 
+    ResetState();
+
     // Each check is a checkpoint; the two quadratic ones also check inside their loops.
-    Func<LilResult?>[] checks =
+    Action[][] stages =
     [
-      CheckFundamental, Setup, CheckGoalSecrets, CheckEdges, CheckMaxEdges,
-      () => CheckTraversals(cancellationToken),
-      () => CheckGoalBeatability(cancellationToken),
-      CheckExits,
+      [CheckFundamental],
+      [Setup],
+      [CheckGoalSecrets, CheckEdges, CheckMaxEdges],
+      [
+        () => CheckTraversals(cancellationToken),
+        () => CheckGoalBeatability(cancellationToken),
+        CheckExits,
+      ],
     ];
-    foreach (var check in checks)
+    foreach (var stage in stages)
     {
-      cancellationToken.ThrowIfCancellationRequested();
-      LilResult? result = check();
-      if (result != null) return result;
+      foreach (var check in stage)
+      {
+        cancellationToken.ThrowIfCancellationRequested();
+        check();
+      }
+
+      // Later stages rely on what this one verified.
+      if (_issues.HasErrors) break;
     }
 
-    return LilResult.Succeed(); // Success: All checks passed.
+    return _issues.ToResult();
   }
 
   #endregion
@@ -125,41 +142,45 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
   #region Checks
 
   /// <summary>
-  /// Checks fundamentals.
+  /// Checks fundamentals: the graph exists and has nodes.
   /// </summary>
-  /// <returns>Null if success, otherwise failure.</returns>
-  private LilResult? CheckFundamental()
+  private void CheckFundamental()
   {
-    if (_graph is null) return LilResult.Fail("Graph is null.");
-    if (_graph.Nodes.Count == 0) return LilResult.Fail("Graph has no nodes.");
-    return null; // Success: Graph exists and has nodes.
+    if (_graph is null) _issues.Error(EnIssueCode.GraphNull, "Graph is null.");
+    else if (_graph.Nodes.Count == 0) _issues.Error(EnIssueCode.GraphEmpty, "Graph has no nodes.");
   }
 
   /// <summary>
-  /// Sets up internal data: resets the state of any previous call, builds the node and POI
-  /// indexes, rejecting empty or duplicate node/POI identifiers, records which nodes carry a
-  /// mandatory Goal POI, and requires at least one Start and one Exit POI.
+  /// Sets up internal data: builds the node and POI indexes, reporting every empty or
+  /// duplicate node/POI identifier (the first occurrence of an id wins the index), records
+  /// which nodes carry a mandatory Goal POI, and requires at least one Start and one Exit POI.
   /// </summary>
-  /// <returns>Null if success, otherwise failure.</returns>
-  private LilResult? Setup()
+  private void Setup()
   {
-    ResetState();
-
     _nodesById = new Dictionary<Guid, LilNode>(_graph!.Nodes.Count);
     foreach (var node in _graph.Nodes)
     {
-      if (node.Id == Guid.Empty) return LilResult.Fail($"Node {node.Id} has an empty id.");
-
-      if (!_nodesById.TryAdd(node.Id, node)) return LilResult.Fail($"Duplicate node id {node.Id}.");
+      if (node.Id == Guid.Empty)
+        _issues.Error(EnIssueCode.NodeIdEmpty, $"Node {node.Id} has an empty id.", LilIssueSubject.Node(node.Id));
+      else if (!_nodesById.TryAdd(node.Id, node))
+        _issues.Error(EnIssueCode.NodeIdDuplicate, $"Duplicate node id {node.Id}.", LilIssueSubject.Node(node.Id));
     }
 
     foreach (var node in _graph.Nodes)
     {
       foreach (var poi in node.Pois)
       {
-        if (poi.Id == Guid.Empty) return LilResult.Fail($"POI {poi.Id} has an empty id.");
+        if (poi.Id == Guid.Empty)
+        {
+          _issues.Error(EnIssueCode.PoiIdEmpty, $"POI {poi.Id} has an empty id.", LilIssueSubject.Poi(poi.Id), LilIssueSubject.Node(node.Id));
+          continue;
+        }
 
-        if (!_poiTypes.TryAdd(poi.Id, poi.Type)) return LilResult.Fail($"Duplicate POI id {poi.Id}.");
+        if (!_poiTypes.TryAdd(poi.Id, poi.Type))
+        {
+          _issues.Error(EnIssueCode.PoiIdDuplicate, $"Duplicate POI id {poi.Id}.", LilIssueSubject.Poi(poi.Id), LilIssueSubject.Node(node.Id));
+          continue;
+        }
 
         if (poi.Type == EnPoiType.Start) _startNodeIds.Add(node.Id);
         else if (poi.Type == EnPoiType.Exit) _exitNodeIds.Add(node.Id);
@@ -167,84 +188,103 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
       }
     }
 
-    if (_startNodeIds.Count == 0) return LilResult.Fail("Graph has no Start POI.");
-    if (_exitNodeIds.Count == 0) return LilResult.Fail("Graph has no Exit POI.");
-
-    return null; // Success: Basic structure of graph is valid.
+    if (_startNodeIds.Count == 0) _issues.Error(EnIssueCode.StartPoiMissing, "Graph has no Start POI.");
+    if (_exitNodeIds.Count == 0) _issues.Error(EnIssueCode.ExitPoiMissing, "Graph has no Exit POI.");
   }
 
   /// <summary>
   /// Checks that no secret node hosts a <see cref="EnPoiType.Goal"/> POI - a mandatory
   /// objective must stay findable without knowing about the hidden passage. An
   /// <see cref="EnPoiType.OptionalGoal"/> POI is allowed in a secret node, and multiple
-  /// goals in one (non-secret) node are fine.
+  /// goals in one (non-secret) node are fine. Reports every such Goal POI.
   /// </summary>
   /// <remarks>Runs after <see cref="Setup"/>, so all POIs are known to be unique.</remarks>
-  /// <returns>Null if success, otherwise failure.</returns>
-  private LilResult? CheckGoalSecrets()
+  private void CheckGoalSecrets()
   {
     foreach (var node in _graph!.Nodes)
     {
       if (!node.Secret) continue;
 
-      var goal = node.FindPoi(EnPoiType.Goal);
-      if (goal != null) return LilResult.Fail($"Goal POI {goal.Id} is in secret node {node.Id}.");
+      foreach (var poi in node.Pois)
+      {
+        if (poi.Type != EnPoiType.Goal) continue;
+        _issues.Error(EnIssueCode.GoalInSecretNode, $"Goal POI {poi.Id} is in secret node {node.Id}.",
+          LilIssueSubject.Poi(poi.Id), LilIssueSubject.Node(node.Id));
+      }
     }
-
-    return null; // Success: No secret contain obligatory goal.
   }
 
   /// <summary>
   /// Checks edge identity (non-empty, unique) and reference integrity: both endpoints must
   /// exist and differ, and every condition must carry a non-empty <see cref="LilCondition.RequiresPoi"/>
-  /// that references an existing POI of type <see cref="EnPoiType.Solution"/>.
+  /// that references an existing POI of type <see cref="EnPoiType.Solution"/>. Reports every
+  /// problem of every edge; the self-loop check is skipped for an edge with a missing endpoint.
   /// </summary>
   /// <remarks>Runs after <see cref="Setup"/>, so every node and POI identifier is known to be
   /// non-empty and unique.</remarks>
-  /// <returns>Null if success, otherwise failure.</returns>
-  private LilResult? CheckEdges()
+  private void CheckEdges()
   {
     var edgeIds = new HashSet<Guid>();
     foreach (var edge in _graph!.Edges)
     {
+      var edgeSubject = LilIssueSubject.Edge(edge.Id);
+
       if (edge.Id == Guid.Empty)
-        return LilResult.Fail($"Edge {edge.Id} has an empty id.");
+        _issues.Error(EnIssueCode.EdgeIdEmpty, $"Edge {edge.Id} has an empty id.", edgeSubject);
+      else if (!edgeIds.Add(edge.Id))
+        _issues.Error(EnIssueCode.EdgeIdDuplicate, $"Duplicate edge id {edge.Id}.", edgeSubject);
 
-      if (!edgeIds.Add(edge.Id))
-        return LilResult.Fail($"Duplicate edge id {edge.Id}.");
+      var fromExists = _nodesById!.ContainsKey(edge.From);
+      var toExists = _nodesById!.ContainsKey(edge.To);
+      if (!fromExists)
+        _issues.Error(EnIssueCode.EdgeMissingNode, $"Edge {edge.Id} references missing node {edge.From}.", edgeSubject);
+      if (!toExists)
+        _issues.Error(EnIssueCode.EdgeMissingNode, $"Edge {edge.Id} references missing node {edge.To}.", edgeSubject);
 
-      if (!_nodesById!.ContainsKey(edge.From))
-        return LilResult.Fail($"Edge {edge.Id} references missing node {edge.From}.");
+      if (fromExists && toExists && edge.From == edge.To)
+        _issues.Error(EnIssueCode.EdgeSelfLoop, $"Edge {edge.Id} connects node to itself.",
+          edgeSubject, LilIssueSubject.Node(edge.From));
 
-      if (!_nodesById!.ContainsKey(edge.To))
-        return LilResult.Fail($"Edge {edge.Id} references missing node {edge.To}.");
-
-      if (edge.From == edge.To)
-        return LilResult.Fail($"Edge {edge.Id} connects node to itself.");
-
-      foreach (var condition in edge.Conditions)
-      {
-        if (condition.RequiresPoi == Guid.Empty)
-          return LilResult.Fail($"Condition on edge {edge.Id} has an empty RequiresPoi.");
-
-        if (!_poiTypes.TryGetValue(condition.RequiresPoi, out var poiType))
-          return LilResult.Fail($"Condition on edge {edge.Id} references missing POI {condition.RequiresPoi}.");
-
-        if (condition.Type == EnConditionType.ReqSolution && poiType != EnPoiType.Solution)
-          return LilResult.Fail(
-            $"Condition on edge {edge.Id} references non-Solution POI {condition.RequiresPoi} (type {poiType}).");
-      }
+      CheckConditions(edge, edgeSubject);
     }
-    return null; // Success: All edges are valid.
+  }
+
+  /// <summary>Checks every condition of one edge; see <see cref="CheckEdges"/>.</summary>
+  /// <param name="edge">Edge whose conditions are checked.</param>
+  /// <param name="edgeSubject">Subject of the edge, shared by all its issues.</param>
+  private void CheckConditions(LilEdge edge, LilIssueSubject edgeSubject)
+  {
+    foreach (var condition in edge.Conditions)
+    {
+      if (condition.RequiresPoi == Guid.Empty)
+      {
+        _issues.Error(EnIssueCode.ConditionPoiEmpty, $"Condition on edge {edge.Id} has an empty RequiresPoi.", edgeSubject);
+        continue;
+      }
+
+      var poiSubject = LilIssueSubject.Poi(condition.RequiresPoi);
+      if (!_poiTypes.TryGetValue(condition.RequiresPoi, out var poiType))
+      {
+        _issues.Error(EnIssueCode.ConditionPoiMissing,
+          $"Condition on edge {edge.Id} references missing POI {condition.RequiresPoi}.", edgeSubject, poiSubject);
+        continue;
+      }
+
+      if (condition.Type == EnConditionType.ReqSolution && poiType != EnPoiType.Solution)
+        _issues.Error(EnIssueCode.ConditionPoiNotSolution,
+          $"Condition on edge {edge.Id} references non-Solution POI {condition.RequiresPoi} (type {poiType}).",
+          edgeSubject, poiSubject);
+    }
   }
 
   /// <summary>
   /// Checks that no node exceeds its <see cref="LilNode.MaxEdges"/> hard cap; a negative
-  /// cap means no limit. Counts every relationship touching the node, from either end.
+  /// cap means no limit. Counts every relationship touching the node, from either end; an
+  /// endpoint that does not exist is not counted (it is reported by <see cref="CheckEdges"/>).
+  /// Reports every node over its cap.
   /// </summary>
-  /// <remarks>Runs after <see cref="CheckEdges"/>, so every edge endpoint is known to exist.</remarks>
-  /// <returns>Null if success, otherwise failure.</returns>
-  private LilResult? CheckMaxEdges()
+  /// <remarks>Runs after <see cref="Setup"/>, so every node identifier is known to be unique.</remarks>
+  private void CheckMaxEdges()
   {
     var degrees = new Dictionary<Guid, int>(_graph!.Nodes.Count);
     foreach (var node in _graph.Nodes)
@@ -254,27 +294,25 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
 
     foreach (var edge in _graph.Edges)
     {
-      degrees[edge.From]++;
-      degrees[edge.To]++;
+      if (degrees.TryGetValue(edge.From, out var fromDegree)) degrees[edge.From] = fromDegree + 1;
+      if (degrees.TryGetValue(edge.To, out var toDegree)) degrees[edge.To] = toDegree + 1;
     }
 
     foreach (var node in _graph.Nodes)
     {
       if (node.MaxEdges >= 0 && degrees[node.Id] > node.MaxEdges)
-        return LilResult.Fail(
-          $"Node {node.Id} has {degrees[node.Id]} relationships, over its MaxEdges cap of {node.MaxEdges}.");
+        _issues.Error(EnIssueCode.NodeOverMaxEdges,
+          $"Node {node.Id} has {degrees[node.Id]} relationships, over its MaxEdges cap of {node.MaxEdges}.",
+          LilIssueSubject.Node(node.Id));
     }
-
-    return null; // Success: All nodes observe MaxEdges hard cap.
   }
 
   /// <summary>
   /// Traversal pass: flood from every start node until no new node becomes reachable, then
-  /// report the first conditioned passage the player can reach but can never satisfy.
+  /// report every conditioned passage the player can reach but can never satisfy.
   /// </summary>
   /// <param name="cancellationToken">Token checked on every fixpoint iteration.</param>
-  /// <returns>Null if success, otherwise failure.</returns>
-  private LilResult? CheckTraversals(CancellationToken cancellationToken)
+  private void CheckTraversals(CancellationToken cancellationToken)
   {
     var collectedPois = new HashSet<Guid>();
 
@@ -302,19 +340,19 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
       }
     }
 
-    // Outcome pass, most specific failure first (see type remarks).
+    // Outcome pass: every gate the player can stand at but never open.
     foreach (var edge in _graph!.Edges)
     {
       if (edge.Conditions.Count == 0 || IsPassable(edge, collectedPois)) continue;
 
       // Only a gate the player can actually stand at is a softlock. A conditioned edge with
       // both sides outside the flooded region lives inside an unreachable branch - there the
-      // unreachable-region reasons of CheckExits are the root cause, not the gate.
+      // unreachable-region issues of CheckExits describe the problem, not the gate.
       if (!IsAtReachableFrontier(edge)) continue;
 
-      return LilResult.Fail($"Conditioned edge {edge.Id} can never be satisfied.");
+      _issues.Error(EnIssueCode.ConditionUnsatisfiable, $"Conditioned edge {edge.Id} can never be satisfied.",
+        LilIssueSubject.Edge(edge.Id));
     }
-    return null; // Success: All nodes are reachable by player.
   }
 
   /// <summary>
@@ -324,39 +362,35 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
   /// end stays legal), or the far side alone still holds everything a winning playthrough
   /// needs - every mandatory <see cref="EnPoiType.Goal"/> POI and an
   /// <see cref="EnPoiType.Exit"/> POI. A forced crossing whose far side never reaches an
-  /// exit is reported as a trapped mandatory POI; a forced crossing that leaves a
-  /// reachable mandatory goal on the near side keeps the stranded report. Visiting a goal
+  /// exit is reported as a trapped mandatory POI; a forced crossing that leaves reachable
+  /// mandatory goals on the near side reports each of them as stranded. Visiting a goal
   /// node does not complete its objective - the player may walk through without doing it -
   /// so crossing the point of no return can leave an incomplete mandatory objective out of
   /// reach while the exit refuses to work.
   /// An <see cref="EnPoiType.OptionalGoal"/> POI never forces a crossing (only non-optional
   /// objectives gate the exit), so one-ways into exit-less dead ends holding only optional
-  /// content are allowed.
+  /// content are allowed. Every reachable one-way passage is checked.
   /// </summary>
   /// <remarks>
   /// Runs after <see cref="CheckTraversals"/>, so the flooded set holds every
-  /// start-reachable node, and before <see cref="CheckExits"/>, so a trapped or stranded
-  /// goal is reported ahead of the unreachable-region reasons; the whole check bails out
-  /// when no exit is reachable at all, so its reasons never compete with the
-  /// unreachable-exit reason. Conditions are respected while deciding whether the level is
-  /// winnable without the far side (an openable door matters to a player who stays behind)
-  /// but ignored when mapping the far side itself - a gate inside the point of no return
-  /// only opens more routes, and a gate that can never be satisfied is already reported by
-  /// <see cref="CheckTraversals"/>. That winnable-without-crossing shortfall is only
-  /// blamed on the passage when the missed exit or goal is reachable in the main flood but
-  /// not without the far side; content unreachable either way belongs to the
-  /// <see cref="CheckExits"/> reasons. Edges, nodes and POIs are scanned in list order, so
-  /// the first reported problem is deterministic. The cost is linear in the number of
-  /// reachable one-way passages, so bulk seed loops stay cheap.
+  /// start-reachable node. The whole check is skipped when no exit is reachable at all:
+  /// "can the player still win after crossing" has no meaning then, and
+  /// <see cref="CheckExits"/> reports the unreachable exit. Conditions are respected while
+  /// deciding whether the level is winnable without the far side (an openable door matters
+  /// to a player who stays behind) but ignored when mapping the far side itself - a gate
+  /// inside the point of no return only opens more routes, and a gate that can never be
+  /// satisfied is already reported by <see cref="CheckTraversals"/>. That
+  /// winnable-without-crossing shortfall is only blamed on the passage when the missed exit
+  /// or goal is reachable in the main flood but not without the far side; content
+  /// unreachable either way belongs to the <see cref="CheckExits"/> issues. Edges, nodes
+  /// and POIs are scanned in list order, so the issue list is deterministic. The cost is
+  /// linear in the number of reachable one-way passages, so bulk seed loops stay cheap.
   /// </remarks>
   /// <param name="cancellationToken">Token checked for every reachable one-way passage.</param>
-  /// <returns>Null if success, otherwise failure.</returns>
-  private LilResult? CheckGoalBeatability(CancellationToken cancellationToken)
+  private void CheckGoalBeatability(CancellationToken cancellationToken)
   {
-    // Without a reachable exit every reason below is moot: CheckExits' unreachable-exit
-    // report is the root cause and must own it. This also keeps the reasons of this check
-    // mutually exclusive with the unreachable-exit reason.
-    if (!ContainsAnyExit(_flooded)) return null;
+    // Without a reachable exit there is no winning playthrough to protect.
+    if (!ContainsAnyExit(_flooded)) return;
 
     // POIs any passage condition points at; only those count as must-collect content.
     // Built lazily on the first reachable one-way edge; graphs without one skip this work.
@@ -375,84 +409,102 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
       // Two floods per reachable one-way passage.
       cancellationToken.ThrowIfCancellationRequested();
       referencedSolutions ??= BuildReferencedSolutions();
+      CheckOneWay(edge, referencedSolutions);
+    }
+  }
 
-      // Flood the far side structurally to see what a player crossing the point of no
-      // return could still reach.
-      var farSide = new HashSet<Guid>();
-      FloodStructural(farSide, edge.To);
-      bool containsAnyExit = ContainsAnyExit(farSide);
+  /// <summary>Checks one reachable one-way passage; see <see cref="CheckGoalBeatability"/>.</summary>
+  /// <param name="edge">Reachable one-way passage.</param>
+  /// <param name="referencedSolutions">Ids of all POIs referenced by passage conditions.</param>
+  private void CheckOneWay(LilEdge edge, HashSet<Guid> referencedSolutions)
+  {
+    // Flood the far side structurally to see what a player crossing the point of no
+    // return could still reach.
+    var farSide = new HashSet<Guid>();
+    FloodStructural(farSide, edge.To);
+    bool containsAnyExit = ContainsAnyExit(farSide);
 
-      // When one-way dead ends are disallowed, entering a one-way whose far side cannot
-      // reach the Exit is always a softlock - even when the dead end holds no important
-      // POI and the level stays winnable without crossing it.
-      if (!_options.AllowOneWayDeadEnds && !containsAnyExit)
-        return TrappedFailure(edge, farSide, referencedSolutions!);
-
-      // What stays winnable without ever crossing: condition-aware, with the far side off
-      // limits for both standing around and picking anything up.
-      var canWin = FloodExcluding(farSide);
-
-      // The level stays winnable without crossing: a voluntary dead end is legal.
-      if (IsWinning(canWin)) continue;
-
-      // The shortfall must come from far-side content the main flood could only get by
-      // crossing; anything unreachable either way is CheckExits' root cause, not this
-      // passage's.
-      if (!IsShortfallFromFarSide(canWin)) continue;
-
-      if (!containsAnyExit) return TrappedFailure(edge, farSide, referencedSolutions!);
-
-      // The far side holds the exit, so crossing it is forced to finish the level: every
-      // mandatory goal the player can currently reach must stay reachable from there.
-      foreach (var node in _graph.Nodes)
-      {
-        if (farSide.Contains(node.Id)) continue;
-        // A goal unreachable either way is an unreachable region, not a stranded one.
-        if (!_flooded.Contains(node.Id)) continue;
-
-        var goal = node.FindPoi(EnPoiType.Goal);
-        if (goal != null)
-          return LilResult.Fail($"Goal POI {goal.Id} is stranded behind one-way passage {edge.Id}.");
-      }
+    // When one-way dead ends are disallowed, entering a one-way whose far side cannot
+    // reach the Exit is always a softlock - even when the dead end holds no important
+    // POI and the level stays winnable without crossing it.
+    if (!_options.AllowOneWayDeadEnds && !containsAnyExit)
+    {
+      ReportTrapped(edge, farSide, referencedSolutions);
+      return;
     }
 
-    return null; // Success: graph is beatable.
+    // What stays winnable without ever crossing: condition-aware, with the far side off
+    // limits for both standing around and picking anything up.
+    var canWin = FloodExcluding(farSide);
+
+    // The level stays winnable without crossing: a voluntary dead end is legal.
+    if (IsWinning(canWin)) return;
+
+    // The shortfall must come from far-side content the main flood could only get by
+    // crossing; anything unreachable either way is CheckExits' issue, not this passage's.
+    if (!IsShortfallFromFarSide(canWin)) return;
+
+    if (!containsAnyExit)
+    {
+      ReportTrapped(edge, farSide, referencedSolutions);
+      return;
+    }
+
+    // The far side holds the exit, so crossing it is forced to finish the level: every
+    // mandatory goal the player can currently reach must stay reachable from there.
+    foreach (var node in _graph!.Nodes)
+    {
+      if (farSide.Contains(node.Id)) continue;
+      // A goal unreachable either way is an unreachable region, not a stranded one.
+      if (!_flooded.Contains(node.Id)) continue;
+
+      foreach (var poi in node.Pois)
+      {
+        if (poi.Type != EnPoiType.Goal) continue;
+        _issues.Error(EnIssueCode.GoalStranded, $"Goal POI {poi.Id} is stranded behind one-way passage {edge.Id}.",
+          LilIssueSubject.Poi(poi.Id), LilIssueSubject.Edge(edge.Id));
+      }
+    }
   }
 
   /// <summary>
-  /// Check exits.
+  /// Checks exits: every exit is reachable from a start, every start can reach an exit, and
+  /// no node is left unreachable. Reports each unreachable exit node and each stuck start node
+  /// separately, plus one issue listing all unreachable nodes.
   /// </summary>
-  /// <returns>Null if success, otherwise failure.</returns>
-  private LilResult? CheckExits()
+  private void CheckExits()
   {
-    // Every exit must be reachable by at least one start.
-    foreach (var exitId in _exitNodeIds)
-    {
-      if (!_flooded.Contains(exitId))
-      {
-        if (_exitNodeIds.Count == 1) return LilResult.Fail("Exit POI is not reachable from start POI.");
-        return LilResult.Fail("At least one exit POI is not reachable from any start POI.");
-      }
-    }
-
     // Every start must be able to reach at least one exit. Walk backwards from the
     // exits along the passages: a node can reach an exit when it can step (forward
     // along any passage, or backward along a bidirectional one) into a node already
     // known to reach an exit.
     var canReachExit = new HashSet<Guid>();
     FloodBackwardsFromExits(canReachExit);
-    foreach (var startId in _startNodeIds)
+
+    // Node list order, not hash-set order, keeps the issue list deterministic.
+    foreach (var node in _graph!.Nodes)
     {
-      if (!canReachExit.Contains(startId))
-      {
-        if (_startNodeIds.Count == 1) return LilResult.Fail("Exit POI is not reachable from start POI.");
-        return LilResult.Fail("Exit POI is not reachable from at least one start POI.");
-      }
+      if (_exitNodeIds.Contains(node.Id) && !_flooded.Contains(node.Id))
+        _issues.Error(EnIssueCode.ExitUnreachable,
+          $"Exit POI in node {node.Id} is not reachable from any start POI.", LilIssueSubject.Node(node.Id));
     }
 
-    var unreachableCount = _graph!.Nodes.Count - _flooded.Count;
-    if (unreachableCount > 0) return LilResult.Fail($"{unreachableCount} node(s) unreachable from start POI.");
-    return null; // Success: every start reaches an exit and every exit is reachable.
+    foreach (var node in _graph.Nodes)
+    {
+      if (_startNodeIds.Contains(node.Id) && !canReachExit.Contains(node.Id))
+        _issues.Error(EnIssueCode.StartCannotReachExit,
+          $"Start POI in node {node.Id} cannot reach any exit POI.", LilIssueSubject.Node(node.Id));
+    }
+
+    var unreachable = new List<LilIssueSubject>();
+    foreach (var node in _graph.Nodes)
+    {
+      if (!_flooded.Contains(node.Id)) unreachable.Add(LilIssueSubject.Node(node.Id));
+    }
+
+    if (unreachable.Count > 0)
+      _issues.Error(EnIssueCode.NodesUnreachable, $"{unreachable.Count} node(s) unreachable from start POI.",
+        unreachable.ToArray());
   }
 
   #endregion
@@ -465,6 +517,7 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
   /// </summary>
   private void ResetState()
   {
+    _issues = new IssueCollector();
     _nodesById = null;
     _adjacency = null;
     _startNodeIds.Clear();
@@ -598,28 +651,33 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
     return false;
   }
 
-  /// <summary>Builds the trapped-POI failure for a point of no return whose far side
+  /// <summary>Reports the trapped-POI error for a point of no return whose far side
   /// never reaches an exit: names the first mandatory goal inside the far side in node
   /// list order, else the first condition-referenced solution inside it - the shortfall
   /// attribution guarantees the far side holds at least one of the two - else the passage
-  /// alone for degenerate shapes such as a start node sitting beyond the one-way.</summary>
+  /// alone for degenerate shapes such as a start node sitting beyond the one-way. One issue
+  /// per passage, so a large far side does not flood the result.</summary>
   /// <param name="edge">One-way passage that traps the player.</param>
   /// <param name="farSide">Node ids structurally reachable beyond the passage.</param>
   /// <param name="referencedSolutions">Ids of all POIs referenced by passage conditions.</param>
-  /// <returns>A failed result naming the trapped POI.</returns>
-  private LilResult TrappedFailure(
+  private void ReportTrapped(
     LilEdge edge,
     HashSet<Guid> farSide,
     HashSet<Guid> referencedSolutions)
   {
+    var edgeSubject = LilIssueSubject.Edge(edge.Id);
     foreach (var node in _graph!.Nodes)
     {
       if (!farSide.Contains(node.Id)) continue;
 
       var goal = node.FindPoi(EnPoiType.Goal);
       if (goal != null)
-        return LilResult.Fail(
-          $"Goal POI {goal.Id} is trapped behind one-way passage {edge.Id} (far side cannot reach the Exit).");
+      {
+        _issues.Error(EnIssueCode.GoalTrapped,
+          $"Goal POI {goal.Id} is trapped behind one-way passage {edge.Id} (far side cannot reach the Exit).",
+          LilIssueSubject.Poi(goal.Id), edgeSubject);
+        return;
+      }
     }
 
     foreach (var node in _graph.Nodes)
@@ -629,13 +687,17 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
       foreach (var poi in node.Pois)
       {
         if (poi.Type == EnPoiType.Solution && referencedSolutions.Contains(poi.Id))
-          return LilResult.Fail(
-            $"Solution POI {poi.Id} is trapped behind one-way passage {edge.Id} (far side cannot reach the Exit).");
+        {
+          _issues.Error(EnIssueCode.SolutionTrapped,
+            $"Solution POI {poi.Id} is trapped behind one-way passage {edge.Id} (far side cannot reach the Exit).",
+            LilIssueSubject.Poi(poi.Id), edgeSubject);
+          return;
+        }
       }
     }
 
-    return LilResult.Fail(
-      $"One-way passage {edge.Id} is a point of no return: the far side cannot reach the Exit.");
+    _issues.Error(EnIssueCode.OneWayPointOfNoReturn,
+      $"One-way passage {edge.Id} is a point of no return: the far side cannot reach the Exit.", edgeSubject);
   }
 
   /// <summary>Builds the set of all POI ids referenced by passage conditions.</summary>

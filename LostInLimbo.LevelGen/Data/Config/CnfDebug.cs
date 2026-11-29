@@ -45,6 +45,15 @@ public sealed record CnfDebug
   public bool FailGraphValidation { get; init; } = false;
 
   /// <summary>
+  /// If true, a successful graph validation additionally reports a warning
+  /// (<see cref="Data.Status.EnIssueCode.DebugWarning"/>). A warning never fails the run, so this
+  /// lets tests follow a warning through the pipeline into
+  /// <see cref="Data.Status.GenerationStatus.ValidationIssues"/>. Independent of
+  /// <see cref="Graph.Validator.CnfValidGraphOpt.Enabled"/>.
+  /// </summary>
+  public bool WarnGraphValidation { get; init; } = false;
+
+  /// <summary>
   /// If not null, end generation after given phase finishes as if it was paused (at beginning of next phase).
   /// </summary>
   /// <remarks>

@@ -14,7 +14,7 @@ namespace LostInLimbo.LevelGen.Data.Status;
 /// <para>
 /// Unlike <see cref="Error"/>, <see cref="ValidationError"/> exposes the world built up to the
 /// failing check (see <see cref="Api.LevelGenSession.World"/>), so a consumer can inspect the graph
-/// and debug the issue; the reason itself is reported through <see cref="GenerationStatus.FailureReason"/>.
+/// and debug the issue; the issues themselves are reported through <see cref="GenerationStatus.ValidationIssues"/>.
 /// </para>
 /// </remarks>
 public enum EnGenResult
@@ -30,7 +30,7 @@ public enum EnGenResult
   /// <summary>
   /// Generation failed on validation. Graph or graph and map data is available, though it may be
   /// incomplete, inconsistent or erroneous. For debugging; see
-  /// <see cref="GenerationStatus.FailureReason"/> for the failing check.
+  /// <see cref="GenerationStatus.ValidationIssues"/> for the failed checks.
   /// </summary>
   ValidationError,
   /// <summary>Generation failed. See <see cref="GenerationStatus.Error"/> for details.</summary>

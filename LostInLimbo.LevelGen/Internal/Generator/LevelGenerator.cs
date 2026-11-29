@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using LostInLimbo.LevelGen.Data.Config;
@@ -59,10 +60,21 @@ internal sealed class LevelGenerator
   private volatile bool _pauseRequested;
 
   /// <summary>
-  /// Reason of the validation failure. Non-null value will stop current run.
-  /// Cleared at the start of every run; <see langword="null"/> while no validation failure has occurred.
+  /// Every issue reported by the validators of this generator, in reporting order. An error
+  /// stops the current run (see <see cref="_validationFailed"/>). Never cleared: graph
+  /// validation does not run again after a resume, so its warnings must survive it, and a
+  /// validation error is terminal (a fresh start creates a new generator). Worker-thread only.
   /// </summary>
-  private string? _validationFailureReason;
+  private readonly List<LilIssue> _validationIssues = [];
+
+  /// <summary>
+  /// Immutable snapshot of <see cref="_validationIssues"/> handed to published statuses
+  /// (see <see cref="GenerationStatus.ValidationIssues"/>). Refreshed by <see cref="AddValidationResult"/>.
+  /// </summary>
+  private IReadOnlyList<LilIssue> _validationIssuesSnapshot = [];
+
+  /// <summary>True once a validator reported an error; the run then ends with <see cref="EnGenResult.ValidationError"/>.</summary>
+  private bool _validationFailed;
 
   /// <summary>
   /// Last overall completion published by this generator (see <see cref="GenerationStatus.Completion"/>).
@@ -169,7 +181,15 @@ internal sealed class LevelGenerator
   private void PublishProgress(EnPhase phase, float phaseFraction)
   {
     _completion = GenerationProgress.Compute(phase, phaseFraction);
-    _statusStore.Publish(new GenerationStatus { Result = EnGenResult.Running, Seed = Seed, Completion = _completion, Elapsed = _stopwatch.Elapsed });
+    GenerationStatus status = new()
+    {
+      Result = EnGenResult.Running,
+      Seed = Seed,
+      Completion = _completion,
+      ValidationIssues = _validationIssuesSnapshot,
+      Elapsed = _stopwatch.Elapsed
+    };
+    _statusStore.Publish(status);
   }
 
   /// <summary>
@@ -189,11 +209,8 @@ internal sealed class LevelGenerator
   /// </remarks>
   /// <param name="result">Terminal result to publish.</param>
   /// <param name="error">Exception to attach when publishing <see cref="EnGenResult.Error"/>.</param>
-  /// <param name="failureReason">
-  /// Validation failure reason to attach when publishing <see cref="EnGenResult.ValidationError"/>;
-  /// <see langword="null"/> otherwise.
-  /// </param>
-  private void PublishTerminal(EnGenResult result, Exception? error = null, string? failureReason = null)
+  /// <para>Every result carries the validation issues collected so far (see <see cref="_validationIssues"/>).</para>
+  private void PublishTerminal(EnGenResult result, Exception? error = null)
   {
     // Stop first: the elapsed time covers generation, not the world copy below.
     _stopwatch.Stop();
@@ -209,7 +226,15 @@ internal sealed class LevelGenerator
       var world = result is EnGenResult.Paused or EnGenResult.Finished or EnGenResult.ValidationError
         ? LilWorldCopy.Copy(_world)
         : null;
-      var status = new GenerationStatus { Result = result, Seed = Seed, Completion = _completion, Error = error, FailureReason = failureReason, Elapsed = _stopwatch.Elapsed };
+      GenerationStatus status = new()
+      {
+        Result = result,
+        Seed = Seed,
+        Completion = _completion,
+        Error = error,
+        ValidationIssues = _validationIssuesSnapshot,
+        Elapsed = _stopwatch.Elapsed
+      };
       _statusStore.Publish(status, world);
     }
   }
@@ -228,8 +253,8 @@ internal sealed class LevelGenerator
   /// captured in <see cref="GenerationStatus.Error"/>.
   /// <para>
   /// A failed graph validation is not an exception: it ends the run as
-  /// <see cref="EnGenResult.ValidationError"/> with the reason in
-  /// <see cref="GenerationStatus.FailureReason"/> and the built graph published alongside it,
+  /// <see cref="EnGenResult.ValidationError"/> with the issues in
+  /// <see cref="GenerationStatus.ValidationIssues"/> and the built graph published alongside it,
   /// so a consumer can inspect the rejected graph (see <see cref="RunGraph"/>).
   /// </para>
   /// <para>
@@ -252,17 +277,17 @@ internal sealed class LevelGenerator
   /// </param>
   public void Execute(CancellationToken cancellationToken = default)
   {
-    _validationFailureReason = null;
     _stopwatch.Start();
-    // A resumed run continues from the progress (and elapsed time) the previous run of this generator reached.
-    _statusStore.Publish(new GenerationStatus { Result = EnGenResult.Running, Seed = Seed, Completion = _completion, Elapsed = _stopwatch.Elapsed });
+    // A resumed run continues from the progress (and elapsed time) the previous run of this
+    // generator reached, and keeps the validation warnings reported so far.
+    _statusStore.Publish(new GenerationStatus { Result = EnGenResult.Running, Seed = Seed, Completion = _completion, ValidationIssues = _validationIssuesSnapshot, Elapsed = _stopwatch.Elapsed });
     try
     {
       // First checkpoint: a token cancelled before the run got going ends it right away.
       cancellationToken.ThrowIfCancellationRequested();
 
       EnGenResult genResult = RunGeneration(cancellationToken);
-      PublishTerminal(genResult, failureReason: _validationFailureReason); // Finished, Paused or ValidationError here.
+      PublishTerminal(genResult); // Finished, Paused or ValidationError here.
     }
     catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
     {
@@ -296,7 +321,7 @@ internal sealed class LevelGenerator
 
     // A validation failure ends the run with its dedicated result even when a pause request
     // or an exhausted step budget would otherwise stop the run at this boundary.
-    if (_validationFailureReason is not null) return EnGenResult.ValidationError;
+    if (_validationFailed) return EnGenResult.ValidationError;
 
     // Complete generation means the level is done; otherwise the run stopped early (Step/Area
     // budget exhausted, or an explicit pause request) and can be resumed with remaining steps.
@@ -349,7 +374,7 @@ internal sealed class LevelGenerator
   /// </summary>
   /// <remarks>
   /// A validation failure does not throw: the graph is fully built at that point, so the step
-  /// records the reason (see <see cref="_validationFailureReason"/>) and stops the run instead,
+  /// records the issues (see <see cref="_validationIssues"/>) and stops the run instead,
   /// letting <see cref="RunGeneration"/> report <see cref="EnGenResult.ValidationError"/> with
   /// the intact world for debugging.
   /// </remarks>
@@ -361,7 +386,7 @@ internal sealed class LevelGenerator
   /// <returns>
   /// <see langword="true"/> to continue with the next phase; <see langword="false"/> when a
   /// pause was requested before the step started, when validation failed (the reason is
-  /// kept in <see cref="_validationFailureReason"/>) or when <see cref="CnfDebug.EndAtPhase"/>
+  /// kept in <see cref="_validationIssues"/>) or when <see cref="CnfDebug.EndAtPhase"/>
   /// stops the run after this phase. A failed build throws instead of returning
   /// <see langword="false"/>.
   /// </returns>
@@ -379,15 +404,16 @@ internal sealed class LevelGenerator
     switch (result.Outcome)
     {
       case EnGenerationOutcome.Success:
+        AddValidationResult(result.Result); // Warnings only, if any.
         break;
       case EnGenerationOutcome.BuildFailed:
         // A failed build leaves the graph partially mutated; fail the whole run so the
         // partial world is never published and the build is never re-run on resume.
-        throw new InvalidOperationException("Graph generation failed. Reason: " + result.FailureReason);
+        throw new InvalidOperationException("Graph generation failed. Reason: " + result.Result.Summary());
       case EnGenerationOutcome.ValidationFailed:
-        // The graph is fully built; keep the reason so the run can report a validation
+        // The graph is fully built; keep the issues so the run can report a validation
         // failure with the intact world instead of a plain error without one.
-        _validationFailureReason = result.FailureReason;
+        AddValidationResult(result.Result);
         return false; // Still on Graph phase.
       default:
         throw new InvalidOperationException("Unknown graph outcome: " + result.Outcome + ".");
@@ -449,7 +475,7 @@ internal sealed class LevelGenerator
         case EnGenerationOutcome.BuildFailed:
           // A failed build leaves the map partially mutated; fail the whole run so the
           // partial world is never published and the build is never re-run on resume.
-          throw new InvalidOperationException("Map generation failed. Reason: " + result.FailureReason);
+          throw new InvalidOperationException("Map generation failed. Reason: " + result.Result.Summary());
         default:
           // Note: EnGenerationOutcome.ValidationFailed is not done here. Map validation is called
           // separately after entire map is finished.
@@ -477,11 +503,8 @@ internal sealed class LevelGenerator
     cancellationToken.ThrowIfCancellationRequested();
 
     LilResult mapValidationResult = new MapValidator(_world.Map, _config.Map.ValidatorOpts).Validate();
-    if (!mapValidationResult.Success)
-    {
-      _validationFailureReason = mapValidationResult.FailureReason;
-      return; // Still on Finalization phase.
-    }
+    AddValidationResult(mapValidationResult);
+    if (!mapValidationResult.Success) return; // Still on Finalization phase.
 
     _world.Phase = EnPhase.Completed;
   }
@@ -489,6 +512,20 @@ internal sealed class LevelGenerator
   #endregion
 
   #region Helpers
+
+  /// <summary>
+  /// Records the issues of a validation result and refreshes the published snapshot; an error
+  /// marks the run as failed on validation.
+  /// </summary>
+  /// <param name="result">Validation result to record.</param>
+  private void AddValidationResult(LilResult result)
+  {
+    if (result.Issues.Count == 0) return;
+
+    _validationIssues.AddRange(result.Issues);
+    _validationIssuesSnapshot = _validationIssues.ToArray();
+    if (!result.Success) _validationFailed = true;
+  }
 
   /// <summary>
   /// Moves the world from a finished phase to the next one and decides whether the run goes on.

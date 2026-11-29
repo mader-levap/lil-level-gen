@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Tests.Data.Status;
 
 namespace LostInLimbo.LevelGen.Tests.Api;
 
@@ -32,7 +33,8 @@ public sealed class LevelGenSessionTests
   /// <param name="failGraphBuild">If true, the graph build reports failure.</param>
   /// <param name="failGraphValidation">If true, graph validation reports failure after a successful build.</param>
   /// <param name="endAtPhase">If not null, the run stops after this phase finishes.</param>
-  private static CnfLevelGeneration Config(int sleep = 1000, bool failAtStart = false, int steps = CnfDebug.DefaultPlaceholderSteps, bool failGraphBuild = false, bool failGraphValidation = false, EnPhase? endAtPhase = null)
+  /// <param name="warnGraphValidation">If true, a successful graph validation also reports a warning.</param>
+  private static CnfLevelGeneration Config(int sleep = 1000, bool failAtStart = false, int steps = CnfDebug.DefaultPlaceholderSteps, bool failGraphBuild = false, bool failGraphValidation = false, EnPhase? endAtPhase = null, bool warnGraphValidation = false)
   {
     return CnfLevelGeneration.Default with
     {
@@ -43,6 +45,7 @@ public sealed class LevelGenSessionTests
         FailAtStart = failAtStart,
         FailGraphBuild = failGraphBuild,
         FailGraphValidation = failGraphValidation,
+        WarnGraphValidation = warnGraphValidation,
         EndAtPhase = endAtPhase,
       },
     };
@@ -242,7 +245,7 @@ public sealed class LevelGenSessionTests
       // its reason instead of an exception, and exposes the built graph for debugging.
       Assert.Equal(EnGenResult.ValidationError, _session.Status().Result);
       Assert.Null(_session.Status().Error);
-      Assert.Equal("Deliberate validation failure.", _session.Status().FailureReason);
+      IssueAssert.SingleError(LilResult.FromIssues(_session.Status().ValidationIssues), EnIssueCode.DebugFailure, "Deliberate validation failure.");
       var world = _session.World();
       Assert.NotNull(world);
       Assert.Equal(EnPhase.Graph, world.Phase);
@@ -286,8 +289,30 @@ public sealed class LevelGenSessionTests
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
       Assert.Null(_session.Status().Error);
-      Assert.Null(_session.Status().FailureReason);
+      Assert.Empty(_session.Status().ValidationIssues);
       Assert.NotNull(_session.World());
+    }
+
+    [Fact]
+    public void Start_WithValidationWarning_FinishesAndFreshStartClearsWarning()
+    {
+      // Arrange: A run whose graph validation reports a warning.
+      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0, warnGraphValidation: true)));
+      WaitForTerminal(_session);
+
+      // Assert: The warning does not fail the run and is visible in the status.
+      Assert.Equal(EnGenResult.Finished, _session.Status().Result);
+      var warning = Assert.Single(_session.Status().ValidationIssues);
+      Assert.Equal(EnIssueSeverity.Warning, warning.Severity);
+      Assert.NotNull(_session.World());
+
+      // Act: Start a fresh run without the warning.
+      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)));
+      WaitForTerminal(_session);
+
+      // Assert: The fresh run does not inherit the old warning.
+      Assert.Equal(EnGenResult.Finished, _session.Status().Result);
+      Assert.Empty(_session.Status().ValidationIssues);
     }
 
     [Fact]
@@ -422,7 +447,7 @@ public sealed class LevelGenSessionTests
       // built by the failed run is still visible for debugging.
       Assert.False(resumed);
       Assert.Equal(EnGenResult.ValidationError, _session.Status().Result);
-      Assert.Equal("Deliberate validation failure.", _session.Status().FailureReason);
+      IssueAssert.SingleError(LilResult.FromIssues(_session.Status().ValidationIssues), EnIssueCode.DebugFailure, "Deliberate validation failure.");
       Assert.NotNull(_session.World());
     }
 
@@ -780,7 +805,7 @@ public sealed class LevelGenSessionTests
       // Assert: Back to pristine, with no lingering failure reason or world.
       Assert.True(cleared);
       Assert.Equal(EnGenResult.None, _session.Status().Result);
-      Assert.Null(_session.Status().FailureReason);
+      Assert.Empty(_session.Status().ValidationIssues);
       Assert.Null(_session.World());
     }
 

@@ -63,6 +63,38 @@ public sealed class SweepRunnerTests
   }
 
   [Fact]
+  public void StatusMessage_ValidationError_ListsErrorsOnly()
+  {
+    // Arrange: Validation-failed status with a warning and two errors.
+    var status = new GenerationStatus
+    {
+      Result = EnGenResult.ValidationError,
+      ValidationIssues =
+      [
+        new LilIssue(EnIssueSeverity.Warning, EnIssueCode.DebugWarning, "Odd."),
+        new LilIssue(EnIssueSeverity.Error, EnIssueCode.GraphEmpty, "Graph has no nodes."),
+        new LilIssue(EnIssueSeverity.Error, EnIssueCode.DebugFailure, "Broken."),
+      ],
+    };
+
+    // Act: Explain the status.
+    var message = SweepRunner.StatusMessage(status);
+
+    // Assert: Errors with their codes, warnings left out.
+    Assert.Equal("GraphEmpty: Graph has no nodes.; DebugFailure: Broken.", message);
+  }
+
+  [Fact]
+  public void StatusMessage_Error_UsesExceptionMessage()
+  {
+    // Arrange: Status of a failed run without validation issues.
+    var status = new GenerationStatus { Result = EnGenResult.Error, Error = new System.InvalidOperationException("Boom.") };
+
+    // Act + Assert: Falls back to the exception message.
+    Assert.Equal("Boom.", SweepRunner.StatusMessage(status));
+  }
+
+  [Fact]
   public void RunAll_TinySweep_RecordsGenerationTimeWithinWallTime()
   {
     // Act: Run the sweep.

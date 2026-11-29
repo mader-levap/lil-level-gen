@@ -55,7 +55,12 @@ internal static class RunAnalyzer
     MeasureKeys(record, graph, pois);
 
     var validation = LevelGraphValidation.Validate(world, config.Graph.ValidatorOpts);
-    if (!validation.Success) record.Error($"validator: {validation.FailureReason}");
+    foreach (var issue in validation.Issues)
+    {
+      var message = $"validator: {issue.Code}: {issue.Message}";
+      if (issue.IsError) record.Error(message);
+      else record.Warn(message);
+    }
 
     MeasureReach(record, graph, pois);
     MeasureStyles(record, graph);

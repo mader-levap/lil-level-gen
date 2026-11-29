@@ -424,7 +424,7 @@ public sealed class LevelGenSession
   /// <see cref="EnGenResult.Paused"/> (partial results of an Area or Step run),
   /// <see cref="EnGenResult.Finished"/> (complete world) and
   /// <see cref="EnGenResult.ValidationError"/> (the rejected graph, so a consumer can debug
-  /// the failing check reported in <see cref="GenerationStatus.FailureReason"/>).
+  /// the failed checks reported in <see cref="GenerationStatus.ValidationIssues"/>).
   /// It returns <see langword="null"/> while running, after <see cref="EnGenResult.Error"/>
   /// (partial world must not be used), after <see cref="EnGenResult.Cancelled"/> (cancelled
   /// runs discard their partial world), and before the first run. Status and world are sampled

@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
@@ -7,6 +8,7 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Tests.Generator.Graph;
 using static LostInLimbo.LevelGen.Tests.Generator.Graph.GraphTestCreate;
+using LostInLimbo.LevelGen.Tests.Data.Status;
 
 namespace LostInLimbo.LevelGen.Tests.Api;
 
@@ -55,7 +57,7 @@ public sealed class LevelGraphValidationTests
 
     // Assert: Failure reported through the public result shape.
     Assert.False(result.Success);
-    Assert.Equal("Graph has no nodes.", result.FailureReason);
+    IssueAssert.SingleError(result, EnIssueCode.GraphEmpty, "Graph has no nodes.");
   }
 
   [Fact]
@@ -79,7 +81,7 @@ public sealed class LevelGraphValidationTests
 
     // Assert: The leftover node is reported.
     Assert.False(result.Success);
-    Assert.Equal("1 node(s) unreachable from start POI.", result.FailureReason);
+    IssueAssert.SingleError(result, EnIssueCode.NodesUnreachable, "1 node(s) unreachable from start POI.");
   }
 
   [Fact]
@@ -96,6 +98,6 @@ public sealed class LevelGraphValidationTests
     // Assert: The generated graph is beatable.
     Assert.NotEmpty(graph.Nodes);
     Assert.True(result.Success);
-    Assert.Null(result.FailureReason);
+    Assert.Empty(result.Issues);
   }
 }

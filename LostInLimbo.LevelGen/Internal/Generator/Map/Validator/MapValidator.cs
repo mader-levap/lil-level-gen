@@ -1,6 +1,7 @@
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Internal.Generator.Validation;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
@@ -9,6 +10,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 /// </summary>
 /// <remarks>
 /// <para>Currently PLACEHOLDER.</para>
+/// <para>
+/// Reports every issue it finds in one result (see <see cref="LilResult.Issues"/>). Harmless
+/// oddities are reported as warnings, which never fail validation.
+/// </para>
 /// </remarks>
 /// <param name="map">Map to verify.</param>
 /// <param name="options">Validator options.</param>
@@ -23,15 +28,16 @@ internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options)
   /// Validates the given level map.
   /// </summary>
   /// <returns>
-  /// A result whose <see cref="LilResult.Success"/> is <see langword="true"/> when the map is valid
-  /// or validation is skipped; otherwise a failed result with the reason of the first failed check.
+  /// A result with every issue found; its <see cref="LilResult.Success"/> is <see langword="true"/>
+  /// when no error was found or validation is skipped.
   /// </returns>
   public LilResult Validate()
   {
     if (!_options.Enabled) return LilResult.Succeed(); // Validation skipped.
 
-    // TODO: CURRENTLY PLACEHOLDER
+    var issues = new IssueCollector();
+    // TODO: CURRENTLY PLACEHOLDER - checks of UNDERTAKING_01 append to the collector.
 
-    return LilResult.Succeed(); // Success: All checks passed.
+    return issues.ToResult();
   }
 }

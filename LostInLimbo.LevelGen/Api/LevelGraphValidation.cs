@@ -16,6 +16,12 @@ namespace LostInLimbo.LevelGen.Api;
 /// Only <see cref="LilWorld.Graph"/> is read; map, stats and phase are ignored. Intended for
 /// tests, editor tooling and bulk verification loops over many seeds. See
 /// <see cref="LilResult"/> for the result shape.
+/// <para>
+/// Checks run in gated stages: fundamentals, identifier indexes, structure, reachability.
+/// Every check of a stage reports all problems it finds; an error in a stage skips the
+/// later stages, which rely on it. Each issue carries a stable <see cref="EnIssueCode"/> and
+/// the ids of the nodes, edges and POIs involved.
+/// </para>
 /// </remarks>
 public static class LevelGraphValidation
 {
@@ -25,8 +31,9 @@ public static class LevelGraphValidation
   /// <param name="world">World whose graph is checked.</param>
   /// <param name="validatorOpt">Validator options.</param>
   /// <returns>
-  /// A result whose <see cref="LilResult.Success"/> is <see langword="true"/> when
-  /// the graph is beatable; otherwise a failed result with the reason of the first failed check.
+  /// A result with every issue found (checks run in gated stages, see the remarks of the type);
+  /// its <see cref="LilResult.Success"/> is <see langword="true"/> when no error was found, i.e.
+  /// the graph is beatable. Warnings never fail it. Deterministic for the same graph.
   /// </returns>
   /// <exception cref="ArgumentNullException"><paramref name="world"/> or <paramref name="validatorOpt"/> is <see langword="null"/>.</exception>
   public static LilResult Validate(LilWorld world, CnfValidGraphOpt validatorOpt)

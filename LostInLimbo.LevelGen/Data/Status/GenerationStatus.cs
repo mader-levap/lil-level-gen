@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace LostInLimbo.LevelGen.Data.Status;
 
@@ -92,18 +93,28 @@ public sealed record GenerationStatus
   /// Invariant: non-<see langword="null"/> if and only if <see cref="Result"/> is <see cref="EnGenResult.Error"/>.
   /// Stays <see langword="null"/> for <see cref="EnGenResult.Cancelled"/>, which is a requested
   /// outcome, not a failure, and for <see cref="EnGenResult.ValidationError"/>, which reports its
-  /// cause through <see cref="FailureReason"/> instead of an exception.
+  /// cause through <see cref="ValidationIssues"/> instead of an exception.
   /// </summary>
   public Exception? Error { get; init; }
 
   /// <summary>
-  /// Reason why generation failed validation, as reported by the failing validator.
-  /// Invariant: non-<see langword="null"/> if and only if <see cref="Result"/> is
-  /// <see cref="EnGenResult.ValidationError"/>. Stays <see langword="null"/> for every other
-  /// result, including <see cref="EnGenResult.Error"/>, whose cause is carried by
-  /// <see cref="Error"/> instead.
+  /// Every issue reported by the validators (graph and map) of this run so far, in reporting
+  /// order; never <see langword="null"/>.
   /// </summary>
-  public string? FailureReason { get; init; }
+  /// <remarks>
+  /// <para>
+  /// Invariant: contains an <see cref="EnIssueSeverity.Error"/> issue if and only if
+  /// <see cref="Result"/> is <see cref="EnGenResult.ValidationError"/>. The cause of
+  /// <see cref="EnGenResult.Error"/> is carried by <see cref="Error"/> instead.
+  /// </para>
+  /// <para>
+  /// Warnings never fail a run: they may appear in any status published after a validator ran,
+  /// including <see cref="EnGenResult.Running"/>, <see cref="EnGenResult.Paused"/> and
+  /// <see cref="EnGenResult.Finished"/>, and they are kept across pause and resume.
+  /// Empty for <see cref="EnGenResult.None"/> and before the first validator ran.
+  /// </para>
+  /// </remarks>
+  public IReadOnlyList<LilIssue> ValidationIssues { get; init; } = [];
 
   #endregion
 }

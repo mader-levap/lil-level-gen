@@ -48,6 +48,7 @@ internal static class SweepReport
     AppendHeader(text, records, elapsed, commandLine);
     AppendErrors(text, records);
     AppendWarmupErrors(text, result.WarmupRecords);
+    AppendWarnings(text, records);
     AppendDifficultyTable(text, ok);
     AppendSuspicious(text, ok);
     AppendBuilders(text, ok);
@@ -58,7 +59,7 @@ internal static class SweepReport
 
   /// <summary>
   /// Builds the CSV table: one row per run, one column per settable <see cref="RunRecord"/>
-  /// property, then a quoted Issues column joined with " | ".
+  /// property, then quoted Issues and Warnings columns joined with " | ".
   /// </summary>
   /// <param name="records">Records sorted by index.</param>
   /// <returns>CSV text with a header row.</returns>
@@ -73,11 +74,12 @@ internal static class SweepReport
       .ToList();
 
     var text = new StringBuilder();
-    text.AppendLine(string.Join(",", columns.Select(p => p.Name)) + ",Issues");
+    text.AppendLine(string.Join(",", columns.Select(p => p.Name)) + ",Issues,Warnings");
     foreach (var record in records)
     {
       text.Append(string.Join(",", columns.Select(p => Convert.ToString(p.GetValue(record), Invariant))));
-      text.Append(",\"").Append(string.Join(" | ", record.Issues).Replace("\"", "'")).AppendLine("\"");
+      text.Append(",\"").Append(string.Join(" | ", record.Issues).Replace("\"", "'")).Append('"');
+      text.Append(",\"").Append(string.Join(" | ", record.Warnings).Replace("\"", "'")).AppendLine("\"");
     }
 
     return text.ToString();
@@ -167,6 +169,26 @@ internal static class SweepReport
     {
       var examples = group.Take(ExampleCount).Select(x => $"{x.Run.Label} {x.Run.Seed}");
       TableRow(text, group.Count().ToString(Invariant), $"`{group.Key}`", string.Join("; ", examples));
+    }
+  }
+
+  /// <summary>Warnings (e.g. validator warnings) grouped by kind, with the number of runs per kind.</summary>
+  private static void AppendWarnings(StringBuilder text, IReadOnlyList<RunRecord> records)
+  {
+    Heading(text, "Warnings (count of runs)");
+    var warnings = records.SelectMany(r => r.Warnings.Select(w => (Run: r, Warning: w))).ToList();
+    if (warnings.Count == 0)
+    {
+      text.AppendLine("None.");
+      return;
+    }
+
+    TableHeader(text, "Runs", "Kind", "Examples");
+    foreach (var group in warnings.GroupBy(x => ErrorKind(x.Warning)).OrderByDescending(g => g.Select(x => x.Run).Distinct().Count()).ThenBy(g => g.Key, StringComparer.Ordinal))
+    {
+      var runs = group.Select(x => x.Run).Distinct().ToList();
+      var examples = runs.Take(ExampleCount).Select(r => $"{r.Label} {r.Seed}");
+      TableRow(text, runs.Count.ToString(Invariant), $"`{group.Key}`", string.Join("; ", examples));
     }
   }
 

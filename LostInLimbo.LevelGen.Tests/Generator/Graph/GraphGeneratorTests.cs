@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
@@ -7,6 +8,7 @@ using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Generator;
 using LostInLimbo.LevelGen.Internal.Generator.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Prepass;
+using LostInLimbo.LevelGen.Tests.Data.Status;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Graph;
 
@@ -34,7 +36,7 @@ public sealed class GraphGeneratorTests
     // the processor pass, the chain skeleton on top of which every requested extra
     // relationship was placed plus the secret relationship, and start/exit POIs.
     Assert.Equal(EnGenerationOutcome.Success, result.Outcome);
-    Assert.Null(result.FailureReason);
+    Assert.Empty(result.Result.Issues);
     Assert.Equal(4 + 1, world.Graph.Nodes.Count);
     Assert.Equal(3 + 2 + 1, world.Graph.Edges.Count);
     Assert.Contains(world.Graph.Nodes, node => node.Pois.Any(poi => poi.Type == EnPoiType.Start));
@@ -59,7 +61,7 @@ public sealed class GraphGeneratorTests
     // Assert: The graph holds the configured number of nodes plus the one secret node of
     // the processor pass, a start and an exit POI.
     Assert.Equal(EnGenerationOutcome.Success, result.Outcome);
-    Assert.Null(result.FailureReason);
+    Assert.Empty(result.Result.Issues);
     Assert.Equal(5 + 1, world.Graph.Nodes.Count);
     Assert.Contains(world.Graph.Nodes, node => node.Pois.Any(poi => poi.Type == EnPoiType.Start));
     Assert.Contains(world.Graph.Nodes, node => node.Pois.Any(poi => poi.Type == EnPoiType.Exit));
@@ -82,7 +84,7 @@ public sealed class GraphGeneratorTests
 
     // Assert: The graph holds one node with start and exit POI and no edges.
     Assert.Equal(EnGenerationOutcome.Success, result.Outcome);
-    Assert.Null(result.FailureReason);
+    Assert.Empty(result.Result.Issues);
     var node = Assert.Single(world.Graph.Nodes);
     Assert.Equal(2, node.Pois.Count);
     Assert.Contains(node.Pois, poi => poi.Type == EnPoiType.Start);
@@ -108,7 +110,7 @@ public sealed class GraphGeneratorTests
     // Assert: The build failure is reported as such, carrying the builder's reason, so the
     // caller can tell it apart from a validation failure.
     Assert.Equal(EnGenerationOutcome.BuildFailed, result.Outcome);
-    Assert.Equal("Deliberate failure at the very start.", result.FailureReason);
+    IssueAssert.SingleError(result.Result, EnIssueCode.DebugFailure, "Deliberate failure at the very start.");
   }
 
   [Fact]
@@ -129,8 +131,30 @@ public sealed class GraphGeneratorTests
 
     // Assert: The build succeeded and the deliberate validation failure is reported as such.
     Assert.Equal(EnGenerationOutcome.ValidationFailed, result.Outcome);
-    Assert.Equal("Deliberate validation failure.", result.FailureReason);
+    IssueAssert.SingleError(result.Result, EnIssueCode.DebugFailure, "Deliberate validation failure.");
     Assert.Single(world.Graph.Nodes);
+  }
+
+  [Fact]
+  public void Execute_WithWarnGraphValidationDebug_ReturnsSuccessWithWarning()
+  {
+    // Arrange: Generator whose debug hook adds a warning to a successful validation.
+    var config = CnfLevelGeneration.Default with
+    {
+      Graph = new CnfGraph { GraphBuilder = CnfGraphBuilder.Default with { Builder = EnGraphBuilder.OneNode }, ValidatorOpts = CnfValidGraphOpt.DefEnabled },
+      Debug = new CnfDebug { WarnGraphValidation = true },
+    };
+    var generator = new GraphGenerator(config, new PrepData(), new LilWorld());
+
+    // Act: Run graph generation.
+    var result = generator.Execute();
+
+    // Assert: The warning does not fail the run and is carried by the result.
+    Assert.Equal(EnGenerationOutcome.Success, result.Outcome);
+    Assert.True(result.Result.Success);
+    var issue = Assert.Single(result.Result.Issues);
+    Assert.Equal(EnIssueSeverity.Warning, issue.Severity);
+    Assert.Equal(EnIssueCode.DebugWarning, issue.Code);
   }
 
   [Fact]
@@ -150,7 +174,7 @@ public sealed class GraphGeneratorTests
 
     // Assert: The built graph passes validation, so the run succeeds without a reason.
     Assert.Equal(EnGenerationOutcome.Success, result.Outcome);
-    Assert.Null(result.FailureReason);
+    Assert.Empty(result.Result.Issues);
   }
 
   [Fact]

@@ -55,6 +55,12 @@ internal static class GraphDumper
       foreach (var issue in record.Issues) text.AppendLine($"- {issue}");
     }
 
+    if (record.Warnings.Count > 0)
+    {
+      text.AppendLine().AppendLine("Warnings:");
+      foreach (var warning in record.Warnings) text.AppendLine($"- {warning}");
+    }
+
     text.AppendLine();
     return text.ToString();
   }

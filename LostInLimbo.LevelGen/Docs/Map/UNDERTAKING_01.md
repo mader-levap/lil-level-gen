@@ -441,7 +441,7 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03):
 - Theme path: an area that sets `Zone` resolves to a non-zero subtheme, and one that sets `Subtheme` resolves to a non-zero theme (no level below an unset one). Whether the combination exists in the catalog is UNDERTAKING_06.
 - A `Reserved` area is a leaf (it has no children).
 - Every area's `Bounds` equals the tight box of the cells owned by it and by its descendants in the same space (`null` when there are none). A child's `Bounds` lies within its parent's only when both are in the same space (a child may sit in another space, e.g. the inside of a room bigger on the inside).
-- A leaf with no owned cells (`Bounds == null`) is allowed: usually a builder bug, but harmless. (The validator only passes or fails; flagging it would need a warning channel, which doesn't exist yet; see `TODO.md`.)
+- A leaf with no owned cells (`Bounds == null`) is allowed: usually a builder bug, but harmless. Reported as a warning (`EnIssueSeverity.Warning` with a new map `EnIssueCode`), which never fails validation.
 - Every face with a non-`None` boundary type has an owned cell on at least one side.
 - Entity anchors lie inside the space bounds and in an owned cell; `Position` lies in the closed anchor box `[x, x+1] × [y, y+1] × [z, z+1]` (with a named epsilon for float noise); `AreaId` equals the anchor cell's owner.
 - An entity with `Mount != None` has something to hang on at the named face of its anchor cell: a non-`None` boundary, or a solid cell on the other side.

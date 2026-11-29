@@ -1,0 +1,88 @@
+namespace LostInLimbo.LevelGen.Data.Status;
+
+/// <summary>
+/// Stable, machine-readable identifier of the kind of a <see cref="LilIssue"/>. Tests and tooling
+/// should match on the code; <see cref="LilIssue.Message"/> is for humans and may change.
+/// </summary>
+/// <remarks>
+/// There is deliberately no value 0, so a <see langword="default"/> code is detectably invalid.
+/// Map codes are added later, together with the real map checks.
+/// </remarks>
+public enum EnIssueCode : byte
+{
+  #region Generic
+
+  /// <summary>A graph or map builder failed.</summary>
+  BuildFailure = 1,
+  /// <summary>Deliberate failure requested by a debug hook (see <see cref="Config.CnfDebug"/>).</summary>
+  DebugFailure = 2,
+  /// <summary>Deliberate warning requested by a debug hook (see <see cref="Config.CnfDebug"/>).</summary>
+  DebugWarning = 3,
+
+  #endregion
+
+  #region Graph: fundamentals and indexes
+
+  /// <summary>The graph is <see langword="null"/>.</summary>
+  GraphNull = 10,
+  /// <summary>The graph has no nodes.</summary>
+  GraphEmpty,
+  /// <summary>A node has an empty id.</summary>
+  NodeIdEmpty,
+  /// <summary>Two nodes share an id.</summary>
+  NodeIdDuplicate,
+  /// <summary>A POI has an empty id.</summary>
+  PoiIdEmpty,
+  /// <summary>Two POIs share an id.</summary>
+  PoiIdDuplicate,
+  /// <summary>The graph has no Start POI.</summary>
+  StartPoiMissing,
+  /// <summary>The graph has no Exit POI.</summary>
+  ExitPoiMissing,
+
+  #endregion
+
+  #region Graph: structure
+
+  /// <summary>A mandatory Goal POI sits in a secret node.</summary>
+  GoalInSecretNode = 30,
+  /// <summary>An edge has an empty id.</summary>
+  EdgeIdEmpty,
+  /// <summary>Two edges share an id.</summary>
+  EdgeIdDuplicate,
+  /// <summary>An edge references a node that does not exist.</summary>
+  EdgeMissingNode,
+  /// <summary>An edge connects a node to itself.</summary>
+  EdgeSelfLoop,
+  /// <summary>A condition has an empty RequiresPoi.</summary>
+  ConditionPoiEmpty,
+  /// <summary>A condition references a POI that does not exist.</summary>
+  ConditionPoiMissing,
+  /// <summary>A solution condition references a POI that is not a Solution.</summary>
+  ConditionPoiNotSolution,
+  /// <summary>A node has more relationships than its MaxEdges cap.</summary>
+  NodeOverMaxEdges,
+
+  #endregion
+
+  #region Graph: reachability
+
+  /// <summary>A reachable conditioned passage can never be opened (softlock).</summary>
+  ConditionUnsatisfiable = 50,
+  /// <summary>A Goal POI is trapped behind a one-way passage whose far side never reaches an exit.</summary>
+  GoalTrapped,
+  /// <summary>A needed Solution POI is trapped behind a one-way passage whose far side never reaches an exit.</summary>
+  SolutionTrapped,
+  /// <summary>A one-way passage leads into a region that never reaches an exit.</summary>
+  OneWayPointOfNoReturn,
+  /// <summary>A Goal POI is left behind by a one-way passage the player must cross to reach the exit.</summary>
+  GoalStranded,
+  /// <summary>An exit node is not reachable from any start.</summary>
+  ExitUnreachable,
+  /// <summary>A start node cannot reach any exit.</summary>
+  StartCannotReachExit,
+  /// <summary>Some nodes are not reachable from any start.</summary>
+  NodesUnreachable,
+
+  #endregion
+}

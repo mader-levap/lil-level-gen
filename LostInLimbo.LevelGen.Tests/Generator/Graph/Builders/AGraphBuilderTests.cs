@@ -1,9 +1,11 @@
+using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Prepass;
+using LostInLimbo.LevelGen.Tests.Data.Status;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Graph.Builders;
 
@@ -77,7 +79,7 @@ public sealed class AGraphBuilderTests
 
     // Assert: The build reports failure and leaves the target graph untouched.
     Assert.False(result.Success);
-    Assert.Equal("Deliberate failure at the very start.", result.FailureReason);
+    IssueAssert.SingleError(result, EnIssueCode.DebugFailure, "Deliberate failure at the very start.");
     Assert.Empty(graph.Nodes);
     Assert.Empty(graph.Edges);
   }
