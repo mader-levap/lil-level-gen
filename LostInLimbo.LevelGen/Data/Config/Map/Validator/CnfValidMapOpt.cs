@@ -1,4 +1,4 @@
-namespace LostInLimbo.LevelGen.Data.Config.Graph.Validator;
+namespace LostInLimbo.LevelGen.Data.Config.Map.Validator;
 
 /// <summary>
 /// Options controlling map validation in the finalization phase. Currently PLACEHOLDER.

@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="600" viewBox="0 0 1400 600" font-family="Segoe UI, Arial, sans-serif">
+  <!-- Floor height with centred slabs. Cross-section along X.
+       Scale: 1 m = 100 px. y(z) = 380 - z*100. Each panel covers x 0..6 m, z -1..3 m.
+       Left half: built floor over a room below. Right half: floor over solid rock. -->
+  <defs>
+    <pattern id="rock" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="12" height="12" fill="#b08a63"/>
+      <line x1="0" y1="0" x2="0" y2="12" stroke="#7a5a3a" stroke-width="3"/>
+    </pattern>
+    <pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse">
+      <path d="M100 0 L0 0 0 100" fill="none" stroke="#c8c8c8" stroke-width="1" stroke-dasharray="4 4"/>
+    </pattern>
+    <pattern id="hidden" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="8" fill="#d9d9d9"/>
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#8c8c8c" stroke-width="3"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#333"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="600" fill="#ffffff"/>
+
+  <!-- ===================== Panel 1: slab next to bare rock ===================== -->
+  <g transform="translate(60,0)">
+    <text x="300" y="30" text-anchor="middle" font-size="20" font-weight="bold">Slab next to bare rock: step</text>
+
+    <rect x="0" y="380" width="300" height="100" fill="#eef3fb"/>
+    <text x="150" y="455" text-anchor="middle" font-size="13" fill="#567">room below (empty cells)</text>
+    <rect x="300" y="380" width="300" height="100" fill="url(#rock)"/>
+    <text x="450" y="455" text-anchor="middle" font-size="13" fill="#fff" font-weight="bold">Solid cells (rock)</text>
+
+    <rect x="0" y="80" width="600" height="400" fill="url(#grid)"/>
+    <rect x="0" y="80" width="600" height="400" fill="none" stroke="#999"/>
+
+    <!-- Floor slab, left half: centred on z=0 -> z in [-0.125, 0.125] -->
+    <rect x="0" y="367.5" width="300" height="25" fill="#8c8c8c"/>
+    <!-- Ceiling slab at z=3, centred -->
+    <rect x="0" y="67.5" width="600" height="25" fill="#8c8c8c"/>
+
+    <line x1="0" y1="367.5" x2="300" y2="367.5" stroke="#1f6fd1" stroke-width="3"/>
+    <line x1="300" y1="380" x2="600" y2="380" stroke="#1f6fd1" stroke-width="3"/>
+
+    <rect x="285" y="360" width="30" height="27" fill="none" stroke="#d62828" stroke-width="2.5" rx="4"/>
+    <line x1="315" y1="367" x2="380" y2="300" stroke="#d62828" stroke-width="2"/>
+    <text x="385" y="292" font-size="16" fill="#d62828" font-weight="bold">12.5 cm step</text>
+    <text x="385" y="312" font-size="13" fill="#d62828">floor at z + 0.125 vs. z</text>
+
+    <text x="150" y="350" text-anchor="middle" font-size="13">slab 0.25 m, centred</text>
+    <text x="450" y="365" text-anchor="middle" font-size="13">no boundary: floor = top of rock</text>
+
+    <g stroke="#333" stroke-width="3" fill="none" stroke-linecap="round">
+      <circle cx="200" cy="215" r="12" fill="#fff"/>
+      <line x1="200" y1="227" x2="200" y2="290"/>
+      <line x1="200" y1="245" x2="180" y2="270"/>
+      <line x1="200" y1="245" x2="222" y2="265"/>
+      <line x1="200" y1="290" x2="185" y2="366"/>
+      <line x1="200" y1="290" x2="218" y2="366"/>
+    </g>
+    <line x1="235" y1="230" x2="320" y2="230" stroke="#333" stroke-width="2" marker-end="url(#arrow)"/>
+  </g>
+
+  <!-- ===================== Panel 2: same slab on rock too ===================== -->
+  <g transform="translate(740,0)">
+    <text x="300" y="30" text-anchor="middle" font-size="20" font-weight="bold">Same slab on the rock too: floors match</text>
+
+    <rect x="0" y="380" width="300" height="100" fill="#eef3fb"/>
+    <text x="150" y="455" text-anchor="middle" font-size="13" fill="#567">room below (empty cells)</text>
+    <rect x="300" y="380" width="300" height="100" fill="url(#rock)"/>
+    <text x="450" y="455" text-anchor="middle" font-size="13" fill="#fff" font-weight="bold">Solid cells (rock)</text>
+
+    <rect x="0" y="80" width="600" height="400" fill="url(#grid)"/>
+    <rect x="0" y="80" width="600" height="400" fill="none" stroke="#999"/>
+
+    <!-- Floor slab across the full width, centred on z=0. Lower half over rock is hidden. -->
+    <rect x="0" y="367.5" width="600" height="12.5" fill="#8c8c8c"/>
+    <rect x="0" y="380" width="300" height="12.5" fill="#8c8c8c"/>
+    <rect x="300" y="380" width="300" height="12.5" fill="url(#hidden)"/>
+    <rect x="0" y="67.5" width="600" height="25" fill="#8c8c8c"/>
+
+    <line x1="0" y1="367.5" x2="600" y2="367.5" stroke="#1f6fd1" stroke-width="3"/>
+
+    <rect x="285" y="358" width="30" height="20" fill="none" stroke="#2a9d3f" stroke-width="2.5" rx="4"/>
+    <line x1="315" y1="360" x2="380" y2="300" stroke="#2a9d3f" stroke-width="2"/>
+    <text x="385" y="292" font-size="16" fill="#2a9d3f" font-weight="bold">no step</text>
+    <text x="385" y="312" font-size="13" fill="#2a9d3f">both floors at z + 0.125</text>
+
+    <text x="150" y="350" text-anchor="middle" font-size="13">slab 0.25 m, centred</text>
+    <text x="450" y="350" text-anchor="middle" font-size="13">slab on rock (boundary set)</text>
+    <line x1="520" y1="388" x2="560" y2="420" stroke="#333" stroke-width="1.5"/>
+    <text x="565" y="432" font-size="12" fill="#fff" font-weight="bold" text-anchor="end">lower half</text>
+    <text x="565" y="446" font-size="12" fill="#fff" font-weight="bold" text-anchor="end">never seen</text>
+
+    <g stroke="#333" stroke-width="3" fill="none" stroke-linecap="round">
+      <circle cx="200" cy="215" r="12" fill="#fff"/>
+      <line x1="200" y1="227" x2="200" y2="290"/>
+      <line x1="200" y1="245" x2="180" y2="270"/>
+      <line x1="200" y1="245" x2="222" y2="265"/>
+      <line x1="200" y1="290" x2="185" y2="366"/>
+      <line x1="200" y1="290" x2="218" y2="366"/>
+    </g>
+    <line x1="235" y1="230" x2="320" y2="230" stroke="#333" stroke-width="2" marker-end="url(#arrow)"/>
+  </g>
+
+  <g font-size="12" fill="#666" text-anchor="end">
+    <text x="52" y="384">z = 0</text>
+    <text x="52" y="284">z = 1</text>
+    <text x="52" y="184">z = 2</text>
+    <text x="52" y="84">z = 3</text>
+    <text x="52" y="484">z = −1</text>
+  </g>
+
+  <g transform="translate(60,530)" font-size="13">
+    <rect x="0" y="-12" width="24" height="14" fill="#8c8c8c"/><text x="32" y="0">slab (face boundary, Kind = Slab), centred on the plane</text>
+    <rect x="400" y="-12" width="24" height="14" fill="url(#rock)"/><text x="432" y="0">solid cell</text>
+    <rect x="530" y="-12" width="24" height="14" fill="url(#hidden)"/><text x="562" y="0">part of a slab inside a solid (never seen)</text>
+    <line x1="900" y1="-5" x2="924" y2="-5" stroke="#1f6fd1" stroke-width="3"/><text x="932" y="0">walkable floor surface</text>
+    <text x="0" y="30" fill="#666">Cross-section along X, 1 m grid (dashed). Left half of each panel: built floor over a room below. Right half: floor over solid rock. Same storey, no wall between them.</text>
+  </g>
+</svg>

@@ -11,6 +11,8 @@ Reference record of design discussions about map generation. Decisions here feed
 - A **face** is the boundary between two neighbouring cells. Walls, floor/ceiling slabs, railings and openings live on faces.
 - Thickness is a property of the boundary type (e.g. interior partition ~0.12 m, exterior wall ~0.3 m, slab ~0.25 m). The mesh is centred on the grid line; the logical grid stays clean. A 1 m corridor ends up ~0.88 m clear, which is realistic.
 - **Solid cells** remain for genuinely thick masses: castle walls, pillars, rock, chimney stacks. So: thin partitions on faces, thick masses as solid cells.
+- **Faces next to solid cells:** a face inside a mass (solid ↔ solid) is empty. A face on a mass's surface either carries a boundary, which hides the solid's surface, or none, and then the surface comes from the cell's `Material` or from cladding (the face's finish on the open side). Never an opening into a solid. See `img/solid-surface.svg`.
+- **Slabs are centred too.** One rule for all boundary kinds. The cost is accepted: floor height is `z + Thickness / 2` (bare solid: `z`), so different slab types make steps (filled by realization like wall jogs, or avoided by using one slab type, also on rock), and features (stairs, ramps, elevators) must take their end heights from the slab at each end. Flush-top slabs (floor always at integer `z`) were considered and rejected for uniformity. See `img/floor-height.svg`.
 - **Each face is stored once.** A cell owns its -X, -Y and -Z faces; its +X/+Y/+Z faces belong to the neighbours. This removes the class of bugs where two copies of a shared wall disagree.
 - **A face has two sides:** one structural type plus a finish for side A (towards minus) and side B (towards plus). A bathroom/bedroom wall is tiled on one side, wallpapered on the other. Theme boundaries show up exactly here, so morphers know where transition pieces are needed.
 - Accepted trade-off: walls snap to whole metres (no 2.5 m rooms). A per-wall-run offset can be added later as an extension, not a rewrite.
@@ -31,6 +33,8 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 
 - `LilMap` contains one or more **spaces**, each with its own grid and coordinate frame.
 - **Portals** link a face rectangle in one space to a face rectangle in another (or the same) space.
+- Each portal end names the side of its face the player stands on; with a quarter turn this gives a rigid transform (no scaling or mirroring), so the ends may face any direction (north wall → east wall, wall → floor).
+- An area's children may lie in another space; bounds containment between areas applies only within one space.
 - At first there is exactly one space and no portals. The concept exists from day one because retrofitting it later would be painful.
 
 ### D4. sXarea tree replaces Area/Room/Cell
@@ -40,15 +44,20 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 - **Overlapping** means siblings intersecting; mostly a degeneration effect (melted layouts, torture room cut into a flat).
 - **Ownership rule:** bounding boxes may overlap freely, but **every cell has at most one owning leaf area**. An area's real shape is the set of cells it owns. A per-cell owner grid makes "which area/theme is this?" O(1).
 - **Ownership is stored, not computed.** The per-cell owner is the source of truth for area shapes, so areas can be non-box (L-shaped flats) and morphers can reshape them cell by cell. "Child overrides parent, siblings by priority" is only the default rule builders use to fill it initially; an area's bounds are just its bounding box.
-- **Unowned = void.** A cell with no owner is outside the playable map: no theme, no graph node, never reachable. Fine for empty space outside buildings and for filler mass (rock, soil). Must be owned: entity anchor cells, at least one side of every wall/slab face (so it has a theme), and every reachable cell. Walkable outdoor space (street, courtyard) is a real area.
+- **Unowned = free void.** A cell with no owner is outside the playable map: no theme, no graph node, never reachable. It is free: any builder may claim it, so areas can grow outwards (into never-claimed space or into gaps left by other expansions). Must be owned: entity anchor cells, at least one side of every wall/slab face (so it has a theme), and every reachable cell. Walkable outdoor space (street, courtyard) is a real area.
+- **Reserved void.** Space left empty on purpose (duct, light well, rock that must stay) is owned by a leaf with role `Reserved`, so other builders can't take it. Never reachable.
+- **Bounds are always tight.** Every ownership write goes through one helper that keeps the bounds of the leaf, its ancestors in the same space, and the space equal to the box of the cells they actually hold, growing and shrinking (per-layer cell counts make shrinking cheap). An area or space with no cells has no bounds. When several builders compete for free space, the fixed expansion order keeps the result deterministic.
 - **Owner grid is separate from geometry.** Ownership exists before geometry (a planned area owns its volume while nothing is built), and most geometry consumers don't need it. Both grids share one generic chunked-grid implementation.
+- **Themes inherit by prefix.** (`Theme`, `Subtheme`, `Zone`) on an area: 0 = inherit from the parent. A room usually sets only its zone; a theme switch (castle room in a home flat) sets the theme, which resets subtheme and zone, because they only mean something within their theme. Re-theming a subtree is one write; effective values come from one resolving helper. Tags, builder, role, priority and seed don't inherit.
 - The tree is kept in the final output: the editor needs it for debugging, morphers need it, the game can use it for ambience zones, lighting, local degeneration, monster territories and names ("Flat 3B").
 
 ### D5. Planned passages are the contract with the graph
 
 - A higher-level builder declares **planned passages** between child areas: the two areas, rough location (face region or "anywhere on the shared boundary"), kind (door, open, stairs, crawl vent), required/optional, linked `LilEdge.Id`.
 - Lower-level builders realise them as concrete openings, features or portals and record which.
-- **Openings keep their own copy of locks** (solution POI ids). The game reads them from the door directly, map-only locks are possible, and one edge split into several doors can spread its conditions across them. The validator checks the copies against the graph.
+- **Openings keep their own copy of locks** (`LilCondition`s, reused from the graph). The game reads them from the door directly, map-only locks are possible, and one edge split into several doors can spread its conditions across them. The validator checks the copies against the graph.
+- **Nodes are interpreted freely.** A node can be part of an area, one area, or several areas at any level. Each area lists the nodes its subtree realises; a leaf holds at most one (tiny nodes get their own leaf), an expanded area holds the union of its children's. A planned area's list is the contract for its builder.
+- **Every reachable cell belongs to a node.** Transit space (corridors, stairwells) is part of some node; a node-less corridor would connect nodes the graph doesn't. So an edge is always a crossing between the cells of its two nodes: one passage serves at most one edge, one edge may have several passages. Passages may join areas at any level.
 - Traceability: graph node → areas, graph edge → passages → openings, `LilCondition` → lock on the opening, POI → entity, `RelSize` → owned volume. The map validator checks all of it, plus reachability on the actual cell/face grid.
 
 ### D6. Three layers
@@ -89,9 +98,15 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 
 1. **01: data structures.** `LilMap`, spaces, area tree, cells/faces/openings/features, passages, entities, realization entry shape, serialization, geometry validation.
 2. **02: placeholder builder.** One hardcoded room; editor draws the geometry layer directly as grey boxes (faces as thin slabs, solid cells as cubes, openings as holes). No realization yet.
-3. **03: map validator.** Reachability on the real grid; map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Early on purpose: everything later relies on it.
+3. **03: map validator.** Reachability on the real grid; map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Early on purpose: everything later relies on it. Rules that follow from free node interpretation (D5):
+   - every reachable cell belongs to a node: reachable leaves have exactly one, reserved and void cells none;
+   - a node's cells are connected without passing through another node;
+   - map crossings between nodes exist only where the graph has an edge;
+   - an edge with conditions is realised only by openings carrying the locks; an `Open` passage (no boundary) can't hold a lock.
 4. **04: builder framework.** `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion with valid output after each step.
 5. **05: first real theme.** Home / apartment block, no degeneration.
 6. **06: theme catalog and realization.** `Thm*` data and the pass turning geometry into asset keys.
+   - Final-step check: every playable leaf resolves to a non-zero theme, and every resolved (theme, subtheme, zone) exists in the catalog.
+   - Open: a face between two owned areas with different themes needs a rule for whose structure (boundary type) wins and where transition pieces go; shared with the morphers (08+).
 7. **07: features.** Stairs, elevators, multiple storeys.
 8. **08+: morphers and degeneration.** Natural → subtle unnatural → surreal; theme mixing and transition pieces; portals between spaces.

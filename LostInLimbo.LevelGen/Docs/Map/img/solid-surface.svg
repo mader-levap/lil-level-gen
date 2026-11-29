@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="560" viewBox="0 0 1300 560" font-family="Segoe UI, Arial, sans-serif">
+  <!-- Faces next to solid cells: a solid <-> non-solid face, three valid forms.
+       Top view (plan). Scale: 1 m = 70 px. Each panel: x 0..5 m, y 0..3 m.
+       Column x=2 is solid cells (brick). Bathroom x 0..2, corridor x 3..5.
+       Face (cell, X) at plane x=2: side A = bathroom (minus), side B = solid (plus).
+       Face at plane x=3: side A = solid, side B = corridor. -->
+  <defs>
+    <pattern id="brick" width="28" height="14" patternUnits="userSpaceOnUse">
+      <rect width="28" height="14" fill="#c46a4f"/>
+      <path d="M0 0 H28 M0 7 H28 M7 0 V7 M21 7 V14" stroke="#8e432f" stroke-width="1.5" fill="none"/>
+    </pattern>
+    <pattern id="grid" width="70" height="70" patternUnits="userSpaceOnUse">
+      <path d="M70 0 L0 0 0 70" fill="none" stroke="#bdbdbd" stroke-width="1" stroke-dasharray="4 4"/>
+    </pattern>
+    <pattern id="hidden" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="8" fill="#d9d9d9"/>
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#8c8c8c" stroke-width="3"/>
+    </pattern>
+  </defs>
+
+  <rect width="1300" height="560" fill="#fff"/>
+
+  <!-- ===================== Panel (a) ===================== -->
+  <g transform="translate(40,100)">
+    <text x="175" y="-55" text-anchor="middle" font-size="18" font-weight="bold">(a) No boundary: Material</text>
+    <text x="175" y="-33" text-anchor="middle" font-size="13" fill="#555">the solid's own surface is drawn from its Material</text>
+    <rect x="0" y="0" width="140" height="210" fill="#e3f0fb"/>
+    <rect x="140" y="0" width="70" height="210" fill="url(#brick)"/>
+    <rect x="210" y="0" width="140" height="210" fill="#fbf3dc"/>
+    <rect x="0" y="0" width="350" height="210" fill="url(#grid)"/>
+    <rect x="0" y="0" width="350" height="210" fill="none" stroke="#999"/>
+    <text x="70" y="110" text-anchor="middle" font-size="14" fill="#356">bathroom</text>
+    <text x="280" y="110" text-anchor="middle" font-size="14" fill="#765">corridor</text>
+    <text x="175" y="235" text-anchor="middle" font-size="12" fill="#8e432f">solid cells (Material = brick)</text>
+    <line x1="137" y1="0" x2="137" y2="210" stroke="#a63d24" stroke-width="6"/>
+    <line x1="213" y1="0" x2="213" y2="210" stroke="#a63d24" stroke-width="6"/>
+    <line x1="134" y1="40" x2="60" y2="-10" stroke="#333" stroke-width="1.5"/>
+    <text x="0" y="-14" font-size="13" fill="#333" font-weight="bold">brick (Material)</text>
+    <line x1="216" y1="40" x2="290" y2="-10" stroke="#333" stroke-width="1.5"/>
+    <text x="250" y="-14" font-size="13" fill="#333" font-weight="bold">brick (Material)</text>
+    <g font-size="12.5" font-family="Consolas, monospace" fill="#333">
+      <text x="0" y="270">face x=2: BoundaryType 0, FinishA 0, FinishB 0</text>
+      <text x="0" y="290">face x=3: BoundaryType 0, FinishA 0, FinishB 0</text>
+    </g>
+    <text x="0" y="320" font-size="13" fill="#333">• surface on the grid plane, drawn once</text>
+    <text x="0" y="338" font-size="13" fill="#333">• same finish on every side of the mass</text>
+  </g>
+
+  <!-- ===================== Panel (b) ===================== -->
+  <g transform="translate(475,100)">
+    <text x="175" y="-55" text-anchor="middle" font-size="18" font-weight="bold">(b) Boundary set: solid surface hidden</text>
+    <text x="175" y="-33" text-anchor="middle" font-size="13" fill="#555">a normal 0.12 m wall, centred on the plane</text>
+    <rect x="0" y="0" width="140" height="210" fill="#e3f0fb"/>
+    <rect x="140" y="0" width="70" height="210" fill="url(#brick)"/>
+    <rect x="210" y="0" width="140" height="210" fill="#fbf3dc"/>
+    <rect x="0" y="0" width="350" height="210" fill="url(#grid)"/>
+    <rect x="0" y="0" width="350" height="210" fill="none" stroke="#999"/>
+    <text x="70" y="110" text-anchor="middle" font-size="14" fill="#356">bathroom</text>
+    <text x="280" y="110" text-anchor="middle" font-size="14" fill="#765">corridor</text>
+    <text x="175" y="235" text-anchor="middle" font-size="12" fill="#8e432f">solid cells (Material = brick)</text>
+    <!-- Wall centred on plane x=2: 0.12 m = 8.4 px; half inside the solid is never seen -->
+    <rect x="135.8" y="0" width="4.2" height="210" fill="#8c8c8c"/>
+    <rect x="140" y="0" width="4.2" height="210" fill="url(#hidden)"/>
+    <line x1="134" y1="0" x2="134" y2="210" stroke="#1f6fd1" stroke-width="4"/>
+    <line x1="134" y1="0" x2="134" y2="210" stroke="#fff" stroke-width="4" stroke-dasharray="1.5 12"/>
+    <line x1="213" y1="0" x2="213" y2="210" stroke="#a63d24" stroke-width="6"/>
+    <line x1="131" y1="40" x2="60" y2="-10" stroke="#333" stroke-width="1.5"/>
+    <text x="0" y="-14" font-size="13" fill="#333" font-weight="bold">wall, tile (FinishA)</text>
+    <line x1="144" y1="60" x2="230" y2="-8" stroke="#333" stroke-width="1.5"/>
+    <text x="215" y="-12" font-size="13" fill="#333" font-weight="bold">half inside, never seen</text>
+    <g font-size="12.5" font-family="Consolas, monospace" fill="#333">
+      <text x="0" y="270">face x=2: BoundaryType wall, FinishA tile, FinishB 0</text>
+      <text x="0" y="290">face x=3: BoundaryType 0,    FinishA 0,    FinishB 0</text>
+    </g>
+    <text x="0" y="320" font-size="13" fill="#333">• the wall is drawn; the solid's surface on that side is not</text>
+    <text x="0" y="338" font-size="13" fill="#333">• surface 6 cm into the room (half the wall thickness)</text>
+  </g>
+
+  <!-- ===================== Panel (c) ===================== -->
+  <g transform="translate(910,100)">
+    <text x="175" y="-55" text-anchor="middle" font-size="18" font-weight="bold">(c) No boundary: cladding</text>
+    <text x="175" y="-33" text-anchor="middle" font-size="13" fill="#555">finish on the open side overrides Material</text>
+    <rect x="0" y="0" width="140" height="210" fill="#e3f0fb"/>
+    <rect x="140" y="0" width="70" height="210" fill="url(#brick)"/>
+    <rect x="210" y="0" width="140" height="210" fill="#fbf3dc"/>
+    <rect x="0" y="0" width="350" height="210" fill="url(#grid)"/>
+    <rect x="0" y="0" width="350" height="210" fill="none" stroke="#999"/>
+    <text x="70" y="110" text-anchor="middle" font-size="14" fill="#356">bathroom</text>
+    <text x="280" y="110" text-anchor="middle" font-size="14" fill="#765">corridor</text>
+    <text x="175" y="235" text-anchor="middle" font-size="12" fill="#8e432f">solid cells (Material = brick)</text>
+    <line x1="137" y1="0" x2="137" y2="210" stroke="#1f6fd1" stroke-width="6"/>
+    <line x1="137" y1="0" x2="137" y2="210" stroke="#fff" stroke-width="6" stroke-dasharray="1.5 12"/>
+    <line x1="213" y1="0" x2="213" y2="210" stroke="#a63d24" stroke-width="6"/>
+    <line x1="134" y1="40" x2="60" y2="-10" stroke="#333" stroke-width="1.5"/>
+    <text x="0" y="-14" font-size="13" fill="#333" font-weight="bold">tile (face FinishA)</text>
+    <line x1="216" y1="40" x2="290" y2="-10" stroke="#333" stroke-width="1.5"/>
+    <text x="250" y="-14" font-size="13" fill="#333" font-weight="bold">brick (Material)</text>
+    <g font-size="12.5" font-family="Consolas, monospace" fill="#333">
+      <text x="0" y="270">face x=2: BoundaryType 0, FinishA tile, FinishB 0</text>
+      <text x="0" y="290">face x=3: BoundaryType 0, FinishA 0,    FinishB 0</text>
+    </g>
+    <text x="0" y="320" font-size="13" fill="#333">• surface on the grid plane, drawn once</text>
+    <text x="0" y="338" font-size="13" fill="#333">• per-side finish without a boundary</text>
+    <text x="0" y="356" font-size="13" fill="#333">  (open-side finish ≠ 0 ? that finish : Material)</text>
+  </g>
+
+  <!-- Legend -->
+  <g transform="translate(40,500)" font-size="13">
+    <text x="0" y="0" fill="#666">Top view (plan), 1 m grid (dashed). All three forms are valid. In every form the finish on the solid side is 0 and the face has no opening.</text>
+    <text x="0" y="22" fill="#666">Visible surfaces:</text>
+    <line x1="120" y1="17" x2="144" y2="17" stroke="#a63d24" stroke-width="6"/><text x="150" y="22" fill="#666">brick</text>
+    <line x1="200" y1="17" x2="224" y2="17" stroke="#1f6fd1" stroke-width="6"/><text x="230" y="22" fill="#666">tile</text>
+    <rect x="280" y="10" width="24" height="12" fill="#8c8c8c"/><text x="310" y="22" fill="#666">thin wall (face boundary)</text>
+    <rect x="490" y="10" width="24" height="12" fill="url(#hidden)"/><text x="520" y="22" fill="#666">part of the wall inside the solid (never seen)</text>
+  </g>
+</svg>

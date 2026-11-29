@@ -1,5 +1,5 @@
 using LostInLimbo.LevelGen.Data.Status;
-using LostInLimbo.LevelGen.Data.Config.Graph.Validator;
+using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result.Map;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;

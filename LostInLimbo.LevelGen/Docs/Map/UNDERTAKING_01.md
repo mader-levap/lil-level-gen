@@ -20,6 +20,7 @@ Design background and decisions: `MAP-NOTES.md` (referenced below as D1..D9).
 - Theme catalog (`Thm*`) and the realization pass (later undertaking; D7).
 - Map ↔ graph validation and grid reachability (UNDERTAKING_03).
 - Diagonal/curved walls, per-wall offsets (D1, D2).
+- Door leaf (open/closed state, hinge side, swing direction): neither an opening field nor an entity kind yet; decided later.
 
 ## Scope
 
@@ -45,6 +46,7 @@ Design background and decisions: `MAP-NOTES.md` (referenced below as D1..D9).
 
 - **Units:** cells are 1 m. World-space values (`Vector3`) are in metres.
 - **Axes:** Z up, X right, Y far (same as `LilPoint` / `EnDimension`).
+- **Compass (`EnDir`):** N = +Y, E = +X, S = −Y, W = −X; diagonals combine them (NE = +X +Y, SE = +X −Y, SW = −X −Y, NW = −X +Y). Seen from above (looking down −Z), N is up and E is right.
 - **Cell coordinates:** cell `(x, y, z)` covers `[x, x+1) × [y, y+1) × [z, z+1)` metres in the frame of its space. Coordinates may be negative.
 - **Boxes:** `LilBox` = `Min` (inclusive) + `Size` (cells, all > 0). `Max` = `Min + Size` (exclusive).
 - **Face ownership:** a cell owns its -X, -Y, -Z faces. Face `(cell, axis)` is the boundary between `cell` and `cell - 1` along `axis`. The floor slab of a cell is its `(cell, Z)` face; its ceiling is the `(cell + Z, Z)` face.
@@ -65,6 +67,8 @@ Names follow existing conventions (`Lil*` result types, `En*` enums). All propos
 - `LilFaceRect`: a rectangle of faces on one plane: `Axis` (plane normal), `Plane` (coordinate along the axis), `Min` and `Size` in the two other axes. Used by openings, passages and portals. Works for vertical planes (walls) and horizontal ones (floors, ceilings).
 - **In-plane axes U, V:** fixed order of the two axes lying in a face plane. Normal X: U = Y, V = Z. Normal Y: U = X, V = Z. Normal Z: U = X, V = Y. So on walls V is always up.
 - `LilInset(float MinU, float MinV, float MaxU, float MaxV)`: readonly record struct. Margins in metres measured inwards from the four edges of a `LilFaceRect`, all ≥ 0. Describes the clear area inside the rectangle in any orientation.
+- `EnFaceSide`: `A` (towards minus) or `B` (towards plus); see Conventions.
+- `EnQuarterTurn`: `R0`, `R90`, `R180`, `R270`; an in-plane rotation, counter-clockwise when looking at the face from the side named alongside it.
 
 ### Map root
 
@@ -102,7 +106,7 @@ Enums used in these structs put their "nothing" member at value 0 (e.g. `EnCellF
 ```
 LilSpace
   Id:       int
-  Bounds:   LilBox                           // cells in use; grows as builders write
+  Bounds:   LilBox?                          // tight box of cells in use; null = none
   Geometry: LilChunkGrid<LilGeometryChunk>   // what physically exists
   Owners:   LilChunkGrid<LilOwnerChunk>      // how builders divided the space
 
@@ -121,6 +125,7 @@ LilOwnerChunk
   Owner:  int[4096]        // owning leaf area id; 0 = none
 ```
 
+- `Bounds` is the tight bounding box of every cell *in use*: a non-default `LilCell` or a non-zero owner. Faces written past the max edge (the +X/+Y/+Z faces of the outermost cells) don't extend it, so face-only chunks lie outside it. It grows and shrinks with every write, so it always matches the current data; `null` when no cell is in use. Kept by the access helpers (see Bounds tracking).
 - Index inside a chunk: `x + y·16 + z·256` (local coordinates).
 - Chunks are allocated on first write, independently in each grid. Reads of missing chunks return default (empty cell, no face, no owner).
 - Ownership is usually written long before geometry: a planned area owns its volume while nothing is built there yet. Keeping it in its own grid means that costs only owner chunks (16 KB each), not geometry chunks.
@@ -147,6 +152,25 @@ LilFace (struct)
   Opening:      int       // opening id cutting this face; 0 = none
 ```
 
+**Faces next to solid cells.** "Non-solid" means `Empty` or `Feature`. Rules assume `Shape == Full`; diagonal shapes (D2) will revisit them.
+
+- **Solid ↔ solid:** the face is inside a mass and stays fully empty: boundary 0, both finishes 0, no opening.
+- **Solid ↔ non-solid**, two equally valid ways:
+  - *boundary set:* drawn as usual (a wall, or a slab on rock); the solid's surface on that side is hidden, and the half of the boundary inside the solid is never seen;
+  - *no boundary:* the solid's surface is drawn from its `Material`, or from the face's finish on the non-solid side when that is non-zero (cladding, e.g. tiles on the bathroom side of a brick mass).
+  - Either way the finish on the solid side is 0, and the face has no opening (to pass through a solid, carve its cells first).
+- **Non-solid ↔ non-solid with no boundary:** both finishes 0 (cladding exists only on solid surfaces).
+
+![Solid ↔ non-solid face: Material, boundary set, cladding](img/solid-surface.svg)
+
+**Floor height.** Every boundary, slabs included, is centred on its grid plane. So a floor on a slab lies at `z + Thickness / 2`, and a bare solid floor at `z`. Consequences, accepted knowingly:
+
+- Different floor heights where different slab types (or a slab and bare solid) meet. Builders avoid steps by using one slab type, also on rock (boundary set on a solid ↔ empty face); remaining steps are filled by realization like wall jogs (thresholds, trims).
+- Features (stairs, ramps, ladders, elevators) take their end heights from the floor at each end: the slab, if any, at the bottom and top.
+- Entities on a floor sit at the floor surface, so their `Position.Z` includes the slab's half thickness; realization and props read it from the face below.
+
+![Floor height with centred slabs: step next to bare rock, no step with the same slab on rock](img/floor-height.svg)
+
 Target size: a few bytes per cell and per face, so a 300×150×18 map stays in the tens of MB in memory at worst.
 
 ### Tables
@@ -158,7 +182,7 @@ Target size: a few bytes per cell and per face, so a 300×150×18 map stays in t
 LilBoundaryType
   Id:        ushort
   Kind:      EnBoundaryKind   // None, Wall, Slab, Railing (more later)
-  Thickness: float            // metres, centred on the grid plane
+  Thickness: float            // metres, centred on the grid plane (all kinds, slabs too)
   Key:       StrId            // semantic key, e.g. "wall.interior", "slab.concrete"
 
 LilFinish
@@ -180,9 +204,10 @@ LilOpening
   Kind:    EnOpeningKind      // Doorway, Window, Arch, Hole, Vent, Hatch
   Inset:   LilInset           // clear area inside Rect; see below
   PassageId: int              // 0 = not linked yet
-  Locks:   List<Guid>         // solution POI ids required (mirrors LilCondition); empty = open; sorted ascending
+  Locks:   List<LilCondition> // conditions required (the graph's record); empty = open; sorted by Type, then RequiresPoi
 ```
 
+- `Locks` reuses the graph's `LilCondition` (`Type` + `RequiresPoi`), so new condition types need no format change here.
 - `Locks` is the opening's own copy, not a reference resolved through the graph:
   - the game reads what a door needs from the door itself;
   - map-only locks (not in the graph, e.g. degeneration or a locked dead-end closet) are possible;
@@ -224,26 +249,50 @@ LilMapArea
   Depth:       int            // 0 for roots
   Priority:    int            // resolves overlapping siblings; higher wins
   SpaceId:     int
-  Bounds:      LilBox         // bounding box of the area; its real shape is the cells it owns
-  Theme, Subtheme, Zone: StrId
+  Role:        EnAreaRole     // Normal (0) or Reserved (deliberately empty, never playable)
+  Bounds:      LilBox?        // tight box of cells owned by it and its same-space descendants; null = none
+  Theme, Subtheme, Zone: StrId   // 0 = inherit from parent; see Theme inheritance
   Builder:     StrId          // builder that expanded / will expand it
-  Seed:        ulong          // derived deterministically
+  Seed:        long           // derived from parent seed and child index; see below
   Tags:        List<StrId>    // "storey", "stairwell", "flat", "bathroom", "entrance"...; sorted ascending
-  GraphNodeIds: List<Guid>
+  GraphNodeIds: List<Guid>     // nodes this subtree realises; leaf: at most one; sorted ascending
   ChildIds:    List<int>
   State:       EnAreaState    // Planned, Expanded, Finalized
 ```
 
 - **Ownership is stored data and the source of truth** for an area's shape (D4). Each cell is owned by at most one leaf area, recorded in `LilSpace.Owners`. This allows non-box shapes (L-shaped flats, cut-off corners) and lets morphers change shapes cell by cell.
-- **Unowned = void.** Owner 0 means the cell is outside the playable map: no theme, no graph node, never reachable by the player. Allowed for empty space outside buildings and for solid filler mass (rock around a cave, soil around a basement). Required to be owned:
+- **Unowned = free void.** Owner 0 means the cell is outside the playable map: no theme, no graph node, never reachable by the player. It is also *free*: any builder may claim it, e.g. to grow an area outwards. Allowed for empty space outside buildings, for gaps a builder left after expanding an area, and for filler mass nobody needs to keep. Required to be owned:
   - every entity's anchor cell;
-  - at least one side of every face with a boundary, so every wall or slab has an area (and theme) on at least one side; an exterior wall takes the theme of its owned side;
+  - at least one side of every face with a boundary, so every wall or slab has an area (and theme) on at least one side; an exterior wall takes the (resolved) theme of its owned side;
   - every cell the player can reach (checked in UNDERTAKING_03, where reachability lives).
 - Walkable outdoor space (street, courtyard) is therefore a real area, not void.
+- **Reserved void.** Space left empty on purpose (a duct or light well, rock around a cave that must stay, the gap between two buildings) is owned by a leaf area with `Role == Reserved`. It is never free: only its own subtree's builders or morphers change it, through normal ownership edits. It must never be reachable (checked in UNDERTAKING_03).
+- Role is a typed field rather than a tag, so checks never depend on a magic string.
 - **Default fill rule:** when a builder creates child areas from boxes, it fills ownership with the rule child overrides parent, siblings resolve by `Priority`, ties by lower `Id`. After that, builders and morphers may edit ownership directly; nothing recomputes it from the tree.
-- When a leaf is expanded, its cells are reassigned to its new children, so only leaves ever appear in `Owners`.
+- When a leaf is expanded, its cells are reassigned to its new children, so only leaves ever appear in `Owners`. Cells no child takes become free void (owner 0), unless the builder gives them to a `Reserved` child.
+- **Growth.** Builders and morphers may claim free void outside an area's current `Bounds`. All ownership writes go through one `LilSpace` helper, which keeps the bounds of the leaf, of every ancestor in the same space (ancestors in other spaces are skipped) and of the space tight (see Bounds tracking).
+- **Tight bounds.** An area's `Bounds` is always the tight box of the cells owned by it and its same-space descendants: it grows when cells are claimed and shrinks when they are lost. It is `null` when the area has no such cells, e.g. a leaf fully overridden by a higher-priority sibling. The intended (planned) volume is not stored; a builder that needs it later gets a separate field.
+- **Bounds tracking.** For each area and each space the helpers keep per-layer counts: how many counted cells lie at each X, each Y and each Z inside the box. A write that changes whether a cell counts updates the counts (for an area: the leaf and its same-space ancestors; for a space: owned or non-default cells). Reaching a box edge extends the box; an edge layer whose count drops to 0 moves that side inwards past every empty layer. Cost per write is proportional to tree depth; memory is about (width + depth + height) ints per area. The counts are not serialized; they are rebuilt from the grids on load. Deterministic: only minima and maxima, independent of visit order.
+- **Claim order.** When several builders can reach the same free cells, the result depends on which runs first. It stays deterministic because the builder framework (UNDERTAKING_04) fixes the expansion order, and pause/resume keeps it. Re-expanding one subtree leaves its siblings' seeds unchanged (see below), but may change the free space they find.
 - A parent area owns no cells directly; its shape is the union of its descendants' cells.
-- An area in state `Planned` is valid output: renderers may draw its bounds as a placeholder box.
+- An area in state `Planned` is valid output: renderers may draw its bounds as a placeholder box (the extent it actually owns).
+- **Areas and graph nodes.** The map has wide leeway in what a node is: part of an area, one area, or several areas at any level (usually an sXarea somewhere in the middle). `GraphNodeIds` lists the nodes this area's subtree realises:
+  - a leaf has at most one node, so cell → leaf → node is O(1); a node smaller than an area (e.g. a 1×1×3 tile) gets its own leaf;
+  - an expanded area's list equals the union of its children's lists (a storey {A, B}, its locked closet {B}, every other leaf {A});
+  - a planned area's list is the contract for the builder that expands it.
+  - Reserved and void cells belong to no node. Transit space (corridors, stairwells) is part of some node, never node-less: otherwise it would connect nodes the graph does not connect.
+- **Theme inheritance.** (`Theme`, `Subtheme`, `Zone`) is a path inherited by prefix; 0 means "inherit":
+  - set only `Zone`: keep the parent's theme and subtheme (the normal case for rooms);
+  - set `Subtheme` (and optionally `Zone`): keep the parent's theme;
+  - set `Theme`: a theme switch (e.g. a castle torture room inside a home flat).
+  - Setting a level resets every level below it: a castle room doesn't inherit the flat's subtheme or zone, so they stay unset until it sets them. A subtheme or zone only means something within its theme.
+  - Effective values are read only through one resolving helper (`ResolveTheme(areaId)`: walk up to the nearest ancestor that sets a level, respecting the reset rule), never from the fields directly. Re-theming a subtree is one write. Consumers that read a lot (realization) cache the resolved value per leaf in one pass.
+  - There is no explicit "no theme": an area inside a themed area always has its theme (a reserved duct in a flat resolves to the flat's theme, which is right for the wall next to it). An area resolves to nothing only when no ancestor sets a theme.
+  - Not inherited: `Builder`, `Tags` (a "storey" tag must not leak into rooms; code asking "am I inside a storey?" walks up explicitly), `Role`, `Priority`, `Seed`. A future style (theme-related settings, `GENERATOR.md`) will likely use the same prefix inheritance.
+- **Seed derivation** (existing `SeedDerivation`, SplitMix64):
+  - root: `Derive(worldSeed, SeedChannels.Map, rootIndex)`, where `rootIndex` is the 0-based position among roots in creation order;
+  - child: `Derive(parent.Seed, childIndex)`, where `childIndex` is the 0-based position in the parent's `ChildIds`.
+  - Never derived from `Id`: ids are global creation order, so re-expanding one subtree with a different child count would shift the ids, and so the seeds, of every area created after it. With the index rule, a subtree's seeds depend only on its ancestors' seeds and positions.
 
 ### Passages (type only)
 
@@ -265,6 +314,8 @@ LilPassage
 - `Climb`: vertical passage using a ladder or rope, usually through a `Hatch` or `Hole`. Bidirectional.
 - `Drop`: floor opening without a climbing aid. Always `OneWay`, from the upper area down; it fits one-way graph edges naturally.
 - When `GraphEdgeId` is set, `Direction` must match the edge's direction.
+- `AreaA` and `AreaB` may be areas at any level (e.g. storey ↔ stairwell); the passage is not rewritten as builders go deeper. Every opening realising it lies on a face between a cell under `AreaA` and a cell under `AreaB` (same space, or across one of its portals).
+- One passage serves at most one graph edge; one edge may have several passages (e.g. two doors between the same node regions). Because every reachable cell belongs to a node, an edge is always a crossing between the cells of its two nodes.
 
 ### Portals (type only)
 
@@ -273,9 +324,23 @@ LilPassage
 ```
 LilPortal
   Id:            int
-  From, To:      (SpaceId, LilFaceRect)  // same size and orientation
+  From, To:      LilPortalEnd
+  Turn:          EnQuarterTurn  // in-plane rotation of To relative to From; seen from To.Side
   Bidirectional: bool
+
+LilPortalEnd (readonly record struct)
+  SpaceId: int
+  Rect:    LilFaceRect
+  Side:    EnFaceSide           // side of the face the player stands on at this end
 ```
+
+- The player walks into `From.Rect` from `From.Side` and comes out of `To.Rect` on `To.Side`, moving away from it. With `Bidirectional`, the reverse also works.
+- The two ends define a rigid transform (rotation + translation, no scaling or mirroring):
+  - the direction into `From` (away from `From.Side`) maps to the direction out of `To` (towards `To.Side`);
+  - `From`'s V axis maps to `To`'s V axis rotated by `Turn`;
+  - the third axis follows from right-handedness, so the transform never mirrors.
+- So the ends may face any directions: a door on a north wall can lead out of an east wall, a wall can lead to a floor hatch. With `R0` between two walls, up stays up.
+- Sizes match under the turn: `To.Rect.Size` equals `From.Rect.Size`, with U and V swapped for `R90` and `R270`.
 
 ### Entities
 
@@ -306,8 +371,17 @@ LilPiece
   Position:  Vector3
   Rotation:  Quaternion
   Scale:     Vector3          // 1 unless the asset allows stretching
-  Source:    reference to the geometry element (face, opening, feature, cell, entity)
+  Source:    LilPieceSource   // geometry element it was generated from
+
+LilPieceSource (readonly record struct)
+  Kind:  EnPieceSource        // None, Cells, Faces, Opening, Feature, Entity
+  Box:   LilBox?              // Cells: the cells it covers (e.g. a solid pillar); null otherwise
+  Rect:  LilFaceRect?         // Faces: the faces it covers (e.g. one 3 m wall straight); null otherwise
+  Id:    int                  // Opening, Feature, Entity: object id; 0 otherwise
 ```
+
+- `None`: not tied to one geometry element (e.g. a transition piece the realization pass adds between themes). The source space is the piece's `SpaceId`.
+- A piece spanning several cells or faces names all of them through `Box` or `Rect`, so editors can highlight its origin and morphers can find pieces to replace.
 
 Asset authoring conventions (D8): 1 m module, pivot at the minimum corner of the cell/face, Z up, +Y forward.
 
@@ -318,13 +392,32 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03):
 - Table indices on cells and faces are in range.
 - Every `StrId` is in range of `Strings`; `Strings[0]` is empty and no string appears twice.
 - Lookup tables have their "none" entry at index 0 and `Id == index`; object lists have `Id == index + 1`.
+- Every id reference (`SpaceId`, `AreaId`, `ParentId`, `ChildIds`, `PassageId`, `OpeningIds`, `FeatureIds`, `PortalIds`, `AreaA`/`AreaB`, cell `Feature`, face `Opening`) is 0 where allowed or names an existing object. Checks apply to every list, including those still empty in 01.
+- Objects that refer to each other share a space: an entity's `SpaceId` equals its area's, and an opening's or feature's `SpaceId` is the space whose grid references it.
+- Boundary types: `Kind == None` ⇔ entry 0; `Thickness` is 0 for entry 0, otherwise 0 < `Thickness` < 1 m (a boundary never swallows a whole cell).
+- All floats are finite (no NaN or infinity): `Position`, `Rotation`, `Scale`, `Thickness`, `Inset`.
+- Every `Rotation` is a unit quaternion within a named tolerance.
 - `Fill == Feature` ⇔ `Feature != 0`, and the feature box contains the cell.
+- Every cell in a feature's `Box` has `Fill == Feature` and `Feature == Id` (with the rule above: no cell outside the box references it).
 - Every face of an opening's rect references that opening and has a non-`None` boundary type; no other face references it.
+- A face between two solid cells is fully empty (boundary 0, finishes 0, no opening).
+- A face between a solid and a non-solid cell has finish 0 on the solid side and no opening.
+- A face with boundary 0 between two non-solid cells has both finishes 0.
+- Space `Bounds` equals the tight box of every non-default and every owned cell of that space; `Bounds == null` only when the space has none, and then no opening, feature or entity refers to it.
+- An opening's `Rect` lies within its space's bounds (faces on the max edge count as inside).
+- Opening `Locks` are sorted by `Type`, then `RequiresPoi`, with no duplicates.
 - Opening `Inset` values are ≥ 0 and leave a positive clear area (`MinU + MaxU` < rect U size, `MinV + MaxV` < rect V size).
+- Opening ↔ passage links agree in both directions: `Opening.PassageId == P` ⇔ the opening is in `P.OpeningIds`. Likewise for the features and portals a passage lists: each is listed by at most one passage.
 - Feature `Direction` is set for `Stairs`/`Ramp` and cardinal whenever set.
+- Portal ends: sizes match under `Turn` (U and V swapped for `R90`/`R270`); the two ends are not the same rect on the same side.
 - Area tree: ids unique, parent/child links consistent, no cycles, `Depth` matches.
+- `GraphNodeIds`: sorted, no duplicates; a leaf has at most one; an expanded area's list equals the union of its children's. (Whether the ids exist in the graph is UNDERTAKING_03.)
+- Every opening of a passage lies on a face between a cell under its `AreaA` and a cell under its `AreaB`.
 - Every owner id in `Owners` is an existing leaf area of that space.
-- Every area's `Bounds` contains all cells owned by it and its descendants, and a child's `Bounds` lies within its parent's.
+- Theme path: an area that sets `Zone` resolves to a non-zero subtheme, and one that sets `Subtheme` resolves to a non-zero theme (no level below an unset one). Whether the combination exists in the catalog is UNDERTAKING_06.
+- A `Reserved` area is a leaf (it has no children).
+- Every area's `Bounds` equals the tight box of the cells owned by it and by its descendants in the same space (`null` when there are none). A child's `Bounds` lies within its parent's only when both are in the same space (a child may sit in another space, e.g. the inside of a room bigger on the inside).
+- A leaf with no owned cells (`Bounds == null`) is allowed: usually a builder bug, but harmless. (The validator only passes or fails; flagging it would need a warning channel, which doesn't exist yet; see `TODO.md`.)
 - Every face with a non-`None` boundary type has an owned cell on at least one side.
 - Entity anchors lie inside the space bounds and in an owned cell; `Position` lies inside the anchor cell; `AreaId` equals the anchor cell's owner.
 - All lists sorted by id; no gaps or duplicates.
@@ -334,9 +427,9 @@ Validator runs from `MapValidator` behind `CnfValidMapOpt`.
 ## Phases
 
 1. **Review design.** Go through this document and the open questions; update `MAP-NOTES.md` with any new decisions.
-2. **Primitives.** `LilBox`, `LilFaceRef`, `LilFaceRect`, `LilInset`, face addressing and U/V axis helpers. Tests: containment, intersection, face/neighbour mapping, negative coordinates.
+2. **Primitives.** `LilBox`, `LilFaceRef`, `LilFaceRect`, `LilInset`, `EnFaceSide`, `EnQuarterTurn`, face addressing and U/V axis helpers; compass mapping in `EnDir`'s XML docs. Tests: containment, intersection, face/neighbour mapping, negative coordinates.
 3. **Grid.** `LilChunkGrid<TChunk>`, `LilGeometryChunk`, `LilOwnerChunk`, `LilCell`, `LilFace`, access helpers on `LilSpace`. Tests: sparse allocation, reads of missing chunks, chunk borders, negative coordinates, face ownership at max edges, owner writes not allocating geometry chunks.
-4. **Map objects.** `LilMap` contents, string table with intern helper, tables, openings, area tree, entities; type-only records (features, passages, portals, pieces). Helpers to stamp an opening into faces and to fill ownership of child areas by the default rule. Tests: interning is deterministic and deduplicates.
+4. **Map objects.** `LilMap` contents, string table with intern helper, tables, openings, area tree, entities; type-only records (features, passages, portals, pieces). Helpers to stamp an opening into faces and to fill ownership of child areas by the default rule. Extend `LilWorldCopy` to deep-copy the map. Tests: interning is deterministic and deduplicates; a copied map shares no mutable state with its source.
 5. **Serialization.** Map section in the world binary format; update the pinned-bytes test. `WorldBinaryFormat.FormatVersion` stays unchanged (no compatibility with old saves until Early Access). Tests: round trip of a hand-made map, empty map, multiple chunks.
 6. **Validation.** Structural checks above in `MapValidator`. Tests: one per check, hand-made broken maps.
 7. **Docs.** Rewrite the Map section of `GENERATOR.md` to match; update `MAP.md` overview. Align `GENERATOR.md`'s "every saved-data change bumps `FormatVersion`" rule with the decision to keep the version until Early Access.
@@ -359,11 +452,22 @@ None at the moment.
 - **Rotation:** `Quaternion`.
 - **Chunk size:** 16³.
 - **Owner storage:** separate owner grid next to the geometry grid, both built on a generic chunk grid. Ownership is stored data and the source of truth for area shapes; the priority rule only fills it initially.
-- **Locks on openings:** each opening keeps its own copy of the solution POI ids it requires.
-- **Unowned cells:** allowed and mean void. Entity anchors, at least one side of every boundary face, and every reachable cell must be owned.
+- **Locks on openings:** each opening keeps its own copy of the conditions (`LilCondition`) it requires.
+- **Space and area bounds:** nullable and always tight (grow and shrink with every write), kept by per-layer counts in the access helpers; cover cells in use, not face-only chunks.
+- **Portals:** each end names its side; a quarter turn plus the ends' orientations give a rigid transform, so ends may face any direction.
+- **Area bounds across spaces:** containment is checked only between areas in the same space.
+- **Unowned cells:** allowed and mean free void that any builder may claim. Entity anchors, at least one side of every boundary face, and every reachable cell must be owned.
+- **Reserved void:** deliberate gaps are owned by a leaf with `Role == Reserved`; never free, never reachable.
+- **Faces next to solid cells:** solid ↔ solid faces are empty; solid ↔ non-solid faces either carry a boundary (solid surface hidden) or none (surface from `Material` or cladding on the open side); never an opening.
+- **Floor height:** all boundaries, slabs included, are centred on the grid plane. Floor heights depend on the slab type; features and floor props read the slab at their position.
+- **Theme inheritance:** 0 = inherit; (`Theme`, `Subtheme`, `Zone`) is inherited by prefix, and setting a level resets the ones below; values read through one resolving helper. `Builder`, `Tags`, `Role`, `Priority`, `Seed` don't inherit.
+- **Areas ↔ nodes:** `GraphNodeIds` lists the nodes a subtree realises; leaf at most one, expanded area = union of children. Transit space always belongs to a node.
+- **Passages ↔ edges:** passages may join areas at any level; one passage serves at most one edge, one edge may have several passages.
+- **Area growth:** areas may claim free void; ownership writes go through one helper that keeps the bounds of the leaf, its same-space ancestors and the space tight. Expansion order (UNDERTAKING_04) keeps results deterministic.
 
 ## Notes
 
+- Copying the whole world on every publish is accepted: in the game a map is generated once in one go, and the editor is an internal tool where a full copy per step is fine.
 - `LilEntity` currently exists only in `GENERATOR.md`, not in code; the old `LilArea`/`LilRoom`/`LilCell`/`LilWall` were never implemented, so nothing needs migrating.
 
 ## History
@@ -376,3 +480,10 @@ None at the moment.
 - 2026-11-28: Openings keep their own copy of locks; all open questions closed.
 - 2026-11-28: Unowned cells mean void; ownership requirements for entities, boundary faces and reachable cells.
 - 2026-11-28: "Zero means none" split into lookup tables (fixed entry 0) and object lists (ids from 1).
+- 2026-11-28: Validation gaps filled: reference integrity, same-space rule, boundary thickness, finite floats, unit quaternions, feature box coverage, opening rect within bounds, opening ↔ passage links.
+- 2026-11-29: Nullable space bounds; `EnDir` compass mapping; locks as `LilCondition`; portal sides and quarter turn; `LilPieceSource`; area bounds containment only within one space.
+- 2026-11-29: Free vs. reserved void (`EnAreaRole`); leftover cells after expansion become free void; areas may grow into free void, with bounds growing through the ownership helper; claim order note.
+- 2026-11-29: Space and area bounds are tight (shrink as well as grow), kept by per-layer counts; area `Bounds` nullable; validator checks equality with the tight box.
+- 2026-11-29: Meaning of `GraphNodeIds` (subtree contract, leaf ≤ 1 node, union rule); passages between areas at any level; one passage per edge at most.
+- 2026-11-29: Theme inheritance: 0 = inherit, prefix rule with reset, resolving helper; reserved-area theme note dropped.
+- 2026-11-29: Faces next to solid cells (empty inside masses; boundary or cladding on surfaces); slabs stay centred, with consequences for floor height, features and entities.

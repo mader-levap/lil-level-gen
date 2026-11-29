@@ -1,5 +1,5 @@
 using System;
-using LostInLimbo.LevelGen.Data.Config.Graph.Validator;
+using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 
 namespace LostInLimbo.LevelGen.Data.Config.Map;
 
