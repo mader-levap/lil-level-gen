@@ -65,11 +65,12 @@ Names follow existing conventions (`Lil*` result types, `En*` enums). All propos
 
 - `LilBox(LilPoint Min, LilPoint Size)`: readonly record struct. `Contains`, `Intersects`, `Max`, `Volume`.
 - `LilFaceRef(LilPoint Cell, EnDimension Axis)`: readonly record struct addressing one face.
-- `LilFaceRect`: a rectangle of faces on one plane: `Axis` (plane normal), `Plane` (coordinate along the axis), `Min` and `Size` in the two other axes. Used by openings, passages and portals. Works for vertical planes (walls) and horizontal ones (floors, ceilings).
+- `LilFaceRect`: a rectangle of faces on one plane: `Axis` (plane normal), `Plane` (coordinate along the axis), `Min` and `Size` in the two other axes. Plane `p` is the boundary between cells `p - 1` and `p` along `Axis`, so its faces are the `(cell, Axis)` faces of the cells with coordinate `p` (same as face ownership). Used by openings, passages and portals. Works for vertical planes (walls) and horizontal ones (floors, ceilings).
 - **In-plane axes U, V:** fixed order of the two axes lying in a face plane. Normal X: U = Y, V = Z. Normal Y: U = X, V = Z. Normal Z: U = X, V = Y. So on walls V is always up.
 - `LilInset(float MinU, float MinV, float MaxU, float MaxV)`: readonly record struct. Margins in metres measured inwards from the four edges of a `LilFaceRect`, all ≥ 0. Describes the clear area inside the rectangle in any orientation.
 - `EnFaceSide`: `A` (towards minus) or `B` (towards plus); see Conventions.
 - `EnQuarterTurn`: `R0`, `R90`, `R180`, `R270`; an in-plane rotation, counter-clockwise when looking at the face from the side named alongside it.
+- `EnMount`: one of a cell's six faces, or nothing: `None` (0), `Floor` (−Z), `Ceiling` (+Z), `XMinus`, `XPlus`, `YMinus`, `YPlus`. Names what something hangs on (entities, ladders, ropes); the side is always the one facing the cell itself.
 
 ### Map root
 
@@ -142,7 +143,7 @@ LilOwnerChunk
 - Index inside a chunk: `x + y·16 + z·256` (local coordinates).
 - **Order:** chunks compare by Z, then Y, then X (signed). Same order as cells inside a chunk (X fastest), so the whole grid reads in one consistent order, storey by storey. Every enumeration and serialization uses `SortedKeys`; dictionary order is never observed.
 - **Lookup:** `Dictionary` gives O(1) access; the structure is hidden behind the API, so a dense chunk array can replace it if profiling asks. Hot loops avoid per-cell lookups through box helpers (fill / iterate a box chunk by chunk) and a small accessor struct that caches the last chunk itself. No cache lives in the grid: a published world may be read by several threads.
-- **Canonical form:** chunks are never freed during generation, so the allocated set depends on history. Serialization writes chunks in sorted order and skips chunks holding only defaults; equality treats a missing chunk and an all-default one as equal. Two maps with the same content serialize identically.
+- **Canonical form:** chunks are never freed during generation, so the allocated set depends on history. Serialization writes chunks in sorted order and skips chunks holding only defaults; structural comparison (`DeepAssert`, see phase 4; record equality compares the grid by reference) treats a missing chunk and an all-default one as equal. Two maps with the same content serialize identically.
 - **Coordinate limits:** cell coordinates stay within ±`MaxCoordinate` (2²⁰, about ±1000 km), so `LilBox.Max` and chunk arithmetic never overflow. Checked by `LilBox`, the `LilSpace` access helpers and the validator.
 - Chunks are allocated on first write, independently in each grid. Reads of missing chunks return default (empty cell, no face, no owner).
 - Ownership is usually written long before geometry: a planned area owns its volume while nothing is built there yet. Keeping it in its own grid means that costs only owner chunks (16 KB each), not geometry chunks.
@@ -245,14 +246,14 @@ LilFeature
   SpaceId:   int
   Kind:      EnFeatureKind    // Stairs, Ramp, Ladder, Rope (Pole etc. later)
   Box:       LilBox
-  Direction: EnDir?           // cardinal only; meaning depends on Kind, see below
+  Direction: EnDir?           // Stairs, Ramp: direction of ascent, cardinal, required; null for other kinds
+  Mount:     EnMount          // Ladder, Rope: what it hangs on; None for other kinds
 ```
 
 - Every cell in `Box` has `Fill == Feature` and `Feature == Id`.
-- `Direction` per kind:
-  - `Stairs`, `Ramp`: direction of ascent; required.
-  - `Ladder`: the wall it is attached to (e.g. `N` = on the +Y face of the column); `null` = free-standing.
-  - `Rope`: `null` (hangs free).
+- `Mount` per kind, naming a face of each cell in the column (same vocabulary as entities):
+  - `Ladder`: the wall it is attached to (e.g. `YPlus` = on the +Y face of the column), so `XMinus`, `XPlus`, `YMinus` or `YPlus`; `None` = free-standing.
+  - `Rope`: `Ceiling` (tied to the slab above the top cell) or `None` (hangs free).
 - Ladders and ropes are usually a column of cells (`Box` 1×1×N). Combined with a `Hatch` or `Hole` opening they form a vertical passage, e.g. a ladder up into an attic; without an opening they reach a ledge or go down a shaft.
 
 ### Area tree
@@ -367,7 +368,7 @@ LilPortalEnd (readonly record struct)
 LilEntity
   Id:        int
   Kind:      EnEntityKind     // Marker, Prop, Spawn, Poi (more later)
-  Key:       StrId            // semantic / asset key
+  Key:       StrId            // semantic key, e.g. "prop.bed.double"; realization picks the asset (D6)
   SpaceId:   int
   Position:  Vector3          // world space within the space, metres
   Rotation:  Quaternion       // full rotation (D2)
@@ -377,7 +378,7 @@ LilEntity
   PoiId:     Guid?            // graph POI this entity realises
 ```
 
-- `Anchor` answers "which room is it in" (owner, area, theme). `Mount` answers "what does it hang on": `None`, `Floor` (−Z), `Ceiling` (+Z), `XMinus`, `XPlus`, `YMinus`, `YPlus`, naming one of the anchor cell's six faces. The side is implied (the side facing the anchor cell), so no extra coordinates are needed. Together they are D2's "anchor cell or face".
+- `Anchor` answers "which room is it in" (owner, area, theme). `Mount` (`EnMount`, see Primitives) answers "what does it hang on", naming one of the anchor cell's six faces. The side is implied (the side facing the anchor cell), so no extra coordinates are needed. Together they are D2's "anchor cell or face".
 - Uses: morphers removing a wall know what hangs on it; degeneration mounts furniture on ceilings or walls explicitly, not just by rotation; validation rejects a clock on thin air.
 - `Position` may lie exactly on a cell's max plane (a clock on a brick mass at `x + 1`, a lamp on a rock ceiling at `z + 1`), so it is checked against the closed anchor box, not the half-open cell.
 - A prop's footprint (a 2×1 bed crossing a wall) is not checked here: it needs asset sizes from the theme catalog (06) and grid collision checks (03).
@@ -432,7 +433,7 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03):
 - Opening `Locks` are sorted by `Type`, then `RequiresPoi`, with no duplicates.
 - Opening `Inset` values are ≥ 0 and leave a positive clear area (`MinU + MaxU` < rect U size, `MinV + MaxV` < rect V size).
 - Opening ↔ passage links agree in both directions: `Opening.PassageId == P` ⇔ the opening is in `P.OpeningIds`. Likewise for the features and portals a passage lists: each is listed by at most one passage.
-- Feature `Direction` is set for `Stairs`/`Ramp` and cardinal whenever set.
+- Feature `Direction` is set and cardinal for `Stairs`/`Ramp`, `null` otherwise. Feature `Mount` is a wall face or `None` for `Ladder`, `Ceiling` or `None` for `Rope`, `None` otherwise. A mounted ladder or rope has something to hang on at the named face of every cell in its column (ladder) or of its top cell (rope): a non-`None` boundary, or a solid cell on the other side.
 - Portal ends: sizes match under `Turn` (U and V swapped for `R90`/`R270`); the two ends are not the same rect on the same side.
 - Area tree: ids unique, parent/child links consistent, no cycles, `Depth` matches.
 - `GraphNodeIds`: sorted, no duplicates; a leaf has at most one; an expanded area's list equals the union of its children's. (Whether the ids exist in the graph is UNDERTAKING_03.)
@@ -452,7 +453,7 @@ Validator runs from `MapValidator` behind `CnfValidMapOpt`.
 ## Phases
 
 1. **Review design.** Go through this document and the open questions; update `MAP-NOTES.md` with any new decisions.
-2. **Primitives.**  `LilBox`, `LilFaceRef`, `LilFaceRect`, `LilInset`, `EnFaceSide`, `EnQuarterTurn`, face addressing and U/V axis helpers; compass mapping in `EnDir`'s XML docs. Tests: containment, intersection, face/neighbour mapping, negative coordinates.
+2. **Primitives.**  `LilBox`, `LilFaceRef`, `LilFaceRect`, `LilInset`, `EnFaceSide`, `EnQuarterTurn`, `EnMount`, face addressing and U/V axis helpers; compass mapping in `EnDir`'s XML docs. Tests: containment, intersection, face/neighbour mapping, negative coordinates.
 3. **Grid.** `LilChunkGrid<TChunk>`, `LilGeometryChunk`, `LilOwnerChunk`, `LilCell`, `LilFace`, access helpers on `LilSpace`, box helpers and the cached accessor. Tests: sparse allocation, reads of missing chunks, chunk borders, negative coordinates (the floor-division examples), (Z, Y, X) enumeration order independent of allocation order, coordinate limits, face ownership at max edges, owner writes not allocating geometry chunks.
 4. **Map objects.** `LilMap` contents, string table, `MapStringInterner` and `GetStringIds`, tables, openings, area tree, entities; type-only records (features, passages, portals, pieces). Helpers to stamp an opening into faces and to fill ownership of child areas by the default rule. Extend `LilWorldCopy` to deep-copy the map. Test helpers (test project, shared; e.g. `Tests/Utils/`):
    - `DeepAssert.Equal(expected, actual)`: reflection-based structural comparer walking public properties, lists, arrays and dictionaries, so new fields are compared without maintenance. Reports the path of the first difference (e.g. `Spaces[0].Geometry chunk (0,0,1) cell 17 Fill: Empty ≠ Solid`). Named special cases only: chunk grids compare the union of chunk keys with a missing chunk equal to an all-default one; internal caches (`SortedKeys`, bounds counts) are ignored; floats compare exactly.
@@ -527,3 +528,4 @@ None at the moment.
 - 2026-11-29: String interner moved to the generator side (`MapStringInterner`); `LilMap.Strings` is plain data; public `TryGetStringId` by linear scan.
 - 2026-11-29: `TryGetStringId` replaced by `GetStringIds` (detached ordinal dictionary, shared with the interner).
 - 2026-11-29: Round-trip equality: test-only `DeepAssert` (structural compare, no-shared-references mode), fully populated fixture with guard test, byte-identical re-serialization; `AssertSameWorld` replaced.
+- 2026-11-29: Review nits: `EnMount` shared by entities and features (ladders and ropes get `Mount`, `Direction` only for stairs and ramps); `LilFaceRect.Plane` defined; chunk equality attributed to `DeepAssert`; entity `Key` is semantic.
