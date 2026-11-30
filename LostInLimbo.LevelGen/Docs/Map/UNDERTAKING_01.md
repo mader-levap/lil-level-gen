@@ -296,12 +296,18 @@ LilMapArea
   Builder:     StrId          // builder that expanded / will expand it
   Seed:        long           // derived from parent seed and child index; see below
   Tags:        List<StrId>    // "storey", "stairwell", "flat", "bathroom", "entrance"...; sorted ascending
-  GraphNodeIds: List<Guid>    // nodes this subtree realises; leaf: at most one; sorted ascending
+  GraphNodeIds: List<Guid>    // nodes this subtree realises; finalized leaf: at most one; planned: contract; sorted ascending
   ChildIds:    List<int>      // removed children included; see Seed derivation
-  State:       EnAreaState    // Planned, Expanded, Finalized
+  State:       EnAreaState    // Planned (0), Expanded, Finalized; see Area states
 ```
 
 - **Live children and leaves.** A *live child* is a child that is not removed. A *leaf* is a live area with no live children; every rule below that says "leaf" or "children" means live ones. A removed area keeps its `ParentId`, which may name a removed parent.
+- **Area states** (`EnAreaState`):
+  - `Planned` (0): not yet handled by its builder; no live children. `GraphNodeIds` is the contract for that builder and may name any number of nodes; cells it already owns belong to one of them, not decided yet.
+  - `Expanded`: its builder split it into children; at least one live child. `GraphNodeIds` equals the union of its live children's lists.
+  - `Finalized`: its builder is done and it stays a leaf (no live children). At most one node; its cells belong to that node, or to none when the list is empty.
+  - Transitions: `Planned` → `Expanded` or `Finalized`. Re-expansion removes the children (see Removal) and sets the area back to `Planned` before its builder runs again; a morpher subdividing a finalized room goes `Finalized` → `Planned` → `Expanded` the same way.
+  - After the last step no live area is `Planned` (final-step check, UNDERTAKING_03), so in the final map every leaf is `Finalized`.
 - **Ownership is stored data and the source of truth** for an area's shape (D4). Each cell is owned by at most one leaf area, recorded in `LilSpace.Owners`. This allows non-box shapes (L-shaped flats, cut-off corners) and lets morphers change shapes cell by cell.
 - **Unowned = free void.** Owner 0 means the cell is outside the playable map: no theme, no graph node, never reachable by the player. It is also *free*: any builder may claim it, e.g. to grow an area outwards. Allowed for empty space outside buildings, for gaps a builder left after expanding an area, and for filler mass nobody needs to keep. Required to be owned:
   - every entity's anchor cell;
@@ -317,11 +323,12 @@ LilMapArea
 - **Bounds tracking.** For each area and each space the helpers keep per-layer counts: how many counted cells lie at each X, each Y and each Z inside the box. A write that changes whether a cell counts updates the counts (for an area: the leaf and its same-space ancestors; for a space: owned or non-default cells). Reaching a box edge extends the box; an edge layer whose count drops to 0 moves that side inwards past every empty layer. Cost per write is proportional to tree depth; memory is about (width + depth + height) ints per area. The counts are not serialized; they are rebuilt from the grids on load. Deterministic: only minima and maxima, independent of visit order.
 - **Claim order.** When several builders can reach the same free cells, the result depends on which runs first. It stays deterministic because the builder framework (UNDERTAKING_04) fixes the expansion order, and pause/resume keeps it. Re-expanding one subtree removes its old children (tombstones, see Removal) and appends new ones; its siblings' seeds stay unchanged (see below), but the free space they find may change.
 - A parent area owns no cells directly; its shape is the union of its descendants' cells.
-- An area in state `Planned` is valid output: renderers may draw its bounds as a placeholder box (the extent it actually owns).
+- An area in state `Planned` is valid output: renderers may draw its bounds as a placeholder box (the extent it actually owns), even when its contract names several nodes.
 - **Areas and graph nodes.** The map has wide leeway in what a node is: part of an area, one area, or several areas at any level (usually an sXarea somewhere in the middle). `GraphNodeIds` lists the nodes this area's subtree realises:
-  - a leaf has at most one node, so cell → leaf → node is O(1); a node smaller than an area (e.g. a 1×1×3 tile) gets its own leaf;
+  - a finalized leaf has at most one node, so cell → leaf → node is O(1); a node smaller than an area (e.g. a 1×1×3 tile) gets its own leaf;
   - an expanded area's list equals the union of its children's lists (a storey {A, B}, its locked closet {B}, every other leaf {A});
-  - a planned area's list is the contract for the builder that expands it.
+  - a planned area's list is the contract for the builder that expands it. A planned leaf may name several nodes; for its cells the lookup returns the contract, "undecided" when it names more than one (the editor can show it; graph checks run on the final map, which has no planned areas).
+  - a `Reserved` area lists no nodes, in any state.
   - Reserved and void cells belong to no node. Transit space (corridors, stairwells) is part of some node, never node-less: otherwise it would connect nodes the graph does not connect.
 - **Theme inheritance.** (`Theme`, `Subtheme`, `Zone`) is a path inherited by prefix; 0 means "inherit":
   - set only `Zone`: keep the parent's theme and subtheme (the normal case for rooms);
@@ -467,11 +474,12 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03). 
 - Feature `Direction` is set and cardinal for `Stairs`/`Ramp`, `null` otherwise. Feature `Mount` is a wall face or `None` for `Ladder`, `Ceiling` or `None` for `Rope`, `None` otherwise. A mounted ladder or rope has something to hang on at the named face of every cell in its column (ladder) or of its top cell (rope): a non-`None` boundary, or a solid cell on the other side.
 - Portal ends: sizes match under `Turn` (U and V swapped for `R90`/`R270`); the two ends are not the same rect on the same side.
 - Area tree: ids unique, parent/child links consistent, no cycles, `Depth` matches.
-- `GraphNodeIds`: sorted, no duplicates; a leaf has at most one; an expanded area's list equals the union of its live children's. (Whether the ids exist in the graph is UNDERTAKING_03.)
+- `GraphNodeIds`: sorted, no duplicates; a `Finalized` area has at most one (a `Planned` one may have any number); a `Reserved` area has none; an expanded area's list equals the union of its live children's. (Whether the ids exist in the graph is UNDERTAKING_03.)
 - Every opening of a passage lies on a face between a cell under its `AreaA` and a cell under its `AreaB`.
 - Every owner id in `Owners` is an existing live leaf area of that space.
 - Theme path: an area that sets `Zone` resolves to a non-zero subtheme, and one that sets `Subtheme` resolves to a non-zero theme (no level below an unset one). Whether the combination exists in the catalog is UNDERTAKING_06.
 - A `Reserved` area is a leaf (it has no live children).
+- Area states: `Planned` and `Finalized` areas have no live children; an `Expanded` area has at least one.
 - Every area's `Bounds` equals the tight box of the cells owned by it and by its descendants in the same space (`null` when there are none). A child's `Bounds` lies within its parent's only when both are in the same space (a child may sit in another space, e.g. the inside of a room bigger on the inside).
 - A leaf with no owned cells (`Bounds == null`) is allowed: usually a builder bug, but harmless. Reported as a warning (`EnIssueSeverity.Warning` with a new map `EnIssueCode`), which never fails validation.
 - Every face with a non-`None` boundary type has an owned cell on at least one side.
@@ -505,7 +513,7 @@ Validator runs from `MapValidator` behind `CnfValidMapOpt`.
 
    `ResolveTheme` tests: only `Zone` set keeps the parent's theme and subtheme; `Subtheme` set keeps the theme and drops the parent's zone; `Theme` set drops subtheme and zone; values inherit across several levels; an area with no theme-setting ancestor resolves to nothing; `Builder`, `Tags`, `Role`, `Priority` and `Seed` are not inherited (no helper reads them from ancestors).
 5. **Serialization.** Map section in the world binary format; update the pinned-bytes test. `WorldBinaryFormat.FormatVersion` stays unchanged (no compatibility with old saves until Early Access). Tests: round trip of the fully populated fixture, an empty map and multiple chunks, compared with `DeepAssert.Equal`; re-serializing a loaded map gives identical bytes (`write(load(write(map))) == write(map)`); all-default chunks are skipped, so the same content written through different histories gives identical bytes; bounds counts are rebuilt on load, so a loaded map's bounds shrink and grow correctly on later writes. Replace the hand-written `AssertSameWorld` in `LevelGenWorldSerializerTests` with `DeepAssert.Equal`, so the whole world (graph included) has one comparer.
-6. **Validation.** Structural checks above in `MapValidator`. Tests: one per check, hand-made broken maps.
+6. **Validation.** Structural checks above in `MapValidator`. Tests: one per check, hand-made broken maps; plus valid edge cases that must pass, e.g. a planned storey leaf whose contract names {A, B}.
 7. **Docs.** Rewrite the Map section of `GENERATOR.md` to match; write the `MAP.md` overview (the file is empty so far). Align `GENERATOR.md`'s "every saved-data change bumps `FormatVersion`" rule with the decision to keep the version until Early Access.
 
 ## Done when
@@ -522,6 +530,7 @@ None at the moment.
 ### Answered
 
 - **Ids:** `int` per object type, in creation order.
+- **Area states:** `Planned` (no children, list is a contract), `Expanded` (has children), `Finalized` (leaf, done); re-expansion goes back to `Planned`; no `Planned` area after the last step.
 - **Removal:** removed objects stay in their list as tombstones (`Removed`), keeping ids dense and references valid; removal helpers clear live references first; removed children keep their `ChildIds` position, so sibling seeds never shift; no compaction.
 - **Strings:** interned into `LilMap.Strings` from the start. The list is plain data; the interner (string → id dictionary) lives on the generator side and is rebuilt from the list on start or resume.
 - **Format version:** not bumped for now; compatibility of saved data matters only from Early Access on.
@@ -540,7 +549,7 @@ None at the moment.
 - **Chunks:** kept (growth, uniform addressing, per-chunk bookkeeping). `Dictionary` lookup plus cached (Z, Y, X) sorted keys; floor division by shift and mask; canonical serialization skips all-default chunks; coordinates within ±2²⁰.
 - **Enums:** all declared `: byte`; grid struct sizes pinned (cell 8, face 12, owner 4 bytes).
 - **Theme inheritance:** 0 = inherit; (`Theme`, `Subtheme`, `Zone`) is inherited by prefix, and setting a level resets the ones below; values read through one resolving helper. `Builder`, `Tags`, `Role`, `Priority`, `Seed` don't inherit.
-- **Areas ↔ nodes:** `GraphNodeIds` lists the nodes a subtree realises; leaf at most one, expanded area = union of children. Transit space always belongs to a node.
+- **Areas ↔ nodes:** `GraphNodeIds` lists the nodes a subtree realises; finalized leaf at most one, planned leaf any number (its contract), expanded area = union of children, reserved area none. Transit space always belongs to a node.
 - **Passages ↔ edges:** passages may join areas at any level; one passage serves at most one edge, one edge may have several passages.
 - **Area growth:** areas may claim free void; ownership writes go through one helper that keeps the bounds of the leaf, its same-space ancestors and the space tight. Expansion order (UNDERTAKING_04) keeps results deterministic.
 
@@ -575,3 +584,4 @@ None at the moment.
 - 2026-11-29: Review nits: `EnMount` shared by entities and features (ladders and ropes get `Mount`, `Direction` only for stairs and ramps); `LilFaceRect.Plane` defined; chunk equality attributed to `DeepAssert`; entity `Key` is semantic.
 - 2026-11-29: Phases cover bounds tracking (space in phase 3; areas, rebuild and copy in phase 4; rebuild on load in phase 5), the ownership-write helper and `ResolveTheme`, with tests; `MAP.md` is written, not updated.
 - 2026-11-30: Tombstones for removed objects: `Removed` flag on every object type, removal helpers, live children and leaves, seeds stable under removal (re-expansion re-rolls), validation of removed objects.
+- 2026-11-30: Area states defined (`Planned`, `Expanded`, `Finalized`, transitions); the one-node limit applies to finalized leaves only, so a planned leaf's contract may name several nodes; reserved areas list no nodes.

@@ -56,7 +56,7 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 - A higher-level builder declares **planned passages** between child areas: the two areas, rough location (face region or "anywhere on the shared boundary"), kind (door, open, stairs, crawl vent), required/optional, linked `LilEdge.Id`.
 - Lower-level builders realise them as concrete openings, features or portals and record which.
 - **Openings keep their own copy of locks** (`LilCondition`s, reused from the graph). The game reads them from the door directly, map-only locks are possible, and one edge split into several doors can spread its conditions across them. The validator checks the copies against the graph.
-- **Nodes are interpreted freely.** A node can be part of an area, one area, or several areas at any level. Each area lists the nodes its subtree realises; a leaf holds at most one (tiny nodes get their own leaf), an expanded area holds the union of its children's. A planned area's list is the contract for its builder.
+- **Nodes are interpreted freely.** A node can be part of an area, one area, or several areas at any level. Each area lists the nodes its subtree realises; a finalized leaf holds at most one (tiny nodes get their own leaf), an expanded area holds the union of its children's. A planned area's list is the contract for its builder and may name several nodes even while it is still a leaf; the one-node limit applies once it is finalized.
 - **Every reachable cell belongs to a node.** Transit space (corridors, stairwells) is part of some node; a node-less corridor would connect nodes the graph doesn't. So an edge is always a crossing between the cells of its two nodes: one passage serves at most one edge, one edge may have several passages. Passages may join areas at any level.
 - Traceability: graph node → areas, graph edge → passages → openings, `LilCondition` → lock on the opening, POI → entity, `RelSize` → owned volume. The map validator checks all of it, plus reachability on the actual cell/face grid.
 
@@ -100,6 +100,7 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 1. **01: data structures.** `LilMap`, spaces, area tree, cells/faces/openings/features, passages, entities, realization entry shape, serialization, geometry validation.
 2. **02: placeholder builder.** One hardcoded room; editor draws the geometry layer directly as grey boxes (faces as thin slabs, solid cells as cubes, openings as holes). No realization yet.
 3. **03: map validator.** Reachability on the real grid; map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Early on purpose: everything later relies on it. Rules that follow from free node interpretation (D5):
+   - no live area is still `Planned` after the last step;
    - every reachable cell belongs to a node: reachable leaves have exactly one, reserved and void cells none;
    - a node's cells are connected without passing through another node;
    - map crossings between nodes exist only where the graph has an edge;
