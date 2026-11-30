@@ -180,14 +180,15 @@ Keeping bounds tight needs write-side bookkeeping, and an ownership write must u
 - `LevelMapEditor` (public, `Api/`, named like `LevelGenSession` and `LevelGraphValidation`) wraps one `LilMap` and is its only writer of grid data. `MapGenerator` creates one when the map phase starts or resumes and hands it to builders and morphers through the generation context; the editor app creates one on the world copy it edits.
 - It holds:
   - the string interner: `Intern(string)` and `TryGetStringId(string)` (see Strings);
-  - object creation: `AddSpace`, `AddArea`, `AddOpening`, `AddFeature`, `AddPassage`, `AddPortal`, `AddEntity`, and table entries (`AddBoundaryType`, `AddFinish`). They assign ids (`Count + 1`) and keep links consistent: an area gets its `ParentId`, its place in the parent's `ChildIds`, its `Depth` and its derived `Seed` (see Seed derivation);
+  - object creation: `AddSpace`, `AddArea`, `AddOpening`, `AddFeature`, `AddPassage`, `AddPortal`, `AddEntity`, and table entries (`AddBoundaryType`, `AddFinish`). They assign ids (`Count + 1`; table entries deduplicate by key, see Tables) and keep links consistent: an area gets its `ParentId`, its place in the parent's `ChildIds`, its `Depth` and its derived `Seed` (see Seed derivation);
   - `SetOwner(spaceId, cell, areaId)`: the single ownership write; updates the bounds of the old and new leaf, their same-space ancestors and the space;
   - geometry writes (`SetCell`, `SetFace`, box fills): update space bounds when a cell starts or stops being in use;
   - stamping an opening into faces, filling child areas by the default rule, and the removal methods (see Removal);
   - adding an opening: `AddOpening` throws `InvalidOperationException` when the rect's faces mix boundary types or its axis doesn't fit the kind (see the opening kind table);
   - adding a feature: `AddFeature` requires every cell of the box to be `Empty` (carve first; it never stamps over a solid or another feature), sets the cells and clears every face inside the box, and throws `InvalidOperationException` when an opening has faces inside the box (an opening is never cut silently);
   - the per-layer bounds counts (see Bounds tracking). It writes the stored `Bounds` fields, so they always match the counts;
-  - the portal index (see Portals), kept current as portals are added or removed.
+  - the portal index (see Portals), kept current as portals are added or removed;
+  - key → index dictionaries for `BoundaryTypes` and `Finishes` (rebuilt on construction, like the interner), behind the deduplicating `Add*` and `TryGetBoundaryType`/`TryGetFinish`.
 - Construction takes the map and the world seed (`CnfGeneral.Seed`, needed for root area seeds) and rebuilds all bookkeeping from the map: the interner from `Strings`, the counts from the owner and geometry grids. Cost O(cells in use), once per construction, not per step or publish. An editor rebuilt from the same map has the same ids, strings and counts, so pause/resume stays deterministic.
 - Counts are arrays indexed by id (tombstones keep ids dense) of a small internal `LayerCounts` helper: per-axis layer counts plus the tight box they imply; add, remove, current box.
 - The counts never enter `LilMap`, so `LilWorldCopy` is a plain deep copy, `DeepAssert` needs no special case for them, and loading needs no rebuild.
@@ -267,6 +268,10 @@ LilFinish
 ```
 
 These are semantic (geometry layer, D6), not mesh names. Theme data will later map them to asset keys.
+
+- **`Key` is an entry's identity:** within a table every entry except entry 0 has a non-zero `Key`, and no two share one. Theme data maps keys to assets, so two `"wall.interior"` entries of different thickness could not be told apart; a different thickness or flag set needs a different key (`"wall.interior.thick"`). Entry 0 has key 0 (no boundary; theme default finish).
+- **Adding deduplicates:** `LevelMapEditor.AddBoundaryType` and `AddFinish` return the existing index when the key exists with identical fields, so builders can add the same type in every room without bookkeeping; the same key with different fields throws `InvalidOperationException`. `TryGetBoundaryType(key)` and `TryGetFinish(key)` look an index up by key.
+- **Size:** at most 65 536 entries per table (`ushort` indices 0–65535, entry 0 included); `Add*` throws `InvalidOperationException` past that. Real maps use dozens, so the limit only guards against bugs and corrupt data.
 
 **What a boundary is vs how it behaves.** `Kind` names the family (mesh family for realization, colour in the editor). Behaviour is in `Flags` (`[Flags]` enum, `: byte`), and **rules read flags, never kinds**, so a new kind needs no rule change:
 
@@ -585,6 +590,7 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03). 
 - Every `StrId` is in range of `Strings`; `Strings[0]` is empty and no string appears twice.
 - All cell coordinates, boxes and face rects lie within ±`MaxCoordinate`; entity and piece `Position`s within ±(`MaxCoordinate` + 1).
 - Lookup tables have their "none" entry at index 0 and `Id == index`; object lists have `Id == index + 1`.
+- In `BoundaryTypes` and `Finishes`, entry 0 has key 0, every other entry a non-zero key, and no key appears twice; each table holds at most 65 536 entries.
 - Every id reference (`SpaceId`, `ParentId`, `ChildIds`, `PassageId`, `OpeningIds`, `FeatureIds`, `PortalIds`, `AreaA`/`AreaB`, cell `Feature`, face `Opening`, piece `SpaceId` and `Source.Id`) is 0 where allowed or names an existing live object. Only a parent's `ChildIds` may name removed children; a removed area's `ParentId` names an existing area, live or removed. Other references held by removed objects are not checked. Checks apply to every list, including those still empty in 01.
 - No cell, face or owner entry references a removed object, and no live object does (except `ChildIds`, above).
 - A removed area has no live descendants (its whole subtree is removed), and its `Bounds` is `null`.
@@ -661,6 +667,8 @@ Validator runs from `MapValidator` behind `CnfValidMapOpt`.
 
    Public-API tests: every method rejects unknown or removed ids, coordinates beyond `MaxCoordinate` and out-of-range table indices with the documented exception, and a rejected call leaves the map unchanged (`DeepAssert.Equal` with a copy taken before); `AddArea` assigns `Count + 1`, appends to the parent's `ChildIds`, sets `Depth` and derives the seed from the parent seed and child index (roots from the world seed and root index); `TryGetStringId` sees strings interned through the same editor; the portal index finds both ends of a portal (and `GetPortalIndex` returns the same entries), and forgets a removed portal; adding a portal on faces that block movement without a matching opening throws; a point at the centre of `From.Rect` maps to the centre of `To.Rect` for every `Turn`, and the transform maps `From`'s V axis as specified; `AddFeature` over a non-empty cell throws and changes nothing; `AddFeature` clears the faces inside its box (a staircase box across a slab plane leaves no slab inside); `AddFeature` over part of an opening throws; `RemoveFeature` leaves empty cells and empty inner faces; `AddEntity` with `Kind == Poi` but no `PoiId`, or a `PoiId` on another kind, throws; a wall-mounted entity off its face plane throws; an anchor in a solid cell throws; after `SetOwner` moves an anchor cell to a child area, the entity's area (owner lookup) is the child; `RemoveArea` with an entity anchored inside throws; `AddOpening` across two boundary types throws; a `Doorway` on a slab or a `Hatch` on a wall throws; a `Window` on a slab is accepted; a window face blocks movement but not sight, a doorway face blocks neither; `SetCell` with a non-canonical cell (e.g. `Empty` with a `Material`) throws and changes nothing; a boundary type added with flags reads back the same flags.
 
+   Table tests: adding the same boundary type or finish twice returns the same index; the same key with different fields throws; `TryGetBoundaryType`/`TryGetFinish` find added entries on a newly constructed editor; adding the 65 537th entry throws (loop test).
+
    Removal tests: each helper clears every reference to its object and sets `Removed`; `RemoveOpening` deletes the pieces sourced from it and keeps the others; `RemoveArea` removes the whole subtree, turns its cells into owner 0 and shrinks the bounds of the remaining ancestors and the space (removed areas get `Bounds == null`); `RemoveArea` throws while a live entity or passage refers to the subtree, and changes nothing then; `RemoveSpace` throws while its grids hold data; removed children stay in `ChildIds`, so siblings' seeds are unchanged and children added after a re-expansion get indices after the tombstones; the next id after removals is still `Count + 1`; live enumeration skips removed objects in id order.
 
    `ResolveTheme` tests: only `Zone` set keeps the parent's theme and subtheme; `Subtheme` set keeps the theme and drops the parent's zone; `Theme` set drops subtheme and zone; values inherit across several levels; an area with no theme-setting ancestor resolves to nothing; `Builder`, `Tags`, `Role`, `Priority` and `Seed` are not inherited (no helper reads them from ancestors).
@@ -693,6 +701,7 @@ None at the moment.
 - **Passage kinds and direction:** doors, vents and portals may be one-way; open ground, stairs and climbs are bidirectional; drops are one-way by gravity. Realized passages are realised by the elements their kind names.
 - **One-way openings:** `LilOpening.PassableFrom` (the opening's own copy of direction) says which side can open or pass it.
 - **Entity area:** derived from the anchor cell's owner (no `AreaId`); anchor never solid; `Kind == Poi` ⇔ `PoiId`, one entity per POI; mounted entities' `Position` lies on the face plane.
+- **Tables:** `Key` identifies an entry (unique, non-zero except entry 0); `Add*` deduplicates identical entries and throws on a conflicting one; at most 65 536 entries per table.
 - **Pieces:** source shape follows `Kind`; removing an object deletes the pieces sourced from it; stale pieces after geometry edits are UNDERTAKING_06.
 - **Opening kinds:** fixed movement/sight behaviour per kind (windows pass sight only); one boundary type per opening; kind fits orientation.
 - **Faces inside features:** always empty, so a stairwell needs no hole object; railings, walls and openings (hatch with lid, lock, secret) only on the box's boundary faces.
@@ -760,3 +769,4 @@ None at the moment.
 - 2026-11-30: Opening kinds: fixed movement/sight behaviour and allowed faces per kind (windows pass sight, not movement); movement/sight rule counts only openings that pass; one boundary type per opening; `AddOpening` and validation check both.
 - 2026-11-30: Entities: `AreaId` dropped (area = anchor cell's owner), anchor not solid, `Key` set, POI link (`Kind == Poi` ⇔ `PoiId`, unique), mounted `Position` on the face plane; `RemoveArea` checks anchors.
 - 2026-11-30: Pieces: source shape follows `Kind`, field rules (`AssetKey`, `Variant`, `Scale`), removal deletes pieces sourced from the object, staleness after geometry edits left to UNDERTAKING_06.
+- 2026-11-30: Tables: keys unique and non-zero (entry 0 excepted), deduplicating `AddBoundaryType`/`AddFinish` with conflict check, `TryGet*` by key, at most 65 536 entries.
