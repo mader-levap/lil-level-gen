@@ -100,6 +100,9 @@ internal static class WorldBinaryReader
 
     var length = reader.ReadInt32();
     if (length < 0) throw Fail($"section {expected} has a negative length {length}.");
+    var stream = reader.BaseStream;
+    if (stream.CanSeek && length > stream.Length - stream.Position)
+      throw Fail($"section {expected} declares {length} bytes, but only {stream.Length - stream.Position} remain.");
 
     using var bounded = new BoundedReadStream(reader.BaseStream, length);
     using var payload = new BinaryReader(bounded, Utf8, leaveOpen: true);
@@ -126,11 +129,11 @@ internal static class WorldBinaryReader
   /// <returns>The graph.</returns>
   private static LilGraph ReadGraph(BinaryReader reader)
   {
-    var nodeCount = ReadCount(reader, "node");
+    var nodeCount = ReadCount(reader, "node", MinNodeSize);
     var nodes = new List<LilNode>(Capacity(nodeCount));
     for (var i = 0; i < nodeCount; i++) nodes.Add(ReadNode(reader));
 
-    var edgeCount = ReadCount(reader, "edge");
+    var edgeCount = ReadCount(reader, "edge", MinEdgeSize);
     var edges = new List<LilEdge>(Capacity(edgeCount));
     for (var i = 0; i < edgeCount; i++) edges.Add(ReadEdge(reader));
 
@@ -148,7 +151,7 @@ internal static class WorldBinaryReader
     var secret = ReadFlag(reader, "node secret");
     var group = ReadNullableString(reader, "style group");
 
-    var poiCount = ReadCount(reader, "POI");
+    var poiCount = ReadCount(reader, "POI", MinPoiSize);
     var pois = new List<LilPoi>(Capacity(poiCount));
     for (var i = 0; i < poiCount; i++)
     {
@@ -178,7 +181,7 @@ internal static class WorldBinaryReader
   /// <returns>The reach map.</returns>
   private static Dictionary<Guid, List<Guid>> ReadReach(BinaryReader reader)
   {
-    var count = ReadCount(reader, "reach entry");
+    var count = ReadCount(reader, "reach entry", MinReachEntrySize);
     var reach = new Dictionary<Guid, List<Guid>>(Capacity(count));
     for (var i = 0; i < count; i++)
     {
@@ -202,7 +205,7 @@ internal static class WorldBinaryReader
     var chokepoint = ReadFlag(reader, "edge chokepoint");
     var secret = ReadFlag(reader, "edge secret");
 
-    var conditionCount = ReadCount(reader, "condition");
+    var conditionCount = ReadCount(reader, "condition", MinConditionSize);
     var conditions = new List<LilCondition>(Capacity(conditionCount));
     for (var i = 0; i < conditionCount; i++)
     {
@@ -232,21 +235,39 @@ internal static class WorldBinaryReader
   /// <returns>The identifiers in stored order.</returns>
   private static List<Guid> ReadGuidList(BinaryReader reader, string what)
   {
-    var count = ReadCount(reader, what);
+    var count = ReadCount(reader, what, GuidSize);
     var ids = new List<Guid>(Capacity(count));
     for (var i = 0; i < count; i++) ids.Add(ReadGuid(reader));
     return ids;
   }
 
-  /// <summary>Reads an element count; it must not be negative.</summary>
-  /// <param name="reader">Payload reader.</param>
+  /// <summary>
+  /// Reads an element count; it must not be negative, and that many elements of at least
+  /// <paramref name="minElementSize"/> bytes must fit in the bytes left in the section.
+  /// </summary>
+  /// <param name="reader">Payload reader over a section (see <see cref="ReadSection"/>).</param>
   /// <param name="what">Name of the counted elements, for error messages.</param>
+  /// <param name="minElementSize">Smallest serialized size of one element in bytes; positive.</param>
   /// <returns>The count.</returns>
-  private static int ReadCount(BinaryReader reader, string what)
+  private static int ReadCount(BinaryReader reader, string what, int minElementSize)
   {
     var count = reader.ReadInt32();
     if (count < 0) throw Fail($"the {what} count {count} is negative.");
+    var remaining = SectionRemaining(reader);
+    if (count > remaining / minElementSize)
+      throw Fail($"the {what} count {count} needs at least {(long)count * minElementSize} bytes, but the section has {remaining} left.");
     return count;
+  }
+
+  /// <summary>Bytes left in the section the payload reader is bounded to.</summary>
+  /// <param name="reader">Payload reader created by <see cref="ReadSection"/>.</param>
+  /// <returns>The bytes left.</returns>
+  /// <exception cref="InvalidOperationException">The reader is not bounded to a section (a bug in this class).</exception>
+  private static long SectionRemaining(BinaryReader reader)
+  {
+    return reader.BaseStream is BoundedReadStream bounded
+      ? bounded.Remaining
+      : throw new InvalidOperationException("Payload readers must be bounded to their section.");
   }
 
   /// <summary>Initial list capacity for a count read from data, capped at <see cref="MaxInitialCapacity"/>.</summary>
@@ -285,7 +306,69 @@ internal static class WorldBinaryReader
   /// <returns>The string, or <see langword="null"/> when absent.</returns>
   private static string? ReadNullableString(BinaryReader reader, string what)
   {
-    return ReadFlag(reader, what + " presence") ? reader.ReadString() : null;
+    return ReadFlag(reader, what + " presence") ? ReadBoundedString(reader, what) : null;
+  }
+
+  /// <summary>
+  /// Reads a string in the <c>BinaryWriter.Write(string)</c> layout (7-bit encoded byte length,
+  /// then UTF-8 bytes). Unlike <c>BinaryReader.ReadString</c>, it checks the length against the
+  /// bytes left in the section before allocating, and reads long strings in chunks so memory grows
+  /// only as bytes actually arrive.
+  /// </summary>
+  /// <param name="reader">Payload reader over a section.</param>
+  /// <param name="what">Name of the string, for error messages.</param>
+  /// <returns>The string.</returns>
+  private static string ReadBoundedString(BinaryReader reader, string what)
+  {
+    var length = Read7BitEncodedLength(reader, what);
+    var remaining = SectionRemaining(reader);
+    if (length > remaining)
+      throw Fail($"the {what} length {length} exceeds the {remaining} bytes left in the section.");
+
+    if (length <= StringChunkSize)
+    {
+      var bytes = new byte[length];
+      ReadExactly(reader, bytes);
+      return Utf8.GetString(bytes);
+    }
+
+    using var buffer = new MemoryStream();
+    var chunk = new byte[StringChunkSize];
+    for (var left = length; left > 0;)
+    {
+      var part = chunk.AsSpan(0, Math.Min(left, StringChunkSize));
+      ReadExactly(reader, part);
+      buffer.Write(part);
+      left -= part.Length;
+    }
+
+    return Utf8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
+  }
+
+  /// <summary>Reads a non-negative <c>int</c> in 7-bit encoding (at most 5 bytes, as <c>BinaryWriter</c> writes it).</summary>
+  /// <param name="reader">Payload reader.</param>
+  /// <param name="what">Name of the value, for error messages.</param>
+  /// <returns>The value.</returns>
+  private static int Read7BitEncodedLength(BinaryReader reader, string what)
+  {
+    const int bitsPerByte = 7;
+    const int maxBytes = 5;
+    const byte valueMask = 0x7F;
+    const byte continueFlag = 0x80;
+
+    var value = 0L;
+    for (var index = 0; index < maxBytes; index++)
+    {
+      var part = reader.ReadByte();
+      value |= (long)(part & valueMask) << (bitsPerByte * index);
+      if ((part & continueFlag) == 0)
+      {
+        if (value > int.MaxValue) throw Fail($"the {what} length {value} is too large.");
+        return (int)value;
+      }
+    }
+
+    throw Fail($"the {what} length is malformed.");
   }
 
   /// <summary>Reads an enum byte; it must be a defined member.</summary>

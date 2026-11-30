@@ -1,0 +1,83 @@
+using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Data.Config.Map.Validator;
+using LostInLimbo.LevelGen.Data.Result;
+
+namespace LostInLimbo.LevelGen.Tests.Api;
+
+/// <summary>
+/// Tests <see cref="LevelMapValidation"/>: argument validation, cancellation and behavior on an
+/// empty map. The map checks themselves are still placeholders.
+/// </summary>
+public sealed class LevelMapValidationTests
+{
+  [Fact]
+  public void Validate_NullWorld_ThrowsArgumentNullException()
+  {
+    // Act: Try to validate a missing world.
+    var act = () => LevelMapValidation.Validate(null!, CnfValidMapOpt.Default);
+
+    // Assert: The argument is rejected up front.
+    Assert.Equal("world", Assert.Throws<ArgumentNullException>(act).ParamName);
+  }
+
+  [Fact]
+  public void Validate_NullValidatorOpt_ThrowsArgumentNullException()
+  {
+    // Act: Try to validate without options.
+    var act = () => LevelMapValidation.Validate(new LilWorld(), null!);
+
+    // Assert: The argument is rejected up front.
+    Assert.Equal("validatorOpt", Assert.Throws<ArgumentNullException>(act).ParamName);
+  }
+
+  [Fact]
+  public void Validate_InvalidValidatorOpt_ThrowsArgumentOutOfRangeException()
+  {
+    // Arrange: Options with a negative issue cap.
+    var options = CnfValidMapOpt.Default with { MaxIssuesPerCode = -1 };
+
+    // Act/Assert: The options are validated before use.
+    Assert.Throws<ArgumentOutOfRangeException>(() => LevelMapValidation.Validate(new LilWorld(), options));
+  }
+
+  [Fact]
+  public void Validate_WhenCancelled_ThrowsOperationCanceledException()
+  {
+    // Arrange: An already cancelled token.
+    using var source = new CancellationTokenSource();
+    source.Cancel();
+
+    // Act/Assert: Cancellation is respected.
+    Assert.ThrowsAny<OperationCanceledException>(() => LevelMapValidation.Validate(new LilWorld(), CnfValidMapOpt.Default, source.Token));
+  }
+
+  [Fact]
+  public void Validate_EmptyMapWithValidationDisabled_StillValidatesAndSucceeds()
+  {
+    // Arrange: A fresh world; Enabled is false in the default options.
+    var world = new LilWorld();
+    Assert.False(CnfValidMapOpt.Default.Enabled);
+
+    // Act: Validate it.
+    var result = LevelMapValidation.Validate(world, CnfValidMapOpt.Default);
+
+    // Assert: Enabled only gates the generator's run; an empty map has no issues.
+    Assert.True(result.Success);
+    Assert.Empty(result.Issues);
+  }
+
+  [Fact]
+  public void Validate_RepeatedCalls_GiveIdenticalResults()
+  {
+    // Arrange: One world and a live (never cancelled) token.
+    var world = new LilWorld();
+    using var source = new CancellationTokenSource();
+
+    // Act: Validate it twice, without and with the token.
+    var first = LevelMapValidation.Validate(world, CnfValidMapOpt.Default);
+    var second = LevelMapValidation.Validate(world, CnfValidMapOpt.Default, source.Token);
+
+    // Assert: Deterministic, and a live token does not change the result.
+    Assert.Equal(first, second);
+  }
+}

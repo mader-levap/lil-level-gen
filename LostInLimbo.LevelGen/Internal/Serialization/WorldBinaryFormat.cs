@@ -32,6 +32,42 @@ internal static class WorldBinaryFormat
   /// <summary>Size of a serialized <see cref="System.Guid"/> in bytes.</summary>
   public const int GuidSize = 16;
 
+  /// <summary>Size of a serialized <c>int</c> in bytes.</summary>
+  public const int IntSize = 4;
+
+  /// <summary>Size of a serialized element count (<c>int</c>) in bytes.</summary>
+  public const int CountSize = IntSize;
+
+  /// <summary>Size of a serialized flag in bytes.</summary>
+  public const int FlagSize = 1;
+
+  /// <summary>Size of a serialized enum value in bytes.</summary>
+  public const int EnumSize = 1;
+
+  /// <summary>
+  /// Smallest serialized node: id, relative size, max edges, secret flag, style-group presence
+  /// flag, POI count, reach count, open-reach count and build order.
+  /// </summary>
+  public const int MinNodeSize = GuidSize + IntSize + IntSize + FlagSize + FlagSize + CountSize + CountSize + CountSize + IntSize;
+
+  /// <summary>Smallest serialized POI: id, type and name presence flag.</summary>
+  public const int MinPoiSize = GuidSize + EnumSize + FlagSize;
+
+  /// <summary>Smallest serialized reach entry: key and the count of its list.</summary>
+  public const int MinReachEntrySize = GuidSize + CountSize;
+
+  /// <summary>Smallest serialized edge: id, from, to, direction, chokepoint and secret flags, condition count.</summary>
+  public const int MinEdgeSize = GuidSize * 3 + EnumSize + FlagSize + FlagSize + CountSize;
+
+  /// <summary>Serialized condition: type and required POI.</summary>
+  public const int MinConditionSize = EnumSize + GuidSize;
+
+  /// <summary>
+  /// Strings longer than this many bytes are read in chunks of this size, so memory grows only as
+  /// bytes actually arrive (a declared section length is not proof that the bytes exist).
+  /// </summary>
+  public const int StringChunkSize = 4096;
+
   /// <summary>
   /// Largest initial capacity reserved for a list read from data. Larger lists still load, but
   /// grow as elements actually arrive, so a corrupt count cannot force a huge allocation.

@@ -8,6 +8,7 @@ using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Internal.Generator.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Prepass;
 using LostInLimbo.LevelGen.Internal.Serialization;
+using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Api.Serializers;
 
@@ -32,10 +33,14 @@ public sealed class LevelGenWorldSerializerTests
   private const int PhaseOffset = 11;
   /// <summary>Offset of the Stats section id.</summary>
   private const int StatsSectionOffset = 12;
+  /// <summary>Offset of the Graph section payload length.</summary>
+  private const int GraphLengthOffset = 26;
   /// <summary>Offset of the node count (first value of the Graph section payload).</summary>
   private const int NodeCountOffset = 30;
   /// <summary>Offset of the first node's secret flag (after its id, RelSize and MaxEdges).</summary>
   private const int FirstNodeSecretOffset = 58;
+  /// <summary>Offset of the first node's style-group length prefix (after its presence flag).</summary>
+  private const int FirstGroupLengthOffset = 60;
 
   #endregion
 
@@ -107,44 +112,6 @@ public sealed class LevelGenWorldSerializerTests
     return LevelGenWorldSerializer.Read(stream);
   }
 
-  /// <summary>Asserts that two worlds carry the same data; reach maps compare as key-to-list maps.</summary>
-  private static void AssertSameWorld(LilWorld expected, LilWorld actual)
-  {
-    Assert.Equal(expected.Phase, actual.Phase);
-    Assert.Equal(expected.Stats.Steps, actual.Stats.Steps);
-    Assert.Equal(expected.Graph.Nodes.Count, actual.Graph.Nodes.Count);
-    for (var i = 0; i < expected.Graph.Nodes.Count; i++)
-    {
-      var left = expected.Graph.Nodes[i];
-      var right = actual.Graph.Nodes[i];
-      // Records compare list members by reference, so scalars and lists are compared separately.
-      Assert.Equal(left.Id, right.Id);
-      Assert.Equal(left.RelSize, right.RelSize);
-      Assert.Equal(left.MaxEdges, right.MaxEdges);
-      Assert.Equal(left.Secret, right.Secret);
-      Assert.Equal(left.BuildOrder, right.BuildOrder);
-      Assert.Equal(left.Style, right.Style);
-      Assert.Equal(left.Pois, right.Pois);
-      Assert.Equal(left.OpenReach, right.OpenReach);
-      Assert.Equal(left.Reach.Keys.Order(), right.Reach.Keys.Order());
-      foreach (var key in left.Reach.Keys) Assert.Equal(left.Reach[key], right.Reach[key]);
-    }
-
-    Assert.Equal(expected.Graph.Edges.Count, actual.Graph.Edges.Count);
-    for (var i = 0; i < expected.Graph.Edges.Count; i++)
-    {
-      var left = expected.Graph.Edges[i];
-      var right = actual.Graph.Edges[i];
-      Assert.Equal(left.Id, right.Id);
-      Assert.Equal(left.From, right.From);
-      Assert.Equal(left.To, right.To);
-      Assert.Equal(left.Direction, right.Direction);
-      Assert.Equal(left.Chokepoint, right.Chokepoint);
-      Assert.Equal(left.Secret, right.Secret);
-      Assert.Equal(left.Conditions, right.Conditions);
-    }
-  }
-
   #endregion
 
   #region Tests
@@ -169,7 +136,7 @@ public sealed class LevelGenWorldSerializerTests
       // Assert: Every value survived; the graph really carries data to compare.
       Assert.NotEmpty(world.Graph.Nodes);
       Assert.NotEmpty(world.Graph.Edges);
-      AssertSameWorld(world, loaded);
+      DeepAssert.Equal(world, loaded);
     }
 
     [Fact]
@@ -185,7 +152,7 @@ public sealed class LevelGenWorldSerializerTests
         kinds.Add(world.Graph.Edges.Any(edge => edge.Conditions.Count > 0) ? "conditional" : "open");
 
         // Act/Assert: Every world round-trips, conditional and open graphs alike.
-        AssertSameWorld(world, Load(Save(world)));
+        DeepAssert.Equal(world, Load(Save(world)));
       }
 
       // Assert: The sweep covered graphs with and without conditions.
@@ -212,7 +179,7 @@ public sealed class LevelGenWorldSerializerTests
       var loaded = Load(Save(new LilWorld()));
 
       // Assert: Empty graph, default phase and statistics.
-      AssertSameWorld(new LilWorld(), loaded);
+      DeepAssert.Equal(new LilWorld(), loaded);
       Assert.NotNull(loaded.Map);
     }
 
@@ -226,11 +193,27 @@ public sealed class LevelGenWorldSerializerTests
       var loaded = Load(Save(world));
 
       // Assert: Nulls stay null, values stay values.
-      AssertSameWorld(world, loaded);
+      DeepAssert.Equal(world, loaded);
       Assert.Equal("g1", loaded.Graph.Nodes[0].Style.Group);
       Assert.Null(loaded.Graph.Nodes[1].Style.Group);
       Assert.Null(loaded.Graph.Nodes[0].Pois[0].Name);
       Assert.Equal("key", loaded.Graph.Nodes[1].Pois[0].Name);
+    }
+
+    [Fact]
+    public void Read_OfWrittenLongString_PreservesIt()
+    {
+      // Arrange: A style group longer than one read chunk, with multi-byte UTF-8 characters
+      // so a character may straddle a chunk boundary.
+      var world = CreateTinyWorld();
+      var group = string.Concat(Enumerable.Repeat("ab€", WorldBinaryFormat.StringChunkSize));
+      world.Graph.Nodes[0] = world.Graph.Nodes[0] with { Style = new LilStyle { Group = group } };
+
+      // Act: Save and load it.
+      var loaded = Load(Save(world));
+
+      // Assert: The string survived the chunked read unchanged.
+      Assert.Equal(group, loaded.Graph.Nodes[0].Style.Group);
     }
   }
 
@@ -466,6 +449,66 @@ public sealed class LevelGenWorldSerializerTests
     {
       // Act/Assert: Data not closed by the end marker is rejected.
       AssertCorruptionRejected(data => data[^1] = 7);
+    }
+
+    [Fact]
+    public void Read_WithHugeStringLength_ThrowsInvalidDataExceptionBeforeAllocating()
+    {
+      // Arrange: The first style group's 1-byte length prefix replaced by the 5-byte 7-bit
+      // encoding of int.MaxValue; the Graph section length grows by the 4 inserted bytes, so
+      // only the string length is wrong.
+      var data = Save(CreateTinyWorld());
+      byte[] hugeLength = [0xFF, 0xFF, 0xFF, 0xFF, 0x07];
+      var corrupt = data[..FirstGroupLengthOffset].Concat(hugeLength).Concat(data[(FirstGroupLengthOffset + 1)..]).ToArray();
+      var graphLength = BinaryPrimitives.ReadInt32LittleEndian(corrupt.AsSpan(GraphLengthOffset));
+      BinaryPrimitives.WriteInt32LittleEndian(corrupt.AsSpan(GraphLengthOffset), graphLength + hugeLength.Length - 1);
+
+      // Act: Load it.
+      var exception = Assert.Throws<InvalidDataException>(() => Load(corrupt));
+
+      // Assert: The length is rejected against the bytes left, not by running out of memory.
+      Assert.Contains("style group length", exception.Message);
+    }
+
+    [Fact]
+    public void Read_WithHugeCount_ThrowsInvalidDataExceptionBeforeAllocating()
+    {
+      // Act: Load data whose node count is int.MaxValue.
+      var data = Save(CreateTinyWorld());
+      BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(NodeCountOffset), int.MaxValue);
+      var exception = Assert.Throws<InvalidDataException>(() => Load(data));
+
+      // Assert: The count is rejected up front, against the bytes left in the section.
+      Assert.Contains("node count", exception.Message);
+    }
+
+    [Fact]
+    public void Read_WithCountJustAboveSectionCapacity_ThrowsInvalidDataException()
+    {
+      // Arrange: A node count one above what the rest of the Graph section could hold even with
+      // minimal nodes.
+      var data = Save(CreateTinyWorld());
+      var graphLength = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(GraphLengthOffset));
+      var capacity = (graphLength - WorldBinaryFormat.CountSize) / WorldBinaryFormat.MinNodeSize;
+      BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(NodeCountOffset), capacity + 1);
+
+      // Act: Load it.
+      var exception = Assert.Throws<InvalidDataException>(() => Load(data));
+
+      // Assert: The count check, not a later read, rejects it.
+      Assert.Contains("node count", exception.Message);
+    }
+
+    [Fact]
+    public void Read_WithSectionLengthBeyondData_ThrowsInvalidDataException()
+    {
+      // Act: Load data whose Graph section declares more bytes than the stream holds.
+      var data = Save(CreateTinyWorld());
+      BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(GraphLengthOffset), int.MaxValue);
+      var exception = Assert.Throws<InvalidDataException>(() => Load(data));
+
+      // Assert: The declared length is checked against the stream before reading the payload.
+      Assert.Contains("declares", exception.Message);
     }
 
     [Fact]

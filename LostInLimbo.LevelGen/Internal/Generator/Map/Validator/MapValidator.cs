@@ -1,3 +1,4 @@
+using System.Threading;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -27,14 +28,17 @@ internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options)
   /// <summary>
   /// Validates the given level map.
   /// </summary>
+  /// <param name="cancellationToken">Token checked between checks (currently once, before the placeholder checks).</param>
   /// <returns>
   /// A result with every issue found; its <see cref="LilResult.Success"/> is <see langword="true"/>
   /// when no error was found. Always validates; whether the generator runs it at all is decided by
   /// the caller (<see cref="CnfValidMapOpt.Enabled"/>).
   /// </returns>
-  public LilResult Validate()
+  /// <exception cref="System.OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+  public LilResult Validate(CancellationToken cancellationToken = default)
   {
-    var issues = new IssueCollector();
+    cancellationToken.ThrowIfCancellationRequested();
+    var issues = new IssueCollector(_options.MaxIssuesPerCode);
     // TODO: CURRENTLY PLACEHOLDER - checks of UNDERTAKING_01 append to the collector.
 
     return issues.ToResult();

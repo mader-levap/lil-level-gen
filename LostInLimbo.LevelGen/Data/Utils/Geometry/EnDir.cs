@@ -3,22 +3,26 @@ namespace LostInLimbo.LevelGen.Data.Utils.Geometry;
 /// <summary>
 /// Represents a direction on a plane. All 8 directions are represented.
 /// </summary>
+/// <remarks>
+/// Compass mapping to world axes (Z is up): N = +Y, E = +X, S = −Y, W = −X; diagonals combine
+/// them. Seen from above (looking down −Z), N is up and E is right.
+/// </remarks>
 public enum EnDir : byte
 {
-  /// <summary>North.</summary>
+  /// <summary>North (+Y).</summary>
   N,
-  /// <summary>North-east.</summary>
+  /// <summary>North-east (+X, +Y).</summary>
   NE,
-  /// <summary>East.</summary>
+  /// <summary>East (+X).</summary>
   E,
-  /// <summary>South-east.</summary>
+  /// <summary>South-east (+X, −Y).</summary>
   SE,
-  /// <summary>South.</summary>
+  /// <summary>South (−Y).</summary>
   S,
-  /// <summary>South-west.</summary>
+  /// <summary>South-west (−X, −Y).</summary>
   SW,
-  /// <summary>West.</summary>
+  /// <summary>West (−X).</summary>
   W,
-  /// <summary>North-west.</summary>
+  /// <summary>North-west (−X, +Y).</summary>
   NW,
 }

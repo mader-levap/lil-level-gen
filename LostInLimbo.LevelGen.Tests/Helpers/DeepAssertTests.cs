@@ -1,0 +1,195 @@
+using Xunit.Sdk;
+
+namespace LostInLimbo.LevelGen.Tests.Helpers;
+
+/// <summary>
+/// Tests <see cref="DeepAssert"/>: differences are found and reported with their path, equal trees
+/// pass, and shared mutable references are detected.
+/// </summary>
+public sealed class DeepAssertTests
+{
+  #region Sample types
+
+  /// <summary>Sample mutable leaf object.</summary>
+  public sealed record Item
+  {
+    /// <summary>Name.</summary>
+    public string Name { get; set; } = "";
+    /// <summary>Weight.</summary>
+    public float Weight { get; set; }
+  }
+
+  /// <summary>Sample immutable object.</summary>
+  public sealed record Tag
+  {
+    /// <summary>Text.</summary>
+    public string Text { get; init; } = "";
+  }
+
+  /// <summary>Sample root with every walked shape.</summary>
+  public sealed record Root
+  {
+    /// <summary>Scalar.</summary>
+    public int Count { get; set; }
+    /// <summary>Optional value.</summary>
+    public Guid? Owner { get; set; }
+    /// <summary>List of objects.</summary>
+    public List<Item> Items { get; set; } = [];
+    /// <summary>Dictionary of lists.</summary>
+    public Dictionary<Guid, List<int>> Map { get; set; } = [];
+    /// <summary>Immutable reference.</summary>
+    public Tag Tag { get; init; } = new();
+  }
+
+  /// <summary>Key used in sample dictionaries.</summary>
+  private static readonly Guid Key = new("00000000-0000-0000-0000-000000000001");
+
+  /// <summary>Builds a populated sample tree; every call returns new instances with equal data.</summary>
+  private static Root Sample()
+  {
+    return new Root
+    {
+      Count = 3,
+      Owner = Key,
+      Items = [new Item { Name = "a", Weight = 1.5f }, new Item { Name = "b" }],
+      Map = new Dictionary<Guid, List<int>> { [Key] = [1, 2] },
+      Tag = new Tag { Text = "t" },
+    };
+  }
+
+  /// <summary>Asserts that <see cref="DeepAssert.Equal"/> fails and that the message names <paramref name="path"/>.</summary>
+  private static void AssertDifferenceAt(Root expected, Root actual, string path)
+  {
+    var exception = Assert.Throws<XunitException>(() => DeepAssert.Equal(expected, actual));
+    Assert.Contains($"at {path}:", exception.Message);
+  }
+
+  #endregion
+
+  /// <summary>Tests of <see cref="DeepAssert.Equal"/>.</summary>
+  public sealed class EqualTests
+  {
+    [Fact]
+    public void Equal_WithEqualTrees_Passes()
+    {
+      // Act/Assert: Separate instances with the same data are equal.
+      DeepAssert.Equal(Sample(), Sample());
+    }
+
+    [Fact]
+    public void Equal_WithDifferentScalar_ReportsPath()
+    {
+      // Arrange: Trees differing in one nested scalar.
+      var actual = Sample();
+      actual.Items[1].Name = "c";
+
+      // Act/Assert: The path names the list element and the property.
+      AssertDifferenceAt(Sample(), actual, "$.Items[1].Name");
+    }
+
+    [Fact]
+    public void Equal_WithDifferentListLength_ReportsCount()
+    {
+      // Arrange: One element more.
+      var actual = Sample();
+      actual.Items.Add(new Item());
+
+      // Act/Assert: The count difference is reported.
+      AssertDifferenceAt(Sample(), actual, "$.Items.Count");
+    }
+
+    [Fact]
+    public void Equal_WithDifferentDictionaryValue_ReportsKeyPath()
+    {
+      // Arrange: A different element in a dictionary value.
+      var actual = Sample();
+      actual.Map[Key][1] = 9;
+
+      // Act/Assert: The path names the key and the index.
+      AssertDifferenceAt(Sample(), actual, $"$.Map[{Key}][1]");
+    }
+
+    [Fact]
+    public void Equal_WithMissingDictionaryKey_ReportsKey()
+    {
+      // Arrange: A key removed.
+      var actual = Sample();
+      actual.Map.Clear();
+
+      // Act/Assert: The missing key is reported.
+      AssertDifferenceAt(Sample(), actual, $"$.Map[{Key}]");
+    }
+
+    [Fact]
+    public void Equal_WithNullAgainstValue_ReportsPath()
+    {
+      // Arrange: A nullable value cleared.
+      var actual = Sample();
+      actual.Owner = null;
+
+      // Act/Assert: Null against a value is a difference.
+      AssertDifferenceAt(Sample(), actual, "$.Owner");
+    }
+
+    [Fact]
+    public void Equal_WithNegativeZeroFloat_ReportsDifference()
+    {
+      // Arrange: 0 against -0, equal for == but not bit for bit.
+      var expected = Sample();
+      expected.Items[1].Weight = 0f;
+      var actual = Sample();
+      actual.Items[1].Weight = -0f;
+
+      // Act/Assert: Floats compare exactly.
+      AssertDifferenceAt(expected, actual, "$.Items[1].Weight");
+    }
+  }
+
+  /// <summary>Tests of <see cref="DeepAssert.NoSharedReferences"/>.</summary>
+  public sealed class NoSharedReferencesTests
+  {
+    [Fact]
+    public void NoSharedReferences_WithDeepCopy_Passes()
+    {
+      // Act/Assert: Independently built trees share nothing.
+      DeepAssert.NoSharedReferences(Sample(), Sample());
+    }
+
+    [Fact]
+    public void NoSharedReferences_WithSharedList_ReportsPath()
+    {
+      // Arrange: A copy reusing the source's dictionary value list.
+      var source = Sample();
+      var copy = Sample();
+      copy.Map[Key] = source.Map[Key];
+
+      // Act/Assert: The shared list is reported with its path.
+      var exception = Assert.Throws<XunitException>(() => DeepAssert.NoSharedReferences(source, copy));
+      Assert.Contains($"at $.Map[{Key}]:", exception.Message);
+    }
+
+    [Fact]
+    public void NoSharedReferences_WithSharedMutableObject_ReportsPath()
+    {
+      // Arrange: A copy reusing one of the source's mutable items.
+      var source = Sample();
+      var copy = Sample();
+      copy.Items[0] = source.Items[0];
+
+      // Act/Assert: The shared item is reported.
+      var exception = Assert.Throws<XunitException>(() => DeepAssert.NoSharedReferences(source, copy));
+      Assert.Contains("at $.Items[0]:", exception.Message);
+    }
+
+    [Fact]
+    public void NoSharedReferences_WithSharedImmutableObject_Passes()
+    {
+      // Arrange: A copy reusing the source's init-only tag.
+      var source = Sample();
+      var copy = Sample() with { Tag = source.Tag };
+
+      // Act/Assert: Immutable objects may be shared.
+      DeepAssert.NoSharedReferences(source, copy);
+    }
+  }
+}

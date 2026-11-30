@@ -52,4 +52,84 @@ public sealed class IssueCollectorTests
     // Assert: The earlier result is unchanged.
     Assert.Single(result.Issues);
   }
+
+  [Fact]
+  public void Constructor_WithNegativeCap_ThrowsArgumentOutOfRangeException()
+  {
+    // Act/Assert: A negative cap is rejected.
+    Assert.Throws<ArgumentOutOfRangeException>(() => new IssueCollector(-1));
+  }
+
+  [Fact]
+  public void ToResult_PastCap_KeepsCapIssuesAndAppendsSummary()
+  {
+    // Arrange: Cap of 2 per code.
+    var collector = new IssueCollector(maxIssuesPerCode: 2);
+
+    // Act: Report five errors of one code.
+    for (var i = 0; i < 5; i++)
+      collector.Error(EnIssueCode.DebugFailure, $"Broken {i}.", LilIssueSubject.Node(Guid.NewGuid()));
+    var result = collector.ToResult();
+
+    // Assert: The first two are kept, then one summary naming the 3 omitted, without subjects.
+    Assert.Equal(3, result.Issues.Count);
+    Assert.Equal("Broken 0.", result.Issues[0].Message);
+    Assert.Equal("Broken 1.", result.Issues[1].Message);
+    var summary = result.Issues[2];
+    Assert.Equal(EnIssueCode.DebugFailure, summary.Code);
+    Assert.Equal(EnIssueSeverity.Error, summary.Severity);
+    Assert.Contains("3 more", summary.Message);
+    Assert.Empty(summary.Subjects);
+    Assert.Equal(2, collector.Count);
+  }
+
+  [Fact]
+  public void ToResult_PastCap_CapsEachCodeAndSeverityIndependently()
+  {
+    // Arrange: Cap of 1 per code.
+    var collector = new IssueCollector(maxIssuesPerCode: 1);
+
+    // Act: Two errors of one code, two warnings of another, one error of a third.
+    collector.Error(EnIssueCode.DebugFailure, "A1.");
+    collector.Warn(EnIssueCode.DebugWarning, "B1.");
+    collector.Error(EnIssueCode.DebugFailure, "A2.");
+    collector.Warn(EnIssueCode.DebugWarning, "B2.");
+    collector.Error(EnIssueCode.BuildFailure, "C1.");
+    var result = collector.ToResult();
+
+    // Assert: One kept per code, then summaries in the order the caps were exceeded.
+    Assert.Equal(["A1.", "B1.", "C1."], result.Issues.Take(3).Select(issue => issue.Message));
+    Assert.Equal([EnIssueCode.DebugFailure, EnIssueCode.DebugWarning], result.Issues.Skip(3).Select(issue => issue.Code));
+    Assert.Equal(EnIssueSeverity.Warning, result.Issues[4].Severity);
+  }
+
+  [Fact]
+  public void ToResult_WithZeroCap_KeepsEveryIssue()
+  {
+    // Arrange: Unlimited collector.
+    var collector = new IssueCollector(maxIssuesPerCode: 0);
+
+    // Act: Report many issues of one code.
+    for (var i = 0; i < 50; i++) collector.Warn(EnIssueCode.DebugWarning, $"Odd {i}.");
+
+    // Assert: All are kept and no summary is added.
+    Assert.Equal(50, collector.ToResult().Issues.Count);
+  }
+
+  [Fact]
+  public void HasErrors_WithCappedErrors_ResultStillFails()
+  {
+    // Arrange: Cap of 1, its error slot already filled.
+    var collector = new IssueCollector(maxIssuesPerCode: 1);
+    collector.Error(EnIssueCode.DebugFailure, "Kept.");
+
+    // Act: Report another error, which is capped.
+    collector.Error(EnIssueCode.DebugFailure, "Capped.");
+
+    // Assert: The result fails, and the summary is itself an error.
+    Assert.True(collector.HasErrors);
+    var result = collector.ToResult();
+    Assert.False(result.Success);
+    Assert.True(result.Issues[^1].IsError);
+  }
 }

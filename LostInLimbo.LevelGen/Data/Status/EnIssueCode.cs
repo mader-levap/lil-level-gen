@@ -5,10 +5,14 @@ namespace LostInLimbo.LevelGen.Data.Status;
 /// should match on the code; <see cref="LilIssue.Message"/> is for humans and may change.
 /// </summary>
 /// <remarks>
-/// There is deliberately no value 0, so a <see langword="default"/> code is detectably invalid.
-/// Map codes are added later, together with the real map checks.
+/// <para>There is deliberately no value 0, so a <see langword="default"/> code is detectably invalid.</para>
+/// <para>
+/// Declared <c>ushort</c> (not <c>byte</c> like map-data enums) so map codes fit their ranges:
+/// 200-299 for structural map checks, 300-399 for map-graph consistency checks. They are added
+/// together with the real map checks.
+/// </para>
 /// </remarks>
-public enum EnIssueCode : byte
+public enum EnIssueCode : ushort
 {
   #region Generic
 

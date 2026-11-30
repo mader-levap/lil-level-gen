@@ -1,6 +1,7 @@
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Stats;
+using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Data.Result;
 
@@ -194,6 +195,21 @@ public sealed class LilWorldCopyTests
 
     Assert.NotSame(source.Graph.Edges[0], copy.Graph.Edges[0]);
     Assert.NotSame(source.Graph.Edges[0].Conditions, copy.Graph.Edges[0].Conditions);
+  }
+
+  [Fact]
+  public void Copy_OfPopulatedWorld_EqualsSourceAndSharesNoMutableState()
+  {
+    // Arrange: A world with data on every copy-relevant surface.
+    var source = PopulatedWorld();
+
+    // Act: Copy the populated world.
+    var copy = LilWorldCopy.Copy(source);
+
+    // Assert: Every public member is equal (found by reflection, so new fields are covered),
+    // and no list, dictionary or mutable object is shared with the source.
+    DeepAssert.Equal(source, copy);
+    DeepAssert.NoSharedReferences(source, copy);
   }
 
   [Fact]

@@ -504,7 +504,7 @@ internal sealed class LevelGenerator
 
     // Enabled is the generator's switch; the validator itself always validates.
     LilResult mapValidationResult = _config.Map.ValidatorOpts.Enabled
-      ? new MapValidator(_world.Map, _config.Map.ValidatorOpts).Validate()
+      ? new MapValidator(_world.Map, _config.Map.ValidatorOpts).Validate(cancellationToken)
       : LilResult.Succeed();
     AddValidationResult(mapValidationResult);
     if (!mapValidationResult.Success) return; // Still on Finalization phase.

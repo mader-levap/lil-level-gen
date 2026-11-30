@@ -1,0 +1,276 @@
+using System.Collections;
+using System.Globalization;
+using System.Reflection;
+using Xunit.Sdk;
+
+namespace LostInLimbo.LevelGen.Tests.Helpers;
+
+/// <summary>
+/// Structural assertions over object trees, found by reflection: public instance properties,
+/// lists and arrays (by index) and dictionaries (by key). New fields are covered without
+/// maintenance. Failures name the path of the first difference, e.g.
+/// <c>Graph.Nodes[3].Reach[{guid}][1]</c>.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Leaves (primitives, enums, strings, <see cref="decimal"/>, <see cref="Guid"/>, date/time
+/// values and <c>System.Numerics</c> types) compare by value; <see cref="float"/> and
+/// <see cref="double"/> compare bit for bit, so <c>-0</c> differs from <c>0</c> and NaN equals
+/// itself only with the same payload.
+/// </para>
+/// <para>
+/// Named special cases go into <see cref="TryCompareSpecial"/> (e.g. chunk grids, where a missing
+/// chunk equals an all-default one); there are none yet.
+/// </para>
+/// </remarks>
+internal static class DeepAssert
+{
+  #region Equal
+
+  /// <summary>Asserts that two object trees carry the same data.</summary>
+  /// <param name="expected">Expected tree.</param>
+  /// <param name="actual">Actual tree.</param>
+  /// <exception cref="XunitException">The trees differ; the message names the path of the first difference.</exception>
+  public static void Equal(object? expected, object? actual)
+  {
+    CompareNode(expected, actual, "$", new HashSet<object>(ReferenceEqualityComparer.Instance));
+  }
+
+  /// <summary>Compares one node of both trees, then recurses into its children.</summary>
+  /// <param name="expected">Expected value.</param>
+  /// <param name="actual">Actual value.</param>
+  /// <param name="path">Path of the node, for failure messages.</param>
+  /// <param name="visited">Expected reference objects already compared (cycle guard).</param>
+  private static void CompareNode(object? expected, object? actual, string path, HashSet<object> visited)
+  {
+    if (expected is null || actual is null)
+    {
+      if (expected is not null || actual is not null) Fail(path, Describe(expected), Describe(actual));
+      return;
+    }
+
+    var type = expected.GetType();
+    if (type != actual.GetType()) Fail(path, $"type {type.Name}", $"type {actual.GetType().Name}");
+
+    if (IsLeaf(type))
+    {
+      if (!LeafEquals(expected, actual)) Fail(path, Describe(expected), Describe(actual));
+      return;
+    }
+
+    // Each expected reference object is compared once: shared or cyclic references stop here.
+    if (!type.IsValueType && !visited.Add(expected)) return;
+
+    if (TryCompareSpecial(expected, actual, path, visited)) return;
+
+    switch (expected)
+    {
+      case IDictionary expectedDictionary:
+        CompareDictionaries(expectedDictionary, (IDictionary)actual, path, visited);
+        break;
+      case IList expectedList:
+        CompareLists(expectedList, (IList)actual, path, visited);
+        break;
+      case IEnumerable expectedSequence:
+        CompareLists(ToList(expectedSequence), ToList((IEnumerable)actual), path, visited);
+        break;
+      default:
+        foreach (var property in ReadableProperties(type))
+          CompareNode(property.GetValue(expected), property.GetValue(actual), $"{path}.{property.Name}", visited);
+        break;
+    }
+  }
+
+  /// <summary>Compares two lists element by element.</summary>
+  /// <param name="expected">Expected list.</param>
+  /// <param name="actual">Actual list.</param>
+  /// <param name="path">Path of the list.</param>
+  /// <param name="visited">Cycle guard.</param>
+  private static void CompareLists(IList expected, IList actual, string path, HashSet<object> visited)
+  {
+    if (expected.Count != actual.Count) Fail($"{path}.Count", expected.Count.ToString(CultureInfo.InvariantCulture), actual.Count.ToString(CultureInfo.InvariantCulture));
+    for (var index = 0; index < expected.Count; index++)
+      CompareNode(expected[index], actual[index], $"{path}[{index}]", visited);
+  }
+
+  /// <summary>Compares two dictionaries: same key set, then each value under its key, in sorted key order.</summary>
+  /// <param name="expected">Expected dictionary.</param>
+  /// <param name="actual">Actual dictionary.</param>
+  /// <param name="path">Path of the dictionary.</param>
+  /// <param name="visited">Cycle guard.</param>
+  private static void CompareDictionaries(IDictionary expected, IDictionary actual, string path, HashSet<object> visited)
+  {
+    var expectedKeys = SortedKeys(expected);
+    foreach (var key in expectedKeys)
+      if (!actual.Contains(key)) Fail($"{path}[{key}]", "present", "missing key");
+    foreach (var key in SortedKeys(actual))
+      if (!expected.Contains(key)) Fail($"{path}[{key}]", "missing key", "present");
+
+    foreach (var key in expectedKeys)
+      CompareNode(expected[key], actual[key], $"{path}[{key}]", visited);
+  }
+
+  /// <summary>Hook for named special cases (none yet).</summary>
+  /// <param name="expected">Expected value.</param>
+  /// <param name="actual">Actual value of the same type.</param>
+  /// <param name="path">Path of the value.</param>
+  /// <param name="visited">Cycle guard.</param>
+  /// <returns><see langword="true"/> when the pair was compared here.</returns>
+  private static bool TryCompareSpecial(object expected, object actual, string path, HashSet<object> visited)
+  {
+    _ = (expected, actual, path, visited);
+    return false;
+  }
+
+  #endregion
+
+  #region NoSharedReferences
+
+  /// <summary>
+  /// Asserts that a copy shares no mutable reference object with its source: every array,
+  /// collection or object with a settable (not init-only) property is a different instance.
+  /// Immutable objects (strings, init-only records) may be shared; their mutable parts are still
+  /// checked.
+  /// </summary>
+  /// <param name="source">Source tree.</param>
+  /// <param name="copy">Copied tree with the same shape.</param>
+  /// <exception cref="XunitException">A mutable object is shared; the message names its path.</exception>
+  public static void NoSharedReferences(object? source, object? copy)
+  {
+    CheckSharing(source, copy, "$", new HashSet<object>(ReferenceEqualityComparer.Instance));
+  }
+
+  /// <summary>Checks one node of both trees for sharing, then recurses into its children.</summary>
+  /// <param name="source">Source value.</param>
+  /// <param name="copy">Copied value.</param>
+  /// <param name="path">Path of the node.</param>
+  /// <param name="visited">Source objects already checked (cycle guard).</param>
+  private static void CheckSharing(object? source, object? copy, string path, HashSet<object> visited)
+  {
+    if (source is null || copy is null) return;
+    var type = source.GetType();
+    if (IsLeaf(type) || type != copy.GetType()) return;
+    if (!type.IsValueType)
+    {
+      if (ReferenceEquals(source, copy) && IsMutable(type))
+        throw new XunitException($"DeepAssert.NoSharedReferences failed at {path}: the copy shares this {type.Name} instance with the source.");
+      if (!visited.Add(source)) return;
+    }
+
+    switch (source)
+    {
+      case IDictionary sourceDictionary:
+        var copyDictionary = (IDictionary)copy;
+        foreach (var key in SortedKeys(sourceDictionary))
+          if (copyDictionary.Contains(key)) CheckSharing(sourceDictionary[key], copyDictionary[key], $"{path}[{key}]", visited);
+        break;
+      case IList sourceList:
+        var copyList = (IList)copy;
+        for (var index = 0; index < Math.Min(sourceList.Count, copyList.Count); index++)
+          CheckSharing(sourceList[index], copyList[index], $"{path}[{index}]", visited);
+        break;
+      case IEnumerable:
+        break;
+      default:
+        foreach (var property in ReadableProperties(type))
+          CheckSharing(property.GetValue(source), property.GetValue(copy), $"{path}.{property.Name}", visited);
+        break;
+    }
+  }
+
+  /// <summary>True for arrays, collections and types with a settable (not init-only) public property.</summary>
+  /// <param name="type">Reference type to test.</param>
+  /// <returns>Whether instances can be changed after construction.</returns>
+  private static bool IsMutable(Type type)
+  {
+    if (type.IsArray || typeof(IEnumerable).IsAssignableFrom(type)) return true;
+    return ReadableProperties(type).Any(property =>
+      property.SetMethod is { IsPublic: true } setter
+      && !setter.ReturnParameter.GetRequiredCustomModifiers().Any(modifier => modifier.FullName == IsExternalInitName));
+  }
+
+  /// <summary>
+  /// Full name of the modifier marking init-only setters. Matched by name: the library (netstandard2.1)
+  /// declares its own polyfill, so its records use a different type than the test assembly's.
+  /// </summary>
+  private const string IsExternalInitName = "System.Runtime.CompilerServices.IsExternalInit";
+
+  #endregion
+
+  #region Helpers
+
+  /// <summary>True for types compared as a whole rather than walked.</summary>
+  /// <param name="type">Runtime type of a value.</param>
+  /// <returns>Whether the type is a leaf.</returns>
+  private static bool IsLeaf(Type type)
+  {
+    return type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal)
+      || type == typeof(Guid) || type == typeof(DateTime) || type == typeof(DateTimeOffset)
+      || type == typeof(TimeSpan) || type.Namespace == "System.Numerics";
+  }
+
+  /// <summary>Compares two leaves of the same type; floating-point values bit for bit.</summary>
+  /// <param name="expected">Expected leaf.</param>
+  /// <param name="actual">Actual leaf.</param>
+  /// <returns>Whether they are equal.</returns>
+  private static bool LeafEquals(object expected, object actual)
+  {
+    return expected switch
+    {
+      float value => BitConverter.SingleToInt32Bits(value) == BitConverter.SingleToInt32Bits((float)actual),
+      double value => BitConverter.DoubleToInt64Bits(value) == BitConverter.DoubleToInt64Bits((double)actual),
+      _ => expected.Equals(actual),
+    };
+  }
+
+  /// <summary>Public instance properties with a getter and no index parameters, in declaration order.</summary>
+  /// <param name="type">Type to inspect.</param>
+  /// <returns>The properties.</returns>
+  private static IEnumerable<PropertyInfo> ReadableProperties(Type type)
+  {
+    return type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+      .Where(property => property.GetMethod is { IsPublic: true } && property.GetIndexParameters().Length == 0)
+      .OrderBy(property => property.MetadataToken);
+  }
+
+  /// <summary>Dictionary keys in a deterministic order: natural order when comparable, else by text.</summary>
+  /// <param name="dictionary">Dictionary to read.</param>
+  /// <returns>The sorted keys.</returns>
+  private static List<object> SortedKeys(IDictionary dictionary)
+  {
+    var keys = dictionary.Keys.Cast<object>().ToList();
+    if (keys.All(key => key is IComparable)) keys.Sort(Comparer<object>.Default);
+    else keys.Sort((left, right) => string.CompareOrdinal(left.ToString(), right.ToString()));
+    return keys;
+  }
+
+  /// <summary>Materializes a sequence that is not a list.</summary>
+  /// <param name="sequence">Sequence to read.</param>
+  /// <returns>Its elements in enumeration order.</returns>
+  private static IList ToList(IEnumerable sequence) => sequence.Cast<object?>().ToList();
+
+  /// <summary>Text of a value for failure messages.</summary>
+  /// <param name="value">Value to describe.</param>
+  /// <returns>The description.</returns>
+  private static string Describe(object? value)
+  {
+    return value switch
+    {
+      null => "null",
+      string text => $"\"{text}\"",
+      IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+      _ => value.ToString() ?? value.GetType().Name,
+    };
+  }
+
+  /// <summary>Throws the failure for <see cref="Equal"/>.</summary>
+  /// <param name="path">Path of the difference.</param>
+  /// <param name="expected">Description of the expected side.</param>
+  /// <param name="actual">Description of the actual side.</param>
+  private static void Fail(string path, string expected, string actual)
+  {
+    throw new XunitException($"DeepAssert.Equal failed at {path}: expected {expected}, actual {actual}.");
+  }
+
+  #endregion
+}
