@@ -83,6 +83,7 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 ### D9. Data format details
 
 - **Ids:** map objects use `int` ids in creation order (compact enough to store in the grid). Graph objects keep their `Guid`s.
+- **Removal by tombstone:** ids are never reused and objects are never deleted from their lists. A removed object stays in place with a `Removed` flag, so ids stay dense (`Id == index + 1`) and no reference needs renumbering. Removal helpers clear every live reference first. Removed children keep their position in the parent's child list, so sibling seeds never shift; a re-expanded subtree gets fresh seeds. No compaction for now.
 - **Strings interned from the start:** keys, tags, theme and builder names are indices into one string table in `LilMap`. The table is plain data; the string → id dictionary lives only in the generator (rebuilt from the table on start or resume), so equality, copying and threads never meet hidden state.
 - **Rotations:** `Quaternion`.
 - **Format version:** not bumped on data changes for now. Saved-data compatibility matters only from Early Access on.

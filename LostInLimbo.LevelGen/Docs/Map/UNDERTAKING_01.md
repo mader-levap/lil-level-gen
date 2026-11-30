@@ -51,7 +51,7 @@ Design background and decisions: `MAP-NOTES.md` (referenced below as D1..D9).
 - **Boxes:** `LilBox` = `Min` (inclusive) + `Size` (cells, all > 0). `Max` = `Min + Size` (exclusive).
 - **Face ownership:** a cell owns its -X, -Y, -Z faces. Face `(cell, axis)` is the boundary between `cell` and `cell - 1` along `axis`. The floor slab of a cell is its `(cell, Z)` face; its ceiling is the `(cell + Z, Z)` face.
 - **Face sides:** side A faces the minus direction (cell `cell - 1`), side B faces the plus direction (`cell` itself).
-- **Identifiers:** map objects use `int` ids, assigned by the generator in creation order starting at 1, with 0 meaning "none" (deterministic, compact, cheap to store in the grid; see Map root). Graph references use the existing `Guid`s.
+- **Identifiers:** map objects use `int` ids, assigned by the generator in creation order starting at 1, with 0 meaning "none" (deterministic, compact, cheap to store in the grid; see Map root). Ids are never reused: a removed object stays in its list as a tombstone (see Removal). Graph references use the existing `Guid`s.
 - **Strings are interned:** map objects never hold a `string` directly. Every key, tag, theme or builder name is an `int` index into `LilMap.Strings`. Index 0 is the empty string (= "none").
 - **Rotations:** `System.Numerics.Quaternion` everywhere (exact, engine-neutral).
 - **Enums:** every enum is declared `: byte`, new map enums and existing library enums alike. It keeps grid structs small; the binary format already writes enums as one byte, so it doesn't change.
@@ -92,7 +92,7 @@ LilMap
 **Zero means "none".** Cells, faces and owner entries are plain structs in large arrays, so their reference fields can't be null. Every new chunk is zero-filled, and reads of missing chunks return zeros. So 0 must mean "nothing here" in every such field. Then a zeroed cell is empty, a zeroed face is open, a zero owner is void, and `StrId` 0 is `""`, with no fill pass and no nullable fields doubling the size. The rule has two parts:
 
 1. **Lookup tables** (`BoundaryTypes`, `Finishes`, `Strings`) are indexed by position, and an entry's `Id` equals its index. Entry 0 always exists and is the fixed "none" entry: a boundary type of kind `None`, a "no finish" finish, and `""`.
-2. **Object lists** (`Spaces`, `Areas`, `Openings`, `Features`, `Passages`, `Portals`, `Entities`) are referenced by `Id`. (`Pieces` are output only, never referenced, so they have no `Id`.) Ids start at 1, so id 0 means "none". There is no placeholder at position 0, and an empty list is valid. Ids have no gaps, so an object's `Id` is its index + 1, which gives O(1) lookup.
+2. **Object lists** (`Spaces`, `Areas`, `Openings`, `Features`, `Passages`, `Portals`, `Entities`) are referenced by `Id`. (`Pieces` are output only, never referenced, so they have no `Id`.) Ids start at 1, so id 0 means "none". There is no placeholder at position 0, and an empty list is valid. Nothing is ever deleted from these lists (see Removal), so ids have no gaps: an object's `Id` is its index + 1, which gives O(1) lookup, and the next id is `Count + 1`.
 
 Enums used in these structs put their "nothing" member at value 0 (e.g. `EnCellFill.Empty = 0`, `EnBoundaryKind.None = 0`).
 
@@ -107,6 +107,25 @@ Enums used in these structs put their "nothing" member at value 0 (e.g. `EnCellF
   - `MapStringInterner` builds its starting dictionary through the same helper, so generator and consumers never disagree. Id → string stays `Strings[id]`.
 - Appending to `Strings` directly bypasses the interner and creates duplicates; the validator catches it (entry 0 is `""`, no string twice).
 
+### Removal (tombstones)
+
+Builders re-expand subtrees and morphers remove openings, entities and areas. Deleting a list entry would leave a gap, and renumbering would invalidate every owner cell, face `Opening`, `ChildIds` and other reference. So removed objects become tombstones:
+
+- Every object in an object list (`LilSpace`, `LilMapArea`, `LilOpening`, `LilFeature`, `LilPassage`, `LilPortal`, `LilEntity`) has `Removed: bool`; `false` (the default) means live. One uniform field, not an `EnAreaState` member, so a removed area still shows the state it reached.
+- A removed object keeps its position, `Id` and other fields (debug history: the editor can show what was there). Its fields are no longer validated beyond the rules listed under Validation.
+- Nothing live refers to a removed object: no cell, face, owner entry or live object. The only exception is the parent's `ChildIds` (see Seed derivation).
+- Not covered: lookup tables (`Strings`, `BoundaryTypes`, `Finishes`) never remove entries; an unused entry is harmless. `Pieces` are output only and never referenced, so they are really deleted from their list.
+- No compaction. Lists stay small (thousands of objects at most), and stable ids help the editor and debugging. An explicit compaction pass with id remapping can be added later if tombstones ever bloat a map.
+- **Consumers skip removed objects** when iterating object lists, through a live-enumeration helper rather than hand-written checks. Ids read from the grid or from live objects always name live objects, so lookups by id need no check.
+- **Removal goes through map-level helpers** that first clear every live reference to the object, then set `Removed`:
+  - `RemoveArea(id)`: removes the whole subtree, deepest first. Its cells become owner 0 through the ownership-write helper, so all bounds stay tight and the removed areas' `Bounds` become `null`. Throws `InvalidOperationException` while a live entity (`AreaId`) or live passage (`AreaA`/`AreaB`) still refers to the subtree: callers remove or retarget them first; nothing is deleted silently.
+  - `RemoveOpening(id)`: clears `Opening` on its faces (the boundary stays, so the wall closes up) and drops the id from its passage's `OpeningIds`.
+  - `RemoveFeature(id)`: turns its cells back to `Empty` and drops the id from its passage's `FeatureIds`.
+  - `RemovePortal(id)`: drops the id from its passage's `PortalIds`.
+  - `RemovePassage(id)`: clears `PassageId` on its openings.
+  - `RemoveEntity(id)`: nothing refers to entities, so it only sets the flag.
+  - `RemoveSpace(id)`: throws `InvalidOperationException` unless its grids hold only defaults and no live object refers to it.
+
 ### Space and grid
 
 - `LilSpace`: one self-contained coordinate frame with its own grids (D3). Normal maps have one; non-Euclidean tricks add more, joined by portals.
@@ -117,6 +136,7 @@ Enums used in these structs put their "nothing" member at value 0 (e.g. `EnCellF
 ```
 LilSpace
   Id:       int
+  Removed:  bool                             // tombstone; see Removal
   Bounds:   LilBox?                          // tight box of cells in use; null = none
   Geometry: LilChunkGrid<LilGeometryChunk>   // what physically exists
   Owners:   LilChunkGrid<LilOwnerChunk>      // how builders divided the space
@@ -217,6 +237,7 @@ These are semantic (geometry layer, D6), not mesh names. Theme data will later m
 ```
 LilOpening
   Id:      int
+  Removed: bool               // tombstone; see Removal
   SpaceId: int
   Rect:    LilFaceRect        // e.g. 1×2 door, 3×2 arch, 1×1 trapdoor in a slab
   Kind:    EnOpeningKind      // Doorway, Window, Arch, Hole, Vent, Hatch
@@ -243,6 +264,7 @@ LilOpening
 ```
 LilFeature
   Id:        int
+  Removed:   bool             // tombstone; see Removal
   SpaceId:   int
   Kind:      EnFeatureKind    // Stairs, Ramp, Ladder, Rope (Pole etc. later)
   Box:       LilBox
@@ -263,6 +285,7 @@ LilFeature
 ```
 LilMapArea
   Id:          int
+  Removed:     bool           // tombstone; see Removal
   ParentId:    int            // 0 = root
   Depth:       int            // 0 for roots
   Priority:    int            // resolves overlapping siblings; higher wins
@@ -273,11 +296,12 @@ LilMapArea
   Builder:     StrId          // builder that expanded / will expand it
   Seed:        long           // derived from parent seed and child index; see below
   Tags:        List<StrId>    // "storey", "stairwell", "flat", "bathroom", "entrance"...; sorted ascending
-  GraphNodeIds: List<Guid>     // nodes this subtree realises; leaf: at most one; sorted ascending
-  ChildIds:    List<int>
+  GraphNodeIds: List<Guid>    // nodes this subtree realises; leaf: at most one; sorted ascending
+  ChildIds:    List<int>      // removed children included; see Seed derivation
   State:       EnAreaState    // Planned, Expanded, Finalized
 ```
 
+- **Live children and leaves.** A *live child* is a child that is not removed. A *leaf* is a live area with no live children; every rule below that says "leaf" or "children" means live ones. A removed area keeps its `ParentId`, which may name a removed parent.
 - **Ownership is stored data and the source of truth** for an area's shape (D4). Each cell is owned by at most one leaf area, recorded in `LilSpace.Owners`. This allows non-box shapes (L-shaped flats, cut-off corners) and lets morphers change shapes cell by cell.
 - **Unowned = free void.** Owner 0 means the cell is outside the playable map: no theme, no graph node, never reachable by the player. It is also *free*: any builder may claim it, e.g. to grow an area outwards. Allowed for empty space outside buildings, for gaps a builder left after expanding an area, and for filler mass nobody needs to keep. Required to be owned:
   - every entity's anchor cell;
@@ -291,7 +315,7 @@ LilMapArea
 - **Growth.** Builders and morphers may claim free void outside an area's current `Bounds`. All ownership writes go through one `LilSpace` helper, which keeps the bounds of the leaf, of every ancestor in the same space (ancestors in other spaces are skipped) and of the space tight (see Bounds tracking).
 - **Tight bounds.** An area's `Bounds` is always the tight box of the cells owned by it and its same-space descendants: it grows when cells are claimed and shrinks when they are lost. It is `null` when the area has no such cells, e.g. a leaf fully overridden by a higher-priority sibling. The intended (planned) volume is not stored; a builder that needs it later gets a separate field.
 - **Bounds tracking.** For each area and each space the helpers keep per-layer counts: how many counted cells lie at each X, each Y and each Z inside the box. A write that changes whether a cell counts updates the counts (for an area: the leaf and its same-space ancestors; for a space: owned or non-default cells). Reaching a box edge extends the box; an edge layer whose count drops to 0 moves that side inwards past every empty layer. Cost per write is proportional to tree depth; memory is about (width + depth + height) ints per area. The counts are not serialized; they are rebuilt from the grids on load. Deterministic: only minima and maxima, independent of visit order.
-- **Claim order.** When several builders can reach the same free cells, the result depends on which runs first. It stays deterministic because the builder framework (UNDERTAKING_04) fixes the expansion order, and pause/resume keeps it. Re-expanding one subtree leaves its siblings' seeds unchanged (see below), but may change the free space they find.
+- **Claim order.** When several builders can reach the same free cells, the result depends on which runs first. It stays deterministic because the builder framework (UNDERTAKING_04) fixes the expansion order, and pause/resume keeps it. Re-expanding one subtree removes its old children (tombstones, see Removal) and appends new ones; its siblings' seeds stay unchanged (see below), but the free space they find may change.
 - A parent area owns no cells directly; its shape is the union of its descendants' cells.
 - An area in state `Planned` is valid output: renderers may draw its bounds as a placeholder box (the extent it actually owns).
 - **Areas and graph nodes.** The map has wide leeway in what a node is: part of an area, one area, or several areas at any level (usually an sXarea somewhere in the middle). `GraphNodeIds` lists the nodes this area's subtree realises:
@@ -308,8 +332,9 @@ LilMapArea
   - There is no explicit "no theme": an area inside a themed area always has its theme (a reserved duct in a flat resolves to the flat's theme, which is right for the wall next to it). An area resolves to nothing only when no ancestor sets a theme.
   - Not inherited: `Builder`, `Tags` (a "storey" tag must not leak into rooms; code asking "am I inside a storey?" walks up explicitly), `Role`, `Priority`, `Seed`. A future style (theme-related settings, `GENERATOR.md`) will likely use the same prefix inheritance.
 - **Seed derivation** (existing `SeedDerivation`, SplitMix64):
-  - root: `Derive(worldSeed, SeedChannels.Map, rootIndex)`, where `rootIndex` is the 0-based position among roots in creation order;
+  - root: `Derive(worldSeed, SeedChannels.Map, rootIndex)`, where `rootIndex` is the 0-based position among roots in creation order, removed roots included;
   - child: `Derive(parent.Seed, childIndex)`, where `childIndex` is the 0-based position in the parent's `ChildIds`.
+  - Removed children stay in `ChildIds`, so removing one never shifts its siblings' indices or seeds. New children are appended after the tombstones, so a re-expanded subtree gets fresh seeds: re-expansion is a re-roll, not a replay.
   - Never derived from `Id`: ids are global creation order, so re-expanding one subtree with a different child count would shift the ids, and so the seeds, of every area created after it. With the index rule, a subtree's seeds depend only on its ancestors' seeds and positions.
 
 ### Passages (type only)
@@ -319,6 +344,7 @@ LilMapArea
 ```
 LilPassage
   Id:          int
+  Removed:     bool           // tombstone; see Removal
   AreaA, AreaB: int
   Region:      LilFaceRect?   // null = anywhere on the shared boundary
   Kind:        EnPassageKind  // Door, Open, Stairs, Vent, Climb, Drop, Portal
@@ -342,6 +368,7 @@ LilPassage
 ```
 LilPortal
   Id:            int
+  Removed:       bool           // tombstone; see Removal
   From, To:      LilPortalEnd
   Turn:          EnQuarterTurn  // in-plane rotation of To relative to From; seen from To.Side
   Bidirectional: bool
@@ -367,6 +394,7 @@ LilPortalEnd (readonly record struct)
 ```
 LilEntity
   Id:        int
+  Removed:   bool             // tombstone; see Removal
   Kind:      EnEntityKind     // Marker, Prop, Spawn, Poi (more later)
   Key:       StrId            // semantic key, e.g. "prop.bed.double"; realization picks the asset (D6)
   SpaceId:   int
@@ -411,13 +439,16 @@ Asset authoring conventions (D8): 1 m module, pivot at the minimum corner of the
 
 ## Validation in this undertaking
 
-Structural checks only (graph consistency and reachability are UNDERTAKING_03):
+Structural checks only (graph consistency and reachability are UNDERTAKING_03). Checks apply to live objects; a removed object (tombstone) is checked only by the rules that name removed objects.
 
 - Table indices on cells and faces are in range.
 - Every `StrId` is in range of `Strings`; `Strings[0]` is empty and no string appears twice.
 - All cell coordinates, boxes and face rects lie within ±`MaxCoordinate`.
 - Lookup tables have their "none" entry at index 0 and `Id == index`; object lists have `Id == index + 1`.
-- Every id reference (`SpaceId`, `AreaId`, `ParentId`, `ChildIds`, `PassageId`, `OpeningIds`, `FeatureIds`, `PortalIds`, `AreaA`/`AreaB`, cell `Feature`, face `Opening`) is 0 where allowed or names an existing object. Checks apply to every list, including those still empty in 01.
+- Every id reference (`SpaceId`, `AreaId`, `ParentId`, `ChildIds`, `PassageId`, `OpeningIds`, `FeatureIds`, `PortalIds`, `AreaA`/`AreaB`, cell `Feature`, face `Opening`) is 0 where allowed or names an existing live object. Only a parent's `ChildIds` may name removed children; a removed area's `ParentId` names an existing area, live or removed. Other references held by removed objects are not checked. Checks apply to every list, including those still empty in 01.
+- No cell, face or owner entry references a removed object, and no live object does (except `ChildIds`, above).
+- A removed area has no live descendants (its whole subtree is removed), and its `Bounds` is `null`.
+- A removed space has grids holding only defaults and `Bounds == null`.
 - Objects that refer to each other share a space: an entity's `SpaceId` equals its area's, and an opening's or feature's `SpaceId` is the space whose grid references it.
 - Boundary types: `Kind == None` ⇔ entry 0; `Thickness` is 0 for entry 0, otherwise 0 < `Thickness` < 1 m (a boundary never swallows a whole cell).
 - All floats are finite (no NaN or infinity): `Position`, `Rotation`, `Scale`, `Thickness`, `Inset`.
@@ -436,17 +467,17 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03):
 - Feature `Direction` is set and cardinal for `Stairs`/`Ramp`, `null` otherwise. Feature `Mount` is a wall face or `None` for `Ladder`, `Ceiling` or `None` for `Rope`, `None` otherwise. A mounted ladder or rope has something to hang on at the named face of every cell in its column (ladder) or of its top cell (rope): a non-`None` boundary, or a solid cell on the other side.
 - Portal ends: sizes match under `Turn` (U and V swapped for `R90`/`R270`); the two ends are not the same rect on the same side.
 - Area tree: ids unique, parent/child links consistent, no cycles, `Depth` matches.
-- `GraphNodeIds`: sorted, no duplicates; a leaf has at most one; an expanded area's list equals the union of its children's. (Whether the ids exist in the graph is UNDERTAKING_03.)
+- `GraphNodeIds`: sorted, no duplicates; a leaf has at most one; an expanded area's list equals the union of its live children's. (Whether the ids exist in the graph is UNDERTAKING_03.)
 - Every opening of a passage lies on a face between a cell under its `AreaA` and a cell under its `AreaB`.
-- Every owner id in `Owners` is an existing leaf area of that space.
+- Every owner id in `Owners` is an existing live leaf area of that space.
 - Theme path: an area that sets `Zone` resolves to a non-zero subtheme, and one that sets `Subtheme` resolves to a non-zero theme (no level below an unset one). Whether the combination exists in the catalog is UNDERTAKING_06.
-- A `Reserved` area is a leaf (it has no children).
+- A `Reserved` area is a leaf (it has no live children).
 - Every area's `Bounds` equals the tight box of the cells owned by it and by its descendants in the same space (`null` when there are none). A child's `Bounds` lies within its parent's only when both are in the same space (a child may sit in another space, e.g. the inside of a room bigger on the inside).
 - A leaf with no owned cells (`Bounds == null`) is allowed: usually a builder bug, but harmless. Reported as a warning (`EnIssueSeverity.Warning` with a new map `EnIssueCode`), which never fails validation.
 - Every face with a non-`None` boundary type has an owned cell on at least one side.
 - Entity anchors lie inside the space bounds and in an owned cell; `Position` lies in the closed anchor box `[x, x+1] × [y, y+1] × [z, z+1]` (with a named epsilon for float noise); `AreaId` equals the anchor cell's owner.
 - An entity with `Mount != None` has something to hang on at the named face of its anchor cell: a non-`None` boundary, or a solid cell on the other side.
-- All lists sorted by id; no gaps or duplicates.
+- All lists sorted by id; no gaps or duplicates (removed objects stay in place, so this holds after removals).
 
 Validator runs from `MapValidator` behind `CnfValidMapOpt`.
 
@@ -458,16 +489,19 @@ Validator runs from `MapValidator` behind `CnfValidMapOpt`.
 4. **Map objects.** `LilMap` contents, string table, `MapStringInterner` and `GetStringIds`, tables, openings, area tree, entities; type-only records (features, passages, portals, pieces). Map-level helpers:
    - the single ownership-write helper (see Growth): it needs both the space's owner grid and the area list, keeps area bounds tight through per-layer counts for the leaf and its same-space ancestors, and updates space bounds; plus a rebuild of all area counts from the owner grids (used after load and copy);
    - `ResolveTheme(areaId)` with the prefix and reset rule (see Theme inheritance);
-   - stamping an opening into faces, and filling ownership of child areas by the default rule (built on the ownership-write helper).
+   - stamping an opening into faces, and filling ownership of child areas by the default rule (built on the ownership-write helper);
+   - the removal helpers (`RemoveArea`, `RemoveOpening`, `RemoveFeature`, `RemovePortal`, `RemovePassage`, `RemoveEntity`, `RemoveSpace`; see Removal) and live enumeration of object lists.
 
    Extend `LilWorldCopy` to deep-copy the map, bounds counts included (copied, not rebuilt, so a publish costs no grid scan). Test helpers (test project, shared; e.g. `Tests/Utils/`):
    - `DeepAssert.Equal(expected, actual)`: reflection-based structural comparer walking public properties, lists, arrays and dictionaries, so new fields are compared without maintenance. Reports the path of the first difference (e.g. `Spaces[0].Geometry chunk (0,0,1) cell 17 Fill: Empty ≠ Solid`). Named special cases only: chunk grids compare the union of chunk keys with a missing chunk equal to an all-default one; internal caches (`SortedKeys`, bounds counts) are ignored; floats compare exactly.
    - `DeepAssert.NoSharedReferences(source, copy)`: same walker, asserts no mutable reference object is shared; used for `LilWorldCopy`.
-   - A fully populated fixture map: every field of every map type non-default at least once (type-only records included, nullable fields both set and unset, negative coordinates, several chunks and spaces), plus a guard test that walks it by reflection and fails when some property is never non-default, so a new field must be added to the fixture.
+   - A fully populated fixture map: every field of every map type non-default at least once (type-only records included, nullable fields both set and unset, at least one removed object of each kind, negative coordinates, several chunks and spaces), plus a guard test that walks it by reflection and fails when some property is never non-default, so a new field must be added to the fixture.
 
    Tests: interning is deterministic and deduplicates; an interner rebuilt from an existing list continues with the same ids; `GetStringIds` is ordinal, detached from the map, and maps duplicates to the lowest id; a copied map shares no mutable state with its source (`NoSharedReferences`) and equals it (`DeepAssert.Equal`).
 
    Ownership and bounds tests: claiming a cell grows the bounds of the leaf, every same-space ancestor and the space; losing one shrinks them (to `null` for an area that loses its last cell); moving a cell between siblings updates both leaves and leaves the common parent unchanged; ancestors in another space are skipped; bounds after a seeded random sequence of claims and releases equal a rebuild from the owner grid; a copied map's counts keep working (writes to the copy shrink and grow its bounds correctly and leave the source untouched). Default fill: child overrides parent, higher `Priority` wins, ties go to the lower `Id`, cells no child takes become owner 0.
+
+   Removal tests: each helper clears every reference to its object and sets `Removed`; `RemoveArea` removes the whole subtree, turns its cells into owner 0 and shrinks the bounds of the remaining ancestors and the space (removed areas get `Bounds == null`); `RemoveArea` throws while a live entity or passage refers to the subtree, and changes nothing then; `RemoveSpace` throws while its grids hold data; removed children stay in `ChildIds`, so siblings' seeds are unchanged and children added after a re-expansion get indices after the tombstones; the next id after removals is still `Count + 1`; live enumeration skips removed objects in id order.
 
    `ResolveTheme` tests: only `Zone` set keeps the parent's theme and subtheme; `Subtheme` set keeps the theme and drops the parent's zone; `Theme` set drops subtheme and zone; values inherit across several levels; an area with no theme-setting ancestor resolves to nothing; `Builder`, `Tags`, `Role`, `Priority` and `Seed` are not inherited (no helper reads them from ancestors).
 5. **Serialization.** Map section in the world binary format; update the pinned-bytes test. `WorldBinaryFormat.FormatVersion` stays unchanged (no compatibility with old saves until Early Access). Tests: round trip of the fully populated fixture, an empty map and multiple chunks, compared with `DeepAssert.Equal`; re-serializing a loaded map gives identical bytes (`write(load(write(map))) == write(map)`); all-default chunks are skipped, so the same content written through different histories gives identical bytes; bounds counts are rebuilt on load, so a loaded map's bounds shrink and grow correctly on later writes. Replace the hand-written `AssertSameWorld` in `LevelGenWorldSerializerTests` with `DeepAssert.Equal`, so the whole world (graph included) has one comparer.
@@ -488,6 +522,7 @@ None at the moment.
 ### Answered
 
 - **Ids:** `int` per object type, in creation order.
+- **Removal:** removed objects stay in their list as tombstones (`Removed`), keeping ids dense and references valid; removal helpers clear live references first; removed children keep their `ChildIds` position, so sibling seeds never shift; no compaction.
 - **Strings:** interned into `LilMap.Strings` from the start. The list is plain data; the interner (string → id dictionary) lives on the generator side and is rebuilt from the list on start or resume.
 - **Format version:** not bumped for now; compatibility of saved data matters only from Early Access on.
 - **Rotation:** `Quaternion`.
@@ -539,3 +574,4 @@ None at the moment.
 - 2026-11-29: Round-trip equality: test-only `DeepAssert` (structural compare, no-shared-references mode), fully populated fixture with guard test, byte-identical re-serialization; `AssertSameWorld` replaced.
 - 2026-11-29: Review nits: `EnMount` shared by entities and features (ladders and ropes get `Mount`, `Direction` only for stairs and ramps); `LilFaceRect.Plane` defined; chunk equality attributed to `DeepAssert`; entity `Key` is semantic.
 - 2026-11-29: Phases cover bounds tracking (space in phase 3; areas, rebuild and copy in phase 4; rebuild on load in phase 5), the ownership-write helper and `ResolveTheme`, with tests; `MAP.md` is written, not updated.
+- 2026-11-30: Tombstones for removed objects: `Removed` flag on every object type, removal helpers, live children and leaves, seeds stable under removal (re-expansion re-rolls), validation of removed objects.
