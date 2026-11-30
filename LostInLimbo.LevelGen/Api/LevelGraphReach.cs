@@ -73,7 +73,7 @@ public static class LevelGraphReach
   /// </para>
   /// <para>
   /// <paramref name="startNode"/> is matched by <see cref="LilNode.Id"/>, not by reference, so a
-  /// node taken from a copy of the graph (see <see cref="Data.Result.LilWorldCopy"/>) works too.
+  /// node taken from a copy of the graph (see <see cref="Data.Result.WorldCopy"/>) works too.
   /// </para>
   /// <para>Deterministic: node identifiers are returned in <see cref="LilGraph.Nodes"/> order.</para>
   /// </remarks>

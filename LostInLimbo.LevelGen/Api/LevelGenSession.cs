@@ -432,7 +432,7 @@ public sealed class LevelGenSession
   /// that snapshot's publish guarantees the final data is visible to the caller), never to
   /// a run that claimed in the meantime.
   /// <para>
-  /// Each call returns a fresh deep copy (see <see cref="LilWorldCopy"/>) owned by the caller:
+  /// Each call returns a fresh deep copy (see <see cref="WorldCopy"/>) owned by the caller:
   /// the generator's own data can never be reached through it. Mutating the returned world is
   /// safe and has no effect on the generator, on the store, or on what any later call returns.
   /// </para>
@@ -452,7 +452,7 @@ public sealed class LevelGenSession
     WorldSampleTestHook?.Invoke();
     var result = snapshot.Status.Result;
     return result is EnGenResult.Paused or EnGenResult.Finished or EnGenResult.ValidationError
-      ? LilWorldCopy.Copy(snapshot.World)
+      ? WorldCopy.Copy(snapshot.World)
       : null;
   }
 

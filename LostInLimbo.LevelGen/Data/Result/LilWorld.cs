@@ -15,7 +15,7 @@ namespace LostInLimbo.LevelGen.Data.Result;
 /// <para>
 /// <see cref="Api.LevelGenSession.World"/> returns a private deep copy on every call, so a
 /// consumer may modify it freely without affecting the generator or other callers. A
-/// <c>with</c> expression copies only top-level references; use <see cref="LilWorldCopy.Copy"/>
+/// <c>with</c> expression copies only top-level references; use <see cref="WorldCopy.Copy"/>
 /// for a fully detached copy.
 /// </para>
 /// </remarks>

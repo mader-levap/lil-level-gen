@@ -21,7 +21,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Graph;
 /// <see cref="Pois"/>, <see cref="Reach"/> and <see cref="OpenReach"/> are mutable collections filled in place by
 /// generator passes after the node is created: POIs by the graph builders and processors,
 /// reachability metadata by the metadata pass. A <c>with</c> copy shares these collections with
-/// the original; copy the owning world with <see cref="LilWorldCopy.Copy"/> for a detached copy.
+/// the original; copy the owning world with <see cref="WorldCopy.Copy"/> for a detached copy.
 /// </para>
 /// </remarks>
 public sealed record LilNode

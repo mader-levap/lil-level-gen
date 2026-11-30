@@ -32,7 +32,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Graph;
 /// filling the collections of nodes and edges. Consumers receive a private deep copy (see
 /// <see cref="Api.LevelGenSession.World"/>), so their changes never reach the generator or other
 /// consumers. To detach a graph built or edited by a consumer, copy its owning world with
-/// <see cref="LilWorldCopy.Copy"/>.
+/// <see cref="WorldCopy.Copy"/>.
 /// Iteration order of these lists is not significant; consumers must sort explicitly before using
 /// order in generation logic.
 /// </para>

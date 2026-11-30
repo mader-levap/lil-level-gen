@@ -109,4 +109,31 @@ public sealed class LilPointTests
     var exception = Assert.Throws<ArgumentOutOfRangeException>(() => point.Move(undefined, 1));
     Assert.Equal("dimension", exception.ParamName);
   }
+
+  [Theory]
+  [InlineData(EnDimension.X, -4)]
+  [InlineData(EnDimension.Y, 5)]
+  [InlineData(EnDimension.Z, -6)]
+  public void Get_ReturnsCoordinateOfThatAxis(EnDimension dimension, int expected)
+  {
+    // Arrange: Point with distinct coordinates per axis, some negative.
+    var point = new LilPoint(-4, 5, -6);
+
+    // Act: Read one axis.
+    var value = point.Get(dimension);
+
+    // Assert: The matching coordinate is returned.
+    Assert.Equal(expected, value);
+  }
+
+  [Fact]
+  public void Get_WithUndefinedDimension_ThrowsArgumentOutOfRangeExceptionNamingParameter()
+  {
+    // Arrange: Point and a value outside the EnDimension members.
+    var point = new LilPoint(1, 2, 3);
+
+    // Act/Assert: The undefined dimension is rejected naming the parameter.
+    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => point.Get((EnDimension)99));
+    Assert.Equal("dimension", exception.ParamName);
+  }
 }

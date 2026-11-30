@@ -29,7 +29,7 @@ namespace LostInLimbo.LevelGen.Data.Result;
 /// </para>
 /// Deterministic: the copy preserves all values, identifiers and iteration order of the source.
 /// </remarks>
-public static class LilWorldCopy
+public static class WorldCopy
 {
   /// <summary>
   /// Creates a deep copy of the given world: the copy shares no mutable state with the source,

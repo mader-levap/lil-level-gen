@@ -6,10 +6,10 @@ using LostInLimbo.LevelGen.Tests.Helpers;
 namespace LostInLimbo.LevelGen.Tests.Data.Result;
 
 /// <summary>
-/// Tests <see cref="LilWorldCopy"/>: value preservation, detachment of every mutable part
+/// Tests <see cref="WorldCopy"/>: value preservation, detachment of every mutable part
 /// and public input validation.
 /// </summary>
-public sealed class LilWorldCopyTests
+public sealed class WorldCopyTests
 {
   /// <summary>Relative size used by test nodes; only required to satisfy <see cref="LilNode.RelSize"/>.</summary>
   private const int NodeRelSize = 1;
@@ -81,7 +81,7 @@ public sealed class LilWorldCopyTests
   public void Copy_WithNullSource_ReturnsNull()
   {
     // Act: Copy a null source.
-    var copy = LilWorldCopy.Copy(null);
+    var copy = WorldCopy.Copy(null);
 
     // Assert: A null source produces a null copy instead of an exception.
     Assert.Null(copy);
@@ -94,7 +94,7 @@ public sealed class LilWorldCopyTests
     var source = new LilWorld();
 
     // Act: Copy the pristine world.
-    var copy = LilWorldCopy.Copy(source);
+    var copy = WorldCopy.Copy(source);
 
     // Assert: The copy starts from the same initial state with fresh containers.
     Assert.NotNull(copy);
@@ -117,7 +117,7 @@ public sealed class LilWorldCopyTests
     var source = PopulatedWorld();
 
     // Act: Copy the populated world.
-    var copy = LilWorldCopy.Copy(source);
+    var copy = WorldCopy.Copy(source);
 
     // Assert: Top-level values are preserved.
     Assert.NotNull(copy);
@@ -176,7 +176,7 @@ public sealed class LilWorldCopyTests
     var source = PopulatedWorld();
 
     // Act: Copy the populated world.
-    var copy = LilWorldCopy.Copy(source);
+    var copy = WorldCopy.Copy(source);
     Assert.NotNull(copy);
 
     // Assert: Nodes, edges and their nested lists are fresh instances, not shared references.
@@ -204,7 +204,7 @@ public sealed class LilWorldCopyTests
     var source = PopulatedWorld();
 
     // Act: Copy the populated world.
-    var copy = LilWorldCopy.Copy(source);
+    var copy = WorldCopy.Copy(source);
 
     // Assert: Every public member is equal (found by reflection, so new fields are covered),
     // and no list, dictionary or mutable object is shared with the source.
@@ -219,7 +219,7 @@ public sealed class LilWorldCopyTests
     var source = PopulatedWorld();
 
     // Act: Mutate every mutable surface of the copy.
-    var copy = LilWorldCopy.Copy(source);
+    var copy = WorldCopy.Copy(source);
     Assert.NotNull(copy);
 
     foreach (var node in copy.Graph.Nodes)
@@ -254,7 +254,7 @@ public sealed class LilWorldCopyTests
     var source = PopulatedWorld();
 
     // Act: Copy, then replace the copy's reach list and add an extra entry.
-    var copy = LilWorldCopy.Copy(source);
+    var copy = WorldCopy.Copy(source);
     Assert.NotNull(copy);
     var copyNode = copy.Graph.Nodes[0];
     var startPoiId = Assert.Single(copyNode.Reach.Keys);
@@ -279,7 +279,7 @@ public sealed class LilWorldCopyTests
     var source = PopulatedWorld();
 
     // Act: Copy, then change the copy's open reach list.
-    var copy = LilWorldCopy.Copy(source);
+    var copy = WorldCopy.Copy(source);
     Assert.NotNull(copy);
     copy.Graph.Nodes[1].OpenReach.Add(Guid.NewGuid());
 

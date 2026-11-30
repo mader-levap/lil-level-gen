@@ -429,7 +429,7 @@ public sealed class LevelGraphReachTests
     {
       // Arrange: A node instance taken from a deep copy of the graph.
       var graph = CreateEitherKeyGraph();
-      var copy = LilWorldCopy.Copy(new LilWorld { Graph = graph })!;
+      var copy = WorldCopy.Copy(new LilWorld { Graph = graph })!;
       var copiedNode = copy.Graph.Nodes.Single(node => node.Id == Id(3));
 
       // Act: Query the original graph with the copied node.

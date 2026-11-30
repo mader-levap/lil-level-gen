@@ -27,4 +27,21 @@ public readonly record struct LilPoint(int X, int Y, int Z)
       _ => throw new ArgumentOutOfRangeException(nameof(dimension), dimension, "Unknown EnDimension value."),
     };
   }
+
+  /// <summary>
+  /// Get the coordinate along the given dimension.
+  /// </summary>
+  /// <param name="dimension">The dimension (axis) to read.</param>
+  /// <returns><see cref="X"/>, <see cref="Y"/> or <see cref="Z"/>.</returns>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="dimension"/> is not a defined <see cref="EnDimension"/> value.</exception>
+  public int Get(EnDimension dimension)
+  {
+    return dimension switch
+    {
+      EnDimension.X => X,
+      EnDimension.Y => Y,
+      EnDimension.Z => Z,
+      _ => throw new ArgumentOutOfRangeException(nameof(dimension), dimension, "Unknown EnDimension value."),
+    };
+  }
 }

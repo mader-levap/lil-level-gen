@@ -201,7 +201,7 @@ internal sealed class LevelGenerator
   /// the pause flag is rewritten and cleared together with the publish, so a request accepted
   /// by <see cref="TryRequestPause"/> always belongs to the run that publishes next, and no
   /// stale pause leaks into a later run. Paused, finished and validation-failed results carry
-  /// a frozen deep copy of this generator's world into the store (see <see cref="LilWorldCopy"/>),
+  /// a frozen deep copy of this generator's world into the store (see <see cref="WorldCopy"/>),
   /// so the live instance is never handed out and <c>World</c> reads status and world as one
   /// unit; every other result hides the world by pairing with <see langword="null"/>.
   /// <para>A finished run reports a completion of exactly 1.0; every other result keeps the
@@ -224,7 +224,7 @@ internal sealed class LevelGenerator
       _pauseRequested = false;
       if (result == EnGenResult.Finished) _completion = 1.0f;
       var world = result is EnGenResult.Paused or EnGenResult.Finished or EnGenResult.ValidationError
-        ? LilWorldCopy.Copy(_world)
+        ? WorldCopy.Copy(_world)
         : null;
       GenerationStatus status = new()
       {
