@@ -21,7 +21,7 @@ Reference record of design discussions about map generation. Decisions here feed
 
 ### D2. Things that don't fit the grid
 
-- **Openings** (doors, windows, arches, holes, vents) are separate objects: a rectangle of faces on one plane plus a kind, e.g. 1x2 door, 3x2 arch. Not per-face flags. A door is also a gameplay object that can carry a graph condition.
+- **Openings** (doors, windows, arches, holes, vents) are separate objects: a rectangle of faces on one plane plus a kind, e.g. 1x2 door, 3x2 arch. Not per-face flags. A door is also a gameplay object that can carry a graph condition. Each kind has fixed behaviour: windows pass sight but not movement; doorways, arches, holes, hatches and vents pass both. All faces of one opening share one boundary type.
 - **Stairs and ramps** are **features** covering a box of cells with a direction. A real storey (3 m rise) needs ~5 m run, so rise per cell is fractional; cells inside are marked as occupied by the feature, and the walkable surface height can be derived for validation and navmesh hints.
 - **Furniture, props, entities** are not grid-snapped: world-space `Vector3` position plus **full rotation** (furniture on ceilings needs it), with an anchor cell for ownership and an optional mount naming the face of that cell it hangs on (wall, floor, ceiling). Mounted entities need a boundary or solid behind the face; positions may lie on the cell's max plane.
 - **Openings work in any orientation:** trapdoors and holes are openings in a floor/ceiling slab (`Hatch`, `Hole`). The clear area is an inset in metres from the rectangle's edges, not wall-only sill/height.
@@ -114,7 +114,7 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
    - a chokepoint edge has exactly one passage, its openings in series;
    - a one-way passage runs from the edge's `From` node to its `To` node;
    - an edge with conditions is realised only by openings carrying the locks; an `Open` passage (no boundary) can't hold a lock;
-   - movement and sight across a face come from its boundary type's flags plus openings.
+   - movement and sight across a face come from its boundary type's flags plus openings that pass them (a window passes sight only).
 4. **04: builder framework.** `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion with valid output after each step.
 5. **05: first real theme.** Home / apartment block, no degeneration.
 6. **06: theme catalog and realization.** `Thm*` data and the pass turning geometry into asset keys.

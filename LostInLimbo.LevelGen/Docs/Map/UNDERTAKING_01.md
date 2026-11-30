@@ -184,6 +184,7 @@ Keeping bounds tight needs write-side bookkeeping, and an ownership write must u
   - `SetOwner(spaceId, cell, areaId)`: the single ownership write; updates the bounds of the old and new leaf, their same-space ancestors and the space;
   - geometry writes (`SetCell`, `SetFace`, box fills): update space bounds when a cell starts or stops being in use;
   - stamping an opening into faces, filling child areas by the default rule, and the removal methods (see Removal);
+  - adding an opening: `AddOpening` throws `InvalidOperationException` when the rect's faces mix boundary types or its axis doesn't fit the kind (see the opening kind table);
   - adding a feature: `AddFeature` requires every cell of the box to be `Empty` (carve first; it never stamps over a solid or another feature), sets the cells and clears every face inside the box, and throws `InvalidOperationException` when an opening has faces inside the box (an opening is never cut silently);
   - the per-layer bounds counts (see Bounds tracking). It writes the stored `Bounds` fields, so they always match the counts;
   - the portal index (see Portals), kept current as portals are added or removed.
@@ -269,7 +270,7 @@ These are semantic (geometry layer, D6), not mesh names. Theme data will later m
 
 **What a boundary is vs how it behaves.** `Kind` names the family (mesh family for realization, colour in the editor). Behaviour is in `Flags` (`[Flags]` enum, `: byte`), and **rules read flags, never kinds**, so a new kind needs no rule change:
 
-- `BlocksMovement`: players and monsters can't cross the face unless an opening cuts it. On a horizontal face it means the face is a floor you can stand on (no separate "walkable" flag, which would only allow contradictions).
+- `BlocksMovement`: players and monsters can't cross the face unless an opening that passes movement cuts it. On a horizontal face it means the face is a floor you can stand on (no separate "walkable" flag, which would only allow contradictions).
 - `BlocksSight`: opaque. Decides which surfaces are visible, line of sight, light and occlusion.
 - `Mountable`: entities, ladders and ropes can hang on it.
 
@@ -287,7 +288,7 @@ These are semantic (geometry layer, D6), not mesh names. Theme data will later m
 
 - **Orientation:** `Slab` only on Z faces; `Wall` and `Railing` only on X/Y faces.
 - **Railing in practice:** a ~1 m railing is the boundary on the face of a storey's bottom cell row; the faces above it stay open. Heights come from the 1 m grid, so no height field is needed; half-walls work the same way.
-- **Movement and sight across a face** (used by UNDERTAKING_03 and consumers): a face blocks movement iff its type has `BlocksMovement` and no opening cuts it; it blocks sight iff its type has `BlocksSight` and no opening cuts it. A horizontal face that doesn't block movement can be dropped through.
+- **Movement and sight across a face** (used by UNDERTAKING_03 and consumers): a face blocks movement iff its type has `BlocksMovement` and no opening that passes movement cuts it; it blocks sight iff its type has `BlocksSight` and no opening that passes sight cuts it (see the opening kind table: a window passes sight, not movement). A horizontal face that doesn't block movement can be dropped through.
 
 ### Openings
 
@@ -299,7 +300,7 @@ LilOpening
   Removed: bool               // tombstone; see Removal
   SpaceId: int
   Rect:    LilFaceRect        // e.g. 1×2 door, 3×2 arch, 1×1 trapdoor in a slab
-  Kind:    EnOpeningKind      // Doorway, Window, Arch, Hole, Vent, Hatch
+  Kind:    EnOpeningKind      // Doorway, Window, Arch, Hole, Vent, Hatch; what passes and allowed faces: see the kind table
   Inset:   LilInset           // clear area inside Rect; see below
   PassageId: int              // 0 = not linked yet
   Locks:   List<LilCondition> // conditions required (the graph's record); empty = open; sorted by Type, then RequiresPoi
@@ -318,6 +319,19 @@ LilOpening
 
 - Every face of `Rect` has `Opening == Id`. The face keeps its boundary type, so the mesh layer knows it is a doorway in a wall or a hatch in a slab.
 - Openings cut only boundaries that block movement (`BlocksMovement`): a gate in a railing or a glass door in a glass wall is fine, an opening in a curtain means nothing. An opening is a see-through hole; closeable occlusion comes with door leaves (a non-goal here).
+- **What each kind lets through** is fixed per kind:
+
+  | Kind | Movement | Sight | Faces |
+  |---|---|---|---|
+  | `Doorway` | ✓ | ✓ | vertical (X/Y) |
+  | `Arch` | ✓ | ✓ | vertical (X/Y) |
+  | `Window` | – | ✓ | any (on a slab: a skylight, `Inset` on all four edges) |
+  | `Hole` | ✓ | ✓ | any (broken wall, hole in a floor) |
+  | `Hatch` | ✓ | ✓ | horizontal (Z: trapdoor, attic hatch) |
+  | `Vent` | ✓ (crawling) | ✓ (grate) | any (wall or floor vent) |
+
+  Opening kinds are a closed set in the library, so a table derived from the kind (a small public helper such as `OpeningPasses(kind)`) is enough; per-opening flags like those of boundary types (which themes define) aren't needed. New behaviour comes with new kinds (a climbable window, a decorative grille you can't crawl through). The table gives what the hole allows; door leaves (open/closed) will later make doorways and hatches closeable.
+- **One boundary type per opening:** every face of an opening's rect has the same boundary type. Realization builds one frame per opening, so "a doorway in what?" needs one answer. Finishes may differ per face (the wall around and inside the inset keeps its own surfaces).
 - `Inset` examples: window sill and lintel are `MinV` and `MaxV`; door jambs are `MinU` and `MaxU` (0.1 each gives a 0.8 m door in a 1 m rectangle); a trapdoor frame uses all four.
 - An opening only lets the player *through* a boundary. Climbing between levels needs a feature as well (ladder, rope); a floor opening without one can only be dropped through (see passages).
 
@@ -569,6 +583,8 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03). 
 - Every cell in a feature's `Box` has `Fill == Feature` and `Feature == Id` (with the rule above: no cell outside the box references it).
 - A face between two cells of the same feature is fully empty (boundary 0, finishes 0, no opening).
 - Every face of an opening's rect references that opening and has a boundary type with `BlocksMovement`; no other face references it.
+- Every face of an opening's rect has the same boundary type.
+- The opening kind fits its rect's axis: `Doorway` and `Arch` on X/Y faces, `Hatch` on Z faces, the other kinds on any.
 - A face between two solid cells is fully empty (boundary 0, finishes 0, no opening).
 - A face between a solid and a non-solid cell has finish 0 on the solid side, no opening, and either no boundary or one with `BlocksSight`.
 - A face with boundary 0 between two non-solid cells has both finishes 0.
@@ -624,7 +640,7 @@ Validator runs from `MapValidator` behind `CnfValidMapOpt`.
 
    Editor, ownership and bounds tests: claiming a cell grows the bounds of the leaf, every same-space ancestor and the space; losing one shrinks them (to `null` for an area that loses its last cell); moving a cell between siblings updates both leaves and leaves the common parent unchanged; ancestors in another space are skipped; space bounds ignore face-only writes and writes that leave a cell's in-use state unchanged (e.g. one owner replaced by another), and become `null` when the last cell is cleared; bounds after a seeded random sequence of writes equal the tight boxes computed from the grids; an editor constructed on a copy, or on the map mid-sequence, continues exactly like the original editor (same bounds, ids and strings after the same further writes: pause/resume), and writes through it leave the source map untouched. Default fill: child overrides parent, higher `Priority` wins, ties go to the lower `Id`, cells no child takes become owner 0.
 
-   Public-API tests: every method rejects unknown or removed ids, coordinates beyond `MaxCoordinate` and out-of-range table indices with the documented exception, and a rejected call leaves the map unchanged (`DeepAssert.Equal` with a copy taken before); `AddArea` assigns `Count + 1`, appends to the parent's `ChildIds`, sets `Depth` and derives the seed from the parent seed and child index (roots from the world seed and root index); `TryGetStringId` sees strings interned through the same editor; the portal index finds both ends of a portal (and `GetPortalIndex` returns the same entries), and forgets a removed portal; adding a portal on faces that block movement without a matching opening throws; a point at the centre of `From.Rect` maps to the centre of `To.Rect` for every `Turn`, and the transform maps `From`'s V axis as specified; `AddFeature` over a non-empty cell throws and changes nothing; `AddFeature` clears the faces inside its box (a staircase box across a slab plane leaves no slab inside); `AddFeature` over part of an opening throws; `RemoveFeature` leaves empty cells and empty inner faces; `SetCell` with a non-canonical cell (e.g. `Empty` with a `Material`) throws and changes nothing; a boundary type added with flags reads back the same flags.
+   Public-API tests: every method rejects unknown or removed ids, coordinates beyond `MaxCoordinate` and out-of-range table indices with the documented exception, and a rejected call leaves the map unchanged (`DeepAssert.Equal` with a copy taken before); `AddArea` assigns `Count + 1`, appends to the parent's `ChildIds`, sets `Depth` and derives the seed from the parent seed and child index (roots from the world seed and root index); `TryGetStringId` sees strings interned through the same editor; the portal index finds both ends of a portal (and `GetPortalIndex` returns the same entries), and forgets a removed portal; adding a portal on faces that block movement without a matching opening throws; a point at the centre of `From.Rect` maps to the centre of `To.Rect` for every `Turn`, and the transform maps `From`'s V axis as specified; `AddFeature` over a non-empty cell throws and changes nothing; `AddFeature` clears the faces inside its box (a staircase box across a slab plane leaves no slab inside); `AddFeature` over part of an opening throws; `RemoveFeature` leaves empty cells and empty inner faces; `AddOpening` across two boundary types throws; a `Doorway` on a slab or a `Hatch` on a wall throws; a `Window` on a slab is accepted; a window face blocks movement but not sight, a doorway face blocks neither; `SetCell` with a non-canonical cell (e.g. `Empty` with a `Material`) throws and changes nothing; a boundary type added with flags reads back the same flags.
 
    Removal tests: each helper clears every reference to its object and sets `Removed`; `RemoveArea` removes the whole subtree, turns its cells into owner 0 and shrinks the bounds of the remaining ancestors and the space (removed areas get `Bounds == null`); `RemoveArea` throws while a live entity or passage refers to the subtree, and changes nothing then; `RemoveSpace` throws while its grids hold data; removed children stay in `ChildIds`, so siblings' seeds are unchanged and children added after a re-expansion get indices after the tombstones; the next id after removals is still `Count + 1`; live enumeration skips removed objects in id order.
 
@@ -657,6 +673,7 @@ None at the moment.
 - **Locks on openings:** each opening keeps its own copy of the conditions (`LilCondition`) it requires.
 - **Passage kinds and direction:** doors, vents and portals may be one-way; open ground, stairs and climbs are bidirectional; drops are one-way by gravity. Realized passages are realised by the elements their kind names.
 - **One-way openings:** `LilOpening.PassableFrom` (the opening's own copy of direction) says which side can open or pass it.
+- **Opening kinds:** fixed movement/sight behaviour per kind (windows pass sight only); one boundary type per opening; kind fits orientation.
 - **Faces inside features:** always empty, so a stairwell needs no hole object; railings, walls and openings (hatch with lid, lock, secret) only on the box's boundary faces.
 - **Edge properties:** `Secret` is copied to the passage (contract) and its openings (what the game reads); `Chokepoint` (exactly one passage, openings in series) and one-way orientation (`AreaA` holds `From`) are UNDERTAKING_03 rules, with no map field.
 - **Space and area bounds:** nullable and always tight (grow and shrink with every write), kept by per-layer counts in `LevelMapEditor` (never stored in the map); cover cells in use, not face-only chunks.
@@ -719,3 +736,4 @@ None at the moment.
 - 2026-11-30: Passage direction per kind (table), one-way openings (`PassableFrom`), realisation per kind, portals agree with their passage's direction; all structural checks in 01.
 - 2026-11-30: Portals and the grid: acts only from its side, faces open or exactly one opening (which carries locks, secrecy, direction), cells on its side non-solid and owned, no shared face sides, translation centre to centre, portal index in the editor and `GetPortalIndex`.
 - 2026-11-30: Faces inside a feature box are always empty; openings and railings only on its boundary faces (ladder hatch on the column's top face); `AddFeature` requires empty cells, clears inner faces, never cuts an opening.
+- 2026-11-30: Opening kinds: fixed movement/sight behaviour and allowed faces per kind (windows pass sight, not movement); movement/sight rule counts only openings that pass; one boundary type per opening; `AddOpening` and validation check both.
