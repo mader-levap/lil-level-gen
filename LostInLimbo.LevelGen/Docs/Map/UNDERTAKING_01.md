@@ -189,7 +189,7 @@ Keeping bounds tight needs write-side bookkeeping, and an ownership write must u
   - the per-layer bounds counts (see Bounds tracking). It writes the stored `Bounds` fields, so they always match the counts;
   - the portal index (see Portals), kept current as portals are added or removed;
   - key → index dictionaries for `BoundaryTypes` and `Finishes` (rebuilt on construction, like the interner), behind the deduplicating `Add*` and `TryGetBoundaryType`/`TryGetFinish`.
-- Construction takes the map and the world seed (`CnfGeneral.Seed`, needed for root area seeds) and rebuilds all bookkeeping from the map: the interner from `Strings`, the counts from the owner and geometry grids. Cost O(cells in use), once per construction, not per step or publish. An editor rebuilt from the same map has the same ids, strings and counts, so pause/resume stays deterministic.
+- Construction takes the map and the world seed (`CnfGeneral.Seed`, needed for root area seeds) and rebuilds all bookkeeping from the map: the interner from `Strings`, the counts from the owner and geometry grids. It throws `ArgumentException` when a reference it indexes with is out of range (see Loading untrusted data). Cost O(cells in use), once per construction, not per step or publish. An editor rebuilt from the same map has the same ids, strings and counts, so pause/resume stays deterministic.
 - Counts are arrays indexed by id (tombstones keep ids dense) of a small internal `LayerCounts` helper: per-axis layer counts plus the tight box they imply; add, remove, current box.
 - The counts never enter `LilMap`, so `LilWorldCopy` is a plain deep copy, `DeepAssert` needs no special case for them, and loading needs no rebuild.
 - **Public-API rules:**
@@ -198,6 +198,19 @@ Keeping bounds tight needs write-side bookkeeping, and an ownership write must u
   - Not thread-safe; one editor per map at a time. Changing the map behind its back (object lists by hand, a second editor) makes it stale: construct a new one. Hand edits get no bookkeeping, and the validator reports what breaks.
   - Edits apply to the map the editor wraps; for a session's world that is a consumer's private copy (`LevelGenSession.World`), so they never reach the generator. Saving goes through `LevelGenWorldSerializer`.
 - Read-only helpers stay outside it: `GetStringIds`, `GetPortalIndex` and `ResolveTheme` are public statics in `Api/`, for consumers that only read.
+
+### Loading untrusted data
+
+Saved worlds may be corrupt or hostile. Loading does not validate (failed maps are kept for debugging), so safety comes in three levels, each with its own guarantee:
+
+1. **Reader: memory safety and shape.** Every failure is `InvalidDataException`, never another exception type or an out-of-memory error.
+   - **Bytes bound every allocation:** before reading N elements, the reader checks N × (minimum element size) ≤ the section bytes left (`BoundedReadStream.Remaining`). Chunks are stored raw, so a chunk's 48 KB of arrays is backed by its bytes; if chunk compression is added later, the rule becomes a cap on the expansion ratio.
+   - **Strings** go through a helper that checks the length prefix against the remaining bytes before allocating.
+   - **Ids are not stored:** the reader assigns `Id = index + 1` to objects and `Id = index` to table entries, so dense ids hold by construction.
+   - **Chunks are canonical:** keys within ±`MaxCoordinate`, strictly ascending in (Z, Y, X) order (no duplicates), no all-default chunk.
+   - Table counts ≤ 65 536; enum and flag bytes defined (as for the graph already).
+2. **`LevelMapEditor` construction: the references it indexes with.** While rebuilding its bookkeeping it checks that owner ids, cell `Feature` and face `Opening` ids, table indices, `ParentId` and `ChildIds` are in range, and throws `ArgumentException` naming the first bad reference (and pointing to the validator). A broken map can be loaded and viewed through public reads; editing needs these references sound.
+3. **Validator:** everything else (see Validation).
 
 ### Cell and face
 
@@ -672,7 +685,7 @@ Validator runs from `MapValidator` behind `CnfValidMapOpt`.
    Removal tests: each helper clears every reference to its object and sets `Removed`; `RemoveOpening` deletes the pieces sourced from it and keeps the others; `RemoveArea` removes the whole subtree, turns its cells into owner 0 and shrinks the bounds of the remaining ancestors and the space (removed areas get `Bounds == null`); `RemoveArea` throws while a live entity or passage refers to the subtree, and changes nothing then; `RemoveSpace` throws while its grids hold data; removed children stay in `ChildIds`, so siblings' seeds are unchanged and children added after a re-expansion get indices after the tombstones; the next id after removals is still `Count + 1`; live enumeration skips removed objects in id order.
 
    `ResolveTheme` tests: only `Zone` set keeps the parent's theme and subtheme; `Subtheme` set keeps the theme and drops the parent's zone; `Theme` set drops subtheme and zone; values inherit across several levels; an area with no theme-setting ancestor resolves to nothing; `Builder`, `Tags`, `Role`, `Priority` and `Seed` are not inherited (no helper reads them from ancestors).
-5. **Serialization.** Map section in the world binary format; update the pinned-bytes test. `WorldBinaryFormat.FormatVersion` stays unchanged (no compatibility with old saves until Early Access). Tests: round trip of the fully populated fixture, an empty map and multiple chunks, compared with `DeepAssert.Equal`; re-serializing a loaded map gives identical bytes (`write(load(write(map))) == write(map)`); all-default chunks are skipped, so the same content written through different histories gives identical bytes; an editor constructed on a loaded map keeps its bounds tight on later writes. Replace the hand-written `AssertSameWorld` in `LevelGenWorldSerializerTests` with `DeepAssert.Equal`, so the whole world (graph included) has one comparer.
+5. **Serialization.** Map section in the world binary format; update the pinned-bytes test. `WorldBinaryFormat.FormatVersion` stays unchanged (no compatibility with old saves until Early Access). Tests: round trip of the fully populated fixture, an empty map and multiple chunks, compared with `DeepAssert.Equal`; re-serializing a loaded map gives identical bytes (`write(load(write(map))) == write(map)`); all-default chunks are skipped, so the same content written through different histories gives identical bytes; an editor constructed on a loaded map keeps its bounds tight on later writes. Hardening tests (see Loading untrusted data): the fixture's bytes cut at every offset throw `InvalidDataException` and nothing else; deterministic seeded byte flips throw `InvalidDataException` or load, never another exception or out-of-memory, and an editor built on a loaded result either works or throws `ArgumentException`; a hand-made section with count `int.MaxValue` is rejected before allocating; unsorted, duplicate or out-of-limit chunk keys and all-default chunks are rejected. Replace the hand-written `AssertSameWorld` in `LevelGenWorldSerializerTests` with `DeepAssert.Equal`, so the whole world (graph included) has one comparer.
 6. **Validation.** Structural checks above in `MapValidator`. Tests: one per check, hand-made broken maps; plus valid edge cases that must pass, e.g. a planned storey leaf whose contract names {A, B}.
 7. **Docs.** Rewrite the Map section of `GENERATOR.md` to match; write the `MAP.md` overview (the file is empty so far).
 
@@ -701,6 +714,7 @@ None at the moment.
 - **Passage kinds and direction:** doors, vents and portals may be one-way; open ground, stairs and climbs are bidirectional; drops are one-way by gravity. Realized passages are realised by the elements their kind names.
 - **One-way openings:** `LilOpening.PassableFrom` (the opening's own copy of direction) says which side can open or pass it.
 - **Entity area:** derived from the anchor cell's owner (no `AreaId`); anchor never solid; `Kind == Poi` ⇔ `PoiId`, one entity per POI; mounted entities' `Position` lies on the face plane.
+- **Loading untrusted data:** the reader bounds every allocation by the bytes present, checks string lengths, assigns ids and requires canonical chunks; the editor checks the references it indexes with on construction; the validator does the rest.
 - **Tables:** `Key` identifies an entry (unique, non-zero except entry 0); `Add*` deduplicates identical entries and throws on a conflicting one; at most 65 536 entries per table.
 - **Pieces:** source shape follows `Kind`; removing an object deletes the pieces sourced from it; stale pieces after geometry edits are UNDERTAKING_06.
 - **Opening kinds:** fixed movement/sight behaviour per kind (windows pass sight only); one boundary type per opening; kind fits orientation.
@@ -770,3 +784,4 @@ None at the moment.
 - 2026-11-30: Entities: `AreaId` dropped (area = anchor cell's owner), anchor not solid, `Key` set, POI link (`Kind == Poi` ⇔ `PoiId`, unique), mounted `Position` on the face plane; `RemoveArea` checks anchors.
 - 2026-11-30: Pieces: source shape follows `Kind`, field rules (`AssetKey`, `Variant`, `Scale`), removal deletes pieces sourced from the object, staleness after geometry edits left to UNDERTAKING_06.
 - 2026-11-30: Tables: keys unique and non-zero (entry 0 excepted), deduplicating `AddBoundaryType`/`AddFinish` with conflict check, `TryGet*` by key, at most 65 536 entries.
+- 2026-11-30: Loading untrusted data: reader bounds allocations by bytes present, checks string lengths, assigns ids (not stored), requires canonical chunks; editor construction checks index references (`ArgumentException`); hardening tests in phase 5.
