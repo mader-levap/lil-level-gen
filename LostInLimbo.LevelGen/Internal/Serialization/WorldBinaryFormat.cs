@@ -15,8 +15,10 @@ namespace LostInLimbo.LevelGen.Internal.Serialization;
 /// <item>End marker: <see cref="EnSection.End"/> (<c>byte</c>).</item>
 /// </list>
 /// <para>
-/// Any change to the layout or to a payload requires bumping <see cref="FormatVersion"/>; readers
-/// accept only their own version.
+/// Versioning rule (the one place it is stated; other comments refer here): readers accept only
+/// their own version. Until Early Access there is no saved-data compatibility, so
+/// <see cref="FormatVersion"/> stays at 1 and a change to the layout or to a payload only updates
+/// the pinned-bytes test. From Early Access on, every such change bumps <see cref="FormatVersion"/>.
 /// </para>
 /// </remarks>
 internal static class WorldBinaryFormat

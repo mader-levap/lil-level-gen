@@ -6,7 +6,7 @@ namespace LostInLimbo.LevelGen.Tests.Data.Result;
 /// <summary>
 /// Pins the numeric values of the result enums. The binary world format stores them as bytes,
 /// so a changed value would silently corrupt saved worlds; changing one requires a deliberate
-/// test update and a format version bump.
+/// test update (versioning rule: see <c>WorldBinaryFormat</c>).
 /// </summary>
 public sealed class ResultEnumValuesTests
 {

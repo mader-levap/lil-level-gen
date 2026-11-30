@@ -6,7 +6,9 @@ namespace LostInLimbo.LevelGen.Data.Result.Graph;
 /// <remarks>
 /// Currently only solution-based conditions exist (door that requires a key). More kinds
 /// (e.g. item, state flag) can be added later without changing the edge shape.
-/// <para>Values are explicit because saved worlds store them (see <see cref="Api.Serializers.LevelGenWorldSerializer"/>): never change or reuse a value; add new members with new values.</para>
+/// <para>Values are explicit because saved worlds store them (see <see cref="Api.Serializers.LevelGenWorldSerializer"/>).
+/// Until Early Access they may change freely (no saved-data compatibility yet);
+/// from Early Access on never change or reuse a value, add new members with new values.</para>
 /// </remarks>
 public enum EnConditionType : byte
 {

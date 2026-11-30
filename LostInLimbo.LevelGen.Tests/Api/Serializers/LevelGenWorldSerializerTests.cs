@@ -282,12 +282,12 @@ public sealed class LevelGenWorldSerializerTests
       // Act: Save the hand-built world.
       var hex = Convert.ToHexString(Save(CreateTinyWorld()));
 
-      // Assert: The bytes match the pinned format version 2, so the format cannot change
-      // without a deliberate test update (and a format version bump).
+      // Assert: The bytes match the pinned format, so the format cannot change without a
+      // deliberate test update (versioning rule: see WorldBinaryFormat).
       Assert.Equal(PinnedTinyWorldHex, hex);
     }
 
-    /// <summary>Pinned bytes of <see cref="CreateTinyWorld"/> in format version 2.</summary>
+    /// <summary>Pinned bytes of <see cref="CreateTinyWorld"/> in the current format (version 1).</summary>
     private const string PinnedTinyWorldHex =
       "4C494C570100010100000001020800000003000000000000000303010000020000000000000000000000000000000000" +
       "000A02000000FFFFFFFF0001026731010000000000000000000000000000000000000100000100000000000000000000" +

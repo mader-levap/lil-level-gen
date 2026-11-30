@@ -40,8 +40,8 @@ internal static class WorldBinaryWriter
     WriteSection(writer, EnSection.World, payload => WriteEnum(payload, world.Phase, "Phase"));
     WriteSection(writer, EnSection.Stats, payload => payload.Write(stats.Steps));
     WriteSection(writer, EnSection.Graph, payload => WriteGraph(payload, graph));
-    // LilMap is a placeholder without data: empty payload until the map model exists (with a
-    // format version bump).
+    // LilMap is a placeholder without data: empty payload until the map model exists (see the
+    // versioning rule in WorldBinaryFormat).
     WriteSection(writer, EnSection.Map, _ => { });
     writer.Write((byte)EnSection.End);
   }

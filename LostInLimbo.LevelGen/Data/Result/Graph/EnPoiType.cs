@@ -6,7 +6,9 @@ namespace LostInLimbo.LevelGen.Data.Result.Graph;
 /// <remarks>
 /// A POI marks what a place is for in the level design. Example of a <see cref="Solution"/>:
 /// a key/button/lever used to open a door.
-/// <para>Values are explicit because saved worlds store them (see <see cref="Api.Serializers.LevelGenWorldSerializer"/>): never change or reuse a value; add new members with new values.</para>
+/// <para>Values are explicit because saved worlds store them (see <see cref="Api.Serializers.LevelGenWorldSerializer"/>).
+/// Until Early Access they may change freely (no saved-data compatibility yet);
+/// from Early Access on never change or reuse a value, add new members with new values.</para>
 /// </remarks>
 public enum EnPoiType : byte
 {

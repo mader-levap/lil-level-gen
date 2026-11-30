@@ -53,7 +53,7 @@ Design background and decisions: `MAP-NOTES.md` (referenced below as D1..D9).
 - **Face sides:** side A faces the minus direction (cell `cell - 1`), side B faces the plus direction (`cell` itself).
 - **Identifiers:** map objects use `int` ids, assigned by the generator in creation order starting at 1, with 0 meaning "none" (deterministic, compact, cheap to store in the grid; see Map root). Ids are never reused: a removed object stays in its list as a tombstone (see Removal). Graph references use the existing `Guid`s.
 - **Strings are interned:** map objects never hold a `string` directly. Every key, tag, theme or builder name is an `int` index into `LilMap.Strings`. Index 0 is the empty string (= "none").
-- **Rotations:** `System.Numerics.Quaternion` everywhere (exact, engine-neutral).
+- **Rotations:** `System.Numerics.Quaternion` everywhere (engine-neutral, no gimbal lock; unit length within a named tolerance).
 - **Enums:** every enum is declared `: byte`, new map enums and existing library enums alike. It keeps grid structs small; the binary format already writes enums as one byte, so it doesn't change.
 - **Collections:** lists ordered by id; nothing depends on dictionary or hash-set order.
 
@@ -541,7 +541,7 @@ Validator runs from `MapValidator` behind `CnfValidMapOpt`.
    `ResolveTheme` tests: only `Zone` set keeps the parent's theme and subtheme; `Subtheme` set keeps the theme and drops the parent's zone; `Theme` set drops subtheme and zone; values inherit across several levels; an area with no theme-setting ancestor resolves to nothing; `Builder`, `Tags`, `Role`, `Priority` and `Seed` are not inherited (no helper reads them from ancestors).
 5. **Serialization.** Map section in the world binary format; update the pinned-bytes test. `WorldBinaryFormat.FormatVersion` stays unchanged (no compatibility with old saves until Early Access). Tests: round trip of the fully populated fixture, an empty map and multiple chunks, compared with `DeepAssert.Equal`; re-serializing a loaded map gives identical bytes (`write(load(write(map))) == write(map)`); all-default chunks are skipped, so the same content written through different histories gives identical bytes; an editor constructed on a loaded map keeps its bounds tight on later writes. Replace the hand-written `AssertSameWorld` in `LevelGenWorldSerializerTests` with `DeepAssert.Equal`, so the whole world (graph included) has one comparer.
 6. **Validation.** Structural checks above in `MapValidator`. Tests: one per check, hand-made broken maps; plus valid edge cases that must pass, e.g. a planned storey leaf whose contract names {A, B}.
-7. **Docs.** Rewrite the Map section of `GENERATOR.md` to match; write the `MAP.md` overview (the file is empty so far). Align `GENERATOR.md`'s "every saved-data change bumps `FormatVersion`" rule with the decision to keep the version until Early Access.
+7. **Docs.** Rewrite the Map section of `GENERATOR.md` to match; write the `MAP.md` overview (the file is empty so far).
 
 ## Done when
 

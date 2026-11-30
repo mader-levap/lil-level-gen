@@ -3,7 +3,9 @@ namespace LostInLimbo.LevelGen.Data.Result.Stats;
 /// <summary>
 /// Current phase of a generation run.
 /// </summary>
-/// <remarks>Values are explicit because saved worlds store them (see <see cref="Api.Serializers.LevelGenWorldSerializer"/>): never change or reuse a value; add new members with new values.</remarks>
+/// <remarks>Values are explicit because saved worlds store them (see <see cref="Api.Serializers.LevelGenWorldSerializer"/>).
+/// Until Early Access they may change freely (no saved-data compatibility yet);
+/// from Early Access on never change or reuse a value, add new members with new values.</remarks>
 public enum EnPhase : byte
 {
   /// <summary>Currently generating prepass data.
