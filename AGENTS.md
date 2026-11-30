@@ -133,7 +133,7 @@ Before considering work complete:
 
 - Use `CancellationToken` for potentially expensive or cancellable operations.
 - Keep methods small and focused; extract helper methods when a generation pass becomes complex.
-- Declare enums `: byte` (keeps grid structs small; binary format stores enums as one byte).
+- Declare enums stored in map data `: byte` (keeps grid structs small; binary format stores enums as one byte). Other enums may be wider (e.g. `EnIssueCode`).
 
 ### Testing requirements
 

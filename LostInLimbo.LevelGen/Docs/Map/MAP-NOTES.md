@@ -96,7 +96,7 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 
 ## Practical constraints
 
-- **Size:** 300x150x18 is ~810k cells and ~2.4M faces. No object per cell: flat arrays of small structs, `ushort` indices into tables of types and finishes. Table entries are identified by their key (unique per table, at most 65 536 entries); adding an identical entry returns the existing index. All enums are `byte`: cell 8 bytes, face 12, owner 4, so ~48 bytes per cell with its faces (~39 MB for a dense 300x150x18 map; ~47 MB with chunk padding).
+- **Size:** 300x150x18 is ~810k cells and ~2.4M faces. No object per cell: flat arrays of small structs, `ushort` indices into tables of types and finishes. Table entries are identified by their key (unique per table, at most 65 536 entries); adding an identical entry returns the existing index. Enums in map data are `byte`: cell 8 bytes, face 12, owner 4, so ~48 bytes per cell with its faces (~39 MB for a dense 300x150x18 map; ~47 MB with chunk padding).
 - **Chunks** of 16×16×4 (first 16³): maps are wide and low, so flat chunks waste little height (padding ≤ 3 cells, the face-only roof layer stays small) and every per-chunk array stays below the Large Object Heap threshold. In a finite, mostly filled map their main value is growth without knowing the extent, uniform addressing independent of history, and per-chunk bookkeeping later (editor redraws, copy-on-write, parallel work); free empty volume is a bonus. Lookup by dictionary, every enumeration in (Z, Y, X) order; serialization skips all-default chunks so the format is canonical. A single dense box per space and variable-size regions were rejected (no growth without copying; regions need layout management that depends on history).
 - **Step consistency:** `GENERATOR.md` requires valid data after every step. With fractal builders a step is naturally "expand one area", so an unexpanded area must be valid output too (e.g. drawn as a placeholder box). Areas carry a state for this.
 - **Map steps plan, then write:** cancellation is checked only before a step's first write, so it never interrupts a write and the map never needs a reset.
@@ -104,6 +104,15 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 - **Map issues point at cells and faces** (space + box or face rect), not only at objects; one code per check, capped per code, reported in a deterministic order.
 - **Loading is hardened, not validated:** a corrupt file fails with `InvalidDataException` (allocations bounded by the bytes present, ids assigned by position, canonical chunks); `LevelMapEditor` checks the references it indexes with when built on a loaded map; full validation stays separate so broken maps can be kept for debugging.
 - **Coordinates:** cell `(x, y, z)` covers `[x, x+1) × [y, y+1) × [z, z+1)` metres in its space. The floor slab of a cell is its -Z face. Z is up.
+
+## Undecided
+
+- **Editor API for editing existing maps.** UNDERTAKING_01 gives `LevelMapEditor` only what generation needs: creation (`Add*` with all fields), removal, ownership and geometry writes, area state transitions (`FinalizeArea`, `ResetArea`, `AddArea` expanding its parent) and passage links at creation (`passageId`, `MarkPassageRealized`). The editor app will need more, to be designed in a later undertaking:
+  - changing fields of existing objects: area theme, tags, `Priority`, `Role`, `Builder`, `GraphNodeIds`; opening `Locks`, `Secret`, `PassableFrom`, `Inset`, `Kind`; entity transform, `Mount`, `Key`; passage fields;
+  - re-linking: moving openings, features and portals between passages, unlinking without removing, retargeting a passage's areas;
+  - moving or resizing openings, features and portals;
+  - whether map records stay mutable through internal setters only, or become immutable with replace-style updates;
+  - generic setters versus one method per edit, undo support, and change notifications for redraws.
 
 ## Undertakings (proposed order)
 
