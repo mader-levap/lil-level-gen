@@ -114,17 +114,17 @@ Builders re-expand subtrees and morphers remove openings, entities and areas. De
 - Every object in an object list (`LilSpace`, `LilMapArea`, `LilOpening`, `LilFeature`, `LilPassage`, `LilPortal`, `LilEntity`) has `Removed: bool`; `false` (the default) means live. One uniform field, not an `EnAreaState` member, so a removed area still shows the state it reached.
 - A removed object keeps its position, `Id` and other fields (debug history: the editor can show what was there). Its fields are no longer validated beyond the rules listed under Validation.
 - Nothing live refers to a removed object: no cell, face, owner entry or live object. The only exception is the parent's `ChildIds` (see Seed derivation).
-- Not covered: lookup tables (`Strings`, `BoundaryTypes`, `Finishes`) never remove entries; an unused entry is harmless. `Pieces` are output only and never referenced, so they are really deleted from their list.
+- Not covered: lookup tables (`Strings`, `BoundaryTypes`, `Finishes`) never remove entries; an unused entry is harmless. `Pieces` are output only and nothing references them, so they are really deleted from their list; they do reference objects through `Source.Id`, so they are deleted together with the object they come from.
 - No compaction. Lists stay small (thousands of objects at most), and stable ids help the editor and debugging. An explicit compaction pass with id remapping can be added later if tombstones ever bloat a map.
 - **Consumers skip removed objects** when iterating object lists, through a live-enumeration helper rather than hand-written checks. Ids read from the grid or from live objects always name live objects, so lookups by id need no check.
 - **Removal goes through `LevelMapEditor` methods** (see Writing a map) that first clear every live reference to the object, then set `Removed`:
   - `RemoveArea(id)`: removes the whole subtree, deepest first. Its cells become owner 0 through `SetOwner`, so all bounds stay tight and the removed areas' `Bounds` become `null`. Throws `InvalidOperationException` while a live entity is anchored in a cell owned by the subtree (one scan over entities) or a live passage (`AreaA`/`AreaB`) refers to it: callers remove or retarget them first; nothing is deleted silently.
-  - `RemoveOpening(id)`: clears `Opening` on its faces (the boundary stays, so the wall closes up) and drops the id from its passage's `OpeningIds`.
-  - `RemoveFeature(id)`: turns its cells back to `Empty` (the faces inside its box stay empty; a builder rebuilds a slab there if it wants one) and drops the id from its passage's `FeatureIds`.
+  - `RemoveOpening(id)`: clears `Opening` on its faces (the boundary stays, so the wall closes up) and drops the id from its passage's `OpeningIds`; deletes pieces sourced from it.
+  - `RemoveFeature(id)`: turns its cells back to `Empty` (the faces inside its box stay empty; a builder rebuilds a slab there if it wants one), drops the id from its passage's `FeatureIds` and deletes pieces sourced from it.
   - `RemovePortal(id)`: drops the id from its passage's `PortalIds`.
   - `RemovePassage(id)`: clears `PassageId` on its openings.
-  - `RemoveEntity(id)`: nothing refers to entities, so it only sets the flag.
-  - `RemoveSpace(id)`: throws `InvalidOperationException` unless its grids hold only defaults and no live object refers to it.
+  - `RemoveEntity(id)`: deletes pieces sourced from it (nothing else refers to entities) and sets the flag.
+  - `RemoveSpace(id)`: throws `InvalidOperationException` unless its grids hold only defaults and no live object refers to it; deletes the pieces in it.
 
 ### Space and grid
 
@@ -554,13 +554,26 @@ LilPiece
 
 LilPieceSource (readonly record struct)
   Kind:  EnPieceSource        // None, Cells, Faces, Opening, Feature, Entity
-  Box:   LilBox?              // Cells: the cells it covers (e.g. a solid pillar); null otherwise
-  Rect:  LilFaceRect?         // Faces: the faces it covers (e.g. one 3 m wall straight); null otherwise
-  Id:    int                  // Opening, Feature, Entity: object id; 0 otherwise
+  Box:   LilBox?              // set iff Kind == Cells: the cells it covers (e.g. a solid pillar)
+  Rect:  LilFaceRect?         // set iff Kind == Faces: the faces it covers (e.g. one 3 m wall straight)
+  Id:    int                  // non-zero iff Kind is Opening, Feature or Entity: that object's id
 ```
 
 - `None`: not tied to one geometry element (e.g. a transition piece the realization pass adds between themes). The source space is the piece's `SpaceId`.
 - A piece spanning several cells or faces names all of them through `Box` or `Rect`, so editors can highlight its origin and morphers can find pieces to replace.
+- **Source shape follows `Kind`** (like canonical cells, each kind uses only its own field):
+
+  | `Kind` | `Box` | `Rect` | `Id` |
+  |---|---|---|---|
+  | `None` | null | null | 0 |
+  | `Cells` | set | null | 0 |
+  | `Faces` | null | set | 0 |
+  | `Opening`, `Feature`, `Entity` | null | null | a live object of that kind in the piece's `SpaceId` |
+
+  `Box` and `Rect` are coordinates in the piece's space, not references, so they are not checked against the current geometry.
+- **Piece fields:** `AssetKey != 0`, `Variant ≥ 0`, `SpaceId` names a live space, and every `Scale` component is > 0 (zero collapses a mesh, a negative value mirrors it and flips its winding in engines).
+- **Removal:** a piece references its source object through `Source.Id`, so removing an opening, feature or entity deletes the pieces sourced from it (pieces are output, so they are really deleted, not tombstoned).
+- **Staleness is realization's concern:** after a geometry edit, pieces built from those cells or faces may no longer match. 01 guarantees only valid shapes and live references; detecting and regenerating stale pieces (dirty regions or a full re-run) belongs to UNDERTAKING_06.
 
 Asset authoring conventions (D8): 1 m module, pivot at the minimum corner of the cell/face, Z up, +Y forward.
 
@@ -572,7 +585,7 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03). 
 - Every `StrId` is in range of `Strings`; `Strings[0]` is empty and no string appears twice.
 - All cell coordinates, boxes and face rects lie within ±`MaxCoordinate`; entity and piece `Position`s within ±(`MaxCoordinate` + 1).
 - Lookup tables have their "none" entry at index 0 and `Id == index`; object lists have `Id == index + 1`.
-- Every id reference (`SpaceId`, `ParentId`, `ChildIds`, `PassageId`, `OpeningIds`, `FeatureIds`, `PortalIds`, `AreaA`/`AreaB`, cell `Feature`, face `Opening`) is 0 where allowed or names an existing live object. Only a parent's `ChildIds` may name removed children; a removed area's `ParentId` names an existing area, live or removed. Other references held by removed objects are not checked. Checks apply to every list, including those still empty in 01.
+- Every id reference (`SpaceId`, `ParentId`, `ChildIds`, `PassageId`, `OpeningIds`, `FeatureIds`, `PortalIds`, `AreaA`/`AreaB`, cell `Feature`, face `Opening`, piece `SpaceId` and `Source.Id`) is 0 where allowed or names an existing live object. Only a parent's `ChildIds` may name removed children; a removed area's `ParentId` names an existing area, live or removed. Other references held by removed objects are not checked. Checks apply to every list, including those still empty in 01.
 - No cell, face or owner entry references a removed object, and no live object does (except `ChildIds`, above).
 - A removed area has no live descendants (its whole subtree is removed), and its `Bounds` is `null`.
 - A removed space has grids holding only defaults and `Bounds == null`.
@@ -620,6 +633,7 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03). 
 - The entity anchor cell is not solid; `Key != 0`; `Kind == Poi` ⇔ `PoiId != null`; `PoiId`s are unique among live entities.
 - An entity with `Mount != None` has its `Position` on the mounted face's plane (within `PositionEpsilon`).
 - An entity with `Mount != None` has support at the named face of its anchor cell: for `Floor`, a boundary with `BlocksMovement` or a solid cell below; for wall faces and `Ceiling`, a `Mountable` boundary or a solid cell behind.
+- Piece sources match their `Kind` (see the source table); `Source.Id` names a live object of that kind in the piece's space; `AssetKey != 0`, `Variant ≥ 0`, every `Scale` component > 0.
 - All lists sorted by id; no gaps or duplicates (removed objects stay in place, so this holds after removals).
 
 Validator runs from `MapValidator` behind `CnfValidMapOpt`.
@@ -647,7 +661,7 @@ Validator runs from `MapValidator` behind `CnfValidMapOpt`.
 
    Public-API tests: every method rejects unknown or removed ids, coordinates beyond `MaxCoordinate` and out-of-range table indices with the documented exception, and a rejected call leaves the map unchanged (`DeepAssert.Equal` with a copy taken before); `AddArea` assigns `Count + 1`, appends to the parent's `ChildIds`, sets `Depth` and derives the seed from the parent seed and child index (roots from the world seed and root index); `TryGetStringId` sees strings interned through the same editor; the portal index finds both ends of a portal (and `GetPortalIndex` returns the same entries), and forgets a removed portal; adding a portal on faces that block movement without a matching opening throws; a point at the centre of `From.Rect` maps to the centre of `To.Rect` for every `Turn`, and the transform maps `From`'s V axis as specified; `AddFeature` over a non-empty cell throws and changes nothing; `AddFeature` clears the faces inside its box (a staircase box across a slab plane leaves no slab inside); `AddFeature` over part of an opening throws; `RemoveFeature` leaves empty cells and empty inner faces; `AddEntity` with `Kind == Poi` but no `PoiId`, or a `PoiId` on another kind, throws; a wall-mounted entity off its face plane throws; an anchor in a solid cell throws; after `SetOwner` moves an anchor cell to a child area, the entity's area (owner lookup) is the child; `RemoveArea` with an entity anchored inside throws; `AddOpening` across two boundary types throws; a `Doorway` on a slab or a `Hatch` on a wall throws; a `Window` on a slab is accepted; a window face blocks movement but not sight, a doorway face blocks neither; `SetCell` with a non-canonical cell (e.g. `Empty` with a `Material`) throws and changes nothing; a boundary type added with flags reads back the same flags.
 
-   Removal tests: each helper clears every reference to its object and sets `Removed`; `RemoveArea` removes the whole subtree, turns its cells into owner 0 and shrinks the bounds of the remaining ancestors and the space (removed areas get `Bounds == null`); `RemoveArea` throws while a live entity or passage refers to the subtree, and changes nothing then; `RemoveSpace` throws while its grids hold data; removed children stay in `ChildIds`, so siblings' seeds are unchanged and children added after a re-expansion get indices after the tombstones; the next id after removals is still `Count + 1`; live enumeration skips removed objects in id order.
+   Removal tests: each helper clears every reference to its object and sets `Removed`; `RemoveOpening` deletes the pieces sourced from it and keeps the others; `RemoveArea` removes the whole subtree, turns its cells into owner 0 and shrinks the bounds of the remaining ancestors and the space (removed areas get `Bounds == null`); `RemoveArea` throws while a live entity or passage refers to the subtree, and changes nothing then; `RemoveSpace` throws while its grids hold data; removed children stay in `ChildIds`, so siblings' seeds are unchanged and children added after a re-expansion get indices after the tombstones; the next id after removals is still `Count + 1`; live enumeration skips removed objects in id order.
 
    `ResolveTheme` tests: only `Zone` set keeps the parent's theme and subtheme; `Subtheme` set keeps the theme and drops the parent's zone; `Theme` set drops subtheme and zone; values inherit across several levels; an area with no theme-setting ancestor resolves to nothing; `Builder`, `Tags`, `Role`, `Priority` and `Seed` are not inherited (no helper reads them from ancestors).
 5. **Serialization.** Map section in the world binary format; update the pinned-bytes test. `WorldBinaryFormat.FormatVersion` stays unchanged (no compatibility with old saves until Early Access). Tests: round trip of the fully populated fixture, an empty map and multiple chunks, compared with `DeepAssert.Equal`; re-serializing a loaded map gives identical bytes (`write(load(write(map))) == write(map)`); all-default chunks are skipped, so the same content written through different histories gives identical bytes; an editor constructed on a loaded map keeps its bounds tight on later writes. Replace the hand-written `AssertSameWorld` in `LevelGenWorldSerializerTests` with `DeepAssert.Equal`, so the whole world (graph included) has one comparer.
@@ -679,6 +693,7 @@ None at the moment.
 - **Passage kinds and direction:** doors, vents and portals may be one-way; open ground, stairs and climbs are bidirectional; drops are one-way by gravity. Realized passages are realised by the elements their kind names.
 - **One-way openings:** `LilOpening.PassableFrom` (the opening's own copy of direction) says which side can open or pass it.
 - **Entity area:** derived from the anchor cell's owner (no `AreaId`); anchor never solid; `Kind == Poi` ⇔ `PoiId`, one entity per POI; mounted entities' `Position` lies on the face plane.
+- **Pieces:** source shape follows `Kind`; removing an object deletes the pieces sourced from it; stale pieces after geometry edits are UNDERTAKING_06.
 - **Opening kinds:** fixed movement/sight behaviour per kind (windows pass sight only); one boundary type per opening; kind fits orientation.
 - **Faces inside features:** always empty, so a stairwell needs no hole object; railings, walls and openings (hatch with lid, lock, secret) only on the box's boundary faces.
 - **Edge properties:** `Secret` is copied to the passage (contract) and its openings (what the game reads); `Chokepoint` (exactly one passage, openings in series) and one-way orientation (`AreaA` holds `From`) are UNDERTAKING_03 rules, with no map field.
@@ -744,3 +759,4 @@ None at the moment.
 - 2026-11-30: Faces inside a feature box are always empty; openings and railings only on its boundary faces (ladder hatch on the column's top face); `AddFeature` requires empty cells, clears inner faces, never cuts an opening.
 - 2026-11-30: Opening kinds: fixed movement/sight behaviour and allowed faces per kind (windows pass sight, not movement); movement/sight rule counts only openings that pass; one boundary type per opening; `AddOpening` and validation check both.
 - 2026-11-30: Entities: `AreaId` dropped (area = anchor cell's owner), anchor not solid, `Key` set, POI link (`Kind == Poi` ⇔ `PoiId`, unique), mounted `Position` on the face plane; `RemoveArea` checks anchors.
+- 2026-11-30: Pieces: source shape follows `Kind`, field rules (`AssetKey`, `Variant`, `Scale`), removal deletes pieces sourced from the object, staleness after geometry edits left to UNDERTAKING_06.

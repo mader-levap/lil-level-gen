@@ -121,6 +121,7 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 6. **06: theme catalog and realization.** `Thm*` data and the pass turning geometry into asset keys.
    - Final-step check: every playable leaf resolves to a non-zero theme, and every resolved (theme, subtheme, zone) exists in the catalog.
    - The catalog provides default finishes per boundary type and for solid masses (used where a visible finish is 0).
+   - Pieces go stale after geometry edits; realization regenerates them (dirty tracking or a full re-run).
    - Open: a face between two owned areas with different themes needs a rule for whose structure (boundary type) wins and where transition pieces go; shared with the morphers (08+).
 7. **07: features.** Stairs, elevators, multiple storeys.
 8. **08+: morphers and degeneration.** Natural → subtle unnatural → surreal; theme mixing and transition pieces; portals between spaces.
