@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Globalization;
 using System.Reflection;
+using LostInLimbo.LevelGen.Data.Result.Map;
 using Xunit.Sdk;
 
 namespace LostInLimbo.LevelGen.Tests.Helpers;
@@ -19,8 +20,10 @@ namespace LostInLimbo.LevelGen.Tests.Helpers;
 /// itself only with the same payload.
 /// </para>
 /// <para>
-/// Named special cases go into <see cref="TryCompareSpecial"/> (e.g. chunk grids, where a missing
-/// chunk equals an all-default one); there are none yet.
+/// Named special cases go into <see cref="TryCompareSpecial"/>. The only one: <see cref="LilSpace"/>
+/// compares its public properties, then its internal chunk grids over the union of chunk keys, with a
+/// missing chunk equal to an all-default one (the internal sorted-keys cache is ignored).
+/// <see cref="NoSharedReferences"/> also checks that a copied space shares no grid, chunk or chunk array.
 /// </para>
 /// </remarks>
 internal static class DeepAssert
@@ -110,7 +113,7 @@ internal static class DeepAssert
       CompareNode(expected[key], actual[key], $"{path}[{key}]", visited);
   }
 
-  /// <summary>Hook for named special cases (none yet).</summary>
+  /// <summary>Hook for named special cases: <see cref="LilSpace"/> grids.</summary>
   /// <param name="expected">Expected value.</param>
   /// <param name="actual">Actual value of the same type.</param>
   /// <param name="path">Path of the value.</param>
@@ -118,8 +121,59 @@ internal static class DeepAssert
   /// <returns><see langword="true"/> when the pair was compared here.</returns>
   private static bool TryCompareSpecial(object expected, object actual, string path, HashSet<object> visited)
   {
-    _ = (expected, actual, path, visited);
-    return false;
+    if (expected is not LilSpace expectedSpace) return false;
+    var actualSpace = (LilSpace)actual;
+    foreach (var property in ReadableProperties(typeof(LilSpace)))
+      CompareNode(property.GetValue(expected), property.GetValue(actual), $"{path}.{property.Name}", visited);
+
+    CompareGrid(expectedSpace.Geometry, actualSpace.Geometry, $"{path}.Geometry", visited, (expectedChunk, actualChunk, chunkPath) =>
+    {
+      for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
+        CompareStruct(expectedChunk?.Cells[index] ?? default, actualChunk?.Cells[index] ?? default, $"{chunkPath} cell {index}", visited);
+      for (var index = 0; index < ChunkAddressing.FacesPerChunk; index++)
+        CompareStruct(expectedChunk?.Faces[index] ?? default, actualChunk?.Faces[index] ?? default, $"{chunkPath} face {index}", visited);
+    });
+    CompareGrid(expectedSpace.Owners, actualSpace.Owners, $"{path}.Owners", visited, (expectedChunk, actualChunk, chunkPath) =>
+    {
+      for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
+        CompareStruct(expectedChunk?.Owner[index] ?? 0, actualChunk?.Owner[index] ?? 0, $"{chunkPath} owner {index}", visited);
+    });
+    return true;
+  }
+
+  /// <summary>
+  /// Compares two chunk grids over the union of their chunk keys, in (Z, Y, X) order; a missing chunk is
+  /// passed as <see langword="null"/> and compares as all defaults.
+  /// </summary>
+  /// <typeparam name="TChunk">Chunk type.</typeparam>
+  /// <param name="expected">Expected grid.</param>
+  /// <param name="actual">Actual grid.</param>
+  /// <param name="path">Path of the grid.</param>
+  /// <param name="visited">Cycle guard.</param>
+  /// <param name="compareChunks">Compares the contents of two chunks (either may be null).</param>
+  private static void CompareGrid<TChunk>(
+    LilChunkGrid<TChunk> expected, LilChunkGrid<TChunk> actual, string path, HashSet<object> visited,
+    Action<TChunk?, TChunk?, string> compareChunks) where TChunk : class
+  {
+    _ = visited;
+    var keys = expected.SortedKeys.Union(actual.SortedKeys).OrderBy(key => key, ChunkAddressing.KeyComparer);
+    foreach (var key in keys)
+    {
+      expected.TryGet(key, out var expectedChunk);
+      actual.TryGet(key, out var actualChunk);
+      compareChunks(expectedChunk, actualChunk, $"{path} chunk ({key.X},{key.Y},{key.Z})");
+    }
+  }
+
+  /// <summary>Compares two grid values; walks them only when they differ, so a match costs one equality check.</summary>
+  /// <typeparam name="T">Value type.</typeparam>
+  /// <param name="expected">Expected value.</param>
+  /// <param name="actual">Actual value.</param>
+  /// <param name="path">Path of the value.</param>
+  /// <param name="visited">Cycle guard.</param>
+  private static void CompareStruct<T>(T expected, T actual, string path, HashSet<object> visited) where T : struct
+  {
+    if (!EqualityComparer<T>.Default.Equals(expected, actual)) CompareNode(expected, actual, path, visited);
   }
 
   #endregion
@@ -157,6 +211,8 @@ internal static class DeepAssert
       if (!visited.Add(source)) return;
     }
 
+    if (source is LilSpace sourceSpace) CheckSpaceSharing(sourceSpace, (LilSpace)copy, path);
+
     switch (source)
     {
       case IDictionary sourceDictionary:
@@ -175,6 +231,31 @@ internal static class DeepAssert
         foreach (var property in ReadableProperties(type))
           CheckSharing(property.GetValue(source), property.GetValue(copy), $"{path}.{property.Name}", visited);
         break;
+    }
+  }
+
+  /// <summary>Checks that two spaces share no grid, chunk or chunk array.</summary>
+  /// <param name="source">Source space.</param>
+  /// <param name="copy">Copied space.</param>
+  /// <param name="path">Path of the space.</param>
+  private static void CheckSpaceSharing(LilSpace source, LilSpace copy, string path)
+  {
+    void Fail(string what) =>
+      throw new XunitException($"DeepAssert.NoSharedReferences failed at {path}.{what}: the copy shares this instance with the source.");
+
+    if (ReferenceEquals(source.Geometry, copy.Geometry)) Fail("Geometry");
+    if (ReferenceEquals(source.Owners, copy.Owners)) Fail("Owners");
+    foreach (var key in source.Geometry.SortedKeys)
+    {
+      if (!source.Geometry.TryGet(key, out var chunk) || !copy.Geometry.TryGet(key, out var copied)) continue;
+      if (ReferenceEquals(chunk, copied) || ReferenceEquals(chunk.Cells, copied.Cells) || ReferenceEquals(chunk.Faces, copied.Faces))
+        Fail($"Geometry chunk ({key.X},{key.Y},{key.Z})");
+    }
+    foreach (var key in source.Owners.SortedKeys)
+    {
+      if (!source.Owners.TryGet(key, out var chunk) || !copy.Owners.TryGet(key, out var copied)) continue;
+      if (ReferenceEquals(chunk, copied) || ReferenceEquals(chunk.Owner, copied.Owner))
+        Fail($"Owners chunk ({key.X},{key.Y},{key.Z})");
     }
   }
 

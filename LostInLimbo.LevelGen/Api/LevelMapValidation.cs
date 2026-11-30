@@ -13,9 +13,8 @@ namespace LostInLimbo.LevelGen.Api;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Currently only <see cref="LilWorld.Map"/> is read, and the map checks are still placeholders
-/// (see <c>Docs/Map/UNDERTAKING_01.md</c>). Map-graph consistency checks will be added to this same
-/// entry point, so callers do not change.
+/// Currently only <see cref="LilWorld.Map"/> is read, and the map checks are still placeholders.
+/// Map-graph consistency checks will be added to this same entry point, so callers do not change.
 /// </para>
 /// <para>
 /// Issues of one code are capped at <see cref="CnfValidMapOpt.MaxIssuesPerCode"/>, followed by one

@@ -25,12 +25,12 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 /// a detached copy.
 /// </para>
 /// </remarks>
-public sealed record LilSpace
+public sealed record LilSpace : IMapObject
 {
-  /// <summary>Id of the space; ids start at 1, 0 means "none".</summary>
+  /// <inheritdoc/>
   public int Id { get; set; }
 
-  /// <summary>Tombstone flag: a removed space keeps its id and position in the map's list.</summary>
+  /// <inheritdoc/>
   public bool Removed { get; set; }
 
   /// <summary>
@@ -44,6 +44,22 @@ public sealed record LilSpace
 
   /// <summary>Ownership grid: how builders divided the space.</summary>
   internal LilChunkGrid<LilOwnerChunk> Owners { get; } = new(origin => new LilOwnerChunk(origin));
+
+  /// <summary>
+  /// Create a deep copy: same id, flags and bounds, and both grids rebuilt chunk by chunk with copied
+  /// arrays, so the copy shares no mutable state with this space. Chunks are added in sorted order,
+  /// so the copy's chunk order equals this space's.
+  /// </summary>
+  /// <returns>The copy.</returns>
+  internal LilSpace DeepCopy()
+  {
+    var copy = new LilSpace { Id = Id, Removed = Removed, Bounds = Bounds };
+    foreach (var key in Geometry.SortedKeys)
+      if (Geometry.TryGet(key, out var chunk)) chunk.CopyTo(copy.Geometry.GetOrCreate(key));
+    foreach (var key in Owners.SortedKeys)
+      if (Owners.TryGet(key, out var chunk)) chunk.CopyTo(copy.Owners.GetOrCreate(key));
+    return copy;
+  }
 
   #region Reads
 

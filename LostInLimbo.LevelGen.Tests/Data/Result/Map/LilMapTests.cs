@@ -1,0 +1,88 @@
+using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map;
+
+namespace LostInLimbo.LevelGen.Tests.Data.Result.Map;
+
+/// <summary>
+/// Tests the defaults of <see cref="LilMap"/> and its records, and <see cref="MapObjects.Live"/>.
+/// </summary>
+public sealed class LilMapTests
+{
+  [Fact]
+  public void NewMap_HoldsEntryZeroOfEachTableAndEmptyObjectLists()
+  {
+    // Arrange: A fresh map.
+    var map = new LilMap();
+
+    // Assert: Tables hold only their fixed "none" entry; object lists are empty.
+    Assert.Equal([""], map.Strings);
+    var boundary = Assert.Single(map.BoundaryTypes);
+    Assert.Equal(new LilBoundaryType { Id = 0, Kind = EnBoundaryKind.None, Flags = EnBoundaryFlags.None, Key = 0 }, boundary);
+    Assert.Equal(new LilFinish(), Assert.Single(map.Finishes));
+    Assert.Empty(map.Spaces);
+    Assert.Empty(map.Areas);
+    Assert.Empty(map.Openings);
+    Assert.Empty(map.Features);
+    Assert.Empty(map.Passages);
+    Assert.Empty(map.Portals);
+    Assert.Empty(map.Entities);
+    Assert.Empty(map.Pieces);
+  }
+
+  [Fact]
+  public void NewMaps_DoNotShareTables()
+  {
+    // Arrange: Two fresh maps.
+    var first = new LilMap();
+    var second = new LilMap();
+
+    // Act: Append to the first map's string table.
+    first.Strings.Add("wall");
+
+    // Assert: The second map is unaffected.
+    Assert.Single(second.Strings);
+  }
+
+  [Fact]
+  public void Records_HaveUsableDefaults()
+  {
+    // Assert: Identity rotations, unit scale, non-null empty lists.
+    Assert.Equal(Quaternion.Identity, new LilEntity().Rotation);
+    Assert.Equal(Quaternion.Identity, new LilPiece().Rotation);
+    Assert.Equal(Vector3.One, new LilPiece().Scale);
+    var area = new LilMapArea();
+    Assert.Empty(area.Tags);
+    Assert.Empty(area.GraphNodeIds);
+    Assert.Empty(area.ChildIds);
+    Assert.Empty(new LilOpening().Locks);
+    var passage = new LilPassage();
+    Assert.Empty(passage.OpeningIds);
+    Assert.Empty(passage.FeatureIds);
+    Assert.Empty(passage.PortalIds);
+    Assert.Equal(EnAreaState.Planned, area.State);
+    Assert.Equal(EnPassageState.Planned, passage.State);
+  }
+
+  [Fact]
+  public void Live_SkipsRemovedObjectsAndKeepsOrder()
+  {
+    // Arrange: Areas with tombstones in between.
+    List<LilMapArea> areas =
+    [
+      new() { Id = 1 }, new() { Id = 2, Removed = true }, new() { Id = 3 }, new() { Id = 4, Removed = true }, new() { Id = 5 },
+    ];
+
+    // Act: Enumerate live areas.
+    var live = areas.Live().Select(area => area.Id);
+
+    // Assert: Removed ones are skipped, order is kept.
+    Assert.Equal([1, 3, 5], live);
+  }
+
+  [Fact]
+  public void Live_Null_ThrowsArgumentNullException()
+  {
+    // Act/Assert: The list is validated.
+    Assert.Throws<ArgumentNullException>(() => MapObjects.Live<LilSpace>(null!));
+  }
+}

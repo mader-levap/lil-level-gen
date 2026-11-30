@@ -1,3 +1,5 @@
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Xunit.Sdk;
 
 namespace LostInLimbo.LevelGen.Tests.Helpers;
@@ -190,6 +192,88 @@ public sealed class DeepAssertTests
 
       // Act/Assert: Immutable objects may be shared.
       DeepAssert.NoSharedReferences(source, copy);
+    }
+  }
+
+  /// <summary>Tests of the <see cref="LilSpace"/> grid special case.</summary>
+  public sealed class SpaceGridTests
+  {
+    [Fact]
+    public void Equal_MissingChunkVersusAllDefaultChunk_Passes()
+    {
+      // Arrange: One space without chunks, one whose only chunk holds defaults again.
+      var empty = new LilSpace { Id = 1 };
+      var cleared = new LilSpace { Id = 1 };
+      cleared.WriteCell(new LilPoint(3, 3, 0), LilCell.Solid());
+      cleared.WriteCell(new LilPoint(3, 3, 0), LilCell.Empty);
+      cleared.WriteOwner(new LilPoint(3, 3, 0), 4);
+      cleared.WriteOwner(new LilPoint(3, 3, 0), 0);
+
+      // Act/Assert: Equal both ways.
+      DeepAssert.Equal(empty, cleared);
+      DeepAssert.Equal(cleared, empty);
+    }
+
+    [Fact]
+    public void Equal_DifferentCell_ReportsChunkAndCell()
+    {
+      // Arrange: Two spaces differing in one cell of chunk (0,0,1).
+      var expected = new LilSpace();
+      var actual = new LilSpace();
+      expected.WriteCell(new LilPoint(1, 1, 4), LilCell.Solid());
+
+      // Act/Assert: The path names the grid, chunk, cell index and field.
+      var exception = Assert.Throws<XunitException>(() => DeepAssert.Equal(expected, actual));
+      Assert.Contains("$.Geometry chunk (0,0,1) cell 17.Fill", exception.Message);
+    }
+
+    [Fact]
+    public void Equal_DifferentFaceOrOwner_IsReported()
+    {
+      // Arrange: Spaces differing in one face, and spaces differing in one owner.
+      var faceSpace = new LilSpace();
+      faceSpace.WriteFace(new LilFaceRef(new LilPoint(-1, 0, 0), EnDimension.Y), new LilFace(1, 0, 0, 0));
+      var ownerSpace = new LilSpace();
+      ownerSpace.WriteOwner(new LilPoint(0, 0, 0), 3);
+
+      // Act/Assert: Both differences are found.
+      Assert.Contains("face", Assert.Throws<XunitException>(() => DeepAssert.Equal(faceSpace, new LilSpace())).Message);
+      Assert.Contains("$.Owners chunk (0,0,0) owner 0", Assert.Throws<XunitException>(() => DeepAssert.Equal(ownerSpace, new LilSpace())).Message);
+    }
+
+    [Fact]
+    public void Equal_SameContentAllocatedInDifferentOrder_Passes()
+    {
+      // Arrange: Two spaces written in opposite orders.
+      var first = new LilSpace();
+      var second = new LilSpace();
+      first.WriteCell(new LilPoint(-20, 0, 0), LilCell.Solid());
+      first.WriteCell(new LilPoint(20, 0, 8), LilCell.Solid(2));
+      second.WriteCell(new LilPoint(20, 0, 8), LilCell.Solid(2));
+      second.WriteCell(new LilPoint(-20, 0, 0), LilCell.Solid());
+
+      // Act/Assert: Same content compares equal.
+      DeepAssert.Equal(first, second);
+    }
+
+    [Fact]
+    public void Equal_DifferentPublicProperty_IsStillReported()
+    {
+      // Act/Assert: The special case still compares Id, Removed and Bounds.
+      var exception = Assert.Throws<XunitException>(() => DeepAssert.Equal(new LilSpace { Id = 1 }, new LilSpace { Id = 2 }));
+      Assert.Contains("$.Id", exception.Message);
+    }
+
+    [Fact]
+    public void NoSharedReferences_SharedChunkArray_IsReported()
+    {
+      // Arrange: A space and a "copy" that is the same instance.
+      var space = new LilSpace();
+      space.WriteCell(default, LilCell.Solid());
+
+      // Act/Assert: The shared grid is reported; a deep copy passes.
+      Assert.Throws<XunitException>(() => DeepAssert.NoSharedReferences(space, space));
+      DeepAssert.NoSharedReferences(space, space.DeepCopy());
     }
   }
 }

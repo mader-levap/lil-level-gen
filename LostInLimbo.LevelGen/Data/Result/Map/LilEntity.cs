@@ -1,0 +1,42 @@
+using System;
+using System.Numerics;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+
+namespace LostInLimbo.LevelGen.Data.Result.Map;
+
+/// <summary>
+/// Anything placed freely rather than snapped to the grid: furniture, props, spawn points, markers,
+/// and the physical form of graph POIs (D2). Its area is the owner of its <see cref="Anchor"/> cell.
+/// </summary>
+public sealed record LilEntity : IMapObject
+{
+  /// <inheritdoc/>
+  public int Id { get; set; }
+
+  /// <inheritdoc/>
+  public bool Removed { get; set; }
+
+  /// <summary>Kind of entity.</summary>
+  public EnEntityKind Kind { get; set; }
+
+  /// <summary>Semantic key (string id), e.g. "prop.bed.double"; always set. Realization picks the asset.</summary>
+  public int Key { get; set; }
+
+  /// <summary>Id of the space the entity lies in.</summary>
+  public int SpaceId { get; set; }
+
+  /// <summary>Position in the space's frame, metres; the attachment point, on the mounted face's plane when mounted.</summary>
+  public Vector3 Position { get; set; }
+
+  /// <summary>Full rotation; a unit quaternion. Defaults to <see cref="Quaternion.Identity"/>.</summary>
+  public Quaternion Rotation { get; set; } = Quaternion.Identity;
+
+  /// <summary>Cell the entity is in (never solid); its owner is the entity's area.</summary>
+  public LilPoint Anchor { get; set; }
+
+  /// <summary>Face of the anchor cell it hangs on; <see cref="EnMount.None"/> = free-standing.</summary>
+  public EnMount Mount { get; set; }
+
+  /// <summary>Graph POI this entity realizes; set exactly when <see cref="Kind"/> is <see cref="EnEntityKind.Poi"/>.</summary>
+  public Guid? PoiId { get; set; }
+}

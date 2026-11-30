@@ -4,7 +4,8 @@ namespace LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 /// <summary>
 /// Face addressing helpers: in-plane axes U and V, conversion between points and plane coordinates,
-/// face sides and cell mounts. Pure functions.
+/// face sides and cell mounts. Pure functions. <see cref="GetU"/>, <see cref="GetV"/> and
+/// <see cref="Opposite"/> are extension methods (<c>normal.GetU()</c>, <c>side.Opposite()</c>).
 /// </summary>
 /// <remarks>
 /// In-plane axes are fixed per normal: X → (U = Y, V = Z), Y → (U = X, V = Z), Z → (U = X, V = Y),
@@ -16,7 +17,7 @@ public static class FaceAddressing
   /// <param name="normal">Plane normal.</param>
   /// <returns>Y for normal X, X for normals Y and Z.</returns>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="normal"/> is not a defined value.</exception>
-  public static EnDimension GetU(EnDimension normal)
+  public static EnDimension GetU(this EnDimension normal)
   {
     return normal switch
     {
@@ -31,7 +32,7 @@ public static class FaceAddressing
   /// <param name="normal">Plane normal.</param>
   /// <returns>Z for normals X and Y, Y for normal Z.</returns>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="normal"/> is not a defined value.</exception>
-  public static EnDimension GetV(EnDimension normal)
+  public static EnDimension GetV(this EnDimension normal)
   {
     return normal switch
     {
@@ -80,7 +81,7 @@ public static class FaceAddressing
   /// <param name="side">A face side.</param>
   /// <returns>B for A, A for B.</returns>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="side"/> is not a defined value.</exception>
-  public static EnFaceSide Opposite(EnFaceSide side)
+  public static EnFaceSide Opposite(this EnFaceSide side)
   {
     return side switch
     {

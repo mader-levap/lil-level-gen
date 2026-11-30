@@ -39,7 +39,7 @@ internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options)
   {
     cancellationToken.ThrowIfCancellationRequested();
     var issues = new IssueCollector(_options.MaxIssuesPerCode);
-    // TODO: CURRENTLY PLACEHOLDER - checks of UNDERTAKING_01 append to the collector.
+    // TODO: CURRENTLY PLACEHOLDER.
 
     return issues.ToResult();
   }

@@ -29,4 +29,12 @@ internal sealed class LilGeometryChunk
   /// <param name="axis">Face axis (a defined value).</param>
   /// <returns>The face index.</returns>
   public static int FaceIndex(int cellIndex, EnDimension axis) => cellIndex * 3 + (int)axis;
+
+  /// <summary>Copy this chunk's contents into another chunk at the same origin.</summary>
+  /// <param name="target">Chunk to overwrite.</param>
+  public void CopyTo(LilGeometryChunk target)
+  {
+    System.Array.Copy(Cells, target.Cells, Cells.Length);
+    System.Array.Copy(Faces, target.Faces, Faces.Length);
+  }
 }

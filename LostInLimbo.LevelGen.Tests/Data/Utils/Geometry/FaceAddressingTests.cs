@@ -57,6 +57,15 @@ public sealed class FaceAddressingTests
     Assert.Throws<ArgumentOutOfRangeException>(() => FaceAddressing.Opposite((EnFaceSide)2));
   }
 
+  [Fact]
+  public void ExtensionSyntax_MatchesStaticCalls()
+  {
+    // Act/Assert: GetU, GetV and Opposite read as members of their enums.
+    Assert.Equal(EnFaceSide.B, EnFaceSide.A.Opposite());
+    Assert.Equal(EnDimension.Y, EnDimension.X.GetU());
+    Assert.Equal(EnDimension.Y, EnDimension.Z.GetV());
+  }
+
   #endregion
 
   #region Mounts

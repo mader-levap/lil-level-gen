@@ -20,4 +20,11 @@ internal sealed class LilOwnerChunk
 
   /// <summary>Owning leaf area id per cell, indexed by <see cref="ChunkAddressing.LocalIndex(LilPoint)"/>; 0 = none.</summary>
   public int[] Owner { get; } = new int[ChunkAddressing.CellsPerChunk];
+
+  /// <summary>Copy this chunk's contents into another chunk at the same origin.</summary>
+  /// <param name="target">Chunk to overwrite.</param>
+  public void CopyTo(LilOwnerChunk target)
+  {
+    System.Array.Copy(Owner, target.Owner, Owner.Length);
+  }
 }

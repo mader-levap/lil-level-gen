@@ -1,0 +1,32 @@
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+
+namespace LostInLimbo.LevelGen.Data.Result.Map;
+
+/// <summary>
+/// Geometry spanning a box of cells that plain cells can't express: stairs or ramps, or climbing aids
+/// such as ladders and ropes (D2). Every cell of <see cref="Box"/> is a feature cell with this id; faces
+/// inside the box are empty.
+/// </summary>
+public sealed record LilFeature : IMapObject
+{
+  /// <inheritdoc/>
+  public int Id { get; set; }
+
+  /// <inheritdoc/>
+  public bool Removed { get; set; }
+
+  /// <summary>Id of the space the feature lies in.</summary>
+  public int SpaceId { get; set; }
+
+  /// <summary>Kind of feature.</summary>
+  public EnFeatureKind Kind { get; set; }
+
+  /// <summary>Cells the feature occupies.</summary>
+  public LilBox Box { get; set; }
+
+  /// <summary>Stairs and ramps: cardinal direction of ascent (required); <see langword="null"/> for other kinds.</summary>
+  public EnDir? Direction { get; set; }
+
+  /// <summary>Ladders and ropes: what it hangs on; <see cref="EnMount.None"/> for other kinds or free-standing.</summary>
+  public EnMount Mount { get; set; }
+}

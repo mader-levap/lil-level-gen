@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 
 namespace LostInLimbo.LevelGen.Data.Result;
@@ -18,14 +19,16 @@ namespace LostInLimbo.LevelGen.Data.Result;
 /// </para>
 /// <para>
 /// Maintenance rule: when mutable state is added to <see cref="LilWorld"/>, <see cref="LilGraph"/>,
-/// <see cref="LilNode"/>, <see cref="LilEdge"/> or <see cref="LilStats"/>, extend
+/// <see cref="LilNode"/>, <see cref="LilEdge"/>, <see cref="LilStats"/>, <see cref="LilMap"/> or a map record, extend
 /// <see cref="Copy"/> accordingly so the detachment guarantee holds, and extend the binary world
 /// format so the new state is saved too (versioning rule: see <c>WorldBinaryFormat</c>). Leaf records
 /// (<see cref="LilPoi"/>, <see cref="LilCondition"/>, <see cref="LilStyle"/>) are immutable
 /// (init-only) and are shared as list elements; they need no copying.
 /// Note that <see cref="LilNode.Reach"/> and <see cref="LilNode.OpenReach"/> count as mutable
 /// state even though their leaves are <see cref="Guid"/> values: the dictionary and all lists
-/// must be detached too.
+/// must be detached too. Map records are copied with <c>with</c> plus fresh lists; spaces copy
+/// their grids chunk by chunk (<see cref="LilSpace.DeepCopy"/>); struct values (<see cref="LilPortalEnd"/>,
+/// <see cref="LilPieceSource"/>, boxes, rects) copy by value.
 /// </para>
 /// Deterministic: the copy preserves all values, identifiers and iteration order of the source.
 /// </remarks>
@@ -50,7 +53,7 @@ public static class WorldCopy
     {
       Phase = source.Phase,
       Graph = CopyGraph(source.Graph),
-      Map = source.Map with { }, // TODO: need to be updated when we actually implement map generation
+      Map = CopyMap(source.Map),
       Stats = new LilStats { Steps = source.Stats.Steps },
     };
   }
@@ -89,5 +92,35 @@ public static class WorldCopy
       copy[startPoiId] = [.. required];
 
     return copy;
+  }
+
+  /// <summary>
+  /// Copies a map: fresh lists everywhere, records recreated via <c>with</c> with their nested
+  /// lists detached, spaces with copied grids. <see cref="LilCondition"/> locks are immutable and shared.
+  /// </summary>
+  /// <param name="source">Map to copy. Must not be <see langword="null"/>.</param>
+  /// <returns>A new <see cref="LilMap"/> sharing no mutable state with <paramref name="source"/>.</returns>
+  private static LilMap CopyMap(LilMap source)
+  {
+    return new LilMap
+    {
+      Strings = [.. source.Strings],
+      Spaces = source.Spaces.ConvertAll(space => space.DeepCopy()),
+      Areas = source.Areas.ConvertAll(area => area with
+      {
+        Tags = [.. area.Tags], GraphNodeIds = [.. area.GraphNodeIds], ChildIds = [.. area.ChildIds],
+      }),
+      BoundaryTypes = source.BoundaryTypes.ConvertAll(type => type with { }),
+      Finishes = source.Finishes.ConvertAll(finish => finish with { }),
+      Openings = source.Openings.ConvertAll(opening => opening with { Locks = [.. opening.Locks] }),
+      Features = source.Features.ConvertAll(feature => feature with { }),
+      Passages = source.Passages.ConvertAll(passage => passage with
+      {
+        OpeningIds = [.. passage.OpeningIds], FeatureIds = [.. passage.FeatureIds], PortalIds = [.. passage.PortalIds],
+      }),
+      Portals = source.Portals.ConvertAll(portal => portal with { }),
+      Entities = source.Entities.ConvertAll(entity => entity with { }),
+      Pieces = source.Pieces.ConvertAll(piece => piece with { }),
+    };
   }
 }

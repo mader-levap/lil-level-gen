@@ -5,7 +5,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 
 /// <summary>
 /// Per-layer cell counts and the tight box they imply. The map editor keeps one per area and per
-/// space to keep their <c>Bounds</c> tight on every write (see UNDERTAKING_01, Bounds tracking).
+/// space to keep their <c>Bounds</c> tight on every write.
 /// </summary>
 /// <remarks>
 /// <para>

@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Generic;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+
+namespace LostInLimbo.LevelGen.Api;
+
+/// <summary>
+/// Read-only helpers over a <see cref="LilMap"/>, for consumers that only read. Pure functions:
+/// nothing here changes the map, and returned collections are detached copies.
+/// </summary>
+/// <remarks>
+/// Helpers that follow references inside the map (<see cref="BlocksMovement"/>, <see cref="BlocksSight"/>,
+/// <see cref="ResolveTheme"/>) expect sound references; on a broken map they throw
+/// <see cref="InvalidOperationException"/> rather than guess. Run the map validator to find out why.
+/// </remarks>
+public static class LevelMapQueries
+{
+  #region Strings and portals
+
+  /// <summary>
+  /// Build a string → id dictionary from <see cref="LilMap.Strings"/>. Ordinal (case-sensitive,
+  /// culture-independent); a duplicate string (an invalid map) maps to its lowest id. The result is a
+  /// detached copy; its iteration order is unspecified.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <returns>A new dictionary from string to its index in <see cref="LilMap.Strings"/>.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="map"/> is null.</exception>
+  public static IReadOnlyDictionary<string, int> GetStringIds(LilMap map)
+  {
+    if (map == null) throw new ArgumentNullException(nameof(map));
+    var ids = new Dictionary<string, int>(map.Strings.Count, StringComparer.Ordinal);
+    for (var id = 0; id < map.Strings.Count; id++)
+    {
+      var text = map.Strings[id];
+      if (text != null && !ids.ContainsKey(text)) ids.Add(text, id);
+    }
+    return ids;
+  }
+
+  /// <summary>
+  /// Build the portal index: every face side covered by a live portal end, mapped to that portal and
+  /// end. When two ends claim the same face side (an invalid map), the lowest portal id wins. The
+  /// result is a detached copy; its iteration order is unspecified.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <returns>A new dictionary from face side to portal end.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="map"/> is null.</exception>
+  public static IReadOnlyDictionary<LilFaceSideRef, LilPortalEndRef> GetPortalIndex(LilMap map)
+  {
+    if (map == null) throw new ArgumentNullException(nameof(map));
+    var index = new Dictionary<LilFaceSideRef, LilPortalEndRef>();
+    foreach (var portal in map.Portals.Live())
+    {
+      AddEnd(index, portal.From, new LilPortalEndRef(portal.Id, EnPortalEnd.From));
+      AddEnd(index, portal.To, new LilPortalEndRef(portal.Id, EnPortalEnd.To));
+    }
+    return index;
+  }
+
+  /// <summary>Add every face side of one portal end, keeping existing entries (lower ids come first).</summary>
+  private static void AddEnd(Dictionary<LilFaceSideRef, LilPortalEndRef> index, LilPortalEnd end, LilPortalEndRef value)
+  {
+    if (!end.Rect.IsWithinLimits) return; // broken end: nothing sensible to index
+    foreach (var face in end.Rect.Faces())
+    {
+      var key = new LilFaceSideRef(end.SpaceId, face, end.Side);
+      if (!index.ContainsKey(key)) index.Add(key, value);
+    }
+  }
+
+  #endregion
+
+  #region Themes
+
+  /// <summary>
+  /// Resolve an area's effective theme path. Walking up from the area, the nearest area that sets a
+  /// level decides it, and setting a level resets every level below it: an area setting
+  /// <see cref="LilMapArea.Theme"/> fixes all three levels from its own fields, one setting only
+  /// <see cref="LilMapArea.Subtheme"/> fixes subtheme and zone, one setting only
+  /// <see cref="LilMapArea.Zone"/> fixes the zone. Nothing else is inherited.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <param name="areaId">Id of the area (removed areas resolve too).</param>
+  /// <returns>The effective path; <see cref="LilThemePath.Theme"/> is 0 when no ancestor sets a theme.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="map"/> is null.</exception>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="areaId"/> names no area.</exception>
+  /// <exception cref="InvalidOperationException">A parent id is out of range or the parents form a cycle.</exception>
+  public static LilThemePath ResolveTheme(LilMap map, int areaId)
+  {
+    if (map == null) throw new ArgumentNullException(nameof(map));
+    if (areaId < 1 || areaId > map.Areas.Count)
+      throw new ArgumentOutOfRangeException(nameof(areaId), areaId, "No area with this id.");
+
+    int theme = 0, subtheme = 0, zone = 0;
+    // Number of levels still open, counted from the bottom: 3 = all, 2 = theme and subtheme, 1 = theme, 0 = none.
+    var open = 3;
+    var id = areaId;
+    for (var steps = 0; open > 0 && id != 0; steps++)
+    {
+      if (steps >= map.Areas.Count)
+        throw new InvalidOperationException($"Area {areaId} has a parent cycle.");
+      if (id < 1 || id > map.Areas.Count)
+        throw new InvalidOperationException($"Area {areaId} has an ancestor with out-of-range id {id}.");
+
+      var area = map.Areas[id - 1];
+      if (area.Theme != 0)
+      {
+        theme = area.Theme;
+        if (open >= 2) subtheme = area.Subtheme;
+        if (open >= 3) zone = area.Zone;
+        open = 0;
+      }
+      else if (area.Subtheme != 0 && open >= 2)
+      {
+        subtheme = area.Subtheme;
+        if (open >= 3) zone = area.Zone;
+        open = 1;
+      }
+      else if (area.Zone != 0 && open >= 3)
+      {
+        zone = area.Zone;
+        open = 2;
+      }
+      id = area.ParentId;
+    }
+    return new LilThemePath(theme, subtheme, zone);
+  }
+
+  #endregion
+
+  #region Movement and sight
+
+  /// <summary>
+  /// Whether a face blocks movement: its boundary type has <see cref="EnBoundaryFlags.BlocksMovement"/>
+  /// and no opening that passes movement (<see cref="OpeningKinds.GetPasses"/>) cuts it. Direction and locks of the opening are not considered.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <param name="spaceId">Id of a live space.</param>
+  /// <param name="face">The face.</param>
+  /// <returns><see langword="true"/> when the face blocks movement.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="map"/> is null.</exception>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="spaceId"/> names no live space, or the face's axis is undefined.</exception>
+  /// <exception cref="InvalidOperationException">The face refers to a missing boundary type or opening.</exception>
+  public static bool BlocksMovement(LilMap map, int spaceId, LilFaceRef face)
+  {
+    return Blocks(map, spaceId, face, EnBoundaryFlags.BlocksMovement, passes => passes.Movement);
+  }
+
+  /// <summary>
+  /// Whether a face blocks sight: its boundary type has <see cref="EnBoundaryFlags.BlocksSight"/> and no
+  /// opening that passes sight cuts it.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <param name="spaceId">Id of a live space.</param>
+  /// <param name="face">The face.</param>
+  /// <returns><see langword="true"/> when the face blocks sight.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="map"/> is null.</exception>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="spaceId"/> names no live space, or the face's axis is undefined.</exception>
+  /// <exception cref="InvalidOperationException">The face refers to a missing boundary type or opening.</exception>
+  public static bool BlocksSight(LilMap map, int spaceId, LilFaceRef face)
+  {
+    return Blocks(map, spaceId, face, EnBoundaryFlags.BlocksSight, passes => passes.Sight);
+  }
+
+  /// <summary>Shared rule of <see cref="BlocksMovement"/> and <see cref="BlocksSight"/>.</summary>
+  private static bool Blocks(LilMap map, int spaceId, LilFaceRef face, EnBoundaryFlags flag, Func<LilOpeningPasses, bool> passes)
+  {
+    if (map == null) throw new ArgumentNullException(nameof(map));
+    if (spaceId < 1 || spaceId > map.Spaces.Count || map.Spaces[spaceId - 1].Removed)
+      throw new ArgumentOutOfRangeException(nameof(spaceId), spaceId, "No live space with this id.");
+
+    var value = map.Spaces[spaceId - 1].GetFace(face);
+    if (value.BoundaryType >= map.BoundaryTypes.Count)
+      throw new InvalidOperationException($"Face {face} refers to missing boundary type {value.BoundaryType}.");
+    if ((map.BoundaryTypes[value.BoundaryType].Flags & flag) == 0) return false;
+    if (value.Opening == 0) return true;
+    if (value.Opening < 0 || value.Opening > map.Openings.Count)
+      throw new InvalidOperationException($"Face {face} refers to missing opening {value.Opening}.");
+    return !passes(map.Openings[value.Opening - 1].Kind.GetPasses());
+  }
+
+  #endregion
+}

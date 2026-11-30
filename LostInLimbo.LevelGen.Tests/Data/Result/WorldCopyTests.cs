@@ -1,6 +1,8 @@
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Stats;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Data.Result;
@@ -286,5 +288,42 @@ public sealed class WorldCopyTests
     // Assert: The source kept its single entry; the change is visible only on the copy.
     Assert.Single(source.Graph.Nodes[1].OpenReach);
     Assert.Equal(2, copy.Graph.Nodes[1].OpenReach.Count);
+  }
+
+  [Fact]
+  public void Copy_OfFullyPopulatedMap_EqualsSourceAndSharesNoMutableState()
+  {
+    // Arrange: A world holding the fully populated map fixture.
+    var source = new LilWorld { Map = MapFixture.CreateFullyPopulated() };
+
+    // Act: Copy it.
+    var copy = WorldCopy.Copy(source);
+
+    // Assert: Same data, grids included, and no shared lists, records, grids, chunks or arrays.
+    DeepAssert.Equal(source, copy);
+    DeepAssert.NoSharedReferences(source, copy);
+  }
+
+  [Fact]
+  public void Copy_MutatingCopiedMap_LeavesSourceUntouched()
+  {
+    // Arrange: A copied fixture world.
+    var source = new LilWorld { Map = MapFixture.CreateFullyPopulated() };
+    var copy = WorldCopy.Copy(source)!;
+    var cell = new LilPoint(-18, -2, -3);
+
+    // Act: Change the copy's grid, records and lists.
+    copy.Map.Spaces[0].WriteCell(cell, LilCell.Empty);
+    copy.Map.Spaces[0].WriteOwner(cell, 0);
+    copy.Map.Areas[0].Tags.Add(99);
+    copy.Map.Openings[0].Secret = false;
+    copy.Map.Strings.Add("copy only");
+
+    // Assert: The source keeps its values.
+    Assert.Equal(LilCell.Solid(1), source.Map.Spaces[0].GetCell(cell));
+    Assert.Equal(2, source.Map.Spaces[0].GetOwner(cell));
+    Assert.Equal([8], source.Map.Areas[0].Tags);
+    Assert.True(source.Map.Openings[0].Secret);
+    Assert.DoesNotContain("copy only", source.Map.Strings);
   }
 }
