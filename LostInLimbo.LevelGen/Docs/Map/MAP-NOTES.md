@@ -11,7 +11,9 @@ Reference record of design discussions about map generation. Decisions here feed
 - A **face** is the boundary between two neighbouring cells. Walls, floor/ceiling slabs, railings and openings live on faces.
 - Thickness is a property of the boundary type (e.g. interior partition ~0.12 m, exterior wall ~0.3 m, slab ~0.25 m). The mesh is centred on the grid line; the logical grid stays clean. A 1 m corridor ends up ~0.88 m clear, which is realistic.
 - **Solid cells** remain for genuinely thick masses: castle walls, pillars, rock, chimney stacks. So: thin partitions on faces, thick masses as solid cells.
-- **Faces next to solid cells:** a face inside a mass (solid ↔ solid) is empty. A face on a mass's surface either carries a boundary, which hides the solid's surface, or none, and then the surface comes from the cell's `Material` or from cladding (the face's finish on the open side). Never an opening into a solid. See `img/solid-surface.svg`.
+- **Faces next to solid cells:** a face inside a mass (solid ↔ solid) is empty. A face on a mass's surface either carries a boundary, which hides the solid's surface, or none, and then the surface comes from the cell's `Material` or from cladding (the face's finish on the open side). Never an opening into a solid. Only opaque boundaries sit against solids, so a solid surface is never seen through a boundary. See `img/solid-surface.svg`.
+- **Boundary behaviour is in flags, not kinds.** A boundary type has a `Kind` (wall, slab, railing: the mesh family) and flags for what it blocks: movement, sight, and whether things can be mounted on it. Rules read only the flags, so a glass wall is a see-through `Wall`, a curtain a passable one, a grating a see-through floor. A railing's height comes from the grid (boundary on the bottom row of a storey, open faces above).
+- **Canonical cells and finishes.** Each cell fill uses only its own field (`Material` only on solid cells), so equal content is equal bits. Finish 0 on a hidden side is required; on a visible surface it means the theme's default finish.
 - **Slabs are centred too.** One rule for all boundary kinds. The cost is accepted: floor height is `z + Thickness / 2` (bare solid: `z`), so different slab types make steps (filled by realization like wall jogs, or avoided by using one slab type, also on rock), and features (stairs, ramps, elevators) must take their end heights from the slab at each end. Flush-top slabs (floor always at integer `z`) were considered and rejected for uniformity. See `img/floor-height.svg`.
 - **Each face is stored once.** A cell owns its -X, -Y and -Z faces; its +X/+Y/+Z faces belong to the neighbours. This removes the class of bugs where two copies of a shared wall disagree.
 - **A face has two sides:** one structural type plus a finish for side A (towards minus) and side B (towards plus). A bathroom/bedroom wall is tiled on one side, wallpapered on the other. Theme boundaries show up exactly here, so morphers know where transition pieces are needed.
@@ -104,11 +106,13 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
    - every reachable cell belongs to a node: reachable leaves have exactly one, reserved and void cells none;
    - a node's cells are connected without passing through another node;
    - map crossings between nodes exist only where the graph has an edge;
-   - an edge with conditions is realised only by openings carrying the locks; an `Open` passage (no boundary) can't hold a lock.
+   - an edge with conditions is realised only by openings carrying the locks; an `Open` passage (no boundary) can't hold a lock;
+   - movement and sight across a face come from its boundary type's flags plus openings.
 4. **04: builder framework.** `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion with valid output after each step.
 5. **05: first real theme.** Home / apartment block, no degeneration.
 6. **06: theme catalog and realization.** `Thm*` data and the pass turning geometry into asset keys.
    - Final-step check: every playable leaf resolves to a non-zero theme, and every resolved (theme, subtheme, zone) exists in the catalog.
+   - The catalog provides default finishes per boundary type and for solid masses (used where a visible finish is 0).
    - Open: a face between two owned areas with different themes needs a rule for whose structure (boundary type) wins and where transition pieces go; shared with the morphers (08+).
 7. **07: features.** Stairs, elevators, multiple storeys.
 8. **08+: morphers and degeneration.** Natural → subtle unnatural → surreal; theme mixing and transition pieces; portals between spaces.

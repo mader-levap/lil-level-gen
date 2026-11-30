@@ -158,7 +158,7 @@ LilOwnerChunk
   Owner:  int[1024]        // owning leaf area id; 0 = none
 ```
 
-- `Bounds` is the tight bounding box of every cell *in use*: a non-default `LilCell` or a non-zero owner. Faces written past the max edge (the +X/+Y/+Z faces of the outermost cells) don't extend it, so face-only chunks lie outside it. It grows and shrinks with every write, so it always matches the current data; `null` when no cell is in use. Kept by `LevelMapEditor` (see Bounds tracking).
+- `Bounds` is the tight bounding box of every cell *in use*: `Fill != Empty` or a non-zero owner (for canonical cells this equals "non-default cell"; see Canonical cells). Faces written past the max edge (the +X/+Y/+Z faces of the outermost cells) don't extend it, so face-only chunks lie outside it. It grows and shrinks with every write, so it always matches the current data; `null` when no cell is in use. Kept by `LevelMapEditor` (see Bounds tracking).
 - **Why chunks** in a finite, mostly filled map: growth without knowing the final extent (a write outside allocates one chunk; nothing is copied), uniform addressing independent of history, and room for per-chunk bookkeeping later (dirty flags for editor redraws, copy-on-write copies, parallel realization). Saving empty space is a minor benefit. A single dense box per space and variable-size regions were considered and rejected.
 - **Why 16×16×4** (16³ was the first choice): maps are wide and low (storeys of 3 m), and whole chunks are allocated, so the chunk height decides the padding. A dense 300×150×18 map allocates 304×160×32 cells with 16³ (~75 MB) but 304×160×20 with 16×16×4 (~47 MB; ~39 MB without padding). Flat chunks also bound the face-only roof layer (see below) and keep every per-chunk array below the 85 000-byte Large Object Heap threshold (cells 8 KB, faces 36 KB, owner 4 KB), so world copies never allocate large objects. 1024 cells keep per-chunk overhead (a dictionary entry, array headers) negligible; ~950 chunks for the example. A power-of-two height can't follow 3 m storeys anyway; 4 is the smallest height that keeps the overhead small.
 - **Addressing:** per axis, chunk coordinate = `c >> ChunkShift`, local = `c & ChunkMask`, origin = `chunk << ChunkShift`, with that axis's shift and mask. `>>` on `int` is arithmetic, so it floors for negatives; never use division, which rounds towards zero (−1 would land in chunk 0 at local −1). Examples on X/Y (shift 4): −1 → chunk −1, local 15; −16 → chunk −1, local 0; −17 → chunk −2, local 15. On Z (shift 2): −1 → chunk −1, local 3; −4 → chunk −1, local 0; −5 → chunk −2, local 3.
@@ -189,7 +189,7 @@ Keeping bounds tight needs write-side bookkeeping, and an ownership write must u
 - Counts are arrays indexed by id (tombstones keep ids dense) of a small internal `LayerCounts` helper: per-axis layer counts plus the tight box they imply; add, remove, current box.
 - The counts never enter `LilMap`, so `LilWorldCopy` is a plain deep copy, `DeepAssert` needs no special case for them, and loading needs no rebuild.
 - **Public-API rules:**
-  - Every method validates its input and throws `ArgumentException` / `ArgumentOutOfRangeException` (unknown or removed ids, coordinates beyond `MaxCoordinate`, table indices out of range) or `InvalidOperationException` (a write that would break a structural rule the editor owns, e.g. owning a cell by a non-leaf area). A failed call changes nothing.
+  - Every method validates its input and throws `ArgumentException` / `ArgumentOutOfRangeException` (unknown or removed ids, coordinates beyond `MaxCoordinate`, table indices out of range, non-canonical cells) or `InvalidOperationException` (a write that would break a structural rule the editor owns, e.g. owning a cell by a non-leaf area). A failed call changes nothing.
   - Deterministic: the same calls on the same map give the same result.
   - Not thread-safe; one editor per map at a time. Changing the map behind its back (object lists by hand, a second editor) makes it stale: construct a new one. Hand edits get no bookkeeping, and the validator reports what breaks.
   - Edits apply to the map the editor wraps; for a session's world that is a consumer's private copy (`LevelGenSession.World`), so they never reach the generator. Saving goes through `LevelGenWorldSerializer`.
@@ -198,13 +198,13 @@ Keeping bounds tight needs write-side bookkeeping, and an ownership write must u
 ### Cell and face
 
 - `LilCell`: what fills one 1 m³ of space: air, solid mass (thick walls, pillars, rock) or part of a feature (D1).
-- `LilFace`: thin boundary between two neighbouring cells: wall, slab, railing or nothing, with a finish on each side and an optional opening cut into it (D1).
+- `LilFace`: thin boundary between two neighbouring cells: wall, slab, railing or nothing, with a finish on each side and an optional opening cut into it (D1). A boundary may be see-through (railing, glass) or passable (curtain); what it blocks comes from its type's flags (see Tables).
 
 ```
 LilCell (struct)
-  Fill:     EnCellFill    // Empty, Solid, Feature
-  Shape:    EnCellShape   // Full only, for now (D2)
-  Material: ushort        // finish of a solid cell, index into Finishes
+  Fill:     EnCellFill    // Empty (0), Solid, Feature
+  Shape:    EnCellShape   // Full (0) only, for now (D2); later non-Full only on Solid
+  Material: ushort        // Solid only: finish of its surface, index into Finishes, 0 = theme default; 0 otherwise
   Feature:  int           // feature id when Fill == Feature; 0 otherwise
 
 LilFace (struct)
@@ -214,18 +214,28 @@ LilFace (struct)
   Opening:      int       // opening id cutting this face; 0 = none
 ```
 
+**Canonical cells.** Each `Fill` uses exactly its own field, so equal content is always the same bits (canonical serialization, "in use" for bounds):
+
+- `Empty`: everything else 0, so an empty cell is exactly the default cell.
+- `Solid`: `Material` (0 = theme default); `Feature == 0`. Later diagonal shapes (D2) use `Shape` on solid cells only.
+- `Feature`: `Feature` is the feature id; `Material == 0`.
+- `Shape == Full` for every cell in 01.
+- `LevelMapEditor.SetCell` and box fills reject non-canonical cells; the validator catches them in loaded or hand-built maps (the reader doesn't reject them, so the editor can still open invalid maps).
+
 **Faces next to solid cells.** "Non-solid" means `Empty` or `Feature`. Rules assume `Shape == Full`; diagonal shapes (D2) will revisit them.
 
 - **Solid ↔ solid:** the face is inside a mass and stays fully empty: boundary 0, both finishes 0, no opening.
 - **Solid ↔ non-solid**, two equally valid ways:
-  - *boundary set:* drawn as usual (a wall, or a slab on rock); the solid's surface on that side is hidden, and the half of the boundary inside the solid is never seen;
-  - *no boundary:* the solid's surface is drawn from its `Material`, or from the face's finish on the non-solid side when that is non-zero (cladding, e.g. tiles on the bathroom side of a brick mass).
+  - *boundary set:* drawn as usual (a wall, or a slab on rock); the solid's surface on that side is hidden, and the half of the boundary inside the solid is never seen. Only an opaque boundary (`BlocksSight`) may sit here, so a solid surface is never seen through a railing or glass; see-through boundaries stand only between two non-solid cells;
+  - *no boundary:* the solid's surface is drawn from its `Material` (0 = theme default), or from the face's finish on the non-solid side when that is non-zero (cladding, e.g. tiles on the bathroom side of a brick mass).
   - Either way the finish on the solid side is 0, and the face has no opening (to pass through a solid, carve its cells first).
 - **Non-solid ↔ non-solid with no boundary:** both finishes 0 (cladding exists only on solid surfaces).
+- **Visible and hidden finish sides.** A face side is visible when it faces a non-solid cell and the face carries a boundary (both sides of a see-through boundary are visible; its finishes describe the boundary itself, e.g. painted metal). Hidden sides (facing a solid, or on a face without a boundary) are 0, with cladding as the one exception above.
+- **Finish 0 on a visible surface means "theme default":** realization (UNDERTAKING_06) uses the resolved theme's default finish for that boundary type, or for the mass when it is a cell's `Material`. Builders that don't care leave 0; one that does (bathroom tiles) sets a finish.
 
 ![Solid ↔ non-solid face: Material, boundary set, cladding](img/solid-surface.svg)
 
-**Floor height.** Every boundary, slabs included, is centred on its grid plane. So a floor on a slab lies at `z + Thickness / 2`, and a bare solid floor at `z`. Consequences, accepted knowingly:
+**Floor height.** Every boundary, slabs included, is centred on its grid plane. A floor is a horizontal boundary that blocks movement (`BlocksMovement`, see Tables), see-through or not (a grating is a floor). So a floor on a slab lies at `z + Thickness / 2`, and a bare solid floor at `z`. Consequences, accepted knowingly:
 
 - Different floor heights where different slab types (or a slab and bare solid) meet. Builders avoid steps by using one slab type, also on rock (boundary set on a solid ↔ empty face); remaining steps are filled by realization like wall jogs (thresholds, trims).
 - Features (stairs, ramps, ladders, elevators) take their end heights from the floor at each end: the slab, if any, at the bottom and top.
@@ -237,13 +247,14 @@ Target sizes (with `byte` enums): `LilCell` 8 bytes (`Fill` 1 + `Shape` 1 + `Mat
 
 ### Tables
 
-- `LilBoundaryType`: describes one kind of structural boundary (what it is, how thick). Faces refer to it by index, so the grid stays small.
+- `LilBoundaryType`: describes one kind of structural boundary (what it is, how it behaves, how thick). Faces refer to it by index, so the grid stays small.
 - `LilFinish`: describes one surface finish (plaster, tile, brick...). Used for face sides and solid cells.
 
 ```
 LilBoundaryType
   Id:        ushort
-  Kind:      EnBoundaryKind   // None, Wall, Slab, Railing (more later)
+  Kind:      EnBoundaryKind   // None, Wall, Slab, Railing (more later): what it is
+  Flags:     EnBoundaryFlags  // BlocksMovement, BlocksSight, Mountable: how it behaves
   Thickness: float            // metres, centred on the grid plane (all kinds, slabs too)
   Key:       StrId            // semantic key, e.g. "wall.interior", "slab.concrete"
 
@@ -253,6 +264,28 @@ LilFinish
 ```
 
 These are semantic (geometry layer, D6), not mesh names. Theme data will later map them to asset keys.
+
+**What a boundary is vs how it behaves.** `Kind` names the family (mesh family for realization, colour in the editor). Behaviour is in `Flags` (`[Flags]` enum, `: byte`), and **rules read flags, never kinds**, so a new kind needs no rule change:
+
+- `BlocksMovement`: players and monsters can't cross the face unless an opening cuts it. On a horizontal face it means the face is a floor you can stand on (no separate "walkable" flag, which would only allow contradictions).
+- `BlocksSight`: opaque. Decides which surfaces are visible, line of sight, light and occlusion.
+- `Mountable`: entities, ladders and ropes can hang on it.
+
+| Example type | Kind | BlocksMovement | BlocksSight | Mountable |
+|---|---|---|---|---|
+| plaster wall | Wall | ✓ | ✓ | ✓ |
+| glass wall | Wall | ✓ | – | – |
+| half-wall, parapet | Wall | ✓ | ✓ | ✓ |
+| railing, fence | Railing | ✓ | – | – |
+| curtain | Wall | – | ✓ | – |
+| bead curtain | Wall | – | – | – |
+| concrete slab | Slab | ✓ | ✓ | ✓ |
+| grating floor | Slab | ✓ | – | – |
+| entry 0 | None | – | – | – |
+
+- **Orientation:** `Slab` only on Z faces; `Wall` and `Railing` only on X/Y faces.
+- **Railing in practice:** a ~1 m railing is the boundary on the face of a storey's bottom cell row; the faces above it stay open. Heights come from the 1 m grid, so no height field is needed; half-walls work the same way.
+- **Movement and sight across a face** (used by UNDERTAKING_03 and consumers): a face blocks movement iff its type has `BlocksMovement` and no opening cuts it; it blocks sight iff its type has `BlocksSight` and no opening cuts it. A horizontal face that doesn't block movement can be dropped through.
 
 ### Openings
 
@@ -278,6 +311,7 @@ LilOpening
 - The copy can drift from the graph, so the map validator (UNDERTAKING_03) checks that for openings linked to a graph edge, their locks together equal the edge's conditions.
 
 - Every face of `Rect` has `Opening == Id`. The face keeps its boundary type, so the mesh layer knows it is a doorway in a wall or a hatch in a slab.
+- Openings cut only boundaries that block movement (`BlocksMovement`): a gate in a railing or a glass door in a glass wall is fine, an opening in a curtain means nothing. An opening is a see-through hole; closeable occlusion comes with door leaves (a non-goal here).
 - `Inset` examples: window sill and lintel are `MinV` and `MaxV`; door jambs are `MinU` and `MaxU` (0.1 each gives a 0.8 m door in a 1 m rectangle); a trapdoor frame uses all four.
 - An opening only lets the player *through* a boundary. Climbing between levels needs a feature as well (ladder, rope); a floor opening without one can only be dropped through (see passages).
 
@@ -344,7 +378,7 @@ LilMapArea
 - When a leaf is expanded, its cells are reassigned to its new children, so only leaves ever appear in `Owners`. Cells no child takes become free void (owner 0), unless the builder gives them to a `Reserved` child.
 - **Growth.** Builders and morphers may claim free void outside an area's current `Bounds`. All ownership writes go through `LevelMapEditor.SetOwner`, which keeps the bounds of the leaf, of every ancestor in the same space (ancestors in other spaces are skipped) and of the space tight (see Bounds tracking).
 - **Tight bounds.** An area's `Bounds` is always the tight box of the cells owned by it and its same-space descendants: it grows when cells are claimed and shrinks when they are lost. It is `null` when the area has no such cells, e.g. a leaf fully overridden by a higher-priority sibling. The intended (planned) volume is not stored; a builder that needs it later gets a separate field.
-- **Bounds tracking.** For each area and each space `LevelMapEditor` keeps per-layer counts: how many counted cells lie at each X, each Y and each Z inside the box. A write that changes whether a cell counts updates the counts (for an area: the leaf and its same-space ancestors; for a space: owned or non-default cells). Reaching a box edge extends the box; an edge layer whose count drops to 0 moves that side inwards past every empty layer. Cost per write is proportional to tree depth; memory is about (width + depth + height) ints per area. The counts live only in the editor: never in `LilMap`, never serialized or copied; the editor rebuilds them from the grids when it is constructed. Deterministic: only minima and maxima, independent of visit order.
+- **Bounds tracking.** For each area and each space `LevelMapEditor` keeps per-layer counts: how many counted cells lie at each X, each Y and each Z inside the box. A write that changes whether a cell counts updates the counts (for an area: the leaf and its same-space ancestors; for a space: cells in use, i.e. owned or not `Empty`). Reaching a box edge extends the box; an edge layer whose count drops to 0 moves that side inwards past every empty layer. Cost per write is proportional to tree depth; memory is about (width + depth + height) ints per area. The counts live only in the editor: never in `LilMap`, never serialized or copied; the editor rebuilds them from the grids when it is constructed. Deterministic: only minima and maxima, independent of visit order.
 - **Claim order.** When several builders can reach the same free cells, the result depends on which runs first. It stays deterministic because the builder framework (UNDERTAKING_04) fixes the expansion order, and pause/resume keeps it. Re-expanding one subtree removes its old children (tombstones, see Removal) and appends new ones; its siblings' seeds stay unchanged (see below), but the free space they find may change.
 - A parent area owns no cells directly; its shape is the union of its descendants' cells.
 - An area in state `Planned` is valid output: renderers may draw its bounds as a placeholder box (the extent it actually owns), even when its contract names several nodes.
@@ -439,6 +473,7 @@ LilEntity
 
 - `Anchor` answers "which room is it in" (owner, area, theme). `Mount` (`EnMount`, see Primitives) answers "what does it hang on", naming one of the anchor cell's six faces. The side is implied (the side facing the anchor cell), so no extra coordinates are needed. Together they are D2's "anchor cell or face".
 - Uses: morphers removing a wall know what hangs on it; degeneration mounts furniture on ceilings or walls explicitly, not just by rotation; validation rejects a clock on thin air.
+- What a mount needs: `Floor` (standing) needs a floor below, i.e. a movement-blocking boundary on that face or a solid cell under it, so a crate may stand on a grating; wall and `Ceiling` mounts need a `Mountable` boundary or a solid cell behind the face, so nothing hangs on a railing or glass. Ladders and ropes follow the wall/`Ceiling` rule.
 - `Position` may lie exactly on a cell's max plane (a clock on a brick mass at `x + 1`, a lamp on a rock ceiling at `z + 1`), so it is checked against the closed anchor box, not the half-open cell.
 - A prop's footprint (a 2×1 bed crossing a wall) is not checked here: it needs asset sizes from the theme catalog (06) and grid collision checks (03).
 
@@ -481,21 +516,23 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03). 
 - A removed area has no live descendants (its whole subtree is removed), and its `Bounds` is `null`.
 - A removed space has grids holding only defaults and `Bounds == null`.
 - Objects that refer to each other share a space: an entity's `SpaceId` equals its area's, and an opening's or feature's `SpaceId` is the space whose grid references it.
-- Boundary types: `Kind == None` ⇔ entry 0; `Thickness` is 0 for entry 0, otherwise 0 < `Thickness` < 1 m (a boundary never swallows a whole cell).
+- Boundary types: `Kind == None` ⇔ entry 0; entry 0 has no flags; `Thickness` is 0 for entry 0, otherwise 0 < `Thickness` < 1 m (a boundary never swallows a whole cell).
+- Every face's boundary kind fits its axis: `Slab` on Z faces, `Wall` and `Railing` on X/Y faces.
+- Cells are canonical: `Shape == Full`; `Material == 0` unless `Fill == Solid`; (with the feature rule below) an `Empty` cell is the default cell.
 - All floats are finite (no NaN or infinity): `Position`, `Rotation`, `Scale`, `Thickness`, `Inset`.
 - Every `Rotation` is a unit quaternion within a named tolerance.
 - `Fill == Feature` ⇔ `Feature != 0`, and the feature box contains the cell.
 - Every cell in a feature's `Box` has `Fill == Feature` and `Feature == Id` (with the rule above: no cell outside the box references it).
-- Every face of an opening's rect references that opening and has a non-`None` boundary type; no other face references it.
+- Every face of an opening's rect references that opening and has a boundary type with `BlocksMovement`; no other face references it.
 - A face between two solid cells is fully empty (boundary 0, finishes 0, no opening).
-- A face between a solid and a non-solid cell has finish 0 on the solid side and no opening.
+- A face between a solid and a non-solid cell has finish 0 on the solid side, no opening, and either no boundary or one with `BlocksSight`.
 - A face with boundary 0 between two non-solid cells has both finishes 0.
-- Space `Bounds` equals the tight box of every non-default and every owned cell of that space; `Bounds == null` only when the space has none, and then no opening, feature or entity refers to it.
+- Space `Bounds` equals the tight box of every cell in use (`Fill != Empty` or owned) of that space; `Bounds == null` only when the space has none, and then no opening, feature or entity refers to it.
 - An opening's `Rect` lies within its space's bounds (faces on the max edge count as inside).
 - Opening `Locks` are sorted by `Type`, then `RequiresPoi`, with no duplicates.
 - Opening `Inset` values are ≥ 0 and leave a positive clear area (`MinU + MaxU` < rect U size, `MinV + MaxV` < rect V size).
 - Opening ↔ passage links agree in both directions: `Opening.PassageId == P` ⇔ the opening is in `P.OpeningIds`. Likewise for the features and portals a passage lists: each is listed by at most one passage.
-- Feature `Direction` is set and cardinal for `Stairs`/`Ramp`, `null` otherwise. Feature `Mount` is a wall face or `None` for `Ladder`, `Ceiling` or `None` for `Rope`, `None` otherwise. A mounted ladder or rope has something to hang on at the named face of every cell in its column (ladder) or of its top cell (rope): a non-`None` boundary, or a solid cell on the other side.
+- Feature `Direction` is set and cardinal for `Stairs`/`Ramp`, `null` otherwise. Feature `Mount` is a wall face or `None` for `Ladder`, `Ceiling` or `None` for `Rope`, `None` otherwise. A mounted ladder or rope has something to hang on at the named face of every cell in its column (ladder) or of its top cell (rope): a `Mountable` boundary, or a solid cell on the other side.
 - Portal ends: sizes match under `Turn` (U and V swapped for `R90`/`R270`); the two ends are not the same rect on the same side.
 - Area tree: ids unique, parent/child links consistent, no cycles, `Depth` matches.
 - `GraphNodeIds`: sorted, no duplicates; a `Finalized` area has at most one (a `Planned` one may have any number); a `Reserved` area has none; an expanded area's list equals the union of its live children's. (Whether the ids exist in the graph is UNDERTAKING_03.)
@@ -508,7 +545,7 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03). 
 - A leaf with no owned cells (`Bounds == null`) is allowed: usually a builder bug, but harmless. Reported as a warning (`EnIssueSeverity.Warning` with a new map `EnIssueCode`), which never fails validation.
 - Every face with a non-`None` boundary type has an owned cell on at least one side.
 - Entity anchors lie inside the space bounds and in an owned cell; `Position` lies in the closed anchor box `[x, x+1] × [y, y+1] × [z, z+1]` (with the named epsilon `PositionEpsilon` = 0.01 m for float noise: ~10× the float spacing at `MaxCoordinate`, far below anything visible); `AreaId` equals the anchor cell's owner.
-- An entity with `Mount != None` has something to hang on at the named face of its anchor cell: a non-`None` boundary, or a solid cell on the other side.
+- An entity with `Mount != None` has support at the named face of its anchor cell: for `Floor`, a boundary with `BlocksMovement` or a solid cell below; for wall faces and `Ceiling`, a `Mountable` boundary or a solid cell behind.
 - All lists sorted by id; no gaps or duplicates (removed objects stay in place, so this holds after removals).
 
 Validator runs from `MapValidator` behind `CnfValidMapOpt`.
@@ -517,7 +554,7 @@ Validator runs from `MapValidator` behind `CnfValidMapOpt`.
 
 1. **Review design.** Go through this document and the open questions; update `MAP-NOTES.md` with any new decisions.
 2. **Primitives.**  `LilBox`, `LilFaceRef`, `LilFaceRect`, `LilInset`, `EnFaceSide`, `EnQuarterTurn`, `EnMount`, face addressing and U/V axis helpers; compass mapping in `EnDir`'s XML docs. Tests: containment, intersection, face/neighbour mapping, negative coordinates.
-3. **Grid.** `LilChunkGrid<TChunk>`, `LilGeometryChunk`, `LilOwnerChunk`, `LilCell`, `LilFace`, public read helpers and internal raw writes on `LilSpace`, box helpers and the cached accessor. `LayerCounts` (per-axis layer counts and the tight box they imply). Tests: sparse allocation, reads of missing chunks, chunk borders, negative coordinates (the floor-division examples on all three axes, Z with its own shift), (Z, Y, X) enumeration order independent of allocation order, coordinate limits (writes at ±8192 succeed, at ±8193 throw; a box with any cell beyond the limit is rejected), face ownership at max edges, owner writes not allocating geometry chunks; a roof write on top of a 4-high box allocates exactly one layer of face-only chunks; `SortedKeys` is current right after a chunk is allocated. `LayerCounts`: the box grows when a cell beyond an edge is added, shrinks past every emptied layer when an edge layer empties, becomes empty when the last cell is removed, and matches a box computed from scratch after a seeded random sequence of adds and removes.
+3. **Grid.** `LilChunkGrid<TChunk>`, `LilGeometryChunk`, `LilOwnerChunk`, `LilCell`, `LilFace`, public read helpers and internal raw writes on `LilSpace`, box helpers and the cached accessor. `LayerCounts` (per-axis layer counts and the tight box they imply). Tests: the default `LilCell` is `Empty` and `Full`; sparse allocation, reads of missing chunks, chunk borders, negative coordinates (the floor-division examples on all three axes, Z with its own shift), (Z, Y, X) enumeration order independent of allocation order, coordinate limits (writes at ±8192 succeed, at ±8193 throw; a box with any cell beyond the limit is rejected), face ownership at max edges, owner writes not allocating geometry chunks; a roof write on top of a 4-high box allocates exactly one layer of face-only chunks; `SortedKeys` is current right after a chunk is allocated. `LayerCounts`: the box grows when a cell beyond an edge is added, shrinks past every emptied layer when an edge layer empties, becomes empty when the last cell is removed, and matches a box computed from scratch after a seeded random sequence of adds and removes.
 4. **Map objects.** `LilMap` contents, string table and `GetStringIds`, tables, openings, area tree, entities; type-only records (features, passages, portals, pieces); live enumeration of object lists; `ResolveTheme(areaId)` with the prefix and reset rule (see Theme inheritance). `LevelMapEditor` (see Writing a map):
    - construction rebuilding the interner and all counts from a map;
    - object creation (`Add*`: ids, parent/child links, `Depth`, derived seeds);
@@ -534,7 +571,7 @@ Validator runs from `MapValidator` behind `CnfValidMapOpt`.
 
    Editor, ownership and bounds tests: claiming a cell grows the bounds of the leaf, every same-space ancestor and the space; losing one shrinks them (to `null` for an area that loses its last cell); moving a cell between siblings updates both leaves and leaves the common parent unchanged; ancestors in another space are skipped; space bounds ignore face-only writes and writes that leave a cell's in-use state unchanged (e.g. one owner replaced by another), and become `null` when the last cell is cleared; bounds after a seeded random sequence of writes equal the tight boxes computed from the grids; an editor constructed on a copy, or on the map mid-sequence, continues exactly like the original editor (same bounds, ids and strings after the same further writes: pause/resume), and writes through it leave the source map untouched. Default fill: child overrides parent, higher `Priority` wins, ties go to the lower `Id`, cells no child takes become owner 0.
 
-   Public-API tests: every method rejects unknown or removed ids, coordinates beyond `MaxCoordinate` and out-of-range table indices with the documented exception, and a rejected call leaves the map unchanged (`DeepAssert.Equal` with a copy taken before); `AddArea` assigns `Count + 1`, appends to the parent's `ChildIds`, sets `Depth` and derives the seed from the parent seed and child index (roots from the world seed and root index); `TryGetStringId` sees strings interned through the same editor.
+   Public-API tests: every method rejects unknown or removed ids, coordinates beyond `MaxCoordinate` and out-of-range table indices with the documented exception, and a rejected call leaves the map unchanged (`DeepAssert.Equal` with a copy taken before); `AddArea` assigns `Count + 1`, appends to the parent's `ChildIds`, sets `Depth` and derives the seed from the parent seed and child index (roots from the world seed and root index); `TryGetStringId` sees strings interned through the same editor; `SetCell` with a non-canonical cell (e.g. `Empty` with a `Material`) throws and changes nothing; a boundary type added with flags reads back the same flags.
 
    Removal tests: each helper clears every reference to its object and sets `Removed`; `RemoveArea` removes the whole subtree, turns its cells into owner 0 and shrinks the bounds of the remaining ancestors and the space (removed areas get `Bounds == null`); `RemoveArea` throws while a live entity or passage refers to the subtree, and changes nothing then; `RemoveSpace` throws while its grids hold data; removed children stay in `ChildIds`, so siblings' seeds are unchanged and children added after a re-expansion get indices after the tombstones; the next id after removals is still `Count + 1`; live enumeration skips removed objects in id order.
 
@@ -571,8 +608,11 @@ None at the moment.
 - **Area bounds across spaces:** containment is checked only between areas in the same space.
 - **Unowned cells:** allowed and mean free void that any builder may claim. Entity anchors, at least one side of every boundary face, and every reachable cell must be owned.
 - **Reserved void:** deliberate gaps are owned by a leaf with `Role == Reserved`; never free, never reachable.
-- **Faces next to solid cells:** solid ↔ solid faces are empty; solid ↔ non-solid faces either carry a boundary (solid surface hidden) or none (surface from `Material` or cladding on the open side); never an opening.
-- **Floor height:** all boundaries, slabs included, are centred on the grid plane. Floor heights depend on the slab type; features and floor props read the slab at their position.
+- **Faces next to solid cells:** solid ↔ solid faces are empty; solid ↔ non-solid faces either carry an opaque boundary (solid surface hidden) or none (surface from `Material` or cladding on the open side); never an opening.
+- **Boundary behaviour:** `Kind` names the family, `Flags` (`BlocksMovement`, `BlocksSight`, `Mountable`) the behaviour; rules read flags only. See-through boundaries stand only between non-solid cells; openings cut only movement-blocking boundaries; floors are movement-blocking horizontal boundaries; mounts need a floor below or a mountable boundary behind. Railing height comes from the grid.
+- **Canonical cells:** each `Fill` uses only its own field; `Shape.Full = 0`; `Material` only on solid cells; "in use" = not `Empty` or owned.
+- **Finish 0:** hidden sides must be 0; on a visible surface 0 means the theme's default finish (realization, 06).
+- **Floor height:** all boundaries, slabs included, are centred on the grid plane; a floor is any movement-blocking horizontal boundary. Floor heights depend on the slab type; features and floor props read the slab at their position.
 - **Entities on faces:** cell `Anchor` plus `Mount` (which face of the anchor cell it hangs on); position checked against the closed anchor box.
 - **Chunks:** kept (growth, uniform addressing, per-chunk bookkeeping). `Dictionary` lookup plus cached (Z, Y, X) sorted keys; floor division by shift and mask; canonical serialization skips all-default chunks; coordinates within ±2¹³ (float precision of positions, ~1 mm).
 - **Enums:** all declared `: byte`; grid struct sizes pinned (cell 8, face 12, owner 4 bytes).
@@ -617,3 +657,4 @@ None at the moment.
 - 2026-11-30: Map editor made public (`LevelMapEditor` in `Api/`) because the editor app edits maps: object creation (`Add*`), `TryGetStringId`, world seed for root seeds, input validation with no partial changes, one editor per map, public-API tests.
 - 2026-11-30: Chunk size changed from 16³ to 16×16×4: memory budget counted with chunk padding (~47 MB instead of ~75 MB for the 300×150×18 example), roof face-only layer named and bounded, per-chunk arrays below the LOH threshold; per-axis shift and mask.
 - 2026-11-30: `MaxCoordinate` lowered from 2²⁰ to 2¹³ (±8 km) because of `float` precision of positions (spacing ≤ ~1 mm); positions limited too; anchor check uses `PositionEpsilon` = 0.01 m.
+- 2026-11-30: Boundary behaviour as flags (`BlocksMovement`, `BlocksSight`, `Mountable`) separate from `Kind`; see-through boundaries only between non-solid cells; openings only in movement-blocking boundaries; floors and mounts defined by flags; railing height from the grid; canonical cells; finish 0 on a visible surface = theme default.
