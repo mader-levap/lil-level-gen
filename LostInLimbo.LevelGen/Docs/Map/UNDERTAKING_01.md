@@ -184,7 +184,8 @@ Keeping bounds tight needs write-side bookkeeping, and an ownership write must u
   - `SetOwner(spaceId, cell, areaId)`: the single ownership write; updates the bounds of the old and new leaf, their same-space ancestors and the space;
   - geometry writes (`SetCell`, `SetFace`, box fills): update space bounds when a cell starts or stops being in use;
   - stamping an opening into faces, filling child areas by the default rule, and the removal methods (see Removal);
-  - the per-layer bounds counts (see Bounds tracking). It writes the stored `Bounds` fields, so they always match the counts.
+  - the per-layer bounds counts (see Bounds tracking). It writes the stored `Bounds` fields, so they always match the counts;
+  - the portal index (see Portals), kept current as portals are added or removed.
 - Construction takes the map and the world seed (`CnfGeneral.Seed`, needed for root area seeds) and rebuilds all bookkeeping from the map: the interner from `Strings`, the counts from the owner and geometry grids. Cost O(cells in use), once per construction, not per step or publish. An editor rebuilt from the same map has the same ids, strings and counts, so pause/resume stays deterministic.
 - Counts are arrays indexed by id (tombstones keep ids dense) of a small internal `LayerCounts` helper: per-axis layer counts plus the tight box they imply; add, remove, current box.
 - The counts never enter `LilMap`, so `LilWorldCopy` is a plain deep copy, `DeepAssert` needs no special case for them, and loading needs no rebuild.
@@ -193,7 +194,7 @@ Keeping bounds tight needs write-side bookkeeping, and an ownership write must u
   - Deterministic: the same calls on the same map give the same result.
   - Not thread-safe; one editor per map at a time. Changing the map behind its back (object lists by hand, a second editor) makes it stale: construct a new one. Hand edits get no bookkeeping, and the validator reports what breaks.
   - Edits apply to the map the editor wraps; for a session's world that is a consumer's private copy (`LevelGenSession.World`), so they never reach the generator. Saving goes through `LevelGenWorldSerializer`.
-- Read-only helpers stay outside it: `GetStringIds` and `ResolveTheme` are public statics in `Api/`, for consumers that only read.
+- Read-only helpers stay outside it: `GetStringIds`, `GetPortalIndex` and `ResolveTheme` are public statics in `Api/`, for consumers that only read.
 
 ### Cell and face
 
@@ -481,6 +482,13 @@ LilPortalEnd (readonly record struct)
   - the third axis follows from right-handedness, so the transform never mirrors.
 - So the ends may face any directions: a door on a north wall can lead out of an east wall, a wall can lead to a floor hatch. With `R0` between two walls, up stays up.
 - Sizes match under the turn: `To.Rect.Size` equals `From.Rect.Size`, with U and V swapped for `R90` and `R270`.
+- **Translation:** the centre of `From.Rect` maps to the centre of `To.Rect`. With the sizes matching under the turn, the whole `From` rect maps exactly onto the `To` rect.
+- **A portal acts only from its own side.** Crossing an end's faces from its `Side` goes through the portal; crossing them from the other side follows normal geometry. So a doorway can lead elsewhere when entered from the front and be an ordinary doorway from behind. A one-way portal's `To` end is an exit only: crossing it from `To.Side` is normal geometry too.
+- **The faces under an end let the player through from its side:** either none of them has a movement-blocking boundary (a portal in open air, e.g. a corridor looping into itself), or one opening covers exactly the end's rect (a portal in a doorway, the usual case).
+- **The cells on an end's side** (where the player stands before entering, or appears after leaving) are non-solid and owned. The cells behind the end can be anything: from the portal's side the destination is seen instead, so they are never seen through it.
+- Two portal ends never share a face on the same side; on opposite sides of one face they may.
+- **Locked, secret and one-way portals reuse the opening.** `Locks`, `Secret` and `PassableFrom` live on openings, so a portal needing any of them sits in an opening with exactly its rect, and that opening carries the data. A portal in open air can't be locked, like an `Open` passage. The opening must be passable from the portal's side (`PassableFrom` is `Both` or names that side).
+- **Finding portals from the grid.** Faces hold no portal id (4 more bytes per face, +25 % memory, for a few dozen portals). Instead a portal index maps (space, face, side) to (portal, end): `LevelMapEditor` keeps one, rebuilt on construction like the bounds counts, and read-only consumers get a detached copy from the public static `GetPortalIndex(map)` in `Api/`, like `GetStringIds`. Reachability (UNDERTAKING_03) crosses portals through it.
 
 ### Entities
 
@@ -569,6 +577,9 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03). 
 - Opening ↔ passage links agree in both directions: `Opening.PassageId == P` ⇔ the opening is in `P.OpeningIds`. Likewise for the features and portals a passage lists: each is listed by at most one passage.
 - Feature `Direction` is set and cardinal for `Stairs`/`Ramp`, `null` otherwise. Feature `Mount` is a wall face or `None` for `Ladder`, `Ceiling` or `None` for `Rope`, `None` otherwise. A mounted ladder or rope has something to hang on at the named face of every cell in its column (ladder) or of its top cell (rope): a `Mountable` boundary, or a solid cell on the other side.
 - Portal ends: sizes match under `Turn` (U and V swapped for `R90`/`R270`); the two ends are not the same rect on the same side.
+- Each portal end's faces are passable from its side: no face has a movement-blocking boundary, or one opening has exactly the end's rect and is passable from that side (`PassableFrom` is `Both` or that side).
+- The cells on each portal end's side are non-solid and owned.
+- No two portal ends share a face on the same side.
 - Area tree: ids unique, parent/child links consistent, no cycles, `Depth` matches.
 - `GraphNodeIds`: sorted, no duplicates; a `Finalized` area has at most one (a `Planned` one may have any number); a `Reserved` area has none; an expanded area's list equals the union of its live children's. (Whether the ids exist in the graph is UNDERTAKING_03.)
 - Every opening of a passage lies on a face between a cell under its `AreaA` and a cell under its `AreaB`.
@@ -606,7 +617,7 @@ Validator runs from `MapValidator` behind `CnfValidMapOpt`.
 
    Editor, ownership and bounds tests: claiming a cell grows the bounds of the leaf, every same-space ancestor and the space; losing one shrinks them (to `null` for an area that loses its last cell); moving a cell between siblings updates both leaves and leaves the common parent unchanged; ancestors in another space are skipped; space bounds ignore face-only writes and writes that leave a cell's in-use state unchanged (e.g. one owner replaced by another), and become `null` when the last cell is cleared; bounds after a seeded random sequence of writes equal the tight boxes computed from the grids; an editor constructed on a copy, or on the map mid-sequence, continues exactly like the original editor (same bounds, ids and strings after the same further writes: pause/resume), and writes through it leave the source map untouched. Default fill: child overrides parent, higher `Priority` wins, ties go to the lower `Id`, cells no child takes become owner 0.
 
-   Public-API tests: every method rejects unknown or removed ids, coordinates beyond `MaxCoordinate` and out-of-range table indices with the documented exception, and a rejected call leaves the map unchanged (`DeepAssert.Equal` with a copy taken before); `AddArea` assigns `Count + 1`, appends to the parent's `ChildIds`, sets `Depth` and derives the seed from the parent seed and child index (roots from the world seed and root index); `TryGetStringId` sees strings interned through the same editor; `SetCell` with a non-canonical cell (e.g. `Empty` with a `Material`) throws and changes nothing; a boundary type added with flags reads back the same flags.
+   Public-API tests: every method rejects unknown or removed ids, coordinates beyond `MaxCoordinate` and out-of-range table indices with the documented exception, and a rejected call leaves the map unchanged (`DeepAssert.Equal` with a copy taken before); `AddArea` assigns `Count + 1`, appends to the parent's `ChildIds`, sets `Depth` and derives the seed from the parent seed and child index (roots from the world seed and root index); `TryGetStringId` sees strings interned through the same editor; the portal index finds both ends of a portal (and `GetPortalIndex` returns the same entries), and forgets a removed portal; adding a portal on faces that block movement without a matching opening throws; a point at the centre of `From.Rect` maps to the centre of `To.Rect` for every `Turn`, and the transform maps `From`'s V axis as specified; `SetCell` with a non-canonical cell (e.g. `Empty` with a `Material`) throws and changes nothing; a boundary type added with flags reads back the same flags.
 
    Removal tests: each helper clears every reference to its object and sets `Removed`; `RemoveArea` removes the whole subtree, turns its cells into owner 0 and shrinks the bounds of the remaining ancestors and the space (removed areas get `Bounds == null`); `RemoveArea` throws while a live entity or passage refers to the subtree, and changes nothing then; `RemoveSpace` throws while its grids hold data; removed children stay in `ChildIds`, so siblings' seeds are unchanged and children added after a re-expansion get indices after the tombstones; the next id after removals is still `Count + 1`; live enumeration skips removed objects in id order.
 
@@ -642,7 +653,7 @@ None at the moment.
 - **Edge properties:** `Secret` is copied to the passage (contract) and its openings (what the game reads); `Chokepoint` (exactly one passage, openings in series) and one-way orientation (`AreaA` holds `From`) are UNDERTAKING_03 rules, with no map field.
 - **Space and area bounds:** nullable and always tight (grow and shrink with every write), kept by per-layer counts in `LevelMapEditor` (never stored in the map); cover cells in use, not face-only chunks.
 - **Map writes:** all writes go through the public `LevelMapEditor` (`Api/`), used by the generator and the editor app alike; it holds the interner and the bounds counts, creates objects and validates every call. The map stays plain data with public reads and internal raw grid writes.
-- **Portals:** each end names its side; a quarter turn plus the ends' orientations give a rigid transform, so ends may face any direction.
+- **Portals:** each end names its side; a quarter turn plus the ends' orientations give a rigid transform (rect centre to rect centre), so ends may face any direction. A portal acts only from its side; its faces are open or exactly one opening, which carries locks, secrecy and direction; found through a portal index, not a face field.
 - **Area bounds across spaces:** containment is checked only between areas in the same space.
 - **Unowned cells:** allowed and mean free void that any builder may claim. Entity anchors, at least one side of every boundary face, and every reachable cell must be owned.
 - **Reserved void:** deliberate gaps are owned by a leaf with `Role == Reserved`; never free, never reachable.
@@ -698,3 +709,4 @@ None at the moment.
 - 2026-11-30: Boundary behaviour as flags (`BlocksMovement`, `BlocksSight`, `Mountable`) separate from `Kind`; see-through boundaries only between non-solid cells; openings only in movement-blocking boundaries; floors and mounts defined by flags; railing height from the grid; canonical cells; finish 0 on a visible surface = theme default.
 - 2026-11-30: Graph edge properties: `Secret` on passages and openings (own copy, like locks), chokepoint and one-way orientation rules for UNDERTAKING_03.
 - 2026-11-30: Passage direction per kind (table), one-way openings (`PassableFrom`), realisation per kind, portals agree with their passage's direction; all structural checks in 01.
+- 2026-11-30: Portals and the grid: acts only from its side, faces open or exactly one opening (which carries locks, secrecy, direction), cells on its side non-solid and owned, no shared face sides, translation centre to centre, portal index in the editor and `GetPortalIndex`.

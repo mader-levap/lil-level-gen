@@ -36,6 +36,7 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 
 - `LilMap` contains one or more **spaces**, each with its own grid and coordinate frame.
 - **Portals** link a face rectangle in one space to a face rectangle in another (or the same) space.
+- A portal acts only when its face is crossed from its own side; from behind, normal geometry applies. Its faces are open or exactly one opening, and that opening carries locks, secrecy and one-way direction. Faces store no portal id: a portal index (in the map editor, or `GetPortalIndex` for readers) finds portals from the grid.
 - Each portal end names the side of its face the player stands on; with a quarter turn this gives a rigid transform (no scaling or mirroring), so the ends may face any direction (north wall → east wall, wall → floor).
 - An area's children may lie in another space; bounds containment between areas applies only within one space.
 - At first there is exactly one space and no portals. The concept exists from day one because retrofitting it later would be painful.
@@ -103,7 +104,7 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 
 1. **01: data structures.** `LilMap`, spaces, area tree, cells/faces/openings/features, passages, entities, realization entry shape, serialization, geometry validation.
 2. **02: placeholder builder.** One hardcoded room; editor draws the geometry layer directly as grey boxes (faces as thin slabs, solid cells as cubes, openings as holes). No realization yet.
-3. **03: map validator.** Reachability on the real grid; map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Early on purpose: everything later relies on it. Rules that follow from free node interpretation (D5):
+3. **03: map validator.** Reachability on the real grid (crossing portals through the portal index); map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Early on purpose: everything later relies on it. Rules that follow from free node interpretation (D5):
    - no live area is still `Planned` after the last step;
    - every reachable cell belongs to a node: reachable leaves have exactly one, reserved and void cells none;
    - a node's cells are connected without passing through another node;
