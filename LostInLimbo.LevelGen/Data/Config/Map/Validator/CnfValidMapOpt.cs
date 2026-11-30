@@ -18,7 +18,8 @@ public sealed record CnfValidMapOpt
   #region Fields
 
   /// <summary>
-  /// If true, perform map validation when map generation is finished.
+  /// If true, the generator validates the map in the finalization phase. Only the generator reads
+  /// this switch; the validator itself always validates when called.
   /// </summary>
   public bool Enabled { get; init; } = false;
 

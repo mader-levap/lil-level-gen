@@ -19,7 +19,8 @@ public sealed record CnfValidGraphOpt
   #region Fields
 
   /// <summary>
-  /// If true, perform graph validation when graph generation is finished.
+  /// If true, the generator validates the graph when graph generation is finished. Only the
+  /// generator reads this switch; <see cref="Api.LevelGraphValidation.Validate"/> always validates.
   /// </summary>
   public bool Enabled { get; init; } = false;
 

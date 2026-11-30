@@ -29,7 +29,10 @@ public static class LevelGraphValidation
   /// Validates the level graph of the given world.
   /// </summary>
   /// <param name="world">World whose graph is checked.</param>
-  /// <param name="validatorOpt">Validator options.</param>
+  /// <param name="validatorOpt">
+  /// Validator options. <see cref="CnfValidGraphOpt.Enabled"/> is ignored: it only switches the run
+  /// during generation, and this method always validates.
+  /// </param>
   /// <returns>
   /// A result with every issue found (checks run in gated stages, see the remarks of the type);
   /// its <see cref="LilResult.Success"/> is <see langword="true"/> when no error was found, i.e.

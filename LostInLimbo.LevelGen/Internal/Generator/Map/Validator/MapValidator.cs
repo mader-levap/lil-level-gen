@@ -29,12 +29,11 @@ internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options)
   /// </summary>
   /// <returns>
   /// A result with every issue found; its <see cref="LilResult.Success"/> is <see langword="true"/>
-  /// when no error was found or validation is skipped.
+  /// when no error was found. Always validates; whether the generator runs it at all is decided by
+  /// the caller (<see cref="CnfValidMapOpt.Enabled"/>).
   /// </returns>
   public LilResult Validate()
   {
-    if (!_options.Enabled) return LilResult.Succeed(); // Validation skipped.
-
     var issues = new IssueCollector();
     // TODO: CURRENTLY PLACEHOLDER - checks of UNDERTAKING_01 append to the collector.
 

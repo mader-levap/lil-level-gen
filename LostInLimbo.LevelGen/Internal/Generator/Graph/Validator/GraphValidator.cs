@@ -100,14 +100,13 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
   /// <returns>
   /// A result with every issue found by the stages that ran (see type remarks); its
   /// <see cref="LilResult.Success"/> is <see langword="true"/> when no error was found (the graph is
-  /// beatable) or validation is skipped. Deterministic for the same graph.
+  /// beatable). Deterministic for the same graph. Always validates; whether the generator runs it at
+  /// all is decided by the caller (<see cref="CnfValidGraphOpt.Enabled"/>).
   /// </returns>
   /// <param name="cancellationToken">Token checked between checks and inside the quadratic ones.</param>
   /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
   public LilResult Validate(CancellationToken cancellationToken = default)
   {
-    if (!_options.Enabled) return LilResult.Succeed(); // Validation skipped.
-
     ResetState();
 
     // Each check is a checkpoint; the two quadratic ones also check inside their loops.

@@ -209,7 +209,7 @@ Saved worlds may be corrupt or hostile. Loading does not validate (failed maps a
    - **Ids are not stored:** the reader assigns `Id = index + 1` to objects and `Id = index` to table entries, so dense ids hold by construction.
    - **Chunks are canonical:** keys within ±`MaxCoordinate`, strictly ascending in (Z, Y, X) order (no duplicates), no all-default chunk.
    - Table counts ≤ 65 536; enum and flag bytes defined (as for the graph already).
-2. **`LevelMapEditor` construction: the references it indexes with.** While rebuilding its bookkeeping it checks that owner ids, cell `Feature` and face `Opening` ids, table indices, `ParentId` and `ChildIds` are in range, and throws `ArgumentException` naming the first bad reference (and pointing to the validator). A broken map can be loaded and viewed through public reads; editing needs these references sound.
+2. **`LevelMapEditor` construction: the references it indexes with** (the same checks as the validator's reference stage, see Running it). While rebuilding its bookkeeping it checks that owner ids, cell `Feature` and face `Opening` ids, table indices, `ParentId` and `ChildIds` are in range, and throws `ArgumentException` naming the first bad reference (and pointing to the validator). A broken map can be loaded and viewed through public reads; editing needs these references sound.
 3. **Validator:** everything else (see Validation).
 
 ### Cell and face
@@ -661,7 +661,24 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03). 
 - Piece sources match their `Kind` (see the source table); `Source.Id` names a live object of that kind in the piece's space; `AssetKey != 0`, `Variant ≥ 0`, every `Scale` component > 0.
 - All lists sorted by id; no gaps or duplicates (removed objects stay in place, so this holds after removals).
 
-Validator runs from `MapValidator` behind `CnfValidMapOpt`.
+**Running it.** The public entry point mirrors `LevelGraphValidation`:
+
+```csharp
+public static class LevelMapValidation   // Api/
+{
+  public static LilResult Validate(LilWorld world, CnfValidMapOpt validatorOpt,
+                                   CancellationToken cancellationToken = default);
+}
+```
+
+- It takes the world, not the map: in 01 only `world.Map` is read; UNDERTAKING_03 adds the map ↔ graph checks to the same entry point, so callers never change. The editor app calls it after hand edits and after loading.
+- A fresh internal `MapValidator` per call; read-only, deterministic, warnings included. Not safe while another thread edits the map (one editor per map; validate between edits).
+- **Gated stages**, like the graph validator: an error in a stage skips the later ones, which would index out of range or report thousands of follow-up errors.
+  1. Fundamentals: non-null containers, table sizes, canonical chunks (what the reader guarantees, for maps built in memory).
+  2. References: every id and index reference in range and live. These are the checks `LevelMapEditor` construction needs, written once in an internal helper: the editor throws `ArgumentException` with the first issue's message, the validator reports all of them.
+  3. Structure: the rest of the list above.
+  Each stage reports everything it finds, subject to `MaxIssuesPerCode`.
+- **`Enabled` gates only the generators' runs** (graph validation after graph generation, map validation in the finalization phase). Public entry points and the validators themselves always validate; `GraphGenerator` and `LevelGenerator` check `Enabled` before running them (done 2026-11-30, so `LevelGraphValidation.Validate(world, CnfValidGraphOpt.Default)` no longer silently checks nothing).
 
 ## Phases
 
@@ -694,7 +711,7 @@ Validator runs from `MapValidator` behind `CnfValidMapOpt`.
 
    `ResolveTheme` tests: only `Zone` set keeps the parent's theme and subtheme; `Subtheme` set keeps the theme and drops the parent's zone; `Theme` set drops subtheme and zone; values inherit across several levels; an area with no theme-setting ancestor resolves to nothing; `Builder`, `Tags`, `Role`, `Priority` and `Seed` are not inherited (no helper reads them from ancestors).
 5. **Serialization.** Map section in the world binary format; update the pinned-bytes test. `WorldBinaryFormat.FormatVersion` stays unchanged (no compatibility with old saves until Early Access). Tests: round trip of the fully populated fixture, an empty map and multiple chunks, compared with `DeepAssert.Equal`; re-serializing a loaded map gives identical bytes (`write(load(write(map))) == write(map)`); all-default chunks are skipped, so the same content written through different histories gives identical bytes; an editor constructed on a loaded map keeps its bounds tight on later writes. Hardening tests (see Loading untrusted data): the fixture's bytes cut at every offset throw `InvalidDataException` and nothing else; deterministic seeded byte flips throw `InvalidDataException` or load, never another exception or out-of-memory, and an editor built on a loaded result either works or throws `ArgumentException`; a hand-made section with count `int.MaxValue` is rejected before allocating; unsorted, duplicate or out-of-limit chunk keys and all-default chunks are rejected. Replace the hand-written `AssertSameWorld` in `LevelGenWorldSerializerTests` with `DeepAssert.Equal`, so the whole world (graph included) has one comparer.
-6. **Validation.** Structural checks above in `MapValidator`, with their `EnIssueCode`s (200 range) and the per-code cap (`MaxIssuesPerCode`). Tests: one per check, hand-made broken maps, each reporting its code with the expected subjects; the cap emits exactly `MaxIssuesPerCode` issues plus one summary; the reported issues are identical across runs; plus valid edge cases that must pass, e.g. a planned storey leaf whose contract names {A, B}.
+6. **Validation.** Public `LevelMapValidation` with gated stages (see Running it); tests: map `Validate` with default options still reports errors on broken data (the graph side is already covered), a reference error skips the structure stage, a valid hand-made map gives `Success` with no issues, repeated calls give identical results, null arguments throw `ArgumentNullException`). Structural checks above in `MapValidator`, with their `EnIssueCode`s (200 range) and the per-code cap (`MaxIssuesPerCode`). Tests: one per check, hand-made broken maps, each reporting its code with the expected subjects; the cap emits exactly `MaxIssuesPerCode` issues plus one summary; the reported issues are identical across runs; plus valid edge cases that must pass, e.g. a planned storey leaf whose contract names {A, B}.
 7. **Docs.** Rewrite the Map section of `GENERATOR.md` to match; write the `MAP.md` overview (the file is empty so far).
 
 ## Done when
@@ -722,6 +739,7 @@ None at the moment.
 - **Passage kinds and direction:** doors, vents and portals may be one-way; open ground, stairs and climbs are bidirectional; drops are one-way by gravity. Realized passages are realised by the elements their kind names.
 - **One-way openings:** `LilOpening.PassableFrom` (the opening's own copy of direction) says which side can open or pass it.
 - **Entity area:** derived from the anchor cell's owner (no `AreaId`); anchor never solid; `Kind == Poi` ⇔ `PoiId`, one entity per POI; mounted entities' `Position` lies on the face plane.
+- **Public map validation:** `LevelMapValidation.Validate(world, opts)` in `Api/`, gated stages (fundamentals, references shared with editor construction, structure); `Enabled` only gates the generator's run.
 - **Issue subjects:** map objects, table entries, cell boxes and face rects (`SpaceId` + `Box`/`Rect`); one code per check (200 range; 300 for 03), capped per code, scanned in canonical order.
 - **Loading untrusted data:** the reader bounds every allocation by the bytes present, checks string lengths, assigns ids and requires canonical chunks; the editor checks the references it indexes with on construction; the validator does the rest.
 - **Tables:** `Key` identifies an entry (unique, non-zero except entry 0); `Add*` deduplicates identical entries and throws on a conflicting one; at most 65 536 entries per table.
@@ -795,3 +813,5 @@ None at the moment.
 - 2026-11-30: Tables: keys unique and non-zero (entry 0 excepted), deduplicating `AddBoundaryType`/`AddFinish` with conflict check, `TryGet*` by key, at most 65 536 entries.
 - 2026-11-30: Loading untrusted data: reader bounds allocations by bytes present, checks string lengths, assigns ids (not stored), requires canonical chunks; editor construction checks index references (`ArgumentException`); hardening tests in phase 5.
 - 2026-11-30: Issue reporting: `LilIssueSubject` addresses map objects, table entries, cells and faces; one `EnIssueCode` per check (200 range); `MaxIssuesPerCode` cap with summary issue and deterministic scan order.
+- 2026-11-30: Public `LevelMapValidation.Validate(world, opts, cancellationToken)` mirroring the graph API; gated stages with the reference stage shared by editor construction; `Enabled` moves out of the validators into the generator (phase 6).
+- 2026-11-30: `Enabled` moved out of `GraphValidator`/`MapValidator` into `GraphGenerator`/`LevelGenerator` (code change done now, with tests); public validation always validates.

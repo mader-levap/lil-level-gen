@@ -502,7 +502,10 @@ internal sealed class LevelGenerator
     // Cancellation checkpoint: a token cancelled before the next step starts ends the run.
     cancellationToken.ThrowIfCancellationRequested();
 
-    LilResult mapValidationResult = new MapValidator(_world.Map, _config.Map.ValidatorOpts).Validate();
+    // Enabled is the generator's switch; the validator itself always validates.
+    LilResult mapValidationResult = _config.Map.ValidatorOpts.Enabled
+      ? new MapValidator(_world.Map, _config.Map.ValidatorOpts).Validate()
+      : LilResult.Succeed();
     AddValidationResult(mapValidationResult);
     if (!mapValidationResult.Success) return; // Still on Finalization phase.
 

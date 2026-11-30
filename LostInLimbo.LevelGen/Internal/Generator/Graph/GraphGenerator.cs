@@ -104,8 +104,10 @@ internal sealed class GraphGenerator(CnfLevelGeneration config, PrepData prepDat
       return GraphRunResult.FailValidation(LilResult.Fail(EnIssueCode.DebugFailure, "Deliberate validation failure."));
 
     cancellationToken.ThrowIfCancellationRequested();
-    GraphValidator graphValidator = new(_world.Graph, _config.Graph.ValidatorOpts);
-    LilResult graphValidationResult = graphValidator.Validate(cancellationToken);
+    // Enabled is the generator's switch; the validator itself always validates.
+    LilResult graphValidationResult = _config.Graph.ValidatorOpts.Enabled
+      ? new GraphValidator(_world.Graph, _config.Graph.ValidatorOpts).Validate(cancellationToken)
+      : LilResult.Succeed();
     if (!graphValidationResult.Success) return GraphRunResult.FailValidation(graphValidationResult);
 
     if (_config.Debug?.WarnGraphValidation == true)

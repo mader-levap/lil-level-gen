@@ -157,6 +157,35 @@ public sealed class GraphGeneratorTests
     Assert.Equal(EnIssueCode.DebugWarning, issue.Code);
   }
 
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void Execute_WithBrokenGraph_ValidatesOnlyWhenEnabled(bool enabled)
+  {
+    // Arrange: OneNode generator whose test hook breaks the built graph (removes its start and exit POIs).
+    var config = CnfLevelGeneration.Default with
+    {
+      Graph = new CnfGraph
+      {
+        GraphBuilder = CnfGraphBuilder.Default with { Builder = EnGraphBuilder.OneNode },
+        ValidatorOpts = CnfValidGraphOpt.Default with { Enabled = enabled },
+      },
+    };
+    var world = new LilWorld();
+    var generator = new GraphGenerator(config, new PrepData(), world)
+    {
+      AfterBuildHook = () => world.Graph.Nodes[0].Pois.Clear(),
+    };
+
+    // Act: Run graph generation.
+    var result = generator.Execute();
+
+    // Assert: Enabled is the generator's switch: off skips validation, on reports the broken graph.
+    var expected = enabled ? EnGenerationOutcome.ValidationFailed : EnGenerationOutcome.Success;
+    Assert.Equal(expected, result.Outcome);
+    Assert.Equal(!enabled, result.Result.Success);
+  }
+
   [Fact]
   public void Execute_WithValidationEnabled_ReturnsSuccessForValidGraph()
   {

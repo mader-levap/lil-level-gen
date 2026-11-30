@@ -47,6 +47,20 @@ public sealed class LevelGraphValidationTests
   }
 
   [Fact]
+  public void Validate_WithDefaultOptions_StillValidates()
+  {
+    // Arrange: Fresh world whose graph is empty; default options (Enabled == false).
+    var world = new LilWorld();
+
+    // Act: Validate with the generator switch off.
+    var result = LevelGraphValidation.Validate(world, CnfValidGraphOpt.Default);
+
+    // Assert: Enabled is ignored by the public entry point, so the empty graph is still reported.
+    Assert.False(result.Success);
+    IssueAssert.SingleError(result, EnIssueCode.GraphEmpty, "Graph has no nodes.");
+  }
+
+  [Fact]
   public void Validate_WorldWithEmptyGraph_Fails()
   {
     // Arrange: Fresh world whose graph generation never ran.

@@ -24,21 +24,21 @@ public sealed class GraphValidatorTests
   public sealed class StructureTests
   {
     [Fact]
-    public void Validate_ValidationDisabled_ReturnsSuccess()
+    public void Validate_WithEnabledFalse_StillValidates()
     {
-      // Arrange: Broken graph (missing start and exit POIs) but validation disabled.
+      // Arrange: Broken graph (missing start and exit POIs); options with Enabled == false.
       var graph = new LilGraph
       {
         Nodes = [Node(1)],
         Edges = [],
       };
 
-      // Act: Validate with validation disabled.
+      // Act: Validate with the generator switch off.
       var result = Validate(graph, CnfValidGraphOpt.Default);
 
-      // Assert: Success regardless of broken graph.
-      Assert.True(result.Success);
-      Assert.Empty(result.Issues);
+      // Assert: Enabled only gates the generator's run, so the validator still reports the errors.
+      Assert.False(result.Success);
+      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.StartPoiMissing);
     }
 
     [Fact]
