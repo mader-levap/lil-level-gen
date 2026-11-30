@@ -28,7 +28,7 @@ Reference record of design discussions about map generation. Decisions here feed
 - **A feature owns its whole box:** faces inside it are empty, so a stairwell needs no hole object. Railings, walls and openings that need a lid, lock or secret go on the box's boundary faces, e.g. an attic hatch on the top face of the ladder's column.
 - **Climbing aids are features, not openings:** ladders and ropes occupy a column of cells and name what they hang on with the same face mount as entities (wall face for a ladder, ceiling for a rope). An opening lets you *through* a boundary; a feature lets you *climb*. A ladder into an attic is a hatch (opening) plus a ladder (feature).
 - **Drops are one-way:** a floor opening without a climbing aid can only be dropped through. Passages carry a direction (reusing `EnPassageDirection`), which maps naturally to one-way graph edges.
-- **What can be one-way:** doors and vents (the opening's `PassableFrom` names the side that opens it), portals (their own direction) and drops (gravity). Open ground, stairs and climbs are always bidirectional. A realised passage is made of the elements its kind names (doorway, vent, stairs, ladder, floor hole, portal).
+- **What can be one-way:** doors and vents (the opening's `PassableFrom` names the side that opens it), portals (their own direction) and drops (gravity). Open ground, stairs and climbs are always bidirectional. A realized passage is made of the elements its kind names (doorway, vent, stairs, ladder, floor hole, portal).
 - **Diagonal / curved walls:** postponed. Cells get a shape value (`Full` only for now) so they can be added later.
 
 ### D3. Spaces and portals are first-class
@@ -59,10 +59,10 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 ### D5. Planned passages are the contract with the graph
 
 - A higher-level builder declares **planned passages** between child areas: the two areas, rough location (face region or "anywhere on the shared boundary"), kind (door, open, stairs, crawl vent), required/optional, linked `LilEdge.Id`.
-- Lower-level builders realise them as concrete openings, features or portals and record which.
+- Lower-level builders realize them as concrete openings, features or portals and record which.
 - **Openings keep their own copy of locks, secrecy and one-way direction** (`LilCondition`s, reused from the graph; a `Secret` flag, also on the passage as the builders' contract; `PassableFrom`). The game reads them from the door directly, map-only locks are possible, and one edge split into several doors can spread its conditions across them. The validator checks the copies against the graph.
 - **Other edge properties are checks, not fields:** a `Chokepoint` edge has exactly one passage (openings only in series), and a one-way passage runs from the edge's `From` node (`AreaA`) to its `To` node (`AreaB`).
-- **Nodes are interpreted freely.** A node can be part of an area, one area, or several areas at any level. Each area lists the nodes its subtree realises; a finalized leaf holds at most one (tiny nodes get their own leaf), an expanded area holds the union of its children's. A planned area's list is the contract for its builder and may name several nodes even while it is still a leaf; the one-node limit applies once it is finalized.
+- **Nodes are interpreted freely.** A node can be part of an area, one area, or several areas at any level. Each area lists the nodes its subtree realizes; a finalized leaf holds at most one (tiny nodes get their own leaf), an expanded area holds the union of its children's. A planned area's list is the contract for its builder and may name several nodes even while it is still a leaf; the one-node limit applies once it is finalized.
 - **Every reachable cell belongs to a node.** Transit space (corridors, stairwells) is part of some node; a node-less corridor would connect nodes the graph doesn't. So an edge is always a crossing between the cells of its two nodes: one passage serves at most one edge, one edge may have several passages. Passages may join areas at any level.
 - Traceability: graph node → areas, graph edge → passages → openings, `LilCondition` → lock on the opening, POI → entity, `RelSize` → owned volume. The map validator checks all of it, plus reachability on the actual cell/face grid.
 
@@ -123,11 +123,11 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
    - every reachable cell belongs to a node: reachable leaves have exactly one, reserved and void cells none;
    - a node's cells are connected without passing through another node;
    - map crossings between nodes exist only where the graph has an edge;
-   - secret edges are realised through secret openings only, and secret passages match their edges;
+   - secret edges are realized through secret openings only, and secret passages match their edges;
    - a chokepoint edge has exactly one passage, its openings in series;
    - a one-way passage runs from the edge's `From` node to its `To` node;
-   - a POI entity exists for each POI that needs one and is anchored in an area realising its node;
-   - an edge with conditions is realised only by openings carrying the locks; an `Open` passage (no boundary) can't hold a lock;
+   - a POI entity exists for each POI that needs one and is anchored in an area realizing its node;
+   - an edge with conditions is realized only by openings carrying the locks; an `Open` passage (no boundary) can't hold a lock;
    - movement and sight across a face come from its boundary type's flags plus openings that pass them (a window passes sight only).
 4. **04: builder framework.** `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion with valid output after each step.
 5. **05: first real theme.** Home / apartment block, no degeneration.

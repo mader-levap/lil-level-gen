@@ -17,7 +17,7 @@ Design background and decisions: `MAP-NOTES.md` (referenced below as D1..D9).
 ## Non-goals
 
 - Any real builder or generation logic (UNDERTAKING_02 and later).
-- Theme catalog (`Thm*`) and the realization pass (later undertaking; D7).
+- Theme catalog (`Thm*`) and the realization pass (UNDERTAKING_06; D7).
 - Map ↔ graph validation and grid reachability (UNDERTAKING_03).
 - Diagonal/curved walls, per-wall offsets (D1, D2).
 - Door leaf (open/closed state, hinge side, swing direction): neither an opening field nor an entity kind yet; decided later.
@@ -31,7 +31,7 @@ Design background and decisions: `MAP-NOTES.md` (referenced below as D1..D9).
 | Chunked grid: cells, faces, owner | yes | yes | 01 |
 | Boundary types, finishes (tables) | yes | yes | 01 |
 | Openings | yes | yes | 01 |
-| Area tree (`LilMapArea`) | yes | yes (flat is enough) | 01 |
+| Area tree (`LilMapArea`) | yes | yes | 01 |
 | Entities | yes | yes | 01 |
 | Realization entry (`LilPiece`) | yes | type only, list empty | 06 |
 | Features (stairs, ramps) | yes | type only, list empty | 07 |
@@ -53,7 +53,7 @@ Design background and decisions: `MAP-NOTES.md` (referenced below as D1..D9).
 - **Face sides:** side A faces the minus direction (cell `cell - 1`), side B faces the plus direction (`cell` itself).
 - **Identifiers:** map objects use `int` ids, assigned by `LevelMapEditor` in creation order starting at 1, with 0 meaning "none" (deterministic, compact, cheap to store in the grid; see Map root). Ids are never reused: a removed object stays in its list as a tombstone (see Removal). Graph references use the existing `Guid`s.
 - **Strings are interned:** map objects never hold a `string` directly. Every key, tag, theme or builder name is an `int` index into `LilMap.Strings`. Index 0 is the empty string (= "none").
-- **Rotations:** `System.Numerics.Quaternion` everywhere (engine-neutral, no gimbal lock; unit length within a named tolerance).
+- **Rotations:** `System.Numerics.Quaternion` everywhere (engine-neutral, no gimbal lock). A rotation is valid when its length is 1 within `RotationEpsilon` = 1e-4 (`| |q| − 1 | ≤ RotationEpsilon`; generous next to float normalization error, ~1e-7).
 - **Enums:** every enum stored in map data (grid structs, map objects, tables) is declared `: byte`. It keeps grid structs small; the binary format already writes enums as one byte, so it doesn't change. Enums outside map data (e.g. `EnIssueCode` in results) may be wider.
 - **Collections:** lists ordered by id; nothing depends on dictionary or hash-set order.
 
@@ -100,7 +100,7 @@ Enums used in these structs put their "nothing" member at value 0 (e.g. `EnCellF
 
 - **`LilMap.Strings` is plain data:** a `List<string>` with no hidden state, so equality, copying and serialization treat it like any other list. Reading (id → string) is a list index and needs no dictionary.
 - **The interner lives in `LevelMapEditor`** (see Writing a map): it owns the string → id dictionary and is the only writer to `Strings`. The editor builds it from `map.Strings` when it is constructed, e.g. at the start or resume of the map phase (same list, same ids, so pause/resume stays deterministic); builders, morphers and the editor app intern through it.
-- **String → id for consumers:** a public helper in `Api/`, `GetStringIds(map)`, returns a fresh `IReadOnlyDictionary<string, int>` built from `Strings` (O(strings), a few hundred at most). Read-only consumers call it once per world they receive and keep it; it is a detached copy, so it can't change the map, and it can't go stale because each received world is a private copy nobody else changes. A consumer that edits a map looks strings up through its editor (`TryGetStringId`), which stays current as it interns.
+- **String → id for consumers:** a public helper, `LevelMapQueries.GetStringIds(map)` (see Writing a map), returns a fresh `IReadOnlyDictionary<string, int>` built from `Strings` (O(strings), a few hundred at most). Read-only consumers call it once per world they receive and keep it; it is a detached copy, so it can't change the map, and it can't go stale because each received world is a private copy nobody else changes. A consumer that edits a map looks strings up through its editor (`TryGetStringId`), which stays current as it interns.
   - `StringComparer.Ordinal` (case-sensitive, culture-independent), same as the interner.
   - Duplicates (an invalid map) resolve to the lowest id, documented, so the editor can still load maps the validator rejected.
   - Its iteration order is unspecified; anything order-sensitive goes through `Strings` (id order).
@@ -175,7 +175,7 @@ LilOwnerChunk
 - Chunks are allocated on first write, independently in each grid. Reads of missing chunks return default (empty cell, no face, no owner).
 - Ownership is usually written long before geometry: a planned area owns its volume while nothing is built there yet. Keeping it in its own grid means that costs only owner chunks (4 KB each), not geometry chunks.
 - `LilOwnerChunk` starts as a plain `int` per cell. A compact encoding (single value for a chunk with one owner, or a small per-chunk list of owners plus short per-cell indices) can come later without changing the API.
-- The +X/+Y/+Z faces of a box at its maximum edge live in the neighbouring chunk; writing them may allocate a geometry chunk that holds only faces. The common case is the roof slab: the ceiling of the top storey is the `(cell + Z, Z)` face of the top cells, so when the map height is a multiple of 4 the roof allocates one extra layer of face-only chunks (~9 MB for a 300×150 roof; it was ~37 MB with 16³). Accepted.
+- The +X/+Y/+Z faces of a box at its maximum edge live in the neighbouring chunk; writing them may allocate a geometry chunk that holds only faces. The common case is the roof slab: the ceiling of the top storey is the `(cell + Z, Z)` face of the top cells, so when the map height is a multiple of 4 the roof allocates one extra layer of face-only chunks (~9 MB for a 300×150 roof, geometry only at 44 bytes per cell; it was ~34 MB with 16³). Accepted.
 - Reads go through public `LilSpace` helpers (get cell, face, owner, box iteration, cached accessor), so callers never touch chunks directly. Raw writes (set cell, face, owner) are `internal`, used only by `LevelMapEditor`, the deserializer and tests.
 
 ### Writing a map (`LevelMapEditor`)
@@ -186,9 +186,9 @@ Keeping bounds tight needs write-side bookkeeping, and an ownership write must u
 - **Scope in 01: what generation needs.** Objects get all their fields when they are created (`Add*` take them), and only the transitions builders and morphers need exist besides creation and removal. Methods for editing existing objects (changing a theme, tags or locks, re-linking a passage, generic setters) are deferred to a later undertaking; see `MAP-NOTES.md` § Undecided.
 - It holds:
   - the string interner: `Intern(string)` and `TryGetStringId(string)` (see Strings);
-  - object creation: `AddSpace`, `AddArea`, `AddOpening`, `AddFeature`, `AddPassage`, `AddPortal`, `AddEntity`, and table entries (`AddBoundaryType`, `AddFinish`). They assign ids (`Count + 1`; table entries deduplicate by key, see Tables) and keep links consistent: an area gets its `ParentId`, its place in the parent's `ChildIds`, its `Depth` and its derived `Seed` (see Seed derivation);
+  - object creation: `AddSpace`, `AddArea`, `AddOpening`, `AddFeature`, `AddPassage`, `AddPortal`, `AddEntity`, and table entries (`AddBoundaryType`, `AddFinish`). Objects get `Id = Count + 1`; table entries get the next index (`Id = Count`) and deduplicate by key (see Tables). They keep links consistent: an area gets its `ParentId`, its place in the parent's `ChildIds`, its `Depth` and its derived `Seed` (see Seed derivation);
   - area state transitions (see Area states): `AddArea` with a `Planned` parent moves the parent to `Expanded`; `FinalizeArea(id)` turns a `Planned` leaf into `Finalized`; `ResetArea(id)` turns an area with no live children (its old children removed through `RemoveArea`) back into `Planned`, for re-expansion;
-  - passage links: `AddOpening`, `AddFeature` and `AddPortal` take an optional `passageId` and insert the new id into that passage's `OpeningIds`, `FeatureIds` or `PortalIds` (kept ascending; an opening also gets `PassageId`); `MarkPassageRealized(id)` sets `State = Realized` once the passage's elements match its kind (see the realisation table);
+  - passage links: `AddOpening`, `AddFeature` and `AddPortal` take an optional `passageId` and insert the new id into that passage's `OpeningIds`, `FeatureIds` or `PortalIds` (kept ascending; an opening also gets `PassageId`); `MarkPassageRealized(id)` sets `State = Realized` once the passage's elements match its kind (see the realization table);
   - `SetOwner(spaceId, cell, areaId)`: the single ownership write; updates the bounds of the old and new leaf, their same-space ancestors and the space;
   - geometry writes (`SetCell`, `SetFace`, box fills): update space bounds when a cell starts or stops being in use;
   - filling child areas by the default rule, and the removal methods (see Removal);
@@ -208,7 +208,7 @@ Keeping bounds tight needs write-side bookkeeping, and an ownership write must u
   - Deterministic: the same calls on the same map give the same result.
   - Not thread-safe; one editor per map at a time. Changing the map behind its back (object lists by hand, a second editor) makes it stale: construct a new one. Hand edits get no bookkeeping, and the validator reports what breaks.
   - Edits apply to the map the editor wraps; for a session's world that is a consumer's private copy (`LevelGenSession.World`), so they never reach the generator. Saving goes through `LevelGenWorldSerializer`.
-- Read-only helpers stay outside it: `GetStringIds(map)`, `GetPortalIndex(map)` and `ResolveTheme(map, areaId)` are public statics in `Api/`, for consumers that only read.
+- Read-only helpers stay outside it, in the public static class `LevelMapQueries` (`Api/`, named like `LevelMapValidation`), for consumers that only read: `GetStringIds(map)`, `GetPortalIndex(map)`, `ResolveTheme(map, areaId)`, `OpeningPasses(kind)` (see Openings) and `BlocksMovement(map, spaceId, faceRef)` / `BlocksSight(map, spaceId, faceRef)` (see Tables).
 
 - **Cancellation** (see `GENERATOR.md` § Cancellation):
   - Editor calls are atomic and take no token: a call cancelled halfway would break "a rejected call changes nothing". Bulk calls (default fill, `RemoveArea`) are linear in the cells they touch. Construction takes no token either; it costs O(cells in use), about one copy, once per editor.
@@ -324,7 +324,7 @@ These are semantic (geometry layer, D6), not mesh names. Theme data will later m
 
 - **Orientation:** `Slab` only on Z faces; `Wall` and `Railing` only on X/Y faces.
 - **Railing in practice:** a ~1 m railing is the boundary on the face of a storey's bottom cell row; the faces above it stay open. Heights come from the 1 m grid, so no height field is needed; half-walls work the same way.
-- **Movement and sight across a face** (used by UNDERTAKING_03 and consumers): a face blocks movement iff its type has `BlocksMovement` and no opening that passes movement cuts it; it blocks sight iff its type has `BlocksSight` and no opening that passes sight cuts it (see the opening kind table: a window passes sight, not movement). A horizontal face that doesn't block movement can be dropped through.
+- **Movement and sight across a face** (used by UNDERTAKING_03 and consumers): a face blocks movement iff its type has `BlocksMovement` and no opening that passes movement cuts it; it blocks sight iff its type has `BlocksSight` and no opening that passes sight cuts it (see the opening kind table: a window passes sight, not movement). A horizontal face that doesn't block movement can be dropped through. Consumers read both through `LevelMapQueries.BlocksMovement` and `BlocksSight`.
 
 ### Openings
 
@@ -366,7 +366,7 @@ LilOpening
   | `Hatch` | ✓ | ✓ | horizontal (Z: trapdoor, attic hatch) |
   | `Vent` | ✓ (crawling) | ✓ (grate) | any (wall or floor vent) |
 
-  Opening kinds are a closed set in the library, so a table derived from the kind (a small public helper such as `OpeningPasses(kind)`) is enough; per-opening flags like those of boundary types (which themes define) aren't needed. New behaviour comes with new kinds (a climbable window, a decorative grille you can't crawl through). The table gives what the hole allows; door leaves (open/closed) will later make doorways and hatches closeable.
+  Opening kinds are a closed set in the library, so a table derived from the kind (`LevelMapQueries.OpeningPasses(kind)`) is enough; per-opening flags like those of boundary types (which themes define) aren't needed. New behaviour comes with new kinds (a climbable window, a decorative grille you can't crawl through). The table gives what the hole allows; door leaves (open/closed) will later make doorways and hatches closeable.
 - **One boundary type per opening:** every face of an opening's rect has the same boundary type. Realization builds one frame per opening, so "a doorway in what?" needs one answer. Finishes may differ per face (the wall around and inside the inset keeps its own surfaces).
 - `Inset` examples: window sill and lintel are `MinV` and `MaxV`; door jambs are `MinU` and `MaxU` (0.1 each gives a 0.8 m door in a 1 m rectangle); a trapdoor frame uses all four.
 - An opening only lets the player *through* a boundary. Climbing between levels needs a feature as well (ladder, rope); a floor opening without one can only be dropped through (see passages).
@@ -415,7 +415,7 @@ LilMapArea
   Builder:     StrId          // builder that expanded / will expand it
   Seed:        long           // derived from parent seed and child index; see below
   Tags:        List<StrId>    // "storey", "stairwell", "flat", "bathroom", "entrance"...; sorted ascending
-  GraphNodeIds: List<Guid>    // nodes this subtree realises; finalized leaf: at most one; planned: contract; sorted ascending
+  GraphNodeIds: List<Guid>    // nodes this subtree realizes; finalized leaf: at most one; planned: contract; sorted ascending
   ChildIds:    List<int>      // ascending; removed children included; see Seed derivation
   State:       EnAreaState    // Planned (0), Expanded, Finalized; see Area states
 ```
@@ -444,7 +444,7 @@ LilMapArea
 - **Claim order.** When several builders can reach the same free cells, the result depends on which runs first. It stays deterministic because the builder framework (UNDERTAKING_04) fixes the expansion order, and pause/resume keeps it. Re-expanding one subtree removes its old children (tombstones, see Removal) and appends new ones; its siblings' seeds stay unchanged (see below), but the free space they find may change.
 - A parent area owns no cells directly; its shape is the union of its descendants' cells.
 - An area in state `Planned` is valid output: renderers may draw its bounds as a placeholder box (the extent it actually owns), even when its contract names several nodes.
-- **Areas and graph nodes.** The map has wide leeway in what a node is: part of an area, one area, or several areas at any level (usually an sXarea somewhere in the middle). `GraphNodeIds` lists the nodes this area's subtree realises:
+- **Areas and graph nodes.** The map has wide leeway in what a node is: part of an area, one area, or several areas at any level (usually an sXarea somewhere in the middle). `GraphNodeIds` lists the nodes this area's subtree realizes:
   - a finalized leaf has at most one node, so cell → leaf → node is O(1); a node smaller than an area (e.g. a 1×1×3 tile) gets its own leaf;
   - an expanded area's list equals the union of its children's lists (a storey {A, B}, its locked closet {B}, every other leaf {A});
   - a planned area's list is the contract for the builder that expands it. A planned leaf may name several nodes; for its cells the lookup returns the contract, "undecided" when it names more than one (the editor can show it; graph checks run on the final map, which has no planned areas).
@@ -463,24 +463,25 @@ LilMapArea
   - child: `Derive(parent.Seed, childIndex)`, where `childIndex` is the 0-based position in the parent's `ChildIds`.
   - Removed children stay in `ChildIds`, so removing one never shifts its siblings' indices or seeds. New children are appended after the tombstones, so a re-expanded subtree gets fresh seeds: re-expansion is a re-roll, not a replay.
   - Never derived from `Id`: ids are global creation order, so re-expanding one subtree with a different child count would shift the ids, and so the seeds, of every area created after it. With the index rule, a subtree's seeds depend only on its ancestors' seeds and positions.
+  - Seeds are not validated: `AddArea` sets them, and a wrong seed only changes what a later re-expansion produces, not the map's structure.
 
 ### Passages (type only)
 
-- `LilPassage`: a declared connection between two areas, planned by a parent builder and later realised by child builders (D5). It ties a graph edge to the openings, features or portals that implement it.
+- `LilPassage`: a declared connection between two areas, planned by a parent builder and later realized by child builders (D5). It ties a graph edge to the openings, features or portals that implement it.
 
 ```
 LilPassage
   Id:          int
   Removed:     bool           // tombstone; see Removal
   AreaA, AreaB: int
-  Region:      LilFaceRect?   // null = anywhere on the shared boundary
+  Region:      LilFaceRect?   // in AreaA's space; null = anywhere on the shared boundary
   Kind:        EnPassageKind  // Door, Open, Stairs, Vent, Climb, Drop, Portal
   Direction:   EnPassageDirection  // Bidirectional or OneWay (AreaA → AreaB); reuses the graph enum
   Required:    bool
   Secret:      bool           // must be concealed; copied from the graph edge when linked
   GraphEdgeId: Guid?          // null = not from the graph (purely architectural)
   State:       EnPassageState // Planned, Realized
-  OpeningIds, FeatureIds, PortalIds: List<int>  // what realised it; each ascending
+  OpeningIds, FeatureIds, PortalIds: List<int>  // what realized it; each ascending
 ```
 
 - **Direction per kind.** Only doors, vents and portals have a mechanism that makes them one-way; a drop is one-way by gravity:
@@ -497,10 +498,10 @@ LilPassage
 
   One-way stairs or ladders (collapsing, broken) are degeneration features for later; they will get their own kind or mechanism rather than reuse `Stairs`/`Climb`.
 - **One-way openings.** An opening of a `OneWay` `Door` or `Vent` passage is passable only from its `AreaA` side (`PassableFrom` names that face side); an opening of a `Bidirectional` passage is `Both`. `Drop` openings stay `Both`: gravity makes the drop one-way, not the hole.
-- **Portals agree with their passage.** A `Bidirectional` passage uses only bidirectional portals; a `OneWay` passage only one-way portals with `From` on the `AreaA` side and `To` on the `AreaB` side. Mixing (a bidirectional portal behind a one-way door) is not needed now and is not allowed.
-- **Realisation per kind** (checked once `State == Realized`; a `Planned` passage has nothing yet and is checked only for its direction):
+- **Portals agree with their passage.** A portal's `Direction` equals its passage's: a `Bidirectional` passage uses only bidirectional portals; a `OneWay` passage only one-way portals with `From` on the `AreaA` side and `To` on the `AreaB` side. Mixing (a bidirectional portal behind a one-way door) is not needed now and is not allowed.
+- **Realization per kind** (checked once `State == Realized`). A `Planned` passage may already list elements: builders link them one by one through `passageId` and call `MarkPassageRealized` at the end. In every state the links agree in both directions, each element is listed by one passage, and the direction, one-way and secret rules hold; only the table below waits for `Realized`.
 
-  | Kind | Realised by |
+  | Kind | Realized by |
   |---|---|
   | `Door` | ≥ 1 opening of kind `Doorway`, `Arch` or `Hole` on vertical faces (a `Hatch` is used only by `Climb` and `Drop`: going through a floor needs a climbing feature or a drop) |
   | `Vent` | ≥ 1 opening of kind `Vent` |
@@ -509,9 +510,9 @@ LilPassage
   | `Climb` | ≥ 1 `Ladder` or `Rope` feature (plus optional `Hatch`/`Hole` openings) |
   | `Drop` | ≥ 1 `Hole` or `Hatch` opening on a horizontal face with the `AreaA` cell above and the `AreaB` cell below; no climbing feature |
   | `Portal` | ≥ 1 portal |
-- When `GraphEdgeId` is set, the passage's areas realise the edge's nodes: `AreaA`'s `GraphNodeIds` contain one end of the edge and `AreaB`'s the other. `Direction` equals the edge's, and for `OneWay` the orientation matches too: `AreaA` holds the edge's `From`, `AreaB` its `To`. Planned areas qualify through their contract lists. Checked in UNDERTAKING_03 (graph consistency).
-- `Secret` is the parent builder's contract to the builders realising the passage: make it hidden. Every opening of a secret passage is secret (structural check, 01). UNDERTAKING_03 checks that `Secret` equals the edge's `Secret` when linked, and that a secret passage is realised by at least one opening, with every route through it crossing a secret opening: an open archway, or a portal or ladder without a secret opening, can't carry a secret edge. Secret nodes need no map field: their areas are found through `GraphNodeIds`.
-- `AreaA` and `AreaB` may be areas at any level (e.g. storey ↔ stairwell); the passage is not rewritten as builders go deeper. Every opening realising it lies on a face between a cell under `AreaA` and a cell under `AreaB` (same space, or across one of its portals).
+- When `GraphEdgeId` is set, the passage's areas realize the edge's nodes: `AreaA`'s `GraphNodeIds` contain one end of the edge and `AreaB`'s the other. `Direction` equals the edge's, and for `OneWay` the orientation matches too: `AreaA` holds the edge's `From`, `AreaB` its `To`. Planned areas qualify through their contract lists. Checked in UNDERTAKING_03 (graph consistency).
+- `Secret` is the parent builder's contract to the builders realizing the passage: make it hidden. Every opening of a secret passage is secret (structural check, 01). UNDERTAKING_03 checks that `Secret` equals the edge's `Secret` when linked, and that a secret passage is realized by at least one opening, with every route through it crossing a secret opening: an open archway, or a portal or ladder without a secret opening, can't carry a secret edge. Secret nodes need no map field: their areas are found through `GraphNodeIds`.
+- `AreaA` and `AreaB` may be areas at any level (e.g. storey ↔ stairwell); the passage is not rewritten as builders go deeper. Every opening realizing it lies on a face between a cell under `AreaA` and a cell under `AreaB` (same space, or across one of its portals).
 - One passage serves at most one graph edge; one edge may have several passages (e.g. two doors between the same node regions), unless the edge is a `Chokepoint`: then it has exactly one passage, whose openings may follow each other in series (a corridor with two doors) but never stand side by side; blocking any one of them separates the two nodes across this edge (UNDERTAKING_03). Because every reachable cell belongs to a node, an edge is always a crossing between the cells of its two nodes.
 
 ### Portals (type only)
@@ -524,7 +525,7 @@ LilPortal
   Removed:       bool           // tombstone; see Removal
   From, To:      LilPortalEnd
   Turn:          EnQuarterTurn  // in-plane rotation of To relative to From; seen from To.Side
-  Bidirectional: bool
+  Direction:     EnPassageDirection  // Bidirectional or OneWay (From → To); same graph enum as passages
 
 LilPortalEnd (readonly record struct)
   SpaceId: int
@@ -532,7 +533,7 @@ LilPortalEnd (readonly record struct)
   Side:    EnFaceSide           // side of the face the player stands on at this end
 ```
 
-- The player walks into `From.Rect` from `From.Side` and comes out of `To.Rect` on `To.Side`, moving away from it. With `Bidirectional`, the reverse also works.
+- The player walks into `From.Rect` from `From.Side` and comes out of `To.Rect` on `To.Side`, moving away from it. With `Direction == Bidirectional`, the reverse also works.
 - The two ends define a rigid transform (rotation + translation, no scaling or mirroring):
   - the direction into `From` (away from `From.Side`) maps to the direction out of `To` (towards `To.Side`);
   - `From`'s V axis maps to `To`'s V axis rotated by `Turn`;
@@ -545,7 +546,7 @@ LilPortalEnd (readonly record struct)
 - **The cells on an end's side** (where the player stands before entering, or appears after leaving) are non-solid and owned. The cells behind the end can be anything, solid included (the portal's opening is the named exception to "no opening against a solid"): from the portal's side the destination is seen instead, so they are never seen through it.
 - Two portal ends never share a face on the same side; on opposite sides of one face they may.
 - **Locked, secret and one-way portals reuse the opening.** `Locks`, `Secret` and `PassableFrom` live on openings, so a portal needing any of them sits in an opening with exactly its rect, and that opening carries the data. A portal in open air can't be locked, like an `Open` passage. The opening must be passable from the portal's side (`PassableFrom` is `Both` or names that side).
-- **Finding portals from the grid.** Faces hold no portal id (4 more bytes per face, +25 % memory, for a few dozen portals). Instead a portal index maps (space, face, side) to (portal, end): `LevelMapEditor` keeps one, rebuilt on construction like the bounds counts, and read-only consumers get a detached copy from the public static `GetPortalIndex(map)` in `Api/`, like `GetStringIds`. Reachability (UNDERTAKING_03) crosses portals through it.
+- **Finding portals from the grid.** Faces hold no portal id (4 more bytes per face, +25 % memory, for a few dozen portals). Instead a portal index maps (space, face, side) to (portal, end): `LevelMapEditor` keeps one, rebuilt on construction like the bounds counts, and read-only consumers get a detached copy from `LevelMapQueries.GetPortalIndex(map)`, like `GetStringIds`. Reachability (UNDERTAKING_03) crosses portals through it.
 
 ### Entities
 
@@ -562,12 +563,12 @@ LilEntity
   Rotation:  Quaternion       // full rotation (D2)
   Anchor:    LilPoint         // cell the entity is in (not solid); its owner is the entity's area
   Mount:     EnMount          // face of the anchor cell it hangs on; None = free-standing
-  PoiId:     Guid?            // graph POI this entity realises; set iff Kind == Poi
+  PoiId:     Guid?            // graph POI this entity realizes; set iff Kind == Poi
 ```
 
 - `Anchor` answers "which room is it in": the entity's area is the anchor cell's owner, and its theme follows from that area. There is no stored `AreaId`: a copy would go stale on every `SetOwner` (expanding a room hands its cells to children, and the bed moves to the bedroom leaf by itself), and the lookup is O(1). The anchor cell is never solid: a clock on a brick wall is anchored in the air cell in front of it, with the wall's face as `Mount`. `Feature` cells are allowed (a lamp on a staircase); there an entity is free-standing (`Mount == None`) or mounted on the box's boundary faces, since the faces inside a feature box are empty. `Mount` (`EnMount`, see Primitives) answers "what does it hang on", naming one of the anchor cell's six faces. The side is implied (the side facing the anchor cell), so no extra coordinates are needed. Together they are D2's "anchor cell or face".
 - **A mounted entity sits on its face:** with `Mount != None`, `Position` is the attachment point (the bottom of a standing object, the back of a wall-hung one, the top of a hanging one) and lies on the mounted face's grid plane within `PositionEpsilon`: `Floor` at `z`, `Ceiling` at `z + 1`, `XMinus` at `x`, `XPlus` at `x + 1`, likewise for Y. The boundary's thickness is not included: realization offsets the asset by half of it (see Floor height). Asset pivots in realization follow this convention (06). A free-standing entity (`Mount == None`) only has to lie in the closed anchor box.
-- `Kind == Poi` exactly when `PoiId` is set, and at most one live entity realises a POI, so POI ↔ entity traceability is unambiguous. Whether the POI exists in the graph and lies in an area realising its node is checked in UNDERTAKING_03.
+- `Kind == Poi` exactly when `PoiId` is set, and at most one live entity realizes a POI, so POI ↔ entity traceability is unambiguous. Whether the POI exists in the graph and lies in an area realizing its node is checked in UNDERTAKING_03.
 - `Key` is always set (`!= 0`): every entity needs a semantic key for realization, markers and spawns too (e.g. `"spawn.player"`).
 - `AddEntity` validates all of the above. Cell writes (`SetOwner(…, 0)` or a solid fill under an anchor) are not refused by the editor, which keeps no anchor index for such a rare mistake; the validator catches them.
 - Uses: morphers removing a wall know what hangs on it; degeneration mounts furniture on ceilings or walls explicitly, not just by rotation; validation rejects a clock on thin air.
@@ -612,7 +613,7 @@ LilPieceSource (readonly record struct)
 - **Removal:** a piece references its source object through `Source.Id`, so removing an opening, feature or entity deletes the pieces sourced from it (pieces are output, so they are really deleted, not tombstoned).
 - **Staleness is realization's concern:** after a geometry edit, pieces built from those cells or faces may no longer match. 01 guarantees only valid shapes and live references; detecting and regenerating stale pieces (dirty regions or a full re-run) belongs to UNDERTAKING_06.
 
-Asset authoring conventions (D8): 1 m module, pivot at the minimum corner of the cell/face, Z up, +Y forward.
+Asset authoring conventions (D8): 1 m module, pivot at the minimum corner of the cell/face, Z up, +Y forward. Entity assets are the exception: their pivot is the attachment point (see Entities), because entities are placed freely rather than on the module grid.
 
 ## Validation in this undertaking
 
@@ -638,7 +639,7 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03). 
 - Every face's boundary kind fits its axis: `Slab` on Z faces, `Wall` and `Railing` on X/Y faces.
 - Cells are canonical: `Shape == Full`; `Material == 0` unless `Fill == Solid`; (with the feature rule below) an `Empty` cell is the default cell.
 - All floats are finite (no NaN or infinity): `Position`, `Rotation`, `Scale`, `Thickness`, `Inset`.
-- Every `Rotation` is a unit quaternion within a named tolerance.
+- Every `Rotation` is a unit quaternion within `RotationEpsilon` (see Conventions).
 - `Fill == Feature` ⇔ `Feature != 0`, and the feature box contains the cell.
 - Every cell in a feature's `Box` has `Fill == Feature` and `Feature == Id` (with the rule above: no cell outside the box references it).
 - A face between two cells of the same feature is fully empty (boundary 0, finishes 0, no opening).
@@ -654,18 +655,18 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03). 
 - Every opening of a secret passage is secret (`Opening.PassageId == P` and `P.Secret` ⇒ `Opening.Secret`).
 - Passage `Direction` is allowed for its `Kind` (see the direction table).
 - Openings of a `OneWay` `Door` or `Vent` passage are passable only from the `AreaA` side; openings of a `Bidirectional` passage are `Both`.
-- A `Realized` passage's openings, features and portals match its kind (see the realisation table); a `Drop` opening has its `AreaA` cell above.
-- Portals of a `Bidirectional` passage are bidirectional; portals of a `OneWay` passage are one-way, `From` on the `AreaA` side and `To` on the `AreaB` side.
+- A `Realized` passage's openings, features and portals match its kind (see the realization table); a `Drop` opening has its `AreaA` cell above.
+- A portal's `Direction` equals its passage's; for a `OneWay` passage, `From` on the `AreaA` side and `To` on the `AreaB` side.
 - Opening `Inset` values are ≥ 0 and leave a positive clear area (`MinU + MaxU` < rect U size, `MinV + MaxV` < rect V size).
 - Opening ↔ passage links agree in both directions: `Opening.PassageId == P` ⇔ the opening is in `P.OpeningIds`. Likewise for the features and portals a passage lists: each is listed by at most one passage.
 - Feature `Direction` is set and cardinal for `Stairs`/`Ramp`, `null` otherwise. Feature `Mount` is a wall face or `None` for `Ladder`, `Ceiling` or `None` for `Rope`, `None` otherwise. A mounted ladder or rope has something to hang on at the named face of every cell in its column (ladder) or of its top cell (rope): a `Mountable` boundary, or a solid cell on the other side.
-- Portal ends: sizes match under `Turn` (U and V swapped for `R90`/`R270`); the two ends are not the same rect on the same side.
+- Portal ends: sizes match under `Turn` (U and V swapped for `R90`/`R270`).
 - Each portal end's faces are passable from its side: no face has a movement-blocking boundary, or one opening has exactly the end's rect, a kind that passes movement, and is passable from that side (`PassableFrom` is `Both` or that side).
 - The cells on each portal end's side are non-solid and owned.
-- No two portal ends share a face on the same side.
+- No two portal ends share a face on the same side (the two ends of one portal included).
 - Area tree: ids unique, parent/child links consistent, no cycles, `Depth` matches.
 - `GraphNodeIds`: sorted, no duplicates; a `Finalized` area has at most one (a `Planned` one may have any number); a `Reserved` area has none; an expanded area's list equals the union of its live children's. (Whether the ids exist in the graph is UNDERTAKING_03.)
-- Every opening of a passage lies on a face between a cell under its `AreaA` and a cell under its `AreaB`; for an opening at a portal end, the cell on the portal's side is under one of them and the cell on the other end's side under the other.
+- Every opening of a passage lies on a face between a cell under its `AreaA` and a cell under its `AreaB`; for an opening at a portal end, the cell on the portal's side is under one of them and the cell on the other end's side under the other. When `Region` is set, every opening of the passage in `AreaA`'s space lies within it (for a passage across a portal, the openings at the end in `AreaA`'s space).
 - Every owner id in `Owners` is an existing live leaf area of that space.
 - Theme path: an area that sets `Zone` resolves to a non-zero subtheme, and one that sets `Subtheme` resolves to a non-zero theme (no level below an unset one). Whether the combination exists in the catalog is UNDERTAKING_06.
 - A `Reserved` area is a leaf (it has no live children).
@@ -708,7 +709,7 @@ public static class LevelMapValidation   // Api/
 1. **Review design.** Done 2026-11-30: point-by-point review and consistency pass; decisions mirrored in `MAP-NOTES.md`.
 2. **Primitives.**  `LilBox`, `LilFaceRef`, `LilFaceRect`, `LilInset`, `EnFaceSide`, `EnQuarterTurn`, `EnMount`, face addressing and U/V axis helpers; compass mapping in `EnDir`'s XML docs. Tests: containment, intersection, face/neighbour mapping, negative coordinates.
 3. **Grid.** `LilChunkGrid<TChunk>`, `LilGeometryChunk`, `LilOwnerChunk`, `LilCell`, `LilFace`, public read helpers and internal raw writes on `LilSpace`, box helpers and the cached accessor. `LayerCounts` (per-axis layer counts and the tight box they imply). Tests: the default `LilCell` is `Empty` and `Full`; sparse allocation, reads of missing chunks, chunk borders, negative coordinates (the floor-division examples on all three axes, Z with its own shift), (Z, Y, X) enumeration order independent of allocation order, coordinate limits (cell writes at −8192 and 8191 succeed, at −8193 and 8192 throw; a face write on plane 8192 succeeds, on 8193 throws; a box with any cell beyond the limit is rejected), face ownership at max edges, owner writes not allocating geometry chunks; a roof write on top of a 4-high box allocates exactly one layer of face-only chunks; `SortedKeys` is current right after a chunk is allocated. `LayerCounts`: the box grows when a cell beyond an edge is added, shrinks past every emptied layer when an edge layer empties, becomes empty when the last cell is removed, and matches a box computed from scratch after a seeded random sequence of adds and removes.
-4. **Map objects.** `LilMap` contents, string table and `GetStringIds`, tables, openings, area tree, entities; type-only records (features, passages, portals, pieces); live enumeration of object lists; `ResolveTheme(map, areaId)` with the prefix and reset rule (see Theme inheritance). `LevelMapEditor` (see Writing a map):
+4. **Map objects.** `LilMap` contents, string table, tables, openings, area tree, entities; type-only records (features, passages, portals, pieces); live enumeration of object lists; `LevelMapQueries` (`GetStringIds`, `GetPortalIndex`, `ResolveTheme(map, areaId)` with the prefix and reset rule (see Theme inheritance), `OpeningPasses`, `BlocksMovement`, `BlocksSight`). `LevelMapEditor` (see Writing a map):
    - construction rebuilding the interner and all counts from a map;
    - object creation (`Add*`: ids, parent/child links, `Depth`, derived seeds);
    - `Intern`, `TryGetStringId`, `SetOwner` (bounds of leaf, same-space ancestors and space), geometry writes (space bounds);
@@ -729,7 +730,7 @@ public static class LevelMapValidation   // Api/
 
    Issue subject tests (`LilIssueSubject` extended with `SpaceId`, `Box`, `Rect` and the map kinds; see Reporting): the shape is enforced per kind; each factory produces a valid subject; the graph factories are unchanged.
 
-   Public-API tests: every method rejects unknown or removed ids, coordinates beyond the coordinate limits and out-of-range table indices with the documented exception, and a rejected call leaves the map unchanged (`DeepAssert.Equal` with a copy taken before); `AddArea` assigns `Count + 1`, appends to the parent's `ChildIds`, sets `Depth` and derives the seed from the parent seed and child index (roots from the world seed and root index); `TryGetStringId` sees strings interned through the same editor; the portal index finds both ends of a portal (and `GetPortalIndex` returns the same entries), and forgets a removed portal; adding a portal on faces that block movement without a matching opening throws; a point at the centre of `From.Rect` maps to the centre of `To.Rect` for every `Turn`, and the transform maps `From`'s V axis as specified; `AddFeature` over a non-empty cell throws and changes nothing; `AddFeature` clears the faces inside its box (a staircase box across a slab plane leaves no slab inside); `AddFeature` over part of an opening throws; `RemoveFeature` leaves empty cells and empty inner faces; `AddEntity` with `Kind == Poi` but no `PoiId`, or a `PoiId` on another kind, throws; a wall-mounted entity off its face plane throws; an anchor in a solid cell throws; after `SetOwner` moves an anchor cell to a child area, the entity's area (owner lookup) is the child; `RemoveArea` with an entity anchored inside succeeds and the validator then reports the unowned anchor; `AddOpening` stamps its id into every face of its rect; `AddOpening` across two boundary types, on a face without a movement-blocking boundary (open face, curtain), over a face already cut by another opening, outside the space bounds, or with an inset leaving no clear area throws; `AddOpening` with a non-secret opening on a secret passage, or with `PassableFrom` not matching a `OneWay` passage, throws; a `Doorway` on a slab or a `Hatch` on a wall throws; a `Window` on a slab is accepted; `AddPortal` with sizes that don't match under `Turn`, with a solid or unowned cell on an end's side, or on a face side already used by another portal end throws; a one-way portal on a `Bidirectional` passage throws; `AddPassage` with `AreaA == AreaB`, or with a direction its kind doesn't allow (e.g. a `OneWay` `Stairs` passage), throws; passing `passageId` inserts the new id into the passage's list in ascending order (and sets the opening's `PassageId`); `AddArea` under a `Planned` parent makes it `Expanded`; `FinalizeArea` on an area with live children throws; `ResetArea` after removing all children returns the area to `Planned`; a window face blocks movement but not sight, a doorway face blocks neither; `SetCell` with a non-canonical cell (e.g. `Empty` with a `Material`) throws and changes nothing; a boundary type added with flags reads back the same flags.
+   Public-API tests: every method rejects unknown or removed ids, coordinates beyond the coordinate limits and out-of-range table indices with the documented exception, and a rejected call leaves the map unchanged (`DeepAssert.Equal` with a copy taken before); `AddArea` assigns `Count + 1`, appends to the parent's `ChildIds`, sets `Depth` and derives the seed from the parent seed and child index (roots from the world seed and root index); `TryGetStringId` sees strings interned through the same editor; the portal index finds both ends of a portal (and `GetPortalIndex` returns the same entries), and forgets a removed portal; adding a portal on faces that block movement without a matching opening throws; a point at the centre of `From.Rect` maps to the centre of `To.Rect` for every `Turn`, and the transform maps `From`'s V axis as specified; `AddFeature` over a non-empty cell throws and changes nothing; `AddFeature` clears the faces inside its box (a staircase box across a slab plane leaves no slab inside); `AddFeature` over part of an opening throws; `RemoveFeature` leaves empty cells and empty inner faces; `AddEntity` with `Kind == Poi` but no `PoiId`, or a `PoiId` on another kind, throws; a wall-mounted entity off its face plane throws; an anchor in a solid cell throws; after `SetOwner` moves an anchor cell to a child area, the entity's area (owner lookup) is the child; `RemoveArea` with an entity anchored inside succeeds and the validator then reports the unowned anchor; `AddOpening` stamps its id into every face of its rect; `AddOpening` across two boundary types, on a face without a movement-blocking boundary (open face, curtain), over a face already cut by another opening, outside the space bounds, or with an inset leaving no clear area throws; `AddOpening` with a non-secret opening on a secret passage, or with `PassableFrom` not matching a `OneWay` passage, throws; a `Doorway` on a slab or a `Hatch` on a wall throws; a `Window` on a slab is accepted; `AddPortal` with sizes that don't match under `Turn`, with a solid or unowned cell on an end's side, or on a face side already used by another portal end throws; a one-way portal on a `Bidirectional` passage throws; `AddPassage` with `AreaA == AreaB`, or with a direction its kind doesn't allow (e.g. a `OneWay` `Stairs` passage), throws; passing `passageId` inserts the new id into the passage's list in ascending order (and sets the opening's `PassageId`); `AddArea` under a `Planned` parent makes it `Expanded`; `FinalizeArea` on an area with live children throws; `ResetArea` after removing all children returns the area to `Planned`; a window face blocks movement but not sight, a doorway face blocks neither (`LevelMapQueries.BlocksMovement`/`BlocksSight`); `SetCell` with a non-canonical cell (e.g. `Empty` with a `Material`) throws and changes nothing; a boundary type added with flags reads back the same flags.
 
    Table tests: adding the same boundary type or finish twice returns the same index; the same key with different fields throws; `TryGetBoundaryType`/`TryGetFinish` find added entries on a newly constructed editor; adding the 65 537th entry throws (loop test).
 
@@ -758,11 +759,11 @@ None at the moment.
 - **Removal:** removed objects stay in their list as tombstones (`Removed`), keeping ids dense and references valid; removal helpers clear live references first; removed children keep their `ChildIds` position, so sibling seeds never shift; no compaction.
 - **Strings:** interned into `LilMap.Strings` from the start. The list is plain data; the interner (string → id dictionary) lives in `LevelMapEditor` and is rebuilt from the list whenever an editor is constructed.
 - **Format version:** not bumped for now; compatibility of saved data matters only from Early Access on.
-- **Rotation:** `Quaternion`.
+- **Rotation:** `Quaternion`, unit length within `RotationEpsilon` = 1e-4.
 - **Chunk size:** 16×16×4 (was 16³): Z padding at most 3 cells, the face-only roof layer bounded, every per-chunk array below the Large Object Heap threshold.
 - **Owner storage:** separate owner grid next to the geometry grid, both built on a generic chunk grid. Ownership is stored data and the source of truth for area shapes; the priority rule only fills it initially.
 - **Locks on openings:** each opening keeps its own copy of the conditions (`LilCondition`) it requires.
-- **Passage kinds and direction:** doors, vents and portals may be one-way; open ground, stairs and climbs are bidirectional; drops are one-way by gravity. Realized passages are realised by the elements their kind names; a `Door` by doorways, arches or holes in walls, never by a floor opening.
+- **Passage kinds and direction:** doors, vents and portals may be one-way; open ground, stairs and climbs are bidirectional; drops are one-way by gravity. Realized passages are realized by the elements their kind names; a `Door` by doorways, arches or holes in walls, never by a floor opening.
 - **One-way openings:** `LilOpening.PassableFrom` (the opening's own copy of direction) says which side can open or pass it.
 - **Entity area:** derived from the anchor cell's owner (no `AreaId`); anchor never solid; `Kind == Poi` ⇔ `PoiId`, one entity per POI; mounted entities' `Position` lies on the face plane.
 - **Cancellation:** editor calls atomic (no token); map steps check the token only before their first write; validation cancellable per stage, check and chunk; serialization and copy not cancellable (linear; revisit if needed).
@@ -775,8 +776,8 @@ None at the moment.
 - **Faces inside features:** always empty, so a stairwell needs no hole object; railings, walls and openings (hatch with lid, lock, secret) only on the box's boundary faces.
 - **Edge properties:** `Secret` is copied to the passage (contract) and its openings (what the game reads); `Chokepoint` (exactly one passage, openings in series) and one-way orientation (`AreaA` holds `From`) are UNDERTAKING_03 rules, with no map field.
 - **Space and area bounds:** nullable and always tight (grow and shrink with every write), kept by per-layer counts in `LevelMapEditor` (never stored in the map); cover cells in use, not face-only chunks.
-- **Map writes:** all writes go through the public `LevelMapEditor` (`Api/`), used by the generator and the editor app alike; it holds the interner and the bounds counts, creates objects and validates every call. The map stays plain data with public reads and internal raw grid writes.
-- **Portals:** each end names its side; a quarter turn plus the ends' orientations give a rigid transform (rect centre to rect centre), so ends may face any direction. A portal acts only from its side; its faces are open or exactly one opening that passes movement (allowed even against a solid behind it), which carries locks, secrecy and direction; found through a portal index, not a face field.
+- **Map writes:** all writes go through the public `LevelMapEditor` (`Api/`), used by the generator and the editor app alike; it holds the interner and the bounds counts, creates objects and validates every call. The map stays plain data with public reads and internal raw grid writes. Read-only helpers live in `LevelMapQueries` (`Api/`).
+- **Portals:** each end names its side; a quarter turn plus the ends' orientations give a rigid transform (rect centre to rect centre), so ends may face any direction. A portal acts only from its side; its faces are open or exactly one opening that passes movement (allowed even against a solid behind it), which carries locks, secrecy and direction; found through a portal index, not a face field. `Direction` uses the graph's `EnPassageDirection`, like passages, and equals its passage's.
 - **Area bounds across spaces:** containment is checked only between areas in the same space.
 - **Unowned cells:** allowed and mean free void that any builder may claim. Entity anchors, at least one side of every boundary face, the cells on each portal end's side, and every reachable cell must be owned.
 - **Reserved void:** deliberate gaps are owned by a leaf with `Role == Reserved`; never free, never reachable.
@@ -789,7 +790,7 @@ None at the moment.
 - **Chunks:** kept (growth, uniform addressing, per-chunk bookkeeping). `Dictionary` lookup plus cached (Z, Y, X) sorted keys; floor division by shift and mask; canonical serialization skips all-default chunks; coordinates within ±2¹³ (float precision of positions, ~1 mm).
 - **Enums:** enums in map data declared `: byte` (others may be wider; `EnIssueCode` becomes `ushort`); grid struct sizes pinned (cell 8, face 12, owner 4 bytes).
 - **Theme inheritance:** 0 = inherit; (`Theme`, `Subtheme`, `Zone`) is inherited by prefix, and setting a level resets the ones below; values read through one resolving helper. `Builder`, `Tags`, `Role`, `Priority`, `Seed` don't inherit.
-- **Areas ↔ nodes:** `GraphNodeIds` lists the nodes a subtree realises; finalized leaf at most one, planned leaf any number (its contract), expanded area = union of children, reserved area none. Transit space always belongs to a node.
+- **Areas ↔ nodes:** `GraphNodeIds` lists the nodes a subtree realizes; finalized leaf at most one, planned leaf any number (its contract), expanded area = union of children, reserved area none. Transit space always belongs to a node.
 - **Passages ↔ edges:** passages may join areas at any level; one passage serves at most one edge, one edge may have several passages (a chokepoint edge exactly one).
 - **Area growth:** areas may claim free void; ownership writes go through one helper that keeps the bounds of the leaf, its same-space ancestors and the space tight. Expansion order (UNDERTAKING_04) keeps results deterministic.
 
@@ -831,7 +832,7 @@ None at the moment.
 - 2026-11-30: `MaxCoordinate` lowered from 2²⁰ to 2¹³ (±8 km) because of `float` precision of positions (spacing ≤ ~1 mm); positions limited too; anchor check uses `PositionEpsilon` = 0.01 m.
 - 2026-11-30: Boundary behaviour as flags (`BlocksMovement`, `BlocksSight`, `Mountable`) separate from `Kind`; see-through boundaries only between non-solid cells; openings only in movement-blocking boundaries; floors and mounts defined by flags; railing height from the grid; canonical cells; finish 0 on a visible surface = theme default.
 - 2026-11-30: Graph edge properties: `Secret` on passages and openings (own copy, like locks), chokepoint and one-way orientation rules for UNDERTAKING_03.
-- 2026-11-30: Passage direction per kind (table), one-way openings (`PassableFrom`), realisation per kind, portals agree with their passage's direction; all structural checks in 01.
+- 2026-11-30: Passage direction per kind (table), one-way openings (`PassableFrom`), realization per kind, portals agree with their passage's direction; all structural checks in 01.
 - 2026-11-30: Portals and the grid: acts only from its side, faces open or exactly one opening (which carries locks, secrecy, direction), cells on its side non-solid and owned, no shared face sides, translation centre to centre, portal index in the editor and `GetPortalIndex`.
 - 2026-11-30: Faces inside a feature box are always empty; openings and railings only on its boundary faces (ladder hatch on the column's top face); `AddFeature` requires empty cells, clears inner faces, never cuts an opening.
 - 2026-11-30: Opening kinds: fixed movement/sight behaviour and allowed faces per kind (windows pass sight, not movement); movement/sight rule counts only openings that pass; one boundary type per opening; `AddOpening` and validation check both.
@@ -845,4 +846,5 @@ None at the moment.
 - 2026-11-30: Cancellation: editor calls atomic, map steps plan then write (no reset needed), validation checks per stage, check and chunk, serialization and copy not cancellable for now.
 - 2026-11-30: Consistency pass: entity positions on the grid plane (realization adds half the boundary thickness); a portal end's opening may border a solid; a portal's opening must pass movement; passage openings across portals in validation; "type only" redefined (editor methods and validation exist, no builder); status, goals, phase 1 and phase 4 list updated; small wording fixes.
 - 2026-11-30: Doors and windows to nowhere (degeneration) modelled as a shallow niche: opening between two non-solid cells, solid surface or wall 1 m behind.
-- 2026-11-30: Review fixes: `: byte` only for enums in map data (`EnIssueCode` becomes `ushort` for the 200/300 ranges); validator stage 1 allows all-default chunks; editor API limited to what generation needs (state transitions, passage links at creation; editing existing objects deferred to `MAP-NOTES.md` § Undecided); editor guarantees reference integrity and its `Add*` rules, everything else is the validator's (`RemoveArea` no longer checks anchors); `Door` realised by doorways, arches or holes in walls, not hatches; `AddOpening` (stamps its faces), `AddPortal` and `AddPassage` rules; `ResolveTheme(map, areaId)`; editor construction runs validator stages 1 and 2 with the full reference list; tighter coordinate limits (cells [−8192, 8191], face planes and positions [−8192, 8192], chunk key ranges); ordering checks for `Tags`, `ChildIds` and passage element lists.
+- 2026-11-30: Review fixes: `: byte` only for enums in map data (`EnIssueCode` becomes `ushort` for the 200/300 ranges); validator stage 1 allows all-default chunks; editor API limited to what generation needs (state transitions, passage links at creation; editing existing objects deferred to `MAP-NOTES.md` § Undecided); editor guarantees reference integrity and its `Add*` rules, everything else is the validator's (`RemoveArea` no longer checks anchors); `Door` realized by doorways, arches or holes in walls, not hatches; `AddOpening` (stamps its faces), `AddPortal` and `AddPassage` rules; `ResolveTheme(map, areaId)`; editor construction runs validator stages 1 and 2 with the full reference list; tighter coordinate limits (cells [−8192, 8191], face planes and positions [−8192, 8192], chunk key ranges); ordering checks for `Tags`, `ChildIds` and passage element lists.
+- 2026-11-30: Review nits: Scope and non-goal wording; -ize spelling (realize, realization) throughout; `RotationEpsilon` named; table ids `Count`, object ids `Count + 1`; passage `Region` in `AreaA`'s space and checked against openings; `Planned` passages may list elements (kind table only once `Realized`); `LilPortal.Direction` (`EnPassageDirection`) replaces `Bidirectional`; duplicate portal-end check merged; entity asset pivots at the attachment point; 16³ roof figure corrected (~34 MB); read-only helpers in `LevelMapQueries` (with `OpeningPasses`, `BlocksMovement`, `BlocksSight`); seeds not validated.
