@@ -129,7 +129,7 @@ Builders re-expand subtrees and morphers remove openings, entities and areas. De
 ### Space and grid
 
 - `LilSpace`: one self-contained coordinate frame with its own grids (D3). Normal maps have one; non-Euclidean tricks add more, joined by portals.
-- `LilChunkGrid<TChunk>`: generic sparse grid of 16³ chunks. Owns chunk addressing, allocation on first write and ordering; knows nothing about what a chunk holds. Shared by both grids below, so the addressing code exists once.
+- `LilChunkGrid<TChunk>`: generic sparse grid of 16×16×4 chunks (see Why 16×16×4). Owns chunk addressing, allocation on first write and ordering; knows nothing about what a chunk holds. Shared by both grids below, so the addressing code exists once.
 - `LilGeometryChunk`: geometry layer of one chunk: cells and the faces they own.
 - `LilOwnerChunk`: structure layer of one chunk: which leaf area owns each cell.
 
@@ -142,33 +142,35 @@ LilSpace
   Owners:   LilChunkGrid<LilOwnerChunk>      // how builders divided the space
 
 LilChunkGrid<TChunk>       // sparse, chunked
-  ChunkSize = 16, ChunkShift = 4, ChunkMask = 15   // 16³ = 4096 cells per chunk
+  ChunkSizeX = 16, ChunkSizeY = 16, ChunkSizeZ = 4 // 16×16×4 = 1024 cells per chunk
+  ChunkShiftX/Y/Z = 4/4/2, ChunkMaskX/Y/Z = 15/15/3
   Chunks: Dictionary<LilPoint, TChunk>             // keyed by chunk coordinate; lookup only
   SortedKeys: LilPoint[]                           // cached (Z, Y, X) order; rebuilt when a chunk is added
   TryGet chunk, GetOrCreate chunk, local index helpers
 
 LilGeometryChunk
-  Origin: LilPoint         // chunk coordinate × ChunkSize
-  Cells:  LilCell[4096]
-  Faces:  LilFace[3 × 4096] // -X, -Y, -Z face of each cell
+  Origin: LilPoint         // chunk coordinate × chunk size, per axis
+  Cells:  LilCell[1024]
+  Faces:  LilFace[3 × 1024] // -X, -Y, -Z face of each cell
 
 LilOwnerChunk
   Origin: LilPoint
-  Owner:  int[4096]        // owning leaf area id; 0 = none
+  Owner:  int[1024]        // owning leaf area id; 0 = none
 ```
 
 - `Bounds` is the tight bounding box of every cell *in use*: a non-default `LilCell` or a non-zero owner. Faces written past the max edge (the +X/+Y/+Z faces of the outermost cells) don't extend it, so face-only chunks lie outside it. It grows and shrinks with every write, so it always matches the current data; `null` when no cell is in use. Kept by `LevelMapEditor` (see Bounds tracking).
 - **Why chunks** in a finite, mostly filled map: growth without knowing the final extent (a write outside allocates one chunk; nothing is copied), uniform addressing independent of history, and room for per-chunk bookkeeping later (dirty flags for editor redraws, copy-on-write copies, parallel realization). Saving empty space is a minor benefit. A single dense box per space and variable-size regions were considered and rejected.
-- **Addressing:** chunk coordinate = `c >> ChunkShift`, local = `c & ChunkMask`, origin = `chunk << ChunkShift`. `>>` on `int` is arithmetic, so it floors for negatives; never `c / 16`, which rounds towards zero (−1 would land in chunk 0 at local −1). Examples: −1 → chunk −1, local 15; −16 → chunk −1, local 0; −17 → chunk −2, local 15.
-- Index inside a chunk: `x + y·16 + z·256` (local coordinates).
+- **Why 16×16×4** (16³ was the first choice): maps are wide and low (storeys of 3 m), and whole chunks are allocated, so the chunk height decides the padding. A dense 300×150×18 map allocates 304×160×32 cells with 16³ (~75 MB) but 304×160×20 with 16×16×4 (~47 MB; ~39 MB without padding). Flat chunks also bound the face-only roof layer (see below) and keep every per-chunk array below the 85 000-byte Large Object Heap threshold (cells 8 KB, faces 36 KB, owner 4 KB), so world copies never allocate large objects. 1024 cells keep per-chunk overhead (a dictionary entry, array headers) negligible; ~950 chunks for the example. A power-of-two height can't follow 3 m storeys anyway; 4 is the smallest height that keeps the overhead small.
+- **Addressing:** per axis, chunk coordinate = `c >> ChunkShift`, local = `c & ChunkMask`, origin = `chunk << ChunkShift`, with that axis's shift and mask. `>>` on `int` is arithmetic, so it floors for negatives; never use division, which rounds towards zero (−1 would land in chunk 0 at local −1). Examples on X/Y (shift 4): −1 → chunk −1, local 15; −16 → chunk −1, local 0; −17 → chunk −2, local 15. On Z (shift 2): −1 → chunk −1, local 3; −4 → chunk −1, local 0; −5 → chunk −2, local 3.
+- Index inside a chunk: `x + y·16 + z·256` (local coordinates; z < 4).
 - **Order:** chunks compare by Z, then Y, then X (signed). Same order as cells inside a chunk (X fastest), so the whole grid reads in one consistent order, storey by storey. Every enumeration and serialization uses `SortedKeys`; dictionary order is never observed.
 - **Lookup:** `Dictionary` gives O(1) access; the structure is hidden behind the API, so a dense chunk array can replace it if profiling asks. Hot loops avoid per-cell lookups through box helpers (fill / iterate a box chunk by chunk) and a small accessor struct that caches the last chunk itself. No read cache lives in the grid, because a published world may be read by several threads; the only cache, `SortedKeys`, is rebuilt eagerly by the internal write that allocates a chunk, never lazily on read.
 - **Canonical form:** chunks are never freed during generation, so the allocated set depends on history. Serialization writes chunks in sorted order and skips chunks holding only defaults; structural comparison (`DeepAssert`, see phase 4; record equality compares the grid by reference) treats a missing chunk and an all-default one as equal. Two maps with the same content serialize identically.
 - **Coordinate limits:** cell coordinates stay within ±`MaxCoordinate` (2²⁰, about ±1000 km), so `LilBox.Max` and chunk arithmetic never overflow. Checked by `LilBox`, `LevelMapEditor` writes and the validator.
 - Chunks are allocated on first write, independently in each grid. Reads of missing chunks return default (empty cell, no face, no owner).
-- Ownership is usually written long before geometry: a planned area owns its volume while nothing is built there yet. Keeping it in its own grid means that costs only owner chunks (16 KB each), not geometry chunks.
+- Ownership is usually written long before geometry: a planned area owns its volume while nothing is built there yet. Keeping it in its own grid means that costs only owner chunks (4 KB each), not geometry chunks.
 - `LilOwnerChunk` starts as a plain `int` per cell. A compact encoding (single value for a chunk with one owner, or a small per-chunk list of owners plus short per-cell indices) can come later without changing the API.
-- The +X/+Y/+Z faces of a box at its maximum edge live in the neighbouring chunk; writing them may allocate a geometry chunk that holds only faces. Accepted.
+- The +X/+Y/+Z faces of a box at its maximum edge live in the neighbouring chunk; writing them may allocate a geometry chunk that holds only faces. The common case is the roof slab: the ceiling of the top storey is the `(cell + Z, Z)` face of the top cells, so when the map height is a multiple of 4 the roof allocates one extra layer of face-only chunks (~9 MB for a 300×150 roof; it was ~37 MB with 16³). Accepted.
 - Reads go through public `LilSpace` helpers (get cell, face, owner, box iteration, cached accessor), so callers never touch chunks directly. Raw writes (set cell, face, owner) are `internal`, used only by `LevelMapEditor`, the deserializer and tests.
 
 ### Writing a map (`LevelMapEditor`)
@@ -231,7 +233,7 @@ LilFace (struct)
 
 ![Floor height with centred slabs: step next to bare rock, no step with the same slab on rock](img/floor-height.svg)
 
-Target sizes (with `byte` enums): `LilCell` 8 bytes (`Fill` 1 + `Shape` 1 + `Material` 2 + `Feature` 4), `LilFace` 12 bytes (three `ushort` + `int`, padded from 10), owner 4 bytes. Per cell with its three faces and owner: 48 bytes, so a dense 300×150×18 map (~810k cells) takes about 39 MB; sparse chunks keep real maps well below that. Field order may be tuned in code, but these sizes are the budget; a test pins them (`Unsafe.SizeOf<T>()`).
+Target sizes (with `byte` enums): `LilCell` 8 bytes (`Fill` 1 + `Shape` 1 + `Material` 2 + `Feature` 4), `LilFace` 12 bytes (three `ushort` + `int`, padded from 10), owner 4 bytes. Per cell with its three faces and owner: 48 bytes, so the ~810k cells of a dense 300×150×18 map take about 39 MB, and the allocated chunks (304×160×20 cells, padding included) about 47 MB; sparse chunks keep real maps below that. Field order may be tuned in code, but these sizes are the budget; a test pins them (`Unsafe.SizeOf<T>()`) and checks that `LilFace[3 × 1024]` stays below 85 000 bytes.
 
 ### Tables
 
@@ -515,7 +517,7 @@ Validator runs from `MapValidator` behind `CnfValidMapOpt`.
 
 1. **Review design.** Go through this document and the open questions; update `MAP-NOTES.md` with any new decisions.
 2. **Primitives.**  `LilBox`, `LilFaceRef`, `LilFaceRect`, `LilInset`, `EnFaceSide`, `EnQuarterTurn`, `EnMount`, face addressing and U/V axis helpers; compass mapping in `EnDir`'s XML docs. Tests: containment, intersection, face/neighbour mapping, negative coordinates.
-3. **Grid.** `LilChunkGrid<TChunk>`, `LilGeometryChunk`, `LilOwnerChunk`, `LilCell`, `LilFace`, public read helpers and internal raw writes on `LilSpace`, box helpers and the cached accessor. `LayerCounts` (per-axis layer counts and the tight box they imply). Tests: sparse allocation, reads of missing chunks, chunk borders, negative coordinates (the floor-division examples), (Z, Y, X) enumeration order independent of allocation order, coordinate limits, face ownership at max edges, owner writes not allocating geometry chunks; `SortedKeys` is current right after a chunk is allocated. `LayerCounts`: the box grows when a cell beyond an edge is added, shrinks past every emptied layer when an edge layer empties, becomes empty when the last cell is removed, and matches a box computed from scratch after a seeded random sequence of adds and removes.
+3. **Grid.** `LilChunkGrid<TChunk>`, `LilGeometryChunk`, `LilOwnerChunk`, `LilCell`, `LilFace`, public read helpers and internal raw writes on `LilSpace`, box helpers and the cached accessor. `LayerCounts` (per-axis layer counts and the tight box they imply). Tests: sparse allocation, reads of missing chunks, chunk borders, negative coordinates (the floor-division examples on all three axes, Z with its own shift), (Z, Y, X) enumeration order independent of allocation order, coordinate limits, face ownership at max edges, owner writes not allocating geometry chunks; a roof write on top of a 4-high box allocates exactly one layer of face-only chunks; `SortedKeys` is current right after a chunk is allocated. `LayerCounts`: the box grows when a cell beyond an edge is added, shrinks past every emptied layer when an edge layer empties, becomes empty when the last cell is removed, and matches a box computed from scratch after a seeded random sequence of adds and removes.
 4. **Map objects.** `LilMap` contents, string table and `GetStringIds`, tables, openings, area tree, entities; type-only records (features, passages, portals, pieces); live enumeration of object lists; `ResolveTheme(areaId)` with the prefix and reset rule (see Theme inheritance). `LevelMapEditor` (see Writing a map):
    - construction rebuilding the interner and all counts from a map;
    - object creation (`Add*`: ids, parent/child links, `Depth`, derived seeds);
@@ -560,7 +562,7 @@ None at the moment.
 - **Strings:** interned into `LilMap.Strings` from the start. The list is plain data; the interner (string → id dictionary) lives in `LevelMapEditor` and is rebuilt from the list whenever an editor is constructed.
 - **Format version:** not bumped for now; compatibility of saved data matters only from Early Access on.
 - **Rotation:** `Quaternion`.
-- **Chunk size:** 16³.
+- **Chunk size:** 16×16×4 (was 16³): Z padding at most 3 cells, the face-only roof layer bounded, every per-chunk array below the Large Object Heap threshold.
 - **Owner storage:** separate owner grid next to the geometry grid, both built on a generic chunk grid. Ownership is stored data and the source of truth for area shapes; the priority rule only fills it initially.
 - **Locks on openings:** each opening keeps its own copy of the conditions (`LilCondition`) it requires.
 - **Space and area bounds:** nullable and always tight (grow and shrink with every write), kept by per-layer counts in `LevelMapEditor` (never stored in the map); cover cells in use, not face-only chunks.
@@ -613,3 +615,4 @@ None at the moment.
 - 2026-11-30: Area states defined (`Planned`, `Expanded`, `Finalized`, transitions); the one-node limit applies to finalized leaves only, so a planned leaf's contract may name several nodes; reserved areas list no nodes.
 - 2026-11-30: Map writes go through an internal `MapEditor` (interner, `SetOwner`, geometry writes, stamping, default fill, removal, bounds counts); `LilSpace` keeps public reads and internal raw writes; counts never enter the map, so copying and loading need no rebuild; `MapStringInterner` folded into the editor; `LayerCounts` helper in phase 3.
 - 2026-11-30: Map editor made public (`LevelMapEditor` in `Api/`) because the editor app edits maps: object creation (`Add*`), `TryGetStringId`, world seed for root seeds, input validation with no partial changes, one editor per map, public-API tests.
+- 2026-11-30: Chunk size changed from 16³ to 16×16×4: memory budget counted with chunk padding (~47 MB instead of ~75 MB for the 300×150×18 example), roof face-only layer named and bounded, per-chunk arrays below the LOH threshold; per-axis shift and mask.
