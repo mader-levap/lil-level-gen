@@ -120,7 +120,7 @@ Builders re-expand subtrees and morphers remove openings, entities and areas. De
 - **Removal goes through `LevelMapEditor` methods** (see Writing a map) that first clear every live reference to the object, then set `Removed`:
   - `RemoveArea(id)`: removes the whole subtree, deepest first. Its cells become owner 0 through `SetOwner`, so all bounds stay tight and the removed areas' `Bounds` become `null`. Throws `InvalidOperationException` while a live entity (`AreaId`) or live passage (`AreaA`/`AreaB`) still refers to the subtree: callers remove or retarget them first; nothing is deleted silently.
   - `RemoveOpening(id)`: clears `Opening` on its faces (the boundary stays, so the wall closes up) and drops the id from its passage's `OpeningIds`.
-  - `RemoveFeature(id)`: turns its cells back to `Empty` and drops the id from its passage's `FeatureIds`.
+  - `RemoveFeature(id)`: turns its cells back to `Empty` (the faces inside its box stay empty; a builder rebuilds a slab there if it wants one) and drops the id from its passage's `FeatureIds`.
   - `RemovePortal(id)`: drops the id from its passage's `PortalIds`.
   - `RemovePassage(id)`: clears `PassageId` on its openings.
   - `RemoveEntity(id)`: nothing refers to entities, so it only sets the flag.
@@ -184,6 +184,7 @@ Keeping bounds tight needs write-side bookkeeping, and an ownership write must u
   - `SetOwner(spaceId, cell, areaId)`: the single ownership write; updates the bounds of the old and new leaf, their same-space ancestors and the space;
   - geometry writes (`SetCell`, `SetFace`, box fills): update space bounds when a cell starts or stops being in use;
   - stamping an opening into faces, filling child areas by the default rule, and the removal methods (see Removal);
+  - adding a feature: `AddFeature` requires every cell of the box to be `Empty` (carve first; it never stamps over a solid or another feature), sets the cells and clears every face inside the box, and throws `InvalidOperationException` when an opening has faces inside the box (an opening is never cut silently);
   - the per-layer bounds counts (see Bounds tracking). It writes the stored `Bounds` fields, so they always match the counts;
   - the portal index (see Portals), kept current as portals are added or removed.
 - Construction takes the map and the world seed (`CnfGeneral.Seed`, needed for root area seeds) and rebuilds all bookkeeping from the map: the interner from `Strings`, the counts from the owner and geometry grids. Cost O(cells in use), once per construction, not per step or publish. An editor rebuilt from the same map has the same ids, strings and counts, so pause/resume stays deterministic.
@@ -239,7 +240,7 @@ LilFace (struct)
 **Floor height.** Every boundary, slabs included, is centred on its grid plane. A floor is a horizontal boundary that blocks movement (`BlocksMovement`, see Tables), see-through or not (a grating is a floor). So a floor on a slab lies at `z + Thickness / 2`, and a bare solid floor at `z`. Consequences, accepted knowingly:
 
 - Different floor heights where different slab types (or a slab and bare solid) meet. Builders avoid steps by using one slab type, also on rock (boundary set on a solid ↔ empty face); remaining steps are filled by realization like wall jogs (thresholds, trims).
-- Features (stairs, ramps, ladders, elevators) take their end heights from the floor at each end: the slab, if any, at the bottom and top.
+- Features (stairs, ramps, ladders, elevators) take their end heights from the floor at each end: the slab, if any, on the boundary face below the bottom and above the top (inside a feature box there is no slab).
 - Entities on a floor sit at the floor surface, so their `Position.Z` includes the slab's half thickness; realization and props read it from the face below.
 
 ![Floor height with centred slabs: step next to bare rock, no step with the same slab on rock](img/floor-height.svg)
@@ -339,7 +340,12 @@ LilFeature
 - `Mount` per kind, naming a face of each cell in the column (same vocabulary as entities):
   - `Ladder`: the wall it is attached to (e.g. `YPlus` = on the +Y face of the column), so `XMinus`, `XPlus`, `YMinus` or `YPlus`; `None` = free-standing.
   - `Rope`: `Ceiling` (tied to the slab above the top cell) or `None` (hangs free).
-- Ladders and ropes are usually a column of cells (`Box` 1×1×N). Combined with a `Hatch` or `Hole` opening they form a vertical passage, e.g. a ladder up into an attic; without an opening they reach a ledge or go down a shaft.
+- Ladders and ropes are usually a column of cells (`Box` 1×1×N). Combined with a `Hatch` or `Hole` opening on the column's top or bottom boundary face they form a vertical passage, e.g. a ladder up into an attic; without an opening they reach a ledge or go down a shaft (an open shaft simply continues the box).
+- **Faces inside and around the box:**
+  - A face between two cells of the same feature is always empty: boundary 0, both finishes 0, no opening. The feature owns its whole volume; its shape (steps, ramp surface, rungs) comes from the feature, not from faces. So a staircase crossing a slab plane has no slab inside its box: the slab around it ends at the box's boundary, which is the stairwell hole, with no extra object. (A `Hole` opening there would only repeat what the box says and allow nonsense such as a slab with a door in the middle of a staircase.)
+  - Faces on the box's boundary are ordinary faces: railings along a stair edge or around the stairwell, walls beside the stairs, the slab under the stairs.
+  - A lid, lock, secret or one-way rule on a vertical crossing needs an opening, which can't lie inside the box. So the box ends below the slab and the opening sits on its boundary face: a ladder into an attic ends in the cell under the slab, with the `Hatch` on the column's top face, and the player climbs out through it; a staircase with a trapdoor at the top works the same way. An open stairwell lets the box continue through the slab plane instead.
+  - A face between cells of two different features is a boundary face of both, so normal rules apply (e.g. a railing between a staircase and a ladder shaft).
 
 ### Area tree
 
@@ -561,6 +567,7 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03). 
 - Every `Rotation` is a unit quaternion within a named tolerance.
 - `Fill == Feature` ⇔ `Feature != 0`, and the feature box contains the cell.
 - Every cell in a feature's `Box` has `Fill == Feature` and `Feature == Id` (with the rule above: no cell outside the box references it).
+- A face between two cells of the same feature is fully empty (boundary 0, finishes 0, no opening).
 - Every face of an opening's rect references that opening and has a boundary type with `BlocksMovement`; no other face references it.
 - A face between two solid cells is fully empty (boundary 0, finishes 0, no opening).
 - A face between a solid and a non-solid cell has finish 0 on the solid side, no opening, and either no boundary or one with `BlocksSight`.
@@ -617,7 +624,7 @@ Validator runs from `MapValidator` behind `CnfValidMapOpt`.
 
    Editor, ownership and bounds tests: claiming a cell grows the bounds of the leaf, every same-space ancestor and the space; losing one shrinks them (to `null` for an area that loses its last cell); moving a cell between siblings updates both leaves and leaves the common parent unchanged; ancestors in another space are skipped; space bounds ignore face-only writes and writes that leave a cell's in-use state unchanged (e.g. one owner replaced by another), and become `null` when the last cell is cleared; bounds after a seeded random sequence of writes equal the tight boxes computed from the grids; an editor constructed on a copy, or on the map mid-sequence, continues exactly like the original editor (same bounds, ids and strings after the same further writes: pause/resume), and writes through it leave the source map untouched. Default fill: child overrides parent, higher `Priority` wins, ties go to the lower `Id`, cells no child takes become owner 0.
 
-   Public-API tests: every method rejects unknown or removed ids, coordinates beyond `MaxCoordinate` and out-of-range table indices with the documented exception, and a rejected call leaves the map unchanged (`DeepAssert.Equal` with a copy taken before); `AddArea` assigns `Count + 1`, appends to the parent's `ChildIds`, sets `Depth` and derives the seed from the parent seed and child index (roots from the world seed and root index); `TryGetStringId` sees strings interned through the same editor; the portal index finds both ends of a portal (and `GetPortalIndex` returns the same entries), and forgets a removed portal; adding a portal on faces that block movement without a matching opening throws; a point at the centre of `From.Rect` maps to the centre of `To.Rect` for every `Turn`, and the transform maps `From`'s V axis as specified; `SetCell` with a non-canonical cell (e.g. `Empty` with a `Material`) throws and changes nothing; a boundary type added with flags reads back the same flags.
+   Public-API tests: every method rejects unknown or removed ids, coordinates beyond `MaxCoordinate` and out-of-range table indices with the documented exception, and a rejected call leaves the map unchanged (`DeepAssert.Equal` with a copy taken before); `AddArea` assigns `Count + 1`, appends to the parent's `ChildIds`, sets `Depth` and derives the seed from the parent seed and child index (roots from the world seed and root index); `TryGetStringId` sees strings interned through the same editor; the portal index finds both ends of a portal (and `GetPortalIndex` returns the same entries), and forgets a removed portal; adding a portal on faces that block movement without a matching opening throws; a point at the centre of `From.Rect` maps to the centre of `To.Rect` for every `Turn`, and the transform maps `From`'s V axis as specified; `AddFeature` over a non-empty cell throws and changes nothing; `AddFeature` clears the faces inside its box (a staircase box across a slab plane leaves no slab inside); `AddFeature` over part of an opening throws; `RemoveFeature` leaves empty cells and empty inner faces; `SetCell` with a non-canonical cell (e.g. `Empty` with a `Material`) throws and changes nothing; a boundary type added with flags reads back the same flags.
 
    Removal tests: each helper clears every reference to its object and sets `Removed`; `RemoveArea` removes the whole subtree, turns its cells into owner 0 and shrinks the bounds of the remaining ancestors and the space (removed areas get `Bounds == null`); `RemoveArea` throws while a live entity or passage refers to the subtree, and changes nothing then; `RemoveSpace` throws while its grids hold data; removed children stay in `ChildIds`, so siblings' seeds are unchanged and children added after a re-expansion get indices after the tombstones; the next id after removals is still `Count + 1`; live enumeration skips removed objects in id order.
 
@@ -650,6 +657,7 @@ None at the moment.
 - **Locks on openings:** each opening keeps its own copy of the conditions (`LilCondition`) it requires.
 - **Passage kinds and direction:** doors, vents and portals may be one-way; open ground, stairs and climbs are bidirectional; drops are one-way by gravity. Realized passages are realised by the elements their kind names.
 - **One-way openings:** `LilOpening.PassableFrom` (the opening's own copy of direction) says which side can open or pass it.
+- **Faces inside features:** always empty, so a stairwell needs no hole object; railings, walls and openings (hatch with lid, lock, secret) only on the box's boundary faces.
 - **Edge properties:** `Secret` is copied to the passage (contract) and its openings (what the game reads); `Chokepoint` (exactly one passage, openings in series) and one-way orientation (`AreaA` holds `From`) are UNDERTAKING_03 rules, with no map field.
 - **Space and area bounds:** nullable and always tight (grow and shrink with every write), kept by per-layer counts in `LevelMapEditor` (never stored in the map); cover cells in use, not face-only chunks.
 - **Map writes:** all writes go through the public `LevelMapEditor` (`Api/`), used by the generator and the editor app alike; it holds the interner and the bounds counts, creates objects and validates every call. The map stays plain data with public reads and internal raw grid writes.
@@ -710,3 +718,4 @@ None at the moment.
 - 2026-11-30: Graph edge properties: `Secret` on passages and openings (own copy, like locks), chokepoint and one-way orientation rules for UNDERTAKING_03.
 - 2026-11-30: Passage direction per kind (table), one-way openings (`PassableFrom`), realisation per kind, portals agree with their passage's direction; all structural checks in 01.
 - 2026-11-30: Portals and the grid: acts only from its side, faces open or exactly one opening (which carries locks, secrecy, direction), cells on its side non-solid and owned, no shared face sides, translation centre to centre, portal index in the editor and `GetPortalIndex`.
+- 2026-11-30: Faces inside a feature box are always empty; openings and railings only on its boundary faces (ladder hatch on the column's top face); `AddFeature` requires empty cells, clears inner faces, never cuts an opening.
