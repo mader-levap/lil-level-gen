@@ -23,7 +23,7 @@ Reference record of design discussions about map generation. Decisions here feed
 
 - **Openings** (doors, windows, arches, holes, vents) are separate objects: a rectangle of faces on one plane plus a kind, e.g. 1x2 door, 3x2 arch. Not per-face flags. A door is also a gameplay object that can carry a graph condition. Each kind has fixed behaviour: windows pass sight but not movement; doorways, arches, holes, hatches and vents pass both. All faces of one opening share one boundary type.
 - **Stairs and ramps** are **features** covering a box of cells with a direction. A real storey (3 m rise) needs ~5 m run, so rise per cell is fractional; cells inside are marked as occupied by the feature, and the walkable surface height can be derived for validation and navmesh hints.
-- **Furniture, props, entities** are not grid-snapped: world-space `Vector3` position plus **full rotation** (furniture on ceilings needs it), with an anchor cell for ownership and an optional mount naming the face of that cell it hangs on (wall, floor, ceiling). Mounted entities need a boundary or solid behind the face; positions may lie on the cell's max plane.
+- **Furniture, props, entities** are not grid-snapped: world-space `Vector3` position plus **full rotation** (furniture on ceilings needs it), with an anchor cell for ownership and an optional mount naming the face of that cell it hangs on (wall, floor, ceiling). Mounted entities need a boundary or solid behind the face, and their position (the attachment point) lies on that face's plane. An entity's area is its anchor cell's owner, never a stored copy.
 - **Openings work in any orientation:** trapdoors and holes are openings in a floor/ceiling slab (`Hatch`, `Hole`). The clear area is an inset in metres from the rectangle's edges, not wall-only sill/height.
 - **A feature owns its whole box:** faces inside it are empty, so a stairwell needs no hole object. Railings, walls and openings that need a lid, lock or secret go on the box's boundary faces, e.g. an attic hatch on the top face of the ladder's column.
 - **Climbing aids are features, not openings:** ladders and ropes occupy a column of cells and name what they hang on with the same face mount as entities (wall face for a ladder, ceiling for a rope). An opening lets you *through* a boundary; a feature lets you *climb*. A ladder into an attic is a hatch (opening) plus a ladder (feature).
@@ -113,6 +113,7 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
    - secret edges are realised through secret openings only, and secret passages match their edges;
    - a chokepoint edge has exactly one passage, its openings in series;
    - a one-way passage runs from the edge's `From` node to its `To` node;
+   - a POI entity exists for each POI that needs one and is anchored in an area realising its node;
    - an edge with conditions is realised only by openings carrying the locks; an `Open` passage (no boundary) can't hold a lock;
    - movement and sight across a face come from its boundary type's flags plus openings that pass them (a window passes sight only).
 4. **04: builder framework.** `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion with valid output after each step.
