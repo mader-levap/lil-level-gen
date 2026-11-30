@@ -6,7 +6,7 @@ Design background and decisions: `MAP-NOTES.md` (referenced below as D1..D9).
 
 ## Status
 
-- Phase 3 done.
+- Phase 4 done.
 
 ## Goals
 
@@ -180,6 +180,11 @@ LilOwnerChunk
 - `LilOwnerChunk` starts as a plain `int` per cell. A compact encoding (single value for a chunk with one owner, or a small per-chunk list of owners plus short per-cell indices) can come later without changing the API.
 - The +X/+Y/+Z faces of a box at its maximum edge live in the neighbouring chunk; writing them may allocate a geometry chunk that holds only faces. The common case is the roof slab: the ceiling of the top storey is the `(cell + Z, Z)` face of the top cells, so when the map height is a multiple of 4 the roof allocates one extra layer of face-only chunks (~9 MB for a 300×150 roof, geometry only at 44 bytes per cell; it was ~34 MB with 16³). Accepted.
 - Reads go through public `LilSpace` helpers (get cell, face, owner, box iteration, cached accessor), so callers never touch chunks directly. Raw writes (set cell, face, owner) are `internal`, used only by `LevelMapEditor`, the deserializer and tests.
+- **As implemented (phase 4):**
+  - `LilChunkGrid<TChunk>`, `LilGeometryChunk`, `LilOwnerChunk` and `LilSpace.Geometry`/`Owners` are `internal`; addressing constants and helpers live in the internal static `ChunkAddressing`.
+  - Public reads: `GetCell`, `GetFace`, `GetOwner`, `ForEachCell`/`ForEachOwner` over a box (missing chunks visited as defaults; chunk by chunk in (Z, Y, X) chunk order, (Z, Y, X) inside each chunk) and `CreateAccessor()` returning the `SpaceAccessor` struct (caches the last chunk it hit; never caches a miss). Reads accept any coordinates: a missing chunk or a coordinate outside the limits reads as default.
+  - Raw writes: `WriteCell`, `WriteFace`, `WriteOwner`, `FillCells`, `FillFaces`, `FillOwners` (chunk by chunk). They check the coordinate limits (`ArgumentOutOfRangeException` for a cell or face, `ArgumentException` for a box or rect), but neither `Bounds` nor canonical cells. Writing a default value into a missing chunk allocates nothing.
+  - Face index inside a geometry chunk: `cellIndex * 3 + axis` (a cell's three faces are adjacent).
 
 ### Writing a map (`LevelMapEditor`)
 
@@ -251,7 +256,7 @@ LilFace (struct)
   Opening:      int       // opening id cutting this face; 0 = none
 ```
 
-**Canonical cells.** Each `Fill` uses exactly its own field, so equal content is always the same bits (canonical serialization, "in use" for bounds):
+**Canonical cells.** Each `Fill` uses exactly its own field, so equal content is always the same bits (canonical serialization, "in use" for bounds); `LilCell.IsCanonical` checks it:
 
 - `Empty`: everything else 0, so an empty cell is exactly the default cell.
 - `Solid`: `Material` (0 = theme default); `Feature == 0`. Later diagonal shapes (D2) use `Shape` on solid cells only.
@@ -714,7 +719,7 @@ Each phase needs only the ones before it, with these exceptions: phase 3 needs n
 1. **Review design.** Done 2026-11-30: point-by-point review and consistency pass; decisions mirrored in `MAP-NOTES.md`.
 2. **Primitives.** Done 2026-11-30. `CoordinateLimits`, `LilBox`, `LilFaceRef`, `LilFaceRect`, `LilInset`, `EnFaceSide`, `EnQuarterTurn`, `EnMount`, face addressing and U/V axis helpers; compass mapping in `EnDir`'s XML docs (done early, 2026-11-30). Tests: containment, intersection, face/neighbour mapping, negative coordinates.
 3. **Layer counts.** Done 2026-11-30 (`Internal/Generator/Map/Editor/LayerCounts.cs`). `LayerCounts` (per-axis layer counts and the tight box they imply; internal helper of `LevelMapEditor`, see Bounds tracking). Tests: the box grows when a cell beyond an edge is added, shrinks past every emptied layer when an edge layer empties, becomes empty when the last cell is removed, and matches a box computed from scratch after a seeded random sequence of adds and removes.
-4. **Grid.** `LilChunkGrid<TChunk>`, `LilGeometryChunk`, `LilOwnerChunk`, `LilCell`, `LilFace`, public read helpers and internal raw writes on `LilSpace`, box helpers and the cached accessor. Struct sizes pinned (see Cell and face). Tests: the default `LilCell` is `Empty` and `Full`; sparse allocation, reads of missing chunks, chunk borders, negative coordinates (the floor-division examples on all three axes, Z with its own shift), (Z, Y, X) enumeration order independent of allocation order, coordinate limits (cell writes at −8192 and 8191 succeed, at −8193 and 8192 throw; a face write on plane 8192 succeeds, on 8193 throws; a box with any cell beyond the limit is rejected), face ownership at max edges, owner writes not allocating geometry chunks; a roof write on top of a 4-high box allocates exactly one layer of face-only chunks; `SortedKeys` is current right after a chunk is allocated.
+4. **Grid.** Done 2026-11-30. `LilChunkGrid<TChunk>`, `LilGeometryChunk`, `LilOwnerChunk`, `LilCell`, `LilFace`, public read helpers and internal raw writes on `LilSpace`, box helpers and the cached accessor. Struct sizes pinned (see Cell and face). Tests: the default `LilCell` is `Empty` and `Full`; sparse allocation, reads of missing chunks, chunk borders, negative coordinates (the floor-division examples on all three axes, Z with its own shift), (Z, Y, X) enumeration order independent of allocation order, coordinate limits (cell writes at −8192 and 8191 succeed, at −8193 and 8192 throw; a face write on plane 8192 succeeds, on 8193 throws; a box with any cell beyond the limit is rejected), face ownership at max edges, owner writes not allocating geometry chunks; a roof write on top of a 4-high box allocates exactly one layer of face-only chunks; `SortedKeys` is current right after a chunk is allocated.
 5. **Map data model.** `LilMap` contents: every record (type-only ones included), string table, lookup tables, `Removed` fields, live enumeration of object lists. `LilIssueSubject` extended with `SpaceId`, `Box`, `Rect` and the map kinds (see Reporting). `LevelMapQueries` (`GetStringIds`, `GetPortalIndex` built from the map, `ResolveTheme(map, areaId)` with the prefix and reset rule (see Theme inheritance), `OpeningPasses`, `BlocksMovement`, `BlocksSight`). Extend `WorldCopy` to deep-copy the map (plain data, no caches to carry). Test helpers (test project, shared, in `Tests/Helpers/`; `DeepAssert` with both modes done early, 2026-11-30, without special cases yet):
    - `DeepAssert.Equal(expected, actual)`: reflection-based structural comparer walking public properties, lists, arrays and dictionaries, so new fields are compared without maintenance. Reports the path of the first difference (e.g. `Spaces[0].Geometry chunk (0,0,1) cell 17 Fill: Empty ≠ Solid`). Named special cases only: chunk grids compare the union of chunk keys with a missing chunk equal to an all-default one; the internal `SortedKeys` cache is ignored; floats compare exactly.
    - `DeepAssert.NoSharedReferences(source, copy)`: same walker, asserts no mutable reference object is shared; used for `WorldCopy`.
@@ -866,3 +871,4 @@ None at the moment.
 - 2026-11-30: Phase 2 done: primitives in `Data/Utils/Geometry` as plain data with check methods (`IsValid`, `IsWithinLimits`; not throwing constructors), `LilFaceRect` fields named (`MinU`, `MinV`, `SizeU`, `SizeV`), `CoordinateLimits`, `FaceAddressing`, `LilPoint.Get`, `LilInset.IsValidFor`.
 - 2026-11-30: `Lil` prefix kept for data structures only: helpers renamed `CoordinateLimits`, `FaceAddressing`, `WorldCopy` (was `LilWorldCopy`).
 - 2026-11-30: Phase 3 done: `LayerCounts` in `Internal/Generator/Map/Editor/` (per-axis growable count arrays, multiset semantics, `Remove` of an uncounted cell throws `InvalidOperationException` and changes nothing; no bulk box add until the editor needs one).
+- 2026-11-30: Phase 4 done: grid types in `Data/Result/Map`; chunk grid, chunks and `LilSpace.Geometry`/`Owners` internal (public surface: `LilSpace` reads, `ForEachCell`/`ForEachOwner`, `SpaceAccessor`); `ChunkAddressing`; raw writes `Write*`/`Fill*` check limits, never allocate for defaults; reads outside the limits return defaults; face index `cellIndex * 3 + axis`; `LilCell.IsCanonical`.
