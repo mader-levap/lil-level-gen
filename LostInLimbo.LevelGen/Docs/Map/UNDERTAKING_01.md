@@ -302,6 +302,7 @@ LilOpening
   PassageId: int              // 0 = not linked yet
   Locks:   List<LilCondition> // conditions required (the graph's record); empty = open; sorted by Type, then RequiresPoi
   Secret:  bool               // concealed door, hatch...; how it is disguised is realization's choice
+  PassableFrom: EnOpeningPass // Both (0), FromSideA, FromSideB; one-way door or grate
 ```
 
 - `Locks` reuses the graph's `LilCondition` (`Type` + `RequiresPoi`), so new condition types need no format change here.
@@ -310,6 +311,7 @@ LilOpening
   - map-only locks (not in the graph, e.g. degeneration or a locked dead-end closet) are possible;
   - when one graph edge becomes several openings in a row, each can carry part of the lock.
 - The copy can drift from the graph, so the map validator (UNDERTAKING_03) checks that for openings linked to a graph edge, their locks together equal the edge's conditions.
+- `PassableFrom` is the opening's own copy of direction, like `Locks` and `Secret`: the game reads from the door which side opens it, and map-only one-way doors (degeneration: "it won't open from this side") are possible. It names a face side, so it works for walls and hatches alike. How one-way is presented (handle on one side only, a bolt, a door that closes behind you) is left to realization and game logic.
 - `Secret` is the opening's own copy of secrecy, for the same reasons as `Locks`: the game reads from the door itself that it is concealed, and map-only secrets (a hidden closet from degeneration, not in the graph) are possible. An opening of a secret passage must be secret. How it is disguised (bookcase, painting, fake wall panel) is decided by realization later; a bool is enough until themes need a concealment kind.
 
 - Every face of `Rect` has `Opening == Id`. The face keeps its boundary type, so the mesh layer knows it is a doorway in a wall or a hatch in a slab.
@@ -423,8 +425,32 @@ LilPassage
   OpeningIds, FeatureIds, PortalIds: List<int>  // what realised it
 ```
 
-- `Climb`: vertical passage using a ladder or rope, usually through a `Hatch` or `Hole`. Bidirectional.
-- `Drop`: floor opening without a climbing aid. Always `OneWay`, from the upper area down; it fits one-way graph edges naturally.
+- **Direction per kind.** Only doors, vents and portals have a mechanism that makes them one-way; a drop is one-way by gravity:
+
+  | Kind | Allowed `Direction` | What makes it one-way |
+  |---|---|---|
+  | `Door` | both | a door that opens from one side only (opening `PassableFrom`) |
+  | `Vent` | both | a grate that opens from one side only (opening `PassableFrom`) |
+  | `Open` | `Bidirectional` | — (nothing stops you on level ground) |
+  | `Stairs` | `Bidirectional` | — |
+  | `Climb` | `Bidirectional` | — (ladder or rope, usually through a `Hatch` or `Hole`) |
+  | `Drop` | `OneWay` | gravity: `AreaA` above, `AreaB` below; fits one-way graph edges naturally |
+  | `Portal` | both | one-way portals |
+
+  One-way stairs or ladders (collapsing, broken) are degeneration features for later; they will get their own kind or mechanism rather than reuse `Stairs`/`Climb`.
+- **One-way openings.** An opening of a `OneWay` `Door` or `Vent` passage is passable only from its `AreaA` side (`PassableFrom` names that face side); an opening of a `Bidirectional` passage is `Both`. `Drop` openings stay `Both`: gravity makes the drop one-way, not the hole.
+- **Portals agree with their passage.** A `Bidirectional` passage uses only bidirectional portals; a `OneWay` passage only one-way portals with `From` on the `AreaA` side and `To` on the `AreaB` side. Mixing (a bidirectional portal behind a one-way door) is not needed now and is not allowed.
+- **Realisation per kind** (checked once `State == Realized`; a `Planned` passage has nothing yet and is checked only for its direction):
+
+  | Kind | Realised by |
+  |---|---|
+  | `Door` | ≥ 1 opening of kind `Doorway`, or `Hatch` on a horizontal face (trapdoor with a lid) |
+  | `Vent` | ≥ 1 opening of kind `Vent` |
+  | `Open` | no openings: in `Region`, faces between the two areas whose boundary doesn't block movement |
+  | `Stairs` | ≥ 1 `Stairs` or `Ramp` feature |
+  | `Climb` | ≥ 1 `Ladder` or `Rope` feature (plus optional `Hatch`/`Hole` openings) |
+  | `Drop` | ≥ 1 `Hole` or `Hatch` opening on a horizontal face with the `AreaA` cell above and the `AreaB` cell below; no climbing feature |
+  | `Portal` | ≥ 1 portal |
 - When `GraphEdgeId` is set, the passage's areas realise the edge's nodes: `AreaA`'s `GraphNodeIds` contain one end of the edge and `AreaB`'s the other. `Direction` equals the edge's, and for `OneWay` the orientation matches too: `AreaA` holds the edge's `From`, `AreaB` its `To`. Planned areas qualify through their contract lists. Checked in UNDERTAKING_03 (graph consistency).
 - `Secret` is the parent builder's contract to the builders realising the passage: make it hidden. Every opening of a secret passage is secret (structural check, 01). UNDERTAKING_03 checks that `Secret` equals the edge's `Secret` when linked, and that a secret passage is realised by at least one opening, with every route through it crossing a secret opening: an open archway, or a portal or ladder without a secret opening, can't carry a secret edge. Secret nodes need no map field: their areas are found through `GraphNodeIds`.
 - `AreaA` and `AreaB` may be areas at any level (e.g. storey ↔ stairwell); the passage is not rewritten as builders go deeper. Every opening realising it lies on a face between a cell under `AreaA` and a cell under `AreaB` (same space, or across one of its portals).
@@ -535,6 +561,10 @@ Structural checks only (graph consistency and reachability are UNDERTAKING_03). 
 - An opening's `Rect` lies within its space's bounds (faces on the max edge count as inside).
 - Opening `Locks` are sorted by `Type`, then `RequiresPoi`, with no duplicates.
 - Every opening of a secret passage is secret (`Opening.PassageId == P` and `P.Secret` ⇒ `Opening.Secret`).
+- Passage `Direction` is allowed for its `Kind` (see the direction table).
+- Openings of a `OneWay` `Door` or `Vent` passage are passable only from the `AreaA` side; openings of a `Bidirectional` passage are `Both`.
+- A `Realized` passage's openings, features and portals match its kind (see the realisation table); a `Drop` opening has its `AreaA` cell above.
+- Portals of a `Bidirectional` passage are bidirectional; portals of a `OneWay` passage are one-way, `From` on the `AreaA` side and `To` on the `AreaB` side.
 - Opening `Inset` values are ≥ 0 and leave a positive clear area (`MinU + MaxU` < rect U size, `MinV + MaxV` < rect V size).
 - Opening ↔ passage links agree in both directions: `Opening.PassageId == P` ⇔ the opening is in `P.OpeningIds`. Likewise for the features and portals a passage lists: each is listed by at most one passage.
 - Feature `Direction` is set and cardinal for `Stairs`/`Ramp`, `null` otherwise. Feature `Mount` is a wall face or `None` for `Ladder`, `Ceiling` or `None` for `Rope`, `None` otherwise. A mounted ladder or rope has something to hang on at the named face of every cell in its column (ladder) or of its top cell (rope): a `Mountable` boundary, or a solid cell on the other side.
@@ -607,6 +637,8 @@ None at the moment.
 - **Chunk size:** 16×16×4 (was 16³): Z padding at most 3 cells, the face-only roof layer bounded, every per-chunk array below the Large Object Heap threshold.
 - **Owner storage:** separate owner grid next to the geometry grid, both built on a generic chunk grid. Ownership is stored data and the source of truth for area shapes; the priority rule only fills it initially.
 - **Locks on openings:** each opening keeps its own copy of the conditions (`LilCondition`) it requires.
+- **Passage kinds and direction:** doors, vents and portals may be one-way; open ground, stairs and climbs are bidirectional; drops are one-way by gravity. Realized passages are realised by the elements their kind names.
+- **One-way openings:** `LilOpening.PassableFrom` (the opening's own copy of direction) says which side can open or pass it.
 - **Edge properties:** `Secret` is copied to the passage (contract) and its openings (what the game reads); `Chokepoint` (exactly one passage, openings in series) and one-way orientation (`AreaA` holds `From`) are UNDERTAKING_03 rules, with no map field.
 - **Space and area bounds:** nullable and always tight (grow and shrink with every write), kept by per-layer counts in `LevelMapEditor` (never stored in the map); cover cells in use, not face-only chunks.
 - **Map writes:** all writes go through the public `LevelMapEditor` (`Api/`), used by the generator and the editor app alike; it holds the interner and the bounds counts, creates objects and validates every call. The map stays plain data with public reads and internal raw grid writes.
@@ -665,3 +697,4 @@ None at the moment.
 - 2026-11-30: `MaxCoordinate` lowered from 2²⁰ to 2¹³ (±8 km) because of `float` precision of positions (spacing ≤ ~1 mm); positions limited too; anchor check uses `PositionEpsilon` = 0.01 m.
 - 2026-11-30: Boundary behaviour as flags (`BlocksMovement`, `BlocksSight`, `Mountable`) separate from `Kind`; see-through boundaries only between non-solid cells; openings only in movement-blocking boundaries; floors and mounts defined by flags; railing height from the grid; canonical cells; finish 0 on a visible surface = theme default.
 - 2026-11-30: Graph edge properties: `Secret` on passages and openings (own copy, like locks), chokepoint and one-way orientation rules for UNDERTAKING_03.
+- 2026-11-30: Passage direction per kind (table), one-way openings (`PassableFrom`), realisation per kind, portals agree with their passage's direction; all structural checks in 01.
