@@ -500,6 +500,78 @@ public sealed class LevelMapEditor
     area.State = EnAreaState.Planned;
   }
 
+  /// <summary>
+  /// Hand a parent's cells to its children by the default fill rule: each child claims boxes, a child
+  /// overrides its parent, and where claims overlap the higher <see cref="LilMapArea.Priority"/> wins, ties
+  /// going to the lower id.
+  /// </summary>
+  /// <remarks>
+  /// <para>
+  /// Every claimed cell goes to the winning claim, whoever owned it before: free void (growth), the parent,
+  /// or any other area, whose bounds shrink accordingly. Avoiding other areas' cells is up to the builders
+  /// and morphers making the claims. Cells the parent owned that no claim covers become free (owner 0); to
+  /// keep a gap owned, give it to a <see cref="EnAreaRole.Reserved"/> child.
+  /// </para>
+  /// <para>
+  /// Every change goes through the same bookkeeping as <see cref="SetOwner"/>, so bounds stay tight. The
+  /// result does not depend on the order of <paramref name="claims"/>.
+  /// </para>
+  /// </remarks>
+  /// <param name="parentId">Id of a live area; its cells lie in its own space.</param>
+  /// <param name="claims">Boxes claimed by live leaf children of the parent in the parent's space.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="claims"/> is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">
+  /// The parent is unknown or removed, its space is removed, or a claim names an area that is unknown,
+  /// removed, not a child of the parent or in another space, or has a box that is invalid or outside the limits.
+  /// </exception>
+  /// <exception cref="InvalidOperationException">A claiming child has live children (only leaves own cells).</exception>
+  public void FillChildren(int parentId, IReadOnlyList<LilOwnerClaim> claims)
+  {
+    var parent = GetLiveArea(parentId, nameof(parentId));
+    if (claims is null) throw new ArgumentNullException(nameof(claims));
+    var space = GetLiveSpace(parent.SpaceId, nameof(parentId));
+    foreach (var claim in claims)
+    {
+      var child = GetLiveArea(claim.AreaId, nameof(claims));
+      if (child.ParentId != parentId)
+        throw new ArgumentException($"Area {child.Id} is not a child of area {parentId}.", nameof(claims));
+      if (child.SpaceId != parent.SpaceId)
+        throw new ArgumentException($"Area {child.Id} lies in space {child.SpaceId}, not in its parent's space {parent.SpaceId}.", nameof(claims));
+      if (HasLiveChildren(child))
+        throw new InvalidOperationException($"Area {child.Id} has live children; only leaves own cells.");
+      CheckBox(claim.Box, nameof(claims));
+    }
+
+    // New owner per affected cell. The winner order (priority, then id) is total, so claim order never matters.
+    var targets = new Dictionary<LilPoint, int>();
+    if (parent.Bounds is { } parentBox)
+    {
+      space.ForEachOwner(parentBox, (cell, owner) =>
+      {
+        if (owner == parentId) targets[cell] = 0;
+      });
+    }
+
+    foreach (var claim in claims)
+    {
+      var claimant = Map.Areas[claim.AreaId - 1];
+      ForEachCellIn(claim.Box, cell =>
+      {
+        if (targets.TryGetValue(cell, out var best) && best != 0 && !Wins(claimant, Map.Areas[best - 1])) return;
+        targets[cell] = claimant.Id;
+      });
+    }
+
+    // Everything is decided; write in cell order (bookkeeping is order-independent, but this keeps runs identical).
+    var cells = new List<LilPoint>(targets.Keys);
+    cells.Sort(ChunkAddressing.KeyComparer);
+    foreach (var cell in cells) WriteOwnerTracked(space, cell, targets[cell]);
+  }
+
+  /// <summary>Whether <paramref name="candidate"/> beats <paramref name="current"/> in the default fill rule.</summary>
+  private static bool Wins(LilMapArea candidate, LilMapArea current) =>
+    candidate.Priority > current.Priority || (candidate.Priority == current.Priority && candidate.Id < current.Id);
+
   #endregion
 
   #region Helpers
