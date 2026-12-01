@@ -1,4 +1,4 @@
-namespace LostInLimbo.LevelGen.Data.Result.Map;
+namespace LostInLimbo.LevelGen.Data.Result.Map.En;
 
 /// <summary>From which side of its faces an opening can be passed (one-way doors and grates). Stored in map data as one byte.</summary>
 public enum EnOpeningPass : byte

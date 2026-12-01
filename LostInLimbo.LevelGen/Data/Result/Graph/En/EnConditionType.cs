@@ -1,4 +1,4 @@
-namespace LostInLimbo.LevelGen.Data.Result.Graph;
+namespace LostInLimbo.LevelGen.Data.Result.Graph.En;
 
 /// <summary>
 /// Kind of condition that must be met before a passage (<see cref="LilEdge"/>) can be used.

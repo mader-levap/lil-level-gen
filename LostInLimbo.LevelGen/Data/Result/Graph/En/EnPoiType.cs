@@ -1,4 +1,4 @@
-namespace LostInLimbo.LevelGen.Data.Result.Graph;
+namespace LostInLimbo.LevelGen.Data.Result.Graph.En;
 
 /// <summary>
 /// Type of point of interest (POI) inside a node.

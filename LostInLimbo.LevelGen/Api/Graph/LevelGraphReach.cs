@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Meta;
 

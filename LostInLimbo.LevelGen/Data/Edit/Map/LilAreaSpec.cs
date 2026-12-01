@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 
 namespace LostInLimbo.LevelGen.Data.Edit.Map;

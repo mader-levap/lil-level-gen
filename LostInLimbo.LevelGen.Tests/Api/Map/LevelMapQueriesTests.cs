@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Api.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 

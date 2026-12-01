@@ -1,4 +1,4 @@
-namespace LostInLimbo.LevelGen.Data.Result.Map;
+namespace LostInLimbo.LevelGen.Data.Result.Map.En;
 
 /// <summary>Kind of an entity: something placed freely rather than snapped to the grid. Stored in map data as one byte.</summary>
 public enum EnEntityKind : byte

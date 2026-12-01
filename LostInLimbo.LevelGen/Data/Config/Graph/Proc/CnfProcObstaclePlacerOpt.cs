@@ -1,4 +1,5 @@
 using System;
+using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 
 namespace LostInLimbo.LevelGen.Data.Config.Graph.Proc;

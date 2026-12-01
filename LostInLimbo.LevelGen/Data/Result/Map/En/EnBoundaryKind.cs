@@ -1,4 +1,4 @@
-namespace LostInLimbo.LevelGen.Data.Result.Map;
+namespace LostInLimbo.LevelGen.Data.Result.Map.En;
 
 /// <summary>Family of a structural boundary (mesh family for realization, colour in the editor). Rules read <see cref="EnBoundaryFlags"/>, never kinds. Stored in map data as one byte.</summary>
 public enum EnBoundaryKind : byte

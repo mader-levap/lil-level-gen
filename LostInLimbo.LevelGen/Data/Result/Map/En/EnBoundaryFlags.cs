@@ -1,6 +1,6 @@
 using System;
 
-namespace LostInLimbo.LevelGen.Data.Result.Map;
+namespace LostInLimbo.LevelGen.Data.Result.Map.En;
 
 /// <summary>
 /// How a boundary type behaves. Rules read these flags, never <see cref="EnBoundaryKind"/>, so a new

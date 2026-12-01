@@ -1,4 +1,4 @@
-namespace LostInLimbo.LevelGen.Data.Result.Map;
+namespace LostInLimbo.LevelGen.Data.Result.Map.En;
 
 /// <summary>How far an area's builder got. Stored in map data as one byte.</summary>
 public enum EnAreaState : byte

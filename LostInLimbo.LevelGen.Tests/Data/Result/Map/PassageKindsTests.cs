@@ -1,4 +1,6 @@
+using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 
 namespace LostInLimbo.LevelGen.Tests.Data.Result.Map;

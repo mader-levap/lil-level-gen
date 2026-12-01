@@ -1,4 +1,4 @@
-namespace LostInLimbo.LevelGen.Data.Result.Map;
+namespace LostInLimbo.LevelGen.Data.Result.Map.En;
 
 /// <summary>What fills one 1 m³ cell. Stored in map data; 0 means nothing (air).</summary>
 public enum EnCellFill : byte

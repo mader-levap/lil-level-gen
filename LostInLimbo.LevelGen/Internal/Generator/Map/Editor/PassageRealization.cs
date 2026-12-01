@@ -2,6 +2,7 @@ using LostInLimbo.LevelGen.Api.Map;
 using System.Collections.Generic;
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 

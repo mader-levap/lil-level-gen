@@ -1,4 +1,4 @@
-namespace LostInLimbo.LevelGen.Data.Result.Map;
+namespace LostInLimbo.LevelGen.Data.Result.Map.En;
 
 /// <summary>Kind of an opening; fixes what passes through and on which faces it may lie (see <see cref="OpeningKinds.GetPasses"/>). Stored in map data as one byte.</summary>
 public enum EnOpeningKind : byte

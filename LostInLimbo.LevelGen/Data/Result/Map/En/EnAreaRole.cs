@@ -1,4 +1,4 @@
-namespace LostInLimbo.LevelGen.Data.Result.Map;
+namespace LostInLimbo.LevelGen.Data.Result.Map.En;
 
 /// <summary>Role of a map area. Stored in map data as one byte.</summary>
 public enum EnAreaRole : byte

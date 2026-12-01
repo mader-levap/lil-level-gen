@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.SeedSweep.Data;
 

@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Data.Config.Graph.Validator;
+using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Validator;
 

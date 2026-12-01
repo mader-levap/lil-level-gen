@@ -1,4 +1,4 @@
-namespace LostInLimbo.LevelGen.Data.Result.Graph;
+namespace LostInLimbo.LevelGen.Data.Result.Graph.En;
 
 /// <summary>
 /// Direction of a passage (<see cref="LilEdge"/>) between two places.

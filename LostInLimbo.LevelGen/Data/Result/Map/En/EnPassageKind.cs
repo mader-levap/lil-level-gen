@@ -1,4 +1,4 @@
-namespace LostInLimbo.LevelGen.Data.Result.Map;
+namespace LostInLimbo.LevelGen.Data.Result.Map.En;
 
 /// <summary>How a passage between two areas is realized. Stored in map data as one byte.</summary>
 public enum EnPassageKind : byte

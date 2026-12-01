@@ -1,4 +1,4 @@
-namespace LostInLimbo.LevelGen.Data.Result.Map;
+namespace LostInLimbo.LevelGen.Data.Result.Map.En;
 
 /// <summary>Realization state of a passage. Stored in map data as one byte.</summary>
 public enum EnPassageState : byte

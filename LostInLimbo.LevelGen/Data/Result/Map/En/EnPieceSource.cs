@@ -1,4 +1,4 @@
-namespace LostInLimbo.LevelGen.Data.Result.Map;
+namespace LostInLimbo.LevelGen.Data.Result.Map.En;
 
 /// <summary>Kind of geometry element a realization piece was generated from. Stored in map data as one byte.</summary>
 public enum EnPieceSource : byte

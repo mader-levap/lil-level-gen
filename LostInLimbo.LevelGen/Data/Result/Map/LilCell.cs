@@ -1,3 +1,5 @@
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+
 namespace LostInLimbo.LevelGen.Data.Result.Map;
 
 /// <summary>

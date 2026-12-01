@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelGen.Data.Result.Map;

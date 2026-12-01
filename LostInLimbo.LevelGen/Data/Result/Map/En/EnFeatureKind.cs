@@ -1,4 +1,4 @@
-namespace LostInLimbo.LevelGen.Data.Result.Map;
+namespace LostInLimbo.LevelGen.Data.Result.Map.En;
 
 /// <summary>Kind of a feature: geometry spanning a box of cells that plain cells can't express. Stored in map data as one byte.</summary>
 public enum EnFeatureKind : byte
