@@ -8,7 +8,7 @@ using LostInLimbo.LevelGen.Internal.Serialization;
 
 namespace LostInLimbo.LevelGen.Api;
 
-/// <summary>Object creation with rules: passages, entities (and later openings, features and portals).</summary>
+/// <summary>Object creation with rules: passages and entities.</summary>
 public sealed partial class LevelMapEditor
 {
   #region Passages

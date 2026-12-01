@@ -158,6 +158,7 @@ Prefer focused tests. Example names:
 Other rules:
 - If a bug is known, create a test first, run it to make sure the test catches the bug, then fix the bug.
 - If possible and practical, create a test first for new behavior, run it (should fail), then implement behavior.
+- As alternative, use mutation checks to ensure tests work.
 - Comment tests. Use the Arrange/Act/Assert convention, for example `// Assert: Value is correct.`
 - For test files with many tests, group them logically into test suites.
 - No regression tests for full pipeline (these would fail every time some new feature change resulting graph). Make graph by hand instead.
