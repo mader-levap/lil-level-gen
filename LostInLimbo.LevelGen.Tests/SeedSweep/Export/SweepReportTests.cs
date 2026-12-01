@@ -120,6 +120,21 @@ public sealed class SweepReportTests
     Assert.EndsWith(",\"\",\"validator: DebugWarning: Deliberate validation warning.\"", lines[2]);
   }
 
+  [Fact]
+  public void BuildCsv_Header_OmitsGetOnlyHasErrors()
+  {
+    // Arrange: One run with an error.
+    var record = Run(1, 0.2);
+    record.Error("deliberate");
+
+    // Act: Build the CSV.
+    var header = SweepReport.BuildCsv([record]).Split(Environment.NewLine)[0];
+
+    // Assert: The derived HasErrors flag is not a column; Issues still is.
+    Assert.DoesNotContain("HasErrors", header);
+    Assert.Contains("Issues", header);
+  }
+
   #region Slow-run comments
 
   /// <summary>Clean, analyzed run: not first on its thread, no JIT, no GC.</summary>

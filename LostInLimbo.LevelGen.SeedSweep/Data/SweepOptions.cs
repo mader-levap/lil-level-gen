@@ -93,4 +93,7 @@ internal sealed record SweepOptions
 
   /// <summary>Effective degree of parallelism: <see cref="Parallelism"/>, or the processor count for 0.</summary>
   public int EffectiveParallelism => Parallelism > 0 ? Parallelism : Environment.ProcessorCount;
+
+  /// <summary>Per-run timeout: <see cref="TimeoutSeconds"/> as a <see cref="TimeSpan"/>.</summary>
+  public TimeSpan Timeout => TimeSpan.FromSeconds(TimeoutSeconds);
 }

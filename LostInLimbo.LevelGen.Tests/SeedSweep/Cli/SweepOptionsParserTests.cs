@@ -208,6 +208,36 @@ public sealed class SweepOptionsParserTests
       // Assert: Quoted.
       Assert.Equal("--out \"C:\\my dir\"", line);
     }
+
+    [Fact]
+    public void JoinArguments_EmptyArgument_IsQuoted()
+    {
+      // Act: Join an empty value.
+      var line = SweepOptionsParser.JoinArguments(["--seed", ""]);
+
+      // Assert: The empty argument stays visible as "".
+      Assert.Equal("--seed \"\"", line);
+    }
+
+    [Fact]
+    public void JoinArguments_EmbeddedQuote_IsEscaped()
+    {
+      // Act: Join a value containing a quote.
+      var line = SweepOptionsParser.JoinArguments(["--seed", "a\"b"]);
+
+      // Assert: Quoted, with the inner quote escaped.
+      Assert.Equal("--seed \"a\\\"b\"", line);
+    }
+
+    [Fact]
+    public void JoinArguments_Tab_IsQuoted()
+    {
+      // Act: Join a value containing a tab.
+      var line = SweepOptionsParser.JoinArguments(["--seed", "a\tb"]);
+
+      // Assert: Any whitespace, not only spaces, triggers quoting.
+      Assert.Equal("--seed \"a\tb\"", line);
+    }
   }
 
   #endregion

@@ -162,7 +162,7 @@ internal static class SweepReport
       return;
     }
 
-    var runs = records.Count(r => r.Issues.Count > 0);
+    var runs = records.Count(r => r.HasErrors);
     text.AppendLine($"{runs} run(s) with errors, {errors.Count} error(s).").AppendLine();
     TableHeader(text, "Count", "Kind", "Examples");
     foreach (var group in errors.GroupBy(x => ErrorKind(x.Issue)).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal))
@@ -195,7 +195,7 @@ internal static class SweepReport
   /// <summary>Warm-up runs with errors: not counted with the sweep, but never silently dropped.</summary>
   private static void AppendWarmupErrors(StringBuilder text, IReadOnlyList<RunRecord> warmup)
   {
-    var failed = warmup.Where(r => r.Issues.Count > 0).ToList();
+    var failed = warmup.Where(r => r.HasErrors).ToList();
     if (failed.Count == 0) return;
 
     text.AppendLine().AppendLine($"Warm-up runs with errors (not counted above): {failed.Count}.").AppendLine();

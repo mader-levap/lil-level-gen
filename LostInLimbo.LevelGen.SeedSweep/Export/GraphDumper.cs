@@ -46,7 +46,7 @@ internal static class GraphDumper
     }
 
     text.AppendLine();
-    if (record.Issues.Count == 0)
+    if (!record.HasErrors)
     {
       text.AppendLine("Errors: none.");
     }

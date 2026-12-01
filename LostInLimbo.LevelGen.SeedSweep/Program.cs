@@ -39,24 +39,28 @@ internal static class Program
     }
 
     // Resolve the output root up front so options.md can list it explicitly.
-    var options = parsed.Options with { OutputRoot = parsed.Options.OutputRoot ?? ResultPaths.DefaultRoot };
-    var commandLine = string.Join(" ", args.Select(Quote));
+    var outputRoot = parsed.Options.OutputRoot ?? ResultPaths.DefaultRoot;
+    var options = parsed.Options with { OutputRoot = outputRoot };
+    var commandLine = SweepOptionsParser.JoinArguments(args);
     switch (options.Command)
     {
       case EnSweepCommand.Help:
         Console.WriteLine(SweepOptionsParser.Usage);
         return ExitOk;
       case EnSweepCommand.Dump:
-        return RunDump(options, commandLine);
+        return RunDump(options, outputRoot, commandLine);
       default:
-        return RunSweep(options, commandLine);
+        return RunSweep(options, outputRoot, commandLine);
     }
   }
 
   /// <summary>Runs a sweep and writes report.md, runs.csv and options.md.</summary>
-  private static int RunSweep(SweepOptions options, string commandLine)
+  /// <param name="options">Parsed options.</param>
+  /// <param name="outputRoot">Resolved output root; the timestamped run folder is created under it.</param>
+  /// <param name="commandLine">The command line as typed, for the report.</param>
+  private static int RunSweep(SweepOptions options, string outputRoot, string commandLine)
   {
-    var folder = ResultPaths.CreateRunFolder(options.OutputRoot ?? ResultPaths.DefaultRoot, DateTime.Now);
+    var folder = ResultPaths.CreateRunFolder(outputRoot, DateTime.Now);
     Console.WriteLine($"LevelGen assembly: {typeof(LevelGenConfig).Assembly.Location}");
     Console.WriteLine($"Output: {folder}");
     Console.WriteLine($"Runs: {options.Runs}, parallelism {options.EffectiveParallelism}");
@@ -79,32 +83,35 @@ internal static class Program
     Console.WriteLine();
     Console.WriteLine(report);
     Console.WriteLine($"Results written to {folder}");
-    var anyErrors = result.Records.Concat(result.WarmupRecords).Any(r => r.Issues.Count > 0);
+    var anyErrors = result.Records.Concat(result.WarmupRecords).Any(r => r.HasErrors);
     return anyErrors ? ExitErrors : ExitOk;
   }
 
   /// <summary>Dumps the selected runs to the console and to dump-*.md.</summary>
-  private static int RunDump(SweepOptions options, string commandLine)
+  /// <param name="options">Parsed options.</param>
+  /// <param name="outputRoot">Resolved output root; the timestamped run folder is created under it.</param>
+  /// <param name="commandLine">The command line as typed, for the dump file.</param>
+  private static int RunDump(SweepOptions options, string outputRoot, string commandLine)
   {
     var specs = options.DumpTextSeed is not null
       ? [RunSpec.ForTextSeed(options)]
       : options.DumpIndices.Select(i => RunSpec.ForIndex(i, options)).ToList();
 
     // Warm up so the generation time shown for the dumped runs excludes JIT compilation.
-    var warmup = SweepRunner.WarmUp(options.WarmupRuns, options.EffectiveParallelism, TimeSpan.FromSeconds(options.TimeoutSeconds), options.EndAtPhase);
+    var warmup = SweepRunner.WarmUp(options.WarmupRuns, options.EffectiveParallelism, options.Timeout, options.EndAtPhase);
     var text = new StringBuilder();
-    var hasErrors = warmup.Any(r => r.Issues.Count > 0);
-    foreach (var failed in warmup.Where(r => r.Issues.Count > 0))
+    var hasErrors = warmup.Any(r => r.HasErrors);
+    foreach (var failed in warmup.Where(r => r.HasErrors))
       Console.Error.WriteLine($"warm-up run {failed.Label} {failed.Seed}: {string.Join("; ", failed.Issues)}");
     foreach (var spec in specs)
     {
-      var (record, config, world) = SweepRunner.RunDetailed(spec, checkDeterminism: false, TimeSpan.FromSeconds(options.TimeoutSeconds), options.EndAtPhase);
-      hasErrors |= record.Issues.Count > 0;
+      var (record, config, world) = SweepRunner.RunDetailed(spec, checkDeterminism: false, options.Timeout, options.EndAtPhase);
+      hasErrors |= record.HasErrors;
       if (config is null) text.AppendLine($"## {spec}").AppendLine().AppendLine($"No config: {string.Join("; ", record.Issues)}").AppendLine();
       else text.Append(GraphDumper.Dump(spec, config, world?.Graph, record));
     }
 
-    var folder = ResultPaths.CreateRunFolder(options.OutputRoot ?? ResultPaths.DefaultRoot, DateTime.Now);
+    var folder = ResultPaths.CreateRunFolder(outputRoot, DateTime.Now);
     var fileName = options.DumpTextSeed is not null
       ? $"dump-seed-{SafeFileName(options.DumpTextSeed)}.md"
       : $"dump-{string.Join("-", options.DumpIndices)}.md";
@@ -115,9 +122,6 @@ internal static class Program
     Console.WriteLine($"Dump written to {Path.Combine(folder, fileName)}");
     return hasErrors ? ExitErrors : ExitOk;
   }
-
-  /// <summary>Quotes an argument containing spaces.</summary>
-  private static string Quote(string arg) => arg.Contains(' ') ? $"\"{arg}\"" : arg;
 
   /// <summary>Replaces characters not allowed in file names.</summary>
   private static string SafeFileName(string text)

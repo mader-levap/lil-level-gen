@@ -50,7 +50,7 @@ internal static class SweepRunner
   {
     if (options is null) throw new ArgumentNullException(nameof(options));
 
-    var warmup = WarmUp(options.WarmupRuns, options.EffectiveParallelism, TimeSpan.FromSeconds(options.TimeoutSeconds), options.EndAtPhase, cancellationToken);
+    var warmup = WarmUp(options.WarmupRuns, options.EffectiveParallelism, options.Timeout, options.EndAtPhase, cancellationToken);
     var records = new RunRecord[options.Runs];
     var finished = 0;
     var parallel = new ParallelOptions
@@ -62,7 +62,7 @@ internal static class SweepRunner
     Parallel.For(0, options.Runs, parallel, i =>
     {
       var spec = RunSpec.ForIndex(options.StartIndex + i, options);
-      records[i] = Run(spec, ShouldCheckDeterminism(spec.Index, options), TimeSpan.FromSeconds(options.TimeoutSeconds), options.EndAtPhase);
+      records[i] = Run(spec, ShouldCheckDeterminism(spec.Index, options), options.Timeout, options.EndAtPhase);
       progress?.Invoke(Interlocked.Increment(ref finished));
     });
 

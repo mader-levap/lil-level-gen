@@ -148,6 +148,9 @@ internal sealed class RunRecord
   /// <summary>Errors found in this run; empty for a clean run.</summary>
   public List<string> Issues { get; } = [];
 
+  /// <summary>Whether this run has errors (any <see cref="Issues"/>). Get-only, so not a CSV column.</summary>
+  public bool HasErrors => Issues.Count > 0;
+
   /// <summary>Warnings found in this run (e.g. validator warnings); never make the run fail.</summary>
   public List<string> Warnings { get; } = [];
 
