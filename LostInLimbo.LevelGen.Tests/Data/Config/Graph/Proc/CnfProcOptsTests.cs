@@ -37,8 +37,7 @@ public sealed class CnfProcOptsTests
       };
 
       // Act/Assert: The null section is rejected naming the offending property.
-      var exception = Assert.Throws<ArgumentException>(() => procOpts.Validate());
-      Assert.Equal(section, exception.ParamName);
+      Assert.Throws<ArgumentException>(section, () => procOpts.Validate());
     }
 
     [Fact]
@@ -51,8 +50,7 @@ public sealed class CnfProcOptsTests
       };
 
       // Act/Assert: Validation cascades into the section and names the nested property.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => procOpts.Validate());
-      Assert.Equal("Amount", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("Amount", () => procOpts.Validate());
     }
   }
 
@@ -78,8 +76,7 @@ public sealed class CnfProcOptsTests
       var opts = new CnfProcRelSecretsOpt { Amount = -1 };
 
       // Act/Assert: The out-of-range value is rejected naming the offending property.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => opts.Validate());
-      Assert.Equal("Amount", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("Amount", () => opts.Validate());
     }
 
     [Theory]
@@ -106,8 +103,7 @@ public sealed class CnfProcOptsTests
       var opts = new CnfProcRelSecretsOpt { ChanceSecretInSecret = chance };
 
       // Act/Assert: The out-of-range value is rejected naming the offending property.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => opts.Validate());
-      Assert.Equal("ChanceSecretInSecret", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("ChanceSecretInSecret", () => opts.Validate());
     }
 
     [Fact]
@@ -164,8 +160,7 @@ public sealed class CnfProcOptsTests
       };
 
       // Act/Assert: The out-of-range value is rejected naming the offending property.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => opts.Validate());
-      Assert.Equal(property, exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>(property, () => opts.Validate());
     }
 
     [Theory]
@@ -189,8 +184,7 @@ public sealed class CnfProcOptsTests
       var opts = new CnfProcRelSecretsOpt { MaxExitDistance = distance };
 
       // Act/Assert: The out-of-range value is rejected naming the offending property.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => opts.Validate());
-      Assert.Equal("MaxExitDistance", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("MaxExitDistance", () => opts.Validate());
     }
 
     [Fact]
@@ -212,8 +206,7 @@ public sealed class CnfProcOptsTests
       var opts = new CnfProcRelSecretsOpt { MaxEdges = maxEdges };
 
       // Act/Assert: The out-of-range value is rejected naming the offending property.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => opts.Validate());
-      Assert.Equal("MaxEdges", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("MaxEdges", () => opts.Validate());
     }
 
     [Fact]
@@ -250,8 +243,7 @@ public sealed class CnfProcOptsTests
       };
 
       // Act/Assert: The out-of-range value is rejected naming the offending property.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => opts.Validate());
-      Assert.Equal(property, exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>(property, () => opts.Validate());
     }
 
     [Theory]
@@ -265,8 +257,7 @@ public sealed class CnfProcOptsTests
         : new CnfProcNodeObjectivesOpt { OptGoalAmount = -1 };
 
       // Act/Assert: The out-of-range value is rejected naming the offending property.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => opts.Validate());
-      Assert.Equal(property, exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>(property, () => opts.Validate());
     }
 
     [Fact]
@@ -349,8 +340,7 @@ public sealed class CnfProcOptsTests
       };
 
       // Act/Assert: The out-of-range value is rejected naming the offending property.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => opts.Validate());
-      Assert.Equal(property, exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>(property, () => opts.Validate());
     }
 
     /// <summary>Every share/chance property of the obstacle placer paired with forbidden values.</summary>
@@ -394,8 +384,7 @@ public sealed class CnfProcOptsTests
       };
 
       // Act/Assert: The out-of-range value is rejected naming the offending property.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => opts.Validate());
-      Assert.Equal(property, exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>(property, () => opts.Validate());
     }
 
     [Theory]
@@ -408,8 +397,7 @@ public sealed class CnfProcOptsTests
       var opts = new CnfProcObstaclePlacerOpt { MaxStackLoad = load };
 
       // Act/Assert: Validation rejects it naming the property.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => opts.Validate());
-      Assert.Equal(nameof(CnfProcObstaclePlacerOpt.MaxStackLoad), exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfProcObstaclePlacerOpt.MaxStackLoad), () => opts.Validate());
     }
 
     [Theory]
@@ -422,8 +410,7 @@ public sealed class CnfProcOptsTests
       var opts = new CnfProcObstaclePlacerOpt { CutCostHalving = halving };
 
       // Act/Assert: Validation rejects it naming the property.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => opts.Validate());
-      Assert.Equal(nameof(CnfProcObstaclePlacerOpt.CutCostHalving), exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfProcObstaclePlacerOpt.CutCostHalving), () => opts.Validate());
     }
 
     [Fact]
@@ -440,8 +427,7 @@ public sealed class CnfProcOptsTests
       var opts = new CnfProcObstaclePlacerOpt { FreeStackedConditions = -1 };
 
       // Act/Assert: Validation rejects it naming the property.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => opts.Validate());
-      Assert.Equal(nameof(CnfProcObstaclePlacerOpt.FreeStackedConditions), exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfProcObstaclePlacerOpt.FreeStackedConditions), () => opts.Validate());
     }
 
     [Fact]
@@ -454,8 +440,7 @@ public sealed class CnfProcOptsTests
       };
 
       // Act/Assert: Validation cascades into the section and names the nested property.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => procOpts.Validate());
-      Assert.Equal("MaxConditionsPerEdge", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("MaxConditionsPerEdge", () => procOpts.Validate());
     }
 
     [Fact]
@@ -491,8 +476,7 @@ public sealed class CnfProcOptsTests
       };
 
       // Act/Assert: The out-of-range value is rejected naming the offending property.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => opts.Validate());
-      Assert.Equal("Growth", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("Growth", () => opts.Validate());
     }
 
     [Fact]
@@ -505,8 +489,7 @@ public sealed class CnfProcOptsTests
       };
 
       // Act/Assert: The unknown curve is rejected naming the offending property.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => opts.Validate());
-      Assert.Equal("Curve", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("Curve", () => opts.Validate());
     }
 
     [Fact]
@@ -526,8 +509,7 @@ public sealed class CnfProcOptsTests
       var opts = new CnfProcNodeStyleOpt { GroupCount = 0 };
 
       // Act/Assert: The out-of-range value is rejected naming the offending property.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => opts.Validate());
-      Assert.Equal("GroupCount", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("GroupCount", () => opts.Validate());
     }
   }
 }

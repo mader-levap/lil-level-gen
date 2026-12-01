@@ -113,9 +113,8 @@ public sealed class EvalCurvesTests
     public void Gaussian_WithFromGreaterThanTo_ThrowsArgumentException()
     {
       // Act/Assert: An inverted range is rejected and names the offending parameter.
-      var exception = Assert.Throws<ArgumentException>(
+      Assert.Throws<ArgumentException>("from",
         () => EvalCurves.Gaussian(new SeededRandom(7), 10, 0));
-      Assert.Equal("from", exception.ParamName);
     }
 
     #endregion

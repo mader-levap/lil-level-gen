@@ -112,24 +112,21 @@ public sealed class LilResultTests
     public void Issue_WithEmptyMessage_ThrowsArgumentException(string message)
     {
       // Act + Assert: Empty messages are rejected.
-      var exception = Assert.Throws<ArgumentException>(() => new LilIssue(EnIssueSeverity.Error, EnIssueCode.DebugFailure, message));
-      Assert.Equal("message", exception.ParamName);
+      Assert.Throws<ArgumentException>("message", () => new LilIssue(EnIssueSeverity.Error, EnIssueCode.DebugFailure, message));
     }
 
     [Fact]
     public void Issue_WithUndefinedSeverity_ThrowsArgumentOutOfRangeException()
     {
       // Act + Assert: Default (0) severity is not defined.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => new LilIssue(default, EnIssueCode.DebugFailure, "Broken."));
-      Assert.Equal("severity", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("severity", () => new LilIssue(default, EnIssueCode.DebugFailure, "Broken."));
     }
 
     [Fact]
     public void Issue_WithUndefinedCode_ThrowsArgumentOutOfRangeException()
     {
       // Act + Assert: Default (0) code is not defined.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => new LilIssue(EnIssueSeverity.Error, default, "Broken."));
-      Assert.Equal("code", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("code", () => new LilIssue(EnIssueSeverity.Error, default, "Broken."));
     }
 
     [Fact]

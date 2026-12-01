@@ -42,9 +42,8 @@ public sealed class ConfigGeneratorTests
       var propMain = PropMain.Default with { ConfigVersion = 0 };
 
       // Act/Assert: Construction rejects the version and names the offending parameter.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(
+      Assert.Throws<ArgumentOutOfRangeException>(nameof(PropMain.ConfigVersion),
         () => new ConfigGenerator(propMain, PropData.DefaultSeed));
-      Assert.Equal(nameof(PropMain.ConfigVersion), exception.ParamName);
     }
 
     [Fact]
@@ -54,9 +53,8 @@ public sealed class ConfigGeneratorTests
       var propMain = PropMain.Default with { Difficulty = -1 };
 
       // Act/Assert: Construction rejects the difficulty before any drawing happens.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(
+      Assert.Throws<ArgumentOutOfRangeException>(nameof(PropMain.Difficulty),
         () => new ConfigGenerator(propMain, PropData.DefaultSeed));
-      Assert.Equal(nameof(PropMain.Difficulty), exception.ParamName);
     }
 
     [Fact]
@@ -67,25 +65,22 @@ public sealed class ConfigGeneratorTests
       var propMain = PropMain.Default with { Difficulty = int.MaxValue };
 
       // Act/Assert: Construction rejects the difficulty before any drawing happens.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(
+      Assert.Throws<ArgumentOutOfRangeException>(nameof(PropMain.Difficulty),
         () => new ConfigGenerator(propMain, PropData.DefaultSeed));
-      Assert.Equal(nameof(PropMain.Difficulty), exception.ParamName);
     }
 
     [Fact]
     public void Ctor_WithNullPropMain_ThrowsArgumentNullException()
     {
       // Act/Assert: The seam constructor rejects a missing dataset naming the parameter.
-      var exception = Assert.Throws<ArgumentNullException>(() => new ConfigGenerator(null!, PropData.DefaultSeed));
-      Assert.Equal("propMain", exception.ParamName);
+      Assert.Throws<ArgumentNullException>("propMain", () => new ConfigGenerator(null!, PropData.DefaultSeed));
     }
 
     [Fact]
     public void PublicCtor_WithNullPropMain_ThrowsArgumentNullException()
     {
       // Act/Assert: The public-path constructor rejects a missing dataset naming the parameter.
-      var exception = Assert.Throws<ArgumentNullException>(() => new ConfigGenerator(null!));
-      Assert.Equal("propMain", exception.ParamName);
+      Assert.Throws<ArgumentNullException>("propMain", () => new ConfigGenerator(null!));
     }
   }
 

@@ -30,8 +30,7 @@ public sealed class CnfGraphTests
     var graph = new CnfGraph { GraphBuilder = CnfGraphBuilder.Default with { Builder = (EnGraphBuilder)99 } };
 
     // Act/Assert: The unknown builder is rejected naming the offending property.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => graph.Validate());
-    Assert.Equal("Builder", exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("Builder", () => graph.Validate());
   }
 
   [Fact]
@@ -41,8 +40,7 @@ public sealed class CnfGraphTests
     var graph = new CnfGraph { Complexity = -1 };
 
     // Act/Assert: The out-of-range value is rejected naming the offending property.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => graph.Validate());
-    Assert.Equal("Complexity", exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("Complexity", () => graph.Validate());
   }
 
   [Fact]
@@ -62,8 +60,7 @@ public sealed class CnfGraphTests
     var graph = new CnfGraph { Size = CnfGraph.MaxSize + 1 };
 
     // Act/Assert: The oversized value is rejected naming the offending property.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => graph.Validate());
-    Assert.Equal("Size", exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("Size", () => graph.Validate());
   }
 
   [Fact]
@@ -83,8 +80,7 @@ public sealed class CnfGraphTests
     var graph = new CnfGraph { ProcOpts = null! };
 
     // Act/Assert: The null section is rejected naming the offending property.
-    var exception = Assert.Throws<ArgumentException>(() => graph.Validate());
-    Assert.Equal("ProcOpts", exception.ParamName);
+    Assert.Throws<ArgumentException>("ProcOpts", () => graph.Validate());
   }
 
   [Fact]
@@ -100,8 +96,7 @@ public sealed class CnfGraphTests
     };
 
     // Act/Assert: Validation cascades into the section and names the nested property.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => graph.Validate());
-    Assert.Equal("GroupCount", exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("GroupCount", () => graph.Validate());
   }
 
   [Fact]
@@ -128,8 +123,7 @@ public sealed class CnfGraphTests
     var graph = new CnfGraph { GraphBuilder = null! };
 
     // Act/Assert: The null section is rejected naming the offending property.
-    var exception = Assert.Throws<ArgumentException>(() => graph.Validate());
-    Assert.Equal("GraphBuilder", exception.ParamName);
+    Assert.Throws<ArgumentException>("GraphBuilder", () => graph.Validate());
   }
 
   [Fact]
@@ -146,8 +140,7 @@ public sealed class CnfGraphTests
     };
 
     // Act/Assert: Validation cascades into the section and names the nested property.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => graph.Validate());
-    Assert.Equal(nameof(CnfGraphBuilderSimple.ChokepointChance), exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderSimple.ChokepointChance), () => graph.Validate());
   }
 
   [Fact]
@@ -164,7 +157,6 @@ public sealed class CnfGraphTests
     };
 
     // Act/Assert: Validation cascades into the section and names the nested property.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => graph.Validate());
-    Assert.Equal(nameof(CnfGraphBuilderLinear.MaxEdges), exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderLinear.MaxEdges), () => graph.Validate());
   }
 }

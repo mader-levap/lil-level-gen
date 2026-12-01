@@ -25,8 +25,7 @@ public sealed class LevelGenSerializerTests
       public void Serialize_WithNullConfig_ThrowsArgumentNullException()
       {
         // Act/Assert: Null config is rejected, naming the parameter.
-        var exception = Assert.Throws<ArgumentNullException>(() => LevelGenSerializer.SerializeConfig(null!));
-        Assert.Equal("config", exception.ParamName);
+        Assert.Throws<ArgumentNullException>("config", () => LevelGenSerializer.SerializeConfig(null!));
       }
 
       [Fact]
@@ -88,9 +87,8 @@ public sealed class LevelGenSerializerTests
         };
 
         // Act/Assert: Validation runs before any JSON is produced and names the property.
-        var exception = Assert.Throws<ArgumentOutOfRangeException>(
+        Assert.Throws<ArgumentOutOfRangeException>("Builder",
           () => LevelGenSerializer.SerializeConfig(config));
-        Assert.Equal("Builder", exception.ParamName);
       }
 
       [Fact]
@@ -200,8 +198,7 @@ public sealed class LevelGenSerializerTests
       public void Deserialize_WithEmptyJson_ThrowsArgumentException(string json)
       {
         // Act/Assert: Empty input is rejected before parsing, naming the parameter.
-        var exception = Assert.Throws<ArgumentException>(() => LevelGenSerializer.DeserializeConfig(json));
-        Assert.Equal("json", exception.ParamName);
+        Assert.Throws<ArgumentException>("json", () => LevelGenSerializer.DeserializeConfig(json));
       }
 
       [Fact]
@@ -209,9 +206,8 @@ public sealed class LevelGenSerializerTests
       {
         // Act/Assert: Parse failure surfaces as ArgumentException naming the parameter,
         // keeping the original JsonException as the inner exception.
-        var exception = Assert.Throws<ArgumentException>(
+        var exception = Assert.Throws<ArgumentException>("json",
           () => LevelGenSerializer.DeserializeConfig("{ not json }"));
-        Assert.Equal("json", exception.ParamName);
         Assert.Contains(nameof(CnfLevelGeneration), exception.Message);
         Assert.IsType<JsonException>(exception.InnerException);
       }
@@ -220,9 +216,8 @@ public sealed class LevelGenSerializerTests
       public void Deserialize_WithJsonNullLiteral_ThrowsArgumentException()
       {
         // Act/Assert: Valid JSON that decodes to nothing is rejected.
-        var exception = Assert.Throws<ArgumentException>(
+        Assert.Throws<ArgumentException>("json",
           () => LevelGenSerializer.DeserializeConfig("null"));
-        Assert.Equal("json", exception.ParamName);
       }
 
       [Fact]
@@ -237,98 +232,28 @@ public sealed class LevelGenSerializerTests
         Assert.Contains($"supported version {CnfLevelGeneration.CurrentConfigVersion}", exception.Message);
       }
 
-      [Fact]
-      public void Deserialize_WithInvalidValue_ThrowsAfterParsing()
+      [Theory]
+      [InlineData("{ \"general\": { \"degeneration\": -1 } }", "Degeneration")]
+      [InlineData("{ \"debug\": { \"placeholderSleep\": -1 } }", "PlaceholderSleep")]
+      [InlineData("{ \"debug\": { \"placeholderSteps\": 0 } }", "PlaceholderSteps")]
+      [InlineData("{ \"graph\": { \"procOpts\": { \"relSecrets\": { \"amount\": -1 } } } }", "Amount")]
+      [InlineData("{ \"graph\": { \"procOpts\": { \"nodeStyle\": { \"groupCount\": 0 } } } }", "GroupCount")]
+      public void Deserialize_WithOutOfRangeValue_ThrowsNamingProperty(string json, string property)
       {
-        // Arrange: Well-formed JSON carrying an out-of-range value.
-        var json = "{ \"general\": { \"degeneration\": -1 } }";
-
-        // Act/Assert: Validation runs on the deserialized result.
-        Assert.Throws<ArgumentOutOfRangeException>(() => LevelGenSerializer.DeserializeConfig(json));
+        // Act/Assert: Well-formed JSON carrying an out-of-range value, possibly deep in a nested
+        // section; validation runs on the deserialized result and names the property.
+        Assert.Throws<ArgumentOutOfRangeException>(property, () => LevelGenSerializer.DeserializeConfig(json));
       }
 
-      [Fact]
-      public void Deserialize_WithInvalidDebugSleep_ThrowsNamingPlaceholderSleep()
+      [Theory]
+      [InlineData("{ \"graph\": null }", "Graph")]
+      [InlineData("{ \"graph\": { \"procOpts\": null } }", "ProcOpts")]
+      [InlineData("{ \"graph\": { \"procOpts\": { \"relSecrets\": null } } }", "RelSecrets")]
+      public void Deserialize_WithNullSection_ThrowsArgumentExceptionNamingSection(string json, string section)
       {
-        // Arrange: Well-formed JSON whose debug section violates its own invariants.
-        var json = "{ \"debug\": { \"placeholderSleep\": -1 } }";
-
-        // Act/Assert: Validation runs on the deserialized result and names the nested property.
-        var exception = Assert.Throws<ArgumentOutOfRangeException>(
-          () => LevelGenSerializer.DeserializeConfig(json));
-        Assert.Equal("PlaceholderSleep", exception.ParamName);
-      }
-
-      [Fact]
-      public void Deserialize_WithInvalidDebugSteps_ThrowsNamingPlaceholderSteps()
-      {
-        // Arrange: Well-formed JSON whose debug section asks for less than one step.
-        var json = "{ \"debug\": { \"placeholderSteps\": 0 } }";
-
-        // Act/Assert: Validation runs on the deserialized result and names the nested property.
-        var exception = Assert.Throws<ArgumentOutOfRangeException>(
-          () => LevelGenSerializer.DeserializeConfig(json));
-        Assert.Equal("PlaceholderSteps", exception.ParamName);
-      }
-
-      [Fact]
-      public void Deserialize_WithNullGraphSection_ThrowsArgumentExceptionNamingGraph()
-      {
-        // Arrange: Well-formed JSON explicitly nulling the graph section.
-        var json = "{ \"graph\": null }";
-
-        // Act/Assert: Validation runs after parsing and names the offending section.
-        var exception = Assert.Throws<ArgumentException>(
-          () => LevelGenSerializer.DeserializeConfig(json));
-        Assert.Equal("Graph", exception.ParamName);
-      }
-
-      [Fact]
-      public void Deserialize_WithNullProcOptsSection_ThrowsArgumentExceptionNamingProcOpts()
-      {
-        // Arrange: Well-formed JSON explicitly nulling the processor options section.
-        var json = "{ \"graph\": { \"procOpts\": null } }";
-
-        // Act/Assert: Validation runs after parsing and names the offending section.
-        var exception = Assert.Throws<ArgumentException>(
-          () => LevelGenSerializer.DeserializeConfig(json));
-        Assert.Equal("ProcOpts", exception.ParamName);
-      }
-
-      [Fact]
-      public void Deserialize_WithNullProcSection_ThrowsArgumentExceptionNamingSection()
-      {
-        // Arrange: Well-formed JSON explicitly nulling one processor's section.
-        var json = "{ \"graph\": { \"procOpts\": { \"relSecrets\": null } } }";
-
-        // Act/Assert: Validation cascades into the section and names it.
-        var exception = Assert.Throws<ArgumentException>(
-          () => LevelGenSerializer.DeserializeConfig(json));
-        Assert.Equal("RelSecrets", exception.ParamName);
-      }
-
-      [Fact]
-      public void Deserialize_WithInvalidProcOptsValue_ThrowsNamingNestedProperty()
-      {
-        // Arrange: Well-formed JSON whose processor options violate their own invariants.
-        var json = "{ \"graph\": { \"procOpts\": { \"relSecrets\": { \"amount\": -1 } } } }";
-
-        // Act/Assert: Validation runs on the deserialized result and names the nested property.
-        var exception = Assert.Throws<ArgumentOutOfRangeException>(
-          () => LevelGenSerializer.DeserializeConfig(json));
-        Assert.Equal("Amount", exception.ParamName);
-      }
-
-      [Fact]
-      public void Deserialize_WithInvalidNodeStyleCount_ThrowsNamingGroupCount()
-      {
-        // Arrange: Well-formed JSON demanding fewer than one style group.
-        var json = "{ \"graph\": { \"procOpts\": { \"nodeStyle\": { \"groupCount\": 0 } } } }";
-
-        // Act/Assert: Validation runs on the deserialized result and names the nested property.
-        var exception = Assert.Throws<ArgumentOutOfRangeException>(
-          () => LevelGenSerializer.DeserializeConfig(json));
-        Assert.Equal("GroupCount", exception.ParamName);
+        // Act/Assert: Well-formed JSON explicitly nulling a section; validation cascades after
+        // parsing and names the offending section.
+        Assert.Throws<ArgumentException>(section, () => LevelGenSerializer.DeserializeConfig(json));
       }
 
       [Fact]
@@ -339,9 +264,8 @@ public sealed class LevelGenSerializerTests
 
         // Act/Assert: The parse fails and surfaces as ArgumentException naming the parameter,
         // keeping the original JsonException as the inner exception.
-        var exception = Assert.Throws<ArgumentException>(
+        var exception = Assert.Throws<ArgumentException>("json",
           () => LevelGenSerializer.DeserializeConfig(json));
-        Assert.Equal("json", exception.ParamName);
         Assert.IsType<JsonException>(exception.InnerException);
       }
 
@@ -353,9 +277,8 @@ public sealed class LevelGenSerializerTests
         var json = "{ \"graph\": { \"graphBuilder\": { \"builder\": 1 } } }";
 
         // Act/Assert: Numbers are rejected during parsing, before validation ever runs.
-        var exception = Assert.Throws<ArgumentException>(
+        var exception = Assert.Throws<ArgumentException>("json",
           () => LevelGenSerializer.DeserializeConfig(json));
-        Assert.Equal("json", exception.ParamName);
         Assert.IsType<JsonException>(exception.InnerException);
       }
 
@@ -366,9 +289,8 @@ public sealed class LevelGenSerializerTests
         var json = "{ \"general\": { \"seed\": 7, \"seedd\": 42 } }";
 
         // Act/Assert: The unknown member is rejected during parsing instead of silently dropped.
-        var ex = Assert.Throws<ArgumentException>(
+        var ex = Assert.Throws<ArgumentException>("json",
           () => LevelGenSerializer.DeserializeConfig(json));
-        Assert.Equal("json", ex.ParamName);
         Assert.IsType<JsonException>(ex.InnerException);
       }
     }
@@ -492,8 +414,7 @@ public sealed class LevelGenSerializerTests
         public void Serialize_WithNullProps_ThrowsArgumentNullException()
         {
           // Act/Assert: Null props are rejected, naming the parameter.
-          var exception = Assert.Throws<ArgumentNullException>(() => LevelGenSerializer.SerializeProperties(null!));
-          Assert.Equal("props", exception.ParamName);
+          Assert.Throws<ArgumentNullException>("props", () => LevelGenSerializer.SerializeProperties(null!));
         }
 
         [Fact]
@@ -558,8 +479,7 @@ public sealed class LevelGenSerializerTests
         public void Deserialize_WithEmptyJson_ThrowsArgumentException(string json)
         {
           // Act/Assert: Empty input is rejected before parsing, naming the parameter.
-          var exception = Assert.Throws<ArgumentException>(() => LevelGenSerializer.DeserializeProperties(json));
-          Assert.Equal("json", exception.ParamName);
+          Assert.Throws<ArgumentException>("json", () => LevelGenSerializer.DeserializeProperties(json));
         }
 
         [Fact]
@@ -567,9 +487,8 @@ public sealed class LevelGenSerializerTests
         {
           // Act/Assert: Parse failure surfaces as ArgumentException naming the parameter,
           // keeping the original JsonException as the inner exception.
-          var exception = Assert.Throws<ArgumentException>(
+          var exception = Assert.Throws<ArgumentException>("json",
             () => LevelGenSerializer.DeserializeProperties("{ not json }"));
-          Assert.Equal("json", exception.ParamName);
           Assert.Contains(nameof(PropMain), exception.Message);
           Assert.IsType<JsonException>(exception.InnerException);
         }
@@ -578,9 +497,8 @@ public sealed class LevelGenSerializerTests
         public void Deserialize_WithJsonNullLiteral_ThrowsArgumentException()
         {
           // Act/Assert: Valid JSON that decodes to nothing is rejected.
-          var exception = Assert.Throws<ArgumentException>(
+          Assert.Throws<ArgumentException>("json",
             () => LevelGenSerializer.DeserializeProperties("null"));
-          Assert.Equal("json", exception.ParamName);
         }
 
         [Fact]
@@ -612,9 +530,8 @@ public sealed class LevelGenSerializerTests
           var json = "{ \"configVersion\": 0 }";
 
           // Act/Assert: The version gate rejects it before validation runs, naming the parameter.
-          var exception = Assert.Throws<ArgumentException>(
+          Assert.Throws<ArgumentException>("json",
             () => LevelGenSerializer.DeserializeProperties(json));
-          Assert.Equal("json", exception.ParamName);
         }
 
         [Fact]
@@ -624,9 +541,8 @@ public sealed class LevelGenSerializerTests
           var json = $"{{ \"difficulty\": {PropMain.MaxDifficulty + 1} }}";
 
           // Act/Assert: Validation runs on the deserialized result and names the offending property.
-          var exception = Assert.Throws<ArgumentOutOfRangeException>(
+          Assert.Throws<ArgumentOutOfRangeException>(nameof(PropMain.Difficulty),
             () => LevelGenSerializer.DeserializeProperties(json));
-          Assert.Equal(nameof(PropMain.Difficulty), exception.ParamName);
         }
 
         [Fact]
@@ -636,9 +552,8 @@ public sealed class LevelGenSerializerTests
           var json = "{ \"difficulty\": 1, \"bogus\": 2 }";
 
           // Act/Assert: The unknown member is rejected during parsing instead of silently dropped.
-          var ex = Assert.Throws<ArgumentException>(
+          var ex = Assert.Throws<ArgumentException>("json",
             () => LevelGenSerializer.DeserializeProperties(json));
-          Assert.Equal("json", ex.ParamName);
           Assert.IsType<JsonException>(ex.InnerException);
         }
       }

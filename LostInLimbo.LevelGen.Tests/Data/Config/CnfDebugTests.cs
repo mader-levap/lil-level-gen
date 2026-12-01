@@ -15,8 +15,7 @@ public sealed class CnfDebugTests
     var debug = new CnfDebug { PlaceholderSleep = -1 };
 
     // Act/Assert: The out-of-range value is rejected naming the offending property.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => debug.Validate());
-    Assert.Equal("PlaceholderSleep", exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("PlaceholderSleep", () => debug.Validate());
   }
 
   [Fact]
@@ -26,8 +25,7 @@ public sealed class CnfDebugTests
     var debug = new CnfDebug { PlaceholderSteps = 0 };
 
     // Act/Assert: The out-of-range value is rejected naming the offending property.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => debug.Validate());
-    Assert.Equal("PlaceholderSteps", exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("PlaceholderSteps", () => debug.Validate());
   }
 
   [Fact]
@@ -70,8 +68,7 @@ public sealed class CnfDebugTests
     var debug = new CnfDebug { EndAtPhase = (EnPhase)99 };
 
     // Act/Assert: The undefined value is rejected naming the offending property.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => debug.Validate());
-    Assert.Equal("EndAtPhase", exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("EndAtPhase", () => debug.Validate());
   }
 
   [Theory]

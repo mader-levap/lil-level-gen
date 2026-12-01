@@ -248,16 +248,15 @@ public sealed class MinCutFinderTests
     public void Constructor_WithNullEndpoints_ThrowsArgumentNullException()
     {
       // Act/Assert: Each missing array is rejected naming the parameter.
-      Assert.Equal("edgeFrom", Assert.Throws<ArgumentNullException>(() => new MinCutFinder(1, null!, [])).ParamName);
-      Assert.Equal("edgeTo", Assert.Throws<ArgumentNullException>(() => new MinCutFinder(1, [], null!)).ParamName);
+      Assert.Throws<ArgumentNullException>("edgeFrom", () => new MinCutFinder(1, null!, []));
+      Assert.Throws<ArgumentNullException>("edgeTo", () => new MinCutFinder(1, [], null!));
     }
 
     [Fact]
     public void Constructor_WithNegativeNodeCount_ThrowsArgumentOutOfRangeException()
     {
       // Act/Assert: A negative node count is rejected.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => new MinCutFinder(-1, [], []));
-      Assert.Equal("nodeCount", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("nodeCount", () => new MinCutFinder(-1, [], []));
     }
 
     [Fact]
@@ -283,12 +282,12 @@ public sealed class MinCutFinderTests
       var finder = CreateChain(2);
 
       // Act/Assert: Each missing array is rejected naming the parameter.
-      Assert.Equal("capacities", Assert.Throws<ArgumentNullException>(
-        () => finder.Find(null!, Flags(2, 0), Flags(2, 1), NoLimit)).ParamName);
-      Assert.Equal("sources", Assert.Throws<ArgumentNullException>(
-        () => finder.Find([1], null!, Flags(2, 1), NoLimit)).ParamName);
-      Assert.Equal("sinks", Assert.Throws<ArgumentNullException>(
-        () => finder.Find([1], Flags(2, 0), null!, NoLimit)).ParamName);
+      Assert.Throws<ArgumentNullException>("capacities",
+        () => finder.Find(null!, Flags(2, 0), Flags(2, 1), NoLimit));
+      Assert.Throws<ArgumentNullException>("sources",
+        () => finder.Find([1], null!, Flags(2, 1), NoLimit));
+      Assert.Throws<ArgumentNullException>("sinks",
+        () => finder.Find([1], Flags(2, 0), null!, NoLimit));
     }
 
     [Fact]
@@ -310,8 +309,7 @@ public sealed class MinCutFinderTests
       var finder = CreateChain(2);
 
       // Act/Assert: A negative capacity is rejected.
-      var exception = Assert.Throws<ArgumentException>(() => finder.Find([-1], Flags(2, 0), Flags(2, 1), NoLimit));
-      Assert.Equal("capacities", exception.ParamName);
+      Assert.Throws<ArgumentException>("capacities", () => finder.Find([-1], Flags(2, 0), Flags(2, 1), NoLimit));
     }
 
     [Fact]
@@ -321,10 +319,10 @@ public sealed class MinCutFinderTests
       var finder = CreateChain(2);
 
       // Act/Assert: Both terminal sets must be non-empty.
-      Assert.Equal("sources", Assert.Throws<ArgumentException>(
-        () => finder.Find([1], Flags(2), Flags(2, 1), NoLimit)).ParamName);
-      Assert.Equal("sinks", Assert.Throws<ArgumentException>(
-        () => finder.Find([1], Flags(2, 0), Flags(2), NoLimit)).ParamName);
+      Assert.Throws<ArgumentException>("sources",
+        () => finder.Find([1], Flags(2), Flags(2, 1), NoLimit));
+      Assert.Throws<ArgumentException>("sinks",
+        () => finder.Find([1], Flags(2, 0), Flags(2), NoLimit));
     }
 
     [Fact]
@@ -346,8 +344,7 @@ public sealed class MinCutFinderTests
       var finder = CreateChain(2);
 
       // Act/Assert: The limit must be positive.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => finder.Find([1], Flags(2, 0), Flags(2, 1), limit));
-      Assert.Equal("flowLimit", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("flowLimit", () => finder.Find([1], Flags(2, 0), Flags(2, 1), limit));
     }
   }
 }

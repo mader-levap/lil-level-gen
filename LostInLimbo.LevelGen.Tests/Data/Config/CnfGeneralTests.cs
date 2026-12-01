@@ -18,8 +18,7 @@ public sealed class CnfGeneralTests
     var general = new CnfGeneral { Degeneration = degeneration };
 
     // Act/Assert: The out-of-range value is rejected naming the offending property.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => general.Validate());
-    Assert.Equal("Degeneration", exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("Degeneration", () => general.Validate());
   }
 
   [Theory]

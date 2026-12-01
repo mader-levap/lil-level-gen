@@ -802,8 +802,7 @@ public sealed class GraphBuilderSimpleTests
       var config = CnfGraphBuilderSimple.Default with { ChokepointChance = chance };
 
       // Assert: Validation rejects the value.
-      var ex = Assert.Throws<ArgumentOutOfRangeException>(() => config.Validate());
-      Assert.Equal(nameof(CnfGraphBuilderSimple.ChokepointChance), ex.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderSimple.ChokepointChance), () => config.Validate());
     }
 
     [Theory]
@@ -814,8 +813,7 @@ public sealed class GraphBuilderSimpleTests
       var config = CnfGraphBuilderSimple.Default with { MaxExtraDegree = maxExtraDegree };
 
       // Assert: Validation rejects the value.
-      var ex = Assert.Throws<ArgumentOutOfRangeException>(() => config.Validate());
-      Assert.Equal(nameof(CnfGraphBuilderSimple.MaxExtraDegree), ex.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderSimple.MaxExtraDegree), () => config.Validate());
     }
 
     [Theory]
@@ -829,8 +827,7 @@ public sealed class GraphBuilderSimpleTests
       var config = CnfGraphBuilderSimple.Default with { MaxExtraDegreeStar = maxExtraDegreeStar };
 
       // Assert: Validation rejects the value.
-      var ex = Assert.Throws<ArgumentOutOfRangeException>(() => config.Validate());
-      Assert.Equal(nameof(CnfGraphBuilderSimple.MaxExtraDegreeStar), ex.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderSimple.MaxExtraDegreeStar), () => config.Validate());
     }
 
     [Theory]

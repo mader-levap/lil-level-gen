@@ -135,8 +135,8 @@ public sealed class FaceAddressingTests
   public void FaceOf_NoneOrUndefined_ThrowsNamingMount()
   {
     // Act/Assert: None names no face.
-    Assert.Equal("mount", Assert.Throws<ArgumentOutOfRangeException>(() => FaceAddressing.FaceOf(default, EnMount.None)).ParamName);
-    Assert.Equal("mount", Assert.Throws<ArgumentOutOfRangeException>(() => FaceAddressing.FaceOf(default, (EnMount)42)).ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("mount", () => FaceAddressing.FaceOf(default, EnMount.None));
+    Assert.Throws<ArgumentOutOfRangeException>("mount", () => FaceAddressing.FaceOf(default, (EnMount)42));
   }
 
   #endregion

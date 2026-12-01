@@ -289,19 +289,18 @@ public sealed class ProcObstaclePlacerTests
     public void Constructor_WithNullArguments_ThrowsArgumentNullException()
     {
       // Act/Assert: Each missing argument is rejected naming the parameter.
-      Assert.Equal("graph", Assert.Throws<ArgumentNullException>(
-        () => new ProcObstaclePlacer(null!, CnfProcObstaclePlacerOpt.Default, 1, 42)).ParamName);
-      Assert.Equal("options", Assert.Throws<ArgumentNullException>(
-        () => new ProcObstaclePlacer(new LilGraph(), null!, 1, 42)).ParamName);
+      Assert.Throws<ArgumentNullException>("graph",
+        () => new ProcObstaclePlacer(null!, CnfProcObstaclePlacerOpt.Default, 1, 42));
+      Assert.Throws<ArgumentNullException>("options",
+        () => new ProcObstaclePlacer(new LilGraph(), null!, 1, 42));
     }
 
     [Fact]
     public void Constructor_WithNegativeComplexity_ThrowsArgumentOutOfRangeException()
     {
       // Act/Assert: A negative amount of obstacles is rejected.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(
+      Assert.Throws<ArgumentOutOfRangeException>("complexity",
         () => new ProcObstaclePlacer(new LilGraph(), CnfProcObstaclePlacerOpt.Default, -1, 42));
-      Assert.Equal("complexity", exception.ParamName);
     }
 
     [Fact]
@@ -311,9 +310,8 @@ public sealed class ProcObstaclePlacerTests
       var options = CnfProcObstaclePlacerOpt.Default with { MaxEdgesPerObstacle = 0 };
 
       // Act/Assert: Bad options never pass silently.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(
+      Assert.Throws<ArgumentOutOfRangeException>("MaxEdgesPerObstacle",
         () => new ProcObstaclePlacer(new LilGraph(), options, 0, 42));
-      Assert.Equal("MaxEdgesPerObstacle", exception.ParamName);
     }
   }
 

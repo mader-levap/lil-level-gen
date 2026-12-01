@@ -314,15 +314,15 @@ public sealed class LevelGenWorldSerializerTests
     {
       // Act/Assert: Each missing argument is named.
       using var stream = new MemoryStream();
-      Assert.Equal("world", Assert.Throws<ArgumentNullException>(() => LevelGenWorldSerializer.Write(null!, stream)).ParamName);
-      Assert.Equal("stream", Assert.Throws<ArgumentNullException>(() => LevelGenWorldSerializer.Write(new LilWorld(), null!)).ParamName);
+      Assert.Throws<ArgumentNullException>("world", () => LevelGenWorldSerializer.Write(null!, stream));
+      Assert.Throws<ArgumentNullException>("stream", () => LevelGenWorldSerializer.Write(new LilWorld(), null!));
     }
 
     [Fact]
     public void Read_WithNullStream_ThrowsArgumentNullException()
     {
       // Act/Assert: The missing stream is named.
-      Assert.Equal("stream", Assert.Throws<ArgumentNullException>(() => LevelGenWorldSerializer.Read(null!)).ParamName);
+      Assert.Throws<ArgumentNullException>("stream", () => LevelGenWorldSerializer.Read(null!));
     }
 
     [Fact]
@@ -332,7 +332,7 @@ public sealed class LevelGenWorldSerializerTests
       using var stream = new MemoryStream([], writable: false);
 
       // Act/Assert: The stream is rejected.
-      Assert.Equal("stream", Assert.Throws<ArgumentException>(() => LevelGenWorldSerializer.Write(new LilWorld(), stream)).ParamName);
+      Assert.Throws<ArgumentException>("stream", () => LevelGenWorldSerializer.Write(new LilWorld(), stream));
     }
 
     [Fact]
@@ -343,7 +343,7 @@ public sealed class LevelGenWorldSerializerTests
       stream.Dispose();
 
       // Act/Assert: The stream is rejected.
-      Assert.Equal("stream", Assert.Throws<ArgumentException>(() => LevelGenWorldSerializer.Read(stream)).ParamName);
+      Assert.Throws<ArgumentException>("stream", () => LevelGenWorldSerializer.Read(stream));
     }
 
     [Fact]
@@ -360,7 +360,7 @@ public sealed class LevelGenWorldSerializerTests
       foreach (var world in new[] { nullGraph, nullNodes, nullPois })
       {
         using var stream = new MemoryStream();
-        Assert.Equal("world", Assert.Throws<ArgumentException>(() => LevelGenWorldSerializer.Write(world, stream)).ParamName);
+        Assert.Throws<ArgumentException>("world", () => LevelGenWorldSerializer.Write(world, stream));
       }
     }
 
@@ -372,7 +372,7 @@ public sealed class LevelGenWorldSerializerTests
       using var stream = new MemoryStream();
 
       // Act/Assert: The value is rejected instead of producing unreadable data.
-      Assert.Equal("world", Assert.Throws<ArgumentException>(() => LevelGenWorldSerializer.Write(world, stream)).ParamName);
+      Assert.Throws<ArgumentException>("world", () => LevelGenWorldSerializer.Write(world, stream));
     }
   }
 

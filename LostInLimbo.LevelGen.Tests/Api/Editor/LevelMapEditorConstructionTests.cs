@@ -27,7 +27,7 @@ public sealed class LevelMapEditorConstructionTests
     public void New_NullMap_ThrowsArgumentNullException()
     {
       // Act/Assert: A missing map is rejected.
-      Assert.Equal("map", Assert.Throws<ArgumentNullException>(() => new LevelMapEditor(null!, 0)).ParamName);
+      Assert.Throws<ArgumentNullException>("map", () => new LevelMapEditor(null!, 0));
     }
 
     [Fact]
@@ -38,10 +38,9 @@ public sealed class LevelMapEditorConstructionTests
       map.Areas.Add(new LilMapArea { Id = 1, SpaceId = 4 });
 
       // Act: Construct an editor.
-      var exception = Assert.Throws<ArgumentException>(() => new LevelMapEditor(map, 0));
+      var exception = Assert.Throws<ArgumentException>("map", () => new LevelMapEditor(map, 0));
 
       // Assert: The parameter and the first issue are named.
-      Assert.Equal("map", exception.ParamName);
       Assert.Contains("SpaceId 4", exception.Message);
     }
 

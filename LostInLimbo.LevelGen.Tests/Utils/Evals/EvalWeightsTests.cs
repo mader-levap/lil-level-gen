@@ -94,18 +94,16 @@ public sealed class EvalWeightsTests
     public void Pick_Int_EmptyArray_ThrowsArgumentException()
     {
       // Act/Assert: Empty array is rejected.
-      var exception = Assert.Throws<ArgumentException>(
+      Assert.Throws<ArgumentException>("values",
         () => EvalWeights.Pick(new SeededRandom(7), Array.Empty<int>(), [1, 2]));
-      Assert.Equal("values", exception.ParamName);
     }
 
     [Fact]
     public void Pick_Int_DifferentSizeArray_ThrowsArgumentException()
     {
       // Act/Assert: Arrays with different lengths are rejected.
-      var exception = Assert.Throws<ArgumentException>(
+      Assert.Throws<ArgumentException>("weights",
         () => EvalWeights.Pick(new SeededRandom(7), [1, 2, 3], [1, 2]));
-      Assert.Equal("weights", exception.ParamName);
     }
 
     #endregion
@@ -197,18 +195,16 @@ public sealed class EvalWeightsTests
     public void Pick_Float_EmptyArray_ThrowsArgumentException()
     {
       // Act/Assert: Empty array is rejected.
-      var exception = Assert.Throws<ArgumentException>(
+      Assert.Throws<ArgumentException>("values",
         () => EvalWeights.Pick(new SeededRandom(7), Array.Empty<float>(), [1, 2]));
-      Assert.Equal("values", exception.ParamName);
     }
 
     [Fact]
     public void Pick_Float_DifferentSizeArray_ThrowsArgumentException()
     {
       // Act/Assert: Arrays with different lengths are rejected.
-      var exception = Assert.Throws<ArgumentException>(
+      Assert.Throws<ArgumentException>("weights",
         () => EvalWeights.Pick(new SeededRandom(7), [1.0f, 1.5f, 2.0f], [1, 2]));
-      Assert.Equal("weights", exception.ParamName);
     }
 
     #endregion
@@ -221,27 +217,24 @@ public sealed class EvalWeightsTests
     public void Pick_NullRandom_ThrowsArgumentNullException()
     {
       // Act/Assert: A missing generator is rejected with its parameter name.
-      var exception = Assert.Throws<ArgumentNullException>(
+      Assert.Throws<ArgumentNullException>("random",
         () => EvalWeights.Pick(null!, [1, 2], [1, 1]));
-      Assert.Equal("random", exception.ParamName);
     }
 
     [Fact]
     public void Pick_NullValues_ThrowsArgumentNullException()
     {
       // Act/Assert: Missing values are rejected with their parameter name.
-      var exception = Assert.Throws<ArgumentNullException>(
+      Assert.Throws<ArgumentNullException>("values",
         () => EvalWeights.Pick<int>(new SeededRandom(7), null!, [1, 1]));
-      Assert.Equal("values", exception.ParamName);
     }
 
     [Fact]
     public void Pick_NullWeights_ThrowsArgumentNullException()
     {
       // Act/Assert: Missing weights are rejected with their parameter name.
-      var exception = Assert.Throws<ArgumentNullException>(
+      Assert.Throws<ArgumentNullException>("weights",
         () => EvalWeights.Pick(new SeededRandom(7), [1, 2], null!));
-      Assert.Equal("weights", exception.ParamName);
     }
 
     [Fact]

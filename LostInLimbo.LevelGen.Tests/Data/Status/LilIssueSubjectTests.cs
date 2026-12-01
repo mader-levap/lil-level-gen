@@ -123,6 +123,6 @@ public sealed class LilIssueSubjectTests
   /// <summary>Asserts the constructor throws <see cref="ArgumentException"/> naming <paramref name="paramName"/>.</summary>
   private static void AssertRejected(string paramName, Func<LilIssueSubject> create)
   {
-    Assert.Equal(paramName, Assert.Throws<ArgumentException>(() => create()).ParamName);
+    Assert.Throws<ArgumentException>(paramName, () => create());
   }
 }

@@ -39,8 +39,7 @@ public sealed class CnfGraphBuilderTests
     var config = CnfGraphBuilder.Default with { Builder = EnGraphBuilder.Simple };
 
     // Act/Assert: The missing section is rejected naming the offending property.
-    var exception = Assert.Throws<ArgumentException>(() => config.Validate());
-    Assert.Equal(nameof(CnfGraphBuilder.CnfSimple), exception.ParamName);
+    Assert.Throws<ArgumentException>(nameof(CnfGraphBuilder.CnfSimple), () => config.Validate());
   }
 
   [Fact]
@@ -50,7 +49,6 @@ public sealed class CnfGraphBuilderTests
     var config = CnfGraphBuilder.Default with { Builder = EnGraphBuilder.Linear };
 
     // Act/Assert: The missing section is rejected naming the offending property.
-    var exception = Assert.Throws<ArgumentException>(() => config.Validate());
-    Assert.Equal(nameof(CnfGraphBuilder.CnfLinear), exception.ParamName);
+    Assert.Throws<ArgumentException>(nameof(CnfGraphBuilder.CnfLinear), () => config.Validate());
   }
 }

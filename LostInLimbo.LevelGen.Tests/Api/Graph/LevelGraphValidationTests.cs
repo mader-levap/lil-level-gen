@@ -29,8 +29,7 @@ public sealed class LevelGraphValidationTests
     var act = () => LevelGraphValidation.Validate(null!, CnfValidGraphOpt.DefEnabled);
 
     // Assert: The argument is rejected up front.
-    var exception = Assert.Throws<ArgumentNullException>(act);
-    Assert.Equal("world", exception.ParamName);
+    Assert.Throws<ArgumentNullException>("world", act);
   }
 
   [Fact]
@@ -43,8 +42,7 @@ public sealed class LevelGraphValidationTests
     var act = () => LevelGraphValidation.Validate(world, null!);
 
     // Assert: The argument is rejected up front.
-    var exception = Assert.Throws<ArgumentNullException>(act);
-    Assert.Equal("validatorOpt", exception.ParamName);
+    Assert.Throws<ArgumentNullException>("validatorOpt", act);
   }
 
   [Fact]

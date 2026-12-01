@@ -48,6 +48,6 @@ public sealed class LilGraphExtensionsTests
   public void CollectRequiredPois_NullGraph_ThrowsArgumentNullException()
   {
     // Act/Assert: The graph is required and named.
-    Assert.Equal("graph", Assert.Throws<ArgumentNullException>(() => LilGraphExtensions.CollectRequiredPois(null!)).ParamName);
+    Assert.Throws<ArgumentNullException>("graph", () => LilGraphExtensions.CollectRequiredPois(null!));
   }
 }

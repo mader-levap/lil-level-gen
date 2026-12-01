@@ -27,7 +27,7 @@ public sealed class PassageKindsTests
   public void AllowsDirection_UndefinedValue_Throws()
   {
     // Act/Assert: Undefined kinds and directions are rejected, naming the argument.
-    Assert.Equal("kind", Assert.Throws<ArgumentOutOfRangeException>(() => ((EnPassageKind)99).AllowsDirection(EnPassageDirection.OneWay)).ParamName);
-    Assert.Equal("direction", Assert.Throws<ArgumentOutOfRangeException>(() => EnPassageKind.Door.AllowsDirection((EnPassageDirection)9)).ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("kind", () => ((EnPassageKind)99).AllowsDirection(EnPassageDirection.OneWay));
+    Assert.Throws<ArgumentOutOfRangeException>("direction", () => EnPassageKind.Door.AllowsDirection((EnPassageDirection)9));
   }
 }

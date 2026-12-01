@@ -25,8 +25,7 @@ public sealed class PropMainTests
     var propMain = PropMain.Default with { ConfigVersion = 0 };
 
     // Act/Assert: Validation rejects the version and names the offending parameter.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => propMain.Validate());
-    Assert.Equal(nameof(PropMain.ConfigVersion), exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>(nameof(PropMain.ConfigVersion), () => propMain.Validate());
   }
 
   [Fact]
@@ -46,8 +45,7 @@ public sealed class PropMainTests
     var propMain = PropMain.Default with { Difficulty = -1 };
 
     // Act/Assert: Validation rejects the difficulty and names the offending parameter.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => propMain.Validate());
-    Assert.Equal(nameof(PropMain.Difficulty), exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>(nameof(PropMain.Difficulty), () => propMain.Validate());
   }
 
   [Fact]
@@ -67,7 +65,6 @@ public sealed class PropMainTests
     var propMain = PropMain.Default with { Difficulty = PropMain.MaxDifficulty + 1 };
 
     // Act/Assert: Validation rejects the difficulty and names the offending parameter.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => propMain.Validate());
-    Assert.Equal(nameof(PropMain.Difficulty), exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>(nameof(PropMain.Difficulty), () => propMain.Validate());
   }
 }

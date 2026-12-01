@@ -380,8 +380,7 @@ public sealed class CutSearchTests
     public void Constructor_WithNullGraph_ThrowsArgumentNullException()
     {
       // Act/Assert: A missing graph is rejected naming the parameter.
-      var exception = Assert.Throws<ArgumentNullException>(() => new CutSearch(null!, 1));
-      Assert.Equal("graph", exception.ParamName);
+      Assert.Throws<ArgumentNullException>("graph", () => new CutSearch(null!, 1));
     }
 
     [Fact]
@@ -391,8 +390,7 @@ public sealed class CutSearchTests
       var work = CreateWorkGraph(2, Chain(2));
 
       // Act/Assert: At least one ordinary passage must be allowed.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => new CutSearch(work, 0));
-      Assert.Equal("maxOrdinaryWidth", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("maxOrdinaryWidth", () => new CutSearch(work, 0));
     }
 
     [Fact]
@@ -406,8 +404,8 @@ public sealed class CutSearchTests
       // Act/Assert: Missing costs, mis-sized costs and unknown nodes are rejected.
       Assert.Throws<ArgumentNullException>(() => search.FindCandidates(0, 1, null!));
       Assert.Throws<ArgumentException>(() => search.FindCandidates(0, 1, [1, 1]));
-      Assert.Equal("source", Assert.Throws<ArgumentOutOfRangeException>(() => search.FindCandidates(-1, 1, costs)).ParamName);
-      Assert.Equal("target", Assert.Throws<ArgumentOutOfRangeException>(() => search.FindCandidates(0, 2, costs)).ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("source", () => search.FindCandidates(-1, 1, costs));
+      Assert.Throws<ArgumentOutOfRangeException>("target", () => search.FindCandidates(0, 2, costs));
     }
   }
 }

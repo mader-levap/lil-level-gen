@@ -444,18 +444,16 @@ public sealed class LevelGraphReachTests
     public void GetReachableNodes_WithNullStartNode_ThrowsArgumentNullException()
     {
       // Act/Assert: The start node is required.
-      var exception = Assert.Throws<ArgumentNullException>(
+      Assert.Throws<ArgumentNullException>("startNode",
         () => LevelGraphReach.GetReachableNodes(CreateEitherKeyGraph(), (LilNode)null!, []));
-      Assert.Equal("startNode", exception.ParamName);
     }
 
     [Fact]
     public void GetReachableNodes_WithNodeOverloadAndNullGraph_ThrowsArgumentNullException()
     {
       // Act/Assert: The graph is required.
-      var exception = Assert.Throws<ArgumentNullException>(
+      Assert.Throws<ArgumentNullException>("graph",
         () => LevelGraphReach.GetReachableNodes(null!, Node(1), []));
-      Assert.Equal("graph", exception.ParamName);
     }
 
     [Fact]
@@ -465,18 +463,16 @@ public sealed class LevelGraphReachTests
       var graph = CreateEitherKeyGraph();
 
       // Act/Assert: The held set is required.
-      var exception = Assert.Throws<ArgumentNullException>(
+      Assert.Throws<ArgumentNullException>("heldPois",
         () => LevelGraphReach.GetReachableNodes(graph, graph.Nodes[0], null!));
-      Assert.Equal("heldPois", exception.ParamName);
     }
 
     [Fact]
     public void GetReachableNodes_WithNodeNotInGraph_ThrowsArgumentException()
     {
       // Act/Assert: The start node must belong to the graph.
-      var exception = Assert.Throws<ArgumentException>(
+      Assert.Throws<ArgumentException>("startNode",
         () => LevelGraphReach.GetReachableNodes(CreateEitherKeyGraph(), Node(999), []));
-      Assert.Equal("startNode", exception.ParamName);
     }
   }
 
@@ -487,18 +483,16 @@ public sealed class LevelGraphReachTests
     public void GetReachableNodes_WithNullGraph_ThrowsArgumentNullException()
     {
       // Act/Assert: The graph is required.
-      var exception = Assert.Throws<ArgumentNullException>(
+      Assert.Throws<ArgumentNullException>("graph",
         () => LevelGraphReach.GetReachableNodes(null!, Id(StartPoi), []));
-      Assert.Equal("graph", exception.ParamName);
     }
 
     [Fact]
     public void GetReachableNodes_WithNullHeldPois_ThrowsArgumentNullException()
     {
       // Act/Assert: The held set is required (pass an empty one for "no keys").
-      var exception = Assert.Throws<ArgumentNullException>(
+      Assert.Throws<ArgumentNullException>("heldPois",
         () => LevelGraphReach.GetReachableNodes(CreateEitherKeyGraph(), Id(StartPoi), null!));
-      Assert.Equal("heldPois", exception.ParamName);
     }
 
     [Theory]
@@ -507,9 +501,8 @@ public sealed class LevelGraphReachTests
     public void GetReachableNodes_WithUnknownOrNonStartPoi_ThrowsArgumentException(int poiId)
     {
       // Act/Assert: The start POI must exist and be a start.
-      var exception = Assert.Throws<ArgumentException>(
+      Assert.Throws<ArgumentException>("startPoiId",
         () => LevelGraphReach.GetReachableNodes(CreateEitherKeyGraph(), Id(poiId), []));
-      Assert.Equal("startPoiId", exception.ParamName);
     }
   }
 }

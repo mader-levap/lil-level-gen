@@ -1384,8 +1384,7 @@ public sealed class GraphBuilderLinearTests
       var config = CnfGraphBuilderLinear.Default with { MaxEdges = maxEdges };
 
       // Assert: Validation rejects the value.
-      var ex = Assert.Throws<ArgumentOutOfRangeException>(() => config.Validate());
-      Assert.Equal(nameof(CnfGraphBuilderLinear.MaxEdges), ex.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderLinear.MaxEdges), () => config.Validate());
     }
 
     [Theory]
@@ -1396,8 +1395,7 @@ public sealed class GraphBuilderLinearTests
       var config = CnfGraphBuilderLinear.Default with { MaxExtraDegree = maxExtraDegree };
 
       // Assert: Validation rejects the value.
-      var ex = Assert.Throws<ArgumentOutOfRangeException>(() => config.Validate());
-      Assert.Equal(nameof(CnfGraphBuilderLinear.MaxExtraDegree), ex.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderLinear.MaxExtraDegree), () => config.Validate());
     }
 
     [Theory]
@@ -1409,8 +1407,7 @@ public sealed class GraphBuilderLinearTests
       var config = CnfGraphBuilderLinear.Default with { MaxConditionPerRel = maxConditionPerRel };
 
       // Assert: Validation rejects the value.
-      var ex = Assert.Throws<ArgumentOutOfRangeException>(() => config.Validate());
-      Assert.Equal(nameof(CnfGraphBuilderLinear.MaxConditionPerRel), ex.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderLinear.MaxConditionPerRel), () => config.Validate());
     }
 
     [Theory]
@@ -1421,8 +1418,7 @@ public sealed class GraphBuilderLinearTests
       var config = CnfGraphBuilderLinear.Default with { MaxConditionDistance = maxConditionDistance };
 
       // Assert: Validation rejects the value.
-      var ex = Assert.Throws<ArgumentOutOfRangeException>(() => config.Validate());
-      Assert.Equal(nameof(CnfGraphBuilderLinear.MaxConditionDistance), ex.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderLinear.MaxConditionDistance), () => config.Validate());
     }
 
     [Theory]
@@ -1433,8 +1429,7 @@ public sealed class GraphBuilderLinearTests
       var config = CnfGraphBuilderLinear.Default with { MaxSkipDistance = maxSkipDistance };
 
       // Assert: Validation rejects the value.
-      var ex = Assert.Throws<ArgumentOutOfRangeException>(() => config.Validate());
-      Assert.Equal(nameof(CnfGraphBuilderLinear.MaxSkipDistance), ex.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderLinear.MaxSkipDistance), () => config.Validate());
     }
 
     [Theory]
@@ -1447,8 +1442,7 @@ public sealed class GraphBuilderLinearTests
       var config = CnfGraphBuilderLinear.Default with { ChanceObstacleBypass = chance };
 
       // Assert: Validation rejects the value.
-      var ex = Assert.Throws<ArgumentOutOfRangeException>(() => config.Validate());
-      Assert.Equal(nameof(CnfGraphBuilderLinear.ChanceObstacleBypass), ex.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderLinear.ChanceObstacleBypass), () => config.Validate());
     }
 
     [Theory]
@@ -1461,8 +1455,7 @@ public sealed class GraphBuilderLinearTests
       var config = CnfGraphBuilderLinear.Default with { ChanceReserveSecretSlots = chance };
 
       // Assert: Validation rejects the value.
-      var ex = Assert.Throws<ArgumentOutOfRangeException>(() => config.Validate());
-      Assert.Equal(nameof(CnfGraphBuilderLinear.ChanceReserveSecretSlots), ex.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderLinear.ChanceReserveSecretSlots), () => config.Validate());
     }
 
     [Fact]

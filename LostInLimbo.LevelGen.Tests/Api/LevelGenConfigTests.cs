@@ -29,8 +29,7 @@ public sealed class LevelGenConfigTests
   public void Execute_WithNullPropMain_ThrowsArgumentNullException()
   {
     // Act/Assert: A missing property dataset is rejected naming the parameter.
-    var exception = Assert.Throws<ArgumentNullException>(() => LevelGenConfig.Execute(null!));
-    Assert.Equal("propMain", exception.ParamName);
+    Assert.Throws<ArgumentNullException>("propMain", () => LevelGenConfig.Execute(null!));
   }
 
   [Fact]
@@ -40,8 +39,7 @@ public sealed class LevelGenConfigTests
     var propMain = PropMain.Default with { Difficulty = -1 };
 
     // Act/Assert: Generation rejects the dataset before any drawing happens.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => LevelGenConfig.Execute(propMain));
-    Assert.Equal(nameof(PropMain.Difficulty), exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>(nameof(PropMain.Difficulty), () => LevelGenConfig.Execute(propMain));
   }
 
   [Fact]

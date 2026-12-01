@@ -48,7 +48,7 @@ public sealed class ObstaclePassSideTests
     public void Constructor_WithNullState_ThrowsArgumentNullException()
     {
       // Act/Assert: The missing state is rejected.
-      Assert.Equal("state", Assert.Throws<ArgumentNullException>(() => new ObstaclePassSide(null!)).ParamName);
+      Assert.Throws<ArgumentNullException>("state", () => new ObstaclePassSide(null!));
     }
 
     [Fact]

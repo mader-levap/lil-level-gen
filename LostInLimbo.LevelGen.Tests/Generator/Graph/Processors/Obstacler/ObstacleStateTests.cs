@@ -24,10 +24,10 @@ public sealed class ObstacleStateTests
   public void Constructor_WithNullArguments_ThrowsArgumentNullException()
   {
     // Act/Assert: Each missing argument is rejected naming the parameter.
-    Assert.Equal("graph", Assert.Throws<ArgumentNullException>(
-      () => new ObstacleState(null!, CnfProcObstaclePlacerOpt.Default, Seed)).ParamName);
-    Assert.Equal("options", Assert.Throws<ArgumentNullException>(
-      () => new ObstacleState(new LilGraph(), null!, Seed)).ParamName);
+    Assert.Throws<ArgumentNullException>("graph",
+      () => new ObstacleState(null!, CnfProcObstaclePlacerOpt.Default, Seed));
+    Assert.Throws<ArgumentNullException>("options",
+      () => new ObstacleState(new LilGraph(), null!, Seed));
   }
 
   [Fact]

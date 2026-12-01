@@ -46,7 +46,7 @@ public sealed class OpeningKindsTests
   public void FitsAxis_UndefinedValue_Throws()
   {
     // Act/Assert: Undefined kinds and axes are rejected, naming the argument.
-    Assert.Equal("kind", Assert.Throws<ArgumentOutOfRangeException>(() => ((EnOpeningKind)99).FitsAxis(EnDimension.X)).ParamName);
-    Assert.Equal("axis", Assert.Throws<ArgumentOutOfRangeException>(() => EnOpeningKind.Hole.FitsAxis((EnDimension)9)).ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("kind", () => ((EnOpeningKind)99).FitsAxis(EnDimension.X));
+    Assert.Throws<ArgumentOutOfRangeException>("axis", () => EnOpeningKind.Hole.FitsAxis((EnDimension)9));
   }
 }

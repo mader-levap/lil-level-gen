@@ -212,8 +212,7 @@ public sealed class SweepRunnerTests
     var act = () => SweepRunner.WarmUp(3, 0, Timeout);
 
     // Assert: Rejected, naming the parameter.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(act);
-    Assert.Equal("parallelism", exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("parallelism", act);
   }
 
   [Fact]

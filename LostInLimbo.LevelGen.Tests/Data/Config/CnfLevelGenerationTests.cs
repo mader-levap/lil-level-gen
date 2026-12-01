@@ -15,8 +15,7 @@ public sealed class CnfLevelGenerationTests
 
     // Act/Assert: The null section is rejected and the exception names Graph,
     // never the neighboring General section.
-    var exception = Assert.Throws<ArgumentException>(() => config.Validate());
-    Assert.Equal("Graph", exception.ParamName);
+    Assert.Throws<ArgumentException>("Graph", () => config.Validate());
   }
 
   [Fact]
@@ -26,8 +25,7 @@ public sealed class CnfLevelGenerationTests
     var config = CnfLevelGeneration.Default with { General = null! };
 
     // Act/Assert: The null section is rejected and the exception names General.
-    var exception = Assert.Throws<ArgumentException>(() => config.Validate());
-    Assert.Equal("General", exception.ParamName);
+    Assert.Throws<ArgumentException>("General", () => config.Validate());
   }
 
   [Fact]
@@ -37,8 +35,7 @@ public sealed class CnfLevelGenerationTests
     var config = CnfLevelGeneration.Default with { ConfigVersion = 0 };
 
     // Act/Assert: The out-of-range version is rejected naming the offending property.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => config.Validate());
-    Assert.Equal("ConfigVersion", exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("ConfigVersion", () => config.Validate());
   }
 
   [Fact]
@@ -62,8 +59,7 @@ public sealed class CnfLevelGenerationTests
     };
 
     // Act/Assert: The nested section validates its own property and names it.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => config.Validate());
-    Assert.Equal("PlaceholderSleep", exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("PlaceholderSleep", () => config.Validate());
   }
 
   [Fact]

@@ -26,18 +26,14 @@ public sealed class GraphBuilderFactoryTests
   public void Create_WithNullConfig_ThrowsArgumentNullException()
   {
     // Act/Assert: A missing builder config is rejected naming the parameter.
-    var exception = Assert.Throws<ArgumentNullException>(() => GraphBuilderFactory.Create(null!));
-    Assert.Equal("cnfGraphBuilder", exception.ParamName);
+    Assert.Throws<ArgumentNullException>("cnfGraphBuilder", () => GraphBuilderFactory.Create(null!));
   }
 
   [Fact]
   public void Create_WithUndefinedBuilder_ThrowsArgumentOutOfRangeException()
   {
     // Act/Assert: A value no member defines is rejected naming the parameter.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(
+    Assert.Throws<ArgumentOutOfRangeException>("cnfGraphBuilder",
       () => GraphBuilderFactory.Create(CnfGraphBuilder.Default with { Builder = (EnGraphBuilder)99}));
-
-    // Assert: Threw exception with correct data.
-    Assert.Equal("cnfGraphBuilder", exception.ParamName);
   }
 }

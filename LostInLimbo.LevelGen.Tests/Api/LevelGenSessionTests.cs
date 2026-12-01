@@ -156,11 +156,10 @@ public sealed class LevelGenSessionTests
     public void Start_WithNullConfig_ThrowsArgumentNullExceptionWithoutClaimingRun()
     {
       // Act/Assert: A null config is rejected before the run is claimed.
-      var exception = Assert.Throws<ArgumentNullException>(
+      Assert.Throws<ArgumentNullException>("config",
         () => _session.Start(EnRunKind.All, null!));
 
       // Assert: The exception names the parameter and no claim was taken.
-      Assert.Equal("config", exception.ParamName);
       Assert.NotEqual(EnGenResult.Running, _session.Status().Result);
     }
 
@@ -171,11 +170,10 @@ public sealed class LevelGenSessionTests
       var invalid = Config(steps: 0);
 
       // Act/Assert: Validation rejects the step count naming the offending parameter.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(
+      Assert.Throws<ArgumentOutOfRangeException>("PlaceholderSteps",
         () => _session.Start(EnRunKind.All, invalid));
 
       // Assert: The failed call left no claim behind.
-      Assert.Equal("PlaceholderSteps", exception.ParamName);
       Assert.NotEqual(EnGenResult.Running, _session.Status().Result);
     }
 
@@ -186,11 +184,10 @@ public sealed class LevelGenSessionTests
       var invalidKind = (EnRunKind)99;
 
       // Act/Assert: Start rejects an undefined run kind before claiming the run.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(
+      Assert.Throws<ArgumentOutOfRangeException>("enRunKind",
         () => _session.Start(invalidKind, Config()));
 
       // Assert: The exception names the offending parameter and no claim was taken.
-      Assert.Equal("enRunKind", exception.ParamName);
       Assert.NotEqual(EnGenResult.Running, _session.Status().Result);
 
       // Assert: A subsequent valid start still works.
@@ -458,11 +455,10 @@ public sealed class LevelGenSessionTests
       var invalidKind = (EnRunKind)99;
 
       // Act/Assert: Resume rejects an undefined run kind before touching any claim.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(
+      Assert.Throws<ArgumentOutOfRangeException>("enRunKind",
         () => _session.Resume(invalidKind));
 
       // Assert: The exception names the offending parameter and no claim was taken.
-      Assert.Equal("enRunKind", exception.ParamName);
       Assert.Equal(EnGenResult.None, _session.Status().Result);
     }
   }
@@ -766,9 +762,8 @@ public sealed class LevelGenSessionTests
     public void Clear_WithNegativeTimeout_ThrowsArgumentOutOfRangeException()
     {
       // Act/Assert: A negative timeout is rejected before any state is touched.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(
+      Assert.Throws<ArgumentOutOfRangeException>("timeout",
         () => _session.Clear(TimeSpan.FromMilliseconds(-1)));
-      Assert.Equal("timeout", exception.ParamName);
       Assert.Equal(EnGenResult.None, _session.Status().Result);
     }
 

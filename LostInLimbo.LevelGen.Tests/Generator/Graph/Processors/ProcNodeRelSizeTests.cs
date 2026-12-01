@@ -33,9 +33,8 @@ public sealed class ProcNodeRelSizeTests
       var options = CnfProcNodeRelSizeOpt.Default with { Steps = steps };
 
       // Act & Assert: The distributor rejects the options before touching the graph.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(
+      Assert.Throws<ArgumentOutOfRangeException>("Steps",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
-      Assert.Equal("Steps", exception.ParamName);
     }
 
     [Theory]
@@ -48,9 +47,8 @@ public sealed class ProcNodeRelSizeTests
       var options = CnfProcNodeRelSizeOpt.Default with { Skew = skew };
 
       // Act & Assert: Skew is rejected as out of range.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(
+      Assert.Throws<ArgumentOutOfRangeException>("Skew",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
-      Assert.Equal("Skew", exception.ParamName);
     }
 
     [Theory]
@@ -62,9 +60,8 @@ public sealed class ProcNodeRelSizeTests
       var options = CnfProcNodeRelSizeOpt.Default with { MinSize = minSize };
 
       // Act & Assert: MinSize is rejected as out of range.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(
+      Assert.Throws<ArgumentOutOfRangeException>("MinSize",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
-      Assert.Equal("MinSize", exception.ParamName);
     }
 
     [Theory]
@@ -77,9 +74,8 @@ public sealed class ProcNodeRelSizeTests
       var options = CnfProcNodeRelSizeOpt.Default with { BiasRelationships = bias };
 
       // Act & Assert: The relationship bias is rejected as out of range.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(
+      Assert.Throws<ArgumentOutOfRangeException>("BiasRelationships",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
-      Assert.Equal("BiasRelationships", exception.ParamName);
     }
 
     [Theory]
@@ -92,9 +88,8 @@ public sealed class ProcNodeRelSizeTests
       var options = CnfProcNodeRelSizeOpt.Default with { BiasPois = bias };
 
       // Act & Assert: The POI bias is rejected as out of range.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(
+      Assert.Throws<ArgumentOutOfRangeException>("BiasPois",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
-      Assert.Equal("BiasPois", exception.ParamName);
     }
 
     [Theory]
@@ -110,9 +105,8 @@ public sealed class ProcNodeRelSizeTests
       };
 
       // Act & Assert: The collapsed step values are rejected as a contradiction.
-      var exception = Assert.Throws<ArgumentException>(
+      Assert.Throws<ArgumentException>("Growth",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
-      Assert.Equal("Growth", exception.ParamName);
     }
 
     [Theory]
@@ -125,9 +119,8 @@ public sealed class ProcNodeRelSizeTests
       var options = CnfProcNodeRelSizeOpt.Default with { Growth = growth };
 
       // Act & Assert: The collapsed step values are rejected as a contradiction.
-      var exception = Assert.Throws<ArgumentException>(
+      Assert.Throws<ArgumentException>("Growth",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
-      Assert.Equal("Growth", exception.ParamName);
     }
 
     [Theory]
@@ -144,9 +137,8 @@ public sealed class ProcNodeRelSizeTests
       };
 
       // Act & Assert: The out-of-range growth is rejected before any step arithmetic.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(
+      Assert.Throws<ArgumentOutOfRangeException>("Growth",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
-      Assert.Equal("Growth", exception.ParamName);
     }
 
     [Theory]
@@ -159,9 +151,8 @@ public sealed class ProcNodeRelSizeTests
       var options = CnfProcNodeRelSizeOpt.Default with { Growth = growth };
 
       // Act & Assert: Growth is rejected as out of range.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(
+      Assert.Throws<ArgumentOutOfRangeException>("Growth",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
-      Assert.Equal("Growth", exception.ParamName);
     }
 
     [Fact]
@@ -171,27 +162,24 @@ public sealed class ProcNodeRelSizeTests
       var options = CnfProcNodeRelSizeOpt.Default with { Steps = 60 };
 
       // Act & Assert: The overflowing step values are rejected.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(
+      Assert.Throws<ArgumentOutOfRangeException>("Growth",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
-      Assert.Equal("Growth", exception.ParamName);
     }
 
     [Fact]
     public void Constructor_WithNullGraph_ThrowsArgumentNullException()
     {
       // Act & Assert: The pass refuses to be built around a missing graph.
-      var exception = Assert.Throws<ArgumentNullException>(
+      Assert.Throws<ArgumentNullException>("graph",
         () => new ProcNodeRelSize(null!, CnfProcNodeRelSizeOpt.Default, Seed));
-      Assert.Equal("graph", exception.ParamName);
     }
 
     [Fact]
     public void Constructor_WithNullOptions_ThrowsArgumentNullException()
     {
       // Act & Assert: The pass refuses missing options.
-      var exception = Assert.Throws<ArgumentNullException>(
+      Assert.Throws<ArgumentNullException>("options",
         () => new ProcNodeRelSize(CreateChainGraph(4), null!, Seed));
-      Assert.Equal("options", exception.ParamName);
     }
 
     [Fact]

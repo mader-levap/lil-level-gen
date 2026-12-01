@@ -33,7 +33,7 @@ public sealed class LilFaceRefTests
   {
     // Act/Assert: The side is validated.
     var face = new LilFaceRef(default, EnDimension.X);
-    Assert.Equal("side", Assert.Throws<ArgumentOutOfRangeException>(() => face.GetCell((EnFaceSide)7)).ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("side", () => face.GetCell((EnFaceSide)7));
   }
 
   [Theory]

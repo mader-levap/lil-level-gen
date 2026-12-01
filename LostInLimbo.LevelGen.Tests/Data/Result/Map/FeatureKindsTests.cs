@@ -50,8 +50,8 @@ public sealed class FeatureKindsTests
   public void UndefinedValues_Throw()
   {
     // Act/Assert: Undefined kinds and mounts are rejected, naming the argument.
-    Assert.Equal("kind", Assert.Throws<ArgumentOutOfRangeException>(() => ((EnFeatureKind)99).NeedsDirection()).ParamName);
-    Assert.Equal("kind", Assert.Throws<ArgumentOutOfRangeException>(() => ((EnFeatureKind)99).AllowsMount(EnMount.None)).ParamName);
-    Assert.Equal("mount", Assert.Throws<ArgumentOutOfRangeException>(() => EnFeatureKind.Stairs.AllowsMount((EnMount)99)).ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("kind", () => ((EnFeatureKind)99).NeedsDirection());
+    Assert.Throws<ArgumentOutOfRangeException>("kind", () => ((EnFeatureKind)99).AllowsMount(EnMount.None));
+    Assert.Throws<ArgumentOutOfRangeException>("mount", () => EnFeatureKind.Stairs.AllowsMount((EnMount)99));
   }
 }

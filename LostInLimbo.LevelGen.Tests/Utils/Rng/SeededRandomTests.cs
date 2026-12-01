@@ -91,8 +91,7 @@ public sealed class SeededRandomTests
       var random = new SeededRandom(1);
 
       // Act/Assert: A zero or negative upper bound is rejected naming the parameter.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => random.NextInt(maxExclusive));
-      Assert.Equal("maxExclusive", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("maxExclusive", () => random.NextInt(maxExclusive));
     }
 
     [Fact]
@@ -139,8 +138,7 @@ public sealed class SeededRandomTests
       var random = new SeededRandom(5);
 
       // Act/Assert: The inverted range is rejected naming the parameter.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => random.NextInt(10, 5));
-      Assert.Equal("maxExclusive", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("maxExclusive", () => random.NextInt(10, 5));
     }
 
     [Fact]
@@ -188,8 +186,7 @@ public sealed class SeededRandomTests
       var random = new SeededRandom(1);
 
       // Act/Assert: A zero or negative upper bound is rejected naming the parameter.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => random.NextFloat(maxExclusive));
-      Assert.Equal("maxExclusive", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("maxExclusive", () => random.NextFloat(maxExclusive));
     }
 
     [Theory]
@@ -202,8 +199,7 @@ public sealed class SeededRandomTests
       var random = new SeededRandom(1);
 
       // Act/Assert: A NaN or infinite upper bound is rejected naming the parameter.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => random.NextFloat(maxExclusive));
-      Assert.Equal("maxExclusive", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("maxExclusive", () => random.NextFloat(maxExclusive));
     }
 
     [Theory]
@@ -215,8 +211,7 @@ public sealed class SeededRandomTests
       var random = new SeededRandom(1);
 
       // Act/Assert: A NaN or infinite lower bound is rejected naming the parameter.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => random.NextFloat(minInclusive, maxExclusive));
-      Assert.Equal("minInclusive", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("minInclusive", () => random.NextFloat(minInclusive, maxExclusive));
     }
 
     [Theory]
@@ -228,8 +223,7 @@ public sealed class SeededRandomTests
       var random = new SeededRandom(1);
 
       // Act/Assert: A NaN or infinite upper bound is rejected naming the parameter.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => random.NextFloat(minInclusive, maxExclusive));
-      Assert.Equal("maxExclusive", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("maxExclusive", () => random.NextFloat(minInclusive, maxExclusive));
     }
 
     [Fact]
@@ -289,8 +283,7 @@ public sealed class SeededRandomTests
       var random = new SeededRandom(5);
 
       // Act/Assert: The inverted range is rejected naming the parameter.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => random.NextFloat(10f, 5f));
-      Assert.Equal("maxExclusive", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("maxExclusive", () => random.NextFloat(10f, 5f));
     }
 
     [Fact]
@@ -432,8 +425,7 @@ public sealed class SeededRandomTests
       var random = new SeededRandom(1);
 
       // Act/Assert: A NaN chance is rejected naming the parameter.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => random.NextBool(float.NaN));
-      Assert.Equal("chance", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("chance", () => random.NextBool(float.NaN));
     }
 
     [Fact]
@@ -536,8 +528,7 @@ public sealed class SeededRandomTests
       var random = new SeededRandom(1);
 
       // Act/Assert: A null list is rejected naming the parameter.
-      var exception = Assert.Throws<ArgumentNullException>(() => random.Shuffle<int>(null!));
-      Assert.Equal("list", exception.ParamName);
+      Assert.Throws<ArgumentNullException>("list", () => random.Shuffle<int>(null!));
     }
   }
 }

@@ -79,7 +79,7 @@ public sealed class LilNodeExtensionsTests
     LilNode node = null!;
 
     // Act/Assert: Both lookups reject it naming the parameter.
-    Assert.Equal("node", Assert.Throws<ArgumentNullException>(() => node.HasPoi(EnPoiType.Start)).ParamName);
-    Assert.Equal("node", Assert.Throws<ArgumentNullException>(() => node.FindPoi(EnPoiType.Start)).ParamName);
+    Assert.Throws<ArgumentNullException>("node", () => node.HasPoi(EnPoiType.Start));
+    Assert.Throws<ArgumentNullException>("node", () => node.FindPoi(EnPoiType.Start));
   }
 }

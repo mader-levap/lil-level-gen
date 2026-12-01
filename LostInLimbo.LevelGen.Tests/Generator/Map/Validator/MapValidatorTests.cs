@@ -626,10 +626,9 @@ public sealed class MapValidatorTests
       map.Spaces[0].WriteOwner(new LilPoint(0, 0, 0), 8);
 
       // Act: Check it.
-      var exception = Assert.Throws<ArgumentException>(() => MapIntegrity.ThrowIfBroken(map, "map"));
+      var exception = Assert.Throws<ArgumentException>("map", () => MapIntegrity.ThrowIfBroken(map, "map"));
 
       // Assert: Parameter name and the first issue's message.
-      Assert.Equal("map", exception.ParamName);
       Assert.Contains("Owner of cell (0, 0, 0)", exception.Message);
       Assert.Contains("LevelMapValidation", exception.Message);
     }
@@ -653,7 +652,7 @@ public sealed class MapValidatorTests
     public void ThrowIfBroken_NullMap_Throws()
     {
       // Act/Assert: A missing map is broken.
-      Assert.Equal("map", Assert.Throws<ArgumentException>(() => MapIntegrity.ThrowIfBroken(null, "map")).ParamName);
+      Assert.Throws<ArgumentException>("map", () => MapIntegrity.ThrowIfBroken(null, "map"));
     }
   }
 }

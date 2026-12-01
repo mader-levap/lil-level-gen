@@ -20,8 +20,7 @@ public sealed class GraphFloodTests
     public void Constructor_WithNullGraph_ThrowsArgumentNullException()
     {
       // Act/Assert: A missing graph is rejected naming the parameter.
-      var exception = Assert.Throws<ArgumentNullException>(() => new GraphFlood(null!));
-      Assert.Equal("graph", exception.ParamName);
+      Assert.Throws<ArgumentNullException>("graph", () => new GraphFlood(null!));
     }
   }
 

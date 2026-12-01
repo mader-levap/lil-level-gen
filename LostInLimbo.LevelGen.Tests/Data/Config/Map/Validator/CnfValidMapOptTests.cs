@@ -42,7 +42,6 @@ public sealed class CnfValidMapOptTests
   public void CnfValidMapOpt_Validate_WithNegativeCap_ThrowsArgumentOutOfRangeException()
   {
     // Act/Assert: A negative cap is rejected, naming the property.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => new CnfValidMapOpt { MaxIssuesPerCode = -1 }.Validate());
-    Assert.Equal(nameof(CnfValidMapOpt.MaxIssuesPerCode), exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfValidMapOpt.MaxIssuesPerCode), () => new CnfValidMapOpt { MaxIssuesPerCode = -1 }.Validate());
   }
 }

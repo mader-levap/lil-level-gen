@@ -190,8 +190,8 @@ public sealed class SolutionPickerTests
       var work = Index(CreateLevel(2, 1, 2, Chain(2)));
 
       // Act/Assert: Each missing argument is rejected naming the parameter.
-      Assert.Equal("graph", Assert.Throws<ArgumentNullException>(() => new SolutionPicker(null!, new SeededRandom(1))).ParamName);
-      Assert.Equal("random", Assert.Throws<ArgumentNullException>(() => new SolutionPicker(work, null!)).ParamName);
+      Assert.Throws<ArgumentNullException>("graph", () => new SolutionPicker(null!, new SeededRandom(1)));
+      Assert.Throws<ArgumentNullException>("random", () => new SolutionPicker(work, null!));
     }
 
     [Fact]

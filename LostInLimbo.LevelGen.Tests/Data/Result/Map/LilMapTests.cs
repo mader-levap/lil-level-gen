@@ -117,7 +117,7 @@ public sealed class LilMapTests
   public void LiveByIds_Null_ThrowsArgumentNullExceptionAtCall()
   {
     // Act/Assert: Both arguments are validated before enumeration starts.
-    Assert.Equal("objects", Assert.Throws<ArgumentNullException>(() => MapObjects.LiveByIds<LilSpace>(null!, [1])).ParamName);
-    Assert.Equal("ids", Assert.Throws<ArgumentNullException>(() => AreasWithTombstones().LiveByIds(null!)).ParamName);
+    Assert.Throws<ArgumentNullException>("objects", () => MapObjects.LiveByIds<LilSpace>(null!, [1]));
+    Assert.Throws<ArgumentNullException>("ids", () => AreasWithTombstones().LiveByIds(null!));
   }
 }

@@ -33,7 +33,7 @@ public sealed class LilEdgeExtensionsTests
   public void IsOpenWith_NullArguments_ThrowArgumentNullException()
   {
     // Act/Assert: Both arguments are required and named.
-    Assert.Equal("edge", Assert.Throws<ArgumentNullException>(() => LilEdgeExtensions.IsOpenWith(null!, [])).ParamName);
-    Assert.Equal("held", Assert.Throws<ArgumentNullException>(() => GraphTestCreate.Edge(101, 1, 2).IsOpenWith(null!)).ParamName);
+    Assert.Throws<ArgumentNullException>("edge", () => LilEdgeExtensions.IsOpenWith(null!, []));
+    Assert.Throws<ArgumentNullException>("held", () => GraphTestCreate.Edge(101, 1, 2).IsOpenWith(null!));
   }
 }

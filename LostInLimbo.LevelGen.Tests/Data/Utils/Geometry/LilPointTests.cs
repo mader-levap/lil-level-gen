@@ -106,8 +106,7 @@ public sealed class LilPointTests
     const EnDimension undefined = (EnDimension)99;
 
     // Act/Assert: The undefined dimension is rejected naming the parameter, not the type.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => point.Move(undefined, 1));
-    Assert.Equal("dimension", exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("dimension", () => point.Move(undefined, 1));
   }
 
   [Theory]
@@ -133,7 +132,6 @@ public sealed class LilPointTests
     var point = new LilPoint(1, 2, 3);
 
     // Act/Assert: The undefined dimension is rejected naming the parameter.
-    var exception = Assert.Throws<ArgumentOutOfRangeException>(() => point.Get((EnDimension)99));
-    Assert.Equal("dimension", exception.ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("dimension", () => point.Get((EnDimension)99));
   }
 }

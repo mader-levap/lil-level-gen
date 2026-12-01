@@ -19,10 +19,10 @@ public sealed class ObstacleWorkGraphTests
     public void Constructor_WithNullArguments_ThrowsArgumentNullException()
     {
       // Act/Assert: Each missing argument is rejected naming the parameter.
-      Assert.Equal("graph", Assert.Throws<ArgumentNullException>(
-        () => new ObstacleWorkGraph(null!, CnfProcObstaclePlacerOpt.Default)).ParamName);
-      Assert.Equal("options", Assert.Throws<ArgumentNullException>(
-        () => new ObstacleWorkGraph(new LilGraph(), null!)).ParamName);
+      Assert.Throws<ArgumentNullException>("graph",
+        () => new ObstacleWorkGraph(null!, CnfProcObstaclePlacerOpt.Default));
+      Assert.Throws<ArgumentNullException>("options",
+        () => new ObstacleWorkGraph(new LilGraph(), null!));
     }
 
     [Fact]
@@ -364,8 +364,7 @@ public sealed class ObstacleWorkGraphTests
       var work = CreateWorkGraph(2, Chain(2));
 
       // Act/Assert: The center cannot be blocked.
-      var exception = Assert.Throws<ArgumentException>(() => work.Ball(0, 1, blocked: 0));
-      Assert.Equal("blocked", exception.ParamName);
+      Assert.Throws<ArgumentException>("blocked", () => work.Ball(0, 1, blocked: 0));
     }
 
     [Fact]
@@ -375,8 +374,7 @@ public sealed class ObstacleWorkGraphTests
       var work = CreateWorkGraph(2, Chain(2));
 
       // Act/Assert: A negative radius is rejected.
-      var exception = Assert.Throws<ArgumentOutOfRangeException>(() => work.Ball(0, -1));
-      Assert.Equal("radius", exception.ParamName);
+      Assert.Throws<ArgumentOutOfRangeException>("radius", () => work.Ball(0, -1));
     }
   }
 

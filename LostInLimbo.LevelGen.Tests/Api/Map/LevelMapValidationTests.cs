@@ -19,7 +19,7 @@ public sealed class LevelMapValidationTests
     var act = () => LevelMapValidation.Validate(null!, CnfValidMapOpt.Default);
 
     // Assert: The argument is rejected up front.
-    Assert.Equal("world", Assert.Throws<ArgumentNullException>(act).ParamName);
+    Assert.Throws<ArgumentNullException>("world", act);
   }
 
   [Fact]
@@ -29,7 +29,7 @@ public sealed class LevelMapValidationTests
     var act = () => LevelMapValidation.Validate(new LilWorld(), null!);
 
     // Assert: The argument is rejected up front.
-    Assert.Equal("validatorOpt", Assert.Throws<ArgumentNullException>(act).ParamName);
+    Assert.Throws<ArgumentNullException>("validatorOpt", act);
   }
 
   [Fact]

@@ -148,8 +148,8 @@ public sealed class LilSpaceTests
     var space = new LilSpace();
 
     // Act/Assert: Cell and owner writes reject the cell, naming the parameter, and allocate nothing.
-    Assert.Equal("cell", Assert.Throws<ArgumentOutOfRangeException>(() => space.WriteCell(new LilPoint(x, y, z), LilCell.Solid())).ParamName);
-    Assert.Equal("cell", Assert.Throws<ArgumentOutOfRangeException>(() => space.WriteOwner(new LilPoint(x, y, z), 1)).ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("cell", () => space.WriteCell(new LilPoint(x, y, z), LilCell.Solid()));
+    Assert.Throws<ArgumentOutOfRangeException>("cell", () => space.WriteOwner(new LilPoint(x, y, z), 1));
     Assert.Equal(0, space.Geometry.Count);
   }
 

@@ -25,9 +25,8 @@ public sealed class AGraphBuilderTests
     var builder = GraphBuilderFactory.Create(CnfGraphBuilder.Default with { Builder = builderKind });
 
     // Act/Assert: A null config is rejected naming the parameter.
-    var exception = Assert.Throws<ArgumentNullException>(
+    Assert.Throws<ArgumentNullException>("config",
       () => builder.Setup(null!, new PrepData(), new LilGraph()));
-    Assert.Equal("config", exception.ParamName);
   }
 
   [Theory]
@@ -40,9 +39,8 @@ public sealed class AGraphBuilderTests
     var builder = GraphBuilderFactory.Create(CnfGraphBuilder.Default with { Builder = builderKind });
 
     // Act/Assert: A null prep data is rejected naming the parameter.
-    var exception = Assert.Throws<ArgumentNullException>(
+    Assert.Throws<ArgumentNullException>("prepData",
       () => builder.Setup(CnfLevelGeneration.Default, null!, new LilGraph()));
-    Assert.Equal("prepData", exception.ParamName);
   }
 
   [Theory]
@@ -55,9 +53,8 @@ public sealed class AGraphBuilderTests
     var builder = GraphBuilderFactory.Create(CnfGraphBuilder.Default with { Builder = builderKind });
 
     // Act/Assert: A null graph is rejected naming the parameter.
-    var exception = Assert.Throws<ArgumentNullException>(
+    Assert.Throws<ArgumentNullException>("graph",
       () => builder.Setup(CnfLevelGeneration.Default, new PrepData(), null!));
-    Assert.Equal("graph", exception.ParamName);
   }
 
   [Theory]

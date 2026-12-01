@@ -62,9 +62,8 @@ public sealed class LevelGeneratorTests
 
       // Act: Constructing with null store.
       // Assert: ArgumentNullException is thrown naming the statusStore parameter.
-      var exception = Assert.Throws<ArgumentNullException>(
+      Assert.Throws<ArgumentNullException>("statusStore",
         () => new LevelGenerator(EnRunKind.All, config, null!));
-      Assert.Equal("statusStore", exception.ParamName);
     }
   }
 

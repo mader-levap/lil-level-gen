@@ -19,8 +19,7 @@ public sealed class ConfigChecksTests
     {
       // Act/Assert: The minimum itself is allowed; one below is rejected with name and value.
       ConfigChecks.AtLeast(1, 1, "Value");
-      var error = Assert.Throws<ArgumentOutOfRangeException>(() => ConfigChecks.AtLeast(0, 1, "Value"));
-      Assert.Equal("Value", error.ParamName);
+      var error = Assert.Throws<ArgumentOutOfRangeException>("Value", () => ConfigChecks.AtLeast(0, 1, "Value"));
       Assert.Equal(0, error.ActualValue);
       Assert.Contains("Value must be at least 1.", error.Message);
     }
@@ -30,8 +29,7 @@ public sealed class ConfigChecksTests
     {
       // Act/Assert: The maximum itself is allowed; one above is rejected with name and value.
       ConfigChecks.AtMost(5, 5, "Value");
-      var error = Assert.Throws<ArgumentOutOfRangeException>(() => ConfigChecks.AtMost(6, 5, "Value"));
-      Assert.Equal("Value", error.ParamName);
+      var error = Assert.Throws<ArgumentOutOfRangeException>("Value", () => ConfigChecks.AtMost(6, 5, "Value"));
       Assert.Equal(6, error.ActualValue);
       Assert.Contains("Value must not exceed 5.", error.Message);
     }
@@ -45,8 +43,7 @@ public sealed class ConfigChecksTests
     {
       // Act/Assert: The minimum itself is allowed; just below is rejected.
       ConfigChecks.FiniteAtLeast(0f, 0f, "Value");
-      var error = Assert.Throws<ArgumentOutOfRangeException>(() => ConfigChecks.FiniteAtLeast(-0.001f, 0f, "Value"));
-      Assert.Equal("Value", error.ParamName);
+      var error = Assert.Throws<ArgumentOutOfRangeException>("Value", () => ConfigChecks.FiniteAtLeast(-0.001f, 0f, "Value"));
       Assert.Contains("Value must be a finite value of at least 0.", error.Message);
     }
 
@@ -75,8 +72,7 @@ public sealed class ConfigChecksTests
     public void Chance_OutsideOrNonFinite_Throws(float value)
     {
       // Act/Assert: Out of range or not finite is rejected with the shared wording.
-      var error = Assert.Throws<ArgumentOutOfRangeException>(() => ConfigChecks.Chance(value, "Chance"));
-      Assert.Equal("Chance", error.ParamName);
+      var error = Assert.Throws<ArgumentOutOfRangeException>("Chance", () => ConfigChecks.Chance(value, "Chance"));
       Assert.Contains("Chance must be a finite value within [0, 1].", error.Message);
     }
 
@@ -104,8 +100,7 @@ public sealed class ConfigChecksTests
     public void NotNull_Missing_ThrowsArgumentExceptionNamingSection()
     {
       // Act/Assert: A missing section is an ArgumentException naming it.
-      var error = Assert.Throws<ArgumentException>(() => ConfigChecks.NotNull<object>(null, "Section"));
-      Assert.Equal("Section", error.ParamName);
+      var error = Assert.Throws<ArgumentException>("Section", () => ConfigChecks.NotNull<object>(null, "Section"));
       Assert.Contains("Section config must not be null.", error.Message);
     }
   }

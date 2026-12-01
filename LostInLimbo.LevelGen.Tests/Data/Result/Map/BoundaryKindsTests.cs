@@ -24,7 +24,7 @@ public sealed class BoundaryKindsTests
   public void FitsAxis_UndefinedValue_Throws()
   {
     // Act/Assert: Undefined kinds and axes are rejected, naming the argument (None included: the axis is still checked).
-    Assert.Equal("kind", Assert.Throws<ArgumentOutOfRangeException>(() => ((EnBoundaryKind)99).FitsAxis(EnDimension.Z)).ParamName);
-    Assert.Equal("axis", Assert.Throws<ArgumentOutOfRangeException>(() => EnBoundaryKind.None.FitsAxis((EnDimension)9)).ParamName);
+    Assert.Throws<ArgumentOutOfRangeException>("kind", () => ((EnBoundaryKind)99).FitsAxis(EnDimension.Z));
+    Assert.Throws<ArgumentOutOfRangeException>("axis", () => EnBoundaryKind.None.FitsAxis((EnDimension)9));
   }
 }
