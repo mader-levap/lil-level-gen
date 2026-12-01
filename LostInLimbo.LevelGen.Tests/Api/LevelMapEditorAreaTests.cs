@@ -4,6 +4,7 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.OneSpace;
 
 namespace LostInLimbo.LevelGen.Tests.Api;
 
@@ -13,16 +14,9 @@ namespace LostInLimbo.LevelGen.Tests.Api;
 /// </summary>
 public sealed class LevelMapEditorAreaTests
 {
-  /// <summary>World seed shared by the tests.</summary>
-  private const long WorldSeed = 1234;
 
-  /// <summary>Editor on a new map with one space (id 1).</summary>
-  private static LevelMapEditor NewEditor()
-  {
-    var editor = new LevelMapEditor(new LilMap(), WorldSeed);
-    editor.AddSpace();
-    return editor;
-  }
+  /// <summary>Editor over a fresh <see cref="TestMaps.OneSpace"/> map (layout: see there).</summary>
+  private static LevelMapEditor NewEditor() => TestMaps.OneSpace.CreateEditor();
 
   /// <summary>Spec of an area in space 1 under the given parent.</summary>
   private static LilAreaSpec Spec(int parentId = 0) => new() { SpaceId = 1, ParentId = parentId };

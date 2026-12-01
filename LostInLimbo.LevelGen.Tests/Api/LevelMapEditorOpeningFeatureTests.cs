@@ -5,6 +5,8 @@ using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.HallGarden;
 
 namespace LostInLimbo.LevelGen.Tests.Api;
 
@@ -16,45 +18,8 @@ public sealed class LevelMapEditorOpeningFeatureTests
 {
   #region Helpers
 
-  /// <summary>Boundary type indices of <see cref="NewEditor"/>.</summary>
-  private const ushort Brick = 1, Glass = 2, Curtain = 3, Slab = 4;
-
-  /// <summary>Ids of the two root areas of <see cref="NewEditor"/>.</summary>
-  private const int Hall = 1, Garden = 2;
-
-  /// <summary>The brick wall between hall and garden: plane X = 4, Y 0..3, Z 0..1.</summary>
-  private static readonly LilFaceRect Wall = new(EnDimension.X, 4, 0, 0, 4, 2);
-
-  /// <summary>The hall's slab between its storeys: plane Z = 1, X 0..3, Y 0..3.</summary>
-  private static readonly LilFaceRect HallSlab = new(EnDimension.Z, 1, 0, 0, 4, 4);
-
-  /// <summary>
-  /// Editor over a map with space 1; boundary types brick (blocks movement and sight, mountable), glass
-  /// (blocks movement and sight), curtain (blocks nothing) and slab (blocks movement and sight); finish 1;
-  /// root Hall owning (0..3, 0..3, 0..1), root Garden owning (4..5, 0..3, 0..1); <see cref="Wall"/> in brick
-  /// with finish 1 on both sides; <see cref="HallSlab"/> in slab. Space bounds: (0..5, 0..3, 0..1).
-  /// </summary>
-  private static LevelMapEditor NewEditor()
-  {
-    var editor = new LevelMapEditor(new LilMap(), 11);
-    editor.AddSpace();
-    editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "brick", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable, Thickness = 0.2f });
-    editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "glass", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = 0.05f });
-    editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "curtain", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.None, Thickness = 0.05f });
-    editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = 0.2f });
-    editor.AddFinish("plaster");
-    editor.AddArea(new LilAreaSpec { SpaceId = 1 });
-    editor.AddArea(new LilAreaSpec { SpaceId = 1 });
-    editor.FillOwners(1, Box(0, 0, 0, 3, 3, 1), Hall);
-    editor.FillOwners(1, Box(4, 0, 0, 5, 3, 1), Garden);
-    editor.FillFaces(1, Wall, new LilFace(Brick, 1, 1, 0));
-    editor.FillFaces(1, HallSlab, new LilFace(Slab, 0, 0, 0));
-    return editor;
-  }
-
-  /// <summary>Box from min and max corner (both inclusive).</summary>
-  private static LilBox Box(int x0, int y0, int z0, int x1, int y1, int z1) =>
-    new(new LilPoint(x0, y0, z0), new LilPoint(x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1));
+  /// <summary>Editor over a fresh <see cref="TestMaps.HallGarden"/> map (layout: see there).</summary>
+  private static LevelMapEditor NewEditor() => TestMaps.HallGarden.CreateEditor();
 
   /// <summary>A 1×2 doorway in <see cref="Wall"/> at Y = 1.</summary>
   private static readonly LilOpeningSpec Door = new() { SpaceId = 1, Rect = new LilFaceRect(EnDimension.X, 4, 1, 0, 1, 2), Kind = EnOpeningKind.Doorway };

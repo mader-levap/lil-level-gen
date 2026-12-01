@@ -1,0 +1,62 @@
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+
+namespace LostInLimbo.LevelGen.Tests.Helpers;
+
+/// <summary>
+/// Every hand-made map the tests start from, in one place. Each map is a nested class with its layout
+/// constants, <c>CreateEditor()</c> (a <see cref="Api.LevelMapEditor"/> over a fresh copy, built with the map's
+/// world seed) and <c>Create()</c> (the fresh map).
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>Every map here must be valid</b>: <see cref="Api.LevelMapValidation.Validate"/> succeeds, with exactly
+/// the warnings listed in <see cref="All"/>. <c>TestMapsTests</c> enforces it. When new validation rejects one
+/// of these maps, fix the map (and the tests that rely on its layout); never weaken the check or drop the map.
+/// List a warning only with the reason it is expected.
+/// </para>
+/// <para>
+/// Maps broken on purpose do not belong here: a test that needs one builds it from a map here and breaks it.
+/// </para>
+/// </remarks>
+internal static partial class TestMaps
+{
+  /// <summary>A map of the registry, with the warnings validation is expected to report for it.</summary>
+  /// <param name="Name">Name of the map (its nested class).</param>
+  /// <param name="Create">Creates a fresh instance.</param>
+  /// <param name="ExpectedWarnings">Warning codes, in reporting order; empty for nearly every map.</param>
+  public sealed record Entry(string Name, Func<LilMap> Create, EnIssueCode[] ExpectedWarnings)
+  {
+    /// <inheritdoc/>
+    public override string ToString() => Name;
+  }
+
+  /// <summary>Every map, in declaration order.</summary>
+  public static IReadOnlyList<Entry> All { get; } =
+  [
+    new(nameof(Annexed), Annexed.Create, []),
+    new(nameof(Passages), Passages.Create, []),
+    new(nameof(Storey), Storey.Create, []),
+    new(nameof(OneRoom), OneRoom.Create, []),
+    new(nameof(FullyPopulated), FullyPopulated.Create, []),
+    new(nameof(TwoSpaceHouse), TwoSpaceHouse.Create, []),
+    new(nameof(HallGarden), HallGarden.Create, []),
+    new(nameof(HallCellar), HallCellar.Create, []),
+    new(nameof(HouseTree), HouseTree.Create, []),
+    // The write tests grow ownership from nothing, so the three leaves start without cells.
+    new(nameof(PlannedTree), PlannedTree.Create, [EnIssueCode.MapLeafWithoutCells, EnIssueCode.MapLeafWithoutCells, EnIssueCode.MapLeafWithoutCells]),
+    new(nameof(OneSpace), OneSpace.Create, []),
+    new(nameof(OwnedRoot), OwnedRoot.Create, []),
+  ];
+
+  /// <summary>Box from min and max corner (both inclusive).</summary>
+  public static LilBox Box(int x0, int y0, int z0, int x1, int y1, int z1) =>
+    new(new LilPoint(x0, y0, z0), new LilPoint(x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1));
+
+  /// <summary>Boundary type flags of an ordinary wall: blocks movement and sight, mountable.</summary>
+  private const EnBoundaryFlags SolidMountable = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable;
+
+  /// <summary>Boundary type flags of a plain slab or glass: blocks movement and sight.</summary>
+  private const EnBoundaryFlags Solid = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight;
+}

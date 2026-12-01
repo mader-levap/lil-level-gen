@@ -6,6 +6,8 @@ using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.TwoSpaceHouse;
 
 namespace LostInLimbo.LevelGen.Tests.Api;
 
@@ -17,46 +19,8 @@ public sealed class LevelMapEditorPortalTests
 {
   #region Helpers
 
-  /// <summary>Boundary type indices of <see cref="NewEditor"/>.</summary>
-  private const ushort Brick = 1, Slab = 2;
-
-  /// <summary>Area ids of <see cref="NewEditor"/>.</summary>
-  private const int Hall = 1, Garden = 2, Cellar = 3, Annex = 4;
-
-  /// <summary>The brick wall between hall and garden: plane X = 4, Y 0..3, Z 0..1.</summary>
-  private static readonly LilFaceRect Wall = new(EnDimension.X, 4, 0, 0, 4, 2);
-
-  /// <summary>A 1×2 doorway rect in <see cref="Wall"/> at Y = 1.</summary>
-  private static readonly LilFaceRect DoorRect = new(EnDimension.X, 4, 1, 0, 1, 2);
-
-  /// <summary>
-  /// Editor with two spaces. Space 1: root Hall owning (0..3, 0..3, 0..1), root Garden owning
-  /// (4..5, 0..3, 0..1), root Cellar owning (0..3, 0..3, −1); <see cref="Wall"/> in brick; a slab on plane
-  /// Z = 0 over X, Y 0..3 between hall and cellar. Space 2: root Annex owning (0..3, 0..3, 0..1).
-  /// </summary>
-  private static LevelMapEditor NewEditor()
-  {
-    var editor = new LevelMapEditor(new LilMap(), 21);
-    editor.AddSpace();
-    editor.AddSpace();
-    editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "brick", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable, Thickness = 0.2f });
-    editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = 0.2f });
-    editor.AddArea(new LilAreaSpec { SpaceId = 1 });
-    editor.AddArea(new LilAreaSpec { SpaceId = 1 });
-    editor.AddArea(new LilAreaSpec { SpaceId = 1 });
-    editor.AddArea(new LilAreaSpec { SpaceId = 2 });
-    editor.FillOwners(1, Box(0, 0, 0, 3, 3, 1), Hall);
-    editor.FillOwners(1, Box(4, 0, 0, 5, 3, 1), Garden);
-    editor.FillOwners(1, Box(0, 0, -1, 3, 3, -1), Cellar);
-    editor.FillOwners(2, Box(0, 0, 0, 3, 3, 1), Annex);
-    editor.FillFaces(1, Wall, new LilFace(Brick, 0, 0, 0));
-    editor.FillFaces(1, new LilFaceRect(EnDimension.Z, 0, 0, 0, 4, 4), new LilFace(Slab, 0, 0, 0));
-    return editor;
-  }
-
-  /// <summary>Box from min and max corner (both inclusive).</summary>
-  private static LilBox Box(int x0, int y0, int z0, int x1, int y1, int z1) =>
-    new(new LilPoint(x0, y0, z0), new LilPoint(x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1));
+  /// <summary>Editor over a fresh <see cref="TestMaps.TwoSpaceHouse"/> map (layout: see there).</summary>
+  private static LevelMapEditor NewEditor() => TestMaps.TwoSpaceHouse.CreateEditor();
 
   /// <summary>An open-air end in the hall: plane X = 2, Y 1, Z 0..1, entered from side A (cells X = 1).</summary>
   private static readonly LilPortalEnd HallEnd = new(1, new LilFaceRect(EnDimension.X, 2, 1, 0, 1, 2), EnFaceSide.A);
@@ -171,7 +135,7 @@ public sealed class LevelMapEditorPortalTests
 
       // Act/Assert: Reusing the hall end's face side is rejected, also through a fresh editor.
       AssertRejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { To = otherAnnexEnd }));
-      var fresh = new LevelMapEditor(editor.Map, 21);
+      var fresh = new LevelMapEditor(editor.Map, WorldSeed);
       AssertRejected<InvalidOperationException>(fresh, () => fresh.AddPortal(Portal with { To = otherAnnexEnd }));
 
       // Act: The same faces entered from the other side (cells X = 2, hall).

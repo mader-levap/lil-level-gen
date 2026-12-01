@@ -4,6 +4,8 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.OwnedRoot;
 
 namespace LostInLimbo.LevelGen.Tests.Api;
 
@@ -15,23 +17,15 @@ public sealed class LevelMapEditorDefaultFillTests
 {
   #region Helpers
 
-  /// <summary>Box from min and max corner (both inclusive).</summary>
-  private static LilBox Box(int x0, int y0, int z0, int x1, int y1, int z1) =>
-    new(new LilPoint(x0, y0, z0), new LilPoint(x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1));
-
-  /// <summary>The parent's volume: a 10×4×1 strip in space 1.</summary>
-  private static readonly LilBox ParentBox = Box(0, 0, 0, 9, 3, 0);
-
   /// <summary>
-  /// Editor with a root (1) whose volume <see cref="ParentBox"/> is owned while it is a leaf, then expanded
-  /// into children with the given priorities (ids 2, 3, ...).
+  /// Editor over <see cref="TestMaps.OwnedRoot"/> (a root leaf owning <see cref="ParentBox"/>), then expanded
+  /// into children with the given priorities (ids 2, 3, ...). The expanded root still owns its cells: the
+  /// state <c>FillChildren</c> resolves, so the result is not a valid map on purpose.
   /// </summary>
   private static (LevelMapEditor Editor, int[] Children) WithChildren(params int[] priorities)
   {
-    var editor = new LevelMapEditor(new LilMap(), 5);
-    editor.AddSpace();
-    var root = editor.AddArea(new LilAreaSpec { SpaceId = 1 });
-    editor.FillOwners(1, ParentBox, root);
+    var editor = OwnedRoot.CreateEditor();
+    var root = Root;
     var children = priorities.Select(priority => editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = root, Priority = priority })).ToArray();
     return (editor, children);
   }
@@ -101,10 +95,8 @@ public sealed class LevelMapEditorDefaultFillTests
     public void FillChildren_ReservedChild_KeepsGapOwned()
     {
       // Arrange: A room and a reserved duct child.
-      var editor = new LevelMapEditor(new LilMap(), 5);
-      editor.AddSpace();
-      var root = editor.AddArea(new LilAreaSpec { SpaceId = 1 });
-      editor.FillOwners(1, ParentBox, root);
+      var editor = OwnedRoot.CreateEditor();
+      var root = Root;
       var room = editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = root });
       var duct = editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = root, Role = EnAreaRole.Reserved });
 

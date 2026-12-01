@@ -6,6 +6,8 @@ using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using static LostInLimbo.LevelGen.Tests.Generator.Map.Validator.MapValidatorFixtures;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.Annexed;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Validator;
 
@@ -22,7 +24,7 @@ public sealed class MapGeometryChecksTests
     public void Validate_SoundEditorBuiltMap_HasNoIssues()
     {
       // Act: Validate the base valid map.
-      var result = Validate(CreateValidMap());
+      var result = Validate(Annexed.Create());
 
       // Assert: No issues.
       Assert.Empty(result.Issues);
@@ -33,7 +35,7 @@ public sealed class MapGeometryChecksTests
     public void Validate_ManyNonCanonicalCells_CapsAtMaxIssuesPerCodePlusSummary()
     {
       // Arrange: 25 empty cells carrying a material.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       for (var x = 0; x < 25; x++) map.Spaces[0].WriteCell(new LilPoint(x, 10, 0), new LilCell(EnCellFill.Empty, EnCellShape.Full, 1, 0));
 
       // Act: Validate it.
@@ -48,7 +50,7 @@ public sealed class MapGeometryChecksTests
     public void Validate_BrokenMap_IsDeterministic()
     {
       // Arrange: A map broken in several ways.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Strings.Add("plaster");
       map.BoundaryTypes[1].Thickness = 2f;
       map.Entities[0].Rotation = new Quaternion(0, 0, 0, 3);
@@ -70,14 +72,14 @@ public sealed class MapGeometryChecksTests
       source.Cancel();
 
       // Act/Assert: Throws.
-      Assert.Throws<OperationCanceledException>(() => new MapValidator(CreateValidMap(), CnfValidMapOpt.Default).Validate(source.Token));
+      Assert.Throws<OperationCanceledException>(() => new MapValidator(Annexed.Create(), CnfValidMapOpt.Default).Validate(source.Token));
     }
 
     [Fact]
     public void Validate_ReferenceError_SkipsGeometryChecks()
     {
       // Arrange: A non-canonical cell and a bad entity space.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Spaces[0].WriteCell(new LilPoint(9, 9, 0), new LilCell(EnCellFill.Empty, EnCellShape.Full, 1, 0));
       map.Entities[0].SpaceId = 9;
 
@@ -96,7 +98,7 @@ public sealed class MapGeometryChecksTests
     public void StringZeroNotEmpty_IsReported()
     {
       // Arrange: String 0 set.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Strings[0] = "x";
 
       // Act/Assert: Reported.
@@ -107,7 +109,7 @@ public sealed class MapGeometryChecksTests
     public void StringDuplicate_NamesBothIndices()
     {
       // Arrange: A repeated string.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       var earlier = map.Strings.IndexOf("plaster");
       map.Strings.Add("plaster");
 
@@ -119,7 +121,7 @@ public sealed class MapGeometryChecksTests
     public void TableKeyInvalid_OnEntryZeroAndOtherEntry_IsReported()
     {
       // Arrange: Boundary type 0 with a key; finish 1 without.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.BoundaryTypes[0].Key = map.Finishes[1].Key;
       map.Finishes[1].Key = 0;
 
@@ -136,7 +138,7 @@ public sealed class MapGeometryChecksTests
     public void TableKeyDuplicate_IsReported()
     {
       // Arrange: Boundary type 2 takes the key of type 1.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.BoundaryTypes[Slab].Key = map.BoundaryTypes[Wall].Key;
 
       // Act/Assert: Reported with both.
@@ -150,7 +152,7 @@ public sealed class MapGeometryChecksTests
     public void BoundaryTypeKindInvalid_IsReported(int index, EnBoundaryKind kind)
     {
       // Arrange: The kind.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.BoundaryTypes[index].Kind = kind;
 
       // Act: Validate.
@@ -167,7 +169,7 @@ public sealed class MapGeometryChecksTests
     public void BoundaryTypeFlagsInvalid_IsReported(int index, EnBoundaryFlags flags)
     {
       // Arrange: The flags.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.BoundaryTypes[index].Flags = flags;
 
       // Act/Assert: Reported.
@@ -185,7 +187,7 @@ public sealed class MapGeometryChecksTests
     public void BoundaryTypeThicknessInvalid_IsReported(int index, float thickness)
     {
       // Arrange: The thickness.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.BoundaryTypes[index].Thickness = thickness;
 
       // Act/Assert: Reported.
@@ -200,7 +202,7 @@ public sealed class MapGeometryChecksTests
     public void FloatNotFinite_InPositionsRotationsScalesAndInsets_IsReported()
     {
       // Arrange: NaN entity position, infinite entity rotation, infinite piece scale, NaN inset.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Entities[0].Position = new Vector3(float.NaN, 1.5f, 0.5f);
       map.Entities[0].Rotation = new Quaternion(0, 0, float.PositiveInfinity, 1);
       map.Pieces[0].Scale = new Vector3(1, float.NegativeInfinity, 1);
@@ -220,7 +222,7 @@ public sealed class MapGeometryChecksTests
     public void RotationNotUnit_IsReported()
     {
       // Arrange: A doubled entity rotation and an all-zero piece rotation.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Entities[0].Rotation = new Quaternion(0, 0, 0, 2);
       map.Pieces[0].Rotation = default;
 
@@ -235,7 +237,7 @@ public sealed class MapGeometryChecksTests
     public void RotationWithinEpsilon_IsAccepted()
     {
       // Arrange: A rotation just off unit length.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Entities[0].Rotation = new Quaternion(0, 0, 0, 1 + MapTolerances.RotationEpsilon / 2);
 
       // Act/Assert: No issue.
@@ -246,7 +248,7 @@ public sealed class MapGeometryChecksTests
     public void PositionOutOfLimits_IsReported()
     {
       // Arrange: Entity and piece beyond the limits.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Entities[0].Position = new Vector3(CoordinateLimits.MaxCoordinate + 1, 0, 0);
       map.Pieces[0].Position = new Vector3(0, 0, -CoordinateLimits.MaxCoordinate - 1);
 
@@ -262,7 +264,7 @@ public sealed class MapGeometryChecksTests
     {
       // Arrange: An empty feature box, an opening rect past the limits, a bad passage region, a bad portal
       // rect, an anchor past the limits, an empty piece source box.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       var beyond = CoordinateLimits.MaxCoordinate + 1;
       map.Features[0].Box = new LilBox(new LilPoint(3, 3, 0), default);
       map.Openings[0].Rect = DoorRect with { Plane = beyond };
@@ -284,7 +286,7 @@ public sealed class MapGeometryChecksTests
     public void RemovedObjects_AreNotChecked()
     {
       // Arrange: A removed entity with a NaN position and a non-unit rotation.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Entities.Add(new LilEntity { Id = 2, Removed = true, SpaceId = 1, Key = 1, Position = new Vector3(float.NaN), Rotation = default });
 
       // Act/Assert: No issue.
@@ -304,7 +306,7 @@ public sealed class MapGeometryChecksTests
     public void CellNotCanonical_IsReported(EnCellFill fill, EnCellShape shape, ushort material, int feature)
     {
       // Arrange: The cell at (2, 2, 0).
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Spaces[0].WriteCell(new LilPoint(2, 2, 0), new LilCell(fill, shape, material, feature));
 
       // Act: Validate.
@@ -318,7 +320,7 @@ public sealed class MapGeometryChecksTests
     public void FeatureCellWithoutFeature_IsReported()
     {
       // Arrange: A feature cell naming no feature.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Spaces[0].WriteCell(new LilPoint(2, 2, 0), new LilCell(EnCellFill.Feature, EnCellShape.Full, 0, 0));
 
       // Act/Assert: Reported.
@@ -333,7 +335,7 @@ public sealed class MapGeometryChecksTests
     public void FeatureCellOutsideBox_IsReported()
     {
       // Arrange: A cell of feature 1 at (2, 2, 0), outside its box (3, 3, 0..1).
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Spaces[0].WriteCell(new LilPoint(2, 2, 0), LilCell.OfFeature(1));
 
       // Act/Assert: The cell and the feature are the subjects.
@@ -344,7 +346,7 @@ public sealed class MapGeometryChecksTests
     public void FeatureBoxNotFilled_NamesFeatureBoxAndFirstBadCell()
     {
       // Arrange: The top cell of the ladder emptied.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Spaces[0].WriteCell(new LilPoint(3, 3, 1), default);
 
       // Act/Assert: One issue naming the feature, its box and the cell.
@@ -356,7 +358,7 @@ public sealed class MapGeometryChecksTests
     public void FeatureInnerFaceNotEmpty_IsReported()
     {
       // Arrange: A slab between the two ladder cells.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       var face = new LilFaceRef(new LilPoint(3, 3, 1), EnDimension.Z);
       map.Spaces[0].WriteFace(face, new LilFace(Slab, 0, 0, 0));
 
@@ -381,7 +383,7 @@ public sealed class MapGeometryChecksTests
     public void SlabOnXFace_IsReported()
     {
       // Arrange: A slab on a vertical face.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Spaces[0].WriteFace(OpenFace, new LilFace(Slab, 0, 0, 0));
 
       // Act/Assert: Reported.
@@ -392,7 +394,7 @@ public sealed class MapGeometryChecksTests
     public void WallOnZFace_IsReported()
     {
       // Arrange: A wall replacing a slab face.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       var face = new LilFaceRef(new LilPoint(2, 2, 1), EnDimension.Z);
       map.Spaces[0].WriteFace(face, new LilFace(Wall, 0, 0, 0));
 
@@ -404,7 +406,7 @@ public sealed class MapGeometryChecksTests
     public void FaceBetweenSolidsNotEmpty_IsReported()
     {
       // Arrange: A finish between the two pillar cells.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       var face = new LilFaceRef(new LilPoint(0, 0, 1), EnDimension.Z);
       map.Spaces[0].WriteFace(face, new LilFace(0, 1, 0, 0));
 
@@ -416,7 +418,7 @@ public sealed class MapGeometryChecksTests
     public void FinishOnSolidSide_IsReported()
     {
       // Arrange: A wall against the pillar, finished on the pillar's side (A).
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Spaces[0].WriteFace(PillarEastFace, new LilFace(Wall, 1, 0, 0));
 
       // Act/Assert: Reported.
@@ -427,7 +429,7 @@ public sealed class MapGeometryChecksTests
     public void FinishOnOpenSideOfSolid_IsAccepted()
     {
       // Arrange: The same wall, finished on the room's side (B).
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Spaces[0].WriteFace(PillarEastFace, new LilFace(Wall, 0, 1, 0));
 
       // Act/Assert: No issue.
@@ -438,7 +440,7 @@ public sealed class MapGeometryChecksTests
     public void OpeningAgainstSolidWithoutPortal_IsReported()
     {
       // Arrange: A face against the pillar carrying an opening (no portal there).
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Spaces[0].WriteFace(PillarEastFace, new LilFace(Wall, 0, 0, 1));
 
       // Act: Validate.
@@ -454,7 +456,7 @@ public sealed class MapGeometryChecksTests
     public void PortalDoorwayAgainstSolid_IsAccepted()
     {
       // Arrange: The cells behind the portal doorway made solid.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Spaces[0].WriteCell(new LilPoint(4, 1, 0), LilCell.Solid(0));
       map.Spaces[0].WriteCell(new LilPoint(4, 1, 1), LilCell.Solid(0));
       map = Rebound(map);
@@ -467,7 +469,7 @@ public sealed class MapGeometryChecksTests
     public void DoorwayAgainstSolidAfterPortalRemoved_IsReported()
     {
       // Arrange: As above, but the portal is a tombstone.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Spaces[0].WriteCell(new LilPoint(4, 1, 0), LilCell.Solid(0));
       map.Spaces[0].WriteCell(new LilPoint(4, 1, 1), LilCell.Solid(0));
       map.Portals[0].Removed = true;
@@ -484,7 +486,7 @@ public sealed class MapGeometryChecksTests
     public void SeeThroughBoundaryAgainstSolid_IsReported()
     {
       // Arrange: A glass wall (blocks movement, not sight) against the pillar.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Strings.Add("glass");
       map.BoundaryTypes.Add(new LilBoundaryType { Id = 3, Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.05f, Key = map.Strings.Count - 1 });
       map.Spaces[0].WriteFace(PillarEastFace, new LilFace(3, 0, 0, 0));
@@ -497,7 +499,7 @@ public sealed class MapGeometryChecksTests
     public void FinishesWithoutBoundary_AreReported()
     {
       // Arrange: A finish on an open face between empty cells.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Spaces[0].WriteFace(OpenFace, new LilFace(0, 0, 1, 0));
 
       // Act/Assert: Reported.
@@ -508,7 +510,7 @@ public sealed class MapGeometryChecksTests
     public void CurtainBetweenEmptyCells_IsAccepted()
     {
       // Arrange: A wall that blocks nothing, finished on both sides, between empty cells.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Strings.Add("curtain");
       map.BoundaryTypes.Add(new LilBoundaryType { Id = 3, Kind = EnBoundaryKind.Wall, Thickness = 0.01f, Key = map.Strings.Count - 1 });
       map.Spaces[0].WriteFace(OpenFace, new LilFace(3, 1, 1, 0));
@@ -522,7 +524,7 @@ public sealed class MapGeometryChecksTests
     {
       // Arrange: A solid cell at the top of the limits, capped by a slab on plane MaxCoordinate, whose
       // other side lies beyond the limits. The house owns the cell, so the slab has an owned cell beside it.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       var top = new LilPoint(0, 0, CoordinateLimits.MaxCell);
       map.Spaces[0].WriteCell(top, LilCell.Solid(0));
       map.Spaces[0].WriteOwner(top, 1);
@@ -544,7 +546,7 @@ public sealed class MapGeometryChecksTests
     public void StaleBounds_NameStoredAndExpectedBoxes()
     {
       // Arrange: Bounds one layer too tall (still holding the doorway, so no opening rule fires).
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       var stale = Box(0, 0, 0, 3, 3, 2);
       map.Spaces[0].Bounds = stale;
 
@@ -556,7 +558,7 @@ public sealed class MapGeometryChecksTests
     public void MissingBounds_NameExpectedBox()
     {
       // Arrange: No bounds.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Spaces[0].Bounds = null;
 
       // Act/Assert: The space and the expected box.
@@ -567,7 +569,7 @@ public sealed class MapGeometryChecksTests
     public void TooLargeBounds_AreReported()
     {
       // Arrange: Bounds bigger than the cells in use.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Spaces[0].Bounds = Box(0, 0, 0, 9, 9, 9);
 
       // Act/Assert: Reported.
@@ -578,7 +580,7 @@ public sealed class MapGeometryChecksTests
     public void RawCellOutsideBounds_IsReported()
     {
       // Arrange: A solid cell written past the bounds without updating them.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Spaces[0].WriteCell(new LilPoint(10, 1, 0), LilCell.Solid(0));
 
       // Act/Assert: Expected bounds grow to x = 10.
@@ -589,7 +591,7 @@ public sealed class MapGeometryChecksTests
     public void EntityInSpaceWithoutCells_IsReported()
     {
       // Arrange: An empty third space holding the prop (and its piece, which shares the prop's space).
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Spaces.Add(new LilSpace { Id = 3 });
       map.Entities[0].SpaceId = 3;
       map.Pieces[0].SpaceId = 3;
@@ -602,7 +604,7 @@ public sealed class MapGeometryChecksTests
     public void RemovedSpaceWithStrayCell_IsReported()
     {
       // Arrange: A removed space whose grid still holds a solid cell.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       var space = new LilSpace { Id = 3, Removed = true };
       space.WriteCell(new LilPoint(5, 5, 5), LilCell.Solid(0));
       map.Spaces.Add(space);
@@ -615,7 +617,7 @@ public sealed class MapGeometryChecksTests
     public void RemovedSpaceWithBounds_IsReported()
     {
       // Arrange: A removed, empty space that kept its bounds.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       map.Spaces.Add(new LilSpace { Id = 3, Removed = true, Bounds = Box(0, 0, 0, 1, 1, 1) });
 
       // Act/Assert: Reported.
@@ -626,7 +628,7 @@ public sealed class MapGeometryChecksTests
     public void RemovedSpaceWithOnlyDefaultChunks_IsAccepted()
     {
       // Arrange: A removed space with an allocated but all-default chunk.
-      var map = CreateValidMap();
+      var map = Annexed.Create();
       var space = new LilSpace { Id = 3, Removed = true };
       space.WriteCell(new LilPoint(5, 5, 5), default);
       map.Spaces.Add(space);

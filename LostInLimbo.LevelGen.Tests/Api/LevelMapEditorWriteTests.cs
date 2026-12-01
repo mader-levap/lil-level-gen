@@ -6,6 +6,8 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.PlannedTree;
 
 namespace LostInLimbo.LevelGen.Tests.Api;
 
@@ -18,34 +20,8 @@ public sealed class LevelMapEditorWriteTests
 {
   #region Helpers
 
-  /// <summary>World seed shared by the tests.</summary>
-  private const long WorldSeed = 77;
-
-  /// <summary>
-  /// Ids of a small tree in space 1: root (1, expanded) with leaf A (2) and B (3, expanded) with leaves B1 (4)
-  /// and B2 (5); space 2 holds nothing yet.
-  /// </summary>
-  private const int Root = 1, LeafA = 2, NodeB = 3, LeafB1 = 4, LeafB2 = 5;
-
-  /// <summary>Editor over a map with two spaces, the tree above, a wall type (1) and a finish (1).</summary>
-  private static LevelMapEditor NewEditor()
-  {
-    var editor = new LevelMapEditor(new LilMap(), WorldSeed);
-    editor.AddSpace();
-    editor.AddSpace();
-    editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.2f });
-    editor.AddFinish("plaster");
-    var root = editor.AddArea(new LilAreaSpec { SpaceId = 1 });
-    editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = root });
-    var nodeB = editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = root });
-    editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = nodeB });
-    editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = nodeB });
-    return editor;
-  }
-
-  /// <summary>Box from min and max corner (both inclusive).</summary>
-  private static LilBox Box(int x0, int y0, int z0, int x1, int y1, int z1) =>
-    new(new LilPoint(x0, y0, z0), new LilPoint(x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1));
+  /// <summary>Editor over a fresh <see cref="TestMaps.PlannedTree"/> map (layout: see there).</summary>
+  private static LevelMapEditor NewEditor() => TestMaps.PlannedTree.CreateEditor();
 
   /// <summary>Deep copy of a map.</summary>
   private static LilMap Copy(LilMap map) => WorldCopy.Copy(new LilWorld { Map = map })!.Map;

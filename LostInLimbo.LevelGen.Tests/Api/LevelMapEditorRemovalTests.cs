@@ -5,6 +5,8 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.TwoSpaceHouse;
 
 namespace LostInLimbo.LevelGen.Tests.Api;
 
@@ -17,44 +19,8 @@ public sealed class LevelMapEditorRemovalTests
 {
   #region Helpers
 
-  /// <summary>Boundary type indices of <see cref="NewEditor"/>.</summary>
-  private const ushort Brick = 1, Slab = 2;
-
-  /// <summary>Area ids of <see cref="NewEditor"/>.</summary>
-  private const int Hall = 1, Garden = 2, Cellar = 3, Annex = 4;
-
-  /// <summary>A 1×2 doorway rect in the hall/garden wall at Y = 1.</summary>
-  private static readonly LilFaceRect DoorRect = new(EnDimension.X, 4, 1, 0, 1, 2);
-
-  /// <summary>
-  /// Editor with two spaces. Space 1: root Hall owning (0..3, 0..3, 0..1), root Garden owning
-  /// (4..5, 0..3, 0..1), root Cellar owning (0..3, 0..3, −1); a brick wall on plane X = 4 (Y 0..3, Z 0..1,
-  /// finish 1 on both sides); a slab on plane Z = 0 over X, Y 0..3. Space 2: root Annex owning (0..3, 0..3, 0..1).
-  /// </summary>
-  private static LevelMapEditor NewEditor()
-  {
-    var editor = new LevelMapEditor(new LilMap(), 31);
-    editor.AddSpace();
-    editor.AddSpace();
-    editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "brick", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable, Thickness = 0.2f });
-    editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = 0.2f });
-    editor.AddFinish("plaster");
-    editor.AddArea(new LilAreaSpec { SpaceId = 1 });
-    editor.AddArea(new LilAreaSpec { SpaceId = 1 });
-    editor.AddArea(new LilAreaSpec { SpaceId = 1 });
-    editor.AddArea(new LilAreaSpec { SpaceId = 2 });
-    editor.FillOwners(1, Box(0, 0, 0, 3, 3, 1), Hall);
-    editor.FillOwners(1, Box(4, 0, 0, 5, 3, 1), Garden);
-    editor.FillOwners(1, Box(0, 0, -1, 3, 3, -1), Cellar);
-    editor.FillOwners(2, Box(0, 0, 0, 3, 3, 1), Annex);
-    editor.FillFaces(1, new LilFaceRect(EnDimension.X, 4, 0, 0, 4, 2), new LilFace(Brick, 1, 1, 0));
-    editor.FillFaces(1, new LilFaceRect(EnDimension.Z, 0, 0, 0, 4, 4), new LilFace(Slab, 0, 0, 0));
-    return editor;
-  }
-
-  /// <summary>Box from min and max corner (both inclusive).</summary>
-  private static LilBox Box(int x0, int y0, int z0, int x1, int y1, int z1) =>
-    new(new LilPoint(x0, y0, z0), new LilPoint(x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1));
+  /// <summary>Editor over a fresh <see cref="TestMaps.TwoSpaceHouse"/> map (layout: see there).</summary>
+  private static LevelMapEditor NewEditor() => TestMaps.TwoSpaceHouse.CreateEditor();
 
   /// <summary>Add a piece sourced from an opening, feature or entity.</summary>
   private static void AddPiece(LevelMapEditor editor, EnPieceSource kind, int id, string asset) =>
@@ -65,7 +31,7 @@ public sealed class LevelMapEditorRemovalTests
     editor.Map.Pieces.Select(piece => editor.Map.Strings[piece.AssetKey]).ToArray();
 
   /// <summary>Asserts that a fresh editor constructs on the map, so no reference to a removed object is left.</summary>
-  private static void AssertNoDanglingReferences(LevelMapEditor editor) => _ = new LevelMapEditor(editor.Map, 31);
+  private static void AssertNoDanglingReferences(LevelMapEditor editor) => _ = new LevelMapEditor(editor.Map, WorldSeed);
 
   /// <summary>Asserts that an action throws <typeparamref name="TException"/> and leaves the map unchanged.</summary>
   private static void AssertRejected<TException>(LevelMapEditor editor, Action act) where TException : Exception
@@ -123,7 +89,7 @@ public sealed class LevelMapEditorRemovalTests
 
       // Act/Assert: Refused while the portal lies in it; also through a fresh editor.
       AssertRejected<InvalidOperationException>(editor, () => editor.RemoveOpening(door));
-      var fresh = new LevelMapEditor(editor.Map, 31);
+      var fresh = new LevelMapEditor(editor.Map, WorldSeed);
       AssertRejected<InvalidOperationException>(fresh, () => fresh.RemoveOpening(door));
 
       // Act: Remove the portal, then the opening.
@@ -277,7 +243,7 @@ public sealed class LevelMapEditorRemovalTests
       // Assert: Tombstone; only its piece is gone; the POI can be realized again, here and through a fresh editor.
       Assert.True(editor.Map.Entities[0].Removed);
       Assert.Equal(["other.mesh"], PieceAssets(editor));
-      var fresh = new LevelMapEditor(editor.Map, 31);
+      var fresh = new LevelMapEditor(editor.Map, WorldSeed);
       Assert.Equal(3, fresh.AddEntity(spec));
       Assert.Throws<InvalidOperationException>(() => fresh.AddEntity(spec));
     }

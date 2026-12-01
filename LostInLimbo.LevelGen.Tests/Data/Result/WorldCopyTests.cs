@@ -293,8 +293,8 @@ public sealed class WorldCopyTests
   [Fact]
   public void Copy_OfFullyPopulatedMap_EqualsSourceAndSharesNoMutableState()
   {
-    // Arrange: A world holding the fully populated map fixture.
-    var source = new LilWorld { Map = MapFixture.CreateFullyPopulated() };
+    // Arrange: A world holding the fully populated map.
+    var source = new LilWorld { Map = TestMaps.FullyPopulated.Create() };
 
     // Act: Copy it.
     var copy = WorldCopy.Copy(source);
@@ -307,8 +307,8 @@ public sealed class WorldCopyTests
   [Fact]
   public void Copy_MutatingCopiedMap_LeavesSourceUntouched()
   {
-    // Arrange: A copied fixture world.
-    var source = new LilWorld { Map = MapFixture.CreateFullyPopulated() };
+    // Arrange: A copied world holding the fully populated map.
+    var source = new LilWorld { Map = TestMaps.FullyPopulated.Create() };
     var copy = WorldCopy.Copy(source)!;
     var cell = new LilPoint(-18, -2, -3);
 
@@ -321,8 +321,8 @@ public sealed class WorldCopyTests
 
     // Assert: The source keeps its values.
     Assert.Equal(LilCell.Solid(1), source.Map.Spaces[0].GetCell(cell));
-    Assert.Equal(2, source.Map.Spaces[0].GetOwner(cell));
-    Assert.Equal([8], source.Map.Areas[0].Tags);
+    Assert.Equal(TestMaps.FullyPopulated.Duct, source.Map.Spaces[0].GetOwner(cell));
+    Assert.Equal(TestMaps.FullyPopulated.Create().Areas[0].Tags, source.Map.Areas[0].Tags);
     Assert.True(source.Map.Openings[0].Secret);
     Assert.DoesNotContain("copy only", source.Map.Strings);
   }

@@ -53,10 +53,10 @@ public sealed class LevelMapEditorConstructionTests
     }
 
     [Fact]
-    public void New_FullyPopulatedFixture_ConstructsAndIndexesPortals()
+    public void New_FullyPopulatedMap_ConstructsAndIndexesPortals()
     {
-      // Arrange: The fixture.
-      var map = MapFixture.CreateFullyPopulated();
+      // Arrange: The fully populated map.
+      var map = TestMaps.FullyPopulated.Create();
 
       // Act: Construct an editor.
       var editor = new LevelMapEditor(map, 42);
@@ -71,14 +71,17 @@ public sealed class LevelMapEditorConstructionTests
     [Fact]
     public void New_ChangesOnlyBounds()
     {
-      // Arrange: The fixture (its stored bounds are hand-set, not tight).
-      var map = MapFixture.CreateFullyPopulated();
+      // Arrange: The fully populated map with stale bounds on every live space and area.
+      var map = TestMaps.FullyPopulated.Create();
+      var stale = new LilBox(new LilPoint(7, 7, 7), new LilPoint(1, 1, 1));
+      foreach (var space in map.Spaces.Where(space => !space.Removed)) space.Bounds = stale;
+      foreach (var area in map.Areas.Where(area => !area.Removed)) area.Bounds = stale;
 
       // Act: Construct an editor.
       _ = new LevelMapEditor(map, 0);
 
       // Assert: Apart from the rewritten bounds, nothing changed.
-      var expected = MapFixture.CreateFullyPopulated();
+      var expected = TestMaps.FullyPopulated.Create();
       foreach (var m in new[] { expected, map })
       {
         m.Areas.ForEach(area => area.Bounds = null);
@@ -90,9 +93,8 @@ public sealed class LevelMapEditorConstructionTests
     [Fact]
     public void New_OnMapWithTightBounds_ChangesNothing()
     {
-      // Arrange: The fixture with its bounds repaired by a first editor.
-      var map = MapFixture.CreateFullyPopulated();
-      _ = new LevelMapEditor(map, 0);
+      // Arrange: The fully populated map (built through the editor, so its bounds are tight).
+      var map = TestMaps.FullyPopulated.Create();
       var before = WorldCopy.Copy(new LilWorld { Map = map })!.Map;
 
       // Act: Construct a second editor.

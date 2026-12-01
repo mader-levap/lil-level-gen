@@ -6,6 +6,8 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.HouseTree;
 
 namespace LostInLimbo.LevelGen.Tests.Api;
 
@@ -17,40 +19,8 @@ public sealed class LevelMapEditorAreaSpaceRemovalTests
 {
   #region Helpers
 
-  /// <summary>World seed of <see cref="NewEditor"/>.</summary>
-  private const long WorldSeed = 41;
-
-  /// <summary>
-  /// Area ids of <see cref="NewEditor"/>: House (root, space 1) with children Kitchen and Wing; Wing with
-  /// children Bedroom (space 1) and Attic (space 2); Yard (root, space 1).
-  /// </summary>
-  private const int House = 1, Kitchen = 2, Wing = 3, Bedroom = 4, Attic = 5, Yard = 6;
-
-  /// <summary>
-  /// Editor with two spaces and the tree above. Owned cells: Kitchen (0..1, 0..3, 0), Bedroom (2..3, 0..3, 0),
-  /// Attic (0..1, 0..1, 0) in space 2, Yard (4..5, 0..3, 0).
-  /// </summary>
-  private static LevelMapEditor NewEditor()
-  {
-    var editor = new LevelMapEditor(new LilMap(), WorldSeed);
-    editor.AddSpace();
-    editor.AddSpace();
-    var house = editor.AddArea(new LilAreaSpec { SpaceId = 1 });
-    var kitchen = editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = house });
-    var wing = editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = house });
-    var bedroom = editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = wing });
-    var attic = editor.AddArea(new LilAreaSpec { SpaceId = 2, ParentId = wing });
-    var yard = editor.AddArea(new LilAreaSpec { SpaceId = 1 });
-    editor.FillOwners(1, Box(0, 0, 0, 1, 3, 0), kitchen);
-    editor.FillOwners(1, Box(2, 0, 0, 3, 3, 0), bedroom);
-    editor.FillOwners(2, Box(0, 0, 0, 1, 1, 0), attic);
-    editor.FillOwners(1, Box(4, 0, 0, 5, 3, 0), yard);
-    return editor;
-  }
-
-  /// <summary>Box from min and max corner (both inclusive).</summary>
-  private static LilBox Box(int x0, int y0, int z0, int x1, int y1, int z1) =>
-    new(new LilPoint(x0, y0, z0), new LilPoint(x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1));
+  /// <summary>Editor over a fresh <see cref="TestMaps.HouseTree"/> map (layout: see there).</summary>
+  private static LevelMapEditor NewEditor() => TestMaps.HouseTree.CreateEditor();
 
   /// <summary>Asserts that an action throws <typeparamref name="TException"/> and leaves the map unchanged.</summary>
   private static void AssertRejected<TException>(LevelMapEditor editor, Action act) where TException : Exception

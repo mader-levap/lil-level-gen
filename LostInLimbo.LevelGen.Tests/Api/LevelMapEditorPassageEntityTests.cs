@@ -6,6 +6,8 @@ using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.HallCellar;
 
 namespace LostInLimbo.LevelGen.Tests.Api;
 
@@ -17,30 +19,8 @@ public sealed class LevelMapEditorPassageEntityTests
 {
   #region Helpers
 
-  /// <summary>Boundary type indices of <see cref="NewEditor"/>.</summary>
-  private const ushort Slab = 1, Brick = 2, Railing = 3;
-
-  /// <summary>Ids of the two root areas of <see cref="NewEditor"/>.</summary>
-  private const int Hall = 1, Cellar = 2;
-
-  /// <summary>
-  /// Editor over a map with space 1; boundary types slab (blocks movement and sight), brick (also
-  /// mountable) and railing (blocks movement only); root area Hall owning cells (0..3, 0..3, 0..1) and root
-  /// area Cellar owning (0..3, 0..3, −1).
-  /// </summary>
-  private static LevelMapEditor NewEditor()
-  {
-    var editor = new LevelMapEditor(new LilMap(), 3);
-    editor.AddSpace();
-    editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = 0.2f });
-    editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "brick", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable, Thickness = 0.2f });
-    editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "railing", Kind = EnBoundaryKind.Railing, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.1f });
-    editor.AddArea(new LilAreaSpec { SpaceId = 1 });
-    editor.AddArea(new LilAreaSpec { SpaceId = 1 });
-    editor.FillOwners(1, new LilBox(new LilPoint(0, 0, 0), new LilPoint(4, 4, 2)), Hall);
-    editor.FillOwners(1, new LilBox(new LilPoint(0, 0, -1), new LilPoint(4, 4, 1)), Cellar);
-    return editor;
-  }
+  /// <summary>Editor over a fresh <see cref="TestMaps.HallCellar"/> map (layout: see there).</summary>
+  private static LevelMapEditor NewEditor() => TestMaps.HallCellar.CreateEditor();
 
   /// <summary>A valid free-standing prop in the middle of cell (1, 1, 0).</summary>
   private static readonly LilEntitySpec Prop = new()

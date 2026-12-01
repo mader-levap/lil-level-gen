@@ -9,37 +9,15 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Map.Validator;
 
 /// <summary>
 /// Tests <see cref="MapValidator"/> and the shared <see cref="MapIntegrity"/> checks: one test per
-/// fundamental and reference check on hand-made broken maps, stage gating, the issue cap,
+/// fundamental and reference check, each breaking the valid fully populated map once, stage gating, the issue cap,
 /// cancellation and the editor's throwing entry point.
 /// </summary>
 public sealed class MapValidatorTests
 {
   #region Helpers
 
-  /// <summary>Face rect used by the sound map's portal.</summary>
-  private static readonly LilFaceRect PortalRect = new(EnDimension.X, 0, 0, 0, 1, 2);
-
-  /// <summary>
-  /// A small map that passes stages 1 and 2: one of every object, each referencing live objects, a
-  /// string, a boundary type and a finish.
-  /// </summary>
-  private static LilMap SoundMap()
-  {
-    var map = new LilMap();
-    map.Strings.Add("key"); // 1
-    map.BoundaryTypes.Add(new LilBoundaryType { Id = 1, Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.2f, Key = 1 });
-    map.Finishes.Add(new LilFinish { Id = 1, Key = 1 });
-    map.Spaces.Add(new LilSpace { Id = 1 });
-    map.Areas.Add(new LilMapArea { Id = 1, SpaceId = 1, ChildIds = [2], Tags = [1], State = EnAreaState.Expanded });
-    map.Areas.Add(new LilMapArea { Id = 2, ParentId = 1, Depth = 1, SpaceId = 1 });
-    map.Openings.Add(new LilOpening { Id = 1, SpaceId = 1 });
-    map.Features.Add(new LilFeature { Id = 1, SpaceId = 1 });
-    map.Passages.Add(new LilPassage { Id = 1, AreaA = 1, AreaB = 2, OpeningIds = [1], FeatureIds = [1], PortalIds = [1] });
-    map.Portals.Add(new LilPortal { Id = 1, From = new LilPortalEnd(1, PortalRect, EnFaceSide.A), To = new LilPortalEnd(1, PortalRect, EnFaceSide.B) });
-    map.Entities.Add(new LilEntity { Id = 1, SpaceId = 1, Key = 1 });
-    map.Pieces.Add(new LilPiece { AssetKey = 1, SpaceId = 1, Source = new LilPieceSource(EnPieceSource.Entity, null, null, 1) });
-    return map;
-  }
+  /// <summary>The valid map every test starts from: every object kind, tombstones included (see <see cref="TestMaps.FullyPopulated"/>).</summary>
+  private static LilMap ValidMap() => TestMaps.FullyPopulated.Create();
 
   /// <summary>Validates with the default options (cap 20).</summary>
   private static LilResult Validate(LilMap? map) => new MapValidator(map, CnfValidMapOpt.Default).Validate();
@@ -55,8 +33,8 @@ public sealed class MapValidatorTests
   }
 
   /// <summary>
-  /// Asserts there is no stage 1 or 2 issue (codes below the geometry range). Stage 3 may still report
-  /// what the sound map lacks (an opening without faces, a feature without cells).
+  /// Asserts there is no stage 1 or 2 issue (codes below the geometry range), for changes that are sound
+  /// references but break a stage 3 rule.
   /// </summary>
   private static void AssertNoIntegrityIssues(LilResult result) =>
     Assert.DoesNotContain(result.Issues, issue => issue.Code < EnIssueCode.MapStringZeroNotEmpty);
@@ -80,7 +58,7 @@ public sealed class MapValidatorTests
     public void Validate_NullTopLevelList_ReportsMapListNull()
     {
       // Arrange: A map without an entity list.
-      var map = SoundMap();
+      var map = ValidMap();
       map.Entities = null!;
 
       // Act: Validate it.
@@ -94,7 +72,7 @@ public sealed class MapValidatorTests
     public void Validate_NullNestedList_ReportsMapListNullOnItsObject()
     {
       // Arrange: An area without a tag list.
-      var map = SoundMap();
+      var map = ValidMap();
       map.Areas[1].Tags = null!;
 
       // Act: Validate it.
@@ -108,7 +86,7 @@ public sealed class MapValidatorTests
     public void Validate_NullObjectEntry_ReportsMapEntryNull()
     {
       // Arrange: A null second area.
-      var map = SoundMap();
+      var map = ValidMap();
       map.Areas[1] = null!;
 
       // Act: Validate it.
@@ -122,7 +100,7 @@ public sealed class MapValidatorTests
     public void Validate_NullString_ReportsMapEntryNull()
     {
       // Arrange: A null string.
-      var map = SoundMap();
+      var map = ValidMap();
       map.Strings[1] = null!;
 
       // Act: Validate it.
@@ -136,7 +114,7 @@ public sealed class MapValidatorTests
     public void Validate_NullLock_ReportsMapEntryNullOnItsOpening()
     {
       // Arrange: An opening with a null lock.
-      var map = SoundMap();
+      var map = ValidMap();
       map.Openings[0].Locks.Add(null!);
 
       // Act: Validate it.
@@ -150,7 +128,7 @@ public sealed class MapValidatorTests
     public void Validate_ObjectIdNotIndexPlusOne_ReportsMapIdNotDense()
     {
       // Arrange: The second area claims id 5.
-      var map = SoundMap();
+      var map = ValidMap();
       map.Areas[1].Id = 5;
 
       // Act: Validate it.
@@ -164,7 +142,7 @@ public sealed class MapValidatorTests
     public void Validate_TableIdNotIndex_ReportsMapIdNotDense()
     {
       // Arrange: The finish at index 1 claims id 0.
-      var map = SoundMap();
+      var map = ValidMap();
       map.Finishes[1].Id = 0;
 
       // Act: Validate it.
@@ -193,7 +171,7 @@ public sealed class MapValidatorTests
     public void Validate_ChunkKeyOutOfLimits_ReportsSpaceAndChunkBox()
     {
       // Arrange: An owner chunk just beyond the top key on X (only reachable through the internal grid).
-      var map = SoundMap();
+      var map = ValidMap();
       var key = new LilPoint(ChunkAddressing.MaxKeyXY + 1, 0, 0);
       map.Spaces[0].Owners.GetOrCreate(key);
 
@@ -209,7 +187,7 @@ public sealed class MapValidatorTests
     public void Validate_ChunkAtTopKey_IsNotAFundamentalIssue()
     {
       // Arrange: A face on the top plane allocates a chunk at the top key on Z.
-      var map = SoundMap();
+      var map = ValidMap();
       map.Spaces[0].WriteFace(new LilFaceRef(new LilPoint(0, 0, CoordinateLimits.MaxCoordinate), EnDimension.Z), new LilFace(1, 0, 0, 0));
 
       // Act: Validate it.
@@ -226,22 +204,22 @@ public sealed class MapValidatorTests
     [Fact]
     public void Validate_MissingRequiredSpace_ReportsMapReferenceMissing()
     {
-      // Arrange: An opening with no space.
-      var map = SoundMap();
-      map.Openings[0].SpaceId = 0;
+      // Arrange: An entity with no space.
+      var map = ValidMap();
+      map.Entities[0].SpaceId = 0;
 
       // Act: Validate it.
       var result = Validate(map);
 
-      // Assert: The opening is the subject; the field is named.
-      Assert.Contains("SpaceId", AssertSingleIssue(result, EnIssueCode.MapReferenceMissing, LilIssueSubject.Opening(1)).Message);
+      // Assert: The entity is the subject; the field is named.
+      Assert.Contains("SpaceId", AssertSingleIssue(result, EnIssueCode.MapReferenceMissing, LilIssueSubject.Entity(1)).Message);
     }
 
     [Fact]
     public void Validate_ReferenceBeyondList_ReportsMapReferenceMissing()
     {
-      // Arrange: An entity in space 7 of a one-space map.
-      var map = SoundMap();
+      // Arrange: An entity in space 7 of a three-space map.
+      var map = ValidMap();
       map.Entities[0].SpaceId = 7;
 
       // Act: Validate it.
@@ -254,60 +232,59 @@ public sealed class MapValidatorTests
     [Fact]
     public void Validate_ParentRemoved_ReportsMapReferenceRemoved()
     {
-      // Arrange: The parent of a live area is a tombstone.
-      var map = SoundMap();
-      map.Areas[0].Removed = true;
-      map.Passages[0].AreaA = 2; // keep the passage off the tombstone
-      map.Passages[0].AreaB = 2;
+      // Arrange: The hall's parent becomes the removed area.
+      var map = ValidMap();
+      map.Areas[TestMaps.FullyPopulated.Hall - 1].ParentId = TestMaps.FullyPopulated.RemovedArea;
 
       // Act: Validate it.
       var result = Validate(map);
 
       // Assert: The child and the removed parent are the subjects.
-      AssertSingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Area(2), LilIssueSubject.Area(1));
+      AssertSingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Area(TestMaps.FullyPopulated.Hall), LilIssueSubject.Area(TestMaps.FullyPopulated.RemovedArea));
     }
 
     [Fact]
     public void Validate_RemovedChildInChildIds_IsAllowed()
     {
-      // Arrange: The child is a tombstone that its parent still lists.
-      var map = SoundMap();
-      map.Areas[1].Removed = true;
-      map.Passages[0].AreaB = 1;
+      // Arrange: The valid map, whose root still lists its removed child.
+      var map = ValidMap();
+      Assert.Contains(TestMaps.FullyPopulated.RemovedArea, map.Areas[0].ChildIds);
 
       // Act: Validate it.
       var result = Validate(map);
 
-      // Assert: No reference issue.
-      AssertNoIntegrityIssues(result);
+      // Assert: No issue.
+      Assert.Empty(result.Issues);
     }
 
     [Fact]
     public void Validate_RemovedAreaWithMissingParent_ReportsMapReferenceMissing()
     {
-      // Arrange: A removed area whose parent does not exist.
-      var map = SoundMap();
-      map.Areas.Add(new LilMapArea { Id = 3, Removed = true, ParentId = 9, SpaceId = 1 });
+      // Arrange: The removed area's parent does not exist.
+      var map = ValidMap();
+      map.Areas[TestMaps.FullyPopulated.RemovedArea - 1].ParentId = 9;
 
       // Act: Validate it.
       var result = Validate(map);
 
       // Assert: A tombstone's parent is still checked.
-      AssertSingleIssue(result, EnIssueCode.MapReferenceMissing, LilIssueSubject.Area(3));
+      AssertSingleIssue(result, EnIssueCode.MapReferenceMissing, LilIssueSubject.Area(TestMaps.FullyPopulated.RemovedArea));
     }
 
     [Fact]
     public void Validate_RemovedObjectWithBadReferences_IsNotChecked()
     {
-      // Arrange: A removed opening in a missing space, on a missing passage.
-      var map = SoundMap();
-      map.Openings.Add(new LilOpening { Id = 2, Removed = true, SpaceId = 9, PassageId = 9 });
+      // Arrange: The removed opening moved to a missing space, on a missing passage.
+      var map = ValidMap();
+      var removed = map.Openings.Single(opening => opening.Removed);
+      removed.SpaceId = 9;
+      removed.PassageId = 9;
 
       // Act: Validate it.
       var result = Validate(map);
 
       // Assert: References held by tombstones are not checked.
-      AssertNoIntegrityIssues(result);
+      Assert.Empty(result.Issues);
     }
 
     [Theory]
@@ -317,7 +294,7 @@ public sealed class MapValidatorTests
     public void Validate_PassageListNamesMissingObject_ReportsMapReferenceMissing(string list)
     {
       // Arrange: A passage list naming id 4, which does not exist.
-      var map = SoundMap();
+      var map = ValidMap();
       var passage = map.Passages[0];
       (list switch { "OpeningIds" => passage.OpeningIds, "FeatureIds" => passage.FeatureIds, _ => passage.PortalIds }).Add(4);
 
@@ -331,25 +308,23 @@ public sealed class MapValidatorTests
     [Fact]
     public void Validate_PassageAreaRemoved_ReportsMapReferenceRemoved()
     {
-      // Arrange: A second space-1 area, removed, named by the passage.
-      var map = SoundMap();
-      map.Areas.Add(new LilMapArea { Id = 3, Removed = true, SpaceId = 1 });
-      map.Passages[0].AreaB = 3;
+      // Arrange: The passage names the removed area.
+      var map = ValidMap();
+      map.Passages[0].AreaB = TestMaps.FullyPopulated.RemovedArea;
 
       // Act: Validate it.
       var result = Validate(map);
 
       // Assert: The passage and the removed area are the subjects.
-      AssertSingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Passage(1), LilIssueSubject.Area(3));
+      AssertSingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Passage(1), LilIssueSubject.Area(TestMaps.FullyPopulated.RemovedArea));
     }
 
     [Fact]
     public void Validate_PortalEndInRemovedSpace_ReportsMapReferenceRemoved()
     {
       // Arrange: The portal's To end lies in a removed space.
-      var map = SoundMap();
-      map.Spaces.Add(new LilSpace { Id = 2, Removed = true });
-      map.Portals[0].To = new LilPortalEnd(2, PortalRect, EnFaceSide.B);
+      var map = ValidMap();
+      map.Portals[0].To = map.Portals[0].To with { SpaceId = TestMaps.FullyPopulated.RemovedSpace };
 
       // Act: Validate it.
       var result = Validate(map);
@@ -361,22 +336,23 @@ public sealed class MapValidatorTests
     [Fact]
     public void Validate_PieceSourceRemoved_ReportsMapReferenceRemoved()
     {
-      // Arrange: The entity the piece comes from is a tombstone.
-      var map = SoundMap();
-      map.Entities[0].Removed = true;
+      // Arrange: The opening piece comes from the removed window.
+      var map = ValidMap();
+      var removed = map.Openings.Single(opening => opening.Removed).Id;
+      map.Pieces[2].Source = new LilPieceSource(EnPieceSource.Opening, null, null, removed);
 
       // Act: Validate it.
       var result = Validate(map);
 
-      // Assert: The piece (by index) and the entity are the subjects.
-      AssertSingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Piece(0), LilIssueSubject.Entity(1));
+      // Assert: The piece (by index) and the opening are the subjects.
+      AssertSingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Piece(2), LilIssueSubject.Opening(removed));
     }
 
     [Fact]
     public void Validate_PieceSourceWithoutObject_IsNotChecked()
     {
       // Arrange: A cells-sourced piece with a stray id (whether the source matches its kind is a structural check).
-      var map = SoundMap();
+      var map = ValidMap();
       map.Pieces[0].Source = new LilPieceSource(EnPieceSource.Cells, LilBox.FromCell(default), null, 9);
 
       // Act: Validate it.
@@ -390,8 +366,8 @@ public sealed class MapValidatorTests
     public void Validate_AreaTagOutOfRange_ReportsMapStringIdOutOfRange()
     {
       // Arrange: A tag beyond the string table.
-      var map = SoundMap();
-      map.Areas[0].Tags.Add(2);
+      var map = ValidMap();
+      map.Areas[0].Tags.Add(map.Strings.Count);
 
       // Act: Validate it.
       var result = Validate(map);
@@ -404,7 +380,7 @@ public sealed class MapValidatorTests
     public void Validate_TableKeyOutOfRange_ReportsMapStringIdOutOfRange()
     {
       // Arrange: A negative boundary type key.
-      var map = SoundMap();
+      var map = ValidMap();
       map.BoundaryTypes[1].Key = -1;
 
       // Act: Validate it.
@@ -418,7 +394,7 @@ public sealed class MapValidatorTests
     public void Validate_CellMaterialOutOfRange_ReportsMapTableIndexOutOfRange()
     {
       // Arrange: A solid cell with finish 2 in a two-entry table.
-      var map = SoundMap();
+      var map = ValidMap();
       var cell = new LilPoint(-1, -1, -1);
       map.Spaces[0].WriteCell(cell, LilCell.Solid(2));
 
@@ -432,10 +408,10 @@ public sealed class MapValidatorTests
     [Fact]
     public void Validate_FaceIndicesOutOfRange_ReportsEachOnTheFace()
     {
-      // Arrange: A face with a bad boundary type and a bad finish B.
-      var map = SoundMap();
+      // Arrange: A face with a bad boundary type (three-entry table) and a bad finish B.
+      var map = ValidMap();
       var face = new LilFaceRef(new LilPoint(3, -4, 2), EnDimension.Y);
-      map.Spaces[0].WriteFace(face, new LilFace(2, 0, 5, 0));
+      map.Spaces[0].WriteFace(face, new LilFace(3, 0, 5, 0));
 
       // Act: Validate it.
       var result = Validate(map);
@@ -452,10 +428,10 @@ public sealed class MapValidatorTests
     [Fact]
     public void Validate_CellFeatureMissing_ReportsMapGridReferenceMissing()
     {
-      // Arrange: A cell of feature 3, which does not exist.
-      var map = SoundMap();
+      // Arrange: A cell of feature 9, which does not exist.
+      var map = ValidMap();
       var cell = new LilPoint(0, 0, 0);
-      map.Spaces[0].WriteCell(cell, LilCell.OfFeature(3));
+      map.Spaces[0].WriteCell(cell, LilCell.OfFeature(9));
 
       // Act: Validate it.
       var result = Validate(map);
@@ -467,43 +443,40 @@ public sealed class MapValidatorTests
     [Fact]
     public void Validate_FaceOpeningRemoved_ReportsMapGridReferenceRemoved()
     {
-      // Arrange: A face cut by a removed opening.
-      var map = SoundMap();
-      map.Openings.Add(new LilOpening { Id = 2, Removed = true, SpaceId = 1 });
+      // Arrange: A face cut by the removed opening.
+      var map = ValidMap();
+      var removed = map.Openings.Single(opening => opening.Removed).Id;
       var face = new LilFaceRef(new LilPoint(0, 0, 0), EnDimension.X);
-      map.Spaces[0].WriteFace(face, new LilFace(1, 0, 0, 2));
+      map.Spaces[0].WriteFace(face, new LilFace(1, 0, 0, removed));
 
       // Act: Validate it.
       var result = Validate(map);
 
       // Assert: The face and the opening are the subjects.
-      AssertSingleIssue(result, EnIssueCode.MapGridReferenceRemoved, LilIssueSubject.Face(1, face), LilIssueSubject.Opening(2));
+      AssertSingleIssue(result, EnIssueCode.MapGridReferenceRemoved, LilIssueSubject.Face(1, face), LilIssueSubject.Opening(removed));
     }
 
     [Fact]
     public void Validate_OwnerRemoved_ReportsMapGridReferenceRemoved()
     {
-      // Arrange: A cell owned by a removed area.
-      var map = SoundMap();
-      map.Areas.Add(new LilMapArea { Id = 3, Removed = true, SpaceId = 1 });
+      // Arrange: A cell owned by the removed area.
+      var map = ValidMap();
       var cell = new LilPoint(20, -20, 5);
-      map.Spaces[0].WriteOwner(cell, 3);
+      map.Spaces[0].WriteOwner(cell, TestMaps.FullyPopulated.RemovedArea);
 
       // Act: Validate it.
       var result = Validate(map);
 
       // Assert: The cell and the area are the subjects.
-      AssertSingleIssue(result, EnIssueCode.MapGridReferenceRemoved, LilIssueSubject.Cell(1, cell), LilIssueSubject.Area(3));
+      AssertSingleIssue(result, EnIssueCode.MapGridReferenceRemoved, LilIssueSubject.Cell(1, cell), LilIssueSubject.Area(TestMaps.FullyPopulated.RemovedArea));
     }
 
     [Fact]
     public void Validate_BadOwnerInRemovedSpace_IsReported()
     {
-      // Arrange: A removed space whose grid still names a missing area.
-      var map = SoundMap();
-      var removed = new LilSpace { Id = 2, Removed = true };
-      removed.WriteOwner(new LilPoint(1, 1, 1), 9);
-      map.Spaces.Add(removed);
+      // Arrange: The removed space's grid names a missing area.
+      var map = ValidMap();
+      map.Spaces[TestMaps.FullyPopulated.RemovedSpace - 1].WriteOwner(new LilPoint(1, 1, 1), 9);
 
       // Act: Validate it.
       var result = Validate(map);
@@ -517,21 +490,20 @@ public sealed class MapValidatorTests
   public sealed class GatingTests
   {
     [Fact]
-    public void Validate_SoundMapEmptyMapAndFixture_ReportNoStage1Or2Issues()
+    public void Validate_EmptyAndValidMaps_ReportNoIssues()
     {
-      // Act: Validate three maps that pass stages 1 and 2.
-      LilResult[] results = [Validate(SoundMap()), Validate(new LilMap()), Validate(MapFixture.CreateFullyPopulated())];
+      // Act: Validate a new map and the valid map.
+      LilResult[] results = [Validate(new LilMap()), Validate(ValidMap())];
 
-      // Assert: No fundamental or reference issue; the empty map has none at all.
-      Assert.All(results, AssertNoIntegrityIssues);
-      Assert.Empty(results[1].Issues);
+      // Assert: No issue at all.
+      Assert.All(results, result => Assert.Empty(result.Issues));
     }
 
     [Fact]
     public void Validate_FundamentalError_SkipsReferenceStage()
     {
       // Arrange: A non-dense id and a bad reference.
-      var map = SoundMap();
+      var map = ValidMap();
       map.Features[0].Id = 7;
       map.Entities[0].SpaceId = 9;
 
@@ -546,7 +518,7 @@ public sealed class MapValidatorTests
     public void Validate_WithCap_KeepsCapIssuesPlusOneSummary()
     {
       // Arrange: Five cells owned by a missing area, cap 2.
-      var map = SoundMap();
+      var map = ValidMap();
       for (var x = 0; x < 5; x++) map.Spaces[0].WriteOwner(new LilPoint(x, 0, 0), 9);
       var options = CnfValidMapOpt.Default with { MaxIssuesPerCode = 2 };
 
@@ -565,7 +537,7 @@ public sealed class MapValidatorTests
     public void Validate_RepeatedRuns_GiveIdenticalResults()
     {
       // Arrange: A map with issues in several codes.
-      var map = SoundMap();
+      var map = ValidMap();
       map.Entities[0].SpaceId = 9;
       map.Areas[0].Tags.Add(99);
       map.Spaces[0].WriteOwner(new LilPoint(-3, 2, 1), 9);
@@ -591,7 +563,7 @@ public sealed class MapValidatorTests
       source.Cancel();
 
       // Act/Assert: Cancelled before any check.
-      Assert.ThrowsAny<OperationCanceledException>(() => new MapValidator(SoundMap(), CnfValidMapOpt.Default).Validate(source.Token));
+      Assert.ThrowsAny<OperationCanceledException>(() => new MapValidator(ValidMap(), CnfValidMapOpt.Default).Validate(source.Token));
     }
 
     [Fact]
@@ -600,7 +572,7 @@ public sealed class MapValidatorTests
       // Arrange: A hook that records stages and cancels after the first.
       using var source = new CancellationTokenSource();
       var stages = new List<int>();
-      var validator = new MapValidator(SoundMap(), CnfValidMapOpt.Default)
+      var validator = new MapValidator(ValidMap(), CnfValidMapOpt.Default)
       {
         AfterStageHook = stage =>
         {
@@ -618,7 +590,7 @@ public sealed class MapValidatorTests
     public void Validate_WithLiveToken_GivesSameResultAsNone()
     {
       // Arrange: A broken map and a live token.
-      var map = SoundMap();
+      var map = ValidMap();
       map.Spaces[0].WriteOwner(new LilPoint(0, 0, 0), 9);
       using var source = new CancellationTokenSource();
       var stages = new List<int>();
@@ -638,18 +610,17 @@ public sealed class MapValidatorTests
   public sealed class ThrowIfBrokenTests
   {
     [Fact]
-    public void ThrowIfBroken_SoundMap_DoesNotThrow()
+    public void ThrowIfBroken_ValidMap_DoesNotThrow()
     {
-      // Act/Assert: The sound map and the fixture pass.
-      MapIntegrity.ThrowIfBroken(SoundMap(), "map");
-      MapIntegrity.ThrowIfBroken(MapFixture.CreateFullyPopulated(), "map");
+      // Act/Assert: The valid map passes.
+      MapIntegrity.ThrowIfBroken(ValidMap(), "map");
     }
 
     [Fact]
     public void ThrowIfBroken_BadReference_ThrowsWithFirstIssue()
     {
       // Arrange: Two bad owners; the first in scan order is reported.
-      var map = SoundMap();
+      var map = ValidMap();
       map.Spaces[0].WriteOwner(new LilPoint(1, 0, 0), 9);
       map.Spaces[0].WriteOwner(new LilPoint(0, 0, 0), 8);
 
@@ -666,7 +637,7 @@ public sealed class MapValidatorTests
     public void ThrowIfBroken_FundamentalError_ReportsItInsteadOfReferences()
     {
       // Arrange: A bad reference and a null list.
-      var map = SoundMap();
+      var map = ValidMap();
       map.Entities[0].SpaceId = 9;
       map.Pieces = null!;
 

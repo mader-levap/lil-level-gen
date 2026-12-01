@@ -165,7 +165,7 @@ public sealed class MapSerializationTests
     public void Read_OfWrittenFixture_EqualsSource()
     {
       // Arrange: The fully populated map.
-      var map = MapFixture.CreateFullyPopulated();
+      var map = TestMaps.FullyPopulated.Create();
 
       // Act: Save and load it.
       var loaded = Load(Save(map)).Map;
@@ -190,29 +190,8 @@ public sealed class MapSerializationTests
     [Fact]
     public void HandMadeRoom_ValidatesAndRoundTripsIdentically()
     {
-      // Arrange: One 4×3×3 room built through the editor: floor, ceiling and four plastered walls, a doorway
-      // in the east wall, a window in the south wall, a POI chest, a free-standing chair and a torch on the
-      // east wall.
-      var editor = new LevelMapEditor(new LilMap(), 7);
-      var space = editor.AddSpace();
-      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable, Thickness = 0.2f });
-      var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = 0.25f });
-      var plaster = editor.AddFinish("plaster");
-      var room = editor.AddArea(new LilAreaSpec { SpaceId = space, Theme = "home", Tags = ["room"], GraphNodeIds = [new Guid("00000000-0000-0000-0000-00000000000a")] });
-      editor.FillOwners(space, new LilBox(new LilPoint(0, 0, 0), new LilPoint(4, 3, 3)), room);
-      editor.FillFaces(space, new LilFaceRect(EnDimension.Z, 0, 0, 0, 4, 3), new LilFace(slab, 0, plaster, 0));
-      editor.FillFaces(space, new LilFaceRect(EnDimension.Z, 3, 0, 0, 4, 3), new LilFace(slab, plaster, 0, 0));
-      editor.FillFaces(space, new LilFaceRect(EnDimension.X, 0, 0, 0, 3, 3), new LilFace(wall, 0, plaster, 0));
-      editor.FillFaces(space, new LilFaceRect(EnDimension.X, 4, 0, 0, 3, 3), new LilFace(wall, plaster, 0, 0));
-      editor.FillFaces(space, new LilFaceRect(EnDimension.Y, 0, 0, 0, 4, 3), new LilFace(wall, 0, plaster, 0));
-      editor.FillFaces(space, new LilFaceRect(EnDimension.Y, 3, 0, 0, 4, 3), new LilFace(wall, plaster, 0, 0));
-      editor.AddOpening(new LilOpeningSpec { SpaceId = space, Rect = new LilFaceRect(EnDimension.X, 4, 1, 0, 1, 2), Kind = EnOpeningKind.Doorway });
-      editor.AddOpening(new LilOpeningSpec { SpaceId = space, Rect = new LilFaceRect(EnDimension.Y, 0, 1, 1, 2, 1), Kind = EnOpeningKind.Window, Inset = new LilInset(0.1f, 0.1f, 0.2f, 0.1f) });
-      editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Poi, Key = "poi.chest", SpaceId = space, Anchor = new LilPoint(0, 0, 0), Position = new Vector3(0.5f, 0.5f, 0f), PoiId = new Guid("00000000-0000-0000-0000-0000000000b1") });
-      editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Key = "prop.chair", SpaceId = space, Anchor = new LilPoint(2, 1, 0), Position = new Vector3(2.5f, 1.5f, 0f), Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2) });
-      editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Key = "prop.torch", SpaceId = space, Anchor = new LilPoint(3, 2, 1), Mount = EnMount.XPlus, Position = new Vector3(4f, 2.5f, 1.5f) });
-      editor.FinalizeArea(room);
-      var world = new LilWorld { Map = editor.Map };
+      // Arrange: The hand-made one-room map (doorway, window, three entities), built through the editor.
+      var world = new LilWorld { Map = TestMaps.OneRoom.Create() };
 
       // Act: Validate, save, load, save again.
       var validation = LevelMapValidation.Validate(world, CnfValidMapOpt.DefEnabled);
@@ -231,7 +210,7 @@ public sealed class MapSerializationTests
     public void Write_OfLoadedMap_ReproducesIdenticalBytes()
     {
       // Arrange: Bytes of the fixture.
-      var data = Save(MapFixture.CreateFullyPopulated());
+      var data = Save(TestMaps.FullyPopulated.Create());
 
       // Act: Load and save again.
       var again = Save(Load(data));
@@ -342,7 +321,7 @@ public sealed class MapSerializationTests
     public void Read_OfTruncatedFixture_ThrowsOnlyInvalidDataException()
     {
       // Arrange: Bytes of the fixture and where its grid region starts.
-      var map = MapFixture.CreateFullyPopulated();
+      var map = TestMaps.FullyPopulated.Create();
       var data = Save(map);
       var gridStart = GridStart(data, map);
 
@@ -361,7 +340,7 @@ public sealed class MapSerializationTests
     public void Read_OfCorruptedFixture_LoadsOrThrowsInvalidDataException_AndEditorConstructsOrThrowsArgumentException()
     {
       // Arrange: Bytes of the fixture; half of the flips aim at the structure before the grids.
-      var map = MapFixture.CreateFullyPopulated();
+      var map = TestMaps.FullyPopulated.Create();
       var data = Save(map);
       var gridStart = GridStart(data, map);
       var random = new SeededRandom(20261201);

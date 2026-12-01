@@ -1,17 +1,87 @@
 using System.Collections;
 using System.Reflection;
+using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Data.Config.Map.Validator;
+using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Status;
 
 namespace LostInLimbo.LevelGen.Tests.Helpers;
 
 /// <summary>
-/// Guards <see cref="MapFixture"/>: every property of every type reachable from <see cref="LilMap"/>
-/// (and the grid contents: cells, faces, owners) must be non-default somewhere in the fixture, and
-/// every nullable property must be both null and set somewhere. A new field fails this test until the
-/// fixture sets it, so serialization and copy tests cover it automatically.
+/// Guards <see cref="TestMaps"/>, the hand-made maps the tests start from.
 /// </summary>
-public sealed class MapFixtureTests
+/// <remarks>
+/// <para>
+/// <b>Every map in <see cref="TestMaps"/> must be valid</b>: validation succeeds with exactly the warnings its
+/// registry entry lists. When later work adds a validation check that one of these maps fails, fix the map
+/// (and the tests that rely on its layout); never weaken the check, drop the map or list the new issue as
+/// expected. A warning may be listed only with the reason it is expected, next to its entry.
+/// </para>
+/// <para>
+/// The fully populated map is also guarded field by field: every property of every type reachable from
+/// <see cref="LilMap"/> (and the grid contents: cells, faces, owners) must be non-default somewhere in it, and
+/// every nullable property must be both null and set somewhere. A new field fails this test until that map
+/// sets it, so serialization and copy tests cover it automatically.
+/// </para>
+/// </remarks>
+public sealed class TestMapsTests
 {
+  /// <summary>Names of every registered map, for theories.</summary>
+  public static TheoryData<string> Maps
+  {
+    get
+    {
+      var data = new TheoryData<string>();
+      foreach (var entry in TestMaps.All) data.Add(entry.Name);
+      return data;
+    }
+  }
+
+  /// <summary>The registry entry of a map.</summary>
+  private static TestMaps.Entry Find(string name) => TestMaps.All.Single(entry => entry.Name == name);
+
+  [Theory]
+  [MemberData(nameof(Maps))]
+  public void Map_IsValid_WithExactlyTheExpectedWarnings(string name)
+  {
+    var entry = Find(name);
+
+    // Act: Validate the map with every issue reported.
+    var result = LevelMapValidation.Validate(new LilWorld { Map = entry.Create() }, CnfValidMapOpt.DefEnabled with { MaxIssuesPerCode = 0 });
+
+    // Assert: No error, and exactly the expected warnings.
+    var listing = string.Join("; ", result.Issues.Select(issue => $"{issue.Severity} {issue.Code}: {issue.Message}"));
+    Assert.True(result.Success, $"{entry.Name} is invalid; fix the map: {listing}");
+    Assert.True(entry.ExpectedWarnings.SequenceEqual(result.Issues.Select(issue => issue.Code)), $"{entry.Name} has unexpected issues: {listing}");
+    Assert.All(result.Issues, issue => Assert.Equal(EnIssueSeverity.Warning, issue.Severity));
+  }
+
+  [Theory]
+  [MemberData(nameof(Maps))]
+  public void Create_ReturnsFreshEqualInstances(string name)
+  {
+    var entry = Find(name);
+
+    // Arrange: Two instances.
+    var first = entry.Create();
+    var second = entry.Create();
+
+    // Act: Change the first.
+    first.Strings.Add("changed");
+
+    // Assert: The second is untouched and equals a third instance.
+    Assert.DoesNotContain("changed", second.Strings);
+    DeepAssert.Equal(entry.Create(), second);
+  }
+
+  [Fact]
+  public void Registry_NamesAreUnique()
+  {
+    // Assert: One entry per map.
+    Assert.Equal(TestMaps.All.Count, TestMaps.All.Select(entry => entry.Name).Distinct().Count());
+  }
+
   /// <summary>Properties that cannot be non-default yet, with the reason.</summary>
   private static readonly Dictionary<string, string> Exempt = new()
   {
@@ -23,7 +93,7 @@ public sealed class MapFixtureTests
   private const string OwnerKey = "LilOwnerChunk.Owner";
 
   [Fact]
-  public void Fixture_SetsEveryFieldAndBothStatesOfEveryNullable()
+  public void FullyPopulated_SetsEveryFieldAndBothStatesOfEveryNullable()
   {
     // Arrange: Every property reachable from LilMap, by type, plus the grid contents.
     var properties = new SortedDictionary<string, PropertyInfo?>(StringComparer.Ordinal);
@@ -32,9 +102,9 @@ public sealed class MapFixtureTests
     CollectProperties(typeof(LilFace), properties, []);
     properties[OwnerKey] = null;
 
-    // Act: Walk the fixture and record what was observed.
+    // Act: Walk the map and record what was observed.
     var observed = new Observations();
-    observed.Walk(MapFixture.CreateFullyPopulated());
+    observed.Walk(TestMaps.FullyPopulated.Create());
 
     // Assert: Nothing left at its default, and every nullable seen both null and set.
     var problems = new List<string>();
@@ -48,14 +118,14 @@ public sealed class MapFixtureTests
         if (!observed.SeenSet.Contains(key)) problems.Add($"{key} is never set");
       }
     }
-    Assert.True(problems.Count == 0, "Extend MapFixture: " + string.Join("; ", problems));
+    Assert.True(problems.Count == 0, "Extend TestMaps.FullyPopulated: " + string.Join("; ", problems));
   }
 
   [Fact]
-  public void Fixture_HasRemovedObjectOfEveryKindAndSeveralChunks()
+  public void FullyPopulated_HasRemovedObjectOfEveryKindAndSeveralChunks()
   {
-    // Arrange: The fixture.
-    var map = MapFixture.CreateFullyPopulated();
+    // Arrange: The fully populated map.
+    var map = TestMaps.FullyPopulated.Create();
 
     // Assert: Every object list holds a tombstone, and the main space spans several chunks.
     Assert.Contains(map.Spaces, item => item.Removed);

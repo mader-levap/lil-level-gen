@@ -1,0 +1,184 @@
+using System.Numerics;
+using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Data.Edit.Map;
+using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+
+namespace LostInLimbo.LevelGen.Tests.Helpers;
+
+/// <summary>The fully populated map of the serialization, copy and comparison tests.</summary>
+internal static partial class TestMaps
+{
+  /// <summary>
+  /// A valid map in which every field of every map type is non-default at least once, every nullable field
+  /// is both set and unset, every object list holds a removed object, coordinates go negative, and the grids
+  /// of space 1 span several chunks. <c>TestMapsTests</c> guards it: a new field fails that test until it is
+  /// set here too.
+  /// </summary>
+  /// <remarks>
+  /// <para>
+  /// Space 1 (a flat): root Flat (1, theme "home", subtheme "flat", builder "simple", tag "storey", expanded)
+  /// with children Kitchen (2, zone "kitchen", priority 2, finalized) owning (−18..−1, −2..1, 0..1), Hall (3,
+  /// planned) owning (0..3, −2..1, 0..1), Duct (4, reserved) owning the rock below both, (−18..3, −2..1, −3..−1),
+  /// a removed child (5), and Annex (6) in space 3 owning (100..101, 100..101, 10).
+  /// </para>
+  /// <para>
+  /// Geometry: solid rock (material 1) under the flat, capped by a plastered slab on plane Z = 0; a wall on
+  /// plane X = 0 between kitchen and hall with a secret, locked, one-way doorway (<see cref="DoorRect"/>)
+  /// realizing Door passage 1 (Kitchen → Hall); the kitchen's south wall (plane Y = −2) with an inset window
+  /// and its north wall (plane Y = 2) holding a ladder (mount YPlus); stairs in the hall linked to the planned
+  /// Stairs passage 2; a one-face portal from the hall's east edge to the annex (quarter turn) realizing Portal
+  /// passage 3. Entities: a floor-mounted, rotated POI chest in the kitchen and a prop. Pieces from cells,
+  /// faces and an opening.
+  /// </para>
+  /// <para>
+  /// Tombstones come from the editor's removal helpers. Space 2 is removed. The removed portal is given a
+  /// one-way direction after removal, since removed objects are not validated.
+  /// </para>
+  /// </remarks>
+  public static class FullyPopulated
+  {
+    /// <summary>World seed of the editor.</summary>
+    public const long WorldSeed = 123;
+
+    /// <summary>Graph nodes realized by Kitchen, Hall and Annex.</summary>
+    public static readonly Guid KitchenNode = new("00000000-0000-0000-0000-00000000a001"),
+      HallNode = new("00000000-0000-0000-0000-00000000a002"),
+      AnnexNode = new("00000000-0000-0000-0000-00000000a003");
+
+    /// <summary>Graph edge realized by the door passage.</summary>
+    public static readonly Guid EdgeId = new("00000000-0000-0000-0000-00000000e001");
+
+    /// <summary>Graph POI realized by the chest and required by the doorway's lock.</summary>
+    public static readonly Guid PoiId = new("00000000-0000-0000-0000-00000000c001");
+
+    /// <summary>Area ids.</summary>
+    public const int Flat = 1, Kitchen = 2, Hall = 3, Duct = 4, RemovedArea = 5, Annex = 6;
+
+    /// <summary>Space ids (space 2 is removed).</summary>
+    public const int MainSpace = 1, RemovedSpace = 2, AnnexSpace = 3;
+
+    /// <summary>The doorway between kitchen and hall (plane X = 0, y −1, z 0..1).</summary>
+    public static readonly LilFaceRect DoorRect = new(EnDimension.X, 0, -1, 0, 1, 2);
+
+    /// <summary>The window in the kitchen's south wall (plane Y = −2, x −12..−11, z 1).</summary>
+    public static readonly LilFaceRect WindowRect = new(EnDimension.Y, -2, -12, 1, 2, 1);
+
+    /// <summary>Create the map.</summary>
+    public static LilMap Create() => CreateEditor().Map;
+
+    /// <summary>Create an editor over a fresh map.</summary>
+    public static LevelMapEditor CreateEditor()
+    {
+      var editor = new LevelMapEditor(new LilMap(), WorldSeed);
+      AddSpacesAndAreas(editor);
+      AddGeometry(editor);
+      AddObjects(editor);
+      AddTombstones(editor);
+      AddPieces(editor);
+      return editor;
+    }
+
+    /// <summary>Spaces 1–3 (2 removed later), the area tree and its ownership.</summary>
+    private static void AddSpacesAndAreas(LevelMapEditor editor)
+    {
+      editor.AddSpace();
+      editor.AddSpace();
+      editor.AddSpace();
+      editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, Theme = "home", Subtheme = "flat", Builder = "simple", Tags = ["storey"], GraphNodeIds = [KitchenNode, HallNode, AnnexNode] });
+      editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, Priority = 2, Zone = "kitchen", GraphNodeIds = [KitchenNode] });
+      editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, GraphNodeIds = [HallNode] });
+      editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, Role = EnAreaRole.Reserved });
+      editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat });
+      editor.AddArea(new LilAreaSpec { SpaceId = AnnexSpace, ParentId = Flat, GraphNodeIds = [AnnexNode] });
+      editor.FillOwners(MainSpace, Box(-18, -2, 0, -1, 1, 1), Kitchen);
+      editor.FillOwners(MainSpace, Box(0, -2, 0, 3, 1, 1), Hall);
+      editor.FillOwners(MainSpace, Box(-18, -2, -3, 3, 1, -1), Duct);
+      editor.FillOwners(AnnexSpace, Box(100, 100, 10, 101, 101, 10), Annex);
+    }
+
+    /// <summary>Rock, slab and walls of space 1.</summary>
+    private static void AddGeometry(LevelMapEditor editor)
+    {
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall.interior", Kind = EnBoundaryKind.Wall, Flags = SolidMountable, Thickness = 0.2f });
+      var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab.concrete", Kind = EnBoundaryKind.Slab, Flags = Solid, Thickness = 0.3f });
+      var plaster = editor.AddFinish("plaster.white");
+      editor.FillCells(MainSpace, Box(-18, -2, -3, 3, 1, -1), LilCell.Solid(1));
+      editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.Z, 0, -18, -2, 22, 4), new LilFace(slab, 0, plaster, 0));
+      editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.X, 0, -2, 0, 4, 2), new LilFace(wall, plaster, plaster, 0));
+      editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.Y, -2, -18, 0, 18, 2), new LilFace(wall, 0, plaster, 0));
+      editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.Y, 2, -18, 0, 18, 2), new LilFace(wall, plaster, 0, 0));
+    }
+
+    /// <summary>Passages, openings, features, the portal and entities, all live.</summary>
+    private static void AddObjects(LevelMapEditor editor)
+    {
+      var door = editor.AddPassage(new LilPassageSpec
+      {
+        AreaA = Kitchen, AreaB = Hall, Region = DoorRect, Kind = EnPassageKind.Door, Direction = EnPassageDirection.OneWay,
+        Required = true, Secret = true, GraphEdgeId = EdgeId,
+      });
+      editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = MainSpace, Rect = DoorRect, Kind = EnOpeningKind.Doorway, PassageId = door, Secret = true, PassableFrom = EnOpeningPass.FromSideA,
+        Locks = [new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = PoiId }],
+      });
+      editor.MarkPassageRealized(door);
+      editor.AddOpening(new LilOpeningSpec { SpaceId = MainSpace, Rect = WindowRect, Kind = EnOpeningKind.Window, Inset = new LilInset(0.1f, 0.05f, 0.2f, 0.1f) });
+
+      var stairs = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Kitchen, Kind = EnPassageKind.Stairs });
+      editor.AddFeature(new LilFeatureSpec { SpaceId = MainSpace, Kind = EnFeatureKind.Stairs, Box = Box(1, 0, 0, 2, 0, 1), Direction = EnDir.E, PassageId = stairs });
+      editor.AddFeature(new LilFeatureSpec { SpaceId = MainSpace, Kind = EnFeatureKind.Ladder, Box = Box(-10, 1, 0, -10, 1, 1), Mount = EnMount.YPlus });
+
+      var portalPassage = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Annex, Kind = EnPassageKind.Portal });
+      editor.AddPortal(new LilPortalSpec
+      {
+        From = new LilPortalEnd(MainSpace, new LilFaceRect(EnDimension.X, 4, -1, 0, 1, 2), EnFaceSide.A),
+        To = new LilPortalEnd(AnnexSpace, new LilFaceRect(EnDimension.Y, 100, 100, 10, 2, 1), EnFaceSide.B),
+        Turn = EnQuarterTurn.R90,
+        PassageId = portalPassage,
+      });
+      editor.MarkPassageRealized(portalPassage);
+
+      editor.AddEntity(new LilEntitySpec
+      {
+        Kind = EnEntityKind.Poi, Key = "poi.chest", SpaceId = MainSpace, Anchor = new LilPoint(-5, -1, 0), Mount = EnMount.Floor,
+        Position = new Vector3(-4.5f, -0.5f, 0f), Rotation = new Quaternion(0f, 0f, 0.70710677f, 0.70710677f), PoiId = PoiId,
+      });
+      editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Key = "prop.bed", SpaceId = MainSpace, Anchor = new LilPoint(-3, 0, 0), Position = new Vector3(-2.5f, 0.5f, 0.5f) });
+    }
+
+    /// <summary>One removed object of every kind, made by the removal helpers.</summary>
+    private static void AddTombstones(LevelMapEditor editor)
+    {
+      editor.RemoveSpace(RemovedSpace);
+      editor.RemoveArea(RemovedArea);
+      editor.RemoveOpening(editor.AddOpening(new LilOpeningSpec { SpaceId = MainSpace, Rect = new LilFaceRect(EnDimension.Y, -2, -6, 1, 1, 1), Kind = EnOpeningKind.Window }));
+      editor.RemoveFeature(editor.AddFeature(new LilFeatureSpec { SpaceId = MainSpace, Kind = EnFeatureKind.Ladder, Box = Box(0, 1, 0, 0, 1, 1) }));
+      editor.RemovePassage(editor.AddPassage(new LilPassageSpec { AreaA = Kitchen, AreaB = Hall, Kind = EnPassageKind.Open }));
+      var portal = editor.AddPortal(new LilPortalSpec
+      {
+        From = new LilPortalEnd(MainSpace, new LilFaceRect(EnDimension.X, 4, 1, 0, 1, 2), EnFaceSide.A),
+        To = new LilPortalEnd(AnnexSpace, new LilFaceRect(EnDimension.Y, 102, 100, 10, 2, 1), EnFaceSide.A),
+        Turn = EnQuarterTurn.R90,
+      });
+      editor.RemovePortal(portal);
+      editor.Map.Portals[portal - 1].Direction = EnPassageDirection.OneWay;
+      editor.RemoveEntity(editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Key = "prop.bed", SpaceId = MainSpace, Anchor = new LilPoint(-2, -1, 0), Position = new Vector3(-1.5f, -0.5f, 0.5f) }));
+    }
+
+    /// <summary>Pieces from cells, faces and the doorway; one with every placement field set.</summary>
+    private static void AddPieces(LevelMapEditor editor)
+    {
+      var asset = editor.Intern("home.wall.straight");
+      editor.Map.Pieces.Add(new LilPiece
+      {
+        AssetKey = asset, Variant = 2, SpaceId = MainSpace, Position = new Vector3(-3f, -1f, 0f), Rotation = new Quaternion(0f, 0f, 1f, 0f),
+        Scale = new Vector3(1f, 2f, 1f), Source = new LilPieceSource(EnPieceSource.Cells, Box(-3, -1, 0, -3, -1, 1), null, 0),
+      });
+      editor.Map.Pieces.Add(new LilPiece { AssetKey = asset, SpaceId = MainSpace, Source = new LilPieceSource(EnPieceSource.Faces, null, WindowRect, 0) });
+      editor.Map.Pieces.Add(new LilPiece { AssetKey = asset, SpaceId = MainSpace, Source = new LilPieceSource(EnPieceSource.Opening, null, null, 1) });
+    }
+  }
+}
