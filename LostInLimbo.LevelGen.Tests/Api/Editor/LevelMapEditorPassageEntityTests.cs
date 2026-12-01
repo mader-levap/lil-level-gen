@@ -6,13 +6,14 @@ using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using static LostInLimbo.LevelGen.Tests.Helpers.RemovalHelpers;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.HallCellar;
 
 namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 
 /// <summary>
 /// Tests <see cref="LevelMapEditor.AddPassage"/> and <see cref="LevelMapEditor.AddEntity"/>: what they
-/// create, and every rule that rejects a spec without changing the map.
+/// create, every rule that rejects a spec without changing the map, and their removal.
 /// </summary>
 public sealed class LevelMapEditorPassageEntityTests
 {
@@ -329,6 +330,96 @@ public sealed class LevelMapEditorPassageEntityTests
       // Act/Assert: Anchored in the solid, or in unowned air.
       AssertRejected<InvalidOperationException>(editor, () => editor.AddEntity(Prop));
       AssertRejected<InvalidOperationException>(editor, () => editor.AddEntity(Prop with { Anchor = new LilPoint(9, 9, 0), Position = new Vector3(9.5f, 9.5f, 0.5f) }));
+    }
+  }
+
+  /// <summary>Removing passages and entities.</summary>
+  public sealed class RemovePassageEntityTests
+  {
+    /// <summary>Editor over a fresh <see cref="TestMaps.TwoSpaceHouse"/> map (layout: see there).</summary>
+    private static LevelMapEditor NewHouseEditor() => TestMaps.TwoSpaceHouse.CreateEditor();
+
+    [Fact]
+    public void RemovePassage_ClearsOpeningsPassageId_KeepsItsLists()
+    {
+      // Arrange: A door passage with two openings.
+      var editor = NewHouseEditor();
+      var passage = editor.AddPassage(new LilPassageSpec { AreaA = TestMaps.TwoSpaceHouse.Hall, AreaB = TestMaps.TwoSpaceHouse.Garden, Kind = EnPassageKind.Door });
+      editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = TestMaps.TwoSpaceHouse.DoorRect, Kind = EnOpeningKind.Doorway, PassageId = passage });
+      editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.X, 4, 3, 0, 1, 1), Kind = EnOpeningKind.Window, PassageId = passage });
+
+      // Act: Remove the passage.
+      editor.RemovePassage(passage);
+
+      // Assert: Openings are unlinked; the tombstone keeps its history.
+      Assert.All(editor.Map.Openings, opening => Assert.Equal(0, opening.PassageId));
+      Assert.True(editor.Map.Passages[0].Removed);
+      Assert.Equal([1, 2], editor.Map.Passages[0].OpeningIds);
+      AssertNoDanglingReferences(editor, TestMaps.TwoSpaceHouse.WorldSeed);
+    }
+
+    [Fact]
+    public void RemoveEntity_DeletesItsPieces_AndFreesItsPoi()
+    {
+      // Arrange: A POI entity with a piece, and a piece of another entity.
+      var editor = NewHouseEditor();
+      var poi = Guid.NewGuid();
+      var spec = new LilEntitySpec { Kind = EnEntityKind.Poi, PoiId = poi, Key = "poi.key", SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) };
+      var entity = editor.AddEntity(spec);
+      var other = editor.AddEntity(spec with { Kind = EnEntityKind.Prop, PoiId = null, Key = "prop.other" });
+      AddPiece(editor, EnPieceSource.Entity, entity, "key.mesh");
+      AddPiece(editor, EnPieceSource.Entity, other, "other.mesh");
+
+      // Act: Remove it.
+      editor.RemoveEntity(entity);
+
+      // Assert: Tombstone; only its piece is gone; the POI can be realized again, here and through a fresh editor.
+      Assert.True(editor.Map.Entities[0].Removed);
+      Assert.Equal(["other.mesh"], PieceAssets(editor));
+      var fresh = new LevelMapEditor(editor.Map, TestMaps.TwoSpaceHouse.WorldSeed);
+      Assert.Equal(3, fresh.AddEntity(spec));
+      Assert.Throws<InvalidOperationException>(() => fresh.AddEntity(spec));
+    }
+
+    [Fact]
+    public void RemoveEntity_SameEditor_FreesPoi()
+    {
+      // Arrange: A POI entity.
+      var editor = NewHouseEditor();
+      var spec = new LilEntitySpec { Kind = EnEntityKind.Poi, PoiId = Guid.NewGuid(), Key = "poi.key", SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) };
+      editor.RemoveEntity(editor.AddEntity(spec));
+
+      // Act: Realize the POI again with the same editor.
+      var again = editor.AddEntity(spec);
+
+      // Assert: The next id.
+      Assert.Equal(2, again);
+    }
+
+    [Fact]
+    public void RemovePassage_UnknownZeroOrRemovedId_ThrowsArgumentExceptionAndChangesNothing()
+    {
+      // Arrange: One, removed.
+      var editor = NewHouseEditor();
+      editor.RemovePassage(editor.AddPassage(new LilPassageSpec { AreaA = TestMaps.TwoSpaceHouse.Hall, AreaB = TestMaps.TwoSpaceHouse.Garden, Kind = EnPassageKind.Door }));
+
+      // Act/Assert: Removed, zero and unknown ids are rejected.
+      AssertRejected<ArgumentException>(editor, () => editor.RemovePassage(1));
+      AssertRejected<ArgumentException>(editor, () => editor.RemovePassage(0));
+      AssertRejected<ArgumentException>(editor, () => editor.RemovePassage(7));
+    }
+
+    [Fact]
+    public void RemoveEntity_UnknownZeroOrRemovedId_ThrowsArgumentExceptionAndChangesNothing()
+    {
+      // Arrange: One, removed.
+      var editor = NewHouseEditor();
+      editor.RemoveEntity(editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Key = "prop", SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) }));
+
+      // Act/Assert: Removed, zero and unknown ids are rejected.
+      AssertRejected<ArgumentException>(editor, () => editor.RemoveEntity(1));
+      AssertRejected<ArgumentException>(editor, () => editor.RemoveEntity(0));
+      AssertRejected<ArgumentException>(editor, () => editor.RemoveEntity(7));
     }
   }
 }

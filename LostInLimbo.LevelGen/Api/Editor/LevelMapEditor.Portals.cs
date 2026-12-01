@@ -9,7 +9,7 @@ using LostInLimbo.LevelGen.Internal.Serialization;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
-/// <summary>Object creation with rules: portals, and marking passages realized.</summary>
+/// <summary>Portals: creation with rules and removal, and marking passages realized.</summary>
 public sealed partial class LevelMapEditor
 {
   #region Add portals
@@ -106,6 +106,36 @@ public sealed partial class LevelMapEditor
   private void IndexPortalEnd(LilPortalEnd end, LilPortalEndRef value)
   {
     foreach (var face in end.Rect.Faces()) PortalIndex.Add(new LilFaceSideRef(end.SpaceId, face, end.Side), value);
+  }
+
+  #endregion
+
+  #region Del portals
+
+  /// <summary>
+  /// Remove a portal: removes its ends from the portal index and drops it from the passage listing it. A
+  /// passage that loses an element goes back to <see cref="EnPassageState.Planned"/>.
+  /// </summary>
+  /// <param name="id">Id of a live portal.</param>
+  /// <exception cref="ArgumentException">No such portal, or it is removed.</exception>
+  public void RemovePortal(int id)
+  {
+    var portal = GetLive(Map.Portals, id, "Portal", nameof(id));
+    UnindexPortalEnd(portal.From, id);
+    UnindexPortalEnd(portal.To, id);
+    if (FindListingPassage(passage => passage.PortalIds, id) is { } listing) DropFromPassage(listing, passage => passage.PortalIds, id);
+    portal.Removed = true;
+  }
+
+  /// <summary>Remove the face sides of an end from the portal index, where they map to this portal.</summary>
+  private void UnindexPortalEnd(LilPortalEnd end, int portalId)
+  {
+    if (!end.Rect.IsWithinLimits) return;
+    foreach (var face in end.Rect.Faces())
+    {
+      var key = new LilFaceSideRef(end.SpaceId, face, end.Side);
+      if (PortalIndex.TryGetValue(key, out var value) && value.PortalId == portalId) PortalIndex.Remove(key);
+    }
   }
 
   #endregion

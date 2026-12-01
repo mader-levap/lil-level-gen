@@ -3,12 +3,13 @@ using System.Collections.Generic;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Serialization;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
-/// <summary>Object creation with rules: openings.</summary>
+/// <summary>Openings: creation with rules, and removal.</summary>
 public sealed partial class LevelMapEditor
 {
   #region Add openings
@@ -128,6 +129,38 @@ public sealed partial class LevelMapEditor
         throw new ArgumentException($"Lock {sorted[index].Type} on {sorted[index].RequiresPoi} is repeated.", paramName);
     }
     return sorted;
+  }
+
+  #endregion
+
+  #region Del openings
+
+  /// <summary>
+  /// Remove an opening: clears <c>Opening</c> on the faces of its rect (boundary types and finishes stay, so
+  /// the wall closes up), drops it from its passage and deletes the pieces sourced from it. A passage that
+  /// loses an element goes back to <see cref="EnPassageState.Planned"/>.
+  /// </summary>
+  /// <param name="id">Id of a live opening.</param>
+  /// <exception cref="ArgumentException">No such opening, or it is removed.</exception>
+  /// <exception cref="InvalidOperationException">A live portal end lies on its faces (either side); remove the portal first.</exception>
+  public void RemoveOpening(int id)
+  {
+    var opening = GetLive(Map.Openings, id, "Opening", nameof(id));
+    foreach (var face in opening.Rect.Faces())
+    {
+      foreach (var side in new[] { EnFaceSide.A, EnFaceSide.B })
+      {
+        if (PortalIndex.TryGetValue(new LilFaceSideRef(opening.SpaceId, face, side), out var end))
+          throw new InvalidOperationException($"Portal {end.PortalId} ({end.End}) lies in opening {id}; remove the portal first.");
+      }
+    }
+
+    // Everything is checked; from here on the call only writes.
+    var space = Map.Spaces[opening.SpaceId - 1];
+    foreach (var face in opening.Rect.Faces()) space.WriteFace(face, space.GetFace(face) with { Opening = 0 });
+    if (opening.PassageId != 0) DropFromPassage(Map.Passages[opening.PassageId - 1], passage => passage.OpeningIds, id);
+    DeletePieces(EnPieceSource.Opening, id);
+    opening.Removed = true;
   }
 
   #endregion

@@ -1,16 +1,21 @@
+using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using static LostInLimbo.LevelGen.Tests.Helpers.RemovalHelpers;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.OneSpace;
 
 namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 
 /// <summary>
-/// Tests <see cref="LevelMapEditor.AddArea"/>, <see cref="LevelMapEditor.FinalizeArea"/> and
-/// <see cref="LevelMapEditor.ResetArea"/>: ids, links, depth, seeds, strings and state transitions.
+/// Tests <see cref="LevelMapEditor.AddArea"/>, <see cref="LevelMapEditor.FinalizeArea"/>,
+/// <see cref="LevelMapEditor.ResetArea"/> and <see cref="LevelMapEditor.RemoveArea"/>: ids, links, depth,
+/// seeds, strings, state transitions, and subtree removal with freed cells and tight bounds.
 /// </summary>
 public sealed class LevelMapEditorAreaTests
 {
@@ -380,6 +385,148 @@ public sealed class LevelMapEditorAreaTests
       // Act/Assert: Both reject the id.
       AssertRejected<ArgumentException>(editor.Map, () => editor.FinalizeArea(id));
       AssertRejected<ArgumentException>(editor.Map, () => editor.ResetArea(id));
+    }
+  }
+
+  /// <summary>Removing areas.</summary>
+  public sealed class RemoveAreaTests
+  {
+    /// <summary>Editor over a fresh <see cref="TestMaps.HouseTree"/> map (layout: see there).</summary>
+    private static LevelMapEditor NewTreeEditor() => TestMaps.HouseTree.CreateEditor();
+
+    [Fact]
+    public void RemoveArea_RemovesWholeSubtree_FreesCellsInEverySpace_AndShrinksBounds()
+    {
+      // Arrange: Editor with the tree.
+      var editor = NewTreeEditor();
+
+      // Act: Remove the wing (bedroom in space 1, attic in space 2).
+      editor.RemoveArea(TestMaps.HouseTree.Wing);
+
+      // Assert: Wing, bedroom and attic are tombstones without bounds; their cells are free; the house
+      // shrinks to the kitchen; space 2 is empty; the rest is untouched.
+      var areas = editor.Map.Areas;
+      foreach (var removed in new[] { TestMaps.HouseTree.Wing, TestMaps.HouseTree.Bedroom, TestMaps.HouseTree.Attic })
+      {
+        Assert.True(areas[removed - 1].Removed);
+        Assert.Null(areas[removed - 1].Bounds);
+      }
+      Assert.False(areas[TestMaps.HouseTree.House - 1].Removed);
+      Assert.False(areas[TestMaps.HouseTree.Kitchen - 1].Removed);
+      Assert.Equal(0, editor.Map.Spaces[0].GetOwner(new LilPoint(3, 3, 0)));
+      Assert.Equal(0, editor.Map.Spaces[1].GetOwner(new LilPoint(1, 1, 0)));
+      Assert.Equal(Box(0, 0, 0, 1, 3, 0), areas[TestMaps.HouseTree.House - 1].Bounds);
+      Assert.Null(editor.Map.Spaces[1].Bounds);
+      Assert.Equal(Box(0, 0, 0, 5, 3, 0), editor.Map.Spaces[0].Bounds);
+      Assert.Equal([TestMaps.HouseTree.Kitchen, TestMaps.HouseTree.Wing], areas[TestMaps.HouseTree.House - 1].ChildIds);
+      Assert.Equal(EnAreaState.Expanded, areas[TestMaps.HouseTree.House - 1].State);
+      AssertBoundsTightAndNoDanglingReferences(editor, TestMaps.HouseTree.WorldSeed);
+    }
+
+    [Fact]
+    public void RemoveArea_Root_ShrinksSpaceBounds()
+    {
+      // Arrange: Editor with the tree.
+      var editor = NewTreeEditor();
+
+      // Act: Remove the house.
+      editor.RemoveArea(TestMaps.HouseTree.House);
+
+      // Assert: Only the yard is left in space 1.
+      Assert.Equal(Box(4, 0, 0, 5, 3, 0), editor.Map.Spaces[0].Bounds);
+      Assert.Equal(5, editor.Map.Areas.Count(area => area.Removed));
+      AssertBoundsTightAndNoDanglingReferences(editor, TestMaps.HouseTree.WorldSeed);
+    }
+
+    [Fact]
+    public void RemoveArea_WhilePassageRefersToSubtree_ThrowsUntilPassageRemoved()
+    {
+      // Arrange: A passage from the yard to the attic, deep in the house's subtree.
+      var editor = NewTreeEditor();
+      var passage = editor.AddPassage(new LilPassageSpec { AreaA = TestMaps.HouseTree.Yard, AreaB = TestMaps.HouseTree.Attic, Kind = EnPassageKind.Portal });
+
+      // Act/Assert: Removing the house, the wing or the attic is refused.
+      AssertRejected<InvalidOperationException>(editor.Map, () => editor.RemoveArea(TestMaps.HouseTree.House));
+      AssertRejected<InvalidOperationException>(editor.Map, () => editor.RemoveArea(TestMaps.HouseTree.Wing));
+      AssertRejected<InvalidOperationException>(editor.Map, () => editor.RemoveArea(TestMaps.HouseTree.Attic));
+
+      // Act: Remove the passage, then the house.
+      editor.RemovePassage(passage);
+      editor.RemoveArea(TestMaps.HouseTree.House);
+
+      // Assert: Removed.
+      Assert.True(editor.Map.Areas[TestMaps.HouseTree.Attic - 1].Removed);
+      AssertBoundsTightAndNoDanglingReferences(editor, TestMaps.HouseTree.WorldSeed);
+    }
+
+    [Fact]
+    public void RemoveArea_WithEntityAnchoredInside_Succeeds()
+    {
+      // Arrange: A prop in the kitchen.
+      var editor = NewTreeEditor();
+      editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Key = "prop.table", SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) });
+
+      // Act: Remove the kitchen.
+      editor.RemoveArea(TestMaps.HouseTree.Kitchen);
+
+      // Assert: Removed; the entity stays, its anchor now unowned (a validator error, not an editor one).
+      Assert.True(editor.Map.Areas[TestMaps.HouseTree.Kitchen - 1].Removed);
+      Assert.False(editor.Map.Entities[0].Removed);
+      Assert.Equal(0, editor.Map.Spaces[0].GetOwner(new LilPoint(1, 1, 0)));
+    }
+
+    [Fact]
+    public void ReExpansion_AfterRemovingChildren_KeepsSeedsAndIndicesAfterTombstones()
+    {
+      // Arrange: The house's children's seeds.
+      var editor = NewTreeEditor();
+      var house = editor.Map.Areas[TestMaps.HouseTree.House - 1];
+      var kitchenSeed = editor.Map.Areas[TestMaps.HouseTree.Kitchen - 1].Seed;
+      var wingSeed = editor.Map.Areas[TestMaps.HouseTree.Wing - 1].Seed;
+
+      // Act: Remove both children, reset the house, add a new child.
+      editor.RemoveArea(TestMaps.HouseTree.Kitchen);
+      editor.RemoveArea(TestMaps.HouseTree.Wing);
+      editor.ResetArea(TestMaps.HouseTree.House);
+      var stateAfterReset = house.State;
+      var hall = editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = TestMaps.HouseTree.House });
+
+      // Assert: Planned after reset; old seeds unchanged; the new child is index 2 and id Count.
+      Assert.Equal(EnAreaState.Planned, stateAfterReset);
+      Assert.Equal(kitchenSeed, editor.Map.Areas[TestMaps.HouseTree.Kitchen - 1].Seed);
+      Assert.Equal(wingSeed, editor.Map.Areas[TestMaps.HouseTree.Wing - 1].Seed);
+      Assert.Equal(SeedDerivation.Derive(house.Seed, 2), editor.Map.Areas[hall - 1].Seed);
+      Assert.Equal(7, hall);
+      Assert.Equal([TestMaps.HouseTree.Kitchen, TestMaps.HouseTree.Wing, hall], house.ChildIds);
+      Assert.Equal(EnAreaState.Expanded, house.State);
+    }
+
+    [Fact]
+    public void Live_AfterRemovals_SkipsRemovedInIdOrder()
+    {
+      // Arrange: Remove the kitchen and the attic.
+      var editor = NewTreeEditor();
+      editor.RemoveArea(TestMaps.HouseTree.Kitchen);
+      editor.RemoveArea(TestMaps.HouseTree.Attic);
+
+      // Act: Enumerate live areas.
+      var live = editor.Map.Areas.Live().Select(area => area.Id).ToArray();
+
+      // Assert: The others, ascending.
+      Assert.Equal([TestMaps.HouseTree.House, TestMaps.HouseTree.Wing, TestMaps.HouseTree.Bedroom, TestMaps.HouseTree.Yard], live);
+    }
+
+    [Fact]
+    public void RemoveArea_UnknownOrRemoved_ThrowsArgumentException()
+    {
+      // Arrange: A removed kitchen.
+      var editor = NewTreeEditor();
+      editor.RemoveArea(TestMaps.HouseTree.Kitchen);
+
+      // Act/Assert: Rejected.
+      AssertRejected<ArgumentException>(editor.Map, () => editor.RemoveArea(TestMaps.HouseTree.Kitchen));
+      AssertRejected<ArgumentException>(editor.Map, () => editor.RemoveArea(0));
+      AssertRejected<ArgumentException>(editor.Map, () => editor.RemoveArea(99));
     }
   }
 }

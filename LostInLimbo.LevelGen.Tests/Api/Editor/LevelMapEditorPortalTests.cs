@@ -7,14 +7,15 @@ using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using static LostInLimbo.LevelGen.Tests.Helpers.RemovalHelpers;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.TwoSpaceHouse;
 
 namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 
 /// <summary>
-/// Tests <see cref="LevelMapEditor.AddPortal"/>, <see cref="LevelMapQueries.GetPortalTransform"/> and
-/// <see cref="LevelMapEditor.MarkPassageRealized"/>.
+/// Tests <see cref="LevelMapEditor.AddPortal"/>, <see cref="LevelMapQueries.GetPortalTransform"/>,
+/// <see cref="LevelMapEditor.MarkPassageRealized"/> and <see cref="LevelMapEditor.RemovePortal"/>.
 /// </summary>
 public sealed class LevelMapEditorPortalTests
 {
@@ -506,6 +507,54 @@ public sealed class LevelMapEditorPortalTests
       AssertRejected<ArgumentException>(editor, () => editor.MarkPassageRealized(0));
       AssertRejected<ArgumentException>(editor, () => editor.MarkPassageRealized(5));
       AssertRejected<ArgumentException>(editor, () => editor.MarkPassageRealized(removed));
+    }
+  }
+
+  /// <summary>Removing portals.</summary>
+  public sealed class RemovePortalTests
+  {
+    /// <summary>Editor over a fresh <see cref="TestMaps.TwoSpaceHouse"/> map (layout: see there).</summary>
+    private static LevelMapEditor NewHouseEditor() => TestMaps.TwoSpaceHouse.CreateEditor();
+
+    [Fact]
+    public void RemovePortal_IndexForgetsIt_PassageDropsIt_FaceSidesReusable()
+    {
+      // Arrange: Two portals, one of them realizing a portal passage.
+      var editor = NewHouseEditor();
+      var passage = editor.AddPassage(new LilPassageSpec { AreaA = TestMaps.TwoSpaceHouse.Hall, AreaB = TestMaps.TwoSpaceHouse.Annex, Kind = EnPassageKind.Portal });
+      var first = editor.AddPortal(Portal with { PassageId = passage });
+      editor.AddPortal(Portal with { From = Portal.From with { Side = EnFaceSide.B }, To = Portal.To with { Side = EnFaceSide.A } });
+      editor.MarkPassageRealized(passage);
+
+      // Act: Remove the first.
+      editor.RemovePortal(first);
+
+      // Assert: The index holds only the second portal and matches a fresh one; the passage is planned and empty.
+      Assert.Equal(4, editor.PortalIndex.Count);
+      Assert.All(editor.PortalIndex.Values, end => Assert.Equal(2, end.PortalId));
+      Assert.Equal(LevelMapQueries.GetPortalIndex(editor.Map).OrderBy(pair => pair.Key.ToString()), editor.PortalIndex.OrderBy(pair => pair.Key.ToString()));
+      Assert.Empty(editor.Map.Passages[passage - 1].PortalIds);
+      Assert.Equal(EnPassageState.Planned, editor.Map.Passages[passage - 1].State);
+
+      // Act: A new portal on the freed face sides.
+      var again = editor.AddPortal(Portal);
+
+      // Assert: Accepted with the next id.
+      Assert.Equal(3, again);
+      AssertNoDanglingReferences(editor, TestMaps.TwoSpaceHouse.WorldSeed);
+    }
+
+    [Fact]
+    public void RemovePortal_UnknownZeroOrRemovedId_ThrowsArgumentExceptionAndChangesNothing()
+    {
+      // Arrange: One, removed.
+      var editor = NewHouseEditor();
+      editor.RemovePortal(editor.AddPortal(Portal));
+
+      // Act/Assert: Removed, zero and unknown ids are rejected.
+      AssertRejected<ArgumentException>(editor, () => editor.RemovePortal(1));
+      AssertRejected<ArgumentException>(editor, () => editor.RemovePortal(0));
+      AssertRejected<ArgumentException>(editor, () => editor.RemovePortal(7));
     }
   }
 }

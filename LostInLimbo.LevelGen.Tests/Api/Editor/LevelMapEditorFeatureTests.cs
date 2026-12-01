@@ -4,14 +4,15 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using static LostInLimbo.LevelGen.Tests.Helpers.RemovalHelpers;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.HallGarden;
 
 namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 
 /// <summary>
-/// Tests <see cref="LevelMapEditor.AddFeature"/>: what it writes, passage links, climbing support, and every
-/// rule that rejects a spec without changing the map.
+/// Tests <see cref="LevelMapEditor.AddFeature"/>: what it writes, passage links, climbing support, every rule
+/// that rejects a spec without changing the map, and <see cref="LevelMapEditor.RemoveFeature"/>.
 /// </summary>
 public sealed class LevelMapEditorFeatureTests
 {
@@ -232,6 +233,68 @@ public sealed class LevelMapEditorFeatureTests
       // Assert: Accepted with brick above; rejected with nothing above (the slab inside the box doesn't count).
       Assert.Single(tied.Map.Features);
       AssertRejected<InvalidOperationException>(bare, () => bare.AddFeature(rope));
+    }
+  }
+
+  /// <summary>Removing features.</summary>
+  public sealed class RemoveFeatureTests
+  {
+    /// <summary>Editor over a fresh <see cref="TestMaps.TwoSpaceHouse"/> map (layout: see there).</summary>
+    private static LevelMapEditor NewHouseEditor() => TestMaps.TwoSpaceHouse.CreateEditor();
+
+    [Fact]
+    public void RemoveFeature_LeavesEmptyCellsAndEmptyInnerFaces_ShrinksBounds()
+    {
+      // Arrange: A staircase (8, 0, 0..1) outside the owned cells, linked to a realized stairs passage; a piece of it.
+      var editor = NewHouseEditor();
+      var passage = editor.AddPassage(new LilPassageSpec { AreaA = TestMaps.TwoSpaceHouse.Hall, AreaB = TestMaps.TwoSpaceHouse.Garden, Kind = EnPassageKind.Stairs });
+      var stairs = editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(8, 0, 0, 8, 0, 1), Direction = EnDir.N, PassageId = passage });
+      editor.MarkPassageRealized(passage);
+      AddPiece(editor, EnPieceSource.Feature, stairs, "stairs");
+      var boundsWithStairs = editor.Map.Spaces[0].Bounds;
+
+      // Act: Remove it.
+      editor.RemoveFeature(stairs);
+
+      // Assert: Empty cells and inner face; bounds back to the owned cells; passage planned and empty; piece gone.
+      var space = editor.Map.Spaces[0];
+      Assert.Equal(LilCell.Empty, space.GetCell(new LilPoint(8, 0, 0)));
+      Assert.Equal(LilCell.Empty, space.GetCell(new LilPoint(8, 0, 1)));
+      Assert.True(space.GetFace(new LilFaceRef(new LilPoint(8, 0, 1), EnDimension.Z)).IsEmpty);
+      Assert.Equal(Box(0, 0, -1, 8, 3, 1), boundsWithStairs);
+      Assert.Equal(Box(0, 0, -1, 5, 3, 1), space.Bounds);
+      Assert.Empty(editor.Map.Passages[passage - 1].FeatureIds);
+      Assert.Equal(EnPassageState.Planned, editor.Map.Passages[passage - 1].State);
+      Assert.Empty(editor.Map.Pieces);
+      Assert.True(editor.Map.Features[0].Removed);
+      AssertNoDanglingReferences(editor, TestMaps.TwoSpaceHouse.WorldSeed);
+    }
+
+    [Fact]
+    public void RemoveFeature_CellsCanBeWrittenAgain()
+    {
+      // Arrange: A ladder in the cellar, removed.
+      var editor = NewHouseEditor();
+      editor.RemoveFeature(editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(1, 1, -1, 1, 1, -1) }));
+
+      // Act: Fill its cell with solid.
+      editor.SetCell(1, new LilPoint(1, 1, -1), LilCell.Solid());
+
+      // Assert: Written.
+      Assert.Equal(LilCell.Solid(), editor.Map.Spaces[0].GetCell(new LilPoint(1, 1, -1)));
+    }
+
+    [Fact]
+    public void RemoveFeature_UnknownZeroOrRemovedId_ThrowsArgumentExceptionAndChangesNothing()
+    {
+      // Arrange: One, removed.
+      var editor = NewHouseEditor();
+      editor.RemoveFeature(editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(1, 1, -1, 1, 1, -1) }));
+
+      // Act/Assert: Removed, zero and unknown ids are rejected.
+      AssertRejected<ArgumentException>(editor, () => editor.RemoveFeature(1));
+      AssertRejected<ArgumentException>(editor, () => editor.RemoveFeature(0));
+      AssertRejected<ArgumentException>(editor, () => editor.RemoveFeature(7));
     }
   }
 }

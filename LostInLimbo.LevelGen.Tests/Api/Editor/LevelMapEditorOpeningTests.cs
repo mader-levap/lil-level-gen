@@ -1,3 +1,4 @@
+using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result;
@@ -5,14 +6,15 @@ using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using static LostInLimbo.LevelGen.Tests.Helpers.RemovalHelpers;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.HallGarden;
 
 namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 
 /// <summary>
-/// Tests <see cref="LevelMapEditor.AddOpening"/>: what it writes, passage links, locks, and every rule that
-/// rejects a spec without changing the map.
+/// Tests <see cref="LevelMapEditor.AddOpening"/>: what it writes, passage links, locks, every rule that
+/// rejects a spec without changing the map, and <see cref="LevelMapEditor.RemoveOpening"/>.
 /// </summary>
 public sealed class LevelMapEditorOpeningTests
 {
@@ -314,6 +316,97 @@ public sealed class LevelMapEditorOpeningTests
       AssertRejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Locks = [key with { RequiresPoi = Guid.Empty }] }));
       AssertRejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Locks = [key with { Type = (EnConditionType)99 }] }));
       AssertRejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Locks = [key, key with { }] }));
+    }
+  }
+
+  /// <summary>Removing openings.</summary>
+  public sealed class RemoveOpeningTests
+  {
+    /// <summary>Editor over a fresh <see cref="TestMaps.TwoSpaceHouse"/> map (layout: see there).</summary>
+    private static LevelMapEditor NewHouseEditor() => TestMaps.TwoSpaceHouse.CreateEditor();
+
+    [Fact]
+    public void RemoveOpening_ClearsFacesKeepsWall_DropsFromPassageAndDeletesItsPieces()
+    {
+      // Arrange: A door passage realized by a doorway; pieces of the doorway and of something else.
+      var editor = NewHouseEditor();
+      var passage = editor.AddPassage(new LilPassageSpec { AreaA = TestMaps.TwoSpaceHouse.Hall, AreaB = TestMaps.TwoSpaceHouse.Garden, Kind = EnPassageKind.Door });
+      var door = editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = TestMaps.TwoSpaceHouse.DoorRect, Kind = EnOpeningKind.Doorway, PassageId = passage });
+      editor.MarkPassageRealized(passage);
+      var window = editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.X, 4, 3, 0, 1, 1), Kind = EnOpeningKind.Window });
+      var lamp = editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Key = "prop.lamp", SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) });
+      AddPiece(editor, EnPieceSource.Opening, door, "frame");
+      AddPiece(editor, EnPieceSource.Entity, lamp, "lamp");
+      AddPiece(editor, EnPieceSource.Opening, window, "other.frame");
+
+      // Act: Remove the doorway.
+      editor.RemoveOpening(door);
+
+      // Assert: The wall closes up with its finishes; the passage drops it and is planned again; only its pieces are gone.
+      var space = editor.Map.Spaces[0];
+      Assert.All(TestMaps.TwoSpaceHouse.DoorRect.Faces(), face => Assert.Equal(new LilFace(TestMaps.TwoSpaceHouse.Brick, 1, 1, 0), space.GetFace(face)));
+      Assert.True(editor.Map.Openings[door - 1].Removed);
+      Assert.Empty(editor.Map.Passages[passage - 1].OpeningIds);
+      Assert.Equal(EnPassageState.Planned, editor.Map.Passages[passage - 1].State);
+      Assert.Equal(["lamp", "other.frame"], PieceAssets(editor));
+      AssertNoDanglingReferences(editor, TestMaps.TwoSpaceHouse.WorldSeed);
+    }
+
+    [Theory]
+    [InlineData(EnFaceSide.A)]
+    [InlineData(EnFaceSide.B)]
+    public void RemoveOpening_WithPortalInIt_ThrowsUntilPortalRemoved(EnFaceSide side)
+    {
+      // Arrange: A portal in the doorway, entered from the given side.
+      var editor = NewHouseEditor();
+      var door = editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = TestMaps.TwoSpaceHouse.DoorRect, Kind = EnOpeningKind.Doorway });
+      var portal = editor.AddPortal(new LilPortalSpec
+      {
+        From = new LilPortalEnd(1, TestMaps.TwoSpaceHouse.DoorRect, side),
+        To = new LilPortalEnd(2, new LilFaceRect(EnDimension.Y, 2, 1, 0, 1, 2), EnFaceSide.B),
+      });
+
+      // Act/Assert: Refused while the portal lies in it; also through a fresh editor.
+      AssertRejected<InvalidOperationException>(editor, () => editor.RemoveOpening(door));
+      var fresh = new LevelMapEditor(editor.Map, TestMaps.TwoSpaceHouse.WorldSeed);
+      AssertRejected<InvalidOperationException>(fresh, () => fresh.RemoveOpening(door));
+
+      // Act: Remove the portal, then the opening.
+      fresh.RemovePortal(portal);
+      fresh.RemoveOpening(door);
+
+      // Assert: Both are tombstones.
+      Assert.True(editor.Map.Portals[0].Removed);
+      Assert.True(editor.Map.Openings[0].Removed);
+      AssertNoDanglingReferences(editor, TestMaps.TwoSpaceHouse.WorldSeed);
+    }
+
+    [Fact]
+    public void RemoveOpening_FacesCanBeCutAgain()
+    {
+      // Arrange: A doorway, removed.
+      var editor = NewHouseEditor();
+      editor.RemoveOpening(editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = TestMaps.TwoSpaceHouse.DoorRect, Kind = EnOpeningKind.Doorway }));
+
+      // Act: An arch over the same faces.
+      var arch = editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = TestMaps.TwoSpaceHouse.DoorRect, Kind = EnOpeningKind.Arch });
+
+      // Assert: A new id (Count + 1), stamped.
+      Assert.Equal(2, arch);
+      Assert.Equal(arch, editor.Map.Spaces[0].GetFace(TestMaps.TwoSpaceHouse.DoorRect.GetFace(1, 0)).Opening);
+    }
+
+    [Fact]
+    public void RemoveOpening_UnknownZeroOrRemovedId_ThrowsArgumentExceptionAndChangesNothing()
+    {
+      // Arrange: One, removed.
+      var editor = NewHouseEditor();
+      editor.RemoveOpening(editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = TestMaps.TwoSpaceHouse.DoorRect, Kind = EnOpeningKind.Doorway }));
+
+      // Act/Assert: Removed, zero and unknown ids are rejected.
+      AssertRejected<ArgumentException>(editor, () => editor.RemoveOpening(1));
+      AssertRejected<ArgumentException>(editor, () => editor.RemoveOpening(0));
+      AssertRejected<ArgumentException>(editor, () => editor.RemoveOpening(7));
     }
   }
 }

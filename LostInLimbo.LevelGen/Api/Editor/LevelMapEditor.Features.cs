@@ -8,7 +8,7 @@ using LostInLimbo.LevelGen.Internal.Serialization;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
-/// <summary>Object creation with rules: features.</summary>
+/// <summary>Features: creation with rules, and removal.</summary>
 public sealed partial class LevelMapEditor
 {
   #region Add features
@@ -121,6 +121,33 @@ public sealed partial class LevelMapEditor
       for (var offset = 1; offset < depth; offset++) rects.Add(new LilFaceRect(axis, plane + offset, minU, minV, sizeU, sizeV));
     }
     return rects;
+  }
+
+  #endregion
+
+  #region Del features
+
+  /// <summary>
+  /// Remove a feature: turns its cells back to <see cref="EnCellFill.Empty"/> (space bounds shrink; the faces
+  /// inside its box stay empty, so a builder rebuilds a slab there if it wants one), drops it from the
+  /// passage listing it and deletes the pieces sourced from it. A passage that loses an element goes back to
+  /// <see cref="EnPassageState.Planned"/>.
+  /// </summary>
+  /// <param name="id">Id of a live feature.</param>
+  /// <exception cref="ArgumentException">No such feature, or it is removed.</exception>
+  public void RemoveFeature(int id)
+  {
+    var feature = GetLive(Map.Features, id, "Feature", nameof(id));
+    var space = Map.Spaces[feature.SpaceId - 1];
+    var cellValue = LilCell.OfFeature(id);
+    ForEachCellIn(feature.Box, cell =>
+    {
+      var current = space.GetCell(cell);
+      if (current == cellValue) WriteCellTracked(space, cell, current, LilCell.Empty);
+    });
+    if (FindListingPassage(passage => passage.FeatureIds, id) is { } listing) DropFromPassage(listing, passage => passage.FeatureIds, id);
+    DeletePieces(EnPieceSource.Feature, id);
+    feature.Removed = true;
   }
 
   #endregion

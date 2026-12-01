@@ -9,8 +9,8 @@ using LostInLimbo.LevelGen.Tests.Helpers;
 namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 
 /// <summary>
-/// Tests <see cref="LevelMapEditor"/> construction, string interning, the boundary type and finish
-/// tables, and <see cref="LevelMapEditor.AddSpace"/>.
+/// Tests <see cref="LevelMapEditor"/> construction, string interning, and the boundary type and finish
+/// tables.
 /// </summary>
 public sealed class LevelMapEditorConstructionTests
 {
@@ -381,29 +381,6 @@ public sealed class LevelMapEditorConstructionTests
       Assert.Throws<InvalidOperationException>(() => editor.AddFinish("one.too.many"));
       Assert.Equal(LilMap.MaxTableCount, editor.Map.Finishes.Count);
       Assert.Equal(LilMap.MaxTableCount - 1, editor.AddFinish($"f{LilMap.MaxTableCount - 1}"));
-    }
-  }
-
-  /// <summary>Spaces.</summary>
-  public sealed class SpaceTests
-  {
-    [Fact]
-    public void AddSpace_AssignsCountPlusOne()
-    {
-      // Arrange: A map that already holds a removed space.
-      var map = new LilMap();
-      map.Spaces.Add(new LilSpace { Id = 1, Removed = true });
-      var editor = new LevelMapEditor(map, 0);
-
-      // Act: Add two spaces.
-      var first = editor.AddSpace();
-      var second = editor.AddSpace();
-
-      // Assert: Ids continue after the tombstone; new spaces are live and empty.
-      Assert.Equal(2, first);
-      Assert.Equal(3, second);
-      Assert.False(map.Spaces[1].Removed);
-      Assert.Null(map.Spaces[1].Bounds);
     }
   }
 }

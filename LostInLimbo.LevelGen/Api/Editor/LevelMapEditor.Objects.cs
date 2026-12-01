@@ -9,7 +9,7 @@ using LostInLimbo.LevelGen.Internal.Serialization;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
-/// <summary>Object creation with rules: passages and entities.</summary>
+/// <summary>Passages and entities: creation with rules, and removal.</summary>
 public sealed partial class LevelMapEditor
 {
   #region Add passages
@@ -70,6 +70,27 @@ public sealed partial class LevelMapEditor
     var passage = Map.Passages[id - 1];
     if (passage.Removed) throw new ArgumentException($"Passage {id} is removed.", paramName);
     return passage;
+  }
+
+  #endregion
+
+  #region Del passages
+
+  /// <summary>
+  /// Remove a passage: clears <c>PassageId</c> on its live openings. Features and portals hold no
+  /// reference back; the tombstone keeps its element lists as history.
+  /// </summary>
+  /// <param name="id">Id of a live passage.</param>
+  /// <exception cref="ArgumentException">No such passage, or it is removed.</exception>
+  public void RemovePassage(int id)
+  {
+    var passage = GetLive(Map.Passages, id, "Passage", nameof(id));
+    foreach (var openingId in passage.OpeningIds)
+    {
+      var opening = Map.Openings[openingId - 1];
+      if (!opening.Removed && opening.PassageId == id) opening.PassageId = 0;
+    }
+    passage.Removed = true;
   }
 
   #endregion
@@ -174,6 +195,24 @@ public sealed partial class LevelMapEditor
   {
     var length = rotation.Length();
     return !float.IsNaN(length) && !float.IsInfinity(length) && Math.Abs(length - 1f) <= MapTolerances.RotationEpsilon;
+  }
+
+  #endregion
+
+  #region Del entities
+
+  /// <summary>
+  /// Remove an entity: deletes the pieces sourced from it and frees its POI for another entity. Nothing
+  /// else refers to entities.
+  /// </summary>
+  /// <param name="id">Id of a live entity.</param>
+  /// <exception cref="ArgumentException">No such entity, or it is removed.</exception>
+  public void RemoveEntity(int id)
+  {
+    var entity = GetLive(Map.Entities, id, "Entity", nameof(id));
+    if (entity.PoiId is { } poiId) _poiIds.Remove(poiId);
+    DeletePieces(EnPieceSource.Entity, id);
+    entity.Removed = true;
   }
 
   #endregion

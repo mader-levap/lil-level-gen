@@ -1,0 +1,297 @@
+using System;
+using System.Collections.Generic;
+using LostInLimbo.LevelGen.Data.Edit.Map;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Serialization;
+using LostInLimbo.LevelGen.Internal.Utils.Rng;
+
+namespace LostInLimbo.LevelGen.Api.Editor;
+
+/// <summary>Areas: creation, state transitions, default fill of children, and removal.</summary>
+public sealed partial class LevelMapEditor
+{
+  #region Add areas
+
+  /// <summary>
+  /// Add an area to the tree. It starts <see cref="EnAreaState.Planned"/>; a <see cref="EnAreaState.Planned"/>
+  /// parent becomes <see cref="EnAreaState.Expanded"/>.
+  /// </summary>
+  /// <remarks>
+  /// The editor sets <c>Id = Count + 1</c>, <c>Depth</c> (parent's + 1, roots 0), appends the id to the
+  /// parent's <see cref="LilMapArea.ChildIds"/>, and derives the seed from the position, never from the id:
+  /// a root from the world seed and its index among roots (removed roots included), a child from its
+  /// parent's seed and its index in the parent's <see cref="LilMapArea.ChildIds"/> (removed children
+  /// included). Strings are interned; tags are stored sorted by string id, graph node ids by
+  /// <see cref="Guid.CompareTo(Guid)"/>.
+  /// </remarks>
+  /// <param name="spec">The area.</param>
+  /// <returns>Its id.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="spec"/> is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">
+  /// The space or a non-zero parent is unknown or removed, the role is undefined, a list is
+  /// <see langword="null"/>, a tag is <see langword="null"/>, empty or repeated, or a graph node id is
+  /// empty or repeated.
+  /// </exception>
+  /// <exception cref="InvalidOperationException">The parent is <see cref="EnAreaState.Finalized"/> (reset it first).</exception>
+  public int AddArea(LilAreaSpec spec)
+  {
+    if (spec is null) throw new ArgumentNullException(nameof(spec));
+    GetLiveSpace(spec.SpaceId, nameof(spec));
+    var parent = spec.ParentId == 0 ? null : GetLiveArea(spec.ParentId, nameof(spec));
+    if (parent is { State: EnAreaState.Finalized })
+      throw new InvalidOperationException($"Area {parent.Id} is finalized; reset it before adding children.");
+    if (!EnumBytes<EnAreaRole>.IsDefined((byte)spec.Role))
+      throw new ArgumentException($"Area role {spec.Role} is not defined.", nameof(spec));
+    CheckTags(spec.Tags, nameof(spec));
+    var nodeIds = SortedNodeIds(spec.GraphNodeIds, nameof(spec));
+
+    // Everything is checked; from here on the call only writes.
+    var tags = new List<int>(spec.Tags.Count);
+    foreach (var tag in spec.Tags) tags.Add(Intern(tag));
+    tags.Sort();
+
+    var id = Map.Areas.Count + 1;
+    var area = new LilMapArea
+    {
+      Id = id,
+      ParentId = spec.ParentId,
+      Depth = parent is null ? 0 : parent.Depth + 1,
+      Priority = spec.Priority,
+      SpaceId = spec.SpaceId,
+      Role = spec.Role,
+      Theme = InternOptional(spec.Theme),
+      Subtheme = InternOptional(spec.Subtheme),
+      Zone = InternOptional(spec.Zone),
+      Builder = InternOptional(spec.Builder),
+      Seed = parent is null
+        ? SeedDerivation.Derive(WorldSeed, SeedChannels.Map, CountRoots())
+        : SeedDerivation.Derive(parent.Seed, parent.ChildIds.Count),
+      Tags = tags,
+      GraphNodeIds = nodeIds,
+      State = EnAreaState.Planned,
+    };
+    Map.Areas.Add(area);
+
+    if (parent is not null)
+    {
+      parent.ChildIds.Add(id);
+      if (parent.State == EnAreaState.Planned) parent.State = EnAreaState.Expanded;
+    }
+
+    return id;
+  }
+
+  /// <summary>Mark a planned leaf as done: <see cref="EnAreaState.Planned"/> → <see cref="EnAreaState.Finalized"/>.</summary>
+  /// <param name="id">Id of a live area.</param>
+  /// <exception cref="ArgumentException"><paramref name="id"/> names no live area.</exception>
+  /// <exception cref="InvalidOperationException">The area is not <see cref="EnAreaState.Planned"/>, or it has live children.</exception>
+  public void FinalizeArea(int id)
+  {
+    var area = GetLiveArea(id, nameof(id));
+    if (area.State != EnAreaState.Planned)
+      throw new InvalidOperationException($"Area {id} is {area.State}; only a planned area can be finalized.");
+    if (HasLiveChildren(area))
+      throw new InvalidOperationException($"Area {id} has live children; only a leaf can be finalized.");
+    area.State = EnAreaState.Finalized;
+  }
+
+  /// <summary>
+  /// Return an area without live children to <see cref="EnAreaState.Planned"/>, for re-expansion (its old
+  /// children removed first) or for subdividing a finalized leaf.
+  /// </summary>
+  /// <param name="id">Id of a live area.</param>
+  /// <exception cref="ArgumentException"><paramref name="id"/> names no live area.</exception>
+  /// <exception cref="InvalidOperationException">The area has live children.</exception>
+  public void ResetArea(int id)
+  {
+    var area = GetLiveArea(id, nameof(id));
+    if (HasLiveChildren(area))
+      throw new InvalidOperationException($"Area {id} has live children; remove them before resetting it.");
+    area.State = EnAreaState.Planned;
+  }
+
+  /// <summary>
+  /// Hand a parent's cells to its children by the default fill rule: each child claims boxes, a child
+  /// overrides its parent, and where claims overlap the higher <see cref="LilMapArea.Priority"/> wins, ties
+  /// going to the lower id.
+  /// </summary>
+  /// <remarks>
+  /// <para>
+  /// Every claimed cell goes to the winning claim, whoever owned it before: free void (growth), the parent,
+  /// or any other area, whose bounds shrink accordingly. Avoiding other areas' cells is up to the builders
+  /// and morphers making the claims. Cells the parent owned that no claim covers become free (owner 0); to
+  /// keep a gap owned, give it to a <see cref="EnAreaRole.Reserved"/> child.
+  /// </para>
+  /// <para>
+  /// Every change goes through the same bookkeeping as <see cref="SetOwner"/>, so bounds stay tight. The
+  /// result does not depend on the order of <paramref name="claims"/>.
+  /// </para>
+  /// </remarks>
+  /// <param name="parentId">Id of a live area; its cells lie in its own space.</param>
+  /// <param name="claims">Boxes claimed by live leaf children of the parent in the parent's space.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="claims"/> is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">
+  /// The parent is unknown or removed, its space is removed, or a claim names an area that is unknown,
+  /// removed, not a child of the parent or in another space, or has a box that is invalid or outside the limits.
+  /// </exception>
+  /// <exception cref="InvalidOperationException">A claiming child has live children (only leaves own cells).</exception>
+  public void FillChildren(int parentId, IReadOnlyList<LilOwnerClaim> claims)
+  {
+    var parent = GetLiveArea(parentId, nameof(parentId));
+    if (claims is null) throw new ArgumentNullException(nameof(claims));
+    var space = GetLiveSpace(parent.SpaceId, nameof(parentId));
+    foreach (var claim in claims)
+    {
+      var child = GetLiveArea(claim.AreaId, nameof(claims));
+      if (child.ParentId != parentId)
+        throw new ArgumentException($"Area {child.Id} is not a child of area {parentId}.", nameof(claims));
+      if (child.SpaceId != parent.SpaceId)
+        throw new ArgumentException($"Area {child.Id} lies in space {child.SpaceId}, not in its parent's space {parent.SpaceId}.", nameof(claims));
+      if (HasLiveChildren(child))
+        throw new InvalidOperationException($"Area {child.Id} has live children; only leaves own cells.");
+      CheckBox(claim.Box, nameof(claims));
+    }
+
+    // New owner per affected cell. The winner order (priority, then id) is total, so claim order never matters.
+    var targets = new Dictionary<LilPoint, int>();
+    if (parent.Bounds is { } parentBox)
+    {
+      space.ForEachOwner(parentBox, (cell, owner) =>
+      {
+        if (owner == parentId) targets[cell] = 0;
+      });
+    }
+
+    foreach (var claim in claims)
+    {
+      var claimant = Map.Areas[claim.AreaId - 1];
+      ForEachCellIn(claim.Box, cell =>
+      {
+        if (targets.TryGetValue(cell, out var best) && best != 0 && !Wins(claimant, Map.Areas[best - 1])) return;
+        targets[cell] = claimant.Id;
+      });
+    }
+
+    // Everything is decided; write in cell order (bookkeeping is order-independent, but this keeps runs identical).
+    var cells = new List<LilPoint>(targets.Keys);
+    cells.Sort(ChunkAddressing.KeyComparer);
+    foreach (var cell in cells) WriteOwnerTracked(space, cell, targets[cell]);
+  }
+
+  /// <summary>Whether <paramref name="candidate"/> beats <paramref name="current"/> in the default fill rule.</summary>
+  private static bool Wins(LilMapArea candidate, LilMapArea current) =>
+    candidate.Priority > current.Priority || (candidate.Priority == current.Priority && candidate.Id < current.Id);
+
+  /// <summary>Number of root areas, removed ones included: the index of the next root.</summary>
+  private int CountRoots()
+  {
+    var roots = 0;
+    foreach (var area in Map.Areas)
+    {
+      if (area.ParentId == 0) roots++;
+    }
+    return roots;
+  }
+
+  /// <summary>Reject a null tag list, null or empty tags and repeated tags.</summary>
+  private static void CheckTags(IReadOnlyList<string>? tags, string paramName)
+  {
+    if (tags is null) throw new ArgumentException("The tag list must not be null.", paramName);
+    var seen = new HashSet<string>(StringComparer.Ordinal);
+    foreach (var tag in tags)
+    {
+      if (string.IsNullOrEmpty(tag)) throw new ArgumentException("Tags must not be null or empty.", paramName);
+      if (!seen.Add(tag)) throw new ArgumentException($"Tag \"{tag}\" is repeated.", paramName);
+    }
+  }
+
+  /// <summary>Copy graph node ids sorted, rejecting a null list, empty ids and repeats.</summary>
+  private static List<Guid> SortedNodeIds(IReadOnlyList<Guid>? nodeIds, string paramName)
+  {
+    if (nodeIds is null) throw new ArgumentException("The graph node id list must not be null.", paramName);
+    var sorted = new List<Guid>(nodeIds);
+    sorted.Sort();
+    for (var index = 0; index < sorted.Count; index++)
+    {
+      if (sorted[index] == Guid.Empty) throw new ArgumentException("Graph node ids must not be empty.", paramName);
+      if (index > 0 && sorted[index] == sorted[index - 1])
+        throw new ArgumentException($"Graph node id {sorted[index]} is repeated.", paramName);
+    }
+    return sorted;
+  }
+
+  #endregion
+
+  #region Del areas
+
+  /// <summary>
+  /// Remove an area and its whole subtree. Every cell owned by an area of the subtree becomes owner 0
+  /// (through the same bookkeeping as <see cref="SetOwner"/>, so the remaining ancestors' and the spaces'
+  /// bounds shrink, and the removed areas end with <c>Bounds == null</c>); then the areas are flagged,
+  /// deepest first.
+  /// </summary>
+  /// <remarks>
+  /// The parent keeps the ids in <c>ChildIds</c>, so siblings' seeds and the indices of children added later
+  /// are unchanged, and its state is left alone (re-expansion calls <see cref="ResetArea"/> afterwards).
+  /// Entities anchored in the freed cells are not checked; the validator reports them.
+  /// </remarks>
+  /// <param name="id">Id of a live area.</param>
+  /// <exception cref="ArgumentException">No such area, or it is removed.</exception>
+  /// <exception cref="InvalidOperationException">A live passage refers to an area of the subtree; remove the passage first.</exception>
+  public void RemoveArea(int id)
+  {
+    var root = GetLiveArea(id, nameof(id));
+    var subtree = CollectLiveSubtree(root);
+    var subtreeIds = new HashSet<int>();
+    foreach (var area in subtree) subtreeIds.Add(area.Id);
+    foreach (var passage in Map.Passages)
+    {
+      if (!passage.Removed && (subtreeIds.Contains(passage.AreaA) || subtreeIds.Contains(passage.AreaB)))
+        throw new InvalidOperationException($"Passage {passage.Id} connects areas {passage.AreaA} and {passage.AreaB}, inside the subtree of area {id}; remove it first.");
+    }
+
+    // Everything is checked; from here on the call only writes. Free the cells in (space, cell) order.
+    var cells = new SortedDictionary<int, SortedSet<LilPoint>>();
+    foreach (var area in subtree)
+    {
+      if (area.Bounds is not { } bounds) continue;
+      var space = Map.Spaces[area.SpaceId - 1];
+      space.ForEachOwner(bounds, (cell, owner) =>
+      {
+        if (!subtreeIds.Contains(owner)) return;
+        if (!cells.TryGetValue(space.Id, out var set)) cells.Add(space.Id, set = new SortedSet<LilPoint>(ChunkAddressing.KeyComparer));
+        set.Add(cell);
+      });
+    }
+    foreach (var (spaceId, set) in cells)
+    {
+      var space = Map.Spaces[spaceId - 1];
+      foreach (var cell in set) WriteOwnerTracked(space, cell, 0);
+    }
+
+    subtree.Sort((left, right) => left.Depth != right.Depth ? right.Depth.CompareTo(left.Depth) : left.Id.CompareTo(right.Id));
+    foreach (var area in subtree)
+    {
+      area.Removed = true;
+      area.Bounds = null;
+    }
+  }
+
+  /// <summary>An area and its live descendants, parents before children.</summary>
+  private List<LilMapArea> CollectLiveSubtree(LilMapArea root)
+  {
+    var subtree = new List<LilMapArea> { root };
+    for (var index = 0; index < subtree.Count; index++)
+    {
+      foreach (var childId in subtree[index].ChildIds)
+      {
+        var child = Map.Areas[childId - 1];
+        if (!child.Removed) subtree.Add(child);
+      }
+    }
+    return subtree;
+  }
+
+  #endregion
+}
