@@ -1,0 +1,381 @@
+using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
+using static LostInLimbo.LevelGen.Tests.Generator.Map.Validator.MapValidatorFixtures;
+
+namespace LostInLimbo.LevelGen.Tests.Generator.Map.Validator;
+
+/// <summary>
+/// Tests the object checks of map validation stage 3 (<see cref="MapObjectChecks"/>) through
+/// <see cref="MapValidator"/>: each check, broken once on the valid map, reports its code.
+/// </summary>
+public sealed class MapObjectChecksTests
+{
+  /// <summary>Rebuilds the stored bounds after raw writes (editor construction rewrites them).</summary>
+  private static LilMap Rebound(LilMap map) => new LevelMapEditor(map, 1).Map;
+
+  /// <summary>Adds a boundary type with a fresh key and returns its index.</summary>
+  private static ushort AddBoundaryType(LilMap map, string key, EnBoundaryKind kind, EnBoundaryFlags flags)
+  {
+    map.Strings.Add(key);
+    var index = (ushort)map.BoundaryTypes.Count;
+    map.BoundaryTypes.Add(new LilBoundaryType { Id = index, Kind = kind, Flags = flags, Thickness = 0.1f, Key = map.Strings.Count - 1 });
+    return index;
+  }
+
+  /// <summary>The two faces of the doorway.</summary>
+  private static readonly LilFaceRef DoorBottom = new(new LilPoint(4, 1, 0), EnDimension.X), DoorTop = new(new LilPoint(4, 1, 1), EnDimension.X);
+
+  /// <summary>Opening values: enums, kind vs axis, locks, inset.</summary>
+  public sealed class OpeningValueTests
+  {
+    [Fact]
+    public void UndefinedKind_IsReportedOnceWithoutAxisFollowUp()
+    {
+      // Arrange: An undefined opening kind.
+      var map = CreateValidMap();
+      map.Openings[0].Kind = (EnOpeningKind)99;
+
+      // Act/Assert: Only the enum issue.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Opening(1));
+    }
+
+    [Fact]
+    public void UndefinedPassableFrom_IsReported()
+    {
+      // Arrange: An undefined PassableFrom.
+      var map = CreateValidMap();
+      map.Openings[0].PassableFrom = (EnOpeningPass)7;
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Opening(1));
+    }
+
+    [Fact]
+    public void HatchOnXFaces_IsReported()
+    {
+      // Arrange: The doorway turned into a hatch.
+      var map = CreateValidMap();
+      map.Openings[0].Kind = EnOpeningKind.Hatch;
+
+      // Act/Assert: The opening and its rect are the subjects.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningKindAxisMismatch, LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, DoorRect));
+    }
+
+    [Fact]
+    public void WindowOnXFaces_IsAccepted()
+    {
+      // Arrange: The doorway turned into a window (any axis).
+      var map = CreateValidMap();
+      map.Openings[0].Kind = EnOpeningKind.Window;
+
+      // Act/Assert: No issue.
+      Assert.Empty(Validate(map).Issues);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LocksUnsortedOrRepeated_AreReported(bool repeated)
+    {
+      // Arrange: Two locks out of order, or the same lock twice.
+      var map = CreateValidMap();
+      var low = new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = new Guid("00000000-0000-0000-0000-000000000001") };
+      var high = new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = new Guid("00000000-0000-0000-0000-000000000002") };
+      map.Openings[0].Locks = repeated ? [low, low] : [high, low];
+
+      // Act/Assert: One issue for the opening.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningLocksNotSorted, LilIssueSubject.Opening(1));
+    }
+
+    [Fact]
+    public void SortedLocks_AreAccepted()
+    {
+      // Arrange: Two locks in order.
+      var map = CreateValidMap();
+      map.Openings[0].Locks =
+      [
+        new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = new Guid("00000000-0000-0000-0000-000000000001") },
+        new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = new Guid("00000000-0000-0000-0000-000000000002") },
+      ];
+
+      // Act/Assert: No issue.
+      Assert.Empty(Validate(map).Issues);
+    }
+
+    [Fact]
+    public void UndefinedLockType_IsReported()
+    {
+      // Arrange: A lock with an undefined type.
+      var map = CreateValidMap();
+      map.Openings[0].Locks = [new LilCondition { Type = (EnConditionType)9, RequiresPoi = Guid.NewGuid() }];
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Opening(1));
+    }
+
+    [Theory]
+    [InlineData(0.6f, 0f, 0.5f, 0f)] // no clear width (rect is 1 m wide)
+    [InlineData(0f, 1f, 0f, 1f)]     // no clear height (rect is 2 m high)
+    [InlineData(-0.1f, 0f, 0f, 0f)]  // negative margin
+    public void InvalidInset_IsReported(float minU, float minV, float maxU, float maxV)
+    {
+      // Arrange: The inset.
+      var map = CreateValidMap();
+      map.Openings[0].Inset = new LilInset(minU, minV, maxU, maxV);
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningInsetInvalid, LilIssueSubject.Opening(1));
+    }
+
+    [Fact]
+    public void InsetLeavingSmallClearArea_IsAccepted()
+    {
+      // Arrange: Margins that leave 0.1 m by 0.2 m.
+      var map = CreateValidMap();
+      map.Openings[0].Inset = new LilInset(0.45f, 0.9f, 0.45f, 0.9f);
+
+      // Act/Assert: No issue.
+      Assert.Empty(Validate(map).Issues);
+    }
+
+    [Fact]
+    public void RemovedOpening_IsNotChecked()
+    {
+      // Arrange: A removed opening with an undefined kind, a bad inset and unsorted locks.
+      var map = CreateValidMap();
+      var poi = Guid.NewGuid();
+      map.Openings.Add(new LilOpening
+      {
+        Id = 2, Removed = true, SpaceId = 1, Rect = DoorRect, Kind = (EnOpeningKind)99, Inset = new LilInset(-1, 0, 0, 0),
+        Locks = [new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = poi }, new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = poi }],
+      });
+
+      // Act/Assert: No issue.
+      Assert.Empty(Validate(map).Issues);
+    }
+  }
+
+  /// <summary>Opening rects: bounds and the faces they cover.</summary>
+  public sealed class OpeningFaceTests
+  {
+    [Fact]
+    public void RectOutsideSpaceBounds_IsReported()
+    {
+      // Arrange: A window on plane X = 5, one plane past the bounds' max edge, with its face cut raw.
+      var map = CreateValidMap();
+      var rect = new LilFaceRect(EnDimension.X, 5, 0, 0, 1, 1);
+      map.Openings.Add(new LilOpening { Id = 2, SpaceId = 1, Rect = rect, Kind = EnOpeningKind.Window });
+      map.Spaces[0].WriteFace(new LilFaceRef(new LilPoint(5, 0, 0), EnDimension.X), new LilFace(Wall, 0, 0, 2));
+
+      // Act/Assert: The opening and its rect are the subjects.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningOutsideSpaceBounds, LilIssueSubject.Opening(2), LilIssueSubject.Faces(1, rect));
+    }
+
+    [Fact]
+    public void RectFaceNotReferencingOpening_IsReported()
+    {
+      // Arrange: The doorway's top face loses its opening id.
+      var map = CreateValidMap();
+      map.Spaces[0].WriteFace(DoorTop, new LilFace(Wall, 1, 0, 0));
+
+      // Act/Assert: The opening, its rect and the face are the subjects.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningFaceMismatch, LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, DoorRect), LilIssueSubject.Face(1, DoorTop));
+    }
+
+    [Fact]
+    public void FaceOutsideRectReferencingOpening_IsReported()
+    {
+      // Arrange: A wall face beside the doorway references it.
+      var map = CreateValidMap();
+      var face = new LilFaceRef(new LilPoint(4, 0, 0), EnDimension.X);
+      map.Spaces[0].WriteFace(face, new LilFace(Wall, 1, 0, 1));
+
+      // Act/Assert: The opening and the face are the subjects.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningFaceMismatch, LilIssueSubject.Opening(1), LilIssueSubject.Face(1, face));
+    }
+
+    [Fact]
+    public void FaceInOtherSpaceReferencingOpening_IsReported()
+    {
+      // Arrange: A face of the annex (space 2) at the doorway's coordinates references it.
+      var map = CreateValidMap();
+      map.Spaces[1].WriteFace(DoorBottom, new LilFace(Wall, 0, 0, 1));
+
+      // Act/Assert: The opening and the face in space 2 are the subjects.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningFaceMismatch, LilIssueSubject.Opening(1), LilIssueSubject.Face(2, DoorBottom));
+    }
+
+    [Fact]
+    public void RectOnNonBlockingBoundary_IsReported()
+    {
+      // Arrange: Both doorway faces turned into a curtain (blocks nothing).
+      var map = CreateValidMap();
+      var curtain = AddBoundaryType(map, "curtain", EnBoundaryKind.Wall, EnBoundaryFlags.None);
+      map.Spaces[0].WriteFace(DoorBottom, new LilFace(curtain, 1, 0, 1));
+      map.Spaces[0].WriteFace(DoorTop, new LilFace(curtain, 1, 0, 1));
+
+      // Act/Assert: One issue naming the first face.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningFaceNotBlocking, LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, DoorRect), LilIssueSubject.Face(1, DoorBottom));
+    }
+
+    [Fact]
+    public void RectWithMixedBoundaryTypes_IsReported()
+    {
+      // Arrange: The doorway's top face gets a second blocking wall type.
+      var map = CreateValidMap();
+      var brick = AddBoundaryType(map, "brick", EnBoundaryKind.Wall, EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight);
+      map.Spaces[0].WriteFace(DoorTop, new LilFace(brick, 1, 0, 1));
+
+      // Act/Assert: The opening, its rect and the differing face are the subjects.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningMixedBoundaryTypes, LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, DoorRect), LilIssueSubject.Face(1, DoorTop));
+    }
+  }
+
+  /// <summary>Features: enums, direction, mount and support.</summary>
+  public sealed class FeatureTests
+  {
+    [Fact]
+    public void UndefinedMount_IsReportedOnce()
+    {
+      // Arrange: An undefined mount.
+      var map = CreateValidMap();
+      map.Features[0].Mount = (EnMount)42;
+
+      // Act/Assert: Only the enum issue.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Feature(1));
+    }
+
+    [Fact]
+    public void UndefinedKind_IsReportedOnce()
+    {
+      // Arrange: An undefined kind.
+      var map = CreateValidMap();
+      map.Features[0].Kind = (EnFeatureKind)42;
+
+      // Act/Assert: Only the enum issue.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Feature(1));
+    }
+
+    [Theory]
+    [InlineData(EnFeatureKind.Ladder, EnDir.N)]     // ladders take no direction
+    [InlineData(EnFeatureKind.Stairs, null)]        // stairs need one
+    [InlineData(EnFeatureKind.Ramp, EnDir.NE)]      // and it is cardinal
+    public void InvalidDirection_IsReported(EnFeatureKind kind, EnDir? direction)
+    {
+      // Arrange: The kind and direction.
+      var map = CreateValidMap();
+      map.Features[0].Kind = kind;
+      map.Features[0].Direction = direction;
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapFeatureDirectionInvalid, LilIssueSubject.Feature(1));
+    }
+
+    [Fact]
+    public void StairsWithCardinalDirection_AreAccepted()
+    {
+      // Arrange: Stairs going north.
+      var map = CreateValidMap();
+      map.Features[0].Kind = EnFeatureKind.Stairs;
+      map.Features[0].Direction = EnDir.N;
+
+      // Act/Assert: No issue.
+      Assert.Empty(Validate(map).Issues);
+    }
+
+    [Theory]
+    [InlineData(EnFeatureKind.Ladder, EnMount.Ceiling)]
+    [InlineData(EnFeatureKind.Rope, EnMount.XPlus)]
+    [InlineData(EnFeatureKind.Ramp, EnMount.Floor)]
+    public void MountNotAllowedForKind_IsReported(EnFeatureKind kind, EnMount mount)
+    {
+      // Arrange: The kind and mount (ramps get their direction).
+      var map = CreateValidMap();
+      map.Features[0].Kind = kind;
+      map.Features[0].Mount = mount;
+      if (kind.NeedsDirection()) map.Features[0].Direction = EnDir.N;
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapFeatureMountInvalid, LilIssueSubject.Feature(1));
+    }
+
+    [Fact]
+    public void LadderOnMountableWall_IsAccepted()
+    {
+      // Arrange: The ladder hung on the east wall (plane X = 4).
+      var map = CreateValidMap();
+      map.Features[0].Mount = EnMount.XPlus;
+
+      // Act/Assert: No issue.
+      Assert.Empty(Validate(map).Issues);
+    }
+
+    [Fact]
+    public void LadderAgainstSolidCells_IsAccepted()
+    {
+      // Arrange: Solid cells north of the ladder; the ladder hangs on them.
+      var map = CreateValidMap();
+      map.Spaces[0].WriteCell(new LilPoint(3, 4, 0), LilCell.Solid(0));
+      map.Spaces[0].WriteCell(new LilPoint(3, 4, 1), LilCell.Solid(0));
+      map.Features[0].Mount = EnMount.YPlus;
+      map = Rebound(map);
+
+      // Act/Assert: No issue.
+      Assert.Empty(Validate(map).Issues);
+    }
+
+    [Fact]
+    public void LadderWithoutSupport_NamesFirstBadCell()
+    {
+      // Arrange: The ladder hung on its open south side.
+      var map = CreateValidMap();
+      map.Features[0].Mount = EnMount.YMinus;
+
+      // Act/Assert: The feature and its bottom cell are the subjects.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapFeatureMountUnsupported, LilIssueSubject.Feature(1), LilIssueSubject.Cell(1, new LilPoint(3, 3, 0)));
+    }
+
+    [Fact]
+    public void LadderPartlySupported_NamesUnsupportedCell()
+    {
+      // Arrange: Only the bottom cell north of the ladder is solid.
+      var map = CreateValidMap();
+      map.Spaces[0].WriteCell(new LilPoint(3, 4, 0), LilCell.Solid(0));
+      map.Features[0].Mount = EnMount.YPlus;
+      map = Rebound(map);
+
+      // Act/Assert: The top cell lacks support.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapFeatureMountUnsupported, LilIssueSubject.Feature(1), LilIssueSubject.Cell(1, new LilPoint(3, 3, 1)));
+    }
+
+    [Fact]
+    public void RopeOnOpenCeiling_IsReported()
+    {
+      // Arrange: The ladder turned into a rope tied to a ceiling that is not there.
+      var map = CreateValidMap();
+      map.Features[0].Kind = EnFeatureKind.Rope;
+      map.Features[0].Mount = EnMount.Ceiling;
+
+      // Act/Assert: The top cell is named.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapFeatureMountUnsupported, LilIssueSubject.Feature(1), LilIssueSubject.Cell(1, new LilPoint(3, 3, 1)));
+    }
+
+    [Fact]
+    public void RopeUnderSlab_IsAccepted()
+    {
+      // Arrange: A rope tied to a slab (mountable) above its top cell.
+      var map = CreateValidMap();
+      var beam = AddBoundaryType(map, "beam", EnBoundaryKind.Slab, EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable);
+      map.Spaces[0].WriteFace(new LilFaceRef(new LilPoint(3, 3, 2), EnDimension.Z), new LilFace(beam, 0, 0, 0));
+      map.Features[0].Kind = EnFeatureKind.Rope;
+      map.Features[0].Mount = EnMount.Ceiling;
+
+      // Act/Assert: No issue.
+      Assert.Empty(Validate(map).Issues);
+    }
+  }
+}

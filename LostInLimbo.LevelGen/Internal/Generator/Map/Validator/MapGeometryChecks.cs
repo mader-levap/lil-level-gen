@@ -343,9 +343,8 @@ internal static class MapGeometryChecks
     var name = $"Face ({Format(faceRef.Cell)}, {faceRef.Axis}) of space {spaceId}";
     var boundary = map.BoundaryTypes[face.BoundaryType];
 
-    var isZ = faceRef.Axis == EnDimension.Z;
-    var wallLike = boundary.Kind == EnBoundaryKind.Wall || boundary.Kind == EnBoundaryKind.Railing;
-    if ((boundary.Kind == EnBoundaryKind.Slab && !isZ) || (wallLike && isZ))
+    // An undefined kind is reported by CheckBoundaryTypes.
+    if (EnumBytes<EnBoundaryKind>.IsDefined((byte)boundary.Kind) && !boundary.Kind.FitsAxis(faceRef.Axis))
       issues.Error(EnIssueCode.MapFaceBoundaryAxisMismatch, $"{name} has a {boundary.Kind} boundary (type {face.BoundaryType}) on a {faceRef.Axis} face.", subject);
 
     if (cellA.Fill == EnCellFill.Feature && cellB.Fill == EnCellFill.Feature && cellA.Feature != 0 && cellA.Feature == cellB.Feature)

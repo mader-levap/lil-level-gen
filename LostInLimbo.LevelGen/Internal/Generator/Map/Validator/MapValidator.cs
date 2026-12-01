@@ -22,8 +22,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 /// the limits (<see cref="MapIntegrity.CheckFundamentals"/>).</item>
 /// <item>References: every id, table index and string id in range and live
 /// (<see cref="MapIntegrity.CheckReferences"/>).</item>
-/// <item>Structure: tables, values, the grid and space bounds (<see cref="MapGeometryChecks"/>); the object
-/// checks follow.</item>
+/// <item>Structure: tables, values, the grid and space bounds (<see cref="MapGeometryChecks"/>), then the
+/// rules about objects (<see cref="MapObjectChecks"/>).</item>
 /// </list>
 /// <para>
 /// Stages 1 and 2 are shared with map editor construction. Issues of one code are capped at
@@ -62,7 +62,11 @@ internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options)
     [
       () => MapIntegrity.CheckFundamentals(_map, issues, cancellationToken),
       () => MapIntegrity.CheckReferences(_map!, issues, cancellationToken),
-      () => MapGeometryChecks.Check(_map!, issues, cancellationToken),
+      () =>
+      {
+        MapGeometryChecks.Check(_map!, issues, cancellationToken);
+        MapObjectChecks.Check(_map!, issues, cancellationToken);
+      },
     ];
 
     for (var stage = 0; stage < stages.Length; stage++)

@@ -4,6 +4,7 @@ using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Serialization;
 
 namespace LostInLimbo.LevelGen.Api;
@@ -138,7 +139,7 @@ public sealed partial class LevelMapEditor
       throw new ArgumentException($"Position {spec.Position} is not finite or outside the coordinate limits.", param);
     if (!IsUnitRotation(spec.Rotation))
       throw new ArgumentException($"Rotation {spec.Rotation} is not a finite unit quaternion.", param);
-    if (!IsInAnchorBox(spec.Position, spec.Anchor))
+    if (!MapRules.IsInAnchorBox(spec.Position, spec.Anchor))
       throw new ArgumentException($"Position {spec.Position} lies outside anchor cell {spec.Anchor}.", param);
     if (spec.Mount != EnMount.None)
     {
@@ -156,24 +157,10 @@ public sealed partial class LevelMapEditor
       throw new InvalidOperationException($"Anchor cell {spec.Anchor} is solid; anchor the entity in the cell in front of the solid.");
     if (space.GetOwner(spec.Anchor) == 0)
       throw new InvalidOperationException($"Anchor cell {spec.Anchor} is not owned by any area.");
-    if (spec.Mount != EnMount.None && !HasSupport(space, spec.Anchor, spec.Mount))
+    if (spec.Mount != EnMount.None && !MapRules.HasSupport(Map, space, spec.Anchor, spec.Mount))
       throw new InvalidOperationException($"Mount {spec.Mount} of cell {spec.Anchor} has no support.");
     if (spec.PoiId is { } poiId && _poiIds.Contains(poiId))
       throw new InvalidOperationException($"POI {poiId} is already realized by another live entity.");
-  }
-
-  /// <summary>
-  /// Whether a mount has support: <c>Floor</c> needs a movement-blocking boundary or a solid cell below;
-  /// walls and <c>Ceiling</c> need a mountable boundary or a solid cell behind.
-  /// </summary>
-  private bool HasSupport(LilSpace space, LilPoint anchor, EnMount mount)
-  {
-    var (face, side) = FaceAddressing.FaceOf(anchor, mount);
-    var needed = mount == EnMount.Floor ? EnBoundaryFlags.BlocksMovement : EnBoundaryFlags.Mountable;
-    if ((Map.BoundaryTypes[space.GetFace(face).BoundaryType].Flags & needed) != 0) return true;
-
-    var behind = face.GetCell(side.Opposite());
-    return CoordinateLimits.IsCellInLimits(behind) && space.GetCell(behind).Fill == EnCellFill.Solid;
   }
 
   /// <summary>Whether a quaternion is finite and of unit length within <see cref="MapTolerances.RotationEpsilon"/>.</summary>
@@ -182,14 +169,6 @@ public sealed partial class LevelMapEditor
     var length = rotation.Length();
     return !float.IsNaN(length) && !float.IsInfinity(length) && Math.Abs(length - 1f) <= MapTolerances.RotationEpsilon;
   }
-
-  /// <summary>Whether a position lies in the closed box of a cell, within <see cref="MapTolerances.PositionEpsilon"/>.</summary>
-  private static bool IsInAnchorBox(Vector3 position, LilPoint anchor) =>
-    IsInRange(position.X, anchor.X) && IsInRange(position.Y, anchor.Y) && IsInRange(position.Z, anchor.Z);
-
-  /// <summary>Whether a coordinate lies in <c>[cell, cell + 1]</c> within <see cref="MapTolerances.PositionEpsilon"/>.</summary>
-  private static bool IsInRange(float value, int cell) =>
-    value >= cell - MapTolerances.PositionEpsilon && value <= cell + 1 + MapTolerances.PositionEpsilon;
 
   /// <summary>Component of a point along an axis.</summary>
   private static int Component(LilPoint point, EnDimension axis) =>

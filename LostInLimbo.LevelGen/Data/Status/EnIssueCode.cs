@@ -8,8 +8,8 @@ namespace LostInLimbo.LevelGen.Data.Status;
 /// <para>There is deliberately no value 0, so a <see langword="default"/> code is detectably invalid.</para>
 /// <para>
 /// Declared <c>ushort</c> (not <c>byte</c> like map-data enums) so map codes fit their ranges:
-/// 200-299 for structural map checks (200-219 fundamentals, 220-239 references, 240-299 structure),
-/// 300-399 for map-graph consistency checks.
+/// 200-399 for structural map checks (200-219 fundamentals, 220-239 references, 240-269 geometry,
+/// 270-369 objects), 400-499 for map-graph consistency checks.
 /// </para>
 /// </remarks>
 public enum EnIssueCode : ushort
@@ -174,6 +174,33 @@ public enum EnIssueCode : ushort
   MapSpaceWithoutBoundsReferenced,
   /// <summary>A removed space still holds non-default grid data or has <c>Bounds</c>.</summary>
   MapRemovedSpaceNotEmpty,
+
+  #endregion
+
+  #region Map: objects
+
+  /// <summary>An enum field of a map object holds an undefined value.</summary>
+  MapEnumUndefined = 270,
+  /// <summary>A face of an opening's rect does not reference the opening, or a face outside the rect (or in another space) does.</summary>
+  MapOpeningFaceMismatch,
+  /// <summary>A face of an opening's rect has a boundary type without <c>BlocksMovement</c>.</summary>
+  MapOpeningFaceNotBlocking,
+  /// <summary>The faces of an opening's rect do not all share one boundary type.</summary>
+  MapOpeningMixedBoundaryTypes,
+  /// <summary>An opening's kind does not fit its rect's axis (doorways and arches on X/Y faces, hatches on Z faces).</summary>
+  MapOpeningKindAxisMismatch,
+  /// <summary>An opening's rect lies outside its space's bounds (faces on the max edge count as inside).</summary>
+  MapOpeningOutsideSpaceBounds,
+  /// <summary>An opening's locks are not sorted by type, then POI, or one repeats.</summary>
+  MapOpeningLocksNotSorted,
+  /// <summary>An opening's inset has a negative margin or leaves no clear area in its rect.</summary>
+  MapOpeningInsetInvalid,
+  /// <summary>A stairs or ramp feature lacks a cardinal direction, or another kind has one.</summary>
+  MapFeatureDirectionInvalid,
+  /// <summary>A feature's mount is not allowed for its kind.</summary>
+  MapFeatureMountInvalid,
+  /// <summary>A mounted ladder or rope has nothing to hang on at a cell of its mounted side.</summary>
+  MapFeatureMountUnsupported,
 
   #endregion
 }

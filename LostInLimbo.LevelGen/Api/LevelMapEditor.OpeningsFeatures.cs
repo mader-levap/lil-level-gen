@@ -4,6 +4,7 @@ using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Serialization;
 
@@ -83,7 +84,7 @@ public sealed partial class LevelMapEditor
     var rect = spec.Rect;
     if (!spec.Kind.FitsAxis(rect.Axis))
       throw new InvalidOperationException($"A {spec.Kind} can't lie on {rect.Axis} faces.");
-    if (space.Bounds is not { } bounds || !IsRectInBounds(rect, bounds))
+    if (space.Bounds is not { } bounds || !MapRules.IsRectInBounds(rect, bounds))
       throw new InvalidOperationException($"Rect {rect} lies outside the bounds of space {space.Id} ({space.Bounds?.ToString() ?? "none"}).");
 
     ushort? boundaryType = null;
@@ -124,16 +125,6 @@ public sealed partial class LevelMapEditor
       throw new InvalidOperationException($"PassableFrom {spec.PassableFrom}: the cells on that side of {spec.Rect} are not all under area {passage.AreaA} (AreaA of one-way passage {passage.Id}).");
   }
 
-  /// <summary>Whether a rect lies within a box: its plane in [min, max] (max-edge faces count), its U and V ranges inside.</summary>
-  private static bool IsRectInBounds(LilFaceRect rect, LilBox bounds)
-  {
-    var (minPlane, minU, minV) = FaceAddressing.FromPoint(rect.Axis, bounds.Min);
-    var (maxPlane, maxU, maxV) = FaceAddressing.FromPoint(rect.Axis, bounds.Max);
-    return rect.Plane >= minPlane && rect.Plane <= maxPlane
-      && rect.MinU >= minU && rect.MaxU <= maxU
-      && rect.MinV >= minV && rect.MaxV <= maxV;
-  }
-
   /// <summary>Copy locks sorted by type, then POI, rejecting a null list, null, undefined or empty conditions and repeats.</summary>
   private static List<LilCondition> SortedLocks(IReadOnlyList<LilCondition>? locks, string paramName)
   {
@@ -147,7 +138,7 @@ public sealed partial class LevelMapEditor
       sorted.Add(new LilCondition { Type = condition.Type, RequiresPoi = condition.RequiresPoi });
     }
 
-    sorted.Sort((left, right) => left.Type != right.Type ? left.Type.CompareTo(right.Type) : left.RequiresPoi.CompareTo(right.RequiresPoi));
+    sorted.Sort(MapRules.CompareLocks);
     for (var index = 1; index < sorted.Count; index++)
     {
       if (sorted[index] == sorted[index - 1])
@@ -250,9 +241,9 @@ public sealed partial class LevelMapEditor
     }
 
     if (spec.Mount == EnMount.None) return;
-    ForEachCellIn(MountedLayer(spec.Box, spec.Mount), cell =>
+    ForEachCellIn(MapRules.MountedLayer(spec.Box, spec.Mount), cell =>
     {
-      if (!HasSupport(space, cell, spec.Mount))
+      if (!MapRules.HasSupport(Map, space, cell, spec.Mount))
         throw new InvalidOperationException($"The {spec.Kind} has no support at mount {spec.Mount} of cell {cell}.");
     });
   }
@@ -268,23 +259,6 @@ public sealed partial class LevelMapEditor
       for (var offset = 1; offset < depth; offset++) rects.Add(new LilFaceRect(axis, plane + offset, minU, minV, sizeU, sizeV));
     }
     return rects;
-  }
-
-  /// <summary>The one-cell layer of a box next to the face a mount names (e.g. the top layer for <see cref="EnMount.Ceiling"/>).</summary>
-  private static LilBox MountedLayer(LilBox box, EnMount mount)
-  {
-    var min = box.Min;
-    var size = box.Size;
-    return mount switch
-    {
-      EnMount.XMinus => new LilBox(min, size with { X = 1 }),
-      EnMount.XPlus => new LilBox(min with { X = box.Max.X - 1 }, size with { X = 1 }),
-      EnMount.YMinus => new LilBox(min, size with { Y = 1 }),
-      EnMount.YPlus => new LilBox(min with { Y = box.Max.Y - 1 }, size with { Y = 1 }),
-      EnMount.Floor => new LilBox(min, size with { Z = 1 }),
-      EnMount.Ceiling => new LilBox(min with { Z = box.Max.Z - 1 }, size with { Z = 1 }),
-      _ => throw new ArgumentOutOfRangeException(nameof(mount), mount, "Mount must name one of the six faces."),
-    };
   }
 
   #endregion
