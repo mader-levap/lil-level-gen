@@ -18,7 +18,7 @@ namespace LostInLimbo.LevelGen.Api;
 /// <para>
 /// Construction checks the fundamentals and references the editor indexes with (see
 /// <see cref="LevelMapValidation"/>), then rebuilds all bookkeeping from the map: the string interner,
-/// the table key dictionaries, the portal index and the bounds counts. It rewrites the stored
+/// the table key dictionaries, the portal index, the POI ids of live entities and the bounds counts. It rewrites the stored
 /// <c>Bounds</c> of every area and space from the grids, so bounds left stale by hand edits are repaired.
 /// An editor constructed on the same map continues with the same ids, strings and bounds, so generation
 /// can pause and resume deterministically.
@@ -31,7 +31,7 @@ namespace LostInLimbo.LevelGen.Api;
 /// second editor) makes it stale; construct a new one.
 /// </para>
 /// </remarks>
-public sealed class LevelMapEditor
+public sealed partial class LevelMapEditor
 {
   #region State
 
@@ -46,6 +46,9 @@ public sealed class LevelMapEditor
 
   /// <summary>Per-layer counts keeping area and space bounds tight.</summary>
   private readonly BoundsTracker _bounds;
+
+  /// <summary>POI ids realized by live entities.</summary>
+  private readonly HashSet<Guid> _poiIds = [];
 
   #endregion
 
@@ -70,6 +73,10 @@ public sealed class LevelMapEditor
     IndexTable(map.BoundaryTypes, entry => entry.Key, _boundaryTypesByKey);
     IndexTable(map.Finishes, entry => entry.Key, _finishesByKey);
     PortalIndex = new Dictionary<LilFaceSideRef, LilPortalEndRef>(LevelMapQueries.GetPortalIndex(map));
+    foreach (var entity in map.Entities)
+    {
+      if (!entity.Removed && entity.PoiId is { } poiId) _poiIds.Add(poiId);
+    }
   }
 
   /// <summary>The map being edited.</summary>

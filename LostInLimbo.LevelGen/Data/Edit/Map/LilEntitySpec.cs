@@ -1,0 +1,40 @@
+using System;
+using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+
+namespace LostInLimbo.LevelGen.Data.Edit.Map;
+
+/// <summary>
+/// Input of <see cref="Api.LevelMapEditor.AddEntity"/>: the caller-set fields of a new
+/// <see cref="LilEntity"/>. The editor sets the id and interns <see cref="Key"/>.
+/// </summary>
+public sealed record LilEntitySpec
+{
+  /// <summary>Kind of entity.</summary>
+  public EnEntityKind Kind { get; init; }
+
+  /// <summary>Semantic key, e.g. "prop.bed.double"; not empty.</summary>
+  public string Key { get; init; } = "";
+
+  /// <summary>Id of the live space the entity lies in.</summary>
+  public int SpaceId { get; init; }
+
+  /// <summary>
+  /// Position in the space's frame, metres: within <see cref="MapTolerances.PositionEpsilon"/> of the closed
+  /// anchor box, and on the mounted face's plane when <see cref="Mount"/> is set.
+  /// </summary>
+  public Vector3 Position { get; init; }
+
+  /// <summary>Full rotation; a unit quaternion within <see cref="MapTolerances.RotationEpsilon"/>.</summary>
+  public Quaternion Rotation { get; init; } = Quaternion.Identity;
+
+  /// <summary>Cell the entity is in: not solid, and owned (its owner is the entity's area).</summary>
+  public LilPoint Anchor { get; init; }
+
+  /// <summary>Face of the anchor cell it hangs on, which must give support; <see cref="EnMount.None"/> = free-standing.</summary>
+  public EnMount Mount { get; init; }
+
+  /// <summary>Graph POI this entity realizes; set exactly when <see cref="Kind"/> is <see cref="EnEntityKind.Poi"/>, unique among live entities.</summary>
+  public Guid? PoiId { get; init; }
+}
