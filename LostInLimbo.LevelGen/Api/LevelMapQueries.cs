@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
@@ -68,6 +69,93 @@ public static class LevelMapQueries
       if (!index.ContainsKey(key)) index.Add(key, value);
     }
   }
+
+  /// <summary>
+  /// Get the rigid transform of a portal, carrying positions and directions from its <c>From</c> end to
+  /// its <c>To</c> end.
+  /// </summary>
+  /// <remarks>
+  /// The direction into <c>From</c> (away from <c>From.Side</c>) maps to the direction out of <c>To</c>
+  /// (towards <c>To.Side</c>); <c>From</c>'s +V axis maps to <c>To</c>'s +V axis rotated by <c>Turn</c>,
+  /// counter-clockwise seen from <c>To.Side</c>; the third axis follows from right-handedness (never a
+  /// mirror). The centre of <c>From.Rect</c> maps to the centre of <c>To.Rect</c>, so with sizes matching
+  /// under the turn the whole <c>From</c> rect maps onto the <c>To</c> rect. Deterministic; the rotation
+  /// is exact up to float rounding.
+  /// </remarks>
+  /// <param name="portal">The portal; its ends need defined axes and sides.</param>
+  /// <returns>The transform.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="portal"/> is null.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">An end's axis or side, or the turn, is not a defined value.</exception>
+  public static LilPortalTransform GetPortalTransform(LilPortal portal)
+  {
+    if (portal == null) throw new ArgumentNullException(nameof(portal));
+    var (intoFrom, vFrom) = EndAxes(portal.From, entering: true);
+    var (outOfTo, vTo) = EndAxes(portal.To, entering: false);
+    var turnedV = RotateQuarter(vTo, outOfTo, portal.Turn);
+    var wFrom = Vector3.Cross(intoFrom, vFrom);
+    var wTo = Vector3.Cross(outOfTo, turnedV);
+
+    // Row-vector convention (v' = v · M): row i of M is the image of basis vector e_i.
+    Vector3 Image(Vector3 axis) => GetComponent(intoFrom, axis) * outOfTo + GetComponent(vFrom, axis) * turnedV + GetComponent(wFrom, axis) * wTo;
+    var x = Image(Vector3.UnitX);
+    var y = Image(Vector3.UnitY);
+    var z = Image(Vector3.UnitZ);
+    var matrix = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1);
+    var rotation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(matrix));
+    var translation = RectCentre(portal.To.Rect) - Vector3.Transform(RectCentre(portal.From.Rect), rotation);
+    return new LilPortalTransform(rotation, translation);
+  }
+
+  /// <summary>
+  /// Unit normal of an end, pointing into the end (away from its side) when <paramref name="entering"/>,
+  /// out of it (towards its side) otherwise; and the unit +V axis of its faces.
+  /// </summary>
+  private static (Vector3 Normal, Vector3 V) EndAxes(LilPortalEnd end, bool entering)
+  {
+    var normal = UnitAxis(end.Rect.Axis);
+    var towardsSide = end.Side switch
+    {
+      EnFaceSide.A => -normal,
+      EnFaceSide.B => normal,
+      _ => throw new ArgumentOutOfRangeException(nameof(end), end.Side, "Unknown EnFaceSide value."),
+    };
+    return (entering ? -towardsSide : towardsSide, UnitAxis(end.Rect.Axis.GetV()));
+  }
+
+  /// <summary>Rotate a vector by a quarter turn counter-clockwise about a unit axis (right-hand rule).</summary>
+  private static Vector3 RotateQuarter(Vector3 vector, Vector3 axis, EnQuarterTurn turn)
+  {
+    var quarter = Vector3.Cross(axis, vector); // vector ⟂ axis: one quarter turn
+    return turn switch
+    {
+      EnQuarterTurn.R0 => vector,
+      EnQuarterTurn.R90 => quarter,
+      EnQuarterTurn.R180 => -vector,
+      EnQuarterTurn.R270 => -quarter,
+      _ => throw new ArgumentOutOfRangeException(nameof(turn), turn, "Unknown EnQuarterTurn value."),
+    };
+  }
+
+  /// <summary>Centre of a face rect in metres.</summary>
+  private static Vector3 RectCentre(LilFaceRect rect)
+  {
+    var normal = UnitAxis(rect.Axis);
+    var u = UnitAxis(rect.Axis.GetU());
+    var v = UnitAxis(rect.Axis.GetV());
+    return normal * rect.Plane + u * (rect.MinU + rect.SizeU / 2f) + v * (rect.MinV + rect.SizeV / 2f);
+  }
+
+  /// <summary>Unit vector along an axis.</summary>
+  private static Vector3 UnitAxis(EnDimension axis) => axis switch
+  {
+    EnDimension.X => Vector3.UnitX,
+    EnDimension.Y => Vector3.UnitY,
+    EnDimension.Z => Vector3.UnitZ,
+    _ => throw new ArgumentOutOfRangeException(nameof(axis), axis, "Unknown EnDimension value."),
+  };
+
+  /// <summary>Component of a vector along a unit basis vector.</summary>
+  private static float GetComponent(Vector3 vector, Vector3 basis) => Vector3.Dot(vector, basis);
 
   #endregion
 
