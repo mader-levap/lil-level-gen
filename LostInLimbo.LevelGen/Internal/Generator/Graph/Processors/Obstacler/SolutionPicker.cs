@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
-using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
+using LostInLimbo.LevelGen.Internal.Utils.Evals;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors.Obstacler;
 
@@ -84,29 +84,20 @@ internal sealed class SolutionPicker
       throw new ArgumentException("One flag per node is required.", nameof(excluded));
 
     var hops = MeasureHops(reachable, lockEdges);
-    var weights = new int[_graph.NodeCount];
-    var total = 0;
-    for (var node = 0; node < weights.Length; node++)
+    var candidates = new List<int>();
+    var weights = new List<int>();
+    for (var node = 0; node < _graph.NodeCount; node++)
     {
       if (!reachable[node]) continue;
       if (excluded != null && excluded[node]) continue;
       if (_graph.GetNode(node).Secret) continue;
 
-      weights[node] = ComputeWeight(node, hops[node]);
-      total += weights[node];
+      candidates.Add(node);
+      weights.Add(ComputeWeight(node, hops[node]));
     }
 
-    if (total == 0) return ObstacleWorkGraph.NoNode;
-
-    // Roll once on the cumulative weights and walk the candidates to the picked one.
-    var roll = _random.NextInt(total);
-    for (var node = 0; node < weights.Length; node++)
-    {
-      roll -= weights[node];
-      if (roll < 0) return node;
-    }
-
-    throw new InvalidOperationException("Solution weight roll landed outside the candidate list.");
+    if (candidates.Count == 0) return ObstacleWorkGraph.NoNode;
+    return EvalWeights.Pick(_random, candidates, weights);
   }
 
   /// <summary>

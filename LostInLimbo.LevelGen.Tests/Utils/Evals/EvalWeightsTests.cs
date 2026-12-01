@@ -274,4 +274,60 @@ public sealed class EvalWeightsTests
         () => EvalWeights.Pick(new SeededRandom(7), [1, 2], [0, 0]));
     }
   }
+
+  /// <summary>Tests that pin the pick rule shared by the generator's weighted choices.</summary>
+  public sealed class RuleTests
+  {
+    /// <summary>The roll-and-subtract walk the generator used before sharing <see cref="EvalWeights.Pick{T}"/>.</summary>
+    private static int SubtractWalk(SeededRandom random, int[] weights)
+    {
+      var roll = random.NextInt(weights.Sum());
+      for (var index = 0; index < weights.Length; index++)
+      {
+        roll -= weights[index];
+        if (roll < 0) return index;
+      }
+      throw new InvalidOperationException("Reference walk ran past its weights.");
+    }
+
+    [Fact]
+    public void Pick_MatchesSubtractWalkReference()
+    {
+      // Arrange: Weight arrays of 2 to 6 entries, zeros included, from a separate generator.
+      var shapes = new SeededRandom(1234);
+      for (var seed = 0; seed < 500; seed++)
+      {
+        var weights = new int[2 + shapes.NextInt(5)];
+        for (var index = 0; index < weights.Length; index++) weights[index] = shapes.NextInt(4);
+        if (weights.Sum() == 0) weights[0] = 1;
+        var values = Enumerable.Range(0, weights.Length).ToArray();
+
+        // Act: Pick with both rules from identically seeded generators.
+        var shared = new SeededRandom(seed);
+        var reference = new SeededRandom(seed);
+        var picked = EvalWeights.Pick(shared, values, weights);
+        var expected = SubtractWalk(reference, weights);
+
+        // Assert: Same index, and both consumed exactly one draw.
+        Assert.Equal(expected, picked);
+        Assert.Equal(reference.NextInt(1000), shared.NextInt(1000));
+      }
+    }
+
+    [Fact]
+    public void Pick_AcceptsListInputs()
+    {
+      // Arrange: The same values and weights as arrays and as lists.
+      int[] values = [22, 33, 44, 55];
+      int[] weights = [3, 1, 0, 2];
+
+      // Act/Assert: Same result on the same seed for every seed tried.
+      for (var seed = 0; seed < 50; seed++)
+      {
+        var fromArrays = EvalWeights.Pick(new SeededRandom(seed), values, weights);
+        var fromLists = EvalWeights.Pick(new SeededRandom(seed), values.ToList(), weights.ToList());
+        Assert.Equal(fromArrays, fromLists);
+      }
+    }
+  }
 }

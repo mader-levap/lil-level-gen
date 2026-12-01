@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
 namespace LostInLimbo.LevelGen.Internal.Utils.Evals;
@@ -31,24 +32,24 @@ internal static class EvalWeights
   /// <paramref name="values"/> is empty, or <paramref name="weights"/> differs from it in size.
   /// </exception>
   /// <exception cref="ArgumentOutOfRangeException">The weight total is not positive (see remarks).</exception>
-  public static T Pick<T>(SeededRandom random, T[] values, int[] weights)
+  public static T Pick<T>(SeededRandom random, IReadOnlyList<T> values, IReadOnlyList<int> weights)
   {
     if (random is null) throw new ArgumentNullException(nameof(random));
     if (values is null) throw new ArgumentNullException(nameof(values));
     if (weights is null) throw new ArgumentNullException(nameof(weights));
-    if (values.Length == 0) throw new ArgumentException("Values must have at least one element.", nameof(values));
-    if (values.Length != weights.Length)
+    if (values.Count == 0) throw new ArgumentException("Values must have at least one element.", nameof(values));
+    if (values.Count != weights.Count)
       throw new ArgumentException(
-        $"Weights must have the same size as values ({weights.Length} weights for {values.Length} values).",
+        $"Weights must have the same size as values ({weights.Count} weights for {values.Count} values).",
         nameof(weights));
-    if (values.Length == 1) return values[0]; // short-circuit, skips RNG draw
+    if (values.Count == 1) return values[0]; // short-circuit, skips RNG draw
 
     int total = 0;
-    for (int i = 0; i < weights.Length; i++) total += weights[i];
+    for (int i = 0; i < weights.Count; i++) total += weights[i];
 
     int roll = random.NextInt(total);
     int accumulator = 0;
-    for (int i = 0; i < weights.Length; i++)
+    for (int i = 0; i < weights.Count; i++)
     {
       accumulator += weights[i];
       if (roll < accumulator) return values[i]; // always true on last iteration: accumulator == total

@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Meta;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
+using LostInLimbo.LevelGen.Internal.Utils.Evals;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors;
 
@@ -120,15 +121,16 @@ internal sealed class ProcNodeObjectives
   {
     if (amount == 0) return;
 
-    var candidates = BuildCandidates(allowSecret, out var totalWeight);
+    var (hosts, weights) = BuildCandidates(allowSecret);
 
     // Candidates running out first is normal: the excess amount is ignored.
-    for (var ordinal = 0; ordinal < amount && candidates.Count > 0; ordinal++)
+    for (var ordinal = 0; ordinal < amount && hosts.Count > 0; ordinal++)
     {
-      var pick = PickWeighted(candidates, totalWeight);
-      totalWeight -= candidates[pick].Weight;
-      var node = _graph.Nodes[candidates[pick].Index];
-      candidates.RemoveAt(pick);
+      var host = EvalWeights.Pick(_random, hosts, weights);
+      var position = hosts.IndexOf(host); // Hosts are distinct node indices.
+      hosts.RemoveAt(position);
+      weights.RemoveAt(position);
+      var node = _graph.Nodes[host];
 
       node.Pois.Add(new LilPoi
       {
@@ -145,44 +147,22 @@ internal sealed class ProcNodeObjectives
   /// a reduced weight.
   /// </summary>
   /// <param name="allowSecret">Whether secret nodes are eligible hosts.</param>
-  /// <param name="totalWeight">Sum of all candidate weights; 0 when none qualify.</param>
-  /// <returns>Candidate node indices and weights in ascending node Id order; empty when none qualify.</returns>
-  private List<(int Index, int Weight)> BuildCandidates(bool allowSecret, out int totalWeight)
+  /// <returns>Candidate node indices and their weights (matched by position) in ascending node Id order; empty when none qualify.</returns>
+  private (List<int> Hosts, List<int> Weights) BuildCandidates(bool allowSecret)
   {
-    var candidates = new List<(int Index, int Weight)>(_graph.Nodes.Count);
-    totalWeight = 0;
+    var hosts = new List<int>(_graph.Nodes.Count);
+    var weights = new List<int>(_graph.Nodes.Count);
     foreach (var index in GraphIndex.NodeVisitOrder(_graph))
     {
       var node = _graph.Nodes[index];
       if (!allowSecret && node.Secret) continue;
       if (HasGoalPoi(node)) continue;
 
-      var weight = ComputeWeight(node, _options);
-      candidates.Add((index, weight));
-      totalWeight += weight;
+      hosts.Add(index);
+      weights.Add(ComputeWeight(node, _options));
     }
 
-    return candidates;
-  }
-
-  /// <summary>
-  /// Picks one candidate with a chance proportional to its weight.
-  /// </summary>
-  /// <param name="candidates">Non-empty candidate list; every weight is at least 1.</param>
-  /// <param name="totalWeight">Sum of the candidate weights.</param>
-  /// <returns>Position of the picked candidate within <paramref name="candidates"/>.</returns>
-  /// <exception cref="InvalidOperationException">The total does not match the candidate weights.</exception>
-  private int PickWeighted(List<(int Index, int Weight)> candidates, int totalWeight)
-  {
-    var roll = _random.NextInt(totalWeight);
-    for (var position = 0; position < candidates.Count; position++)
-    {
-      roll -= candidates[position].Weight;
-      if (roll < 0) return position;
-    }
-
-    // Unreachable: the roll is always below the total weight.
-    throw new InvalidOperationException("Weighted goal host pick ran past its candidate list.");
+    return (hosts, weights);
   }
 
   /// <summary>

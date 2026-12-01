@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Meta;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
+using LostInLimbo.LevelGen.Internal.Utils.Evals;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors;
 
@@ -292,8 +293,8 @@ internal sealed class ProcRelSecrets
 
     // Candidates in ascending Id order with integer weights: the nearest node carries the
     // highest weight, the farthest (at MaxExitDistance) still carries one.
-    var candidates = new List<(Guid Id, int Weight)>(hosts.Count);
-    var totalWeight = 0;
+    var candidates = new List<Guid>(hosts.Count);
+    var weights = new List<int>(hosts.Count);
     foreach (var index in hosts)
     {
       var node = _graph.Nodes[index];
@@ -301,22 +302,12 @@ internal sealed class ProcRelSecrets
       if (!distances.TryGetValue(node.Id, out var distance)) continue; // Not reachable under the current rules.
       if (!HasCapacity(node, degrees)) continue; // No free relationship slot left.
 
-      var weight = _options.MaxExitDistance + 1 - distance;
-      candidates.Add((node.Id, weight));
-      totalWeight += weight;
+      candidates.Add(node.Id);
+      weights.Add(_options.MaxExitDistance + 1 - distance);
     }
 
     if (candidates.Count == 0) return null;
-
-    var roll = _random.NextInt(totalWeight);
-    foreach (var candidate in candidates)
-    {
-      roll -= candidate.Weight;
-      if (roll < 0) return candidate.Id;
-    }
-
-    // Unreachable: the roll is always below the total weight.
-    throw new InvalidOperationException("Weighted exit pick ran past its candidate list.");
+    return EvalWeights.Pick(_random, candidates, weights);
   }
 
   /// <summary>

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
+using LostInLimbo.LevelGen.Internal.Utils.Evals;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors.Obstacler;
 
@@ -396,15 +397,7 @@ internal sealed class ObstaclePassMain
     }
 
     if (total == weights[0]) return candidates[0]; // Only the first is eligible: no roll.
-
-    var roll = _state.Random.NextInt(total);
-    for (var index = 0; index < candidates.Count; index++)
-    {
-      roll -= weights[index];
-      if (roll < 0) return candidates[index];
-    }
-
-    throw new InvalidOperationException("Cut weight roll landed outside the candidate list.");
+    return EvalWeights.Pick(_state.Random, candidates, weights);
   }
 
   /// <summary>

@@ -3,6 +3,7 @@ using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 using LostInLimbo.LevelGen.Internal.Prop.Data;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
+using LostInLimbo.LevelGen.Internal.Utils.Evals;
 
 namespace LostInLimbo.LevelGen.Internal.Prop.Resolvers.Graph;
 
@@ -39,7 +40,7 @@ internal sealed class ProcRelSizeResolver(PropData propData)
   /// <summary>Salt for the relative-size resolver sub-seed; keeps its draws off other resolvers' streams.</summary>
   private const long SaltProcRelSizeResolver = 0x63666772656C737A; // "cfgrelsz"
 
-  // Profile weights, out of ProfileWeightTotal.
+  // Profile weights, relative to each other.
 
   /// <summary>Weight of <see cref="EnProfile.SingleSize"/>.</summary>
   private const int WeightSingleSize = 5;
@@ -49,8 +50,10 @@ internal sealed class ProcRelSizeResolver(PropData propData)
   private const int WeightNearDefault = 30;
   /// <summary>Weight of <see cref="EnProfile.Varied"/>.</summary>
   private const int WeightVaried = 55;
-  /// <summary>Sum of all profile weights.</summary>
-  private const int ProfileWeightTotal = WeightSingleSize + WeightTwoSizes + WeightNearDefault + WeightVaried;
+  /// <summary>The profiles, matched by position with <see cref="ProfileWeights"/>.</summary>
+  private static readonly EnProfile[] Profiles = [EnProfile.SingleSize, EnProfile.TwoSizes, EnProfile.NearDefault, EnProfile.Varied];
+  /// <summary>Weight of each entry of <see cref="Profiles"/>.</summary>
+  private static readonly int[] ProfileWeights = [WeightSingleSize, WeightTwoSizes, WeightNearDefault, WeightVaried];
 
   // Step counts.
 
@@ -148,15 +151,7 @@ internal sealed class ProcRelSizeResolver(PropData propData)
 
   /// <summary>Rolls the profile by its weight.</summary>
   /// <returns>The picked profile.</returns>
-  private EnProfile PickProfile()
-  {
-    var roll = _random.NextInt(ProfileWeightTotal);
-    if (roll < WeightSingleSize) return EnProfile.SingleSize;
-    roll -= WeightSingleSize;
-    if (roll < WeightTwoSizes) return EnProfile.TwoSizes;
-    roll -= WeightTwoSizes;
-    return roll < WeightNearDefault ? EnProfile.NearDefault : EnProfile.Varied;
-  }
+  private EnProfile PickProfile() => EvalWeights.Pick(_random, Profiles, ProfileWeights);
 
   /// <summary>
   /// Computes the largest step count for the graph size:

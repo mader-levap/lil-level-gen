@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
+using LostInLimbo.LevelGen.Internal.Utils.Evals;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Builders;
 
@@ -293,30 +294,21 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
   private int PickTarget(int from, int[] degrees, int[] extraInDegrees, bool[,] extraPairs, int size)
   {
     var lastTarget = Math.Min(from + _config.MaxSkipDistance + 1, size - 1);
-    var totalWeight = 0;
+    var targets = new List<int>();
+    var weights = new List<int>();
     for (var to = from + 1; to <= lastTarget; to++)
     {
       if (extraPairs[from, to]) continue;
       if (extraInDegrees[to] >= _config.MaxExtraDegree) continue;
       if (degrees[to] >= _config.MaxEdges) continue;
-      totalWeight += _config.MaxSkipDistance + 1 - (to - from - 1);
+      targets.Add(to);
+      weights.Add(_config.MaxSkipDistance + 1 - (to - from - 1));
     }
 
-    if (totalWeight == 0)
+    if (targets.Count == 0)
       throw new InvalidOperationException("Extra relationship source has no eligible target.");
 
-    // Roll once on the cumulative weights and walk the candidates to the picked one.
-    var roll = Random.NextInt(totalWeight);
-    for (var to = from + 1; to <= lastTarget; to++)
-    {
-      if (extraPairs[from, to]) continue;
-      if (extraInDegrees[to] >= _config.MaxExtraDegree) continue;
-      if (degrees[to] >= _config.MaxEdges) continue;
-      roll -= _config.MaxSkipDistance + 1 - (to - from - 1);
-      if (roll < 0) return to;
-    }
-
-    throw new InvalidOperationException("Extra relationship weight roll landed outside the candidate list.");
+    return EvalWeights.Pick(Random, targets, weights);
   }
 
   /// <summary>
@@ -535,19 +527,15 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
   /// <returns>Index of the chosen solution node.</returns>
   private int PickSolutionNode(int nearestSource)
   {
-    var totalWeight = 0;
-    for (var distance = 0; nearestSource - distance >= 0 && distance <= _config.MaxConditionDistance; distance++)
-      totalWeight += _config.MaxConditionDistance + 1 - distance;
-
-    // Roll once on the cumulative weights and walk the candidates to the picked one.
-    var roll = Random.NextInt(totalWeight);
+    var nodes = new List<int>();
+    var weights = new List<int>();
     for (var distance = 0; nearestSource - distance >= 0 && distance <= _config.MaxConditionDistance; distance++)
     {
-      roll -= _config.MaxConditionDistance + 1 - distance;
-      if (roll < 0) return nearestSource - distance;
+      nodes.Add(nearestSource - distance);
+      weights.Add(_config.MaxConditionDistance + 1 - distance);
     }
 
-    throw new InvalidOperationException("Solution weight roll landed outside the candidate list.");
+    return EvalWeights.Pick(Random, nodes, weights);
   }
 
   /// <summary>
