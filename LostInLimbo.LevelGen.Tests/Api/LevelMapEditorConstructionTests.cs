@@ -1,5 +1,6 @@
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Data.Edit.Map;
+using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
@@ -20,13 +21,7 @@ public sealed class LevelMapEditorConstructionTests
   /// <summary>Asserts that an action throws <typeparamref name="TException"/> and leaves the map unchanged.</summary>
   private static void AssertRejected<TException>(LilMap map, Action act) where TException : Exception
   {
-    var before = map with
-    {
-      Strings = [.. map.Strings],
-      BoundaryTypes = map.BoundaryTypes.Select(entry => entry with { }).ToList(),
-      Finishes = map.Finishes.Select(entry => entry with { }).ToList(),
-      Spaces = [.. map.Spaces],
-    };
+    var before = WorldCopy.Copy(new LilWorld { Map = map })!.Map;
     Assert.Throws<TException>(act);
     DeepAssert.Equal(before, map);
   }

@@ -4,6 +4,7 @@ using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Serialization;
+using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
 namespace LostInLimbo.LevelGen.Api;
 
@@ -201,7 +202,180 @@ public sealed class LevelMapEditor
 
   #endregion
 
+  #region Areas
+
+  /// <summary>
+  /// Add an area to the tree. It starts <see cref="EnAreaState.Planned"/>; a <see cref="EnAreaState.Planned"/>
+  /// parent becomes <see cref="EnAreaState.Expanded"/>.
+  /// </summary>
+  /// <remarks>
+  /// The editor sets <c>Id = Count + 1</c>, <c>Depth</c> (parent's + 1, roots 0), appends the id to the
+  /// parent's <see cref="LilMapArea.ChildIds"/>, and derives the seed from the position, never from the id:
+  /// a root from the world seed and its index among roots (removed roots included), a child from its
+  /// parent's seed and its index in the parent's <see cref="LilMapArea.ChildIds"/> (removed children
+  /// included). Strings are interned; tags are stored sorted by string id, graph node ids by
+  /// <see cref="Guid.CompareTo(Guid)"/>.
+  /// </remarks>
+  /// <param name="spec">The area.</param>
+  /// <returns>Its id.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="spec"/> is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">
+  /// The space or a non-zero parent is unknown or removed, the role is undefined, a list is
+  /// <see langword="null"/>, a tag is <see langword="null"/>, empty or repeated, or a graph node id is
+  /// empty or repeated.
+  /// </exception>
+  /// <exception cref="InvalidOperationException">The parent is <see cref="EnAreaState.Finalized"/> (reset it first).</exception>
+  public int AddArea(LilAreaSpec spec)
+  {
+    if (spec is null) throw new ArgumentNullException(nameof(spec));
+    GetLiveSpace(spec.SpaceId, nameof(spec));
+    var parent = spec.ParentId == 0 ? null : GetLiveArea(spec.ParentId, nameof(spec));
+    if (parent is { State: EnAreaState.Finalized })
+      throw new InvalidOperationException($"Area {parent.Id} is finalized; reset it before adding children.");
+    if (!EnumBytes<EnAreaRole>.IsDefined((byte)spec.Role))
+      throw new ArgumentException($"Area role {spec.Role} is not defined.", nameof(spec));
+    CheckTags(spec.Tags, nameof(spec));
+    var nodeIds = SortedNodeIds(spec.GraphNodeIds, nameof(spec));
+
+    // Everything is checked; from here on the call only writes.
+    var tags = new List<int>(spec.Tags.Count);
+    foreach (var tag in spec.Tags) tags.Add(Intern(tag));
+    tags.Sort();
+
+    var id = Map.Areas.Count + 1;
+    var area = new LilMapArea
+    {
+      Id = id,
+      ParentId = spec.ParentId,
+      Depth = parent is null ? 0 : parent.Depth + 1,
+      Priority = spec.Priority,
+      SpaceId = spec.SpaceId,
+      Role = spec.Role,
+      Theme = InternOptional(spec.Theme),
+      Subtheme = InternOptional(spec.Subtheme),
+      Zone = InternOptional(spec.Zone),
+      Builder = InternOptional(spec.Builder),
+      Seed = parent is null
+        ? SeedDerivation.Derive(WorldSeed, SeedChannels.Map, CountRoots())
+        : SeedDerivation.Derive(parent.Seed, parent.ChildIds.Count),
+      Tags = tags,
+      GraphNodeIds = nodeIds,
+      State = EnAreaState.Planned,
+    };
+    Map.Areas.Add(area);
+
+    if (parent is not null)
+    {
+      parent.ChildIds.Add(id);
+      if (parent.State == EnAreaState.Planned) parent.State = EnAreaState.Expanded;
+    }
+
+    return id;
+  }
+
+  /// <summary>Mark a planned leaf as done: <see cref="EnAreaState.Planned"/> → <see cref="EnAreaState.Finalized"/>.</summary>
+  /// <param name="id">Id of a live area.</param>
+  /// <exception cref="ArgumentException"><paramref name="id"/> names no live area.</exception>
+  /// <exception cref="InvalidOperationException">The area is not <see cref="EnAreaState.Planned"/>, or it has live children.</exception>
+  public void FinalizeArea(int id)
+  {
+    var area = GetLiveArea(id, nameof(id));
+    if (area.State != EnAreaState.Planned)
+      throw new InvalidOperationException($"Area {id} is {area.State}; only a planned area can be finalized.");
+    if (HasLiveChildren(area))
+      throw new InvalidOperationException($"Area {id} has live children; only a leaf can be finalized.");
+    area.State = EnAreaState.Finalized;
+  }
+
+  /// <summary>
+  /// Return an area without live children to <see cref="EnAreaState.Planned"/>, for re-expansion (its old
+  /// children removed first) or for subdividing a finalized leaf.
+  /// </summary>
+  /// <param name="id">Id of a live area.</param>
+  /// <exception cref="ArgumentException"><paramref name="id"/> names no live area.</exception>
+  /// <exception cref="InvalidOperationException">The area has live children.</exception>
+  public void ResetArea(int id)
+  {
+    var area = GetLiveArea(id, nameof(id));
+    if (HasLiveChildren(area))
+      throw new InvalidOperationException($"Area {id} has live children; remove them before resetting it.");
+    area.State = EnAreaState.Planned;
+  }
+
+  #endregion
+
   #region Helpers
+
+  /// <summary>Get a live space by id.</summary>
+  /// <exception cref="ArgumentException">No such space, or it is removed.</exception>
+  private LilSpace GetLiveSpace(int id, string paramName)
+  {
+    if (id <= 0 || id > Map.Spaces.Count) throw new ArgumentException($"Space {id} does not exist.", paramName);
+    var space = Map.Spaces[id - 1];
+    if (space.Removed) throw new ArgumentException($"Space {id} is removed.", paramName);
+    return space;
+  }
+
+  /// <summary>Get a live area by id.</summary>
+  /// <exception cref="ArgumentException">No such area, or it is removed.</exception>
+  private LilMapArea GetLiveArea(int id, string paramName)
+  {
+    if (id <= 0 || id > Map.Areas.Count) throw new ArgumentException($"Area {id} does not exist.", paramName);
+    var area = Map.Areas[id - 1];
+    if (area.Removed) throw new ArgumentException($"Area {id} is removed.", paramName);
+    return area;
+  }
+
+  /// <summary>Whether an area has a child that is not removed.</summary>
+  private bool HasLiveChildren(LilMapArea area)
+  {
+    foreach (var childId in area.ChildIds)
+    {
+      if (!Map.Areas[childId - 1].Removed) return true;
+    }
+    return false;
+  }
+
+  /// <summary>Number of root areas, removed ones included: the index of the next root.</summary>
+  private int CountRoots()
+  {
+    var roots = 0;
+    foreach (var area in Map.Areas)
+    {
+      if (area.ParentId == 0) roots++;
+    }
+    return roots;
+  }
+
+  /// <summary>Intern an optional string; <see langword="null"/> or empty gives 0.</summary>
+  private int InternOptional(string? value) => string.IsNullOrEmpty(value) ? 0 : Intern(value!);
+
+  /// <summary>Reject a null tag list, null or empty tags and repeated tags.</summary>
+  private static void CheckTags(IReadOnlyList<string>? tags, string paramName)
+  {
+    if (tags is null) throw new ArgumentException("The tag list must not be null.", paramName);
+    var seen = new HashSet<string>(StringComparer.Ordinal);
+    foreach (var tag in tags)
+    {
+      if (string.IsNullOrEmpty(tag)) throw new ArgumentException("Tags must not be null or empty.", paramName);
+      if (!seen.Add(tag)) throw new ArgumentException($"Tag \"{tag}\" is repeated.", paramName);
+    }
+  }
+
+  /// <summary>Copy graph node ids sorted, rejecting a null list, empty ids and repeats.</summary>
+  private static List<Guid> SortedNodeIds(IReadOnlyList<Guid>? nodeIds, string paramName)
+  {
+    if (nodeIds is null) throw new ArgumentException("The graph node id list must not be null.", paramName);
+    var sorted = new List<Guid>(nodeIds);
+    sorted.Sort();
+    for (var index = 0; index < sorted.Count; index++)
+    {
+      if (sorted[index] == Guid.Empty) throw new ArgumentException("Graph node ids must not be empty.", paramName);
+      if (index > 0 && sorted[index] == sorted[index - 1])
+        throw new ArgumentException($"Graph node id {sorted[index]} is repeated.", paramName);
+    }
+    return sorted;
+  }
 
   /// <summary>Fill a key → index dictionary from a table, skipping entry 0; the lowest index wins on duplicate keys.</summary>
   private static void IndexTable<T>(List<T> table, Func<T, int> keyOf, Dictionary<int, ushort> index)
