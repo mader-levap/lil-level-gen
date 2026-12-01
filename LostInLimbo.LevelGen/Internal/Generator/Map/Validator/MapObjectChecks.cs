@@ -12,7 +12,8 @@ using LostInLimbo.LevelGen.Internal.Serialization;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
 /// <summary>
-/// Stage 3 of map validation, second part: rules about map objects (openings, features, passages and portals so far). Runs
+/// Stage 3 of map validation, second part: rules about map objects: openings, features, passages, portals, the
+/// area tree, ownership, entities, pieces and the order of id lists. Runs
 /// after <see cref="MapGeometryChecks"/>, only on maps that passed stages 1 and 2 (<see cref="MapIntegrity"/>),
 /// so references may be indexed without checks.
 /// </summary>
@@ -23,7 +24,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 /// order), so the issues and which survive the per-code cap are the same for the same map. Read-only and
 /// deterministic.
 /// </remarks>
-internal static class MapObjectChecks
+internal static partial class MapObjectChecks
 {
   /// <summary>Runs every object check.</summary>
   /// <param name="map">Map that passed stages 1 and 2 without errors.</param>
@@ -43,6 +44,13 @@ internal static class MapObjectChecks
       CheckPassageOpeningPlaces,
       CheckPortals,
       CheckPortalPassages,
+      CheckAreaTree,
+      CheckAreaContents,
+      CheckAreaBounds,
+      CheckOwnership,
+      CheckEntities,
+      CheckPieces,
+      CheckIdListOrder,
     ];
     foreach (var check in checks)
     {

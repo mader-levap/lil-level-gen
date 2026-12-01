@@ -188,6 +188,22 @@ internal static class MapRules
     return problem;
   }
 
+  /// <summary>
+  /// Whether a mounted entity's position lies on the plane of the mounted face of its anchor cell, within
+  /// <see cref="MapTolerances.PositionEpsilon"/>.
+  /// </summary>
+  /// <param name="position">Position in metres.</param>
+  /// <param name="anchor">Anchor cell.</param>
+  /// <param name="mount">Face of the anchor cell; not <see cref="EnMount.None"/>.</param>
+  /// <returns><see langword="true"/> when the position lies on the plane.</returns>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="mount"/> names no face.</exception>
+  public static bool IsOnMountPlane(Vector3 position, LilPoint anchor, EnMount mount)
+  {
+    var (face, _) = FaceAddressing.FaceOf(anchor, mount);
+    var coordinate = face.Axis switch { EnDimension.X => position.X, EnDimension.Y => position.Y, _ => position.Z };
+    return Math.Abs(coordinate - face.Plane) <= MapTolerances.PositionEpsilon;
+  }
+
   /// <summary>Whether a position lies in the closed box of a cell, within <see cref="MapTolerances.PositionEpsilon"/>.</summary>
   /// <param name="position">Position in metres.</param>
   /// <param name="anchor">Anchor cell.</param>

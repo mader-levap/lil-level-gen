@@ -1,3 +1,4 @@
+using System.Numerics;
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -172,8 +173,12 @@ public sealed class MapObjectChecksTests
       map.Openings.Add(new LilOpening { Id = 2, SpaceId = 1, Rect = rect, Kind = EnOpeningKind.Window });
       map.Spaces[0].WriteFace(new LilFaceRef(new LilPoint(5, 0, 0), EnDimension.X), new LilFace(Wall, 0, 0, 2));
 
-      // Act/Assert: The opening and its rect are the subjects.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningOutsideSpaceBounds, LilIssueSubject.Opening(2), LilIssueSubject.Faces(1, rect));
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: The opening and its rect are the subjects (a face outside the bounds also has no owned cell beside it).
+      Assert.Equal([EnIssueCode.MapOpeningOutsideSpaceBounds, EnIssueCode.MapBoundaryWithoutOwnedCell], result.Issues.Select(issue => issue.Code));
+      Assert.Equal([LilIssueSubject.Opening(2), LilIssueSubject.Faces(1, rect)], result.Issues[0].Subjects);
     }
 
     [Fact]
@@ -207,12 +212,13 @@ public sealed class MapObjectChecksTests
     [Fact]
     public void FaceInOtherSpaceReferencingOpening_IsReported()
     {
-      // Arrange: A face of the annex (space 2) at the doorway's coordinates references it.
+      // Arrange: A wall face between two annex cells (space 2) references it.
       var map = CreateValidMap();
-      map.Spaces[1].WriteFace(DoorBottom, new LilFace(Wall, 0, 0, 1));
+      var face = new LilFaceRef(new LilPoint(1, 0, 0), EnDimension.X);
+      map.Spaces[1].WriteFace(face, new LilFace(Wall, 0, 0, 1));
 
       // Act/Assert: The opening and the face in space 2 are the subjects.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningFaceMismatch, LilIssueSubject.Opening(1), LilIssueSubject.Face(2, DoorBottom));
+      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningFaceMismatch, LilIssueSubject.Opening(1), LilIssueSubject.Face(2, face));
     }
 
     [Fact]
@@ -813,6 +819,610 @@ public sealed class MapObjectChecksTests
     {
       map.Spaces[0].WriteOwner(cell, owner);
       return map;
+    }
+  }
+
+  /// <summary>Graph node ids in ascending order.</summary>
+  private static readonly Guid G1 = new("00000000-0000-0000-0000-000000000001"), G2 = new("00000000-0000-0000-0000-000000000002"), G3 = new("00000000-0000-0000-0000-000000000003");
+
+  /// <summary>
+  /// A valid map with an area tree, built through the editor. Space 1: Storey (1, theme "castle", tag
+  /// "storey", nodes {G1, G2}, expanded) with children Hall (2, subtheme "keep", node G1, planned) owning
+  /// (0..1, 0..1, 0) and Room (3, node G2, finalized) owning (2..3, 0..1, 0); a mountable wall on plane X = 2.
+  /// Entities: a POI chest (1) at (0, 0, 0) and a torch (2) anchored at (1, 1, 0), mounted on the wall (XPlus).
+  /// Pieces: 0 from the torch, 1 from the hall's cells, 2 from the wall's faces.
+  /// </summary>
+  private static LilMap CreateTreeMap()
+  {
+    var editor = new LevelMapEditor(new LilMap(), 1);
+    editor.AddSpace();
+    var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable, Thickness = 0.2f });
+    var storey = editor.AddArea(new LilAreaSpec { SpaceId = 1, Theme = "castle", Tags = ["storey"], GraphNodeIds = [G1, G2] });
+    var hall = editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = storey, Subtheme = "keep", GraphNodeIds = [G1] });
+    var room = editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = storey, GraphNodeIds = [G2] });
+    editor.FillOwners(1, Box(0, 0, 0, 1, 1, 0), hall);
+    editor.FillOwners(1, Box(2, 0, 0, 3, 1, 0), room);
+    editor.FinalizeArea(room);
+    editor.FillFaces(1, WallRect, new LilFace(wall, 0, 0, 0));
+    editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Poi, Key = "poi.chest", SpaceId = 1, Anchor = new LilPoint(0, 0, 0), Position = new Vector3(0.5f, 0.5f, 0.5f), PoiId = Guid.NewGuid() });
+    var torch = editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Key = "prop.torch", SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Mount = EnMount.XPlus, Position = new Vector3(2f, 1.5f, 0.5f) });
+    var mesh = editor.Intern("mesh");
+    editor.Map.Pieces.Add(new LilPiece { AssetKey = mesh, SpaceId = 1, Source = new LilPieceSource(EnPieceSource.Entity, null, null, torch) });
+    editor.Map.Pieces.Add(new LilPiece { AssetKey = mesh, SpaceId = 1, Source = new LilPieceSource(EnPieceSource.Cells, Box(0, 0, 0, 1, 1, 0), null, 0) });
+    editor.Map.Pieces.Add(new LilPiece { AssetKey = mesh, SpaceId = 1, Source = new LilPieceSource(EnPieceSource.Faces, null, WallRect, 0) });
+    return editor.Map;
+  }
+
+  /// <summary>The wall between Hall and Room (plane X = 2, y 0..1, z 0).</summary>
+  private static readonly LilFaceRect WallRect = new(EnDimension.X, 2, 0, 0, 2, 1);
+
+  /// <summary>Adds an area raw (no bookkeeping) and returns it.</summary>
+  private static LilMapArea AddRawArea(LilMap map, int parentId, int depth, bool removed = false)
+  {
+    var area = new LilMapArea { Id = map.Areas.Count + 1, SpaceId = 1, ParentId = parentId, Depth = depth, Removed = removed };
+    map.Areas.Add(area);
+    return area;
+  }
+
+  /// <summary>Asserts the result holds an issue of the code with exactly these subjects.</summary>
+  private static void AssertHasIssue(LilResult result, EnIssueCode code, params LilIssueSubject[] subjects) =>
+    Assert.Contains(result.Issues, issue => issue.Code == code && issue.Subjects.SequenceEqual(subjects));
+
+  /// <summary>The area tree: links, cycles, depth, roles and states, graph node ids, theme path, bounds.</summary>
+  public sealed class AreaTreeTests
+  {
+    [Fact]
+    public void TreeMap_HasNoIssues()
+    {
+      // Act: Validate the tree map.
+      var result = Validate(CreateTreeMap());
+
+      // Assert: No issues.
+      Assert.Empty(result.Issues);
+    }
+
+    [Fact]
+    public void UndefinedState_IsReportedOnce()
+    {
+      // Arrange: An undefined state on the room.
+      var map = CreateTreeMap();
+      map.Areas[2].State = (EnAreaState)9;
+
+      // Act/Assert: Only the enum issue.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Area(3));
+    }
+
+    [Fact]
+    public void ChildWithOtherParent_IsReported()
+    {
+      // Arrange: The storey also lists a root area.
+      var map = CreateTreeMap();
+      AddRawArea(map, parentId: 0, depth: 0);
+      map.Areas[0].ChildIds.Add(4);
+
+      // Act/Assert: The storey and the stray child are named.
+      AssertHasIssue(Validate(map), EnIssueCode.MapAreaTreeInvalid, LilIssueSubject.Area(1), LilIssueSubject.Area(4));
+    }
+
+    [Fact]
+    public void ParentNotListingChild_IsReported()
+    {
+      // Arrange: A child of the storey that the storey does not list.
+      var map = CreateTreeMap();
+      AddRawArea(map, parentId: 1, depth: 1);
+
+      // Act/Assert: The child and the parent are named.
+      AssertHasIssue(Validate(map), EnIssueCode.MapAreaTreeInvalid, LilIssueSubject.Area(4), LilIssueSubject.Area(1));
+    }
+
+    [Fact]
+    public void ParentCycle_IsReportedForEveryAreaOnIt_WithoutHanging()
+    {
+      // Arrange: Storey and room parent each other (consistently listed).
+      var map = CreateTreeMap();
+      map.Areas[0].ParentId = 3;
+      map.Areas[2].ChildIds.Add(1);
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: Both areas on the cycle are reported.
+      AssertHasIssue(result, EnIssueCode.MapAreaTreeInvalid, LilIssueSubject.Area(1));
+      AssertHasIssue(result, EnIssueCode.MapAreaTreeInvalid, LilIssueSubject.Area(3));
+    }
+
+    [Fact]
+    public void WrongDepth_IsReported()
+    {
+      // Arrange: The hall's depth off.
+      var map = CreateTreeMap();
+      map.Areas[1].Depth = 5;
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaDepthMismatch, LilIssueSubject.Area(2));
+    }
+
+    [Fact]
+    public void PlannedAreaWithChildren_IsReported()
+    {
+      // Arrange: The storey back to planned while it has children.
+      var map = CreateTreeMap();
+      map.Areas[0].State = EnAreaState.Planned;
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaStateInvalid, LilIssueSubject.Area(1));
+    }
+
+    [Fact]
+    public void ExpandedAreaWithoutChildren_IsReported()
+    {
+      // Arrange: The room marked expanded, without children.
+      var map = CreateTreeMap();
+      map.Areas[2].State = EnAreaState.Expanded;
+
+      // Act/Assert: The state is reported (its node list is then not the empty union either).
+      AssertHasIssue(Validate(map), EnIssueCode.MapAreaStateInvalid, LilIssueSubject.Area(3));
+    }
+
+    [Fact]
+    public void ReservedAreaWithChildren_IsReported()
+    {
+      // Arrange: The storey made reserved (its node list then breaks the reserved rule too).
+      var map = CreateTreeMap();
+      map.Areas[0].Role = EnAreaRole.Reserved;
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: The leaf rule and the node rule are reported.
+      AssertHasIssue(result, EnIssueCode.MapAreaStateInvalid, LilIssueSubject.Area(1));
+      AssertHasIssue(result, EnIssueCode.MapAreaGraphNodeIdsInvalid, LilIssueSubject.Area(1));
+    }
+
+    [Fact]
+    public void FinalizedAreaWithTwoNodes_IsReported()
+    {
+      // Arrange: The finalized room lists two nodes (the storey's union follows, so only the limit breaks).
+      var map = CreateTreeMap();
+      map.Areas[2].GraphNodeIds = [G2, G3];
+      map.Areas[0].GraphNodeIds = [G1, G2, G3];
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaGraphNodeIdsInvalid, LilIssueSubject.Area(3));
+    }
+
+    [Fact]
+    public void PlannedLeafWithSeveralNodes_IsAccepted()
+    {
+      // Arrange: The planned hall's contract names two nodes; the storey lists the union.
+      var map = CreateTreeMap();
+      map.Areas[1].GraphNodeIds = [G1, G3];
+      map.Areas[0].GraphNodeIds = [G1, G2, G3];
+
+      // Act/Assert: No issue.
+      Assert.Empty(Validate(map).Issues);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UnsortedOrEmptyNodeIds_AreReported(bool empty)
+    {
+      // Arrange: The storey's ids reversed, or with an empty id.
+      var map = CreateTreeMap();
+      map.Areas[0].GraphNodeIds = empty ? [Guid.Empty, G1, G2] : [G2, G1];
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaGraphNodeIdsInvalid, LilIssueSubject.Area(1));
+    }
+
+    [Fact]
+    public void ReservedAreaWithNodes_IsReported()
+    {
+      // Arrange: The room (a finalized leaf) made reserved, keeping its node.
+      var map = CreateTreeMap();
+      map.Areas[2].Role = EnAreaRole.Reserved;
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaGraphNodeIdsInvalid, LilIssueSubject.Area(3));
+    }
+
+    [Fact]
+    public void ExpandedAreaNotListingChildrensUnion_IsReported()
+    {
+      // Arrange: The storey forgets the room's node.
+      var map = CreateTreeMap();
+      map.Areas[0].GraphNodeIds = [G1];
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaGraphNodeIdsInvalid, LilIssueSubject.Area(1));
+    }
+
+    [Fact]
+    public void ZoneWithoutSubtheme_IsReported()
+    {
+      // Arrange: The room sets a zone; nothing above it sets a subtheme.
+      var map = CreateTreeMap();
+      map.Strings.Add("attic");
+      map.Areas[2].Zone = map.Strings.Count - 1;
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaThemePathInvalid, LilIssueSubject.Area(3));
+    }
+
+    [Fact]
+    public void SubthemeWithoutTheme_IsReported()
+    {
+      // Arrange: The storey drops its theme; the hall keeps its subtheme.
+      var map = CreateTreeMap();
+      map.Areas[0].Theme = 0;
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaThemePathInvalid, LilIssueSubject.Area(2));
+    }
+
+    [Fact]
+    public void StaleLeafBounds_NameStoredAndExpectedBoxes()
+    {
+      // Arrange: The hall's bounds one cell short.
+      var map = CreateTreeMap();
+      var stale = Box(0, 0, 0, 0, 1, 0);
+      map.Areas[1].Bounds = stale;
+
+      // Act/Assert: The area, then the stored and expected boxes.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaBoundsNotTight, LilIssueSubject.Area(2), LilIssueSubject.Cells(1, stale), LilIssueSubject.Cells(1, Box(0, 0, 0, 1, 1, 0)));
+    }
+
+    [Fact]
+    public void MissingParentBounds_AreReported()
+    {
+      // Arrange: The storey (owning nothing itself) loses the bounds its children give it.
+      var map = CreateTreeMap();
+      map.Areas[0].Bounds = null;
+
+      // Act/Assert: The expected box spans both children.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaBoundsNotTight, LilIssueSubject.Area(1), LilIssueSubject.Cells(1, Box(0, 0, 0, 3, 1, 0)));
+    }
+
+    [Fact]
+    public void LeafWithoutCells_IsAWarningOnly()
+    {
+      // Arrange: A new planned child of the storey with no cells.
+      var editor = new LevelMapEditor(CreateTreeMap(), 1);
+      var empty = editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = 1 });
+
+      // Act: Validate.
+      var result = Validate(editor.Map);
+
+      // Assert: One warning; validation still succeeds.
+      Assert.True(result.Success);
+      var issue = Assert.Single(result.Issues);
+      Assert.Equal(EnIssueSeverity.Warning, issue.Severity);
+      Assert.Equal(EnIssueCode.MapLeafWithoutCells, issue.Code);
+      Assert.Equal([LilIssueSubject.Area(empty)], issue.Subjects);
+    }
+
+    [Fact]
+    public void ChildInAnotherSpace_IsAccepted()
+    {
+      // Arrange: A child of the storey in a second space (bigger on the inside), owning cells there.
+      var editor = new LevelMapEditor(CreateTreeMap(), 1);
+      var inside = editor.AddSpace();
+      var child = editor.AddArea(new LilAreaSpec { SpaceId = inside, ParentId = 1 });
+      editor.FillOwners(inside, Box(10, 10, 0, 12, 12, 0), child);
+
+      // Act/Assert: No issue; the storey's bounds stay in space 1.
+      Assert.Empty(Validate(editor.Map).Issues);
+      Assert.Equal(Box(0, 0, 0, 3, 1, 0), editor.Map.Areas[0].Bounds);
+    }
+
+    [Fact]
+    public void RemovedAreaListingLiveChild_IsReported()
+    {
+      // Arrange: A removed area that still lists the hall.
+      var map = CreateTreeMap();
+      AddRawArea(map, parentId: 0, depth: 0, removed: true).ChildIds.Add(2);
+
+      // Act/Assert: The removed area and the hall are named.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapRemovedAreaInvalid, LilIssueSubject.Area(4), LilIssueSubject.Area(2));
+    }
+
+    [Fact]
+    public void RemovedAreaWithBounds_IsReported()
+    {
+      // Arrange: A removed area that kept its bounds.
+      var map = CreateTreeMap();
+      AddRawArea(map, parentId: 0, depth: 0, removed: true).Bounds = Box(0, 0, 0, 0, 0, 0);
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapRemovedAreaInvalid, LilIssueSubject.Area(4));
+    }
+  }
+
+  /// <summary>Ownership: owners are live leaves of the space; boundaries have an owned cell beside them.</summary>
+  public sealed class OwnershipTests
+  {
+    [Fact]
+    public void CellOwnedByExpandedArea_IsReported()
+    {
+      // Arrange: One hall cell handed to the storey (bounds unchanged: the hall keeps its corners).
+      var map = CreateTreeMap();
+      map.Spaces[0].WriteOwner(new LilPoint(0, 1, 0), 1);
+
+      // Act/Assert: The storey and the cell are named.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapOwnerNotLiveLeaf, LilIssueSubject.Area(1), LilIssueSubject.Cell(1, new LilPoint(0, 1, 0)));
+    }
+
+    [Fact]
+    public void CellOwnedByAreaOfAnotherSpace_IsReported()
+    {
+      // Arrange: An area of space 2 owning a cell of space 1.
+      var editor = new LevelMapEditor(CreateTreeMap(), 1);
+      var other = editor.AddArea(new LilAreaSpec { SpaceId = editor.AddSpace() });
+      editor.Map.Spaces[0].WriteOwner(new LilPoint(0, 1, 0), other);
+
+      // Act/Assert: The owner and the cell are named.
+      AssertHasIssue(Validate(editor.Map), EnIssueCode.MapOwnerNotLiveLeaf, LilIssueSubject.Area(other), LilIssueSubject.Cell(1, new LilPoint(0, 1, 0)));
+    }
+
+    [Fact]
+    public void BoundaryWithoutOwnedCell_IsReported()
+    {
+      // Arrange: A wall face far from any owned cell.
+      var map = CreateTreeMap();
+      var face = new LilFaceRef(new LilPoint(10, 10, 0), EnDimension.X);
+      map.Spaces[0].WriteFace(face, new LilFace(1, 0, 0, 0));
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapBoundaryWithoutOwnedCell, LilIssueSubject.Face(1, face));
+    }
+
+    [Fact]
+    public void BoundaryWithOwnedCellOnOneSide_IsAccepted()
+    {
+      // Arrange: A wall on the hall's outer face (plane X = 0; the cell beyond is unowned).
+      var map = CreateTreeMap();
+      map.Spaces[0].WriteFace(new LilFaceRef(new LilPoint(0, 0, 0), EnDimension.X), new LilFace(1, 0, 0, 0));
+
+      // Act/Assert: No issue.
+      Assert.Empty(Validate(map).Issues);
+    }
+  }
+
+  /// <summary>Entities: anchor, position, key, POI link, mount plane and support.</summary>
+  public sealed class EntityTests
+  {
+    [Fact]
+    public void MissingKey_IsReported()
+    {
+      // Arrange: The chest loses its key.
+      var map = CreateTreeMap();
+      map.Entities[0].Key = 0;
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapEntityKeyMissing, LilIssueSubject.Entity(1));
+    }
+
+    [Theory]
+    [InlineData(0, "null")]   // POI without id
+    [InlineData(0, "empty")]  // POI with empty id
+    [InlineData(1, "set")]    // prop with id
+    public void PoiLinkMismatch_IsReported(int index, string poiId)
+    {
+      // Arrange: The PoiId.
+      var map = CreateTreeMap();
+      map.Entities[index].PoiId = poiId switch { "null" => null, "empty" => Guid.Empty, _ => Guid.NewGuid() };
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapEntityPoiMismatch, LilIssueSubject.Entity(index + 1));
+    }
+
+    [Fact]
+    public void DuplicatePoi_IsReported()
+    {
+      // Arrange: The torch turned into a POI realizing the chest's POI.
+      var map = CreateTreeMap();
+      map.Entities[1].Kind = EnEntityKind.Poi;
+      map.Entities[1].PoiId = map.Entities[0].PoiId;
+
+      // Act/Assert: Both entities are named.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapEntityPoiDuplicate, LilIssueSubject.Entity(1), LilIssueSubject.Entity(2));
+    }
+
+    [Fact]
+    public void PositionOutsideAnchor_IsReported()
+    {
+      // Arrange: The chest's position two cells away from its anchor.
+      var map = CreateTreeMap();
+      map.Entities[0].Position = new Vector3(2.5f, 0.5f, 0.5f);
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapEntityPositionOutsideAnchor, LilIssueSubject.Entity(1));
+    }
+
+    [Fact]
+    public void PositionOnAnchorEdgeWithinEpsilon_IsAccepted()
+    {
+      // Arrange: The chest's position just past the anchor's max corner, within the epsilon.
+      var map = CreateTreeMap();
+      map.Entities[0].Position = new Vector3(1 + MapTolerances.PositionEpsilon / 2, 0.5f, 0.5f);
+
+      // Act/Assert: No issue.
+      Assert.Empty(Validate(map).Issues);
+    }
+
+    [Fact]
+    public void AnchorOutsideSpaceBounds_IsReported()
+    {
+      // Arrange: The chest moved far outside the space.
+      var map = CreateTreeMap();
+      map.Entities[0].Anchor = new LilPoint(10, 10, 0);
+      map.Entities[0].Position = new Vector3(10.5f, 10.5f, 0.5f);
+
+      // Act/Assert: The entity and its anchor are named.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapEntityAnchorInvalid, LilIssueSubject.Entity(1), LilIssueSubject.Cell(1, new LilPoint(10, 10, 0)));
+    }
+
+    [Fact]
+    public void SolidAnchor_IsReported()
+    {
+      // Arrange: The chest's cell made solid.
+      var map = CreateTreeMap();
+      map.Spaces[0].WriteCell(new LilPoint(0, 0, 0), LilCell.Solid(0));
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapEntityAnchorInvalid, LilIssueSubject.Entity(1), LilIssueSubject.Cell(1, new LilPoint(0, 0, 0)));
+    }
+
+    [Fact]
+    public void UnownedAnchor_IsReported()
+    {
+      // Arrange: The chest's cell freed (the hall keeps its other corners, so bounds are unchanged).
+      var map = CreateTreeMap();
+      map.Spaces[0].WriteOwner(new LilPoint(0, 0, 0), 0);
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapEntityAnchorInvalid, LilIssueSubject.Entity(1), LilIssueSubject.Cell(1, new LilPoint(0, 0, 0)));
+    }
+
+    [Fact]
+    public void MountedEntityOffPlane_IsReported()
+    {
+      // Arrange: The torch pulled 10 cm off the wall.
+      var map = CreateTreeMap();
+      map.Entities[1].Position = new Vector3(1.9f, 1.5f, 0.5f);
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapEntityMountOffPlane, LilIssueSubject.Entity(2));
+    }
+
+    [Fact]
+    public void MountedEntityWithoutSupport_IsReported()
+    {
+      // Arrange: The torch hung on the open north face of its cell.
+      var map = CreateTreeMap();
+      map.Entities[1].Mount = EnMount.YPlus;
+      map.Entities[1].Position = new Vector3(1.5f, 2f, 0.5f);
+
+      // Act/Assert: The entity and its anchor are named.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapEntityMountUnsupported, LilIssueSubject.Entity(2), LilIssueSubject.Cell(1, new LilPoint(1, 1, 0)));
+    }
+
+    [Fact]
+    public void UndefinedMount_IsReportedOnce()
+    {
+      // Arrange: An undefined mount on the torch.
+      var map = CreateTreeMap();
+      map.Entities[1].Mount = (EnMount)30;
+
+      // Act/Assert: Only the enum issue.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Entity(2));
+    }
+  }
+
+  /// <summary>Pieces: source shape and space, values.</summary>
+  public sealed class PieceTests
+  {
+    [Theory]
+    [InlineData(1, "noBox")]     // Cells without a box
+    [InlineData(2, "box")]       // Faces with a box as well
+    [InlineData(0, "rect")]      // Entity with a rect
+    [InlineData(1, "id")]        // Cells with an id
+    public void SourceShapeNotFittingKind_IsReported(int index, string change)
+    {
+      // Arrange: Break one piece's source.
+      var map = CreateTreeMap();
+      var source = map.Pieces[index].Source;
+      map.Pieces[index].Source = change switch
+      {
+        "noBox" => source with { Box = null },
+        "box" => source with { Box = Box(0, 0, 0, 0, 0, 0) },
+        "rect" => source with { Rect = WallRect },
+        _ => source with { Id = 1 },
+      };
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapPieceSourceInvalid, LilIssueSubject.Piece(index));
+    }
+
+    [Fact]
+    public void SourceObjectInAnotherSpace_IsReported()
+    {
+      // Arrange: The torch's piece moved to a second (empty) space.
+      var map = CreateTreeMap();
+      map.Spaces.Add(new LilSpace { Id = 2 });
+      map.Pieces[0].SpaceId = 2;
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapPieceSourceInvalid, LilIssueSubject.Piece(0));
+    }
+
+    [Fact]
+    public void NoneSourceWithNothingSet_IsAccepted()
+    {
+      // Arrange: A transition piece tied to no element.
+      var map = CreateTreeMap();
+      map.Pieces.Add(new LilPiece { AssetKey = map.Pieces[0].AssetKey, SpaceId = 1 });
+
+      // Act/Assert: No issue.
+      Assert.Empty(Validate(map).Issues);
+    }
+
+    [Theory]
+    [InlineData("asset")]
+    [InlineData("variant")]
+    [InlineData("scale")]
+    public void InvalidValues_AreReported(string change)
+    {
+      // Arrange: Break one value of the torch's piece.
+      var map = CreateTreeMap();
+      var piece = map.Pieces[0];
+      switch (change)
+      {
+        case "asset": piece.AssetKey = 0; break;
+        case "variant": piece.Variant = -1; break;
+        default: piece.Scale = new Vector3(1, 0, 1); break;
+      }
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapPieceValueInvalid, LilIssueSubject.Piece(0));
+    }
+  }
+
+  /// <summary>Id lists inside objects are strictly ascending.</summary>
+  public sealed class OrderingTests
+  {
+    [Fact]
+    public void UnsortedChildIds_AreReported()
+    {
+      // Arrange: The storey lists its children backwards.
+      var map = CreateTreeMap();
+      map.Areas[0].ChildIds = [3, 2];
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapIdListNotAscending, LilIssueSubject.Area(1));
+    }
+
+    [Fact]
+    public void RepeatedTag_IsReported()
+    {
+      // Arrange: The storey's tag twice.
+      var map = CreateTreeMap();
+      map.Areas[0].Tags.Add(map.Areas[0].Tags[0]);
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapIdListNotAscending, LilIssueSubject.Area(1));
+    }
+
+    [Fact]
+    public void RepeatedPassageElement_IsReported()
+    {
+      // Arrange: The portal passage lists its opening twice.
+      var map = CreatePassageMap();
+      map.Passages[1].OpeningIds.Add(2);
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapIdListNotAscending, LilIssueSubject.Passage(2));
     }
   }
 }

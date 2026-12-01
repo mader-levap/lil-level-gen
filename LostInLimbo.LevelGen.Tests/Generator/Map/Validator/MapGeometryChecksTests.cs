@@ -521,10 +521,11 @@ public sealed class MapGeometryChecksTests
     public void SlabOnTopPlaneAboveSolid_IsAccepted()
     {
       // Arrange: A solid cell at the top of the limits, capped by a slab on plane MaxCoordinate, whose
-      // other side lies beyond the limits.
+      // other side lies beyond the limits. The house owns the cell, so the slab has an owned cell beside it.
       var map = CreateValidMap();
       var top = new LilPoint(0, 0, CoordinateLimits.MaxCell);
       map.Spaces[0].WriteCell(top, LilCell.Solid(0));
+      map.Spaces[0].WriteOwner(top, 1);
       map.Spaces[0].WriteFace(new LilFaceRef(top.Move(EnDimension.Z, 1), EnDimension.Z), new LilFace(Slab, 0, 0, 0));
       map = Rebound(map);
 
@@ -587,10 +588,11 @@ public sealed class MapGeometryChecksTests
     [Fact]
     public void EntityInSpaceWithoutCells_IsReported()
     {
-      // Arrange: An empty third space holding the prop.
+      // Arrange: An empty third space holding the prop (and its piece, which shares the prop's space).
       var map = CreateValidMap();
       map.Spaces.Add(new LilSpace { Id = 3 });
       map.Entities[0].SpaceId = 3;
+      map.Pieces[0].SpaceId = 3;
 
       // Act/Assert: The entity and the space are the subjects.
       AssertSingleIssue(Validate(map), EnIssueCode.MapSpaceWithoutBoundsReferenced, LilIssueSubject.Entity(1), LilIssueSubject.Space(3));

@@ -225,6 +225,46 @@ public enum EnIssueCode : ushort
   MapPortalEndCellInvalid,
   /// <summary>Two portal ends share a face on the same side.</summary>
   MapPortalEndFaceShared,
+  /// <summary>Area parent and child links disagree, or areas form a cycle of parents.</summary>
+  MapAreaTreeInvalid,
+  /// <summary>An area's <c>Depth</c> is not its distance from its root.</summary>
+  MapAreaDepthMismatch,
+  /// <summary>An area's role or state disagrees with its live children (a <c>Reserved</c>, <c>Planned</c> or <c>Finalized</c> area with children, an <c>Expanded</c> one without).</summary>
+  MapAreaStateInvalid,
+  /// <summary>An area's graph node ids are unsorted, repeated or empty, too many for its state or role, or (expanded) not the union of its children's.</summary>
+  MapAreaGraphNodeIdsInvalid,
+  /// <summary>An area sets a zone without a subtheme applying, or a subtheme without a theme applying.</summary>
+  MapAreaThemePathInvalid,
+  /// <summary>An area's <c>Bounds</c> is not the tight box of the cells it and its same-space descendants own.</summary>
+  MapAreaBoundsNotTight,
+  /// <summary>A removed area lists a live child or has <c>Bounds</c>.</summary>
+  MapRemovedAreaInvalid,
+  /// <summary>Warning: a live leaf area owns no cells.</summary>
+  MapLeafWithoutCells,
+  /// <summary>An owner entry names an area of another space or one with live children.</summary>
+  MapOwnerNotLiveLeaf,
+  /// <summary>A face with a boundary has no owned cell on either side.</summary>
+  MapBoundaryWithoutOwnedCell,
+  /// <summary>An entity's anchor cell lies outside its space's bounds, is solid or is unowned.</summary>
+  MapEntityAnchorInvalid,
+  /// <summary>An entity's position lies outside its anchor cell (beyond <see cref="Result.Map.MapTolerances.PositionEpsilon"/>).</summary>
+  MapEntityPositionOutsideAnchor,
+  /// <summary>An entity has no key.</summary>
+  MapEntityKeyMissing,
+  /// <summary>A POI entity lacks a non-empty <c>PoiId</c>, or another kind has one.</summary>
+  MapEntityPoiMismatch,
+  /// <summary>Two live entities realize the same POI.</summary>
+  MapEntityPoiDuplicate,
+  /// <summary>A mounted entity's position is off the plane of its mounted face.</summary>
+  MapEntityMountOffPlane,
+  /// <summary>A mounted entity has no support at its mounted face.</summary>
+  MapEntityMountUnsupported,
+  /// <summary>A piece's source fields don't fit its kind, or its source object lies in another space.</summary>
+  MapPieceSourceInvalid,
+  /// <summary>A piece has no asset key, a negative variant, or a scale component ≤ 0.</summary>
+  MapPieceValueInvalid,
+  /// <summary>An id list inside an object (area tags or children, passage elements) is not strictly ascending.</summary>
+  MapIdListNotAscending,
 
   #endregion
 }

@@ -141,13 +141,8 @@ public sealed partial class LevelMapEditor
       throw new ArgumentException($"Rotation {spec.Rotation} is not a finite unit quaternion.", param);
     if (!MapRules.IsInAnchorBox(spec.Position, spec.Anchor))
       throw new ArgumentException($"Position {spec.Position} lies outside anchor cell {spec.Anchor}.", param);
-    if (spec.Mount != EnMount.None)
-    {
-      var (face, _) = FaceAddressing.FaceOf(spec.Anchor, spec.Mount);
-      var plane = Component(face.Cell, face.Axis);
-      if (Math.Abs(Component(spec.Position, face.Axis) - plane) > MapTolerances.PositionEpsilon)
-        throw new ArgumentException($"Position {spec.Position} is off the plane {plane} of mount {spec.Mount}.", param);
-    }
+    if (spec.Mount != EnMount.None && !MapRules.IsOnMountPlane(spec.Position, spec.Anchor, spec.Mount))
+      throw new ArgumentException($"Position {spec.Position} is off the plane of mount {spec.Mount} of cell {spec.Anchor}.", param);
   }
 
   /// <summary>Checks of an entity spec against the map's current state.</summary>
@@ -169,14 +164,6 @@ public sealed partial class LevelMapEditor
     var length = rotation.Length();
     return !float.IsNaN(length) && !float.IsInfinity(length) && Math.Abs(length - 1f) <= MapTolerances.RotationEpsilon;
   }
-
-  /// <summary>Component of a point along an axis.</summary>
-  private static int Component(LilPoint point, EnDimension axis) =>
-    axis switch { EnDimension.X => point.X, EnDimension.Y => point.Y, _ => point.Z };
-
-  /// <summary>Component of a position along an axis.</summary>
-  private static float Component(Vector3 position, EnDimension axis) =>
-    axis switch { EnDimension.X => position.X, EnDimension.Y => position.Y, _ => position.Z };
 
   #endregion
 }
