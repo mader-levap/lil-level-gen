@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Serialization;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
@@ -16,8 +18,10 @@ namespace LostInLimbo.LevelGen.Api;
 /// <para>
 /// Construction checks the fundamentals and references the editor indexes with (see
 /// <see cref="LevelMapValidation"/>), then rebuilds all bookkeeping from the map: the string interner,
-/// the table key dictionaries and the portal index. An editor constructed on the same map continues with
-/// the same ids and strings, so generation can pause and resume deterministically.
+/// the table key dictionaries, the portal index and the bounds counts. It rewrites the stored
+/// <c>Bounds</c> of every area and space from the grids, so bounds left stale by hand edits are repaired.
+/// An editor constructed on the same map continues with the same ids, strings and bounds, so generation
+/// can pause and resume deterministically.
 /// </para>
 /// <para>
 /// Every method validates its input first and throws <see cref="ArgumentException"/> (or
@@ -40,6 +44,9 @@ public sealed class LevelMapEditor
   /// <summary>Key (string id) → index in <see cref="LilMap.Finishes"/>; entry 0 not included.</summary>
   private readonly Dictionary<int, ushort> _finishesByKey = [];
 
+  /// <summary>Per-layer counts keeping area and space bounds tight.</summary>
+  private readonly BoundsTracker _bounds;
+
   #endregion
 
   /// <summary>Wrap a map for editing, rebuilding all bookkeeping from it.</summary>
@@ -48,13 +55,14 @@ public sealed class LevelMapEditor
   /// <exception cref="ArgumentNullException"><paramref name="map"/> is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">
   /// The map fails a fundamental or reference check (null lists, non-dense ids, a dangling or removed
-  /// reference, an index out of range); the message names the first issue. Run
+  /// reference, an index out of range, a parent cycle); the message names the first issue. Run
   /// <see cref="LevelMapValidation.Validate"/> to list them all.
   /// </exception>
   public LevelMapEditor(LilMap map, long worldSeed)
   {
     if (map is null) throw new ArgumentNullException(nameof(map));
     MapIntegrity.ThrowIfBroken(map, nameof(map));
+    _bounds = new BoundsTracker(map, nameof(map));
 
     Map = map;
     WorldSeed = worldSeed;
@@ -198,6 +206,196 @@ public sealed class LevelMapEditor
     var id = Map.Spaces.Count + 1;
     Map.Spaces.Add(new LilSpace { Id = id });
     return id;
+  }
+
+  #endregion
+
+  #region Geometry and ownership
+
+  /// <summary>Write one cell, keeping the space's bounds tight.</summary>
+  /// <remarks>Feature cells are written only by features; a cell of a feature can't be overwritten (remove the feature first).</remarks>
+  /// <param name="spaceId">Id of a live space.</param>
+  /// <param name="cell">Cell coordinates within the coordinate limits.</param>
+  /// <param name="value">New cell: canonical, not <see cref="EnCellFill.Feature"/>, material within the finish table.</param>
+  /// <exception cref="ArgumentException">The space is unknown or removed, or the cell is not canonical or is a feature cell.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">The cell lies outside the coordinate limits, or the material outside the finish table.</exception>
+  /// <exception cref="InvalidOperationException">The cell currently belongs to a feature.</exception>
+  public void SetCell(int spaceId, LilPoint cell, LilCell value)
+  {
+    var space = GetLiveSpace(spaceId, nameof(spaceId));
+    CheckCellInLimits(cell, nameof(cell));
+    CheckCellValue(value, nameof(value));
+    var current = space.GetCell(cell);
+    CheckNotFeature(current, cell);
+    WriteCellTracked(space, cell, current, value);
+  }
+
+  /// <summary>Write every cell of a box, keeping the space's bounds tight.</summary>
+  /// <param name="spaceId">Id of a live space.</param>
+  /// <param name="box">Box within the coordinate limits.</param>
+  /// <param name="value">New cell; see <see cref="SetCell"/>.</param>
+  /// <exception cref="ArgumentException">The space is unknown or removed, the box is invalid or outside the limits, or the cell is not canonical or is a feature cell.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">The material lies outside the finish table.</exception>
+  /// <exception cref="InvalidOperationException">A cell of the box belongs to a feature.</exception>
+  public void FillCells(int spaceId, LilBox box, LilCell value)
+  {
+    var space = GetLiveSpace(spaceId, nameof(spaceId));
+    CheckBox(box, nameof(box));
+    CheckCellValue(value, nameof(value));
+    ForEachCellIn(box, cell => CheckNotFeature(space.GetCell(cell), cell));
+
+    // Everything is checked; from here on the call only writes.
+    ForEachCellIn(box, cell => WriteCellTracked(space, cell, space.GetCell(cell), value));
+  }
+
+  /// <summary>Write one face's boundary type and finishes. Faces never change bounds.</summary>
+  /// <remarks>Openings are stamped and cleared only by opening methods, so <paramref name="value"/> keeps the face's current opening.</remarks>
+  /// <param name="spaceId">Id of a live space.</param>
+  /// <param name="face">Face within the coordinate limits (planes up to <c>MaxCoordinate</c>).</param>
+  /// <param name="value">New face: table indices in range, <see cref="LilFace.Opening"/> equal to the face's current one.</param>
+  /// <exception cref="ArgumentException">The space is unknown or removed, or <paramref name="value"/> changes the face's opening.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">The face lies outside the limits or has an undefined axis, or a table index is out of range.</exception>
+  public void SetFace(int spaceId, LilFaceRef face, LilFace value)
+  {
+    var space = GetLiveSpace(spaceId, nameof(spaceId));
+    LilSpace.CheckAxis(face.Axis, nameof(face));
+    if (!face.IsWithinLimits) throw new ArgumentOutOfRangeException(nameof(face), face, "Face is outside the coordinate limits.");
+    CheckFaceValue(value, nameof(value));
+    CheckSameOpening(space.GetFace(face), value, face);
+    space.WriteFace(face, value);
+  }
+
+  /// <summary>Write every face of a rect; see <see cref="SetFace"/>.</summary>
+  /// <param name="spaceId">Id of a live space.</param>
+  /// <param name="rect">Rect within the coordinate limits.</param>
+  /// <param name="value">New face; its opening must equal every face's current one.</param>
+  /// <exception cref="ArgumentException">The space is unknown or removed, the rect is invalid, has an undefined axis or lies outside the limits, or <paramref name="value"/> changes a face's opening.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">A table index is out of range.</exception>
+  public void FillFaces(int spaceId, LilFaceRect rect, LilFace value)
+  {
+    var space = GetLiveSpace(spaceId, nameof(spaceId));
+    if (!rect.IsWithinLimits) throw new ArgumentException("Rect is invalid or outside the coordinate limits.", nameof(rect));
+    CheckFaceValue(value, nameof(value));
+    foreach (var face in rect.Faces()) CheckSameOpening(space.GetFace(face), value, face);
+    space.FillFaces(rect, value);
+  }
+
+  /// <summary>
+  /// Set the owner of one cell: the single ownership write. Keeps the bounds of the old and new owner, their
+  /// ancestors in this space, and the space tight.
+  /// </summary>
+  /// <param name="spaceId">Id of a live space.</param>
+  /// <param name="cell">Cell coordinates within the coordinate limits.</param>
+  /// <param name="areaId">0 (free void), or a live leaf area of this space.</param>
+  /// <exception cref="ArgumentException">The space or area is unknown or removed, or the area lies in another space.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">The cell lies outside the coordinate limits.</exception>
+  /// <exception cref="InvalidOperationException">The area has live children (only leaves own cells).</exception>
+  public void SetOwner(int spaceId, LilPoint cell, int areaId)
+  {
+    var space = GetLiveSpace(spaceId, nameof(spaceId));
+    CheckCellInLimits(cell, nameof(cell));
+    CheckOwner(spaceId, areaId);
+    WriteOwnerTracked(space, cell, areaId);
+  }
+
+  /// <summary>Set the owner of every cell of a box; see <see cref="SetOwner"/>.</summary>
+  /// <param name="spaceId">Id of a live space.</param>
+  /// <param name="box">Box within the coordinate limits.</param>
+  /// <param name="areaId">0 (free void), or a live leaf area of this space.</param>
+  /// <exception cref="ArgumentException">The space or area is unknown or removed, the area lies in another space, or the box is invalid or outside the limits.</exception>
+  /// <exception cref="InvalidOperationException">The area has live children.</exception>
+  public void FillOwners(int spaceId, LilBox box, int areaId)
+  {
+    var space = GetLiveSpace(spaceId, nameof(spaceId));
+    CheckBox(box, nameof(box));
+    CheckOwner(spaceId, areaId);
+    ForEachCellIn(box, cell => WriteOwnerTracked(space, cell, areaId));
+  }
+
+  /// <summary>Write a checked cell and update the space's in-use counts.</summary>
+  private void WriteCellTracked(LilSpace space, LilPoint cell, LilCell current, LilCell value)
+  {
+    if (current == value) return;
+    var owned = space.GetOwner(cell) != 0;
+    space.WriteCell(cell, value);
+    _bounds.UpdateInUse(space, cell, current.Fill != EnCellFill.Empty || owned, value.Fill != EnCellFill.Empty || owned);
+  }
+
+  /// <summary>Write a checked owner and update the area and space counts.</summary>
+  private void WriteOwnerTracked(LilSpace space, LilPoint cell, int areaId)
+  {
+    var current = space.GetOwner(cell);
+    if (current == areaId) return;
+    var filled = space.GetCell(cell).Fill != EnCellFill.Empty;
+    _bounds.ChangeOwner(space.Id, cell, current, areaId);
+    space.WriteOwner(cell, areaId);
+    _bounds.UpdateInUse(space, cell, filled || current != 0, filled || areaId != 0);
+  }
+
+  /// <summary>Reject a cell value the editor can't write.</summary>
+  private void CheckCellValue(LilCell value, string paramName)
+  {
+    if (!value.IsCanonical) throw new ArgumentException($"Cell {value} is not canonical.", paramName);
+    if (value.Fill == EnCellFill.Feature) throw new ArgumentException("Feature cells are written only by features.", paramName);
+    if (value.Material >= Map.Finishes.Count)
+      throw new ArgumentOutOfRangeException(paramName, value.Material, $"Material {value.Material} is outside the finish table ({Map.Finishes.Count} entries).");
+  }
+
+  /// <summary>Reject a face value with a table index out of range.</summary>
+  private void CheckFaceValue(LilFace value, string paramName)
+  {
+    if (value.BoundaryType >= Map.BoundaryTypes.Count)
+      throw new ArgumentOutOfRangeException(paramName, value.BoundaryType, $"Boundary type {value.BoundaryType} is outside the table ({Map.BoundaryTypes.Count} entries).");
+    if (value.FinishA >= Map.Finishes.Count || value.FinishB >= Map.Finishes.Count)
+      throw new ArgumentOutOfRangeException(paramName, value, $"A finish of {value} is outside the finish table ({Map.Finishes.Count} entries).");
+  }
+
+  /// <summary>Reject an owner that is not 0 or a live leaf of the space.</summary>
+  private void CheckOwner(int spaceId, int areaId)
+  {
+    if (areaId == 0) return;
+    var area = GetLiveArea(areaId, nameof(areaId));
+    if (area.SpaceId != spaceId)
+      throw new ArgumentException($"Area {areaId} lies in space {area.SpaceId}, not {spaceId}.", nameof(areaId));
+    if (HasLiveChildren(area))
+      throw new InvalidOperationException($"Area {areaId} has live children; only leaves own cells.");
+  }
+
+  /// <summary>Reject overwriting a feature's cell.</summary>
+  private static void CheckNotFeature(LilCell current, LilPoint cell)
+  {
+    if (current.Fill == EnCellFill.Feature)
+      throw new InvalidOperationException($"Cell ({cell.X}, {cell.Y}, {cell.Z}) belongs to feature {current.Feature}; remove the feature first.");
+  }
+
+  /// <summary>Reject a face write that would stamp or clear an opening.</summary>
+  private static void CheckSameOpening(LilFace current, LilFace value, LilFaceRef face)
+  {
+    if (current.Opening != value.Opening)
+      throw new ArgumentException(
+        $"Face ({face.Cell.X}, {face.Cell.Y}, {face.Cell.Z}, {face.Axis}) has opening {current.Opening}; face writes keep it (got {value.Opening}).", "value");
+  }
+
+  /// <summary>Reject a cell outside the coordinate limits.</summary>
+  private static void CheckCellInLimits(LilPoint cell, string paramName)
+  {
+    if (!CoordinateLimits.IsCellInLimits(cell)) throw new ArgumentOutOfRangeException(paramName, cell, "Cell is outside the coordinate limits.");
+  }
+
+  /// <summary>Reject an invalid box or one outside the coordinate limits.</summary>
+  private static void CheckBox(LilBox box, string paramName)
+  {
+    if (!box.IsWithinLimits) throw new ArgumentException("Box is invalid or outside the coordinate limits.", paramName);
+  }
+
+  /// <summary>Visit every cell of a valid box in (Z, Y, X) order.</summary>
+  private static void ForEachCellIn(LilBox box, Action<LilPoint> visit)
+  {
+    var max = box.Max;
+    for (var z = box.Min.Z; z < max.Z; z++)
+      for (var y = box.Min.Y; y < max.Y; y++)
+        for (var x = box.Min.X; x < max.X; x++)
+          visit(new LilPoint(x, y, z));
   }
 
   #endregion

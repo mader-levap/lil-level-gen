@@ -2,6 +2,7 @@ using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Api;
@@ -68,16 +69,56 @@ public sealed class LevelMapEditorConstructionTests
     }
 
     [Fact]
-    public void New_DoesNotChangeTheMap()
+    public void New_ChangesOnlyBounds()
     {
-      // Arrange: The fixture and a second copy of it.
+      // Arrange: The fixture (its stored bounds are hand-set, not tight).
       var map = MapFixture.CreateFullyPopulated();
 
       // Act: Construct an editor.
       _ = new LevelMapEditor(map, 0);
 
-      // Assert: Construction only reads.
-      DeepAssert.Equal(MapFixture.CreateFullyPopulated(), map);
+      // Assert: Apart from the rewritten bounds, nothing changed.
+      var expected = MapFixture.CreateFullyPopulated();
+      foreach (var m in new[] { expected, map })
+      {
+        m.Areas.ForEach(area => area.Bounds = null);
+        m.Spaces.ForEach(space => space.Bounds = null);
+      }
+      DeepAssert.Equal(expected, map);
+    }
+
+    [Fact]
+    public void New_OnMapWithTightBounds_ChangesNothing()
+    {
+      // Arrange: The fixture with its bounds repaired by a first editor.
+      var map = MapFixture.CreateFullyPopulated();
+      _ = new LevelMapEditor(map, 0);
+      var before = WorldCopy.Copy(new LilWorld { Map = map })!.Map;
+
+      // Act: Construct a second editor.
+      _ = new LevelMapEditor(map, 0);
+
+      // Assert: Construction only reads a consistent map.
+      DeepAssert.Equal(before, map);
+    }
+
+    [Fact]
+    public void New_ParentCycle_ThrowsArgumentExceptionAndChangesNothing()
+    {
+      // Arrange: Two areas that are each other's parent (stage 2 accepts them: both references are live).
+      var map = new LilMap();
+      map.Spaces.Add(new LilSpace { Id = 1, Bounds = LilBox.FromCell(default) });
+      map.Areas.Add(new LilMapArea { Id = 1, ParentId = 2, SpaceId = 1, ChildIds = [2] });
+      map.Areas.Add(new LilMapArea { Id = 2, ParentId = 1, SpaceId = 1, ChildIds = [1] });
+      var before = WorldCopy.Copy(new LilWorld { Map = map })!.Map;
+
+      // Act: Construct an editor.
+      var exception = Assert.Throws<ArgumentException>(() => new LevelMapEditor(map, 0));
+
+      // Assert: The cycle is named; the stale space bounds were not touched.
+      Assert.Equal("map", exception.ParamName);
+      Assert.Contains("cycle", exception.Message);
+      DeepAssert.Equal(before, map);
     }
   }
 
