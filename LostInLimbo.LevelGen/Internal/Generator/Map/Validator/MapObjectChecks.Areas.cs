@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Generator.Validation;
 using LostInLimbo.LevelGen.Internal.Serialization;
 
@@ -25,24 +26,14 @@ internal static partial class MapObjectChecks
   {
     var depths = new int[map.Areas.Count];
     for (var index = 0; index < map.Areas.Count; index++)
-    {
-      var steps = 0;
-      var id = map.Areas[index].ParentId;
-      while (id != 0 && steps < map.Areas.Count)
-      {
-        id = map.Areas[id - 1].ParentId;
-        steps++;
-      }
-      depths[index] = id == 0 ? steps : -1;
-    }
+      depths[index] = AreaTree.TryGetDepth(map, index + 1, out var depth) ? depth : -1;
     return depths;
   }
 
   /// <summary>Whether an area lies on a parent cycle (walking up from it returns to it).</summary>
   private static bool IsOnCycle(LilMap map, int areaId)
   {
-    var steps = 0;
-    for (var id = map.Areas[areaId - 1].ParentId; id != 0 && steps < map.Areas.Count; id = map.Areas[id - 1].ParentId, steps++)
+    foreach (var id in AreaTree.Ancestors(map, areaId))
       if (id == areaId) return true;
     return false;
   }

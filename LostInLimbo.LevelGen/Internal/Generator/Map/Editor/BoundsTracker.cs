@@ -123,16 +123,10 @@ internal sealed class BoundsTracker
   /// <summary>Reject parent chains that loop, which would make ancestor walks endless.</summary>
   private void CheckNoParentCycles(string paramName)
   {
-    var areas = _map.Areas;
-    foreach (var area in areas)
+    foreach (var area in _map.Areas)
     {
-      var current = area;
-      for (var steps = 0; current.ParentId != 0; steps++)
-      {
-        if (steps >= areas.Count)
-          throw new ArgumentException($"The map is broken: the parents of area {area.Id} form a cycle. Run LevelMapValidation to list every issue.", paramName);
-        current = areas[current.ParentId - 1];
-      }
+      if (!AreaTree.TryGetDepth(_map, area.Id, out _))
+        throw new ArgumentException($"The map is broken: the parents of area {area.Id} form a cycle. Run LevelMapValidation to list every issue.", paramName);
     }
   }
 
@@ -150,11 +144,10 @@ internal sealed class BoundsTracker
     Visit(owner);
     if (owner.SpaceId != spaceId) return;
 
-    for (var parentId = owner.ParentId; parentId != 0;)
+    foreach (var id in AreaTree.Ancestors(_map, ownerId))
     {
-      var ancestor = _map.Areas[parentId - 1];
+      var ancestor = _map.Areas[id - 1];
       if (ancestor.SpaceId == spaceId && !ancestor.Removed) Visit(ancestor);
-      parentId = ancestor.ParentId;
     }
 
     void Visit(LilMapArea area)

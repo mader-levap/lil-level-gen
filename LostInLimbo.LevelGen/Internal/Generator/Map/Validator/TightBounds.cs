@@ -4,6 +4,7 @@ using System.Threading;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
@@ -79,8 +80,7 @@ internal static class TightBounds
       {
         boxes[owner - 1].Merge(box);
         if (map.Areas[owner - 1].SpaceId != space.Id) continue;
-        var steps = 0;
-        for (var id = map.Areas[owner - 1].ParentId; id != 0 && steps < map.Areas.Count; id = map.Areas[id - 1].ParentId, steps++)
+        foreach (var id in AreaTree.Ancestors(map, owner))
           if (map.Areas[id - 1].SpaceId == space.Id) boxes[id - 1].Merge(box);
       }
     }
