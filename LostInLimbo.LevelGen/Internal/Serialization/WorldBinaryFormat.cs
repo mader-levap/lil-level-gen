@@ -1,4 +1,6 @@
 using System.Text;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelGen.Internal.Serialization;
 
@@ -44,6 +46,8 @@ internal static class WorldBinaryFormat
   /// <summary>Size of a serialized enum value in bytes.</summary>
   public const int EnumSize = 1;
 
+  #region Graph sizes
+
   /// <summary>
   /// Smallest serialized node: id, relative size, max edges, secret flag, style-group presence
   /// flag, POI count, reach count, open-reach count and build order.
@@ -61,6 +65,117 @@ internal static class WorldBinaryFormat
 
   /// <summary>Serialized condition: type and required POI.</summary>
   public const int MinConditionSize = EnumSize + GuidSize;
+
+  #endregion
+
+  #region Map sizes
+
+  /// <summary>Size of a serialized <c>ushort</c> in bytes.</summary>
+  public const int UShortSize = 2;
+
+  /// <summary>Size of a serialized <c>long</c> in bytes.</summary>
+  public const int LongSize = 8;
+
+  /// <summary>Size of a serialized <c>float</c> in bytes.</summary>
+  public const int FloatSize = 4;
+
+  /// <summary>Serialized <c>LilPoint</c>: X, Y, Z.</summary>
+  public const int PointSize = IntSize * 3;
+
+  /// <summary>Serialized <c>LilBox</c>: min and size.</summary>
+  public const int BoxSize = PointSize * 2;
+
+  /// <summary>Serialized <c>LilFaceRect</c>: axis, plane, min U, min V, size U, size V.</summary>
+  public const int FaceRectSize = EnumSize + IntSize * 5;
+
+  /// <summary>Serialized <c>LilInset</c>: four floats.</summary>
+  public const int InsetSize = FloatSize * 4;
+
+  /// <summary>Serialized <c>Vector3</c>.</summary>
+  public const int Vector3Size = FloatSize * 3;
+
+  /// <summary>Serialized <c>Quaternion</c>.</summary>
+  public const int QuaternionSize = FloatSize * 4;
+
+  /// <summary>Serialized <c>LilPortalEnd</c>: space id, rect, side.</summary>
+  public const int PortalEndSize = IntSize + FaceRectSize + EnumSize;
+
+  /// <summary>Smallest serialized string: an empty string's one-byte length prefix.</summary>
+  public const int MinStringSize = 1;
+
+  /// <summary>Serialized boundary type: kind, flags, thickness, key.</summary>
+  public const int BoundaryTypeSize = EnumSize + EnumSize + FloatSize + IntSize;
+
+  /// <summary>Serialized finish: key.</summary>
+  public const int FinishSize = IntSize;
+
+  /// <summary>
+  /// Smallest serialized space: removed flag, bounds presence flag, and the two chunk counts of its
+  /// grid block (written after the objects, but part of the same section).
+  /// </summary>
+  public const int MinSpaceSize = FlagSize + FlagSize + CountSize * 2;
+
+  /// <summary>
+  /// Smallest serialized area: removed, parent, depth, priority, space, role, bounds presence,
+  /// theme, subtheme, zone, builder, seed, three list counts, state.
+  /// </summary>
+  public const int MinAreaSize = FlagSize + IntSize * 4 + EnumSize + FlagSize + IntSize * 4 + LongSize + CountSize * 3 + EnumSize;
+
+  /// <summary>Smallest serialized opening: removed, space, rect, kind, inset, passage, lock count, secret, passable-from.</summary>
+  public const int MinOpeningSize = FlagSize + IntSize + FaceRectSize + EnumSize + InsetSize + IntSize + CountSize + FlagSize + EnumSize;
+
+  /// <summary>Smallest serialized feature: removed, space, kind, box, direction presence, mount.</summary>
+  public const int MinFeatureSize = FlagSize + IntSize + EnumSize + BoxSize + FlagSize + EnumSize;
+
+  /// <summary>
+  /// Smallest serialized passage: removed, two areas, region presence, kind, direction, required,
+  /// secret, edge presence, state, three list counts.
+  /// </summary>
+  public const int MinPassageSize = FlagSize + IntSize * 2 + FlagSize + EnumSize * 2 + FlagSize * 2 + FlagSize + EnumSize + CountSize * 3;
+
+  /// <summary>Serialized portal: removed, two ends, turn, direction.</summary>
+  public const int PortalSize = FlagSize + PortalEndSize * 2 + EnumSize * 2;
+
+  /// <summary>Smallest serialized entity: removed, kind, key, space, position, rotation, anchor, mount, POI presence.</summary>
+  public const int MinEntitySize = FlagSize + EnumSize + IntSize * 2 + Vector3Size + QuaternionSize + PointSize + EnumSize + FlagSize;
+
+  /// <summary>
+  /// Smallest serialized piece: asset key, variant, space, position, rotation, scale, and its source
+  /// (kind, box and rect presence flags, id).
+  /// </summary>
+  public const int MinPieceSize = IntSize * 3 + Vector3Size + QuaternionSize + Vector3Size + EnumSize + FlagSize * 2 + IntSize;
+
+  /// <summary>Most entries a lookup table may hold (its indices are <c>ushort</c>).</summary>
+  public const int MaxTableCount = ushort.MaxValue + 1;
+
+  /// <summary>Serialized cell: fill, shape, material, feature.</summary>
+  public const int CellSize = EnumSize + EnumSize + UShortSize + IntSize;
+
+  /// <summary>Serialized face: boundary type, finish A, finish B, opening (10 bytes; 12 in memory with padding).</summary>
+  public const int FaceSize = UShortSize * 3 + IntSize;
+
+  /// <summary>Serialized owner id.</summary>
+  public const int OwnerSize = IntSize;
+
+  /// <summary>Body of a geometry chunk: all cells, then all faces.</summary>
+  public const int GeometryBodySize = ChunkAddressing.CellsPerChunk * CellSize + ChunkAddressing.FacesPerChunk * FaceSize;
+
+  /// <summary>Body of an owner chunk: all owner ids.</summary>
+  public const int OwnerBodySize = ChunkAddressing.CellsPerChunk * OwnerSize;
+
+  /// <summary>Serialized geometry chunk: key and body.</summary>
+  public const int GeometryChunkSize = PointSize + GeometryBodySize;
+
+  /// <summary>Serialized owner chunk: key and body.</summary>
+  public const int OwnerChunkSize = PointSize + OwnerBodySize;
+
+  /// <summary>Largest chunk key on X and Y (chunks of the coordinate limits; the top key holds only faces on plane <c>MaxCoordinate</c>).</summary>
+  public const int MaxChunkKeyXY = CoordinateLimits.MaxCoordinate >> ChunkAddressing.ChunkShiftX;
+
+  /// <summary>Largest chunk key on Z (see <see cref="MaxChunkKeyXY"/>).</summary>
+  public const int MaxChunkKeyZ = CoordinateLimits.MaxCoordinate >> ChunkAddressing.ChunkShiftZ;
+
+  #endregion
 
   /// <summary>
   /// Strings longer than this many bytes are read in chunks of this size, so memory grows only as
@@ -97,7 +212,10 @@ internal static class WorldBinaryFormat
     Stats = 2,
     /// <summary>Level graph: nodes with their POIs and reach metadata, then edges.</summary>
     Graph = 3,
-    /// <summary>Map; empty payload until <c>LilMap</c> carries data.</summary>
+    /// <summary>
+    /// Map: strings, tables, space headers, object lists, then the chunk grids of every space
+    /// (bulk last). See <see cref="MapBinaryWriter"/>.
+    /// </summary>
     Map = 4,
   }
 }
