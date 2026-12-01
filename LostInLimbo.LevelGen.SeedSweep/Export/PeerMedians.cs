@@ -29,7 +29,7 @@ internal sealed class PeerMedians
       .ToDictionary(g => g.Key, g =>
       {
         var sorted = g.Select(r => r.GenerationMs).OrderBy(ms => ms).ToList();
-        return (sorted[sorted.Count / 2], sorted.Count);
+        return (Stats.Median(sorted), sorted.Count);
       });
     return new PeerMedians(groups);
   }

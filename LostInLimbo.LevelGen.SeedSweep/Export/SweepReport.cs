@@ -105,7 +105,7 @@ internal static class SweepReport
     var reproduce = SweepOptionsParser.ToArguments(options with { OutputRoot = null });
     text.AppendLine($"{SweepOptionsParser.RunCommand} {SweepOptionsParser.JoinArguments(reproduce)}");
     text.AppendLine("```").AppendLine();
-    text.AppendLine($"- Command line as typed: `{(commandLine.Length == 0 ? "(defaults)" : commandLine)}`");
+    text.AppendLine($"- Command line as typed: `{DisplayCommandLine(commandLine)}`");
     text.AppendLine($"- LevelGen assembly: `{assemblyLocation}`").AppendLine();
     TableHeader(text, "Option", "Value");
     TableRow(text, "Command", options.Command.ToString());
@@ -129,6 +129,11 @@ internal static class SweepReport
     return text.ToString();
   }
 
+  /// <summary>Command line as shown in the report and options file: <c>(defaults)</c> when nothing was typed.</summary>
+  /// <param name="commandLine">Command line as typed; may be empty.</param>
+  /// <returns>Text to display.</returns>
+  internal static string DisplayCommandLine(string commandLine) => commandLine.Length == 0 ? "(defaults)" : commandLine;
+
   /// <summary>Groups an error message by kind: digits become '#', long messages are cut.</summary>
   /// <param name="issue">Error message.</param>
   /// <returns>Error kind.</returns>
@@ -145,7 +150,7 @@ internal static class SweepReport
   private static void AppendHeader(StringBuilder text, IReadOnlyList<RunRecord> records, TimeSpan elapsed, string commandLine)
   {
     text.AppendLine("# Seed sweep report").AppendLine();
-    text.AppendLine($"- Command line: `{(commandLine.Length == 0 ? "(defaults)" : commandLine)}`");
+    text.AppendLine($"- Command line: `{DisplayCommandLine(commandLine)}`");
     text.AppendLine(Format("- Runs: {0}, wall time {1:F1} s", records.Count, elapsed.TotalSeconds));
     text.AppendLine($"- Status: {Counts(records, r => r.Status)}");
     text.AppendLine($"- Builders: {Counts(records, r => r.Builder)}");
@@ -155,7 +160,7 @@ internal static class SweepReport
   private static void AppendErrors(StringBuilder text, IReadOnlyList<RunRecord> records)
   {
     Heading(text, "Errors (by kind)");
-    var errors = records.SelectMany(r => r.Issues.Select(i => (Run: r, Issue: i))).ToList();
+    var errors = records.SelectMany(r => r.Issues.Select(i => (Run: r, Message: i))).ToList();
     if (errors.Count == 0)
     {
       text.AppendLine("None.");
@@ -164,31 +169,44 @@ internal static class SweepReport
 
     var runs = records.Count(r => r.HasErrors);
     text.AppendLine($"{runs} run(s) with errors, {errors.Count} error(s).").AppendLine();
-    TableHeader(text, "Count", "Kind", "Examples");
-    foreach (var group in errors.GroupBy(x => ErrorKind(x.Issue)).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal))
-    {
-      var examples = group.Take(ExampleCount).Select(x => $"{x.Run.Label} {x.Run.Seed}");
-      TableRow(text, group.Count().ToString(Invariant), $"`{group.Key}`", string.Join("; ", examples));
-    }
+    AppendKindTable(text, errors, countDistinctRuns: false);
   }
 
   /// <summary>Warnings (e.g. validator warnings) grouped by kind, with the number of runs per kind.</summary>
   private static void AppendWarnings(StringBuilder text, IReadOnlyList<RunRecord> records)
   {
     Heading(text, "Warnings (count of runs)");
-    var warnings = records.SelectMany(r => r.Warnings.Select(w => (Run: r, Warning: w))).ToList();
+    var warnings = records.SelectMany(r => r.Warnings.Select(w => (Run: r, Message: w))).ToList();
     if (warnings.Count == 0)
     {
       text.AppendLine("None.");
       return;
     }
 
-    TableHeader(text, "Runs", "Kind", "Examples");
-    foreach (var group in warnings.GroupBy(x => ErrorKind(x.Warning)).OrderByDescending(g => g.Select(x => x.Run).Distinct().Count()).ThenBy(g => g.Key, StringComparer.Ordinal))
+    AppendKindTable(text, warnings, countDistinctRuns: true);
+  }
+
+  /// <summary>
+  /// Table of messages grouped by <see cref="ErrorKind"/>, most frequent first, ties by kind.
+  /// </summary>
+  /// <param name="text">Report being built.</param>
+  /// <param name="items">Messages with the run that produced them, in run order.</param>
+  /// <param name="countDistinctRuns">
+  /// True: count and list each run once per kind (column "Runs"); false: count and list every
+  /// occurrence, so a run with the same kind twice appears twice (column "Count").
+  /// </param>
+  private static void AppendKindTable(StringBuilder text, List<(RunRecord Run, string Message)> items, bool countDistinctRuns)
+  {
+    TableHeader(text, countDistinctRuns ? "Runs" : "Count", "Kind", "Examples");
+    var groups = items
+      .GroupBy(x => ErrorKind(x.Message))
+      .Select(g => (Kind: g.Key, Runs: countDistinctRuns ? g.Select(x => x.Run).Distinct().ToList() : g.Select(x => x.Run).ToList()))
+      .OrderByDescending(g => g.Runs.Count)
+      .ThenBy(g => g.Kind, StringComparer.Ordinal);
+    foreach (var (kind, runs) in groups)
     {
-      var runs = group.Select(x => x.Run).Distinct().ToList();
       var examples = runs.Take(ExampleCount).Select(r => $"{r.Label} {r.Seed}");
-      TableRow(text, runs.Count.ToString(Invariant), $"`{group.Key}`", string.Join("; ", examples));
+      TableRow(text, runs.Count.ToString(Invariant), $"`{kind}`", string.Join("; ", examples));
     }
   }
 
@@ -285,7 +303,7 @@ internal static class SweepReport
       var hits = group.Count(IsAllKeyAtStartDoor);
       TableRow(text,
         group.Key.ToString(Invariant), runs.ToString(Invariant), hits.ToString(Invariant),
-        ((double)hits / runs).ToString("P0", Invariant));
+        Stats.Ratio(hits, runs).ToString("P0", Invariant));
     }
   }
 
@@ -297,18 +315,18 @@ internal static class SweepReport
     foreach (var group in ok.GroupBy(r => r.Builder).OrderBy(g => g.Key, StringComparer.Ordinal))
     {
       var runs = group.ToList();
-      var obstacles = Math.Max(1, runs.Sum(r => r.Solutions));
+      var obstacles = runs.Sum(r => r.Solutions);
       if (!first) text.AppendLine();
       first = false;
       text.AppendLine($"### {group.Key} (n={runs.Count})").AppendLine();
-      text.AppendLine(Format("- obstacles / Complexity: {0:P1}", (double)runs.Sum(r => r.Solutions) / Math.Max(1, runs.Sum(r => r.Complexity))));
-      text.AppendLine(Format("- extra edges / Connectivity: {0:P1}", (double)runs.Sum(r => r.ExtraEdges) / Math.Max(1, runs.Sum(r => r.Connectivity))));
+      text.AppendLine(Format("- obstacles / Complexity: {0:P1}", Stats.Ratio(obstacles, runs.Sum(r => r.Complexity))));
+      text.AppendLine(Format("- extra edges / Connectivity: {0:P1}", Stats.Ratio(runs.Sum(r => r.ExtraEdges), runs.Sum(r => r.Connectivity))));
       text.AppendLine(Format("- shared start/exit: {0:P1}", runs.Average(r => r.SharedStartExit ? 1.0 : 0.0)));
-      text.AppendLine(Format("- useless / obstacle: {0:P1}", (double)runs.Sum(r => r.UselessObstacles) / obstacles));
-      text.AppendLine(Format("- solution in start / obstacle: {0:P1}", (double)runs.Sum(r => r.SolutionsInStart) / obstacles));
-      text.AppendLine(Format("- stacked / conditioned passage: {0:P1}", (double)runs.Sum(r => r.StackedEdges) / Math.Max(1, runs.Sum(r => r.ConditionedEdges))));
+      text.AppendLine(Format("- useless / obstacle: {0:P1}", Stats.Ratio(runs.Sum(r => r.UselessObstacles), obstacles)));
+      text.AppendLine(Format("- solution in start / obstacle: {0:P1}", Stats.Ratio(runs.Sum(r => r.SolutionsInStart), obstacles)));
+      text.AppendLine(Format("- stacked / conditioned passage: {0:P1}", Stats.Ratio(runs.Sum(r => r.StackedEdges), runs.Sum(r => r.ConditionedEdges))));
       text.AppendLine(Format("- key next to its door: {0:P1} of obstacles; in start node next to its door: {1:P1}",
-        (double)runs.Sum(r => r.KeyNextToDoor) / obstacles, (double)runs.Sum(r => r.KeyAtStartDoor) / obstacles));
+        Stats.Ratio(runs.Sum(r => r.KeyNextToDoor), obstacles), Stats.Ratio(runs.Sum(r => r.KeyAtStartDoor), obstacles)));
       text.AppendLine($"- runs where every obstacle is key-at-start-door: {runs.Count(IsAllKeyAtStartDoor)}");
       text.AppendLine($"- secret-only runs: {runs.Count(IsSecretOnly)}");
     }
@@ -338,7 +356,7 @@ internal static class SweepReport
         var band = group.Where(r => r.Size > low && r.Size <= high).ToList();
         cells.Add(band.Count == 0
           ? "-"
-          : Format("{0:P0} ({1})", (double)band.Sum(r => Math.Min(r.ExtraEdges, r.Connectivity)) / band.Sum(r => r.Connectivity), band.Count));
+          : Format("{0:P0} ({1})", Stats.Ratio(band.Sum(r => Math.Min(r.ExtraEdges, r.Connectivity)), band.Sum(r => r.Connectivity)), band.Count));
         low = high;
       }
 
@@ -414,7 +432,7 @@ internal static class SweepReport
   {
     var sorted = values.OrderBy(v => v).ToList();
     string Ms(double value) => value.ToString("F2", Invariant);
-    TableRow(text, name, Ms(sorted.Average()), Ms(sorted[sorted.Count / 2]), Ms(sorted[(int)(sorted.Count * HighPercentile)]), Ms(sorted[^1]));
+    TableRow(text, name, Ms(sorted.Average()), Ms(Stats.Median(sorted)), Ms(Stats.Percentile(sorted, HighPercentile)), Ms(sorted[^1]));
   }
 
   #endregion

@@ -293,4 +293,32 @@ public sealed class SweepReportTests
     // Assert: Digits masked.
     Assert.Equal("node degree # > MaxEdges #", kind);
   }
+
+  [Theory]
+  [InlineData("", "(defaults)")]
+  [InlineData("--runs 3", "--runs 3")]
+  public void DisplayCommandLine_EmptyShowsDefaults(string commandLine, string expected)
+  {
+    // Act/Assert: Nothing typed reads as "(defaults)"; anything else is shown as typed.
+    Assert.Equal(expected, SweepReport.DisplayCommandLine(commandLine));
+  }
+
+  [Fact]
+  public void BuildReport_RepeatedErrorKindInOneRun_CountsEveryOccurrence()
+  {
+    // Arrange: One run with the same error kind twice, another with it once.
+    var first = Run(1, 0.2);
+    first.Error("broken node 1");
+    first.Error("broken node 2");
+    var second = Run(2, 0.2);
+    second.Error("broken node 3");
+    var result = new SweepResult([first, second], []);
+
+    // Act: Build the report.
+    var report = SweepReport.BuildReport(result, TimeSpan.FromSeconds(1), "");
+
+    // Assert: Errors count occurrences (3, the first run listed twice), unlike warnings, which count runs.
+    Assert.Contains("2 run(s) with errors, 3 error(s).", report);
+    Assert.Contains("| 3 | `broken node #` | #1 d0 Simple S10 ; #1 d0 Simple S10 ; #2 d0 Simple S10  |", report);
+  }
 }
