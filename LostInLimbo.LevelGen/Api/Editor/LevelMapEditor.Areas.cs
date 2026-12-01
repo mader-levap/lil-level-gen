@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
-using LostInLimbo.LevelGen.Internal.Serialization;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
@@ -41,8 +40,7 @@ public sealed partial class LevelMapEditor
     var parent = spec.ParentId == 0 ? null : GetLiveArea(spec.ParentId, nameof(spec));
     if (parent is { State: EnAreaState.Finalized })
       throw new InvalidOperationException($"Area {parent.Id} is finalized; reset it before adding children.");
-    if (!EnumBytes<EnAreaRole>.IsDefined((byte)spec.Role))
-      throw new ArgumentException($"Area role {spec.Role} is not defined.", nameof(spec));
+    CheckDefined(spec.Role, "Area role", nameof(spec));
     CheckTags(spec.Tags, nameof(spec));
     var nodeIds = SortedNodeIds(spec.GraphNodeIds, nameof(spec));
 
@@ -148,8 +146,7 @@ public sealed partial class LevelMapEditor
         throw new ArgumentException($"Area {child.Id} is not a child of area {parentId}.", nameof(claims));
       if (child.SpaceId != parent.SpaceId)
         throw new ArgumentException($"Area {child.Id} lies in space {child.SpaceId}, not in its parent's space {parent.SpaceId}.", nameof(claims));
-      if (HasLiveChildren(child))
-        throw new InvalidOperationException($"Area {child.Id} has live children; only leaves own cells.");
+      CheckLeaf(child);
       CheckBox(claim.Box, nameof(claims));
     }
 

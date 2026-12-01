@@ -1,11 +1,9 @@
 using System;
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Edit.Map;
-using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
-using LostInLimbo.LevelGen.Internal.Serialization;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -33,14 +31,11 @@ public sealed partial class LevelMapEditor
     GetLiveArea(spec.AreaB, nameof(spec));
     if (spec.AreaA == spec.AreaB)
       throw new ArgumentException($"A passage needs two different areas; both are {spec.AreaA}.", nameof(spec));
-    if (!EnumBytes<EnPassageKind>.IsDefined((byte)spec.Kind))
-      throw new ArgumentException($"Passage kind {spec.Kind} is not defined.", nameof(spec));
-    if (!EnumBytes<EnPassageDirection>.IsDefined((byte)spec.Direction))
-      throw new ArgumentException($"Passage direction {spec.Direction} is not defined.", nameof(spec));
+    CheckDefined(spec.Kind, "Passage kind", nameof(spec));
+    CheckDefined(spec.Direction, "Passage direction", nameof(spec));
     if (!spec.Kind.AllowsDirection(spec.Direction))
       throw new ArgumentException($"A {spec.Kind} passage can't be {spec.Direction}.", nameof(spec));
-    if (spec.Region is { IsWithinLimits: false } region)
-      throw new ArgumentException($"Region {region} is invalid or outside the coordinate limits.", nameof(spec));
+    if (spec.Region is { } region) CheckRect(region, nameof(spec), "Region");
     if (spec.GraphEdgeId == Guid.Empty)
       throw new ArgumentException("GraphEdgeId must not be empty; use null for a purely architectural passage.", nameof(spec));
 
@@ -63,14 +58,8 @@ public sealed partial class LevelMapEditor
 
   /// <summary>The live passage a new element links to, or <see langword="null"/> for id 0.</summary>
   /// <exception cref="ArgumentException">No such passage, or it is removed.</exception>
-  private LilPassage? GetLinkedPassage(int id, string paramName)
-  {
-    if (id == 0) return null;
-    if (id < 0 || id > Map.Passages.Count) throw new ArgumentException($"Passage {id} does not exist.", paramName);
-    var passage = Map.Passages[id - 1];
-    if (passage.Removed) throw new ArgumentException($"Passage {id} is removed.", paramName);
-    return passage;
-  }
+  private LilPassage? GetLinkedPassage(int id, string paramName) =>
+    id == 0 ? null : GetLive(Map.Passages, id, "Passage", paramName);
 
   #endregion
 
@@ -159,8 +148,8 @@ public sealed partial class LevelMapEditor
   private static void CheckEntityInput(LilEntitySpec spec)
   {
     const string param = nameof(spec);
-    if (!EnumBytes<EnEntityKind>.IsDefined((byte)spec.Kind)) throw new ArgumentException($"Entity kind {spec.Kind} is not defined.", param);
-    if (!EnumBytes<EnMount>.IsDefined((byte)spec.Mount)) throw new ArgumentException($"Mount {spec.Mount} is not defined.", param);
+    CheckDefined(spec.Kind, "Entity kind", param);
+    CheckDefined(spec.Mount, "Mount", param);
     if (string.IsNullOrEmpty(spec.Key)) throw new ArgumentException("The entity key must not be null or empty.", param);
     if ((spec.Kind == EnEntityKind.Poi) != spec.PoiId.HasValue)
       throw new ArgumentException("PoiId must be set exactly when the kind is Poi.", param);

@@ -216,10 +216,16 @@ public sealed partial class LevelMapEditor
     if (!CoordinateLimits.IsCellInLimits(cell)) throw new ArgumentOutOfRangeException(paramName, cell, "Cell is outside the coordinate limits.");
   }
 
-  /// <summary>Reject an invalid box or one outside the coordinate limits.</summary>
-  private static void CheckBox(LilBox box, string paramName)
+  /// <summary>Reject an invalid box or one outside the coordinate limits; <paramref name="what"/> names it in the message.</summary>
+  private static void CheckBox(LilBox box, string paramName, string what = "Box")
   {
-    if (!box.IsWithinLimits) throw new ArgumentException("Box is invalid or outside the coordinate limits.", paramName);
+    if (!box.IsWithinLimits) throw new ArgumentException($"{what} {box} is invalid or outside the coordinate limits.", paramName);
+  }
+
+  /// <summary>Reject an invalid face rect or one outside the coordinate limits; <paramref name="what"/> names it in the message.</summary>
+  private static void CheckRect(LilFaceRect rect, string paramName, string what = "Rect")
+  {
+    if (!rect.IsWithinLimits) throw new ArgumentException($"{what} {rect} is invalid or outside the coordinate limits.", paramName);
   }
 
   /// <summary>Visit every cell of a valid box in (Z, Y, X) order.</summary>
@@ -232,25 +238,23 @@ public sealed partial class LevelMapEditor
           visit(new LilPoint(x, y, z));
   }
 
+  /// <summary>Get a live object of a list by id.</summary>
+  /// <exception cref="ArgumentException">No such object, or it is removed.</exception>
+  private static T GetLive<T>(List<T> objects, int id, string what, string paramName) where T : IMapObject
+  {
+    if (id <= 0 || id > objects.Count) throw new ArgumentException($"{what} {id} does not exist.", paramName);
+    var item = objects[id - 1];
+    if (item.Removed) throw new ArgumentException($"{what} {id} is removed.", paramName);
+    return item;
+  }
+
   /// <summary>Get a live space by id.</summary>
   /// <exception cref="ArgumentException">No such space, or it is removed.</exception>
-  private LilSpace GetLiveSpace(int id, string paramName)
-  {
-    if (id <= 0 || id > Map.Spaces.Count) throw new ArgumentException($"Space {id} does not exist.", paramName);
-    var space = Map.Spaces[id - 1];
-    if (space.Removed) throw new ArgumentException($"Space {id} is removed.", paramName);
-    return space;
-  }
+  private LilSpace GetLiveSpace(int id, string paramName) => GetLive(Map.Spaces, id, "Space", paramName);
 
   /// <summary>Get a live area by id.</summary>
   /// <exception cref="ArgumentException">No such area, or it is removed.</exception>
-  private LilMapArea GetLiveArea(int id, string paramName)
-  {
-    if (id <= 0 || id > Map.Areas.Count) throw new ArgumentException($"Area {id} does not exist.", paramName);
-    var area = Map.Areas[id - 1];
-    if (area.Removed) throw new ArgumentException($"Area {id} is removed.", paramName);
-    return area;
-  }
+  private LilMapArea GetLiveArea(int id, string paramName) => GetLive(Map.Areas, id, "Area", paramName);
 
   /// <summary>Whether an area has a child that is not removed.</summary>
   private bool HasLiveChildren(LilMapArea area)
@@ -260,6 +264,13 @@ public sealed partial class LevelMapEditor
       if (!Map.Areas[childId - 1].Removed) return true;
     }
     return false;
+  }
+
+  /// <summary>Reject an area with live children: only leaves own cells.</summary>
+  private void CheckLeaf(LilMapArea area)
+  {
+    if (HasLiveChildren(area))
+      throw new InvalidOperationException($"Area {area.Id} has live children; only leaves own cells.");
   }
 
   /// <summary>Intern an optional string; <see langword="null"/> or empty gives 0.</summary>
@@ -273,6 +284,12 @@ public sealed partial class LevelMapEditor
       var key = keyOf(table[position]);
       if (key != 0 && !index.ContainsKey(key)) index.Add(key, (ushort)position);
     }
+  }
+
+  /// <summary>Reject an undefined value of a byte enum; the message reads "<paramref name="what"/> {value} is not defined."</summary>
+  private static void CheckDefined<T>(T value, string what, string paramName) where T : struct, Enum
+  {
+    if (!EnumBytes<T>.IsDefined(Convert.ToByte(value))) throw new ArgumentException($"{what} {value} is not defined.", paramName);
   }
 
   /// <summary>Reject a missing or empty table key.</summary>
@@ -289,16 +306,6 @@ public sealed partial class LevelMapEditor
       throw new InvalidOperationException($"The {what} table is full ({LilMap.MaxTableCount} entries).");
   }
 
-  /// <summary>Get a live object of a list by id.</summary>
-  /// <exception cref="ArgumentException">No such object, or it is removed.</exception>
-  private static T GetLive<T>(List<T> objects, int id, string what, string paramName) where T : IMapObject
-  {
-    if (id <= 0 || id > objects.Count) throw new ArgumentException($"{what} {id} does not exist.", paramName);
-    var item = objects[id - 1];
-    if (item.Removed) throw new ArgumentException($"{what} {id} is removed.", paramName);
-    return item;
-  }
-
   /// <summary>The live passage whose list (picked by <paramref name="listOf"/>) holds an id; the lowest id wins.</summary>
   private LilPassage? FindListingPassage(Func<LilPassage, List<int>> listOf, int id)
   {
@@ -307,6 +314,12 @@ public sealed partial class LevelMapEditor
       if (!passage.Removed && listOf(passage).Contains(id)) return passage;
     }
     return null;
+  }
+
+  /// <summary>Drop an id from the live passage listing it (see <see cref="FindListingPassage"/>), if any.</summary>
+  private void UnlinkFromListingPassage(Func<LilPassage, List<int>> listOf, int id)
+  {
+    if (FindListingPassage(listOf, id) is { } listing) DropFromPassage(listing, listOf, id);
   }
 
   /// <summary>Drop an id from a passage's list; a realized passage goes back to planned.</summary>

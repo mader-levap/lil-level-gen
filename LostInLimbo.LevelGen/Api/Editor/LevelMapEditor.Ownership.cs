@@ -59,8 +59,7 @@ public sealed partial class LevelMapEditor
     var area = GetLiveArea(areaId, nameof(areaId));
     if (area.SpaceId != spaceId)
       throw new ArgumentException($"Area {areaId} lies in space {area.SpaceId}, not {spaceId}.", nameof(areaId));
-    if (HasLiveChildren(area))
-      throw new InvalidOperationException($"Area {areaId} has live children; only leaves own cells.");
+    CheckLeaf(area);
   }
 
   #endregion

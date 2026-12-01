@@ -5,7 +5,6 @@ using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
-using LostInLimbo.LevelGen.Internal.Serialization;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -46,9 +45,9 @@ public sealed partial class LevelMapEditor
   {
     if (spec is null) throw new ArgumentNullException(nameof(spec));
     var space = GetLiveSpace(spec.SpaceId, nameof(spec));
-    if (!spec.Rect.IsWithinLimits) throw new ArgumentException($"Rect {spec.Rect} is invalid or outside the coordinate limits.", nameof(spec));
-    if (!EnumBytes<EnOpeningKind>.IsDefined((byte)spec.Kind)) throw new ArgumentException($"Opening kind {spec.Kind} is not defined.", nameof(spec));
-    if (!EnumBytes<EnOpeningPass>.IsDefined((byte)spec.PassableFrom)) throw new ArgumentException($"PassableFrom {spec.PassableFrom} is not defined.", nameof(spec));
+    CheckRect(spec.Rect, nameof(spec));
+    CheckDefined(spec.Kind, "Opening kind", nameof(spec));
+    CheckDefined(spec.PassableFrom, "PassableFrom", nameof(spec));
     if (!spec.Inset.IsValidFor(spec.Rect))
       throw new ArgumentException($"Inset {spec.Inset} has a negative or non-finite margin, or leaves no clear area in {spec.Rect}.", nameof(spec));
     var locks = SortedLocks(spec.Locks, nameof(spec));
@@ -70,7 +69,7 @@ public sealed partial class LevelMapEditor
       Secret = spec.Secret,
       PassableFrom = spec.PassableFrom,
     };
-    foreach (var face in spec.Rect.Faces()) space.WriteFace(face, space.GetFace(face) with { Opening = opening.Id });
+    StampOpening(space, spec.Rect, opening.Id);
     Map.Openings.Add(opening);
     passage?.OpeningIds.Add(opening.Id);
     return opening.Id;
@@ -109,6 +108,12 @@ public sealed partial class LevelMapEditor
       throw new InvalidOperationException(problem);
   }
 
+  /// <summary>Set <c>Opening</c> on every face of a rect (0 clears it), keeping boundary types and finishes.</summary>
+  private static void StampOpening(LilSpace space, LilFaceRect rect, int openingId)
+  {
+    foreach (var face in rect.Faces()) space.WriteFace(face, space.GetFace(face) with { Opening = openingId });
+  }
+
   /// <summary>Copy locks sorted by type, then POI, rejecting a null list, null, undefined or empty conditions and repeats.</summary>
   private static List<LilCondition> SortedLocks(IReadOnlyList<LilCondition>? locks, string paramName)
   {
@@ -117,7 +122,7 @@ public sealed partial class LevelMapEditor
     foreach (var condition in locks)
     {
       if (condition is null) throw new ArgumentException("Locks must not be null.", paramName);
-      if (!EnumBytes<EnConditionType>.IsDefined((byte)condition.Type)) throw new ArgumentException($"Condition type {condition.Type} is not defined.", paramName);
+      CheckDefined(condition.Type, "Condition type", paramName);
       if (condition.RequiresPoi == Guid.Empty) throw new ArgumentException("A lock's RequiresPoi must not be empty.", paramName);
       sorted.Add(new LilCondition { Type = condition.Type, RequiresPoi = condition.RequiresPoi });
     }
@@ -157,7 +162,7 @@ public sealed partial class LevelMapEditor
 
     // Everything is checked; from here on the call only writes.
     var space = Map.Spaces[opening.SpaceId - 1];
-    foreach (var face in opening.Rect.Faces()) space.WriteFace(face, space.GetFace(face) with { Opening = 0 });
+    StampOpening(space, opening.Rect, 0);
     if (opening.PassageId != 0) DropFromPassage(Map.Passages[opening.PassageId - 1], passage => passage.OpeningIds, id);
     DeletePieces(EnPieceSource.Opening, id);
     opening.Removed = true;

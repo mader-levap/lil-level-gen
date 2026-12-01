@@ -2,10 +2,8 @@ using System;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
-using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
-using LostInLimbo.LevelGen.Internal.Serialization;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -46,8 +44,8 @@ public sealed partial class LevelMapEditor
     if (spec is null) throw new ArgumentNullException(nameof(spec));
     var fromSpace = CheckPortalEndInput(spec.From, "From");
     var toSpace = CheckPortalEndInput(spec.To, "To");
-    if (!EnumBytes<EnQuarterTurn>.IsDefined((byte)spec.Turn)) throw new ArgumentException($"Turn {spec.Turn} is not defined.", nameof(spec));
-    if (!EnumBytes<EnPassageDirection>.IsDefined((byte)spec.Direction)) throw new ArgumentException($"Direction {spec.Direction} is not defined.", nameof(spec));
+    CheckDefined(spec.Turn, "Turn", nameof(spec));
+    CheckDefined(spec.Direction, "Direction", nameof(spec));
     if (!MapRules.PortalSizesMatch(spec.From.Rect, spec.To.Rect, spec.Turn))
       throw new ArgumentException($"End sizes {spec.From.Rect.SizeU}×{spec.From.Rect.SizeV} and {spec.To.Rect.SizeU}×{spec.To.Rect.SizeV} don't match under {spec.Turn}.", nameof(spec));
     var passage = GetLinkedPassage(spec.PassageId, nameof(spec));
@@ -71,8 +69,8 @@ public sealed partial class LevelMapEditor
   private LilSpace CheckPortalEndInput(LilPortalEnd end, string name)
   {
     var space = GetLiveSpace(end.SpaceId, "spec");
-    if (!end.Rect.IsWithinLimits) throw new ArgumentException($"{name}: rect {end.Rect} is invalid or outside the coordinate limits.", "spec");
-    if (!EnumBytes<EnFaceSide>.IsDefined((byte)end.Side)) throw new ArgumentException($"{name}: side {end.Side} is not defined.", "spec");
+    CheckRect(end.Rect, "spec", $"{name}: rect");
+    CheckDefined(end.Side, $"{name}: side", "spec");
     return space;
   }
 
@@ -123,7 +121,7 @@ public sealed partial class LevelMapEditor
     var portal = GetLive(Map.Portals, id, "Portal", nameof(id));
     UnindexPortalEnd(portal.From, id);
     UnindexPortalEnd(portal.To, id);
-    if (FindListingPassage(passage => passage.PortalIds, id) is { } listing) DropFromPassage(listing, passage => passage.PortalIds, id);
+    UnlinkFromListingPassage(passage => passage.PortalIds, id);
     portal.Removed = true;
   }
 
@@ -153,7 +151,7 @@ public sealed partial class LevelMapEditor
   /// <exception cref="InvalidOperationException">The elements don't realize the kind; the message names why.</exception>
   public void MarkPassageRealized(int id)
   {
-    var passage = GetLinkedPassage(id, nameof(id)) ?? throw new ArgumentException("Passage 0 does not exist.", nameof(id));
+    var passage = GetLive(Map.Passages, id, "Passage", nameof(id));
     var problem = PassageRealization.FindProblem(Map, passage);
     if (problem is not null)
       throw new InvalidOperationException($"Passage {id} ({passage.Kind}) is not realized: {problem}");

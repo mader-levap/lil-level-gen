@@ -100,7 +100,7 @@ public sealed partial class LevelMapEditor
   public void FillFaces(int spaceId, LilFaceRect rect, LilFace value)
   {
     var space = GetLiveSpace(spaceId, nameof(spaceId));
-    if (!rect.IsWithinLimits) throw new ArgumentException("Rect is invalid or outside the coordinate limits.", nameof(rect));
+    CheckRect(rect, nameof(rect));
     CheckFaceValue(value, nameof(value));
     foreach (var face in rect.Faces()) CheckSameOpening(space.GetFace(face), value, face);
     space.FillFaces(rect, value);

@@ -74,8 +74,8 @@ public sealed partial class LevelMapEditor
   {
     const string param = nameof(spec);
     CheckBox(spec.Box, param);
-    if (!EnumBytes<EnFeatureKind>.IsDefined((byte)spec.Kind)) throw new ArgumentException($"Feature kind {spec.Kind} is not defined.", param);
-    if (!EnumBytes<EnMount>.IsDefined((byte)spec.Mount)) throw new ArgumentException($"Mount {spec.Mount} is not defined.", param);
+    CheckDefined(spec.Kind, "Feature kind", param);
+    CheckDefined(spec.Mount, "Mount", param);
     if (spec.Kind.NeedsDirection() != spec.Direction.HasValue)
       throw new ArgumentException($"A {spec.Kind} {(spec.Kind.NeedsDirection() ? "needs a" : "takes no")} direction.", param);
     if (spec.Direction is { } direction && (!EnumBytes<EnDir>.IsDefined((byte)direction) || !direction.IsCardinal()))
@@ -145,7 +145,7 @@ public sealed partial class LevelMapEditor
       var current = space.GetCell(cell);
       if (current == cellValue) WriteCellTracked(space, cell, current, LilCell.Empty);
     });
-    if (FindListingPassage(passage => passage.FeatureIds, id) is { } listing) DropFromPassage(listing, passage => passage.FeatureIds, id);
+    UnlinkFromListingPassage(passage => passage.FeatureIds, id);
     DeletePieces(EnPieceSource.Feature, id);
     feature.Removed = true;
   }
