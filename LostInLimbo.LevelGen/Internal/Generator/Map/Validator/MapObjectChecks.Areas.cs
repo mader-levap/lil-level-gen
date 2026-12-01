@@ -193,10 +193,9 @@ internal static partial class MapObjectChecks
     foreach (var space in MapObjects.Live(map.Spaces))
     {
       var reported = new HashSet<int>();
-      foreach (var key in space.Owners.SortedKeys)
+      foreach (var (_, chunk) in space.Owners.SortedChunks())
       {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!space.Owners.TryGet(key, out var chunk)) continue;
         for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
         {
           var owner = chunk.Owner[index];
@@ -213,10 +212,9 @@ internal static partial class MapObjectChecks
       }
 
       var accessor = space.CreateAccessor();
-      foreach (var key in space.Geometry.SortedKeys)
+      foreach (var (_, chunk) in space.Geometry.SortedChunks())
       {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!space.Geometry.TryGet(key, out var chunk)) continue;
         for (var faceIndex = 0; faceIndex < ChunkAddressing.FacesPerChunk; faceIndex++)
         {
           if (chunk.Faces[faceIndex].BoundaryType == 0) continue;

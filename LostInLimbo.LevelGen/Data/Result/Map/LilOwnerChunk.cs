@@ -21,6 +21,14 @@ internal sealed class LilOwnerChunk
   /// <summary>Owning leaf area id per cell, indexed by <see cref="ChunkAddressing.LocalIndex(LilPoint)"/>; 0 = none.</summary>
   public int[] Owner { get; } = new int[ChunkAddressing.CellsPerChunk];
 
+  /// <summary>Whether every cell is unowned (the state of a fresh chunk).</summary>
+  /// <returns><see langword="true"/> when every owner is 0.</returns>
+  public bool IsDefault()
+  {
+    foreach (var owner in Owner) if (owner != 0) return false;
+    return true;
+  }
+
   /// <summary>Copy this chunk's contents into another chunk at the same origin.</summary>
   /// <param name="target">Chunk to overwrite.</param>
   public void CopyTo(LilOwnerChunk target)

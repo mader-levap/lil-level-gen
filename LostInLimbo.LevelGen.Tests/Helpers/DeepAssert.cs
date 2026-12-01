@@ -245,15 +245,15 @@ internal static class DeepAssert
 
     if (ReferenceEquals(source.Geometry, copy.Geometry)) Fail("Geometry");
     if (ReferenceEquals(source.Owners, copy.Owners)) Fail("Owners");
-    foreach (var key in source.Geometry.SortedKeys)
+    foreach (var (key, chunk) in source.Geometry.SortedChunks())
     {
-      if (!source.Geometry.TryGet(key, out var chunk) || !copy.Geometry.TryGet(key, out var copied)) continue;
+      if (!copy.Geometry.TryGet(key, out var copied)) continue;
       if (ReferenceEquals(chunk, copied) || ReferenceEquals(chunk.Cells, copied.Cells) || ReferenceEquals(chunk.Faces, copied.Faces))
         Fail($"Geometry chunk ({key.X},{key.Y},{key.Z})");
     }
-    foreach (var key in source.Owners.SortedKeys)
+    foreach (var (key, chunk) in source.Owners.SortedChunks())
     {
-      if (!source.Owners.TryGet(key, out var chunk) || !copy.Owners.TryGet(key, out var copied)) continue;
+      if (!copy.Owners.TryGet(key, out var copied)) continue;
       if (ReferenceEquals(chunk, copied) || ReferenceEquals(chunk.Owner, copied.Owner))
         Fail($"Owners chunk ({key.X},{key.Y},{key.Z})");
     }

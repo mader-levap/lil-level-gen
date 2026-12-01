@@ -214,18 +214,16 @@ public sealed class TestMapsTests
     /// <summary>Walks the non-default cells, faces and owners of a space's grids.</summary>
     private void WalkGrids(LilSpace space)
     {
-      foreach (var key in space.Geometry.SortedKeys)
+      foreach (var (_, chunk) in space.Geometry.SortedChunks())
       {
-        space.Geometry.TryGet(key, out var chunk);
-        foreach (var cell in chunk?.Cells ?? [])
+        foreach (var cell in chunk.Cells)
           if (cell != default) Walk(cell);
-        foreach (var face in chunk?.Faces ?? [])
+        foreach (var face in chunk.Faces)
           if (face != default) Walk(face);
       }
-      foreach (var key in space.Owners.SortedKeys)
+      foreach (var (_, chunk) in space.Owners.SortedChunks())
       {
-        space.Owners.TryGet(key, out var chunk);
-        if (chunk != null && chunk.Owner.Any(owner => owner != 0)) NonDefault.Add(OwnerKey);
+        if (!chunk.IsDefault()) NonDefault.Add(OwnerKey);
       }
     }
   }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using System.Threading;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -236,10 +237,9 @@ internal static class MapGeometryChecks
   {
     foreach (var space in MapObjects.Live(map.Spaces))
     {
-      foreach (var key in space.Geometry.SortedKeys)
+      foreach (var (_, chunk) in space.Geometry.SortedChunks())
       {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!space.Geometry.TryGet(key, out var chunk)) continue;
         for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
         {
           var cell = chunk.Cells[index];
@@ -310,10 +310,9 @@ internal static class MapGeometryChecks
     foreach (var space in MapObjects.Live(map.Spaces))
     {
       var accessor = space.CreateAccessor();
-      foreach (var key in space.Geometry.SortedKeys)
+      foreach (var (_, chunk) in space.Geometry.SortedChunks())
       {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!space.Geometry.TryGet(key, out var chunk)) continue;
         for (var faceIndex = 0; faceIndex < ChunkAddressing.FacesPerChunk; faceIndex++)
         {
           var face = chunk.Faces[faceIndex];
@@ -454,11 +453,8 @@ internal static class MapGeometryChecks
   /// <summary>Whether any chunk of either grid holds non-default data.</summary>
   private static bool HasGridData(LilSpace space)
   {
-    foreach (var key in space.Geometry.SortedKeys)
-      if (space.Geometry.TryGet(key, out var chunk) && !MapBinaryWriter.IsDefault(chunk)) return true;
-    foreach (var key in space.Owners.SortedKeys)
-      if (space.Owners.TryGet(key, out var chunk) && !MapBinaryWriter.IsDefault(chunk)) return true;
-    return false;
+    return space.Geometry.SortedChunks().Any(entry => !entry.Chunk.IsDefault())
+      || space.Owners.SortedChunks().Any(entry => !entry.Chunk.IsDefault());
   }
 
   /// <summary>Describes optional bounds for messages.</summary>

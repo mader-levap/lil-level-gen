@@ -92,9 +92,8 @@ internal sealed class BoundsTracker
   /// <summary>Count every non-empty cell of a space as in use.</summary>
   private void CountGeometry(LilSpace space)
   {
-    foreach (var key in space.Geometry.SortedKeys)
+    foreach (var (_, chunk) in space.Geometry.SortedChunks())
     {
-      if (!space.Geometry.TryGet(key, out var chunk)) continue;
       for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
       {
         if (chunk.Cells[index].Fill != EnCellFill.Empty) ForSpace(space.Id).Add(ChunkAddressing.CellAt(chunk.Origin, index));
@@ -105,9 +104,8 @@ internal sealed class BoundsTracker
   /// <summary>Count every owned cell for its areas, and for the space when it was not counted as non-empty.</summary>
   private void CountOwners(LilSpace space)
   {
-    foreach (var key in space.Owners.SortedKeys)
+    foreach (var (_, chunk) in space.Owners.SortedChunks())
     {
-      if (!space.Owners.TryGet(key, out var chunk)) continue;
       for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
       {
         var owner = chunk.Owner[index];

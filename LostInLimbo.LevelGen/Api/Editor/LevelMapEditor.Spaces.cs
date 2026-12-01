@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using LostInLimbo.LevelGen.Data.Result.Map;
-using LostInLimbo.LevelGen.Internal.Serialization;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -35,14 +34,14 @@ public sealed partial class LevelMapEditor
   public void RemoveSpace(int id)
   {
     var space = GetLiveSpace(id, nameof(id));
-    foreach (var key in space.Geometry.SortedKeys)
+    foreach (var (key, chunk) in space.Geometry.SortedChunks())
     {
-      if (space.Geometry.TryGet(key, out var chunk) && !MapBinaryWriter.IsDefault(chunk))
+      if (!chunk.IsDefault())
         throw new InvalidOperationException($"Space {id} still holds cells or faces in chunk {key}; clear them first.");
     }
-    foreach (var key in space.Owners.SortedKeys)
+    foreach (var (key, chunk) in space.Owners.SortedChunks())
     {
-      if (space.Owners.TryGet(key, out var chunk) && !MapBinaryWriter.IsDefault(chunk))
+      if (!chunk.IsDefault())
         throw new InvalidOperationException($"Space {id} still has owned cells in chunk {key}; free them first.");
     }
     ThrowIfLiveIn(Map.Areas, area => area.SpaceId == id, "Area", id);

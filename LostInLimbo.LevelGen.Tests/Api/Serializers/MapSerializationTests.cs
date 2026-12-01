@@ -58,10 +58,10 @@ public sealed class MapSerializationTests
     foreach (var space in map.Spaces)
     {
       gridBytes += CountSize * 2;
-      foreach (var key in space.Geometry.SortedKeys)
-        if (space.Geometry.TryGet(key, out var chunk) && !MapBinaryWriter.IsDefault(chunk)) gridBytes += GeometryChunkSize;
-      foreach (var key in space.Owners.SortedKeys)
-        if (space.Owners.TryGet(key, out var chunk) && !MapBinaryWriter.IsDefault(chunk)) gridBytes += OwnerChunkSize;
+      foreach (var (_, chunk) in space.Geometry.SortedChunks())
+        if (!chunk.IsDefault()) gridBytes += GeometryChunkSize;
+      foreach (var (_, chunk) in space.Owners.SortedChunks())
+        if (!chunk.IsDefault()) gridBytes += OwnerChunkSize;
     }
     return (int)(end - gridBytes);
   }

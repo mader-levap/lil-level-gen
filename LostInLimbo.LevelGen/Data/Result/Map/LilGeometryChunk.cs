@@ -30,6 +30,15 @@ internal sealed class LilGeometryChunk
   /// <returns>The face index.</returns>
   public static int FaceIndex(int cellIndex, EnDimension axis) => cellIndex * 3 + (int)axis;
 
+  /// <summary>Whether every cell and face holds its default value (the state of a fresh chunk).</summary>
+  /// <returns><see langword="true"/> when the chunk holds only defaults.</returns>
+  public bool IsDefault()
+  {
+    foreach (var cell in Cells) if (cell != default) return false;
+    foreach (var face in Faces) if (face != default) return false;
+    return true;
+  }
+
   /// <summary>Copy this chunk's contents into another chunk at the same origin.</summary>
   /// <param name="target">Chunk to overwrite.</param>
   public void CopyTo(LilGeometryChunk target)

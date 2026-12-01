@@ -278,7 +278,7 @@ internal static class MapBinaryReader
       ReadExactly(reader, body);
       var chunk = space.Geometry.GetOrCreate(key);
       DecodeGeometry(body, chunk);
-      if (MapBinaryWriter.IsDefault(chunk)) throw Fail($"geometry chunk {key} of space {space.Id} holds only defaults.");
+      if (chunk.IsDefault()) throw Fail($"geometry chunk {key} of space {space.Id} holds only defaults.");
       if (IsTopKey(key)) CheckTopGeometry(chunk, key, space.Id);
     }
 
@@ -292,7 +292,7 @@ internal static class MapBinaryReader
       var chunk = space.Owners.GetOrCreate(key);
       for (var cell = 0; cell < ChunkAddressing.CellsPerChunk; cell++)
         chunk.Owner[cell] = BinaryPrimitives.ReadInt32LittleEndian(body.Slice(cell * OwnerSize));
-      if (MapBinaryWriter.IsDefault(chunk)) throw Fail($"owner chunk {key} of space {space.Id} holds only zeros.");
+      if (chunk.IsDefault()) throw Fail($"owner chunk {key} of space {space.Id} holds only zeros.");
       // Every cell of a top-key chunk is outside the limits, so a non-empty one is always invalid.
       if (IsTopKey(key)) throw Fail($"owner chunk {key} of space {space.Id} lies outside the coordinate limits.");
     }

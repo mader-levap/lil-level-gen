@@ -180,5 +180,53 @@ public sealed class LilChunkGridTests
     Assert.Equal([new LilPoint(0, 0, -2), new LilPoint(3, 0, 0)], grid.SortedKeys);
   }
 
+  [Fact]
+  public void SortedChunks_YieldsEveryChunkInZYXOrderWithItsKey()
+  {
+    // Arrange: Chunks allocated in scrambled order.
+    var grid = new LilChunkGrid<LilOwnerChunk>(origin => new LilOwnerChunk(origin));
+    foreach (var key in new LilPoint[] { new(1, 0, 0), new(0, 0, -1), new(-1, 2, 0), new(0, 0, 1) }) grid.GetOrCreate(key);
+
+    // Act: Enumerate the chunks.
+    var entries = grid.SortedChunks().ToList();
+
+    // Assert: Same keys and order as SortedKeys; each chunk is the one stored under its key.
+    Assert.Equal(grid.SortedKeys, entries.Select(entry => entry.Key));
+    foreach (var (key, chunk) in entries)
+    {
+      Assert.True(grid.TryGet(key, out var stored));
+      Assert.Same(stored, chunk);
+    }
+  }
+
+  [Fact]
+  public void SortedChunks_EmptyGrid_YieldsNothing()
+  {
+    // Act/Assert: No chunks, no entries.
+    Assert.Empty(new LilChunkGrid<LilOwnerChunk>(origin => new LilOwnerChunk(origin)).SortedChunks());
+  }
+
+  [Fact]
+  public void SortedChunks_AllocationDuringEnumeration_KeepsSnapshot()
+  {
+    // Arrange: Grid with two chunks.
+    var grid = new LilChunkGrid<LilOwnerChunk>(origin => new LilOwnerChunk(origin));
+    grid.GetOrCreate(new LilPoint(0, 0, 0));
+    grid.GetOrCreate(new LilPoint(1, 0, 0));
+    var added = new LilPoint(0, 0, -5);
+
+    // Act: Allocate a chunk that sorts first while enumerating.
+    var seen = new List<LilPoint>();
+    foreach (var (key, _) in grid.SortedChunks())
+    {
+      seen.Add(key);
+      grid.GetOrCreate(added);
+    }
+
+    // Assert: The loop ran over the original keys; the next enumeration includes the new chunk.
+    Assert.Equal([new LilPoint(0, 0, 0), new LilPoint(1, 0, 0)], seen);
+    Assert.Equal([added, new LilPoint(0, 0, 0), new LilPoint(1, 0, 0)], grid.SortedChunks().Select(entry => entry.Key));
+  }
+
   #endregion
 }

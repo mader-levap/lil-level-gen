@@ -365,16 +365,16 @@ internal static class MapIntegrity
   {
     foreach (var space in map.Spaces)
     {
-      foreach (var key in space.Geometry.SortedKeys)
+      foreach (var (_, chunk) in space.Geometry.SortedChunks())
       {
         cancellationToken.ThrowIfCancellationRequested();
-        if (space.Geometry.TryGet(key, out var chunk)) CheckGeometryChunk(map, space.Id, chunk, issues);
+        CheckGeometryChunk(map, space.Id, chunk, issues);
       }
 
-      foreach (var key in space.Owners.SortedKeys)
+      foreach (var (_, chunk) in space.Owners.SortedChunks())
       {
         cancellationToken.ThrowIfCancellationRequested();
-        if (space.Owners.TryGet(key, out var chunk)) CheckOwnerChunk(map, space.Id, chunk, issues);
+        CheckOwnerChunk(map, space.Id, chunk, issues);
       }
     }
   }

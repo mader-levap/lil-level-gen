@@ -18,21 +18,19 @@ internal static class BoundsHelpers
     var areaBoxes = new Dictionary<int, (LilPoint Min, LilPoint Max)>();
     foreach (var space in map.Spaces.Live())
     {
-      foreach (var key in space.Geometry.SortedKeys)
+      foreach (var (_, chunk) in space.Geometry.SortedChunks())
       {
-        space.Geometry.TryGet(key, out var chunk);
         for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
         {
-          if (chunk!.Cells[index].Fill != EnCellFill.Empty) Grow(spaceBoxes, space.Id, ChunkAddressing.CellAt(chunk.Origin, index));
+          if (chunk.Cells[index].Fill != EnCellFill.Empty) Grow(spaceBoxes, space.Id, ChunkAddressing.CellAt(chunk.Origin, index));
         }
       }
 
-      foreach (var key in space.Owners.SortedKeys)
+      foreach (var (_, chunk) in space.Owners.SortedChunks())
       {
-        space.Owners.TryGet(key, out var chunk);
         for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
         {
-          var owner = chunk!.Owner[index];
+          var owner = chunk.Owner[index];
           if (owner == 0) continue;
           var cell = ChunkAddressing.CellAt(chunk.Origin, index);
           Grow(spaceBoxes, space.Id, cell);

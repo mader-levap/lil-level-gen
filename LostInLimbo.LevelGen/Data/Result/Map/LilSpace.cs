@@ -54,10 +54,8 @@ public sealed record LilSpace : IMapObject
   internal LilSpace DeepCopy()
   {
     var copy = new LilSpace { Id = Id, Removed = Removed, Bounds = Bounds };
-    foreach (var key in Geometry.SortedKeys)
-      if (Geometry.TryGet(key, out var chunk)) chunk.CopyTo(copy.Geometry.GetOrCreate(key));
-    foreach (var key in Owners.SortedKeys)
-      if (Owners.TryGet(key, out var chunk)) chunk.CopyTo(copy.Owners.GetOrCreate(key));
+    foreach (var (key, chunk) in Geometry.SortedChunks()) chunk.CopyTo(copy.Geometry.GetOrCreate(key));
+    foreach (var (key, chunk) in Owners.SortedChunks()) chunk.CopyTo(copy.Owners.GetOrCreate(key));
     return copy;
   }
 

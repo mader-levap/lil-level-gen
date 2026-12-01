@@ -150,10 +150,9 @@ internal static partial class MapObjectChecks
   {
     foreach (var space in MapObjects.Live(map.Spaces))
     {
-      foreach (var key in space.Geometry.SortedKeys)
+      foreach (var (_, chunk) in space.Geometry.SortedChunks())
       {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!space.Geometry.TryGet(key, out var chunk)) continue;
         for (var faceIndex = 0; faceIndex < ChunkAddressing.FacesPerChunk; faceIndex++)
         {
           var openingId = chunk.Faces[faceIndex].Opening;

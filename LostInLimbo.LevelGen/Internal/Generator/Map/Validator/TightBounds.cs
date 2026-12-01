@@ -25,18 +25,16 @@ internal static class TightBounds
   public static LilBox? OfSpace(LilSpace space, CancellationToken cancellationToken)
   {
     var accumulator = new BoxAccumulator();
-    foreach (var key in space.Geometry.SortedKeys)
+    foreach (var (_, chunk) in space.Geometry.SortedChunks())
     {
       cancellationToken.ThrowIfCancellationRequested();
-      if (!space.Geometry.TryGet(key, out var chunk)) continue;
       for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
         if (chunk.Cells[index].Fill != EnCellFill.Empty) accumulator.Add(ChunkAddressing.CellAt(chunk.Origin, index));
     }
 
-    foreach (var key in space.Owners.SortedKeys)
+    foreach (var (_, chunk) in space.Owners.SortedChunks())
     {
       cancellationToken.ThrowIfCancellationRequested();
-      if (!space.Owners.TryGet(key, out var chunk)) continue;
       for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
         if (chunk.Owner[index] != 0) accumulator.Add(ChunkAddressing.CellAt(chunk.Origin, index));
     }
@@ -62,10 +60,9 @@ internal static class TightBounds
     {
       // Per owner first, so the ancestor walk runs once per owner and space, not once per cell.
       var perOwner = new SortedDictionary<int, BoxAccumulator>();
-      foreach (var key in space.Owners.SortedKeys)
+      foreach (var (_, chunk) in space.Owners.SortedChunks())
       {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!space.Owners.TryGet(key, out var chunk)) continue;
         for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
         {
           var owner = chunk.Owner[index];

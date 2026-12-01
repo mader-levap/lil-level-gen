@@ -10,8 +10,8 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 /// lookup, allocation on first write and ordering; knows nothing about what a chunk holds.
 /// </summary>
 /// <remarks>
-/// The dictionary is used for lookup only; every enumeration goes through <see cref="SortedKeys"/>,
-/// so dictionary order is never observed. <see cref="SortedKeys"/> is rebuilt eagerly when a chunk is
+/// The dictionary is used for lookup only; every enumeration goes through <see cref="SortedKeys"/> or
+/// <see cref="SortedChunks"/>, so dictionary order is never observed. <see cref="SortedKeys"/> is rebuilt eagerly when a chunk is
 /// added, never lazily on read, so concurrent readers of a published world see no hidden writes.
 /// Chunks are never freed.
 /// </remarks>
@@ -35,6 +35,18 @@ internal sealed class LilChunkGrid<TChunk> where TChunk : class
 
   /// <summary>Keys of the allocated chunks in (Z, Y, X) order.</summary>
   public IReadOnlyList<LilPoint> SortedKeys => _sortedKeys;
+
+  /// <summary>
+  /// The allocated chunks with their keys, in (Z, Y, X) key order (the order of <see cref="SortedKeys"/>).
+  /// Enumerates the keys allocated when the enumeration starts: <see cref="GetOrCreate"/> replaces the key
+  /// array rather than changing it, so allocating during enumeration is safe and shows in the next one.
+  /// </summary>
+  /// <returns>Key and chunk pairs.</returns>
+  public IEnumerable<(LilPoint Key, TChunk Chunk)> SortedChunks()
+  {
+    var keys = _sortedKeys;
+    foreach (var key in keys) yield return (key, _chunks[key]);
+  }
 
   /// <summary>Look a chunk up.</summary>
   /// <param name="key">Chunk key.</param>

@@ -251,8 +251,8 @@ internal static class MapBinaryWriter
   private static void WriteGrids(BinaryWriter writer, LilSpace space, byte[] buffer)
   {
     var geometry = new List<(LilPoint Key, LilGeometryChunk Chunk)>();
-    foreach (var key in space.Geometry.SortedKeys)
-      if (space.Geometry.TryGet(key, out var chunk) && !IsDefault(chunk)) geometry.Add((key, chunk));
+    foreach (var (key, chunk) in space.Geometry.SortedChunks())
+      if (!chunk.IsDefault()) geometry.Add((key, chunk));
     writer.Write(geometry.Count);
     foreach (var (key, chunk) in geometry)
     {
@@ -262,8 +262,8 @@ internal static class MapBinaryWriter
     }
 
     var owners = new List<(LilPoint Key, LilOwnerChunk Chunk)>();
-    foreach (var key in space.Owners.SortedKeys)
-      if (space.Owners.TryGet(key, out var chunk) && !IsDefault(chunk)) owners.Add((key, chunk));
+    foreach (var (key, chunk) in space.Owners.SortedChunks())
+      if (!chunk.IsDefault()) owners.Add((key, chunk));
     writer.Write(owners.Count);
     foreach (var (key, chunk) in owners)
     {
@@ -303,21 +303,6 @@ internal static class MapBinaryWriter
       BinaryPrimitives.WriteUInt16LittleEndian(faceBytes.Slice(4), face.FinishB);
       BinaryPrimitives.WriteInt32LittleEndian(faceBytes.Slice(6), face.Opening);
     }
-  }
-
-  /// <summary>Whether a geometry chunk holds only default cells and faces.</summary>
-  internal static bool IsDefault(LilGeometryChunk chunk)
-  {
-    foreach (var cell in chunk.Cells) if (cell != default) return false;
-    foreach (var face in chunk.Faces) if (face != default) return false;
-    return true;
-  }
-
-  /// <summary>Whether an owner chunk holds only zeros.</summary>
-  internal static bool IsDefault(LilOwnerChunk chunk)
-  {
-    foreach (var owner in chunk.Owner) if (owner != 0) return false;
-    return true;
   }
 
   #endregion
