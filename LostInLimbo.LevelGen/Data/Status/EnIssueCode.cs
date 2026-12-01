@@ -123,4 +123,57 @@ public enum EnIssueCode : ushort
   MapGridReferenceRemoved,
 
   #endregion
+
+  #region Map: geometry
+
+  /// <summary>String 0 is not the empty string.</summary>
+  MapStringZeroNotEmpty = 240,
+  /// <summary>A string appears twice in the string table.</summary>
+  MapStringDuplicate,
+  /// <summary>A boundary type or finish has the wrong key: non-zero on entry 0, or 0 on another entry.</summary>
+  MapTableKeyInvalid,
+  /// <summary>Two boundary types, or two finishes, share a key.</summary>
+  MapTableKeyDuplicate,
+  /// <summary>A boundary type's kind is undefined, <c>None</c> on an entry other than 0, or not <c>None</c> on entry 0.</summary>
+  MapBoundaryTypeKindInvalid,
+  /// <summary>A boundary type has undefined flag bits, or entry 0 has flags.</summary>
+  MapBoundaryTypeFlagsInvalid,
+  /// <summary>A boundary type's thickness is not 0 on entry 0, or not finite with 0 &lt; thickness &lt; 1 m on another entry.</summary>
+  MapBoundaryTypeThicknessInvalid,
+  /// <summary>A position, rotation, scale or inset holds NaN or an infinity.</summary>
+  MapFloatNotFinite,
+  /// <summary>A rotation is not a unit quaternion within <see cref="Result.Map.MapTolerances.RotationEpsilon"/>.</summary>
+  MapRotationNotUnit,
+  /// <summary>An entity or piece position lies outside the coordinate limits.</summary>
+  MapPositionOutOfLimits,
+  /// <summary>A box, rect or anchor of an object is invalid or lies outside the coordinate limits.</summary>
+  MapGeometryOutOfLimits,
+  /// <summary>A cell is not canonical (its fill uses another fill's field, its shape is not <c>Full</c>, or its fill is undefined).</summary>
+  MapCellNotCanonical,
+  /// <summary>A feature cell lies outside its feature's box.</summary>
+  MapFeatureCellOutsideBox,
+  /// <summary>A cell in a feature's box is not a cell of that feature.</summary>
+  MapFeatureBoxNotFilled,
+  /// <summary>A face between two cells of the same feature is not fully empty.</summary>
+  MapFeatureInnerFaceNotEmpty,
+  /// <summary>A face's boundary kind does not fit its axis: <c>Slab</c> off a Z face, or <c>Wall</c>/<c>Railing</c> on one.</summary>
+  MapFaceBoundaryAxisMismatch,
+  /// <summary>A face between two solid cells is not fully empty.</summary>
+  MapFaceBetweenSolidsNotEmpty,
+  /// <summary>A face between a solid and a non-solid cell has a finish on the solid side.</summary>
+  MapFaceSolidSideFinish,
+  /// <summary>A face between a solid and a non-solid cell carries an opening, and no portal end lies on it.</summary>
+  MapFaceSolidSideOpening,
+  /// <summary>A face between a solid and a non-solid cell has a boundary type that does not block sight.</summary>
+  MapFaceSolidSideSeeThrough,
+  /// <summary>A face with no boundary between two non-solid cells has a finish.</summary>
+  MapFaceOpenFinishes,
+  /// <summary>A space's <c>Bounds</c> is not the tight box of its cells in use.</summary>
+  MapSpaceBoundsNotTight,
+  /// <summary>A space without cells in use has a live opening, feature or entity.</summary>
+  MapSpaceWithoutBoundsReferenced,
+  /// <summary>A removed space still holds non-default grid data or has <c>Bounds</c>.</summary>
+  MapRemovedSpaceNotEmpty,
+
+  #endregion
 }

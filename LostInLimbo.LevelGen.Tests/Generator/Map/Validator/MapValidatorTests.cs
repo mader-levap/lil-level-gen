@@ -54,6 +54,13 @@ public sealed class MapValidatorTests
     return issue;
   }
 
+  /// <summary>
+  /// Asserts there is no stage 1 or 2 issue (codes below the geometry range). Stage 3 may still report
+  /// what the sound map lacks (an opening without faces, a feature without cells).
+  /// </summary>
+  private static void AssertNoIntegrityIssues(LilResult result) =>
+    Assert.DoesNotContain(result.Issues, issue => issue.Code < EnIssueCode.MapStringZeroNotEmpty);
+
   #endregion
 
   /// <summary>Stage 1: fundamentals.</summary>
@@ -209,7 +216,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The top key is within the key range.
-      Assert.True(result.Success);
+      AssertNoIntegrityIssues(result);
     }
   }
 
@@ -271,9 +278,8 @@ public sealed class MapValidatorTests
       // Act: Validate it.
       var result = Validate(map);
 
-      // Assert: No issue.
-      Assert.True(result.Success);
-      Assert.Empty(result.Issues);
+      // Assert: No reference issue.
+      AssertNoIntegrityIssues(result);
     }
 
     [Fact]
@@ -301,7 +307,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: References held by tombstones are not checked.
-      Assert.True(result.Success);
+      AssertNoIntegrityIssues(result);
     }
 
     [Theory]
@@ -377,7 +383,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: No reference issue.
-      Assert.True(result.Success);
+      AssertNoIntegrityIssues(result);
     }
 
     [Fact]
@@ -511,13 +517,14 @@ public sealed class MapValidatorTests
   public sealed class GatingTests
   {
     [Fact]
-    public void Validate_SoundMapEmptyMapAndFixture_ReportNoIssues()
+    public void Validate_SoundMapEmptyMapAndFixture_ReportNoStage1Or2Issues()
     {
       // Act: Validate three maps that pass stages 1 and 2.
       LilResult[] results = [Validate(SoundMap()), Validate(new LilMap()), Validate(MapFixture.CreateFullyPopulated())];
 
-      // Assert: No issues at all.
-      Assert.All(results, result => Assert.Empty(result.Issues));
+      // Assert: No fundamental or reference issue; the empty map has none at all.
+      Assert.All(results, AssertNoIntegrityIssues);
+      Assert.Empty(results[1].Issues);
     }
 
     [Fact]

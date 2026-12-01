@@ -1,4 +1,5 @@
 # Current
+- Check if we can turn off checks in editor methods, for example for production build. Validator code is untouched.
 
 # Later
 

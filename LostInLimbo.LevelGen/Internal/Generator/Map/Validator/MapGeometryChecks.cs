@@ -1,0 +1,473 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using System.Threading;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Validation;
+using LostInLimbo.LevelGen.Internal.Serialization;
+
+namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
+
+/// <summary>
+/// Stage 3 of map validation, first part: structural checks on tables, values, the grid and space bounds.
+/// Runs only on maps that passed stages 1 and 2 (<see cref="MapIntegrity"/>), so references may be
+/// indexed without checks.
+/// </summary>
+/// <remarks>
+/// Live objects are checked, plus the rules that name removed objects. Scans run in canonical order
+/// (lists by id, spaces by id, chunks in (Z, Y, X) key order, cells and faces in chunk index order), so the
+/// issues and which survive the per-code cap are the same for the same map. Read-only and deterministic.
+/// </remarks>
+internal static class MapGeometryChecks
+{
+  /// <summary>Runs every geometry check.</summary>
+  /// <param name="map">Map that passed stages 1 and 2 without errors.</param>
+  /// <param name="issues">Collector receiving the issues.</param>
+  /// <param name="cancellationToken">Token checked between checks and once per chunk.</param>
+  /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+  public static void Check(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    Action<LilMap, IssueCollector, CancellationToken>[] checks =
+    [
+      CheckStrings,
+      CheckTableKeys,
+      CheckBoundaryTypes,
+      CheckFloats,
+      CheckLimits,
+      CheckCells,
+      CheckFeatureBoxes,
+      CheckFaces,
+      CheckSpaceBounds,
+      CheckRemovedSpaces,
+    ];
+    foreach (var check in checks)
+    {
+      cancellationToken.ThrowIfCancellationRequested();
+      check(map, issues, cancellationToken);
+    }
+  }
+
+  #region Tables
+
+  /// <summary>String 0 is empty; no string appears twice.</summary>
+  private static void CheckStrings(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    if (map.Strings[0].Length != 0)
+      issues.Error(EnIssueCode.MapStringZeroNotEmpty, $"String 0 is \"{map.Strings[0]}\"; it must be empty.", LilIssueSubject.String(0));
+
+    var first = new Dictionary<string, int>(StringComparer.Ordinal);
+    for (var index = 0; index < map.Strings.Count; index++)
+    {
+      var value = map.Strings[index];
+      if (first.TryGetValue(value, out var earlier))
+        issues.Error(EnIssueCode.MapStringDuplicate, $"String {index} \"{value}\" repeats string {earlier}.", LilIssueSubject.String(earlier), LilIssueSubject.String(index));
+      else
+        first.Add(value, index);
+    }
+  }
+
+  /// <summary>Entry 0 has key 0, other entries a non-zero key, no key twice; for boundary types and finishes.</summary>
+  private static void CheckTableKeys(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    CheckKeys(map.BoundaryTypes, entry => entry.Key, "Boundary type", LilIssueSubject.BoundaryType, issues);
+    CheckKeys(map.Finishes, entry => entry.Key, "Finish", LilIssueSubject.Finish, issues);
+  }
+
+  /// <summary>Key rules of one table.</summary>
+  private static void CheckKeys<T>(List<T> table, Func<T, int> keyOf, string what, Func<int, LilIssueSubject> subjectOf, IssueCollector issues)
+  {
+    var first = new Dictionary<int, int>();
+    for (var index = 0; index < table.Count; index++)
+    {
+      var key = keyOf(table[index]);
+      if (index == 0 ? key != 0 : key == 0)
+      {
+        issues.Error(EnIssueCode.MapTableKeyInvalid, index == 0
+          ? $"{what} 0 has key {key}; entry 0 has key 0."
+          : $"{what} {index} has key 0; only entry 0 may.", subjectOf(index));
+        continue;
+      }
+      if (index == 0) continue;
+      if (first.TryGetValue(key, out var earlier))
+        issues.Error(EnIssueCode.MapTableKeyDuplicate, $"{what} {index} repeats the key of {what.ToLowerInvariant()} {earlier}.", subjectOf(earlier), subjectOf(index));
+      else
+        first.Add(key, index);
+    }
+  }
+
+  /// <summary>Kind, flags and thickness of every boundary type.</summary>
+  private static void CheckBoundaryTypes(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    for (var index = 0; index < map.BoundaryTypes.Count; index++)
+    {
+      var entry = map.BoundaryTypes[index];
+      var subject = LilIssueSubject.BoundaryType(index);
+      var isNone = index == 0;
+      if (!EnumBytes<EnBoundaryKind>.IsDefined((byte)entry.Kind) || (entry.Kind == EnBoundaryKind.None) != isNone)
+        issues.Error(EnIssueCode.MapBoundaryTypeKindInvalid, isNone
+          ? $"Boundary type 0 has kind {entry.Kind}; entry 0 is None."
+          : $"Boundary type {index} has kind {entry.Kind}; only entry 0 is None, and the kind must be defined.", subject);
+      if (!EnumBytes<EnBoundaryFlags>.HasOnlyDefinedBits((byte)entry.Flags) || (isNone && entry.Flags != EnBoundaryFlags.None))
+        issues.Error(EnIssueCode.MapBoundaryTypeFlagsInvalid, $"Boundary type {index} has flags {entry.Flags}; {(isNone ? "entry 0 has none" : "undefined bits are set")}.", subject);
+      var thickness = entry.Thickness;
+      var thicknessValid = isNone ? thickness == 0f : thickness > 0f && thickness < 1f;
+      if (!thicknessValid)
+        issues.Error(EnIssueCode.MapBoundaryTypeThicknessInvalid, isNone
+          ? $"Boundary type 0 has thickness {thickness}; entry 0 has 0."
+          : $"Boundary type {index} has thickness {thickness}; it must be finite with 0 < thickness < 1 m.", subject);
+    }
+  }
+
+  #endregion
+
+  #region Values
+
+  /// <summary>Finite positions, rotations, scales and insets; unit rotations.</summary>
+  private static void CheckFloats(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    foreach (var entity in MapObjects.Live(map.Entities))
+    {
+      var subject = LilIssueSubject.Entity(entity.Id);
+      CheckVector(entity.Position, $"Entity {entity.Id} Position", subject, issues);
+      CheckRotation(entity.Rotation, $"Entity {entity.Id} Rotation", subject, issues);
+    }
+
+    for (var index = 0; index < map.Pieces.Count; index++)
+    {
+      var piece = map.Pieces[index];
+      var subject = LilIssueSubject.Piece(index);
+      CheckVector(piece.Position, $"Piece {index} Position", subject, issues);
+      CheckRotation(piece.Rotation, $"Piece {index} Rotation", subject, issues);
+      CheckVector(piece.Scale, $"Piece {index} Scale", subject, issues);
+    }
+
+    foreach (var opening in MapObjects.Live(map.Openings))
+    {
+      var inset = opening.Inset;
+      if (!IsFinite(inset.MinU) || !IsFinite(inset.MinV) || !IsFinite(inset.MaxU) || !IsFinite(inset.MaxV))
+        issues.Error(EnIssueCode.MapFloatNotFinite, $"Opening {opening.Id} Inset {inset} is not finite.", LilIssueSubject.Opening(opening.Id));
+    }
+  }
+
+  /// <summary>Reports a vector with a non-finite component.</summary>
+  private static void CheckVector(Vector3 value, string field, LilIssueSubject subject, IssueCollector issues)
+  {
+    if (!IsFinite(value.X) || !IsFinite(value.Y) || !IsFinite(value.Z))
+      issues.Error(EnIssueCode.MapFloatNotFinite, $"{field} {value} is not finite.", subject);
+  }
+
+  /// <summary>Reports a non-finite rotation, or one that is not of unit length.</summary>
+  private static void CheckRotation(Quaternion value, string field, LilIssueSubject subject, IssueCollector issues)
+  {
+    if (!IsFinite(value.X) || !IsFinite(value.Y) || !IsFinite(value.Z) || !IsFinite(value.W))
+      issues.Error(EnIssueCode.MapFloatNotFinite, $"{field} {value} is not finite.", subject);
+    else if (Math.Abs(value.Length() - 1f) > MapTolerances.RotationEpsilon)
+      issues.Error(EnIssueCode.MapRotationNotUnit, $"{field} {value} has length {value.Length()}; rotations are unit quaternions.", subject);
+  }
+
+  /// <summary>Whether a float is neither NaN nor an infinity.</summary>
+  private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+
+  /// <summary>Positions, boxes, rects and anchors within the coordinate limits.</summary>
+  private static void CheckLimits(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    foreach (var feature in MapObjects.Live(map.Features))
+    {
+      if (!feature.Box.IsWithinLimits)
+        GeometryOutOfLimits($"Feature {feature.Id} Box {feature.Box}", LilIssueSubject.Feature(feature.Id), issues);
+    }
+    foreach (var opening in MapObjects.Live(map.Openings))
+    {
+      if (!opening.Rect.IsWithinLimits)
+        GeometryOutOfLimits($"Opening {opening.Id} Rect {opening.Rect}", LilIssueSubject.Opening(opening.Id), issues);
+    }
+    foreach (var passage in MapObjects.Live(map.Passages))
+    {
+      if (passage.Region is { IsWithinLimits: false } region)
+        GeometryOutOfLimits($"Passage {passage.Id} Region {region}", LilIssueSubject.Passage(passage.Id), issues);
+    }
+    foreach (var portal in MapObjects.Live(map.Portals))
+    {
+      if (!portal.From.Rect.IsWithinLimits)
+        GeometryOutOfLimits($"Portal {portal.Id} From.Rect {portal.From.Rect}", LilIssueSubject.Portal(portal.Id), issues);
+      if (!portal.To.Rect.IsWithinLimits)
+        GeometryOutOfLimits($"Portal {portal.Id} To.Rect {portal.To.Rect}", LilIssueSubject.Portal(portal.Id), issues);
+    }
+    foreach (var entity in MapObjects.Live(map.Entities))
+    {
+      var subject = LilIssueSubject.Entity(entity.Id);
+      if (!CoordinateLimits.IsCellInLimits(entity.Anchor))
+        GeometryOutOfLimits($"Entity {entity.Id} Anchor {Format(entity.Anchor)}", subject, issues);
+      if (IsFinite(entity.Position) && !CoordinateLimits.IsPositionInLimits(entity.Position))
+        issues.Error(EnIssueCode.MapPositionOutOfLimits, $"Entity {entity.Id} Position {entity.Position} lies outside the coordinate limits.", subject);
+    }
+
+    for (var index = 0; index < map.Pieces.Count; index++)
+    {
+      var piece = map.Pieces[index];
+      var subject = LilIssueSubject.Piece(index);
+      if (IsFinite(piece.Position) && !CoordinateLimits.IsPositionInLimits(piece.Position))
+        issues.Error(EnIssueCode.MapPositionOutOfLimits, $"Piece {index} Position {piece.Position} lies outside the coordinate limits.", subject);
+      if (piece.Source.Box is { IsWithinLimits: false } box)
+        GeometryOutOfLimits($"Piece {index} Source.Box {box}", subject, issues);
+      if (piece.Source.Rect is { IsWithinLimits: false } rect)
+        GeometryOutOfLimits($"Piece {index} Source.Rect {rect}", subject, issues);
+    }
+  }
+
+  /// <summary>Whether every component of a vector is finite (non-finite ones are reported by <see cref="CheckFloats"/>).</summary>
+  private static bool IsFinite(Vector3 value) => IsFinite(value.X) && IsFinite(value.Y) && IsFinite(value.Z);
+
+  /// <summary>Reports a box, rect or anchor that is invalid or outside the limits.</summary>
+  private static void GeometryOutOfLimits(string what, LilIssueSubject subject, IssueCollector issues) =>
+    issues.Error(EnIssueCode.MapGeometryOutOfLimits, $"{what} is invalid or lies outside the coordinate limits.", subject);
+
+  #endregion
+
+  #region Cells
+
+  /// <summary>
+  /// Every cell of every live space is canonical, with a defined fill; a feature cell names a feature and
+  /// lies in its box.
+  /// </summary>
+  private static void CheckCells(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    foreach (var space in MapObjects.Live(map.Spaces))
+    {
+      foreach (var key in space.Geometry.SortedKeys)
+      {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!space.Geometry.TryGet(key, out var chunk)) continue;
+        for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
+        {
+          var cell = chunk.Cells[index];
+          if (cell.IsCanonical && !(cell.Fill == EnCellFill.Feature && cell.Feature == 0))
+          {
+            if (cell.Fill == EnCellFill.Feature) CheckFeatureCell(map, space.Id, ChunkAddressing.CellAt(chunk.Origin, index), cell.Feature, issues);
+            continue;
+          }
+          var point = ChunkAddressing.CellAt(chunk.Origin, index);
+          issues.Error(EnIssueCode.MapCellNotCanonical, $"Cell {Format(point)} of space {space.Id} is not canonical: {cell}.", LilIssueSubject.Cell(space.Id, point));
+        }
+      }
+    }
+  }
+
+  /// <summary>Reports a feature cell outside its feature's box (stage 2 made the feature live).</summary>
+  private static void CheckFeatureCell(LilMap map, int spaceId, LilPoint point, int featureId, IssueCollector issues)
+  {
+    var feature = map.Features[featureId - 1];
+    if (feature.SpaceId == spaceId && feature.Box.Contains(point)) return;
+    issues.Error(EnIssueCode.MapFeatureCellOutsideBox,
+      $"Cell {Format(point)} of space {spaceId} belongs to feature {featureId}, but lies outside its box {feature.Box} in space {feature.SpaceId}.",
+      LilIssueSubject.Cell(spaceId, point), LilIssueSubject.Feature(featureId));
+  }
+
+  /// <summary>Every cell in a live feature's box is that feature's cell; one issue per feature, naming the first bad cell.</summary>
+  private static void CheckFeatureBoxes(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    foreach (var feature in MapObjects.Live(map.Features))
+    {
+      cancellationToken.ThrowIfCancellationRequested();
+      if (!feature.Box.IsWithinLimits) continue; // reported by CheckLimits
+      var accessor = map.Spaces[feature.SpaceId - 1].CreateAccessor();
+      if (FirstCellNotOf(ref accessor, feature.Box, feature.Id) is not { } point) continue;
+      issues.Error(EnIssueCode.MapFeatureBoxNotFilled,
+        $"Cell {Format(point)} of space {feature.SpaceId} lies in the box of feature {feature.Id} but is {accessor.GetCell(point)}.",
+        LilIssueSubject.Feature(feature.Id), LilIssueSubject.Cells(feature.SpaceId, feature.Box), LilIssueSubject.Cell(feature.SpaceId, point));
+    }
+  }
+
+  /// <summary>First cell of the box (Z, Y, X order) that is not a cell of the feature; <see langword="null"/> when all are.</summary>
+  private static LilPoint? FirstCellNotOf(ref SpaceAccessor accessor, LilBox box, int featureId)
+  {
+    var max = box.Max;
+    for (var z = box.Min.Z; z < max.Z; z++)
+      for (var y = box.Min.Y; y < max.Y; y++)
+        for (var x = box.Min.X; x < max.X; x++)
+        {
+          var point = new LilPoint(x, y, z);
+          var cell = accessor.GetCell(point);
+          if (cell.Fill != EnCellFill.Feature || cell.Feature != featureId) return point;
+        }
+    return null;
+  }
+
+  #endregion
+
+  #region Faces
+
+  /// <summary>
+  /// Every non-empty face of every live space: boundary kind fits the axis; feature inner faces, faces
+  /// between solids, faces against a solid and open faces follow their rules. A cell beyond the coordinate
+  /// limits (behind a face on the max plane) counts as empty.
+  /// </summary>
+  private static void CheckFaces(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    var portalFaces = PortalFaces(map);
+    foreach (var space in MapObjects.Live(map.Spaces))
+    {
+      var accessor = space.CreateAccessor();
+      foreach (var key in space.Geometry.SortedKeys)
+      {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!space.Geometry.TryGet(key, out var chunk)) continue;
+        for (var faceIndex = 0; faceIndex < ChunkAddressing.FacesPerChunk; faceIndex++)
+        {
+          var face = chunk.Faces[faceIndex];
+          if (face.IsEmpty) continue;
+          var faceRef = new LilFaceRef(ChunkAddressing.CellAt(chunk.Origin, faceIndex / 3), (EnDimension)(faceIndex % 3));
+          var context = new FaceContext(space.Id, faceRef, face,
+            CellOrEmpty(ref accessor, faceRef.GetCell(EnFaceSide.A)), CellOrEmpty(ref accessor, faceRef.Cell));
+          CheckFace(map, context, portalFaces, issues);
+        }
+      }
+    }
+  }
+
+  /// <summary>One face under check, with the cells on both sides.</summary>
+  /// <param name="SpaceId">Space of the face.</param>
+  /// <param name="Ref">Address of the face.</param>
+  /// <param name="Face">The face.</param>
+  /// <param name="CellA">Cell on side A (minus side).</param>
+  /// <param name="CellB">Cell on side B (the owning cell).</param>
+  private readonly record struct FaceContext(int SpaceId, LilFaceRef Ref, LilFace Face, LilCell CellA, LilCell CellB);
+
+  /// <summary>The rules of one non-empty face.</summary>
+  private static void CheckFace(LilMap map, FaceContext context, HashSet<(int SpaceId, LilFaceRef Face)> portalFaces, IssueCollector issues)
+  {
+    var (spaceId, faceRef, face, cellA, cellB) = context;
+    var subject = LilIssueSubject.Face(spaceId, faceRef);
+    var name = $"Face ({Format(faceRef.Cell)}, {faceRef.Axis}) of space {spaceId}";
+    var boundary = map.BoundaryTypes[face.BoundaryType];
+
+    var isZ = faceRef.Axis == EnDimension.Z;
+    var wallLike = boundary.Kind == EnBoundaryKind.Wall || boundary.Kind == EnBoundaryKind.Railing;
+    if ((boundary.Kind == EnBoundaryKind.Slab && !isZ) || (wallLike && isZ))
+      issues.Error(EnIssueCode.MapFaceBoundaryAxisMismatch, $"{name} has a {boundary.Kind} boundary (type {face.BoundaryType}) on a {faceRef.Axis} face.", subject);
+
+    if (cellA.Fill == EnCellFill.Feature && cellB.Fill == EnCellFill.Feature && cellA.Feature != 0 && cellA.Feature == cellB.Feature)
+    {
+      issues.Error(EnIssueCode.MapFeatureInnerFaceNotEmpty, $"{name} lies inside feature {cellA.Feature} but is {face}.", subject, LilIssueSubject.Feature(cellA.Feature));
+      return;
+    }
+
+    var solidA = cellA.Fill == EnCellFill.Solid;
+    var solidB = cellB.Fill == EnCellFill.Solid;
+    if (solidA && solidB)
+    {
+      issues.Error(EnIssueCode.MapFaceBetweenSolidsNotEmpty, $"{name} lies between two solid cells but is {face}.", subject);
+      return;
+    }
+
+    if (solidA || solidB)
+    {
+      var solidSide = solidA ? EnFaceSide.A : EnFaceSide.B;
+      var finish = face.GetFinish(solidSide);
+      if (finish != 0)
+        issues.Error(EnIssueCode.MapFaceSolidSideFinish, $"{name} has finish {finish} on its solid side {solidSide}.", subject);
+      if (face.Opening != 0 && !portalFaces.Contains((spaceId, faceRef)))
+        issues.Error(EnIssueCode.MapFaceSolidSideOpening, $"{name} against a solid cell carries opening {face.Opening}, and no portal end lies on it.", subject, LilIssueSubject.Opening(face.Opening));
+      if (face.BoundaryType != 0 && (boundary.Flags & EnBoundaryFlags.BlocksSight) == 0)
+        issues.Error(EnIssueCode.MapFaceSolidSideSeeThrough, $"{name} against a solid cell has boundary type {face.BoundaryType}, which does not block sight.", subject, LilIssueSubject.BoundaryType(face.BoundaryType));
+      return;
+    }
+
+    if (face.BoundaryType == 0 && (face.FinishA != 0 || face.FinishB != 0))
+      issues.Error(EnIssueCode.MapFaceOpenFinishes, $"{name} has no boundary but finishes {face.FinishA}/{face.FinishB}.", subject);
+  }
+
+  /// <summary>A cell, or the empty cell when it lies beyond the coordinate limits.</summary>
+  private static LilCell CellOrEmpty(ref SpaceAccessor accessor, LilPoint point) =>
+    CoordinateLimits.IsCellInLimits(point) ? accessor.GetCell(point) : default;
+
+  /// <summary>Every face covered by a live portal end, on either side.</summary>
+  private static HashSet<(int SpaceId, LilFaceRef Face)> PortalFaces(LilMap map)
+  {
+    var faces = new HashSet<(int SpaceId, LilFaceRef Face)>();
+    foreach (var portal in MapObjects.Live(map.Portals))
+    {
+      foreach (var end in new[] { portal.From, portal.To })
+      {
+        if (!end.Rect.IsWithinLimits) continue; // reported by CheckLimits
+        foreach (var face in end.Rect.Faces()) faces.Add((end.SpaceId, face));
+      }
+    }
+    return faces;
+  }
+
+  #endregion
+
+  #region Bounds
+
+  /// <summary>
+  /// Every live space's <c>Bounds</c> equals the tight box of its cells in use; a space with none has no live
+  /// opening, feature or entity.
+  /// </summary>
+  private static void CheckSpaceBounds(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    var expectedBounds = new LilBox?[map.Spaces.Count];
+    foreach (var space in MapObjects.Live(map.Spaces))
+    {
+      var expected = TightBounds.OfSpace(space, cancellationToken);
+      expectedBounds[space.Id - 1] = expected;
+      if (space.Bounds == expected) continue;
+
+      var subjects = new List<LilIssueSubject> { LilIssueSubject.Space(space.Id) };
+      if (space.Bounds is { } stored) subjects.Add(LilIssueSubject.Cells(space.Id, stored));
+      if (expected is { } tight) subjects.Add(LilIssueSubject.Cells(space.Id, tight));
+      issues.Error(EnIssueCode.MapSpaceBoundsNotTight,
+        $"Space {space.Id} has Bounds {Describe(space.Bounds)}; its cells in use span {Describe(expected)}.", subjects.ToArray());
+    }
+
+    foreach (var opening in MapObjects.Live(map.Openings))
+      CheckHasCells(expectedBounds, opening.SpaceId, $"Opening {opening.Id}", LilIssueSubject.Opening(opening.Id), issues);
+    foreach (var feature in MapObjects.Live(map.Features))
+      CheckHasCells(expectedBounds, feature.SpaceId, $"Feature {feature.Id}", LilIssueSubject.Feature(feature.Id), issues);
+    foreach (var entity in MapObjects.Live(map.Entities))
+      CheckHasCells(expectedBounds, entity.SpaceId, $"Entity {entity.Id}", LilIssueSubject.Entity(entity.Id), issues);
+  }
+
+  /// <summary>Reports an object in a space that has no cells in use (stage 2 made the space live).</summary>
+  private static void CheckHasCells(LilBox?[] expectedBounds, int spaceId, string what, LilIssueSubject subject, IssueCollector issues)
+  {
+    if (expectedBounds[spaceId - 1] != null) return;
+    issues.Error(EnIssueCode.MapSpaceWithoutBoundsReferenced, $"{what} lies in space {spaceId}, which has no cells in use.", subject, LilIssueSubject.Space(spaceId));
+  }
+
+  /// <summary>A removed space has only default chunks and no <c>Bounds</c>.</summary>
+  private static void CheckRemovedSpaces(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    foreach (var space in map.Spaces)
+    {
+      if (!space.Removed) continue;
+      cancellationToken.ThrowIfCancellationRequested();
+      var hasData = HasGridData(space);
+      if (!hasData && space.Bounds == null) continue;
+      var what = hasData && space.Bounds != null ? "still holds grid data and has Bounds"
+        : hasData ? "still holds grid data" : "has Bounds";
+      issues.Error(EnIssueCode.MapRemovedSpaceNotEmpty, $"Removed space {space.Id} {what}.", LilIssueSubject.Space(space.Id));
+    }
+  }
+
+  /// <summary>Whether any chunk of either grid holds non-default data.</summary>
+  private static bool HasGridData(LilSpace space)
+  {
+    foreach (var key in space.Geometry.SortedKeys)
+      if (space.Geometry.TryGet(key, out var chunk) && !MapBinaryWriter.IsDefault(chunk)) return true;
+    foreach (var key in space.Owners.SortedKeys)
+      if (space.Owners.TryGet(key, out var chunk) && !MapBinaryWriter.IsDefault(chunk)) return true;
+    return false;
+  }
+
+  /// <summary>Describes optional bounds for messages.</summary>
+  private static string Describe(LilBox? box) =>
+    box is { } value ? $"{Format(value.Min)} size {Format(value.Size)}" : "null";
+
+  #endregion
+
+  /// <summary>Formats a point as <c>(x, y, z)</c> for messages.</summary>
+  private static string Format(LilPoint point) => $"({point.X}, {point.Y}, {point.Z})";
+}
