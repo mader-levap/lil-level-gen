@@ -38,14 +38,14 @@ Configuration must be (de)serializable to/from JSON.
     - `Size`: Size of the graph. Usually the number of nodes. Soft cap - the builder is allowed to add more nodes if a small number of nodes makes it impossible to make the graph while fulfilling other settings. The hard cap is 100 (`CnfGraph.MaxSize`).
     - `Connectivity`: General connectivity of the graph. It is not the number of relationships between nodes, at least not directly.
     - `Complexity`: General complexity of the graph. Usually the number of obstacles.
-    - `ProcOpts` (`CnfProcOpts`): Options of the graph processors. One section per processor; sections left out keep defaults matching the hardcoded values used before options became configurable. Ignored by builders that run no processors (`OneNode`).
-  - `CnfMap`: Map configuration. Currently placeholder.
+    - `ProcOpts` (`CnfProcOpt`): Options of the graph processors. One section per processor; sections left out keep defaults matching the hardcoded values used before options became configurable. Ignored by builders that run no processors (`OneNode`).
+  - `CnfMap`: Map configuration. Holds `ValidatorOpts` (`CnfValidMapOpt`: `Enabled`, `MaxIssuesPerCode`) so far; builder settings come with the builders.
   - `CnfDebug`: Debug configuration data.
 
 ## Structure of resulting map data
 
 - `LilWorld`: All data.
-  - Contains `LilGraph`. This is the abstract representation of the level. The graph is generated first based on the config, then `LilMap` is created based on the config and the graph.
+  - Contains `LilGraph`. This is the abstract representation of the level. The graph is generated first based on the config, then `LilMap` is created based on the config and the graph (map builders don't exist yet, so the map stays empty).
   - Contains `LilMap`. This is the concrete representation of the map that can be used for generating meshes and objects in the game.
   - Contains `LilStats`. Various statistics about the current state of the world, like the count of areas, how many steps were made, etc.
 
@@ -95,7 +95,7 @@ After a successful build and before validation, the metadata pass (`GraphMetadat
 
 Validation failure is special: when the built graph is rejected by the validator (when `CnfValidGraphOpt.Enabled`, or via the `CnfDebug.FailGraphValidation` debug hook), the run ends with `EnGenResult.ValidationError` instead of `EnGenResult.Error`. The issues are reported in `GenerationStatus.ValidationIssues` (no exception), and - unlike an error - the fully built world is published alongside the status, so the editor can show the rejected graph and debug the failed checks. The result is terminal: only a fresh `Start` can run again.
 
-Validation results (`LilResult`) carry a list of `LilIssue`s instead of a single reason. Each issue has a severity (`EnIssueSeverity.Error` or `Warning`), a stable `EnIssueCode` (match on it, not on the message), a human-readable message and the subjects involved (`LilIssueSubject`: graph nodes, edges and POIs by `Guid`; map objects will use int ids). A result fails only when it holds an error; warnings never fail a run. `GenerationStatus.ValidationIssues` holds every issue of the run so far: errors only with `ValidationError`, warnings in any status after a validator ran (also `Finished` and `Paused`, and kept across resume). The `CnfDebug.WarnGraphValidation` debug hook adds a warning to a successful graph validation.
+Validation results (`LilResult`) carry a list of `LilIssue`s instead of a single reason. Each issue has a severity (`EnIssueSeverity.Error` or `Warning`), a stable `EnIssueCode` (match on it, not on the message), a human-readable message and the subjects involved (`LilIssueSubject`: graph nodes, edges and POIs by `Guid`; map objects and table entries by `int` id, grid locations by space plus cell box or face rect). A result fails only when it holds an error; warnings never fail a run. `GenerationStatus.ValidationIssues` holds every issue of the run so far: errors only with `ValidationError`, warnings in any status after a validator ran (also `Finished` and `Paused`, and kept across resume). The `CnfDebug.WarnGraphValidation` debug hook adds a warning to a successful graph validation.
 
 `GraphValidator` runs its checks in gated stages: fundamentals (null or empty graph), indexes (empty or duplicate ids, missing Start or Exit POI), structure (Goal in a secret node, edge identity and references, conditions, `MaxEdges`), reachability (softlocked gates, one-way traps and stranded goals, unreachable exits, starts that cannot reach an exit, unreachable nodes). Every check of a stage reports all problems it finds, in list order of nodes, POIs and edges, so the issue list is deterministic. An error in a stage skips the later stages, which rely on what it verified. Inside the reachability stage all checks run, so one root cause (e.g. an isolated exit) may appear as several issues.
 
@@ -109,39 +109,49 @@ Obstacle placer: spends `Complexity` on obstacles - one obstacle is one new `Sol
 
 ### Map
 
-- `LilMap`: Entire level.
-  - Contains one or more `LilArea`s.
-  - Contains data about entities, markers and other objects in the `LilEntity` list.
+Overview, design reasons and the roadmap: `Docs/Map/MAP.md`. Full rules: `Docs/Map/UNDERTAKING_01.md`.
 
-- `LilArea`: Large (usually) volume of space that has common characteristics. You can think of it as a chunk, if the chunk was not a perfect cube.
-  - Has `LilAreaSettings` data, including an individual seed. That allows very differently sized, styled and themed areas in a single map.
-  - Contains one or more `LilRoom`s.
-  - All rooms in an area share many properties of the area.
-  - While it has dimensions, not all of its cells must be filled. That means areas can have different shapes, not just filled cubes. You can fit a different area in the unused space of another area; it is allowed (unless the configuration forbid it).
-- `LilRoom`: Single enclosed space.
-  - Has `LilRoomSettings` data.
-  - Contains one or more `LilCell`s.
-  - While it has dimensions, not all of its cells must be present. That means rooms can have different shapes, not just filled cubes. You can fit a different room in the unused space of another room; it is allowed (unless the configuration forbid it).
-- `LilCell`: Basic unit of map: 2x2x2 meters.
-  - Contains fill type and four `LilWall`s. Note one or more walls can be absent if it would be invisible or should not be present in the first place (empty cell).
-- `LilWall`: Describes a wall.
-  - Contains wall type, name of mesh that should be used, additional decoration (if any), texture etc.
+Conventions: cells are 1 m cubes; Z is up; cell `(x, y, z)` covers `[x, x+1) × [y, y+1) × [z, z+1)` metres in the frame of its space. Map objects have `int` ids assigned in creation order from 1 (`Id == index + 1`, 0 means "none"); removed objects stay in their list as tombstones (`Removed`), so ids are never reused. Keys, tags, themes and builder names are interned: an `int` index into `LilMap.Strings` (0 = empty string). Rotations are `Quaternion`s.
 
-- `LilEntity`: Common class for all entities.
-  - Every entity has X, Y and Z coordinates, placing it in a given cell.
+- `LilMap`: the whole map.
+  - `Strings`: the string table.
+  - `BoundaryTypes` and `Finishes`: lookup tables, indexed by `ushort` from the grid; entry 0 means "none". Each entry is identified by its interned `Key`.
+  - `Spaces`, `Areas`, `Openings`, `Features`, `Passages`, `Portals`, `Entities`: map objects, by id.
+  - `Pieces`: realization entries, by list index.
+- `LilSpace`: an independent grid with its own coordinate frame. Portals join spaces, which allows non-Euclidean places (a room bigger on the inside). Maps have one space so far.
+  - Geometry grid, chunked (16×16×4, created on first write):
+    - a `LilCell` per cell: `Fill` (`Empty`, `Solid`, `Feature`), `Shape` (only `Full` so far), `Material` (solid cells only) and `Feature` (id of the feature occupying it);
+    - a `LilFace` per face: a cell stores only its −X, −Y and −Z faces, so every face is stored once. It holds the boundary type, a finish for each side (`FinishA` towards minus, `FinishB` towards plus) and the opening cut into it.
+  - Owner grid: the leaf area owning each cell (0 = unowned, free void that any builder may claim).
+  - `Bounds`: the tight box of the cells in use (not empty, or owned); `null` when there are none.
+  - Read with `GetCell`, `GetFace`, `GetOwner`, `ForEachCell`, `ForEachOwner`, or a `SpaceAccessor` for tight loops.
+- `LilBoundaryType`: what stands on a face. `Kind` is the mesh family (`Wall`, `Slab`, `Railing`); `Flags` say what it does (`BlocksMovement`, `BlocksSight`, `Mountable`). Rules read only the flags, so a glass wall is a wall that doesn't block sight. `Thickness` is in metres and the boundary is centred on the grid plane.
+- `LilFinish`: a surface finish (paint, tiles) on one side of a face. Hidden sides use 0; on a visible side 0 means the theme's default.
+- `LilMapArea`: a node of the area tree, which replaces fixed building/room layers. Building → storey → flat → room are parent and child areas; "room" is only a tag.
+  - Tree: `ParentId`, `ChildIds`, `Depth`. A child may lie in another space.
+  - `State`: `Planned` (a leaf waiting for its builder), `Expanded` (has children) or `Finalized` (a finished leaf). `Role` `Reserved` marks deliberately empty space that nobody else may claim.
+  - The cells it owns form its real shape; only leaves own cells. `Bounds` is the tight box of the cells it and its same-space descendants own.
+  - `Theme`, `Subtheme`, `Zone`: 0 inherits from the parent; `LevelMapQueries.ResolveTheme` gives the effective values. `Tags`, `Builder`, `Priority` and `Seed` don't inherit.
+  - `GraphNodeIds`: the graph nodes its subtree realizes. A finalized leaf has at most one; an expanded area lists its children's union.
+- `LilOpening`: a rectangle of faces on one plane cut into one movement-blocking boundary type (`Doorway`, `Window`, `Arch`, `Hole`, `Vent`, `Hatch`). `Inset` gives the clear area in metres. It carries its own copy of `Locks` (graph `LilCondition`s), `Secret` and the one-way direction `PassableFrom`.
+- `LilFeature`: stairs, ramps, ladders and ropes, covering a box of cells (with a direction for stairs and ramps, a mount for ladders and ropes). Faces inside the box are empty. No builder creates features yet.
+- `LilPassage`: a connection between two areas (`AreaA` → `AreaB`) planned by a builder and realized later by openings, features or portals. It links to a graph edge and copies its direction and secrecy. No builder creates passages yet.
+- `LilPortal`: joins a face rectangle of one space to a face rectangle of the same or another space, with a quarter turn. It acts only from its own side. No builder creates portals yet.
+- `LilEntity`: anything not snapped to the grid (`Marker`, `Prop`, `Spawn`, `Poi`). It has a `Key`, a world-space `Position` and full `Rotation`, an `Anchor` cell (owned and not solid; the entity's area is that cell's owner) and an optional `Mount`, the face of the anchor cell it hangs on. A `Poi` entity realizes the graph POI named by `PoiId`.
+- `LilPiece`: a realization entry: an asset key and variant with a transform, plus the geometry element it came from. The list stays empty until realization exists.
 
-Tests and the map validator will have to ensure that walls on each side of the main cell agree with each other, the fill type of the cell agrees with the type of the wall, neighboring filled cells do not have a wall on the side they share etc.
+Faces next to solid cells: a face inside a solid mass is empty. A face on its surface either carries an opaque boundary, which hides the solid, or none, in which case the solid's `Material` or the open side's finish shows. Only a portal end's opening may sit against a solid. See `Docs/Map/img/solid-surface.svg`; floor heights with centred slabs: `Docs/Map/img/floor-height.svg`.
 
-**Very important concept**: While cells are on a 3d grid, not all cells are the same, though each set of cells repeats on the grid.
-This allows thin walls, thin floor/ceiling between storeys and other effects.
+**Writing, reading, validating and saving a map:**
+
+- Writes go through `LevelMapEditor` (`Api/`), the only writer, used by the generator and the editor app alike. It interns strings, deduplicates table entries, assigns ids, keeps every bound tight, checks every call against the map rules (throwing on a violation) and removes objects together with every reference to them. Constructing it on a loaded map checks the references it needs and rebuilds its indexes.
+- `LevelMapQueries` (`Api/`) holds read-only helpers: string lookup, the portal index and transforms, theme resolution, and the movement and sight flags of a face.
+- `LevelMapValidation.Validate` (`Api/`) checks a map in gated stages: fundamentals, references, then geometry and object checks. A stage with an error skips the later ones. Issues name map objects, table entries, cell boxes and face rects (`LilIssueSubject`); there is one `EnIssueCode` per check (200–399 structural, 400–499 reserved for map ↔ graph checks), capped at `CnfValidMapOpt.MaxIssuesPerCode` per code and reported in canonical order. During generation it runs in the finalization phase when `CnfMap.ValidatorOpts.Enabled` is set; a failure ends the run with `EnGenResult.ValidationError`, like a rejected graph.
+- The map is saved as a section of the world binary format. Loading is hardened (a corrupt stream throws `InvalidDataException`), not validated, so a broken map can still be loaded for debugging.
 
 ### Map builders
 
-`MapGenerator` creates the `AMapBuilder` implementation selected by `CnfMap.Builder` (via `MapBuilderFactory`), hands it the run's inputs with `Setup(config, prepData, graph)`, and calls the parameterless `Build()` to fill `LilMap` in place. The map is built step by step.
-
-Each builder handles a single theme.
-
-TODO
+`MapGenerator` is still a placeholder: each step only advances the step counter and leaves `LilMap` empty. The builder framework (fractal builders that recurse over the area tree, one step = expanding one area, valid data after every step) is UNDERTAKING_04; see `Docs/Map/MAP.md`.
 
 ## Cancellation
 

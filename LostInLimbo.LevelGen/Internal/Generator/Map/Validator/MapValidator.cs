@@ -23,7 +23,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 /// <item>References: every id, table index and string id in range and live
 /// (<see cref="MapIntegrity.CheckReferences"/>).</item>
 /// <item>Structure: tables, values, the grid and space bounds (<see cref="MapGeometryChecks"/>), then the
-/// rules about objects (<see cref="MapObjectChecks"/>).</item>
+/// rules about objects: openings, features, passages, portals, the area tree, ownership, entities,
+/// pieces and the order of id lists (<see cref="MapObjectChecks"/>).</item>
 /// </list>
 /// <para>
 /// Stages 1 and 2 are shared with map editor construction. Issues of one code are capped at

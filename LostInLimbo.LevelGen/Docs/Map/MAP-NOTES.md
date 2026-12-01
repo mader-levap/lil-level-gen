@@ -1,6 +1,6 @@
 # Map generation: discussion notes
 
-Reference record of design discussions about map generation. Decisions here feed `MAP.md` and the undertakings. Where `GENERATOR.md` contradicts `MAP-SCRATCHPAD.md`, the scratchpad wins; `GENERATOR.md` will be updated to match.
+Reference record of design discussions about map generation. Decisions here feed `MAP.md` and the undertakings. The overview is `MAP.md`; the Map section of `GENERATOR.md` was rewritten to match these decisions (UNDERTAKING_01, phase 13).
 
 ## Decisions
 

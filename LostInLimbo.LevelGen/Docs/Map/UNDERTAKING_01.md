@@ -6,7 +6,7 @@ Design background and decisions: `MAP-NOTES.md` (referenced below as D1..D9).
 
 ## Status
 
-- Phase 5 done.
+- Done 2026-12-01 (all 13 phases).
 
 ## Goals
 
@@ -833,7 +833,7 @@ Each phase needs only the ones before it, with these exceptions: phase 3 needs n
     - 12a (done): openings (faces, boundary type, kind and axis, bounds, locks, inset) and features (direction, mount, support); undefined enum values (`MapEnumUndefined`).
     - 12b (done): passages (direction, secret and one-way openings, realization, links, opening places and `Region`) and portals (direction and sides, sizes, passable ends, cells on each side, shared faces).
     - 12c (done): areas (links, cycles, depth, roles and states, `GraphNodeIds`, theme path, bounds, removed areas, leaves without cells as a warning), ownership, entities, pieces, ordering of id lists.
-13. **Docs.** Rewrite the Map section of `GENERATOR.md` to match; write the `MAP.md` overview (the file is empty so far).
+13. **Docs.** Done 2026-12-01. Rewrite the Map section of `GENERATOR.md` to match; write the `MAP.md` overview (the file is empty so far).
 
 ## Done when
 
@@ -891,7 +891,7 @@ None at the moment.
 ## Notes
 
 - Copying the whole world on every publish is accepted: in the game a map is generated once in one go, and the editor is an internal tool where a full copy per step is fine.
-- `LilEntity` currently exists only in `GENERATOR.md`, not in code; the old `LilArea`/`LilRoom`/`LilCell`/`LilWall` were never implemented, so nothing needs migrating.
+- The old `LilArea`/`LilRoom`/`LilCell`/`LilWall` model of `GENERATOR.md` was never implemented, so nothing needed migrating.
 
 ## History
 
@@ -972,3 +972,4 @@ None at the moment.
 - 2026-12-01: 12b done: `MapObjectChecks` checks passages (enums; direction allowed for the kind; openings of secret passages secret; opening `PassableFrom` by the editor's rule: one-way doors and vents from the AreaA side only, one-way portal passages judged by the portal, all others `Both` (later the same day: one-way drops follow the door/vent rule); `Realized` passages through `PassageRealization.FindProblem`; opening ↔ passage links both ways and no element listed by two passages; every opening between cells under `AreaA` and `AreaB`, across the portal for an opening at a portal end; openings in `AreaA`'s space within `Region`) and portals (enums; sizes under `Turn`; passable ends; non-solid owned cells on each end's side; no face side shared by two ends; direction equal to the passage's, `From` under `AreaA` and `To` under `AreaB` for one-way passages). Codes `MapPassageDirectionInvalid` = 281 … `MapPortalEndFaceShared` = 292. The portal-end, opening-side and area rules moved into `MapRules`, shared with the editor. `AreaTree.IsUnder` now stops after as many steps as there are areas, so a cyclic tree (reported in 12c) can't hang the validator.
 - 2026-12-01: Decided: openings of a one-way `Drop` passage follow the one-way door/vent rule (passable only from the `AreaA` side; previously `Both` only). Changed in the shared rule (`MapRules.FindOpeningSideProblem`), so `AddOpening` and the validator agree.
 - 2026-12-01: 12c done, so phase 12 is done: `MapObjectChecks` (second file `MapObjectChecks.Areas.cs`) checks the area tree (state and role enums; parent ↔ child links; parent cycles, reported for every area on the cycle; `Depth`; `Reserved`, `Planned` and `Finalized` areas without live children, `Expanded` ones with; `GraphNodeIds` strictly ascending and non-empty, at most one when `Finalized`, none when `Reserved`, the children's union when `Expanded`; theme path through `ResolveTheme`, skipped for areas on or under a cycle; tight bounds through `TightBounds.OfAreas`; removed areas list no live child and have no bounds; a live leaf without cells is the warning `MapLeafWithoutCells`), ownership (owners are live leaves of the cell's space, one issue per space and owner; every face with a boundary has an owned cell beside it), entities (enums; key; POI link with a non-empty id; unique POIs; position in the anchor box; anchor inside the space bounds, owned and not solid; mount plane and support), pieces (source shape per kind; source object in the piece's space; asset key, variant, scale) and strictly ascending id lists. Codes `MapAreaTreeInvalid` = 293 … `MapIdListNotAscending` = 312. The mount-plane rule moved into `MapRules` (shared with `AddEntity`).
+- 2026-12-01: phase 13 done, so UNDERTAKING_01 is done: the Map section of `GENERATOR.md` describes the real data model, the editor, queries, validation and saving (the old Area/Room/Cell model and the nonexistent builder classes are gone); `MAP.md` gives the overview (goal, approach, layers, data tour, working with a map, undertakings); the scratchpad points to it. A hand-made room test (`MapSerializationTests`) builds a map through the editor, validates it and round-trips it identically.

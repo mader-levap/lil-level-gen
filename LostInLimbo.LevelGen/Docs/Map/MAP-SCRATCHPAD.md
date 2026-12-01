@@ -1,6 +1,8 @@
 # Map generation for Lost in Limbo: scratchpad
 
-This is scratchpad for overview document describing procedural map generation algorithm for survival horror game. Actual document will be in `MAP.md`.
+> The current overview is `MAP.md`. This file keeps the original raw ideas and wording; where the two disagree, `MAP.md` and `MAP-NOTES.md` win.
+
+This was the scratchpad for the overview document describing the procedural map generation algorithm for a survival horror game. The overview now lives in `MAP.md`.
 
 It will be very ambitious and complex algorithm, so its creation is divided into multiple **undertakings**, each one with its own markdown file. Every undertaking has discussion of goals, planned phases, current status, notes, history and other needed data to keep track of given undertaking.
 
