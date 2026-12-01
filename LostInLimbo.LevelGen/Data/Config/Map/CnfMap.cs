@@ -1,5 +1,6 @@
 using System;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
+using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Data.Config.Map;
 
@@ -41,8 +42,7 @@ public sealed record CnfMap
   /// <exception cref="ArgumentException">ValidatorOpts is null.</exception>
   public void Validate()
   {
-    if (ValidatorOpts is null)
-      throw new ArgumentException("ValidatorOpts config must not be null.", nameof(ValidatorOpts));
+    ConfigChecks.NotNull(ValidatorOpts, nameof(ValidatorOpts));
 
     ValidatorOpts.Validate();
   }

@@ -1,5 +1,6 @@
 using System;
 using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 
@@ -99,23 +100,15 @@ public sealed record CnfProcRelSecretsOpt
   /// <exception cref="ArgumentOutOfRangeException">A value is out of range.</exception>
   public void Validate()
   {
-    if (Amount < 0)
-      throw new ArgumentOutOfRangeException(nameof(Amount), Amount, "Amount must not be negative.");
-    if (Amount > MaxAmount)
-      throw new ArgumentOutOfRangeException(nameof(Amount), Amount, $"Amount must not exceed {MaxAmount}.");
-    if (MaxEdges < 1)
-      throw new ArgumentOutOfRangeException(nameof(MaxEdges), MaxEdges, "MaxEdges must not be negative or zero.");
+    ConfigChecks.AtLeast(Amount, 0, nameof(Amount));
+    ConfigChecks.AtMost(Amount, MaxAmount, nameof(Amount));
+    ConfigChecks.AtLeast(MaxEdges, 1, nameof(MaxEdges));
 
-    if (!float.IsFinite(ChanceSecretInSecret) || ChanceSecretInSecret < 0f || ChanceSecretInSecret > 1f)
-      throw new ArgumentOutOfRangeException(nameof(ChanceSecretInSecret), ChanceSecretInSecret, "ChanceSecretInSecret must be a finite value within [0, 1].");
-    if (!float.IsFinite(ChanceTwoPassages) || ChanceTwoPassages < 0f || ChanceTwoPassages > 1f)
-      throw new ArgumentOutOfRangeException(nameof(ChanceTwoPassages), ChanceTwoPassages, "ChanceTwoPassages must be a finite value within [0, 1].");
-    if (!float.IsFinite(ChanceReturnToHost) || ChanceReturnToHost < 0f || ChanceReturnToHost > 1f)
-      throw new ArgumentOutOfRangeException(nameof(ChanceReturnToHost), ChanceReturnToHost, "ChanceReturnToHost must be a finite value within [0, 1].");
-    if (!float.IsFinite(ChanceIgnoreConditionals) || ChanceIgnoreConditionals < 0f || ChanceIgnoreConditionals > 1f)
-      throw new ArgumentOutOfRangeException(nameof(ChanceIgnoreConditionals), ChanceIgnoreConditionals, "ChanceIgnoreConditionals must be a finite value within [0, 1].");
-    if (MaxExitDistance < 1)
-      throw new ArgumentOutOfRangeException(nameof(MaxExitDistance), MaxExitDistance, "MaxExitDistance must be at least 1.");
+    ConfigChecks.Chance(ChanceSecretInSecret, nameof(ChanceSecretInSecret));
+    ConfigChecks.Chance(ChanceTwoPassages, nameof(ChanceTwoPassages));
+    ConfigChecks.Chance(ChanceReturnToHost, nameof(ChanceReturnToHost));
+    ConfigChecks.Chance(ChanceIgnoreConditionals, nameof(ChanceIgnoreConditionals));
+    ConfigChecks.AtLeast(MaxExitDistance, 1, nameof(MaxExitDistance));
   }
 
   #endregion

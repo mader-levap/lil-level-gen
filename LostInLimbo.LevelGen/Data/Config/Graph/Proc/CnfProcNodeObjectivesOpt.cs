@@ -1,6 +1,7 @@
 using System;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 
@@ -86,16 +87,11 @@ public sealed record CnfProcNodeObjectivesOpt
   /// <exception cref="ArgumentOutOfRangeException">A value is out of range.</exception>
   public void Validate()
   {
-    if (GoalAmount < 0)
-      throw new ArgumentOutOfRangeException(nameof(GoalAmount), GoalAmount, "GoalAmount must not be negative.");
-    if (OptGoalAmount < 0)
-      throw new ArgumentOutOfRangeException(nameof(OptGoalAmount), OptGoalAmount, "OptGoalAmount must not be negative.");
-    if (WeightNoPoi < 1)
-      throw new ArgumentOutOfRangeException(nameof(WeightNoPoi), WeightNoPoi, "WeightNoPoi must be at least 1.");
-    if (WeightOtherPoi < 1)
-      throw new ArgumentOutOfRangeException(nameof(WeightOtherPoi), WeightOtherPoi, "WeightOtherPoi must be at least 1.");
-    if (WeightStartExitPoi < 1)
-      throw new ArgumentOutOfRangeException(nameof(WeightStartExitPoi), WeightStartExitPoi, "WeightStartExitPoi must be at least 1.");
+    ConfigChecks.AtLeast(GoalAmount, 0, nameof(GoalAmount));
+    ConfigChecks.AtLeast(OptGoalAmount, 0, nameof(OptGoalAmount));
+    ConfigChecks.AtLeast(WeightNoPoi, 1, nameof(WeightNoPoi));
+    ConfigChecks.AtLeast(WeightOtherPoi, 1, nameof(WeightOtherPoi));
+    ConfigChecks.AtLeast(WeightStartExitPoi, 1, nameof(WeightStartExitPoi));
   }
 
   #endregion

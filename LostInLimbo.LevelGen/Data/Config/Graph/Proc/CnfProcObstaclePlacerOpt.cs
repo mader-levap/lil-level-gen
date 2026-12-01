@@ -1,6 +1,7 @@
 using System;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 
@@ -168,42 +169,24 @@ public sealed record CnfProcObstaclePlacerOpt
   /// <exception cref="ArgumentOutOfRangeException">A value is out of range.</exception>
   public void Validate()
   {
-    if (MaxConditionsPerEdge < 1)
-      throw new ArgumentOutOfRangeException(nameof(MaxConditionsPerEdge), MaxConditionsPerEdge, "MaxConditionsPerEdge must be at least 1.");
-    if (MaxEdgesPerObstacle < 1)
-      throw new ArgumentOutOfRangeException(nameof(MaxEdgesPerObstacle), MaxEdgesPerObstacle, "MaxEdgesPerObstacle must be at least 1.");
-    if (MaxEdgesPerObstacleFallback < 1)
-      throw new ArgumentOutOfRangeException(nameof(MaxEdgesPerObstacleFallback), MaxEdgesPerObstacleFallback, "MaxEdgesPerObstacleFallback must be at least 1.");
-    if (SmallComplexityMax < 0)
-      throw new ArgumentOutOfRangeException(nameof(SmallComplexityMax), SmallComplexityMax, "SmallComplexityMax must not be negative.");
+    ConfigChecks.AtLeast(MaxConditionsPerEdge, 1, nameof(MaxConditionsPerEdge));
+    ConfigChecks.AtLeast(MaxEdgesPerObstacle, 1, nameof(MaxEdgesPerObstacle));
+    ConfigChecks.AtLeast(MaxEdgesPerObstacleFallback, 1, nameof(MaxEdgesPerObstacleFallback));
+    ConfigChecks.AtLeast(SmallComplexityMax, 0, nameof(SmallComplexityMax));
 
-    if (FreeStackedConditions < 0)
-      throw new ArgumentOutOfRangeException(nameof(FreeStackedConditions), FreeStackedConditions, "FreeStackedConditions must not be negative.");
-    if (!float.IsFinite(MaxStackLoad) || MaxStackLoad < 0f)
-      throw new ArgumentOutOfRangeException(nameof(MaxStackLoad), MaxStackLoad, "MaxStackLoad must be a finite value of at least 0.");
-    if (!float.IsFinite(CutCostHalving) || CutCostHalving < 0f)
-      throw new ArgumentOutOfRangeException(nameof(CutCostHalving), CutCostHalving, "CutCostHalving must be a finite value of at least 0.");
+    ConfigChecks.AtLeast(FreeStackedConditions, 0, nameof(FreeStackedConditions));
+    ConfigChecks.FiniteAtLeast(MaxStackLoad, 0f, nameof(MaxStackLoad));
+    ConfigChecks.FiniteAtLeast(CutCostHalving, 0f, nameof(CutCostHalving));
 
-    ValidateChance(MainShare, nameof(MainShare));
-    ValidateChance(ChanceReserveSide, nameof(ChanceReserveSide));
-    ValidateChance(ChanceReserveSideOnly, nameof(ChanceReserveSideOnly));
-    ValidateChance(ChanceNestSolution, nameof(ChanceNestSolution));
-    ValidateChance(ChanceStack, nameof(ChanceStack));
-    ValidateChance(ChanceSecretBypass, nameof(ChanceSecretBypass));
-    ValidateChance(ChanceBypass, nameof(ChanceBypass));
+    ConfigChecks.Chance(MainShare, nameof(MainShare));
+    ConfigChecks.Chance(ChanceReserveSide, nameof(ChanceReserveSide));
+    ConfigChecks.Chance(ChanceReserveSideOnly, nameof(ChanceReserveSideOnly));
+    ConfigChecks.Chance(ChanceNestSolution, nameof(ChanceNestSolution));
+    ConfigChecks.Chance(ChanceStack, nameof(ChanceStack));
+    ConfigChecks.Chance(ChanceSecretBypass, nameof(ChanceSecretBypass));
+    ConfigChecks.Chance(ChanceBypass, nameof(ChanceBypass));
   }
 
-  /// <summary>
-  /// Checks that a share or chance is a finite value within [0, 1].
-  /// </summary>
-  /// <param name="value">Value to check.</param>
-  /// <param name="name">Property name reported on failure.</param>
-  /// <exception cref="ArgumentOutOfRangeException">The value is not finite or lies outside [0, 1].</exception>
-  private static void ValidateChance(float value, string name)
-  {
-    if (!float.IsFinite(value) || value < 0f || value > 1f)
-      throw new ArgumentOutOfRangeException(name, value, $"{name} must be a finite value within [0, 1].");
-  }
 
   #endregion
 }

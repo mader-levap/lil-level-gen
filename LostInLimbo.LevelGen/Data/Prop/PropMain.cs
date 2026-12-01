@@ -1,5 +1,6 @@
 using System;
 using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Data.Prop;
 
@@ -68,13 +69,10 @@ public sealed record PropMain
   /// <exception cref="ArgumentException">A section is <see langword="null"/>.</exception>
   public void Validate()
   {
-    if (ConfigVersion < 1)
-      throw new ArgumentOutOfRangeException(nameof(ConfigVersion), ConfigVersion, "Config version must be at least 1.");
+    ConfigChecks.AtLeast(ConfigVersion, 1, nameof(ConfigVersion));
 
-    if (Difficulty < 0)
-      throw new ArgumentOutOfRangeException(nameof(Difficulty), Difficulty, "Difficulty must be at least 0.");
-    if (Difficulty > MaxDifficulty)
-      throw new ArgumentOutOfRangeException(nameof(Difficulty), Difficulty, $"Difficulty must not exceed {MaxDifficulty}.");
+    ConfigChecks.AtLeast(Difficulty, 0, nameof(Difficulty));
+    ConfigChecks.AtMost(Difficulty, MaxDifficulty, nameof(Difficulty));
 
     // Validate all sections.
     // PLACEHOLDER

@@ -1,4 +1,5 @@
 using System;
+using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Data.Config;
 
@@ -47,8 +48,7 @@ public sealed record CnfGeneral
   /// <exception cref="ArgumentOutOfRangeException">The number is outside the range.</exception>
   public void Validate()
   {
-    if (!float.IsFinite(Degeneration) || Degeneration < 0.0f)
-      throw new ArgumentOutOfRangeException(nameof(Degeneration), Degeneration, "Degeneration must be a finite number >= 0.");
+    ConfigChecks.FiniteAtLeast(Degeneration, 0f, nameof(Degeneration));
   }
 
   #endregion

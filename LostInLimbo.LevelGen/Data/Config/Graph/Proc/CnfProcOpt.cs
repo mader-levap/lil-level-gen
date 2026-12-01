@@ -1,4 +1,5 @@
 using System;
+using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 
@@ -47,16 +48,11 @@ public sealed record CnfProcOpt
   /// <exception cref="ArgumentException">Some values contradict each other.</exception>
   public void Validate()
   {
-    if (RelSecrets is null)
-      throw new ArgumentException("RelSecrets config must not be null.", nameof(RelSecrets));
-    if (NodeObjectives is null)
-      throw new ArgumentException("NodeObjectives config must not be null.", nameof(NodeObjectives));
-    if (ObstaclePlacer is null)
-      throw new ArgumentException("ObstaclePlacer config must not be null.", nameof(ObstaclePlacer));
-    if (NodeRelSize is null)
-      throw new ArgumentException("NodeRelSize config must not be null.", nameof(NodeRelSize));
-    if (NodeStyle is null)
-      throw new ArgumentException("NodeStyle config must not be null.", nameof(NodeStyle));
+    ConfigChecks.NotNull(RelSecrets, nameof(RelSecrets));
+    ConfigChecks.NotNull(NodeObjectives, nameof(NodeObjectives));
+    ConfigChecks.NotNull(ObstaclePlacer, nameof(ObstaclePlacer));
+    ConfigChecks.NotNull(NodeRelSize, nameof(NodeRelSize));
+    ConfigChecks.NotNull(NodeStyle, nameof(NodeStyle));
 
     RelSecrets.Validate();
     NodeObjectives.Validate();

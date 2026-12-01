@@ -2,6 +2,7 @@ using System;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Data.Config.Style;
+using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Data.Config;
 
@@ -65,16 +66,11 @@ public sealed record CnfLevelGeneration
   /// <exception cref="ArgumentException">A section is <see langword="null"/>.</exception>
   public void Validate()
   {
-    if (ConfigVersion < 1)
-      throw new ArgumentOutOfRangeException(nameof(ConfigVersion), ConfigVersion, "Config version must be at least 1.");
-    if (General is null)
-      throw new ArgumentException("General config must not be null.", nameof(General));
-    if (Style is null)
-      throw new ArgumentException("Style config must not be null.", nameof(Style));
-    if (Graph is null)
-      throw new ArgumentException("Graph config must not be null.", nameof(Graph));
-    if (Map is null)
-      throw new ArgumentException("Map config must not be null.", nameof(Map));
+    ConfigChecks.AtLeast(ConfigVersion, 1, nameof(ConfigVersion));
+    ConfigChecks.NotNull(General, nameof(General));
+    ConfigChecks.NotNull(Style, nameof(Style));
+    ConfigChecks.NotNull(Graph, nameof(Graph));
+    ConfigChecks.NotNull(Map, nameof(Map));
     // Debug can be null.
 
     // Validate all sections.

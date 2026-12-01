@@ -1,4 +1,5 @@
 using System;
+using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Data.Config.Graph.Builder;
 
@@ -45,13 +46,11 @@ public sealed record CnfGraphBuilder
     switch (Builder)
     {
       case EnGraphBuilder.Simple:
-        if (CnfSimple is null)
-          throw new ArgumentException("CnfSimple config must not be null.", nameof(CnfSimple));
+        ConfigChecks.NotNull(CnfSimple, nameof(CnfSimple));
         CnfSimple.Validate();
         break;
       case EnGraphBuilder.Linear:
-        if (CnfLinear is null)
-          throw new ArgumentException("CnfLinear config must not be null.", nameof(CnfLinear));
+        ConfigChecks.NotNull(CnfLinear, nameof(CnfLinear));
         CnfLinear.Validate();
         break;
       default:

@@ -1,4 +1,5 @@
 using System;
+using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Data.Config.Graph.Builder;
 
@@ -43,12 +44,9 @@ public sealed record CnfGraphBuilderSimple
   /// <exception cref="ArgumentOutOfRangeException">A value is out of range.</exception>
   public void Validate()
   {
-    if (float.IsNaN(ChokepointChance) || ChokepointChance < 0f || ChokepointChance > 1f)
-      throw new ArgumentOutOfRangeException(nameof(ChokepointChance), ChokepointChance, "ChokepointChance must be a number between 0 and 1.");
-    if (MaxExtraDegree < 0)
-      throw new ArgumentOutOfRangeException(nameof(MaxExtraDegree), MaxExtraDegree, "MaxExtraDegree must be at least 0.");
-    if (MaxExtraDegreeStar < 2)
-      throw new ArgumentOutOfRangeException(nameof(MaxExtraDegreeStar), MaxExtraDegreeStar, "MaxExtraDegreeStar must be at least 2.");
+    ConfigChecks.Chance(ChokepointChance, nameof(ChokepointChance));
+    ConfigChecks.AtLeast(MaxExtraDegree, 0, nameof(MaxExtraDegree));
+    ConfigChecks.AtLeast(MaxExtraDegreeStar, 2, nameof(MaxExtraDegreeStar));
   }
 
   #endregion

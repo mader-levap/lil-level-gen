@@ -1,5 +1,6 @@
 using System;
 using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Data.Config.Graph.Builder;
 
@@ -68,20 +69,13 @@ public sealed record CnfGraphBuilderLinear
   /// <exception cref="ArgumentOutOfRangeException">A value is out of range.</exception>
   public void Validate()
   {
-    if (MaxEdges < 1)
-      throw new ArgumentOutOfRangeException(nameof(MaxEdges), MaxEdges, "MaxEdges must be at least 1.");
-    if (MaxExtraDegree < 0)
-      throw new ArgumentOutOfRangeException(nameof(MaxExtraDegree), MaxExtraDegree, "MaxExtraDegree must be at least 0.");
-    if (MaxConditionPerRel < 1)
-      throw new ArgumentOutOfRangeException(nameof(MaxConditionPerRel), MaxConditionPerRel, "MaxConditionPerRel must be at least 1.");
-    if (MaxConditionDistance < 0)
-      throw new ArgumentOutOfRangeException(nameof(MaxConditionDistance), MaxConditionDistance, "MaxConditionDistance must be at least 0.");
-    if (MaxSkipDistance < 0)
-      throw new ArgumentOutOfRangeException(nameof(MaxSkipDistance), MaxSkipDistance, "MaxSkipDistance must be at least 0.");
-    if (float.IsNaN(ChanceObstacleBypass) || ChanceObstacleBypass < 0f || ChanceObstacleBypass > 1f)
-      throw new ArgumentOutOfRangeException(nameof(ChanceObstacleBypass), ChanceObstacleBypass, "ChanceObstacleBypass must be a number between 0 and 1.");
-    if (float.IsNaN(ChanceReserveSecretSlots) || ChanceReserveSecretSlots < 0f || ChanceReserveSecretSlots > 1f)
-      throw new ArgumentOutOfRangeException(nameof(ChanceReserveSecretSlots), ChanceReserveSecretSlots, "ChanceReserveSecretSlots must be a number between 0 and 1.");
+    ConfigChecks.AtLeast(MaxEdges, 1, nameof(MaxEdges));
+    ConfigChecks.AtLeast(MaxExtraDegree, 0, nameof(MaxExtraDegree));
+    ConfigChecks.AtLeast(MaxConditionPerRel, 1, nameof(MaxConditionPerRel));
+    ConfigChecks.AtLeast(MaxConditionDistance, 0, nameof(MaxConditionDistance));
+    ConfigChecks.AtLeast(MaxSkipDistance, 0, nameof(MaxSkipDistance));
+    ConfigChecks.Chance(ChanceObstacleBypass, nameof(ChanceObstacleBypass));
+    ConfigChecks.Chance(ChanceReserveSecretSlots, nameof(ChanceReserveSecretSlots));
   }
 
   #endregion

@@ -2,6 +2,7 @@ using System;
 using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
 using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 using LostInLimbo.LevelGen.Data.Config.Graph.Validator;
+using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Data.Config.Graph;
 
@@ -80,21 +81,14 @@ public sealed record CnfGraph
   /// <exception cref="ArgumentException">ProcOpts is null, or its values are invalid.</exception>
   public void Validate()
   {
-    if (Size < 1)
-      throw new ArgumentOutOfRangeException(nameof(Size), Size, "Size must be at least 1.");
-    if (Size > MaxSize)
-      throw new ArgumentOutOfRangeException(nameof(Size), Size, $"Size must not exceed {MaxSize}.");
-    if (Connectivity < 0)
-      throw new ArgumentOutOfRangeException(nameof(Connectivity), Connectivity, "Connectivity must be at least 0.");
-    if (Complexity < 0)
-      throw new ArgumentOutOfRangeException(nameof(Complexity), Complexity, "Complexity must be at least 0.");
+    ConfigChecks.AtLeast(Size, 1, nameof(Size));
+    ConfigChecks.AtMost(Size, MaxSize, nameof(Size));
+    ConfigChecks.AtLeast(Connectivity, 0, nameof(Connectivity));
+    ConfigChecks.AtLeast(Complexity, 0, nameof(Complexity));
 
-    if (GraphBuilder is null)
-      throw new ArgumentException("GraphBuilder config must not be null.", nameof(GraphBuilder));
-    if (ProcOpts is null)
-      throw new ArgumentException("ProcOpts config must not be null.", nameof(ProcOpts));
-    if (ValidatorOpts is null)
-      throw new ArgumentException("ValidatorOpts config must not be null.", nameof(ValidatorOpts));
+    ConfigChecks.NotNull(GraphBuilder, nameof(GraphBuilder));
+    ConfigChecks.NotNull(ProcOpts, nameof(ProcOpts));
+    ConfigChecks.NotNull(ValidatorOpts, nameof(ValidatorOpts));
 
     GraphBuilder.Validate();
     ProcOpts.Validate();

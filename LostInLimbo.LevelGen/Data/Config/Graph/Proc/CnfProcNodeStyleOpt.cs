@@ -1,4 +1,5 @@
 using System;
+using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 
@@ -29,8 +30,7 @@ public sealed record CnfProcNodeStyleOpt
   /// <exception cref="ArgumentOutOfRangeException">A value is out of range.</exception>
   public void Validate()
   {
-    if (GroupCount < 1)
-      throw new ArgumentOutOfRangeException(nameof(GroupCount), GroupCount, "GroupCount must be at least 1.");
+    ConfigChecks.AtLeast(GroupCount, 1, nameof(GroupCount));
   }
 
   #endregion

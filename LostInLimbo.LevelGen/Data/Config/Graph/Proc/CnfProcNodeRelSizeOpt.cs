@@ -1,4 +1,5 @@
 using System;
+using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 
@@ -110,21 +111,15 @@ public sealed record CnfProcNodeRelSizeOpt
   {
     if (!Enum.IsDefined(typeof(EnRelSizeCurve), Curve))
       throw new ArgumentOutOfRangeException(nameof(Curve), Curve, "Unknown rel-size curve.");
-    if (Steps < 1)
-      throw new ArgumentOutOfRangeException(nameof(Steps), Steps, "Steps must be at least 1.");
-    if (!float.IsFinite(Skew) || Skew < 0f || Skew > 1f)
-      throw new ArgumentOutOfRangeException(nameof(Skew), Skew, "Skew must be a finite value within [0, 1].");
-    if (MinSize < 1)
-      throw new ArgumentOutOfRangeException(nameof(MinSize), MinSize, "MinSize must be at least 1.");
-    if (!float.IsFinite(BiasRelationships) || BiasRelationships < 0f)
-      throw new ArgumentOutOfRangeException(nameof(BiasRelationships), BiasRelationships, "BiasRelationships must be a finite value of at least 0.");
-    if (!float.IsFinite(BiasPois) || BiasPois < 0f)
-      throw new ArgumentOutOfRangeException(nameof(BiasPois), BiasPois, "BiasPois must be a finite value of at least 0.");
+    ConfigChecks.AtLeast(Steps, 1, nameof(Steps));
+    ConfigChecks.FiniteWithin(Skew, 0f, 1f, nameof(Skew));
+    ConfigChecks.AtLeast(MinSize, 1, nameof(MinSize));
+    ConfigChecks.FiniteAtLeast(BiasRelationships, 0f, nameof(BiasRelationships));
+    ConfigChecks.FiniteAtLeast(BiasPois, 0f, nameof(BiasPois));
 
     // Growth only matters when there is more than one step to derive.
     if (Steps == 1) return;
-    if (!float.IsFinite(Growth) || Growth < 0f)
-      throw new ArgumentOutOfRangeException(nameof(Growth), Growth, "Growth must be a finite value of at least 0.");
+    ConfigChecks.FiniteAtLeast(Growth, 0f, nameof(Growth));
 
     var raw = ComputeRawStepValues();
     for (var i = 0; i < raw.Length; i++)
