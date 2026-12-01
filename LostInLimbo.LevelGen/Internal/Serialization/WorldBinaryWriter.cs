@@ -71,12 +71,10 @@ internal static class WorldBinaryWriter
   private static void WriteGraph(BinaryWriter writer, LilGraph graph)
   {
     var nodes = Require(graph.Nodes, "Graph.Nodes");
-    writer.Write(nodes.Count);
-    foreach (var node in nodes) WriteNode(writer, Require(node, "Graph.Nodes item"));
+    WriteList(writer, nodes, (itemWriter, node) => WriteNode(itemWriter, Require(node, "Graph.Nodes item")));
 
     var edges = Require(graph.Edges, "Graph.Edges");
-    writer.Write(edges.Count);
-    foreach (var edge in edges) WriteEdge(writer, Require(edge, "Graph.Edges item"));
+    WriteList(writer, edges, (itemWriter, edge) => WriteEdge(itemWriter, Require(edge, "Graph.Edges item")));
   }
 
   /// <summary>Writes one node with its style, POIs and reach metadata.</summary>
@@ -90,19 +88,21 @@ internal static class WorldBinaryWriter
     WriteFlag(writer, node.Secret);
     WriteNullableString(writer, Require(node.Style, "LilNode.Style").Group);
 
-    var pois = Require(node.Pois, "LilNode.Pois");
-    writer.Write(pois.Count);
-    foreach (var poi in pois)
-    {
-      var checkedPoi = Require(poi, "LilNode.Pois item");
-      WriteGuid(writer, checkedPoi.Id);
-      WriteEnum(writer, checkedPoi.Type, "LilPoi.Type");
-      WriteNullableString(writer, checkedPoi.Name);
-    }
+    WriteList(writer, Require(node.Pois, "LilNode.Pois"), (itemWriter, poi) => WritePoi(itemWriter, Require(poi, "LilNode.Pois item")));
 
     WriteReach(writer, Require(node.Reach, "LilNode.Reach"));
     WriteGuidList(writer, Require(node.OpenReach, "LilNode.OpenReach"));
     writer.Write(node.BuildOrder);
+  }
+
+  /// <summary>Writes one POI: id, type, optional name.</summary>
+  /// <param name="writer">Payload writer.</param>
+  /// <param name="poi">POI to write.</param>
+  private static void WritePoi(BinaryWriter writer, LilPoi poi)
+  {
+    WriteGuid(writer, poi.Id);
+    WriteEnum(writer, poi.Type, "LilPoi.Type");
+    WriteNullableString(writer, poi.Name);
   }
 
   /// <summary>Writes the reach map with entries sorted by key; each list keeps its order.</summary>
@@ -133,14 +133,7 @@ internal static class WorldBinaryWriter
     WriteFlag(writer, edge.Chokepoint);
     WriteFlag(writer, edge.Secret);
 
-    var conditions = Require(edge.Conditions, "LilEdge.Conditions");
-    writer.Write(conditions.Count);
-    foreach (var condition in conditions)
-    {
-      var checkedCondition = Require(condition, "LilEdge.Conditions item");
-      WriteEnum(writer, checkedCondition.Type, "LilCondition.Type");
-      WriteGuid(writer, checkedCondition.RequiresPoi);
-    }
+    WriteConditionList(writer, Require(edge.Conditions, "LilEdge.Conditions"), "LilEdge.Conditions");
   }
 
   #endregion

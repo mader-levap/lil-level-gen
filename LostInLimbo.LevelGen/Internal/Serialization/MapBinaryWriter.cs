@@ -44,8 +44,7 @@ internal static class MapBinaryWriter
   public static void Write(BinaryWriter writer, LilMap map)
   {
     var strings = Require(map.Strings, "Map.Strings");
-    writer.Write(strings.Count);
-    foreach (var text in strings) writer.Write(Require(text, "Map.Strings item"));
+    WriteList(writer, strings, (itemWriter, text) => itemWriter.Write(Require(text, "Map.Strings item")));
 
     var boundaryTypes = CheckTable(Require(map.BoundaryTypes, "Map.BoundaryTypes"), "Map.BoundaryTypes");
     writer.Write(boundaryTypes.Count);
@@ -78,8 +77,7 @@ internal static class MapBinaryWriter
     WriteObjects(writer, Require(map.Entities, "Map.Entities"), "Map.Entities", WriteEntity);
 
     var pieces = Require(map.Pieces, "Map.Pieces");
-    writer.Write(pieces.Count);
-    foreach (var piece in pieces) WritePiece(writer, Require(piece, "Map.Pieces item"));
+    WriteList(writer, pieces, (itemWriter, piece) => WritePiece(itemWriter, Require(piece, "Map.Pieces item")));
 
     var buffer = new byte[GeometryBodySize];
     foreach (var space in spaces) WriteGrids(writer, space, buffer);
@@ -158,14 +156,7 @@ internal static class MapBinaryWriter
     WriteEnum(writer, opening.Kind, "LilOpening.Kind");
     WriteInset(writer, opening.Inset);
     writer.Write(opening.PassageId);
-    var locks = Require(opening.Locks, "LilOpening.Locks");
-    writer.Write(locks.Count);
-    foreach (var condition in locks)
-    {
-      var checkedCondition = Require(condition, "LilOpening.Locks item");
-      WriteEnum(writer, checkedCondition.Type, "LilCondition.Type");
-      WriteGuid(writer, checkedCondition.RequiresPoi);
-    }
+    WriteConditionList(writer, Require(opening.Locks, "LilOpening.Locks"), "LilOpening.Locks");
     WriteFlag(writer, opening.Secret);
     WriteEnum(writer, opening.PassableFrom, "LilOpening.PassableFrom");
   }
@@ -310,11 +301,8 @@ internal static class MapBinaryWriter
   #region Values
 
   /// <summary>Writes an int list: count, then each value.</summary>
-  private static void WriteIntList(BinaryWriter writer, List<int> values)
-  {
-    writer.Write(values.Count);
-    foreach (var value in values) writer.Write(value);
-  }
+  private static void WriteIntList(BinaryWriter writer, List<int> values) =>
+    WriteList(writer, values, (itemWriter, value) => itemWriter.Write(value));
 
   /// <summary>Writes a point: X, Y, Z.</summary>
   private static void WritePoint(BinaryWriter writer, LilPoint point)

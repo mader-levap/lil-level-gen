@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using LostInLimbo.LevelGen.Data.Result.Graph;
 using static LostInLimbo.LevelGen.Internal.Serialization.WorldBinaryFormat;
 
 namespace LostInLimbo.LevelGen.Internal.Serialization;
@@ -14,14 +15,35 @@ internal static class BinaryWritePrimitives
   /// <summary>Parameter name reported for invalid world content.</summary>
   internal const string WorldParam = "world";
 
+  /// <summary>Writes a list: count, then each item in order.</summary>
+  /// <typeparam name="T">Item type.</typeparam>
+  /// <param name="writer">Payload writer.</param>
+  /// <param name="items">Items to write.</param>
+  /// <param name="writeItem">Writes one item (and checks it, when it can be invalid).</param>
+  internal static void WriteList<T>(BinaryWriter writer, IReadOnlyList<T> items, Action<BinaryWriter, T> writeItem)
+  {
+    writer.Write(items.Count);
+    foreach (var item in items) writeItem(writer, item);
+  }
 
   /// <summary>Writes a list of identifiers: count, then each identifier.</summary>
   /// <param name="writer">Payload writer.</param>
   /// <param name="ids">Identifiers to write.</param>
-  internal static void WriteGuidList(BinaryWriter writer, List<Guid> ids)
+  internal static void WriteGuidList(BinaryWriter writer, List<Guid> ids) => WriteList(writer, ids, WriteGuid);
+
+  /// <summary>Writes a condition list (opening locks, edge conditions): count, then type byte and POI id per condition.</summary>
+  /// <param name="writer">Payload writer.</param>
+  /// <param name="conditions">Conditions to write.</param>
+  /// <param name="path">Location of the list, for error messages.</param>
+  /// <exception cref="ArgumentException">A condition is null or has an undefined type.</exception>
+  internal static void WriteConditionList(BinaryWriter writer, List<LilCondition> conditions, string path)
   {
-    writer.Write(ids.Count);
-    foreach (var id in ids) WriteGuid(writer, id);
+    WriteList(writer, conditions, (itemWriter, condition) =>
+    {
+      var checkedCondition = Require(condition, path + " item");
+      WriteEnum(itemWriter, checkedCondition.Type, "LilCondition.Type");
+      WriteGuid(itemWriter, checkedCondition.RequiresPoi);
+    });
   }
 
   /// <summary>Writes an identifier as its 16-byte representation.</summary>

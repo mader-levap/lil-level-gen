@@ -1,0 +1,125 @@
+using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Graph.En;
+using LostInLimbo.LevelGen.Internal.Serialization;
+using static LostInLimbo.LevelGen.Internal.Serialization.WorldBinaryFormat;
+
+namespace LostInLimbo.LevelGen.Tests.Serialization;
+
+/// <summary>
+/// Tests the shared list helpers of <see cref="BinaryWritePrimitives"/> and <see cref="BinaryReadPrimitives"/>:
+/// round trips, and rejection of bad counts, null items and undefined condition types.
+/// </summary>
+public sealed class BinaryPrimitivesTests
+{
+  /// <summary>Bytes written by an action.</summary>
+  private static byte[] Written(Action<BinaryWriter> write)
+  {
+    using var stream = new MemoryStream();
+    using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true)) write(writer);
+    return stream.ToArray();
+  }
+
+  /// <summary>Reads bytes through a reader bounded to all of them, as a section reader is.</summary>
+  private static T ReadBack<T>(byte[] data, Func<BinaryReader, T> read)
+  {
+    using var stream = new MemoryStream(data);
+    using var reader = new BinaryReader(new BoundedReadStream(stream, data.Length));
+    return read(reader);
+  }
+
+  /// <summary>Reads an int list with the generic helper.</summary>
+  private static List<int> ReadInts(BinaryReader reader) =>
+    BinaryReadPrimitives.ReadList(reader, "value", IntSize, itemReader => itemReader.ReadInt32());
+
+  /// <summary>Round trips of lists.</summary>
+  public sealed class RoundTripTests
+  {
+    [Theory]
+    [InlineData(new int[0])]
+    [InlineData(new[] { 7, -3, 0, int.MaxValue })]
+    public void List_RoundTrips_InOrder(int[] values)
+    {
+      // Arrange: Count, then values.
+      var data = Written(writer => BinaryWritePrimitives.WriteList(writer, values, (itemWriter, value) => itemWriter.Write(value)));
+
+      // Act: Read them back.
+      var read = ReadBack(data, ReadInts);
+
+      // Assert: Same values, same order, nothing left over.
+      Assert.Equal(values, read);
+      Assert.Equal(IntSize + values.Length * IntSize, data.Length);
+    }
+
+    [Fact]
+    public void ConditionList_RoundTrips()
+    {
+      // Arrange: Two conditions with different POIs.
+      List<LilCondition> conditions =
+      [
+        new() { Type = EnConditionType.ReqSolution, RequiresPoi = Guid.NewGuid() },
+        new() { Type = EnConditionType.ReqSolution, RequiresPoi = Guid.NewGuid() },
+      ];
+      var data = Written(writer => BinaryWritePrimitives.WriteConditionList(writer, conditions, "Test.Conditions"));
+
+      // Act: Read them back.
+      var read = ReadBack(data, reader => BinaryReadPrimitives.ReadConditionList(reader, "test condition"));
+
+      // Assert: Types and POIs kept in order; the format is count + (type byte + guid) each.
+      Assert.Equal(conditions.Select(item => (item.Type, item.RequiresPoi)), read.Select(item => (item.Type, item.RequiresPoi)));
+      Assert.Equal(IntSize + conditions.Count * MinConditionSize, data.Length);
+    }
+  }
+
+  /// <summary>Rejection of invalid lists.</summary>
+  public sealed class RejectionTests
+  {
+    [Fact]
+    public void ReadList_CountBeyondSection_ThrowsInvalidDataException()
+    {
+      // Arrange: A count of 3 ints, but only 2 follow.
+      var data = Written(writer => { writer.Write(3); writer.Write(1); writer.Write(2); });
+
+      // Act/Assert: The count is rejected before reading items.
+      var error = Assert.Throws<InvalidDataException>(() => ReadBack(data, ReadInts));
+      Assert.Contains("value count 3", error.Message);
+    }
+
+    [Fact]
+    public void ReadList_NegativeCount_ThrowsInvalidDataException()
+    {
+      // Arrange: A negative count.
+      var data = Written(writer => writer.Write(-1));
+
+      // Act/Assert: It is rejected.
+      var error = Assert.Throws<InvalidDataException>(() => ReadBack(data, ReadInts));
+      Assert.Contains("negative", error.Message);
+    }
+
+    [Fact]
+    public void WriteConditionList_NullItem_ThrowsArgumentException()
+    {
+      // Arrange: A list holding a null condition.
+      List<LilCondition> conditions = [null!];
+
+      // Act/Assert: The writer names the list's path.
+      var error = Assert.Throws<ArgumentException>(() => Written(writer => BinaryWritePrimitives.WriteConditionList(writer, conditions, "Test.Conditions")));
+      Assert.Contains("Test.Conditions item", error.Message);
+    }
+
+    [Fact]
+    public void ReadConditionList_UndefinedType_ThrowsInvalidDataException()
+    {
+      // Arrange: One condition whose type byte is undefined.
+      var data = Written(writer =>
+      {
+        writer.Write(1);
+        writer.Write((byte)99);
+        writer.Write(Guid.Empty.ToByteArray());
+      });
+
+      // Act/Assert: The type is rejected, named by the list.
+      var error = Assert.Throws<InvalidDataException>(() => ReadBack(data, reader => BinaryReadPrimitives.ReadConditionList(reader, "test condition")));
+      Assert.Contains("test condition type", error.Message);
+    }
+  }
+}

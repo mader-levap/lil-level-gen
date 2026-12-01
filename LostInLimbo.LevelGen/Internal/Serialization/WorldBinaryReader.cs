@@ -130,13 +130,8 @@ internal static class WorldBinaryReader
   /// <returns>The graph.</returns>
   private static LilGraph ReadGraph(BinaryReader reader)
   {
-    var nodeCount = ReadCount(reader, "node", MinNodeSize);
-    var nodes = new List<LilNode>(Capacity(nodeCount));
-    for (var i = 0; i < nodeCount; i++) nodes.Add(ReadNode(reader));
-
-    var edgeCount = ReadCount(reader, "edge", MinEdgeSize);
-    var edges = new List<LilEdge>(Capacity(edgeCount));
-    for (var i = 0; i < edgeCount; i++) edges.Add(ReadEdge(reader));
+    var nodes = ReadList(reader, "node", MinNodeSize, ReadNode);
+    var edges = ReadList(reader, "edge", MinEdgeSize, ReadEdge);
 
     return new LilGraph { Nodes = nodes, Edges = edges };
   }
@@ -152,14 +147,7 @@ internal static class WorldBinaryReader
     var secret = ReadFlag(reader, "node secret");
     var group = ReadNullableString(reader, "style group");
 
-    var poiCount = ReadCount(reader, "POI", MinPoiSize);
-    var pois = new List<LilPoi>(Capacity(poiCount));
-    for (var i = 0; i < poiCount; i++)
-    {
-      var poiId = ReadGuid(reader);
-      var type = ReadEnum<EnPoiType>(reader, "POI type");
-      pois.Add(new LilPoi { Id = poiId, Type = type, Name = ReadNullableString(reader, "POI name") });
-    }
+    var pois = ReadList(reader, "POI", MinPoiSize, ReadPoi);
 
     var reach = ReadReach(reader);
     var openReach = ReadGuidList(reader, "open reach");
@@ -175,6 +163,16 @@ internal static class WorldBinaryReader
       OpenReach = openReach,
       BuildOrder = reader.ReadInt32(),
     };
+  }
+
+  /// <summary>Reads one POI: id, type, optional name.</summary>
+  /// <param name="reader">Payload reader.</param>
+  /// <returns>The POI.</returns>
+  private static LilPoi ReadPoi(BinaryReader reader)
+  {
+    var id = ReadGuid(reader);
+    var type = ReadEnum<EnPoiType>(reader, "POI type");
+    return new LilPoi { Id = id, Type = type, Name = ReadNullableString(reader, "POI name") };
   }
 
   /// <summary>Reads the reach map; every key must be unique.</summary>
@@ -206,13 +204,7 @@ internal static class WorldBinaryReader
     var chokepoint = ReadFlag(reader, "edge chokepoint");
     var secret = ReadFlag(reader, "edge secret");
 
-    var conditionCount = ReadCount(reader, "condition", MinConditionSize);
-    var conditions = new List<LilCondition>(Capacity(conditionCount));
-    for (var i = 0; i < conditionCount; i++)
-    {
-      var type = ReadEnum<EnConditionType>(reader, "condition type");
-      conditions.Add(new LilCondition { Type = type, RequiresPoi = ReadGuid(reader) });
-    }
+    var conditions = ReadConditionList(reader, "edge condition");
 
     return new LilEdge
     {

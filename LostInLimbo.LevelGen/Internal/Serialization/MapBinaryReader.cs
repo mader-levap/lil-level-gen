@@ -36,9 +36,7 @@ internal static class MapBinaryReader
   /// <returns>The map.</returns>
   public static LilMap Read(BinaryReader reader)
   {
-    var stringCount = ReadCount(reader, "string", MinStringSize);
-    var strings = new List<string>(Capacity(stringCount));
-    for (var index = 0; index < stringCount; index++) strings.Add(ReadBoundedString(reader, "map string"));
+    var strings = ReadList(reader, "string", MinStringSize, itemReader => ReadBoundedString(itemReader, "map string"));
 
     var boundaryCount = ReadTableCount(reader, "boundary type", BoundaryTypeSize);
     var boundaryTypes = new List<LilBoundaryType>(Capacity(boundaryCount));
@@ -72,10 +70,7 @@ internal static class MapBinaryReader
       Entities = ReadObjects(reader, "entity", MinEntitySize, ReadEntity),
     };
 
-    var pieceCount = ReadCount(reader, "piece", MinPieceSize);
-    var pieces = new List<LilPiece>(Capacity(pieceCount));
-    for (var index = 0; index < pieceCount; index++) pieces.Add(ReadPiece(reader));
-    map.Pieces = pieces;
+    map.Pieces = ReadList(reader, "piece", MinPieceSize, ReadPiece);
 
     var buffer = new byte[GeometryBodySize];
     foreach (var space in map.Spaces) ReadGrids(reader, space, buffer);
@@ -158,14 +153,7 @@ internal static class MapBinaryReader
       PassageId = reader.ReadInt32(),
     };
 
-    var lockCount = ReadCount(reader, "lock", MinConditionSize);
-    var locks = new List<LilCondition>(Capacity(lockCount));
-    for (var index = 0; index < lockCount; index++)
-    {
-      var type = ReadEnum<EnConditionType>(reader, "lock condition type");
-      locks.Add(new LilCondition { Type = type, RequiresPoi = ReadGuid(reader) });
-    }
-    opening.Locks = locks;
+    opening.Locks = ReadConditionList(reader, "opening lock");
     opening.Secret = ReadFlag(reader, "opening secret");
     opening.PassableFrom = ReadEnum<EnOpeningPass>(reader, "opening passable-from");
     return opening;
@@ -363,13 +351,8 @@ internal static class MapBinaryReader
   #region Values
 
   /// <summary>Reads an int list: count, then each value.</summary>
-  private static List<int> ReadIntList(BinaryReader reader, string what)
-  {
-    var count = ReadCount(reader, what, IntSize);
-    var values = new List<int>(Capacity(count));
-    for (var index = 0; index < count; index++) values.Add(reader.ReadInt32());
-    return values;
-  }
+  private static List<int> ReadIntList(BinaryReader reader, string what) =>
+    ReadList(reader, what, IntSize, itemReader => itemReader.ReadInt32());
 
   /// <summary>Reads a point: X, Y, Z.</summary>
   private static LilPoint ReadPoint(BinaryReader reader) => new(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());

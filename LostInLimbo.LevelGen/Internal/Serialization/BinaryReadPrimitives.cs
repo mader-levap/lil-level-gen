@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using static LostInLimbo.LevelGen.Internal.Serialization.WorldBinaryFormat;
 
 namespace LostInLimbo.LevelGen.Internal.Serialization;
@@ -17,13 +19,33 @@ internal static class BinaryReadPrimitives
   /// <param name="reader">Payload reader.</param>
   /// <param name="what">Name of the list, for error messages.</param>
   /// <returns>The identifiers in stored order.</returns>
-  internal static List<Guid> ReadGuidList(BinaryReader reader, string what)
+  internal static List<Guid> ReadGuidList(BinaryReader reader, string what) => ReadList(reader, what, GuidSize, ReadGuid);
+
+  /// <summary>Reads a list: a checked count (see <see cref="ReadCount"/>), then each item.</summary>
+  /// <typeparam name="T">Item type.</typeparam>
+  /// <param name="reader">Payload reader.</param>
+  /// <param name="what">Name of the items, for error messages.</param>
+  /// <param name="minElementSize">Smallest serialized size of one item in bytes; positive.</param>
+  /// <param name="readItem">Reads one item.</param>
+  /// <returns>The items in stored order.</returns>
+  internal static List<T> ReadList<T>(BinaryReader reader, string what, int minElementSize, Func<BinaryReader, T> readItem)
   {
-    var count = ReadCount(reader, what, GuidSize);
-    var ids = new List<Guid>(Capacity(count));
-    for (var i = 0; i < count; i++) ids.Add(ReadGuid(reader));
-    return ids;
+    var count = ReadCount(reader, what, minElementSize);
+    var items = new List<T>(Capacity(count));
+    for (var index = 0; index < count; index++) items.Add(readItem(reader));
+    return items;
   }
+
+  /// <summary>Reads a condition list (opening locks, edge conditions): count, then type byte and POI id per condition.</summary>
+  /// <param name="reader">Payload reader.</param>
+  /// <param name="what">Name of the conditions, e.g. <c>"edge condition"</c>, for error messages.</param>
+  /// <returns>The conditions in stored order.</returns>
+  internal static List<LilCondition> ReadConditionList(BinaryReader reader, string what) =>
+    ReadList(reader, what, MinConditionSize, conditionReader =>
+    {
+      var type = ReadEnum<EnConditionType>(conditionReader, what + " type");
+      return new LilCondition { Type = type, RequiresPoi = ReadGuid(conditionReader) };
+    });
 
   /// <summary>
   /// Reads an element count; it must not be negative, and that many elements of at least

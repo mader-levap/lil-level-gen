@@ -5,9 +5,10 @@ using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
-using LostInLimbo.LevelGen.Internal.Serialization;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using LostInLimbo.LevelGen.Tests.Helpers;
 using static LostInLimbo.LevelGen.Internal.Serialization.WorldBinaryFormat;
@@ -172,6 +173,22 @@ public sealed class MapSerializationTests
 
       // Assert: Every field, tombstones and grids included, survives.
       DeepAssert.Equal(map, loaded);
+    }
+
+    [Fact]
+    public void OpeningLocks_RoundTripInOrder()
+    {
+      // Arrange: The fixture with a second lock on its first opening.
+      var map = TestMaps.FullyPopulated.Create();
+      var opening = map.Openings.First(item => item.Locks.Count > 0);
+      opening.Locks.Add(new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = Guid.NewGuid() });
+
+      // Act: Save and load it.
+      var loaded = Load(Save(map)).Map.Openings[opening.Id - 1];
+
+      // Assert: Both locks survive, in order.
+      Assert.Equal(opening.Locks.Select(item => (item.Type, item.RequiresPoi)), loaded.Locks.Select(item => (item.Type, item.RequiresPoi)));
+      Assert.Equal(2, loaded.Locks.Count);
     }
 
     [Fact]
