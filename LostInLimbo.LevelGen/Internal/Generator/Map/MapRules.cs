@@ -97,6 +97,19 @@ internal static class MapRules
     return all;
   }
 
+  /// <summary>
+  /// Whether two cell owners lie under a passage's <c>AreaA</c> and <c>AreaB</c>, one each, either way round;
+  /// owner 0 (unowned) is under nothing.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <param name="first">Owner of one cell.</param>
+  /// <param name="second">Owner of the other cell.</param>
+  /// <param name="passage">The passage.</param>
+  /// <returns><see langword="true"/> when one owner is under <c>AreaA</c> and the other under <c>AreaB</c>.</returns>
+  public static bool AreOwnersBetween(LilMap map, int first, int second, LilPassage passage) =>
+    (AreaTree.IsUnder(map, first, passage.AreaA) && AreaTree.IsUnder(map, second, passage.AreaB))
+    || (AreaTree.IsUnder(map, first, passage.AreaB) && AreaTree.IsUnder(map, second, passage.AreaA));
+
   /// <summary>Whether an opening's <c>PassableFrom</c> lets the player through from a side.</summary>
   /// <param name="passableFrom">The opening's setting.</param>
   /// <param name="side">The side the player comes from.</param>

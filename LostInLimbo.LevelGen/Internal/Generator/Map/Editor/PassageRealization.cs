@@ -1,7 +1,6 @@
 using LostInLimbo.LevelGen.Api.Map;
 using System.Collections.Generic;
 using System.Linq;
-using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -76,10 +75,8 @@ internal static class PassageRealization
   {
     if (opening.Kind is not (EnOpeningKind.Hole or EnOpeningKind.Hatch) || opening.Rect.Axis != EnDimension.Z) return false;
     var space = map.Spaces[opening.SpaceId - 1];
-    var ok = true;
-    space.ForEachOwner(opening.Rect.GetCells(EnFaceSide.B), (_, owner) => ok &= AreaTree.IsUnder(map, owner, passage.AreaA));
-    space.ForEachOwner(opening.Rect.GetCells(EnFaceSide.A), (_, owner) => ok &= AreaTree.IsUnder(map, owner, passage.AreaB));
-    return ok;
+    return MapRules.AreAllCellsUnder(map, space, opening.Rect.GetCells(EnFaceSide.B), passage.AreaA)
+      && MapRules.AreAllCellsUnder(map, space, opening.Rect.GetCells(EnFaceSide.A), passage.AreaB);
   }
 
   /// <summary>Whether some face between a cell under AreaA and one under AreaB lets movement through (Open passages).</summary>
@@ -118,8 +115,7 @@ internal static class PassageRealization
     if (!CoordinateLimits.IsCellInLimits(cellA) || !CoordinateLimits.IsCellInLimits(cellB)) return false;
     var ownerA = space.GetOwner(cellA);
     var ownerB = space.GetOwner(cellB);
-    var between = (AreaTree.IsUnder(map, ownerA, passage.AreaA) && AreaTree.IsUnder(map, ownerB, passage.AreaB))
-      || (AreaTree.IsUnder(map, ownerB, passage.AreaA) && AreaTree.IsUnder(map, ownerA, passage.AreaB));
+    var between = MapRules.AreOwnersBetween(map, ownerA, ownerB, passage);
     return between && !LevelMapQueries.BlocksMovement(map, space.Id, face);
   }
 }

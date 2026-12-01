@@ -8,7 +8,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Map;
 
 /// <summary>
 /// Tests the value rules of <see cref="MapRules"/> shared by the map editor and the map validator: boundary
-/// types, rotations, feature directions and entity POI links.
+/// types, rotations, feature directions, entity POI links and passage owners.
 /// </summary>
 public sealed class MapRulesTests
 {
@@ -161,6 +161,52 @@ public sealed class MapRulesTests
     {
       // Act/Assert: Guid.Empty is never a valid link.
       Assert.False(MapRules.IsValidPoiLink(kind, Guid.Empty));
+    }
+  }
+
+  /// <summary>Whether two cell owners lie under a passage's two areas, one each.</summary>
+  public sealed class OwnersBetweenTests
+  {
+    /// <summary>Root 1 with children 2 and 3; 4 under 2.</summary>
+    private static LilMap Sample()
+    {
+      var map = new LilMap();
+      int[] parents = [0, 1, 1, 2];
+      for (var index = 0; index < parents.Length; index++)
+        map.Areas.Add(new LilMapArea { Id = index + 1, ParentId = parents[index] });
+      return map;
+    }
+
+    /// <summary>A passage between areas 2 and 3.</summary>
+    private static readonly LilPassage Passage = new() { Id = 1, AreaA = 2, AreaB = 3 };
+
+    [Theory]
+    [InlineData(2, 3)]
+    [InlineData(3, 2)]
+    [InlineData(4, 3)]
+    public void AreOwnersBetween_OnePerArea_EitherOrder_IsTrue(int first, int second)
+    {
+      // Act/Assert: One owner under each area, in either order, descendants included.
+      Assert.True(MapRules.AreOwnersBetween(Sample(), first, second, Passage));
+    }
+
+    [Theory]
+    [InlineData(2, 4)]
+    [InlineData(3, 3)]
+    public void AreOwnersBetween_BothUnderOneArea_IsFalse(int first, int second)
+    {
+      // Act/Assert: Both owners under the same area.
+      Assert.False(MapRules.AreOwnersBetween(Sample(), first, second, Passage));
+    }
+
+    [Theory]
+    [InlineData(1, 3)]
+    [InlineData(0, 3)]
+    [InlineData(2, 0)]
+    public void AreOwnersBetween_OwnerOutsideOrUnowned_IsFalse(int first, int second)
+    {
+      // Act/Assert: The root is under neither area; an unowned cell is under nothing.
+      Assert.False(MapRules.AreOwnersBetween(Sample(), first, second, Passage));
     }
   }
 }

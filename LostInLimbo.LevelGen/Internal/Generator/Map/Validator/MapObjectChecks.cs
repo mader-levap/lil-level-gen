@@ -358,16 +358,11 @@ internal static partial class MapObjectChecks
     {
       var ownerA = accessor.GetOwner(face.GetCell(EnFaceSide.A));
       var ownerB = accessor.GetOwner(face.Cell);
-      if (IsBetween(map, ownerA, ownerB, passage)) continue;
+      if (MapRules.AreOwnersBetween(map, ownerA, ownerB, passage)) continue;
       return face;
     }
     return null;
   }
-
-  /// <summary>Whether two owners lie under <c>AreaA</c> and <c>AreaB</c> of a passage, one each (either way round).</summary>
-  private static bool IsBetween(LilMap map, int first, int second, LilPassage passage) =>
-    (AreaTree.IsUnder(map, first, passage.AreaA) && AreaTree.IsUnder(map, second, passage.AreaB))
-    || (AreaTree.IsUnder(map, first, passage.AreaB) && AreaTree.IsUnder(map, second, passage.AreaA));
 
   /// <summary>Whether the cells on one portal end's side lie under one of the passage's areas and those on the other end's side under the other.</summary>
   private static bool AreEndSidesBetween(LilMap map, LilPortalEnd end, LilPortalEnd other, LilPassage passage)
