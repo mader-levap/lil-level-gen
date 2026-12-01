@@ -133,7 +133,7 @@ internal sealed class ProcRelSecrets
       var parent = PickParent(hosts, secrets, degrees);
       if (parent is null) break; // Every node is at its cap; the pass ends early.
 
-      var nodeId = DeriveNodeId(ordinal);
+      var nodeId = IdDerivation.Derive(_seedGraph, SaltSecretNode, ordinal);
 
       // Decide the passage layout before anything is appended, so a two-passage search
       // that finds no eligible exit simply falls back to the single-passage secret.
@@ -160,7 +160,7 @@ internal sealed class ProcRelSecrets
       });
       _graph.Edges.Add(new LilEdge
       {
-        Id = DeriveEdgeId(ordinal),
+        Id = IdDerivation.Derive(_seedGraph, SaltSecretEdge, ordinal),
         From = parent.Id,
         To = nodeId,
         // The A -> S -> A layout is a one-way detour in and out; every other layout is
@@ -177,7 +177,7 @@ internal sealed class ProcRelSecrets
       {
         _graph.Edges.Add(new LilEdge
         {
-          Id = DeriveExitEdgeId(ordinal),
+          Id = IdDerivation.Derive(_seedGraph, SaltSecretExitEdge, ordinal),
           From = nodeId,
           To = parent.Id,
           Direction = EnPassageDirection.OneWay,
@@ -189,7 +189,7 @@ internal sealed class ProcRelSecrets
       {
         _graph.Edges.Add(new LilEdge
         {
-          Id = DeriveExitEdgeId(ordinal),
+          Id = IdDerivation.Derive(_seedGraph, SaltSecretExitEdge, ordinal),
           From = nodeId,
           To = exit,
           Direction = EnPassageDirection.Bidirectional,
@@ -395,41 +395,6 @@ internal sealed class ProcRelSecrets
     return degrees;
   }
 
-  /// <summary>
-  /// Derives a secret node identifier unique per secret, from the graph sub-seed and the
-  /// secret ordinal as sub-channel.
-  /// </summary>
-  /// <param name="ordinal">Zero-based ordinal of the secret within the pass.</param>
-  /// <returns>Identifier unique for the run. Not <see cref="Guid.Empty"/>.</returns>
-  private Guid DeriveNodeId(int ordinal)
-  {
-    var subSeed = SeedDerivation.Derive(_seedGraph, SaltSecretNode, ordinal);
-    return IdDerivation.Derive(subSeed, SaltSecretNode);
-  }
-
-  /// <summary>
-  /// Derives a secret edge identifier unique per secret, from the graph sub-seed and the
-  /// secret ordinal as sub-channel.
-  /// </summary>
-  /// <param name="ordinal">Zero-based ordinal of the secret within the pass.</param>
-  /// <returns>Identifier unique for the run. Not <see cref="Guid.Empty"/>.</returns>
-  private Guid DeriveEdgeId(int ordinal)
-  {
-    var subSeed = SeedDerivation.Derive(_seedGraph, SaltSecretEdge, ordinal);
-    return IdDerivation.Derive(subSeed, SaltSecretEdge);
-  }
-
-  /// <summary>
-  /// Derives the exit-edge identifier of a two-passage secret, unique per secret, from the
-  /// graph sub-seed and the secret ordinal as sub-channel.
-  /// </summary>
-  /// <param name="ordinal">Zero-based ordinal of the secret within the pass.</param>
-  /// <returns>Identifier unique for the run. Not <see cref="Guid.Empty"/>.</returns>
-  private Guid DeriveExitEdgeId(int ordinal)
-  {
-    var subSeed = SeedDerivation.Derive(_seedGraph, SaltSecretExitEdge, ordinal);
-    return IdDerivation.Derive(subSeed, SaltSecretExitEdge);
-  }
 
   #endregion
 }

@@ -314,8 +314,7 @@ internal sealed class GraphBuilderSimple(CnfGraphBuilder cnfGraphBuilder) : AGra
     var low = Math.Min(fromIndex, toIndex);
     var high = Math.Max(fromIndex, toIndex);
     // Pack pair into one sub-channel.
-    var subSeed = SeedDerivation.Derive(PrepData.SeedGraph, SaltEdge, ((long)low << 32) | (uint)high);
-    return IdDerivation.Derive(subSeed, SaltEdge);
+    return IdDerivation.Derive(PrepData.SeedGraph, SaltEdge, ((long)low << 32) | (uint)high);
   }
 
   #endregion

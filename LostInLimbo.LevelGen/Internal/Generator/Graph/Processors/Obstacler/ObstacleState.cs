@@ -139,7 +139,7 @@ internal sealed class ObstacleState
         throw new InvalidOperationException($"Passage {Work.GetEdge(edge).Id} cannot take another condition.");
     }
 
-    var solutionId = DeriveSolutionId(ObstacleCount);
+    var solutionId = IdDerivation.Derive(_seedGraph, SaltSolutionPoi, ObstacleCount); // Unique per obstacle.
     var condition = new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = solutionId };
 
     // Lock first, so the flood sees the graph as it will be.
@@ -207,17 +207,5 @@ internal sealed class ObstacleState
     }
 
     return reachable;
-  }
-
-  /// <summary>
-  /// Derives a solution POI identifier unique per obstacle, from the graph sub-seed and the
-  /// obstacle ordinal as sub-channel.
-  /// </summary>
-  /// <param name="ordinal">Zero-based ordinal of the obstacle within the run.</param>
-  /// <returns>Identifier unique for the run. Not <see cref="Guid.Empty"/>.</returns>
-  private Guid DeriveSolutionId(int ordinal)
-  {
-    var subSeed = SeedDerivation.Derive(_seedGraph, SaltSolutionPoi, ordinal);
-    return IdDerivation.Derive(subSeed, SaltSolutionPoi);
   }
 }

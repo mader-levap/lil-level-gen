@@ -53,4 +53,42 @@ public sealed class IdDerivationTests
     // Assert: The identifier is always usable.
     Assert.NotEqual(Guid.Empty, derived);
   }
+
+  /// <summary>The nested overload with a sub-channel.</summary>
+  public sealed class SubChannelTests
+  {
+    [Theory]
+    [InlineData(0L, 0L, 0L)]
+    [InlineData(42L, 0x6E6F6465L, 7L)]
+    [InlineData(-1L, 0x65646765L, -5L)]
+    [InlineData(long.MaxValue, long.MinValue, 1L << 40)]
+    public void Derive_WithSubChannel_EqualsTwoStepDerivation(long seed, long salt, long subChannel)
+    {
+      // Act: The overload and the two-step form it replaces.
+      var nested = IdDerivation.Derive(seed, salt, subChannel);
+      var twoStep = IdDerivation.Derive(SeedDerivation.Derive(seed, salt, subChannel), salt);
+
+      // Assert: Bit-identical identifiers.
+      Assert.Equal(twoStep, nested);
+    }
+
+    [Fact]
+    public void Derive_WithSubChannel_DiffersPerSubChannelAndSalt()
+    {
+      // Arrange: Neighbouring sub-channels under two salts.
+      const long Seed = 1234;
+      var ids = new HashSet<Guid>();
+
+      // Act: Derive 100 items for each salt.
+      for (var subChannel = 0; subChannel < 100; subChannel++)
+      {
+        ids.Add(IdDerivation.Derive(Seed, 1, subChannel));
+        ids.Add(IdDerivation.Derive(Seed, 2, subChannel));
+      }
+
+      // Assert: All 200 identifiers are distinct and none is empty.
+      Assert.Equal(200, ids.Count);
+      Assert.DoesNotContain(Guid.Empty, ids);
+    }
+  }
 }

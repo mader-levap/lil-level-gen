@@ -156,8 +156,7 @@ internal abstract class AGraphBuilder
     {
       // Nested derivation: index is the sub-channel, so ids are distinct per index
       // and never collide with role salts of other identifiers.
-      var subSeed = SeedDerivation.Derive(PrepData.SeedGraph, SaltNode, index);
-      var id = IdDerivation.Derive(subSeed, SaltNode);
+      var id = IdDerivation.Derive(PrepData.SeedGraph, SaltNode, index);
       nodeIds[index] = id;
       Graph.Nodes.Add(new LilNode
       {

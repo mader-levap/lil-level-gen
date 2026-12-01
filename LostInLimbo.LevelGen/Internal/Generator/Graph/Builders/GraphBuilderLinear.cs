@@ -357,8 +357,7 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
 
     // Pack pair and passage into one sub-channel, 8 bits each.
     var pairAndPassage = (uint)low | ((long)(uint)high << 8) | ((long)(uint)passage << 16);
-    var subSeed = SeedDerivation.Derive(PrepData.SeedGraph, SaltEdge, pairAndPassage);
-    return IdDerivation.Derive(subSeed, SaltEdge);
+    return IdDerivation.Derive(PrepData.SeedGraph, SaltEdge, pairAndPassage);
   }
 
   #endregion
@@ -414,7 +413,7 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
       // One new solution per obstacle, placed at or before the guarded node's chain predecessor.
       var solutionPoi = new LilPoi
       {
-        Id = DeriveSolutionId(added),
+        Id = IdDerivation.Derive(PrepData.SeedGraph, SaltSolutionPoi, added), // Unique per obstacle.
         Type = EnPoiType.Solution,
       };
       Graph.Nodes[PickSolutionNode(target - 1)].Pois.Add(solutionPoi);
@@ -536,18 +535,6 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
     }
 
     return EvalWeights.Pick(Random, nodes, weights);
-  }
-
-  /// <summary>
-  /// Derives a solution POI identifier unique per obstacle, from the graph sub-seed and the
-  /// obstacle index as sub-channel.
-  /// </summary>
-  /// <param name="obstacleIndex">Zero-based obstacle ordinal within the pass.</param>
-  /// <returns>Identifier unique for the run. Not <see cref="Guid.Empty"/>.</returns>
-  private Guid DeriveSolutionId(int obstacleIndex)
-  {
-    var subSeed = SeedDerivation.Derive(PrepData.SeedGraph, SaltSolutionPoi, obstacleIndex);
-    return IdDerivation.Derive(subSeed, SaltSolutionPoi);
   }
 
   #endregion

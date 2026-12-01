@@ -134,7 +134,7 @@ internal sealed class ProcNodeObjectives
 
       node.Pois.Add(new LilPoi
       {
-        Id = DerivePoiId(salt, ordinal),
+        Id = IdDerivation.Derive(_seedGraph, salt, ordinal), // Unique per POI type and ordinal.
         Type = type,
       });
     }
@@ -191,19 +191,6 @@ internal sealed class ProcNodeObjectives
     if (node.HasPoi(EnPoiType.Start) || node.HasPoi(EnPoiType.Exit)) return options.WeightStartExitPoi;
     if (node.Pois.Count > 0) return options.WeightOtherPoi;
     return options.WeightNoPoi;
-  }
-
-  /// <summary>
-  /// Derives a goal POI identifier unique per phase and ordinal, from the graph sub-seed
-  /// and the POI type salt as channel.
-  /// </summary>
-  /// <param name="salt">POI identifier salt of this type.</param>
-  /// <param name="ordinal">Zero-based ordinal of the POI within the phase.</param>
-  /// <returns>Identifier unique for the run. Not <see cref="Guid.Empty"/>.</returns>
-  private Guid DerivePoiId(long salt, int ordinal)
-  {
-    var subSeed = SeedDerivation.Derive(_seedGraph, salt, ordinal);
-    return IdDerivation.Derive(subSeed, salt);
   }
 
   #endregion
