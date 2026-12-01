@@ -106,15 +106,14 @@ internal static class MapGeometryChecks
       var entry = map.BoundaryTypes[index];
       var subject = LilIssueSubject.BoundaryType(index);
       var isNone = index == 0;
-      if (!EnumBytes<EnBoundaryKind>.IsDefined((byte)entry.Kind) || (entry.Kind == EnBoundaryKind.None) != isNone)
+      if (!MapRules.IsValidBoundaryKind(entry.Kind, isNone))
         issues.Error(EnIssueCode.MapBoundaryTypeKindInvalid, isNone
           ? $"Boundary type 0 has kind {entry.Kind}; entry 0 is None."
           : $"Boundary type {index} has kind {entry.Kind}; only entry 0 is None, and the kind must be defined.", subject);
-      if (!EnumBytes<EnBoundaryFlags>.HasOnlyDefinedBits((byte)entry.Flags) || (isNone && entry.Flags != EnBoundaryFlags.None))
+      if (!MapRules.IsValidBoundaryFlags(entry.Flags, isNone))
         issues.Error(EnIssueCode.MapBoundaryTypeFlagsInvalid, $"Boundary type {index} has flags {entry.Flags}; {(isNone ? "entry 0 has none" : "undefined bits are set")}.", subject);
       var thickness = entry.Thickness;
-      var thicknessValid = isNone ? thickness == 0f : thickness > 0f && thickness < 1f;
-      if (!thicknessValid)
+      if (!MapRules.IsValidBoundaryThickness(thickness, isNone))
         issues.Error(EnIssueCode.MapBoundaryTypeThicknessInvalid, isNone
           ? $"Boundary type 0 has thickness {thickness}; entry 0 has 0."
           : $"Boundary type {index} has thickness {thickness}; it must be finite with 0 < thickness < 1 m.", subject);
@@ -164,7 +163,7 @@ internal static class MapGeometryChecks
   {
     if (!IsFinite(value.X) || !IsFinite(value.Y) || !IsFinite(value.Z) || !IsFinite(value.W))
       issues.Error(EnIssueCode.MapFloatNotFinite, $"{field} {value} is not finite.", subject);
-    else if (Math.Abs(value.Length() - 1f) > MapTolerances.RotationEpsilon)
+    else if (!MapRules.IsUnitRotation(value))
       issues.Error(EnIssueCode.MapRotationNotUnit, $"{field} {value} has length {value.Length()}; rotations are unit quaternions.", subject);
   }
 

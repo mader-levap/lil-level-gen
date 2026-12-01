@@ -77,10 +77,10 @@ public sealed partial class LevelMapEditor
     CheckBox(spec.Box, param);
     CheckDefined(spec.Kind, "Feature kind", param);
     CheckDefined(spec.Mount, "Mount", param);
-    if (spec.Kind.NeedsDirection() != spec.Direction.HasValue)
-      throw new ArgumentException($"A {spec.Kind} {(spec.Kind.NeedsDirection() ? "needs a" : "takes no")} direction.", param);
-    if (spec.Direction is { } direction && (!EnumBytes<EnDir>.IsDefined((byte)direction) || !direction.IsCardinal()))
-      throw new ArgumentException($"Direction {direction} is not a cardinal direction.", param);
+    if (spec.Direction is { } direction) CheckDefined(direction, "Direction", param);
+    if (!MapRules.IsValidFeatureDirection(spec.Kind, spec.Direction))
+      throw new ArgumentException(
+        $"A {spec.Kind} {(spec.Kind.NeedsDirection() ? "needs a cardinal" : "takes no")} direction; got {spec.Direction?.ToString() ?? "none"}.", param);
     if (!spec.Kind.AllowsMount(spec.Mount))
       throw new ArgumentException($"A {spec.Kind} can't have mount {spec.Mount}.", param);
   }

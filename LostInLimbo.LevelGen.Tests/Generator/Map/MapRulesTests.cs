@@ -1,0 +1,166 @@
+using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map;
+
+namespace LostInLimbo.LevelGen.Tests.Generator.Map;
+
+/// <summary>
+/// Tests the value rules of <see cref="MapRules"/> shared by the map editor and the map validator: boundary
+/// types, rotations, feature directions and entity POI links.
+/// </summary>
+public sealed class MapRulesTests
+{
+  /// <summary>Kind, flags and thickness of boundary types; entry 0 is the reserved None entry.</summary>
+  public sealed class BoundaryTypeTests
+  {
+    [Theory]
+    [InlineData(EnBoundaryKind.None, true, true)]
+    [InlineData(EnBoundaryKind.Wall, true, false)]
+    [InlineData(EnBoundaryKind.None, false, false)]
+    [InlineData(EnBoundaryKind.Wall, false, true)]
+    [InlineData(EnBoundaryKind.Slab, false, true)]
+    [InlineData(EnBoundaryKind.Railing, false, true)]
+    [InlineData((EnBoundaryKind)99, false, false)]
+    [InlineData((EnBoundaryKind)99, true, false)]
+    public void IsValidBoundaryKind_NoneExactlyOnEntryZero(EnBoundaryKind kind, bool isEntryZero, bool expected)
+    {
+      // Act/Assert: None only on entry 0, and only defined kinds.
+      Assert.Equal(expected, MapRules.IsValidBoundaryKind(kind, isEntryZero));
+    }
+
+    [Theory]
+    [InlineData(EnBoundaryFlags.None, true, true)]
+    [InlineData(EnBoundaryFlags.BlocksMovement, true, false)]
+    [InlineData(EnBoundaryFlags.None, false, true)]
+    [InlineData(EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable, false, true)]
+    [InlineData((EnBoundaryFlags)8, false, false)]
+    [InlineData((EnBoundaryFlags)(1 | 128), false, false)]
+    public void IsValidBoundaryFlags_DefinedBitsAndNoneOnEntryZero(EnBoundaryFlags flags, bool isEntryZero, bool expected)
+    {
+      // Act/Assert: Only defined bits; entry 0 has no flags.
+      Assert.Equal(expected, MapRules.IsValidBoundaryFlags(flags, isEntryZero));
+    }
+
+    [Theory]
+    [InlineData(0f, true, true)]
+    [InlineData(0.5f, true, false)]
+    [InlineData(0.5f, false, true)]
+    [InlineData(0.001f, false, true)]
+    [InlineData(0.999f, false, true)]
+    [InlineData(0f, false, false)]
+    [InlineData(1f, false, false)]
+    [InlineData(-0.5f, false, false)]
+    [InlineData(float.NaN, false, false)]
+    [InlineData(float.PositiveInfinity, false, false)]
+    [InlineData(float.NegativeInfinity, false, false)]
+    public void IsValidBoundaryThickness_ZeroOnEntryZeroElseOpenUnitRange(float thickness, bool isEntryZero, bool expected)
+    {
+      // Act/Assert: Entry 0 has thickness 0; others are finite with 0 < thickness < 1.
+      Assert.Equal(expected, MapRules.IsValidBoundaryThickness(thickness, isEntryZero));
+    }
+  }
+
+  /// <summary>Unit rotations.</summary>
+  public sealed class RotationTests
+  {
+    [Fact]
+    public void IsUnitRotation_IdentityAndNormalized_AreValid()
+    {
+      // Arrange: Identity and a normalized arbitrary rotation.
+      var turned = Quaternion.CreateFromYawPitchRoll(0.3f, 1.1f, -2f);
+
+      // Act/Assert: Both are unit quaternions.
+      Assert.True(MapRules.IsUnitRotation(Quaternion.Identity));
+      Assert.True(MapRules.IsUnitRotation(turned));
+    }
+
+    [Fact]
+    public void IsUnitRotation_LengthWithinEpsilon_IsValid()
+    {
+      // Arrange: Lengths just inside the tolerance on both sides.
+      var epsilon = MapTolerances.RotationEpsilon;
+
+      // Act/Assert: Within the epsilon still counts as unit.
+      Assert.True(MapRules.IsUnitRotation(new Quaternion(0f, 0f, 0f, 1f + epsilon * 0.5f)));
+      Assert.True(MapRules.IsUnitRotation(new Quaternion(0f, 0f, 0f, 1f - epsilon * 0.5f)));
+    }
+
+    [Fact]
+    public void IsUnitRotation_LengthBeyondEpsilon_IsInvalid()
+    {
+      // Arrange: Lengths just outside the tolerance, a scaled quaternion and the zero quaternion.
+      var epsilon = MapTolerances.RotationEpsilon;
+
+      // Act/Assert: None is a unit quaternion.
+      Assert.False(MapRules.IsUnitRotation(new Quaternion(0f, 0f, 0f, 1f + epsilon * 2f)));
+      Assert.False(MapRules.IsUnitRotation(new Quaternion(0f, 0f, 0f, 1f - epsilon * 2f)));
+      Assert.False(MapRules.IsUnitRotation(Quaternion.Identity * 2f));
+      Assert.False(MapRules.IsUnitRotation(default));
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    public void IsUnitRotation_NonFinite_IsInvalid(float value)
+    {
+      // Act/Assert: A non-finite component is never a unit rotation.
+      Assert.False(MapRules.IsUnitRotation(new Quaternion(value, 0f, 0f, 1f)));
+    }
+  }
+
+  /// <summary>Feature directions.</summary>
+  public sealed class FeatureDirectionTests
+  {
+    [Theory]
+    [InlineData(EnFeatureKind.Stairs, EnDir.N, true)]
+    [InlineData(EnFeatureKind.Ramp, EnDir.W, true)]
+    [InlineData(EnFeatureKind.Stairs, null, false)]
+    [InlineData(EnFeatureKind.Ramp, EnDir.NE, false)]
+    [InlineData(EnFeatureKind.Ladder, null, true)]
+    [InlineData(EnFeatureKind.Rope, null, true)]
+    [InlineData(EnFeatureKind.Ladder, EnDir.N, false)]
+    [InlineData(EnFeatureKind.Rope, EnDir.SW, false)]
+    public void IsValidFeatureDirection_CardinalExactlyWhenKindNeedsOne(EnFeatureKind kind, EnDir? direction, bool expected)
+    {
+      // Act/Assert: Stairs and ramps need a cardinal direction; ladders and ropes take none.
+      Assert.Equal(expected, MapRules.IsValidFeatureDirection(kind, direction));
+    }
+  }
+
+  /// <summary>Entity POI links.</summary>
+  public sealed class PoiLinkTests
+  {
+    [Theory]
+    [InlineData(EnEntityKind.Poi, true)]
+    [InlineData(EnEntityKind.Marker, false)]
+    [InlineData(EnEntityKind.Prop, false)]
+    [InlineData(EnEntityKind.Spawn, false)]
+    public void IsValidPoiLink_WithId_ValidOnlyForPoi(EnEntityKind kind, bool expected)
+    {
+      // Act/Assert: A non-empty id belongs on POI entities only.
+      Assert.Equal(expected, MapRules.IsValidPoiLink(kind, new Guid("0b6f2c1e-4d5a-4f7b-9c3e-2a1d8e6f5b40")));
+    }
+
+    [Theory]
+    [InlineData(EnEntityKind.Poi, false)]
+    [InlineData(EnEntityKind.Marker, true)]
+    [InlineData(EnEntityKind.Spawn, true)]
+    public void IsValidPoiLink_WithoutId_ValidOnlyForNonPoi(EnEntityKind kind, bool expected)
+    {
+      // Act/Assert: A POI entity needs an id; others have none.
+      Assert.Equal(expected, MapRules.IsValidPoiLink(kind, null));
+    }
+
+    [Theory]
+    [InlineData(EnEntityKind.Poi)]
+    [InlineData(EnEntityKind.Marker)]
+    public void IsValidPoiLink_EmptyId_IsInvalid(EnEntityKind kind)
+    {
+      // Act/Assert: Guid.Empty is never a valid link.
+      Assert.False(MapRules.IsValidPoiLink(kind, Guid.Empty));
+    }
+  }
+}

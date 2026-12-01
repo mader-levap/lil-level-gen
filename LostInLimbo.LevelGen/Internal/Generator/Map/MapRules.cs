@@ -216,4 +216,61 @@ internal static class MapRules
   /// <summary>Whether a coordinate lies in <c>[cell, cell + 1]</c> within <see cref="MapTolerances.PositionEpsilon"/>.</summary>
   private static bool IsInRange(float value, int cell) =>
     value >= cell - MapTolerances.PositionEpsilon && value <= cell + 1 + MapTolerances.PositionEpsilon;
+
+  #region Object values
+
+  /// <summary>
+  /// Whether a boundary type's kind is valid: defined, and <see cref="EnBoundaryKind.None"/> exactly for entry 0
+  /// of the table (the reserved "no boundary" entry).
+  /// </summary>
+  /// <param name="kind">The kind.</param>
+  /// <param name="isEntryZero">Whether the boundary type is entry 0.</param>
+  /// <returns><see langword="true"/> when the kind is valid.</returns>
+  public static bool IsValidBoundaryKind(EnBoundaryKind kind, bool isEntryZero) =>
+    EnumBytes<EnBoundaryKind>.IsDefined((byte)kind) && (kind == EnBoundaryKind.None) == isEntryZero;
+
+  /// <summary>Whether a boundary type's flags are valid: only defined bits, and none at all on entry 0.</summary>
+  /// <param name="flags">The flags.</param>
+  /// <param name="isEntryZero">Whether the boundary type is entry 0.</param>
+  /// <returns><see langword="true"/> when the flags are valid.</returns>
+  public static bool IsValidBoundaryFlags(EnBoundaryFlags flags, bool isEntryZero) =>
+    EnumBytes<EnBoundaryFlags>.HasOnlyDefinedBits((byte)flags) && (!isEntryZero || flags == EnBoundaryFlags.None);
+
+  /// <summary>
+  /// Whether a boundary type's thickness is valid: exactly 0 on entry 0, otherwise finite with
+  /// 0 &lt; thickness &lt; 1 (metres).
+  /// </summary>
+  /// <param name="thickness">Thickness in metres.</param>
+  /// <param name="isEntryZero">Whether the boundary type is entry 0.</param>
+  /// <returns><see langword="true"/> when the thickness is valid.</returns>
+  public static bool IsValidBoundaryThickness(float thickness, bool isEntryZero) =>
+    isEntryZero ? thickness == 0f : float.IsFinite(thickness) && thickness > 0f && thickness < 1f;
+
+  /// <summary>Whether a rotation is finite and of unit length within <see cref="MapTolerances.RotationEpsilon"/>.</summary>
+  /// <param name="rotation">The rotation.</param>
+  /// <returns><see langword="true"/> for a finite unit quaternion.</returns>
+  public static bool IsUnitRotation(Quaternion rotation)
+  {
+    var length = rotation.Length();
+    return float.IsFinite(length) && Math.Abs(length - 1f) <= MapTolerances.RotationEpsilon;
+  }
+
+  /// <summary>
+  /// Whether a feature's direction suits its kind: kinds that need one (stairs, ramps) have a cardinal
+  /// direction, other kinds have none.
+  /// </summary>
+  /// <param name="kind">The feature kind; defined.</param>
+  /// <param name="direction">The direction; defined when set (the caller checks).</param>
+  /// <returns><see langword="true"/> when the direction suits the kind.</returns>
+  public static bool IsValidFeatureDirection(EnFeatureKind kind, EnDir? direction) =>
+    kind.NeedsDirection() == direction.HasValue && (direction is not { } set || set.IsCardinal());
+
+  /// <summary>Whether an entity's POI link suits its kind: a non-empty POI id is set exactly on POI entities.</summary>
+  /// <param name="kind">The entity kind.</param>
+  /// <param name="poiId">The POI id, if any.</param>
+  /// <returns><see langword="true"/> when the link suits the kind.</returns>
+  public static bool IsValidPoiLink(EnEntityKind kind, Guid? poiId) =>
+    (kind == EnEntityKind.Poi) == poiId.HasValue && poiId != Guid.Empty;
+
+  #endregion
 }

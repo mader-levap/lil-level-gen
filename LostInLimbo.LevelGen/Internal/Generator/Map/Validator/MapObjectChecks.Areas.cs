@@ -261,7 +261,7 @@ internal static partial class MapObjectChecks
       if (entity.Key == 0)
         issues.Error(EnIssueCode.MapEntityKeyMissing, $"{name} has no key.", subject);
 
-      if (kindDefined && ((entity.Kind == EnEntityKind.Poi) != entity.PoiId.HasValue || entity.PoiId == Guid.Empty))
+      if (kindDefined && !MapRules.IsValidPoiLink(entity.Kind, entity.PoiId))
         issues.Error(EnIssueCode.MapEntityPoiMismatch,
           $"{name} is a {entity.Kind} with PoiId {entity.PoiId?.ToString() ?? "null"}; a non-empty PoiId is set exactly on POI entities.", subject);
       if (entity.PoiId is { } poiId && poiId != Guid.Empty)

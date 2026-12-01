@@ -152,14 +152,13 @@ public sealed partial class LevelMapEditor
     CheckDefined(spec.Kind, "Entity kind", param);
     CheckDefined(spec.Mount, "Mount", param);
     if (string.IsNullOrEmpty(spec.Key)) throw new ArgumentException("The entity key must not be null or empty.", param);
-    if ((spec.Kind == EnEntityKind.Poi) != spec.PoiId.HasValue)
-      throw new ArgumentException("PoiId must be set exactly when the kind is Poi.", param);
-    if (spec.PoiId == Guid.Empty) throw new ArgumentException("PoiId must not be empty.", param);
+    if (!MapRules.IsValidPoiLink(spec.Kind, spec.PoiId))
+      throw new ArgumentException("A non-empty PoiId must be set exactly when the kind is Poi.", param);
     if (!CoordinateLimits.IsCellInLimits(spec.Anchor))
       throw new ArgumentException($"Anchor {spec.Anchor} is outside the coordinate limits.", param);
     if (!CoordinateLimits.IsPositionInLimits(spec.Position))
       throw new ArgumentException($"Position {spec.Position} is not finite or outside the coordinate limits.", param);
-    if (!IsUnitRotation(spec.Rotation))
+    if (!MapRules.IsUnitRotation(spec.Rotation))
       throw new ArgumentException($"Rotation {spec.Rotation} is not a finite unit quaternion.", param);
     if (!MapRules.IsInAnchorBox(spec.Position, spec.Anchor))
       throw new ArgumentException($"Position {spec.Position} lies outside anchor cell {spec.Anchor}.", param);
@@ -178,13 +177,6 @@ public sealed partial class LevelMapEditor
       throw new InvalidOperationException($"Mount {spec.Mount} of cell {spec.Anchor} has no support.");
     if (spec.PoiId is { } poiId && _poiIds.Contains(poiId))
       throw new InvalidOperationException($"POI {poiId} is already realized by another live entity.");
-  }
-
-  /// <summary>Whether a quaternion is finite and of unit length within <see cref="MapTolerances.RotationEpsilon"/>.</summary>
-  private static bool IsUnitRotation(Quaternion rotation)
-  {
-    var length = rotation.Length();
-    return !float.IsNaN(length) && !float.IsInfinity(length) && Math.Abs(length - 1f) <= MapTolerances.RotationEpsilon;
   }
 
   #endregion

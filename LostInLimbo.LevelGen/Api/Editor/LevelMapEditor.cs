@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Serialization;
@@ -144,11 +145,11 @@ public sealed partial class LevelMapEditor
   {
     if (spec is null) throw new ArgumentNullException(nameof(spec));
     CheckKey(spec.Key, nameof(spec));
-    if (spec.Kind == EnBoundaryKind.None || !EnumBytes<EnBoundaryKind>.IsDefined((byte)spec.Kind))
+    if (!MapRules.IsValidBoundaryKind(spec.Kind, isEntryZero: false))
       throw new ArgumentException($"Boundary kind {spec.Kind} is not allowed; None is reserved for entry 0.", nameof(spec));
-    if (!EnumBytes<EnBoundaryFlags>.HasOnlyDefinedBits((byte)spec.Flags))
+    if (!MapRules.IsValidBoundaryFlags(spec.Flags, isEntryZero: false))
       throw new ArgumentException($"Boundary flags {spec.Flags} use undefined bits.", nameof(spec));
-    if (!float.IsFinite(spec.Thickness) || spec.Thickness <= 0f || spec.Thickness >= 1f)
+    if (!MapRules.IsValidBoundaryThickness(spec.Thickness, isEntryZero: false))
       throw new ArgumentException($"Boundary thickness {spec.Thickness} must be finite, greater than 0 and less than 1 m.", nameof(spec));
 
     if (TryGetStringId(spec.Key, out var key) && _boundaryTypesByKey.TryGetValue(key, out var existing))

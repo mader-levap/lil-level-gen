@@ -190,7 +190,7 @@ internal static partial class MapObjectChecks
       if (directionDefined)
       {
         var needs = feature.Kind.NeedsDirection();
-        if (needs != feature.Direction.HasValue || feature.Direction is { } set && !set.IsCardinal())
+        if (!MapRules.IsValidFeatureDirection(feature.Kind, feature.Direction))
           issues.Error(EnIssueCode.MapFeatureDirectionInvalid,
             $"{name} ({feature.Kind}) has Direction {feature.Direction?.ToString() ?? "null"}; {(needs ? "stairs and ramps need a cardinal direction" : "only stairs and ramps take a direction")}.", subject);
       }
