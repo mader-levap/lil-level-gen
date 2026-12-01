@@ -6,7 +6,7 @@ Design background and decisions: `MAP-NOTES.md` (referenced below as D1..D9).
 
 ## Status
 
-- Phase 4 done.
+- Phase 5 done.
 
 ## Goals
 
@@ -46,7 +46,7 @@ Design background and decisions: `MAP-NOTES.md` (referenced below as D1..D9).
 
 - **Units:** cells are 1 m. World-space values (`Vector3`) are in metres.
 - **Axes:** Z up, X right, Y far (same as `LilPoint` / `EnDimension`).
-- **Compass (`EnDir`):** N = +Y, E = +X, S = −Y, W = −X; diagonals combine them (NE = +X +Y, SE = +X −Y, SW = −X −Y, NW = −X +Y). Seen from above (looking down −Z), N is up and E is right.
+- **Compass (`EnDir`):** N = +Y, E = +X, S = −Y, W = −X; diagonals combine them (NE = +X +Y, SE = +X −Y, SW = −X −Y, NW = −X +Y). Seen from above (looking down −Z), N is up and E is right. Planar on purpose (its only use is the ascent direction of stairs and ramps): vertical directions use `EnDimension`, `EnMount` or `EnFaceSide`; a 3D step, if ever needed, gets its own enum (e.g. `EnAxisDir`) instead of Up/Down members here.
 - **Cell coordinates:** cell `(x, y, z)` covers `[x, x+1) × [y, y+1) × [z, z+1)` metres in the frame of its space. Coordinates may be negative.
 - **Boxes:** `LilBox` = `Min` (inclusive) + `Size` (cells, all > 0). `Max` = `Min + Size` (exclusive).
 - **Face ownership:** a cell owns its -X, -Y, -Z faces. Face `(cell, axis)` is the boundary between `cell` and `cell - 1` along `axis`. The floor slab of a cell is its `(cell, Z)` face; its ceiling is the `(cell + Z, Z)` face.
@@ -56,6 +56,56 @@ Design background and decisions: `MAP-NOTES.md` (referenced below as D1..D9).
 - **Rotations:** `System.Numerics.Quaternion` everywhere (engine-neutral, no gimbal lock). A rotation is valid when its length is 1 within `RotationEpsilon` = 1e-4 (`| |q| − 1 | ≤ RotationEpsilon`; generous next to float normalization error, ~1e-7).
 - **Enums:** every enum stored in map data (grid structs, map objects, tables) is declared `: byte`. It keeps grid structs small; the binary format already writes enums as one byte, so it doesn't change. Enums outside map data (e.g. `EnIssueCode` in results) may be wider. Zero means "nothing" where the enum has such a member (`EnCellFill.Empty`, `EnBoundaryKind.None`, `EnMount.None`); otherwise 0 is its first listed member (`EnOpeningKind.Doorway`, `EnAreaState.Planned`).
 - **Collections:** lists ordered by id; nothing depends on dictionary or hash-set order.
+
+## Glossary
+
+Terms used with a fixed meaning in this document. Details live in the linked sections.
+
+**Grid and geometry**
+
+- **Space:** one self-contained coordinate frame with its own grids (`LilSpace`). Normal maps have one; portals join several.
+- **Cell:** one 1 m cube of a space's grid (`LilCell`): `Empty` (air), `Solid` (mass such as rock or brick fill) or `Feature` (part of a feature's box).
+- **Non-solid:** a cell that is `Empty` or `Feature`.
+- **Face:** the thin boundary between two neighbouring cells (`LilFace`), owned by the cell on its plus side. Holds a boundary type, a finish per side and an optional opening.
+- **Side A / side B:** the two sides of a face; A faces minus (towards `cell - 1`), B faces plus (towards the owning cell).
+- **Boundary:** what stands on a face: wall, slab or railing (`LilBoundaryType`); boundary 0 = nothing. What it blocks comes from its flags, never from its kind.
+- **Finish:** the look of one surface (plaster, tile, brick; `LilFinish`), on a face side or as a solid cell's `Material`.
+- **Visible / hidden side:** a face side is visible when it faces a non-solid cell and the face carries a boundary; otherwise it is hidden and its finish is 0 (cladding excepted).
+- **Theme default:** finish 0 on a visible surface; realization uses the theme's default finish for that boundary type or mass.
+- **Cladding:** a non-zero finish on the open side of a face with no boundary next to a solid cell; it overrides the solid's `Material` there (tiles on a brick mass).
+- **Canonical cell:** a cell that uses only the field of its own fill (`Material` only when `Solid`, `Feature` only when `Feature`), so equal content is equal bits.
+- **Carve:** turn `Solid` cells into `Empty` (`SetCell` or a box fill), digging space out of a mass. Needed before `AddFeature` and before passing through a solid. Applies to cells only.
+- **Cut:** put an opening into a boundary: `AddOpening` stamps the opening's id into every face of its rect. The boundary type and finishes stay; a face is *already cut* when it carries an opening. Applies to faces only (openings are cut, never carved).
+- **Stamp:** write an object's id into the grid: an opening into its faces, a feature into its cells.
+- **Niche:** one carved cell behind a door or window "to nowhere", so the opening sits between two non-solid cells and the far face shows the mass.
+- **Mount:** which face of a cell something hangs on or stands on (`EnMount`: floor, ceiling or one of four walls; `None` = free-standing).
+- **Anchor:** the cell an entity belongs to; its area is the anchor cell's owner.
+
+**Map objects**
+
+- **Map object:** a record with an `int` id in one of the map's object lists (spaces, areas, openings, features, passages, portals, entities).
+- **Table entry:** a record in a lookup table (`BoundaryTypes`, `Finishes`, `Strings`); its id is its index.
+- **Entry 0:** the fixed "none" entry of each table (no boundary, theme default finish, `""`), present in every map.
+- **Key:** the string id identifying a table entry; unique within its table and non-zero except for entry 0. Theme data maps keys to assets.
+- **Tombstone / removed / live:** a removed object stays in its list with `Removed = true` (a tombstone), so ids are never reused; live objects are the others (`MapObjects.Live`).
+- **Opening:** a hole cut into a boundary (doorway, window, hatch...); what passes through is fixed per kind.
+- **Feature:** geometry spanning a box of cells that plain cells can't express (stairs, ramp, ladder, rope).
+- **Portal:** a pair of face rects, possibly in different spaces, joined so that crossing one end comes out at the other.
+- **Passage:** the map's record of a way between two areas (usually a graph edge); realized by openings, features or portals according to its kind.
+- **Entity:** anything placed freely rather than snapped to the grid (furniture, props, spawns, markers, POIs).
+- **Piece:** one mesh the consumer places (asset key and transform), generated from the geometry; output only.
+
+**Area tree and building**
+
+- **Area:** one node of the builder hierarchy (building, storey, flat, room; `LilMapArea`).
+- **Leaf:** a live area with no live (not removed) children; only leaves own cells.
+- **Owner:** the leaf area a cell belongs to (owner grid); 0 = unowned. An area's shape is the set of cells owned by its leaves.
+- **Reserved:** an area role for deliberately empty, never playable space (e.g. a window niche).
+- **Planned / Expanded / Finalized:** how far an area's builder got (`EnAreaState`).
+- **Contract:** what a parent hands to a child before it is built: the graph nodes in a planned area's `GraphNodeIds`, or a passage's `Secret` and direction.
+- **Default fill:** the rule that gives child areas their cells from the parent's; overlapping siblings are resolved by `Priority`, ties by lower id.
+- **Realize / realization:** turning a plan into concrete things: a passage is realized by its openings, features or portals; a graph node by an area; the geometry by pieces (UNDERTAKING_06).
+- **Raw writes:** the internal `LilSpace` writes (`WriteCell`, `FillCells`...) that check only coordinate limits; the editor builds its rules on top of them.
 
 ## Proposed data structures
 
@@ -362,6 +412,7 @@ LilOpening
 - `Secret` is the opening's own copy of secrecy, for the same reasons as `Locks`: the game reads from the door itself that it is concealed, and map-only secrets (a hidden closet from degeneration, not in the graph) are possible. An opening of a secret passage must be secret. How it is disguised (bookcase, painting, fake wall panel) is decided by realization later; a bool is enough until themes need a concealment kind.
 
 - Every face of `Rect` has `Opening == Id`. The face keeps its boundary type, so the mesh layer knows it is a doorway in a wall or a hatch in a slab.
+- **No minimum size:** any rect of at least one face is valid for every kind. A 1×1 doorway or arch is allowed on purpose (an unnaturally small door is a mild degeneration effect); sensible sizes are the builders' and themes' choice.
 - Openings cut only boundaries that block movement (`BlocksMovement`): a gate in a railing or a glass door in a glass wall is fine, an opening in a curtain means nothing. An opening is a see-through hole; closeable occlusion comes with door leaves (a non-goal here).
 - **What each kind lets through** is fixed per kind:
 
@@ -407,7 +458,7 @@ LilFeature
 
 ### Area tree
 
-- `LilMapArea`: one sXarea (building, storey, flat, room...) in the builder hierarchy (D4). Carries theme, tags and graph links, and records which builder handles it and how far it got.
+- `LilMapArea`: one area (building, storey, flat, room...) in the builder hierarchy (D4). Carries theme, tags and graph links, and records which builder handles it and how far it got.
 
 ```
 LilMapArea
@@ -877,3 +928,6 @@ None at the moment.
 - 2026-11-30: Phase 5 split into 5a–5d and done: map records as mutable `sealed record`s (`IMapObject`, `MapObjects.Live`, entry 0 of each table in a new map); enums without a "nothing" member start at their first member; `LilIssueSubject` with `SpaceId`/`Box`/`Rect` and shape check; `LevelMapQueries` with `LilFaceSideRef`, `LilPortalEndRef`, `LilThemePath`, `LilOpeningPasses`; `WorldCopy` deep-copies the map (`LilSpace.DeepCopy`); `DeepAssert` grid special case; `MapFixture` with its guard test.
 - 2026-11-30: `LevelMapQueries.OpeningPasses(kind)` moved to the extension method `EnOpeningKind.GetPasses()` (class `OpeningKinds`): C# enums cannot carry fields, and an extension reads like one while the enum stays a byte.
 - 2026-11-30: Per-kind rules as extension methods beside their enums: `OpeningKinds.FitsAxis`, `BoundaryKinds.FitsAxis`, `FeatureKinds.NeedsDirection`/`AllowsMount`, `PassageKinds.AllowsDirection`, `Directions.IsCardinal`/`GetOffset`, `Mounts.IsWall`; `FaceAddressing.GetU`/`GetV`/`Opposite` callable as extensions. The realization table stays in the validator.
+- 2026-12-01: `EnDir` stays planar (no Up/Down): vertical directions use `EnDimension`, `EnMount` or `EnFaceSide`.
+- 2026-12-01: Glossary added (grid and geometry, map objects, area tree); carve (cells, solid to air) vs cut (openings into faces) defined.
+- 2026-12-01: Openings have no minimum size per kind (a 1×1 doorway is valid, e.g. as degeneration).

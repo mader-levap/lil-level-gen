@@ -5,7 +5,8 @@ namespace LostInLimbo.LevelGen.Data.Utils.Geometry;
 /// </summary>
 /// <remarks>
 /// Compass mapping to world axes (Z is up): N = +Y, E = +X, S = −Y, W = −X; diagonals combine
-/// them. Seen from above (looking down −Z), N is up and E is right.
+/// them. Seen from above (looking down −Z), N is up and E is right. Planar on purpose: vertical
+/// directions use <see cref="EnDimension"/>, <see cref="EnMount"/> or <see cref="EnFaceSide"/>.
 /// </remarks>
 public enum EnDir : byte
 {

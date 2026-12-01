@@ -1,6 +1,4 @@
 # Current
-- Question about finish. What about meshes with multiple materials that we would want to set.
-- Should EnDir have also Z axis?
 
 # Later
 
