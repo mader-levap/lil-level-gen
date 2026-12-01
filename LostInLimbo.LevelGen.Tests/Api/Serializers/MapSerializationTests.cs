@@ -1,5 +1,5 @@
+using LostInLimbo.LevelGen.Api.Map;
 using System.Buffers.Binary;
-using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;

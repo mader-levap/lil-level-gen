@@ -1,4 +1,4 @@
-using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Api.Graph;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Builder;

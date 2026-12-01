@@ -1,8 +1,8 @@
-using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
-namespace LostInLimbo.LevelGen.Tests.Api;
+namespace LostInLimbo.LevelGen.Tests.Api.Map;
 
 /// <summary>
 /// Tests <see cref="LevelMapQueries"/> on hand-built maps: string ids, the portal index, theme

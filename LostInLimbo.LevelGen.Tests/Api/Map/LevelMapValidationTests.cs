@@ -1,10 +1,10 @@
-using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
 
-namespace LostInLimbo.LevelGen.Tests.Api;
+namespace LostInLimbo.LevelGen.Tests.Api.Map;
 
 /// <summary>
 /// Tests <see cref="LevelMapValidation"/>: argument validation, cancellation, and that the options'

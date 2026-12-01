@@ -4,7 +4,7 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Validator;
 
-namespace LostInLimbo.LevelGen.Api;
+namespace LostInLimbo.LevelGen.Api.Graph;
 
 /// <summary>
 /// Public entry point for verifying that a generated world's level graph is beatable:

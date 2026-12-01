@@ -4,7 +4,7 @@ using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
-namespace LostInLimbo.LevelGen.Api;
+namespace LostInLimbo.LevelGen.Api.Map;
 
 /// <summary>
 /// Read-only helpers over a <see cref="LilMap"/>, for consumers that only read. Pure functions:

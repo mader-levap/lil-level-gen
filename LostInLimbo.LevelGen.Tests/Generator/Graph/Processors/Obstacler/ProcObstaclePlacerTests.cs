@@ -1,4 +1,4 @@
-using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Api.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Meta;
@@ -430,7 +430,7 @@ public sealed class ProcObstaclePlacerTests
     /// <summary>Tells whether a node is reachable from the start without any solution.</summary>
     private static bool IsReachableWithoutSolutions(LilGraph graph, int node)
     {
-      var reachable = LostInLimbo.LevelGen.Api.LevelGraphReach.GetReachableNodes(graph, GraphTestCreate.Id(StartPoiId), []);
+      var reachable = LevelGraphReach.GetReachableNodes(graph, GraphTestCreate.Id(StartPoiId), []);
       return reachable.Contains(GraphTestCreate.Id(node));
     }
 

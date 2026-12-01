@@ -2,7 +2,7 @@ namespace LostInLimbo.LevelGen.Data.Config.Graph.Validator;
 
 /// <summary>
 /// Options controlling graph validation: the validation step at the end of graph generation and
-/// <see cref="Api.LevelGraphValidation"/>.
+/// <see cref="Api.Graph.LevelGraphValidation"/>.
 /// </summary>
 public sealed record CnfValidGraphOpt
 {
@@ -20,7 +20,7 @@ public sealed record CnfValidGraphOpt
 
   /// <summary>
   /// If true, the generator validates the graph when graph generation is finished. Only the
-  /// generator reads this switch; <see cref="Api.LevelGraphValidation.Validate"/> always validates.
+  /// generator reads this switch; <see cref="Api.Graph.LevelGraphValidation.Validate"/> always validates.
   /// </summary>
   public bool Enabled { get; init; } = false;
 

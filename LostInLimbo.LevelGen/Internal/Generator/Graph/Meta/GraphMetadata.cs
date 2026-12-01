@@ -31,7 +31,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Meta;
 /// </para>
 /// <para>
 /// All floods run through <see cref="GraphFlood"/>, shared with the public
-/// <see cref="Api.LevelGraphReach"/> query. Passage rules mirror the validator: one-way passages
+/// <see cref="Api.Graph.LevelGraphReach"/> query. Passage rules mirror the validator: one-way passages
 /// lead From -> To only, bidirectional ones both ways, conditions apply in every direction and
 /// secret passages count as ordinary passages. The pass never verifies the graph - it runs
 /// before validation, so a null or empty graph is a no-op and self-loops or dangling edge

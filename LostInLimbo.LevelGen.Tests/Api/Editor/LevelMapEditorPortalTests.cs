@@ -1,5 +1,5 @@
+using LostInLimbo.LevelGen.Api.Map;
 using System.Numerics;
-using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result;

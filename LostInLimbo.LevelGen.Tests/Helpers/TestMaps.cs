@@ -12,7 +12,7 @@ namespace LostInLimbo.LevelGen.Tests.Helpers;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Every map here must be valid</b>: <see cref="Api.LevelMapValidation.Validate"/> succeeds, with exactly
+/// <b>Every map here must be valid</b>: <see cref="LostInLimbo.LevelGen.Api.Map.LevelMapValidation.Validate"/> succeeds, with exactly
 /// the warnings listed in <see cref="All"/>. <c>TestMapsTests</c> enforces it. When new validation rejects one
 /// of these maps, fix the map (and the tests that rely on its layout); never weaken the check or drop the map.
 /// List a warning only with the reason it is expected.

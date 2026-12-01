@@ -5,7 +5,7 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
-namespace LostInLimbo.LevelGen.Api;
+namespace LostInLimbo.LevelGen.Api.Map;
 
 /// <summary>
 /// Public entry point for verifying that a world's map is structurally consistent. Intended for

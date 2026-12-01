@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Meta;
 
-namespace LostInLimbo.LevelGen.Api;
+namespace LostInLimbo.LevelGen.Api.Graph;
 
 /// <summary>
 /// Public entry point for runtime reachability queries on a level graph: which places the

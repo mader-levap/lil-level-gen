@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Api.Map;
 using System;
 using System.Collections.Generic;
 using LostInLimbo.LevelGen.Data.Edit.Map;

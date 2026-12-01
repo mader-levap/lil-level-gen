@@ -46,7 +46,7 @@ public sealed record LilGraph
   /// All edges (passages) of this level graph. May be empty before graph generation runs.
   /// Every <see cref="LilEdge.From"/> and <see cref="LilEdge.To"/> must reference an
   /// existing node in <see cref="Nodes"/> (enforced by
-  /// <see cref="Api.LevelGraphValidation"/>).
+  /// <see cref="Api.Graph.LevelGraphValidation"/>).
   /// </summary>
   public List<LilEdge> Edges { get; set; } = new();
 }

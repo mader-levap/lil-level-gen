@@ -35,7 +35,7 @@ public sealed record LilMapArea : IMapObject
   /// <summary>Tight box of cells owned by it and its same-space descendants; <see langword="null"/> when none.</summary>
   public LilBox? Bounds { get; set; }
 
-  /// <summary>Theme (string id); 0 = inherit. Read effective values through <see cref="Api.LevelMapQueries.ResolveTheme"/>.</summary>
+  /// <summary>Theme (string id); 0 = inherit. Read effective values through <see cref="Api.Map.LevelMapQueries.ResolveTheme"/>.</summary>
   public int Theme { get; set; }
 
   /// <summary>Subtheme (string id); 0 = inherit.</summary>

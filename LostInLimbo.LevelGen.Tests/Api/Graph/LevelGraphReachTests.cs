@@ -1,4 +1,4 @@
-using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Api.Graph;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -7,7 +7,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Prepass;
 using LostInLimbo.LevelGen.Internal.Prop;
 using static LostInLimbo.LevelGen.Tests.Generator.Graph.GraphTestCreate;
 
-namespace LostInLimbo.LevelGen.Tests.Api;
+namespace LostInLimbo.LevelGen.Tests.Api.Graph;
 
 /// <summary>
 /// Tests <see cref="LevelGraphReach.GetReachableNodes"/>: which nodes the player can walk to

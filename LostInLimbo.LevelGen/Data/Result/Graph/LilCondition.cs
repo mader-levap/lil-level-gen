@@ -19,7 +19,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Graph;
 /// Example: door requiring both red and blue keys produces two <see cref="LilCondition"/>
 /// entries on the same edge, each pointing to the respective key POI.
 /// </para>
-/// Invariants (enforced by <see cref="LostInLimbo.LevelGen.Api.LevelGraphValidation"/>):
+/// Invariants (enforced by <see cref="LostInLimbo.LevelGen.Api.Graph.LevelGraphValidation"/>):
 /// for <see cref="EnConditionType.ReqSolution"/>,
 /// <see cref="RequiresPoi"/> must not be <see cref="Guid.Empty"/> and
 /// must reference an existing POI whose type is

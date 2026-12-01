@@ -14,7 +14,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Graph;
 /// </para>
 /// <para>
 /// Scalar properties are init-only. Invariant (enforced by
-/// <see cref="LostInLimbo.LevelGen.Api.LevelGraphValidation"/>): <see cref="Id"/> must not be
+/// <see cref="LostInLimbo.LevelGen.Api.Graph.LevelGraphValidation"/>): <see cref="Id"/> must not be
 /// <see cref="Guid.Empty"/>; it is assigned by the generator.
 /// </para>
 /// <para>

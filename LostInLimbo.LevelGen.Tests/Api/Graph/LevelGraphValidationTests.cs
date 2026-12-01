@@ -1,5 +1,5 @@
+using LostInLimbo.LevelGen.Api.Graph;
 using LostInLimbo.LevelGen.Data.Status;
-using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
@@ -10,7 +10,7 @@ using LostInLimbo.LevelGen.Tests.Generator.Graph;
 using static LostInLimbo.LevelGen.Tests.Generator.Graph.GraphTestCreate;
 using LostInLimbo.LevelGen.Tests.Data.Status;
 
-namespace LostInLimbo.LevelGen.Tests.Api;
+namespace LostInLimbo.LevelGen.Tests.Api.Graph;
 
 /// <summary>
 /// Tests <see cref="LevelGraphValidation"/>: argument validation, delegation to the internal
