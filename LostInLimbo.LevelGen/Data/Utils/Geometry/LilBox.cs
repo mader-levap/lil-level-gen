@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 /// <summary>
@@ -67,6 +69,21 @@ public readonly record struct LilBox(LilPoint Min, LilPoint Size)
     return Min.X < otherMax.X && other.Min.X < max.X
       && Min.Y < otherMax.Y && other.Min.Y < max.Y
       && Min.Z < otherMax.Z && other.Min.Z < max.Z;
+  }
+
+  /// <summary>
+  /// Enumerate the cells of the box in (Z, Y, X) order: X fastest, Z slowest. A box that is not valid
+  /// (some size ≤ 0) has no cells. Lazy.
+  /// </summary>
+  /// <returns>Every cell with <c>Min ≤ cell &lt; Max</c>.</returns>
+  public IEnumerable<LilPoint> Cells()
+  {
+    var min = Min;
+    var max = Max;
+    for (var z = min.Z; z < max.Z; z++)
+      for (var y = min.Y; y < max.Y; y++)
+        for (var x = min.X; x < max.X; x++)
+          yield return new LilPoint(x, y, z);
   }
 
   /// <summary>Limit check of one axis, in <see langword="long"/> so huge sizes cannot overflow.</summary>

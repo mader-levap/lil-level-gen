@@ -3,7 +3,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 namespace LostInLimbo.LevelGen.Tests.Data.Utils.Geometry;
 
 /// <summary>
-/// Tests <see cref="LilBox"/>: derived values, half-open containment, intersection and checks.
+/// Tests <see cref="LilBox"/>: derived values, half-open containment, intersection, checks and cell enumeration.
 /// </summary>
 public sealed class LilBoxTests
 {
@@ -173,4 +173,60 @@ public sealed class LilBoxTests
   }
 
   #endregion
+
+  /// <summary>Enumeration of a box's cells.</summary>
+  public sealed class CellsTests
+  {
+    [Fact]
+    public void Cells_VisitsZYXOrder()
+    {
+      // Arrange: A 2×2×2 box away from the origin.
+      var box = new LilBox(new LilPoint(1, 2, 3), new LilPoint(2, 2, 2));
+
+      // Act: Enumerate its cells.
+      var cells = box.Cells().ToArray();
+
+      // Assert: X changes fastest, Z slowest.
+      LilPoint[] expected =
+      [
+        new(1, 2, 3), new(2, 2, 3), new(1, 3, 3), new(2, 3, 3),
+        new(1, 2, 4), new(2, 2, 4), new(1, 3, 4), new(2, 3, 4),
+      ];
+      Assert.Equal(expected, cells);
+    }
+
+    [Fact]
+    public void Cells_CountEqualsVolume_AllContained()
+    {
+      // Arrange: A box with unequal sizes, including a negative minimum.
+      var box = new LilBox(new LilPoint(-1, 0, 5), new LilPoint(3, 1, 2));
+
+      // Act: Enumerate its cells.
+      var cells = box.Cells().ToArray();
+
+      // Assert: One distinct cell per unit of volume, all inside the box.
+      Assert.Equal(box.Volume, cells.Length);
+      Assert.Equal(cells.Length, cells.Distinct().Count());
+      Assert.All(cells, cell => Assert.True(box.Contains(cell)));
+    }
+
+    [Fact]
+    public void Cells_SingleCell_IsThatCell()
+    {
+      // Act/Assert: A one-cell box yields only its cell.
+      var cell = new LilPoint(4, -2, 7);
+      Assert.Equal([cell], LilBox.FromCell(cell).Cells());
+    }
+
+    [Theory]
+    [InlineData(0, 1, 1)]
+    [InlineData(1, 0, 1)]
+    [InlineData(1, 1, 0)]
+    [InlineData(2, -1, 2)]
+    public void Cells_InvalidBox_YieldsNothing(int sizeX, int sizeY, int sizeZ)
+    {
+      // Act/Assert: A box with a non-positive size has no cells.
+      Assert.Empty(new LilBox(new LilPoint(0, 0, 0), new LilPoint(sizeX, sizeY, sizeZ)).Cells());
+    }
+  }
 }

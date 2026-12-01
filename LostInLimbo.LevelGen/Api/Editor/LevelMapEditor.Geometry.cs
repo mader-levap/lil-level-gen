@@ -41,10 +41,10 @@ public sealed partial class LevelMapEditor
     var space = GetLiveSpace(spaceId, nameof(spaceId));
     CheckBox(box, nameof(box));
     CheckCellValue(value, nameof(value));
-    ForEachCellIn(box, cell => CheckNotFeature(space.GetCell(cell), cell));
+    foreach (var cell in box.Cells()) CheckNotFeature(space.GetCell(cell), cell);
 
     // Everything is checked; from here on the call only writes.
-    ForEachCellIn(box, cell => WriteCellTracked(space, cell, space.GetCell(cell), value));
+    foreach (var cell in box.Cells()) WriteCellTracked(space, cell, space.GetCell(cell), value);
   }
 
   /// <summary>Write a checked cell and update the space's in-use counts.</summary>

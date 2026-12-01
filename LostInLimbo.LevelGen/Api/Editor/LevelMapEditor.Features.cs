@@ -63,7 +63,7 @@ public sealed partial class LevelMapEditor
       Mount = spec.Mount,
     };
     var cellValue = LilCell.OfFeature(feature.Id);
-    ForEachCellIn(spec.Box, cell => WriteCellTracked(space, cell, LilCell.Empty, cellValue));
+    foreach (var cell in spec.Box.Cells()) WriteCellTracked(space, cell, LilCell.Empty, cellValue);
     foreach (var rect in innerRects) space.FillFaces(rect, default);
     Map.Features.Add(feature);
     passage?.FeatureIds.Add(feature.Id);
@@ -88,12 +88,12 @@ public sealed partial class LevelMapEditor
   /// <summary>Empty cells, no opening inside the box, support of a mounted ladder or rope.</summary>
   private void CheckFeatureState(LilSpace space, LilFeatureSpec spec, List<LilFaceRect> innerRects)
   {
-    ForEachCellIn(spec.Box, cell =>
+    foreach (var cell in spec.Box.Cells())
     {
       var fill = space.GetCell(cell).Fill;
       if (fill != EnCellFill.Empty)
         throw new InvalidOperationException($"Cell {cell} is {fill}; a feature needs empty cells (carve first).");
-    });
+    }
     foreach (var rect in innerRects)
     {
       foreach (var face in rect.Faces())
@@ -104,11 +104,11 @@ public sealed partial class LevelMapEditor
     }
 
     if (spec.Mount == EnMount.None) return;
-    ForEachCellIn(MapRules.MountedLayer(spec.Box, spec.Mount), cell =>
+    foreach (var cell in MapRules.MountedLayer(spec.Box, spec.Mount).Cells())
     {
       if (!MapRules.HasSupport(Map, space, cell, spec.Mount))
         throw new InvalidOperationException($"The {spec.Kind} has no support at mount {spec.Mount} of cell {cell}.");
-    });
+    }
   }
 
   /// <summary>The faces between two cells of a box, one rect per inner plane (none along an axis of size 1).</summary>
@@ -141,11 +141,11 @@ public sealed partial class LevelMapEditor
     var feature = GetLive(Map.Features, id, "Feature", nameof(id));
     var space = Map.Spaces[feature.SpaceId - 1];
     var cellValue = LilCell.OfFeature(id);
-    ForEachCellIn(feature.Box, cell =>
+    foreach (var cell in feature.Box.Cells())
     {
       var current = space.GetCell(cell);
       if (current == cellValue) WriteCellTracked(space, cell, current, LilCell.Empty);
-    });
+    }
     UnlinkFromListingPassage(passage => passage.FeatureIds, id);
     DeletePieces(EnPieceSource.Feature, id);
     feature.Removed = true;

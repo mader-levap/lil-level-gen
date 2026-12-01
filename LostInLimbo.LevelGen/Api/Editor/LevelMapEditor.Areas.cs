@@ -164,11 +164,11 @@ public sealed partial class LevelMapEditor
     foreach (var claim in claims)
     {
       var claimant = Map.Areas[claim.AreaId - 1];
-      ForEachCellIn(claim.Box, cell =>
+      foreach (var cell in claim.Box.Cells())
       {
-        if (targets.TryGetValue(cell, out var best) && best != 0 && !Wins(claimant, Map.Areas[best - 1])) return;
+        if (targets.TryGetValue(cell, out var best) && best != 0 && !Wins(claimant, Map.Areas[best - 1])) continue;
         targets[cell] = claimant.Id;
-      });
+      }
     }
 
     // Everything is decided; write in cell order (bookkeeping is order-independent, but this keeps runs identical).

@@ -39,7 +39,7 @@ public sealed partial class LevelMapEditor
     var space = GetLiveSpace(spaceId, nameof(spaceId));
     CheckBox(box, nameof(box));
     CheckOwner(spaceId, areaId);
-    ForEachCellIn(box, cell => WriteOwnerTracked(space, cell, areaId));
+    foreach (var cell in box.Cells()) WriteOwnerTracked(space, cell, areaId);
   }
 
   /// <summary>Write a checked owner and update the area and space counts.</summary>

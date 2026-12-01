@@ -211,18 +211,13 @@ internal static partial class MapObjectChecks
   private static void CheckFeatureSupport(LilMap map, LilFeature feature, LilIssueSubject subject, IssueCollector issues)
   {
     var space = map.Spaces[feature.SpaceId - 1];
-    var layer = MapRules.MountedLayer(feature.Box, feature.Mount);
-    var max = layer.Max;
-    for (var z = layer.Min.Z; z < max.Z; z++)
-      for (var y = layer.Min.Y; y < max.Y; y++)
-        for (var x = layer.Min.X; x < max.X; x++)
-        {
-          var cell = new LilPoint(x, y, z);
-          if (MapRules.HasSupport(map, space, cell, feature.Mount)) continue;
-          issues.Error(EnIssueCode.MapFeatureMountUnsupported, $"Feature {feature.Id} ({feature.Kind}) has no support at mount {feature.Mount} of cell {Format(cell)}.",
-            subject, LilIssueSubject.Cell(space.Id, cell));
-          return;
-        }
+    foreach (var cell in MapRules.MountedLayer(feature.Box, feature.Mount).Cells())
+    {
+      if (MapRules.HasSupport(map, space, cell, feature.Mount)) continue;
+      issues.Error(EnIssueCode.MapFeatureMountUnsupported, $"Feature {feature.Id} ({feature.Kind}) has no support at mount {feature.Mount} of cell {Format(cell)}.",
+        subject, LilIssueSubject.Cell(space.Id, cell));
+      return;
+    }
   }
 
   #endregion

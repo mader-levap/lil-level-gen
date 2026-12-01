@@ -279,15 +279,11 @@ internal static class MapGeometryChecks
   /// <summary>First cell of the box (Z, Y, X order) that is not a cell of the feature; <see langword="null"/> when all are.</summary>
   private static LilPoint? FirstCellNotOf(ref SpaceAccessor accessor, LilBox box, int featureId)
   {
-    var max = box.Max;
-    for (var z = box.Min.Z; z < max.Z; z++)
-      for (var y = box.Min.Y; y < max.Y; y++)
-        for (var x = box.Min.X; x < max.X; x++)
-        {
-          var point = new LilPoint(x, y, z);
-          var cell = accessor.GetCell(point);
-          if (cell.Fill != EnCellFill.Feature || cell.Feature != featureId) return point;
-        }
+    foreach (var point in box.Cells())
+    {
+      var cell = accessor.GetCell(point);
+      if (cell.Fill != EnCellFill.Feature || cell.Feature != featureId) return point;
+    }
     return null;
   }
 

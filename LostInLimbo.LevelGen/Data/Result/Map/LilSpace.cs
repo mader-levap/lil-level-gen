@@ -240,14 +240,7 @@ public sealed record LilSpace : IMapObject
   /// <summary>Visit every cell of a part (inside one chunk) in (Z, Y, X) order, with its local index.</summary>
   private static void ForEachInPart(LilBox part, Action<LilPoint, int> visit)
   {
-    var max = part.Max;
-    for (var z = part.Min.Z; z < max.Z; z++)
-      for (var y = part.Min.Y; y < max.Y; y++)
-        for (var x = part.Min.X; x < max.X; x++)
-        {
-          var cell = new LilPoint(x, y, z);
-          visit(cell, ChunkAddressing.LocalIndex(cell));
-        }
+    foreach (var cell in part.Cells()) visit(cell, ChunkAddressing.LocalIndex(cell));
   }
 
   /// <summary>Throw when a box is invalid or outside the coordinate limits.</summary>

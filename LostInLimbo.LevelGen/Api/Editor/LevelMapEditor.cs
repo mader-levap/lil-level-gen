@@ -232,16 +232,6 @@ public sealed partial class LevelMapEditor
     if (!rect.IsWithinLimits) throw new ArgumentException($"{what} {rect} is invalid or outside the coordinate limits.", paramName);
   }
 
-  /// <summary>Visit every cell of a valid box in (Z, Y, X) order.</summary>
-  private static void ForEachCellIn(LilBox box, Action<LilPoint> visit)
-  {
-    var max = box.Max;
-    for (var z = box.Min.Z; z < max.Z; z++)
-      for (var y = box.Min.Y; y < max.Y; y++)
-        for (var x = box.Min.X; x < max.X; x++)
-          visit(new LilPoint(x, y, z));
-  }
-
   /// <summary>Get a live object of a list by id.</summary>
   /// <exception cref="ArgumentException">No such object, or it is removed.</exception>
   private static T GetLive<T>(List<T> objects, int id, string what, string paramName) where T : IMapObject
