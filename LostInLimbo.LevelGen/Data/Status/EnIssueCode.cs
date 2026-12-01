@@ -201,6 +201,30 @@ public enum EnIssueCode : ushort
   MapFeatureMountInvalid,
   /// <summary>A mounted ladder or rope has nothing to hang on at a cell of its mounted side.</summary>
   MapFeatureMountUnsupported,
+  /// <summary>A passage's direction is not allowed for its kind.</summary>
+  MapPassageDirectionInvalid,
+  /// <summary>An opening of a secret passage is not secret.</summary>
+  MapPassageSecretOpeningVisible,
+  /// <summary>An opening's <c>PassableFrom</c> breaks its passage's direction (one-way doors and vents: the AreaA side only; otherwise both).</summary>
+  MapPassageOpeningWrongSide,
+  /// <summary>A <c>Realized</c> passage's elements don't realize its kind.</summary>
+  MapPassageRealizationMismatch,
+  /// <summary>An opening's <c>PassageId</c> and the passage's <c>OpeningIds</c> disagree, or an element is listed by two passages.</summary>
+  MapPassageLinkMismatch,
+  /// <summary>An opening of a passage does not lie between cells under its <c>AreaA</c> and <c>AreaB</c>.</summary>
+  MapPassageOpeningOutsideAreas,
+  /// <summary>An opening of a passage in <c>AreaA</c>'s space lies outside the passage's <c>Region</c>.</summary>
+  MapPassageOpeningOutsideRegion,
+  /// <summary>A portal's direction differs from its passage's, or a one-way portal's ends are not on the AreaA (From) and AreaB (To) sides.</summary>
+  MapPortalDirectionMismatch,
+  /// <summary>A portal's end sizes don't match under its turn.</summary>
+  MapPortalEndSizeMismatch,
+  /// <summary>A portal end's faces don't let the player through from its side.</summary>
+  MapPortalEndBlocked,
+  /// <summary>A cell on a portal end's side is solid or unowned.</summary>
+  MapPortalEndCellInvalid,
+  /// <summary>Two portal ends share a face on the same side.</summary>
+  MapPortalEndFaceShared,
 
   #endregion
 }

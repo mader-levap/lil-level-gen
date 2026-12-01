@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
@@ -66,11 +67,11 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
-    public void WindowOnXFaces_IsAccepted()
+    public void HoleOnXFaces_IsAccepted()
     {
-      // Arrange: The doorway turned into a window (any axis).
+      // Arrange: The doorway turned into a hole (any axis; passes movement, so the portal stays usable).
       var map = CreateValidMap();
-      map.Openings[0].Kind = EnOpeningKind.Window;
+      map.Openings[0].Kind = EnOpeningKind.Hole;
 
       // Act/Assert: No issue.
       Assert.Empty(Validate(map).Issues);
@@ -182,8 +183,13 @@ public sealed class MapObjectChecksTests
       var map = CreateValidMap();
       map.Spaces[0].WriteFace(DoorTop, new LilFace(Wall, 1, 0, 0));
 
-      // Act/Assert: The opening, its rect and the face are the subjects.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningFaceMismatch, LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, DoorRect), LilIssueSubject.Face(1, DoorTop));
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: The opening, its rect and the face are the subjects; the portal end in the doorway is no
+      // longer covered by one opening either.
+      Assert.Equal([EnIssueCode.MapOpeningFaceMismatch, EnIssueCode.MapPortalEndBlocked], result.Issues.Select(issue => issue.Code));
+      Assert.Equal([LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, DoorRect), LilIssueSubject.Face(1, DoorTop)], result.Issues[0].Subjects);
     }
 
     [Fact]
@@ -376,6 +382,437 @@ public sealed class MapObjectChecksTests
 
       // Act/Assert: No issue.
       Assert.Empty(Validate(map).Issues);
+    }
+  }
+
+  /// <summary>
+  /// A valid map with passages, built through the editor. Space 1: area Hall (1) owns (0..1, 0..1, 0),
+  /// area Room (2) owns (2..3, 0..1, 0); a wall on plane X = 2 between them with a doorway at y = 0
+  /// (opening 1) realizing Door passage 1 (Hall → Room). Space 2: area Annex (3) owns (0..1, 0..1, 0), with a
+  /// wall on plane X = 0 at y = 0 holding a doorway (opening 2). Portal 1 joins Room's east edge (plane X = 4,
+  /// y = 0, open air, side A) to the annex doorway (side B); it and opening 2 realize Portal passage 2
+  /// (Room → Annex), whose Region is the portal's end in space 1.
+  /// </summary>
+  private static LilMap CreatePassageMap()
+  {
+    var editor = new LevelMapEditor(new LilMap(), 1);
+    editor.AddSpace();
+    editor.AddSpace();
+    var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable, Thickness = 0.2f });
+    var hall = editor.AddArea(new LilAreaSpec { SpaceId = 1 });
+    var room = editor.AddArea(new LilAreaSpec { SpaceId = 1 });
+    var annex = editor.AddArea(new LilAreaSpec { SpaceId = 2 });
+    editor.FillOwners(1, Box(0, 0, 0, 1, 1, 0), hall);
+    editor.FillOwners(1, Box(2, 0, 0, 3, 1, 0), room);
+    editor.FillOwners(2, Box(0, 0, 0, 1, 1, 0), annex);
+    editor.FillFaces(1, new LilFaceRect(EnDimension.X, 2, 0, 0, 2, 1), new LilFace(wall, 0, 0, 0));
+    editor.FillFaces(2, AnnexDoor, new LilFace(wall, 0, 0, 0));
+
+    var door = editor.AddPassage(new LilPassageSpec { AreaA = hall, AreaB = room, Kind = EnPassageKind.Door, Direction = EnPassageDirection.Bidirectional });
+    editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = HallDoor, Kind = EnOpeningKind.Doorway, PassageId = door });
+    editor.MarkPassageRealized(door);
+
+    var portalPassage = editor.AddPassage(new LilPassageSpec { AreaA = room, AreaB = annex, Kind = EnPassageKind.Portal, Direction = EnPassageDirection.Bidirectional, Region = RoomPortalRect });
+    editor.AddOpening(new LilOpeningSpec { SpaceId = 2, Rect = AnnexDoor, Kind = EnOpeningKind.Doorway, PassageId = portalPassage });
+    editor.AddPortal(new LilPortalSpec
+    {
+      From = new LilPortalEnd(1, RoomPortalRect, EnFaceSide.A),
+      To = new LilPortalEnd(2, AnnexDoor, EnFaceSide.B),
+      PassageId = portalPassage,
+    });
+    editor.MarkPassageRealized(portalPassage);
+    return editor.Map;
+  }
+
+  /// <summary>The doorway between Hall and Room (plane X = 2, y = 0).</summary>
+  private static readonly LilFaceRect HallDoor = new(EnDimension.X, 2, 0, 0, 1, 1);
+
+  /// <summary>The portal end on Room's east edge (plane X = 4, y = 0).</summary>
+  private static readonly LilFaceRect RoomPortalRect = new(EnDimension.X, 4, 0, 0, 1, 1);
+
+  /// <summary>The annex doorway holding the portal's To end (space 2, plane X = 0, y = 0).</summary>
+  private static readonly LilFaceRect AnnexDoor = new(EnDimension.X, 0, 0, 0, 1, 1);
+
+  /// <summary>Passages: enums, direction, secrecy, opening sides, realization, links and opening places.</summary>
+  public sealed class PassageTests
+  {
+    [Fact]
+    public void PassageMap_HasNoIssues()
+    {
+      // Act: Validate the passage map.
+      var result = Validate(CreatePassageMap());
+
+      // Assert: No issues.
+      Assert.Empty(result.Issues);
+    }
+
+    [Fact]
+    public void UndefinedKind_IsReportedOnce()
+    {
+      // Arrange: An undefined passage kind.
+      var map = CreatePassageMap();
+      map.Passages[0].Kind = (EnPassageKind)50;
+
+      // Act/Assert: Only the enum issue (no direction or realization follow-up).
+      AssertSingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Passage(1));
+    }
+
+    [Fact]
+    public void DirectionNotAllowedForKind_IsReported()
+    {
+      // Arrange: A Door passage turned into a bidirectional drop (drops are one-way); planned, so not realized.
+      var map = CreatePassageMap();
+      map.Passages[0].Kind = EnPassageKind.Drop;
+      map.Passages[0].State = EnPassageState.Planned;
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapPassageDirectionInvalid, LilIssueSubject.Passage(1));
+    }
+
+    [Fact]
+    public void SecretPassageWithVisibleOpening_IsReported()
+    {
+      // Arrange: The door passage made secret; its doorway is not.
+      var map = CreatePassageMap();
+      map.Passages[0].Secret = true;
+
+      // Act/Assert: The passage and the opening are the subjects.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapPassageSecretOpeningVisible, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1));
+    }
+
+    [Fact]
+    public void BidirectionalPassageWithOneSidedOpening_IsReported()
+    {
+      // Arrange: The doorway passable from side A only.
+      var map = CreatePassageMap();
+      map.Openings[0].PassableFrom = EnOpeningPass.FromSideA;
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapPassageOpeningWrongSide, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1));
+    }
+
+    [Theory]
+    [InlineData(EnOpeningPass.Both, true)]       // one-way needs one side
+    [InlineData(EnOpeningPass.FromSideB, true)]  // side B is Room (AreaB)
+    [InlineData(EnOpeningPass.FromSideA, false)] // side A is Hall (AreaA): fine
+    public void OneWayDoorOpeningSide_IsChecked(EnOpeningPass passableFrom, bool reported)
+    {
+      // Arrange: The door passage made one-way.
+      var map = CreatePassageMap();
+      map.Passages[0].Direction = EnPassageDirection.OneWay;
+      map.Openings[0].PassableFrom = passableFrom;
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: Reported only for the wrong side.
+      if (reported) AssertSingleIssue(result, EnIssueCode.MapPassageOpeningWrongSide, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1));
+      else Assert.Empty(result.Issues);
+    }
+
+    [Theory]
+    [InlineData(EnOpeningPass.Both, true)]       // one-way needs one side
+    [InlineData(EnOpeningPass.FromSideB, true)]  // side B is Room (AreaB)
+    [InlineData(EnOpeningPass.FromSideA, false)] // side A is Hall (AreaA): fine
+    public void OneWayDropOpeningSide_IsChecked(EnOpeningPass passableFrom, bool reported)
+    {
+      // Arrange: The door passage turned into a planned one-way drop (planned, so realization is not judged).
+      var map = CreatePassageMap();
+      map.Passages[0].Kind = EnPassageKind.Drop;
+      map.Passages[0].Direction = EnPassageDirection.OneWay;
+      map.Passages[0].State = EnPassageState.Planned;
+      map.Openings[0].PassableFrom = passableFrom;
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: Reported only for the wrong side, as for one-way doors and vents.
+      if (reported) AssertSingleIssue(result, EnIssueCode.MapPassageOpeningWrongSide, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1));
+      else Assert.Empty(result.Issues);
+    }
+
+    [Fact]
+    public void RealizedPassageWithWrongElements_IsReported()
+    {
+      // Arrange: The realized door passage's doorway turned into a window.
+      var map = CreatePassageMap();
+      map.Openings[0].Kind = EnOpeningKind.Window;
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapPassageRealizationMismatch, LilIssueSubject.Passage(1));
+    }
+
+    [Fact]
+    public void PlannedPassageWithWrongElements_IsAccepted()
+    {
+      // Arrange: As above, but the passage is only planned.
+      var map = CreatePassageMap();
+      map.Openings[0].Kind = EnOpeningKind.Window;
+      map.Passages[0].State = EnPassageState.Planned;
+
+      // Act/Assert: No issue.
+      Assert.Empty(Validate(map).Issues);
+    }
+
+    [Fact]
+    public void OpeningNamingPassageThatDoesNotListIt_IsReported()
+    {
+      // Arrange: The door passage forgets its opening (now planned, so realization is not judged).
+      var map = CreatePassageMap();
+      map.Passages[0].OpeningIds.Clear();
+      map.Passages[0].State = EnPassageState.Planned;
+
+      // Act/Assert: The opening and the passage are the subjects.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapPassageLinkMismatch, LilIssueSubject.Opening(1), LilIssueSubject.Passage(1));
+    }
+
+    [Fact]
+    public void PassageListingOpeningOfAnotherPassage_IsReported()
+    {
+      // Arrange: The portal passage also lists the door's opening.
+      var map = CreatePassageMap();
+      map.Passages[1].OpeningIds.Insert(0, 1);
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: The wrong PassageId and the double listing are both reported.
+      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPassageLinkMismatch
+        && issue.Subjects.SequenceEqual([LilIssueSubject.Passage(2), LilIssueSubject.Opening(1)]));
+      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPassageLinkMismatch
+        && issue.Subjects.SequenceEqual([LilIssueSubject.Opening(1), LilIssueSubject.Passage(1), LilIssueSubject.Passage(2)]));
+    }
+
+    [Fact]
+    public void PortalListedByTwoPassages_IsReported()
+    {
+      // Arrange: The door passage also lists the portal.
+      var map = CreatePassageMap();
+      map.Passages[0].PortalIds.Add(1);
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: The double listing is reported.
+      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPassageLinkMismatch
+        && issue.Subjects.SequenceEqual([LilIssueSubject.Portal(1), LilIssueSubject.Passage(1), LilIssueSubject.Passage(2)]));
+    }
+
+    [Fact]
+    public void OpeningNotBetweenItsAreas_NamesFace()
+    {
+      // Arrange: Hall's cell at the doorway handed to Room, so both sides lie in Room.
+      var map = CreatePassageMap();
+      map.Spaces[0].WriteOwner(new LilPoint(1, 0, 0), 2);
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: The face is named (the stale area bounds are a later check).
+      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPassageOpeningOutsideAreas
+        && issue.Subjects.SequenceEqual([LilIssueSubject.Passage(1), LilIssueSubject.Opening(1), LilIssueSubject.Face(1, new LilFaceRef(new LilPoint(2, 0, 0), EnDimension.X))]));
+    }
+
+    [Fact]
+    public void OpeningBetweenAreasEitherWayRound_IsAccepted()
+    {
+      // Arrange: AreaA and AreaB of the door passage swapped.
+      var map = CreatePassageMap();
+      (map.Passages[0].AreaA, map.Passages[0].AreaB) = (2, 1);
+
+      // Act/Assert: No issue.
+      Assert.Empty(Validate(map).Issues);
+    }
+
+    [Fact]
+    public void OpeningAtPortalEndWithWrongAreas_IsReported()
+    {
+      // Arrange: The portal passage now runs from Hall instead of Room.
+      var map = CreatePassageMap();
+      map.Passages[1].AreaA = 1;
+      map.Passages[1].Region = null;
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: The annex doorway (at the portal's To end) is reported.
+      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPassageOpeningOutsideAreas
+        && issue.Subjects.SequenceEqual([LilIssueSubject.Passage(2), LilIssueSubject.Opening(2), LilIssueSubject.Faces(2, AnnexDoor)]));
+    }
+
+    [Fact]
+    public void OpeningOutsideRegionInAreaASpace_IsReported()
+    {
+      // Arrange: The door passage gets a Region elsewhere on the wall.
+      var map = CreatePassageMap();
+      map.Passages[0].Region = new LilFaceRect(EnDimension.X, 2, 1, 0, 1, 1);
+
+      // Act/Assert: The passage, the opening and its rect are the subjects.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapPassageOpeningOutsideRegion, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, HallDoor));
+    }
+  }
+
+  /// <summary>Portals: enums, sizes, passable ends, cells on each side, shared faces, passage agreement.</summary>
+  public sealed class PortalTests
+  {
+    [Fact]
+    public void UndefinedTurn_IsReportedOnce()
+    {
+      // Arrange: An undefined turn.
+      var map = CreatePassageMap();
+      map.Portals[0].Turn = (EnQuarterTurn)9;
+
+      // Act/Assert: Only the enum issue (no size follow-up).
+      AssertSingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Portal(1));
+    }
+
+    [Fact]
+    public void EndSizesNotMatchingUnderTurn_AreReported()
+    {
+      // Arrange: Both ends 2 wide and 1 high, with a quarter turn (needs 1 wide and 2 high on To).
+      var map = CreateValidMap();
+      var from = new LilFaceRect(EnDimension.X, 4, 0, 0, 2, 1);
+      var to = new LilFaceRect(EnDimension.Y, 1, 0, 0, 2, 1);
+      map.Portals[0].From = new LilPortalEnd(1, from, EnFaceSide.A);
+      map.Portals[0].To = new LilPortalEnd(2, to, EnFaceSide.B);
+      map.Portals[0].Turn = EnQuarterTurn.R90;
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: Reported with both rects (the moved From end also lands on the wall without an opening).
+      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPortalEndSizeMismatch
+        && issue.Subjects.SequenceEqual([LilIssueSubject.Portal(1), LilIssueSubject.Faces(1, from), LilIssueSubject.Faces(2, to)]));
+    }
+
+    [Fact]
+    public void EndOnWallWithoutOpening_IsReported()
+    {
+      // Arrange: The Room end moved onto the Hall/Room wall at y = 1 (blocking, no opening).
+      var map = CreatePassageMap();
+      var rect = new LilFaceRect(EnDimension.X, 2, 1, 0, 1, 1);
+      map.Portals[0].From = new LilPortalEnd(1, rect, EnFaceSide.B);
+      map.Passages[1].Region = rect;
+
+      // Act/Assert: The portal and the end's rect are the subjects.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapPortalEndBlocked, LilIssueSubject.Portal(1), LilIssueSubject.Faces(1, rect));
+    }
+
+    [Fact]
+    public void EndOpeningNotPassableFromItsSide_IsReported()
+    {
+      // Arrange: The annex doorway passable only from side A; the To end is on side B.
+      var map = CreatePassageMap();
+      map.Openings[1].PassableFrom = EnOpeningPass.FromSideA;
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: The end is blocked (the bidirectional passage's side rule fires too).
+      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPortalEndBlocked
+        && issue.Subjects.SequenceEqual([LilIssueSubject.Portal(1), LilIssueSubject.Faces(2, AnnexDoor)]));
+    }
+
+    [Fact]
+    public void UnownedCellOnEndSide_IsReported()
+    {
+      // Arrange: Room's cell in front of the portal loses its owner.
+      var map = Rebound(WithOwner(CreatePassageMap(), new LilPoint(3, 0, 0), 0));
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: The portal and the cell are the subjects.
+      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPortalEndCellInvalid
+        && issue.Subjects.SequenceEqual([LilIssueSubject.Portal(1), LilIssueSubject.Cell(1, new LilPoint(3, 0, 0))]));
+    }
+
+    [Fact]
+    public void SolidCellOnEndSide_IsReported()
+    {
+      // Arrange: Room's cell in front of the portal made solid.
+      var map = CreatePassageMap();
+      map.Spaces[0].WriteCell(new LilPoint(3, 0, 0), LilCell.Solid(0));
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: The portal and the cell are the subjects.
+      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPortalEndCellInvalid
+        && issue.Subjects.SequenceEqual([LilIssueSubject.Portal(1), LilIssueSubject.Cell(1, new LilPoint(3, 0, 0))]));
+    }
+
+    [Fact]
+    public void TwoPortalsSharingAFaceSide_AreReported()
+    {
+      // Arrange: A second portal reusing portal 1's ends.
+      var map = CreatePassageMap();
+      map.Portals.Add(map.Portals[0] with { Id = 2 });
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: Both of portal 2's ends are reported against portal 1.
+      Assert.Equal(2, result.Issues.Count(issue => issue.Code == EnIssueCode.MapPortalEndFaceShared));
+      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPortalEndFaceShared
+        && issue.Subjects.SequenceEqual([LilIssueSubject.Portal(1), LilIssueSubject.Portal(2), LilIssueSubject.Face(1, new LilFaceRef(new LilPoint(4, 0, 0), EnDimension.X))]));
+    }
+
+    [Fact]
+    public void PortalEndsOnOppositeSidesOfOneFace_AreAccepted()
+    {
+      // Arrange: A second portal using the same face of Room's edge from side B (the cell beyond, owned).
+      var map = CreatePassageMap();
+      map.Spaces[0].WriteOwner(new LilPoint(4, 0, 0), 2);
+      map.Portals.Add(new LilPortal { Id = 2, From = new LilPortalEnd(1, RoomPortalRect, EnFaceSide.B), To = new LilPortalEnd(1, HallDoor with { Plane = 1 }, EnFaceSide.A) });
+      map = Rebound(map);
+
+      // Act/Assert: No portal face issue.
+      Assert.DoesNotContain(Validate(map).Issues, issue => issue.Code == EnIssueCode.MapPortalEndFaceShared);
+    }
+
+    [Fact]
+    public void PortalDirectionDifferentFromPassage_IsReported()
+    {
+      // Arrange: The portal made one-way; its passage is bidirectional.
+      var map = CreatePassageMap();
+      map.Portals[0].Direction = EnPassageDirection.OneWay;
+
+      // Act/Assert: The portal and the passage are the subjects.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapPortalDirectionMismatch, LilIssueSubject.Portal(1), LilIssueSubject.Passage(2));
+    }
+
+    [Fact]
+    public void OneWayPortalWithEndsOnWrongAreas_IsReported()
+    {
+      // Arrange: Portal and passage one-way, but the passage runs Annex → Room (From lies in Room).
+      var map = CreatePassageMap();
+      map.Portals[0].Direction = EnPassageDirection.OneWay;
+      map.Passages[1].Direction = EnPassageDirection.OneWay;
+      (map.Passages[1].AreaA, map.Passages[1].AreaB) = (3, 2);
+      map.Passages[1].Region = null;
+
+      // Act/Assert: Reported.
+      AssertSingleIssue(Validate(map), EnIssueCode.MapPortalDirectionMismatch, LilIssueSubject.Portal(1), LilIssueSubject.Passage(2));
+    }
+
+    [Fact]
+    public void OneWayPortalFromAreaAToAreaB_IsAccepted()
+    {
+      // Arrange: Portal and passage one-way, Room → Annex.
+      var map = CreatePassageMap();
+      map.Portals[0].Direction = EnPassageDirection.OneWay;
+      map.Passages[1].Direction = EnPassageDirection.OneWay;
+
+      // Act/Assert: No issue.
+      Assert.Empty(Validate(map).Issues);
+    }
+
+    /// <summary>Writes one owner entry raw and returns the map.</summary>
+    private static LilMap WithOwner(LilMap map, LilPoint cell, int owner)
+    {
+      map.Spaces[0].WriteOwner(cell, owner);
+      return map;
     }
   }
 }

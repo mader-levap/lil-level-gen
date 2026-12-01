@@ -28,10 +28,9 @@ public sealed partial class LevelMapEditor
   /// </para>
   /// <para>
   /// With a passage: a secret passage needs a secret opening; on a bidirectional passage the opening is
-  /// passable from both sides; on a one-way <see cref="EnPassageKind.Door"/> or <see cref="EnPassageKind.Vent"/>
-  /// passage it is passable from one side only, and every cell on that side lies under the passage's
-  /// <c>AreaA</c>; on a one-way <see cref="EnPassageKind.Drop"/> passage it is passable from both sides
-  /// (gravity makes the drop one-way). One-way portal passages are judged when the portal is added.
+  /// passable from both sides; on a one-way <see cref="EnPassageKind.Door"/>, <see cref="EnPassageKind.Vent"/>
+  /// or <see cref="EnPassageKind.Drop"/> passage it is passable from one side only, and every cell on that side
+  /// lies under the passage's <c>AreaA</c>. One-way portal passages are judged when the portal is added.
   /// The new id is appended to the passage's <c>OpeningIds</c> and stored as the opening's <c>PassageId</c>.
   /// </para>
   /// </remarks>
@@ -107,22 +106,8 @@ public sealed partial class LevelMapEditor
     if (passage.Secret && !spec.Secret)
       throw new InvalidOperationException($"Passage {passage.Id} is secret, so its openings must be secret.");
 
-    var oneWay = passage.Direction == EnPassageDirection.OneWay;
-    if (oneWay && passage.Kind == EnPassageKind.Portal) return;
-    if (!oneWay || passage.Kind is not (EnPassageKind.Door or EnPassageKind.Vent))
-    {
-      if (spec.PassableFrom != EnOpeningPass.Both)
-        throw new InvalidOperationException($"Openings of passage {passage.Id} ({passage.Direction} {passage.Kind}) are passable from both sides.");
-      return;
-    }
-
-    if (spec.PassableFrom == EnOpeningPass.Both)
-      throw new InvalidOperationException($"Passage {passage.Id} is one-way, so its opening is passable from the AreaA side only.");
-    var side = spec.PassableFrom == EnOpeningPass.FromSideA ? EnFaceSide.A : EnFaceSide.B;
-    var underA = true;
-    space.ForEachOwner(spec.Rect.GetCells(side), (_, owner) => underA &= AreaTree.IsUnder(Map, owner, passage.AreaA));
-    if (!underA)
-      throw new InvalidOperationException($"PassableFrom {spec.PassableFrom}: the cells on that side of {spec.Rect} are not all under area {passage.AreaA} (AreaA of one-way passage {passage.Id}).");
+    if (MapRules.FindOpeningSideProblem(Map, space, spec.Rect, spec.PassableFrom, passage) is { } problem)
+      throw new InvalidOperationException(problem);
   }
 
   /// <summary>Copy locks sorted by type, then POI, rejecting a null list, null, undefined or empty conditions and repeats.</summary>

@@ -3,6 +3,8 @@ using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
+using LostInLimbo.LevelGen.Internal.Serialization;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 
@@ -79,6 +81,112 @@ internal static class MapRules
   /// <returns>Negative, zero or positive, as <see cref="IComparable{T}.CompareTo"/>.</returns>
   public static int CompareLocks(LilCondition left, LilCondition right) =>
     left.Type != right.Type ? left.Type.CompareTo(right.Type) : left.RequiresPoi.CompareTo(right.RequiresPoi);
+
+  /// <summary>Whether every cell of a box lies under an area (owned by it or a descendant); unowned cells are under nothing.</summary>
+  /// <param name="map">The map.</param>
+  /// <param name="space">Space of the cells.</param>
+  /// <param name="cells">The cells.</param>
+  /// <param name="areaId">The area.</param>
+  /// <returns><see langword="true"/> when all cells lie under the area.</returns>
+  public static bool AreAllCellsUnder(LilMap map, LilSpace space, LilBox cells, int areaId)
+  {
+    var all = true;
+    space.ForEachOwner(cells, (_, owner) => all &= AreaTree.IsUnder(map, owner, areaId));
+    return all;
+  }
+
+  /// <summary>Whether an opening's <c>PassableFrom</c> lets the player through from a side.</summary>
+  /// <param name="passableFrom">The opening's setting.</param>
+  /// <param name="side">The side the player comes from.</param>
+  /// <returns><see langword="true"/> for <see cref="EnOpeningPass.Both"/> or the matching side.</returns>
+  public static bool IsPassableFrom(EnOpeningPass passableFrom, EnFaceSide side) =>
+    passableFrom == EnOpeningPass.Both || passableFrom == (side == EnFaceSide.A ? EnOpeningPass.FromSideA : EnOpeningPass.FromSideB);
+
+  /// <summary>
+  /// Why an opening's <c>PassableFrom</c> breaks its passage's direction: on a bidirectional passage it is
+  /// <c>Both</c>; on a one-way door, vent or drop it names one side, all of whose cells lie under <c>AreaA</c>.
+  /// One-way portal passages are judged by the portal.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <param name="space">Space of the opening.</param>
+  /// <param name="rect">The opening's rect.</param>
+  /// <param name="passableFrom">The opening's setting.</param>
+  /// <param name="passage">The passage; kind and direction defined.</param>
+  /// <returns><see langword="null"/> when the rule holds; otherwise the problem.</returns>
+  public static string? FindOpeningSideProblem(LilMap map, LilSpace space, LilFaceRect rect, EnOpeningPass passableFrom, LilPassage passage)
+  {
+    var oneWay = passage.Direction == EnPassageDirection.OneWay;
+    if (oneWay && passage.Kind == EnPassageKind.Portal) return null;
+    if (!oneWay || passage.Kind is not (EnPassageKind.Door or EnPassageKind.Vent or EnPassageKind.Drop))
+      return passableFrom == EnOpeningPass.Both ? null
+        : $"Openings of passage {passage.Id} ({passage.Direction} {passage.Kind}) are passable from both sides.";
+
+    if (passableFrom == EnOpeningPass.Both)
+      return $"Passage {passage.Id} is one-way, so its opening is passable from the AreaA side only.";
+    var side = passableFrom == EnOpeningPass.FromSideA ? EnFaceSide.A : EnFaceSide.B;
+    return AreAllCellsUnder(map, space, rect.GetCells(side), passage.AreaA) ? null
+      : $"PassableFrom {passableFrom}: the cells on that side of {rect} are not all under area {passage.AreaA} (AreaA of one-way passage {passage.Id}).";
+  }
+
+  /// <summary>Whether two portal end rects have matching sizes under a turn (U and V swapped for <c>R90</c> and <c>R270</c>).</summary>
+  /// <param name="from">Rect of <c>From</c>.</param>
+  /// <param name="to">Rect of <c>To</c>.</param>
+  /// <param name="turn">The portal's turn.</param>
+  /// <returns><see langword="true"/> when the sizes match.</returns>
+  public static bool PortalSizesMatch(LilFaceRect from, LilFaceRect to, EnQuarterTurn turn)
+  {
+    var swapped = turn is EnQuarterTurn.R90 or EnQuarterTurn.R270;
+    var (toU, toV) = swapped ? (to.SizeV, to.SizeU) : (to.SizeU, to.SizeV);
+    return from.SizeU == toU && from.SizeV == toV;
+  }
+
+  /// <summary>
+  /// Why a portal end's faces don't let the player through from its side: either no face has a
+  /// movement-blocking boundary, or every face carries one opening whose rect equals the end's rect, whose kind
+  /// passes movement and which is passable from that side. An opening with an undefined kind or
+  /// <c>PassableFrom</c> (only in a broken map, reported by the validator as such) is not judged.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <param name="space">Space of the end.</param>
+  /// <param name="end">The end; rect within the limits, side defined.</param>
+  /// <returns><see langword="null"/> when passable; otherwise the problem.</returns>
+  public static string? FindPortalEndBlock(LilMap map, LilSpace space, LilPortalEnd end)
+  {
+    var openingId = space.GetFace(end.Rect.GetFace(end.Rect.MinU, end.Rect.MinV)).Opening;
+    foreach (var face in end.Rect.Faces())
+    {
+      var value = space.GetFace(face);
+      if (value.Opening != openingId)
+        return $"the faces of {end.Rect} are not covered by one opening (face {face}).";
+      if (openingId == 0 && (map.BoundaryTypes[value.BoundaryType].Flags & EnBoundaryFlags.BlocksMovement) != 0)
+        return $"face {face} blocks movement and carries no opening.";
+    }
+    if (openingId == 0) return null;
+
+    var opening = map.Openings[openingId - 1];
+    if (!EnumBytes<EnOpeningKind>.IsDefined((byte)opening.Kind) || !EnumBytes<EnOpeningPass>.IsDefined((byte)opening.PassableFrom)) return null;
+    if (opening.Rect != end.Rect)
+      return $"opening {openingId} has rect {opening.Rect}, not the end's rect {end.Rect}.";
+    if (!opening.Kind.GetPasses().Movement)
+      return $"opening {openingId} is a {opening.Kind}, which doesn't pass movement.";
+    return IsPassableFrom(opening.PassableFrom, end.Side) ? null : $"opening {openingId} is not passable from side {end.Side}.";
+  }
+
+  /// <summary>The first cell on a portal end's side that is solid or unowned, with the reason.</summary>
+  /// <param name="space">Space of the end.</param>
+  /// <param name="end">The end; rect within the limits, side defined.</param>
+  /// <returns><see langword="null"/> when every cell is non-solid and owned; otherwise the cell and the problem.</returns>
+  public static (LilPoint Cell, string Problem)? FindPortalEndCellProblem(LilSpace space, LilPortalEnd end)
+  {
+    (LilPoint, string)? problem = null;
+    space.ForEachCell(end.Rect.GetCells(end.Side), (cell, value) =>
+    {
+      if (problem is not null) return;
+      if (value.Fill == EnCellFill.Solid) problem = (cell, $"cell {cell} on the end's side is solid.");
+      else if (space.GetOwner(cell) == 0) problem = (cell, $"cell {cell} on the end's side is not owned.");
+    });
+    return problem;
+  }
 
   /// <summary>Whether a position lies in the closed box of a cell, within <see cref="MapTolerances.PositionEpsilon"/>.</summary>
   /// <param name="position">Position in metres.</param>

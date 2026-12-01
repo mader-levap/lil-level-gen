@@ -370,8 +370,8 @@ public sealed class LevelMapEditorPortalTests
       });
 
     /// <summary>Add an opening, optionally linked.</summary>
-    private static void Opening(LevelMapEditor editor, EnOpeningKind kind, LilFaceRect rect, int passage) =>
-      editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = rect, Kind = kind, PassageId = passage });
+    private static void Opening(LevelMapEditor editor, EnOpeningKind kind, LilFaceRect rect, int passage, EnOpeningPass passableFrom = EnOpeningPass.Both) =>
+      editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = rect, Kind = kind, PassageId = passage, PassableFrom = passableFrom });
 
     /// <summary>A 1×1 rect in the hall/cellar slab at (1, 1).</summary>
     private static readonly LilFaceRect SlabHole = new(EnDimension.Z, 0, 1, 1, 1, 1);
@@ -497,14 +497,15 @@ public sealed class LevelMapEditorPortalTests
     public void Drop_HoleFromAboveRealizes_WrongWayOrLadderDoesNot()
     {
       // Arrange: A drop from the hall into the cellar through a hole; one from the cellar up (wrong way);
-      // one with a hole and a ladder.
+      // one with a hole and a ladder. One-way drop openings are passable from the AreaA side only: side B
+      // (above the slab) for the hall, side A (below) for the cellar.
       var editor = NewEditor();
       var good = Passage(editor, EnPassageKind.Drop, Hall, Cellar);
-      Opening(editor, EnOpeningKind.Hole, SlabHole, good);
+      Opening(editor, EnOpeningKind.Hole, SlabHole, good, EnOpeningPass.FromSideB);
       var upwards = Passage(editor, EnPassageKind.Drop, Cellar, Hall);
-      Opening(editor, EnOpeningKind.Hatch, new LilFaceRect(EnDimension.Z, 0, 2, 2, 1, 1), upwards);
+      Opening(editor, EnOpeningKind.Hatch, new LilFaceRect(EnDimension.Z, 0, 2, 2, 1, 1), upwards, EnOpeningPass.FromSideA);
       var ladder = Passage(editor, EnPassageKind.Drop, Hall, Cellar);
-      Opening(editor, EnOpeningKind.Hole, new LilFaceRect(EnDimension.Z, 0, 3, 3, 1, 1), ladder);
+      Opening(editor, EnOpeningKind.Hole, new LilFaceRect(EnDimension.Z, 0, 3, 3, 1, 1), ladder, EnOpeningPass.FromSideB);
       editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(3, 3, -1, 3, 3, -1), PassageId = ladder });
 
       // Act/Assert: Only the plain hole from above realizes.

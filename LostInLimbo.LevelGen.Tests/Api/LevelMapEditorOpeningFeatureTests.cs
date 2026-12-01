@@ -276,17 +276,29 @@ public sealed class LevelMapEditorOpeningFeatureTests
       Assert.Single(editor.Map.Openings);
     }
 
-    [Theory]
-    [InlineData(EnPassageKind.Door, EnPassageDirection.Bidirectional)]
-    [InlineData(EnPassageKind.Drop, EnPassageDirection.OneWay)]
-    public void AddOpening_BidirectionalOrDropPassage_NeedsBothSides(EnPassageKind kind, EnPassageDirection direction)
+    [Fact]
+    public void AddOpening_BidirectionalPassage_NeedsBothSides()
     {
-      // Arrange: The passage.
+      // Arrange: A bidirectional door passage.
       var editor = NewEditor();
-      var passage = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Garden, Kind = kind, Direction = direction });
+      var passage = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Garden, Kind = EnPassageKind.Door, Direction = EnPassageDirection.Bidirectional });
 
       // Act/Assert: A one-sided opening is rejected.
       AssertRejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Hole, PassageId = passage, PassableFrom = EnOpeningPass.FromSideA }));
+    }
+
+    [Fact]
+    public void AddOpening_OneWayDrop_PassableOnlyFromAreaASide()
+    {
+      // Arrange: A one-way drop from the hall (side A of plane X = 4) to the garden.
+      var editor = NewEditor();
+      var passage = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Garden, Kind = EnPassageKind.Drop, Direction = EnPassageDirection.OneWay });
+
+      // Act/Assert: Both sides or the garden side are rejected; the hall side is accepted.
+      AssertRejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Hole, PassageId = passage }));
+      AssertRejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Hole, PassageId = passage, PassableFrom = EnOpeningPass.FromSideB }));
+      editor.AddOpening(Door with { Kind = EnOpeningKind.Hole, PassageId = passage, PassableFrom = EnOpeningPass.FromSideA });
+      Assert.Equal(EnOpeningPass.FromSideA, Assert.Single(editor.Map.Openings).PassableFrom);
     }
 
     [Fact]

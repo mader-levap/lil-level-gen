@@ -1,16 +1,18 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Generator.Validation;
 using LostInLimbo.LevelGen.Internal.Serialization;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
 /// <summary>
-/// Stage 3 of map validation, second part: rules about map objects (openings and features so far). Runs
+/// Stage 3 of map validation, second part: rules about map objects (openings, features, passages and portals so far). Runs
 /// after <see cref="MapGeometryChecks"/>, only on maps that passed stages 1 and 2 (<see cref="MapIntegrity"/>),
 /// so references may be indexed without checks.
 /// </summary>
@@ -36,6 +38,11 @@ internal static class MapObjectChecks
       CheckOpeningRects,
       CheckOpeningFaceReferences,
       CheckFeatures,
+      CheckPassages,
+      CheckPassageLinks,
+      CheckPassageOpeningPlaces,
+      CheckPortals,
+      CheckPortalPassages,
     ];
     foreach (var check in checks)
     {
@@ -206,6 +213,265 @@ internal static class MapObjectChecks
           return;
         }
   }
+
+  #endregion
+
+  #region Passages
+
+  /// <summary>Enums, direction, secrecy, opening sides and realization of every live passage.</summary>
+  private static void CheckPassages(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    foreach (var passage in MapObjects.Live(map.Passages))
+    {
+      cancellationToken.ThrowIfCancellationRequested();
+      var subject = LilIssueSubject.Passage(passage.Id);
+      var name = $"Passage {passage.Id}";
+      var kindDefined = CheckEnum(EnumBytes<EnPassageKind>.IsDefined((byte)passage.Kind), $"{name} Kind", passage.Kind, subject, issues);
+      var directionDefined = CheckEnum(EnumBytes<EnPassageDirection>.IsDefined((byte)passage.Direction), $"{name} Direction", passage.Direction, subject, issues);
+      CheckEnum(EnumBytes<EnPassageState>.IsDefined((byte)passage.State), $"{name} State", passage.State, subject, issues);
+
+      if (kindDefined && directionDefined && !passage.Kind.AllowsDirection(passage.Direction))
+        issues.Error(EnIssueCode.MapPassageDirectionInvalid, $"{name} is a {passage.Direction} {passage.Kind}, which that kind doesn't allow.", subject);
+
+      foreach (var openingId in passage.OpeningIds)
+      {
+        var opening = map.Openings[openingId - 1];
+        var openingSubject = LilIssueSubject.Opening(openingId);
+        if (passage.Secret && !opening.Secret)
+          issues.Error(EnIssueCode.MapPassageSecretOpeningVisible, $"{name} is secret, but its opening {openingId} is not.", subject, openingSubject);
+        if (kindDefined && directionDefined && opening.Rect.IsWithinLimits && EnumBytes<EnOpeningPass>.IsDefined((byte)opening.PassableFrom)
+            && MapRules.FindOpeningSideProblem(map, map.Spaces[opening.SpaceId - 1], opening.Rect, opening.PassableFrom, passage) is { } sideProblem)
+          issues.Error(EnIssueCode.MapPassageOpeningWrongSide, $"Opening {openingId}: {sideProblem}", subject, openingSubject);
+      }
+
+      // A Region outside the limits is reported by the geometry checks; realization would walk its faces.
+      if (kindDefined && passage.State == EnPassageState.Realized && passage.Region is not { IsWithinLimits: false }
+          && PassageRealization.FindProblem(map, passage) is { } problem)
+        issues.Error(EnIssueCode.MapPassageRealizationMismatch, $"{name} ({passage.Kind}) is Realized, but: {problem}", subject);
+    }
+  }
+
+  /// <summary>
+  /// Opening ↔ passage links agree both ways (<c>PassageId</c> and <c>OpeningIds</c>); no opening, feature or
+  /// portal is listed by two passages.
+  /// </summary>
+  private static void CheckPassageLinks(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    foreach (var opening in MapObjects.Live(map.Openings))
+    {
+      if (opening.PassageId == 0 || map.Passages[opening.PassageId - 1].OpeningIds.Contains(opening.Id)) continue;
+      issues.Error(EnIssueCode.MapPassageLinkMismatch, $"Opening {opening.Id} names passage {opening.PassageId}, which does not list it.",
+        LilIssueSubject.Opening(opening.Id), LilIssueSubject.Passage(opening.PassageId));
+    }
+
+    var openingLister = new Dictionary<int, int>();
+    var featureLister = new Dictionary<int, int>();
+    var portalLister = new Dictionary<int, int>();
+    foreach (var passage in MapObjects.Live(map.Passages))
+    {
+      cancellationToken.ThrowIfCancellationRequested();
+      foreach (var openingId in passage.OpeningIds)
+      {
+        var named = map.Openings[openingId - 1].PassageId;
+        if (named != passage.Id)
+          issues.Error(EnIssueCode.MapPassageLinkMismatch, $"Passage {passage.Id} lists opening {openingId}, whose PassageId is {named}.",
+            LilIssueSubject.Passage(passage.Id), LilIssueSubject.Opening(openingId));
+        CheckSingleLister(openingLister, openingId, passage.Id, "Opening", LilIssueSubject.Opening, issues);
+      }
+      foreach (var featureId in passage.FeatureIds)
+        CheckSingleLister(featureLister, featureId, passage.Id, "Feature", LilIssueSubject.Feature, issues);
+      foreach (var portalId in passage.PortalIds)
+        CheckSingleLister(portalLister, portalId, passage.Id, "Portal", LilIssueSubject.Portal, issues);
+    }
+  }
+
+  /// <summary>Reports an element listed by a second passage (a repeat within one passage is an ordering issue).</summary>
+  private static void CheckSingleLister(Dictionary<int, int> listers, int elementId, int passageId, string what,
+    Func<int, LilIssueSubject> subjectOf, IssueCollector issues)
+  {
+    if (!listers.TryGetValue(elementId, out var first))
+    {
+      listers.Add(elementId, passageId);
+      return;
+    }
+    if (first == passageId) return;
+    issues.Error(EnIssueCode.MapPassageLinkMismatch, $"{what} {elementId} is listed by passages {first} and {passageId}.",
+      subjectOf(elementId), LilIssueSubject.Passage(first), LilIssueSubject.Passage(passageId));
+  }
+
+  /// <summary>
+  /// Every opening of a passage lies between cells under <c>AreaA</c> and <c>AreaB</c> (across the portal for an
+  /// opening at a portal end), and within <c>Region</c> when it lies in <c>AreaA</c>'s space.
+  /// </summary>
+  private static void CheckPassageOpeningPlaces(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    var portalEnds = PortalEndsByRect(map);
+    foreach (var passage in MapObjects.Live(map.Passages))
+    {
+      cancellationToken.ThrowIfCancellationRequested();
+      var subject = LilIssueSubject.Passage(passage.Id);
+      var spaceA = map.Areas[passage.AreaA - 1].SpaceId;
+      foreach (var openingId in passage.OpeningIds)
+      {
+        var opening = map.Openings[openingId - 1];
+        if (!opening.Rect.IsWithinLimits) continue; // reported by the geometry checks
+        var openingSubject = LilIssueSubject.Opening(openingId);
+        var rectSubject = LilIssueSubject.Faces(opening.SpaceId, opening.Rect);
+
+        if (portalEnds.TryGetValue((opening.SpaceId, opening.Rect), out var atPortal))
+        {
+          if (!AreEndSidesBetween(map, atPortal.End, atPortal.Other, passage))
+            issues.Error(EnIssueCode.MapPassageOpeningOutsideAreas,
+              $"Opening {openingId} at an end of portal {atPortal.PortalId}: the cells on the two ends' sides are not under areas {passage.AreaA} and {passage.AreaB}, one each.",
+              subject, openingSubject, rectSubject);
+        }
+        else if (FirstFaceNotBetween(map, opening, passage) is { } face)
+        {
+          issues.Error(EnIssueCode.MapPassageOpeningOutsideAreas,
+            $"Face {Describe(face)} of opening {openingId} does not lie between a cell under area {passage.AreaA} and a cell under area {passage.AreaB}.",
+            subject, openingSubject, LilIssueSubject.Face(opening.SpaceId, face));
+        }
+
+        if (passage.Region is { } region && opening.SpaceId == spaceA && !region.Contains(opening.Rect))
+          issues.Error(EnIssueCode.MapPassageOpeningOutsideRegion, $"Opening {openingId} Rect {opening.Rect} lies outside passage {passage.Id}'s Region {region}.",
+            subject, openingSubject, rectSubject);
+      }
+    }
+  }
+
+  /// <summary>The first face of an opening whose two cells are not under <c>AreaA</c> and <c>AreaB</c>, one each.</summary>
+  private static LilFaceRef? FirstFaceNotBetween(LilMap map, LilOpening opening, LilPassage passage)
+  {
+    var accessor = map.Spaces[opening.SpaceId - 1].CreateAccessor();
+    foreach (var face in opening.Rect.Faces())
+    {
+      var ownerA = accessor.GetOwner(face.GetCell(EnFaceSide.A));
+      var ownerB = accessor.GetOwner(face.Cell);
+      if (IsBetween(map, ownerA, ownerB, passage)) continue;
+      return face;
+    }
+    return null;
+  }
+
+  /// <summary>Whether two owners lie under <c>AreaA</c> and <c>AreaB</c> of a passage, one each (either way round).</summary>
+  private static bool IsBetween(LilMap map, int first, int second, LilPassage passage) =>
+    (AreaTree.IsUnder(map, first, passage.AreaA) && AreaTree.IsUnder(map, second, passage.AreaB))
+    || (AreaTree.IsUnder(map, first, passage.AreaB) && AreaTree.IsUnder(map, second, passage.AreaA));
+
+  /// <summary>Whether the cells on one portal end's side lie under one of the passage's areas and those on the other end's side under the other.</summary>
+  private static bool AreEndSidesBetween(LilMap map, LilPortalEnd end, LilPortalEnd other, LilPassage passage)
+  {
+    var endSpace = map.Spaces[end.SpaceId - 1];
+    var otherSpace = map.Spaces[other.SpaceId - 1];
+    var endCells = end.Rect.GetCells(end.Side);
+    var otherCells = other.Rect.GetCells(other.Side);
+    return (MapRules.AreAllCellsUnder(map, endSpace, endCells, passage.AreaA) && MapRules.AreAllCellsUnder(map, otherSpace, otherCells, passage.AreaB))
+      || (MapRules.AreAllCellsUnder(map, endSpace, endCells, passage.AreaB) && MapRules.AreAllCellsUnder(map, otherSpace, otherCells, passage.AreaA));
+  }
+
+  /// <summary>Live portal ends with a usable rect and side, by (space, rect); the lowest portal id wins.</summary>
+  private static Dictionary<(int SpaceId, LilFaceRect Rect), (int PortalId, LilPortalEnd End, LilPortalEnd Other)> PortalEndsByRect(LilMap map)
+  {
+    var ends = new Dictionary<(int, LilFaceRect), (int, LilPortalEnd, LilPortalEnd)>();
+    foreach (var portal in MapObjects.Live(map.Portals))
+    {
+      if (!IsUsable(portal.From) || !IsUsable(portal.To)) continue;
+      if (!ends.ContainsKey((portal.From.SpaceId, portal.From.Rect))) ends.Add((portal.From.SpaceId, portal.From.Rect), (portal.Id, portal.From, portal.To));
+      if (!ends.ContainsKey((portal.To.SpaceId, portal.To.Rect))) ends.Add((portal.To.SpaceId, portal.To.Rect), (portal.Id, portal.To, portal.From));
+    }
+    return ends;
+  }
+
+  #endregion
+
+  #region Portals
+
+  /// <summary>Enums, sizes under the turn, passable ends, cells on each end's side, shared face sides.</summary>
+  private static void CheckPortals(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    var claimed = new Dictionary<(int SpaceId, LilFaceRef Face, EnFaceSide Side), int>();
+    foreach (var portal in MapObjects.Live(map.Portals))
+    {
+      cancellationToken.ThrowIfCancellationRequested();
+      var subject = LilIssueSubject.Portal(portal.Id);
+      var name = $"Portal {portal.Id}";
+      var turnDefined = CheckEnum(EnumBytes<EnQuarterTurn>.IsDefined((byte)portal.Turn), $"{name} Turn", portal.Turn, subject, issues);
+      CheckEnum(EnumBytes<EnPassageDirection>.IsDefined((byte)portal.Direction), $"{name} Direction", portal.Direction, subject, issues);
+      CheckEnum(EnumBytes<EnFaceSide>.IsDefined((byte)portal.From.Side), $"{name} From.Side", portal.From.Side, subject, issues);
+      CheckEnum(EnumBytes<EnFaceSide>.IsDefined((byte)portal.To.Side), $"{name} To.Side", portal.To.Side, subject, issues);
+
+      if (turnDefined && portal.From.Rect.IsWithinLimits && portal.To.Rect.IsWithinLimits && !MapRules.PortalSizesMatch(portal.From.Rect, portal.To.Rect, portal.Turn))
+        issues.Error(EnIssueCode.MapPortalEndSizeMismatch,
+          $"{name} ends {portal.From.Rect.SizeU}×{portal.From.Rect.SizeV} and {portal.To.Rect.SizeU}×{portal.To.Rect.SizeV} don't match under {portal.Turn}.",
+          subject, LilIssueSubject.Faces(portal.From.SpaceId, portal.From.Rect), LilIssueSubject.Faces(portal.To.SpaceId, portal.To.Rect));
+
+      CheckPortalEnd(map, portal, portal.From, "From", claimed, issues);
+      CheckPortalEnd(map, portal, portal.To, "To", claimed, issues);
+    }
+  }
+
+  /// <summary>One end: passable faces, non-solid owned cells on its side, face sides not claimed by an earlier end.</summary>
+  private static void CheckPortalEnd(LilMap map, LilPortal portal, LilPortalEnd end, string endName,
+    Dictionary<(int SpaceId, LilFaceRef Face, EnFaceSide Side), int> claimed, IssueCollector issues)
+  {
+    if (!IsUsable(end)) return; // reported by the geometry checks or as an undefined side
+    var space = map.Spaces[end.SpaceId - 1];
+    var subject = LilIssueSubject.Portal(portal.Id);
+    var name = $"Portal {portal.Id} {endName}";
+
+    if (MapRules.FindPortalEndBlock(map, space, end) is { } block)
+      issues.Error(EnIssueCode.MapPortalEndBlocked, $"{name}: {block}", subject, LilIssueSubject.Faces(end.SpaceId, end.Rect));
+    if (MapRules.FindPortalEndCellProblem(space, end) is { } cellProblem)
+      issues.Error(EnIssueCode.MapPortalEndCellInvalid, $"{name}: {cellProblem.Problem}", subject, LilIssueSubject.Cell(end.SpaceId, cellProblem.Cell));
+
+    LilFaceRef? shared = null;
+    var sharedWith = 0;
+    foreach (var face in end.Rect.Faces())
+    {
+      var key = (end.SpaceId, face, end.Side);
+      if (claimed.TryGetValue(key, out var owner))
+      {
+        if (shared is null) (shared, sharedWith) = (face, owner);
+        continue;
+      }
+      claimed.Add(key, portal.Id);
+    }
+    if (shared is not { } sharedFace) return;
+    LilIssueSubject[] subjects = sharedWith == portal.Id
+      ? [subject, LilIssueSubject.Face(end.SpaceId, sharedFace)]
+      : [LilIssueSubject.Portal(sharedWith), subject, LilIssueSubject.Face(end.SpaceId, sharedFace)];
+    issues.Error(EnIssueCode.MapPortalEndFaceShared,
+      $"{name}: face {Describe(sharedFace)} side {end.Side} is already used by an end of portal {sharedWith}.", subjects);
+  }
+
+  /// <summary>Direction agreement of every listed portal with its passage, and the area sides of one-way passages.</summary>
+  private static void CheckPortalPassages(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    foreach (var passage in MapObjects.Live(map.Passages))
+    {
+      cancellationToken.ThrowIfCancellationRequested();
+      foreach (var portalId in passage.PortalIds)
+      {
+        var portal = map.Portals[portalId - 1];
+        var subjects = new[] { LilIssueSubject.Portal(portalId), LilIssueSubject.Passage(passage.Id) };
+        if (portal.Direction != passage.Direction)
+        {
+          issues.Error(EnIssueCode.MapPortalDirectionMismatch, $"Portal {portalId} is {portal.Direction} but passage {passage.Id} is {passage.Direction}.", subjects);
+          continue;
+        }
+        if (passage.Direction != EnPassageDirection.OneWay || !IsUsable(portal.From) || !IsUsable(portal.To)) continue;
+        var fromUnderA = MapRules.AreAllCellsUnder(map, map.Spaces[portal.From.SpaceId - 1], portal.From.Rect.GetCells(portal.From.Side), passage.AreaA);
+        var toUnderB = MapRules.AreAllCellsUnder(map, map.Spaces[portal.To.SpaceId - 1], portal.To.Rect.GetCells(portal.To.Side), passage.AreaB);
+        if (!fromUnderA || !toUnderB)
+          issues.Error(EnIssueCode.MapPortalDirectionMismatch,
+            $"Portal {portalId} of one-way passage {passage.Id}: {(fromUnderA ? $"To's side is not all under AreaB {passage.AreaB}" : $"From's side is not all under AreaA {passage.AreaA}")}.",
+            subjects);
+      }
+    }
+  }
+
+  /// <summary>Whether a portal end can be read: rect within the limits and side defined.</summary>
+  private static bool IsUsable(LilPortalEnd end) => end.Rect.IsWithinLimits && EnumBytes<EnFaceSide>.IsDefined((byte)end.Side);
 
   #endregion
 
