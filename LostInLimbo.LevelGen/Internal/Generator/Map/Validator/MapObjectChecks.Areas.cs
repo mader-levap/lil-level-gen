@@ -10,6 +10,8 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Generator.Validation;
 using LostInLimbo.LevelGen.Internal.Serialization;
+using LostInLimbo.LevelGen.Internal.Utils;
+using static LostInLimbo.LevelGen.Internal.Generator.Map.MapText;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
@@ -264,8 +266,8 @@ internal static partial class MapObjectChecks
       // An anchor outside the limits, or a position that is non-finite or outside them, is reported by the
       // geometry checks; the position rules here would only repeat it.
       if (!CoordinateLimits.IsCellInLimits(entity.Anchor)) continue;
-      var finite = IsFinite(entity.Position.X) && IsFinite(entity.Position.Y) && IsFinite(entity.Position.Z)
-        && CoordinateLimits.IsPositionInLimits(entity.Position);
+      // The limits check also rejects NaN and infinities.
+      var finite = CoordinateLimits.IsPositionInLimits(entity.Position);
       if (finite && !MapRules.IsInAnchorBox(entity.Position, entity.Anchor))
         issues.Error(EnIssueCode.MapEntityPositionOutsideAnchor, $"{name} Position {entity.Position} lies outside anchor cell {Format(entity.Anchor)}.", subject);
 
@@ -311,7 +313,7 @@ internal static partial class MapObjectChecks
         issues.Error(EnIssueCode.MapPieceSourceInvalid, $"{name} Source ({source.Kind}): {problem}", subject);
 
       var scale = piece.Scale;
-      var scaleBad = IsFinite(scale.X) && IsFinite(scale.Y) && IsFinite(scale.Z) && (scale.X <= 0 || scale.Y <= 0 || scale.Z <= 0);
+      var scaleBad = FloatChecks.IsFinite(scale) && (scale.X <= 0 || scale.Y <= 0 || scale.Z <= 0);
       var valueProblem = piece.AssetKey == 0 ? "has no asset key"
         : piece.Variant < 0 ? $"has Variant {piece.Variant}; variants are ≥ 0"
         : scaleBad ? $"has Scale {scale}; every component is > 0"
@@ -379,8 +381,4 @@ internal static partial class MapObjectChecks
   }
 
   #endregion
-
-  /// <summary>Describes optional bounds for messages.</summary>
-  private static string Describe(LilBox? box) =>
-    box is { } value ? $"{Format(value.Min)} size {Format(value.Size)}" : "null";
 }

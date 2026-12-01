@@ -2,6 +2,7 @@ using System;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -68,7 +69,7 @@ public sealed partial class LevelMapEditor
   private static void CheckNotFeature(LilCell current, LilPoint cell)
   {
     if (current.Fill == EnCellFill.Feature)
-      throw new InvalidOperationException($"Cell ({cell.X}, {cell.Y}, {cell.Z}) belongs to feature {current.Feature}; remove the feature first.");
+      throw new InvalidOperationException($"Cell {MapText.Format(cell)} belongs to feature {current.Feature}; remove the feature first.");
   }
 
   #endregion
@@ -121,7 +122,7 @@ public sealed partial class LevelMapEditor
   {
     if (current.Opening != value.Opening)
       throw new ArgumentException(
-        $"Face ({face.Cell.X}, {face.Cell.Y}, {face.Cell.Z}, {face.Axis}) has opening {current.Opening}; face writes keep it (got {value.Opening}).", "value");
+        $"Face {MapText.Describe(face)} has opening {current.Opening}; face writes keep it (got {value.Opening}).", "value");
   }
 
   #endregion

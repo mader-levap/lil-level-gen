@@ -9,6 +9,8 @@ using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Validation;
 using LostInLimbo.LevelGen.Internal.Serialization;
+using LostInLimbo.LevelGen.Internal.Utils;
+using static LostInLimbo.LevelGen.Internal.Generator.Map.MapText;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
@@ -147,7 +149,7 @@ internal static class MapGeometryChecks
     foreach (var opening in MapObjects.Live(map.Openings))
     {
       var inset = opening.Inset;
-      if (!IsFinite(inset.MinU) || !IsFinite(inset.MinV) || !IsFinite(inset.MaxU) || !IsFinite(inset.MaxV))
+      if (!FloatChecks.IsFinite(inset))
         issues.Error(EnIssueCode.MapFloatNotFinite, $"Opening {opening.Id} Inset {inset} is not finite.", LilIssueSubject.Opening(opening.Id));
     }
   }
@@ -155,21 +157,18 @@ internal static class MapGeometryChecks
   /// <summary>Reports a vector with a non-finite component.</summary>
   private static void CheckVector(Vector3 value, string field, LilIssueSubject subject, IssueCollector issues)
   {
-    if (!IsFinite(value.X) || !IsFinite(value.Y) || !IsFinite(value.Z))
+    if (!FloatChecks.IsFinite(value))
       issues.Error(EnIssueCode.MapFloatNotFinite, $"{field} {value} is not finite.", subject);
   }
 
   /// <summary>Reports a non-finite rotation, or one that is not of unit length.</summary>
   private static void CheckRotation(Quaternion value, string field, LilIssueSubject subject, IssueCollector issues)
   {
-    if (!IsFinite(value.X) || !IsFinite(value.Y) || !IsFinite(value.Z) || !IsFinite(value.W))
+    if (!FloatChecks.IsFinite(value))
       issues.Error(EnIssueCode.MapFloatNotFinite, $"{field} {value} is not finite.", subject);
     else if (!MapRules.IsUnitRotation(value))
       issues.Error(EnIssueCode.MapRotationNotUnit, $"{field} {value} has length {value.Length()}; rotations are unit quaternions.", subject);
   }
-
-  /// <summary>Whether a float is neither NaN nor an infinity.</summary>
-  private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
   /// <summary>Positions, boxes, rects and anchors within the coordinate limits.</summary>
   private static void CheckLimits(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
@@ -201,7 +200,7 @@ internal static class MapGeometryChecks
       var subject = LilIssueSubject.Entity(entity.Id);
       if (!CoordinateLimits.IsCellInLimits(entity.Anchor))
         GeometryOutOfLimits($"Entity {entity.Id} Anchor {Format(entity.Anchor)}", subject, issues);
-      if (IsFinite(entity.Position) && !CoordinateLimits.IsPositionInLimits(entity.Position))
+      if (FloatChecks.IsFinite(entity.Position) && !CoordinateLimits.IsPositionInLimits(entity.Position))
         issues.Error(EnIssueCode.MapPositionOutOfLimits, $"Entity {entity.Id} Position {entity.Position} lies outside the coordinate limits.", subject);
     }
 
@@ -209,7 +208,7 @@ internal static class MapGeometryChecks
     {
       var piece = map.Pieces[index];
       var subject = LilIssueSubject.Piece(index);
-      if (IsFinite(piece.Position) && !CoordinateLimits.IsPositionInLimits(piece.Position))
+      if (FloatChecks.IsFinite(piece.Position) && !CoordinateLimits.IsPositionInLimits(piece.Position))
         issues.Error(EnIssueCode.MapPositionOutOfLimits, $"Piece {index} Position {piece.Position} lies outside the coordinate limits.", subject);
       if (piece.Source.Box is { IsWithinLimits: false } box)
         GeometryOutOfLimits($"Piece {index} Source.Box {box}", subject, issues);
@@ -217,9 +216,6 @@ internal static class MapGeometryChecks
         GeometryOutOfLimits($"Piece {index} Source.Rect {rect}", subject, issues);
     }
   }
-
-  /// <summary>Whether every component of a vector is finite (non-finite ones are reported by <see cref="CheckFloats"/>).</summary>
-  private static bool IsFinite(Vector3 value) => IsFinite(value.X) && IsFinite(value.Y) && IsFinite(value.Z);
 
   /// <summary>Reports a box, rect or anchor that is invalid or outside the limits.</summary>
   private static void GeometryOutOfLimits(string what, LilIssueSubject subject, IssueCollector issues) =>
@@ -457,12 +453,5 @@ internal static class MapGeometryChecks
       || space.Owners.SortedChunks().Any(entry => !entry.Chunk.IsDefault());
   }
 
-  /// <summary>Describes optional bounds for messages.</summary>
-  private static string Describe(LilBox? box) =>
-    box is { } value ? $"{Format(value.Min)} size {Format(value.Size)}" : "null";
-
   #endregion
-
-  /// <summary>Formats a point as <c>(x, y, z)</c> for messages.</summary>
-  private static string Format(LilPoint point) => $"({point.X}, {point.Y}, {point.Z})";
 }

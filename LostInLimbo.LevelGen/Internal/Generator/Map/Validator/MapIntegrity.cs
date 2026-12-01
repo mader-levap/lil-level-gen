@@ -6,6 +6,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Validation;
+using static LostInLimbo.LevelGen.Internal.Generator.Map.MapText;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
@@ -464,7 +465,4 @@ internal static class MapIntegrity
   }
 
   #endregion
-
-  /// <summary>Formats a point as <c>(x, y, z)</c> for messages.</summary>
-  private static string Format(LilPoint point) => $"({point.X}, {point.Y}, {point.Z})";
 }

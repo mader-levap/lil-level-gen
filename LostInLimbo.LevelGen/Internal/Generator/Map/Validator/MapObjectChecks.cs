@@ -10,6 +10,8 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Generator.Validation;
 using LostInLimbo.LevelGen.Internal.Serialization;
+using LostInLimbo.LevelGen.Internal.Utils;
+using static LostInLimbo.LevelGen.Internal.Generator.Map.MapText;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
@@ -80,7 +82,7 @@ internal static partial class MapObjectChecks
 
       // A non-finite inset is reported as MapFloatNotFinite; a rect outside the limits as MapGeometryOutOfLimits.
       var inset = opening.Inset;
-      var finite = IsFinite(inset.MinU) && IsFinite(inset.MinV) && IsFinite(inset.MaxU) && IsFinite(inset.MaxV);
+      var finite = FloatChecks.IsFinite(inset);
       if (finite && opening.Rect.IsValid && !inset.IsValidFor(opening.Rect))
         issues.Error(EnIssueCode.MapOpeningInsetInvalid, $"{name} Inset {inset} has a negative margin or leaves no clear area in {opening.Rect}.", subject);
     }
@@ -492,15 +494,6 @@ internal static partial class MapObjectChecks
     if (!defined) issues.Error(EnIssueCode.MapEnumUndefined, $"{field} {value} is not a defined {typeof(T).Name}.", subject);
     return defined;
   }
-
-  /// <summary>Whether a float is neither NaN nor an infinity.</summary>
-  private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
-
-  /// <summary>Formats a face as <c>((x, y, z), axis)</c> for messages.</summary>
-  private static string Describe(LilFaceRef face) => $"({Format(face.Cell)}, {face.Axis})";
-
-  /// <summary>Formats a point as <c>(x, y, z)</c> for messages.</summary>
-  private static string Format(LilPoint point) => $"({point.X}, {point.Y}, {point.Z})";
 
   #endregion
 }
