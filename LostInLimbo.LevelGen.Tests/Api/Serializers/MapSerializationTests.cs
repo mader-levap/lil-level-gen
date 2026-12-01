@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -314,7 +315,7 @@ public sealed class MapSerializationTests
     }
 
     [Fact]
-    public void Read_OfCorruptedFixture_LoadsOrThrowsInvalidDataException()
+    public void Read_OfCorruptedFixture_LoadsOrThrowsInvalidDataException_AndEditorConstructsOrThrowsArgumentException()
     {
       // Arrange: Bytes of the fixture; half of the flips aim at the structure before the grids.
       var map = MapFixture.CreateFullyPopulated();
@@ -334,11 +335,22 @@ public sealed class MapSerializationTests
         }
 
         // Assert: Either a world or InvalidDataException; nothing else, out of memory included.
+        LilWorld world;
         try
         {
-          Load(corrupted);
+          world = Load(corrupted);
         }
         catch (InvalidDataException)
+        {
+          continue;
+        }
+
+        // Assert: An editor on the loaded map either constructs or throws ArgumentException; nothing else.
+        try
+        {
+          _ = new LevelMapEditor(world.Map, worldSeed: 0);
+        }
+        catch (ArgumentException)
         {
         }
       }

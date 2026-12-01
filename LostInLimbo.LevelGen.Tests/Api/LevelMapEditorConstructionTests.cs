@@ -1,0 +1,370 @@
+using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Data.Edit.Map;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Tests.Helpers;
+
+namespace LostInLimbo.LevelGen.Tests.Api;
+
+/// <summary>
+/// Tests <see cref="LevelMapEditor"/> construction, string interning, the boundary type and finish
+/// tables, and <see cref="LevelMapEditor.AddSpace"/>.
+/// </summary>
+public sealed class LevelMapEditorConstructionTests
+{
+  /// <summary>A valid boundary type spec.</summary>
+  private static readonly LilBoundaryTypeSpec Wall = new()
+  {
+    Key = "wall.interior", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = 0.2f,
+  };
+
+  /// <summary>Asserts that an action throws <typeparamref name="TException"/> and leaves the map unchanged.</summary>
+  private static void AssertRejected<TException>(LilMap map, Action act) where TException : Exception
+  {
+    var before = map with
+    {
+      Strings = [.. map.Strings],
+      BoundaryTypes = map.BoundaryTypes.Select(entry => entry with { }).ToList(),
+      Finishes = map.Finishes.Select(entry => entry with { }).ToList(),
+      Spaces = [.. map.Spaces],
+    };
+    Assert.Throws<TException>(act);
+    DeepAssert.Equal(before, map);
+  }
+
+  /// <summary>Construction and its checks.</summary>
+  public sealed class ConstructionTests
+  {
+    [Fact]
+    public void New_NullMap_ThrowsArgumentNullException()
+    {
+      // Act/Assert: A missing map is rejected.
+      Assert.Equal("map", Assert.Throws<ArgumentNullException>(() => new LevelMapEditor(null!, 0)).ParamName);
+    }
+
+    [Fact]
+    public void New_MapWithBadReference_ThrowsArgumentException()
+    {
+      // Arrange: An area in a missing space.
+      var map = new LilMap();
+      map.Areas.Add(new LilMapArea { Id = 1, SpaceId = 4 });
+
+      // Act: Construct an editor.
+      var exception = Assert.Throws<ArgumentException>(() => new LevelMapEditor(map, 0));
+
+      // Assert: The parameter and the first issue are named.
+      Assert.Equal("map", exception.ParamName);
+      Assert.Contains("SpaceId 4", exception.Message);
+    }
+
+    [Fact]
+    public void New_FullyPopulatedFixture_ConstructsAndIndexesPortals()
+    {
+      // Arrange: The fixture.
+      var map = MapFixture.CreateFullyPopulated();
+
+      // Act: Construct an editor.
+      var editor = new LevelMapEditor(map, 42);
+
+      // Assert: It wraps the map, keeps the seed and holds the same portal index as the query helper.
+      Assert.Same(map, editor.Map);
+      Assert.Equal(42, editor.WorldSeed);
+      Assert.Equal(LevelMapQueries.GetPortalIndex(map).OrderBy(pair => pair.Key.ToString()), editor.PortalIndex.OrderBy(pair => pair.Key.ToString()));
+      Assert.NotEmpty(editor.PortalIndex);
+    }
+
+    [Fact]
+    public void New_DoesNotChangeTheMap()
+    {
+      // Arrange: The fixture and a second copy of it.
+      var map = MapFixture.CreateFullyPopulated();
+
+      // Act: Construct an editor.
+      _ = new LevelMapEditor(map, 0);
+
+      // Assert: Construction only reads.
+      DeepAssert.Equal(MapFixture.CreateFullyPopulated(), map);
+    }
+  }
+
+  /// <summary>String interning.</summary>
+  public sealed class StringTests
+  {
+    [Fact]
+    public void Intern_AssignsIdsInFirstUseOrderAndDeduplicates()
+    {
+      // Arrange: Editor on a new map.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+
+      // Act: Intern strings, one twice.
+      var first = editor.Intern("storey");
+      var second = editor.Intern("flat");
+      var again = editor.Intern("storey");
+
+      // Assert: Ids follow first use; the repeat returns the same id; "" is 0.
+      Assert.Equal(1, first);
+      Assert.Equal(2, second);
+      Assert.Equal(first, again);
+      Assert.Equal(0, editor.Intern(""));
+      Assert.Equal(["", "storey", "flat"], editor.Map.Strings);
+    }
+
+    [Fact]
+    public void Intern_IsOrdinal()
+    {
+      // Arrange: Editor on a new map.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+
+      // Act: Intern strings differing only in case.
+      var lower = editor.Intern("hall");
+      var upper = editor.Intern("Hall");
+
+      // Assert: Different strings, different ids.
+      Assert.NotEqual(lower, upper);
+    }
+
+    [Fact]
+    public void Intern_OnExistingMap_ContinuesWithSameIds()
+    {
+      // Arrange: A map interned through a first editor.
+      var map = new LilMap();
+      var first = new LevelMapEditor(map, 0);
+      first.Intern("a");
+      first.Intern("b");
+
+      // Act: A second editor on the same map interns a known and a new string.
+      var second = new LevelMapEditor(map, 0);
+      var known = second.Intern("b");
+      var added = second.Intern("c");
+
+      // Assert: The known string keeps its id; the new one is appended.
+      Assert.Equal(2, known);
+      Assert.Equal(3, added);
+    }
+
+    [Fact]
+    public void Intern_OnMapWithDuplicateStrings_UsesLowestId()
+    {
+      // Arrange: A hand-edited map holding a string twice.
+      var map = new LilMap();
+      map.Strings.AddRange(["x", "x"]);
+
+      // Act: Intern it through an editor.
+      var id = new LevelMapEditor(map, 0).Intern("x");
+
+      // Assert: The lowest id wins and nothing is appended.
+      Assert.Equal(1, id);
+      Assert.Equal(3, map.Strings.Count);
+    }
+
+    [Fact]
+    public void TryGetStringId_SeesInternedStringsWithoutAdding()
+    {
+      // Arrange: Editor with one interned string.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      var id = editor.Intern("room");
+
+      // Act: Look up a known and an unknown string.
+      var found = editor.TryGetStringId("room", out var foundId);
+      var missing = editor.TryGetStringId("hall", out var missingId);
+
+      // Assert: Found with its id; the unknown one is not interned.
+      Assert.True(found);
+      Assert.Equal(id, foundId);
+      Assert.False(missing);
+      Assert.Equal(0, missingId);
+      Assert.Equal(2, editor.Map.Strings.Count);
+    }
+
+    [Fact]
+    public void Intern_Null_ThrowsArgumentNullException()
+    {
+      // Arrange: Editor on a new map.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+
+      // Act/Assert: Null is rejected by both methods.
+      Assert.Throws<ArgumentNullException>(() => editor.Intern(null!));
+      Assert.Throws<ArgumentNullException>(() => editor.TryGetStringId(null!, out _));
+    }
+  }
+
+  /// <summary>Boundary type and finish tables.</summary>
+  public sealed class TableTests
+  {
+    [Fact]
+    public void AddBoundaryType_StoresFieldsAndReturnsNextIndex()
+    {
+      // Arrange: Editor on a new map.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+
+      // Act: Add a boundary type with flags.
+      var index = editor.AddBoundaryType(Wall);
+
+      // Assert: Index 1, fields and flags read back, key interned.
+      Assert.Equal(1, index);
+      var entry = editor.Map.BoundaryTypes[index];
+      Assert.Equal(new LilBoundaryType { Id = 1, Kind = EnBoundaryKind.Wall, Flags = Wall.Flags, Thickness = 0.2f, Key = editor.Intern("wall.interior") }, entry);
+    }
+
+    [Fact]
+    public void AddBoundaryType_SameEntryTwice_ReturnsSameIndex()
+    {
+      // Arrange: Editor with the wall added.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      var first = editor.AddBoundaryType(Wall);
+
+      // Act: Add an identical spec again.
+      var second = editor.AddBoundaryType(Wall with { });
+
+      // Assert: Deduplicated.
+      Assert.Equal(first, second);
+      Assert.Equal(2, editor.Map.BoundaryTypes.Count);
+    }
+
+    [Fact]
+    public void AddBoundaryType_SameKeyDifferentFields_ThrowsAndChangesNothing()
+    {
+      // Arrange: Editor with the wall added.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      editor.AddBoundaryType(Wall);
+
+      // Act/Assert: A thicker wall under the same key is a conflict.
+      AssertRejected<InvalidOperationException>(editor.Map, () => editor.AddBoundaryType(Wall with { Thickness = 0.3f }));
+    }
+
+    public static TheoryData<LilBoundaryTypeSpec> InvalidSpecs => new()
+    {
+      Wall with { Key = "" },
+      Wall with { Kind = EnBoundaryKind.None },
+      Wall with { Kind = (EnBoundaryKind)200 },
+      Wall with { Flags = (EnBoundaryFlags)0x80 },
+      Wall with { Thickness = 0f },
+      Wall with { Thickness = 1f },
+      Wall with { Thickness = -0.1f },
+      Wall with { Thickness = float.NaN },
+      Wall with { Thickness = float.PositiveInfinity },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidSpecs))]
+    public void AddBoundaryType_InvalidSpec_ThrowsArgumentExceptionAndChangesNothing(LilBoundaryTypeSpec spec)
+    {
+      // Arrange: Editor on a new map.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+
+      // Act/Assert: Rejected without interning the key or adding an entry.
+      AssertRejected<ArgumentException>(editor.Map, () => editor.AddBoundaryType(spec));
+    }
+
+    [Fact]
+    public void AddBoundaryType_NullSpecOrKey_ThrowsArgumentNullException()
+    {
+      // Arrange: Editor on a new map.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+
+      // Act/Assert: Missing spec and missing key are rejected.
+      Assert.Throws<ArgumentNullException>(() => editor.AddBoundaryType(null!));
+      Assert.Throws<ArgumentNullException>(() => editor.AddBoundaryType(Wall with { Key = null! }));
+    }
+
+    [Fact]
+    public void AddFinish_DeduplicatesByKey()
+    {
+      // Arrange: Editor on a new map.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+
+      // Act: Add two finishes, one twice.
+      var plaster = editor.AddFinish("plaster.white");
+      var tile = editor.AddFinish("tile.bathroom");
+      var again = editor.AddFinish("plaster.white");
+
+      // Assert: Indices 1 and 2; the repeat returns the first.
+      Assert.Equal(1, plaster);
+      Assert.Equal(2, tile);
+      Assert.Equal(plaster, again);
+      Assert.Equal(3, editor.Map.Finishes.Count);
+    }
+
+    [Fact]
+    public void AddFinish_EmptyOrNullKey_Throws()
+    {
+      // Arrange: Editor on a new map.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+
+      // Act/Assert: Empty and null keys are rejected.
+      AssertRejected<ArgumentException>(editor.Map, () => editor.AddFinish(""));
+      Assert.Throws<ArgumentNullException>(() => editor.AddFinish(null!));
+    }
+
+    [Fact]
+    public void TryGet_FindsEntriesAddedBeforeConstruction()
+    {
+      // Arrange: A map filled through a first editor.
+      var map = new LilMap();
+      var first = new LevelMapEditor(map, 0);
+      var wall = first.AddBoundaryType(Wall);
+      var tile = first.AddFinish("tile");
+
+      // Act: Look them up through a new editor.
+      var second = new LevelMapEditor(map, 0);
+      var foundWall = second.TryGetBoundaryType("wall.interior", out var wallIndex);
+      var foundTile = second.TryGetFinish("tile", out var tileIndex);
+      var foundMissing = second.TryGetFinish("brick", out var missingIndex);
+
+      // Assert: Both found with their indices; the unknown key is not.
+      Assert.True(foundWall);
+      Assert.Equal(wall, wallIndex);
+      Assert.True(foundTile);
+      Assert.Equal(tile, tileIndex);
+      Assert.False(foundMissing);
+      Assert.Equal(0, missingIndex);
+    }
+
+    [Fact]
+    public void TryGet_KeyOfOtherTable_IsNotFound()
+    {
+      // Arrange: A finish whose key is a known string but no boundary type.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      editor.AddFinish("shared");
+
+      // Act/Assert: The boundary type table does not have it.
+      Assert.False(editor.TryGetBoundaryType("shared", out _));
+    }
+
+    [Fact]
+    public void AddFinish_PastTableMaximum_Throws()
+    {
+      // Arrange: A finish table filled to the maximum through the editor.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      for (var index = 1; index < LilMap.MaxTableCount; index++) editor.AddFinish($"f{index}");
+      Assert.Equal(LilMap.MaxTableCount, editor.Map.Finishes.Count);
+
+      // Act/Assert: One more is rejected; an existing key still resolves.
+      Assert.Throws<InvalidOperationException>(() => editor.AddFinish("one.too.many"));
+      Assert.Equal(LilMap.MaxTableCount, editor.Map.Finishes.Count);
+      Assert.Equal(LilMap.MaxTableCount - 1, editor.AddFinish($"f{LilMap.MaxTableCount - 1}"));
+    }
+  }
+
+  /// <summary>Spaces.</summary>
+  public sealed class SpaceTests
+  {
+    [Fact]
+    public void AddSpace_AssignsCountPlusOne()
+    {
+      // Arrange: A map that already holds a removed space.
+      var map = new LilMap();
+      map.Spaces.Add(new LilSpace { Id = 1, Removed = true });
+      var editor = new LevelMapEditor(map, 0);
+
+      // Act: Add two spaces.
+      var first = editor.AddSpace();
+      var second = editor.AddSpace();
+
+      // Assert: Ids continue after the tombstone; new spaces are live and empty.
+      Assert.Equal(2, first);
+      Assert.Equal(3, second);
+      Assert.False(map.Spaces[1].Removed);
+      Assert.Null(map.Spaces[1].Bounds);
+    }
+  }
+}
