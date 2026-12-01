@@ -12,7 +12,7 @@ namespace LostInLimbo.LevelGen.Api.Editor;
 /// <summary>Object creation with rules: passages and entities.</summary>
 public sealed partial class LevelMapEditor
 {
-  #region Passages
+  #region Add passages
 
   /// <summary>
   /// Create a passage between two areas. It starts <see cref="EnPassageState.Planned"/> with empty element
@@ -61,9 +61,20 @@ public sealed partial class LevelMapEditor
     return passage.Id;
   }
 
+  /// <summary>The live passage a new element links to, or <see langword="null"/> for id 0.</summary>
+  /// <exception cref="ArgumentException">No such passage, or it is removed.</exception>
+  private LilPassage? GetLinkedPassage(int id, string paramName)
+  {
+    if (id == 0) return null;
+    if (id < 0 || id > Map.Passages.Count) throw new ArgumentException($"Passage {id} does not exist.", paramName);
+    var passage = Map.Passages[id - 1];
+    if (passage.Removed) throw new ArgumentException($"Passage {id} is removed.", paramName);
+    return passage;
+  }
+
   #endregion
 
-  #region Entities
+  #region Add entities
 
   /// <summary>
   /// Place an entity. Its area is the owner of its anchor cell, looked up on demand, so it follows later

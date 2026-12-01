@@ -12,7 +12,7 @@ namespace LostInLimbo.LevelGen.Api.Editor;
 /// <summary>Object creation with rules: portals, and marking passages realized.</summary>
 public sealed partial class LevelMapEditor
 {
-  #region Portals
+  #region Add portals
 
   /// <summary>
   /// Link two face rectangles by a portal and add both ends to the portal index. The transform between

@@ -3,17 +3,15 @@ using System.Collections.Generic;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
-using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
-using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Serialization;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
-/// <summary>Object creation with rules: openings, features and passage links.</summary>
+/// <summary>Object creation with rules: openings.</summary>
 public sealed partial class LevelMapEditor
 {
-  #region Openings
+  #region Add openings
 
   /// <summary>
   /// Cut an opening into a rectangle of faces: stamps <c>Opening = Id</c> into every face of the rect,
@@ -130,135 +128,6 @@ public sealed partial class LevelMapEditor
         throw new ArgumentException($"Lock {sorted[index].Type} on {sorted[index].RequiresPoi} is repeated.", paramName);
     }
     return sorted;
-  }
-
-  #endregion
-
-  #region Features
-
-  /// <summary>
-  /// Place a feature: writes a feature cell into every cell of the box (space bounds grow) and clears every
-  /// face between two cells of the box to the default (no boundary, no finishes).
-  /// </summary>
-  /// <remarks>
-  /// <para>
-  /// Every cell of the box must be <see cref="EnCellFill.Empty"/> (carve first; a feature never replaces a
-  /// solid or another feature), and no face inside the box may carry an opening (an opening is never cut
-  /// silently).
-  /// </para>
-  /// <para>
-  /// A mounted ladder or rope needs support, by the same rule as wall and ceiling mounts of entities: a
-  /// boundary type with <see cref="EnBoundaryFlags.Mountable"/> on the named face, or a solid cell behind it.
-  /// A ladder needs it at every cell of the box on the mounted side; a rope at every cell of the box's top
-  /// layer. Openings are not considered.
-  /// </para>
-  /// <para>With a passage, the new id is appended to the passage's <c>FeatureIds</c>.</para>
-  /// </remarks>
-  /// <param name="spec">The feature's caller-set fields.</param>
-  /// <returns>The new feature's id.</returns>
-  /// <exception cref="ArgumentNullException"><paramref name="spec"/> is <see langword="null"/>.</exception>
-  /// <exception cref="ArgumentException">
-  /// The space or passage is unknown or removed; the box is invalid or outside the coordinate limits; the
-  /// kind or mount is undefined or the mount not allowed for the kind (<see cref="FeatureKinds.AllowsMount"/>);
-  /// a direction is missing on stairs or ramps, set on another kind, undefined or not cardinal.
-  /// </exception>
-  /// <exception cref="InvalidOperationException">
-  /// A cell of the box is not empty; an opening has faces inside the box; a mounted ladder or rope has no support.
-  /// </exception>
-  public int AddFeature(LilFeatureSpec spec)
-  {
-    if (spec is null) throw new ArgumentNullException(nameof(spec));
-    var space = GetLiveSpace(spec.SpaceId, nameof(spec));
-    CheckFeatureInput(spec);
-    var passage = GetLinkedPassage(spec.PassageId, nameof(spec));
-    var innerRects = InnerRects(spec.Box);
-    CheckFeatureState(space, spec, innerRects);
-
-    // Everything is checked; from here on the call only writes.
-    var feature = new LilFeature
-    {
-      Id = Map.Features.Count + 1,
-      SpaceId = spec.SpaceId,
-      Kind = spec.Kind,
-      Box = spec.Box,
-      Direction = spec.Direction,
-      Mount = spec.Mount,
-    };
-    var cellValue = LilCell.OfFeature(feature.Id);
-    ForEachCellIn(spec.Box, cell => WriteCellTracked(space, cell, LilCell.Empty, cellValue));
-    foreach (var rect in innerRects) space.FillFaces(rect, default);
-    Map.Features.Add(feature);
-    passage?.FeatureIds.Add(feature.Id);
-    return feature.Id;
-  }
-
-  /// <summary>Checks of a feature spec that need nothing from the map.</summary>
-  private static void CheckFeatureInput(LilFeatureSpec spec)
-  {
-    const string param = nameof(spec);
-    CheckBox(spec.Box, param);
-    if (!EnumBytes<EnFeatureKind>.IsDefined((byte)spec.Kind)) throw new ArgumentException($"Feature kind {spec.Kind} is not defined.", param);
-    if (!EnumBytes<EnMount>.IsDefined((byte)spec.Mount)) throw new ArgumentException($"Mount {spec.Mount} is not defined.", param);
-    if (spec.Kind.NeedsDirection() != spec.Direction.HasValue)
-      throw new ArgumentException($"A {spec.Kind} {(spec.Kind.NeedsDirection() ? "needs a" : "takes no")} direction.", param);
-    if (spec.Direction is { } direction && (!EnumBytes<EnDir>.IsDefined((byte)direction) || !direction.IsCardinal()))
-      throw new ArgumentException($"Direction {direction} is not a cardinal direction.", param);
-    if (!spec.Kind.AllowsMount(spec.Mount))
-      throw new ArgumentException($"A {spec.Kind} can't have mount {spec.Mount}.", param);
-  }
-
-  /// <summary>Empty cells, no opening inside the box, support of a mounted ladder or rope.</summary>
-  private void CheckFeatureState(LilSpace space, LilFeatureSpec spec, List<LilFaceRect> innerRects)
-  {
-    ForEachCellIn(spec.Box, cell =>
-    {
-      var fill = space.GetCell(cell).Fill;
-      if (fill != EnCellFill.Empty)
-        throw new InvalidOperationException($"Cell {cell} is {fill}; a feature needs empty cells (carve first).");
-    });
-    foreach (var rect in innerRects)
-    {
-      foreach (var face in rect.Faces())
-      {
-        var opening = space.GetFace(face).Opening;
-        if (opening != 0) throw new InvalidOperationException($"Opening {opening} has face {face} inside the feature's box.");
-      }
-    }
-
-    if (spec.Mount == EnMount.None) return;
-    ForEachCellIn(MapRules.MountedLayer(spec.Box, spec.Mount), cell =>
-    {
-      if (!MapRules.HasSupport(Map, space, cell, spec.Mount))
-        throw new InvalidOperationException($"The {spec.Kind} has no support at mount {spec.Mount} of cell {cell}.");
-    });
-  }
-
-  /// <summary>The faces between two cells of a box, one rect per inner plane (none along an axis of size 1).</summary>
-  private static List<LilFaceRect> InnerRects(LilBox box)
-  {
-    var rects = new List<LilFaceRect>();
-    foreach (var axis in new[] { EnDimension.X, EnDimension.Y, EnDimension.Z })
-    {
-      var (plane, minU, minV) = FaceAddressing.FromPoint(axis, box.Min);
-      var (depth, sizeU, sizeV) = FaceAddressing.FromPoint(axis, box.Size);
-      for (var offset = 1; offset < depth; offset++) rects.Add(new LilFaceRect(axis, plane + offset, minU, minV, sizeU, sizeV));
-    }
-    return rects;
-  }
-
-  #endregion
-
-  #region Passage links
-
-  /// <summary>The live passage a new element links to, or <see langword="null"/> for id 0.</summary>
-  /// <exception cref="ArgumentException">No such passage, or it is removed.</exception>
-  private LilPassage? GetLinkedPassage(int id, string paramName)
-  {
-    if (id == 0) return null;
-    if (id < 0 || id > Map.Passages.Count) throw new ArgumentException($"Passage {id} does not exist.", paramName);
-    var passage = Map.Passages[id - 1];
-    if (passage.Removed) throw new ArgumentException($"Passage {id} is removed.", paramName);
-    return passage;
   }
 
   #endregion
