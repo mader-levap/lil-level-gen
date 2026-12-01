@@ -1,11 +1,10 @@
 using System.Buffers.Binary;
-using System.Numerics;
 using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
-using LostInLimbo.LevelGen.Data.Edit.Map;
-using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Serialization;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;

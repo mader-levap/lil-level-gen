@@ -52,7 +52,7 @@ Traceability, checked by the map validator once UNDERTAKING_03 lands:
 
 ## Working with a map
 
-- **Writing:** `LevelMapEditor` (`Api/`) is the single writer, used by both the generator and the editor app.
+- **Writing:** `LevelMapEditor` (`Api/Editor/`) is the single writer, used by both the generator and the editor app.
   - Every call is checked against the map rules and throws on a violation.
   - Bounds stay tight after every write.
   - Removing an object clears every reference to it.

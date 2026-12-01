@@ -6,7 +6,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 namespace LostInLimbo.LevelGen.Data.Edit.Map;
 
 /// <summary>
-/// Input of <see cref="Api.LevelMapEditor.AddPassage"/>: the caller-set fields of a new
+/// Input of <see cref="Api.Editor.LevelMapEditor.AddPassage"/>: the caller-set fields of a new
 /// <see cref="LilPassage"/>. The editor sets the id, the state (<see cref="EnPassageState.Planned"/>) and
 /// the element lists (filled later by passing the passage's id when adding openings, features and portals).
 /// </summary>

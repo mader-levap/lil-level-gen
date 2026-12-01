@@ -5,7 +5,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 namespace LostInLimbo.LevelGen.Data.Edit.Map;
 
 /// <summary>
-/// Input of <see cref="Api.LevelMapEditor.AddArea"/>: the caller-set fields of a <see cref="LilMapArea"/>.
+/// Input of <see cref="Api.Editor.LevelMapEditor.AddArea"/>: the caller-set fields of a <see cref="LilMapArea"/>.
 /// The editor assigns the id, depth, seed and state, links the area to its parent and interns the strings.
 /// </summary>
 public sealed record LilAreaSpec

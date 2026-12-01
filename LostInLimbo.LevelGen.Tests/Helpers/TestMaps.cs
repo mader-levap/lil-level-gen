@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -6,7 +7,7 @@ namespace LostInLimbo.LevelGen.Tests.Helpers;
 
 /// <summary>
 /// Every hand-made map the tests start from, in one place. Each map is a nested class with its layout
-/// constants, <c>CreateEditor()</c> (a <see cref="Api.LevelMapEditor"/> over a fresh copy, built with the map's
+/// constants, <c>CreateEditor()</c> (a <see cref="LevelMapEditor"/> over a fresh copy, built with the map's
 /// world seed) and <c>Create()</c> (the fresh map).
 /// </summary>
 /// <remarks>

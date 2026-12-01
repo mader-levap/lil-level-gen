@@ -8,7 +8,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Serialization;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
-namespace LostInLimbo.LevelGen.Api;
+namespace LostInLimbo.LevelGen.Api.Editor;
 
 /// <summary>
 /// The only writer of one <see cref="LilMap"/>: interns strings, creates objects and table entries, and

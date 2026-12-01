@@ -7,7 +7,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Serialization;
 
-namespace LostInLimbo.LevelGen.Api;
+namespace LostInLimbo.LevelGen.Api.Editor;
 
 /// <summary>Object creation with rules: passages and entities.</summary>
 public sealed partial class LevelMapEditor

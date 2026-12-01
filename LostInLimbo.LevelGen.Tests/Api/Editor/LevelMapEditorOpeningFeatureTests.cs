@@ -1,4 +1,4 @@
-using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -8,7 +8,7 @@ using LostInLimbo.LevelGen.Tests.Helpers;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.HallGarden;
 
-namespace LostInLimbo.LevelGen.Tests.Api;
+namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 
 /// <summary>
 /// Tests <see cref="LevelMapEditor.AddOpening"/> and <see cref="LevelMapEditor.AddFeature"/>: what they

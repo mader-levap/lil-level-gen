@@ -1,4 +1,4 @@
-using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result;
@@ -9,7 +9,7 @@ using LostInLimbo.LevelGen.Tests.Helpers;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.PlannedTree;
 
-namespace LostInLimbo.LevelGen.Tests.Api;
+namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 
 /// <summary>
 /// Tests the geometry and ownership writes of <see cref="LevelMapEditor"/> (<c>SetCell</c>, <c>FillCells</c>,

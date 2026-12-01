@@ -3,7 +3,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 namespace LostInLimbo.LevelGen.Data.Edit.Map;
 
 /// <summary>
-/// Input of <see cref="Api.LevelMapEditor.AddBoundaryType"/>: the caller-set fields of a
+/// Input of <see cref="Api.Editor.LevelMapEditor.AddBoundaryType"/>: the caller-set fields of a
 /// <see cref="LilBoundaryType"/>. The editor interns <see cref="Key"/> and assigns the table index.
 /// </summary>
 /// <remarks>

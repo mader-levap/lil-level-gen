@@ -6,7 +6,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 namespace LostInLimbo.LevelGen.Data.Edit.Map;
 
 /// <summary>
-/// Input of <see cref="Api.LevelMapEditor.AddOpening"/>: the caller-set fields of a new
+/// Input of <see cref="Api.Editor.LevelMapEditor.AddOpening"/>: the caller-set fields of a new
 /// <see cref="LilOpening"/>. The editor sets the id, stamps the faces and stores a sorted copy of the locks.
 /// </summary>
 public sealed record LilOpeningSpec

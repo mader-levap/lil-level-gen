@@ -5,7 +5,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 namespace LostInLimbo.LevelGen.Data.Edit.Map;
 
 /// <summary>
-/// Input of <see cref="Api.LevelMapEditor.AddPortal"/>: the caller-set fields of a new
+/// Input of <see cref="Api.Editor.LevelMapEditor.AddPortal"/>: the caller-set fields of a new
 /// <see cref="LilPortal"/>. The editor sets the id and updates its portal index.
 /// </summary>
 public sealed record LilPortalSpec

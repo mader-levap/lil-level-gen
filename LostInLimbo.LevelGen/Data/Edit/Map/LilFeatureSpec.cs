@@ -4,7 +4,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 namespace LostInLimbo.LevelGen.Data.Edit.Map;
 
 /// <summary>
-/// Input of <see cref="Api.LevelMapEditor.AddFeature"/>: the caller-set fields of a new
+/// Input of <see cref="Api.Editor.LevelMapEditor.AddFeature"/>: the caller-set fields of a new
 /// <see cref="LilFeature"/>. The editor sets the id, writes the feature cells and clears the faces inside the box.
 /// </summary>
 public sealed record LilFeatureSpec

@@ -4,7 +4,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Serialization;
 
-namespace LostInLimbo.LevelGen.Api;
+namespace LostInLimbo.LevelGen.Api.Editor;
 
 /// <summary>
 /// Removal: each method first clears every live reference to the object, then sets <c>Removed</c>. The
