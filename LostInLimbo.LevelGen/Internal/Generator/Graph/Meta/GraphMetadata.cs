@@ -68,7 +68,7 @@ internal sealed class GraphMetadata(LilGraph? graph)
     }
 
     var flood = new GraphFlood(graph);
-    var requiredPois = CollectRequiredPois(graph);
+    var requiredPois = graph.CollectRequiredPois();
 
     // One independent analysis per start POI, in deterministic node then POI order.
     foreach (var node in graph.Nodes)
@@ -89,24 +89,6 @@ internal sealed class GraphMetadata(LilGraph? graph)
     }
   }
 
-  /// <summary>
-  /// Collects every POI identifier that at least one passage condition requires.
-  /// </summary>
-  /// <param name="graph">Graph whose passages are scanned.</param>
-  /// <returns>Identifiers of all required POIs; empty when no passage has a condition.</returns>
-  private static HashSet<Guid> CollectRequiredPois(LilGraph graph)
-  {
-    var required = new HashSet<Guid>();
-    foreach (var edge in graph.Edges)
-    {
-      foreach (var condition in edge.Conditions)
-      {
-        required.Add(condition.RequiresPoi);
-      }
-    }
-
-    return required;
-  }
 
   /// <summary>
   /// Computes the reach entries of every node reachable from one start POI: the base flood

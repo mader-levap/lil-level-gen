@@ -114,7 +114,7 @@ internal sealed class GraphFlood
           // Incidence direction is pre-filtered, so the other endpoint is always walkable.
           var nextId = edge.From == nodeId ? edge.To : edge.From;
           if (reached.Contains(nextId)) continue;
-          if (HoldsAll(held, edge.Conditions)) Arrive(nextId);
+          if (edge.IsOpenWith(held)) Arrive(nextId);
           else waiting.Add((edge, nextId));
         }
       }
@@ -129,7 +129,7 @@ internal sealed class GraphFlood
       foreach (var (edge, nextId) in retry)
       {
         if (reached.Contains(nextId)) continue;
-        if (HoldsAll(held, edge.Conditions)) Arrive(nextId);
+        if (edge.IsOpenWith(held)) Arrive(nextId);
         else waiting.Add((edge, nextId));
       }
     }
@@ -149,19 +149,6 @@ internal sealed class GraphFlood
     }
   }
 
-  /// <summary>Checks whether every condition of a passage is held.</summary>
-  /// <param name="held">Held POIs.</param>
-  /// <param name="conditions">Conditions of the passage; an open passage always passes.</param>
-  /// <returns>True when all conditions are held.</returns>
-  private static bool HoldsAll(HashSet<Guid> held, List<LilCondition> conditions)
-  {
-    foreach (var condition in conditions)
-    {
-      if (!held.Contains(condition.RequiresPoi)) return false;
-    }
-
-    return true;
-  }
 
   /// <summary>Appends an edge to the incident list of a node.</summary>
   /// <param name="nodeId">Node the edge is incident to.</param>

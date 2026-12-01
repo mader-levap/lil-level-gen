@@ -314,36 +314,12 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
   /// <param name="cancellationToken">Token checked on every fixpoint iteration.</param>
   private void CheckTraversals(CancellationToken cancellationToken)
   {
-    var collectedPois = new HashSet<Guid>();
-
-    foreach (var nodeId in _startNodeIds)
-      FloodNode(_flooded, collectedPois, nodeId);
-
-    var changed = true;
-    while (changed)
-    {
-      // Up to one iteration per node, each scanning all edges.
-      cancellationToken.ThrowIfCancellationRequested();
-      changed = false;
-      foreach (var edge in _graph!.Edges)
-      {
-        if (!IsPassable(edge, collectedPois)) continue;
-
-        // Forward direction: From -> To, valid for both passage directions.
-        if (_flooded.Contains(edge.From) && FloodNode(_flooded, collectedPois, edge.To)) changed = true;
-
-        // Backward direction: only bidirectional passages can be walked against their From -> To sense.
-        if (edge.Direction == EnPassageDirection.Bidirectional
-            && _flooded.Contains(edge.To)
-            && FloodNode(_flooded, collectedPois, edge.From))
-          changed = true;
-      }
-    }
+    var collectedPois = FloodKeyDoor(_flooded, excluded: null, cancellationToken);
 
     // Outcome pass: every gate the player can stand at but never open.
     foreach (var edge in _graph!.Edges)
     {
-      if (edge.Conditions.Count == 0 || IsPassable(edge, collectedPois)) continue;
+      if (edge.Conditions.Count == 0 || edge.IsOpenWith(collectedPois)) continue;
 
       // Only a gate the player can actually stand at is a softlock. A conditioned edge with
       // both sides outside the flooded region lives inside an unreachable branch - there the
@@ -408,15 +384,16 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
 
       // Two floods per reachable one-way passage.
       cancellationToken.ThrowIfCancellationRequested();
-      referencedSolutions ??= BuildReferencedSolutions();
-      CheckOneWay(edge, referencedSolutions);
+      referencedSolutions ??= _graph.CollectRequiredPois();
+      CheckOneWay(edge, referencedSolutions, cancellationToken);
     }
   }
 
   /// <summary>Checks one reachable one-way passage; see <see cref="CheckGoalBeatability"/>.</summary>
   /// <param name="edge">Reachable one-way passage.</param>
   /// <param name="referencedSolutions">Ids of all POIs referenced by passage conditions.</param>
-  private void CheckOneWay(LilEdge edge, HashSet<Guid> referencedSolutions)
+  /// <param name="cancellationToken">Token checked inside the condition-aware flood.</param>
+  private void CheckOneWay(LilEdge edge, HashSet<Guid> referencedSolutions, CancellationToken cancellationToken)
   {
     // Flood the far side structurally to see what a player crossing the point of no
     // return could still reach.
@@ -435,7 +412,8 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
 
     // What stays winnable without ever crossing: condition-aware, with the far side off
     // limits for both standing around and picking anything up.
-    var canWin = FloodExcluding(farSide);
+    var canWin = new HashSet<Guid>();
+    FloodKeyDoor(canWin, farSide, cancellationToken);
 
     // The level stays winnable without crossing: a voluntary dead end is legal.
     if (IsWinning(canWin)) return;
@@ -564,51 +542,56 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
     return adjacency;
   }
 
-  /// <summary>Floods everything a player can reach without ever entering an excluded
-  /// node: starts first, then a fixpoint over the passages with the same traversal rules
-  /// as the main pass (bidirectional both ways, one-way forward only), conditions enforced
-  /// and POIs collected only from non-excluded nodes. Models a playthrough that stays on
-  /// the near side of a point of no return.</summary>
-  /// <param name="excluded">Node ids the flood must never enter; the far side of a one-way.</param>
+  /// <summary>
+  /// Key-door flood from every start node until no new node becomes reachable: open passages
+  /// are walked forward, bidirectional ones also backward, and every flooded node's POIs are
+  /// collected on arrival. With <paramref name="excluded"/> the flood models a playthrough that
+  /// stays on the near side of a point of no return: excluded nodes are never entered, so their
+  /// POIs are never collected.
+  /// </summary>
+  /// <param name="reached">Receives the ids of the reached nodes.</param>
+  /// <param name="excluded">Node ids the flood must never enter, e.g. the far side of a one-way; <see langword="null"/> excludes nothing.</param>
+  /// <param name="cancellationToken">Token checked on every fixpoint iteration.</param>
   /// <returns>
-  /// Ids of the reached nodes; empty when every start node sits inside
-  /// <paramref name="excluded"/>. Deterministic: edges are scanned in list order and the
-  /// reached set does not depend on hash-set iteration order.
+  /// Ids of the collected POIs. Deterministic: edges are scanned in list order and the reached
+  /// set does not depend on hash-set iteration order. <paramref name="reached"/> stays empty
+  /// when every start node is excluded.
   /// </returns>
-  private HashSet<Guid> FloodExcluding(HashSet<Guid> excluded)
+  private HashSet<Guid> FloodKeyDoor(HashSet<Guid> reached, HashSet<Guid>? excluded, CancellationToken cancellationToken)
   {
-    var reached = new HashSet<Guid>();
     var collectedPois = new HashSet<Guid>();
 
     foreach (var nodeId in _startNodeIds)
     {
-      if (excluded.Contains(nodeId)) continue;
+      if (excluded?.Contains(nodeId) == true) continue;
       FloodNode(reached, collectedPois, nodeId);
     }
 
     var changed = true;
     while (changed)
     {
+      // Up to one iteration per node, each scanning all edges.
+      cancellationToken.ThrowIfCancellationRequested();
       changed = false;
       foreach (var edge in _graph!.Edges)
       {
-        if (!IsPassable(edge, collectedPois)) continue;
+        if (!edge.IsOpenWith(collectedPois)) continue;
 
         // Forward direction: From -> To, valid for both passage directions.
-        if (reached.Contains(edge.From) && !excluded.Contains(edge.To)
+        if (reached.Contains(edge.From) && excluded?.Contains(edge.To) != true
             && FloodNode(reached, collectedPois, edge.To))
           changed = true;
 
-        // Backward direction: only bidirectional passages can be walked against their sense.
+        // Backward direction: only bidirectional passages can be walked against their From -> To sense.
         if (edge.Direction == EnPassageDirection.Bidirectional
             && reached.Contains(edge.To)
-            && !excluded.Contains(edge.From)
+            && excluded?.Contains(edge.From) != true
             && FloodNode(reached, collectedPois, edge.From))
           changed = true;
       }
     }
 
-    return reached;
+    return collectedPois;
   }
 
   /// <summary>Checks whether a flood state wins the level: at least one exit node was
@@ -700,22 +683,6 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
       $"One-way passage {edge.Id} is a point of no return: the far side cannot reach the Exit.", edgeSubject);
   }
 
-  /// <summary>Builds the set of all POI ids referenced by passage conditions.</summary>
-  /// <returns>
-  /// Ids of every <see cref="LilCondition.RequiresPoi"/> across all edges. Deterministic:
-  /// edges and conditions are scanned in list order; the result is a set used only for
-  /// membership tests, so iteration order never affects output.
-  /// </returns>
-  private HashSet<Guid> BuildReferencedSolutions()
-  {
-    var referencedSolutions = new HashSet<Guid>();
-    foreach (var edge in _graph!.Edges)
-    {
-      foreach (var condition in edge.Conditions)
-        referencedSolutions.Add(condition.RequiresPoi);
-    }
-    return referencedSolutions;
-  }
 
   /// <summary>Checks whether any node holding an <see cref="EnPoiType.Exit"/> POI is
   /// contained in the given node id set.</summary>
@@ -791,20 +758,6 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
     _flooded.Contains(edge.From)
     || (edge.Direction == EnPassageDirection.Bidirectional && _flooded.Contains(edge.To));
 
-  /// <summary>
-  /// Checks whether a passage can be used given the POIs collected so far.
-  /// </summary>
-  /// <param name="edge">Passage to check.</param>
-  /// <param name="collectedPois">Identifiers of POIs inside already flooded nodes.</param>
-  /// <returns>True when every condition of the passage references a collected POI.</returns>
-  private static bool IsPassable(LilEdge edge, HashSet<Guid> collectedPois)
-  {
-    foreach (var condition in edge.Conditions)
-    {
-      if (!collectedPois.Contains(condition.RequiresPoi)) return false;
-    }
-    return true;
-  }
 
   #endregion
 }
