@@ -1,7 +1,6 @@
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
-using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
@@ -24,14 +23,6 @@ public sealed class LevelMapEditorFeatureTests
 
   /// <summary>A 1×2 doorway in <see cref="Wall"/> at Y = 1.</summary>
   private static readonly LilOpeningSpec Door = new() { SpaceId = 1, Rect = new LilFaceRect(EnDimension.X, 4, 1, 0, 1, 2), Kind = EnOpeningKind.Doorway };
-
-  /// <summary>Asserts that an action throws <typeparamref name="TException"/> and leaves the map unchanged.</summary>
-  private static void AssertRejected<TException>(LevelMapEditor editor, Action act) where TException : Exception
-  {
-    var before = WorldCopy.Copy(new LilWorld { Map = editor.Map })!.Map;
-    Assert.Throws<TException>(act);
-    DeepAssert.Equal(before, editor.Map);
-  }
 
   #endregion
 
@@ -72,8 +63,8 @@ public sealed class LevelMapEditorFeatureTests
       editor.AddFeature(Stairs with { Box = Box(3, 0, 0, 3, 0, 0) });
 
       // Act/Assert: Over the solid, and over the other feature.
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddFeature(Stairs));
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddFeature(Stairs with { Box = Box(2, 0, 0, 3, 0, 0), Direction = EnDir.E }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddFeature(Stairs));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddFeature(Stairs with { Box = Box(2, 0, 0, 3, 0, 0), Direction = EnDir.E }));
     }
 
     [Fact]
@@ -84,7 +75,7 @@ public sealed class LevelMapEditorFeatureTests
       editor.AddOpening(Door with { Kind = EnOpeningKind.Hatch, Rect = new LilFaceRect(EnDimension.Z, 1, 0, 1, 2, 1) });
 
       // Act/Assert: Rejected.
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddFeature(Stairs));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddFeature(Stairs));
     }
 
     [Fact]
@@ -113,7 +104,7 @@ public sealed class LevelMapEditorFeatureTests
 
       // Assert: Bounds grow to cover it; the feature cells can't be overwritten.
       Assert.Equal(Box(0, 0, 0, 9, 3, 1), editor.Map.Spaces[0].Bounds);
-      AssertRejected<InvalidOperationException>(editor, () => editor.SetCell(1, new LilPoint(9, 0, 0), LilCell.Empty));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.SetCell(1, new LilPoint(9, 0, 0), LilCell.Empty));
     }
 
     [Fact]
@@ -138,19 +129,19 @@ public sealed class LevelMapEditorFeatureTests
       var ladder = new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(2, 2, 0, 2, 2, 0) };
 
       // Act/Assert: Each bad spec is rejected.
-      AssertRejected<ArgumentNullException>(editor, () => editor.AddFeature(null!));
-      AssertRejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { SpaceId = 4 }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { Box = new LilBox(default, new LilPoint(1, 0, 1)) }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { Kind = (EnFeatureKind)20 }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { Direction = null }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { Direction = EnDir.NE }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { Direction = (EnDir)20 }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { Mount = EnMount.XPlus }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddFeature(ladder with { Direction = EnDir.N }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddFeature(ladder with { Mount = EnMount.Ceiling }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddFeature(ladder with { Mount = (EnMount)20 }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddFeature(ladder with { Kind = EnFeatureKind.Rope, Mount = EnMount.XPlus }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddFeature(ladder with { PassageId = 1 }));
+      EditorAssert.Rejected<ArgumentNullException>(editor, () => editor.AddFeature(null!));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { SpaceId = 4 }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { Box = new LilBox(default, new LilPoint(1, 0, 1)) }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { Kind = (EnFeatureKind)20 }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { Direction = null }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { Direction = EnDir.NE }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { Direction = (EnDir)20 }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { Mount = EnMount.XPlus }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(ladder with { Direction = EnDir.N }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(ladder with { Mount = EnMount.Ceiling }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(ladder with { Mount = (EnMount)20 }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(ladder with { Kind = EnFeatureKind.Rope, Mount = EnMount.XPlus }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(ladder with { PassageId = 1 }));
     }
   }
 
@@ -189,7 +180,7 @@ public sealed class LevelMapEditorFeatureTests
       editor.SetFace(1, new LilFaceRef(new LilPoint(3, 2, 1), EnDimension.X), new LilFace(Glass, 0, 0, 0));
 
       // Act/Assert: Rejected.
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddFeature(Ladder));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddFeature(Ladder));
     }
 
     [Fact]
@@ -233,7 +224,7 @@ public sealed class LevelMapEditorFeatureTests
 
       // Assert: Accepted with brick above; rejected with nothing above (the slab inside the box doesn't count).
       Assert.Single(tied.Map.Features);
-      AssertRejected<InvalidOperationException>(bare, () => bare.AddFeature(rope));
+      EditorAssert.Rejected<InvalidOperationException>(bare, () => bare.AddFeature(rope));
     }
   }
 
@@ -293,9 +284,9 @@ public sealed class LevelMapEditorFeatureTests
       editor.RemoveFeature(editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(1, 1, -1, 1, 1, -1) }));
 
       // Act/Assert: Removed, zero and unknown ids are rejected.
-      AssertRejected<ArgumentException>(editor, () => editor.RemoveFeature(1));
-      AssertRejected<ArgumentException>(editor, () => editor.RemoveFeature(0));
-      AssertRejected<ArgumentException>(editor, () => editor.RemoveFeature(7));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.RemoveFeature(1));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.RemoveFeature(0));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.RemoveFeature(7));
     }
   }
 }

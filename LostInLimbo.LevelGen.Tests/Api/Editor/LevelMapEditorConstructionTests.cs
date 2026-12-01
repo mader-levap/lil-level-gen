@@ -2,7 +2,6 @@ using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
-using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
@@ -20,14 +19,6 @@ public sealed class LevelMapEditorConstructionTests
   {
     Key = "wall.interior", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = 0.2f,
   };
-
-  /// <summary>Asserts that an action throws <typeparamref name="TException"/> and leaves the map unchanged.</summary>
-  private static void AssertRejected<TException>(LilMap map, Action act) where TException : Exception
-  {
-    var before = WorldCopy.Copy(new LilWorld { Map = map })!.Map;
-    Assert.Throws<TException>(act);
-    DeepAssert.Equal(before, map);
-  }
 
   /// <summary>Construction and its checks.</summary>
   public sealed class ConstructionTests
@@ -97,7 +88,7 @@ public sealed class LevelMapEditorConstructionTests
     {
       // Arrange: The fully populated map (built through the editor, so its bounds are tight).
       var map = TestMaps.FullyPopulated.Create();
-      var before = WorldCopy.Copy(new LilWorld { Map = map })!.Map;
+      var before = EditorAssert.CopyMap(map);
 
       // Act: Construct a second editor.
       _ = new LevelMapEditor(map, 0);
@@ -114,15 +105,13 @@ public sealed class LevelMapEditorConstructionTests
       map.Spaces.Add(new LilSpace { Id = 1, Bounds = LilBox.FromCell(default) });
       map.Areas.Add(new LilMapArea { Id = 1, ParentId = 2, SpaceId = 1, ChildIds = [2] });
       map.Areas.Add(new LilMapArea { Id = 2, ParentId = 1, SpaceId = 1, ChildIds = [1] });
-      var before = WorldCopy.Copy(new LilWorld { Map = map })!.Map;
 
-      // Act: Construct an editor.
-      var exception = Assert.Throws<ArgumentException>(() => new LevelMapEditor(map, 0));
+      // Act: Construct an editor; rejected without touching the stale space bounds.
+      var exception = EditorAssert.Rejected<ArgumentException>(map, () => new LevelMapEditor(map, 0));
 
-      // Assert: The cycle is named; the stale space bounds were not touched.
+      // Assert: The cycle is named.
       Assert.Equal("map", exception.ParamName);
       Assert.Contains("cycle", exception.Message);
-      DeepAssert.Equal(before, map);
     }
   }
 
@@ -268,7 +257,7 @@ public sealed class LevelMapEditorConstructionTests
       editor.AddBoundaryType(Wall);
 
       // Act/Assert: A thicker wall under the same key is a conflict.
-      AssertRejected<InvalidOperationException>(editor.Map, () => editor.AddBoundaryType(Wall with { Thickness = 0.3f }));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.AddBoundaryType(Wall with { Thickness = 0.3f }));
     }
 
     public static TheoryData<LilBoundaryTypeSpec> InvalidSpecs => new()
@@ -292,7 +281,7 @@ public sealed class LevelMapEditorConstructionTests
       var editor = new LevelMapEditor(new LilMap(), 0);
 
       // Act/Assert: Rejected without interning the key or adding an entry.
-      AssertRejected<ArgumentException>(editor.Map, () => editor.AddBoundaryType(spec));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.AddBoundaryType(spec));
     }
 
     [Fact]
@@ -331,7 +320,7 @@ public sealed class LevelMapEditorConstructionTests
       var editor = new LevelMapEditor(new LilMap(), 0);
 
       // Act/Assert: Empty and null keys are rejected.
-      AssertRejected<ArgumentException>(editor.Map, () => editor.AddFinish(""));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.AddFinish(""));
       Assert.Throws<ArgumentNullException>(() => editor.AddFinish(null!));
     }
 

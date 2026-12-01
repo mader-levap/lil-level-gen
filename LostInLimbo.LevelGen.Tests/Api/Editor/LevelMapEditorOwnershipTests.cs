@@ -1,6 +1,5 @@
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
-using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
@@ -20,14 +19,6 @@ public sealed class LevelMapEditorOwnershipTests
 
   /// <summary>Editor over a fresh <see cref="TestMaps.PlannedTree"/> map (layout: see there).</summary>
   private static LevelMapEditor NewEditor() => TestMaps.PlannedTree.CreateEditor();
-
-  /// <summary>Asserts that an action throws <typeparamref name="TException"/> and leaves the map unchanged.</summary>
-  private static void AssertRejected<TException>(LilMap map, Action act) where TException : Exception
-  {
-    var before = WorldCopy.Copy(new LilWorld { Map = map })!.Map;
-    Assert.Throws<TException>(act);
-    DeepAssert.Equal(before, map);
-  }
 
   #endregion
 
@@ -146,7 +137,6 @@ public sealed class LevelMapEditorOwnershipTests
     }
   }
 
-
   /// <summary>Rejected ownership writes.</summary>
   public sealed class RejectionTests
   {
@@ -161,11 +151,11 @@ public sealed class LevelMapEditorOwnershipTests
       var cell = new LilPoint(0, 0, 0);
 
       // Act/Assert: Unknown, removed and foreign-space areas, and non-leaves.
-      AssertRejected<ArgumentException>(editor.Map, () => editor.SetOwner(1, cell, 99));
-      AssertRejected<ArgumentException>(editor.Map, () => editor.SetOwner(1, cell, removed));
-      AssertRejected<ArgumentException>(editor.Map, () => editor.SetOwner(1, cell, inside));
-      AssertRejected<InvalidOperationException>(editor.Map, () => editor.SetOwner(1, cell, NodeB));
-      AssertRejected<InvalidOperationException>(editor.Map, () => editor.FillOwners(1, Box(0, 0, 0, 2, 2, 2), Root));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.SetOwner(1, cell, 99));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.SetOwner(1, cell, removed));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.SetOwner(1, cell, inside));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.SetOwner(1, cell, NodeB));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.FillOwners(1, Box(0, 0, 0, 2, 2, 2), Root));
     }
 
     [Fact]
@@ -179,12 +169,12 @@ public sealed class LevelMapEditorOwnershipTests
       var tooBig = new LilBox(new LilPoint(CoordinateLimits.MaxCoordinate - 1, 0, 0), new LilPoint(2, 1, 1));
 
       // Act/Assert: Coordinates beyond the limits.
-      AssertRejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetOwner(1, beyond, LeafA));
-      AssertRejected<ArgumentException>(editor.Map, () => editor.FillOwners(1, tooBig, LeafA));
+      EditorAssert.Rejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetOwner(1, beyond, LeafA));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.FillOwners(1, tooBig, LeafA));
 
       // Act/Assert: Unknown and removed spaces.
-      AssertRejected<ArgumentException>(editor.Map, () => editor.SetOwner(9, default, 0));
-      AssertRejected<ArgumentException>(editor.Map, () => editor.SetOwner(removed, default, 0));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.SetOwner(9, default, 0));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.SetOwner(removed, default, 0));
     }
   }
 }

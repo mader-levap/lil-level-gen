@@ -1,6 +1,5 @@
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
-using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
@@ -19,14 +18,6 @@ public sealed class LevelMapEditorGeometryTests
 
   /// <summary>Editor over a fresh <see cref="TestMaps.PlannedTree"/> map (layout: see there).</summary>
   private static LevelMapEditor NewEditor() => TestMaps.PlannedTree.CreateEditor();
-
-  /// <summary>Asserts that an action throws <typeparamref name="TException"/> and leaves the map unchanged.</summary>
-  private static void AssertRejected<TException>(LilMap map, Action act) where TException : Exception
-  {
-    var before = WorldCopy.Copy(new LilWorld { Map = map })!.Map;
-    Assert.Throws<TException>(act);
-    DeepAssert.Equal(before, map);
-  }
 
   #endregion
 
@@ -67,7 +58,6 @@ public sealed class LevelMapEditorGeometryTests
     }
   }
 
-
   /// <summary>Rejected and edge-case geometry writes.</summary>
   public sealed class RejectionTests
   {
@@ -79,12 +69,12 @@ public sealed class LevelMapEditorGeometryTests
       var cell = new LilPoint(0, 0, 0);
 
       // Act/Assert: Non-canonical, feature and undefined-fill cells.
-      AssertRejected<ArgumentException>(editor.Map, () => editor.SetCell(1, cell, new LilCell(EnCellFill.Empty, EnCellShape.Full, 1, 0)));
-      AssertRejected<ArgumentException>(editor.Map, () => editor.SetCell(1, cell, new LilCell(EnCellFill.Solid, EnCellShape.Full, 0, 3)));
-      AssertRejected<ArgumentException>(editor.Map, () => editor.SetCell(1, cell, LilCell.OfFeature(1)));
-      AssertRejected<ArgumentException>(editor.Map, () => editor.SetCell(1, cell, new LilCell((EnCellFill)9, EnCellShape.Full, 0, 0)));
-      AssertRejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetCell(1, cell, LilCell.Solid(2)));
-      AssertRejected<ArgumentException>(editor.Map, () => editor.FillCells(1, Box(0, 0, 0, 1, 1, 1), LilCell.OfFeature(1)));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.SetCell(1, cell, new LilCell(EnCellFill.Empty, EnCellShape.Full, 1, 0)));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.SetCell(1, cell, new LilCell(EnCellFill.Solid, EnCellShape.Full, 0, 3)));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.SetCell(1, cell, LilCell.OfFeature(1)));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.SetCell(1, cell, new LilCell((EnCellFill)9, EnCellShape.Full, 0, 0)));
+      EditorAssert.Rejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetCell(1, cell, LilCell.Solid(2)));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.FillCells(1, Box(0, 0, 0, 1, 1, 1), LilCell.OfFeature(1)));
     }
 
     [Fact]
@@ -97,8 +87,8 @@ public sealed class LevelMapEditorGeometryTests
       editor = new LevelMapEditor(editor.Map, WorldSeed);
 
       // Act/Assert: Neither a single write nor a box over it may overwrite the feature.
-      AssertRejected<InvalidOperationException>(editor.Map, () => editor.SetCell(1, new LilPoint(2, 0, 0), LilCell.Empty));
-      AssertRejected<InvalidOperationException>(editor.Map, () => editor.FillCells(1, Box(0, 0, 0, 3, 0, 0), LilCell.Solid()));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.SetCell(1, new LilPoint(2, 0, 0), LilCell.Empty));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.FillCells(1, Box(0, 0, 0, 3, 0, 0), LilCell.Solid()));
     }
 
     [Fact]
@@ -113,11 +103,11 @@ public sealed class LevelMapEditorGeometryTests
       var plain = new LilFaceRef(new LilPoint(5, 0, 0), EnDimension.X);
 
       // Act/Assert: Clearing or stamping an opening, indices out of range, a rect over the cut face.
-      AssertRejected<ArgumentException>(editor.Map, () => editor.SetFace(1, cut, new LilFace(1, 0, 0, 0)));
-      AssertRejected<ArgumentException>(editor.Map, () => editor.SetFace(1, plain, new LilFace(1, 0, 0, 1)));
-      AssertRejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetFace(1, plain, new LilFace(2, 0, 0, 0)));
-      AssertRejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetFace(1, plain, new LilFace(1, 0, 2, 0)));
-      AssertRejected<ArgumentException>(editor.Map, () => editor.FillFaces(1, new LilFaceRect(EnDimension.X, 0, -1, 0, 3, 1), new LilFace(1, 0, 0, 0)));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.SetFace(1, cut, new LilFace(1, 0, 0, 0)));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.SetFace(1, plain, new LilFace(1, 0, 0, 1)));
+      EditorAssert.Rejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetFace(1, plain, new LilFace(2, 0, 0, 0)));
+      EditorAssert.Rejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetFace(1, plain, new LilFace(1, 0, 2, 0)));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.FillFaces(1, new LilFaceRect(EnDimension.X, 0, -1, 0, 3, 1), new LilFace(1, 0, 0, 0)));
 
       // Act: Changing finishes while keeping the opening is allowed.
       editor.SetFace(1, cut, new LilFace(1, 1, 1, 1));
@@ -137,15 +127,15 @@ public sealed class LevelMapEditorGeometryTests
       var tooBig = new LilBox(new LilPoint(CoordinateLimits.MaxCoordinate - 1, 0, 0), new LilPoint(2, 1, 1));
 
       // Act/Assert: Coordinates beyond the limits.
-      AssertRejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetCell(1, beyond, LilCell.Solid()));
-      AssertRejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetFace(1, new LilFaceRef(beyond with { X = CoordinateLimits.MaxCoordinate + 1 }, EnDimension.X), new LilFace(1, 0, 0, 0)));
-      AssertRejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetFace(1, new LilFaceRef(default, (EnDimension)7), new LilFace(1, 0, 0, 0)));
-      AssertRejected<ArgumentException>(editor.Map, () => editor.FillCells(1, tooBig, LilCell.Solid()));
-      AssertRejected<ArgumentException>(editor.Map, () => editor.FillCells(1, new LilBox(default, new LilPoint(0, 1, 1)), LilCell.Solid()));
+      EditorAssert.Rejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetCell(1, beyond, LilCell.Solid()));
+      EditorAssert.Rejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetFace(1, new LilFaceRef(beyond with { X = CoordinateLimits.MaxCoordinate + 1 }, EnDimension.X), new LilFace(1, 0, 0, 0)));
+      EditorAssert.Rejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetFace(1, new LilFaceRef(default, (EnDimension)7), new LilFace(1, 0, 0, 0)));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.FillCells(1, tooBig, LilCell.Solid()));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.FillCells(1, new LilBox(default, new LilPoint(0, 1, 1)), LilCell.Solid()));
 
       // Act/Assert: Unknown and removed spaces.
-      AssertRejected<ArgumentException>(editor.Map, () => editor.SetCell(9, default, LilCell.Solid()));
-      AssertRejected<ArgumentException>(editor.Map, () => editor.SetFace(removed, new LilFaceRef(default, EnDimension.Z), new LilFace(1, 0, 0, 0)));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.SetCell(9, default, LilCell.Solid()));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.SetFace(removed, new LilFaceRef(default, EnDimension.Z), new LilFace(1, 0, 0, 0)));
     }
 
     [Fact]

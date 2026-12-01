@@ -1,7 +1,6 @@
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
-using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
@@ -33,14 +32,6 @@ public sealed class LevelMapEditorDefaultFillTests
 
   /// <summary>Owner of a cell in space 1.</summary>
   private static int OwnerAt(LevelMapEditor editor, int x, int y, int z = 0) => editor.Map.Spaces[0].GetOwner(new LilPoint(x, y, z));
-
-  /// <summary>Asserts that an action throws <typeparamref name="TException"/> and leaves the map unchanged.</summary>
-  private static void AssertRejected<TException>(LilMap map, Action act) where TException : Exception
-  {
-    var before = WorldCopy.Copy(new LilWorld { Map = map })!.Map;
-    Assert.Throws<TException>(act);
-    DeepAssert.Equal(before, map);
-  }
 
   #endregion
 
@@ -201,14 +192,14 @@ public sealed class LevelMapEditorDefaultFillTests
       var map = editor.Map;
 
       // Act/Assert: Each bad claim (listed after a good one) is rejected before anything is written.
-      AssertRejected<ArgumentException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(99, ParentBox)]));
-      AssertRejected<ArgumentException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(removed, ParentBox)]));
-      AssertRejected<ArgumentException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(otherRoot, ParentBox)]));
-      AssertRejected<ArgumentException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(grandchild, ParentBox)]));
-      AssertRejected<ArgumentException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(elsewhere, ParentBox)]));
-      AssertRejected<ArgumentException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(children[0], new LilBox(default, new LilPoint(0, 1, 1)))]));
-      AssertRejected<InvalidOperationException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(children[1], ParentBox)]));
-      AssertRejected<ArgumentException>(map, () => editor.FillChildren(99, [good]));
+      EditorAssert.Rejected<ArgumentException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(99, ParentBox)]));
+      EditorAssert.Rejected<ArgumentException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(removed, ParentBox)]));
+      EditorAssert.Rejected<ArgumentException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(otherRoot, ParentBox)]));
+      EditorAssert.Rejected<ArgumentException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(grandchild, ParentBox)]));
+      EditorAssert.Rejected<ArgumentException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(elsewhere, ParentBox)]));
+      EditorAssert.Rejected<ArgumentException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(children[0], new LilBox(default, new LilPoint(0, 1, 1)))]));
+      EditorAssert.Rejected<InvalidOperationException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(children[1], ParentBox)]));
+      EditorAssert.Rejected<ArgumentException>(map, () => editor.FillChildren(99, [good]));
       Assert.Throws<ArgumentNullException>(() => editor.FillChildren(1, null!));
     }
   }

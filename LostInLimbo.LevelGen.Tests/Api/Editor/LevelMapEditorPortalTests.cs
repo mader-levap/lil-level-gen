@@ -4,7 +4,6 @@ using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
-using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -34,14 +33,6 @@ public sealed class LevelMapEditorPortalTests
 
   /// <summary>A bidirectional open-air portal from the hall to the annex.</summary>
   private static readonly LilPortalSpec Portal = new() { From = HallEnd, To = AnnexEnd };
-
-  /// <summary>Asserts that an action throws <typeparamref name="TException"/> and leaves the map unchanged.</summary>
-  private static void AssertRejected<TException>(LevelMapEditor editor, Action act) where TException : Exception
-  {
-    var before = WorldCopy.Copy(new LilWorld { Map = editor.Map })!.Map;
-    Assert.Throws<TException>(act);
-    DeepAssert.Equal(before, editor.Map);
-  }
 
   #endregion
 
@@ -89,10 +80,10 @@ public sealed class LevelMapEditorPortalTests
       editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = DoorRect, Kind = EnOpeningKind.Doorway, PassableFrom = EnOpeningPass.FromSideB });
 
       // Act/Assert: Plain wall; an end larger than the hole; a window; the doorway from the wrong side.
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { From = new LilPortalEnd(1, new LilFaceRect(EnDimension.X, 4, 3, 0, 1, 2), EnFaceSide.A) }));
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { From = new LilPortalEnd(1, new LilFaceRect(EnDimension.X, 4, 0, 0, 1, 2), EnFaceSide.A) }));
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { From = new LilPortalEnd(1, new LilFaceRect(EnDimension.X, 4, 2, 0, 1, 2), EnFaceSide.A) }));
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { From = new LilPortalEnd(1, DoorRect, EnFaceSide.A) }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { From = new LilPortalEnd(1, new LilFaceRect(EnDimension.X, 4, 3, 0, 1, 2), EnFaceSide.A) }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { From = new LilPortalEnd(1, new LilFaceRect(EnDimension.X, 4, 0, 0, 1, 2), EnFaceSide.A) }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { From = new LilPortalEnd(1, new LilFaceRect(EnDimension.X, 4, 2, 0, 1, 2), EnFaceSide.A) }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { From = new LilPortalEnd(1, DoorRect, EnFaceSide.A) }));
     }
 
     [Fact]
@@ -103,8 +94,8 @@ public sealed class LevelMapEditorPortalTests
       var wide = AnnexEnd with { Rect = new LilFaceRect(EnDimension.Y, 2, 1, 0, 2, 1) };
 
       // Act/Assert: Rejected with R0 and R180; accepted with R90.
-      AssertRejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { To = wide }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { To = wide, Turn = EnQuarterTurn.R180 }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { To = wide }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { To = wide, Turn = EnQuarterTurn.R180 }));
       editor.AddPortal(Portal with { To = wide, Turn = EnQuarterTurn.R90 });
       Assert.Single(editor.Map.Portals);
     }
@@ -119,8 +110,8 @@ public sealed class LevelMapEditorPortalTests
       solidBehind.SetCell(2, new LilPoint(1, 1, 0), LilCell.Solid());
 
       // Act/Assert: Solid on the side, and an end standing in unowned cells (X = 8), are rejected.
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal));
-      AssertRejected<InvalidOperationException>(solidBehind, () => solidBehind.AddPortal(Portal with { From = HallEnd with { Rect = new LilFaceRect(EnDimension.X, 9, 1, 0, 1, 2) } }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal));
+      EditorAssert.Rejected<InvalidOperationException>(solidBehind, () => solidBehind.AddPortal(Portal with { From = HallEnd with { Rect = new LilFaceRect(EnDimension.X, 9, 1, 0, 1, 2) } }));
 
       // Act: Solid behind an end.
       solidBehind.AddPortal(Portal);
@@ -138,9 +129,9 @@ public sealed class LevelMapEditorPortalTests
       var otherAnnexEnd = AnnexEnd with { Rect = new LilFaceRect(EnDimension.Y, 2, 2, 0, 1, 2) };
 
       // Act/Assert: Reusing the hall end's face side is rejected, also through a fresh editor.
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { To = otherAnnexEnd }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { To = otherAnnexEnd }));
       var fresh = new LevelMapEditor(editor.Map, WorldSeed);
-      AssertRejected<InvalidOperationException>(fresh, () => fresh.AddPortal(Portal with { To = otherAnnexEnd }));
+      EditorAssert.Rejected<InvalidOperationException>(fresh, () => fresh.AddPortal(Portal with { To = otherAnnexEnd }));
 
       // Act: The same faces entered from the other side (cells X = 2, hall).
       fresh.AddPortal(Portal with { From = HallEnd with { Side = EnFaceSide.B }, To = otherAnnexEnd });
@@ -156,7 +147,7 @@ public sealed class LevelMapEditorPortalTests
       var editor = NewEditor();
 
       // Act/Assert: Both ends on the same faces and side.
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { To = HallEnd }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { To = HallEnd }));
     }
 
     [Fact]
@@ -168,9 +159,9 @@ public sealed class LevelMapEditorPortalTests
       var oneWay = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Annex, Kind = EnPassageKind.Portal, Direction = EnPassageDirection.OneWay });
 
       // Act/Assert: Direction mismatches, and a one-way portal entered from the annex, are rejected.
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { Direction = EnPassageDirection.OneWay, PassageId = both }));
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { PassageId = oneWay }));
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddPortal(new LilPortalSpec { From = AnnexEnd, To = HallEnd, Direction = EnPassageDirection.OneWay, PassageId = oneWay }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { Direction = EnPassageDirection.OneWay, PassageId = both }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { PassageId = oneWay }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(new LilPortalSpec { From = AnnexEnd, To = HallEnd, Direction = EnPassageDirection.OneWay, PassageId = oneWay }));
 
       // Act: A matching one-way portal.
       var id = editor.AddPortal(Portal with { Direction = EnPassageDirection.OneWay, PassageId = oneWay });
@@ -188,14 +179,14 @@ public sealed class LevelMapEditorPortalTests
       editor.Map.Spaces[removed - 1].Removed = true;
 
       // Act/Assert: Each bad spec is rejected.
-      AssertRejected<ArgumentNullException>(editor, () => editor.AddPortal(null!));
-      AssertRejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { To = AnnexEnd with { SpaceId = removed } }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { From = HallEnd with { SpaceId = 0 } }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { From = HallEnd with { Rect = new LilFaceRect(EnDimension.X, 2, 1, 0, 0, 2) } }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { From = HallEnd with { Side = (EnFaceSide)4 } }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { Turn = (EnQuarterTurn)4 }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { Direction = (EnPassageDirection)4 }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { PassageId = 9 }));
+      EditorAssert.Rejected<ArgumentNullException>(editor, () => editor.AddPortal(null!));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { To = AnnexEnd with { SpaceId = removed } }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { From = HallEnd with { SpaceId = 0 } }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { From = HallEnd with { Rect = new LilFaceRect(EnDimension.X, 2, 1, 0, 0, 2) } }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { From = HallEnd with { Side = (EnFaceSide)4 } }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { Turn = (EnQuarterTurn)4 }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { Direction = (EnPassageDirection)4 }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { PassageId = 9 }));
     }
   }
 
@@ -363,8 +354,8 @@ public sealed class LevelMapEditorPortalTests
       var empty = Passage(editor, EnPassageKind.Door, Hall, Garden);
 
       // Act/Assert: Only the doorway realizes.
-      AssertRejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(hatch));
-      AssertRejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(empty));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(hatch));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(empty));
       AssertRealizes(editor, good);
     }
 
@@ -378,7 +369,7 @@ public sealed class LevelMapEditorPortalTests
       Opening(editor, EnOpeningKind.Window, new LilFaceRect(EnDimension.X, 4, 3, 0, 1, 1), passage);
 
       // Act/Assert: Strict: the window spoils it.
-      AssertRejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(passage));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(passage));
     }
 
     [Fact]
@@ -392,7 +383,7 @@ public sealed class LevelMapEditorPortalTests
       Opening(editor, EnOpeningKind.Doorway, DoorRect, bad);
 
       // Act/Assert: Only the vent realizes.
-      AssertRejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(bad));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(bad));
       AssertRealizes(editor, good);
     }
 
@@ -404,7 +395,7 @@ public sealed class LevelMapEditorPortalTests
       var passage = Passage(editor, EnPassageKind.Open, Hall, Garden);
 
       // Act/Assert: The wall blocks; after removing one wall face the passage realizes.
-      AssertRejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(passage));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(passage));
       editor.SetFace(1, new LilFaceRef(new LilPoint(4, 3, 1), EnDimension.X), default);
       AssertRealizes(editor, passage);
     }
@@ -421,8 +412,8 @@ public sealed class LevelMapEditorPortalTests
       Opening(editor, EnOpeningKind.Hole, new LilFaceRect(EnDimension.X, 4, 2, 0, 1, 1), withOpening);
 
       // Act/Assert: Only the region over the open face realizes (either area order).
-      AssertRejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(away));
-      AssertRejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(withOpening));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(away));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(withOpening));
       AssertRealizes(editor, over);
     }
 
@@ -437,7 +428,7 @@ public sealed class LevelMapEditorPortalTests
       editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(3, 3, -1, 3, 3, 0), PassageId = bad });
 
       // Act/Assert: Only the stairs realize.
-      AssertRejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(bad));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(bad));
       AssertRealizes(editor, good);
     }
 
@@ -456,8 +447,8 @@ public sealed class LevelMapEditorPortalTests
       editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(3, 0, -1, 3, 0, -1), Direction = EnDir.N, PassageId = stairs });
 
       // Act/Assert: Only the ladder with the hatch realizes.
-      AssertRejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(doorway));
-      AssertRejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(stairs));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(doorway));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(stairs));
       AssertRealizes(editor, good);
     }
 
@@ -477,8 +468,8 @@ public sealed class LevelMapEditorPortalTests
       editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(3, 3, -1, 3, 3, -1), PassageId = ladder });
 
       // Act/Assert: Only the plain hole from above realizes.
-      AssertRejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(upwards));
-      AssertRejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(ladder));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(upwards));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(ladder));
       AssertRealizes(editor, good);
     }
 
@@ -493,7 +484,7 @@ public sealed class LevelMapEditorPortalTests
       editor.AddPortal(Portal with { From = new LilPortalEnd(1, DoorRect, EnFaceSide.A), PassageId = good });
 
       // Act/Assert: Only the one with a portal realizes; its doorway is allowed.
-      AssertRejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(bad));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(bad));
       AssertRealizes(editor, good);
     }
 
@@ -506,9 +497,9 @@ public sealed class LevelMapEditorPortalTests
       editor.Map.Passages[removed - 1].Removed = true;
 
       // Act/Assert: Unknown ids and the removed passage are rejected.
-      AssertRejected<ArgumentException>(editor, () => editor.MarkPassageRealized(0));
-      AssertRejected<ArgumentException>(editor, () => editor.MarkPassageRealized(5));
-      AssertRejected<ArgumentException>(editor, () => editor.MarkPassageRealized(removed));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.MarkPassageRealized(0));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.MarkPassageRealized(5));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.MarkPassageRealized(removed));
     }
   }
 
@@ -554,9 +545,9 @@ public sealed class LevelMapEditorPortalTests
       editor.RemovePortal(editor.AddPortal(Portal));
 
       // Act/Assert: Removed, zero and unknown ids are rejected.
-      AssertRejected<ArgumentException>(editor, () => editor.RemovePortal(1));
-      AssertRejected<ArgumentException>(editor, () => editor.RemovePortal(0));
-      AssertRejected<ArgumentException>(editor, () => editor.RemovePortal(7));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.RemovePortal(1));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.RemovePortal(0));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.RemovePortal(7));
     }
   }
 }

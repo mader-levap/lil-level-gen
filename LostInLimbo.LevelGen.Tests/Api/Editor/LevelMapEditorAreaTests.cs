@@ -2,7 +2,6 @@ using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
-using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
@@ -26,14 +25,6 @@ public sealed class LevelMapEditorAreaTests
 
   /// <summary>Spec of an area in space 1 under the given parent.</summary>
   private static LilAreaSpec Spec(int parentId = 0) => new() { SpaceId = 1, ParentId = parentId };
-
-  /// <summary>Asserts that an action throws <typeparamref name="TException"/> and leaves the map unchanged.</summary>
-  private static void AssertRejected<TException>(LilMap map, Action act) where TException : Exception
-  {
-    var before = WorldCopy.Copy(new LilWorld { Map = map })!.Map;
-    Assert.Throws<TException>(act);
-    DeepAssert.Equal(before, map);
-  }
 
   /// <summary>Ids, links and depth.</summary>
   public sealed class LinkTests
@@ -245,8 +236,8 @@ public sealed class LevelMapEditorAreaTests
       editor.FinalizeArea(child);
 
       // Act/Assert: Neither can be finalized (again).
-      AssertRejected<InvalidOperationException>(editor.Map, () => editor.FinalizeArea(root));
-      AssertRejected<InvalidOperationException>(editor.Map, () => editor.FinalizeArea(child));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.FinalizeArea(root));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.FinalizeArea(child));
     }
 
     [Fact]
@@ -259,7 +250,7 @@ public sealed class LevelMapEditorAreaTests
       editor.Map.Areas[root - 1].State = EnAreaState.Planned;
 
       // Act/Assert: Only a leaf can be finalized.
-      AssertRejected<InvalidOperationException>(editor.Map, () => editor.FinalizeArea(root));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.FinalizeArea(root));
     }
 
     [Fact]
@@ -306,7 +297,7 @@ public sealed class LevelMapEditorAreaTests
       editor.AddArea(Spec(root));
 
       // Act/Assert: Children must be removed first.
-      AssertRejected<InvalidOperationException>(editor.Map, () => editor.ResetArea(root));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.ResetArea(root));
     }
 
     [Fact]
@@ -318,7 +309,7 @@ public sealed class LevelMapEditorAreaTests
       editor.FinalizeArea(root);
 
       // Act/Assert: Reset it first.
-      AssertRejected<InvalidOperationException>(editor.Map, () => editor.AddArea(Spec(root)));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.AddArea(Spec(root)));
     }
   }
 
@@ -364,7 +355,7 @@ public sealed class LevelMapEditorAreaTests
       var withStrings = spec with { Theme = "never.interned" };
 
       // Act/Assert: Rejected; no area, no link, no string added.
-      AssertRejected<ArgumentException>(editor.Map, () => editor.AddArea(withStrings));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.AddArea(withStrings));
     }
 
     [Fact]
@@ -384,8 +375,8 @@ public sealed class LevelMapEditorAreaTests
       var editor = EditorWithTombstones();
 
       // Act/Assert: Both reject the id.
-      AssertRejected<ArgumentException>(editor.Map, () => editor.FinalizeArea(id));
-      AssertRejected<ArgumentException>(editor.Map, () => editor.ResetArea(id));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.FinalizeArea(id));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.ResetArea(id));
     }
   }
 
@@ -447,9 +438,9 @@ public sealed class LevelMapEditorAreaTests
       var passage = editor.AddPassage(new LilPassageSpec { AreaA = TestMaps.HouseTree.Yard, AreaB = TestMaps.HouseTree.Attic, Kind = EnPassageKind.Portal });
 
       // Act/Assert: Removing the house, the wing or the attic is refused.
-      AssertRejected<InvalidOperationException>(editor.Map, () => editor.RemoveArea(TestMaps.HouseTree.House));
-      AssertRejected<InvalidOperationException>(editor.Map, () => editor.RemoveArea(TestMaps.HouseTree.Wing));
-      AssertRejected<InvalidOperationException>(editor.Map, () => editor.RemoveArea(TestMaps.HouseTree.Attic));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.RemoveArea(TestMaps.HouseTree.House));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.RemoveArea(TestMaps.HouseTree.Wing));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.RemoveArea(TestMaps.HouseTree.Attic));
 
       // Act: Remove the passage, then the house.
       editor.RemovePassage(passage);
@@ -525,9 +516,9 @@ public sealed class LevelMapEditorAreaTests
       editor.RemoveArea(TestMaps.HouseTree.Kitchen);
 
       // Act/Assert: Rejected.
-      AssertRejected<ArgumentException>(editor.Map, () => editor.RemoveArea(TestMaps.HouseTree.Kitchen));
-      AssertRejected<ArgumentException>(editor.Map, () => editor.RemoveArea(0));
-      AssertRejected<ArgumentException>(editor.Map, () => editor.RemoveArea(99));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.RemoveArea(TestMaps.HouseTree.Kitchen));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.RemoveArea(0));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.RemoveArea(99));
     }
   }
 }

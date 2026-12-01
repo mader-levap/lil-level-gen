@@ -1,7 +1,6 @@
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
-using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
@@ -20,14 +19,6 @@ public sealed class LevelMapEditorSpaceTests
 
   /// <summary>Editor over a fresh <see cref="TestMaps.HouseTree"/> map (layout: see there).</summary>
   private static LevelMapEditor NewEditor() => TestMaps.HouseTree.CreateEditor();
-
-  /// <summary>Asserts that an action throws <typeparamref name="TException"/> and leaves the map unchanged.</summary>
-  private static void AssertRejected<TException>(LilMap map, Action act) where TException : Exception
-  {
-    var before = WorldCopy.Copy(new LilWorld { Map = map })!.Map;
-    Assert.Throws<TException>(act);
-    DeepAssert.Equal(before, map);
-  }
 
   #endregion
 
@@ -69,9 +60,9 @@ public sealed class LevelMapEditorSpaceTests
       editor.SetFace(face, new LilFaceRef(new LilPoint(0, 0, 0), EnDimension.Y), new LilFace(1, 0, 0, 0));
 
       // Act/Assert: Each is refused (space 2 also holds the attic).
-      AssertRejected<InvalidOperationException>(editor.Map, () => editor.RemoveSpace(solid));
-      AssertRejected<InvalidOperationException>(editor.Map, () => editor.RemoveSpace(face));
-      AssertRejected<InvalidOperationException>(editor.Map, () => editor.RemoveSpace(2));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.RemoveSpace(solid));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.RemoveSpace(face));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.RemoveSpace(2));
     }
 
     [Fact]
@@ -83,7 +74,7 @@ public sealed class LevelMapEditorSpaceTests
       editor.AddArea(new LilAreaSpec { SpaceId = space });
 
       // Act/Assert: Refused.
-      AssertRejected<InvalidOperationException>(editor.Map, () => editor.RemoveSpace(space));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.RemoveSpace(space));
     }
 
     [Fact]
@@ -118,9 +109,9 @@ public sealed class LevelMapEditorSpaceTests
       editor.RemoveSpace(space);
 
       // Act/Assert: Rejected.
-      AssertRejected<ArgumentException>(editor.Map, () => editor.RemoveSpace(space));
-      AssertRejected<ArgumentException>(editor.Map, () => editor.RemoveSpace(0));
-      AssertRejected<ArgumentException>(editor.Map, () => editor.RemoveSpace(9));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.RemoveSpace(space));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.RemoveSpace(0));
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.RemoveSpace(9));
     }
   }
 }

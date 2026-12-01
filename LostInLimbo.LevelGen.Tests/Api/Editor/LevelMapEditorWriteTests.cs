@@ -22,9 +22,6 @@ public sealed class LevelMapEditorWriteTests
   /// <summary>Editor over a fresh <see cref="TestMaps.PlannedTree"/> map (layout: see there).</summary>
   private static LevelMapEditor NewEditor() => TestMaps.PlannedTree.CreateEditor();
 
-  /// <summary>Deep copy of a map.</summary>
-  private static LilMap Copy(LilMap map) => WorldCopy.Copy(new LilWorld { Map = map })!.Map;
-
   /// <summary>
   /// Applies <paramref name="count"/> seeded random writes in a region crossing chunk borders and negative
   /// coordinates: cells, faces and owners, single and filled.
@@ -92,14 +89,14 @@ public sealed class LevelMapEditorWriteTests
       // Arrange: A first half of writes; then a copy with its own editor.
       var original = NewEditor();
       RandomWrites(original, new SeededRandom(1), 200);
-      var copy = Copy(original.Map);
+      var copy = EditorAssert.CopyMap(original.Map);
       var resumed = new LevelMapEditor(copy, WorldSeed);
 
       // Act: The same second half, once through each editor; then extra writes on the copy only.
       RandomWrites(original, new SeededRandom(2), 200);
       RandomWrites(resumed, new SeededRandom(2), 200);
-      var originalAfter = Copy(original.Map);
-      var resumedAfter = Copy(copy);
+      var originalAfter = EditorAssert.CopyMap(original.Map);
+      var resumedAfter = EditorAssert.CopyMap(copy);
       RandomWrites(resumed, new SeededRandom(3), 50);
 
       // Assert: Identical after the same writes; the copy's extra writes never reached the original.

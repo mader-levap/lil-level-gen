@@ -3,7 +3,6 @@ using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
-using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -27,14 +26,6 @@ public sealed class LevelMapEditorOpeningTests
 
   /// <summary>A 1×2 doorway in <see cref="Wall"/> at Y = 1.</summary>
   private static readonly LilOpeningSpec Door = new() { SpaceId = 1, Rect = new LilFaceRect(EnDimension.X, 4, 1, 0, 1, 2), Kind = EnOpeningKind.Doorway };
-
-  /// <summary>Asserts that an action throws <typeparamref name="TException"/> and leaves the map unchanged.</summary>
-  private static void AssertRejected<TException>(LevelMapEditor editor, Action act) where TException : Exception
-  {
-    var before = WorldCopy.Copy(new LilWorld { Map = editor.Map })!.Map;
-    Assert.Throws<TException>(act);
-    DeepAssert.Equal(before, editor.Map);
-  }
 
   #endregion
 
@@ -68,7 +59,7 @@ public sealed class LevelMapEditorOpeningTests
       editor.SetFace(1, new LilFaceRef(new LilPoint(4, 2, 0), EnDimension.X), new LilFace(Glass, 0, 0, 0));
 
       // Act/Assert: A 2-wide arch over brick and glass is rejected.
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Arch, Rect = new LilFaceRect(EnDimension.X, 4, 1, 0, 2, 1) }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Arch, Rect = new LilFaceRect(EnDimension.X, 4, 1, 0, 2, 1) }));
     }
 
     [Fact]
@@ -79,8 +70,8 @@ public sealed class LevelMapEditorOpeningTests
       editor.SetFace(1, new LilFaceRef(new LilPoint(2, 0, 0), EnDimension.X), new LilFace(Curtain, 0, 0, 0));
 
       // Act/Assert: Neither can be cut.
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Rect = new LilFaceRect(EnDimension.X, 2, 0, 0, 1, 1) }));
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Rect = new LilFaceRect(EnDimension.X, 1, 0, 0, 1, 1) }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Rect = new LilFaceRect(EnDimension.X, 2, 0, 0, 1, 1) }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Rect = new LilFaceRect(EnDimension.X, 1, 0, 0, 1, 1) }));
     }
 
     [Fact]
@@ -91,7 +82,7 @@ public sealed class LevelMapEditorOpeningTests
       editor.AddOpening(Door);
 
       // Act/Assert: A window overlapping it is rejected.
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Window, Rect = new LilFaceRect(EnDimension.X, 4, 0, 1, 2, 1) }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Window, Rect = new LilFaceRect(EnDimension.X, 4, 0, 1, 2, 1) }));
     }
 
     [Fact]
@@ -104,8 +95,8 @@ public sealed class LevelMapEditorOpeningTests
       editor.SetFace(empty, new LilFaceRef(default, EnDimension.X), new LilFace(Brick, 0, 0, 0));
 
       // Act/Assert: A doorway reaching Z = 2, and any opening in the empty space, are rejected.
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Rect = new LilFaceRect(EnDimension.X, 4, 1, 1, 1, 2) }));
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { SpaceId = empty, Rect = new LilFaceRect(EnDimension.X, 0, 0, 0, 1, 1) }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Rect = new LilFaceRect(EnDimension.X, 4, 1, 1, 1, 2) }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { SpaceId = empty, Rect = new LilFaceRect(EnDimension.X, 0, 0, 0, 1, 1) }));
     }
 
     [Fact]
@@ -129,16 +120,16 @@ public sealed class LevelMapEditorOpeningTests
       var editor = NewEditor();
 
       // Act/Assert: Each bad spec is rejected.
-      AssertRejected<ArgumentNullException>(editor, () => editor.AddOpening(null!));
-      AssertRejected<ArgumentException>(editor, () => editor.AddOpening(Door with { SpaceId = 5 }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Rect = new LilFaceRect(EnDimension.X, 4, 1, 0, 0, 2) }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Rect = new LilFaceRect((EnDimension)5, 4, 1, 0, 1, 2) }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Kind = (EnOpeningKind)40 }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddOpening(Door with { PassableFrom = (EnOpeningPass)40 }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Inset = new LilInset(0.5f, 0, 0.5f, 0) }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Inset = new LilInset(-0.1f, 0, 0, 0) }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Inset = new LilInset(float.NaN, 0, 0, 0) }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddOpening(Door with { PassageId = 3 }));
+      EditorAssert.Rejected<ArgumentNullException>(editor, () => editor.AddOpening(null!));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { SpaceId = 5 }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Rect = new LilFaceRect(EnDimension.X, 4, 1, 0, 0, 2) }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Rect = new LilFaceRect((EnDimension)5, 4, 1, 0, 1, 2) }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Kind = (EnOpeningKind)40 }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { PassableFrom = (EnOpeningPass)40 }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Inset = new LilInset(0.5f, 0, 0.5f, 0) }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Inset = new LilInset(-0.1f, 0, 0, 0) }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Inset = new LilInset(float.NaN, 0, 0, 0) }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { PassageId = 3 }));
     }
   }
 
@@ -152,7 +143,7 @@ public sealed class LevelMapEditorOpeningTests
       var editor = NewEditor();
 
       // Act/Assert: Rejected.
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Rect = new LilFaceRect(EnDimension.Z, 1, 1, 1, 1, 1) }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Rect = new LilFaceRect(EnDimension.Z, 1, 1, 1, 1, 1) }));
     }
 
     [Fact]
@@ -162,7 +153,7 @@ public sealed class LevelMapEditorOpeningTests
       var editor = NewEditor();
 
       // Act/Assert: Rejected.
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Hatch }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Hatch }));
     }
 
     [Fact]
@@ -210,7 +201,7 @@ public sealed class LevelMapEditorOpeningTests
       var passage = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Garden, Kind = EnPassageKind.Door, Secret = true });
 
       // Act/Assert: A plain opening is rejected; a secret one is accepted.
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { PassageId = passage }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { PassageId = passage }));
       editor.AddOpening(Door with { PassageId = passage, Secret = true });
       Assert.True(Assert.Single(editor.Map.Openings).Secret);
     }
@@ -223,8 +214,8 @@ public sealed class LevelMapEditorOpeningTests
       var passage = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Garden, Kind = EnPassageKind.Door, Direction = EnPassageDirection.OneWay });
 
       // Act/Assert: Both sides or the garden side are rejected; the hall side is accepted.
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { PassageId = passage }));
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { PassageId = passage, PassableFrom = EnOpeningPass.FromSideB }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { PassageId = passage }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { PassageId = passage, PassableFrom = EnOpeningPass.FromSideB }));
       editor.AddOpening(Door with { PassageId = passage, PassableFrom = EnOpeningPass.FromSideA });
       Assert.Equal(EnOpeningPass.FromSideA, Assert.Single(editor.Map.Openings).PassableFrom);
     }
@@ -253,7 +244,7 @@ public sealed class LevelMapEditorOpeningTests
       var passage = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Garden, Kind = EnPassageKind.Door, Direction = EnPassageDirection.Bidirectional });
 
       // Act/Assert: A one-sided opening is rejected.
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Hole, PassageId = passage, PassableFrom = EnOpeningPass.FromSideA }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Hole, PassageId = passage, PassableFrom = EnOpeningPass.FromSideA }));
     }
 
     [Fact]
@@ -264,8 +255,8 @@ public sealed class LevelMapEditorOpeningTests
       var passage = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Garden, Kind = EnPassageKind.Drop, Direction = EnPassageDirection.OneWay });
 
       // Act/Assert: Both sides or the garden side are rejected; the hall side is accepted.
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Hole, PassageId = passage }));
-      AssertRejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Hole, PassageId = passage, PassableFrom = EnOpeningPass.FromSideB }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Hole, PassageId = passage }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Hole, PassageId = passage, PassableFrom = EnOpeningPass.FromSideB }));
       editor.AddOpening(Door with { Kind = EnOpeningKind.Hole, PassageId = passage, PassableFrom = EnOpeningPass.FromSideA });
       Assert.Equal(EnOpeningPass.FromSideA, Assert.Single(editor.Map.Openings).PassableFrom);
     }
@@ -279,7 +270,7 @@ public sealed class LevelMapEditorOpeningTests
       editor.Map.Passages[0].Removed = true;
 
       // Act/Assert: Rejected.
-      AssertRejected<ArgumentException>(editor, () => editor.AddOpening(Door with { PassageId = passage }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { PassageId = passage }));
     }
   }
 
@@ -313,11 +304,11 @@ public sealed class LevelMapEditorOpeningTests
       var key = new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = poi };
 
       // Act/Assert: Null list, null entry, empty POI, undefined type, repeated lock.
-      AssertRejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Locks = null! }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Locks = [null!] }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Locks = [key with { RequiresPoi = Guid.Empty }] }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Locks = [key with { Type = (EnConditionType)99 }] }));
-      AssertRejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Locks = [key, key with { }] }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Locks = null! }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Locks = [null!] }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Locks = [key with { RequiresPoi = Guid.Empty }] }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Locks = [key with { Type = (EnConditionType)99 }] }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Locks = [key, key with { }] }));
     }
   }
 
@@ -369,9 +360,9 @@ public sealed class LevelMapEditorOpeningTests
       });
 
       // Act/Assert: Refused while the portal lies in it; also through a fresh editor.
-      AssertRejected<InvalidOperationException>(editor, () => editor.RemoveOpening(door));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.RemoveOpening(door));
       var fresh = new LevelMapEditor(editor.Map, TestMaps.TwoSpaceHouse.WorldSeed);
-      AssertRejected<InvalidOperationException>(fresh, () => fresh.RemoveOpening(door));
+      EditorAssert.Rejected<InvalidOperationException>(fresh, () => fresh.RemoveOpening(door));
 
       // Act: Remove the portal, then the opening.
       fresh.RemovePortal(portal);
@@ -406,9 +397,9 @@ public sealed class LevelMapEditorOpeningTests
       editor.RemoveOpening(editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = TestMaps.TwoSpaceHouse.DoorRect, Kind = EnOpeningKind.Doorway }));
 
       // Act/Assert: Removed, zero and unknown ids are rejected.
-      AssertRejected<ArgumentException>(editor, () => editor.RemoveOpening(1));
-      AssertRejected<ArgumentException>(editor, () => editor.RemoveOpening(0));
-      AssertRejected<ArgumentException>(editor, () => editor.RemoveOpening(7));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.RemoveOpening(1));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.RemoveOpening(0));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.RemoveOpening(7));
     }
   }
 }

@@ -1,6 +1,5 @@
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
-using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 
 namespace LostInLimbo.LevelGen.Tests.Helpers;
@@ -25,7 +24,7 @@ internal static class RemovalHelpers
   /// </summary>
   public static void AssertBoundsTightAndNoDanglingReferences(LevelMapEditor editor, long worldSeed)
   {
-    var copy = WorldCopy.Copy(new LilWorld { Map = editor.Map })!.Map;
+    var copy = EditorAssert.CopyMap(editor.Map);
     _ = new LevelMapEditor(copy, worldSeed);
     DeepAssert.Equal(copy, editor.Map);
   }
