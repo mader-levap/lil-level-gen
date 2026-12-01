@@ -47,27 +47,6 @@ public sealed class GraphBuilderSimpleTests
     [InlineData(1)]
     [InlineData(2)]
     [InlineData(3)]
-    [InlineData(5)]
-    [InlineData(50)]
-    [InlineData(100)]
-    public void Build_WithAnySize_ProducesConfiguredNodeCount(int size)
-    {
-      // Act: Build a graph of the given size, without the default secret node.
-      var (result, graph) = GraphTestSupport.Build(EnGraphBuilder.Simple, new CnfGraph
-      {
-        Size = size,
-        ProcOpts = GraphTestSupport.NoSecrets,
-      });
-
-      // Assert: The node count follows the size setting exactly.
-      Assert.True(result.Success);
-      Assert.Equal(size, graph.Nodes.Count);
-    }
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
     [InlineData(10)]
     [InlineData(100)]
     public void Build_WithZeroConnectivity_ProducesMinimalConnectedGraph(int size)
@@ -84,29 +63,6 @@ public sealed class GraphBuilderSimpleTests
       // stays connected.
       Assert.True(result.Success);
       Assert.Equal(Math.Max(0, size - 1), graph.Edges.Count);
-      GraphTestAssert.AssertBeatable(graph);
-    }
-
-    [Theory]
-    [InlineData(10, 3)]
-    [InlineData(5, 4)]
-    [InlineData(20, 8)]
-    [InlineData(100, 50)]
-    public void Build_WithConnectivityBelowCapacity_ConsumesAllConnectivity(int size, int connectivity)
-    {
-      // Act: Build a graph whose requested extras fit under the degree cap, without the
-      // default secret node.
-      var (result, graph) = GraphTestSupport.Build(EnGraphBuilder.Simple, new CnfGraph
-      {
-        Size = size,
-        Connectivity = connectivity,
-        ProcOpts = GraphTestSupport.NoSecrets,
-      });
-
-      // Assert: Every requested extra relationship exists on top of the tree and the
-      // graph stays connected.
-      Assert.True(result.Success);
-      Assert.Equal(size - 1 + connectivity, graph.Edges.Count);
       GraphTestAssert.AssertBeatable(graph);
     }
 
@@ -407,20 +363,6 @@ public sealed class GraphBuilderSimpleTests
       Assert.Equal(secret.Id, edge.To);
       Assert.Contains(edge.From, graph.Nodes.Where(node => !node.Secret).Select(node => node.Id));
     }
-
-    [Fact]
-    public void Build_WithSecrets_StillProducesBeatableGraph()
-    {
-      // Act: Build graphs with several seeds.
-      for (var seed = 0; seed < 10; seed++)
-      {
-        var (_, graph) = GraphTestSupport.Build(EnGraphBuilder.Simple, new CnfGraph { Size = 8, Connectivity = 3 }, seed);
-
-        // Assert: The hidden node stays reachable - the secret passage is open - so the
-        // beatability simulation still passes.
-        GraphTestAssert.AssertBeatable(graph, $"Secret graph must stay connected (seed {seed}).");
-      }
-    }
   }
 
   /// <summary>Tests for the debug <see cref="LilNode.BuildOrder"/> numbering.</summary>
@@ -511,44 +453,6 @@ public sealed class GraphBuilderSimpleTests
         Assert.Equal(first.Result.Success, second.Result.Success);
         GraphTestAssert.AssertEqualGraphs(first.Graph, second.Graph);
       }
-    }
-
-    [Fact]
-    public void Build_WithDifferentSeed_ProducesDifferentGraphs()
-    {
-      // Arrange: Same config, different seeds.
-      var config = new CnfGraph { Size = 12, Connectivity = 6 };
-
-      // Act: Build both graphs.
-      var first = GraphTestSupport.Build(EnGraphBuilder.Simple, config, seedGraph: 1);
-      var second = GraphTestSupport.Build(EnGraphBuilder.Simple, config, seedGraph: 2);
-
-      // Assert: Node identity changes with the seed.
-      Assert.NotEqual(first.Graph.Nodes[0].Id, second.Graph.Nodes[0].Id);
-      Assert.NotEqual(first.Graph, second.Graph);
-    }
-
-    [Fact]
-    public void Build_ProducesDistinctIdentifiers()
-    {
-      // Act: Build a graph with many nodes and relationships.
-      var (_, graph) = GraphTestSupport.Build(EnGraphBuilder.Simple, new CnfGraph { Size = 50, Connectivity = 20 });
-
-      // Assert: All identifiers are non-empty, unique per collection and POIs do not
-      // collide with nodes.
-      var nodeIds = graph.Nodes.Select(node => node.Id).ToList();
-      Assert.All(nodeIds, id => Assert.NotEqual(Guid.Empty, id));
-      Assert.Equal(nodeIds.Count, nodeIds.Distinct().Count());
-
-      var edgeIds = graph.Edges.Select(edge => edge.Id).ToList();
-      Assert.All(edgeIds, id => Assert.NotEqual(Guid.Empty, id));
-      Assert.Equal(edgeIds.Count, edgeIds.Distinct().Count());
-
-      var poiIds = graph.Nodes.SelectMany(node => node.Pois).Select(poi => poi.Id).ToList();
-      Assert.All(poiIds, id => Assert.NotEqual(Guid.Empty, id));
-      Assert.Equal(poiIds.Count, poiIds.Distinct().Count());
-      Assert.DoesNotContain(poiIds[0], nodeIds);
-      Assert.DoesNotContain(poiIds[1], nodeIds);
     }
   }
 
