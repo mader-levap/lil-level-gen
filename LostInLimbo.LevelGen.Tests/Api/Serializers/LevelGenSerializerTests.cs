@@ -24,8 +24,9 @@ public sealed class LevelGenSerializerTests
       [Fact]
       public void Serialize_WithNullConfig_ThrowsArgumentNullException()
       {
-        // Act/Assert: Null config is rejected.
-        Assert.Throws<ArgumentNullException>(() => LevelGenSerializer.SerializeConfig(null!));
+        // Act/Assert: Null config is rejected, naming the parameter.
+        var exception = Assert.Throws<ArgumentNullException>(() => LevelGenSerializer.SerializeConfig(null!));
+        Assert.Equal("config", exception.ParamName);
       }
 
       [Fact]
@@ -211,6 +212,7 @@ public sealed class LevelGenSerializerTests
         var exception = Assert.Throws<ArgumentException>(
           () => LevelGenSerializer.DeserializeConfig("{ not json }"));
         Assert.Equal("json", exception.ParamName);
+        Assert.Contains(nameof(CnfLevelGeneration), exception.Message);
         Assert.IsType<JsonException>(exception.InnerException);
       }
 
@@ -231,7 +233,8 @@ public sealed class LevelGenSerializerTests
 
         // Act/Assert: The version gate rejects it and names the offending version.
         var exception = Assert.Throws<ArgumentException>(() => LevelGenSerializer.DeserializeConfig(json));
-        Assert.Contains("999", exception.Message);
+        Assert.Contains("Config version 999", exception.Message);
+        Assert.Contains($"supported version {CnfLevelGeneration.CurrentConfigVersion}", exception.Message);
       }
 
       [Fact]
@@ -488,8 +491,9 @@ public sealed class LevelGenSerializerTests
         [Fact]
         public void Serialize_WithNullProps_ThrowsArgumentNullException()
         {
-          // Act/Assert: Null props are rejected.
-          Assert.Throws<ArgumentNullException>(() => LevelGenSerializer.SerializeProperties(null!));
+          // Act/Assert: Null props are rejected, naming the parameter.
+          var exception = Assert.Throws<ArgumentNullException>(() => LevelGenSerializer.SerializeProperties(null!));
+          Assert.Equal("props", exception.ParamName);
         }
 
         [Fact]
@@ -566,6 +570,7 @@ public sealed class LevelGenSerializerTests
           var exception = Assert.Throws<ArgumentException>(
             () => LevelGenSerializer.DeserializeProperties("{ not json }"));
           Assert.Equal("json", exception.ParamName);
+          Assert.Contains(nameof(PropMain), exception.Message);
           Assert.IsType<JsonException>(exception.InnerException);
         }
 
@@ -586,7 +591,8 @@ public sealed class LevelGenSerializerTests
 
           // Act/Assert: The version gate rejects it and names the offending version.
           var exception = Assert.Throws<ArgumentException>(() => LevelGenSerializer.DeserializeProperties(json));
-          Assert.Contains("999", exception.Message);
+          Assert.Contains("Config version 999", exception.Message);
+          Assert.Contains($"supported version {CnfLevelGeneration.CurrentConfigVersion}", exception.Message);
         }
 
         [Fact]

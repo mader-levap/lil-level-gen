@@ -13,6 +13,7 @@ namespace LostInLimbo.LevelGen.Api.Serializers;
 /// <para>Supported data classes:</para>
 /// <list type="bullet">
 /// <item><see cref="CnfLevelGeneration"/></item>
+/// <item><see cref="PropMain"/></item>
 /// </list>
 /// <para>This type defines the single canonical JSON format shared by all consumers (editor, game):
 /// camelCase property names, indented output for hand-editable files. Reading is case-insensitive
@@ -44,14 +45,8 @@ public static class LevelGenSerializer
   /// <returns>JSON text representing configuration.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="config"/> is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">The configuration violates its own invariants.</exception>
-  public static string SerializeConfig(CnfLevelGeneration config)
-  {
-    if (config is null) throw new ArgumentNullException(nameof(config));
-
-    config.Validate();
-
-    return JsonSerializer.Serialize(config, Options);
-  }
+  public static string SerializeConfig(CnfLevelGeneration config) =>
+    SerializeValidated(config, nameof(config), value => value.Validate());
 
   /// <summary>
   /// Deserializes canonical JSON into a configuration and validates the result.
@@ -63,40 +58,8 @@ public static class LevelGenSerializer
   /// The JSON is empty, malformed, describes a <c>ConfigVersion</c> other than the one this library
   /// supports, or violates configuration invariants.
   /// </exception>
-  public static CnfLevelGeneration DeserializeConfig(string json)
-  {
-    if (json is null) throw new ArgumentNullException(nameof(json));
-
-    if (string.IsNullOrWhiteSpace(json))
-      throw new ArgumentException("JSON must not be empty.", nameof(json));
-
-    CnfLevelGeneration? config;
-    try
-    {
-      config = JsonSerializer.Deserialize<CnfLevelGeneration>(json, Options);
-    }
-    catch (JsonException exception)
-    {
-      throw new ArgumentException(
-        $"JSON is not a valid {nameof(CnfLevelGeneration)}: {exception.Message}",
-        nameof(json),
-        exception);
-    }
-
-    if (config is null)
-      throw new ArgumentException("JSON deserialized to null.", nameof(json));
-
-    if (config.ConfigVersion != CnfLevelGeneration.CurrentConfigVersion)
-    {
-      throw new ArgumentException(
-        $"Config version {config.ConfigVersion} is different than the supported version " +
-        $"{CnfLevelGeneration.CurrentConfigVersion}. Update the library or the config file.",
-        nameof(json));
-    }
-
-    config.Validate();
-    return config;
-  }
+  public static CnfLevelGeneration DeserializeConfig(string json) =>
+    DeserializeVersioned<CnfLevelGeneration>(json, value => value.ConfigVersion, value => value.Validate());
 
   #endregion
 
@@ -109,14 +72,8 @@ public static class LevelGenSerializer
   /// <returns>JSON text representing properties.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="props"/> is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">The properties violate their own invariants.</exception>
-  public static string SerializeProperties(PropMain props)
-  {
-    if (props is null) throw new ArgumentNullException(nameof(props));
-
-    props.Validate();
-
-    return JsonSerializer.Serialize(props, Options);
-  }
+  public static string SerializeProperties(PropMain props) =>
+    SerializeValidated(props, nameof(props), value => value.Validate());
 
   /// <summary>
   /// Deserializes canonical JSON into a properties dataset and validates the result.
@@ -128,39 +85,71 @@ public static class LevelGenSerializer
   /// The JSON is empty, malformed, describes a <c>ConfigVersion</c> other than the one this library
   /// supports, or violates properties dataset invariants.
   /// </exception>
-  public static PropMain DeserializeProperties(string json)
+  public static PropMain DeserializeProperties(string json) =>
+    DeserializeVersioned<PropMain>(json, value => value.ConfigVersion, value => value.Validate());
+
+  #endregion
+
+  #region Shared
+
+  /// <summary>Validates a value, then writes it as canonical JSON.</summary>
+  /// <typeparam name="T">Data class.</typeparam>
+  /// <param name="value">Value to write.</param>
+  /// <param name="paramName">Name of the public parameter, for the null check.</param>
+  /// <param name="validate">Throws when the value violates its invariants.</param>
+  /// <returns>JSON text.</returns>
+  private static string SerializeValidated<T>(T? value, string paramName, Action<T> validate) where T : class
+  {
+    if (value is null) throw new ArgumentNullException(paramName);
+
+    validate(value);
+
+    return JsonSerializer.Serialize(value, Options);
+  }
+
+  /// <summary>
+  /// Parses canonical JSON, then checks the result is not null, carries the supported
+  /// <see cref="CnfLevelGeneration.CurrentConfigVersion"/> and validates. Every failure names the <c>json</c> parameter.
+  /// </summary>
+  /// <typeparam name="T">Data class; its name appears in parse errors.</typeparam>
+  /// <param name="json">JSON text.</param>
+  /// <param name="versionOf">Reads the parsed value's <c>ConfigVersion</c>.</param>
+  /// <param name="validate">Throws when the value violates its invariants.</param>
+  /// <returns>The parsed, validated value.</returns>
+  private static T DeserializeVersioned<T>(string json, Func<T, int> versionOf, Action<T> validate) where T : class
   {
     if (json is null) throw new ArgumentNullException(nameof(json));
 
     if (string.IsNullOrWhiteSpace(json))
       throw new ArgumentException("JSON must not be empty.", nameof(json));
 
-    PropMain? props;
+    T? value;
     try
     {
-      props = JsonSerializer.Deserialize<PropMain>(json, Options);
+      value = JsonSerializer.Deserialize<T>(json, Options);
     }
     catch (JsonException exception)
     {
       throw new ArgumentException(
-        $"JSON is not a valid {nameof(PropMain)}: {exception.Message}",
+        $"JSON is not a valid {typeof(T).Name}: {exception.Message}",
         nameof(json),
         exception);
     }
 
-    if (props is null)
+    if (value is null)
       throw new ArgumentException("JSON deserialized to null.", nameof(json));
 
-    if (props.ConfigVersion != CnfLevelGeneration.CurrentConfigVersion)
+    var version = versionOf(value);
+    if (version != CnfLevelGeneration.CurrentConfigVersion)
     {
       throw new ArgumentException(
-        $"Config version {props.ConfigVersion} is different than the supported version " +
+        $"Config version {version} is different than the supported version " +
         $"{CnfLevelGeneration.CurrentConfigVersion}. Update the library or the config file.",
         nameof(json));
     }
 
-    props.Validate();
-    return props;
+    validate(value);
+    return value;
   }
 
   #endregion
