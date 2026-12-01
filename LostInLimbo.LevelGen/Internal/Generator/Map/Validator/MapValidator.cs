@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
@@ -7,13 +8,27 @@ using LostInLimbo.LevelGen.Internal.Generator.Validation;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
 /// <summary>
-/// Verifies that a level map data is consistent and correctly filled.
+/// Verifies that a level map is consistent and correctly filled.
 /// </summary>
 /// <remarks>
-/// <para>Currently PLACEHOLDER.</para>
 /// <para>
-/// Reports every issue it finds in one result (see <see cref="LilResult.Issues"/>). Harmless
-/// oddities are reported as warnings, which never fail validation.
+/// Checks run in gated stages. Every check of a stage runs and reports every problem it finds (see
+/// <see cref="LilResult.Issues"/>); when a stage reports an error, the later stages are skipped,
+/// because they would index out of range or repeat the same root cause thousands of times. Warnings
+/// never gate. Stages, in order:
+/// </para>
+/// <list type="number">
+/// <item>Fundamentals: the map and its lists exist, ids are dense, table sizes, chunk keys within
+/// the limits (<see cref="MapIntegrity.CheckFundamentals"/>).</item>
+/// <item>References: every id, table index and string id in range and live
+/// (<see cref="MapIntegrity.CheckReferences"/>).</item>
+/// <item>Structure: not yet implemented.</item>
+/// </list>
+/// <para>
+/// Stages 1 and 2 are shared with map editor construction. Issues of one code are capped at
+/// <see cref="CnfValidMapOpt.MaxIssuesPerCode"/>; scans run in canonical order (see
+/// <see cref="MapIntegrity"/>), so the result is deterministic. Read-only; not safe while another
+/// thread writes the map.
 /// </para>
 /// </remarks>
 /// <param name="map">Map to verify.</param>
@@ -25,21 +40,39 @@ internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options)
   /// <summary>Validator options.</summary>
   private readonly CnfValidMapOpt _options = options;
 
+  /// <summary>Test hook called after each stage that ran, with its number (1-based).</summary>
+  internal Action<int>? AfterStageHook { get; init; }
+
   /// <summary>
   /// Validates the given level map.
   /// </summary>
-  /// <param name="cancellationToken">Token checked between checks (currently once, before the placeholder checks).</param>
+  /// <param name="cancellationToken">Token checked between stages, between checks and once per chunk in grid scans.</param>
   /// <returns>
-  /// A result with every issue found; its <see cref="LilResult.Success"/> is <see langword="true"/>
-  /// when no error was found. Always validates; whether the generator runs it at all is decided by
-  /// the caller (<see cref="CnfValidMapOpt.Enabled"/>).
+  /// A result with every issue found by the stages that ran (see type remarks); its
+  /// <see cref="LilResult.Success"/> is <see langword="true"/> when no error was found. Always
+  /// validates; whether the generator runs it at all is decided by the caller
+  /// (<see cref="CnfValidMapOpt.Enabled"/>).
   /// </returns>
-  /// <exception cref="System.OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+  /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
   public LilResult Validate(CancellationToken cancellationToken = default)
   {
-    cancellationToken.ThrowIfCancellationRequested();
     var issues = new IssueCollector(_options.MaxIssuesPerCode);
-    // TODO: CURRENTLY PLACEHOLDER.
+    Action[] stages =
+    [
+      () => MapIntegrity.CheckFundamentals(_map, issues, cancellationToken),
+      () => MapIntegrity.CheckReferences(_map!, issues, cancellationToken),
+      // Stage 3, structure: added with the geometry and object checks.
+    ];
+
+    for (var stage = 0; stage < stages.Length; stage++)
+    {
+      cancellationToken.ThrowIfCancellationRequested();
+      stages[stage]();
+      AfterStageHook?.Invoke(stage + 1);
+
+      // Later stages rely on what this one verified.
+      if (issues.HasErrors) break;
+    }
 
     return issues.ToResult();
   }

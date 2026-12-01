@@ -92,7 +92,7 @@ public sealed class MapSerializationTests
     writer.Write(stringCount);
     if (stringCount != int.MaxValue) for (var index = 0; index < stringCount; index++) writer.Write("");
     writer.Write(boundaryCount);
-    var written = Math.Min(boundaryCount, MaxTableCount + 1);
+    var written = Math.Min(boundaryCount, LilMap.MaxTableCount + 1);
     for (var index = 0; index < written; index++)
     {
       writer.Write((byte)0);
@@ -274,10 +274,10 @@ public sealed class MapSerializationTests
     {
       // Arrange: A finish table with one entry too many.
       var map = new LilMap();
-      for (var index = 1; index <= MaxTableCount; index++) map.Finishes.Add(new LilFinish { Id = (ushort)index, Key = index });
+      for (var index = 1; index <= LilMap.MaxTableCount; index++) map.Finishes.Add(new LilFinish { Id = (ushort)index, Key = index });
 
       // Act/Assert: The writer never produces bytes the reader would refuse.
-      Assert.Equal(MaxTableCount + 1, map.Finishes.Count);
+      Assert.Equal(LilMap.MaxTableCount + 1, map.Finishes.Count);
       Assert.Throws<ArgumentException>(() => Save(map));
     }
   }
@@ -358,7 +358,7 @@ public sealed class MapSerializationTests
     public void Read_TableOverMaximumOrBadFlagBits_IsRejected()
     {
       // Act/Assert: A table count over the maximum, and an undefined flag bit.
-      Assert.Contains("at most", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], boundaryCount: MaxTableCount + 1)))).Message);
+      Assert.Contains("at most", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], boundaryCount: LilMap.MaxTableCount + 1)))).Message);
       Assert.Contains("boundary flags", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], boundaryCount: 1, boundaryFlags: 0x80)))).Message);
     }
 
@@ -369,7 +369,7 @@ public sealed class MapSerializationTests
       var topFace = new byte[GeometryBodySize];
       BinaryPrimitives.WriteUInt16LittleEndian(topFace.AsSpan(ChunkAddressing.CellsPerChunk * CellSize), 1); // cell 0, axis X: boundary 1
       var data = WithMapPayload(HandMadeMap(
-        [new RawChunk(new LilPoint(0, 0, 0), GeometryBody()), new RawChunk(new LilPoint(1, 0, 0), GeometryBody()), new RawChunk(new LilPoint(MaxChunkKeyXY, 0, 0), topFace)],
+        [new RawChunk(new LilPoint(0, 0, 0), GeometryBody()), new RawChunk(new LilPoint(1, 0, 0), GeometryBody()), new RawChunk(new LilPoint(ChunkAddressing.MaxKeyXY, 0, 0), topFace)],
         [new RawChunk(new LilPoint(-1, -1, -1), OwnerBody())]));
 
       // Act: Load it.
@@ -385,8 +385,8 @@ public sealed class MapSerializationTests
     [InlineData(1, 0, 0, 0, 0, 0, "order")]          // descending
     [InlineData(0, 0, 0, 0, 0, 0, "order")]          // duplicate
     [InlineData(0, 0, 1, 1, 0, 0, "order")]          // higher Z first
-    [InlineData(MaxChunkKeyXY + 1, 0, 0, 0, 1, 0, "limits")]
-    [InlineData(0, 0, -MaxChunkKeyZ - 1, 0, 1, 0, "limits")]
+    [InlineData(ChunkAddressing.MaxKeyXY + 1, 0, 0, 0, 1, 0, "limits")]
+    [InlineData(0, 0, -ChunkAddressing.MaxKeyZ - 1, 0, 1, 0, "limits")]
     public void Read_BadChunkKeys_AreRejected(int x1, int y1, int z1, int x2, int y2, int z2, string expected)
     {
       // Arrange: Two geometry chunks with the given keys.
@@ -401,8 +401,8 @@ public sealed class MapSerializationTests
     {
       // Arrange: An all-default geometry chunk, a top-key chunk holding a cell, and an owner chunk at the top key.
       var allDefault = HandMadeMap([new RawChunk(default, GeometryBody(null))], []);
-      var topCell = HandMadeMap([new RawChunk(new LilPoint(0, 0, MaxChunkKeyZ), GeometryBody())], []);
-      var topOwner = HandMadeMap([], [new RawChunk(new LilPoint(0, MaxChunkKeyXY, 0), OwnerBody())]);
+      var topCell = HandMadeMap([new RawChunk(new LilPoint(0, 0, ChunkAddressing.MaxKeyZ), GeometryBody())], []);
+      var topOwner = HandMadeMap([], [new RawChunk(new LilPoint(0, ChunkAddressing.MaxKeyXY, 0), OwnerBody())]);
 
       // Act/Assert: Each is rejected.
       Assert.Contains("only defaults", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(allDefault))).Message);

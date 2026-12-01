@@ -145,9 +145,6 @@ internal static class WorldBinaryFormat
   /// </summary>
   public const int MinPieceSize = IntSize * 3 + Vector3Size + QuaternionSize + Vector3Size + EnumSize + FlagSize * 2 + IntSize;
 
-  /// <summary>Most entries a lookup table may hold (its indices are <c>ushort</c>).</summary>
-  public const int MaxTableCount = ushort.MaxValue + 1;
-
   /// <summary>Serialized cell: fill, shape, material, feature.</summary>
   public const int CellSize = EnumSize + EnumSize + UShortSize + IntSize;
 
@@ -168,12 +165,6 @@ internal static class WorldBinaryFormat
 
   /// <summary>Serialized owner chunk: key and body.</summary>
   public const int OwnerChunkSize = PointSize + OwnerBodySize;
-
-  /// <summary>Largest chunk key on X and Y (chunks of the coordinate limits; the top key holds only faces on plane <c>MaxCoordinate</c>).</summary>
-  public const int MaxChunkKeyXY = CoordinateLimits.MaxCoordinate >> ChunkAddressing.ChunkShiftX;
-
-  /// <summary>Largest chunk key on Z (see <see cref="MaxChunkKeyXY"/>).</summary>
-  public const int MaxChunkKeyZ = CoordinateLimits.MaxCoordinate >> ChunkAddressing.ChunkShiftZ;
 
   #endregion
 

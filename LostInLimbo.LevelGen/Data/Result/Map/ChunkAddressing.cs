@@ -41,6 +41,15 @@ internal static class ChunkAddressing
   /// <summary>Faces per geometry chunk: the −X, −Y and −Z face of each cell.</summary>
   public const int FacesPerChunk = CellsPerChunk * 3;
 
+  /// <summary>
+  /// Largest chunk key on X and Y; the smallest is its negation. Keys cover the coordinate limits; the top
+  /// key's chunk starts at <c>MaxCoordinate</c> and may hold only faces on that plane.
+  /// </summary>
+  public const int MaxKeyXY = CoordinateLimits.MaxCoordinate >> ChunkShiftX;
+
+  /// <summary>Largest chunk key on Z; the smallest is its negation (see <see cref="MaxKeyXY"/>).</summary>
+  public const int MaxKeyZ = CoordinateLimits.MaxCoordinate >> ChunkShiftZ;
+
   /// <summary>Comparer of chunk keys in (Z, Y, X) order.</summary>
   public static IComparer<LilPoint> KeyComparer { get; } = Comparer<LilPoint>.Create(CompareKeys);
 
@@ -58,6 +67,28 @@ internal static class ChunkAddressing
   public static LilPoint OriginOf(LilPoint key)
   {
     return new LilPoint(key.X << ChunkShiftX, key.Y << ChunkShiftY, key.Z << ChunkShiftZ);
+  }
+
+  /// <summary>Whether a chunk key lies within the key range of the coordinate limits (see <see cref="MaxKeyXY"/>).</summary>
+  /// <param name="key">Chunk key; any value.</param>
+  /// <returns><see langword="true"/> when every component is within ±its maximum key.</returns>
+  public static bool IsKeyInLimits(LilPoint key)
+  {
+    return key.X >= -MaxKeyXY && key.X <= MaxKeyXY
+      && key.Y >= -MaxKeyXY && key.Y <= MaxKeyXY
+      && key.Z >= -MaxKeyZ && key.Z <= MaxKeyZ;
+  }
+
+  /// <summary>Get the cell at a local index of a chunk; the inverse of <see cref="LocalIndex(LilPoint)"/>.</summary>
+  /// <param name="origin">Origin (minimum cell) of the chunk.</param>
+  /// <param name="index">Local index in [0, <see cref="CellsPerChunk"/>) (X fastest, then Y, then Z).</param>
+  /// <returns>Cell coordinates.</returns>
+  public static LilPoint CellAt(LilPoint origin, int index)
+  {
+    return new LilPoint(
+      origin.X + (index & ChunkMaskX),
+      origin.Y + ((index >> ChunkShiftX) & ChunkMaskY),
+      origin.Z + (index >> (ChunkShiftX + ChunkShiftY)));
   }
 
   /// <summary>Get the index of a cell inside its chunk: <c>x + y·16 + z·256</c> in local coordinates.</summary>

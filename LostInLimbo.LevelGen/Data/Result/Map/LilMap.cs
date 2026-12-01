@@ -24,6 +24,12 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 /// </remarks>
 public sealed record LilMap
 {
+  /// <summary>
+  /// Most entries <see cref="BoundaryTypes"/> and <see cref="Finishes"/> may each hold, entry 0 included
+  /// (cells and faces index them with <see langword="ushort"/>).
+  /// </summary>
+  public const int MaxTableCount = ushort.MaxValue + 1;
+
   /// <summary>Interned strings; index 0 is "". Append only through the map editor's interner.</summary>
   public List<string> Strings { get; set; } = new() { "" };
 

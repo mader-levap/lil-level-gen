@@ -13,7 +13,7 @@ namespace LostInLimbo.LevelGen.Api;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Currently only <see cref="LilWorld.Map"/> is read, and the map checks are still placeholders.
+/// Currently only <see cref="LilWorld.Map"/> is read: fundamentals and references are checked, structural checks are still to come.
 /// Map-graph consistency checks will be added to this same entry point, so callers do not change.
 /// </para>
 /// <para>

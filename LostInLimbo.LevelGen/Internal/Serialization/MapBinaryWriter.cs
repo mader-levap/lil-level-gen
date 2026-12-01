@@ -28,7 +28,7 @@ namespace LostInLimbo.LevelGen.Internal.Serialization;
 /// <para>
 /// Deterministic. Rejects (with <see cref="ArgumentException"/>) what the reader could not restore:
 /// nulls, undefined enum values or flag bits, ids that are not dense (objects <c>index + 1</c>, table
-/// entries <c>index</c>) and tables over <see cref="MaxTableCount"/> entries. References and canonical
+/// entries <c>index</c>) and tables over <see cref="LilMap.MaxTableCount"/> entries. References and canonical
 /// cells are not checked, so broken maps can still be saved for debugging.
 /// </para>
 /// </remarks>
@@ -107,8 +107,8 @@ internal static class MapBinaryWriter
   /// <summary>Checks a table's size.</summary>
   private static List<T> CheckTable<T>(List<T> table, string path)
   {
-    if (table.Count > MaxTableCount)
-      throw new ArgumentException($"World holds {path} with {table.Count} entries; at most {MaxTableCount} are allowed.", WorldParam);
+    if (table.Count > LilMap.MaxTableCount)
+      throw new ArgumentException($"World holds {path} with {table.Count} entries; at most {LilMap.MaxTableCount} are allowed.", WorldParam);
     return table;
   }
 

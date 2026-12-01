@@ -8,8 +8,8 @@ namespace LostInLimbo.LevelGen.Data.Status;
 /// <para>There is deliberately no value 0, so a <see langword="default"/> code is detectably invalid.</para>
 /// <para>
 /// Declared <c>ushort</c> (not <c>byte</c> like map-data enums) so map codes fit their ranges:
-/// 200-299 for structural map checks, 300-399 for map-graph consistency checks. They are added
-/// together with the real map checks.
+/// 200-299 for structural map checks (200-219 fundamentals, 220-239 references, 240-299 structure),
+/// 300-399 for map-graph consistency checks.
 /// </para>
 /// </remarks>
 public enum EnIssueCode : ushort
@@ -87,6 +87,40 @@ public enum EnIssueCode : ushort
   StartCannotReachExit,
   /// <summary>Some nodes are not reachable from any start.</summary>
   NodesUnreachable,
+
+  #endregion
+
+  #region Map: fundamentals
+
+  /// <summary>The map is <see langword="null"/>.</summary>
+  MapNull = 200,
+  /// <summary>A list of the map, or a list inside a map object, is <see langword="null"/>.</summary>
+  MapListNull,
+  /// <summary>An object, table entry, string or lock in a map list is <see langword="null"/>.</summary>
+  MapEntryNull,
+  /// <summary>An object's id is not its list index + 1, or a table entry's id is not its index.</summary>
+  MapIdNotDense,
+  /// <summary>A boundary type or finish table holds more than <see cref="Result.Map.LilMap.MaxTableCount"/> entries.</summary>
+  MapTableTooLarge,
+  /// <summary>A grid chunk key lies outside the key range of the coordinate limits.</summary>
+  MapChunkKeyOutOfLimits,
+
+  #endregion
+
+  #region Map: references
+
+  /// <summary>A string id lies outside the string table.</summary>
+  MapStringIdOutOfRange = 220,
+  /// <summary>An object's id reference names no object (beyond its list, or 0 where 0 is not allowed).</summary>
+  MapReferenceMissing,
+  /// <summary>An object's id reference names a removed object.</summary>
+  MapReferenceRemoved,
+  /// <summary>A cell's material or a face's boundary type or finish lies outside its table.</summary>
+  MapTableIndexOutOfRange,
+  /// <summary>A cell's feature, a face's opening or an owner entry names no object.</summary>
+  MapGridReferenceMissing,
+  /// <summary>A cell's feature, a face's opening or an owner entry names a removed object.</summary>
+  MapGridReferenceRemoved,
 
   #endregion
 }

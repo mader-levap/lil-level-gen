@@ -1,12 +1,14 @@
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Status;
 
 namespace LostInLimbo.LevelGen.Tests.Api;
 
 /// <summary>
-/// Tests <see cref="LevelMapValidation"/>: argument validation, cancellation and behavior on an
-/// empty map. The map checks themselves are still placeholders.
+/// Tests <see cref="LevelMapValidation"/>: argument validation, cancellation, and that the options'
+/// <c>Enabled</c> switch never turns checking off. The checks themselves are tested in <c>MapValidatorTests</c>.
 /// </summary>
 public sealed class LevelMapValidationTests
 {
@@ -64,6 +66,21 @@ public sealed class LevelMapValidationTests
     // Assert: Enabled only gates the generator's run; an empty map has no issues.
     Assert.True(result.Success);
     Assert.Empty(result.Issues);
+  }
+
+  [Fact]
+  public void Validate_BrokenMapWithValidationDisabled_StillReportsErrors()
+  {
+    // Arrange: A world whose map has an area in a missing space; Enabled is false in the default options.
+    var world = new LilWorld();
+    world.Map.Areas.Add(new LilMapArea { Id = 1, SpaceId = 3 });
+
+    // Act: Validate it.
+    var result = LevelMapValidation.Validate(world, CnfValidMapOpt.Default);
+
+    // Assert: The error is reported and fails the result.
+    Assert.False(result.Success);
+    Assert.Equal(EnIssueCode.MapReferenceMissing, Assert.Single(result.Issues).Code);
   }
 
   [Fact]

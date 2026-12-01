@@ -72,6 +72,35 @@ public sealed class LilChunkGridTests
   }
 
   [Fact]
+  public void CellAt_InvertsLocalIndex_ForEveryIndexOfANegativeChunk()
+  {
+    // Arrange: A chunk with negative coordinates on all axes.
+    var origin = ChunkAddressing.OriginOf(new LilPoint(-2, -1, -3));
+
+    for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
+    {
+      // Act: Cell at the index.
+      var cell = ChunkAddressing.CellAt(origin, index);
+
+      // Assert: It lies in the chunk and maps back to the same index.
+      Assert.Equal(origin, ChunkAddressing.OriginOf(ChunkAddressing.ChunkKeyOf(cell)));
+      Assert.Equal(index, ChunkAddressing.LocalIndex(cell));
+    }
+  }
+
+  [Theory]
+  [InlineData(ChunkAddressing.MaxKeyXY, ChunkAddressing.MaxKeyXY, ChunkAddressing.MaxKeyZ, true)]
+  [InlineData(-ChunkAddressing.MaxKeyXY, -ChunkAddressing.MaxKeyXY, -ChunkAddressing.MaxKeyZ, true)]
+  [InlineData(ChunkAddressing.MaxKeyXY + 1, 0, 0, false)]
+  [InlineData(0, -ChunkAddressing.MaxKeyXY - 1, 0, false)]
+  [InlineData(0, 0, ChunkAddressing.MaxKeyZ + 1, false)]
+  public void IsKeyInLimits_AcceptsExactlyTheKeyRange(int x, int y, int z, bool expected)
+  {
+    // Act/Assert: Keys within ±the maximum key on each axis are accepted.
+    Assert.Equal(expected, ChunkAddressing.IsKeyInLimits(new LilPoint(x, y, z)));
+  }
+
+  [Fact]
   public void ChunkParts_SplitsBoxIntoClippedPartsInZYXOrder()
   {
     // Arrange: Box crossing chunk borders on every axis.

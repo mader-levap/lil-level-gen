@@ -17,7 +17,7 @@ namespace LostInLimbo.LevelGen.Internal.Serialization;
 /// <remarks>
 /// Guarantees memory safety and shape only; every failure is <see cref="InvalidDataException"/>:
 /// <list type="bullet">
-/// <item>every count is checked against the bytes left (each chunk is backed by its bytes), table counts are at most <see cref="MaxTableCount"/>;</item>
+/// <item>every count is checked against the bytes left (each chunk is backed by its bytes), table counts are at most <see cref="LilMap.MaxTableCount"/>;</item>
 /// <item>enum bytes are defined, flag bits defined, flag bytes 0 or 1;</item>
 /// <item>ids are assigned (objects <c>index + 1</c>, table entries <c>index</c>), so they are dense by construction;</item>
 /// <item>chunks are canonical: keys within the coordinate limits' chunk range, strictly ascending in (Z, Y, X)
@@ -99,11 +99,11 @@ internal static class MapBinaryReader
     return objects;
   }
 
-  /// <summary>Reads a table count: a regular count that is also at most <see cref="MaxTableCount"/>.</summary>
+  /// <summary>Reads a table count: a regular count that is also at most <see cref="LilMap.MaxTableCount"/>.</summary>
   private static int ReadTableCount(BinaryReader reader, string what, int entrySize)
   {
     var count = ReadCount(reader, what, entrySize);
-    if (count > MaxTableCount) throw Fail($"the {what} table has {count} entries; at most {MaxTableCount} are allowed.");
+    if (count > LilMap.MaxTableCount) throw Fail($"the {what} table has {count} entries; at most {LilMap.MaxTableCount} are allowed.");
     return count;
   }
 
@@ -300,7 +300,7 @@ internal static class MapBinaryReader
   private static LilPoint ReadChunkKey(BinaryReader reader, ref LilPoint? previous, string grid)
   {
     var key = ReadPoint(reader);
-    if (Math.Abs(key.X) > MaxChunkKeyXY || Math.Abs(key.Y) > MaxChunkKeyXY || Math.Abs(key.Z) > MaxChunkKeyZ)
+    if (!ChunkAddressing.IsKeyInLimits(key))
       throw Fail($"{grid} chunk key {key} lies outside the coordinate limits.");
     if (previous is { } last && ChunkAddressing.KeyComparer.Compare(last, key) >= 0)
       throw Fail($"{grid} chunk key {key} does not follow {last} in (Z, Y, X) order.");
@@ -309,14 +309,14 @@ internal static class MapBinaryReader
   }
 
   /// <summary>Whether a key is the top key on some axis (its chunk starts at <c>MaxCoordinate</c>).</summary>
-  private static bool IsTopKey(LilPoint key) => key.X == MaxChunkKeyXY || key.Y == MaxChunkKeyXY || key.Z == MaxChunkKeyZ;
+  private static bool IsTopKey(LilPoint key) => key.X == ChunkAddressing.MaxKeyXY || key.Y == ChunkAddressing.MaxKeyXY || key.Z == ChunkAddressing.MaxKeyZ;
 
   /// <summary>Checks that a top-key geometry chunk holds only faces within the coordinate limits and no cells.</summary>
   private static void CheckTopGeometry(LilGeometryChunk chunk, LilPoint key, int spaceId)
   {
     for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
     {
-      var cell = CellOf(chunk.Origin, index);
+      var cell = ChunkAddressing.CellAt(chunk.Origin, index);
       if (chunk.Cells[index] != default && !CoordinateLimits.IsCellInLimits(cell))
         throw Fail($"geometry chunk {key} of space {spaceId} holds cell {cell} outside the coordinate limits.");
       for (var axis = EnDimension.X; axis <= EnDimension.Z; axis++)
@@ -325,15 +325,6 @@ internal static class MapBinaryReader
           throw Fail($"geometry chunk {key} of space {spaceId} holds face ({cell}, {axis}) outside the coordinate limits.");
       }
     }
-  }
-
-  /// <summary>Cell at a local index of a chunk (X fastest, then Y, then Z).</summary>
-  private static LilPoint CellOf(LilPoint origin, int index)
-  {
-    var x = index % ChunkAddressing.ChunkSizeX;
-    var y = index / ChunkAddressing.ChunkSizeX % ChunkAddressing.ChunkSizeY;
-    var z = index / (ChunkAddressing.ChunkSizeX * ChunkAddressing.ChunkSizeY);
-    return new LilPoint(origin.X + x, origin.Y + y, origin.Z + z);
   }
 
   /// <summary>Decodes a geometry body into a chunk, checking the cells' enum bytes.</summary>
