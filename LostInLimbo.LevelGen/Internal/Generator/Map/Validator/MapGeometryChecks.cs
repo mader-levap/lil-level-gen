@@ -317,7 +317,7 @@ internal static class MapGeometryChecks
         {
           var face = chunk.Faces[faceIndex];
           if (face.IsEmpty) continue;
-          var faceRef = new LilFaceRef(ChunkAddressing.CellAt(chunk.Origin, faceIndex / 3), (EnDimension)(faceIndex % 3));
+          var faceRef = chunk.FaceRefAt(faceIndex);
           var context = new FaceContext(space.Id, faceRef, face,
             CellOrEmpty(ref accessor, faceRef.GetCell(EnFaceSide.A)), CellOrEmpty(ref accessor, faceRef.Cell));
           CheckFace(map, context, portalFaces, issues);

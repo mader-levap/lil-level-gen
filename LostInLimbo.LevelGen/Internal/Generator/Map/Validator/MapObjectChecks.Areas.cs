@@ -218,7 +218,7 @@ internal static partial class MapObjectChecks
         for (var faceIndex = 0; faceIndex < ChunkAddressing.FacesPerChunk; faceIndex++)
         {
           if (chunk.Faces[faceIndex].BoundaryType == 0) continue;
-          var face = new LilFaceRef(ChunkAddressing.CellAt(chunk.Origin, faceIndex / 3), (EnDimension)(faceIndex % 3));
+          var face = chunk.FaceRefAt(faceIndex);
           if (IsOwned(ref accessor, face.GetCell(EnFaceSide.A)) || IsOwned(ref accessor, face.Cell)) continue;
           issues.Error(EnIssueCode.MapBoundaryWithoutOwnedCell, $"Face {Describe(face)} of space {space.Id} has a boundary but no owned cell on either side.",
             LilIssueSubject.Face(space.Id, face));

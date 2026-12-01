@@ -401,7 +401,7 @@ internal static class MapIntegrity
       var face = chunk.Faces[faceIndex];
       if (face.IsEmpty) continue;
 
-      var faceRef = new LilFaceRef(ChunkAddressing.CellAt(chunk.Origin, faceIndex / 3), (EnDimension)(faceIndex % 3));
+      var faceRef = chunk.FaceRefAt(faceIndex);
       var subject = LilIssueSubject.Face(spaceId, faceRef);
       var name = $"Face ({Format(faceRef.Cell)}, {faceRef.Axis}) of space {spaceId}";
       if (face.BoundaryType >= boundaryCount)

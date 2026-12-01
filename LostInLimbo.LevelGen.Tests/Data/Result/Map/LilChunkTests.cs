@@ -43,6 +43,44 @@ public sealed class LilChunkTests
     }
   }
 
+  /// <summary>Face indices of geometry chunks: <see cref="LilGeometryChunk.FaceIndex"/> and its inverse.</summary>
+  public sealed class FaceAddressingTests
+  {
+    [Theory]
+    [InlineData(0, 0, 0, EnDimension.X)]
+    [InlineData(0, 0, 0, EnDimension.Y)]
+    [InlineData(0, 0, 0, EnDimension.Z)]
+    [InlineData(15, 15, 3, EnDimension.Z)]
+    [InlineData(7, 2, 1, EnDimension.Y)]
+    [InlineData(-1, -17, -2, EnDimension.X)]
+    [InlineData(-16, -32, -4, EnDimension.Z)]
+    public void FaceRefAt_InvertsFaceIndex(int x, int y, int z, EnDimension axis)
+    {
+      // Arrange: The chunk holding the cell (negative coordinates included).
+      var cell = new LilPoint(x, y, z);
+      var chunk = new LilGeometryChunk(ChunkAddressing.OriginOf(ChunkAddressing.ChunkKeyOf(cell)));
+
+      // Act: Encode the face, then decode it.
+      var faceRef = chunk.FaceRefAt(LilGeometryChunk.FaceIndex(ChunkAddressing.LocalIndex(cell), axis));
+
+      // Assert: The same face comes back.
+      Assert.Equal(new LilFaceRef(cell, axis), faceRef);
+    }
+
+    [Fact]
+    public void FaceRefAt_FirstAndLastIndex_AreChunkCorners()
+    {
+      // Arrange: A chunk with a negative origin.
+      var origin = new LilPoint(-16, -32, -4);
+      var chunk = new LilGeometryChunk(origin);
+      var last = new LilPoint(origin.X + ChunkAddressing.ChunkSizeX - 1, origin.Y + ChunkAddressing.ChunkSizeY - 1, origin.Z + ChunkAddressing.ChunkSizeZ - 1);
+
+      // Act/Assert: Index 0 is the origin's X face; the last index is the far corner's Z face.
+      Assert.Equal(new LilFaceRef(origin, EnDimension.X), chunk.FaceRefAt(0));
+      Assert.Equal(new LilFaceRef(last, EnDimension.Z), chunk.FaceRefAt(ChunkAddressing.FacesPerChunk - 1));
+    }
+  }
+
   /// <summary>Owner chunks.</summary>
   public sealed class OwnerChunkTests
   {

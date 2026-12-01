@@ -158,7 +158,7 @@ internal static partial class MapObjectChecks
           var openingId = chunk.Faces[faceIndex].Opening;
           if (openingId == 0) continue;
           var opening = map.Openings[openingId - 1];
-          var faceRef = new LilFaceRef(ChunkAddressing.CellAt(chunk.Origin, faceIndex / 3), (EnDimension)(faceIndex % 3));
+          var faceRef = chunk.FaceRefAt(faceIndex);
           if (opening.SpaceId == space.Id && opening.Rect.Contains(faceRef)) continue;
           issues.Error(EnIssueCode.MapOpeningFaceMismatch,
             $"Face {Describe(faceRef)} of space {space.Id} references opening {openingId}, whose rect {opening.Rect} lies in space {opening.SpaceId}.",

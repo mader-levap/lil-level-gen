@@ -38,8 +38,11 @@ internal static class ChunkAddressing
   /// <summary>Cells per chunk: 16 × 16 × 4 = 1024.</summary>
   public const int CellsPerChunk = ChunkSizeX * ChunkSizeY * ChunkSizeZ;
 
+  /// <summary>Faces owned by each cell: its −X, −Y and −Z face.</summary>
+  public const int FacesPerCell = 3;
+
   /// <summary>Faces per geometry chunk: the −X, −Y and −Z face of each cell.</summary>
-  public const int FacesPerChunk = CellsPerChunk * 3;
+  public const int FacesPerChunk = CellsPerChunk * FacesPerCell;
 
   /// <summary>
   /// Largest chunk key on X and Y; the smallest is its negation. Keys cover the coordinate limits; the top
