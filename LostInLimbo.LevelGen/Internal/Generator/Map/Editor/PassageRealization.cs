@@ -1,5 +1,6 @@
 using LostInLimbo.LevelGen.Api.Map;
 using System.Collections.Generic;
+using System.Linq;
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -33,8 +34,8 @@ internal static class PassageRealization
   /// <returns><see langword="null"/> when realized; otherwise a message naming the first problem.</returns>
   public static string? FindProblem(LilMap map, LilPassage passage)
   {
-    var openings = Live(map.Openings, passage.OpeningIds);
-    var features = Live(map.Features, passage.FeatureIds);
+    var openings = map.Openings.LiveByIds(passage.OpeningIds).ToList();
+    var features = map.Features.LiveByIds(passage.FeatureIds).ToList();
     return passage.Kind switch
     {
       EnPassageKind.Door => NeedOne(openings, "opening")
@@ -51,21 +52,9 @@ internal static class PassageRealization
       EnPassageKind.Drop => NeedOne(openings, "opening")
         ?? Every(openings, opening => IsDropOpening(map, passage, opening), "is not a hole or hatch in a floor with AreaA above and AreaB below")
         ?? Every(features, feature => feature.Kind is not (EnFeatureKind.Ladder or EnFeatureKind.Rope), "is a climbing feature, which a drop can't have"),
-      EnPassageKind.Portal => Live(map.Portals, passage.PortalIds).Count > 0 ? null : "A Portal passage needs at least one portal.",
+      EnPassageKind.Portal => map.Portals.LiveByIds(passage.PortalIds).Any() ? null : "A Portal passage needs at least one portal.",
       _ => $"Unknown passage kind {passage.Kind}.",
     };
-  }
-
-  /// <summary>The live objects among the listed ids.</summary>
-  private static List<T> Live<T>(List<T> objects, List<int> ids) where T : IMapObject
-  {
-    var live = new List<T>();
-    foreach (var id in ids)
-    {
-      var item = objects[id - 1];
-      if (!item.Removed) live.Add(item);
-    }
-    return live;
   }
 
   /// <summary>Message when a list is empty.</summary>

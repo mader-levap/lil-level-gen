@@ -281,13 +281,7 @@ public sealed partial class LevelMapEditor
   {
     var subtree = new List<LilMapArea> { root };
     for (var index = 0; index < subtree.Count; index++)
-    {
-      foreach (var childId in subtree[index].ChildIds)
-      {
-        var child = Map.Areas[childId - 1];
-        if (!child.Removed) subtree.Add(child);
-      }
-    }
+      subtree.AddRange(Map.Areas.LiveByIds(subtree[index].ChildIds));
     return subtree;
   }
 

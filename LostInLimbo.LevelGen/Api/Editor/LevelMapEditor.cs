@@ -1,6 +1,7 @@
 using LostInLimbo.LevelGen.Api.Map;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -260,14 +261,7 @@ public sealed partial class LevelMapEditor
   private LilMapArea GetLiveArea(int id, string paramName) => GetLive(Map.Areas, id, "Area", paramName);
 
   /// <summary>Whether an area has a child that is not removed.</summary>
-  private bool HasLiveChildren(LilMapArea area)
-  {
-    foreach (var childId in area.ChildIds)
-    {
-      if (!Map.Areas[childId - 1].Removed) return true;
-    }
-    return false;
-  }
+  private bool HasLiveChildren(LilMapArea area) => Map.Areas.LiveByIds(area.ChildIds).Any();
 
   /// <summary>Reject an area with live children: only leaves own cells.</summary>
   private void CheckLeaf(LilMapArea area)

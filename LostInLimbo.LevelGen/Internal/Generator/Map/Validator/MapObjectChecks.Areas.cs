@@ -105,7 +105,7 @@ internal static partial class MapObjectChecks
     {
       cancellationToken.ThrowIfCancellationRequested();
       var subject = LilIssueSubject.Area(area.Id);
-      var liveChildren = LiveChildren(map, area);
+      var liveChildren = map.Areas.LiveByIds(area.ChildIds).ToList();
 
       var stateProblem =
         area.Role == EnAreaRole.Reserved && liveChildren.Count > 0 ? "is Reserved, so it is a leaf, but has live children"
@@ -128,15 +128,6 @@ internal static partial class MapObjectChecks
           issues.Error(EnIssueCode.MapAreaThemePathInvalid, $"Area {area.Id} sets a subtheme, but no theme applies to it.", subject);
       }
     }
-  }
-
-  /// <summary>The live areas an area lists as children.</summary>
-  private static List<LilMapArea> LiveChildren(LilMap map, LilMapArea area)
-  {
-    var children = new List<LilMapArea>();
-    foreach (var childId in area.ChildIds)
-      if (!map.Areas[childId - 1].Removed) children.Add(map.Areas[childId - 1]);
-    return children;
   }
 
   /// <summary>
@@ -177,7 +168,7 @@ internal static partial class MapObjectChecks
           $"Area {area.Id} has Bounds {Describe(area.Bounds)}; the cells it and its same-space descendants own span {Describe(expected)}.", subjects.ToArray());
       }
 
-      if (expected is null && LiveChildren(map, area).Count == 0)
+      if (expected is null && !map.Areas.LiveByIds(area.ChildIds).Any())
         issues.Warn(EnIssueCode.MapLeafWithoutCells, $"Leaf area {area.Id} owns no cells.", subject);
     }
   }
@@ -204,7 +195,7 @@ internal static partial class MapObjectChecks
           if (owner == 0 || reported.Contains(owner)) continue;
           var area = map.Areas[owner - 1];
           var problem = area.SpaceId != space.Id ? $"which lies in space {area.SpaceId}"
-            : LiveChildren(map, area).Count > 0 ? "which is not a leaf" : null;
+            : map.Areas.LiveByIds(area.ChildIds).Any() ? "which is not a leaf" : null;
           if (problem is null) continue;
           reported.Add(owner);
           var cell = ChunkAddressing.CellAt(chunk.Origin, index);

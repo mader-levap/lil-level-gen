@@ -86,4 +86,38 @@ public sealed class LilMapTests
     // Act/Assert: The list is validated.
     Assert.Throws<ArgumentNullException>(() => MapObjects.Live<LilSpace>(null!));
   }
+
+  /// <summary>Five areas; 2 and 4 are removed.</summary>
+  private static List<LilMapArea> AreasWithTombstones() =>
+  [
+    new() { Id = 1 }, new() { Id = 2, Removed = true }, new() { Id = 3 }, new() { Id = 4, Removed = true }, new() { Id = 5 },
+  ];
+
+  [Fact]
+  public void LiveByIds_SkipsRemovedAndKeepsIdListOrder()
+  {
+    // Arrange: Areas with tombstones.
+    var areas = AreasWithTombstones();
+
+    // Act: Look up ids out of list order.
+    var live = areas.LiveByIds([5, 2, 1, 4]).Select(area => area.Id);
+
+    // Assert: Removed ones are skipped, id-list order is kept.
+    Assert.Equal([5, 1], live);
+  }
+
+  [Fact]
+  public void LiveByIds_EmptyIds_YieldsNothing()
+  {
+    // Act/Assert: No ids, no objects.
+    Assert.Empty(AreasWithTombstones().LiveByIds([]));
+  }
+
+  [Fact]
+  public void LiveByIds_Null_ThrowsArgumentNullExceptionAtCall()
+  {
+    // Act/Assert: Both arguments are validated before enumeration starts.
+    Assert.Equal("objects", Assert.Throws<ArgumentNullException>(() => MapObjects.LiveByIds<LilSpace>(null!, [1])).ParamName);
+    Assert.Equal("ids", Assert.Throws<ArgumentNullException>(() => AreasWithTombstones().LiveByIds(null!)).ParamName);
+  }
 }
