@@ -292,7 +292,7 @@ public sealed partial class LevelMapEditor
   /// <summary>Reject an undefined value of a byte enum; the message reads "<paramref name="what"/> {value} is not defined."</summary>
   private static void CheckDefined<T>(T value, string what, string paramName) where T : struct, Enum
   {
-    if (!EnumBytes<T>.IsDefined(Convert.ToByte(value))) throw new ArgumentException($"{what} {value} is not defined.", paramName);
+    if (!EnumBytes.IsDefined(value)) throw new ArgumentException($"{what} {value} is not defined.", paramName);
   }
 
   /// <summary>Reject a missing or empty table key.</summary>

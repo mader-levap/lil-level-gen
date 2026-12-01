@@ -166,7 +166,7 @@ internal static class MapRules
     if (openingId == 0) return null;
 
     var opening = map.Openings[openingId - 1];
-    if (!EnumBytes<EnOpeningKind>.IsDefined((byte)opening.Kind) || !EnumBytes<EnOpeningPass>.IsDefined((byte)opening.PassableFrom)) return null;
+    if (!EnumBytes.IsDefined(opening.Kind) || !EnumBytes.IsDefined(opening.PassableFrom)) return null;
     if (opening.Rect != end.Rect)
       return $"opening {openingId} has rect {opening.Rect}, not the end's rect {end.Rect}.";
     if (!opening.Kind.GetPasses().Movement)
@@ -227,14 +227,14 @@ internal static class MapRules
   /// <param name="isEntryZero">Whether the boundary type is entry 0.</param>
   /// <returns><see langword="true"/> when the kind is valid.</returns>
   public static bool IsValidBoundaryKind(EnBoundaryKind kind, bool isEntryZero) =>
-    EnumBytes<EnBoundaryKind>.IsDefined((byte)kind) && (kind == EnBoundaryKind.None) == isEntryZero;
+    EnumBytes.IsDefined(kind) && (kind == EnBoundaryKind.None) == isEntryZero;
 
   /// <summary>Whether a boundary type's flags are valid: only defined bits, and none at all on entry 0.</summary>
   /// <param name="flags">The flags.</param>
   /// <param name="isEntryZero">Whether the boundary type is entry 0.</param>
   /// <returns><see langword="true"/> when the flags are valid.</returns>
   public static bool IsValidBoundaryFlags(EnBoundaryFlags flags, bool isEntryZero) =>
-    EnumBytes<EnBoundaryFlags>.HasOnlyDefinedBits((byte)flags) && (!isEntryZero || flags == EnBoundaryFlags.None);
+    EnumBytes.HasOnlyDefinedBits(flags) && (!isEntryZero || flags == EnBoundaryFlags.None);
 
   /// <summary>
   /// Whether a boundary type's thickness is valid: exactly 0 on entry 0, otherwise finite with

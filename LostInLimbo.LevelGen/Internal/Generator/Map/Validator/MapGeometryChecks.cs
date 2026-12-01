@@ -339,7 +339,7 @@ internal static class MapGeometryChecks
     var boundary = map.BoundaryTypes[face.BoundaryType];
 
     // An undefined kind is reported by CheckBoundaryTypes.
-    if (EnumBytes<EnBoundaryKind>.IsDefined((byte)boundary.Kind) && !boundary.Kind.FitsAxis(faceRef.Axis))
+    if (EnumBytes.IsDefined(boundary.Kind) && !boundary.Kind.FitsAxis(faceRef.Axis))
       issues.Error(EnIssueCode.MapFaceBoundaryAxisMismatch, $"{name} has a {boundary.Kind} boundary (type {face.BoundaryType}) on a {faceRef.Axis} face.", subject);
 
     if (cellA.Fill == EnCellFill.Feature && cellB.Fill == EnCellFill.Feature && cellA.Feature != 0 && cellA.Feature == cellB.Feature)

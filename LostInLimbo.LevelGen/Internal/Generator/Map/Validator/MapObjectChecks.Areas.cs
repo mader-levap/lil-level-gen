@@ -58,8 +58,8 @@ internal static partial class MapObjectChecks
         continue;
       }
 
-      CheckEnum(EnumBytes<EnAreaState>.IsDefined((byte)area.State), $"{name} State", area.State, subject, issues);
-      CheckEnum(EnumBytes<EnAreaRole>.IsDefined((byte)area.Role), $"{name} Role", area.Role, subject, issues);
+      CheckEnum(area.State, $"{name} State", subject, issues);
+      CheckEnum(area.Role, $"{name} Role", subject, issues);
 
       foreach (var childId in area.ChildIds)
       {
@@ -246,8 +246,8 @@ internal static partial class MapObjectChecks
       cancellationToken.ThrowIfCancellationRequested();
       var subject = LilIssueSubject.Entity(entity.Id);
       var name = $"Entity {entity.Id}";
-      var kindDefined = CheckEnum(EnumBytes<EnEntityKind>.IsDefined((byte)entity.Kind), $"{name} Kind", entity.Kind, subject, issues);
-      var mountDefined = CheckEnum(EnumBytes<EnMount>.IsDefined((byte)entity.Mount), $"{name} Mount", entity.Mount, subject, issues);
+      var kindDefined = CheckEnum(entity.Kind, $"{name} Kind", subject, issues);
+      var mountDefined = CheckEnum(entity.Mount, $"{name} Mount", subject, issues);
 
       if (entity.Key == 0)
         issues.Error(EnIssueCode.MapEntityKeyMissing, $"{name} has no key.", subject);
@@ -308,7 +308,7 @@ internal static partial class MapObjectChecks
       var subject = LilIssueSubject.Piece(index);
       var name = $"Piece {index}";
       var source = piece.Source;
-      if (CheckEnum(EnumBytes<EnPieceSource>.IsDefined((byte)source.Kind), $"{name} Source.Kind", source.Kind, subject, issues)
+      if (CheckEnum(source.Kind, $"{name} Source.Kind", subject, issues)
           && FindSourceProblem(map, piece) is { } problem)
         issues.Error(EnIssueCode.MapPieceSourceInvalid, $"{name} Source ({source.Kind}): {problem}", subject);
 

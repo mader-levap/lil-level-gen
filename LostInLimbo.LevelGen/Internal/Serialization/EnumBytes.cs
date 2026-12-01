@@ -1,6 +1,30 @@
 using System;
+using System.Globalization;
 
 namespace LostInLimbo.LevelGen.Internal.Serialization;
+
+/// <summary>
+/// Typed entry points to <see cref="EnumBytes{T}"/>: the enum type is inferred from the value, so a check
+/// can't name one enum and pass another. Converts with <see cref="Convert.ToByte(object, IFormatProvider)"/>,
+/// which boxes; per-cell hot paths call <see cref="EnumBytes{T}"/> with raw bytes instead.
+/// </summary>
+internal static class EnumBytes
+{
+  /// <summary>Whether a value is a defined member of its enum.</summary>
+  /// <typeparam name="T">Byte-sized enum.</typeparam>
+  /// <param name="value">The value.</param>
+  /// <returns><see langword="true"/> when defined.</returns>
+  public static bool IsDefined<T>(T value) where T : struct, Enum => EnumBytes<T>.IsDefined(ToByte(value));
+
+  /// <summary>Whether a <c>[Flags]</c> value uses only bits of defined flags (any combination, including 0).</summary>
+  /// <typeparam name="T">Byte-sized flags enum.</typeparam>
+  /// <param name="value">The value.</param>
+  /// <returns><see langword="true"/> when no undefined bit is set.</returns>
+  public static bool HasOnlyDefinedBits<T>(T value) where T : struct, Enum => EnumBytes<T>.HasOnlyDefinedBits(ToByte(value));
+
+  /// <summary>The raw byte of a byte-sized enum value.</summary>
+  private static byte ToByte<T>(T value) where T : struct, Enum => Convert.ToByte(value, CultureInfo.InvariantCulture);
+}
 
 /// <summary>
 /// Defined values of a byte-sized enum as a lookup table, so per-cell checks of grid bytes avoid

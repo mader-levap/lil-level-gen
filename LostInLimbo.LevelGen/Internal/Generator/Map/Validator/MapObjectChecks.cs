@@ -72,8 +72,8 @@ internal static partial class MapObjectChecks
     {
       var subject = LilIssueSubject.Opening(opening.Id);
       var name = $"Opening {opening.Id}";
-      var kindDefined = CheckEnum(EnumBytes<EnOpeningKind>.IsDefined((byte)opening.Kind), $"{name} Kind", opening.Kind, subject, issues);
-      CheckEnum(EnumBytes<EnOpeningPass>.IsDefined((byte)opening.PassableFrom), $"{name} PassableFrom", opening.PassableFrom, subject, issues);
+      var kindDefined = CheckEnum(opening.Kind, $"{name} Kind", subject, issues);
+      CheckEnum(opening.PassableFrom, $"{name} PassableFrom", subject, issues);
 
       if (kindDefined && opening.Rect.IsWithinLimits && !opening.Kind.FitsAxis(opening.Rect.Axis))
         issues.Error(EnIssueCode.MapOpeningKindAxisMismatch, $"{name} is a {opening.Kind} on {opening.Rect.Axis} faces.", subject, LilIssueSubject.Faces(opening.SpaceId, opening.Rect));
@@ -94,7 +94,7 @@ internal static partial class MapObjectChecks
     var locks = opening.Locks;
     for (var index = 0; index < locks.Count; index++)
     {
-      CheckEnum(EnumBytes<EnConditionType>.IsDefined((byte)locks[index].Type), $"Opening {opening.Id} lock {index} Type", locks[index].Type, subject, issues);
+      CheckEnum(locks[index].Type, $"Opening {opening.Id} lock {index} Type", subject, issues);
       if (index == 0 || MapRules.CompareLocks(locks[index - 1], locks[index]) < 0) continue;
       issues.Error(EnIssueCode.MapOpeningLocksNotSorted,
         $"Opening {opening.Id} lock {index} ({locks[index].Type} on {locks[index].RequiresPoi}) does not follow lock {index - 1} ({locks[index - 1].Type} on {locks[index - 1].RequiresPoi}); locks are sorted by type, then POI, without repeats.",
@@ -182,10 +182,10 @@ internal static partial class MapObjectChecks
       cancellationToken.ThrowIfCancellationRequested();
       var subject = LilIssueSubject.Feature(feature.Id);
       var name = $"Feature {feature.Id}";
-      var kindDefined = CheckEnum(EnumBytes<EnFeatureKind>.IsDefined((byte)feature.Kind), $"{name} Kind", feature.Kind, subject, issues);
-      var mountDefined = CheckEnum(EnumBytes<EnMount>.IsDefined((byte)feature.Mount), $"{name} Mount", feature.Mount, subject, issues);
+      var kindDefined = CheckEnum(feature.Kind, $"{name} Kind", subject, issues);
+      var mountDefined = CheckEnum(feature.Mount, $"{name} Mount", subject, issues);
       var directionDefined = feature.Direction is not { } direction
-        || CheckEnum(EnumBytes<EnDir>.IsDefined((byte)direction), $"{name} Direction", direction, subject, issues);
+        || CheckEnum(direction, $"{name} Direction", subject, issues);
       if (!kindDefined) continue;
 
       if (directionDefined)
@@ -237,9 +237,9 @@ internal static partial class MapObjectChecks
       cancellationToken.ThrowIfCancellationRequested();
       var subject = LilIssueSubject.Passage(passage.Id);
       var name = $"Passage {passage.Id}";
-      var kindDefined = CheckEnum(EnumBytes<EnPassageKind>.IsDefined((byte)passage.Kind), $"{name} Kind", passage.Kind, subject, issues);
-      var directionDefined = CheckEnum(EnumBytes<EnPassageDirection>.IsDefined((byte)passage.Direction), $"{name} Direction", passage.Direction, subject, issues);
-      CheckEnum(EnumBytes<EnPassageState>.IsDefined((byte)passage.State), $"{name} State", passage.State, subject, issues);
+      var kindDefined = CheckEnum(passage.Kind, $"{name} Kind", subject, issues);
+      var directionDefined = CheckEnum(passage.Direction, $"{name} Direction", subject, issues);
+      CheckEnum(passage.State, $"{name} State", subject, issues);
 
       if (kindDefined && directionDefined && !passage.Kind.AllowsDirection(passage.Direction))
         issues.Error(EnIssueCode.MapPassageDirectionInvalid, $"{name} is a {passage.Direction} {passage.Kind}, which that kind doesn't allow.", subject);
@@ -250,7 +250,7 @@ internal static partial class MapObjectChecks
         var openingSubject = LilIssueSubject.Opening(openingId);
         if (passage.Secret && !opening.Secret)
           issues.Error(EnIssueCode.MapPassageSecretOpeningVisible, $"{name} is secret, but its opening {openingId} is not.", subject, openingSubject);
-        if (kindDefined && directionDefined && opening.Rect.IsWithinLimits && EnumBytes<EnOpeningPass>.IsDefined((byte)opening.PassableFrom)
+        if (kindDefined && directionDefined && opening.Rect.IsWithinLimits && EnumBytes.IsDefined(opening.PassableFrom)
             && MapRules.FindOpeningSideProblem(map, map.Spaces[opening.SpaceId - 1], opening.Rect, opening.PassableFrom, passage) is { } sideProblem)
           issues.Error(EnIssueCode.MapPassageOpeningWrongSide, $"Opening {openingId}: {sideProblem}", subject, openingSubject);
       }
@@ -406,10 +406,10 @@ internal static partial class MapObjectChecks
       cancellationToken.ThrowIfCancellationRequested();
       var subject = LilIssueSubject.Portal(portal.Id);
       var name = $"Portal {portal.Id}";
-      var turnDefined = CheckEnum(EnumBytes<EnQuarterTurn>.IsDefined((byte)portal.Turn), $"{name} Turn", portal.Turn, subject, issues);
-      CheckEnum(EnumBytes<EnPassageDirection>.IsDefined((byte)portal.Direction), $"{name} Direction", portal.Direction, subject, issues);
-      CheckEnum(EnumBytes<EnFaceSide>.IsDefined((byte)portal.From.Side), $"{name} From.Side", portal.From.Side, subject, issues);
-      CheckEnum(EnumBytes<EnFaceSide>.IsDefined((byte)portal.To.Side), $"{name} To.Side", portal.To.Side, subject, issues);
+      var turnDefined = CheckEnum(portal.Turn, $"{name} Turn", subject, issues);
+      CheckEnum(portal.Direction, $"{name} Direction", subject, issues);
+      CheckEnum(portal.From.Side, $"{name} From.Side", subject, issues);
+      CheckEnum(portal.To.Side, $"{name} To.Side", subject, issues);
 
       if (turnDefined && portal.From.Rect.IsWithinLimits && portal.To.Rect.IsWithinLimits && !MapRules.PortalSizesMatch(portal.From.Rect, portal.To.Rect, portal.Turn))
         issues.Error(EnIssueCode.MapPortalEndSizeMismatch,
@@ -482,15 +482,16 @@ internal static partial class MapObjectChecks
   }
 
   /// <summary>Whether a portal end can be read: rect within the limits and side defined.</summary>
-  private static bool IsUsable(LilPortalEnd end) => end.Rect.IsWithinLimits && EnumBytes<EnFaceSide>.IsDefined((byte)end.Side);
+  private static bool IsUsable(LilPortalEnd end) => end.Rect.IsWithinLimits && EnumBytes.IsDefined(end.Side);
 
   #endregion
 
   #region Helpers
 
   /// <summary>Reports an undefined enum value; returns whether it is defined.</summary>
-  private static bool CheckEnum<T>(bool defined, string field, T value, LilIssueSubject subject, IssueCollector issues)
+  private static bool CheckEnum<T>(T value, string field, LilIssueSubject subject, IssueCollector issues) where T : struct, Enum
   {
+    var defined = EnumBytes.IsDefined(value);
     if (!defined) issues.Error(EnIssueCode.MapEnumUndefined, $"{field} {value} is not a defined {typeof(T).Name}.", subject);
     return defined;
   }
