@@ -257,33 +257,66 @@ internal static class MapBinaryReader
   /// <param name="buffer">Scratch buffer of at least <see cref="GeometryBodySize"/> bytes.</param>
   private static void ReadGrids(BinaryReader reader, LilSpace space, byte[] buffer)
   {
-    var geometryCount = ReadCount(reader, "geometry chunk", GeometryChunkSize);
-    LilPoint? previous = null;
-    for (var index = 0; index < geometryCount; index++)
-    {
-      var key = ReadChunkKey(reader, ref previous, "geometry");
-      var body = buffer.AsSpan(0, GeometryBodySize);
-      ReadExactly(reader, body);
-      var chunk = space.Geometry.GetOrCreate(key);
-      DecodeGeometry(body, chunk);
-      if (chunk.IsDefault()) throw Fail($"geometry chunk {key} of space {space.Id} holds only defaults.");
-      if (IsTopKey(key)) CheckTopGeometry(chunk, key, space.Id);
-    }
+    ReadChunks(reader, space.Geometry, space.Id, buffer, "geometry", GeometryChunkSize, GeometryBodySize,
+      DecodeGeometry, chunk => chunk.IsDefault(), "only defaults", CheckTopGeometry);
+    ReadChunks(reader, space.Owners, space.Id, buffer, "owner", OwnerChunkSize, OwnerBodySize,
+      DecodeOwners, chunk => chunk.IsDefault(), "only zeros", RejectTopOwners);
+  }
 
-    var ownerCount = ReadCount(reader, "owner chunk", OwnerChunkSize);
-    previous = null;
-    for (var index = 0; index < ownerCount; index++)
+  /// <summary>Decodes one chunk body (exactly one body long) into a fresh chunk, checking its values.</summary>
+  /// <typeparam name="TChunk">Chunk type.</typeparam>
+  private delegate void ChunkDecoder<in TChunk>(ReadOnlySpan<byte> body, TChunk chunk);
+
+  /// <summary>
+  /// Reads one grid: a chunk count, then each chunk's key (in range, strictly ascending in (Z, Y, X) order)
+  /// and body. A chunk holding only defaults is rejected (writers skip those); a chunk at a top key is
+  /// passed to <paramref name="checkTopKey"/>. The per-chunk delegates run once per chunk; the per-cell
+  /// work stays in <paramref name="decode"/>.
+  /// </summary>
+  /// <typeparam name="TChunk">Chunk type.</typeparam>
+  /// <param name="reader">Payload reader.</param>
+  /// <param name="grid">Grid the chunks go into.</param>
+  /// <param name="spaceId">Id of the grid's space, for messages.</param>
+  /// <param name="buffer">Scratch buffer of at least <paramref name="bodySize"/> bytes.</param>
+  /// <param name="gridName">Grid name for messages, e.g. "geometry".</param>
+  /// <param name="chunkSize">Size of one chunk (key and body) in bytes, bounding the count by the bytes left.</param>
+  /// <param name="bodySize">Size of one chunk body in bytes.</param>
+  /// <param name="decode">Decodes a body into a chunk.</param>
+  /// <param name="isDefault">Whether a chunk holds only defaults.</param>
+  /// <param name="defaultContent">What an all-default chunk holds, for the message, e.g. "only zeros".</param>
+  /// <param name="checkTopKey">Checks a chunk at a top key (chunk, key, space id); throws when it is invalid.</param>
+  /// <exception cref="InvalidDataException">The grid is malformed.</exception>
+  private static void ReadChunks<TChunk>(BinaryReader reader, LilChunkGrid<TChunk> grid, int spaceId, byte[] buffer,
+    string gridName, int chunkSize, int bodySize, ChunkDecoder<TChunk> decode, Func<TChunk, bool> isDefault,
+    string defaultContent, Action<TChunk, LilPoint, int> checkTopKey)
+    where TChunk : class
+  {
+    var count = ReadCount(reader, gridName + " chunk", chunkSize);
+    LilPoint? previous = null;
+    for (var index = 0; index < count; index++)
     {
-      var key = ReadChunkKey(reader, ref previous, "owner");
-      var body = buffer.AsSpan(0, OwnerBodySize);
+      var key = ReadChunkKey(reader, ref previous, gridName);
+      var body = buffer.AsSpan(0, bodySize);
       ReadExactly(reader, body);
-      var chunk = space.Owners.GetOrCreate(key);
-      for (var cell = 0; cell < ChunkAddressing.CellsPerChunk; cell++)
-        chunk.Owner[cell] = BinaryPrimitives.ReadInt32LittleEndian(body.Slice(cell * OwnerSize));
-      if (chunk.IsDefault()) throw Fail($"owner chunk {key} of space {space.Id} holds only zeros.");
-      // Every cell of a top-key chunk is outside the limits, so a non-empty one is always invalid.
-      if (IsTopKey(key)) throw Fail($"owner chunk {key} of space {space.Id} lies outside the coordinate limits.");
+      var chunk = grid.GetOrCreate(key);
+      decode(body, chunk);
+      if (isDefault(chunk)) throw Fail($"{gridName} chunk {key} of space {spaceId} holds {defaultContent}.");
+      if (IsTopKey(key)) checkTopKey(chunk, key, spaceId);
     }
+  }
+
+  /// <summary>Decodes an owner body (one little-endian <see langword="int"/> per cell) into a chunk.</summary>
+  private static void DecodeOwners(ReadOnlySpan<byte> body, LilOwnerChunk chunk)
+  {
+    for (var cell = 0; cell < ChunkAddressing.CellsPerChunk; cell++)
+      chunk.Owner[cell] = BinaryPrimitives.ReadInt32LittleEndian(body.Slice(cell * OwnerSize));
+  }
+
+  /// <summary>Rejects a non-empty owner chunk at a top key.</summary>
+  private static void RejectTopOwners(LilOwnerChunk chunk, LilPoint key, int spaceId)
+  {
+    // Every cell of a top-key chunk is outside the limits, so a non-empty one is always invalid.
+    throw Fail($"owner chunk {key} of space {spaceId} lies outside the coordinate limits.");
   }
 
   /// <summary>Reads a chunk key: within range and strictly after the previous key in (Z, Y, X) order.</summary>

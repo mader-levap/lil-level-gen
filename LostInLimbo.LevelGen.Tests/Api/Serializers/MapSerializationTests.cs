@@ -460,5 +460,32 @@ public sealed class MapSerializationTests
       Assert.Contains("outside", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(topCell))).Message);
       Assert.Contains("outside", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(topOwner))).Message);
     }
+
+    [Fact]
+    public void Read_AllZeroOwnerChunk_IsRejected()
+    {
+      // Arrange: An owner chunk whose cells are all unowned.
+      var payload = HandMadeMap([], [new RawChunk(default, new byte[OwnerBodySize])]);
+
+      // Act/Assert: Writers skip such chunks, so the reader rejects one.
+      Assert.Contains("holds only zeros", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(payload))).Message);
+    }
+
+    [Theory]
+    [InlineData(1, 0, 0, 0, 0, 0, "order")]          // descending
+    [InlineData(0, 0, 0, 0, 0, 0, "order")]          // duplicate
+    [InlineData(ChunkAddressing.MaxKeyXY + 1, 0, 0, 0, 1, 0, "limits")]
+    public void Read_BadOwnerChunkKeys_AreRejected(int x1, int y1, int z1, int x2, int y2, int z2, string expected)
+    {
+      // Arrange: Two owner chunks with the given keys.
+      var payload = HandMadeMap([], [new RawChunk(new LilPoint(x1, y1, z1), OwnerBody()), new RawChunk(new LilPoint(x2, y2, z2), OwnerBody())]);
+
+      // Act: Load it.
+      var message = Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(payload))).Message;
+
+      // Assert: The owner grid is named, with the reason.
+      Assert.Contains("owner chunk key", message);
+      Assert.Contains(expected, message);
+    }
   }
 }

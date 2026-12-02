@@ -241,35 +241,51 @@ internal static class MapBinaryWriter
   /// <param name="buffer">Scratch buffer of at least <see cref="GeometryBodySize"/> bytes.</param>
   private static void WriteGrids(BinaryWriter writer, LilSpace space, byte[] buffer)
   {
-    var geometry = new List<(LilPoint Key, LilGeometryChunk Chunk)>();
-    foreach (var (key, chunk) in space.Geometry.SortedChunks())
-      if (!chunk.IsDefault()) geometry.Add((key, chunk));
-    writer.Write(geometry.Count);
-    foreach (var (key, chunk) in geometry)
-    {
-      WritePoint(writer, key);
-      EncodeGeometry(chunk, buffer);
-      writer.Write(buffer, 0, GeometryBodySize);
-    }
+    WriteChunks(writer, space.Geometry, buffer, GeometryBodySize, chunk => chunk.IsDefault(), EncodeGeometry);
+    WriteChunks(writer, space.Owners, buffer, OwnerBodySize, chunk => chunk.IsDefault(), EncodeOwners);
+  }
 
-    var owners = new List<(LilPoint Key, LilOwnerChunk Chunk)>();
-    foreach (var (key, chunk) in space.Owners.SortedChunks())
-      if (!chunk.IsDefault()) owners.Add((key, chunk));
-    writer.Write(owners.Count);
-    foreach (var (key, chunk) in owners)
+  /// <summary>Encodes one chunk's body into <paramref name="body"/>, which is exactly one body long.</summary>
+  /// <typeparam name="TChunk">Chunk type.</typeparam>
+  private delegate void ChunkEncoder<in TChunk>(TChunk chunk, Span<byte> body);
+
+  /// <summary>
+  /// Writes one grid: the count of its non-default chunks, then each one's key and body in (Z, Y, X) key order.
+  /// The per-chunk delegates run once per chunk; the per-cell work stays in <paramref name="encode"/>.
+  /// </summary>
+  /// <typeparam name="TChunk">Chunk type.</typeparam>
+  /// <param name="writer">Payload writer.</param>
+  /// <param name="grid">The grid.</param>
+  /// <param name="buffer">Scratch buffer of at least <paramref name="bodySize"/> bytes.</param>
+  /// <param name="bodySize">Size of one encoded chunk body in bytes.</param>
+  /// <param name="isDefault">Whether a chunk holds only defaults (such chunks are skipped).</param>
+  /// <param name="encode">Encodes a chunk's body.</param>
+  private static void WriteChunks<TChunk>(BinaryWriter writer, LilChunkGrid<TChunk> grid, byte[] buffer, int bodySize,
+    Func<TChunk, bool> isDefault, ChunkEncoder<TChunk> encode)
+    where TChunk : class
+  {
+    var chunks = new List<(LilPoint Key, TChunk Chunk)>();
+    foreach (var (key, chunk) in grid.SortedChunks())
+      if (!isDefault(chunk)) chunks.Add((key, chunk));
+    writer.Write(chunks.Count);
+    foreach (var (key, chunk) in chunks)
     {
       WritePoint(writer, key);
-      var span = buffer.AsSpan(0, OwnerBodySize);
-      for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
-        BinaryPrimitives.WriteInt32LittleEndian(span.Slice(index * OwnerSize), chunk.Owner[index]);
-      writer.Write(buffer, 0, OwnerBodySize);
+      encode(chunk, buffer.AsSpan(0, bodySize));
+      writer.Write(buffer, 0, bodySize);
     }
   }
 
-  /// <summary>Encodes a geometry chunk's cells and faces into the buffer, checking their enum bytes.</summary>
-  private static void EncodeGeometry(LilGeometryChunk chunk, byte[] buffer)
+  /// <summary>Encodes an owner chunk's owners, one little-endian <see langword="int"/> per cell.</summary>
+  private static void EncodeOwners(LilOwnerChunk chunk, Span<byte> body)
   {
-    var span = buffer.AsSpan(0, GeometryBodySize);
+    for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
+      BinaryPrimitives.WriteInt32LittleEndian(body.Slice(index * OwnerSize), chunk.Owner[index]);
+  }
+
+  /// <summary>Encodes a geometry chunk's cells and faces into the body, checking their enum bytes.</summary>
+  private static void EncodeGeometry(LilGeometryChunk chunk, Span<byte> span)
+  {
     for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
     {
       var cell = chunk.Cells[index];
