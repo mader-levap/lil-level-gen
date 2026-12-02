@@ -68,11 +68,11 @@ public sealed class LilBoxTests
     var box = new LilBox(default, new LilPoint(2, 2, 2));
 
     // Assert: Outside on any single axis means outside.
-    Assert.True(box.Contains(new LilPoint(1, 1, 1)));
-    Assert.False(box.Contains(new LilPoint(2, 1, 1)));
-    Assert.False(box.Contains(new LilPoint(1, 2, 1)));
-    Assert.False(box.Contains(new LilPoint(1, 1, 2)));
-    Assert.False(box.Contains(new LilPoint(1, 1, -1)));
+    Assert.True(box.Contains(new LilPoint(1, 1, 1)), "Inner cell should be contained.");
+    Assert.False(box.Contains(new LilPoint(2, 1, 1)), "Cell at max X should be outside.");
+    Assert.False(box.Contains(new LilPoint(1, 2, 1)), "Cell at max Y should be outside.");
+    Assert.False(box.Contains(new LilPoint(1, 1, 2)), "Cell at max Z should be outside.");
+    Assert.False(box.Contains(new LilPoint(1, 1, -1)), "Cell below min Z should be outside.");
   }
 
   [Fact]
@@ -84,10 +84,10 @@ public sealed class LilBoxTests
     var crossing = new LilBox(new LilPoint(0, 0, 0), new LilPoint(5, 1, 1));
 
     // Assert: Itself and inner boxes are contained; a box crossing the max edge is not.
-    Assert.True(outer.Contains(outer));
-    Assert.True(outer.Contains(inner));
-    Assert.False(outer.Contains(crossing));
-    Assert.False(inner.Contains(outer));
+    Assert.True(outer.Contains(outer), "A box should contain itself.");
+    Assert.True(outer.Contains(inner), $"{outer} should contain {inner}.");
+    Assert.False(outer.Contains(crossing), $"{outer} should not contain {crossing}, which crosses its max edge.");
+    Assert.False(inner.Contains(outer), $"{inner} should not contain the larger {outer}.");
   }
 
   [Fact]
@@ -98,8 +98,8 @@ public sealed class LilBoxTests
     var b = new LilBox(new LilPoint(-1, -1, -1), new LilPoint(3, 3, 3));
 
     // Assert: Both directions agree.
-    Assert.True(a.Intersects(b));
-    Assert.True(b.Intersects(a));
+    Assert.True(a.Intersects(b), $"{a} should intersect {b}.");
+    Assert.True(b.Intersects(a), $"{b} should intersect {a}.");
   }
 
   [Theory]
@@ -113,8 +113,8 @@ public sealed class LilBoxTests
     var b = new LilBox(new LilPoint(x, y, z), new LilPoint(2, 2, 2));
 
     // Assert: Sharing a boundary is not sharing a cell.
-    Assert.False(a.Intersects(b));
-    Assert.False(b.Intersects(a));
+    Assert.False(a.Intersects(b), $"{a} and {b} only share a boundary.");
+    Assert.False(b.Intersects(a), $"{b} and {a} only share a boundary.");
   }
 
   #endregion
@@ -136,8 +136,8 @@ public sealed class LilBoxTests
   public void IsValid_Default_IsFalse()
   {
     // Assert: default(LilBox) has size zero.
-    Assert.False(default(LilBox).IsValid);
-    Assert.False(default(LilBox).IsWithinLimits);
+    Assert.False(default(LilBox).IsValid, "Default box should be invalid.");
+    Assert.False(default(LilBox).IsWithinLimits, "Default box should be out of limits.");
   }
 
   [Fact]
@@ -147,7 +147,7 @@ public sealed class LilBoxTests
     var box = new LilBox(new LilPoint(-M, -M, -M), new LilPoint(2 * M, 2 * M, 2 * M));
 
     // Assert: Min = -M and Max = M are allowed.
-    Assert.True(box.IsWithinLimits);
+    Assert.True(box.IsWithinLimits, $"{box} spans exactly the valid range.");
   }
 
   [Theory]
@@ -157,9 +157,9 @@ public sealed class LilBoxTests
   public void IsWithinLimits_PastAnEdge_IsFalse(int min, int size)
   {
     // Act/Assert: Each axis is checked separately.
-    Assert.False(new LilBox(new LilPoint(min, 0, 0), new LilPoint(size, 1, 1)).IsWithinLimits);
-    Assert.False(new LilBox(new LilPoint(0, min, 0), new LilPoint(1, size, 1)).IsWithinLimits);
-    Assert.False(new LilBox(new LilPoint(0, 0, min), new LilPoint(1, 1, size)).IsWithinLimits);
+    Assert.False(new LilBox(new LilPoint(min, 0, 0), new LilPoint(size, 1, 1)).IsWithinLimits, $"X min {min} with size {size} should be out of limits.");
+    Assert.False(new LilBox(new LilPoint(0, min, 0), new LilPoint(1, size, 1)).IsWithinLimits, $"Y min {min} with size {size} should be out of limits.");
+    Assert.False(new LilBox(new LilPoint(0, 0, min), new LilPoint(1, 1, size)).IsWithinLimits, $"Z min {min} with size {size} should be out of limits.");
   }
 
   [Fact]
@@ -169,7 +169,7 @@ public sealed class LilBoxTests
     var box = new LilBox(new LilPoint(int.MaxValue, 0, 0), new LilPoint(int.MaxValue, 1, 1));
 
     // Assert: Rejected rather than wrapped into range.
-    Assert.False(box.IsWithinLimits);
+    Assert.False(box.IsWithinLimits, "Overflowing max should be out of limits, not wrapped.");
   }
 
   #endregion
@@ -207,7 +207,7 @@ public sealed class LilBoxTests
       // Assert: One distinct cell per unit of volume, all inside the box.
       Assert.Equal(box.Volume, cells.Length);
       Assert.Equal(cells.Length, cells.Distinct().Count());
-      Assert.All(cells, cell => Assert.True(box.Contains(cell)));
+      Assert.All(cells, cell => Assert.True(box.Contains(cell), $"Cell {cell} lies outside {box}."));
     }
 
     [Fact]

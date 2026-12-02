@@ -196,9 +196,9 @@ public sealed class LevelMapEditorConstructionTests
       var missing = editor.TryGetStringId("hall", out var missingId);
 
       // Assert: Found with its id; the unknown one is not interned.
-      Assert.True(found);
+      Assert.True(found, "Interned string id was not found.");
       Assert.Equal(id, foundId);
-      Assert.False(missing);
+      Assert.False(missing, "Unknown string should not be interned.");
       Assert.Equal(0, missingId);
       Assert.Equal(2, editor.Map.Strings.Count);
     }
@@ -339,11 +339,11 @@ public sealed class LevelMapEditorConstructionTests
       var foundMissing = second.TryGetFinish("brick", out var missingIndex);
 
       // Assert: Both found with their indices; the unknown key is not.
-      Assert.True(foundWall);
+      Assert.True(foundWall, "Wall key was not found.");
       Assert.Equal(wall, wallIndex);
-      Assert.True(foundTile);
+      Assert.True(foundTile, "Tile key was not found.");
       Assert.Equal(tile, tileIndex);
-      Assert.False(foundMissing);
+      Assert.False(foundMissing, "Unknown key should not be found.");
       Assert.Equal(0, missingIndex);
     }
 

@@ -79,8 +79,8 @@ public sealed class ObstaclePassSideTests
       Assert.Equal([3], pocket.Nodes);
       Assert.Equal([2], pocket.PairEdges);
       Assert.Equal([2], pocket.EntryEdges);
-      Assert.True(pocket.Contains(3));
-      Assert.False(pocket.Contains(1));
+      Assert.True(pocket.Contains(3), "Pocket should hold leaf node 3.");
+      Assert.False(pocket.Contains(1), "Pocket should not hold node 1.");
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public sealed class ObstaclePassSideTests
         var pocket = Assert.Single(CreatePass(graph, seed).Scan());
 
         // Assert: Either the leaf alone or the whole branch.
-        Assert.True(pocket.Contains(4));
+        Assert.True(pocket.Contains(4), "Pocket should hold node 4.");
         if (pocket.Nodes.Count == 1) Assert.Equal([3], pocket.EntryEdges);
         else
         {
@@ -271,7 +271,7 @@ public sealed class ObstaclePassSideTests
       Assert.Equal(2, pockets.Count);
       Assert.DoesNotContain(true, none);
       Assert.Equal(1, first.Count(flag => flag));
-      Assert.True(first[pockets[0].GateNode]);
+      Assert.True(first[pockets[0].GateNode], "Gate node of the first pocket should be flagged.");
       Assert.Equal([false, false, false, true, true], all);
     }
   }
@@ -300,7 +300,7 @@ public sealed class ObstaclePassSideTests
         var required = new HashSet<Guid>();
         for (var edge = 2; edge <= 4; edge++) required.Add(Assert.Single(graph.Edges[edge].Conditions).RequiresPoi);
         Assert.Equal(3, required.Count);
-        for (var leaf = 4; leaf <= 6; leaf++) Assert.False(graph.Nodes[leaf - 1].HasPoi(EnPoiType.Solution));
+        for (var leaf = 4; leaf <= 6; leaf++) Assert.False(graph.Nodes[leaf - 1].HasPoi(EnPoiType.Solution), $"Leaf {leaf} should hold no solution.");
         Assert.Empty(graph.Edges[0].Conditions);
         Assert.Empty(graph.Edges[1].Conditions);
         GraphTestAssert.AssertBeatable(graph, $"seed {seed}");

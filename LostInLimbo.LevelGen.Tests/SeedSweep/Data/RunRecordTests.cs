@@ -12,13 +12,13 @@ public sealed class RunRecordTests
     var record = new RunRecord();
 
     // Assert: No issues, no errors.
-    Assert.False(record.HasErrors);
+    Assert.False(record.HasErrors, "Record without errors should not report errors.");
 
     // Act: Record an error.
     record.Error("deliberate");
 
     // Assert: Now it has errors.
-    Assert.True(record.HasErrors);
+    Assert.True(record.HasErrors, "Record with an error should report errors.");
   }
 
   [Fact]
@@ -29,6 +29,6 @@ public sealed class RunRecordTests
     record.Warn("deliberate");
 
     // Act/Assert: Warnings never count as errors.
-    Assert.False(record.HasErrors);
+    Assert.False(record.HasErrors, "Record without errors should not report errors.");
   }
 }

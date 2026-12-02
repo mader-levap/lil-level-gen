@@ -33,7 +33,7 @@ public sealed class SweepRunnerTests
     Assert.All(records, r => Assert.Equal("Finished", r.Status));
     Assert.All(records, r => Assert.Empty(r.Issues));
     Assert.All(records, r => Assert.Equal(5, r.Difficulty));
-    Assert.All(records, r => Assert.True(r.Generated));
+    Assert.All(records, r => Assert.True(r.Generated, $"Run {r.Label} was not generated."));
   }
 
   [Fact]
@@ -44,7 +44,7 @@ public sealed class SweepRunnerTests
 
     // Assert: Runs pause after the graph, count as generated and analyzed, no errors (incl. determinism reruns).
     Assert.All(records, r => Assert.Equal("Paused", r.Status));
-    Assert.All(records, r => Assert.True(r.Generated));
+    Assert.All(records, r => Assert.True(r.Generated, $"Run {r.Label} was not generated."));
     Assert.All(records, r => Assert.Empty(r.Issues));
     Assert.All(records, r => Assert.True(r.Nodes > 0, $"#{r.Index} has no nodes"));
   }
@@ -119,7 +119,7 @@ public sealed class SweepRunnerTests
 
     // Assert: Fresh thread starts at 1 and counts up; counters are in range.
     Assert.Equal([1, 2, 3], records.Select(r => r.ThreadRunOrdinal));
-    Assert.All(records, r => Assert.True(r.JitMethods >= 0));
+    Assert.All(records, r => Assert.True(r.JitMethods >= 0, $"Run {r.Label} has negative JIT method count {r.JitMethods}."));
     Assert.All(records, r => Assert.InRange(r.GcGeneration, -1, GC.MaxGeneration));
   }
 
@@ -144,8 +144,8 @@ public sealed class SweepRunnerTests
     var justBefore = SweepRunner.ShouldSpin(SweepRunner.SpinPhase - TimeSpan.FromTicks(1));
 
     // Assert: Both still spin.
-    Assert.True(atStart);
-    Assert.True(justBefore);
+    Assert.True(atStart, "Should spin at the start.");
+    Assert.True(justBefore, "Should spin just before the spin phase ends.");
   }
 
   [Fact]
@@ -156,8 +156,8 @@ public sealed class SweepRunnerTests
     var later = SweepRunner.ShouldSpin(TimeSpan.FromSeconds(1));
 
     // Assert: Both fall back to sleeping.
-    Assert.False(atEnd);
-    Assert.False(later);
+    Assert.False(atEnd, "Should sleep at the end of the spin phase.");
+    Assert.False(later, "Should sleep after the spin phase.");
   }
 
   [Fact]

@@ -146,7 +146,7 @@ public sealed class GraphGeneratorTests
 
     // Assert: The warning does not fail the run and is carried by the result.
     Assert.Equal(EnGenerationOutcome.Success, result.Outcome);
-    Assert.True(result.Result.Success);
+    IssueAssert.Success(result.Result);
     var issue = Assert.Single(result.Result.Issues);
     Assert.Equal(EnIssueSeverity.Warning, issue.Severity);
     Assert.Equal(EnIssueCode.DebugWarning, issue.Code);
@@ -221,7 +221,7 @@ public sealed class GraphGeneratorTests
     Assert.Equal(EnGenerationOutcome.Success, result.Outcome);
     var node = Assert.Single(world.Graph.Nodes);
     var startPoi = Assert.Single(node.Pois.Where(poi => poi.Type == EnPoiType.Start));
-    Assert.True(node.Reach.ContainsKey(startPoi.Id));
+    Assert.True(node.Reach.ContainsKey(startPoi.Id), "Node has no reach entry for its start POI.");
     Assert.Empty(node.Reach[startPoi.Id]);
   }
 

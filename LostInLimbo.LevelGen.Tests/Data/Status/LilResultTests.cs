@@ -21,11 +21,11 @@ public sealed class LilResultTests
       var result = LilResult.Succeed();
 
       // Assert: Successful and empty.
-      Assert.True(result.Success);
+      Assert.True(result.Success, "Empty result should succeed.");
       Assert.Empty(result.Issues);
       Assert.Empty(result.Errors);
       Assert.Empty(result.Warnings);
-      Assert.False(result.HasWarnings);
+      Assert.False(result.HasWarnings, "Empty result should have no warnings.");
       Assert.Equal("", result.Summary());
     }
 
@@ -39,7 +39,7 @@ public sealed class LilResultTests
       var result = LilResult.Fail(EnIssueCode.GraphEmpty, "Graph has no nodes.", subject);
 
       // Assert: One error carrying code, message and subject.
-      Assert.False(result.Success);
+      Assert.False(result.Success, "Result with an error should fail.");
       var issue = Assert.Single(result.Issues);
       Assert.Equal(EnIssueSeverity.Error, issue.Severity);
       Assert.Equal(EnIssueCode.GraphEmpty, issue.Code);
@@ -55,8 +55,8 @@ public sealed class LilResultTests
       var result = LilResult.FromIssues([Warning("A."), Warning("B.")]);
 
       // Assert: Warnings never fail a result.
-      Assert.True(result.Success);
-      Assert.True(result.HasWarnings);
+      Assert.True(result.Success, "Warnings alone should not fail a result.");
+      Assert.True(result.HasWarnings, "Result should report its warnings.");
       Assert.Equal(2, result.Warnings.Count);
       Assert.Empty(result.Errors);
     }
@@ -72,7 +72,7 @@ public sealed class LilResultTests
       var result = LilResult.FromIssues([warning, error]);
 
       // Assert: One error is enough to fail; reporting order is kept.
-      Assert.False(result.Success);
+      Assert.False(result.Success, "Result with an error should fail.");
       Assert.Equal([warning, error], result.Issues);
       Assert.Equal([error], result.Errors);
       Assert.Equal([warning], result.Warnings);

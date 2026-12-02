@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Tests.Helpers;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
 using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
@@ -61,7 +62,7 @@ public sealed class GraphBuilderSimpleTests
 
       // Assert: The skeleton is a tree - size minus one relationships - and the graph
       // stays connected.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       Assert.Equal(Math.Max(0, size - 1), graph.Edges.Count);
       GraphTestAssert.AssertBeatable(graph);
     }
@@ -110,7 +111,7 @@ public sealed class GraphBuilderSimpleTests
       });
 
       // Assert: The builder never fails - unsatisfiable settings are stretched silently.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       Assert.Equal(size, graph.Nodes.Count);
     }
 
@@ -129,7 +130,7 @@ public sealed class GraphBuilderSimpleTests
       // Assert: No relationships are possible, yet both POIs and the mandatory goal live
       // on the single ordinary node; the processor pass appends one secret node
       // hanging off it, which hosts the optional goal (allowed in secret nodes).
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       var ordinary = Assert.Single(graph.Nodes.Where(node => !node.Secret));
       var secret = Assert.Single(graph.Nodes.Where(node => node.Secret));
       Assert.Single(ordinary.Pois.Where(poi => poi.Type == EnPoiType.Start));
@@ -140,7 +141,7 @@ public sealed class GraphBuilderSimpleTests
 
       // Assert: The only relationship is the secret passage into the secret node.
       var edge = Assert.Single(graph.Edges);
-      Assert.True(edge.Secret);
+      Assert.True(edge.Secret, "The only passage should be secret.");
       Assert.Equal(ordinary.Id, edge.From);
       Assert.Equal(secret.Id, edge.To);
     }
@@ -160,7 +161,7 @@ public sealed class GraphBuilderSimpleTests
       // Assert: The build succeeds, no node exceeds the plain degree cap on builder
       // passages (at size five even a skeleton central collects at most four nodes) and
       // the complete graph bound is respected.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       GraphTestAssert.AssertDegreeCap(graph, MaxDegree);
       GraphTestAssert.AssertMaxEdges(graph);
       Assert.All(graph.Nodes, node => Assert.Equal(MaxDegreeStar, node.MaxEdges));
@@ -190,7 +191,7 @@ public sealed class GraphBuilderSimpleTests
         EnGraphBuilder.Simple,
         new CnfGraph { Size = 20, Connectivity = 1000, ProcOpts = GraphTestSupport.NoSecrets },
         builderConfig: builderConfig);
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       return graph;
     }
 
@@ -242,7 +243,7 @@ public sealed class GraphBuilderSimpleTests
       // Assert: The build succeeds, keeps at least the skeleton, stays structurally
       // valid and never exceeds the skeleton degree cap on builder passages - central
       // handover keeps even star-shaped skeletons bounded.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       Assert.True(graph.Edges.Count >= 19, "The skeleton alone already holds 19 relationships.");
       Assert.True(graph.Edges.Count <= 190, "Twenty nodes cannot hold more than 190 pair passages.");
       GraphTestAssert.AssertDegreeCap(graph, MaxDegreeStar);
@@ -331,7 +332,7 @@ public sealed class GraphBuilderSimpleTests
 
       // Assert: Edges are well-formed, all passages open and every node uses one of the
       // default relative-size steps.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       GraphTestAssert.AssertValidEdges(graph);
       GraphTestAssert.AssertOpenPassages(graph);
       var stepValues = CnfProcNodeRelSizeOpt.Default.Prepare();
@@ -354,10 +355,10 @@ public sealed class GraphBuilderSimpleTests
 
       // Assert: One secret node exists, reached only over its own secret chokepoint
       // whose source is an ordinary node.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       var secret = Assert.Single(graph.Nodes.Where(node => node.Secret));
       var edge = Assert.Single(graph.Edges.Where(edge => edge.Secret));
-      Assert.True(edge.Chokepoint);
+      Assert.True(edge.Chokepoint, $"Secret passage {edge.Id} should be a chokepoint.");
       Assert.Equal(EnPassageDirection.Bidirectional, edge.Direction);
       Assert.Empty(edge.Conditions);
       Assert.Equal(secret.Id, edge.To);
@@ -387,7 +388,7 @@ public sealed class GraphBuilderSimpleTests
 
         // Assert: Every node - builder nodes first, the appended secret last - is numbered
         // by its position in the node list.
-        Assert.True(result.Success);
+        IssueAssert.Success(result);
         for (var index = 0; index < graph.Nodes.Count; index++)
           Assert.Equal(index, graph.Nodes[index].BuildOrder);
       }
@@ -518,7 +519,7 @@ public sealed class GraphBuilderSimpleTests
       var graph = GraphTestAssert.AssertDeterministic(() => GraphTestSupport.Build(EnGraphBuilder.Simple, config, seedGraph: 7).Graph);
 
       // Assert: Obstacles were placed.
-      Assert.True(CountSolutions(graph) > 0);
+      Assert.True(CountSolutions(graph) > 0, "No obstacles were placed.");
     }
 
     [Fact]
@@ -591,7 +592,7 @@ public sealed class GraphBuilderSimpleTests
       }
 
       // Assert: The sweep really exercised the placer.
-      Assert.True(totalObstacles > 0);
+      Assert.True(totalObstacles > 0, "The sweep placed no obstacles.");
     }
   }
 
@@ -695,7 +696,7 @@ public sealed class GraphBuilderSimpleTests
       }, builderConfig: builderConfig);
 
       // Assert: Only the skeleton remains - a tree over all nodes - and it stays connected.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       Assert.Equal(size - 1, graph.Edges.Count);
       GraphTestAssert.AssertBeatable(graph);
     }
@@ -766,7 +767,7 @@ public sealed class GraphBuilderSimpleTests
       }, builderConfig: builderConfig);
 
       // Assert: Every node carries the configured hard cap.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       Assert.All(graph.Nodes, node => Assert.Equal(skeletonCap, node.MaxEdges));
     }
   }

@@ -160,7 +160,7 @@ public sealed class MapGeometryChecksTests
 
       // Assert: Reported first (a None kind also makes later face checks moot here: none run on kinds).
       IssueAssert.Contains(result, EnIssueCode.MapBoundaryTypeKindInvalid, LilIssueSubject.BoundaryType(index));
-      Assert.False(result.Success);
+      IssueAssert.Failure(result);
     }
 
     [Theory]

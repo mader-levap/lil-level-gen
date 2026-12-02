@@ -160,7 +160,7 @@ public sealed class SolutionPickerTests
       // Assert: Leaf beats the through node, which beats the start; all three do occur.
       Assert.True(counts[3] > counts[1], $"leaf {counts[3]}, through {counts[1]}");
       Assert.True(counts[1] > counts[0], $"through {counts[1]}, start {counts[0]}");
-      Assert.True(counts[0] > 0);
+      Assert.True(counts[0] > 0, "The start was never picked.");
       Assert.Equal(0, counts[2]);
     }
   }

@@ -24,6 +24,14 @@ internal static class IssueAssert
     Assert.True(result.Success, result.Summary());
   }
 
+  /// <summary>Asserts that the result failed; the issues themselves are not checked.</summary>
+  /// <param name="result">Result to check.</param>
+  public static void Failure(LilResult result)
+  {
+    // Assert: At least one error.
+    Assert.False(result.Success, "Expected a failed result, got success.");
+  }
+
   /// <summary>
   /// Asserts that the result failed with exactly one issue, of the given code and exactly the given subjects
   /// (no subjects means the issue has none). The message is not checked.
@@ -51,7 +59,7 @@ internal static class IssueAssert
   public static void SingleError(LilResult result, EnIssueCode code, string message, params LilIssueSubject[] subjects)
   {
     // Assert: Failed with exactly one issue.
-    Assert.False(result.Success);
+    Failure(result);
     Assert.True(result.Issues.Count == 1, "Expected a single issue, got:\n" + result.Summary());
     AssertIssue(result.Issues[0], EnIssueSeverity.Error, code, message, subjects);
   }
@@ -64,7 +72,7 @@ internal static class IssueAssert
   public static void FirstError(LilResult result, EnIssueCode code, string message, params LilIssueSubject[] subjects)
   {
     // Assert: Failed, and the most specific (first reported) issue is the expected one.
-    Assert.False(result.Success);
+    Failure(result);
     AssertIssue(result.Issues[0], EnIssueSeverity.Error, code, message, subjects);
   }
 

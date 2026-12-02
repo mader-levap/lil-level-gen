@@ -206,7 +206,7 @@ public sealed class LilSpaceTests
     // Assert: It is face (16, X), held by chunk 1, which has no non-empty cell.
     Assert.Equal(new LilFaceRef(new LilPoint(16, 0, 0), EnDimension.X), face);
     Assert.Equal([new LilPoint(1, 0, 0)], space.Geometry.SortedKeys);
-    Assert.True(space.Geometry.TryGet(new LilPoint(1, 0, 0), out var chunk));
+    Assert.True(space.Geometry.TryGet(new LilPoint(1, 0, 0), out var chunk), "Chunk (1, 0, 0) was not created.");
     Assert.All(chunk.Cells, cell => Assert.Equal(default, cell));
   }
 
@@ -223,7 +223,7 @@ public sealed class LilSpaceTests
 
     // Assert: Exactly two more chunks, at chunk z = 1, holding faces only.
     Assert.Equal([new LilPoint(0, 0, 0), new LilPoint(1, 0, 0), new LilPoint(0, 0, 1), new LilPoint(1, 0, 1)], space.Geometry.SortedKeys);
-    Assert.True(space.Geometry.TryGet(new LilPoint(0, 0, 1), out var roof));
+    Assert.True(space.Geometry.TryGet(new LilPoint(0, 0, 1), out var roof), "Roof chunk (0, 0, 1) was not created.");
     Assert.All(roof.Cells, cell => Assert.Equal(default, cell));
     Assert.Equal(Wall, space.GetFace(new LilFaceRef(new LilPoint(31, 15, 4), EnDimension.Z)));
     Assert.Equal(default, space.GetFace(new LilFaceRef(new LilPoint(31, 15, 4), EnDimension.X)));

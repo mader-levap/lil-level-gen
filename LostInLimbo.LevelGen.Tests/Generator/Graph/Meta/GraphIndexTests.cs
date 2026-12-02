@@ -175,7 +175,7 @@ public sealed class GraphIndexTests
 
       // Assert: Low counts the edge; the unknown node gains no entry.
       Assert.Equal(1, degrees[Low]);
-      Assert.False(degrees.ContainsKey(Unknown));
+      Assert.False(degrees.ContainsKey(Unknown), "Unknown node should get no degree entry.");
     }
 
     [Fact]
@@ -300,7 +300,7 @@ public sealed class GraphIndexTests
       // Assert: Neither edge appears, and no entry is created for the unknown node.
       Assert.Equal([TwoWay, Closing], incident[Low]);
       Assert.Empty(incident[Isolated]);
-      Assert.False(incident.ContainsKey(Unknown));
+      Assert.False(incident.ContainsKey(Unknown), "Unknown node should get no incident entry.");
     }
 
     [Fact]

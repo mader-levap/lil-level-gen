@@ -50,26 +50,26 @@ public sealed class LilFaceRefTests
   public void IsWithinLimits_PlaneMaxCoordinate_IsTrue()
   {
     // Assert: The max-edge face of the outermost cell is valid on every axis.
-    Assert.True(new LilFaceRef(new LilPoint(M, M - 1, M - 1), EnDimension.X).IsWithinLimits);
-    Assert.True(new LilFaceRef(new LilPoint(M - 1, M, M - 1), EnDimension.Y).IsWithinLimits);
-    Assert.True(new LilFaceRef(new LilPoint(-M, -M, M), EnDimension.Z).IsWithinLimits);
+    Assert.True(new LilFaceRef(new LilPoint(M, M - 1, M - 1), EnDimension.X).IsWithinLimits, "Max-edge X face of the outermost cell should be within limits.");
+    Assert.True(new LilFaceRef(new LilPoint(M - 1, M, M - 1), EnDimension.Y).IsWithinLimits, "Max-edge Y face of the outermost cell should be within limits.");
+    Assert.True(new LilFaceRef(new LilPoint(-M, -M, M), EnDimension.Z).IsWithinLimits, "Max-edge Z face of the outermost cell should be within limits.");
   }
 
   [Fact]
   public void IsWithinLimits_OtherAxisAtMaxCoordinate_IsFalse()
   {
     // Assert: Only the plane axis may reach MaxCoordinate.
-    Assert.False(new LilFaceRef(new LilPoint(0, M, 0), EnDimension.X).IsWithinLimits);
-    Assert.False(new LilFaceRef(new LilPoint(0, 0, M), EnDimension.Y).IsWithinLimits);
-    Assert.False(new LilFaceRef(new LilPoint(M, 0, 0), EnDimension.Z).IsWithinLimits);
+    Assert.False(new LilFaceRef(new LilPoint(0, M, 0), EnDimension.X).IsWithinLimits, "Y = M on an X face should be out of limits.");
+    Assert.False(new LilFaceRef(new LilPoint(0, 0, M), EnDimension.Y).IsWithinLimits, "Z = M on a Y face should be out of limits.");
+    Assert.False(new LilFaceRef(new LilPoint(M, 0, 0), EnDimension.Z).IsWithinLimits, "X = M on a Z face should be out of limits.");
   }
 
   [Fact]
   public void IsWithinLimits_PastPlaneOrUndefinedAxis_IsFalse()
   {
     // Assert: Plane M + 1, plane -M - 1 and an undefined axis are all rejected.
-    Assert.False(new LilFaceRef(new LilPoint(M + 1, 0, 0), EnDimension.X).IsWithinLimits);
-    Assert.False(new LilFaceRef(new LilPoint(0, 0, -M - 1), EnDimension.Z).IsWithinLimits);
-    Assert.False(new LilFaceRef(default, (EnDimension)9).IsWithinLimits);
+    Assert.False(new LilFaceRef(new LilPoint(M + 1, 0, 0), EnDimension.X).IsWithinLimits, "Plane M + 1 should be out of limits.");
+    Assert.False(new LilFaceRef(new LilPoint(0, 0, -M - 1), EnDimension.Z).IsWithinLimits, "Plane -M - 1 should be out of limits.");
+    Assert.False(new LilFaceRef(default, (EnDimension)9).IsWithinLimits, "Undefined axis should be out of limits.");
   }
 }

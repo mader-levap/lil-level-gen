@@ -40,7 +40,7 @@ public sealed class LevelMapEditorSpaceTests
       // Assert: Ids continue after the tombstone; new spaces are live and empty.
       Assert.Equal(2, first);
       Assert.Equal(3, second);
-      Assert.False(map.Spaces[1].Removed);
+      Assert.False(map.Spaces[1].Removed, "New space should be live.");
       Assert.Null(map.Spaces[1].Bounds);
     }
   }
@@ -93,7 +93,7 @@ public sealed class LevelMapEditorSpaceTests
       editor.RemoveSpace(2);
 
       // Assert: Tombstone without bounds; only the space-1 piece is left; the next space id is Count + 1.
-      Assert.True(editor.Map.Spaces[1].Removed);
+      Assert.True(editor.Map.Spaces[1].Removed, "Space 2 should be removed.");
       Assert.Null(editor.Map.Spaces[1].Bounds);
       Assert.Equal(1, Assert.Single(editor.Map.Pieces).SpaceId);
       Assert.Equal(3, editor.AddSpace());

@@ -43,7 +43,7 @@ public sealed class ObstacleStateTests
       var placed = state.TryPlaceObstacle([1], null, out var solutionNode);
 
       // Assert: One condition on that passage only, its solution in a node before it.
-      Assert.True(placed);
+      Assert.True(placed, "Obstacle was not placed.");
       Assert.Equal(1, state.ObstacleCount);
       Assert.InRange(solutionNode, 0, 1);
       var condition = Assert.Single(graph.Edges[1].Conditions);
@@ -65,7 +65,7 @@ public sealed class ObstacleStateTests
     var state = CreateState(graph);
 
     // Act: Lock both passages into node 3.
-    Assert.True(state.TryPlaceObstacle([1, 2], null, out _));
+    Assert.True(state.TryPlaceObstacle([1, 2], null, out _), "Obstacle on passages 1 and 2 was not placed.");
 
     // Assert: Both passages require the same solution.
     Assert.Equal(graph.Edges[1].Conditions[0].RequiresPoi, graph.Edges[2].Conditions[0].RequiresPoi);
@@ -79,8 +79,8 @@ public sealed class ObstacleStateTests
     var state = CreateState(graph);
 
     // Act: Two obstacles on different passages.
-    Assert.True(state.TryPlaceObstacle([2], null, out _));
-    Assert.True(state.TryPlaceObstacle([1], null, out _));
+    Assert.True(state.TryPlaceObstacle([2], null, out _), "Obstacle on passage 2 was not placed.");
+    Assert.True(state.TryPlaceObstacle([1], null, out _), "Obstacle on passage 1 was not placed.");
 
     // Assert: Two different solution identifiers, both counted.
     Assert.Equal(2, state.ObstacleCount);
@@ -96,10 +96,10 @@ public sealed class ObstacleStateTests
       // Arrange: Chain with a first obstacle near the exit, its solution anywhere before it.
       var graph = CreateLevel(5, 1, 5, Chain(5));
       var state = new ObstacleState(graph, CnfProcObstaclePlacerOpt.Default, seed);
-      Assert.True(state.TryPlaceObstacle([3], null, out var firstNode));
+      Assert.True(state.TryPlaceObstacle([3], null, out var firstNode), "First obstacle was not placed.");
 
       // Act: A second obstacle right behind the start.
-      Assert.True(state.TryPlaceObstacle([0], null, out var secondNode));
+      Assert.True(state.TryPlaceObstacle([0], null, out var secondNode), "Second obstacle was not placed.");
 
       // Assert: The second solution can only be in the start node; the first stays where it was.
       Assert.Equal(0, secondNode);
@@ -118,7 +118,7 @@ public sealed class ObstacleStateTests
       var state = new ObstacleState(graph, CnfProcObstaclePlacerOpt.Default, seed);
 
       // Act: Lock only the ordinary passage 1 - 2.
-      Assert.True(state.TryPlaceObstacle([0], null, out var solutionNode));
+      Assert.True(state.TryPlaceObstacle([0], null, out var solutionNode), "Obstacle on the ordinary passage was not placed.");
 
       // Assert: Nodes 2 and 3 are reachable through the secret passage only, so the solution
       // must not go there.
@@ -138,7 +138,7 @@ public sealed class ObstacleStateTests
     var placed = state.TryPlaceObstacle([0, 1], [true, true, true], out var solutionNode);
 
     // Assert: Nothing changed: the old condition is still alone, nothing was counted.
-    Assert.False(placed);
+    Assert.False(placed, "Obstacle should be refused.");
     Assert.Equal(ObstacleWorkGraph.NoNode, solutionNode);
     Assert.Equal(0, state.ObstacleCount);
     Assert.Single(graph.Edges[0].Conditions);
@@ -175,7 +175,7 @@ public sealed class ObstacleStateTests
     var placed = state.TryPlaceObstacle([1], null, out var solutionNode, allowOneWay: true);
 
     // Assert: The entry is locked, its solution lies before it; the cap still applies.
-    Assert.True(placed);
+    Assert.True(placed, "Obstacle on the entry was not placed.");
     Assert.InRange(solutionNode, 0, 1);
     Assert.Single(graph.Edges[1].Conditions);
     Assert.Throws<InvalidOperationException>(() => state.TryPlaceObstacle([2], null, out _, allowOneWay: true));
@@ -187,9 +187,9 @@ public sealed class ObstacleStateTests
     // Arrange: Cycle 1 - 2 - 3 - 4 - 1 with an older obstacle on passage 1 and a new one on 1 and 2.
     var graph = CreateLevel(4, 1, 3, new Passage(1, 2), new Passage(2, 3), new Passage(3, 4), new Passage(4, 1));
     var state = CreateState(graph);
-    Assert.True(state.TryPlaceObstacle([1], null, out _));
+    Assert.True(state.TryPlaceObstacle([1], null, out _), "Older obstacle was not placed.");
     var older = graph.Edges[1].Conditions[0];
-    Assert.True(state.TryPlaceObstacle([1, 2], null, out _));
+    Assert.True(state.TryPlaceObstacle([1, 2], null, out _), "New obstacle was not placed.");
 
     // Act: Reopen passage 1 for the last obstacle.
     state.ReopenPassage(1);
@@ -212,7 +212,7 @@ public sealed class ObstacleStateTests
     Assert.Throws<InvalidOperationException>(() => state.ReopenPassage(0));
 
     // Act/Assert: A passage the last obstacle does not lock is rejected; nothing changes.
-    Assert.True(state.TryPlaceObstacle([2], null, out _));
+    Assert.True(state.TryPlaceObstacle([2], null, out _), "Obstacle on passage 2 was not placed.");
     Assert.Throws<InvalidOperationException>(() => state.ReopenPassage(0));
     Assert.Single(graph.Edges[2].Conditions);
   }

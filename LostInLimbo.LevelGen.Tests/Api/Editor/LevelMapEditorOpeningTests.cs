@@ -204,7 +204,7 @@ public sealed class LevelMapEditorOpeningTests
       // Act/Assert: A plain opening is rejected; a secret one is accepted.
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { PassageId = passage }));
       editor.AddOpening(Door with { PassageId = passage, Secret = true });
-      Assert.True(Assert.Single(editor.Map.Openings).Secret);
+      Assert.True(Assert.Single(editor.Map.Openings).Secret, "Accepted opening should be secret.");
     }
 
     [Fact]
@@ -339,7 +339,7 @@ public sealed class LevelMapEditorOpeningTests
       // Assert: The wall closes up with its finishes; the passage drops it and is planned again; only its pieces are gone.
       var space = editor.Map.Spaces[0];
       Assert.All(TestMaps.TwoSpaceHouse.DoorRect.Faces(), face => Assert.Equal(new LilFace(TestMaps.TwoSpaceHouse.Brick, 1, 1, 0), space.GetFace(face)));
-      Assert.True(editor.Map.Openings[door - 1].Removed);
+      Assert.True(editor.Map.Openings[door - 1].Removed, $"Opening {door} should be removed.");
       Assert.Empty(editor.Map.Passages[passage - 1].OpeningIds);
       Assert.Equal(EnPassageState.Planned, editor.Map.Passages[passage - 1].State);
       Assert.Equal(["lamp", "other.frame"], PieceAssets(editor));
@@ -370,8 +370,8 @@ public sealed class LevelMapEditorOpeningTests
       fresh.RemoveOpening(door);
 
       // Assert: Both are tombstones.
-      Assert.True(editor.Map.Portals[0].Removed);
-      Assert.True(editor.Map.Openings[0].Removed);
+      Assert.True(editor.Map.Portals[0].Removed, "Portal should be removed.");
+      Assert.True(editor.Map.Openings[0].Removed, "Opening should be removed.");
       AssertNoDanglingReferences(editor, TestMaps.TwoSpaceHouse.WorldSeed);
     }
 

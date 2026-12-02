@@ -29,9 +29,9 @@ public sealed class FloatChecksTests
   public void IsFinite_FiniteValues_AreTrue()
   {
     // Act/Assert: Ordinary values of each kind pass.
-    Assert.True(FloatChecks.IsFinite(new Vector3(1f, -2f, 0f)));
-    Assert.True(FloatChecks.IsFinite(new Quaternion(0f, 0f, 0f, 1f)));
-    Assert.True(FloatChecks.IsFinite(new LilInset(0.1f, 0.2f, 0.3f, 0.4f)));
+    Assert.True(FloatChecks.IsFinite(new Vector3(1f, -2f, 0f)), "Finite vector was rejected.");
+    Assert.True(FloatChecks.IsFinite(new Quaternion(0f, 0f, 0f, 1f)), "Finite quaternion was rejected.");
+    Assert.True(FloatChecks.IsFinite(new LilInset(0.1f, 0.2f, 0.3f, 0.4f)), "Finite inset was rejected.");
   }
 
   [Theory]
@@ -42,7 +42,7 @@ public sealed class FloatChecksTests
     var components = With(component, value);
 
     // Act/Assert: It fails.
-    Assert.False(FloatChecks.IsFinite(new Vector3(components[0], components[1], components[2])));
+    Assert.False(FloatChecks.IsFinite(new Vector3(components[0], components[1], components[2])), $"Vector ({string.Join(", ", components)}) should not be finite.");
   }
 
   [Theory]
@@ -53,7 +53,7 @@ public sealed class FloatChecksTests
     var components = With(component, value);
 
     // Act/Assert: It fails.
-    Assert.False(FloatChecks.IsFinite(new Quaternion(components[0], components[1], components[2], components[3])));
+    Assert.False(FloatChecks.IsFinite(new Quaternion(components[0], components[1], components[2], components[3])), $"Quaternion ({string.Join(", ", components)}) should not be finite.");
   }
 
   [Theory]
@@ -64,6 +64,6 @@ public sealed class FloatChecksTests
     var components = With(component, value);
 
     // Act/Assert: It fails.
-    Assert.False(FloatChecks.IsFinite(new LilInset(components[0], components[1], components[2], components[3])));
+    Assert.False(FloatChecks.IsFinite(new LilInset(components[0], components[1], components[2], components[3])), $"Inset ({string.Join(", ", components)}) should not be finite.");
   }
 }

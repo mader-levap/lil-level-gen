@@ -83,7 +83,7 @@ public sealed class LilPointTests
 
     // Assert: The record struct compares by value, never by reference.
     Assert.Equal(point1, point2);
-    Assert.True(point1 == point2);
+    Assert.True(point1 == point2, $"{point1} should equal {point2}.");
   }
 
   [Fact]
@@ -95,7 +95,7 @@ public sealed class LilPointTests
 
     // Assert: A single differing axis makes the points unequal.
     Assert.NotEqual(point1, point2);
-    Assert.True(point1 != point2);
+    Assert.True(point1 != point2, $"{point1} should differ from {point2}.");
   }
 
   [Fact]

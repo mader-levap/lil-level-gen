@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Tests.Helpers;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Internal.Generator.Validation;
 
@@ -16,9 +17,9 @@ public sealed class IssueCollectorTests
     collector.Warn(EnIssueCode.DebugWarning, "Odd.");
 
     // Assert: Warnings do not count as errors; the result succeeds.
-    Assert.False(collector.HasErrors);
+    Assert.False(collector.HasErrors, "New collector should have no errors.");
     Assert.Equal(1, collector.Count);
-    Assert.True(collector.ToResult().Success);
+    Assert.True(collector.ToResult().Success, "New collector should give a successful result.");
   }
 
   [Fact]
@@ -32,9 +33,9 @@ public sealed class IssueCollectorTests
     collector.Error(EnIssueCode.DebugFailure, "Broken.");
 
     // Assert: Failed result keeping the order of reporting.
-    Assert.True(collector.HasErrors);
+    Assert.True(collector.HasErrors, "Collector should report its error.");
     var result = collector.ToResult();
-    Assert.False(result.Success);
+    IssueAssert.Failure(result);
     Assert.Equal([EnIssueCode.DebugWarning, EnIssueCode.DebugFailure], [result.Issues[0].Code, result.Issues[1].Code]);
   }
 
@@ -127,9 +128,9 @@ public sealed class IssueCollectorTests
     collector.Error(EnIssueCode.DebugFailure, "Capped.");
 
     // Assert: The result fails, and the summary is itself an error.
-    Assert.True(collector.HasErrors);
+    Assert.True(collector.HasErrors, "Collector should report its errors.");
     var result = collector.ToResult();
-    Assert.False(result.Success);
-    Assert.True(result.Issues[^1].IsError);
+    IssueAssert.Failure(result);
+    Assert.True(result.Issues[^1].IsError, "Cap summary should be an error.");
   }
 }

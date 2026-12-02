@@ -565,7 +565,7 @@ public sealed class GraphResolverTests
 
       // Assert: The config still validates. Rejecting such a difficulty is the job of
       // PropMain.Validate in the config generator, not of this resolver.
-      Assert.True(config.ProcOpts.NodeObjectives.GoalAmount >= 1);
+      Assert.True(config.ProcOpts.NodeObjectives.GoalAmount >= 1, $"Goal amount {config.ProcOpts.NodeObjectives.GoalAmount} should be at least 1.");
       config.Validate();
     }
 
@@ -578,9 +578,9 @@ public sealed class GraphResolverTests
 
       // Assert: The draws stay non-negative. Rejecting such a difficulty is the job of
       // PropMain.Validate in the config generator, not of this resolver.
-      Assert.True(config.Connectivity >= 0);
-      Assert.True(config.Complexity >= 0);
-      Assert.True(config.ProcOpts.RelSecrets.Amount >= 0);
+      Assert.True(config.Connectivity >= 0, $"Connectivity {config.Connectivity} should not be negative.");
+      Assert.True(config.Complexity >= 0, $"Complexity {config.Complexity} should not be negative.");
+      Assert.True(config.ProcOpts.RelSecrets.Amount >= 0, $"Secret amount {config.ProcOpts.RelSecrets.Amount} should not be negative.");
     }
   }
 }

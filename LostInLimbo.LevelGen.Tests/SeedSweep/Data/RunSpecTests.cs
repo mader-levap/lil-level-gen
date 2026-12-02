@@ -49,7 +49,7 @@ public sealed class RunSpecTests
 
     // Assert: Only 5-7, themes on, every difficulty used.
     Assert.All(specs, s => Assert.InRange(s.Difficulty, 5, 7));
-    Assert.All(specs, s => Assert.True(s.ManyThemes));
+    Assert.All(specs, s => Assert.True(s.ManyThemes, $"Spec {s} should use many themes."));
     Assert.Equal([5, 6, 7], specs.Select(s => s.Difficulty).Distinct().Order());
   }
 
@@ -74,7 +74,7 @@ public sealed class RunSpecTests
 
     // Assert: Values copied.
     Assert.Equal(5, props.Difficulty);
-    Assert.True(props.ManyThemes);
+    Assert.True(props.ManyThemes, "ManyThemes should carry over.");
     Assert.Equal("148", props.TextSeed);
   }
 }

@@ -25,7 +25,7 @@ public sealed class GridStructTests
     // Assert: Empty, full shape, canonical, and equal to LilCell.Empty.
     Assert.Equal(EnCellFill.Empty, cell.Fill);
     Assert.Equal(EnCellShape.Full, cell.Shape);
-    Assert.True(cell.IsCanonical);
+    Assert.True(cell.IsCanonical, "Empty cell should be canonical.");
     Assert.Equal(LilCell.Empty, cell);
   }
 
@@ -39,8 +39,8 @@ public sealed class GridStructTests
     // Assert: Each uses only its own field.
     Assert.Equal(new LilCell(EnCellFill.Solid, EnCellShape.Full, 7, 0), solid);
     Assert.Equal(new LilCell(EnCellFill.Feature, EnCellShape.Full, 0, 3), feature);
-    Assert.True(solid.IsCanonical);
-    Assert.True(feature.IsCanonical);
+    Assert.True(solid.IsCanonical, "Solid cell should be canonical.");
+    Assert.True(feature.IsCanonical, "Feature cell should be canonical.");
   }
 
   [Theory]
@@ -53,7 +53,7 @@ public sealed class GridStructTests
   public void IsCanonical_FieldOfOtherFillOrUnknownValue_IsFalse(EnCellFill fill, byte shape, ushort material, int feature)
   {
     // Act/Assert: A field belonging to another fill, a non-Full shape or an undefined fill breaks the form.
-    Assert.False(new LilCell(fill, (EnCellShape)shape, material, feature).IsCanonical);
+    Assert.False(new LilCell(fill, (EnCellShape)shape, material, feature).IsCanonical, $"Cell ({fill}, shape {shape}, material {material}, feature {feature}) should not be canonical.");
   }
 
   #endregion
@@ -64,8 +64,8 @@ public sealed class GridStructTests
   public void DefaultFace_IsEmpty()
   {
     // Assert: The zero-filled face is open with nothing on it.
-    Assert.True(default(LilFace).IsEmpty);
-    Assert.False(new LilFace(0, 0, 0, 1).IsEmpty);
+    Assert.True(default(LilFace).IsEmpty, "Default face should be empty.");
+    Assert.False(new LilFace(0, 0, 0, 1).IsEmpty, "Face with content should not be empty.");
   }
 
   [Fact]
@@ -104,7 +104,7 @@ public sealed class GridStructTests
     Assert.Equal(36_864, faces);
     Assert.Equal(8_192, cells);
     Assert.Equal(4_096, owners);
-    Assert.True(faces < LargeObjectHeapThreshold);
+    Assert.True(faces < LargeObjectHeapThreshold, $"Face array of {faces} bytes reaches the large object heap.");
   }
 
   #endregion

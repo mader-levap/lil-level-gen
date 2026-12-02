@@ -730,7 +730,7 @@ public sealed class ProcObstaclePlacerTests
 
         // Assert: Nothing fits the cap, so the exit stays open (old behaviour).
         Assert.Equal(0, placer.PlacedMainObstacles);
-        Assert.True(IsExitOpen(graph));
+        Assert.True(IsExitOpen(graph), "Exit should stay open.");
       }
     }
 
@@ -900,7 +900,7 @@ public sealed class ProcObstaclePlacerTests
         Assert.Equal(3, SolutionIds(graph).Count);
       }
 
-      Assert.True(checkedSeeds > SweepSeeds / 2);
+      Assert.True(checkedSeeds > SweepSeeds / 2, $"Only {checkedSeeds} of {SweepSeeds} seeds were checked.");
     }
 
     [Fact]
@@ -1122,7 +1122,7 @@ public sealed class ProcObstaclePlacerTests
       }
 
       // Assert: In some runs the leaf was locked by the side pass, from the unspent budget.
-      Assert.True(sideUsedLeftover);
+      Assert.True(sideUsedLeftover, "The side pass never used the leftover budget.");
     }
   }
 

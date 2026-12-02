@@ -574,7 +574,7 @@ public sealed class LevelGenSerializerTests
           // Assert: Missing properties keep their defaults; missing version counts as current.
           Assert.Equal(CnfLevelGeneration.CurrentConfigVersion, props.ConfigVersion);
           Assert.Equal(5, props.Difficulty);
-          Assert.False(props.ManyThemes);
+          Assert.False(props.ManyThemes, "Missing ManyThemes should default to false.");
           Assert.Null(props.TextSeed);
         }
 
@@ -602,7 +602,7 @@ public sealed class LevelGenSerializerTests
 
           // Assert: Missing difficulty keeps the default of zero.
           Assert.Equal(0, props.Difficulty);
-          Assert.False(props.ManyThemes);
+          Assert.False(props.ManyThemes, "Missing ManyThemes should default to false.");
           Assert.Null(props.TextSeed);
         }
 
@@ -629,7 +629,7 @@ public sealed class LevelGenSerializerTests
           var props = LevelGenSerializer.DeserializeProperties(json);
 
           // Assert: The boolean value maps back correctly.
-          Assert.True(props.ManyThemes);
+          Assert.True(props.ManyThemes, "ManyThemes should read back as true.");
         }
       }
     }

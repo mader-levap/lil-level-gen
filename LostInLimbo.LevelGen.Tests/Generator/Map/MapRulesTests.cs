@@ -72,8 +72,8 @@ public sealed class MapRulesTests
       var turned = Quaternion.CreateFromYawPitchRoll(0.3f, 1.1f, -2f);
 
       // Act/Assert: Both are unit quaternions.
-      Assert.True(MapRules.IsUnitRotation(Quaternion.Identity));
-      Assert.True(MapRules.IsUnitRotation(turned));
+      Assert.True(MapRules.IsUnitRotation(Quaternion.Identity), "Identity should be a unit rotation.");
+      Assert.True(MapRules.IsUnitRotation(turned), $"{turned} should be a unit rotation.");
     }
 
     [Fact]
@@ -83,8 +83,8 @@ public sealed class MapRulesTests
       var epsilon = MapTolerances.RotationEpsilon;
 
       // Act/Assert: Within the epsilon still counts as unit.
-      Assert.True(MapRules.IsUnitRotation(new Quaternion(0f, 0f, 0f, 1f + epsilon * 0.5f)));
-      Assert.True(MapRules.IsUnitRotation(new Quaternion(0f, 0f, 0f, 1f - epsilon * 0.5f)));
+      Assert.True(MapRules.IsUnitRotation(new Quaternion(0f, 0f, 0f, 1f + epsilon * 0.5f)), "Length just above 1 within epsilon should be accepted.");
+      Assert.True(MapRules.IsUnitRotation(new Quaternion(0f, 0f, 0f, 1f - epsilon * 0.5f)), "Length just below 1 within epsilon should be accepted.");
     }
 
     [Fact]
@@ -94,10 +94,10 @@ public sealed class MapRulesTests
       var epsilon = MapTolerances.RotationEpsilon;
 
       // Act/Assert: None is a unit quaternion.
-      Assert.False(MapRules.IsUnitRotation(new Quaternion(0f, 0f, 0f, 1f + epsilon * 2f)));
-      Assert.False(MapRules.IsUnitRotation(new Quaternion(0f, 0f, 0f, 1f - epsilon * 2f)));
-      Assert.False(MapRules.IsUnitRotation(Quaternion.Identity * 2f));
-      Assert.False(MapRules.IsUnitRotation(default));
+      Assert.False(MapRules.IsUnitRotation(new Quaternion(0f, 0f, 0f, 1f + epsilon * 2f)), "Length above 1 past epsilon should be rejected.");
+      Assert.False(MapRules.IsUnitRotation(new Quaternion(0f, 0f, 0f, 1f - epsilon * 2f)), "Length below 1 past epsilon should be rejected.");
+      Assert.False(MapRules.IsUnitRotation(Quaternion.Identity * 2f), "Doubled identity should be rejected.");
+      Assert.False(MapRules.IsUnitRotation(default), "Zero quaternion should be rejected.");
     }
 
     [Theory]
@@ -107,7 +107,7 @@ public sealed class MapRulesTests
     public void IsUnitRotation_NonFinite_IsInvalid(float value)
     {
       // Act/Assert: A non-finite component is never a unit rotation.
-      Assert.False(MapRules.IsUnitRotation(new Quaternion(value, 0f, 0f, 1f)));
+      Assert.False(MapRules.IsUnitRotation(new Quaternion(value, 0f, 0f, 1f)), $"Rotation with X = {value} should be rejected.");
     }
   }
 
@@ -160,7 +160,7 @@ public sealed class MapRulesTests
     public void IsValidPoiLink_EmptyId_IsInvalid(EnEntityKind kind)
     {
       // Act/Assert: Guid.Empty is never a valid link.
-      Assert.False(MapRules.IsValidPoiLink(kind, Guid.Empty));
+      Assert.False(MapRules.IsValidPoiLink(kind, Guid.Empty), $"Empty link should be invalid for {kind}.");
     }
   }
 
@@ -187,7 +187,7 @@ public sealed class MapRulesTests
     public void AreOwnersBetween_OnePerArea_EitherOrder_IsTrue(int first, int second)
     {
       // Act/Assert: One owner under each area, in either order, descendants included.
-      Assert.True(MapRules.AreOwnersBetween(Sample(), first, second, Passage));
+      Assert.True(MapRules.AreOwnersBetween(Sample(), first, second, Passage), $"Owners {first} and {second} should lie between the passage areas.");
     }
 
     [Theory]
@@ -196,7 +196,7 @@ public sealed class MapRulesTests
     public void AreOwnersBetween_BothUnderOneArea_IsFalse(int first, int second)
     {
       // Act/Assert: Both owners under the same area.
-      Assert.False(MapRules.AreOwnersBetween(Sample(), first, second, Passage));
+      Assert.False(MapRules.AreOwnersBetween(Sample(), first, second, Passage), $"Owners {first} and {second} are under one area.");
     }
 
     [Theory]
@@ -206,7 +206,7 @@ public sealed class MapRulesTests
     public void AreOwnersBetween_OwnerOutsideOrUnowned_IsFalse(int first, int second)
     {
       // Act/Assert: The root is under neither area; an unowned cell is under nothing.
-      Assert.False(MapRules.AreOwnersBetween(Sample(), first, second, Passage));
+      Assert.False(MapRules.AreOwnersBetween(Sample(), first, second, Passage), $"Owners {first} and {second} should not lie between the passage areas.");
     }
   }
 }

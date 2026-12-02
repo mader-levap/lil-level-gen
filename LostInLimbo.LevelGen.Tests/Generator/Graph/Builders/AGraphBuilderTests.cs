@@ -72,7 +72,7 @@ public sealed class AGraphBuilderTests
     var result = builder.Run(config, new PrepData(), graph);
 
     // Assert: The build reports failure and leaves the target graph untouched.
-    Assert.False(result.Success);
+    IssueAssert.Failure(result);
     IssueAssert.SingleError(result, EnIssueCode.DebugFailure, "Deliberate failure at the very start.");
     Assert.Empty(graph.Nodes);
     Assert.Empty(graph.Edges);

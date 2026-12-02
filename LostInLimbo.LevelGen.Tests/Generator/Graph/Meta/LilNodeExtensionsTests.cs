@@ -19,8 +19,8 @@ public sealed class LilNodeExtensionsTests
       GraphTestCreate.Poi(11, EnPoiType.Solution));
 
     // Act/Assert: Both held types are found, whatever their position.
-    Assert.True(node.HasPoi(EnPoiType.Start));
-    Assert.True(node.HasPoi(EnPoiType.Solution));
+    Assert.True(node.HasPoi(EnPoiType.Start), "Start POI was not found.");
+    Assert.True(node.HasPoi(EnPoiType.Solution), "Solution POI was not found.");
   }
 
   [Fact]
@@ -30,8 +30,8 @@ public sealed class LilNodeExtensionsTests
     var node = GraphTestCreate.Node(1, GraphTestCreate.Poi(10, EnPoiType.Start));
 
     // Act/Assert: Other types are not reported.
-    Assert.False(node.HasPoi(EnPoiType.Exit));
-    Assert.False(node.HasPoi(EnPoiType.Goal));
+    Assert.False(node.HasPoi(EnPoiType.Exit), "Node has no exit POI.");
+    Assert.False(node.HasPoi(EnPoiType.Goal), "Node has no goal POI.");
   }
 
   [Fact]
@@ -41,7 +41,7 @@ public sealed class LilNodeExtensionsTests
     var node = GraphTestCreate.Node(1);
 
     // Act/Assert: Nothing to find.
-    Assert.False(node.HasPoi(EnPoiType.Start));
+    Assert.False(node.HasPoi(EnPoiType.Start), "Node without POIs has no start POI.");
   }
 
   [Fact]

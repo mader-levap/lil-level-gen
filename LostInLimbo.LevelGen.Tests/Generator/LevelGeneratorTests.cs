@@ -73,7 +73,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Generator and a first run paused after one step, so its world is published.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.Step, FastConfig(), statusStore);
       generator.Execute();
 
@@ -84,7 +84,7 @@ public sealed class LevelGeneratorTests
       Assert.Equal(1L, worldBefore.Stats.Steps);
 
       // Act: Claim and run the remainder to completion the way Resume does.
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       generator.SetRunKind(EnRunKind.All);
       generator.Execute();
 
@@ -104,7 +104,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Generator running the whole level at once, without placeholder sleep.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.All, FastConfig(), statusStore);
 
       // Act: Run generation to completion.
@@ -121,7 +121,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Generator originally created as a stepwise run, run already claimed.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.Step, FastConfig(), statusStore);
 
       // Act: Upgrade the kind the way Resume does, then execute.
@@ -139,7 +139,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Generator originally created as a full run, run already claimed.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.All, FastConfig(), statusStore);
 
       // Act: Downgrade the kind to a single step, then execute.
@@ -158,7 +158,7 @@ public sealed class LevelGeneratorTests
       // Arrange: Store already claims a run is in progress (as Start does before launching
       // the thread) and a generator is writing into it. Placeholder sleep is disabled.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.Step, FastConfig(), statusStore);
 
       // Act: Run generation to completion.
@@ -175,7 +175,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Claimed stepwise run without placeholder sleep.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.Step, FastConfig(), statusStore);
 
       // Act: Run a single execution.
@@ -192,7 +192,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Claimed area run; areas do not exist yet, so Area advances like Step.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.Area, FastConfig(), statusStore);
 
       // Act: Run a single execution.
@@ -209,7 +209,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Claimed full run over a three-step placeholder level.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.All, FastConfig(placeholderSteps: 3), statusStore);
 
       // Act: Run generation to completion.
@@ -226,7 +226,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Claimed stepwise run over a three-step placeholder level.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.Step, FastConfig(placeholderSteps: 3), statusStore);
 
       // Act: Execute one step at a time until no step remains (guard against an endless pause).
@@ -249,7 +249,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Claimed full run over a fresh world, which starts in the prepass phase.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.All, FastConfig(), statusStore);
 
       // Act: Run generation to completion.
@@ -265,7 +265,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: A stepwise run whose first execution covers the graph pass plus one map step.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.Step, FastConfig(placeholderSteps: 3), statusStore);
       generator.Execute();
 
@@ -276,7 +276,7 @@ public sealed class LevelGeneratorTests
       Assert.Equal(EnPhase.Map, partialWorld.Phase);
 
       // Act: Claim and run the remainder as a full run the way Resume does.
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       generator.SetRunKind(EnRunKind.All);
       generator.Execute();
 
@@ -315,7 +315,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Generator whose graph build reports failure via the debug hook.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var config = TestConfigs.WithDebug(new CnfDebug { FailGraphBuild = true, PlaceholderSleep = 0 });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
 
@@ -335,7 +335,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Generator whose graph builds fine but fails validation via the debug hook.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var config = TestConfigs.WithDebug(new CnfDebug { FailGraphValidation = true, PlaceholderSleep = 0 });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
 
@@ -360,7 +360,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Generator whose graph validation reports a warning via the debug hook.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var config = TestConfigs.WithDebug(new CnfDebug { WarnGraphValidation = true, PlaceholderSleep = 0 });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
 
@@ -380,7 +380,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: A claimed run and a token cancelled before Execute is entered.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.All, FastConfig(), statusStore);
       using var cancellationTokenSource = new CancellationTokenSource();
       cancellationTokenSource.Cancel();
@@ -398,7 +398,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Token already cancelled and debug config that would fail at start.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var config = TestConfigs.WithDebug(new CnfDebug { FailAtStart = true, PlaceholderSleep = 0 });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
       using var cancellationTokenSource = new CancellationTokenSource();
@@ -419,7 +419,7 @@ public sealed class LevelGeneratorTests
       // so sleeping through the whole placeholder duration would far outlast the join window.
       const int sleepMilliseconds = 10_000;
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var config = TestConfigs.WithDebug(new CnfDebug { PlaceholderSleep = sleepMilliseconds, PlaceholderSteps = 100 });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
       using var cancellationTokenSource = new CancellationTokenSource();
@@ -450,7 +450,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Claimed run with a live (never cancelled) token.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.All, FastConfig(), statusStore);
       using var cancellationTokenSource = new CancellationTokenSource();
 
@@ -473,7 +473,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: A claimed run whose generator is asked to pause before any work happens.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.All, FastConfig(), statusStore);
 
       // Act: Request the pause, then run the claimed execution.
@@ -481,7 +481,7 @@ public sealed class LevelGeneratorTests
       generator.Execute();
 
       // Assert: The request was accepted and the run stopped before its first step.
-      Assert.True(accepted);
+      Assert.True(accepted, "Pause request was refused.");
       Assert.Equal(EnGenResult.Paused, statusStore.Current.Result);
       Assert.Null(statusStore.Current.Error);
       var partialWorld = PublishedWorld(statusStore);
@@ -496,7 +496,7 @@ public sealed class LevelGeneratorTests
       // so sleeping through the whole placeholder duration would far outlast the join window.
       const int sleepMilliseconds = 10_000;
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var config = TestConfigs.WithDebug(new CnfDebug { PlaceholderSleep = sleepMilliseconds, PlaceholderSteps = 100 });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
 
@@ -510,7 +510,7 @@ public sealed class LevelGeneratorTests
       stopwatch.Stop();
 
       // Assert: The request was accepted for the in-flight run.
-      Assert.True(accepted);
+      Assert.True(accepted, "Pause request was refused.");
 
       // Assert: The run stopped at the next step boundary instead of sleeping through the rest.
       Assert.True(joined, $"Generator did not react to pause within 5 s (slept {stopwatch.Elapsed}).");
@@ -531,7 +531,7 @@ public sealed class LevelGeneratorTests
       // step completes before the pause can be observed, so completion wins over the pause.
       const int sleepMilliseconds = 400;
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var config = TestConfigs.WithDebug(new CnfDebug { PlaceholderSleep = sleepMilliseconds, PlaceholderSteps = 1 });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
 
@@ -543,7 +543,7 @@ public sealed class LevelGeneratorTests
       var joined = worker.Join(TimeSpan.FromSeconds(5));
 
       // Assert: The request was accepted, but the in-flight step completed the level anyway.
-      Assert.True(accepted);
+      Assert.True(accepted, "Pause request was refused.");
       Assert.True(joined, "Generator did not finish within 5 s.");
       Assert.Equal(EnGenResult.Paused, statusStore.Current.Result);
       Assert.Null(statusStore.Current.Error);
@@ -557,11 +557,11 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: A pause requested before the run gets going and a token that is also cancelled.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.All, FastConfig(), statusStore);
       using var cancellationTokenSource = new CancellationTokenSource();
       cancellationTokenSource.Cancel();
-      Assert.True(generator.TryRequestPause());
+      Assert.True(generator.TryRequestPause(), "TryRequestPause was refused.");
 
       // Act: Run generation; both the pause and the cancellation are pending at the first checkpoint.
       generator.Execute(cancellationTokenSource.Token);
@@ -579,7 +579,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: A run that already completed all of its steps.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.All, FastConfig(), statusStore);
       generator.Execute();
 
@@ -591,7 +591,7 @@ public sealed class LevelGeneratorTests
       var accepted = generator.TryRequestPause();
 
       // Assert: There is nothing left to pause, and the terminal state is not disturbed.
-      Assert.False(accepted);
+      Assert.False(accepted, "Pause request should be refused.");
       Assert.Equal(EnGenResult.Finished, statusStore.Current.Result);
       Assert.Equal(EnPhase.Completed, PublishedWorld(statusStore).Phase);
     }
@@ -601,7 +601,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: A run that already reported cancellation.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.All, FastConfig(), statusStore);
       using var cancellationTokenSource = new CancellationTokenSource();
       cancellationTokenSource.Cancel();
@@ -614,7 +614,7 @@ public sealed class LevelGeneratorTests
       var accepted = generator.TryRequestPause();
 
       // Assert: Cancelled is terminal, so there is nothing left to pause.
-      Assert.False(accepted);
+      Assert.False(accepted, "Pause request should be refused.");
       Assert.Equal(EnGenResult.Cancelled, statusStore.Current.Result);
     }
 
@@ -623,16 +623,16 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: A run that was paused through an explicit request.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.All, FastConfig(placeholderSteps: 3), statusStore);
-      Assert.True(generator.TryRequestPause());
+      Assert.True(generator.TryRequestPause(), "TryRequestPause was refused.");
       generator.Execute();
       Assert.Equal(EnGenResult.Paused, statusStore.Current.Result);
       Assert.Equal(EnPhase.Prepass, PublishedWorld(statusStore).Phase);
       Assert.Equal(0L, PublishedWorld(statusStore).Stats.Steps);
 
       // Act: Claim and execute the next run the way Resume does.
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       generator.Execute();
 
       // Assert: The consumed pause request does not leak into the next run, which finishes.
@@ -668,7 +668,7 @@ public sealed class LevelGeneratorTests
     private static (GenerationStatusStore Store, LevelGenerator Generator) ExecuteOnce(EnRunKind enRunKind, CnfLevelGeneration config)
     {
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(enRunKind, config, statusStore);
       generator.Execute();
       return (statusStore, generator);
@@ -726,7 +726,7 @@ public sealed class LevelGeneratorTests
       // Act/Assert: The first two runs pause normally mid-map.
       for (var step = 1; step <= 2; step++)
       {
-        Assert.True(statusStore.TryBeginRun());
+        Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
         generator.Execute();
         Assert.Equal(EnGenResult.Paused, statusStore.Current.Result);
         Assert.Equal(EnPhase.Map, PublishedWorld(statusStore).Phase);
@@ -734,7 +734,7 @@ public sealed class LevelGeneratorTests
       }
 
       // Act: The third run makes the last map step.
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       generator.Execute();
 
       // Assert: The debug stop fires right after the map completes, before finalization.
@@ -764,7 +764,7 @@ public sealed class LevelGeneratorTests
       Assert.Equal(EnGenResult.Paused, statusStore.Current.Result);
 
       // Act: Claim and execute the next run the way Resume does.
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       generator.Execute();
 
       // Assert: The stop fires only once, so the resumed run finishes the level.
@@ -786,7 +786,7 @@ public sealed class LevelGeneratorTests
       Assert.Equal(EnIssueCode.DebugWarning, Assert.Single(statusStore.Current.ValidationIssues).Code);
 
       // Act: Resume; graph validation does not run again.
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       generator.Execute();
 
       // Assert: The warning reported before the pause is still part of the finished status.
@@ -829,7 +829,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Claimed full run.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.All, FastConfig(), statusStore);
 
       // Act: Run generation to completion.
@@ -852,7 +852,7 @@ public sealed class LevelGeneratorTests
       // Act: Run one step at a time until the level is finished, recording each terminal progress.
       for (var run = 0; run < placeholderSteps + 1 && statusStore.Current.Result != EnGenResult.Finished; run++)
       {
-        Assert.True(statusStore.TryBeginRun());
+        Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
         generator.Execute();
         completions.Add(statusStore.Current.Completion);
       }
@@ -872,7 +872,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Full run configured to stop once the graph is done.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var config = TestConfigs.WithDebug(new CnfDebug { PlaceholderSleep = 0, EndAtPhase = EnPhase.Graph });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
 
@@ -890,14 +890,14 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Stepwise run paused after one map step.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.Step, FastConfig(), statusStore);
       generator.Execute();
       var pausedCompletion = statusStore.Current.Completion;
-      Assert.True(pausedCompletion > 0.0f);
+      Assert.True(pausedCompletion > 0.0f, $"Paused completion {pausedCompletion} should be above zero.");
 
       // Act: Resume with an already cancelled token.
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       using var cancellationTokenSource = new CancellationTokenSource();
       cancellationTokenSource.Cancel();
       generator.Execute(cancellationTokenSource.Token);
@@ -912,7 +912,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Claimed run whose graph validation fails.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var config = TestConfigs.WithDebug(new CnfDebug { PlaceholderSleep = 0, FailGraphValidation = true });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
 
@@ -929,7 +929,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: A run of ten 50 ms placeholder steps, observed from the test thread.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var config = TestConfigs.WithDebug(new CnfDebug { PlaceholderSleep = 500, PlaceholderSteps = 10 });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
       var observed = new List<float>();
@@ -984,7 +984,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Run with a known placeholder sleep.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.All, SleepyConfig(), statusStore);
 
       // Act: Run to completion.
@@ -1001,7 +1001,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Real prepass and graph only, as the seed sweep runs it.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var config = TestConfigs.WithDebug(new CnfDebug { EndAtPhase = EnPhase.Map });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
 
@@ -1010,7 +1010,7 @@ public sealed class LevelGeneratorTests
 
       // Assert: Paused with measured time.
       Assert.Equal(EnGenResult.Paused, statusStore.Current.Result);
-      Assert.True(statusStore.Current.Elapsed > TimeSpan.Zero);
+      Assert.True(statusStore.Current.Elapsed > TimeSpan.Zero, $"Elapsed {statusStore.Current.Elapsed} should be above zero.");
     }
 
     [Fact]
@@ -1018,20 +1018,20 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: First segment runs one step and pauses.
       var statusStore = new GenerationStatusStore();
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.Step, SleepyConfig(), statusStore);
       generator.Execute();
       var afterFirst = statusStore.Current.Elapsed;
 
       // Act: Resume the rest the way Resume does.
-      Assert.True(statusStore.TryBeginRun());
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       generator.SetRunKind(EnRunKind.All);
       generator.Execute();
 
       // Assert: Time grew over both segments and covers the whole sleep.
       Assert.Equal(EnGenResult.Finished, statusStore.Current.Result);
-      Assert.True(afterFirst > TimeSpan.Zero);
-      Assert.True(statusStore.Current.Elapsed > afterFirst);
+      Assert.True(afterFirst > TimeSpan.Zero, $"Elapsed after first run {afterFirst} should be above zero.");
+      Assert.True(statusStore.Current.Elapsed > afterFirst, $"Elapsed {statusStore.Current.Elapsed} should grow past {afterFirst}.");
       Assert.True(statusStore.Current.Elapsed >= TimeSpan.FromMilliseconds(TotalSleepMs),
         $"Elapsed {statusStore.Current.Elapsed.TotalMilliseconds} ms < {TotalSleepMs} ms.");
     }

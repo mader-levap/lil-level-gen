@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Tests.Helpers;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
@@ -35,7 +36,7 @@ public sealed class GraphBuilderProcOptsTests
     var (result, graph) = GraphTestSupport.Build(builder, graphConfig);
 
     // Assert: No secret node exists and no secret edge was appended.
-    Assert.True(result.Success);
+    IssueAssert.Success(result);
     Assert.Empty(graph.Nodes.Where(node => node.Secret));
     Assert.Empty(graph.Edges.Where(edge => edge.Secret));
   }
@@ -59,7 +60,7 @@ public sealed class GraphBuilderProcOptsTests
     var (result, graph) = GraphTestSupport.Build(builder, graphConfig);
 
     // Assert: The configured number of secret nodes exists.
-    Assert.True(result.Success);
+    IssueAssert.Success(result);
     Assert.Equal(3, graph.Nodes.Count(node => node.Secret));
   }
 
@@ -82,7 +83,7 @@ public sealed class GraphBuilderProcOptsTests
     var (result, graph) = GraphTestSupport.Build(builder, graphConfig);
 
     // Assert: Neither goal nor optional-goal POIs exist; start and exit still do.
-    Assert.True(result.Success);
+    IssueAssert.Success(result);
     Assert.Empty(GraphTestSupport.GetPois(graph, EnPoiType.Goal));
     Assert.Empty(GraphTestSupport.GetPois(graph, EnPoiType.OptionalGoal));
     Assert.Single(GraphTestSupport.GetPois(graph, EnPoiType.Start));
@@ -109,7 +110,7 @@ public sealed class GraphBuilderProcOptsTests
 
     // Assert: The requested mandatory goals exist (node capacity is ample) and no
     // optional goals were placed.
-    Assert.True(result.Success);
+    IssueAssert.Success(result);
     Assert.Equal(3, GraphTestSupport.GetPois(graph, EnPoiType.Goal).Count);
     Assert.Empty(GraphTestSupport.GetPois(graph, EnPoiType.OptionalGoal));
   }
@@ -140,7 +141,7 @@ public sealed class GraphBuilderProcOptsTests
     var (result, graph) = GraphTestSupport.Build(builder, graphConfig);
 
     // Assert: Every node - including the secret one - carries the single step value.
-    Assert.True(result.Success);
+    IssueAssert.Success(result);
     Assert.All(graph.Nodes, node => Assert.Equal(7, node.RelSize));
   }
 
@@ -185,7 +186,7 @@ public sealed class GraphBuilderProcOptsTests
     var (result, graph) = GraphTestSupport.Build(builder, graphConfig);
 
     // Assert: Every node was grouped and all groups are identical.
-    Assert.True(result.Success);
+    IssueAssert.Success(result);
     Assert.All(graph.Nodes, node => Assert.NotNull(node.Style.Group));
     Assert.Single(graph.Nodes.Select(node => node.Style.Group).Distinct());
   }

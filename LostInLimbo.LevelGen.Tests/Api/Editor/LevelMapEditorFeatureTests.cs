@@ -252,13 +252,13 @@ public sealed class LevelMapEditorFeatureTests
       var space = editor.Map.Spaces[0];
       Assert.Equal(LilCell.Empty, space.GetCell(new LilPoint(8, 0, 0)));
       Assert.Equal(LilCell.Empty, space.GetCell(new LilPoint(8, 0, 1)));
-      Assert.True(space.GetFace(new LilFaceRef(new LilPoint(8, 0, 1), EnDimension.Z)).IsEmpty);
+      Assert.True(space.GetFace(new LilFaceRef(new LilPoint(8, 0, 1), EnDimension.Z)).IsEmpty, "Inner face should be empty after the removal.");
       Assert.Equal(Box(0, 0, -1, 8, 3, 1), boundsWithStairs);
       Assert.Equal(Box(0, 0, -1, 5, 3, 1), space.Bounds);
       Assert.Empty(editor.Map.Passages[passage - 1].FeatureIds);
       Assert.Equal(EnPassageState.Planned, editor.Map.Passages[passage - 1].State);
       Assert.Empty(editor.Map.Pieces);
-      Assert.True(editor.Map.Features[0].Removed);
+      Assert.True(editor.Map.Features[0].Removed, "Feature should be removed.");
       AssertNoDanglingReferences(editor, TestMaps.TwoSpaceHouse.WorldSeed);
     }
 

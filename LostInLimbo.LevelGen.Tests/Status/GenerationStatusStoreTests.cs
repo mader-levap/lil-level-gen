@@ -91,7 +91,7 @@ public sealed class GenerationStatusStoreTests
       var claimed = store.TryBeginRun();
 
       // Assert: Claim succeeded and store now reports running.
-      Assert.True(claimed);
+      Assert.True(claimed, "Claim was refused.");
       Assert.Equal(EnGenResult.Running, store.Current.Result);
     }
 
@@ -100,13 +100,13 @@ public sealed class GenerationStatusStoreTests
     {
       // Arrange: Store already claims a run.
       var store = new GenerationStatusStore();
-      Assert.True(store.TryBeginRun());
+      Assert.True(store.TryBeginRun(), "TryBeginRun was refused.");
 
       // Act: Attempting a second claim.
       var claimed = store.TryBeginRun();
 
       // Assert: Second claim is refused.
-      Assert.False(claimed);
+      Assert.False(claimed, "Claim should be refused.");
       Assert.Equal(EnGenResult.Running, store.Current.Result);
     }
 
@@ -115,14 +115,14 @@ public sealed class GenerationStatusStoreTests
     {
       // Arrange: Store finished a run successfully.
       var store = new GenerationStatusStore();
-      Assert.True(store.TryBeginRun());
+      Assert.True(store.TryBeginRun(), "TryBeginRun was refused.");
       store.Publish(new GenerationStatus { Result = EnGenResult.Finished });
 
       // Act: Claim a new run.
       var claimed = store.TryBeginRun();
 
       // Assert: New claim succeeds.
-      Assert.True(claimed);
+      Assert.True(claimed, "Claim was refused.");
       Assert.Equal(EnGenResult.Running, store.Current.Result);
     }
 
@@ -131,14 +131,14 @@ public sealed class GenerationStatusStoreTests
     {
       // Arrange: Store finished a failed run.
       var store = new GenerationStatusStore();
-      Assert.True(store.TryBeginRun());
+      Assert.True(store.TryBeginRun(), "TryBeginRun was refused.");
       store.Publish(new GenerationStatus { Result = EnGenResult.Error, Error = new InvalidOperationException() });
 
       // Act: Claim a new run.
       var claimed = store.TryBeginRun();
 
       // Assert: New claim succeeds and clears the previous error.
-      Assert.True(claimed);
+      Assert.True(claimed, "Claim was refused.");
       Assert.Equal(EnGenResult.Running, store.Current.Result);
       Assert.Null(store.Current.Error);
     }
@@ -151,7 +151,7 @@ public sealed class GenerationStatusStoreTests
       store.Publish(new GenerationStatus { Result = EnGenResult.Finished }, new LilWorld());
 
       // Act: Claim the next run.
-      Assert.True(store.TryBeginRun());
+      Assert.True(store.TryBeginRun(), "TryBeginRun was refused.");
 
       // Assert: The claim replaces the whole pair, so the new run's Running status never keeps
       // the previous run's world attached.
@@ -171,7 +171,7 @@ public sealed class GenerationStatusStoreTests
       var claimed = store.TryBeginResume();
 
       // Assert: Claim succeeded and store now reports running.
-      Assert.True(claimed);
+      Assert.True(claimed, "Claim was refused.");
       Assert.Equal(EnGenResult.Running, store.Current.Result);
     }
 
@@ -183,7 +183,7 @@ public sealed class GenerationStatusStoreTests
       store.Publish(new GenerationStatus { Result = EnGenResult.Paused, Completion = 0.5f });
 
       // Act: Claim the resume.
-      Assert.True(store.TryBeginResume());
+      Assert.True(store.TryBeginResume(), "TryBeginResume was refused.");
 
       // Assert: The resumed run continues from the paused progress instead of dropping to 0.
       Assert.Equal(EnGenResult.Running, store.Current.Result);
@@ -198,7 +198,7 @@ public sealed class GenerationStatusStoreTests
       const long seed = 1234L;
 
       // Act: Claim a fresh run with the seed.
-      Assert.True(store.TryBeginRun(seed));
+      Assert.True(store.TryBeginRun(seed), "TryBeginRun was refused.");
 
       // Assert: The Running status already reports the seed of the claimed run.
       Assert.Equal(EnGenResult.Running, store.Current.Result);
@@ -213,7 +213,7 @@ public sealed class GenerationStatusStoreTests
       store.Publish(new GenerationStatus { Result = EnGenResult.Finished, Seed = 1L });
 
       // Act: Claim a fresh run with a different seed.
-      Assert.True(store.TryBeginRun(2L));
+      Assert.True(store.TryBeginRun(2L), "TryBeginRun was refused.");
 
       // Assert: The new run reports its own seed, not the previous one.
       Assert.Equal(2L, store.Current.Seed);
@@ -227,7 +227,7 @@ public sealed class GenerationStatusStoreTests
       store.Publish(new GenerationStatus { Result = EnGenResult.Paused, Seed = -42L });
 
       // Act: Claim the resume.
-      Assert.True(store.TryBeginResume());
+      Assert.True(store.TryBeginResume(), "TryBeginResume was refused.");
 
       // Assert: The resumed run continues with the paused run's seed.
       Assert.Equal(EnGenResult.Running, store.Current.Result);
@@ -242,7 +242,7 @@ public sealed class GenerationStatusStoreTests
       store.Publish(new GenerationStatus { Result = EnGenResult.Cancelled, Completion = 0.5f });
 
       // Act: Claim a fresh run.
-      Assert.True(store.TryBeginRun());
+      Assert.True(store.TryBeginRun(), "TryBeginRun was refused.");
 
       // Assert: A fresh run starts from zero progress.
       Assert.Equal(EnGenResult.Running, store.Current.Result);
@@ -269,7 +269,7 @@ public sealed class GenerationStatusStoreTests
       var claimed = store.TryBeginResume();
 
       // Assert: Claim is refused and the status is left untouched.
-      Assert.False(claimed);
+      Assert.False(claimed, "Claim should be refused.");
       Assert.Equal(result, store.Current.Result);
     }
 
@@ -281,7 +281,7 @@ public sealed class GenerationStatusStoreTests
       store.Publish(new GenerationStatus { Result = EnGenResult.Paused }, new LilWorld());
 
       // Act: Claim the resume.
-      Assert.True(store.TryBeginResume());
+      Assert.True(store.TryBeginResume(), "TryBeginResume was refused.");
 
       // Assert: The claim replaces the whole pair, so the new run's Running status never keeps
       // the paused run's world attached.
@@ -298,16 +298,16 @@ public sealed class GenerationStatusStoreTests
       var initialClaimId = store.ClaimId;
 
       // Act: One refused claim (already running) and two successful claims with a publish between them.
-      Assert.True(store.TryBeginRun());
+      Assert.True(store.TryBeginRun(), "TryBeginRun was refused.");
       var firstClaimId = store.ClaimId;
-      Assert.False(store.TryBeginRun()); // Refused: must not bump the id.
+      Assert.False(store.TryBeginRun(), "TryBeginRun should be refused."); // Refused: must not bump the id.
       store.Publish(new GenerationStatus { Result = EnGenResult.Paused });
-      Assert.True(store.TryBeginRun());
+      Assert.True(store.TryBeginRun(), "TryBeginRun was refused.");
       var secondClaimId = store.ClaimId;
 
       // Assert: Id grows strictly per successful claim; refused claims leave it alone.
-      Assert.True(firstClaimId > initialClaimId);
-      Assert.True(secondClaimId > firstClaimId);
+      Assert.True(firstClaimId > initialClaimId, $"Claim id {firstClaimId} should grow past {initialClaimId}.");
+      Assert.True(secondClaimId > firstClaimId, $"Claim id {secondClaimId} should grow past {firstClaimId}.");
       Assert.Equal(secondClaimId, store.ClaimId);
     }
 
@@ -316,19 +316,19 @@ public sealed class GenerationStatusStoreTests
     {
       // Arrange: A store that ran and finished, so it is not paused.
       var store = new GenerationStatusStore();
-      Assert.True(store.TryBeginRun());
+      Assert.True(store.TryBeginRun(), "TryBeginRun was refused.");
       store.Publish(new GenerationStatus { Result = EnGenResult.Finished });
       var beforeRefused = store.ClaimId;
 
       // Act: A refused resume, then a successful one from Paused.
-      Assert.False(store.TryBeginResume());
+      Assert.False(store.TryBeginResume(), "TryBeginResume should be refused.");
       var afterRefused = store.ClaimId;
       store.Publish(new GenerationStatus { Result = EnGenResult.Paused });
-      Assert.True(store.TryBeginResume());
+      Assert.True(store.TryBeginResume(), "TryBeginResume was refused.");
 
       // Assert: Only the successful resume bumped the id.
       Assert.Equal(beforeRefused, afterRefused);
-      Assert.True(store.ClaimId > afterRefused);
+      Assert.True(store.ClaimId > afterRefused, $"Claim id {store.ClaimId} should grow past {afterRefused}.");
     }
   }
 
@@ -359,7 +359,7 @@ public sealed class GenerationStatusStoreTests
       var published = store.TryPublishIdle(expectedClaimId);
 
       // Assert: The reset succeeded and the pristine snapshot replaced the old one.
-      Assert.True(published);
+      Assert.True(published, "Publish was refused.");
       Assert.Same(GenerationStatus.Default, store.Current);
       Assert.Equal(EnGenResult.None, store.Current.Result);
       Assert.Null(store.Current.Error);
@@ -370,14 +370,14 @@ public sealed class GenerationStatusStoreTests
     {
       // Arrange: Store already claims a run.
       var store = new GenerationStatusStore();
-      Assert.True(store.TryBeginRun());
+      Assert.True(store.TryBeginRun(), "TryBeginRun was refused.");
       var expectedClaimId = store.ClaimId;
 
       // Act: Attempting to reset to idle under the running claim.
       var published = store.TryPublishIdle(expectedClaimId);
 
       // Assert: The reset is refused and the running status is left untouched.
-      Assert.False(published);
+      Assert.False(published, "Publish should be refused.");
       Assert.Equal(EnGenResult.Running, store.Current.Result);
     }
 
@@ -386,7 +386,7 @@ public sealed class GenerationStatusStoreTests
     {
       // Arrange: A claimed run reached a terminal state and the id was captured for clearing.
       var store = new GenerationStatusStore();
-      Assert.True(store.TryBeginRun());
+      Assert.True(store.TryBeginRun(), "TryBeginRun was refused.");
       store.Publish(new GenerationStatus { Result = EnGenResult.Finished });
       var expectedClaimId = store.ClaimId;
 
@@ -394,7 +394,7 @@ public sealed class GenerationStatusStoreTests
       var published = store.TryPublishIdle(expectedClaimId);
 
       // Assert: The reset succeeds because the observed run still holds the claim.
-      Assert.True(published);
+      Assert.True(published, "Publish was refused.");
       Assert.Equal(EnGenResult.None, store.Current.Result);
     }
 
@@ -403,11 +403,11 @@ public sealed class GenerationStatusStoreTests
     {
       // Arrange: A claimed run with a seed reached a terminal state.
       var store = new GenerationStatusStore();
-      Assert.True(store.TryBeginRun(1234L));
+      Assert.True(store.TryBeginRun(1234L), "TryBeginRun was refused.");
       store.Publish(new GenerationStatus { Result = EnGenResult.Finished, Seed = 1234L });
 
       // Act: Reset to idle.
-      Assert.True(store.TryPublishIdle(store.ClaimId));
+      Assert.True(store.TryPublishIdle(store.ClaimId), "TryPublishIdle was refused.");
 
       // Assert: The never-ran state carries no seed.
       Assert.Equal(0L, store.Current.Seed);
@@ -418,17 +418,17 @@ public sealed class GenerationStatusStoreTests
     {
       // Arrange: The caller observed run 1, but run 2 claimed afterwards and finished on its own.
       var store = new GenerationStatusStore();
-      Assert.True(store.TryBeginRun());
+      Assert.True(store.TryBeginRun(), "TryBeginRun was refused.");
       var staleClaimId = store.ClaimId;
       store.Publish(new GenerationStatus { Result = EnGenResult.Paused });
-      Assert.True(store.TryBeginRun());
+      Assert.True(store.TryBeginRun(), "TryBeginRun was refused.");
       store.Publish(new GenerationStatus { Result = EnGenResult.Finished });
 
       // Act: Attempting to clear with the id captured before run 2 claimed.
       var published = store.TryPublishIdle(staleClaimId);
 
       // Assert: The reset is refused; run 2's state is never wiped by a stale clear.
-      Assert.False(published);
+      Assert.False(published, "Publish should be refused.");
       Assert.Equal(EnGenResult.Finished, store.Current.Result);
       Assert.NotEqual(staleClaimId, store.ClaimId);
     }
@@ -442,7 +442,7 @@ public sealed class GenerationStatusStoreTests
       var expectedClaimId = store.ClaimId;
 
       // Act: Reset to idle.
-      Assert.True(store.TryPublishIdle(expectedClaimId));
+      Assert.True(store.TryPublishIdle(expectedClaimId), "TryPublishIdle was refused.");
 
       // Assert: The pristine snapshot carries neither status nor world of the cleared run.
       Assert.Same(GenerationStatus.Default, store.Current);
@@ -454,12 +454,12 @@ public sealed class GenerationStatusStoreTests
     {
       // Arrange: A finished run.
       var store = new GenerationStatusStore();
-      Assert.True(store.TryBeginRun());
+      Assert.True(store.TryBeginRun(), "TryBeginRun was refused.");
       store.Publish(new GenerationStatus { Result = EnGenResult.Finished });
       var claimId = store.ClaimId;
 
       // Act: Reset to idle.
-      Assert.True(store.TryPublishIdle(claimId));
+      Assert.True(store.TryPublishIdle(claimId), "TryPublishIdle was refused.");
 
       // Assert: A reset is not a claim; the id stays.
       Assert.Equal(claimId, store.ClaimId);
@@ -528,7 +528,7 @@ public sealed class GenerationStatusStoreTests
         // Arrange: Run 1 finished and its claim id was captured for clearing; a concurrent
         // claim for run 2 (which then finishes on its own) races the reset.
         var store = new GenerationStatusStore();
-        Assert.True(store.TryBeginRun());
+        Assert.True(store.TryBeginRun(), "TryBeginRun was refused.");
         store.Publish(new GenerationStatus { Result = EnGenResult.Finished });
         var staleClaimId = store.ClaimId;
         using var barrier = new Barrier(2);
@@ -554,14 +554,14 @@ public sealed class GenerationStatusStoreTests
         {
           // Assert: The reset won, so the claim must have followed from idle and run 2's
           // terminal state is the last thing published - never wiped by the stale reset.
-          Assert.True(claimed);
+          Assert.True(claimed, "Claim was refused.");
           Assert.Equal(EnGenResult.Finished, store.Current.Result);
         }
         else
         {
           // Assert: A refusal must be explained by the concurrent claim winning first;
           // run 2's state is left untouched.
-          Assert.True(claimed);
+          Assert.True(claimed, "Claim was refused.");
           Assert.Equal(EnGenResult.Finished, store.Current.Result);
           Assert.NotEqual(staleClaimId, store.ClaimId);
         }

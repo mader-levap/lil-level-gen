@@ -14,7 +14,7 @@ public sealed class LilInsetTests
   public void Default_IsValid()
   {
     // Assert: No inset is the whole rect.
-    Assert.True(default(LilInset).IsValidFor(DoorRect));
+    Assert.True(default(LilInset).IsValidFor(DoorRect), "Default inset should be valid.");
   }
 
   [Fact]
@@ -24,7 +24,7 @@ public sealed class LilInsetTests
     var inset = new LilInset(0.1f, 0f, 0.1f, 0f);
 
     // Assert: Accepted.
-    Assert.True(inset.IsValidFor(DoorRect));
+    Assert.True(inset.IsValidFor(DoorRect), "Jamb inset leaving a 0.8 m door should be valid.");
   }
 
   [Theory]
@@ -37,7 +37,7 @@ public sealed class LilInsetTests
   public void NegativeOrNonFiniteMargin_IsInvalid(float minU, float minV, float maxU, float maxV)
   {
     // Act/Assert: Each margin is checked.
-    Assert.False(new LilInset(minU, minV, maxU, maxV).IsValidFor(DoorRect));
+    Assert.False(new LilInset(minU, minV, maxU, maxV).IsValidFor(DoorRect), $"Inset ({minU}, {minV}, {maxU}, {maxV}) should be invalid.");
   }
 
   [Theory]
@@ -47,6 +47,6 @@ public sealed class LilInsetTests
   public void MarginsLeavingNoClearArea_AreInvalid(float minU, float minV, float maxU, float maxV)
   {
     // Act/Assert: Exactly zero or negative clear width/height is rejected.
-    Assert.False(new LilInset(minU, minV, maxU, maxV).IsValidFor(DoorRect));
+    Assert.False(new LilInset(minU, minV, maxU, maxV).IsValidFor(DoorRect), $"Inset ({minU}, {minV}, {maxU}, {maxV}) leaves no clear area, so it should be invalid.");
   }
 }

@@ -58,8 +58,8 @@ public sealed class LevelMapEditorPassageEntityTests
       Assert.Equal(1, passage.Id);
       Assert.Equal((Hall, Cellar), (passage.AreaA, passage.AreaB));
       Assert.Equal((EnPassageKind.Door, EnPassageDirection.OneWay), (passage.Kind, passage.Direction));
-      Assert.True(passage.Secret);
-      Assert.True(passage.Required);
+      Assert.True(passage.Secret, "Secret flag was not copied.");
+      Assert.True(passage.Required, "Required flag was not copied.");
       Assert.Equal(region, passage.Region);
       Assert.Equal(edge, passage.GraphEdgeId);
       Assert.Equal(EnPassageState.Planned, passage.State);
@@ -346,7 +346,7 @@ public sealed class LevelMapEditorPassageEntityTests
 
       // Assert: Openings are unlinked; the tombstone keeps its history.
       Assert.All(editor.Map.Openings, opening => Assert.Equal(0, opening.PassageId));
-      Assert.True(editor.Map.Passages[0].Removed);
+      Assert.True(editor.Map.Passages[0].Removed, "Passage should be removed.");
       Assert.Equal([1, 2], editor.Map.Passages[0].OpeningIds);
       AssertNoDanglingReferences(editor, TestMaps.TwoSpaceHouse.WorldSeed);
     }
@@ -367,7 +367,7 @@ public sealed class LevelMapEditorPassageEntityTests
       editor.RemoveEntity(entity);
 
       // Assert: Tombstone; only its piece is gone; the POI can be realized again, here and through a fresh editor.
-      Assert.True(editor.Map.Entities[0].Removed);
+      Assert.True(editor.Map.Entities[0].Removed, "Entity should be removed.");
       Assert.Equal(["other.mesh"], PieceAssets(editor));
       var fresh = new LevelMapEditor(editor.Map, TestMaps.TwoSpaceHouse.WorldSeed);
       Assert.Equal(3, fresh.AddEntity(spec));

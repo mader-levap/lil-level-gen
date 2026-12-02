@@ -54,7 +54,7 @@ public sealed class LevelGraphValidationTests
     var result = LevelGraphValidation.Validate(world, CnfValidGraphOpt.Default);
 
     // Assert: Enabled is ignored by the public entry point, so the empty graph is still reported.
-    Assert.False(result.Success);
+    IssueAssert.Failure(result);
     IssueAssert.SingleError(result, EnIssueCode.GraphEmpty, "Graph has no nodes.");
   }
 
@@ -68,7 +68,7 @@ public sealed class LevelGraphValidationTests
     var result = LevelGraphValidation.Validate(world, CnfValidGraphOpt.DefEnabled);
 
     // Assert: Failure reported through the public result shape.
-    Assert.False(result.Success);
+    IssueAssert.Failure(result);
     IssueAssert.SingleError(result, EnIssueCode.GraphEmpty, "Graph has no nodes.");
   }
 
@@ -92,7 +92,7 @@ public sealed class LevelGraphValidationTests
     var result = LevelGraphValidation.Validate(world, CnfValidGraphOpt.DefEnabled);
 
     // Assert: The leftover node is reported.
-    Assert.False(result.Success);
+    IssueAssert.Failure(result);
     IssueAssert.SingleError(result, EnIssueCode.NodesUnreachable, "1 node(s) unreachable from start POI.");
   }
 
@@ -109,7 +109,7 @@ public sealed class LevelGraphValidationTests
 
     // Assert: The generated graph is beatable.
     Assert.NotEmpty(graph.Nodes);
-    Assert.True(result.Success);
+    IssueAssert.Success(result);
     IssueAssert.Clean(result);
   }
 }

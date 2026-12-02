@@ -73,7 +73,7 @@ public sealed class LevelMapQueriesTests
       Assert.Equal(new LilPortalEndRef(1, EnPortalEnd.From), index[new LilFaceSideRef(1, face, EnFaceSide.A)]);
     foreach (var face in exit.Rect.Faces())
       Assert.Equal(new LilPortalEndRef(1, EnPortalEnd.To), index[new LilFaceSideRef(2, face, EnFaceSide.B)]);
-    Assert.False(index.ContainsKey(new LilFaceSideRef(1, entry.Rect.GetFace(0, 0), EnFaceSide.B)));
+    Assert.False(index.ContainsKey(new LilFaceSideRef(1, entry.Rect.GetFace(0, 0), EnFaceSide.B)), "Side B of an entry face should not be indexed.");
   }
 
   [Fact]

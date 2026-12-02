@@ -137,7 +137,7 @@ public sealed class TestMapsTests
     Assert.Contains(map.Passages, item => item.Removed);
     Assert.Contains(map.Portals, item => item.Removed);
     Assert.Contains(map.Entities, item => item.Removed);
-    Assert.True(map.Spaces[0].Geometry.Count > 4);
+    Assert.True(map.Spaces[0].Geometry.Count > 4, $"Expected more than 4 geometry chunks, got {map.Spaces[0].Geometry.Count}.");
     Assert.Equal(2, map.Spaces.Live().Count());
   }
 

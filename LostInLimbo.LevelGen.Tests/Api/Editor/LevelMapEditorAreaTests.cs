@@ -400,11 +400,11 @@ public sealed class LevelMapEditorAreaTests
       var areas = editor.Map.Areas;
       foreach (var removed in new[] { TestMaps.HouseTree.Wing, TestMaps.HouseTree.Bedroom, TestMaps.HouseTree.Attic })
       {
-        Assert.True(areas[removed - 1].Removed);
+        Assert.True(areas[removed - 1].Removed, $"Area {removed} should be removed.");
         Assert.Null(areas[removed - 1].Bounds);
       }
-      Assert.False(areas[TestMaps.HouseTree.House - 1].Removed);
-      Assert.False(areas[TestMaps.HouseTree.Kitchen - 1].Removed);
+      Assert.False(areas[TestMaps.HouseTree.House - 1].Removed, "House area should stay live.");
+      Assert.False(areas[TestMaps.HouseTree.Kitchen - 1].Removed, "Kitchen area should stay live.");
       Assert.Equal(0, editor.Map.Spaces[0].GetOwner(new LilPoint(3, 3, 0)));
       Assert.Equal(0, editor.Map.Spaces[1].GetOwner(new LilPoint(1, 1, 0)));
       Assert.Equal(Box(0, 0, 0, 1, 3, 0), areas[TestMaps.HouseTree.House - 1].Bounds);
@@ -447,7 +447,7 @@ public sealed class LevelMapEditorAreaTests
       editor.RemoveArea(TestMaps.HouseTree.House);
 
       // Assert: Removed.
-      Assert.True(editor.Map.Areas[TestMaps.HouseTree.Attic - 1].Removed);
+      Assert.True(editor.Map.Areas[TestMaps.HouseTree.Attic - 1].Removed, "Attic area should be removed.");
       AssertBoundsTightAndNoDanglingReferences(editor, TestMaps.HouseTree.WorldSeed);
     }
 
@@ -462,8 +462,8 @@ public sealed class LevelMapEditorAreaTests
       editor.RemoveArea(TestMaps.HouseTree.Kitchen);
 
       // Assert: Removed; the entity stays, its anchor now unowned (a validator error, not an editor one).
-      Assert.True(editor.Map.Areas[TestMaps.HouseTree.Kitchen - 1].Removed);
-      Assert.False(editor.Map.Entities[0].Removed);
+      Assert.True(editor.Map.Areas[TestMaps.HouseTree.Kitchen - 1].Removed, "Kitchen area should be removed.");
+      Assert.False(editor.Map.Entities[0].Removed, "Entity in the removed area should stay live.");
       Assert.Equal(0, editor.Map.Spaces[0].GetOwner(new LilPoint(1, 1, 0)));
     }
 

@@ -51,8 +51,8 @@ public sealed class RunAnalyzerTests
       RunAnalyzer.Analyze(record, CnfLevelGeneration.Default, World(BaseNodes(), BaseEdges()));
 
       // Assert: Exit needs the key, the key matters, it lies next to its door but not at start.
-      Assert.False(record.ExitOpen);
-      Assert.False(record.ExitOpenNoSecret);
+      Assert.False(record.ExitOpen, "Exit should not be open.");
+      Assert.False(record.ExitOpenNoSecret, "Exit should not be open without secrets.");
       Assert.Equal(0, record.UselessObstacles);
       Assert.Equal(1, record.KeyNextToDoor);
       Assert.Equal(0, record.KeyAtStartDoor);
@@ -214,8 +214,8 @@ public sealed class RunAnalyzerTests
 
       // Assert: The lock guards nothing; exit is open with and without secrets.
       Assert.Equal(1, record.UselessObstacles);
-      Assert.True(record.ExitOpen);
-      Assert.True(record.ExitOpenNoSecret);
+      Assert.True(record.ExitOpen, "Exit should be open.");
+      Assert.True(record.ExitOpenNoSecret, "Exit should be open without secrets.");
       Assert.Equal(1, record.ExtraEdges);
     }
 
@@ -231,8 +231,8 @@ public sealed class RunAnalyzerTests
       RunAnalyzer.Analyze(record, CnfLevelGeneration.Default, World(BaseNodes(), edges));
 
       // Assert: Exit open via the secret only; secret passages are not extra edges.
-      Assert.True(record.ExitOpen);
-      Assert.False(record.ExitOpenNoSecret);
+      Assert.True(record.ExitOpen, "Exit should be open.");
+      Assert.False(record.ExitOpenNoSecret, "Exit should need a secret passage.");
       Assert.Equal(0, record.ExtraEdges);
       Assert.Equal(1, record.SecretEdges);
     }

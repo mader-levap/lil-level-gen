@@ -113,7 +113,7 @@ public sealed class LilChunkGridTests
     Assert.Equal(8, parts.Count);
     Assert.Equal(parts.Select(p => p.Key).OrderBy(k => k, ChunkAddressing.KeyComparer), parts.Select(p => p.Key));
     Assert.Equal(box.Volume, parts.Sum(p => p.Part.Volume));
-    Assert.All(parts, p => Assert.True(box.Contains(p.Part)));
+    Assert.All(parts, p => Assert.True(box.Contains(p.Part), $"Part {p.Part} lies outside {box}."));
     Assert.All(parts, p => Assert.Equal(p.Key, ChunkAddressing.ChunkKeyOf(p.Part.Min)));
   }
 
@@ -136,9 +136,9 @@ public sealed class LilChunkGridTests
     Assert.Same(first, second);
     Assert.Equal(1, grid.Count);
     Assert.Equal(ChunkAddressing.OriginOf(key), first.Origin);
-    Assert.True(grid.TryGet(key, out var found));
+    Assert.True(grid.TryGet(key, out var found), $"Chunk {key} was not found.");
     Assert.Same(first, found);
-    Assert.False(grid.TryGet(new LilPoint(0, 0, 0), out _));
+    Assert.False(grid.TryGet(new LilPoint(0, 0, 0), out _), "Chunk at the origin should not exist.");
   }
 
   [Fact]
@@ -194,7 +194,7 @@ public sealed class LilChunkGridTests
     Assert.Equal(grid.SortedKeys, entries.Select(entry => entry.Key));
     foreach (var (key, chunk) in entries)
     {
-      Assert.True(grid.TryGet(key, out var stored));
+      Assert.True(grid.TryGet(key, out var stored), $"Chunk {key} was not found.");
       Assert.Same(stored, chunk);
     }
   }

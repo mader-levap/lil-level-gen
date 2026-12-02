@@ -21,7 +21,7 @@ public sealed class LilFaceRectExtensionsTests
     // Assert: Count, every face inside, and the cells sorted by (Z, Y, X).
     Assert.Equal(6, faces.Count);
     Assert.Equal(rect.Count, faces.Count);
-    Assert.All(faces, face => Assert.True(rect.Contains(face)));
+    Assert.All(faces, face => Assert.True(rect.Contains(face), $"Face {face} lies outside {rect}."));
     var sorted = faces.OrderBy(f => f.Cell.Z).ThenBy(f => f.Cell.Y).ThenBy(f => f.Cell.X).ToList();
     Assert.Equal(sorted, faces);
     Assert.Equal(faces.Count, faces.Distinct().Count());

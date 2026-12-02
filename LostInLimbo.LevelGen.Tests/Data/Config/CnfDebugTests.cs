@@ -55,9 +55,9 @@ public sealed class CnfDebugTests
     var debug = new CnfDebug();
 
     // Assert: Neither deliberate failure hook is active unless a test turns it on.
-    Assert.False(debug.FailAtStart);
-    Assert.False(debug.FailGraphBuild);
-    Assert.False(debug.FailGraphValidation);
+    Assert.False(debug.FailAtStart, "FailAtStart should be off by default.");
+    Assert.False(debug.FailGraphBuild, "FailGraphBuild should be off by default.");
+    Assert.False(debug.FailGraphValidation, "FailGraphValidation should be off by default.");
     Assert.Null(debug.EndAtPhase);
   }
 

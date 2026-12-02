@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Tests.Helpers;
 using LostInLimbo.LevelGen.Api.Graph;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Status;
@@ -119,7 +120,7 @@ public sealed class GraphBuilderLinearTests
       // Assert: No relationship is possible, yet both POIs and the mandatory goal live on
       // the single ordinary node; the processor pass appends one secret node hanging
       // off it, which hosts the optional goal (allowed in secret nodes).
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       var ordinary = Assert.Single(graph.Nodes.Where(node => !node.Secret));
       var secret = Assert.Single(graph.Nodes.Where(node => node.Secret));
       Assert.Single(ordinary.Pois.Where(poi => poi.Type == EnPoiType.Start));
@@ -130,7 +131,7 @@ public sealed class GraphBuilderLinearTests
 
       // Assert: The only relationship is the secret passage into the secret node.
       var edge = Assert.Single(graph.Edges);
-      Assert.True(edge.Secret);
+      Assert.True(edge.Secret, "The only passage should be secret.");
       Assert.Equal(ordinary.Id, edge.From);
       Assert.Equal(secret.Id, edge.To);
     }
@@ -149,7 +150,7 @@ public sealed class GraphBuilderLinearTests
 
       // Assert: The skeleton passage and its parallel extra passage both exist, between
       // the same two nodes but with distinct identifiers.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       Assert.Equal(2, graph.Edges.Count);
       Assert.Equal(graph.Edges[0].From, graph.Edges[1].From);
       Assert.Equal(graph.Edges[0].To, graph.Edges[1].To);
@@ -205,7 +206,7 @@ public sealed class GraphBuilderLinearTests
       // Assert: Every node pair carries its full complement of passages - two for the
       // adjacent pairs (skeleton plus extra), one for the skipping pair - five pair
       // passages in total - and the degree caps still hold.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       Assert.Equal(5, graph.Edges.Count);
       GraphAssertions.AssertPairPassageCounts(graph);
       GraphAssertions.AssertExtraDegreeCaps(graph);
@@ -257,7 +258,7 @@ public sealed class GraphBuilderLinearTests
       });
 
       // Assert: No solution POI exists and every passage stays open.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       Assert.Empty(GraphTestSupport.GetPois(graph, EnPoiType.Solution));
       GraphTestAssert.AssertOpenPassages(graph);
     }
@@ -313,7 +314,7 @@ public sealed class GraphBuilderLinearTests
 
       // Assert: Build succeeds, the node holds both POIs and the mandatory goal, and no
       // solution or condition appears.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       var node = Assert.Single(graph.Nodes);
       Assert.Single(node.Pois.Where(poi => poi.Type == EnPoiType.Start));
       Assert.Single(node.Pois.Where(poi => poi.Type == EnPoiType.Exit));
@@ -339,7 +340,7 @@ public sealed class GraphBuilderLinearTests
 
       // Assert: The pass ends silently once everything is saturated: nine solutions and
       // exactly MaxConditionPerRel conditions on every relationship, never more.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       Assert.Equal((size - 1) * MaxConditionPerRel, GraphTestSupport.GetPois(graph, EnPoiType.Solution).Count);
       foreach (var edge in graph.Edges)
       {
@@ -426,7 +427,7 @@ public sealed class GraphBuilderLinearTests
       });
 
       // Assert: Complexity is not wasted; the last resort is used.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       Assert.Single(GraphTestSupport.GetPois(graph, EnPoiType.Solution));
       GraphTestAssert.AssertBeatable(graph);
     }
@@ -521,7 +522,7 @@ public sealed class GraphBuilderLinearTests
         Complexity = size / 2,
         ProcOpts = GraphTestSupport.NoSecrets,
       }, seed, builderConfig);
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       return graph;
     }
 
@@ -667,10 +668,10 @@ public sealed class GraphBuilderLinearTests
 
       // Assert: One secret node exists, reached only over its own secret chokepoint
       // whose source is an ordinary chain node.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       var secret = Assert.Single(graph.Nodes.Where(node => node.Secret));
       var edge = Assert.Single(graph.Edges.Where(edge => edge.Secret));
-      Assert.True(edge.Chokepoint);
+      Assert.True(edge.Chokepoint, $"Secret passage {edge.Id} should be a chokepoint.");
       Assert.Equal(EnPassageDirection.Bidirectional, edge.Direction);
       Assert.Empty(edge.Conditions);
       Assert.Equal(secret.Id, edge.To);
@@ -694,7 +695,7 @@ public sealed class GraphBuilderLinearTests
 
       // Assert: Chain nodes are numbered in chain order, which is their position in the node
       // list; the appended secret continues the sequence.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       for (var index = 0; index < graph.Nodes.Count; index++)
         Assert.Equal(index, graph.Nodes[index].BuildOrder);
     }
@@ -765,7 +766,7 @@ public sealed class GraphBuilderLinearTests
       });
 
       // Assert: The packed edge-id sub-channel stays collision-free at the size cap.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       Assert.Equal(graph.Edges.Count, graph.Edges.Select(edge => edge.Id).Distinct().Count());
     }
 
@@ -890,7 +891,7 @@ public sealed class GraphBuilderLinearTests
     public static void AssertExactChainBuild(LilResult result, LilGraph graph, int size)
     {
       // Assert: The build succeeded and the skeleton is exactly the chain over all nodes.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       Assert.Equal(Math.Max(0, size - 1), graph.Edges.Count);
       AssertExactChain(graph, size);
       GraphTestAssert.AssertBeatable(graph, "Chain graph must be connected.");
@@ -1072,7 +1073,7 @@ public sealed class GraphBuilderLinearTests
         }, seed, builderConfig);
 
         // Assert: The extras left a free slot for every requested secret.
-        Assert.True(result.Success);
+        IssueAssert.Success(result);
         Assert.Equal(secretAmount, graph.Nodes.Count(node => node.Secret));
       }
     }
@@ -1153,7 +1154,7 @@ public sealed class GraphBuilderLinearTests
         Connectivity = 100,
         ProcOpts = CnfProcOpt.Default with { RelSecrets = new CnfProcRelSecretsOpt { Amount = secretAmount } },
       }, seed, builderConfig);
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       return graph;
     }
 
@@ -1281,7 +1282,7 @@ public sealed class GraphBuilderLinearTests
 
       // Assert: No relationship carries more than one condition, solutions exist when
       // obstacles were requested and the graph stays beatable.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       Assert.All(graph.Edges, edge => Assert.True(
         edge.Conditions.Count <= 1,
         $"Edge {edge.Id} carries {edge.Conditions.Count} conditions, cap is 1."));
@@ -1315,7 +1316,7 @@ public sealed class GraphBuilderLinearTests
 
       // Assert: Every solution requirement points at a POI held by the guarded node's
       // direct chain predecessor.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       var positions = GraphAssertions.GetPositions(graph);
       var guardedEdges = graph.Edges.Where(edge => edge.Conditions.Count > 0).ToList();
       Assert.NotEmpty(guardedEdges);

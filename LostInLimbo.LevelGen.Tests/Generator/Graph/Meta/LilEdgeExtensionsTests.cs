@@ -14,7 +14,7 @@ public sealed class LilEdgeExtensionsTests
     var edge = GraphTestCreate.Edge(101, 1, 2);
 
     // Act/Assert: Nothing is required, so it is open.
-    Assert.True(edge.IsOpenWith([]));
+    Assert.True(edge.IsOpenWith([]), "Passage without conditions should be open.");
   }
 
   [Fact]
@@ -24,9 +24,9 @@ public sealed class LilEdgeExtensionsTests
     var edge = GraphTestCreate.Edge(101, 1, 2, conditions: [GraphTestCreate.Condition(10), GraphTestCreate.Condition(11)]);
 
     // Act/Assert: One of two is not enough; both open it, extra held POIs do not matter.
-    Assert.False(edge.IsOpenWith([GraphTestCreate.Id(10)]));
-    Assert.False(edge.IsOpenWith([GraphTestCreate.Id(11), GraphTestCreate.Id(12)]));
-    Assert.True(edge.IsOpenWith([GraphTestCreate.Id(10), GraphTestCreate.Id(11), GraphTestCreate.Id(12)]));
+    Assert.False(edge.IsOpenWith([GraphTestCreate.Id(10)]), "One of two required POIs should not open the passage.");
+    Assert.False(edge.IsOpenWith([GraphTestCreate.Id(11), GraphTestCreate.Id(12)]), "The other required POI with an extra one should not open the passage.");
+    Assert.True(edge.IsOpenWith([GraphTestCreate.Id(10), GraphTestCreate.Id(11), GraphTestCreate.Id(12)]), "Both required POIs should open the passage.");
   }
 
   [Fact]

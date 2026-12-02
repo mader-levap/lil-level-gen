@@ -19,7 +19,7 @@ public sealed class SweepOptionsParserTests
       var result = SweepOptionsParser.Parse([]);
 
       // Assert: Default sweep.
-      Assert.True(result.Success);
+      Assert.True(result.Success, string.Join("; ", result.Errors));
       Assert.Equal(EnSweepCommand.Sweep, result.Options.Command);
       Assert.Equal(SweepOptions.DefaultRuns, result.Options.Runs);
       Assert.Equal(0, result.Options.DifficultyMin);
@@ -80,7 +80,7 @@ public sealed class SweepOptionsParserTests
       var result = SweepOptionsParser.Parse(["--difficulty", "5"]);
 
       // Assert: Range of one.
-      Assert.True(result.Success);
+      Assert.True(result.Success, string.Join("; ", result.Errors));
       Assert.Equal(5, result.Options.DifficultyMin);
       Assert.Equal(5, result.Options.DifficultyMax);
     }
@@ -92,7 +92,7 @@ public sealed class SweepOptionsParserTests
       var result = SweepOptionsParser.Parse(["dump", "924", "967"]);
 
       // Assert: Dump with both indices.
-      Assert.True(result.Success);
+      Assert.True(result.Success, string.Join("; ", result.Errors));
       Assert.Equal(EnSweepCommand.Dump, result.Options.Command);
       Assert.Equal([924, 967], result.Options.DumpIndices);
     }
@@ -116,7 +116,7 @@ public sealed class SweepOptionsParserTests
       var result = SweepOptionsParser.Parse(["--runs", "5", "--help"]);
 
       // Assert: Help wins.
-      Assert.True(result.Success);
+      Assert.True(result.Success, string.Join("; ", result.Errors));
       Assert.Equal(EnSweepCommand.Help, result.Options.Command);
     }
   }
@@ -271,7 +271,7 @@ public sealed class SweepOptionsParserTests
       var result = SweepOptionsParser.Parse([name, value]);
 
       // Assert: Rejected.
-      Assert.False(result.Success);
+      Assert.False(result.Success, "Parsing should fail.");
     }
 
     [Fact]
@@ -301,7 +301,7 @@ public sealed class SweepOptionsParserTests
       var result = SweepOptionsParser.Parse(["dump"]);
 
       // Assert: Rejected.
-      Assert.False(result.Success);
+      Assert.False(result.Success, "Parsing should fail.");
     }
 
     [Fact]

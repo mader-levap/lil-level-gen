@@ -114,9 +114,9 @@ public sealed class ProcRelSecretsTests
       // chokepoint from an ordinary node, with a fresh identifier.
       Assert.Equal(4, graph.Edges.Count);
       var edge = Assert.Single(graph.Edges.Where(edge => edge.Secret));
-      Assert.True(edge.Secret);
+      Assert.True(edge.Secret, $"Passage {edge.Id} should be secret.");
       Assert.Equal(EnPassageDirection.Bidirectional, edge.Direction);
-      Assert.True(edge.Chokepoint);
+      Assert.True(edge.Chokepoint, $"Secret passage {edge.Id} should be a chokepoint.");
       Assert.Empty(edge.Conditions);
       Assert.Equal(secret.Id, edge.To);
       Assert.Contains(edge.From, originalNodeIds);
@@ -603,10 +603,10 @@ public sealed class ProcRelSecretsTests
         Assert.Equal(EnPassageDirection.OneWay, exit.Direction);
         Assert.Equal(entry.From, exit.To);
         Assert.Contains(entry.From, originalNodeIds);
-        Assert.True(entry.Secret);
-        Assert.True(exit.Secret);
-        Assert.True(entry.Chokepoint);
-        Assert.True(exit.Chokepoint);
+        Assert.True(entry.Secret, "Entry passage should be secret.");
+        Assert.True(exit.Secret, "Exit passage should be secret.");
+        Assert.True(entry.Chokepoint, "Entry passage should be a chokepoint.");
+        Assert.True(exit.Chokepoint, "Exit passage should be a chokepoint.");
         Assert.Empty(entry.Conditions);
         Assert.Empty(exit.Conditions);
       }

@@ -12,8 +12,8 @@ public sealed class EnumBytesTests
   {
     // Act/Assert: Every member is defined; a value outside the members is not.
     foreach (var kind in Enum.GetValues<EnBoundaryKind>())
-      Assert.True(EnumBytes.IsDefined(kind));
-    Assert.False(EnumBytes.IsDefined((EnBoundaryKind)99));
+      Assert.True(EnumBytes.IsDefined(kind), $"{kind} should be defined.");
+    Assert.False(EnumBytes.IsDefined((EnBoundaryKind)99), "Value 99 should not be defined.");
   }
 
   [Fact]

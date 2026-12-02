@@ -13,7 +13,7 @@ public sealed class LilChunkTests
     public void IsDefault_FreshChunk_IsTrue()
     {
       // Act/Assert: A new chunk holds only defaults.
-      Assert.True(new LilGeometryChunk(new LilPoint(0, 0, 0)).IsDefault());
+      Assert.True(new LilGeometryChunk(new LilPoint(0, 0, 0)).IsDefault(), "New geometry chunk should be default.");
     }
 
     [Theory]
@@ -26,7 +26,7 @@ public sealed class LilChunkTests
       chunk.Cells[index] = chunk.Cells[index] with { Material = 1 };
 
       // Act/Assert: The chunk is no longer default.
-      Assert.False(chunk.IsDefault());
+      Assert.False(chunk.IsDefault(), "Chunk should no longer be default.");
     }
 
     [Theory]
@@ -39,7 +39,7 @@ public sealed class LilChunkTests
       chunk.Faces[index] = chunk.Faces[index] with { BoundaryType = 1 };
 
       // Act/Assert: The chunk is no longer default.
-      Assert.False(chunk.IsDefault());
+      Assert.False(chunk.IsDefault(), "Chunk should no longer be default.");
     }
   }
 
@@ -88,7 +88,7 @@ public sealed class LilChunkTests
     public void IsDefault_FreshChunk_IsTrue()
     {
       // Act/Assert: A new chunk has no owned cell.
-      Assert.True(new LilOwnerChunk(new LilPoint(0, 0, 0)).IsDefault());
+      Assert.True(new LilOwnerChunk(new LilPoint(0, 0, 0)).IsDefault(), "New owner chunk should be default.");
     }
 
     [Theory]
@@ -101,7 +101,7 @@ public sealed class LilChunkTests
       chunk.Owner[index] = 1;
 
       // Act/Assert: The chunk is no longer default.
-      Assert.False(chunk.IsDefault());
+      Assert.False(chunk.IsDefault(), "Chunk should no longer be default.");
     }
   }
 }

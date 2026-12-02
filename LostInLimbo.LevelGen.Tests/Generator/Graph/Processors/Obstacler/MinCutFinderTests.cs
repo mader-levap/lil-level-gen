@@ -52,7 +52,7 @@ public sealed class MinCutFinderTests
       var result = finder.Find(capacities, Flags(4, 0), Flags(4, 3), NoLimit);
 
       // Assert: The weak edge is the cut, seen from both sides.
-      Assert.False(result.Limited);
+      Assert.False(result.Limited, "Search should not be limited.");
       Assert.Equal(2, result.Flow);
       Assert.Equal(Flags(4, 0, 1), result.SourceSide);
       Assert.Equal(Flags(4, 2, 3), result.SinkSide);
@@ -221,8 +221,8 @@ public sealed class MinCutFinderTests
       var result = finder.Find(capacities, Flags(3, 0), Flags(3, 2), flowLimit: 50);
 
       // Assert: The search stops and reports no usable cut.
-      Assert.True(result.Limited);
-      Assert.True(result.Flow >= 50);
+      Assert.True(result.Limited, "Search should be limited.");
+      Assert.True(result.Flow >= 50, $"Flow {result.Flow} should reach the limit of 50.");
     }
 
     [Fact]
@@ -236,7 +236,7 @@ public sealed class MinCutFinderTests
       var result = finder.Find(capacities, Flags(3, 0), Flags(3, 2), flowLimit: 50);
 
       // Assert: The cut is reported normally.
-      Assert.False(result.Limited);
+      Assert.False(result.Limited, "Search should not be limited.");
       Assert.Equal(49, result.Flow);
     }
   }

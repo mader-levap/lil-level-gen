@@ -59,13 +59,13 @@ public sealed class LevelMapValidationTests
   {
     // Arrange: A fresh world; Enabled is false in the default options.
     var world = new LilWorld();
-    Assert.False(CnfValidMapOpt.Default.Enabled);
+    Assert.False(CnfValidMapOpt.Default.Enabled, "Map validation should be disabled by default.");
 
     // Act: Validate it.
     var result = LevelMapValidation.Validate(world, CnfValidMapOpt.Default);
 
     // Assert: Enabled only gates the generator's run; an empty map has no issues.
-    Assert.True(result.Success);
+    IssueAssert.Success(result);
     IssueAssert.Clean(result);
   }
 
@@ -80,7 +80,7 @@ public sealed class LevelMapValidationTests
     var result = LevelMapValidation.Validate(world, CnfValidMapOpt.Default);
 
     // Assert: The error is reported and fails the result.
-    Assert.False(result.Success);
+    IssueAssert.Failure(result);
     Assert.Equal(EnIssueCode.MapReferenceMissing, Assert.Single(result.Issues).Code);
   }
 

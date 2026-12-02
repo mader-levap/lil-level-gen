@@ -97,7 +97,7 @@ public sealed class LevelGenSessionTests
       var started = _session.Start(EnRunKind.Step, Config());
 
       // Assert: The run is in flight and its world stays hidden while being mutated.
-      Assert.True(started);
+      Assert.True(started, "Start was refused.");
       Assert.Equal(EnGenResult.Running, _session.Status().Result);
       Assert.Null(_session.World());
 
@@ -113,13 +113,13 @@ public sealed class LevelGenSessionTests
     public void Start_WhileRunIsInProgress_ReturnsFalse()
     {
       // Arrange: A run is already in flight.
-      Assert.True(_session.Start(EnRunKind.Step, Config()));
+      Assert.True(_session.Start(EnRunKind.Step, Config()), "Start was refused.");
 
       // Act: Attempting to start a second run.
       var startedAgain = _session.Start(EnRunKind.All, Config());
 
       // Assert: The second start is refused while the first run holds the claim.
-      Assert.False(startedAgain);
+      Assert.False(startedAgain, "Second start should be refused while the first run holds the claim.");
 
       // Act: Let the first run finish.
       WaitForTerminal(_session);
@@ -144,7 +144,7 @@ public sealed class LevelGenSessionTests
       Assert.NotEqual(EnGenResult.Running, _session.Status().Result);
 
       // Assert: A subsequent valid start still works.
-      Assert.True(_session.Start(EnRunKind.All, Config()));
+      Assert.True(_session.Start(EnRunKind.All, Config()), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
     }
@@ -188,7 +188,7 @@ public sealed class LevelGenSessionTests
       Assert.NotEqual(EnGenResult.Running, _session.Status().Result);
 
       // Assert: A subsequent valid start still works.
-      Assert.True(_session.Start(EnRunKind.All, Config()));
+      Assert.True(_session.Start(EnRunKind.All, Config()), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
     }
@@ -200,7 +200,7 @@ public sealed class LevelGenSessionTests
       var config = Config(failAtStart: true);
 
       // Act: Start the run and wait for the failure.
-      Assert.True(_session.Start(EnRunKind.All, config));
+      Assert.True(_session.Start(EnRunKind.All, config), "Start was refused.");
       WaitForTerminal(_session);
 
       // Assert: The error is reported with details and the partial world stays hidden.
@@ -216,7 +216,7 @@ public sealed class LevelGenSessionTests
       var config = Config(failGraphBuild: true);
 
       // Act: Start the run and wait for the failure.
-      Assert.True(_session.Start(EnRunKind.All, config));
+      Assert.True(_session.Start(EnRunKind.All, config), "Start was refused.");
       WaitForTerminal(_session);
 
       // Assert: The failed build fails the run; the partially built graph stays hidden.
@@ -232,7 +232,7 @@ public sealed class LevelGenSessionTests
       var config = Config(failGraphValidation: true);
 
       // Act: Start the run and wait for the validation failure.
-      Assert.True(_session.Start(EnRunKind.All, config));
+      Assert.True(_session.Start(EnRunKind.All, config), "Start was refused.");
       WaitForTerminal(_session);
 
       // Assert: Unlike a plain error, the validation failure is reported distinctly, carries
@@ -253,7 +253,7 @@ public sealed class LevelGenSessionTests
       var config = Config(sleep: 0, endAtPhase: EnPhase.Graph);
 
       // Act: Start a full run and wait for it to stop.
-      Assert.True(_session.Start(EnRunKind.All, config));
+      Assert.True(_session.Start(EnRunKind.All, config), "Start was refused.");
       WaitForTerminal(_session);
 
       // Assert: The run pauses at the start of the map phase and exposes the built graph.
@@ -270,7 +270,7 @@ public sealed class LevelGenSessionTests
     {
       // Arrange: A validation-failed run; ValidationError is terminal but a fresh Start may
       // claim a new run.
-      Assert.True(_session.Start(EnRunKind.All, Config(failGraphValidation: true)));
+      Assert.True(_session.Start(EnRunKind.All, Config(failGraphValidation: true)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.ValidationError, _session.Status().Result);
 
@@ -279,7 +279,7 @@ public sealed class LevelGenSessionTests
 
       // Assert: The fresh run completes normally and replaces the failed run's state,
       // including the stale failure reason.
-      Assert.True(started);
+      Assert.True(started, "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
       Assert.Null(_session.Status().Error);
@@ -291,7 +291,7 @@ public sealed class LevelGenSessionTests
     public void Start_WithValidationWarning_FinishesAndFreshStartClearsWarning()
     {
       // Arrange: A run whose graph validation reports a warning.
-      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0, warnGraphValidation: true)));
+      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0, warnGraphValidation: true)), "Start was refused.");
       WaitForTerminal(_session);
 
       // Assert: The warning does not fail the run and is visible in the status.
@@ -301,7 +301,7 @@ public sealed class LevelGenSessionTests
       Assert.NotNull(_session.World());
 
       // Act: Start a fresh run without the warning.
-      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)));
+      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)), "Start was refused.");
       WaitForTerminal(_session);
 
       // Assert: The fresh run does not inherit the old warning.
@@ -313,7 +313,7 @@ public sealed class LevelGenSessionTests
     public void Start_AfterErrorRun_Succeeds()
     {
       // Arrange: A failed run; Error is terminal but a fresh Start may claim a new run.
-      Assert.True(_session.Start(EnRunKind.All, Config(failAtStart: true)));
+      Assert.True(_session.Start(EnRunKind.All, Config(failAtStart: true)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Error, _session.Status().Result);
 
@@ -321,7 +321,7 @@ public sealed class LevelGenSessionTests
       var started = _session.Start(EnRunKind.All, Config(sleep: 0));
 
       // Assert: The fresh run completes normally and replaces the failed run's state.
-      Assert.True(started);
+      Assert.True(started, "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
       Assert.Null(_session.Status().Error);
@@ -338,7 +338,7 @@ public sealed class LevelGenSessionTests
     public void Start_WithStepKind_ThenResumeWithAllKind_Finishes()
     {
       // Arrange: A stepwise run paused after its first segment.
-      Assert.True(_session.Start(EnRunKind.Step, Config()));
+      Assert.True(_session.Start(EnRunKind.Step, Config()), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Paused, _session.Status().Result);
 
@@ -346,20 +346,20 @@ public sealed class LevelGenSessionTests
       var resumed = _session.Resume(EnRunKind.All);
 
       // Assert: Resume honors the new run kind and completes the level.
-      Assert.True(resumed);
+      Assert.True(resumed, "Resume was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
       Assert.NotNull(_session.World());
 
       // Assert: Resuming an already finished run is refused.
-      Assert.False(_session.Resume(EnRunKind.Step));
+      Assert.False(_session.Resume(EnRunKind.Step), "Resume should be refused.");
     }
 
     [Fact]
     public void Resume_WithStepKind_RepeatedlyEventuallyFinishes()
     {
       // Arrange: A stepwise run over a three-step placeholder level.
-      Assert.True(_session.Start(EnRunKind.Step, Config(sleep: 0, steps: 3)));
+      Assert.True(_session.Start(EnRunKind.Step, Config(sleep: 0, steps: 3)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Paused, _session.Status().Result);
 
@@ -367,7 +367,7 @@ public sealed class LevelGenSessionTests
       var resumes = 0;
       while (_session.Status().Result == EnGenResult.Paused && resumes < 10)
       {
-        Assert.True(_session.Resume(EnRunKind.Step));
+        Assert.True(_session.Resume(EnRunKind.Step), "Resume was refused.");
         WaitForTerminal(_session);
         resumes++;
       }
@@ -386,10 +386,10 @@ public sealed class LevelGenSessionTests
     {
       // Arrange: A whole-level run over a 100 ms-per-step placeholder level, long enough to
       // pause into but short enough that the resumed remainder still finishes well in time.
-      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 1000, steps: 10)));
+      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 1000, steps: 10)), "Start was refused.");
 
       // Act: Pause the run, wait for the boundary to be observed.
-      Assert.True(_session.Pause());
+      Assert.True(_session.Pause(), "Pause was refused.");
       WaitForTerminal(_session);
 
       // Assert: The whole-level run paused with its partial world preserved.
@@ -400,7 +400,7 @@ public sealed class LevelGenSessionTests
       var resumed = _session.Resume(EnRunKind.All);
 
       // Assert: The resumed run completes the level from where the pause stopped it.
-      Assert.True(resumed);
+      Assert.True(resumed, "Resume was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
       Assert.NotNull(_session.World());
@@ -411,7 +411,7 @@ public sealed class LevelGenSessionTests
     public void Resume_AfterErrorRun_ReturnsFalse()
     {
       // Arrange: A failed run; only a paused run can be resumed.
-      Assert.True(_session.Start(EnRunKind.All, Config(failAtStart: true)));
+      Assert.True(_session.Start(EnRunKind.All, Config(failAtStart: true)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Error, _session.Status().Result);
 
@@ -420,7 +420,7 @@ public sealed class LevelGenSessionTests
 
       // Assert: Resuming is refused because failed runs cannot be continued, and the
       // error state is left untouched.
-      Assert.False(resumed);
+      Assert.False(resumed, "Resume should be refused.");
       Assert.Equal(EnGenResult.Error, _session.Status().Result);
       Assert.NotNull(_session.Status().Error);
     }
@@ -430,7 +430,7 @@ public sealed class LevelGenSessionTests
     {
       // Arrange: A validation-failed run; only a paused run can be resumed, so the
       // validation state stays terminal and keeps its world for inspection.
-      Assert.True(_session.Start(EnRunKind.All, Config(failGraphValidation: true)));
+      Assert.True(_session.Start(EnRunKind.All, Config(failGraphValidation: true)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.ValidationError, _session.Status().Result);
 
@@ -439,7 +439,7 @@ public sealed class LevelGenSessionTests
 
       // Assert: Resuming is refused, the validation state is untouched, and the graph
       // built by the failed run is still visible for debugging.
-      Assert.False(resumed);
+      Assert.False(resumed, "Resume should be refused.");
       Assert.Equal(EnGenResult.ValidationError, _session.Status().Result);
       IssueAssert.SingleError(LilResult.FromIssues(_session.Status().ValidationIssues), EnIssueCode.DebugFailure, "Deliberate validation failure.");
       Assert.NotNull(_session.World());
@@ -469,14 +469,14 @@ public sealed class LevelGenSessionTests
     public void Pause_WhileRunningAllKind_PublishesPausedAndWorldVisible()
     {
       // Arrange: A whole-level run long enough that it cannot finish before it is paused.
-      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()));
+      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()), "Start was refused.");
       Assert.Equal(EnGenResult.Running, _session.Status().Result);
 
       // Act: Request pause of the in-flight whole-level run.
       var paused = _session.Pause();
 
       // Assert: The run accepted the pause and reports it as its terminal state.
-      Assert.True(paused);
+      Assert.True(paused, "Pause was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Paused, _session.Status().Result);
 
@@ -489,16 +489,16 @@ public sealed class LevelGenSessionTests
     public void Pause_WhenNoRunIsInFlight_ReturnsFalse()
     {
       // Arrange: Fresh session with no run at all.
-      Assert.False(_session.Pause());
+      Assert.False(_session.Pause(), "Pause should be refused.");
 
       // Act: Pausing after the run already reached a terminal state (finished run arranged below).
-      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)));
+      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
       var paused = _session.Pause();
 
       // Assert: The call is a no-op and does not disturb the finished run.
-      Assert.False(paused);
+      Assert.False(paused, "Pause should be refused.");
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
       Assert.NotNull(_session.World());
     }
@@ -507,7 +507,7 @@ public sealed class LevelGenSessionTests
     public void Pause_AfterFinished_ReturnsFalse()
     {
       // Arrange: A completed run with a visible world.
-      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)));
+      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
 
@@ -515,7 +515,7 @@ public sealed class LevelGenSessionTests
       var paused = _session.Pause();
 
       // Assert: There is nothing left to pause and the terminal state stands.
-      Assert.False(paused);
+      Assert.False(paused, "Pause should be refused.");
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
       Assert.NotNull(_session.World());
     }
@@ -524,8 +524,8 @@ public sealed class LevelGenSessionTests
     public void Pause_AfterCancelledRun_ReturnsFalse()
     {
       // Arrange: A cancelled run; cancelled is terminal.
-      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()));
-      Assert.True(_session.Cancel());
+      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()), "Start was refused.");
+      Assert.True(_session.Cancel(), "Cancel was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Cancelled, _session.Status().Result);
 
@@ -533,7 +533,7 @@ public sealed class LevelGenSessionTests
       var paused = _session.Pause();
 
       // Assert: There is nothing left to pause and the terminal state stands.
-      Assert.False(paused);
+      Assert.False(paused, "Pause should be refused.");
       Assert.Equal(EnGenResult.Cancelled, _session.Status().Result);
     }
   }
@@ -547,14 +547,14 @@ public sealed class LevelGenSessionTests
     public void Cancel_WhileRunning_PublishesCancelledWorldNullErrorNull()
     {
       // Arrange: A run long enough that it cannot finish before it is cancelled.
-      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()));
+      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()), "Start was refused.");
       Assert.Equal(EnGenResult.Running, _session.Status().Result);
 
       // Act: Request cancellation of the in-flight run.
       var cancelled = _session.Cancel();
 
       // Assert: The run accepted the cancellation and reports it as its terminal state.
-      Assert.True(cancelled);
+      Assert.True(cancelled, "Cancel was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Cancelled, _session.Status().Result);
 
@@ -567,10 +567,10 @@ public sealed class LevelGenSessionTests
     public void Cancel_WhenNoRunIsInFlight_ReturnsFalse()
     {
       // Arrange: Fresh session with no run at all.
-      Assert.False(_session.Cancel());
+      Assert.False(_session.Cancel(), "Cancel should be refused.");
 
       // Arrange: A completed run with a visible world.
-      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)));
+      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
 
@@ -578,7 +578,7 @@ public sealed class LevelGenSessionTests
       var cancelled = _session.Cancel();
 
       // Assert: The call is a no-op and does not disturb the finished run.
-      Assert.False(cancelled);
+      Assert.False(cancelled, "Cancel should be refused.");
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
       Assert.NotNull(_session.World());
     }
@@ -587,7 +587,7 @@ public sealed class LevelGenSessionTests
     public void Cancel_AfterPausedRun_ReturnsFalse()
     {
       // Arrange: A paused run; it is no longer in flight, so there is nothing to cancel.
-      Assert.True(_session.Start(EnRunKind.Step, Config(sleep: 0)));
+      Assert.True(_session.Start(EnRunKind.Step, Config(sleep: 0)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Paused, _session.Status().Result);
 
@@ -595,7 +595,7 @@ public sealed class LevelGenSessionTests
       var cancelled = _session.Cancel();
 
       // Assert: The call is a no-op; cancelling a paused run goes through a fresh Start.
-      Assert.False(cancelled);
+      Assert.False(cancelled, "Cancel should be refused.");
       Assert.Equal(EnGenResult.Paused, _session.Status().Result);
       Assert.NotNull(_session.World());
     }
@@ -611,7 +611,7 @@ public sealed class LevelGenSessionTests
       var started = _session.Start(EnRunKind.All, InFlightConfig(), cancellationTokenSource.Token);
 
       // Assert: The run is accepted, then ends at its first checkpoint instead of generating.
-      Assert.True(started);
+      Assert.True(started, "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Cancelled, _session.Status().Result);
       Assert.Null(_session.Status().Error);
@@ -623,7 +623,7 @@ public sealed class LevelGenSessionTests
     {
       // Arrange: A caller-owned token linked into the run.
       using var cancellationTokenSource = new CancellationTokenSource();
-      Assert.True(_session.Start(EnRunKind.All, InFlightConfig(), cancellationTokenSource.Token));
+      Assert.True(_session.Start(EnRunKind.All, InFlightConfig(), cancellationTokenSource.Token), "Start was refused.");
       Assert.Equal(EnGenResult.Running, _session.Status().Result);
 
       // Act: The caller cancels through its own token, not through the session's Cancel().
@@ -639,8 +639,8 @@ public sealed class LevelGenSessionTests
     public void Resume_AfterCancelledRun_ReturnsFalse()
     {
       // Arrange: A cancelled run. Cancelled is terminal, so only a fresh Start is allowed.
-      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()));
-      Assert.True(_session.Cancel());
+      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()), "Start was refused.");
+      Assert.True(_session.Cancel(), "Cancel was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Cancelled, _session.Status().Result);
 
@@ -648,7 +648,7 @@ public sealed class LevelGenSessionTests
       var resumed = _session.Resume(EnRunKind.All);
 
       // Assert: Resuming is refused because cancelled runs cannot be continued.
-      Assert.False(resumed);
+      Assert.False(resumed, "Resume should be refused.");
       Assert.Equal(EnGenResult.Cancelled, _session.Status().Result);
     }
 
@@ -656,8 +656,8 @@ public sealed class LevelGenSessionTests
     public void Start_AfterCancelledRun_Succeeds()
     {
       // Arrange: A cancelled run that discarded its partial data.
-      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()));
-      Assert.True(_session.Cancel());
+      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()), "Start was refused.");
+      Assert.True(_session.Cancel(), "Cancel was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Cancelled, _session.Status().Result);
 
@@ -665,7 +665,7 @@ public sealed class LevelGenSessionTests
       var started = _session.Start(EnRunKind.All, Config(sleep: 0));
 
       // Assert: The fresh run completes normally and produces a world again.
-      Assert.True(started);
+      Assert.True(started, "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
       Assert.NotNull(_session.World());
@@ -681,7 +681,7 @@ public sealed class LevelGenSessionTests
     public void Clear_WhenIdle_RestoresPristineState()
     {
       // Arrange: A completed run with a visible world.
-      Assert.True(_session.Start(EnRunKind.All, Config()));
+      Assert.True(_session.Start(EnRunKind.All, Config()), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
       Assert.NotNull(_session.World());
@@ -690,7 +690,7 @@ public sealed class LevelGenSessionTests
       var cleared = _session.Clear();
 
       // Assert: Back to the never-ran state.
-      Assert.True(cleared);
+      Assert.True(cleared, "Clear was refused.");
       Assert.Equal(EnGenResult.None, _session.Status().Result);
       Assert.Null(_session.Status().Error);
       Assert.Null(_session.World());
@@ -700,14 +700,14 @@ public sealed class LevelGenSessionTests
     public void Clear_WhileRunning_PausesStopsAndClears()
     {
       // Arrange: A whole-level run long enough that it cannot finish before it is cleared.
-      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()));
+      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()), "Start was refused.");
       Assert.Equal(EnGenResult.Running, _session.Status().Result);
 
       // Act: Clear the session while the run is in flight.
       var cleared = _session.Clear();
 
       // Assert: The run was paused, stopped, and the state was reset to pristine.
-      Assert.True(cleared);
+      Assert.True(cleared, "Clear was refused.");
       Assert.Equal(EnGenResult.None, _session.Status().Result);
       Assert.Null(_session.Status().Error);
       Assert.Null(_session.World());
@@ -717,14 +717,14 @@ public sealed class LevelGenSessionTests
     public void Clear_WhileRunning_WithZeroTimeout_ReturnsFalseAndKeepsState()
     {
       // Arrange: A whole-level run whose first step is still sleeping.
-      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()));
+      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()), "Start was refused.");
       Assert.Equal(EnGenResult.Running, _session.Status().Result);
 
       // Act: Clear with no patience for the in-flight run.
       var cleared = _session.Clear(TimeSpan.Zero);
 
       // Assert: Nothing was cleared; the run is still in flight (or just paused).
-      Assert.False(cleared);
+      Assert.False(cleared, "Clear should be refused.");
       Assert.NotEqual(EnGenResult.None, _session.Status().Result);
 
       // Act: The pause request landed, so the run stops on its own; clear again without rush.
@@ -733,7 +733,7 @@ public sealed class LevelGenSessionTests
       var clearedAfterStop = _session.Clear();
 
       // Assert: With the worker stopped, clearing succeeds.
-      Assert.True(clearedAfterStop);
+      Assert.True(clearedAfterStop, "Clear was refused.");
       Assert.Equal(EnGenResult.None, _session.Status().Result);
       Assert.Null(_session.World());
     }
@@ -742,7 +742,7 @@ public sealed class LevelGenSessionTests
     public void Clear_OnTerminalRun_WithZeroTimeout_Clears()
     {
       // Arrange: A completed run that is terminal but not yet cleared.
-      Assert.True(_session.Start(EnRunKind.All, Config()));
+      Assert.True(_session.Start(EnRunKind.All, Config()), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
 
@@ -750,7 +750,7 @@ public sealed class LevelGenSessionTests
       var cleared = _session.Clear(TimeSpan.Zero);
 
       // Assert: Zero timeout only refuses an in-flight run; an already terminal state clears.
-      Assert.True(cleared);
+      Assert.True(cleared, "Clear was refused.");
       Assert.Equal(EnGenResult.None, _session.Status().Result);
       Assert.Null(_session.World());
     }
@@ -768,8 +768,8 @@ public sealed class LevelGenSessionTests
     public void Clear_AfterCancelledRun_ClearsState()
     {
       // Arrange: A cancelled run; cancelled is terminal but not yet cleared.
-      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()));
-      Assert.True(_session.Cancel());
+      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()), "Start was refused.");
+      Assert.True(_session.Cancel(), "Cancel was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Cancelled, _session.Status().Result);
 
@@ -777,7 +777,7 @@ public sealed class LevelGenSessionTests
       var cleared = _session.Clear();
 
       // Assert: Back to pristine, with no lingering error or world.
-      Assert.True(cleared);
+      Assert.True(cleared, "Clear was refused.");
       Assert.Equal(EnGenResult.None, _session.Status().Result);
       Assert.Null(_session.Status().Error);
       Assert.Null(_session.World());
@@ -787,7 +787,7 @@ public sealed class LevelGenSessionTests
     public void Clear_AfterValidationErrorRun_ClearsState()
     {
       // Arrange: A validation-failed run; terminal but not yet cleared.
-      Assert.True(_session.Start(EnRunKind.All, Config(failGraphValidation: true)));
+      Assert.True(_session.Start(EnRunKind.All, Config(failGraphValidation: true)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.ValidationError, _session.Status().Result);
 
@@ -795,7 +795,7 @@ public sealed class LevelGenSessionTests
       var cleared = _session.Clear();
 
       // Assert: Back to pristine, with no lingering failure reason or world.
-      Assert.True(cleared);
+      Assert.True(cleared, "Clear was refused.");
       Assert.Equal(EnGenResult.None, _session.Status().Result);
       Assert.Empty(_session.Status().ValidationIssues);
       Assert.Null(_session.World());
@@ -805,16 +805,16 @@ public sealed class LevelGenSessionTests
     public void Start_AfterClear_Succeeds()
     {
       // Arrange: A paused run with a partial world, then cleared.
-      Assert.True(_session.Start(EnRunKind.Step, Config()));
+      Assert.True(_session.Start(EnRunKind.Step, Config()), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Paused, _session.Status().Result);
-      Assert.True(_session.Clear());
+      Assert.True(_session.Clear(), "Clear was refused.");
 
       // Act: Starting a fresh run after the clear.
       var started = _session.Start(EnRunKind.All, Config(sleep: 0));
 
       // Assert: The fresh run completes normally from scratch.
-      Assert.True(started);
+      Assert.True(started, "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
       Assert.NotNull(_session.World());
@@ -844,7 +844,7 @@ public sealed class LevelGenSessionTests
       var config = WithSeed(Config(sleep: 0));
 
       // Act: Run the whole level.
-      Assert.True(_session.Start(EnRunKind.All, config));
+      Assert.True(_session.Start(EnRunKind.All, config), "Start was refused.");
       WaitForTerminal(_session);
 
       // Assert: The finished status reports the config seed.
@@ -859,7 +859,7 @@ public sealed class LevelGenSessionTests
       var config = WithSeed(InFlightConfig());
 
       // Act: Start the run.
-      Assert.True(_session.Start(EnRunKind.All, config));
+      Assert.True(_session.Start(EnRunKind.All, config), "Start was refused.");
 
       // Assert: The Running status reports the seed right after the claim.
       Assert.Equal(EnGenResult.Running, _session.Status().Result);
@@ -874,13 +874,13 @@ public sealed class LevelGenSessionTests
     public void Resume_AfterPause_KeepsSeed()
     {
       // Arrange: A stepwise run paused after its first step.
-      Assert.True(_session.Start(EnRunKind.Step, WithSeed(Config(sleep: 0))));
+      Assert.True(_session.Start(EnRunKind.Step, WithSeed(Config(sleep: 0))), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Paused, _session.Status().Result);
       Assert.Equal(TestSeed, _session.Status().Seed);
 
       // Act: Resume until the level is finished.
-      Assert.True(_session.Resume(EnRunKind.All));
+      Assert.True(_session.Resume(EnRunKind.All), "Resume was refused.");
       WaitForTerminal(_session);
 
       // Assert: The resumed run still reports the original seed.
@@ -895,7 +895,7 @@ public sealed class LevelGenSessionTests
       var config = WithSeed(Config(failAtStart: true));
 
       // Act: Start the failing run.
-      Assert.True(_session.Start(EnRunKind.All, config));
+      Assert.True(_session.Start(EnRunKind.All, config), "Start was refused.");
       WaitForTerminal(_session);
 
       // Assert: The error status still reports the seed.
@@ -907,10 +907,10 @@ public sealed class LevelGenSessionTests
     public void Start_WhenCancelled_StatusSeedEqualsConfigSeed()
     {
       // Arrange: A run with a known seed that stays in flight.
-      Assert.True(_session.Start(EnRunKind.All, WithSeed(InFlightConfig())));
+      Assert.True(_session.Start(EnRunKind.All, WithSeed(InFlightConfig())), "Start was refused.");
 
       // Act: Cancel the run.
-      Assert.True(_session.Cancel());
+      Assert.True(_session.Cancel(), "Cancel was refused.");
       WaitForTerminal(_session);
 
       // Assert: The cancelled status still reports the seed.
@@ -925,7 +925,7 @@ public sealed class LevelGenSessionTests
       var config = WithSeed(Config(sleep: 0, failGraphValidation: true));
 
       // Act: Run the whole level.
-      Assert.True(_session.Start(EnRunKind.All, config));
+      Assert.True(_session.Start(EnRunKind.All, config), "Start was refused.");
       WaitForTerminal(_session);
 
       // Assert: The validation-failed status still reports the seed.
@@ -937,11 +937,11 @@ public sealed class LevelGenSessionTests
     public void Clear_ResetsSeedToZero()
     {
       // Arrange: A finished run with a known seed.
-      Assert.True(_session.Start(EnRunKind.All, WithSeed(Config(sleep: 0))));
+      Assert.True(_session.Start(EnRunKind.All, WithSeed(Config(sleep: 0))), "Start was refused.");
       WaitForTerminal(_session);
 
       // Act: Clear the session.
-      Assert.True(_session.Clear());
+      Assert.True(_session.Clear(), "Clear was refused.");
 
       // Assert: The never-ran state carries no seed.
       Assert.Equal(EnGenResult.None, _session.Status().Result);
@@ -955,7 +955,7 @@ public sealed class LevelGenSessionTests
       var config = LevelGenConfig.Execute(new PropMain());
 
       // Act: Run the whole level.
-      Assert.True(_session.Start(EnRunKind.All, config));
+      Assert.True(_session.Start(EnRunKind.All, config), "Start was refused.");
       WaitForTerminal(_session);
 
       // Assert: The status reports exactly the seed baked into the config.
@@ -972,7 +972,7 @@ public sealed class LevelGenSessionTests
       var config = WithSeed(Config(sleep: 0), seed);
 
       // Act: Run the whole level.
-      Assert.True(_session.Start(EnRunKind.All, config));
+      Assert.True(_session.Start(EnRunKind.All, config), "Start was refused.");
       WaitForTerminal(_session);
 
       // Assert: The status reports the seed unchanged.
@@ -999,14 +999,14 @@ public sealed class LevelGenSessionTests
       }
 
       // Assert: Refused, and the claim ended as an error carrying the exception and the config seed.
-      Assert.False(started);
+      Assert.False(started, "Start should be refused.");
       var status = _session.Status();
       Assert.Equal(EnGenResult.Error, status.Result);
       Assert.Same(failure, status.Error);
       Assert.Equal(TestSeed, status.Seed);
 
       // Assert: The status is not stuck at Running, so a new run may claim.
-      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)));
+      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)), "Start was refused.");
       WaitForTerminal(_session);
     }
 
@@ -1014,7 +1014,7 @@ public sealed class LevelGenSessionTests
     public void Resume_WhenFailingAfterClaim_PublishesErrorWithPausedSeed()
     {
       // Arrange: A stepwise run paused after its first segment, then a hook that throws inside the claim.
-      Assert.True(_session.Start(EnRunKind.Step, WithSeed(Config(sleep: 0))));
+      Assert.True(_session.Start(EnRunKind.Step, WithSeed(Config(sleep: 0))), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Paused, _session.Status().Result);
       var failure = new InvalidOperationException("Claim-time failure.");
@@ -1032,7 +1032,7 @@ public sealed class LevelGenSessionTests
       }
 
       // Assert: Refused, and the claim ended as an error carrying the exception and the paused run's seed.
-      Assert.False(resumed);
+      Assert.False(resumed, "Resume should be refused.");
       var status = _session.Status();
       Assert.Equal(EnGenResult.Error, status.Result);
       Assert.Same(failure, status.Error);
@@ -1052,7 +1052,7 @@ public sealed class LevelGenSessionTests
     public void World_AfterFinished_ReturnsFreshCopyEachCall()
     {
       // Arrange: A completed run with a visible world containing a built graph.
-      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)));
+      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
 
@@ -1078,7 +1078,7 @@ public sealed class LevelGenSessionTests
     public void World_MutatingReturnedWorld_DoesNotAffectSubsequentCalls()
     {
       // Arrange: A completed run with a visible world containing a built graph.
-      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)));
+      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
 
@@ -1111,7 +1111,7 @@ public sealed class LevelGenSessionTests
     {
       // Arrange: A stepwise run paused after its first segment: the graph is built and one
       // map step completed, so both the graph and the step counter carry real data.
-      Assert.True(_session.Start(EnRunKind.Step, Config(sleep: 0)));
+      Assert.True(_session.Start(EnRunKind.Step, Config(sleep: 0)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Paused, _session.Status().Result);
 
@@ -1123,7 +1123,7 @@ public sealed class LevelGenSessionTests
       world.Phase = EnPhase.Prepass;
 
       // Act: Continue generation from the paused state.
-      Assert.True(_session.Resume(EnRunKind.All));
+      Assert.True(_session.Resume(EnRunKind.All), "Resume was refused.");
       WaitForTerminal(_session);
 
       // Assert: The resumed run completes against its own untouched data, not the mutated
@@ -1168,7 +1168,7 @@ public sealed class LevelGenSessionTests
         await Task.WhenAll(startTask, clearTask);
 
         // Assert: Start is never refused: every iteration begins from a non-running state.
-        Assert.True(started);
+        Assert.True(started, "Start was refused.");
 
         // Act: Let whatever run won the race reach its terminal state.
         WaitForTerminal(_session);
@@ -1187,13 +1187,13 @@ public sealed class LevelGenSessionTests
         var settled = _session.Clear();
 
         // Assert: Once the run reached a terminal state, clearing always succeeds.
-        Assert.True(settled);
+        Assert.True(settled, "Clear of a terminal run was refused.");
         Assert.Equal(EnGenResult.None, _session.Status().Result);
         Assert.Null(_session.World());
       }
 
       // Assert: After the storm, a full run still starts and completes normally.
-      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)));
+      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
       Assert.NotNull(_session.World());
@@ -1204,7 +1204,7 @@ public sealed class LevelGenSessionTests
     {
       // Arrange: A long-running first run; Clear runs in the background, so it pauses run 1
       // and then races its reset against the fresh Start below while run 1 stops.
-      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()));
+      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()), "Start was refused.");
       var clearTask = Task.Run(() => _session.Clear());
 
       // Act: Wait for the pause to stop run 1, then claim the next run while Clear is
@@ -1220,7 +1220,7 @@ public sealed class LevelGenSessionTests
       var result = _session.Status().Result;
 
       // Assert: The fresh start was never refused: the state was non-running when claimed.
-      Assert.True(startedNew);
+      Assert.True(startedNew, "Start was refused.");
 
       // Assert: Whichever side won the race, the surviving run reports a stable state with a
       // visible world. A Clear that waited out run 2 and then wiped it would end in None with
@@ -1238,7 +1238,7 @@ public sealed class LevelGenSessionTests
     {
       // Arrange: A paused run, so the previous run's cancellation source is still installed when
       // the next run claims the state.
-      Assert.True(_session.Start(EnRunKind.Step, Config(sleep: 0)));
+      Assert.True(_session.Start(EnRunKind.Step, Config(sleep: 0)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Paused, _session.Status().Result);
 
@@ -1274,8 +1274,8 @@ public sealed class LevelGenSessionTests
 
         // Assert: Both calls reported success, and no command threw.
         Assert.Null(cancelFailure);
-        Assert.True(startReturned);
-        Assert.True(cancelReturned);
+        Assert.True(startReturned, "Start was refused.");
+        Assert.True(cancelReturned, "Cancel was refused.");
 
         // Assert: The cancellation reached the run that held the claim when Cancel ran. Cancelling
         // the previous run's retired source instead would leave this run untouched, so it would
@@ -1301,7 +1301,7 @@ public sealed class LevelGenSessionTests
     {
       // Arrange: A paused stepwise run whose full placeholder sleep is paid on resume, so the
       // resumed segment is long enough to observe and the paused run's source is still installed.
-      Assert.True(_session.Start(EnRunKind.Step, Config(sleep: 2000)));
+      Assert.True(_session.Start(EnRunKind.Step, Config(sleep: 2000)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Paused, _session.Status().Result);
 
@@ -1337,8 +1337,8 @@ public sealed class LevelGenSessionTests
 
         // Assert: Both calls reported success, and no command threw.
         Assert.Null(cancelFailure);
-        Assert.True(resumeReturned);
-        Assert.True(cancelReturned);
+        Assert.True(resumeReturned, "Resume was refused.");
+        Assert.True(cancelReturned, "Cancel was refused.");
 
         // Assert: The cancellation reached the resumed run. Cancelling the paused run's retired
         // source instead would leave the resumed segment untouched, so it would report Finished.
@@ -1363,7 +1363,7 @@ public sealed class LevelGenSessionTests
     {
       // Arrange: A paused run, so the previous run's generator is still installed when the next
       // run claims the state.
-      Assert.True(_session.Start(EnRunKind.Step, Config(sleep: 0)));
+      Assert.True(_session.Start(EnRunKind.Step, Config(sleep: 0)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Paused, _session.Status().Result);
 
@@ -1399,8 +1399,8 @@ public sealed class LevelGenSessionTests
 
         // Assert: Both calls reported success, and no command threw.
         Assert.Null(pauseFailure);
-        Assert.True(startReturned);
-        Assert.True(pauseReturned);
+        Assert.True(startReturned, "Start was refused.");
+        Assert.True(pauseReturned, "Pause was refused.");
 
         // Assert: The accepted request stopped the new run. Acknowledging the previous run's dead
         // generator instead would leave this run untouched, so it would report Finished.
@@ -1426,7 +1426,7 @@ public sealed class LevelGenSessionTests
     {
       // Arrange: A run long enough that Clear observes it as Running and enters its pause path
       // (60 ms per step: still in flight when Clear checks, yet cancelled from the hook fast).
-      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 600)));
+      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 600)), "Start was refused.");
       Assert.Equal(EnGenResult.Running, _session.Status().Result);
 
       var cleared = false;
@@ -1439,7 +1439,7 @@ public sealed class LevelGenSessionTests
         // longer owns the run it is about to pause.
         _session.BeforeClearPauseTestHook = () =>
         {
-          Assert.True(_session.Cancel());
+          Assert.True(_session.Cancel(), "Cancel was refused.");
           WaitForTerminal(_session);
           nextRunStarted = _session.Start(EnRunKind.All, Config(sleep: 400));
         };
@@ -1450,8 +1450,8 @@ public sealed class LevelGenSessionTests
         WaitForTerminal(_session);
 
         // Assert: Clear refused because a newer run claimed the state it captured.
-        Assert.True(nextRunStarted);
-        Assert.False(cleared);
+        Assert.True(nextRunStarted, "Start was refused.");
+        Assert.False(cleared, "Clear should be refused.");
 
         // Assert: The newer run was never disturbed by the refused Clear: it ran its full step
         // budget instead of stopping at a pause nobody requested for it.
@@ -1475,7 +1475,7 @@ public sealed class LevelGenSessionTests
     public void World_WhenNextRunClaimsDuringCall_ReturnsTheObservedRunsWorld()
     {
       // Arrange: A finished run whose world holds every completed step.
-      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)));
+      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
 
@@ -1485,7 +1485,7 @@ public sealed class LevelGenSessionTests
         // The next run sleeps long enough (100 ms per step) that its own world still shows zero
         // steps while the call is in flight, so the two worlds are distinguishable.
         _session.WorldSampleTestHook = () =>
-          Assert.True(_session.Start(EnRunKind.All, Config(sleep: 1000)));
+          Assert.True(_session.Start(EnRunKind.All, Config(sleep: 1000)), "Start was refused.");
 
         var world = _session.World();
 
@@ -1517,7 +1517,7 @@ public sealed class LevelGenSessionTests
       {
         // Arrange: A finished run whose source is linked to a caller-owned token.
         using var cancellationTokenSource = new CancellationTokenSource();
-        Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0), cancellationTokenSource.Token));
+        Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0), cancellationTokenSource.Token), "Start was refused.");
         WaitForTerminal(_session);
 
         using var barrier = new Barrier(2);
@@ -1557,17 +1557,17 @@ public sealed class LevelGenSessionTests
 
         // Assert: The disposal side of the race went through: the state was terminal beforehand,
         // so both a fresh claim and a reset must always be accepted.
-        if (iteration % 2 == 0) Assert.True(nextRunStarted);
-        else Assert.True(cleared);
+        if (iteration % 2 == 0) Assert.True(nextRunStarted, "Start was refused.");
+        else Assert.True(cleared, "Clear was refused.");
 
         // Act: Settle back to pristine for the next iteration.
         WaitForTerminal(_session);
         if (_session.Status().Result != EnGenResult.None)
-          Assert.True(_session.Clear());
+          Assert.True(_session.Clear(), "Clear was refused.");
       }
 
       // Assert: After the storm, a full run still starts and completes normally.
-      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)));
+      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
       Assert.NotNull(_session.World());

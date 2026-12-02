@@ -75,12 +75,12 @@ public sealed class LevelGraphReachTests
       var graph = CreateEitherKeyGraph();
 
       // Act/Assert: Without keys the exit stays closed; either key opens it.
-      Assert.False(Has(Reach(graph), 4));
-      Assert.True(Has(Reach(graph, 13), 4));
-      Assert.True(Has(Reach(graph, 14), 4));
+      Assert.False(Has(Reach(graph), 4), "Node 4 should not be reached without keys.");
+      Assert.True(Has(Reach(graph, 13), 4), "Node 4 should be reached with key 13.");
+      Assert.True(Has(Reach(graph, 14), 4), "Node 4 should be reached with key 14.");
       // Assert: The open side rooms are always reachable.
-      Assert.True(Has(Reach(graph), 2));
-      Assert.True(Has(Reach(graph), 3));
+      Assert.True(Has(Reach(graph), 2), "Node 2 should be reached without keys.");
+      Assert.True(Has(Reach(graph), 3), "Node 3 should be reached without keys.");
     }
 
     [Fact]
@@ -104,10 +104,10 @@ public sealed class LevelGraphReachTests
       };
 
       // Act/Assert: Half a route is not enough; a complete route is.
-      Assert.False(Has(Reach(graph, 14), 4));
-      Assert.False(Has(Reach(graph, 15), 4));
-      Assert.True(Has(Reach(graph, 14, 15), 4));
-      Assert.True(Has(Reach(graph, 13), 4));
+      Assert.False(Has(Reach(graph, 14), 4), "Node 4 should not be reached with key 14.");
+      Assert.False(Has(Reach(graph, 15), 4), "Node 4 should not be reached with key 15.");
+      Assert.True(Has(Reach(graph, 14, 15), 4), "Node 4 should be reached with keys 14, 15.");
+      Assert.True(Has(Reach(graph, 13), 4), "Node 4 should be reached with key 13.");
     }
 
     [Fact]
@@ -130,8 +130,8 @@ public sealed class LevelGraphReachTests
       };
 
       // Act/Assert: Only held keys count; a key merely lying around is not picked up.
-      Assert.False(Has(Reach(graph), 3));
-      Assert.True(Has(Reach(graph, 13), 3));
+      Assert.False(Has(Reach(graph), 3), "Node 3 should not be reached without keys.");
+      Assert.True(Has(Reach(graph, 13), 3), "Node 3 should be reached with key 13.");
     }
 
     [Fact]
@@ -154,10 +154,10 @@ public sealed class LevelGraphReachTests
       };
 
       // Act/Assert: The second key alone does not get past the first door.
-      Assert.False(Has(Reach(graph, 14), 3));
-      Assert.True(Has(Reach(graph, 13), 2));
-      Assert.False(Has(Reach(graph, 13), 3));
-      Assert.True(Has(Reach(graph, 13, 14), 3));
+      Assert.False(Has(Reach(graph, 14), 3), "Node 3 should not be reached with key 14.");
+      Assert.True(Has(Reach(graph, 13), 2), "Node 2 should be reached with key 13.");
+      Assert.False(Has(Reach(graph, 13), 3), "Node 3 should not be reached with key 13.");
+      Assert.True(Has(Reach(graph, 13, 14), 3), "Node 3 should be reached with keys 13, 14.");
     }
 
     [Fact]
@@ -171,9 +171,9 @@ public sealed class LevelGraphReachTests
       };
 
       // Act/Assert: Either key alone is not enough.
-      Assert.False(Has(Reach(graph, 13), 2));
-      Assert.False(Has(Reach(graph, 14), 2));
-      Assert.True(Has(Reach(graph, 13, 14), 2));
+      Assert.False(Has(Reach(graph, 13), 2), "Node 2 should not be reached with key 13.");
+      Assert.False(Has(Reach(graph, 14), 2), "Node 2 should not be reached with key 14.");
+      Assert.True(Has(Reach(graph, 13, 14), 2), "Node 2 should be reached with keys 13, 14.");
     }
 
     [Fact]
@@ -194,8 +194,8 @@ public sealed class LevelGraphReachTests
       var reached = Reach(graph);
 
       // Assert: Forward through the one-way passage works; backward does not.
-      Assert.True(Has(reached, 3));
-      Assert.False(Has(reached, 1));
+      Assert.True(Has(reached, 3), "Node 3 should be reached.");
+      Assert.False(Has(reached, 1), "Node 1 should not be reached.");
     }
 
     [Fact]
@@ -221,8 +221,8 @@ public sealed class LevelGraphReachTests
       var reached = Reach(graph);
 
       // Assert: Undiscovered secrets still count for walking.
-      Assert.True(Has(reached, 2));
-      Assert.True(Has(reached, 3));
+      Assert.True(Has(reached, 2), "Node 2 should be reached.");
+      Assert.True(Has(reached, 3), "Node 3 should be reached.");
     }
 
     [Fact]
@@ -403,8 +403,8 @@ public sealed class LevelGraphReachTests
       // Act/Assert: Without keys the open part around node 3 is reachable, the exit is not.
       Assert.Equal([Id(1), Id(2), Id(3)], ReachFromNode(graph, 3));
       // Assert: Either key still opens the exit, now walking from node 3.
-      Assert.True(Has(ReachFromNode(graph, 3, 14), 4));
-      Assert.True(Has(ReachFromNode(graph, 3, 13), 4));
+      Assert.True(Has(ReachFromNode(graph, 3, 14), 4), "Node 4 should be reached from node 3 with key 14.");
+      Assert.True(Has(ReachFromNode(graph, 3, 13), 4), "Node 4 should be reached from node 3 with key 13.");
     }
 
     [Fact]

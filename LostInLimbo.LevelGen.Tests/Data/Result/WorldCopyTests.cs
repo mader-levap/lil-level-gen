@@ -149,7 +149,7 @@ public sealed class WorldCopyTests
       Assert.Equal(expected.Reach.Count, actual.Reach.Count);
       foreach (var (startPoiId, required) in expected.Reach)
       {
-        Assert.True(actual.Reach.ContainsKey(startPoiId));
+        Assert.True(actual.Reach.ContainsKey(startPoiId), "Start POI reach entry was not copied.");
         Assert.Equal(required, actual.Reach[startPoiId]);
       }
 
@@ -324,7 +324,7 @@ public sealed class WorldCopyTests
     Assert.Equal(LilCell.Solid(1), source.Map.Spaces[0].GetCell(cell));
     Assert.Equal(TestMaps.FullyPopulated.Duct, source.Map.Spaces[0].GetOwner(cell));
     Assert.Equal(TestMaps.FullyPopulated.Create().Areas[0].Tags, source.Map.Areas[0].Tags);
-    Assert.True(source.Map.Openings[0].Secret);
+    Assert.True(source.Map.Openings[0].Secret, "Source opening should stay secret.");
     Assert.DoesNotContain("copy only", source.Map.Strings);
   }
 }

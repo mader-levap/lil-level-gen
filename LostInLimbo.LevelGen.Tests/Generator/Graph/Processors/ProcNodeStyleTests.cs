@@ -156,7 +156,7 @@ public sealed class ProcNodeStyleTests
         .GroupBy(node => node.Style.Group)
         .ToDictionary(group => group.Key!, group => group.Count());
       Assert.Equal(expectedGroups, counts.Count);
-      Assert.All(counts.Values, count => Assert.True(count >= 1));
+      Assert.All(counts.Values, count => Assert.True(count >= 1, $"A style group has {count} members, expected at least 1."));
     }
 
     [Fact]

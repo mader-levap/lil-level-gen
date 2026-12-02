@@ -269,7 +269,7 @@ public sealed class LevelMapEditorPortalTests
       // Assert: +X (into WallFrom) maps out of To; the image of X × Y is the image of X × the image of Y.
       AssertNear(outOfTo, transform.TransformDirection(Vector3.UnitX));
       AssertNear(transform.TransformDirection(Vector3.UnitZ), Vector3.Cross(transform.TransformDirection(Vector3.UnitX), transform.TransformDirection(Vector3.UnitY)));
-      Assert.True(Math.Abs(transform.Rotation.Length() - 1) < Tolerance);
+      Assert.True(Math.Abs(transform.Rotation.Length() - 1) < Tolerance, $"Rotation {transform.Rotation} is not a unit quaternion.");
     }
 
     [Theory]

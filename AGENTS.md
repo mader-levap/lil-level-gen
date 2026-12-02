@@ -161,6 +161,7 @@ Other rules:
 - As alternative, use mutation checks to ensure tests work.
 - Comment tests. Use the Arrange/Act/Assert convention, for example `// Assert: Value is correct.`
 - For test files with many tests, group them logically into test suites.
+- All assertions must have messages, if possible and practical.
 - No regression tests for full pipeline (these would fail every time some new feature change resulting graph). Make graph by hand instead.
 
 ### Error handling

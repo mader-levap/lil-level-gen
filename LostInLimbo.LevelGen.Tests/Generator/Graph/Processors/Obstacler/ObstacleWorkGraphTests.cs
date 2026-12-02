@@ -150,11 +150,11 @@ public sealed class ObstacleWorkGraphTests
 
       // Assert: Parallel passages to one neighbour still make a dead end; two neighbours do
       // not; secret passages are not counted, so nodes 3 and 4 are dead ends as well.
-      Assert.True(work.IsDeadEnd(0));
-      Assert.False(work.IsDeadEnd(1));
-      Assert.True(work.IsDeadEnd(2));
-      Assert.True(work.IsDeadEnd(3));
-      Assert.True(work.IsDeadEnd(4));
+      Assert.True(work.IsDeadEnd(0), "Node 0 should be a dead end.");
+      Assert.False(work.IsDeadEnd(1), "Node 1 should not be a dead end.");
+      Assert.True(work.IsDeadEnd(2), "Node 2 should be a dead end.");
+      Assert.True(work.IsDeadEnd(3), "Node 3 should be a dead end.");
+      Assert.True(work.IsDeadEnd(4), "Node 4 should be a dead end.");
     }
 
     [Fact]
@@ -429,11 +429,11 @@ public sealed class ObstacleWorkGraphTests
     {
       // Assert: A chokepoint beats an open passage, one open passage beats two chokepoints,
       // and no realistic sum of costs reaches the uncuttable mark.
-      Assert.True(ObstacleWorkGraph.CostChokepoint < ObstacleWorkGraph.CostOpen);
-      Assert.True(ObstacleWorkGraph.CostOpen < 2 * ObstacleWorkGraph.CostChokepoint);
-      Assert.True(ObstacleWorkGraph.CostStack > 0);
+      Assert.True(ObstacleWorkGraph.CostChokepoint < ObstacleWorkGraph.CostOpen, "A chokepoint should cost less than an open passage.");
+      Assert.True(ObstacleWorkGraph.CostOpen < 2 * ObstacleWorkGraph.CostChokepoint, "An open passage should cost less than two chokepoints.");
+      Assert.True(ObstacleWorkGraph.CostStack > 0, "Stacking should have a positive cost.");
       Assert.Equal(0, ObstacleWorkGraph.CostSecret);
-      Assert.True(ObstacleWorkGraph.CostUncuttable > 1_000_000 * ObstacleWorkGraph.CostOpen);
+      Assert.True(ObstacleWorkGraph.CostUncuttable > 1_000_000 * ObstacleWorkGraph.CostOpen, "Uncuttable cost should dwarf any realistic sum.");
     }
 
     [Fact]
@@ -447,7 +447,7 @@ public sealed class ObstacleWorkGraphTests
       var work = new ObstacleWorkGraph(graph, options);
 
       // Assert: The passage is already full.
-      Assert.False(work.IsLockable(0));
+      Assert.False(work.IsLockable(0), "Full passage should not be lockable.");
       Assert.Equal(ObstacleWorkGraph.CostUncuttable, work.MainCutCost(0));
     }
 

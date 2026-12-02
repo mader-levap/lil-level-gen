@@ -87,7 +87,7 @@ public sealed class GraphCancellationTests
 
       // Assert: The graph was filled when cancelled, but the partial graph was discarded,
       // so a resumed run starts again from an empty graph.
-      Assert.True(nodesAtHook > 0);
+      Assert.True(nodesAtHook > 0, "Graph was empty when cancelled.");
       Assert.Empty(world.Graph.Nodes);
       Assert.Empty(world.Graph.Edges);
     }

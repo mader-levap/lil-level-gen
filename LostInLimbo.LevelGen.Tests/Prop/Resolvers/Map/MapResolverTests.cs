@@ -19,6 +19,6 @@ public sealed class MapResolverTests
 
     // Assert: Map validation is enabled and everything else stays at default.
     Assert.Equal(CnfValidMapOpt.DefEnabled, config.ValidatorOpts);
-    Assert.True(config.ValidatorOpts.Enabled);
+    Assert.True(config.ValidatorOpts.Enabled, "Map validation should be enabled.");
   }
 }
