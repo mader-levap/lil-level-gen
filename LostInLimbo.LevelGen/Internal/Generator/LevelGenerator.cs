@@ -181,15 +181,27 @@ internal sealed class LevelGenerator
   private void PublishProgress(EnPhase phase, float phaseFraction)
   {
     _completion = GenerationProgress.Compute(phase, phaseFraction);
-    GenerationStatus status = new()
+    _statusStore.Publish(BuildStatus(EnGenResult.Running));
+  }
+
+  /// <summary>
+  /// Builds a status snapshot of this run with the current completion, validation issues and
+  /// elapsed time; shared by the progress, start and terminal publishes.
+  /// </summary>
+  /// <param name="result">Result to report.</param>
+  /// <param name="error">Exception to attach; only set for <see cref="EnGenResult.Error"/>.</param>
+  /// <returns>The status to publish.</returns>
+  private GenerationStatus BuildStatus(EnGenResult result, Exception? error = null)
+  {
+    return new GenerationStatus
     {
-      Result = EnGenResult.Running,
+      Result = result,
       Seed = Seed,
       Completion = _completion,
+      Error = error,
       ValidationIssues = _validationIssuesSnapshot,
-      Elapsed = _stopwatch.Elapsed
+      Elapsed = _stopwatch.Elapsed,
     };
-    _statusStore.Publish(status);
   }
 
   /// <summary>
@@ -200,7 +212,8 @@ internal sealed class LevelGenerator
   /// Takes <see cref="_pauseGate"/> itself, so callers must not hold it:
   /// the pause flag is rewritten and cleared together with the publish, so a request accepted
   /// by <see cref="TryRequestPause"/> always belongs to the run that publishes next, and no
-  /// stale pause leaks into a later run. Paused, finished and validation-failed results carry
+  /// stale pause leaks into a later run. Paused, finished and validation-failed results (see
+  /// <see cref="EnGenResultExtensions.CarriesWorld"/>) carry
   /// a frozen deep copy of this generator's world into the store (see <see cref="WorldCopy"/>),
   /// so the live instance is never handed out and <c>World</c> reads status and world as one
   /// unit; every other result hides the world by pairing with <see langword="null"/>.
@@ -223,19 +236,8 @@ internal sealed class LevelGenerator
 
       _pauseRequested = false;
       if (result == EnGenResult.Finished) _completion = 1.0f;
-      var world = result is EnGenResult.Paused or EnGenResult.Finished or EnGenResult.ValidationError
-        ? WorldCopy.Copy(_world)
-        : null;
-      GenerationStatus status = new()
-      {
-        Result = result,
-        Seed = Seed,
-        Completion = _completion,
-        Error = error,
-        ValidationIssues = _validationIssuesSnapshot,
-        Elapsed = _stopwatch.Elapsed
-      };
-      _statusStore.Publish(status, world);
+      var world = result.CarriesWorld() ? WorldCopy.Copy(_world) : null;
+      _statusStore.Publish(BuildStatus(result, error), world);
     }
   }
 
@@ -280,7 +282,7 @@ internal sealed class LevelGenerator
     _stopwatch.Start();
     // A resumed run continues from the progress (and elapsed time) the previous run of this
     // generator reached, and keeps the validation warnings reported so far.
-    _statusStore.Publish(new GenerationStatus { Result = EnGenResult.Running, Seed = Seed, Completion = _completion, ValidationIssues = _validationIssuesSnapshot, Elapsed = _stopwatch.Elapsed });
+    _statusStore.Publish(BuildStatus(EnGenResult.Running));
     try
     {
       // First checkpoint: a token cancelled before the run got going ends it right away.
@@ -349,6 +351,27 @@ internal sealed class LevelGenerator
   #region Phases
 
   /// <summary>
+  /// Step-boundary checkpoint shared by every phase: ends the run on a pending pause or a
+  /// cancelled token before the next step starts.
+  /// </summary>
+  /// <remarks>
+  /// The pause is checked first, so a run with both pending stops as a pause here; a
+  /// cancellation that wins elsewhere is still rewritten to <see cref="EnGenResult.Paused"/>
+  /// by <see cref="PublishTerminal"/>.
+  /// </remarks>
+  /// <param name="cancellationToken">Token governing this run.</param>
+  /// <returns>True when a pause is pending and the run should end.</returns>
+  /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is cancelled.</exception>
+  private bool StopRequested(CancellationToken cancellationToken)
+  {
+    // Pause checkpoint: a request pending before the next step starts ends the run.
+    if (_pauseRequested) return true;
+    // Cancellation checkpoint: a token cancelled before the next step starts ends the run.
+    cancellationToken.ThrowIfCancellationRequested();
+    return false;
+  }
+
+  /// <summary>
   /// <para>Execute the prepass generator. This is considered a single step.</para>
   /// </summary>
   /// <returns>
@@ -359,10 +382,8 @@ internal sealed class LevelGenerator
   {
     // Are we in the correct phase?
     if (_world.Phase != EnPhase.Prepass) return true;
-    // Pause checkpoint: a request pending before the next step starts ends the run.
-    if (_pauseRequested) return false;
-    // Cancellation checkpoint: a token cancelled before the next step starts ends the run.
-    cancellationToken.ThrowIfCancellationRequested();
+    // Pause or cancellation checkpoint before the next step starts.
+    if (StopRequested(cancellationToken)) return false;
 
     PrepassGenerator prepassGenerator = new(_config);
     _prepData = prepassGenerator.Create();
@@ -394,10 +415,8 @@ internal sealed class LevelGenerator
   {
     // Are we in the correct phase?
     if (_world.Phase != EnPhase.Graph) return true;
-    // Pause checkpoint: a request pending before the next step starts ends the run.
-    if (_pauseRequested) return false;
-    // Cancellation checkpoint: a token cancelled before the next step starts ends the run.
-    cancellationToken.ThrowIfCancellationRequested();
+    // Pause or cancellation checkpoint before the next step starts.
+    if (StopRequested(cancellationToken)) return false;
 
     GraphGenerator graphGenerator = new(_config, GetPrepData(), _world);
     GraphRunResult result = graphGenerator.Execute(cancellationToken);
@@ -461,10 +480,8 @@ internal sealed class LevelGenerator
     var stepsRun = 0;
     while (stepsRun < maxStepsThisRun && !IsMapGenerationComplete())
     {
-      // Pause checkpoint: a request pending before the next step starts ends the run.
-      if (_pauseRequested) return false;
-      // Cancellation checkpoint: a token cancelled before the next step starts ends the run.
-      cancellationToken.ThrowIfCancellationRequested();
+      // Pause or cancellation checkpoint before the next step starts.
+      if (StopRequested(cancellationToken)) return false;
 
       MapGenerator mapGenerator = new(_config, GetPrepData(), _world);
       MapRunResult result = mapGenerator.ExecuteStep();
@@ -497,10 +514,8 @@ internal sealed class LevelGenerator
   {
     // Are we in the correct phase?
     if (_world.Phase != EnPhase.Finalization) return;
-    // Pause checkpoint: a request pending before the next step starts ends the run.
-    if (_pauseRequested) return;
-    // Cancellation checkpoint: a token cancelled before the next step starts ends the run.
-    cancellationToken.ThrowIfCancellationRequested();
+    // Pause or cancellation checkpoint before the next step starts.
+    if (StopRequested(cancellationToken)) return;
 
     // Enabled is the generator's switch; the validator itself always validates.
     LilResult mapValidationResult = _config.Map.ValidatorOpts.Enabled

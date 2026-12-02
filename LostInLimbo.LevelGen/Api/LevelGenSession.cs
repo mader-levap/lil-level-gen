@@ -410,9 +410,7 @@ public sealed class LevelGenSession
     var snapshot = _statusStore.CurrentSnapshot;
     WorldSampleTestHook?.Invoke();
     var result = snapshot.Status.Result;
-    return result is EnGenResult.Paused or EnGenResult.Finished or EnGenResult.ValidationError
-      ? WorldCopy.Copy(snapshot.World)
-      : null;
+    return result.CarriesWorld() ? WorldCopy.Copy(snapshot.World) : null;
   }
 
   #endregion
