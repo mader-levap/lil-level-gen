@@ -5,7 +5,7 @@ using LostInLimbo.LevelGen.Data.Result.Graph;
 namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Meta;
 
 /// <summary>
-/// POI lookups on a <see cref="LilNode"/>, shared by builders, processors and the validator.
+/// POI lookups and the edge-capacity rule on a <see cref="LilNode"/>, shared by builders, processors and the validator.
 /// </summary>
 /// <remarks>
 /// Extension methods: called as <c>node.HasPoi(type)</c>, yet they add nothing to the public
@@ -42,5 +42,20 @@ internal static class LilNodeExtensions
     }
 
     return null;
+  }
+
+  /// <summary>
+  /// Checks whether a node may hold the given total number of relationships under its
+  /// <see cref="LilNode.MaxEdges"/> hard cap; a negative cap means no limit.
+  /// </summary>
+  /// <param name="node">Node to check.</param>
+  /// <param name="edgeCount">Total relationship count to test, including any the caller plans to add.</param>
+  /// <returns>True when the cap is negative or <paramref name="edgeCount"/> does not exceed it.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="node"/> is null.</exception>
+  public static bool HasEdgeCapacity(this LilNode node, int edgeCount)
+  {
+    if (node is null) throw new ArgumentNullException(nameof(node));
+
+    return node.MaxEdges < 0 || edgeCount <= node.MaxEdges;
   }
 }

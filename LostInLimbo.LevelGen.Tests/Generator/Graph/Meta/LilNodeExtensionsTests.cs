@@ -5,7 +5,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Graph.Meta;
 namespace LostInLimbo.LevelGen.Tests.Generator.Graph.Meta;
 
 /// <summary>
-/// Tests the POI lookups of <see cref="LilNodeExtensions"/>.
+/// Tests the POI lookups and the edge-capacity rule of <see cref="LilNodeExtensions"/>.
 /// </summary>
 public sealed class LilNodeExtensionsTests
 {
@@ -81,5 +81,28 @@ public sealed class LilNodeExtensionsTests
     // Act/Assert: Both lookups reject it naming the parameter.
     Assert.Throws<ArgumentNullException>("node", () => node.HasPoi(EnPoiType.Start));
     Assert.Throws<ArgumentNullException>("node", () => node.FindPoi(EnPoiType.Start));
+  }
+
+  [Theory]
+  [InlineData(-1, 0, true)]
+  [InlineData(-1, 1000, true)]
+  [InlineData(0, 0, true)]
+  [InlineData(0, 1, false)]
+  [InlineData(2, 2, true)]
+  [InlineData(2, 3, false)]
+  public void HasEdgeCapacity_ComparesCountWithCap(int maxEdges, int edgeCount, bool expected)
+  {
+    // Arrange: Node with the given cap.
+    var node = GraphTestCreate.Node(1) with { MaxEdges = maxEdges };
+
+    // Act/Assert: A negative cap is unlimited, otherwise the count may reach the cap but not exceed it.
+    Assert.Equal(expected, node.HasEdgeCapacity(edgeCount));
+  }
+
+  [Fact]
+  public void HasEdgeCapacity_WithNullNode_ThrowsArgumentNullException()
+  {
+    // Act/Assert: Null node is rejected by name.
+    Assert.Throws<ArgumentNullException>("node", () => ((LilNode)null!).HasEdgeCapacity(0));
   }
 }

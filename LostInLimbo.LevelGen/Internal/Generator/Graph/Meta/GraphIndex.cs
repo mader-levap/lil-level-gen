@@ -73,6 +73,59 @@ internal static class GraphIndex
   }
 
   /// <summary>
+  /// Counts the relationships touching every node, keyed by node identifier. Lenient: an
+  /// endpoint that is not in the graph is skipped, because the validator reports dangling
+  /// edges separately and callers only need degrees for capacity checks.
+  /// </summary>
+  /// <param name="graph">Graph to count; only read.</param>
+  /// <returns>
+  /// Relationship count per node identifier; every node is present, an isolated one with 0.
+  /// Each edge counts once at each end (parallel passages count twice, secret edges count).
+  /// Nodes sharing an identifier share one count.
+  /// </returns>
+  public static Dictionary<Guid, int> CountDegreesById(LilGraph graph)
+  {
+    var degrees = new Dictionary<Guid, int>(graph.Nodes.Count);
+    foreach (var node in graph.Nodes)
+    {
+      degrees[node.Id] = 0;
+    }
+
+    foreach (var edge in graph.Edges)
+    {
+      if (degrees.TryGetValue(edge.From, out var fromDegree)) degrees[edge.From] = fromDegree + 1;
+      if (degrees.TryGetValue(edge.To, out var toDegree)) degrees[edge.To] = toDegree + 1;
+    }
+
+    return degrees;
+  }
+
+  /// <summary>
+  /// Counts the relationships touching every node, by node index. Strict: every endpoint
+  /// must resolve to a node.
+  /// </summary>
+  /// <param name="graph">Graph to count; only read.</param>
+  /// <returns>
+  /// Relationship count per index in <see cref="LilGraph.Nodes"/>. Each edge counts once at
+  /// each end (parallel passages count twice, secret edges count).
+  /// </returns>
+  /// <exception cref="ArgumentException">Two nodes share an identifier.</exception>
+  /// <exception cref="InvalidOperationException">An edge references a missing node.</exception>
+  public static int[] CountDegreesByIndex(LilGraph graph)
+  {
+    var indexById = IndexNodesById(graph);
+    var degrees = new int[graph.Nodes.Count];
+    foreach (var edge in graph.Edges)
+    {
+      var (from, to) = ResolveEndpoints(indexById, edge);
+      degrees[from]++;
+      degrees[to]++;
+    }
+
+    return degrees;
+  }
+
+  /// <summary>
   /// Creates the list <c>0, 1, ..., count - 1</c>.
   /// </summary>
   /// <param name="count">Number of indices.</param>

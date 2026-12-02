@@ -5,7 +5,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Graph.Meta;
 
 /// <summary>
 /// Tests <see cref="GraphIndex"/>: identifier-sorted visit orders, node indexing and strict
-/// endpoint resolution.
+/// endpoint resolution, and per-node relationship counts.
 /// </summary>
 public sealed class GraphIndexTests
 {
@@ -123,6 +123,100 @@ public sealed class GraphIndexTests
       // Act/Assert: The missing endpoint is reported by name.
       var exception = Assert.Throws<InvalidOperationException>(() => GraphIndex.ResolveEndpoints(indexById, edge));
       Assert.Contains(unknown.ToString(), exception.Message);
+    }
+  }
+
+  /// <summary>Tests of the per-node relationship counts.</summary>
+  public sealed class DegreeTests
+  {
+    /// <summary>Identifier of a node that is not in any test graph.</summary>
+    private static readonly Guid Unknown = new("00000000-0000-0000-0000-0000000000ff");
+
+    /// <summary>Creates an edge between two nodes; the identifier is irrelevant to counting.</summary>
+    private static LilEdge Edge(Guid from, Guid to) => new() { Id = Guid.NewGuid(), From = from, To = to };
+
+    [Fact]
+    public void CountDegreesById_CountsBothEndsAndParallelEdges()
+    {
+      // Arrange: Low-Mid twice (parallel), Mid-High once, plus a node with no edges.
+      var isolated = new Guid("00000000-0000-0000-0000-000000000004");
+      var graph = new LilGraph
+      {
+        Nodes = [Node(High), Node(Low), Node(Mid), Node(isolated)],
+        Edges = [Edge(Low, Mid), Edge(Mid, Low), Edge(Mid, High)],
+      };
+
+      // Act: Count.
+      var degrees = GraphIndex.CountDegreesById(graph);
+
+      // Assert: Each end counts, the parallel pair counts twice, the isolated node is present with 0.
+      Assert.Equal(4, degrees.Count);
+      Assert.Equal(2, degrees[Low]);
+      Assert.Equal(3, degrees[Mid]);
+      Assert.Equal(1, degrees[High]);
+      Assert.Equal(0, degrees[isolated]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CountDegreesById_WithUnknownEndpoint_CountsOnlyKnownEnd(bool unknownFrom)
+    {
+      // Arrange: One edge between Low and a node outside the graph.
+      var graph = new LilGraph
+      {
+        Nodes = [Node(Low)],
+        Edges = [unknownFrom ? Edge(Unknown, Low) : Edge(Low, Unknown)],
+      };
+
+      // Act: Count.
+      var degrees = GraphIndex.CountDegreesById(graph);
+
+      // Assert: Low counts the edge; the unknown node gains no entry.
+      Assert.Equal(1, degrees[Low]);
+      Assert.False(degrees.ContainsKey(Unknown));
+    }
+
+    [Fact]
+    public void CountDegrees_WithEmptyGraph_ReturnEmpty()
+    {
+      // Act/Assert: Both variants return empty results.
+      Assert.Empty(GraphIndex.CountDegreesById(new LilGraph()));
+      Assert.Empty(GraphIndex.CountDegreesByIndex(new LilGraph()));
+    }
+
+    [Fact]
+    public void CountDegreesByIndex_CountsInStorageOrder()
+    {
+      // Arrange: Unsorted graph (High, Low, Mid) with a triangle plus a second High-Low edge.
+      var graph = CreateUnsortedGraph();
+      graph.Edges.Add(Edge(Low, High));
+
+      // Act: Count.
+      var degrees = GraphIndex.CountDegreesByIndex(graph);
+
+      // Assert: High and Low have 3, Mid has 2, in storage order.
+      Assert.Equal([3, 3, 2], degrees);
+    }
+
+    [Fact]
+    public void CountDegreesByIndex_WithUnknownEndpoint_ThrowsInvalidOperationException()
+    {
+      // Arrange: An edge to a node outside the graph.
+      var graph = new LilGraph { Nodes = [Node(Low)], Edges = [Edge(Low, Unknown)] };
+
+      // Act/Assert: The strict variant refuses it.
+      Assert.Throws<InvalidOperationException>(() => GraphIndex.CountDegreesByIndex(graph));
+    }
+
+    [Fact]
+    public void CountDegreesByIndex_WithDuplicateId_ThrowsArgumentException()
+    {
+      // Arrange: Two nodes sharing an identifier.
+      var graph = new LilGraph { Nodes = [Node(Low), Node(Low)] };
+
+      // Act/Assert: The strict variant refuses it.
+      Assert.Throws<ArgumentException>(() => GraphIndex.CountDegreesByIndex(graph));
     }
   }
 }

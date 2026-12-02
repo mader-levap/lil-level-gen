@@ -286,21 +286,11 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
   /// <remarks>Runs after <see cref="Setup"/>, so every node identifier is known to be unique.</remarks>
   private void CheckMaxEdges()
   {
-    var degrees = new Dictionary<Guid, int>(_graph!.Nodes.Count);
-    foreach (var node in _graph.Nodes)
+    var graph = _graph!;
+    var degrees = GraphIndex.CountDegreesById(graph);
+    foreach (var node in graph.Nodes)
     {
-      degrees[node.Id] = 0;
-    }
-
-    foreach (var edge in _graph.Edges)
-    {
-      if (degrees.TryGetValue(edge.From, out var fromDegree)) degrees[edge.From] = fromDegree + 1;
-      if (degrees.TryGetValue(edge.To, out var toDegree)) degrees[edge.To] = toDegree + 1;
-    }
-
-    foreach (var node in _graph.Nodes)
-    {
-      if (node.MaxEdges >= 0 && degrees[node.Id] > node.MaxEdges)
+      if (!node.HasEdgeCapacity(degrees[node.Id]))
         _issues.Error(EnIssueCode.NodeOverMaxEdges,
           $"Node {node.Id} has {degrees[node.Id]} relationships, over its MaxEdges cap of {node.MaxEdges}.",
           LilIssueSubject.Node(node.Id));

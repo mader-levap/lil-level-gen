@@ -90,7 +90,7 @@ internal sealed class ProcNodeRelSize : AGraphProcessor<CnfProcNodeRelSizeOpt>
 
     var dominant = Random.NextInt(_stepValues.Length);
 
-    var degrees = GetDegrees();
+    var degrees = GraphIndex.CountDegreesByIndex(Graph);
     var (minDegree, maxDegree) = GetRange(degrees);
     var (minPois, maxPois) = GetPoiRange();
 
@@ -108,27 +108,6 @@ internal sealed class ProcNodeRelSize : AGraphProcessor<CnfProcNodeRelSizeOpt>
   }
 
   #region Internals
-
-  /// <summary>
-  /// Counts how many relationships touch each node, in node-index order. Both endpoints
-  /// count for every edge - a passage is a relationship of both its nodes, one-way or not.
-  /// </summary>
-  /// <returns>Relationship count per node index.</returns>
-  /// <exception cref="InvalidOperationException">An edge references a missing node.</exception>
-  /// <exception cref="ArgumentException">Two nodes share an identifier.</exception>
-  private int[] GetDegrees()
-  {
-    var indexById = GraphIndex.IndexNodesById(Graph);
-    var degrees = new int[Graph.Nodes.Count];
-    foreach (var edge in Graph.Edges)
-    {
-      var (from, to) = GraphIndex.ResolveEndpoints(indexById, edge);
-      degrees[from]++;
-      degrees[to]++;
-    }
-
-    return degrees;
-  }
 
   /// <summary>
   /// Finds the smallest and largest value of a set of counts.

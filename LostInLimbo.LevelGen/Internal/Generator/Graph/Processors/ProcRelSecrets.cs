@@ -111,7 +111,7 @@ internal sealed class ProcRelSecrets : AGraphProcessor<CnfProcRelSecretsOpt>
     // Host candidates are the nodes present on entry, in Id order; secrets created by this
     // pass never become ordinary hosts - nesting only happens through the secret roll.
     var hosts = GraphIndex.NodeVisitOrder(Graph);
-    var degrees = BuildDegrees();
+    var degrees = GraphIndex.CountDegreesById(Graph);
     var secrets = new List<LilNode>(Options.Amount);
 
     for (var ordinal = 0; ordinal < Options.Amount; ordinal++)
@@ -255,7 +255,7 @@ internal sealed class ProcRelSecrets : AGraphProcessor<CnfProcRelSecretsOpt>
   /// <returns>True when the node has enough capacity; a negative cap always counts as unlimited.</returns>
   private static bool HasCapacity(LilNode node, Dictionary<Guid, int> degrees, int slots)
   {
-    return node.MaxEdges < 0 || degrees[node.Id] + slots <= node.MaxEdges;
+    return node.HasEdgeCapacity(degrees[node.Id] + slots);
   }
 
   /// <summary>
@@ -333,7 +333,7 @@ internal sealed class ProcRelSecrets : AGraphProcessor<CnfProcRelSecretsOpt>
   /// Builds the undirected neighbor lists used for the exit search: every passage
   /// contributes both directions, conditional passages are dropped unless they are
   /// explicitly allowed, and references to unknown nodes are ignored like in
-  /// <see cref="BuildDegrees"/>.
+  /// <see cref="GraphIndex.CountDegreesById"/>.
   /// </summary>
   /// <param name="ignoreConditionals">True to keep conditional passages.</param>
   /// <returns>Neighbor list per node identifier.</returns>
@@ -356,29 +356,6 @@ internal sealed class ProcRelSecrets : AGraphProcessor<CnfProcRelSecretsOpt>
     }
 
     return adjacency;
-  }
-
-  /// <summary>
-  /// Counts the relationships touching every node present on entry. Edges referencing a
-  /// node that does not exist are ignored - the validator reports those; this pass only
-  /// needs degrees for the capacity checks.
-  /// </summary>
-  /// <returns>Relationship count per node identifier; zero for edge-less graphs.</returns>
-  private Dictionary<Guid, int> BuildDegrees()
-  {
-    var degrees = new Dictionary<Guid, int>(Graph.Nodes.Count);
-    foreach (var node in Graph.Nodes)
-    {
-      degrees[node.Id] = 0;
-    }
-
-    foreach (var edge in Graph.Edges)
-    {
-      if (degrees.ContainsKey(edge.From)) degrees[edge.From]++;
-      if (degrees.ContainsKey(edge.To)) degrees[edge.To]++;
-    }
-
-    return degrees;
   }
 
   #endregion
