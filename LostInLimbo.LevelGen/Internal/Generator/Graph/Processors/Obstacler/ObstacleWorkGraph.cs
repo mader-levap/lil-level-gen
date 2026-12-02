@@ -207,6 +207,44 @@ internal sealed class ObstacleWorkGraph
   public ReadOnlySpan<int> IncidentEdges(int node) => _incident[node];
 
   /// <summary>
+  /// Breadth-first flood over the passages a predicate allows, treating all of them as two-way:
+  /// a one-way passage is walked against its direction too.
+  /// </summary>
+  /// <remarks>
+  /// The predicate is evaluated for each edge leading to a node not yet reached. The start is
+  /// always reached, even when it is blocked. Deterministic: the result depends only on the
+  /// structure, the predicate and the blocked set.
+  /// </remarks>
+  /// <param name="start">Work index of the node to start from.</param>
+  /// <param name="usable">Decides per edge work index whether the passage may be walked.</param>
+  /// <param name="blocked">Nodes that must never be entered; null blocks nothing.</param>
+  /// <returns>Flags of the reached nodes, by node work index, the start included.</returns>
+  public bool[] Flood(int start, Func<int, bool> usable, bool[]? blocked)
+  {
+    var reached = new bool[_nodes.Length];
+    var queue = new Queue<int>();
+    reached[start] = true;
+    queue.Enqueue(start);
+
+    while (queue.Count > 0)
+    {
+      var node = queue.Dequeue();
+      foreach (var edge in _incident[node])
+      {
+        var next = OtherEnd(edge, node);
+        if (reached[next]) continue;
+        if (blocked != null && blocked[next]) continue;
+        if (!usable(edge)) continue;
+
+        reached[next] = true;
+        queue.Enqueue(next);
+      }
+    }
+
+    return reached;
+  }
+
+  /// <summary>
   /// Checks whether a node is a dead end: all its ordinary (non-secret) passages lead to at
   /// most one other node. Parallel passages to the same neighbour do not change that, and a
   /// node whose only passages are secret counts as a dead end too.
@@ -432,38 +470,6 @@ internal sealed class ObstacleWorkGraph
     }
 
     return new CutCandidate(target, lockEdges, farNodes, ordinaryWidth, cost, maxConditions);
-  }
-
-  /// <summary>
-  /// Breadth-first flood over the passages a predicate allows, treating all of them as two-way.
-  /// </summary>
-  /// <param name="start">Work index of the node to start from.</param>
-  /// <param name="usable">Decides per edge work index whether the passage may be walked.</param>
-  /// <param name="blocked">Nodes that must never be entered; null blocks nothing.</param>
-  /// <returns>Flags of the reached nodes, the start included.</returns>
-  private bool[] Flood(int start, Func<int, bool> usable, bool[]? blocked)
-  {
-    var reached = new bool[_nodes.Length];
-    var queue = new Queue<int>();
-    reached[start] = true;
-    queue.Enqueue(start);
-
-    while (queue.Count > 0)
-    {
-      var node = queue.Dequeue();
-      foreach (var edge in _incident[node])
-      {
-        var next = OtherEnd(edge, node);
-        if (reached[next]) continue;
-        if (blocked != null && blocked[next]) continue;
-        if (!usable(edge)) continue;
-
-        reached[next] = true;
-        queue.Enqueue(next);
-      }
-    }
-
-    return reached;
   }
 
   #endregion

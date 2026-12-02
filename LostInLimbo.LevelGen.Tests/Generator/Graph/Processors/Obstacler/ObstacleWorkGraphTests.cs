@@ -679,4 +679,80 @@ public sealed class ObstacleWorkGraphTests
       Assert.Throws<ArgumentException>(() => work.BuildCandidate(0, 1, [0], [1, 1]));
     }
   }
+
+  /// <summary>Tests the two-way flood over a predicate and a blocked set.</summary>
+  public sealed class FloodTests
+  {
+    /// <summary>Node count of the test chains; node k has work index k - 1.</summary>
+    private const int ChainLength = 5;
+
+    [Fact]
+    public void Flood_WithEverythingUsable_ReachesWholeChain()
+    {
+      // Arrange: A plain chain.
+      var work = CreateWorkGraph(ChainLength, Chain(ChainLength));
+
+      // Act: Flood from the middle.
+      var reached = work.Flood(2, _ => true, blocked: null);
+
+      // Assert: Every node, both directions.
+      Assert.All(reached, Assert.True);
+    }
+
+    [Fact]
+    public void Flood_WithOneWayPassages_WalksThemBothWays()
+    {
+      // Arrange: A chain of one-way passages 1 -> 2 -> 3.
+      var work = CreateWorkGraph(3, new Passage(1, 2, OneWay: true), new Passage(2, 3, OneWay: true));
+
+      // Act: Flood from the last node, against every passage.
+      var reached = work.Flood(2, _ => true, blocked: null);
+
+      // Assert: Direction is ignored.
+      Assert.Equal([true, true, true], reached);
+    }
+
+    [Fact]
+    public void Flood_WithRejectedEdge_StopsThere()
+    {
+      // Arrange: A chain whose edge 2 (nodes 3 - 4) is not usable.
+      var work = CreateWorkGraph(ChainLength, Chain(ChainLength));
+
+      // Act: Flood from the first node.
+      var reached = work.Flood(0, edge => edge != 2, blocked: null);
+
+      // Assert: Nodes 1 - 3 only.
+      Assert.Equal([true, true, true, false, false], reached);
+    }
+
+    [Fact]
+    public void Flood_WithBlockedNode_NeverEntersItButReachesBlockedStart()
+    {
+      // Arrange: A chain with node 3 blocked.
+      var work = CreateWorkGraph(ChainLength, Chain(ChainLength));
+      var blocked = new bool[ChainLength];
+      blocked[2] = true;
+
+      // Act: Flood from the first node, and from the blocked node itself.
+      var fromFirst = work.Flood(0, _ => true, blocked);
+      var fromBlocked = work.Flood(2, _ => true, blocked);
+
+      // Assert: The blocked node cuts the chain; as the start it is reached and the flood leaves it both ways.
+      Assert.Equal([true, true, false, false, false], fromFirst);
+      Assert.All(fromBlocked, Assert.True);
+    }
+
+    [Fact]
+    public void Flood_WithNothingUsable_ReachesOnlyStart()
+    {
+      // Arrange: A plain chain.
+      var work = CreateWorkGraph(ChainLength, Chain(ChainLength));
+
+      // Act: Flood with every passage rejected.
+      var reached = work.Flood(3, _ => false, blocked: null);
+
+      // Assert: Just the start.
+      Assert.Equal([false, false, false, true, false], reached);
+    }
+  }
 }

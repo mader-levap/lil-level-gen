@@ -252,26 +252,22 @@ internal sealed class ObstaclePassSide
   private bool[] FloodWithoutPair(int origin, int first, int second)
   {
     var work = _state.Work;
-    var reached = new bool[work.NodeCount];
-    var queue = new Queue<int>();
-    reached[origin] = true;
-    queue.Enqueue(origin);
+    return work.Flood(origin, edge => !JoinsPair(work, edge, first, second), blocked: null);
+  }
 
-    while (queue.Count > 0)
-    {
-      var node = queue.Dequeue();
-      foreach (var edge in work.IncidentEdges(node))
-      {
-        var next = work.OtherEnd(edge, node);
-        if (reached[next]) continue;
-        if ((node == first && next == second) || (node == second && next == first)) continue;
-
-        reached[next] = true;
-        queue.Enqueue(next);
-      }
-    }
-
-    return reached;
+  /// <summary>
+  /// Checks whether a passage joins exactly the given node pair, in either direction.
+  /// </summary>
+  /// <param name="work">Work graph the edge belongs to.</param>
+  /// <param name="edge">Edge work index.</param>
+  /// <param name="first">One node of the pair.</param>
+  /// <param name="second">The other node of the pair.</param>
+  /// <returns>True when the passage links <paramref name="first"/> and <paramref name="second"/>.</returns>
+  private static bool JoinsPair(ObstacleWorkGraph work, int edge, int first, int second)
+  {
+    var from = work.EdgeFrom(edge);
+    var to = work.EdgeTo(edge);
+    return (from == first && to == second) || (from == second && to == first);
   }
 
   /// <summary>
