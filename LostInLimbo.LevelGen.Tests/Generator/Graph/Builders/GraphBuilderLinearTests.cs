@@ -780,6 +780,25 @@ public sealed class GraphBuilderLinearTests
       Assert.Throws<InvalidOperationException>(
         () => GraphTestSupport.Build(EnGraphBuilder.Linear, new CnfGraph { Size = size }));
     }
+
+    [Fact]
+    public void Build_WithFixedSeed_MatchesPinnedRelationships()
+    {
+      // Arrange: A 12-node chain with extra relationships only (no obstacles, no secrets).
+      var config = new CnfGraph { Size = 12, Connectivity = 8, Complexity = 0, ProcOpts = GraphTestSupport.NoSecrets };
+
+      // Act: Build with the default seed.
+      var (_, graph) = GraphTestSupport.Build(EnGraphBuilder.Linear, config);
+
+      // Assert: Skeleton plus extras (chain indices, from > to) match the pinned draws, so the
+      // target eligibility, skip window, distance weighting and draw order cannot silently change.
+      var pairs = string.Join(",", graph.Edges.Select(edge =>
+        $"{graph.Nodes.FindIndex(node => node.Id == edge.From)}>{graph.Nodes.FindIndex(node => node.Id == edge.To)}"));
+      Assert.Equal(
+        "0>1,1>2,2>3,3>4,4>5,5>6,6>7,7>8,8>9,9>10,10>11,"   // Skeleton.
+        + "2>5,8>10,9>11,6>7,4>5,8>9,4>6,5>6",            // Extras.
+        pairs);
+    }
   }
 
   /// <summary>Tests for beatability of the produced graphs.</summary>

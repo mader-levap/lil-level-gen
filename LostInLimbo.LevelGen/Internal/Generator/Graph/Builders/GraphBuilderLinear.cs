@@ -191,9 +191,7 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
       var sources = new List<int>();
       for (var from = 0; from < size - 1; from++)
       {
-        if (extraOutDegrees[from] >= _config.MaxExtraDegree) continue;
-        if (degrees[from] >= _config.MaxEdges) continue;
-        if (HasEligibleTarget(from, degrees, extraInDegrees, extraPairs, size)) sources.Add(from);
+        if (IsEligibleSource(from, degrees, extraOutDegrees, extraInDegrees, extraPairs, size)) sources.Add(from);
       }
 
       // No source with an eligible target remains; excess connectivity is ignored.
@@ -219,6 +217,25 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
   }
 
   /// <summary>
+  /// Checks whether a node may be the source of the next extra relationship: it is under
+  /// <see cref="CnfGraphBuilderLinear.MaxExtraDegree"/> out, under <see cref="CnfGraphBuilderLinear.MaxEdges"/>
+  /// in total and has at least one eligible target. The cheap capacity checks run first.
+  /// </summary>
+  /// <param name="from">Index of the candidate source; never the last node.</param>
+  /// <param name="degrees">Total relationships per node.</param>
+  /// <param name="extraOutDegrees">Extra relationships per source node.</param>
+  /// <param name="extraInDegrees">Extra relationships per target node.</param>
+  /// <param name="extraPairs">Pairs that already carry an extra relationship.</param>
+  /// <param name="size">Total number of nodes.</param>
+  /// <returns>True when the node can place an extra relationship forward.</returns>
+  private bool IsEligibleSource(int from, int[] degrees, int[] extraOutDegrees, int[] extraInDegrees, bool[,] extraPairs, int size)
+  {
+    if (extraOutDegrees[from] >= _config.MaxExtraDegree) return false;
+    if (degrees[from] >= _config.MaxEdges) return false;
+    return HasEligibleTarget(from, degrees, extraInDegrees, extraPairs, size);
+  }
+
+  /// <summary>
   /// Checks whether a source can place at least one extra relationship forward.
   /// </summary>
   /// <param name="from">Index of the source node; never the last node.</param>
@@ -229,16 +246,43 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
   /// <returns>True when at least one target within the skip window is eligible.</returns>
   private bool HasEligibleTarget(int from, int[] degrees, int[] extraInDegrees, bool[,] extraPairs, int size)
   {
-    var lastTarget = Math.Min(from + _config.MaxSkipDistance + 1, size - 1);
+    var lastTarget = LastTarget(from, size);
     for (var to = from + 1; to <= lastTarget; to++)
     {
-      if (extraPairs[from, to]) continue;
-      if (extraInDegrees[to] >= _config.MaxExtraDegree) continue;
-      if (degrees[to] >= _config.MaxEdges) continue;
-      return true;
+      if (IsEligibleTarget(from, to, degrees, extraInDegrees, extraPairs)) return true;
     }
 
     return false;
+  }
+
+  /// <summary>
+  /// Finds the end of the skip window of a source: the farthest node an extra relationship from
+  /// it may reach, skipping at most <see cref="CnfGraphBuilderLinear.MaxSkipDistance"/> nodes.
+  /// </summary>
+  /// <param name="from">Index of the source node.</param>
+  /// <param name="size">Total number of nodes.</param>
+  /// <returns>Index of the last target, inclusive; clamped to the last node.</returns>
+  private int LastTarget(int from, int size)
+  {
+    return Math.Min(from + _config.MaxSkipDistance + 1, size - 1);
+  }
+
+  /// <summary>
+  /// Checks whether a node inside the source's skip window may take an extra relationship from
+  /// it: the pair carries no extra yet, and the target is under
+  /// <see cref="CnfGraphBuilderLinear.MaxExtraDegree"/> in and under <see cref="CnfGraphBuilderLinear.MaxEdges"/> in total.
+  /// </summary>
+  /// <param name="from">Index of the source node.</param>
+  /// <param name="to">Index of the candidate target; after <paramref name="from"/>, within the skip window.</param>
+  /// <param name="degrees">Total relationships per node.</param>
+  /// <param name="extraInDegrees">Extra relationships per target node.</param>
+  /// <param name="extraPairs">Pairs that already carry an extra relationship.</param>
+  /// <returns>True when the target is eligible.</returns>
+  private bool IsEligibleTarget(int from, int to, int[] degrees, int[] extraInDegrees, bool[,] extraPairs)
+  {
+    if (extraPairs[from, to]) return false;
+    if (extraInDegrees[to] >= _config.MaxExtraDegree) return false;
+    return degrees[to] < _config.MaxEdges;
   }
 
   /// <summary>
@@ -278,7 +322,7 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
   /// <summary>
   /// Picks a target for the given source among its eligible targets, weighted linearly by
   /// remaining skips: the adjacent node counts <see cref="CnfGraphBuilderLinear.MaxSkipDistance"/> + 1, one node
-  /// skipped counts <see cref="CnfGraphBuilderLinear.MaxSkipDistance"/>, and so on down to 1 for the farthest skip.
+  /// skipped counts <see cref="CnfGraphBuilderLinear.MaxSkipDistance"/>, and so on down to 1 for the farthest skip. See <see cref="FalloffWeight"/>.
   /// So the adjacent node is the most likely pick and likelihood falls with distance.
   /// </summary>
   /// <remarks>Deterministic for the same generator state; candidates are enumerated in
@@ -293,16 +337,14 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
   /// <see cref="HasEligibleTarget"/> agreed that one exists.</exception>
   private int PickTarget(int from, int[] degrees, int[] extraInDegrees, bool[,] extraPairs, int size)
   {
-    var lastTarget = Math.Min(from + _config.MaxSkipDistance + 1, size - 1);
+    var lastTarget = LastTarget(from, size);
     var targets = new List<int>();
     var weights = new List<int>();
     for (var to = from + 1; to <= lastTarget; to++)
     {
-      if (extraPairs[from, to]) continue;
-      if (extraInDegrees[to] >= _config.MaxExtraDegree) continue;
-      if (degrees[to] >= _config.MaxEdges) continue;
+      if (!IsEligibleTarget(from, to, degrees, extraInDegrees, extraPairs)) continue;
       targets.Add(to);
-      weights.Add(_config.MaxSkipDistance + 1 - (to - from - 1));
+      weights.Add(FalloffWeight(_config.MaxSkipDistance, to - from - 1)); // Distance = skipped nodes.
     }
 
     if (targets.Count == 0)
@@ -517,7 +559,8 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
   /// Picks the node holding the solution for a passage guarded at the given source node,
   /// weighted linearly by distance: the source node itself counts
   /// <see cref="CnfGraphBuilderLinear.MaxConditionDistance"/> + 1, each node further back one less, so the node
-  /// facing the guarded passage is the most likely and likelihood falls with distance.
+  /// facing the guarded passage is the most likely and likelihood falls with distance. See
+  /// <see cref="FalloffWeight"/>.
   /// </summary>
   /// <remarks>Deterministic for the same generator state; candidates are enumerated backwards
   /// in chain order. The walk stops at the first node, so small chains simply lose the far
@@ -531,10 +574,23 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
     for (var distance = 0; nearestSource - distance >= 0 && distance <= _config.MaxConditionDistance; distance++)
     {
       nodes.Add(nearestSource - distance);
-      weights.Add(_config.MaxConditionDistance + 1 - distance);
+      weights.Add(FalloffWeight(_config.MaxConditionDistance, distance));
     }
 
     return EvalWeights.Pick(Random, nodes, weights);
+  }
+
+  /// <summary>
+  /// Linear falloff weight shared by the target and solution pickers: distance 0 weighs
+  /// <paramref name="maxDistance"/> + 1, each step further one less, down to 1 at
+  /// <paramref name="maxDistance"/>.
+  /// </summary>
+  /// <param name="maxDistance">Largest allowed distance; not negative.</param>
+  /// <param name="distance">Distance of the candidate, from 0 to <paramref name="maxDistance"/>.</param>
+  /// <returns>Positive pick weight.</returns>
+  private static int FalloffWeight(int maxDistance, int distance)
+  {
+    return maxDistance + 1 - distance;
   }
 
   #endregion
