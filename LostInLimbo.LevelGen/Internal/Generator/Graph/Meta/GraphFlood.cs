@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Meta;
@@ -31,7 +30,7 @@ internal sealed class GraphFlood
   /// <summary>Node index by identifier.</summary>
   private readonly Dictionary<Guid, LilNode> _nodeById;
 
-  /// <summary>Incident passages per traversable node, pre-filtered by direction.</summary>
+  /// <summary>Usable passages per node (see <see cref="GraphIndex.BuildIncidentEdges"/>), pre-filtered by direction.</summary>
   private readonly Dictionary<Guid, List<LilEdge>> _adjacency;
 
   /// <summary>
@@ -40,7 +39,7 @@ internal sealed class GraphFlood
   /// <param name="graph">Graph to flood; read only.</param>
   /// <param name="edgeFilter">
   /// Decides per passage whether the flood may use it (true) or must ignore it (false);
-  /// null keeps every passage. Evaluated once per passage, at construction, in list order.
+  /// null keeps every passage. Evaluated once per passage with known, distinct endpoints, at construction, in list order.
   /// </param>
   /// <exception cref="ArgumentNullException"><paramref name="graph"/> is <see langword="null"/>.</exception>
   public GraphFlood(LilGraph graph, Func<LilEdge, bool>? edgeFilter = null)
@@ -53,20 +52,8 @@ internal sealed class GraphFlood
       _nodeById.TryAdd(node.Id, node);
     }
 
-    _adjacency = new Dictionary<Guid, List<LilEdge>>(graph.Nodes.Count);
-    foreach (var edge in graph.Edges)
-    {
-      if (edge.From == edge.To) continue;
-      if (!_nodeById.ContainsKey(edge.From) || !_nodeById.ContainsKey(edge.To)) continue;
-      if (edgeFilter != null && !edgeFilter(edge)) continue;
-
-      // The forward direction From -> To is always allowed, backward only when bidirectional.
-      AddIncident(edge.From, edge);
-      if (edge.Direction == EnPassageDirection.Bidirectional)
-      {
-        AddIncident(edge.To, edge);
-      }
-    }
+    // The forward direction From -> To is always allowed, backward only when bidirectional.
+    _adjacency = GraphIndex.BuildIncidentEdges(graph, edgeFilter: edgeFilter);
   }
 
   /// <summary>Gets the indexed node with the given identifier.</summary>
@@ -149,18 +136,4 @@ internal sealed class GraphFlood
     }
   }
 
-
-  /// <summary>Appends an edge to the incident list of a node.</summary>
-  /// <param name="nodeId">Node the edge is incident to.</param>
-  /// <param name="edge">Edge to add.</param>
-  private void AddIncident(Guid nodeId, LilEdge edge)
-  {
-    if (!_adjacency.TryGetValue(nodeId, out var list))
-    {
-      list = [];
-      _adjacency[nodeId] = list;
-    }
-
-    list.Add(edge);
-  }
 }

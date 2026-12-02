@@ -306,7 +306,9 @@ internal sealed class ProcRelSecrets : AGraphProcessor<CnfProcRelSecretsOpt>
   /// <returns>Distance in hops per reachable node, including the start node at distance 0.</returns>
   private Dictionary<Guid, int> FloodDistances(Guid startId, bool ignoreConditionals)
   {
-    var adjacency = BuildSearchAdjacency(ignoreConditionals);
+    // Undirected view; conditional passages only count when explicitly allowed.
+    var adjacency = GraphIndex.BuildNeighbors(Graph, undirected: true,
+      ignoreConditionals ? null : edge => edge.Conditions.Count == 0);
     var distances = new Dictionary<Guid, int>(Graph.Nodes.Count) { [startId] = 0 };
     var queue = new Queue<Guid>();
     queue.Enqueue(startId);
@@ -327,35 +329,6 @@ internal sealed class ProcRelSecrets : AGraphProcessor<CnfProcRelSecretsOpt>
     }
 
     return distances;
-  }
-
-  /// <summary>
-  /// Builds the undirected neighbor lists used for the exit search: every passage
-  /// contributes both directions, conditional passages are dropped unless they are
-  /// explicitly allowed, and references to unknown nodes are ignored like in
-  /// <see cref="GraphIndex.CountDegreesById"/>.
-  /// </summary>
-  /// <param name="ignoreConditionals">True to keep conditional passages.</param>
-  /// <returns>Neighbor list per node identifier.</returns>
-  private Dictionary<Guid, List<Guid>> BuildSearchAdjacency(bool ignoreConditionals)
-  {
-    var adjacency = new Dictionary<Guid, List<Guid>>(Graph.Nodes.Count);
-    foreach (var node in Graph.Nodes)
-    {
-      adjacency[node.Id] = new List<Guid>();
-    }
-
-    foreach (var edge in Graph.Edges)
-    {
-      if (!ignoreConditionals && edge.Conditions.Count > 0) continue;
-      if (!adjacency.TryGetValue(edge.From, out var from)) continue;
-      if (!adjacency.TryGetValue(edge.To, out var to)) continue;
-
-      from.Add(edge.To);
-      to.Add(edge.From);
-    }
-
-    return adjacency;
   }
 
   #endregion

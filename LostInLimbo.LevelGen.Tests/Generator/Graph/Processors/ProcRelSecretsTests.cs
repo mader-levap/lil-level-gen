@@ -941,6 +941,43 @@ public sealed class ProcRelSecretsTests
     }
 
     [Fact]
+    public void Execute_WithOneWayLink_FindsExitAgainstPassageDirection()
+    {
+      // Arrange: Two nodes joined only by a one-way passage 1 -> 2, both with one free slot.
+      // The exit search ignores direction, so from either host the other node is an exit.
+      var options = CnfProcRelSecretsOpt.Default with
+      {
+        Amount = 1,
+        ChanceSecretInSecret = 0f,
+        ChanceTwoPassages = 1f,
+        ChanceReturnToHost = 0f,
+      };
+      var backwardRuns = 0;
+
+      for (var seed = 0; seed < StatisticalSeedCount; seed++)
+      {
+        var graph = CreateOneWayPairGraph();
+        var targetId = graph.Nodes[1].Id;
+
+        // Act: Add one secret.
+        new ProcRelSecrets(graph, options, seed).Execute();
+
+        // Assert: Always two passages, entry from one node and exit to the other.
+        var secret = Assert.Single(graph.Nodes.Where(node => node.Secret));
+        var secretEdges = graph.Edges.Where(edge => edge.Secret).ToList();
+        Assert.Equal(2, secretEdges.Count);
+        var entry = Assert.Single(secretEdges.Where(edge => edge.To == secret.Id));
+        var exit = Assert.Single(secretEdges.Where(edge => edge.From == secret.Id));
+        Assert.NotEqual(entry.From, exit.To);
+        GraphTestAssert.AssertMaxEdges(graph);
+        if (entry.From == targetId) backwardRuns++;
+      }
+
+      // Assert: Some runs hosted on the one-way target, whose exit lies against the passage direction.
+      Assert.True(backwardRuns > 0, "No seed hosted the secret on the one-way target; the backward case went untested.");
+    }
+
+    [Fact]
     public void Execute_WithDefaultConditionalChance_ProducesMostlyBlockedExits()
     {
       // Arrange: The default ten percent allowance - most secrets must stay blocked.
@@ -987,6 +1024,20 @@ public sealed class ProcRelSecretsTests
     graph.Nodes.Add(Node(1, maxEdges: 2, Poi(1001, EnPoiType.Start), Poi(1002, EnPoiType.Solution)));
     graph.Nodes.Add(Node(2, maxEdges: 2, Poi(2001, EnPoiType.Exit)));
     graph.Edges.Add(Edge(1, 1, 2, conditions: [Condition(1002)]));
+    return graph;
+  }
+
+  /// <summary>
+  /// Creates two nodes, start and exit, joined only by a one-way passage from node 1 to node 2;
+  /// each node has one free relationship slot.
+  /// </summary>
+  /// <returns>The constructed graph with one one-way edge.</returns>
+  private static LilGraph CreateOneWayPairGraph()
+  {
+    var graph = new LilGraph();
+    graph.Nodes.Add(Node(1, maxEdges: 2, Poi(1001, EnPoiType.Start)));
+    graph.Nodes.Add(Node(2, maxEdges: 2, Poi(2001, EnPoiType.Exit)));
+    graph.Edges.Add(Edge(1, 1, 2, EnPassageDirection.OneWay));
     return graph;
   }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Meta;
@@ -123,6 +124,84 @@ internal static class GraphIndex
     }
 
     return degrees;
+  }
+
+  /// <summary>
+  /// Lists, per node, the passages a traversal may leave it by. A passage is always usable from
+  /// <see cref="LilEdge.From"/>; from <see cref="LilEdge.To"/> only when it is bidirectional or
+  /// <paramref name="undirected"/> is set.
+  /// </summary>
+  /// <remarks>
+  /// Lenient: an edge with an endpoint outside the graph is skipped (the validator reports it).
+  /// Self-loops are skipped, as they reach no other node. Edges keep their list order, so the
+  /// result is deterministic.
+  /// </remarks>
+  /// <param name="graph">Graph to index; only read.</param>
+  /// <param name="undirected">True to make every passage usable from both ends, ignoring its direction.</param>
+  /// <param name="edgeFilter">
+  /// Decides per passage whether it is usable (true); null keeps every passage. Evaluated once
+  /// per passage with known, distinct endpoints, in list order.
+  /// </param>
+  /// <returns>
+  /// Usable passages per node identifier; every node is present, an isolated one with an empty
+  /// list. Nodes sharing an identifier share one list.
+  /// </returns>
+  public static Dictionary<Guid, List<LilEdge>> BuildIncidentEdges(
+    LilGraph graph,
+    bool undirected = false,
+    Func<LilEdge, bool>? edgeFilter = null)
+  {
+    var incident = new Dictionary<Guid, List<LilEdge>>(graph.Nodes.Count);
+    foreach (var node in graph.Nodes)
+    {
+      incident[node.Id] = [];
+    }
+
+    foreach (var edge in graph.Edges)
+    {
+      if (edge.From == edge.To) continue;
+      if (!incident.TryGetValue(edge.From, out var fromList)) continue;
+      if (!incident.TryGetValue(edge.To, out var toList)) continue;
+      if (edgeFilter != null && !edgeFilter(edge)) continue;
+
+      fromList.Add(edge);
+      if (undirected || edge.Direction == EnPassageDirection.Bidirectional) toList.Add(edge);
+    }
+
+    return incident;
+  }
+
+  /// <summary>
+  /// Lists, per node, the nodes a traversal can step to directly; the neighbor view of
+  /// <see cref="BuildIncidentEdges"/>, with the same rules, keys and order.
+  /// </summary>
+  /// <param name="graph">Graph to index; only read.</param>
+  /// <param name="undirected">True to make every passage usable from both ends, ignoring its direction.</param>
+  /// <param name="edgeFilter">Decides per passage whether it is usable (true); null keeps every passage.</param>
+  /// <returns>
+  /// Neighbor identifiers per node identifier, one entry per usable passage (parallel passages
+  /// repeat a neighbor); every node is present.
+  /// </returns>
+  public static Dictionary<Guid, List<Guid>> BuildNeighbors(
+    LilGraph graph,
+    bool undirected = false,
+    Func<LilEdge, bool>? edgeFilter = null)
+  {
+    var incident = BuildIncidentEdges(graph, undirected, edgeFilter);
+    var neighbors = new Dictionary<Guid, List<Guid>>(incident.Count);
+    foreach (var pair in incident)
+    {
+      var list = new List<Guid>(pair.Value.Count);
+      foreach (var edge in pair.Value)
+      {
+        // Self-loops are excluded, so the other endpoint is unambiguous.
+        list.Add(edge.From == pair.Key ? edge.To : edge.From);
+      }
+
+      neighbors[pair.Key] = list;
+    }
+
+    return neighbors;
   }
 
   /// <summary>

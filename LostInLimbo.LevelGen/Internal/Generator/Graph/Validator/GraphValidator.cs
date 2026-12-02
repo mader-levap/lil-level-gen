@@ -365,7 +365,7 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
     // Build the structural adjacency list once so every FloodStructural call below is
     // O(V+E) instead of O(V·E). Edge endpoints were validated by CheckEdges, so every
     // edge references a known node here.
-    _adjacency = BuildStructuralAdjacency();
+    _adjacency = GraphIndex.BuildNeighbors(_graph!);
 
     foreach (var edge in _graph!.Edges)
     {
@@ -513,23 +513,6 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
 
       foreach (var neighbor in _adjacency![nodeId]) pending.Push(neighbor);
     }
-  }
-
-  /// <summary>Builds the structural adjacency list once from the edge list.</summary>
-  /// <returns>Every node mapped to its structural neighbors: forward along every passage,
-  /// and backward along bidirectional ones. Edge endpoints were validated by
-  /// <see cref="CheckEdges"/>, so every edge references a known node.</returns>
-  private Dictionary<Guid, List<Guid>> BuildStructuralAdjacency()
-  {
-    var adjacency = new Dictionary<Guid, List<Guid>>(_graph!.Nodes.Count);
-    foreach (var node in _graph.Nodes) adjacency[node.Id] = [];
-    foreach (var edge in _graph.Edges)
-    {
-      adjacency[edge.From].Add(edge.To);
-      if (edge.Direction == EnPassageDirection.Bidirectional)
-        adjacency[edge.To].Add(edge.From);
-    }
-    return adjacency;
   }
 
   /// <summary>

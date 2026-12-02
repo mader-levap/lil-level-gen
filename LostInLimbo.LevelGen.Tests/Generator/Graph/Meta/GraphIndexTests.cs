@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Meta;
 
@@ -5,7 +6,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Graph.Meta;
 
 /// <summary>
 /// Tests <see cref="GraphIndex"/>: identifier-sorted visit orders, node indexing and strict
-/// endpoint resolution, and per-node relationship counts.
+/// endpoint resolution, per-node relationship counts and traversal lists.
 /// </summary>
 public sealed class GraphIndexTests
 {
@@ -217,6 +218,117 @@ public sealed class GraphIndexTests
 
       // Act/Assert: The strict variant refuses it.
       Assert.Throws<ArgumentException>(() => GraphIndex.CountDegreesByIndex(graph));
+    }
+  }
+
+  /// <summary>Tests of the traversal lists: incident passages and neighbors.</summary>
+  public sealed class TraversalListTests
+  {
+    /// <summary>Identifier of a node that is not in any test graph.</summary>
+    private static readonly Guid Unknown = new("00000000-0000-0000-0000-0000000000ff");
+
+    /// <summary>Isolated node of <see cref="CreateGraph"/>.</summary>
+    private static readonly Guid Isolated = new("00000000-0000-0000-0000-000000000004");
+
+    /// <summary>Two-way Low-Mid.</summary>
+    private static readonly LilEdge TwoWay = new() { Id = new Guid("00000000-0000-0000-0000-0000000000a1"), From = Low, To = Mid };
+
+    /// <summary>One-way Mid -> High.</summary>
+    private static readonly LilEdge OneWay = new()
+    {
+      Id = new Guid("00000000-0000-0000-0000-0000000000a2"), From = Mid, To = High, Direction = EnPassageDirection.OneWay,
+    };
+
+    /// <summary>Two-way High-Low, stored after the others.</summary>
+    private static readonly LilEdge Closing = new() { Id = new Guid("00000000-0000-0000-0000-0000000000a3"), From = High, To = Low };
+
+    /// <summary>
+    /// Creates Low, Mid, High and an isolated node, with <see cref="TwoWay"/>, <see cref="OneWay"/>,
+    /// <see cref="Closing"/> and the given extra edges, in that order.
+    /// </summary>
+    private static LilGraph CreateGraph(params LilEdge[] extraEdges) => new()
+    {
+      Nodes = [Node(Low), Node(Mid), Node(High), Node(Isolated)],
+      Edges = [TwoWay, OneWay, Closing, .. extraEdges],
+    };
+
+    [Fact]
+    public void BuildIncidentEdges_Directed_UsesOneWayOnlyFromItsSource()
+    {
+      // Act: Directed lists.
+      var incident = GraphIndex.BuildIncidentEdges(CreateGraph());
+
+      // Assert: Two-way passages at both ends, the one-way only at Mid, edge list order, isolated node empty.
+      Assert.Equal([TwoWay, Closing], incident[Low]);
+      Assert.Equal([TwoWay, OneWay], incident[Mid]);
+      Assert.Equal([Closing], incident[High]);
+      Assert.Empty(incident[Isolated]);
+    }
+
+    [Fact]
+    public void BuildIncidentEdges_Undirected_UsesOneWayFromBothEnds()
+    {
+      // Act: Undirected lists.
+      var incident = GraphIndex.BuildIncidentEdges(CreateGraph(), undirected: true);
+
+      // Assert: High now also lists the one-way passage.
+      Assert.Equal([OneWay, Closing], incident[High]);
+      Assert.Equal([TwoWay, OneWay], incident[Mid]);
+    }
+
+    [Fact]
+    public void BuildIncidentEdges_WithFilter_DropsRejectedPassages()
+    {
+      // Act: Keep only two-way passages.
+      var incident = GraphIndex.BuildIncidentEdges(CreateGraph(), edgeFilter: edge => edge.Direction == EnPassageDirection.Bidirectional);
+
+      // Assert: The one-way passage is gone everywhere.
+      Assert.Equal([TwoWay], incident[Mid]);
+      Assert.DoesNotContain(incident.Values.SelectMany(list => list), edge => edge == OneWay);
+    }
+
+    [Fact]
+    public void BuildIncidentEdges_SkipsUnknownEndpointsAndSelfLoops()
+    {
+      // Arrange: An edge to a node outside the graph and a self-loop.
+      var dangling = new LilEdge { Id = new Guid("00000000-0000-0000-0000-0000000000b1"), From = Low, To = Unknown };
+      var selfLoop = new LilEdge { Id = new Guid("00000000-0000-0000-0000-0000000000b2"), From = Isolated, To = Isolated };
+
+      // Act: Build the lists.
+      var incident = GraphIndex.BuildIncidentEdges(CreateGraph(dangling, selfLoop));
+
+      // Assert: Neither edge appears, and no entry is created for the unknown node.
+      Assert.Equal([TwoWay, Closing], incident[Low]);
+      Assert.Empty(incident[Isolated]);
+      Assert.False(incident.ContainsKey(Unknown));
+    }
+
+    [Fact]
+    public void BuildIncidentEdges_WithParallelPassage_KeepsBothInListOrder()
+    {
+      // Arrange: A second two-way Low-Mid passage after the others.
+      var parallel = new LilEdge { Id = new Guid("00000000-0000-0000-0000-0000000000c1"), From = Mid, To = Low };
+
+      // Act: Build the lists.
+      var incident = GraphIndex.BuildIncidentEdges(CreateGraph(parallel));
+
+      // Assert: Both passages, in list order.
+      Assert.Equal([TwoWay, Closing, parallel], incident[Low]);
+    }
+
+    [Fact]
+    public void BuildNeighbors_ReturnsOtherEndpointsInSameOrder()
+    {
+      // Act: Directed and undirected neighbors.
+      var directed = GraphIndex.BuildNeighbors(CreateGraph());
+      var undirected = GraphIndex.BuildNeighbors(CreateGraph(), undirected: true);
+
+      // Assert: The other endpoint of every incident passage, for each node.
+      Assert.Equal([Mid, High], directed[Low]);
+      Assert.Equal([Low, High], directed[Mid]);
+      Assert.Equal([Low], directed[High]);
+      Assert.Empty(directed[Isolated]);
+      Assert.Equal([Mid, Low], undirected[High]);
     }
   }
 }
