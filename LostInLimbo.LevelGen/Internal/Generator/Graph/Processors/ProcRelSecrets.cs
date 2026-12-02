@@ -220,7 +220,7 @@ internal sealed class ProcRelSecrets : AGraphProcessor<CnfProcRelSecretsOpt>
 
       // Nest behind an eligible secret while any of them has capacity.
       if (eligibleSecrets.Count > 0)
-        return eligibleSecrets[Random.NextInt(eligibleSecrets.Count)];
+        return Random.Pick(eligibleSecrets);
     }
 
     var eligibleHosts = new List<int>(hosts.Count);
@@ -231,7 +231,7 @@ internal sealed class ProcRelSecrets : AGraphProcessor<CnfProcRelSecretsOpt>
 
     if (eligibleHosts.Count == 0) return null; // No capacity left anywhere.
 
-    return Graph.Nodes[eligibleHosts[Random.NextInt(eligibleHosts.Count)]];
+    return Graph.Nodes[Random.Pick(eligibleHosts)];
   }
 
   /// <summary>

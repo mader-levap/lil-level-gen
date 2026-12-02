@@ -518,6 +518,67 @@ public sealed class SeededRandomTests
     }
   }
 
+  /// <summary>Sub-suite covering uniform element picks.</summary>
+  public sealed class PickTests
+  {
+    [Fact]
+    public void Pick_WithSingleElement_ReturnsItWithoutDrawing()
+    {
+      // Arrange: A generator and a fresh twin on the same seed.
+      var random = new SeededRandom(42);
+      var twin = new SeededRandom(42);
+
+      // Act: Pick from a one-element list, then draw.
+      var picked = random.Pick(new List<string> { "only" });
+      var next = random.NextULong();
+
+      // Assert: The element, and the stream did not move.
+      Assert.Equal("only", picked);
+      Assert.Equal(twin.NextULong(), next);
+    }
+
+    [Fact]
+    public void Pick_WithSeveralElements_MatchesIndexDraw()
+    {
+      // Arrange: Two generators on the same seed and a five-element list.
+      var random = new SeededRandom(7);
+      var twin = new SeededRandom(7);
+      List<int> items = [10, 20, 30, 40, 50];
+
+      // Act: Pick, and index by NextInt on the twin.
+      var picks = Enumerable.Range(0, 50).Select(_ => random.Pick(items)).ToList();
+      var indexed = Enumerable.Range(0, 50).Select(_ => items[twin.NextInt(items.Count)]).ToList();
+
+      // Assert: Same elements.
+      Assert.Equal(indexed, picks);
+    }
+
+    [Fact]
+    public void Pick_OverManyDraws_HitsEveryElementOfArray()
+    {
+      // Arrange: A small array.
+      var random = new SeededRandom(3);
+      char[] items = ['a', 'b', 'c'];
+
+      // Act: Pick often.
+      var seen = Enumerable.Range(0, 300).Select(_ => random.Pick(items)).ToHashSet();
+
+      // Assert: Every element was picked.
+      Assert.Equal(items, seen.Order());
+    }
+
+    [Fact]
+    public void Pick_WithEmptyOrNullList_Throws()
+    {
+      // Arrange: A generator.
+      var random = new SeededRandom(1);
+
+      // Act/Assert: Nothing to pick from.
+      Assert.Throws<ArgumentException>("items", () => random.Pick(new List<int>()));
+      Assert.Throws<ArgumentNullException>("items", () => random.Pick<int>(null!));
+    }
+  }
+
   /// <summary>Sub-suite covering in-place shuffling.</summary>
   public sealed class ShuffleTests
   {

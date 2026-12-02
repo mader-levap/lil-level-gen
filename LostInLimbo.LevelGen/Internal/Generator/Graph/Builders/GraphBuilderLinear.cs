@@ -204,7 +204,7 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
         if (Random.NextBool(_config.ChanceReserveSecretSlots)) break;
       }
 
-      var source = sources[Random.NextInt(sources.Count)];
+      var source = Random.Pick(sources);
       var target = PickTarget(source, degrees, extraInDegrees, extraPairs, size);
 
       AddEdge(source, target, nodeIds, degrees, ExtraPassage);
@@ -450,7 +450,7 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
       if (targets.Count == 0) break;
       DropNodeAfterStartUnlessLast(targets);
 
-      var target = targets[Random.NextInt(targets.Count)];
+      var target = Random.Pick(targets);
 
       // One new solution per obstacle, placed at or before the guarded node's chain predecessor.
       var solutionPoi = new LilPoi

@@ -213,6 +213,26 @@ internal sealed class SeededRandom
   #region Advanced operations
 
   /// <summary>
+  /// Picks one element uniformly at random.
+  /// </summary>
+  /// <remarks>
+  /// A single element is returned without a draw, so a pick with only one candidate leaves the
+  /// stream untouched and never shifts later draws. Deterministic for the same generator state.
+  /// </remarks>
+  /// <typeparam name="T">Element type.</typeparam>
+  /// <param name="items">Candidates; must not be empty.</param>
+  /// <returns>The picked element.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="items"/> is null.</exception>
+  /// <exception cref="ArgumentException"><paramref name="items"/> is empty.</exception>
+  public T Pick<T>(IReadOnlyList<T> items)
+  {
+    if (items is null) throw new ArgumentNullException(nameof(items));
+    if (items.Count == 0) throw new ArgumentException("Cannot pick from an empty list.", nameof(items));
+
+    return items.Count == 1 ? items[0] : items[NextInt(items.Count)];
+  }
+
+  /// <summary>
   /// Rearranges the list into a uniformly random order using the Fisher-Yates algorithm.
   /// </summary>
   /// <param name="list">List to shuffle in place.</param>

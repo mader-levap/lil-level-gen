@@ -249,7 +249,7 @@ internal sealed class GraphResolver(PropMain propMain, PropData propData)
   /// <returns>Graph builder.</returns>
   private EnGraphBuilder PickGraphBuilder()
   {
-    return EligibleBuilders[Random.NextInt(EligibleBuilders.Length)];
+    return Random.Pick(EligibleBuilders);
   }
 
   #endregion

@@ -492,7 +492,7 @@ public sealed class ProcRelSecretsTests
       // and draw order cannot silently change.
       var passages = string.Join(",", graph.Edges.Where(edge => edge.Secret)
         .Select(edge => $"{graph.Nodes.FindIndex(node => node.Id == edge.From)}>{graph.Nodes.FindIndex(node => node.Id == edge.To)}"));
-      Assert.Equal("2>6,6>7,6>8,3>9,9>5", passages);
+      Assert.Equal("2>6,6>7,7>6,2>8,8>9,9>8", passages);
     }
 
     [Fact]

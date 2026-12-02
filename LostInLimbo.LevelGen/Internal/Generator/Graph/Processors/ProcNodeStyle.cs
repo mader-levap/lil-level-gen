@@ -208,9 +208,9 @@ internal sealed class ProcNodeStyle : AGraphProcessor<CnfProcNodeStyleOpt>
     if (sources.Count == 0) return false;
 
     // Pick one eligible member, then one of its eligible relationships.
-    var source = sources[Random.NextInt(sources.Count)];
+    var source = Random.Pick(sources);
     CollectTargets(adjacency, source, groupOf, strict, targets);
-    var absorbed = targets[Random.NextInt(targets.Count)];
+    var absorbed = Random.Pick(targets);
 
     groupOf[absorbed] = name;
     capacity[groupIndex]--;
@@ -284,8 +284,8 @@ internal sealed class ProcNodeStyle : AGraphProcessor<CnfProcNodeStyleOpt>
     if (ungrouped.Count == 0 || underCapacity.Count == 0)
       throw new InvalidOperationException("No group has spare capacity while nodes remain ungrouped.");
 
-    var node = ungrouped[Random.NextInt(ungrouped.Count)];
-    var target = underCapacity[Random.NextInt(underCapacity.Count)];
+    var node = Random.Pick(ungrouped);
+    var target = Random.Pick(underCapacity);
     groupOf[node] = names[target];
     capacity[target]--;
     return 1;

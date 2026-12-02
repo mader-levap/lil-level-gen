@@ -144,14 +144,14 @@ internal sealed class ObstaclePassMain
   /// Picks the primary target of the next obstacle among <see cref="ObstacleWorkGraph.MainTargets"/>.
   /// </summary>
   /// <remarks>
-  /// A single primary (the exit) draws nothing, so graphs with separate start and exit keep
-  /// their random stream; several primaries (goals) are picked uniformly per obstacle.
+  /// A single primary (the exit) draws nothing (see <see cref="Utils.Rng.SeededRandom.Pick{T}"/>), so graphs with
+  /// separate start and exit keep their random stream; several primaries (goals) are picked uniformly per obstacle.
   /// </remarks>
   /// <param name="primaries">Main targets; not empty.</param>
   /// <returns>Work index of the primary target.</returns>
   private int PickPrimary(IReadOnlyList<int> primaries)
   {
-    return primaries.Count == 1 ? primaries[0] : primaries[_state.Random.NextInt(primaries.Count)];
+    return _state.Random.Pick(primaries);
   }
 
   /// <summary>
@@ -318,7 +318,7 @@ internal sealed class ObstaclePassMain
     if (eligible.Count == 0) return;
     if (!_state.Random.NextBool(options.ChanceBypass)) return;
 
-    _state.ReopenPassage(eligible[_state.Random.NextInt(eligible.Count)]);
+    _state.ReopenPassage(_state.Random.Pick(eligible));
   }
 
   /// <summary>

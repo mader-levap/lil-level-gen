@@ -163,7 +163,7 @@ internal sealed class GraphBuilderSimple(CnfGraphBuilder cnfGraphBuilder) : AGra
   private EnSkeletonScenario PickScenario(int size)
   {
     if (size < ScenarioSize) return EnSkeletonScenario.Linear;
-    return Scenarios[Random.NextInt(Scenarios.Length)];
+    return Random.Pick(Scenarios);
   }
 
   /// <summary>
@@ -208,7 +208,7 @@ internal sealed class GraphBuilderSimple(CnfGraphBuilder cnfGraphBuilder) : AGra
       throw new InvalidOperationException("Skeleton central reached its cap but no eligible node remains.");
 
     // Pick new central node from eligible nodes.
-    return eligible[Random.NextInt(eligible.Count)];
+    return Random.Pick(eligible);
   }
 
   #endregion

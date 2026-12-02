@@ -316,7 +316,7 @@ public sealed class ProcNodeStyleTests
 
       // Assert: The groups in node order match the pinned draws, so the pass salt and draw order cannot
       // silently change.
-      Assert.Equal("g1,g1,g1,g1,g1,g3,g3,g3,g2,g2,g3,g1", string.Join(",", graph.Nodes.Select(node => node.Style.Group)));
+      Assert.Equal("g1,g1,g1,g3,g3,g3,g1,g1,g2,g2,g3,g1", string.Join(",", graph.Nodes.Select(node => node.Style.Group)));
     }
 
     [Fact]
