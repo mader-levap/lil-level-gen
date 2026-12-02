@@ -979,6 +979,65 @@ public sealed class LevelGenSessionTests
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
       Assert.Equal(seed, _session.Status().Seed);
     }
+
+    [Fact]
+    public void Start_WhenFailingAfterClaim_PublishesErrorWithConfigSeed()
+    {
+      // Arrange: A claim-time failure, simulated by a hook that throws inside the claim.
+      var failure = new InvalidOperationException("Claim-time failure.");
+      _session.AfterClaimTestHook = () => throw failure;
+
+      // Act: Start fails after claiming the run.
+      bool started;
+      try
+      {
+        started = _session.Start(EnRunKind.All, WithSeed(Config(sleep: 0)));
+      }
+      finally
+      {
+        _session.AfterClaimTestHook = null;
+      }
+
+      // Assert: Refused, and the claim ended as an error carrying the exception and the config seed.
+      Assert.False(started);
+      var status = _session.Status();
+      Assert.Equal(EnGenResult.Error, status.Result);
+      Assert.Same(failure, status.Error);
+      Assert.Equal(TestSeed, status.Seed);
+
+      // Assert: The status is not stuck at Running, so a new run may claim.
+      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)));
+      WaitForTerminal(_session);
+    }
+
+    [Fact]
+    public void Resume_WhenFailingAfterClaim_PublishesErrorWithPausedSeed()
+    {
+      // Arrange: A stepwise run paused after its first segment, then a hook that throws inside the claim.
+      Assert.True(_session.Start(EnRunKind.Step, WithSeed(Config(sleep: 0))));
+      WaitForTerminal(_session);
+      Assert.Equal(EnGenResult.Paused, _session.Status().Result);
+      var failure = new InvalidOperationException("Claim-time failure.");
+      _session.AfterClaimTestHook = () => throw failure;
+
+      // Act: Resume fails after claiming the run.
+      bool resumed;
+      try
+      {
+        resumed = _session.Resume(EnRunKind.All);
+      }
+      finally
+      {
+        _session.AfterClaimTestHook = null;
+      }
+
+      // Assert: Refused, and the claim ended as an error carrying the exception and the paused run's seed.
+      Assert.False(resumed);
+      var status = _session.Status();
+      Assert.Equal(EnGenResult.Error, status.Result);
+      Assert.Same(failure, status.Error);
+      Assert.Equal(TestSeed, status.Seed);
+    }
   }
 
   /// <summary>

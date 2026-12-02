@@ -116,41 +116,16 @@ public sealed class LevelGenSession
   {
     // Validate before claiming so configuration errors cannot leave the status stuck at "running".
     // This is the only validation pass; the generator trusts its caller.
-    if (!Enum.IsDefined(typeof(EnRunKind), enRunKind))
-      throw new ArgumentOutOfRangeException(nameof(enRunKind), enRunKind, "Unknown run kind.");
+    ValidateRunKind(enRunKind);
     ValidateConfig(config);
 
-    try
-    {
-      // The gate makes claim + install one atomic step with respect to Cancel, Pause and Clear:
-      // no observer can see a claimed run whose cancellation source and generator still belong
-      // to the previous run. The claim still precedes any allocation inside the gate, so a
-      // refused start neither touches the active run's source nor builds a throwaway generator.
-      LevelGenerator generator;
-      CancellationTokenSource source;
-      lock (_runGate)
-      {
-        // The seed is final at this point (any clock fallback was baked in when the config
-        // was created), so the Running status reports it from the claim onwards.
-        if (!_statusStore.TryBeginRun(config.General.Seed)) return false;
-
-        AfterClaimTestHook?.Invoke();
-        generator = new LevelGenerator(enRunKind, config, _statusStore);
-        source = CreateRunSource(cancellationToken);
-        InstallRunState(generator, source);
-      }
-
-      // The thread is started outside the gate so the worker (and any Cancel of the freshly
-      // installed source) never waits on command bookkeeping.
-      return TryRunOnNewThread(generator, source.Token);
-    }
-    catch (Exception exception)
-    {
-      // Defensive: a failure after the claim (e.g. source creation on a disposed token)
-      // must not leave the status stuck at "running".
-      _statusStore.Publish(new GenerationStatus { Result = EnGenResult.Error, Seed = config.General.Seed, Error = exception });
-      return false;
-    }
+    return ClaimAndRun(
+      // The seed is final at this point (any clock fallback was baked in when the config
+      // was created), so the Running status reports it from the claim onwards.
+      () => _statusStore.TryBeginRun(config.General.Seed),
+      () => new LevelGenerator(enRunKind, config, _statusStore),
+      () => config.General.Seed,
+      cancellationToken);
   }
 
   /// <summary>
@@ -174,38 +149,22 @@ public sealed class LevelGenSession
   public bool Resume(EnRunKind enRunKind, CancellationToken cancellationToken = default)
   {
     // Validate before claiming so an invalid run kind cannot leave the status stuck at "running".
-    if (!Enum.IsDefined(typeof(EnRunKind), enRunKind))
-      throw new ArgumentOutOfRangeException(nameof(enRunKind), enRunKind, "Unknown run kind.");
+    ValidateRunKind(enRunKind);
 
-    try
-    {
-      // Same atomic claim + install as Start (see there): while the gate is held no Cancel,
-      // Pause or Clear can resolve the previous run's source or generator for this claim.
-      LevelGenerator generator;
-      CancellationTokenSource source;
-      lock (_runGate)
+    return ClaimAndRun(
+      _statusStore.TryBeginResume,
+      () =>
       {
-        if (!_statusStore.TryBeginResume()) return false;
-
-        AfterClaimTestHook?.Invoke();
         // The run is claimed, so no worker can be executing this generator yet: safe to update
         // the kind before Thread.Start releases it to the worker.
-        generator = _generator ?? throw new InvalidOperationException(
+        var generator = _generator ?? throw new InvalidOperationException(
           "Resume requires an existing paused generator, but none is present.");
         generator.SetRunKind(enRunKind);
-        source = CreateRunSource(cancellationToken);
-        InstallRunState(generator, source);
-      }
-
-      return TryRunOnNewThread(generator, source.Token);
-    }
-    catch (Exception exception)
-    {
-      // Defensive: a failure after the claim must not leave the status stuck at "running".
+        return generator;
+      },
       // The resume claim carried the paused run's seed over, so the current status still has it.
-      _statusStore.Publish(new GenerationStatus { Result = EnGenResult.Error, Seed = _statusStore.Current.Seed, Error = exception });
-      return false;
-    }
+      () => _statusStore.Current.Seed,
+      cancellationToken);
   }
 
   /// <summary>
@@ -476,6 +435,80 @@ public sealed class LevelGenSession
   }
 
   /// <summary>
+  /// Rejects a run kind that is not a defined value of <see cref="EnRunKind"/>, e.g. an
+  /// out-of-range cast. Runs before any claim, so a bad argument never leaves the status running.
+  /// </summary>
+  /// <param name="enRunKind">Run kind to check.</param>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="enRunKind"/> is not defined.</exception>
+  private static void ValidateRunKind(EnRunKind enRunKind)
+  {
+    if (!Enum.IsDefined(typeof(EnRunKind), enRunKind))
+      throw new ArgumentOutOfRangeException(nameof(enRunKind), enRunKind, "Unknown run kind.");
+  }
+
+  /// <summary>
+  /// Claims a run, installs its state and launches its worker: the shared body of
+  /// <see cref="Start"/> and <see cref="Resume"/>.
+  /// </summary>
+  /// <remarks>
+  /// The gate makes claim + install one atomic step with respect to <see cref="Cancel"/>,
+  /// <see cref="Pause"/> and <see cref="Clear"/>: no observer can see a claimed run whose
+  /// cancellation source and generator still belong to the previous run. The claim precedes any
+  /// allocation inside the gate, so a refused claim neither touches the active run's source nor
+  /// builds a throwaway generator.
+  /// </remarks>
+  /// <param name="tryClaim">Claims the run in the status store; false refuses the command. Runs under the gate.</param>
+  /// <param name="prepareGenerator">
+  /// Provides the generator for the claimed run. Runs under the gate after a successful claim,
+  /// so no worker can be using the generator yet.
+  /// </param>
+  /// <param name="errorSeed">Seed to report when a failure after the claim ends the run as an error; read at the time of failure.</param>
+  /// <param name="cancellationToken">Optional external token linked into the run's own source.</param>
+  /// <returns>True if the worker was launched; false if the claim was refused or anything after it failed.</returns>
+  private bool ClaimAndRun(
+    Func<bool> tryClaim,
+    Func<LevelGenerator> prepareGenerator,
+    Func<long> errorSeed,
+    CancellationToken cancellationToken)
+  {
+    try
+    {
+      LevelGenerator generator;
+      CancellationTokenSource source;
+      lock (_runGate)
+      {
+        if (!tryClaim()) return false;
+
+        AfterClaimTestHook?.Invoke();
+        generator = prepareGenerator();
+        source = CreateRunSource(cancellationToken);
+        InstallRunState(generator, source);
+      }
+
+      // The thread is started outside the gate so the worker (and any Cancel of the freshly
+      // installed source) never waits on command bookkeeping.
+      return TryRunOnNewThread(generator, source.Token);
+    }
+    catch (Exception exception)
+    {
+      // Defensive: a failure after the claim (e.g. source creation on a disposed token)
+      // must not leave the status stuck at "running".
+      PublishError(errorSeed(), exception);
+      return false;
+    }
+  }
+
+  /// <summary>
+  /// Ends the current claim as <see cref="EnGenResult.Error"/>, capturing the exception.
+  /// </summary>
+  /// <param name="seed">Seed of the failed run.</param>
+  /// <param name="exception">Failure to report.</param>
+  private void PublishError(long seed, Exception exception)
+  {
+    _statusStore.Publish(new GenerationStatus { Result = EnGenResult.Error, Seed = seed, Error = exception });
+  }
+
+  /// <summary>
   /// Creates the cancellation source for a new run. When the caller supplied an external token,
   /// the source is linked to it, so cancelling that token cancels the run as well.
   /// </summary>
@@ -547,7 +580,7 @@ public sealed class LevelGenSession
     }
     catch (Exception exception)
     {
-      _statusStore.Publish(new GenerationStatus { Result = EnGenResult.Error, Seed = generator.Seed, Error = exception });
+      PublishError(generator.Seed, exception);
       return false;
     }
   }
