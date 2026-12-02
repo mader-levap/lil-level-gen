@@ -23,12 +23,12 @@ public sealed class ProcRelSizeResolverTests
   private const int MinStepsBound = 3;
 
   /// <summary>
-  /// Creates a resolver for the given internal seed and graph size. The resolver never sees
-  /// the property dataset, so difficulty cannot influence it by construction.
+  /// Creates a resolver for the given internal seed and graph size. The resolver gets the default
+  /// property dataset, which it never reads, so difficulty cannot influence it.
   /// </summary>
   private static ProcRelSizeResolver CreateResolver(long propSeed, int size)
   {
-    return new ProcRelSizeResolver(PropData.Default with { Seed = propSeed, Size = size });
+    return new ProcRelSizeResolver(PropMain.Default, PropData.Default with { Seed = propSeed, Size = size });
   }
 
   /// <summary>Expected inclusive step bound: <c>min(8, max(3, ceil(sqrt(size))))</c>.</summary>

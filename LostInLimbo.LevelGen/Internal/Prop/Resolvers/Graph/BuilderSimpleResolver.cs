@@ -1,7 +1,6 @@
 using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Internal.Prop.Data;
-using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
 namespace LostInLimbo.LevelGen.Internal.Prop.Resolvers.Graph;
 
@@ -11,6 +10,7 @@ namespace LostInLimbo.LevelGen.Internal.Prop.Resolvers.Graph;
 /// <param name="propMain">Property dataset.</param>
 /// <param name="propData">Internal data supporting config generation.</param>
 internal sealed class BuilderSimpleResolver(PropMain propMain, PropData propData)
+  : AResolver<CnfGraphBuilderSimple>(propMain, propData, SaltBuilderSimpleResolver)
 {
   /// <summary>Salt for the simple builder resolver sub-seed; keeps its draws off the graph resolver's stream.</summary>
   private const long SaltBuilderSimpleResolver = 0x6366676273696D70; // "cfgbsimp"
@@ -32,24 +32,18 @@ internal sealed class BuilderSimpleResolver(PropMain propMain, PropData propData
   /// <summary>Upper bound of the drawn <see cref="CnfGraphBuilderSimple.MaxExtraDegreeStar"/> (exclusive).</summary>
   private const int MaxExtraDegreeStarMaxExclusive = 9;
 
-  /// <summary>Property dataset.</summary>
-  private readonly PropMain _propMain = propMain;
-  /// <summary>Supporting data.</summary>
-  private readonly PropData _propData = propData;
-  /// <summary>Random for sub-seed.</summary>
-  private readonly SeededRandom _random = new(SeedDerivation.Derive(propData.Seed, SaltBuilderSimpleResolver));
-
-  /// <summary>
+  /// <inheritdoc/>
+  /// <remarks>
   /// Resolve simple builder configuration.
-  /// </summary>
+  /// </remarks>
   /// <returns>Simple builder configuration.</returns>
-  public CnfGraphBuilderSimple Execute()
+  public override CnfGraphBuilderSimple Execute()
   {
     return CnfGraphBuilderSimple.Default with
     {
-      ChokepointChance = _random.NextFloat(ChokepointChanceMin, ChokepointChanceMaxExclusive),
-      MaxExtraDegree = _random.NextInt(MaxExtraDegreeMin, MaxExtraDegreeMaxExclusive),
-      MaxExtraDegreeStar = _random.NextInt(MaxExtraDegreeStarMin, MaxExtraDegreeStarMaxExclusive),
+      ChokepointChance = Random.NextFloat(ChokepointChanceMin, ChokepointChanceMaxExclusive),
+      MaxExtraDegree = Random.NextInt(MaxExtraDegreeMin, MaxExtraDegreeMaxExclusive),
+      MaxExtraDegreeStar = Random.NextInt(MaxExtraDegreeStarMin, MaxExtraDegreeStarMaxExclusive),
     };
   }
 }

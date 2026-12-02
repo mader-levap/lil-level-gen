@@ -5,7 +5,6 @@ using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 using LostInLimbo.LevelGen.Data.Config.Graph.Validator;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Internal.Prop.Data;
-using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
 namespace LostInLimbo.LevelGen.Internal.Prop.Resolvers.Graph;
 
@@ -15,6 +14,7 @@ namespace LostInLimbo.LevelGen.Internal.Prop.Resolvers.Graph;
 /// <param name="propMain">Property dataset.</param>
 /// <param name="propData">Internal data supporting config generation.</param>
 internal sealed class GraphResolver(PropMain propMain, PropData propData)
+  : AResolver<CnfGraph>(propMain, propData, SaltGraphResolver)
 {
   /// <summary>Salt for the graph resolver sub-seed; keeps this pass off other passes' streams.</summary>
   private const long SaltGraphResolver = 0x6366676772617068; // "cfggraph"
@@ -96,23 +96,16 @@ internal sealed class GraphResolver(PropMain propMain, PropData propData)
   /// </summary>
   private static readonly EnGraphBuilder[] EligibleBuilders = [EnGraphBuilder.Simple, EnGraphBuilder.Linear];
 
-  /// <summary>Property dataset.</summary>
-  private readonly PropMain _propMain = propMain;
-  /// <summary>Supporting data.</summary>
-  private readonly PropData _propData = propData;
-
-  /// <summary>Random for sub-seed.</summary>
-  private readonly SeededRandom _random = new(SeedDerivation.Derive(propData.Seed, SaltGraphResolver));
-
-  /// <summary>
+  /// <inheritdoc/>
+  /// <remarks>
   /// Resolve graph configuration based on given property dataset.
-  /// </summary>
+  /// </remarks>
   /// <returns>Resolved graph configuration.</returns>
-  public CnfGraph Execute()
+  public override CnfGraph Execute()
   {
     var config = CnfGraph.Default with
     {
-      Size = _propData.Size,
+      Size = PropData.Size,
       Connectivity = ResolveConnectivity(),
       Complexity = ResolveComplexity(),
       GraphBuilder = ResolveGraphBuilder(),
@@ -143,7 +136,7 @@ internal sealed class GraphResolver(PropMain propMain, PropData propData)
   private int ResolveConnectivity()
   {
     int max = SqrtSizeBound(ConnectivityBaseFactor, ConnectivityDifficultyFactor);
-    return _random.NextInt(MinConnectivity, max + 1);
+    return Random.NextIntInclusive(MinConnectivity, max);
   }
 
   /// <summary>
@@ -189,15 +182,15 @@ internal sealed class GraphResolver(PropMain propMain, PropData propData)
   private int ResolveComplexity()
   {
     int max = Math.Min(
-      Math.Max(MinComplexity, _propData.Size - 1),
+      Math.Max(MinComplexity, PropData.Size - 1),
       SqrtSizeBound(ComplexityBaseFactor, ComplexityDifficultyFactor));
 
-    int min = _propMain.Difficulty == 0
+    int min = PropMain.Difficulty == 0
       ? MinComplexity
       : Math.Max(MinComplexityAboveZeroDifficulty, SqrtSizeFloor(ComplexityLowerDifficultyFactor));
     min = Math.Min(min, max); // Safety clamp; only matters for a degenerate Size below 2.
 
-    return _random.NextInt(min, max + 1);
+    return Random.NextIntInclusive(min, max);
   }
 
   /// <summary>
@@ -212,8 +205,8 @@ internal sealed class GraphResolver(PropMain propMain, PropData propData)
   /// <returns>Inclusive upper bound; at least 0.</returns>
   private int SqrtSizeBound(double baseFactor, double difficultyFactor)
   {
-    double difficultyShare = (double)_propMain.Difficulty / PropMain.MaxDifficulty;
-    return (int)Math.Ceiling(Math.Sqrt(_propData.Size) * (baseFactor + difficultyFactor * difficultyShare));
+    double difficultyShare = (double)PropMain.Difficulty / PropMain.MaxDifficulty;
+    return (int)Math.Ceiling(Math.Sqrt(PropData.Size) * (baseFactor + difficultyFactor * difficultyShare));
   }
 
   /// <summary>
@@ -225,8 +218,8 @@ internal sealed class GraphResolver(PropMain propMain, PropData propData)
   /// <returns>Inclusive lower bound; at least 0.</returns>
   private int SqrtSizeFloor(double difficultyFactor)
   {
-    double difficultyShare = (double)_propMain.Difficulty / PropMain.MaxDifficulty;
-    return (int)Math.Floor(Math.Sqrt(_propData.Size) * difficultyFactor * difficultyShare);
+    double difficultyShare = (double)PropMain.Difficulty / PropMain.MaxDifficulty;
+    return (int)Math.Floor(Math.Sqrt(PropData.Size) * difficultyFactor * difficultyShare);
   }
 
   #endregion
@@ -244,9 +237,9 @@ internal sealed class GraphResolver(PropMain propMain, PropData propData)
     {
       Builder = enGraphBuilder,
       CnfSimple = enGraphBuilder == EnGraphBuilder.Simple ?
-        new BuilderSimpleResolver(_propMain, _propData).Execute() : null,
+        new BuilderSimpleResolver(PropMain, PropData).Execute() : null,
       CnfLinear = enGraphBuilder == EnGraphBuilder.Linear ?
-        new BuilderLinearResolver(_propMain, _propData).Execute() : null,
+        new BuilderLinearResolver(PropMain, PropData).Execute() : null,
     };
   }
 
@@ -256,7 +249,7 @@ internal sealed class GraphResolver(PropMain propMain, PropData propData)
   /// <returns>Graph builder.</returns>
   private EnGraphBuilder PickGraphBuilder()
   {
-    return EligibleBuilders[_random.NextInt(EligibleBuilders.Length)];
+    return EligibleBuilders[Random.NextInt(EligibleBuilders.Length)];
   }
 
   #endregion
@@ -295,7 +288,7 @@ internal sealed class GraphResolver(PropMain propMain, PropData propData)
 
     return CnfProcRelSecretsOpt.Default with
     {
-      Amount = _random.NextInt(MinSecretAmount, amountMax + 1),
+      Amount = Random.NextIntInclusive(MinSecretAmount, amountMax),
       ChanceSecretInSecret = ChanceSecretInSecret,
       ChanceTwoPassages = ChanceTwoPassages,
     };
@@ -315,8 +308,8 @@ internal sealed class GraphResolver(PropMain propMain, PropData propData)
 
     return CnfProcNodeObjectivesOpt.Default with
     {
-      GoalAmount = _random.NextInt(MinGoalAmount, goalMax + 1),
-      OptGoalAmount = _random.NextInt(MinOptGoalAmount, optGoalMax + 1),
+      GoalAmount = Random.NextIntInclusive(MinGoalAmount, goalMax),
+      OptGoalAmount = Random.NextIntInclusive(MinOptGoalAmount, optGoalMax),
     };
   }
 
@@ -327,7 +320,7 @@ internal sealed class GraphResolver(PropMain propMain, PropData propData)
   private CnfProcNodeRelSizeOpt ResolveRelSize()
   {
     // Relative sizes do not depend on difficulty, so only the supporting data is passed.
-    return new ProcRelSizeResolver(_propData).Execute();
+    return new ProcRelSizeResolver(PropMain, PropData).Execute();
   }
 
   /// <summary>
@@ -341,12 +334,12 @@ internal sealed class GraphResolver(PropMain propMain, PropData propData)
   private CnfProcNodeStyleOpt ResolveStyle()
   {
     int groupCount = SingleThemeGroupCount;
-    if (_propMain.ManyThemes)
+    if (PropMain.ManyThemes)
     {
       int groupCountMax = Math.Max(
         MinManyThemesGroupCount,
         SqrtSizeBound(ManyThemesGroupCountBaseFactor, ManyThemesGroupCountDifficultyFactor));
-      groupCount = _random.NextInt(MinManyThemesGroupCount, groupCountMax + 1);
+      groupCount = Random.NextIntInclusive(MinManyThemesGroupCount, groupCountMax);
     }
 
     return CnfProcNodeStyleOpt.Default with

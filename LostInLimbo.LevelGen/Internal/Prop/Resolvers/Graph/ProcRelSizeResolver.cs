@@ -1,8 +1,8 @@
 using System;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
+using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Internal.Prop.Data;
-using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using LostInLimbo.LevelGen.Internal.Utils.Evals;
 
 namespace LostInLimbo.LevelGen.Internal.Prop.Resolvers.Graph;
@@ -32,8 +32,10 @@ namespace LostInLimbo.LevelGen.Internal.Prop.Resolvers.Graph;
 /// sub-seed, so other resolvers keep their streams.
 /// </para>
 /// </remarks>
+/// <param name="propMain">Property dataset; not read, taken for the shared resolver base.</param>
 /// <param name="propData">Internal data supporting config generation; only the seed and size are read.</param>
-internal sealed class ProcRelSizeResolver(PropData propData)
+internal sealed class ProcRelSizeResolver(PropMain propMain, PropData propData)
+  : AResolver<CnfProcNodeRelSizeOpt>(propMain, propData, SaltProcRelSizeResolver)
 {
   #region Constants
 
@@ -127,23 +129,19 @@ internal sealed class ProcRelSizeResolver(PropData propData)
     Varied,
   }
 
-  /// <summary>Supporting data; only the size is read.</summary>
-  private readonly PropData _propData = propData;
-  /// <summary>Random for sub-seed.</summary>
-  private readonly SeededRandom _random = new(SeedDerivation.Derive(propData.Seed, SaltProcRelSizeResolver));
-
-  /// <summary>
+  /// <inheritdoc/>
+  /// <remarks>
   /// Resolve relative-size processor options. Deterministic for the same seed and size.
-  /// </summary>
+  /// </remarks>
   /// <returns>Relative-size options that always pass validation.</returns>
-  public CnfProcNodeRelSizeOpt Execute()
+  public override CnfProcNodeRelSizeOpt Execute()
   {
     return PickProfile() switch
     {
       EnProfile.SingleSize => CnfProcNodeRelSizeOpt.Default with { Steps = SingleSizeSteps },
       EnProfile.TwoSizes => DrawVaried(TwoSizesSteps),
       EnProfile.NearDefault => DrawNearDefault(),
-      _ => DrawVaried(_random.NextInt(VariedStepsMin, ResolveMaxSteps() + 1)),
+      _ => DrawVaried(Random.NextIntInclusive(VariedStepsMin, ResolveMaxSteps())),
     };
   }
 
@@ -151,7 +149,7 @@ internal sealed class ProcRelSizeResolver(PropData propData)
 
   /// <summary>Rolls the profile by its weight.</summary>
   /// <returns>The picked profile.</returns>
-  private EnProfile PickProfile() => EvalWeights.Pick(_random, Profiles, ProfileWeights);
+  private EnProfile PickProfile() => EvalWeights.Pick(Random, Profiles, ProfileWeights);
 
   /// <summary>
   /// Computes the largest step count for the graph size:
@@ -161,7 +159,7 @@ internal sealed class ProcRelSizeResolver(PropData propData)
   /// <returns>Inclusive step bound.</returns>
   private int ResolveMaxSteps()
   {
-    var sqrtBound = (int)Math.Ceiling(Math.Sqrt(_propData.Size));
+    var sqrtBound = (int)Math.Ceiling(Math.Sqrt(PropData.Size));
     return Math.Min(MaxStepsCap, Math.Max(MinStepsBound, sqrtBound));
   }
 
@@ -174,10 +172,10 @@ internal sealed class ProcRelSizeResolver(PropData propData)
       Steps = NearDefaultSteps,
       Curve = EnRelSizeCurve.Geometric,
       MinSize = NearDefaultMinSize,
-      Growth = _random.NextFloat(NearDefaultGrowthMin, NearDefaultGrowthMaxExclusive),
-      Skew = _random.NextFloat(NearDefaultSkewMin, NearDefaultSkewMaxExclusive),
-      BiasRelationships = _random.NextFloat(NearDefaultBiasMin, NearDefaultBiasMaxExclusive),
-      BiasPois = _random.NextFloat(NearDefaultBiasMin, NearDefaultBiasMaxExclusive),
+      Growth = Random.NextFloat(NearDefaultGrowthMin, NearDefaultGrowthMaxExclusive),
+      Skew = Random.NextFloat(NearDefaultSkewMin, NearDefaultSkewMaxExclusive),
+      BiasRelationships = Random.NextFloat(NearDefaultBiasMin, NearDefaultBiasMaxExclusive),
+      BiasPois = Random.NextFloat(NearDefaultBiasMin, NearDefaultBiasMaxExclusive),
     };
   }
 
@@ -188,20 +186,20 @@ internal sealed class ProcRelSizeResolver(PropData propData)
   /// <returns>Varied options.</returns>
   private CnfProcNodeRelSizeOpt DrawVaried(int steps)
   {
-    var curve = _random.NextBool(ChanceLinearCurve) ? EnRelSizeCurve.Linear : EnRelSizeCurve.Geometric;
+    var curve = Random.NextBool(ChanceLinearCurve) ? EnRelSizeCurve.Linear : EnRelSizeCurve.Geometric;
     var growth = curve == EnRelSizeCurve.Linear
-      ? _random.NextFloat(LinearGrowthMin, LinearGrowthMaxExclusive)
-      : _random.NextFloat(GeometricGrowthMin, GeometricGrowthMaxExclusive);
+      ? Random.NextFloat(LinearGrowthMin, LinearGrowthMaxExclusive)
+      : Random.NextFloat(GeometricGrowthMin, GeometricGrowthMaxExclusive);
 
     return CnfProcNodeRelSizeOpt.Default with
     {
       Steps = steps,
       Curve = curve,
       Growth = growth,
-      MinSize = _random.NextInt(MinSizeMin, MinSizeMaxExclusive),
-      Skew = _random.NextFloat(SkewMin, SkewMaxExclusive),
-      BiasRelationships = _random.NextFloat(BiasMin, BiasMaxExclusive),
-      BiasPois = _random.NextFloat(BiasMin, BiasMaxExclusive),
+      MinSize = Random.NextInt(MinSizeMin, MinSizeMaxExclusive),
+      Skew = Random.NextFloat(SkewMin, SkewMaxExclusive),
+      BiasRelationships = Random.NextFloat(BiasMin, BiasMaxExclusive),
+      BiasPois = Random.NextFloat(BiasMin, BiasMaxExclusive),
     };
   }
 

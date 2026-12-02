@@ -135,7 +135,7 @@ internal sealed class ConfigGenerator
   private int ResolveSize()
   {
     var (min, max) = ResolveSizeRange(_propMain.Difficulty);
-    return _random.NextInt(min, max + 1);
+    return _random.NextIntInclusive(min, max);
   }
 
   /// <summary>

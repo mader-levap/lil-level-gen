@@ -46,7 +46,7 @@ public sealed class ResolverContractTests
     ["BuilderSimple"] = (main, data) => { var config = new BuilderSimpleResolver(main, data).Execute(); return (config, config.Validate); },
     ["BuilderLinear"] = (main, data) => { var config = new BuilderLinearResolver(main, data).Execute(); return (config, config.Validate); },
     ["Graph"] = (main, data) => { var config = new GraphResolver(main, data).Execute(); return (config, config.Validate); },
-    ["ProcRelSize"] = (_, data) => { var config = new ProcRelSizeResolver(data).Execute(); return (config, config.Validate); },
+    ["ProcRelSize"] = (main, data) => { var config = new ProcRelSizeResolver(main, data).Execute(); return (config, config.Validate); },
   };
 
   /// <summary>Resolver names, one test case each.</summary>

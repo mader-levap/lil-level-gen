@@ -1,7 +1,6 @@
 using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Internal.Prop.Data;
-using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
 namespace LostInLimbo.LevelGen.Internal.Prop.Resolvers.Graph;
 
@@ -11,6 +10,7 @@ namespace LostInLimbo.LevelGen.Internal.Prop.Resolvers.Graph;
 /// <param name="propMain">Property dataset.</param>
 /// <param name="propData">Internal data supporting config generation.</param>
 internal sealed class BuilderLinearResolver(PropMain propMain, PropData propData)
+  : AResolver<CnfGraphBuilderLinear>(propMain, propData, SaltBuilderLinearResolver)
 {
   /// <summary>Salt for the linear builder resolver sub-seed; keeps its draws off the graph resolver's stream.</summary>
   private const long SaltBuilderLinearResolver = 0x636667626C696E72; // "cfgblinr"
@@ -47,27 +47,21 @@ internal sealed class BuilderLinearResolver(PropMain propMain, PropData propData
   /// <summary>Upper bound of the drawn <see cref="CnfGraphBuilderLinear.ChanceObstacleBypass"/> (exclusive); bypasses stay rare.</summary>
   private const float ChanceObstacleBypassMaxExclusive = 0.05f;
 
-  /// <summary>Property dataset.</summary>
-  private readonly PropMain _propMain = propMain;
-  /// <summary>Supporting data.</summary>
-  private readonly PropData _propData = propData;
-  /// <summary>Random for sub-seed.</summary>
-  private readonly SeededRandom _random = new(SeedDerivation.Derive(propData.Seed, SaltBuilderLinearResolver));
-
-  /// <summary>
+  /// <inheritdoc/>
+  /// <remarks>
   /// Resolve linear builder configuration.
-  /// </summary>
+  /// </remarks>
   /// <returns>Linear builder configuration.</returns>
-  public CnfGraphBuilderLinear Execute()
+  public override CnfGraphBuilderLinear Execute()
   {
     return CnfGraphBuilderLinear.Default with
     {
-      MaxEdges = _random.NextInt(MaxEdgesMin, MaxEdgesMaxExclusive),
-      MaxExtraDegree = _random.NextInt(MaxExtraDegreeMin, MaxExtraDegreeMaxExclusive),
-      MaxConditionPerRel = _random.NextInt(MaxConditionPerRelMin, MaxConditionPerRelMaxExclusive),
-      MaxConditionDistance = _random.NextInt(MaxConditionDistanceMin, MaxConditionDistanceMaxExclusive),
-      MaxSkipDistance = _random.NextInt(MaxSkipDistanceMin, MaxSkipDistanceMaxExclusive),
-      ChanceObstacleBypass = _random.NextFloat(ChanceObstacleBypassMin, ChanceObstacleBypassMaxExclusive),
+      MaxEdges = Random.NextInt(MaxEdgesMin, MaxEdgesMaxExclusive),
+      MaxExtraDegree = Random.NextInt(MaxExtraDegreeMin, MaxExtraDegreeMaxExclusive),
+      MaxConditionPerRel = Random.NextInt(MaxConditionPerRelMin, MaxConditionPerRelMaxExclusive),
+      MaxConditionDistance = Random.NextInt(MaxConditionDistanceMin, MaxConditionDistanceMaxExclusive),
+      MaxSkipDistance = Random.NextInt(MaxSkipDistanceMin, MaxSkipDistanceMaxExclusive),
+      ChanceObstacleBypass = Random.NextFloat(ChanceObstacleBypassMin, ChanceObstacleBypassMaxExclusive),
     };
   }
 }

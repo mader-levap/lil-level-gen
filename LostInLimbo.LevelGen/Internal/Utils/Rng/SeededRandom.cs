@@ -152,6 +152,27 @@ internal sealed class SeededRandom
   }
 
   /// <summary>
+  /// Produces a random integer from an inclusive range; the same draw as
+  /// <see cref="NextInt(int, int)"/> with an exclusive bound one higher.
+  /// </summary>
+  /// <param name="minInclusive">Lower bound, inclusive.</param>
+  /// <param name="maxInclusive">Upper bound, inclusive; below <see cref="int.MaxValue"/>.</param>
+  /// <returns>Value in <c>[minInclusive, maxInclusive]</c> range.</returns>
+  /// <exception cref="ArgumentOutOfRangeException">
+  /// <paramref name="maxInclusive"/> is less than <paramref name="minInclusive"/>, or is
+  /// <see cref="int.MaxValue"/> (the exclusive bound would overflow).
+  /// </exception>
+  public int NextIntInclusive(int minInclusive, int maxInclusive)
+  {
+    if (maxInclusive < minInclusive)
+      throw new ArgumentOutOfRangeException(nameof(maxInclusive), maxInclusive, "Upper bound must not be lower than the lower bound.");
+    if (maxInclusive == int.MaxValue)
+      throw new ArgumentOutOfRangeException(nameof(maxInclusive), maxInclusive, "Upper bound must be below int.MaxValue.");
+
+    return NextInt(minInclusive, maxInclusive + 1);
+  }
+
+  /// <summary>
   /// Produces a random float from an inclusive-exclusive range.
   /// </summary>
   /// <remarks>

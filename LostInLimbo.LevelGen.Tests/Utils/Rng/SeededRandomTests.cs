@@ -154,6 +154,51 @@ public sealed class SeededRandomTests
       int[] expected = [21, 19, 30, 48, 70, 38, 81, 12, 85, 66];
       Assert.Equal(expected, draws);
     }
+
+    [Fact]
+    public void NextIntInclusive_OverManyDraws_HitsBothBoundsAndNothingOutside()
+    {
+      // Arrange: A small inclusive range.
+      var random = new SeededRandom(42);
+      var seen = new HashSet<int>();
+
+      // Act: Draw often enough to see every value.
+      for (var i = 0; i < 1000; i++) seen.Add(random.NextIntInclusive(-1, 1));
+
+      // Assert: Exactly the three values of the range, both bounds included.
+      Assert.Equal([-1, 0, 1], seen.Order());
+    }
+
+    [Fact]
+    public void NextIntInclusive_MatchesNextIntWithBoundOneHigher()
+    {
+      // Arrange: Two generators on the same seed.
+      var inclusive = new SeededRandom(7);
+      var exclusive = new SeededRandom(7);
+
+      // Act: Draw the same ranges from both.
+      var inclusiveDraws = Enumerable.Range(0, 50).Select(i => inclusive.NextIntInclusive(i, 2 * i + 3)).ToList();
+      var exclusiveDraws = Enumerable.Range(0, 50).Select(i => exclusive.NextInt(i, 2 * i + 4)).ToList();
+
+      // Assert: Same draws, so switching between the two never shifts a stream.
+      Assert.Equal(exclusiveDraws, inclusiveDraws);
+    }
+
+    [Fact]
+    public void NextIntInclusive_WithEqualBounds_ReturnsThatBound()
+    {
+      // Act/Assert: A one-value range returns that value.
+      Assert.Equal(5, new SeededRandom(1).NextIntInclusive(5, 5));
+    }
+
+    [Theory]
+    [InlineData(3, 2)]
+    [InlineData(0, int.MaxValue)]
+    public void NextIntInclusive_WithInvalidUpperBound_ThrowsArgumentOutOfRangeException(int minInclusive, int maxInclusive)
+    {
+      // Act/Assert: An inverted range, or an upper bound whose exclusive form would overflow.
+      Assert.Throws<ArgumentOutOfRangeException>("maxInclusive", () => new SeededRandom(1).NextIntInclusive(minInclusive, maxInclusive));
+    }
   }
 
   /// <summary>Sub-suite covering bounded float draws.</summary>

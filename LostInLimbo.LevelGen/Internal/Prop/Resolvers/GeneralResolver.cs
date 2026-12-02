@@ -2,7 +2,6 @@ using System;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Internal.Prop.Data;
-using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
 namespace LostInLimbo.LevelGen.Internal.Prop.Resolvers;
 
@@ -12,6 +11,7 @@ namespace LostInLimbo.LevelGen.Internal.Prop.Resolvers;
 /// <param name="propMain">Property dataset.</param>
 /// <param name="propData">Internal data supporting config generation.</param>
 internal sealed class GeneralResolver(PropMain propMain, PropData propData)
+  : AResolver<CnfGeneral>(propMain, propData, SaltGeneralResolver)
 {
   /// <summary>Salt for the general resolver sub-seed; keeps this pass off other passes' streams.</summary>
   private const long SaltGeneralResolver = 0x63666767656E; // "cfggen"
@@ -25,19 +25,12 @@ internal sealed class GeneralResolver(PropMain propMain, PropData propData)
   /// <summary>Lowest allowed degeneration; the range is clamped to it.</summary>
   private const float MinDegeneration = 0.0f;
 
-  /// <summary>Property dataset.</summary>
-  private readonly PropMain _propMain = propMain;
-  /// <summary>Supporting data.</summary>
-  private readonly PropData _propData = propData;
-
-  /// <summary>Random for sub-seed.</summary>
-  private readonly SeededRandom _random = new(SeedDerivation.Derive(propData.Seed, SaltGeneralResolver));
-
-  /// <summary>
+  /// <inheritdoc/>
+  /// <remarks>
   /// Resolve general configuration based on given property dataset.
-  /// </summary>
+  /// </remarks>
   /// <returns>Resolved general configuration.</returns>
-  public CnfGeneral Execute()
+  public override CnfGeneral Execute()
   {
     return CnfGeneral.Default with
     {
@@ -56,7 +49,7 @@ internal sealed class GeneralResolver(PropMain propMain, PropData propData)
   /// <returns>Seed.</returns>
   private long ResolveSeed()
   {
-    return _propData.WorldSeed;
+    return PropData.WorldSeed;
   }
 
   /// <summary>
@@ -69,10 +62,10 @@ internal sealed class GeneralResolver(PropMain propMain, PropData propData)
   /// <returns>Degeneration level.</returns>
   private float ResolveDegeneration()
   {
-    float baseValue = _propMain.Difficulty * DegenerationPerDifficulty;
+    float baseValue = PropMain.Difficulty * DegenerationPerDifficulty;
     float from = Math.Max(MinDegeneration, baseValue - DegenerationSpread);
     float to = baseValue + DegenerationSpread;
-    return _random.NextFloat(from, to);
+    return Random.NextFloat(from, to);
   }
 
   #endregion
