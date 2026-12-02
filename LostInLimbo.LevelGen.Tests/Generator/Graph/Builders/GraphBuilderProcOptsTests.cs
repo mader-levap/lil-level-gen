@@ -37,8 +37,8 @@ public sealed class GraphBuilderProcOptsTests
 
     // Assert: No secret node exists and no secret edge was appended.
     IssueAssert.Success(result);
-    Assert.Empty(graph.Nodes.Where(node => node.Secret));
-    Assert.Empty(graph.Edges.Where(edge => edge.Secret));
+    Assert.DoesNotContain(graph.Nodes, node => node.Secret);
+    Assert.DoesNotContain(graph.Edges, edge => edge.Secret);
   }
 
   [Theory]

@@ -131,13 +131,13 @@ public sealed class GraphBuilderSimpleTests
       // on the single ordinary node; the processor pass appends one secret node
       // hanging off it, which hosts the optional goal (allowed in secret nodes).
       IssueAssert.Success(result);
-      var ordinary = Assert.Single(graph.Nodes.Where(node => !node.Secret));
-      var secret = Assert.Single(graph.Nodes.Where(node => node.Secret));
-      Assert.Single(ordinary.Pois.Where(poi => poi.Type == EnPoiType.Start));
-      Assert.Single(ordinary.Pois.Where(poi => poi.Type == EnPoiType.Exit));
-      Assert.Single(ordinary.Pois.Where(poi => poi.Type == EnPoiType.Goal));
+      var ordinary = Assert.Single(graph.Nodes, node => !node.Secret);
+      var secret = Assert.Single(graph.Nodes, node => node.Secret);
+      Assert.Single(ordinary.Pois, poi => poi.Type == EnPoiType.Start);
+      Assert.Single(ordinary.Pois, poi => poi.Type == EnPoiType.Exit);
+      Assert.Single(ordinary.Pois, poi => poi.Type == EnPoiType.Goal);
       Assert.Single(secret.Pois);
-      Assert.Single(secret.Pois.Where(poi => poi.Type == EnPoiType.OptionalGoal));
+      Assert.Single(secret.Pois, poi => poi.Type == EnPoiType.OptionalGoal);
 
       // Assert: The only relationship is the secret passage into the secret node.
       var edge = Assert.Single(graph.Edges);
@@ -356,8 +356,8 @@ public sealed class GraphBuilderSimpleTests
       // Assert: One secret node exists, reached only over its own secret chokepoint
       // whose source is an ordinary node.
       IssueAssert.Success(result);
-      var secret = Assert.Single(graph.Nodes.Where(node => node.Secret));
-      var edge = Assert.Single(graph.Edges.Where(edge => edge.Secret));
+      var secret = Assert.Single(graph.Nodes, node => node.Secret);
+      var edge = Assert.Single(graph.Edges, edge => edge.Secret);
       Assert.True(edge.Chokepoint, $"Secret passage {edge.Id} should be a chokepoint.");
       Assert.Equal(EnPassageDirection.Bidirectional, edge.Direction);
       Assert.Empty(edge.Conditions);
@@ -613,10 +613,10 @@ public sealed class GraphBuilderSimpleTests
       // the two objectives placed by the processor pass.
       var pois = graph.Nodes.SelectMany(node => node.Pois).ToList();
       Assert.Equal(4, pois.Count);
-      Assert.Single(pois.Where(poi => poi.Type == EnPoiType.Start));
-      Assert.Single(pois.Where(poi => poi.Type == EnPoiType.Exit));
-      Assert.Single(pois.Where(poi => poi.Type == EnPoiType.Goal));
-      Assert.Single(pois.Where(poi => poi.Type == EnPoiType.OptionalGoal));
+      Assert.Single(pois, poi => poi.Type == EnPoiType.Start);
+      Assert.Single(pois, poi => poi.Type == EnPoiType.Exit);
+      Assert.Single(pois, poi => poi.Type == EnPoiType.Goal);
+      Assert.Single(pois, poi => poi.Type == EnPoiType.OptionalGoal);
       Assert.All(pois, poi => Assert.NotEqual(Guid.Empty, poi.Id));
     }
 
@@ -628,8 +628,8 @@ public sealed class GraphBuilderSimpleTests
       for (var seed = 0; seed < 50; seed++)
       {
         var (_, graph) = GraphTestSupport.Build(EnGraphBuilder.Simple, new CnfGraph { Size = 2 }, seed);
-        var startNode = Assert.Single(graph.Nodes.Where(node => node.Pois.Any(poi => poi.Type == EnPoiType.Start)));
-        var exitNode = Assert.Single(graph.Nodes.Where(node => node.Pois.Any(poi => poi.Type == EnPoiType.Exit)));
+        var startNode = Assert.Single(graph.Nodes, node => node.Pois.Any(poi => poi.Type == EnPoiType.Start));
+        var exitNode = Assert.Single(graph.Nodes, node => node.Pois.Any(poi => poi.Type == EnPoiType.Exit));
         outcomes.Add(ReferenceEquals(startNode, exitNode));
       }
 

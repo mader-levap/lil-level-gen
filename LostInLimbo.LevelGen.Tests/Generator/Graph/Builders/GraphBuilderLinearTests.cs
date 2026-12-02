@@ -79,18 +79,18 @@ public sealed class GraphBuilderLinearTests
       // the two objectives placed by the processor pass.
       var pois = graph.Nodes.SelectMany(node => node.Pois).ToList();
       Assert.Equal(4, pois.Count);
-      Assert.Single(pois.Where(poi => poi.Type == EnPoiType.Start));
-      Assert.Single(pois.Where(poi => poi.Type == EnPoiType.Exit));
-      Assert.Single(pois.Where(poi => poi.Type == EnPoiType.Goal));
-      Assert.Single(pois.Where(poi => poi.Type == EnPoiType.OptionalGoal));
+      Assert.Single(pois, poi => poi.Type == EnPoiType.Start);
+      Assert.Single(pois, poi => poi.Type == EnPoiType.Exit);
+      Assert.Single(pois, poi => poi.Type == EnPoiType.Goal);
+      Assert.Single(pois, poi => poi.Type == EnPoiType.OptionalGoal);
 
       // Assert: The start lives in the first chain node, the exit in the last one; the
       // secret node appended by processor never carries Start, Exit or a mandatory
       // goal - only an optional goal may land there.
       var chain = graph.Nodes.Where(node => !node.Secret).ToList();
-      Assert.Single(chain[0].Pois.Where(poi => poi.Type == EnPoiType.Start));
-      Assert.Single(chain[^1].Pois.Where(poi => poi.Type == EnPoiType.Exit));
-      var secret = Assert.Single(graph.Nodes.Where(node => node.Secret));
+      Assert.Single(chain[0].Pois, poi => poi.Type == EnPoiType.Start);
+      Assert.Single(chain[^1].Pois, poi => poi.Type == EnPoiType.Exit);
+      var secret = Assert.Single(graph.Nodes, node => node.Secret);
       Assert.DoesNotContain(secret.Pois, poi => poi.Type is EnPoiType.Start or EnPoiType.Exit or EnPoiType.Goal);
 
       if (size > 1)
@@ -121,13 +121,13 @@ public sealed class GraphBuilderLinearTests
       // the single ordinary node; the processor pass appends one secret node hanging
       // off it, which hosts the optional goal (allowed in secret nodes).
       IssueAssert.Success(result);
-      var ordinary = Assert.Single(graph.Nodes.Where(node => !node.Secret));
-      var secret = Assert.Single(graph.Nodes.Where(node => node.Secret));
-      Assert.Single(ordinary.Pois.Where(poi => poi.Type == EnPoiType.Start));
-      Assert.Single(ordinary.Pois.Where(poi => poi.Type == EnPoiType.Exit));
-      Assert.Single(ordinary.Pois.Where(poi => poi.Type == EnPoiType.Goal));
+      var ordinary = Assert.Single(graph.Nodes, node => !node.Secret);
+      var secret = Assert.Single(graph.Nodes, node => node.Secret);
+      Assert.Single(ordinary.Pois, poi => poi.Type == EnPoiType.Start);
+      Assert.Single(ordinary.Pois, poi => poi.Type == EnPoiType.Exit);
+      Assert.Single(ordinary.Pois, poi => poi.Type == EnPoiType.Goal);
       Assert.Single(secret.Pois);
-      Assert.Single(secret.Pois.Where(poi => poi.Type == EnPoiType.OptionalGoal));
+      Assert.Single(secret.Pois, poi => poi.Type == EnPoiType.OptionalGoal);
 
       // Assert: The only relationship is the secret passage into the secret node.
       var edge = Assert.Single(graph.Edges);
@@ -316,9 +316,9 @@ public sealed class GraphBuilderLinearTests
       // solution or condition appears.
       IssueAssert.Success(result);
       var node = Assert.Single(graph.Nodes);
-      Assert.Single(node.Pois.Where(poi => poi.Type == EnPoiType.Start));
-      Assert.Single(node.Pois.Where(poi => poi.Type == EnPoiType.Exit));
-      Assert.Single(node.Pois.Where(poi => poi.Type == EnPoiType.Goal));
+      Assert.Single(node.Pois, poi => poi.Type == EnPoiType.Start);
+      Assert.Single(node.Pois, poi => poi.Type == EnPoiType.Exit);
+      Assert.Single(node.Pois, poi => poi.Type == EnPoiType.Goal);
       Assert.DoesNotContain(node.Pois, poi => poi.Type == EnPoiType.Solution);
       GraphTestAssert.AssertOpenPassages(graph);
     }
@@ -669,8 +669,8 @@ public sealed class GraphBuilderLinearTests
       // Assert: One secret node exists, reached only over its own secret chokepoint
       // whose source is an ordinary chain node.
       IssueAssert.Success(result);
-      var secret = Assert.Single(graph.Nodes.Where(node => node.Secret));
-      var edge = Assert.Single(graph.Edges.Where(edge => edge.Secret));
+      var secret = Assert.Single(graph.Nodes, node => node.Secret);
+      var edge = Assert.Single(graph.Edges, edge => edge.Secret);
       Assert.True(edge.Chokepoint, $"Secret passage {edge.Id} should be a chokepoint.");
       Assert.Equal(EnPassageDirection.Bidirectional, edge.Direction);
       Assert.Empty(edge.Conditions);

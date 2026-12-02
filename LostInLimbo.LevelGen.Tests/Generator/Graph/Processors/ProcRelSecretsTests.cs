@@ -106,14 +106,14 @@ public sealed class ProcRelSecretsTests
       // Assert: One secret node was appended - no POIs of its own, not colliding with
       // the original identifiers.
       Assert.Equal(5, graph.Nodes.Count);
-      var secret = Assert.Single(graph.Nodes.Where(node => node.Secret));
+      var secret = Assert.Single(graph.Nodes, node => node.Secret);
       Assert.Empty(secret.Pois);
       Assert.DoesNotContain(secret.Id, originalNodeIds);
 
       // Assert: Exactly one secret relationship reaches it - an open bidirectional
       // chokepoint from an ordinary node, with a fresh identifier.
       Assert.Equal(4, graph.Edges.Count);
-      var edge = Assert.Single(graph.Edges.Where(edge => edge.Secret));
+      var edge = Assert.Single(graph.Edges, edge => edge.Secret);
       Assert.True(edge.Secret, $"Passage {edge.Id} should be secret.");
       Assert.Equal(EnPassageDirection.Bidirectional, edge.Direction);
       Assert.True(edge.Chokepoint, $"Secret passage {edge.Id} should be a chokepoint.");
@@ -157,7 +157,7 @@ public sealed class ProcRelSecretsTests
       }
       foreach (var secret in secrets)
       {
-        Assert.Single(secretEdges.Where(edge => edge.To == secret.Id));
+        Assert.Single(secretEdges, edge => edge.To == secret.Id);
       }
     }
 
@@ -257,7 +257,7 @@ public sealed class ProcRelSecretsTests
         // first one - and the other three start at a secret node.
         var secretEdges = graph.Edges.Where(edge => edge.Secret).ToList();
         Assert.Equal(4, secretEdges.Count);
-        Assert.Single(secretEdges.Where(edge => originalNodeIds.Contains(edge.From)));
+        Assert.Single(secretEdges, edge => originalNodeIds.Contains(edge.From));
         Assert.Equal(3, secretEdges.Count(edge => !originalNodeIds.Contains(edge.From)));
       }
     }
@@ -337,7 +337,7 @@ public sealed class ProcRelSecretsTests
 
       // Assert: The full node keeps its single relationship; the secret hangs off the
       // node that still has capacity.
-      var edge = Assert.Single(graph.Edges.Where(edge => edge.Secret));
+      var edge = Assert.Single(graph.Edges, edge => edge.Secret);
       Assert.Equal(Id(2), edge.From);
       Assert.Equal(1, GraphTestSupport.GetDegrees(graph)[Id(1)]);
     }
@@ -408,7 +408,7 @@ public sealed class ProcRelSecretsTests
       // one - and the other three nest behind secrets despite the tight host caps.
       var secretEdges = graph.Edges.Where(edge => edge.Secret).ToList();
       Assert.Equal(4, secretEdges.Count);
-      Assert.Single(secretEdges.Where(edge => originalNodeIds.Contains(edge.From)));
+      Assert.Single(secretEdges, edge => originalNodeIds.Contains(edge.From));
       GraphTestAssert.AssertMaxEdges(graph);
       GraphTestAssert.AssertBeatable(graph, "Nested capped graph must stay connected.");
     }
@@ -564,7 +564,7 @@ public sealed class ProcRelSecretsTests
       Assert.Equal(4, secretEdges.Count);
       foreach (var secret in secrets)
       {
-        Assert.Single(secretEdges.Where(edge => edge.From == secret.Id || edge.To == secret.Id));
+        Assert.Single(secretEdges, edge => edge.From == secret.Id || edge.To == secret.Id);
       }
     }
 
@@ -597,8 +597,8 @@ public sealed class ProcRelSecretsTests
       // hanging off the same ordinary host.
       foreach (var secret in secrets)
       {
-        var entry = Assert.Single(secretEdges.Where(edge => edge.To == secret.Id));
-        var exit = Assert.Single(secretEdges.Where(edge => edge.From == secret.Id));
+        var entry = Assert.Single(secretEdges, edge => edge.To == secret.Id);
+        var exit = Assert.Single(secretEdges, edge => edge.From == secret.Id);
         Assert.Equal(EnPassageDirection.OneWay, entry.Direction);
         Assert.Equal(EnPassageDirection.OneWay, exit.Direction);
         Assert.Equal(entry.From, exit.To);
@@ -641,8 +641,8 @@ public sealed class ProcRelSecretsTests
       Assert.Equal(10, secretEdges.Count);
       foreach (var secret in secrets)
       {
-        var entry = Assert.Single(secretEdges.Where(edge => edge.To == secret.Id));
-        var exit = Assert.Single(secretEdges.Where(edge => edge.From == secret.Id));
+        var entry = Assert.Single(secretEdges, edge => edge.To == secret.Id);
+        var exit = Assert.Single(secretEdges, edge => edge.From == secret.Id);
         Assert.Equal(EnPassageDirection.Bidirectional, entry.Direction);
         Assert.Equal(EnPassageDirection.Bidirectional, exit.Direction);
         Assert.NotEqual(entry.From, exit.To);
@@ -677,8 +677,8 @@ public sealed class ProcRelSecretsTests
       Assert.Equal(10, secretEdges.Count);
       foreach (var secret in graph.Nodes.Where(node => node.Secret))
       {
-        var entry = Assert.Single(secretEdges.Where(edge => edge.To == secret.Id));
-        var exit = Assert.Single(secretEdges.Where(edge => edge.From == secret.Id));
+        var entry = Assert.Single(secretEdges, edge => edge.To == secret.Id);
+        var exit = Assert.Single(secretEdges, edge => edge.From == secret.Id);
         Assert.Equal(1, UndirectedDistance(graph, entry.From, exit.To));
       }
 
@@ -709,7 +709,7 @@ public sealed class ProcRelSecretsTests
 
       // Assert: The return layout does not fit and no other node has a free slot for an
       // exit, so the pass falls back to the plain single-passage secret.
-      var secretEdge = Assert.Single(graph.Edges.Where(edge => edge.Secret));
+      var secretEdge = Assert.Single(graph.Edges, edge => edge.Secret);
       Assert.Equal(Id(1), secretEdge.From);
       Assert.Equal(EnPassageDirection.Bidirectional, secretEdge.Direction);
       GraphTestAssert.AssertMaxEdges(graph);
@@ -738,11 +738,11 @@ public sealed class ProcRelSecretsTests
 
       // Assert: Both passages fit exactly into the host's remaining slots - entry out of
       // node 1 and exit back into node 1, one way each.
-      var secret = Assert.Single(graph.Nodes.Where(node => node.Secret));
+      var secret = Assert.Single(graph.Nodes, node => node.Secret);
       var secretEdges = graph.Edges.Where(edge => edge.Secret).ToList();
       Assert.Equal(2, secretEdges.Count);
-      var entry = Assert.Single(secretEdges.Where(edge => edge.To == secret.Id));
-      var exit = Assert.Single(secretEdges.Where(edge => edge.From == secret.Id));
+      var entry = Assert.Single(secretEdges, edge => edge.To == secret.Id);
+      var exit = Assert.Single(secretEdges, edge => edge.From == secret.Id);
       Assert.Equal(Id(1), entry.From);
       Assert.Equal(Id(1), exit.To);
       Assert.Equal(EnPassageDirection.OneWay, entry.Direction);
@@ -808,10 +808,10 @@ public sealed class ProcRelSecretsTests
         new ProcRelSecrets(graph, options, seed).Execute();
 
         // Measure: Distance between the host and the chosen exit node.
-        var secret = Assert.Single(graph.Nodes.Where(node => node.Secret));
+        var secret = Assert.Single(graph.Nodes, node => node.Secret);
         var secretEdges = graph.Edges.Where(edge => edge.Secret).ToList();
-        var entry = Assert.Single(secretEdges.Where(edge => edge.To == secret.Id));
-        var exit = Assert.Single(secretEdges.Where(edge => edge.From == secret.Id));
+        var entry = Assert.Single(secretEdges, edge => edge.To == secret.Id);
+        var exit = Assert.Single(secretEdges, edge => edge.From == secret.Id);
         var distance = UndirectedDistance(graph, entry.From, exit.To);
         Assert.InRange(distance, 1, 3);
         if (distance == 1) nearCount++;
@@ -899,8 +899,8 @@ public sealed class ProcRelSecretsTests
 
       // Assert: The exit search finds nothing without the conditional passage, so the
       // secret falls back to the single open entry passage.
-      var secret = Assert.Single(graph.Nodes.Where(node => node.Secret));
-      var secretEdge = Assert.Single(graph.Edges.Where(edge => edge.Secret));
+      var secret = Assert.Single(graph.Nodes, node => node.Secret);
+      var secretEdge = Assert.Single(graph.Edges, edge => edge.Secret);
       Assert.Equal(secret.Id, secretEdge.To);
       Assert.Contains(secretEdge.From, originalNodeIds);
       Assert.Equal(EnPassageDirection.Bidirectional, secretEdge.Direction);
@@ -928,11 +928,11 @@ public sealed class ProcRelSecretsTests
 
       // Assert: The neighbor behind the conditional passage becomes a valid exit, so the
       // secret gets both passages: entry from the host, exit to the other node.
-      var secret = Assert.Single(graph.Nodes.Where(node => node.Secret));
+      var secret = Assert.Single(graph.Nodes, node => node.Secret);
       var secretEdges = graph.Edges.Where(edge => edge.Secret).ToList();
       Assert.Equal(2, secretEdges.Count);
-      var entry = Assert.Single(secretEdges.Where(edge => edge.To == secret.Id));
-      var exit = Assert.Single(secretEdges.Where(edge => edge.From == secret.Id));
+      var entry = Assert.Single(secretEdges, edge => edge.To == secret.Id);
+      var exit = Assert.Single(secretEdges, edge => edge.From == secret.Id);
       Assert.Contains(entry.From, originalNodeIds);
       Assert.Contains(exit.To, originalNodeIds);
       Assert.NotEqual(entry.From, exit.To);
@@ -963,11 +963,11 @@ public sealed class ProcRelSecretsTests
         new ProcRelSecrets(graph, options, seed).Execute();
 
         // Assert: Always two passages, entry from one node and exit to the other.
-        var secret = Assert.Single(graph.Nodes.Where(node => node.Secret));
+        var secret = Assert.Single(graph.Nodes, node => node.Secret);
         var secretEdges = graph.Edges.Where(edge => edge.Secret).ToList();
         Assert.Equal(2, secretEdges.Count);
-        var entry = Assert.Single(secretEdges.Where(edge => edge.To == secret.Id));
-        var exit = Assert.Single(secretEdges.Where(edge => edge.From == secret.Id));
+        var entry = Assert.Single(secretEdges, edge => edge.To == secret.Id);
+        var exit = Assert.Single(secretEdges, edge => edge.From == secret.Id);
         Assert.NotEqual(entry.From, exit.To);
         GraphTestAssert.AssertMaxEdges(graph);
         if (entry.From == targetId) backwardRuns++;

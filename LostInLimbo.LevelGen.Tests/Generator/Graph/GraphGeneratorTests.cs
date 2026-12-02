@@ -220,7 +220,7 @@ public sealed class GraphGeneratorTests
     // so the metadata pass ran before validation with an empty requirement list.
     Assert.Equal(EnGenerationOutcome.Success, result.Outcome);
     var node = Assert.Single(world.Graph.Nodes);
-    var startPoi = Assert.Single(node.Pois.Where(poi => poi.Type == EnPoiType.Start));
+    var startPoi = Assert.Single(node.Pois, poi => poi.Type == EnPoiType.Start);
     Assert.True(node.Reach.ContainsKey(startPoi.Id), "Node has no reach entry for its start POI.");
     Assert.Empty(node.Reach[startPoi.Id]);
   }
@@ -244,7 +244,7 @@ public sealed class GraphGeneratorTests
     // POI - all Linear nodes are reachable from the start, secrets included.
     Assert.Equal(EnGenerationOutcome.Success, result.Outcome);
     var startPoi = Assert.Single(
-      world.Graph.Nodes.SelectMany(node => node.Pois).Where(poi => poi.Type == EnPoiType.Start));
+      world.Graph.Nodes.SelectMany(node => node.Pois), poi => poi.Type == EnPoiType.Start);
     Assert.All(
       world.Graph.Nodes,
       node => Assert.True(node.Reach.ContainsKey(startPoi.Id), $"Node {node.Id} has no reach entry."));

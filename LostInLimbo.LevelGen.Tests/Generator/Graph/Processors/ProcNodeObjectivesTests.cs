@@ -149,7 +149,7 @@ public sealed class ProcNodeObjectivesTests
       foreach (var node in graph.Nodes)
       {
         // Assert: One optional goal per node, nothing else added.
-        Assert.Single(node.Pois.Where(poi => poi.Type == EnPoiType.OptionalGoal));
+        Assert.Single(node.Pois, poi => poi.Type == EnPoiType.OptionalGoal);
       }
     }
 
@@ -171,7 +171,7 @@ public sealed class ProcNodeObjectivesTests
       foreach (var node in graph.Nodes)
       {
         // Assert: Every node holds exactly one goal POI of either type in total.
-        Assert.Single(node.Pois.Where(poi => poi.Type is EnPoiType.Goal or EnPoiType.OptionalGoal));
+        Assert.Single(node.Pois, poi => poi.Type is EnPoiType.Goal or EnPoiType.OptionalGoal);
       }
     }
 
@@ -186,9 +186,9 @@ public sealed class ProcNodeObjectivesTests
       new ProcNodeObjectives(graph, options, Seed).Execute();
 
       // Assert: The Start node hosts a goal POI next to its Start POI.
-      var startNode = Assert.Single(graph.Nodes.Where(node => node.Pois.Any(poi => poi.Type == EnPoiType.Start)));
-      Assert.Single(startNode.Pois.Where(poi => poi.Type == EnPoiType.Goal));
-      Assert.Single(startNode.Pois.Where(poi => poi.Type == EnPoiType.Start));
+      var startNode = Assert.Single(graph.Nodes, node => node.Pois.Any(poi => poi.Type == EnPoiType.Start));
+      Assert.Single(startNode.Pois, poi => poi.Type == EnPoiType.Goal);
+      Assert.Single(startNode.Pois, poi => poi.Type == EnPoiType.Start);
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public sealed class ProcNodeObjectivesTests
       new ProcNodeObjectives(graph, options, Seed).Execute();
 
       // Assert: Every node - Start, Exit and Solution hosts included - holds one goal.
-      Assert.All(graph.Nodes, node => Assert.Single(node.Pois.Where(poi => poi.Type == EnPoiType.Goal)));
+      Assert.All(graph.Nodes, node => Assert.Single(node.Pois, poi => poi.Type == EnPoiType.Goal));
     }
 
     [Fact]
