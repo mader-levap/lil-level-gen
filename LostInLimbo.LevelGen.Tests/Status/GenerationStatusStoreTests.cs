@@ -310,6 +310,26 @@ public sealed class GenerationStatusStoreTests
       Assert.True(secondClaimId > firstClaimId);
       Assert.Equal(secondClaimId, store.ClaimId);
     }
+
+    [Fact]
+    public void ClaimId_BumpsOnSuccessfulResumeOnly()
+    {
+      // Arrange: A store that ran and finished, so it is not paused.
+      var store = new GenerationStatusStore();
+      Assert.True(store.TryBeginRun());
+      store.Publish(new GenerationStatus { Result = EnGenResult.Finished });
+      var beforeRefused = store.ClaimId;
+
+      // Act: A refused resume, then a successful one from Paused.
+      Assert.False(store.TryBeginResume());
+      var afterRefused = store.ClaimId;
+      store.Publish(new GenerationStatus { Result = EnGenResult.Paused });
+      Assert.True(store.TryBeginResume());
+
+      // Assert: Only the successful resume bumped the id.
+      Assert.Equal(beforeRefused, afterRefused);
+      Assert.True(store.ClaimId > afterRefused);
+    }
   }
 
   /// <summary>Tests <see cref="GenerationStatusStore.TryPublishIdle"/>: resets of non-running states, stale claim ids and world dropping.</summary>
@@ -427,6 +447,22 @@ public sealed class GenerationStatusStoreTests
       // Assert: The pristine snapshot carries neither status nor world of the cleared run.
       Assert.Same(GenerationStatus.Default, store.Current);
       Assert.Null(store.CurrentSnapshot.World);
+    }
+
+    [Fact]
+    public void TryPublishIdle_DoesNotBumpClaimId()
+    {
+      // Arrange: A finished run.
+      var store = new GenerationStatusStore();
+      Assert.True(store.TryBeginRun());
+      store.Publish(new GenerationStatus { Result = EnGenResult.Finished });
+      var claimId = store.ClaimId;
+
+      // Act: Reset to idle.
+      Assert.True(store.TryPublishIdle(claimId));
+
+      // Assert: A reset is not a claim; the id stays.
+      Assert.Equal(claimId, store.ClaimId);
     }
   }
 

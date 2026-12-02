@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
@@ -82,21 +83,12 @@ internal sealed class GenerationStatusStore
   /// </returns>
   public bool TryBeginRun(long seed = 0)
   {
-    // Built once per call; the CAS below pins the snapshot that was checked, not this one.
+    // Built once per call; the CAS pins the snapshot that was checked, not this one.
     var running = new GenerationSnapshot(new GenerationStatus { Result = EnGenResult.Running, Seed = seed }, null);
 
-    while (true)
-    {
-      var current = Volatile.Read(ref _snapshot);
-      if (current.Status.Result == EnGenResult.Running) return false;
-
-      // Succeeds only if nobody else changed the snapshot since we read it.
-      if (ReferenceEquals(Interlocked.CompareExchange(ref _snapshot, running, current), current))
-      {
-        Interlocked.Increment(ref _claimId);
-        return true;
-      }
-    }
+    return TryTransition(
+      current => current.Status.Result == EnGenResult.Running ? null : running,
+      bumpClaim: true);
   }
 
   /// <summary>
@@ -116,28 +108,22 @@ internal sealed class GenerationStatusStore
   /// </returns>
   public bool TryBeginResume()
   {
-    while (true)
-    {
-      var current = Volatile.Read(ref _snapshot);
-      if (current.Status.Result != EnGenResult.Paused) return false;
-
-      // Fresh snapshot carrying the paused progress and seed; the CAS below still pins the
-      // exact snapshot that was checked, so the claim stays atomic.
-      var resumed = new GenerationSnapshot(
-        new GenerationStatus
-        {
-          Result = EnGenResult.Running,
-          Seed = current.Status.Seed,
-          Completion = current.Status.Completion,
-        }, null);
-
-      // Succeeds only if nobody else changed the snapshot since we read it.
-      if (ReferenceEquals(Interlocked.CompareExchange(ref _snapshot, resumed, current), current))
+    return TryTransition(
+      current =>
       {
-        Interlocked.Increment(ref _claimId);
-        return true;
-      }
-    }
+        if (current.Status.Result != EnGenResult.Paused) return null;
+
+        // Fresh snapshot carrying the paused progress and seed; the CAS still pins the
+        // exact snapshot that was checked, so the claim stays atomic.
+        return new GenerationSnapshot(
+          new GenerationStatus
+          {
+            Result = EnGenResult.Running,
+            Seed = current.Status.Seed,
+            Completion = current.Status.Completion,
+          }, null);
+      },
+      bumpClaim: true);
   }
 
   /// <summary>
@@ -167,19 +153,53 @@ internal sealed class GenerationStatusStore
   /// </returns>
   public bool TryPublishIdle(long expectedClaimId)
   {
+    return TryTransition(
+      current =>
+      {
+        if (current.Status.Result == EnGenResult.Running) return null;
+
+        // Checked after the snapshot read: a completed claim updates the status before it
+        // bumps the id, so its state is either seen here as Running or, once terminal, rejected
+        // by this id check - never CAS'd away.
+        if (Interlocked.Read(ref _claimId) != expectedClaimId) return null;
+
+        return GenerationSnapshot.Default;
+      },
+      bumpClaim: false);
+  }
+
+  /// <summary>
+  /// Lock-free compare-and-swap transition shared by the claims and the idle reset.
+  /// </summary>
+  /// <remarks>
+  /// Reads the snapshot, asks <paramref name="next"/> what should replace it, and installs the
+  /// replacement only if the snapshot is still the one that was read; otherwise it retries with
+  /// a fresh read. The compare-and-swap pins the exact snapshot <paramref name="next"/>
+  /// inspected, so a concurrent change between the check and the swap causes a retry, never
+  /// an overwrite. The claim id is bumped only after a successful swap, so a claim that loses
+  /// the race never bumps it.
+  /// </remarks>
+  /// <param name="next">
+  /// Called after every snapshot read, including retries: returns the snapshot to install, or
+  /// <see langword="null"/> to refuse the transition for that snapshot. May run more than once,
+  /// so it must have no side effects.
+  /// </param>
+  /// <param name="bumpClaim">True to bump the claim id after a successful swap (claims only).</param>
+  /// <returns><see langword="true"/> if the replacement was installed; <see langword="false"/> if refused.</returns>
+  private bool TryTransition(Func<GenerationSnapshot, GenerationSnapshot?> next, bool bumpClaim)
+  {
     while (true)
     {
       var current = Volatile.Read(ref _snapshot);
-      if (current.Status.Result == EnGenResult.Running) return false;
-
-      // Checked after the snapshot read: a completed claim updates the status before it
-      // bumps the id, so its state is either seen here as Running or, once terminal, rejected
-      // by this id check - never CAS'd away.
-      if (Interlocked.Read(ref _claimId) != expectedClaimId) return false;
+      var replacement = next(current);
+      if (replacement is null) return false; // Refused for this snapshot.
 
       // Succeeds only if nobody else changed the snapshot since we read it.
-      if (ReferenceEquals(Interlocked.CompareExchange(ref _snapshot, GenerationSnapshot.Default, current), current))
+      if (ReferenceEquals(Interlocked.CompareExchange(ref _snapshot, replacement, current), current))
+      {
+        if (bumpClaim) Interlocked.Increment(ref _claimId);
         return true;
+      }
     }
   }
 }
