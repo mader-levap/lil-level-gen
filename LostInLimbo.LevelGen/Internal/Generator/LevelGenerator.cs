@@ -419,24 +419,8 @@ internal sealed class LevelGenerator
     if (StopRequested(cancellationToken)) return false;
 
     GraphGenerator graphGenerator = new(_config, GetPrepData(), _world);
-    GraphRunResult result = graphGenerator.Execute(cancellationToken);
-    switch (result.Outcome)
-    {
-      case EnGenerationOutcome.Success:
-        AddValidationResult(result.Result); // Warnings only, if any.
-        break;
-      case EnGenerationOutcome.BuildFailed:
-        // A failed build leaves the graph partially mutated; fail the whole run so the
-        // partial world is never published and the build is never re-run on resume.
-        throw new InvalidOperationException("Graph generation failed. Reason: " + result.Result.Summary());
-      case EnGenerationOutcome.ValidationFailed:
-        // The graph is fully built; keep the issues so the run can report a validation
-        // failure with the intact world instead of a plain error without one.
-        AddValidationResult(result.Result);
-        return false; // Still on Graph phase.
-      default:
-        throw new InvalidOperationException("Unknown graph outcome: " + result.Outcome + ".");
-    }
+    PhaseRunResult result = graphGenerator.Execute(cancellationToken);
+    if (!HandleBuildOutcome(result, EnPhase.Graph, validationAllowed: true)) return false; // Still on Graph phase.
     return CompletePhase(EnPhase.Graph, EnPhase.Map);
   }
 
@@ -484,20 +468,9 @@ internal sealed class LevelGenerator
       if (StopRequested(cancellationToken)) return false;
 
       MapGenerator mapGenerator = new(_config, GetPrepData(), _world);
-      MapRunResult result = mapGenerator.ExecuteStep();
-      switch (result.Outcome)
-      {
-        case EnGenerationOutcome.Success:
-          break;
-        case EnGenerationOutcome.BuildFailed:
-          // A failed build leaves the map partially mutated; fail the whole run so the
-          // partial world is never published and the build is never re-run on resume.
-          throw new InvalidOperationException("Map generation failed. Reason: " + result.Result.Summary());
-        default:
-          // Note: EnGenerationOutcome.ValidationFailed is not done here. Map validation is called
-          // separately after entire map is finished.
-          throw new InvalidOperationException("Unknown or invalid map outcome: " + result.Outcome + ".");
-      }
+      PhaseRunResult result = mapGenerator.ExecuteStep();
+      // Map validation runs separately in Finalization, so a step never reports ValidationFailed.
+      HandleBuildOutcome(result, EnPhase.Map, validationAllowed: false);
 
       stepsRun++;
       PublishProgress(EnPhase.Map, mapGenerator.EstimateProgress());
@@ -543,6 +516,43 @@ internal sealed class LevelGenerator
     _validationIssues.AddRange(result.Issues);
     _validationIssuesSnapshot = _validationIssues.ToArray();
     if (!result.Success) _validationFailed = true;
+  }
+
+  /// <summary>
+  /// Applies the outcome of one phase run (graph build or map step) to this run.
+  /// </summary>
+  /// <param name="result">Result of the phase run.</param>
+  /// <param name="phase">Phase that produced it; names the phase in exception messages.</param>
+  /// <param name="validationAllowed">
+  /// True if the phase may report <see cref="EnGenerationOutcome.ValidationFailed"/>. The map
+  /// phase passes false: map validation runs separately in Finalization.
+  /// </param>
+  /// <returns>
+  /// True on success (warnings, if any, are recorded); false when validation failed (the issues
+  /// are recorded in <see cref="_validationIssues"/> and the run should stop).
+  /// </returns>
+  /// <exception cref="InvalidOperationException">
+  /// The build failed, or the outcome is unknown or not allowed for <paramref name="phase"/>.
+  /// </exception>
+  private bool HandleBuildOutcome(PhaseRunResult result, EnPhase phase, bool validationAllowed)
+  {
+    switch (result.Outcome)
+    {
+      case EnGenerationOutcome.Success:
+        AddValidationResult(result.Result); // Warnings only, if any.
+        return true;
+      case EnGenerationOutcome.BuildFailed:
+        // A failed build leaves the world partially mutated; fail the whole run so the
+        // partial world is never published and the build is never re-run on resume.
+        throw new InvalidOperationException(phase + " generation failed. Reason: " + result.Result.Summary());
+      case EnGenerationOutcome.ValidationFailed when validationAllowed:
+        // The phase result is fully built; keep the issues so the run can report a validation
+        // failure with the intact world instead of a plain error without one.
+        AddValidationResult(result.Result);
+        return false;
+      default:
+        throw new InvalidOperationException("Unknown or invalid " + phase + " outcome: " + result.Outcome + ".");
+    }
   }
 
   /// <summary>

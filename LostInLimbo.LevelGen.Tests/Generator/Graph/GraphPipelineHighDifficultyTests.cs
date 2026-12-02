@@ -122,7 +122,7 @@ public sealed class GraphPipelineHighDifficultyTests
   /// <param name="Config">Generated configuration.</param>
   /// <param name="Result">Graph generation outcome.</param>
   /// <param name="Graph">Generated graph.</param>
-  private readonly record struct PipelineRun(CnfLevelGeneration Config, GraphRunResult Result, LilGraph Graph);
+  private readonly record struct PipelineRun(CnfLevelGeneration Config, PhaseRunResult Result, LilGraph Graph);
 
   /// <summary>
   /// Runs config generation, prepass and graph generation on a worker task under <see cref="RunTimeout"/>.
@@ -180,7 +180,7 @@ public sealed class GraphPipelineHighDifficultyTests
   /// <param name="result">Graph generation outcome.</param>
   /// <param name="graph">Generated graph.</param>
   /// <returns>Descriptions of every violated rule; empty when the run is sound.</returns>
-  private static List<string> CheckRun(CnfLevelGeneration config, GraphRunResult result, LilGraph graph)
+  private static List<string> CheckRun(CnfLevelGeneration config, PhaseRunResult result, LilGraph graph)
   {
     var violations = new List<string>();
     string shape = $"(size {config.Graph.Size}, connectivity {config.Graph.Connectivity}, " +

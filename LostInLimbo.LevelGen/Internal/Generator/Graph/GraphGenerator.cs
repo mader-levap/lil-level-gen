@@ -68,7 +68,7 @@ internal sealed class GraphGenerator(CnfLevelGeneration config, PrepData prepDat
   /// The token was cancelled. The world's graph is reset to an empty one first, so no
   /// partial graph is ever kept.
   /// </exception>
-  public GraphRunResult Execute(CancellationToken cancellationToken = default)
+  public PhaseRunResult Execute(CancellationToken cancellationToken = default)
   {
     try
     {
@@ -86,13 +86,13 @@ internal sealed class GraphGenerator(CnfLevelGeneration config, PrepData prepDat
   /// <summary>Runs build, metadata and validation, checking the token between them.</summary>
   /// <param name="cancellationToken">Token of the run.</param>
   /// <returns>The outcome of the run; see <see cref="Execute"/>.</returns>
-  private GraphRunResult ExecuteStages(CancellationToken cancellationToken)
+  private PhaseRunResult ExecuteStages(CancellationToken cancellationToken)
   {
     cancellationToken.ThrowIfCancellationRequested();
     AGraphBuilder builder = GraphBuilderFactory.Create(_config.Graph.GraphBuilder);
     LilResult graphGenResult = builder.Run(_config, _prepData, _world.Graph, cancellationToken);
     if (!graphGenResult.Success)
-      return GraphRunResult.FailBuild(graphGenResult);
+      return PhaseRunResult.FailBuild(graphGenResult);
 
     AfterBuildHook?.Invoke();
 
@@ -101,14 +101,14 @@ internal sealed class GraphGenerator(CnfLevelGeneration config, PrepData prepDat
     graphMetadata.Generate(cancellationToken);
 
     if (_config.Debug?.FailGraphValidation == true)
-      return GraphRunResult.FailValidation(LilResult.Fail(EnIssueCode.DebugFailure, "Deliberate validation failure."));
+      return PhaseRunResult.FailValidation(LilResult.Fail(EnIssueCode.DebugFailure, "Deliberate validation failure."));
 
     cancellationToken.ThrowIfCancellationRequested();
     // Enabled is the generator's switch; the validator itself always validates.
     LilResult graphValidationResult = _config.Graph.ValidatorOpts.Enabled
       ? new GraphValidator(_world.Graph, _config.Graph.ValidatorOpts).Validate(cancellationToken)
       : LilResult.Succeed();
-    if (!graphValidationResult.Success) return GraphRunResult.FailValidation(graphValidationResult);
+    if (!graphValidationResult.Success) return PhaseRunResult.FailValidation(graphValidationResult);
 
     if (_config.Debug?.WarnGraphValidation == true)
       graphValidationResult = LilResult.FromIssues(
@@ -117,6 +117,6 @@ internal sealed class GraphGenerator(CnfLevelGeneration config, PrepData prepDat
         new LilIssue(EnIssueSeverity.Warning, EnIssueCode.DebugWarning, "Deliberate validation warning."),
       ]);
 
-    return GraphRunResult.Succeed(graphValidationResult);
+    return PhaseRunResult.Succeed(graphValidationResult);
   }
 }

@@ -44,7 +44,7 @@ internal sealed class MapGenerator(CnfLevelGeneration config, PrepData prepData,
   /// The outcome of the run: <see cref="EnGenerationOutcome.Success"/> or
   /// <see cref="EnGenerationOutcome.BuildFailed"/> (map may be partially mutated).
   /// </returns>
-  public MapRunResult ExecuteStep()
+  public PhaseRunResult ExecuteStep()
   {
     var sleepMilliseconds = _config.Debug?.PlaceholderSleep ?? CnfDebug.DefaultPlaceholderSleep;
     var stepSleepMilliseconds = sleepMilliseconds / TotalSteps;
@@ -53,7 +53,7 @@ internal sealed class MapGenerator(CnfLevelGeneration config, PrepData prepData,
     Thread.Sleep(stepSleepMilliseconds);
 
     _world.Stats.Steps++;
-    return MapRunResult.Succeed();
+    return PhaseRunResult.Succeed();
   }
 
   /// <summary>
