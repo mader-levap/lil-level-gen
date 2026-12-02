@@ -5,8 +5,14 @@ using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
 using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Data.Prop;
+using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Internal.Generator;
+using LostInLimbo.LevelGen.Internal.Generator.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Prepass;
+using LostInLimbo.LevelGen.Internal.Prop;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Graph;
 
@@ -30,6 +36,27 @@ internal static class GraphTestSupport
   {
     RelSecrets = new CnfProcRelSecretsOpt { Amount = 0 },
   };
+
+  #region Pipeline
+
+  /// <summary>Resolves a property dataset into a full generation config.</summary>
+  /// <param name="props">Property dataset.</param>
+  /// <param name="seed">
+  /// Supporting config seed; when <see langword="null"/>, the public API path is used and the seed is derived from
+  /// <see cref="PropMain.TextSeed"/>.
+  /// </param>
+  /// <returns>The resolved config.</returns>
+  public static CnfLevelGeneration Resolve(PropMain props, long? seed = null) =>
+    seed is { } value ? new ConfigGenerator(props, value).Execute() : LevelGenConfig.Execute(props);
+
+  /// <summary>Runs the prepass and the graph phase (metadata included) for a config into the given world.</summary>
+  /// <param name="config">Generation config.</param>
+  /// <param name="world">World receiving the graph; the caller may pre-set its other fields.</param>
+  /// <returns>Outcome of the graph phase.</returns>
+  public static PhaseRunResult Generate(CnfLevelGeneration config, LilWorld world) =>
+    new GraphGenerator(config, new PrepassGenerator(config).Create(), world).Execute();
+
+  #endregion
 
   #region Build runner
 

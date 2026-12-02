@@ -1,15 +1,13 @@
 using System.Buffers.Binary;
-using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Stats;
-using LostInLimbo.LevelGen.Internal.Generator.Graph;
-using LostInLimbo.LevelGen.Internal.Generator.Prepass;
 using LostInLimbo.LevelGen.Internal.Serialization;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using LostInLimbo.LevelGen.Tests.Generator.Graph;
 
 namespace LostInLimbo.LevelGen.Tests.Api.Serializers;
 
@@ -50,10 +48,10 @@ public sealed class LevelGenWorldSerializerTests
   /// <summary>Generates a world with a filled graph (including reach metadata) from a text seed.</summary>
   private static LilWorld GenerateWorld(string textSeed, int difficulty)
   {
-    var config = LevelGenConfig.Execute(new PropMain { TextSeed = textSeed, Difficulty = difficulty });
+    var config = GraphTestSupport.Resolve(new PropMain { TextSeed = textSeed, Difficulty = difficulty });
     var world = new LilWorld { Phase = EnPhase.Map };
     world.Stats.Steps = 7;
-    new GraphGenerator(config, new PrepassGenerator(config).Create(), world).Execute();
+    GraphTestSupport.Generate(config, world);
     return world;
   }
 

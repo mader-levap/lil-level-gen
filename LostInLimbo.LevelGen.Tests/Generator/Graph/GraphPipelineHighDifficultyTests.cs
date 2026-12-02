@@ -7,8 +7,6 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Generator;
 using LostInLimbo.LevelGen.Internal.Generator.Graph;
-using LostInLimbo.LevelGen.Internal.Generator.Prepass;
-using LostInLimbo.LevelGen.Internal.Prop;
 using Xunit.Abstractions;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Graph;
@@ -160,11 +158,10 @@ public sealed class GraphPipelineHighDifficultyTests
   private static PipelineRun RunPipeline(int difficulty, long seed)
   {
     var propMain = new PropMain { TextSeed = TextSeed, Difficulty = difficulty, ManyThemes = true };
-    var config = new ConfigGenerator(propMain, seed).Execute();
+    var config = GraphTestSupport.Resolve(propMain, seed);
     config.Validate();
-    var prepData = new PrepassGenerator(config).Create();
     var world = new LilWorld();
-    var result = new GraphGenerator(config, prepData, world).Execute();
+    var result = GraphTestSupport.Generate(config, world);
     return new PipelineRun(config, result, world.Graph);
   }
 

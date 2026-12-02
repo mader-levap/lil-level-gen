@@ -1,12 +1,10 @@
-using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
-using LostInLimbo.LevelGen.Internal.Generator.Graph;
-using LostInLimbo.LevelGen.Internal.Generator.Prepass;
 using LostInLimbo.LevelGen.Internal.Prop.Data;
 using LostInLimbo.LevelGen.Internal.Prop.Resolvers.Graph;
+using LostInLimbo.LevelGen.Tests.Generator.Graph;
 
 namespace LostInLimbo.LevelGen.Tests.Prop.Resolvers.Graph;
 
@@ -196,12 +194,12 @@ public sealed class ProcRelSizeResolverTests
     public void Generate_WithResolvedOptions_AssignsOnlyConfiguredSizes(string textSeed, int difficulty)
     {
       // Arrange: Resolve a full configuration.
-      var config = LevelGenConfig.Execute(new PropMain { TextSeed = textSeed, Difficulty = difficulty });
+      var config = GraphTestSupport.Resolve(new PropMain { TextSeed = textSeed, Difficulty = difficulty });
       var allowed = config.Graph.ProcOpts.NodeRelSize.Prepare();
 
       // Act: Generate the graph.
       var world = new LilWorld();
-      new GraphGenerator(config, new PrepassGenerator(config).Create(), world).Execute();
+      GraphTestSupport.Generate(config, world);
 
       // Assert: Every node got one of the configured step values.
       Assert.NotEmpty(world.Graph.Nodes);

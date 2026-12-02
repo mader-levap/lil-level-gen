@@ -3,9 +3,7 @@ using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
-using LostInLimbo.LevelGen.Internal.Generator.Graph;
-using LostInLimbo.LevelGen.Internal.Generator.Prepass;
-using LostInLimbo.LevelGen.Internal.Prop;
+using LostInLimbo.LevelGen.Tests.Generator.Graph;
 using static LostInLimbo.LevelGen.Tests.Generator.Graph.GraphTestCreate;
 
 namespace LostInLimbo.LevelGen.Tests.Api.Graph;
@@ -249,10 +247,8 @@ public sealed class LevelGraphReachTests
     private static LilGraph Generate(int difficulty, long seed)
     {
       var propMain = new PropMain { TextSeed = "mordor", Difficulty = difficulty, ManyThemes = true };
-      var config = new ConfigGenerator(propMain, seed).Execute();
-      var prepData = new PrepassGenerator(config).Create();
       var world = new LilWorld();
-      new GraphGenerator(config, prepData, world).Execute();
+      GraphTestSupport.Generate(GraphTestSupport.Resolve(propMain, seed), world);
       return world.Graph;
     }
 
