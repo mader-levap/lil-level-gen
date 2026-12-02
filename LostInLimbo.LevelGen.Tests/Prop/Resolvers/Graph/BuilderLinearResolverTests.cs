@@ -6,7 +6,7 @@ namespace LostInLimbo.LevelGen.Tests.Prop.Resolvers.Graph;
 
 /// <summary>
 /// Tests linear graph builder option resolution: all caps are randomized inside
-/// their planned ranges.
+/// their planned ranges. Determinism and validity are in <see cref="ResolverContractTests"/>.
 /// </summary>
 public sealed class BuilderLinearResolverTests
 {
@@ -49,26 +49,5 @@ public sealed class BuilderLinearResolverTests
     // Assert: Every draw stays inside [0, 0.05) and the draws actually vary.
     Assert.All(chances, chance => Assert.True(chance is >= 0f and < 0.05f, $"Chance {chance} is out of range."));
     Assert.True(chances.Distinct().Count() > 1, "Bypass chance is not randomized.");
-  }
-
-  [Fact]
-  public void Execute_IsDeterministic()
-  {
-    // Act: Resolve twice from the same inputs.
-    var first = CreateResolver(42).Execute();
-    var second = CreateResolver(42).Execute();
-
-    // Assert: Identical inputs produce identical configs.
-    Assert.Equal(first, second);
-  }
-
-  [Fact]
-  public void Execute_ResultPassesValidate()
-  {
-    // Act: Resolve linear builder options.
-    var config = CreateResolver(42).Execute();
-
-    // Act/Assert: Validation passes without throwing.
-    config.Validate();
   }
 }

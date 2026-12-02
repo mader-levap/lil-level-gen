@@ -11,7 +11,8 @@ using LostInLimbo.LevelGen.Internal.Prop.Resolvers.Graph;
 namespace LostInLimbo.LevelGen.Tests.Prop.Resolvers.Graph;
 
 /// <summary>
-/// Tests relative-size option resolution: determinism, validity, the square-root step bound and the diversity of the profile roll.
+/// Tests relative-size option resolution: pinned draws, validity, the square-root step bound and the diversity of the profile roll.
+/// Determinism is in <see cref="ResolverContractTests"/>.
 /// </summary>
 public sealed class ProcRelSizeResolverTests
 {
@@ -36,20 +37,9 @@ public sealed class ProcRelSizeResolverTests
     return Math.Min(MaxStepsCap, Math.Max(MinStepsBound, (int)Math.Ceiling(Math.Sqrt(size))));
   }
 
-  /// <summary>Tests reproducibility of the draws.</summary>
-  public sealed class DeterminismTests
+  /// <summary>Tests that the draws for a known input stay pinned.</summary>
+  public sealed class PinnedTests
   {
-    [Fact]
-    public void Execute_IsDeterministic()
-    {
-      // Act: Resolve twice from the same inputs.
-      var first = CreateResolver(42, 30).Execute();
-      var second = CreateResolver(42, 30).Execute();
-
-      // Assert: Identical inputs produce identical options.
-      Assert.Equal(first, second);
-    }
-
     [Fact]
     public void Execute_ReturnsPinnedValues()
     {

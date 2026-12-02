@@ -10,7 +10,8 @@ namespace LostInLimbo.LevelGen.Tests.Prop.Resolvers.Graph;
 /// <summary>
 /// Tests graph configuration resolution, grouped into suites by concern:
 /// reproducibility of random draws, difficulty-driven ranges, builder pairing and
-/// validator options, and difficulty boundary behavior at the resolver level.
+/// validator options, and difficulty boundary behavior at the resolver level. Plain determinism and
+/// validity are in <see cref="ResolverContractTests"/>.
 /// </summary>
 public sealed class GraphResolverTests
 {
@@ -22,20 +23,9 @@ public sealed class GraphResolverTests
       PropData.Default with { Seed = propSeed, Size = 2 });
   }
 
-  /// <summary>Tests reproducibility of the resolver's random draws.</summary>
+  /// <summary>Tests reproducibility of the resolver's random draws: pinned values and seed sensitivity.</summary>
   public sealed class DeterminismTests
   {
-    [Fact]
-    public void Execute_WithFixedPropSeed_IsDeterministic()
-    {
-      // Act: Resolve twice from the same internal seed; the clock must not leak in.
-      var first = CreateResolver(42, 3).Execute();
-      var second = CreateResolver(42, 3).Execute();
-
-      // Assert: The graph configuration is identical draw for draw.
-      Assert.Equal(first, second);
-    }
-
     [Fact]
     public void Execute_WithFixedPropSeed_MatchesPinnedValues()
     {

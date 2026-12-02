@@ -6,7 +6,7 @@ namespace LostInLimbo.LevelGen.Tests.Prop.Resolvers.Graph;
 
 /// <summary>
 /// Tests simple graph builder option resolution: all options are randomized inside
-/// their planned ranges.
+/// their planned ranges. Determinism and validity are in <see cref="ResolverContractTests"/>.
 /// </summary>
 public sealed class BuilderSimpleResolverTests
 {
@@ -30,26 +30,5 @@ public sealed class BuilderSimpleResolverTests
     Assert.InRange(config.MaxExtraDegree, 2, 5);
     Assert.Equal(6, config.MaxExtraDegreeStar);
     Assert.InRange(config.MaxExtraDegreeStar, 4, 8);
-  }
-
-  [Fact]
-  public void Execute_IsDeterministic()
-  {
-    // Act: Resolve twice from the same inputs.
-    var first = CreateResolver(42).Execute();
-    var second = CreateResolver(42).Execute();
-
-    // Assert: Identical inputs produce identical configs.
-    Assert.Equal(first, second);
-  }
-
-  [Fact]
-  public void Execute_ResultPassesValidate()
-  {
-    // Act: Resolve simple builder options.
-    var config = CreateResolver(42).Execute();
-
-    // Act/Assert: Validation passes without throwing.
-    config.Validate();
   }
 }

@@ -7,7 +7,7 @@ namespace LostInLimbo.LevelGen.Tests.Prop.Resolvers;
 
 /// <summary>
 /// Tests general configuration resolution, grouped into suites by concern:
-/// seed resolution from a text seed and from the fallback clock.
+/// world seed copying and degeneration draws. Determinism and validity are in <see cref="ResolverContractTests"/>.
 /// </summary>
 public sealed class GeneralResolverTests
 {
@@ -33,20 +33,6 @@ public sealed class GeneralResolverTests
       // Assert: The world seed is copied unchanged, without reading the text seed or the clock.
       Assert.Equal(123456789L, config.Seed);
     }
-
-    [Fact]
-    public void Execute_WithSamePropData_IsDeterministic()
-    {
-      // Arrange: Clock-less inputs (no text seed, fixed world seed).
-      var propData = PropData.Default with { WorldSeed = 7L };
-
-      // Act: Resolve twice from the same inputs.
-      var first = new GeneralResolver(PropMain.Default, propData).Execute();
-      var second = new GeneralResolver(PropMain.Default, propData).Execute();
-
-      // Assert: Identical output; the clock cannot leak in.
-      Assert.Equal(first, second);
-    }
   }
 
   /// <summary>Tests degeneration level resolution from the resolver sub-seed stream.</summary>
@@ -56,17 +42,6 @@ public sealed class GeneralResolverTests
     private static GeneralResolver CreateResolver(long propSeed, int difficulty)
     {
       return new GeneralResolver(new PropMain { TextSeed = "mordor", Difficulty = difficulty }, PropData.Default with { Seed = propSeed });
-    }
-
-    [Fact]
-    public void Execute_WithFixedPropSeed_IsDeterministic()
-    {
-      // Act: Resolve twice from the same internal seed; the clock must not leak in.
-      var first = CreateResolver(42, 0).Execute();
-      var second = CreateResolver(42, 0).Execute();
-
-      // Assert: The degeneration level is identical draw for draw.
-      Assert.Equal(first.Degeneration, second.Degeneration);
     }
 
     [Fact]
