@@ -61,7 +61,7 @@ lil-level-gen/
  │   ├─ Export/                     - Markdown/CSV output and result folders.
  │   ├─ Runner/                     - Generation and graph analysis.
  │   └─ TestResults/                - Sweep output, gitignored.
- └─ LostInLimbo.LevelGen.Tests/
+ └─ LostInLimbo.LevelGen.Tests/     - Tests for both LevelGen and SeedSweep.
 ```
 
 - `LostInLimbo.LevelGen` contains all generator code.
@@ -186,7 +186,7 @@ Other rules:
 
 ## Generation design
 
-Right now do not worry about backward compatibility.
+Right now do not worry about versioning, backward compatibility or changes in generation result. These do not matter until Early Access.
 
 ### General generation rules
 The generator should be structured as separate, testable passes, for example:

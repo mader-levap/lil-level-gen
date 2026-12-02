@@ -81,6 +81,11 @@ public enum EnIssueCode : ushort
   OneWayPointOfNoReturn,
   /// <summary>A Goal POI is left behind by a one-way passage the player must cross to reach the exit.</summary>
   GoalStranded,
+  /// <summary>
+  /// A Solution POI the far side of a one-way passage needs can be left behind: a player may cross
+  /// before fetching it, and the far side then never reaches an exit or a mandatory goal.
+  /// </summary>
+  SolutionStranded,
   /// <summary>An exit node is not reachable from any start.</summary>
   ExitUnreachable,
   /// <summary>A start node cannot reach any exit.</summary>

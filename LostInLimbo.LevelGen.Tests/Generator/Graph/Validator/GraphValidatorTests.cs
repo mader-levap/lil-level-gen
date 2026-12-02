@@ -1926,6 +1926,210 @@ public sealed class GraphValidatorTests
   }
 
   /// <summary>
+  /// Tests solutions stranded by one-way passages: crossing a point of no return before
+  /// fetching a key the far side needs must never softlock the player. Only keys on every
+  /// route to the passage count as held when crossing.
+  /// </summary>
+  public sealed class SolutionStrandedTests
+  {
+    /// <summary>Message of the stranded-solution error for the given POI and passage.</summary>
+    private static string StrandedMessage(int poi, int passage) =>
+      $"Solution POI {Id(poi)} can be left behind one-way passage {Id(passage)}; the far side needs it to finish.";
+
+    [Fact]
+    public void Validate_KeyLeftBeforeOneWayTowardExit_Fails()
+    {
+      // Arrange: Start <-> key room; start -> one-way -> hall <-[key]-> exit. A player who
+      // crosses the one-way before visiting the key room can never open the exit.
+      var graph = new LilGraph
+      {
+        Nodes =
+        [
+          Node(1, Poi(10, EnPoiType.Start)),
+          Node(2, Poi(12, EnPoiType.Solution)),
+          Node(3),
+          Node(4, Poi(11, EnPoiType.Exit)),
+        ],
+        Edges =
+        [
+          Edge(100, from: 1, to: 2),
+          Edge(101, from: 1, to: 3, EnPassageDirection.OneWay),
+          Edge(102, from: 3, to: 4, conditions: [Condition(12)]),
+        ],
+      };
+
+      // Act: Validate the graph.
+      var result = Validate(graph);
+
+      // Assert: Failure names the key and the one-way passage that leaves it behind.
+      IssueAssert.Failure(result);
+      IssueAssert.FirstError(result, EnIssueCode.SolutionStranded, StrandedMessage(12, 101));
+    }
+
+    [Fact]
+    public void Validate_KeyNeededForFarSideGoal_Fails()
+    {
+      // Arrange: The exit beyond the one-way is open, but the mandatory goal next to it
+      // sits behind a door whose key stays on the near side.
+      var graph = new LilGraph
+      {
+        Nodes =
+        [
+          Node(1, Poi(10, EnPoiType.Start)),
+          Node(2, Poi(12, EnPoiType.Solution)),
+          Node(3),
+          Node(4, Poi(11, EnPoiType.Exit)),
+          Node(5, Poi(13, EnPoiType.Goal)),
+        ],
+        Edges =
+        [
+          Edge(100, from: 1, to: 2),
+          Edge(101, from: 1, to: 3, EnPassageDirection.OneWay),
+          Edge(102, from: 3, to: 4),
+          Edge(103, from: 3, to: 5, conditions: [Condition(12)]),
+        ],
+      };
+
+      // Act: Validate the graph.
+      var result = Validate(graph);
+
+      // Assert: The key of the goal door is stranded.
+      IssueAssert.Failure(result);
+      IssueAssert.FirstError(result, EnIssueCode.SolutionStranded, StrandedMessage(12, 101));
+    }
+
+    [Fact]
+    public void Validate_KeyInStartNode_Succeeds()
+    {
+      // Arrange: The key lies in the start node, so every player holds it when crossing.
+      var graph = new LilGraph
+      {
+        Nodes =
+        [
+          Node(1, Poi(10, EnPoiType.Start), Poi(12, EnPoiType.Solution)),
+          Node(3),
+          Node(4, Poi(11, EnPoiType.Exit)),
+        ],
+        Edges =
+        [
+          Edge(101, from: 1, to: 3, EnPassageDirection.OneWay),
+          Edge(102, from: 3, to: 4, conditions: [Condition(12)]),
+        ],
+      };
+
+      // Act: Validate the graph.
+      var result = Validate(graph);
+
+      // Assert: Nothing is stranded.
+      IssueAssert.Success(result);
+    }
+
+    [Fact]
+    public void Validate_KeyOnOnlyRouteToOneWay_Succeeds()
+    {
+      // Arrange: Start <-> key room <-> hall -> one-way -> room <-[key]-> exit. The key room
+      // lies on the only route to the one-way, so the key is always held when crossing.
+      var graph = new LilGraph
+      {
+        Nodes =
+        [
+          Node(1, Poi(10, EnPoiType.Start)),
+          Node(2, Poi(12, EnPoiType.Solution)),
+          Node(3),
+          Node(4),
+          Node(5, Poi(11, EnPoiType.Exit)),
+        ],
+        Edges =
+        [
+          Edge(100, from: 1, to: 2),
+          Edge(101, from: 2, to: 3),
+          Edge(102, from: 3, to: 4, EnPassageDirection.OneWay),
+          Edge(103, from: 4, to: 5, conditions: [Condition(12)]),
+        ],
+      };
+
+      // Act: Validate the graph.
+      var result = Validate(graph);
+
+      // Assert: Nothing is stranded.
+      IssueAssert.Success(result);
+    }
+
+    [Fact]
+    public void Validate_KeyOpeningTheWayToOneWay_Succeeds()
+    {
+      // Arrange: The hall before the one-way is open structurally, but its door needs the
+      // key: whoever stands at the one-way holds the key the far side needs as well.
+      var graph = new LilGraph
+      {
+        Nodes =
+        [
+          Node(1, Poi(10, EnPoiType.Start)),
+          Node(2, Poi(12, EnPoiType.Solution)),
+          Node(3),
+          Node(4),
+          Node(5, Poi(11, EnPoiType.Exit)),
+        ],
+        Edges =
+        [
+          Edge(100, from: 1, to: 2),
+          Edge(101, from: 1, to: 3, conditions: [Condition(12)]),
+          Edge(102, from: 3, to: 4, EnPassageDirection.OneWay),
+          Edge(103, from: 4, to: 5, conditions: [Condition(12)]),
+        ],
+      };
+
+      // Act: Validate the graph.
+      var result = Validate(graph);
+
+      // Assert: Nothing is stranded.
+      IssueAssert.Success(result);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Validate_KeyLeftBeforeOptionalOneWay_FollowsDeadEndOption(bool allowDeadEnds)
+    {
+      // Arrange: The stranding shape, plus a second exit next to the start: the level stays
+      // winnable without crossing, so the one-way is a voluntary dead end.
+      var graph = new LilGraph
+      {
+        Nodes =
+        [
+          Node(1, Poi(10, EnPoiType.Start)),
+          Node(2, Poi(12, EnPoiType.Solution)),
+          Node(3),
+          Node(4, Poi(11, EnPoiType.Exit)),
+          Node(5, Poi(14, EnPoiType.Exit)),
+        ],
+        Edges =
+        [
+          Edge(100, from: 1, to: 2),
+          Edge(101, from: 1, to: 3, EnPassageDirection.OneWay),
+          Edge(102, from: 3, to: 4, conditions: [Condition(12)]),
+          Edge(103, from: 1, to: 5),
+        ],
+      };
+      var options = CnfValidGraphOpt.DefEnabled with { AllowOneWayDeadEnds = allowDeadEnds };
+
+      // Act: Validate the graph.
+      var result = Validate(graph, options);
+
+      // Assert: Allowed dead ends pass; otherwise the key is stranded.
+      if (allowDeadEnds)
+      {
+        IssueAssert.Success(result);
+      }
+      else
+      {
+        IssueAssert.Failure(result);
+        IssueAssert.FirstError(result, EnIssueCode.SolutionStranded, StrandedMessage(12, 101));
+      }
+    }
+  }
+
+  /// <summary>
   /// Tests multi-issue reporting: every check of a stage reports all its problems, an error in
   /// a stage skips the later stages, and the issue list is deterministic.
   /// </summary>

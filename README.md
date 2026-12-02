@@ -183,3 +183,22 @@ Advanced measurement:
 dotnet-trace collect --profile gc-verbose -o LostInLimbo.LevelGen.SeedSweep/TestResults/alloc.nettrace -- dotnet LostInLimbo.LevelGen.SeedSweep/bin/Release/net8.0/LostInLimbo.LevelGen.SeedSweep.dll --runs 20000 --parallel 1 --warmup 0 --determinism-every 0
 ```
 This will generate `alloc.nettrace` file. Needs PerfView to view results, but AI is more practical. You need to let AI download libraries to parse that binary file for analysis.
+
+## Maintenance
+
+After finishing every piece of work, dedicate some time and tokens for maintenance of technical debt.
+Recommended prompts in this order:
+- For code:
+  - "Review codebase (without tests). Angle: DRY violations."
+  - "Review codebase (without tests). Angle: correctness / bugs."
+  - "Review codebase (without tests). Angle: public API surface."
+- For tests:
+  - "Review tests. Angle: DRY violations."
+  - "Review tests. Angle: missing tests, lacking coverage."
+  - "Review tests. Angle: test effectiveness."
+- Other:
+  - "Review docs. Angle: docs vs code drift."
+
+Notes:
+- Code and tests should be handled separately.
+- It is recommended to make specific, focused prompts. "Review entire codebase." is too vague and for any non-trivial codebase results will be... insufficient.
