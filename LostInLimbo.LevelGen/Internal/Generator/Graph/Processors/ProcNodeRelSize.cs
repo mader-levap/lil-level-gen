@@ -2,7 +2,6 @@ using System;
 using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Meta;
-using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors;
 
@@ -36,7 +35,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors;
 /// <see cref="LilNode.RelSize"/> is modified; identifiers, edges and POIs stay untouched.
 /// </para>
 /// </remarks>
-internal sealed class ProcNodeRelSize
+internal sealed class ProcNodeRelSize : AGraphProcessor<CnfProcNodeRelSizeOpt>
 {
   /// <summary>Salt for the distribution sub-seed; keeps this pass off other passes' streams.</summary>
   private const long SaltRelSize = 0x72656C73697A65; // "relsize"
@@ -46,13 +45,6 @@ internal sealed class ProcNodeRelSize
   /// <c>[0, 1)</c> - far more than the float weights it is scaled by.
   /// </summary>
   private const int SamplePrecision = 1 << 24;
-
-  /// <summary>Graph whose nodes are rewritten in place; may be empty.</summary>
-  private readonly LilGraph _graph;
-  /// <summary>Distribution parameters; validated at construction.</summary>
-  private readonly CnfProcNodeRelSizeOpt _options;
-  /// <summary>Random for sub-seed.</summary>
-  private readonly SeededRandom _random;
 
   /// <summary>Ascending step values built from <c>options</c>; see <see cref="CnfProcNodeRelSizeOpt.Prepare"/>.</summary>
   private readonly int[] _stepValues;
@@ -68,54 +60,50 @@ internal sealed class ProcNodeRelSize
   /// <exception cref="ArgumentOutOfRangeException">Options are out of range; see <see cref="CnfProcNodeRelSizeOpt.Validate"/>.</exception>
   /// <exception cref="ArgumentException">Options contradict each other; see <see cref="CnfProcNodeRelSizeOpt.Validate"/>.</exception>
   public ProcNodeRelSize(LilGraph graph, CnfProcNodeRelSizeOpt options, long seedGraph)
+    : base(graph, options, seedGraph, SaltRelSize)
   {
-    if (graph is null) throw new ArgumentNullException(nameof(graph));
-    if (options is null) throw new ArgumentNullException(nameof(options));
-
-    _graph = graph;
-    _options = options;
-    _random = new SeededRandom(SeedDerivation.Derive(seedGraph, SaltRelSize));
     // Validation runs even for empty graphs, so bad options never pass silently.
     _stepValues = options.Prepare();
   }
 
-  /// <summary>
+  /// <inheritdoc/>
+  /// <remarks>
   /// Assigns one of the configured step values as <see cref="LilNode.RelSize"/> to every
   /// node of the graph given to the constructor.
-  /// </summary>
+  /// </remarks>
   /// <exception cref="InvalidOperationException">An edge references a node missing from the graph.</exception>
   /// <exception cref="ArgumentException">Two nodes share an identifier.</exception>
-  public void Execute()
+  public override void Execute()
   {
-    if (_graph.Nodes.Count == 0) return;
+    if (Graph.Nodes.Count == 0) return;
 
     // One step: with no variation allowed by validation, every node gets the single step.
     if (_stepValues.Length == 1)
     {
-      for (var i = 0; i < _graph.Nodes.Count; i++)
+      for (var i = 0; i < Graph.Nodes.Count; i++)
       {
-        _graph.Nodes[i] = _graph.Nodes[i] with { RelSize = _stepValues[0] };
+        Graph.Nodes[i] = Graph.Nodes[i] with { RelSize = _stepValues[0] };
       }
 
       return;
     }
 
-    var dominant = _random.NextInt(_stepValues.Length);
+    var dominant = Random.NextInt(_stepValues.Length);
 
     var degrees = GetDegrees();
     var (minDegree, maxDegree) = GetRange(degrees);
     var (minPois, maxPois) = GetPoiRange();
 
     // Visit in Id order so insertion order cannot influence which draws a node receives.
-    var order = GraphIndex.NodeVisitOrder(_graph);
+    var order = GraphIndex.NodeVisitOrder(Graph);
     var weights = new float[_stepValues.Length];
     foreach (var index in order)
     {
-      var node = _graph.Nodes[index];
-      var bias = _options.BiasRelationships * Normalize(degrees[index], minDegree, maxDegree)
-               + _options.BiasPois * Normalize(node.Pois.Count, minPois, maxPois);
-      var step = SampleStep(_stepValues.Length, _options.Skew, dominant, bias, weights);
-      _graph.Nodes[index] = node with { RelSize = _stepValues[step] };
+      var node = Graph.Nodes[index];
+      var bias = Options.BiasRelationships * Normalize(degrees[index], minDegree, maxDegree)
+               + Options.BiasPois * Normalize(node.Pois.Count, minPois, maxPois);
+      var step = SampleStep(_stepValues.Length, Options.Skew, dominant, bias, weights);
+      Graph.Nodes[index] = node with { RelSize = _stepValues[step] };
     }
   }
 
@@ -130,9 +118,9 @@ internal sealed class ProcNodeRelSize
   /// <exception cref="ArgumentException">Two nodes share an identifier.</exception>
   private int[] GetDegrees()
   {
-    var indexById = GraphIndex.IndexNodesById(_graph);
-    var degrees = new int[_graph.Nodes.Count];
-    foreach (var edge in _graph.Edges)
+    var indexById = GraphIndex.IndexNodesById(Graph);
+    var degrees = new int[Graph.Nodes.Count];
+    foreach (var edge in Graph.Edges)
     {
       var (from, to) = GraphIndex.ResolveEndpoints(indexById, edge);
       degrees[from]++;
@@ -166,11 +154,11 @@ internal sealed class ProcNodeRelSize
   /// <returns>The minimum and maximum POI count.</returns>
   private (int Min, int Max) GetPoiRange()
   {
-    var min = _graph.Nodes[0].Pois.Count;
+    var min = Graph.Nodes[0].Pois.Count;
     var max = min;
-    for (var i = 1; i < _graph.Nodes.Count; i++)
+    for (var i = 1; i < Graph.Nodes.Count; i++)
     {
-      var count = _graph.Nodes[i].Pois.Count;
+      var count = Graph.Nodes[i].Pois.Count;
       if (count < min) min = count;
       if (count > max) max = count;
     }
@@ -221,7 +209,7 @@ internal sealed class ProcNodeRelSize
     }
 
     // Inverse-CDF sample over the weights with a uniform fixed-point draw.
-    var target = _random.NextInt(SamplePrecision) * (total / SamplePrecision);
+    var target = Random.NextInt(SamplePrecision) * (total / SamplePrecision);
     var cumulative = 0f;
     for (var step = 0; step < stepCount; step++)
     {

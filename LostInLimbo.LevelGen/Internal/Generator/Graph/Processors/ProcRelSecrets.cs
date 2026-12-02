@@ -58,7 +58,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors;
 /// POIs and conditions that already exist stay untouched.
 /// </para>
 /// </remarks>
-internal sealed class ProcRelSecrets
+internal sealed class ProcRelSecrets : AGraphProcessor<CnfProcRelSecretsOpt>
 {
   /// <summary>Salt for the pass sub-seed; keeps this pass off other passes' streams.</summary>
   private const long SaltRelSecrets = 0x72656C73656372; // "relsecr"
@@ -79,15 +79,6 @@ internal sealed class ProcRelSecrets
   /// </summary>
   private const int NodeRelSize = 1;
 
-  /// <summary>Graph that gains secret nodes and edges in place; may be empty.</summary>
-  private readonly LilGraph _graph;
-  /// <summary>Secret parameters; validated at construction.</summary>
-  private readonly CnfProcRelSecretsOpt _options;
-  /// <summary>Random for sub-seed.</summary>
-  private readonly SeededRandom _random;
-  /// <summary>Graph sub-seed the identifier derivations are based on.</summary>
-  private readonly long _seedGraph;
-
   /// <summary>
   /// Prepares the pass over <paramref name="graph"/>. Validates the options eagerly, so bad
   /// options are rejected even when the graph is empty.
@@ -98,69 +89,64 @@ internal sealed class ProcRelSecrets
   /// <exception cref="ArgumentNullException"><paramref name="graph"/> or <paramref name="options"/> is null.</exception>
   /// <exception cref="ArgumentOutOfRangeException">Options are out of range; see <see cref="CnfProcRelSecretsOpt.Validate"/>.</exception>
   public ProcRelSecrets(LilGraph graph, CnfProcRelSecretsOpt options, long seedGraph)
+    : base(graph, options, seedGraph, SaltRelSecrets)
   {
-    if (graph is null) throw new ArgumentNullException(nameof(graph));
-    if (options is null) throw new ArgumentNullException(nameof(options));
-
-    _graph = graph;
-    _options = options;
-    _seedGraph = seedGraph;
-    _random = new SeededRandom(SeedDerivation.Derive(seedGraph, SaltRelSecrets));
     // Validation runs even for empty graphs, so bad options never pass silently.
     options.Validate();
   }
 
-  /// <summary>
+  /// <inheritdoc/>
+  /// <remarks>
   /// Appends up to <see cref="CnfProcRelSecretsOpt.Amount"/> secret nodes to the graph
   /// given to the constructor: each over its entry passage from the host, plus an exit
   /// passage when the two-passage layout is rolled and an eligible exit exists. Stops
   /// early when no node has <see cref="LilNode.MaxEdges"/> capacity left for another
   /// relationship.
-  /// </summary>
-  public void Execute()
+  /// </remarks>
+  public override void Execute()
   {
-    if (_options.Amount == 0) return; // No secrets to add.
-    if (_graph.Nodes.Count == 0) return; // Nothing to attach a secret to.
+    if (Options.Amount == 0) return; // No secrets to add.
+    if (Graph.Nodes.Count == 0) return; // Nothing to attach a secret to.
 
     // Host candidates are the nodes present on entry, in Id order; secrets created by this
     // pass never become ordinary hosts - nesting only happens through the secret roll.
-    var hosts = GraphIndex.NodeVisitOrder(_graph);
+    var hosts = GraphIndex.NodeVisitOrder(Graph);
     var degrees = BuildDegrees();
-    var secrets = new List<LilNode>(_options.Amount);
+    var secrets = new List<LilNode>(Options.Amount);
 
-    for (var ordinal = 0; ordinal < _options.Amount; ordinal++)
+    for (var ordinal = 0; ordinal < Options.Amount; ordinal++)
     {
       var parent = PickParent(hosts, secrets, degrees);
       if (parent is null) break; // Every node is at its cap; the pass ends early.
 
-      var nodeId = IdDerivation.Derive(_seedGraph, SaltSecretNode, ordinal);
+      var nodeId = IdDerivation.Derive(SeedGraph, SaltSecretNode, ordinal);
 
       // Decide the passage layout before anything is appended, so a two-passage search
       // that finds no eligible exit simply falls back to the single-passage secret.
       var returnToHost = false;
       Guid? exitId = null;
-      if (_random.NextBool(_options.ChanceTwoPassages))
+      if (Random.NextBool(Options.ChanceTwoPassages))
       {
         // Rolled once per secret: either conditional passages may be crossed on the exit
         // path or none at all.
-        var ignoreConditionals = _random.NextBool(_options.ChanceIgnoreConditionals);
+        var ignoreConditionals = Random.NextBool(Options.ChanceIgnoreConditionals);
 
-        if (_random.NextBool(_options.ChanceReturnToHost) && HasCapacity(parent, degrees, 2))
+        if (Random.NextBool(Options.ChanceReturnToHost) && HasCapacity(parent, degrees, 2))
           returnToHost = true;
         else exitId = FindExitNode(parent.Id, hosts, degrees, ignoreConditionals);
       }
 
-      _graph.Nodes.Add(new LilNode
+      Graph.Nodes.Add(new LilNode
       {
         Id = nodeId,
         RelSize = NodeRelSize,
-        MaxEdges = _options.MaxEdges,
+        MaxEdges = Options.MaxEdges,
         Secret = true,
-        BuildOrder = _graph.Nodes.Count, // Secrets continue the build order after existing nodes.
+        BuildOrder = Graph.Nodes.Count, // Secrets continue the build order after existing nodes.
       });
-      _graph.Edges.Add(new LilEdge
+      Graph.Edges.Add(new LilEdge
       {
-        Id = IdDerivation.Derive(_seedGraph, SaltSecretEdge, ordinal),
+        Id = IdDerivation.Derive(SeedGraph, SaltSecretEdge, ordinal),
         From = parent.Id,
         To = nodeId,
         // The A -> S -> A layout is a one-way detour in and out; every other layout is
@@ -175,9 +161,9 @@ internal sealed class ProcRelSecrets
       // conditions, like the entry passage.
       if (returnToHost)
       {
-        _graph.Edges.Add(new LilEdge
+        Graph.Edges.Add(new LilEdge
         {
-          Id = IdDerivation.Derive(_seedGraph, SaltSecretExitEdge, ordinal),
+          Id = IdDerivation.Derive(SeedGraph, SaltSecretExitEdge, ordinal),
           From = nodeId,
           To = parent.Id,
           Direction = EnPassageDirection.OneWay,
@@ -187,9 +173,9 @@ internal sealed class ProcRelSecrets
       }
       else if (exitId is Guid exit)
       {
-        _graph.Edges.Add(new LilEdge
+        Graph.Edges.Add(new LilEdge
         {
-          Id = IdDerivation.Derive(_seedGraph, SaltSecretExitEdge, ordinal),
+          Id = IdDerivation.Derive(SeedGraph, SaltSecretExitEdge, ordinal),
           From = nodeId,
           To = exit,
           Direction = EnPassageDirection.Bidirectional,
@@ -203,7 +189,7 @@ internal sealed class ProcRelSecrets
       degrees[parent.Id] += returnToHost ? 2 : 1;
       degrees[nodeId] = returnToHost || exitId is not null ? 2 : 1;
 
-      secrets.Add(_graph.Nodes[^1]);
+      secrets.Add(Graph.Nodes[^1]);
     }
   }
 
@@ -224,7 +210,7 @@ internal sealed class ProcRelSecrets
   private LilNode? PickParent(List<int> hosts, List<LilNode> secrets, Dictionary<Guid, int> degrees)
   {
     // The first secret has nothing to nest behind; NextBool short-circuits at 0 and 1.
-    if (secrets.Count > 0 && _random.NextBool(_options.ChanceSecretInSecret))
+    if (secrets.Count > 0 && Random.NextBool(Options.ChanceSecretInSecret))
     {
       var eligibleSecrets = new List<LilNode>(secrets.Count);
       foreach (var secret in secrets)
@@ -234,18 +220,18 @@ internal sealed class ProcRelSecrets
 
       // Nest behind an eligible secret while any of them has capacity.
       if (eligibleSecrets.Count > 0)
-        return eligibleSecrets[_random.NextInt(eligibleSecrets.Count)];
+        return eligibleSecrets[Random.NextInt(eligibleSecrets.Count)];
     }
 
     var eligibleHosts = new List<int>(hosts.Count);
     foreach (var index in hosts)
     {
-      if (HasCapacity(_graph.Nodes[index], degrees)) eligibleHosts.Add(index);
+      if (HasCapacity(Graph.Nodes[index], degrees)) eligibleHosts.Add(index);
     }
 
     if (eligibleHosts.Count == 0) return null; // No capacity left anywhere.
 
-    return _graph.Nodes[eligibleHosts[_random.NextInt(eligibleHosts.Count)]];
+    return Graph.Nodes[eligibleHosts[Random.NextInt(eligibleHosts.Count)]];
   }
 
   /// <summary>
@@ -297,17 +283,17 @@ internal sealed class ProcRelSecrets
     var weights = new List<int>(hosts.Count);
     foreach (var index in hosts)
     {
-      var node = _graph.Nodes[index];
+      var node = Graph.Nodes[index];
       if (node.Id == hostId) continue; // The secret returns to the host only via the return layout.
       if (!distances.TryGetValue(node.Id, out var distance)) continue; // Not reachable under the current rules.
       if (!HasCapacity(node, degrees)) continue; // No free relationship slot left.
 
       candidates.Add(node.Id);
-      weights.Add(_options.MaxExitDistance + 1 - distance);
+      weights.Add(Options.MaxExitDistance + 1 - distance);
     }
 
     if (candidates.Count == 0) return null;
-    return EvalWeights.Pick(_random, candidates, weights);
+    return EvalWeights.Pick(Random, candidates, weights);
   }
 
   /// <summary>
@@ -321,7 +307,7 @@ internal sealed class ProcRelSecrets
   private Dictionary<Guid, int> FloodDistances(Guid startId, bool ignoreConditionals)
   {
     var adjacency = BuildSearchAdjacency(ignoreConditionals);
-    var distances = new Dictionary<Guid, int>(_graph.Nodes.Count) { [startId] = 0 };
+    var distances = new Dictionary<Guid, int>(Graph.Nodes.Count) { [startId] = 0 };
     var queue = new Queue<Guid>();
     queue.Enqueue(startId);
 
@@ -329,7 +315,7 @@ internal sealed class ProcRelSecrets
     {
       var current = queue.Dequeue();
       var next = distances[current] + 1;
-      if (next > _options.MaxExitDistance) continue; // Never walk past the configured bound.
+      if (next > Options.MaxExitDistance) continue; // Never walk past the configured bound.
 
       if (!adjacency.TryGetValue(current, out var neighbors)) continue;
       foreach (var neighbor in neighbors)
@@ -353,13 +339,13 @@ internal sealed class ProcRelSecrets
   /// <returns>Neighbor list per node identifier.</returns>
   private Dictionary<Guid, List<Guid>> BuildSearchAdjacency(bool ignoreConditionals)
   {
-    var adjacency = new Dictionary<Guid, List<Guid>>(_graph.Nodes.Count);
-    foreach (var node in _graph.Nodes)
+    var adjacency = new Dictionary<Guid, List<Guid>>(Graph.Nodes.Count);
+    foreach (var node in Graph.Nodes)
     {
       adjacency[node.Id] = new List<Guid>();
     }
 
-    foreach (var edge in _graph.Edges)
+    foreach (var edge in Graph.Edges)
     {
       if (!ignoreConditionals && edge.Conditions.Count > 0) continue;
       if (!adjacency.TryGetValue(edge.From, out var from)) continue;
@@ -380,13 +366,13 @@ internal sealed class ProcRelSecrets
   /// <returns>Relationship count per node identifier; zero for edge-less graphs.</returns>
   private Dictionary<Guid, int> BuildDegrees()
   {
-    var degrees = new Dictionary<Guid, int>(_graph.Nodes.Count);
-    foreach (var node in _graph.Nodes)
+    var degrees = new Dictionary<Guid, int>(Graph.Nodes.Count);
+    foreach (var node in Graph.Nodes)
     {
       degrees[node.Id] = 0;
     }
 
-    foreach (var edge in _graph.Edges)
+    foreach (var edge in Graph.Edges)
     {
       if (degrees.ContainsKey(edge.From)) degrees[edge.From]++;
       if (degrees.ContainsKey(edge.To)) degrees[edge.To]++;
@@ -394,7 +380,6 @@ internal sealed class ProcRelSecrets
 
     return degrees;
   }
-
 
   #endregion
 }

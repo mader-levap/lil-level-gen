@@ -306,6 +306,20 @@ public sealed class ProcNodeStyleTests
     }
 
     [Fact]
+    public void Execute_WithFixedSeed_MatchesPinnedGroups()
+    {
+      // Arrange: A chain graph split into three groups.
+      var graph = CreateChainGraph(12);
+
+      // Act: Style it.
+      new ProcNodeStyle(graph, CnfProcNodeStyleOpt.Default with { GroupCount = 3 }, Seed).Execute();
+
+      // Assert: The groups in node order match the pinned draws, so the pass salt and draw order cannot
+      // silently change.
+      Assert.Equal("g1,g1,g1,g1,g1,g3,g3,g3,g2,g2,g3,g1", string.Join(",", graph.Nodes.Select(node => node.Style.Group)));
+    }
+
+    [Fact]
     public void Execute_WithDifferentSeed_ProducesDifferentAssignments()
     {
       // Act/Assert: Same structure under seeds 1 and 2 - counts, seeds and growth picks are seed-driven,

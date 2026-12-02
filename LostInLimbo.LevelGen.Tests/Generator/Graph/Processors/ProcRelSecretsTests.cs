@@ -479,6 +479,23 @@ public sealed class ProcRelSecretsTests
     }
 
     [Fact]
+    public void Execute_WithFixedSeed_MatchesPinnedSecrets()
+    {
+      // Arrange: A chain graph with nesting and two-passage secrets enabled.
+      var graph = CreateStartExitChainGraph(6);
+      var options = CnfProcRelSecretsOpt.Default with { Amount = 4, ChanceSecretInSecret = 0.5f, ChanceTwoPassages = 0.5f };
+
+      // Act: Add the secrets.
+      new ProcRelSecrets(graph, options, Seed).Execute();
+
+      // Assert: The secret passages (as node indices, from > to) match the pinned draws, so the pass salt
+      // and draw order cannot silently change.
+      var passages = string.Join(",", graph.Edges.Where(edge => edge.Secret)
+        .Select(edge => $"{graph.Nodes.FindIndex(node => node.Id == edge.From)}>{graph.Nodes.FindIndex(node => node.Id == edge.To)}"));
+      Assert.Equal("2>6,6>7,6>8,3>9,9>5", passages);
+    }
+
+    [Fact]
     public void Execute_WithDifferentSeeds_ProducesDifferentHostPicks()
     {
       // Arrange: Several secrets and a non-degenerate chance.

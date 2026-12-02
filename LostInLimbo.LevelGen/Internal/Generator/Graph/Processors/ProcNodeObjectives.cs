@@ -44,7 +44,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors;
 /// identifiers are unique across the whole graph: the two phases use distinct salts.
 /// </para>
 /// </remarks>
-internal sealed class ProcNodeObjectives
+internal sealed class ProcNodeObjectives : AGraphProcessor<CnfProcNodeObjectivesOpt>
 {
   /// <summary>Salt for the pass sub-seed; keeps this pass off other passes' streams.</summary>
   private const long SaltNodeObjectives = 0x6F626A6E6F6465; // "objnode"
@@ -53,15 +53,6 @@ internal sealed class ProcNodeObjectives
   private const long SaltGoalPoi = 0x676F616C; // "goal"
   /// <summary>Salt for optional goal POI identifiers; one sub-channel per goal ordinal.</summary>
   private const long SaltOptGoalPoi = 0x6F7074476F616C; // "optGoal"
-
-  /// <summary>Graph whose nodes gain objective POIs in place; may be empty.</summary>
-  private readonly LilGraph _graph;
-  /// <summary>Objective parameters; validated at construction.</summary>
-  private readonly CnfProcNodeObjectivesOpt _options;
-  /// <summary>Random for sub-seed.</summary>
-  private readonly SeededRandom _random;
-  /// <summary>Graph sub-seed the identifier derivations are based on.</summary>
-  private readonly long _seedGraph;
 
   /// <summary>
   /// Prepares the pass over <paramref name="graph"/>. Validates the options eagerly, so bad
@@ -73,33 +64,28 @@ internal sealed class ProcNodeObjectives
   /// <exception cref="ArgumentNullException"><paramref name="graph"/> or <paramref name="options"/> is null.</exception>
   /// <exception cref="ArgumentOutOfRangeException">Options are out of range; see <see cref="CnfProcNodeObjectivesOpt.Validate"/>.</exception>
   public ProcNodeObjectives(LilGraph graph, CnfProcNodeObjectivesOpt options, long seedGraph)
+    : base(graph, options, seedGraph, SaltNodeObjectives)
   {
-    if (graph is null) throw new ArgumentNullException(nameof(graph));
-    if (options is null) throw new ArgumentNullException(nameof(options));
-
-    _graph = graph;
-    _options = options;
-    _seedGraph = seedGraph;
-    _random = new SeededRandom(SeedDerivation.Derive(seedGraph, SaltNodeObjectives));
     // Validation runs even for empty graphs, so bad options never pass silently.
     options.Validate();
   }
 
-  /// <summary>
+  /// <inheritdoc/>
+  /// <remarks>
   /// Places up to <see cref="CnfProcNodeObjectivesOpt.GoalAmount"/> mandatory goals on
   /// non-secret nodes and up to <see cref="CnfProcNodeObjectivesOpt.OptGoalAmount"/> optional
   /// goals on any node, at most one goal POI per node. Stops early when the eligible nodes
   /// run out; the excess amount is ignored.
-  /// </summary>
-  public void Execute()
+  /// </remarks>
+  public override void Execute()
   {
-    if (_options.GoalAmount == 0 && _options.OptGoalAmount == 0) return; // Nothing to place.
-    if (_graph.Nodes.Count == 0) return; // Nothing to place onto.
+    if (Options.GoalAmount == 0 && Options.OptGoalAmount == 0) return; // Nothing to place.
+    if (Graph.Nodes.Count == 0) return; // Nothing to place onto.
 
     // Mandatory goals claim eligible non-secret nodes first, so optional goals compete
     // only for the nodes that remain.
-    PlacePois(EnPoiType.Goal, _options.GoalAmount, allowSecret: false, SaltGoalPoi);
-    PlacePois(EnPoiType.OptionalGoal, _options.OptGoalAmount, allowSecret: true, SaltOptGoalPoi);
+    PlacePois(EnPoiType.Goal, Options.GoalAmount, allowSecret: false, SaltGoalPoi);
+    PlacePois(EnPoiType.OptionalGoal, Options.OptGoalAmount, allowSecret: true, SaltOptGoalPoi);
   }
 
   #region Internals
@@ -126,15 +112,15 @@ internal sealed class ProcNodeObjectives
     // Candidates running out first is normal: the excess amount is ignored.
     for (var ordinal = 0; ordinal < amount && hosts.Count > 0; ordinal++)
     {
-      var host = EvalWeights.Pick(_random, hosts, weights);
+      var host = EvalWeights.Pick(Random, hosts, weights);
       var position = hosts.IndexOf(host); // Hosts are distinct node indices.
       hosts.RemoveAt(position);
       weights.RemoveAt(position);
-      var node = _graph.Nodes[host];
+      var node = Graph.Nodes[host];
 
       node.Pois.Add(new LilPoi
       {
-        Id = IdDerivation.Derive(_seedGraph, salt, ordinal), // Unique per POI type and ordinal.
+        Id = IdDerivation.Derive(SeedGraph, salt, ordinal), // Unique per POI type and ordinal.
         Type = type,
       });
     }
@@ -150,16 +136,16 @@ internal sealed class ProcNodeObjectives
   /// <returns>Candidate node indices and their weights (matched by position) in ascending node Id order; empty when none qualify.</returns>
   private (List<int> Hosts, List<int> Weights) BuildCandidates(bool allowSecret)
   {
-    var hosts = new List<int>(_graph.Nodes.Count);
-    var weights = new List<int>(_graph.Nodes.Count);
-    foreach (var index in GraphIndex.NodeVisitOrder(_graph))
+    var hosts = new List<int>(Graph.Nodes.Count);
+    var weights = new List<int>(Graph.Nodes.Count);
+    foreach (var index in GraphIndex.NodeVisitOrder(Graph))
     {
-      var node = _graph.Nodes[index];
+      var node = Graph.Nodes[index];
       if (!allowSecret && node.Secret) continue;
       if (HasGoalPoi(node)) continue;
 
       hosts.Add(index);
-      weights.Add(ComputeWeight(node, _options));
+      weights.Add(ComputeWeight(node, Options));
     }
 
     return (hosts, weights);

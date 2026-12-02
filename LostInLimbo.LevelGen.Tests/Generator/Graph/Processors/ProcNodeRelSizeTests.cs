@@ -549,6 +549,20 @@ public sealed class ProcNodeRelSizeTests
     }
 
     [Fact]
+    public void Distribute_WithFixedSeed_MatchesPinnedSizes()
+    {
+      // Arrange: A star graph with POIs on one node.
+      var graph = CreateStarGraph(12, poiNodeIndex: 3, poiCount: 2);
+
+      // Act: Distribute the sizes.
+      new ProcNodeRelSize(graph, CnfProcNodeRelSizeOpt.Default, Seed).Execute();
+
+      // Assert: The sizes in node order match the pinned draws, so the pass salt and draw order cannot
+      // silently change.
+      Assert.Equal("1,1,2,1,4,1,1,2,1,1,1,2", string.Join(",", graph.Nodes.Select(node => node.RelSize)));
+    }
+
+    [Fact]
     public void Distribute_WithDifferentSeed_ProducesDifferentAssignments()
     {
       // Act/Assert: Same structure under seeds 1 and 2 - the dominant step and draws are seed-driven,

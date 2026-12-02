@@ -314,6 +314,24 @@ public sealed class ProcNodeObjectivesTests
     }
 
     [Fact]
+    public void Execute_WithFixedSeed_MatchesPinnedPlacements()
+    {
+      // Arrange: A chain graph with two goals of each kind.
+      var graph = CreateStartExitChainGraph(6);
+      var options = CnfProcNodeObjectivesOpt.Default with { GoalAmount = 2, OptGoalAmount = 2 };
+
+      // Act: Place the objectives.
+      new ProcNodeObjectives(graph, options, Seed).Execute();
+
+      // Assert: The hosts per node (G goal, O optional goal, . none) match the pinned draws, so the pass salt
+      // and draw order cannot silently change.
+      var hosts = string.Concat(graph.Nodes.Select(node =>
+        node.Pois.Any(poi => poi.Type == EnPoiType.Goal) ? 'G'
+        : node.Pois.Any(poi => poi.Type == EnPoiType.OptionalGoal) ? 'O' : '.'));
+      Assert.Equal(".GGO.O", hosts);
+    }
+
+    [Fact]
     public void Execute_WithDifferentSeeds_ProducesDifferentPlacements()
     {
       // Arrange: A chain graph with several objectives.

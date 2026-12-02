@@ -5,7 +5,6 @@ using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Meta;
-using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors;
 
@@ -45,17 +44,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors;
 /// untouched.
 /// </para>
 /// </remarks>
-internal sealed class ProcNodeStyle
+internal sealed class ProcNodeStyle : AGraphProcessor<CnfProcNodeStyleOpt>
 {
   /// <summary>Salt for the distribution sub-seed; keeps this pass off other passes' streams.</summary>
   private const long SaltStyle = 0x7374796C65; // "style"
-
-  /// <summary>Graph whose nodes are rewritten in place; may be empty.</summary>
-  private readonly LilGraph _graph;
-  /// <summary>Styling parameters; validated at construction.</summary>
-  private readonly CnfProcNodeStyleOpt _options;
-  /// <summary>Random for sub-seed.</summary>
-  private readonly SeededRandom _random;
 
   /// <summary>
   /// Prepares the pass over <paramref name="graph"/>. Validates the options eagerly, so bad
@@ -67,32 +59,28 @@ internal sealed class ProcNodeStyle
   /// <exception cref="ArgumentNullException"><paramref name="graph"/> or <paramref name="options"/> is null.</exception>
   /// <exception cref="ArgumentOutOfRangeException">Options are out of range; see <see cref="CnfProcNodeStyleOpt.Validate"/>.</exception>
   public ProcNodeStyle(LilGraph graph, CnfProcNodeStyleOpt options, long seedGraph)
+    : base(graph, options, seedGraph, SaltStyle)
   {
-    if (graph is null) throw new ArgumentNullException(nameof(graph));
-    if (options is null) throw new ArgumentNullException(nameof(options));
-
-    _graph = graph;
-    _options = options;
-    _random = new SeededRandom(SeedDerivation.Derive(seedGraph, SaltStyle));
     // Validation runs even for empty graphs, so bad options never pass silently.
     options.Validate();
   }
 
-  /// <summary>
+  /// <inheritdoc/>
+  /// <remarks>
   /// Assigns <see cref="LilStyle.Group"/> in <see cref="LilNode.Style"/> to every node
   /// of the graph given to the constructor.
-  /// </summary>
+  /// </remarks>
   /// <exception cref="InvalidOperationException">An edge references a node missing from the graph.</exception>
   /// <exception cref="ArgumentException">Two nodes share an identifier.</exception>
-  public void Execute()
+  public override void Execute()
   {
-    if (_graph.Nodes.Count == 0) return;
+    if (Graph.Nodes.Count == 0) return;
 
-    var nodeCount = _graph.Nodes.Count;
-    var groupCount = Math.Min(_options.GroupCount, nodeCount);
+    var nodeCount = Graph.Nodes.Count;
+    var groupCount = Math.Min(Options.GroupCount, nodeCount);
 
     var adjacency = BuildAdjacency();
-    var idOrder = GraphIndex.NodeVisitOrder(_graph);
+    var idOrder = GraphIndex.NodeVisitOrder(Graph);
     var names = BuildGroupNames(groupCount);
     var capacity = SampleGroupCounts(nodeCount, groupCount);
     var groupOf = new string?[nodeCount];
@@ -103,7 +91,7 @@ internal sealed class ProcNodeStyle
 
     // Every group claims one random ungrouped node as its seed.
     var seedOrder = new List<int>(idOrder);
-    _random.Shuffle(seedOrder);
+    Random.Shuffle(seedOrder);
     var ungrouped = nodeCount;
     for (var groupIndex = 0; groupIndex < groupCount; groupIndex++)
     {
@@ -131,9 +119,9 @@ internal sealed class ProcNodeStyle
     {
       var name = groupOf[i];
       if (name is null)
-        throw new InvalidOperationException($"Node {_graph.Nodes[i].Id} was left without a group.");
+        throw new InvalidOperationException($"Node {Graph.Nodes[i].Id} was left without a group.");
 
-      _graph.Nodes[i] = _graph.Nodes[i] with { Style = _graph.Nodes[i].Style with { Group = name } };
+      Graph.Nodes[i] = Graph.Nodes[i] with { Style = Graph.Nodes[i].Style with { Group = name } };
     }
   }
 
@@ -220,9 +208,9 @@ internal sealed class ProcNodeStyle
     if (sources.Count == 0) return false;
 
     // Pick one eligible member, then one of its eligible relationships.
-    var source = sources[_random.NextInt(sources.Count)];
+    var source = sources[Random.NextInt(sources.Count)];
     CollectTargets(adjacency, source, groupOf, strict, targets);
-    var absorbed = targets[_random.NextInt(targets.Count)];
+    var absorbed = targets[Random.NextInt(targets.Count)];
 
     groupOf[absorbed] = name;
     capacity[groupIndex]--;
@@ -248,7 +236,7 @@ internal sealed class ProcNodeStyle
     foreach (var (target, edgeIndex) in adjacency[nodeIndex])
     {
       if (groupOf[target] is not null) continue;
-      if (strict && IsRestricted(_graph.Edges[edgeIndex])) continue;
+      if (strict && IsRestricted(Graph.Edges[edgeIndex])) continue;
       targets.Add(target);
     }
   }
@@ -296,8 +284,8 @@ internal sealed class ProcNodeStyle
     if (ungrouped.Count == 0 || underCapacity.Count == 0)
       throw new InvalidOperationException("No group has spare capacity while nodes remain ungrouped.");
 
-    var node = ungrouped[_random.NextInt(ungrouped.Count)];
-    var target = underCapacity[_random.NextInt(underCapacity.Count)];
+    var node = ungrouped[Random.NextInt(ungrouped.Count)];
+    var target = underCapacity[Random.NextInt(underCapacity.Count)];
     groupOf[node] = names[target];
     capacity[target]--;
     return 1;
@@ -316,17 +304,17 @@ internal sealed class ProcNodeStyle
   /// <exception cref="ArgumentException">Two nodes share an identifier.</exception>
   private List<(int Target, int EdgeIndex)>[] BuildAdjacency()
   {
-    var indexById = GraphIndex.IndexNodesById(_graph);
-    var adjacency = new List<(int, int)>[_graph.Nodes.Count];
+    var indexById = GraphIndex.IndexNodesById(Graph);
+    var adjacency = new List<(int, int)>[Graph.Nodes.Count];
     for (var i = 0; i < adjacency.Length; i++)
     {
       adjacency[i] = new List<(int, int)>();
     }
 
     // Visit edges in Id order so every adjacency list has a stable order.
-    foreach (var edgeIndex in GraphIndex.EdgeVisitOrder(_graph))
+    foreach (var edgeIndex in GraphIndex.EdgeVisitOrder(Graph))
     {
-      var edge = _graph.Edges[edgeIndex];
+      var edge = Graph.Edges[edgeIndex];
       var (from, to) = GraphIndex.ResolveEndpoints(indexById, edge);
       if (from == to) continue;
 
@@ -382,7 +370,7 @@ internal sealed class ProcNodeStyle
       cuts.Add(position);
     }
 
-    _random.Shuffle(cuts);
+    Random.Shuffle(cuts);
     cuts.RemoveRange(groupCount - 1, cuts.Count - (groupCount - 1));
     cuts.Sort();
 
