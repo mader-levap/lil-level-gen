@@ -2,11 +2,11 @@ using System;
 using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
-using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -82,10 +82,10 @@ public sealed partial class LevelMapEditor
   {
     if (MapRules.FindPortalEndBlock(Map, space, end) is { } block)
       throw new InvalidOperationException($"{name}: {block}");
-    foreach (var face in end.Rect.Faces())
+    foreach (var key in end.FaceSides())
     {
-      if (PortalIndex.TryGetValue(new LilFaceSideRef(end.SpaceId, face, end.Side), out var used))
-        throw new InvalidOperationException($"{name}: face {face} side {end.Side} is already used by portal {used.PortalId} ({used.End}).");
+      if (PortalIndex.TryGetValue(key, out var used))
+        throw new InvalidOperationException($"{name}: face {key.Face} side {end.Side} is already used by portal {used.PortalId} ({used.End}).");
     }
     if (MapRules.FindPortalEndCellProblem(space, end) is { } cellProblem)
       throw new InvalidOperationException($"{name}: {cellProblem.Problem}");
@@ -106,7 +106,7 @@ public sealed partial class LevelMapEditor
   /// <summary>Add every face side of an end to the portal index.</summary>
   private void IndexPortalEnd(LilPortalEnd end, LilPortalEndRef value)
   {
-    foreach (var face in end.Rect.Faces()) PortalIndex.Add(new LilFaceSideRef(end.SpaceId, face, end.Side), value);
+    foreach (var key in end.FaceSides()) PortalIndex.Add(key, value);
   }
 
   #endregion
@@ -132,9 +132,8 @@ public sealed partial class LevelMapEditor
   private void UnindexPortalEnd(LilPortalEnd end, int portalId)
   {
     if (!end.Rect.IsWithinLimits) return;
-    foreach (var face in end.Rect.Faces())
+    foreach (var key in end.FaceSides())
     {
-      var key = new LilFaceSideRef(end.SpaceId, face, end.Side);
       if (PortalIndex.TryGetValue(key, out var value) && value.PortalId == portalId) PortalIndex.Remove(key);
     }
   }

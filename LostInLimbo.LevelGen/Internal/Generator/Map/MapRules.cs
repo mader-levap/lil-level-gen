@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Serialization;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 

@@ -10,6 +10,7 @@ using LostInLimbo.LevelGen.Tests.Helpers;
 using static LostInLimbo.LevelGen.Tests.Helpers.RemovalHelpers;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.HallGarden;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
 
 namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 

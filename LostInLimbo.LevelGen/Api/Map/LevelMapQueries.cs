@@ -4,6 +4,7 @@ using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
 
 namespace LostInLimbo.LevelGen.Api.Map;
 
@@ -64,11 +65,8 @@ public static class LevelMapQueries
   private static void AddEnd(Dictionary<LilFaceSideRef, LilPortalEndRef> index, LilPortalEnd end, LilPortalEndRef value)
   {
     if (!end.Rect.IsWithinLimits) return; // broken end: nothing sensible to index
-    foreach (var face in end.Rect.Faces())
-    {
-      var key = new LilFaceSideRef(end.SpaceId, face, end.Side);
+    foreach (var key in end.FaceSides())
       if (!index.ContainsKey(key)) index.Add(key, value);
-    }
   }
 
   /// <summary>

@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 /// <summary>
@@ -89,18 +87,6 @@ public readonly record struct LilFaceRect(EnDimension Axis, int Plane, int MinU,
     return other.Axis == Axis && other.Plane == Plane
       && MinU < other.MaxU && other.MinU < MaxU
       && MinV < other.MaxV && other.MinV < MaxV;
-  }
-
-  /// <summary>
-  /// Enumerate the faces in canonical order: V outer, U inner. For every axis this matches the
-  /// grid's (Z, Y, X) order.
-  /// </summary>
-  /// <returns>The faces of the rect; empty for an invalid rect.</returns>
-  public IEnumerable<LilFaceRef> Faces()
-  {
-    for (var v = MinV; v < MaxV; v++)
-      for (var u = MinU; u < MaxU; u++)
-        yield return GetFace(u, v);
   }
 
   /// <summary>Get the one-cell-thick box of cells on one side of the rect.</summary>

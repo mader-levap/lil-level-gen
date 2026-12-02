@@ -11,6 +11,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Validation;
 using LostInLimbo.LevelGen.Internal.Serialization;
 using LostInLimbo.LevelGen.Internal.Utils;
 using static LostInLimbo.LevelGen.Internal.Generator.Map.MapText;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 

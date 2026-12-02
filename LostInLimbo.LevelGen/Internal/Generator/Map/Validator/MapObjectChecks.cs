@@ -12,6 +12,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Validation;
 using LostInLimbo.LevelGen.Internal.Serialization;
 using LostInLimbo.LevelGen.Internal.Utils;
 using static LostInLimbo.LevelGen.Internal.Generator.Map.MapText;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
@@ -390,7 +391,7 @@ internal static partial class MapObjectChecks
   /// <summary>Enums, sizes under the turn, passable ends, cells on each end's side, shared face sides.</summary>
   private static void CheckPortals(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
-    var claimed = new Dictionary<(int SpaceId, LilFaceRef Face, EnFaceSide Side), int>();
+    var claimed = new Dictionary<LilFaceSideRef, int>();
     foreach (var portal in MapObjects.Live(map.Portals))
     {
       cancellationToken.ThrowIfCancellationRequested();
@@ -413,7 +414,7 @@ internal static partial class MapObjectChecks
 
   /// <summary>One end: passable faces, non-solid owned cells on its side, face sides not claimed by an earlier end.</summary>
   private static void CheckPortalEnd(LilMap map, LilPortal portal, LilPortalEnd end, string endName,
-    Dictionary<(int SpaceId, LilFaceRef Face, EnFaceSide Side), int> claimed, IssueCollector issues)
+    Dictionary<LilFaceSideRef, int> claimed, IssueCollector issues)
   {
     if (!IsUsable(end)) return; // reported by the geometry checks or as an undefined side
     var space = map.Spaces[end.SpaceId - 1];
@@ -427,12 +428,11 @@ internal static partial class MapObjectChecks
 
     LilFaceRef? shared = null;
     var sharedWith = 0;
-    foreach (var face in end.Rect.Faces())
+    foreach (var key in end.FaceSides())
     {
-      var key = (end.SpaceId, face, end.Side);
       if (claimed.TryGetValue(key, out var owner))
       {
-        if (shared is null) (shared, sharedWith) = (face, owner);
+        if (shared is null) (shared, sharedWith) = (key.Face, owner);
         continue;
       }
       claimed.Add(key, portal.Id);
