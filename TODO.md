@@ -1,7 +1,7 @@
 # Current
-- Review current state.
 
-# Later
+## Collision
+Designed as D10 in `MAP-NOTES.md` (entity types and collision). Implemented as Part A of UNDERTAKING_02.
 
-# Do it some eon
-- Layered graphs? We want to avoid crossing relationships. We could make nodes/edges in layers. Edges could connect nodes between layers and/or nodes could be multilayered. For consideration.
+## UNDERTAKING_02
+Written as `LostInLimbo.LevelGen/Docs/Map/UNDERTAKING_02.md` (collision, placeholder builder, simple realization, editor). Refine, then execute on explicit command.

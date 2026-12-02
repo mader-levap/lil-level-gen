@@ -20,7 +20,7 @@ public sealed record LilEntity : IMapObject
   /// <summary>Kind of entity.</summary>
   public EnEntityKind Kind { get; set; }
 
-  /// <summary>Semantic key (string id), e.g. "prop.bed.double"; always set. Realization picks the asset.</summary>
+  /// <summary>Semantic key (string id), e.g. "ent.bed.double"; always set. Realization picks the asset.</summary>
   public int Key { get; set; }
 
   /// <summary>Id of the space the entity lies in.</summary>

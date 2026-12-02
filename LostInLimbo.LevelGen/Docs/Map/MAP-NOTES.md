@@ -76,7 +76,7 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 
 - The library outputs **logical asset keys** (e.g. `home.wall.plaster.straight`) and chooses variants. The consumer's AssetTranslator only maps keys to real assets.
 - Reasons: variant choices stay deterministic and identical across Stride, Godot and Unity; transition pieces between themes need knowledge only the generator has.
-- Asset knowledge comes from separate loadable theme data (`ThmThemes`/`ThmTheme`, JSON). For each asset the library needs: key and variants, which geometry element it fills (face, opening rectangle, feature box, free prop), footprint and pivot, placement rules (tiling, corner/end pieces, min/max span, mirroring).
+- Asset knowledge comes from separate loadable theme data (`ThmThemes`/`ThmTheme`, JSON). For each asset the library needs: key and variants, which geometry element it fills (face, opening rectangle, feature box, free prop), footprint and pivot, placement rules (tiling, corner/end pieces, min/max span, mirroring). Entity boxes and collision slots are per key, in one global entity table of the catalog, copied into the map (D10).
 - The full theme catalog and the realization pass are a **later undertaking**. UNDERTAKING_01 only defines the shape of a realization entry and the asset authoring conventions.
 
 ### D8. Asset authoring conventions (contract with art)
@@ -93,6 +93,76 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 - **Strings interned from the start:** keys, tags, theme and builder names are indices into one string table in `LilMap`. The table is plain data; the string → id dictionary lives only in the map editor (rebuilt from the table whenever an editor is constructed), so equality, copying and threads never meet hidden state.
 - **Rotations:** `Quaternion`.
 - **Format version:** not bumped on data changes for now. Saved-data compatibility matters only from Early Access on.
+
+### D10. Entity types and collision
+
+Entities need a size and a rule for what may overlap: a 2×2 carpet and a 1×1×2 standing lamp may share a cell, but a second carpet or another solid piece may not. Size and collision belong to the entity's key: every instance of a key has the same box and the same slots. Built in the first phases of UNDERTAKING_02.
+
+**Where the data lives.**
+
+- **Source of truth: one global entity table in the theme catalog (06), keyed by entity key**, not one table per theme. The key is the semantic identity across themes (the same asset may appear in several themes); themes only map keys to assets per theme, subtheme or zone. Every asset that realizes a key must fit that key's box (a contract with art, like D8).
+- **Copy in the map: the lookup table `LilMap.EntityTypes`**, built like `BoundaryTypes`: entry 0 is "none", entries are deduplicated by key, and the key is an entry's identity (adding the same key with different data throws). The map stays self-contained: the validator, the editor app (drawing entity boxes), serialization and consumers work without the catalog. Builders add entries from the catalog; until 06 exists, builders add hardcoded types (the placeholder builder's `debug.ent.*`).
+- **`LilEntity.Key: int` becomes `Type: ushort`**, an index into `EntityTypes`, the same way faces point at a boundary type. `Kind` and `PoiId` stay on the entity: they belong to the instance.
+
+**`LilEntityType`** (record in `Data/Result/Map/`; spec `LilEntityTypeSpec`, added by `LevelMapEditor.AddEntityType` like `AddBoundaryType`):
+
+| Field | Meaning |
+|---|---|
+| `Id: ushort` | index in `EntityTypes` |
+| `Key: int` | interned semantic key, e.g. `"ent.lamp.standing"`; the entry's identity |
+| `BoxMin`, `BoxMax: Vector3` | local box in metres, relative to the pivot (the attachment point, see UNDERTAKING_01 § Entities) |
+| `Occupancy: EnOccupancy` | slots the entity claims |
+
+- Local frame as in D8: Z up, +Y forward. The box is stored explicitly, so the pivot convention stays with art. The usual pivots are bottom-centre for floor items, back-centre for wall items (the box grows towards +Y) and top-centre for ceiling items.
+- Markers have an empty box and no occupancy. A player spawn has a `Body` box about the player's size, so it is never placed inside furniture.
+
+**Footprint (derived, never stored).** `EntityFootprint.Cells(entity, type)` rotates the local box by `Rotation`, moves it to `Position`, takes the world axis-aligned box, shrinks it by `PositionEpsilon` (a box touching a grid plane does not leak into the next cell) and returns the cells it touches in (Z, Y, X) order. A rotation off the quarter turns claims a little more than needed; this is accepted. The anchor cell must be one of the footprint cells, which catches wrongly rotated wall items.
+
+**Slots.** Each cell has seven slots: its volume, and the surface of each of its six faces on the cell's side (a face side, so the floor of one cell and the ceiling of the cell below are different slots). Slots are relative to the mount, never to fixed faces, so furniture on walls and ceilings (degeneration) follows the same rules as furniture on the floor. `EnOccupancy : byte` is a flags enum:
+
+| Flag | Slots claimed | Examples |
+|---|---|---|
+| `Surface` | the surface of the mounted face, in every footprint cell that has that face | carpet, rug, decal, stain, painting, clock |
+| `Body` | the volume of every footprint cell, plus the surfaces it touches (below) | lamp, chair, wardrobe, crate, ceiling lamp, player spawn |
+
+- `Surface` needs a mount: a carpet on the floor claims floor surfaces, the same carpet on the ceiling claims ceiling surfaces, a painting laid on the floor claims floor surfaces.
+- **Contact rule:** a `Body` item claims the surface of every face of its footprint cells that its world box comes within `MapTolerances.WallContactDistance` (about 0.1 m) of, except the face it is mounted on. So:
+  - a lamp stands on a carpet, and a wardrobe hung on the ceiling covers a ceiling stain (the mounted face is exempt);
+  - a wardrobe against a wall claims that wall, standing on the floor or hanging from the ceiling, so a painting behind it conflicts;
+  - a wardrobe hung from the ceiling that reaches the floor claims the floor, so no carpet goes under it;
+  - free-floating furniture (no mount) claims every face it touches;
+  - paintings on opposite walls of a 1 m corridor do not conflict.
+- Anything with real depth claims `Body`, also when mounted on a wall or ceiling: a ceiling lamp hanging 0.4 m is `Surface` + `Body`, so furniture hung from the ceiling cannot pass through it. `Surface` alone is for flat items.
+- Footprint cells come from the rotated box, so `Body` works in any orientation; support is checked at the `Mount` face, as before.
+- **Slot key:** `(SpaceId, cell, EnMount)`. `EnMount.None` is the cell's volume; the six face values are that cell's face surfaces, on the cell's side (the same convention as mounts). No separate slot enum.
+- **An entity claims a set of slots**, usually several even with one flag (a 2×2 carpet claims four floor surfaces; a 1×1×2 wardrobe two volumes plus the wall surfaces it touches). `Surface | Body` only makes the set larger. `EntityFootprint.Slots(entity, type)` returns it in a deterministic order (cells in (Z, Y, X), then slot value).
+- **Claims depend only on the entity and its type:** box, position, rotation, mount and flags. Never on map contents: the contact rule compares the box with the cell's face planes, whether or not a boundary is there. So the same set can be recomputed at any time (removal needs nothing stored per entity), and a later geometry write never changes what an entity claims.
+
+**Conflict rules.**
+
+- **Entity vs entity:** two live entities conflict when they claim the same slot. Carpet (`Surface` on the floor) + lamp (`Body` mounted on the floor): allowed. Carpet + carpet, or lamp + chair: conflict.
+- **Entity vs geometry:**
+  - every footprint cell lies in the space, is owned and is not solid (feature cells are allowed, as for anchors: a lamp on a staircase);
+  - no movement-blocking face lies strictly between two footprint cells: a bed does not cross a wall, a lamp does not pierce a slab, a carpet does not run under a wall;
+  - a claimed face surface is not cut by an opening: no wardrobe in front of a window, no painting over a door, no carpet over a hatch.
+  - an item with `Surface` has a mount.
+- **Trade-off:** a flat item under a `Body` on the same mounted face is allowed even when it has some thickness (a 5 cm painting under a chair hung on the wall may overlap it slightly). If this shows, the exemption can be limited to surface items thinner than a set limit.
+- **Trade-off:** collision is per 1 m cell, so two small items never share a cell, and a sofa blocks a clock only when both are in the same cell layer. Exact box-vs-box tests can be added later without changing the data.
+
+**Enforcement.**
+
+- **Occupancy index** in the editor, never in the map (like the string dictionary): `Dictionary<(int SpaceId, LilPoint Cell, EnMount Slot), int>`, slot → the one live entity holding it. Rebuilt on construction from live entities in id order. `AddEntity` computes the slot set and throws if any slot is held (or a geometry rule fails), then adds every key; `RemoveEntity` recomputes the set and deletes the keys.
+- `LevelMapEditor.FindEntityConflicts(spec)` reports the holders of taken slots (distinct, ascending id) and geometry reasons without throwing, so builders can try a spot (exceptions are not control flow).
+- Geometry writes after placement (a wall through a bed, a solid fill under it) are not refused, as for anchors; the validator catches them.
+- Validator, objects stage: new codes `MapEntityTypeInvalid` (bad index, empty or inverted box, undefined flags; plus the usual table checks of entry 0 and key uniqueness), `MapEntityFootprintInvalid` (a footprint cell outside the space, solid or unowned, the anchor not covered, or `Surface` without a mount), `MapEntityCrossesBoundary`, `MapEntityBlocksOpening` and `MapEntityOverlap` (subjects: both entities and the cell; found by building the same slot mapping locally in one pass over live entities in id order, the later entity reported against the holder). `MapEntityKeyMissing` becomes a check for type 0.
+
+**Out of scope (open):**
+
+- door clearance (keeping the cell in front of a doorway free) stays a builder rule; real blocking is caught by reachability (03);
+- stacking (a vase on a table), possibly a later `Top` slot;
+- exact box-vs-box tests.
+
+**Rejected:** allowed mounts per type, since degeneration puts furniture on ceilings on purpose.
 
 ## Practical constraints
 
@@ -117,7 +187,7 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 ## Undertakings (proposed order)
 
 1. **01: data structures.** `LilMap`, spaces, area tree, cells/faces/openings/features, passages, entities, realization entry shape, serialization, geometry validation.
-2. **02: placeholder builder.** One hardcoded room; editor draws the geometry layer directly as grey boxes (faces as thin slabs, solid cells as cubes, openings as holes). No realization yet.
+2. **02: placeholder builder.** Starts with entity types and collision (D10). One hardcoded room; editor draws the geometry layer directly as grey boxes (faces as thin slabs, solid cells as cubes, openings as holes). Includes very simple realization.
 3. **03: map validator.** Reachability on the real grid (crossing portals through the portal index); map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Early on purpose: everything later relies on it. Rules that follow from free node interpretation (D5):
    - no live area is still `Planned` after the last step;
    - every reachable cell belongs to a node: reachable leaves have exactly one, reserved and void cells none;

@@ -650,7 +650,7 @@ LilEntity
 - Uses: morphers removing a wall know what hangs on it; degeneration mounts furniture on ceilings or walls explicitly, not just by rotation; validation rejects a clock on thin air.
 - What a mount needs: `Floor` (standing) needs a floor below, i.e. a movement-blocking boundary on that face or a solid cell under it, so a crate may stand on a grating; wall and `Ceiling` mounts need a `Mountable` boundary or a solid cell behind the face, so nothing hangs on a railing or glass. Ladders and ropes follow the wall/`Ceiling` rule.
 - `Position` may lie exactly on a cell's max plane (a clock on a brick mass at `x + 1`, a lamp on a rock ceiling at `z + 1`), so it is checked against the closed anchor box, not the half-open cell.
-- A prop's footprint (a 2×1 bed crossing a wall) is not checked here: it needs asset sizes from the theme catalog (06) and grid collision checks (03).
+- A prop's footprint (a 2×1 bed crossing a wall) is not checked here: it needs asset sizes from the theme catalog (06) and grid collision checks (03). Later decided: entity types and collision, `MAP-NOTES.md` D10, built in UNDERTAKING_02.
 
 ### Realization entry (type only)
 

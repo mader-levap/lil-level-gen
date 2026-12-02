@@ -1,0 +1,336 @@
+# UNDERTAKING_02: Placeholder builder and first realization
+
+One hardcoded room hovering in void, generated through the real map pipeline and spawned by the Stride editor. This is the first end-to-end path from config to 3D.
+
+Design background and decisions: `MAP-NOTES.md` (D1..D10). Entity collision is D10.
+
+## Status
+
+- Designed 2026-12-02; not started. Do not execute without an explicit command.
+- Stop after every phase.
+
+## Goals
+
+- **Entity types and collision (D10).** Entities get a box and slots; overlapping entities are refused.
+- **A minimal builder framework.** Map steps expand one area at a time, deterministically.
+- **`MapBuilderPlaceholder`.** One room with a door, windows, a light and a few props, built through `LevelMapEditor`, with D10 keeping props apart.
+- **A very simple realization.** Pieces with `debug.*` keys.
+- **Map validation passes** on the result.
+- **The Stride editor spawns it** from the pieces: the room is visible and lit.
+
+## Non-goals
+
+`MapBuilderPlaceholder` never supports:
+
+- **The graph.** It ignores it completely. A simple builder has to be made and tested before builders that care about the graph. Map-vs-graph validation doesn't exist yet (03); once it does, a config that forces this builder must turn it off (see Config).
+- **Theming.** Areas set no theme; a separate, more advanced test builder will do that later.
+- **Degeneration.**
+
+Also out of scope:
+
+- the full builder framework (planned passages, builder selection per area beyond a name lookup), which is 04;
+- the theme catalog and real realization, which is 06;
+- features and portals in the editor.
+
+## Decisions
+
+- **Realization is included, kept very simple** (Part C). The editor spawns pieces by key, which tests the real data path early.
+- **`outside` keeps its volume.** Expanding an area returns the parent's unclaimed cells to free void, so `outside` is expanded into `inside` plus a second leaf `outside.rest` that claims the whole outside box at a lower priority. The default fill gives the room its cells and the rest to `outside.rest`. `outside` keeps its 10×10×6 bounds, and the door leads into owned space.
+- **The start marker is a Spawn entity** (`debug.ent.spawn.start`, no `PoiId`). A POI entity must name a real graph POI, and this builder ignores the graph.
+- **`debug.geo.window` and `debug.geo.door` are piece keys for openings, not boundary types.** Openings have no key (only `Kind`) and are cut into faces of one boundary type: here `debug.geo.wall`. Slabs need their own type, `debug.geo.slab`.
+- **`debug.fin.facade` is added** for the outside of walls and the underside of the floor, both visible from the void.
+- **No door leaf.** The door is a static mesh (a frame) that does nothing: it doesn't open or close and has no state. Door leaves stay undecided (UNDERTAKING_01).
+
+## Part A: entity types and collision (D10)
+
+Phases, stop after each:
+
+- **C1. Data:**
+  - `LilEntityType`, `EnOccupancy`, `LilMap.EntityTypes`;
+  - `LilEntity.Type` (replaces `Key`);
+  - `LilEntityTypeSpec`, `LevelMapEditor.AddEntityType`; `LilEntitySpec` takes the type;
+  - serializer section, `WorldCopy`, validator table checks.
+- **C2. Footprint:** `EntityFootprint.Cells` and `EntityFootprint.Slots` (the claimed slot set, keyed `(SpaceId, cell, EnMount)`), `MapTolerances.WallContactDistance`.
+- **C3. Editor:**
+  - occupancy index (slot → entity id), conflict checks in `AddEntity`;
+  - `FindEntityConflicts`;
+  - `RemoveEntity` frees slots;
+  - the index is rebuilt when an editor is built on a loaded map.
+- **C4. Validator:** `MapEntityTypeInvalid`, `MapEntityFootprintInvalid`, `MapEntityCrossesBoundary`, `MapEntityBlocksOpening`, `MapEntityOverlap`; `MapEntityKeyMissing` becomes the type-0 check.
+- **C5. Docs:** Map section of `GENERATOR.md`, `MAP.md`.
+
+Required tests (hand-made maps):
+
+- carpet + lamp in one cell is allowed;
+- refused: carpet + carpet, lamp + chair, wardrobe + painting behind it, bed across a wall, lamp through a slab, wardrobe in front of a window, painting over a door;
+- paintings on opposite walls of a 1 m corridor are allowed;
+- slots follow the mount (furniture on walls and ceilings):
+  - a carpet on the ceiling claims ceiling surfaces, not floor ones; a carpet on the floor and a stain on the ceiling of the cell below don't conflict;
+  - a wardrobe hung on the ceiling over a ceiling stain is allowed; one that reaches the floor refuses a carpet under it;
+  - a wardrobe hung on the ceiling against a wall refuses a painting behind it;
+  - free-floating furniture claims every face it touches;
+  - a wardrobe hung on the ceiling and a ceiling lamp in the same cell conflict;
+  - a carpet over a hatch is refused; `Surface` without a mount is refused;
+- a rotated wall item whose box leaves its anchor cell is refused;
+- a `Surface` + `Body` item claims both kinds of slot: a ceiling lamp mounted on the floor (surreal) refuses both a carpet in its cell (floor surface) and a chair (volume);
+- the slot set doesn't depend on map contents: removing the wall behind a wardrobe changes nothing it claims, and removing the wardrobe afterwards frees exactly its slots;
+- removing an entity frees its slots; the index is rebuilt after load;
+- `FindEntityConflicts` agrees with `AddEntity`, in a deterministic order.
+
+## Part B: placeholder builder (library)
+
+### Builder framework (minimal; 04 extends it)
+
+- **`AMapBuilder`** (`Internal/Generator/Map/Builders/`), an internal abstract class:
+  - `Name`: string, stored in `LilMapArea.Builder`;
+  - `BuildRoot(MapBuildContext)`: creates the space and root area of an empty map;
+  - `ExpandArea(MapBuildContext, LilMapArea)`: expands or finalizes one planned area.
+- **`MapBuilderRegistry`:** name → builder. Holds only the placeholder for now, and picks the default root builder when none is forced.
+- **`MapBuildContext`:** the `LevelMapEditor`, the config, and a `SeededRandom` from the area's `Seed` (the root step uses the world seed). Never an unseeded `Random`.
+- **One map step** (`MapGenerator.ExecuteStep`), in this order:
+  1. If the map has no space, the root builder (forced or default) builds the root.
+  2. Otherwise, expand the first live `Planned` area, ordered by `Depth`, then `Id`, with the builder named in its `Builder` field.
+  3. Otherwise, if the map is not realized yet, run realization (Part C).
+  4. Otherwise, the map is complete.
+
+  A step plans first and writes afterwards, so cancellation is checked only at step boundaries (as today).
+- **Completion:** a root area exists, no live area is `Planned`, and realization has run. This replaces the step count in `IsMapGenerationComplete`.
+- **Progress:** `processed / (processed + planned + 1)`, where the `+ 1` is realization. The generator never publishes a value lower than its last one.
+- **Placeholder settings removed:**
+  - `CnfDebug.PlaceholderSteps`, `CnfDebug.PlaceholderSleep` and the sleep go; their tests are updated;
+  - `EnRunKind.Area` still behaves like `Step` (a step expands one area), and its doc comment is updated.
+
+### Config
+
+New `CnfMapDebug` as `CnfMap.DebugOpts`, with `ForcedBuilder: string?`:
+
+- `null` lets the generator choose;
+- otherwise it must be a registered builder name, and `Validate` throws for an unknown name.
+
+Note for 03: the map-vs-graph check switch goes into this record, and forcing `placeholder` will require it off.
+
+### Steps of `MapBuilderPlaceholder`
+
+Namespace `LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder`. It is standalone: it never calls another builder, and real builders never call it. All names are hardcoded with the `debug.` prefix; all numbers are named constants.
+
+1. **Root (empty map):**
+   - `AddSpace`;
+   - area `outside`: tag `outside`, builder `placeholder`, `Planned`;
+   - `FillOwners` of the box at origin `(-3, -6, -1)`, size 10×10×6.
+
+   The box crosses the chunk planes x = 0, y = 0, z = 0 and z = 4 (chunks are 16×16×4), so it is deliberately not aligned with chunk borders on any axis, and the editor's chunked drawing gets exercised.
+2. **Expand `outside`:**
+   - child `inside`: tag `inside`, priority 1. Size X, Y ∈ [4, 8] (random, inclusive), Z = 3; centred in X/Y (rounded down), on the bottom layer of `outside`;
+   - child `outside.rest`: tag `outside.rest`, priority 0, claims the whole outside box and is finalized at once (it stays empty);
+   - one `FillChildren` call; `outside` becomes `Expanded`.
+
+   The margin is at least 1 cell on every side.
+3. **Expand `inside`** (fill it, then `FinalizeArea`):
+   - **Tables:**
+
+     | Boundary type | Kind | Flags | Thickness |
+     |---|---|---|---|
+     | `debug.geo.wall` | Wall | BlocksMovement, BlocksSight, Mountable | 0.15 m |
+     | `debug.geo.slab` | Slab | BlocksMovement, BlocksSight, Mountable | 0.2 m |
+
+     Finishes: `debug.fin.wallpaper`, `debug.fin.ceiling`, `debug.fin.floor.wood`, `debug.fin.roof`, `debug.fin.facade`.
+   - **Shell:**
+     - floor slab on the room's bottom plane: side A (below) `facade`, side B `floor.wood`;
+     - ceiling slab on the top plane: side A `ceiling`, side B (above) `roof`;
+     - four walls, 3 faces high: `wallpaper` inside, `facade` outside. Side A faces minus, so on the minus-plane walls the inside finish is side B, and on the plus-plane walls it is side A.
+   - **Door:** one `Doorway` 1×2 on a random wall column, bottom two rows, inset 0.1 m at the sides and top.
+   - **Windows:**
+     - `Window` 1×1 on the middle row (1 m sill), inset 0.2 m;
+     - every wall column except the door's gets one with probability `WindowChance` = 0.35;
+     - at least one window: if none rolled, one goes on a random free column.
+
+     Openings never overlap: the door uses rows 0–1, windows row 1, and windows skip the door's column.
+   - **Entities.** All types are added with `AddEntityType`; keys below drop the `debug.ent.` prefix. Boxes are local, in metres, pivot at the attachment point (D10).
+
+     | Key | Kind | Mount | Box | Occupancy | Light |
+     |---|---|---|---|---|---|
+     | `spawn.start` | Spawn | Floor | 0.6×0.6×1.8 | Body | – |
+     | `lamp.standing` | Prop | Floor | 0.4×0.4×1.7 | Body | yes |
+     | `lamp.ceiling` | Prop | Ceiling | 0.5×0.5×0.4 | Surface, Body | yes |
+     | `lamp.wall` | Prop | wall, row 1 | 0.3×0.2×0.3 | Surface, Body | yes |
+     | `chair` | Prop | Floor | 0.5×0.5×0.9 | Body | – |
+     | `table` | Prop | Floor | 1.6×0.8×0.75 | Body | – |
+     | `wardrobe` | Prop | Floor, back to a wall | 1.0×0.6×2.0 | Body | – |
+     | `carpet` | Prop | Floor | 2.0×2.0×0.01 | Surface | – |
+     | `wallclock` | Prop | wall, row 1 | 0.3×0.05×0.3 | Surface | – |
+     | `painting` | Prop | wall, row 1 | 0.8×0.05×0.6 | Surface | – |
+
+     Placement order:
+     1. **Spawn** at the room's centre cell (ties: lower X, then lower Y). It goes first, so it sits exactly in the middle in free space and props avoid it.
+     2. **Door clearance:** the room cell in front of the door is reserved; no `Body` goes there.
+     3. **Light:** one from the three lamp keys. With probability `SecondLightChance` = 0.15, a second light with a different key. The lamp keys are equally likely.
+     4. **Props:** count = floor cells / `FloorCellsPerProp` (rounded down, at least 1), keys picked at random by `PropWeights`, at most `PlacementTries` tries each.
+
+     Positions:
+     - floor items: quarter-turn rotations;
+     - wall items: face into the room;
+     - wardrobes: pushed against a wall.
+
+     Constants (in `MapBuilderPlaceholder`):
+
+     | Constant | Value | Meaning |
+     |---|---|---|
+     | `WindowChance` | 0.35 | chance of a window per wall column (except the door's) |
+     | `SecondLightChance` | 0.15 | chance of a second light with a different key |
+     | `FloorCellsPerProp` | 6 | floor cells per prop: 4×4 → 2 props, 8×8 → 10 |
+     | `PlacementTries` | 20 | tries per entity before it is skipped |
+     | `PropWeights` | chair 3, table 2, carpet 2, painting 2, wardrobe 1, wallclock 1 | relative odds of each prop key (lamps and spawn not included) |
+
+     Every candidate is checked with `FindEntityConflicts`. D10 already refuses a wardrobe in front of a window and anything against the door face, so solid pieces never block windows or the door. A prop that finds no spot after `PlacementTries` tries is skipped (not an error).
+4. **No planned areas remain;** the next step is realization.
+
+Final effect: a single room hovering in void. The lamp lights whatever the windows don't.
+
+## Part C: very simple realization (library)
+
+- **`RealizerPlaceholder`** (`Internal/Generator/Map/Realization/`): deletes all pieces and regenerates them in the map's enumeration order, so the result is deterministic.
+- **New editor API:** `LevelMapEditor.AddPiece(LilPieceSpec)` (validates as the validator's piece checks do) and `ClearPieces()`.
+- **Pieces** (variant 0; scale 1 unless stated):
+
+  | Source | Pieces | Key | Notes |
+  |---|---|---|---|
+  | Face | one per non-empty face not cut by an opening | boundary type key (`debug.geo.wall`, `debug.geo.slab`) | source `Faces`, a 1×1 rect |
+  | Opening | one per opening | `debug.geo.door` (Doorway), `debug.geo.window` (Window) | scale (SizeU, 1, SizeV); source `Opening` |
+  | Entity | one per entity | its type key | source `Entity` |
+
+- **Panel convention** for the debug face and opening assets:
+  - local X = U, local Z = V, local Y = face normal;
+  - thickness centred on Y = 0;
+  - pivot at the rect's min corner (D8).
+
+  Rotation per normal maps local X/Z onto the `FaceAddressing` U/V axes:
+
+  | Face normal | Rotation |
+  |---|---|
+  | Y | identity |
+  | X | +90° about Z |
+  | Z | −90° about X |
+
+- **Entity transform:** the entity's rotation; its position offset by half the thickness of the boundary it stands on or hangs on, towards the anchor cell.
+- **Finishes:** pieces carry no finish. The editor reads each side's finish through the piece's source face.
+
+## Library phases
+
+After C1–C5. Stop after each phase.
+
+1. **P1. Config and framework.**
+   - Work:
+     - `CnfMapDebug.ForcedBuilder`;
+     - `AMapBuilder`, `MapBuilderRegistry`, `MapBuildContext`;
+     - `MapGenerator` step loop and completion; remove `PlaceholderSteps` and `PlaceholderSleep`;
+     - the placeholder registered with only its root step.
+   - Tests:
+     - forcing an unknown builder throws;
+     - an empty map gets a root area;
+     - Step runs advance one area each;
+     - cancellation before a step leaves the map unchanged.
+2. **P2. Areas:** root step and `outside` expansion.
+   - Tests:
+     - the outside box crosses a chunk plane on each axis;
+     - `inside` is centred, sized within range, on the bottom layer;
+     - `outside.rest` owns the rest;
+     - `outside` keeps its 10×10×6 bounds.
+3. **P3. Room geometry:** tables, shell, door, windows.
+   - Tests:
+     - every perimeter face has a boundary with the right finish on each side;
+     - exactly one doorway and at least one window;
+     - no openings overlap;
+     - the map validator passes.
+4. **P4. Entities:** the type list and the placement order.
+   - Tests:
+     - the spawn is at the centre cell;
+     - at least one light, and a second light has a different key;
+     - `FindEntityConflicts` finds no conflicts among the placed entities;
+     - the door clearance cell holds no `Body`;
+     - the prop count is within bounds for a 4×4 and an 8×8 room.
+5. **P5. Realization:** `AddPiece`, `ClearPieces`, `RealizerPlaceholder`; completion requires realization.
+   - Tests:
+     - piece count = visible faces − faces under openings + openings + entities;
+     - panel rotations map U/V correctly;
+     - running it again gives identical pieces;
+     - removing an entity drops its piece.
+6. **P6. End to end.**
+   - Generating with the placeholder forced and validation on gives `Finished` with no errors.
+   - The same seed gives an identical world (serializer bytes).
+   - The seed sweep still runs.
+   - Docs: `GENERATOR.md` (map generator, config), `MAP.md` status.
+
+Tests check hand-verified properties, not full-pipeline snapshots (AGENTS.md).
+
+## Part D: editor app (Stride, sibling repo `lil-level-editor`)
+
+### Architecture
+
+- **`Services/LevelReal/`: `ILevelRealService` / `LevelRealService`** ("level realization").
+  - It receives a `LilWorld` (from `LevelGenService.World()` whenever a run publishes one) and owns one root entity, `Level`, in the scene.
+  - `Rebuild(world)` clears and respawns; `Clear()` removes everything. Nothing leaks on regeneration.
+- **Engine-free, headless-tested layer** (`Services/LevelReal/Conversion/`):
+  - `LevelCoordinates`: library Z-up → Stride Y-up, position `(x, y, z)` → `(x, z, −y)`, plus the matching quaternion conversion;
+  - `PieceGrouping`: groups pieces by space and chunk (`ChunkAddressing`);
+  - `DebugAssetCatalog`: key → mesh kind + material; an unknown key → magenta error box.
+- **Thin Stride shell:**
+  - `PieceSpawner` builds entities from the conversion results;
+  - one parent entity per space, then one per chunk, so chunks can later be redrawn alone and the unaligned room visibly spans several chunks.
+- **Meshes** come from Stride's built-in procedural primitives (`CubeProceduralModel` and similar). No new NuGet; the Stride Community Toolkit would need permission.
+- **Library package:** re-packed after the library phases. Ask before bumping its version.
+
+### Editor phases
+
+Stop after each.
+
+1. **E1. Skeleton:**
+   - the service, and coordinate conversion with tests;
+   - spawn one cube at a library coordinate, e.g. cell (1, 2, 3), and confirm visually that Z-up maps correctly.
+2. **E2. Face pieces:**
+   - a unit box scaled to (1, thickness, 1) with the panel convention, for walls and slabs;
+   - per-side finish colours from the source face (two half-thickness boxes).
+3. **E3. Openings:** a static door frame (no leaf, no behaviour) and a window (frame plus translucent glass). Faces under openings already have no piece.
+4. **E4. Entities:**
+   - boxes from the D10 type box, coloured per key;
+   - lamps get a light component: point light for standing and ceiling lamps, spot light for wall lamps;
+   - dark ambient light, so the lamps matter;
+   - the spawn gets a marker (capsule plus arrow).
+5. **E5. Overlays (toggle):** area bounds wireframes (`outside`, `inside`, `outside.rest`) and chunk boundaries.
+6. **E6. Regeneration:**
+   - rebuild on every published world (Start, Step, Resume); clear on Clear;
+   - no leaked entities;
+   - headless tests on the conversion layer.
+
+### Debug meshes and materials
+
+Meshes:
+
+- unit box: walls, slabs, entity boxes, error box;
+- door frame: three thin boxes, static, no leaf;
+- window: frame plus glass pane;
+- spawn marker: capsule plus arrow;
+- wireframe box: overlays.
+
+Materials:
+
+- flat colours for `wallpaper`, `ceiling`, `floor.wood`, `roof`, `facade`;
+- grey for finish 0;
+- translucent glass;
+- magenta error;
+- one colour per entity key;
+- emissive for lamps;
+- overlay lines.
+
+## Done when
+
+- `dotnet build` and `dotnet test` pass in both repositories.
+- A config forcing `placeholder` with map validation on finishes without errors, and the same seed gives the same world.
+- The editor shows the lit room from Start and Step runs, rebuilds on regeneration, and leaks nothing.
+
+## Open questions
+
+- None currently.
+
+## History
+
+- 2026-12-02: designed. Collision (D10) folded in as Part A; realization included; `outside.rest`, the Spawn start marker and the piece keys for openings decided. No door leaf: the door is a static frame. Constants fixed (window and second-light chances, props per floor cell, tries, prop weights). D10 slots made relative to the mount (`Surface` + `Body`); slot key, occupancy index and "claims depend only on entity and type" written down.
