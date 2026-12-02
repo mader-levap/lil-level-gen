@@ -728,13 +728,8 @@ public sealed class GraphBuilderLinearTests
 
       foreach (var builderConfig in builderConfigs)
       {
-        // Act: Build both graphs.
-        var first = GraphTestSupport.Build(EnGraphBuilder.Linear, config, builderConfig: builderConfig);
-        var second = GraphTestSupport.Build(EnGraphBuilder.Linear, config, builderConfig: builderConfig);
-
-        // Assert: Nodes, edges (including conditions) and POIs match one by one.
-        Assert.Equal(first.Result.Success, second.Result.Success);
-        GraphTestAssert.AssertEqualGraphs(first.Graph, second.Graph);
+        // Act/Assert: Two builds match node by node, edge by edge (conditions included) and POI by POI.
+        GraphTestAssert.AssertDeterministic(() => GraphTestSupport.Build(EnGraphBuilder.Linear, config, builderConfig: builderConfig).Graph);
       }
     }
 

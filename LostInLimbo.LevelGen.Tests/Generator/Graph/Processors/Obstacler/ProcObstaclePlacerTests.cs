@@ -505,33 +505,28 @@ public sealed class ProcObstaclePlacerTests
     [Fact]
     public void Execute_WithSameSeed_ProducesIdenticalGraphs()
     {
-      // Arrange: Two equal graphs.
-      var first = CreateMixedLevel();
-      var second = CreateMixedLevel();
+      // Act/Assert: Same graph, complexity and seed twice give identical obstacles.
+      var graph = GraphTestAssert.AssertDeterministic(() =>
+      {
+        var level = CreateMixedLevel();
+        Run(level, 5, 1234);
+        return level;
+      });
 
-      // Act: Same complexity and seed on both.
-      Run(first, 5, 1234);
-      Run(second, 5, 1234);
-
-      // Assert: Identical obstacles, and the run did place some.
-      GraphTestAssert.AssertEqualGraphs(first, second);
-      Assert.NotEmpty(SolutionIds(first));
+      // Assert: The run did place some.
+      Assert.NotEmpty(SolutionIds(graph));
     }
 
     [Fact]
     public void Execute_WithDifferentSeeds_ProducesDifferentPlacements()
     {
-      // Arrange/Act: The same graph under many seeds; record where the solutions land.
-      var placements = new HashSet<string>();
-      for (var seed = 0; seed < SweepSeeds; seed++)
+      // Act/Assert: The same graph under many seeds; where the solutions land depends on the seed.
+      GraphTestAssert.AssertSeedsVary(SweepSeeds, seed =>
       {
         var graph = CreateMixedLevel();
         Run(graph, 4, seed);
-        placements.Add(string.Join("|", graph.Nodes.ConvertAll(node => node.Pois.Count)));
-      }
-
-      // Assert: The seed matters.
-      Assert.True(placements.Count > 1);
+        return string.Join("|", graph.Nodes.ConvertAll(node => node.Pois.Count));
+      });
     }
 
     [Fact]

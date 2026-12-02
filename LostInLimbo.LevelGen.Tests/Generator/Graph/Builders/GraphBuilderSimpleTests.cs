@@ -445,13 +445,8 @@ public sealed class GraphBuilderSimpleTests
 
       foreach (var builderConfig in builderConfigs)
       {
-        // Act: Build both graphs.
-        var first = GraphTestSupport.Build(EnGraphBuilder.Simple, config, builderConfig: builderConfig);
-        var second = GraphTestSupport.Build(EnGraphBuilder.Simple, config, builderConfig: builderConfig);
-
-        // Assert: Nodes, edges and POIs match one by one.
-        Assert.Equal(first.Result.Success, second.Result.Success);
-        GraphTestAssert.AssertEqualGraphs(first.Graph, second.Graph);
+        // Act/Assert: Two builds match node by node, edge by edge and POI by POI.
+        GraphTestAssert.AssertDeterministic(() => GraphTestSupport.Build(EnGraphBuilder.Simple, config, builderConfig: builderConfig).Graph);
       }
     }
   }
@@ -519,13 +514,11 @@ public sealed class GraphBuilderSimpleTests
       // Arrange: Config with obstacles and secrets.
       var config = new CnfGraph { Size = 20, Connectivity = 8, Complexity = 6, ProcOpts = ManySecrets };
 
-      // Act: Build twice with the same seed.
-      var first = GraphTestSupport.Build(EnGraphBuilder.Simple, config, seedGraph: 7);
-      var second = GraphTestSupport.Build(EnGraphBuilder.Simple, config, seedGraph: 7);
+      // Act/Assert: Two builds with the same seed give the same graph, obstacles included.
+      var graph = GraphTestAssert.AssertDeterministic(() => GraphTestSupport.Build(EnGraphBuilder.Simple, config, seedGraph: 7).Graph);
 
-      // Assert: Same graph, obstacles included.
-      Assert.True(CountSolutions(first.Graph) > 0);
-      GraphTestAssert.AssertEqualGraphs(first.Graph, second.Graph);
+      // Assert: Obstacles were placed.
+      Assert.True(CountSolutions(graph) > 0);
     }
 
     [Fact]

@@ -404,18 +404,14 @@ public sealed class ObstaclePassSideTests
     [Fact]
     public void Execute_WithSameSeed_ProducesIdenticalGraphs()
     {
-      // Arrange: Two equal levels with a treasure deep in the branch.
-      var first = CreateBranchLevel();
-      var second = CreateBranchLevel();
-      AddGoal(first, 5);
-      AddGoal(second, 5);
-
-      // Act: Same seed on both.
-      CreatePass(first, 7).Execute(2);
-      CreatePass(second, 7).Execute(2);
-
-      // Assert: Same obstacles.
-      GraphTestAssert.AssertEqualGraphs(first, second);
+      // Act/Assert: A level with a treasure deep in the branch, run twice with the same seed, gets the same obstacles.
+      GraphTestAssert.AssertDeterministic(() =>
+      {
+        var level = CreateBranchLevel();
+        AddGoal(level, 5);
+        CreatePass(level, 7).Execute(2);
+        return level;
+      });
     }
 
     [Fact]

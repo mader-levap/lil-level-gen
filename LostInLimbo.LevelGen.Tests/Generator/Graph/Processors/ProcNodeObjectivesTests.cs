@@ -301,40 +301,33 @@ public sealed class ProcNodeObjectivesTests
     [Fact]
     public void Execute_WithSameSeed_ProducesIdenticalGraphs()
     {
-      // Arrange: Two identical chain graphs and the same inputs.
-      var first = CreateStartExitChainGraph(5);
-      var second = CreateStartExitChainGraph(5);
+      // Arrange: The same inputs for both runs.
       var options = CnfProcNodeObjectivesOpt.Default with { GoalAmount = 2, OptGoalAmount = 2 };
 
-      // Act: Run the pass on both graphs.
-      new ProcNodeObjectives(first, options, Seed).Execute();
-      new ProcNodeObjectives(second, options, Seed).Execute();
-
-      // Assert: Nodes and POIs match one by one - host picks and identifiers included.
-      GraphTestAssert.AssertEqualGraphs(first, second);
+      // Act/Assert: Nodes and POIs match one by one - host picks and identifiers included.
+      GraphTestAssert.AssertDeterministic(() =>
+      {
+        var graph = CreateStartExitChainGraph(5);
+        new ProcNodeObjectives(graph, options, Seed).Execute();
+        return graph;
+      });
     }
 
     [Fact]
     public void Execute_WithDifferentSeeds_ProducesDifferentPlacements()
     {
-      // Collect the placement sequences of many seeds.
-      var sequences = new HashSet<string>();
-      for (var seed = 0; seed < StatisticalSeedCount; seed++)
-      {
-        // Arrange: A chain graph with several objectives.
-        var graph = CreateStartExitChainGraph(6);
-        var options = CnfProcNodeObjectivesOpt.Default with { GoalAmount = 3, OptGoalAmount = 2 };
+      // Arrange: A chain graph with several objectives.
+      var options = CnfProcNodeObjectivesOpt.Default with { GoalAmount = 3, OptGoalAmount = 2 };
 
-        // Act: Place the objectives and read back the hosting node ids in node order.
+      // Act/Assert: The hosting node ids, in node order, depend on the seed.
+      GraphTestAssert.AssertSeedsVary(StatisticalSeedCount, seed =>
+      {
+        var graph = CreateStartExitChainGraph(6);
         new ProcNodeObjectives(graph, options, seed).Execute();
-        var sequence = string.Join(",", graph.Nodes
+        return string.Join(",", graph.Nodes
           .Where(node => node.Pois.Any(poi => poi.Type is EnPoiType.Goal or EnPoiType.OptionalGoal))
           .Select(node => node.Id));
-        sequences.Add(sequence);
-      }
-
-      // Assert: The seed drives the host picks - more than one distinct sequence exists.
-      Assert.True(sequences.Count > 1, $"All {StatisticalSeedCount} seeds produced the same placement.");
+      });
     }
   }
 

@@ -55,19 +55,8 @@ public sealed class GraphBuilderOneNodeTests
   [Fact]
   public void Build_WithSameSeed_ProducesIdenticalIdentifiers()
   {
-    // Arrange: Two builds with the same graph sub-seed.
-    // Act: Build both graphs.
-    var first = GraphTestSupport.Build(EnGraphBuilder.OneNode);
-    var second = GraphTestSupport.Build(EnGraphBuilder.OneNode);
-
-    // Assert: Node and POI identifiers match across runs.
-    Assert.Equal(Assert.Single(first.Graph.Nodes).Id, Assert.Single(second.Graph.Nodes).Id);
-    Assert.Equal(
-      Assert.Single(GraphTestSupport.GetPois(first.Graph, EnPoiType.Start)).Id,
-      Assert.Single(GraphTestSupport.GetPois(second.Graph, EnPoiType.Start)).Id);
-    Assert.Equal(
-      Assert.Single(GraphTestSupport.GetPois(first.Graph, EnPoiType.Exit)).Id,
-      Assert.Single(GraphTestSupport.GetPois(second.Graph, EnPoiType.Exit)).Id);
+    // Act/Assert: Two builds with the same graph sub-seed match - node and POI identifiers included.
+    GraphTestAssert.AssertDeterministic(() => GraphTestSupport.Build(EnGraphBuilder.OneNode).Graph);
   }
 
   [Fact]

@@ -209,19 +209,8 @@ public sealed class GraphBuilderProcOptsTests
       },
     };
 
-    // Act: Build twice with the same config and seed.
-    var (_, first) = GraphTestSupport.Build(builder, graphConfig);
-    var (_, second) = GraphTestSupport.Build(builder, graphConfig);
-
-    // Assert: Sizes, groups, POIs and edges are identical - options did not break
-    // determinism.
-    Assert.Equal(GraphTestSupport.GetAssignments(first), GraphTestSupport.GetAssignments(second));
-    Assert.Equal(GraphTestSupport.GetGroupAssignments(first), GraphTestSupport.GetGroupAssignments(second));
-    Assert.Equal(
-      GraphTestSupport.GetPois(first, EnPoiType.Goal).Select(poi => poi.Id),
-      GraphTestSupport.GetPois(second, EnPoiType.Goal).Select(poi => poi.Id));
-    Assert.Equal(
-      first.Edges.Select(edge => edge.Id),
-      second.Edges.Select(edge => edge.Id));
+    // Act/Assert: Two builds with the same config and seed give identical sizes, groups, POIs and
+    // edges - options did not break determinism.
+    GraphTestAssert.AssertDeterministic(() => GraphTestSupport.Build(builder, graphConfig).Graph);
   }
 }

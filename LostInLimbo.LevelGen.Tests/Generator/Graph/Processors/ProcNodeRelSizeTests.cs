@@ -538,34 +538,27 @@ public sealed class ProcNodeRelSizeTests
     [Fact]
     public void Distribute_WithSameSeed_ProducesIdenticalAssignments()
     {
-      // Arrange: Two structurally identical graphs and the same options.
-      var first = CreateStarGraph(12, poiNodeIndex: 3, poiCount: 2);
-      var second = CreateStarGraph(12, poiNodeIndex: 3, poiCount: 2);
-
-      // Act: Distribute both with the same seed.
-      new ProcNodeRelSize(first, CnfProcNodeRelSizeOpt.Default, Seed).Execute();
-      new ProcNodeRelSize(second, CnfProcNodeRelSizeOpt.Default, Seed).Execute();
-
-      // Assert: Same identifiers with the same sizes, in any comparison order.
-      GraphTestAssert.AssertEqualGraphs(first, second);
-      Assert.Equal(GetAssignments(first), GetAssignments(second));
+      // Act/Assert: The same graph distributed twice with the same seed - same identifiers with the same
+      // sizes (the graph comparison covers each node's size).
+      GraphTestAssert.AssertDeterministic(() =>
+      {
+        var graph = CreateStarGraph(12, poiNodeIndex: 3, poiCount: 2);
+        new ProcNodeRelSize(graph, CnfProcNodeRelSizeOpt.Default, Seed).Execute();
+        return graph;
+      });
     }
 
     [Fact]
     public void Distribute_WithDifferentSeed_ProducesDifferentAssignments()
     {
-      // Arrange: Same structure, different seeds.
-      var first = CreateStarGraph(30);
-      var second = CreateStarGraph(30);
-
-      // Act: Distribute both graphs.
-      new ProcNodeRelSize(first, CnfProcNodeRelSizeOpt.Default, seedGraph: 1).Execute();
-      new ProcNodeRelSize(second, CnfProcNodeRelSizeOpt.Default, seedGraph: 2).Execute();
-
-      // Assert: The size sequences differ - the dominant step and draws are seed-driven.
-      var firstSizes = first.Nodes.Select(node => node.RelSize).ToList();
-      var secondSizes = second.Nodes.Select(node => node.RelSize).ToList();
-      Assert.NotEqual(firstSizes, secondSizes);
+      // Act/Assert: Same structure under seeds 1 and 2 - the dominant step and draws are seed-driven,
+      // so the size sequences differ.
+      GraphTestAssert.AssertSeedsVary(2, seed =>
+      {
+        var graph = CreateStarGraph(30);
+        new ProcNodeRelSize(graph, CnfProcNodeRelSizeOpt.Default, seedGraph: seed).Execute();
+        return string.Join(",", graph.Nodes.Select(node => node.RelSize));
+      }, firstSeed: 1);
     }
 
     [Fact]

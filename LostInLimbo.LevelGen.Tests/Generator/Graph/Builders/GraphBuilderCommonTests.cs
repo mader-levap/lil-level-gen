@@ -129,13 +129,8 @@ public sealed class GraphBuilderCommonTests
       // Arrange: Same config, different seeds.
       var config = new CnfGraph { Size = 12, Connectivity = 6 };
 
-      // Act: Build both graphs.
-      var first = GraphTestSupport.Build(builder, config, seedGraph: 1);
-      var second = GraphTestSupport.Build(builder, config, seedGraph: 2);
-
-      // Assert: Node identity changes with the seed.
-      Assert.NotEqual(first.Graph.Nodes[0].Id, second.Graph.Nodes[0].Id);
-      Assert.NotEqual(first.Graph, second.Graph);
+      // Act/Assert: Node identity changes between seeds 1 and 2.
+      GraphTestAssert.AssertSeedsVary(2, seed => GraphTestSupport.Build(builder, config, seedGraph: seed).Graph.Nodes[0].Id.ToString(), firstSeed: 1);
     }
 
     [Theory]

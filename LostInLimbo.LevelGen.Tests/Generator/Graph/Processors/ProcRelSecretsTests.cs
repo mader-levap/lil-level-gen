@@ -442,27 +442,21 @@ public sealed class ProcRelSecretsTests
     [Fact]
     public void Execute_WithSameSeedAndCaps_ProducesIdenticalGraphs()
     {
-      // Arrange: Two identical capped chain graphs and the same inputs.
-      var first = CreateCappedChainGraph(
-      [
-        (maxEdges: 2, start: true, exit: false),
-        (maxEdges: 2, start: false, exit: false),
-        (maxEdges: 2, start: false, exit: true),
-      ]);
-      var second = CreateCappedChainGraph(
-      [
-        (maxEdges: 2, start: true, exit: false),
-        (maxEdges: 2, start: false, exit: false),
-        (maxEdges: 2, start: false, exit: true),
-      ]);
+      // Arrange: The same inputs for both runs.
       var options = CnfProcRelSecretsOpt.Default with { Amount = 5, ChanceSecretInSecret = 0.5f };
 
-      // Act: Run the pass on both graphs.
-      new ProcRelSecrets(first, options, Seed).Execute();
-      new ProcRelSecrets(second, options, Seed).Execute();
-
-      // Assert: Capacity filtering stays part of the deterministic output.
-      GraphTestAssert.AssertEqualGraphs(first, second);
+      // Act/Assert: On a capped chain graph, capacity filtering stays part of the deterministic output.
+      GraphTestAssert.AssertDeterministic(() =>
+      {
+        var graph = CreateCappedChainGraph(
+        [
+          (maxEdges: 2, start: true, exit: false),
+          (maxEdges: 2, start: false, exit: false),
+          (maxEdges: 2, start: false, exit: true),
+        ]);
+        new ProcRelSecrets(graph, options, Seed).Execute();
+        return graph;
+      });
     }
   }
 
@@ -472,38 +466,31 @@ public sealed class ProcRelSecretsTests
     [Fact]
     public void Execute_WithSameSeed_ProducesIdenticalGraphs()
     {
-      // Arrange: Two identical chain graphs and the same inputs.
-      var first = CreateStartExitChainGraph(4);
-      var second = CreateStartExitChainGraph(4);
+      // Arrange: The same inputs for both runs.
       var options = CnfProcRelSecretsOpt.Default with { Amount = 3, ChanceSecretInSecret = 0.5f };
 
-      // Act: Run the pass on both graphs.
-      new ProcRelSecrets(first, options, Seed).Execute();
-      new ProcRelSecrets(second, options, Seed).Execute();
-
-      // Assert: Nodes and edges match one by one - identifiers and host picks included.
-      GraphTestAssert.AssertEqualGraphs(first, second);
+      // Act/Assert: Nodes and edges match one by one - identifiers and host picks included.
+      GraphTestAssert.AssertDeterministic(() =>
+      {
+        var graph = CreateStartExitChainGraph(4);
+        new ProcRelSecrets(graph, options, Seed).Execute();
+        return graph;
+      });
     }
 
     [Fact]
     public void Execute_WithDifferentSeeds_ProducesDifferentHostPicks()
     {
-      // Arrange: Collect the secret host sequences of many seeds.
-      var sequences = new HashSet<string>();
-      for (var seed = 0; seed < StatisticalSeedCount; seed++)
+      // Arrange: Several secrets and a non-degenerate chance.
+      var options = CnfProcRelSecretsOpt.Default with { Amount = 3, ChanceSecretInSecret = 0.5f };
+
+      // Act/Assert: The host of every secret relationship depends on the seed.
+      GraphTestAssert.AssertSeedsVary(StatisticalSeedCount, seed =>
       {
-        // Arrange: A chain graph with several secrets and a non-degenerate chance.
         var graph = CreateStartExitChainGraph(4);
-        var options = CnfProcRelSecretsOpt.Default with { Amount = 3, ChanceSecretInSecret = 0.5f };
-
-        // Act: Add the secrets and read back the host of every secret relationship.
         new ProcRelSecrets(graph, options, seed).Execute();
-        var sequence = string.Join(",", graph.Edges.Where(edge => edge.Secret).Select(edge => edge.From));
-        sequences.Add(sequence);
-      }
-
-      // Assert: The seed drives the host picks - more than one distinct sequence exists.
-      Assert.True(sequences.Count > 1, $"All {StatisticalSeedCount} seeds produced the same secret hosts.");
+        return string.Join(",", graph.Edges.Where(edge => edge.Secret).Select(edge => edge.From));
+      });
     }
   }
 
@@ -852,9 +839,7 @@ public sealed class ProcRelSecretsTests
     [Fact]
     public void Execute_WithSameSeedAndTwoPassages_ProducesIdenticalGraphs()
     {
-      // Arrange: Two identical chain graphs and the same two-passage inputs.
-      var first = CreateStartExitChainGraph(6);
-      var second = CreateStartExitChainGraph(6);
+      // Arrange: The same two-passage inputs for both runs.
       var options = CnfProcRelSecretsOpt.Default with
       {
         Amount = 5,
@@ -862,12 +847,13 @@ public sealed class ProcRelSecretsTests
         ChanceTwoPassages = 1f,
       };
 
-      // Act: Run the pass on both graphs.
-      new ProcRelSecrets(first, options, Seed).Execute();
-      new ProcRelSecrets(second, options, Seed).Execute();
-
-      // Assert: Layout rolls, exit search and identifier derivation all stay reproducible.
-      GraphTestAssert.AssertEqualGraphs(first, second);
+      // Act/Assert: Layout rolls, exit search and identifier derivation all stay reproducible.
+      GraphTestAssert.AssertDeterministic(() =>
+      {
+        var graph = CreateStartExitChainGraph(6);
+        new ProcRelSecrets(graph, options, Seed).Execute();
+        return graph;
+      });
     }
   }
 

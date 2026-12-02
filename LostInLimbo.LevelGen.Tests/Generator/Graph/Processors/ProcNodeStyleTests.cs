@@ -295,32 +295,27 @@ public sealed class ProcNodeStyleTests
     [Fact]
     public void Execute_WithSameSeed_ProducesIdenticalAssignments()
     {
-      // Arrange: Two structurally identical graphs and the same options.
-      var first = CreateRestrictedChainGraph(15);
-      var second = CreateRestrictedChainGraph(15);
-
-      // Act: Style both with the same seed.
-      new ProcNodeStyle(first, CnfProcNodeStyleOpt.Default, Seed).Execute();
-      new ProcNodeStyle(second, CnfProcNodeStyleOpt.Default, Seed).Execute();
-
-      // Assert: Same identifiers with the same groups.
-      GraphTestAssert.AssertEqualGraphs(first, second);
-      Assert.Equal(GetGroupAssignments(first), GetGroupAssignments(second));
+      // Act/Assert: The same graph styled twice with the same seed - same identifiers with the same groups
+      // (the graph comparison covers each node's style).
+      GraphTestAssert.AssertDeterministic(() =>
+      {
+        var graph = CreateRestrictedChainGraph(15);
+        new ProcNodeStyle(graph, CnfProcNodeStyleOpt.Default, Seed).Execute();
+        return graph;
+      });
     }
 
     [Fact]
     public void Execute_WithDifferentSeed_ProducesDifferentAssignments()
     {
-      // Arrange: Same structure, different seeds.
-      var first = CreateChainGraph(30);
-      var second = CreateChainGraph(30);
-
-      // Act: Style both graphs.
-      new ProcNodeStyle(first, CnfProcNodeStyleOpt.Default, seedGraph: 1).Execute();
-      new ProcNodeStyle(second, CnfProcNodeStyleOpt.Default, seedGraph: 2).Execute();
-
-      // Assert: The group sequences differ - counts, seeds and growth picks are seed-driven.
-      Assert.NotEqual(GetGroupAssignments(first), GetGroupAssignments(second));
+      // Act/Assert: Same structure under seeds 1 and 2 - counts, seeds and growth picks are seed-driven,
+      // so the group sequences differ.
+      GraphTestAssert.AssertSeedsVary(2, seed =>
+      {
+        var graph = CreateChainGraph(30);
+        new ProcNodeStyle(graph, CnfProcNodeStyleOpt.Default, seedGraph: seed).Execute();
+        return string.Join(",", GetGroupAssignments(graph));
+      }, firstSeed: 1);
     }
 
     [Fact]
@@ -402,16 +397,14 @@ public sealed class ProcNodeStyleTests
     {
       for (var seed = 0; seed < 25; seed++)
       {
-        // Arrange: Two structurally identical restricted chains.
-        var first = CreateRestrictedChainGraph(12);
-        var second = CreateRestrictedChainGraph(12);
-
-        // Act: Style both with the same seed.
-        new ProcNodeStyle(first, CnfProcNodeStyleOpt.Default, seed).Execute();
-        new ProcNodeStyle(second, CnfProcNodeStyleOpt.Default, seed).Execute();
-
-        // Assert: The restricted-relationship fallback stays deterministic too.
-        GraphTestAssert.AssertEqualGraphs(first, second);
+        // Act/Assert: A restricted chain styled twice with this seed - the restricted-relationship
+        // fallback stays deterministic too.
+        GraphTestAssert.AssertDeterministic(() =>
+        {
+          var graph = CreateRestrictedChainGraph(12);
+          new ProcNodeStyle(graph, CnfProcNodeStyleOpt.Default, seed).Execute();
+          return graph;
+        });
       }
     }
   }

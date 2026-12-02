@@ -7,7 +7,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Graph;
 
 /// <summary>
 /// Shared graph assertions for tests: structural edge invariants, open passages, degree
-/// caps, whole-graph equality and the beatability simulation.
+/// caps, whole-graph equality, determinism and seed dependence, and the beatability simulation.
 /// </summary>
 /// <remarks>
 /// Not a test class itself - xUnit only collects types that contain test methods.
@@ -199,6 +199,47 @@ internal static class GraphTestAssert
     // Assert: Same condition properties.
     Assert.Equal(expected.Type, actual.Type);
     Assert.Equal(expected.RequiresPoi, actual.RequiresPoi);
+  }
+
+  //
+  //
+
+  /// <summary>
+  /// Asserts that producing a graph twice gives identical graphs: the factory must build its own fresh
+  /// input and run the builder or pass under test with a fixed seed.
+  /// </summary>
+  /// <param name="produce">Builds the input, runs the code under test and returns the result graph.</param>
+  /// <returns>The first graph, for further checks (e.g. that the run did something).</returns>
+  /// <remarks>Compared with <see cref="AssertEqualGraphs"/>, so a reordering also fails.</remarks>
+  public static LilGraph AssertDeterministic(Func<LilGraph> produce)
+  {
+    // Act: Produce twice.
+    var first = produce();
+    var second = produce();
+
+    // Assert: Same graph, in the same order.
+    AssertEqualGraphs(first, second);
+    return first;
+  }
+
+  /// <summary>
+  /// Asserts that the seed matters: over the seeds <paramref name="firstSeed"/> to
+  /// <paramref name="firstSeed"/> + <paramref name="seedCount"/> - 1, at least two signatures differ.
+  /// </summary>
+  /// <param name="seedCount">Number of consecutive seeds to try; at least 2.</param>
+  /// <param name="signature">Runs the code under test with the given seed and describes the seed-driven outcome.</param>
+  /// <param name="firstSeed">First seed tried.</param>
+  public static void AssertSeedsVary(int seedCount, Func<int, string> signature, int firstSeed = 0)
+  {
+    if (seedCount < 2) throw new ArgumentOutOfRangeException(nameof(seedCount), seedCount, "At least two seeds are needed.");
+
+    // Act: Collect the distinct signatures.
+    var signatures = new HashSet<string>();
+    for (var seed = firstSeed; seed < firstSeed + seedCount; seed++) signatures.Add(signature(seed));
+
+    // Assert: More than one distinct outcome (the message is built only on failure).
+    if (signatures.Count > 1) return;
+    Assert.Fail($"All seeds {firstSeed}..{firstSeed + seedCount - 1} produced the same outcome: {signatures.Single()}");
   }
 
   //
