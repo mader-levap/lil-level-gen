@@ -28,10 +28,7 @@ public sealed class LevelGeneratorTests
   /// </summary>
   private static CnfLevelGeneration FastConfig(int placeholderSteps = CnfDebug.DefaultPlaceholderSteps)
   {
-    return CnfLevelGeneration.Default with
-    {
-      Debug = new CnfDebug { PlaceholderSleep = 0, PlaceholderSteps = placeholderSteps },
-    };
+    return TestConfigs.WithDebug(new CnfDebug { PlaceholderSleep = 0, PlaceholderSteps = placeholderSteps });
   }
 
   /// <summary>
@@ -300,10 +297,7 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: Generator configured to fail immediately at start.
       var statusStore = new GenerationStatusStore();
-      var config = CnfLevelGeneration.Default with
-      {
-        Debug = new CnfDebug { FailAtStart = true },
-      };
+      var config = TestConfigs.WithDebug(new CnfDebug { FailAtStart = true });
       var generator = new LevelGenerator(EnRunKind.Step, config, statusStore);
 
       // Act: Run generation. The exception must not propagate; it is reported via status.
@@ -322,10 +316,7 @@ public sealed class LevelGeneratorTests
       // Arrange: Generator whose graph build reports failure via the debug hook.
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun());
-      var config = CnfLevelGeneration.Default with
-      {
-        Debug = new CnfDebug { FailGraphBuild = true, PlaceholderSleep = 0 },
-      };
+      var config = TestConfigs.WithDebug(new CnfDebug { FailGraphBuild = true, PlaceholderSleep = 0 });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
 
       // Act: Run generation. The failed build must fail the run, not pause it.
@@ -345,10 +336,7 @@ public sealed class LevelGeneratorTests
       // Arrange: Generator whose graph builds fine but fails validation via the debug hook.
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun());
-      var config = CnfLevelGeneration.Default with
-      {
-        Debug = new CnfDebug { FailGraphValidation = true, PlaceholderSleep = 0 },
-      };
+      var config = TestConfigs.WithDebug(new CnfDebug { FailGraphValidation = true, PlaceholderSleep = 0 });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
 
       // Act: Run generation. The validation failure must not become a plain error.
@@ -373,10 +361,7 @@ public sealed class LevelGeneratorTests
       // Arrange: Generator whose graph validation reports a warning via the debug hook.
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun());
-      var config = CnfLevelGeneration.Default with
-      {
-        Debug = new CnfDebug { WarnGraphValidation = true, PlaceholderSleep = 0 },
-      };
+      var config = TestConfigs.WithDebug(new CnfDebug { WarnGraphValidation = true, PlaceholderSleep = 0 });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
 
       // Act: Run generation.
@@ -414,10 +399,7 @@ public sealed class LevelGeneratorTests
       // Arrange: Token already cancelled and debug config that would fail at start.
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun());
-      var config = CnfLevelGeneration.Default with
-      {
-        Debug = new CnfDebug { FailAtStart = true, PlaceholderSleep = 0 },
-      };
+      var config = TestConfigs.WithDebug(new CnfDebug { FailAtStart = true, PlaceholderSleep = 0 });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
       using var cancellationTokenSource = new CancellationTokenSource();
       cancellationTokenSource.Cancel();
@@ -438,10 +420,7 @@ public sealed class LevelGeneratorTests
       const int sleepMilliseconds = 10_000;
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun());
-      var config = CnfLevelGeneration.Default with
-      {
-        Debug = new CnfDebug { PlaceholderSleep = sleepMilliseconds, PlaceholderSteps = 100 },
-      };
+      var config = TestConfigs.WithDebug(new CnfDebug { PlaceholderSleep = sleepMilliseconds, PlaceholderSteps = 100 });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
       using var cancellationTokenSource = new CancellationTokenSource();
 
@@ -518,10 +497,7 @@ public sealed class LevelGeneratorTests
       const int sleepMilliseconds = 10_000;
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun());
-      var config = CnfLevelGeneration.Default with
-      {
-        Debug = new CnfDebug { PlaceholderSleep = sleepMilliseconds, PlaceholderSteps = 100 },
-      };
+      var config = TestConfigs.WithDebug(new CnfDebug { PlaceholderSleep = sleepMilliseconds, PlaceholderSteps = 100 });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
 
       // Act: Run generation on a worker thread and pause while a step is under way.
@@ -556,10 +532,7 @@ public sealed class LevelGeneratorTests
       const int sleepMilliseconds = 400;
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun());
-      var config = CnfLevelGeneration.Default with
-      {
-        Debug = new CnfDebug { PlaceholderSleep = sleepMilliseconds, PlaceholderSteps = 1 },
-      };
+      var config = TestConfigs.WithDebug(new CnfDebug { PlaceholderSleep = sleepMilliseconds, PlaceholderSteps = 1 });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
 
       // Act: Run generation on a worker thread and pause while the only step is under way.
@@ -679,16 +652,13 @@ public sealed class LevelGeneratorTests
     /// <param name="failGraphValidation">If true, graph validation reports failure.</param>
     private static CnfLevelGeneration EndAtConfig(EnPhase endAtPhase, int placeholderSteps = CnfDebug.DefaultPlaceholderSteps, bool failGraphValidation = false)
     {
-      return CnfLevelGeneration.Default with
+      return TestConfigs.WithDebug(new CnfDebug
       {
-        Debug = new CnfDebug
-        {
-          PlaceholderSleep = 0,
-          PlaceholderSteps = placeholderSteps,
-          EndAtPhase = endAtPhase,
-          FailGraphValidation = failGraphValidation,
-        },
-      };
+        PlaceholderSleep = 0,
+        PlaceholderSteps = placeholderSteps,
+        EndAtPhase = endAtPhase,
+        FailGraphValidation = failGraphValidation,
+      });
     }
 
     /// <summary>Claims a run and executes a fresh generator once.</summary>
@@ -903,10 +873,7 @@ public sealed class LevelGeneratorTests
       // Arrange: Full run configured to stop once the graph is done.
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun());
-      var config = CnfLevelGeneration.Default with
-      {
-        Debug = new CnfDebug { PlaceholderSleep = 0, EndAtPhase = EnPhase.Graph },
-      };
+      var config = TestConfigs.WithDebug(new CnfDebug { PlaceholderSleep = 0, EndAtPhase = EnPhase.Graph });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
 
       // Act: Run generation until the debug stop.
@@ -946,10 +913,7 @@ public sealed class LevelGeneratorTests
       // Arrange: Claimed run whose graph validation fails.
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun());
-      var config = CnfLevelGeneration.Default with
-      {
-        Debug = new CnfDebug { PlaceholderSleep = 0, FailGraphValidation = true },
-      };
+      var config = TestConfigs.WithDebug(new CnfDebug { PlaceholderSleep = 0, FailGraphValidation = true });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
 
       // Act: Run generation until validation fails.
@@ -966,10 +930,7 @@ public sealed class LevelGeneratorTests
       // Arrange: A run of ten 50 ms placeholder steps, observed from the test thread.
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun());
-      var config = CnfLevelGeneration.Default with
-      {
-        Debug = new CnfDebug { PlaceholderSleep = 500, PlaceholderSteps = 10 },
-      };
+      var config = TestConfigs.WithDebug(new CnfDebug { PlaceholderSleep = 500, PlaceholderSteps = 10 });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
       var observed = new List<float>();
 
@@ -1006,10 +967,7 @@ public sealed class LevelGeneratorTests
     private const int Steps = 2;
 
     /// <summary>Config whose map phase sleeps a known total, giving a lower bound for Elapsed.</summary>
-    private static CnfLevelGeneration SleepyConfig() => CnfLevelGeneration.Default with
-    {
-      Debug = new CnfDebug { PlaceholderSleep = TotalSleepMs, PlaceholderSteps = Steps },
-    };
+    private static CnfLevelGeneration SleepyConfig() => TestConfigs.WithDebug(new CnfDebug { PlaceholderSleep = TotalSleepMs, PlaceholderSteps = Steps });
 
     [Fact]
     public void Status_BeforeAnyRun_ElapsedIsZero()
@@ -1044,7 +1002,7 @@ public sealed class LevelGeneratorTests
       // Arrange: Real prepass and graph only, as the seed sweep runs it.
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun());
-      var config = CnfLevelGeneration.Default with { Debug = new CnfDebug { EndAtPhase = EnPhase.Map } };
+      var config = TestConfigs.WithDebug(new CnfDebug { EndAtPhase = EnPhase.Map });
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
 
       // Act: Run until the debug stop.

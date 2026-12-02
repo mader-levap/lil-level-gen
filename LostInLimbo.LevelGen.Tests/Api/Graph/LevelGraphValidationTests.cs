@@ -3,7 +3,6 @@ using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
-using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
 using LostInLimbo.LevelGen.Data.Config.Graph.Validator;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -101,7 +100,7 @@ public sealed class LevelGraphValidationTests
   public void Validate_WorldWithGeneratedOneNodeGraph_Succeeds()
   {
     // Arrange: Graph produced by the real OneNode builder through production dispatch.
-    var graphConfig = CnfLevelGeneration.Default.Graph with { GraphBuilder = CnfGraphBuilder.Default with { Builder = EnGraphBuilder.OneNode } };
+    var graphConfig = CnfLevelGeneration.Default.Graph with { GraphBuilder = GraphTestSupport.CreateDefBuilder(EnGraphBuilder.OneNode) };
     var (_, graph) = GraphTestSupport.Build(EnGraphBuilder.OneNode, graphConfig);
     var world = new LilWorld { Graph = graph };
 

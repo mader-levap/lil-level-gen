@@ -77,7 +77,7 @@ internal static class GraphTestSupport
   /// Create default graph builder configuration for given enum.
   /// </summary>
   /// <param name="builder">Builder to use.</param>
-  /// <returns></returns>
+  /// <returns>Default builder config selecting <paramref name="builder"/>, with that builder's default sub-config.</returns>
   public static CnfGraphBuilder CreateDefBuilder(EnGraphBuilder builder)
   {
     return builder switch {

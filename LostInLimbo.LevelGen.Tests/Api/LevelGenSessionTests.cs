@@ -36,19 +36,16 @@ public sealed class LevelGenSessionTests
   /// <param name="warnGraphValidation">If true, a successful graph validation also reports a warning.</param>
   private static CnfLevelGeneration Config(int sleep = 1000, bool failAtStart = false, int steps = CnfDebug.DefaultPlaceholderSteps, bool failGraphBuild = false, bool failGraphValidation = false, EnPhase? endAtPhase = null, bool warnGraphValidation = false)
   {
-    return CnfLevelGeneration.Default with
+    return TestConfigs.WithDebug(new CnfDebug
     {
-      Debug = new CnfDebug
-      {
-        PlaceholderSleep = sleep,
-        PlaceholderSteps = steps,
-        FailAtStart = failAtStart,
-        FailGraphBuild = failGraphBuild,
-        FailGraphValidation = failGraphValidation,
-        WarnGraphValidation = warnGraphValidation,
-        EndAtPhase = endAtPhase,
-      },
-    };
+      PlaceholderSleep = sleep,
+      PlaceholderSteps = steps,
+      FailAtStart = failAtStart,
+      FailGraphBuild = failGraphBuild,
+      FailGraphValidation = failGraphValidation,
+      WarnGraphValidation = warnGraphValidation,
+      EndAtPhase = endAtPhase,
+    });
   }
 
   /// <summary>

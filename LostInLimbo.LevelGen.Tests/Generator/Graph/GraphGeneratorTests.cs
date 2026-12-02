@@ -2,7 +2,6 @@ using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
-using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
 using LostInLimbo.LevelGen.Data.Config.Graph.Validator;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -24,7 +23,7 @@ public sealed class GraphGeneratorTests
     // Arrange: Generator for the Linear builder with a small configured graph.
     var config = CnfLevelGeneration.Default with
     {
-      Graph = new CnfGraph { GraphBuilder = CnfGraphBuilder.Default with { Builder = EnGraphBuilder.Linear, CnfLinear = CnfGraphBuilderLinear.Default }, Size = 4, Connectivity = 2 },
+      Graph = new CnfGraph { GraphBuilder = GraphTestSupport.CreateDefBuilder(EnGraphBuilder.Linear), Size = 4, Connectivity = 2 },
     };
     var prepass = new PrepData { SeedGraph = 42 };
     var world = new LilWorld();
@@ -50,7 +49,7 @@ public sealed class GraphGeneratorTests
     // Arrange: Generator for the Simple builder with a small configured graph.
     var config = CnfLevelGeneration.Default with
     {
-      Graph = new CnfGraph { GraphBuilder = CnfGraphBuilder.Default with { Builder = EnGraphBuilder.Simple, CnfSimple = CnfGraphBuilderSimple.Default }, Size = 5, Connectivity = 3 },
+      Graph = new CnfGraph { GraphBuilder = GraphTestSupport.CreateDefBuilder(EnGraphBuilder.Simple), Size = 5, Connectivity = 3 },
     };
     var prepass = new PrepData { SeedGraph = 42 };
     var world = new LilWorld();
@@ -74,7 +73,7 @@ public sealed class GraphGeneratorTests
     // Arrange: Generator for the OneNode builder over a fresh world.
     var config = CnfLevelGeneration.Default with
     {
-      Graph = new CnfGraph { GraphBuilder = CnfGraphBuilder.Default with { Builder = EnGraphBuilder.OneNode } },
+      Graph = new CnfGraph { GraphBuilder = GraphTestSupport.CreateDefBuilder(EnGraphBuilder.OneNode) },
     };
     var prepass = new PrepData();
     var world = new LilWorld();
@@ -97,10 +96,7 @@ public sealed class GraphGeneratorTests
   public void Execute_WithFailGraphBuildDebug_ReturnsBuildFailedWithReason()
   {
     // Arrange: Generator whose debug hook fails the build before anything is written.
-    var config = CnfLevelGeneration.Default with
-    {
-      Debug = new CnfDebug { FailGraphBuild = true },
-    };
+    var config = TestConfigs.WithDebug(new CnfDebug { FailGraphBuild = true });
     var prepass = new PrepData { SeedGraph = 42 };
     var world = new LilWorld();
     var generator = new GraphGenerator(config, prepass, world);
@@ -118,10 +114,9 @@ public sealed class GraphGeneratorTests
   public void Execute_WithFailGraphValidationDebug_ReturnsValidationFailedWithReason()
   {
     // Arrange: Generator whose debug hook fails validation after a successful build.
-    var config = CnfLevelGeneration.Default with
+    var config = TestConfigs.WithDebug(new CnfDebug { FailGraphValidation = true }) with
     {
-      Graph = new CnfGraph { GraphBuilder = CnfGraphBuilder.Default with { Builder = EnGraphBuilder.OneNode } },
-      Debug = new CnfDebug { FailGraphValidation = true },
+      Graph = new CnfGraph { GraphBuilder = GraphTestSupport.CreateDefBuilder(EnGraphBuilder.OneNode) },
     };
     var prepass = new PrepData();
     var world = new LilWorld();
@@ -140,10 +135,9 @@ public sealed class GraphGeneratorTests
   public void Execute_WithWarnGraphValidationDebug_ReturnsSuccessWithWarning()
   {
     // Arrange: Generator whose debug hook adds a warning to a successful validation.
-    var config = CnfLevelGeneration.Default with
+    var config = TestConfigs.WithDebug(new CnfDebug { WarnGraphValidation = true }) with
     {
-      Graph = new CnfGraph { GraphBuilder = CnfGraphBuilder.Default with { Builder = EnGraphBuilder.OneNode }, ValidatorOpts = CnfValidGraphOpt.DefEnabled },
-      Debug = new CnfDebug { WarnGraphValidation = true },
+      Graph = new CnfGraph { GraphBuilder = GraphTestSupport.CreateDefBuilder(EnGraphBuilder.OneNode), ValidatorOpts = CnfValidGraphOpt.DefEnabled },
     };
     var generator = new GraphGenerator(config, new PrepData(), new LilWorld());
 
@@ -168,7 +162,7 @@ public sealed class GraphGeneratorTests
     {
       Graph = new CnfGraph
       {
-        GraphBuilder = CnfGraphBuilder.Default with { Builder = EnGraphBuilder.OneNode },
+        GraphBuilder = GraphTestSupport.CreateDefBuilder(EnGraphBuilder.OneNode),
         ValidatorOpts = CnfValidGraphOpt.Default with { Enabled = enabled },
       },
     };
@@ -193,7 +187,7 @@ public sealed class GraphGeneratorTests
     // Arrange: Generator running the real validator over a graph the builder produces.
     var config = CnfLevelGeneration.Default with
     {
-      Graph = new CnfGraph { GraphBuilder = CnfGraphBuilder.Default with { Builder = EnGraphBuilder.OneNode }, ValidatorOpts = CnfValidGraphOpt.DefEnabled },
+      Graph = new CnfGraph { GraphBuilder = GraphTestSupport.CreateDefBuilder(EnGraphBuilder.OneNode), ValidatorOpts = CnfValidGraphOpt.DefEnabled },
     };
     var prepass = new PrepData();
     var world = new LilWorld();
@@ -213,7 +207,7 @@ public sealed class GraphGeneratorTests
     // Arrange: Generator for the OneNode builder over a fresh world.
     var config = CnfLevelGeneration.Default with
     {
-      Graph = new CnfGraph { GraphBuilder = CnfGraphBuilder.Default with { Builder = EnGraphBuilder.OneNode } },
+      Graph = new CnfGraph { GraphBuilder = GraphTestSupport.CreateDefBuilder(EnGraphBuilder.OneNode) },
     };
     var prepass = new PrepData();
     var world = new LilWorld();
@@ -237,7 +231,7 @@ public sealed class GraphGeneratorTests
     // Arrange: Linear builder with complexity, so the graph gains guarded passages.
     var config = CnfLevelGeneration.Default with
     {
-      Graph = new CnfGraph { GraphBuilder = CnfGraphBuilder.Default with { Builder = EnGraphBuilder.Linear, CnfLinear = CnfGraphBuilderLinear.Default }, Size = 5, Connectivity = 1, Complexity = 3 },
+      Graph = new CnfGraph { GraphBuilder = GraphTestSupport.CreateDefBuilder(EnGraphBuilder.Linear), Size = 5, Connectivity = 1, Complexity = 3 },
     };
     var prepass = new PrepData { SeedGraph = 42 };
     var world = new LilWorld();

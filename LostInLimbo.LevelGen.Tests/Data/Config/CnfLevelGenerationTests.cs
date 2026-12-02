@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Data.Config;
 
@@ -53,10 +54,7 @@ public sealed class CnfLevelGenerationTests
   public void Validate_WithInvalidDebugSection_ThrowsNamingPlaceholderSleep()
   {
     // Arrange: Config whose debug section violates its own invariants.
-    var config = CnfLevelGeneration.Default with
-    {
-      Debug = new CnfDebug { PlaceholderSleep = -1 },
-    };
+    var config = TestConfigs.WithDebug(new CnfDebug { PlaceholderSleep = -1 });
 
     // Act/Assert: The nested section validates its own property and names it.
     Assert.Throws<ArgumentOutOfRangeException>("PlaceholderSleep", () => config.Validate());

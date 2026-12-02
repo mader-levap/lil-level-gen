@@ -65,10 +65,7 @@ public sealed class AGraphBuilderTests
   {
     // Arrange: Builder and a config whose debug section requests a deliberate build failure.
     var builder = GraphBuilderFactory.Create(CnfGraphBuilder.Default with { Builder = builderKind });
-    var config = CnfLevelGeneration.Default with
-    {
-      Debug = new CnfDebug { FailGraphBuild = true },
-    };
+    var config = TestConfigs.WithDebug(new CnfDebug { FailGraphBuild = true });
     var graph = new LilGraph();
 
     // Act: Run the build with the failure hook enabled.

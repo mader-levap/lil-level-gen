@@ -6,6 +6,7 @@ using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
 using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 using LostInLimbo.LevelGen.Data.Prop;
+using LostInLimbo.LevelGen.Tests.Generator.Graph;
 
 namespace LostInLimbo.LevelGen.Tests.Api.Serializers;
 
@@ -66,7 +67,7 @@ public sealed class LevelGenSerializerTests
         // Arrange: Config selecting the non-default graph builder.
         var config = CnfLevelGeneration.Default with
         {
-          Graph = new CnfGraph { GraphBuilder = CnfGraphBuilder.Default with { Builder = EnGraphBuilder.Linear, CnfLinear = CnfGraphBuilderLinear.Default } },
+          Graph = new CnfGraph { GraphBuilder = GraphTestSupport.CreateDefBuilder(EnGraphBuilder.Linear) },
         };
 
         // Act: Serialize to canonical JSON.
@@ -99,7 +100,7 @@ public sealed class LevelGenSerializerTests
         var config = CnfLevelGeneration.Default with
         {
           General = new CnfGeneral { Seed = 1234, Degeneration = 0.5f },
-          Graph = new CnfGraph { GraphBuilder = CnfGraphBuilder.Default with { Builder = EnGraphBuilder.Linear, CnfLinear = CnfGraphBuilderLinear.Default }, Complexity = 5 },
+          Graph = new CnfGraph { GraphBuilder = GraphTestSupport.CreateDefBuilder(EnGraphBuilder.Linear), Complexity = 5 },
           Debug = new CnfDebug { PlaceholderSleep = 42 },
         };
 
@@ -146,7 +147,7 @@ public sealed class LevelGenSerializerTests
         {
           Graph = new CnfGraph
           {
-            GraphBuilder = CnfGraphBuilder.Default with { Builder = EnGraphBuilder.Linear, CnfLinear = CnfGraphBuilderLinear.Default },
+            GraphBuilder = GraphTestSupport.CreateDefBuilder(EnGraphBuilder.Linear),
             ProcOpts = new CnfProcOpt
             {
               RelSecrets = new CnfProcRelSecretsOpt { Amount = 3, ChanceSecretInSecret = 0.75f },
