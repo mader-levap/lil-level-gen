@@ -34,8 +34,10 @@ internal static class MapGeometryChecks
   /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
   public static void Check(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
-    Action<LilMap, IssueCollector, CancellationToken>[] checks =
-    [
+    MapChecks.RunChecks(
+      map,
+      issues,
+      cancellationToken,
       CheckStrings,
       CheckTableKeys,
       CheckBoundaryTypes,
@@ -45,13 +47,7 @@ internal static class MapGeometryChecks
       CheckFeatureBoxes,
       CheckFaces,
       CheckSpaceBounds,
-      CheckRemovedSpaces,
-    ];
-    foreach (var check in checks)
-    {
-      cancellationToken.ThrowIfCancellationRequested();
-      check(map, issues, cancellationToken);
-    }
+      CheckRemovedSpaces);
   }
 
   #region Tables
@@ -406,11 +402,8 @@ internal static class MapGeometryChecks
       expectedBounds[space.Id - 1] = expected;
       if (space.Bounds == expected) continue;
 
-      var subjects = new List<LilIssueSubject> { LilIssueSubject.Space(space.Id) };
-      if (space.Bounds is { } stored) subjects.Add(LilIssueSubject.Cells(space.Id, stored));
-      if (expected is { } tight) subjects.Add(LilIssueSubject.Cells(space.Id, tight));
-      issues.Error(EnIssueCode.MapSpaceBoundsNotTight,
-        $"Space {space.Id} has Bounds {Describe(space.Bounds)}; its cells in use span {Describe(expected)}.", subjects.ToArray());
+      MapChecks.ReportBoundsNotTight(issues, EnIssueCode.MapSpaceBoundsNotTight, LilIssueSubject.Space(space.Id),
+        $"Space {space.Id}", "its cells in use", space.Id, space.Bounds, expected);
     }
 
     foreach (var opening in MapObjects.Live(map.Openings))

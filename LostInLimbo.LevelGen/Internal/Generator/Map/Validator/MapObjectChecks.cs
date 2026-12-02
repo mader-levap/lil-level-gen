@@ -38,8 +38,10 @@ internal static partial class MapObjectChecks
   /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
   public static void Check(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
-    Action<LilMap, IssueCollector, CancellationToken>[] checks =
-    [
+    MapChecks.RunChecks(
+      map,
+      issues,
+      cancellationToken,
       CheckOpeningValues,
       CheckOpeningRects,
       CheckOpeningFaceReferences,
@@ -55,13 +57,7 @@ internal static partial class MapObjectChecks
       CheckOwnership,
       CheckEntities,
       CheckPieces,
-      CheckIdListOrder,
-    ];
-    foreach (var check in checks)
-    {
-      cancellationToken.ThrowIfCancellationRequested();
-      check(map, issues, cancellationToken);
-    }
+      CheckIdListOrder);
   }
 
   #region Openings

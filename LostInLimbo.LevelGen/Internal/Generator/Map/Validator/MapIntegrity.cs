@@ -48,12 +48,7 @@ internal static class MapIntegrity
       return;
     }
 
-    Action<LilMap, IssueCollector, CancellationToken>[] checks = [CheckNullLists, CheckNullEntries, CheckDenseIds, CheckTableSizes, CheckChunkKeys];
-    foreach (var check in checks)
-    {
-      cancellationToken.ThrowIfCancellationRequested();
-      check(map, issues, cancellationToken);
-    }
+    MapChecks.RunChecks(map, issues, cancellationToken, CheckNullLists, CheckNullEntries, CheckDenseIds, CheckTableSizes, CheckChunkKeys);
   }
 
   /// <summary>
@@ -69,13 +64,8 @@ internal static class MapIntegrity
   /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
   public static void CheckReferences(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
-    Action<LilMap, IssueCollector, CancellationToken>[] checks =
-      [CheckTableKeys, CheckAreaReferences, CheckObjectReferences, CheckPieceReferences, CheckGridReferences];
-    foreach (var check in checks)
-    {
-      cancellationToken.ThrowIfCancellationRequested();
-      check(map, issues, cancellationToken);
-    }
+    MapChecks.RunChecks(map, issues, cancellationToken,
+      CheckTableKeys, CheckAreaReferences, CheckObjectReferences, CheckPieceReferences, CheckGridReferences);
   }
 
   /// <summary>

@@ -161,11 +161,8 @@ internal static partial class MapObjectChecks
       var expected = expectedBounds[area.Id - 1];
       if (area.Bounds != expected)
       {
-        var subjects = new List<LilIssueSubject> { subject };
-        if (area.Bounds is { } stored) subjects.Add(LilIssueSubject.Cells(area.SpaceId, stored));
-        if (expected is { } tight) subjects.Add(LilIssueSubject.Cells(area.SpaceId, tight));
-        issues.Error(EnIssueCode.MapAreaBoundsNotTight,
-          $"Area {area.Id} has Bounds {Describe(area.Bounds)}; the cells it and its same-space descendants own span {Describe(expected)}.", subjects.ToArray());
+        MapChecks.ReportBoundsNotTight(issues, EnIssueCode.MapAreaBoundsNotTight, subject, $"Area {area.Id}",
+          "the cells it and its same-space descendants own", area.SpaceId, area.Bounds, expected);
       }
 
       if (expected is null && !map.Areas.LiveByIds(area.ChildIds).Any())
