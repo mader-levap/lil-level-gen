@@ -9,6 +9,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
+using LostInLimbo.LevelGen.Tests.Helpers;
 using static LostInLimbo.LevelGen.Tests.Generator.Map.Validator.MapValidatorFixtures;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.Annexed;
@@ -23,9 +24,6 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Map.Validator;
 /// </summary>
 public sealed class MapObjectChecksTests
 {
-  /// <summary>Rebuilds the stored bounds after raw writes (editor construction rewrites them).</summary>
-  private static LilMap Rebound(LilMap map) => new LevelMapEditor(map, 1).Map;
-
   /// <summary>Adds a boundary type with a fresh key and returns its index.</summary>
   private static ushort AddBoundaryType(LilMap map, string key, EnBoundaryKind kind, EnBoundaryFlags flags)
   {
@@ -49,7 +47,7 @@ public sealed class MapObjectChecksTests
       map.Openings[0].Kind = (EnOpeningKind)99;
 
       // Act/Assert: Only the enum issue.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Opening(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Opening(1));
     }
 
     [Fact]
@@ -60,7 +58,7 @@ public sealed class MapObjectChecksTests
       map.Openings[0].PassableFrom = (EnOpeningPass)7;
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Opening(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Opening(1));
     }
 
     [Fact]
@@ -71,7 +69,7 @@ public sealed class MapObjectChecksTests
       map.Openings[0].Kind = EnOpeningKind.Hatch;
 
       // Act/Assert: The opening and its rect are the subjects.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningKindAxisMismatch, LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, DoorRect));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapOpeningKindAxisMismatch, LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, DoorRect));
     }
 
     [Fact]
@@ -82,7 +80,7 @@ public sealed class MapObjectChecksTests
       map.Openings[0].Kind = EnOpeningKind.Hole;
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
 
     [Theory]
@@ -97,7 +95,7 @@ public sealed class MapObjectChecksTests
       map.Openings[0].Locks = repeated ? [low, low] : [high, low];
 
       // Act/Assert: One issue for the opening.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningLocksNotSorted, LilIssueSubject.Opening(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapOpeningLocksNotSorted, LilIssueSubject.Opening(1));
     }
 
     [Fact]
@@ -112,7 +110,7 @@ public sealed class MapObjectChecksTests
       ];
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
 
     [Fact]
@@ -123,7 +121,7 @@ public sealed class MapObjectChecksTests
       map.Openings[0].Locks = [new LilCondition { Type = (EnConditionType)9, RequiresPoi = Guid.NewGuid() }];
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Opening(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Opening(1));
     }
 
     [Theory]
@@ -137,7 +135,7 @@ public sealed class MapObjectChecksTests
       map.Openings[0].Inset = new LilInset(minU, minV, maxU, maxV);
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningInsetInvalid, LilIssueSubject.Opening(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapOpeningInsetInvalid, LilIssueSubject.Opening(1));
     }
 
     [Fact]
@@ -148,7 +146,7 @@ public sealed class MapObjectChecksTests
       map.Openings[0].Inset = new LilInset(0.45f, 0.9f, 0.45f, 0.9f);
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
 
     [Fact]
@@ -164,7 +162,7 @@ public sealed class MapObjectChecksTests
       });
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
   }
 
@@ -213,7 +211,7 @@ public sealed class MapObjectChecksTests
       map.Spaces[0].WriteFace(face, new LilFace(Wall, 1, 0, 1));
 
       // Act/Assert: The opening and the face are the subjects.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningFaceMismatch, LilIssueSubject.Opening(1), LilIssueSubject.Face(1, face));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapOpeningFaceMismatch, LilIssueSubject.Opening(1), LilIssueSubject.Face(1, face));
     }
 
     [Fact]
@@ -225,7 +223,7 @@ public sealed class MapObjectChecksTests
       map.Spaces[1].WriteFace(face, new LilFace(Wall, 0, 0, 1));
 
       // Act/Assert: The opening and the face in space 2 are the subjects.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningFaceMismatch, LilIssueSubject.Opening(1), LilIssueSubject.Face(2, face));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapOpeningFaceMismatch, LilIssueSubject.Opening(1), LilIssueSubject.Face(2, face));
     }
 
     [Fact]
@@ -238,7 +236,7 @@ public sealed class MapObjectChecksTests
       map.Spaces[0].WriteFace(DoorTop, new LilFace(curtain, 1, 0, 1));
 
       // Act/Assert: One issue naming the first face.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningFaceNotBlocking, LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, DoorRect), LilIssueSubject.Face(1, DoorBottom));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapOpeningFaceNotBlocking, LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, DoorRect), LilIssueSubject.Face(1, DoorBottom));
     }
 
     [Fact]
@@ -250,7 +248,7 @@ public sealed class MapObjectChecksTests
       map.Spaces[0].WriteFace(DoorTop, new LilFace(brick, 1, 0, 1));
 
       // Act/Assert: The opening, its rect and the differing face are the subjects.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapOpeningMixedBoundaryTypes, LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, DoorRect), LilIssueSubject.Face(1, DoorTop));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapOpeningMixedBoundaryTypes, LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, DoorRect), LilIssueSubject.Face(1, DoorTop));
     }
   }
 
@@ -265,7 +263,7 @@ public sealed class MapObjectChecksTests
       map.Features[0].Mount = (EnMount)42;
 
       // Act/Assert: Only the enum issue.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Feature(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Feature(1));
     }
 
     [Fact]
@@ -276,7 +274,7 @@ public sealed class MapObjectChecksTests
       map.Features[0].Kind = (EnFeatureKind)42;
 
       // Act/Assert: Only the enum issue.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Feature(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Feature(1));
     }
 
     [Theory]
@@ -291,7 +289,7 @@ public sealed class MapObjectChecksTests
       map.Features[0].Direction = direction;
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapFeatureDirectionInvalid, LilIssueSubject.Feature(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureDirectionInvalid, LilIssueSubject.Feature(1));
     }
 
     [Fact]
@@ -303,7 +301,7 @@ public sealed class MapObjectChecksTests
       map.Features[0].Direction = EnDir.N;
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
 
     [Theory]
@@ -319,7 +317,7 @@ public sealed class MapObjectChecksTests
       if (kind.NeedsDirection()) map.Features[0].Direction = EnDir.N;
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapFeatureMountInvalid, LilIssueSubject.Feature(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureMountInvalid, LilIssueSubject.Feature(1));
     }
 
     [Fact]
@@ -330,7 +328,7 @@ public sealed class MapObjectChecksTests
       map.Features[0].Mount = EnMount.XPlus;
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
 
     [Fact]
@@ -344,7 +342,7 @@ public sealed class MapObjectChecksTests
       map = Rebound(map);
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
 
     [Fact]
@@ -355,7 +353,7 @@ public sealed class MapObjectChecksTests
       map.Features[0].Mount = EnMount.YMinus;
 
       // Act/Assert: The feature and its bottom cell are the subjects.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapFeatureMountUnsupported, LilIssueSubject.Feature(1), LilIssueSubject.Cell(1, new LilPoint(3, 3, 0)));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureMountUnsupported, LilIssueSubject.Feature(1), LilIssueSubject.Cell(1, new LilPoint(3, 3, 0)));
     }
 
     [Fact]
@@ -368,7 +366,7 @@ public sealed class MapObjectChecksTests
       map = Rebound(map);
 
       // Act/Assert: The top cell lacks support.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapFeatureMountUnsupported, LilIssueSubject.Feature(1), LilIssueSubject.Cell(1, new LilPoint(3, 3, 1)));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureMountUnsupported, LilIssueSubject.Feature(1), LilIssueSubject.Cell(1, new LilPoint(3, 3, 1)));
     }
 
     [Fact]
@@ -380,7 +378,7 @@ public sealed class MapObjectChecksTests
       map.Features[0].Mount = EnMount.Ceiling;
 
       // Act/Assert: The top cell is named.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapFeatureMountUnsupported, LilIssueSubject.Feature(1), LilIssueSubject.Cell(1, new LilPoint(3, 3, 1)));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureMountUnsupported, LilIssueSubject.Feature(1), LilIssueSubject.Cell(1, new LilPoint(3, 3, 1)));
     }
 
     [Fact]
@@ -394,7 +392,7 @@ public sealed class MapObjectChecksTests
       map.Features[0].Mount = EnMount.Ceiling;
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
   }
 
@@ -409,7 +407,7 @@ public sealed class MapObjectChecksTests
       var result = Validate(Passages.Create());
 
       // Assert: No issues.
-      Assert.Empty(result.Issues);
+      IssueAssert.Clean(result);
     }
 
     [Fact]
@@ -420,7 +418,7 @@ public sealed class MapObjectChecksTests
       map.Passages[0].Kind = (EnPassageKind)50;
 
       // Act/Assert: Only the enum issue (no direction or realization follow-up).
-      AssertSingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Passage(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Passage(1));
     }
 
     [Fact]
@@ -432,7 +430,7 @@ public sealed class MapObjectChecksTests
       map.Passages[0].State = EnPassageState.Planned;
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapPassageDirectionInvalid, LilIssueSubject.Passage(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapPassageDirectionInvalid, LilIssueSubject.Passage(1));
     }
 
     [Fact]
@@ -443,7 +441,7 @@ public sealed class MapObjectChecksTests
       map.Passages[0].Secret = true;
 
       // Act/Assert: The passage and the opening are the subjects.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapPassageSecretOpeningVisible, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapPassageSecretOpeningVisible, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1));
     }
 
     [Fact]
@@ -454,7 +452,7 @@ public sealed class MapObjectChecksTests
       map.Openings[0].PassableFrom = EnOpeningPass.FromSideA;
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapPassageOpeningWrongSide, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapPassageOpeningWrongSide, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1));
     }
 
     [Theory]
@@ -472,8 +470,8 @@ public sealed class MapObjectChecksTests
       var result = Validate(map);
 
       // Assert: Reported only for the wrong side.
-      if (reported) AssertSingleIssue(result, EnIssueCode.MapPassageOpeningWrongSide, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1));
-      else Assert.Empty(result.Issues);
+      if (reported) IssueAssert.SingleIssue(result, EnIssueCode.MapPassageOpeningWrongSide, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1));
+      else IssueAssert.Clean(result);
     }
 
     [Theory]
@@ -493,8 +491,8 @@ public sealed class MapObjectChecksTests
       var result = Validate(map);
 
       // Assert: Reported only for the wrong side, as for one-way doors and vents.
-      if (reported) AssertSingleIssue(result, EnIssueCode.MapPassageOpeningWrongSide, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1));
-      else Assert.Empty(result.Issues);
+      if (reported) IssueAssert.SingleIssue(result, EnIssueCode.MapPassageOpeningWrongSide, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1));
+      else IssueAssert.Clean(result);
     }
 
     [Fact]
@@ -505,7 +503,7 @@ public sealed class MapObjectChecksTests
       map.Openings[0].Kind = EnOpeningKind.Window;
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapPassageRealizationMismatch, LilIssueSubject.Passage(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapPassageRealizationMismatch, LilIssueSubject.Passage(1));
     }
 
     [Fact]
@@ -517,7 +515,7 @@ public sealed class MapObjectChecksTests
       map.Passages[0].State = EnPassageState.Planned;
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
 
     [Fact]
@@ -529,7 +527,7 @@ public sealed class MapObjectChecksTests
       map.Passages[0].State = EnPassageState.Planned;
 
       // Act/Assert: The opening and the passage are the subjects.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapPassageLinkMismatch, LilIssueSubject.Opening(1), LilIssueSubject.Passage(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapPassageLinkMismatch, LilIssueSubject.Opening(1), LilIssueSubject.Passage(1));
     }
 
     [Fact]
@@ -543,10 +541,8 @@ public sealed class MapObjectChecksTests
       var result = Validate(map);
 
       // Assert: The wrong PassageId and the double listing are both reported.
-      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPassageLinkMismatch
-        && issue.Subjects.SequenceEqual([LilIssueSubject.Passage(2), LilIssueSubject.Opening(1)]));
-      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPassageLinkMismatch
-        && issue.Subjects.SequenceEqual([LilIssueSubject.Opening(1), LilIssueSubject.Passage(1), LilIssueSubject.Passage(2)]));
+      IssueAssert.Contains(result, EnIssueCode.MapPassageLinkMismatch, LilIssueSubject.Passage(2), LilIssueSubject.Opening(1));
+      IssueAssert.Contains(result, EnIssueCode.MapPassageLinkMismatch, LilIssueSubject.Opening(1), LilIssueSubject.Passage(1), LilIssueSubject.Passage(2));
     }
 
     [Fact]
@@ -560,8 +556,7 @@ public sealed class MapObjectChecksTests
       var result = Validate(map);
 
       // Assert: The double listing is reported.
-      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPassageLinkMismatch
-        && issue.Subjects.SequenceEqual([LilIssueSubject.Portal(1), LilIssueSubject.Passage(1), LilIssueSubject.Passage(2)]));
+      IssueAssert.Contains(result, EnIssueCode.MapPassageLinkMismatch, LilIssueSubject.Portal(1), LilIssueSubject.Passage(1), LilIssueSubject.Passage(2));
     }
 
     [Fact]
@@ -575,8 +570,7 @@ public sealed class MapObjectChecksTests
       var result = Validate(map);
 
       // Assert: The face is named (the stale area bounds are a later check).
-      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPassageOpeningOutsideAreas
-        && issue.Subjects.SequenceEqual([LilIssueSubject.Passage(1), LilIssueSubject.Opening(1), LilIssueSubject.Face(1, new LilFaceRef(new LilPoint(2, 0, 0), EnDimension.X))]));
+      IssueAssert.Contains(result, EnIssueCode.MapPassageOpeningOutsideAreas, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1), LilIssueSubject.Face(1, new LilFaceRef(new LilPoint(2, 0, 0), EnDimension.X)));
     }
 
     [Fact]
@@ -587,7 +581,7 @@ public sealed class MapObjectChecksTests
       (map.Passages[0].AreaA, map.Passages[0].AreaB) = (2, 1);
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
 
     [Fact]
@@ -602,8 +596,7 @@ public sealed class MapObjectChecksTests
       var result = Validate(map);
 
       // Assert: The annex doorway (at the portal's To end) is reported.
-      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPassageOpeningOutsideAreas
-        && issue.Subjects.SequenceEqual([LilIssueSubject.Passage(2), LilIssueSubject.Opening(2), LilIssueSubject.Faces(2, AnnexDoor)]));
+      IssueAssert.Contains(result, EnIssueCode.MapPassageOpeningOutsideAreas, LilIssueSubject.Passage(2), LilIssueSubject.Opening(2), LilIssueSubject.Faces(2, AnnexDoor));
     }
 
     [Fact]
@@ -614,7 +607,7 @@ public sealed class MapObjectChecksTests
       map.Passages[0].Region = new LilFaceRect(EnDimension.X, 2, 1, 0, 1, 1);
 
       // Act/Assert: The passage, the opening and its rect are the subjects.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapPassageOpeningOutsideRegion, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, HallDoor));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapPassageOpeningOutsideRegion, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, HallDoor));
     }
   }
 
@@ -629,7 +622,7 @@ public sealed class MapObjectChecksTests
       map.Portals[0].Turn = (EnQuarterTurn)9;
 
       // Act/Assert: Only the enum issue (no size follow-up).
-      AssertSingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Portal(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Portal(1));
     }
 
     [Fact]
@@ -647,8 +640,7 @@ public sealed class MapObjectChecksTests
       var result = Validate(map);
 
       // Assert: Reported with both rects (the moved From end also lands on the wall without an opening).
-      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPortalEndSizeMismatch
-        && issue.Subjects.SequenceEqual([LilIssueSubject.Portal(1), LilIssueSubject.Faces(1, from), LilIssueSubject.Faces(2, to)]));
+      IssueAssert.Contains(result, EnIssueCode.MapPortalEndSizeMismatch, LilIssueSubject.Portal(1), LilIssueSubject.Faces(1, from), LilIssueSubject.Faces(2, to));
     }
 
     [Fact]
@@ -661,7 +653,7 @@ public sealed class MapObjectChecksTests
       map.Passages[1].Region = rect;
 
       // Act/Assert: The portal and the end's rect are the subjects.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapPortalEndBlocked, LilIssueSubject.Portal(1), LilIssueSubject.Faces(1, rect));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapPortalEndBlocked, LilIssueSubject.Portal(1), LilIssueSubject.Faces(1, rect));
     }
 
     [Fact]
@@ -675,8 +667,7 @@ public sealed class MapObjectChecksTests
       var result = Validate(map);
 
       // Assert: The end is blocked (the bidirectional passage's side rule fires too).
-      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPortalEndBlocked
-        && issue.Subjects.SequenceEqual([LilIssueSubject.Portal(1), LilIssueSubject.Faces(2, AnnexDoor)]));
+      IssueAssert.Contains(result, EnIssueCode.MapPortalEndBlocked, LilIssueSubject.Portal(1), LilIssueSubject.Faces(2, AnnexDoor));
     }
 
     [Fact]
@@ -689,8 +680,7 @@ public sealed class MapObjectChecksTests
       var result = Validate(map);
 
       // Assert: The portal and the cell are the subjects.
-      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPortalEndCellInvalid
-        && issue.Subjects.SequenceEqual([LilIssueSubject.Portal(1), LilIssueSubject.Cell(1, new LilPoint(3, 0, 0))]));
+      IssueAssert.Contains(result, EnIssueCode.MapPortalEndCellInvalid, LilIssueSubject.Portal(1), LilIssueSubject.Cell(1, new LilPoint(3, 0, 0)));
     }
 
     [Fact]
@@ -704,8 +694,7 @@ public sealed class MapObjectChecksTests
       var result = Validate(map);
 
       // Assert: The portal and the cell are the subjects.
-      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPortalEndCellInvalid
-        && issue.Subjects.SequenceEqual([LilIssueSubject.Portal(1), LilIssueSubject.Cell(1, new LilPoint(3, 0, 0))]));
+      IssueAssert.Contains(result, EnIssueCode.MapPortalEndCellInvalid, LilIssueSubject.Portal(1), LilIssueSubject.Cell(1, new LilPoint(3, 0, 0)));
     }
 
     [Fact]
@@ -720,8 +709,7 @@ public sealed class MapObjectChecksTests
 
       // Assert: Both of portal 2's ends are reported against portal 1.
       Assert.Equal(2, result.Issues.Count(issue => issue.Code == EnIssueCode.MapPortalEndFaceShared));
-      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapPortalEndFaceShared
-        && issue.Subjects.SequenceEqual([LilIssueSubject.Portal(1), LilIssueSubject.Portal(2), LilIssueSubject.Face(1, new LilFaceRef(new LilPoint(4, 0, 0), EnDimension.X))]));
+      IssueAssert.Contains(result, EnIssueCode.MapPortalEndFaceShared, LilIssueSubject.Portal(1), LilIssueSubject.Portal(2), LilIssueSubject.Face(1, new LilFaceRef(new LilPoint(4, 0, 0), EnDimension.X)));
     }
 
     [Fact]
@@ -745,7 +733,7 @@ public sealed class MapObjectChecksTests
       map.Portals[0].Direction = EnPassageDirection.OneWay;
 
       // Act/Assert: The portal and the passage are the subjects.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapPortalDirectionMismatch, LilIssueSubject.Portal(1), LilIssueSubject.Passage(2));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapPortalDirectionMismatch, LilIssueSubject.Portal(1), LilIssueSubject.Passage(2));
     }
 
     [Fact]
@@ -759,7 +747,7 @@ public sealed class MapObjectChecksTests
       map.Passages[1].Region = null;
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapPortalDirectionMismatch, LilIssueSubject.Portal(1), LilIssueSubject.Passage(2));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapPortalDirectionMismatch, LilIssueSubject.Portal(1), LilIssueSubject.Passage(2));
     }
 
     [Fact]
@@ -771,7 +759,7 @@ public sealed class MapObjectChecksTests
       map.Passages[1].Direction = EnPassageDirection.OneWay;
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
 
     /// <summary>Writes one owner entry raw and returns the map.</summary>
@@ -791,10 +779,6 @@ public sealed class MapObjectChecksTests
     return area;
   }
 
-  /// <summary>Asserts the result holds an issue of the code with exactly these subjects.</summary>
-  private static void AssertHasIssue(LilResult result, EnIssueCode code, params LilIssueSubject[] subjects) =>
-    Assert.Contains(result.Issues, issue => issue.Code == code && issue.Subjects.SequenceEqual(subjects));
-
   /// <summary>The area tree: links, cycles, depth, roles and states, graph node ids, theme path, bounds.</summary>
   public sealed class AreaTreeTests
   {
@@ -805,7 +789,7 @@ public sealed class MapObjectChecksTests
       var result = Validate(Storey.Create());
 
       // Assert: No issues.
-      Assert.Empty(result.Issues);
+      IssueAssert.Clean(result);
     }
 
     [Fact]
@@ -816,7 +800,7 @@ public sealed class MapObjectChecksTests
       map.Areas[2].State = (EnAreaState)9;
 
       // Act/Assert: Only the enum issue.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Area(3));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Area(3));
     }
 
     [Fact]
@@ -828,7 +812,7 @@ public sealed class MapObjectChecksTests
       map.Areas[0].ChildIds.Add(4);
 
       // Act/Assert: The storey and the stray child are named.
-      AssertHasIssue(Validate(map), EnIssueCode.MapAreaTreeInvalid, LilIssueSubject.Area(1), LilIssueSubject.Area(4));
+      IssueAssert.Contains(Validate(map), EnIssueCode.MapAreaTreeInvalid, LilIssueSubject.Area(1), LilIssueSubject.Area(4));
     }
 
     [Fact]
@@ -839,7 +823,7 @@ public sealed class MapObjectChecksTests
       AddRawArea(map, parentId: 1, depth: 1);
 
       // Act/Assert: The child and the parent are named.
-      AssertHasIssue(Validate(map), EnIssueCode.MapAreaTreeInvalid, LilIssueSubject.Area(4), LilIssueSubject.Area(1));
+      IssueAssert.Contains(Validate(map), EnIssueCode.MapAreaTreeInvalid, LilIssueSubject.Area(4), LilIssueSubject.Area(1));
     }
 
     [Fact]
@@ -854,8 +838,8 @@ public sealed class MapObjectChecksTests
       var result = Validate(map);
 
       // Assert: Both areas on the cycle are reported.
-      AssertHasIssue(result, EnIssueCode.MapAreaTreeInvalid, LilIssueSubject.Area(1));
-      AssertHasIssue(result, EnIssueCode.MapAreaTreeInvalid, LilIssueSubject.Area(3));
+      IssueAssert.Contains(result, EnIssueCode.MapAreaTreeInvalid, LilIssueSubject.Area(1));
+      IssueAssert.Contains(result, EnIssueCode.MapAreaTreeInvalid, LilIssueSubject.Area(3));
     }
 
     [Fact]
@@ -866,7 +850,7 @@ public sealed class MapObjectChecksTests
       map.Areas[1].Depth = 5;
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaDepthMismatch, LilIssueSubject.Area(2));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaDepthMismatch, LilIssueSubject.Area(2));
     }
 
     [Fact]
@@ -877,7 +861,7 @@ public sealed class MapObjectChecksTests
       map.Areas[0].State = EnAreaState.Planned;
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaStateInvalid, LilIssueSubject.Area(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaStateInvalid, LilIssueSubject.Area(1));
     }
 
     [Fact]
@@ -888,7 +872,7 @@ public sealed class MapObjectChecksTests
       map.Areas[2].State = EnAreaState.Expanded;
 
       // Act/Assert: The state is reported (its node list is then not the empty union either).
-      AssertHasIssue(Validate(map), EnIssueCode.MapAreaStateInvalid, LilIssueSubject.Area(3));
+      IssueAssert.Contains(Validate(map), EnIssueCode.MapAreaStateInvalid, LilIssueSubject.Area(3));
     }
 
     [Fact]
@@ -902,8 +886,8 @@ public sealed class MapObjectChecksTests
       var result = Validate(map);
 
       // Assert: The leaf rule and the node rule are reported.
-      AssertHasIssue(result, EnIssueCode.MapAreaStateInvalid, LilIssueSubject.Area(1));
-      AssertHasIssue(result, EnIssueCode.MapAreaGraphNodeIdsInvalid, LilIssueSubject.Area(1));
+      IssueAssert.Contains(result, EnIssueCode.MapAreaStateInvalid, LilIssueSubject.Area(1));
+      IssueAssert.Contains(result, EnIssueCode.MapAreaGraphNodeIdsInvalid, LilIssueSubject.Area(1));
     }
 
     [Fact]
@@ -915,7 +899,7 @@ public sealed class MapObjectChecksTests
       map.Areas[0].GraphNodeIds = [G1, G2, G3];
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaGraphNodeIdsInvalid, LilIssueSubject.Area(3));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaGraphNodeIdsInvalid, LilIssueSubject.Area(3));
     }
 
     [Fact]
@@ -927,7 +911,7 @@ public sealed class MapObjectChecksTests
       map.Areas[0].GraphNodeIds = [G1, G2, G3];
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
 
     [Theory]
@@ -940,7 +924,7 @@ public sealed class MapObjectChecksTests
       map.Areas[0].GraphNodeIds = empty ? [Guid.Empty, G1, G2] : [G2, G1];
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaGraphNodeIdsInvalid, LilIssueSubject.Area(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaGraphNodeIdsInvalid, LilIssueSubject.Area(1));
     }
 
     [Fact]
@@ -951,7 +935,7 @@ public sealed class MapObjectChecksTests
       map.Areas[2].Role = EnAreaRole.Reserved;
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaGraphNodeIdsInvalid, LilIssueSubject.Area(3));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaGraphNodeIdsInvalid, LilIssueSubject.Area(3));
     }
 
     [Fact]
@@ -962,7 +946,7 @@ public sealed class MapObjectChecksTests
       map.Areas[0].GraphNodeIds = [G1];
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaGraphNodeIdsInvalid, LilIssueSubject.Area(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaGraphNodeIdsInvalid, LilIssueSubject.Area(1));
     }
 
     [Fact]
@@ -974,7 +958,7 @@ public sealed class MapObjectChecksTests
       map.Areas[2].Zone = map.Strings.Count - 1;
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaThemePathInvalid, LilIssueSubject.Area(3));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaThemePathInvalid, LilIssueSubject.Area(3));
     }
 
     [Fact]
@@ -985,7 +969,7 @@ public sealed class MapObjectChecksTests
       map.Areas[0].Theme = 0;
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaThemePathInvalid, LilIssueSubject.Area(2));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaThemePathInvalid, LilIssueSubject.Area(2));
     }
 
     [Fact]
@@ -997,7 +981,7 @@ public sealed class MapObjectChecksTests
       map.Areas[1].Bounds = stale;
 
       // Act/Assert: The area, then the stored and expected boxes.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaBoundsNotTight, LilIssueSubject.Area(2), LilIssueSubject.Cells(1, stale), LilIssueSubject.Cells(1, Box(0, 0, 0, 1, 1, 0)));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaBoundsNotTight, LilIssueSubject.Area(2), LilIssueSubject.Cells(1, stale), LilIssueSubject.Cells(1, Box(0, 0, 0, 1, 1, 0)));
     }
 
     [Fact]
@@ -1008,7 +992,7 @@ public sealed class MapObjectChecksTests
       map.Areas[0].Bounds = null;
 
       // Act/Assert: The expected box spans both children.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapAreaBoundsNotTight, LilIssueSubject.Area(1), LilIssueSubject.Cells(1, Box(0, 0, 0, 3, 1, 0)));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaBoundsNotTight, LilIssueSubject.Area(1), LilIssueSubject.Cells(1, Box(0, 0, 0, 3, 1, 0)));
     }
 
     [Fact]
@@ -1022,7 +1006,7 @@ public sealed class MapObjectChecksTests
       var result = Validate(editor.Map);
 
       // Assert: One warning; validation still succeeds.
-      Assert.True(result.Success);
+      IssueAssert.Success(result);
       var issue = Assert.Single(result.Issues);
       Assert.Equal(EnIssueSeverity.Warning, issue.Severity);
       Assert.Equal(EnIssueCode.MapLeafWithoutCells, issue.Code);
@@ -1039,7 +1023,7 @@ public sealed class MapObjectChecksTests
       editor.FillOwners(inside, Box(10, 10, 0, 12, 12, 0), child);
 
       // Act/Assert: No issue; the storey's bounds stay in space 1.
-      Assert.Empty(Validate(editor.Map).Issues);
+      IssueAssert.Clean(Validate(editor.Map));
       Assert.Equal(Box(0, 0, 0, 3, 1, 0), editor.Map.Areas[0].Bounds);
     }
 
@@ -1051,7 +1035,7 @@ public sealed class MapObjectChecksTests
       AddRawArea(map, parentId: 0, depth: 0, removed: true).ChildIds.Add(2);
 
       // Act/Assert: The removed area and the hall are named.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapRemovedAreaInvalid, LilIssueSubject.Area(4), LilIssueSubject.Area(2));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapRemovedAreaInvalid, LilIssueSubject.Area(4), LilIssueSubject.Area(2));
     }
 
     [Fact]
@@ -1062,7 +1046,7 @@ public sealed class MapObjectChecksTests
       AddRawArea(map, parentId: 0, depth: 0, removed: true).Bounds = Box(0, 0, 0, 0, 0, 0);
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapRemovedAreaInvalid, LilIssueSubject.Area(4));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapRemovedAreaInvalid, LilIssueSubject.Area(4));
     }
   }
 
@@ -1077,7 +1061,7 @@ public sealed class MapObjectChecksTests
       map.Spaces[0].WriteOwner(new LilPoint(0, 1, 0), 1);
 
       // Act/Assert: The storey and the cell are named.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapOwnerNotLiveLeaf, LilIssueSubject.Area(1), LilIssueSubject.Cell(1, new LilPoint(0, 1, 0)));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapOwnerNotLiveLeaf, LilIssueSubject.Area(1), LilIssueSubject.Cell(1, new LilPoint(0, 1, 0)));
     }
 
     [Fact]
@@ -1089,7 +1073,7 @@ public sealed class MapObjectChecksTests
       editor.Map.Spaces[0].WriteOwner(new LilPoint(0, 1, 0), other);
 
       // Act/Assert: The owner and the cell are named.
-      AssertHasIssue(Validate(editor.Map), EnIssueCode.MapOwnerNotLiveLeaf, LilIssueSubject.Area(other), LilIssueSubject.Cell(1, new LilPoint(0, 1, 0)));
+      IssueAssert.Contains(Validate(editor.Map), EnIssueCode.MapOwnerNotLiveLeaf, LilIssueSubject.Area(other), LilIssueSubject.Cell(1, new LilPoint(0, 1, 0)));
     }
 
     [Fact]
@@ -1101,7 +1085,7 @@ public sealed class MapObjectChecksTests
       map.Spaces[0].WriteFace(face, new LilFace(1, 0, 0, 0));
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapBoundaryWithoutOwnedCell, LilIssueSubject.Face(1, face));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapBoundaryWithoutOwnedCell, LilIssueSubject.Face(1, face));
     }
 
     [Fact]
@@ -1112,7 +1096,7 @@ public sealed class MapObjectChecksTests
       map.Spaces[0].WriteFace(new LilFaceRef(new LilPoint(0, 0, 0), EnDimension.X), new LilFace(1, 0, 0, 0));
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
   }
 
@@ -1127,7 +1111,7 @@ public sealed class MapObjectChecksTests
       map.Entities[0].Key = 0;
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapEntityKeyMissing, LilIssueSubject.Entity(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityKeyMissing, LilIssueSubject.Entity(1));
     }
 
     [Theory]
@@ -1141,7 +1125,7 @@ public sealed class MapObjectChecksTests
       map.Entities[index].PoiId = poiId switch { "null" => null, "empty" => Guid.Empty, _ => Guid.NewGuid() };
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapEntityPoiMismatch, LilIssueSubject.Entity(index + 1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityPoiMismatch, LilIssueSubject.Entity(index + 1));
     }
 
     [Fact]
@@ -1153,7 +1137,7 @@ public sealed class MapObjectChecksTests
       map.Entities[1].PoiId = map.Entities[0].PoiId;
 
       // Act/Assert: Both entities are named.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapEntityPoiDuplicate, LilIssueSubject.Entity(1), LilIssueSubject.Entity(2));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityPoiDuplicate, LilIssueSubject.Entity(1), LilIssueSubject.Entity(2));
     }
 
     [Fact]
@@ -1164,7 +1148,7 @@ public sealed class MapObjectChecksTests
       map.Entities[0].Position = new Vector3(2.5f, 0.5f, 0.5f);
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapEntityPositionOutsideAnchor, LilIssueSubject.Entity(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityPositionOutsideAnchor, LilIssueSubject.Entity(1));
     }
 
     [Fact]
@@ -1175,7 +1159,7 @@ public sealed class MapObjectChecksTests
       map.Entities[0].Position = new Vector3(1 + MapTolerances.PositionEpsilon / 2, 0.5f, 0.5f);
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
 
     [Fact]
@@ -1187,7 +1171,7 @@ public sealed class MapObjectChecksTests
       map.Entities[0].Position = new Vector3(10.5f, 10.5f, 0.5f);
 
       // Act/Assert: The entity and its anchor are named.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapEntityAnchorInvalid, LilIssueSubject.Entity(1), LilIssueSubject.Cell(1, new LilPoint(10, 10, 0)));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityAnchorInvalid, LilIssueSubject.Entity(1), LilIssueSubject.Cell(1, new LilPoint(10, 10, 0)));
     }
 
     [Fact]
@@ -1198,7 +1182,7 @@ public sealed class MapObjectChecksTests
       map.Spaces[0].WriteCell(new LilPoint(0, 0, 0), LilCell.Solid(0));
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapEntityAnchorInvalid, LilIssueSubject.Entity(1), LilIssueSubject.Cell(1, new LilPoint(0, 0, 0)));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityAnchorInvalid, LilIssueSubject.Entity(1), LilIssueSubject.Cell(1, new LilPoint(0, 0, 0)));
     }
 
     [Fact]
@@ -1209,7 +1193,7 @@ public sealed class MapObjectChecksTests
       map.Spaces[0].WriteOwner(new LilPoint(0, 0, 0), 0);
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapEntityAnchorInvalid, LilIssueSubject.Entity(1), LilIssueSubject.Cell(1, new LilPoint(0, 0, 0)));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityAnchorInvalid, LilIssueSubject.Entity(1), LilIssueSubject.Cell(1, new LilPoint(0, 0, 0)));
     }
 
     [Fact]
@@ -1220,7 +1204,7 @@ public sealed class MapObjectChecksTests
       map.Entities[1].Position = new Vector3(1.9f, 1.5f, 0.5f);
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapEntityMountOffPlane, LilIssueSubject.Entity(2));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityMountOffPlane, LilIssueSubject.Entity(2));
     }
 
     [Fact]
@@ -1232,7 +1216,7 @@ public sealed class MapObjectChecksTests
       map.Entities[1].Position = new Vector3(1.5f, 2f, 0.5f);
 
       // Act/Assert: The entity and its anchor are named.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapEntityMountUnsupported, LilIssueSubject.Entity(2), LilIssueSubject.Cell(1, new LilPoint(1, 1, 0)));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityMountUnsupported, LilIssueSubject.Entity(2), LilIssueSubject.Cell(1, new LilPoint(1, 1, 0)));
     }
 
     [Fact]
@@ -1243,7 +1227,7 @@ public sealed class MapObjectChecksTests
       map.Entities[1].Mount = (EnMount)30;
 
       // Act/Assert: Only the enum issue.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Entity(2));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Entity(2));
     }
   }
 
@@ -1269,7 +1253,7 @@ public sealed class MapObjectChecksTests
       };
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapPieceSourceInvalid, LilIssueSubject.Piece(index));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapPieceSourceInvalid, LilIssueSubject.Piece(index));
     }
 
     [Fact]
@@ -1281,7 +1265,7 @@ public sealed class MapObjectChecksTests
       map.Pieces[0].SpaceId = 2;
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapPieceSourceInvalid, LilIssueSubject.Piece(0));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapPieceSourceInvalid, LilIssueSubject.Piece(0));
     }
 
     [Fact]
@@ -1292,7 +1276,7 @@ public sealed class MapObjectChecksTests
       map.Pieces.Add(new LilPiece { AssetKey = map.Pieces[0].AssetKey, SpaceId = 1 });
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
 
     [Theory]
@@ -1312,7 +1296,7 @@ public sealed class MapObjectChecksTests
       }
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapPieceValueInvalid, LilIssueSubject.Piece(0));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapPieceValueInvalid, LilIssueSubject.Piece(0));
     }
   }
 
@@ -1327,7 +1311,7 @@ public sealed class MapObjectChecksTests
       map.Areas[0].ChildIds = [3, 2];
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapIdListNotAscending, LilIssueSubject.Area(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapIdListNotAscending, LilIssueSubject.Area(1));
     }
 
     [Fact]
@@ -1338,7 +1322,7 @@ public sealed class MapObjectChecksTests
       map.Areas[0].Tags.Add(map.Areas[0].Tags[0]);
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapIdListNotAscending, LilIssueSubject.Area(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapIdListNotAscending, LilIssueSubject.Area(1));
     }
 
     [Fact]
@@ -1349,7 +1333,7 @@ public sealed class MapObjectChecksTests
       map.Passages[1].OpeningIds.Add(2);
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapIdListNotAscending, LilIssueSubject.Passage(2));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapIdListNotAscending, LilIssueSubject.Passage(2));
     }
   }
 }

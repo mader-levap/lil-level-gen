@@ -5,7 +5,7 @@ using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
-using LostInLimbo.LevelGen.Tests.Data.Status;
+using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Api;
 

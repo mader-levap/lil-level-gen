@@ -6,7 +6,7 @@ using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Internal.Generator;
 using LostInLimbo.LevelGen.Internal.Status;
-using LostInLimbo.LevelGen.Tests.Data.Status;
+using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Generator;
 
@@ -435,12 +435,12 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: A run whose placeholder steps take 100 ms each (10 000 ms over 100 steps),
       // so sleeping through the whole placeholder duration would far outlast the join window.
-      const int SleepMilliseconds = 10_000;
+      const int sleepMilliseconds = 10_000;
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun());
       var config = CnfLevelGeneration.Default with
       {
-        Debug = new CnfDebug { PlaceholderSleep = SleepMilliseconds, PlaceholderSteps = 100 },
+        Debug = new CnfDebug { PlaceholderSleep = sleepMilliseconds, PlaceholderSteps = 100 },
       };
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
       using var cancellationTokenSource = new CancellationTokenSource();
@@ -460,8 +460,8 @@ public sealed class LevelGeneratorTests
 
       // Assert: The run stopped at the next step boundary instead of sleeping through the rest.
       Assert.True(joined, $"Generator did not react to cancellation within 5 s (slept {stopwatch.Elapsed}).");
-      Assert.True(stopwatch.Elapsed < TimeSpan.FromMilliseconds(SleepMilliseconds),
-        $"Generator ran for {stopwatch.Elapsed}, expected well below the {SleepMilliseconds} ms placeholder sleep.");
+      Assert.True(stopwatch.Elapsed < TimeSpan.FromMilliseconds(sleepMilliseconds),
+        $"Generator ran for {stopwatch.Elapsed}, expected well below the {sleepMilliseconds} ms placeholder sleep.");
       Assert.Equal(EnGenResult.Cancelled, statusStore.Current.Result);
       Assert.Null(statusStore.Current.Error);
     }
@@ -515,12 +515,12 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: A run whose placeholder steps take 100 ms each (10 000 ms over 100 steps),
       // so sleeping through the whole placeholder duration would far outlast the join window.
-      const int SleepMilliseconds = 10_000;
+      const int sleepMilliseconds = 10_000;
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun());
       var config = CnfLevelGeneration.Default with
       {
-        Debug = new CnfDebug { PlaceholderSleep = SleepMilliseconds, PlaceholderSteps = 100 },
+        Debug = new CnfDebug { PlaceholderSleep = sleepMilliseconds, PlaceholderSteps = 100 },
       };
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
 
@@ -538,8 +538,8 @@ public sealed class LevelGeneratorTests
 
       // Assert: The run stopped at the next step boundary instead of sleeping through the rest.
       Assert.True(joined, $"Generator did not react to pause within 5 s (slept {stopwatch.Elapsed}).");
-      Assert.True(stopwatch.Elapsed < TimeSpan.FromMilliseconds(SleepMilliseconds),
-        $"Generator ran for {stopwatch.Elapsed}, expected well below the {SleepMilliseconds} ms placeholder sleep.");
+      Assert.True(stopwatch.Elapsed < TimeSpan.FromMilliseconds(sleepMilliseconds),
+        $"Generator ran for {stopwatch.Elapsed}, expected well below the {sleepMilliseconds} ms placeholder sleep.");
       Assert.Equal(EnGenResult.Paused, statusStore.Current.Result);
       Assert.Null(statusStore.Current.Error);
       var partialWorld = PublishedWorld(statusStore);
@@ -553,12 +553,12 @@ public sealed class LevelGeneratorTests
     {
       // Arrange: A single-step run taking 400 ms; pausing while that step sleeps means the
       // step completes before the pause can be observed, so completion wins over the pause.
-      const int SleepMilliseconds = 400;
+      const int sleepMilliseconds = 400;
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun());
       var config = CnfLevelGeneration.Default with
       {
-        Debug = new CnfDebug { PlaceholderSleep = SleepMilliseconds, PlaceholderSteps = 1 },
+        Debug = new CnfDebug { PlaceholderSleep = sleepMilliseconds, PlaceholderSteps = 1 },
       };
       var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
 

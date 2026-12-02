@@ -3,7 +3,7 @@ using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Config.Graph.Validator;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Validator;
-using LostInLimbo.LevelGen.Tests.Data.Status;
+using LostInLimbo.LevelGen.Tests.Helpers;
 using static LostInLimbo.LevelGen.Tests.Generator.Graph.GraphTestCreate;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Graph.Validator;
@@ -117,7 +117,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Success without issues.
       Assert.True(result.Success);
-      Assert.Empty(result.Issues);
+      IssueAssert.Clean(result);
     }
 
     [Fact]
@@ -419,7 +419,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Success without issues.
       Assert.True(result.Success);
-      Assert.Empty(result.Issues);
+      IssueAssert.Clean(result);
     }
 
     [Fact]
@@ -493,7 +493,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Success; walking against the one-way sense is not required here.
       Assert.True(result.Success);
-      Assert.Empty(result.Issues);
+      IssueAssert.Clean(result);
     }
 
     [Fact]
@@ -570,7 +570,7 @@ public sealed class GraphValidatorTests
 
       // Assert: The key is collected at the start, so the door opens.
       Assert.True(result.Success);
-      Assert.Empty(result.Issues);
+      IssueAssert.Clean(result);
     }
 
     [Fact]
@@ -597,7 +597,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Flooding the key room unlocks the door in the next iteration.
       Assert.True(result.Success);
-      Assert.Empty(result.Issues);
+      IssueAssert.Clean(result);
     }
 
     [Fact]
@@ -653,7 +653,7 @@ public sealed class GraphValidatorTests
 
       // Assert: All conditions resolve after both branches flood.
       Assert.True(result.Success);
-      Assert.Empty(result.Issues);
+      IssueAssert.Clean(result);
     }
 
     [Fact]
@@ -709,7 +709,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Both endpoints flood and the key is collected, so the shortcut passes too.
       Assert.True(result.Success);
-      Assert.Empty(result.Issues);
+      IssueAssert.Clean(result);
     }
 
     [Fact]
@@ -890,7 +890,7 @@ public sealed class GraphValidatorTests
 
       // Assert: The cap is inclusive, so the graph stays beatable.
       Assert.True(result.Success);
-      Assert.Empty(result.Issues);
+      IssueAssert.Clean(result);
     }
 
     [Fact]
@@ -911,7 +911,7 @@ public sealed class GraphValidatorTests
 
       // Assert: The negative cap disables the check entirely.
       Assert.True(result.Success);
-      Assert.Empty(result.Issues);
+      IssueAssert.Clean(result);
     }
 
     [Fact]
@@ -928,7 +928,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Zero relationships fit a zero cap.
       Assert.True(result.Success);
-      Assert.Empty(result.Issues);
+      IssueAssert.Clean(result);
     }
 
     [Fact]
@@ -1772,7 +1772,7 @@ public sealed class GraphValidatorTests
 
       // Assert: The empty dead end is allowed.
       Assert.True(result.Success, result.Summary());
-      Assert.Empty(result.Issues);
+      IssueAssert.Clean(result);
     }
 
     [Fact]
@@ -1860,7 +1860,7 @@ public sealed class GraphValidatorTests
 
       // Assert: Winning requires every mandatory goal reached; both are.
       Assert.True(result.Success, result.Summary());
-      Assert.Empty(result.Issues);
+      IssueAssert.Clean(result);
     }
 
     [Fact]

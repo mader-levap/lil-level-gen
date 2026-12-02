@@ -9,7 +9,7 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Tests.Generator.Graph;
 using static LostInLimbo.LevelGen.Tests.Generator.Graph.GraphTestCreate;
-using LostInLimbo.LevelGen.Tests.Data.Status;
+using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Api.Graph;
 
@@ -111,6 +111,6 @@ public sealed class LevelGraphValidationTests
     // Assert: The generated graph is beatable.
     Assert.NotEmpty(graph.Nodes);
     Assert.True(result.Success);
-    Assert.Empty(result.Issues);
+    IssueAssert.Clean(result);
   }
 }

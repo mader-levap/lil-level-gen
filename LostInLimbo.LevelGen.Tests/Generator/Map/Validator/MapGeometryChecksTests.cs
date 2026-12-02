@@ -1,12 +1,11 @@
 using System.Numerics;
-using LostInLimbo.LevelGen.Api;
-using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
+using LostInLimbo.LevelGen.Tests.Helpers;
 using static LostInLimbo.LevelGen.Tests.Generator.Map.Validator.MapValidatorFixtures;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.Annexed;
@@ -29,8 +28,7 @@ public sealed class MapGeometryChecksTests
       var result = Validate(Annexed.Create());
 
       // Assert: No issues.
-      Assert.Empty(result.Issues);
-      Assert.True(result.Success);
+      IssueAssert.Clean(result);
     }
 
     [Fact]
@@ -44,7 +42,7 @@ public sealed class MapGeometryChecksTests
       var result = Validate(map);
 
       // Assert: 20 issues and one summary without subjects.
-      AssertOnlyCode(result, EnIssueCode.MapCellNotCanonical, CnfValidMapOpt.DefaultMaxIssuesPerCode + 1);
+      IssueAssert.OnlyCode(result, EnIssueCode.MapCellNotCanonical, CnfValidMapOpt.DefaultMaxIssuesPerCode + 1);
       Assert.Empty(result.Issues[^1].Subjects);
     }
 
@@ -89,7 +87,7 @@ public sealed class MapGeometryChecksTests
       var result = Validate(map);
 
       // Assert: Only the reference issue.
-      AssertSingleIssue(result, EnIssueCode.MapReferenceMissing, LilIssueSubject.Entity(1));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceMissing, LilIssueSubject.Entity(1));
     }
   }
 
@@ -104,7 +102,7 @@ public sealed class MapGeometryChecksTests
       map.Strings[0] = "x";
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapStringZeroNotEmpty, LilIssueSubject.String(0));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapStringZeroNotEmpty, LilIssueSubject.String(0));
     }
 
     [Fact]
@@ -116,7 +114,7 @@ public sealed class MapGeometryChecksTests
       map.Strings.Add("plaster");
 
       // Act/Assert: Reported with both.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapStringDuplicate, LilIssueSubject.String(earlier), LilIssueSubject.String(map.Strings.Count - 1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapStringDuplicate, LilIssueSubject.String(earlier), LilIssueSubject.String(map.Strings.Count - 1));
     }
 
     [Fact]
@@ -131,7 +129,7 @@ public sealed class MapGeometryChecksTests
       var result = Validate(map);
 
       // Assert: Both reported.
-      AssertOnlyCode(result, EnIssueCode.MapTableKeyInvalid, 2);
+      IssueAssert.OnlyCode(result, EnIssueCode.MapTableKeyInvalid, 2);
       Assert.Equal([LilIssueSubject.BoundaryType(0)], result.Issues[0].Subjects);
       Assert.Equal([LilIssueSubject.Finish(1)], result.Issues[1].Subjects);
     }
@@ -144,7 +142,7 @@ public sealed class MapGeometryChecksTests
       map.BoundaryTypes[Slab].Key = map.BoundaryTypes[Wall].Key;
 
       // Act/Assert: Reported with both.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapTableKeyDuplicate, LilIssueSubject.BoundaryType(Wall), LilIssueSubject.BoundaryType(Slab));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapTableKeyDuplicate, LilIssueSubject.BoundaryType(Wall), LilIssueSubject.BoundaryType(Slab));
     }
 
     [Theory]
@@ -161,7 +159,7 @@ public sealed class MapGeometryChecksTests
       var result = Validate(map);
 
       // Assert: Reported first (a None kind also makes later face checks moot here: none run on kinds).
-      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapBoundaryTypeKindInvalid && issue.Subjects.SequenceEqual([LilIssueSubject.BoundaryType(index)]));
+      IssueAssert.Contains(result, EnIssueCode.MapBoundaryTypeKindInvalid, LilIssueSubject.BoundaryType(index));
       Assert.False(result.Success);
     }
 
@@ -175,7 +173,7 @@ public sealed class MapGeometryChecksTests
       map.BoundaryTypes[index].Flags = flags;
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapBoundaryTypeFlagsInvalid, LilIssueSubject.BoundaryType(index));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapBoundaryTypeFlagsInvalid, LilIssueSubject.BoundaryType(index));
     }
 
     [Theory]
@@ -193,7 +191,7 @@ public sealed class MapGeometryChecksTests
       map.BoundaryTypes[index].Thickness = thickness;
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapBoundaryTypeThicknessInvalid, LilIssueSubject.BoundaryType(index));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapBoundaryTypeThicknessInvalid, LilIssueSubject.BoundaryType(index));
     }
   }
 
@@ -214,7 +212,7 @@ public sealed class MapGeometryChecksTests
       var result = Validate(map);
 
       // Assert: Four issues, no follow-up rotation length or limit issue.
-      AssertOnlyCode(result, EnIssueCode.MapFloatNotFinite, 4);
+      IssueAssert.OnlyCode(result, EnIssueCode.MapFloatNotFinite, 4);
       Assert.Equal(
         [LilIssueSubject.Entity(1), LilIssueSubject.Entity(1), LilIssueSubject.Piece(0), LilIssueSubject.Opening(1)],
         result.Issues.Select(issue => issue.Subjects[0]));
@@ -232,7 +230,7 @@ public sealed class MapGeometryChecksTests
       var result = Validate(map);
 
       // Assert: Both reported.
-      AssertOnlyCode(result, EnIssueCode.MapRotationNotUnit, 2);
+      IssueAssert.OnlyCode(result, EnIssueCode.MapRotationNotUnit, 2);
     }
 
     [Fact]
@@ -243,7 +241,7 @@ public sealed class MapGeometryChecksTests
       map.Entities[0].Rotation = new Quaternion(0, 0, 0, 1 + MapTolerances.RotationEpsilon / 2);
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
 
     [Fact]
@@ -258,7 +256,7 @@ public sealed class MapGeometryChecksTests
       var result = Validate(map);
 
       // Assert: Both reported.
-      AssertOnlyCode(result, EnIssueCode.MapPositionOutOfLimits, 2);
+      IssueAssert.OnlyCode(result, EnIssueCode.MapPositionOutOfLimits, 2);
     }
 
     [Fact]
@@ -292,7 +290,7 @@ public sealed class MapGeometryChecksTests
       map.Entities.Add(new LilEntity { Id = 2, Removed = true, SpaceId = 1, Key = 1, Position = new Vector3(float.NaN), Rotation = default });
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
   }
 
@@ -315,7 +313,7 @@ public sealed class MapGeometryChecksTests
       var result = Validate(map);
 
       // Assert: Reported for that cell (feature 1 cells may add feature-box issues in a later check).
-      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapCellNotCanonical && issue.Subjects.SequenceEqual([LilIssueSubject.Cell(1, new LilPoint(2, 2, 0))]));
+      IssueAssert.Contains(result, EnIssueCode.MapCellNotCanonical, LilIssueSubject.Cell(1, new LilPoint(2, 2, 0)));
     }
 
     [Fact]
@@ -326,7 +324,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].WriteCell(new LilPoint(2, 2, 0), new LilCell(EnCellFill.Feature, EnCellShape.Full, 0, 0));
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapCellNotCanonical, LilIssueSubject.Cell(1, new LilPoint(2, 2, 0)));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapCellNotCanonical, LilIssueSubject.Cell(1, new LilPoint(2, 2, 0)));
     }
   }
 
@@ -341,7 +339,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].WriteCell(new LilPoint(2, 2, 0), LilCell.OfFeature(1));
 
       // Act/Assert: The cell and the feature are the subjects.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapFeatureCellOutsideBox, LilIssueSubject.Cell(1, new LilPoint(2, 2, 0)), LilIssueSubject.Feature(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureCellOutsideBox, LilIssueSubject.Cell(1, new LilPoint(2, 2, 0)), LilIssueSubject.Feature(1));
     }
 
     [Fact]
@@ -352,7 +350,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].WriteCell(new LilPoint(3, 3, 1), default);
 
       // Act/Assert: One issue naming the feature, its box and the cell.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapFeatureBoxNotFilled,
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureBoxNotFilled,
         LilIssueSubject.Feature(1), LilIssueSubject.Cells(1, Box(3, 3, 0, 3, 3, 1)), LilIssueSubject.Cell(1, new LilPoint(3, 3, 1)));
     }
 
@@ -365,7 +363,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].WriteFace(face, new LilFace(Slab, 0, 0, 0));
 
       // Act/Assert: The face and the feature are the subjects.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapFeatureInnerFaceNotEmpty, LilIssueSubject.Face(1, face), LilIssueSubject.Feature(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureInnerFaceNotEmpty, LilIssueSubject.Face(1, face), LilIssueSubject.Feature(1));
     }
   }
 
@@ -378,9 +376,6 @@ public sealed class MapGeometryChecksTests
     /// <summary>An X face between two empty cells inside the house.</summary>
     private static readonly LilFaceRef OpenFace = new(new LilPoint(2, 2, 0), EnDimension.X);
 
-    /// <summary>Rebuilds the stored bounds after raw writes (editor construction rewrites them).</summary>
-    private static LilMap Rebound(LilMap map) => new LevelMapEditor(map, 1).Map;
-
     [Fact]
     public void SlabOnXFace_IsReported()
     {
@@ -389,7 +384,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].WriteFace(OpenFace, new LilFace(Slab, 0, 0, 0));
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapFaceBoundaryAxisMismatch, LilIssueSubject.Face(1, OpenFace));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFaceBoundaryAxisMismatch, LilIssueSubject.Face(1, OpenFace));
     }
 
     [Fact]
@@ -401,7 +396,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].WriteFace(face, new LilFace(Wall, 0, 0, 0));
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapFaceBoundaryAxisMismatch, LilIssueSubject.Face(1, face));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFaceBoundaryAxisMismatch, LilIssueSubject.Face(1, face));
     }
 
     [Fact]
@@ -413,7 +408,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].WriteFace(face, new LilFace(0, 1, 0, 0));
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapFaceBetweenSolidsNotEmpty, LilIssueSubject.Face(1, face));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFaceBetweenSolidsNotEmpty, LilIssueSubject.Face(1, face));
     }
 
     [Fact]
@@ -424,7 +419,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].WriteFace(PillarEastFace, new LilFace(Wall, 1, 0, 0));
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapFaceSolidSideFinish, LilIssueSubject.Face(1, PillarEastFace));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFaceSolidSideFinish, LilIssueSubject.Face(1, PillarEastFace));
     }
 
     [Fact]
@@ -435,7 +430,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].WriteFace(PillarEastFace, new LilFace(Wall, 0, 1, 0));
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
 
     [Fact]
@@ -449,8 +444,7 @@ public sealed class MapGeometryChecksTests
       var result = Validate(map);
 
       // Assert: Reported (the stray reference outside the opening's rect is an object-check issue too).
-      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapFaceSolidSideOpening
-        && issue.Subjects.SequenceEqual([LilIssueSubject.Face(1, PillarEastFace), LilIssueSubject.Opening(1)]));
+      IssueAssert.Contains(result, EnIssueCode.MapFaceSolidSideOpening, LilIssueSubject.Face(1, PillarEastFace), LilIssueSubject.Opening(1));
       Assert.Equal([EnIssueCode.MapFaceSolidSideOpening, EnIssueCode.MapOpeningFaceMismatch], result.Issues.Select(issue => issue.Code));
     }
 
@@ -464,7 +458,7 @@ public sealed class MapGeometryChecksTests
       map = Rebound(map);
 
       // Act/Assert: The portal end makes the opening legal.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
 
     [Fact]
@@ -481,7 +475,7 @@ public sealed class MapGeometryChecksTests
       var result = Validate(map);
 
       // Assert: Both doorway faces reported.
-      AssertOnlyCode(result, EnIssueCode.MapFaceSolidSideOpening, 2);
+      IssueAssert.OnlyCode(result, EnIssueCode.MapFaceSolidSideOpening, 2);
     }
 
     [Fact]
@@ -494,7 +488,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].WriteFace(PillarEastFace, new LilFace(3, 0, 0, 0));
 
       // Act/Assert: The face and the boundary type are the subjects.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapFaceSolidSideSeeThrough, LilIssueSubject.Face(1, PillarEastFace), LilIssueSubject.BoundaryType(3));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFaceSolidSideSeeThrough, LilIssueSubject.Face(1, PillarEastFace), LilIssueSubject.BoundaryType(3));
     }
 
     [Fact]
@@ -505,7 +499,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].WriteFace(OpenFace, new LilFace(0, 0, 1, 0));
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapFaceOpenFinishes, LilIssueSubject.Face(1, OpenFace));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFaceOpenFinishes, LilIssueSubject.Face(1, OpenFace));
     }
 
     [Fact]
@@ -518,7 +512,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].WriteFace(OpenFace, new LilFace(3, 1, 1, 0));
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
 
     [Fact]
@@ -534,7 +528,7 @@ public sealed class MapGeometryChecksTests
       map = Rebound(map);
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
   }
 
@@ -553,7 +547,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].Bounds = stale;
 
       // Act/Assert: The space, then the stored and the expected box.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapSpaceBoundsNotTight, LilIssueSubject.Space(1), LilIssueSubject.Cells(1, stale), LilIssueSubject.Cells(1, HouseBounds));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapSpaceBoundsNotTight, LilIssueSubject.Space(1), LilIssueSubject.Cells(1, stale), LilIssueSubject.Cells(1, HouseBounds));
     }
 
     [Fact]
@@ -564,7 +558,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].Bounds = null;
 
       // Act/Assert: The space and the expected box.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapSpaceBoundsNotTight, LilIssueSubject.Space(1), LilIssueSubject.Cells(1, HouseBounds));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapSpaceBoundsNotTight, LilIssueSubject.Space(1), LilIssueSubject.Cells(1, HouseBounds));
     }
 
     [Fact]
@@ -575,7 +569,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].Bounds = Box(0, 0, 0, 9, 9, 9);
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapSpaceBoundsNotTight, LilIssueSubject.Space(1), LilIssueSubject.Cells(1, Box(0, 0, 0, 9, 9, 9)), LilIssueSubject.Cells(1, HouseBounds));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapSpaceBoundsNotTight, LilIssueSubject.Space(1), LilIssueSubject.Cells(1, Box(0, 0, 0, 9, 9, 9)), LilIssueSubject.Cells(1, HouseBounds));
     }
 
     [Fact]
@@ -586,7 +580,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].WriteCell(new LilPoint(10, 1, 0), LilCell.Solid(0));
 
       // Act/Assert: Expected bounds grow to x = 10.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapSpaceBoundsNotTight, LilIssueSubject.Space(1), LilIssueSubject.Cells(1, HouseBounds), LilIssueSubject.Cells(1, Box(0, 0, 0, 10, 3, 1)));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapSpaceBoundsNotTight, LilIssueSubject.Space(1), LilIssueSubject.Cells(1, HouseBounds), LilIssueSubject.Cells(1, Box(0, 0, 0, 10, 3, 1)));
     }
 
     [Fact]
@@ -599,7 +593,7 @@ public sealed class MapGeometryChecksTests
       map.Pieces[0].SpaceId = 3;
 
       // Act/Assert: The entity and the space are the subjects.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapSpaceWithoutBoundsReferenced, LilIssueSubject.Entity(1), LilIssueSubject.Space(3));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapSpaceWithoutBoundsReferenced, LilIssueSubject.Entity(1), LilIssueSubject.Space(3));
     }
 
     [Fact]
@@ -612,7 +606,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces.Add(space);
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapRemovedSpaceNotEmpty, LilIssueSubject.Space(3));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapRemovedSpaceNotEmpty, LilIssueSubject.Space(3));
     }
 
     [Fact]
@@ -623,7 +617,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces.Add(new LilSpace { Id = 3, Removed = true, Bounds = Box(0, 0, 0, 1, 1, 1) });
 
       // Act/Assert: Reported.
-      AssertSingleIssue(Validate(map), EnIssueCode.MapRemovedSpaceNotEmpty, LilIssueSubject.Space(3));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapRemovedSpaceNotEmpty, LilIssueSubject.Space(3));
     }
 
     [Fact]
@@ -636,7 +630,7 @@ public sealed class MapGeometryChecksTests
       map.Spaces.Add(space);
 
       // Act/Assert: No issue.
-      Assert.Empty(Validate(map).Issues);
+      IssueAssert.Clean(Validate(map));
     }
   }
 }

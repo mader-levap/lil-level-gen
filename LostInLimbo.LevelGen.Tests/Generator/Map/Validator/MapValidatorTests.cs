@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using static LostInLimbo.LevelGen.Tests.Generator.Map.Validator.MapValidatorFixtures;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Validator;
 
@@ -19,19 +20,6 @@ public sealed class MapValidatorTests
 
   /// <summary>The valid map every test starts from: every object kind, tombstones included (see <see cref="TestMaps.FullyPopulated"/>).</summary>
   private static LilMap ValidMap() => TestMaps.FullyPopulated.Create();
-
-  /// <summary>Validates with the default options (cap 20).</summary>
-  private static LilResult Validate(LilMap? map) => new MapValidator(map, CnfValidMapOpt.Default).Validate();
-
-  /// <summary>Asserts the result failed with exactly one issue, of the given code and subjects.</summary>
-  private static LilIssue AssertSingleIssue(LilResult result, EnIssueCode code, params LilIssueSubject[] subjects)
-  {
-    Assert.False(result.Success);
-    var issue = Assert.Single(result.Issues);
-    Assert.Equal(code, issue.Code);
-    Assert.Equal(subjects, issue.Subjects);
-    return issue;
-  }
 
   /// <summary>
   /// Asserts there is no stage 1 or 2 issue (codes below the geometry range), for changes that are sound
@@ -52,7 +40,7 @@ public sealed class MapValidatorTests
       var result = Validate(null);
 
       // Assert: One issue without subjects.
-      AssertSingleIssue(result, EnIssueCode.MapNull);
+      IssueAssert.SingleIssue(result, EnIssueCode.MapNull);
     }
 
     [Fact]
@@ -66,7 +54,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The list is named in the message.
-      Assert.Contains("Entities", AssertSingleIssue(result, EnIssueCode.MapListNull).Message);
+      Assert.Contains("Entities", IssueAssert.SingleIssue(result, EnIssueCode.MapListNull).Message);
     }
 
     [Fact]
@@ -80,7 +68,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The area is the subject.
-      AssertSingleIssue(result, EnIssueCode.MapListNull, LilIssueSubject.Area(2));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapListNull, LilIssueSubject.Area(2));
     }
 
     [Fact]
@@ -94,7 +82,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The position is the subject (id = index + 1).
-      AssertSingleIssue(result, EnIssueCode.MapEntryNull, LilIssueSubject.Area(2));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntryNull, LilIssueSubject.Area(2));
     }
 
     [Fact]
@@ -108,7 +96,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The string index is the subject.
-      AssertSingleIssue(result, EnIssueCode.MapEntryNull, LilIssueSubject.String(1));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntryNull, LilIssueSubject.String(1));
     }
 
     [Fact]
@@ -122,7 +110,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The opening is the subject.
-      AssertSingleIssue(result, EnIssueCode.MapEntryNull, LilIssueSubject.Opening(1));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntryNull, LilIssueSubject.Opening(1));
     }
 
     [Fact]
@@ -136,7 +124,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The expected id is the subject.
-      AssertSingleIssue(result, EnIssueCode.MapIdNotDense, LilIssueSubject.Area(2));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapIdNotDense, LilIssueSubject.Area(2));
     }
 
     [Fact]
@@ -150,7 +138,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The table index is the subject.
-      AssertSingleIssue(result, EnIssueCode.MapIdNotDense, LilIssueSubject.Finish(1));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapIdNotDense, LilIssueSubject.Finish(1));
     }
 
     [Fact]
@@ -181,7 +169,7 @@ public sealed class MapValidatorTests
 
       // Assert: The space and the chunk's cells are the subjects.
       var box = new LilBox(ChunkAddressing.OriginOf(key), new LilPoint(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY, ChunkAddressing.ChunkSizeZ));
-      AssertSingleIssue(result, EnIssueCode.MapChunkKeyOutOfLimits, LilIssueSubject.Space(1), LilIssueSubject.Cells(1, box));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapChunkKeyOutOfLimits, LilIssueSubject.Space(1), LilIssueSubject.Cells(1, box));
     }
 
     [Fact]
@@ -213,7 +201,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The entity is the subject; the field is named.
-      Assert.Contains("SpaceId", AssertSingleIssue(result, EnIssueCode.MapReferenceMissing, LilIssueSubject.Entity(1)).Message);
+      Assert.Contains("SpaceId", IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceMissing, LilIssueSubject.Entity(1)).Message);
     }
 
     [Fact]
@@ -227,7 +215,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The entity is the subject.
-      AssertSingleIssue(result, EnIssueCode.MapReferenceMissing, LilIssueSubject.Entity(1));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceMissing, LilIssueSubject.Entity(1));
     }
 
     [Fact]
@@ -241,7 +229,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The child and the removed parent are the subjects.
-      AssertSingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Area(TestMaps.FullyPopulated.Hall), LilIssueSubject.Area(TestMaps.FullyPopulated.RemovedArea));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Area(TestMaps.FullyPopulated.Hall), LilIssueSubject.Area(TestMaps.FullyPopulated.RemovedArea));
     }
 
     [Fact]
@@ -255,7 +243,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: No issue.
-      Assert.Empty(result.Issues);
+      IssueAssert.Clean(result);
     }
 
     [Fact]
@@ -269,7 +257,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: A tombstone's parent is still checked.
-      AssertSingleIssue(result, EnIssueCode.MapReferenceMissing, LilIssueSubject.Area(TestMaps.FullyPopulated.RemovedArea));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceMissing, LilIssueSubject.Area(TestMaps.FullyPopulated.RemovedArea));
     }
 
     [Fact]
@@ -285,7 +273,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: References held by tombstones are not checked.
-      Assert.Empty(result.Issues);
+      IssueAssert.Clean(result);
     }
 
     [Theory]
@@ -303,7 +291,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The passage is the subject and the list is named.
-      Assert.Contains(list, AssertSingleIssue(result, EnIssueCode.MapReferenceMissing, LilIssueSubject.Passage(1)).Message);
+      Assert.Contains(list, IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceMissing, LilIssueSubject.Passage(1)).Message);
     }
 
     [Fact]
@@ -317,7 +305,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The passage and the removed area are the subjects.
-      AssertSingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Passage(1), LilIssueSubject.Area(TestMaps.FullyPopulated.RemovedArea));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Passage(1), LilIssueSubject.Area(TestMaps.FullyPopulated.RemovedArea));
     }
 
     [Fact]
@@ -331,7 +319,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The portal and the space are the subjects.
-      Assert.Contains("To.SpaceId", AssertSingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Portal(1), LilIssueSubject.Space(2)).Message);
+      Assert.Contains("To.SpaceId", IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Portal(1), LilIssueSubject.Space(2)).Message);
     }
 
     [Fact]
@@ -346,7 +334,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The piece (by index) and the opening are the subjects.
-      AssertSingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Piece(2), LilIssueSubject.Opening(removed));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Piece(2), LilIssueSubject.Opening(removed));
     }
 
     [Fact]
@@ -374,7 +362,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The area is the subject.
-      AssertSingleIssue(result, EnIssueCode.MapStringIdOutOfRange, LilIssueSubject.Area(1));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapStringIdOutOfRange, LilIssueSubject.Area(1));
     }
 
     [Fact]
@@ -388,7 +376,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The table entry is the subject.
-      AssertSingleIssue(result, EnIssueCode.MapStringIdOutOfRange, LilIssueSubject.BoundaryType(1));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapStringIdOutOfRange, LilIssueSubject.BoundaryType(1));
     }
 
     [Fact]
@@ -403,7 +391,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The cell is the subject.
-      AssertSingleIssue(result, EnIssueCode.MapTableIndexOutOfRange, LilIssueSubject.Cell(1, cell));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapTableIndexOutOfRange, LilIssueSubject.Cell(1, cell));
     }
 
     [Fact]
@@ -438,7 +426,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The cell is the subject.
-      AssertSingleIssue(result, EnIssueCode.MapGridReferenceMissing, LilIssueSubject.Cell(1, cell));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapGridReferenceMissing, LilIssueSubject.Cell(1, cell));
     }
 
     [Fact]
@@ -454,7 +442,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The face and the opening are the subjects.
-      AssertSingleIssue(result, EnIssueCode.MapGridReferenceRemoved, LilIssueSubject.Face(1, face), LilIssueSubject.Opening(removed));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapGridReferenceRemoved, LilIssueSubject.Face(1, face), LilIssueSubject.Opening(removed));
     }
 
     [Fact]
@@ -469,7 +457,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The cell and the area are the subjects.
-      AssertSingleIssue(result, EnIssueCode.MapGridReferenceRemoved, LilIssueSubject.Cell(1, cell), LilIssueSubject.Area(TestMaps.FullyPopulated.RemovedArea));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapGridReferenceRemoved, LilIssueSubject.Cell(1, cell), LilIssueSubject.Area(TestMaps.FullyPopulated.RemovedArea));
     }
 
     [Fact]
@@ -483,7 +471,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: Grids of removed spaces are checked too.
-      AssertSingleIssue(result, EnIssueCode.MapGridReferenceMissing, LilIssueSubject.Cell(2, new LilPoint(1, 1, 1)));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapGridReferenceMissing, LilIssueSubject.Cell(2, new LilPoint(1, 1, 1)));
     }
   }
 
@@ -497,7 +485,7 @@ public sealed class MapValidatorTests
       LilResult[] results = [Validate(new LilMap()), Validate(ValidMap())];
 
       // Assert: No issue at all.
-      Assert.All(results, result => Assert.Empty(result.Issues));
+      Assert.All(results, result => IssueAssert.Clean(result));
     }
 
     [Fact]
@@ -512,7 +500,7 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: Only the stage 1 issue is reported.
-      AssertSingleIssue(result, EnIssueCode.MapIdNotDense, LilIssueSubject.Feature(1));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapIdNotDense, LilIssueSubject.Feature(1));
     }
 
     [Fact]

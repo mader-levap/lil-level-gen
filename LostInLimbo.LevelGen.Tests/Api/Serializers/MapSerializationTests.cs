@@ -218,7 +218,7 @@ public sealed class MapSerializationTests
 
       // Assert: The map is valid without warnings, loads back equal and saves to identical bytes.
       Assert.True(validation.Success);
-      Assert.Empty(validation.Issues);
+      IssueAssert.Clean(validation);
       DeepAssert.Equal(world.Map, loaded.Map);
       Assert.Equal(data, again);
     }

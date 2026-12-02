@@ -3,6 +3,7 @@ using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Api.Map;
 
@@ -65,7 +66,7 @@ public sealed class LevelMapValidationTests
 
     // Assert: Enabled only gates the generator's run; an empty map has no issues.
     Assert.True(result.Success);
-    Assert.Empty(result.Issues);
+    IssueAssert.Clean(result);
   }
 
   [Fact]
