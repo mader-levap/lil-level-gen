@@ -137,8 +137,8 @@ Namespace `LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder`. It
 
    The margin is at least 1 cell on every side.
 3. **Expand `inside`**, in two steps:
-   - **step A (geometry):** tables, shell, door and windows, then `AdvanceArea` (stage `GeometryBuiltStage` = 1);
-   - **step B (entities):** the layout is read back from the map (`PlaceholderRoom.ReadLayout`: the room is the area's bounds, the door is the area space's one doorway on a room wall, bottom row), then the entities below, the door clearance included, then `FinalizeArea`. Step B is seeded with the stage seed, so it doesn't replay step A's random sequence.
+   - **step A (geometry and reservations):** tables, shell, door and windows, then the door clearance reservation while the door is still known (`PlaceholderFurnishing.Reserve`), then `AdvanceArea` (stage `GeometryBuiltStage` = 1);
+   - **step B (entities):** the other entities below (`PlaceholderFurnishing.Furnish`), which need only the room box (the area's bounds), then `FinalizeArea`. Nothing is read back from the map. Step B is seeded with the stage seed, so it doesn't replay step A's random sequence.
 
    Contents:
    - **Tables:**
@@ -177,8 +177,8 @@ Namespace `LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder`. It
      | `reserve.clearance.door` | Reserve | none | the door's column, rows 0–1, inset 0.15 | Body | – |
 
      Placement order:
-     1. **Spawn** at the room's centre cell (ties: lower X, then lower Y). It goes first, so it sits exactly in the middle in free space and props avoid it.
-     2. **Door clearance:** a `Reserve` entity (MAP-NOTES D11) of type `debug.ent.reserve.clearance.door` keeps the two room cells in front of the door (rows 0 and 1) clear; collision then keeps every `Body` out.
+     1. **Door clearance** (step A): a `Reserve` entity (MAP-NOTES D11) of type `debug.ent.reserve.clearance.door` keeps the two room cells in front of the door (rows 0 and 1) clear; collision then keeps every `Body` out.
+     2. **Spawn** (step B, first) at the room's centre cell (ties: lower X, then lower Y), so it sits exactly in the middle in free space and props avoid it. A room is at least 4 cells wide, so the centre cell never touches a wall and never meets the clearance.
      3. **Light:** one from the three lamp keys. With probability `SecondLightChance` = 0.15, a second light with a different key. The lamp keys are equally likely.
      4. **Props, budgeted by floor area** (cells a footprint covers: chair 1, wardrobe 1, table 2, carpet 4), so bigger props use more of the budget and the minimum grows with the room too. Target area random in [floor cells / `FloorCellsPerMinPropArea` (at least 1), floor cells / `FloorCellsPerMaxPropArea`]: 4×4 → 2–4, 8×8 → 8–16. Keys are picked by `PropWeights`; a floor prop that would exceed the maximum is skipped. Wall items (painting, wall clock) take no floor and are capped at wall columns / `WallColumnsPerWallItem`. The loop stops at the target or after `PicksPerAreaCell` × maximum area picks; each prop gets at most `PlacementTries` tries.
 
@@ -283,14 +283,13 @@ After C1–C5. Stop after each phase.
      - panel rotations map U/V correctly;
      - running it again gives identical pieces;
      - removing an entity drops its piece.
-6. **P6. Multi-step areas (done 2026-12-03):** `EnAreaState.Building`, `LilMapArea.Stage`, `AdvanceArea`, stage seeds, the no-progress check; `inside` built in two steps (geometry, then entities).
+6. **P6. Multi-step areas (done 2026-12-03):** `EnAreaState.Building`, `LilMapArea.Stage`, `AdvanceArea`, stage seeds, the no-progress check; `inside` built in two steps (geometry and reservations, then the other entities).
    - Tests:
      - `AdvanceArea` transitions and refusals; `FinalizeArea`/`ResetArea` from `Building` reset the stage;
      - a building area keeps its turn until finished; later stages get their own seeds; a builder that makes no progress, or reaches `MaxAreaSteps` unfinished, fails the step (finishing on the last allowed step succeeds);
      - completion and progress count `Building` as pending;
-     - after step 3 `inside` is building with geometry but no entities, and the map validates clean; after step 4 it is finalized with entities;
+     - after step 3 `inside` is building with geometry and the door clearance as its only entity, and the map validates clean; after step 4 it is finalized with the other entities;
      - a world paused after step 3, copied or saved and loaded, continues to the same map as an uninterrupted run;
-     - `ReadLayout` gives `Build`'s layout, and refuses zero or two doorways.
 7. **P7. End to end.**
    - Generating with the placeholder forced and validation on gives `Finished` with no errors.
    - The same seed gives an identical world (serializer bytes).
@@ -385,3 +384,4 @@ Materials:
 - 2026-12-03: P4b done. Entities live in `PlaceholderFurnishing`; `PlaceholderRoom.Build` returns the room box and door (`RoomLayout`). Props are budgeted by floor area instead of a count (min floor cells / 8, max floor cells / 4; wall items capped separately at wall columns / 4). Pivot, rotation and position rules made concrete (see Positions); the first light falls back through the other lamp keys. Random draws in order: first lamp key, its tries (floor: quarter turn, then cell; wall: column; ceiling: cell), second-light roll and key, prop area target, then per pick the weighted key and its tries. The map validator reports no issues on the furnished room.
 - 2026-12-03: P5 done. Realization state is the serialized `LilMap.Realized`, cleared by every editor write except table additions and pieces (stale pieces are known). The realization step runs when no area is planned and the map is not realized; the placeholder now takes 4 map steps. Entity pieces also move off every boundary a `Body` touches, not only the mounted one. Pieces in order: faces (spaces by id, chunks in key order, face index), openings by id, entities by id. Non-doorway, non-window openings make the placeholder realizer throw.
 - 2026-12-03: P6 inserted (end to end moved to P7) and done. Multi-step areas: builders stay stateless, progress lives in the map as `EnAreaState.Building` plus a serialized `LilMapArea.Stage` (`AdvanceArea`); the generator keeps handing a building area to its builder, seeds stage n from the area seed and n, and fails a step that leaves a building area at the same stage or unfinished after `MaxAreaSteps` = 1000 steps. Tests run generators to completion through `MapRunHelpers.RunToCompletion`, capped at 100 steps, so a builder bug fails a test instead of hanging it. The placeholder builds `inside` in two steps (geometry, then entities) and reads the layout back from the map instead of storing it; it now takes 5 map steps.
+- 2026-12-03: P6 fix: the door clearance reservation moved into the geometry step, where the door is known, so the entity step needs only the room box; `PlaceholderRoom.ReadLayout` removed.

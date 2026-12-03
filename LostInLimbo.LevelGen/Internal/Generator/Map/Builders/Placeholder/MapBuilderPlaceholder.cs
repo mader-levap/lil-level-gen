@@ -23,9 +23,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// (tag <see cref="RestTag"/>) owning the rest of the box, finalized at once.
 /// </para>
 /// <para>
-/// <c>inside</c> takes two steps. First its shell, door and windows (<see cref="PlaceholderRoom"/>); the area becomes
-/// building at <see cref="GeometryBuiltStage"/>. Then, with the layout read back from the map, its entities, the door
-/// clearance included (<see cref="PlaceholderFurnishing"/>); the area is finalized. Deterministic.
+/// <c>inside</c> takes two steps. First its shell, door and windows (<see cref="PlaceholderRoom"/>) and the door
+/// clearance reservation, while the door is known (<see cref="PlaceholderFurnishing.Reserve"/>); the area becomes
+/// building at <see cref="GeometryBuiltStage"/>. Then the rest of its entities, which need only the room box
+/// (<see cref="PlaceholderFurnishing.Furnish"/>); the area is finalized. Deterministic.
 /// </para>
 /// </remarks>
 internal sealed class MapBuilderPlaceholder : AMapBuilder
@@ -57,7 +58,7 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
   /// <summary>Room height, in cells.</summary>
   public const int InsideHeight = 3;
 
-  /// <summary>Stage of a building <c>inside</c> whose geometry is built and whose entities are not yet placed.</summary>
+  /// <summary>Stage of a building <c>inside</c> whose geometry and reservations are built, but not its other entities.</summary>
   public const int GeometryBuiltStage = 1;
 
   /// <summary>
@@ -130,20 +131,21 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
       new LilPoint(sizeX, sizeY, InsideHeight));
 
   /// <summary>
-  /// One step of the room: a planned room gets its geometry and advances to <see cref="GeometryBuiltStage"/>; a room
-  /// at that stage gets its entities and is finalized.
+  /// One step of the room: a planned room gets its geometry and reservations and advances to
+  /// <see cref="GeometryBuiltStage"/>; a room at that stage gets its other entities and is finalized.
   /// </summary>
   /// <exception cref="InvalidOperationException">The room is at any other state or stage.</exception>
   private static void ExpandInside(MapBuildContext context, LilMapArea area)
   {
     if (area.State == EnAreaState.Planned)
     {
-      PlaceholderRoom.Build(context, area);
+      var layout = PlaceholderRoom.Build(context, area);
+      PlaceholderFurnishing.Reserve(context, area, layout);
       context.Editor.AdvanceArea(area.Id);
     }
     else if (area.State == EnAreaState.Building && area.Stage == GeometryBuiltStage)
     {
-      PlaceholderFurnishing.Furnish(context, area, PlaceholderRoom.ReadLayout(context.Map, area));
+      PlaceholderFurnishing.Furnish(context, area);
       context.Editor.FinalizeArea(area.Id);
     }
     else

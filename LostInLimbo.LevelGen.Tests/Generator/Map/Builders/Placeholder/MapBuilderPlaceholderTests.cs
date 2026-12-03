@@ -326,19 +326,21 @@ public sealed class MapBuilderPlaceholderTests
     private static readonly long[] Seeds = Enumerable.Range(0, 20).Select(seed => (long)seed).ToArray();
 
     [Fact]
-    public void ThirdStep_BuildsGeometryOnly_InsideBuildingAtStageOne()
+    public void ThirdStep_BuildsGeometryAndReservation_InsideBuildingAtStageOne()
     {
       foreach (var seed in Seeds)
       {
         // Arrange/Act: Three steps.
         var map = WorldAfter(3, seed).Map;
 
-        // Assert: inside is building at the geometry stage, with faces and openings but no entities.
+        // Assert: inside is building at the geometry stage, with openings and the door clearance as its only entity.
         var inside = map.Areas[1];
         Assert.True(inside.State == EnAreaState.Building && inside.Stage == MapBuilderPlaceholder.GeometryBuiltStage,
           $"Seed {seed}: inside {inside.State} at stage {inside.Stage}.");
         Assert.True(map.Openings.Count >= 2, $"Seed {seed}: {map.Openings.Count} openings.");
-        Assert.True(map.Entities.Count == 0, $"Seed {seed}: {map.Entities.Count} entities.");
+        Assert.True(map.Entities.Count == 1 && map.Entities[0].Kind == EnEntityKind.Reserve
+          && map.Strings[map.EntityTypes[map.Entities[0].Type].Key] == PlaceholderFurnishing.DoorClearance.FullKey,
+          $"Seed {seed}: entities {string.Join(", ", map.Entities.Select(entity => entity.Kind))}.");
         Assert.False(map.Realized, $"Seed {seed}: realized too early.");
       }
     }

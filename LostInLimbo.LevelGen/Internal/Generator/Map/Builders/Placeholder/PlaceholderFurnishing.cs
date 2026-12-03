@@ -12,11 +12,15 @@ using static LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder.Pl
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 
 /// <summary>
-/// Entities of the placeholder room: the debug entity types, the player spawn, the door clearance (a
-/// <see cref="EnEntityKind.Reserve"/> entity), one or two lights and props. Every placement goes through the editor's
-/// collision rules, so entities never overlap, cross walls or cover openings.
+/// Entities of the placeholder room: the debug entity types, the door clearance (a <see cref="EnEntityKind.Reserve"/>
+/// entity), the player spawn, one or two lights and props. Every placement goes through the editor's collision rules,
+/// so entities never overlap, cross walls or cover openings.
 /// </summary>
 /// <remarks>
+/// <para>
+/// Two calls, one per builder step: <see cref="Reserve"/> right after the geometry, while the door is known, then
+/// <see cref="Furnish"/>, which needs only the room box, so nothing is read back from the map.
+/// </para>
 /// <para>
 /// Local boxes follow the entity convention (Z up, +Y forward). Floor items (and the wardrobe) pivot at the bottom
 /// centre, wall items at the back centre with the box growing towards +Y, the ceiling lamp at the top centre.
@@ -217,6 +221,9 @@ internal static class PlaceholderFurnishing
   /// <returns>The cell.</returns>
   internal static LilPoint ClearanceCell(RoomLayout layout) => CellBeside(layout.Door, layout.Room.Min.Z);
 
+  /// <summary>Centre of a cell's floor.</summary>
+  private static Vector3 CellCentre(LilPoint cell) => new(cell.X + HalfCell, cell.Y + HalfCell, cell.Z);
+
   /// <summary>Cells spanned by an extent when centred in whole cells.</summary>
   private static int CellsSpanned(float extent) => Math.Max(1, (int)MathF.Ceiling(extent - MapTolerances.PositionEpsilon));
 
@@ -231,14 +238,40 @@ internal static class PlaceholderFurnishing
   #endregion
 
   /// <summary>
-  /// Furnish the room: add the debug entity types, then the spawn, the door clearance, the lights and the props.
+  /// Reserve the cell in front of the door: add the door clearance type and its <see cref="EnEntityKind.Reserve"/>
+  /// entity. No random draws.
   /// </summary>
-  /// <param name="context">Step context (editor and random).</param>
+  /// <param name="context">Step context (editor).</param>
   /// <param name="inside">The room area.</param>
   /// <param name="layout">The room box and door, from <see cref="PlaceholderRoom.Build"/>.</param>
-  /// <exception cref="InvalidOperationException">No light fits (cannot happen in a built room).</exception>
-  public static void Furnish(MapBuildContext context, LilMapArea inside, RoomLayout layout) =>
-    new Furnisher(context, inside.SpaceId, layout).Run();
+  public static void Reserve(MapBuildContext context, LilMapArea inside, RoomLayout layout)
+  {
+    var editor = context.Editor;
+    var type = AddType(editor, DoorClearance);
+    var cell = ClearanceCell(layout);
+    editor.AddEntity(new LilEntitySpec
+    {
+      Kind = DoorClearance.Kind, Type = type, SpaceId = inside.SpaceId, Anchor = cell,
+      Position = CellCentre(cell), Mount = EnMount.None, Rotation = Quaternion.Identity,
+    });
+  }
+
+  /// <summary>
+  /// Furnish a room whose door is already reserved (<see cref="Reserve"/>): add the debug entity types, then the
+  /// spawn, the lights and the props.
+  /// </summary>
+  /// <param name="context">Step context (editor and random).</param>
+  /// <param name="inside">The room area; its bounds are the room box.</param>
+  /// <exception cref="InvalidOperationException">The area owns no cells, or no light fits (cannot happen in a built room).</exception>
+  public static void Furnish(MapBuildContext context, LilMapArea inside)
+  {
+    if (inside.Bounds is not { } room) throw new InvalidOperationException($"Area {inside.Id} owns no cells.");
+    new Furnisher(context, inside.SpaceId, room).Run();
+  }
+
+  /// <summary>Add (or find) an item's entity type.</summary>
+  private static ushort AddType(Api.Editor.LevelMapEditor editor, ItemDef item) =>
+    editor.AddEntityType(new LilEntityTypeSpec { Key = item.FullKey, BoxMin = item.BoxMin, BoxMax = item.BoxMax, Occupancy = item.Occupancy });
 
   /// <summary>State of one furnishing run.</summary>
   private sealed class Furnisher
@@ -249,8 +282,8 @@ internal static class PlaceholderFurnishing
     /// <summary>Space of the room.</summary>
     private readonly int _spaceId;
 
-    /// <summary>Room box and door.</summary>
-    private readonly RoomLayout _layout;
+    /// <summary>Room box.</summary>
+    private readonly LilBox _room;
 
     /// <summary>Wall columns of the room, in <see cref="WallColumns"/> order.</summary>
     private readonly IReadOnlyList<WallColumn> _columns;
@@ -259,16 +292,16 @@ internal static class PlaceholderFurnishing
     private readonly Dictionary<ItemDef, ushort> _types = new();
 
     /// <summary>Creates the run.</summary>
-    public Furnisher(MapBuildContext context, int spaceId, RoomLayout layout)
+    public Furnisher(MapBuildContext context, int spaceId, LilBox room)
     {
       _context = context;
       _spaceId = spaceId;
-      _layout = layout;
-      _columns = WallColumns(layout.Room);
+      _room = room;
+      _columns = WallColumns(room);
     }
 
     /// <summary>Room box.</summary>
-    private LilBox Room => _layout.Room;
+    private LilBox Room => _room;
 
     /// <summary>Random generator.</summary>
     private SeededRandom Random => _context.Random;
@@ -276,13 +309,8 @@ internal static class PlaceholderFurnishing
     /// <summary>Run every pass in order.</summary>
     public void Run()
     {
-      foreach (var item in Items)
-        _types.Add(item, _context.Editor.AddEntityType(new LilEntityTypeSpec
-        {
-          Key = item.FullKey, BoxMin = item.BoxMin, BoxMax = item.BoxMax, Occupancy = item.Occupancy,
-        }));
+      foreach (var item in Items) _types.Add(item, AddType(_context.Editor, item));
       AddSpawn();
-      AddClearance();
       AddLights();
       AddProps();
     }
@@ -292,13 +320,6 @@ internal static class PlaceholderFurnishing
     {
       var cell = new LilPoint(Room.Min.X + (Room.Size.X - 1) / 2, Room.Min.Y + (Room.Size.Y - 1) / 2, Room.Min.Z);
       _context.Editor.AddEntity(Spec(Spawn, CellCentre(cell), cell, EnMount.Floor, Quaternion.Identity));
-    }
-
-    /// <summary>The door clearance reservation, standing in the cell in front of the door.</summary>
-    private void AddClearance()
-    {
-      var cell = ClearanceCell(_layout);
-      _context.Editor.AddEntity(Spec(DoorClearance, CellCentre(cell), cell, EnMount.None, Quaternion.Identity));
     }
 
     /// <summary>One light (falling back through the other keys), sometimes a second one with another key.</summary>
@@ -442,9 +463,6 @@ internal static class PlaceholderFurnishing
       (_, false) => EnMount.YMinus,
       _ => EnMount.YPlus,
     };
-
-    /// <summary>Centre of a cell's floor.</summary>
-    private static Vector3 CellCentre(LilPoint cell) => new(cell.X + HalfCell, cell.Y + HalfCell, cell.Z);
 
     /// <summary>A spec for an item in the room's space.</summary>
     private LilEntitySpec Spec(ItemDef item, Vector3 position, LilPoint anchor, EnMount mount, Quaternion rotation) => new()

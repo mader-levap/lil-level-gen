@@ -45,8 +45,9 @@ public sealed class PlaceholderFurnishingTests
   private static LilBox Room(LilMap map) => map.Areas[1].Bounds!.Value; // The inside area always owns its room.
 
   /// <summary>
-  /// A hand-made room of sizeX × sizeY × 3 cells at the origin, built by <see cref="PlaceholderRoom.Build"/>, changed by
-  /// <paramref name="beforeFurnish"/>, then furnished.
+  /// A hand-made room of sizeX × sizeY × 3 cells at the origin, built by <see cref="PlaceholderRoom.Build"/> with its
+  /// door reserved (<see cref="PlaceholderFurnishing.Reserve"/>), changed by <paramref name="beforeFurnish"/>, then
+  /// furnished.
   /// </summary>
   private static (LilMap Map, RoomLayout Layout) FurnishedRoom(int sizeX, int sizeY, long seed,
     Action<LevelMapEditor, RoomLayout>? beforeFurnish = null)
@@ -59,8 +60,9 @@ public sealed class PlaceholderFurnishingTests
     editor.FillOwners(spaceId, new LilBox(new LilPoint(0, 0, 0), new LilPoint(sizeX, sizeY, MapBuilderPlaceholder.InsideHeight)), areaId);
     var inside = map.Areas[areaId - 1];
     var layout = PlaceholderRoom.Build(context, inside);
+    PlaceholderFurnishing.Reserve(context, inside, layout);
     beforeFurnish?.Invoke(editor, layout);
-    PlaceholderFurnishing.Furnish(context, inside, layout);
+    PlaceholderFurnishing.Furnish(context, inside);
     return (map, layout);
   }
 
