@@ -6,7 +6,7 @@ Design background and decisions: `MAP-NOTES.md` (D1..D10). Entity collision is D
 
 ## Status
 
-- Designed 2026-12-02. C1 done 2026-12-03; the rest not started. Do not execute without an explicit command.
+- Designed 2026-12-02. C1 and C2 done 2026-12-03; the rest not started. Do not execute without an explicit command.
 - Stop after every phase.
 
 ## Goals
@@ -51,7 +51,7 @@ Phases, stop after each:
   - `LilEntityTypeSpec`, `LevelMapEditor.AddEntityType`, `TryGetEntityType`; `LilEntitySpec` takes the type;
   - serializer section, `WorldCopy`;
   - validator: the usual table checks (`MapEntryNull`, `MapIdNotDense`, `MapTableTooLarge`, `MapTableKeyInvalid`, `MapTableKeyDuplicate`, `MapStringIdOutOfRange`; `MapTableIndexOutOfRange` for an entity type past the table), plus `MapEntityTypeBoxInvalid` and `MapEntityTypeOccupancyInvalid`; `MapEntityKeyMissing` renamed `MapEntityTypeMissing` (type 0).
-- **C2. Footprint:** `EntityFootprint.Cells` and `EntityFootprint.Slots` (the claimed slot set, keyed `(SpaceId, cell, EnMount)`), `MapTolerances.WallContactDistance`.
+- **C2. Footprint (done 2026-12-03):** `EntityFootprint.WorldBox`, `Cells` (a `LilBox`) and `Slots` (the claimed slot set as `LilSlotRef`), `MapTolerances.WallContactDistance`.
 - **C3. Editor:**
   - occupancy index (slot → entity id), conflict checks in `AddEntity`;
   - `FindEntityConflicts`;
@@ -336,3 +336,4 @@ Materials:
 
 - 2026-12-02: designed. Collision (D10) folded in as Part A; realization included; `outside.rest`, the Spawn start marker and the piece keys for openings decided. No door leaf: the door is a static frame. Constants fixed (window and second-light chances, props per floor cell, tries, prop weights). D10 slots made relative to the mount (`Surface` + `Body`); slot key, occupancy index and "claims depend only on entity and type" written down.
 - 2026-12-03: C1 done. `MapEntityTypeInvalid` split into `MapEntityTypeBoxInvalid` and `MapEntityTypeOccupancyInvalid`, with the reused table codes; the `MapEntityKeyMissing` → `MapEntityTypeMissing` rename moved from C4 into C1. Box rule made precise: `Body` needs volume, other boxes may be flat or a point.
+- 2026-12-03: C2 done. Footprint is a `LilBox`; a collapsed (flat) axis on a grid plane takes the anchor's cell; contact claims only the footprint's outer faces; slot key is `LilSlotRef`; `WorldBox` added.

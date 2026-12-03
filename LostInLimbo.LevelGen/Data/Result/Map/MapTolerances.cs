@@ -16,4 +16,10 @@ public static class MapTolerances
   /// ~10× the float spacing at <see cref="Utils.Geometry.CoordinateLimits.MaxCoordinate"/>, far below anything visible.
   /// </summary>
   public const float PositionEpsilon = 0.01f;
+
+  /// <summary>
+  /// Contact distance, in metres, of entity collision: an entity with a body claims the surface of a face
+  /// of its footprint when its world box comes this close to the face's plane (floors and ceilings included).
+  /// </summary>
+  public const float WallContactDistance = 0.1f;
 }

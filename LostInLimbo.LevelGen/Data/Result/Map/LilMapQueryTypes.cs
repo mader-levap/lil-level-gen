@@ -9,6 +9,15 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 /// <param name="Side">Side of the face.</param>
 public readonly record struct LilFaceSideRef(int SpaceId, LilFaceRef Face, EnFaceSide Side);
 
+/// <summary>
+/// One collision slot of one cell in one space: the cell's volume, or the surface of one of its six faces
+/// on the cell's side. Entities claim sets of slots; two live entities may not hold the same slot.
+/// </summary>
+/// <param name="SpaceId">Id of the space.</param>
+/// <param name="Cell">The cell.</param>
+/// <param name="Slot"><see cref="EnMount.None"/> = the cell's volume; a face value = that face's surface, on the cell's side.</param>
+public readonly record struct LilSlotRef(int SpaceId, LilPoint Cell, EnMount Slot);
+
 /// <summary>One end of one portal; value of the portal index.</summary>
 /// <param name="PortalId">Id of the portal.</param>
 /// <param name="End">Which end.</param>
