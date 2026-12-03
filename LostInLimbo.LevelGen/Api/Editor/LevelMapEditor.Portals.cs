@@ -65,6 +65,7 @@ public sealed partial class LevelMapEditor
     IndexPortalEnd(spec.From, new LilPortalEndRef(portal.Id, EnPortalEnd.From));
     IndexPortalEnd(spec.To, new LilPortalEndRef(portal.Id, EnPortalEnd.To));
     passage?.PortalIds.Add(portal.Id);
+    Stale();
     return portal.Id;
   }
 
@@ -126,6 +127,7 @@ public sealed partial class LevelMapEditor
     UnindexPortalEnd(portal.To, id);
     UnlinkFromListingPassage(passage => passage.PortalIds, id);
     portal.Removed = true;
+    Stale();
   }
 
   /// <summary>Remove the face sides of an end from the portal index, where they map to this portal.</summary>
@@ -158,6 +160,7 @@ public sealed partial class LevelMapEditor
     if (problem is not null)
       throw new InvalidOperationException($"Passage {id} ({passage.Kind}) is not realized: {problem}");
     passage.State = EnPassageState.Realized;
+    Stale();
   }
 
   #endregion

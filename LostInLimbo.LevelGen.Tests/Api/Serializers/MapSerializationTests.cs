@@ -91,7 +91,7 @@ public sealed class MapSerializationTests
   /// given chunks verbatim (no sorting, no default skipping).
   /// </summary>
   private static byte[] HandMadeMap(IReadOnlyList<RawChunk> geometry, IReadOnlyList<RawChunk> owners, int stringCount = 0, int boundaryCount = 0, byte boundaryFlags = 0,
-    int entityTypeCount = 0, byte occupancy = 0)
+    int entityTypeCount = 0, byte occupancy = 0, byte realized = 0)
   {
     using var stream = new MemoryStream();
     using var writer = new BinaryWriter(stream);
@@ -119,6 +119,7 @@ public sealed class MapSerializationTests
     writer.Write((byte)0);    // removed
     writer.Write((byte)0);    // no bounds
     for (var list = 0; list < 7; list++) writer.Write(0); // areas ... entities, pieces
+    writer.Write(realized);   // realized flag
     WriteChunks(writer, geometry);
     WriteChunks(writer, owners);
     writer.Flush();
@@ -182,6 +183,19 @@ public sealed class MapSerializationTests
 
       // Assert: Every field, tombstones and grids included, survives.
       DeepAssert.Equal(map, loaded);
+    }
+
+    [Fact]
+    public void Realized_RoundTripsBothStates()
+    {
+      // Arrange: The fixture (realized) and a copy marked unrealized.
+      var realized = TestMaps.FullyPopulated.Create();
+      var stale = TestMaps.FullyPopulated.Create();
+      stale.Realized = false;
+
+      // Act/Assert: Both states survive.
+      Assert.True(Load(Save(realized)).Map.Realized, "Realized should load as true.");
+      Assert.False(Load(Save(stale)).Map.Realized, "Not realized should load as false.");
     }
 
     [Fact]
@@ -443,6 +457,13 @@ public sealed class MapSerializationTests
       // Act/Assert: An entity type count over the maximum, and an undefined occupancy bit.
       Assert.Contains("at most", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], entityTypeCount: LilMap.MaxTableCount + 1)))).Message);
       Assert.Contains("entity occupancy", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], entityTypeCount: 1, occupancy: 0x80)))).Message);
+    }
+
+    [Fact]
+    public void Read_RealizedFlagNotZeroOrOne_IsRejected()
+    {
+      // Act/Assert: A realized byte of 2 is refused, naming the flag.
+      Assert.Contains("realized flag", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], realized: 2)))).Message);
     }
 
     [Fact]

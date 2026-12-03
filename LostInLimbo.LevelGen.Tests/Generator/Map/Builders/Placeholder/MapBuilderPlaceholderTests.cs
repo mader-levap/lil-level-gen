@@ -263,7 +263,7 @@ public sealed class MapBuilderPlaceholderTests
   public sealed class CompletionTests
   {
     [Fact]
-    public void ExecuteStep_ThreeTimes_FinalizesInsideAndCompletes()
+    public void ExecuteStep_FourTimes_FinalizesInsideRealizesAndCompletes()
     {
       // Arrange: Fresh world and generator.
       var world = new LilWorld();
@@ -271,8 +271,8 @@ public sealed class MapBuilderPlaceholderTests
       var progress = new List<float> { generator.EstimateProgress() };
       var complete = new List<bool>();
 
-      // Act: Root step, outside expansion, inside expansion; note progress and completion after each.
-      for (var step = 0; step < 3; step++)
+      // Act: Root step, outside expansion, inside expansion, realization; note progress and completion after each.
+      for (var step = 0; step < 4; step++)
       {
         var result = generator.ExecuteStep();
         Assert.True(result.Outcome == EnGenerationOutcome.Success, $"Step {step + 1}: {result.Outcome}.");
@@ -280,10 +280,12 @@ public sealed class MapBuilderPlaceholderTests
         complete.Add(generator.IsComplete());
       }
 
-      // Assert: Complete only after the third step, with inside finalized; progress never drops and ends at 1.
-      Assert.True(complete.SequenceEqual([false, false, true]), $"Completion: {string.Join(", ", complete)}.");
+      // Assert: Complete only after the fourth step, with inside finalized and the map realized; progress never drops
+      // and ends at 1.
+      Assert.True(complete.SequenceEqual([false, false, false, true]), $"Completion: {string.Join(", ", complete)}.");
       Assert.True(world.Map.Areas[1].State == EnAreaState.Finalized, $"Inside state: {world.Map.Areas[1].State}.");
-      Assert.True(world.Stats.Steps == 3, $"Steps: {world.Stats.Steps}.");
+      Assert.True(world.Map.Realized && world.Map.Pieces.Count > 0, $"Realized: {world.Map.Realized}, {world.Map.Pieces.Count} pieces.");
+      Assert.True(world.Stats.Steps == 4, $"Steps: {world.Stats.Steps}.");
       Assert.True(progress[^1] == 1f, $"Final progress: {progress[^1]}.");
       Assert.True(progress.Zip(progress.Skip(1), (before, after) => after >= before).All(rises => rises),
         $"Progress decreased: {string.Join(", ", progress)}.");

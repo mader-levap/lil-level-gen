@@ -219,7 +219,7 @@ Space that must stay empty (a door clearance, a path between doors, free space b
 6. **06: theme catalog and realization.** `Thm*` data and the pass turning geometry into asset keys.
    - Final-step check: every playable leaf resolves to a non-zero theme, and every resolved (theme, subtheme, zone) exists in the catalog.
    - The catalog provides default finishes per boundary type and for solid masses (used where a visible finish is 0).
-   - Pieces go stale after geometry edits; realization regenerates them (dirty tracking or a full re-run).
+   - Pieces go stale after edits: every editor write except table additions and pieces clears `LilMap.Realized`, and realization re-runs in full (finer dirty tracking may come later).
    - Open: a face between two owned areas with different themes needs a rule for whose structure (boundary type) wins and where transition pieces go; shared with the morphers (08+).
 7. **07: features.** Stairs, elevators, multiple storeys.
 8. **08+: morphers and degeneration.** Natural → subtle unnatural → surreal; theme mixing and transition pieces; portals between spaces. Example of a mild effect: doors and windows to nowhere, built as a 1-cell niche behind the opening with a bare solid surface or wall at its back (openings never sit directly against a solid).

@@ -58,6 +58,7 @@ public sealed partial class LevelMapEditor
       State = EnPassageState.Planned,
     };
     Map.Passages.Add(passage);
+    Stale();
     return passage.Id;
   }
 
@@ -85,6 +86,7 @@ public sealed partial class LevelMapEditor
       if (!opening.Removed && opening.PassageId == id) opening.PassageId = 0;
     }
     passage.Removed = true;
+    Stale();
   }
 
   #endregion
@@ -143,6 +145,7 @@ public sealed partial class LevelMapEditor
     Map.Entities.Add(entity);
     if (entity.PoiId is { } poiId) _poiIds.Add(poiId, entity.Id);
     HoldSlots(entity);
+    Stale();
     return entity.Id;
   }
 
@@ -298,6 +301,7 @@ public sealed partial class LevelMapEditor
     ReleaseSlots(entity);
     DeletePieces(EnPieceSource.Entity, id);
     entity.Removed = true;
+    Stale();
   }
 
   #endregion

@@ -6,7 +6,7 @@ Design background and decisions: `MAP-NOTES.md` (D1..D10). Entity collision is D
 
 ## Status
 
-- Designed 2026-12-02. Part A (C1–C5) and P0–P4b done 2026-12-03; the rest not started. Do not execute without an explicit command.
+- Designed 2026-12-02. Part A (C1–C5) and P0–P5 done 2026-12-03; the rest not started. Do not execute without an explicit command.
 - Stop after every phase.
 
 ## Goals
@@ -200,7 +200,8 @@ Final effect: a single room hovering in void. The lamp lights whatever the windo
 ## Part C: very simple realization (library)
 
 - **`RealizerPlaceholder`** (`Internal/Generator/Map/Realization/`): deletes all pieces and regenerates them in the map's enumeration order, so the result is deterministic.
-- **New editor API:** `LevelMapEditor.AddPiece(LilPieceSpec)` (validates as the validator's piece checks do) and `ClearPieces()`.
+- **New editor API:** `LevelMapEditor.AddPiece(LilPieceSpec)` (validates as the validator's piece checks do), `ClearPieces()` and `MarkRealized()`.
+- **Realized flag:** `LilMap.Realized` (serialized) says the pieces match the map. The realizer sets it when it finishes; `ClearPieces` and every editor write except table additions and pieces clear it. A map step realizes when no area is planned and the map is not realized; default completion requires it.
 - **Pieces** (variant 0; scale 1 unless stated):
 
   | Source | Pieces | Key | Notes |
@@ -222,7 +223,7 @@ Final effect: a single room hovering in void. The lamp lights whatever the windo
   | X | +90° about Z |
   | Z | −90° about X |
 
-- **Entity transform:** the entity's rotation; its position offset by half the thickness of the boundary it stands on or hangs on, towards the anchor cell.
+- **Entity transform:** the entity's rotation; its position moved away from the boundary it is mounted on and, for a `Body` type, from every boundary its box touches (within the position epsilon), by half the thickest boundary on that side of its footprint. So a wardrobe flush with a wall does not sink into the wall panel.
 - **Finishes:** pieces carry no finish. The editor reads each side's finish through the piece's source face.
 
 ## Library phases
@@ -264,7 +265,7 @@ After C1–C5. Stop after each phase.
      - `FindEntityConflicts` finds no conflicts among the placed entities;
      - the door clearance is reserved and holds no other `Body`;
      - the prop area is within bounds for a 4×4 and an 8×8 room.
-5. **P5. Realization:** `AddPiece`, `ClearPieces`, `RealizerPlaceholder`; completion requires realization.
+5. **P5. Realization (done 2026-12-03):** `AddPiece`, `ClearPieces`, `MarkRealized`, `LilMap.Realized`, `RealizerPlaceholder`; completion requires realization.
    - Tests:
      - piece count = visible faces − faces under openings + openings + entities (reservations excluded);
      - panel rotations map U/V correctly;
@@ -362,3 +363,4 @@ Materials:
 - 2026-12-03: Outside origin moved from (-3, -6, -1) to (-4, -6, -1) so the room crosses a chunk plane on every axis for every size (a 4-wide room used to sit at x 0..3, inside one chunk column). Room box computed by `MapBuilderPlaceholder.InsideBox`; tests check all 25 sizes.
 - 2026-12-03: P4 split into P4a and P4b. P4a done: reservation entities (`EnEntityKind.Reserve`, MAP-NOTES D11) instead of a builder-local door clearance or a `_` key prefix; the door clearance becomes a reservation in P4b, and realization skips reservations.
 - 2026-12-03: P4b done. Entities live in `PlaceholderFurnishing`; `PlaceholderRoom.Build` returns the room box and door (`RoomLayout`). Props are budgeted by floor area instead of a count (min floor cells / 8, max floor cells / 4; wall items capped separately at wall columns / 4). Pivot, rotation and position rules made concrete (see Positions); the first light falls back through the other lamp keys. Random draws in order: first lamp key, its tries (floor: quarter turn, then cell; wall: column; ceiling: cell), second-light roll and key, prop area target, then per pick the weighted key and its tries. The map validator reports no issues on the furnished room.
+- 2026-12-03: P5 done. Realization state is the serialized `LilMap.Realized`, cleared by every editor write except table additions and pieces (stale pieces are known). The realization step runs when no area is planned and the map is not realized; the placeholder now takes 4 map steps. Entity pieces also move off every boundary a `Body` touches, not only the mounted one. Pieces in order: faces (spaces by id, chunks in key order, face index), openings by id, entities by id. Non-doorway, non-window openings make the placeholder realizer throw.

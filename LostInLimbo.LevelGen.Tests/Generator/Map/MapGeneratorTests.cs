@@ -234,9 +234,14 @@ public sealed class MapGeneratorTests
       Assert.False(generator.IsComplete(), "Map with a planned area reported complete.");
       Assert.True(Math.Abs(generator.EstimateProgress() - 1f / 3f) < 1e-6f, $"Progress: {generator.EstimateProgress()}.");
 
-      // Act/Assert: Child finalized: complete, full progress.
+      // Act/Assert: Child finalized: not complete until realized, 2 / (2 + 0 + 1).
       editor.FinalizeArea(2);
-      Assert.True(generator.IsComplete(), "Map without planned areas reported incomplete.");
+      Assert.False(generator.IsComplete(), "Unrealized map reported complete.");
+      Assert.True(Math.Abs(generator.EstimateProgress() - 2f / 3f) < 1e-6f, $"Progress: {generator.EstimateProgress()}.");
+
+      // Act/Assert: Realized: complete, full progress.
+      editor.MarkRealized();
+      Assert.True(generator.IsComplete(), "Realized map without planned areas reported incomplete.");
       Assert.True(generator.EstimateProgress() == 1f, $"Complete map progress: {generator.EstimateProgress()}.");
     }
 
@@ -263,9 +268,29 @@ public sealed class MapGeneratorTests
         while (!generator.IsComplete()) generator.ExecuteStep();
       }
 
-      // Assert: Identical maps and step counts.
+      // Assert: Identical maps and step counts (two expansions, then realization).
       DeepAssert.Equal(first.Map, second.Map);
-      Assert.True(first.Stats.Steps == 2 && second.Stats.Steps == 2, $"Steps: {first.Stats.Steps}, {second.Stats.Steps}.");
+      Assert.True(first.Stats.Steps == 3 && second.Stats.Steps == 3, $"Steps: {first.Stats.Steps}, {second.Stats.Steps}.");
+    }
+
+    [Fact]
+    public void ExecuteStep_AfterLastExpansion_RealizesThenCompletes()
+    {
+      // Arrange: A world with one planned root, expanded by the first step.
+      var world = new LilWorld();
+      var editor = new LevelMapEditor(world.Map, WorldSeed);
+      editor.AddSpace();
+      editor.AddArea(Area());
+      var generator = ProbeGenerator(world, new ProbeBuilder());
+      generator.ExecuteStep();
+      Assert.False(world.Map.Realized || generator.IsComplete(), "Realized or complete before the realization step.");
+
+      // Act: The next step.
+      var result = generator.ExecuteStep();
+
+      // Assert: It realized the map, which is now complete.
+      Assert.True(result.Outcome == EnGenerationOutcome.Success, $"Outcome: {result.Outcome}.");
+      Assert.True(world.Map.Realized && generator.IsComplete(), "The step after the last expansion should realize the map.");
     }
   }
 

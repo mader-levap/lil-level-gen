@@ -86,6 +86,7 @@ internal static class MapBinaryReader
     };
 
     map.Pieces = ReadList(reader, "piece", MinPieceSize, ReadPiece);
+    map.Realized = ReadFlag(reader, "realized");
 
     var buffer = new byte[GeometryBodySize];
     foreach (var space in map.Spaces) ReadGrids(reader, space, buffer);

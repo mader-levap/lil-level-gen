@@ -28,6 +28,7 @@ public sealed partial class LevelMapEditor
     var current = space.GetCell(cell);
     CheckNotFeature(current, cell);
     WriteCellTracked(space, cell, current, value);
+    Stale();
   }
 
   /// <summary>Write every cell of a box, keeping the space's bounds tight.</summary>
@@ -46,6 +47,7 @@ public sealed partial class LevelMapEditor
 
     // Everything is checked; from here on the call only writes.
     foreach (var cell in box.Cells()) WriteCellTracked(space, cell, space.GetCell(cell), value);
+    Stale();
   }
 
   /// <summary>Write a checked cell and update the space's in-use counts.</summary>
@@ -92,6 +94,7 @@ public sealed partial class LevelMapEditor
     CheckFaceValue(value, nameof(value));
     CheckSameOpening(space.GetFace(face), value, face);
     space.WriteFace(face, value);
+    Stale();
   }
 
   /// <summary>Write every face of a rect; see <see cref="SetFace"/>.</summary>
@@ -107,6 +110,7 @@ public sealed partial class LevelMapEditor
     CheckFaceValue(value, nameof(value));
     foreach (var face in rect.Faces()) CheckSameOpening(space.GetFace(face), value, face);
     space.FillFaces(rect, value);
+    Stale();
   }
 
   /// <summary>Reject a face value with a table index out of range.</summary>

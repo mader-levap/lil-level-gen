@@ -65,4 +65,10 @@ public sealed record LilMap
 
   /// <summary>Realization pieces (output layer); no ids.</summary>
   public List<LilPiece> Pieces { get; set; } = new();
+
+  /// <summary>
+  /// Whether <see cref="Pieces"/> match the map: set when realization finishes, cleared by every editor write that
+  /// changes what realization reads (geometry, ownership, areas and map objects), so stale pieces are known.
+  /// </summary>
+  public bool Realized { get; set; }
 }

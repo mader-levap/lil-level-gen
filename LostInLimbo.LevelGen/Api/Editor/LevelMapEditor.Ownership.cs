@@ -26,6 +26,7 @@ public sealed partial class LevelMapEditor
     CheckCellInLimits(cell, nameof(cell));
     CheckOwner(spaceId, areaId);
     WriteOwnerTracked(space, cell, areaId);
+    Stale();
   }
 
   /// <summary>Set the owner of every cell of a box; see <see cref="SetOwner"/>.</summary>
@@ -40,6 +41,7 @@ public sealed partial class LevelMapEditor
     CheckBox(box, nameof(box));
     CheckOwner(spaceId, areaId);
     foreach (var cell in box.Cells()) WriteOwnerTracked(space, cell, areaId);
+    Stale();
   }
 
   /// <summary>Write a checked owner and update the area and space counts.</summary>

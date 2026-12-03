@@ -39,6 +39,10 @@ namespace LostInLimbo.LevelGen.Api.Editor;
 /// <c>Removed</c>. The object stays in its list as a tombstone, so ids are never reused; pieces sourced
 /// from it are deleted.
 /// </para>
+/// <para>
+/// Realization: every write except table additions, <see cref="AddPiece"/> and <see cref="MarkRealized"/> clears
+/// <see cref="LilMap.Realized"/> once it succeeds, so pieces left stale by an edit are known.
+/// </para>
 /// </remarks>
 public sealed partial class LevelMapEditor
 {
@@ -381,6 +385,9 @@ public sealed partial class LevelMapEditor
     if (!listOf(passage).Remove(id)) return;
     if (passage.State == EnPassageState.Realized) passage.State = EnPassageState.Planned;
   }
+
+  /// <summary>Mark the pieces stale after a write that changes what realization reads (see <see cref="LilMap.Realized"/>).</summary>
+  private void Stale() => Map.Realized = false;
 
   /// <summary>Delete the pieces sourced from one opening, feature or entity, keeping the others in order.</summary>
   private void DeletePieces(EnPieceSource kind, int id) =>

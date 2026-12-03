@@ -15,6 +15,7 @@ public sealed partial class LevelMapEditor
   {
     var id = Map.Spaces.Count + 1;
     Map.Spaces.Add(new LilSpace { Id = id });
+    Stale();
     return id;
   }
 
@@ -54,6 +55,7 @@ public sealed partial class LevelMapEditor
     Map.Pieces.RemoveAll(piece => piece.SpaceId == id);
     space.Removed = true;
     space.Bounds = null;
+    Stale();
   }
 
   /// <summary>Throw when a live object matches (lies in the space being removed).</summary>

@@ -80,6 +80,7 @@ internal static partial class TestMaps
       AddObjects(editor);
       AddTombstones(editor);
       AddPieces(editor);
+      editor.MarkRealized();
       return editor;
     }
 
@@ -173,17 +174,17 @@ internal static partial class TestMaps
       editor.RemoveEntity(editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = EntityType(editor, "prop.bed"), SpaceId = MainSpace, Anchor = new LilPoint(-2, -1, 0), Position = new Vector3(-1.5f, -0.5f, 0.5f) }));
     }
 
-    /// <summary>Pieces from cells, faces and the doorway; one with every placement field set.</summary>
+    /// <summary>Pieces from cells, faces and the doorway; one with every placement field set. The map is then marked realized.</summary>
     private static void AddPieces(LevelMapEditor editor)
     {
-      var asset = editor.Intern("home.wall.straight");
-      editor.Map.Pieces.Add(new LilPiece
+      const string asset = "home.wall.straight";
+      editor.AddPiece(new LilPieceSpec
       {
-        AssetKey = asset, Variant = 2, SpaceId = MainSpace, Position = new Vector3(-3f, -1f, 0f), Rotation = new Quaternion(0f, 0f, 1f, 0f),
+        Key = asset, Variant = 2, SpaceId = MainSpace, Position = new Vector3(-3f, -1f, 0f), Rotation = new Quaternion(0f, 0f, 1f, 0f),
         Scale = new Vector3(1f, 2f, 1f), Source = new LilPieceSource(EnPieceSource.Cells, Box(-3, -1, 0, -3, -1, 1), null, 0),
       });
-      editor.Map.Pieces.Add(new LilPiece { AssetKey = asset, SpaceId = MainSpace, Source = new LilPieceSource(EnPieceSource.Faces, null, WindowRect, 0) });
-      editor.Map.Pieces.Add(new LilPiece { AssetKey = asset, SpaceId = MainSpace, Source = new LilPieceSource(EnPieceSource.Opening, null, null, 1) });
+      editor.AddPiece(new LilPieceSpec { Key = asset, SpaceId = MainSpace, Source = new LilPieceSource(EnPieceSource.Faces, null, WindowRect, 0) });
+      editor.AddPiece(new LilPieceSpec { Key = asset, SpaceId = MainSpace, Source = new LilPieceSource(EnPieceSource.Opening, null, null, 1) });
     }
   }
 }

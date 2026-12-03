@@ -34,7 +34,8 @@ internal abstract class AMapBuilder
   public abstract void ExpandArea(MapBuildContext context, LilMapArea area);
 
   /// <summary>
-  /// Whether the map is complete. Default: a live space and a live root area exist and no live area is planned.
+  /// Whether the map is complete. Default: a live space and a live root area exist, no live area is planned and the
+  /// map is <see cref="LilMap.Realized"/>.
   /// </summary>
   /// <param name="context">Context of the query.</param>
   /// <returns>True when map generation is complete.</returns>
@@ -43,12 +44,13 @@ internal abstract class AMapBuilder
     var map = context.Map;
     return map.Spaces.Any(space => !space.Removed)
       && map.Areas.Any(area => !area.Removed && area.ParentId == 0)
-      && !map.Areas.Any(area => !area.Removed && area.State == EnAreaState.Planned);
+      && !map.Areas.Any(area => !area.Removed && area.State == EnAreaState.Planned)
+      && map.Realized;
   }
 
   /// <summary>
   /// Estimates how much of the map phase is done. Default: <c>processed / (processed + planned + 1)</c> over live
-  /// areas, where processed areas are expanded or finalized and the 1 stands for work still to come after them;
+  /// areas, where processed areas are expanded or finalized and the 1 stands for realization;
   /// 1 when <see cref="IsComplete"/> holds.
   /// </summary>
   /// <param name="context">Context of the query.</param>

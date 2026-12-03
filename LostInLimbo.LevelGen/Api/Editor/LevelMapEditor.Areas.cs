@@ -78,6 +78,7 @@ public sealed partial class LevelMapEditor
       if (parent.State == EnAreaState.Planned) parent.State = EnAreaState.Expanded;
     }
 
+    Stale();
     return id;
   }
 
@@ -93,6 +94,7 @@ public sealed partial class LevelMapEditor
     if (HasLiveChildren(area))
       throw new InvalidOperationException($"Area {id} has live children; only a leaf can be finalized.");
     area.State = EnAreaState.Finalized;
+    Stale();
   }
 
   /// <summary>
@@ -108,6 +110,7 @@ public sealed partial class LevelMapEditor
     if (HasLiveChildren(area))
       throw new InvalidOperationException($"Area {id} has live children; remove them before resetting it.");
     area.State = EnAreaState.Planned;
+    Stale();
   }
 
   /// <summary>
@@ -175,6 +178,7 @@ public sealed partial class LevelMapEditor
     var cells = new List<LilPoint>(targets.Keys);
     cells.Sort(ChunkAddressing.KeyComparer);
     foreach (var cell in cells) WriteOwnerTracked(space, cell, targets[cell]);
+    Stale();
   }
 
   /// <summary>Whether <paramref name="candidate"/> beats <paramref name="current"/> in the default fill rule.</summary>
@@ -274,6 +278,7 @@ public sealed partial class LevelMapEditor
       area.Removed = true;
       area.Bounds = null;
     }
+    Stale();
   }
 
   /// <summary>An area and its live descendants, parents before children.</summary>

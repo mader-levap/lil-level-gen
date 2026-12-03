@@ -90,6 +90,7 @@ internal static class MapBinaryWriter
 
     var pieces = Require(map.Pieces, "Map.Pieces");
     WriteList(writer, pieces, (itemWriter, piece) => WritePiece(itemWriter, Require(piece, "Map.Pieces item")));
+    WriteFlag(writer, map.Realized);
 
     var buffer = new byte[GeometryBodySize];
     foreach (var space in spaces) WriteGrids(writer, space, buffer);

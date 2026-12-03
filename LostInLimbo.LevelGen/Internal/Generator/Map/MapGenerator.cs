@@ -6,6 +6,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realization;
 using LostInLimbo.LevelGen.Internal.Generator.Prepass;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map;
@@ -17,8 +18,9 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// <para>
 /// A step builds the root of an empty map with the root builder (forced by
 /// <see cref="Data.Config.Map.CnfMapDebug.ForcedBuilder"/>, otherwise the default), or expands the first live
-/// planned area (by depth, then id) with the builder that area names. The root builder decides completion and
-/// progress. Deterministic: every step's randomness is seeded from the world seed (root) or the area's seed.
+/// planned area (by depth, then id) with the builder that area names, or, when no area is planned and the map is not
+/// <see cref="LilMap.Realized"/>, realizes it (<see cref="RealizerPlaceholder"/>); otherwise it does nothing. The root
+/// builder decides completion and progress. Deterministic: every step's randomness is seeded from the world seed (root) or the area's seed.
 /// </para>
 /// </remarks>
 internal sealed class MapGenerator
@@ -91,6 +93,10 @@ internal sealed class MapGenerator
       builder.ExpandArea(NewContext(area.Seed), area);
       if (!area.Removed && area.State == EnAreaState.Planned)
         return Fail($"Builder '{name}' left area {area.Id} planned.", area.Id);
+    }
+    else if (!map.Realized)
+    {
+      RealizerPlaceholder.Realize(NewContext(_config.General.Seed).Editor);
     }
 
     _world.Stats.Steps++;
