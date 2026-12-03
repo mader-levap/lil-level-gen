@@ -461,4 +461,63 @@ public sealed class LevelMapEditorCollisionTests
       fresh.RemoveEntity(1);
     }
   }
+
+  /// <summary>Reservation entities (<see cref="EnEntityKind.Reserve"/>) keep space clear for every later placement.</summary>
+  public sealed class ReserveTests
+  {
+    /// <summary>
+    /// A room with a reservation keeping cell (1, 0, 0) clear (the hall is one cell high): a box filling the cell
+    /// inset 0.15 m on every side (more than the contact distance, so it claims volume only, no faces).
+    /// </summary>
+    private static LevelMapEditor RoomWithReservation()
+    {
+      var editor = NewRoom();
+      AddType(editor, "reserve.clearance", new Vector3(-0.35f, -0.35f, 0.15f), new Vector3(0.35f, 0.35f, 0.85f), EnOccupancy.Body);
+      editor.AddEntity(new LilEntitySpec
+      {
+        Kind = EnEntityKind.Reserve, Type = 7, SpaceId = Space, Position = new Vector3(1.5f, 0.5f, 0), Anchor = new LilPoint(1, 0, 0),
+      });
+      return editor;
+    }
+
+    [Fact]
+    public void FindEntityConflicts_BodyInReservedCell_ReportsOverlapWithReservation()
+    {
+      // Arrange: The reservation and a lamp standing in its cell.
+      var editor = RoomWithReservation();
+      var lamp = Prop(Lamp, new Vector3(1.5f, 0.5f, 0), new LilPoint(1, 0, 0));
+
+      // Act: Ask why the lamp does not fit.
+      var issues = editor.FindEntityConflicts(lamp);
+
+      // Assert: It overlaps the reservation (entity 1).
+      AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(1), LilIssueSubject.Cell(Space, new LilPoint(1, 0, 0)));
+    }
+
+    [Fact]
+    public void FindEntityConflicts_WardrobeAgainstWallInReservedCell_IsRejected()
+    {
+      // Arrange: The reservation and the wardrobe flush with the south wall in its cell.
+      var editor = RoomWithReservation();
+
+      // Act/Assert: Refused.
+      Assert.NotEmpty(editor.FindEntityConflicts(WardrobeSpec));
+    }
+
+    [Fact]
+    public void FindEntityConflicts_FlatItemsBesideReservation_Succeed()
+    {
+      // Arrange: The reservation; a painting on the south wall of its cell and a carpet over its floor.
+      var editor = RoomWithReservation();
+      var carpet = Prop(Carpet, new Vector3(2, 1, 0), new LilPoint(1, 0, 0));
+
+      // Act: Ask about both.
+      var paintingIssues = editor.FindEntityConflicts(PaintingSpec);
+      var carpetIssues = editor.FindEntityConflicts(carpet);
+
+      // Assert: The reservation claims neither the wall face nor the floor face.
+      Assert.True(paintingIssues.Count == 0, $"Painting: {string.Join("; ", paintingIssues.Select(issue => issue.Message))}");
+      Assert.True(carpetIssues.Count == 0, $"Carpet: {string.Join("; ", carpetIssues.Select(issue => issue.Message))}");
+    }
+  }
 }

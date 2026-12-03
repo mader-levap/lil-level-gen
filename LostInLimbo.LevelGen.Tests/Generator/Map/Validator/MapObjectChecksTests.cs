@@ -1444,4 +1444,71 @@ public sealed class MapObjectChecksTests
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapIdListNotAscending, LilIssueSubject.Passage(2));
     }
   }
+
+  /// <summary>Reservation entities (<see cref="EnEntityKind.Reserve"/>): they claim slots like any entity.</summary>
+  public sealed class ReserveTests
+  {
+    /// <summary>The Storey map with a Reserve copy of the chest (id 3) at the chest's spot, of the given type.</summary>
+    private static LilMap StoreyWithReserve(Func<LilMap, ushort>? addType = null)
+    {
+      var map = Storey.Create();
+      var type = addType?.Invoke(map) ?? map.Entities[0].Type;
+      map.Entities.Add(map.Entities[0] with { Id = 3, Kind = EnEntityKind.Reserve, PoiId = null, Type = type });
+      return map;
+    }
+
+    /// <summary>Append a copy of the chest's type with another key and occupancy; returns its index.</summary>
+    private static ushort AddChestTypeCopy(LilMap map, string key, EnOccupancy occupancy)
+    {
+      var chest = map.EntityTypes[map.Entities[0].Type];
+      map.Strings.Add(key);
+      var index = (ushort)map.EntityTypes.Count;
+      map.EntityTypes.Add(new LilEntityType
+      {
+        Id = index, Key = map.Strings.Count - 1, BoxMin = chest.BoxMin, BoxMax = chest.BoxMax, Occupancy = occupancy,
+      });
+      return index;
+    }
+
+    [Fact]
+    public void Reserve_OverlappingEntity_IsReportedAsOverlap()
+    {
+      // Arrange: A reservation with the chest's body at the chest's spot.
+      var map = StoreyWithReserve();
+
+      // Act/Assert: The reservation collides like any entity.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityOverlap,
+        LilIssueSubject.Entity(3), LilIssueSubject.Entity(1), LilIssueSubject.Cell(1, new LilPoint(0, 0, 0)));
+    }
+
+    [Fact]
+    public void Reserve_WithTypeClaimingNothing_Warns()
+    {
+      // Arrange: A reservation whose type claims no slots (so it cannot overlap the chest either).
+      var map = StoreyWithReserve(map => AddChestTypeCopy(map, "reserve.nothing", EnOccupancy.None));
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: One warning naming the reservation; the map still passes.
+      Assert.True(result.Success, "A reservation claiming nothing should only warn.");
+      var issue = Assert.Single(result.Issues);
+      Assert.True(issue is { IsError: false, Code: EnIssueCode.MapEntityReserveClaimsNothing }, $"Issue: {issue.Severity} {issue.Code}.");
+      Assert.Equal([LilIssueSubject.Entity(3)], issue.Subjects);
+    }
+
+    [Fact]
+    public void NonReserve_WithTypeClaimingNothing_IsNotReported()
+    {
+      // Arrange: A prop (not a reservation) whose type claims no slots.
+      var map = StoreyWithReserve(map => AddChestTypeCopy(map, "marker.nothing", EnOccupancy.None));
+      map.Entities[^1].Kind = EnEntityKind.Prop;
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: Nothing reported.
+      Assert.True(result.Issues.Count == 0, $"Issues: {string.Join("; ", result.Issues.Select(issue => issue.Code))}.");
+    }
+  }
 }

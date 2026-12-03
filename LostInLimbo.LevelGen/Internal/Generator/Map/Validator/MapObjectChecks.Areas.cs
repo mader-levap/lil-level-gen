@@ -225,7 +225,7 @@ internal static partial class MapObjectChecks
 
   #region Entities
 
-  /// <summary>Enums, anchor, position, type, POI link, mount plane and support of every live entity (collision: <see cref="CheckEntityCollisions"/>).</summary>
+  /// <summary>Enums, anchor, position, type (a reservation must claim something), POI link, mount plane and support of every live entity (collision: <see cref="CheckEntityCollisions"/>).</summary>
   private static void CheckEntities(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     var poiOwners = new Dictionary<Guid, int>();
@@ -239,6 +239,10 @@ internal static partial class MapObjectChecks
 
       if (entity.Type == 0)
         issues.Error(EnIssueCode.MapEntityTypeMissing, $"{name} has type 0; entry 0 of the entity type table is reserved.", subject);
+      else if (kindDefined && entity.Kind == EnEntityKind.Reserve && entity.Type < map.EntityTypes.Count
+        && map.EntityTypes[entity.Type].Occupancy == EnOccupancy.None)
+        issues.Warn(EnIssueCode.MapEntityReserveClaimsNothing,
+          $"{name} is a Reserve entity but its type {entity.Type} claims no slots, so it reserves nothing.", subject);
 
       if (kindDefined && !MapRules.IsValidPoiLink(entity.Kind, entity.PoiId))
         issues.Error(EnIssueCode.MapEntityPoiMismatch,

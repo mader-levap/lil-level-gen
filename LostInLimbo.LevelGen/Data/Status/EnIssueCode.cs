@@ -282,6 +282,8 @@ public enum EnIssueCode : ushort
   MapEntityBlocksOpening,
   /// <summary>An entity claims a collision slot another live entity holds.</summary>
   MapEntityOverlap,
+  /// <summary>A <c>Reserve</c> entity's type claims no slots (occupancy none), so it reserves nothing.</summary>
+  MapEntityReserveClaimsNothing,
   /// <summary>A piece's source fields don't fit its kind, or its source object lies in another space.</summary>
   MapPieceSourceInvalid,
   /// <summary>A piece has no asset key, a negative variant, or a scale component ≤ 0.</summary>

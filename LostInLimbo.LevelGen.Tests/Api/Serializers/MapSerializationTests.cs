@@ -185,6 +185,21 @@ public sealed class MapSerializationTests
     }
 
     [Fact]
+    public void ReserveEntityKind_RoundTrips()
+    {
+      // Arrange: The fixture with its first entity turned into a reservation.
+      var map = TestMaps.FullyPopulated.Create();
+      var entity = map.Entities.First(item => item.PoiId is null);
+      entity.Kind = EnEntityKind.Reserve;
+
+      // Act: Save and load it.
+      var loaded = Load(Save(map)).Map.Entities[entity.Id - 1];
+
+      // Assert: The kind survives.
+      Assert.True(loaded.Kind == EnEntityKind.Reserve, $"Loaded kind: {loaded.Kind}.");
+    }
+
+    [Fact]
     public void OpeningLocks_RoundTripInOrder()
     {
       // Arrange: The fixture with a second lock on its first opening.

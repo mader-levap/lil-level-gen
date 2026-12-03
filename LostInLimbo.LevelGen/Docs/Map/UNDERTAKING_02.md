@@ -6,7 +6,7 @@ Design background and decisions: `MAP-NOTES.md` (D1..D10). Entity collision is D
 
 ## Status
 
-- Designed 2026-12-02. Part A (C1–C5) and P0–P3 done 2026-12-03; the rest not started. Do not execute without an explicit command.
+- Designed 2026-12-02. Part A (C1–C5), P0–P3 and P4a done 2026-12-03; the rest not started. Do not execute without an explicit command.
 - Stop after every phase.
 
 ## Goals
@@ -165,7 +165,7 @@ Namespace `LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder`. It
 
      Placement order:
      1. **Spawn** at the room's centre cell (ties: lower X, then lower Y). It goes first, so it sits exactly in the middle in free space and props avoid it.
-     2. **Door clearance:** the room cell in front of the door is reserved; no `Body` goes there.
+     2. **Door clearance:** a `Reserve` entity (MAP-NOTES D11) of type `debug.ent.reserve.clearance.door` keeps the two room cells in front of the door (rows 0 and 1) clear; collision then keeps every `Body` out.
      3. **Light:** one from the three lamp keys. With probability `SecondLightChance` = 0.15, a second light with a different key. The lamp keys are equally likely.
      4. **Props:** count = floor cells / `FloorCellsPerProp` (rounded down, at least 1), keys picked at random by `PropWeights`, at most `PlacementTries` tries each.
 
@@ -199,7 +199,7 @@ Final effect: a single room hovering in void. The lamp lights whatever the windo
   |---|---|---|---|
   | Face | one per non-empty face not cut by an opening | boundary type key (`debug.geo.wall`, `debug.geo.slab`) | source `Faces`, a 1×1 rect |
   | Opening | one per opening | `debug.geo.door` (Doorway), `debug.geo.window` (Window) | scale (SizeU, 1, SizeV); source `Opening` |
-  | Entity | one per entity | its type key | source `Entity` |
+  | Entity | one per entity except `Reserve` | its type key | source `Entity` |
 
 - **Panel convention** for the debug face and opening assets:
   - local X = U, local Z = V, local Y = face normal;
@@ -247,16 +247,18 @@ After C1–C5. Stop after each phase.
      - exactly one doorway and at least one window;
      - no openings overlap;
      - the map validator passes.
-4. **P4. Entities:** the type list and the placement order.
+4. **P4a. Reservation entities (done 2026-12-03):** `EnEntityKind.Reserve` (MAP-NOTES D11), the warning `MapEntityReserveClaimsNothing`.
+   - Tests: a reservation overlaps like any entity; a reservation claiming nothing warns; flat items beside an inset reservation are allowed; the kind round-trips.
+4. **P4b. Entities:** the type list and the placement order; the door clearance is a reservation.
    - Tests:
      - the spawn is at the centre cell;
      - at least one light, and a second light has a different key;
      - `FindEntityConflicts` finds no conflicts among the placed entities;
-     - the door clearance cell holds no `Body`;
+     - the door clearance is reserved and holds no other `Body`;
      - the prop count is within bounds for a 4×4 and an 8×8 room.
 5. **P5. Realization:** `AddPiece`, `ClearPieces`, `RealizerPlaceholder`; completion requires realization.
    - Tests:
-     - piece count = visible faces − faces under openings + openings + entities;
+     - piece count = visible faces − faces under openings + openings + entities (reservations excluded);
      - panel rotations map U/V correctly;
      - running it again gives identical pieces;
      - removing an entity drops its piece.
@@ -350,3 +352,4 @@ Materials:
 - 2026-12-03: P2 done. `outside` expands into the planned `inside` (builder `placeholder`) and `outside.rest` (no builder, finalized at once); the room sits on the bottom layer, so its floor slab will face free void below (allowed: one owned side suffices). `inside` expansion only finalizes until P3. An area naming the placeholder without an `outside` or `inside` tag throws.
 - 2026-12-03: P3 done. Room geometry lives in `PlaceholderRoom` (tables, shell, door, windows); window selection is `PickWindowColumns` (one roll per column, uniform fallback when none succeeds). Random draws in order: door wall (−X, +X, −Y, +Y), door column, window rolls (walls in that order, columns ascending), fallback. The doorway has no passage. The map validator reports no issues on the finished room.
 - 2026-12-03: Outside origin moved from (-3, -6, -1) to (-4, -6, -1) so the room crosses a chunk plane on every axis for every size (a 4-wide room used to sit at x 0..3, inside one chunk column). Room box computed by `MapBuilderPlaceholder.InsideBox`; tests check all 25 sizes.
+- 2026-12-03: P4 split into P4a and P4b. P4a done: reservation entities (`EnEntityKind.Reserve`, MAP-NOTES D11) instead of a builder-local door clearance or a `_` key prefix; the door clearance becomes a reservation in P4b, and realization skips reservations.

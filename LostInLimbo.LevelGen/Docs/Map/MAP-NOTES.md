@@ -159,11 +159,25 @@ Entities need a size and a rule for what may overlap: a 2×2 carpet and a 1×1×
 
 **Out of scope (open):**
 
-- door clearance (keeping the cell in front of a doorway free) stays a builder rule; real blocking is caught by reachability (03);
+- door clearance (keeping the cell in front of a doorway free) is a reservation entity (D11), placed by the builder; real blocking is caught by reachability (03);
 - stacking (a vase on a table), possibly a later `Top` slot;
 - exact box-vs-box tests.
 
 **Rejected:** allowed mounts per type, since degeneration puts furniture on ceilings on purpose.
+
+### D11. Reservation entities (keep-clear space)
+
+Space that must stay empty (a door clearance, a path between doors, free space before a window or stair, a wall kept bare) is an entity of kind `EnEntityKind.Reserve`. It claims slots like any entity (D10), so `AddEntity`, `FindEntityConflicts` and the validator keep everything else out of it, for every builder and for hand edits alike, with no rule of its own. It is never spawned or realized: the editor app and the game skip it (the editor may draw it in a debug view), realization makes no piece for it.
+
+- **What it keeps clear** comes from its type: `Body` for volume (free floor space: a box filling the cells inset 0.15 m on every side, more than `WallContactDistance`, so it claims the cell volumes and no faces, and a painting or carpet next to it stays allowed); `Surface` with a mount for a bare face; both for "nothing at all".
+- **Purpose** is the type key, by convention `reserve.<purpose>` (`reserve.clearance.door`, `reserve.path`, `reserve.wall.bare`). The key only labels; the kind decides the behaviour.
+- **Shapes:** a reservation is a box. A path is a chain of reservations, one per straight run of cells. How to route a path is the builder's rule; the reservation is only the mechanism.
+- **Check:** a `Reserve` entity whose type claims nothing gets the warning `MapEntityReserveClaimsNothing`.
+
+**Rejected:**
+- a special key prefix (`_empty`): untyped (a typo makes a visible prop), it takes a character from the key namespace that themes and assets share, and every consumer would parse strings;
+- a `Reserved` area: areas own cells exclusively (the room would lose them), `Reserved` means never playable, and an area cannot reserve a single face;
+- a flag on `LilEntityType`: works, but adds a field; the kind already exists per entity and is what consumers switch on.
 
 ## Practical constraints
 
