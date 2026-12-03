@@ -6,7 +6,7 @@ Design background and decisions: `MAP-NOTES.md` (D1..D10). Entity collision is D
 
 ## Status
 
-- Designed 2026-12-02. Part A (C1–C5) and P0–P8 done 2026-12-03; the rest not started. Do not execute without an explicit command.
+- Designed 2026-12-02. Part A (C1–C5) and the library phases P0–P9 done 2026-12-03; the editor app (Part D) not started. Do not execute without an explicit command.
 - Stop after every phase.
 
 ## Goals
@@ -319,11 +319,14 @@ After C1–C5. Stop after each phase.
      - completion and progress without realization; the placeholder completes in 4 steps;
      - a `Step` run realizes at every stop (geometry pieces after step 3, entity pieces after step 4); a stepped and a full run give the same map up to piece order, revisions and stamps;
      - `RealizedRevision` round-trips; the reader refuses values outside −1..`Revision`.
-9. **P9. End to end.**
-   - Generating with the placeholder forced and validation on gives `Finished` with no errors.
-   - The same seed gives an identical world (serializer bytes).
-   - The seed sweep still runs.
-   - Docs: `GENERATOR.md` (map generator, config), `MAP.md` status.
+9. **P9. End to end (done 2026-12-03):** tests through the public API only (`LevelGenSession`, `LevelGenWorldSerializer`, `LevelMapValidation`); the seed sweep checks maps; docs.
+   - Tests:
+     - the placeholder forced by name with map validation on finishes with no issue at all (errors or warnings): three done areas, face, door, window and entity pieces, nothing stale;
+     - the same seed gives identical bytes, for whole runs and at every stop of stepped runs; different seeds give different rooms;
+     - every stop of a stepped run publishes a realized world, the bare room before the furniture; the end equals a whole run up to piece order and revisions;
+     - the bare room saved and loaded validates clean.
+   - Seed sweep: `RunAnalyzer.AnalyzeMap` reports map validator errors and warnings, stale chunks, and, after the map phase, pending areas and a map without pieces; `MapAreas`, `MapEntities`, `MapPieces` in the CSV and a "Map (means)" report section. Skipped for runs without a map (`--end-at-phase graph`).
+   - Docs: `GENERATOR.md` (config, map builders, realization, progress), `MAP.md` status.
 
 Tests check hand-verified properties, not full-pipeline snapshots (AGENTS.md).
 
@@ -417,3 +420,4 @@ Materials:
 - 2026-12-03: P6 fix: the door clearance reservation moved into the geometry step, where the door is known, so the entity step needs only the room box; `PlaceholderRoom.ReadLayout` removed.
 - 2026-12-03: P7 inserted (end to end moved to P8) and done. Chunk revisions instead of dirty flags: the editor app only receives world copies and may skip some, so nothing can be cleared on its behalf; it remembers the `Revision` it last drew and redraws `ChunksChangedSince` it. Stamps are serialized and copied with the map.
 - 2026-12-03: P8 inserted (end to end moved to P9) and done. Realization runs at every stop instead of as the last step, incrementally over chunks stamped after `LilMap.RealizedRevision` (which replaces `Realized` and the editor's clearing of it). New pieces are appended, so stepped and full runs hold the same pieces in a different order; the realizer's own keys are interned at the root step, so their string tables match. Areas are shown by the editor app as overlays, not pieces.
+- 2026-12-03: P9 done: end-to-end tests through the public API; the seed sweep checks maps (10 000 runs clean: 3 areas, about 8 entities and 82–246 pieces each). Library part of 02 done.

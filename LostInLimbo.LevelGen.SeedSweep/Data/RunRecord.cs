@@ -145,6 +145,17 @@ internal sealed class RunRecord
 
   #endregion
 
+  #region Map metrics
+
+  /// <summary>Live map areas; 0 when the map was not analyzed (no live space).</summary>
+  public int MapAreas { get; set; }
+  /// <summary>Live map entities, reservations included.</summary>
+  public int MapEntities { get; set; }
+  /// <summary>Realization pieces.</summary>
+  public int MapPieces { get; set; }
+
+  #endregion
+
   /// <summary>Errors found in this run; empty for a clean run.</summary>
   public List<string> Issues { get; } = [];
 

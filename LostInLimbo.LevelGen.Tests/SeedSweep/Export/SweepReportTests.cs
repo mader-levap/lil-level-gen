@@ -135,6 +135,42 @@ public sealed class SweepReportTests
     Assert.Contains("Issues", header);
   }
 
+  [Fact]
+  public void BuildCsvAndReport_MapMetrics_AreListed()
+  {
+    // Arrange: Two analyzed runs with map metrics.
+    var first = Run(1, 0.2);
+    var second = Run(2, 0.2);
+    (first.MapAreas, first.MapEntities, first.MapPieces) = (3, 8, 100);
+    (second.MapAreas, second.MapEntities, second.MapPieces) = (3, 10, 120);
+    first.MarkGenerated();
+    second.MarkGenerated();
+
+    // Act: Build the CSV and the report.
+    var csv = SweepReport.BuildCsv([first, second]);
+    var report = SweepReport.BuildReport(new SweepResult([first, second], []), TimeSpan.FromSeconds(1), "");
+
+    // Assert: The CSV has the map columns; the report the map means and piece range.
+    var header = csv.Split(Environment.NewLine)[0];
+    Assert.Contains("MapAreas,MapEntities,MapPieces", header);
+    Assert.Contains("## Map (means)", report);
+    Assert.Contains("| 2 | 3.0 | 9.0 | 110.0 | 100-120 |", report);
+  }
+
+  [Fact]
+  public void BuildReport_NoMapAnalyzed_SaysSo()
+  {
+    // Arrange: One analyzed run without a map (stopped after the graph).
+    var record = Run(1, 0.2);
+    record.MarkGenerated();
+
+    // Act: Build the report.
+    var report = SweepReport.BuildReport(new SweepResult([record], []), TimeSpan.FromSeconds(1), "");
+
+    // Assert: The map section says nothing was analyzed.
+    Assert.Contains("## Map (means)" + Environment.NewLine + Environment.NewLine + "No map analyzed.", report);
+  }
+
   #region Slow-run comments
 
   /// <summary>Clean, analyzed run: not first on its thread, no JIT, no GC.</summary>

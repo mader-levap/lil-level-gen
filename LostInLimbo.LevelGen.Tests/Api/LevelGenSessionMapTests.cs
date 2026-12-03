@@ -1,0 +1,240 @@
+using System.Diagnostics;
+using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Api.Map;
+using LostInLimbo.LevelGen.Api.Serializers;
+using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Config.Map;
+using LostInLimbo.LevelGen.Data.Config.Map.Validator;
+using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Result.Stats;
+using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Tests.Helpers;
+
+namespace LostInLimbo.LevelGen.Tests.Api;
+
+/// <summary>
+/// End-to-end tests of map generation through the public API only (<see cref="LevelGenSession"/>,
+/// <see cref="LevelGenWorldSerializer"/>, <see cref="LevelMapValidation"/>), as a consumer such as the editor app
+/// uses it: the placeholder builder forced, map validation on.
+/// </summary>
+public sealed class LevelGenSessionMapTests
+{
+  #region Helpers
+
+  /// <summary>Longest wait for one run to reach a terminal state.</summary>
+  private static readonly TimeSpan TerminalTimeout = TimeSpan.FromSeconds(10);
+
+  /// <summary>Most Step runs a stepped generation may take before the test fails.</summary>
+  private const int MaxStepRuns = 20;
+
+  /// <summary>Seeds the tests run over.</summary>
+  private static readonly long[] Seeds = [0, 1, 7, 42, 1234];
+
+  /// <summary>Default config with the given seed, the placeholder forced by name and map validation on.</summary>
+  private static CnfLevelGeneration PlaceholderConfig(long seed) => CnfLevelGeneration.Default with
+  {
+    General = CnfLevelGeneration.Default.General with { Seed = seed },
+    Map = CnfLevelGeneration.Default.Map with
+    {
+      DebugOpts = new CnfMapDebug { ForcedBuilder = "placeholder" },
+      ValidatorOpts = CnfValidMapOpt.DefEnabled,
+    },
+  };
+
+  /// <summary>Polls the session until no run is in flight; fails the test on timeout.</summary>
+  private static GenerationStatus WaitForTerminal(LevelGenSession session)
+  {
+    var stopwatch = Stopwatch.StartNew();
+    while (session.Status().Result is EnGenResult.Running)
+    {
+      if (stopwatch.Elapsed > TerminalTimeout) Assert.Fail($"Generation did not reach a terminal state within {TerminalTimeout}.");
+      Thread.Sleep(1);
+    }
+    return session.Status();
+  }
+
+  /// <summary>Runs a whole generation at once; returns its final status and world.</summary>
+  private static (GenerationStatus Status, LilWorld World) RunAll(CnfLevelGeneration config)
+  {
+    var session = new LevelGenSession();
+    Assert.True(session.Start(EnRunKind.All, config), "Start was refused.");
+    var status = WaitForTerminal(session);
+    var world = session.World();
+    Assert.True(world is not null, $"No world published ({status.Result}: {status.Error?.Message}).");
+    return (status, world!);
+  }
+
+  /// <summary>Runs a generation one Step at a time until it finishes; returns the world published at every stop.</summary>
+  private static List<LilWorld> RunStepped(CnfLevelGeneration config)
+  {
+    var session = new LevelGenSession();
+    var worlds = new List<LilWorld>();
+    Assert.True(session.Start(EnRunKind.Step, config), "Start was refused.");
+    for (var run = 0; ; run++)
+    {
+      var status = WaitForTerminal(session);
+      Assert.True(status.Result is EnGenResult.Paused or EnGenResult.Finished, $"Run {run + 1}: {status.Result} ({status.Error?.Message}).");
+      worlds.Add(session.World()!);
+      if (status.Result == EnGenResult.Finished) return worlds;
+      Assert.True(run < MaxStepRuns, $"Not finished after {MaxStepRuns} Step runs.");
+      Assert.True(session.Resume(EnRunKind.Step), $"Resume {run + 1} was refused.");
+    }
+  }
+
+  /// <summary>Serialized bytes of a world.</summary>
+  private static byte[] Bytes(LilWorld world)
+  {
+    using var stream = new MemoryStream();
+    LevelGenWorldSerializer.Write(world, stream);
+    return stream.ToArray();
+  }
+
+  /// <summary>Pieces of a map by source kind.</summary>
+  private static int Count(LilMap map, EnPieceSource kind) => map.Pieces.Count(piece => piece.Source.Kind == kind);
+
+  /// <summary>Tag texts of an area, joined.</summary>
+  private static string Tags(LilMap map, LilMapArea area) => string.Join(",", area.Tags.Select(tag => map.Strings[tag]));
+
+  #endregion
+
+  /// <summary>Whole runs.</summary>
+  public sealed class FullRunTests
+  {
+    [Fact]
+    public void Start_PlaceholderForcedWithValidation_FinishesClean()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange/Act: A whole run.
+        var (status, world) = RunAll(PlaceholderConfig(seed));
+        var map = world.Map;
+
+        // Assert: Finished and completed with no validation issue at all.
+        Assert.True(status.Result == EnGenResult.Finished && world.Phase == EnPhase.Completed, $"Seed {seed}: {status.Result}, phase {world.Phase}.");
+        Assert.True(status.ValidationIssues.Count == 0,
+          $"Seed {seed}: {string.Join("; ", status.ValidationIssues.Select(issue => $"{issue.Code}: {issue.Message}"))}");
+
+        // Assert: One live space; outside, inside and outside.rest, all done.
+        Assert.True(map.Spaces.Count(space => !space.Removed) == 1, $"Seed {seed}: {map.Spaces.Count} spaces.");
+        var areas = map.Areas.Where(area => !area.Removed).ToList();
+        Assert.True(areas.Select(area => Tags(map, area)).SequenceEqual(["outside", "inside", "outside.rest"]),
+          $"Seed {seed}: areas {string.Join(" | ", areas.Select(area => Tags(map, area)))}.");
+        Assert.True(areas.All(area => area.State is EnAreaState.Expanded or EnAreaState.Finalized),
+          $"Seed {seed}: states {string.Join(", ", areas.Select(area => area.State))}.");
+
+        // Assert: Pieces for faces, a door, a window and every non-reserve entity; nothing stale.
+        var entities = map.Entities.Count(entity => !entity.Removed && entity.Kind != EnEntityKind.Reserve);
+        Assert.True(Count(map, EnPieceSource.Faces) > 0 && Count(map, EnPieceSource.Entity) == entities,
+          $"Seed {seed}: {Count(map, EnPieceSource.Faces)} face pieces, {Count(map, EnPieceSource.Entity)} entity pieces for {entities} entities.");
+        var openingKeys = map.Pieces.Where(piece => piece.Source.Kind == EnPieceSource.Opening).Select(piece => map.Strings[piece.AssetKey]).ToList();
+        Assert.True(openingKeys.Count(key => key == "debug.geo.door") == 1 && openingKeys.Any(key => key == "debug.geo.window"),
+          $"Seed {seed}: opening pieces {string.Join(", ", openingKeys)}.");
+        Assert.True(MapCompare.StaleChunks(map).Count == 0 && map.RealizedRevision == map.Revision - 1,
+          $"Seed {seed}: stale {string.Join(", ", MapCompare.StaleChunks(map))}, realized {map.RealizedRevision}, revision {map.Revision}.");
+      }
+    }
+
+    [Fact]
+    public void Start_SameSeedTwice_GivesIdenticalBytes()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange/Act: Two whole runs of one config.
+        var first = RunAll(PlaceholderConfig(seed)).World;
+        var second = RunAll(PlaceholderConfig(seed)).World;
+
+        // Assert: The same bytes.
+        Assert.True(Bytes(first).SequenceEqual(Bytes(second)), $"Seed {seed}: the two runs differ.");
+      }
+    }
+
+    [Fact]
+    public void Start_DifferentSeeds_GiveDifferentRooms()
+    {
+      // Arrange/Act: The inside box of every seed.
+      var boxes = Seeds.Select(seed => RunAll(PlaceholderConfig(seed)).World.Map.Areas[1].Bounds).ToList();
+
+      // Assert: Not all the same.
+      Assert.True(boxes.Distinct().Count() > 1, $"Every seed gave the room {boxes[0]}.");
+    }
+  }
+
+  /// <summary>Stepped runs, as the editor app runs Step after Step.</summary>
+  public sealed class SteppedRunTests
+  {
+    [Fact]
+    public void StepRuns_SameSeedTwice_GiveIdenticalBytes()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange/Act: Two stepped runs of one config.
+        var first = RunStepped(PlaceholderConfig(seed));
+        var second = RunStepped(PlaceholderConfig(seed));
+
+        // Assert: The same number of stops and the same bytes at every stop.
+        Assert.True(first.Count == second.Count, $"Seed {seed}: {first.Count} and {second.Count} stops.");
+        for (var stop = 0; stop < first.Count; stop++)
+          Assert.True(Bytes(first[stop]).SequenceEqual(Bytes(second[stop])), $"Seed {seed}: stop {stop + 1} differs.");
+      }
+    }
+
+    [Fact]
+    public void StepRuns_EachStopPublishesRealizedWorld_GeometryBeforeFurniture()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange/Act: A stepped run.
+        var worlds = RunStepped(PlaceholderConfig(seed));
+
+        // Assert: Nothing stale at any stop.
+        for (var stop = 0; stop < worlds.Count; stop++)
+        {
+          var stale = MapCompare.StaleChunks(worlds[stop].Map);
+          Assert.True(stale.Count == 0, $"Seed {seed}, stop {stop + 1}: stale {string.Join(", ", stale)}.");
+        }
+
+        // Assert: Some stop shows face pieces with no entity pieces yet; the last shows entity pieces.
+        Assert.True(worlds.Any(world => Count(world.Map, EnPieceSource.Faces) > 0 && Count(world.Map, EnPieceSource.Entity) == 0),
+          $"Seed {seed}: no stop showed the bare room.");
+        Assert.True(Count(worlds[^1].Map, EnPieceSource.Entity) > 0, $"Seed {seed}: no furniture at the end.");
+      }
+    }
+
+    [Fact]
+    public void StepRuns_EndWithSameMapAsWholeRun_UpToPieceOrderAndRevisions()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange/Act: A stepped and a whole run of one config.
+        var stepped = RunStepped(PlaceholderConfig(seed))[^1];
+        var whole = RunAll(PlaceholderConfig(seed)).World;
+
+        // Assert: The same map content.
+        MapCompare.EqualIgnoringOrderAndRevisions(whole.Map, stepped.Map);
+      }
+    }
+
+    [Fact]
+    public void SavedBareRoom_LoadsAndValidatesClean()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange: The first stop showing the bare room (geometry, no furniture), saved and loaded.
+        var bare = RunStepped(PlaceholderConfig(seed))
+          .First(world => Count(world.Map, EnPieceSource.Faces) > 0 && Count(world.Map, EnPieceSource.Entity) == 0);
+        using var stream = new MemoryStream(Bytes(bare));
+        var loaded = LevelGenWorldSerializer.Read(stream);
+
+        // Act: Validate the loaded map.
+        var result = LevelMapValidation.Validate(loaded, CnfValidMapOpt.DefEnabled);
+
+        // Assert: No issue; the loaded world is the saved one.
+        Assert.True(result.Success && result.Issues.Count == 0,
+          $"Seed {seed}: {string.Join("; ", result.Issues.Select(issue => $"{issue.Code}: {issue.Message}"))}");
+        Assert.True(Bytes(loaded).SequenceEqual(Bytes(bare)), $"Seed {seed}: the round trip changed the world.");
+      }
+    }
+  }
+}

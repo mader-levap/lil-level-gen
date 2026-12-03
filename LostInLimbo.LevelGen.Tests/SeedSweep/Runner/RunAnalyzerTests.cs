@@ -1,4 +1,13 @@
+using System.Numerics;
+using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Config.Map.Validator;
+using LostInLimbo.LevelGen.Data.Edit.Map;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Result.Stats;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realization;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -9,7 +18,7 @@ using static LostInLimbo.LevelGen.Tests.Generator.Graph.GraphTestCreate;
 namespace LostInLimbo.LevelGen.Tests.SeedSweep.Runner;
 
 /// <summary>
-/// Tests <see cref="RunAnalyzer"/> on hand-made graphs: one error class or metric per test.
+/// Tests <see cref="RunAnalyzer"/> on hand-made graphs and maps: one error class or metric per test.
 /// </summary>
 /// <remarks>
 /// Base graph: <c>N1[Start] -- N2[k20] -- needs k20 -- N3[Exit]</c>. Size 3, Complexity 1.
@@ -252,6 +261,155 @@ public sealed class RunAnalyzerTests
       Assert.Equal(config.Graph.Complexity, record.Complexity);
       Assert.Equal(config.Graph.GraphBuilder.Builder.ToString(), record.Builder);
       Assert.Equal(config.Graph.ProcOpts.NodeRelSize.Steps, record.RelSizeSteps);
+    }
+  }
+
+  #endregion
+
+  #region Map
+
+  public sealed class MapTests
+  {
+    /// <summary>Boundary type index of the wall in <see cref="MapWorld"/>.</summary>
+    private const ushort Wall = 1;
+
+    /// <summary>
+    /// The base graph plus a map: one space, root area 1 owning (0..1, 0..1, 0) and finalized, a wall on plane X = 0
+    /// over Y 0..1, Z 0; realized; in the given phase.
+    /// </summary>
+    private static (LilWorld World, LevelMapEditor Editor) MapWorld(EnPhase phase = EnPhase.Completed)
+    {
+      var world = World(BaseNodes(), BaseEdges());
+      world.Phase = phase;
+      var editor = new LevelMapEditor(world.Map, 1);
+      editor.AddSpace();
+      var root = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["room"] });
+      editor.FillOwners(1, new LilBox(new LilPoint(0, 0, 0), new LilPoint(2, 2, 1)), root);
+      editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.1f });
+      editor.FillFaces(1, new LilFaceRect(EnDimension.X, 0, 0, 0, 2, 1), new LilFace(Wall, 0, 0, 0));
+      editor.FinalizeArea(root);
+      RealizerPlaceholder.Realize(editor);
+      return (world, editor);
+    }
+
+    /// <summary>Map config with validation on.</summary>
+    private static readonly CnfLevelGeneration ValidatingConfig = CnfLevelGeneration.Default with
+    {
+      Map = CnfLevelGeneration.Default.Map with { ValidatorOpts = CnfValidMapOpt.DefEnabled },
+    };
+
+    [Fact]
+    public void AnalyzeMap_FinishedRealizedMap_NoIssuesAndCountsMetrics()
+    {
+      // Arrange: The finished map.
+      var record = CreateRecord();
+      var (world, _) = MapWorld();
+
+      // Act: Analyze the map.
+      RunAnalyzer.AnalyzeMap(record, ValidatingConfig, world);
+
+      // Assert: No errors or warnings; one area, no entities, two wall pieces.
+      Assert.True(record.Issues.Count == 0 && record.Warnings.Count == 0, $"Issues: {string.Join("; ", record.Issues.Concat(record.Warnings))}.");
+      Assert.True((record.MapAreas, record.MapEntities, record.MapPieces) == (1, 0, 2),
+        $"Metrics: {record.MapAreas}, {record.MapEntities}, {record.MapPieces}.");
+    }
+
+    [Fact]
+    public void AnalyzeMap_NoLiveSpace_IsSkipped()
+    {
+      // Arrange: A graph-only world (stopped after the graph).
+      var record = CreateRecord();
+      var world = World(BaseNodes(), BaseEdges());
+      world.Phase = EnPhase.Map;
+
+      // Act: Analyze the map.
+      RunAnalyzer.AnalyzeMap(record, ValidatingConfig, world);
+
+      // Assert: Nothing reported or measured.
+      Assert.True(record.Issues.Count == 0 && record.MapAreas == 0, $"Issues: {string.Join("; ", record.Issues)}; areas {record.MapAreas}.");
+    }
+
+    [Fact]
+    public void AnalyzeMap_StalePieces_IsError()
+    {
+      // Arrange: The finished map, then a wall changed after realization.
+      var record = CreateRecord();
+      var (world, editor) = MapWorld();
+      editor.SetFace(1, new LilFaceRef(new LilPoint(0, 0, 0), EnDimension.X), default);
+
+      // Act: Analyze the map.
+      RunAnalyzer.AnalyzeMap(record, ValidatingConfig, world);
+
+      // Assert: The stale chunk is an error.
+      Assert.Contains(record.Issues, issue => issue.StartsWith("map: 1 stale chunks in space 1", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(EnPhase.Completed, true)]
+    [InlineData(EnPhase.Finalization, true)]
+    [InlineData(EnPhase.Map, false)]
+    public void AnalyzeMap_PendingArea_IsErrorOnlyAfterMapPhase(EnPhase phase, bool expectError)
+    {
+      // Arrange: The map with a planned child area added under a new root, in the given phase.
+      var record = CreateRecord();
+      var (world, editor) = MapWorld(phase);
+      var root = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["other"] });
+      editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = root, Tags = ["child"] });
+
+      // Act: Analyze the map.
+      RunAnalyzer.AnalyzeMap(record, ValidatingConfig, world);
+
+      // Assert: Reported only once the map phase is over.
+      var reported = record.Issues.Any(issue => issue == "map: area 3 still Planned");
+      Assert.True(reported == expectError, $"{phase}: issues {string.Join("; ", record.Issues)}.");
+    }
+
+    [Fact]
+    public void AnalyzeMap_NoPiecesAfterMapPhase_IsError()
+    {
+      // Arrange: The finished map with its pieces cleared and re-marked realized.
+      var record = CreateRecord();
+      var (world, editor) = MapWorld();
+      editor.ClearPieces();
+      editor.MarkRealized();
+
+      // Act: Analyze the map.
+      RunAnalyzer.AnalyzeMap(record, ValidatingConfig, world);
+
+      // Assert: No pieces is an error.
+      Assert.Contains("map: no pieces", record.Issues);
+    }
+
+    [Fact]
+    public void AnalyzeMap_ValidatorWarning_IsWarningNotError()
+    {
+      // Arrange: The finished map plus a reservation whose type claims nothing (a validator warning), realized.
+      var record = CreateRecord();
+      var (world, editor) = MapWorld();
+      var type = editor.AddEntityType(new LilEntityTypeSpec { Key = "reserve.nothing" });
+      editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Reserve, Type = type, SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0) });
+      RealizerPlaceholder.Realize(editor);
+
+      // Act: Analyze the map.
+      RunAnalyzer.AnalyzeMap(record, ValidatingConfig, world);
+
+      // Assert: A map validator warning, no error.
+      Assert.True(record.Issues.Count == 0, $"Issues: {string.Join("; ", record.Issues)}.");
+      Assert.Contains(record.Warnings, warning => warning.StartsWith("map validator: MapEntityReserveClaimsNothing", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Analyze_RunsMapAnalysisAfterGraph()
+    {
+      // Arrange: The finished map over the base graph.
+      var record = CreateRecord();
+      var (world, _) = MapWorld();
+
+      // Act: The whole analysis.
+      RunAnalyzer.Analyze(record, ValidatingConfig, world);
+
+      // Assert: Map metrics are filled.
+      Assert.True(record.MapAreas == 1 && record.MapPieces == 2, $"Metrics: {record.MapAreas}, {record.MapPieces}.");
     }
   }
 

@@ -1,9 +1,11 @@
 using LostInLimbo.LevelGen.Api.Graph;
-using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.SeedSweep.Data;
 
 namespace LostInLimbo.LevelGen.SeedSweep.Runner;
@@ -13,7 +15,7 @@ namespace LostInLimbo.LevelGen.SeedSweep.Runner;
 /// </summary>
 /// <remarks>
 /// Errors are hard rule violations (broken structure, impossible POIs, unreachable nodes, validator
-/// failure). Metrics are neutral numbers; the report decides which values look suspicious.
+/// failure, an unfinished or stale map). Metrics are neutral numbers; the report decides which values look suspicious.
 /// </remarks>
 internal static class RunAnalyzer
 {
@@ -38,7 +40,8 @@ internal static class RunAnalyzer
   }
 
   /// <summary>
-  /// Analyzes the graph of <paramref name="world"/>. Expects <see cref="FillConfig"/> to have run.
+  /// Analyzes the graph of <paramref name="world"/>, then its map (see <see cref="AnalyzeMap"/>). Expects
+  /// <see cref="FillConfig"/> to have run.
   /// </summary>
   /// <param name="record">Record to fill with metrics and errors.</param>
   /// <param name="config">Resolved config of the run (validator options).</param>
@@ -66,7 +69,50 @@ internal static class RunAnalyzer
 
     MeasureReach(record, graph, pois);
     MeasureStyles(record, graph);
+    AnalyzeMap(record, config, world);
   }
+
+  #region Map
+
+  /// <summary>
+  /// Checks and measures the map of <paramref name="world"/>; skipped when it has no live space (a run stopped
+  /// before the map phase). Errors: map validator errors; pieces stale after the realization every stop runs; once
+  /// the map phase is over, a pending (planned or building) area or no piece at all. Map validator warnings are
+  /// warnings.
+  /// </summary>
+  /// <param name="record">Record to fill with metrics, errors and warnings.</param>
+  /// <param name="config">Resolved config of the run (validator options).</param>
+  /// <param name="world">Generated world.</param>
+  internal static void AnalyzeMap(RunRecord record, CnfLevelGeneration config, LilWorld world)
+  {
+    var map = world.Map;
+    if (!map.Spaces.Any(space => !space.Removed)) return;
+
+    var validation = LevelMapValidation.Validate(world, config.Map.ValidatorOpts);
+    foreach (var issue in validation.Issues)
+    {
+      var message = $"map validator: {issue.Code}: {issue.Message}";
+      if (issue.IsError) record.Error(message);
+      else record.Warn(message);
+    }
+
+    record.MapAreas = map.Areas.Count(area => !area.Removed);
+    record.MapEntities = map.Entities.Count(entity => !entity.Removed);
+    record.MapPieces = map.Pieces.Count;
+
+    foreach (var space in map.Spaces.Where(space => !space.Removed))
+    {
+      var stale = space.ChunksChangedSince(map.RealizedRevision);
+      if (stale.Count > 0) record.Error($"map: {stale.Count} stale chunks in space {space.Id}");
+    }
+
+    if (world.Phase is not (EnPhase.Finalization or EnPhase.Completed)) return;
+    foreach (var area in map.Areas.Where(area => !area.Removed && area.State is EnAreaState.Planned or EnAreaState.Building))
+      record.Error($"map: area {area.Id} still {area.State}");
+    if (map.Pieces.Count == 0) record.Error("map: no pieces");
+  }
+
+  #endregion
 
   #region Structure
 

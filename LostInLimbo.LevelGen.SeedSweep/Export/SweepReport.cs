@@ -50,6 +50,7 @@ internal static class SweepReport
     AppendWarmupErrors(text, result.WarmupRecords);
     AppendWarnings(text, records);
     AppendDifficultyTable(text, ok);
+    AppendMapTable(text, ok);
     AppendSuspicious(text, ok);
     AppendBuilders(text, ok);
     AppendConnectivityBands(text, ok);
@@ -242,6 +243,23 @@ internal static class SweepReport
         Mean(r => r.SolutionsInStart, "F2"), Mean(r => r.UselessObstacles, "F2"), Mean(r => r.StackedEdges, "F2"),
         Mean(r => r.ExitOpen ? 1 : 0, "P0"), Mean(r => r.OpenReachShare, "P0"), Mean(r => r.GenerationMs, "F2"));
     }
+  }
+
+  /// <summary>Map metrics over the runs whose map was analyzed: means, and the piece range.</summary>
+  private static void AppendMapTable(StringBuilder text, List<RunRecord> ok)
+  {
+    Heading(text, "Map (means)");
+    var runs = ok.Where(r => r.MapAreas > 0).ToList();
+    if (runs.Count == 0)
+    {
+      text.AppendLine("No map analyzed.");
+      return;
+    }
+
+    string Mean(Func<RunRecord, double> value) => runs.Average(value).ToString("F1", Invariant);
+    TableHeader(text, "n", "Areas", "Entities", "Pieces", "Pieces min-max");
+    TableRow(text, runs.Count.ToString(Invariant), Mean(r => r.MapAreas), Mean(r => r.MapEntities), Mean(r => r.MapPieces),
+      $"{runs.Min(r => r.MapPieces).ToString(Invariant)}-{runs.Max(r => r.MapPieces).ToString(Invariant)}");
   }
 
   /// <summary>Counts of runs matching suspicious patterns, with examples.</summary>

@@ -39,13 +39,13 @@ Configuration must be (de)serializable to/from JSON.
     - `Connectivity`: General connectivity of the graph. It is not the number of relationships between nodes, at least not directly.
     - `Complexity`: General complexity of the graph. Usually the number of obstacles.
     - `ProcOpts` (`CnfProcOpt`): Options of the graph processors. One section per processor; sections left out keep defaults matching the hardcoded values used before options became configurable. Ignored by builders that run no processors (`OneNode`).
-  - `CnfMap`: Map configuration. Holds `ValidatorOpts` (`CnfValidMapOpt`: `Enabled`, `MaxIssuesPerCode`) so far; builder settings come with the builders.
+  - `CnfMap`: Map configuration. Holds `ValidatorOpts` (`CnfValidMapOpt`: `Enabled`, `MaxIssuesPerCode`) and `DebugOpts` (`CnfMapDebug`: `ForcedBuilder`, the name of a registered map builder to use as root builder, or `null` to let the generator choose); builder settings come with the builders.
   - `CnfDebug`: Debug configuration data.
 
 ## Structure of resulting map data
 
 - `LilWorld`: All data.
-  - Contains `LilGraph`. This is the abstract representation of the level. The graph is generated first based on the config, then `LilMap` is created based on the config and the graph (map builders don't exist yet, so the map stays empty).
+  - Contains `LilGraph`. This is the abstract representation of the level. The graph is generated first based on the config, then `LilMap` is built by map builders, step by step (see Map builders below; the placeholder builder does not read the graph yet).
   - Contains `LilMap`. This is the concrete representation of the map that can be used for generating meshes and objects in the game.
   - Contains `LilStats`. Various statistics about the current state of the world, like the count of areas, how many steps were made, etc.
 
@@ -156,7 +156,14 @@ Faces next to solid cells: a face inside a solid mass is empty. A face on its su
 
 ### Map builders
 
-`MapGenerator` is still a placeholder: each step only advances the step counter and leaves `LilMap` empty. The builder framework (fractal builders that recurse over the area tree, one step = expanding one area, valid data after every step) is UNDERTAKING_04; see `Docs/Map/MAP.md`.
+`MapGenerator` runs the map phase one step at a time through map builders (`AMapBuilder`, internal), looked up by name in `MapBuilderRegistry`. The full builder framework (fractal builders recursing over the area tree, planned passages) is UNDERTAKING_04; UNDERTAKING_02 added the minimal one below. See `Docs/Map/MAP.md`.
+
+- **One step:** if the map has no live space, the root builder (`CnfMapDebug.ForcedBuilder`, otherwise the default, `placeholder`) builds the root; otherwise the first live pending area (`Planned` or `Building`, by depth, then id) goes to the builder named in its `Builder` field; otherwise the step does nothing. Every step that does work first raises `LilMap.Revision`.
+- **Builders** are stateless. A builder works on one area per step: it expands it into children, finalizes it, or finishes one stage of it. An area built over several steps is `Building` with a serialized `Stage`, so pause, resume, copies and saved worlds continue where it left off. A step fails (`BuildFailed`, ending the run) when the builder leaves the area planned, building at the same stage, or building after `AMapBuilder.MaxAreaSteps` (1000) steps.
+- **Seeds:** the root step uses the world seed; an area step uses the area's seed at stage 0, otherwise a seed derived from it and the stage. `MapBuildContext` gives the builder the map, the config, the stats, a `LevelMapEditor` and a `SeededRandom`.
+- **Completion and progress** are the root builder's: by default the map is complete when a live space and root area exist and no live area is pending; progress is processed / live areas.
+- **Builders now:** `placeholder` builds one hardcoded room hovering in void in 4 steps: the root, `outside` (split into `inside` and `outside.rest`), the room's geometry (shell, door, windows, door clearance reservation), then its entities (spawn, lights, props). `test` (only when forced) writes nothing and only counts steps, for timing tests.
+- **Realization** is not a step: whenever generation stops in the map phase (finished, a `Step`/`Area` run done, a pause), the generator realizes the map. Only the pieces of sources touching chunks stamped after `LilMap.RealizedRevision` are redone; new pieces are appended. So a stepped run shows the room's geometry first, then its furniture, and every published world has up-to-date pieces. A consumer redraws `LilSpace.ChunksChangedSince` the `Revision` it last drew.
 
 ## Cancellation
 
@@ -173,7 +180,7 @@ Runs are cancellable through `LevelGenerationSession.Cancel()` or an optional to
 
 `GenerationStatus.Completion` (0.0-1.0) is computed by `GenerationProgress`: each phase owns a fixed weight (prepass 0.01, graph 0.04, map 0.90, finalization 0.05), and progress within a phase fills its share. Graph generation measured at only a few milliseconds even at maximum difficulty, so it gets a small share; the weights must be re-tuned once the real map generator exists.
 
-- `LevelGenerator` republishes a `Running` status at every phase transition and after every map step. The map fraction comes from `MapGenerator.EstimateProgress()` (placeholder: steps done / configured steps; the real map generator must estimate it without knowing its step count, and the estimate must never decrease).
+- `LevelGenerator` republishes a `Running` status at every phase transition and after every map step. The map fraction comes from `MapGenerator.EstimateProgress()`, the root builder's estimate (by default processed / live areas; the test builder: steps done / configured steps). The generator never publishes a lower value than before.
 - Completion never decreases within a run. A resumed run continues from the paused value (also in `GenerationStatusStore.TryBeginResume`); a fresh run starts at 0.
 - `Finished` reports exactly 1.0; `Paused`, `ValidationError`, `Cancelled` and `Error` keep the value reached.
 

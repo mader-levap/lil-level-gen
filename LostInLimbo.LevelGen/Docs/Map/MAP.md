@@ -57,6 +57,7 @@ Traceability, checked by the map validator once UNDERTAKING_03 lands:
   - Bounds stay tight after every write.
   - Removing an object clears every reference to it.
   - Map steps plan first and write afterwards. Cancellation is checked only before a step's first write, so a cancelled run never leaves a half-written step.
+- **Realizing:** whenever generation stops, realization redoes the pieces of chunks changed since the last realization (`LilMap.RealizedRevision`). Every editor write stamps the chunks it changes with `LilMap.Revision`, so a consumer redraws only `LilSpace.ChunksChangedSince` the revision it last drew.
 - **Reading:** the records and the space read methods are public. `LevelMapQueries` (`Api/`) adds the portal index and transforms, theme resolution, and the movement and sight behaviour of a face.
 - **Validating:** `LevelMapValidation.Validate` (`Api/`) runs the structural checks in gated stages (fundamentals, references, geometry, objects). It reports issues that point at objects, cells and faces, one code per check, capped per code, in a deterministic order. The generator runs it at the end of a run when `CnfMap.ValidatorOpts.Enabled` is set.
 - **Saving:** the map is a section of the world binary format (`LevelGenWorldSerializer`). Loading rejects corrupt data but does not validate, so broken maps can still be loaded for debugging.
@@ -66,7 +67,7 @@ Traceability, checked by the map validator once UNDERTAKING_03 lands:
 | # | Goal | Status |
 |---|---|---|
 | 01 | Data structures: the whole map data model, `LevelMapEditor`, serialization, structural validation (`UNDERTAKING_01.md`) | done |
-| 02 | Entity types and collision (D10), then placeholder builder: one hardcoded room, very simple realization into `debug.*` pieces, spawned by the editor (`UNDERTAKING_02.md`) | Part A (entity types and collision) done; builder not started |
+| 02 | Entity types and collision (D10), then placeholder builder: one hardcoded room, very simple realization into `debug.*` pieces, spawned by the editor (`UNDERTAKING_02.md`) | library done (Part A, P0–P9); editor app (Part D) not started |
 | 03 | Map validator: reachability on the real grid, map ↔ graph consistency (codes 400–499) | not started |
 | 04 | Builder framework: `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion | not started |
 | 05 | First real theme: home / apartment block, no degeneration | not started |
