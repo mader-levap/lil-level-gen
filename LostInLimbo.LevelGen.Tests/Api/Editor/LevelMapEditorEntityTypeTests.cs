@@ -1,0 +1,192 @@
+using System.Numerics;
+using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Data.Edit.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Tests.Helpers;
+
+namespace LostInLimbo.LevelGen.Tests.Api.Editor;
+
+/// <summary>Tests of the entity type table of <see cref="LevelMapEditor"/>: adding, deduplicating, validating and looking up.</summary>
+public sealed class LevelMapEditorEntityTypeTests
+{
+  /// <summary>A standing lamp: 0.4 × 0.4 × 1.7 m body, pivot at the bottom centre.</summary>
+  private static readonly LilEntityTypeSpec Lamp = new()
+  {
+    Key = "ent.lamp.standing",
+    BoxMin = new Vector3(-0.2f, -0.2f, 0f),
+    BoxMax = new Vector3(0.2f, 0.2f, 1.7f),
+    Occupancy = EnOccupancy.Body,
+  };
+
+  /// <summary>Adding and deduplicating entries.</summary>
+  public sealed class AddTests
+  {
+    [Fact]
+    public void AddEntityType_StoresFieldsAndReturnsNextIndex()
+    {
+      // Arrange: Editor on a new map.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+
+      // Act: Add the lamp.
+      var index = editor.AddEntityType(Lamp);
+
+      // Assert: Index 1; key interned, box and occupancy read back.
+      Assert.Equal(1, index);
+      var expected = new LilEntityType { Id = 1, Key = editor.Intern(Lamp.Key), BoxMin = Lamp.BoxMin, BoxMax = Lamp.BoxMax, Occupancy = EnOccupancy.Body };
+      Assert.Equal(expected, editor.Map.EntityTypes[index]);
+    }
+
+    [Fact]
+    public void AddEntityType_SameEntryTwice_ReturnsSameIndex()
+    {
+      // Arrange: Editor with the lamp added.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      var first = editor.AddEntityType(Lamp);
+
+      // Act: Add an identical spec again.
+      var second = editor.AddEntityType(Lamp with { });
+
+      // Assert: Deduplicated.
+      Assert.Equal(first, second);
+      Assert.Equal(2, editor.Map.EntityTypes.Count);
+    }
+
+    public static TheoryData<LilEntityTypeSpec> ConflictingSpecs => new()
+    {
+      Lamp with { BoxMax = new Vector3(0.2f, 0.2f, 1.8f) },
+      Lamp with { BoxMin = new Vector3(-0.3f, -0.2f, 0f) },
+      Lamp with { Occupancy = EnOccupancy.Surface | EnOccupancy.Body },
+    };
+
+    [Theory]
+    [MemberData(nameof(ConflictingSpecs))]
+    public void AddEntityType_SameKeyDifferentFields_ThrowsAndChangesNothing(LilEntityTypeSpec spec)
+    {
+      // Arrange: Editor with the lamp added.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      editor.AddEntityType(Lamp);
+
+      // Act/Assert: Different fields under the same key are a conflict.
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.AddEntityType(spec));
+    }
+
+    [Fact]
+    public void AddEntityType_PastTableMaximum_Throws()
+    {
+      // Arrange: An entity type table filled to the maximum through the editor.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      for (var index = 1; index < LilMap.MaxTableCount; index++) editor.AddEntityType(Lamp with { Key = $"e{index}" });
+      Assert.Equal(LilMap.MaxTableCount, editor.Map.EntityTypes.Count);
+
+      // Act/Assert: One more is rejected; an existing key still resolves.
+      Assert.Throws<InvalidOperationException>(() => editor.AddEntityType(Lamp with { Key = "one.too.many" }));
+      Assert.Equal(LilMap.MaxTableCount, editor.Map.EntityTypes.Count);
+      Assert.Equal(LilMap.MaxTableCount - 1, editor.AddEntityType(Lamp with { Key = $"e{LilMap.MaxTableCount - 1}" }));
+    }
+  }
+
+  /// <summary>Validation of the spec.</summary>
+  public sealed class ValidationTests
+  {
+    /// <summary>Just past the coordinate limits.</summary>
+    private const float Beyond = CoordinateLimits.MaxCoordinate + 1f;
+
+    public static TheoryData<LilEntityTypeSpec> InvalidSpecs => new()
+    {
+      Lamp with { Key = "" },
+      Lamp with { Occupancy = (EnOccupancy)0x80 },
+      Lamp with { BoxMin = new Vector3(0.3f, -0.2f, 0f) },                  // inverted on X
+      Lamp with { BoxMax = new Vector3(0.2f, 0.2f, -1f) },                  // inverted on Z
+      Lamp with { BoxMin = new Vector3(float.NaN, -0.2f, 0f) },
+      Lamp with { BoxMax = new Vector3(0.2f, float.PositiveInfinity, 1.7f) },
+      Lamp with { BoxMax = new Vector3(Beyond, 0.2f, 1.7f) },
+      Lamp with { BoxMin = new Vector3(-0.2f, -0.2f, 1.7f) },               // body with no height
+      Lamp with { Occupancy = EnOccupancy.Surface | EnOccupancy.Body, BoxMax = new Vector3(0.2f, 0.2f, 0f) },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidSpecs))]
+    public void AddEntityType_InvalidSpec_ThrowsArgumentExceptionAndChangesNothing(LilEntityTypeSpec spec)
+    {
+      // Arrange: Editor on a new map.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+
+      // Act/Assert: Rejected without interning the key or adding an entry.
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.AddEntityType(spec));
+    }
+
+    [Fact]
+    public void AddEntityType_NullSpecOrKey_ThrowsArgumentNullException()
+    {
+      // Arrange: Editor on a new map.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+
+      // Act/Assert: Missing spec and missing key are rejected.
+      Assert.Throws<ArgumentNullException>(() => editor.AddEntityType(null!));
+      Assert.Throws<ArgumentNullException>(() => editor.AddEntityType(Lamp with { Key = null! }));
+    }
+
+    [Fact]
+    public void AddEntityType_FlatSurfaceAndPointMarker_AreAccepted()
+    {
+      // Arrange: Editor on a new map; a flat decal and a point marker.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      var decal = new LilEntityTypeSpec { Key = "decal", BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 0f), Occupancy = EnOccupancy.Surface };
+      var marker = new LilEntityTypeSpec { Key = "marker", Occupancy = EnOccupancy.None };
+
+      // Act: Add both.
+      var decalIndex = editor.AddEntityType(decal);
+      var markerIndex = editor.AddEntityType(marker);
+
+      // Assert: Both stored.
+      Assert.Equal(1, decalIndex);
+      Assert.Equal(2, markerIndex);
+      Assert.Equal(3, editor.Map.EntityTypes.Count);
+    }
+  }
+
+  /// <summary>Lookup by key, and the key index after construction on an existing map.</summary>
+  public sealed class LookupTests
+  {
+    [Fact]
+    public void TryGetEntityType_FindsAddedAndMissesUnknown()
+    {
+      // Arrange: Editor with the lamp; a finish whose key is a known string but no entity type.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      var lamp = editor.AddEntityType(Lamp);
+      editor.AddFinish("shared");
+
+      // Act: Look up the lamp, an unknown key and the finish's key.
+      var foundLamp = editor.TryGetEntityType(Lamp.Key, out var lampIndex);
+      var foundUnknown = editor.TryGetEntityType("ent.unknown", out var unknownIndex);
+      var foundShared = editor.TryGetEntityType("shared", out _);
+
+      // Assert: Only the lamp is found.
+      Assert.True(foundLamp, "Lamp key was not found.");
+      Assert.Equal(lamp, lampIndex);
+      Assert.False(foundUnknown, "Unknown key should not be found.");
+      Assert.Equal(0, unknownIndex);
+      Assert.False(foundShared, "A finish key should not be found among entity types.");
+    }
+
+    [Fact]
+    public void NewEditor_OnExistingMap_DeduplicatesAgainstStoredEntries()
+    {
+      // Arrange: A map filled through a first editor.
+      var map = new LilMap();
+      var lamp = new LevelMapEditor(map, 0).AddEntityType(Lamp);
+
+      // Act: Add the same entry, and a conflicting one, through a second editor.
+      var second = new LevelMapEditor(map, 0);
+      var again = second.AddEntityType(Lamp with { });
+
+      // Assert: The stored entry is found and a conflict is still detected.
+      Assert.Equal(lamp, again);
+      Assert.True(second.TryGetEntityType(Lamp.Key, out var found), "Lamp key was not found after construction.");
+      Assert.Equal(lamp, found);
+      EditorAssert.Rejected<InvalidOperationException>(map, () => second.AddEntityType(Lamp with { Occupancy = EnOccupancy.Surface }));
+    }
+  }
+}

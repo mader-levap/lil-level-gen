@@ -20,14 +20,25 @@ public sealed class LevelMapEditorPassageEntityTests
 {
   #region Helpers
 
-  /// <summary>Editor over a fresh <see cref="TestMaps.HallCellar"/> map (layout: see there).</summary>
-  private static LevelMapEditor NewEditor() => TestMaps.HallCellar.CreateEditor();
+  /// <summary>Index of the "prop.crate" entity type every <see cref="NewEditor"/> map holds.</summary>
+  private const ushort CrateType = 1;
 
-  /// <summary>A valid free-standing prop in the middle of cell (1, 1, 0).</summary>
+  /// <summary>
+  /// Editor over a fresh <see cref="TestMaps.HallCellar"/> map (layout: see there), with the "prop.crate"
+  /// entity type added as <see cref="CrateType"/>.
+  /// </summary>
+  private static LevelMapEditor NewEditor()
+  {
+    var editor = TestMaps.HallCellar.CreateEditor();
+    TestMaps.EntityType(editor, "prop.crate");
+    return editor;
+  }
+
+  /// <summary>A valid free-standing prop (a crate) in the middle of cell (1, 1, 0).</summary>
   private static readonly LilEntitySpec Prop = new()
   {
     Kind = EnEntityKind.Prop,
-    Key = "prop.crate",
+    Type = CrateType,
     SpaceId = 1,
     Anchor = new LilPoint(1, 1, 0),
     Position = new Vector3(1.5f, 1.5f, 0.5f),
@@ -130,12 +141,11 @@ public sealed class LevelMapEditorPassageEntityTests
       // Act: Add the prop with a rotation.
       var id = editor.AddEntity(Prop with { Rotation = rotation });
 
-      // Assert: Id 1, fields copied, key interned.
+      // Assert: Id 1, fields copied, type stored.
       var entity = Assert.Single(editor.Map.Entities);
       Assert.Equal(1, id);
       Assert.Equal(EnEntityKind.Prop, entity.Kind);
-      Assert.True(editor.TryGetStringId("prop.crate", out var key));
-      Assert.Equal(key, entity.Key);
+      Assert.Equal(CrateType, entity.Type);
       Assert.Equal((Prop.Anchor, Prop.Position, rotation, EnMount.None), (entity.Anchor, entity.Position, entity.Rotation, entity.Mount));
       Assert.Null(entity.PoiId);
     }
@@ -299,8 +309,8 @@ public sealed class LevelMapEditorPassageEntityTests
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { SpaceId = 9 }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Kind = (EnEntityKind)50 }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Mount = (EnMount)50 }));
-      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Key = "" }));
-      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Key = null! }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Type = 0 }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Type = 99 }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Kind = EnEntityKind.Poi }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { PoiId = Guid.NewGuid() }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Kind = EnEntityKind.Poi, PoiId = Guid.Empty }));
@@ -357,9 +367,9 @@ public sealed class LevelMapEditorPassageEntityTests
       // Arrange: A POI entity with a piece, and a piece of another entity.
       var editor = NewHouseEditor();
       var poi = Guid.NewGuid();
-      var spec = new LilEntitySpec { Kind = EnEntityKind.Poi, PoiId = poi, Key = "poi.key", SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) };
+      var spec = new LilEntitySpec { Kind = EnEntityKind.Poi, PoiId = poi, Type = TestMaps.EntityType(editor, "poi.key"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) };
       var entity = editor.AddEntity(spec);
-      var other = editor.AddEntity(spec with { Kind = EnEntityKind.Prop, PoiId = null, Key = "prop.other" });
+      var other = editor.AddEntity(spec with { Kind = EnEntityKind.Prop, PoiId = null, Type = TestMaps.EntityType(editor, "prop.other") });
       AddPiece(editor, EnPieceSource.Entity, entity, "key.mesh");
       AddPiece(editor, EnPieceSource.Entity, other, "other.mesh");
 
@@ -379,7 +389,7 @@ public sealed class LevelMapEditorPassageEntityTests
     {
       // Arrange: A POI entity.
       var editor = NewHouseEditor();
-      var spec = new LilEntitySpec { Kind = EnEntityKind.Poi, PoiId = Guid.NewGuid(), Key = "poi.key", SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) };
+      var spec = new LilEntitySpec { Kind = EnEntityKind.Poi, PoiId = Guid.NewGuid(), Type = TestMaps.EntityType(editor, "poi.key"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) };
       editor.RemoveEntity(editor.AddEntity(spec));
 
       // Act: Realize the POI again with the same editor.
@@ -407,7 +417,7 @@ public sealed class LevelMapEditorPassageEntityTests
     {
       // Arrange: One, removed.
       var editor = NewHouseEditor();
-      editor.RemoveEntity(editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Key = "prop", SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) }));
+      editor.RemoveEntity(editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = TestMaps.EntityType(editor, "prop"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) }));
 
       // Act/Assert: Removed, zero and unknown ids are rejected.
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.RemoveEntity(1));

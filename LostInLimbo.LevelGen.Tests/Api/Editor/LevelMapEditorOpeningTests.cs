@@ -328,7 +328,7 @@ public sealed class LevelMapEditorOpeningTests
       var door = editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = TestMaps.TwoSpaceHouse.DoorRect, Kind = EnOpeningKind.Doorway, PassageId = passage });
       editor.MarkPassageRealized(passage);
       var window = editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.X, 4, 3, 0, 1, 1), Kind = EnOpeningKind.Window });
-      var lamp = editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Key = "prop.lamp", SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) });
+      var lamp = editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = TestMaps.EntityType(editor, "prop.lamp"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) });
       AddPiece(editor, EnPieceSource.Opening, door, "frame");
       AddPiece(editor, EnPieceSource.Entity, lamp, "lamp");
       AddPiece(editor, EnPieceSource.Opening, window, "other.frame");

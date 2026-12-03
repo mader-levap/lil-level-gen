@@ -109,6 +109,9 @@ internal static class WorldBinaryFormat
   /// <summary>Serialized finish: key.</summary>
   public const int FinishSize = IntSize;
 
+  /// <summary>Serialized entity type: box min, box max, occupancy, key.</summary>
+  public const int EntityTypeSize = Vector3Size * 2 + EnumSize + IntSize;
+
   /// <summary>
   /// Smallest serialized space: removed flag, bounds presence flag, and the two chunk counts of its
   /// grid block (written after the objects, but part of the same section).
@@ -136,8 +139,8 @@ internal static class WorldBinaryFormat
   /// <summary>Serialized portal: removed, two ends, turn, direction.</summary>
   public const int PortalSize = FlagSize + PortalEndSize * 2 + EnumSize * 2;
 
-  /// <summary>Smallest serialized entity: removed, kind, key, space, position, rotation, anchor, mount, POI presence.</summary>
-  public const int MinEntitySize = FlagSize + EnumSize + IntSize * 2 + Vector3Size + QuaternionSize + PointSize + EnumSize + FlagSize;
+  /// <summary>Smallest serialized entity: removed, kind, type, space, position, rotation, anchor, mount, POI presence.</summary>
+  public const int MinEntitySize = FlagSize + EnumSize + UShortSize + IntSize + Vector3Size + QuaternionSize + PointSize + EnumSize + FlagSize;
 
   /// <summary>
   /// Smallest serialized piece: asset key, variant, space, position, rotation, scale, and its source

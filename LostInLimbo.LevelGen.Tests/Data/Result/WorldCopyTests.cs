@@ -1,6 +1,7 @@
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -319,6 +320,7 @@ public sealed class WorldCopyTests
     copy.Map.Areas[0].Tags.Add(99);
     copy.Map.Openings[0].Secret = false;
     copy.Map.Strings.Add("copy only");
+    copy.Map.EntityTypes[1].Occupancy = EnOccupancy.None;
 
     // Assert: The source keeps its values.
     Assert.Equal(LilCell.Solid(1), source.Map.Spaces[0].GetCell(cell));
@@ -326,5 +328,6 @@ public sealed class WorldCopyTests
     Assert.Equal(TestMaps.FullyPopulated.Create().Areas[0].Tags, source.Map.Areas[0].Tags);
     Assert.True(source.Map.Openings[0].Secret, "Source opening should stay secret.");
     Assert.DoesNotContain("copy only", source.Map.Strings);
+    Assert.NotEqual(EnOccupancy.None, source.Map.EntityTypes[1].Occupancy);
   }
 }

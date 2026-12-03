@@ -21,8 +21,9 @@ namespace LostInLimbo.LevelGen.Api.Editor;
 /// <para>
 /// Construction checks the fundamentals and references the editor indexes with (see
 /// <see cref="LevelMapValidation"/>), then rebuilds all bookkeeping from the map: the string interner,
-/// the table key dictionaries, the portal index, the POI ids of live entities and the bounds counts. It rewrites the stored
-/// <c>Bounds</c> of every area and space from the grids, so bounds left stale by hand edits are repaired.
+/// the table key dictionaries (boundary types, finishes, entity types), the portal index, the POI ids of
+/// live entities and the bounds counts. It rewrites the stored <c>Bounds</c> of every area and space
+/// from the grids, so bounds left stale by hand edits are repaired.
 /// An editor constructed on the same map continues with the same ids, strings and bounds, so generation
 /// can pause and resume deterministically.
 /// </para>
@@ -52,6 +53,9 @@ public sealed partial class LevelMapEditor
   /// <summary>Key (string id) → index in <see cref="LilMap.Finishes"/>; entry 0 not included.</summary>
   private readonly Dictionary<int, ushort> _finishesByKey = [];
 
+  /// <summary>Key (string id) → index in <see cref="LilMap.EntityTypes"/>; entry 0 not included.</summary>
+  private readonly Dictionary<int, ushort> _entityTypesByKey = [];
+
   /// <summary>Per-layer counts keeping area and space bounds tight.</summary>
   private readonly BoundsTracker _bounds;
 
@@ -80,6 +84,7 @@ public sealed partial class LevelMapEditor
     _stringIds = new Dictionary<string, int>(LevelMapQueries.GetStringIds(map), StringComparer.Ordinal);
     IndexTable(map.BoundaryTypes, entry => entry.Key, _boundaryTypesByKey);
     IndexTable(map.Finishes, entry => entry.Key, _finishesByKey);
+    IndexTable(map.EntityTypes, entry => entry.Key, _entityTypesByKey);
     PortalIndex = new Dictionary<LilFaceSideRef, LilPortalEndRef>(LevelMapQueries.GetPortalIndex(map));
     foreach (var entity in map.Entities)
     {
@@ -188,6 +193,48 @@ public sealed partial class LevelMapEditor
     return index;
   }
 
+  /// <summary>
+  /// Add an entity type, or find the identical one already in the table. The key identifies an entry:
+  /// the same key with identical fields returns the existing index.
+  /// </summary>
+  /// <param name="spec">The entity type.</param>
+  /// <returns>Its index in <see cref="LilMap.EntityTypes"/> (never 0).</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="spec"/> or its key is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">
+  /// The key is empty, an occupancy bit is undefined, or the box is invalid: a corner not finite or outside
+  /// the coordinate limits, <c>BoxMin</c> above <c>BoxMax</c> on an axis, or a <see cref="EnOccupancy.Body"/>
+  /// box without a positive extent on every axis.
+  /// </exception>
+  /// <exception cref="InvalidOperationException">
+  /// The key exists with different fields, or the table already holds <see cref="LilMap.MaxTableCount"/> entries.
+  /// </exception>
+  public ushort AddEntityType(LilEntityTypeSpec spec)
+  {
+    if (spec is null) throw new ArgumentNullException(nameof(spec));
+    CheckKey(spec.Key, nameof(spec));
+    if (!MapRules.IsValidOccupancy(spec.Occupancy, isEntryZero: false))
+      throw new ArgumentException($"Occupancy {spec.Occupancy} uses undefined bits.", nameof(spec));
+    if (!MapRules.IsValidEntityTypeBox(spec.BoxMin, spec.BoxMax, spec.Occupancy, isEntryZero: false))
+      throw new ArgumentException(
+        $"Entity type box {spec.BoxMin}..{spec.BoxMax} is invalid: corners must be finite and within the coordinate limits, min at most max on every axis, and a Body box needs volume.",
+        nameof(spec));
+
+    if (TryGetStringId(spec.Key, out var key) && _entityTypesByKey.TryGetValue(key, out var existing))
+    {
+      var entry = Map.EntityTypes[existing];
+      if (entry.BoxMin.Equals(spec.BoxMin) && entry.BoxMax.Equals(spec.BoxMax) && entry.Occupancy == spec.Occupancy) return existing;
+      throw new InvalidOperationException(
+        $"Entity type \"{spec.Key}\" already exists with different fields (box {entry.BoxMin}..{entry.BoxMax}, occupancy {entry.Occupancy}).");
+    }
+
+    CheckTableRoom(Map.EntityTypes.Count, "entity type");
+    var index = (ushort)Map.EntityTypes.Count;
+    key = Intern(spec.Key);
+    Map.EntityTypes.Add(new LilEntityType { Id = index, Key = key, BoxMin = spec.BoxMin, BoxMax = spec.BoxMax, Occupancy = spec.Occupancy });
+    _entityTypesByKey.Add(key, index);
+    return index;
+  }
+
   /// <summary>Look up a boundary type by key.</summary>
   /// <param name="key">Semantic key.</param>
   /// <param name="index">Its index when found; 0 otherwise.</param>
@@ -208,6 +255,17 @@ public sealed partial class LevelMapEditor
   {
     index = 0;
     return TryGetStringId(key, out var keyId) && _finishesByKey.TryGetValue(keyId, out index);
+  }
+
+  /// <summary>Look up an entity type by key.</summary>
+  /// <param name="key">Semantic key.</param>
+  /// <param name="index">Its index when found; 0 otherwise.</param>
+  /// <returns><see langword="true"/> when an entry (other than entry 0) has this key.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
+  public bool TryGetEntityType(string key, out ushort index)
+  {
+    index = 0;
+    return TryGetStringId(key, out var keyId) && _entityTypesByKey.TryGetValue(keyId, out index);
   }
 
   #endregion

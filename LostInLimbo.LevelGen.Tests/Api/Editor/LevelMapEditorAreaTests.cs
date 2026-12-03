@@ -456,7 +456,7 @@ public sealed class LevelMapEditorAreaTests
     {
       // Arrange: A prop in the kitchen.
       var editor = NewTreeEditor();
-      editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Key = "prop.table", SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) });
+      editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = TestMaps.EntityType(editor, "prop.table"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) });
 
       // Act: Remove the kitchen.
       editor.RemoveArea(TestMaps.HouseTree.Kitchen);

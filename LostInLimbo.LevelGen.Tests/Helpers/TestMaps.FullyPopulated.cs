@@ -107,6 +107,8 @@ internal static partial class TestMaps
       var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall.interior", Kind = EnBoundaryKind.Wall, Flags = SolidMountable, Thickness = 0.2f });
       var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab.concrete", Kind = EnBoundaryKind.Slab, Flags = Solid, Thickness = 0.3f });
       var plaster = editor.AddFinish("plaster.white");
+      // A flat surface-only entity type with an asymmetric box, so the table carries every field kind.
+      editor.AddEntityType(new LilEntityTypeSpec { Key = "decal.stain", BoxMin = new Vector3(-0.5f, -0.25f, 0f), BoxMax = new Vector3(0.5f, 0.75f, 0f), Occupancy = EnOccupancy.Surface });
       editor.FillCells(MainSpace, Box(-18, -2, -3, 3, 1, -1), LilCell.Solid(1));
       editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.Z, 0, -18, -2, 22, 4), new LilFace(slab, 0, plaster, 0));
       editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.X, 0, -2, 0, 4, 2), new LilFace(wall, plaster, plaster, 0));
@@ -146,10 +148,10 @@ internal static partial class TestMaps
 
       editor.AddEntity(new LilEntitySpec
       {
-        Kind = EnEntityKind.Poi, Key = "poi.chest", SpaceId = MainSpace, Anchor = new LilPoint(-5, -1, 0), Mount = EnMount.Floor,
+        Kind = EnEntityKind.Poi, Type = EntityType(editor, "poi.chest"), SpaceId = MainSpace, Anchor = new LilPoint(-5, -1, 0), Mount = EnMount.Floor,
         Position = new Vector3(-4.5f, -0.5f, 0f), Rotation = new Quaternion(0f, 0f, 0.70710677f, 0.70710677f), PoiId = PoiId,
       });
-      editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Key = "prop.bed", SpaceId = MainSpace, Anchor = new LilPoint(-3, 0, 0), Position = new Vector3(-2.5f, 0.5f, 0.5f) });
+      editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = EntityType(editor, "prop.bed"), SpaceId = MainSpace, Anchor = new LilPoint(-3, 0, 0), Position = new Vector3(-2.5f, 0.5f, 0.5f) });
     }
 
     /// <summary>One removed object of every kind, made by the removal helpers.</summary>
@@ -168,7 +170,7 @@ internal static partial class TestMaps
       });
       editor.RemovePortal(portal);
       editor.Map.Portals[portal - 1].Direction = EnPassageDirection.OneWay;
-      editor.RemoveEntity(editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Key = "prop.bed", SpaceId = MainSpace, Anchor = new LilPoint(-2, -1, 0), Position = new Vector3(-1.5f, -0.5f, 0.5f) }));
+      editor.RemoveEntity(editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = EntityType(editor, "prop.bed"), SpaceId = MainSpace, Anchor = new LilPoint(-2, -1, 0), Position = new Vector3(-1.5f, -0.5f, 0.5f) }));
     }
 
     /// <summary>Pieces from cells, faces and the doorway; one with every placement field set.</summary>

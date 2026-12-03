@@ -67,6 +67,18 @@ internal static class MapBinaryWriter
       writer.Write(entry.Key);
     }
 
+    var entityTypes = CheckTable(Require(map.EntityTypes, "Map.EntityTypes"), "Map.EntityTypes");
+    writer.Write(entityTypes.Count);
+    for (var index = 0; index < entityTypes.Count; index++)
+    {
+      var entry = Require(entityTypes[index], "Map.EntityTypes item");
+      CheckTableId(entry.Id, index, "Map.EntityTypes");
+      WriteVector3(writer, entry.BoxMin);
+      WriteVector3(writer, entry.BoxMax);
+      WriteFlags(writer, entry.Occupancy, "LilEntityType.Occupancy");
+      writer.Write(entry.Key);
+    }
+
     var spaces = Require(map.Spaces, "Map.Spaces");
     WriteObjects(writer, spaces, "Map.Spaces", WriteSpaceHeader);
     WriteObjects(writer, Require(map.Areas, "Map.Areas"), "Map.Areas", WriteArea);
@@ -204,7 +216,7 @@ internal static class MapBinaryWriter
   private static void WriteEntity(BinaryWriter writer, LilEntity entity)
   {
     WriteEnum(writer, entity.Kind, "LilEntity.Kind");
-    writer.Write(entity.Key);
+    writer.Write(entity.Type);
     writer.Write(entity.SpaceId);
     WriteVector3(writer, entity.Position);
     WriteQuaternion(writer, entity.Rotation);
@@ -387,12 +399,13 @@ internal static class MapBinaryWriter
     writer.Write(value.W);
   }
 
-  /// <summary>Writes boundary flags as one byte; only defined bits may be set.</summary>
-  private static void WriteFlags(BinaryWriter writer, EnBoundaryFlags value, string path)
+  /// <summary>Writes a <c>[Flags]</c> value as one byte; only defined bits may be set.</summary>
+  /// <typeparam name="T">Byte-sized flags enum.</typeparam>
+  private static void WriteFlags<T>(BinaryWriter writer, T value, string path) where T : struct, Enum
   {
-    var raw = (byte)value;
-    if (!EnumBytes<EnBoundaryFlags>.HasOnlyDefinedBits(raw))
-      throw new ArgumentException($"World holds undefined {nameof(EnBoundaryFlags)} bits {raw} at {path}.", WorldParam);
+    var raw = Convert.ToByte(value, System.Globalization.CultureInfo.InvariantCulture);
+    if (!EnumBytes<T>.HasOnlyDefinedBits(raw))
+      throw new ArgumentException($"World holds undefined {typeof(T).Name} bits {raw} at {path}.", WorldParam);
     writer.Write(raw);
   }
 

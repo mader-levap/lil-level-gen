@@ -20,6 +20,7 @@ public sealed class LilMapTests
     var boundary = Assert.Single(map.BoundaryTypes);
     Assert.Equal(new LilBoundaryType { Id = 0, Kind = EnBoundaryKind.None, Flags = EnBoundaryFlags.None, Key = 0 }, boundary);
     Assert.Equal(new LilFinish(), Assert.Single(map.Finishes));
+    Assert.Equal(new LilEntityType { Id = 0, Key = 0, BoxMin = Vector3.Zero, BoxMax = Vector3.Zero, Occupancy = EnOccupancy.None }, Assert.Single(map.EntityTypes));
     Assert.Empty(map.Spaces);
     Assert.Empty(map.Areas);
     Assert.Empty(map.Openings);

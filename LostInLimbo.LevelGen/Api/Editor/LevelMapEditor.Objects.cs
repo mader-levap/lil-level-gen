@@ -112,7 +112,8 @@ public sealed partial class LevelMapEditor
   /// <returns>The new entity's id.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="spec"/> is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">
-  /// The space is unknown or removed; the kind or mount is undefined; the key is empty; <c>PoiId</c> is
+  /// The space is unknown or removed; the kind or mount is undefined; the type is 0 or not in
+  /// <see cref="LilMap.EntityTypes"/>; <c>PoiId</c> is
   /// set on a kind other than <see cref="EnEntityKind.Poi"/>, missing on a POI or <see cref="Guid.Empty"/>;
   /// the anchor or position is outside the coordinate limits; the position is not finite, outside the
   /// anchor box or off the mounted face's plane; the rotation is not a finite unit quaternion.
@@ -126,13 +127,14 @@ public sealed partial class LevelMapEditor
     if (spec is null) throw new ArgumentNullException(nameof(spec));
     var space = GetLiveSpace(spec.SpaceId, nameof(spec));
     CheckEntityInput(spec);
+    CheckEntityType(spec.Type, nameof(spec));
     CheckEntityState(space, spec);
 
     var entity = new LilEntity
     {
       Id = Map.Entities.Count + 1,
       Kind = spec.Kind,
-      Key = Intern(spec.Key),
+      Type = spec.Type,
       SpaceId = spec.SpaceId,
       Position = spec.Position,
       Rotation = spec.Rotation,
@@ -151,7 +153,6 @@ public sealed partial class LevelMapEditor
     const string param = nameof(spec);
     CheckDefined(spec.Kind, "Entity kind", param);
     CheckDefined(spec.Mount, "Mount", param);
-    if (string.IsNullOrEmpty(spec.Key)) throw new ArgumentException("The entity key must not be null or empty.", param);
     if (!MapRules.IsValidPoiLink(spec.Kind, spec.PoiId))
       throw new ArgumentException("A non-empty PoiId must be set exactly when the kind is Poi.", param);
     if (!CoordinateLimits.IsCellInLimits(spec.Anchor))
@@ -164,6 +165,13 @@ public sealed partial class LevelMapEditor
       throw new ArgumentException($"Position {spec.Position} lies outside anchor cell {spec.Anchor}.", param);
     if (spec.Mount != EnMount.None && !MapRules.IsOnMountPlane(spec.Position, spec.Anchor, spec.Mount))
       throw new ArgumentException($"Position {spec.Position} is off the plane of mount {spec.Mount} of cell {spec.Anchor}.", param);
+  }
+
+  /// <summary>Reject entity type 0 (the "none" entry) or an index outside <see cref="LilMap.EntityTypes"/>.</summary>
+  private void CheckEntityType(ushort type, string paramName)
+  {
+    if (type == 0 || type >= Map.EntityTypes.Count)
+      throw new ArgumentException($"Entity type {type} does not exist; add it with AddEntityType (the table has {Map.EntityTypes.Count} entries, entry 0 is reserved).", paramName);
   }
 
   /// <summary>Checks of an entity spec against the map's current state.</summary>

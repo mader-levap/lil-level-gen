@@ -96,7 +96,8 @@ internal static class MapIntegrity
     (string Name, object? List)[] lists =
     [
       (nameof(map.Strings), map.Strings), (nameof(map.Spaces), map.Spaces), (nameof(map.Areas), map.Areas),
-      (nameof(map.BoundaryTypes), map.BoundaryTypes), (nameof(map.Finishes), map.Finishes), (nameof(map.Openings), map.Openings),
+      (nameof(map.BoundaryTypes), map.BoundaryTypes), (nameof(map.Finishes), map.Finishes), (nameof(map.EntityTypes), map.EntityTypes),
+      (nameof(map.Openings), map.Openings),
       (nameof(map.Features), map.Features), (nameof(map.Passages), map.Passages), (nameof(map.Portals), map.Portals),
       (nameof(map.Entities), map.Entities), (nameof(map.Pieces), map.Pieces),
     ];
@@ -133,6 +134,7 @@ internal static class MapIntegrity
     ReportNullEntries(map.Areas, "area", id => LilIssueSubject.Area(id + 1), issues);
     ReportNullEntries(map.BoundaryTypes, "boundary type", LilIssueSubject.BoundaryType, issues);
     ReportNullEntries(map.Finishes, "finish", LilIssueSubject.Finish, issues);
+    ReportNullEntries(map.EntityTypes, "entity type", LilIssueSubject.EntityType, issues);
     ReportNullEntries(map.Openings, "opening", id => LilIssueSubject.Opening(id + 1), issues);
     ReportNullEntries(map.Features, "feature", id => LilIssueSubject.Feature(id + 1), issues);
     ReportNullEntries(map.Passages, "passage", id => LilIssueSubject.Passage(id + 1), issues);
@@ -172,15 +174,22 @@ internal static class MapIntegrity
       if (entry.Id != index)
         issues.Error(EnIssueCode.MapIdNotDense, $"Finish at index {index} has id {entry.Id}.", LilIssueSubject.Finish(index));
     });
+    ForEachEntry(map.EntityTypes, (entry, index) =>
+    {
+      if (entry.Id != index)
+        issues.Error(EnIssueCode.MapIdNotDense, $"Entity type at index {index} has id {entry.Id}.", LilIssueSubject.EntityType(index));
+    });
   }
 
-  /// <summary>Reports boundary type and finish tables over <see cref="LilMap.MaxTableCount"/> entries.</summary>
+  /// <summary>Reports boundary type, finish and entity type tables over <see cref="LilMap.MaxTableCount"/> entries.</summary>
   private static void CheckTableSizes(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     if (map.BoundaryTypes is { Count: > LilMap.MaxTableCount } boundaryTypes)
       issues.Error(EnIssueCode.MapTableTooLarge, $"Boundary type table holds {boundaryTypes.Count} entries; at most {LilMap.MaxTableCount} are allowed.");
     if (map.Finishes is { Count: > LilMap.MaxTableCount } finishes)
       issues.Error(EnIssueCode.MapTableTooLarge, $"Finish table holds {finishes.Count} entries; at most {LilMap.MaxTableCount} are allowed.");
+    if (map.EntityTypes is { Count: > LilMap.MaxTableCount } entityTypes)
+      issues.Error(EnIssueCode.MapTableTooLarge, $"Entity type table holds {entityTypes.Count} entries; at most {LilMap.MaxTableCount} are allowed.");
   }
 
   /// <summary>Reports chunk keys outside the key range, in both grids of every space (removed ones included).</summary>
@@ -243,13 +252,15 @@ internal static class MapIntegrity
 
   #region Stage 2: references
 
-  /// <summary>Checks the keys (string ids) of the boundary type and finish tables.</summary>
+  /// <summary>Checks the keys (string ids) of the boundary type, finish and entity type tables.</summary>
   private static void CheckTableKeys(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     for (var index = 0; index < map.BoundaryTypes.Count; index++)
       CheckString(map, issues, map.BoundaryTypes[index].Key, $"Boundary type {index} Key", LilIssueSubject.BoundaryType(index));
     for (var index = 0; index < map.Finishes.Count; index++)
       CheckString(map, issues, map.Finishes[index].Key, $"Finish {index} Key", LilIssueSubject.Finish(index));
+    for (var index = 0; index < map.EntityTypes.Count; index++)
+      CheckString(map, issues, map.EntityTypes[index].Key, $"Entity type {index} Key", LilIssueSubject.EntityType(index));
   }
 
   /// <summary>Checks areas: space, parent, children and string ids of live areas; the parent of removed ones.</summary>
@@ -320,7 +331,8 @@ internal static class MapIntegrity
     {
       var subject = LilIssueSubject.Entity(entity.Id);
       CheckId(map.Spaces, entity.SpaceId, required: true, allowRemoved: false, issues, subject, $"Entity {entity.Id} SpaceId", LilIssueSubject.Space);
-      CheckString(map, issues, entity.Key, $"Entity {entity.Id} Key", subject);
+      if (entity.Type >= map.EntityTypes.Count)
+        issues.Error(EnIssueCode.MapTableIndexOutOfRange, $"Entity {entity.Id} has Type {entity.Type}; the entity type table has {map.EntityTypes.Count} entries.", subject);
     }
   }
 

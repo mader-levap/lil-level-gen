@@ -145,6 +145,75 @@ public sealed class MapGeometryChecksTests
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapTableKeyDuplicate, LilIssueSubject.BoundaryType(Wall), LilIssueSubject.BoundaryType(Slab));
     }
 
+    [Fact]
+    public void EntityTypeKeyInvalidOrDuplicate_IsReported()
+    {
+      // Arrange: Entity type 0 with a key; a second type with the key of the first.
+      var map = Annexed.Create();
+      map.EntityTypes[0].Key = map.Finishes[1].Key;
+      var chair = map.EntityTypes[1];
+      map.EntityTypes.Add(chair with { Id = 2 });
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: The key on entry 0 and the duplicate are reported, naming entity types.
+      IssueAssert.Contains(result, EnIssueCode.MapTableKeyInvalid, LilIssueSubject.EntityType(0));
+      IssueAssert.Contains(result, EnIssueCode.MapTableKeyDuplicate, LilIssueSubject.EntityType(1), LilIssueSubject.EntityType(2));
+    }
+
+    public static TheoryData<int, Vector3, Vector3, EnOccupancy> InvalidEntityTypeBoxes => new()
+    {
+      { 1, new Vector3(0.3f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.5f), EnOccupancy.Body },      // inverted on X
+      { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0f), EnOccupancy.Body },      // body, flat
+      { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, -0.1f), EnOccupancy.Surface }, // inverted on Z
+      { 1, new Vector3(float.NaN, 0f, 0f), new Vector3(0.25f, 0.25f, 0.5f), EnOccupancy.Body },
+      { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(float.PositiveInfinity, 0.25f, 0.5f), EnOccupancy.Body },
+      { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(CoordinateLimits.MaxCoordinate + 1f, 0.25f, 0.5f), EnOccupancy.Body },
+      { 0, Vector3.Zero, new Vector3(0f, 0f, 0.1f), EnOccupancy.None },                               // entry 0 not zero
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidEntityTypeBoxes))]
+    public void EntityTypeBoxInvalid_IsReported(int index, Vector3 min, Vector3 max, EnOccupancy occupancy)
+    {
+      // Arrange: The box and occupancy.
+      var map = Annexed.Create();
+      map.EntityTypes[index].BoxMin = min;
+      map.EntityTypes[index].BoxMax = max;
+      map.EntityTypes[index].Occupancy = occupancy;
+
+      // Act/Assert: Reported.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityTypeBoxInvalid, LilIssueSubject.EntityType(index));
+    }
+
+    [Theory]
+    [InlineData(1, (EnOccupancy)0x80)]
+    [InlineData(0, EnOccupancy.Surface)]
+    public void EntityTypeOccupancyInvalid_IsReported(int index, EnOccupancy occupancy)
+    {
+      // Arrange: The occupancy.
+      var map = Annexed.Create();
+      map.EntityTypes[index].Occupancy = occupancy;
+
+      // Act/Assert: Reported.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityTypeOccupancyInvalid, LilIssueSubject.EntityType(index));
+    }
+
+    [Fact]
+    public void EntityTypeFlatSurfaceAndPointMarker_AreValid()
+    {
+      // Arrange: The chair type made a flat decal; a point marker type added.
+      var map = Annexed.Create();
+      map.EntityTypes[1].BoxMax = map.EntityTypes[1].BoxMax with { Z = map.EntityTypes[1].BoxMin.Z };
+      map.EntityTypes[1].Occupancy = EnOccupancy.Surface;
+      map.Strings.Add("marker");
+      map.EntityTypes.Add(new LilEntityType { Id = 2, Key = map.Strings.Count - 1 });
+
+      // Act/Assert: No issue.
+      IssueAssert.Clean(Validate(map));
+    }
+
     [Theory]
     [InlineData(0, EnBoundaryKind.Wall)]
     [InlineData(1, EnBoundaryKind.None)]
@@ -287,7 +356,7 @@ public sealed class MapGeometryChecksTests
     {
       // Arrange: A removed entity with a NaN position and a non-unit rotation.
       var map = Annexed.Create();
-      map.Entities.Add(new LilEntity { Id = 2, Removed = true, SpaceId = 1, Key = 1, Position = new Vector3(float.NaN), Rotation = default });
+      map.Entities.Add(new LilEntity { Id = 2, Removed = true, SpaceId = 1, Type = 1, Position = new Vector3(float.NaN), Rotation = default });
 
       // Act/Assert: No issue.
       IssueAssert.Clean(Validate(map));

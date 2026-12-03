@@ -1100,18 +1100,18 @@ public sealed class MapObjectChecksTests
     }
   }
 
-  /// <summary>Entities: anchor, position, key, POI link, mount plane and support.</summary>
+  /// <summary>Entities: anchor, position, type, POI link, mount plane and support.</summary>
   public sealed class EntityTests
   {
     [Fact]
-    public void MissingKey_IsReported()
+    public void TypeZero_IsReported()
     {
-      // Arrange: The chest loses its key.
+      // Arrange: The chest points at the reserved entry 0.
       var map = Storey.Create();
-      map.Entities[0].Key = 0;
+      map.Entities[0].Type = 0;
 
       // Act/Assert: Reported.
-      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityKeyMissing, LilIssueSubject.Entity(1));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityTypeMissing, LilIssueSubject.Entity(1));
     }
 
     [Theory]

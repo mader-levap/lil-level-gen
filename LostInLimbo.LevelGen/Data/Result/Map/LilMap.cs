@@ -4,13 +4,13 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 
 /// <summary>
 /// Concrete representation of the level: spaces with their grids, the area tree, boundary and finish
-/// tables, openings, features, passages, portals, entities and realization pieces. Plain mutable data;
+/// tables, openings, features, passages, portals, entity types, entities and realization pieces. Plain mutable data;
 /// all writes should go through the map editor, which keeps bounds and links consistent.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Zero means "none". Lookup tables (<see cref="Strings"/>, <see cref="BoundaryTypes"/>,
-/// <see cref="Finishes"/>) are indexed by position, an entry's id equals its index, and entry 0 is the
+/// <see cref="Finishes"/>, <see cref="EntityTypes"/>) are indexed by position, an entry's id equals its index, and entry 0 is the
 /// fixed "none" entry (a new map already holds it). Object lists (<see cref="Spaces"/>,
 /// <see cref="Areas"/>, <see cref="Openings"/>, <see cref="Features"/>, <see cref="Passages"/>,
 /// <see cref="Portals"/>, <see cref="Entities"/>) are referenced by id = index + 1; nothing is ever
@@ -25,8 +25,8 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 public sealed record LilMap
 {
   /// <summary>
-  /// Most entries <see cref="BoundaryTypes"/> and <see cref="Finishes"/> may each hold, entry 0 included
-  /// (cells and faces index them with <see langword="ushort"/>).
+  /// Most entries <see cref="BoundaryTypes"/>, <see cref="Finishes"/> and <see cref="EntityTypes"/> may each hold,
+  /// entry 0 included (cells, faces and entities index them with <see langword="ushort"/>).
   /// </summary>
   public const int MaxTableCount = ushort.MaxValue + 1;
 
@@ -44,6 +44,9 @@ public sealed record LilMap
 
   /// <summary>Finishes, indexed by face finishes and <see cref="LilCell.Material"/>; entry 0 is "theme default".</summary>
   public List<LilFinish> Finishes { get; set; } = new() { new LilFinish() };
+
+  /// <summary>Entity types, indexed by <see cref="LilEntity.Type"/>; entry 0 is "none" (used by no entity).</summary>
+  public List<LilEntityType> EntityTypes { get; set; } = new() { new LilEntityType() };
 
   /// <summary>Openings; id = index + 1.</summary>
   public List<LilOpening> Openings { get; set; } = new();

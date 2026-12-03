@@ -43,6 +43,7 @@ public sealed class LilIssueSubjectTests
     AssertMapId(LilIssueSubject.Piece(0), EnIssueSubjectKind.Piece, 1);
     AssertMapId(LilIssueSubject.BoundaryType(0), EnIssueSubjectKind.BoundaryType, 0);
     AssertMapId(LilIssueSubject.Finish(8), EnIssueSubjectKind.Finish, 8);
+    AssertMapId(LilIssueSubject.EntityType(10), EnIssueSubjectKind.EntityType, 10);
     AssertMapId(LilIssueSubject.String(9), EnIssueSubjectKind.String, 9);
   }
 
@@ -90,7 +91,7 @@ public sealed class LilIssueSubjectTests
 
   [Theory]
   [InlineData(0)]
-  [InlineData(17)]
+  [InlineData(18)]
   [InlineData(255)]
   public void Constructor_UndefinedKind_Throws(byte kind)
   {

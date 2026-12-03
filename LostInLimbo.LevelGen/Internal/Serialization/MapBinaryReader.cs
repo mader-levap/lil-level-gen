@@ -46,7 +46,7 @@ internal static class MapBinaryReader
       {
         Id = (ushort)index,
         Kind = ReadEnum<EnBoundaryKind>(reader, "boundary kind"),
-        Flags = ReadBoundaryFlags(reader),
+        Flags = ReadFlags<EnBoundaryFlags>(reader, "boundary flags"),
         Thickness = reader.ReadSingle(),
         Key = reader.ReadInt32(),
       });
@@ -56,11 +56,26 @@ internal static class MapBinaryReader
     var finishes = new List<LilFinish>(Capacity(finishCount));
     for (var index = 0; index < finishCount; index++) finishes.Add(new LilFinish { Id = (ushort)index, Key = reader.ReadInt32() });
 
+    var entityTypeCount = ReadTableCount(reader, "entity type", EntityTypeSize);
+    var entityTypes = new List<LilEntityType>(Capacity(entityTypeCount));
+    for (var index = 0; index < entityTypeCount; index++)
+    {
+      entityTypes.Add(new LilEntityType
+      {
+        Id = (ushort)index,
+        BoxMin = ReadVector3(reader),
+        BoxMax = ReadVector3(reader),
+        Occupancy = ReadFlags<EnOccupancy>(reader, "entity occupancy"),
+        Key = reader.ReadInt32(),
+      });
+    }
+
     var map = new LilMap
     {
       Strings = strings,
       BoundaryTypes = boundaryTypes,
       Finishes = finishes,
+      EntityTypes = entityTypes,
       Spaces = ReadObjects(reader, "space", MinSpaceSize, ReadSpaceHeader),
       Areas = ReadObjects(reader, "area", MinAreaSize, ReadArea),
       Openings = ReadObjects(reader, "opening", MinOpeningSize, ReadOpening),
@@ -218,7 +233,7 @@ internal static class MapBinaryReader
       Id = id,
       Removed = removed,
       Kind = ReadEnum<EnEntityKind>(reader, "entity kind"),
-      Key = reader.ReadInt32(),
+      Type = reader.ReadUInt16(),
       SpaceId = reader.ReadInt32(),
       Position = ReadVector3(reader),
       Rotation = ReadQuaternion(reader),
@@ -423,13 +438,16 @@ internal static class MapBinaryReader
   private static Quaternion ReadQuaternion(BinaryReader reader) =>
     new(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
 
-  /// <summary>Reads boundary flags; only defined bits may be set.</summary>
-  private static EnBoundaryFlags ReadBoundaryFlags(BinaryReader reader)
+  /// <summary>Reads a <c>[Flags]</c> byte; only defined bits may be set.</summary>
+  /// <typeparam name="T">Byte-sized flags enum.</typeparam>
+  /// <param name="reader">Payload reader.</param>
+  /// <param name="what">Name of the value, for error messages.</param>
+  private static T ReadFlags<T>(BinaryReader reader, string what) where T : struct, Enum
   {
     var raw = reader.ReadByte();
-    if (!EnumBytes<EnBoundaryFlags>.HasOnlyDefinedBits(raw))
-      throw Fail($"the boundary flags byte {raw} sets bits outside {nameof(EnBoundaryFlags)}.");
-    return (EnBoundaryFlags)raw;
+    if (!EnumBytes<T>.HasOnlyDefinedBits(raw))
+      throw Fail($"the {what} byte {raw} sets bits outside {typeof(T).Name}.");
+    return (T)Enum.ToObject(typeof(T), raw);
   }
 
   #endregion

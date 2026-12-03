@@ -38,6 +38,16 @@ public sealed class MapEnumValuesTests
     Assert.Equal(4, Enum.GetValues<EnBoundaryFlags>().Length);
   }
 
+  [Fact]
+  public void EnOccupancy_HasPinnedBitValues()
+  {
+    // Assert: One bit per slot kind, None at 0.
+    Assert.Equal(0, (int)EnOccupancy.None);
+    Assert.Equal(1, (int)EnOccupancy.Surface);
+    Assert.Equal(2, (int)EnOccupancy.Body);
+    Assert.Equal(3, Enum.GetValues<EnOccupancy>().Length);
+  }
+
   /// <summary>Asserts the enum's members, in value order, are exactly <paramref name="names"/> at 0, 1, 2...</summary>
   private static void AssertSequential<T>(params string[] names) where T : struct, Enum
   {

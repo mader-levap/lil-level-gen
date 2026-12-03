@@ -44,4 +44,6 @@ public enum EnIssueSubjectKind : byte
   Cells = 15,
   /// <summary>A rectangle of faces in one space (<c>SpaceId</c> + <c>Rect</c>).</summary>
   Faces = 16,
+  /// <summary>An entity type table entry; <c>MapId</c> is its index.</summary>
+  EntityType = 17,
 }

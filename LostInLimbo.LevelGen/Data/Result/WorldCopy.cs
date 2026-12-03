@@ -112,6 +112,7 @@ public static class WorldCopy
       }),
       BoundaryTypes = source.BoundaryTypes.ConvertAll(type => type with { }),
       Finishes = source.Finishes.ConvertAll(finish => finish with { }),
+      EntityTypes = source.EntityTypes.ConvertAll(type => type with { }),
       Openings = source.Openings.ConvertAll(opening => opening with { Locks = [.. opening.Locks] }),
       Features = source.Features.ConvertAll(feature => feature with { }),
       Passages = source.Passages.ConvertAll(passage => passage with

@@ -41,6 +41,7 @@ internal static class MapGeometryChecks
       CheckStrings,
       CheckTableKeys,
       CheckBoundaryTypes,
+      CheckEntityTypes,
       CheckFloats,
       CheckLimits,
       CheckCells,
@@ -69,11 +70,12 @@ internal static class MapGeometryChecks
     }
   }
 
-  /// <summary>Entry 0 has key 0, other entries a non-zero key, no key twice; for boundary types and finishes.</summary>
+  /// <summary>Entry 0 has key 0, other entries a non-zero key, no key twice; for boundary types, finishes and entity types.</summary>
   private static void CheckTableKeys(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     CheckKeys(map.BoundaryTypes, entry => entry.Key, "Boundary type", LilIssueSubject.BoundaryType, issues);
     CheckKeys(map.Finishes, entry => entry.Key, "Finish", LilIssueSubject.Finish, issues);
+    CheckKeys(map.EntityTypes, entry => entry.Key, "Entity type", LilIssueSubject.EntityType, issues);
   }
 
   /// <summary>Key rules of one table.</summary>
@@ -117,6 +119,24 @@ internal static class MapGeometryChecks
         issues.Error(EnIssueCode.MapBoundaryTypeThicknessInvalid, isNone
           ? $"Boundary type 0 has thickness {thickness}; entry 0 has 0."
           : $"Boundary type {index} has thickness {thickness}; it must be finite with 0 < thickness < 1 m.", subject);
+    }
+  }
+
+  /// <summary>Occupancy and box of every entity type.</summary>
+  private static void CheckEntityTypes(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    for (var index = 0; index < map.EntityTypes.Count; index++)
+    {
+      var entry = map.EntityTypes[index];
+      var subject = LilIssueSubject.EntityType(index);
+      var isNone = index == 0;
+      if (!MapRules.IsValidOccupancy(entry.Occupancy, isNone))
+        issues.Error(EnIssueCode.MapEntityTypeOccupancyInvalid, $"Entity type {index} has occupancy {entry.Occupancy}; {(isNone ? "entry 0 has none" : "undefined bits are set")}.", subject);
+      if (!MapRules.IsValidEntityTypeBox(entry.BoxMin, entry.BoxMax, entry.Occupancy, isNone))
+        issues.Error(EnIssueCode.MapEntityTypeBoxInvalid, isNone
+          ? $"Entity type 0 has box {entry.BoxMin}..{entry.BoxMax}; entry 0 has a zero box."
+          : $"Entity type {index} has box {entry.BoxMin}..{entry.BoxMax}; corners must be finite and within the coordinate limits, min at most max on every axis, and a Body box needs volume.",
+          subject);
     }
   }
 

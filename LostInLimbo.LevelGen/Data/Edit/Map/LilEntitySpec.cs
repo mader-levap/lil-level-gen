@@ -8,15 +8,15 @@ namespace LostInLimbo.LevelGen.Data.Edit.Map;
 
 /// <summary>
 /// Input of <see cref="Api.Editor.LevelMapEditor.AddEntity"/>: the caller-set fields of a new
-/// <see cref="LilEntity"/>. The editor sets the id and interns <see cref="Key"/>.
+/// <see cref="LilEntity"/>. The editor sets the id.
 /// </summary>
 public sealed record LilEntitySpec
 {
   /// <summary>Kind of entity.</summary>
   public EnEntityKind Kind { get; init; }
 
-  /// <summary>Semantic key, e.g. "prop.bed.double"; not empty.</summary>
-  public string Key { get; init; } = "";
+  /// <summary>Entity type: an index returned by <see cref="Api.Editor.LevelMapEditor.AddEntityType"/>; never 0.</summary>
+  public ushort Type { get; init; }
 
   /// <summary>Id of the live space the entity lies in.</summary>
   public int SpaceId { get; init; }

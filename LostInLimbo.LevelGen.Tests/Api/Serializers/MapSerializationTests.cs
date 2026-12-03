@@ -90,7 +90,8 @@ public sealed class MapSerializationTests
   /// Hand-made Map payload: empty tables and object lists, one space whose grid block holds the
   /// given chunks verbatim (no sorting, no default skipping).
   /// </summary>
-  private static byte[] HandMadeMap(IReadOnlyList<RawChunk> geometry, IReadOnlyList<RawChunk> owners, int stringCount = 0, int boundaryCount = 0, byte boundaryFlags = 0)
+  private static byte[] HandMadeMap(IReadOnlyList<RawChunk> geometry, IReadOnlyList<RawChunk> owners, int stringCount = 0, int boundaryCount = 0, byte boundaryFlags = 0,
+    int entityTypeCount = 0, byte occupancy = 0)
   {
     using var stream = new MemoryStream();
     using var writer = new BinaryWriter(stream);
@@ -106,6 +107,14 @@ public sealed class MapSerializationTests
       writer.Write(index + 1);
     }
     writer.Write(0);          // finishes
+    writer.Write(entityTypeCount);
+    var writtenTypes = Math.Min(entityTypeCount, LilMap.MaxTableCount + 1);
+    for (var index = 0; index < writtenTypes; index++)
+    {
+      for (var component = 0; component < 6; component++) writer.Write(0f); // box min, box max
+      writer.Write(occupancy);
+      writer.Write(index + 1);
+    }
     writer.Write(1);          // spaces
     writer.Write((byte)0);    // removed
     writer.Write((byte)0);    // no bounds
@@ -411,6 +420,14 @@ public sealed class MapSerializationTests
       // Act/Assert: A table count over the maximum, and an undefined flag bit.
       Assert.Contains("at most", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], boundaryCount: LilMap.MaxTableCount + 1)))).Message);
       Assert.Contains("boundary flags", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], boundaryCount: 1, boundaryFlags: 0x80)))).Message);
+    }
+
+    [Fact]
+    public void Read_EntityTypeTableOverMaximumOrBadOccupancyBits_IsRejected()
+    {
+      // Act/Assert: An entity type count over the maximum, and an undefined occupancy bit.
+      Assert.Contains("at most", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], entityTypeCount: LilMap.MaxTableCount + 1)))).Message);
+      Assert.Contains("entity occupancy", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], entityTypeCount: 1, occupancy: 0x80)))).Message);
     }
 
     [Fact]

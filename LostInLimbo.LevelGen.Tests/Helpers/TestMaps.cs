@@ -1,4 +1,6 @@
+using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
@@ -55,6 +57,18 @@ internal static partial class TestMaps
   /// <summary>Box from min and max corner (both inclusive).</summary>
   public static LilBox Box(int x0, int y0, int z0, int x1, int y1, int z1) =>
     new(new LilPoint(x0, y0, z0), new LilPoint(x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1));
+
+  /// <summary>Local box of the default test entity type: 0.5 × 0.5 × 0.5 m, pivot at the bottom centre.</summary>
+  public static readonly (Vector3 Min, Vector3 Max) DefaultEntityBox = (new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.5f));
+
+  /// <summary>
+  /// Add (or find) an entity type with the default box and <see cref="EnOccupancy.Body"/> under the given key.
+  /// </summary>
+  /// <param name="editor">Editor of the map.</param>
+  /// <param name="key">Semantic key, e.g. "prop.crate".</param>
+  /// <returns>Its index in the entity type table.</returns>
+  public static ushort EntityType(LevelMapEditor editor, string key) =>
+    editor.AddEntityType(new LilEntityTypeSpec { Key = key, BoxMin = DefaultEntityBox.Min, BoxMax = DefaultEntityBox.Max, Occupancy = EnOccupancy.Body });
 
   /// <summary>Boundary type flags of an ordinary wall: blocks movement and sight, mountable.</summary>
   private const EnBoundaryFlags SolidMountable = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable;

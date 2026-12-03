@@ -142,6 +142,49 @@ public sealed class MapValidatorTests
     }
 
     [Fact]
+    public void Validate_NullEntityType_ReportsMapEntryNull()
+    {
+      // Arrange: A null entity type entry.
+      var map = ValidMap();
+      map.EntityTypes[1] = null!;
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: The table index is the subject.
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntryNull, LilIssueSubject.EntityType(1));
+    }
+
+    [Fact]
+    public void Validate_EntityTypeIdNotIndex_ReportsMapIdNotDense()
+    {
+      // Arrange: The entity type at index 1 claims id 5.
+      var map = ValidMap();
+      map.EntityTypes[1].Id = 5;
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: The table index is the subject.
+      IssueAssert.SingleIssue(result, EnIssueCode.MapIdNotDense, LilIssueSubject.EntityType(1));
+    }
+
+    [Fact]
+    public void Validate_NullEntityTypeList_ReportsMapListNull()
+    {
+      // Arrange: No entity type table.
+      var map = ValidMap();
+      map.EntityTypes = null!;
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: Reported.
+      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.MapListNull);
+      IssueAssert.Failure(result);
+    }
+
+    [Fact]
     public void Validate_TableOverMaximum_ReportsMapTableTooLarge()
     {
       // Arrange: One finish more than the table may hold, each with a valid id and key.
@@ -377,6 +420,34 @@ public sealed class MapValidatorTests
 
       // Assert: The table entry is the subject.
       IssueAssert.SingleIssue(result, EnIssueCode.MapStringIdOutOfRange, LilIssueSubject.BoundaryType(1));
+    }
+
+    [Fact]
+    public void Validate_EntityTypeKeyOutOfRange_ReportsMapStringIdOutOfRange()
+    {
+      // Arrange: An entity type key past the string table.
+      var map = ValidMap();
+      map.EntityTypes[1].Key = map.Strings.Count;
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: The table entry is the subject.
+      IssueAssert.SingleIssue(result, EnIssueCode.MapStringIdOutOfRange, LilIssueSubject.EntityType(1));
+    }
+
+    [Fact]
+    public void Validate_EntityTypeOutOfRange_ReportsMapTableIndexOutOfRange()
+    {
+      // Arrange: The chest points past the entity type table.
+      var map = ValidMap();
+      map.Entities[0].Type = (ushort)map.EntityTypes.Count;
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: The entity is the subject.
+      IssueAssert.SingleIssue(result, EnIssueCode.MapTableIndexOutOfRange, LilIssueSubject.Entity(1));
     }
 
     [Fact]

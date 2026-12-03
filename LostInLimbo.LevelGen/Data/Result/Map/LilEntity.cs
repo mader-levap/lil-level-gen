@@ -20,8 +20,11 @@ public sealed record LilEntity : IMapObject
   /// <summary>Kind of entity.</summary>
   public EnEntityKind Kind { get; set; }
 
-  /// <summary>Semantic key (string id), e.g. "ent.bed.double"; always set. Realization picks the asset.</summary>
-  public int Key { get; set; }
+  /// <summary>
+  /// Entity type: index into <see cref="LilMap.EntityTypes"/>, never 0. Gives the semantic key (realization
+  /// picks the asset from it), the box and the slots the entity claims.
+  /// </summary>
+  public ushort Type { get; set; }
 
   /// <summary>Id of the space the entity lies in.</summary>
   public int SpaceId { get; set; }

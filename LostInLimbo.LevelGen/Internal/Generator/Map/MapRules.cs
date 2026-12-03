@@ -260,6 +260,32 @@ internal static class MapRules
   public static bool IsValidBoundaryThickness(float thickness, bool isEntryZero) =>
     isEntryZero ? thickness == 0f : float.IsFinite(thickness) && thickness > 0f && thickness < 1f;
 
+  /// <summary>Whether an entity type's occupancy is valid: only defined bits, and none at all on entry 0.</summary>
+  /// <param name="occupancy">The occupancy flags.</param>
+  /// <param name="isEntryZero">Whether the entity type is entry 0.</param>
+  /// <returns><see langword="true"/> when the occupancy is valid.</returns>
+  public static bool IsValidOccupancy(EnOccupancy occupancy, bool isEntryZero) =>
+    EnumBytes.HasOnlyDefinedBits(occupancy) && (!isEntryZero || occupancy == EnOccupancy.None);
+
+  /// <summary>
+  /// Whether an entity type's local box is valid. Entry 0 has a zero box. Other entries have finite corners
+  /// within the coordinate limits and <paramref name="min"/> ≤ <paramref name="max"/> on every axis; with
+  /// <see cref="EnOccupancy.Body"/> the box has a positive extent on every axis (a body has volume), while a
+  /// <see cref="EnOccupancy.Surface"/> item may be flat (a decal) and a marker may be a point.
+  /// </summary>
+  /// <param name="min">Minimum corner, metres, relative to the pivot.</param>
+  /// <param name="max">Maximum corner, metres, relative to the pivot.</param>
+  /// <param name="occupancy">The entity type's occupancy; only its <see cref="EnOccupancy.Body"/> bit is read.</param>
+  /// <param name="isEntryZero">Whether the entity type is entry 0.</param>
+  /// <returns><see langword="true"/> when the box is valid.</returns>
+  public static bool IsValidEntityTypeBox(Vector3 min, Vector3 max, EnOccupancy occupancy, bool isEntryZero)
+  {
+    if (isEntryZero) return min == Vector3.Zero && max == Vector3.Zero;
+    if (!CoordinateLimits.IsPositionInLimits(min) || !CoordinateLimits.IsPositionInLimits(max)) return false;
+    if ((occupancy & EnOccupancy.Body) != 0) return min.X < max.X && min.Y < max.Y && min.Z < max.Z;
+    return min.X <= max.X && min.Y <= max.Y && min.Z <= max.Z;
+  }
+
   /// <summary>Whether a rotation is finite and of unit length within <see cref="MapTolerances.RotationEpsilon"/>.</summary>
   /// <param name="rotation">The rotation.</param>
   /// <returns><see langword="true"/> for a finite unit quaternion.</returns>

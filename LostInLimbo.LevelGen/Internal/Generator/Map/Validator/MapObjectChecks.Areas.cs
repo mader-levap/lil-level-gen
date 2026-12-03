@@ -225,7 +225,7 @@ internal static partial class MapObjectChecks
 
   #region Entities
 
-  /// <summary>Enums, anchor, position, key, POI link, mount plane and support of every live entity.</summary>
+  /// <summary>Enums, anchor, position, type, POI link, mount plane and support of every live entity.</summary>
   private static void CheckEntities(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     var poiOwners = new Dictionary<Guid, int>();
@@ -237,8 +237,8 @@ internal static partial class MapObjectChecks
       var kindDefined = CheckEnum(entity.Kind, $"{name} Kind", subject, issues);
       var mountDefined = CheckEnum(entity.Mount, $"{name} Mount", subject, issues);
 
-      if (entity.Key == 0)
-        issues.Error(EnIssueCode.MapEntityKeyMissing, $"{name} has no key.", subject);
+      if (entity.Type == 0)
+        issues.Error(EnIssueCode.MapEntityTypeMissing, $"{name} has type 0; entry 0 of the entity type table is reserved.", subject);
 
       if (kindDefined && !MapRules.IsValidPoiLink(entity.Kind, entity.PoiId))
         issues.Error(EnIssueCode.MapEntityPoiMismatch,

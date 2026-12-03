@@ -138,6 +138,11 @@ public readonly record struct LilIssueSubject
   /// <returns>The subject.</returns>
   public static LilIssueSubject Finish(int index) => new(EnIssueSubjectKind.Finish, mapId: index);
 
+  /// <summary>Creates a subject pointing at an entity type table entry.</summary>
+  /// <param name="index">Table index.</param>
+  /// <returns>The subject.</returns>
+  public static LilIssueSubject EntityType(int index) => new(EnIssueSubjectKind.EntityType, mapId: index);
+
   /// <summary>Creates a subject pointing at a string table entry.</summary>
   /// <param name="index">String index.</param>
   /// <returns>The subject.</returns>
@@ -191,7 +196,7 @@ public readonly record struct LilIssueSubject
     return kind switch
     {
       EnIssueSubjectKind.Node or EnIssueSubjectKind.Edge or EnIssueSubjectKind.Poi => SubjectShape.Graph,
-      >= EnIssueSubjectKind.Space and <= EnIssueSubjectKind.String => SubjectShape.MapObject,
+      >= EnIssueSubjectKind.Space and <= EnIssueSubjectKind.String or EnIssueSubjectKind.EntityType => SubjectShape.MapObject,
       EnIssueSubjectKind.Cells => SubjectShape.Cells,
       EnIssueSubjectKind.Faces => SubjectShape.Faces,
       _ => SubjectShape.Undefined,

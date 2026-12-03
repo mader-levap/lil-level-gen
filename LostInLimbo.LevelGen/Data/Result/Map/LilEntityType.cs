@@ -1,0 +1,40 @@
+using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+
+namespace LostInLimbo.LevelGen.Data.Result.Map;
+
+/// <summary>
+/// One kind of entity: its semantic key, its box and the slots it claims. Entities refer to it by index
+/// (<see cref="LilEntity.Type"/>), so every instance of a key has the same box and collision. Semantic,
+/// not a mesh name; theme data maps <see cref="Key"/> to assets, and every asset for a key must fit its box.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Entry 0 of <see cref="LilMap.EntityTypes"/> is the fixed "none" entry (key 0, zero box,
+/// <see cref="EnOccupancy.None"/>); no entity uses it. Every other entry has a non-zero key, unique in the table.
+/// </para>
+/// <para>
+/// The box is in the entity's local frame (Z up, +Y forward), in metres, relative to the pivot, which is the
+/// entity's attachment point (<see cref="LilEntity.Position"/>). Usual pivots: bottom-centre for floor items,
+/// back-centre for wall items (the box grows towards +Y), top-centre for ceiling items.
+/// <see cref="BoxMin"/> ≤ <see cref="BoxMax"/> on every axis; a <see cref="EnOccupancy.Body"/> box has a
+/// positive extent on every axis.
+/// </para>
+/// </remarks>
+public sealed record LilEntityType
+{
+  /// <summary>Index in <see cref="LilMap.EntityTypes"/>.</summary>
+  public ushort Id { get; set; }
+
+  /// <summary>Semantic key (index into <see cref="LilMap.Strings"/>), e.g. "ent.lamp.standing"; the entry's identity.</summary>
+  public int Key { get; set; }
+
+  /// <summary>Minimum corner of the local box, metres, relative to the pivot.</summary>
+  public Vector3 BoxMin { get; set; }
+
+  /// <summary>Maximum corner of the local box, metres, relative to the pivot.</summary>
+  public Vector3 BoxMax { get; set; }
+
+  /// <summary>Slots the entity claims.</summary>
+  public EnOccupancy Occupancy { get; set; }
+}

@@ -105,7 +105,7 @@ public enum EnIssueCode : ushort
   MapEntryNull,
   /// <summary>An object's id is not its list index + 1, or a table entry's id is not its index.</summary>
   MapIdNotDense,
-  /// <summary>A boundary type or finish table holds more than <see cref="Result.Map.LilMap.MaxTableCount"/> entries.</summary>
+  /// <summary>A boundary type, finish or entity type table holds more than <see cref="Result.Map.LilMap.MaxTableCount"/> entries.</summary>
   MapTableTooLarge,
   /// <summary>A grid chunk key lies outside the key range of the coordinate limits.</summary>
   MapChunkKeyOutOfLimits,
@@ -120,7 +120,7 @@ public enum EnIssueCode : ushort
   MapReferenceMissing,
   /// <summary>An object's id reference names a removed object.</summary>
   MapReferenceRemoved,
-  /// <summary>A cell's material or a face's boundary type or finish lies outside its table.</summary>
+  /// <summary>A cell's material, a face's boundary type or finish, or an entity's type lies outside its table.</summary>
   MapTableIndexOutOfRange,
   /// <summary>A cell's feature, a face's opening or an owner entry names no object.</summary>
   MapGridReferenceMissing,
@@ -135,9 +135,9 @@ public enum EnIssueCode : ushort
   MapStringZeroNotEmpty = 240,
   /// <summary>A string appears twice in the string table.</summary>
   MapStringDuplicate,
-  /// <summary>A boundary type or finish has the wrong key: non-zero on entry 0, or 0 on another entry.</summary>
+  /// <summary>A boundary type, finish or entity type has the wrong key: non-zero on entry 0, or 0 on another entry.</summary>
   MapTableKeyInvalid,
-  /// <summary>Two boundary types, or two finishes, share a key.</summary>
+  /// <summary>Two entries of the boundary type, finish or entity type table share a key.</summary>
   MapTableKeyDuplicate,
   /// <summary>A boundary type's kind is undefined, <c>None</c> on an entry other than 0, or not <c>None</c> on entry 0.</summary>
   MapBoundaryTypeKindInvalid,
@@ -145,6 +145,13 @@ public enum EnIssueCode : ushort
   MapBoundaryTypeFlagsInvalid,
   /// <summary>A boundary type's thickness is not 0 on entry 0, or not finite with 0 &lt; thickness &lt; 1 m on another entry.</summary>
   MapBoundaryTypeThicknessInvalid,
+  /// <summary>
+  /// An entity type's box is invalid: not zero on entry 0; on another entry a corner not finite or outside the
+  /// coordinate limits, min above max on an axis, or a <c>Body</c> box without a positive extent on every axis.
+  /// </summary>
+  MapEntityTypeBoxInvalid,
+  /// <summary>An entity type has undefined occupancy bits, or entry 0 has occupancy.</summary>
+  MapEntityTypeOccupancyInvalid,
   /// <summary>A position, rotation, scale or inset holds NaN or an infinity.</summary>
   MapFloatNotFinite,
   /// <summary>A rotation is not a unit quaternion within <see cref="Result.Map.MapTolerances.RotationEpsilon"/>.</summary>
@@ -254,8 +261,8 @@ public enum EnIssueCode : ushort
   MapEntityAnchorInvalid,
   /// <summary>An entity's position lies outside its anchor cell (beyond <see cref="Result.Map.MapTolerances.PositionEpsilon"/>).</summary>
   MapEntityPositionOutsideAnchor,
-  /// <summary>An entity has no key.</summary>
-  MapEntityKeyMissing,
+  /// <summary>An entity has type 0 (the reserved "none" entry).</summary>
+  MapEntityTypeMissing,
   /// <summary>A POI entity lacks a non-empty <c>PoiId</c>, or another kind has one.</summary>
   MapEntityPoiMismatch,
   /// <summary>Two live entities realize the same POI.</summary>
