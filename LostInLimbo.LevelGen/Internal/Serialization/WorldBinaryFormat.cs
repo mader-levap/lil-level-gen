@@ -120,9 +120,9 @@ internal static class WorldBinaryFormat
 
   /// <summary>
   /// Smallest serialized area: removed, parent, depth, priority, space, role, bounds presence,
-  /// theme, subtheme, zone, builder, seed, three list counts, state.
+  /// theme, subtheme, zone, builder, seed, three list counts, state, stage.
   /// </summary>
-  public const int MinAreaSize = FlagSize + IntSize * 4 + EnumSize + FlagSize + IntSize * 4 + LongSize + CountSize * 3 + EnumSize;
+  public const int MinAreaSize = FlagSize + IntSize * 4 + EnumSize + FlagSize + IntSize * 4 + LongSize + CountSize * 3 + EnumSize + IntSize;
 
   /// <summary>Smallest serialized opening: removed, space, rect, kind, inset, passage, lock count, secret, passable-from.</summary>
   public const int MinOpeningSize = FlagSize + IntSize + FaceRectSize + EnumSize + InsetSize + IntSize + CountSize + FlagSize + EnumSize;
@@ -168,6 +168,9 @@ internal static class WorldBinaryFormat
 
   /// <summary>Serialized owner chunk: key and body.</summary>
   public const int OwnerChunkSize = PointSize + OwnerBodySize;
+
+  /// <summary>Serialized chunk revision: key and revision.</summary>
+  public const int ChunkRevisionSize = PointSize + LongSize;
 
   #endregion
 

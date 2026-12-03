@@ -43,6 +43,13 @@ namespace LostInLimbo.LevelGen.Api.Editor;
 /// Realization: every write except table additions, <see cref="AddPiece"/> and <see cref="MarkRealized"/> clears
 /// <see cref="LilMap.Realized"/> once it succeeds, so pieces left stale by an edit are known.
 /// </para>
+/// <para>
+/// Chunk revisions: a successful write stamps the chunks it changes with <see cref="LilMap.Revision"/>
+/// (<see cref="BeginRevision"/> starts a new one): cells and owners per changed cell, face writes per chunk of the
+/// written faces (a face belongs to its cell on side B), openings, features and portals by their faces and cells,
+/// entities by their footprint cells, pieces by the cell of their position. Area-only writes, table additions and
+/// passages stamp nothing.
+/// </para>
 /// </remarks>
 public sealed partial class LevelMapEditor
 {
@@ -389,9 +396,59 @@ public sealed partial class LevelMapEditor
   /// <summary>Mark the pieces stale after a write that changes what realization reads (see <see cref="LilMap.Realized"/>).</summary>
   private void Stale() => Map.Realized = false;
 
-  /// <summary>Delete the pieces sourced from one opening, feature or entity, keeping the others in order.</summary>
+  /// <summary>Delete the pieces sourced from one opening, feature or entity, keeping the others in order; marks their chunks.</summary>
   private void DeletePieces(EnPieceSource kind, int id) =>
-    Map.Pieces.RemoveAll(piece => piece.Source.Kind == kind && piece.Source.Id == id);
+    Map.Pieces.RemoveAll(piece =>
+    {
+      if (piece.Source.Kind != kind || piece.Source.Id != id) return false;
+      TouchPiece(piece);
+      return true;
+    });
+
+  #endregion
+
+  #region Chunk revisions
+
+  /// <summary>
+  /// Start a new revision: raise <see cref="LilMap.Revision"/> by 1. Later writes stamp the chunks they change with
+  /// it, so a consumer can redraw only the chunks changed since the revision it last drew
+  /// (<see cref="LilSpace.ChunksChangedSince"/>). Marks nothing and keeps <see cref="LilMap.Realized"/>.
+  /// </summary>
+  /// <returns>The new revision.</returns>
+  public long BeginRevision() => ++Map.Revision;
+
+  /// <summary>Stamp the chunk of a cell with the current revision.</summary>
+  private void Touch(LilSpace space, LilPoint cell) => space.MarkChunk(ChunkAddressing.ChunkKeyOf(cell), Map.Revision);
+
+  /// <summary>Stamp every chunk a box of cells reaches with the current revision.</summary>
+  private void Touch(LilSpace space, LilBox cells) => space.MarkChunks(cells, Map.Revision);
+
+  /// <summary>Stamp the chunks holding a rect's faces (a face belongs to its cell on side B); a broken rect (loaded map) stamps nothing.</summary>
+  private void TouchFaces(LilSpace space, LilFaceRect rect)
+  {
+    if (rect.IsWithinLimits) Touch(space, rect.GetCells(EnFaceSide.B));
+  }
+
+  /// <summary>
+  /// Stamp the chunks of an entity's footprint cells; only its anchor's chunk when the footprint can't be computed,
+  /// and nothing when its space is broken (loaded maps).
+  /// </summary>
+  private void TouchEntity(LilEntity entity)
+  {
+    if (entity.SpaceId < 1 || entity.SpaceId > Map.Spaces.Count) return;
+    var space = Map.Spaces[entity.SpaceId - 1];
+    var type = entity.Type >= 1 && entity.Type < Map.EntityTypes.Count ? Map.EntityTypes[entity.Type] : null;
+    if (type is not null && EntityFootprint.CanCompute(entity, type)) Touch(space, EntityFootprint.Cells(entity, type));
+    else Touch(space, entity.Anchor);
+  }
+
+  /// <summary>Stamp the chunk of the cell holding a piece's position; nothing for a broken space or position (loaded maps).</summary>
+  private void TouchPiece(LilPiece piece)
+  {
+    if (piece.SpaceId < 1 || piece.SpaceId > Map.Spaces.Count || !CoordinateLimits.IsPositionInLimits(piece.Position)) return;
+    var position = piece.Position;
+    Touch(Map.Spaces[piece.SpaceId - 1], new LilPoint((int)MathF.Floor(position.X), (int)MathF.Floor(position.Y), (int)MathF.Floor(position.Z)));
+  }
 
   #endregion
 }

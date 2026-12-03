@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelGen.Data.Result.Map;
@@ -21,7 +23,13 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 /// default value into a missing chunk allocates nothing. Chunks are never freed.
 /// </para>
 /// <para>
-/// Record equality and <c>with</c> compare and share the grids by reference; use the world copy for
+/// Every chunk records the <see cref="LilMap.Revision"/> of its last change by the map editor (geometry,
+/// ownership, and the openings, features, portals, entities and pieces in it), so a consumer that remembers the
+/// revision it last drew redraws only <see cref="ChunksChangedSince"/> it. A chunk can carry a stamp without
+/// holding grid data (an entity in empty cells). Chunks are 16 × 16 × 4 cells (<see cref="ChunkKeyOf"/>).
+/// </para>
+/// <para>
+/// Record equality and <c>with</c> compare and share the grids and stamps by reference; use the world copy for
 /// a detached copy.
 /// </para>
 /// </remarks>
@@ -45,9 +53,12 @@ public sealed record LilSpace : IMapObject
   /// <summary>Ownership grid: how builders divided the space.</summary>
   internal LilChunkGrid<LilOwnerChunk> Owners { get; } = new(origin => new LilOwnerChunk(origin));
 
+  /// <summary>Chunk key → revision of the chunk's last change, in (Z, Y, X) key order.</summary>
+  internal SortedDictionary<LilPoint, long> ChunkRevisions { get; } = new(ChunkAddressing.KeyComparer);
+
   /// <summary>
-  /// Create a deep copy: same id, flags and bounds, and both grids rebuilt chunk by chunk with copied
-  /// arrays, so the copy shares no mutable state with this space. Chunks are added in sorted order,
+  /// Create a deep copy: same id, flags, bounds and chunk stamps, and both grids rebuilt chunk by chunk with
+  /// copied arrays, so the copy shares no mutable state with this space. Chunks are added in sorted order,
   /// so the copy's chunk order equals this space's.
   /// </summary>
   /// <returns>The copy.</returns>
@@ -56,8 +67,49 @@ public sealed record LilSpace : IMapObject
     var copy = new LilSpace { Id = Id, Removed = Removed, Bounds = Bounds };
     foreach (var (key, chunk) in Geometry.SortedChunks()) chunk.CopyTo(copy.Geometry.GetOrCreate(key));
     foreach (var (key, chunk) in Owners.SortedChunks()) chunk.CopyTo(copy.Owners.GetOrCreate(key));
+    foreach (var (key, revision) in ChunkRevisions) copy.ChunkRevisions.Add(key, revision);
     return copy;
   }
+
+  #region Chunk revisions
+
+  /// <summary>Key of the chunk holding a cell: the cell's coordinates divided by 16, 16 and 4, rounded down.</summary>
+  /// <param name="cell">Cell coordinates; any value.</param>
+  /// <returns>The chunk key.</returns>
+  public static LilPoint ChunkKeyOf(LilPoint cell) => ChunkAddressing.ChunkKeyOf(cell);
+
+  /// <summary>The cells of a chunk.</summary>
+  /// <param name="chunkKey">Chunk key.</param>
+  /// <returns>Box from the chunk's origin (key × chunk size), 16 × 16 × 4 cells.</returns>
+  public static LilBox ChunkBox(LilPoint chunkKey) =>
+    new(ChunkAddressing.OriginOf(chunkKey), new LilPoint(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY, ChunkAddressing.ChunkSizeZ));
+
+  /// <summary>Revision of a chunk's last change.</summary>
+  /// <param name="chunkKey">Chunk key.</param>
+  /// <param name="revision">The revision; 0 when never changed.</param>
+  /// <returns><see langword="true"/> when the chunk was ever changed.</returns>
+  public bool TryGetChunkRevision(LilPoint chunkKey, out long revision) => ChunkRevisions.TryGetValue(chunkKey, out revision);
+
+  /// <summary>Chunks changed after a revision, in (Z, Y, X) key order.</summary>
+  /// <param name="revision">Last revision the caller has seen; −1 for every changed chunk.</param>
+  /// <returns>Keys of the chunks stamped with a later revision.</returns>
+  public IReadOnlyList<LilPoint> ChunksChangedSince(long revision) =>
+    ChunkRevisions.Where(entry => entry.Value > revision).Select(entry => entry.Key).ToList();
+
+  /// <summary>Stamp a chunk with a revision (raw: no checks).</summary>
+  /// <param name="chunkKey">Chunk key.</param>
+  /// <param name="revision">Revision of the change.</param>
+  internal void MarkChunk(LilPoint chunkKey, long revision) => ChunkRevisions[chunkKey] = revision;
+
+  /// <summary>Stamp every chunk a box of cells reaches (raw: no checks).</summary>
+  /// <param name="cells">A valid box of cells.</param>
+  /// <param name="revision">Revision of the change.</param>
+  internal void MarkChunks(LilBox cells, long revision)
+  {
+    foreach (var (key, _) in ChunkAddressing.ChunkParts(cells)) ChunkRevisions[key] = revision;
+  }
+
+  #endregion
 
   #region Reads
 

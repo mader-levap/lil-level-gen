@@ -53,6 +53,7 @@ public sealed partial class LevelMapEditor
     _bounds.ChangeOwner(space.Id, cell, current, areaId);
     space.WriteOwner(cell, areaId);
     _bounds.UpdateInUse(space, cell, filled || current != 0, filled || areaId != 0);
+    Touch(space, cell);
   }
 
   /// <summary>Reject an owner that is not 0 or a live leaf of the space.</summary>

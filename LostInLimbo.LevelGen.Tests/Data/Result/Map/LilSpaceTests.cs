@@ -362,4 +362,77 @@ public sealed class LilSpaceTests
   }
 
   #endregion
+
+  #region Chunk revisions
+
+  [Fact]
+  public void MarkChunks_BoxAcrossChunkPlanes_StampsExactlyItsChunks()
+  {
+    // Arrange: A space; a box from (−1, 15, −1) to (16, 16, 0), crossing X = 0, X = 16, Y = 16 and Z = 0.
+    var space = new LilSpace();
+    var box = new LilBox(new LilPoint(-1, 15, -1), new LilPoint(18, 2, 2));
+
+    // Act: Stamp it at revision 4.
+    space.MarkChunks(box, 4);
+
+    // Assert: The 3 × 2 × 2 chunks it reaches, in (Z, Y, X) order, all at 4.
+    var expected = new List<LilPoint>();
+    for (var z = -1; z <= 0; z++)
+      for (var y = 0; y <= 1; y++)
+        for (var x = -1; x <= 1; x++) expected.Add(new LilPoint(x, y, z));
+    Assert.True(space.ChunksChangedSince(-1).SequenceEqual(expected), $"Chunks: {string.Join(", ", space.ChunksChangedSince(-1))}.");
+    Assert.True(expected.All(key => space.TryGetChunkRevision(key, out var revision) && revision == 4), "Every chunk should carry revision 4.");
+  }
+
+  [Fact]
+  public void ChunksChangedSince_ReturnsOnlyLaterStampsInKeyOrder()
+  {
+    // Arrange: Stamps 1, 3 and 2 on chunks given out of order.
+    var space = new LilSpace();
+    space.MarkChunk(new LilPoint(5, 0, 1), 1);
+    space.MarkChunk(new LilPoint(0, 2, 0), 3);
+    space.MarkChunk(new LilPoint(-3, 0, 0), 2);
+
+    // Act/Assert: After revision 1, the two later chunks in (Z, Y, X) order; after 3, none.
+    Assert.True(space.ChunksChangedSince(1).SequenceEqual([new LilPoint(-3, 0, 0), new LilPoint(0, 2, 0)]),
+      $"Since 1: {string.Join(", ", space.ChunksChangedSince(1))}.");
+    Assert.True(space.ChunksChangedSince(3).Count == 0, "Nothing after revision 3.");
+    Assert.False(space.TryGetChunkRevision(new LilPoint(9, 9, 9), out _), "An unstamped chunk has no revision.");
+  }
+
+  [Theory]
+  [InlineData(0, 0, 0)]
+  [InlineData(-1, -1, -1)]
+  [InlineData(15, 16, 3)]
+  [InlineData(-17, 31, 4)]
+  public void ChunkKeyOfAndChunkBox_AgreeWithChunkAddressing(int x, int y, int z)
+  {
+    // Arrange: A cell.
+    var cell = new LilPoint(x, y, z);
+
+    // Act: Its chunk key and the chunk's box.
+    var key = LilSpace.ChunkKeyOf(cell);
+    var box = LilSpace.ChunkBox(key);
+
+    // Assert: The internal key; a 16 × 16 × 4 box from the chunk origin that holds the cell.
+    Assert.True(key == ChunkAddressing.ChunkKeyOf(cell), $"Key {key}.");
+    Assert.True(box.Min == ChunkAddressing.OriginOf(key) && box.Size == new LilPoint(16, 16, 4) && box.Contains(cell), $"Box {box}.");
+  }
+
+  [Fact]
+  public void DeepCopy_CopiesChunkRevisionsWithoutSharing()
+  {
+    // Arrange: A space with a stamp.
+    var space = new LilSpace();
+    space.MarkChunk(new LilPoint(1, 2, 3), 7);
+
+    // Act: Copy it, then stamp the original again.
+    var copy = space.DeepCopy();
+    space.MarkChunk(new LilPoint(1, 2, 3), 8);
+
+    // Assert: The copy keeps 7.
+    Assert.True(copy.TryGetChunkRevision(new LilPoint(1, 2, 3), out var revision) && revision == 7, $"Copy: {revision}.");
+  }
+
+  #endregion
 }

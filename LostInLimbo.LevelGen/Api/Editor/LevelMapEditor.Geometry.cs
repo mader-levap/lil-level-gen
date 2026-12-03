@@ -57,6 +57,7 @@ public sealed partial class LevelMapEditor
     var owned = space.GetOwner(cell) != 0;
     space.WriteCell(cell, value);
     _bounds.UpdateInUse(space, cell, current.Fill != EnCellFill.Empty || owned, value.Fill != EnCellFill.Empty || owned);
+    Touch(space, cell);
   }
 
   /// <summary>Reject a cell value the editor can't write.</summary>
@@ -94,6 +95,7 @@ public sealed partial class LevelMapEditor
     CheckFaceValue(value, nameof(value));
     CheckSameOpening(space.GetFace(face), value, face);
     space.WriteFace(face, value);
+    Touch(space, face.Cell);
     Stale();
   }
 
@@ -110,6 +112,7 @@ public sealed partial class LevelMapEditor
     CheckFaceValue(value, nameof(value));
     foreach (var face in rect.Faces()) CheckSameOpening(space.GetFace(face), value, face);
     space.FillFaces(rect, value);
+    TouchFaces(space, rect);
     Stale();
   }
 

@@ -64,7 +64,11 @@ public sealed partial class LevelMapEditor
     };
     var cellValue = LilCell.OfFeature(feature.Id);
     foreach (var cell in spec.Box.Cells()) WriteCellTracked(space, cell, LilCell.Empty, cellValue);
-    foreach (var rect in innerRects) space.FillFaces(rect, default);
+    foreach (var rect in innerRects)
+    {
+      space.FillFaces(rect, default);
+      TouchFaces(space, rect);
+    }
     Map.Features.Add(feature);
     passage?.FeatureIds.Add(feature.Id);
     Stale();

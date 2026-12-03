@@ -44,17 +44,20 @@ public sealed partial class LevelMapEditor
     GetLiveSpace(spec.SpaceId, param);
     CheckPieceSource(spec.Source, spec.SpaceId, param);
 
-    Map.Pieces.Add(new LilPiece
+    var piece = new LilPiece
     {
       AssetKey = Intern(spec.Key), Variant = spec.Variant, SpaceId = spec.SpaceId, Position = spec.Position,
       Rotation = spec.Rotation, Scale = scale, Source = spec.Source,
-    });
+    };
+    Map.Pieces.Add(piece);
+    TouchPiece(piece);
     return Map.Pieces.Count - 1;
   }
 
   /// <summary>Delete every piece and clear <see cref="LilMap.Realized"/>.</summary>
   public void ClearPieces()
   {
+    foreach (var piece in Map.Pieces) TouchPiece(piece);
     Map.Pieces.Clear();
     Stale();
   }

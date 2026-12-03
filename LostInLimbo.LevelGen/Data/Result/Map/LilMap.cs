@@ -71,4 +71,11 @@ public sealed record LilMap
   /// changes what realization reads (geometry, ownership, areas and map objects), so stale pieces are known.
   /// </summary>
   public bool Realized { get; set; }
+
+  /// <summary>
+  /// Current revision, starting at 0. The map generator raises it once at the start of every map step that does
+  /// work (the editor app through <see cref="Api.Editor.LevelMapEditor.BeginRevision"/>); editor writes stamp the
+  /// chunks they change with it (see <see cref="LilSpace.ChunksChangedSince"/>).
+  /// </summary>
+  public long Revision { get; set; }
 }

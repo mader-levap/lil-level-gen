@@ -94,6 +94,9 @@ public sealed class TestMapsTests
   /// <summary>Pseudo-property for owner ids in the owner grid.</summary>
   private const string OwnerKey = "LilOwnerChunk.Owner";
 
+  /// <summary>Pseudo-property for chunk revisions above 0.</summary>
+  private const string ChunkRevisionKey = "LilSpace.ChunkRevisions";
+
   [Fact]
   public void FullyPopulated_SetsEveryFieldAndBothStatesOfEveryNullable()
   {
@@ -103,6 +106,7 @@ public sealed class TestMapsTests
     CollectProperties(typeof(LilCell), properties, []);
     CollectProperties(typeof(LilFace), properties, []);
     properties[OwnerKey] = null;
+    properties[ChunkRevisionKey] = null;
 
     // Act: Walk the map and record what was observed.
     var observed = new Observations();
@@ -225,6 +229,7 @@ public sealed class TestMapsTests
       {
         if (!chunk.IsDefault()) NonDefault.Add(OwnerKey);
       }
+      if (space.ChunkRevisions.Values.Any(revision => revision > 0)) NonDefault.Add(ChunkRevisionKey);
     }
   }
 }

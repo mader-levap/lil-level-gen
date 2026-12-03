@@ -24,6 +24,11 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// (<see cref="RealizerPlaceholder"/>); otherwise it does nothing. The root builder decides completion and progress.
 /// </para>
 /// <para>
+/// Every step that does work (root, area step, realization) first raises <see cref="LilMap.Revision"/>, so the
+/// chunks it changes share one revision, later than every earlier step's (see <see cref="LilSpace.ChunksChangedSince"/>).
+/// An idle step raises nothing.
+/// </para>
+/// <para>
 /// Deterministic: every step's randomness is seeded from the world seed (root and realization), the area's seed
 /// (a planned area) or, for stage n of a building area, a seed derived from the area's seed and n.
 /// </para>
@@ -88,6 +93,7 @@ internal sealed class MapGenerator
     var map = _world.Map;
     if (!map.Spaces.Any(space => !space.Removed))
     {
+      map.Revision++;
       _rootBuilder.BuildRoot(NewContext(_config.General.Seed));
     }
     else if (FirstPending(map) is { } area)
@@ -97,6 +103,7 @@ internal sealed class MapGenerator
         return Fail($"Area {area.Id} names builder '{name}', which is not registered.", area.Id);
 
       var stage = area.Stage;
+      map.Revision++;
       builder.ExpandArea(NewContext(StepSeed(area)), area);
       if (!area.Removed && area.State == EnAreaState.Planned)
         return Fail($"Builder '{name}' left area {area.Id} planned.", area.Id);
@@ -107,6 +114,7 @@ internal sealed class MapGenerator
     }
     else if (!map.Realized)
     {
+      map.Revision++;
       RealizerPlaceholder.Realize(NewContext(_config.General.Seed).Editor);
     }
 

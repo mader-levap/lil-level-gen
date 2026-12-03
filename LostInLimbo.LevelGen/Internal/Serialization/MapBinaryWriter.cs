@@ -23,8 +23,8 @@ namespace LostInLimbo.LevelGen.Internal.Serialization;
 /// <item>Space headers (removed, bounds).</item>
 /// <item>Areas, openings, features, passages, portals, entities, pieces: fields in declaration order.</item>
 /// <item>Grids, one block per space in list order: geometry chunks (key, then cells and faces), then
-/// owner chunks (key, then owners). Chunks go in (Z, Y, X) key order; all-default chunks are skipped,
-/// so equal content gives equal bytes whatever the allocation history.</item>
+/// owner chunks (key, then owners), then chunk revisions (key, revision). Chunks go in (Z, Y, X) key order;
+/// all-default chunks are skipped, so equal content gives equal bytes whatever the allocation history.</item>
 /// </list>
 /// <para>
 /// Deterministic. Rejects (with <see cref="ArgumentException"/>) what the reader could not restore:
@@ -91,6 +91,7 @@ internal static class MapBinaryWriter
     var pieces = Require(map.Pieces, "Map.Pieces");
     WriteList(writer, pieces, (itemWriter, piece) => WritePiece(itemWriter, Require(piece, "Map.Pieces item")));
     WriteFlag(writer, map.Realized);
+    writer.Write(map.Revision);
 
     var buffer = new byte[GeometryBodySize];
     foreach (var space in spaces) WriteGrids(writer, space, buffer);
@@ -249,7 +250,7 @@ internal static class MapBinaryWriter
 
   #region Grids
 
-  /// <summary>Writes a space's grid block: geometry chunks, then owner chunks, skipping all-default chunks.</summary>
+  /// <summary>Writes a space's grid block: geometry chunks, then owner chunks (skipping all-default chunks), then chunk revisions.</summary>
   /// <param name="writer">Payload writer.</param>
   /// <param name="space">The space.</param>
   /// <param name="buffer">Scratch buffer of at least <see cref="GeometryBodySize"/> bytes.</param>
@@ -257,6 +258,13 @@ internal static class MapBinaryWriter
   {
     WriteChunks(writer, space.Geometry, buffer, GeometryBodySize, chunk => chunk.IsDefault(), EncodeGeometry);
     WriteChunks(writer, space.Owners, buffer, OwnerBodySize, chunk => chunk.IsDefault(), EncodeOwners);
+    var revisions = Require(space.ChunkRevisions, "LilSpace.ChunkRevisions");
+    writer.Write(revisions.Count);
+    foreach (var (key, revision) in revisions)
+    {
+      WritePoint(writer, key);
+      writer.Write(revision);
+    }
   }
 
   /// <summary>Encodes one chunk's body into <paramref name="body"/>, which is exactly one body long.</summary>

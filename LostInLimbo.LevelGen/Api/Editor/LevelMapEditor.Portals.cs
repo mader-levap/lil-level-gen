@@ -65,6 +65,8 @@ public sealed partial class LevelMapEditor
     IndexPortalEnd(spec.From, new LilPortalEndRef(portal.Id, EnPortalEnd.From));
     IndexPortalEnd(spec.To, new LilPortalEndRef(portal.Id, EnPortalEnd.To));
     passage?.PortalIds.Add(portal.Id);
+    TouchFaces(fromSpace, spec.From.Rect);
+    TouchFaces(toSpace, spec.To.Rect);
     Stale();
     return portal.Id;
   }
@@ -126,6 +128,8 @@ public sealed partial class LevelMapEditor
     UnindexPortalEnd(portal.From, id);
     UnindexPortalEnd(portal.To, id);
     UnlinkFromListingPassage(passage => passage.PortalIds, id);
+    TouchFaces(Map.Spaces[portal.From.SpaceId - 1], portal.From.Rect);
+    TouchFaces(Map.Spaces[portal.To.SpaceId - 1], portal.To.Rect);
     portal.Removed = true;
     Stale();
   }

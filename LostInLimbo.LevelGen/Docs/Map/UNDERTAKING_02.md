@@ -6,7 +6,7 @@ Design background and decisions: `MAP-NOTES.md` (D1..D10). Entity collision is D
 
 ## Status
 
-- Designed 2026-12-02. Part A (C1–C5) and P0–P6 done 2026-12-03; the rest not started. Do not execute without an explicit command.
+- Designed 2026-12-02. Part A (C1–C5) and P0–P7 done 2026-12-03; the rest not started. Do not execute without an explicit command.
 - Stop after every phase.
 
 ## Goals
@@ -237,6 +237,14 @@ Final effect: a single room hovering in void. The lamp lights whatever the windo
 
 - **Entity transform:** the entity's rotation; its position moved away from the boundary it is mounted on and, for a `Body` type, from every boundary its box touches (within the position epsilon), by half the thickest boundary on that side of its footprint. So a wardrobe flush with a wall does not sink into the wall panel.
 - **Finishes:** pieces carry no finish. The editor reads each side's finish through the piece's source face.
+- **Chunk revisions:** `LilMap.Revision` (serialized) is raised once at the start of every map step that does work (root, area step, realization; not an idle step). Every successful editor write stamps the chunks it changes with the current revision, per space:
+  - cells and owners: the chunk of each changed cell;
+  - faces: the chunk of the face's cell on side B (where the face belongs);
+  - openings, features, portals (both ends): their faces and cells;
+  - entities: their footprint cells (reservations included);
+  - pieces: the cell holding their position.
+
+  Area-only writes, table additions and passages stamp nothing. `LilSpace.ChunksChangedSince(r)` lists the chunks stamped after revision `r`; `LilSpace.ChunkKeyOf`/`ChunkBox` give the public chunk addressing; `LevelMapEditor.BeginRevision` starts a revision for hand edits. In the placeholder, the geometry step stamps every chunk of the room, the entity step only the chunks its entities sit in.
 
 ## Library phases
 
@@ -290,7 +298,14 @@ After C1–C5. Stop after each phase.
      - completion and progress count `Building` as pending;
      - after step 3 `inside` is building with geometry and the door clearance as its only entity, and the map validates clean; after step 4 it is finalized with the other entities;
      - a world paused after step 3, copied or saved and loaded, continues to the same map as an uninterrupted run;
-7. **P7. End to end.**
+7. **P7. Chunk revisions (done 2026-12-03):** `LilMap.Revision`, per-space chunk stamps (`ChunksChangedSince`, `TryGetChunkRevision`, `ChunkKeyOf`, `ChunkBox`), `BeginRevision`, editor writes stamping chunks, one revision per working map step, serialized.
+   - Tests:
+     - stamps across chunk planes with negative coordinates; `ChunksChangedSince` filters and orders;
+     - each editor write stamps exactly its chunks (a face on a chunk plane stamps the chunk of side B, an entity across two chunks both, a piece the chunk of its position); area-only writes, tables and refused writes stamp nothing; a later write overwrites a stamp;
+     - a working step raises the revision by 1, an idle step doesn't;
+     - placeholder: step 3 stamps every chunk of the room; step 4 stamps exactly the chunks of its entities; realization stamps the chunks of all pieces;
+     - stamps round-trip and copy without sharing; the reader refuses unsorted, out-of-limit and out-of-range stamps.
+8. **P8. End to end.**
    - Generating with the placeholder forced and validation on gives `Finished` with no errors.
    - The same seed gives an identical world (serializer bytes).
    - The seed sweep still runs.
@@ -385,3 +400,4 @@ Materials:
 - 2026-12-03: P5 done. Realization state is the serialized `LilMap.Realized`, cleared by every editor write except table additions and pieces (stale pieces are known). The realization step runs when no area is planned and the map is not realized; the placeholder now takes 4 map steps. Entity pieces also move off every boundary a `Body` touches, not only the mounted one. Pieces in order: faces (spaces by id, chunks in key order, face index), openings by id, entities by id. Non-doorway, non-window openings make the placeholder realizer throw.
 - 2026-12-03: P6 inserted (end to end moved to P7) and done. Multi-step areas: builders stay stateless, progress lives in the map as `EnAreaState.Building` plus a serialized `LilMapArea.Stage` (`AdvanceArea`); the generator keeps handing a building area to its builder, seeds stage n from the area seed and n, and fails a step that leaves a building area at the same stage or unfinished after `MaxAreaSteps` = 1000 steps. Tests run generators to completion through `MapRunHelpers.RunToCompletion`, capped at 100 steps, so a builder bug fails a test instead of hanging it. The placeholder builds `inside` in two steps (geometry, then entities) and reads the layout back from the map instead of storing it; it now takes 5 map steps.
 - 2026-12-03: P6 fix: the door clearance reservation moved into the geometry step, where the door is known, so the entity step needs only the room box; `PlaceholderRoom.ReadLayout` removed.
+- 2026-12-03: P7 inserted (end to end moved to P8) and done. Chunk revisions instead of dirty flags: the editor app only receives world copies and may skip some, so nothing can be cleared on its behalf; it remembers the `Revision` it last drew and redraws `ChunksChangedSince` it. Stamps are serialized and copied with the map.

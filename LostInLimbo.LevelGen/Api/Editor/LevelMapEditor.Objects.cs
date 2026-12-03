@@ -145,6 +145,7 @@ public sealed partial class LevelMapEditor
     Map.Entities.Add(entity);
     if (entity.PoiId is { } poiId) _poiIds.Add(poiId, entity.Id);
     HoldSlots(entity);
+    TouchEntity(entity);
     Stale();
     return entity.Id;
   }
@@ -300,6 +301,7 @@ public sealed partial class LevelMapEditor
     if (entity.PoiId is { } poiId && _poiIds.TryGetValue(poiId, out var holder) && holder == id) _poiIds.Remove(poiId);
     ReleaseSlots(entity);
     DeletePieces(EnPieceSource.Entity, id);
+    TouchEntity(entity);
     entity.Removed = true;
     Stale();
   }

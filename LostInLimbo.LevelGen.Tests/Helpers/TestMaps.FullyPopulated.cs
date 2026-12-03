@@ -32,7 +32,8 @@ internal static partial class TestMaps
   /// realizing Door passage 1 (Kitchen → Hall); the kitchen's south wall (plane Y = −2) with an inset window
   /// and its north wall (plane Y = 2) holding a ladder (mount YPlus); stairs in the hall linked to the planned
   /// Stairs passage 2; a one-face portal from the hall's east edge to the annex (quarter turn) realizing Portal
-  /// passage 3. Entities: a floor-mounted, rotated POI chest in the kitchen and a prop. Pieces from cells,
+  /// passage 3. Entities: a floor-mounted, rotated POI chest in the kitchen and a prop. Revisions: areas at 0,
+  /// geometry at 1, objects and tombstones at 2, pieces at 3, so chunk stamps differ. Pieces from cells,
   /// faces and an opening.
   /// </para>
   /// <para>
@@ -76,9 +77,12 @@ internal static partial class TestMaps
     {
       var editor = new LevelMapEditor(new LilMap(), WorldSeed);
       AddSpacesAndAreas(editor);
+      editor.BeginRevision();
       AddGeometry(editor);
+      editor.BeginRevision();
       AddObjects(editor);
       AddTombstones(editor);
+      editor.BeginRevision();
       AddPieces(editor);
       editor.MarkRealized();
       return editor;

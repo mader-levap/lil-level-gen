@@ -87,9 +87,11 @@ internal static class MapBinaryReader
 
     map.Pieces = ReadList(reader, "piece", MinPieceSize, ReadPiece);
     map.Realized = ReadFlag(reader, "realized");
+    map.Revision = reader.ReadInt64();
+    if (map.Revision < 0) throw Fail($"map revision {map.Revision} is negative.");
 
     var buffer = new byte[GeometryBodySize];
-    foreach (var space in map.Spaces) ReadGrids(reader, space, buffer);
+    foreach (var space in map.Spaces) ReadGrids(reader, space, buffer, map.Revision);
     return map;
   }
 
@@ -268,16 +270,37 @@ internal static class MapBinaryReader
 
   #region Grids
 
-  /// <summary>Reads a space's grid block: geometry chunks, then owner chunks.</summary>
+  /// <summary>Reads a space's grid block: geometry chunks, then owner chunks, then chunk revisions.</summary>
   /// <param name="reader">Payload reader.</param>
   /// <param name="space">The space the chunks go into.</param>
   /// <param name="buffer">Scratch buffer of at least <see cref="GeometryBodySize"/> bytes.</param>
-  private static void ReadGrids(BinaryReader reader, LilSpace space, byte[] buffer)
+  /// <param name="mapRevision">The map's revision; no chunk stamp may exceed it.</param>
+  private static void ReadGrids(BinaryReader reader, LilSpace space, byte[] buffer, long mapRevision)
   {
     ReadChunks(reader, space.Geometry, space.Id, buffer, "geometry", GeometryChunkSize, GeometryBodySize,
       DecodeGeometry, chunk => chunk.IsDefault(), "only defaults", CheckTopGeometry);
     ReadChunks(reader, space.Owners, space.Id, buffer, "owner", OwnerChunkSize, OwnerBodySize,
       DecodeOwners, chunk => chunk.IsDefault(), "only zeros", RejectTopOwners);
+    ReadChunkRevisions(reader, space, mapRevision);
+  }
+
+  /// <summary>
+  /// Reads a space's chunk revisions: a count, then each chunk's key (in range, strictly ascending in (Z, Y, X)
+  /// order) and revision (0 to the map's revision).
+  /// </summary>
+  /// <exception cref="InvalidDataException">The list is malformed.</exception>
+  private static void ReadChunkRevisions(BinaryReader reader, LilSpace space, long mapRevision)
+  {
+    var count = ReadCount(reader, "chunk revision", ChunkRevisionSize);
+    LilPoint? previous = null;
+    for (var index = 0; index < count; index++)
+    {
+      var key = ReadChunkKey(reader, ref previous, "chunk revision");
+      var revision = reader.ReadInt64();
+      if (revision < 0 || revision > mapRevision)
+        throw Fail($"chunk revision {revision} of chunk {key} in space {space.Id} is outside 0..{mapRevision}.");
+      space.ChunkRevisions.Add(key, revision);
+    }
   }
 
   /// <summary>Decodes one chunk body (exactly one body long) into a fresh chunk, checking its values.</summary>

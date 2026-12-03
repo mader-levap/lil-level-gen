@@ -123,6 +123,7 @@ public static class WorldCopy
       Entities = source.Entities.ConvertAll(entity => entity with { }),
       Pieces = source.Pieces.ConvertAll(piece => piece with { }),
       Realized = source.Realized,
+      Revision = source.Revision,
     };
   }
 }

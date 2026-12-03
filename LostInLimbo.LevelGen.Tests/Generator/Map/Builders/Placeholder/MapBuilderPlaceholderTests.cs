@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
@@ -361,6 +362,69 @@ public sealed class MapBuilderPlaceholderTests
         Assert.False(map.Realized, $"Seed {seed}: realized too early.");
       }
     }
+
+    [Fact]
+    public void GeometryStep_StampsEveryChunkOfRoom()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange/Act: Three steps (the third builds the room at revision 3).
+        var map = WorldAfter(3, seed).Map;
+        var space = map.Spaces[0];
+
+        // Assert: Revision 3; every chunk holding room cells or room faces is stamped 3.
+        Assert.True(map.Revision == 3, $"Seed {seed}: revision {map.Revision}.");
+        var room = map.Areas[1].Bounds!.Value;
+        var withFaces = new LilBox(room.Min, new LilPoint(room.Size.X + 1, room.Size.Y + 1, room.Size.Z + 1));
+        var changed = space.ChunksChangedSince(2);
+        foreach (var cell in withFaces.Cells())
+          Assert.True(changed.Contains(LilSpace.ChunkKeyOf(cell)), $"Seed {seed}: chunk of {cell} not stamped.");
+      }
+    }
+
+    [Fact]
+    public void EntityStep_StampsOnlyChunksOfNewEntities()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange/Act: Four steps (the fourth places entities at revision 4).
+        var map = WorldAfter(4, seed).Map;
+        var space = map.Spaces[0];
+
+        // Assert: Exactly the chunks of the entities placed in step 4 (all but the step-3 reservation), all among step 3's chunks.
+        var expected = new SortedSet<LilPoint>(ChunkAddressingComparer);
+        foreach (var entity in map.Entities.Where(entity => entity.Kind != EnEntityKind.Reserve))
+          foreach (var cell in EntityFootprint.Cells(entity, map.EntityTypes[entity.Type]).Cells())
+            expected.Add(LilSpace.ChunkKeyOf(cell));
+        var changed = space.ChunksChangedSince(3);
+        Assert.True(changed.SequenceEqual(expected), $"Seed {seed}: changed {string.Join(", ", changed)}, expected {string.Join(", ", expected)}.");
+        var stepThree = WorldAfter(3, seed).Map.Spaces[0].ChunksChangedSince(2);
+        Assert.True(changed.All(stepThree.Contains), $"Seed {seed}: the entity step stamped a chunk the geometry step did not.");
+      }
+    }
+
+    [Fact]
+    public void Realization_StampsChunksOfAllPiecesWithLastRevision()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange/Act: Five steps (realization at revision 5).
+        var map = WorldAfter(5, seed).Map;
+        var space = map.Spaces[0];
+
+        // Assert: The chunk of every piece's position carries revision 5.
+        Assert.True(map.Revision == 5, $"Seed {seed}: revision {map.Revision}.");
+        foreach (var piece in map.Pieces)
+        {
+          var key = LilSpace.ChunkKeyOf(new LilPoint((int)MathF.Floor(piece.Position.X), (int)MathF.Floor(piece.Position.Y), (int)MathF.Floor(piece.Position.Z)));
+          Assert.True(space.TryGetChunkRevision(key, out var revision) && revision == 5, $"Seed {seed}: chunk {key} at {revision}.");
+        }
+      }
+    }
+
+    /// <summary>Chunk keys in (Z, Y, X) order, as <see cref="LilSpace.ChunksChangedSince"/> lists them.</summary>
+    private static readonly IComparer<LilPoint> ChunkAddressingComparer =
+      Comparer<LilPoint>.Create((a, b) => a.Z != b.Z ? a.Z.CompareTo(b.Z) : a.Y != b.Y ? a.Y.CompareTo(b.Y) : a.X.CompareTo(b.X));
 
     [Fact]
     public void MapValidator_AfterGeometryStep_ReportsNoIssues()

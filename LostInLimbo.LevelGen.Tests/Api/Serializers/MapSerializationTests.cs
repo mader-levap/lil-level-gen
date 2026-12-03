@@ -88,10 +88,10 @@ public sealed class MapSerializationTests
 
   /// <summary>
   /// Hand-made Map payload: empty tables and object lists, one space whose grid block holds the
-  /// given chunks verbatim (no sorting, no default skipping).
+  /// given chunks and chunk revisions verbatim (no sorting, no default skipping).
   /// </summary>
   private static byte[] HandMadeMap(IReadOnlyList<RawChunk> geometry, IReadOnlyList<RawChunk> owners, int stringCount = 0, int boundaryCount = 0, byte boundaryFlags = 0,
-    int entityTypeCount = 0, byte occupancy = 0, byte realized = 0)
+    int entityTypeCount = 0, byte occupancy = 0, byte realized = 0, long revision = 0, IReadOnlyList<(LilPoint Key, long Revision)>? chunkRevisions = null)
   {
     using var stream = new MemoryStream();
     using var writer = new BinaryWriter(stream);
@@ -120,8 +120,18 @@ public sealed class MapSerializationTests
     writer.Write((byte)0);    // no bounds
     for (var list = 0; list < 7; list++) writer.Write(0); // areas ... entities, pieces
     writer.Write(realized);   // realized flag
+    writer.Write(revision);   // map revision
     WriteChunks(writer, geometry);
     WriteChunks(writer, owners);
+    chunkRevisions ??= [];
+    writer.Write(chunkRevisions.Count);
+    foreach (var (key, chunkRevision) in chunkRevisions)
+    {
+      writer.Write(key.X);
+      writer.Write(key.Y);
+      writer.Write(key.Z);
+      writer.Write(chunkRevision);
+    }
     writer.Flush();
     return stream.ToArray();
   }
@@ -497,6 +507,48 @@ public sealed class MapSerializationTests
       var payload = HandMadeMap([new RawChunk(new LilPoint(x1, y1, z1), GeometryBody()), new RawChunk(new LilPoint(x2, y2, z2), GeometryBody())], []);
 
       // Act/Assert: Unsorted, duplicate and out-of-range keys are rejected.
+      Assert.Contains(expected, Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(payload))).Message);
+    }
+
+    [Fact]
+    public void Read_HandMadeChunkRevisions_Load()
+    {
+      // Arrange: Map revision 5; two stamps in key order.
+      var payload = HandMadeMap([], [], revision: 5, chunkRevisions: [(new LilPoint(1, 0, 0), 2), (new LilPoint(0, 1, 0), 5)]);
+
+      // Act: Load it.
+      var map = Load(WithMapPayload(payload)).Map;
+
+      // Assert: Revision and stamps arrive.
+      Assert.True(map.Revision == 5, $"Revision {map.Revision}.");
+      Assert.True(map.Spaces[0].ChunksChangedSince(-1).SequenceEqual([new LilPoint(1, 0, 0), new LilPoint(0, 1, 0)]), "Stamped chunks.");
+      Assert.True(map.Spaces[0].TryGetChunkRevision(new LilPoint(0, 1, 0), out var revision) && revision == 5, $"Stamp {revision}.");
+    }
+
+    /// <summary>Bad chunk revision lists: case name, then the expected message part.</summary>
+    public static TheoryData<string, string> BadChunkRevisions => new()
+    {
+      { "descending", "order" }, { "duplicate", "order" }, { "out of limits", "limits" }, { "above revision", "outside 0..5" },
+      { "negative", "outside 0..5" }, { "negative map revision", "negative" },
+    };
+
+    [Theory]
+    [MemberData(nameof(BadChunkRevisions))]
+    public void Read_BadChunkRevisions_AreRejected(string name, string expected)
+    {
+      // Arrange: The bad list (map revision 5 unless the case changes it).
+      var payload = name switch
+      {
+        "descending" => HandMadeMap([], [], revision: 5, chunkRevisions: [(new LilPoint(1, 0, 0), 1), (new LilPoint(0, 0, 0), 1)]),
+        "duplicate" => HandMadeMap([], [], revision: 5, chunkRevisions: [(new LilPoint(0, 0, 0), 1), (new LilPoint(0, 0, 0), 1)]),
+        "out of limits" => HandMadeMap([], [], revision: 5, chunkRevisions: [(new LilPoint(ChunkAddressing.MaxKeyXY + 1, 0, 0), 1)]),
+        "above revision" => HandMadeMap([], [], revision: 5, chunkRevisions: [(new LilPoint(0, 0, 0), 6)]),
+        "negative" => HandMadeMap([], [], revision: 5, chunkRevisions: [(new LilPoint(0, 0, 0), -1)]),
+        "negative map revision" => HandMadeMap([], [], revision: -1),
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Unknown case."),
+      };
+
+      // Act/Assert: Rejected, naming the problem.
       Assert.Contains(expected, Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(payload))).Message);
     }
 

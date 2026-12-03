@@ -89,11 +89,11 @@ public sealed class MapGeneratorTests
       var first = generator.ExecuteStep();
       var second = generator.ExecuteStep();
 
-      // Assert: Both succeed, both are counted, and the map is untouched.
+      // Assert: Both succeed, both are counted, and the map is untouched except for one revision per step.
       Assert.True(first.Outcome == EnGenerationOutcome.Success && second.Outcome == EnGenerationOutcome.Success,
         $"Outcomes: {first.Outcome}, {second.Outcome}.");
       Assert.True(world.Stats.Steps == 2, $"Steps: {world.Stats.Steps}.");
-      DeepAssert.Equal(new LilMap(), world.Map);
+      DeepAssert.Equal(new LilMap { Revision = 2 }, world.Map);
     }
 
     [Fact]
@@ -298,6 +298,48 @@ public sealed class MapGeneratorTests
       // Assert: It realized the map, which is now complete.
       Assert.True(result.Outcome == EnGenerationOutcome.Success, $"Outcome: {result.Outcome}.");
       Assert.True(world.Map.Realized && generator.IsComplete(), "The step after the last expansion should realize the map.");
+    }
+  }
+
+  #endregion
+
+  #region Revisions
+
+  public sealed class RevisionTests
+  {
+    [Fact]
+    public void ExecuteStep_EveryWorkingStepRaisesRevision_IdleStepDoesNot()
+    {
+      // Arrange: Space 1 with one planned root; the probe finalizes it.
+      var world = new LilWorld();
+      var editor = new LevelMapEditor(world.Map, WorldSeed);
+      editor.AddSpace();
+      editor.AddArea(Area());
+      var generator = ProbeGenerator(world, new ProbeBuilder());
+      var revisions = new List<long>();
+
+      // Act: Expansion, realization, then an idle step.
+      for (var step = 0; step < 3; step++)
+      {
+        generator.ExecuteStep();
+        revisions.Add(world.Map.Revision);
+      }
+
+      // Assert: 1 after the expansion, 2 after realization, still 2 after the idle step.
+      Assert.True(revisions.SequenceEqual([1L, 2L, 2L]), $"Revisions: {string.Join(", ", revisions)}.");
+    }
+
+    [Fact]
+    public void ExecuteStep_OnEmptyMap_RaisesRevisionBeforeRootBuild()
+    {
+      // Arrange: Fresh world with the probe root builder.
+      var world = new LilWorld();
+
+      // Act: The root step.
+      ProbeGenerator(world, new ProbeBuilder()).ExecuteStep();
+
+      // Assert: Revision 1.
+      Assert.True(world.Map.Revision == 1, $"Revision {world.Map.Revision}.");
     }
   }
 

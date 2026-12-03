@@ -119,6 +119,7 @@ Conventions: cells are 1 m cubes; Z is up; cell `(x, y, z)` covers `[x, x+1) × 
   - `Spaces`, `Areas`, `Openings`, `Features`, `Passages`, `Portals`, `Entities`: map objects, by id.
   - `Pieces`: realization entries, by list index.
   - `Realized`: whether the pieces match the map. Set when realization finishes; every editor write except table additions and pieces clears it, so stale pieces are known.
+  - `Revision`: raised once by every map step that does work (and by `LevelMapEditor.BeginRevision` for hand edits); editor writes stamp the chunks they change with it (see `LilSpace` chunk revisions).
 - `LilSpace`: an independent grid with its own coordinate frame. Portals join spaces, which allows non-Euclidean places (a room bigger on the inside). Maps have one space so far.
   - Geometry grid, chunked (16×16×4, created on first write):
     - a `LilCell` per cell: `Fill` (`Empty`, `Solid`, `Feature`), `Shape` (only `Full` so far), `Material` (solid cells only) and `Feature` (id of the feature occupying it);
@@ -126,6 +127,7 @@ Conventions: cells are 1 m cubes; Z is up; cell `(x, y, z)` covers `[x, x+1) × 
   - Owner grid: the leaf area owning each cell (0 = unowned, free void that any builder may claim).
   - `Bounds`: the tight box of the cells in use (not empty, or owned); `null` when there are none.
   - Read with `GetCell`, `GetFace`, `GetOwner`, `ForEachCell`, `ForEachOwner`, or a `SpaceAccessor` for tight loops.
+  - Chunk revisions: each chunk touched by an editor write keeps the map `Revision` of its last change (cells and owners by cell, faces by their cell on side B, openings, features and portals by their faces and cells, entities by footprint, pieces by the cell of their position; area-only writes, tables and passages stamp nothing). A consumer remembers the revision it last drew and redraws `ChunksChangedSince(revision)`; `TryGetChunkRevision` reads one stamp, `ChunkKeyOf(cell)` and `ChunkBox(key)` give the chunk addressing (floor division by 16×16×4). Stamps are serialized and copied.
 - `LilBoundaryType`: what stands on a face. `Kind` is the mesh family (`Wall`, `Slab`, `Railing`); `Flags` say what it does (`BlocksMovement`, `BlocksSight`, `Mountable`). Rules read only the flags, so a glass wall is a wall that doesn't block sight. `Thickness` is in metres and the boundary is centred on the grid plane.
 - `LilFinish`: a surface finish (paint, tiles) on one side of a face. Hidden sides use 0; on a visible side 0 means the theme's default.
 - `LilMapArea`: a node of the area tree, which replaces fixed building/room layers. Building → storey → flat → room are parent and child areas; "room" is only a tag.

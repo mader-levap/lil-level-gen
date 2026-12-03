@@ -113,7 +113,7 @@ internal static class DeepAssert
       CompareNode(expected[key], actual[key], $"{path}[{key}]", visited);
   }
 
-  /// <summary>Hook for named special cases: <see cref="LilSpace"/> grids.</summary>
+  /// <summary>Hook for named special cases: <see cref="LilSpace"/> grids and chunk revisions.</summary>
   /// <param name="expected">Expected value.</param>
   /// <param name="actual">Actual value of the same type.</param>
   /// <param name="path">Path of the value.</param>
@@ -138,6 +138,9 @@ internal static class DeepAssert
       for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
         CompareStruct(expectedChunk?.Owner[index] ?? 0, actualChunk?.Owner[index] ?? 0, $"{chunkPath} owner {index}", visited);
     });
+    var expectedRevisions = string.Join(", ", expectedSpace.ChunkRevisions.Select(entry => $"({entry.Key.X},{entry.Key.Y},{entry.Key.Z})={entry.Value}"));
+    var actualRevisions = string.Join(", ", actualSpace.ChunkRevisions.Select(entry => $"({entry.Key.X},{entry.Key.Y},{entry.Key.Z})={entry.Value}"));
+    if (expectedRevisions != actualRevisions) Fail($"{path}.ChunkRevisions", expectedRevisions, actualRevisions);
     return true;
   }
 
@@ -245,6 +248,7 @@ internal static class DeepAssert
 
     if (ReferenceEquals(source.Geometry, copy.Geometry)) Fail("Geometry");
     if (ReferenceEquals(source.Owners, copy.Owners)) Fail("Owners");
+    if (ReferenceEquals(source.ChunkRevisions, copy.ChunkRevisions)) Fail("ChunkRevisions");
     foreach (var (key, chunk) in source.Geometry.SortedChunks())
     {
       if (!copy.Geometry.TryGet(key, out var copied)) continue;
