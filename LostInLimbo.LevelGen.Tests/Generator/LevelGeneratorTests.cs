@@ -2,6 +2,7 @@ using System.Diagnostics;
 
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Internal.Generator;
@@ -1034,6 +1035,98 @@ public sealed class LevelGeneratorTests
       Assert.True(statusStore.Current.Elapsed > afterFirst, $"Elapsed {statusStore.Current.Elapsed} should grow past {afterFirst}.");
       Assert.True(statusStore.Current.Elapsed >= TimeSpan.FromMilliseconds(TotalSleepMs),
         $"Elapsed {statusStore.Current.Elapsed.TotalMilliseconds} ms < {TotalSleepMs} ms.");
+    }
+  }
+
+  /// <summary>Tests runs on the default config, whose root builder is the placeholder (nothing forced).</summary>
+  [Collection("LevelGeneratorTests")]
+  public sealed class PlaceholderTests
+  {
+    /// <summary>Default config (placeholder root builder) with an optional debug section.</summary>
+    private static CnfLevelGeneration DefaultConfig(CnfDebug? debug = null) => CnfLevelGeneration.Default with { Debug = debug };
+
+    /// <summary>Text of the area's builder string.</summary>
+    private static string BuilderOf(LilWorld world, int index) => world.Map.Strings[world.Map.Areas[index].Builder];
+
+    [Fact]
+    public void Execute_StepRuns_AdvanceOneAreaEach()
+    {
+      // Arrange: Stepwise generator on the default config.
+      var statusStore = new GenerationStatusStore();
+      var generator = new LevelGenerator(EnRunKind.Step, DefaultConfig(), statusStore);
+
+      // Act: First Step run (prepass, graph and the root step).
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
+      generator.Execute();
+      var afterFirst = PublishedWorld(statusStore);
+      var firstResult = statusStore.Current.Result;
+
+      // Act: Second Step run (expands the planned area, then finalization).
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
+      generator.Execute();
+      var afterSecond = PublishedWorld(statusStore);
+
+      // Assert: The first run planned the outside root; the second finalized it and finished.
+      Assert.True(firstResult == EnGenResult.Paused && afterFirst.Phase == EnPhase.Map,
+        $"First run: {firstResult}, phase {afterFirst.Phase}.");
+      Assert.True(afterFirst.Map.Areas.Count == 1 && afterFirst.Map.Areas[0].State == EnAreaState.Planned,
+        $"First run areas: {afterFirst.Map.Areas.Count}.");
+      Assert.True(afterFirst.Stats.Steps == 1, $"First run steps: {afterFirst.Stats.Steps}.");
+      Assert.True(statusStore.Current.Result == EnGenResult.Finished && afterSecond.Phase == EnPhase.Completed,
+        $"Second run: {statusStore.Current.Result}, phase {afterSecond.Phase}.");
+      Assert.True(afterSecond.Map.Areas.Count == 1 && afterSecond.Map.Areas[0].State == EnAreaState.Finalized,
+        $"Second run areas: {afterSecond.Map.Areas.Count}, state {afterSecond.Map.Areas[0].State}.");
+      Assert.True(afterSecond.Stats.Steps == 2, $"Second run steps: {afterSecond.Stats.Steps}.");
+    }
+
+    [Fact]
+    public void Execute_CancelledBeforeMapStep_LeavesMapUnchanged()
+    {
+      // Arrange: A run stopped right after the graph phase, so the map phase has not started.
+      var statusStore = new GenerationStatusStore();
+      var generator = new LevelGenerator(EnRunKind.All, DefaultConfig(new CnfDebug { EndAtPhase = EnPhase.Graph }), statusStore);
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
+      generator.Execute();
+      var paused = PublishedWorld(statusStore);
+      Assert.True(paused.Phase == EnPhase.Map && paused.Map.Spaces.Count == 0, $"Paused at {paused.Phase} with {paused.Map.Spaces.Count} spaces.");
+
+      // Act: Resume with a cancelled token, then run a single step.
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
+      using var cancellationTokenSource = new CancellationTokenSource();
+      cancellationTokenSource.Cancel();
+      generator.Execute(cancellationTokenSource.Token);
+      var cancelledResult = statusStore.Current.Result;
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
+      generator.SetRunKind(EnRunKind.Step);
+      generator.Execute();
+      var afterStep = PublishedWorld(statusStore);
+
+      // Assert: The cancelled run did no map step: the single step afterwards is the root step.
+      Assert.True(cancelledResult == EnGenResult.Cancelled, $"Cancelled run result: {cancelledResult}.");
+      Assert.True(afterStep.Stats.Steps == 1, $"Steps after the single step: {afterStep.Stats.Steps}.");
+      Assert.True(afterStep.Map.Areas.Count == 1 && afterStep.Map.Areas[0].State == EnAreaState.Planned,
+        $"Areas after the single step: {afterStep.Map.Areas.Count}.");
+    }
+
+    [Fact]
+    public void Execute_DefaultConfig_ForcesNothingAndUsesPlaceholder()
+    {
+      // Arrange: Whole-level generator on the default config.
+      var statusStore = new GenerationStatusStore();
+      var config = DefaultConfig();
+      var generator = new LevelGenerator(EnRunKind.All, config, statusStore);
+
+      // Act: Run to the end.
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
+      generator.Execute();
+      var world = PublishedWorld(statusStore);
+
+      // Assert: Nothing forced; the map is the placeholder's single finalized area in one space.
+      Assert.Null(config.Map.DebugOpts.ForcedBuilder);
+      Assert.True(statusStore.Current.Result == EnGenResult.Finished, $"Result: {statusStore.Current.Result}.");
+      Assert.True(world.Map.Spaces.Count == 1 && world.Map.Areas.Count == 1,
+        $"Spaces: {world.Map.Spaces.Count}, areas: {world.Map.Areas.Count}.");
+      Assert.True(BuilderOf(world, 0) == "placeholder", $"Builder: '{BuilderOf(world, 0)}'.");
     }
   }
 }

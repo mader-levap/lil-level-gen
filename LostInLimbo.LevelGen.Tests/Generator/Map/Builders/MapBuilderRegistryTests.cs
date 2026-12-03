@@ -1,5 +1,6 @@
 using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Test;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders;
@@ -10,26 +11,29 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders;
 public sealed class MapBuilderRegistryTests
 {
   [Fact]
-  public void All_ContainsTestBuilderWithUniqueNames()
+  public void All_ContainsPlaceholderAndTestBuildersWithUniqueNames()
   {
     // Act: Read the registered builders.
     var all = MapBuilderRegistry.All;
 
-    // Assert: The test builder is registered and no two builders share a name.
+    // Assert: Both builders are registered and no two builders share a name.
+    Assert.True(all.Any(builder => builder is MapBuilderPlaceholder), "The placeholder builder is not registered.");
     Assert.True(all.Any(builder => builder is MapBuilderTest), "The test builder is not registered.");
     Assert.True(all.Select(builder => builder.Name).Distinct().Count() == all.Count, "Two builders share a name.");
     Assert.True(MapBuilderRegistry.Names.SequenceEqual(all.Select(builder => builder.Name)), "Names do not match the builders.");
   }
 
-  [Fact]
-  public void TryGet_WithRegisteredName_FindsBuilder()
+  [Theory]
+  [InlineData("test", typeof(MapBuilderTest))]
+  [InlineData("placeholder", typeof(MapBuilderPlaceholder))]
+  public void TryGet_WithRegisteredName_FindsBuilder(string name, Type expectedType)
   {
-    // Act: Look up the test builder.
-    var found = MapBuilderRegistry.TryGet("test", out var builder);
+    // Act: Look up the builder.
+    var found = MapBuilderRegistry.TryGet(name, out var builder);
 
-    // Assert: Found.
-    Assert.True(found, "The test builder was not found.");
-    Assert.IsType<MapBuilderTest>(builder);
+    // Assert: Found, of the expected type.
+    Assert.True(found, $"Builder '{name}' was not found.");
+    Assert.True(builder?.GetType() == expectedType, $"Builder '{name}' is {builder?.GetType().Name}.");
   }
 
   [Theory]
@@ -52,8 +56,9 @@ public sealed class MapBuilderRegistryTests
     // Act: Choose the root builder with nothing forced.
     var builder = MapBuilderRegistry.RootBuilder(CnfMapDebug.Default);
 
-    // Assert: The default root builder.
+    // Assert: The default root builder, which is the placeholder.
     Assert.Same(MapBuilderRegistry.DefaultRoot, builder);
+    Assert.True(builder is MapBuilderPlaceholder, $"Default root builder is {builder.GetType().Name}.");
   }
 
   [Fact]

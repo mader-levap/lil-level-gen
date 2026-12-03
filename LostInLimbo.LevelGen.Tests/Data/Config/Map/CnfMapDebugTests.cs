@@ -12,6 +12,7 @@ public sealed class CnfMapDebugTests
   [Theory]
   [InlineData(null)]
   [InlineData("test")]
+  [InlineData("placeholder")]
   public void Validate_WithNoOrRegisteredForcedBuilder_DoesNotThrow(string? forcedBuilder)
   {
     // Arrange: Options letting the generator choose, or forcing a registered builder.

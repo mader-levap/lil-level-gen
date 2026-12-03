@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using LostInLimbo.LevelGen.Data.Config.Map;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Test;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
@@ -11,11 +12,11 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 /// </summary>
 internal static class MapBuilderRegistry
 {
-  /// <summary>Builder used for the root when none is forced.</summary>
-  public static AMapBuilder DefaultRoot { get; } = new MapBuilderTest();
+  /// <summary>Builder used for the root when none is forced: the placeholder.</summary>
+  public static AMapBuilder DefaultRoot { get; } = new MapBuilderPlaceholder();
 
-  /// <summary>All registered builders, in registration order.</summary>
-  public static IReadOnlyList<AMapBuilder> All { get; } = [DefaultRoot];
+  /// <summary>All registered builders, in registration order (the debug builder <c>test</c> is only used when forced).</summary>
+  public static IReadOnlyList<AMapBuilder> All { get; } = [DefaultRoot, new MapBuilderTest()];
 
   /// <summary>Names of all registered builders, in registration order.</summary>
   public static IReadOnlyList<string> Names { get; } = All.Select(builder => builder.Name).ToArray();

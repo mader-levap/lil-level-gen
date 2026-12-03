@@ -21,9 +21,9 @@ public sealed record CnfMapDebug
   #region Fields
 
   /// <summary>
-  /// Name of the map builder that builds the root of an empty map; <see langword="null"/> lets the generator
-  /// choose. Otherwise it must be a registered builder name, for example <c>"test"</c> (a builder that only
-  /// steps and sleeps, see <see cref="CnfDebug.TestBuilderSteps"/>).
+  /// Name of the map builder that builds the root of an empty map; <see langword="null"/> uses the default
+  /// (<c>"placeholder"</c>). Otherwise it must be a registered builder name: <c>"placeholder"</c> (one hardcoded
+  /// room) or <c>"test"</c> (only steps and sleeps, see <see cref="CnfDebug.TestBuilderSteps"/>).
   /// </summary>
   public string? ForcedBuilder { get; init; } = null;
 
