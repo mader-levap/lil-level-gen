@@ -70,6 +70,16 @@ internal static partial class TestMaps
   public static ushort EntityType(LevelMapEditor editor, string key) =>
     editor.AddEntityType(new LilEntityTypeSpec { Key = key, BoxMin = DefaultEntityBox.Min, BoxMax = DefaultEntityBox.Max, Occupancy = EnOccupancy.Body });
 
+  /// <summary>
+  /// Add (or find) a point entity type (zero box, claims nothing) under the given key: for test entities
+  /// whose collision does not matter, e.g. wall-mounted ones, whose default box would reach through the wall.
+  /// </summary>
+  /// <param name="editor">Editor of the map.</param>
+  /// <param name="key">Semantic key, e.g. "prop.torch".</param>
+  /// <returns>Its index in the entity type table.</returns>
+  public static ushort PointEntityType(LevelMapEditor editor, string key) =>
+    editor.AddEntityType(new LilEntityTypeSpec { Key = key, Occupancy = EnOccupancy.None });
+
   /// <summary>Boundary type flags of an ordinary wall: blocks movement and sight, mountable.</summary>
   private const EnBoundaryFlags SolidMountable = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable;
 

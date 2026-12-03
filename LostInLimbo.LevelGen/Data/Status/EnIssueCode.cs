@@ -271,6 +271,17 @@ public enum EnIssueCode : ushort
   MapEntityMountOffPlane,
   /// <summary>A mounted entity has no support at its mounted face.</summary>
   MapEntityMountUnsupported,
+  /// <summary>
+  /// An entity's footprint has a cell outside the coordinate limits, solid or unowned; or does not cover its
+  /// anchor; or a <c>Surface</c> entity has no mount.
+  /// </summary>
+  MapEntityFootprintInvalid,
+  /// <summary>A face whose boundary type blocks movement lies between two cells of an entity's footprint (openings do not help).</summary>
+  MapEntityCrossesBoundary,
+  /// <summary>A face surface an entity claims is cut by an opening.</summary>
+  MapEntityBlocksOpening,
+  /// <summary>An entity claims a collision slot another live entity holds.</summary>
+  MapEntityOverlap,
   /// <summary>A piece's source fields don't fit its kind, or its source object lies in another space.</summary>
   MapPieceSourceInvalid,
   /// <summary>A piece has no asset key, a negative variant, or a scale component ≤ 0.</summary>

@@ -6,7 +6,7 @@ Design background and decisions: `MAP-NOTES.md` (D1..D10). Entity collision is D
 
 ## Status
 
-- Designed 2026-12-02. C1 and C2 done 2026-12-03; the rest not started. Do not execute without an explicit command.
+- Designed 2026-12-02. C1, C2 and C3 done 2026-12-03; the rest not started. Do not execute without an explicit command.
 - Stop after every phase.
 
 ## Goals
@@ -52,12 +52,12 @@ Phases, stop after each:
   - serializer section, `WorldCopy`;
   - validator: the usual table checks (`MapEntryNull`, `MapIdNotDense`, `MapTableTooLarge`, `MapTableKeyInvalid`, `MapTableKeyDuplicate`, `MapStringIdOutOfRange`; `MapTableIndexOutOfRange` for an entity type past the table), plus `MapEntityTypeBoxInvalid` and `MapEntityTypeOccupancyInvalid`; `MapEntityKeyMissing` renamed `MapEntityTypeMissing` (type 0).
 - **C2. Footprint (done 2026-12-03):** `EntityFootprint.WorldBox`, `Cells` (a `LilBox`) and `Slots` (the claimed slot set as `LilSlotRef`), `MapTolerances.WallContactDistance`.
-- **C3. Editor:**
+- **C3. Editor (done 2026-12-03):**
   - occupancy index (slot → entity id), conflict checks in `AddEntity`;
   - `FindEntityConflicts`;
   - `RemoveEntity` frees slots;
   - the index is rebuilt when an editor is built on a loaded map.
-- **C4. Validator:** `MapEntityFootprintInvalid`, `MapEntityCrossesBoundary`, `MapEntityBlocksOpening`, `MapEntityOverlap` (the type table checks came in C1).
+- **C4. Validator:** wire `MapEntityFootprintInvalid`, `MapEntityCrossesBoundary`, `MapEntityBlocksOpening` (shared `EntityPlacementRules`) and `MapEntityOverlap` (local slot map) into the objects stage. The codes and the placement rules came in C3, the type table checks in C1.
 - **C5. Docs:** Map section of `GENERATOR.md`, `MAP.md`.
 
 Required tests (hand-made maps):
@@ -337,3 +337,4 @@ Materials:
 - 2026-12-02: designed. Collision (D10) folded in as Part A; realization included; `outside.rest`, the Spawn start marker and the piece keys for openings decided. No door leaf: the door is a static frame. Constants fixed (window and second-light chances, props per floor cell, tries, prop weights). D10 slots made relative to the mount (`Surface` + `Body`); slot key, occupancy index and "claims depend only on entity and type" written down.
 - 2026-12-03: C1 done. `MapEntityTypeInvalid` split into `MapEntityTypeBoxInvalid` and `MapEntityTypeOccupancyInvalid`, with the reused table codes; the `MapEntityKeyMissing` → `MapEntityTypeMissing` rename moved from C4 into C1. Box rule made precise: `Body` needs volume, other boxes may be flat or a point.
 - 2026-12-03: C2 done. Footprint is a `LilBox`; a collapsed (flat) axis on a grid plane takes the anchor's cell; contact claims only the footprint's outer faces; slot key is `LilSlotRef`; `WorldBox` added.
+- 2026-12-03: C3 done. `FindEntityConflicts` returns `LilIssue`s with the validator's codes, so the four collision codes and the shared placement rules moved from C4 into C3. Any `BlocksMovement` face blocks crossing, openings included.

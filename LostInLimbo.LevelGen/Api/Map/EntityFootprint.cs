@@ -107,21 +107,37 @@ public static class EntityFootprint
   /// <summary>First and last face value of <see cref="EnMount"/>.</summary>
   private const EnMount FirstFace = EnMount.Floor, LastFace = EnMount.YPlus;
 
+  /// <summary>
+  /// Whether the footprint methods accept an entity and type: finite position and rotation, valid type
+  /// box and occupancy. Lets callers over a possibly broken map skip an entity instead of catching.
+  /// </summary>
+  /// <param name="entity">The entity.</param>
+  /// <param name="type">Its entity type.</param>
+  /// <returns><see langword="true"/> when <see cref="WorldBox"/>, <see cref="Cells"/> and <see cref="Slots"/> would not throw.</returns>
+  internal static bool CanCompute(LilEntity entity, LilEntityType type) => FindInputProblem(entity, type) is null;
+
   /// <summary>Validate the inputs of the public methods.</summary>
   private static void CheckInput(LilEntity entity, LilEntityType type)
   {
     if (entity == null) throw new ArgumentNullException(nameof(entity));
     if (type == null) throw new ArgumentNullException(nameof(type));
+    if (FindInputProblem(entity, type) is { } problem) throw new ArgumentException(problem.Message, problem.ParamName);
+  }
+
+  /// <summary>First problem of a non-null entity and type, with the parameter it belongs to; null when none.</summary>
+  private static (string Message, string ParamName)? FindInputProblem(LilEntity entity, LilEntityType type)
+  {
     var position = entity.Position;
     if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z))
-      throw new ArgumentException($"Entity {entity.Id} has a non-finite position {position}.", nameof(entity));
+      return ($"Entity {entity.Id} has a non-finite position {position}.", nameof(entity));
     var rotation = entity.Rotation;
     if (!float.IsFinite(rotation.X) || !float.IsFinite(rotation.Y) || !float.IsFinite(rotation.Z) || !float.IsFinite(rotation.W))
-      throw new ArgumentException($"Entity {entity.Id} has a non-finite rotation {rotation}.", nameof(entity));
+      return ($"Entity {entity.Id} has a non-finite rotation {rotation}.", nameof(entity));
     if (!MapRules.IsValidOccupancy(type.Occupancy, isEntryZero: false))
-      throw new ArgumentException($"Entity type {type.Id} has invalid occupancy {type.Occupancy}.", nameof(type));
+      return ($"Entity type {type.Id} has invalid occupancy {type.Occupancy}.", nameof(type));
     if (!MapRules.IsValidEntityTypeBox(type.BoxMin, type.BoxMax, type.Occupancy, isEntryZero: false))
-      throw new ArgumentException($"Entity type {type.Id} has an invalid box {type.BoxMin}..{type.BoxMax}.", nameof(type));
+      return ($"Entity type {type.Id} has an invalid box {type.BoxMin}..{type.BoxMax}.", nameof(type));
+    return null;
   }
 
   /// <summary>Rotate the 8 corners of the local box, move them and take their bounds.</summary>

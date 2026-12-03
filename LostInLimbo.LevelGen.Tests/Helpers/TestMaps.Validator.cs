@@ -159,7 +159,7 @@ internal static partial class TestMaps
       editor.FinalizeArea(room);
       editor.FillFaces(1, WallRect, new LilFace(wall, 0, 0, 0));
       editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Poi, Type = EntityType(editor, "poi.chest"), SpaceId = 1, Anchor = new LilPoint(0, 0, 0), Position = new Vector3(0.5f, 0.5f, 0.5f), PoiId = ChestPoi });
-      var torch = editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = EntityType(editor, "prop.torch"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Mount = EnMount.XPlus, Position = new Vector3(2f, 1.5f, 0.5f) });
+      var torch = editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = PointEntityType(editor, "prop.torch"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Mount = EnMount.XPlus, Position = new Vector3(2f, 1.5f, 0.5f) });
       var mesh = editor.Intern("mesh");
       editor.Map.Pieces.Add(new LilPiece { AssetKey = mesh, SpaceId = 1, Source = new LilPieceSource(EnPieceSource.Entity, null, null, torch) });
       editor.Map.Pieces.Add(new LilPiece { AssetKey = mesh, SpaceId = 1, Source = new LilPieceSource(EnPieceSource.Cells, Box(0, 0, 0, 1, 1, 0), null, 0) });
@@ -214,7 +214,7 @@ internal static partial class TestMaps
       editor.AddOpening(new LilOpeningSpec { SpaceId = space, Rect = WindowRect, Kind = EnOpeningKind.Window, Inset = new LilInset(0.1f, 0.1f, 0.2f, 0.1f) });
       editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Poi, Type = EntityType(editor, "poi.chest"), SpaceId = space, Anchor = new LilPoint(0, 0, 0), Position = new Vector3(0.5f, 0.5f, 0f), PoiId = ChestPoi });
       editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = EntityType(editor, "prop.chair"), SpaceId = space, Anchor = new LilPoint(2, 1, 0), Position = new Vector3(2.5f, 1.5f, 0f), Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2) });
-      editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = EntityType(editor, "prop.torch"), SpaceId = space, Anchor = new LilPoint(3, 2, 1), Mount = EnMount.XPlus, Position = new Vector3(4f, 2.5f, 1.5f) });
+      editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = PointEntityType(editor, "prop.torch"), SpaceId = space, Anchor = new LilPoint(3, 2, 1), Mount = EnMount.XPlus, Position = new Vector3(4f, 2.5f, 1.5f) });
       editor.FinalizeArea(room);
       return editor;
     }

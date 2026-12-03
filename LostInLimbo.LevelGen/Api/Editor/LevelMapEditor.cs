@@ -59,8 +59,14 @@ public sealed partial class LevelMapEditor
   /// <summary>Per-layer counts keeping area and space bounds tight.</summary>
   private readonly BoundsTracker _bounds;
 
-  /// <summary>POI ids realized by live entities.</summary>
-  private readonly HashSet<Guid> _poiIds = [];
+  /// <summary>POI id → id of the live entity realizing it (the lowest id on a broken map).</summary>
+  private readonly Dictionary<Guid, int> _poiIds = [];
+
+  /// <summary>
+  /// Occupancy index: collision slot → id of the live entity holding it (the lowest id on a broken map).
+  /// Derived from live entities, never stored in the map.
+  /// </summary>
+  private readonly Dictionary<LilSlotRef, int> _slotHolders = [];
 
   #endregion
 
@@ -88,7 +94,9 @@ public sealed partial class LevelMapEditor
     PortalIndex = new Dictionary<LilFaceSideRef, LilPortalEndRef>(LevelMapQueries.GetPortalIndex(map));
     foreach (var entity in map.Entities)
     {
-      if (!entity.Removed && entity.PoiId is { } poiId) _poiIds.Add(poiId);
+      if (entity.Removed) continue;
+      if (entity.PoiId is { } poiId && !_poiIds.ContainsKey(poiId)) _poiIds.Add(poiId, entity.Id);
+      HoldSlots(entity);
     }
   }
 

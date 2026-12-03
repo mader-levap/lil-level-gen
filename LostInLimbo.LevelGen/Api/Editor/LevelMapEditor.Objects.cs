@@ -1,10 +1,15 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
+using LostInLimbo.LevelGen.Internal.Generator.Validation;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -104,8 +109,12 @@ public sealed partial class LevelMapEditor
   /// <see cref="EnBoundaryFlags.Mountable"/> or a solid cell behind the face. Openings are not considered.
   /// </para>
   /// <para>
-  /// Later cell writes under the anchor (a solid fill, <c>SetOwner(…, 0)</c>) are not refused; the
-  /// validator reports them.
+  /// Collision: the entity's footprint and claimed slots come from its type (see <see cref="EntityFootprint"/>);
+  /// the footprint must fit the space and the slots must be free (see <see cref="FindEntityConflicts"/>).
+  /// </para>
+  /// <para>
+  /// Later geometry writes (a solid fill under the anchor or the footprint, <c>SetOwner(…, 0)</c>, a wall
+  /// through the entity) are not refused; the validator reports them.
   /// </para>
   /// </remarks>
   /// <param name="spec">The entity's caller-set fields.</param>
@@ -120,17 +129,58 @@ public sealed partial class LevelMapEditor
   /// </exception>
   /// <exception cref="InvalidOperationException">
   /// The anchor cell is solid or not owned; the mount has no support; another live entity already
-  /// realizes the POI.
+  /// realizes the POI; the footprint does not fit (a <c>Surface</c> type without a mount, the anchor not
+  /// covered, a cell outside the limits, solid or unowned); the entity crosses a movement-blocking face,
+  /// covers an opening or overlaps another live entity. <see cref="FindEntityConflicts"/> lists these
+  /// reasons without throwing; the message joins their texts.
   /// </exception>
   public int AddEntity(LilEntitySpec spec)
   {
+    var entity = CheckEntitySpec(spec);
+    var conflicts = CollectEntityConflicts(entity);
+    if (conflicts.Count > 0)
+      throw new InvalidOperationException(string.Join(" ", conflicts.Select(issue => issue.Message)));
+
+    Map.Entities.Add(entity);
+    if (entity.PoiId is { } poiId) _poiIds.Add(poiId, entity.Id);
+    HoldSlots(entity);
+    return entity.Id;
+  }
+
+  /// <summary>
+  /// Find out, without changing anything, why <see cref="AddEntity"/> would refuse a spec whose input is
+  /// valid. Lets builders try a spot without exceptions.
+  /// </summary>
+  /// <remarks>
+  /// Errors come in this order, at most one per code except overlaps:
+  /// <list type="number">
+  /// <item><see cref="EnIssueCode.MapEntityAnchorInvalid"/>: the anchor cell is solid or not owned (subject: the cell);</item>
+  /// <item><see cref="EnIssueCode.MapEntityMountUnsupported"/>: the mount has no support (the cell);</item>
+  /// <item><see cref="EnIssueCode.MapEntityPoiDuplicate"/>: another live entity realizes the POI (that entity, the POI);</item>
+  /// <item><see cref="EnIssueCode.MapEntityFootprintInvalid"/>: a <c>Surface</c> type without a mount, the
+  /// footprint missing the anchor, or a footprint cell outside the limits, solid or unowned (the cell);</item>
+  /// <item><see cref="EnIssueCode.MapEntityCrossesBoundary"/>: a face whose boundary type blocks movement lies
+  /// between two footprint cells, even with an opening on it (the face);</item>
+  /// <item><see cref="EnIssueCode.MapEntityBlocksOpening"/>: a claimed face surface is cut by an opening (the opening, the face);</item>
+  /// <item><see cref="EnIssueCode.MapEntityOverlap"/>: one per live entity holding a slot the spec claims, in
+  /// ascending id order (that entity, the first shared cell).</item>
+  /// </list>
+  /// The proposed entity has no id yet, so it is never a subject. Footprint and slots: see <see cref="EntityFootprint"/>.
+  /// </remarks>
+  /// <param name="spec">The entity's caller-set fields.</param>
+  /// <returns>The errors; empty when <see cref="AddEntity"/> would succeed.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="spec"/> is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">The input is invalid, as for <see cref="AddEntity"/>.</exception>
+  public IReadOnlyList<LilIssue> FindEntityConflicts(LilEntitySpec spec) => CollectEntityConflicts(CheckEntitySpec(spec));
+
+  /// <summary>Validate a spec's input and build the entity it would add (with the next id).</summary>
+  private LilEntity CheckEntitySpec(LilEntitySpec spec)
+  {
     if (spec is null) throw new ArgumentNullException(nameof(spec));
-    var space = GetLiveSpace(spec.SpaceId, nameof(spec));
+    GetLiveSpace(spec.SpaceId, nameof(spec));
     CheckEntityInput(spec);
     CheckEntityType(spec.Type, nameof(spec));
-    CheckEntityState(space, spec);
-
-    var entity = new LilEntity
+    return new LilEntity
     {
       Id = Map.Entities.Count + 1,
       Kind = spec.Kind,
@@ -142,9 +192,71 @@ public sealed partial class LevelMapEditor
       Mount = spec.Mount,
       PoiId = spec.PoiId,
     };
-    Map.Entities.Add(entity);
-    if (entity.PoiId is { } poiId) _poiIds.Add(poiId);
-    return entity.Id;
+  }
+
+  /// <summary>Every map-state reason to refuse an entity with valid input (see <see cref="FindEntityConflicts"/>).</summary>
+  private IReadOnlyList<LilIssue> CollectEntityConflicts(LilEntity entity)
+  {
+    var space = Map.Spaces[entity.SpaceId - 1];
+    var type = Map.EntityTypes[entity.Type];
+    var issues = new IssueCollector();
+    var anchor = LilIssueSubject.Cell(entity.SpaceId, entity.Anchor);
+    if (space.GetCell(entity.Anchor).Fill == EnCellFill.Solid)
+      issues.Error(EnIssueCode.MapEntityAnchorInvalid, $"Anchor cell {MapText.Format(entity.Anchor)} is solid; anchor the entity in the cell in front of the solid.", anchor);
+    else if (space.GetOwner(entity.Anchor) == 0)
+      issues.Error(EnIssueCode.MapEntityAnchorInvalid, $"Anchor cell {MapText.Format(entity.Anchor)} is not owned by any area.", anchor);
+    if (entity.Mount != EnMount.None && !MapRules.HasSupport(Map, space, entity.Anchor, entity.Mount))
+      issues.Error(EnIssueCode.MapEntityMountUnsupported, $"Mount {entity.Mount} of cell {MapText.Format(entity.Anchor)} has no support.", anchor);
+    if (entity.PoiId is { } poiId && _poiIds.TryGetValue(poiId, out var poiHolder))
+      issues.Error(EnIssueCode.MapEntityPoiDuplicate, $"POI {poiId} is already realized by live entity {poiHolder}.",
+        LilIssueSubject.Entity(poiHolder), LilIssueSubject.Poi(poiId));
+
+    EntityPlacementRules.CheckPlacement(Map, space, entity, type, "The entity", issues);
+    CollectOverlaps(entity, type, issues);
+    return issues.ToResult().Issues;
+  }
+
+  /// <summary>One overlap error per live entity holding a claimed slot, ascending id, with the first shared cell.</summary>
+  private void CollectOverlaps(LilEntity entity, LilEntityType type, IssueCollector issues)
+  {
+    var firstShared = new SortedDictionary<int, LilPoint>();
+    foreach (var slot in EntityFootprint.Slots(entity, type))
+      if (_slotHolders.TryGetValue(slot, out var holder) && !firstShared.ContainsKey(holder))
+        firstShared.Add(holder, slot.Cell);
+    foreach (var (holder, cell) in firstShared)
+      issues.Error(EnIssueCode.MapEntityOverlap, $"The entity overlaps live entity {holder} in cell {MapText.Format(cell)}.",
+        LilIssueSubject.Entity(holder), LilIssueSubject.Cell(entity.SpaceId, cell));
+  }
+
+  /// <summary>
+  /// Add an entity's slots to the occupancy index, keeping slots already held. Skips an entity of a broken
+  /// map (space not live, type out of range, footprint not computable); the validator reports those.
+  /// </summary>
+  private void HoldSlots(LilEntity entity)
+  {
+    if (!TryGetSlots(entity, out var slots)) return;
+    foreach (var slot in slots)
+      if (!_slotHolders.ContainsKey(slot)) _slotHolders.Add(slot, entity.Id);
+  }
+
+  /// <summary>Remove an entity's slots from the occupancy index, only where it is the holder.</summary>
+  private void ReleaseSlots(LilEntity entity)
+  {
+    if (!TryGetSlots(entity, out var slots)) return;
+    foreach (var slot in slots)
+      if (_slotHolders.TryGetValue(slot, out var holder) && holder == entity.Id) _slotHolders.Remove(slot);
+  }
+
+  /// <summary>The slots of an entity, or false when its space, type or footprint input is broken.</summary>
+  private bool TryGetSlots(LilEntity entity, out IReadOnlyList<LilSlotRef> slots)
+  {
+    slots = Array.Empty<LilSlotRef>();
+    if (entity.SpaceId < 1 || entity.SpaceId > Map.Spaces.Count || Map.Spaces[entity.SpaceId - 1].Removed) return false;
+    if (entity.Type == 0 || entity.Type >= Map.EntityTypes.Count) return false;
+    var type = Map.EntityTypes[entity.Type];
+    if (!EntityFootprint.CanCompute(entity, type)) return false;
+    slots = EntityFootprint.Slots(entity, type);
+    return true;
   }
 
   /// <summary>Checks of an entity spec that need nothing from the map.</summary>
@@ -174,19 +286,6 @@ public sealed partial class LevelMapEditor
       throw new ArgumentException($"Entity type {type} does not exist; add it with AddEntityType (the table has {Map.EntityTypes.Count} entries, entry 0 is reserved).", paramName);
   }
 
-  /// <summary>Checks of an entity spec against the map's current state.</summary>
-  private void CheckEntityState(LilSpace space, LilEntitySpec spec)
-  {
-    if (space.GetCell(spec.Anchor).Fill == EnCellFill.Solid)
-      throw new InvalidOperationException($"Anchor cell {spec.Anchor} is solid; anchor the entity in the cell in front of the solid.");
-    if (space.GetOwner(spec.Anchor) == 0)
-      throw new InvalidOperationException($"Anchor cell {spec.Anchor} is not owned by any area.");
-    if (spec.Mount != EnMount.None && !MapRules.HasSupport(Map, space, spec.Anchor, spec.Mount))
-      throw new InvalidOperationException($"Mount {spec.Mount} of cell {spec.Anchor} has no support.");
-    if (spec.PoiId is { } poiId && _poiIds.Contains(poiId))
-      throw new InvalidOperationException($"POI {poiId} is already realized by another live entity.");
-  }
-
   #endregion
 
   #region Del entities
@@ -200,7 +299,8 @@ public sealed partial class LevelMapEditor
   public void RemoveEntity(int id)
   {
     var entity = GetLive(Map.Entities, id, "Entity", nameof(id));
-    if (entity.PoiId is { } poiId) _poiIds.Remove(poiId);
+    if (entity.PoiId is { } poiId && _poiIds.TryGetValue(poiId, out var holder) && holder == id) _poiIds.Remove(poiId);
+    ReleaseSlots(entity);
     DeletePieces(EnPieceSource.Entity, id);
     entity.Removed = true;
   }

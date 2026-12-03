@@ -25,12 +25,13 @@ public sealed class LevelMapEditorPassageEntityTests
 
   /// <summary>
   /// Editor over a fresh <see cref="TestMaps.HallCellar"/> map (layout: see there), with the "prop.crate"
-  /// entity type added as <see cref="CrateType"/>.
+  /// entity type added as <see cref="CrateType"/>. It is a point type, so these tests of anchor, position,
+  /// mount and POI rules are not affected by collision (tested in <c>LevelMapEditorCollisionTests</c>).
   /// </summary>
   private static LevelMapEditor NewEditor()
   {
     var editor = TestMaps.HallCellar.CreateEditor();
-    TestMaps.EntityType(editor, "prop.crate");
+    TestMaps.PointEntityType(editor, "prop.crate");
     return editor;
   }
 
@@ -369,7 +370,7 @@ public sealed class LevelMapEditorPassageEntityTests
       var poi = Guid.NewGuid();
       var spec = new LilEntitySpec { Kind = EnEntityKind.Poi, PoiId = poi, Type = TestMaps.EntityType(editor, "poi.key"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) };
       var entity = editor.AddEntity(spec);
-      var other = editor.AddEntity(spec with { Kind = EnEntityKind.Prop, PoiId = null, Type = TestMaps.EntityType(editor, "prop.other") });
+      var other = editor.AddEntity(spec with { Kind = EnEntityKind.Prop, PoiId = null, Type = TestMaps.PointEntityType(editor, "prop.other") });
       AddPiece(editor, EnPieceSource.Entity, entity, "key.mesh");
       AddPiece(editor, EnPieceSource.Entity, other, "other.mesh");
 
