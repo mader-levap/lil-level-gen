@@ -6,7 +6,7 @@ Design background and decisions: `MAP-NOTES.md` (D1..D10). Entity collision is D
 
 ## Status
 
-- Designed 2026-12-02. Part A (C1–C5) and P0–P2 done 2026-12-03; the rest not started. Do not execute without an explicit command.
+- Designed 2026-12-02. Part A (C1–C5) and P0–P3 done 2026-12-03; the rest not started. Do not execute without an explicit command.
 - Stop after every phase.
 
 ## Goals
@@ -119,9 +119,9 @@ Namespace `LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder`. It
 1. **Root (empty map):**
    - `AddSpace`;
    - area `outside`: tag `outside`, builder `placeholder`, `Planned`;
-   - `FillOwners` of the box at origin `(-3, -6, -1)`, size 10×10×6.
+   - `FillOwners` of the box at origin `(-4, -6, -1)`, size 10×10×6.
 
-   The box crosses the chunk planes x = 0, y = 0, z = 0 and z = 4 (chunks are 16×16×4), so it is deliberately not aligned with chunk borders on any axis, and the editor's chunked drawing gets exercised.
+   The box crosses the chunk planes x = 0, y = 0, z = 0 and z = 4 (chunks are 16×16×4), so it is deliberately not aligned with chunk borders on any axis, and the editor's chunked drawing gets exercised. The origin is chosen so the centred room of every size (step 2) also crosses x = 0, y = 0 and z = 0.
 2. **Expand `outside`:**
    - child `inside`: tag `inside`, priority 1. Size X, Y ∈ [4, 8] (random, inclusive), Z = 3; centred in X/Y (rounded down), on the bottom layer of `outside`;
    - child `outside.rest`: tag `outside.rest`, priority 0, claims the whole outside box and is finalized at once (it stays empty);
@@ -241,7 +241,7 @@ After C1–C5. Stop after each phase.
      - `inside` is centred, sized within range, on the bottom layer;
      - `outside.rest` owns the rest;
      - `outside` keeps its 10×10×6 bounds.
-3. **P3. Room geometry:** tables, shell, door, windows.
+3. **P3. Room geometry (done 2026-12-03):** tables, shell, door, windows.
    - Tests:
      - every perimeter face has a boundary with the right finish on each side;
      - exactly one doorway and at least one window;
@@ -348,3 +348,5 @@ Materials:
 - 2026-12-03: P0 inserted and done. The builder framework came first with `MapBuilderTest` (steps and sleeps only), so the timing tests stay unchanged: the placeholder settings were renamed `TestBuilderSteps`/`TestBuilderSleep` instead of removed, and the root builder decides completion and progress (virtual on `AMapBuilder`, area rules by default). P1 shrunk to the placeholder root.
 - 2026-12-03: P1 done. `MapBuilderPlaceholder` is the default root builder (registry order: placeholder, test); its root step builds the space and the planned `outside` area owning the 10×10×6 box; `ExpandArea` only finalizes until P2. A default-config run now ends after 2 map steps with that one area.
 - 2026-12-03: P2 done. `outside` expands into the planned `inside` (builder `placeholder`) and `outside.rest` (no builder, finalized at once); the room sits on the bottom layer, so its floor slab will face free void below (allowed: one owned side suffices). `inside` expansion only finalizes until P3. An area naming the placeholder without an `outside` or `inside` tag throws.
+- 2026-12-03: P3 done. Room geometry lives in `PlaceholderRoom` (tables, shell, door, windows); window selection is `PickWindowColumns` (one roll per column, uniform fallback when none succeeds). Random draws in order: door wall (−X, +X, −Y, +Y), door column, window rolls (walls in that order, columns ascending), fallback. The doorway has no passage. The map validator reports no issues on the finished room.
+- 2026-12-03: Outside origin moved from (-3, -6, -1) to (-4, -6, -1) so the room crosses a chunk plane on every axis for every size (a 4-wide room used to sit at x 0..3, inside one chunk column). Room box computed by `MapBuilderPlaceholder.InsideBox`; tests check all 25 sizes.

@@ -21,7 +21,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// (rounded down) on the bottom layer, so the X/Y margin is at least 1 cell; and a child <c>outside.rest</c>
 /// (tag <see cref="RestTag"/>) owning the rest of the box, finalized at once.
 /// </para>
-/// <para>Expanding <c>inside</c>: currently only finalizes it. Deterministic.</para>
+/// <para>Expanding <c>inside</c>: builds the room's shell, door and windows (<see cref="PlaceholderRoom"/>), then
+/// finalizes it. Deterministic.</para>
 /// </remarks>
 internal sealed class MapBuilderPlaceholder : AMapBuilder
 {
@@ -52,8 +53,11 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
   /// <summary>Room height, in cells.</summary>
   public const int InsideHeight = 3;
 
-  /// <summary>Lowest cell of the root area's box; chosen so the box crosses a chunk plane on each axis.</summary>
-  public static readonly LilPoint OutsideOrigin = new(-3, -6, -1);
+  /// <summary>
+  /// Lowest cell of the root area's box; chosen so the box, and the centred room of every size it can hold, cross a
+  /// chunk plane on each axis (x = 0, y = 0, z = 0).
+  /// </summary>
+  public static readonly LilPoint OutsideOrigin = new(-4, -6, -1);
 
   /// <summary>Size of the root area's box, in cells.</summary>
   public static readonly LilPoint OutsideSize = new(10, 10, 6);
@@ -91,9 +95,7 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
     // Size first (X, then Y), so the random sequence is fixed.
     var sizeX = context.Random.NextIntInclusive(InsideMinSize, InsideMaxSize);
     var sizeY = context.Random.NextIntInclusive(InsideMinSize, InsideMaxSize);
-    var insideBox = new LilBox(
-      new LilPoint(box.Min.X + (box.Size.X - sizeX) / 2, box.Min.Y + (box.Size.Y - sizeY) / 2, box.Min.Z),
-      new LilPoint(sizeX, sizeY, InsideHeight));
+    var insideBox = InsideBox(box, sizeX, sizeY);
 
     var editor = context.Editor;
     var insideId = editor.AddArea(new LilAreaSpec
@@ -109,8 +111,23 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
     editor.FinalizeArea(restId);
   }
 
-  /// <summary>Fill the room. Stub: only finalizes it.</summary>
-  private static void ExpandInside(MapBuildContext context, LilMapArea area) => context.Editor.FinalizeArea(area.Id);
+  /// <summary>
+  /// The room box inside an outside box: centred in X/Y (rounded down), on the bottom layer, <see cref="InsideHeight"/> high.
+  /// </summary>
+  /// <param name="outside">The outside box.</param>
+  /// <param name="sizeX">Room size in X, in cells.</param>
+  /// <param name="sizeY">Room size in Y, in cells.</param>
+  /// <returns>The room box.</returns>
+  internal static LilBox InsideBox(LilBox outside, int sizeX, int sizeY) =>
+    new(new LilPoint(outside.Min.X + (outside.Size.X - sizeX) / 2, outside.Min.Y + (outside.Size.Y - sizeY) / 2, outside.Min.Z),
+      new LilPoint(sizeX, sizeY, InsideHeight));
+
+  /// <summary>Build the room's geometry (see <see cref="PlaceholderRoom"/>), then finalize it.</summary>
+  private static void ExpandInside(MapBuildContext context, LilMapArea area)
+  {
+    PlaceholderRoom.Build(context, area);
+    context.Editor.FinalizeArea(area.Id);
+  }
 
   /// <summary>Whether the area carries the tag.</summary>
   private static bool HasTag(MapBuildContext context, LilMapArea area, string tag) =>

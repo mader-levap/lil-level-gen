@@ -21,8 +21,8 @@ public sealed class MapBuilderPlaceholderTests
   /// <summary>Default world seed of these tests.</summary>
   private const long WorldSeed = 5;
 
-  /// <summary>Expected outside box: x -3..6, y -6..3, z -1..4.</summary>
-  private static readonly LilBox ExpectedOutsideBox = new(new LilPoint(-3, -6, -1), new LilPoint(10, 10, 6));
+  /// <summary>Expected outside box: x -4..5, y -6..3, z -1..4.</summary>
+  private static readonly LilBox ExpectedOutsideBox = new(new LilPoint(-4, -6, -1), new LilPoint(10, 10, 6));
 
   /// <summary>A map generator over <paramref name="world"/> with the placeholder as root and registry lookup.</summary>
   private static MapGenerator NewGenerator(LilWorld world, long seed = WorldSeed) =>
@@ -40,6 +40,21 @@ public sealed class MapBuilderPlaceholderTests
 
   /// <summary>Tag texts of an area.</summary>
   private static string[] TagsOf(LilMap map, LilMapArea area) => area.Tags.Select(tag => map.Strings[tag]).ToArray();
+
+  /// <summary>Axes on which a box crosses no chunk plane (no plane k * chunk with box cells on both sides).</summary>
+  private static List<string> AxesWithoutChunkCrossing(LilBox box)
+  {
+    var max = MaxCell(box);
+    (string Axis, int Min, int Max, int Chunk)[] axes =
+    [
+      ("X", box.Min.X, max.X, ChunkAddressing.ChunkSizeX),
+      ("Y", box.Min.Y, max.Y, ChunkAddressing.ChunkSizeY),
+      ("Z", box.Min.Z, max.Z, ChunkAddressing.ChunkSizeZ),
+    ];
+    // First plane above min: floor(min / chunk) * chunk + chunk; it is crossed when it is <= max.
+    return axes.Where(axis => (int)Math.Floor((double)axis.Min / axis.Chunk) * axis.Chunk + axis.Chunk > axis.Max)
+      .Select(axis => axis.Axis).ToList();
+  }
 
   /// <summary>Last cell of a box (inclusive).</summary>
   private static LilPoint MaxCell(LilBox box) =>
@@ -99,22 +114,11 @@ public sealed class MapBuilderPlaceholderTests
     [Fact]
     public void OutsideBox_CrossesChunkPlaneOnEachAxis()
     {
-      // Arrange: The builder's box and the chunk size per axis.
-      var box = MapBuilderPlaceholder.OutsideBox;
-      var max = MaxCell(box);
-      (string Axis, int Min, int Max, int Chunk)[] axes =
-      [
-        ("X", box.Min.X, max.X, ChunkAddressing.ChunkSizeX),
-        ("Y", box.Min.Y, max.Y, ChunkAddressing.ChunkSizeY),
-        ("Z", box.Min.Z, max.Z, ChunkAddressing.ChunkSizeZ),
-      ];
+      // Act: Find the axes on which the builder's box crosses no chunk plane.
+      var missing = AxesWithoutChunkCrossing(MapBuilderPlaceholder.OutsideBox);
 
-      // Act/Assert: On each axis some chunk plane k * chunk has box cells on both sides (min < k * chunk <= max).
-      foreach (var (axis, min, maxCell, chunk) in axes)
-      {
-        var firstPlaneAbove = (int)Math.Floor((double)min / chunk) * chunk + chunk;
-        Assert.True(firstPlaneAbove <= maxCell, $"Box {min}..{maxCell} crosses no chunk plane on {axis} (chunk {chunk}).");
-      }
+      // Assert: None.
+      Assert.True(missing.Count == 0, $"Outside box {MapBuilderPlaceholder.OutsideBox} crosses no chunk plane on {string.Join(", ", missing)}.");
     }
   }
 
@@ -176,6 +180,39 @@ public sealed class MapBuilderPlaceholderTests
 
       // Assert: The size is really random.
       Assert.True(sizesX.Count >= 2 && sizesY.Count >= 2, $"Sizes seen: X {string.Join(", ", sizesX)}; Y {string.Join(", ", sizesY)}.");
+    }
+
+    [Fact]
+    public void InsideBox_ForEverySize_CrossesChunkPlaneOnEachAxis()
+    {
+      // Arrange: Every room size the builder can roll.
+      var sizes = Enumerable.Range(MapBuilderPlaceholder.InsideMinSize,
+        MapBuilderPlaceholder.InsideMaxSize - MapBuilderPlaceholder.InsideMinSize + 1).ToArray();
+
+      foreach (var sizeX in sizes)
+        foreach (var sizeY in sizes)
+        {
+          // Act: Centre the room in the outside box.
+          var box = MapBuilderPlaceholder.InsideBox(MapBuilderPlaceholder.OutsideBox, sizeX, sizeY);
+          var missing = AxesWithoutChunkCrossing(box);
+
+          // Assert: It crosses a chunk plane on every axis.
+          Assert.True(missing.Count == 0, $"Room {box} crosses no chunk plane on {string.Join(", ", missing)}.");
+        }
+    }
+
+    [Fact]
+    public void ExpandOutside_GeneratedRoomsCrossChunkPlaneOnEachAxis()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Act: Root step and outside expansion.
+        var box = WorldAfter(steps: 2, seed).Map.Areas[1].Bounds!.Value; // Checked non-null by the sizing test.
+
+        // Assert: The generated room crosses a chunk plane on every axis.
+        var missing = AxesWithoutChunkCrossing(box);
+        Assert.True(missing.Count == 0, $"Seed {seed}: room {box} crosses no chunk plane on {string.Join(", ", missing)}.");
+      }
     }
 
     [Fact]
