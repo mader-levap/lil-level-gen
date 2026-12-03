@@ -67,10 +67,10 @@ public sealed record LilMap
   public List<LilPiece> Pieces { get; set; } = new();
 
   /// <summary>
-  /// Whether <see cref="Pieces"/> match the map: set when realization finishes, cleared by every editor write that
-  /// changes what realization reads (geometry, ownership, areas and map objects), so stale pieces are known.
+  /// Revision of the last realization, −1 when never realized. Pieces are stale in the chunks stamped after it
+  /// (<see cref="LilSpace.ChunksChangedSince"/>); the next realization redoes only those. At most <see cref="Revision"/>.
   /// </summary>
-  public bool Realized { get; set; }
+  public long RealizedRevision { get; set; } = -1;
 
   /// <summary>
   /// Current revision, starting at 0. The map generator raises it once at the start of every map step that does

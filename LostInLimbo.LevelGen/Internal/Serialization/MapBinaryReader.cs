@@ -86,9 +86,11 @@ internal static class MapBinaryReader
     };
 
     map.Pieces = ReadList(reader, "piece", MinPieceSize, ReadPiece);
-    map.Realized = ReadFlag(reader, "realized");
     map.Revision = reader.ReadInt64();
     if (map.Revision < 0) throw Fail($"map revision {map.Revision} is negative.");
+    map.RealizedRevision = reader.ReadInt64();
+    if (map.RealizedRevision < -1 || map.RealizedRevision > map.Revision)
+      throw Fail($"realized revision {map.RealizedRevision} is outside -1..{map.Revision}.");
 
     var buffer = new byte[GeometryBodySize];
     foreach (var space in map.Spaces) ReadGrids(reader, space, buffer, map.Revision);

@@ -16,7 +16,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Map.Realization;
 
 /// <summary>
 /// Tests of <see cref="RealizerPlaceholder"/>: face, opening and entity pieces, panel rotations, entity offsets,
-/// counts on completed placeholder maps, determinism and stale pieces.
+/// counts on completed placeholder maps, determinism, stale pieces and incremental realization.
 /// </summary>
 public sealed class RealizerPlaceholderTests
 {
@@ -94,7 +94,18 @@ public sealed class RealizerPlaceholderTests
     var generator = new MapGenerator(CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = seed } }, world,
       new MapBuilderPlaceholder(), name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null);
     MapRunHelpers.RunToCompletion(generator);
+    generator.Realize();
     return world;
+  }
+
+  /// <summary>Pieces of a full realization of a map's content: a copy with no pieces, never realized, realized.</summary>
+  private static LilMap FullyRealized(LilMap map)
+  {
+    var copy = WorldCopy.Copy(new LilWorld { Map = map })!.Map;
+    copy.Pieces.Clear();
+    copy.RealizedRevision = -1;
+    RealizerPlaceholder.Realize(new LevelMapEditor(copy, 1));
+    return copy;
   }
 
   #endregion
@@ -114,7 +125,7 @@ public sealed class RealizerPlaceholderTests
       var map = editor.Map;
 
       // Assert: 21 faces − 3 under openings, 2 openings, 4 entities (the reservation has none); faces, then openings, then
-      // entities by id; all variant 0; the map is realized.
+      // entities by id; all variant 0; realized at revision 0 (the room's), now at revision 1, nothing stale.
       var kinds = map.Pieces.Select(piece => piece.Source.Kind).ToList();
       Assert.True(kinds.Count == 24, $"{kinds.Count} pieces.");
       Assert.True(kinds.Take(18).All(kind => kind == EnPieceSource.Faces), "Faces first.");
@@ -122,7 +133,8 @@ public sealed class RealizerPlaceholderTests
         [(EnPieceSource.Opening, Door), (EnPieceSource.Opening, Window), (EnPieceSource.Entity, Chair), (EnPieceSource.Entity, Painting),
           (EnPieceSource.Entity, Wardrobe), (EnPieceSource.Entity, Probe)]), "Openings, then entities by id.");
       Assert.True(map.Pieces.All(piece => piece.Variant == 0 && piece.SpaceId == 1), "Variant 0, space 1.");
-      Assert.True(map.Realized, "The map should be realized.");
+      Assert.True(map.RealizedRevision == 0 && map.Revision == 1 && MapCompare.StaleChunks(map).Count == 0,
+        $"Realized {map.RealizedRevision}, revision {map.Revision}, stale {string.Join(", ", MapCompare.StaleChunks(map))}.");
     }
 
     [Fact]
@@ -292,18 +304,31 @@ public sealed class RealizerPlaceholderTests
     }
 
     [Fact]
-    public void Realize_Again_GivesIdenticalPieces()
+    public void Realize_CleanMap_ChangesNothing()
     {
-      // Arrange: A completed map and its pieces.
+      // Arrange: A completed, realized map and a copy of it.
       var map = CompletedWorld(3).Map;
-      var before = map.Pieces.ConvertAll(piece => piece with { });
+      var before = WorldCopy.Copy(new LilWorld { Map = map })!.Map;
 
       // Act: Realize again.
-      RealizerPlaceholder.Realize(new LevelMapEditor(map, 3));
+      var realized = RealizerPlaceholder.Realize(new LevelMapEditor(map, 3));
 
-      // Assert: The same pieces, still realized.
-      DeepAssert.Equal(before, map.Pieces);
-      Assert.True(map.Realized, "Still realized.");
+      // Assert: Nothing to do; the map, revisions included, is unchanged.
+      Assert.False(realized, "A clean map should not be realized again.");
+      DeepAssert.Equal(before, map);
+    }
+
+    [Fact]
+    public void CompletedMap_EqualsFullRealization()
+    {
+      foreach (var seed in Enumerable.Range(0, 10))
+      {
+        // Arrange/Act: A completed map (realized once, at the end).
+        var map = CompletedWorld(seed).Map;
+
+        // Assert: The same content as a full realization from scratch.
+        MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
+      }
     }
 
     [Fact]
@@ -317,10 +342,10 @@ public sealed class RealizerPlaceholderTests
       // Act: Remove the spawn.
       new LevelMapEditor(map, 5).RemoveEntity(spawn.Id);
 
-      // Assert: One piece fewer, none sourced from it, and not realized any more.
+      // Assert: One piece fewer, none sourced from it, and its chunks stale.
       Assert.True(map.Pieces.Count == count - 1, $"{map.Pieces.Count} pieces, expected {count - 1}.");
       Assert.DoesNotContain(map.Pieces, piece => piece.Source.Kind == EnPieceSource.Entity && piece.Source.Id == spawn.Id);
-      Assert.False(map.Realized, "Removing an entity should mark the pieces stale.");
+      Assert.True(MapCompare.StaleChunks(map).Count > 0, "Removing an entity should leave stale chunks.");
     }
 
     [Fact]
@@ -335,6 +360,126 @@ public sealed class RealizerPlaceholderTests
 
       // Assert: Raised by half the debug slab.
       Assert.True(Near(piece.Position - spawn.Position, new Vector3(0, 0, PlaceholderRoom.SlabThickness / 2)), $"Spawn piece at {piece.Position}, spawn at {spawn.Position}.");
+    }
+  }
+
+  #endregion
+  
+  #region Incremental realization
+
+  public sealed class IncrementalTests
+  {
+    /// <summary>Boundary type indices of <see cref="TwoChunkMap"/>.</summary>
+    private const ushort Wall = 1, ThickWall = 2;
+
+    /// <summary>Thickness of <see cref="ThickWall"/>, metres.</summary>
+    private const float ThickWallThickness = 0.4f;
+
+    /// <summary>Entity id of the crate in <see cref="TwoChunkMap"/>.</summary>
+    private const int Crate = 1;
+
+    /// <summary>
+    /// Space 1, area 1 owning cells (12..19, 0..2, 0..1), across the chunk plane X = 16; walls on plane Y = 0 over
+    /// X 12..19 and on plane X = 16 over Y 0..2 (faces owned by cells X = 16, chunk (1, 0, 0)); a 0.5 m crate (Body,
+    /// unmounted) in cell (15, 1, 0) touching the plane X = 16 from below. Realized once.
+    /// </summary>
+    private static LevelMapEditor TwoChunkMap()
+    {
+      var editor = new LevelMapEditor(new LilMap(), 1);
+      editor.AddSpace();
+      var area = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["room"] });
+      editor.FillOwners(1, new LilBox(new LilPoint(12, 0, 0), new LilPoint(8, 3, 2)), area);
+      editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = WallThickness });
+      editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall.thick", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = ThickWallThickness });
+      editor.FillFaces(1, new LilFaceRect(EnDimension.Y, 0, 12, 0, 8, 2), new LilFace(Wall, 0, 0, 0));
+      editor.FillFaces(1, new LilFaceRect(EnDimension.X, 16, 0, 0, 3, 2), new LilFace(Wall, 0, 0, 0));
+      var crate = AddType(editor, "crate", new(-0.25f, -0.25f, 0), new(0.25f, 0.25f, 0.5f), EnOccupancy.Body);
+      Add(editor, EnEntityKind.Prop, crate, new(15.75f, 1.5f, 0.2f), new(15, 1, 0), EnMount.None);
+      RealizerPlaceholder.Realize(editor);
+      return editor;
+    }
+
+    [Fact]
+    public void FaceEditInOneChunk_RedoesOnlyPiecesTouchingIt()
+    {
+      // Arrange: The realized two-chunk map; the face pieces of chunk (0, 0, 0).
+      var editor = TwoChunkMap();
+      var map = editor.Map;
+      var westFaces = map.Pieces.Where(piece => piece.Source.Kind == EnPieceSource.Faces && piece.Source.Rect!.Value.GetCells(EnFaceSide.B).Min.X < 16).ToList();
+
+      // Act: Thicken one wall face at X = 18 (chunk (1, 0, 0)), then realize.
+      editor.SetFace(1, new LilFaceRef(new LilPoint(18, 0, 0), EnDimension.Y), new LilFace(ThickWall, 0, 0, 0));
+      RealizerPlaceholder.Realize(editor);
+
+      // Assert: The west face pieces are the same instances, in order, at the front; the content matches a full
+      // realization, the thick face included.
+      Assert.True(map.Pieces.Take(westFaces.Count).Zip(westFaces, ReferenceEquals).All(same => same), "West face pieces were redone.");
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
+      Assert.Contains(map.Pieces, piece => map.Strings[piece.AssetKey] == "wall.thick");
+    }
+
+    [Fact]
+    public void WallInNeighbouringPlusChunk_Changed_RedoesEntityOffset()
+    {
+      // Arrange: The realized two-chunk map; the crate is pushed off the wall at X = 16 by half its thickness.
+      var editor = TwoChunkMap();
+      var map = editor.Map;
+      var before = PieceOf(map, EnPieceSource.Entity, Crate).Position.X;
+      Assert.True(MathF.Abs(before - (15.75f - WallThickness / 2)) <= Tolerance, $"Crate piece X {before}.");
+
+      // Act: Thicken the wall at X = 16 (its faces belong to chunk (1, 0, 0), the crate to chunk (0, 0, 0)), realize.
+      editor.FillFaces(1, new LilFaceRect(EnDimension.X, 16, 0, 0, 3, 2), new LilFace(ThickWall, 0, 0, 0));
+      RealizerPlaceholder.Realize(editor);
+
+      // Assert: The crate's piece follows the thicker wall.
+      var after = PieceOf(map, EnPieceSource.Entity, Crate).Position.X;
+      Assert.True(MathF.Abs(after - (15.75f - ThickWallThickness / 2)) <= Tolerance, $"Crate piece X {after}.");
+    }
+
+    [Fact]
+    public void EditSequence_RealizedAfterEach_EqualsFullRealization()
+    {
+      // Arrange: The realized two-chunk map.
+      var editor = TwoChunkMap();
+      var map = editor.Map;
+      var crate = map.Entities[Crate - 1].Type;
+      Action[] edits =
+      [
+        () => editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, 15, 0, 2, 2), Kind = EnOpeningKind.Doorway, PassableFrom = EnOpeningPass.Both }),
+        () => Add(editor, EnEntityKind.Prop, crate, new(18.5f, 1.5f, 0), new(18, 1, 0), EnMount.None),
+        () => editor.FillFaces(1, new LilFaceRect(EnDimension.Y, 0, 12, 0, 3, 2), new LilFace(ThickWall, 0, 0, 0)),
+        () => editor.RemoveOpening(1),
+        () => editor.RemoveEntity(Crate),
+        () => editor.FillFaces(1, new LilFaceRect(EnDimension.X, 16, 0, 0, 3, 2), default),
+        () => editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, 13, 1, 1, 1), Kind = EnOpeningKind.Window, PassableFrom = EnOpeningPass.Both }),
+      ];
+
+      foreach (var (edit, index) in edits.Select((edit, index) => (edit, index)))
+      {
+        // Act: The edit, then realization.
+        edit();
+        Assert.True(RealizerPlaceholder.Realize(editor), $"Edit {index}: nothing to realize.");
+
+        // Assert: The same content as a full realization; nothing stale.
+        MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
+        Assert.True(MapCompare.StaleChunks(map).Count == 0, $"Edit {index}: stale {string.Join(", ", MapCompare.StaleChunks(map))}.");
+      }
+    }
+
+    [Fact]
+    public void Realize_RecordsRealizedRevisionAndBeginsNewOne()
+    {
+      // Arrange: The realized two-chunk map at revision 1; a new revision with an edit.
+      var editor = TwoChunkMap();
+      var map = editor.Map;
+      editor.BeginRevision();
+      editor.SetFace(1, new LilFaceRef(new LilPoint(18, 0, 0), EnDimension.Y), new LilFace(ThickWall, 0, 0, 0));
+
+      // Act: Realize.
+      RealizerPlaceholder.Realize(editor);
+
+      // Assert: Realized at 2, now at 3.
+      Assert.True(map.RealizedRevision == 2 && map.Revision == 3, $"Realized {map.RealizedRevision}, revision {map.Revision}.");
     }
   }
 

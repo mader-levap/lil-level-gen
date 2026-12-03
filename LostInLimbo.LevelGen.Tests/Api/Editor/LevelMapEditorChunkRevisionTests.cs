@@ -69,17 +69,16 @@ public sealed class LevelMapEditorChunkRevisionTests
     [Fact]
     public void BeginRevision_RaisesRevisionAndMarksNothing()
     {
-      // Arrange: A realized editor at revision 1.
+      // Arrange: An editor at revision 1.
       var editor = NewEditor();
-      editor.MarkRealized();
 
       // Act: Begin another revision.
       var revision = editor.BeginRevision();
 
-      // Assert: Revision 2, returned; nothing stamped with it; still realized.
+      // Assert: Revision 2, returned; nothing stamped with it; the realized revision kept.
       Assert.True(revision == 2 && editor.Map.Revision == 2, $"Revision {revision}, map {editor.Map.Revision}.");
       Assert.True(Changed(editor).Count == 0, $"Changed: {Text(Changed(editor))}.");
-      Assert.True(editor.Map.Realized, "BeginRevision should keep Realized.");
+      Assert.True(editor.Map.RealizedRevision == -1, $"Realized revision {editor.Map.RealizedRevision}.");
     }
 
     [Fact]

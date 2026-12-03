@@ -34,7 +34,7 @@ public sealed class MapBuilderPlaceholderTests
     new(CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = seed } }, world,
       new MapBuilderPlaceholder(), name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null);
 
-  /// <summary>A fresh world after <paramref name="steps"/> map steps.</summary>
+  /// <summary>A fresh world after given amount of map steps.</summary>
   private static LilWorld WorldAfter(int steps, long seed = WorldSeed)
   {
     var world = new LilWorld();
@@ -268,7 +268,7 @@ public sealed class MapBuilderPlaceholderTests
   public sealed class CompletionTests
   {
     [Fact]
-    public void ExecuteStep_FiveTimes_FinalizesInsideRealizesAndCompletes()
+    public void ExecuteStep_FourTimes_FinalizesInsideAndCompletes()
     {
       // Arrange: Fresh world and generator.
       var world = new LilWorld();
@@ -276,9 +276,8 @@ public sealed class MapBuilderPlaceholderTests
       var progress = new List<float> { generator.EstimateProgress() };
       var complete = new List<bool>();
 
-      // Act: Root step, outside expansion, room geometry, room entities, realization; note progress and completion
-      // after each.
-      for (var step = 0; step < 5; step++)
+      // Act: Root step, outside expansion, room geometry, room entities; note progress and completion after each.
+      for (var step = 0; step < 4; step++)
       {
         var result = generator.ExecuteStep();
         Assert.True(result.Outcome == EnGenerationOutcome.Success, $"Step {step + 1}: {result.Outcome}.");
@@ -286,12 +285,12 @@ public sealed class MapBuilderPlaceholderTests
         complete.Add(generator.IsComplete());
       }
 
-      // Assert: Complete only after the fifth step, with inside finalized and the map realized; progress never drops
-      // and ends at 1.
-      Assert.True(complete.SequenceEqual([false, false, false, false, true]), $"Completion: {string.Join(", ", complete)}.");
+      // Assert: Complete only after the fourth step, with inside finalized and no pieces (steps never realize);
+      // progress never drops and ends at 1.
+      Assert.True(complete.SequenceEqual([false, false, false, true]), $"Completion: {string.Join(", ", complete)}.");
       Assert.True(world.Map.Areas[1].State == EnAreaState.Finalized, $"Inside state: {world.Map.Areas[1].State}.");
-      Assert.True(world.Map.Realized && world.Map.Pieces.Count > 0, $"Realized: {world.Map.Realized}, {world.Map.Pieces.Count} pieces.");
-      Assert.True(world.Stats.Steps == 5, $"Steps: {world.Stats.Steps}.");
+      Assert.True(world.Map.Pieces.Count == 0 && world.Map.RealizedRevision == -1, $"{world.Map.Pieces.Count} pieces, realized at {world.Map.RealizedRevision}.");
+      Assert.True(world.Stats.Steps == 4, $"Steps: {world.Stats.Steps}.");
       Assert.True(progress[^1] == 1f, $"Final progress: {progress[^1]}.");
       Assert.True(progress.Zip(progress.Skip(1), (before, after) => after >= before).All(rises => rises),
         $"Progress decreased: {string.Join(", ", progress)}.");
@@ -342,7 +341,7 @@ public sealed class MapBuilderPlaceholderTests
         Assert.True(map.Entities.Count == 1 && map.Entities[0].Kind == EnEntityKind.Reserve
           && map.Strings[map.EntityTypes[map.Entities[0].Type].Key] == PlaceholderFurnishing.DoorClearance.FullKey,
           $"Seed {seed}: entities {string.Join(", ", map.Entities.Select(entity => entity.Kind))}.");
-        Assert.False(map.Realized, $"Seed {seed}: realized too early.");
+        Assert.True(map.Pieces.Count == 0, $"Seed {seed}: a step made pieces.");
       }
     }
 
@@ -354,12 +353,12 @@ public sealed class MapBuilderPlaceholderTests
         // Arrange/Act: Four steps.
         var map = WorldAfter(4, seed).Map;
 
-        // Assert: inside is finalized at stage 0, with the spawn and the door clearance placed; not yet realized.
+        // Assert: inside is finalized at stage 0, with the spawn and the door clearance placed; no pieces.
         var inside = map.Areas[1];
         Assert.True(inside.State == EnAreaState.Finalized && inside.Stage == 0, $"Seed {seed}: inside {inside.State} at stage {inside.Stage}.");
         Assert.True(map.Entities.Count(entity => entity.Kind == EnEntityKind.Spawn) == 1, $"Seed {seed}: spawn count.");
         Assert.True(map.Entities.Count(entity => entity.Kind == EnEntityKind.Reserve) == 1, $"Seed {seed}: reservation count.");
-        Assert.False(map.Realized, $"Seed {seed}: realized too early.");
+        Assert.True(map.Pieces.Count == 0, $"Seed {seed}: a step made pieces.");
       }
     }
 
@@ -404,21 +403,52 @@ public sealed class MapBuilderPlaceholderTests
     }
 
     [Fact]
-    public void Realization_StampsChunksOfAllPiecesWithLastRevision()
+    public void Realization_AfterLastStep_StampsPieceChunksAndRecordsRevision()
     {
       foreach (var seed in Seeds)
       {
-        // Arrange/Act: Five steps (realization at revision 5).
-        var map = WorldAfter(5, seed).Map;
+        // Arrange/Act: Four steps (revision 4), then realization.
+        var world = WorldAfter(4, seed);
+        var realized = NewGenerator(world, seed).Realize();
+        var map = world.Map;
         var space = map.Spaces[0];
 
-        // Assert: The chunk of every piece's position carries revision 5.
-        Assert.True(map.Revision == 5, $"Seed {seed}: revision {map.Revision}.");
+        // Assert: Realized at 4, current revision 5; the chunk of every piece's position carries 4; nothing stale.
+        Assert.True(realized && map.RealizedRevision == 4 && map.Revision == 5, $"Seed {seed}: realized {map.RealizedRevision}, revision {map.Revision}.");
         foreach (var piece in map.Pieces)
         {
           var key = LilSpace.ChunkKeyOf(new LilPoint((int)MathF.Floor(piece.Position.X), (int)MathF.Floor(piece.Position.Y), (int)MathF.Floor(piece.Position.Z)));
-          Assert.True(space.TryGetChunkRevision(key, out var revision) && revision == 5, $"Seed {seed}: chunk {key} at {revision}.");
+          Assert.True(space.TryGetChunkRevision(key, out var revision) && revision == 4, $"Seed {seed}: chunk {key} at {revision}.");
         }
+        Assert.True(MapCompare.StaleChunks(map).Count == 0, $"Seed {seed}: stale {string.Join(", ", MapCompare.StaleChunks(map))}.");
+      }
+    }
+
+    [Fact]
+    public void RealizationAfterEachRoomStep_KeepsPiecesOfChunksWithoutEntities()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange: Realize after the geometry step; note the pieces outside the chunks the entity step will stamp.
+        var world = WorldAfter(3, seed);
+        var generator = NewGenerator(world, seed);
+        generator.Realize();
+        generator.ExecuteStep();
+        var entityChunks = world.Map.Spaces[0].ChunksChangedSince(world.Map.RealizedRevision).ToHashSet();
+        bool Untouched(LilPiece piece) => piece.Source.Kind == EnPieceSource.Faces
+          && !entityChunks.Contains(LilSpace.ChunkKeyOf(piece.Source.Rect!.Value.GetCells(EnFaceSide.B).Min));
+        var kept = world.Map.Pieces.Where(Untouched).ToList();
+
+        // Act: Realize after the entity step.
+        generator.Realize();
+
+        // Assert: Those pieces are the same instances, in the same order, at the front; the map matches a full
+        // realization.
+        Assert.True(kept.Count == 0 || world.Map.Pieces.Take(kept.Count).Zip(kept, ReferenceEquals).All(same => same),
+          $"Seed {seed}: pieces of chunks without entities were redone.");
+        var full = WorldAfter(4, seed);
+        NewGenerator(full, seed).Realize();
+        MapCompare.EqualIgnoringOrderAndRevisions(full.Map, world.Map);
       }
     }
 
@@ -444,7 +474,7 @@ public sealed class MapBuilderPlaceholderTests
     public void PausedAfterGeometry_CopiedOrSerialized_ContinuesIdentically()
     {
       // Arrange: An uninterrupted run, and worlds paused after the geometry step, then copied or round-tripped.
-      var whole = WorldAfter(5);
+      var whole = WorldAfter(4);
       var paused = WorldAfter(3);
       var copied = WorldCopy.Copy(paused)!;
       using var stream = new MemoryStream();
@@ -456,7 +486,7 @@ public sealed class MapBuilderPlaceholderTests
       foreach (var world in new[] { copied, loaded })
       {
         var generator = NewGenerator(world);
-        for (var step = 0; step < 2; step++) generator.ExecuteStep();
+        generator.ExecuteStep();
       }
 
       // Assert: The same map as the uninterrupted run.

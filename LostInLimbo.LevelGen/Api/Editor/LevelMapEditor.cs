@@ -40,14 +40,11 @@ namespace LostInLimbo.LevelGen.Api.Editor;
 /// from it are deleted.
 /// </para>
 /// <para>
-/// Realization: every write except table additions, <see cref="AddPiece"/> and <see cref="MarkRealized"/> clears
-/// <see cref="LilMap.Realized"/> once it succeeds, so pieces left stale by an edit are known.
-/// </para>
-/// <para>
 /// Chunk revisions: a successful write stamps the chunks it changes with <see cref="LilMap.Revision"/>
 /// (<see cref="BeginRevision"/> starts a new one): cells and owners per changed cell, face writes per chunk of the
 /// written faces (a face belongs to its cell on side B), openings, features and portals by their faces and cells,
-/// entities by their footprint cells, pieces by the cell of their position. Area-only writes, table additions and
+/// entities by their footprint cells, pieces by the cell of their position. Pieces are stale in the chunks stamped
+/// after <see cref="LilMap.RealizedRevision"/> (see <see cref="MarkRealized"/>). Area-only writes, table additions and
 /// passages stamp nothing.
 /// </para>
 /// </remarks>
@@ -393,9 +390,6 @@ public sealed partial class LevelMapEditor
     if (passage.State == EnPassageState.Realized) passage.State = EnPassageState.Planned;
   }
 
-  /// <summary>Mark the pieces stale after a write that changes what realization reads (see <see cref="LilMap.Realized"/>).</summary>
-  private void Stale() => Map.Realized = false;
-
   /// <summary>Delete the pieces sourced from one opening, feature or entity, keeping the others in order; marks their chunks.</summary>
   private void DeletePieces(EnPieceSource kind, int id) =>
     Map.Pieces.RemoveAll(piece =>
@@ -412,7 +406,7 @@ public sealed partial class LevelMapEditor
   /// <summary>
   /// Start a new revision: raise <see cref="LilMap.Revision"/> by 1. Later writes stamp the chunks they change with
   /// it, so a consumer can redraw only the chunks changed since the revision it last drew
-  /// (<see cref="LilSpace.ChunksChangedSince"/>). Marks nothing and keeps <see cref="LilMap.Realized"/>.
+  /// (<see cref="LilSpace.ChunksChangedSince"/>). Marks nothing.
   /// </summary>
   /// <returns>The new revision.</returns>
   public long BeginRevision() => ++Map.Revision;

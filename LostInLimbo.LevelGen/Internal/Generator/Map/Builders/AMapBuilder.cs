@@ -48,8 +48,8 @@ internal abstract class AMapBuilder
   public abstract void ExpandArea(MapBuildContext context, LilMapArea area);
 
   /// <summary>
-  /// Whether the map is complete. Default: a live space and a live root area exist, no live area is pending and the
-  /// map is <see cref="LilMap.Realized"/>.
+  /// Whether the map is complete. Default: a live space and a live root area exist and no live area is pending.
+  /// Realization is not a step: the generator realizes whenever it stops.
   /// </summary>
   /// <param name="context">Context of the query.</param>
   /// <returns>True when map generation is complete.</returns>
@@ -58,15 +58,13 @@ internal abstract class AMapBuilder
     var map = context.Map;
     return map.Spaces.Any(space => !space.Removed)
       && map.Areas.Any(area => !area.Removed && area.ParentId == 0)
-      && !map.Areas.Any(area => !area.Removed && area.State is EnAreaState.Planned or EnAreaState.Building)
-      && map.Realized;
+      && !map.Areas.Any(area => !area.Removed && area.State is EnAreaState.Planned or EnAreaState.Building);
   }
 
   /// <summary>
-  /// Estimates how much of the map phase is done. Default: <c>processed / (processed + pending + 1)</c> over live
-  /// areas, where processed areas are expanded or finalized, pending ones are planned or building, and the 1 stands
-  /// for realization;
-  /// 1 when <see cref="IsComplete"/> holds.
+  /// Estimates how much of the map phase is done. Default: <c>processed / (processed + pending)</c> over live
+  /// areas, where processed areas are expanded or finalized and pending ones are planned or building; 0 with no live
+  /// area, 1 when <see cref="IsComplete"/> holds.
   /// </summary>
   /// <param name="context">Context of the query.</param>
   /// <returns>Fraction from 0 to 1.</returns>
@@ -76,6 +74,6 @@ internal abstract class AMapBuilder
     var live = context.Map.Areas.Where(area => !area.Removed).ToList();
     var pending = live.Count(area => area.State is EnAreaState.Planned or EnAreaState.Building);
     var processed = live.Count - pending;
-    return (float)processed / (processed + pending + 1);
+    return live.Count == 0 ? 0f : (float)processed / live.Count;
   }
 }

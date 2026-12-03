@@ -8,14 +8,15 @@ using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
-/// <summary>Pieces (the realization output) and the realized flag.</summary>
+/// <summary>Pieces (the realization output) and the realized revision.</summary>
 public sealed partial class LevelMapEditor
 {
   #region Pieces
 
   /// <summary>
-  /// Append a piece. Pieces have no id; they are deleted with their source object or by <see cref="ClearPieces"/>.
-  /// Does not touch <see cref="LilMap.Realized"/>: realization adds pieces, then calls <see cref="MarkRealized"/>.
+  /// Append a piece and stamp the chunk of its position. Pieces have no id; they are deleted with their source object,
+  /// by <see cref="RemovePieces"/> or by <see cref="ClearPieces"/>. Realization adds pieces, then calls
+  /// <see cref="MarkRealized"/>.
   /// </summary>
   /// <param name="spec">The piece's fields.</param>
   /// <returns>Its index in <see cref="LilMap.Pieces"/>.</returns>
@@ -54,16 +55,34 @@ public sealed partial class LevelMapEditor
     return Map.Pieces.Count - 1;
   }
 
-  /// <summary>Delete every piece and clear <see cref="LilMap.Realized"/>.</summary>
-  public void ClearPieces()
+  /// <summary>Delete every piece, stamping the chunk of each.</summary>
+  public void ClearPieces() => RemovePieces(_ => true);
+
+  /// <summary>Delete the pieces matching a predicate, keeping the others in order; stamps the chunk of each deleted piece.</summary>
+  /// <param name="match">Selects the pieces to delete. Must not change the map.</param>
+  /// <returns>The number of deleted pieces.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="match"/> is <see langword="null"/>.</exception>
+  public int RemovePieces(Predicate<LilPiece> match)
   {
-    foreach (var piece in Map.Pieces) TouchPiece(piece);
-    Map.Pieces.Clear();
-    Stale();
+    if (match is null) throw new ArgumentNullException(nameof(match));
+    return Map.Pieces.RemoveAll(piece =>
+    {
+      if (!match(piece)) return false;
+      TouchPiece(piece);
+      return true;
+    });
   }
 
-  /// <summary>Set <see cref="LilMap.Realized"/>: the pieces now match the map. Called by realization when it finishes.</summary>
-  public void MarkRealized() => Map.Realized = true;
+  /// <summary>
+  /// Record that the pieces match the map: set <see cref="LilMap.RealizedRevision"/> to the current revision, then
+  /// begin a new one. The pieces realization wrote are stamped at the realized revision, so they are not stale; every
+  /// later write is newer, even without <see cref="BeginRevision"/>. Called by realization when it finishes.
+  /// </summary>
+  public void MarkRealized()
+  {
+    Map.RealizedRevision = Map.Revision;
+    BeginRevision();
+  }
 
   /// <summary>Reject a source whose shape does not match its kind, or whose object is missing or in another space.</summary>
   private void CheckPieceSource(LilPieceSource source, int spaceId, string paramName)

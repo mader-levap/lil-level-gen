@@ -71,7 +71,6 @@ public sealed partial class LevelMapEditor
     }
     Map.Features.Add(feature);
     passage?.FeatureIds.Add(feature.Id);
-    Stale();
     return feature.Id;
   }
 
@@ -154,7 +153,6 @@ public sealed partial class LevelMapEditor
     UnlinkFromListingPassage(passage => passage.FeatureIds, id);
     DeletePieces(EnPieceSource.Feature, id);
     feature.Removed = true;
-    Stale();
   }
 
   #endregion

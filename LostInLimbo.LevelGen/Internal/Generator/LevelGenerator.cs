@@ -439,6 +439,10 @@ internal sealed class LevelGenerator
   /// <see cref="TryRequestPause"/>), then the token (the only cancellation checkpoint), and
   /// then calls map generator for execution of single step.
   /// </para>
+  /// <para>
+  /// Every stop in the map phase realizes the map (<see cref="MapGenerator.Realize"/>): a pause, a used-up step
+  /// budget or completion (before finalization validates it). A failed step or a cancellation does not.
+  /// </para>
   /// </remarks>
   /// <exception cref="InvalidOperationException">
   /// The map build reported failure. The world's map may be partially mutated at that
@@ -462,10 +466,15 @@ internal sealed class LevelGenerator
     var maxStepsThisRun = _enRunKind == EnRunKind.All ? int.MaxValue : 1;
 
     var stepsRun = 0;
+    var paused = false;
     while (stepsRun < maxStepsThisRun && !IsMapGenerationComplete())
     {
       // Pause or cancellation checkpoint before the next step starts.
-      if (StopRequested(cancellationToken)) return false;
+      if (StopRequested(cancellationToken))
+      {
+        paused = true;
+        break;
+      }
 
       MapGenerator mapGenerator = NewMapGenerator();
       PhaseRunResult result = mapGenerator.ExecuteStep();
@@ -478,6 +487,9 @@ internal sealed class LevelGenerator
       PublishProgress(EnPhase.Map, _mapFraction);
     }
 
+    // Every stop realizes: a pause, a used-up step budget or a complete map.
+    NewMapGenerator().Realize();
+    if (paused) return false;
     if (IsMapGenerationComplete()) return CompletePhase(EnPhase.Map, EnPhase.Finalization);
     return true;
   }

@@ -91,7 +91,7 @@ public sealed class MapSerializationTests
   /// given chunks and chunk revisions verbatim (no sorting, no default skipping).
   /// </summary>
   private static byte[] HandMadeMap(IReadOnlyList<RawChunk> geometry, IReadOnlyList<RawChunk> owners, int stringCount = 0, int boundaryCount = 0, byte boundaryFlags = 0,
-    int entityTypeCount = 0, byte occupancy = 0, byte realized = 0, long revision = 0, IReadOnlyList<(LilPoint Key, long Revision)>? chunkRevisions = null)
+    int entityTypeCount = 0, byte occupancy = 0, long revision = 0, long realizedRevision = -1, IReadOnlyList<(LilPoint Key, long Revision)>? chunkRevisions = null)
   {
     using var stream = new MemoryStream();
     using var writer = new BinaryWriter(stream);
@@ -119,8 +119,8 @@ public sealed class MapSerializationTests
     writer.Write((byte)0);    // removed
     writer.Write((byte)0);    // no bounds
     for (var list = 0; list < 7; list++) writer.Write(0); // areas ... entities, pieces
-    writer.Write(realized);   // realized flag
     writer.Write(revision);   // map revision
+    writer.Write(realizedRevision);
     WriteChunks(writer, geometry);
     WriteChunks(writer, owners);
     chunkRevisions ??= [];
@@ -196,16 +196,17 @@ public sealed class MapSerializationTests
     }
 
     [Fact]
-    public void Realized_RoundTripsBothStates()
+    public void RealizedRevision_RoundTripsSetAndNever()
     {
-      // Arrange: The fixture (realized) and a copy marked unrealized.
+      // Arrange: The fixture (realized) and a copy never realized.
       var realized = TestMaps.FullyPopulated.Create();
-      var stale = TestMaps.FullyPopulated.Create();
-      stale.Realized = false;
+      var never = TestMaps.FullyPopulated.Create();
+      never.RealizedRevision = -1;
 
-      // Act/Assert: Both states survive.
-      Assert.True(Load(Save(realized)).Map.Realized, "Realized should load as true.");
-      Assert.False(Load(Save(stale)).Map.Realized, "Not realized should load as false.");
+      // Act/Assert: Both values survive.
+      Assert.True(realized.RealizedRevision >= 0 && Load(Save(realized)).Map.RealizedRevision == realized.RealizedRevision,
+        $"Realized revision {realized.RealizedRevision}.");
+      Assert.True(Load(Save(never)).Map.RealizedRevision == -1, "Never realized should load as -1.");
     }
 
     [Fact]
@@ -469,11 +470,16 @@ public sealed class MapSerializationTests
       Assert.Contains("entity occupancy", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], entityTypeCount: 1, occupancy: 0x80)))).Message);
     }
 
-    [Fact]
-    public void Read_RealizedFlagNotZeroOrOne_IsRejected()
+    [Theory]
+    [InlineData(-2)]
+    [InlineData(6)]
+    public void Read_RealizedRevisionOutsideRange_IsRejected(long realizedRevision)
     {
-      // Act/Assert: A realized byte of 2 is refused, naming the flag.
-      Assert.Contains("realized flag", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], realized: 2)))).Message);
+      // Arrange: Map revision 5 with the given realized revision.
+      var payload = HandMadeMap([], [], revision: 5, realizedRevision: realizedRevision);
+
+      // Act/Assert: Refused, naming the range.
+      Assert.Contains("realized revision", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(payload))).Message);
     }
 
     [Fact]

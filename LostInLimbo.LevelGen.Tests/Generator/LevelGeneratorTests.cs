@@ -1049,7 +1049,7 @@ public sealed class LevelGeneratorTests
     private static string BuilderOf(LilWorld world, int index) => world.Map.Strings[world.Map.Areas[index].Builder];
 
     [Fact]
-    public void Execute_StepRuns_AdvanceOneStepEach()
+    public void Execute_StepRuns_AdvanceOneStepEachAndRealizeAtEveryStop()
     {
       // Arrange: Stepwise generator on the default config.
       var statusStore = new GenerationStatusStore();
@@ -1057,9 +1057,9 @@ public sealed class LevelGeneratorTests
       var worlds = new List<LilWorld>();
       var results = new List<EnGenResult>();
 
-      // Act: Five Step runs: prepass, graph and the root step; the outside expansion; the room's geometry; the room's
-      // entities; realization followed by finalization.
-      for (var run = 0; run < 5; run++)
+      // Act: Four Step runs: prepass, graph and the root step; the outside expansion; the room's geometry; the room's
+      // entities followed by finalization.
+      for (var run = 0; run < 4; run++)
       {
         Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
         generator.Execute();
@@ -1068,10 +1068,10 @@ public sealed class LevelGeneratorTests
       }
 
       // Assert: Run 1 planned outside; run 2 split it into a planned room and a finalized rest; run 3 built the room's
-      // geometry (building, stage 1); run 4 furnished and finalized it; run 5 realized it and finished.
-      Assert.True(results.SequenceEqual([EnGenResult.Paused, EnGenResult.Paused, EnGenResult.Paused, EnGenResult.Paused, EnGenResult.Finished]),
+      // geometry (building, stage 1); run 4 furnished and finalized it, and finished.
+      Assert.True(results.SequenceEqual([EnGenResult.Paused, EnGenResult.Paused, EnGenResult.Paused, EnGenResult.Finished]),
         $"Results: {string.Join(", ", results)}.");
-      Assert.True(worlds.Select(world => world.Stats.Steps).SequenceEqual([1L, 2L, 3L, 4L, 5L]),
+      Assert.True(worlds.Select(world => world.Stats.Steps).SequenceEqual([1L, 2L, 3L, 4L]),
         $"Steps: {string.Join(", ", worlds.Select(world => world.Stats.Steps))}.");
       EnAreaState[][] expectedStates =
       [
@@ -1079,16 +1079,49 @@ public sealed class LevelGeneratorTests
         [EnAreaState.Expanded, EnAreaState.Planned, EnAreaState.Finalized],
         [EnAreaState.Expanded, EnAreaState.Building, EnAreaState.Finalized],
         [EnAreaState.Expanded, EnAreaState.Finalized, EnAreaState.Finalized],
-        [EnAreaState.Expanded, EnAreaState.Finalized, EnAreaState.Finalized],
       ];
-      for (var run = 0; run < 5; run++)
+      for (var run = 0; run < 4; run++)
       {
         var states = worlds[run].Map.Areas.Select(area => area.State).ToArray();
         Assert.True(states.SequenceEqual(expectedStates[run]), $"Run {run + 1} area states: {string.Join(", ", states)}.");
+        var stale = MapCompare.StaleChunks(worlds[run].Map);
+        Assert.True(stale.Count == 0, $"Run {run + 1} left stale chunks: {string.Join(", ", stale)}.");
       }
-      Assert.True(worlds.Select(world => world.Map.Realized).SequenceEqual([false, false, false, false, true]),
-        $"Realized: {string.Join(", ", worlds.Select(world => world.Map.Realized))}.");
-      Assert.True(worlds[4].Phase == EnPhase.Completed, $"Final phase: {worlds[4].Phase}.");
+      Assert.True(worlds[3].Phase == EnPhase.Completed, $"Final phase: {worlds[3].Phase}.");
+
+      // Assert: Pieces follow the map: none before the room; geometry and openings but no entities after run 3;
+      // entities after run 4.
+      int Count(LilWorld world, EnPieceSource kind) => world.Map.Pieces.Count(piece => piece.Source.Kind == kind);
+      Assert.True(worlds[0].Map.Pieces.Count == 0 && worlds[1].Map.Pieces.Count == 0,
+        $"Pieces before the room: {worlds[0].Map.Pieces.Count}, {worlds[1].Map.Pieces.Count}.");
+      Assert.True(Count(worlds[2], EnPieceSource.Faces) > 0 && Count(worlds[2], EnPieceSource.Opening) >= 2 && Count(worlds[2], EnPieceSource.Entity) == 0,
+        $"Run 3 pieces: {Count(worlds[2], EnPieceSource.Faces)} faces, {Count(worlds[2], EnPieceSource.Opening)} openings, {Count(worlds[2], EnPieceSource.Entity)} entities.");
+      Assert.True(Count(worlds[3], EnPieceSource.Entity) == worlds[3].Map.Entities.Count(entity => entity.Kind != EnEntityKind.Reserve),
+        $"Run 4: {Count(worlds[3], EnPieceSource.Entity)} entity pieces for {worlds[3].Map.Entities.Count} entities.");
+    }
+
+    [Fact]
+    public void Execute_SteppedAndFullRuns_GiveSameMapUpToPieceOrderAndRevisions()
+    {
+      // Arrange: A stepped and a full generator on the default config.
+      var steppedStore = new GenerationStatusStore();
+      var stepped = new LevelGenerator(EnRunKind.Step, DefaultConfig(), steppedStore);
+      var fullStore = new GenerationStatusStore();
+      var full = new LevelGenerator(EnRunKind.All, DefaultConfig(), fullStore);
+
+      // Act: Step until finished (capped); run the other at once.
+      for (var run = 0; run < 20 && steppedStore.Current.Result != EnGenResult.Finished; run++)
+      {
+        Assert.True(steppedStore.TryBeginRun(), "TryBeginRun was refused.");
+        stepped.Execute();
+      }
+      Assert.True(fullStore.TryBeginRun(), "TryBeginRun was refused.");
+      full.Execute();
+
+      // Assert: Both finished with the same map and the same set of pieces.
+      Assert.True(steppedStore.Current.Result == EnGenResult.Finished && fullStore.Current.Result == EnGenResult.Finished,
+        $"Results: {steppedStore.Current.Result}, {fullStore.Current.Result}.");
+      MapCompare.EqualIgnoringOrderAndRevisions(PublishedWorld(fullStore).Map, PublishedWorld(steppedStore).Map);
     }
 
     [Fact]

@@ -430,21 +430,6 @@ public sealed class LevelMapEditorAreaTests
       // Act/Assert: Reset it first.
       EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.AddArea(Spec(root)));
     }
-
-    [Fact]
-    public void AdvanceArea_ClearsRealized()
-    {
-      // Arrange: A planned root on a realized map.
-      var editor = NewEditor();
-      var root = editor.AddArea(Spec());
-      editor.MarkRealized();
-
-      // Act: Advance it.
-      editor.AdvanceArea(root);
-
-      // Assert: The pieces are stale.
-      Assert.False(editor.Map.Realized, "AdvanceArea should clear Realized.");
-    }
   }
 
   /// <summary>Rejected input.</summary>

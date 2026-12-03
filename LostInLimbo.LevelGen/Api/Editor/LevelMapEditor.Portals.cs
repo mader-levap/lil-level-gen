@@ -67,7 +67,6 @@ public sealed partial class LevelMapEditor
     passage?.PortalIds.Add(portal.Id);
     TouchFaces(fromSpace, spec.From.Rect);
     TouchFaces(toSpace, spec.To.Rect);
-    Stale();
     return portal.Id;
   }
 
@@ -131,7 +130,6 @@ public sealed partial class LevelMapEditor
     TouchFaces(Map.Spaces[portal.From.SpaceId - 1], portal.From.Rect);
     TouchFaces(Map.Spaces[portal.To.SpaceId - 1], portal.To.Rect);
     portal.Removed = true;
-    Stale();
   }
 
   /// <summary>Remove the face sides of an end from the portal index, where they map to this portal.</summary>
@@ -164,7 +162,6 @@ public sealed partial class LevelMapEditor
     if (problem is not null)
       throw new InvalidOperationException($"Passage {id} ({passage.Kind}) is not realized: {problem}");
     passage.State = EnPassageState.Realized;
-    Stale();
   }
 
   #endregion

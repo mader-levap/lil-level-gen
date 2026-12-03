@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Api.Map;
@@ -10,13 +12,22 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realization;
 
 /// <summary>
-/// Very simple realization: one debug piece per face with a boundary (except faces cut by an opening), per opening
-/// and per entity (except reservations). Deletes all pieces first, then marks the map realized.
+/// Simple, incremental realization: one debug piece per face with a boundary (except faces cut by an opening),
+/// per opening and per entity (except reservations). Redoes only the sources touching a dirty chunk (stamped after
+/// <see cref="LilMap.RealizedRevision"/>), then marks the map realized.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Order: live spaces by id, their geometry chunks in key order, faces by index in the chunk; then live openings by
-/// id; then live entities by id. No randomness, so the result is deterministic. Variant 0; scale 1 except openings.
+/// Chunks of a source: a face, the chunk of its cell on side B; an opening, every chunk of its faces; an entity, its
+/// footprint grown by one cell towards +X, +Y and +Z (its offset reads boundaries on faces owned by those cells);
+/// a cell box or feature, its box; a piece without a source, the cell of its position. A source is redone when any of
+/// its chunks is dirty: its old pieces are deleted (with pieces of removed spaces and gone sources) and new ones are
+/// appended, so the result is the same set of pieces as a full realization, though not in the same order.
+/// </para>
+/// <para>
+/// Order of appended pieces: live spaces by id, their dirty geometry chunks in key order, faces by index in the
+/// chunk; then live openings by id; then live entities by id. No randomness, so the result is deterministic.
+/// Variant 0; scale 1 except openings.
 /// </para>
 /// <para>
 /// Panels (faces and openings) pivot at their rect's minimum corner, with local X = U, local Z = V and local Y = the
@@ -37,22 +48,100 @@ internal static class RealizerPlaceholder
   private static readonly EnMount[] Directions =
     [EnMount.Floor, EnMount.Ceiling, EnMount.XMinus, EnMount.XPlus, EnMount.YMinus, EnMount.YPlus];
 
-  /// <summary>Regenerate every piece of the map, then mark it realized. Not cancellable (one map step).</summary>
+  /// <summary>
+  /// Intern the realizer's own piece keys (doorway and window). The map generator calls it when it starts a map, so
+  /// the string table does not depend on where generation stops to realize. Idempotent.
+  /// </summary>
   /// <param name="editor">Editor of the map.</param>
   /// <exception cref="ArgumentNullException"><paramref name="editor"/> is null.</exception>
+  public static void InternKeys(LevelMapEditor editor)
+  {
+    if (editor is null) throw new ArgumentNullException(nameof(editor));
+    editor.Intern(DoorKey);
+    editor.Intern(WindowKey);
+  }
+
+  /// <summary>
+  /// Redo the pieces of every source touching a dirty chunk, then mark the map realized. Does nothing (revision
+  /// included) when no chunk is dirty. Not cancellable.
+  /// </summary>
+  /// <param name="editor">Editor of the map.</param>
+  /// <returns>True when something was dirty and the map was realized.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="editor"/> is null.</exception>
   /// <exception cref="InvalidOperationException">An opening has a kind other than Doorway or Window.</exception>
-  public static void Realize(LevelMapEditor editor)
+  public static bool Realize(LevelMapEditor editor)
   {
     if (editor is null) throw new ArgumentNullException(nameof(editor));
     var map = editor.Map;
-    editor.ClearPieces();
+    var dirty = DirtyChunks(map);
+    if (dirty.Count == 0) return false;
+
+    editor.RemovePieces(piece => IsStale(map, dirty, piece));
     foreach (var space in map.Spaces)
-      if (!space.Removed) AddFacePieces(editor, space);
+      if (dirty.TryGetValue(space.Id, out var chunks)) AddFacePieces(editor, space, chunks.Ordered);
     foreach (var opening in map.Openings)
-      if (!opening.Removed) AddOpeningPiece(editor, opening);
+      if (!opening.Removed && Touches(dirty, opening.SpaceId, OpeningCells(opening))) AddOpeningPiece(editor, opening);
     foreach (var entity in map.Entities)
-      if (!entity.Removed && entity.Kind != EnEntityKind.Reserve) AddEntityPiece(editor, entity);
+      if (!entity.Removed && entity.Kind != EnEntityKind.Reserve && Touches(dirty, entity.SpaceId, EntityCells(map, entity)))
+        AddEntityPiece(editor, entity);
     editor.MarkRealized();
+    return true;
+  }
+
+  /// <summary>Dirty chunks of every live space with any, by space id: chunks stamped after the realized revision.</summary>
+  private static Dictionary<int, DirtySet> DirtyChunks(LilMap map)
+  {
+    var dirty = new Dictionary<int, DirtySet>();
+    foreach (var space in map.Spaces)
+    {
+      if (space.Removed) continue;
+      var chunks = space.ChunksChangedSince(map.RealizedRevision);
+      if (chunks.Count > 0) dirty.Add(space.Id, new DirtySet(chunks, new HashSet<LilPoint>(chunks)));
+    }
+    return dirty;
+  }
+
+  /// <summary>Dirty chunks of one space: in key order (for output order) and as a set (for lookups only).</summary>
+  private readonly record struct DirtySet(IReadOnlyList<LilPoint> Ordered, HashSet<LilPoint> Lookup);
+
+  /// <summary>Whether a box of cells in a space reaches a dirty chunk.</summary>
+  private static bool Touches(Dictionary<int, DirtySet> dirty, int spaceId, LilBox cells) =>
+    dirty.TryGetValue(spaceId, out var chunks) && ChunkAddressing.ChunkParts(cells).Any(part => chunks.Lookup.Contains(part.Key));
+
+  /// <summary>
+  /// Whether a piece must go: its space is removed, its source object is gone, or its source touches a dirty chunk.
+  /// </summary>
+  private static bool IsStale(LilMap map, Dictionary<int, DirtySet> dirty, LilPiece piece)
+  {
+    if (piece.SpaceId < 1 || piece.SpaceId > map.Spaces.Count || map.Spaces[piece.SpaceId - 1].Removed) return true;
+    var source = piece.Source;
+    LilBox? cells = source.Kind switch
+    {
+      EnPieceSource.Faces => source.Rect?.GetCells(EnFaceSide.B),
+      EnPieceSource.Cells => source.Box,
+      EnPieceSource.Opening => Live(map.Openings, source.Id) is { } opening ? OpeningCells(opening) : null,
+      EnPieceSource.Feature => Live(map.Features, source.Id) is { } feature ? feature.Box : null,
+      EnPieceSource.Entity => Live(map.Entities, source.Id) is { } entity && entity.Type >= 1 && entity.Type < map.EntityTypes.Count
+        && EntityFootprint.CanCompute(entity, map.EntityTypes[entity.Type]) ? EntityCells(map, entity) : null,
+      _ => LilBox.FromCell(new LilPoint((int)MathF.Floor(piece.Position.X), (int)MathF.Floor(piece.Position.Y), (int)MathF.Floor(piece.Position.Z))),
+    };
+    return cells is not { } box || Touches(dirty, piece.SpaceId, box);
+  }
+
+  /// <summary>The live object with an id, or null when out of range or removed.</summary>
+  private static T? Live<T>(List<T> objects, int id) where T : class, IMapObject =>
+    id >= 1 && id <= objects.Count && !objects[id - 1].Removed ? objects[id - 1] : null;
+
+  /// <summary>Cells owning an opening's faces (side B).</summary>
+  private static LilBox OpeningCells(LilOpening opening) => opening.Rect.GetCells(EnFaceSide.B);
+
+  /// <summary>
+  /// An entity's footprint grown by one cell towards +X, +Y and +Z: the cells owning every face its offset may read.
+  /// </summary>
+  private static LilBox EntityCells(LilMap map, LilEntity entity)
+  {
+    var footprint = EntityFootprint.Cells(entity, map.EntityTypes[entity.Type]);
+    return new LilBox(footprint.Min, new LilPoint(footprint.Size.X + 1, footprint.Size.Y + 1, footprint.Size.Z + 1));
   }
 
   /// <summary>
@@ -99,11 +188,13 @@ internal static class RealizerPlaceholder
     return offset;
   }
 
-  /// <summary>One piece per face with a boundary and no opening.</summary>
-  private static void AddFacePieces(LevelMapEditor editor, LilSpace space)
+  /// <summary>One piece per face with a boundary and no opening, in the given chunks (in their order).</summary>
+  private static void AddFacePieces(LevelMapEditor editor, LilSpace space, IReadOnlyList<LilPoint> chunks)
   {
     var map = editor.Map;
-    foreach (var (_, chunk) in space.Geometry.SortedChunks())
+    foreach (var key in chunks)
+    {
+      if (!space.Geometry.TryGet(key, out var chunk)) continue;
       for (var index = 0; index < chunk.Faces.Length; index++)
       {
         var face = chunk.Faces[index];
@@ -117,6 +208,7 @@ internal static class RealizerPlaceholder
           Source = new LilPieceSource(EnPieceSource.Faces, null, LilFaceRect.FromFace(faceRef), 0),
         });
       }
+    }
   }
 
   /// <summary>One piece for an opening, stretched over its rect.</summary>

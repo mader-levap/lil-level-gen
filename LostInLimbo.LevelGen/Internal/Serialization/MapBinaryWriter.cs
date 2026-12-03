@@ -22,6 +22,7 @@ namespace LostInLimbo.LevelGen.Internal.Serialization;
 /// <item>Strings; boundary types (kind, flags, thickness, key); finishes (key). Entry 0 is written like any other.</item>
 /// <item>Space headers (removed, bounds).</item>
 /// <item>Areas, openings, features, passages, portals, entities, pieces: fields in declaration order.</item>
+/// <item>Revision, then realized revision.</item>
 /// <item>Grids, one block per space in list order: geometry chunks (key, then cells and faces), then
 /// owner chunks (key, then owners), then chunk revisions (key, revision). Chunks go in (Z, Y, X) key order;
 /// all-default chunks are skipped, so equal content gives equal bytes whatever the allocation history.</item>
@@ -90,8 +91,8 @@ internal static class MapBinaryWriter
 
     var pieces = Require(map.Pieces, "Map.Pieces");
     WriteList(writer, pieces, (itemWriter, piece) => WritePiece(itemWriter, Require(piece, "Map.Pieces item")));
-    WriteFlag(writer, map.Realized);
     writer.Write(map.Revision);
+    writer.Write(map.RealizedRevision);
 
     var buffer = new byte[GeometryBodySize];
     foreach (var space in spaces) WriteGrids(writer, space, buffer);

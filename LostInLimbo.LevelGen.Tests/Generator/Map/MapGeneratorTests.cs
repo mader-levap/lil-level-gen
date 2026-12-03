@@ -5,9 +5,11 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realization;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
@@ -89,11 +91,14 @@ public sealed class MapGeneratorTests
       var first = generator.ExecuteStep();
       var second = generator.ExecuteStep();
 
-      // Assert: Both succeed, both are counted, and the map is untouched except for one revision per step.
+      // Assert: Both succeed, both are counted, and the map is untouched except for one revision per step and the
+      // realizer's keys interned at the root step.
       Assert.True(first.Outcome == EnGenerationOutcome.Success && second.Outcome == EnGenerationOutcome.Success,
         $"Outcomes: {first.Outcome}, {second.Outcome}.");
       Assert.True(world.Stats.Steps == 2, $"Steps: {world.Stats.Steps}.");
-      DeepAssert.Equal(new LilMap { Revision = 2 }, world.Map);
+      var expected = new LilMap { Revision = 2 };
+      RealizerPlaceholder.InternKeys(new LevelMapEditor(expected, WorldSeed));
+      DeepAssert.Equal(expected, world.Map);
     }
 
     [Fact]
@@ -235,20 +240,15 @@ public sealed class MapGeneratorTests
       editor.AddSpace();
       Assert.False(generator.IsComplete(), "Map without a root area reported complete.");
 
-      // Act/Assert: Root expanded into one planned child: 1 / (1 + 1 + 1).
+      // Act/Assert: Root expanded into one planned child: 1 / (1 + 1).
       editor.AddArea(Area());
       editor.AddArea(Area(parentId: 1));
       Assert.False(generator.IsComplete(), "Map with a planned area reported complete.");
-      Assert.True(Math.Abs(generator.EstimateProgress() - 1f / 3f) < 1e-6f, $"Progress: {generator.EstimateProgress()}.");
+      Assert.True(Math.Abs(generator.EstimateProgress() - 1f / 2f) < 1e-6f, $"Progress: {generator.EstimateProgress()}.");
 
-      // Act/Assert: Child finalized: not complete until realized, 2 / (2 + 0 + 1).
+      // Act/Assert: Child finalized: complete without realization (it is not a step), full progress.
       editor.FinalizeArea(2);
-      Assert.False(generator.IsComplete(), "Unrealized map reported complete.");
-      Assert.True(Math.Abs(generator.EstimateProgress() - 2f / 3f) < 1e-6f, $"Progress: {generator.EstimateProgress()}.");
-
-      // Act/Assert: Realized: complete, full progress.
-      editor.MarkRealized();
-      Assert.True(generator.IsComplete(), "Realized map without planned areas reported incomplete.");
+      Assert.True(generator.IsComplete(), "Map without pending areas reported incomplete.");
       Assert.True(generator.EstimateProgress() == 1f, $"Complete map progress: {generator.EstimateProgress()}.");
     }
 
@@ -275,29 +275,54 @@ public sealed class MapGeneratorTests
         MapRunHelpers.RunToCompletion(generator);
       }
 
-      // Assert: Identical maps and step counts (two expansions, then realization).
+      // Assert: Identical maps and step counts (two expansions).
       DeepAssert.Equal(first.Map, second.Map);
-      Assert.True(first.Stats.Steps == 3 && second.Stats.Steps == 3, $"Steps: {first.Stats.Steps}, {second.Stats.Steps}.");
+      Assert.True(first.Stats.Steps == 2 && second.Stats.Steps == 2, $"Steps: {first.Stats.Steps}, {second.Stats.Steps}.");
     }
 
     [Fact]
-    public void ExecuteStep_AfterLastExpansion_RealizesThenCompletes()
+    public void ExecuteStep_AfterLastExpansion_IsIdleAndRealizesNothing()
     {
-      // Arrange: A world with one planned root, expanded by the first step.
+      // Arrange: A world with one planned root and a wall, the root finalized by the first step (now complete).
       var world = new LilWorld();
       var editor = new LevelMapEditor(world.Map, WorldSeed);
       editor.AddSpace();
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Thickness = 0.1f });
+      editor.FillFaces(1, new LilFaceRect(EnDimension.X, 0, 0, 0, 1, 1), new LilFace(wall, 0, 0, 0));
       editor.AddArea(Area());
       var generator = ProbeGenerator(world, new ProbeBuilder());
       generator.ExecuteStep();
-      Assert.False(world.Map.Realized || generator.IsComplete(), "Realized or complete before the realization step.");
+      Assert.True(generator.IsComplete(), "Complete after the last expansion.");
+      var before = WorldCopy.Copy(world)!;
 
-      // Act: The next step.
+      // Act: Another step.
       var result = generator.ExecuteStep();
 
-      // Assert: It realized the map, which is now complete.
+      // Assert: Success; only the step count changed (no pieces: realization is the caller's job).
       Assert.True(result.Outcome == EnGenerationOutcome.Success, $"Outcome: {result.Outcome}.");
-      Assert.True(world.Map.Realized && generator.IsComplete(), "The step after the last expansion should realize the map.");
+      DeepAssert.Equal(before.Map, world.Map);
+      Assert.True(world.Map.Pieces.Count == 0, $"{world.Map.Pieces.Count} pieces.");
+    }
+
+    [Fact]
+    public void Realize_MakesPiecesOfStaleChunks_ThenNothingIsStale()
+    {
+      // Arrange: A wall written at revision 0, never realized.
+      var world = new LilWorld();
+      var editor = new LevelMapEditor(world.Map, WorldSeed);
+      editor.AddSpace();
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Thickness = 0.1f });
+      editor.FillFaces(1, new LilFaceRect(EnDimension.X, 0, 0, 0, 1, 1), new LilFace(wall, 0, 0, 0));
+      var generator = ProbeGenerator(world, new ProbeBuilder());
+
+      // Act: Realize twice.
+      var first = generator.Realize();
+      var second = generator.Realize();
+
+      // Assert: The first made the wall's piece and realized revision 0; the second found nothing to do.
+      Assert.True(first && !second, $"Realize returned {first}, then {second}.");
+      Assert.True(world.Map.Pieces.Count == 1 && world.Map.RealizedRevision == 0 && world.Map.Revision == 1,
+        $"{world.Map.Pieces.Count} pieces, realized {world.Map.RealizedRevision}, revision {world.Map.Revision}.");
     }
   }
 
@@ -318,15 +343,15 @@ public sealed class MapGeneratorTests
       var generator = ProbeGenerator(world, new ProbeBuilder());
       var revisions = new List<long>();
 
-      // Act: Expansion, realization, then an idle step.
-      for (var step = 0; step < 3; step++)
+      // Act: Expansion, then an idle step.
+      for (var step = 0; step < 2; step++)
       {
         generator.ExecuteStep();
         revisions.Add(world.Map.Revision);
       }
 
-      // Assert: 1 after the expansion, 2 after realization, still 2 after the idle step.
-      Assert.True(revisions.SequenceEqual([1L, 2L, 2L]), $"Revisions: {string.Join(", ", revisions)}.");
+      // Assert: 1 after the expansion, still 1 after the idle step.
+      Assert.True(revisions.SequenceEqual([1L, 1L]), $"Revisions: {string.Join(", ", revisions)}.");
     }
 
     [Fact]
@@ -464,7 +489,7 @@ public sealed class MapGeneratorTests
     [Fact]
     public void DefaultCompletionAndProgress_CountBuildingAsPending()
     {
-      // Arrange: A realized map whose root is expanded into one child.
+      // Arrange: A map whose root is expanded into one child.
       var world = new LilWorld();
       var generator = ProbeGenerator(world, new ProbeBuilder());
       var editor = new LevelMapEditor(world.Map, WorldSeed);
@@ -472,13 +497,12 @@ public sealed class MapGeneratorTests
       editor.AddArea(Area());
       editor.AddArea(Area(parentId: 1));
 
-      // Act: The child starts building; the map is marked realized anyway.
+      // Act: The child starts building.
       editor.AdvanceArea(2);
-      editor.MarkRealized();
 
-      // Assert: Not complete, and progress counts the child as pending: 1 / (1 + 1 + 1).
+      // Assert: Not complete, and progress counts the child as pending: 1 / (1 + 1).
       Assert.False(generator.IsComplete(), "A map with a building area reported complete.");
-      Assert.True(Math.Abs(generator.EstimateProgress() - 1f / 3f) < 1e-6f, $"Progress: {generator.EstimateProgress()}.");
+      Assert.True(Math.Abs(generator.EstimateProgress() - 1f / 2f) < 1e-6f, $"Progress: {generator.EstimateProgress()}.");
     }
   }
 

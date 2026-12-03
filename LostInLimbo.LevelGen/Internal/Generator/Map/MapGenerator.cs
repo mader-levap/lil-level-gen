@@ -20,16 +20,16 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// A step builds the root of an empty map with the root builder (forced by
 /// <see cref="Data.Config.Map.CnfMapDebug.ForcedBuilder"/>, otherwise the default), or hands the first live pending
 /// area (<see cref="EnAreaState.Planned"/> or <see cref="EnAreaState.Building"/>, by depth, then id) to the builder
-/// that area names, or, when no area is pending and the map is not <see cref="LilMap.Realized"/>, realizes it
-/// (<see cref="RealizerPlaceholder"/>); otherwise it does nothing. The root builder decides completion and progress.
+/// that area names; otherwise it does nothing. The root builder decides completion and progress. Realization is not a
+/// step: the caller runs <see cref="Realize"/> whenever generation stops.
 /// </para>
 /// <para>
-/// Every step that does work (root, area step, realization) first raises <see cref="LilMap.Revision"/>, so the
+/// Every step that does work (root, area step) first raises <see cref="LilMap.Revision"/>, so the
 /// chunks it changes share one revision, later than every earlier step's (see <see cref="LilSpace.ChunksChangedSince"/>).
 /// An idle step raises nothing.
 /// </para>
 /// <para>
-/// Deterministic: every step's randomness is seeded from the world seed (root and realization), the area's seed
+/// Deterministic: every step's randomness is seeded from the world seed (root), the area's seed
 /// (a planned area) or, for stage n of a building area, a seed derived from the area's seed and n.
 /// </para>
 /// </remarks>
@@ -94,7 +94,10 @@ internal sealed class MapGenerator
     if (!map.Spaces.Any(space => !space.Removed))
     {
       map.Revision++;
-      _rootBuilder.BuildRoot(NewContext(_config.General.Seed));
+      var context = NewContext(_config.General.Seed);
+      // Realization runs at every stop; its keys go first, so the string table does not depend on where it stops.
+      RealizerPlaceholder.InternKeys(context.Editor);
+      _rootBuilder.BuildRoot(context);
     }
     else if (FirstPending(map) is { } area)
     {
@@ -112,15 +115,17 @@ internal sealed class MapGenerator
       if (!area.Removed && area.State == EnAreaState.Building && area.Stage >= AMapBuilder.MaxAreaSteps)
         return Fail($"Builder '{name}' did not finish area {area.Id} within {AMapBuilder.MaxAreaSteps} steps.", area.Id);
     }
-    else if (!map.Realized)
-    {
-      map.Revision++;
-      RealizerPlaceholder.Realize(NewContext(_config.General.Seed).Editor);
-    }
 
     _world.Stats.Steps++;
     return PhaseRunResult.Succeed();
   }
+
+  /// <summary>
+  /// Realizes the map: redoes the pieces of the chunks changed since the last realization
+  /// (<see cref="RealizerPlaceholder"/>). Does nothing when no chunk changed. Deterministic, not cancellable.
+  /// </summary>
+  /// <returns>True when something changed and the map was realized.</returns>
+  public bool Realize() => RealizerPlaceholder.Realize(NewContext(_config.General.Seed).Editor);
 
   /// <summary>
   /// Whether map generation is complete, as the root builder decides.

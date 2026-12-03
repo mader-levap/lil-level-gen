@@ -10,8 +10,8 @@ namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 
 /// <summary>
 /// Tests of pieces in <see cref="LevelMapEditor"/>: <see cref="LevelMapEditor.AddPiece"/>,
-/// <see cref="LevelMapEditor.ClearPieces"/>, <see cref="LevelMapEditor.MarkRealized"/> and the writes that clear
-/// <see cref="LilMap.Realized"/>.
+/// <see cref="LevelMapEditor.ClearPieces"/>, <see cref="LevelMapEditor.RemovePieces"/>,
+/// <see cref="LevelMapEditor.MarkRealized"/> and the stale chunks after <see cref="LilMap.RealizedRevision"/>.
 /// </summary>
 public sealed class LevelMapEditorPieceTests
 {
@@ -127,7 +127,10 @@ public sealed class LevelMapEditorPieceTests
     }
   }
 
-  /// <summary>The realized flag: set, cleared by writes, kept by tables and pieces.</summary>
+  /// <summary>
+  /// The realized revision: set by <see cref="LevelMapEditor.MarkRealized"/>; a write stamping a chunk after it makes
+  /// that chunk's pieces stale; tables, areas and rejected writes stamp nothing.
+  /// </summary>
   public sealed class RealizedTests
   {
     /// <summary>A realized editor with one piece.</summary>
@@ -139,32 +142,79 @@ public sealed class LevelMapEditorPieceTests
       return editor;
     }
 
+    /// <summary>Chunks of space 1 stale since the last realization.</summary>
+    private static IReadOnlyList<LilPoint> Stale(LevelMapEditor editor) =>
+      editor.Map.Spaces[0].ChunksChangedSince(editor.Map.RealizedRevision);
+
     [Fact]
-    public void MarkRealized_SetsFlag_ClearPiecesClearsBoth()
+    public void NewMap_IsNeverRealized()
     {
-      // Arrange/Act: A realized editor.
+      // Assert: A fresh map has realized revision −1.
+      Assert.True(new LilMap().RealizedRevision == -1, $"Realized revision {new LilMap().RealizedRevision}.");
+    }
+
+    [Fact]
+    public void MarkRealized_RecordsRevisionAndBeginsNewOne()
+    {
+      // Arrange: An editor at revision 3 with a piece.
+      var editor = NewEditor();
+      editor.Map.Revision = 3;
+      editor.AddPiece(ValidPiece);
+
+      // Act: Mark it realized.
+      editor.MarkRealized();
+
+      // Assert: Realized at 3, current revision 4; the piece's own stamp is not stale.
+      Assert.True(editor.Map.RealizedRevision == 3 && editor.Map.Revision == 4, $"Realized {editor.Map.RealizedRevision}, revision {editor.Map.Revision}.");
+      Assert.True(Stale(editor).Count == 0, $"Stale: {string.Join(", ", Stale(editor))}.");
+    }
+
+    [Fact]
+    public void ClearPieces_DeletesAllAndStampsTheirChunks()
+    {
+      // Arrange: A realized editor.
       var editor = RealizedEditor();
-      Assert.True(editor.Map.Realized, "MarkRealized should set the flag.");
 
       // Act: Clear the pieces.
       editor.ClearPieces();
 
-      // Assert: No pieces, not realized.
-      Assert.True(editor.Map.Pieces.Count == 0 && !editor.Map.Realized, $"{editor.Map.Pieces.Count} pieces, realized {editor.Map.Realized}.");
+      // Assert: No pieces; the piece's chunk is stale.
+      Assert.True(editor.Map.Pieces.Count == 0, $"{editor.Map.Pieces.Count} pieces.");
+      Assert.True(Stale(editor).SequenceEqual([new LilPoint(0, 0, 0)]), $"Stale: {string.Join(", ", Stale(editor))}.");
     }
 
-    /// <summary>Writes that must clear the flag.</summary>
-    public static TheoryData<string> StalingWrites => new() { "FillFaces", "AddEntity", "RemoveEntity", "AddArea", "FinalizeArea", "FillOwners", "AddSpace" };
+    [Fact]
+    public void RemovePieces_DeletesMatchesKeepsOrderAndStampsTheirChunks()
+    {
+      // Arrange: Three pieces, the middle one in chunk (1, 0, 0); realized.
+      var editor = NewEditor();
+      editor.AddPiece(ValidPiece with { Key = "a" });
+      editor.AddPiece(ValidPiece with { Key = "b", Position = new Vector3(16.5f, 0.5f, 0.5f) });
+      editor.AddPiece(ValidPiece with { Key = "c" });
+      editor.MarkRealized();
+
+      // Act: Remove the middle one.
+      var removed = editor.RemovePieces(piece => editor.Map.Strings[piece.AssetKey] == "b");
+
+      // Assert: One removed; "a" then "c" remain; only chunk (1, 0, 0) is stale.
+      var keys = editor.Map.Pieces.Select(piece => editor.Map.Strings[piece.AssetKey]);
+      Assert.True(removed == 1 && keys.SequenceEqual(["a", "c"]), $"Removed {removed}, left {string.Join(", ", keys)}.");
+      Assert.True(Stale(editor).SequenceEqual([new LilPoint(1, 0, 0)]), $"Stale: {string.Join(", ", Stale(editor))}.");
+      Assert.Throws<ArgumentNullException>(() => editor.RemovePieces(null!));
+    }
+
+    /// <summary>Writes that make chunk (0, 0, 0) stale.</summary>
+    public static TheoryData<string> StalingWrites => new() { "FillFaces", "AddEntity", "RemoveEntity", "FillOwners", "AddPiece" };
 
     [Theory]
     [MemberData(nameof(StalingWrites))]
-    public void Write_ChangingMap_ClearsRealized(string write)
+    public void Write_ChangingMap_StampsChunkAfterRealizedRevision(string write)
     {
       // Arrange: A realized editor.
       var editor = RealizedEditor();
       var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.2f });
 
-      // Act: The write.
+      // Act: The write (no BeginRevision: MarkRealized already began a new revision).
       switch (write)
       {
         case "FillFaces": editor.FillFaces(1, FloorRect, new LilFace(slab, 0, 0, 0)); break;
@@ -172,42 +222,32 @@ public sealed class LevelMapEditorPieceTests
           editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Marker, Type = 1, SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) });
           break;
         case "RemoveEntity": editor.RemoveEntity(1); break;
-        case "AddArea": editor.AddArea(new LilAreaSpec { SpaceId = 2, Tags = ["other"] }); break;
-        case "FinalizeArea": editor.FinalizeArea(1); break;
-        case "FillOwners": editor.FillOwners(1, new LilBox(new LilPoint(2, 0, 0), new LilPoint(1, 1, 1)), 1); break;
-        case "AddSpace": editor.AddSpace(); break;
+        case "FillOwners": editor.FillOwners(1, new LilBox(new LilPoint(1, 0, 0), new LilPoint(1, 1, 1)), 0); break;
+        case "AddPiece": editor.AddPiece(ValidPiece); break;
       }
 
-      // Assert: The pieces are stale.
-      Assert.False(editor.Map.Realized, $"{write} should clear Realized.");
+      // Assert: The chunk is stale.
+      Assert.True(Stale(editor).SequenceEqual([new LilPoint(0, 0, 0)]), $"{write}: stale {string.Join(", ", Stale(editor))}.");
     }
 
     [Fact]
-    public void TablesAndPieces_KeepRealized()
+    public void TablesAreasAndRejectedWrites_LeaveNothingStale()
     {
       // Arrange: A realized editor.
       var editor = RealizedEditor();
 
-      // Act: Table additions, an interned string and another piece.
+      // Act: Table additions, a string, area and space writes, and a rejected write.
       editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.15f });
       editor.AddFinish("paint");
       editor.AddEntityType(new LilEntityTypeSpec { Key = "other" });
       editor.Intern("text");
-      editor.AddPiece(ValidPiece);
-
-      // Assert: Still realized.
-      Assert.True(editor.Map.Realized, "Tables, strings and pieces should not clear Realized.");
-    }
-
-    [Fact]
-    public void RejectedWrite_KeepsRealized()
-    {
-      // Arrange: A realized editor.
-      var editor = RealizedEditor();
-
-      // Act/Assert: A refused write changes nothing, the flag included.
+      editor.AddArea(new LilAreaSpec { SpaceId = 2, Tags = ["other"] });
+      editor.FinalizeArea(1);
+      editor.AddSpace();
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.RemoveEntity(9));
-      Assert.True(editor.Map.Realized, "A rejected write should keep Realized.");
+
+      // Assert: Nothing stale.
+      Assert.True(Stale(editor).Count == 0, $"Stale: {string.Join(", ", Stale(editor))}.");
     }
   }
 }

@@ -75,7 +75,6 @@ public sealed partial class LevelMapEditor
     TouchFaces(space, spec.Rect);
     Map.Openings.Add(opening);
     passage?.OpeningIds.Add(opening.Id);
-    Stale();
     return opening.Id;
   }
 
@@ -171,7 +170,6 @@ public sealed partial class LevelMapEditor
     if (opening.PassageId != 0) DropFromPassage(Map.Passages[opening.PassageId - 1], passage => passage.OpeningIds, id);
     DeletePieces(EnPieceSource.Opening, id);
     opening.Removed = true;
-    Stale();
   }
 
   #endregion

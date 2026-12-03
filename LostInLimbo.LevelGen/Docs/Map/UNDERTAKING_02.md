@@ -6,7 +6,7 @@ Design background and decisions: `MAP-NOTES.md` (D1..D10). Entity collision is D
 
 ## Status
 
-- Designed 2026-12-02. Part A (C1–C5) and P0–P7 done 2026-12-03; the rest not started. Do not execute without an explicit command.
+- Designed 2026-12-02. Part A (C1–C5) and P0–P8 done 2026-12-03; the rest not started. Do not execute without an explicit command.
 - Stop after every phase.
 
 ## Goals
@@ -101,12 +101,13 @@ Required tests (hand-made maps):
 - **One map step** (`MapGenerator.ExecuteStep`), in this order:
   1. If the map has no space, the root builder (forced or default) builds the root.
   2. Otherwise, hand the first live pending area (`Planned` or `Building`), ordered by `Depth`, then `Id`, to the builder named in its `Builder` field. A `Building` area keeps its turn until it is finished.
-  3. Otherwise, if the map is not realized yet, run realization (Part C).
-  4. Otherwise, the map is complete.
+  3. Otherwise, the step does nothing (the map is complete).
+
+  Realization is not a step (from P8): the generator realizes whenever it stops (Part C).
 
   A step plans first and writes afterwards, so cancellation is checked only at step boundaries (as today).
-- **Completion (default):** a live space and a root area exist, no live area is pending (`Planned` or `Building`), and realization has run (from P5). The root builder decides it.
-- **Progress (default):** `processed / (processed + pending + 1)`, where the `+ 1` is realization. The generator never publishes a value lower than its last one.
+- **Completion (default):** a live space and a root area exist and no live area is pending (`Planned` or `Building`). The root builder decides it.
+- **Progress (default):** `processed / (processed + pending)` over live areas, 0 with none. The generator never publishes a value lower than its last one.
 - **Placeholder settings renamed:**
   - `CnfDebug.PlaceholderSteps` and `PlaceholderSleep` became `TestBuilderSteps` and `TestBuilderSleep`, used only by `MapBuilderTest`; the sleep moved into that builder;
   - `EnRunKind.Area` still behaves like `Step` (a step expands one area), and its doc comment is updated.
@@ -205,15 +206,21 @@ Namespace `LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder`. It
      | `PropWeights` | chair 3, table 2, carpet 2, painting 2, wardrobe 1, wallclock 1 | relative odds of each prop key (lamps and spawn not included) |
 
      Every candidate is checked with `FindEntityConflicts`. D10 already refuses a wardrobe in front of a window and anything against the door face, so solid pieces never block windows or the door. A prop that finds no spot after `PlacementTries` tries is skipped (not an error).
-4. **No pending areas remain;** the next step is realization. The placeholder takes 5 map steps: root, `outside`, room geometry, room entities, realization.
+4. **No pending areas remain;** the map is complete. The placeholder takes 4 map steps: root, `outside`, room geometry, room entities; every stop realizes.
 
 Final effect: a single room hovering in void. The lamp lights whatever the windows don't.
 
-## Part C: very simple realization (library)
+## Part C: simple realization (library)
 
-- **`RealizerPlaceholder`** (`Internal/Generator/Map/Realization/`): deletes all pieces and regenerates them in the map's enumeration order, so the result is deterministic.
-- **New editor API:** `LevelMapEditor.AddPiece(LilPieceSpec)` (validates as the validator's piece checks do), `ClearPieces()` and `MarkRealized()`.
-- **Realized flag:** `LilMap.Realized` (serialized) says the pieces match the map. The realizer sets it when it finishes; `ClearPieces` and every editor write except table additions and pieces clear it. A map step realizes when no area is planned and the map is not realized; default completion requires it.
+- **When:** at every stop of generation in the map phase (`LevelGenerator.RunMap`): finished, the `Step`/`Area` budget used up, a pause request, the debug `EndAtPhase` stop. Not on a failed step or a cancellation. Realization is not a map step and completion does not wait for it. A stepped run in the editor shows the room's geometry after its step, then the furniture after the next one.
+- **`RealizerPlaceholder`** (`Internal/Generator/Map/Realization/`), incremental:
+  - dirty chunks: per live space, `ChunksChangedSince(LilMap.RealizedRevision)`; none means nothing to do (the revision is not raised either);
+  - a source is redone when any of its chunks is dirty: a face, its chunk (cell on side B); an opening, every chunk of its faces; an entity, its footprint grown by one cell towards +X, +Y and +Z (its offset reads boundaries on faces of those cells);
+  - its old pieces are deleted (`RemovePieces`, keeping the others in order), new ones appended in the full order restricted to dirty sources (faces of dirty chunks in key order, openings by id, entities by id), then `MarkRealized`;
+  - the result is the same set of pieces as a full realization; stepped and full runs differ only in piece order, revisions and stamps. Nothing in generation reads piece order.
+  - Its own keys (`debug.geo.door`, `debug.geo.window`) are interned at the root step, so the string table does not depend on where generation stops.
+- **Editor API:** `LevelMapEditor.AddPiece(LilPieceSpec)` (validates as the validator's piece checks do), `RemovePieces(predicate)`, `ClearPieces()` and `MarkRealized()`.
+- **Realized revision:** `LilMap.RealizedRevision` (serialized, −1 = never) replaces the `Realized` flag. `MarkRealized` sets it to the current revision and begins a new one, so the pieces it wrote are not stale and every later write is newer, even without `BeginRevision`.
 - **Pieces** (variant 0; scale 1 unless stated):
 
   | Source | Pieces | Key | Notes |
@@ -237,7 +244,7 @@ Final effect: a single room hovering in void. The lamp lights whatever the windo
 
 - **Entity transform:** the entity's rotation; its position moved away from the boundary it is mounted on and, for a `Body` type, from every boundary its box touches (within the position epsilon), by half the thickest boundary on that side of its footprint. So a wardrobe flush with a wall does not sink into the wall panel.
 - **Finishes:** pieces carry no finish. The editor reads each side's finish through the piece's source face.
-- **Chunk revisions:** `LilMap.Revision` (serialized) is raised once at the start of every map step that does work (root, area step, realization; not an idle step). Every successful editor write stamps the chunks it changes with the current revision, per space:
+- **Chunk revisions:** `LilMap.Revision` (serialized) is raised once at the start of every map step that does work (root, area step; not an idle step) and by `MarkRealized` after a realization. Every successful editor write stamps the chunks it changes with the current revision, per space:
   - cells and owners: the chunk of each changed cell;
   - faces: the chunk of the face's cell on side B (where the face belongs);
   - openings, features, portals (both ends): their faces and cells;
@@ -305,7 +312,14 @@ After C1–C5. Stop after each phase.
      - a working step raises the revision by 1, an idle step doesn't;
      - placeholder: step 3 stamps every chunk of the room; step 4 stamps exactly the chunks of its entities; realization stamps the chunks of all pieces;
      - stamps round-trip and copy without sharing; the reader refuses unsorted, out-of-limit and out-of-range stamps.
-8. **P8. End to end.**
+8. **P8. Realization at every stop (done 2026-12-03):** no realization step; `LevelGenerator.RunMap` realizes at every stop; incremental `RealizerPlaceholder` over dirty chunks; `LilMap.RealizedRevision` replaces `Realized`; `RemovePieces`; realizer keys interned at the root step.
+   - Tests:
+     - after any sequence of edits with a realization after each, the pieces equal a full realization as a set; a clean map realizes nothing; a face edit redoes only the pieces touching its chunk (the others stay the same instances); a thicker wall in the neighbouring plus chunk moves an entity's piece;
+     - `RemovePieces`, `MarkRealized`, stale chunks after writes; tables, areas and rejected writes leave nothing stale;
+     - completion and progress without realization; the placeholder completes in 4 steps;
+     - a `Step` run realizes at every stop (geometry pieces after step 3, entity pieces after step 4); a stepped and a full run give the same map up to piece order, revisions and stamps;
+     - `RealizedRevision` round-trips; the reader refuses values outside −1..`Revision`.
+9. **P9. End to end.**
    - Generating with the placeholder forced and validation on gives `Finished` with no errors.
    - The same seed gives an identical world (serializer bytes).
    - The seed sweep still runs.
@@ -346,9 +360,10 @@ Stop after each.
    - lamps get a light component: point light for standing and ceiling lamps, spot light for wall lamps;
    - dark ambient light, so the lamps matter;
    - the spawn gets a marker (capsule plus arrow).
-5. **E5. Overlays (toggle):** area bounds wireframes (`outside`, `inside`, `outside.rest`) and chunk boundaries.
+5. **E5. Overlays (toggle):** area bounds wireframes (`outside`, `inside`, `outside.rest`) and chunk boundaries, drawn from `map.Areas` (the library makes no pieces for areas).
 6. **E6. Regeneration:**
    - rebuild on every published world (Start, Step, Resume); clear on Clear;
+   - only the chunks changed since the last drawn world: remember its `Revision`, redraw `ChunksChangedSince` it per space (pieces are bucketed by the chunk of their position);
    - no leaked entities;
    - headless tests on the conversion layer.
 
@@ -401,3 +416,4 @@ Materials:
 - 2026-12-03: P6 inserted (end to end moved to P7) and done. Multi-step areas: builders stay stateless, progress lives in the map as `EnAreaState.Building` plus a serialized `LilMapArea.Stage` (`AdvanceArea`); the generator keeps handing a building area to its builder, seeds stage n from the area seed and n, and fails a step that leaves a building area at the same stage or unfinished after `MaxAreaSteps` = 1000 steps. Tests run generators to completion through `MapRunHelpers.RunToCompletion`, capped at 100 steps, so a builder bug fails a test instead of hanging it. The placeholder builds `inside` in two steps (geometry, then entities) and reads the layout back from the map instead of storing it; it now takes 5 map steps.
 - 2026-12-03: P6 fix: the door clearance reservation moved into the geometry step, where the door is known, so the entity step needs only the room box; `PlaceholderRoom.ReadLayout` removed.
 - 2026-12-03: P7 inserted (end to end moved to P8) and done. Chunk revisions instead of dirty flags: the editor app only receives world copies and may skip some, so nothing can be cleared on its behalf; it remembers the `Revision` it last drew and redraws `ChunksChangedSince` it. Stamps are serialized and copied with the map.
+- 2026-12-03: P8 inserted (end to end moved to P9) and done. Realization runs at every stop instead of as the last step, incrementally over chunks stamped after `LilMap.RealizedRevision` (which replaces `Realized` and the editor's clearing of it). New pieces are appended, so stepped and full runs hold the same pieces in a different order; the realizer's own keys are interned at the root step, so their string tables match. Areas are shown by the editor app as overlays, not pieces.
