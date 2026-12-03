@@ -270,6 +270,74 @@ public sealed class PlaceholderFurnishingTests
 
   #endregion
 
+  #region Guaranteed furniture
+
+  public sealed class GuaranteedFurnitureTests
+  {
+    /// <summary>The floor furniture items.</summary>
+    private static readonly ItemDef[] Furniture = [Chair, Table, Wardrobe];
+
+    [Fact]
+    public void FloorFurnitureWeights_AreChairTableWardrobeFromPropWeights()
+    {
+      // Act/Assert: Derived from PropWeights, in its order, with its weights.
+      Assert.True(FloorFurnitureWeights.SequenceEqual([(Chair, 3), (Table, 2), (Wardrobe, 1)]),
+        $"Weights: {string.Join(", ", FloorFurnitureWeights.Select(entry => $"{entry.Item.Key} {entry.Weight}"))}.");
+    }
+
+    [Fact]
+    public void Furnish_EverySeed_FirstPropIsFloorFurniture()
+    {
+      foreach (var seed in Enumerable.Range(0, 200))
+      {
+        // Arrange/Act: A completed world.
+        var map = CompletedWorld(seed).Map;
+
+        // Assert: The first prop (right after the spawn) is floor furniture.
+        var first = Entities(map).First(entity => entity.Kind == EnEntityKind.Prop);
+        Assert.True(Furniture.Contains(ItemOf(map, first)), $"Seed {seed}: first prop is {ItemOf(map, first).Key}.");
+      }
+    }
+
+    [Fact]
+    public void Furnish_CrowdedRoom_FurnitureTakesLastFreeCell()
+    {
+      foreach (var seed in Enumerable.Range(0, 200))
+      {
+        // Arrange: A 4 × 4 room with a test block on every floor cell except the spawn's centre cell, the door
+        // clearance cell and one corner away from both (so only a one-cell item fits, in that corner).
+        LilPoint? corner = null;
+        var (map, _) = FurnishedRoom(4, 4, seed, (editor, layout) =>
+        {
+          var room = layout.Room;
+          var spawn = new LilPoint(room.Min.X + 1, room.Min.Y + 1, room.Min.Z);
+          var clearance = ClearanceCell(layout);
+          corner = new[] { new LilPoint(0, 0, 0), new LilPoint(3, 0, 0), new LilPoint(0, 3, 0), new LilPoint(3, 3, 0) }
+            .First(cell => Math.Abs(cell.X - clearance.X) + Math.Abs(cell.Y - clearance.Y) > 1);
+          var block = TestMaps.EntityType(editor, "test.block");
+          foreach (var cell in new LilBox(room.Min, new LilPoint(room.Size.X, room.Size.Y, 1)).Cells())
+          {
+            if (cell == spawn || cell == clearance || cell == corner) continue;
+            editor.AddEntity(new LilEntitySpec
+            {
+              Kind = EnEntityKind.Marker, Type = block, SpaceId = 1, Anchor = cell, Position = new Vector3(cell.X + 0.5f, cell.Y + 0.5f, cell.Z),
+            });
+          }
+        });
+
+        // Act: The floor furniture (by type key: the test blocks are no debug item).
+        var keys = Furniture.Select(item => item.FullKey).ToHashSet();
+        var furniture = Entities(map).Where(entity => keys.Contains(map.Strings[map.EntityTypes[entity.Type].Key])).ToList();
+
+        // Assert: Exactly one piece, covering the free corner.
+        Assert.True(furniture.Count == 1 && Footprint(map, furniture[0]).Contains(corner!.Value),
+          $"Seed {seed}: {furniture.Count} pieces, first at {(furniture.Count > 0 ? Footprint(map, furniture[0]).ToString() : "-")}, corner {corner}.");
+      }
+    }
+  }
+
+  #endregion
+
   #region Collision
 
   public sealed class CollisionTests

@@ -13,8 +13,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 
 /// <summary>
 /// Entities of the placeholder room: the debug entity types, the door clearance (a <see cref="EnEntityKind.Reserve"/>
-/// entity), the player spawn, one or two lights and props. Every placement goes through the editor's collision rules,
-/// so entities never overlap, cross walls or cover openings.
+/// entity), the player spawn, one guaranteed piece of floor furniture, one or two lights and props.
+/// Every placement goes through the editor's collision rules, so entities never overlap, cross walls or cover openings.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -29,11 +29,12 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// </para>
 /// <para>
 /// Props are budgeted by floor area (cells their footprint covers): a random target between
-/// <see cref="MinPropArea"/> and <see cref="MaxPropArea"/>. Wall items take no floor and are capped separately by
-/// <see cref="WallItemCap"/>.
+/// <see cref="MinPropArea"/> and <see cref="MaxPropArea"/>; the guaranteed furniture counts towards it. Wall items take
+/// no floor and are capped separately by <see cref="WallItemCap"/>.
 /// </para>
 /// <para>
-/// Random draws, in order: the first lamp key; per placement try, the candidate (floor: quarter turn, then cell; wall:
+/// Random draws, in order: the furniture key (<see cref="FloorFurnitureWeights"/>) and the tries of it and of its
+/// fallbacks; the first lamp key; per placement try, the candidate (floor: quarter turn, then cell; wall:
 /// column; ceiling: cell); the second-light roll and key; the prop area target; per prop pick, the weighted key, then
 /// its tries. Deterministic for the same room and random sequence.
 /// </para>
@@ -165,6 +166,15 @@ internal static class PlaceholderFurnishing
   public static readonly IReadOnlyList<(ItemDef Item, int Weight)> PropWeights =
     [(Chair, 3), (Table, 2), (Carpet, 2), (Painting, 2), (Wardrobe, 1), (WallClock, 1)];
 
+  /// <summary>
+  /// Floor furniture (floor or wall-floor props claiming Body volume) and their weights, taken from
+  /// <see cref="PropWeights"/> in its order: the pick of the guaranteed furniture, and its fallback order. Declared
+  /// after <see cref="PropWeights"/>, as static fields initialize in declaration order.
+  /// </summary>
+  public static readonly IReadOnlyList<(ItemDef Item, int Weight)> FloorFurnitureWeights =
+    PropWeights.Where(entry => entry.Item.Placement is EnItemPlacement.Floor or EnItemPlacement.WallFloor
+      && entry.Item.Occupancy == EnOccupancy.Body).ToList();
+
   #endregion
 
   #region Budget rules
@@ -291,6 +301,9 @@ internal static class PlaceholderFurnishing
     /// <summary>Entity type index of each item (lookup only).</summary>
     private readonly Dictionary<ItemDef, ushort> _types = new();
 
+    /// <summary>Floor area (cells) of the guaranteed furniture; the props budget starts from it.</summary>
+    private int _furnitureArea;
+
     /// <summary>Creates the run.</summary>
     public Furnisher(MapBuildContext context, int spaceId, LilBox room)
     {
@@ -306,11 +319,12 @@ internal static class PlaceholderFurnishing
     /// <summary>Random generator.</summary>
     private SeededRandom Random => _context.Random;
 
-    /// <summary>Run every pass in order.</summary>
+    /// <summary>Run every pass in order: types, spawn, guaranteed furniture, lights, props.</summary>
     public void Run()
     {
       foreach (var item in Items) _types.Add(item, AddType(_context.Editor, item));
       AddSpawn();
+      AddGuaranteedFurniture();
       AddLights();
       AddProps();
     }
@@ -320,6 +334,42 @@ internal static class PlaceholderFurnishing
     {
       var cell = new LilPoint(Room.Min.X + (Room.Size.X - 1) / 2, Room.Min.Y + (Room.Size.Y - 1) / 2, Room.Min.Z);
       _context.Editor.AddEntity(Spec(Spawn, CellCentre(cell), cell, EnMount.Floor, Quaternion.Identity));
+    }
+
+    /// <summary>
+    /// One piece of floor furniture, before anything else crowds the floor: a key picked by
+    /// <see cref="FloorFurnitureWeights"/>, then the other keys in list order, each with the usual random tries; if all
+    /// fail, a chair at rotation 0 on the first free floor cell in (Y, X) order.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No floor cell is free (cannot happen in a built room).</exception>
+    private void AddGuaranteedFurniture()
+    {
+      var first = PickWeighted(Random, FloorFurnitureWeights);
+      var placed = TryPlace(first) ? first
+        : FloorFurnitureWeights.Select(entry => entry.Item).Where(item => item != first).FirstOrDefault(TryPlace);
+      placed ??= ScanForChair() ? Chair : null;
+      _furnitureArea = placed is null
+        ? throw new InvalidOperationException("No floor furniture fits in the placeholder room.")
+        : FloorArea(placed);
+    }
+
+    /// <summary>A chair at rotation 0 on the first floor cell (in (Y, X) order) where it has no conflicts.</summary>
+    /// <returns>Whether it was placed.</returns>
+    private bool ScanForChair()
+    {
+      var editor = _context.Editor;
+      for (var y = Room.Min.Y; y < Room.Max.Y; y++)
+      {
+        for (var x = Room.Min.X; x < Room.Max.X; x++)
+        {
+          var cell = new LilPoint(x, y, Room.Min.Z);
+          var spec = Spec(Chair, CellCentre(cell), cell, EnMount.Floor, Quaternion.Identity);
+          if (editor.FindEntityConflicts(spec).Count > 0) continue;
+          editor.AddEntity(spec);
+          return true;
+        }
+      }
+      return false;
     }
 
     /// <summary>One light (falling back through the other keys), sometimes a second one with another key.</summary>
@@ -334,14 +384,16 @@ internal static class PlaceholderFurnishing
       TryPlace(others[Random.NextInt(others.Count)]);
     }
 
-    /// <summary>Props until the floor area target is reached, the pick limit runs out, or both.</summary>
+    /// <summary>
+    /// Props until the floor area target is reached (counting the guaranteed furniture), the pick limit runs out, or both.
+    /// </summary>
     private void AddProps()
     {
       var floorCells = Room.Size.X * Room.Size.Y;
       var maxArea = MaxPropArea(floorCells);
       var target = Random.NextIntInclusive(MinPropArea(floorCells), maxArea);
       var wallCap = WallItemCap(Room);
-      var (area, wallItems) = (0, 0);
+      var (area, wallItems) = (_furnitureArea, 0);
       for (var pick = 0; pick < PicksPerAreaCell * maxArea && area < target; pick++)
       {
         var item = PickWeighted(Random, PropWeights);
