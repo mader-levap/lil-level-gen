@@ -33,14 +33,16 @@ public sealed partial class LevelMapEditor
   /// <see langword="null"/>, a tag is <see langword="null"/>, empty or repeated, or a graph node id is
   /// empty or repeated.
   /// </exception>
-  /// <exception cref="InvalidOperationException">The parent is <see cref="EnAreaState.Finalized"/> (reset it first).</exception>
+  /// <exception cref="InvalidOperationException">
+  /// The parent is <see cref="EnAreaState.Finalized"/> or <see cref="EnAreaState.Building"/> (reset it first).
+  /// </exception>
   public int AddArea(LilAreaSpec spec)
   {
     if (spec is null) throw new ArgumentNullException(nameof(spec));
     GetLiveSpace(spec.SpaceId, nameof(spec));
     var parent = spec.ParentId == 0 ? null : GetLiveArea(spec.ParentId, nameof(spec));
-    if (parent is { State: EnAreaState.Finalized })
-      throw new InvalidOperationException($"Area {parent.Id} is finalized; reset it before adding children.");
+    if (parent is { State: EnAreaState.Finalized or EnAreaState.Building })
+      throw new InvalidOperationException($"Area {parent.Id} is {parent.State}; reset it before adding children.");
     CheckDefined(spec.Role, "Area role", nameof(spec));
     CheckTags(spec.Tags, nameof(spec));
     var nodeIds = SortedNodeIds(spec.GraphNodeIds, nameof(spec));
@@ -82,24 +84,54 @@ public sealed partial class LevelMapEditor
     return id;
   }
 
-  /// <summary>Mark a planned leaf as done: <see cref="EnAreaState.Planned"/> → <see cref="EnAreaState.Finalized"/>.</summary>
+  /// <summary>
+  /// Record one more finished stage of a leaf its builder works on over several steps:
+  /// <see cref="EnAreaState.Planned"/> → <see cref="EnAreaState.Building"/> at stage 1, or a building area's
+  /// <see cref="LilMapArea.Stage"/> + 1. The generator calls the builder on a building area again.
+  /// </summary>
+  /// <param name="id">Id of a live area.</param>
+  /// <returns>The new stage.</returns>
+  /// <exception cref="ArgumentException"><paramref name="id"/> names no live area.</exception>
+  /// <exception cref="InvalidOperationException">
+  /// The area is not <see cref="EnAreaState.Planned"/> or <see cref="EnAreaState.Building"/>, or it has live children.
+  /// </exception>
+  public int AdvanceArea(int id)
+  {
+    var area = GetLiveArea(id, nameof(id));
+    if (area.State is not (EnAreaState.Planned or EnAreaState.Building))
+      throw new InvalidOperationException($"Area {id} is {area.State}; only a planned or building area can advance.");
+    if (HasLiveChildren(area))
+      throw new InvalidOperationException($"Area {id} has live children; only a leaf can advance.");
+    area.State = EnAreaState.Building;
+    area.Stage++;
+    Stale();
+    return area.Stage;
+  }
+
+  /// <summary>
+  /// Mark a leaf as done: <see cref="EnAreaState.Planned"/> or <see cref="EnAreaState.Building"/> →
+  /// <see cref="EnAreaState.Finalized"/>, stage 0.
+  /// </summary>
   /// <param name="id">Id of a live area.</param>
   /// <exception cref="ArgumentException"><paramref name="id"/> names no live area.</exception>
-  /// <exception cref="InvalidOperationException">The area is not <see cref="EnAreaState.Planned"/>, or it has live children.</exception>
+  /// <exception cref="InvalidOperationException">
+  /// The area is not <see cref="EnAreaState.Planned"/> or <see cref="EnAreaState.Building"/>, or it has live children.
+  /// </exception>
   public void FinalizeArea(int id)
   {
     var area = GetLiveArea(id, nameof(id));
-    if (area.State != EnAreaState.Planned)
-      throw new InvalidOperationException($"Area {id} is {area.State}; only a planned area can be finalized.");
+    if (area.State is not (EnAreaState.Planned or EnAreaState.Building))
+      throw new InvalidOperationException($"Area {id} is {area.State}; only a planned or building area can be finalized.");
     if (HasLiveChildren(area))
       throw new InvalidOperationException($"Area {id} has live children; only a leaf can be finalized.");
     area.State = EnAreaState.Finalized;
+    area.Stage = 0;
     Stale();
   }
 
   /// <summary>
-  /// Return an area without live children to <see cref="EnAreaState.Planned"/>, for re-expansion (its old
-  /// children removed first) or for subdividing a finalized leaf.
+  /// Return an area without live children to <see cref="EnAreaState.Planned"/> at stage 0, for re-expansion (its
+  /// old children removed first), for subdividing a finalized leaf or for rebuilding a building one.
   /// </summary>
   /// <param name="id">Id of a live area.</param>
   /// <exception cref="ArgumentException"><paramref name="id"/> names no live area.</exception>
@@ -110,6 +142,7 @@ public sealed partial class LevelMapEditor
     if (HasLiveChildren(area))
       throw new InvalidOperationException($"Area {id} has live children; remove them before resetting it.");
     area.State = EnAreaState.Planned;
+    area.Stage = 0;
     Stale();
   }
 

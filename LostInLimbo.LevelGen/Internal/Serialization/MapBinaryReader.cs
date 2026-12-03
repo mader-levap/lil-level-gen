@@ -152,6 +152,7 @@ internal static class MapBinaryReader
       GraphNodeIds = ReadGuidList(reader, "area graph node"),
       ChildIds = ReadIntList(reader, "area child"),
       State = ReadEnum<EnAreaState>(reader, "area state"),
+      Stage = reader.ReadInt32(),
     };
   }
 

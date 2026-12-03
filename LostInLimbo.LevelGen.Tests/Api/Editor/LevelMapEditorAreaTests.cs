@@ -313,6 +313,140 @@ public sealed class LevelMapEditorAreaTests
     }
   }
 
+  /// <summary>Multi-step areas: AdvanceArea and the Building state.</summary>
+  public sealed class AdvanceTests
+  {
+    [Fact]
+    public void AdvanceArea_PlannedThenBuilding_CountsStages()
+    {
+      // Arrange: A planned root.
+      var editor = NewEditor();
+      var root = editor.AddArea(Spec());
+      var area = editor.Map.Areas[root - 1];
+
+      // Act: Advance it twice.
+      var first = editor.AdvanceArea(root);
+      var stateAfterFirst = (area.State, area.Stage);
+      var second = editor.AdvanceArea(root);
+
+      // Assert: Building at stage 1, then 2; the returned stages match.
+      Assert.True(stateAfterFirst == (EnAreaState.Building, 1) && first == 1, $"After the first: {stateAfterFirst}, returned {first}.");
+      Assert.True((area.State, area.Stage) == (EnAreaState.Building, 2) && second == 2, $"After the second: {area.State} {area.Stage}, returned {second}.");
+    }
+
+    [Fact]
+    public void AdvanceArea_ExpandedOrFinalized_Throws()
+    {
+      // Arrange: An expanded root and a finalized child.
+      var editor = NewEditor();
+      var root = editor.AddArea(Spec());
+      var child = editor.AddArea(Spec(root));
+      editor.FinalizeArea(child);
+
+      // Act/Assert: Neither can advance; nothing changes.
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.AdvanceArea(root));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.AdvanceArea(child));
+    }
+
+    [Fact]
+    public void AdvanceArea_PlannedAreaWithLiveChildren_Throws()
+    {
+      // Arrange: A hand-edited planned parent with a live child.
+      var editor = NewEditor();
+      var root = editor.AddArea(Spec());
+      editor.AddArea(Spec(root));
+      editor.Map.Areas[root - 1].State = EnAreaState.Planned;
+
+      // Act/Assert: Only a leaf can advance.
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.AdvanceArea(root));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(9)]
+    public void AdvanceArea_UnknownArea_ThrowsArgumentException(int id)
+    {
+      // Arrange: Editor with one root.
+      var editor = NewEditor();
+      editor.AddArea(Spec());
+
+      // Act/Assert: The id is refused.
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.AdvanceArea(id));
+    }
+
+    [Fact]
+    public void AdvanceArea_RemovedArea_ThrowsArgumentException()
+    {
+      // Arrange: A removed root.
+      var editor = NewEditor();
+      var root = editor.AddArea(Spec());
+      editor.RemoveArea(root);
+
+      // Act/Assert: The id is refused.
+      EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.AdvanceArea(root));
+    }
+
+    [Fact]
+    public void FinalizeArea_Building_BecomesFinalizedAtStageZero()
+    {
+      // Arrange: A root building at stage 2.
+      var editor = NewEditor();
+      var root = editor.AddArea(Spec());
+      editor.AdvanceArea(root);
+      editor.AdvanceArea(root);
+
+      // Act: Finalize it.
+      editor.FinalizeArea(root);
+
+      // Assert: Finalized, stage 0.
+      var area = editor.Map.Areas[root - 1];
+      Assert.True((area.State, area.Stage) == (EnAreaState.Finalized, 0), $"{area.State} at stage {area.Stage}.");
+    }
+
+    [Fact]
+    public void ResetArea_Building_BecomesPlannedAtStageZero()
+    {
+      // Arrange: A root building at stage 1.
+      var editor = NewEditor();
+      var root = editor.AddArea(Spec());
+      editor.AdvanceArea(root);
+
+      // Act: Reset it.
+      editor.ResetArea(root);
+
+      // Assert: Planned, stage 0.
+      var area = editor.Map.Areas[root - 1];
+      Assert.True((area.State, area.Stage) == (EnAreaState.Planned, 0), $"{area.State} at stage {area.Stage}.");
+    }
+
+    [Fact]
+    public void AddArea_UnderBuildingParent_Throws()
+    {
+      // Arrange: A building root.
+      var editor = NewEditor();
+      var root = editor.AddArea(Spec());
+      editor.AdvanceArea(root);
+
+      // Act/Assert: Reset it first.
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.AddArea(Spec(root)));
+    }
+
+    [Fact]
+    public void AdvanceArea_ClearsRealized()
+    {
+      // Arrange: A planned root on a realized map.
+      var editor = NewEditor();
+      var root = editor.AddArea(Spec());
+      editor.MarkRealized();
+
+      // Act: Advance it.
+      editor.AdvanceArea(root);
+
+      // Assert: The pieces are stale.
+      Assert.False(editor.Map.Realized, "AdvanceArea should clear Realized.");
+    }
+  }
+
   /// <summary>Rejected input.</summary>
   public sealed class InputTests
   {

@@ -864,6 +864,48 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
+    public void BuildingAreaWithChildren_IsReported()
+    {
+      // Arrange: The storey marked building at stage 1 while it has children.
+      var map = Storey.Create();
+      map.Areas[0].State = EnAreaState.Building;
+      map.Areas[0].Stage = 1;
+
+      // Act/Assert: Reported.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaStateInvalid, LilIssueSubject.Area(1));
+    }
+
+    [Theory]
+    [InlineData(EnAreaState.Building, 0)]
+    [InlineData(EnAreaState.Building, -1)]
+    [InlineData(EnAreaState.Planned, 1)]
+    [InlineData(EnAreaState.Finalized, 2)]
+    public void StageNotMatchingState_IsReported(EnAreaState state, int stage)
+    {
+      // Arrange: The hall (a leaf) at a state and a stage that disagree.
+      var map = Storey.Create();
+      map.Areas[1].State = state;
+      map.Areas[1].Stage = stage;
+
+      // Act/Assert: Reported.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaStateInvalid, LilIssueSubject.Area(2));
+    }
+
+    [Fact]
+    public void BuildingLeafWithSeveralNodes_IsAccepted()
+    {
+      // Arrange: The hall building at stage 3, with a two-node contract; the storey lists the union.
+      var map = Storey.Create();
+      map.Areas[1].State = EnAreaState.Building;
+      map.Areas[1].Stage = 3;
+      map.Areas[1].GraphNodeIds = [G1, G3];
+      map.Areas[0].GraphNodeIds = [G1, G2, G3];
+
+      // Act/Assert: No issue.
+      IssueAssert.Clean(Validate(map));
+    }
+
+    [Fact]
     public void ExpandedAreaWithoutChildren_IsReported()
     {
       // Arrange: The room marked expanded, without children.

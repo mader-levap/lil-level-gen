@@ -24,7 +24,7 @@ internal static partial class TestMaps
   /// Space 1 (a flat): root Flat (1, theme "home", subtheme "flat", builder "simple", tag "storey", expanded)
   /// with children Kitchen (2, zone "kitchen", priority 2, finalized) owning (−18..−1, −2..1, 0..1), Hall (3,
   /// planned) owning (0..3, −2..1, 0..1), Duct (4, reserved) owning the rock below both, (−18..3, −2..1, −3..−1),
-  /// a removed child (5), and Annex (6) in space 3 owning (100..101, 100..101, 10).
+  /// a removed child (5), and Annex (6, building at stage 2) in space 3 owning (100..101, 100..101, 10).
   /// </para>
   /// <para>
   /// Geometry: solid rock (material 1) under the flat, capped by a plastered slab on plane Z = 0; a wall on
@@ -100,6 +100,8 @@ internal static partial class TestMaps
       editor.FillOwners(MainSpace, Box(0, -2, 0, 3, 1, 1), Hall);
       editor.FillOwners(MainSpace, Box(-18, -2, -3, 3, 1, -1), Duct);
       editor.FillOwners(AnnexSpace, Box(100, 100, 10, 101, 101, 10), Annex);
+      editor.AdvanceArea(Annex);
+      editor.AdvanceArea(Annex);
     }
 
     /// <summary>Rock, slab and walls of space 1.</summary>

@@ -1,5 +1,7 @@
 using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -9,12 +11,14 @@ using LostInLimbo.LevelGen.Internal.Generator;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Placeholder;
 
 /// <summary>
-/// Tests the placeholder map builder through the map generator: root step, <c>outside</c> expansion and completion.
+/// Tests the placeholder map builder through the map generator: root step, <c>outside</c> expansion, the two steps of
+/// <c>inside</c> and completion.
 /// </summary>
 public sealed class MapBuilderPlaceholderTests
 {
@@ -263,7 +267,7 @@ public sealed class MapBuilderPlaceholderTests
   public sealed class CompletionTests
   {
     [Fact]
-    public void ExecuteStep_FourTimes_FinalizesInsideRealizesAndCompletes()
+    public void ExecuteStep_FiveTimes_FinalizesInsideRealizesAndCompletes()
     {
       // Arrange: Fresh world and generator.
       var world = new LilWorld();
@@ -271,8 +275,9 @@ public sealed class MapBuilderPlaceholderTests
       var progress = new List<float> { generator.EstimateProgress() };
       var complete = new List<bool>();
 
-      // Act: Root step, outside expansion, inside expansion, realization; note progress and completion after each.
-      for (var step = 0; step < 4; step++)
+      // Act: Root step, outside expansion, room geometry, room entities, realization; note progress and completion
+      // after each.
+      for (var step = 0; step < 5; step++)
       {
         var result = generator.ExecuteStep();
         Assert.True(result.Outcome == EnGenerationOutcome.Success, $"Step {step + 1}: {result.Outcome}.");
@@ -280,12 +285,12 @@ public sealed class MapBuilderPlaceholderTests
         complete.Add(generator.IsComplete());
       }
 
-      // Assert: Complete only after the fourth step, with inside finalized and the map realized; progress never drops
+      // Assert: Complete only after the fifth step, with inside finalized and the map realized; progress never drops
       // and ends at 1.
-      Assert.True(complete.SequenceEqual([false, false, false, true]), $"Completion: {string.Join(", ", complete)}.");
+      Assert.True(complete.SequenceEqual([false, false, false, false, true]), $"Completion: {string.Join(", ", complete)}.");
       Assert.True(world.Map.Areas[1].State == EnAreaState.Finalized, $"Inside state: {world.Map.Areas[1].State}.");
       Assert.True(world.Map.Realized && world.Map.Pieces.Count > 0, $"Realized: {world.Map.Realized}, {world.Map.Pieces.Count} pieces.");
-      Assert.True(world.Stats.Steps == 4, $"Steps: {world.Stats.Steps}.");
+      Assert.True(world.Stats.Steps == 5, $"Steps: {world.Stats.Steps}.");
       Assert.True(progress[^1] == 1f, $"Final progress: {progress[^1]}.");
       Assert.True(progress.Zip(progress.Skip(1), (before, after) => after >= before).All(rises => rises),
         $"Progress decreased: {string.Join(", ", progress)}.");
@@ -302,11 +307,106 @@ public sealed class MapBuilderPlaceholderTests
       foreach (var world in new[] { first, second })
       {
         var generator = NewGenerator(world);
-        while (!generator.IsComplete()) generator.ExecuteStep();
+        MapRunHelpers.RunToCompletion(generator);
       }
 
       // Assert: Identical maps.
       DeepAssert.Equal(first.Map, second.Map);
+    }
+  }
+
+  #endregion
+
+  #region Room steps
+
+  /// <summary>The two steps of <c>inside</c>: geometry, then entities.</summary>
+  public sealed class RoomStepTests
+  {
+    /// <summary>Seeds of the step tests.</summary>
+    private static readonly long[] Seeds = Enumerable.Range(0, 20).Select(seed => (long)seed).ToArray();
+
+    [Fact]
+    public void ThirdStep_BuildsGeometryOnly_InsideBuildingAtStageOne()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange/Act: Three steps.
+        var map = WorldAfter(3, seed).Map;
+
+        // Assert: inside is building at the geometry stage, with faces and openings but no entities.
+        var inside = map.Areas[1];
+        Assert.True(inside.State == EnAreaState.Building && inside.Stage == MapBuilderPlaceholder.GeometryBuiltStage,
+          $"Seed {seed}: inside {inside.State} at stage {inside.Stage}.");
+        Assert.True(map.Openings.Count >= 2, $"Seed {seed}: {map.Openings.Count} openings.");
+        Assert.True(map.Entities.Count == 0, $"Seed {seed}: {map.Entities.Count} entities.");
+        Assert.False(map.Realized, $"Seed {seed}: realized too early.");
+      }
+    }
+
+    [Fact]
+    public void FourthStep_PlacesEntities_FinalizesInsideAtStageZero()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange/Act: Four steps.
+        var map = WorldAfter(4, seed).Map;
+
+        // Assert: inside is finalized at stage 0, with the spawn and the door clearance placed; not yet realized.
+        var inside = map.Areas[1];
+        Assert.True(inside.State == EnAreaState.Finalized && inside.Stage == 0, $"Seed {seed}: inside {inside.State} at stage {inside.Stage}.");
+        Assert.True(map.Entities.Count(entity => entity.Kind == EnEntityKind.Spawn) == 1, $"Seed {seed}: spawn count.");
+        Assert.True(map.Entities.Count(entity => entity.Kind == EnEntityKind.Reserve) == 1, $"Seed {seed}: reservation count.");
+        Assert.False(map.Realized, $"Seed {seed}: realized too early.");
+      }
+    }
+
+    [Fact]
+    public void MapValidator_AfterGeometryStep_ReportsNoIssues()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange/Act: A partially built room, validated.
+        var result = new MapValidator(WorldAfter(3, seed).Map, CnfValidMapOpt.Default with { Enabled = true }).Validate();
+
+        // Assert: Neither errors nor warnings.
+        Assert.True(result.Success && result.Issues.Count == 0,
+          $"Seed {seed}: {string.Join("; ", result.Issues.Select(issue => $"{issue.Severity} {issue.Code}: {issue.Message}"))}");
+      }
+    }
+
+    [Fact]
+    public void PausedAfterGeometry_CopiedOrSerialized_ContinuesIdentically()
+    {
+      // Arrange: An uninterrupted run, and worlds paused after the geometry step, then copied or round-tripped.
+      var whole = WorldAfter(5);
+      var paused = WorldAfter(3);
+      var copied = WorldCopy.Copy(paused)!;
+      using var stream = new MemoryStream();
+      LevelGenWorldSerializer.Write(paused, stream);
+      stream.Position = 0;
+      var loaded = LevelGenWorldSerializer.Read(stream);
+
+      // Act: Continue both with fresh generators.
+      foreach (var world in new[] { copied, loaded })
+      {
+        var generator = NewGenerator(world);
+        for (var step = 0; step < 2; step++) generator.ExecuteStep();
+      }
+
+      // Assert: The same map as the uninterrupted run.
+      DeepAssert.Equal(whole.Map, copied.Map);
+      DeepAssert.Equal(whole.Map, loaded.Map);
+    }
+
+    [Fact]
+    public void ExecuteStep_InsideAtUnknownStage_Throws()
+    {
+      // Arrange: A world after the geometry step, with inside pushed to stage 2.
+      var world = WorldAfter(3);
+      new LevelMapEditor(world.Map, WorldSeed).AdvanceArea(2);
+
+      // Act/Assert: The builder refuses to continue it.
+      Assert.Throws<InvalidOperationException>(() => NewGenerator(world).ExecuteStep());
     }
   }
 

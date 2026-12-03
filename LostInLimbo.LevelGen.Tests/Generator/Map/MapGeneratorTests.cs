@@ -25,13 +25,17 @@ public sealed class MapGeneratorTests
   private const long WorldSeed = 77;
 
   /// <summary>
-  /// Test-only builder: records each expansion and finalizes the area (or leaves it planned); keeps the default
-  /// completion and progress.
+  /// Test-only builder: records each expansion, advances the area until it has finished <paramref name="stages"/>
+  /// stages, then finalizes it (or, without <paramref name="finalize"/>, touches nothing); keeps the default completion
+  /// and progress.
   /// </summary>
-  private sealed class ProbeBuilder(bool finalize = true) : AMapBuilder
+  private sealed class ProbeBuilder(bool finalize = true, int stages = 0) : AMapBuilder
   {
     /// <summary>Expanded area ids with the first random value of their context, in call order.</summary>
     public List<(int AreaId, ulong FirstRandom)> Expanded { get; } = [];
+
+    /// <summary>Area id and stage at each call, in call order.</summary>
+    public List<(int AreaId, int Stage)> Calls { get; } = [];
 
     /// <summary>Number of root builds.</summary>
     public int RootBuilds { get; private set; }
@@ -46,7 +50,10 @@ public sealed class MapGeneratorTests
     public override void ExpandArea(MapBuildContext context, LilMapArea area)
     {
       Expanded.Add((area.Id, context.Random.NextULong()));
-      if (finalize) context.Editor.FinalizeArea(area.Id);
+      Calls.Add((area.Id, area.Stage));
+      if (!finalize) return;
+      if (area.Stage < stages) context.Editor.AdvanceArea(area.Id);
+      else context.Editor.FinalizeArea(area.Id);
     }
   }
 
@@ -265,7 +272,7 @@ public sealed class MapGeneratorTests
       foreach (var world in new[] { first, second })
       {
         var generator = ProbeGenerator(world, new ProbeBuilder());
-        while (!generator.IsComplete()) generator.ExecuteStep();
+        MapRunHelpers.RunToCompletion(generator);
       }
 
       // Assert: Identical maps and step counts (two expansions, then realization).
@@ -291,6 +298,145 @@ public sealed class MapGeneratorTests
       // Assert: It realized the map, which is now complete.
       Assert.True(result.Outcome == EnGenerationOutcome.Success, $"Outcome: {result.Outcome}.");
       Assert.True(world.Map.Realized && generator.IsComplete(), "The step after the last expansion should realize the map.");
+    }
+  }
+
+  #endregion
+
+  #region Multi-step areas
+
+  public sealed class MultiStepTests
+  {
+    /// <summary>A world with space 1 and two planned roots naming the probe.</summary>
+    private static LilWorld TwoRoots()
+    {
+      var world = new LilWorld();
+      var editor = new LevelMapEditor(world.Map, WorldSeed);
+      editor.AddSpace();
+      editor.AddArea(Area());
+      editor.AddArea(Area());
+      return world;
+    }
+
+    [Fact]
+    public void ExecuteStep_BuildingArea_KeepsItsTurnUntilFinished()
+    {
+      // Arrange: Two roots and a probe that takes three steps per area (two stages, then finalization).
+      var world = TwoRoots();
+      var builder = new ProbeBuilder(stages: 2);
+      var generator = ProbeGenerator(world, builder);
+
+      // Act: Six steps.
+      for (var step = 0; step < 6; step++)
+        Assert.True(generator.ExecuteStep().Outcome == EnGenerationOutcome.Success, $"Step {step + 1} failed.");
+
+      // Assert: Area 1 at stages 0, 1, 2, then area 2 likewise; both finalized at stage 0.
+      Assert.True(builder.Calls.SequenceEqual([(1, 0), (1, 1), (1, 2), (2, 0), (2, 1), (2, 2)]),
+        $"Calls: {string.Join(", ", builder.Calls)}.");
+      Assert.True(world.Map.Areas.All(area => area.State == EnAreaState.Finalized && area.Stage == 0), "Both areas should be finalized at stage 0.");
+    }
+
+    [Fact]
+    public void ExecuteStep_LaterStage_IsSeededFromAreaSeedAndStage()
+    {
+      // Arrange: One root and a two-stage probe.
+      var world = TwoRoots();
+      var builder = new ProbeBuilder(stages: 2);
+      var generator = ProbeGenerator(world, builder);
+
+      // Act: The three steps of area 1.
+      for (var step = 0; step < 3; step++) generator.ExecuteStep();
+
+      // Assert: Stage 0 uses the area's seed; stages 1 and 2 use seeds derived from it and the stage, all different.
+      var seed = world.Map.Areas[0].Seed;
+      var expected = new[]
+      {
+        new SeededRandom(seed).NextULong(),
+        new SeededRandom(SeedDerivation.Derive(seed, SeedChannels.AreaStage, 1)).NextULong(),
+        new SeededRandom(SeedDerivation.Derive(seed, SeedChannels.AreaStage, 2)).NextULong(),
+      };
+      var actual = builder.Expanded.Select(entry => entry.FirstRandom).ToArray();
+      Assert.True(actual.SequenceEqual(expected), $"First random values: {string.Join(", ", actual)}.");
+      Assert.True(actual.Distinct().Count() == 3, "Every stage should get its own random sequence.");
+    }
+
+    [Fact]
+    public void ExecuteStep_WhenBuilderLeavesBuildingAreaAtSameStage_FailsBuild()
+    {
+      // Arrange: A root building at stage 1 whose builder does nothing to it.
+      var world = new LilWorld();
+      var editor = new LevelMapEditor(world.Map, WorldSeed);
+      editor.AddSpace();
+      editor.AddArea(Area());
+      editor.AdvanceArea(1);
+
+      // Act: Run one step.
+      var result = ProbeGenerator(world, new ProbeBuilder(finalize: false)).ExecuteStep();
+
+      // Assert: Build failure naming the area; the step is not counted.
+      Assert.True(result.Outcome == EnGenerationOutcome.BuildFailed, $"Outcome: {result.Outcome}.");
+      Assert.Contains(result.Result.Issues, issue => issue.Code == EnIssueCode.BuildFailure
+        && issue.Subjects.Contains(LilIssueSubject.Area(1)) && issue.Message.Contains("no progress"));
+      Assert.True(world.Stats.Steps == 0, $"Steps: {world.Stats.Steps}.");
+    }
+
+    [Fact]
+    public void ExecuteStep_AreaReachingMaxAreaSteps_FailsBuild()
+    {
+      // Arrange: A root building one stage below the cap, and a probe that never finishes it.
+      var world = new LilWorld();
+      var editor = new LevelMapEditor(world.Map, WorldSeed);
+      editor.AddSpace();
+      editor.AddArea(Area());
+      editor.AdvanceArea(1);
+      world.Map.Areas[0].Stage = AMapBuilder.MaxAreaSteps - 1;
+
+      // Act: One more step reaches the cap.
+      var result = ProbeGenerator(world, new ProbeBuilder(stages: int.MaxValue)).ExecuteStep();
+
+      // Assert: Build failure naming the area.
+      Assert.True(result.Outcome == EnGenerationOutcome.BuildFailed, $"Outcome: {result.Outcome}.");
+      Assert.Contains(result.Result.Issues, issue => issue.Code == EnIssueCode.BuildFailure
+        && issue.Subjects.Contains(LilIssueSubject.Area(1)) && issue.Message.Contains($"{AMapBuilder.MaxAreaSteps} steps"));
+    }
+
+    [Fact]
+    public void ExecuteStep_AreaFinishedOnLastAllowedStep_Succeeds()
+    {
+      // Arrange: A root building one stage below the cap, and a probe that finishes it at that stage.
+      var world = new LilWorld();
+      var editor = new LevelMapEditor(world.Map, WorldSeed);
+      editor.AddSpace();
+      editor.AddArea(Area());
+      editor.AdvanceArea(1);
+      world.Map.Areas[0].Stage = AMapBuilder.MaxAreaSteps - 1;
+
+      // Act: The area's last allowed step finalizes it.
+      var result = ProbeGenerator(world, new ProbeBuilder(stages: AMapBuilder.MaxAreaSteps - 1)).ExecuteStep();
+
+      // Assert: Success; the area is finalized.
+      Assert.True(result.Outcome == EnGenerationOutcome.Success, $"Outcome: {result.Outcome}.");
+      Assert.True(world.Map.Areas[0].State == EnAreaState.Finalized, $"State: {world.Map.Areas[0].State}.");
+    }
+
+    [Fact]
+    public void DefaultCompletionAndProgress_CountBuildingAsPending()
+    {
+      // Arrange: A realized map whose root is expanded into one child.
+      var world = new LilWorld();
+      var generator = ProbeGenerator(world, new ProbeBuilder());
+      var editor = new LevelMapEditor(world.Map, WorldSeed);
+      editor.AddSpace();
+      editor.AddArea(Area());
+      editor.AddArea(Area(parentId: 1));
+
+      // Act: The child starts building; the map is marked realized anyway.
+      editor.AdvanceArea(2);
+      editor.MarkRealized();
+
+      // Assert: Not complete, and progress counts the child as pending: 1 / (1 + 1 + 1).
+      Assert.False(generator.IsComplete(), "A map with a building area reported complete.");
+      Assert.True(Math.Abs(generator.EstimateProgress() - 1f / 3f) < 1e-6f, $"Progress: {generator.EstimateProgress()}.");
     }
   }
 

@@ -6,7 +6,7 @@ Design background and decisions: `MAP-NOTES.md` (D1..D10). Entity collision is D
 
 ## Status
 
-- Designed 2026-12-02. Part A (C1–C5) and P0–P5 done 2026-12-03; the rest not started. Do not execute without an explicit command.
+- Designed 2026-12-02. Part A (C1–C5) and P0–P6 done 2026-12-03; the rest not started. Do not execute without an explicit command.
 - Stop after every phase.
 
 ## Goals
@@ -85,20 +85,28 @@ Required tests (hand-made maps):
 - **`AMapBuilder`** (`Internal/Generator/Map/Builders/`), an internal abstract class:
   - `Name`: string, stored in `LilMapArea.Builder`;
   - `BuildRoot(MapBuildContext)`: creates the space and root area of an empty map;
-  - `ExpandArea(MapBuildContext, LilMapArea)`: expands or finalizes one planned area;
+  - `ExpandArea(MapBuildContext, LilMapArea)`: works on one pending area: expands it, finalizes it, or finishes one stage of it (see multi-step areas below);
   - virtual `IsComplete` and `EstimateProgress`, asked only of the root builder; the defaults are the area rules below.
 - **`MapBuilderRegistry`:** name → builder. Holds the placeholder (the default root builder) and the test builder (only when forced), and picks the root builder.
-- **`MapBuildContext`:** the map, the config, the world's stats, a `LevelMapEditor` created on first use, and a `SeededRandom` from the area's `Seed` (the root step uses the world seed). Never an unseeded `Random`.
+- **`MapBuildContext`:** the map, the config, the world's stats, a `LevelMapEditor` created on first use, and a `SeededRandom` from the area's step seed (the root step and realization use the world seed). Never an unseeded `Random`.
+- **Multi-step areas.** Builders stay stateless; an area worked on over several steps keeps its progress in the map, so pause, resume, world copies and saved worlds continue where it left off:
+  - `EnAreaState.Building`: a leaf its builder has started but not finished; no live children; its graph node list is still the contract;
+  - `LilMapArea.Stage` (serialized): progress of a `Building` area, counted from 1, defined by each builder; 0 in every other state;
+  - `LevelMapEditor.AdvanceArea(id)`: `Planned` → `Building` at stage 1, or stage + 1; returns the new stage. `FinalizeArea` also accepts `Building`; `FinalizeArea` and `ResetArea` set the stage to 0; `AddArea` refuses a `Building` parent;
+  - step seed: the area's `Seed` at stage 0, otherwise derived from it and the stage (`SeedChannels.AreaStage`), so every stage has its own random sequence;
+  - after `ExpandArea` the area must be `Expanded`, `Finalized`, or `Building` at a higher stage; otherwise the step fails with `BuildFailed`;
+  - one area may take at most `AMapBuilder.MaxAreaSteps` = 1000 steps: a step that leaves it `Building` at that stage fails with `BuildFailed`, so a builder that keeps advancing an area can't run forever;
+  - the validator checks that `Building` areas have no live children and that the stage is ≥ 1 exactly when `Building`; partially built areas are otherwise valid.
 - **`MapBuilderTest`** (name `test`): only steps and sleeps, writes nothing; complete after `CnfDebug.TestBuilderSteps` steps. Keeps the timing tests (pause, cancel, status) working; `TestConfigs.WithDebug` forces it.
 - **One map step** (`MapGenerator.ExecuteStep`), in this order:
   1. If the map has no space, the root builder (forced or default) builds the root.
-  2. Otherwise, expand the first live `Planned` area, ordered by `Depth`, then `Id`, with the builder named in its `Builder` field.
+  2. Otherwise, hand the first live pending area (`Planned` or `Building`), ordered by `Depth`, then `Id`, to the builder named in its `Builder` field. A `Building` area keeps its turn until it is finished.
   3. Otherwise, if the map is not realized yet, run realization (Part C).
   4. Otherwise, the map is complete.
 
   A step plans first and writes afterwards, so cancellation is checked only at step boundaries (as today).
-- **Completion (default):** a live space and a root area exist, no live area is `Planned`, and realization has run (from P5). The root builder decides it.
-- **Progress (default):** `processed / (processed + planned + 1)`, where the `+ 1` is realization. The generator never publishes a value lower than its last one.
+- **Completion (default):** a live space and a root area exist, no live area is pending (`Planned` or `Building`), and realization has run (from P5). The root builder decides it.
+- **Progress (default):** `processed / (processed + pending + 1)`, where the `+ 1` is realization. The generator never publishes a value lower than its last one.
 - **Placeholder settings renamed:**
   - `CnfDebug.PlaceholderSteps` and `PlaceholderSleep` became `TestBuilderSteps` and `TestBuilderSleep`, used only by `MapBuilderTest`; the sleep moved into that builder;
   - `EnRunKind.Area` still behaves like `Step` (a step expands one area), and its doc comment is updated.
@@ -128,7 +136,11 @@ Namespace `LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder`. It
    - one `FillChildren` call; `outside` becomes `Expanded`.
 
    The margin is at least 1 cell on every side.
-3. **Expand `inside`** (fill it, then `FinalizeArea`):
+3. **Expand `inside`**, in two steps:
+   - **step A (geometry):** tables, shell, door and windows, then `AdvanceArea` (stage `GeometryBuiltStage` = 1);
+   - **step B (entities):** the layout is read back from the map (`PlaceholderRoom.ReadLayout`: the room is the area's bounds, the door is the area space's one doorway on a room wall, bottom row), then the entities below, the door clearance included, then `FinalizeArea`. Step B is seeded with the stage seed, so it doesn't replay step A's random sequence.
+
+   Contents:
    - **Tables:**
 
      | Boundary type | Kind | Flags | Thickness |
@@ -193,7 +205,7 @@ Namespace `LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder`. It
      | `PropWeights` | chair 3, table 2, carpet 2, painting 2, wardrobe 1, wallclock 1 | relative odds of each prop key (lamps and spawn not included) |
 
      Every candidate is checked with `FindEntityConflicts`. D10 already refuses a wardrobe in front of a window and anything against the door face, so solid pieces never block windows or the door. A prop that finds no spot after `PlacementTries` tries is skipped (not an error).
-4. **No planned areas remain;** the next step is realization.
+4. **No pending areas remain;** the next step is realization. The placeholder takes 5 map steps: root, `outside`, room geometry, room entities, realization.
 
 Final effect: a single room hovering in void. The lamp lights whatever the windows don't.
 
@@ -271,7 +283,15 @@ After C1–C5. Stop after each phase.
      - panel rotations map U/V correctly;
      - running it again gives identical pieces;
      - removing an entity drops its piece.
-6. **P6. End to end.**
+6. **P6. Multi-step areas (done 2026-12-03):** `EnAreaState.Building`, `LilMapArea.Stage`, `AdvanceArea`, stage seeds, the no-progress check; `inside` built in two steps (geometry, then entities).
+   - Tests:
+     - `AdvanceArea` transitions and refusals; `FinalizeArea`/`ResetArea` from `Building` reset the stage;
+     - a building area keeps its turn until finished; later stages get their own seeds; a builder that makes no progress, or reaches `MaxAreaSteps` unfinished, fails the step (finishing on the last allowed step succeeds);
+     - completion and progress count `Building` as pending;
+     - after step 3 `inside` is building with geometry but no entities, and the map validates clean; after step 4 it is finalized with entities;
+     - a world paused after step 3, copied or saved and loaded, continues to the same map as an uninterrupted run;
+     - `ReadLayout` gives `Build`'s layout, and refuses zero or two doorways.
+7. **P7. End to end.**
    - Generating with the placeholder forced and validation on gives `Finished` with no errors.
    - The same seed gives an identical world (serializer bytes).
    - The seed sweep still runs.
@@ -364,3 +384,4 @@ Materials:
 - 2026-12-03: P4 split into P4a and P4b. P4a done: reservation entities (`EnEntityKind.Reserve`, MAP-NOTES D11) instead of a builder-local door clearance or a `_` key prefix; the door clearance becomes a reservation in P4b, and realization skips reservations.
 - 2026-12-03: P4b done. Entities live in `PlaceholderFurnishing`; `PlaceholderRoom.Build` returns the room box and door (`RoomLayout`). Props are budgeted by floor area instead of a count (min floor cells / 8, max floor cells / 4; wall items capped separately at wall columns / 4). Pivot, rotation and position rules made concrete (see Positions); the first light falls back through the other lamp keys. Random draws in order: first lamp key, its tries (floor: quarter turn, then cell; wall: column; ceiling: cell), second-light roll and key, prop area target, then per pick the weighted key and its tries. The map validator reports no issues on the furnished room.
 - 2026-12-03: P5 done. Realization state is the serialized `LilMap.Realized`, cleared by every editor write except table additions and pieces (stale pieces are known). The realization step runs when no area is planned and the map is not realized; the placeholder now takes 4 map steps. Entity pieces also move off every boundary a `Body` touches, not only the mounted one. Pieces in order: faces (spaces by id, chunks in key order, face index), openings by id, entities by id. Non-doorway, non-window openings make the placeholder realizer throw.
+- 2026-12-03: P6 inserted (end to end moved to P7) and done. Multi-step areas: builders stay stateless, progress lives in the map as `EnAreaState.Building` plus a serialized `LilMapArea.Stage` (`AdvanceArea`); the generator keeps handing a building area to its builder, seeds stage n from the area seed and n, and fails a step that leaves a building area at the same stage or unfinished after `MaxAreaSteps` = 1000 steps. Tests run generators to completion through `MapRunHelpers.RunToCompletion`, capped at 100 steps, so a builder bug fails a test instead of hanging it. The placeholder builds `inside` in two steps (geometry, then entities) and reads the layout back from the map instead of storing it; it now takes 5 map steps.

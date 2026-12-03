@@ -204,7 +204,7 @@ Space that must stay empty (a door clearance, a path between doors, free space b
 1. **01: data structures.** `LilMap`, spaces, area tree, cells/faces/openings/features, passages, entities, realization entry shape, serialization, geometry validation.
 2. **02: placeholder builder.** Starts with entity types and collision (D10). One hardcoded room; editor draws the geometry layer directly as grey boxes (faces as thin slabs, solid cells as cubes, openings as holes). Includes very simple realization.
 3. **03: map validator.** Reachability on the real grid (crossing portals through the portal index); map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Early on purpose: everything later relies on it. Rules that follow from free node interpretation (D5):
-   - no live area is still `Planned` after the last step;
+   - no live area is still `Planned` or `Building` after the last step;
    - every reachable cell belongs to a node: reachable leaves have exactly one, reserved and void cells none;
    - a node's cells are connected without passing through another node;
    - map crossings between nodes exist only where the graph has an edge;

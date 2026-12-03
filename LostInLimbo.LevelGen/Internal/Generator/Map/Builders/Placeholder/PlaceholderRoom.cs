@@ -128,6 +128,32 @@ internal static class PlaceholderRoom
   }
 
   /// <summary>
+  /// Read back the layout of a room built by <see cref="Build"/>: the room is the area's bounds, the door is the one
+  /// live doorway of the area's space lying on a wall of the room, starting at the bottom row.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <param name="inside">The room area.</param>
+  /// <returns>The same layout <see cref="Build"/> returned.</returns>
+  /// <exception cref="InvalidOperationException">The area owns no cells, or the room has no doorway or several.</exception>
+  public static RoomLayout ReadLayout(LilMap map, LilMapArea inside)
+  {
+    if (inside.Bounds is not { } room) throw new InvalidOperationException($"Area {inside.Id} owns no cells.");
+    var doors = new List<WallColumn>();
+    foreach (var opening in map.Openings)
+    {
+      if (opening.Removed || opening.SpaceId != inside.SpaceId || opening.Kind != EnOpeningKind.Doorway) continue;
+      var rect = opening.Rect;
+      if (rect.MinV != room.Min.Z) continue;
+      foreach (var wall in Walls(room))
+        if (rect.Axis == wall.Axis && rect.Plane == wall.Plane && rect.MinU >= wall.MinU && rect.MinU < wall.MinU + wall.SizeU)
+          doors.Add(new WallColumn(wall, rect.MinU));
+    }
+    if (doors.Count != 1)
+      throw new InvalidOperationException($"Room area {inside.Id} has {doors.Count} doorways on its walls; expected exactly one.");
+    return new RoomLayout(room, doors[0]);
+  }
+
+  /// <summary>
   /// Pick window columns: one roll with <paramref name="chance"/> per candidate, in order; if none succeeds, one
   /// candidate chosen uniformly. Deterministic for the same random sequence.
   /// </summary>

@@ -130,7 +130,7 @@ Conventions: cells are 1 m cubes; Z is up; cell `(x, y, z)` covers `[x, x+1) × 
 - `LilFinish`: a surface finish (paint, tiles) on one side of a face. Hidden sides use 0; on a visible side 0 means the theme's default.
 - `LilMapArea`: a node of the area tree, which replaces fixed building/room layers. Building → storey → flat → room are parent and child areas; "room" is only a tag.
   - Tree: `ParentId`, `ChildIds`, `Depth`. A child may lie in another space.
-  - `State`: `Planned` (a leaf waiting for its builder), `Expanded` (has children) or `Finalized` (a finished leaf). `Role` `Reserved` marks deliberately empty space that nobody else may claim.
+  - `State`: `Planned` (a leaf waiting for its builder), `Building` (a leaf its builder works on over several steps), `Expanded` (has children) or `Finalized` (a finished leaf). `Stage` is the builder-defined progress of a `Building` area (from 1; 0 otherwise): builders are stateless, so the map remembers how far they got. `LevelMapEditor.AdvanceArea` starts or advances a `Building` area; each stage is seeded from the area's seed and the stage. One area may take at most 1000 steps (`AMapBuilder.MaxAreaSteps`); a builder that hits the cap fails the run. `Role` `Reserved` marks deliberately empty space that nobody else may claim.
   - The cells it owns form its real shape; only leaves own cells. `Bounds` is the tight box of the cells it and its same-space descendants own.
   - `Theme`, `Subtheme`, `Zone`: 0 inherits from the parent; `LevelMapQueries.ResolveTheme` gives the effective values. `Tags`, `Builder`, `Priority` and `Seed` don't inherit.
   - `GraphNodeIds`: the graph nodes its subtree realizes. A finalized leaf has at most one; an expanded area lists its children's union.

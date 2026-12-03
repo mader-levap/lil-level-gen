@@ -1,9 +1,11 @@
+using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
-using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
@@ -11,6 +13,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
+using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Placeholder;
 
@@ -28,7 +31,7 @@ public sealed class PlaceholderRoomTests
     var world = new LilWorld();
     var generator = new MapGenerator(CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = seed } }, world,
       new MapBuilderPlaceholder(), name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null);
-    while (!generator.IsComplete()) generator.ExecuteStep();
+    MapRunHelpers.RunToCompletion(generator);
     return world.Map;
   }
 
@@ -285,6 +288,84 @@ public sealed class PlaceholderRoomTests
 
       // Assert: Nothing.
       Assert.Empty(picked);
+    }
+  }
+
+  #endregion
+
+  #region Layout read-back
+
+  public sealed class ReadLayoutTests
+  {
+    /// <summary>A hand-made sizeX × sizeY room at the origin built by <see cref="PlaceholderRoom.Build"/>.</summary>
+    private static (MapBuildContext Context, LilMapArea Inside, PlaceholderRoom.RoomLayout Layout) BuiltRoom(int sizeX, int sizeY, long seed)
+    {
+      var context = new MapBuildContext(new LilMap(), CnfLevelGeneration.Default, new LilStats(), seed);
+      var editor = context.Editor;
+      var spaceId = editor.AddSpace();
+      var areaId = editor.AddArea(new LilAreaSpec { SpaceId = spaceId, Tags = [MapBuilderPlaceholder.InsideTag] });
+      editor.FillOwners(spaceId, new LilBox(new LilPoint(0, 0, 0), new LilPoint(sizeX, sizeY, MapBuilderPlaceholder.InsideHeight)), areaId);
+      var inside = context.Map.Areas[areaId - 1];
+      return (context, inside, PlaceholderRoom.Build(context, inside));
+    }
+
+    [Fact]
+    public void ReadLayout_AfterBuild_EqualsBuildResult()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange: A built room (size varies with the seed).
+        var (context, inside, layout) = BuiltRoom(4 + (int)(seed % 5), 4 + (int)(seed / 5 % 5), seed);
+
+        // Act: Read the layout back from the map.
+        var read = PlaceholderRoom.ReadLayout(context.Map, inside);
+
+        // Assert: The same room and door.
+        Assert.True(read == layout, $"Seed {seed}: read {read}, built {layout}.");
+      }
+    }
+
+    [Fact]
+    public void ReadLayout_WithoutDoorway_Throws()
+    {
+      // Arrange: A built room whose doorway is removed.
+      var (context, inside, _) = BuiltRoom(4, 4, 1);
+      var door = context.Map.Openings.Single(opening => opening.Kind == EnOpeningKind.Doorway);
+      context.Editor.RemoveOpening(door.Id);
+
+      // Act/Assert: No doorway, refused.
+      Assert.Throws<InvalidOperationException>(() => PlaceholderRoom.ReadLayout(context.Map, inside));
+    }
+
+    [Fact]
+    public void ReadLayout_WithTwoDoorways_Throws()
+    {
+      // Arrange: A built room with a second doorway on a free wall column (opposite the door's wall).
+      var (context, inside, layout) = BuiltRoom(4, 4, 1);
+      var walls = PlaceholderRoom.Walls(layout.Room);
+      var other = walls.First(wall => wall != layout.Door.Wall);
+      foreach (var window in context.Map.Openings.Where(opening => !opening.Removed && opening.Kind == EnOpeningKind.Window).ToList())
+        context.Editor.RemoveOpening(window.Id);
+      context.Editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = inside.SpaceId, Rect = new LilFaceRect(other.Axis, other.Plane, other.MinU, layout.Room.Min.Z, 1, 2), Kind = EnOpeningKind.Doorway,
+      });
+
+      // Act/Assert: Two doorways, refused.
+      Assert.Throws<InvalidOperationException>(() => PlaceholderRoom.ReadLayout(context.Map, inside));
+    }
+
+    [Fact]
+    public void ReadLayout_AreaWithoutCells_Throws()
+    {
+      // Arrange: An area owning nothing.
+      var map = new LilMap();
+      var editor = new LevelMapEditor(map, 1);
+      var spaceId = editor.AddSpace();
+      var inside = map.Areas[editor.AddArea(new LilAreaSpec { SpaceId = spaceId }) - 1];
+
+      // Act/Assert: Refused.
+      Assert.Throws<InvalidOperationException>(() => PlaceholderRoom.ReadLayout(map, inside));
     }
   }
 

@@ -93,7 +93,7 @@ public sealed class RealizerPlaceholderTests
     var world = new LilWorld();
     var generator = new MapGenerator(CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = seed } }, world,
       new MapBuilderPlaceholder(), name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null);
-    while (!generator.IsComplete()) generator.ExecuteStep();
+    MapRunHelpers.RunToCompletion(generator);
     return world;
   }
 

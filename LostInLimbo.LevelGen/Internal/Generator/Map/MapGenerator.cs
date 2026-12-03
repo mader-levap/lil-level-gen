@@ -8,6 +8,7 @@ using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realization;
 using LostInLimbo.LevelGen.Internal.Generator.Prepass;
+using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 
@@ -17,10 +18,14 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// <remarks>
 /// <para>
 /// A step builds the root of an empty map with the root builder (forced by
-/// <see cref="Data.Config.Map.CnfMapDebug.ForcedBuilder"/>, otherwise the default), or expands the first live
-/// planned area (by depth, then id) with the builder that area names, or, when no area is planned and the map is not
-/// <see cref="LilMap.Realized"/>, realizes it (<see cref="RealizerPlaceholder"/>); otherwise it does nothing. The root
-/// builder decides completion and progress. Deterministic: every step's randomness is seeded from the world seed (root) or the area's seed.
+/// <see cref="Data.Config.Map.CnfMapDebug.ForcedBuilder"/>, otherwise the default), or hands the first live pending
+/// area (<see cref="EnAreaState.Planned"/> or <see cref="EnAreaState.Building"/>, by depth, then id) to the builder
+/// that area names, or, when no area is pending and the map is not <see cref="LilMap.Realized"/>, realizes it
+/// (<see cref="RealizerPlaceholder"/>); otherwise it does nothing. The root builder decides completion and progress.
+/// </para>
+/// <para>
+/// Deterministic: every step's randomness is seeded from the world seed (root and realization), the area's seed
+/// (a planned area) or, for stage n of a building area, a seed derived from the area's seed and n.
 /// </para>
 /// </remarks>
 internal sealed class MapGenerator
@@ -74,8 +79,9 @@ internal sealed class MapGenerator
   /// propagates (the map may be partially mutated).
   /// </remarks>
   /// <returns>
-  /// <see cref="EnGenerationOutcome.Success"/>, or <see cref="EnGenerationOutcome.BuildFailed"/> when the planned area
-  /// names no registered builder or its builder left it planned (map may be partially mutated).
+  /// <see cref="EnGenerationOutcome.Success"/>, or <see cref="EnGenerationOutcome.BuildFailed"/> when the pending area
+  /// names no registered builder, or its builder left it planned, building at the same stage, or building at stage
+  /// <see cref="AMapBuilder.MaxAreaSteps"/> (map may be partially mutated).
   /// </returns>
   public PhaseRunResult ExecuteStep()
   {
@@ -84,15 +90,20 @@ internal sealed class MapGenerator
     {
       _rootBuilder.BuildRoot(NewContext(_config.General.Seed));
     }
-    else if (FirstPlanned(map) is { } area)
+    else if (FirstPending(map) is { } area)
     {
       var name = map.Strings[area.Builder];
       if (_findBuilder(name) is not { } builder)
         return Fail($"Area {area.Id} names builder '{name}', which is not registered.", area.Id);
 
-      builder.ExpandArea(NewContext(area.Seed), area);
+      var stage = area.Stage;
+      builder.ExpandArea(NewContext(StepSeed(area)), area);
       if (!area.Removed && area.State == EnAreaState.Planned)
         return Fail($"Builder '{name}' left area {area.Id} planned.", area.Id);
+      if (!area.Removed && area.State == EnAreaState.Building && area.Stage <= stage)
+        return Fail($"Builder '{name}' made no progress on area {area.Id} (still at stage {area.Stage}).", area.Id);
+      if (!area.Removed && area.State == EnAreaState.Building && area.Stage >= AMapBuilder.MaxAreaSteps)
+        return Fail($"Builder '{name}' did not finish area {area.Id} within {AMapBuilder.MaxAreaSteps} steps.", area.Id);
     }
     else if (!map.Realized)
     {
@@ -120,10 +131,19 @@ internal sealed class MapGenerator
     return fraction < 0f ? 0f : fraction > 1f ? 1f : fraction;
   }
 
-  /// <summary>First live planned area by depth, then id; null when none.</summary>
-  private static LilMapArea? FirstPlanned(LilMap map) =>
-    map.Areas.Where(area => !area.Removed && area.State == EnAreaState.Planned)
+  /// <summary>First live planned or building area by depth, then id; null when none.</summary>
+  private static LilMapArea? FirstPending(LilMap map) =>
+    map.Areas.Where(area => !area.Removed && area.State is EnAreaState.Planned or EnAreaState.Building)
       .OrderBy(area => area.Depth).ThenBy(area => area.Id).FirstOrDefault();
+
+  /// <summary>
+  /// Seed of an area's step: the area's seed at stage 0, otherwise derived from it and the stage, so every stage
+  /// gets its own random sequence.
+  /// </summary>
+  /// <param name="area">A pending area.</param>
+  /// <returns>The seed.</returns>
+  internal static long StepSeed(LilMapArea area) =>
+    area.Stage == 0 ? area.Seed : SeedDerivation.Derive(area.Seed, SeedChannels.AreaStage, area.Stage);
 
   /// <summary>A context over this world seeded with <paramref name="seed"/>.</summary>
   private MapBuildContext NewContext(long seed) => new(_world.Map, _config, _world.Stats, seed);

@@ -241,7 +241,11 @@ public enum EnIssueCode : ushort
   MapAreaTreeInvalid,
   /// <summary>An area's <c>Depth</c> is not its distance from its root.</summary>
   MapAreaDepthMismatch,
-  /// <summary>An area's role or state disagrees with its live children (a <c>Reserved</c>, <c>Planned</c> or <c>Finalized</c> area with children, an <c>Expanded</c> one without).</summary>
+  /// <summary>
+  /// An area's role or state disagrees with its live children (a <c>Reserved</c>, <c>Planned</c>, <c>Building</c> or
+  /// <c>Finalized</c> area with children, an <c>Expanded</c> one without) or with its stage (a <c>Building</c> area at
+  /// stage 0 or less, any other area at a stage other than 0).
+  /// </summary>
   MapAreaStateInvalid,
   /// <summary>An area's graph node ids are unsorted, repeated or empty, too many for its state or role, or (expanded) not the union of its children's.</summary>
   MapAreaGraphNodeIdsInvalid,

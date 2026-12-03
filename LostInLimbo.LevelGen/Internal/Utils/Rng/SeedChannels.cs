@@ -17,4 +17,7 @@ internal static class SeedChannels
 
   /// <summary>Salt for the map generation sub-seed.</summary>
   public const long Map = 0x6D6170L; // "map"
+
+  /// <summary>Salt for the seed of a later stage of a multi-step area (derived from the area's seed).</summary>
+  public const long AreaStage = 0x7374616765L; // "stage"
 }

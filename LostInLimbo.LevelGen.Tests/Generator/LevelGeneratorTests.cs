@@ -1057,9 +1057,9 @@ public sealed class LevelGeneratorTests
       var worlds = new List<LilWorld>();
       var results = new List<EnGenResult>();
 
-      // Act: Four Step runs: prepass, graph and the root step; the outside expansion; the inside expansion;
-      // realization followed by finalization.
-      for (var run = 0; run < 4; run++)
+      // Act: Five Step runs: prepass, graph and the root step; the outside expansion; the room's geometry; the room's
+      // entities; realization followed by finalization.
+      for (var run = 0; run < 5; run++)
       {
         Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
         generator.Execute();
@@ -1067,27 +1067,28 @@ public sealed class LevelGeneratorTests
         results.Add(statusStore.Current.Result);
       }
 
-      // Assert: Run 1 planned outside; run 2 split it into a planned room and a finalized rest; run 3 built the room;
-      // run 4 realized it and finished.
-      Assert.True(results.SequenceEqual([EnGenResult.Paused, EnGenResult.Paused, EnGenResult.Paused, EnGenResult.Finished]),
+      // Assert: Run 1 planned outside; run 2 split it into a planned room and a finalized rest; run 3 built the room's
+      // geometry (building, stage 1); run 4 furnished and finalized it; run 5 realized it and finished.
+      Assert.True(results.SequenceEqual([EnGenResult.Paused, EnGenResult.Paused, EnGenResult.Paused, EnGenResult.Paused, EnGenResult.Finished]),
         $"Results: {string.Join(", ", results)}.");
-      Assert.True(worlds.Select(world => world.Stats.Steps).SequenceEqual([1L, 2L, 3L, 4L]),
+      Assert.True(worlds.Select(world => world.Stats.Steps).SequenceEqual([1L, 2L, 3L, 4L, 5L]),
         $"Steps: {string.Join(", ", worlds.Select(world => world.Stats.Steps))}.");
       EnAreaState[][] expectedStates =
       [
         [EnAreaState.Planned],
         [EnAreaState.Expanded, EnAreaState.Planned, EnAreaState.Finalized],
+        [EnAreaState.Expanded, EnAreaState.Building, EnAreaState.Finalized],
         [EnAreaState.Expanded, EnAreaState.Finalized, EnAreaState.Finalized],
         [EnAreaState.Expanded, EnAreaState.Finalized, EnAreaState.Finalized],
       ];
-      for (var run = 0; run < 4; run++)
+      for (var run = 0; run < 5; run++)
       {
         var states = worlds[run].Map.Areas.Select(area => area.State).ToArray();
         Assert.True(states.SequenceEqual(expectedStates[run]), $"Run {run + 1} area states: {string.Join(", ", states)}.");
       }
-      Assert.True(worlds.Select(world => world.Map.Realized).SequenceEqual([false, false, false, true]),
+      Assert.True(worlds.Select(world => world.Map.Realized).SequenceEqual([false, false, false, false, true]),
         $"Realized: {string.Join(", ", worlds.Select(world => world.Map.Realized))}.");
-      Assert.True(worlds[3].Phase == EnPhase.Completed, $"Final phase: {worlds[3].Phase}.");
+      Assert.True(worlds[4].Phase == EnPhase.Completed, $"Final phase: {worlds[4].Phase}.");
     }
 
     [Fact]

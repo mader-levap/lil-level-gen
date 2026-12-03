@@ -19,7 +19,7 @@ public sealed class MapEnumValuesTests
     AssertSequential<EnOpeningPass>("Both", "FromSideA", "FromSideB");
     AssertSequential<EnFeatureKind>("Stairs", "Ramp", "Ladder", "Rope");
     AssertSequential<EnAreaRole>("Normal", "Reserved");
-    AssertSequential<EnAreaState>("Planned", "Expanded", "Finalized");
+    AssertSequential<EnAreaState>("Planned", "Expanded", "Finalized", "Building");
     AssertSequential<EnPassageKind>("Door", "Open", "Stairs", "Vent", "Climb", "Drop", "Portal");
     AssertSequential<EnPassageState>("Planned", "Realized");
     AssertSequential<EnEntityKind>("Marker", "Prop", "Spawn", "Poi", "Reserve");

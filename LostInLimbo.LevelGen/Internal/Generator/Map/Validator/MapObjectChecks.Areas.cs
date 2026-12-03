@@ -97,7 +97,7 @@ internal static partial class MapObjectChecks
       issues.Error(EnIssueCode.MapRemovedAreaInvalid, $"Removed area {area.Id} has Bounds {bounds}; removed areas have none.", subject);
   }
 
-  /// <summary>Roles and states against live children; graph node ids; theme path.</summary>
+  /// <summary>Roles and states against live children and stages; graph node ids; theme path.</summary>
   private static void CheckAreaContents(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     var depths = TreeDepths(map);
@@ -109,8 +109,10 @@ internal static partial class MapObjectChecks
 
       var stateProblem =
         area.Role == EnAreaRole.Reserved && liveChildren.Count > 0 ? "is Reserved, so it is a leaf, but has live children"
-        : area.State is EnAreaState.Planned or EnAreaState.Finalized && liveChildren.Count > 0 ? $"is {area.State}, so it has no live children, but has some"
+        : area.State is EnAreaState.Planned or EnAreaState.Finalized or EnAreaState.Building && liveChildren.Count > 0 ? $"is {area.State}, so it has no live children, but has some"
         : area.State == EnAreaState.Expanded && liveChildren.Count == 0 ? "is Expanded, so it has live children, but has none"
+        : area.State == EnAreaState.Building && area.Stage <= 0 ? $"is Building, so its stage is at least 1, but it is {area.Stage}"
+        : area.State != EnAreaState.Building && area.Stage != 0 ? $"is {area.State}, so its stage is 0, but it is {area.Stage}"
         : null;
       if (stateProblem is not null)
         issues.Error(EnIssueCode.MapAreaStateInvalid, $"Area {area.Id} {stateProblem}.", subject);

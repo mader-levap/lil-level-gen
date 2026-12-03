@@ -159,6 +159,7 @@ internal static class MapBinaryWriter
     WriteGuidList(writer, Require(area.GraphNodeIds, "LilMapArea.GraphNodeIds"));
     WriteIntList(writer, Require(area.ChildIds, "LilMapArea.ChildIds"));
     WriteEnum(writer, area.State, "LilMapArea.State");
+    writer.Write(area.Stage);
   }
 
   /// <summary>Writes an opening's fields after <c>Removed</c>.</summary>

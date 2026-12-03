@@ -9,4 +9,9 @@ public enum EnAreaState : byte
   Expanded = 1,
   /// <summary>Done and stays a leaf (no live children); at most one graph node.</summary>
   Finalized = 2,
+  /// <summary>
+  /// Started but not finished by its builder, which is called on it again; no live children.
+  /// <see cref="LilMapArea.Stage"/> records its progress. Its graph node list is still the contract.
+  /// </summary>
+  Building = 3,
 }

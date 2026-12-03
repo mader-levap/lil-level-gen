@@ -62,4 +62,10 @@ public sealed record LilMapArea : IMapObject
 
   /// <summary>How far its builder got.</summary>
   public EnAreaState State { get; set; }
+
+  /// <summary>
+  /// Progress of a <see cref="EnAreaState.Building"/> area, counted from 1; each builder decides what its stages
+  /// mean. 0 in every other state.
+  /// </summary>
+  public int Stage { get; set; }
 }

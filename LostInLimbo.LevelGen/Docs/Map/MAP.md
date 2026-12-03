@@ -20,7 +20,7 @@ Mixed themes must look deliberate, never like a bug: no colliding or glitching g
 2. **Morphers twist it.** They reshape existing geometry for degeneration, and build the transitions between themes.
 3. **Realization** turns geometry into logical asset keys and variants (`home.wall.plaster.straight`). The consumer's asset translator only maps keys to real assets, so the same seed gives the same level in every engine (D7). Assets follow the authoring conventions: 1 m module, pivot at the minimum corner, Z up, +Y forward (D8).
 
-**Step consistency.** The generator works in steps, and the data must be valid after every one. For builders a step is "expand one area", so an area not expanded yet (`Planned`) is valid output too: it can be shown as a placeholder box.
+**Step consistency.** The generator works in steps, and the data must be valid after every one. For builders a step is "expand one area", so an area not expanded yet (`Planned`) is valid output too: it can be shown as a placeholder box. A builder may also work on one area over several steps; the partly built area (`Building`, with its `Stage`) is valid output as well.
 
 ## Three layers
 

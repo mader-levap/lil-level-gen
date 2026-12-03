@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
@@ -21,8 +22,11 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// (rounded down) on the bottom layer, so the X/Y margin is at least 1 cell; and a child <c>outside.rest</c>
 /// (tag <see cref="RestTag"/>) owning the rest of the box, finalized at once.
 /// </para>
-/// <para>Expanding <c>inside</c>: builds the room's shell, door and windows (<see cref="PlaceholderRoom"/>),
-/// furnishes it (<see cref="PlaceholderFurnishing"/>), then finalizes it. Deterministic.</para>
+/// <para>
+/// <c>inside</c> takes two steps. First its shell, door and windows (<see cref="PlaceholderRoom"/>); the area becomes
+/// building at <see cref="GeometryBuiltStage"/>. Then, with the layout read back from the map, its entities, the door
+/// clearance included (<see cref="PlaceholderFurnishing"/>); the area is finalized. Deterministic.
+/// </para>
 /// </remarks>
 internal sealed class MapBuilderPlaceholder : AMapBuilder
 {
@@ -52,6 +56,9 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
 
   /// <summary>Room height, in cells.</summary>
   public const int InsideHeight = 3;
+
+  /// <summary>Stage of a building <c>inside</c> whose geometry is built and whose entities are not yet placed.</summary>
+  public const int GeometryBuiltStage = 1;
 
   /// <summary>
   /// Lowest cell of the root area's box; chosen so the box, and the centred room of every size it can hold, cross a
@@ -122,12 +129,27 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
     new(new LilPoint(outside.Min.X + (outside.Size.X - sizeX) / 2, outside.Min.Y + (outside.Size.Y - sizeY) / 2, outside.Min.Z),
       new LilPoint(sizeX, sizeY, InsideHeight));
 
-  /// <summary>Build the room's geometry, furnish it, then finalize it.</summary>
+  /// <summary>
+  /// One step of the room: a planned room gets its geometry and advances to <see cref="GeometryBuiltStage"/>; a room
+  /// at that stage gets its entities and is finalized.
+  /// </summary>
+  /// <exception cref="InvalidOperationException">The room is at any other state or stage.</exception>
   private static void ExpandInside(MapBuildContext context, LilMapArea area)
   {
-    var layout = PlaceholderRoom.Build(context, area);
-    PlaceholderFurnishing.Furnish(context, area, layout);
-    context.Editor.FinalizeArea(area.Id);
+    if (area.State == EnAreaState.Planned)
+    {
+      PlaceholderRoom.Build(context, area);
+      context.Editor.AdvanceArea(area.Id);
+    }
+    else if (area.State == EnAreaState.Building && area.Stage == GeometryBuiltStage)
+    {
+      PlaceholderFurnishing.Furnish(context, area, PlaceholderRoom.ReadLayout(context.Map, area));
+      context.Editor.FinalizeArea(area.Id);
+    }
+    else
+    {
+      throw new InvalidOperationException($"Room area {area.Id} is {area.State} at stage {area.Stage}; the placeholder builder cannot continue it.");
+    }
   }
 
   /// <summary>Whether the area carries the tag.</summary>
