@@ -6,7 +6,7 @@ Design background and decisions: `MAP-NOTES.md` (D1..D10). Entity collision is D
 
 ## Status
 
-- Designed 2026-12-02. Part A (C1–C5) done 2026-12-03; the rest not started. Do not execute without an explicit command.
+- Designed 2026-12-02. Part A (C1–C5) and P0 done 2026-12-03; the rest not started. Do not execute without an explicit command.
 - Stop after every phase.
 
 ## Goals
@@ -85,9 +85,11 @@ Required tests (hand-made maps):
 - **`AMapBuilder`** (`Internal/Generator/Map/Builders/`), an internal abstract class:
   - `Name`: string, stored in `LilMapArea.Builder`;
   - `BuildRoot(MapBuildContext)`: creates the space and root area of an empty map;
-  - `ExpandArea(MapBuildContext, LilMapArea)`: expands or finalizes one planned area.
-- **`MapBuilderRegistry`:** name → builder. Holds only the placeholder for now, and picks the default root builder when none is forced.
-- **`MapBuildContext`:** the `LevelMapEditor`, the config, and a `SeededRandom` from the area's `Seed` (the root step uses the world seed). Never an unseeded `Random`.
+  - `ExpandArea(MapBuildContext, LilMapArea)`: expands or finalizes one planned area;
+  - virtual `IsComplete` and `EstimateProgress`, asked only of the root builder; the defaults are the area rules below.
+- **`MapBuilderRegistry`:** name → builder. Holds the test builder (and the placeholder from P1), and picks the default root builder when none is forced.
+- **`MapBuildContext`:** the map, the config, the world's stats, a `LevelMapEditor` created on first use, and a `SeededRandom` from the area's `Seed` (the root step uses the world seed). Never an unseeded `Random`.
+- **`MapBuilderTest`** (name `test`): only steps and sleeps, writes nothing; complete after `CnfDebug.TestBuilderSteps` steps. Keeps the timing tests (pause, cancel, status) working; `TestConfigs.WithDebug` forces it.
 - **One map step** (`MapGenerator.ExecuteStep`), in this order:
   1. If the map has no space, the root builder (forced or default) builds the root.
   2. Otherwise, expand the first live `Planned` area, ordered by `Depth`, then `Id`, with the builder named in its `Builder` field.
@@ -95,10 +97,10 @@ Required tests (hand-made maps):
   4. Otherwise, the map is complete.
 
   A step plans first and writes afterwards, so cancellation is checked only at step boundaries (as today).
-- **Completion:** a root area exists, no live area is `Planned`, and realization has run. This replaces the step count in `IsMapGenerationComplete`.
-- **Progress:** `processed / (processed + planned + 1)`, where the `+ 1` is realization. The generator never publishes a value lower than its last one.
-- **Placeholder settings removed:**
-  - `CnfDebug.PlaceholderSteps`, `CnfDebug.PlaceholderSleep` and the sleep go; their tests are updated;
+- **Completion (default):** a live space and a root area exist, no live area is `Planned`, and realization has run (from P5). The root builder decides it.
+- **Progress (default):** `processed / (processed + planned + 1)`, where the `+ 1` is realization. The generator never publishes a value lower than its last one.
+- **Placeholder settings renamed:**
+  - `CnfDebug.PlaceholderSteps` and `PlaceholderSleep` became `TestBuilderSteps` and `TestBuilderSleep`, used only by `MapBuilderTest`; the sleep moved into that builder;
   - `EnRunKind.Area` still behaves like `Step` (a step expands one area), and its doc comment is updated.
 
 ### Config
@@ -219,14 +221,17 @@ Final effect: a single room hovering in void. The lamp lights whatever the windo
 
 After C1–C5. Stop after each phase.
 
-1. **P1. Config and framework.**
+0. **P0. Config and framework, with a test builder (done 2026-12-03).**
    - Work:
      - `CnfMapDebug.ForcedBuilder`;
-     - `AMapBuilder`, `MapBuilderRegistry`, `MapBuildContext`;
-     - `MapGenerator` step loop and completion; remove `PlaceholderSteps` and `PlaceholderSleep`;
-     - the placeholder registered with only its root step.
+     - `AMapBuilder` (with virtual completion and progress), `MapBuilderRegistry`, `MapBuildContext`;
+     - `MapGenerator` step loop; completion and progress from the root builder;
+     - `MapBuilderTest` as the only (and default) builder; `PlaceholderSteps`/`PlaceholderSleep` renamed `TestBuilderSteps`/`TestBuilderSleep`;
+     - `TestConfigs.WithDebug` forces the test builder.
+   - Tests: forcing an unknown builder throws; registry lookups; test builder steps, completion and progress; expansion order and seeding, unknown builder and an area left planned fail the step; default completion and progress; existing tests pass with only the rename.
+1. **P1. Placeholder root.**
+   - Work: the placeholder registered as the default root builder with only its root step (`ExpandArea` finalizes the area until P2).
    - Tests:
-     - forcing an unknown builder throws;
      - an empty map gets a root area;
      - Step runs advance one area each;
      - cancellation before a step leaves the map unchanged.
@@ -340,3 +345,4 @@ Materials:
 - 2026-12-03: C3 done. `FindEntityConflicts` returns `LilIssue`s with the validator's codes, so the four collision codes and the shared placement rules moved from C4 into C3. Any `BlocksMovement` face blocks crossing, openings included.
 - 2026-12-03: C4 done. Validator checks collision only for entities whose anchor, position, rotation and type are sound; overlap subjects are entity, holder, cell; editor and validator share `EntityPlacementRules.FindOverlaps`.
 - 2026-12-03: C5 done; Part A complete. `GENERATOR.md` Map section (entity types, `EntityFootprint`, collision in the editor and validator) and `MAP.md` (entities bullet, 02 status) updated.
+- 2026-12-03: P0 inserted and done. The builder framework came first with `MapBuilderTest` (steps and sleeps only), so the timing tests stay unchanged: the placeholder settings were renamed `TestBuilderSteps`/`TestBuilderSleep` instead of removed, and the root builder decides completion and progress (virtual on `AMapBuilder`, area rules by default). P1 shrunk to the placeholder root.

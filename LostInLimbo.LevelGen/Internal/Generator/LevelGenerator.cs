@@ -19,9 +19,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator;
 /// <para>Updates the status during execution, so the consumer can show progress.</para>
 /// </summary>
 /// <remarks>
-/// Prepass and graph runs are real passes that complete within a single execution; only the
-/// map phase is still a placeholder that advances a fixed number of steps, each imitating
-/// work by sleeping (see <see cref="MainLoop"/>).
+/// Prepass and graph runs are real passes that complete within a single execution; the map
+/// phase advances one map builder step at a time (see <see cref="MainLoop"/>).
 /// Mutates its world in place on the worker thread; the live instance never leaves the worker:
 /// terminal publishes pair a frozen deep copy of it with a <see cref="EnGenResult.Paused"/>,
 /// <see cref="EnGenResult.Finished"/> or <see cref="EnGenResult.ValidationError"/> status in
@@ -91,8 +90,11 @@ internal sealed class LevelGenerator
   /// </summary>
   private readonly Stopwatch _stopwatch = new();
 
-  /// <summary>Total number of placeholder steps of this generator's configuration.</summary>
-  private int TotalSteps => _config.Debug?.PlaceholderSteps ?? CnfDebug.DefaultPlaceholderSteps;
+  /// <summary>
+  /// Highest map-phase fraction published so far; map progress is never published lower than this, even
+  /// across pause and resume (builders' estimates may drop when new areas are planned).
+  /// </summary>
+  private float _mapFraction;
 
   /// <summary>
   /// World seed of this generator's run, reported in every status it publishes
@@ -275,7 +277,7 @@ internal sealed class LevelGenerator
   /// <param name="cancellationToken">
   /// Token governing this run. Checked before generation starts, at step boundaries and inside
   /// the graph phase (between and within its passes, see <see cref="GraphGenerator.Execute"/>)
-  /// - the sleep of a running placeholder step is never interrupted.
+  /// - a running map step is never interrupted.
   /// </param>
   public void Execute(CancellationToken cancellationToken = default)
   {
@@ -305,9 +307,8 @@ internal sealed class LevelGenerator
   }
 
   /// <summary>
-  /// Runs the generation passes in order: prepass, graph, then the placeholder map loop, where
-  /// each map step imitates real work by sleeping. The number of map steps comes from
-  /// <see cref="CnfDebug.PlaceholderSteps"/>.
+  /// Runs the generation passes in order: prepass, graph, the map loop (one map builder step at a
+  /// time, until the root builder reports the map complete), then finalization.
   /// </summary>
   /// <param name="cancellationToken">Token checked at every step boundary.</param>
   /// <returns>
@@ -428,7 +429,6 @@ internal sealed class LevelGenerator
   /// <para>Execute the map generator. This can and will take many steps.</para>
   /// </summary>
   /// <remarks>
-  /// <para>Currently PLACEHOLDER.</para>
   /// <para>
   /// Loops while generation is not complete yet (see <see cref="IsGenerationComplete"/>) and the
   /// run kind still allows more work: <c>EnRunKind.All</c> runs until generation completes, <c>Area</c>
@@ -467,13 +467,15 @@ internal sealed class LevelGenerator
       // Pause or cancellation checkpoint before the next step starts.
       if (StopRequested(cancellationToken)) return false;
 
-      MapGenerator mapGenerator = new(_config, GetPrepData(), _world);
+      MapGenerator mapGenerator = NewMapGenerator();
       PhaseRunResult result = mapGenerator.ExecuteStep();
       // Map validation runs separately in Finalization, so a step never reports ValidationFailed.
       HandleBuildOutcome(result, EnPhase.Map, validationAllowed: false);
 
       stepsRun++;
-      PublishProgress(EnPhase.Map, mapGenerator.EstimateProgress());
+      // Never publish a lower map fraction than before.
+      _mapFraction = Math.Max(_mapFraction, mapGenerator.EstimateProgress());
+      PublishProgress(EnPhase.Map, _mapFraction);
     }
 
     if (IsMapGenerationComplete()) return CompletePhase(EnPhase.Map, EnPhase.Finalization);
@@ -583,14 +585,15 @@ internal sealed class LevelGenerator
   }
 
   /// <summary>
-  /// Placeholder for the real map completion criterion. The real map generator will use a more
-  /// complex check (layout complete, all areas placed, ...) and will not know the total
-  /// number of steps in advance.
+  /// Check if map generation is complete, as the map's root builder decides.
   /// </summary>
   private bool IsMapGenerationComplete()
   {
-    return _world.Stats.Steps >= TotalSteps;
+    return NewMapGenerator().IsComplete();
   }
+
+  /// <summary>A map generator over this generator's world.</summary>
+  private MapGenerator NewMapGenerator() => new(_config, GetPrepData(), _world);
 
   /// <summary>
   /// Returns the prepass data required by every phase after prepass.

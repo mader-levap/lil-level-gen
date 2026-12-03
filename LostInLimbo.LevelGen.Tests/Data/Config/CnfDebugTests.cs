@@ -9,30 +9,30 @@ namespace LostInLimbo.LevelGen.Tests.Data.Config;
 public sealed class CnfDebugTests
 {
   [Fact]
-  public void Validate_WithNegativePlaceholderSleep_ThrowsNamingPlaceholderSleep()
+  public void Validate_WithNegativeTestBuilderSleep_ThrowsNamingTestBuilderSleep()
   {
-    // Arrange: Debug config asking the placeholder loop to sleep for a negative time.
-    var debug = new CnfDebug { PlaceholderSleep = -1 };
+    // Arrange: Debug config asking the test builder to sleep for a negative time.
+    var debug = new CnfDebug { TestBuilderSleep = -1 };
 
     // Act/Assert: The out-of-range value is rejected naming the offending property.
-    Assert.Throws<ArgumentOutOfRangeException>("PlaceholderSleep", () => debug.Validate());
+    Assert.Throws<ArgumentOutOfRangeException>("TestBuilderSleep", () => debug.Validate());
   }
 
   [Fact]
-  public void Validate_WithPlaceholderStepsBelowOne_ThrowsNamingPlaceholderSteps()
+  public void Validate_WithTestBuilderStepsBelowOne_ThrowsNamingTestBuilderSteps()
   {
-    // Arrange: Debug config asking the placeholder loop for less than one step.
-    var debug = new CnfDebug { PlaceholderSteps = 0 };
+    // Arrange: Debug config asking the test builder for less than one step.
+    var debug = new CnfDebug { TestBuilderSteps = 0 };
 
     // Act/Assert: The out-of-range value is rejected naming the offending property.
-    Assert.Throws<ArgumentOutOfRangeException>("PlaceholderSteps", () => debug.Validate());
+    Assert.Throws<ArgumentOutOfRangeException>("TestBuilderSteps", () => debug.Validate());
   }
 
   [Fact]
   public void Validate_WithBoundaries_DoesNotThrow()
   {
     // Arrange: Debug config at the lowest valid values of both numeric settings.
-    var debug = new CnfDebug { PlaceholderSleep = 0, PlaceholderSteps = 1 };
+    var debug = new CnfDebug { TestBuilderSleep = 0, TestBuilderSteps = 1 };
 
     // Assert: The documented boundaries are inclusive, so validation completes normally.
     debug.Validate();

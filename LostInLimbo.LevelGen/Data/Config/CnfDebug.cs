@@ -11,11 +11,11 @@ namespace LostInLimbo.LevelGen.Data.Config;
 /// </remarks>
 public sealed record CnfDebug
 {
-  /// <summary>Default placeholder sleep in milliseconds.</summary>
-  public const int DefaultPlaceholderSleep = 0;
+  /// <summary>Default total sleep of the test map builder, in milliseconds.</summary>
+  public const int DefaultTestBuilderSleep = 0;
 
-  /// <summary>Default number of steps the placeholder generation loop executes.</summary>
-  public const int DefaultPlaceholderSteps = 10;
+  /// <summary>Default number of map steps the test map builder runs.</summary>
+  public const int DefaultTestBuilderSteps = 10;
 
   #region Defaults
 
@@ -71,19 +71,19 @@ public sealed record CnfDebug
   public EnPhase? EndAtPhase { get; init; } = null;
 
   /// <summary>
-  /// How long the placeholder generation pretends to work, in milliseconds.
-  /// 0 means it returns immediately. Debug only; real passes will not sleep.
-  /// The value is split evenly across <see cref="PlaceholderSteps"/> steps, so the
-  /// per-step sleep is this value divided by the step count (integer division).
+  /// How long the test map builder (builder <c>"test"</c>, see <see cref="Map.CnfMapDebug.ForcedBuilder"/>)
+  /// pretends to work, in milliseconds; 0 returns immediately. Other builders ignore it. Split evenly across
+  /// <see cref="TestBuilderSteps"/> steps: the per-step sleep is this value divided by the step count
+  /// (integer division).
   /// </summary>
-  public int PlaceholderSleep { get; init; } = DefaultPlaceholderSleep;
+  public int TestBuilderSleep { get; init; } = DefaultTestBuilderSleep;
 
   /// <summary>
-  /// How many steps the placeholder generation loop runs before finishing.
-  /// Each run kind advances a different number of steps: All runs all remaining steps,
-  /// Area and Step run a single step and then pause. Must be at least 1.
+  /// How many map steps the test map builder runs before its map is complete; other builders ignore it.
+  /// Each run kind advances a different number of steps: All runs all remaining steps, Area and Step run a
+  /// single step and then pause. Must be at least 1.
   /// </summary>
-  public int PlaceholderSteps { get; init; } = DefaultPlaceholderSteps;
+  public int TestBuilderSteps { get; init; } = DefaultTestBuilderSteps;
 
   #endregion
 
@@ -95,11 +95,11 @@ public sealed record CnfDebug
   /// <exception cref="ArgumentOutOfRangeException">A numeric setting is out of range or <see cref="EndAtPhase"/> is not a defined phase.</exception>
   public void Validate()
   {
-    if (PlaceholderSleep < 0)
-      throw new ArgumentOutOfRangeException(nameof(PlaceholderSleep), PlaceholderSleep, "Placeholder sleep must be >= 0 milliseconds.");
+    if (TestBuilderSleep < 0)
+      throw new ArgumentOutOfRangeException(nameof(TestBuilderSleep), TestBuilderSleep, "Test builder sleep must be >= 0 milliseconds.");
 
-    if (PlaceholderSteps < 1)
-      throw new ArgumentOutOfRangeException(nameof(PlaceholderSteps), PlaceholderSteps, "Placeholder steps must be >= 1.");
+    if (TestBuilderSteps < 1)
+      throw new ArgumentOutOfRangeException(nameof(TestBuilderSteps), TestBuilderSteps, "Test builder steps must be >= 1.");
 
     if (EndAtPhase is { } endAtPhase && !Enum.IsDefined(typeof(EnPhase), endAtPhase))
       throw new ArgumentOutOfRangeException(nameof(EndAtPhase), endAtPhase, "End-at phase must be a defined phase or null.");

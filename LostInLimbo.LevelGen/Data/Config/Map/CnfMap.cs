@@ -32,6 +32,11 @@ public sealed record CnfMap
   /// </summary>
   public CnfValidMapOpt ValidatorOpts { get; init; } = CnfValidMapOpt.Default;
 
+  /// <summary>
+  /// Debug options (forced builder and similar).
+  /// </summary>
+  public CnfMapDebug DebugOpts { get; init; } = CnfMapDebug.Default;
+
   #endregion
 
   #region Helpers
@@ -39,12 +44,14 @@ public sealed record CnfMap
   /// <summary>
   /// Checks that this map generation config can be used for map generation.
   /// </summary>
-  /// <exception cref="ArgumentException">ValidatorOpts is null.</exception>
+  /// <exception cref="ArgumentException">ValidatorOpts or DebugOpts is null, or DebugOpts is invalid.</exception>
   public void Validate()
   {
     ConfigChecks.NotNull(ValidatorOpts, nameof(ValidatorOpts));
+    ConfigChecks.NotNull(DebugOpts, nameof(DebugOpts));
 
     ValidatorOpts.Validate();
+    DebugOpts.Validate();
   }
 
   #endregion

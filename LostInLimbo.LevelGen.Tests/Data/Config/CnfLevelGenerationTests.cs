@@ -51,13 +51,13 @@ public sealed class CnfLevelGenerationTests
   }
 
   [Fact]
-  public void Validate_WithInvalidDebugSection_ThrowsNamingPlaceholderSleep()
+  public void Validate_WithInvalidDebugSection_ThrowsNamingTestBuilderSleep()
   {
     // Arrange: Config whose debug section violates its own invariants.
-    var config = TestConfigs.WithDebug(new CnfDebug { PlaceholderSleep = -1 });
+    var config = TestConfigs.WithDebug(new CnfDebug { TestBuilderSleep = -1 });
 
     // Act/Assert: The nested section validates its own property and names it.
-    Assert.Throws<ArgumentOutOfRangeException>("PlaceholderSleep", () => config.Validate());
+    Assert.Throws<ArgumentOutOfRangeException>("TestBuilderSleep", () => config.Validate());
   }
 
   [Fact]

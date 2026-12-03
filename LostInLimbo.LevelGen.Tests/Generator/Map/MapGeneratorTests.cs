@@ -1,0 +1,273 @@
+using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Edit.Map;
+using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Internal.Generator;
+using LostInLimbo.LevelGen.Internal.Generator.Map;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
+using LostInLimbo.LevelGen.Internal.Utils.Rng;
+using LostInLimbo.LevelGen.Tests.Helpers;
+
+namespace LostInLimbo.LevelGen.Tests.Generator.Map;
+
+/// <summary>
+/// Tests the map generator's step loop: root building, area expansion, completion and progress.
+/// </summary>
+public sealed class MapGeneratorTests
+{
+  /// <summary>Name of the probe builder used by the framework tests.</summary>
+  private const string ProbeName = "probe";
+
+  /// <summary>World seed of the framework tests.</summary>
+  private const long WorldSeed = 77;
+
+  /// <summary>
+  /// Test-only builder: records each expansion and finalizes the area (or leaves it planned); keeps the default
+  /// completion and progress.
+  /// </summary>
+  private sealed class ProbeBuilder(bool finalize = true) : AMapBuilder
+  {
+    /// <summary>Expanded area ids with the first random value of their context, in call order.</summary>
+    public List<(int AreaId, ulong FirstRandom)> Expanded { get; } = [];
+
+    /// <summary>Number of root builds.</summary>
+    public int RootBuilds { get; private set; }
+
+    /// <inheritdoc/>
+    public override string Name => ProbeName;
+
+    /// <inheritdoc/>
+    public override void BuildRoot(MapBuildContext context) => RootBuilds++;
+
+    /// <inheritdoc/>
+    public override void ExpandArea(MapBuildContext context, LilMapArea area)
+    {
+      Expanded.Add((area.Id, context.Random.NextULong()));
+      if (finalize) context.Editor.FinalizeArea(area.Id);
+    }
+  }
+
+  /// <summary>A generator over <paramref name="world"/> whose only builder is <paramref name="builder"/>.</summary>
+  private static MapGenerator ProbeGenerator(LilWorld world, ProbeBuilder builder) =>
+    new(CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = WorldSeed } }, world, builder,
+      name => name == ProbeName ? builder : null);
+
+  /// <summary>A generator using the registered test builder with the given step count.</summary>
+  private static MapGenerator TestBuilderGenerator(LilWorld world, int steps)
+  {
+    var config = TestConfigs.WithDebug(new CnfDebug { TestBuilderSteps = steps });
+    return new(config, world, MapBuilderRegistry.RootBuilder(config.Map.DebugOpts),
+      name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null);
+  }
+
+  /// <summary>Area spec in space 1 naming <paramref name="builder"/>.</summary>
+  private static LilAreaSpec Area(int parentId = 0, string? builder = ProbeName) =>
+    new() { SpaceId = 1, ParentId = parentId, Builder = builder };
+
+  #region Test builder
+
+  public sealed class TestBuilderTests
+  {
+    [Fact]
+    public void ExecuteStep_WithTestBuilder_CountsStepsAndLeavesMapEmpty()
+    {
+      // Arrange: Fresh world, test builder with three steps.
+      var world = new LilWorld();
+      var generator = TestBuilderGenerator(world, steps: 3);
+
+      // Act: Run two steps.
+      var first = generator.ExecuteStep();
+      var second = generator.ExecuteStep();
+
+      // Assert: Both succeed, both are counted, and the map is untouched.
+      Assert.True(first.Outcome == EnGenerationOutcome.Success && second.Outcome == EnGenerationOutcome.Success,
+        $"Outcomes: {first.Outcome}, {second.Outcome}.");
+      Assert.True(world.Stats.Steps == 2, $"Steps: {world.Stats.Steps}.");
+      DeepAssert.Equal(new LilMap(), world.Map);
+    }
+
+    [Fact]
+    public void IsComplete_WithTestBuilder_TurnsTrueExactlyAtConfiguredSteps()
+    {
+      // Arrange: Fresh world, test builder with three steps.
+      var world = new LilWorld();
+      var generator = TestBuilderGenerator(world, steps: 3);
+      var completeAfter = new List<bool> { generator.IsComplete() };
+
+      // Act: Run three steps, noting completion after each.
+      for (var step = 0; step < 3; step++)
+      {
+        generator.ExecuteStep();
+        completeAfter.Add(generator.IsComplete());
+      }
+
+      // Assert: Complete only after the third step.
+      Assert.True(completeAfter.SequenceEqual([false, false, false, true]), $"Completion: {string.Join(", ", completeAfter)}.");
+    }
+
+    [Fact]
+    public void EstimateProgress_WithTestBuilder_RisesFromZeroToOne()
+    {
+      // Arrange: Fresh world, test builder with four steps.
+      var world = new LilWorld();
+      var generator = TestBuilderGenerator(world, steps: 4);
+      var progress = new List<float> { generator.EstimateProgress() };
+
+      // Act: Run four steps, noting progress after each.
+      for (var step = 0; step < 4; step++)
+      {
+        generator.ExecuteStep();
+        progress.Add(generator.EstimateProgress());
+      }
+
+      // Assert: Steps divided by the step count.
+      Assert.True(progress.SequenceEqual([0f, 0.25f, 0.5f, 0.75f, 1f]), $"Progress: {string.Join(", ", progress)}.");
+    }
+  }
+
+  #endregion
+
+  #region Framework
+
+  public sealed class FrameworkTests
+  {
+    [Fact]
+    public void ExecuteStep_OnEmptyMap_BuildsRoot()
+    {
+      // Arrange: Fresh world and a probe root builder.
+      var world = new LilWorld();
+      var builder = new ProbeBuilder();
+
+      // Act: Run one step.
+      var result = ProbeGenerator(world, builder).ExecuteStep();
+
+      // Assert: The root builder ran once, nothing was expanded, the step was counted.
+      Assert.True(result.Outcome == EnGenerationOutcome.Success, $"Outcome: {result.Outcome}.");
+      Assert.True(builder.RootBuilds == 1, $"Root builds: {builder.RootBuilds}.");
+      Assert.True(builder.Expanded.Count == 0, "An area was expanded.");
+      Assert.True(world.Stats.Steps == 1, $"Steps: {world.Stats.Steps}.");
+    }
+
+    [Fact]
+    public void ExecuteStep_WithPlannedAreas_ExpandsShallowestFirstSeededByArea()
+    {
+      // Arrange: Root 1 expanded into planned child 2 (depth 1), and planned root 3 (depth 0).
+      var world = new LilWorld();
+      var editor = new LevelMapEditor(world.Map, WorldSeed);
+      editor.AddSpace();
+      editor.AddArea(Area());
+      editor.AddArea(Area(parentId: 1));
+      editor.AddArea(Area());
+      var builder = new ProbeBuilder();
+      var generator = ProbeGenerator(world, builder);
+
+      // Act: Run two steps.
+      generator.ExecuteStep();
+      generator.ExecuteStep();
+
+      // Assert: Root 3 (shallower) before child 2 (lower id), each context seeded with its area's seed.
+      var expected = new[] { 3, 2 }.Select(id => (id, new SeededRandom(world.Map.Areas[id - 1].Seed).NextULong()));
+      Assert.True(builder.Expanded.SequenceEqual(expected),
+        $"Expanded: {string.Join(", ", builder.Expanded.Select(entry => entry.AreaId))}.");
+      Assert.True(builder.RootBuilds == 0, "The root was built again although a space exists.");
+    }
+
+    [Fact]
+    public void ExecuteStep_WithAreaNamingUnknownBuilder_FailsBuild()
+    {
+      // Arrange: A planned area naming a builder that is not registered.
+      var world = new LilWorld();
+      var editor = new LevelMapEditor(world.Map, WorldSeed);
+      editor.AddSpace();
+      editor.AddArea(Area(builder: "nope"));
+
+      // Act: Run one step.
+      var result = ProbeGenerator(world, new ProbeBuilder()).ExecuteStep();
+
+      // Assert: Build failure naming the area; the step is not counted.
+      Assert.True(result.Outcome == EnGenerationOutcome.BuildFailed, $"Outcome: {result.Outcome}.");
+      Assert.Contains(result.Result.Issues, issue => issue.Code == EnIssueCode.BuildFailure
+        && issue.Subjects.Contains(LilIssueSubject.Area(1)));
+      Assert.True(world.Stats.Steps == 0, $"Steps: {world.Stats.Steps}.");
+    }
+
+    [Fact]
+    public void ExecuteStep_WhenBuilderLeavesAreaPlanned_FailsBuild()
+    {
+      // Arrange: A planned area whose builder does nothing to it.
+      var world = new LilWorld();
+      var editor = new LevelMapEditor(world.Map, WorldSeed);
+      editor.AddSpace();
+      editor.AddArea(Area());
+
+      // Act: Run one step.
+      var result = ProbeGenerator(world, new ProbeBuilder(finalize: false)).ExecuteStep();
+
+      // Assert: Build failure naming the area.
+      Assert.True(result.Outcome == EnGenerationOutcome.BuildFailed, $"Outcome: {result.Outcome}.");
+      Assert.Contains(result.Result.Issues, issue => issue.Code == EnIssueCode.BuildFailure
+        && issue.Subjects.Contains(LilIssueSubject.Area(1)));
+    }
+
+    [Fact]
+    public void DefaultCompletionAndProgress_FollowAreaStates()
+    {
+      // Arrange: Fresh world with a probe root builder (default completion and progress).
+      var world = new LilWorld();
+      var generator = ProbeGenerator(world, new ProbeBuilder());
+      var editor = new LevelMapEditor(world.Map, WorldSeed);
+
+      // Act/Assert: Empty map: not complete, no progress.
+      Assert.False(generator.IsComplete(), "Empty map reported complete.");
+      Assert.True(generator.EstimateProgress() == 0f, $"Empty map progress: {generator.EstimateProgress()}.");
+
+      // Act/Assert: Space without areas: still not complete.
+      editor.AddSpace();
+      Assert.False(generator.IsComplete(), "Map without a root area reported complete.");
+
+      // Act/Assert: Root expanded into one planned child: 1 / (1 + 1 + 1).
+      editor.AddArea(Area());
+      editor.AddArea(Area(parentId: 1));
+      Assert.False(generator.IsComplete(), "Map with a planned area reported complete.");
+      Assert.True(Math.Abs(generator.EstimateProgress() - 1f / 3f) < 1e-6f, $"Progress: {generator.EstimateProgress()}.");
+
+      // Act/Assert: Child finalized: complete, full progress.
+      editor.FinalizeArea(2);
+      Assert.True(generator.IsComplete(), "Map without planned areas reported incomplete.");
+      Assert.True(generator.EstimateProgress() == 1f, $"Complete map progress: {generator.EstimateProgress()}.");
+    }
+
+    [Fact]
+    public void ExecuteStep_WithSameInputs_ProducesIdenticalMaps()
+    {
+      // Arrange: Two identical worlds with two planned roots.
+      LilWorld NewWorld()
+      {
+        var world = new LilWorld();
+        var editor = new LevelMapEditor(world.Map, WorldSeed);
+        editor.AddSpace();
+        editor.AddArea(Area());
+        editor.AddArea(Area());
+        return world;
+      }
+      var first = NewWorld();
+      var second = NewWorld();
+
+      // Act: Run both to completion.
+      foreach (var world in new[] { first, second })
+      {
+        var generator = ProbeGenerator(world, new ProbeBuilder());
+        while (!generator.IsComplete()) generator.ExecuteStep();
+      }
+
+      // Assert: Identical maps and step counts.
+      DeepAssert.Equal(first.Map, second.Map);
+      Assert.True(first.Stats.Steps == 2 && second.Stats.Steps == 2, $"Steps: {first.Stats.Steps}, {second.Stats.Steps}.");
+    }
+  }
+
+  #endregion
+}

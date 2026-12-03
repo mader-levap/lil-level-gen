@@ -23,23 +23,23 @@ public sealed class LevelGenSessionTests
   private static readonly TimeSpan TerminalTimeout = TimeSpan.FromSeconds(10);
 
   /// <summary>
-  /// Config with a short placeholder sleep, giving tests a safe window to observe
+  /// Config with a short test builder sleep, giving tests a safe window to observe
   /// mid-run state (Running, hidden world) before the run reaches a terminal state.
-  /// The sleep is split evenly across the placeholder steps (100 ms per step by default).
+  /// The sleep is split evenly across the test builder steps (100 ms per step by default).
   /// </summary>
   /// <param name="sleep">Total ms the generator should sleep instead of doing generation.</param>
   /// <param name="failAtStart">If true, the generator fails at start.</param>
-  /// <param name="steps">How many placeholder steps the generation is split into.</param>
+  /// <param name="steps">How many test builder steps the generation is split into.</param>
   /// <param name="failGraphBuild">If true, the graph build reports failure.</param>
   /// <param name="failGraphValidation">If true, graph validation reports failure after a successful build.</param>
   /// <param name="endAtPhase">If not null, the run stops after this phase finishes.</param>
   /// <param name="warnGraphValidation">If true, a successful graph validation also reports a warning.</param>
-  private static CnfLevelGeneration Config(int sleep = 1000, bool failAtStart = false, int steps = CnfDebug.DefaultPlaceholderSteps, bool failGraphBuild = false, bool failGraphValidation = false, EnPhase? endAtPhase = null, bool warnGraphValidation = false)
+  private static CnfLevelGeneration Config(int sleep = 1000, bool failAtStart = false, int steps = CnfDebug.DefaultTestBuilderSteps, bool failGraphBuild = false, bool failGraphValidation = false, EnPhase? endAtPhase = null, bool warnGraphValidation = false)
   {
     return TestConfigs.WithDebug(new CnfDebug
     {
-      PlaceholderSleep = sleep,
-      PlaceholderSteps = steps,
+      TestBuilderSleep = sleep,
+      TestBuilderSteps = steps,
       FailAtStart = failAtStart,
       FailGraphBuild = failGraphBuild,
       FailGraphValidation = failGraphValidation,
@@ -101,7 +101,7 @@ public sealed class LevelGenSessionTests
       Assert.Equal(EnGenResult.Running, _session.Status().Result);
       Assert.Null(_session.World());
 
-      // Act: Wait for the placeholder work to end.
+      // Act: Wait for the test builder work to end.
       WaitForTerminal(_session);
 
       // Assert: A paused run exposes its partial world.
@@ -161,13 +161,13 @@ public sealed class LevelGenSessionTests
     }
 
     [Fact]
-    public void Start_WithPlaceholderStepsBelowOne_ThrowsNamingParameter()
+    public void Start_WithTestBuilderStepsBelowOne_ThrowsNamingParameter()
     {
-      // Arrange: Idle state and a config with a placeholder step count below one.
+      // Arrange: Idle state and a config with a test builder step count below one.
       var invalid = Config(steps: 0);
 
       // Act/Assert: Validation rejects the step count naming the offending parameter.
-      Assert.Throws<ArgumentOutOfRangeException>("PlaceholderSteps",
+      Assert.Throws<ArgumentOutOfRangeException>("TestBuilderSteps",
         () => _session.Start(EnRunKind.All, invalid));
 
       // Assert: The failed call left no claim behind.
@@ -358,7 +358,7 @@ public sealed class LevelGenSessionTests
     [Fact]
     public void Resume_WithStepKind_RepeatedlyEventuallyFinishes()
     {
-      // Arrange: A stepwise run over a three-step placeholder level.
+      // Arrange: A stepwise run over a three-step test builder level.
       Assert.True(_session.Start(EnRunKind.Step, Config(sleep: 0, steps: 3)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Paused, _session.Status().Result);
@@ -384,7 +384,7 @@ public sealed class LevelGenSessionTests
     [Fact]
     public void Resume_AfterExplicitPause_WithAllKind_Finishes()
     {
-      // Arrange: A whole-level run over a 100 ms-per-step placeholder level, long enough to
+      // Arrange: A whole-level run over a 100 ms-per-step test builder level, long enough to
       // pause into but short enough that the resumed remainder still finishes well in time.
       Assert.True(_session.Start(EnRunKind.All, Config(sleep: 1000, steps: 10)), "Start was refused.");
 
@@ -1299,7 +1299,7 @@ public sealed class LevelGenSessionTests
     [Fact]
     public async Task Cancel_DuringResumeClaimWindow_CancelsTheResumedRun()
     {
-      // Arrange: A paused stepwise run whose full placeholder sleep is paid on resume, so the
+      // Arrange: A paused stepwise run whose full test builder sleep is paid on resume, so the
       // resumed segment is long enough to observe and the paused run's source is still installed.
       Assert.True(_session.Start(EnRunKind.Step, Config(sleep: 2000)), "Start was refused.");
       WaitForTerminal(_session);

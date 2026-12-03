@@ -1,0 +1,53 @@
+using System;
+using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Stats;
+using LostInLimbo.LevelGen.Internal.Utils.Rng;
+
+namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
+
+/// <summary>
+/// Everything a map builder works with during one map step (or one completion/progress query).
+/// </summary>
+/// <remarks>
+/// The editor is created on first use (creating it checks the map and rebuilds its indices), so a context that
+/// only answers completion or progress stays cheap. Randomness comes only from <see cref="Random"/>, seeded by the
+/// caller: the world seed for the root step, the area's seed for an expansion.
+/// </remarks>
+internal sealed class MapBuildContext
+{
+  /// <summary>Lazily created editor over <see cref="Map"/>.</summary>
+  private LevelMapEditor? _editor;
+
+  /// <summary>
+  /// Creates a context.
+  /// </summary>
+  /// <param name="map">Map being generated.</param>
+  /// <param name="config">Valid generation config.</param>
+  /// <param name="stats">Statistics of the world; builders read them, the generator counts the steps.</param>
+  /// <param name="seed">Seed of <see cref="Random"/>.</param>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public MapBuildContext(LilMap map, CnfLevelGeneration config, LilStats stats, long seed)
+  {
+    Map = map ?? throw new ArgumentNullException(nameof(map));
+    Config = config ?? throw new ArgumentNullException(nameof(config));
+    Stats = stats ?? throw new ArgumentNullException(nameof(stats));
+    Random = new SeededRandom(seed);
+  }
+
+  /// <summary>Map being generated; change it only through <see cref="Editor"/>.</summary>
+  public LilMap Map { get; }
+
+  /// <summary>Generation config.</summary>
+  public CnfLevelGeneration Config { get; }
+
+  /// <summary>Statistics of the world (read only for builders).</summary>
+  public LilStats Stats { get; }
+
+  /// <summary>Random generator of this step.</summary>
+  public SeededRandom Random { get; }
+
+  /// <summary>Editor over <see cref="Map"/>, created on first use with the world seed.</summary>
+  public LevelMapEditor Editor => _editor ??= new LevelMapEditor(Map, Config.General.Seed);
+}

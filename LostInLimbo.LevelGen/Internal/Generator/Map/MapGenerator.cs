@@ -1,77 +1,128 @@
-using System.Threading;
+using System;
+using System.Linq;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Prepass;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 
 /// <summary>
-/// <para>Placeholder map pass; currently only advances the step counter (does not modify <c>LilMap</c>).</para>
+/// Map pass: runs one map step at a time through the registered map builders.
 /// </summary>
 /// <remarks>
-/// <para>Currently PLACEHOLDER.</para>
+/// <para>
+/// A step builds the root of an empty map with the root builder (forced by
+/// <see cref="Data.Config.Map.CnfMapDebug.ForcedBuilder"/>, otherwise the default), or expands the first live
+/// planned area (by depth, then id) with the builder that area names. The root builder decides completion and
+/// progress. Deterministic: every step's randomness is seeded from the world seed (root) or the area's seed.
+/// </para>
 /// </remarks>
-/// <param name="config">Configuration data for level generation. Must not be <see langword="null"/> and must be valid.</param>
-/// <param name="prepData">Preparatory data based on config.</param>
-/// <param name="world">World to modify.</param>
-internal sealed class MapGenerator(CnfLevelGeneration config, PrepData prepData, LilWorld world)
+internal sealed class MapGenerator
 {
   /// <summary>Configuration data for level generation.</summary>
-  private readonly CnfLevelGeneration _config = config;
-  /// <summary>Preparatory data based on config.</summary>
-  private readonly PrepData _prepData = prepData;
+  private readonly CnfLevelGeneration _config;
 
   /// <summary>World: partial or complete result of generation.</summary>
-  private readonly LilWorld _world = world;
+  private readonly LilWorld _world;
 
-  /// <summary>Total number of placeholder steps of this generator's configuration.</summary>
-  private int TotalSteps => _config.Debug?.PlaceholderSteps ?? CnfDebug.DefaultPlaceholderSteps;
+  /// <summary>Builder of the root; answers completion and progress.</summary>
+  private readonly AMapBuilder _rootBuilder;
+
+  /// <summary>Finds the builder an area names; null when unknown.</summary>
+  private readonly Func<string, AMapBuilder?> _findBuilder;
 
   /// <summary>
-  /// Executes one step of map generation.
+  /// Creates a map generator using the registered builders.
+  /// </summary>
+  /// <param name="config">Configuration data for level generation. Must not be <see langword="null"/> and must be valid.</param>
+  /// <param name="prepData">Preparatory data based on config (not used by the map pass yet).</param>
+  /// <param name="world">World to modify.</param>
+  public MapGenerator(CnfLevelGeneration config, PrepData prepData, LilWorld world)
+    : this(config, world, MapBuilderRegistry.RootBuilder(config.Map.DebugOpts),
+      name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null)
+  {
+    _ = prepData;
+  }
+
+  /// <summary>
+  /// Creates a map generator with explicit builders (seam for tests).
+  /// </summary>
+  /// <param name="config">Valid configuration data for level generation.</param>
+  /// <param name="world">World to modify.</param>
+  /// <param name="rootBuilder">Builder of the root; answers completion and progress.</param>
+  /// <param name="findBuilder">Finds the builder an area names; returns null when unknown.</param>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  internal MapGenerator(CnfLevelGeneration config, LilWorld world, AMapBuilder rootBuilder, Func<string, AMapBuilder?> findBuilder)
+  {
+    _config = config ?? throw new ArgumentNullException(nameof(config));
+    _world = world ?? throw new ArgumentNullException(nameof(world));
+    _rootBuilder = rootBuilder ?? throw new ArgumentNullException(nameof(rootBuilder));
+    _findBuilder = findBuilder ?? throw new ArgumentNullException(nameof(findBuilder));
+  }
+
+  /// <summary>
+  /// Executes one step of map generation and counts it in <see cref="Data.Result.Stats.LilStats.Steps"/>.
   /// </summary>
   /// <remarks>
-  /// <para>Currently PLACEHOLDER.</para>
-  /// <para>
-  /// Each step sleeps for <c>PlaceholderSleep / PlaceholderSteps</c> milliseconds as an
-  /// imitation of the work done in a single step. The sleep itself is a plain, uninterruptible
-  /// <see cref="Thread.Sleep(int)"/>.
-  /// Completed steps are counted in <see cref="Data.Result.Stats.LilStats.Steps"/> of <see cref="_world"/>,
-  /// which survives pausing and resuming because the owning <c>LevelGenerator</c> keeps its world alive.
-  /// </para>
+  /// Not cancellable inside: cancellation is checked between steps by the caller. A builder or editor exception
+  /// propagates (the map may be partially mutated).
   /// </remarks>
   /// <returns>
-  /// The outcome of the run: <see cref="EnGenerationOutcome.Success"/> or
-  /// <see cref="EnGenerationOutcome.BuildFailed"/> (map may be partially mutated).
+  /// <see cref="EnGenerationOutcome.Success"/>, or <see cref="EnGenerationOutcome.BuildFailed"/> when the planned area
+  /// names no registered builder or its builder left it planned (map may be partially mutated).
   /// </returns>
   public PhaseRunResult ExecuteStep()
   {
-    var sleepMilliseconds = _config.Debug?.PlaceholderSleep ?? CnfDebug.DefaultPlaceholderSleep;
-    var stepSleepMilliseconds = sleepMilliseconds / TotalSteps;
+    var map = _world.Map;
+    if (!map.Spaces.Any(space => !space.Removed))
+    {
+      _rootBuilder.BuildRoot(NewContext(_config.General.Seed));
+    }
+    else if (FirstPlanned(map) is { } area)
+    {
+      var name = map.Strings[area.Builder];
+      if (_findBuilder(name) is not { } builder)
+        return Fail($"Area {area.Id} names builder '{name}', which is not registered.", area.Id);
 
-    // Imitation of the work of a single step; deliberately not token-aware, this is handled by LevelGenerator.
-    Thread.Sleep(stepSleepMilliseconds);
+      builder.ExpandArea(NewContext(area.Seed), area);
+      if (!area.Removed && area.State == EnAreaState.Planned)
+        return Fail($"Builder '{name}' left area {area.Id} planned.", area.Id);
+    }
 
     _world.Stats.Steps++;
     return PhaseRunResult.Succeed();
   }
 
   /// <summary>
-  /// Estimates how much of the map phase is done, used for overall completion
-  /// (see <see cref="Status.GenerationProgress"/>).
+  /// Whether map generation is complete, as the root builder decides.
   /// </summary>
-  /// <remarks>
-  /// <para>Currently PLACEHOLDER: completed steps divided by the configured step count.</para>
-  /// <para>
-  /// The real map generator will not know its step count in advance and will estimate this
-  /// from its own criteria instead (for example areas placed versus areas planned). The
-  /// estimate should never decrease between steps of the same run.
-  /// </para>
-  /// </remarks>
+  /// <returns>True when complete.</returns>
+  public bool IsComplete() => _rootBuilder.IsComplete(NewContext(_config.General.Seed));
+
+  /// <summary>
+  /// Estimates how much of the map phase is done, used for overall completion
+  /// (see <see cref="Status.GenerationProgress"/>), as the root builder estimates it.
+  /// </summary>
   /// <returns>Fraction of the map phase that is done, from 0.0 to 1.0.</returns>
   public float EstimateProgress()
   {
-    var fraction = (float)_world.Stats.Steps / TotalSteps;
-    return fraction > 1.0f ? 1.0f : fraction;
+    var fraction = _rootBuilder.EstimateProgress(NewContext(_config.General.Seed));
+    return fraction < 0f ? 0f : fraction > 1f ? 1f : fraction;
   }
+
+  /// <summary>First live planned area by depth, then id; null when none.</summary>
+  private static LilMapArea? FirstPlanned(LilMap map) =>
+    map.Areas.Where(area => !area.Removed && area.State == EnAreaState.Planned)
+      .OrderBy(area => area.Depth).ThenBy(area => area.Id).FirstOrDefault();
+
+  /// <summary>A context over this world seeded with <paramref name="seed"/>.</summary>
+  private MapBuildContext NewContext(long seed) => new(_world.Map, _config, _world.Stats, seed);
+
+  /// <summary>A build failure naming the area.</summary>
+  private static PhaseRunResult Fail(string message, int areaId) =>
+    PhaseRunResult.FailBuild(LilResult.Fail(EnIssueCode.BuildFailure, message, LilIssueSubject.Area(areaId)));
 }

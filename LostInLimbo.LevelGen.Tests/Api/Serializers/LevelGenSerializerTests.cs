@@ -101,7 +101,7 @@ public sealed class LevelGenSerializerTests
         {
           General = new CnfGeneral { Seed = 1234, Degeneration = 0.5f },
           Graph = new CnfGraph { GraphBuilder = GraphTestSupport.CreateDefBuilder(EnGraphBuilder.Linear), Complexity = 5 },
-          Debug = new CnfDebug { PlaceholderSleep = 42 },
+          Debug = new CnfDebug { TestBuilderSleep = 42 },
         };
 
         // Act: Serialize then deserialize.
@@ -235,8 +235,8 @@ public sealed class LevelGenSerializerTests
 
       [Theory]
       [InlineData("{ \"general\": { \"degeneration\": -1 } }", "Degeneration")]
-      [InlineData("{ \"debug\": { \"placeholderSleep\": -1 } }", "PlaceholderSleep")]
-      [InlineData("{ \"debug\": { \"placeholderSteps\": 0 } }", "PlaceholderSteps")]
+      [InlineData("{ \"debug\": { \"testBuilderSleep\": -1 } }", "TestBuilderSleep")]
+      [InlineData("{ \"debug\": { \"testBuilderSteps\": 0 } }", "TestBuilderSteps")]
       [InlineData("{ \"graph\": { \"procOpts\": { \"relSecrets\": { \"amount\": -1 } } } }", "Amount")]
       [InlineData("{ \"graph\": { \"procOpts\": { \"nodeStyle\": { \"groupCount\": 0 } } } }", "GroupCount")]
       public void Deserialize_WithOutOfRangeValue_ThrowsNamingProperty(string json, string property)
