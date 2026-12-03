@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
-using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
@@ -18,7 +17,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
 /// <summary>
 /// Stage 3 of map validation, second part: rules about map objects: openings, features, passages, portals, the
-/// area tree, ownership, entities, pieces and the order of id lists. Runs
+/// area tree, ownership, entities and their collision, pieces and the order of id lists. Runs
 /// after <see cref="MapGeometryChecks"/>, only on maps that passed stages 1 and 2 (<see cref="MapIntegrity"/>),
 /// so references may be indexed without checks.
 /// </summary>
@@ -56,6 +55,7 @@ internal static partial class MapObjectChecks
       CheckAreaBounds,
       CheckOwnership,
       CheckEntities,
+      CheckEntityCollisions,
       CheckPieces,
       CheckIdListOrder);
   }

@@ -1,5 +1,4 @@
 using System.Numerics;
-using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
@@ -1228,6 +1227,115 @@ public sealed class MapObjectChecksTests
 
       // Act/Assert: Only the enum issue.
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Entity(2));
+    }
+  }
+
+  /// <summary>Entity collision: footprint, crossing, openings, overlap, and which entities are checked.</summary>
+  public sealed class CollisionTests
+  {
+    /// <summary>The Storey map with a prop copy of the chest (id 3), optionally changed.</summary>
+    private static LilMap StoreyWithChestCopy(Func<LilEntity, LilEntity>? change = null)
+    {
+      var map = Storey.Create();
+      var copy = map.Entities[0] with { Id = 3, Kind = EnEntityKind.Prop, PoiId = null };
+      map.Entities.Add(change?.Invoke(copy) ?? copy);
+      return map;
+    }
+
+    /// <summary>The Storey map's chest type, for changing its box.</summary>
+    private static LilEntityType ChestType(LilMap map) => map.EntityTypes[map.Entities[0].Type];
+
+    [Fact]
+    public void Overlap_IsReportedOnLaterEntity()
+    {
+      // Arrange: A copy of the chest at the same spot.
+      var map = StoreyWithChestCopy();
+
+      // Act/Assert: The copy overlaps the chest in the chest's cell.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityOverlap,
+        LilIssueSubject.Entity(3), LilIssueSubject.Entity(1), LilIssueSubject.Cell(1, new LilPoint(0, 0, 0)));
+    }
+
+    [Fact]
+    public void FootprintOnUnownedCell_IsReported()
+    {
+      // Arrange: The chest box reaches 0.1 m into unowned cell (−1, 0, 0).
+      var map = Storey.Create();
+      ChestType(map).BoxMin = new Vector3(-0.6f, -0.25f, 0);
+
+      // Act/Assert: Reported with that cell.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityFootprintInvalid, LilIssueSubject.Entity(1), LilIssueSubject.Cell(1, new LilPoint(-1, 0, 0)));
+    }
+
+    [Fact]
+    public void SurfaceWithoutMount_IsReported()
+    {
+      // Arrange: The unmounted chest's type claims a surface.
+      var map = Storey.Create();
+      ChestType(map).Occupancy = EnOccupancy.Surface;
+
+      // Act/Assert: Reported, naming only the entity.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityFootprintInvalid, LilIssueSubject.Entity(1));
+    }
+
+    [Fact]
+    public void CrossingWall_IsReported()
+    {
+      // Arrange: The chest box widened to x 0.25..2.1, through the wall on plane X = 2.
+      var map = Storey.Create();
+      ChestType(map).BoxMax = new Vector3(1.6f, 0.25f, 0.5f);
+
+      // Act/Assert: The wall face is named.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityCrossesBoundary,
+        LilIssueSubject.Entity(1), LilIssueSubject.Face(1, new LilFaceRef(new LilPoint(2, 0, 0), EnDimension.X)));
+    }
+
+    [Fact]
+    public void CoveringWindow_IsReported()
+    {
+      // Arrange: In the one-room map, a chair-type entity touching the south wall at the window (opening 2).
+      var map = TestMaps.OneRoom.Create();
+      map.Entities.Add(new LilEntity
+      {
+        Id = map.Entities.Count + 1, Kind = EnEntityKind.Prop, Type = map.Entities[1].Type, SpaceId = 1,
+        Anchor = new LilPoint(1, 0, 1), Position = new Vector3(1.5f, 0.25f, 1.25f),
+      });
+
+      // Act/Assert: The window face is named.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityBlocksOpening,
+        LilIssueSubject.Entity(4), LilIssueSubject.Opening(2), LilIssueSubject.Face(1, new LilFaceRef(new LilPoint(1, 0, 1), EnDimension.Y)));
+    }
+
+    [Fact]
+    public void SolidWrittenAfterPlacement_IsReported()
+    {
+      // Arrange: The chest widened over cells (0..1, 0, 0), then cell (1, 0, 0) filled solid behind the editor's back.
+      var map = Storey.Create();
+      ChestType(map).BoxMax = new Vector3(0.9f, 0.25f, 0.5f);
+      map.Spaces[0].WriteCell(new LilPoint(1, 0, 0), LilCell.Solid(0));
+
+      // Act/Assert: The footprint problem is among the issues.
+      IssueAssert.Contains(Validate(map), EnIssueCode.MapEntityFootprintInvalid, LilIssueSubject.Entity(1), LilIssueSubject.Cell(1, new LilPoint(1, 0, 0)));
+    }
+
+    [Fact]
+    public void EntityWithPositionOutsideAnchor_IsNotCheckedForCollision()
+    {
+      // Arrange: The chest copy, its position moved out of its anchor cell.
+      var map = StoreyWithChestCopy(copy => copy with { Position = new Vector3(0.5f, 0.5f, 1.6f) });
+
+      // Act/Assert: Only the position issue, no overlap.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityPositionOutsideAnchor, LilIssueSubject.Entity(3));
+    }
+
+    [Fact]
+    public void RemovedEntity_IsNotChecked()
+    {
+      // Arrange: A removed copy of the chest at the same spot.
+      var map = StoreyWithChestCopy(copy => copy with { Removed = true });
+
+      // Act/Assert: No issue.
+      IssueAssert.Clean(Validate(map));
     }
   }
 

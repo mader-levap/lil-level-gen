@@ -225,7 +225,7 @@ internal static partial class MapObjectChecks
 
   #region Entities
 
-  /// <summary>Enums, anchor, position, type, POI link, mount plane and support of every live entity.</summary>
+  /// <summary>Enums, anchor, position, type, POI link, mount plane and support of every live entity (collision: <see cref="CheckEntityCollisions"/>).</summary>
   private static void CheckEntities(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     var poiOwners = new Dictionary<Guid, int>();
@@ -267,6 +267,53 @@ internal static partial class MapObjectChecks
         issues.Error(EnIssueCode.MapEntityMountUnsupported, $"{name} has no support at mount {entity.Mount} of cell {Format(entity.Anchor)}.",
           subject, LilIssueSubject.Cell(entity.SpaceId, entity.Anchor));
     }
+  }
+
+  /// <summary>
+  /// Entity collision of every live entity whose anchor, position, rotation and type are sound (others are
+  /// reported by <see cref="CheckEntities"/> or the geometry checks): placement against geometry
+  /// (<see cref="EntityPlacementRules.CheckPlacement"/>) and overlap with an earlier entity (subjects: the entity,
+  /// the holder, the first shared cell; one issue per holder, ascending). In id order; on a contested slot the
+  /// lower id is the holder.
+  /// </summary>
+  private static void CheckEntityCollisions(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    var holders = new Dictionary<LilSlotRef, int>();
+    foreach (var entity in MapObjects.Live(map.Entities))
+    {
+      cancellationToken.ThrowIfCancellationRequested();
+      if (!IsPlacementCheckable(map, entity)) continue;
+      var space = map.Spaces[entity.SpaceId - 1];
+      var type = map.EntityTypes[entity.Type];
+      var subject = LilIssueSubject.Entity(entity.Id);
+      var name = $"Entity {entity.Id}";
+      EntityPlacementRules.CheckPlacement(map, space, entity, type, name, issues, subject);
+
+      var slots = EntityFootprint.Slots(entity, type);
+      foreach (var (holder, cell) in EntityPlacementRules.FindOverlaps(slots, holders))
+        issues.Error(EnIssueCode.MapEntityOverlap, $"{name} overlaps entity {holder} in cell {Format(cell)}.",
+          subject, LilIssueSubject.Entity(holder), LilIssueSubject.Cell(entity.SpaceId, cell));
+      foreach (var slot in slots)
+        if (!holders.ContainsKey(slot)) holders.Add(slot, entity.Id);
+    }
+  }
+
+  /// <summary>
+  /// Whether an entity passes every rule its footprint depends on: defined mount, a non-zero type whose box
+  /// and occupancy are valid, finite position and unit rotation, anchor and position within the limits,
+  /// position in the anchor box (and on the mount plane when mounted), anchor inside the space bounds, owned
+  /// and not solid. A missing support does not matter.
+  /// </summary>
+  private static bool IsPlacementCheckable(LilMap map, LilEntity entity)
+  {
+    if (!EnumBytes.IsDefined(entity.Mount) || entity.Type == 0) return false;
+    if (!EntityFootprint.CanCompute(entity, map.EntityTypes[entity.Type]) || !MapRules.IsUnitRotation(entity.Rotation)) return false;
+    if (!CoordinateLimits.IsCellInLimits(entity.Anchor) || !CoordinateLimits.IsPositionInLimits(entity.Position)) return false;
+    if (!MapRules.IsInAnchorBox(entity.Position, entity.Anchor)) return false;
+    if (entity.Mount != EnMount.None && !MapRules.IsOnMountPlane(entity.Position, entity.Anchor, entity.Mount)) return false;
+    var space = map.Spaces[entity.SpaceId - 1];
+    return space.Bounds is { } bounds && bounds.Contains(entity.Anchor)
+      && space.GetCell(entity.Anchor).Fill != EnCellFill.Solid && space.GetOwner(entity.Anchor) != 0;
   }
 
   /// <summary>The anchor lies inside the space bounds, in an owned, non-solid cell (one issue, first problem).</summary>

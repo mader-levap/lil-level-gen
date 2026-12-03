@@ -6,7 +6,7 @@ Design background and decisions: `MAP-NOTES.md` (D1..D10). Entity collision is D
 
 ## Status
 
-- Designed 2026-12-02. C1, C2 and C3 done 2026-12-03; the rest not started. Do not execute without an explicit command.
+- Designed 2026-12-02. C1 to C4 done 2026-12-03; the rest not started. Do not execute without an explicit command.
 - Stop after every phase.
 
 ## Goals
@@ -57,7 +57,7 @@ Phases, stop after each:
   - `FindEntityConflicts`;
   - `RemoveEntity` frees slots;
   - the index is rebuilt when an editor is built on a loaded map.
-- **C4. Validator:** wire `MapEntityFootprintInvalid`, `MapEntityCrossesBoundary`, `MapEntityBlocksOpening` (shared `EntityPlacementRules`) and `MapEntityOverlap` (local slot map) into the objects stage. The codes and the placement rules came in C3, the type table checks in C1.
+- **C4. Validator (done 2026-12-03):** wire `MapEntityFootprintInvalid`, `MapEntityCrossesBoundary`, `MapEntityBlocksOpening` (shared `EntityPlacementRules`) and `MapEntityOverlap` (local slot map) into the objects stage. The codes and the placement rules came in C3, the type table checks in C1.
 - **C5. Docs:** Map section of `GENERATOR.md`, `MAP.md`.
 
 Required tests (hand-made maps):
@@ -338,3 +338,4 @@ Materials:
 - 2026-12-03: C1 done. `MapEntityTypeInvalid` split into `MapEntityTypeBoxInvalid` and `MapEntityTypeOccupancyInvalid`, with the reused table codes; the `MapEntityKeyMissing` → `MapEntityTypeMissing` rename moved from C4 into C1. Box rule made precise: `Body` needs volume, other boxes may be flat or a point.
 - 2026-12-03: C2 done. Footprint is a `LilBox`; a collapsed (flat) axis on a grid plane takes the anchor's cell; contact claims only the footprint's outer faces; slot key is `LilSlotRef`; `WorldBox` added.
 - 2026-12-03: C3 done. `FindEntityConflicts` returns `LilIssue`s with the validator's codes, so the four collision codes and the shared placement rules moved from C4 into C3. Any `BlocksMovement` face blocks crossing, openings included.
+- 2026-12-03: C4 done. Validator checks collision only for entities whose anchor, position, rotation and type are sound; overlap subjects are entity, holder, cell; editor and validator share `EntityPlacementRules.FindOverlaps`.

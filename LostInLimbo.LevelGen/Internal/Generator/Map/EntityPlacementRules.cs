@@ -48,6 +48,21 @@ internal static class EntityPlacementRules
     CheckOpenings(space, EntityFootprint.Slots(entity, type), name, issues, entitySubjects);
   }
 
+  /// <summary>
+  /// Find the entities already holding slots an entity claims, each with the first shared cell (in slot order).
+  /// </summary>
+  /// <param name="slots">The entity's claimed slots, as <see cref="EntityFootprint.Slots"/> lists them.</param>
+  /// <param name="holders">Slot → id of the entity holding it.</param>
+  /// <returns>Holder id → first shared cell, in ascending holder id order; empty when nothing is shared.</returns>
+  public static SortedDictionary<int, LilPoint> FindOverlaps(IReadOnlyList<LilSlotRef> slots, IReadOnlyDictionary<LilSlotRef, int> holders)
+  {
+    var firstShared = new SortedDictionary<int, LilPoint>();
+    foreach (var slot in slots)
+      if (holders.TryGetValue(slot, out var holder) && !firstShared.ContainsKey(holder))
+        firstShared.Add(holder, slot.Cell);
+    return firstShared;
+  }
+
   /// <summary>Surface without mount, anchor not covered, first bad cell: one issue, first problem.</summary>
   private static void CheckFootprint(LilSpace space, LilEntity entity, LilEntityType type, LilBox cells, string name,
     IssueCollector issues, LilIssueSubject[] entitySubjects)

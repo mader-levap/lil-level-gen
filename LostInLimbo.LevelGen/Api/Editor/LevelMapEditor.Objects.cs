@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -219,11 +218,7 @@ public sealed partial class LevelMapEditor
   /// <summary>One overlap error per live entity holding a claimed slot, ascending id, with the first shared cell.</summary>
   private void CollectOverlaps(LilEntity entity, LilEntityType type, IssueCollector issues)
   {
-    var firstShared = new SortedDictionary<int, LilPoint>();
-    foreach (var slot in EntityFootprint.Slots(entity, type))
-      if (_slotHolders.TryGetValue(slot, out var holder) && !firstShared.ContainsKey(holder))
-        firstShared.Add(holder, slot.Cell);
-    foreach (var (holder, cell) in firstShared)
+    foreach (var (holder, cell) in EntityPlacementRules.FindOverlaps(EntityFootprint.Slots(entity, type), _slotHolders))
       issues.Error(EnIssueCode.MapEntityOverlap, $"The entity overlaps live entity {holder} in cell {MapText.Format(cell)}.",
         LilIssueSubject.Entity(holder), LilIssueSubject.Cell(entity.SpaceId, cell));
   }

@@ -203,12 +203,12 @@ public sealed class MapGeometryChecksTests
     [Fact]
     public void EntityTypeFlatSurfaceAndPointMarker_AreValid()
     {
-      // Arrange: The chair type made a flat decal; a point marker type added.
+      // Arrange: A flat decal type and a point marker type added (no entity uses them).
       var map = Annexed.Create();
-      map.EntityTypes[1].BoxMax = map.EntityTypes[1].BoxMax with { Z = map.EntityTypes[1].BoxMin.Z };
-      map.EntityTypes[1].Occupancy = EnOccupancy.Surface;
+      map.Strings.Add("decal");
+      map.EntityTypes.Add(new LilEntityType { Id = 2, Key = map.Strings.Count - 1, BoxMin = new Vector3(-0.5f, -0.5f, 0), BoxMax = new Vector3(0.5f, 0.5f, 0), Occupancy = EnOccupancy.Surface });
       map.Strings.Add("marker");
-      map.EntityTypes.Add(new LilEntityType { Id = 2, Key = map.Strings.Count - 1 });
+      map.EntityTypes.Add(new LilEntityType { Id = 3, Key = map.Strings.Count - 1 });
 
       // Act/Assert: No issue.
       IssueAssert.Clean(Validate(map));
