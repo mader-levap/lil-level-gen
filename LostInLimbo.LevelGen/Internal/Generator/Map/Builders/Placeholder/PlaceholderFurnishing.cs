@@ -1,0 +1,455 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using LostInLimbo.LevelGen.Data.Edit.Map;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Utils.Rng;
+using static LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder.PlaceholderRoom;
+
+namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
+
+/// <summary>
+/// Entities of the placeholder room: the debug entity types, the player spawn, the door clearance (a
+/// <see cref="EnEntityKind.Reserve"/> entity), one or two lights and props. Every placement goes through the editor's
+/// collision rules, so entities never overlap, cross walls or cover openings.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Local boxes follow the entity convention (Z up, +Y forward). Floor items (and the wardrobe) pivot at the bottom
+/// centre, wall items at the back centre with the box growing towards +Y, the ceiling lamp at the top centre.
+/// Floor items get a random quarter turn and are centred in the cells they cover; wall-bound items turn so local +Y
+/// points into the room: −90° on the −X wall, +90° on +X, 0° on −Y, 180° on +Y.
+/// </para>
+/// <para>
+/// Props are budgeted by floor area (cells their footprint covers): a random target between
+/// <see cref="MinPropArea"/> and <see cref="MaxPropArea"/>. Wall items take no floor and are capped separately by
+/// <see cref="WallItemCap"/>.
+/// </para>
+/// <para>
+/// Random draws, in order: the first lamp key; per placement try, the candidate (floor: quarter turn, then cell; wall:
+/// column; ceiling: cell); the second-light roll and key; the prop area target; per prop pick, the weighted key, then
+/// its tries. Deterministic for the same room and random sequence.
+/// </para>
+/// </remarks>
+internal static class PlaceholderFurnishing
+{
+  #region Constants
+
+  /// <summary>Prefix of every debug entity type key.</summary>
+  public const string KeyPrefix = "debug.ent.";
+
+  /// <summary>Chance of a second light (with a different key than the first).</summary>
+  public const float SecondLightChance = 0.15f;
+
+  /// <summary>Floor cells per cell of the minimum prop area.</summary>
+  public const int FloorCellsPerMinPropArea = 8;
+
+  /// <summary>Floor cells per cell of the maximum prop area.</summary>
+  public const int FloorCellsPerMaxPropArea = 4;
+
+  /// <summary>Wall columns per allowed wall item (painting, wall clock).</summary>
+  public const int WallColumnsPerWallItem = 4;
+
+  /// <summary>Prop picks allowed per cell of the maximum prop area; ends the loop in a crowded room.</summary>
+  public const int PicksPerAreaCell = 4;
+
+  /// <summary>Random spots tried per placement before giving up.</summary>
+  public const int PlacementTries = 20;
+
+  /// <summary>Inset of the door clearance box from its cells on every side, in metres; above the contact distance, so it claims volume only.</summary>
+  public const float ClearanceInset = 0.15f;
+
+  /// <summary>Rows (cells up from the floor) kept clear in front of the door; the door's height.</summary>
+  public const int ClearanceRows = DoorHeight;
+
+  /// <summary>Half of a cell, in metres.</summary>
+  private const float HalfCell = 0.5f;
+
+  #endregion
+
+  #region Item definitions
+
+  /// <summary>How an item is placed.</summary>
+  internal enum EnItemPlacement : byte
+  {
+    /// <summary>On the floor, centred in the cells it covers, random quarter turn.</summary>
+    Floor,
+    /// <summary>On the floor, back flush against a wall (wardrobe).</summary>
+    WallFloor,
+    /// <summary>On a wall, in the middle of <see cref="WindowRow"/>.</summary>
+    Wall,
+    /// <summary>On the ceiling, in the top layer.</summary>
+    Ceiling,
+    /// <summary>Reservation in front of the door; not placed by random tries.</summary>
+    Reserve,
+  }
+
+  /// <summary>One debug entity type and how it is placed.</summary>
+  /// <param name="Key">Key without <see cref="KeyPrefix"/>.</param>
+  /// <param name="Kind">Kind of its entities.</param>
+  /// <param name="Placement">How it is placed.</param>
+  /// <param name="BoxMin">Local box minimum, metres, relative to the pivot.</param>
+  /// <param name="BoxMax">Local box maximum, metres, relative to the pivot.</param>
+  /// <param name="Occupancy">Claimed slots.</param>
+  internal sealed record ItemDef(string Key, EnEntityKind Kind, EnItemPlacement Placement, Vector3 BoxMin, Vector3 BoxMax, EnOccupancy Occupancy)
+  {
+    /// <summary>The full type key.</summary>
+    public string FullKey => KeyPrefix + Key;
+
+    /// <summary>A floor item (or wardrobe) of width × depth × height, pivot at the bottom centre.</summary>
+    public static ItemDef OnFloor(string key, EnEntityKind kind, EnItemPlacement placement, float width, float depth, float height, EnOccupancy occupancy) =>
+      new(key, kind, placement, new Vector3(-width / 2, -depth / 2, 0), new Vector3(width / 2, depth / 2, height), occupancy);
+
+    /// <summary>A wall item, pivot at the back centre, depth towards +Y.</summary>
+    public static ItemDef OnWall(string key, float width, float depth, float height, EnOccupancy occupancy) =>
+      new(key, EnEntityKind.Prop, EnItemPlacement.Wall, new Vector3(-width / 2, 0, -height / 2), new Vector3(width / 2, depth, height / 2), occupancy);
+
+    /// <summary>A ceiling item, pivot at the top centre.</summary>
+    public static ItemDef OnCeiling(string key, float width, float depth, float height, EnOccupancy occupancy) =>
+      new(key, EnEntityKind.Prop, EnItemPlacement.Ceiling, new Vector3(-width / 2, -depth / 2, -height), new Vector3(width / 2, depth / 2, 0), occupancy);
+  }
+
+  /// <summary>The player spawn.</summary>
+  public static readonly ItemDef Spawn = ItemDef.OnFloor("spawn.start", EnEntityKind.Spawn, EnItemPlacement.Floor, 0.6f, 0.6f, 1.8f, EnOccupancy.Body);
+
+  /// <summary>Standing lamp.</summary>
+  public static readonly ItemDef LampStanding = ItemDef.OnFloor("lamp.standing", EnEntityKind.Prop, EnItemPlacement.Floor, 0.4f, 0.4f, 1.7f, EnOccupancy.Body);
+
+  /// <summary>Ceiling lamp.</summary>
+  public static readonly ItemDef LampCeiling = ItemDef.OnCeiling("lamp.ceiling", 0.5f, 0.5f, 0.4f, EnOccupancy.Surface | EnOccupancy.Body);
+
+  /// <summary>Wall lamp.</summary>
+  public static readonly ItemDef LampWall = ItemDef.OnWall("lamp.wall", 0.3f, 0.2f, 0.3f, EnOccupancy.Surface | EnOccupancy.Body);
+
+  /// <summary>Chair.</summary>
+  public static readonly ItemDef Chair = ItemDef.OnFloor("chair", EnEntityKind.Prop, EnItemPlacement.Floor, 0.5f, 0.5f, 0.9f, EnOccupancy.Body);
+
+  /// <summary>Table (two cells long).</summary>
+  public static readonly ItemDef Table = ItemDef.OnFloor("table", EnEntityKind.Prop, EnItemPlacement.Floor, 1.6f, 0.8f, 0.75f, EnOccupancy.Body);
+
+  /// <summary>Wardrobe, against a wall.</summary>
+  public static readonly ItemDef Wardrobe = ItemDef.OnFloor("wardrobe", EnEntityKind.Prop, EnItemPlacement.WallFloor, 1.0f, 0.6f, 2.0f, EnOccupancy.Body);
+
+  /// <summary>Carpet (2 × 2 cells, flat enough to lie under bodies).</summary>
+  public static readonly ItemDef Carpet = ItemDef.OnFloor("carpet", EnEntityKind.Prop, EnItemPlacement.Floor, 2.0f, 2.0f, 0.01f, EnOccupancy.Surface);
+
+  /// <summary>Wall clock.</summary>
+  public static readonly ItemDef WallClock = ItemDef.OnWall("wallclock", 0.3f, 0.05f, 0.3f, EnOccupancy.Surface);
+
+  /// <summary>Painting.</summary>
+  public static readonly ItemDef Painting = ItemDef.OnWall("painting", 0.8f, 0.05f, 0.6f, EnOccupancy.Surface);
+
+  /// <summary>
+  /// Door clearance: the door's column of cells, <see cref="ClearanceRows"/> high, inset <see cref="ClearanceInset"/>;
+  /// pivot at the bottom centre of its floor cell.
+  /// </summary>
+  public static readonly ItemDef DoorClearance = new("reserve.clearance.door", EnEntityKind.Reserve, EnItemPlacement.Reserve,
+    new Vector3(-HalfCell + ClearanceInset, -HalfCell + ClearanceInset, ClearanceInset),
+    new Vector3(HalfCell - ClearanceInset, HalfCell - ClearanceInset, ClearanceRows - ClearanceInset), EnOccupancy.Body);
+
+  /// <summary>Every item, in the order their types are added.</summary>
+  public static readonly IReadOnlyList<ItemDef> Items =
+    [Spawn, LampStanding, LampCeiling, LampWall, Chair, Table, Wardrobe, Carpet, WallClock, Painting, DoorClearance];
+
+  /// <summary>The lights, in fallback order.</summary>
+  public static readonly IReadOnlyList<ItemDef> Lamps = [LampStanding, LampCeiling, LampWall];
+
+  /// <summary>Props and their pick weights, in a fixed order.</summary>
+  public static readonly IReadOnlyList<(ItemDef Item, int Weight)> PropWeights =
+    [(Chair, 3), (Table, 2), (Carpet, 2), (Painting, 2), (Wardrobe, 1), (WallClock, 1)];
+
+  #endregion
+
+  #region Budget rules
+
+  /// <summary>Minimum prop floor area for a room: one cell per <see cref="FloorCellsPerMinPropArea"/> floor cells, at least 1.</summary>
+  /// <param name="floorCells">Floor cells of the room.</param>
+  /// <returns>The minimum area, in cells.</returns>
+  internal static int MinPropArea(int floorCells) => Math.Max(1, floorCells / FloorCellsPerMinPropArea);
+
+  /// <summary>Maximum prop floor area: one cell per <see cref="FloorCellsPerMaxPropArea"/> floor cells, at least the minimum.</summary>
+  /// <param name="floorCells">Floor cells of the room.</param>
+  /// <returns>The maximum area, in cells.</returns>
+  internal static int MaxPropArea(int floorCells) => Math.Max(MinPropArea(floorCells), floorCells / FloorCellsPerMaxPropArea);
+
+  /// <summary>Floor cells an item covers when centred in its cells (any quarter turn): ceil(width) × ceil(depth).</summary>
+  /// <param name="item">The item.</param>
+  /// <returns>Its floor area, in cells.</returns>
+  internal static int FloorArea(ItemDef item)
+  {
+    var size = item.BoxMax - item.BoxMin;
+    return CellsSpanned(size.X) * CellsSpanned(size.Y);
+  }
+
+  /// <summary>Most wall items (painting, wall clock) a room gets: one per <see cref="WallColumnsPerWallItem"/> wall columns.</summary>
+  /// <param name="room">Room box.</param>
+  /// <returns>The cap.</returns>
+  internal static int WallItemCap(LilBox room) => WallColumns(room).Count / WallColumnsPerWallItem;
+
+  /// <summary>
+  /// Pick one entry with probability proportional to its weight: one draw in [0, total weight), mapped over the
+  /// cumulative weights in list order. Deterministic for the same random sequence.
+  /// </summary>
+  /// <typeparam name="T">Entry type.</typeparam>
+  /// <param name="random">Random generator.</param>
+  /// <param name="entries">Entries and their non-negative weights, in a fixed order.</param>
+  /// <returns>The picked entry.</returns>
+  /// <exception cref="ArgumentException">A weight is negative, or the weights sum to zero.</exception>
+  internal static T PickWeighted<T>(SeededRandom random, IReadOnlyList<(T Item, int Weight)> entries)
+  {
+    if (entries.Any(entry => entry.Weight < 0)) throw new ArgumentException("Weights must not be negative.", nameof(entries));
+    var total = entries.Sum(entry => entry.Weight);
+    if (total <= 0) throw new ArgumentException("Weights must sum to more than zero.", nameof(entries));
+    var draw = random.NextInt(total);
+    foreach (var (item, weight) in entries)
+    {
+      if (draw < weight) return item;
+      draw -= weight;
+    }
+    throw new InvalidOperationException("Unreachable: the draw is below the total weight.");
+  }
+
+  /// <summary>The floor-layer room cell in front of the door.</summary>
+  /// <param name="layout">The room and its door.</param>
+  /// <returns>The cell.</returns>
+  internal static LilPoint ClearanceCell(RoomLayout layout) => CellBeside(layout.Door, layout.Room.Min.Z);
+
+  /// <summary>Cells spanned by an extent when centred in whole cells.</summary>
+  private static int CellsSpanned(float extent) => Math.Max(1, (int)MathF.Ceiling(extent - MapTolerances.PositionEpsilon));
+
+  /// <summary>The room cell beside a wall column, at a height.</summary>
+  private static LilPoint CellBeside(WallColumn column, int z)
+  {
+    var wall = column.Wall;
+    var inner = wall.IsPlus ? wall.Plane - 1 : wall.Plane;
+    return wall.Axis == EnDimension.X ? new LilPoint(inner, column.U, z) : new LilPoint(column.U, inner, z);
+  }
+
+  #endregion
+
+  /// <summary>
+  /// Furnish the room: add the debug entity types, then the spawn, the door clearance, the lights and the props.
+  /// </summary>
+  /// <param name="context">Step context (editor and random).</param>
+  /// <param name="inside">The room area.</param>
+  /// <param name="layout">The room box and door, from <see cref="PlaceholderRoom.Build"/>.</param>
+  /// <exception cref="InvalidOperationException">No light fits (cannot happen in a built room).</exception>
+  public static void Furnish(MapBuildContext context, LilMapArea inside, RoomLayout layout) =>
+    new Furnisher(context, inside.SpaceId, layout).Run();
+
+  /// <summary>State of one furnishing run.</summary>
+  private sealed class Furnisher
+  {
+    /// <summary>Step context.</summary>
+    private readonly MapBuildContext _context;
+
+    /// <summary>Space of the room.</summary>
+    private readonly int _spaceId;
+
+    /// <summary>Room box and door.</summary>
+    private readonly RoomLayout _layout;
+
+    /// <summary>Wall columns of the room, in <see cref="WallColumns"/> order.</summary>
+    private readonly IReadOnlyList<WallColumn> _columns;
+
+    /// <summary>Entity type index of each item (lookup only).</summary>
+    private readonly Dictionary<ItemDef, ushort> _types = new();
+
+    /// <summary>Creates the run.</summary>
+    public Furnisher(MapBuildContext context, int spaceId, RoomLayout layout)
+    {
+      _context = context;
+      _spaceId = spaceId;
+      _layout = layout;
+      _columns = WallColumns(layout.Room);
+    }
+
+    /// <summary>Room box.</summary>
+    private LilBox Room => _layout.Room;
+
+    /// <summary>Random generator.</summary>
+    private SeededRandom Random => _context.Random;
+
+    /// <summary>Run every pass in order.</summary>
+    public void Run()
+    {
+      foreach (var item in Items)
+        _types.Add(item, _context.Editor.AddEntityType(new LilEntityTypeSpec
+        {
+          Key = item.FullKey, BoxMin = item.BoxMin, BoxMax = item.BoxMax, Occupancy = item.Occupancy,
+        }));
+      AddSpawn();
+      AddClearance();
+      AddLights();
+      AddProps();
+    }
+
+    /// <summary>The spawn in the centre floor cell (ties: lower X and Y); far from the walls, so it always fits.</summary>
+    private void AddSpawn()
+    {
+      var cell = new LilPoint(Room.Min.X + (Room.Size.X - 1) / 2, Room.Min.Y + (Room.Size.Y - 1) / 2, Room.Min.Z);
+      _context.Editor.AddEntity(Spec(Spawn, CellCentre(cell), cell, EnMount.Floor, Quaternion.Identity));
+    }
+
+    /// <summary>The door clearance reservation, standing in the cell in front of the door.</summary>
+    private void AddClearance()
+    {
+      var cell = ClearanceCell(_layout);
+      _context.Editor.AddEntity(Spec(DoorClearance, CellCentre(cell), cell, EnMount.None, Quaternion.Identity));
+    }
+
+    /// <summary>One light (falling back through the other keys), sometimes a second one with another key.</summary>
+    private void AddLights()
+    {
+      var first = Lamps[Random.NextInt(Lamps.Count)];
+      var placed = TryPlace(first) ? first : Lamps.Where(lamp => lamp != first).FirstOrDefault(TryPlace);
+      if (placed is null) throw new InvalidOperationException("No light fits in the placeholder room.");
+
+      if (!Random.NextBool(SecondLightChance)) return;
+      var others = Lamps.Where(lamp => lamp != placed).ToList();
+      TryPlace(others[Random.NextInt(others.Count)]);
+    }
+
+    /// <summary>Props until the floor area target is reached, the pick limit runs out, or both.</summary>
+    private void AddProps()
+    {
+      var floorCells = Room.Size.X * Room.Size.Y;
+      var maxArea = MaxPropArea(floorCells);
+      var target = Random.NextIntInclusive(MinPropArea(floorCells), maxArea);
+      var wallCap = WallItemCap(Room);
+      var (area, wallItems) = (0, 0);
+      for (var pick = 0; pick < PicksPerAreaCell * maxArea && area < target; pick++)
+      {
+        var item = PickWeighted(Random, PropWeights);
+        if (item.Placement == EnItemPlacement.Wall)
+        {
+          if (wallItems < wallCap && TryPlace(item)) wallItems++;
+          continue;
+        }
+        var itemArea = FloorArea(item);
+        if (area + itemArea > maxArea) continue;
+        if (TryPlace(item)) area += itemArea;
+      }
+    }
+
+    /// <summary>Try random spots for an item; add it at the first that fits.</summary>
+    /// <returns>Whether it was placed.</returns>
+    private bool TryPlace(ItemDef item)
+    {
+      var editor = _context.Editor;
+      for (var attempt = 0; attempt < PlacementTries; attempt++)
+      {
+        var spec = Candidate(item);
+        if (editor.FindEntityConflicts(spec).Count > 0) continue;
+        editor.AddEntity(spec);
+        return true;
+      }
+      return false;
+    }
+
+    /// <summary>A random spot for an item.</summary>
+    private LilEntitySpec Candidate(ItemDef item) => item.Placement switch
+    {
+      EnItemPlacement.Floor => FloorCandidate(item),
+      EnItemPlacement.WallFloor => WallFloorCandidate(item),
+      EnItemPlacement.Wall => WallCandidate(item),
+      EnItemPlacement.Ceiling => CeilingCandidate(item),
+      _ => throw new InvalidOperationException($"Item {item.Key} is not placed by random tries."),
+    };
+
+    /// <summary>Random quarter turn, then a random block of cells that holds it; centred in that block.</summary>
+    private LilEntitySpec FloorCandidate(ItemDef item)
+    {
+      var quarter = Random.NextInt(4);
+      var size = item.BoxMax - item.BoxMin;
+      var (spanX, spanY) = quarter % 2 == 0
+        ? (CellsSpanned(size.X), CellsSpanned(size.Y))
+        : (CellsSpanned(size.Y), CellsSpanned(size.X));
+      var countX = Room.Size.X - spanX + 1;
+      var countY = Room.Size.Y - spanY + 1;
+      var index = Random.NextInt(countX * countY);
+      var cell = new LilPoint(Room.Min.X + index % countX, Room.Min.Y + index / countX, Room.Min.Z);
+      var position = new Vector3(cell.X + spanX / 2f, cell.Y + spanY / 2f, cell.Z);
+      var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, quarter * MathF.PI / 2);
+      return Spec(item, position, cell, EnMount.Floor, rotation);
+    }
+
+    /// <summary>Random wall column; the item stands on the floor beside it, back flush with the wall.</summary>
+    private LilEntitySpec WallFloorCandidate(ItemDef item)
+    {
+      var column = _columns[Random.NextInt(_columns.Count)];
+      var cell = CellBeside(column, Room.Min.Z);
+      var halfDepth = (item.BoxMax.Y - item.BoxMin.Y) / 2;
+      var position = OnWall(column, cell.Z) + InwardNormal(column.Wall) * halfDepth;
+      return Spec(item, position, cell, EnMount.Floor, FacingRoom(column.Wall));
+    }
+
+    /// <summary>Random wall column; the item hangs on it in the middle of the window row.</summary>
+    private LilEntitySpec WallCandidate(ItemDef item)
+    {
+      var column = _columns[Random.NextInt(_columns.Count)];
+      var cell = CellBeside(column, Room.Min.Z + WindowRow);
+      var position = OnWall(column, cell.Z + HalfCell);
+      return Spec(item, position, cell, WallMount(column.Wall), FacingRoom(column.Wall));
+    }
+
+    /// <summary>Random top-layer cell; the item hangs from the centre of its ceiling.</summary>
+    private LilEntitySpec CeilingCandidate(ItemDef item)
+    {
+      var index = Random.NextInt(Room.Size.X * Room.Size.Y);
+      var cell = new LilPoint(Room.Min.X + index % Room.Size.X, Room.Min.Y + index / Room.Size.X, Room.Min.Z + Room.Size.Z - 1);
+      var position = CellCentre(cell) + new Vector3(0, 0, 1);
+      return Spec(item, position, cell, EnMount.Ceiling, Quaternion.Identity);
+    }
+
+    /// <summary>The point on a wall column's plane at the column's centre and a height.</summary>
+    private static Vector3 OnWall(WallColumn column, float z)
+    {
+      var wall = column.Wall;
+      return wall.Axis == EnDimension.X
+        ? new Vector3(wall.Plane, column.U + HalfCell, z)
+        : new Vector3(column.U + HalfCell, wall.Plane, z);
+    }
+
+    /// <summary>Unit normal of a wall pointing into the room.</summary>
+    private static Vector3 InwardNormal(RoomWall wall)
+    {
+      var sign = wall.IsPlus ? -1 : 1;
+      return wall.Axis == EnDimension.X ? new Vector3(sign, 0, 0) : new Vector3(0, sign, 0);
+    }
+
+    /// <summary>Rotation about Z turning local +Y into the room.</summary>
+    private static Quaternion FacingRoom(RoomWall wall)
+    {
+      var angle = (wall.Axis, wall.IsPlus) switch
+      {
+        (EnDimension.X, false) => -MathF.PI / 2,
+        (EnDimension.X, true) => MathF.PI / 2,
+        (_, false) => 0f,
+        _ => MathF.PI,
+      };
+      return Quaternion.CreateFromAxisAngle(Vector3.UnitZ, angle);
+    }
+
+    /// <summary>The mount of the room cell's face on a wall.</summary>
+    private static EnMount WallMount(RoomWall wall) => (wall.Axis, wall.IsPlus) switch
+    {
+      (EnDimension.X, false) => EnMount.XMinus,
+      (EnDimension.X, true) => EnMount.XPlus,
+      (_, false) => EnMount.YMinus,
+      _ => EnMount.YPlus,
+    };
+
+    /// <summary>Centre of a cell's floor.</summary>
+    private static Vector3 CellCentre(LilPoint cell) => new(cell.X + HalfCell, cell.Y + HalfCell, cell.Z);
+
+    /// <summary>A spec for an item in the room's space.</summary>
+    private LilEntitySpec Spec(ItemDef item, Vector3 position, LilPoint anchor, EnMount mount, Quaternion rotation) => new()
+    {
+      Kind = item.Kind, Type = _types[item], SpaceId = _spaceId, Position = position, Anchor = anchor, Mount = mount, Rotation = rotation,
+    };
+  }
+}

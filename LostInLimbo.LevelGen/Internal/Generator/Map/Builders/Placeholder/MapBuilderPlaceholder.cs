@@ -21,8 +21,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// (rounded down) on the bottom layer, so the X/Y margin is at least 1 cell; and a child <c>outside.rest</c>
 /// (tag <see cref="RestTag"/>) owning the rest of the box, finalized at once.
 /// </para>
-/// <para>Expanding <c>inside</c>: builds the room's shell, door and windows (<see cref="PlaceholderRoom"/>), then
-/// finalizes it. Deterministic.</para>
+/// <para>Expanding <c>inside</c>: builds the room's shell, door and windows (<see cref="PlaceholderRoom"/>),
+/// furnishes it (<see cref="PlaceholderFurnishing"/>), then finalizes it. Deterministic.</para>
 /// </remarks>
 internal sealed class MapBuilderPlaceholder : AMapBuilder
 {
@@ -122,10 +122,11 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
     new(new LilPoint(outside.Min.X + (outside.Size.X - sizeX) / 2, outside.Min.Y + (outside.Size.Y - sizeY) / 2, outside.Min.Z),
       new LilPoint(sizeX, sizeY, InsideHeight));
 
-  /// <summary>Build the room's geometry (see <see cref="PlaceholderRoom"/>), then finalize it.</summary>
+  /// <summary>Build the room's geometry, furnish it, then finalize it.</summary>
   private static void ExpandInside(MapBuildContext context, LilMapArea area)
   {
-    PlaceholderRoom.Build(context, area);
+    var layout = PlaceholderRoom.Build(context, area);
+    PlaceholderFurnishing.Furnish(context, area, layout);
     context.Editor.FinalizeArea(area.Id);
   }
 

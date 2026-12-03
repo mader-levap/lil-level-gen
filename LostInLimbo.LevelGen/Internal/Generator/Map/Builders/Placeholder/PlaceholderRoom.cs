@@ -95,6 +95,11 @@ internal static class PlaceholderRoom
   /// <param name="U">Column coordinate along the wall's U.</param>
   internal readonly record struct WallColumn(RoomWall Wall, int U);
 
+  /// <summary>What furnishing needs to know about a built room.</summary>
+  /// <param name="Room">Room box (cells, inclusive min, exclusive max).</param>
+  /// <param name="Door">The door's wall column (rows 0–1).</param>
+  internal sealed record RoomLayout(LilBox Room, WallColumn Door);
+
   /// <summary>Indices of the debug table entries.</summary>
   private sealed record Tables(ushort Wall, ushort Slab, ushort Wallpaper, ushort Ceiling, ushort Floor, ushort Roof, ushort Facade);
 
@@ -105,8 +110,9 @@ internal static class PlaceholderRoom
   /// </summary>
   /// <param name="context">Step context (editor and random).</param>
   /// <param name="inside">The room area; its bounds are the room box.</param>
+  /// <returns>The room box and the door's column.</returns>
   /// <exception cref="InvalidOperationException">The area owns no cells.</exception>
-  public static void Build(MapBuildContext context, LilMapArea inside)
+  public static RoomLayout Build(MapBuildContext context, LilMapArea inside)
   {
     if (inside.Bounds is not { } room) throw new InvalidOperationException($"Area {inside.Id} owns no cells.");
     var editor = context.Editor;
@@ -118,6 +124,7 @@ internal static class PlaceholderRoom
     var candidates = WallColumns(room).Where(column => column != door).ToList();
     foreach (var column in PickWindowColumns(context.Random, candidates, WindowChance))
       AddWindow(editor, inside.SpaceId, room, column);
+    return new RoomLayout(room, door);
   }
 
   /// <summary>

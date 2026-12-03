@@ -1,0 +1,461 @@
+using System.Numerics;
+using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Api.Map;
+using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Edit.Map;
+using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Result.Stats;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
+using LostInLimbo.LevelGen.Internal.Utils.Rng;
+using static LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder.PlaceholderFurnishing;
+using static LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder.PlaceholderRoom;
+
+namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Placeholder;
+
+/// <summary>
+/// Tests the placeholder room's entities: types, spawn, door clearance, lights, props and their placement rules.
+/// </summary>
+public sealed class PlaceholderFurnishingTests
+{
+  #region Helpers
+
+  /// <summary>Seeds swept by most tests.</summary>
+  private static readonly long[] Seeds = Enumerable.Range(0, 20).Select(seed => (long)seed).ToArray();
+
+  /// <summary>Tolerance of vector comparisons.</summary>
+  private const float Tolerance = 1e-4f;
+
+  /// <summary>A completed placeholder world for a world seed.</summary>
+  private static LilWorld CompletedWorld(long seed)
+  {
+    var world = new LilWorld();
+    var generator = new MapGenerator(CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = seed } }, world,
+      new MapBuilderPlaceholder(), name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null);
+    while (!generator.IsComplete()) generator.ExecuteStep();
+    return world;
+  }
+
+  /// <summary>The room box: bounds of the <c>inside</c> area (id 2).</summary>
+  private static LilBox Room(LilMap map) => map.Areas[1].Bounds!.Value; // The inside area always owns its room.
+
+  /// <summary>
+  /// A hand-made room of sizeX × sizeY × 3 cells at the origin, built by <see cref="PlaceholderRoom.Build"/>, changed by
+  /// <paramref name="beforeFurnish"/>, then furnished.
+  /// </summary>
+  private static (LilMap Map, RoomLayout Layout) FurnishedRoom(int sizeX, int sizeY, long seed,
+    Action<LevelMapEditor, RoomLayout>? beforeFurnish = null)
+  {
+    var map = new LilMap();
+    var context = new MapBuildContext(map, CnfLevelGeneration.Default, new LilStats(), seed);
+    var editor = context.Editor;
+    var spaceId = editor.AddSpace();
+    var areaId = editor.AddArea(new LilAreaSpec { SpaceId = spaceId, Tags = [MapBuilderPlaceholder.InsideTag] });
+    editor.FillOwners(spaceId, new LilBox(new LilPoint(0, 0, 0), new LilPoint(sizeX, sizeY, MapBuilderPlaceholder.InsideHeight)), areaId);
+    var inside = map.Areas[areaId - 1];
+    var layout = PlaceholderRoom.Build(context, inside);
+    beforeFurnish?.Invoke(editor, layout);
+    PlaceholderFurnishing.Furnish(context, inside, layout);
+    return (map, layout);
+  }
+
+  /// <summary>Live entities.</summary>
+  private static List<LilEntity> Entities(LilMap map) => map.Entities.Where(entity => !entity.Removed).ToList();
+
+  /// <summary>The item definition of an entity, by its type key.</summary>
+  private static ItemDef ItemOf(LilMap map, LilEntity entity)
+  {
+    var key = map.Strings[map.EntityTypes[entity.Type].Key];
+    return Items.Single(item => item.FullKey == key);
+  }
+
+  /// <summary>Live entities of an item.</summary>
+  private static List<LilEntity> EntitiesOf(LilMap map, params ItemDef[] items) =>
+    Entities(map).Where(entity => items.Contains(ItemOf(map, entity))).ToList();
+
+  /// <summary>Footprint of an entity.</summary>
+  private static LilBox Footprint(LilMap map, LilEntity entity) => EntityFootprint.Cells(entity, map.EntityTypes[entity.Type]);
+
+  /// <summary>Whether two vectors are equal within <see cref="Tolerance"/>.</summary>
+  private static bool Near(Vector3 a, Vector3 b) => Vector3.Distance(a, b) <= Tolerance;
+
+  /// <summary>Unit normal pointing into the room from the wall a mount faces.</summary>
+  private static Vector3 InwardNormal(EnMount mount) => mount switch
+  {
+    EnMount.XMinus => Vector3.UnitX,
+    EnMount.XPlus => -Vector3.UnitX,
+    EnMount.YMinus => Vector3.UnitY,
+    EnMount.YPlus => -Vector3.UnitY,
+    _ => throw new ArgumentOutOfRangeException(nameof(mount), mount, "Not a wall mount."),
+  };
+
+  /// <summary>Whether a rotation is a quarter turn about Z.</summary>
+  private static bool IsQuarterTurn(Quaternion rotation)
+  {
+    var forward = Vector3.Transform(Vector3.UnitY, rotation);
+    return Near(Vector3.Transform(Vector3.UnitZ, rotation), Vector3.UnitZ)
+      && new[] { Vector3.UnitX, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitY }.Any(axis => Near(forward, axis));
+  }
+
+  #endregion
+
+  #region Types
+
+  public sealed class TypeTests
+  {
+    [Fact]
+    public void Types_AreTheElevenDebugEntries()
+    {
+      // Arrange: A completed map.
+      var map = CompletedWorld(0).Map;
+
+      // Act: The debug entity types by key.
+      var types = map.EntityTypes.Skip(1).ToDictionary(type => map.Strings[type.Key]);
+
+      // Assert: Exactly the eleven items, with their boxes and occupancy.
+      Assert.True(types.Count == 11, $"Types: {string.Join(", ", types.Keys)}.");
+      foreach (var item in Items)
+      {
+        Assert.True(types.TryGetValue(item.FullKey, out var type), $"Missing type {item.FullKey}.");
+        Assert.True((type!.BoxMin, type.BoxMax, type.Occupancy) == (item.BoxMin, item.BoxMax, item.Occupancy),
+          $"{item.FullKey}: {type.BoxMin}..{type.BoxMax} {type.Occupancy}.");
+      }
+    }
+
+    [Fact]
+    public void Boxes_FollowPivotRules()
+    {
+      // Arrange/Act/Assert: Floor items pivot at the bottom centre, wall items at the back centre, the ceiling lamp at the
+      // top centre; the clearance fills its two cells inset 0.15 m.
+      Assert.True((Table.BoxMin, Table.BoxMax) == (new Vector3(-0.8f, -0.4f, 0), new Vector3(0.8f, 0.4f, 0.75f)), "Table box.");
+      Assert.True((Painting.BoxMin, Painting.BoxMax) == (new Vector3(-0.4f, 0, -0.3f), new Vector3(0.4f, 0.05f, 0.3f)), "Painting box.");
+      Assert.True((LampCeiling.BoxMin, LampCeiling.BoxMax) == (new Vector3(-0.25f, -0.25f, -0.4f), new Vector3(0.25f, 0.25f, 0)), "Ceiling lamp box.");
+      Assert.True(Near(DoorClearance.BoxMin, new Vector3(-0.35f, -0.35f, 0.15f)) && Near(DoorClearance.BoxMax, new Vector3(0.35f, 0.35f, 1.85f)),
+        $"Clearance box {DoorClearance.BoxMin}..{DoorClearance.BoxMax}.");
+      Assert.True(Items.All(item => item.FullKey.StartsWith("debug.ent.", StringComparison.Ordinal)), "Every key has the debug prefix.");
+    }
+  }
+
+  #endregion
+
+  #region Spawn
+
+  public sealed class SpawnTests
+  {
+    [Fact]
+    public void Spawn_IsAtCentreCell()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange: A completed map.
+        var map = CompletedWorld(seed).Map;
+        var room = Room(map);
+
+        // Act: The spawn entities.
+        var spawns = Entities(map).Where(entity => entity.Kind == EnEntityKind.Spawn).ToList();
+
+        // Assert: One spawn.start in the centre floor cell, at its centre, on the floor, unrotated.
+        var spawn = Assert.Single(spawns);
+        var cell = new LilPoint(room.Min.X + (room.Size.X - 1) / 2, room.Min.Y + (room.Size.Y - 1) / 2, room.Min.Z);
+        Assert.True(ItemOf(map, spawn) == Spawn, $"Seed {seed}: spawn type {ItemOf(map, spawn).Key}.");
+        Assert.True(spawn.Anchor == cell, $"Seed {seed}: anchor {spawn.Anchor}, expected {cell} in room {room}.");
+        Assert.True(Near(spawn.Position, new Vector3(cell.X + 0.5f, cell.Y + 0.5f, cell.Z)) && spawn.Mount == EnMount.Floor
+          && spawn.Rotation == Quaternion.Identity, $"Seed {seed}: position {spawn.Position}, mount {spawn.Mount}, rotation {spawn.Rotation}.");
+      }
+    }
+  }
+
+  #endregion
+
+  #region Door clearance
+
+  public sealed class ClearanceTests
+  {
+    [Fact]
+    public void DoorClearance_IsReservedAndHoldsNoOtherBody()
+    {
+      foreach (var seed in Enumerable.Range(0, 50))
+      {
+        // Arrange: A completed map, its door and the two room cells in front of it.
+        var map = CompletedWorld(seed).Map;
+        var room = Room(map);
+        var door = map.Openings.Single(opening => !opening.Removed && opening.Kind == EnOpeningKind.Doorway).Rect;
+        var isMinus = door.Plane == (door.Axis == EnDimension.X ? room.Min.X : room.Min.Y);
+        var inner = isMinus ? door.Plane : door.Plane - 1;
+        var floorCell = door.Axis == EnDimension.X ? new LilPoint(inner, door.MinU, room.Min.Z) : new LilPoint(door.MinU, inner, room.Min.Z);
+        var expected = new LilBox(floorCell, new LilPoint(1, 1, 2));
+
+        // Act: The reservations.
+        var reserves = Entities(map).Where(entity => entity.Kind == EnEntityKind.Reserve).ToList();
+
+        // Assert: One door clearance covering exactly those cells; no other body's footprint reaches them.
+        var reserve = Assert.Single(reserves);
+        Assert.True(ItemOf(map, reserve) == DoorClearance, $"Seed {seed}: reserve type {ItemOf(map, reserve).Key}.");
+        Assert.True(Footprint(map, reserve) == expected, $"Seed {seed}: footprint {Footprint(map, reserve)}, expected {expected}.");
+        foreach (var entity in Entities(map).Where(entity => entity != reserve && (map.EntityTypes[entity.Type].Occupancy & EnOccupancy.Body) != 0))
+          Assert.False(Footprint(map, entity).Cells().Any(expected.Contains),
+            $"Seed {seed}: {ItemOf(map, entity).Key} (footprint {Footprint(map, entity)}) reaches the clearance {expected}.");
+      }
+    }
+  }
+
+  #endregion
+
+  #region Lights
+
+  public sealed class LightTests
+  {
+    [Fact]
+    public void Lights_AtLeastOneAndSecondHasDifferentKey()
+    {
+      var twoLights = 0;
+      var keysSeen = new HashSet<ItemDef>();
+      foreach (var seed in Enumerable.Range(0, 100))
+      {
+        // Arrange/Act: The lamps of a completed map.
+        var map = CompletedWorld(seed).Map;
+        var lamps = EntitiesOf(map, [.. Lamps]).Select(entity => ItemOf(map, entity)).ToList();
+
+        // Assert: One or two lamps, with different keys.
+        Assert.True(lamps.Count is 1 or 2, $"Seed {seed}: {lamps.Count} lamps.");
+        Assert.True(lamps.Distinct().Count() == lamps.Count, $"Seed {seed}: lamps {string.Join(", ", lamps.Select(lamp => lamp.Key))}.");
+        if (lamps.Count == 2) twoLights++;
+        keysSeen.UnionWith(lamps);
+      }
+
+      // Assert: Over the seeds, some rooms have two lights and every lamp key appears.
+      Assert.True(twoLights > 0, "No seed had a second light.");
+      Assert.True(keysSeen.Count == Lamps.Count, $"Lamp keys seen: {string.Join(", ", keysSeen.Select(lamp => lamp.Key))}.");
+    }
+
+    [Fact]
+    public void Lights_FallBackWhenChosenKeyCannotFit()
+    {
+      foreach (var seed in Enumerable.Range(0, 30))
+      {
+        // Arrange: A 4 × 4 room with a window on every free wall column of the window row, so no wall lamp fits.
+        var (map, _) = FurnishedRoom(4, 4, seed, (editor, layout) =>
+        {
+          var space = editor.Map.Spaces[0];
+          foreach (var column in WallColumns(layout.Room))
+          {
+            var wall = column.Wall;
+            var z = layout.Room.Min.Z + WindowRow;
+            var cell = wall.Axis == EnDimension.X ? new LilPoint(wall.Plane, column.U, z) : new LilPoint(column.U, wall.Plane, z);
+            if (space.GetFace(new LilFaceRef(cell, wall.Axis)).Opening != 0) continue;
+            editor.AddOpening(new LilOpeningSpec
+            {
+              SpaceId = space.Id, Rect = new LilFaceRect(wall.Axis, wall.Plane, column.U, z, 1, 1), Kind = EnOpeningKind.Window,
+              Inset = new LilInset(WindowInset, WindowInset, WindowInset, WindowInset), PassableFrom = EnOpeningPass.Both,
+            });
+          }
+        });
+
+        // Act: The lamps.
+        var lamps = EntitiesOf(map, [.. Lamps]).Select(entity => ItemOf(map, entity)).ToList();
+
+        // Assert: Still a light, and never a wall lamp.
+        Assert.True(lamps.Count > 0, $"Seed {seed}: no light.");
+        Assert.True(!lamps.Contains(LampWall), $"Seed {seed}: a wall lamp despite windows on every column.");
+      }
+    }
+  }
+
+  #endregion
+
+  #region Collision
+
+  public sealed class CollisionTests
+  {
+    [Fact]
+    public void PlacedEntities_HaveNoConflicts()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange: A completed world.
+        var world = CompletedWorld(seed);
+        foreach (var entity in Entities(world.Map))
+        {
+          // Act: Remove the entity from a copy and ask whether it would fit again.
+          var copy = WorldCopy.Copy(world)!;
+          var editor = new LevelMapEditor(copy.Map, seed);
+          editor.RemoveEntity(entity.Id);
+          var issues = editor.FindEntityConflicts(new LilEntitySpec
+          {
+            Kind = entity.Kind, Type = entity.Type, SpaceId = entity.SpaceId, Position = entity.Position, Rotation = entity.Rotation,
+            Anchor = entity.Anchor, Mount = entity.Mount, PoiId = entity.PoiId,
+          });
+
+          // Assert: Nothing else holds its slots and it breaks no placement rule.
+          Assert.True(issues.Count == 0,
+            $"Seed {seed}, entity {entity.Id} ({ItemOf(world.Map, entity).Key}): {string.Join("; ", issues.Select(issue => issue.Message))}");
+        }
+      }
+    }
+  }
+
+  #endregion
+
+  #region Props
+
+  public sealed class PropTests
+  {
+    /// <summary>Floor props (not lamps, not wall items).</summary>
+    private static readonly ItemDef[] FloorProps = PropWeights.Select(entry => entry.Item).Where(item => item.Placement != EnItemPlacement.Wall).ToArray();
+
+    /// <summary>Wall items.</summary>
+    private static readonly ItemDef[] WallItems = PropWeights.Select(entry => entry.Item).Where(item => item.Placement == EnItemPlacement.Wall).ToArray();
+
+    [Theory]
+    [InlineData(4, 2, 4, 4)]
+    [InlineData(8, 8, 16, 8)]
+    public void PropArea_WithinBounds(int size, int minArea, int maxArea, int wallCap)
+    {
+      var areas = new HashSet<int>();
+      var mixes = new HashSet<string>();
+      foreach (var seed in Seeds)
+      {
+        // Arrange/Act: A furnished square room.
+        var (map, _) = FurnishedRoom(size, size, seed);
+        var floorProps = EntitiesOf(map, FloorProps).Select(entity => ItemOf(map, entity)).ToList();
+        var area = floorProps.Sum(FloorArea);
+        var wallItems = EntitiesOf(map, WallItems).Count;
+
+        // Assert: The floor area is within the budget; wall items within their cap.
+        Assert.True(area >= minArea && area <= maxArea, $"Size {size}, seed {seed}: area {area}, expected {minArea}..{maxArea}.");
+        Assert.True(wallItems <= wallCap, $"Size {size}, seed {seed}: {wallItems} wall items, cap {wallCap}.");
+        areas.Add(area);
+        mixes.Add(string.Join(",", floorProps.Select(item => item.Key).OrderBy(key => key, StringComparer.Ordinal)));
+      }
+
+      // Assert: Both the area and the mix vary over the seeds.
+      Assert.True(areas.Count > 1, $"Size {size}: always area {string.Join(", ", areas)}.");
+      Assert.True(mixes.Count > 1, $"Size {size}: always the props {string.Join(" | ", mixes)}.");
+    }
+
+    [Fact]
+    public void PropBudget_Formulas()
+    {
+      // Arrange/Act/Assert: Minimum and maximum area by floor cells.
+      foreach (var (cells, min, max) in new[] { (16, 2, 4), (25, 3, 6), (64, 8, 16), (1, 1, 1) })
+        Assert.True((MinPropArea(cells), MaxPropArea(cells)) == (min, max),
+          $"{cells} cells: {MinPropArea(cells)}..{MaxPropArea(cells)}, expected {min}..{max}.");
+
+      // Assert: Floor area per item, and the wall item cap of a 4 × 4 room.
+      Assert.True((FloorArea(Chair), FloorArea(Table), FloorArea(Carpet), FloorArea(Wardrobe)) == (1, 2, 4, 1),
+        $"Areas: chair {FloorArea(Chair)}, table {FloorArea(Table)}, carpet {FloorArea(Carpet)}, wardrobe {FloorArea(Wardrobe)}.");
+      Assert.True(WallItemCap(new LilBox(new LilPoint(0, 0, 0), new LilPoint(4, 4, 3))) == 4, "Wall item cap of a 4 × 4 room.");
+    }
+  }
+
+  #endregion
+
+  #region Placement rules
+
+  public sealed class PlacementTests
+  {
+    [Fact]
+    public void Placement_FollowsMountRules()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange: A completed map.
+        var map = CompletedWorld(seed).Map;
+        var room = Room(map);
+
+        foreach (var entity in Entities(map))
+        {
+          // Act: The entity's item.
+          var item = ItemOf(map, entity);
+          var what = $"Seed {seed}, {item.Key} at {entity.Anchor} ({entity.Mount})";
+
+          // Assert: Anchor in the room, and the rules of its placement.
+          Assert.True(room.Contains(entity.Anchor), $"{what}: anchor outside room {room}.");
+          switch (item.Placement)
+          {
+            case EnItemPlacement.Floor:
+              Assert.True(entity.Mount == EnMount.Floor && entity.Anchor.Z == room.Min.Z && IsQuarterTurn(entity.Rotation),
+                $"{what}: rotation {entity.Rotation}.");
+              break;
+            case EnItemPlacement.WallFloor:
+              var (min, max) = EntityFootprint.WorldBox(entity, map.EntityTypes[entity.Type]);
+              var flush = MathF.Abs(min.X - room.Min.X) <= Tolerance || MathF.Abs(max.X - room.Max.X) <= Tolerance
+                || MathF.Abs(min.Y - room.Min.Y) <= Tolerance || MathF.Abs(max.Y - room.Max.Y) <= Tolerance;
+              Assert.True(entity.Mount == EnMount.Floor && flush && IsQuarterTurn(entity.Rotation), $"{what}: box {min}..{max}.");
+              break;
+            case EnItemPlacement.Wall:
+              var onWall = entity.Mount switch
+              {
+                EnMount.XMinus => entity.Anchor.X == room.Min.X,
+                EnMount.XPlus => entity.Anchor.X == room.Max.X - 1,
+                EnMount.YMinus => entity.Anchor.Y == room.Min.Y,
+                EnMount.YPlus => entity.Anchor.Y == room.Max.Y - 1,
+                _ => false,
+              };
+              Assert.True(onWall && entity.Anchor.Z == room.Min.Z + WindowRow, $"{what}: not on the window row of its wall.");
+              Assert.True(Near(Vector3.Transform(Vector3.UnitY, entity.Rotation), InwardNormal(entity.Mount)),
+                $"{what}: faces {Vector3.Transform(Vector3.UnitY, entity.Rotation)}.");
+              break;
+            case EnItemPlacement.Ceiling:
+              Assert.True(entity.Mount == EnMount.Ceiling && entity.Anchor.Z == room.Max.Z - 1, $"{what}: not in the top layer.");
+              break;
+            case EnItemPlacement.Reserve:
+              Assert.True(entity.Mount == EnMount.None, $"{what}: a reservation is not mounted.");
+              break;
+          }
+        }
+      }
+    }
+  }
+
+  #endregion
+
+  #region Weighted pick
+
+  public sealed class PickWeightedTests
+  {
+    /// <summary>Entries with one zero weight.</summary>
+    private static readonly (string Item, int Weight)[] Entries = [("a", 3), ("zero", 0), ("b", 1), ("c", 2)];
+
+    [Fact]
+    public void PickWeighted_SameSeed_SameSequence()
+    {
+      // Arrange: Two generators with the same seed.
+      var (first, second) = (new SeededRandom(7), new SeededRandom(7));
+
+      // Act: 50 picks each.
+      var a = Enumerable.Range(0, 50).Select(_ => PickWeighted(first, Entries)).ToList();
+      var b = Enumerable.Range(0, 50).Select(_ => PickWeighted(second, Entries)).ToList();
+
+      // Assert: Identical.
+      Assert.True(a.SequenceEqual(b), "Same seed should give the same picks.");
+    }
+
+    [Fact]
+    public void PickWeighted_ManyDraws_EveryWeightedEntryAppearsAndZeroNever()
+    {
+      // Arrange: A generator.
+      var random = new SeededRandom(1);
+
+      // Act: 1000 picks.
+      var picked = Enumerable.Range(0, 1000).Select(_ => PickWeighted(random, Entries)).ToHashSet();
+
+      // Assert: a, b and c appear; the zero-weight entry never does.
+      Assert.True(picked.SetEquals(["a", "b", "c"]), $"Picked: {string.Join(", ", picked)}.");
+    }
+
+    [Fact]
+    public void PickWeighted_InvalidWeights_Throws()
+    {
+      // Arrange/Act/Assert: All-zero and negative weights are refused.
+      Assert.Throws<ArgumentException>(() => PickWeighted(new SeededRandom(1), new[] { ("a", 0) }));
+      Assert.Throws<ArgumentException>(() => PickWeighted(new SeededRandom(1), new[] { ("a", 2), ("b", -1) }));
+    }
+  }
+
+  #endregion
+}

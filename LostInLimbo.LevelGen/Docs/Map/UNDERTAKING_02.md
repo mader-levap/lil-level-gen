@@ -6,7 +6,7 @@ Design background and decisions: `MAP-NOTES.md` (D1..D10). Entity collision is D
 
 ## Status
 
-- Designed 2026-12-02. Part A (C1–C5), P0–P3 and P4a done 2026-12-03; the rest not started. Do not execute without an explicit command.
+- Designed 2026-12-02. Part A (C1–C5) and P0–P4b done 2026-12-03; the rest not started. Do not execute without an explicit command.
 - Stop after every phase.
 
 ## Goals
@@ -162,25 +162,33 @@ Namespace `LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder`. It
      | `carpet` | Prop | Floor | 2.0×2.0×0.01 | Surface | – |
      | `wallclock` | Prop | wall, row 1 | 0.3×0.05×0.3 | Surface | – |
      | `painting` | Prop | wall, row 1 | 0.8×0.05×0.6 | Surface | – |
+     | `reserve.clearance.door` | Reserve | none | the door's column, rows 0–1, inset 0.15 | Body | – |
 
      Placement order:
      1. **Spawn** at the room's centre cell (ties: lower X, then lower Y). It goes first, so it sits exactly in the middle in free space and props avoid it.
      2. **Door clearance:** a `Reserve` entity (MAP-NOTES D11) of type `debug.ent.reserve.clearance.door` keeps the two room cells in front of the door (rows 0 and 1) clear; collision then keeps every `Body` out.
      3. **Light:** one from the three lamp keys. With probability `SecondLightChance` = 0.15, a second light with a different key. The lamp keys are equally likely.
-     4. **Props:** count = floor cells / `FloorCellsPerProp` (rounded down, at least 1), keys picked at random by `PropWeights`, at most `PlacementTries` tries each.
+     4. **Props, budgeted by floor area** (cells a footprint covers: chair 1, wardrobe 1, table 2, carpet 4), so bigger props use more of the budget and the minimum grows with the room too. Target area random in [floor cells / `FloorCellsPerMinPropArea` (at least 1), floor cells / `FloorCellsPerMaxPropArea`]: 4×4 → 2–4, 8×8 → 8–16. Keys are picked by `PropWeights`; a floor prop that would exceed the maximum is skipped. Wall items (painting, wall clock) take no floor and are capped at wall columns / `WallColumnsPerWallItem`. The loop stops at the target or after `PicksPerAreaCell` × maximum area picks; each prop gets at most `PlacementTries` tries.
 
      Positions:
-     - floor items: quarter-turn rotations;
-     - wall items: face into the room;
-     - wardrobes: pushed against a wall.
+     - pivots: floor items (and the wardrobe) at the bottom centre, wall items at the back centre with depth towards +Y, the ceiling lamp at the top centre;
+     - floor items: a random quarter turn, centred in the cells they cover (a table spans 2 cells);
+     - wall items: on the wall plane, column centre, middle of row 1; local +Y into the room (−90° on −X, +90° on +X, 0° on −Y, 180° on +Y);
+     - wardrobes: the same turn, back flush with the wall;
+     - the ceiling lamp: centre of a top-layer cell.
 
-     Constants (in `MapBuilderPlaceholder`):
+     The light falls back through the other lamp keys when the picked one finds no spot (the ceiling lamp always fits).
+
+     Constants (`WindowChance` in `PlaceholderRoom`, the rest in `PlaceholderFurnishing`):
 
      | Constant | Value | Meaning |
      |---|---|---|
      | `WindowChance` | 0.35 | chance of a window per wall column (except the door's) |
      | `SecondLightChance` | 0.15 | chance of a second light with a different key |
-     | `FloorCellsPerProp` | 6 | floor cells per prop: 4×4 → 2 props, 8×8 → 10 |
+     | `FloorCellsPerMinPropArea` | 8 | floor cells per cell of minimum prop area |
+     | `FloorCellsPerMaxPropArea` | 4 | floor cells per cell of maximum prop area |
+     | `WallColumnsPerWallItem` | 4 | wall columns per allowed wall item |
+     | `PicksPerAreaCell` | 4 | prop picks per cell of maximum area (ends the loop in a crowded room) |
      | `PlacementTries` | 20 | tries per entity before it is skipped |
      | `PropWeights` | chair 3, table 2, carpet 2, painting 2, wardrobe 1, wallclock 1 | relative odds of each prop key (lamps and spawn not included) |
 
@@ -249,13 +257,13 @@ After C1–C5. Stop after each phase.
      - the map validator passes.
 4. **P4a. Reservation entities (done 2026-12-03):** `EnEntityKind.Reserve` (MAP-NOTES D11), the warning `MapEntityReserveClaimsNothing`.
    - Tests: a reservation overlaps like any entity; a reservation claiming nothing warns; flat items beside an inset reservation are allowed; the kind round-trips.
-4. **P4b. Entities:** the type list and the placement order; the door clearance is a reservation.
+4. **P4b. Entities (done 2026-12-03):** the type list and the placement order; the door clearance is a reservation.
    - Tests:
      - the spawn is at the centre cell;
      - at least one light, and a second light has a different key;
      - `FindEntityConflicts` finds no conflicts among the placed entities;
      - the door clearance is reserved and holds no other `Body`;
-     - the prop count is within bounds for a 4×4 and an 8×8 room.
+     - the prop area is within bounds for a 4×4 and an 8×8 room.
 5. **P5. Realization:** `AddPiece`, `ClearPieces`, `RealizerPlaceholder`; completion requires realization.
    - Tests:
      - piece count = visible faces − faces under openings + openings + entities (reservations excluded);
@@ -353,3 +361,4 @@ Materials:
 - 2026-12-03: P3 done. Room geometry lives in `PlaceholderRoom` (tables, shell, door, windows); window selection is `PickWindowColumns` (one roll per column, uniform fallback when none succeeds). Random draws in order: door wall (−X, +X, −Y, +Y), door column, window rolls (walls in that order, columns ascending), fallback. The doorway has no passage. The map validator reports no issues on the finished room.
 - 2026-12-03: Outside origin moved from (-3, -6, -1) to (-4, -6, -1) so the room crosses a chunk plane on every axis for every size (a 4-wide room used to sit at x 0..3, inside one chunk column). Room box computed by `MapBuilderPlaceholder.InsideBox`; tests check all 25 sizes.
 - 2026-12-03: P4 split into P4a and P4b. P4a done: reservation entities (`EnEntityKind.Reserve`, MAP-NOTES D11) instead of a builder-local door clearance or a `_` key prefix; the door clearance becomes a reservation in P4b, and realization skips reservations.
+- 2026-12-03: P4b done. Entities live in `PlaceholderFurnishing`; `PlaceholderRoom.Build` returns the room box and door (`RoomLayout`). Props are budgeted by floor area instead of a count (min floor cells / 8, max floor cells / 4; wall items capped separately at wall columns / 4). Pivot, rotation and position rules made concrete (see Positions); the first light falls back through the other lamp keys. Random draws in order: first lamp key, its tries (floor: quarter turn, then cell; wall: column; ceiling: cell), second-light roll and key, prop area target, then per pick the weighted key and its tries. The map validator reports no issues on the furnished room.
