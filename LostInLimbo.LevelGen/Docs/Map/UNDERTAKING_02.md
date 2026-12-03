@@ -6,7 +6,7 @@ Design background and decisions: `MAP-NOTES.md` (D1..D10). Entity collision is D
 
 ## Status
 
-- Designed 2026-12-02. Part A (C1–C5), P0 and P1 done 2026-12-03; the rest not started. Do not execute without an explicit command.
+- Designed 2026-12-02. Part A (C1–C5) and P0–P2 done 2026-12-03; the rest not started. Do not execute without an explicit command.
 - Stop after every phase.
 
 ## Goals
@@ -235,7 +235,7 @@ After C1–C5. Stop after each phase.
      - an empty map gets a root area;
      - Step runs advance one area each;
      - cancellation before a step leaves the map unchanged.
-2. **P2. Areas:** root step and `outside` expansion.
+2. **P2. Areas (done 2026-12-03):** root step and `outside` expansion.
    - Tests:
      - the outside box crosses a chunk plane on each axis;
      - `inside` is centred, sized within range, on the bottom layer;
@@ -347,3 +347,4 @@ Materials:
 - 2026-12-03: C5 done; Part A complete. `GENERATOR.md` Map section (entity types, `EntityFootprint`, collision in the editor and validator) and `MAP.md` (entities bullet, 02 status) updated.
 - 2026-12-03: P0 inserted and done. The builder framework came first with `MapBuilderTest` (steps and sleeps only), so the timing tests stay unchanged: the placeholder settings were renamed `TestBuilderSteps`/`TestBuilderSleep` instead of removed, and the root builder decides completion and progress (virtual on `AMapBuilder`, area rules by default). P1 shrunk to the placeholder root.
 - 2026-12-03: P1 done. `MapBuilderPlaceholder` is the default root builder (registry order: placeholder, test); its root step builds the space and the planned `outside` area owning the 10×10×6 box; `ExpandArea` only finalizes until P2. A default-config run now ends after 2 map steps with that one area.
+- 2026-12-03: P2 done. `outside` expands into the planned `inside` (builder `placeholder`) and `outside.rest` (no builder, finalized at once); the room sits on the bottom layer, so its floor slab will face free void below (allowed: one owned side suffices). `inside` expansion only finalizes until P3. An area naming the placeholder without an `outside` or `inside` tag throws.

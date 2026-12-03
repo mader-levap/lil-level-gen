@@ -1,5 +1,8 @@
+using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator;
@@ -11,107 +14,262 @@ using LostInLimbo.LevelGen.Tests.Helpers;
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Placeholder;
 
 /// <summary>
-/// Tests the placeholder map builder through the map generator: root step and (stub) expansion.
+/// Tests the placeholder map builder through the map generator: root step, <c>outside</c> expansion and completion.
 /// </summary>
 public sealed class MapBuilderPlaceholderTests
 {
-  /// <summary>World seed of these tests.</summary>
+  /// <summary>Default world seed of these tests.</summary>
   private const long WorldSeed = 5;
 
+  /// <summary>Expected outside box: x -3..6, y -6..3, z -1..4.</summary>
+  private static readonly LilBox ExpectedOutsideBox = new(new LilPoint(-3, -6, -1), new LilPoint(10, 10, 6));
+
   /// <summary>A map generator over <paramref name="world"/> with the placeholder as root and registry lookup.</summary>
-  private static MapGenerator NewGenerator(LilWorld world) =>
-    new(CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = WorldSeed } }, world,
+  private static MapGenerator NewGenerator(LilWorld world, long seed = WorldSeed) =>
+    new(CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = seed } }, world,
       new MapBuilderPlaceholder(), name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null);
 
-  [Fact]
-  public void ExecuteStep_OnEmptyMap_CreatesOutsideRoot()
+  /// <summary>A fresh world after <paramref name="steps"/> map steps.</summary>
+  private static LilWorld WorldAfter(int steps, long seed = WorldSeed)
   {
-    // Arrange: Fresh world.
     var world = new LilWorld();
-
-    // Act: Run the root step.
-    var result = NewGenerator(world).ExecuteStep();
-
-    // Assert: One space and one planned root area named after the placeholder, tagged outside.
-    Assert.True(result.Outcome == EnGenerationOutcome.Success, $"Outcome: {result.Outcome}.");
-    var map = world.Map;
-    Assert.True(map.Spaces.Count == 1 && !map.Spaces[0].Removed, $"Spaces: {map.Spaces.Count}.");
-    Assert.True(map.Areas.Count == 1, $"Areas: {map.Areas.Count}.");
-    var area = map.Areas[0];
-    Assert.True(area is { Id: 1, ParentId: 0, Depth: 0, SpaceId: 1, State: EnAreaState.Planned, Role: EnAreaRole.Normal },
-      $"Area: id {area.Id}, parent {area.ParentId}, depth {area.Depth}, space {area.SpaceId}, {area.State}, {area.Role}.");
-    Assert.True(map.Strings[area.Builder] == "placeholder", $"Builder: '{map.Strings[area.Builder]}'.");
-    Assert.True(area.Tags.Select(tag => map.Strings[tag]).SequenceEqual(["outside"]),
-      $"Tags: {string.Join(", ", area.Tags.Select(tag => map.Strings[tag]))}.");
-    Assert.True(area.Bounds == new LilBox(new LilPoint(-3, -6, -1), new LilPoint(10, 10, 6)), $"Bounds: {area.Bounds}.");
+    var generator = NewGenerator(world, seed);
+    for (var step = 0; step < steps; step++) generator.ExecuteStep();
+    return world;
   }
 
-  [Fact]
-  public void ExecuteStep_OnEmptyMap_OwnsExactlyTheOutsideBox()
+  /// <summary>Tag texts of an area.</summary>
+  private static string[] TagsOf(LilMap map, LilMapArea area) => area.Tags.Select(tag => map.Strings[tag]).ToArray();
+
+  /// <summary>Last cell of a box (inclusive).</summary>
+  private static LilPoint MaxCell(LilBox box) =>
+    new(box.Min.X + box.Size.X - 1, box.Min.Y + box.Size.Y - 1, box.Min.Z + box.Size.Z - 1);
+
+  #region Root
+
+  public sealed class RootTests
   {
-    // Arrange: Fresh world; the expected box spans x -3..6, y -6..3, z -1..4.
-    var world = new LilWorld();
-    var box = new LilBox(new LilPoint(-3, -6, -1), new LilPoint(10, 10, 6));
-
-    // Act: Run the root step.
-    NewGenerator(world).ExecuteStep();
-
-    // Assert: Every cell of the box is owned by area 1, and the cells one beyond each face are unowned.
-    var space = world.Map.Spaces[0];
-    var unowned = box.Cells().Where(cell => space.GetOwner(cell) != 1).ToList();
-    Assert.True(unowned.Count == 0, $"{unowned.Count} box cells not owned by area 1, first {unowned.FirstOrDefault()}.");
-    var max = new LilPoint(box.Min.X + box.Size.X - 1, box.Min.Y + box.Size.Y - 1, box.Min.Z + box.Size.Z - 1);
-    LilPoint[] beyond =
-    [
-      box.Min with { X = box.Min.X - 1 }, max with { X = max.X + 1 },
-      box.Min with { Y = box.Min.Y - 1 }, max with { Y = max.Y + 1 },
-      box.Min with { Z = box.Min.Z - 1 }, max with { Z = max.Z + 1 },
-    ];
-    foreach (var cell in beyond)
-      Assert.True(space.GetOwner(cell) == 0, $"Cell {cell} outside the box is owned by {space.GetOwner(cell)}.");
-  }
-
-  [Fact]
-  public void ExecuteStep_Twice_FinalizesOutsideAndCompletes()
-  {
-    // Arrange: Fresh world and generator.
-    var world = new LilWorld();
-    var generator = NewGenerator(world);
-    var progress = new List<float> { generator.EstimateProgress() };
-
-    // Act: Run the root step and the expansion, noting progress.
-    generator.ExecuteStep();
-    progress.Add(generator.EstimateProgress());
-    var completeAfterRoot = generator.IsComplete();
-    var result = generator.ExecuteStep();
-    progress.Add(generator.EstimateProgress());
-
-    // Assert: Not complete after the root; after the expansion the area is finalized and the map complete.
-    Assert.False(completeAfterRoot, "Map reported complete right after the root step.");
-    Assert.True(result.Outcome == EnGenerationOutcome.Success, $"Outcome: {result.Outcome}.");
-    Assert.True(world.Map.Areas[0].State == EnAreaState.Finalized, $"Area state: {world.Map.Areas[0].State}.");
-    Assert.True(generator.IsComplete(), "Map not complete after the expansion.");
-    Assert.True(world.Stats.Steps == 2, $"Steps: {world.Stats.Steps}.");
-    Assert.True(progress[^1] == 1f, $"Final progress: {progress[^1]}.");
-    Assert.True(progress.Zip(progress.Skip(1), (before, after) => after >= before).All(rises => rises),
-      $"Progress decreased: {string.Join(", ", progress)}.");
-  }
-
-  [Fact]
-  public void ExecuteStep_WithSameSeed_ProducesIdenticalMaps()
-  {
-    // Arrange: Two fresh worlds.
-    var first = new LilWorld();
-    var second = new LilWorld();
-
-    // Act: Run both to completion.
-    foreach (var world in new[] { first, second })
+    [Fact]
+    public void ExecuteStep_OnEmptyMap_CreatesOutsideRoot()
     {
-      var generator = NewGenerator(world);
-      while (!generator.IsComplete()) generator.ExecuteStep();
+      // Arrange: Fresh world.
+      var world = new LilWorld();
+
+      // Act: Run the root step.
+      var result = NewGenerator(world).ExecuteStep();
+
+      // Assert: One space and one planned root area named after the placeholder, tagged outside.
+      Assert.True(result.Outcome == EnGenerationOutcome.Success, $"Outcome: {result.Outcome}.");
+      var map = world.Map;
+      Assert.True(map.Spaces.Count == 1 && !map.Spaces[0].Removed, $"Spaces: {map.Spaces.Count}.");
+      Assert.True(map.Areas.Count == 1, $"Areas: {map.Areas.Count}.");
+      var area = map.Areas[0];
+      Assert.True(area is { Id: 1, ParentId: 0, Depth: 0, SpaceId: 1, State: EnAreaState.Planned, Role: EnAreaRole.Normal },
+        $"Area: id {area.Id}, parent {area.ParentId}, depth {area.Depth}, space {area.SpaceId}, {area.State}, {area.Role}.");
+      Assert.True(map.Strings[area.Builder] == "placeholder", $"Builder: '{map.Strings[area.Builder]}'.");
+      Assert.True(TagsOf(map, area).SequenceEqual(["outside"]), $"Tags: {string.Join(", ", TagsOf(map, area))}.");
+      Assert.True(area.Bounds == ExpectedOutsideBox, $"Bounds: {area.Bounds}.");
     }
 
-    // Assert: Identical maps.
-    DeepAssert.Equal(first.Map, second.Map);
+    [Fact]
+    public void ExecuteStep_OnEmptyMap_OwnsExactlyTheOutsideBox()
+    {
+      // Arrange: Fresh world.
+      var world = new LilWorld();
+      var box = ExpectedOutsideBox;
+
+      // Act: Run the root step.
+      NewGenerator(world).ExecuteStep();
+
+      // Assert: Every cell of the box is owned by area 1, and the cells one beyond each face are unowned.
+      var space = world.Map.Spaces[0];
+      var unowned = box.Cells().Where(cell => space.GetOwner(cell) != 1).ToList();
+      Assert.True(unowned.Count == 0, $"{unowned.Count} box cells not owned by area 1, first {unowned.FirstOrDefault()}.");
+      var max = MaxCell(box);
+      LilPoint[] beyond =
+      [
+        box.Min with { X = box.Min.X - 1 }, max with { X = max.X + 1 },
+        box.Min with { Y = box.Min.Y - 1 }, max with { Y = max.Y + 1 },
+        box.Min with { Z = box.Min.Z - 1 }, max with { Z = max.Z + 1 },
+      ];
+      foreach (var cell in beyond)
+        Assert.True(space.GetOwner(cell) == 0, $"Cell {cell} outside the box is owned by {space.GetOwner(cell)}.");
+    }
+
+    [Fact]
+    public void OutsideBox_CrossesChunkPlaneOnEachAxis()
+    {
+      // Arrange: The builder's box and the chunk size per axis.
+      var box = MapBuilderPlaceholder.OutsideBox;
+      var max = MaxCell(box);
+      (string Axis, int Min, int Max, int Chunk)[] axes =
+      [
+        ("X", box.Min.X, max.X, ChunkAddressing.ChunkSizeX),
+        ("Y", box.Min.Y, max.Y, ChunkAddressing.ChunkSizeY),
+        ("Z", box.Min.Z, max.Z, ChunkAddressing.ChunkSizeZ),
+      ];
+
+      // Act/Assert: On each axis some chunk plane k * chunk has box cells on both sides (min < k * chunk <= max).
+      foreach (var (axis, min, maxCell, chunk) in axes)
+      {
+        var firstPlaneAbove = (int)Math.Floor((double)min / chunk) * chunk + chunk;
+        Assert.True(firstPlaneAbove <= maxCell, $"Box {min}..{maxCell} crosses no chunk plane on {axis} (chunk {chunk}).");
+      }
+    }
   }
+
+  #endregion
+
+  #region Outside expansion
+
+  public sealed class OutsideExpansionTests
+  {
+    /// <summary>World seeds swept by the size tests.</summary>
+    private static readonly long[] Seeds = Enumerable.Range(0, 50).Select(seed => (long)seed).ToArray();
+
+    [Fact]
+    public void ExpandOutside_CreatesInsideAndRest()
+    {
+      // Act: Root step and outside expansion.
+      var world = WorldAfter(steps: 2);
+
+      // Assert: outside expanded into a planned room and a finalized rest.
+      var map = world.Map;
+      Assert.True(map.Areas.Count == 3, $"Areas: {map.Areas.Count}.");
+      var (outside, inside, rest) = (map.Areas[0], map.Areas[1], map.Areas[2]);
+      Assert.True(outside.State == EnAreaState.Expanded && outside.ChildIds.SequenceEqual([2, 3]),
+        $"Outside: {outside.State}, children {string.Join(", ", outside.ChildIds)}.");
+      Assert.True(TagsOf(map, inside).SequenceEqual(["inside"]) && inside is { Priority: 1, Depth: 1, State: EnAreaState.Planned },
+        $"Inside: tags {string.Join(", ", TagsOf(map, inside))}, priority {inside.Priority}, depth {inside.Depth}, {inside.State}.");
+      Assert.True(map.Strings[inside.Builder] == "placeholder", $"Inside builder: '{map.Strings[inside.Builder]}'.");
+      Assert.True(TagsOf(map, rest).SequenceEqual(["outside.rest"]) && rest is { Priority: 0, Depth: 1, State: EnAreaState.Finalized },
+        $"Rest: tags {string.Join(", ", TagsOf(map, rest))}, priority {rest.Priority}, depth {rest.Depth}, {rest.State}.");
+    }
+
+    [Fact]
+    public void ExpandOutside_InsideIsCentredSizedAndOnBottomLayer()
+    {
+      // Arrange: Sizes seen over the seed sweep.
+      var sizesX = new HashSet<int>();
+      var sizesY = new HashSet<int>();
+
+      foreach (var seed in Seeds)
+      {
+        // Act: Root step and outside expansion.
+        var world = WorldAfter(steps: 2, seed);
+
+        // Assert: Size in range, centred (rounded down), on the bottom layer, at least 1 cell of margin.
+        var bounds = world.Map.Areas[1].Bounds;
+        Assert.True(bounds is not null, $"Seed {seed}: inside owns no cells.");
+        var box = bounds.Value;
+        var outside = ExpectedOutsideBox;
+        Assert.True(box.Size.X is >= 4 and <= 8 && box.Size.Y is >= 4 and <= 8 && box.Size.Z == 3, $"Seed {seed}: size {box.Size}.");
+        Assert.True(box.Min.X == outside.Min.X + (outside.Size.X - box.Size.X) / 2
+          && box.Min.Y == outside.Min.Y + (outside.Size.Y - box.Size.Y) / 2, $"Seed {seed}: min {box.Min} not centred.");
+        Assert.True(box.Min.Z == outside.Min.Z, $"Seed {seed}: min Z {box.Min.Z} not on the bottom layer.");
+        var (max, outsideMax) = (MaxCell(box), MaxCell(outside));
+        Assert.True(box.Min.X > outside.Min.X && box.Min.Y > outside.Min.Y && max.X < outsideMax.X && max.Y < outsideMax.Y,
+          $"Seed {seed}: box {box} leaves no margin in {outside}.");
+        sizesX.Add(box.Size.X);
+        sizesY.Add(box.Size.Y);
+      }
+
+      // Assert: The size is really random.
+      Assert.True(sizesX.Count >= 2 && sizesY.Count >= 2, $"Sizes seen: X {string.Join(", ", sizesX)}; Y {string.Join(", ", sizesY)}.");
+    }
+
+    [Fact]
+    public void ExpandOutside_RestOwnsEverythingElse()
+    {
+      // Act: Root step and outside expansion.
+      var world = WorldAfter(steps: 2);
+
+      // Assert: Room cells belong to inside, all other box cells to the rest; nothing outside the box is owned.
+      var space = world.Map.Spaces[0];
+      var insideBox = world.Map.Areas[1].Bounds!.Value; // Checked non-null by the sizing test.
+      foreach (var cell in ExpectedOutsideBox.Cells())
+      {
+        var expected = insideBox.Contains(cell) ? 2 : 3;
+        Assert.True(space.GetOwner(cell) == expected, $"Cell {cell} owned by {space.GetOwner(cell)}, expected {expected}.");
+      }
+      Assert.True(world.Map.Areas[2].Bounds == ExpectedOutsideBox, $"Rest bounds: {world.Map.Areas[2].Bounds}.");
+    }
+
+    [Fact]
+    public void ExpandOutside_OutsideKeepsItsBounds()
+    {
+      // Act: Root step and outside expansion.
+      var world = WorldAfter(steps: 2);
+
+      // Assert: outside's bounds (its own and its descendants' cells) are still the whole box.
+      Assert.True(world.Map.Areas[0].Bounds == ExpectedOutsideBox, $"Outside bounds: {world.Map.Areas[0].Bounds}.");
+    }
+
+    [Fact]
+    public void ExecuteStep_WithUnknownPlaceholderArea_Throws()
+    {
+      // Arrange: A planned area naming the placeholder but carrying neither placeholder tag.
+      var world = new LilWorld();
+      var editor = new LevelMapEditor(world.Map, WorldSeed);
+      editor.AddSpace();
+      editor.AddArea(new LilAreaSpec { SpaceId = 1, Builder = "placeholder", Tags = ["other"] });
+
+      // Act/Assert: The builder refuses it.
+      Assert.Throws<InvalidOperationException>(() => NewGenerator(world).ExecuteStep());
+    }
+  }
+
+  #endregion
+
+  #region Completion
+
+  public sealed class CompletionTests
+  {
+    [Fact]
+    public void ExecuteStep_ThreeTimes_FinalizesInsideAndCompletes()
+    {
+      // Arrange: Fresh world and generator.
+      var world = new LilWorld();
+      var generator = NewGenerator(world);
+      var progress = new List<float> { generator.EstimateProgress() };
+      var complete = new List<bool>();
+
+      // Act: Root step, outside expansion, inside expansion; note progress and completion after each.
+      for (var step = 0; step < 3; step++)
+      {
+        var result = generator.ExecuteStep();
+        Assert.True(result.Outcome == EnGenerationOutcome.Success, $"Step {step + 1}: {result.Outcome}.");
+        progress.Add(generator.EstimateProgress());
+        complete.Add(generator.IsComplete());
+      }
+
+      // Assert: Complete only after the third step, with inside finalized; progress never drops and ends at 1.
+      Assert.True(complete.SequenceEqual([false, false, true]), $"Completion: {string.Join(", ", complete)}.");
+      Assert.True(world.Map.Areas[1].State == EnAreaState.Finalized, $"Inside state: {world.Map.Areas[1].State}.");
+      Assert.True(world.Stats.Steps == 3, $"Steps: {world.Stats.Steps}.");
+      Assert.True(progress[^1] == 1f, $"Final progress: {progress[^1]}.");
+      Assert.True(progress.Zip(progress.Skip(1), (before, after) => after >= before).All(rises => rises),
+        $"Progress decreased: {string.Join(", ", progress)}.");
+    }
+
+    [Fact]
+    public void ExecuteStep_WithSameSeed_ProducesIdenticalMaps()
+    {
+      // Arrange: Two fresh worlds.
+      var first = new LilWorld();
+      var second = new LilWorld();
+
+      // Act: Run both to completion.
+      foreach (var world in new[] { first, second })
+      {
+        var generator = NewGenerator(world);
+        while (!generator.IsComplete()) generator.ExecuteStep();
+      }
+
+      // Assert: Identical maps.
+      DeepAssert.Equal(first.Map, second.Map);
+    }
+  }
+
+  #endregion
 }

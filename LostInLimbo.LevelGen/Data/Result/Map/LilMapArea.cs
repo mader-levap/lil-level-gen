@@ -6,7 +6,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 namespace LostInLimbo.LevelGen.Data.Result.Map;
 
 /// <summary>
-/// One area (building, storey, flat, room...) in the builder hierarchy (D4). Carries theme, tags and
+/// One area (building, storey, flat, room...) in the builder hierarchy. Carries theme, tags and
 /// graph links, and records which builder handles it and how far it got. Its shape is the set of
 /// cells owned by its leaf descendants (see <see cref="LilSpace.GetOwner"/>).
 /// </summary>

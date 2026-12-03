@@ -1049,34 +1049,41 @@ public sealed class LevelGeneratorTests
     private static string BuilderOf(LilWorld world, int index) => world.Map.Strings[world.Map.Areas[index].Builder];
 
     [Fact]
-    public void Execute_StepRuns_AdvanceOneAreaEach()
+    public void Execute_StepRuns_AdvanceOneStepEach()
     {
       // Arrange: Stepwise generator on the default config.
       var statusStore = new GenerationStatusStore();
       var generator = new LevelGenerator(EnRunKind.Step, DefaultConfig(), statusStore);
+      var worlds = new List<LilWorld>();
+      var results = new List<EnGenResult>();
 
-      // Act: First Step run (prepass, graph and the root step).
-      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
-      generator.Execute();
-      var afterFirst = PublishedWorld(statusStore);
-      var firstResult = statusStore.Current.Result;
+      // Act: Three Step runs: prepass, graph and the root step; the outside expansion; the inside expansion
+      // followed by finalization.
+      for (var run = 0; run < 3; run++)
+      {
+        Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
+        generator.Execute();
+        worlds.Add(PublishedWorld(statusStore));
+        results.Add(statusStore.Current.Result);
+      }
 
-      // Act: Second Step run (expands the planned area, then finalization).
-      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
-      generator.Execute();
-      var afterSecond = PublishedWorld(statusStore);
-
-      // Assert: The first run planned the outside root; the second finalized it and finished.
-      Assert.True(firstResult == EnGenResult.Paused && afterFirst.Phase == EnPhase.Map,
-        $"First run: {firstResult}, phase {afterFirst.Phase}.");
-      Assert.True(afterFirst.Map.Areas.Count == 1 && afterFirst.Map.Areas[0].State == EnAreaState.Planned,
-        $"First run areas: {afterFirst.Map.Areas.Count}.");
-      Assert.True(afterFirst.Stats.Steps == 1, $"First run steps: {afterFirst.Stats.Steps}.");
-      Assert.True(statusStore.Current.Result == EnGenResult.Finished && afterSecond.Phase == EnPhase.Completed,
-        $"Second run: {statusStore.Current.Result}, phase {afterSecond.Phase}.");
-      Assert.True(afterSecond.Map.Areas.Count == 1 && afterSecond.Map.Areas[0].State == EnAreaState.Finalized,
-        $"Second run areas: {afterSecond.Map.Areas.Count}, state {afterSecond.Map.Areas[0].State}.");
-      Assert.True(afterSecond.Stats.Steps == 2, $"Second run steps: {afterSecond.Stats.Steps}.");
+      // Assert: Run 1 planned outside; run 2 split it into a planned room and a finalized rest; run 3 finished.
+      Assert.True(results.SequenceEqual([EnGenResult.Paused, EnGenResult.Paused, EnGenResult.Finished]),
+        $"Results: {string.Join(", ", results)}.");
+      Assert.True(worlds.Select(world => world.Stats.Steps).SequenceEqual([1L, 2L, 3L]),
+        $"Steps: {string.Join(", ", worlds.Select(world => world.Stats.Steps))}.");
+      EnAreaState[][] expectedStates =
+      [
+        [EnAreaState.Planned],
+        [EnAreaState.Expanded, EnAreaState.Planned, EnAreaState.Finalized],
+        [EnAreaState.Expanded, EnAreaState.Finalized, EnAreaState.Finalized],
+      ];
+      for (var run = 0; run < 3; run++)
+      {
+        var states = worlds[run].Map.Areas.Select(area => area.State).ToArray();
+        Assert.True(states.SequenceEqual(expectedStates[run]), $"Run {run + 1} area states: {string.Join(", ", states)}.");
+      }
+      Assert.True(worlds[2].Phase == EnPhase.Completed, $"Final phase: {worlds[2].Phase}.");
     }
 
     [Fact]
@@ -1121,10 +1128,10 @@ public sealed class LevelGeneratorTests
       generator.Execute();
       var world = PublishedWorld(statusStore);
 
-      // Assert: Nothing forced; the map is the placeholder's single finalized area in one space.
+      // Assert: Nothing forced; the map is the placeholder's outside, room and rest in one space.
       Assert.Null(config.Map.DebugOpts.ForcedBuilder);
       Assert.True(statusStore.Current.Result == EnGenResult.Finished, $"Result: {statusStore.Current.Result}.");
-      Assert.True(world.Map.Spaces.Count == 1 && world.Map.Areas.Count == 1,
+      Assert.True(world.Map.Spaces.Count == 1 && world.Map.Areas.Count == 3,
         $"Spaces: {world.Map.Spaces.Count}, areas: {world.Map.Areas.Count}.");
       Assert.True(BuilderOf(world, 0) == "placeholder", $"Builder: '{BuilderOf(world, 0)}'.");
     }
