@@ -5,7 +5,7 @@ using LostInLimbo.LevelGen.SeedSweep.Runner;
 
 namespace LostInLimbo.LevelGen.Tests.SeedSweep.Export;
 
-/// <summary>Tests <see cref="SweepReport"/>: Markdown report, CSV, options file and error grouping.</summary>
+/// <summary>Tests <see cref="SweepReport"/>: Markdown reports (main, graph, map), CSV, options file and error grouping.</summary>
 public sealed class SweepReportTests
 {
   /// <summary>Tiny sweep: three runs at difficulty 5, no determinism reruns, two warm-up runs.</summary>
@@ -20,23 +20,33 @@ public sealed class SweepReportTests
   };
 
   [Fact]
-  public void BuildReportAndCsv_TinySweep_ContainSectionsAndRows()
+  public void BuildReportsAndCsv_TinySweep_ContainSectionsAndRows()
   {
     // Arrange: Tiny sweep results.
     var result = SweepRunner.RunAll(TinySweep);
 
-    // Act: Build both outputs.
-    var report = SweepReport.BuildReport(result, TimeSpan.FromSeconds(1), "--runs 3");
+    // Act: Build all outputs.
+    var reports = SweepReport.BuildReports(result, TimeSpan.FromSeconds(1), "--runs 3");
+    var report = reports.Main;
     var csv = SweepReport.BuildCsv(result.Records);
 
-    // Assert: Report sections present, CSV has a header plus one row per run.
+    // Assert: Main report sections present, linking the graph and map reports.
     Assert.StartsWith("# Seed sweep report", report);
     Assert.Contains("## Errors (by kind)", report);
     Assert.Contains("## Warnings (count of runs)", report);
     Assert.Contains("- Status: Finished=3", report);
-    Assert.Contains("| D | n | Size |", report);
-    Assert.Contains("| D | Runs | Hits | Share |", report);
-    Assert.Matches(@"\| 5 \| 3 \| \d \| \d+ % \|", report);
+    Assert.Contains("- Reports: [graphs](report_graph.md), [maps](report_map.md)", report);
+
+    // Assert: Graph sections in the graph report only; the map report exists.
+    Assert.StartsWith("# Seed sweep report: graphs", reports.Graph);
+    Assert.Contains("| D | n | Size |", reports.Graph);
+    Assert.Contains("| D | Runs | Hits | Share |", reports.Graph);
+    Assert.Matches(@"\| 5 \| 3 \| \d \| \d+ % \|", reports.Graph);
+    Assert.DoesNotContain("| D | n | Size |", report);
+    Assert.True(reports.Map is not null && reports.Map.Contains("## Map (means)"), "The full sweep should have a map report.");
+    Assert.True(reports.Map!.Contains("- Builders: Placeholder=3"), "The map report should count the placeholder map builder.");
+
+    // Assert: CSV has a header plus one row per run; timing in the main report.
     var lines = csv.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
     Assert.Equal(4, lines.Length);
     Assert.StartsWith("Index,Difficulty,", lines[0]);
@@ -110,7 +120,7 @@ public sealed class SweepReportTests
     var result = new SweepResult([first, second, Run(3, 0.2)], []);
 
     // Act: Build both outputs.
-    var report = SweepReport.BuildReport(result, TimeSpan.FromSeconds(1), "--runs 3");
+    var report = SweepReport.BuildReports(result, TimeSpan.FromSeconds(1), "--runs 3").Main;
     var csv = SweepReport.BuildCsv(result.Records);
 
     // Assert: The warning kind counts runs (2), not warnings (3); errors stay empty.
@@ -135,41 +145,120 @@ public sealed class SweepReportTests
     Assert.Contains("Issues", header);
   }
 
+  #region Report split
+
   [Fact]
-  public void BuildCsvAndReport_MapMetrics_AreListed()
+  public void BuildReports_MainReport_HoldsNoGraphOrMapSection()
   {
-    // Arrange: Two analyzed runs with map metrics.
-    var first = Run(1, 0.2);
-    var second = Run(2, 0.2);
-    (first.MapAreas, first.MapEntities, first.MapPieces) = (3, 8, 100);
-    (second.MapAreas, second.MapEntities, second.MapPieces) = (3, 10, 120);
-    first.MarkGenerated();
-    second.MarkGenerated();
+    // Arrange: Two generated runs with a map.
+    var (first, second) = MapRuns();
 
-    // Act: Build the CSV and the report.
-    var csv = SweepReport.BuildCsv([first, second]);
-    var report = SweepReport.BuildReport(new SweepResult([first, second], []), TimeSpan.FromSeconds(1), "");
+    // Act: Build the reports.
+    var reports = SweepReport.BuildReports(new SweepResult([first, second], []), TimeSpan.FromSeconds(1), "--runs 2");
 
-    // Assert: The CSV has the map columns; the report the map means and piece range.
-    var header = csv.Split(Environment.NewLine)[0];
-    Assert.Contains("MapAreas,MapEntities,MapPieces", header);
-    Assert.Contains("## Map (means)", report);
-    Assert.Contains("| 2 | 3.0 | 9.0 | 110.0 | 100-120 |", report);
+    // Assert: Main has its sections and none of the others.
+    foreach (var section in new[] { "## Errors (by kind)", "## Warnings (count of runs)", "## Timing" })
+      Assert.True(reports.Main.Contains(section), $"Main report lacks {section}.");
+    foreach (var section in new[] { "## Per difficulty (means)", "## Shortfalls / suspicious", "## By builder", "## Connectivity fulfilment", "## Map (means)", "- Builders:" })
+      Assert.False(reports.Main.Contains(section), $"Main report holds {section}.");
   }
 
   [Fact]
-  public void BuildReport_NoMapAnalyzed_SaysSo()
+  public void BuildReports_GraphReport_HoldsGraphSectionsOnly()
   {
-    // Arrange: One analyzed run without a map (stopped after the graph).
+    // Arrange: Two generated runs with a map.
+    var (first, second) = MapRuns();
+
+    // Act: Build the reports.
+    var graph = SweepReport.BuildReports(new SweepResult([first, second], []), TimeSpan.FromSeconds(1), "--runs 2").Graph;
+
+    // Assert: Own header and graph sections; no main or map section.
+    Assert.StartsWith("# Seed sweep report: graphs", graph);
+    Assert.Contains("- Command line: `--runs 2`", graph);
+    Assert.Contains("- Builders: Simple=2", graph);
+    foreach (var section in new[] { "## Per difficulty (means)", "## Shortfalls / suspicious", "## By builder", "## Connectivity fulfilment" })
+      Assert.True(graph.Contains(section), $"Graph report lacks {section}.");
+    foreach (var section in new[] { "## Errors (by kind)", "## Timing", "## Map (means)", "| SizeX |" })
+      Assert.False(graph.Contains(section), $"Graph report holds {section}.");
+  }
+
+  [Fact]
+  public void BuildReports_MapReport_HoldsMeansPerDifficultyAndShortfalls()
+  {
+    // Arrange: Two runs at difficulty 0 with 3 and 5 areas, one at difficulty 1 with 3.
+    var (first, second) = MapRuns();
+    var third = Run(3, 0.2);
+    third.Difficulty = 1;
+    SetMap(third, sizes: (4, 4, 2), spaces: 1, areas: 3, chunks: 1, cells: 32, use: (40, 9, 9), entities: 2, pieces: 50);
+    third.MarkGenerated();
+
+    // Act: Build the reports.
+    var map = SweepReport.BuildReports(new SweepResult([first, second, third], []), TimeSpan.FromSeconds(1), "").Map;
+
+    // Assert: Own header; map means; per-difficulty means; the areas check counting the two 3-area maps, not the 5-area one.
+    Assert.True(map is not null, "Runs with a map should give a map report.");
+    Assert.StartsWith("# Seed sweep report: maps", map);
+    Assert.Contains("- Builders: Placeholder=3", map);
+    Assert.Contains("| 3 | 3.7 | 6.7 | 90.0 | 50-120 |", map);
+    Assert.Contains("| D | n | SizeX | SizeY | SizeZ | Spaces | Areas | Chunks | Cells (owned) | Cells (in use) | Surface (all) | Surface (walkable) |", map);
+    Assert.Contains("| 0 | 2 | 10.0 | 9.0 | 6.0 | 1.0 | 4.0 | 1.5 | 450.0 | 150.0 | 47.0 | 35.0 |", map);
+    Assert.Contains("| 1 | 1 | 4.0 | 4.0 | 2.0 | 1.0 | 3.0 | 1.0 | 32.0 | 40.0 | 9.0 | 9.0 |", map);
+    Assert.Contains($"| 2 | areas < {SweepReport.MinExpectedMapAreas} | {first.Label}; {third.Label} |", map);
+  }
+
+  [Fact]
+  public void BuildReports_NoMapAnalyzed_NoMapReport()
+  {
+    // Arrange: One generated run without a map (stopped after the graph).
     var record = Run(1, 0.2);
     record.MarkGenerated();
 
-    // Act: Build the report.
-    var report = SweepReport.BuildReport(new SweepResult([record], []), TimeSpan.FromSeconds(1), "");
+    // Act: Build the reports.
+    var reports = SweepReport.BuildReports(new SweepResult([record], []), TimeSpan.FromSeconds(1), "");
 
-    // Assert: The map section says nothing was analyzed.
-    Assert.Contains("## Map (means)" + Environment.NewLine + Environment.NewLine + "No map analyzed.", report);
+    // Assert: No map report; the main report says so.
+    Assert.True(reports.Map is null, "A sweep without maps should have no map report.");
+    Assert.Contains("- Reports: [graphs](report_graph.md), maps: none (no map analyzed)", reports.Main);
   }
+
+  [Fact]
+  public void BuildCsv_MapMetrics_AreColumnsInOrder()
+  {
+    // Arrange: Two runs with a map.
+    var (first, second) = MapRuns();
+
+    // Act: Build the CSV.
+    var header = SweepReport.BuildCsv([first, second]).Split(Environment.NewLine)[0];
+
+    // Assert: The map columns, sizes first.
+    Assert.Contains(",Builder,MapBuilder,", header);
+    Assert.Contains("MapSizeX,MapSizeY,MapSizeZ,MapSpaces,MapAreas,MapChunks,MapCellsOwned,MapCellsInUse,MapSurface,MapSurfaceWalkable,MapEntities,MapPieces", header);
+  }
+
+  /// <summary>Two generated runs at difficulty 0 with a map: 3 areas (suspicious) and 5 areas (exactly the threshold, not suspicious).</summary>
+  private static (RunRecord First, RunRecord Second) MapRuns()
+  {
+    var first = Run(1, 0.2);
+    var second = Run(2, 0.2);
+    SetMap(first, sizes: (10, 10, 6), spaces: 1, areas: 3, chunks: 1, cells: 600, use: (200, 64, 50), entities: 8, pieces: 100);
+    SetMap(second, sizes: (10, 8, 6), spaces: 1, areas: 5, chunks: 2, cells: 300, use: (100, 30, 20), entities: 10, pieces: 120);
+    first.MarkGenerated();
+    second.MarkGenerated();
+    return (first, second);
+  }
+
+  /// <summary>Sets the map metrics of a record.</summary>
+  private static void SetMap(RunRecord record, (int X, int Y, int Z) sizes, int spaces, int areas, int chunks, int cells,
+    (int InUse, int Surface, int Walkable) use, int entities, int pieces)
+  {
+    (record.MapSizeX, record.MapSizeY, record.MapSizeZ) = sizes;
+    (record.MapSpaces, record.MapAreas, record.MapChunks, record.MapCellsOwned) = (spaces, areas, chunks, cells);
+    (record.MapCellsInUse, record.MapSurface, record.MapSurfaceWalkable) = use;
+    (record.MapEntities, record.MapPieces) = (entities, pieces);
+    record.MapBuilder = "Placeholder";
+  }
+
+  #endregion
 
   #region Slow-run comments
 
@@ -351,7 +440,7 @@ public sealed class SweepReportTests
     var result = new SweepResult([first, second], []);
 
     // Act: Build the report.
-    var report = SweepReport.BuildReport(result, TimeSpan.FromSeconds(1), "");
+    var report = SweepReport.BuildReports(result, TimeSpan.FromSeconds(1), "").Main;
 
     // Assert: Errors count occurrences (3, the first run listed twice), unlike warnings, which count runs.
     Assert.Contains("2 run(s) with errors, 3 error(s).", report);

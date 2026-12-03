@@ -13,6 +13,7 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.SeedSweep.Data;
 using LostInLimbo.LevelGen.SeedSweep.Runner;
+using LostInLimbo.LevelGen.Tests.Helpers;
 using static LostInLimbo.LevelGen.Tests.Generator.Graph.GraphTestCreate;
 
 namespace LostInLimbo.LevelGen.Tests.SeedSweep.Runner;
@@ -315,6 +316,63 @@ public sealed class RunAnalyzerTests
     }
 
     [Fact]
+    public void AnalyzeMap_FinishedMap_MeasuresSpaces()
+    {
+      // Arrange: The finished map: one space, a 2 × 2 × 1 owned box in one chunk.
+      var record = CreateRecord();
+      var (world, _) = MapWorld();
+
+      // Act: Analyze the map.
+      RunAnalyzer.AnalyzeMap(record, ValidatingConfig, world);
+
+      // Assert: One space of size 2 × 2 × 1, one chunk, four owned cells.
+      Assert.True((record.MapSizeX, record.MapSizeY, record.MapSizeZ) == (2, 2, 1),
+        $"Size: {record.MapSizeX} × {record.MapSizeY} × {record.MapSizeZ}.");
+      Assert.True((record.MapSpaces, record.MapChunks, record.MapCellsOwned) == (1, 1, 4),
+        $"Spaces {record.MapSpaces}, chunks {record.MapChunks}, cells {record.MapCellsOwned}.");
+    }
+
+    [Fact]
+    public void MeasureSpaces_SolidCellInNextChunkAndRemovedSpace_CountsChunkButNotCellOrSpace()
+    {
+      // Arrange: The finished map plus an unowned solid cell at X = 20 (the next chunk along X), and a second
+      // space, added and removed (the editor removes only empty spaces).
+      var record = CreateRecord();
+      var (world, editor) = MapWorld();
+      editor.FillCells(1, LilBox.FromCell(new LilPoint(20, 0, 0)), LilCell.Solid());
+      var removed = editor.AddSpace();
+      editor.RemoveSpace(removed);
+
+      // Act: Measure the spaces.
+      RunAnalyzer.MeasureSpaces(record, world.Map);
+
+      // Assert: One live space, now 21 cells long; the solid cell adds a chunk but no owned cell.
+      Assert.True((record.MapSizeX, record.MapSizeY, record.MapSizeZ) == (21, 2, 1),
+        $"Size: {record.MapSizeX} × {record.MapSizeY} × {record.MapSizeZ}.");
+      Assert.True((record.MapSpaces, record.MapChunks, record.MapCellsOwned) == (1, 2, 4),
+        $"Spaces {record.MapSpaces}, chunks {record.MapChunks}, cells {record.MapCellsOwned}.");
+    }
+
+    [Theory]
+    [InlineData(null, "none")]
+    [InlineData("placeholder", "Placeholder")]
+    public void AnalyzeMap_RootAreaBuilder_IsMapBuilder(string? builder, string expected)
+    {
+      // Arrange: A map whose only (root) area names the given builder, or none.
+      var record = CreateRecord();
+      var world = World(BaseNodes(), BaseEdges());
+      var editor = new LevelMapEditor(world.Map, 1);
+      editor.AddSpace();
+      editor.AddArea(new LilAreaSpec { SpaceId = 1, Builder = builder, Tags = ["room"] });
+
+      // Act: Analyze the map.
+      RunAnalyzer.AnalyzeMap(record, CnfLevelGeneration.Default, world);
+
+      // Assert: The root's builder, first letter upper case; "none" without one.
+      Assert.True(record.MapBuilder == expected, $"Map builder: '{record.MapBuilder}'.");
+    }
+
+    [Fact]
     public void AnalyzeMap_NoLiveSpace_IsSkipped()
     {
       // Arrange: A graph-only world (stopped after the graph).
@@ -326,7 +384,7 @@ public sealed class RunAnalyzerTests
       RunAnalyzer.AnalyzeMap(record, ValidatingConfig, world);
 
       // Assert: Nothing reported or measured.
-      Assert.True(record.Issues.Count == 0 && record.MapAreas == 0, $"Issues: {string.Join("; ", record.Issues)}; areas {record.MapAreas}.");
+      Assert.True(record.Issues.Count == 0 && record.MapAreas == 0 && record.MapSpaces == 0 && record.MapBuilder.Length == 0, $"Issues: {string.Join("; ", record.Issues)}; areas {record.MapAreas}, spaces {record.MapSpaces}.");
     }
 
     [Fact]
@@ -410,6 +468,177 @@ public sealed class RunAnalyzerTests
 
       // Assert: Map metrics are filled.
       Assert.True(record.MapAreas == 1 && record.MapPieces == 2, $"Metrics: {record.MapAreas}, {record.MapPieces}.");
+    }
+  }
+
+  #endregion
+
+  #region Cells and surfaces
+
+  /// <summary>
+  /// Cell and surface metrics on a hand-built room: space 1, area owning the 3 × 3 × 2 box (0..2, 0..2, 0..1), slab
+  /// floor (plane Z 0) and ceiling (plane Z 2), walls on planes X 0, X 3, Y 0 and Y 3.
+  /// </summary>
+  /// <remarks>
+  /// Base counts. In use: the 18 room cells, plus the shell of void cells touching a face from outside: 9 below the
+  /// floor, 9 above the ceiling and 6 behind each of the four walls, 60 in all. Surface: the 9 floor cells and the 9
+  /// cells on the roof (the ceiling slab is their floor), 18; all walkable.
+  /// </remarks>
+  public sealed class CellAndSurfaceTests
+  {
+    private const int BaseInUse = 60;
+    private const int BaseSurface = 18;
+
+    /// <summary>The room; returns the world and its editor.</summary>
+    private static (LilWorld World, LevelMapEditor Editor) Room()
+    {
+      var world = World(BaseNodes(), BaseEdges());
+      var editor = new LevelMapEditor(world.Map, 1);
+      editor.AddSpace();
+      var root = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["room"] });
+      editor.FillOwners(1, new LilBox(new LilPoint(0, 0, 0), new LilPoint(3, 3, 2)), root);
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.1f });
+      var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.1f });
+      foreach (var plane in new[] { 0, 2 }) editor.FillFaces(1, new LilFaceRect(EnDimension.Z, plane, 0, 0, 3, 3), new LilFace(slab, 0, 0, 0));
+      foreach (var axis in new[] { EnDimension.X, EnDimension.Y })
+        foreach (var plane in new[] { 0, 3 }) editor.FillFaces(1, new LilFaceRect(axis, plane, 0, 0, 3, 2), new LilFace(wall, 0, 0, 0));
+      return (world, editor);
+    }
+
+    /// <summary>Measures the spaces of a world into a new record.</summary>
+    private static RunRecord Measure(LilWorld world)
+    {
+      var record = CreateRecord();
+      RunAnalyzer.MeasureSpaces(record, world.Map);
+      return record;
+    }
+
+    /// <summary>The four counts as text, for messages.</summary>
+    private static string Counts(RunRecord record) =>
+      $"owned {record.MapCellsOwned}, in use {record.MapCellsInUse}, surface {record.MapSurface}, walkable {record.MapSurfaceWalkable}";
+
+    [Fact]
+    public void MeasureSpaces_Room_CountsInteriorShellFloorAndRoof()
+    {
+      // Arrange: The room.
+      var (world, _) = Room();
+
+      // Act: Measure.
+      var record = Measure(world);
+
+      // Assert: See the class remarks.
+      Assert.True((record.MapCellsOwned, record.MapCellsInUse, record.MapSurface, record.MapSurfaceWalkable) == (18, BaseInUse, BaseSurface, BaseSurface),
+        Counts(record));
+    }
+
+    [Fact]
+    public void MeasureSpaces_SolidGround_CellsAboveAreSurfaceSolidCountsNowhere()
+    {
+      // Arrange: Only a 3 × 3 × 1 solid layer, no faces.
+      var world = World(BaseNodes(), BaseEdges());
+      var editor = new LevelMapEditor(world.Map, 1);
+      editor.AddSpace();
+      editor.FillCells(1, new LilBox(new LilPoint(0, 0, 0), new LilPoint(3, 3, 1)), LilCell.Solid());
+
+      // Act: Measure.
+      var record = Measure(world);
+
+      // Assert: The 9 cells on the layer are walkable surface; nothing is in use (solid cells never are).
+      Assert.True((record.MapCellsInUse, record.MapSurface, record.MapSurfaceWalkable) == (0, 9, 9), Counts(record));
+    }
+
+    [Fact]
+    public void MeasureSpaces_SlabAtHeightOne_LowersHeadroomButAddsSurface()
+    {
+      // Arrange: The room with a slab on plane Z 1 over cell (0, 0).
+      var (world, editor) = Room();
+      editor.SetFace(1, new LilFaceRef(new LilPoint(0, 0, 1), EnDimension.Z), new LilFace(2, 0, 0, 0));
+
+      // Act: Measure.
+      var record = Measure(world);
+
+      // Assert: (0, 0, 0) is no longer walkable; (0, 0, 1) is surface but hits the ceiling, so not walkable either.
+      Assert.True((record.MapCellsInUse, record.MapSurface, record.MapSurfaceWalkable) == (BaseInUse, BaseSurface + 1, BaseSurface - 1), Counts(record));
+    }
+
+    [Fact]
+    public void MeasureSpaces_SolidCellAtHeightOne_LowersHeadroom()
+    {
+      // Arrange: The room with a solid cell at (0, 0, 1).
+      var (world, editor) = Room();
+      editor.SetCell(1, new LilPoint(0, 0, 1), LilCell.Solid());
+
+      // Act: Measure.
+      var record = Measure(world);
+
+      // Assert: (0, 0, 0) stays surface but is not walkable; the solid cell leaves the in-use count.
+      Assert.True((record.MapCellsInUse, record.MapSurface, record.MapSurfaceWalkable) == (BaseInUse - 1, BaseSurface, BaseSurface - 1), Counts(record));
+    }
+
+    [Fact]
+    public void MeasureSpaces_HatchInFloor_CellIsNoSurface()
+    {
+      // Arrange: The room with a hatch (passes movement) cut into the floor under (1, 1, 0).
+      var (world, editor) = Room();
+      editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.Z, 0, 1, 1, 1, 1), Kind = EnOpeningKind.Hatch });
+
+      // Act: Measure.
+      var record = Measure(world);
+
+      // Assert: One surface cell fewer; the slab face itself still makes its cells in use.
+      Assert.True((record.MapCellsInUse, record.MapSurface, record.MapSurfaceWalkable) == (BaseInUse, BaseSurface - 1, BaseSurface - 1), Counts(record));
+    }
+
+    [Fact]
+    public void MeasureSpaces_Entities_OnlyBodyPropsBlockAndReservationsAreNotInUse()
+    {
+      // Arrange: The room with a Body prop on (0, 0, 0) and one at (1, 0, 1); a carpet (surface occupancy) on
+      // (2, 2, 0), a spawn on (2, 0, 0) and a reservation on (0, 2, 0); outside the shell, a spawn at (-1, -1, 0)
+      // (touching no face) and a reservation at (6, 6, 0), both cells owned by a second root area (entities need owners).
+      var (world, editor) = Room();
+      var other = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["other"] });
+      editor.FillOwners(1, LilBox.FromCell(new LilPoint(-1, -1, 0)), other);
+      editor.FillOwners(1, LilBox.FromCell(new LilPoint(6, 6, 0)), other);
+      var body = TestMaps.EntityType(editor, "prop.crate");
+      var carpet = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "prop.carpet", BoxMin = new Vector3(-0.4f, -0.4f, 0), BoxMax = new Vector3(0.4f, 0.4f, 0.02f), Occupancy = EnOccupancy.Surface,
+      });
+      var reserve = TestMaps.EntityType(editor, "reserve.clear");
+      void Add(EnEntityKind kind, ushort type, int x, int y, int z, EnMount mount = EnMount.None) =>
+        editor.AddEntity(new LilEntitySpec
+        {
+          Kind = kind, Type = type, SpaceId = 1, Anchor = new LilPoint(x, y, z), Position = new Vector3(x + 0.5f, y + 0.5f, z), Mount = mount,
+        });
+      Add(EnEntityKind.Prop, body, 0, 0, 0);
+      Add(EnEntityKind.Prop, body, 1, 0, 1);
+      Add(EnEntityKind.Prop, carpet, 2, 2, 0, EnMount.Floor);
+      Add(EnEntityKind.Spawn, body, 2, 0, 0);
+      Add(EnEntityKind.Reserve, reserve, 0, 2, 0);
+      Add(EnEntityKind.Spawn, body, -1, -1, 0);
+      Add(EnEntityKind.Reserve, reserve, 6, 6, 0);
+
+      // Act: Measure.
+      var record = Measure(world);
+
+      // Assert: The two Body props take (0, 0, 0) and (1, 0, 0) off walkable; the outer spawn adds one cell in use, the
+      // outer reservation none.
+      Assert.True((record.MapCellsInUse, record.MapSurface, record.MapSurfaceWalkable) == (BaseInUse + 1, BaseSurface, BaseSurface - 2), Counts(record));
+    }
+
+    [Fact]
+    public void MeasureSpaces_Features_AreInUseAndPassable()
+    {
+      // Arrange: The room with a 2-cell ladder on (2, 2) and a 1-cell ladder in the void at (-1, -1, -1), touching no face.
+      var (world, editor) = Room();
+      editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(2, 2, 0), new LilPoint(1, 1, 2)) });
+      editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(-1, -1, -1), new LilPoint(1, 1, 1)) });
+
+      // Act: Measure.
+      var record = Measure(world);
+
+      // Assert: The void ladder adds one cell in use; the room ladder keeps its floor cell walkable.
+      Assert.True((record.MapCellsInUse, record.MapSurface, record.MapSurfaceWalkable) == (BaseInUse + 1, BaseSurface, BaseSurface), Counts(record));
     }
   }
 

@@ -75,14 +75,23 @@ internal static class Program
     });
     stopwatch.Stop();
 
-    var report = SweepReport.BuildReport(result, stopwatch.Elapsed, commandLine);
-    File.WriteAllText(Path.Combine(folder, "report.md"), report);
-    File.WriteAllText(Path.Combine(folder, "runs.csv"), SweepReport.BuildCsv(result.Records));
-    File.WriteAllText(Path.Combine(folder, "options.md"), SweepReport.BuildOptions(options, commandLine, typeof(LevelGenConfig).Assembly.Location));
+    var reports = SweepReport.BuildReports(result, stopwatch.Elapsed, commandLine);
+    var written = new List<string>();
+    void Write(string name, string text)
+    {
+      File.WriteAllText(Path.Combine(folder, name), text);
+      written.Add(name);
+    }
+
+    Write(SweepReports.MainFileName, reports.Main);
+    Write(SweepReports.GraphFileName, reports.Graph);
+    if (reports.Map is not null) Write(SweepReports.MapFileName, reports.Map);
+    Write(SweepReports.CsvFileName, SweepReport.BuildCsv(result.Records));
+    Write(SweepReports.OptionsFileName, SweepReport.BuildOptions(options, commandLine, typeof(LevelGenConfig).Assembly.Location));
 
     Console.WriteLine();
-    Console.WriteLine(report);
-    Console.WriteLine($"Results written to {folder}");
+    Console.WriteLine(reports.Main);
+    Console.WriteLine($"Results written to {folder}: {string.Join(", ", written)}");
     var anyErrors = result.Records.Concat(result.WarmupRecords).Any(r => r.HasErrors);
     return anyErrors ? ExitErrors : ExitOk;
   }
@@ -116,7 +125,7 @@ internal static class Program
       ? $"dump-seed-{SafeFileName(options.DumpTextSeed)}.md"
       : $"dump-{string.Join("-", options.DumpIndices)}.md";
     File.WriteAllText(Path.Combine(folder, fileName), $"# Seed sweep dump{Environment.NewLine}{Environment.NewLine}Command line: `{commandLine}`{Environment.NewLine}{Environment.NewLine}{text}");
-    File.WriteAllText(Path.Combine(folder, "options.md"), SweepReport.BuildOptions(options, commandLine, typeof(LevelGenConfig).Assembly.Location));
+    File.WriteAllText(Path.Combine(folder, SweepReports.OptionsFileName), SweepReport.BuildOptions(options, commandLine, typeof(LevelGenConfig).Assembly.Location));
 
     Console.Write(text);
     Console.WriteLine($"Dump written to {Path.Combine(folder, fileName)}");

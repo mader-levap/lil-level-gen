@@ -28,6 +28,11 @@ internal sealed class RunRecord
   public int Complexity { get; set; }
   /// <summary>Graph builder name.</summary>
   public string Builder { get; set; } = "";
+  /// <summary>
+  /// Map builder of the root area, first letter upper case (e.g. <c>Placeholder</c>); empty when the map was not
+  /// analyzed, <c>none</c> when the root area names no builder.
+  /// </summary>
+  public string MapBuilder { get; set; } = "";
   /// <summary>Requested secret node amount.</summary>
   public int SecretAmount { get; set; }
   /// <summary>Requested mandatory goal amount.</summary>
@@ -147,8 +152,32 @@ internal sealed class RunRecord
 
   #region Map metrics
 
-  /// <summary>Live map areas; 0 when the map was not analyzed (no live space).</summary>
+  /// <summary>Largest X size of a live space's bounds, in cells (each space has its own frame).</summary>
+  public int MapSizeX { get; set; }
+  /// <summary>Largest Y size of a live space's bounds, in cells.</summary>
+  public int MapSizeY { get; set; }
+  /// <summary>Largest Z size of a live space's bounds, in cells.</summary>
+  public int MapSizeZ { get; set; }
+  /// <summary>Live spaces; 0 when the map was not analyzed (no live space).</summary>
+  public int MapSpaces { get; set; }
+  /// <summary>Live map areas, every state; 0 when the map was not analyzed.</summary>
   public int MapAreas { get; set; }
+  /// <summary>Chunks of live spaces holding a cell that is not empty or is owned.</summary>
+  public int MapChunks { get; set; }
+  /// <summary>Owned cells (owner other than 0) of live spaces.</summary>
+  public int MapCellsOwned { get; set; }
+  /// <summary>
+  /// Non-solid cells of live spaces in use: a face that is not open on any of their six sides (so a wall counts for
+  /// both cells it lies between), a feature cell, or in the footprint of a live entity other than a reservation.
+  /// </summary>
+  public int MapCellsInUse { get; set; }
+  /// <summary>Non-solid cells with a floor: their −Z face blocks movement, or the cell below is solid.</summary>
+  public int MapSurface { get; set; }
+  /// <summary>
+  /// Surface cells where a player 2 cells high fits: the cell above is not solid, the face between them does not
+  /// block movement, and neither cell lies in the footprint of a live Body prop.
+  /// </summary>
+  public int MapSurfaceWalkable { get; set; }
   /// <summary>Live map entities, reservations included.</summary>
   public int MapEntities { get; set; }
   /// <summary>Realization pieces.</summary>

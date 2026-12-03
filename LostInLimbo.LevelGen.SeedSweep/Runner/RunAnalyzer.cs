@@ -4,7 +4,9 @@ using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.SeedSweep.Data;
 
@@ -96,6 +98,8 @@ internal static class RunAnalyzer
       else record.Warn(message);
     }
 
+    record.MapBuilder = RootBuilderName(map);
+    MeasureSpaces(record, map);
     record.MapAreas = map.Areas.Count(area => !area.Removed);
     record.MapEntities = map.Entities.Count(entity => !entity.Removed);
     record.MapPieces = map.Pieces.Count;
@@ -111,6 +115,143 @@ internal static class RunAnalyzer
       record.Error($"map: area {area.Id} still {area.State}");
     if (map.Pieces.Count == 0) record.Error("map: no pieces");
   }
+
+  /// <summary>
+  /// Name of the builder of the first live root area (no parent), first letter upper case like the graph builders;
+  /// <c>none</c> when there is no such area or it names no builder.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <returns>Display name of the root map builder.</returns>
+  internal static string RootBuilderName(LilMap map)
+  {
+    var root = map.Areas.FirstOrDefault(area => !area.Removed && area.ParentId == 0);
+    var name = root is null || root.Builder <= 0 || root.Builder >= map.Strings.Count ? "" : map.Strings[root.Builder];
+    return name.Length == 0 ? "none" : char.ToUpperInvariant(name[0]) + name.Substring(1);
+  }
+
+  /// <summary>
+  /// Fills the space metrics: live spaces, the largest bounds size per axis, chunks holding a non-empty or owned cell,
+  /// owned cells (read inside each space's bounds, which hold every such cell), and the in-use and surface counts
+  /// (see <see cref="MeasureCells"/>).
+  /// </summary>
+  /// <param name="record">Record to fill.</param>
+  /// <param name="map">The map.</param>
+  internal static void MeasureSpaces(RunRecord record, LilMap map)
+  {
+    foreach (var space in map.Spaces.Where(space => !space.Removed))
+    {
+      record.MapSpaces++;
+      if (space.Bounds is not { } bounds) continue;
+
+      record.MapSizeX = Math.Max(record.MapSizeX, bounds.Size.X);
+      record.MapSizeY = Math.Max(record.MapSizeY, bounds.Size.Y);
+      record.MapSizeZ = Math.Max(record.MapSizeZ, bounds.Size.Z);
+      var chunks = new HashSet<LilPoint>();
+      space.ForEachOwner(bounds, (cell, owner) =>
+      {
+        if (owner == 0) return;
+        record.MapCellsOwned++;
+        chunks.Add(LilSpace.ChunkKeyOf(cell));
+      });
+      space.ForEachCell(bounds, (cell, value) =>
+      {
+        if (value != default) chunks.Add(LilSpace.ChunkKeyOf(cell));
+      });
+      record.MapChunks += chunks.Count;
+      MeasureCells(record, map, space, bounds);
+    }
+  }
+
+  /// <summary>
+  /// Fills <see cref="RunRecord.MapCellsInUse"/>, <see cref="RunRecord.MapSurface"/> and
+  /// <see cref="RunRecord.MapSurfaceWalkable"/> for one space. Reads the bounds grown by 1 on every side, so the
+  /// cells just outside walls and the faces on the outer planes are seen. Entities lie in owned cells, so inside the bounds.
+  /// </summary>
+  /// <param name="record">Record to add to.</param>
+  /// <param name="map">The map.</param>
+  /// <param name="space">A live space.</param>
+  /// <param name="bounds">Its bounds.</param>
+  private static void MeasureCells(RunRecord record, LilMap map, LilSpace space, LilBox bounds)
+  {
+    var (entityCells, propCells) = EntityCells(map, space.Id);
+    var grown = new LilBox(new LilPoint(bounds.Min.X - 1, bounds.Min.Y - 1, bounds.Min.Z - 1),
+      new LilPoint(bounds.Size.X + 2, bounds.Size.Y + 2, bounds.Size.Z + 2));
+    foreach (var cell in grown.Cells())
+    {
+      if (IsSolid(space, cell)) continue;
+      if (IsInUse(space, cell, entityCells)) record.MapCellsInUse++;
+      if (!HasBlockingFloor(map, space, cell)) continue;
+      record.MapSurface++;
+      if (IsWalkable(map, space, cell, propCells)) record.MapSurfaceWalkable++;
+    }
+  }
+
+  /// <summary>
+  /// Footprint cells of the live entities of a space: of every kind but reservations, and of props whose type claims
+  /// Body volume. Entities whose type is missing are skipped (the map validator reports them).
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <param name="spaceId">Id of the space.</param>
+  /// <returns>Cells of the entities and cells of the Body props.</returns>
+  private static (HashSet<LilPoint> Entities, HashSet<LilPoint> BodyProps) EntityCells(LilMap map, int spaceId)
+  {
+    var entities = new HashSet<LilPoint>();
+    var bodyProps = new HashSet<LilPoint>();
+    foreach (var entity in map.Entities.Where(entity => !entity.Removed && entity.SpaceId == spaceId && entity.Kind != EnEntityKind.Reserve))
+    {
+      if (entity.Type == 0 || entity.Type >= map.EntityTypes.Count) continue;
+      var type = map.EntityTypes[entity.Type];
+      var cells = EntityFootprint.Cells(entity, type).Cells().ToList();
+      entities.UnionWith(cells);
+      if (entity.Kind == EnEntityKind.Prop && type.Occupancy == EnOccupancy.Body) bodyProps.UnionWith(cells);
+    }
+
+    return (entities, bodyProps);
+  }
+
+  /// <summary>Whether a cell is solid.</summary>
+  private static bool IsSolid(LilSpace space, LilPoint cell) => space.GetCell(cell).Fill == EnCellFill.Solid;
+
+  /// <summary>Whether a non-solid cell is in use: a face that is not open on any side, a feature, or an entity.</summary>
+  private static bool IsInUse(LilSpace space, LilPoint cell, HashSet<LilPoint> entityCells)
+  {
+    if (space.GetCell(cell).Fill == EnCellFill.Feature || entityCells.Contains(cell)) return true;
+    foreach (var axis in Axes)
+    {
+      if (!space.GetFace(new LilFaceRef(cell, axis)).IsEmpty) return true;
+      if (!space.GetFace(new LilFaceRef(Step(cell, axis), axis)).IsEmpty) return true;
+    }
+
+    return false;
+  }
+
+  /// <summary>Whether a cell has a floor: its −Z face blocks movement, or the cell below is solid.</summary>
+  private static bool HasBlockingFloor(LilMap map, LilSpace space, LilPoint cell) =>
+    LevelMapQueries.BlocksMovement(map, space.Id, new LilFaceRef(cell, EnDimension.Z))
+    || IsSolid(space, new LilPoint(cell.X, cell.Y, cell.Z - 1));
+
+  /// <summary>
+  /// Whether a player 2 cells high fits on a surface cell: the cell above is not solid, the face between them does
+  /// not block movement, and no Body prop lies in either cell.
+  /// </summary>
+  private static bool IsWalkable(LilMap map, LilSpace space, LilPoint cell, HashSet<LilPoint> propCells)
+  {
+    var above = new LilPoint(cell.X, cell.Y, cell.Z + 1);
+    return !IsSolid(space, above)
+      && !LevelMapQueries.BlocksMovement(map, space.Id, new LilFaceRef(above, EnDimension.Z))
+      && !propCells.Contains(cell) && !propCells.Contains(above);
+  }
+
+  /// <summary>The three axes.</summary>
+  private static readonly EnDimension[] Axes = [EnDimension.X, EnDimension.Y, EnDimension.Z];
+
+  /// <summary>The neighbour one cell further along an axis.</summary>
+  private static LilPoint Step(LilPoint cell, EnDimension axis) => axis switch
+  {
+    EnDimension.X => new LilPoint(cell.X + 1, cell.Y, cell.Z),
+    EnDimension.Y => new LilPoint(cell.X, cell.Y + 1, cell.Z),
+    _ => new LilPoint(cell.X, cell.Y, cell.Z + 1),
+  };
 
   #endregion
 

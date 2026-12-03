@@ -7,9 +7,10 @@ using LostInLimbo.LevelGen.SeedSweep.Data;
 namespace LostInLimbo.LevelGen.SeedSweep.Export;
 
 /// <summary>
-/// Turns sweep records into the Markdown report and the CSV table. Pure: returns strings only.
+/// Turns sweep records into the Markdown reports (main, graph and map; the graph and map sections live in their own
+/// partial files) and the CSV table. Pure: returns strings only.
 /// </summary>
-internal static class SweepReport
+internal static partial class SweepReport
 {
   /// <summary>How many example runs a report line lists.</summary>
   private const int ExampleCount = 4;
@@ -26,36 +27,32 @@ internal static class SweepReport
   /// <summary>Percentile reported besides the median.</summary>
   private const double HighPercentile = 0.99;
 
-  /// <summary>Upper bounds (inclusive) of the Size bands of the connectivity table.</summary>
-  private static readonly int[] SizeBandMax = [2, 5, 10, int.MaxValue];
-
   private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
   /// <summary>
-  /// Builds the Markdown report.
+  /// Builds the Markdown reports: the main report (header, errors, warnings, timing), the graph report and, when
+  /// any run's map was analyzed, the map report.
   /// </summary>
   /// <param name="result">Measured records (sorted by index) and warm-up records.</param>
   /// <param name="elapsed">Wall time of the whole sweep.</param>
-  /// <param name="commandLine">Command line, printed in the header.</param>
-  /// <returns>Report as Markdown.</returns>
-  public static string BuildReport(SweepResult result, TimeSpan elapsed, string commandLine)
+  /// <param name="commandLine">Command line, printed in every header.</param>
+  /// <returns>The reports as Markdown.</returns>
+  public static SweepReports BuildReports(SweepResult result, TimeSpan elapsed, string commandLine)
   {
     if (result is null) throw new ArgumentNullException(nameof(result));
 
     var records = result.Records;
-    var text = new StringBuilder();
     var ok = records.Where(r => r.Generated).ToList();
-    AppendHeader(text, records, elapsed, commandLine);
+    var map = BuildMapReport(records, ok, commandLine);
+    var graph = BuildGraphReport(records, ok, commandLine);
+
+    var text = new StringBuilder();
+    AppendHeader(text, records, elapsed, commandLine, hasMap: map is not null);
     AppendErrors(text, records);
     AppendWarmupErrors(text, result.WarmupRecords);
     AppendWarnings(text, records);
-    AppendDifficultyTable(text, ok);
-    AppendMapTable(text, ok);
-    AppendSuspicious(text, ok);
-    AppendBuilders(text, ok);
-    AppendConnectivityBands(text, ok);
     AppendTiming(text, ok, result.WarmupRecords);
-    return text.ToString();
+    return new SweepReports(text.ToString(), graph, map);
   }
 
   /// <summary>
@@ -145,16 +142,34 @@ internal static class SweepReport
     return kind.Length > MaxErrorKindLength ? kind.ToString(0, MaxErrorKindLength) : kind.ToString();
   }
 
-  #region Sections
+  #region Main sections
 
-  /// <summary>Title, command line, run count, status and builder counts.</summary>
-  private static void AppendHeader(StringBuilder text, IReadOnlyList<RunRecord> records, TimeSpan elapsed, string commandLine)
+  /// <summary>Title, command line, run count, status counts, and the other files of the sweep.</summary>
+  private static void AppendHeader(StringBuilder text, IReadOnlyList<RunRecord> records, TimeSpan elapsed, string commandLine, bool hasMap)
   {
     text.AppendLine("# Seed sweep report").AppendLine();
     text.AppendLine($"- Command line: `{DisplayCommandLine(commandLine)}`");
     text.AppendLine(Format("- Runs: {0}, wall time {1:F1} s", records.Count, elapsed.TotalSeconds));
     text.AppendLine($"- Status: {Counts(records, r => r.Status)}");
-    text.AppendLine($"- Builders: {Counts(records, r => r.Builder)}");
+    var mapLink = hasMap ? $"[maps]({SweepReports.MapFileName})" : "maps: none (no map analyzed)";
+    text.AppendLine($"- Reports: [graphs]({SweepReports.GraphFileName}), {mapLink}");
+    text.AppendLine($"- Tables: `{SweepReports.CsvFileName}` (one row per run), `{SweepReports.OptionsFileName}` (options, reproduce command)");
+  }
+
+  /// <summary>Title, command line, run counts and builder counts of a sub-report, so it reads on its own.</summary>
+  /// <param name="text">Report being built.</param>
+  /// <param name="title">Title after "Seed sweep report: ".</param>
+  /// <param name="records">All measured records.</param>
+  /// <param name="analyzed">Records the report is about.</param>
+  /// <param name="builders">Builder counts ("name=count" list) of the report's kind.</param>
+  /// <param name="commandLine">Command line as typed.</param>
+  private static void AppendSubHeader(StringBuilder text, string title, IReadOnlyList<RunRecord> records, int analyzed, string builders, string commandLine)
+  {
+    text.AppendLine($"# Seed sweep report: {title}").AppendLine();
+    text.AppendLine($"- Command line: `{DisplayCommandLine(commandLine)}`");
+    text.AppendLine(Format("- Runs: {0}, analyzed here: {1}", records.Count, analyzed));
+    text.AppendLine($"- Builders: {builders}");
+    text.AppendLine($"- Main report: [{SweepReports.MainFileName}]({SweepReports.MainFileName})");
   }
 
   /// <summary>Errors grouped by kind, most frequent first.</summary>
@@ -220,166 +235,6 @@ internal static class SweepReport
     text.AppendLine().AppendLine($"Warm-up runs with errors (not counted above): {failed.Count}.").AppendLine();
     foreach (var record in failed.Take(ExampleCount))
       text.AppendLine($"- {record.Label} `{record.Seed}`: {string.Join("; ", record.Issues)}");
-  }
-
-  /// <summary>Means per difficulty.</summary>
-  private static void AppendDifficultyTable(StringBuilder text, List<RunRecord> ok)
-  {
-    Heading(text, "Per difficulty (means)");
-    TableHeader(text,
-      "D", "n", "Size", "Conn", "ExtraE", "Cx", "Sol", "zeroSol", "Sec", "SecN", "Goal/req", "Opt/req",
-      "Shared", "GoalOnSE", "SolInStart", "Useless", "Stacked", "ExitOpen", "OpenReach", "gen ms");
-    foreach (var group in ok.GroupBy(r => r.Difficulty).OrderBy(g => g.Key))
-    {
-      var runs = group.ToList();
-      string Mean(Func<RunRecord, double> value, string format = "F1") => runs.Average(value).ToString(format, Invariant);
-      TableRow(text,
-        group.Key.ToString(Invariant), runs.Count.ToString(Invariant),
-        Mean(r => r.Size), Mean(r => r.Connectivity), Mean(r => r.ExtraEdges),
-        Mean(r => r.Complexity), Mean(r => r.Solutions), runs.Count(r => r.Complexity > 0 && r.Solutions == 0).ToString(Invariant),
-        Mean(r => r.SecretAmount), Mean(r => r.SecretNodes),
-        $"{Mean(r => r.Goals, "F2")}/{Mean(r => r.GoalAmount, "F2")}", $"{Mean(r => r.OptGoals, "F2")}/{Mean(r => r.OptGoalAmount, "F2")}",
-        Mean(r => r.SharedStartExit ? 1 : 0, "P0"), Mean(r => r.GoalsOnStartExit, "F2"),
-        Mean(r => r.SolutionsInStart, "F2"), Mean(r => r.UselessObstacles, "F2"), Mean(r => r.StackedEdges, "F2"),
-        Mean(r => r.ExitOpen ? 1 : 0, "P0"), Mean(r => r.OpenReachShare, "P0"), Mean(r => r.GenerationMs, "F2"));
-    }
-  }
-
-  /// <summary>Map metrics over the runs whose map was analyzed: means, and the piece range.</summary>
-  private static void AppendMapTable(StringBuilder text, List<RunRecord> ok)
-  {
-    Heading(text, "Map (means)");
-    var runs = ok.Where(r => r.MapAreas > 0).ToList();
-    if (runs.Count == 0)
-    {
-      text.AppendLine("No map analyzed.");
-      return;
-    }
-
-    string Mean(Func<RunRecord, double> value) => runs.Average(value).ToString("F1", Invariant);
-    TableHeader(text, "n", "Areas", "Entities", "Pieces", "Pieces min-max");
-    TableRow(text, runs.Count.ToString(Invariant), Mean(r => r.MapAreas), Mean(r => r.MapEntities), Mean(r => r.MapPieces),
-      $"{runs.Min(r => r.MapPieces).ToString(Invariant)}-{runs.Max(r => r.MapPieces).ToString(Invariant)}");
-  }
-
-  /// <summary>Counts of runs matching suspicious patterns, with examples.</summary>
-  private static void AppendSuspicious(StringBuilder text, List<RunRecord> ok)
-  {
-    Heading(text, "Shortfalls / suspicious (count of runs)");
-    TableHeader(text, "Runs", "Check", "Examples");
-    void Line(string name, Func<RunRecord, bool> predicate)
-    {
-      var hits = ok.Where(predicate).ToList();
-      TableRow(text, hits.Count.ToString(Invariant), name, string.Join("; ", hits.Take(ExampleCount).Select(r => r.Label)));
-    }
-
-    Line("Complexity>0 but no obstacle", r => r.Complexity > 0 && r.Solutions == 0);
-    Line("obstacles < Complexity", r => r.Solutions < r.Complexity);
-    Line("… missing >= 2", r => r.Complexity - r.Solutions >= 2);
-    Line("only secret passages are locked (d>=1, Cx>=1)", IsSecretOnly);
-    Line("every obstacle is key-at-start-door", IsAllKeyAtStartDoor);
-    Line("goals < GoalAmount", r => r.Goals < r.GoalAmount);
-    Line("… while enough ordinary nodes", r => r.Goals < r.GoalAmount && r.Size >= r.GoalAmount);
-    Line("opt goals < OptGoalAmount", r => r.OptGoals < r.OptGoalAmount);
-    Line("… while free ordinary nodes remained", r => r.OptGoals < r.OptGoalAmount && r.FreeNodes > 0);
-    Line("secret nodes < Amount", r => r.SecretNodes < r.SecretAmount);
-    Line("secret nodes > Amount", r => r.SecretNodes > r.SecretAmount);
-    Line("extra edges < Connectivity", r => r.ExtraEdges < r.Connectivity);
-    Line("… missing >= 3", r => r.Connectivity - r.ExtraEdges >= 3);
-    Line("extra edges > Connectivity", r => r.ExtraEdges > r.Connectivity);
-    Line("distinct groups < GroupCount", r => r.DistinctGroups < r.GroupCount);
-    Line("nodes without group", r => r.NullGroupNodes > 0);
-    Line("exit reachable with no solution (Cx>0, start!=exit)", r => r.Complexity > 0 && !r.SharedStartExit && r.ExitOpen);
-    Line("… exit open even without secret passages", r => r.Complexity > 0 && !r.SharedStartExit && r.ExitOpenNoSecret);
-    Line("… exit open only via secret passage", r => r.Complexity > 0 && !r.SharedStartExit && r.ExitOpen && !r.ExitOpenNoSecret);
-    Line("conditioned one-way NON-secret passage", r => r.ConditionedOneWayNonSecret > 0);
-    Line("useless obstacle (bypassed lock)", r => r.UselessObstacles > 0);
-    Line("all obstacles useless", r => r.Solutions > 0 && r.UselessObstacles == r.Solutions);
-    Line("solution in start node", r => r.SolutionsInStart > 0);
-    Line("goal on start/exit node", r => r.GoalsOnStartExit > 0);
-    Line("goal node holds a solution", r => r.GoalsWithSolution > 0);
-    Line("shared start/exit", r => r.SharedStartExit);
-    Line("conditioned one-way passage", r => r.ConditionedOneWay > 0);
-    Line("conditioned secret passage", r => r.ConditionedSecret > 0);
-    Line("stacked conditions (>1 on a passage)", r => r.StackedEdges > 0);
-    Line("3+ conditions on a passage", r => r.MaxConditionsPerEdge >= 3);
-    // Configs with a single RelSize step are a deliberate profile; only count the rest.
-    Line("one RelSize only (Size>=4, Steps>1)", r => r.Size >= 4 && r.RelSizeSteps > 1 && r.RelSizeMin == r.RelSizeMax);
-    Line($"slow run > {SlowRunMs.ToString(Invariant)} ms", r => r.GenerationMs > SlowRunMs);
-
-    AppendKeyAtStartDoorByDifficulty(text, ok);
-  }
-
-  /// <summary>Per difficulty: runs where every obstacle is key-at-start-door, count and share.</summary>
-  private static void AppendKeyAtStartDoorByDifficulty(StringBuilder text, List<RunRecord> ok)
-  {
-    text.AppendLine().AppendLine("### Every obstacle key-at-start-door, by difficulty").AppendLine();
-    TableHeader(text, "D", "Runs", "Hits", "Share");
-    foreach (var group in ok.GroupBy(r => r.Difficulty).OrderBy(g => g.Key))
-    {
-      var runs = group.Count();
-      var hits = group.Count(IsAllKeyAtStartDoor);
-      TableRow(text,
-        group.Key.ToString(Invariant), runs.ToString(Invariant), hits.ToString(Invariant),
-        Stats.Ratio(hits, runs).ToString("P0", Invariant));
-    }
-  }
-
-  /// <summary>Per-builder ratios.</summary>
-  private static void AppendBuilders(StringBuilder text, List<RunRecord> ok)
-  {
-    Heading(text, "By builder");
-    var first = true;
-    foreach (var group in ok.GroupBy(r => r.Builder).OrderBy(g => g.Key, StringComparer.Ordinal))
-    {
-      var runs = group.ToList();
-      var obstacles = runs.Sum(r => r.Solutions);
-      if (!first) text.AppendLine();
-      first = false;
-      text.AppendLine($"### {group.Key} (n={runs.Count})").AppendLine();
-      text.AppendLine(Format("- obstacles / Complexity: {0:P1}", Stats.Ratio(obstacles, runs.Sum(r => r.Complexity))));
-      text.AppendLine(Format("- extra edges / Connectivity: {0:P1}", Stats.Ratio(runs.Sum(r => r.ExtraEdges), runs.Sum(r => r.Connectivity))));
-      text.AppendLine(Format("- shared start/exit: {0:P1}", runs.Average(r => r.SharedStartExit ? 1.0 : 0.0)));
-      text.AppendLine(Format("- useless / obstacle: {0:P1}", Stats.Ratio(runs.Sum(r => r.UselessObstacles), obstacles)));
-      text.AppendLine(Format("- solution in start / obstacle: {0:P1}", Stats.Ratio(runs.Sum(r => r.SolutionsInStart), obstacles)));
-      text.AppendLine(Format("- stacked / conditioned passage: {0:P1}", Stats.Ratio(runs.Sum(r => r.StackedEdges), runs.Sum(r => r.ConditionedEdges))));
-      text.AppendLine(Format("- key next to its door: {0:P1} of obstacles; in start node next to its door: {1:P1}",
-        Stats.Ratio(runs.Sum(r => r.KeyNextToDoor), obstacles), Stats.Ratio(runs.Sum(r => r.KeyAtStartDoor), obstacles)));
-      text.AppendLine($"- runs where every obstacle is key-at-start-door: {runs.Count(IsAllKeyAtStartDoor)}");
-      text.AppendLine($"- secret-only runs: {runs.Count(IsSecretOnly)}");
-    }
-  }
-
-  /// <summary>Delivered extra passages vs. Connectivity by builder and Size band.</summary>
-  private static void AppendConnectivityBands(StringBuilder text, List<RunRecord> ok)
-  {
-    Heading(text, "Connectivity fulfilment");
-    text.AppendLine("Extra edges / Connectivity, runs with Connectivity > 0; run count in parentheses.").AppendLine();
-
-    var bandNames = new List<string>();
-    var low = 0;
-    foreach (var high in SizeBandMax)
-    {
-      bandNames.Add(high == int.MaxValue ? $"S{low + 1}+" : low + 1 == high ? $"S{high}" : $"S{low + 1}-{high}");
-      low = high;
-    }
-
-    TableHeader(text, ["Builder", .. bandNames]);
-    foreach (var group in ok.Where(r => r.Connectivity > 0).GroupBy(r => r.Builder).OrderBy(g => g.Key, StringComparer.Ordinal))
-    {
-      var cells = new List<string> { group.Key };
-      low = 0;
-      foreach (var high in SizeBandMax)
-      {
-        var band = group.Where(r => r.Size > low && r.Size <= high).ToList();
-        cells.Add(band.Count == 0
-          ? "-"
-          : Format("{0:P0} ({1})", Stats.Ratio(band.Sum(r => Math.Min(r.ExtraEdges, r.Connectivity)), band.Sum(r => r.Connectivity)), band.Count));
-        low = high;
-      }
-
-      TableRow(text, [.. cells]);
-    }
   }
 
   /// <summary>Distribution of generation and wall time, and the slowest runs.</summary>
@@ -452,20 +307,6 @@ internal static class SweepReport
     string Ms(double value) => value.ToString("F2", Invariant);
     TableRow(text, name, Ms(sorted.Average()), Ms(Stats.Median(sorted)), Ms(Stats.Percentile(sorted, HighPercentile)), Ms(sorted[^1]));
   }
-
-  #endregion
-
-  #region Predicates
-
-  /// <summary>
-  /// A run that should have obstacles, but every locked passage is secret, so the ordinary
-  /// level is fully open.
-  /// </summary>
-  internal static bool IsSecretOnly(RunRecord r) =>
-    r.Difficulty >= 1 && r.Complexity >= 1 && r.Solutions > 0 && r.ConditionedEdges == r.ConditionedSecret;
-
-  /// <summary>A run whose every obstacle has its key in the start node, next to its door.</summary>
-  internal static bool IsAllKeyAtStartDoor(RunRecord r) => r.Solutions > 0 && r.KeyAtStartDoor == r.Solutions;
 
   #endregion
 
