@@ -19,7 +19,6 @@ Design background: `MAP-NOTES.md` (D1..D11). The library side (builder, realizat
 
 - Features and portals in the editor.
 - Editing the map in the editor.
-- Changes to the library, other than re-packing it.
 
 ## Architecture
 
@@ -28,49 +27,117 @@ Design background: `MAP-NOTES.md` (D1..D11). The library side (builder, realizat
   - `Rebuild(world)` clears and respawns; `Clear()` removes everything. Nothing leaks on regeneration.
 - **Engine-free, headless-tested layer** (`Services/LevelReal/Conversion/`):
   - `LevelCoordinates`: library Z-up → Stride Y-up, position `(x, y, z)` → `(x, z, −y)`, plus the matching quaternion conversion;
-  - `PieceGrouping`: groups pieces by space and chunk (`ChunkAddressing`);
-  - `DebugAssetCatalog`: key → mesh kind + material; an unknown key → magenta error box.
+  - `PieceGrouping`: groups pieces by space and by the chunk of their position (`LilSpace.ChunkKeyOf`; the library's `ChunkAddressing` is internal);
+  - `DebugAssetCatalog`: key → mesh kind + material; an unknown key → magenta error box. It also holds the light settings as named constants (range, intensity and colour per lamp type, ambient level): the library gives none.
 - **Thin Stride shell:**
   - `PieceSpawner` builds entities from the conversion results;
   - one parent entity per space, then one per chunk, so chunks can later be redrawn alone and the unaligned room visibly spans several chunks.
 - **Meshes** come from Stride's built-in procedural primitives (`CubeProceduralModel` and similar). No new NuGet; the Stride Community Toolkit would need permission.
-- **Library package:** re-packed after the library phases of `UNDERTAKING_02.md`. Ask before bumping its version.
+- **Library package:** the editor uses 0.0.18, packed after the library phases of `UNDERTAKING_02.md`. Ask before bumping its version. Re-packing under the same version needs the cached copy in `~/.nuget/packages/lostinlimbo.levelgen/<version>` deleted, or the editor keeps the old one.
+- **Position:** build everything from and around 0,0,0 Stride map coordinates. Camera is already set up so it looks at it from distance, so room hovering in void will be visible.
 
 ## Editor phases
 
-Stop after each.
+Stop after each phase.
 
-1. **E1. Skeleton:**
-   - the service, and coordinate conversion with tests;
-   - spawn one cube at a library coordinate, e.g. cell (1, 2, 3), and confirm visually that Z-up maps correctly.
-2. **E2. Face pieces:**
-   - a unit box scaled to (1, thickness, 1) with the panel convention, for walls and slabs;
-   - per-side finish colours from the source face (two half-thickness boxes).
-3. **E3. Openings:** a static door frame (no leaf, no behaviour) and a window (frame plus translucent glass). Faces under openings already have no piece.
-4. **E4. Entities:**
-   - boxes from the D10 type box, coloured per key (see "Pieces by key" below);
-   - lamps get a light component: point light for standing and ceiling lamps, spot light for wall lamps;
-   - dark ambient light, so the lamps matter;
-   - the spawn gets a marker (capsule plus arrow).
-5. **E5. Overlays (toggle):** area bounds wireframes (`outside`, `inside`, `outside.rest`) and chunk boundaries, drawn from `map.Areas` (the library makes no pieces for areas).
-6. **E6. Regeneration:**
-   - rebuild on every published world (Start, Step, Resume); clear on Clear;
-   - only the chunks changed since the last drawn world: remember its `Revision`, redraw `ChunksChangedSince` it per space (pieces are bucketed by the chunk of their position);
-   - no leaked entities;
-   - headless tests on the conversion layer.
+- **E0. Research:**
+  - I will create material asset and you will provide shader code for it. Work out what Stride supports, what kind of shaders it handles etc. Check existing material assets and shader code as template.
+  - We need to know how to spawn object like cube with desired size in world and how to assign material with parameters to it programmatically in Stride.
+  - Also how to spawn point/spot light.
+  - How to show line/wireframe.
+- **E1. Skeleton:**
+  - The service, and coordinate conversion with tests.
+  - Spawn one cube at a library coordinate, e.g. cell (1, 2, 3), and confirm visually that Z-up maps correctly.
+- **E2. Face pieces:**
+  - A unit box scaled to (1, thickness, 1) in the panel frame (see "Reading pieces"), for walls and slabs.
+  - Per-side finish colours from the source face (two half-thickness boxes).
+  - The camera frames the room on the first build.
+- **E3. Openings:**
+  - A static door frame (no leaf, no behaviour).
+  - A window (frame plus translucent glass).
+  - Faces under openings already have no piece.
+- **E4. Entities:**
+  - Boxes from the D10 type box, coloured per key (see "Pieces by key" below).
+  - Lamps get a light component: point light for standing and ceiling lamps, spot light for wall lamps.
+  - Dark ambient light, so the lamps matter.
+  - The spawn gets a marker (capsule plus arrow).
+- **E5. Debug overlay:**
+  - Debug overlay option in UI: small toggle button with icon. If pressed, will show additional meshes described below.
+  - The overlay switches on by itself when a Step run starts: the first steps build only areas, which have no pieces, so without it the scene stays empty.
+  - Area bounds wireframes, one per live area from `LilMapArea.Bounds`, labelled by its tags (`map.Strings[tag]`: `outside`, `inside`, `outside.rest`). Thicker, emissive lines. Must be procedurally drawn, as areas will have various size.
+  - Chunk boundaries: `LilSpace.ChunkBox(key)` of every chunk the space has touched (`space.ChunksChangedSince(-1)`). Thin black wires.
+  - Reserved entities (`debug.ent.reserve.clearance.door`), read from `map.Entities` since they have no pieces, marked in way that distinguish them from normal entities. Probably translucent box with pink tint.
+- **E6. Regeneration:**
+  - Rebuild on every published world (Start, Step, Resume); clear on Clear.
+  - Only the chunks changed since the last drawn world:
+    - group pieces by space and by `LilSpace.ChunkKeyOf` of the cell their position lies in (each coordinate rounded down): the library stamps exactly that chunk whenever it adds or deletes a piece;
+    - remember the drawn world's `RealizedRevision` (the revision its pieces match);
+    - per live space, redraw the groups in `space.ChunksChangedSince(remembered)`; a chunk listed with no pieces left loses its group;
+    - drop the whole entity of a removed space (a loop over live spaces never reaches it).
+  - This is complete: a piece the realizer redoes because a neighbouring chunk changed (a wardrobe pushed off a wall that got thicker in the next chunk) is deleted and re-added, which stamps its own chunk. The library test `ConsumerRedrawingChangedChunks_MatchesAllPieces` holds this.
+  - No leaked entities.
+  - Headless tests on the conversion layer.
 
 ## Debug meshes and materials
 
+### Used materials.
+
+Materials needed (used only for debug assets):
+- Standard material with parameters `color`.
+- Emissive material with parameters `color` and `intensity`.
+- Translucent material for glass with `tint` parameter.
+
+All materials must be affected by light, except the overlay lines: they are unlit (emissive) so they stay visible in the dark room.
+
+Actual variants:
+- flat colours for the finishes `debug.fin.wallpaper`, `debug.fin.ceiling`, `debug.fin.floor.wood`, `debug.fin.roof`, `debug.fin.facade`;
+- grey for finish 0;
+- translucent glass;
+- magenta error;
+- one colour per entity key (table below);
+- emissive for lamps;
+- overlay lines (unlit).
+
+### Used meshes
+
+For now, we use Stride's built-in procedural primitives as stand-in for actual models:
+- Cube (often resized)
+- Capsule
+- Arrow
+
+Actual meshes:
+
+- *unit box*: Walls, slabs, error box.
+- *type box*: Kind of unit box: almost all `debug.ent` pieces. Includes additional box - facing tab.
+- *door frame*: Three thin boxes, static, no leaf.
+- *window*: Frame plus glass pane.
+- *spawn marker*: Capsule plus arrow.
+- *wireframe box*: Overlays.
+
+### Reading pieces
+
+What a `LilPiece` carries, and what the editor has to look up in the map:
+
+- **Key:** `map.Strings[piece.AssetKey]`.
+- **Panel frame (faces and openings):** the pivot is the rect's **minimum corner**; local X = U, local Z = V, local Y = the face normal, with the thickness centred on Y = 0. A unit box centred on its origin must be offset by (0.5, 0, 0.5) before scaling.
+- **Face pieces** (`debug.geo.wall`, `debug.geo.slab`): one per face, scale 1. `piece.Source.Rect` is the 1 × 1 rect of the face (`Position` is its cell, `Axis` its axis). The editor reads the face with `space.GetFace`, then:
+  - thickness: `map.BoundaryTypes[face.BoundaryType].Thickness`;
+  - finishes: `face.FinishA` (side A, facing minus) and `face.FinishB` (side B, facing plus), keys via `map.Finishes` and `map.Strings`; 0 = none (grey).
+- **Opening pieces** (`debug.geo.door`, `debug.geo.window`): scale (width, 1, height) in the panel frame. `piece.Source.Id` is the opening id; the frame depth is the thickness of the wall the opening cuts (`map.Openings` → `Rect` → a face of the rect → its boundary type).
+- **Entity pieces:** position already moved off the boundaries the entity rests on; use it as given. Scale 1; the box comes from the entity type (below).
+
 ### Pieces by key
 
-Every key the placeholder room produces, and what the editor draws for it. An entity piece carries the entity type's key, the entity's position (moved off the boundaries it rests on, see `UNDERTAKING_02.md` Part C) and its rotation, at scale 1. Its box is the type's local box (`BoxMin`..`BoxMax` in `map.EntityTypes`, found by key), relative to the piece position, which is the entity's pivot.
+Every key the placeholder room produces, and what the editor draws for it. For now we use **debug boxes** (with tab) of various size and color.
+
+An entity piece carries the entity type's key, the entity's position (moved off the boundaries it rests on, see `UNDERTAKING_02.md` Part C) and its rotation, at scale 1. Its box is the type's local box (`BoxMin`..`BoxMax` in `map.EntityTypes`, found by key), relative to the piece position, which is the entity's pivot.
 
 | Key | Source | Mesh | Material | Extra |
 |---|---|---|---|---|
 | `debug.geo.wall` | face | unit box scaled to (1, thickness, 1) | finish of each side | – |
 | `debug.geo.slab` | face | unit box scaled to (1, thickness, 1) | finish of each side | – |
 | `debug.geo.door` | opening | door frame | dark wood brown | static, no leaf |
-| `debug.geo.window` | opening | window frame plus glass pane | light grey frame, translucent glass | – |
+| `debug.geo.window` | opening | window frame plus glass pane | light grey frame, translucent glass with blue tint | – |
 | `debug.ent.spawn.start` | entity | spawn marker (capsule plus arrow), 0.6 × 0.6 × 1.8 m | bright green | arrow along local +Y |
 | `debug.ent.lamp.standing` | entity | type box, 0.4 × 0.4 × 1.7 m | warm yellow, emissive | point light near the top |
 | `debug.ent.lamp.ceiling` | entity | type box, 0.5 × 0.5 × 0.4 m, hanging from its pivot | warm yellow, emissive | point light at the box bottom |
@@ -90,34 +157,18 @@ Notes:
 - **Not drawn:** reservations (`debug.ent.reserve.clearance.door`) have no pieces; the library never realizes them. Faces cut by an opening have no face piece either.
 - **Sizes come from the map, not the table:** the editor reads each type's box from `map.EntityTypes`, so a changed size in the library needs no editor change. Only the key → mesh and colour mapping lives in `DebugAssetCatalog`.
 
-### Meshes and materials
-
-Meshes:
-
-- unit box: walls, slabs, entity boxes, facing tabs, error box;
-- door frame: three thin boxes, static, no leaf;
-- window: frame plus glass pane;
-- spawn marker: capsule plus arrow;
-- wireframe box: overlays.
-
-Materials:
-
-- flat colours for `wallpaper`, `ceiling`, `floor.wood`, `roof`, `facade`;
-- grey for finish 0;
-- translucent glass;
-- magenta error;
-- one colour per entity key (table above);
-- emissive for lamps;
-- overlay lines.
-
 ## Done when
 
 - `dotnet build` and `dotnet test` pass in both repositories.
-- The editor shows the lit room from Start and Step runs, rebuilds on regeneration, and leaks nothing.
+- The editor shows the lit room from Start and Step runs, framed by the camera, rebuilds on regeneration, and leaks nothing.
+- Stepping shows the areas (overlay), then the geometry, then the furniture.
+- The overlay shows area bounds with their tags, chunk boundaries and reservations.
+- A regeneration redraws only the changed chunks; headless tests cover grouping and the redraw choice.
+- An unknown key shows a magenta box.
 
 ## Open questions
 
-- None currently.
+- **New run:** revisions start again, so a new run (Start after Clear, new seed) needs a full rebuild, not a partial redraw. Decide how the editor detects it before E6.
 
 ## History
 
@@ -125,3 +176,6 @@ Materials:
 - 2026-12-04: moved into its own undertaking; the later undertakings were renumbered (+1).
 - 2026-12-04: "Pieces by key" added: every piece key of the placeholder room (geometry, openings, spawn, lamps, furniture, wall items) with its mesh, material and extras; facing tabs on entity boxes; reservations are not drawn.
 - 2026-12-04: facing tab sized (30% of the +Y face, 3 cm deep, item colour at 40% brightness) and drawn in `pages/facing-tab.html`.
+- 2026-12-04: more information about materials and meshes to use.
+- 2026-12-04: review against the library: public chunk helpers instead of the internal `ChunkAddressing`; overlay sources (area bounds and tags, `ChunkBox`, reservations from `map.Entities`), overlay on during Step runs; "Reading pieces" (panel frame, thickness, finishes, opening depth); light constants; unlit overlay lines; camera framing; package 0.0.18; Done when extended; partial-redraw and new-run questions opened.
+- 2026-12-04: stale-piece question closed: piece writes stamp the chunk of their position, so redrawing `ChunksChangedSince(RealizedRevision)` by position chunk is complete (new library test); E6 states the redraw rules.

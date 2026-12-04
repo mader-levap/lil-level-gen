@@ -33,7 +33,7 @@ const iso =
   box(x0, y0, 0, x1, y1, h, chair) +
   box(-tw / 2, y1, h / 2 - th / 2, tw / 2, y1 + td, h / 2 + th / 2, shade(chair, 0.4)) +
   arrow([0.42, -0.42, 0], [0.75, -0.42, 0], '+X', 6, 4) +
-  arrow([-0.42, 0.42, 0], [-0.42, 0.75, 0], '+Y (front)', -40, 18) +
+  arrow([-0.42, 0.42, 0], [-0.42, 0.75, 0], '+Y (front)', -9, 22) +
   arrow([0.42, -0.42, 0], [0.42, -0.42, 0.35], 'Z up', 6, 0) +
   `<text class="lbl" x="${r(lab[0] - 120)}" y="${r(lab[1] - 34)}">tab on the +Y face</text>` +
   `<line x1="${r(lab[0] - 60)}" y1="${r(lab[1] - 30)}" x2="${tip[0]}" y2="${tip[1]}" stroke="currentColor" stroke-width="1"/>` +

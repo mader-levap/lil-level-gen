@@ -467,6 +467,72 @@ public sealed class RealizerPlaceholderTests
     }
 
     [Fact]
+    public void ConsumerRedrawingChangedChunks_MatchesAllPieces()
+    {
+      // Arrange: The realized two-chunk map; a consumer holding its pieces grouped by the chunk of their position,
+      // and the revision they match.
+      var editor = TwoChunkMap();
+      var map = editor.Map;
+      var crate = map.Entities[Crate - 1].Type;
+      var drawn = GroupByPositionChunk(map.Pieces);
+      var drawnRevision = map.RealizedRevision;
+      Action[] edits =
+      [
+        // The crate (chunk (0, 0, 0)) is redone through the wall at X = 16, whose faces belong to chunk (1, 0, 0).
+        () => editor.FillFaces(1, new LilFaceRect(EnDimension.X, 16, 0, 0, 3, 2), new LilFace(ThickWall, 0, 0, 0)),
+        () => editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, 15, 0, 2, 2), Kind = EnOpeningKind.Doorway, PassableFrom = EnOpeningPass.Both }),
+        () => Add(editor, EnEntityKind.Prop, crate, new(18.5f, 1.5f, 0), new(18, 1, 0), EnMount.None),
+        () => editor.FillFaces(1, new LilFaceRect(EnDimension.Y, 0, 12, 0, 3, 2), new LilFace(ThickWall, 0, 0, 0)),
+        () => editor.RemoveOpening(1),
+        () => editor.RemoveEntity(Crate),
+        () => editor.FillFaces(1, new LilFaceRect(EnDimension.X, 16, 0, 0, 3, 2), default),
+        () => editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, 13, 1, 1, 1), Kind = EnOpeningKind.Window, PassableFrom = EnOpeningPass.Both }),
+      ];
+
+      foreach (var (edit, index) in edits.Select((edit, index) => (edit, index)))
+      {
+        // Act: The edit and realization; the consumer redraws only the chunks changed since the revision it drew.
+        edit();
+        Assert.True(RealizerPlaceholder.Realize(editor), $"Edit {index}: nothing to realize.");
+        var current = GroupByPositionChunk(map.Pieces);
+        foreach (var space in map.Spaces.Where(space => !space.Removed))
+          foreach (var chunk in space.ChunksChangedSince(drawnRevision))
+          {
+            var key = (space.Id, chunk);
+            if (current.TryGetValue(key, out var pieces)) drawn[key] = pieces;
+            else drawn.Remove(key);
+          }
+        drawnRevision = map.RealizedRevision;
+
+        // Assert: The consumer's groups hold exactly the map's pieces.
+        AssertSameGroups(current, drawn, $"Edit {index}");
+      }
+    }
+
+    /// <summary>Pieces grouped by space and by the chunk of their position (the cell it lies in), as a consumer draws them.</summary>
+    private static Dictionary<(int SpaceId, LilPoint Chunk), List<LilPiece>> GroupByPositionChunk(IEnumerable<LilPiece> pieces) =>
+      pieces.GroupBy(piece => (piece.SpaceId, LilSpace.ChunkKeyOf(new LilPoint(
+          (int)MathF.Floor(piece.Position.X), (int)MathF.Floor(piece.Position.Y), (int)MathF.Floor(piece.Position.Z)))))
+        .ToDictionary(group => group.Key, group => group.ToList());
+
+    /// <summary>Assert two groupings have the same keys and, per key, the same pieces in any order.</summary>
+    private static void AssertSameGroups(Dictionary<(int SpaceId, LilPoint Chunk), List<LilPiece>> expected,
+      Dictionary<(int SpaceId, LilPoint Chunk), List<LilPiece>> actual, string step)
+    {
+      var expectedKeys = expected.Keys.OrderBy(key => key.ToString()).ToList();
+      var actualKeys = actual.Keys.OrderBy(key => key.ToString()).ToList();
+      Assert.True(expectedKeys.SequenceEqual(actualKeys),
+        $"{step}: drawn chunks [{string.Join(", ", actualKeys)}], expected [{string.Join(", ", expectedKeys)}].");
+      foreach (var key in expectedKeys)
+      {
+        var left = actual[key].ToList();
+        var missing = expected[key].Where(piece => !left.Remove(piece)).ToList();
+        Assert.True(missing.Count == 0 && left.Count == 0,
+          $"{step}: chunk {key} is stale: {missing.Count} pieces missing, {left.Count} extra.");
+      }
+    }
+
+    [Fact]
     public void Realize_RecordsRealizedRevisionAndBeginsNewOne()
     {
       // Arrange: The realized two-chunk map at revision 1; a new revision with an edit.
