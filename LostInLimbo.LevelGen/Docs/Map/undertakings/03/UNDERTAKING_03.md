@@ -7,7 +7,7 @@ Design background: `MAP-NOTES.md` (D1..D11). The library side (builder, realizat
 ## Status
 
 - Designed 2026-12-02 as Part D of `UNDERTAKING_02.md`; moved here 2026-12-04. Do not execute without an explicit command.
-- E0 and E1 done 2026-12-04. E2 next.
+- E0, E1 and E2 done 2026-12-04. E3 next.
 - Stop after every phase.
 
 ## Goals
@@ -55,10 +55,18 @@ Stop after each phase.
     - `Shell/`: shared unit cube, line-mesh builder (`LevelMeshes.CreateLines`), code-built material cache (`LevelMaterials`, kinds Standard and Unlit);
     - confirmed visually: a cube at cell (1, 2, 3) against library axis bars and 5 × 5 reference grids. This coordinate test (`SpawnCoordinateTest`) is temporary and goes away in E2;
     - the E0 spike was removed (its code is in editor commit `453e0ad`).
-- **E2. Face pieces:**
+- **E2. Face pieces:** *(done 2026-12-04)*
   - A unit box scaled to (1, thickness, 1) in the panel frame (see "Reading pieces"), for walls and slabs.
   - Per-side finish colours from the source face (two half-thickness boxes).
   - The camera frames the room on the first build.
+  - Outcome:
+    - `LevelRealScript` watches the generation status and run inputs (cheap; `World()` deep-copies) and calls `Rebuild(world)` on every published world: a full clear and rebuild until E6;
+    - hierarchy `Level` → `Space {id}` → `Chunk (x, y, z)` → piece entity → halves `A` and `B`; chunks from `Conversion/PieceGrouping` (the cell holding the piece position, floored), reusable for E6;
+    - `Conversion/FacePieceReader` (face, thickness, finish keys; broken pieces reported, not guessed), `Conversion/FaceBoxLayout` (side B found from the rotated local Y, since the panel rotation flips it on X and Z faces), `Conversion/DebugAssetCatalog` (face keys and finish colours; grey for none, magenta for unknown);
+    - `Conversion/CameraFraming`: fixed 3/4 view (yaw 45°, pitch −35°) fitting the bounding sphere, once per app session;
+    - other piece keys are skipped and counted in one log line per build;
+    - `SpawnCoordinateTest` removed; 28 new headless tests; confirmed in the app;
+    - follow-up: `Conversion/FaceJoins` closes the notches at outside corners (wall/wall, wall/slab, room vertices). The outside half of one of the two faces reaches past the edge by the other's half thickness; the lower axis fills, unless the other face is cut by an opening (no face piece). 9 headless tests; confirmed in the app (seed 65 for windows at corners).
 - **E3. Openings:**
   - A static door frame (no leaf, no behaviour).
   - A window (frame plus translucent glass).
@@ -132,7 +140,7 @@ What a `LilPiece` carries, and what the editor has to look up in the map:
 - **Face pieces** (`debug.geo.wall`, `debug.geo.slab`): one per face, scale 1. `piece.Source.Rect` is the 1 × 1 rect of the face (`Position` is its cell, `Axis` its axis). The editor reads the face with `space.GetFace`, then:
   - thickness: `map.BoundaryTypes[face.BoundaryType].Thickness`;
   - finishes: `face.FinishA` (side A, facing minus) and `face.FinishB` (side B, facing plus), keys via `map.Finishes` and `map.Strings`; 0 = none (grey).
-- **Opening pieces** (`debug.geo.door`, `debug.geo.window`): scale (width, 1, height) in the panel frame. `piece.Source.Id` is the opening id; the frame depth is the thickness of the wall the opening cuts (`map.Openings` → `Rect` → a face of the rect → its boundary type).
+- **Opening pieces** (`debug.geo.door`, `debug.geo.window`): scale (width, 1, height) in the panel frame. `piece.Source.Id` is the opening id; the frame depth is the thickness of the wall the opening cuts (`map.Openings` → `Rect` → a face of the rect → its boundary type). The frame is the opening's `Inset` bands (jambs at min/max U over the full height, sill and lintel at min/max V between them); a zero margin gives no member. The bottom band of a door is its threshold, coloured lighter than the frame. The glass covers the clear area.
 - **Entity pieces:** position already moved off the boundaries the entity rests on; use it as given. Scale 1; the box comes from the entity type (below).
 
 ### Pieces by key
@@ -145,7 +153,7 @@ An entity piece carries the entity type's key, the entity's position (moved off 
 |---|---|---|---|---|
 | `debug.geo.wall` | face | unit box scaled to (1, thickness, 1) | finish of each side | – |
 | `debug.geo.slab` | face | unit box scaled to (1, thickness, 1) | finish of each side | – |
-| `debug.geo.door` | opening | door frame | dark wood brown | static, no leaf |
+| `debug.geo.door` | opening | door frame plus threshold (bottom inset band) | dark wood brown; threshold lighter | static, no leaf |
 | `debug.geo.window` | opening | window frame plus glass pane | light grey frame, translucent glass with blue tint | – |
 | `debug.ent.spawn.start` | entity | spawn marker (capsule plus arrow), 0.6 × 0.6 × 1.8 m | bright green | arrow along local +Y |
 | `debug.ent.lamp.standing` | entity | type box, 0.4 × 0.4 × 1.7 m | warm yellow, emissive | point light near the top |
@@ -192,3 +200,5 @@ Notes:
 - 2026-12-04: new-run question closed: the library puts a run id on the world (`LilWorld.RunId`, one per run from scratch in a session, kept by Resume, not serialized); E6 rebuilds fully on a new run and keeps the scene while `World()` is `null`. Package version is now 0.0.19.
 - 2026-12-04: E0 done: research in `lil-level-editor/Docs/STRIDE-RENDERING.md` (materials, sized meshes, lights, lines, 3D text); `Stride.UI` added to the editor; its graphics compositor draws render group 31 after post-processing (`UiStage`).
 - 2026-12-04: E1 done: `LevelRealService` with `LevelRealScript`, `LevelCoordinates` (Z-up → Y-up) with headless tests, shared meshes and material cache; Z-up mapping confirmed visually with a test cube, axis bars and reference grids.
+- 2026-12-04: E2 done: walls and slabs as two half-thickness boxes with per-side finish colours, full rebuild on every published world, camera framed on the first build; coordinate test removed; "Reading pieces" notes the panel rotation's local-Y sign on X and Z faces.
+- 2026-12-04: E2 follow-up: outside corners closed by extending one face's outside half past the edge (`FaceJoins`); a face cut by an opening never fills a corner (fixed open corners next to windows, seed 65).
