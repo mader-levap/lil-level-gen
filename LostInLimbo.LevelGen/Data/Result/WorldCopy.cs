@@ -52,6 +52,7 @@ public static class WorldCopy
     return new LilWorld
     {
       Phase = source.Phase,
+      RunId = source.RunId,
       Graph = CopyGraph(source.Graph),
       Map = CopyMap(source.Map),
       Stats = new LilStats { Steps = source.Stats.Steps },

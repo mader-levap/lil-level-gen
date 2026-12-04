@@ -10,7 +10,7 @@ namespace LostInLimbo.LevelGen.Data.Result;
 /// <remarks>
 /// <para>
 /// Pure, mutable data. Saved and loaded as binary data by <see cref="Api.Serializers.LevelGenWorldSerializer"/>.
-/// All fields in all classes are serialized, including debug data.
+/// All fields in all classes are serialized, including debug data, except <see cref="RunId"/>.
 /// </para>
 /// <para>
 /// <see cref="Api.LevelGenSession.World"/> returns a private deep copy on every call, so a
@@ -32,4 +32,27 @@ public sealed record LilWorld
 
   /// <summary>Statistics.</summary>
   public LilStats Stats { get; set; } = new();
+
+  /// <summary>
+  /// Id of the run that produced this world, or 0 when it does not come from a <see cref="Api.LevelGenSession"/>
+  /// (built by hand or loaded).
+  /// </summary>
+  /// <remarks>
+  /// <para>
+  /// Each <see cref="Api.LevelGenSession.Start"/> (a run from scratch) takes the next id of its session: 1, 2, 3 and
+  /// so on; <see cref="Api.LevelGenSession.Resume"/> keeps it, and <see cref="Api.LevelGenSession.Clear"/> does not
+  /// reset the count. Ids are unique within one session only: a consumer following several sessions pairs the id
+  /// with its session. The generator never reads it, so the same seed still gives the same world.
+  /// </para>
+  /// <para>
+  /// Not serialized: it describes the session's run, not the world's content, so a loaded world has id 0.
+  /// </para>
+  /// <para>
+  /// For a consumer redrawing only changed chunks: rebuild fully when the id differs from the drawn world's, when it
+  /// is 0, or when <see cref="LilMap.RealizedRevision"/> went down; otherwise redraw
+  /// <see cref="LilSpace.ChunksChangedSince"/> the drawn world's realized revision. A new run counts revisions from
+  /// the start again and reuses space ids, so revisions alone cannot tell runs apart.
+  /// </para>
+  /// </remarks>
+  public long RunId { get; set; }
 }

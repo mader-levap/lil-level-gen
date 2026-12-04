@@ -113,10 +113,14 @@ internal sealed class LevelGenerator
   /// <param name="enRunKind">The kind of run.</param>
   /// <param name="config">Configuration data for level generation. Must not be <see langword="null"/> and must be valid.</param>
   /// <param name="statusStore">Store receiving status snapshots during execution.</param>
+  /// <param name="runId">Id of the run, stored in <see cref="LilWorld.RunId"/> and never read; at least 1.</param>
   /// <exception cref="ArgumentNullException">Status store is <see langword="null"/>.</exception>
-  public LevelGenerator(EnRunKind enRunKind, CnfLevelGeneration config, GenerationStatusStore statusStore)
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="runId"/> is below 1.</exception>
+  public LevelGenerator(EnRunKind enRunKind, CnfLevelGeneration config, GenerationStatusStore statusStore, long runId = 1)
   {
     if (statusStore is null) throw new ArgumentNullException(nameof(statusStore));
+    if (runId < 1) throw new ArgumentOutOfRangeException(nameof(runId), runId, "Run id must be at least 1.");
+    _world.RunId = runId;
 
     _enRunKind = enRunKind;
     _config = config;

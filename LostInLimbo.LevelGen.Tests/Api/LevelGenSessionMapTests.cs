@@ -237,4 +237,99 @@ public sealed class LevelGenSessionMapTests
       }
     }
   }
+
+  /// <summary>Run ids: one per run from scratch in a session, kept by Resume, never serialized.</summary>
+  public sealed class RunIdTests
+  {
+    /// <summary>Starts a whole run in a session and returns the world it publishes.</summary>
+    private static LilWorld StartAll(LevelGenSession session, long seed = 0)
+    {
+      Assert.True(session.Start(EnRunKind.All, PlaceholderConfig(seed)), "Start was refused.");
+      var status = WaitForTerminal(session);
+      Assert.True(status.Result == EnGenResult.Finished, $"Run ended {status.Result} ({status.Error?.Message}).");
+      return session.World()!;
+    }
+
+    [Fact]
+    public void NewSession_FirstRunHasIdOne()
+    {
+      // Arrange/Act: The first run of a fresh session.
+      var world = StartAll(new LevelGenSession());
+
+      // Assert: Id 1.
+      Assert.True(world.RunId == 1, $"Run id {world.RunId}.");
+    }
+
+    [Fact]
+    public void Start_Twice_GivesIncreasingRunIds()
+    {
+      // Arrange: One session.
+      var session = new LevelGenSession();
+
+      // Act: Two runs from scratch, the same seed.
+      var first = StartAll(session);
+      var second = StartAll(session);
+
+      // Assert: Ids 1 and 2.
+      Assert.True(first.RunId == 1 && second.RunId == 2, $"Run ids {first.RunId} and {second.RunId}.");
+    }
+
+    [Fact]
+    public void StepRuns_Resume_KeepsRunId()
+    {
+      // Arrange/Act: A stepped run (Start, then Resume after every stop) in a fresh session.
+      var worlds = RunStepped(PlaceholderConfig(0));
+
+      // Assert: Several stops, all with id 1.
+      Assert.True(worlds.Count > 1, $"Only {worlds.Count} stops.");
+      Assert.True(worlds.All(world => world.RunId == 1), $"Run ids {string.Join(", ", worlds.Select(world => world.RunId))}.");
+    }
+
+    [Fact]
+    public void Clear_ThenStart_GivesNewRunId()
+    {
+      // Arrange: A finished run, then Clear.
+      var session = new LevelGenSession();
+      var before = StartAll(session);
+      Assert.True(session.Clear(TimeSpan.Zero), "Clear was refused.");
+
+      // Act: Start again.
+      var after = StartAll(session);
+
+      // Assert: A larger id than before.
+      Assert.True(after.RunId > before.RunId, $"Run id {after.RunId} after Clear, {before.RunId} before.");
+    }
+
+    [Fact]
+    public void World_EachCopy_CarriesRunId()
+    {
+      // Arrange: The second run of a session.
+      var session = new LevelGenSession();
+      StartAll(session);
+      StartAll(session);
+
+      // Act: A copy of the published copy.
+      var copy = WorldCopy.Copy(session.World())!;
+
+      // Assert: Id 2.
+      Assert.True(copy.RunId == 2, $"Run id {copy.RunId}.");
+    }
+
+    [Fact]
+    public void RoundTrip_DropsRunId_AndRunsOfOneSessionGiveIdenticalBytes()
+    {
+      // Arrange: Two runs of one seed in one session (ids 1 and 2).
+      var session = new LevelGenSession();
+      var first = StartAll(session);
+      var second = StartAll(session);
+
+      // Act: Save and load the second.
+      using var stream = new MemoryStream(Bytes(second));
+      var loaded = LevelGenWorldSerializer.Read(stream);
+
+      // Assert: The id is not saved: the bytes match and a loaded world has id 0.
+      Assert.True(Bytes(first).SequenceEqual(Bytes(second)), "Runs with different ids gave different bytes.");
+      Assert.True(loaded.RunId == 0, $"Loaded run id {loaded.RunId}.");
+    }
+  }
 }

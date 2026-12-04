@@ -63,6 +63,20 @@ public sealed class LevelGeneratorTests
       Assert.Throws<ArgumentNullException>("statusStore",
         () => new LevelGenerator(EnRunKind.All, config, null!));
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Constructor_WithRunIdBelowOne_ThrowsArgumentOutOfRangeException(long runId)
+    {
+      // Arrange: Valid run kind, config and store.
+      var config = CnfLevelGeneration.Default;
+
+      // Act: Constructing with a run id below 1.
+      // Assert: ArgumentOutOfRangeException is thrown naming the runId parameter.
+      Assert.Throws<ArgumentOutOfRangeException>("runId",
+        () => new LevelGenerator(EnRunKind.All, config, new GenerationStatusStore(), runId));
+    }
   }
 
   /// <summary>Tests <see cref="LevelGenerator.Execute"/> semantics: run kinds, step counts, world mutation and run-kind switching.</summary>

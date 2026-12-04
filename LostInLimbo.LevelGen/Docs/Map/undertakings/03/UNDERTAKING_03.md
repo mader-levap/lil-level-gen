@@ -33,7 +33,7 @@ Design background: `MAP-NOTES.md` (D1..D11). The library side (builder, realizat
   - `PieceSpawner` builds entities from the conversion results;
   - one parent entity per space, then one per chunk, so chunks can later be redrawn alone and the unaligned room visibly spans several chunks.
 - **Meshes** come from Stride's built-in procedural primitives (`CubeProceduralModel` and similar). No new NuGet; the Stride Community Toolkit would need permission.
-- **Library package:** the editor uses 0.0.18, packed after the library phases of `UNDERTAKING_02.md`. Ask before bumping its version. Re-packing under the same version needs the cached copy in `~/.nuget/packages/lostinlimbo.levelgen/<version>` deleted, or the editor keeps the old one.
+- **Library package:** the editor uses 0.0.19, packed after the library phases of `UNDERTAKING_02.md`. Ask before bumping its version. Re-packing under the same version needs the cached copy in `~/.nuget/packages/lostinlimbo.levelgen/<version>` deleted, or the editor keeps the old one.
 - **Position:** build everything from and around 0,0,0 Stride map coordinates. Camera is already set up so it looks at it from distance, so room hovering in void will be visible.
 
 ## Editor phases
@@ -68,7 +68,9 @@ Stop after each phase.
   - Chunk boundaries: `LilSpace.ChunkBox(key)` of every chunk the space has touched (`space.ChunksChangedSince(-1)`). Thin black wires.
   - Reserved entities (`debug.ent.reserve.clearance.door`), read from `map.Entities` since they have no pieces, marked in way that distinguish them from normal entities. Probably translucent box with pink tint.
 - **E6. Regeneration:**
-  - Rebuild on every published world (Start, Step, Resume); clear on Clear.
+  - Update the scene on every published world (Start, Step, Resume); clear on Clear.
+  - **New run:** remember the drawn world's `RunId` too. Rebuild fully when the new world's `RunId` differs from it or is 0, or its `RealizedRevision` went down; otherwise redraw as below. A new run counts revisions from the start again and reuses space ids, so revisions alone can't tell runs apart.
+  - While `World()` returns `null` (every Step and Resume passes through Running), keep the scene as it is; clear it only after Clear, or when a new run has started and has no world yet.
   - Only the chunks changed since the last drawn world:
     - group pieces by space and by `LilSpace.ChunkKeyOf` of the cell their position lies in (each coordinate rounded down): the library stamps exactly that chunk whenever it adds or deletes a piece;
     - remember the drawn world's `RealizedRevision` (the revision its pieces match);
@@ -165,10 +167,11 @@ Notes:
 - The overlay shows area bounds with their tags, chunk boundaries and reservations.
 - A regeneration redraws only the changed chunks; headless tests cover grouping and the redraw choice.
 - An unknown key shows a magenta box.
+- A new run (new or same seed) always fully replaces the old room; a Step never makes the scene flicker.
 
 ## Open questions
 
-- **New run:** revisions start again, so a new run (Start after Clear, new seed) needs a full rebuild, not a partial redraw. Decide how the editor detects it before E6.
+- None currently.
 
 ## History
 
@@ -179,3 +182,4 @@ Notes:
 - 2026-12-04: more information about materials and meshes to use.
 - 2026-12-04: review against the library: public chunk helpers instead of the internal `ChunkAddressing`; overlay sources (area bounds and tags, `ChunkBox`, reservations from `map.Entities`), overlay on during Step runs; "Reading pieces" (panel frame, thickness, finishes, opening depth); light constants; unlit overlay lines; camera framing; package 0.0.18; Done when extended; partial-redraw and new-run questions opened.
 - 2026-12-04: stale-piece question closed: piece writes stamp the chunk of their position, so redrawing `ChunksChangedSince(RealizedRevision)` by position chunk is complete (new library test); E6 states the redraw rules.
+- 2026-12-04: new-run question closed: the library puts a run id on the world (`LilWorld.RunId`, one per run from scratch in a session, kept by Resume, not serialized); E6 rebuilds fully on a new run and keeps the scene while `World()` is `null`. Package version is now 0.0.19.

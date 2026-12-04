@@ -49,6 +49,9 @@ public sealed class LevelGenSession
   /// </summary>
   private readonly object _runGate = new();
 
+  /// <summary>Id of the last run started from scratch (<see cref="LilWorld.RunId"/>); 0 before the first. Written under <see cref="_runGate"/>.</summary>
+  private long _lastRunId;
+
   /// <summary>
   /// Cancellation source of the run that currently holds the claim, or of the last run.
   /// Retired (disposed and replaced) when a new run claims, and by <see cref="Clear"/>.
@@ -97,7 +100,8 @@ public sealed class LevelGenSession
 
   /// <summary>
   /// Begin level generation based on the given config. Will discard all and any partial data,
-  /// including the world built by any previous run.
+  /// including the world built by any previous run. The run takes the session's next run id
+  /// (<see cref="LilWorld.RunId"/>), carried by every world it publishes.
   /// </summary>
   /// <param name="enRunKind">The kind of run.</param>
   /// <param name="config">Configuration data for level generation.</param>
@@ -123,13 +127,15 @@ public sealed class LevelGenSession
       // The seed is final at this point (any clock fallback was baked in when the config
       // was created), so the Running status reports it from the claim onwards.
       () => _statusStore.TryBeginRun(config.General.Seed),
-      () => new LevelGenerator(enRunKind, config, _statusStore),
+      // Under the gate after the claim: each run from scratch takes the next id (see LilWorld.RunId).
+      () => new LevelGenerator(enRunKind, config, _statusStore, ++_lastRunId),
       () => config.General.Seed,
       cancellationToken);
   }
 
   /// <summary>
-  /// Resume level generation, applying the given run kind to the next segment.
+  /// Resume level generation, applying the given run kind to the next segment. The run keeps its
+  /// <see cref="LilWorld.RunId"/>.
   /// Works only if generation is <b>paused</b> (run kind budget exhausted or an explicit
   /// <see cref="Pause"/> request stopped the previous run).
   /// </summary>
