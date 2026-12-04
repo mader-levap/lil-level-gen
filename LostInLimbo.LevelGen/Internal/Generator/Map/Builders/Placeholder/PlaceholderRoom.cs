@@ -23,7 +23,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// <para>
 /// Random draws, in order: door wall, door column, one window roll per remaining wall column, then the fallback
 /// window if no roll succeeded. Deterministic for the same room and random sequence. Openings never overlap: the
-/// door uses rows 0–1, windows row 1 only, windows skip the door's column, and a column gets at most one window.
+/// door uses rows 0–1, windows row 1 only, windows skip the door's column and the columns beside it on
+  /// its wall, and a column gets at most one window.
 /// </para>
 /// </remarks>
 internal static class PlaceholderRoom
@@ -60,8 +61,11 @@ internal static class PlaceholderRoom
   /// <summary>Finish of the walls' outer side and the floor's underside.</summary>
   public const string FacadeKey = "debug.fin.facade";
 
-  /// <summary>Chance of a window on each wall column except the door's.</summary>
+  /// <summary>Chance of a window on each wall column except the door's and those beside it.</summary>
   public const float WindowChance = 0.35f;
+
+  /// <summary>Columns on each side of the door, on its wall, that get no window.</summary>
+  public const int DoorWindowGap = 1;
 
   /// <summary>Door width, in faces.</summary>
   public const int DoorWidth = 1;
@@ -121,7 +125,7 @@ internal static class PlaceholderRoom
 
     var walls = Walls(room);
     var door = AddDoor(context, inside.SpaceId, room, walls);
-    var candidates = WallColumns(room).Where(column => column != door).ToList();
+    var candidates = WallColumns(room).Where(column => !IsAtOrBesideDoor(column, door)).ToList();
     foreach (var column in PickWindowColumns(context.Random, candidates, WindowChance))
       AddWindow(editor, inside.SpaceId, room, column);
     return new RoomLayout(room, door);
@@ -142,6 +146,16 @@ internal static class PlaceholderRoom
     if (picked.Count == 0 && candidates.Count > 0) picked.Add(candidates[random.NextInt(candidates.Count)]);
     return picked;
   }
+
+  /// <summary>
+  /// Whether a column is the door's column or within <see cref="DoorWindowGap"/> columns of it on the same wall.
+  /// Columns on another wall never count, even at a corner.
+  /// </summary>
+  /// <param name="column">The column to test.</param>
+  /// <param name="door">The door's column.</param>
+  /// <returns>True when no window may go on <paramref name="column"/>.</returns>
+  internal static bool IsAtOrBesideDoor(WallColumn column, WallColumn door) =>
+    column.Wall == door.Wall && Math.Abs(column.U - door.U) <= DoorWindowGap;
 
   /// <summary>The four walls of a room box, in the order −X, +X, −Y, +Y.</summary>
   /// <param name="room">Room box.</param>

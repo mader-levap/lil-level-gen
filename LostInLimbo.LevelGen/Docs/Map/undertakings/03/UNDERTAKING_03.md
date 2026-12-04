@@ -6,7 +6,8 @@ Design background: `MAP-NOTES.md` (D1..D11). The library side (builder, realizat
 
 ## Status
 
-- Designed 2026-12-02 as Part D of `UNDERTAKING_02.md`; moved here 2026-12-04. Not started. Do not execute without an explicit command.
+- Designed 2026-12-02 as Part D of `UNDERTAKING_02.md`; moved here 2026-12-04. Do not execute without an explicit command.
+- E0 and E1 done 2026-12-04. E2 next.
 - Stop after every phase.
 
 ## Goals
@@ -40,14 +41,20 @@ Design background: `MAP-NOTES.md` (D1..D11). The library side (builder, realizat
 
 Stop after each phase.
 
-- **E0. Research:**
-  - I will create material asset and you will provide shader code for it. Work out what Stride supports, what kind of shaders it handles etc. Check existing material assets and shader code as template.
-  - We need to know how to spawn object like cube with desired size in world and how to assign material with parameters to it programmatically in Stride.
-  - Also how to spawn point/spot light.
-  - How to show line/wireframe.
-- **E1. Skeleton:**
-  - The service, and coordinate conversion with tests.
-  - Spawn one cube at a library coordinate, e.g. cell (1, 2, 3), and confirm visually that Z-up maps correctly.
+- **E0. Research:** *(done 2026-12-04; results in `lil-level-editor/Docs/STRIDE-RENDERING.md`, checked live with the temporary spike `Spike/RenderingSpike.cs`)*
+  - Outcome:
+    - materials: built-in Stride features built in code, no custom shader; one cached `Material` per colour; colours set at runtime via `MaterialKeys.DiffuseValue` / `EmissiveValue` / `EmissiveIntensity`, converted to linear space; overlay lines are "unlit" as black diffuse plus emissive;
+    - meshes: one shared unit cube (`CubeProceduralModel`), sized by transform scale, per-entity material override; the arrow is a cylinder plus a cone;
+    - lights: `LightPoint`, `LightSpot` (shines along local −Z), `LightAmbient`; shadows off;
+    - lines: `LineList` mesh for thin wires (1 px), 12 thin boxes for thick wires;
+    - text: projected Gum labels (always on top) for debug tags; world-space `Stride.UI` labels (hidden by walls) in render group 31, drawn by the compositor's `UiStage` pass after post-processing. `Stride.UI` 4.4.3 added to the editor with approval.
+- **E1. Skeleton:** *(done 2026-12-04)*
+  - Outcome:
+    - `Services/LevelReal/`: `ILevelRealService` / `LevelRealService` (registered at startup, owns the `Level` root entity, `Clear()` removes everything under it, GPU buffers released on shutdown), driven by `LevelRealScript` on the scene entity `LevelRealization`;
+    - `Conversion/LevelCoordinates`: position (x, y, z) → (x, z, −y), quaternion (x, y, z, w) → (x, z, −y, w), local scale (x, y, z) → (x, z, y), cell centre; 17 headless tests;
+    - `Shell/`: shared unit cube, line-mesh builder (`LevelMeshes.CreateLines`), code-built material cache (`LevelMaterials`, kinds Standard and Unlit);
+    - confirmed visually: a cube at cell (1, 2, 3) against library axis bars and 5 × 5 reference grids. This coordinate test (`SpawnCoordinateTest`) is temporary and goes away in E2;
+    - the E0 spike was removed (its code is in editor commit `453e0ad`).
 - **E2. Face pieces:**
   - A unit box scaled to (1, thickness, 1) in the panel frame (see "Reading pieces"), for walls and slabs.
   - Per-side finish colours from the source face (two half-thickness boxes).
@@ -121,7 +128,7 @@ Actual meshes:
 What a `LilPiece` carries, and what the editor has to look up in the map:
 
 - **Key:** `map.Strings[piece.AssetKey]`.
-- **Panel frame (faces and openings):** the pivot is the rect's **minimum corner**; local X = U, local Z = V, local Y = the face normal, with the thickness centred on Y = 0. A unit box centred on its origin must be offset by (0.5, 0, 0.5) before scaling.
+- **Panel frame (faces and openings):** the pivot is the rect's **minimum corner**; local X = U, local Z = V, local Y = the face normal, with the thickness centred on Y = 0. A unit box centred on its origin must be offset by (0.5, 0, 0.5) before scaling. Local +Y points along +axis only on Y faces; on X and Z faces the panel rotation turns it to −axis, so the editor finds side B from the rotated local Y, not from its sign.
 - **Face pieces** (`debug.geo.wall`, `debug.geo.slab`): one per face, scale 1. `piece.Source.Rect` is the 1 × 1 rect of the face (`Position` is its cell, `Axis` its axis). The editor reads the face with `space.GetFace`, then:
   - thickness: `map.BoundaryTypes[face.BoundaryType].Thickness`;
   - finishes: `face.FinishA` (side A, facing minus) and `face.FinishB` (side B, facing plus), keys via `map.Finishes` and `map.Strings`; 0 = none (grey).
@@ -183,3 +190,5 @@ Notes:
 - 2026-12-04: review against the library: public chunk helpers instead of the internal `ChunkAddressing`; overlay sources (area bounds and tags, `ChunkBox`, reservations from `map.Entities`), overlay on during Step runs; "Reading pieces" (panel frame, thickness, finishes, opening depth); light constants; unlit overlay lines; camera framing; package 0.0.18; Done when extended; partial-redraw and new-run questions opened.
 - 2026-12-04: stale-piece question closed: piece writes stamp the chunk of their position, so redrawing `ChunksChangedSince(RealizedRevision)` by position chunk is complete (new library test); E6 states the redraw rules.
 - 2026-12-04: new-run question closed: the library puts a run id on the world (`LilWorld.RunId`, one per run from scratch in a session, kept by Resume, not serialized); E6 rebuilds fully on a new run and keeps the scene while `World()` is `null`. Package version is now 0.0.19.
+- 2026-12-04: E0 done: research in `lil-level-editor/Docs/STRIDE-RENDERING.md` (materials, sized meshes, lights, lines, 3D text); `Stride.UI` added to the editor; its graphics compositor draws render group 31 after post-processing (`UiStage`).
+- 2026-12-04: E1 done: `LevelRealService` with `LevelRealScript`, `LevelCoordinates` (Z-up → Y-up) with headless tests, shared meshes and material cache; Z-up mapping confirmed visually with a test cube, axis bars and reference grids.

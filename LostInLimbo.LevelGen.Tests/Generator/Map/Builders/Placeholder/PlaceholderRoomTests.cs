@@ -238,6 +238,22 @@ public sealed class PlaceholderRoomTests
           window => window.Rect.Axis == door.Axis && window.Rect.Plane == door.Plane && window.Rect.MinU == door.MinU);
       }
     }
+
+    [Fact]
+    public void Windows_AreNotBesideTheDoor()
+    {
+      foreach (var seed in ManySeeds)
+      {
+        // Arrange: A completed map and its door.
+        var map = CompletedMap(seed);
+        var door = Openings(map, EnOpeningKind.Doorway).Single().Rect;
+
+        // Act/Assert: No window is on the door's wall within one column of the door.
+        foreach (var window in Openings(map, EnOpeningKind.Window))
+          Assert.False(window.Rect.Axis == door.Axis && window.Rect.Plane == door.Plane && Math.Abs(window.Rect.MinU - door.MinU) <= 1,
+            $"Seed {seed}: window {window.Rect} is beside door {door}.");
+      }
+    }
   }
 
   #endregion
@@ -288,6 +304,27 @@ public sealed class PlaceholderRoomTests
 
       // Assert: Nothing.
       Assert.Empty(picked);
+    }
+
+    [Theory]
+    [InlineData(false, 4, true)]
+    [InlineData(false, 5, true)]
+    [InlineData(false, 6, true)]
+    [InlineData(false, 3, false)]
+    [InlineData(false, 7, false)]
+    [InlineData(true, 5, false)]
+    public void IsAtOrBesideDoor_ByWallAndColumn(bool otherWall, int u, bool expected)
+    {
+      // Arrange: A door at U = 5 on the -X wall; the other wall is the -Y wall with the same U range.
+      var doorWall = new PlaceholderRoom.RoomWall(EnDimension.X, 0, 0, 10, IsPlus: false);
+      var sideWall = new PlaceholderRoom.RoomWall(EnDimension.Y, 0, 0, 10, IsPlus: false);
+      var door = new PlaceholderRoom.WallColumn(doorWall, 5);
+
+      // Act: Test the column.
+      var actual = PlaceholderRoom.IsAtOrBesideDoor(new PlaceholderRoom.WallColumn(otherWall ? sideWall : doorWall, u), door);
+
+      // Assert: Only the door's column and its neighbours on the same wall are excluded.
+      Assert.True(actual == expected, $"Other wall {otherWall}, U {u}: {actual}, expected {expected}.");
     }
   }
 
