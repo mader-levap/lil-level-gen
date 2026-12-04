@@ -11,10 +11,10 @@ Reference record of design discussions about map generation. Decisions here feed
 - A **face** is the boundary between two neighbouring cells. Walls, floor/ceiling slabs, railings and openings live on faces.
 - Thickness is a property of the boundary type (e.g. interior partition ~0.12 m, exterior wall ~0.3 m, slab ~0.25 m). The mesh is centred on the grid line; the logical grid stays clean. A 1 m corridor ends up ~0.88 m clear, which is realistic. Entity positions stay on the grid plane; realization offsets them by half the thickness of the boundary they stand on or hang on.
 - **Solid cells** remain for genuinely thick masses: castle walls, pillars, rock, chimney stacks. So: thin partitions on faces, thick masses as solid cells.
-- **Faces next to solid cells:** a face inside a mass (solid ↔ solid) is empty. A face on a mass's surface either carries a boundary, which hides the solid's surface, or none, and then the surface comes from the cell's `Material` or from cladding (the face's finish on the open side). Never an opening into a solid, except a portal end's opening (a portal door set into rock). Only opaque boundaries sit against solids, so a solid surface is never seen through a boundary. See `img/solid-surface.svg`.
+- **Faces next to solid cells:** a face inside a mass (solid ↔ solid) is empty. A face on a mass's surface either carries a boundary, which hides the solid's surface, or none, and then the surface comes from the cell's `Material` or from cladding (the face's finish on the open side). Never an opening into a solid, except a portal end's opening (a portal door set into rock). Only opaque boundaries sit against solids, so a solid surface is never seen through a boundary. See `../undertakings/01/img/solid-surface.svg`.
 - **Boundary behaviour is in flags, not kinds.** A boundary type has a `Kind` (wall, slab, railing: the mesh family) and flags for what it blocks: movement, sight, and whether things can be mounted on it. Rules read only the flags, so a glass wall is a see-through `Wall`, a curtain a passable one, a grating a see-through floor. A railing's height comes from the grid (boundary on the bottom row of a storey, open faces above).
 - **Canonical cells and finishes.** Each cell fill uses only its own field (`Material` only on solid cells), so equal content is equal bits. Finish 0 on a hidden side is required; on a visible surface it means the theme's default finish.
-- **Slabs are centred too.** One rule for all boundary kinds. The cost is accepted: floor height is `z + Thickness / 2` (bare solid: `z`), so different slab types make steps (filled by realization like wall jogs, or avoided by using one slab type, also on rock), and features (stairs, ramps, elevators) must take their end heights from the slab at each end. Flush-top slabs (floor always at integer `z`) were considered and rejected for uniformity. See `img/floor-height.svg`.
+- **Slabs are centred too.** One rule for all boundary kinds. The cost is accepted: floor height is `z + Thickness / 2` (bare solid: `z`), so different slab types make steps (filled by realization like wall jogs, or avoided by using one slab type, also on rock), and features (stairs, ramps, elevators) must take their end heights from the slab at each end. Flush-top slabs (floor always at integer `z`) were considered and rejected for uniformity. See `../undertakings/01/img/floor-height.svg`.
 - **Each face is stored once.** A cell owns its -X, -Y and -Z faces; its +X/+Y/+Z faces belong to the neighbours. This removes the class of bugs where two copies of a shared wall disagree.
 - **A face has two sides:** one structural type plus a finish for side A (towards minus) and side B (towards plus). A bathroom/bedroom wall is tiled on one side, wallpapered on the other. Theme boundaries show up exactly here, so morphers know where transition pieces are needed.
 - Accepted trade-off: walls snap to whole metres (no 2.5 m rooms). A per-wall-run offset can be added later as an extension, not a rewrite.
@@ -100,8 +100,8 @@ Entities need a size and a rule for what may overlap: a 2×2 carpet and a 1×1×
 
 **Where the data lives.**
 
-- **Source of truth: one global entity table in the theme catalog (06), keyed by entity key**, not one table per theme. The key is the semantic identity across themes (the same asset may appear in several themes); themes only map keys to assets per theme, subtheme or zone. Every asset that realizes a key must fit that key's box (a contract with art, like D8).
-- **Copy in the map: the lookup table `LilMap.EntityTypes`**, built like `BoundaryTypes`: entry 0 is "none", entries are deduplicated by key, and the key is an entry's identity (adding the same key with different data throws). The map stays self-contained: the validator, the editor app (drawing entity boxes), serialization and consumers work without the catalog. Builders add entries from the catalog; until 06 exists, builders add hardcoded types (the placeholder builder's `debug.ent.*`).
+- **Source of truth: one global entity table in the theme catalog (07), keyed by entity key**, not one table per theme. The key is the semantic identity across themes (the same asset may appear in several themes); themes only map keys to assets per theme, subtheme or zone. Every asset that realizes a key must fit that key's box (a contract with art, like D8).
+- **Copy in the map: the lookup table `LilMap.EntityTypes`**, built like `BoundaryTypes`: entry 0 is "none", entries are deduplicated by key, and the key is an entry's identity (adding the same key with different data throws). The map stays self-contained: the validator, the editor app (drawing entity boxes), serialization and consumers work without the catalog. Builders add entries from the catalog; until 07 exists, builders add hardcoded types (the placeholder builder's `debug.ent.*`).
 - **`LilEntity.Key: int` becomes `Type: ushort`**, an index into `EntityTypes`, the same way faces point at a boundary type. `Kind` and `PoiId` stay on the entity: they belong to the instance.
 
 **`LilEntityType`** (record in `Data/Result/Map/`; spec `LilEntityTypeSpec`, added by `LevelMapEditor.AddEntityType` like `AddBoundaryType`):
@@ -159,7 +159,7 @@ Entities need a size and a rule for what may overlap: a 2×2 carpet and a 1×1×
 
 **Out of scope (open):**
 
-- door clearance (keeping the cell in front of a doorway free) is a reservation entity (D11), placed by the builder; real blocking is caught by reachability (03);
+- door clearance (keeping the cell in front of a doorway free) is a reservation entity (D11), placed by the builder; real blocking is caught by reachability (04);
 - stacking (a vase on a table), possibly a later `Top` slot;
 - exact box-vs-box tests.
 
@@ -202,8 +202,9 @@ Space that must stay empty (a door clearance, a path between doors, free space b
 ## Undertakings (proposed order)
 
 1. **01: data structures.** `LilMap`, spaces, area tree, cells/faces/openings/features, passages, entities, realization entry shape, serialization, geometry validation.
-2. **02: placeholder builder.** Starts with entity types and collision (D10). One hardcoded room; editor draws the geometry layer directly as grey boxes (faces as thin slabs, solid cells as cubes, openings as holes). Includes very simple realization.
-3. **03: map validator.** Reachability on the real grid (crossing portals through the portal index); map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Early on purpose: everything later relies on it. Rules that follow from free node interpretation (D5):
+2. **02: placeholder builder.** Starts with entity types and collision (D10). One hardcoded room, realized very simply into `debug.*` pieces.
+3. **03: editor app.** The Stride editor spawns the placeholder room from its pieces (debug meshes, lights, area overlays) and redraws only changed chunks as generation steps.
+4. **04: map validator.** Reachability on the real grid (crossing portals through the portal index); map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Early on purpose: everything later relies on it. Rules that follow from free node interpretation (D5):
    - no live area is still `Planned` or `Building` after the last step;
    - every reachable cell belongs to a node: reachable leaves have exactly one, reserved and void cells none;
    - a node's cells are connected without passing through another node;
@@ -214,12 +215,12 @@ Space that must stay empty (a door clearance, a path between doors, free space b
    - a POI entity exists for each POI that needs one and is anchored in an area realizing its node;
    - an edge with conditions is realized only by openings carrying the locks; an `Open` passage (no boundary) can't hold a lock;
    - movement and sight across a face come from its boundary type's flags plus openings that pass them (a window passes sight only).
-4. **04: builder framework.** `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion with valid output after each step.
-5. **05: first real theme.** Home / apartment block, no degeneration.
-6. **06: theme catalog and realization.** `Thm*` data and the pass turning geometry into asset keys.
+5. **05: builder framework.** `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion with valid output after each step.
+6. **06: first real theme.** Home / apartment block, no degeneration.
+7. **07: theme catalog and realization.** `Thm*` data and the pass turning geometry into asset keys.
    - Final-step check: every playable leaf resolves to a non-zero theme, and every resolved (theme, subtheme, zone) exists in the catalog.
    - The catalog provides default finishes per boundary type and for solid masses (used where a visible finish is 0).
    - Pieces go stale after edits: chunks stamped after `LilMap.RealizedRevision` are stale, and realization (at every stop of generation) redoes only the pieces of sources touching them. Redraws are tracked per chunk: editor writes stamp the chunks they change with `LilMap.Revision`, and a consumer redraws `LilSpace.ChunksChangedSince` its last drawn revision.
-   - Open: a face between two owned areas with different themes needs a rule for whose structure (boundary type) wins and where transition pieces go; shared with the morphers (08+).
-7. **07: features.** Stairs, elevators, multiple storeys.
-8. **08+: morphers and degeneration.** Natural → subtle unnatural → surreal; theme mixing and transition pieces; portals between spaces. Example of a mild effect: doors and windows to nowhere, built as a 1-cell niche behind the opening with a bare solid surface or wall at its back (openings never sit directly against a solid).
+   - Open: a face between two owned areas with different themes needs a rule for whose structure (boundary type) wins and where transition pieces go; shared with the morphers (09+).
+8. **08: features.** Stairs, elevators, multiple storeys.
+9. **09+: morphers and degeneration.** Natural → subtle unnatural → surreal; theme mixing and transition pieces; portals between spaces. Example of a mild effect: doors and windows to nowhere, built as a 1-cell niche behind the opening with a bare solid surface or wall at its back (openings never sit directly against a solid).

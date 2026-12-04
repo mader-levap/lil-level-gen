@@ -1,13 +1,13 @@
 # UNDERTAKING_02: Placeholder builder and first realization
 
-One hardcoded room hovering in void, generated through the real map pipeline and spawned by the Stride editor. This is the first end-to-end path from config to 3D.
+One hardcoded room hovering in void, generated through the real map pipeline and realized into `debug.*` pieces. This is the library half of the first end-to-end path from config to 3D; the editor app that spawns the room in Stride is `UNDERTAKING_03.md`.
 
 Design background and decisions: `MAP-NOTES.md` (D1..D10). Entity collision is D10.
 
 ## Status
 
-- Designed 2026-12-02. Part A (C1–C5) and the library phases P0–P9 done 2026-12-03; the editor app (Part D) not started. Do not execute without an explicit command.
-- Stop after every phase.
+- Designed 2026-12-02. Done 2026-12-03: Part A (C1–C5) and the library phases P0–P9.
+- The editor app, designed here as Part D, moved to `UNDERTAKING_03.md` on 2026-12-04.
 
 ## Goals
 
@@ -16,25 +16,24 @@ Design background and decisions: `MAP-NOTES.md` (D1..D10). Entity collision is D
 - **`MapBuilderPlaceholder`.** One room with a door, windows, a light and a few props, built through `LevelMapEditor`, with D10 keeping props apart.
 - **A very simple realization.** Pieces with `debug.*` keys.
 - **Map validation passes** on the result.
-- **The Stride editor spawns it** from the pieces: the room is visible and lit.
 
 ## Non-goals
 
 `MapBuilderPlaceholder` never supports:
 
-- **The graph.** It ignores it completely. A simple builder has to be made and tested before builders that care about the graph. Map-vs-graph validation doesn't exist yet (03); once it does, a config that forces this builder must turn it off (see Config).
+- **The graph.** It ignores it completely. A simple builder has to be made and tested before builders that care about the graph. Map-vs-graph validation doesn't exist yet (04); once it does, a config that forces this builder must turn it off (see Config).
 - **Theming.** Areas set no theme; a separate, more advanced test builder will do that later.
 - **Degeneration.**
 
 Also out of scope:
 
-- the full builder framework (planned passages, builder selection per area beyond a name lookup), which is 04;
-- the theme catalog and real realization, which is 06;
-- features and portals in the editor.
+- the full builder framework (planned passages, builder selection per area beyond a name lookup), which is 05;
+- the theme catalog and real realization, which is 07;
+- the editor app, which is `UNDERTAKING_03.md`.
 
 ## Decisions
 
-- **Realization is included, kept very simple** (Part C). The editor spawns pieces by key, which tests the real data path early.
+- **Realization is included, kept very simple** (Part C). The editor app (`UNDERTAKING_03.md`) spawns pieces by key, which tests the real data path early.
 - **`outside` keeps its volume.** Expanding an area returns the parent's unclaimed cells to free void, so `outside` is expanded into `inside` plus a second leaf `outside.rest` that claims the whole outside box at a lower priority. The default fill gives the room its cells and the rest to `outside.rest`. `outside` keeps its 10×10×6 bounds, and the door leads into owned space.
 - **The start marker is a Spawn entity** (`debug.ent.spawn.start`, no `PoiId`). A POI entity must name a real graph POI, and this builder ignores the graph.
 - **`debug.geo.window` and `debug.geo.door` are piece keys for openings, not boundary types.** Openings have no key (only `Kind`) and are cut into faces of one boundary type: here `debug.geo.wall`. Slabs need their own type, `debug.geo.slab`.
@@ -80,7 +79,7 @@ Required tests (hand-made maps):
 
 ## Part B: placeholder builder (library)
 
-### Builder framework (minimal; 04 extends it)
+### Builder framework (minimal; 05 extends it)
 
 - **`AMapBuilder`** (`Internal/Generator/Map/Builders/`), an internal abstract class:
   - `Name`: string, stored in `LilMapArea.Builder`;
@@ -119,7 +118,7 @@ New `CnfMapDebug` as `CnfMap.DebugOpts`, with `ForcedBuilder: string?`:
 - `null` lets the generator choose;
 - otherwise it must be a registered builder name, and `Validate` throws for an unknown name.
 
-Note for 03: the map-vs-graph check switch goes into this record, and forcing `placeholder` will require it off.
+Note for 04: the map-vs-graph check switch goes into this record, and forcing `placeholder` will require it off.
 
 ### Steps of `MapBuilderPlaceholder`
 
@@ -331,71 +330,10 @@ After C1–C5. Stop after each phase.
 
 Tests check hand-verified properties, not full-pipeline snapshots (AGENTS.md).
 
-## Part D: editor app (Stride, sibling repo `lil-level-editor`)
-
-### Architecture
-
-- **`Services/LevelReal/`: `ILevelRealService` / `LevelRealService`** ("level realization").
-  - It receives a `LilWorld` (from `LevelGenService.World()` whenever a run publishes one) and owns one root entity, `Level`, in the scene.
-  - `Rebuild(world)` clears and respawns; `Clear()` removes everything. Nothing leaks on regeneration.
-- **Engine-free, headless-tested layer** (`Services/LevelReal/Conversion/`):
-  - `LevelCoordinates`: library Z-up → Stride Y-up, position `(x, y, z)` → `(x, z, −y)`, plus the matching quaternion conversion;
-  - `PieceGrouping`: groups pieces by space and chunk (`ChunkAddressing`);
-  - `DebugAssetCatalog`: key → mesh kind + material; an unknown key → magenta error box.
-- **Thin Stride shell:**
-  - `PieceSpawner` builds entities from the conversion results;
-  - one parent entity per space, then one per chunk, so chunks can later be redrawn alone and the unaligned room visibly spans several chunks.
-- **Meshes** come from Stride's built-in procedural primitives (`CubeProceduralModel` and similar). No new NuGet; the Stride Community Toolkit would need permission.
-- **Library package:** re-packed after the library phases. Ask before bumping its version.
-
-### Editor phases
-
-Stop after each.
-
-1. **E1. Skeleton:**
-   - the service, and coordinate conversion with tests;
-   - spawn one cube at a library coordinate, e.g. cell (1, 2, 3), and confirm visually that Z-up maps correctly.
-2. **E2. Face pieces:**
-   - a unit box scaled to (1, thickness, 1) with the panel convention, for walls and slabs;
-   - per-side finish colours from the source face (two half-thickness boxes).
-3. **E3. Openings:** a static door frame (no leaf, no behaviour) and a window (frame plus translucent glass). Faces under openings already have no piece.
-4. **E4. Entities:**
-   - boxes from the D10 type box, coloured per key;
-   - lamps get a light component: point light for standing and ceiling lamps, spot light for wall lamps;
-   - dark ambient light, so the lamps matter;
-   - the spawn gets a marker (capsule plus arrow).
-5. **E5. Overlays (toggle):** area bounds wireframes (`outside`, `inside`, `outside.rest`) and chunk boundaries, drawn from `map.Areas` (the library makes no pieces for areas).
-6. **E6. Regeneration:**
-   - rebuild on every published world (Start, Step, Resume); clear on Clear;
-   - only the chunks changed since the last drawn world: remember its `Revision`, redraw `ChunksChangedSince` it per space (pieces are bucketed by the chunk of their position);
-   - no leaked entities;
-   - headless tests on the conversion layer.
-
-### Debug meshes and materials
-
-Meshes:
-
-- unit box: walls, slabs, entity boxes, error box;
-- door frame: three thin boxes, static, no leaf;
-- window: frame plus glass pane;
-- spawn marker: capsule plus arrow;
-- wireframe box: overlays.
-
-Materials:
-
-- flat colours for `wallpaper`, `ceiling`, `floor.wood`, `roof`, `facade`;
-- grey for finish 0;
-- translucent glass;
-- magenta error;
-- one colour per entity key;
-- emissive for lamps;
-- overlay lines.
-
 ## Done when
 
-- `dotnet build` and `dotnet test` pass in both repositories.
+- `dotnet build` and `dotnet test` pass.
 - A config forcing `placeholder` with map validation on finishes without errors, and the same seed gives the same world.
-- The editor shows the lit room from Start and Step runs, rebuilds on regeneration, and leaks nothing.
 
 ## Open questions
 
@@ -423,3 +361,4 @@ Materials:
 - 2026-12-03: P8 inserted (end to end moved to P9) and done. Realization runs at every stop instead of as the last step, incrementally over chunks stamped after `LilMap.RealizedRevision` (which replaces `Realized` and the editor's clearing of it). New pieces are appended, so stepped and full runs hold the same pieces in a different order; the realizer's own keys are interned at the root step, so their string tables match. Areas are shown by the editor app as overlays, not pieces.
 - 2026-12-03: P9 done: end-to-end tests through the public API; the seed sweep checks maps (10 000 runs clean: 3 areas, about 8 entities and 82–246 pieces each). Library part of 02 done.
 - 2026-12-04: the room always gets one piece of floor furniture (chair, table or wardrobe), placed right after the spawn, counting towards the prop budget. Random draws now start with its key and tries. Prompted by the seed sweep's walkable-surface stat: 561 of 10 000 rooms had no furniture on the floor.
+- 2026-12-04: the editor app (Part D) moved to its own undertaking, `UNDERTAKING_03.md`; the later undertakings were renumbered (+1). With it gone, 02 is done.

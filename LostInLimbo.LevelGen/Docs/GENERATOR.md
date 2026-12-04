@@ -109,7 +109,7 @@ Obstacle placer: spends `Complexity` on obstacles - one obstacle is one new `Sol
 
 ### Map
 
-Overview, design reasons and the roadmap: `Docs/Map/MAP.md`. Full rules: `Docs/Map/UNDERTAKING_01.md`.
+Overview, design reasons and the roadmap: `Docs/Map/main/MAP.md`. Full rules: `Docs/Map/undertakings/01/UNDERTAKING_01.md`.
 
 Conventions: cells are 1 m cubes; Z is up; cell `(x, y, z)` covers `[x, x+1) × [y, y+1) × [z, z+1)` metres in the frame of its space. Map objects have `int` ids assigned in creation order from 1 (`Id == index + 1`, 0 means "none"); removed objects stay in their list as tombstones (`Removed`), so ids are never reused. Keys, tags, themes and builder names are interned: an `int` index into `LilMap.Strings` (0 = empty string). Rotations are `Quaternion`s.
 
@@ -145,7 +145,7 @@ Conventions: cells are 1 m cubes; Z is up; cell `(x, y, z)` covers `[x, x+1) × 
 - **Entity collision** (derived, never stored). `EntityFootprint` (`Api/Map/`) gives an entity's world box, its footprint (the box of cells it covers) and its claimed slots (`LilSlotRef`: a cell's volume or one of its six face surfaces). Two live entities may not claim the same slot, so a lamp stands on a carpet but not on a chair; the footprint must lie in owned, non-solid cells and cover the anchor, must not cross a movement-blocking face (openings included) and must not claim a face cut by an opening.
 - `LilPiece`: a realization entry: an asset key and variant with a transform, plus the geometry element it came from. Realization runs whenever generation stops in the map phase (not as a step) and redoes only the pieces of sources touching a stale chunk, appending new pieces; the placeholder realizer makes one debug piece per face with a boundary (except faces cut by an opening), per opening and per entity (except reservations), with entities moved off the boundaries they rest on by half the boundary's thickness.
 
-Faces next to solid cells: a face inside a solid mass is empty. A face on its surface either carries an opaque boundary, which hides the solid, or none, in which case the solid's `Material` or the open side's finish shows. Only a portal end's opening may sit against a solid. See `Docs/Map/img/solid-surface.svg`; floor heights with centred slabs: `Docs/Map/img/floor-height.svg`.
+Faces next to solid cells: a face inside a solid mass is empty. A face on its surface either carries an opaque boundary, which hides the solid, or none, in which case the solid's `Material` or the open side's finish shows. Only a portal end's opening may sit against a solid. See `Docs/Map/undertakings/01/img/solid-surface.svg`; floor heights with centred slabs: `Docs/Map/undertakings/01/img/floor-height.svg`.
 
 **Writing, reading, validating and saving a map:**
 
@@ -156,7 +156,7 @@ Faces next to solid cells: a face inside a solid mass is empty. A face on its su
 
 ### Map builders
 
-`MapGenerator` runs the map phase one step at a time through map builders (`AMapBuilder`, internal), looked up by name in `MapBuilderRegistry`. The full builder framework (fractal builders recursing over the area tree, planned passages) is UNDERTAKING_04; UNDERTAKING_02 added the minimal one below. See `Docs/Map/MAP.md`.
+`MapGenerator` runs the map phase one step at a time through map builders (`AMapBuilder`, internal), looked up by name in `MapBuilderRegistry`. The full builder framework (fractal builders recursing over the area tree, planned passages) is UNDERTAKING_05; UNDERTAKING_02 added the minimal one below. See `Docs/Map/main/MAP.md`.
 
 - **One step:** if the map has no live space, the root builder (`CnfMapDebug.ForcedBuilder`, otherwise the default, `placeholder`) builds the root; otherwise the first live pending area (`Planned` or `Building`, by depth, then id) goes to the builder named in its `Builder` field; otherwise the step does nothing. Every step that does work first raises `LilMap.Revision`.
 - **Builders** are stateless. A builder works on one area per step: it expands it into children, finalizes it, or finishes one stage of it. An area built over several steps is `Building` with a serialized `Stage`, so pause, resume, copies and saved worlds continue where it left off. A step fails (`BuildFailed`, ending the run) when the builder leaves the area planned, building at the same stage, or building after `AMapBuilder.MaxAreaSteps` (1000) steps.

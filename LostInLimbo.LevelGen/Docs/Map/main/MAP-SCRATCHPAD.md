@@ -68,10 +68,11 @@ Builder of theme will not only use certain set of meshes, but also will construc
 
 Current preliminary list of undertakings:
 - **01: data structures.** `LilMap`, spaces, area tree, cells/faces/openings/features, passages, entities, realization entry shape, serialization, geometry validation.
-- **02: placeholder builder.** One hardcoded room; editor draws the geometry layer directly as grey boxes (faces as thin slabs, solid cells as cubes, openings as holes).
-- **03: map validator.** Reachability on the real grid; map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Early on purpose: everything later relies on it.
-- **04: builder framework.** `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion with valid output after each step.
-- **05: first real theme.** Home / apartment block, no degeneration.
-- **06: theme catalog and realization.** `Thm*` data and the pass turning geometry into asset keys.
-- **07: features.** Stairs, elevators, multiple storeys.
-- **08+: morphers and degeneration.** Natural → subtle unnatural → surreal; theme mixing and transition pieces; portals between spaces.
+- **02: placeholder builder.** One hardcoded room, realized very simply into `debug.*` pieces.
+- **03: editor app.** The Stride editor spawns the placeholder room from its pieces and redraws only changed chunks as generation steps.
+- **04: map validator.** Reachability on the real grid; map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Early on purpose: everything later relies on it.
+- **05: builder framework.** `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion with valid output after each step.
+- **06: first real theme.** Home / apartment block, no degeneration.
+- **07: theme catalog and realization.** `Thm*` data and the pass turning geometry into asset keys.
+- **08: features.** Stairs, elevators, multiple storeys.
+- **09+: morphers and degeneration.** Natural → subtle unnatural → surreal; theme mixing and transition pieces; portals between spaces.

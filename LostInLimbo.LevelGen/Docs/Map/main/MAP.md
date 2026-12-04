@@ -1,8 +1,8 @@
 # Map generation
 
-Overview of how *Lost in Limbo* maps are generated and what a generated map holds. The reasons behind each decision are in `MAP-NOTES.md` (D1–D10); what makes a map fun is in `MAP-FUN.md`; raw ideas live in `MAP-SCRATCHPAD.md`. The per-type data reference is the Map section of `../GENERATOR.md`.
+Overview of how *Lost in Limbo* maps are generated and what a generated map holds. The reasons behind each decision are in `MAP-NOTES.md` (D1–D10); what makes a map fun is in `MAP-FUN.md`; raw ideas live in `MAP-SCRATCHPAD.md`. The per-type data reference is the Map section of `../../GENERATOR.md`.
 
-The work is split into **undertakings**, each with its own file (`UNDERTAKING_NN.md`) holding goals, phases, status and history.
+The work is split into **undertakings**, each in its own folder `../undertakings/NN/`: the file `UNDERTAKING_NN.md` holds goals, phases, status and history, and the folder also holds the undertaking's resources (pictures in `img/`, pages in `pages/`). The overview and design notes (`MAP*.md`) live here, in `main/`.
 
 ## Goal
 
@@ -42,7 +42,7 @@ All of it hangs off `LilMap`, inside `LilWorld` next to the graph.
 - **Entities and pieces.** Entities (markers, props, spawns, POIs, reservations) are placed freely in world space with full rotation. Each has an anchor cell that gives it its area, and can hang on a face of that cell. Each entity has a type (D10) holding its box and the slots it claims (a body claims the volume of its cells and the faces it touches, a flat item the surface of the face it is mounted on; slots follow the mount, so furniture on walls and ceilings works the same). Two entities may not claim the same slot, so a lamp may stand on a carpet but not on a chair; an entity also may not cross a wall or slab, cover an opening, or reach into solid or unowned cells. The editor refuses such entities and the validator reports them. A reservation (D11) claims slots but is never spawned or realized, so it keeps space clear (a door clearance, a path) for every later placement. Pieces are the realization output.
 - **Data format (D9).** `int` ids in creation order. Removed objects stay as tombstones, so ids never shift. Strings are interned into one table. Everything is plain data, deterministic, and fits the binary world format: about 48 bytes per cell with its faces.
 
-Traceability, checked by the map validator once UNDERTAKING_03 lands:
+Traceability, checked by the map validator once UNDERTAKING_04 lands:
 
 - graph node → areas;
 - edge → passages → openings;
@@ -67,15 +67,16 @@ Traceability, checked by the map validator once UNDERTAKING_03 lands:
 | # | Goal | Status |
 |---|---|---|
 | 01 | Data structures: the whole map data model, `LevelMapEditor`, serialization, structural validation (`UNDERTAKING_01.md`) | done |
-| 02 | Entity types and collision (D10), then placeholder builder: one hardcoded room, very simple realization into `debug.*` pieces, spawned by the editor (`UNDERTAKING_02.md`) | library done (Part A, P0–P9); editor app (Part D) not started |
-| 03 | Map validator: reachability on the real grid, map ↔ graph consistency (codes 400–499) | not started |
-| 04 | Builder framework: `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion | not started |
-| 05 | First real theme: home / apartment block, no degeneration | not started |
-| 06 | Theme catalog (`Thm*`) and realization into asset keys | not started |
-| 07 | Features: stairs, elevators, multiple storeys | not started |
-| 08+ | Morphers and degeneration: natural → subtle → surreal, theme mixing and transitions, portals | not started |
+| 02 | Entity types and collision (D10), then placeholder builder: one hardcoded room, very simple realization into `debug.*` pieces (`UNDERTAKING_02.md`) | done |
+| 03 | Editor app: the Stride editor spawns the placeholder room from its pieces, lit, redrawing changed chunks as generation steps (`UNDERTAKING_03.md`) | not started |
+| 04 | Map validator: reachability on the real grid, map ↔ graph consistency (codes 400–499) | not started |
+| 05 | Builder framework: `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion | not started |
+| 06 | First real theme: home / apartment block, no degeneration | not started |
+| 07 | Theme catalog (`Thm*`) and realization into asset keys | not started |
+| 08 | Features: stairs, elevators, multiple storeys | not started |
+| 09+ | Morphers and degeneration: natural → subtle → surreal, theme mixing and transitions, portals | not started |
 
-UNDERTAKING_03 also enforces the rules that follow from mapping nodes freely onto areas. The list is in `MAP-NOTES.md`, under "Undertakings (proposed order)". Examples:
+UNDERTAKING_04 also enforces the rules that follow from mapping nodes freely onto areas. The list is in `MAP-NOTES.md`, under "Undertakings (proposed order)". Examples:
 
 - no area is still planned after the last step;
 - every reachable cell belongs to exactly one node;

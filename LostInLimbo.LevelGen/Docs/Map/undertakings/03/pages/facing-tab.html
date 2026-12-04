@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Facing tab on debug entity boxes</title>
+<style>
+/* VOICE: engineering datasheet, calm and exact.
+   IDEA: a part drawing: one isometric part, one plan view of the assembly.
+   PICTURE: the chair box with its tab in isometric; the room in plan showing every tab's direction.
+   COLOUR and TYPE: white ground, cobalt title strip, item colours from the debug catalog; system fonts.
+   LAYOUT: title strip, two figures side by side above 900px, rules list below. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#111318,#e8eaf2);--muted:light-dark(#5b6170,#9aa1b4);--zone:light-dark(#eef2ff,#141a30);--wall:light-dark(#3a3f4c,#c4c9d6);--grid:light-dark(#dfe4ef,#1f2640)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+header{background:#1240e0;color:#fff;padding:22px max(5vw,16px)}
+h1{font-weight:600;font-size:clamp(26px,4vw,40px);line-height:1.05;margin:0;text-wrap:balance}
+header p{margin:8px 0 0;max-width:68ch;opacity:.92}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.figs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:900px){.figs{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0;background:var(--zone);border-radius:6px;padding:16px}
+figure svg{display:block;width:100%;height:auto;color:var(--ink)}
+figcaption{font-size:14px;color:var(--muted);margin-top:10px}
+h2{font-weight:600;font-size:22px;line-height:1.2;margin:0 0 12px}
+ul{margin:0;padding-left:1.2em;max-width:72ch}
+li{margin:6px 0}
+.lbl{font-size:13px;font-weight:500;fill:var(--ink)}
+.mut{font-size:12px;fill:var(--muted)}
+.grid{stroke:var(--grid)}
+.wall{stroke:var(--wall);stroke-width:5;stroke-linecap:square}
+.winframe{fill:var(--zone);stroke:var(--wall);stroke-width:1.5}
+.glass{stroke:#5fb4e8;stroke-width:3}
+</style>
+</head>
+<body>
+<header>
+  <h1>The facing tab: which way an entity box points</h1>
+  <p>Debug entities are plain boxes, so rotation is invisible. A small darker tab on the box's local +Y face shows its front.</p>
+</header>
+<div class="band">
+  <div class="figs">
+    <figure>
+      <svg viewBox="0 0 520 420" role="img" aria-label="Isometric view of the chair box with a darker tab on its local +Y face"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs><polygon points="250,173.5 469.1,300 250,426.5 30.9,300" fill="#7882962e" stroke="#00000059" stroke-width="1"/><polygon points="250,35.5 349.6,93 250,150.5 150.4,93" fill="#ff9a30" stroke="#00000059" stroke-width="1"/><polygon points="349.6,300 250,357.5 250,150.5 349.6,93" fill="#dc7f28" stroke="#00000059" stroke-width="1"/><polygon points="150.4,300 250,357.5 250,150.5 150.4,93" fill="#ba6b22" stroke="#00000059" stroke-width="1"/><polygon points="185.3,185.6 215.1,202.8 209.2,206.3 179.3,189" fill="#6b3e14" stroke="#00000059" stroke-width="1"/><polygon points="215.1,264.9 209.2,268.4 209.2,206.3 215.1,202.8" fill="#583310" stroke="#00000059" stroke-width="1"/><polygon points="179.3,251.1 209.2,268.4 209.2,206.3 179.3,189" fill="#4a2b0e" stroke="#00000059" stroke-width="1"/><line x1="417.3" y1="300" x2="483" y2="338" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/><text class="lbl" x="489" y="342">+X</text><line x1="82.7" y1="300" x2="17" y2="338" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/><text class="lbl" x="-23" y="356">+Y (front)</text><line x1="417.3" y1="300" x2="417.3" y2="219.5" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/><text class="lbl" x="423.3" y="219.5">Z up</text><text class="lbl" x="59.3" y="155">tab on the +Y face</text><line x1="119.3" y1="159" x2="194.2" y2="213.2" stroke="currentColor" stroke-width="1"/><text class="mut" x="20" y="400">debug.ent.chair, rotation 0</text></svg>
+      <figcaption>The chair (0.5 &#215; 0.5 &#215; 0.9 m) in isometric view. The tab sits in the middle of the +Y face: 30% of the face's width and height, 3 cm deep, in the box's colour, much darker.</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 520 440" role="img" aria-label="Plan view of a 6 by 5 room: each item's tab shows where it faces"><defs><marker id="ah2" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d7a3c"/></marker></defs><line class="grid" x1="50" y1="395" x2="50" y2="45"/><line class="grid" x1="120" y1="395" x2="120" y2="45"/><line class="grid" x1="190" y1="395" x2="190" y2="45"/><line class="grid" x1="260" y1="395" x2="260" y2="45"/><line class="grid" x1="330" y1="395" x2="330" y2="45"/><line class="grid" x1="400" y1="395" x2="400" y2="45"/><line class="grid" x1="470" y1="395" x2="470" y2="45"/><line class="grid" x1="50" y1="395" x2="470" y2="395"/><line class="grid" x1="50" y1="325" x2="470" y2="325"/><line class="grid" x1="50" y1="255" x2="470" y2="255"/><line class="grid" x1="50" y1="185" x2="470" y2="185"/><line class="grid" x1="50" y1="115" x2="470" y2="115"/><line class="grid" x1="50" y1="45" x2="470" y2="45"/><line class="wall" x1="50" y1="395" x2="470" y2="395"/><line class="wall" x1="470" y1="395" x2="470" y2="45"/><line class="wall" x1="470" y1="45" x2="400" y2="45"/><line class="wall" x1="330" y1="45" x2="50" y2="45"/><line class="wall" x1="50" y1="45" x2="50" y2="115"/><line class="wall" x1="50" y1="185" x2="50" y2="395"/><rect x="330" y="42" width="70" height="6" class="winframe"/><line x1="334" y1="45" x2="396" y2="45" class="glass"/><text class="mut" x="365" y="35" text-anchor="middle">window</text><text class="mut" x="10" y="154">door</text><g transform="translate(190,185) rotate(0)"><rect x="-70" y="-70" width="140" height="140" fill="#b3263a" stroke="#00000066"/></g><text class="lbl" x="190" y="133" text-anchor="middle">carpet</text><g transform="translate(225,220) rotate(0)"><rect x="-21" y="-21" width="42" height="42" fill="#2fb35a" stroke="#00000066"/></g><path d="M225,229 L225,194" stroke="#1d7a3c" stroke-width="3" marker-end="url(#ah2)"/><text class="lbl" x="225" y="258" text-anchor="middle">spawn</text><g transform="translate(155,374) rotate(0)"><rect x="-35" y="-21" width="70" height="42" fill="#6b4220" stroke="#00000066"/><rect x="-10.5" y="-28" width="21" height="7" fill="#2b1a0d"/></g><text class="lbl" x="155" y="344" text-anchor="middle">wardrobe</text><g transform="translate(365,185) rotate(-90)"><rect x="-56" y="-28" width="112" height="56" fill="#a0682e" stroke="#00000066"/><rect x="-16.8" y="-35" width="33.6" height="7" fill="#402a12"/></g><text class="lbl" x="313" y="189" text-anchor="middle">table</text><g transform="translate(295,80) rotate(-180)"><rect x="-17.5" y="-17.5" width="35" height="35" fill="#e8862a" stroke="#00000066"/><rect x="-5.2" y="-24.5" width="10.5" height="7" fill="#5d3611"/></g><text class="lbl" x="295" y="56" text-anchor="middle">chair</text><g transform="translate(468.3,290) rotate(-90)"><rect x="-28" y="-1.7" width="56" height="3.5" fill="#2c5bd6" stroke="#00000066"/><rect x="-8.4" y="-8.7" width="16.8" height="7" fill="#122456"/></g><text class="lbl" x="422.3" y="294" text-anchor="middle">painting</text><text class="mut" x="466" y="425" text-anchor="end">+X &#8594;</text><text class="mut" x="42" y="35">&#8593; +Y</text></svg>
+      <figcaption>A 6 &#215; 5 room seen from above (tabs drawn larger than real to be visible). The wardrobe and painting face into the room (the window in the top wall stays clear: wall items may not cover openings); the table and chair show their random quarter turns. The carpet has no tab; the spawn uses its own arrow.</figcaption>
+    </figure>
+  </div>
+</div>
+<div class="band">
+  <h2>Tab rules (proposal for UNDERTAKING_03)</h2>
+  <ul>
+    <li><b>Where:</b> centred on the local +Y face of the type box, at mid-height of the box.</li>
+    <li><b>Size:</b> 30% of the face's width and 30% of its height; 3 cm deep, outside the box. For thin items (painting, clock) the same rule gives a small bump on the picture side.</li>
+    <li><b>Colour:</b> the item's colour darkened (about 40% of its brightness), so it reads on any item.</li>
+    <li><b>Which items:</b> every entity box except the carpet (it lies flat; its turn does not matter). The spawn keeps its arrow instead.</li>
+    <li><b>Why +Y:</b> it is the entity forward axis in the library. Wall items and the wardrobe are turned so +Y points into the room, so their tab always faces you from inside.</li>
+  </ul>
+</div>
+</body>
+</html>

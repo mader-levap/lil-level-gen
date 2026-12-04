@@ -52,7 +52,10 @@ lil-level-gen/
  ├─ LostInLimbo.LevelGen/
  │   ├─ Api/                        - Contains public API.
  │   ├─ Data/                       - Contains public data contracts.
- │   ├─ Docs/                       - Additional documentation as .md files.
+ │   ├─ Docs/                       - Additional documentation (GENERATOR.md, OBSTACLES.md).
+ │   │   └─ Map/                    - Map generation docs.
+ │   │       ├─ main/               - Overview and design notes (MAP*.md).
+ │   │       └─ undertakings/NN/    - One undertaking: UNDERTAKING_NN.md and its resources (img/, pages/).
  │   └─ Internal/                   - Contains internal code.
  ├─ LostInLimbo.LevelGen.SeedSweep/ - Mass-generation harness (console app, net8.0).
  │   ├─ Program.cs                  - Entry point only.
