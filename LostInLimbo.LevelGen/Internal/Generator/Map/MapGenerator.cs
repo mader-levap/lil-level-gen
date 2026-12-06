@@ -159,7 +159,7 @@ internal sealed class MapGenerator
     area.Stage == 0 ? area.Seed : SeedDerivation.Derive(area.Seed, SeedChannels.AreaStage, area.Stage);
 
   /// <summary>A context over this world seeded with <paramref name="seed"/>.</summary>
-  private MapBuildContext NewContext(long seed) => new(_world.Map, _config, _world.Stats, seed);
+  private MapBuildContext NewContext(long seed) => new(_world.Map, _config, _world.Stats, seed, _findBuilder);
 
   /// <summary>A build failure naming the area.</summary>
   private static PhaseRunResult Fail(string message, int areaId) =>

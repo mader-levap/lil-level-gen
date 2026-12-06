@@ -85,7 +85,8 @@ Required tests (hand-made maps):
   - `Name`: string, stored in `LilMapArea.Builder`;
   - `BuildRoot(MapBuildContext)`: creates the space and root area of an empty map;
   - `ExpandArea(MapBuildContext, LilMapArea)`: works on one pending area: expands it, finalizes it, or finishes one stage of it (see multi-step areas below);
-  - virtual `IsComplete` and `EstimateProgress`, asked only of the root builder; the defaults are the area rules below.
+  - virtual `IsComplete` and `EstimateProgress`, asked only of the root builder; the defaults are the area rules below;
+  - virtual `AreaSteps(MapBuildContext, LilMapArea)`: how many steps the builder expects an area to take (default 1); only for progress, never enforced.
 - **`MapBuilderRegistry`:** name → builder. Holds the placeholder (the default root builder) and the test builder (only when forced), and picks the root builder.
 - **`MapBuildContext`:** the map, the config, the world's stats, a `LevelMapEditor` created on first use, and a `SeededRandom` from the area's step seed (the root step and realization use the world seed). Never an unseeded `Random`.
 - **Multi-step areas.** Builders stay stateless; an area worked on over several steps keeps its progress in the map, so pause, resume, world copies and saved worlds continue where it left off:
@@ -106,7 +107,7 @@ Required tests (hand-made maps):
 
   A step plans first and writes afterwards, so cancellation is checked only at step boundaries (as today).
 - **Completion (default):** a live space and a root area exist and no live area is pending (`Planned` or `Building`). The root builder decides it.
-- **Progress (default):** `processed / (processed + pending)` over live areas, 0 with none. The generator never publishes a value lower than its last one.
+- **Progress (default):** the mean over live areas of: 1 for expanded or finalized, 0 for planned, `Stage / steps` for building, where `steps` is the `AreaSteps` of the area's builder (1 when unknown), raised to `Stage + 1` so a building area never counts as done; 0 with no live area. The generator never publishes a value lower than its last one.
 - **Placeholder settings renamed:**
   - `CnfDebug.PlaceholderSteps` and `PlaceholderSleep` became `TestBuilderSteps` and `TestBuilderSleep`, used only by `MapBuilderTest`; the sleep moved into that builder;
   - `EnRunKind.Area` still behaves like `Step` (a step expands one area), and its doc comment is updated.
@@ -304,7 +305,7 @@ After C1–C5. Stop after each phase.
    - Tests:
      - `AdvanceArea` transitions and refusals; `FinalizeArea`/`ResetArea` from `Building` reset the stage;
      - a building area keeps its turn until finished; later stages get their own seeds; a builder that makes no progress, or reaches `MaxAreaSteps` unfinished, fails the step (finishing on the last allowed step succeeds);
-     - completion and progress count `Building` as pending;
+     - completion counts `Building` as pending; progress credits its stage (since 2026-12-06; before, it counted 0);
      - after step 3 `inside` is building with geometry and the door clearance as its only entity, and the map validates clean; after step 4 it is finalized with the other entities;
      - a world paused after step 3, copied or saved and loaded, continues to the same map as an uninterrupted run;
 7. **P7. Chunk revisions (done 2026-12-03):** `LilMap.Revision`, per-space chunk stamps (`ChunksChangedSince`, `TryGetChunkRevision`, `ChunkKeyOf`, `ChunkBox`), `BeginRevision`, editor writes stamping chunks, one revision per working map step, serialized.
@@ -367,3 +368,4 @@ Tests check hand-verified properties, not full-pipeline snapshots (AGENTS.md).
 - 2026-12-06: the spawn faces a random compass direction (one of 8) instead of always +Y. Random draws now start with its facing.
 - 2026-12-06: wardrobes keep the cell column in front of them clear with a `reserve.clearance.wardrobe` reservation, placed together with the wardrobe or not at all. Reservations may now overlap each other (MAP-NOTES D10, D11), so the clearances of a wardrobe and the door can share a cell.
 - 2026-12-06: entity links (`LilMap.EntityLinks`, MAP-NOTES D12). Each wardrobe is bound to its clearance; `RemoveEntity` removes bound entities together and returns their ids.
+- 2026-12-06: map progress credits building areas: a builder says how many steps an area takes (`AMapBuilder.AreaSteps`; the placeholder room takes 2), and a building area counts `Stage / steps`. The placeholder run now shows 5 → 65 → 80 → 100 % instead of staying at 65 % during the room's first step.

@@ -181,7 +181,7 @@ Runs are cancellable through `LevelGenerationSession.Cancel()` or an optional to
 
 `GenerationStatus.Completion` (0.0-1.0) is computed by `GenerationProgress`: each phase owns a fixed weight (prepass 0.01, graph 0.04, map 0.90, finalization 0.05), and progress within a phase fills its share. Graph generation measured at only a few milliseconds even at maximum difficulty, so it gets a small share; the weights must be re-tuned once the real map generator exists.
 
-- `LevelGenerator` republishes a `Running` status at every phase transition and after every map step. The map fraction comes from `MapGenerator.EstimateProgress()`, the root builder's estimate (by default processed / live areas; the test builder: steps done / configured steps). The generator never publishes a lower value than before.
+- `LevelGenerator` republishes a `Running` status at every phase transition and after every map step. The map fraction comes from `MapGenerator.EstimateProgress()`, the root builder's estimate (by default the mean over live areas: expanded or finalized 1, planned 0, building `Stage / AreaSteps` of the area's builder, never 1; the test builder: steps done / configured steps). The generator never publishes a lower value than before.
 - Completion never decreases within a run. A resumed run continues from the paused value (also in `GenerationStatusStore.TryBeginResume`); a fresh run starts at 0.
 - `Finished` reports exactly 1.0; `Paused`, `ValidationError`, `Cancelled` and `Error` keep the value reached.
 

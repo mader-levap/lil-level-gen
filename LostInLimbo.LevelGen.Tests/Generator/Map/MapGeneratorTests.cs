@@ -29,10 +29,14 @@ public sealed class MapGeneratorTests
   /// <summary>
   /// Test-only builder: records each expansion, advances the area until it has finished <paramref name="stages"/>
   /// stages, then finalizes it (or, without <paramref name="finalize"/>, touches nothing); keeps the default completion
-  /// and progress.
+  /// and progress. Expects <paramref name="areaSteps"/> steps per area (default: <paramref name="stages"/> + 1, what
+  /// it really takes).
   /// </summary>
-  private sealed class ProbeBuilder(bool finalize = true, int stages = 0) : AMapBuilder
+  private sealed class ProbeBuilder(bool finalize = true, int stages = 0, int? areaSteps = null) : AMapBuilder
   {
+    /// <inheritdoc/>
+    public override int AreaSteps(MapBuildContext context, LilMapArea area) => areaSteps ?? stages + 1;
+
     /// <summary>Expanded area ids with the first random value of their context, in call order.</summary>
     public List<(int AreaId, ulong FirstRandom)> Expanded { get; } = [];
 
@@ -486,23 +490,53 @@ public sealed class MapGeneratorTests
       Assert.True(world.Map.Areas[0].State == EnAreaState.Finalized, $"State: {world.Map.Areas[0].State}.");
     }
 
-    [Fact]
-    public void DefaultCompletionAndProgress_CountBuildingAsPending()
+    /// <summary>
+    /// Progress of a map whose root is expanded into one child, built through <paramref name="builder"/> (named by the
+    /// child when <paramref name="childBuilder"/> is <see cref="ProbeName"/>) and advanced <paramref name="advances"/>
+    /// times; also whether the map is complete.
+    /// </summary>
+    private static (float Progress, bool Complete) ProgressWithBuildingChild(ProbeBuilder builder, int advances, string? childBuilder = ProbeName)
     {
-      // Arrange: A map whose root is expanded into one child.
       var world = new LilWorld();
-      var generator = ProbeGenerator(world, new ProbeBuilder());
+      var generator = ProbeGenerator(world, builder);
       var editor = new LevelMapEditor(world.Map, WorldSeed);
       editor.AddSpace();
       editor.AddArea(Area());
-      editor.AddArea(Area(parentId: 1));
+      editor.AddArea(Area(parentId: 1, builder: childBuilder));
+      for (var advance = 0; advance < advances; advance++) editor.AdvanceArea(2);
+      return (generator.EstimateProgress(), generator.IsComplete());
+    }
 
-      // Act: The child starts building.
-      editor.AdvanceArea(2);
+    [Fact]
+    public void DefaultProgress_CreditsBuildingStagesOfExpectedSteps()
+    {
+      // Act: The child of a 2-step builder at stage 1.
+      var (progress, complete) = ProgressWithBuildingChild(new ProbeBuilder(stages: 1), advances: 1);
 
-      // Assert: Not complete, and progress counts the child as pending: 1 / (1 + 1).
-      Assert.False(generator.IsComplete(), "A map with a building area reported complete.");
-      Assert.True(Math.Abs(generator.EstimateProgress() - 1f / 2f) < 1e-6f, $"Progress: {generator.EstimateProgress()}.");
+      // Assert: Not complete; the child counts as half done: (1 + 1/2) / 2.
+      Assert.False(complete, "A map with a building area reported complete.");
+      Assert.True(Math.Abs(progress - 3f / 4f) < 1e-6f, $"Progress: {progress}.");
+    }
+
+    [Fact]
+    public void DefaultProgress_UnknownBuilder_CreditsStageOfOneMore()
+    {
+      // Act: The child names no registered builder and is at stage 1.
+      var (progress, _) = ProgressWithBuildingChild(new ProbeBuilder(), advances: 1, childBuilder: "unknown");
+
+      // Assert: It counts as stage / (stage + 1) = 1/2: (1 + 1/2) / 2.
+      Assert.True(Math.Abs(progress - 3f / 4f) < 1e-6f, $"Progress: {progress}.");
+    }
+
+    [Fact]
+    public void DefaultProgress_BuilderUnderestimatingSteps_StaysBelowOne()
+    {
+      // Act: A builder expecting 1 step, with its child already at stage 2.
+      var (progress, complete) = ProgressWithBuildingChild(new ProbeBuilder(areaSteps: 1), advances: 2);
+
+      // Assert: Not complete, and the child counts as 2/3, not done: (1 + 2/3) / 2.
+      Assert.False(complete, "A map with a building area reported complete.");
+      Assert.True(Math.Abs(progress - 5f / 6f) < 1e-6f, $"Progress: {progress}.");
     }
   }
 

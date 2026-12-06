@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -48,6 +49,15 @@ internal abstract class AMapBuilder
   public abstract void ExpandArea(MapBuildContext context, LilMapArea area);
 
   /// <summary>
+  /// How many <see cref="ExpandArea"/> calls this builder expects an area to take until it is expanded or finalized.
+  /// Only an estimate for progress (<see cref="EstimateProgress"/>), never enforced. Default: 1.
+  /// </summary>
+  /// <param name="context">Context of the query.</param>
+  /// <param name="area">Live area naming this builder.</param>
+  /// <returns>Expected step count, at least 1.</returns>
+  public virtual int AreaSteps(MapBuildContext context, LilMapArea area) => 1;
+
+  /// <summary>
   /// Whether the map is complete. Default: a live space and a live root area exist and no live area is pending.
   /// Realization is not a step: the generator realizes whenever it stops.
   /// </summary>
@@ -62,9 +72,10 @@ internal abstract class AMapBuilder
   }
 
   /// <summary>
-  /// Estimates how much of the map phase is done. Default: <c>processed / (processed + pending)</c> over live
-  /// areas, where processed areas are expanded or finalized and pending ones are planned or building; 0 with no live
-  /// area, 1 when <see cref="IsComplete"/> holds.
+  /// Estimates how much of the map phase is done. Default: the mean credit of the live areas, where an expanded or
+  /// finalized area counts 1, a planned one 0, and a building one <c>Stage / steps</c>; <c>steps</c> is the
+  /// <see cref="AreaSteps"/> of the builder the area names (1 when unknown), raised to <c>Stage + 1</c> so a building
+  /// area never counts as done. 0 with no live area, 1 when <see cref="IsComplete"/> holds.
   /// </summary>
   /// <param name="context">Context of the query.</param>
   /// <returns>Fraction from 0 to 1.</returns>
@@ -72,8 +83,22 @@ internal abstract class AMapBuilder
   {
     if (IsComplete(context)) return 1f;
     var live = context.Map.Areas.Where(area => !area.Removed).ToList();
-    var pending = live.Count(area => area.State is EnAreaState.Planned or EnAreaState.Building);
-    var processed = live.Count - pending;
-    return live.Count == 0 ? 0f : (float)processed / live.Count;
+    return live.Count == 0 ? 0f : live.Sum(area => AreaCredit(context, area)) / live.Count;
+  }
+
+  /// <summary>How much of a live area is done, from 0 to 1 (see <see cref="EstimateProgress"/>).</summary>
+  private static float AreaCredit(MapBuildContext context, LilMapArea area)
+  {
+    switch (area.State)
+    {
+      case EnAreaState.Planned:
+        return 0f;
+      case EnAreaState.Building:
+        var builder = context.FindBuilder(context.Map.Strings[area.Builder]);
+        var steps = Math.Max(builder?.AreaSteps(context, area) ?? 1, area.Stage + 1);
+        return (float)area.Stage / steps;
+      default:
+        return 1f;
+    }
   }
 }

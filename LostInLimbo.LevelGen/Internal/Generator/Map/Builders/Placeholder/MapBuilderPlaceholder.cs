@@ -85,6 +85,12 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
     editor.FillOwners(spaceId, OutsideBox, areaId);
   }
 
+  /// <summary><c>inside</c> takes two steps (geometry, then entities); <c>outside</c> one.</summary>
+  /// <param name="context">Context of the query.</param>
+  /// <param name="area">Live area naming this builder.</param>
+  /// <returns>2 for <c>inside</c>, otherwise 1.</returns>
+  public override int AreaSteps(MapBuildContext context, LilMapArea area) => HasTag(context, area, InsideTag) ? GeometryBuiltStage + 1 : 1;
+
   /// <inheritdoc/>
   /// <exception cref="InvalidOperationException">The area is neither <c>outside</c> nor <c>inside</c>.</exception>
   public override void ExpandArea(MapBuildContext context, LilMapArea area)

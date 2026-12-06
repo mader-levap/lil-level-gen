@@ -20,6 +20,9 @@ internal sealed class MapBuildContext
   /// <summary>Lazily created editor over <see cref="Map"/>.</summary>
   private LevelMapEditor? _editor;
 
+  /// <summary>Finds a registered builder by name; null when none was given.</summary>
+  private readonly Func<string, AMapBuilder?>? _findBuilder;
+
   /// <summary>
   /// Creates a context.
   /// </summary>
@@ -27,9 +30,11 @@ internal sealed class MapBuildContext
   /// <param name="config">Valid generation config.</param>
   /// <param name="stats">Statistics of the world; builders read them, the generator counts the steps.</param>
   /// <param name="seed">Seed of <see cref="Random"/>.</param>
-  /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public MapBuildContext(LilMap map, CnfLevelGeneration config, LilStats stats, long seed)
+  /// <param name="findBuilder">Finds the builder an area names (null when unknown); none: <see cref="FindBuilder"/> always returns null.</param>
+  /// <exception cref="ArgumentNullException">A required argument is null.</exception>
+  public MapBuildContext(LilMap map, CnfLevelGeneration config, LilStats stats, long seed, Func<string, AMapBuilder?>? findBuilder = null)
   {
+    _findBuilder = findBuilder;
     Map = map ?? throw new ArgumentNullException(nameof(map));
     Config = config ?? throw new ArgumentNullException(nameof(config));
     Stats = stats ?? throw new ArgumentNullException(nameof(stats));
@@ -47,6 +52,11 @@ internal sealed class MapBuildContext
 
   /// <summary>Random generator of this step.</summary>
   public SeededRandom Random { get; }
+
+  /// <summary>The registered builder of a name, or null when unknown (or the context was made without a lookup).</summary>
+  /// <param name="name">Builder name, as an area names it.</param>
+  /// <returns>The builder, or null.</returns>
+  public AMapBuilder? FindBuilder(string name) => _findBuilder?.Invoke(name);
 
   /// <summary>Editor over <see cref="Map"/>, created on first use with the world seed.</summary>
   public LevelMapEditor Editor => _editor ??= new LevelMapEditor(Map, Config.General.Seed);
