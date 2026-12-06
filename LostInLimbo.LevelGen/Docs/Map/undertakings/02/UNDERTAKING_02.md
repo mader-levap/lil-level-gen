@@ -213,7 +213,7 @@ Final effect: a single room hovering in void. The lamp lights whatever the windo
 ## Part C: simple realization (library)
 
 - **When:** at every stop of generation in the map phase (`LevelGenerator.RunMap`): finished, the `Step`/`Area` budget used up, a pause request, the debug `EndAtPhase` stop. Not on a failed step or a cancellation. Realization is not a map step and completion does not wait for it. A stepped run in the editor shows the room's geometry after its step, then the furniture after the next one.
-- **`RealizerPlaceholder`** (`Internal/Generator/Map/Realization/`), incremental:
+- **`MapRealizerPlaceholder`** (`Internal/Generator/Map/Realizers/Placeholder/`), incremental:
   - dirty chunks: per live space, `ChunksChangedSince(LilMap.RealizedRevision)`; none means nothing to do (the revision is not raised either);
   - a source is redone when any of its chunks is dirty: a face, its chunk (cell on side B); an opening, every chunk of its faces; an entity, its footprint grown by one cell towards +X, +Y and +Z (its offset reads boundaries on faces of those cells);
   - its old pieces are deleted (`RemovePieces`, keeping the others in order), new ones appended in the full order restricted to dirty sources (faces of dirty chunks in key order, openings by id, entities by id), then `MarkRealized`;

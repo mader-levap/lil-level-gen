@@ -6,7 +6,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
-using LostInLimbo.LevelGen.Internal.Generator.Map.Realization;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Internal.Generator.Prepass;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
@@ -96,7 +96,7 @@ internal sealed class MapGenerator
       map.Revision++;
       var context = NewContext(_config.General.Seed);
       // Realization runs at every stop; its keys go first, so the string table does not depend on where it stops.
-      RealizerPlaceholder.InternKeys(context.Editor);
+      MapRealizerPlaceholder.InternKeys(context.Editor);
       _rootBuilder.BuildRoot(context);
     }
     else if (FirstPending(map) is { } area)
@@ -122,10 +122,10 @@ internal sealed class MapGenerator
 
   /// <summary>
   /// Realizes the map: redoes the pieces of the chunks changed since the last realization
-  /// (<see cref="RealizerPlaceholder"/>). Does nothing when no chunk changed. Deterministic, not cancellable.
+  /// (<see cref="MapRealizerPlaceholder"/>). Does nothing when no chunk changed. Deterministic, not cancellable.
   /// </summary>
   /// <returns>True when something changed and the map was realized.</returns>
-  public bool Realize() => RealizerPlaceholder.Realize(NewContext(_config.General.Seed).Editor);
+  public bool Realize() => MapRealizerPlaceholder.Realize(NewContext(_config.General.Seed).Editor);
 
   /// <summary>
   /// Whether map generation is complete, as the root builder decides.

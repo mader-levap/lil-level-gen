@@ -9,16 +9,16 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
-using LostInLimbo.LevelGen.Internal.Generator.Map.Realization;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
-namespace LostInLimbo.LevelGen.Tests.Generator.Map.Realization;
+namespace LostInLimbo.LevelGen.Tests.Generator.Map.Realizers.Placeholder;
 
 /// <summary>
-/// Tests of <see cref="RealizerPlaceholder"/>: face, opening and entity pieces, panel rotations, entity offsets,
+/// Tests of <see cref="MapRealizerPlaceholder"/>: face, opening and entity pieces, panel rotations, entity offsets,
 /// counts on completed placeholder maps, determinism, stale pieces and incremental realization.
 /// </summary>
-public sealed class RealizerPlaceholderTests
+public sealed class MapRealizerPlaceholderTests
 {
   #region Helpers
 
@@ -104,7 +104,7 @@ public sealed class RealizerPlaceholderTests
     var copy = WorldCopy.Copy(new LilWorld { Map = map })!.Map;
     copy.Pieces.Clear();
     copy.RealizedRevision = -1;
-    RealizerPlaceholder.Realize(new LevelMapEditor(copy, 1));
+    MapRealizerPlaceholder.Realize(new LevelMapEditor(copy, 1));
     return copy;
   }
 
@@ -121,7 +121,7 @@ public sealed class RealizerPlaceholderTests
       var editor = HandMadeRoom();
 
       // Act: Realize it.
-      RealizerPlaceholder.Realize(editor);
+      MapRealizerPlaceholder.Realize(editor);
       var map = editor.Map;
 
       // Assert: 21 faces − 3 under openings, 2 openings, 4 entities (the reservation has none); faces, then openings, then
@@ -142,7 +142,7 @@ public sealed class RealizerPlaceholderTests
     {
       // Arrange/Act: The realized hand-made room.
       var editor = HandMadeRoom();
-      RealizerPlaceholder.Realize(editor);
+      MapRealizerPlaceholder.Realize(editor);
       var map = editor.Map;
       var faces = map.Pieces.Where(piece => piece.Source.Kind == EnPieceSource.Faces).ToList();
 
@@ -167,17 +167,17 @@ public sealed class RealizerPlaceholderTests
     {
       // Arrange/Act: The realized hand-made room.
       var editor = HandMadeRoom();
-      RealizerPlaceholder.Realize(editor);
+      MapRealizerPlaceholder.Realize(editor);
       var map = editor.Map;
 
       // Assert: Door at (0, 1, 0) stretched 1 × 2; window at (2, 0, 1), 1 × 1.
       var door = PieceOf(map, EnPieceSource.Opening, Door);
       var window = PieceOf(map, EnPieceSource.Opening, Window);
-      Assert.True(map.Strings[door.AssetKey] == RealizerPlaceholder.DoorKey && Near(door.Position, new Vector3(0, 1, 0)) && door.Scale == new Vector3(1, 1, 2),
+      Assert.True(map.Strings[door.AssetKey] == MapRealizerPlaceholder.DoorKey && Near(door.Position, new Vector3(0, 1, 0)) && door.Scale == new Vector3(1, 1, 2),
         $"Door: {map.Strings[door.AssetKey]} at {door.Position}, scale {door.Scale}.");
-      Assert.True(map.Strings[window.AssetKey] == RealizerPlaceholder.WindowKey && Near(window.Position, new Vector3(2, 0, 1)) && window.Scale == Vector3.One,
+      Assert.True(map.Strings[window.AssetKey] == MapRealizerPlaceholder.WindowKey && Near(window.Position, new Vector3(2, 0, 1)) && window.Scale == Vector3.One,
         $"Window: {map.Strings[window.AssetKey]} at {window.Position}, scale {window.Scale}.");
-      Assert.True(door.Rotation == RealizerPlaceholder.PanelRotation(EnDimension.X) && window.Rotation == RealizerPlaceholder.PanelRotation(EnDimension.Y),
+      Assert.True(door.Rotation == MapRealizerPlaceholder.PanelRotation(EnDimension.X) && window.Rotation == MapRealizerPlaceholder.PanelRotation(EnDimension.Y),
         "Openings use the panel rotation of their plane.");
     }
 
@@ -188,7 +188,7 @@ public sealed class RealizerPlaceholderTests
     public void PanelRotation_MapsLocalXToUAndLocalZToV(EnDimension normal)
     {
       // Act: Rotate the panel's local X and Z.
-      var rotation = RealizerPlaceholder.PanelRotation(normal);
+      var rotation = MapRealizerPlaceholder.PanelRotation(normal);
       var u = Vector3.Transform(Vector3.UnitX, rotation);
       var v = Vector3.Transform(Vector3.UnitZ, rotation);
 
@@ -209,7 +209,7 @@ public sealed class RealizerPlaceholderTests
     private static Vector3 Offset(int entityId)
     {
       var editor = HandMadeRoom();
-      RealizerPlaceholder.Realize(editor);
+      MapRealizerPlaceholder.Realize(editor);
       return PieceOf(editor.Map, EnPieceSource.Entity, entityId).Position - editor.Map.Entities[entityId - 1].Position;
     }
 
@@ -246,7 +246,7 @@ public sealed class RealizerPlaceholderTests
     {
       // Arrange/Act: The realized hand-made room.
       var editor = HandMadeRoom();
-      RealizerPlaceholder.Realize(editor);
+      MapRealizerPlaceholder.Realize(editor);
 
       // Assert: Nothing sourced from the reservation.
       Assert.DoesNotContain(editor.Map.Pieces, piece => piece.Source.Kind == EnPieceSource.Entity && piece.Source.Id == Reserve);
@@ -257,7 +257,7 @@ public sealed class RealizerPlaceholderTests
     {
       // Arrange/Act: The realized hand-made room.
       var editor = HandMadeRoom();
-      RealizerPlaceholder.Realize(editor);
+      MapRealizerPlaceholder.Realize(editor);
       var map = editor.Map;
 
       // Assert: Each entity piece has its entity's rotation and type key, scale 1.
@@ -311,7 +311,7 @@ public sealed class RealizerPlaceholderTests
       var before = WorldCopy.Copy(new LilWorld { Map = map })!.Map;
 
       // Act: Realize again.
-      var realized = RealizerPlaceholder.Realize(new LevelMapEditor(map, 3));
+      var realized = MapRealizerPlaceholder.Realize(new LevelMapEditor(map, 3));
 
       // Assert: Nothing to do; the map, revisions included, is unchanged.
       Assert.False(realized, "A clean map should not be realized again.");
@@ -395,7 +395,7 @@ public sealed class RealizerPlaceholderTests
       editor.FillFaces(1, new LilFaceRect(EnDimension.X, 16, 0, 0, 3, 2), new LilFace(Wall, 0, 0, 0));
       var crate = AddType(editor, "crate", new(-0.25f, -0.25f, 0), new(0.25f, 0.25f, 0.5f), EnOccupancy.Body);
       Add(editor, EnEntityKind.Prop, crate, new(15.75f, 1.5f, 0.2f), new(15, 1, 0), EnMount.None);
-      RealizerPlaceholder.Realize(editor);
+      MapRealizerPlaceholder.Realize(editor);
       return editor;
     }
 
@@ -409,7 +409,7 @@ public sealed class RealizerPlaceholderTests
 
       // Act: Thicken one wall face at X = 18 (chunk (1, 0, 0)), then realize.
       editor.SetFace(1, new LilFaceRef(new LilPoint(18, 0, 0), EnDimension.Y), new LilFace(ThickWall, 0, 0, 0));
-      RealizerPlaceholder.Realize(editor);
+      MapRealizerPlaceholder.Realize(editor);
 
       // Assert: The west face pieces are the same instances, in order, at the front; the content matches a full
       // realization, the thick face included.
@@ -429,7 +429,7 @@ public sealed class RealizerPlaceholderTests
 
       // Act: Thicken the wall at X = 16 (its faces belong to chunk (1, 0, 0), the crate to chunk (0, 0, 0)), realize.
       editor.FillFaces(1, new LilFaceRect(EnDimension.X, 16, 0, 0, 3, 2), new LilFace(ThickWall, 0, 0, 0));
-      RealizerPlaceholder.Realize(editor);
+      MapRealizerPlaceholder.Realize(editor);
 
       // Assert: The crate's piece follows the thicker wall.
       var after = PieceOf(map, EnPieceSource.Entity, Crate).Position.X;
@@ -458,7 +458,7 @@ public sealed class RealizerPlaceholderTests
       {
         // Act: The edit, then realization.
         edit();
-        Assert.True(RealizerPlaceholder.Realize(editor), $"Edit {index}: nothing to realize.");
+        Assert.True(MapRealizerPlaceholder.Realize(editor), $"Edit {index}: nothing to realize.");
 
         // Assert: The same content as a full realization; nothing stale.
         MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
@@ -493,7 +493,7 @@ public sealed class RealizerPlaceholderTests
       {
         // Act: The edit and realization; the consumer redraws only the chunks changed since the revision it drew.
         edit();
-        Assert.True(RealizerPlaceholder.Realize(editor), $"Edit {index}: nothing to realize.");
+        Assert.True(MapRealizerPlaceholder.Realize(editor), $"Edit {index}: nothing to realize.");
         var current = GroupByPositionChunk(map.Pieces);
         foreach (var space in map.Spaces.Where(space => !space.Removed))
           foreach (var chunk in space.ChunksChangedSince(drawnRevision))
@@ -542,7 +542,7 @@ public sealed class RealizerPlaceholderTests
       editor.SetFace(1, new LilFaceRef(new LilPoint(18, 0, 0), EnDimension.Y), new LilFace(ThickWall, 0, 0, 0));
 
       // Act: Realize.
-      RealizerPlaceholder.Realize(editor);
+      MapRealizerPlaceholder.Realize(editor);
 
       // Assert: Realized at 2, now at 3.
       Assert.True(map.RealizedRevision == 2 && map.Revision == 3, $"Realized {map.RealizedRevision}, revision {map.Revision}.");

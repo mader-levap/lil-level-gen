@@ -7,7 +7,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
-using LostInLimbo.LevelGen.Internal.Generator.Map.Realization;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -289,7 +289,7 @@ public sealed class RunAnalyzerTests
       editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.1f });
       editor.FillFaces(1, new LilFaceRect(EnDimension.X, 0, 0, 0, 2, 1), new LilFace(Wall, 0, 0, 0));
       editor.FinalizeArea(root);
-      RealizerPlaceholder.Realize(editor);
+      MapRealizerPlaceholder.Realize(editor);
       return (world, editor);
     }
 
@@ -446,7 +446,7 @@ public sealed class RunAnalyzerTests
       var (world, editor) = MapWorld();
       var type = editor.AddEntityType(new LilEntityTypeSpec { Key = "reserve.nothing" });
       editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Reserve, Type = type, SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0) });
-      RealizerPlaceholder.Realize(editor);
+      MapRealizerPlaceholder.Realize(editor);
 
       // Act: Analyze the map.
       RunAnalyzer.AnalyzeMap(record, ValidatingConfig, world);

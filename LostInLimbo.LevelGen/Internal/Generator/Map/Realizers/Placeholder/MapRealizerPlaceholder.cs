@@ -9,7 +9,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
-namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realization;
+namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 
 /// <summary>
 /// Simple, incremental realization: one debug piece per face with a boundary (except faces cut by an opening),
@@ -36,7 +36,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realization;
 /// touches, by half that boundary's thickness, since logical positions lie on the grid planes.
 /// </para>
 /// </remarks>
-internal static class RealizerPlaceholder
+internal static class MapRealizerPlaceholder
 {
   /// <summary>Piece key of a doorway.</summary>
   public const string DoorKey = "debug.geo.door";

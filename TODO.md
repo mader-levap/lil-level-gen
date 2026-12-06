@@ -1,6 +1,7 @@
 # Current
 
-- Rename RealizerPlaceholder to MapRealizerPlaceholder and move it to subfolder Realizer. Adjust namespace and tests.
+- Rename `Internal/Generator/Map/Realization` to `Internal/Generator/Map/Realizers`. Adjust namespace of `RealizerPlaceholder` and tests.
+- Rename `RealizerPlaceholder` to `MapRealizerPlaceholder` and move it to subfolder Placeholder. Adjust namespace and tests.
 
 - In placeholder builder, certain pieces should get reserved pieces:
   - Wardrobe: reserved in front, otherwise you wouldn't be able to open it
