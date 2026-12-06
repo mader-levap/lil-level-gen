@@ -30,6 +30,11 @@ public sealed record LilPiece
 
   /// <summary>Geometry element it was generated from.</summary>
   public LilPieceSource Source { get; set; }
+
+  /// <summary>
+  /// Finishes of the piece's sides, per local axis; all 0 (none) for pieces that take their colours from their source.
+  /// </summary>
+  public LilPieceFinishes Finishes { get; set; }
 }
 
 /// <summary>

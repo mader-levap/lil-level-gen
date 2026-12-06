@@ -25,8 +25,8 @@ public sealed partial class LevelMapEditor
   /// The key is empty; the variant is negative; the position is not finite or outside the coordinate limits; the
   /// rotation is not a finite unit quaternion; a scale component is not finite or not above 0; the source kind is
   /// undefined or its shape does not match the kind (box for <c>Cells</c>, rect for <c>Faces</c>, id for an opening,
-  /// feature or entity), or its box or rect is invalid or outside the limits; the space or the source object does
-  /// not exist or is removed.
+  /// feature or entity), or its box or rect is invalid or outside the limits; a finish is not in the finish table;
+  /// the space or the source object does not exist or is removed.
   /// </exception>
   /// <exception cref="InvalidOperationException">The source object lies in another space.</exception>
   public int AddPiece(LilPieceSpec spec)
@@ -42,13 +42,18 @@ public sealed partial class LevelMapEditor
     var scale = spec.Scale;
     if (!FloatChecks.IsFinite(scale) || scale.X <= 0 || scale.Y <= 0 || scale.Z <= 0)
       throw new ArgumentException($"Scale {scale} must be finite and above 0 on every axis.", param);
+    foreach (var finish in new[] { spec.Finishes.X, spec.Finishes.Y, spec.Finishes.Z })
+    {
+      if (finish >= Map.Finishes.Count)
+        throw new ArgumentException($"Finish {finish} is not in the finish table ({Map.Finishes.Count} entries).", param);
+    }
     GetLiveSpace(spec.SpaceId, param);
     CheckPieceSource(spec.Source, spec.SpaceId, param);
 
     var piece = new LilPiece
     {
       AssetKey = Intern(spec.Key), Variant = spec.Variant, SpaceId = spec.SpaceId, Position = spec.Position,
-      Rotation = spec.Rotation, Scale = scale, Source = spec.Source,
+      Rotation = spec.Rotation, Scale = scale, Source = spec.Source, Finishes = spec.Finishes,
     };
     Map.Pieces.Add(piece);
     TouchPiece(piece);

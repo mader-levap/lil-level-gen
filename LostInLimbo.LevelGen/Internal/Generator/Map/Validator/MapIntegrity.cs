@@ -345,7 +345,7 @@ internal static class MapIntegrity
     }
   }
 
-  /// <summary>Checks pieces: space, asset key, and the source id of sources that name an object.</summary>
+  /// <summary>Checks pieces: space, asset key, finishes, and the source id of sources that name an object.</summary>
   private static void CheckPieceReferences(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     for (var index = 0; index < map.Pieces.Count; index++)
@@ -355,6 +355,12 @@ internal static class MapIntegrity
       var name = $"Piece at index {index}";
       CheckId(map.Spaces, piece.SpaceId, required: true, allowRemoved: false, issues, subject, $"{name} SpaceId", LilIssueSubject.Space);
       CheckString(map, issues, piece.AssetKey, $"{name} AssetKey", subject);
+      var finishCount = map.Finishes.Count;
+      foreach (var (axis, finish) in new[] { ("X", piece.Finishes.X), ("Y", piece.Finishes.Y), ("Z", piece.Finishes.Z) })
+      {
+        if (finish >= finishCount)
+          issues.Error(EnIssueCode.MapTableIndexOutOfRange, $"{name} has Finishes.{axis} {finish}; the finish table has {finishCount} entries.", subject);
+      }
 
       var source = $"{name} Source.Id";
       switch (piece.Source.Kind)

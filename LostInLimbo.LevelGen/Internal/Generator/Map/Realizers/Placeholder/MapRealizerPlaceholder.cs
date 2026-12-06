@@ -13,7 +13,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 
 /// <summary>
 /// Simple, incremental realization: one debug piece per face with a boundary (except faces cut by an opening),
-/// per opening and per entity (except reservations). A window <see cref="EnObjectLinkKind.Joined"/> to neighbours
+/// per opening and per entity (except reservations), and notch fillers (<see cref="NotchFillers"/>) closing the gaps
+/// where panels meet at grid edges and vertices. A window <see cref="EnObjectLinkKind.Joined"/> to neighbours
 /// becomes the left, middle or right part of a wide window; the editor stamps both ends whenever a link changes, so a
 /// joined neighbour is redone with it. Redoes only the sources touching a dirty chunk (stamped after
 /// <see cref="LilMap.RealizedRevision"/>), then marks the map realized.
@@ -22,14 +23,16 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 /// <para>
 /// Chunks of a source: a face, the chunk of its cell on side B; an opening, every chunk of its faces; an entity, its
 /// footprint grown by one cell towards +X, +Y and +Z (its offset reads boundaries on faces owned by those cells);
-/// a cell box or feature, its box; a piece without a source, the cell of its position. A source is redone when any of
+/// a cell box or feature, its box (a notch filler's box holds the cells owning the faces it was computed from); a piece
+/// without a source, the cell of its position. A source is redone when any of
 /// its chunks is dirty: its old pieces are deleted (with pieces of removed spaces and gone sources) and new ones are
 /// appended, so the result is the same set of pieces as a full realization, though not in the same order.
 /// </para>
 /// <para>
-/// Order of appended pieces: live spaces by id, their dirty geometry chunks in key order, faces by index in the
-/// chunk; then live openings by id; then live entities by id. No randomness, so the result is deterministic.
-/// Variant 0; scale 1 except openings.
+/// Order of appended pieces: live spaces by id, each with its dirty geometry chunks in key order, faces by index in
+/// the chunk, then its notch fillers by vertex (Z, Y, X), each vertex's own fillers before those of its edges along
+/// +X, +Y and +Z; then live openings by id; then live entities by id. No randomness, so the result is deterministic.
+/// Variant 0; scale 1 except openings and fillers.
 /// </para>
 /// <para>
 /// Panels (faces and openings) pivot at their rect's minimum corner, with local X = U, local Z = V and local Y = the
@@ -55,6 +58,19 @@ internal static class MapRealizerPlaceholder
   /// <summary>Piece key of the maximum-U end (local +X of the panel) of a wide window: joined only towards −U.</summary>
   public const string WindowRightKey = "debug.geo.window.right";
 
+  /// <summary>
+  /// Piece key of a notch filler whose three finishes are equal (a plain single-material box): a unit box from its pivot
+  /// (0, 0, 0)–(1, 1, 1), scaled to the filler's size, no rotation; coloured by <see cref="LilPiece.Finishes"/>;
+  /// source <see cref="EnPieceSource.Cells"/>.
+  /// </summary>
+  public const string FillerKey = "debug.geo.filler";
+
+  /// <summary>
+  /// Piece key of a notch filler whose finishes differ between axes: as <see cref="FillerKey"/>, but each pair of sides
+  /// takes its own finish (<see cref="LilPieceFinishes.X"/> for the sides perpendicular to X, and so on).
+  /// </summary>
+  public const string Filler3Key = "debug.geo.filler3";
+
   /// <summary>The six cell faces, in <see cref="EnMount"/> order.</summary>
   private static readonly EnMount[] Directions =
     [EnMount.Floor, EnMount.Ceiling, EnMount.XMinus, EnMount.XPlus, EnMount.YMinus, EnMount.YPlus];
@@ -73,6 +89,8 @@ internal static class MapRealizerPlaceholder
     editor.Intern(WindowLeftKey);
     editor.Intern(WindowMiddleKey);
     editor.Intern(WindowRightKey);
+    editor.Intern(FillerKey);
+    editor.Intern(Filler3Key);
   }
 
   /// <summary>
@@ -93,7 +111,11 @@ internal static class MapRealizerPlaceholder
     editor.RemovePieces(piece => IsStale(map, dirty, piece));
     var joined = JoinedSides(map);
     foreach (var space in map.Spaces)
-      if (dirty.TryGetValue(space.Id, out var chunks)) AddFacePieces(editor, space, chunks.Ordered);
+    {
+      if (!dirty.TryGetValue(space.Id, out var chunks)) continue;
+      AddFacePieces(editor, space, chunks.Ordered);
+      AddFillerPieces(editor, space, dirty);
+    }
     foreach (var opening in map.Openings)
       if (!opening.Removed && Touches(dirty, opening.SpaceId, OpeningCells(opening))) AddOpeningPiece(editor, opening, joined);
     foreach (var entity in map.Entities)
@@ -225,6 +247,79 @@ internal static class MapRealizerPlaceholder
       }
     }
   }
+
+  /// <summary>
+  /// Notch fillers of every grid vertex and edge whose dependency cells reach a dirty chunk of the space. Candidates are
+  /// the corners of the faces with a boundary in the dirty chunks and their neighbours (a filler needs faces, and every
+  /// face around a vertex has it as a corner).
+  /// </summary>
+  private static void AddFillerPieces(LevelMapEditor editor, LilSpace space, Dictionary<int, DirtySet> dirty)
+  {
+    var map = editor.Map;
+    foreach (var vertex in FillerCandidates(space, dirty[space.Id].Ordered))
+    {
+      if (Touches(dirty, space.Id, new LilBox(new LilPoint(vertex.X - 1, vertex.Y - 1, vertex.Z - 1), new LilPoint(2, 2, 2))))
+        AddFillers(editor, space.Id, NotchFillers.ForVertex(map, space, vertex));
+      foreach (var axis in new[] { EnDimension.X, EnDimension.Y, EnDimension.Z })
+      {
+        var fillers = NotchFillers.ForEdge(map, space, vertex, axis);
+        if (fillers.Count > 0 && Touches(dirty, space.Id, fillers[0].Cells)) AddFillers(editor, space.Id, fillers);
+      }
+    }
+  }
+
+  /// <summary>Corners of the faces with a boundary in the given chunks and their 26 neighbours, sorted by Z, Y, X.</summary>
+  private static List<LilPoint> FillerCandidates(LilSpace space, IReadOnlyList<LilPoint> chunks)
+  {
+    var keys = new HashSet<LilPoint>();
+    foreach (var key in chunks)
+    {
+      for (var dz = -1; dz <= 1; dz++)
+      for (var dy = -1; dy <= 1; dy++)
+      for (var dx = -1; dx <= 1; dx++)
+        keys.Add(new LilPoint(key.X + dx, key.Y + dy, key.Z + dz));
+    }
+    var corners = new HashSet<LilPoint>();
+    foreach (var key in keys)
+    {
+      if (!space.Geometry.TryGet(key, out var chunk)) continue;
+      for (var index = 0; index < chunk.Faces.Length; index++)
+      {
+        if (chunk.Faces[index].BoundaryType == 0) continue;
+        var face = chunk.FaceRefAt(index);
+        var (b, c) = face.Axis switch
+        {
+          EnDimension.X => (EnDimension.Y, EnDimension.Z),
+          EnDimension.Y => (EnDimension.X, EnDimension.Z),
+          _ => (EnDimension.X, EnDimension.Y),
+        };
+        corners.Add(face.Cell);
+        corners.Add(face.Cell.Move(b, 1));
+        corners.Add(face.Cell.Move(c, 1));
+        corners.Add(face.Cell.Move(b, 1).Move(c, 1));
+      }
+    }
+    var sorted = new List<LilPoint>(corners);
+    sorted.Sort((left, right) => (left.Z, left.Y, left.X).CompareTo((right.Z, right.Y, right.X)));
+    return sorted;
+  }
+
+  /// <summary>One piece per filler: <see cref="FillerKey"/> when its three finishes are equal, else <see cref="Filler3Key"/>.</summary>
+  private static void AddFillers(LevelMapEditor editor, int spaceId, IReadOnlyList<NotchFiller> fillers)
+  {
+    foreach (var filler in fillers)
+    {
+      editor.AddPiece(new LilPieceSpec
+      {
+        Key = FillerKeyOf(filler.Finishes), SpaceId = spaceId, Position = filler.Min, Scale = filler.Max - filler.Min,
+        Source = new LilPieceSource(EnPieceSource.Cells, filler.Cells, null, 0), Finishes = filler.Finishes,
+      });
+    }
+  }
+
+  /// <summary>The filler key for its finishes: <see cref="FillerKey"/> when all three are equal, else <see cref="Filler3Key"/>.</summary>
+  internal static string FillerKeyOf(LilPieceFinishes finishes) =>
+    finishes.X == finishes.Y && finishes.Y == finishes.Z ? FillerKey : Filler3Key;
 
   /// <summary>
   /// For every live opening with a live, sound <see cref="EnObjectLinkKind.Joined"/> link: whether it is joined to a

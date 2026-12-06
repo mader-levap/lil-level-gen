@@ -222,7 +222,7 @@ Final effect: a single room hovering in void. The lamp lights whatever the windo
   - a source is redone when any of its chunks is dirty: a face, its chunk (cell on side B); an opening, every chunk of its faces; an entity, its footprint grown by one cell towards +X, +Y and +Z (its offset reads boundaries on faces of those cells);
   - its old pieces are deleted (`RemovePieces`, keeping the others in order), new ones appended in the full order restricted to dirty sources (faces of dirty chunks in key order, openings by id, entities by id), then `MarkRealized`;
   - the result is the same set of pieces as a full realization; stepped and full runs differ only in piece order, revisions and stamps. Nothing in generation reads piece order.
-  - Its own keys (`debug.geo.door`, `debug.geo.window`, `debug.geo.window.left`, `.middle`, `.right`) are interned at the root step, so the string table does not depend on where generation stops.
+  - Its own keys (`debug.geo.door`, `debug.geo.window`, `debug.geo.window.left`, `.middle`, `.right`, `debug.geo.filler`, `debug.geo.filler3`) are interned at the root step, so the string table does not depend on where generation stops.
 - **Editor API:** `LevelMapEditor.AddPiece(LilPieceSpec)` (validates as the validator's piece checks do), `RemovePieces(predicate)`, `ClearPieces()` and `MarkRealized()`.
 - **Realized revision:** `LilMap.RealizedRevision` (serialized, −1 = never) replaces the `Realized` flag. `MarkRealized` sets it to the current revision and begins a new one, so the pieces it wrote are not stale and every later write is newer, even without `BeginRevision`.
 - **Pieces** (variant 0; scale 1 unless stated):
@@ -230,6 +230,7 @@ Final effect: a single room hovering in void. The lamp lights whatever the windo
   | Source | Pieces | Key | Notes |
   |---|---|---|---|
   | Face | one per non-empty face not cut by an opening | boundary type key (`debug.geo.wall`, `debug.geo.slab`) | source `Faces`, a 1×1 rect |
+  | Notch filler | one per gap where panels meet at a grid edge or vertex (MAP-NOTES D7, `NotchFillers`) | `debug.geo.filler` (all three finishes equal) or `debug.geo.filler3` (they differ) | unit box from its pivot (min corner), scale = box size, no rotation; `Finishes` per axis; source `Cells` (cells owning the faces it was computed from) |
   | Opening | one per opening | `debug.geo.door` (Doorway); a window: `debug.geo.window` alone, or as a part of a wide window (joined openings) `debug.geo.window.left` (joined at its max-U side only), `.middle` (both sides), `.right` (min-U side only) | scale (SizeU, 1, SizeV); source `Opening` |
   | Entity | one per entity except `Reserve` | its type key | source `Entity` |
 
@@ -370,3 +371,4 @@ Tests check hand-verified properties, not full-pipeline snapshots (AGENTS.md).
 - 2026-12-06: wardrobes keep the cell column in front of them clear with a `reserve.clearance.wardrobe` reservation, placed together with the wardrobe or not at all. Reservations may now overlap each other (MAP-NOTES D10, D11), so the clearances of a wardrobe and the door can share a cell.
 - 2026-12-06: entity links (`LilMap.EntityLinks`, MAP-NOTES D12). Each wardrobe is bound to its clearance; `RemoveEntity` removes bound entities together and returns their ids.
 - 2026-12-06: map progress credits building areas: a builder says how many steps an area takes (`AMapBuilder.AreaSteps`; the placeholder room takes 2), and a building area counts `Stage / steps`. The placeholder run now shows 5 → 65 → 80 → 100 % instead of staying at 65 % during the room's first step.
+- 2026-12-06: notch fillers. The realizer adds `debug.geo.filler` box pieces (`debug.geo.filler3` when the finishes differ between axes) closing the gaps where panels meet at room corners, wall–slab edges and openings (MAP-NOTES D7). Pieces gained `Finishes` (one finish per axis); fillers next to a floor or roof take the slab's finish, others continue each wall's. The placeholder room now has about 68 fillers; mean generation time in the seed sweep rose from 21.6 to 24.5 ms.

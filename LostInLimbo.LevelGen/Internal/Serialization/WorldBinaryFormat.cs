@@ -150,9 +150,9 @@ internal static class WorldBinaryFormat
 
   /// <summary>
   /// Smallest serialized piece: asset key, variant, space, position, rotation, scale, and its source
-  /// (kind, box and rect presence flags, id).
+  /// (kind, box and rect presence flags, id), then its three finishes.
   /// </summary>
-  public const int MinPieceSize = IntSize * 3 + Vector3Size + QuaternionSize + Vector3Size + EnumSize + FlagSize * 2 + IntSize;
+  public const int MinPieceSize = IntSize * 3 + Vector3Size + QuaternionSize + Vector3Size + EnumSize + FlagSize * 2 + IntSize + UShortSize * 3;
 
   /// <summary>Serialized cell: fill, shape, material, feature.</summary>
   public const int CellSize = EnumSize + EnumSize + UShortSize + IntSize;

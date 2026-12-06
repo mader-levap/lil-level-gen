@@ -58,13 +58,17 @@ public sealed class LevelMapEditorPieceTests
 
       // Act: Add two pieces.
       var first = editor.AddPiece(ValidPiece);
-      var second = editor.AddPiece(ValidPiece with { Variant = 3, Scale = new Vector3(1, 1, 2), Source = new LilPieceSource(EnPieceSource.Faces, null, FloorRect, 0) });
+      var finish = editor.AddFinish("paint");
+      var second = editor.AddPiece(ValidPiece with
+      {
+        Variant = 3, Scale = new Vector3(1, 1, 2), Source = new LilPieceSource(EnPieceSource.Faces, null, FloorRect, 0), Finishes = new LilPieceFinishes(finish, 0, finish),
+      });
 
       // Assert: Indices 0 and 1, key interned, fields kept.
       Assert.True((first, second) == (0, 1), $"Indices: {first}, {second}.");
       var piece = editor.Map.Pieces[1];
       Assert.True(editor.Map.Strings[piece.AssetKey] == "debug.ent.marker", "The key should be interned.");
-      Assert.True(piece.Variant == 3 && piece.Scale == new Vector3(1, 1, 2) && piece.Source.Rect == FloorRect, $"Piece: {piece}.");
+      Assert.True(piece.Variant == 3 && piece.Scale == new Vector3(1, 1, 2) && piece.Source.Rect == FloorRect && piece.Finishes == new LilPieceFinishes(finish, 0, finish), $"Piece: {piece}.");
     }
 
     /// <summary>Bad input: the spec change and the expected exception.</summary>
@@ -72,7 +76,7 @@ public sealed class LevelMapEditorPieceTests
     {
       "empty key", "negative variant", "infinite position", "position out of limits", "not unit rotation", "zero scale",
       "infinite scale", "faces without rect", "cells with rect", "entity with box", "none with id", "bad box", "removed space",
-      "missing space", "missing entity",
+      "missing space", "missing entity", "finish X out of range", "finish Y out of range", "finish Z out of range",
     };
 
     /// <summary>The spec for a bad-input case.</summary>
@@ -93,6 +97,9 @@ public sealed class LevelMapEditorPieceTests
       "removed space" => ValidPiece with { SpaceId = 3, Source = new LilPieceSource(EnPieceSource.Faces, null, FloorRect, 0) },
       "missing space" => ValidPiece with { SpaceId = 9 },
       "missing entity" => ValidPiece with { Source = new LilPieceSource(EnPieceSource.Entity, null, null, 7) },
+      "finish X out of range" => ValidPiece with { Finishes = new LilPieceFinishes(9, 0, 0) },
+      "finish Y out of range" => ValidPiece with { Finishes = new LilPieceFinishes(0, 9, 0) },
+      "finish Z out of range" => ValidPiece with { Finishes = new LilPieceFinishes(0, 0, 9) },
       _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Unknown case."),
     };
 

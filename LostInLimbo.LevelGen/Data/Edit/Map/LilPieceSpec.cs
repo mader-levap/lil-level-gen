@@ -29,4 +29,7 @@ public sealed record LilPieceSpec
 
   /// <summary>Geometry element it was generated from; its shape must match its kind (see <see cref="LilPieceSource"/>).</summary>
   public LilPieceSource Source { get; init; }
+
+  /// <summary>Finishes of the piece's sides, per local axis; each 0 (none) or an index into the map's finishes.</summary>
+  public LilPieceFinishes Finishes { get; init; }
 }

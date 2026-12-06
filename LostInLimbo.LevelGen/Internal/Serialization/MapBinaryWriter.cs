@@ -261,6 +261,9 @@ internal static class MapBinaryWriter
     WriteFlag(writer, source.Rect.HasValue);
     if (source.Rect is { } rect) WriteFaceRect(writer, rect);
     writer.Write(source.Id);
+    writer.Write(piece.Finishes.X);
+    writer.Write(piece.Finishes.Y);
+    writer.Write(piece.Finishes.Z);
   }
 
   #endregion

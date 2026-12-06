@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1150" viewBox="0 0 1400 1150" font-family="Segoe UI, Arial, sans-serif">
+  <!-- Notch fillers (NotchFillers.cs): model, edge rule, vertex, cut back. Thicknesses exaggerated. Plan views look down Z (X right, Y up); panel 3 is isometric from (−X, −Y, +Z); panel 4 is an X–Z section. -->
+  <defs>
+    <pattern id="hidden" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="8" fill="#c9ced4"/><line x1="0" y1="0" x2="0" y2="8" stroke="#7d858e" stroke-width="3"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#333"/></marker>
+  </defs>
+  <rect width="1400" height="1150" fill="#ffffff"/>
+  <g transform="translate(30,40)">
+    <text x="320" y="20" text-anchor="middle" font-size="19" font-weight="bold">1. Model: panels centred on their planes leave a notch</text>
+    <line x1="320" y1="50" x2="320" y2="386" stroke="#999" stroke-width="1" stroke-dasharray="5 4"/>
+    <line x1="32" y1="260" x2="608" y2="260" stroke="#999" stroke-width="1" stroke-dasharray="5 4"/>
+    <text x="326" y="43" font-size="12" fill="#777">plane X = 0</text>
+    <text x="32" y="254" font-size="12" fill="#777">plane Y = 0</text>
+    <rect x="260" y="50" width="120" height="210" fill="#9aa3ad"/>
+    <rect x="320" y="170" width="288" height="180" fill="#b9c0c8"/>
+    <rect x="320" y="170" width="60" height="90" fill="url(#hidden)"/>
+    <rect x="260" y="260" width="60" height="90" fill="#e63946" fill-opacity="0.85"/>
+    <circle cx="320" cy="260" r="5" fill="#000"/>
+    <line x1="260" y1="80" x2="380" y2="80" stroke="#000" stroke-width="1.2"/>
+    <text x="392" y="80" font-size="14" font-style="italic">tX</text>
+    <line x1="560" y1="170" x2="560" y2="350" stroke="#000" stroke-width="1.2"/>
+    <text x="566" y="260" font-size="14" font-style="italic">tY</text>
+    <text x="0" y="70" font-size="13">face on plane X = 0, towards +Y:</text>
+    <text x="0" y="87" font-size="13">a wall panel, thickness tX, centred</text>
+    <text x="332" y="380" font-size="13">face on plane Y = 0, towards +X, thickness tY</text>
+    <line x1="90" y1="380" x2="278" y2="326" stroke="#333" stroke-width="1.3" marker-end="url(#arrow)"/>
+    <text x="20" y="398" font-size="14" font-weight="bold" fill="#e63946">notch: no panel covers it</text>
+    <line x1="470" y1="105" x2="356" y2="212" stroke="#333" stroke-width="1.3" marker-end="url(#arrow)"/>
+    <text x="440" y="97" font-size="13">both panels (hidden)</text>
+    <line x1="150" y1="236" x2="317.6" y2="258.8" stroke="#333" stroke-width="1.3" marker-end="url(#arrow)"/>
+    <text x="0" y="228" font-size="13">edge (along Z, out of the page)</text>
+    <text x="0" y="455" font-size="13" fill="#555">Every face with a boundary of thickness &gt; 0 is a panel: a slab of that thickness centred on</text>
+    <text x="0" y="473" font-size="13" fill="#555">its plane, covering exactly its 1×1 face. Opening faces count with their wall's thickness.</text>
+  </g>
+  <g transform="translate(730,40)">
+    <text x="320" y="20" text-anchor="middle" font-size="19" font-weight="bold">2. Edge: the uncovered part of each core quadrant</text>
+    <line x1="300" y1="46" x2="300" y2="412" stroke="#999" stroke-width="1" stroke-dasharray="5 4"/>
+    <line x1="30" y1="250" x2="600" y2="250" stroke="#999" stroke-width="1" stroke-dasharray="5 4"/>
+    <rect x="180" y="46" width="240" height="204" fill="#9aa3ad"/>
+    <rect x="240" y="250" width="120" height="162" fill="#9aa3ad"/>
+    <rect x="300" y="160" width="300" height="180" fill="#b9c0c8"/>
+    <rect x="180" y="250" width="60" height="90" fill="#f4a261"/>
+    <rect x="180" y="160" width="240" height="180" fill="none" stroke="#1f6fd1" stroke-width="2.5" stroke-dasharray="8 5"/>
+    <circle cx="300" cy="250" r="5" fill="#000"/>
+    <text x="432" y="70" font-size="13">arm on plane ⊥X towards +Y: 0.4 m</text>
+    <text x="228" y="400" font-size="13" text-anchor="end">arm on plane ⊥X towards −Y: 0.2 m</text>
+    <text x="432" y="136" font-size="13">arm on plane ⊥Y towards +X: 0.3 m</text>
+    <text x="36" y="130" font-size="13" fill="#777">no arm towards −X</text>
+    <text x="0" y="318" font-size="13" fill="#1f6fd1" font-weight="bold">core (dashed):</text>
+    <text x="0" y="335" font-size="13" fill="#1f6fd1" font-weight="bold">Hx = 0.2, Hy = 0.15</text>
+    <text x="0" y="353" font-size="12" fill="#1f6fd1">(half the thickest</text>
+    <text x="0" y="368" font-size="12" fill="#1f6fd1">arm on each plane)</text>
+    <line x1="370" y1="375" x2="210" y2="298" stroke="#333" stroke-width="1.3" marker-end="url(#arrow)"/>
+    <text x="375" y="372" font-size="13">quadrant (−X, −Y): x from 0.1 (half</text>
+    <text x="375" y="389" font-size="13">the arm towards −Y) to Hx; y from 0</text>
+    <text x="375" y="406" font-size="13">(no arm towards −X) to Hy:</text>
+    <text x="375" y="423" font-size="13" font-weight="bold" fill="#c96a1a">one rectangle = the edge filler</text>
+    <text x="0" y="455" font-size="13" fill="#555">Other quadrants: an arm already reaches the core's edge, so nothing is left. A straight wall,</text>
+    <text x="0" y="473" font-size="13" fill="#555">a T or a cross gives no filler; an L gives its outer quadrant. The box runs along the edge.</text>
+  </g>
+  <g transform="translate(30,560)">
+    <text x="320" y="20" text-anchor="middle" font-size="19" font-weight="bold">3. Vertex: a room corner seen from outside (−X, −Y), from above</text>
+    <polygon points="330,405.47 164.54,309.94 164.54,284.47 330,380" fill="#948876" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="330,405.47 495.46,309.94 495.46,284.47 330,380" fill="#7c7263" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="330,380 495.46,284.47 330,188.94 164.54,284.47" fill="#b5a691" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="320.81,353.46 182.92,273.86 182.92,248.38 320.81,327.99" fill="#948876" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="320.81,353.46 467.89,268.55 467.89,243.07 320.81,327.99" fill="#7c7263" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="320.81,327.99 467.89,243.07 330,163.47 182.92,248.38" fill="#b5a691" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="348.38,369.39 320.81,353.46 320.81,183.63 348.38,199.55" fill="#a3a9b0" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="348.38,369.39 495.46,284.47 495.46,114.64 348.38,199.55" fill="#898e94" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="348.38,199.55 495.46,114.64 467.89,98.72 320.81,183.63" fill="#c8cfd8" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="311.62,416.09 146.15,320.56 146.15,295.08 311.62,390.61" fill="#d78f55" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="311.62,416.09 330,405.47 330,380 311.62,390.61" fill="#b57848" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="311.62,390.61 330,380 164.54,284.47 146.15,295.08" fill="#ffaf69" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="311.62,390.61 146.15,295.08 146.15,125.25 311.62,220.78" fill="#888f98" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="311.62,390.61 348.38,369.39 348.38,199.55 311.62,220.78" fill="#727980" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="311.62,220.78 348.38,199.55 182.92,104.02 146.15,125.25" fill="#a6b0bb" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="357.58,421.4 330,405.47 330,380 357.58,395.92" fill="#d78f55" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="357.58,421.4 523.04,325.87 523.04,300.39 357.58,395.92" fill="#b57848" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="357.58,395.92 523.04,300.39 495.46,284.47 330,380" fill="#ffaf69" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="357.58,395.92 330,380 330,210.17 357.58,226.09" fill="#a3a9b0" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="357.58,395.92 523.04,300.39 523.04,130.56 357.58,226.09" fill="#898e94" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="357.58,226.09 523.04,130.56 495.46,114.64 330,210.17" fill="#c8cfd8" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="339.19,432.01 311.62,416.09 311.62,390.61 339.19,406.54" fill="#8852ca" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="339.19,432.01 357.58,421.4 357.58,395.92 339.19,406.54" fill="#7345a9" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="339.19,406.54 357.58,395.92 330,380 311.62,390.61" fill="#a764f7" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="339.19,406.54 311.62,390.61 311.62,220.78 339.19,236.7" fill="#d78f55" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="339.19,406.54 357.58,395.92 357.58,226.09 339.19,236.7" fill="#b57848" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <polygon points="339.19,236.7 357.58,226.09 330,210.17 311.62,220.78" fill="#ffaf69" stroke="#333" stroke-width="0.8" stroke-linejoin="round"/>
+    <line x1="300" y1="72" x2="348.38" y2="248.38" stroke="#333" stroke-width="1.3" marker-end="url(#arrow)"/>
+    <text x="240" y="64" font-size="13" font-weight="bold">edge filler along Z</text>
+    <line x1="90" y1="412" x2="210.5" y2="344.97" stroke="#333" stroke-width="1.3" marker-end="url(#arrow)"/>
+    <text x="0" y="430" font-size="13" font-weight="bold">edge filler along Y, under wall X</text>
+    <line x1="560" y1="412" x2="467.89" y2="344.97" stroke="#333" stroke-width="1.3" marker-end="url(#arrow)"/>
+    <text x="450" y="430" font-size="13" font-weight="bold">edge filler along X, under wall Y</text>
+    <line x1="330" y1="452" x2="348.38" y2="413.97" stroke="#333" stroke-width="1.3" marker-end="url(#arrow)"/>
+    <text x="220" y="470" font-size="13" font-weight="bold" fill="#9b5de5">vertex filler (octant −X −Y −Z)</text>
+    <text x="219.69" y="242.01" font-size="13" fill="#fff" font-weight="bold" text-anchor="middle">wall on plane X = 0</text>
+    <text x="449.5" y="247.32" font-size="13" fill="#fff" font-weight="bold" text-anchor="middle">wall on plane Y = 0</text>
+    <text x="0" y="500" font-size="13" fill="#555">Floor slab (plane Z = 0) behind the walls. Core octant: [0, Hx] × [0, Hy] × [0, Hz], H from the 12 faces</text>
+    <text x="0" y="518" font-size="13" fill="#555">around the vertex (none if any H is 0); what panels and (cut) edge fillers leave of it becomes boxes.</text>
+  </g>
+  <g transform="translate(730,560)">
+    <text x="320" y="20" text-anchor="middle" font-size="19" font-weight="bold">4. Cut back: fillers never overlap panels or each other</text>
+    <line x1="300" y1="78" x2="300" y2="419.6" stroke="#999" stroke-width="1" stroke-dasharray="5 4"/>
+    <line x1="20" y1="330" x2="608" y2="330" stroke="#999" stroke-width="1" stroke-dasharray="5 4"/>
+    <text x="302.8" y="71" font-size="12" fill="#777">plane X = 0</text>
+    <text x="20" y="330" font-size="12" fill="#777">plane Z = 0</text>
+    <rect x="20" y="262.8" width="588" height="134.4" fill="#a89a86"/>
+    <rect x="300" y="78" width="308" height="184.8" fill="#b9c0c8"/>
+    <rect x="244" y="78" width="56" height="184.8" fill="#f4a261"/>
+    <rect x="244" y="262.8" width="56" height="67.2" fill="none" stroke="#e63946" stroke-width="2.5" stroke-dasharray="6 4"/>
+    <text x="328" y="162" font-size="13">wall on plane Y = 0 (cut through)</text>
+    <text x="344.8" y="372" font-size="13" fill="#fff" font-weight="bold">floor continues outside (a balcony)</text>
+    <line x1="70" y1="120" x2="272" y2="150.8" stroke="#333" stroke-width="1.3" marker-end="url(#arrow)"/>
+    <text x="0" y="110" font-size="13" font-weight="bold">edge filler along Z</text>
+    <line x1="70" y1="420" x2="260.8" y2="302" stroke="#333" stroke-width="1.3" marker-end="url(#arrow)"/>
+    <text x="0" y="440" font-size="13" fill="#e63946" font-weight="bold">cut back by half the floor panel crossing the edge here</text>
+    <text x="0" y="478" font-size="13" fill="#555">Section X–Z through the corner of panel 3, just below Y = 0. A filler is also cut back where the filler</text>
+    <text x="0" y="496" font-size="13" fill="#555">of a lower-axis edge (X before Y before Z) reaches into it: floor and roof fillers own the corner.</text>
+  </g>
+  <g transform="translate(30,1130)" font-size="13">
+    <rect x="0" y="-12" width="24" height="14" fill="#9aa3ad"/><text x="32" y="0">wall panel</text>
+    <rect x="130" y="-12" width="24" height="14" fill="#a89a86"/><text x="162" y="0">slab panel</text>
+    <rect x="260" y="-12" width="24" height="14" fill="#e63946"/><text x="292" y="0">notch</text>
+    <rect x="360" y="-12" width="24" height="14" fill="#f4a261"/><text x="392" y="0">edge filler</text>
+    <rect x="490" y="-12" width="24" height="14" fill="#9b5de5"/><text x="522" y="0">vertex filler</text>
+    <rect x="630" y="-12" width="24" height="14" fill="url(#hidden)"/><text x="662" y="0">overlap of panels (hidden)</text>
+    <line x1="860" y1="-5" x2="884" y2="-5" stroke="#1f6fd1" stroke-width="2.5" stroke-dasharray="8 5"/><text x="892" y="0">core of an edge</text>
+    <text x="1020" y="0" fill="#666">Thicknesses exaggerated.</text>
+  </g>
+</svg>

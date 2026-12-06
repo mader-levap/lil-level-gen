@@ -283,6 +283,7 @@ internal static class MapBinaryReader
     var box = ReadNullableBox(reader, "piece source box");
     LilFaceRect? rect = ReadFlag(reader, "piece source rect presence") ? ReadFaceRect(reader) : null;
     piece.Source = new LilPieceSource(kind, box, rect, reader.ReadInt32());
+    piece.Finishes = new LilPieceFinishes(reader.ReadUInt16(), reader.ReadUInt16(), reader.ReadUInt16());
     return piece;
   }
 

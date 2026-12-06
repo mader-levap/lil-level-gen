@@ -380,6 +380,24 @@ public sealed class MapValidatorTests
       IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Piece(2), LilIssueSubject.Opening(removed));
     }
 
+    [Theory]
+    [InlineData("X")]
+    [InlineData("Y")]
+    [InlineData("Z")]
+    public void Validate_PieceFinishOutOfRange_ReportsMapTableIndexOutOfRange(string axis)
+    {
+      // Arrange: One of the first piece's finishes is past the finish table.
+      var map = ValidMap();
+      var bad = (ushort)map.Finishes.Count;
+      map.Pieces[0].Finishes = axis switch { "X" => new LilPieceFinishes(bad, 0, 0), "Y" => new LilPieceFinishes(0, bad, 0), _ => new LilPieceFinishes(0, 0, bad) };
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: The piece is the subject; the message names the axis.
+      Assert.Contains($"Finishes.{axis}", IssueAssert.SingleIssue(result, EnIssueCode.MapTableIndexOutOfRange, LilIssueSubject.Piece(0)).Message);
+    }
+
     [Fact]
     public void Validate_PieceSourceWithoutObject_IsNotChecked()
     {

@@ -154,6 +154,9 @@ What a `LilPiece` carries, and what the editor has to look up in the map:
   - thickness: `map.BoundaryTypes[face.BoundaryType].Thickness`;
   - finishes: `face.FinishA` (side A, facing minus) and `face.FinishB` (side B, facing plus), keys via `map.Finishes` and `map.Strings`; 0 = none (grey).
 - **Opening pieces** (`debug.geo.door`, `debug.geo.window` and its parts `.left`, `.middle`, `.right`): scale (width, 1, height) in the panel frame. `piece.Source.Id` is the opening id; the frame depth is the thickness of the wall the opening cuts (`map.Openings` → `Rect` → a face of the rect → its boundary type). The frame is the opening's `Inset` bands (jambs at min/max U over the full height, sill and lintel at min/max V between them); a zero margin gives no member. The bottom band of a door is its threshold, coloured lighter than the frame. The glass covers the clear area. A part of a wide window has no jamb on its joined side (left: at max U; right: at min U; middle: neither), and its glass reaches that edge, so the parts in a row read as one window.
+- **Notch filler pieces** (`debug.geo.filler`, `debug.geo.filler3`): a box closing the gap where panels meet at a room corner, a wall–slab edge or an opening at a corner or over a floor edge. No rotation; the pivot is the box's **minimum corner** and the scale is its size in metres (a unit box from (0, 0, 0) to (1, 1, 1), scaled). `piece.Source` is `Cells` (only for staleness; nothing to read). Colours come from `piece.Finishes`: `X` for both sides perpendicular to X, `Y` and `Z` likewise; keys via `map.Finishes` and `map.Strings`, 0 = none (grey), the same mapping as face finishes. Implementation:
+  - `debug.geo.filler`: all three finishes are equal (the common case: every filler next to a floor or roof); a plain cube, the existing single-material `SpawnBox`;
+  - `debug.geo.filler3`: the finishes differ (a corner of two walls with different outside finishes); one shared unit-box model, built once, with three meshes (the two quads perpendicular to X, to Y, to Z; `MaterialIndex` 0, 1, 2); each filler overrides `Materials[0..2]` with its three finish colours, as `SpawnMesh` overrides slot 0, so the shared model stays untouched. The colour boundaries then lie exactly on the box edges; splitting the filler into single-colour boxes cannot do that (one colour would spill a strip onto the other side).
 - **Entity pieces:** position already moved off the boundaries the entity rests on; use it as given. Scale 1; the box comes from the entity type (below).
 
 ### Pieces by key
@@ -168,6 +171,7 @@ An entity piece carries the entity type's key, the entity's position (moved off 
 | `debug.geo.slab` | face | unit box scaled to (1, thickness, 1) | finish of each side | – |
 | `debug.geo.door` | opening | door frame plus threshold (bottom inset band) | dark wood brown; threshold lighter | static, no leaf |
 | `debug.geo.window` | opening | window frame plus glass pane | light grey frame, translucent glass with blue tint | – |
+| `debug.geo.filler` | cells | unit box from its pivot (min corner), scaled to the filler | one material: `Finishes.X` (all three equal) | – |
 | `debug.ent.spawn.start` | entity | spawn marker (capsule plus arrow), 0.6 × 0.6 × 1.8 m | bright green | arrow along local +Y |
 | `debug.ent.lamp.standing` | entity | type box, 0.4 × 0.4 × 1.7 m | warm yellow, emissive | point light near the top |
 | `debug.ent.lamp.ceiling` | entity | type box, 0.5 × 0.5 × 0.4 m, hanging from its pivot | warm yellow, emissive | point light at the box bottom |
