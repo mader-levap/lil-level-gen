@@ -161,14 +161,59 @@ public sealed class PlaceholderFurnishingTests
         // Act: The spawn entities.
         var spawns = Entities(map).Where(entity => entity.Kind == EnEntityKind.Spawn).ToList();
 
-        // Assert: One spawn.start in the centre floor cell, at its centre, on the floor, unrotated.
+        // Assert: One spawn.start in the centre floor cell, at its centre, on the floor.
         var spawn = Assert.Single(spawns);
         var cell = new LilPoint(room.Min.X + (room.Size.X - 1) / 2, room.Min.Y + (room.Size.Y - 1) / 2, room.Min.Z);
         Assert.True(ItemOf(map, spawn) == Spawn, $"Seed {seed}: spawn type {ItemOf(map, spawn).Key}.");
         Assert.True(spawn.Anchor == cell, $"Seed {seed}: anchor {spawn.Anchor}, expected {cell} in room {room}.");
-        Assert.True(Near(spawn.Position, new Vector3(cell.X + 0.5f, cell.Y + 0.5f, cell.Z)) && spawn.Mount == EnMount.Floor
-          && spawn.Rotation == Quaternion.Identity, $"Seed {seed}: position {spawn.Position}, mount {spawn.Mount}, rotation {spawn.Rotation}.");
+        Assert.True(Near(spawn.Position, new Vector3(cell.X + 0.5f, cell.Y + 0.5f, cell.Z)) && spawn.Mount == EnMount.Floor,
+          $"Seed {seed}: position {spawn.Position}, mount {spawn.Mount}.");
       }
+    }
+
+    [Fact]
+    public void Spawn_FacesACompassDirection_AndStaysInItsCell()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange: A completed map and its spawn.
+        var map = CompletedWorld(seed).Map;
+        var spawn = Entities(map).Single(entity => entity.Kind == EnEntityKind.Spawn);
+
+        // Act: Its facing and footprint.
+        var facing = SpawnFacingIndex(spawn.Rotation);
+        var footprint = Footprint(map, spawn);
+
+        // Assert: Z stays up, +Y maps onto one of the 8 compass directions; the footprint is the anchor cell alone.
+        Assert.True(facing >= 0, $"Seed {seed}: rotation {spawn.Rotation} is not a compass direction.");
+        Assert.True(footprint.Min == spawn.Anchor && footprint.Size.X == 1 && footprint.Size.Y == 1,
+          $"Seed {seed}: footprint {footprint}, anchor {spawn.Anchor}.");
+      }
+    }
+
+    [Fact]
+    public void Spawn_Facing_CoversEveryDirectionAcrossSeeds()
+    {
+      // Arrange/Act: The spawn facing of many seeds.
+      var facings = Enumerable.Range(0, 100)
+        .Select(seed => SpawnFacingIndex(Entities(CompletedWorld(seed).Map).Single(entity => entity.Kind == EnEntityKind.Spawn).Rotation))
+        .ToHashSet();
+
+      // Assert: Every direction appears.
+      Assert.True(facings.SetEquals(Enumerable.Range(0, SpawnFacings)), $"Facings seen: {string.Join(", ", facings.OrderBy(facing => facing))}.");
+    }
+
+    /// <summary>Index (steps of 360° / <see cref="SpawnFacings"/> counterclockwise from +Y) of a facing about Z; −1 if the rotation is none.</summary>
+    private static int SpawnFacingIndex(Quaternion rotation)
+    {
+      if (!Near(Vector3.Transform(Vector3.UnitZ, rotation), Vector3.UnitZ)) return -1;
+      var forward = Vector3.Transform(Vector3.UnitY, rotation);
+      for (var index = 0; index < SpawnFacings; index++)
+      {
+        var angle = index * 2 * MathF.PI / SpawnFacings;
+        if (Near(forward, new Vector3(-MathF.Sin(angle), MathF.Cos(angle), 0))) return index;
+      }
+      return -1;
     }
   }
 
@@ -449,7 +494,9 @@ public sealed class PlaceholderFurnishingTests
           switch (item.Placement)
           {
             case EnItemPlacement.Floor:
-              Assert.True(entity.Mount == EnMount.Floor && entity.Anchor.Z == room.Min.Z && IsQuarterTurn(entity.Rotation),
+              // The spawn turns in 45° steps (checked by the spawn tests); other floor items in quarter turns.
+              var turnOk = item == Spawn || IsQuarterTurn(entity.Rotation);
+              Assert.True(entity.Mount == EnMount.Floor && entity.Anchor.Z == room.Min.Z && turnOk,
                 $"{what}: rotation {entity.Rotation}.");
               break;
             case EnItemPlacement.WallFloor:

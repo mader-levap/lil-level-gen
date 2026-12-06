@@ -24,7 +24,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// <para>
 /// Local boxes follow the entity convention (Z up, +Y forward). Floor items (and the wardrobe) pivot at the bottom
 /// centre, wall items at the back centre with the box growing towards +Y, the ceiling lamp at the top centre.
-/// Floor items get a random quarter turn and are centred in the cells they cover; wall-bound items turn so local +Y
+/// Floor items get a random quarter turn (the spawn: one of 8 compass directions) and are centred in the cells they cover; wall-bound items turn so local +Y
 /// points into the room: −90° on the −X wall, +90° on +X, 0° on −Y, 180° on +Y.
 /// </para>
 /// <para>
@@ -33,7 +33,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// no floor and are capped separately by <see cref="WallItemCap"/>.
 /// </para>
 /// <para>
-/// Random draws, in order: the furniture key (<see cref="FloorFurnitureWeights"/>) and the tries of it and of its
+/// Random draws, in order: the spawn facing; the furniture key (<see cref="FloorFurnitureWeights"/>) and the tries of it and of its
 /// fallbacks; the first lamp key; per placement try, the candidate (floor: quarter turn, then cell; wall:
 /// column; ceiling: cell); the second-light roll and key; the prop area target; per prop pick, the weighted key, then
 /// its tries. Deterministic for the same room and random sequence.
@@ -45,6 +45,9 @@ internal static class PlaceholderFurnishing
 
   /// <summary>Prefix of every debug entity type key.</summary>
   public const string KeyPrefix = "debug.ent.";
+
+  /// <summary>Directions the spawn may face: compass directions, 360° / this apart about Z (8: 45° steps).</summary>
+  public const int SpawnFacings = 8;
 
   /// <summary>Chance of a second light (with a different key than the first).</summary>
   public const float SecondLightChance = 0.15f;
@@ -329,11 +332,16 @@ internal static class PlaceholderFurnishing
       AddProps();
     }
 
-    /// <summary>The spawn in the centre floor cell (ties: lower X and Y); far from the walls, so it always fits.</summary>
+    /// <summary>
+    /// The spawn in the centre floor cell (ties: lower X and Y), facing one of <see cref="SpawnFacings"/> random compass
+    /// directions; far from the walls, so it always fits. Turned 45°, its box still stays inside its cell.
+    /// </summary>
     private void AddSpawn()
     {
       var cell = new LilPoint(Room.Min.X + (Room.Size.X - 1) / 2, Room.Min.Y + (Room.Size.Y - 1) / 2, Room.Min.Z);
-      _context.Editor.AddEntity(Spec(Spawn, CellCentre(cell), cell, EnMount.Floor, Quaternion.Identity));
+      var facing = Random.NextInt(SpawnFacings);
+      var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, facing * 2 * MathF.PI / SpawnFacings);
+      _context.Editor.AddEntity(Spec(Spawn, CellCentre(cell), cell, EnMount.Floor, rotation));
     }
 
     /// <summary>

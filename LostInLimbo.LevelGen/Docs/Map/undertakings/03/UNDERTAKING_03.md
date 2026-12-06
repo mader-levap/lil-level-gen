@@ -7,7 +7,7 @@ Design background: `MAP-NOTES.md` (D1..D11). The library side (builder, realizat
 ## Status
 
 - Designed 2026-12-02 as Part D of `UNDERTAKING_02.md`; moved here 2026-12-04. Do not execute without an explicit command.
-- E0, E1 and E2 done 2026-12-04. E3 next.
+- E0 to E4 done 2026-12-04. E5 next.
 - Stop after every phase.
 
 ## Goals
@@ -67,15 +67,28 @@ Stop after each phase.
     - other piece keys are skipped and counted in one log line per build;
     - `SpawnCoordinateTest` removed; 28 new headless tests; confirmed in the app;
     - follow-up: `Conversion/FaceJoins` closes the notches at outside corners (wall/wall, wall/slab, room vertices). The outside half of one of the two faces reaches past the edge by the other's half thickness; the lower axis fills, unless the other face is cut by an opening (no face piece). 9 headless tests; confirmed in the app (seed 65 for windows at corners).
-- **E3. Openings:**
+- **E3. Openings:** *(done 2026-12-04)*
   - A static door frame (no leaf, no behaviour).
   - A window (frame plus translucent glass).
   - Faces under openings already have no piece.
-- **E4. Entities:**
+  - Outcome:
+    - `Conversion/OpeningPieceReader` (opening id, kind, rect size, depth from the cut boundary, inset; broken pieces reported) and `Conversion/OpeningLayout`: the frame is the opening's inset bands, 2 cm proud of both wall surfaces, never overlapping the walls; glass over the clear area;
+    - the bottom band is returned on its own: a door's threshold (lighter brown), a window's sill (grey);
+    - glass: new `Glass` material kind (alpha-blended, Transparent stage), no shadows;
+    - `Conversion/PanelFrame` shares the local-box conversion of faces and openings;
+    - generator side: window inset reduced (now 0.05 m), doors get a threshold inset (`PlaceholderRoom.DoorThreshold`);
+    - headless tests for reader, layout and catalog; confirmed in the app.
+- **E4. Entities:** *(done 2026-12-04)*
   - Boxes from the D10 type box, coloured per key (see "Pieces by key" below).
-  - Lamps get a light component: point light for standing and ceiling lamps, spot light for wall lamps.
+  - Lamps get a light component: point lights for all lamps (wall lamps first had a spot light; see the follow-up).
   - Dark ambient light, so the lamps matter.
   - The spawn gets a marker (capsule plus arrow).
+  - Outcome:
+    - `Conversion/EntityPieceReader` (entity id, type key, type box from `map.EntityTypes`; broken pieces reported) and `Conversion/EntityLayout`: body from the type box in the entity's local frame, facing tab (30% of the +Y face, 3 cm deep, 40% brightness; none on carpet and spawn), lamp light placement;
+    - lights without shadows: point lights for standing (near the top) and ceiling lamps (under the box), wall lamps just in front of their +Y face (a spot light along +Y was too narrow to see, so it was replaced); constants in `DebugAssetCatalog`; dark `LightAmbient` (0.1) under the `Level` root; scene skybox and directional lights dimmed in Game Studio;
+    - `Conversion/SpawnMarkerLayout`: unit capsule filling the box, arrow (cylinder plus cone) along the facing; `Conversion/Orientation` for direction-to-direction rotations, opposite directions included;
+    - unknown keys drawn as magenta boxes (`Conversion/UnknownPieceLayout`); lamp bodies use a lit `Emissive` material; shared unit capsule, cylinder and cone meshes;
+    - `PanelFrame` renamed `LocalFrame` (used by entities too); headless tests for reader, layouts and catalog; confirmed in the app.
 - **E5. Debug overlay:**
   - Debug overlay option in UI: small toggle button with icon. If pressed, will show additional meshes described below.
   - The overlay switches on by itself when a Step run starts: the first steps build only areas, which have no pieces, so without it the scene stays empty.
@@ -158,7 +171,7 @@ An entity piece carries the entity type's key, the entity's position (moved off 
 | `debug.ent.spawn.start` | entity | spawn marker (capsule plus arrow), 0.6 × 0.6 × 1.8 m | bright green | arrow along local +Y |
 | `debug.ent.lamp.standing` | entity | type box, 0.4 × 0.4 × 1.7 m | warm yellow, emissive | point light near the top |
 | `debug.ent.lamp.ceiling` | entity | type box, 0.5 × 0.5 × 0.4 m, hanging from its pivot | warm yellow, emissive | point light at the box bottom |
-| `debug.ent.lamp.wall` | entity | type box, 0.3 × 0.2 × 0.3 m | warm yellow, emissive | spot light along local +Y |
+| `debug.ent.lamp.wall` | entity | type box, 0.3 × 0.2 × 0.3 m | warm yellow, emissive | point light 0.1 m in front of the +Y face |
 | `debug.ent.chair` | entity | type box, 0.5 × 0.5 × 0.9 m | orange | – |
 | `debug.ent.table` | entity | type box, 1.6 × 0.8 × 0.75 m | brown | – |
 | `debug.ent.wardrobe` | entity | type box, 1.0 × 0.6 × 2.0 m | dark brown | – |
@@ -202,3 +215,6 @@ Notes:
 - 2026-12-04: E1 done: `LevelRealService` with `LevelRealScript`, `LevelCoordinates` (Z-up → Y-up) with headless tests, shared meshes and material cache; Z-up mapping confirmed visually with a test cube, axis bars and reference grids.
 - 2026-12-04: E2 done: walls and slabs as two half-thickness boxes with per-side finish colours, full rebuild on every published world, camera framed on the first build; coordinate test removed; "Reading pieces" notes the panel rotation's local-Y sign on X and Z faces.
 - 2026-12-04: E2 follow-up: outside corners closed by extending one face's outside half past the edge (`FaceJoins`); a face cut by an opening never fills a corner (fixed open corners next to windows, seed 65).
+- 2026-12-04: E3 done: door and window frames from the opening's inset bands, translucent glass, the door's bottom band drawn as a lighter threshold; generator gives doors a threshold inset and windows a thinner frame.
+- 2026-12-04: E4 done: entity boxes from the map's type boxes with facing tabs, lamps with point lights, dark ambient light, spawn marker (capsule plus arrow), magenta boxes for unknown keys.
+- 2026-12-04: E4 follow-up: wall lamps use a point light in front of the lamp instead of a spot light, which was too narrow to see (Stride's spot angles are full cone angles).
