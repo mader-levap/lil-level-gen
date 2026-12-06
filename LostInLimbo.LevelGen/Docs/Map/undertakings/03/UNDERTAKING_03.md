@@ -94,7 +94,7 @@ Stop after each phase.
   - The overlay switches on by itself when a Step run starts: the first steps build only areas, which have no pieces, so without it the scene stays empty.
   - Area bounds wireframes, one per live area from `LilMapArea.Bounds`, labelled by its tags (`map.Strings[tag]`: `outside`, `inside`, `outside.rest`). Thicker, emissive lines. Must be procedurally drawn, as areas will have various size.
   - Chunk boundaries: `LilSpace.ChunkBox(key)` of every chunk the space has touched (`space.ChunksChangedSince(-1)`). Thin black wires.
-  - Reserved entities (`debug.ent.reserve.clearance.door`), read from `map.Entities` since they have no pieces, marked in way that distinguish them from normal entities. Probably translucent box with pink tint.
+  - Reserved entities (`debug.ent.reserve.clearance.door`, `debug.ent.reserve.clearance.wardrobe`; they may overlap), read from `map.Entities` since they have no pieces, marked in way that distinguish them from normal entities. Probably translucent box with pink tint.
 - **E6. Regeneration:**
   - Update the scene on every published world (Start, Step, Resume); clear on Clear.
   - **New run:** remember the drawn world's `RunId` too. Rebuild fully when the new world's `RunId` differs from it or is 0, or its `RealizedRevision` went down; otherwise redraw as below. A new run counts revisions from the start again and reuses space ids, so revisions alone can't tell runs apart.
@@ -184,7 +184,7 @@ Notes:
 
 - **Furniture and wall items share one mesh:** the unit box scaled to the type box. Its colour is the only way to tell them apart, so the colours above must stay distinct.
 - **Facing:** every entity box except the carpet gets a small darker tab on its local +Y face, so rotation is visible: wall items and the wardrobe face into the room, floor items show their random quarter turn. Size: 30% of the face's width and height, 3 cm deep, centred on the face at mid-height; colour: the item's colour at about 40% brightness. See `pages/facing-tab.html` (open it in a browser): the chair with its tab, and a room in plan with every tab's direction. The page is generated: edit `pages/src/render-tab.js` and run `node LostInLimbo.LevelGen/Docs/Map/undertakings/03/pages/src/render-tab.js` from the repository root.
-- **Not drawn:** reservations (`debug.ent.reserve.clearance.door`) have no pieces; the library never realizes them. Faces cut by an opening have no face piece either.
+- **Not drawn:** reservations (`debug.ent.reserve.clearance.door`, `debug.ent.reserve.clearance.wardrobe`) have no pieces; the library never realizes them. Faces cut by an opening have no face piece either.
 - **Sizes come from the map, not the table:** the editor reads each type's box from `map.EntityTypes`, so a changed size in the library needs no editor change. Only the key → mesh and colour mapping lives in `DebugAssetCatalog`.
 
 ## Done when

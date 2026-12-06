@@ -280,11 +280,11 @@ internal static partial class MapObjectChecks
   /// reported by <see cref="CheckEntities"/> or the geometry checks): placement against geometry
   /// (<see cref="EntityPlacementRules.CheckPlacement"/>) and overlap with an earlier entity (subjects: the entity,
   /// the holder, the first shared cell; one issue per holder, ascending). In id order; on a contested slot the
-  /// lower id is the holder.
+  /// lower id is the holder. Reservations never collide with each other (<see cref="SlotOccupancy.Conflicts"/>).
   /// </summary>
   private static void CheckEntityCollisions(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
-    var holders = new Dictionary<LilSlotRef, int>();
+    var occupancy = new SlotOccupancy();
     foreach (var entity in MapObjects.Live(map.Entities))
     {
       cancellationToken.ThrowIfCancellationRequested();
@@ -296,11 +296,10 @@ internal static partial class MapObjectChecks
       EntityPlacementRules.CheckPlacement(map, space, entity, type, name, issues, subject);
 
       var slots = EntityFootprint.Slots(entity, type);
-      foreach (var (holder, cell) in EntityPlacementRules.FindOverlaps(slots, holders))
+      foreach (var (holder, cell) in occupancy.FindOverlaps(entity.Kind, slots))
         issues.Error(EnIssueCode.MapEntityOverlap, $"{name} overlaps entity {holder} in cell {Format(cell)}.",
           subject, LilIssueSubject.Entity(holder), LilIssueSubject.Cell(entity.SpaceId, cell));
-      foreach (var slot in slots)
-        if (!holders.ContainsKey(slot)) holders.Add(slot, entity.Id);
+      occupancy.Hold(entity.Kind, entity.Id, slots);
     }
   }
 

@@ -163,7 +163,8 @@ public sealed partial class LevelMapEditor
   /// between two footprint cells, even with an opening on it (the face);</item>
   /// <item><see cref="EnIssueCode.MapEntityBlocksOpening"/>: a claimed face surface is cut by an opening (the opening, the face);</item>
   /// <item><see cref="EnIssueCode.MapEntityOverlap"/>: one per live entity holding a slot the spec claims, in
-  /// ascending id order (that entity, the first shared cell).</item>
+  /// ascending id order (that entity, the first shared cell). Two <see cref="EnEntityKind.Reserve"/> entities never
+  /// overlap: reservations of the same slot add up, and every other entity must avoid all of them.</item>
   /// </list>
   /// The proposed entity has no id yet, so it is never a subject. Footprint and slots: see <see cref="EntityFootprint"/>.
   /// </remarks>
@@ -216,31 +217,30 @@ public sealed partial class LevelMapEditor
     return issues.ToResult().Issues;
   }
 
-  /// <summary>One overlap error per live entity holding a claimed slot, ascending id, with the first shared cell.</summary>
+  /// <summary>
+  /// One overlap error per live entity holding a claimed slot (a reservation only against non-reservations), ascending
+  /// id, with the first shared cell.
+  /// </summary>
   private void CollectOverlaps(LilEntity entity, LilEntityType type, IssueCollector issues)
   {
-    foreach (var (holder, cell) in EntityPlacementRules.FindOverlaps(EntityFootprint.Slots(entity, type), _slotHolders))
+    foreach (var (holder, cell) in _occupancy.FindOverlaps(entity.Kind, EntityFootprint.Slots(entity, type)))
       issues.Error(EnIssueCode.MapEntityOverlap, $"The entity overlaps live entity {holder} in cell {MapText.Format(cell)}.",
         LilIssueSubject.Entity(holder), LilIssueSubject.Cell(entity.SpaceId, cell));
   }
 
   /// <summary>
-  /// Add an entity's slots to the occupancy index, keeping slots already held. Skips an entity of a broken
-  /// map (space not live, type out of range, footprint not computable); the validator reports those.
+  /// Add an entity's slots to the occupancy index, keeping non-reservation slots already held. Skips an entity of a
+  /// broken map (space not live, type out of range, footprint not computable); the validator reports those.
   /// </summary>
   private void HoldSlots(LilEntity entity)
   {
-    if (!TryGetSlots(entity, out var slots)) return;
-    foreach (var slot in slots)
-      if (!_slotHolders.ContainsKey(slot)) _slotHolders.Add(slot, entity.Id);
+    if (TryGetSlots(entity, out var slots)) _occupancy.Hold(entity.Kind, entity.Id, slots);
   }
 
-  /// <summary>Remove an entity's slots from the occupancy index, only where it is the holder.</summary>
+  /// <summary>Remove an entity's slots from the occupancy index, only where it is a holder.</summary>
   private void ReleaseSlots(LilEntity entity)
   {
-    if (!TryGetSlots(entity, out var slots)) return;
-    foreach (var slot in slots)
-      if (_slotHolders.TryGetValue(slot, out var holder) && holder == entity.Id) _slotHolders.Remove(slot);
+    if (TryGetSlots(entity, out var slots)) _occupancy.Release(entity.Kind, entity.Id, slots);
   }
 
   /// <summary>The slots of an entity, or false when its space, type or footprint input is broken.</summary>

@@ -13,7 +13,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// <summary>
 /// Entity-versus-geometry rules of entity collision, shared by the map editor and the validator: the
 /// footprint fits the space, crosses no movement-blocking face and claims no face cut by an opening.
-/// Overlap between entities is not checked here (it needs the slot holders).
+/// Overlap between entities is not checked here (it needs the slot holders: <see cref="SlotOccupancy"/>).
 /// </summary>
 internal static class EntityPlacementRules
 {
@@ -46,21 +46,6 @@ internal static class EntityPlacementRules
     if (!allInLimits) return;
     CheckCrossing(map, space, cells, name, issues, entitySubjects);
     CheckOpenings(space, EntityFootprint.Slots(entity, type), name, issues, entitySubjects);
-  }
-
-  /// <summary>
-  /// Find the entities already holding slots an entity claims, each with the first shared cell (in slot order).
-  /// </summary>
-  /// <param name="slots">The entity's claimed slots, as <see cref="EntityFootprint.Slots"/> lists them.</param>
-  /// <param name="holders">Slot → id of the entity holding it.</param>
-  /// <returns>Holder id → first shared cell, in ascending holder id order; empty when nothing is shared.</returns>
-  public static SortedDictionary<int, LilPoint> FindOverlaps(IReadOnlyList<LilSlotRef> slots, IReadOnlyDictionary<LilSlotRef, int> holders)
-  {
-    var firstShared = new SortedDictionary<int, LilPoint>();
-    foreach (var slot in slots)
-      if (holders.TryGetValue(slot, out var holder) && !firstShared.ContainsKey(holder))
-        firstShared.Add(holder, slot.Cell);
-    return firstShared;
   }
 
   /// <summary>Surface without mount, anchor not covered, first bad cell: one issue, first problem.</summary>

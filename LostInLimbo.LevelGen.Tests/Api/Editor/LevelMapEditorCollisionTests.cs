@@ -519,5 +519,89 @@ public sealed class LevelMapEditorCollisionTests
       Assert.True(paintingIssues.Count == 0, $"Painting: {string.Join("; ", paintingIssues.Select(issue => issue.Message))}");
       Assert.True(carpetIssues.Count == 0, $"Carpet: {string.Join("; ", carpetIssues.Select(issue => issue.Message))}");
     }
+
+    /// <summary>A second reservation of the same type, over the first one's cell (1, 0, 0).</summary>
+    private static readonly LilEntitySpec SecondReservation = new()
+    {
+      Kind = EnEntityKind.Reserve, Type = 7, SpaceId = Space, Position = new Vector3(1.5f, 0.5f, 0), Anchor = new LilPoint(1, 0, 0),
+    };
+
+    /// <summary>A lamp standing in the reserved cell (1, 0, 0).</summary>
+    private static readonly LilEntitySpec LampInReservedCell = Prop(Lamp, new Vector3(1.5f, 0.5f, 0), new LilPoint(1, 0, 0));
+
+    [Fact]
+    public void AddEntity_ReservationOverReservation_Succeeds()
+    {
+      // Arrange: The reservation (entity 1).
+      var editor = RoomWithReservation();
+
+      // Act: Ask about a second one in the same cell, then add it.
+      var issues = editor.FindEntityConflicts(SecondReservation);
+      var id = editor.AddEntity(SecondReservation);
+
+      // Assert: Reservations never conflict with each other.
+      Assert.True(issues.Count == 0, $"Issues: {string.Join("; ", issues.Select(issue => issue.Message))}");
+      Assert.True(id == 2, $"Second reservation got id {id}.");
+    }
+
+    [Fact]
+    public void FindEntityConflicts_BodyInDoublyReservedCell_ReportsBothReservations()
+    {
+      // Arrange: Two reservations of cell (1, 0, 0).
+      var editor = RoomWithReservation();
+      editor.AddEntity(SecondReservation);
+
+      // Act: Ask about the lamp there.
+      var issues = editor.FindEntityConflicts(LampInReservedCell);
+
+      // Assert: One overlap per reservation, ascending ids.
+      Assert.True(issues.All(issue => issue.Code == EnIssueCode.MapEntityOverlap), $"Codes: {string.Join(", ", issues.Select(issue => issue.Code))}.");
+      Assert.Equal([LilIssueSubject.Entity(1), LilIssueSubject.Entity(2)], issues.Select(issue => issue.Subjects[0]));
+    }
+
+    [Fact]
+    public void FindEntityConflicts_ReservationOverBody_IsRejected()
+    {
+      // Arrange: A room with the lamp in cell (1, 0, 0) (entity 1) and the reservation type.
+      var editor = NewRoom();
+      AddType(editor, "reserve.clearance", new Vector3(-0.35f, -0.35f, 0.15f), new Vector3(0.35f, 0.35f, 0.85f), EnOccupancy.Body);
+      editor.AddEntity(LampInReservedCell);
+
+      // Act/Assert: A reservation cannot keep clear what is already taken.
+      AssertSingle(editor.FindEntityConflicts(SecondReservation), EnIssueCode.MapEntityOverlap,
+        LilIssueSubject.Entity(1), LilIssueSubject.Cell(Space, new LilPoint(1, 0, 0)));
+    }
+
+    [Fact]
+    public void RemoveEntity_OneOfTwoReservations_KeepsTheOtherClaim()
+    {
+      // Arrange: Two reservations of cell (1, 0, 0).
+      var editor = RoomWithReservation();
+      editor.AddEntity(SecondReservation);
+
+      // Act: Remove the first one.
+      editor.RemoveEntity(1);
+
+      // Assert: The second still keeps the lamp out; once it is removed too, the lamp fits.
+      AssertSingle(editor.FindEntityConflicts(LampInReservedCell), EnIssueCode.MapEntityOverlap,
+        LilIssueSubject.Entity(2), LilIssueSubject.Cell(Space, new LilPoint(1, 0, 0)));
+      editor.RemoveEntity(2);
+      Assert.Empty(editor.FindEntityConflicts(LampInReservedCell));
+    }
+
+    [Fact]
+    public void NewEditor_OnMapWithSharedReservations_KeepsBothClaims()
+    {
+      // Arrange: Two reservations of cell (1, 0, 0), added through a first editor.
+      var editor = RoomWithReservation();
+      editor.AddEntity(SecondReservation);
+
+      // Act: Build a second editor on the map.
+      var fresh = new LevelMapEditor(editor.Map, TestMaps.HallGarden.WorldSeed);
+
+      // Assert: Both reservations hold the cell; another reservation still fits.
+      Assert.Equal([LilIssueSubject.Entity(1), LilIssueSubject.Entity(2)], fresh.FindEntityConflicts(LampInReservedCell).Select(issue => issue.Subjects[0]));
+      Assert.Empty(fresh.FindEntityConflicts(SecondReservation));
+    }
   }
 }

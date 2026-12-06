@@ -52,7 +52,7 @@ Phases, stop after each:
   - validator: the usual table checks (`MapEntryNull`, `MapIdNotDense`, `MapTableTooLarge`, `MapTableKeyInvalid`, `MapTableKeyDuplicate`, `MapStringIdOutOfRange`; `MapTableIndexOutOfRange` for an entity type past the table), plus `MapEntityTypeBoxInvalid` and `MapEntityTypeOccupancyInvalid`; `MapEntityKeyMissing` renamed `MapEntityTypeMissing` (type 0).
 - **C2. Footprint (done 2026-12-03):** `EntityFootprint.WorldBox`, `Cells` (a `LilBox`) and `Slots` (the claimed slot set as `LilSlotRef`), `MapTolerances.WallContactDistance`.
 - **C3. Editor (done 2026-12-03):**
-  - occupancy index (slot → entity id), conflict checks in `AddEntity`;
+  - occupancy index (slot → entity id; since 2026-12-06 any number of reservations per slot), conflict checks in `AddEntity`;
   - `FindEntityConflicts`;
   - `RemoveEntity` frees slots;
   - the index is rebuilt when an editor is built on a loaded map.
@@ -171,6 +171,7 @@ Namespace `LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder`. It
      | `chair` | Prop | Floor | 0.5×0.5×0.9 | Body | – |
      | `table` | Prop | Floor | 1.6×0.8×0.75 | Body | – |
      | `wardrobe` | Prop | Floor, back to a wall | 1.0×0.6×2.0 | Body | – |
+     | `reserve.clearance.wardrobe` | Reserve | none | the column in front of a wardrobe, rows 0–1, inset 0.15 | Body | – |
      | `carpet` | Prop | Floor | 2.0×2.0×0.01 | Surface | – |
      | `wallclock` | Prop | wall, row 1 | 0.3×0.05×0.3 | Surface | – |
      | `painting` | Prop | wall, row 1 | 0.8×0.05×0.6 | Surface | – |
@@ -179,7 +180,8 @@ Namespace `LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder`. It
      Placement order:
      1. **Door clearance** (step A): a `Reserve` entity (MAP-NOTES D11) of type `debug.ent.reserve.clearance.door` keeps the two room cells in front of the door (rows 0 and 1) clear; collision then keeps every `Body` out.
      2. **Spawn** (step B, first) at the room's centre cell (ties: lower X, then lower Y), so it sits exactly in the middle in free space and props avoid it. It faces one of 8 compass directions (45° steps about Z) at random; its 0.6 m box turned 45° still fits its cell. A room is at least 4 cells wide, so the centre cell never touches a wall and never meets the clearance.
-     3. **Guaranteed floor furniture,** placed before anything else crowds the floor: a key picked from the floor furniture of `PropWeights` (chair 3, table 2, wardrobe 1; `FloorFurnitureWeights`), then the other two keys in that order, each with `PlacementTries` tries; if all fail, a chair at rotation 0 on the first free floor cell in (Y, X) order. Its floor area counts towards the prop budget.
+     3. **Guaranteed floor furniture,** placed before anything else crowds the floor: a key picked from the floor furniture of `PropWeights` (chair 3, table 2, wardrobe 1; `FloorFurnitureWeights`), then the other two keys in that order, each with `PlacementTries` tries (a wardrobe only with its front clearance, see below); if all fail, a chair at rotation 0 on the first free floor cell in (Y, X) order. Its floor area counts towards the prop budget.
+     - **Wardrobe clearance** (with every wardrobe, guaranteed or prop): a `Reserve` entity of type `debug.ent.reserve.clearance.wardrobe` keeps the cell column in front of the wardrobe (rows 0 and 1) clear, so it can be opened. Per try the clearance is checked first, then the wardrobe; both are added only when both fit. Reservations never conflict with each other (MAP-NOTES D10), so it may overlap the door clearance or another wardrobe's clearance. It counts no floor area and uses no random draws.
      4. **Light:** one from the three lamp keys. With probability `SecondLightChance` = 0.15, a second light with a different key. The lamp keys are equally likely.
      5. **Props, budgeted by floor area** (cells a footprint covers: chair 1, wardrobe 1, table 2, carpet 4), so bigger props use more of the budget and the minimum grows with the room too. Target area random in [floor cells / `FloorCellsPerMinPropArea` (at least 1), floor cells / `FloorCellsPerMaxPropArea`]: 4×4 → 2–4, 8×8 → 8–16. Keys are picked by `PropWeights`; a floor prop that would exceed the maximum is skipped. Wall items (painting, wall clock) take no floor and are capped at wall columns / `WallColumnsPerWallItem`. The loop stops at the target or after `PicksPerAreaCell` × maximum area picks; each prop gets at most `PlacementTries` tries.
 
@@ -363,3 +365,4 @@ Tests check hand-verified properties, not full-pipeline snapshots (AGENTS.md).
 - 2026-12-04: the room always gets one piece of floor furniture (chair, table or wardrobe), placed right after the spawn, counting towards the prop budget. Random draws now start with its key and tries. Prompted by the seed sweep's walkable-surface stat: 561 of 10 000 rooms had no furniture on the floor.
 - 2026-12-04: the editor app (Part D) moved to its own undertaking, `UNDERTAKING_03.md`; the later undertakings were renumbered (+1). With it gone, 02 is done.
 - 2026-12-06: the spawn faces a random compass direction (one of 8) instead of always +Y. Random draws now start with its facing.
+- 2026-12-06: wardrobes keep the cell column in front of them clear with a `reserve.clearance.wardrobe` reservation, placed together with the wardrobe or not at all. Reservations may now overlap each other (MAP-NOTES D10, D11), so the clearances of a wardrobe and the door can share a cell.

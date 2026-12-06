@@ -357,7 +357,8 @@ public sealed class MapBuilderPlaceholderTests
         var inside = map.Areas[1];
         Assert.True(inside.State == EnAreaState.Finalized && inside.Stage == 0, $"Seed {seed}: inside {inside.State} at stage {inside.Stage}.");
         Assert.True(map.Entities.Count(entity => entity.Kind == EnEntityKind.Spawn) == 1, $"Seed {seed}: spawn count.");
-        Assert.True(map.Entities.Count(entity => entity.Kind == EnEntityKind.Reserve) == 1, $"Seed {seed}: reservation count.");
+        Assert.True(map.Entities.Count(entity => entity.Kind == EnEntityKind.Reserve
+          && map.Strings[map.EntityTypes[entity.Type].Key] == PlaceholderFurnishing.DoorClearance.FullKey) == 1, $"Seed {seed}: door clearance count.");
         Assert.True(map.Pieces.Count == 0, $"Seed {seed}: a step made pieces.");
       }
     }

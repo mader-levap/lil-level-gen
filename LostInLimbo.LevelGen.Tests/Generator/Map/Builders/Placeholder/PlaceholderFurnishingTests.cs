@@ -76,9 +76,9 @@ public sealed class PlaceholderFurnishingTests
     return Items.Single(item => item.FullKey == key);
   }
 
-  /// <summary>Live entities of an item.</summary>
+  /// <summary>Live entities of an item (by type key, so entities of other types are fine).</summary>
   private static List<LilEntity> EntitiesOf(LilMap map, params ItemDef[] items) =>
-    Entities(map).Where(entity => items.Contains(ItemOf(map, entity))).ToList();
+    Entities(map).Where(entity => items.Any(item => item.FullKey == map.Strings[map.EntityTypes[entity.Type].Key])).ToList();
 
   /// <summary>Footprint of an entity.</summary>
   private static LilBox Footprint(LilMap map, LilEntity entity) => EntityFootprint.Cells(entity, map.EntityTypes[entity.Type]);
@@ -111,7 +111,7 @@ public sealed class PlaceholderFurnishingTests
   public sealed class TypeTests
   {
     [Fact]
-    public void Types_AreTheElevenDebugEntries()
+    public void Types_AreTheTwelveDebugEntries()
     {
       // Arrange: A completed map.
       var map = CompletedWorld(0).Map;
@@ -119,8 +119,8 @@ public sealed class PlaceholderFurnishingTests
       // Act: The debug entity types by key.
       var types = map.EntityTypes.Skip(1).ToDictionary(type => map.Strings[type.Key]);
 
-      // Assert: Exactly the eleven items, with their boxes and occupancy.
-      Assert.True(types.Count == 11, $"Types: {string.Join(", ", types.Keys)}.");
+      // Assert: Exactly the twelve items, with their boxes and occupancy.
+      Assert.True(types.Count == 12, $"Types: {string.Join(", ", types.Keys)}.");
       foreach (var item in Items)
       {
         Assert.True(types.TryGetValue(item.FullKey, out var type), $"Missing type {item.FullKey}.");
@@ -237,17 +237,56 @@ public sealed class PlaceholderFurnishingTests
         var floorCell = door.Axis == EnDimension.X ? new LilPoint(inner, door.MinU, room.Min.Z) : new LilPoint(door.MinU, inner, room.Min.Z);
         var expected = new LilBox(floorCell, new LilPoint(1, 1, 2));
 
-        // Act: The reservations.
-        var reserves = Entities(map).Where(entity => entity.Kind == EnEntityKind.Reserve).ToList();
+        // Act: The door clearances.
+        var reserves = EntitiesOf(map, DoorClearance);
 
-        // Assert: One door clearance covering exactly those cells; no other body's footprint reaches them.
+        // Assert: One door clearance covering exactly those cells; no non-reservation body's footprint reaches them.
         var reserve = Assert.Single(reserves);
-        Assert.True(ItemOf(map, reserve) == DoorClearance, $"Seed {seed}: reserve type {ItemOf(map, reserve).Key}.");
+        Assert.True(reserve.Kind == EnEntityKind.Reserve, $"Seed {seed}: door clearance kind {reserve.Kind}.");
         Assert.True(Footprint(map, reserve) == expected, $"Seed {seed}: footprint {Footprint(map, reserve)}, expected {expected}.");
-        foreach (var entity in Entities(map).Where(entity => entity != reserve && (map.EntityTypes[entity.Type].Occupancy & EnOccupancy.Body) != 0))
-          Assert.False(Footprint(map, entity).Cells().Any(expected.Contains),
-            $"Seed {seed}: {ItemOf(map, entity).Key} (footprint {Footprint(map, entity)}) reaches the clearance {expected}.");
+        AssertNoBodyIn(map, expected, $"Seed {seed}: the door clearance");
       }
+    }
+
+    [Fact]
+    public void Wardrobe_HasFrontClearance()
+    {
+      var wardrobes = 0;
+      foreach (var seed in Enumerable.Range(0, 100))
+      {
+        // Arrange: A completed map.
+        var map = CompletedWorld(seed).Map;
+
+        // Act: Its wardrobes and wardrobe clearances.
+        var placed = EntitiesOf(map, Wardrobe);
+        var clearances = EntitiesOf(map, WardrobeClearance);
+        wardrobes += placed.Count;
+
+        // Assert: One clearance per wardrobe, covering the two cells in front of it (rows 0–1), free of bodies. Two
+        // wardrobes in an L may share their front cell; each then has its own clearance there.
+        Assert.True(clearances.Count == placed.Count, $"Seed {seed}: {placed.Count} wardrobes, {clearances.Count} clearances.");
+        Assert.True(clearances.All(entity => entity is { Kind: EnEntityKind.Reserve, Mount: EnMount.None }), $"Seed {seed}: a clearance is no unmounted reservation.");
+        var fronts = placed.Select(wardrobe =>
+        {
+          var forward = Vector3.Transform(Vector3.UnitY, wardrobe.Rotation);
+          var front = new LilPoint(wardrobe.Anchor.X + (int)MathF.Round(forward.X), wardrobe.Anchor.Y + (int)MathF.Round(forward.Y), wardrobe.Anchor.Z);
+          return new LilBox(front, new LilPoint(1, 1, ClearanceRows));
+        }).OrderBy(box => box.ToString(), StringComparer.Ordinal).ToList();
+        var footprints = clearances.Select(entity => Footprint(map, entity)).OrderBy(box => box.ToString(), StringComparer.Ordinal).ToList();
+        Assert.True(fronts.SequenceEqual(footprints), $"Seed {seed}: fronts {string.Join(", ", fronts)}, clearances {string.Join(", ", footprints)}.");
+        foreach (var front in fronts) AssertNoBodyIn(map, front, $"Seed {seed}: the wardrobe clearance");
+      }
+
+      // Assert: The seeds placed wardrobes at all.
+      Assert.True(wardrobes > 0, "No seed placed a wardrobe.");
+    }
+
+    /// <summary>Asserts no live non-reservation entity claiming <see cref="EnOccupancy.Body"/> reaches the cells.</summary>
+    private static void AssertNoBodyIn(LilMap map, LilBox cells, string what)
+    {
+      foreach (var entity in Entities(map).Where(entity => entity.Kind != EnEntityKind.Reserve && (map.EntityTypes[entity.Type].Occupancy & EnOccupancy.Body) != 0))
+        Assert.False(Footprint(map, entity).Cells().Any(cells.Contains),
+          $"{what} {cells} is reached by {ItemOf(map, entity).Key} (footprint {Footprint(map, entity)}).");
     }
   }
 
@@ -377,6 +416,11 @@ public sealed class PlaceholderFurnishingTests
         // Assert: Exactly one piece, covering the free corner.
         Assert.True(furniture.Count == 1 && Footprint(map, furniture[0]).Contains(corner!.Value),
           $"Seed {seed}: {furniture.Count} pieces, first at {(furniture.Count > 0 ? Footprint(map, furniture[0]).ToString() : "-")}, corner {corner}.");
+
+        // Assert: Never a wardrobe (the blocks fill the cells in front of the corner), and its clearance is not left
+        // behind either: the item and its reservation are placed together or not at all.
+        Assert.True(EntitiesOf(map, Wardrobe).Count == 0, $"Seed {seed}: a wardrobe stands in the corner with its front blocked.");
+        Assert.True(EntitiesOf(map, WardrobeClearance).Count == 0, $"Seed {seed}: a wardrobe clearance was left without its wardrobe.");
       }
     }
   }

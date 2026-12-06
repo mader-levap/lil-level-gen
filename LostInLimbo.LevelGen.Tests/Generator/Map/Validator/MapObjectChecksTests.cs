@@ -1523,6 +1523,51 @@ public sealed class MapObjectChecksTests
         LilIssueSubject.Entity(3), LilIssueSubject.Entity(1), LilIssueSubject.Cell(1, new LilPoint(0, 0, 0)));
     }
 
+    /// <summary>
+    /// The Storey map with two reservations of the chest's type (ids 3, 4) in free hall cell (1, 0, 0), then
+    /// optionally a prop of the same type there (id 5).
+    /// </summary>
+    private static LilMap StoreyWithTwoReserves(bool addProp)
+    {
+      var map = Storey.Create();
+      var reserve = map.Entities[0] with
+      {
+        Id = 3, Kind = EnEntityKind.Reserve, PoiId = null, Anchor = new LilPoint(1, 0, 0), Position = map.Entities[0].Position + Vector3.UnitX,
+      };
+      map.Entities.Add(reserve);
+      map.Entities.Add(reserve with { Id = 4 });
+      if (addProp) map.Entities.Add(reserve with { Id = 5, Kind = EnEntityKind.Prop });
+      return map;
+    }
+
+    [Fact]
+    public void Reserve_OverlappingReserve_IsNotReported()
+    {
+      // Arrange: Two reservations of the same cell.
+      var map = StoreyWithTwoReserves(addProp: false);
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: Reservations never conflict with each other.
+      Assert.True(result.Issues.Count == 0, $"Issues: {string.Join("; ", result.Issues.Select(issue => issue.Message))}");
+    }
+
+    [Fact]
+    public void Body_OverTwoReserves_ReportsEveryHolder()
+    {
+      // Arrange: Two reservations of the same cell, then a prop there (id 5).
+      var map = StoreyWithTwoReserves(addProp: true);
+
+      // Act: Validate.
+      var issues = Validate(map).Issues;
+
+      // Assert: The prop overlaps both reservations, ascending; nothing else.
+      Assert.True(issues.All(issue => issue.Code == EnIssueCode.MapEntityOverlap && issue.Subjects[0] == LilIssueSubject.Entity(5)),
+        $"Issues: {string.Join("; ", issues.Select(issue => issue.Message))}");
+      Assert.Equal([LilIssueSubject.Entity(3), LilIssueSubject.Entity(4)], issues.Select(issue => issue.Subjects[1]));
+    }
+
     [Fact]
     public void Reserve_WithTypeClaimingNothing_Warns()
     {

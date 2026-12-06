@@ -13,7 +13,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 
 /// <summary>
 /// Entities of the placeholder room: the debug entity types, the door clearance (a <see cref="EnEntityKind.Reserve"/>
-/// entity), the player spawn, one guaranteed piece of floor furniture, one or two lights and props.
+/// entity), the player spawn, one guaranteed piece of floor furniture, one or two lights and props, and the
+/// reservations some items need in front of them.
 /// Every placement goes through the editor's collision rules, so entities never overlap, cross walls or cover openings.
 /// </summary>
 /// <remarks>
@@ -31,6 +32,12 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// Props are budgeted by floor area (cells their footprint covers): a random target between
 /// <see cref="MinPropArea"/> and <see cref="MaxPropArea"/>; the guaranteed furniture counts towards it. Wall items take
 /// no floor and are capped separately by <see cref="WallItemCap"/>.
+/// </para>
+/// <para>
+/// An item with a <see cref="ItemDef.FrontClearance"/> (the wardrobe) comes with a reservation of the cells in front of
+/// it, so it can be opened. Per try the reservation is checked first, then the item; both are added only when both
+/// fit, so neither is ever left without the other. Reservations may overlap other reservations (the door clearance);
+/// they count no floor area and use no random draws.
 /// </para>
 /// <para>
 /// Random draws, in order: the spawn facing; the furniture key (<see cref="FloorFurnitureWeights"/>) and the tries of it and of its
@@ -107,6 +114,17 @@ internal static class PlaceholderFurnishing
     /// <summary>The full type key.</summary>
     public string FullKey => KeyPrefix + Key;
 
+    /// <summary>
+    /// Reservation of the cell column in front of the item (one cell away from its wall, <see cref="ClearanceRows"/>
+    /// high), placed together with it; none when <see langword="null"/>. Only for <see cref="EnItemPlacement.WallFloor"/> items.
+    /// </summary>
+    public ItemDef? FrontClearance { get; init; }
+
+    /// <summary>A clearance reservation: its cell column, <see cref="ClearanceRows"/> high, inset <see cref="ClearanceInset"/>; pivot at the bottom centre of its floor cell.</summary>
+    public static ItemDef Clearance(string key) => new(key, EnEntityKind.Reserve, EnItemPlacement.Reserve,
+      new Vector3(-HalfCell + ClearanceInset, -HalfCell + ClearanceInset, ClearanceInset),
+      new Vector3(HalfCell - ClearanceInset, HalfCell - ClearanceInset, ClearanceRows - ClearanceInset), EnOccupancy.Body);
+
     /// <summary>A floor item (or wardrobe) of width × depth × height, pivot at the bottom centre.</summary>
     public static ItemDef OnFloor(string key, EnEntityKind kind, EnItemPlacement placement, float width, float depth, float height, EnOccupancy occupancy) =>
       new(key, kind, placement, new Vector3(-width / 2, -depth / 2, 0), new Vector3(width / 2, depth / 2, height), occupancy);
@@ -138,8 +156,12 @@ internal static class PlaceholderFurnishing
   /// <summary>Table (two cells long).</summary>
   public static readonly ItemDef Table = ItemDef.OnFloor("table", EnEntityKind.Prop, EnItemPlacement.Floor, 1.6f, 0.8f, 0.75f, EnOccupancy.Body);
 
-  /// <summary>Wardrobe, against a wall.</summary>
-  public static readonly ItemDef Wardrobe = ItemDef.OnFloor("wardrobe", EnEntityKind.Prop, EnItemPlacement.WallFloor, 1.0f, 0.6f, 2.0f, EnOccupancy.Body);
+  /// <summary>Wardrobe clearance: the cell column in front of a wardrobe, kept clear so it can be opened.</summary>
+  public static readonly ItemDef WardrobeClearance = ItemDef.Clearance("reserve.clearance.wardrobe");
+
+  /// <summary>Wardrobe, against a wall, with <see cref="WardrobeClearance"/> in front. Declared after it (static fields initialize in declaration order).</summary>
+  public static readonly ItemDef Wardrobe = ItemDef.OnFloor("wardrobe", EnEntityKind.Prop, EnItemPlacement.WallFloor, 1.0f, 0.6f, 2.0f, EnOccupancy.Body)
+    with { FrontClearance = WardrobeClearance };
 
   /// <summary>Carpet (2 × 2 cells, flat enough to lie under bodies).</summary>
   public static readonly ItemDef Carpet = ItemDef.OnFloor("carpet", EnEntityKind.Prop, EnItemPlacement.Floor, 2.0f, 2.0f, 0.01f, EnOccupancy.Surface);
@@ -150,17 +172,12 @@ internal static class PlaceholderFurnishing
   /// <summary>Painting.</summary>
   public static readonly ItemDef Painting = ItemDef.OnWall("painting", 0.8f, 0.05f, 0.6f, EnOccupancy.Surface);
 
-  /// <summary>
-  /// Door clearance: the door's column of cells, <see cref="ClearanceRows"/> high, inset <see cref="ClearanceInset"/>;
-  /// pivot at the bottom centre of its floor cell.
-  /// </summary>
-  public static readonly ItemDef DoorClearance = new("reserve.clearance.door", EnEntityKind.Reserve, EnItemPlacement.Reserve,
-    new Vector3(-HalfCell + ClearanceInset, -HalfCell + ClearanceInset, ClearanceInset),
-    new Vector3(HalfCell - ClearanceInset, HalfCell - ClearanceInset, ClearanceRows - ClearanceInset), EnOccupancy.Body);
+  /// <summary>Door clearance: the room cell column in front of the door.</summary>
+  public static readonly ItemDef DoorClearance = ItemDef.Clearance("reserve.clearance.door");
 
   /// <summary>Every item, in the order their types are added.</summary>
   public static readonly IReadOnlyList<ItemDef> Items =
-    [Spawn, LampStanding, LampCeiling, LampWall, Chair, Table, Wardrobe, Carpet, WallClock, Painting, DoorClearance];
+    [Spawn, LampStanding, LampCeiling, LampWall, Chair, Table, Wardrobe, Carpet, WallClock, Painting, DoorClearance, WardrobeClearance];
 
   /// <summary>The lights, in fallback order.</summary>
   public static readonly IReadOnlyList<ItemDef> Lamps = [LampStanding, LampCeiling, LampWall];
@@ -285,6 +302,11 @@ internal static class PlaceholderFurnishing
   /// <summary>Add (or find) an item's entity type.</summary>
   private static ushort AddType(Api.Editor.LevelMapEditor editor, ItemDef item) =>
     editor.AddEntityType(new LilEntityTypeSpec { Key = item.FullKey, BoxMin = item.BoxMin, BoxMax = item.BoxMax, Occupancy = item.Occupancy });
+
+  /// <summary>One candidate placement: the item's spec and the reservation placed with it, if any.</summary>
+  /// <param name="Item">The item's entity.</param>
+  /// <param name="Reserve">Its reservation, or <see langword="null"/>.</param>
+  private sealed record Placement(LilEntitySpec Item, LilEntitySpec? Reserve);
 
   /// <summary>State of one furnishing run.</summary>
   private sealed class Furnisher
@@ -416,28 +438,33 @@ internal static class PlaceholderFurnishing
       }
     }
 
-    /// <summary>Try random spots for an item; add it at the first that fits.</summary>
+    /// <summary>
+    /// Try random spots for an item; add it at the first that fits, with its reservation if it has one. Per try the
+    /// reservation is checked first, then the item; both are added (reservation first) only when both fit.
+    /// </summary>
     /// <returns>Whether it was placed.</returns>
     private bool TryPlace(ItemDef item)
     {
       var editor = _context.Editor;
       for (var attempt = 0; attempt < PlacementTries; attempt++)
       {
-        var spec = Candidate(item);
+        var (spec, reserve) = Candidate(item);
+        if (reserve is not null && editor.FindEntityConflicts(reserve).Count > 0) continue;
         if (editor.FindEntityConflicts(spec).Count > 0) continue;
+        if (reserve is not null) editor.AddEntity(reserve);
         editor.AddEntity(spec);
         return true;
       }
       return false;
     }
 
-    /// <summary>A random spot for an item.</summary>
-    private LilEntitySpec Candidate(ItemDef item) => item.Placement switch
+    /// <summary>A random spot for an item, with the reservation that comes with it there (if any).</summary>
+    private Placement Candidate(ItemDef item) => item.Placement switch
     {
-      EnItemPlacement.Floor => FloorCandidate(item),
+      EnItemPlacement.Floor => new Placement(FloorCandidate(item), null),
       EnItemPlacement.WallFloor => WallFloorCandidate(item),
-      EnItemPlacement.Wall => WallCandidate(item),
-      EnItemPlacement.Ceiling => CeilingCandidate(item),
+      EnItemPlacement.Wall => new Placement(WallCandidate(item), null),
+      EnItemPlacement.Ceiling => new Placement(CeilingCandidate(item), null),
       _ => throw new InvalidOperationException($"Item {item.Key} is not placed by random tries."),
     };
 
@@ -458,14 +485,28 @@ internal static class PlaceholderFurnishing
       return Spec(item, position, cell, EnMount.Floor, rotation);
     }
 
-    /// <summary>Random wall column; the item stands on the floor beside it, back flush with the wall.</summary>
-    private LilEntitySpec WallFloorCandidate(ItemDef item)
+    /// <summary>
+    /// Random wall column; the item stands on the floor beside it, back flush with the wall. Its front clearance (if
+    /// any) stands on the floor of the next cell towards the room, unrotated and unmounted.
+    /// </summary>
+    private Placement WallFloorCandidate(ItemDef item)
     {
       var column = _columns[Random.NextInt(_columns.Count)];
       var cell = CellBeside(column, Room.Min.Z);
       var halfDepth = (item.BoxMax.Y - item.BoxMin.Y) / 2;
       var position = OnWall(column, cell.Z) + InwardNormal(column.Wall) * halfDepth;
-      return Spec(item, position, cell, EnMount.Floor, FacingRoom(column.Wall));
+      var spec = Spec(item, position, cell, EnMount.Floor, FacingRoom(column.Wall));
+      if (item.FrontClearance is not { } clearance) return new Placement(spec, null);
+      var front = CellInFront(column, cell.Z);
+      return new Placement(spec, Spec(clearance, CellCentre(front), front, EnMount.None, Quaternion.Identity));
+    }
+
+    /// <summary>The room cell one step further into the room than the cell beside a wall column, at a height.</summary>
+    private static LilPoint CellInFront(WallColumn column, int z)
+    {
+      var beside = CellBeside(column, z);
+      var step = column.Wall.IsPlus ? -1 : 1;
+      return column.Wall.Axis == EnDimension.X ? beside with { X = beside.X + step } : beside with { Y = beside.Y + step };
     }
 
     /// <summary>Random wall column; the item hangs on it in the middle of the window row.</summary>
