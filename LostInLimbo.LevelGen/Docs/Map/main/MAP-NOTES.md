@@ -173,7 +173,7 @@ Space that must stay empty (a door clearance, a path between doors, free space b
 - **Purpose** is the type key, by convention `reserve.<purpose>` (`reserve.clearance.door`, `reserve.clearance.wardrobe`, `reserve.path`, `reserve.wall.bare`). The key only labels; the kind decides the behaviour.
 - **Shapes:** a reservation is a box. A path is a chain of reservations, one per straight run of cells. How to route a path is the builder's rule; the reservation is only the mechanism.
 - **Overlap:** reservations never conflict with each other. Overlapping reservations add up: each keeps its own type and purpose, and every other entity must avoid all of them. A reservation still fails where a non-reservation entity already holds one of its slots (it could not keep that space clear).
-- **Reservations that belong to an item** (the space in front of a wardrobe) are placed with it: the builder checks the reservation first, then the item, and adds both only when both fit. Nothing links them in the data; removing one leaves the other.
+- **Reservations that belong to an item** (the space in front of a wardrobe) are placed with it: the builder checks the reservation first, then the item, and adds both only when both fit, then binds them with an entity link (D12), so removing either removes both.
 - **Check:** a `Reserve` entity whose type claims nothing gets the warning `MapEntityReserveClaimsNothing`.
 
 **Rejected:**
@@ -181,6 +181,19 @@ Space that must stay empty (a door clearance, a path between doors, free space b
 - a special key prefix (`_empty`): untyped (a typo makes a visible prop), it takes a character from the key namespace that themes and assets share, and every consumer would parse strings;
 - a `Reserved` area: areas own cells exclusively (the room would lose them), `Reserved` means never playable, and an area cannot reserve a single face;
 - a flag on `LilEntityType`: works, but adds a field; the kind already exists per entity and is what consumers switch on.
+
+### D12. Entity links
+
+Some entities belong together. `LilMap.EntityLinks` is an object list like the others (id = index + 1, tombstones): each `LilEntityLink` joins two different live entities and has a kind (`EnEntityLinkKind`, one byte). The link is universal: any two entities, any purpose a kind names.
+
+- **Ends in order:** `EntityA` and `EntityB` are stored in order (by convention the owner first), so a later directed kind (a switch controlling a lamp) needs no format change. A symmetric kind ignores the order.
+- **`Bound`** (the first kind): the entities exist only together. `RemoveEntity` removes the entity and everything connected to it through `Bound` links, following chains, then every link touching a removed entity; it returns the removed ids, ascending, so the editor app can update its view. The wardrobe and its clearance (D11) are bound.
+- **Unlinking:** `RemoveEntityLink` removes the link only; both entities stay.
+- **Rules:** `AddEntityLink` refuses an undefined kind or `None`, a self link, a missing or removed end, and a second live link of the same kind joining the same entities (in either order for a symmetric kind). The validator reports the same: `MapEnumUndefined`, `MapReferenceMissing`/`MapReferenceRemoved`, `MapEntityLinkInvalid`. Removed links are not checked.
+
+**Rejected:**
+- a group id on the entity: smaller, but only one undirected kind of link per entity, so later purposes (a switch for three lamps, a key for a chest) would need another mechanism;
+- a one-level cascade: the result would depend on which member of a chain is removed.
 
 ## Practical constraints
 

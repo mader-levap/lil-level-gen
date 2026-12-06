@@ -21,7 +21,7 @@ namespace LostInLimbo.LevelGen.Internal.Serialization;
 /// <list type="number">
 /// <item>Strings; boundary types (kind, flags, thickness, key); finishes (key). Entry 0 is written like any other.</item>
 /// <item>Space headers (removed, bounds).</item>
-/// <item>Areas, openings, features, passages, portals, entities, pieces: fields in declaration order.</item>
+/// <item>Areas, openings, features, passages, portals, entities, entity links, pieces: fields in declaration order.</item>
 /// <item>Revision, then realized revision.</item>
 /// <item>Grids, one block per space in list order: geometry chunks (key, then cells and faces), then
 /// owner chunks (key, then owners), then chunk revisions (key, revision). Chunks go in (Z, Y, X) key order;
@@ -88,6 +88,7 @@ internal static class MapBinaryWriter
     WriteObjects(writer, Require(map.Passages, "Map.Passages"), "Map.Passages", WritePassage);
     WriteObjects(writer, Require(map.Portals, "Map.Portals"), "Map.Portals", WritePortal);
     WriteObjects(writer, Require(map.Entities, "Map.Entities"), "Map.Entities", WriteEntity);
+    WriteObjects(writer, Require(map.EntityLinks, "Map.EntityLinks"), "Map.EntityLinks", WriteEntityLink);
 
     var pieces = Require(map.Pieces, "Map.Pieces");
     WriteList(writer, pieces, (itemWriter, piece) => WritePiece(itemWriter, Require(piece, "Map.Pieces item")));
@@ -228,6 +229,14 @@ internal static class MapBinaryWriter
     WriteEnum(writer, entity.Mount, "LilEntity.Mount");
     WriteFlag(writer, entity.PoiId.HasValue);
     if (entity.PoiId is { } poiId) WriteGuid(writer, poiId);
+  }
+
+  /// <summary>Writes an entity link.</summary>
+  private static void WriteEntityLink(BinaryWriter writer, LilEntityLink link)
+  {
+    WriteEnum(writer, link.Kind, "LilEntityLink.Kind");
+    writer.Write(link.EntityA);
+    writer.Write(link.EntityB);
   }
 
   /// <summary>Writes a piece (pieces have no id and no tombstone).</summary>

@@ -83,6 +83,7 @@ internal static class MapBinaryReader
       Passages = ReadObjects(reader, "passage", MinPassageSize, ReadPassage),
       Portals = ReadObjects(reader, "portal", PortalSize, ReadPortal),
       Entities = ReadObjects(reader, "entity", MinEntitySize, ReadEntity),
+      EntityLinks = ReadObjects(reader, "entity link", EntityLinkSize, ReadEntityLink),
     };
 
     map.Pieces = ReadList(reader, "piece", MinPieceSize, ReadPiece);
@@ -246,6 +247,19 @@ internal static class MapBinaryReader
       Anchor = ReadPoint(reader),
       Mount = ReadEnum<EnMount>(reader, "entity mount"),
       PoiId = ReadFlag(reader, "entity POI presence") ? ReadGuid(reader) : null,
+    };
+  }
+
+  /// <summary>Reads an entity link.</summary>
+  private static LilEntityLink ReadEntityLink(BinaryReader reader, int id, bool removed)
+  {
+    return new LilEntityLink
+    {
+      Id = id,
+      Removed = removed,
+      Kind = ReadEnum<EnEntityLinkKind>(reader, "entity link kind"),
+      EntityA = reader.ReadInt32(),
+      EntityB = reader.ReadInt32(),
     };
   }
 

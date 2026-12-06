@@ -547,6 +547,147 @@ public sealed class MapValidatorTests
   }
 
   /// <summary>Stage gating, the cap and determinism.</summary>
+  /// <summary>
+  /// Entity links in every stage. The fixture holds live link 1 (chest 1 – bed 2) and removed link 2 (removed entity
+  /// 3 – bed 2), which is never checked.
+  /// </summary>
+  public sealed class EntityLinkTests
+  {
+    [Fact]
+    public void Validate_NullLinkList_ReportsMapListNull()
+    {
+      // Arrange: A map without a link list.
+      var map = ValidMap();
+      map.EntityLinks = null!;
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: The list is named.
+      Assert.Contains("EntityLinks", IssueAssert.SingleIssue(result, EnIssueCode.MapListNull).Message);
+    }
+
+    [Fact]
+    public void Validate_NullLink_ReportsMapEntryNull()
+    {
+      // Arrange: A null first link.
+      var map = ValidMap();
+      map.EntityLinks[0] = null!;
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: The position is the subject.
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntryNull, LilIssueSubject.EntityLink(1));
+    }
+
+    [Fact]
+    public void Validate_LinkIdNotIndexPlusOne_ReportsMapIdNotDense()
+    {
+      // Arrange: The first link claims id 4.
+      var map = ValidMap();
+      map.EntityLinks[0].Id = 4;
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: The expected id is the subject.
+      IssueAssert.SingleIssue(result, EnIssueCode.MapIdNotDense, LilIssueSubject.EntityLink(1));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(9)]
+    public void Validate_LinkEndMissing_ReportsMapReferenceMissing(int entityId)
+    {
+      // Arrange: The live link's second end names no entity.
+      var map = ValidMap();
+      map.EntityLinks[0].EntityB = entityId;
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: The link is the subject; the field is named.
+      Assert.Contains("EntityB", IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceMissing, LilIssueSubject.EntityLink(1)).Message);
+    }
+
+    [Fact]
+    public void Validate_LinkEndRemoved_ReportsMapReferenceRemoved()
+    {
+      // Arrange: The live link's first end is the removed entity 3.
+      var map = ValidMap();
+      map.EntityLinks[0].EntityA = 3;
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: The link and the removed entity are the subjects.
+      Assert.Contains("EntityA", IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.EntityLink(1), LilIssueSubject.Entity(3)).Message);
+    }
+
+    [Theory]
+    [InlineData(EnEntityLinkKind.None)]
+    [InlineData((EnEntityLinkKind)77)]
+    public void Validate_LinkKindNoneOrUndefined_ReportsMapEnumUndefined(EnEntityLinkKind kind)
+    {
+      // Arrange: The live link gets a kind that means nothing.
+      var map = ValidMap();
+      map.EntityLinks[0].Kind = kind;
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: The link is the subject.
+      AssertNoIntegrityIssues(result);
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEnumUndefined, LilIssueSubject.EntityLink(1));
+    }
+
+    [Fact]
+    public void Validate_SelfLink_ReportsMapEntityLinkInvalid()
+    {
+      // Arrange: The live link joins the chest to itself.
+      var map = ValidMap();
+      map.EntityLinks[0].EntityB = map.EntityLinks[0].EntityA;
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: The link and the entity are the subjects.
+      AssertNoIntegrityIssues(result);
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityLinkInvalid, LilIssueSubject.EntityLink(1), LilIssueSubject.Entity(1));
+    }
+
+    [Fact]
+    public void Validate_DuplicateLinkInReverseOrder_ReportsMapEntityLinkInvalid()
+    {
+      // Arrange: Link 2 revived as bed 2 – chest 1, repeating link 1 reversed.
+      var map = ValidMap();
+      var second = map.EntityLinks[1];
+      (second.Removed, second.EntityA, second.EntityB) = (false, 2, 1);
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: The later link is reported against the earlier one.
+      AssertNoIntegrityIssues(result);
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityLinkInvalid, LilIssueSubject.EntityLink(2), LilIssueSubject.EntityLink(1));
+    }
+
+    [Fact]
+    public void Validate_RemovedLinkToRemovedEntity_IsClean()
+    {
+      // Arrange: The fixture as built: removed link 2 names removed entity 3.
+      var map = ValidMap();
+      Assert.True(map.EntityLinks[1] is { Removed: true, EntityA: 3 } && map.Entities[2].Removed, "Fixture changed: link 2 no longer names removed entity 3.");
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: Tombstone links are not checked.
+      IssueAssert.Clean(result);
+    }
+  }
+
   public sealed class GatingTests
   {
     [Fact]

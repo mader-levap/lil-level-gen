@@ -294,6 +294,8 @@ public enum EnIssueCode : ushort
   MapPieceValueInvalid,
   /// <summary>An id list inside an object (area tags or children, passage elements) is not strictly ascending.</summary>
   MapIdListNotAscending,
+  /// <summary>A live entity link joins an entity to itself, or repeats another live link of the same kind and ends (unordered for a symmetric kind).</summary>
+  MapEntityLinkInvalid,
 
   #endregion
 }

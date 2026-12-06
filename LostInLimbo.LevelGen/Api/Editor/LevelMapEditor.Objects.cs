@@ -287,19 +287,130 @@ public sealed partial class LevelMapEditor
   #region Del entities
 
   /// <summary>
-  /// Remove an entity: deletes the pieces sourced from it and frees its POI for another entity. Nothing
-  /// else refers to entities.
+  /// Remove an entity together with every entity connected to it through <see cref="EnEntityLinkKind.Bound"/> links
+  /// (following chains). For each removed entity: deletes the pieces sourced from it, frees its POI for another
+  /// entity and its collision slots; then removes every live link touching a removed entity. Deterministic.
   /// </summary>
   /// <param name="id">Id of a live entity.</param>
+  /// <returns>Ids of the removed entities, ascending; always contains <paramref name="id"/>.</returns>
   /// <exception cref="ArgumentException">No such entity, or it is removed.</exception>
-  public void RemoveEntity(int id)
+  public IReadOnlyList<int> RemoveEntity(int id)
   {
-    var entity = GetLive(Map.Entities, id, "Entity", nameof(id));
-    if (entity.PoiId is { } poiId && _poiIds.TryGetValue(poiId, out var holder) && holder == id) _poiIds.Remove(poiId);
+    GetLive(Map.Entities, id, "Entity", nameof(id));
+    var group = BoundGroup(id);
+    foreach (var memberId in group) RemoveSingleEntity(Map.Entities[memberId - 1]);
+    foreach (var memberId in group)
+    {
+      if (!_linksByEntity.TryGetValue(memberId, out var links)) continue;
+      foreach (var linkId in links.ToArray()) RemoveLink(Map.EntityLinks[linkId - 1]);
+    }
+    return group;
+  }
+
+  /// <summary>Remove one live entity: its POI, slots, pieces and chunk stamp; links are left to the caller.</summary>
+  private void RemoveSingleEntity(LilEntity entity)
+  {
+    if (entity.PoiId is { } poiId && _poiIds.TryGetValue(poiId, out var holder) && holder == entity.Id) _poiIds.Remove(poiId);
     ReleaseSlots(entity);
-    DeletePieces(EnPieceSource.Entity, id);
+    DeletePieces(EnPieceSource.Entity, entity.Id);
     TouchEntity(entity);
     entity.Removed = true;
+  }
+
+  /// <summary>
+  /// The live entity and every live entity reachable from it over live <see cref="EnEntityLinkKind.Bound"/> links,
+  /// ascending. Breadth-first over the sorted link index, so the result never depends on hash order.
+  /// </summary>
+  private List<int> BoundGroup(int id)
+  {
+    var group = new SortedSet<int> { id };
+    var queue = new Queue<int>();
+    queue.Enqueue(id);
+    while (queue.Count > 0)
+    {
+      var current = queue.Dequeue();
+      if (!_linksByEntity.TryGetValue(current, out var links)) continue;
+      foreach (var linkId in links)
+      {
+        var link = Map.EntityLinks[linkId - 1];
+        if (link.Kind != EnEntityLinkKind.Bound) continue;
+        var other = link.EntityA == current ? link.EntityB : link.EntityA;
+        if (group.Add(other)) queue.Enqueue(other);
+      }
+    }
+    return group.ToList();
+  }
+
+  #endregion
+
+  #region Entity links
+
+  /// <summary>
+  /// Link two different live entities. The link's kind says what it means; <see cref="EnEntityLinkKind.Bound"/>
+  /// makes <see cref="RemoveEntity"/> remove both. The ends keep their order (by convention the owner first).
+  /// </summary>
+  /// <param name="spec">The link's caller-set fields.</param>
+  /// <returns>The new link's id.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="spec"/> is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">
+  /// The kind is undefined or <see cref="EnEntityLinkKind.None"/>; both ends are the same entity; an end is unknown
+  /// or removed.
+  /// </exception>
+  /// <exception cref="InvalidOperationException">
+  /// A live link of the same kind already joins the same entities (in either order for a symmetric kind).
+  /// </exception>
+  public int AddEntityLink(LilEntityLinkSpec spec)
+  {
+    if (spec is null) throw new ArgumentNullException(nameof(spec));
+    CheckDefined(spec.Kind, "Entity link kind", nameof(spec));
+    if (spec.Kind == EnEntityLinkKind.None) throw new ArgumentException("Entity link kind must not be None.", nameof(spec));
+    if (spec.EntityA == spec.EntityB) throw new ArgumentException($"An entity link needs two different entities; both are {spec.EntityA}.", nameof(spec));
+    GetLive(Map.Entities, spec.EntityA, "Entity", nameof(spec));
+    GetLive(Map.Entities, spec.EntityB, "Entity", nameof(spec));
+    if (FindLink(spec.Kind, spec.EntityA, spec.EntityB) is { } existing)
+      throw new InvalidOperationException($"Entity link {existing} ({spec.Kind}) already joins entities {spec.EntityA} and {spec.EntityB}.");
+
+    var link = new LilEntityLink { Id = Map.EntityLinks.Count + 1, Kind = spec.Kind, EntityA = spec.EntityA, EntityB = spec.EntityB };
+    Map.EntityLinks.Add(link);
+    IndexLink(link);
+    return link.Id;
+  }
+
+  /// <summary>Remove a link only; both entities stay.</summary>
+  /// <param name="id">Id of a live entity link.</param>
+  /// <exception cref="ArgumentException">No such link, or it is removed.</exception>
+  public void RemoveEntityLink(int id) => RemoveLink(GetLive(Map.EntityLinks, id, "Entity link", nameof(id)));
+
+  /// <summary>The id of a live link of a kind joining two entities (any order: every kind so far is symmetric), or null.</summary>
+  private int? FindLink(EnEntityLinkKind kind, int entityA, int entityB)
+  {
+    if (!_linksByEntity.TryGetValue(entityA, out var links)) return null;
+    foreach (var linkId in links)
+    {
+      var link = Map.EntityLinks[linkId - 1];
+      if (link.Kind == kind && (link.EntityA == entityB || link.EntityB == entityB)) return link.Id;
+    }
+    return null;
+  }
+
+  /// <summary>Add a live link to the index under both ends.</summary>
+  private void IndexLink(LilEntityLink link)
+  {
+    foreach (var end in new[] { link.EntityA, link.EntityB })
+    {
+      if (!_linksByEntity.TryGetValue(end, out var links)) _linksByEntity.Add(end, links = []);
+      links.Add(link.Id);
+    }
+  }
+
+  /// <summary>Tombstone a live link and drop it from the index.</summary>
+  private void RemoveLink(LilEntityLink link)
+  {
+    foreach (var end in new[] { link.EntityA, link.EntityB })
+    {
+      if (_linksByEntity.TryGetValue(end, out var links) && links.Remove(link.Id) && links.Count == 0) _linksByEntity.Remove(end);
+    }
+    link.Removed = true;
   }
 
   #endregion

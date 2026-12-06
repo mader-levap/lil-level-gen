@@ -32,9 +32,9 @@ internal static partial class TestMaps
   /// realizing Door passage 1 (Kitchen → Hall); the kitchen's south wall (plane Y = −2) with an inset window
   /// and its north wall (plane Y = 2) holding a ladder (mount YPlus); stairs in the hall linked to the planned
   /// Stairs passage 2; a one-face portal from the hall's east edge to the annex (quarter turn) realizing Portal
-  /// passage 3. Entities: a floor-mounted, rotated POI chest in the kitchen and a prop. Revisions: areas at 0,
-  /// geometry at 1, objects and tombstones at 2, pieces at 3, so chunk stamps differ. Pieces from cells,
-  /// faces and an opening.
+  /// passage 3. Entities: a floor-mounted, rotated POI chest in the kitchen and a prop, bound (link 1).
+  /// Revisions: areas at 0, geometry at 1, objects and tombstones at 2, pieces at 3, so chunk stamps differ.
+  /// Pieces from cells, faces and an opening.
   /// </para>
   /// <para>
   /// Tombstones come from the editor's removal helpers. Space 2 is removed. The removed portal is given a
@@ -158,7 +158,8 @@ internal static partial class TestMaps
         Kind = EnEntityKind.Poi, Type = EntityType(editor, "poi.chest"), SpaceId = MainSpace, Anchor = new LilPoint(-5, -1, 0), Mount = EnMount.Floor,
         Position = new Vector3(-4.5f, -0.5f, 0f), Rotation = new Quaternion(0f, 0f, 0.70710677f, 0.70710677f), PoiId = PoiId,
       });
-      editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = EntityType(editor, "prop.bed"), SpaceId = MainSpace, Anchor = new LilPoint(-3, 0, 0), Position = new Vector3(-2.5f, 0.5f, 0.5f) });
+      var bed = editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = EntityType(editor, "prop.bed"), SpaceId = MainSpace, Anchor = new LilPoint(-3, 0, 0), Position = new Vector3(-2.5f, 0.5f, 0.5f) });
+      editor.AddEntityLink(new LilEntityLinkSpec { Kind = EnEntityLinkKind.Bound, EntityA = 1, EntityB = bed });
     }
 
     /// <summary>One removed object of every kind, made by the removal helpers.</summary>
@@ -177,7 +178,10 @@ internal static partial class TestMaps
       });
       editor.RemovePortal(portal);
       editor.Map.Portals[portal - 1].Direction = EnPassageDirection.OneWay;
-      editor.RemoveEntity(editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = EntityType(editor, "prop.bed"), SpaceId = MainSpace, Anchor = new LilPoint(-2, -1, 0), Position = new Vector3(-1.5f, -0.5f, 0.5f) }));
+      var removedEntity = editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = EntityType(editor, "prop.bed"), SpaceId = MainSpace, Anchor = new LilPoint(-2, -1, 0), Position = new Vector3(-1.5f, -0.5f, 0.5f) });
+      // Unlinked first, so removing the entity does not take the bound chest and bed with it.
+      editor.RemoveEntityLink(editor.AddEntityLink(new LilEntityLinkSpec { Kind = EnEntityLinkKind.Bound, EntityA = removedEntity, EntityB = 2 }));
+      editor.RemoveEntity(removedEntity);
     }
 
     /// <summary>Pieces from cells, faces and the doorway; one with every placement field set. The map is then marked realized.</summary>

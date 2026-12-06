@@ -118,7 +118,7 @@ public sealed class MapSerializationTests
     writer.Write(1);          // spaces
     writer.Write((byte)0);    // removed
     writer.Write((byte)0);    // no bounds
-    for (var list = 0; list < 7; list++) writer.Write(0); // areas ... entities, pieces
+    for (var list = 0; list < 8; list++) writer.Write(0); // areas ... entities, entity links, pieces
     writer.Write(revision);   // map revision
     writer.Write(realizedRevision);
     WriteChunks(writer, geometry);
@@ -323,6 +323,9 @@ public sealed class MapSerializationTests
       var undefinedKind = new LilMap();
       undefinedKind.Openings.Add(new LilOpening { Id = 1, Kind = (EnOpeningKind)99 });
       Assert.Throws<ArgumentException>(() => Save(undefinedKind));
+      var undefinedLinkKind = new LilMap();
+      undefinedLinkKind.EntityLinks.Add(new LilEntityLink { Id = 1, Kind = (EnEntityLinkKind)99, EntityA = 1, EntityB = 2 });
+      Assert.Throws<ArgumentException>(() => Save(undefinedLinkKind));
       var undefinedCell = new LilMap();
       var space = new LilSpace { Id = 1 };
       space.WriteCell(default, new LilCell((EnCellFill)9, EnCellShape.Full, 0, 0));
@@ -460,6 +463,40 @@ public sealed class MapSerializationTests
       // Act/Assert: A table count over the maximum, and an undefined flag bit.
       Assert.Contains("at most", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], boundaryCount: LilMap.MaxTableCount + 1)))).Message);
       Assert.Contains("boundary flags", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], boundaryCount: 1, boundaryFlags: 0x80)))).Message);
+    }
+
+    [Fact]
+    public void Read_UndefinedEntityLinkKind_IsRejected()
+    {
+      // Arrange: A saved map with one link whose first end is a recognizable id; its kind byte comes right before it.
+      const int marker = 0x5A6B7C0D;
+      var map = new LilMap();
+      map.EntityLinks.Add(new LilEntityLink { Id = 1, Kind = EnEntityLinkKind.Bound, EntityA = marker, EntityB = 2 });
+      var data = Save(map);
+      var markerBytes = BitConverter.GetBytes(marker);
+      var markerAt = Enumerable.Range(0, data.Length - 3).Single(index => data.AsSpan(index, 4).SequenceEqual(markerBytes));
+
+      // Act: Corrupt the kind byte.
+      data[markerAt - 1] = 99;
+      var exception = Assert.Throws<InvalidDataException>(() => Load(data));
+
+      // Assert: The field is named.
+      Assert.Contains("entity link kind", exception.Message);
+    }
+
+    [Fact]
+    public void EntityLinks_RoundTrip()
+    {
+      // Arrange: A live and a removed link.
+      var map = new LilMap();
+      map.EntityLinks.Add(new LilEntityLink { Id = 1, Kind = EnEntityLinkKind.Bound, EntityA = 4, EntityB = 7 });
+      map.EntityLinks.Add(new LilEntityLink { Id = 2, Removed = true, Kind = EnEntityLinkKind.Bound, EntityA = 7, EntityB = 1 });
+
+      // Act: Save and load.
+      var loaded = Load(Save(map)).Map;
+
+      // Assert: Identical.
+      DeepAssert.Equal(map.EntityLinks, loaded.EntityLinks);
     }
 
     [Fact]

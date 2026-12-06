@@ -122,6 +122,7 @@ public static class WorldCopy
       }),
       Portals = source.Portals.ConvertAll(portal => portal with { }),
       Entities = source.Entities.ConvertAll(entity => entity with { }),
+      EntityLinks = source.EntityLinks.ConvertAll(link => link with { }),
       Pieces = source.Pieces.ConvertAll(piece => piece with { }),
       RealizedRevision = source.RealizedRevision,
       Revision = source.Revision,

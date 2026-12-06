@@ -304,6 +304,41 @@ internal static partial class MapObjectChecks
   }
 
   /// <summary>
+  /// Live entity links: a defined kind other than <see cref="EnEntityLinkKind.None"/> (<see cref="EnIssueCode.MapEnumUndefined"/>),
+  /// two different ends, and no earlier live link of the same kind joining the same ends in either order
+  /// (<see cref="EnIssueCode.MapEntityLinkInvalid"/>; subjects: the link, the earlier link). Ends are known to be
+  /// live entities (stage 2). In id order.
+  /// </summary>
+  private static void CheckEntityLinks(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    var seen = new Dictionary<(EnEntityLinkKind Kind, int Low, int High), int>();
+    foreach (var link in MapObjects.Live(map.EntityLinks))
+    {
+      cancellationToken.ThrowIfCancellationRequested();
+      var subject = LilIssueSubject.EntityLink(link.Id);
+      var name = $"Entity link {link.Id}";
+      if (!CheckEnum(link.Kind, $"{name} Kind", subject, issues)) continue;
+      if (link.Kind == EnEntityLinkKind.None)
+      {
+        issues.Error(EnIssueCode.MapEnumUndefined, $"{name} Kind is None.", subject);
+        continue;
+      }
+
+      if (link.EntityA == link.EntityB)
+      {
+        issues.Error(EnIssueCode.MapEntityLinkInvalid, $"{name} joins entity {link.EntityA} to itself.", subject, LilIssueSubject.Entity(link.EntityA));
+        continue;
+      }
+
+      var key = (link.Kind, Math.Min(link.EntityA, link.EntityB), Math.Max(link.EntityA, link.EntityB));
+      if (seen.TryGetValue(key, out var earlier))
+        issues.Error(EnIssueCode.MapEntityLinkInvalid, $"{name} repeats entity link {earlier} ({link.Kind}, entities {key.Item2} and {key.Item3}).",
+          subject, LilIssueSubject.EntityLink(earlier));
+      else seen.Add(key, link.Id);
+    }
+  }
+
+  /// <summary>
   /// Whether an entity passes every rule its footprint depends on: defined mount, a non-zero type whose box
   /// and occupancy are valid, finite position and unit rotation, anchor and position within the limits,
   /// position in the anchor box (and on the mount plane when mounted), anchor inside the space bounds, owned

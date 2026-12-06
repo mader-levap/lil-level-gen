@@ -28,6 +28,7 @@ public sealed class LilMapTests
     Assert.Empty(map.Passages);
     Assert.Empty(map.Portals);
     Assert.Empty(map.Entities);
+    Assert.Empty(map.EntityLinks);
     Assert.Empty(map.Pieces);
   }
 

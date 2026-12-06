@@ -46,4 +46,6 @@ public enum EnIssueSubjectKind : byte
   Faces = 16,
   /// <summary>An entity type table entry; <c>MapId</c> is its index.</summary>
   EntityType = 17,
+  /// <summary>An entity link; <c>MapId</c> is its id.</summary>
+  EntityLink = 18,
 }

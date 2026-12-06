@@ -440,7 +440,8 @@ internal static class PlaceholderFurnishing
 
     /// <summary>
     /// Try random spots for an item; add it at the first that fits, with its reservation if it has one. Per try the
-    /// reservation is checked first, then the item; both are added (reservation first) only when both fit.
+    /// reservation is checked first, then the item; both are added (reservation first) only when both fit, and bound
+    /// (<see cref="EnEntityLinkKind.Bound"/>, the item first) so removing either removes both.
     /// </summary>
     /// <returns>Whether it was placed.</returns>
     private bool TryPlace(ItemDef item)
@@ -451,8 +452,9 @@ internal static class PlaceholderFurnishing
         var (spec, reserve) = Candidate(item);
         if (reserve is not null && editor.FindEntityConflicts(reserve).Count > 0) continue;
         if (editor.FindEntityConflicts(spec).Count > 0) continue;
-        if (reserve is not null) editor.AddEntity(reserve);
-        editor.AddEntity(spec);
+        var reserveId = reserve is null ? 0 : editor.AddEntity(reserve);
+        var itemId = editor.AddEntity(spec);
+        if (reserveId != 0) editor.AddEntityLink(new LilEntityLinkSpec { Kind = EnEntityLinkKind.Bound, EntityA = itemId, EntityB = reserveId });
         return true;
       }
       return false;

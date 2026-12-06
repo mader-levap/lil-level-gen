@@ -99,7 +99,7 @@ internal static class MapIntegrity
       (nameof(map.BoundaryTypes), map.BoundaryTypes), (nameof(map.Finishes), map.Finishes), (nameof(map.EntityTypes), map.EntityTypes),
       (nameof(map.Openings), map.Openings),
       (nameof(map.Features), map.Features), (nameof(map.Passages), map.Passages), (nameof(map.Portals), map.Portals),
-      (nameof(map.Entities), map.Entities), (nameof(map.Pieces), map.Pieces),
+      (nameof(map.Entities), map.Entities), (nameof(map.EntityLinks), map.EntityLinks), (nameof(map.Pieces), map.Pieces),
     ];
     foreach (var (name, list) in lists)
     {
@@ -140,6 +140,7 @@ internal static class MapIntegrity
     ReportNullEntries(map.Passages, "passage", id => LilIssueSubject.Passage(id + 1), issues);
     ReportNullEntries(map.Portals, "portal", id => LilIssueSubject.Portal(id + 1), issues);
     ReportNullEntries(map.Entities, "entity", id => LilIssueSubject.Entity(id + 1), issues);
+    ReportNullEntries(map.EntityLinks, "entity link", id => LilIssueSubject.EntityLink(id + 1), issues);
     ReportNullEntries(map.Pieces, "piece", LilIssueSubject.Piece, issues);
 
     ForEachEntry(map.Openings, (opening, index) =>
@@ -163,6 +164,7 @@ internal static class MapIntegrity
     ReportObjectIds(map.Passages, "Passage", LilIssueSubject.Passage, issues);
     ReportObjectIds(map.Portals, "Portal", LilIssueSubject.Portal, issues);
     ReportObjectIds(map.Entities, "Entity", LilIssueSubject.Entity, issues);
+    ReportObjectIds(map.EntityLinks, "Entity link", LilIssueSubject.EntityLink, issues);
 
     ForEachEntry(map.BoundaryTypes, (entry, index) =>
     {
@@ -290,7 +292,7 @@ internal static class MapIntegrity
     }
   }
 
-  /// <summary>Checks live openings, features, passages, portals and entities.</summary>
+  /// <summary>Checks live openings, features, passages, portals, entities and entity links.</summary>
   private static void CheckObjectReferences(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     foreach (var opening in MapObjects.Live(map.Openings))
@@ -333,6 +335,13 @@ internal static class MapIntegrity
       CheckId(map.Spaces, entity.SpaceId, required: true, allowRemoved: false, issues, subject, $"Entity {entity.Id} SpaceId", LilIssueSubject.Space);
       if (entity.Type >= map.EntityTypes.Count)
         issues.Error(EnIssueCode.MapTableIndexOutOfRange, $"Entity {entity.Id} has Type {entity.Type}; the entity type table has {map.EntityTypes.Count} entries.", subject);
+    }
+
+    foreach (var link in MapObjects.Live(map.EntityLinks))
+    {
+      var subject = LilIssueSubject.EntityLink(link.Id);
+      CheckId(map.Entities, link.EntityA, required: true, allowRemoved: false, issues, subject, $"Entity link {link.Id} EntityA", LilIssueSubject.Entity);
+      CheckId(map.Entities, link.EntityB, required: true, allowRemoved: false, issues, subject, $"Entity link {link.Id} EntityB", LilIssueSubject.Entity);
     }
   }
 

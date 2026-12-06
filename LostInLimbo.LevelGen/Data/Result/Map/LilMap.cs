@@ -4,7 +4,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 
 /// <summary>
 /// Concrete representation of the level: spaces with their grids, the area tree, boundary and finish
-/// tables, openings, features, passages, portals, entity types, entities and realization pieces. Plain mutable data;
+/// tables, openings, features, passages, portals, entity types, entities, entity links and realization pieces. Plain mutable data;
 /// all writes should go through the map editor, which keeps bounds and links consistent.
 /// </summary>
 /// <remarks>
@@ -13,7 +13,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 /// <see cref="Finishes"/>, <see cref="EntityTypes"/>) are indexed by position, an entry's id equals its index, and entry 0 is the
 /// fixed "none" entry (a new map already holds it). Object lists (<see cref="Spaces"/>,
 /// <see cref="Areas"/>, <see cref="Openings"/>, <see cref="Features"/>, <see cref="Passages"/>,
-/// <see cref="Portals"/>, <see cref="Entities"/>) are referenced by id = index + 1; nothing is ever
+/// <see cref="Portals"/>, <see cref="Entities"/>, <see cref="EntityLinks"/>) are referenced by id = index + 1; nothing is ever
 /// deleted from them (removed objects are tombstones, see <see cref="IMapObject.Removed"/>; iterate
 /// with <see cref="MapObjects.Live"/>). <see cref="Pieces"/> are output only and have no id.
 /// </para>
@@ -62,6 +62,9 @@ public sealed record LilMap
 
   /// <summary>Entities; id = index + 1.</summary>
   public List<LilEntity> Entities { get; set; } = new();
+
+  /// <summary>Links between entities; id = index + 1. Removing an entity removes its links.</summary>
+  public List<LilEntityLink> EntityLinks { get; set; } = new();
 
   /// <summary>Realization pieces (output layer); no ids.</summary>
   public List<LilPiece> Pieces { get; set; } = new();

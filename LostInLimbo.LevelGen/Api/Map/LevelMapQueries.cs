@@ -19,6 +19,29 @@ namespace LostInLimbo.LevelGen.Api.Map;
 /// </remarks>
 public static class LevelMapQueries
 {
+  #region Entity links
+
+  /// <summary>
+  /// The live links touching an entity (at either end), ascending by id. Removed links are skipped; the entity id
+  /// itself is not checked, so an unknown or removed entity simply has no links. The result is a detached list.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <param name="entityId">Id of the entity.</param>
+  /// <returns>The links; empty when there are none.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="map"/> is null.</exception>
+  public static IReadOnlyList<LilEntityLink> GetEntityLinks(LilMap map, int entityId)
+  {
+    if (map == null) throw new ArgumentNullException(nameof(map));
+    var links = new List<LilEntityLink>();
+    foreach (var link in map.EntityLinks.Live())
+    {
+      if (link.EntityA == entityId || link.EntityB == entityId) links.Add(link);
+    }
+    return links;
+  }
+
+  #endregion
+
   #region Strings and portals
 
   /// <summary>

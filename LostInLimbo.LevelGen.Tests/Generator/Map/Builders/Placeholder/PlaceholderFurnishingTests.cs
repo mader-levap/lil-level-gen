@@ -281,6 +281,59 @@ public sealed class PlaceholderFurnishingTests
       Assert.True(wardrobes > 0, "No seed placed a wardrobe.");
     }
 
+    [Fact]
+    public void Wardrobe_IsBoundToItsOwnClearance()
+    {
+      var wardrobes = 0;
+      foreach (var seed in Enumerable.Range(0, 100))
+      {
+        // Arrange: A completed map.
+        var map = CompletedWorld(seed).Map;
+
+        foreach (var wardrobe in EntitiesOf(map, Wardrobe))
+        {
+          wardrobes++;
+
+          // Act: The wardrobe's links.
+          var links = LevelMapQueries.GetEntityLinks(map, wardrobe.Id);
+
+          // Assert: Exactly one Bound link, wardrobe first, to a wardrobe clearance whose only link it is.
+          Assert.True(links.Count == 1, $"Seed {seed}: wardrobe {wardrobe.Id} has {links.Count} links.");
+          var link = links[0];
+          Assert.True(link.Kind == EnEntityLinkKind.Bound && link.EntityA == wardrobe.Id, $"Seed {seed}: wardrobe {wardrobe.Id} link {link}.");
+          var clearance = map.Entities[link.EntityB - 1];
+          Assert.True(ItemOf(map, clearance) == WardrobeClearance, $"Seed {seed}: wardrobe {wardrobe.Id} is bound to entity {clearance.Id}, not a clearance.");
+          Assert.True(LevelMapQueries.GetEntityLinks(map, clearance.Id).Count == 1, $"Seed {seed}: clearance {clearance.Id} has more than one link.");
+        }
+
+        // Assert: No other entity is linked.
+        var linked = MapObjects.Live(map.EntityLinks).Count();
+        Assert.True(linked == EntitiesOf(map, Wardrobe).Count, $"Seed {seed}: {linked} links for {EntitiesOf(map, Wardrobe).Count} wardrobes.");
+      }
+
+      // Assert: The seeds placed wardrobes at all.
+      Assert.True(wardrobes > 0, "No seed placed a wardrobe.");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RemovingWardrobeOrItsClearance_RemovesBoth(bool removeWardrobe)
+    {
+      // Arrange: The first seed with a wardrobe, and a fresh editor on its map.
+      var (seed, map) = Enumerable.Range(0, 100).Select(seed => (seed, CompletedWorld(seed).Map)).First(pair => EntitiesOf(pair.Map, Wardrobe).Count > 0);
+      var wardrobe = EntitiesOf(map, Wardrobe)[0];
+      var clearanceId = LevelMapQueries.GetEntityLinks(map, wardrobe.Id)[0].EntityB;
+      var editor = new LevelMapEditor(map, seed);
+
+      // Act: Remove one end.
+      var removed = editor.RemoveEntity(removeWardrobe ? wardrobe.Id : clearanceId);
+
+      // Assert: Both are gone, nothing else.
+      Assert.Equal(new[] { wardrobe.Id, clearanceId }.Order(), removed);
+      Assert.True(map.Entities[clearanceId - 1].Removed && wardrobe.Removed, $"Seed {seed}: the wardrobe or its clearance is still live.");
+    }
+
     /// <summary>Asserts no live non-reservation entity claiming <see cref="EnOccupancy.Body"/> reaches the cells.</summary>
     private static void AssertNoBodyIn(LilMap map, LilBox cells, string what)
     {

@@ -142,6 +142,9 @@ internal static class WorldBinaryFormat
   /// <summary>Smallest serialized entity: removed, kind, type, space, position, rotation, anchor, mount, POI presence.</summary>
   public const int MinEntitySize = FlagSize + EnumSize + UShortSize + IntSize + Vector3Size + QuaternionSize + PointSize + EnumSize + FlagSize;
 
+  /// <summary>Serialized entity link: removed, kind, two entity ids.</summary>
+  public const int EntityLinkSize = FlagSize + EnumSize + IntSize * 2;
+
   /// <summary>
   /// Smallest serialized piece: asset key, variant, space, position, rotation, scale, and its source
   /// (kind, box and rect presence flags, id).
