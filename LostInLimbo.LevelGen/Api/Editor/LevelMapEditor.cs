@@ -76,8 +76,8 @@ public sealed partial class LevelMapEditor
   /// </summary>
   private readonly SlotOccupancy _occupancy = new();
 
-  /// <summary>Entity id → ids of the live links touching it, ascending. Derived from live links, never stored in the map.</summary>
-  private readonly Dictionary<int, SortedSet<int>> _linksByEntity = [];
+  /// <summary>Linked object → ids of the live links touching it, ascending. Derived from live links, never stored in the map.</summary>
+  private readonly Dictionary<LilMapObjectRef, SortedSet<int>> _linksByObject = [];
 
   #endregion
 
@@ -109,7 +109,7 @@ public sealed partial class LevelMapEditor
       if (entity.PoiId is { } poiId && !_poiIds.ContainsKey(poiId)) _poiIds.Add(poiId, entity.Id);
       HoldSlots(entity);
     }
-    foreach (var link in MapObjects.Live(map.EntityLinks)) IndexLink(link);
+    foreach (var link in MapObjects.Live(map.ObjectLinks)) IndexLink(link);
   }
 
   /// <summary>The map being edited.</summary>

@@ -22,7 +22,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// </para>
 /// <para>
 /// Random draws, in order: door wall, door column, one window roll per remaining wall column, then the fallback
-/// window if no roll succeeded. Deterministic for the same room and random sequence. Openings never overlap: the
+/// window if no roll succeeded, then one join roll per pair of windows in neighbouring columns of one wall (a joined
+/// pair is part of one wide window: <see cref="EnObjectLinkKind.Joined"/>). Deterministic for the same room and random sequence. Openings never overlap: the
 /// door uses rows 0–1, windows row 1 only, windows skip the door's column and the columns beside it on
   /// its wall, and a column gets at most one window.
 /// </para>
@@ -90,6 +91,9 @@ internal static class PlaceholderRoom
   /// <summary>Window inset on every side, in metres.</summary>
   public const float WindowInset = 0.05f;
 
+  /// <summary>Chance that two windows in neighbouring columns of one wall are joined into one wide window.</summary>
+  public const float JoinChance = 0.5f;
+
   #endregion
 
   #region Types
@@ -134,8 +138,15 @@ internal static class PlaceholderRoom
     var walls = Walls(room);
     var door = AddDoor(context, inside.SpaceId, room, walls);
     var candidates = WallColumns(room).Where(column => !IsAtOrBesideDoor(column, door)).ToList();
-    foreach (var column in PickWindowColumns(context.Random, candidates, WindowChance))
-      AddWindow(editor, inside.SpaceId, room, column);
+    var columns = PickWindowColumns(context.Random, candidates, WindowChance);
+    var windows = columns.Select(column => AddWindow(editor, inside.SpaceId, room, column)).ToList();
+    foreach (var index in PickJoins(context.Random, columns, JoinChance))
+    {
+      editor.AddLink(new LilObjectLinkSpec
+      {
+        Kind = EnObjectLinkKind.Joined, A = LilMapObjectRef.Opening(windows[index]), B = LilMapObjectRef.Opening(windows[index + 1]),
+      });
+    }
     return new RoomLayout(room, door);
   }
 
@@ -153,6 +164,26 @@ internal static class PlaceholderRoom
     var picked = candidates.Where(_ => random.NextBool(chance)).ToList();
     if (picked.Count == 0 && candidates.Count > 0) picked.Add(candidates[random.NextInt(candidates.Count)]);
     return picked;
+  }
+
+  /// <summary>
+  /// Pick which neighbouring windows are joined: one roll with <paramref name="chance"/> per pair of consecutive
+  /// columns on the same wall whose U differs by 1, in order. A run of three or more windows rolls per pair, so it may
+  /// become one wide window, several, or a mix. Deterministic for the same random sequence.
+  /// </summary>
+  /// <param name="random">Random generator.</param>
+  /// <param name="columns">Window columns in wall order, U ascending (as <see cref="PickWindowColumns"/> returns them).</param>
+  /// <param name="chance">Chance of each roll, 0 to 1.</param>
+  /// <returns>Indices <c>i</c> such that columns <c>i</c> and <c>i + 1</c> are joined, ascending.</returns>
+  internal static IReadOnlyList<int> PickJoins(SeededRandom random, IReadOnlyList<WallColumn> columns, float chance)
+  {
+    var joins = new List<int>();
+    for (var index = 0; index + 1 < columns.Count; index++)
+    {
+      var (current, next) = (columns[index], columns[index + 1]);
+      if (current.Wall == next.Wall && next.U == current.U + 1 && random.NextBool(chance)) joins.Add(index);
+    }
+    return joins;
   }
 
   /// <summary>
@@ -275,8 +306,8 @@ internal static class PlaceholderRoom
     return top;
   }
 
-  /// <summary>One 1×1 window on <see cref="WindowRow"/> of a column.</summary>
-  private static void AddWindow(LevelMapEditor editor, int spaceId, LilBox room, WallColumn column) =>
+  /// <summary>One 1×1 window on <see cref="WindowRow"/> of a column; returns its id.</summary>
+  private static int AddWindow(LevelMapEditor editor, int spaceId, LilBox room, WallColumn column) =>
     editor.AddOpening(new LilOpeningSpec
     {
       SpaceId = spaceId,

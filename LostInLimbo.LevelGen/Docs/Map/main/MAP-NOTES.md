@@ -21,7 +21,7 @@ Reference record of design discussions about map generation. Decisions here feed
 
 ### D2. Things that don't fit the grid
 
-- **Openings** (doors, windows, arches, holes, vents) are separate objects: a rectangle of faces on one plane plus a kind, e.g. 1x2 door, 3x2 arch. Not per-face flags. A door is also a gameplay object that can carry a graph condition. Each kind has fixed behaviour: windows pass sight but not movement; doorways, arches, holes, hatches and vents pass both. All faces of one opening share one boundary type.
+- **Openings** (doors, windows, arches, holes, vents) are separate objects: a rectangle of faces on one plane plus a kind, e.g. 1x2 door, 3x2 arch. Not per-face flags. A door is also a gameplay object that can carry a graph condition. Each kind has fixed behaviour: windows pass sight but not movement; doorways, arches, holes, hatches and vents pass both. All faces of one opening share one boundary type. A wide window may be several neighbouring windows joined by object links (D12) rather than one wide opening, so a builder can choose between one wide window and several small ones.
 - **Stairs and ramps** are **features** covering a box of cells with a direction. A real storey (3 m rise) needs ~5 m run, so rise per cell is fractional; cells inside are marked as occupied by the feature, and the walkable surface height can be derived for validation and navmesh hints.
 - **Furniture, props, entities** are not grid-snapped: world-space `Vector3` position plus **full rotation** (furniture on ceilings needs it), with an anchor cell for ownership and an optional mount naming the face of that cell it hangs on (wall, floor, ceiling). Mounted entities need a boundary or solid behind the face, and their position (the attachment point) lies on that face's grid plane (boundary thickness added by realization). An entity's area is its anchor cell's owner, never a stored copy.
 - **Openings work in any orientation:** trapdoors and holes are openings in a floor/ceiling slab (`Hatch`, `Hole`). The clear area is an inset in metres from the rectangle's edges, not wall-only sill/height.
@@ -173,7 +173,7 @@ Space that must stay empty (a door clearance, a path between doors, free space b
 - **Purpose** is the type key, by convention `reserve.<purpose>` (`reserve.clearance.door`, `reserve.clearance.wardrobe`, `reserve.path`, `reserve.wall.bare`). The key only labels; the kind decides the behaviour.
 - **Shapes:** a reservation is a box. A path is a chain of reservations, one per straight run of cells. How to route a path is the builder's rule; the reservation is only the mechanism.
 - **Overlap:** reservations never conflict with each other. Overlapping reservations add up: each keeps its own type and purpose, and every other entity must avoid all of them. A reservation still fails where a non-reservation entity already holds one of its slots (it could not keep that space clear).
-- **Reservations that belong to an item** (the space in front of a wardrobe) are placed with it: the builder checks the reservation first, then the item, and adds both only when both fit, then binds them with an entity link (D12), so removing either removes both.
+- **Reservations that belong to an item** (the space in front of a wardrobe) are placed with it: the builder checks the reservation first, then the item, and adds both only when both fit, then binds them with an object link (D12), so removing either removes both.
 - **Check:** a `Reserve` entity whose type claims nothing gets the warning `MapEntityReserveClaimsNothing`.
 
 **Rejected:**
@@ -182,18 +182,22 @@ Space that must stay empty (a door clearance, a path between doors, free space b
 - a `Reserved` area: areas own cells exclusively (the room would lose them), `Reserved` means never playable, and an area cannot reserve a single face;
 - a flag on `LilEntityType`: works, but adds a field; the kind already exists per entity and is what consumers switch on.
 
-### D12. Entity links
+### D12. Object links
 
-Some entities belong together. `LilMap.EntityLinks` is an object list like the others (id = index + 1, tombstones): each `LilEntityLink` joins two different live entities and has a kind (`EnEntityLinkKind`, one byte). The link is universal: any two entities, any purpose a kind names.
+Some map objects belong together. `LilMap.ObjectLinks` is an object list like the others (id = index + 1, tombstones): each `LilObjectLink` joins two different live objects and has a kind (`EnObjectLinkKind`, one byte). An end is a `LilMapObjectRef`: the list (`EnMapObjectKind`: opening, feature or entity) plus the id. Any two linkable objects may be linked, even far apart and of different lists (geometry to an entity); what a link means, and which ends make sense, depends on its kind.
 
-- **Ends in order:** `EntityA` and `EntityB` are stored in order (by convention the owner first), so a later directed kind (a switch controlling a lamp) needs no format change. A symmetric kind ignores the order.
-- **`Bound`** (the first kind): the entities exist only together. `RemoveEntity` removes the entity and everything connected to it through `Bound` links, following chains, then every link touching a removed entity; it returns the removed ids, ascending, so the editor app can update its view. The wardrobe and its clearance (D11) are bound.
-- **Unlinking:** `RemoveEntityLink` removes the link only; both entities stay.
-- **Rules:** `AddEntityLink` refuses an undefined kind or `None`, a self link, a missing or removed end, and a second live link of the same kind joining the same entities (in either order for a symmetric kind). The validator reports the same: `MapEnumUndefined`, `MapReferenceMissing`/`MapReferenceRemoved`, `MapEntityLinkInvalid`. Removed links are not checked.
+- **Ends in order:** `A` and `B` are stored in order (by convention the owner first), so a later directed kind (a switch controlling a lamp) needs no format change. A symmetric kind ignores the order.
+- **`Bound`:** the objects exist only together. `RemoveOpening`, `RemoveFeature` and `RemoveEntity` remove the object and everything connected to it through `Bound` links, following chains and crossing lists, then every link touching a removed object. Every member is checked first: if one cannot go (an opening holding a portal end), nothing changes. They return the removed objects, sorted by list, then id, so the editor app can update its view. The wardrobe and its clearance (D11) are bound.
+- **`Joined`:** two openings of one kind, in the same space and plane, on the same rows, touching along the wall, are parts of one wider opening. For example, builder can make a wide window as 1×1 windows joined in a row; the realizer picks each part's piece from its joined sides (small, left, middle, right). `Joined` does not cascade: removing one part removes the link only, and the neighbour is realized anew (a lone part becomes a small window).
+- **Unlinking:** `RemoveLink` removes the link only; both objects stay.
+- **Stamps:** adding or removing a link stamps the chunks of both live ends, since realizing an object may depend on its links (a joined window on its neighbours).
+- **Rules:** `AddLink` refuses an undefined kind or `None`, a self link, a missing or removed end, an end of a list that cannot be linked, ends that the kind does not accept (`Joined` openings that do not form one), and a second live link of the same kind joining the same objects (in either order for a symmetric kind). The validator reports the same: `MapEnumUndefined`, `MapReferenceMissing`/`MapReferenceRemoved`, `MapObjectLinkInvalid`. Removed links are not checked.
 
 **Rejected:**
-- a group id on the entity: smaller, but only one undirected kind of link per entity, so later purposes (a switch for three lamps, a key for a chest) would need another mechanism;
-- a one-level cascade: the result would depend on which member of a chain is removed.
+- a group id on the object: smaller, but only one undirected kind of link per object, so later purposes (a switch for three lamps, a key for a chest) would need another mechanism;
+- a one-level cascade: the result would depend on which member of a chain is removed;
+- one wide window opening with the parts chosen at realization: simpler data, but the choice of one wide window or several small ones would be lost, and removing a part would need the opening split;
+- separate link lists per object list: the same rules and code three times, and no link from geometry to an entity.
 
 ## Practical constraints
 

@@ -335,6 +335,84 @@ public sealed class PlaceholderRoomTests
 
   #endregion
 
+  #region Joined windows
+
+  /// <summary>Which neighbouring windows become one wide window.</summary>
+  public sealed class JoinTests
+  {
+    /// <summary>The −X wall and the −Y wall of a 10-column room.</summary>
+    private static readonly PlaceholderRoom.RoomWall WallX = new(EnDimension.X, 0, 0, 10, IsPlus: false),
+      WallY = new(EnDimension.Y, 0, 0, 10, IsPlus: false);
+
+    /// <summary>Window columns: a run of three on the −X wall (U 2–4), a lone one (U 7), and the −Y wall's U 0, which
+    /// follows −X U 7 in the list but lies on another wall.</summary>
+    private static readonly PlaceholderRoom.WallColumn[] Columns =
+      [new(WallX, 2), new(WallX, 3), new(WallX, 4), new(WallX, 7), new(WallY, 8), new(WallY, 9)];
+
+    [Fact]
+    public void PickJoins_WithFullChance_JoinsEveryNeighbourPairOnOneWall()
+    {
+      // Act: Join with certainty.
+      var joins = PlaceholderRoom.PickJoins(new SeededRandom(1), Columns, 1f);
+
+      // Assert: Pairs (2, 3), (3, 4) on −X and (8, 9) on −Y; never across a gap or a wall change.
+      Assert.Equal([0, 1, 4], joins);
+    }
+
+    [Fact]
+    public void PickJoins_WithZeroChance_JoinsNothing()
+    {
+      // Act: Never join.
+      var joins = PlaceholderRoom.PickJoins(new SeededRandom(1), Columns, 0f);
+
+      // Assert: No pair.
+      Assert.Empty(joins);
+    }
+
+    [Fact]
+    public void PickJoins_WithSameSeed_JoinsSame()
+    {
+      // Act: Two picks from the same seed.
+      var first = PlaceholderRoom.PickJoins(new SeededRandom(7), Columns, PlaceholderRoom.JoinChance);
+      var second = PlaceholderRoom.PickJoins(new SeededRandom(7), Columns, PlaceholderRoom.JoinChance);
+
+      // Assert: Identical.
+      Assert.Equal(first, second);
+    }
+
+    [Fact]
+    public void CompletedMaps_JoinOnlyNeighbourWindows_AndSometimesLeaveNeighboursApart()
+    {
+      var joinedPairs = 0;
+      var separatePairs = 0;
+      foreach (var seed in Enumerable.Range(0, 100))
+      {
+        // Arrange: A completed map and its windows.
+        var map = CompletedMap(seed);
+        var windows = Openings(map, EnOpeningKind.Window);
+
+        // Act: The live links and the neighbour pairs of windows.
+        var links = MapObjects.Live(map.ObjectLinks).Where(link => link.Kind == EnObjectLinkKind.Joined).ToList();
+        var neighbourPairs = windows.SelectMany(a => windows.Where(b => a.Id < b.Id && ObjectLinkRules.JoinedProblem(a, b) is null), (a, b) => (a.Id, b.Id)).ToList();
+
+        // Assert: Every joined link joins two neighbouring windows.
+        foreach (var link in links)
+        {
+          var pair = (Math.Min(link.A.Id, link.B.Id), Math.Max(link.A.Id, link.B.Id));
+          Assert.True(link.A.Kind == EnMapObjectKind.Opening && link.B.Kind == EnMapObjectKind.Opening && neighbourPairs.Contains(pair),
+            $"Seed {seed}: joined link {link.Id} ({link.A}, {link.B}) is not a pair of neighbouring windows.");
+        }
+        joinedPairs += links.Count;
+        separatePairs += neighbourPairs.Count - links.Count;
+      }
+
+      // Assert: Over the seeds both outcomes occur.
+      Assert.True(joinedPairs > 0 && separatePairs > 0, $"Joined pairs {joinedPairs}, separate neighbour pairs {separatePairs}.");
+    }
+  }
+
+  #endregion
+
   #region Door threshold
 
   public sealed class DoorThresholdTests

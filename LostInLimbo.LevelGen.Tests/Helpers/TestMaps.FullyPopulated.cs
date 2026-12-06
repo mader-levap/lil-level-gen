@@ -159,7 +159,7 @@ internal static partial class TestMaps
         Position = new Vector3(-4.5f, -0.5f, 0f), Rotation = new Quaternion(0f, 0f, 0.70710677f, 0.70710677f), PoiId = PoiId,
       });
       var bed = editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = EntityType(editor, "prop.bed"), SpaceId = MainSpace, Anchor = new LilPoint(-3, 0, 0), Position = new Vector3(-2.5f, 0.5f, 0.5f) });
-      editor.AddEntityLink(new LilEntityLinkSpec { Kind = EnEntityLinkKind.Bound, EntityA = 1, EntityB = bed });
+      editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(1), B = LilMapObjectRef.Entity(bed) });
     }
 
     /// <summary>One removed object of every kind, made by the removal helpers.</summary>
@@ -180,7 +180,7 @@ internal static partial class TestMaps
       editor.Map.Portals[portal - 1].Direction = EnPassageDirection.OneWay;
       var removedEntity = editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = EntityType(editor, "prop.bed"), SpaceId = MainSpace, Anchor = new LilPoint(-2, -1, 0), Position = new Vector3(-1.5f, -0.5f, 0.5f) });
       // Unlinked first, so removing the entity does not take the bound chest and bed with it.
-      editor.RemoveEntityLink(editor.AddEntityLink(new LilEntityLinkSpec { Kind = EnEntityLinkKind.Bound, EntityA = removedEntity, EntityB = 2 }));
+      editor.RemoveLink(editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(removedEntity), B = LilMapObjectRef.Entity(2) }));
       editor.RemoveEntity(removedEntity);
     }
 

@@ -144,26 +144,42 @@ public sealed partial class LevelMapEditor
   #region Del openings
 
   /// <summary>
-  /// Remove an opening: clears <c>Opening</c> on the faces of its rect (boundary types and finishes stay, so
-  /// the wall closes up), drops it from its passage and deletes the pieces sourced from it. A passage that
-  /// loses an element goes back to <see cref="EnPassageState.Planned"/>.
+  /// Remove an opening together with every object connected to it through <see cref="EnObjectLinkKind.Bound"/> links
+  /// (see <see cref="RemoveBoundGroup"/>). Each removed opening: clears <c>Opening</c> on the faces of its rect
+  /// (boundary types and finishes stay, so the wall closes up), drops it from its passage and deletes the pieces
+  /// sourced from it. A passage that loses an element goes back to <see cref="EnPassageState.Planned"/>. Openings it was
+  /// only <see cref="EnObjectLinkKind.Joined"/> to stay.
   /// </summary>
   /// <param name="id">Id of a live opening.</param>
+  /// <returns>The removed objects, sorted by kind, then id; always contains the opening.</returns>
   /// <exception cref="ArgumentException">No such opening, or it is removed.</exception>
-  /// <exception cref="InvalidOperationException">A live portal end lies on its faces (either side); remove the portal first.</exception>
-  public void RemoveOpening(int id)
+  /// <exception cref="InvalidOperationException">
+  /// A live portal end lies on the faces (either side) of this or a bound opening; remove the portal first. Nothing changed.
+  /// </exception>
+  public IReadOnlyList<LilMapObjectRef> RemoveOpening(int id)
   {
-    var opening = GetLive(Map.Openings, id, "Opening", nameof(id));
+    GetLive(Map.Openings, id, "Opening", nameof(id));
+    return RemoveBoundGroup(LilMapObjectRef.Opening(id));
+  }
+
+  /// <summary>Reject removing an opening a live portal end lies in (either side of any of its faces).</summary>
+  /// <exception cref="InvalidOperationException">A portal end lies in it.</exception>
+  private void CheckOpeningRemovable(LilOpening opening)
+  {
     foreach (var face in opening.Rect.Faces())
     {
       foreach (var side in new[] { EnFaceSide.A, EnFaceSide.B })
       {
         if (PortalIndex.TryGetValue(new LilFaceSideRef(opening.SpaceId, face, side), out var end))
-          throw new InvalidOperationException($"Portal {end.PortalId} ({end.End}) lies in opening {id}; remove the portal first.");
+          throw new InvalidOperationException($"Portal {end.PortalId} ({end.End}) lies in opening {opening.Id}; remove the portal first.");
       }
     }
+  }
 
-    // Everything is checked; from here on the call only writes.
+  /// <summary>Remove one live, checked opening (<see cref="CheckOpeningRemovable"/>); links are left to the caller.</summary>
+  private void RemoveSingleOpening(LilOpening opening)
+  {
+    var id = opening.Id;
     var space = Map.Spaces[opening.SpaceId - 1];
     StampOpening(space, opening.Rect, 0);
     TouchFaces(space, opening.Rect);

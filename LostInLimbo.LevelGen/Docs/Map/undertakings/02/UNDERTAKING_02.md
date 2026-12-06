@@ -158,7 +158,8 @@ Namespace `LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder`. It
    - **Windows:**
      - `Window` 1×1 on the middle row (1 m sill), inset 0.2 m;
      - every wall column except the door's gets one with probability `WindowChance` = 0.35;
-     - at least one window: if none rolled, one goes on a random free column.
+     - at least one window: if none rolled, one goes on a random free column;
+     - windows in neighbouring columns of one wall are joined into one wide window (Joined object link, MAP-NOTES D12) with JoinChance = 0.5 per pair; a run of three or more rolls per pair. The join rolls come after the fallback window.
 
      Openings never overlap: the door uses rows 0–1, windows row 1, and windows skip the door's column.
    - **Entities.** All types are added with `AddEntityType`; keys below drop the `debug.ent.` prefix. Boxes are local, in metres, pivot at the attachment point (D10).
@@ -195,7 +196,7 @@ Namespace `LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder`. It
 
      The light falls back through the other lamp keys when the picked one finds no spot (the ceiling lamp always fits).
 
-     Constants (`WindowChance` in `PlaceholderRoom`, the rest in `PlaceholderFurnishing`):
+     Constants (`WindowChance` and `JoinChance` in `PlaceholderRoom`, the rest in `PlaceholderFurnishing`):
 
      | Constant | Value | Meaning |
      |---|---|---|
@@ -221,7 +222,7 @@ Final effect: a single room hovering in void. The lamp lights whatever the windo
   - a source is redone when any of its chunks is dirty: a face, its chunk (cell on side B); an opening, every chunk of its faces; an entity, its footprint grown by one cell towards +X, +Y and +Z (its offset reads boundaries on faces of those cells);
   - its old pieces are deleted (`RemovePieces`, keeping the others in order), new ones appended in the full order restricted to dirty sources (faces of dirty chunks in key order, openings by id, entities by id), then `MarkRealized`;
   - the result is the same set of pieces as a full realization; stepped and full runs differ only in piece order, revisions and stamps. Nothing in generation reads piece order.
-  - Its own keys (`debug.geo.door`, `debug.geo.window`) are interned at the root step, so the string table does not depend on where generation stops.
+  - Its own keys (`debug.geo.door`, `debug.geo.window`, `debug.geo.window.left`, `.middle`, `.right`) are interned at the root step, so the string table does not depend on where generation stops.
 - **Editor API:** `LevelMapEditor.AddPiece(LilPieceSpec)` (validates as the validator's piece checks do), `RemovePieces(predicate)`, `ClearPieces()` and `MarkRealized()`.
 - **Realized revision:** `LilMap.RealizedRevision` (serialized, −1 = never) replaces the `Realized` flag. `MarkRealized` sets it to the current revision and begins a new one, so the pieces it wrote are not stale and every later write is newer, even without `BeginRevision`.
 - **Pieces** (variant 0; scale 1 unless stated):
@@ -229,7 +230,7 @@ Final effect: a single room hovering in void. The lamp lights whatever the windo
   | Source | Pieces | Key | Notes |
   |---|---|---|---|
   | Face | one per non-empty face not cut by an opening | boundary type key (`debug.geo.wall`, `debug.geo.slab`) | source `Faces`, a 1×1 rect |
-  | Opening | one per opening | `debug.geo.door` (Doorway), `debug.geo.window` (Window) | scale (SizeU, 1, SizeV); source `Opening` |
+  | Opening | one per opening | `debug.geo.door` (Doorway); a window: `debug.geo.window` alone, or as a part of a wide window (joined openings) `debug.geo.window.left` (joined at its max-U side only), `.middle` (both sides), `.right` (min-U side only) | scale (SizeU, 1, SizeV); source `Opening` |
   | Entity | one per entity except `Reserve` | its type key | source `Entity` |
 
 - **Panel convention** for the debug face and opening assets:

@@ -44,7 +44,7 @@ public sealed class LilIssueSubjectTests
     AssertMapId(LilIssueSubject.BoundaryType(0), EnIssueSubjectKind.BoundaryType, 0);
     AssertMapId(LilIssueSubject.Finish(8), EnIssueSubjectKind.Finish, 8);
     AssertMapId(LilIssueSubject.EntityType(10), EnIssueSubjectKind.EntityType, 10);
-    AssertMapId(LilIssueSubject.EntityLink(11), EnIssueSubjectKind.EntityLink, 11);
+    AssertMapId(LilIssueSubject.ObjectLink(11), EnIssueSubjectKind.ObjectLink, 11);
     AssertMapId(LilIssueSubject.String(9), EnIssueSubjectKind.String, 9);
   }
 

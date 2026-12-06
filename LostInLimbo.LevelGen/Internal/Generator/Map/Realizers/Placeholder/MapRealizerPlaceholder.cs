@@ -13,7 +13,9 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 
 /// <summary>
 /// Simple, incremental realization: one debug piece per face with a boundary (except faces cut by an opening),
-/// per opening and per entity (except reservations). Redoes only the sources touching a dirty chunk (stamped after
+/// per opening and per entity (except reservations). A window <see cref="EnObjectLinkKind.Joined"/> to neighbours
+/// becomes the left, middle or right part of a wide window; the editor stamps both ends whenever a link changes, so a
+/// joined neighbour is redone with it. Redoes only the sources touching a dirty chunk (stamped after
 /// <see cref="LilMap.RealizedRevision"/>), then marks the map realized.
 /// </summary>
 /// <remarks>
@@ -41,15 +43,24 @@ internal static class MapRealizerPlaceholder
   /// <summary>Piece key of a doorway.</summary>
   public const string DoorKey = "debug.geo.door";
 
-  /// <summary>Piece key of a window.</summary>
+  /// <summary>Piece key of a window joined to no neighbour (a small window).</summary>
   public const string WindowKey = "debug.geo.window";
+
+  /// <summary>Piece key of the minimum-U end (local −X of the panel) of a wide window: joined only towards +U.</summary>
+  public const string WindowLeftKey = "debug.geo.window.left";
+
+  /// <summary>Piece key of an inner part of a wide window: joined towards both −U and +U.</summary>
+  public const string WindowMiddleKey = "debug.geo.window.middle";
+
+  /// <summary>Piece key of the maximum-U end (local +X of the panel) of a wide window: joined only towards −U.</summary>
+  public const string WindowRightKey = "debug.geo.window.right";
 
   /// <summary>The six cell faces, in <see cref="EnMount"/> order.</summary>
   private static readonly EnMount[] Directions =
     [EnMount.Floor, EnMount.Ceiling, EnMount.XMinus, EnMount.XPlus, EnMount.YMinus, EnMount.YPlus];
 
   /// <summary>
-  /// Intern the realizer's own piece keys (doorway and window). The map generator calls it when it starts a map, so
+  /// Intern the realizer's own piece keys (doorway and the window parts). The map generator calls it when it starts a map, so
   /// the string table does not depend on where generation stops to realize. Idempotent.
   /// </summary>
   /// <param name="editor">Editor of the map.</param>
@@ -59,6 +70,9 @@ internal static class MapRealizerPlaceholder
     if (editor is null) throw new ArgumentNullException(nameof(editor));
     editor.Intern(DoorKey);
     editor.Intern(WindowKey);
+    editor.Intern(WindowLeftKey);
+    editor.Intern(WindowMiddleKey);
+    editor.Intern(WindowRightKey);
   }
 
   /// <summary>
@@ -77,10 +91,11 @@ internal static class MapRealizerPlaceholder
     if (dirty.Count == 0) return false;
 
     editor.RemovePieces(piece => IsStale(map, dirty, piece));
+    var joined = JoinedSides(map);
     foreach (var space in map.Spaces)
       if (dirty.TryGetValue(space.Id, out var chunks)) AddFacePieces(editor, space, chunks.Ordered);
     foreach (var opening in map.Openings)
-      if (!opening.Removed && Touches(dirty, opening.SpaceId, OpeningCells(opening))) AddOpeningPiece(editor, opening);
+      if (!opening.Removed && Touches(dirty, opening.SpaceId, OpeningCells(opening))) AddOpeningPiece(editor, opening, joined);
     foreach (var entity in map.Entities)
       if (!entity.Removed && entity.Kind != EnEntityKind.Reserve && Touches(dirty, entity.SpaceId, EntityCells(map, entity)))
         AddEntityPiece(editor, entity);
@@ -211,13 +226,44 @@ internal static class MapRealizerPlaceholder
     }
   }
 
-  /// <summary>One piece for an opening, stretched over its rect.</summary>
-  private static void AddOpeningPiece(LevelMapEditor editor, LilOpening opening)
+  /// <summary>
+  /// For every live opening with a live, sound <see cref="EnObjectLinkKind.Joined"/> link: whether it is joined to a
+  /// neighbour on its minimum-U side and on its maximum-U side. Openings with no such link are absent.
+  /// </summary>
+  private static Dictionary<int, (bool Min, bool Max)> JoinedSides(LilMap map)
+  {
+    var sides = new Dictionary<int, (bool Min, bool Max)>();
+    foreach (var link in MapObjects.Live(map.ObjectLinks))
+    {
+      if (link.Kind != EnObjectLinkKind.Joined) continue;
+      if (ObjectLinkRules.GetLive(map, link.A) is not LilOpening a || ObjectLinkRules.GetLive(map, link.B) is not LilOpening b) continue;
+      if (ObjectLinkRules.JoinedProblem(a, b) is not null) continue;
+      var (low, high) = a.Rect.MinU < b.Rect.MinU ? (a, b) : (b, a);
+      sides[low.Id] = (sides.TryGetValue(low.Id, out var lowSides) && lowSides.Min, true);
+      sides[high.Id] = (true, sides.TryGetValue(high.Id, out var highSides) && highSides.Max);
+    }
+    return sides;
+  }
+
+  /// <summary>The window piece key for the joined sides of a window (see <see cref="JoinedSides"/>).</summary>
+  internal static string WindowPartKey(bool joinedMin, bool joinedMax) => (joinedMin, joinedMax) switch
+  {
+    (false, false) => WindowKey,
+    (false, true) => WindowLeftKey,
+    (true, true) => WindowMiddleKey,
+    _ => WindowRightKey,
+  };
+
+  /// <summary>
+  /// One piece for an opening, stretched over its rect. A window joined to neighbours is a part of a wide window
+  /// (<see cref="WindowPartKey"/>); other kinds ignore links.
+  /// </summary>
+  private static void AddOpeningPiece(LevelMapEditor editor, LilOpening opening, Dictionary<int, (bool Min, bool Max)> joined)
   {
     var key = opening.Kind switch
     {
       EnOpeningKind.Doorway => DoorKey,
-      EnOpeningKind.Window => WindowKey,
+      EnOpeningKind.Window => joined.TryGetValue(opening.Id, out var sides) ? WindowPartKey(sides.Min, sides.Max) : WindowKey,
       _ => throw new InvalidOperationException($"Opening {opening.Id} has kind {opening.Kind}; the placeholder realizer handles only doorways and windows."),
     };
     var rect = opening.Rect;

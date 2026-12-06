@@ -123,10 +123,10 @@ public readonly record struct LilIssueSubject
   /// <returns>The subject.</returns>
   public static LilIssueSubject Entity(int id) => new(EnIssueSubjectKind.Entity, mapId: id);
 
-  /// <summary>Creates a subject pointing at an entity link.</summary>
-  /// <param name="id">Entity link id.</param>
+  /// <summary>Creates a subject pointing at an object link.</summary>
+  /// <param name="id">Object link id.</param>
   /// <returns>The subject.</returns>
-  public static LilIssueSubject EntityLink(int id) => new(EnIssueSubjectKind.EntityLink, mapId: id);
+  public static LilIssueSubject ObjectLink(int id) => new(EnIssueSubjectKind.ObjectLink, mapId: id);
 
   /// <summary>Creates a subject pointing at a realization piece (pieces have no id).</summary>
   /// <param name="listIndex">Index of the piece in the map's piece list.</param>
@@ -201,7 +201,7 @@ public readonly record struct LilIssueSubject
     return kind switch
     {
       EnIssueSubjectKind.Node or EnIssueSubjectKind.Edge or EnIssueSubjectKind.Poi => SubjectShape.Graph,
-      >= EnIssueSubjectKind.Space and <= EnIssueSubjectKind.String or EnIssueSubjectKind.EntityType or EnIssueSubjectKind.EntityLink => SubjectShape.MapObject,
+      >= EnIssueSubjectKind.Space and <= EnIssueSubjectKind.String or EnIssueSubjectKind.EntityType or EnIssueSubjectKind.ObjectLink => SubjectShape.MapObject,
       EnIssueSubjectKind.Cells => SubjectShape.Cells,
       EnIssueSubjectKind.Faces => SubjectShape.Faces,
       _ => SubjectShape.Undefined,

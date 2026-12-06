@@ -550,4 +550,142 @@ public sealed class MapRealizerPlaceholderTests
   }
 
   #endregion
+
+  #region Joined windows
+
+  /// <summary>Window parts: joined windows realize as the parts of one wide window.</summary>
+  public sealed class JoinedWindowTests
+  {
+    /// <summary>
+    /// A wall on plane Y = 0 (x 0..5, rows 0–1) of a room owning cells (0..5, 0..1, 0..1), with 1×1 windows on row 1 at
+    /// x = 0, 1, 2 (ids 1–3) and x = 4 (id 4); links: 1–2 and 2–3 joined (ids 1, 2). Not realized yet.
+    /// </summary>
+    private static LevelMapEditor WallWithWindows()
+    {
+      var editor = new LevelMapEditor(new LilMap(), 1);
+      var space = editor.AddSpace();
+      var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["room"] });
+      editor.FillOwners(space, new LilBox(new LilPoint(0, 0, 0), new LilPoint(6, 2, 2)), area);
+      const EnBoundaryFlags flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable;
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = flags, Thickness = WallThickness });
+      editor.FillFaces(space, new LilFaceRect(EnDimension.Y, 0, 0, 0, 6, 2), new LilFace(wall, 0, 0, 0));
+      foreach (var x in new[] { 0, 1, 2, 4 })
+        editor.AddOpening(new LilOpeningSpec { SpaceId = space, Rect = new LilFaceRect(EnDimension.Y, 0, x, 1, 1, 1), Kind = EnOpeningKind.Window });
+      editor.AddLink(Joined(1, 2));
+      editor.AddLink(Joined(2, 3));
+      return editor;
+    }
+
+    /// <summary>Spec of a joined link between two openings.</summary>
+    private static LilObjectLinkSpec Joined(int a, int b) =>
+      new() { Kind = EnObjectLinkKind.Joined, A = LilMapObjectRef.Opening(a), B = LilMapObjectRef.Opening(b) };
+
+    /// <summary>The piece key of each opening 1–4.</summary>
+    private static string[] KeysOfWindows(LilMap map) =>
+      Enumerable.Range(1, 4).Select(id => map.Strings[PieceOf(map, EnPieceSource.Opening, id).AssetKey]).ToArray();
+
+    [Fact]
+    public void Realize_JoinedChainAndLoneWindow_PicksPartKeys()
+    {
+      // Arrange: The wall.
+      var editor = WallWithWindows();
+
+      // Act: Realize.
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: The chain is left, middle, right (U ascending); the lone window is small.
+      Assert.Equal([MapRealizerPlaceholder.WindowLeftKey, MapRealizerPlaceholder.WindowMiddleKey, MapRealizerPlaceholder.WindowRightKey, MapRealizerPlaceholder.WindowKey],
+        KeysOfWindows(editor.Map));
+    }
+
+    [Fact]
+    public void Realize_ReversedLinkEnds_PicksTheSameKeys()
+    {
+      // Arrange: The wall with its links stored the other way round.
+      var editor = WallWithWindows();
+      foreach (var link in editor.Map.ObjectLinks) (link.A, link.B) = (link.B, link.A);
+
+      // Act: Realize.
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: Sides come from the rects, not from the end order.
+      Assert.Equal([MapRealizerPlaceholder.WindowLeftKey, MapRealizerPlaceholder.WindowMiddleKey, MapRealizerPlaceholder.WindowRightKey, MapRealizerPlaceholder.WindowKey],
+        KeysOfWindows(editor.Map));
+    }
+
+    [Fact]
+    public void Realize_AfterUnjoining_RedoesBothWindowsLikeAFullRealization()
+    {
+      // Arrange: The wall, realized; a new revision.
+      var editor = WallWithWindows();
+      MapRealizerPlaceholder.Realize(editor);
+      editor.BeginRevision();
+
+      // Act: Unjoin 2–3 and realize again.
+      editor.RemoveLink(2);
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: Window 2 is now the right end, window 3 small; the same as realizing the map from scratch.
+      Assert.Equal([MapRealizerPlaceholder.WindowLeftKey, MapRealizerPlaceholder.WindowRightKey, MapRealizerPlaceholder.WindowKey, MapRealizerPlaceholder.WindowKey],
+        KeysOfWindows(editor.Map));
+      Assert.Equal(KeysOfWindows(FullyRealized(editor.Map)), KeysOfWindows(editor.Map));
+    }
+
+    [Fact]
+    public void Realize_AfterRemovingAJoinedWindow_TheNeighbourBecomesSmall()
+    {
+      // Arrange: The wall, realized; a new revision.
+      var editor = WallWithWindows();
+      MapRealizerPlaceholder.Realize(editor);
+      editor.BeginRevision();
+
+      // Act: Remove window 3 (the right end) and realize again.
+      editor.RemoveOpening(3);
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: Window 2 is now the right end of a two-part window.
+      Assert.True(editor.Map.Strings[PieceOf(editor.Map, EnPieceSource.Opening, 2).AssetKey] == MapRealizerPlaceholder.WindowRightKey,
+        $"Window 2 key: {editor.Map.Strings[PieceOf(editor.Map, EnPieceSource.Opening, 2).AssetKey]}.");
+    }
+
+    [Fact]
+    public void Realize_AfterRemovingJoinedPartnerInOtherChunk_RedoesTheSurvivor()
+    {
+      // Arrange: A wall on plane Y = 0 (x 0..17) with joined windows at x = 15 (chunk 0) and x = 16 (chunk 1), realized;
+      // a new revision.
+      var editor = new LevelMapEditor(new LilMap(), 1);
+      var space = editor.AddSpace();
+      var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["room"] });
+      editor.FillOwners(space, new LilBox(new LilPoint(0, 0, 0), new LilPoint(18, 2, 2)), area);
+      const EnBoundaryFlags flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable;
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = flags, Thickness = WallThickness });
+      editor.FillFaces(space, new LilFaceRect(EnDimension.Y, 0, 0, 0, 18, 2), new LilFace(wall, 0, 0, 0));
+      foreach (var x in new[] { ChunkAddressing.ChunkSizeX - 1, ChunkAddressing.ChunkSizeX })
+        editor.AddOpening(new LilOpeningSpec { SpaceId = space, Rect = new LilFaceRect(EnDimension.Y, 0, x, 1, 1, 1), Kind = EnOpeningKind.Window });
+      editor.AddLink(Joined(1, 2));
+      MapRealizerPlaceholder.Realize(editor);
+      editor.BeginRevision();
+
+      // Act: Remove the window in chunk 1 and realize again.
+      editor.RemoveOpening(2);
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: The window in chunk 0 was redone as a small window (its chunk was stamped though nothing in it changed).
+      var key = editor.Map.Strings[PieceOf(editor.Map, EnPieceSource.Opening, 1).AssetKey];
+      Assert.True(key == MapRealizerPlaceholder.WindowKey, $"Window 1 key: {key}.");
+    }
+
+    [Theory]
+    [InlineData(false, false, MapRealizerPlaceholder.WindowKey)]
+    [InlineData(false, true, MapRealizerPlaceholder.WindowLeftKey)]
+    [InlineData(true, true, MapRealizerPlaceholder.WindowMiddleKey)]
+    [InlineData(true, false, MapRealizerPlaceholder.WindowRightKey)]
+    public void WindowPartKey_MapsJoinedSides(bool joinedMin, bool joinedMax, string expected)
+    {
+      // Act/Assert: Each combination of joined sides has its key.
+      Assert.Equal(expected, MapRealizerPlaceholder.WindowPartKey(joinedMin, joinedMax));
+    }
+  }
+
+  #endregion
 }

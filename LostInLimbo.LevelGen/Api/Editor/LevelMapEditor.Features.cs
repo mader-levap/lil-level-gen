@@ -133,16 +133,26 @@ public sealed partial class LevelMapEditor
   #region Del features
 
   /// <summary>
-  /// Remove a feature: turns its cells back to <see cref="EnCellFill.Empty"/> (space bounds shrink; the faces
-  /// inside its box stay empty, so a builder rebuilds a slab there if it wants one), drops it from the
-  /// passage listing it and deletes the pieces sourced from it. A passage that loses an element goes back to
-  /// <see cref="EnPassageState.Planned"/>.
+  /// Remove a feature together with every object connected to it through <see cref="EnObjectLinkKind.Bound"/> links
+  /// (see <see cref="RemoveBoundGroup"/>). Each removed feature: turns its cells back to <see cref="EnCellFill.Empty"/>
+  /// (space bounds shrink; the faces inside its box stay empty, so a builder rebuilds a slab there if it wants one),
+  /// drops it from the passage listing it and deletes the pieces sourced from it. A passage that loses an element goes
+  /// back to <see cref="EnPassageState.Planned"/>.
   /// </summary>
   /// <param name="id">Id of a live feature.</param>
+  /// <returns>The removed objects, sorted by kind, then id; always contains the feature.</returns>
   /// <exception cref="ArgumentException">No such feature, or it is removed.</exception>
-  public void RemoveFeature(int id)
+  /// <exception cref="InvalidOperationException">A bound opening cannot be removed (a portal lies in it); nothing changed.</exception>
+  public IReadOnlyList<LilMapObjectRef> RemoveFeature(int id)
   {
-    var feature = GetLive(Map.Features, id, "Feature", nameof(id));
+    GetLive(Map.Features, id, "Feature", nameof(id));
+    return RemoveBoundGroup(LilMapObjectRef.Feature(id));
+  }
+
+  /// <summary>Remove one live feature; links are left to the caller.</summary>
+  private void RemoveSingleFeature(LilFeature feature)
+  {
+    var id = feature.Id;
     var space = Map.Spaces[feature.SpaceId - 1];
     var cellValue = LilCell.OfFeature(id);
     foreach (var cell in feature.Box.Cells())

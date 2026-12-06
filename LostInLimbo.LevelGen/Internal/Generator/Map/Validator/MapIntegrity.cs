@@ -99,7 +99,7 @@ internal static class MapIntegrity
       (nameof(map.BoundaryTypes), map.BoundaryTypes), (nameof(map.Finishes), map.Finishes), (nameof(map.EntityTypes), map.EntityTypes),
       (nameof(map.Openings), map.Openings),
       (nameof(map.Features), map.Features), (nameof(map.Passages), map.Passages), (nameof(map.Portals), map.Portals),
-      (nameof(map.Entities), map.Entities), (nameof(map.EntityLinks), map.EntityLinks), (nameof(map.Pieces), map.Pieces),
+      (nameof(map.Entities), map.Entities), (nameof(map.ObjectLinks), map.ObjectLinks), (nameof(map.Pieces), map.Pieces),
     ];
     foreach (var (name, list) in lists)
     {
@@ -140,7 +140,7 @@ internal static class MapIntegrity
     ReportNullEntries(map.Passages, "passage", id => LilIssueSubject.Passage(id + 1), issues);
     ReportNullEntries(map.Portals, "portal", id => LilIssueSubject.Portal(id + 1), issues);
     ReportNullEntries(map.Entities, "entity", id => LilIssueSubject.Entity(id + 1), issues);
-    ReportNullEntries(map.EntityLinks, "entity link", id => LilIssueSubject.EntityLink(id + 1), issues);
+    ReportNullEntries(map.ObjectLinks, "object link", id => LilIssueSubject.ObjectLink(id + 1), issues);
     ReportNullEntries(map.Pieces, "piece", LilIssueSubject.Piece, issues);
 
     ForEachEntry(map.Openings, (opening, index) =>
@@ -164,7 +164,7 @@ internal static class MapIntegrity
     ReportObjectIds(map.Passages, "Passage", LilIssueSubject.Passage, issues);
     ReportObjectIds(map.Portals, "Portal", LilIssueSubject.Portal, issues);
     ReportObjectIds(map.Entities, "Entity", LilIssueSubject.Entity, issues);
-    ReportObjectIds(map.EntityLinks, "Entity link", LilIssueSubject.EntityLink, issues);
+    ReportObjectIds(map.ObjectLinks, "Object link", LilIssueSubject.ObjectLink, issues);
 
     ForEachEntry(map.BoundaryTypes, (entry, index) =>
     {
@@ -292,7 +292,7 @@ internal static class MapIntegrity
     }
   }
 
-  /// <summary>Checks live openings, features, passages, portals, entities and entity links.</summary>
+  /// <summary>Checks live openings, features, passages, portals, entities and object links.</summary>
   private static void CheckObjectReferences(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     foreach (var opening in MapObjects.Live(map.Openings))
@@ -337,11 +337,11 @@ internal static class MapIntegrity
         issues.Error(EnIssueCode.MapTableIndexOutOfRange, $"Entity {entity.Id} has Type {entity.Type}; the entity type table has {map.EntityTypes.Count} entries.", subject);
     }
 
-    foreach (var link in MapObjects.Live(map.EntityLinks))
+    foreach (var link in MapObjects.Live(map.ObjectLinks))
     {
-      var subject = LilIssueSubject.EntityLink(link.Id);
-      CheckId(map.Entities, link.EntityA, required: true, allowRemoved: false, issues, subject, $"Entity link {link.Id} EntityA", LilIssueSubject.Entity);
-      CheckId(map.Entities, link.EntityB, required: true, allowRemoved: false, issues, subject, $"Entity link {link.Id} EntityB", LilIssueSubject.Entity);
+      var subject = LilIssueSubject.ObjectLink(link.Id);
+      CheckRef(map, link.A, issues, subject, $"Object link {link.Id} A");
+      CheckRef(map, link.B, issues, subject, $"Object link {link.Id} B");
     }
   }
 
@@ -462,6 +462,18 @@ internal static class MapIntegrity
 
     if (!allowRemoved && list[id - 1].Removed)
       issues.Error(EnIssueCode.MapReferenceRemoved, $"{field} {id} names a removed object.", holder, subjectOf(id));
+  }
+
+  /// <summary>Reports a link end whose kind names no linkable list, or whose id names no live object of its list.</summary>
+  private static void CheckRef(LilMap map, LilMapObjectRef reference, IssueCollector issues, LilIssueSubject holder, string field)
+  {
+    switch (reference.Kind)
+    {
+      case EnMapObjectKind.Opening: CheckId(map.Openings, reference.Id, required: true, allowRemoved: false, issues, holder, field, LilIssueSubject.Opening); break;
+      case EnMapObjectKind.Feature: CheckId(map.Features, reference.Id, required: true, allowRemoved: false, issues, holder, field, LilIssueSubject.Feature); break;
+      case EnMapObjectKind.Entity: CheckId(map.Entities, reference.Id, required: true, allowRemoved: false, issues, holder, field, LilIssueSubject.Entity); break;
+      default: issues.Error(EnIssueCode.MapReferenceMissing, $"{field} names object kind {reference.Kind}, which cannot be linked.", holder); break;
+    }
   }
 
   /// <summary>Reports a grid entry's id (0 = none) that names no object or a removed one.</summary>

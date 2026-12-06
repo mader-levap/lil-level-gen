@@ -83,7 +83,7 @@ internal static class MapBinaryReader
       Passages = ReadObjects(reader, "passage", MinPassageSize, ReadPassage),
       Portals = ReadObjects(reader, "portal", PortalSize, ReadPortal),
       Entities = ReadObjects(reader, "entity", MinEntitySize, ReadEntity),
-      EntityLinks = ReadObjects(reader, "entity link", EntityLinkSize, ReadEntityLink),
+      ObjectLinks = ReadObjects(reader, "object link", ObjectLinkSize, ReadObjectLink),
     };
 
     map.Pieces = ReadList(reader, "piece", MinPieceSize, ReadPiece);
@@ -250,18 +250,22 @@ internal static class MapBinaryReader
     };
   }
 
-  /// <summary>Reads an entity link.</summary>
-  private static LilEntityLink ReadEntityLink(BinaryReader reader, int id, bool removed)
+  /// <summary>Reads an object link.</summary>
+  private static LilObjectLink ReadObjectLink(BinaryReader reader, int id, bool removed)
   {
-    return new LilEntityLink
+    return new LilObjectLink
     {
       Id = id,
       Removed = removed,
-      Kind = ReadEnum<EnEntityLinkKind>(reader, "entity link kind"),
-      EntityA = reader.ReadInt32(),
-      EntityB = reader.ReadInt32(),
+      Kind = ReadEnum<EnObjectLinkKind>(reader, "object link kind"),
+      A = ReadObjectRef(reader),
+      B = ReadObjectRef(reader),
     };
   }
+
+  /// <summary>Reads an object reference: kind, id.</summary>
+  private static LilMapObjectRef ReadObjectRef(BinaryReader reader) =>
+    new(ReadEnum<EnMapObjectKind>(reader, "object link end kind"), reader.ReadInt32());
 
   /// <summary>Reads a piece.</summary>
   private static LilPiece ReadPiece(BinaryReader reader)
