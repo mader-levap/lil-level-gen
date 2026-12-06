@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
@@ -7,6 +6,7 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Generator;
 using LostInLimbo.LevelGen.Internal.Generator.Graph;
+using LostInLimbo.LevelGen.Tests.Helpers;
 using Xunit.Abstractions;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Graph;
@@ -73,9 +73,8 @@ public sealed class GraphPipelineHighDifficultyTests
       long seed = (long)difficulty * SeedsPerDifficulty + i;
 
       // Act: Run the pipeline once under the time budget.
-      var stopwatch = Stopwatch.StartNew();
-      var run = RunWithTimeout(difficulty, seed, out string? runError);
-      durations.Add(stopwatch.Elapsed.TotalMilliseconds);
+      var run = RunWithTimeout(difficulty, seed, out var elapsed, out string? runError);
+      durations.Add(elapsed.TotalMilliseconds);
 
       if (run is null)
       {
@@ -90,7 +89,7 @@ public sealed class GraphPipelineHighDifficultyTests
       // Assert: The same inputs reproduce the same graph.
       if (i < DeterminismSeedsPerDifficulty)
       {
-        var again = RunWithTimeout(difficulty, seed, out string? againError);
+        var again = RunWithTimeout(difficulty, seed, out _, out string? againError);
         if (again is null)
           violations.Add($"seed {seed}: second run: {againError}");
         else if (!HaveSameStructure(run.Value.Graph, again.Value.Graph))
@@ -123,32 +122,26 @@ public sealed class GraphPipelineHighDifficultyTests
   private readonly record struct PipelineRun(CnfLevelGeneration Config, PhaseRunResult Result, LilGraph Graph);
 
   /// <summary>
-  /// Runs config generation, prepass and graph generation on a worker task under <see cref="RunTimeout"/>.
+  /// Runs config generation, prepass and graph generation on a dedicated thread (<see cref="TimedRun"/>, so a busy
+  /// thread pool in a parallel test run does not count) within <see cref="RunTimeout"/> of its own run time.
   /// </summary>
   /// <param name="difficulty">Difficulty to generate for.</param>
   /// <param name="seed">Supporting config seed.</param>
+  /// <param name="elapsed">The run's own time; zero when it did not end.</param>
   /// <param name="error">Why the run produced no result; <see langword="null"/> on success.</param>
-  /// <returns>Run output, or <see langword="null"/> when the run threw or timed out.</returns>
-  private static PipelineRun? RunWithTimeout(int difficulty, long seed, out string? error)
+  /// <returns>Run output, or <see langword="null"/> when the run threw, hung or exceeded the budget.</returns>
+  private static PipelineRun? RunWithTimeout(int difficulty, long seed, out TimeSpan elapsed, out string? error)
   {
-    var task = Task.Run(() => RunPipeline(difficulty, seed));
-    try
+    var result = TimedRun.Run(() => RunPipeline(difficulty, seed));
+    elapsed = result.Elapsed;
+    error = result switch
     {
-      if (!task.Wait(RunTimeout))
-      {
-        error = $"timed out after {RunTimeout.TotalSeconds} s";
-        return null;
-      }
-    }
-    catch (AggregateException exception)
-    {
-      var inner = exception.InnerException ?? exception;
-      error = $"threw {inner.GetType().Name}: {inner.Message}";
-      return null;
-    }
-
-    error = null;
-    return task.Result;
+      { Finished: false } => $"did not end within the hang guard {TimedRun.DefaultHangGuard.TotalSeconds} s",
+      { Error: { } exception } => $"threw {exception.GetType().Name}: {exception.Message}",
+      _ when result.Elapsed > RunTimeout => $"took {result.Elapsed.TotalMilliseconds:F0} ms, budget {RunTimeout.TotalSeconds} s",
+      _ => null,
+    };
+    return error is null ? result.Value : null;
   }
 
   /// <summary>Runs config generation, prepass and graph generation synchronously.</summary>

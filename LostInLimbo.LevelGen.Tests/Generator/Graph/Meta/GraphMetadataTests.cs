@@ -1,6 +1,7 @@
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Meta;
+using LostInLimbo.LevelGen.Tests.Helpers;
 using static LostInLimbo.LevelGen.Tests.Generator.Graph.GraphTestCreate;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Graph.Meta;
@@ -735,12 +736,17 @@ public sealed class GraphMetadataTests
       return new LilGraph { Nodes = nodes, Edges = edges };
     }
 
-    /// <summary>Runs the metadata pass on a worker task and reports whether it finished in time.</summary>
+    /// <summary>
+    /// Runs the metadata pass on a dedicated thread (<see cref="TimedRun"/>, so a busy thread pool in a parallel test
+    /// run does not count) and asserts it ended without error within <see cref="PassTimeout"/> of its own run time.
+    /// </summary>
     /// <param name="graph">Graph to process in place.</param>
-    /// <returns>True when the pass finished within <see cref="PassTimeout"/>.</returns>
-    private static bool GenerateWithinBudget(LilGraph graph)
+    private static void AssertGeneratesWithinBudget(LilGraph graph)
     {
-      return Task.Run(() => new GraphMetadata(graph).Generate()).Wait(PassTimeout);
+      var result = TimedRun.Run(() => new GraphMetadata(graph).Generate());
+      Assert.True(result.Finished, $"Metadata pass did not end within the hang guard {TimedRun.DefaultHangGuard}.");
+      Assert.True(result.Error is null, $"Metadata pass threw: {result.Error}");
+      Assert.True(result.Elapsed < PassTimeout, $"Metadata pass took {result.Elapsed.TotalMilliseconds:F0} ms, budget {PassTimeout}.");
     }
 
     [Fact]
@@ -749,11 +755,8 @@ public sealed class GraphMetadataTests
       // Arrange: Ladder with an unrequired optional goal on nearly every node and no conditions.
       var graph = CreateLadderGraph(withGoals: true, withConditions: false);
 
-      // Act: Run the pass under the time budget.
-      var finished = GenerateWithinBudget(graph);
-
-      // Assert: Unrequired POIs do not blow up the search.
-      Assert.True(finished, $"Metadata pass did not finish within {PassTimeout}.");
+      // Act/Assert: Run the pass under the time budget: unrequired POIs do not blow up the search.
+      AssertGeneratesWithinBudget(graph);
     }
 
     [Fact]
@@ -762,11 +765,8 @@ public sealed class GraphMetadataTests
       // Arrange: Same ladder plus one solution and one conditional passage.
       var graph = CreateLadderGraph(withGoals: true, withConditions: true);
 
-      // Act: Run the pass under the time budget.
-      var finished = GenerateWithinBudget(graph);
-
-      // Assert: The search stays fast when some POIs do matter.
-      Assert.True(finished, $"Metadata pass did not finish within {PassTimeout}.");
+      // Act/Assert: Run the pass under the time budget: the search stays fast when some POIs do matter.
+      AssertGeneratesWithinBudget(graph);
     }
 
     [Fact]
@@ -777,8 +777,8 @@ public sealed class GraphMetadataTests
       var withoutGoals = CreateLadderGraph(withGoals: false, withConditions: true);
 
       // Act: Run the pass on both.
-      Assert.True(GenerateWithinBudget(withGoals), $"Metadata pass did not finish within {PassTimeout}.");
-      Assert.True(GenerateWithinBudget(withoutGoals), $"Metadata pass did not finish within {PassTimeout}.");
+      AssertGeneratesWithinBudget(withGoals);
+      AssertGeneratesWithinBudget(withoutGoals);
 
       // Assert: POIs no passage requires cannot change what is required to reach a node.
       AssertReachSame(withoutGoals, withGoals);
@@ -839,11 +839,8 @@ public sealed class GraphMetadataTests
       // Arrange: Chain with about forty guarded passages that shortcuts can bypass.
       var graph = CreateSkippableGuardChain();
 
-      // Act: Run the pass under the time budget.
-      var finished = GenerateWithinBudget(graph);
-
-      // Assert: Many conditions do not blow up the search.
-      Assert.True(finished, $"Metadata pass did not finish within {PassTimeout}.");
+      // Act/Assert: Run the pass under the time budget: many conditions do not blow up the search.
+      AssertGeneratesWithinBudget(graph);
     }
 
     [Fact]
@@ -853,7 +850,7 @@ public sealed class GraphMetadataTests
       var graph = CreateSkippableGuardChain();
 
       // Act: Run the pass under the time budget.
-      Assert.True(GenerateWithinBudget(graph), $"Metadata pass did not finish within {PassTimeout}.");
+      AssertGeneratesWithinBudget(graph);
 
       // Assert: Node 2 has no shortcut into it, so its guard is unavoidable. Every later node
       // can be entered either through its guard or over a shortcut, so it needs nothing.
