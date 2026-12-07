@@ -53,11 +53,15 @@ internal readonly record struct NotchFiller(Vector3 Min, Vector3 Max, LilBox Cel
 /// filler's quadrant (or, absent, the opposite one), its finish on the filler's side. An axis with no face takes the
 /// first non-zero finish of the other axes, in X, Y, Z order.
 /// </para>
+/// <para>
+/// Performance: faces are read through a <see cref="SpaceAccessor"/>; a vertex reads its twelve faces once (stopping
+/// at the first plane without a face) and derives the six edges leaving it from them; all working data are value types.
+/// </para>
 /// </remarks>
 internal static class NotchFillers
 {
   /// <summary>The three axes, in order.</summary>
-  private static readonly EnDimension[] Axes = [EnDimension.X, EnDimension.Y, EnDimension.Z];
+  internal static readonly EnDimension[] Axes = [EnDimension.X, EnDimension.Y, EnDimension.Z];
 
   /// <summary>Signs of the two sides of a grid line or plane, minus first.</summary>
   private static readonly int[] Signs = [-1, 1];
@@ -65,7 +69,29 @@ internal static class NotchFillers
   /// <summary>Thinner extents than this (metres) are no notch.</summary>
   private const float Epsilon = MapTolerances.PositionEpsilon;
 
+  /// <summary>Most breakpoints along one axis of a vertex octant: 0, the core extent, 4 face halves, 2 per edge filler (3).</summary>
+  private const int MaxBreakpoints = 12;
+
+  /// <summary>The result of an edge or vertex without fillers (shared, never modified).</summary>
+  private static readonly IReadOnlyList<NotchFiller> None = Array.Empty<NotchFiller>();
+
   #region Public
+
+  /// <summary>
+  /// Cells owning every face an edge's fillers are computed from: the edge's own and those around both end vertices
+  /// (2×2×2 cells each). Every filler of the edge carries this box as <see cref="NotchFiller.Cells"/>.
+  /// </summary>
+  /// <param name="start">Minimum end of the edge, a grid vertex.</param>
+  /// <param name="axis">Direction of the edge.</param>
+  /// <returns>The box: 2×2×2 cells around <paramref name="start"/>, grown by 1 along <paramref name="axis"/>.</returns>
+  public static LilBox EdgeCells(LilPoint start, EnDimension axis) =>
+    new(new LilPoint(start.X - 1, start.Y - 1, start.Z - 1), new LilPoint(2, 2, 2).Move(axis, 1));
+
+  /// <summary>Cells owning every face a vertex's fillers are computed from: the 2×2×2 cells around it.</summary>
+  /// <param name="vertex">The grid vertex.</param>
+  /// <returns>The box; every filler of the vertex carries it as <see cref="NotchFiller.Cells"/>.</returns>
+  public static LilBox VertexCells(LilPoint vertex) =>
+    new(new LilPoint(vertex.X - 1, vertex.Y - 1, vertex.Z - 1), new LilPoint(2, 2, 2));
 
   /// <summary>Fillers of a grid edge, in quadrant order (sb −/+, then sc −/+; b, c the other axes ascending).</summary>
   /// <param name="map">The map (boundary types).</param>
@@ -75,29 +101,129 @@ internal static class NotchFillers
   /// <returns>0 to 4 fillers.</returns>
   public static IReadOnlyList<NotchFiller> ForEdge(LilMap map, LilSpace space, LilPoint start, EnDimension axis)
   {
-    var edge = EdgeArms.Of(map, space, start, axis);
-    var fillers = new List<NotchFiller>();
-    if (edge.HalfB < Epsilon || edge.HalfC < Epsilon) return fillers;
+    var faces = space.CreateAccessor();
+    return ForEdge(map, ref faces, start, axis);
+  }
+
+  /// <summary>Fillers of a grid edge; see <see cref="ForEdge(LilMap, LilSpace, LilPoint, EnDimension)"/>.</summary>
+  /// <param name="map">The map (boundary types).</param>
+  /// <param name="faces">Reader of the space; reuse one across calls on the same space.</param>
+  /// <param name="start">Minimum end of the edge, a grid vertex.</param>
+  /// <param name="axis">Direction of the edge.</param>
+  /// <returns>0 to 4 fillers.</returns>
+  public static IReadOnlyList<NotchFiller> ForEdge(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis)
+  {
+    // The plane ⊥B first: without a face there (most edges) the plane ⊥C need not be read.
+    var (b0, c0) = Others(axis);
+    var planeBMinus = Arm.At(map, ref faces, start.Move(c0, -1), b0);
+    var planeBPlus = Arm.At(map, ref faces, start, b0);
+    if (MathF.Max(planeBMinus.Half, planeBPlus.Half) < Epsilon) return None;
+    var edge = new EdgeArms(b0, c0, planeBMinus, planeBPlus,
+      Arm.At(map, ref faces, start.Move(b0, -1), c0), Arm.At(map, ref faces, start, c0));
+    if (edge.HalfC < Epsilon) return None;
+    List<NotchFiller>? fillers = null;
     var (a, b, c) = (Index(axis), Index(edge.B), Index(edge.C));
-    // Cells owning every face read: the edge's own and those at both end vertices (2×2×2 around each).
-    var cells = new LilBox(new LilPoint(start.X - 1, start.Y - 1, start.Z - 1), new LilPoint(2, 2, 2).Move(axis, 1));
+    var cells = EdgeCells(start, axis);
+    var atStart = new FaceReader(map, faces, start);
+    var atEnd = new FaceReader(map, faces, start.Move(axis, 1));
     foreach (var signC in Signs)
     {
       foreach (var signB in Signs)
       {
         if (edge.Uncovered(signB, signC) is not var (lowB, lowC)) continue;
-        var startCut = EdgeCut(map, space, start, axis, 1, signB, signC, edge);
-        var endCut = EdgeCut(map, space, start.Move(axis, 1), axis, -1, signB, signC, edge);
+        var startCut = EdgeCut(ref atStart, axis, 1, signB, signC, in edge);
+        var endCut = EdgeCut(ref atEnd, axis, -1, signB, signC, in edge);
         if (1 - startCut - endCut < Epsilon) continue;
-        var min = new float[3];
-        var max = new float[3];
+        Triple<float> min = default, max = default;
         (min[a], max[a]) = (start.Get(axis) + startCut, start.Get(axis) + 1 - endCut);
         (min[b], max[b]) = Span(start.Get(edge.B), signB, lowB, edge.HalfB);
         (min[c], max[c]) = Span(start.Get(edge.C), signC, lowC, edge.HalfC);
-        fillers.Add(new NotchFiller(Vector(min), Vector(max), cells, edge.Finishes(signB, signC)));
+        (fillers ??= new List<NotchFiller>(4)).Add(new NotchFiller(Vector(min), Vector(max), cells, edge.Finishes(signB, signC)));
       }
     }
-    return fillers;
+    return fillers ?? None;
+  }
+
+  /// <summary>Fillers of a grid vertex, by octant (X sign fastest, minus first), boxes of one octant in merge order.</summary>
+  /// <param name="map">The map (boundary types).</param>
+  /// <param name="space">The space.</param>
+  /// <param name="vertex">The grid vertex.</param>
+  /// <returns>The fillers; empty when any axis has no face around the vertex.</returns>
+  public static IReadOnlyList<NotchFiller> ForVertex(LilMap map, LilSpace space, LilPoint vertex)
+  {
+    var faces = space.CreateAccessor();
+    return ForVertex(map, ref faces, vertex);
+  }
+
+  /// <summary>Fillers of a grid vertex; see <see cref="ForVertex(LilMap, LilSpace, LilPoint)"/>.</summary>
+  /// <param name="map">The map (boundary types).</param>
+  /// <param name="faces">Reader of the space; reuse one across calls on the same space.</param>
+  /// <param name="vertex">The grid vertex.</param>
+  /// <returns>The fillers; empty when any axis has no face around the vertex.</returns>
+  public static IReadOnlyList<NotchFiller> ForVertex(LilMap map, ref SpaceAccessor faces, LilPoint vertex)
+  {
+    if (!VertexFaces.TryRead(map, ref faces, vertex, out var around)) return None;
+    List<NotchFiller>? fillers = null;
+    var boxes = new List<(Triple<float> Low, Triple<float> High)>();
+    var cells = VertexCells(vertex);
+    for (var octant = 0; octant < 8; octant++)
+    {
+      var signs = new Triple<int>((octant & 1) != 0 ? 1 : -1, (octant & 2) != 0 ? 1 : -1, (octant & 4) != 0 ? 1 : -1);
+      var finishes = around.Finishes(signs);
+      boxes.Clear();
+      UncoveredBoxes(ref around, signs, boxes);
+      foreach (var (low, high) in boxes)
+      {
+        Triple<float> min = default, max = default;
+        for (var a = 0; a < 3; a++) (min[a], max[a]) = Span(vertex.Get(Axes[a]), signs[a], low[a], high[a]);
+        (fillers ??= new List<NotchFiller>()).Add(new NotchFiller(Vector(min), Vector(max), cells, finishes));
+      }
+    }
+    return fillers ?? None;
+  }
+
+  #endregion
+
+  #region Edge cuts
+
+  /// <summary>Where <see cref="EdgeCut{TFaces}"/> gets the faces around one vertex.</summary>
+  private interface IVertexFaceSource
+  {
+    /// <summary>The face on the plane ⊥<paramref name="axis"/> at the vertex in quadrant (signB, signC) of its other axes.</summary>
+    Arm Across(EnDimension axis, int signB, int signC);
+
+    /// <summary>The edge leaving the vertex along an axis towards a sign.</summary>
+    EdgeArms Edge(EnDimension axis, int sign);
+  }
+
+  /// <summary>Faces around a vertex read on demand, each at most once per request (for edges, whose end vertices are not loaded).</summary>
+  private struct FaceReader : IVertexFaceSource
+  {
+    /// <summary>The map (boundary types).</summary>
+    private readonly LilMap _map;
+
+    /// <summary>Reader of the space (a copy: caches separately from the caller's).</summary>
+    private SpaceAccessor _faces;
+
+    /// <summary>The vertex.</summary>
+    private readonly LilPoint _vertex;
+
+    /// <summary>Create a reader of the faces around a vertex.</summary>
+    public FaceReader(LilMap map, SpaceAccessor faces, LilPoint vertex) => (_map, _faces, _vertex) = (map, faces, vertex);
+
+    /// <inheritdoc/>
+    public Arm Across(EnDimension axis, int signB, int signC)
+    {
+      var (b, c) = Others(axis);
+      var cell = _vertex;
+      if (signB < 0) cell = cell.Move(b, -1);
+      if (signC < 0) cell = cell.Move(c, -1);
+      return Arm.At(_map, ref _faces, cell, axis);
+    }
+
+    /// <inheritdoc/>
+    public EdgeArms Edge(EnDimension axis, int sign) =>
+      EdgeArms.Of(_map, ref _faces, sign > 0 ? _vertex : _vertex.Move(axis, -1), axis);
   }
 
   /// <summary>
@@ -106,28 +232,25 @@ internal static class NotchFillers
   /// a lower axis leaving the vertex into the same octant whose cross-section overlaps this one. The vertex fills what
   /// such a cut leaves uncovered.
   /// </summary>
-  /// <param name="map">The map.</param>
-  /// <param name="space">The space.</param>
-  /// <param name="vertex">The end vertex.</param>
+  /// <typeparam name="TFaces">Source of the faces around the end vertex (a struct, so calls are not virtual).</typeparam>
+  /// <param name="vertex">Faces around the end vertex.</param>
   /// <param name="axis">Axis of the edge.</param>
   /// <param name="direction">Sign along the axis from the vertex into the edge.</param>
   /// <param name="signB">Quadrant sign on the edge's first other axis.</param>
   /// <param name="signC">Quadrant sign on the edge's second other axis.</param>
   /// <param name="edge">The edge's faces.</param>
   /// <returns>Distance from the vertex, metres; 0 when nothing cuts.</returns>
-  private static float EdgeCut(LilMap map, LilSpace space, LilPoint vertex, EnDimension axis, int direction, int signB, int signC, EdgeArms edge)
+  private static float EdgeCut<TFaces>(ref TFaces vertex, EnDimension axis, int direction, int signB, int signC, in EdgeArms edge)
+    where TFaces : struct, IVertexFaceSource
   {
-    var signs = new int[3];
+    var signs = default(Triple<int>);
     (signs[Index(axis)], signs[Index(edge.B)], signs[Index(edge.C)]) = (direction, signB, signC);
-    var across = vertex;
-    if (signB < 0) across = across.Move(edge.B, -1);
-    if (signC < 0) across = across.Move(edge.C, -1);
-    var cut = Arm.At(map, space, across, axis).Half;
+    var cut = vertex.Across(axis, signB, signC).Half;
     if (edge.Uncovered(signB, signC) is not var (lowB, lowC)) return cut;
     foreach (var other in Axes)
     {
       if (Index(other) >= Index(axis)) continue;
-      var crossing = EdgeArms.Of(map, space, signs[Index(other)] > 0 ? vertex : vertex.Move(other, -1), other);
+      var crossing = vertex.Edge(other, signs[Index(other)]);
       if (crossing.Uncovered(signs[Index(crossing.B)], signs[Index(crossing.C)]) is not var (crossLowB, crossLowC)) continue;
       // The axis shared by both cross-sections (neither this edge's axis nor the crossing one's).
       var shared = crossing.B == axis ? crossing.C : crossing.B;
@@ -137,38 +260,6 @@ internal static class NotchFillers
       cut = MathF.Max(cut, crossing.B == axis ? crossing.HalfB : crossing.HalfC);
     }
     return cut;
-  }
-  /// <summary>Fillers of a grid vertex, by octant (X sign fastest, minus first), boxes of one octant in merge order.</summary>
-  /// <param name="map">The map (boundary types).</param>
-  /// <param name="space">The space.</param>
-  /// <param name="vertex">The grid vertex.</param>
-  /// <returns>The fillers; empty when any axis has no face around the vertex.</returns>
-  public static IReadOnlyList<NotchFiller> ForVertex(LilMap map, LilSpace space, LilPoint vertex)
-  {
-    var fillers = new List<NotchFiller>();
-    var around = VertexFaces.Of(map, space, vertex);
-    if (around.Half[0] < Epsilon || around.Half[1] < Epsilon || around.Half[2] < Epsilon) return fillers;
-    var edges = new EdgeArms[3, 2];
-    foreach (var axis in Axes)
-    {
-      foreach (var sign in Signs)
-        edges[Index(axis), SignIndex(sign)] = EdgeArms.Of(map, space, sign > 0 ? vertex : vertex.Move(axis, -1), axis);
-    }
-    var context = new VertexContext(map, space, vertex, around, edges);
-    var cells = new LilBox(new LilPoint(vertex.X - 1, vertex.Y - 1, vertex.Z - 1), new LilPoint(2, 2, 2));
-    for (var octant = 0; octant < 8; octant++)
-    {
-      var signs = new[] { (octant & 1) != 0 ? 1 : -1, (octant & 2) != 0 ? 1 : -1, (octant & 4) != 0 ? 1 : -1 };
-      var finishes = around.Finishes(signs);
-      foreach (var (low, high) in UncoveredBoxes(context, signs))
-      {
-        var min = new float[3];
-        var max = new float[3];
-        for (var a = 0; a < 3; a++) (min[a], max[a]) = Span(vertex.Get(Axes[a]), signs[a], low[a], high[a]);
-        fillers.Add(new NotchFiller(Vector(min), Vector(max), cells, finishes));
-      }
-    }
-    return fillers;
   }
 
   #endregion
@@ -182,9 +273,9 @@ internal static class NotchFillers
     public bool IsPresent => Half >= Epsilon / 2;
 
     /// <summary>The face at an address, with its half-thickness.</summary>
-    public static Arm At(LilMap map, LilSpace space, LilPoint cell, EnDimension axis)
+    public static Arm At(LilMap map, ref SpaceAccessor faces, LilPoint cell, EnDimension axis)
     {
-      var face = space.GetFace(new LilFaceRef(cell, axis));
+      var face = faces.GetFace(new LilFaceRef(cell, axis));
       var half = face.BoundaryType == 0 || face.BoundaryType >= map.BoundaryTypes.Count ? 0 : map.BoundaryTypes[face.BoundaryType].Thickness / 2;
       return new Arm(face, half);
     }
@@ -197,44 +288,46 @@ internal static class NotchFillers
   /// The four faces containing a grid edge: on the plane ⊥<see cref="B"/> the arms towards −C and +C, on the plane
   /// ⊥<see cref="C"/> the arms towards −B and +B.
   /// </summary>
-  private sealed class EdgeArms
+  private readonly struct EdgeArms
   {
+    /// <summary>Arm on the plane ⊥B towards −C.</summary>
+    private readonly Arm _planeBMinus;
+
+    /// <summary>Arm on the plane ⊥B towards +C.</summary>
+    private readonly Arm _planeBPlus;
+
+    /// <summary>Arm on the plane ⊥C towards −B.</summary>
+    private readonly Arm _planeCMinus;
+
+    /// <summary>Arm on the plane ⊥C towards +B.</summary>
+    private readonly Arm _planeCPlus;
+
+    /// <summary>Create the arms of an edge whose other axes are <paramref name="b"/> and <paramref name="c"/> (ascending).</summary>
+    public EdgeArms(EnDimension b, EnDimension c, Arm planeBMinus, Arm planeBPlus, Arm planeCMinus, Arm planeCPlus)
+    {
+      (B, C) = (b, c);
+      (_planeBMinus, _planeBPlus, _planeCMinus, _planeCPlus) = (planeBMinus, planeBPlus, planeCMinus, planeCPlus);
+    }
+
     /// <summary>First other axis.</summary>
-    public EnDimension B { get; private init; }
+    public EnDimension B { get; }
 
     /// <summary>Second other axis.</summary>
-    public EnDimension C { get; private init; }
-
-    /// <summary>Arms on the plane ⊥B, by sign index of C.</summary>
-    public Arm[] OnPlaneB { get; } = new Arm[2];
-
-    /// <summary>Arms on the plane ⊥C, by sign index of B.</summary>
-    public Arm[] OnPlaneC { get; } = new Arm[2];
+    public EnDimension C { get; }
 
     /// <summary>Core half-extent along B: half the thickest arm on the plane ⊥B.</summary>
-    public float HalfB => MathF.Max(OnPlaneB[0].Half, OnPlaneB[1].Half);
+    public float HalfB => MathF.Max(_planeBMinus.Half, _planeBPlus.Half);
 
     /// <summary>Core half-extent along C.</summary>
-    public float HalfC => MathF.Max(OnPlaneC[0].Half, OnPlaneC[1].Half);
-
-    /// <summary>Cells owning the four faces.</summary>
-    public LilBox Cells { get; private init; }
+    public float HalfC => MathF.Max(_planeCMinus.Half, _planeCPlus.Half);
 
     /// <summary>The faces of the edge from a vertex along an axis.</summary>
-    public static EdgeArms Of(LilMap map, LilSpace space, LilPoint start, EnDimension axis)
+    public static EdgeArms Of(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis)
     {
       var (b, c) = Others(axis);
-      var edge = new EdgeArms
-      {
-        B = b, C = c,
-        Cells = new LilBox(start.Move(b, -1).Move(c, -1), new LilPoint(1, 1, 1).Move(b, 1).Move(c, 1)),
-      };
-      foreach (var sign in Signs)
-      {
-        edge.OnPlaneB[SignIndex(sign)] = Arm.At(map, space, sign < 0 ? start.Move(c, -1) : start, b);
-        edge.OnPlaneC[SignIndex(sign)] = Arm.At(map, space, sign < 0 ? start.Move(b, -1) : start, c);
-      }
-      return edge;
+      return new EdgeArms(b, c,
+        Arm.At(map, ref faces, start.Move(c, -1), b), Arm.At(map, ref faces, start, b),
+        Arm.At(map, ref faces, start.Move(b, -1), c), Arm.At(map, ref faces, start, c));
     }
 
     /// <summary>
@@ -243,74 +336,123 @@ internal static class NotchFillers
     /// </summary>
     public (float LowB, float LowC)? Uncovered(int signB, int signC)
     {
-      var lowB = OnPlaneB[SignIndex(signC)].Half;
-      var lowC = OnPlaneC[SignIndex(signB)].Half;
+      var lowB = (signC > 0 ? _planeBPlus : _planeBMinus).Half;
+      var lowC = (signB > 0 ? _planeCPlus : _planeCMinus).Half;
       return HalfB - lowB >= Epsilon && HalfC - lowC >= Epsilon ? (lowB, lowC) : null;
     }
-
 
     /// <summary>Finishes of the filler in a quadrant.</summary>
     public LilPieceFinishes Finishes(int signB, int signC)
     {
       // Slab rule: a Z-plane arm decides every side.
-      if (C == EnDimension.Z && Pick(OnPlaneC, signB) is { } slabC) return LilPieceFinishes.All(slabC.FinishOn(signC));
-      if (B == EnDimension.Z && Pick(OnPlaneB, signC) is { } slabB) return LilPieceFinishes.All(slabB.FinishOn(signB));
-      var finishes = new ushort[3];
-      finishes[Index(B)] = Pick(OnPlaneB, signC)?.FinishOn(signB) ?? 0;
-      finishes[Index(C)] = Pick(OnPlaneC, signB)?.FinishOn(signC) ?? 0;
+      if (C == EnDimension.Z && Pick(_planeCMinus, _planeCPlus, signB) is { } slabC) return LilPieceFinishes.All(slabC.FinishOn(signC));
+      if (B == EnDimension.Z && Pick(_planeBMinus, _planeBPlus, signC) is { } slabB) return LilPieceFinishes.All(slabB.FinishOn(signB));
+      var finishes = default(Triple<ushort>);
+      finishes[Index(B)] = Pick(_planeBMinus, _planeBPlus, signC)?.FinishOn(signB) ?? 0;
+      finishes[Index(C)] = Pick(_planeCMinus, _planeCPlus, signB)?.FinishOn(signC) ?? 0;
       return Fallback(finishes);
     }
 
     /// <summary>The arm towards a sign if present, else the opposite one if present.</summary>
-    private static Arm? Pick(Arm[] arms, int sign)
+    private static Arm? Pick(Arm minus, Arm plus, int sign)
     {
-      if (arms[SignIndex(sign)].IsPresent) return arms[SignIndex(sign)];
-      return arms[SignIndex(-sign)].IsPresent ? arms[SignIndex(-sign)] : null;
+      var (toward, opposite) = sign > 0 ? (plus, minus) : (minus, plus);
+      if (toward.IsPresent) return toward;
+      return opposite.IsPresent ? opposite : null;
     }
   }
 
-  /// <summary>The twelve faces around a grid vertex: per axis, the four on its plane by quadrant.</summary>
-  private sealed class VertexFaces
+  /// <summary>
+  /// The twelve faces around a grid vertex: per axis, the four on its plane by quadrant (bit 0: the first other axis'
+  /// cell is the vertex's, not one below; bit 1: the same for the second). Holds every face of the six edges leaving the
+  /// vertex, so they need no reads.
+  /// </summary>
+  private struct VertexFaces : IVertexFaceSource
   {
-    /// <summary>Faces by axis index, then quadrant index (bit 0: sign of the first other axis, bit 1: the second).</summary>
-    public Arm[,] Faces { get; } = new Arm[3, 4];
+    /// <summary>Faces by axis index, then quadrant.</summary>
+    private readonly Triple<Quad<Arm>> _faces;
 
-    /// <summary>Core half-extent per axis: half the thickest face on that axis's plane.</summary>
-    public float[] Half { get; } = new float[3];
+    /// <summary>Create from the faces and the core half-extents.</summary>
+    private VertexFaces(Triple<Quad<Arm>> faces, Triple<float> half) => (_faces, Half) = (faces, half);
 
-    /// <summary>The faces around a vertex.</summary>
-    public static VertexFaces Of(LilMap map, LilSpace space, LilPoint vertex)
+    /// <summary>Core half-extent per axis index: half the thickest face on that axis's plane.</summary>
+    public Triple<float> Half { get; }
+
+    /// <summary>
+    /// Read the faces around a vertex plane by plane (X, Y, Z), stopping at the first plane whose thickest face is
+    /// thinner than <see cref="Epsilon"/>: such a vertex has no fillers.
+    /// </summary>
+    /// <returns>Whether every plane has a face; when false, <paramref name="around"/> is incomplete.</returns>
+    public static bool TryRead(LilMap map, ref SpaceAccessor faces, LilPoint vertex, out VertexFaces around)
     {
-      var around = new VertexFaces();
+      var planes = default(Triple<Quad<Arm>>);
+      var halves = default(Triple<float>);
       for (var a = 0; a < 3; a++)
       {
         var (b, c) = Others(Axes[a]);
+        var quad = default(Quad<Arm>);
+        var half = 0f;
         for (var quadrant = 0; quadrant < 4; quadrant++)
         {
           var cell = vertex;
           if ((quadrant & 1) == 0) cell = cell.Move(b, -1);
           if ((quadrant & 2) == 0) cell = cell.Move(c, -1);
-          var arm = Arm.At(map, space, cell, Axes[a]);
-          around.Faces[a, quadrant] = arm;
-          around.Half[a] = MathF.Max(around.Half[a], arm.Half);
+          var arm = Arm.At(map, ref faces, cell, Axes[a]);
+          quad[quadrant] = arm;
+          half = MathF.Max(half, arm.Half);
+        }
+        planes[a] = quad;
+        halves[a] = half;
+        if (half < Epsilon)
+        {
+          around = default;
+          return false;
         }
       }
-      return around;
+      around = new VertexFaces(planes, halves);
+      return true;
+    }
+
+    /// <summary>The face on axis index a's plane in a quadrant.</summary>
+    public readonly Arm Face(int a, int quadrant) => _faces[a][quadrant];
+
+    /// <inheritdoc/>
+    public readonly Arm Across(EnDimension axis, int signB, int signC) =>
+      Face(Index(axis), (signB > 0 ? 1 : 0) | (signC > 0 ? 2 : 0));
+
+    /// <inheritdoc/>
+    public readonly EdgeArms Edge(EnDimension axis, int sign)
+    {
+      // The edge's cells lie at the vertex (bit 1) or one below (bit 0) along its axis, per sign; its arms on the
+      // plane ⊥b reach towards −c (bit 0) and +c (bit 1), those on the plane ⊥c towards −b and +b.
+      var (b, c) = Others(axis);
+      int o = Index(axis), ib = Index(b), ic = Index(c);
+      var bitO = sign > 0 ? 1 : 0;
+      return new EdgeArms(b, c,
+        FaceAt(ib, o, bitO, ic, 0), FaceAt(ib, o, bitO, ic, 1),
+        FaceAt(ic, o, bitO, ib, 0), FaceAt(ic, o, bitO, ib, 1));
+    }
+
+    /// <summary>The face on plane index p whose cell has the given bits along p's two other axes u and w.</summary>
+    private readonly Arm FaceAt(int p, int u, int bitU, int w, int bitW)
+    {
+      var first = Index(Others(Axes[p]).B);
+      return Face(p, first == u ? bitU | (bitW << 1) : bitW | (bitU << 1));
     }
 
     /// <summary>The face on axis a's plane in the quadrant of an octant.</summary>
-    public Arm InOctant(int a, int[] signs)
+    public readonly Arm InOctant(int a, Triple<int> signs)
     {
       var (b, c) = Others(Axes[a]);
-      return Faces[a, (signs[Index(b)] > 0 ? 1 : 0) | (signs[Index(c)] > 0 ? 2 : 0)];
+      return Face(a, (signs[Index(b)] > 0 ? 1 : 0) | (signs[Index(c)] > 0 ? 2 : 0));
     }
 
     /// <summary>Finishes of the fillers of an octant.</summary>
-    public LilPieceFinishes Finishes(int[] signs)
+    public readonly LilPieceFinishes Finishes(Triple<int> signs)
     {
       var z = Index(EnDimension.Z);
       if (Best(z, signs) is { } slab) return LilPieceFinishes.All(slab.FinishOn(signs[z]));
-      var finishes = new ushort[3];
+      var finishes = default(Triple<ushort>);
       for (var a = 0; a < 3; a++) finishes[a] = Best(a, signs)?.FinishOn(signs[a]) ?? 0;
       return Fallback(finishes);
     }
@@ -319,14 +461,14 @@ internal static class NotchFillers
     /// The present face on axis a's plane nearest the octant: most signs in common with its quadrant, then quadrant
     /// order. Null when the plane has none.
     /// </summary>
-    private Arm? Best(int a, int[] signs)
+    private readonly Arm? Best(int a, Triple<int> signs)
     {
       var (b, c) = Others(Axes[a]);
       Arm? best = null;
       var bestScore = -1;
       for (var quadrant = 0; quadrant < 4; quadrant++)
       {
-        var arm = Faces[a, quadrant];
+        var arm = Face(a, quadrant);
         if (!arm.IsPresent) continue;
         var score = (((quadrant & 1) != 0) == (signs[Index(b)] > 0) ? 1 : 0) + (((quadrant & 2) != 0) == (signs[Index(c)] > 0) ? 1 : 0);
         if (score > bestScore) (best, bestScore) = (arm, score);
@@ -339,123 +481,218 @@ internal static class NotchFillers
 
   #region Vertex boxes
 
-  /// <summary>What the vertex boxes are computed from: the faces around the vertex and the six edges leaving it.</summary>
-  private sealed record VertexContext(LilMap Map, LilSpace Space, LilPoint Vertex, VertexFaces Around, EdgeArms[,] Edges)
+  /// <summary>
+  /// The filler of the edge along axis index a into an octant, as distance ranges from the vertex per axis index
+  /// (along a: from its cut onwards).
+  /// </summary>
+  /// <returns>Whether the edge has a filler there.</returns>
+  private static bool TryEdgeFiller(ref VertexFaces around, int a, Triple<int> signs, out Triple<float> low, out Triple<float> high)
   {
-    /// <summary>The edge leaving the vertex along an axis index towards a sign.</summary>
-    public EdgeArms Edge(int a, int sign) => Edges[a, SignIndex(sign)];
-
-    /// <summary>
-    /// The filler of the edge along axis index a into an octant, as distance ranges from the vertex per axis index
-    /// (along a: from its cut onwards), or null when it has none.
-    /// </summary>
-    public (float[] Low, float[] High)? EdgeFiller(int a, int[] signs)
-    {
-      var edge = Edge(a, signs[a]);
-      int b = Index(edge.B), c = Index(edge.C);
-      if (edge.Uncovered(signs[b], signs[c]) is not var (lowB, lowC)) return null;
-      var low = new float[3];
-      var high = new float[3];
-      (low[a], high[a]) = (EdgeCut(Map, Space, Vertex, Axes[a], signs[a], signs[b], signs[c], edge), float.MaxValue);
-      (low[b], high[b]) = (lowB, edge.HalfB);
-      (low[c], high[c]) = (lowC, edge.HalfC);
-      return (low, high);
-    }
+    low = default;
+    high = default;
+    var edge = around.Edge(Axes[a], signs[a]);
+    int b = Index(edge.B), c = Index(edge.C);
+    if (edge.Uncovered(signs[b], signs[c]) is not var (lowB, lowC)) return false;
+    (low[a], high[a]) = (EdgeCut(ref around, Axes[a], signs[a], signs[b], signs[c], in edge), float.MaxValue);
+    (low[b], high[b]) = (lowB, edge.HalfB);
+    (low[c], high[c]) = (lowC, edge.HalfC);
+    return true;
   }
 
   /// <summary>
-  /// The uncovered parts of an octant's core as boxes of distances from the vertex (per axis index), merged greedily.
+  /// The uncovered parts of an octant's core as boxes of distances from the vertex (per axis index), merged greedily,
+  /// appended to <paramref name="boxes"/>.
   /// </summary>
-  private static List<(float[] Low, float[] High)> UncoveredBoxes(VertexContext context, int[] signs)
+  private static void UncoveredBoxes(ref VertexFaces around, Triple<int> signs, List<(Triple<float> Low, Triple<float> High)> boxes)
   {
-    var fillers = new List<(float[] Low, float[] High)>();
+    Span<Triple<float>> lows = stackalloc Triple<float>[3];
+    Span<Triple<float>> highs = stackalloc Triple<float>[3];
+    var count = 0;
     for (var a = 0; a < 3; a++)
-      if (context.EdgeFiller(a, signs) is { } filler) fillers.Add(filler);
-    var breaks = new List<float>[3];
-    for (var a = 0; a < 3; a++) breaks[a] = Breakpoints(a, context.Around, fillers);
-    var size = new[] { breaks[0].Count - 1, breaks[1].Count - 1, breaks[2].Count - 1 };
-    var open = new bool[size[0], size[1], size[2]];
+    {
+      if (!TryEdgeFiller(ref around, a, signs, out var low, out var high)) continue;
+      lows[count] = low;
+      highs[count] = high;
+      count++;
+    }
+    lows = lows[..count];
+    highs = highs[..count];
+
+    Span<float> breaksX = stackalloc float[MaxBreakpoints];
+    Span<float> breaksY = stackalloc float[MaxBreakpoints];
+    Span<float> breaksZ = stackalloc float[MaxBreakpoints];
+    breaksX = breaksX[..Breakpoints(0, in around, lows, highs, breaksX)];
+    breaksY = breaksY[..Breakpoints(1, in around, lows, highs, breaksY)];
+    breaksZ = breaksZ[..Breakpoints(2, in around, lows, highs, breaksZ)];
+    var size = new Triple<int>(breaksX.Length - 1, breaksY.Length - 1, breaksZ.Length - 1);
+    Span<bool> open = stackalloc bool[size[0] * size[1] * size[2]];
     for (var k = 0; k < size[2]; k++)
     for (var j = 0; j < size[1]; j++)
     for (var i = 0; i < size[0]; i++)
     {
-      var centre = new[] { Mid(breaks[0], i), Mid(breaks[1], j), Mid(breaks[2], k) };
-      open[i, j, k] = !IsCovered(centre, context.Around, fillers, signs);
+      var centre = new Triple<float>(Mid(breaksX, i), Mid(breaksY, j), Mid(breaksZ, k));
+      open[OpenIndex(size, i, j, k)] = !IsCovered(centre, in around, lows, highs, signs);
     }
-    return Merge(open, size, breaks);
+    Merge(open, size, breaksX, breaksY, breaksZ, boxes);
   }
 
-  /// <summary>Sorted distinct bounds along an axis: 0, every face half-thickness and edge filler bound, up to the core extent.</summary>
-  private static List<float> Breakpoints(int a, VertexFaces around, List<(float[] Low, float[] High)> fillers)
+  /// <summary>
+  /// Sorted distinct bounds along an axis: 0, every face half-thickness and edge filler bound, up to the core extent.
+  /// </summary>
+  /// <returns>Number of bounds written to <paramref name="result"/>.</returns>
+  private static int Breakpoints(int a, in VertexFaces around, ReadOnlySpan<Triple<float>> lows, ReadOnlySpan<Triple<float>> highs, Span<float> result)
   {
     var limit = around.Half[a];
-    var values = new List<float> { 0, limit };
-    for (var quadrant = 0; quadrant < 4; quadrant++) values.Add(around.Faces[a, quadrant].Half);
-    foreach (var (low, high) in fillers)
+    Span<float> values = stackalloc float[MaxBreakpoints];
+    var count = 0;
+    values[count++] = 0;
+    values[count++] = limit;
+    for (var quadrant = 0; quadrant < 4; quadrant++) values[count++] = around.Face(a, quadrant).Half;
+    for (var index = 0; index < lows.Length; index++)
     {
-      values.Add(low[a]);
-      values.Add(high[a]);
+      values[count++] = lows[index][a];
+      values[count++] = highs[index][a];
     }
-    values.Sort();
-    var result = new List<float>();
-    foreach (var value in values)
+    // Insertion sort: equal values are interchangeable, so any correct sort gives the same sequence.
+    for (var index = 1; index < count; index++)
     {
-      var clipped = MathF.Min(MathF.Max(value, 0), limit);
-      if (result.Count == 0 || clipped - result[result.Count - 1] >= Epsilon / 2) result.Add(clipped);
+      var value = values[index];
+      var at = index - 1;
+      while (at >= 0 && values[at] > value)
+      {
+        values[at + 1] = values[at];
+        at--;
+      }
+      values[at + 1] = value;
     }
-    result[result.Count - 1] = limit;
-    return result;
+    var written = 0;
+    for (var index = 0; index < count; index++)
+    {
+      var clipped = MathF.Min(MathF.Max(values[index], 0), limit);
+      if (written == 0 || clipped - result[written - 1] >= Epsilon / 2) result[written++] = clipped;
+    }
+    result[written - 1] = limit;
+    return written;
   }
 
   /// <summary>Whether a point (distances from the vertex per axis index) of an octant lies in a panel or an edge filler.</summary>
-  private static bool IsCovered(float[] point, VertexFaces around, List<(float[] Low, float[] High)> fillers, int[] signs)
+  private static bool IsCovered(Triple<float> point, in VertexFaces around, ReadOnlySpan<Triple<float>> lows, ReadOnlySpan<Triple<float>> highs, Triple<int> signs)
   {
     for (var a = 0; a < 3; a++)
       if (point[a] <= around.InOctant(a, signs).Half) return true;
-    foreach (var (low, high) in fillers)
+    for (var index = 0; index < lows.Length; index++)
     {
+      var (low, high) = (lows[index], highs[index]);
       if (point[0] > low[0] && point[0] < high[0] && point[1] > low[1] && point[1] < high[1] && point[2] > low[2] && point[2] < high[2])
         return true;
     }
     return false;
   }
+
   /// <summary>Merge open grid cells into boxes: grow along X, then Y, then Z, starting from the first open cell in Z, Y, X order.</summary>
-  private static List<(float[] Low, float[] High)> Merge(bool[,,] open, int[] size, List<float>[] breaks)
+  private static void Merge(Span<bool> open, Triple<int> size, ReadOnlySpan<float> breaksX, ReadOnlySpan<float> breaksY, ReadOnlySpan<float> breaksZ,
+    List<(Triple<float> Low, Triple<float> High)> boxes)
   {
-    var boxes = new List<(float[] Low, float[] High)>();
     for (var k = 0; k < size[2]; k++)
     for (var j = 0; j < size[1]; j++)
     for (var i = 0; i < size[0]; i++)
     {
-      if (!open[i, j, k]) continue;
+      if (!open[OpenIndex(size, i, j, k)]) continue;
       var i2 = i;
-      while (i2 + 1 < size[0] && open[i2 + 1, j, k]) i2++;
+      while (i2 + 1 < size[0] && open[OpenIndex(size, i2 + 1, j, k)]) i2++;
       var j2 = j;
-      while (j2 + 1 < size[1] && AllOpen(open, i, i2, j2 + 1, j2 + 1, k, k)) j2++;
+      while (j2 + 1 < size[1] && AllOpen(open, size, i, i2, j2 + 1, j2 + 1, k, k)) j2++;
       var k2 = k;
-      while (k2 + 1 < size[2] && AllOpen(open, i, i2, j, j2, k2 + 1, k2 + 1)) k2++;
+      while (k2 + 1 < size[2] && AllOpen(open, size, i, i2, j, j2, k2 + 1, k2 + 1)) k2++;
       for (var z = k; z <= k2; z++)
       for (var y = j; y <= j2; y++)
       for (var x = i; x <= i2; x++)
-        open[x, y, z] = false;
-      boxes.Add(([breaks[0][i], breaks[1][j], breaks[2][k]], [breaks[0][i2 + 1], breaks[1][j2 + 1], breaks[2][k2 + 1]]));
+        open[OpenIndex(size, x, y, z)] = false;
+      boxes.Add((new Triple<float>(breaksX[i], breaksY[j], breaksZ[k]), new Triple<float>(breaksX[i2 + 1], breaksY[j2 + 1], breaksZ[k2 + 1])));
     }
-    return boxes;
   }
 
   /// <summary>Whether every cell of an index range (inclusive) is open.</summary>
-  private static bool AllOpen(bool[,,] open, int i1, int i2, int j1, int j2, int k1, int k2)
+  private static bool AllOpen(Span<bool> open, Triple<int> size, int i1, int i2, int j1, int j2, int k1, int k2)
   {
     for (var z = k1; z <= k2; z++)
     for (var y = j1; y <= j2; y++)
     for (var x = i1; x <= i2; x++)
-      if (!open[x, y, z]) return false;
+      if (!open[OpenIndex(size, x, y, z)]) return false;
     return true;
   }
+
+  /// <summary>Index of grid cell (i, j, k) in the flat open-cell grid (X fastest).</summary>
+  private static int OpenIndex(Triple<int> size, int i, int j, int k) => i + size[0] * (j + size[1] * k);
 
   #endregion
 
   #region Helpers
+
+  /// <summary>Three values by axis index (X 0, Y 1, Z 2); a mutable value type for scratch data.</summary>
+  private struct Triple<T> where T : unmanaged
+  {
+    /// <summary>Value for X.</summary>
+    private T _x;
+
+    /// <summary>Value for Y.</summary>
+    private T _y;
+
+    /// <summary>Value for Z.</summary>
+    private T _z;
+
+    /// <summary>Create from the three values.</summary>
+    public Triple(T x, T y, T z) => (_x, _y, _z) = (x, y, z);
+
+    /// <summary>The value of an axis index.</summary>
+    public T this[int axis]
+    {
+      readonly get => axis switch { 0 => _x, 1 => _y, 2 => _z, _ => throw new ArgumentOutOfRangeException(nameof(axis)) };
+      set
+      {
+        switch (axis)
+        {
+          case 0: _x = value; break;
+          case 1: _y = value; break;
+          case 2: _z = value; break;
+          default: throw new ArgumentOutOfRangeException(nameof(axis));
+        }
+      }
+    }
+  }
+
+  /// <summary>Four values by quadrant index; a mutable value type for scratch data.</summary>
+  private struct Quad<T> where T : unmanaged
+  {
+    /// <summary>Value of quadrant 0.</summary>
+    private T _q0;
+
+    /// <summary>Value of quadrant 1.</summary>
+    private T _q1;
+
+    /// <summary>Value of quadrant 2.</summary>
+    private T _q2;
+
+    /// <summary>Value of quadrant 3.</summary>
+    private T _q3;
+
+    /// <summary>The value of a quadrant index.</summary>
+    public T this[int quadrant]
+    {
+      readonly get => quadrant switch { 0 => _q0, 1 => _q1, 2 => _q2, 3 => _q3, _ => throw new ArgumentOutOfRangeException(nameof(quadrant)) };
+      set
+      {
+        switch (quadrant)
+        {
+          case 0: _q0 = value; break;
+          case 1: _q1 = value; break;
+          case 2: _q2 = value; break;
+          case 3: _q3 = value; break;
+          default: throw new ArgumentOutOfRangeException(nameof(quadrant));
+        }
+      }
+    }
+  }
 
   /// <summary>The other two axes of an axis, ascending.</summary>
   private static (EnDimension B, EnDimension C) Others(EnDimension axis) => axis switch
@@ -469,27 +706,24 @@ internal static class NotchFillers
   /// <summary>Index of an axis: X 0, Y 1, Z 2.</summary>
   private static int Index(EnDimension axis) => (int)axis;
 
-  /// <summary>Index of a sign: minus 0, plus 1.</summary>
-  private static int SignIndex(int sign) => sign > 0 ? 1 : 0;
-
   /// <summary>Coordinate range of the distances [low, high] from a grid line at a coordinate, on the side with a sign.</summary>
   private static (float Min, float Max) Span(int line, int sign, float low, float high) =>
     sign > 0 ? (line + low, line + high) : (line - high, line - low);
 
   /// <summary>Middle of interval i of sorted bounds.</summary>
-  private static float Mid(List<float> bounds, int i) => (bounds[i] + bounds[i + 1]) / 2;
+  private static float Mid(ReadOnlySpan<float> bounds, int i) => (bounds[i] + bounds[i + 1]) / 2;
 
   /// <summary>A vector from three components by axis index.</summary>
-  private static Vector3 Vector(float[] values) => new(values[0], values[1], values[2]);
+  private static Vector3 Vector(Triple<float> values) => new(values[0], values[1], values[2]);
 
   /// <summary>Give every axis without a finish the first non-zero finish of the axes, in X, Y, Z order.</summary>
-  private static LilPieceFinishes Fallback(ushort[] finishes)
+  private static LilPieceFinishes Fallback(Triple<ushort> finishes)
   {
     var first = (ushort)0;
-    foreach (var finish in finishes)
+    for (var a = 0; a < 3; a++)
     {
-      if (finish == 0) continue;
-      first = finish;
+      if (finishes[a] == 0) continue;
+      first = finishes[a];
       break;
     }
     return new LilPieceFinishes(Or(finishes[0], first), Or(finishes[1], first), Or(finishes[2], first));

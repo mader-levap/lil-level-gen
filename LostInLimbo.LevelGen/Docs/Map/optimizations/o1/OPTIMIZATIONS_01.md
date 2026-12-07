@@ -7,7 +7,8 @@ Paths are relative to `LostInLimbo.LevelGen/`. Line numbers are as of 2026-12-07
 ## Status
 
 - Written 2026-12-07 from a code review. P0 done 2026-12-07: profiled, then the phases were renumbered into the measured order (see "Order of work").
-- P1 done 2026-12-07: 2.20 → 1.39 ms and 2123 → 1593 KB mean per run, output identical. Next: P2.
+- P1 done 2026-12-07: 2.20 → 1.39 ms and 2123 → 1593 KB mean per run, output identical.
+- P2 done 2026-12-07 (with P3's first item and its `Touches` rewrite): 1.39 → 1.27 ms and 1593 → 1295 KB mean per run, output identical. Next: P3.
 - Do not execute without an explicit command.
 - Stop after every phase.
 
@@ -133,7 +134,20 @@ Stop after each phase. Each item gives its location, how often it runs, the prob
     - **Fix:** create it with capacity `map.Strings.Count`. Find out why growth costs this much at this table size, for example whether the string table is larger than expected.
   - **Keep:** issue codes, messages, subjects and their order must be identical. Existing validator tests compare them.
 
-- **P2. NotchFillers rewrite.** `Internal/Generator/Map/Realizers/NotchFillers.cs`.
+- **P2. NotchFillers rewrite.** `Internal/Generator/Map/Realizers/NotchFillers.cs`. *(done 2026-12-07)*
+  - **Result:**
+    - SeedSweep (P0 options, 3 sweeps each, timing noise about ±3 %): mean generation time 1.39 → 1.27 ms (−9 %), median 1.34 → 1.22 ms. Mean allocation 1593 → 1295 KB per run (−19 %).
+    - `report_map.md` and the non-timing `runs.csv` columns are identical to the P1 run.
+    - The sweep compares only piece counts, so identity was also proven by two temporary checks, deleted afterwards: a verbatim copy of the old `NotchFillers` as an oracle, compared exactly on 500 random face configurations (every vertex and edge of 27 vertices each); and a hash of every piece (key, transform bits, finishes, source) of 300 sweep seeds, compared before and after.
+    - Profile (`TestResults/Profiling/p2.*`): NotchFillers 18.6 % → 11.5 % of generator time (about −38 % absolute). `AddFillerPieces` as a whole is 19.3 %; of the rest, `FillerCandidates` is 3.9 % (P3).
+  - **Done:**
+    - P3's first item, the dirty-chunk test before `ForEdge`, using the new `EdgeCells`/`VertexCells`. On its own it was no faster, because `Touches` (allocating iterator, closure and delegate) now ran for every edge, and allocation grew by 93 KB per run. So P3's `Touches` rewrite (an allocation-free loop over chunk keys) was pulled in too. Together: about −4 % allocation, with no time change measurable within noise.
+    - Faces are read through a `SpaceAccessor` (one per space per realize; the `LilSpace` overloads remain for tests).
+    - `VertexFaces.TryRead` stops at the first plane without a face, and `ForEdge` stops after the plane ⊥B. Most candidates end after 2 to 8 reads.
+    - The six edges at a vertex are derived from its twelve faces, with no reads. `EdgeCut` is generic over a struct face source: vertex faces at a vertex, on-demand accessor reads at an edge's ends. Loading all 24 end-vertex faces would cost more reads than the cuts need.
+    - Value types throughout: `EdgeArms` and `VertexFaces` are structs, and `Triple<T>`/`Quad<T>` replace the small arrays. Breakpoints and the open-cell grid use `stackalloc` (insertion sort; sorted values are identical). Result lists are allocated only when a filler exists.
+    - Mutation checks (quadrant mapping, both early exits, sort bound, `EdgeCells` axis, accessor quadrant sign) all failed the tests.
+  - **Dropped:** memoising cuts per (vertex, axis) across a realize: `EdgeCut` is now 1.4 %.
   - **How often:** per candidate vertex (once P3's dirty-chunk test is in, only near dirty chunks).
   - **Problem:**
     - Every face read is `space.GetFace` (`:187`), with no chunk caching. A vertex costs at least 24 lookups (`VertexFaces.Of` plus 3 × `EdgeArms.Of`). A corner vertex costs about 200: 6 more `EdgeArms.Of`, and 24 `EdgeCut` calls from `UncoveredBoxes` (`:359, :373`).
@@ -152,7 +166,7 @@ Stop after each phase. Each item gives its location, how often it runs, the prob
   - **Keep:** filler output must stay identical. Existing `NotchFillers` tests, plus seed-sweep identity.
 
 - **P3. Realizer**
-  - **Edge fillers are built before the dirty-chunk test.** `Internal/Generator/Map/Realizers/Placeholder/MapRealizerPlaceholder.cs:257-268`.
+  - ~~**Edge fillers are built before the dirty-chunk test.**~~ Done in P2 (`NotchFillers.EdgeCells`, `NotchFillers.Axes`). `Internal/Generator/Map/Realizers/Placeholder/MapRealizerPlaceholder.cs:257-268`.
     - **How often:** per realize, for each candidate vertex, for each of 3 axes.
     - **Problem:**
       - `NotchFillers.ForEdge` runs before `Touches(..., fillers[0].Cells)`, which throws most results away. Each call costs `EdgeArms.Of` (4 face lookups, 3 allocations), plus 2 `EdgeCut` calls per quadrant at corners.
@@ -175,7 +189,7 @@ Stop after each phase. Each item gives its location, how often it runs, the prob
       - `IsStale`, the opening loop and the entity loop compute source boxes before checking whether the space has dirty chunks at all. `EntityCells` alone does an input check and 8 quaternion transforms.
       - `RemovePieces` wraps the predicate in a second closure (`Api/Editor/LevelMapEditor.Pieces.cs:73`).
     - **Fix:**
-      - Rewrite `Touches` without allocations: loop over the keys from `ChunkKeyOf(min)` to `ChunkKeyOf(max − 1)` with `HashSet.Contains`. Most boxes lie in a single chunk.
+      - ~~Rewrite `Touches` without allocations: loop over the keys from `ChunkKeyOf(min)` to `ChunkKeyOf(max − 1)` with `HashSet.Contains`. Most boxes lie in a single chunk.~~ Done in P2.
       - Check `dirty.ContainsKey(spaceId)` before computing any box. Clean spaces only need the removed-source checks.
       - P7 replaces the scan with an index.
   - **Per-piece costs.**
@@ -303,7 +317,7 @@ Stop after each phase. Each item gives its location, how often it runs, the prob
 Phases are numbered in the order measured in P0 (renumbered 2026-12-07, see History). Shares are of the generator thread's time in the P0 profile.
 
 1. ~~**P1 Validation** (50.5 %): lazy messages first (string formatting is 11 % of the total), then `CheckStrings`, `CheckOwnership` and `TightBounds`.~~ Done; validation is now 19.0 %.
-2. **P2 NotchFillers** (12.4 %). Start it with P3's first item, the dirty-chunk test before `ForEdge`: it cuts the number of NotchFillers calls, so measure P2's own gain after it.
+2. ~~**P2 NotchFillers** (12.4 %).~~ Done; 11.5 % after it. Start it with P3's first item, the dirty-chunk test before `ForEdge`: it cuts the number of NotchFillers calls, so measure P2's own gain after it.
 3. **P3 Realizer** (7.1 %; the realizer as a whole, with P2, is 19.3 %).
 4. **P4 Editor box fills** (11.3 %), mostly `FillChildren` and `WriteOwnerTracked`.
 5. **P5 Furniture placement** (5.7 %).
@@ -327,6 +341,9 @@ Phases are numbered in the order measured in P0 (renumbered 2026-12-07, see Hist
   - The non-timing columns of `runs.csv` must be identical: all except `GenerationMs`, `WallMs`, `GcGeneration`, `JitMethods`, `ThreadRunOrdinal` and `AllocatedKb`.
   - Record the mean and median of generation time and of allocated KB in History.
   - Re-profile when a phase is done (P0 trace command, `--runs 5000`) to confirm its bucket shrank.
+- Speed comes first; memory and churn count only where they cost time. A change that saves allocations but measures slower is not done.
+- Timing noise between identical sweeps is about ±3 %: compare the means and medians of 3 sweeps per side.
+- The sweep compares piece *counts* only. Changes that may move pieces (realizer, fillers) also need a piece-level check, for example a temporary hash of every piece over a few hundred sweep seeds, taken before and after.
 
 ## Done when
 
@@ -340,6 +357,7 @@ Phases are numbered in the order measured in P0 (renumbered 2026-12-07, see Hist
 
 ## History
 
+- 2026-12-07: P2 done (see the phase for details), with P3's dirty-test item and `Touches` rewrite. 1.39 → 1.27 ms and 1593 → 1295 KB mean per run, output identical (sweep, plus a temporary oracle and piece-hash check). Decided: priority is speed over memory and churn; phase order stays as numbered (P4 outranking P2 in the P1 profile does not reorder). Profile after P2: map steps 34.3 %, validation 22.0 %, P4 editor box fills 25.4 %, P3 realizer without NotchFillers 13.7 %, P2 NotchFillers 11.5 %, P5 furniture 7.6 %, P6 `Enum.IsDefined` 6.8 %.
 - 2026-12-07: P1 done (see the phase for details). 2.20 → 1.39 ms and 2123 → 1593 KB mean per run, output identical. Validation fell from 51.3 % to 19.0 % of generator time. In the new profile, map steps are 30.8 % and the realizer 31.0 %. By phase: P4 editor box fills 23.8 %, P2 NotchFillers 18.6 %, P3 realizer without NotchFillers 12.6 %, P6 `Enum.IsDefined` 7.9 %, P5 furniture 6.3 %. Shares grew because the total shrank. P4 now outranks P2; the numbering is unchanged until decided otherwise.
 - 2026-12-07: phases renumbered into the measured order (old → new): P4 → P1, P6 → P2, P1 → P3, P3 → P4, P2 → P5, P5 → P6, P7 stays, P9 → P8, P8 → P9. Earlier History entries keep the old numbers.
 - 2026-12-07: P0 done. SeedSweep gained `AllocatedKb` (process-wide allocations per run, exact with `--parallel 1`). Baseline with `--parallel 1`: 2.20 ms mean and 2123 KB mean per run; the graph phase takes 0.13 ms and 91 KB, so the map phase plus finalization is 94 % of time and 96 % of allocations. Profile: finalization validation 51 %, realize 19 %, map steps 15 %. Re-ranked to P4, P6+P1, P3, P2, P5, then P7, P9 and P8 as future-proofing. New items: `CheckStrings` dictionary growth (P4), `Enum.IsDefined` (P5), `SlotOccupancy.Hold` growth (P2).

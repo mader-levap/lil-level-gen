@@ -141,9 +141,24 @@ internal static class MapRealizerPlaceholder
   /// <summary>Dirty chunks of one space: in key order (for output order) and as a set (for lookups only).</summary>
   private readonly record struct DirtySet(IReadOnlyList<LilPoint> Ordered, HashSet<LilPoint> Lookup);
 
-  /// <summary>Whether a box of cells in a space reaches a dirty chunk.</summary>
-  private static bool Touches(Dictionary<int, DirtySet> dirty, int spaceId, LilBox cells) =>
-    dirty.TryGetValue(spaceId, out var chunks) && ChunkAddressing.ChunkParts(cells).Any(part => chunks.Lookup.Contains(part.Key));
+  /// <summary>
+  /// Whether a box of cells in a space reaches a dirty chunk. Walks the chunk keys of the box (the same keys as
+  /// <see cref="ChunkAddressing.ChunkParts"/>) without allocating; most boxes lie in one chunk.
+  /// </summary>
+  private static bool Touches(Dictionary<int, DirtySet> dirty, int spaceId, LilBox cells)
+  {
+    if (!dirty.TryGetValue(spaceId, out var chunks)) return false;
+    var max = cells.Max; // exclusive
+    var keyMin = ChunkAddressing.ChunkKeyOf(cells.Min);
+    var keyMax = ChunkAddressing.ChunkKeyOf(new LilPoint(max.X - 1, max.Y - 1, max.Z - 1));
+    for (var kz = keyMin.Z; kz <= keyMax.Z; kz++)
+    for (var ky = keyMin.Y; ky <= keyMax.Y; ky++)
+    for (var kx = keyMin.X; kx <= keyMax.X; kx++)
+    {
+      if (chunks.Lookup.Contains(new LilPoint(kx, ky, kz))) return true;
+    }
+    return false;
+  }
 
   /// <summary>
   /// Whether a piece must go: its space is removed, its source object is gone, or its source touches a dirty chunk.
@@ -256,14 +271,17 @@ internal static class MapRealizerPlaceholder
   private static void AddFillerPieces(LevelMapEditor editor, LilSpace space, Dictionary<int, DirtySet> dirty)
   {
     var map = editor.Map;
+    // Adding pieces leaves the geometry untouched, so one reader serves the whole pass.
+    var faces = space.CreateAccessor();
     foreach (var vertex in FillerCandidates(space, dirty[space.Id].Ordered))
     {
-      if (Touches(dirty, space.Id, new LilBox(new LilPoint(vertex.X - 1, vertex.Y - 1, vertex.Z - 1), new LilPoint(2, 2, 2))))
-        AddFillers(editor, space.Id, NotchFillers.ForVertex(map, space, vertex));
-      foreach (var axis in new[] { EnDimension.X, EnDimension.Y, EnDimension.Z })
+      if (Touches(dirty, space.Id, NotchFillers.VertexCells(vertex)))
+        AddFillers(editor, space.Id, NotchFillers.ForVertex(map, ref faces, vertex));
+      // The dependency box is known up front, so edges away from dirty chunks are skipped before any face is read.
+      foreach (var axis in NotchFillers.Axes)
       {
-        var fillers = NotchFillers.ForEdge(map, space, vertex, axis);
-        if (fillers.Count > 0 && Touches(dirty, space.Id, fillers[0].Cells)) AddFillers(editor, space.Id, fillers);
+        if (Touches(dirty, space.Id, NotchFillers.EdgeCells(vertex, axis)))
+          AddFillers(editor, space.Id, NotchFillers.ForEdge(map, ref faces, vertex, axis));
       }
     }
   }
