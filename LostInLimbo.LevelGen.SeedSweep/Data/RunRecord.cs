@@ -76,6 +76,11 @@ internal sealed class RunRecord
   /// Process-wide, like <see cref="JitMethods"/>.
   /// </summary>
   public int GcGeneration { get; set; } = -1;
+  /// <summary>
+  /// Kilobytes (1024 bytes) allocated while this run was generated (see <see cref="GenerationOutcome.AllocatedBytes"/>).
+  /// Process-wide, like <see cref="JitMethods"/>: exact only with <c>--parallel 1</c>.
+  /// </summary>
+  public double AllocatedKb { get; set; }
 
   #endregion
 

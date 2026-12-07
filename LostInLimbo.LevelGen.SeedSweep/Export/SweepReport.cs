@@ -258,6 +258,11 @@ internal static partial class SweepReport
     TimingRow(text, "Generation", ok.Select(r => r.GenerationMs));
     TimingRow(text, "Wall", ok.Select(r => r.WallMs));
 
+    text.AppendLine().AppendLine("Allocations per run, process-wide (`GC.GetTotalAllocatedBytes`): exact with `--parallel 1`, inexact with parallel runs.")
+      .AppendLine();
+    TableHeader(text, "Allocated (KB)", "Mean", "Median", "p99", "Max");
+    TimingRow(text, "Generation run", ok.Select(r => r.AllocatedKb));
+
     text.AppendLine().AppendLine("Slowest runs (generation time):").AppendLine();
     var peers = PeerMedians.From(ok);
     TableHeader(text, "Run", "Seed", "Generation (ms)", "Wall (ms)", "Comment");
@@ -300,12 +305,12 @@ internal static partial class SweepReport
     return reasons.Count == 0 ? "-" : string.Join(" ", reasons);
   }
 
-  /// <summary>One row of the timing table.</summary>
+  /// <summary>One row of a timing or allocation table: mean, median, p99 and max, two decimals.</summary>
   private static void TimingRow(StringBuilder text, string name, IEnumerable<double> values)
   {
     var sorted = values.OrderBy(v => v).ToList();
-    string Ms(double value) => value.ToString("F2", Invariant);
-    TableRow(text, name, Ms(sorted.Average()), Ms(Stats.Median(sorted)), Ms(Stats.Percentile(sorted, HighPercentile)), Ms(sorted[^1]));
+    string Format(double value) => value.ToString("F2", Invariant);
+    TableRow(text, name, Format(sorted.Average()), Format(Stats.Median(sorted)), Format(Stats.Percentile(sorted, HighPercentile)), Format(sorted[^1]));
   }
 
   #endregion

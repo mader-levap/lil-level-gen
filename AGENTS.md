@@ -55,7 +55,8 @@ lil-level-gen/
  │   ├─ Docs/                       - Additional documentation (GENERATOR.md, OBSTACLES.md).
  │   │   └─ Map/                    - Map generation docs.
  │   │       ├─ main/               - Overview and design notes (MAP*.md).
- │   │       └─ undertakings/NN/    - One undertaking: UNDERTAKING_NN.md and its resources (img/, pages/).
+ │   │       ├─ undertakings/NN/    - One undertaking: UNDERTAKING_NN.md and its resources (img/, pages/).
+ │   │       └─ optimizations/NN/   - One optimization pass: OPTIMIZATIONS_NN.md.
  │   └─ Internal/                   - Contains internal code.
  ├─ LostInLimbo.LevelGen.SeedSweep/ - Mass-generation harness (console app, net8.0).
  │   ├─ Program.cs                  - Entry point only.

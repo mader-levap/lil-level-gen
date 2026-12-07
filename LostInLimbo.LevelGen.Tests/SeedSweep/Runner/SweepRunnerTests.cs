@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.SeedSweep.Data;
@@ -103,6 +104,30 @@ public sealed class SweepRunnerTests
     // Assert: Library-measured time is positive and never exceeds the harness' wall time.
     Assert.All(records, r => Assert.True(r.GenerationMs > 0, $"#{r.Index} GenerationMs {r.GenerationMs}"));
     Assert.All(records, r => Assert.True(r.GenerationMs <= r.WallMs, $"#{r.Index} GenerationMs {r.GenerationMs} > WallMs {r.WallMs}"));
+  }
+
+  [Fact]
+  public void RunAll_TinySweep_RecordsAllocatedBytes()
+  {
+    // Act: Run the sweep.
+    var records = SweepRunner.RunAll(TinySweep with { DeterminismEvery = 0 }).Records;
+
+    // Assert: Every generated run allocated something (a world cannot be built without allocating).
+    Assert.All(records, r => Assert.True(r.AllocatedKb > 0, $"#{r.Index} AllocatedKb {r.AllocatedKb}"));
+  }
+
+  [Fact]
+  public void Generate_NormalRun_ReportsAllocatedBytes()
+  {
+    // Arrange: Config of one difficulty-5 run.
+    var config = LevelGenConfig.Execute(new RunSpec(0, 5, false, "alloc-0").ToProps());
+
+    // Act: Generate it.
+    var outcome = SweepRunner.Generate(config, Timeout);
+
+    // Assert: The run finished and allocated something.
+    Assert.True(outcome.Status.Result == EnGenResult.Finished, $"Result {outcome.Status.Result}.");
+    Assert.True(outcome.AllocatedBytes > 0, $"AllocatedBytes {outcome.AllocatedBytes}.");
   }
 
   [Fact]

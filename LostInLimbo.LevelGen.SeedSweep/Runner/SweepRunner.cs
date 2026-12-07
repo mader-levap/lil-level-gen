@@ -24,6 +24,8 @@ internal static class SweepRunner
 {
   /// <summary>Poll interval of the session status loop once the spin phase is over, in milliseconds.</summary>
   private const int PollIntervalMs = 1;
+  /// <summary>Bytes per kilobyte of <see cref="RunRecord.AllocatedKb"/>.</summary>
+  private const double BytesPerKb = 1024;
   /// <summary>
   /// How long after the start the status loop spins and yields instead of sleeping. Most runs
   /// finish well within it (generation takes well under a millisecond); a sleep would last at
@@ -156,6 +158,7 @@ internal static class SweepRunner
       record.WallMs = stopwatch.Elapsed.TotalMilliseconds;
       record.JitMethods = JitInfo.GetCompiledMethodCount() - jitBefore;
       record.GcGeneration = HighestCollectedGeneration(gcBefore, GcCounts());
+      record.AllocatedKb = outcome.AllocatedBytes / BytesPerKb;
       record.GenerationMs = outcome.Status.Elapsed.TotalMilliseconds;
       record.Status = outcome.TimedOut ? "Timeout" : outcome.Status.Result.ToString();
       if (outcome.Status.Result != ExpectedResult(endAtPhase) || outcome.World is null)
@@ -196,6 +199,7 @@ internal static class SweepRunner
 
     if (endAtPhase is not null) config = config with { Debug = (config.Debug ?? new CnfDebug()) with { EndAtPhase = endAtPhase } };
     var session = new LevelGenSession();
+    var allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
     if (!session.Start(EnRunKind.All, config)) throw new InvalidOperationException("Level generation session refused to start.");
 
     var stopwatch = Stopwatch.StartNew();
@@ -203,13 +207,18 @@ internal static class SweepRunner
     while (true)
     {
       var status = session.Status();
-      if (status.Result is not (EnGenResult.Running or EnGenResult.None)) return new GenerationOutcome(status, session.World(), false);
+      if (status.Result is not (EnGenResult.Running or EnGenResult.None))
+      {
+        // Sampled before World(), so the consumer-side copy is not counted.
+        var allocated = GC.GetTotalAllocatedBytes(precise: true) - allocatedBefore;
+        return new GenerationOutcome(status, session.World(), false, allocated);
+      }
 
       var elapsed = stopwatch.Elapsed;
       if (elapsed > timeout)
       {
         session.Cancel();
-        return new GenerationOutcome(status, null, true);
+        return new GenerationOutcome(status, null, true, GC.GetTotalAllocatedBytes(precise: true) - allocatedBefore);
       }
 
       // Spin/yield first (never Sleep(1)), so a fast run is picked up right after it finishes;

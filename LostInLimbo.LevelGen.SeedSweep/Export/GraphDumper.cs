@@ -32,7 +32,7 @@ internal static class GraphDumper
 
     var text = new StringBuilder();
     AppendConfig(text, spec, config);
-    text.AppendLine(string.Format(CultureInfo.InvariantCulture, "- Generation time: {0:F2} ms (wall {1:F1} ms)", record.GenerationMs, record.WallMs));
+    text.AppendLine(string.Format(CultureInfo.InvariantCulture, "- Generation time: {0:F2} ms (wall {1:F1} ms), allocated {2:F0} KB", record.GenerationMs, record.WallMs, record.AllocatedKb));
     text.AppendLine();
     if (graph is null)
     {

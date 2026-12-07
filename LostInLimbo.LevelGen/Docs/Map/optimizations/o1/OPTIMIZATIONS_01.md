@@ -1,0 +1,318 @@
+# OPTIMIZATIONS_01: Allocations and repeated work in the map generator
+
+A pass over the map generator (editor, builders, realizer, validator, step loop) for unnecessary allocations and work recomputed over and over in loops. Every change keeps the generated output identical.
+
+Paths are relative to `LostInLimbo.LevelGen/`. Line numbers are as of 2026-12-07 and will drift.
+
+## Status
+
+- Written 2026-12-07 from a code review. P0 done 2026-12-07: profiled and re-ranked (see P0 and "Order of work").
+- Do not execute without an explicit command.
+- Stop after every phase.
+
+## Goals
+
+- **Lower generation time and fewer allocations**, measured by SeedSweep.
+- **Identical output:** every phase leaves `report_map.md` and the non-timing columns of `runs.csv` byte-identical.
+
+## Non-goals
+
+- Changes to behaviour, generated data or the data format.
+- Breaking public API changes. New internal fast paths and overloads are fine.
+
+## Background
+
+**Previous fix (2026-12-07, before this document).** Mean generation time on a 2000-run sweep went from 20.01 ms to 10.68 ms, with identical output. The fix had two parts:
+- `BoundsTracker` lost its per-cell closures, and its rebuild now adds each cell to its owner once and merges owners into ancestors (`LayerCounts.AddAll`).
+- One `MapGenerator`, and so one `LevelMapEditor`, now serves a whole `RunMap` call. Before, an editor (with `MapIntegrity`, the `BoundsTracker` rebuild and all indexes) was built about 3 times per step.
+
+**Patterns that recur in the findings:**
+- **(a) Chunk lookup per cell.** `GetCell`, `GetOwner`, `GetFace` and `WriteOwner` each do `ChunkKeyOf` plus a `Dictionary` lookup. Box loops pay this for every cell, where one lookup per chunk part would do.
+- **(b) Revision stamp per cell or piece.** `Touch` → `LilSpace.MarkChunk` writes to a `SortedDictionary` whose comparer is a delegate, every time, even when the key and revision are unchanged.
+- **(c) Messages built before a check fails.** Message strings, names and `LilIssueSubject`s are created before it is known whether a check fails.
+- **(d) Allocations in hot loops.** LINQ, capturing lambdas, `yield` iterators (`LilBox.Cells()`, `LilFaceRect.Faces()`, `ChunkParts`) and `new[] { X, Y, Z }`.
+- **(e) Full scans per call.** All pieces, areas, passages or links are scanned on each call.
+
+**Building blocks to reuse:**
+- `ChunkAddressing.ChunkParts`: splits a box per chunk, in (Z, Y, X) order.
+- `LilSpace.ForEachInPart`: it is private and goes through a delegate. Make it internal and allocation-free, either with a struct visitor or a triple loop that steps the local index (+1 per x, +16 per y, +256 per z).
+- `SpaceAccessor` (`space.CreateAccessor()`): caches the last chunk for repeated reads.
+- `NotchFillers.Axes`: a static axis array.
+- `ChunkAddressing.KeyComparer`: (Z, Y, X) order.
+
+## Phases
+
+Stop after each phase. Each item gives its location, how often it runs, the problem and the fix.
+
+- **P0. Profile and baseline** *(done 2026-12-07)*
+  - **Harness:** SeedSweep now measures allocations: `AllocatedKb` in `runs.csv` and an "Allocated (KB)" table in the timing section. The figure is process-wide `GC.GetTotalAllocatedBytes`, without the `World()` copy, so it is exact only with `--parallel 1`.
+  - **Baseline** (`--runs 2000 --warmup 100 --determinism-every 0 --parallel 1`, current tree including the BoundsTracker/editor-reuse fix):
+
+    | Sweep | Folder (`SeedSweep/TestResults/`) | Generation ms mean / median / p99 | Allocated KB mean / median |
+    | --- | --- | --- | --- |
+    | Full pipeline | `20261207-203800` | 2.20 / 2.14 / 3.46 | 2123 / 2104 |
+    | Graph only (`--end-at-phase graph`) | `20261207-203828` | 0.13 / 0.09 / 0.53 | 91 / 67 |
+    | Map phase + finalization (difference) | | ~2.07 (94 %) | ~2032 (96 %) |
+
+    - Typical map in the sweep: 1 space, 3 areas, 12 chunks, 600 owned cells, ~238 cells in use, ~9 entities, ~219 pieces.
+    - Even these maps allocate about 2 MB per run. The 12 chunks' grid arrays plus their publish copy probably account for a large, inherent part of that (an estimate, not measured).
+    - Parallel sweeps are slower per run (10.7 ms mean with 16 threads), because runs share CPU and GC. Compare phases only with `--parallel 1`.
+  - **CPU profile:** `dotnet-trace` (speedscope format) of a 5000-run sweep (`--parallel 1 --warmup 0`), trace in `SeedSweep/TestResults/Profiling/p0.*`. The table shows inclusive shares of the generator thread's time (stacks under `LevelGenerator.Execute`):
+
+    | Where | Share |
+    | --- | --- |
+    | Graph phase (prepass + graph) | 0.9 % |
+    | Map steps (`MapGenerator.ExecuteStep`) | 14.8 % |
+    | Realize (`MapRealizerPlaceholder.Realize`) | 19.3 % |
+    | Finalization validation (`MapValidator.Validate`) | 51.3 % |
+    | Terminal publish (`PublishTerminal`): world copy 3.4 %, `Stopwatch.Stop` 5.6 % (likely a profiler artifact: the thread's last sample) | 9.0 % |
+    | Progress (`GenerationProgress.Compute`, nearly all `Enum.IsDefined`) | 4.4 % |
+    | Completion and progress queries, editor construction | 0.2 % |
+
+    | Bucket | Share | Main contributors |
+    | --- | --- | --- |
+    | P4 validation and integrity | 50.5 % | `MapIntegrity.CheckGridReferences` 16.6 % (`CheckOwnerChunk` 9.8 %, `CheckGeometryChunk` 6.5 %); `MapGeometryChecks.CheckStrings` 6.9 % (dictionary growth); `CheckFaces` 4.5 %; `CheckOwnership` 4.3 %; `CheckFloats` 4.1 %; `CheckEntityCollisions` 4.0 % |
+    | P6 NotchFillers | 12.4 % | `ForVertex` 6.6 %, `ForEdge` 5.8 %, `EdgeArms.Of` 4.3 %, `VertexFaces.Of` 3.7 %, `Arm.At` 3.2 %, `LilSpace.GetFace` 3.1 % |
+    | P3 editor box fills | 11.3 % | `FillChildren` 7.8 %, `WriteOwnerTracked` 6.3 % |
+    | P1 realizer (without NotchFillers) | 7.1 % | `AddPiece` 3.0 %, `FillerCandidates`, `AddFacePieces` |
+    | P2 furniture placement | 5.7 % | `SlotOccupancy.Hold` 3.3 % (dictionary growth) |
+    | BoundsTracker (already optimized) | 2.1 % | `ChangeOwner` |
+    | P5 step queries | 0.1 % | |
+    | P7 piece removal, dirty chunks | 0.0 % | |
+
+    | Runtime cost, across buckets | Share | Caused by |
+    | --- | --- | --- |
+    | Dictionary/List growth (`Resize`, `set_Capacity`) | 15.6 % | `CheckStrings` 6.8 %, `SlotOccupancy.Hold` 3.1 %, `LilChunkGrid.GetOrCreate` 1.3 %, `FillChildren` dictionary 1.0 %, `AddPiece` list growth 1.8 % |
+    | String formatting | 14.4 % | `MapIntegrity.CheckOwnerChunk` 5.3 %, `CheckFloats` 2.7 %, `CheckGeometryChunk` 2.4 %, `CheckFace` 1.6 %, `CheckPieceReferences` 0.9 %, `CheckPieces` 0.9 % |
+    | `Enum.IsDefined` | 5.2 % | `GenerationProgress.Compute` 4.4 % (from `CompletePhase` and `RunMap`), `LilIssue` constructor 0.7 % |
+    | Unmanaged code (GC, allocation helpers; proxy) | 3.1 % | |
+
+  - **Findings the review missed:** these items are added to their phases:
+    - `CheckStrings` dictionary growth (P4);
+    - `Enum.IsDefined` in `GenerationProgress.Compute` and `LilIssue` (P5);
+    - `SlotOccupancy.Hold` dictionary growth (P2).
+  - **Not measurable:** P8. SeedSweep only starts `EnRunKind.All` runs (`SweepRunner.cs`).
+  - **Negligible at current map sizes:** P5's step queries (0.1 %), P7 (0.0 %) and editor construction (0.1 %). They remain future-proofing for larger maps.
+
+- **P1. Realizer**
+  - **Edge fillers are built before the dirty-chunk test.** `Internal/Generator/Map/Realizers/Placeholder/MapRealizerPlaceholder.cs:257-268`.
+    - **How often:** per realize, for each candidate vertex, for each of 3 axes.
+    - **Problem:**
+      - `NotchFillers.ForEdge` runs before `Touches(..., fillers[0].Cells)`, which throws most results away. Each call costs `EdgeArms.Of` (4 face lookups, 3 allocations), plus 2 `EdgeCut` calls per quadrant at corners.
+      - `new[] { X, Y, Z }` is allocated per vertex.
+    - **Fix:**
+      - Test `Touches` first, on the edge's cell box: `vertex − 1`, size 2×2×2 grown by 1 along the axis. This is the same box as `NotchFillers.cs:83`.
+      - Use `NotchFillers.Axes`.
+  - **Filler candidates scan the whole 3×3×3 chunk neighbourhood.** `MapRealizerPlaceholder.cs:272-305` (`FillerCandidates`).
+    - **How often:** per realize, per dirty chunk.
+    - **Problem:**
+      - For each dirty chunk it reads every face of up to 27 chunks, and adds 4 corners to a `HashSet` for every face with a boundary. About 26/27 of those corners lie far from the dirty chunk.
+      - The final sort uses a tuple lambda.
+    - **Fix:**
+      - Read only the faces within 2 cells of a dirty chunk, or prefilter each vertex by its 3×3×3 cell box.
+      - Sort with `ChunkAddressing.KeyComparer`.
+  - **Every piece, opening and entity is re-tested on each realize, with allocating code.** `MapRealizerPlaceholder.cs:111, 119-123, 145-166`.
+    - **How often:** per realize, for all pieces, openings and entities, even when one chunk changed.
+    - **Problem:**
+      - `Touches` = `ChunkParts(cells).Any(part => …)` allocates an iterator, a closure and a delegate for every piece.
+      - `IsStale`, the opening loop and the entity loop compute source boxes before checking whether the space has dirty chunks at all. `EntityCells` alone does an input check and 8 quaternion transforms.
+      - `RemovePieces` wraps the predicate in a second closure (`Api/Editor/LevelMapEditor.Pieces.cs:73`).
+    - **Fix:**
+      - Rewrite `Touches` without allocations: loop over the keys from `ChunkKeyOf(min)` to `ChunkKeyOf(max − 1)` with `HashSet.Contains`. Most boxes lie in a single chunk.
+      - Check `dirty.ContainsKey(spaceId)` before computing any box. Clean spaces only need the removed-source checks.
+      - P7 replaces the scan with an index.
+  - **Per-piece costs.**
+    - **How often:** per face with a boundary in a dirty chunk (up to 3072 per chunk), per filler, per opening and per entity piece.
+    - **Problem and fix:**
+      - `MapRealizerPlaceholder.cs:243, 380`: a key string id is turned back into a string, then `AddPiece` re-hashes it in `Intern`. Fix: an internal `AddPiece` overload that takes a key id.
+      - `MapRealizerPlaceholder.cs:244`: `PanelRotation` calls `Quaternion.CreateFromAxisAngle` (sin/cos) per face, although only 3 values exist. Fix: `static readonly Quaternion[3]`.
+      - `Api/Editor/LevelMapEditor.Pieces.cs:45`: `new[] { Finishes.X, Y, Z }` per piece. Fix: check the 3 finishes directly.
+      - `LevelMapEditor.Pieces.cs:59`: `TouchPiece` writes a stamp per piece (pattern b), the same key for a whole chunk. `MarkRealized` makes these stamps irrelevant anyway. Fix: skip piece stamps inside a realize, or stamp once per chunk.
+  - **Entity offset recomputes the footprint.** `MapRealizerPlaceholder.cs:206-226` (`EntityOffset`).
+    - **How often:** per entity piece added.
+    - **Problem:** `WorldBox` and `Cells` both re-validate and recompute the footprint, and `MountedLayer(...).Cells()` does a `GetFace` lookup per cell.
+    - **Fix:** compute the footprint once and read faces through `SpaceAccessor`.
+
+- **P2. Furniture placement**
+  - **Each placement try repeats the footprint work and builds messages that are thrown away.**
+    - **Callers:** `Internal/Generator/Map/Builders/Placeholder/PlaceholderFurnishing.cs:388-403` (`ScanForChair`) and `:447-461` (`TryPlace`).
+    - **Code involved:** `Api/Editor/LevelMapEditor.Objects.cs:136-229`, `Internal/Generator/Map/EntityPlacementRules.cs:40-119`, `Internal/Generator/Map/SlotOccupancy.cs:40-51`.
+    - **How often:** up to `PlacementTries` (20) per pick, up to 64 picks per room, plus one per floor cell in `ScanForChair`. Failing is the common case.
+    - **Problem:**
+      - Footprint and slots are computed up to 5 times per placed entity: `CheckPlacement` (Cells), `CheckOpenings` (Slots) and `CollectOverlaps` (Slots), then again in `AddEntity`, which re-runs the full check, followed by `HoldSlots` (Slots) and `TouchEntity` (Cells). Each `Slots` call allocates a `bool[]` and a `List`.
+      - Every failed try allocates an `IssueCollector` (3 collections), creates the anchor `LilIssueSubject` eagerly (`Objects.cs:204`), formats `MapText.Format`/`Describe` strings, and builds `With()` arrays (`EntityPlacementRules.cs:117`, `Concat().ToArray()`). The builders only read `.Count`.
+      - `EntityPlacementRules.cs:44`: `cells.Cells().All(CoordinateLimits.IsCellInLimits)` is an iterator plus a delegate over the whole footprint. It is equivalent to `cells.IsWithinLimits`, which is O(1).
+      - `EntityPlacementRules.cs:67-111`: `GetCell` and `GetOwner` per footprint cell (pattern a), `new[] { X, Y, Z }` per call, and `GetFace` per inner cell and per slot.
+      - `SlotOccupancy.cs:42`: allocates a new `SortedDictionary` on every `FindOverlaps`, even when nothing overlaps.
+      - `SlotOccupancy.Hold` (P0: 3.3 %, mostly `Dictionary.Resize`): the occupancy dictionary grows one entry at a time while the editor is built and while entities are added. Pre-size it in the editor constructor from the live entities' slot counts, or keep a reasonable initial capacity.
+    - **Fix:**
+      - Add an internal, non-allocating `HasEntityConflicts(spec)` that returns at the first problem, and an internal `TryAddEntity(spec, out id)` that checks once and adds. The builders use these.
+      - Compute the world box, cells and slots once and pass them to `CheckPlacement`, `CollectOverlaps`, `Hold` and `Touch`.
+      - Use `IsWithinLimits`, a `SpaceAccessor` and a static axis array; create the overlap dictionary lazily.
+    - **Keep:** the public `FindEntityConflicts` and its issues stay exactly as they are.
+
+- **P3. Editor box fills and revision stamps**
+  - **`FillOwners` / `WriteOwnerTracked`.** `Api/Editor/LevelMapEditor.Ownership.cs:42-55`.
+    - **How often:** per cell of the box (root build, area claims).
+    - **Problem:**
+      - For every cell it does `GetOwner`, `GetCell`, `WriteOwner` (another lookup plus a limits check), `BoundsTracker.ChangeOwner` (two ancestor walks, which repeat for the same owners across the box), `UpdateInUse` and `Touch` (pattern b).
+      - It uses the `box.Cells()` iterator.
+  - **`FillCells`.** `Api/Editor/LevelMapEditor.Geometry.cs:45-59`.
+    - **Problem:** two passes, each calling `GetCell` per cell, then `GetOwner`, `WriteCell` (lookup plus limits check) and `Touch` per changed cell.
+    - **Same pattern:** `AddFeature` (`LevelMapEditor.Features.cs:66, 95-99`) and `RemoveSingleFeature` (`:158-162`).
+  - **`FillFaces` check pass.** `LevelMapEditor.Geometry.cs:110`.
+    - **How often:** per face of every wall or slab, about 6 calls per room.
+    - **Problem:** the `rect.Faces()` iterator, plus `GetFace` (axis check and lookup) per face. The write itself is already chunked.
+  - **`FillChildren`.** `Api/Editor/LevelMapEditor.Areas.cs:187-209`.
+    - **How often:** per area expansion, over the whole parent box.
+    - **Problem:**
+      - A `Dictionary<LilPoint, int>` of every parent cell, filled through a `ForEachOwner` closure (a closure per chunk, a delegate call per cell).
+      - Per claim cell, a `TryGetValue` plus a set.
+      - A `List` copy plus a `Sort`.
+      - `WriteOwnerTracked` per cell, with all the costs above.
+  - **Raw fills.** `Data/Result/Map/LilSpace.cs:163, 182` (`ForEachCell`/`ForEachOwner`) and `:242, 261, 276` (raw `FillCells`/`FillFaces`/`FillOwners`).
+    - **Problem:** a closure per chunk part, and a delegate call plus a `Cells()` iterator per cell (`ForEachInPart`, `:293-296`).
+  - **Fix:**
+    - One internal per-chunk-part writer. Loop over `ChunkParts(box)`; fetch the owner and geometry chunks once per part (skip missing chunks when writing 0 or reading empty); step the local index directly; stamp the part's chunk once if anything changed.
+    - Use it for `FillOwners`, `FillCells`, `AddFeature`, `RemoveSingleFeature`, the `FillFaces` check and `RemoveArea` (P9).
+    - In `FillChildren`, walk the union of parent bounds and claim boxes part by part. Pick each cell's winning claim from the few claim boxes (`Contains`), with the current tie rules. No dictionary, no sort.
+    - In `BoundsTracker.ChangeOwner`, reuse the counted-area list while the (old, new) owner pair stays the same.
+    - Make the raw `LilSpace` fills and `ForEachCell`/`ForEachOwner` closure-free.
+  - **Keep:** cell visit order and the stamped chunk set must stay the same. Revisions are observable through `ChunksChangedSince`.
+
+- **P4. Validation**
+  - **Strings built for every passing check, per cell, face or owned cell.**
+    - **Runs:** on every editor construction (`MapIntegrity`) and in finalization.
+    - **Where and what:**
+      - `Internal/Generator/Map/Validator/MapIntegrity.cs:414`: `$"Cell {Format(point)} of space {spaceId} Feature"` for every non-empty cell, 2 strings even when `Feature == 0`.
+      - `MapIntegrity.cs:424, 431`: the face `name` plus `$"{name} Opening"`, 3 strings for every non-empty face.
+      - `MapIntegrity.cs:444`: a string for every owned cell.
+      - `LilIssueSubject` is created eagerly for each of these.
+      - `MapGeometryChecks.cs:351` (`CheckFace`): an eager `name` for every non-empty face.
+  - **Strings built for every passing check, per object.**
+    - `MapIntegrity.cs:261-365`: about 10 strings per area (name, plus one per field, child and tag); per piece, `name`, field strings, a tuple array and `source`. The same holds for openings, passages, portals, entities, links and table keys.
+    - `MapGeometryChecks.cs:153-163` (`CheckFloats`): 2 to 3 strings per entity and per piece.
+    - `MapObjectChecks.cs:72-74, 182-186, 232-235, 396-400` and `MapObjectChecks.Areas.cs:54, 61-62, 238-240, 319-320, 395-397, 446-454`: `$"{name} Kind"` and similar per object, passed to `CheckEnum`/`CheckAscending`.
+  - **Fix:** test the cheap condition inline and build the name, message and subject only on failure. Helpers take the parts (`what`, `id`, `field`, cell) or a message factory, and format only when reporting.
+  - **Owner checks repeated per cell.**
+    - `MapObjectChecks.Areas.cs:194-197` (`CheckOwnership`): runs `LiveByIds(area.ChildIds).Any()` (LINQ plus a closure, about 4 allocations) for every owned cell with a valid owner. An owner is added to `reported` only when it has a problem. Fix: precompute a "live leaf of this space" flag per area once, or cache the last owner's result (as `BoundsTracker.CountOwners` does).
+    - `TightBounds.cs:62-72`: two `SortedDictionary` lookups per owned cell (read, modify, write back a struct). Fix: an accumulator array indexed by owner − 1 (reset per space) plus a last-owner cache; iterate owners in id order afterwards.
+    - `MapObjectChecks.Areas.cs:49, 103`: `TreeDepths` is computed twice. Fix: compute it once and pass it on.
+  - **Dictionary growth in `CheckStrings`** (P0: 6.9 %, nearly all `Dictionary.Resize`). `Internal/Generator/Map/Validator/MapGeometryChecks.cs:57-71`.
+    - **Problem:** a new `Dictionary<string, int>` without capacity, grown while every string is added.
+    - **Fix:** create it with capacity `map.Strings.Count`. Find out why growth costs this much at this table size, for example whether the string table is larger than expected.
+  - **Keep:** issue codes, messages, subjects and their order must be identical. Existing validator tests compare them.
+
+- **P5. Step loop and quick wins**
+  - **Step loop.** `LevelGenerator.RunMap` calls `IsComplete`, `ExecuteStep` and `EstimateProgress` each step, so these run about 3 times per step.
+    - `Internal/Generator/Map/MapGenerator.cs:157-159` (`FirstPending`): `Where().OrderBy().ThenBy().FirstOrDefault()` sorts all pending areas every step, so O(steps × A log A). Fix: a single linear scan for the minimum (depth, id).
+    - `Internal/Generator/Map/Builders/AMapBuilder.cs:66-72`: `IsComplete` does 3 `Any` scans and is called again inside `EstimateProgress` (`:84`). Fix: compute completeness once per step and reuse it.
+    - `AMapBuilder.cs:85-97`: `Where().ToList()` plus a `Sum` with a closure, and `FindBuilder` per building area.
+    - `Internal/Generator/Map/Builders/MapBuilderRegistry.cs:32`: `TryGet` is a linear `FirstOrDefault` with a closure capturing `name`. Fix: a `Dictionary<string, AMapBuilder>`.
+    - `Internal/Generator/Map/Builders/Placeholder/MapBuilderPlaceholder.cs:164-165` (`HasTag`): `Tags.Any(id => Strings[id] == tag)`. Fix: `TryGetStringId(tag, out id)` plus a `BinarySearch` on the tags, which are stored sorted by id.
+    - `MapGenerator.cs:171` (`NewContext`): allocates a new `GetEditor` delegate and a `SeededRandom` per context. Fix: cache the delegate in a field and create `Random` lazily.
+  - **`Enum.IsDefined` per call** (P0: 5.2 %).
+    - **Where:**
+      - `Internal/Status/GenerationProgress.cs:51`: `Enum.IsDefined(typeof(EnPhase), phase)` on every progress computation (`CompletePhase`, every map step through `RunMap`);
+      - `Data/Status/LilIssue.cs:28, 30`: severity and code checked on every issue.
+    - **Problem:** `Enum.IsDefined(Type, object)` boxes and uses reflection.
+    - **Fix:** a range check against the enum's defined values, or the existing `EnumBytes.IsDefined` helper where it fits. `EnIssueCode` is not a byte enum, so it needs a range check or a cached set.
+  - **Quick wins.**
+    - `Api/Editor/LevelMapEditor.cs:332` (`HasLiveChildren`): LINQ `LiveByIds().Any()` per `SetOwner`/`FillOwners`/`AdvanceArea`/`FinalizeArea`/`ResetArea`. Fix: a `for` loop over `ChildIds` that returns early.
+    - `new[] { … }` per call or per face: `LevelMapEditor.Openings.cs:171`, `LevelMapEditor.Links.cs:155, 165` (plus `ToArray`/`ToList` at `:93, :120`), `LevelMapEditor.Features.cs:122`, `Internal/Generator/Map/Editor/PassageRealization.cs:102` (per owned cell, inside a lambda). Fix: static arrays or explicit code.
+    - `Internal/Generator/Map/ObjectLinkRules.cs:57`: the `name` string is built for every Joined link on every realize. Fix: build it only on failure, or add a `bool CanJoin`.
+    - `Internal/Generator/Map/MapRules.cs:97` (`AreAllCellsUnder`): a closure, an ancestor walk per cell, and no early exit. Fix: memo for the last owner and an early return.
+    - `PassageRealization.cs:99-108` (`HasOpenFace`): a `|=` chain with no short-circuit, ancestor walks per face, and the public `BlocksMovement`, which re-validates the space id. Fix: short-circuit, memoise `IsUnder` per owner, read through `SpaceAccessor`, and test the face flags directly.
+
+- **P6. NotchFillers rewrite.** `Internal/Generator/Map/Realizers/NotchFillers.cs`.
+  - **How often:** per candidate vertex (after P1, only near dirty chunks).
+  - **Problem:**
+    - Every face read is `space.GetFace` (`:187`), with no chunk caching. A vertex costs at least 24 lookups (`VertexFaces.Of` plus 3 × `EdgeArms.Of`). A corner vertex costs about 200: 6 more `EdgeArms.Of`, and 24 `EdgeCut` calls from `UncoveredBoxes` (`:359, :373`).
+    - `EdgeCut` (`:130`) rebuilds edges already stored in `VertexContext.Edges`; its `across` face (`:125`) is `around.Faces[axis, quadrant]`. `ForEdge` (`:89-90`) recomputes the cuts `ForVertex` made for both end vertices.
+    - Allocations:
+      - `EdgeArms` is a class holding two `Arm[2]` arrays, 3 objects per call (`:200-238`);
+      - `int[3]` (`:120, :161`), `float[3]` (`:92-93, :165-166, :357-358`) and `ushort[3]` (`:258, :313`) per call or per quadrant;
+      - per corner vertex: `VertexContext`, `EdgeArms[3,2]`, breakpoint lists plus a `Sort` (`:389-407`) and `bool[,,]`;
+      - `new[] { Mid… }` per sub-cell (`:382`), and 2 arrays per merged box (`:441`).
+  - **Fix:**
+    - Load the 3×3×3 face neighbourhood of a vertex once into a scratch buffer, or read through a `ref SpaceAccessor`.
+    - Make `EdgeArms` a struct with 4 `Arm` fields.
+    - Pass the vertex context into `EdgeCut`.
+    - Memoise cuts per (vertex, axis) for one realize.
+    - Use `stackalloc`/`Span` or reusable scratch buffers for the small arrays.
+  - **Keep:** filler output must stay identical. Existing `NotchFillers` tests, plus seed-sweep identity.
+
+- **P7. Piece index by chunk and chunk revisions**
+  - **Problem:**
+    - The realizer scans all pieces each realize (P1 only makes the scan cheaper).
+    - `DeletePieces` (`Api/Editor/LevelMapEditor.cs:398-404`) runs `Map.Pieces.RemoveAll` with a capturing closure for every removed opening, feature or entity. `RemoveBoundGroup` (`LevelMapEditor.Links.cs:81-89`) does it per group member, so O(members × pieces).
+    - `LilSpace.ChunkRevisions` (`Data/Result/Map/LilSpace.cs:57`) is a `SortedDictionary` with a delegate comparer.
+    - `ChunksChangedSince` (`:96-97`) scans every stamped chunk with LINQ on every realize.
+  - **Fix:**
+    - An editor-maintained index from chunk key to pieces, and from source (kind, id) to piece count. It is rebuilt in the constructor and never stored in the map. Stale pieces come from a lookup; `DeletePieces` skips objects with no pieces; a bound group removes in one pass.
+    - Make `ChunkRevisions` a `Dictionary` and sort in `ChunksChangedSince`, which already returns a new list.
+    - Optionally keep a dirty-chunk set since `RealizedRevision`.
+  - **Keep:** piece order in `Map.Pieces` must stay the same (it is serialized and compared).
+
+- **P8. Step-by-step runs** (`EnRunKind.Step` / `Area`: one step per `Execute`).
+  - **Problem:** every `Execute` still:
+    - builds a new `MapGenerator` and editor (`Internal/Generator/LevelGenerator.cs:473`): `MapIntegrity`, the `BoundsTracker` rebuild, `GetStringIds`/`GetPortalIndex` (each built and then copied into a second dictionary, `LevelMapEditor.cs:101, 105`);
+    - realizes (`LevelGenerator.cs:496`), scanning all pieces until P7;
+    - deep-copies the world in `PublishTerminal` (`LevelGenerator.cs:245`). `LevelGenSession.World()` (`Api/LevelGenSession.cs:419`) copies it again on every consumer call.
+  - **Fix:**
+    - Keep the `MapGenerator` (with its editor) as a `LevelGenerator` field that lives across `Execute` calls. Drop it on a failed step and whenever anything outside its steps can change the world.
+    - Build the editor's string and portal dictionaries directly.
+    - Keep `World()` returning a private deep copy on every call (decided 2026-12-07, see History). Reduce copy cost instead: the publish copy in `PublishTerminal` could copy only the chunks changed since the last publish (by `ChunkRevisions`).
+  - **Do not:** return the stored published world from `World()`. It is frozen only by convention (all data types are mutable), so one consumer's mutation would silently change what every later call returns.
+
+- **P9. Reverse indexes and minor items**
+  - `FindListingPassage` (`Api/Editor/LevelMapEditor.cs:375-382`): scans every passage with `List.Contains` per removed feature or portal. Fix: an index from feature/portal id to passage, kept by `AddFeature`/`AddPortal` and rebuilt in the constructor.
+  - `RemoveArea` (`LevelMapEditor.Areas.cs:285-301`): one `SortedSet` node per freed cell, then `WriteOwnerTracked` per cell. Fix: walk each subtree area's bounds part by part with the P3 writer. If areas overlap, collect the cells in a list and sort once.
+  - `LilChunkGrid.GetOrCreate` (`Data/Result/Map/LilChunkGrid.cs:70-75`): copies the whole sorted key array for each new chunk, so O(C²) per run. Fine at today's sizes; revisit if maps grow.
+  - Record-struct `==` and hashing in per-cell code (`Geometry.cs:54`, `LilSpace.cs:202, 214`; `LilSlotRef`/`LilFaceSideRef` dictionary keys): fine on CoreCLR, may box on older Mono/Unity runtimes. Consider hand-written equality if Unity profiling shows it.
+  - Optional: the validator scans the owner grid 4 times, faces 4 times and cells 3 times. Merge the stage-3 grid passes into one pass per chunk. This is a constant factor only.
+
+## Order of work
+
+Measured in P0. Execute in this order; the phase numbers stay as they are.
+
+1. **P4 Validation** (50.5 %): lazy messages first (string formatting is 11 % of the total), then `CheckStrings`, `CheckOwnership` and `TightBounds`.
+2. **P6 NotchFillers** (12.4 %) together with **P1 Realizer** (7.1 %): the realizer as a whole is 19.3 %. Start with the dirty-chunk test before `ForEdge` (P1), which also cuts the NotchFillers calls.
+3. **P3 Editor box fills** (11.3 %), mostly `FillChildren` and `WriteOwnerTracked`.
+4. **P2 Furniture placement** (5.7 %).
+5. **P5 Step loop and quick wins**, mainly `Enum.IsDefined` (5.2 %); the step queries themselves are 0.1 %.
+6. **P7, P9, P8:** future-proofing only (each under 0.1 % today; P8 cannot be measured by SeedSweep). Do them when maps grow, or drop them.
+
+## Not issues
+
+- `PublishProgress` copies nothing: it allocates one small status object per step.
+- Table lookups (`AddTables`, `AddType`, `InternKeys`) run once per room or map, never per cell.
+- The validators have no inherently O(n²) checks; cross-object checks already use dictionaries and sets.
+- Messages built inside `throw` statements are cold paths.
+
+## Per-phase rules
+
+- Where output could shift (realizer pieces, fill order, stamped chunks, conflict results, validator issues), write the tests first and run them against the current code.
+- Use mutation checks for new fast paths, for example by breaking an early return and confirming that a test fails.
+- `dotnet build LostInLimbo.slnx` with no new warnings; `dotnet test LostInLimbo.slnx` green.
+- Run SeedSweep before and after with the P0 options: `--runs 2000 --warmup 100 --determinism-every 0 --parallel 1`.
+  - `report_map.md` must be identical, except for its "Command line" line if the options differ.
+  - The non-timing columns of `runs.csv` must be identical: all except `GenerationMs`, `WallMs`, `GcGeneration`, `JitMethods`, `ThreadRunOrdinal` and `AllocatedKb`.
+  - Record the mean and median of generation time and of allocated KB in History.
+  - Re-profile when a phase is done (P0 trace command, `--runs 5000`) to confirm its bucket shrank.
+
+## Done when
+
+- Every phase is done or explicitly dropped, with the reason in History.
+- Generated output is identical to the P0 baseline.
+- The final timing and allocation numbers are recorded next to the P0 baseline.
+
+## Open questions
+
+- None currently.
+
+## History
+
+- 2026-12-07: P0 done. SeedSweep gained `AllocatedKb` (process-wide allocations per run, exact with `--parallel 1`). Baseline with `--parallel 1`: 2.20 ms mean and 2123 KB mean per run; the graph phase takes 0.13 ms and 91 KB, so the map phase plus finalization is 94 % of time and 96 % of allocations. Profile: finalization validation 51 %, realize 19 %, map steps 15 %. Re-ranked to P4, P6+P1, P3, P2, P5, then P7, P9 and P8 as future-proofing. New items: `CheckStrings` dictionary growth (P4), `Enum.IsDefined` (P5), `SlotOccupancy.Hold` growth (P2).
+- 2026-12-07: P8 question closed: `World()` keeps returning a private deep copy on every call. Returning the stored published world would break its documented promise (mutating the result has no effect on later calls) and is enforced by nothing; the saving is one copy per publish, not a quadratic cost. Revisit only if P0 profiling of Step runs shows the copy matters: then add an opt-in read-only accessor (for example `WorldShared()`, must not be mutated) next to `World()`, and keep `World()` unchanged.
+- 2026-12-07: written from a code review of the editor, builders, realizer, validator and step loop, after the BoundsTracker and editor-reuse fix (20.01 ms → 10.68 ms mean on 2000 runs).

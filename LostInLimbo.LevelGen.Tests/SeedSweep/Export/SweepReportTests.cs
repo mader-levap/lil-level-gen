@@ -56,7 +56,9 @@ public sealed class SweepReportTests
     Assert.Contains("| Generation |", report);
     Assert.Contains("Slowest runs (generation time):", report);
     Assert.Contains("| Run | Seed | Generation (ms) | Wall (ms) | Comment |", report);
-    Assert.Contains(",ThreadRunOrdinal,JitMethods,GcGeneration,", lines[0]);
+    Assert.Contains(",ThreadRunOrdinal,JitMethods,GcGeneration,AllocatedKb,", lines[0]);
+    Assert.True(report.Contains("| Allocated (KB) | Mean | Median | p99 | Max |"), "The timing section should have the allocation table.");
+    Assert.True(report.Contains("| Generation run |"), "The allocation table should have its row.");
     Assert.Contains("Measured after 2 untimed warm-up runs", report);
   }
 
