@@ -160,7 +160,14 @@ public sealed record LilSpace : IMapObject
     foreach (var (key, part) in ChunkAddressing.ChunkParts(box))
     {
       var cells = Geometry.TryGet(key, out var chunk) ? chunk.Cells : null;
-      ForEachInPart(part, (cell, index) => visitor(cell, cells?[index] ?? default));
+      var (min, max) = (part.Min, part.Max);
+      for (var z = min.Z; z < max.Z; z++)
+      for (var y = min.Y; y < max.Y; y++)
+      {
+        var row = ChunkAddressing.LocalIndex(new LilPoint(min.X, y, z));
+        for (var x = min.X; x < max.X; x++)
+          visitor(new LilPoint(x, y, z), cells is null ? default : cells[row + x - min.X]);
+      }
     }
   }
 
@@ -179,7 +186,14 @@ public sealed record LilSpace : IMapObject
     foreach (var (key, part) in ChunkAddressing.ChunkParts(box))
     {
       var owners = Owners.TryGet(key, out var chunk) ? chunk.Owner : null;
-      ForEachInPart(part, (cell, index) => visitor(cell, owners?[index] ?? 0));
+      var (min, max) = (part.Min, part.Max);
+      for (var z = min.Z; z < max.Z; z++)
+      for (var y = min.Y; y < max.Y; y++)
+      {
+        var row = ChunkAddressing.LocalIndex(new LilPoint(min.X, y, z));
+        for (var x = min.X; x < max.X; x++)
+          visitor(new LilPoint(x, y, z), owners is null ? 0 : owners[row + x - min.X]);
+      }
     }
   }
 
@@ -239,7 +253,11 @@ public sealed record LilSpace : IMapObject
     {
       var chunk = GetChunkForWrite(Geometry, key, isDefault);
       if (chunk == null) continue;
-      ForEachInPart(part, (_, index) => chunk.Cells[index] = value);
+      var cells = chunk.Cells;
+      var (min, max) = (part.Min, part.Max);
+      for (var z = min.Z; z < max.Z; z++)
+      for (var y = min.Y; y < max.Y; y++)
+        Array.Fill(cells, value, ChunkAddressing.LocalIndex(new LilPoint(min.X, y, z)), max.X - min.X);
     }
   }
 
@@ -258,7 +276,14 @@ public sealed record LilSpace : IMapObject
     {
       var chunk = GetChunkForWrite(Geometry, key, isDefault);
       if (chunk == null) continue;
-      ForEachInPart(part, (_, index) => chunk.Faces[LilGeometryChunk.FaceIndex(index, axis)] = value);
+      var faces = chunk.Faces;
+      var (min, max) = (part.Min, part.Max);
+      for (var z = min.Z; z < max.Z; z++)
+      for (var y = min.Y; y < max.Y; y++)
+      {
+        var row = ChunkAddressing.LocalIndex(new LilPoint(min.X, y, z));
+        for (var index = row; index < row + max.X - min.X; index++) faces[LilGeometryChunk.FaceIndex(index, axis)] = value;
+      }
     }
   }
 
@@ -273,7 +298,11 @@ public sealed record LilSpace : IMapObject
     {
       var chunk = GetChunkForWrite(Owners, key, areaId == 0);
       if (chunk == null) continue;
-      ForEachInPart(part, (_, index) => chunk.Owner[index] = areaId);
+      var owners = chunk.Owner;
+      var (min, max) = (part.Min, part.Max);
+      for (var z = min.Z; z < max.Z; z++)
+      for (var y = min.Y; y < max.Y; y++)
+        Array.Fill(owners, areaId, ChunkAddressing.LocalIndex(new LilPoint(min.X, y, z)), max.X - min.X);
     }
   }
 
@@ -289,11 +318,7 @@ public sealed record LilSpace : IMapObject
     return grid.GetOrCreate(key);
   }
 
-  /// <summary>Visit every cell of a part (inside one chunk) in (Z, Y, X) order, with its local index.</summary>
-  private static void ForEachInPart(LilBox part, Action<LilPoint, int> visit)
-  {
-    foreach (var cell in part.Cells()) visit(cell, ChunkAddressing.LocalIndex(cell));
-  }
+
 
   /// <summary>Throw when a box is invalid or outside the coordinate limits.</summary>
   private static void CheckBox(LilBox box, string paramName)

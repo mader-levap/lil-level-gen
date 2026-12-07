@@ -42,10 +42,76 @@ public sealed partial class LevelMapEditor
     var space = GetLiveSpace(spaceId, nameof(spaceId));
     CheckBox(box, nameof(box));
     CheckCellValue(value, nameof(value));
-    foreach (var cell in box.Cells()) CheckNotFeature(space.GetCell(cell), cell);
+    // A fast scan by chunk; only when it finds a feature cell, the scan in cell order names the first one.
+    if (AnyFeatureCell(space, box))
+      foreach (var cell in box.Cells()) CheckNotFeature(space.GetCell(cell), cell);
 
     // Everything is checked; from here on the call only writes.
-    foreach (var cell in box.Cells()) WriteCellTracked(space, cell, space.GetCell(cell), value);
+    WriteCells(space, box, value, null);
+  }
+
+  /// <summary>Whether a box holds a feature cell.</summary>
+  private static bool AnyFeatureCell(LilSpace space, LilBox box)
+  {
+    foreach (var (key, part) in ChunkAddressing.ChunkParts(box))
+    {
+      if (!space.Geometry.TryGet(key, out var chunk)) continue;
+      var cells = chunk.Cells;
+      var (min, max) = (part.Min, part.Max);
+      for (var z = min.Z; z < max.Z; z++)
+      for (var y = min.Y; y < max.Y; y++)
+      {
+        var row = ChunkAddressing.LocalIndex(new LilPoint(min.X, y, z));
+        for (var index = row; index < row + max.X - min.X; index++)
+          if (cells[index].Fill == EnCellFill.Feature) return true;
+      }
+    }
+    return false;
+  }
+
+  /// <summary>
+  /// Write a checked value to every cell of a box (or only to the cells equal to <paramref name="onlyWhere"/>), with
+  /// the bookkeeping of <see cref="WriteCellTracked"/>: chunk part by chunk part, each chunk looked up once and
+  /// stamped once if anything changed, bounds batched.
+  /// </summary>
+  private void WriteCells(LilSpace space, LilBox box, LilCell value, LilCell? onlyWhere)
+  {
+    _bounds.BeginBatch();
+    try
+    {
+      foreach (var (key, part) in ChunkAddressing.ChunkParts(box)) WriteCellsInPart(space, key, part, value, onlyWhere);
+    }
+    finally
+    {
+      _bounds.EndBatch();
+    }
+  }
+
+  /// <summary>The cells of one chunk part for <see cref="WriteCells"/>.</summary>
+  private void WriteCellsInPart(LilSpace space, LilPoint key, LilBox part, LilCell value, LilCell? onlyWhere)
+  {
+    var cells = space.Geometry.TryGet(key, out var geometryChunk) ? geometryChunk.Cells : null;
+    var owners = space.Owners.TryGet(key, out var ownerChunk) ? ownerChunk.Owner : null;
+    var changed = false;
+    var (min, max) = (part.Min, part.Max);
+    for (var z = min.Z; z < max.Z; z++)
+    for (var y = min.Y; y < max.Y; y++)
+    {
+      var row = ChunkAddressing.LocalIndex(new LilPoint(min.X, y, z)) - min.X;
+      for (var x = min.X; x < max.X; x++)
+      {
+        var index = row + x;
+        var current = cells is null ? default : cells[index];
+        if (current == value || (onlyWhere is { } only && current != only)) continue;
+        // A change from a missing chunk (empty cells) writes a non-empty cell, so the chunk is created only when needed.
+        cells ??= space.Geometry.GetOrCreate(key).Cells;
+        var owned = owners is not null && owners[index] != 0;
+        cells[index] = value;
+        _bounds.UpdateInUse(space, new LilPoint(x, y, z), current.Fill != EnCellFill.Empty || owned, value.Fill != EnCellFill.Empty || owned);
+        changed = true;
+      }
+    }
+    if (changed) space.MarkChunk(key, Map.Revision);
   }
 
   /// <summary>Write a checked cell and update the space's in-use counts.</summary>
@@ -107,9 +173,37 @@ public sealed partial class LevelMapEditor
     var space = GetLiveSpace(spaceId, nameof(spaceId));
     CheckRect(rect, nameof(rect));
     CheckFaceValue(value, nameof(value));
-    foreach (var face in rect.Faces()) CheckSameOpening(space.GetFace(face), value, face);
+    // A fast scan by chunk; only when it finds another opening, the scan in face order names the first face.
+    if (AnyOtherOpening(space, rect, value.Opening))
+      foreach (var face in rect.Faces()) CheckSameOpening(space.GetFace(face), value, face);
     space.FillFaces(rect, value);
     TouchFaces(space, rect);
+  }
+
+  /// <summary>Whether a face of a rect has an opening other than <paramref name="opening"/>.</summary>
+  private static bool AnyOtherOpening(LilSpace space, LilFaceRect rect, int opening)
+  {
+    var axis = rect.Axis;
+    // The faces of a rect are owned by the cells on its side B.
+    foreach (var (key, part) in ChunkAddressing.ChunkParts(rect.GetCells(EnFaceSide.B)))
+    {
+      // A missing chunk holds open faces (opening 0).
+      if (!space.Geometry.TryGet(key, out var chunk))
+      {
+        if (opening != 0) return true;
+        continue;
+      }
+      var faces = chunk.Faces;
+      var (min, max) = (part.Min, part.Max);
+      for (var z = min.Z; z < max.Z; z++)
+      for (var y = min.Y; y < max.Y; y++)
+      {
+        var row = ChunkAddressing.LocalIndex(new LilPoint(min.X, y, z));
+        for (var index = row; index < row + max.X - min.X; index++)
+          if (faces[LilGeometryChunk.FaceIndex(index, axis)].Opening != opening) return true;
+      }
+    }
+    return false;
   }
 
   /// <summary>Reject a face value with a table index out of range.</summary>

@@ -183,30 +183,66 @@ public sealed partial class LevelMapEditor
       CheckBox(claim.Box, nameof(claims));
     }
 
-    // New owner per affected cell. The winner order (priority, then id) is total, so claim order never matters.
-    var targets = new Dictionary<LilPoint, int>();
-    if (parent.Bounds is { } parentBox)
+    // Claims in winner order (priority, then id; a total order, so claim order never matters): a cell goes to the
+    // first claim holding it. Cells are written chunk part by chunk part over the union of the parent's bounds (its
+    // own cells go free) and the claims.
+    var ordered = new List<LilOwnerClaim>(claims);
+    ordered.Sort((left, right) =>
     {
-      space.ForEachOwner(parentBox, (cell, owner) =>
-      {
-        if (owner == parentId) targets[cell] = 0;
-      });
-    }
-
-    foreach (var claim in claims)
+      var (a, b) = (Map.Areas[left.AreaId - 1], Map.Areas[right.AreaId - 1]);
+      return a.Priority != b.Priority ? b.Priority.CompareTo(a.Priority) : a.Id.CompareTo(b.Id);
+    });
+    LilBox? region = parent.Bounds;
+    foreach (var claim in ordered) region = region is { } box ? Union(box, claim.Box) : claim.Box;
+    if (region is not { } union) return;
+    var decider = new ChildClaims(ordered, parentId);
+    _bounds.BeginBatch();
+    try
     {
-      var claimant = Map.Areas[claim.AreaId - 1];
-      foreach (var cell in claim.Box.Cells())
+      foreach (var (key, part) in ChunkAddressing.ChunkParts(union))
       {
-        if (targets.TryGetValue(cell, out var best) && best != 0 && !Wins(claimant, Map.Areas[best - 1])) continue;
-        targets[cell] = claimant.Id;
+        // Without claims there, only the parent's own cells change, and a missing owner chunk holds none.
+        if (!decider.AnyIntersects(part) && !space.Owners.TryGet(key, out _)) continue;
+        WriteOwnersInPart(space, key, part, ref decider);
       }
     }
+    finally
+    {
+      _bounds.EndBatch();
+    }
+  }
 
-    // Everything is decided; write in cell order (bookkeeping is order-independent, but this keeps runs identical).
-    var cells = new List<LilPoint>(targets.Keys);
-    cells.Sort(ChunkAddressing.KeyComparer);
-    foreach (var cell in cells) WriteOwnerTracked(space, cell, targets[cell]);
+  /// <summary>The smallest box holding two boxes.</summary>
+  private static LilBox Union(LilBox left, LilBox right)
+  {
+    var (min, max) = (left.Min, left.Max);
+    var (otherMin, otherMax) = (right.Min, right.Max);
+    var low = new LilPoint(Math.Min(min.X, otherMin.X), Math.Min(min.Y, otherMin.Y), Math.Min(min.Z, otherMin.Z));
+    var high = new LilPoint(Math.Max(max.X, otherMax.X), Math.Max(max.Y, otherMax.Y), Math.Max(max.Z, otherMax.Z));
+    return new LilBox(low, new LilPoint(high.X - low.X, high.Y - low.Y, high.Z - low.Z));
+  }
+
+  /// <summary>
+  /// The owners of <see cref="FillChildren"/>: the first claim (in winner order) holding a cell; else free (0) for the
+  /// parent's own cells; else unchanged.
+  /// </summary>
+  private readonly struct ChildClaims(List<LilOwnerClaim> ordered, int parentId) : IOwnerDecider
+  {
+    /// <inheritdoc/>
+    public int Decide(LilPoint cell, int current)
+    {
+      foreach (var claim in ordered)
+        if (claim.Box.Contains(cell)) return claim.AreaId;
+      return current == parentId ? 0 : current;
+    }
+
+    /// <summary>Whether any claim overlaps a box.</summary>
+    public bool AnyIntersects(LilBox box)
+    {
+      foreach (var claim in ordered)
+        if (claim.Box.Intersects(box)) return true;
+      return false;
+    }
   }
 
   /// <summary>Whether <paramref name="candidate"/> beats <paramref name="current"/> in the default fill rule.</summary>
@@ -294,10 +330,18 @@ public sealed partial class LevelMapEditor
         set.Add(cell);
       });
     }
-    foreach (var (spaceId, set) in cells)
+    _bounds.BeginBatch();
+    try
     {
-      var space = Map.Spaces[spaceId - 1];
-      foreach (var cell in set) WriteOwnerTracked(space, cell, 0);
+      foreach (var (spaceId, set) in cells)
+      {
+        var space = Map.Spaces[spaceId - 1];
+        foreach (var cell in set) WriteOwnerTracked(space, cell, 0);
+      }
+    }
+    finally
+    {
+      _bounds.EndBatch();
     }
 
     subtree.Sort((left, right) => left.Depth != right.Depth ? right.Depth.CompareTo(left.Depth) : left.Id.CompareTo(right.Id));

@@ -63,7 +63,7 @@ public sealed partial class LevelMapEditor
       Mount = spec.Mount,
     };
     var cellValue = LilCell.OfFeature(feature.Id);
-    foreach (var cell in spec.Box.Cells()) WriteCellTracked(space, cell, LilCell.Empty, cellValue);
+    WriteCells(space, spec.Box, cellValue, null);
     foreach (var rect in innerRects)
     {
       space.FillFaces(rect, default);
@@ -155,11 +155,7 @@ public sealed partial class LevelMapEditor
     var id = feature.Id;
     var space = Map.Spaces[feature.SpaceId - 1];
     var cellValue = LilCell.OfFeature(id);
-    foreach (var cell in feature.Box.Cells())
-    {
-      var current = space.GetCell(cell);
-      if (current == cellValue) WriteCellTracked(space, cell, current, LilCell.Empty);
-    }
+    WriteCells(space, feature.Box, LilCell.Empty, cellValue);
     UnlinkFromListingPassage(passage => passage.FeatureIds, id);
     DeletePieces(EnPieceSource.Feature, id);
     feature.Removed = true;

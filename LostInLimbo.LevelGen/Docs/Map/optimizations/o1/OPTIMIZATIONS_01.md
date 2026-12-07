@@ -1,5 +1,7 @@
 # OPTIMIZATIONS_01: Allocations and repeated work in the map generator
 
+**Status: done 2026-12-07.** P0–P4 done; P5–P9 skipped (see Status).
+
 A pass over the map generator (editor, builders, realizer, validator, step loop) for unnecessary allocations and work recomputed over and over in loops. Every change keeps the generated output identical.
 
 Paths are relative to `LostInLimbo.LevelGen/`. Line numbers are as of 2026-12-07 and will drift.
@@ -9,9 +11,9 @@ Paths are relative to `LostInLimbo.LevelGen/`. Line numbers are as of 2026-12-07
 - Written 2026-12-07 from a code review. P0 done 2026-12-07: profiled, then the phases were renumbered into the measured order (see "Order of work").
 - P1 done 2026-12-07: 2.20 → 1.39 ms and 2123 → 1593 KB mean per run, output identical.
 - P2 done 2026-12-07 (with P3's first item and its `Touches` rewrite): 1.39 → 1.27 ms and 1593 → 1295 KB mean per run, output identical.
-- P3 done 2026-12-07: −7 % mean (−8 % median) generation time against P2 in alternating sweeps, 1295 → 1241 KB mean per run, output identical. Next: P4.
-- Do not execute without an explicit command.
-- Stop after every phase.
+- P3 done 2026-12-07: −7 % mean (−8 % median) generation time against P2 in alternating sweeps, 1295 → 1241 KB mean per run, output identical.
+- P4 done 2026-12-07: −19 % mean (−19 % median) generation time against P3 in alternating sweeps, 1241 → 1180 KB mean per run, output identical.
+- **Pass closed 2026-12-07.** Overall 2.20 → about 0.99 ms mean generation time and 2123 → 1180 KB mean allocation per run, output identical. P5–P9 are skipped: each is a few percent at most on today's small maps. They stay below as notes for the next pass, which comes after more advanced builders make bigger maps; re-profile first, since shares will shift.
 
 ## Goals
 
@@ -226,7 +228,27 @@ Stop after each phase. Each item gives its location, how often it runs, the prob
     - **Problem:** `WorldBox` and `Cells` both re-validate and recompute the footprint, and `MountedLayer(...).Cells()` does a `GetFace` lookup per cell.
     - **Fix:** compute the footprint once and read faces through `SpaceAccessor`.
 
-- **P4. Editor box fills and revision stamps**
+- **P4. Editor box fills and revision stamps** *(done 2026-12-07)*
+  - **Result:**
+    - SeedSweep (P0 options), P3 (HEAD) built side by side and swept alternately, 4 sweeps each: mean 1.215 → 0.987 ms (−19 %), median 1.159 → 0.938 ms (−19 %). Mean allocation 1241 → 1180 KB per run (−5 %).
+    - `report_map.md` and the non-timing `runs.csv` columns are identical to the P3 run.
+    - A temporary hash of the full final map state (every chunk's arrays, every chunk stamp with its revision, all `Bounds`, the pieces) for 300 sweep seeds matched before and after; it was deleted afterwards.
+    - Profile (`TestResults/Profiling/p4.*`): editor box fills 26.5 % → about 15.5 % of a smaller total (`FillChildren` 7.3 %, `FillOwners` 4.2 %, `FillFaces` 4.0 %).
+  - **Done:**
+    - `LilSpace`: the raw fills and `ForEachCell`/`ForEachOwner` loop rows directly (`Array.Fill` where possible). No closure per part, no `Cells()` iterator.
+    - `BoundsTracker` batches (`BeginBatch`/`EndBatch`). Inside a batch, owner and in-use changes update counts only. The ancestors of an owner change are collected once while (space, old, new) repeats, and `Bounds` are written once per touched area and space at the end.
+    - Editor per-chunk-part writers. `WriteOwnersInPart` takes a struct decider, so the JIT specializes it with no delegate; `WriteCells`/`WriteCellsInPart` does the same for cells. Each looks its chunks up once, creates a chunk only on a change, and stamps the part's chunk once if anything changed.
+    - The writers are used by `FillOwners`, `FillChildren`, `FillCells`, `AddFeature` and `RemoveSingleFeature`. `RemoveArea` runs its writes in a batch.
+    - `FillChildren` has no dictionary and no sort. Claims are sorted once in winner order, and the union of the parent's bounds and the claims is walked part by part, skipping parts with no claim and no owner chunk.
+    - Check passes (`FillCells`' feature cells, `FillFaces`' openings) scan by chunk. Only when they find an offender, the old scan in cell or face order runs to throw the identical exception.
+    - New tests (`Tests/Api/Editor/LevelMapEditorFillTests.cs`):
+      - 200 random fill sequences, after every call checking tight bounds against a recount, the stamped chunks against a grid diff, and `FillChildren`'s winner rule against a naive per-cell computation;
+      - first-offender messages across chunk borders, with the face test on X and Y planes.
+    - Mutation checks, all caught: run cache keyed on the space only, space bounds left unpublished, parts stamped without a change (owners and cells), ties by id descending, unclaimed parent cells kept, check fallback in chunk order, an owner row off by one, the opening scan on the wrong axis. That last one first survived; the face test became a theory over two axes.
+  - **Visit order relaxed** (decided 2026-12-07). Writes inside one editor call now go chunk part by chunk part, not in global cell order. This is not observable after the call: bounds are counts, all stamps in a call carry one revision, and all checks run before the first write. Only the first offender named by a failing check must keep the old order, and it does.
+  - **Dropped:**
+    - Pre-sizing the chunk dictionary in `LilChunkGrid`. Maps have 8–12 chunks per grid, so the 4.6 % shown under `Dictionary.Resize` is GC time charged to that allocation, not resize work. Pre-sizing measured no gain.
+    - `AddFeature`'s empty-cell check stays as it was (feature boxes are a few cells).
   - **`FillOwners` / `WriteOwnerTracked`.** `Api/Editor/LevelMapEditor.Ownership.cs:42-55`.
     - **How often:** per cell of the box (root build, area claims).
     - **Problem:**
@@ -253,9 +275,9 @@ Stop after each phase. Each item gives its location, how often it runs, the prob
     - In `FillChildren`, walk the union of parent bounds and claim boxes part by part. Pick each cell's winning claim from the few claim boxes (`Contains`), with the current tie rules. No dictionary, no sort.
     - In `BoundsTracker.ChangeOwner`, reuse the counted-area list while the (old, new) owner pair stays the same.
     - Make the raw `LilSpace` fills and `ForEachCell`/`ForEachOwner` closure-free.
-  - **Keep:** cell visit order and the stamped chunk set must stay the same. Revisions are observable through `ChunksChangedSince`.
+  - **Keep:** the stamped chunk set and its revisions must stay the same; they are observable through `ChunksChangedSince`. ~~Cell visit order~~: relaxed, see above.
 
-- **P5. Furniture placement**
+- **P5. Furniture placement** *(skipped)*
   - **Each placement try repeats the footprint work and builds messages that are thrown away.**
     - **Callers:** `Internal/Generator/Map/Builders/Placeholder/PlaceholderFurnishing.cs:388-403` (`ScanForChair`) and `:447-461` (`TryPlace`).
     - **Code involved:** `Api/Editor/LevelMapEditor.Objects.cs:136-229`, `Internal/Generator/Map/EntityPlacementRules.cs:40-119`, `Internal/Generator/Map/SlotOccupancy.cs:40-51`.
@@ -273,7 +295,7 @@ Stop after each phase. Each item gives its location, how often it runs, the prob
       - Use `IsWithinLimits`, a `SpaceAccessor` and a static axis array; create the overlap dictionary lazily.
     - **Keep:** the public `FindEntityConflicts` and its issues stay exactly as they are.
 
-- **P6. Step loop and quick wins**
+- **P6. Step loop and quick wins** *(skipped)*
   - **Step loop.** `LevelGenerator.RunMap` calls `IsComplete`, `ExecuteStep` and `EstimateProgress` each step, so these run about 3 times per step.
     - `Internal/Generator/Map/MapGenerator.cs:157-159` (`FirstPending`): `Where().OrderBy().ThenBy().FirstOrDefault()` sorts all pending areas every step, so O(steps × A log A). Fix: a single linear scan for the minimum (depth, id).
     - `Internal/Generator/Map/Builders/AMapBuilder.cs:66-72`: `IsComplete` does 3 `Any` scans and is called again inside `EstimateProgress` (`:84`). Fix: compute completeness once per step and reuse it.
@@ -294,7 +316,7 @@ Stop after each phase. Each item gives its location, how often it runs, the prob
     - `Internal/Generator/Map/MapRules.cs:97` (`AreAllCellsUnder`): a closure, an ancestor walk per cell, and no early exit. Fix: memo for the last owner and an early return.
     - `PassageRealization.cs:99-108` (`HasOpenFace`): a `|=` chain with no short-circuit, ancestor walks per face, and the public `BlocksMovement`, which re-validates the space id. Fix: short-circuit, memoise `IsUnder` per owner, read through `SpaceAccessor`, and test the face flags directly.
 
-- **P7. Piece index by chunk and chunk revisions**
+- **P7. Piece index by chunk and chunk revisions** *(skipped)*
   - **Problem:**
     - The realizer scans all pieces each realize (P3 only makes the scan cheaper).
     - `DeletePieces` (`Api/Editor/LevelMapEditor.cs:398-404`) runs `Map.Pieces.RemoveAll` with a capturing closure for every removed opening, feature or entity. `RemoveBoundGroup` (`LevelMapEditor.Links.cs:81-89`) does it per group member, so O(members × pieces).
@@ -306,14 +328,14 @@ Stop after each phase. Each item gives its location, how often it runs, the prob
     - Optionally keep a dirty-chunk set since `RealizedRevision`.
   - **Keep:** piece order in `Map.Pieces` must stay the same (it is serialized and compared).
 
-- **P8. Reverse indexes and minor items**
+- **P8. Reverse indexes and minor items** *(skipped)*
   - `FindListingPassage` (`Api/Editor/LevelMapEditor.cs:375-382`): scans every passage with `List.Contains` per removed feature or portal. Fix: an index from feature/portal id to passage, kept by `AddFeature`/`AddPortal` and rebuilt in the constructor.
   - `RemoveArea` (`LevelMapEditor.Areas.cs:285-301`): one `SortedSet` node per freed cell, then `WriteOwnerTracked` per cell. Fix: walk each subtree area's bounds part by part with the P4 writer. If areas overlap, collect the cells in a list and sort once.
   - `LilChunkGrid.GetOrCreate` (`Data/Result/Map/LilChunkGrid.cs:70-75`): copies the whole sorted key array for each new chunk, so O(C²) per run. Fine at today's sizes; revisit if maps grow.
   - Record-struct `==` and hashing in per-cell code (`Geometry.cs:54`, `LilSpace.cs:202, 214`; `LilSlotRef`/`LilFaceSideRef` dictionary keys): fine on CoreCLR, may box on older Mono/Unity runtimes. Consider hand-written equality if Unity profiling shows it.
   - Optional: the validator scans the owner grid 4 times, faces 4 times and cells 3 times. Merge the stage-3 grid passes into one pass per chunk. This is a constant factor only.
 
-- **P9. Step-by-step runs** (`EnRunKind.Step` / `Area`: one step per `Execute`).
+- **P9. Step-by-step runs** *(skipped)* (`EnRunKind.Step` / `Area`: one step per `Execute`).
   - **First: make it measurable.** SeedSweep starts only `EnRunKind.All` runs (`SweepRunner.Generate`).
     - Add a new option, for example `--run-kind all|area|step` (default `all`). It is parsed in `Cli/SweepOptionsParser.cs`, kept in `SweepOptions`, listed in `options.md` and the reproduce command, and documented in the README options table.
     - For `area`/`step`: `Start(kind, config)`, then `Resume(kind)` after every `Paused` until the run reaches `Finished` (or the expected end status with `--end-at-phase`), an error or the timeout.
@@ -341,10 +363,10 @@ Phases are numbered in the order measured in P0 (renumbered 2026-12-07, see Hist
 1. ~~**P1 Validation** (50.5 %): lazy messages first (string formatting is 11 % of the total), then `CheckStrings`, `CheckOwnership` and `TightBounds`.~~ Done; validation is now 19.0 %.
 2. ~~**P2 NotchFillers** (12.4 %).~~ Done; 11.5 % after it. Start it with P3's first item, the dirty-chunk test before `ForEdge`: it cuts the number of NotchFillers calls, so measure P2's own gain after it.
 3. ~~**P3 Realizer** (7.1 %; the realizer as a whole, with P2, is 19.3 %).~~ Done; `Realize` is 18.7 % after it, mostly NotchFillers.
-4. **P4 Editor box fills** (11.3 %), mostly `FillChildren` and `WriteOwnerTracked`.
-5. **P5 Furniture placement** (5.7 %).
-6. **P6 Step loop and quick wins**, mainly `Enum.IsDefined` (5.2 %); the step queries themselves are 0.1 %.
-7. **P7, P8, P9:** future-proofing only (each under 0.1 % today; P9 first needs a step-by-step SeedSweep option to be measured). Do them when maps grow, or drop them.
+4. ~~**P4 Editor box fills** (11.3 %), mostly `FillChildren` and `WriteOwnerTracked`.~~ Done; about 15.5 % after it, of a smaller total.
+5. ~~**P5 Furniture placement** (5.7 %).~~ Skipped.
+6. ~~**P6 Step loop and quick wins**, mainly `Enum.IsDefined` (5.2 %); the step queries themselves are 0.1 %.~~ Skipped.
+7. ~~**P7, P8, P9:** future-proofing only (each under 0.1 % today; P9 first needs a step-by-step SeedSweep option to be measured). Do them when maps grow, or drop them.~~ Skipped.
 
 ## Not issues
 
@@ -379,6 +401,8 @@ Phases are numbered in the order measured in P0 (renumbered 2026-12-07, see Hist
 
 ## History
 
+- 2026-12-07: pass closed after P4; P5–P9 skipped as not worth it at today's map sizes (P5 furniture 7.8 %, P6 mostly `Enum.IsDefined`, P7–P9 under 0.1 %). Total: 2.20 → about 0.99 ms and 2123 → 1180 KB mean per run, output identical. A new pass (OPTIMIZATIONS_02) follows once more advanced builders make bigger maps; candidates then: validation (25.5 %), realizer and NotchFillers (23.0 %), editor fills and chunk allocation, and the skipped phases here.
+- 2026-12-07: P4 done (see the phase for details). Against P3, in alternating sweeps: −19 % mean and median generation time, 1241 → 1180 KB mean per run, output identical (sweep, plus a temporary full-state hash). Decided: visit order inside one editor call may change. Profile after P4: map steps 26.5 %, validation 25.5 %, realize 23.0 % (NotchFillers 12.0 %), graph 10.3 %, furniture 7.8 %, world copy 5.2 %; chunk allocation (GC) shows about 5 % under `LilChunkGrid.GetOrCreate`.
 - 2026-12-07: P3 done (see the phase for details). Against P2, in alternating sweeps: −7 % mean and −8 % median generation time, 1295 → 1241 KB mean per run, output identical. Lesson: machine drift (about 5 % within an hour) can exceed a phase's gain. When the numbers look odd, compare against a build of the previous commit, swept alternately. Profile after P3: map steps 35.9 %, validation 23.6 %, realize 18.7 % (NotchFillers 10.5 %), world copy 4.7 %; editor box fills (P4) are 26.5 % inclusive.
 - 2026-12-07: P2 done (see the phase for details), with P3's dirty-test item and `Touches` rewrite. 1.39 → 1.27 ms and 1593 → 1295 KB mean per run, output identical (sweep, plus a temporary oracle and piece-hash check). Decided: priority is speed over memory and churn; phase order stays as numbered (P4 outranking P2 in the P1 profile does not reorder). Profile after P2: map steps 34.3 %, validation 22.0 %, P4 editor box fills 25.4 %, P3 realizer without NotchFillers 13.7 %, P2 NotchFillers 11.5 %, P5 furniture 7.6 %, P6 `Enum.IsDefined` 6.8 %.
 - 2026-12-07: P1 done (see the phase for details). 2.20 → 1.39 ms and 2123 → 1593 KB mean per run, output identical. Validation fell from 51.3 % to 19.0 % of generator time. In the new profile, map steps are 30.8 % and the realizer 31.0 %. By phase: P4 editor box fills 23.8 %, P2 NotchFillers 18.6 %, P3 realizer without NotchFillers 12.6 %, P6 `Enum.IsDefined` 7.9 %, P5 furniture 6.3 %. Shares grew because the total shrank. P4 now outranks P2; the numbering is unchanged until decided otherwise.

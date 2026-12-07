@@ -38,6 +38,30 @@ internal sealed class BoundsTracker
   /// <summary>Scratch list of <see cref="CollectCountedAreas"/>, reused so updates allocate nothing.</summary>
   private readonly List<int> _countedAreas = [];
 
+  /// <summary>Whether a batch is open (<see cref="BeginBatch"/>): counts change, <c>Bounds</c> wait for <see cref="EndBatch"/>.</summary>
+  private bool _batching;
+
+  /// <summary>Ids of the areas whose counts changed in the open batch, each once.</summary>
+  private readonly List<int> _pendingAreas = [];
+
+  /// <summary>Ids of the spaces whose counts changed in the open batch, each once.</summary>
+  private readonly List<int> _pendingSpaces = [];
+
+  /// <summary>Whether an area id − 1 is in <see cref="_pendingAreas"/>.</summary>
+  private readonly List<bool> _areaPending = [];
+
+  /// <summary>Whether a space id − 1 is in <see cref="_pendingSpaces"/>.</summary>
+  private readonly List<bool> _spacePending = [];
+
+  /// <summary>Key of the cached owner change of the open batch: space, old owner, new owner; space 0 when none.</summary>
+  private (int Space, int Old, int New) _run;
+
+  /// <summary>Counts losing the cell in the cached owner change (the old owner and its counted ancestors).</summary>
+  private readonly List<LayerCounts> _runLosing = [];
+
+  /// <summary>Counts gaining the cell in the cached owner change (the new owner and its counted ancestors).</summary>
+  private readonly List<LayerCounts> _runGaining = [];
+
   /// <summary>Build the counts from the map's grids and rewrite every stored <c>Bounds</c>.</summary>
   /// <param name="map">Map that passed the fundamental and reference checks.</param>
   /// <param name="paramName">Parameter name for the exception.</param>
@@ -72,6 +96,11 @@ internal sealed class BoundsTracker
   public void ChangeOwner(int spaceId, LilPoint cell, int oldOwner, int newOwner)
   {
     if (oldOwner == newOwner) return;
+    if (_batching)
+    {
+      ChangeOwnerBatched(spaceId, cell, oldOwner, newOwner);
+      return;
+    }
     if (oldOwner != 0)
     {
       CollectCountedAreas(spaceId, oldOwner);
@@ -105,8 +134,81 @@ internal sealed class BoundsTracker
     var counts = ForSpace(space.Id);
     if (isInUse) counts.Add(cell);
     else counts.Remove(cell);
-    space.Bounds = counts.Box;
+    if (_batching) MarkPending(_spacePending, _pendingSpaces, space.Id);
+    else space.Bounds = counts.Box;
   }
+
+  #region Batches
+
+  /// <summary>
+  /// Open a batch: until <see cref="EndBatch"/>, <see cref="ChangeOwner"/> and <see cref="UpdateInUse"/> update the
+  /// counts only, and the ancestors of an owner change are looked up once while the (space, old, new) triple repeats.
+  /// The area tree must not change inside a batch. The result after <see cref="EndBatch"/> equals the unbatched one.
+  /// </summary>
+  /// <exception cref="InvalidOperationException">A batch is already open.</exception>
+  public void BeginBatch()
+  {
+    if (_batching) throw new InvalidOperationException("A bounds batch is already open.");
+    _batching = true;
+  }
+
+  /// <summary>Close the batch: write the <c>Bounds</c> of every area and space whose counts changed in it.</summary>
+  public void EndBatch()
+  {
+    foreach (var id in _pendingAreas)
+    {
+      _map.Areas[id - 1].Bounds = ForArea(id).Box;
+      _areaPending[id - 1] = false;
+    }
+    foreach (var id in _pendingSpaces)
+    {
+      _map.Spaces[id - 1].Bounds = ForSpace(id).Box;
+      _spacePending[id - 1] = false;
+    }
+    _pendingAreas.Clear();
+    _pendingSpaces.Clear();
+    _run = default;
+    _runLosing.Clear();
+    _runGaining.Clear();
+    _batching = false;
+  }
+
+  /// <summary>A batched owner change: the counts of the cached triple, recollected when the triple changes.</summary>
+  private void ChangeOwnerBatched(int spaceId, LilPoint cell, int oldOwner, int newOwner)
+  {
+    if (_run != (spaceId, oldOwner, newOwner))
+    {
+      _run = (spaceId, oldOwner, newOwner);
+      CollectRun(spaceId, oldOwner, _runLosing);
+      CollectRun(spaceId, newOwner, _runGaining);
+    }
+    foreach (var counts in _runLosing) counts.Remove(cell);
+    foreach (var counts in _runGaining) counts.Add(cell);
+  }
+
+  /// <summary>Counts of an owner and its counted ancestors (none for owner 0), marking each area pending.</summary>
+  private void CollectRun(int spaceId, int ownerId, List<LayerCounts> run)
+  {
+    run.Clear();
+    if (ownerId == 0) return;
+    CollectCountedAreas(spaceId, ownerId);
+    foreach (var id in _countedAreas)
+    {
+      run.Add(ForArea(id));
+      MarkPending(_areaPending, _pendingAreas, id);
+    }
+  }
+
+  /// <summary>Add an id to a pending list once.</summary>
+  private static void MarkPending(List<bool> flags, List<int> pending, int id)
+  {
+    while (flags.Count < id) flags.Add(false);
+    if (flags[id - 1]) return;
+    flags[id - 1] = true;
+    pending.Add(id);
+  }
+
+  #endregion
 
   #region Build
 
