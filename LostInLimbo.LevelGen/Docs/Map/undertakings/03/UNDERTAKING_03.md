@@ -7,7 +7,8 @@ Design background: `MAP-NOTES.md` (D1..D11). The library side (builder, realizat
 ## Status
 
 - Designed 2026-12-02 as Part D of `UNDERTAKING_02.md`; moved here 2026-12-04. Do not execute without an explicit command.
-- E0 to E4 done 2026-12-04. E5 next.
+- E0 to E4 done 2026-12-04. E5 (a to d) and E6 done 2026-12-07; E6 confirmed in the app 2026-12-07.
+- **Finished 2026-12-07.**
 - Stop after every phase.
 
 ## Goals
@@ -90,12 +91,42 @@ Stop after each phase.
     - unknown keys drawn as magenta boxes (`Conversion/UnknownPieceLayout`); lamp bodies use a lit `Emissive` material; shared unit capsule, cylinder and cone meshes;
     - `PanelFrame` renamed `LocalFrame` (used by entities too); headless tests for reader, layouts and catalog; confirmed in the app.
 - **E5. Debug overlay:**
-  - Debug overlay option in UI: small toggle button with icon. If pressed, will show additional meshes described below.
-  - The overlay switches on by itself when a Step run starts: the first steps build only areas, which have no pieces, so without it the scene stays empty.
-  - Area bounds wireframes, one per live area from `LilMapArea.Bounds`, labelled by its tags (`map.Strings[tag]`: `outside`, `inside`, `outside.rest`). Thicker, emissive lines. Must be procedurally drawn, as areas will have various size.
-  - Chunk boundaries: `LilSpace.ChunkBox(key)` of every chunk the space has touched (`space.ChunksChangedSince(-1)`). Thin black wires.
-  - Reserved entities (`debug.ent.reserve.clearance.door`, `debug.ent.reserve.clearance.wardrobe`; they may overlap), read from `map.Entities` since they have no pieces, marked in way that distinguish them from normal entities. Probably translucent box with pink tint.
-- **E6. Regeneration:**
+  - **E5a.** *(done 2026-12-07)*
+    - Debug overlay option in UI:
+      - Small toggle button with icon. File is `Graphics/Icons/Other/Eye.png`.
+      - Between `GumAppBar` and `GumEditorToolbar` (separate class `GumViewToolbar`, as I think other toggle buttons will arrive in future). Not part of other buttons, but always-visible on top left, under `GumAppBar`.
+      - If pressed, will show additional meshes described below.
+    - Outcome:
+      - `Ui/Gum/App/View/GumViewToolbar`: a horizontal row of independent toggles directly under the app bar (eye toggle, tooltip "Debug overlay"); `GumViewToolbar.Bottom` is its lower edge;
+      - the editor toolbar (Gears, Info) and the level generation forms panel moved down below the row; the transport column (top right) stays;
+      - the toggle sets `ILevelRealService.DebugOverlayVisible` (false at start, one log line per change); nothing reads it until E5b;
+      - headless tests: the eye icon is copied to the output, the flag's default and stored value.
+  - **E5b.** *(done 2026-12-07)*
+    - Reserved entities (`debug.ent.reserve.clearance.door`, `debug.ent.reserve.clearance.wardrobe`; they may overlap), read from `map.Entities` since they have no pieces, marked in way that distinguish them from normal entities. Probably translucent box with pink tint.
+    - Chunk boundaries: `LilSpace.ChunkBox(key)` of every chunk the space has touched (`space.ChunksChangedSince(-1)`). Thin black wires.
+    - Outcome:
+      - reservations drawn per **reserved cell**: the union of the footprints (`EntityFootprint.Cells`) of all `Reserve` entities, one box per cell however many reservations share it (`Conversion/ReservedCells`; the entity name lists the keys); a translucent, self-lit pink box (new material kind `OverlayTranslucent`, alpha 0.25) with pink edge lines, shrunk 5 mm per side against z-fighting (`Conversion/OverlayLayout`);
+      - chunk boundaries: black 1 px wires from one shared unit wire cube (`LevelMeshes.UnitWireCube`, built once from `Conversion/WireBoxEdges`), so rebuilds create no line buffers;
+      - hierarchy `Level` → `Debug overlay` → `Space {id}` → `Chunk (x, y, z)` (bounds wire, reserved cells), ready for E6; built on every rebuild, attached only while the eye toggle is on, so toggling needs no rebuild; not part of camera framing;
+      - `Conversion/EntityTypeReader` shares the type lookup with `EntityPieceReader`; broken reservations reported in the build log;
+      - headless tests for reserved cells (shared and overlapping cells, rotation, kinds, removed, broken types, order), overlay boxes and wire edges.
+  - **E5c.** *(done 2026-12-07)*
+    - Area bounds wireframes, one per live area from `LilMapArea.Bounds`, labelled by its tags (`map.Strings[tag]`: `outside`, `inside`, `outside.rest`). Thicker, emissive lines. Must be procedurally drawn, as areas will have various size.
+    - Potential issue: a lot of areas will share partially or completely same dimensions, so their wireframes will overlap. How to deal with that? We also do not want tags from different areas to overlap. Best would be to show them in rows (as single are can have multiple tags). One row per area, ensure always same order.
+    - Outcome:
+      - one wireframe per live area (not removed, bounds set), 12 thick bars (4 cm, unlit, coloured by area depth: cyan, yellow, lime, orange, violet), from `Conversion/AreaOverlay` and `Conversion/AreaOverlayLayout`;
+      - **overlap rule:** every box is grown by 0.15 m, so the bars sit outside the walls and slabs centred on its planes; areas with identical bounds (here `outside` and `outside.rest`) are ranked by depth, then id, and each rank grows 0.1 m more, so they nest visibly;
+      - **labels:** one block per distinct box, one row per area in rank order (tags joined by ", ", `area {id}` without tags), each row in its area's colour, anchored at the top corner (min X, min Y, max Z) of the outermost box; blocks of different boxes can still meet on screen in some views (accepted for debugging);
+      - labels are projected Gum labels (always on top): the service exposes neutral `OverlayLabels` plus a version counter, `Ui/Gum/App/Overlay/OverlayLabelAdapter` maps them to the generic `Ui/Gum/Components/WorldLabels/GumWorldLabels`, and `Ui/Main/WorldLabelsScript` (added in code by `UiMain`, priority 1, after the camera) places them every frame from the camera's current transform, so they do not trail;
+      - headless tests for areas (ranks, skipping, tag texts, groups, order), bar layout and anchor, projection, adapter and colours.
+  - **E5d.** *(done 2026-12-07)*
+    - Additional side feature: save basic state of UI (which overlay is opened and which toggle buttons in `GumViewToolbar` are pressed/not pressed) on exit and bring back that state after starting again. We already save state of some forms.
+    - Outcome:
+      - new `ui` section in `editor-settings.json` (`DatUiSettings`): `openOverlay` (overlay name as text, so settings data does not depend on UI types; unknown or missing restores as none) and `debugOverlayVisible`; additive, settings version stays 1, older files load with defaults;
+      - one writer: `UiMain` loads the settings once and on exit saves every section together (level generation forms from `GumLevelGenPanel.CaptureSettings`, UI state from the overlay switcher and the debug flag), so sections never overwrite each other with stale data;
+      - restore on start: the debug flag before the view toolbar is built (its button reads it), the overlay after the toolbars (buttons follow the switcher);
+      - headless tests for the conversion (`UiStateSettings`: round trip, case, unknown names, numbers) and the serializer (round trip, missing and null section, unknown overlay name).
+- **E6. Regeneration:** *(done 2026-12-07)*
   - Update the scene on every published world (Start, Step, Resume); clear on Clear.
   - **New run:** remember the drawn world's `RunId` too. Rebuild fully when the new world's `RunId` differs from it or is 0, or its `RealizedRevision` went down; otherwise redraw as below. A new run counts revisions from the start again and reuses space ids, so revisions alone can't tell runs apart.
   - While `World()` returns `null` (every Step and Resume passes through Running), keep the scene as it is; clear it only after Clear, or when a new run has started and has no world yet.
@@ -104,9 +135,19 @@ Stop after each phase.
     - remember the drawn world's `RealizedRevision` (the revision its pieces match);
     - per live space, redraw the groups in `space.ChunksChangedSince(remembered)`; a chunk listed with no pieces left loses its group;
     - drop the whole entity of a removed space (a loop over live spaces never reaches it).
+  - Debug data like areas or chunk borders are fully redrawn regardless of chunks, unless you find easy way to determine if areas changed.
   - This is complete: a piece the realizer redoes because a neighbouring chunk changed (a wardrobe pushed off a wall that got thicker in the next chunk) is deleted and re-added, which stamps its own chunk. The library test `ConsumerRedrawingChangedChunks_MatchesAllPieces` holds this.
   - No leaked entities.
   - Headless tests on the conversion layer.
+  - Outcome:
+    - `PublishedWorldCheck.Decide` (`EnSyncAction`): draw a published world; without one, clear after a generation Clear (result `None`) or when the run inputs changed (a new run with no world yet), otherwise keep the scene;
+    - `Conversion/RedrawPlanner` (`DrawnLevel`, `RedrawPlan`, `SpaceChunk`): full redraw when nothing is drawn, the run id is 0 or differs, or the realized revision went down; nothing when the realized revision is unchanged (only realization writes pieces); otherwise the chunks of live spaces in `ChunksChangedSince(drawn realized revision)`, ordered, plus the drawn spaces now removed;
+    - `LevelRealService` keeps space and chunk entities in dictionaries: a partial redraw takes each planned chunk entity out and spawns the chunk's current group (none when no pieces are left), drops removed spaces and spaces left empty; full and partial draws share one spawn path (`SpawnGroup`); the ambient light stays while anything is drawn; camera framing unchanged (first draw of the session with pieces);
+    - the debug overlay and labels are rebuilt as a whole on every draw (the old overlay root is detached first);
+    - fix of the change detection (from E2): a warm Step is claimed and finishes between two frames (Paused before and after, same run), so result plus run inputs missed it; `ILevelGenService.CommandVersion` (raised by every successful Start, Step and Clear) is now compared too, by the level sync and by the Level Info panel;
+    - camera framing (replaces the E2 "once per app session" rule): only generating in one go frames, on the first draw of that run whatever its result: the Start button (also resuming a paused run) and F5 always, loop iterations only when the view zooms out; Steps never frame. The panel calls `ILevelRealService.RequestFraming` after a successful Start, keyed by its command version (`Conversion/FramingRequestCheck`: a newer command drops the request); the whole drawn level is framed (per-chunk bounds), or the live areas while there are no pieces;
+    - one log line per draw: `full rebuild`, `redrew N changed chunks, dropped K removed spaces` or `pieces unchanged`, with the chunks shown;
+    - headless tests: sync decisions, plan kinds, stamped chunks and order, removed spaces, and a consumer check (keep groups, update only planned chunks across adds, moves, deletes and a clear; the groups always equal the map's), written through the library's public map editor.
 
 ## Debug meshes and materials
 
@@ -222,3 +263,12 @@ Notes:
 - 2026-12-04: E3 done: door and window frames from the opening's inset bands, translucent glass, the door's bottom band drawn as a lighter threshold; generator gives doors a threshold inset and windows a thinner frame.
 - 2026-12-04: E4 done: entity boxes from the map's type boxes with facing tabs, lamps with point lights, dark ambient light, spawn marker (capsule plus arrow), magenta boxes for unknown keys.
 - 2026-12-04: E4 follow-up: wall lamps use a point light in front of the lamp instead of a spot light, which was too narrow to see (Stride's spot angles are full cone angles).
+- 2026-12-07: E5a done: `GumViewToolbar` with the debug overlay toggle under the app bar; `ILevelRealService.DebugOverlayVisible` holds the state for E5b and E5c.
+- 2026-12-07: E5b done: debug overlay draws reserved cells (one translucent pink box per cell, from the library's entity footprints) and black chunk boundary wires; the eye toggle attaches or detaches it without a rebuild.
+- 2026-12-07: E5c done: area wireframes (thick bars, colour per depth, boxes grown outward and per rank for identical bounds) and projected Gum tag labels, one block per box with one row per area.
+- 2026-12-07: E5d done: the open overlay and the debug overlay toggle are saved on exit (new `ui` settings section, one writer in `UiMain`) and restored on start.
+- 2026-12-07: E6 done: published worlds redraw only the chunks changed since the drawn world (full redraw on a new run), the scene is kept while there is no world and cleared after a generation Clear or a new run; overlay rebuilt every time.
+- 2026-12-07: E6 fix: fast Steps after the first run were not drawn (the sync saw Paused before and after); the generation service's command version now marks every Start, Step and Clear.
+- 2026-12-07: camera framing only for generating in one go (Start, F5; loop only zooming out); Steps never move the camera.
+- 2026-12-07: E6 confirmed in the app. Leak check: a 10-minute generation loop (about 20,000 maps) kept the managed heap (26–29 MB), private memory (757–769 MB), handles and threads flat. Follow-up from an allocation trace: `LevelGenService.World()` now copies the world once per published state and shares it between the level sync and the panels (it was copied by every caller).
+- 2026-12-07: undertaking finished.

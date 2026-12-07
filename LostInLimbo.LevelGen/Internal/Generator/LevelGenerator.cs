@@ -469,9 +469,11 @@ internal sealed class LevelGenerator
     // Maximum number of steps this execution may add; real passes will budget work differently.
     var maxStepsThisRun = _enRunKind == EnRunKind.All ? int.MaxValue : 1;
 
+    // One generator (and so one editor) for the whole call: only its steps change the map until it returns.
+    var mapGenerator = NewMapGenerator();
     var stepsRun = 0;
     var paused = false;
-    while (stepsRun < maxStepsThisRun && !IsMapGenerationComplete())
+    while (stepsRun < maxStepsThisRun && !mapGenerator.IsComplete())
     {
       // Pause or cancellation checkpoint before the next step starts.
       if (StopRequested(cancellationToken))
@@ -480,7 +482,6 @@ internal sealed class LevelGenerator
         break;
       }
 
-      MapGenerator mapGenerator = NewMapGenerator();
       PhaseRunResult result = mapGenerator.ExecuteStep();
       // Map validation runs separately in Finalization, so a step never reports ValidationFailed.
       HandleBuildOutcome(result, EnPhase.Map, validationAllowed: false);
@@ -492,9 +493,9 @@ internal sealed class LevelGenerator
     }
 
     // Every stop realizes: a pause, a used-up step budget or a complete map.
-    NewMapGenerator().Realize();
+    mapGenerator.Realize();
     if (paused) return false;
-    if (IsMapGenerationComplete()) return CompletePhase(EnPhase.Map, EnPhase.Finalization);
+    if (mapGenerator.IsComplete()) return CompletePhase(EnPhase.Map, EnPhase.Finalization);
     return true;
   }
 
@@ -598,14 +599,6 @@ internal sealed class LevelGenerator
   private bool IsGenerationComplete()
   {
     return _world.Phase == EnPhase.Completed;
-  }
-
-  /// <summary>
-  /// Check if map generation is complete, as the map's root builder decides.
-  /// </summary>
-  private bool IsMapGenerationComplete()
-  {
-    return NewMapGenerator().IsComplete();
   }
 
   /// <summary>A map generator over this generator's world.</summary>

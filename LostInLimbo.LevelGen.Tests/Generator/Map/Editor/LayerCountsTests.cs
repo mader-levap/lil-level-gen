@@ -196,7 +196,99 @@ public sealed class LayerCountsTests
 
   #endregion
 
+  #region AddAll
+
+  [Fact]
+  public void AddAll_EqualsAddingEachCell()
+  {
+    // Arrange: Two overlapping blocks with negative coordinates, counted apart and one by one.
+    var first = Block(new LilPoint(-4, -2, -1), 3).ToList();
+    var second = Block(new LilPoint(-3, 5, 2), 4).ToList();
+    var target = CountsOf(first);
+    var expected = CountsOf(first.Concat(second));
+
+    // Act: Merge the second block's counts.
+    target.AddAll(CountsOf(second));
+
+    // Assert: Same count and box as adding every cell.
+    Assert.True(expected.Count == target.Count, $"Count {target.Count}, expected {expected.Count}.");
+    Assert.True(expected.Box == target.Box, $"Box {target.Box}, expected {expected.Box}.");
+  }
+
+  [Fact]
+  public void AddAll_ThenRemoveEachCell_EmptiesCounts()
+  {
+    // Arrange: Counts merged from two sets sharing cells.
+    var first = Block(new LilPoint(0, 0, 0), 2).ToList();
+    var second = Block(new LilPoint(1, 1, 1), 2).ToList();
+    var counts = CountsOf(first);
+    counts.AddAll(CountsOf(second));
+
+    // Act: Remove every cell of both sets, shrinking step by step.
+    foreach (var cell in second) counts.Remove(cell);
+    var afterSecond = counts.Box;
+    foreach (var cell in first) counts.Remove(cell);
+
+    // Assert: The first set's box came back, then nothing is left.
+    Assert.True(BoxOf(first) == afterSecond, $"Box after removing the merged cells: {afterSecond}.");
+    Assert.True(counts.Count == 0, $"Count {counts.Count} after removing every cell.");
+    Assert.Null(counts.Box);
+  }
+
+  [Fact]
+  public void AddAll_OfEmpty_ChangesNothing()
+  {
+    // Arrange: A block and empty counts.
+    var counts = CountsOf(Block(new LilPoint(2, 2, 2), 2));
+    var before = counts.Box;
+
+    // Act: Merge nothing.
+    counts.AddAll(new LayerCounts());
+
+    // Assert: Unchanged.
+    Assert.True(counts.Count == 8, $"Count {counts.Count}, expected 8.");
+    Assert.True(before == counts.Box, $"Box {counts.Box}, expected {before}.");
+  }
+
+  [Fact]
+  public void AddAll_IntoEmpty_CopiesBox()
+  {
+    // Arrange: Empty counts and a block.
+    var counts = new LayerCounts();
+    var source = CountsOf(Block(new LilPoint(-7, 3, -2), 3));
+
+    // Act: Merge the block.
+    counts.AddAll(source);
+
+    // Assert: Same box and count as the source.
+    Assert.True(source.Count == counts.Count, $"Count {counts.Count}, expected {source.Count}.");
+    Assert.True(source.Box == counts.Box, $"Box {counts.Box}, expected {source.Box}.");
+  }
+
+  [Fact]
+  public void AddAll_ExtendingBothSides_GrowsArrays()
+  {
+    // Arrange: A small block in the middle, and counts reaching far beyond it on both sides of every axis.
+    var counts = CountsOf(Block(new LilPoint(0, 0, 0), 2));
+    var wide = CountsOf([new LilPoint(-100, -200, -50), new LilPoint(100, 200, 50)]);
+
+    // Act: Merge the wide counts.
+    counts.AddAll(wide);
+
+    // Assert: The box spans both; removing the far cells shrinks it back.
+    Assert.True(Box(-100, -200, -50, 100, 200, 50) == counts.Box, $"Box {counts.Box} after merging.");
+    counts.Remove(new LilPoint(-100, -200, -50));
+    counts.Remove(new LilPoint(100, 200, 50));
+    Assert.True(Box(0, 0, 0, 1, 1, 1) == counts.Box, $"Box {counts.Box} after removing the far cells.");
+  }
+
+  #endregion
+
   #region Helpers
+
+  /// <summary>Box from inclusive corners.</summary>
+  private static LilBox Box(int x0, int y0, int z0, int x1, int y1, int z1) =>
+    new(new LilPoint(x0, y0, z0), new LilPoint(x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1));
 
   /// <summary>Counts holding the given cells.</summary>
   private static LayerCounts CountsOf(IEnumerable<LilPoint> cells)

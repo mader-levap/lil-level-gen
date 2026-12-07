@@ -35,6 +35,9 @@ internal sealed class BoundsTracker
   /// <summary>Counts per space, indexed by id − 1; created on first use.</summary>
   private readonly List<LayerCounts?> _spaces = [];
 
+  /// <summary>Scratch list of <see cref="CollectCountedAreas"/>, reused so updates allocate nothing.</summary>
+  private readonly List<int> _countedAreas = [];
+
   /// <summary>Build the counts from the map's grids and rewrite every stored <c>Bounds</c>.</summary>
   /// <param name="map">Map that passed the fundamental and reference checks.</param>
   /// <param name="paramName">Parameter name for the exception.</param>
@@ -60,7 +63,7 @@ internal sealed class BoundsTracker
   /// <summary>
   /// Record a change of a cell's owner: the old owner and its counted ancestors lose it, the new owner and
   /// its counted ancestors gain it, and their <c>Bounds</c> are rewritten. Call before or after the raw
-  /// write; the space counts are updated separately (<see cref="UpdateInUse"/>).
+  /// write; the space counts are updated separately (<see cref="UpdateInUse"/>). Allocation-free.
   /// </summary>
   /// <param name="spaceId">Space of the cell.</param>
   /// <param name="cell">The cell.</param>
@@ -69,8 +72,26 @@ internal sealed class BoundsTracker
   public void ChangeOwner(int spaceId, LilPoint cell, int oldOwner, int newOwner)
   {
     if (oldOwner == newOwner) return;
-    if (oldOwner != 0) VisitCountedAreas(spaceId, oldOwner, area => ForArea(area.Id).Remove(cell), writeBounds: true);
-    if (newOwner != 0) VisitCountedAreas(spaceId, newOwner, area => ForArea(area.Id).Add(cell), writeBounds: true);
+    if (oldOwner != 0)
+    {
+      CollectCountedAreas(spaceId, oldOwner);
+      foreach (var id in _countedAreas)
+      {
+        var counts = ForArea(id);
+        counts.Remove(cell);
+        _map.Areas[id - 1].Bounds = counts.Box;
+      }
+    }
+    if (newOwner != 0)
+    {
+      CollectCountedAreas(spaceId, newOwner);
+      foreach (var id in _countedAreas)
+      {
+        var counts = ForArea(id);
+        counts.Add(cell);
+        _map.Areas[id - 1].Bounds = counts.Box;
+      }
+    }
   }
 
   /// <summary>Record whether a cell was and is in use, updating the space's counts and <c>Bounds</c>.</summary>
@@ -92,29 +113,53 @@ internal sealed class BoundsTracker
   /// <summary>Count every non-empty cell of a space as in use.</summary>
   private void CountGeometry(LilSpace space)
   {
+    var spaceCounts = ForSpace(space.Id);
     foreach (var (_, chunk) in space.Geometry.SortedChunks())
     {
       for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
       {
-        if (chunk.Cells[index].Fill != EnCellFill.Empty) ForSpace(space.Id).Add(ChunkAddressing.CellAt(chunk.Origin, index));
+        if (chunk.Cells[index].Fill != EnCellFill.Empty) spaceCounts.Add(ChunkAddressing.CellAt(chunk.Origin, index));
       }
     }
   }
 
-  /// <summary>Count every owned cell for its areas, and for the space when it was not counted as non-empty.</summary>
+  /// <summary>
+  /// Count every owned cell for its areas, and for the space when it was not counted as non-empty. Each cell is
+  /// first counted for its owner alone; then each owner's counts are merged into every area that counts its
+  /// cells (<see cref="CollectCountedAreas"/>), so ancestors cost per owner, not per cell.
+  /// </summary>
   private void CountOwners(LilSpace space)
   {
-    foreach (var (_, chunk) in space.Owners.SortedChunks())
+    var spaceCounts = ForSpace(space.Id);
+    var byOwner = new List<LayerCounts?>();
+    var lastOwner = 0;
+    LayerCounts? lastCounts = null;
+
+    foreach (var (key, chunk) in space.Owners.SortedChunks())
     {
+      // Both grids share chunk keys: one lookup serves the whole chunk.
+      var cells = space.Geometry.TryGet(key, out var geometry) ? geometry.Cells : null;
       for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
       {
         var owner = chunk.Owner[index];
         if (owner == 0) continue;
 
+        if (owner != lastOwner)
+        {
+          lastOwner = owner;
+          lastCounts = GetOrCreate(byOwner, owner);
+        }
         var cell = ChunkAddressing.CellAt(chunk.Origin, index);
-        VisitCountedAreas(space.Id, owner, area => ForArea(area.Id).Add(cell), writeBounds: false);
-        if (space.GetCell(cell).Fill == EnCellFill.Empty) ForSpace(space.Id).Add(cell);
+        lastCounts!.Add(cell);
+        if (cells is null || cells[index].Fill == EnCellFill.Empty) spaceCounts.Add(cell);
       }
+    }
+
+    for (var owner = 1; owner <= byOwner.Count; owner++)
+    {
+      if (byOwner[owner - 1] is not { } ownCells) continue;
+      CollectCountedAreas(space.Id, owner);
+      foreach (var id in _countedAreas) ForArea(id).AddAll(ownCells);
     }
   }
 
@@ -133,25 +178,20 @@ internal sealed class BoundsTracker
   #region Helpers
 
   /// <summary>
-  /// Visit the areas that count an owned cell: the owner, then every live ancestor in the cell's space. An
-  /// owner in another space than the cell is visited alone.
+  /// Fill <see cref="_countedAreas"/> with the ids of the areas that count a cell owned by
+  /// <paramref name="ownerId"/> in space <paramref name="spaceId"/>: the owner, then every live ancestor in that
+  /// space, nearest first. An owner in another space than the cell is listed alone.
   /// </summary>
-  private void VisitCountedAreas(int spaceId, int ownerId, Action<LilMapArea> visit, bool writeBounds)
+  private void CollectCountedAreas(int spaceId, int ownerId)
   {
-    var owner = _map.Areas[ownerId - 1];
-    Visit(owner);
-    if (owner.SpaceId != spaceId) return;
+    _countedAreas.Clear();
+    _countedAreas.Add(ownerId);
+    if (_map.Areas[ownerId - 1].SpaceId != spaceId) return;
 
     foreach (var id in AreaTree.Ancestors(_map, ownerId))
     {
       var ancestor = _map.Areas[id - 1];
-      if (ancestor.SpaceId == spaceId && !ancestor.Removed) Visit(ancestor);
-    }
-
-    void Visit(LilMapArea area)
-    {
-      visit(area);
-      if (writeBounds) area.Bounds = ForArea(area.Id).Box;
+      if (ancestor.SpaceId == spaceId && !ancestor.Removed) _countedAreas.Add(id);
     }
   }
 

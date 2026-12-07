@@ -52,6 +52,21 @@ internal sealed class LayerCounts
     Count++;
   }
 
+  /// <summary>
+  /// Count every cell counted by <paramref name="other"/>: the same result as calling <see cref="Add"/> for each of
+  /// them, at a cost proportional to <paramref name="other"/>'s extent rather than its cell count.
+  /// </summary>
+  /// <param name="other">Counts to merge in; not changed. Must not be this instance.</param>
+  public void AddAll(LayerCounts other)
+  {
+    if (other.Count == 0) return;
+    var first = Count == 0;
+    _x.AddAll(other._x, first);
+    _y.AddAll(other._y, first);
+    _z.AddAll(other._z, first);
+    Count += other.Count;
+  }
+
   /// <summary>Stop counting a cell, shrinking the box past every layer left empty.</summary>
   /// <param name="cell">A cell previously added and not yet removed.</param>
   /// <exception cref="InvalidOperationException">
@@ -108,6 +123,21 @@ internal sealed class LayerCounts
         if (coordinate < Min) Min = coordinate;
         if (coordinate > Max) Max = coordinate;
       }
+    }
+
+    /// <summary>
+    /// Add every count of <paramref name="other"/> (which counts at least one cell); <paramref name="first"/> when
+    /// nothing was counted here.
+    /// </summary>
+    public void AddAll(AxisCounts other, bool first)
+    {
+      EnsureRange(other.Min);
+      EnsureRange(other.Max);
+      for (var coordinate = other.Min; coordinate <= other.Max; coordinate++)
+        _counts[coordinate - _origin] += other._counts[coordinate - other._origin];
+
+      Min = first ? other.Min : Math.Min(Min, other.Min);
+      Max = first ? other.Max : Math.Max(Max, other.Max);
     }
 
     /// <summary>Uncount one cell (checked by the caller); <paramref name="last"/> when nothing remains counted.</summary>

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -32,6 +33,11 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// Deterministic: every step's randomness is seeded from the world seed (root), the area's seed
 /// (a planned area) or, for stage n of a building area, a seed derived from the area's seed and n.
 /// </para>
+/// <para>
+/// One editor serves every step and query of a generator: it is created on first use (which checks the map and
+/// rebuilds the editor's bookkeeping) and kept. While a generator is in use, change the map only through its steps;
+/// after any other change (or a failed step) create a new generator.
+/// </para>
 /// </remarks>
 internal sealed class MapGenerator
 {
@@ -46,6 +52,9 @@ internal sealed class MapGenerator
 
   /// <summary>Finds the builder an area names; null when unknown.</summary>
   private readonly Func<string, AMapBuilder?> _findBuilder;
+
+  /// <summary>Editor shared by every context; created on first use.</summary>
+  private LevelMapEditor? _editor;
 
   /// <summary>
   /// Creates a map generator using the registered builders.
@@ -159,7 +168,10 @@ internal sealed class MapGenerator
     area.Stage == 0 ? area.Seed : SeedDerivation.Derive(area.Seed, SeedChannels.AreaStage, area.Stage);
 
   /// <summary>A context over this world seeded with <paramref name="seed"/>.</summary>
-  private MapBuildContext NewContext(long seed) => new(_world.Map, _config, _world.Stats, seed, _findBuilder);
+  private MapBuildContext NewContext(long seed) => new(_world.Map, _config, _world.Stats, seed, _findBuilder, GetEditor);
+
+  /// <summary>The shared editor, created on first use with the world seed.</summary>
+  private LevelMapEditor GetEditor() => _editor ??= new LevelMapEditor(_world.Map, _config.General.Seed);
 
   /// <summary>A build failure naming the area.</summary>
   private static PhaseRunResult Fail(string message, int areaId) =>

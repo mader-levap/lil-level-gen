@@ -30,10 +30,21 @@ public sealed class MapGeneratorTests
   /// Test-only builder: records each expansion, advances the area until it has finished <paramref name="stages"/>
   /// stages, then finalizes it (or, without <paramref name="finalize"/>, touches nothing); keeps the default completion
   /// and progress. Expects <paramref name="areaSteps"/> steps per area (default: <paramref name="stages"/> + 1, what
-  /// it really takes).
+  /// it really takes). With <paramref name="recordEditors"/> it records the context's editor at each expansion and
+  /// completion query.
   /// </summary>
-  private sealed class ProbeBuilder(bool finalize = true, int stages = 0, int? areaSteps = null) : AMapBuilder
+  private sealed class ProbeBuilder(bool finalize = true, int stages = 0, int? areaSteps = null, bool recordEditors = false) : AMapBuilder
   {
+    /// <summary>The context's editor at each expansion and completion query, in call order (with recordEditors).</summary>
+    public List<LevelMapEditor> Editors { get; } = [];
+
+    /// <inheritdoc/>
+    public override bool IsComplete(MapBuildContext context)
+    {
+      if (recordEditors) Editors.Add(context.Editor);
+      return base.IsComplete(context);
+    }
+
     /// <inheritdoc/>
     public override int AreaSteps(MapBuildContext context, LilMapArea area) => areaSteps ?? stages + 1;
 
@@ -55,6 +66,7 @@ public sealed class MapGeneratorTests
     /// <inheritdoc/>
     public override void ExpandArea(MapBuildContext context, LilMapArea area)
     {
+      if (recordEditors) Editors.Add(context.Editor);
       Expanded.Add((area.Id, context.Random.NextULong()));
       Calls.Add((area.Id, area.Stage));
       if (!finalize) return;
@@ -189,6 +201,48 @@ public sealed class MapGeneratorTests
       Assert.True(builder.Expanded.SequenceEqual(expected),
         $"Expanded: {string.Join(", ", builder.Expanded.Select(entry => entry.AreaId))}.");
       Assert.True(builder.RootBuilds == 0, "The root was built again although a space exists.");
+    }
+
+    [Fact]
+    public void ExecuteStep_AcrossSteps_ReusesOneEditor()
+    {
+      // Arrange: Two planned roots and a probe that records the editor of every context.
+      var world = new LilWorld();
+      var editor = new LevelMapEditor(world.Map, WorldSeed);
+      editor.AddSpace();
+      editor.AddArea(Area());
+      editor.AddArea(Area());
+      var builder = new ProbeBuilder(recordEditors: true);
+      var generator = ProbeGenerator(world, builder);
+
+      // Act: Two steps, then a completion query.
+      generator.ExecuteStep();
+      generator.ExecuteStep();
+      var complete = generator.IsComplete();
+
+      // Assert: Both steps and the query saw the same editor, which kept the work of both steps.
+      Assert.True(builder.Editors.Count == 3, $"Recorded editors: {builder.Editors.Count}.");
+      Assert.True(builder.Editors.All(seen => ReferenceEquals(seen, builder.Editors[0])), "A context got a different editor.");
+      Assert.True(complete, "Both roots were finalized, so the map should be complete.");
+    }
+
+    [Fact]
+    public void MapBuildContext_WithoutEditorSource_CreatesOwnEditor()
+    {
+      // Arrange: Two contexts over one map, neither given an editor source.
+      var map = new LilMap();
+      var config = CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = WorldSeed } };
+      var first = new MapBuildContext(map, config, new LilWorld().Stats, seed: 1);
+      var second = new MapBuildContext(map, config, new LilWorld().Stats, seed: 1);
+
+      // Act: Ask each for its editor twice.
+      var firstEditor = first.Editor;
+      var secondEditor = second.Editor;
+
+      // Assert: Each context creates and keeps its own editor over the map.
+      Assert.True(ReferenceEquals(firstEditor, first.Editor), "A context replaced its editor.");
+      Assert.False(ReferenceEquals(firstEditor, secondEditor), "Two contexts without a source shared an editor.");
+      Assert.True(ReferenceEquals(map, firstEditor.Map), "The editor is over another map.");
     }
 
     [Fact]
