@@ -770,4 +770,69 @@ public sealed class MapRealizerPlaceholderTests
   }
 
   #endregion
+
+  #region Filler order
+
+  public sealed class FillerOrderTests
+  {
+    /// <summary>
+    /// A room of cells (12..19, 12..19, 0..1) with a slab floor and walls on all four sides, crossing the chunk borders
+    /// at X = 16 and Y = 16 (4 chunks, each with fillers of its own). Not realized.
+    /// </summary>
+    private static LevelMapEditor FourChunkRoom()
+    {
+      var editor = new LevelMapEditor(new LilMap(), 1);
+      var space = editor.AddSpace();
+      var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["room"] });
+      editor.FillOwners(space, new LilBox(new LilPoint(12, 12, 0), new LilPoint(8, 8, 2)), area);
+      const EnBoundaryFlags flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable;
+      var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = flags, Thickness = SlabThickness });
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = flags, Thickness = WallThickness });
+      editor.FillFaces(space, new LilFaceRect(EnDimension.Z, 0, 12, 12, 8, 8), new LilFace(slab, 0, 0, 0));
+      editor.FillFaces(space, new LilFaceRect(EnDimension.X, 12, 12, 0, 8, 2), new LilFace(wall, 0, 0, 0));
+      editor.FillFaces(space, new LilFaceRect(EnDimension.X, 20, 12, 0, 8, 2), new LilFace(wall, 0, 0, 0));
+      editor.FillFaces(space, new LilFaceRect(EnDimension.Y, 12, 12, 0, 8, 2), new LilFace(wall, 0, 0, 0));
+      editor.FillFaces(space, new LilFaceRect(EnDimension.Y, 20, 12, 0, 8, 2), new LilFace(wall, 0, 0, 0));
+      return editor;
+    }
+
+    [Fact]
+    public void Fillers_AcrossChunkBorders_FollowGlobalVertexOrder()
+    {
+      // Arrange: The four-chunk room; one (Z, Y) row of vertices spans two chunks.
+      var editor = FourChunkRoom();
+
+      // Act: Realize.
+      MapRealizerPlaceholder.Realize(editor);
+      var mins = editor.Map.Pieces.Where(piece => piece.Source.Kind == EnPieceSource.Cells).Select(piece => piece.Source.Box!.Value.Min).ToList();
+
+      // Assert: Fillers exist on both sides of both borders, within one row; their dependency boxes (whose minimum is
+      // the vertex − 1) come in (Z, Y, X) order of the vertex.
+      Assert.True(mins.Any(min => min.X < 15 && min.Y == 11) && mins.Any(min => min.X > 16 && min.Y == 11), "A row of fillers crosses X = 16.");
+      Assert.True(mins.Any(min => min.Y < 15) && mins.Any(min => min.Y > 16), "Fillers on both sides of Y = 16.");
+      var sorted = mins.OrderBy(min => (min.Z, min.Y, min.X)).ToList();
+      Assert.True(mins.SequenceEqual(sorted), $"Fillers out of vertex order: {string.Join(" ", mins)}.");
+    }
+
+    [Fact]
+    public void FloorEditInOneChunk_LeavesFillersOfCleanNeighbourChunks()
+    {
+      // Arrange: The four-chunk room, realized.
+      var editor = FourChunkRoom();
+      var map = editor.Map;
+      MapRealizerPlaceholder.Realize(editor);
+      var fillers = map.Pieces.Count(piece => piece.Source.Kind == EnPieceSource.Cells);
+
+      // Act: Give one floor face in the middle of chunk (0, 0, 0), away from its fillers, the wall type (2), then realize.
+      editor.SetFace(1, new LilFaceRef(new LilPoint(13, 13, 0), EnDimension.Z), new LilFace(2, 0, 0, 0));
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: The fillers of the other chunks are not added twice; the same as a full realization.
+      var after = map.Pieces.Count(piece => piece.Source.Kind == EnPieceSource.Cells);
+      Assert.True(after == fillers, $"{fillers} fillers before, {after} after.");
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
+    }
+  }
+
+  #endregion
 }

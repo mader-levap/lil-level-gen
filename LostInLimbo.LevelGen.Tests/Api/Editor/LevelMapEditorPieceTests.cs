@@ -9,7 +9,7 @@ using LostInLimbo.LevelGen.Tests.Helpers;
 namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 
 /// <summary>
-/// Tests of pieces in <see cref="LevelMapEditor"/>: <see cref="LevelMapEditor.AddPiece"/>,
+/// Tests of pieces in <see cref="LevelMapEditor"/>: <see cref="LevelMapEditor.AddPiece(LilPieceSpec)"/>,
 /// <see cref="LevelMapEditor.ClearPieces"/>, <see cref="LevelMapEditor.RemovePieces"/>,
 /// <see cref="LevelMapEditor.MarkRealized"/> and the stale chunks after <see cref="LilMap.RealizedRevision"/>.
 /// </summary>
@@ -131,6 +131,75 @@ public sealed class LevelMapEditorPieceTests
     {
       // Arrange/Act/Assert: A null spec is refused.
       Assert.Throws<ArgumentNullException>(() => NewEditor().AddPiece(null!));
+    }
+
+    [Fact]
+    public void AddPieceById_Valid_AppendsVariantZeroWithTheKeyId()
+    {
+      // Arrange: An editor with no pieces; the key interned.
+      var editor = NewEditor();
+      var key = editor.Intern("debug.ent.marker");
+
+      // Act: Add a piece by key id.
+      var index = editor.AddPiece(key, 1, ValidPiece.Position, Quaternion.Identity, new Vector3(1, 2, 1), ValidPiece.Source, default);
+
+      // Assert: Appended with the key id, variant 0 and the given fields.
+      var piece = Assert.Single(editor.Map.Pieces);
+      Assert.True(index == 0 && piece.AssetKey == key && piece.Variant == 0 && piece.Scale == new Vector3(1, 2, 1) && piece.Source == ValidPiece.Source,
+        $"Index {index}, piece {piece}.");
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1000)]
+    public void AddPieceById_NotAStringId_IsRejected(int key)
+    {
+      // Arrange: An editor with no pieces.
+      var editor = NewEditor();
+
+      // Act/Assert: A key id outside the string table is refused; nothing is added.
+      var error = Assert.Throws<ArgumentOutOfRangeException>(() =>
+        editor.AddPiece(key, 1, ValidPiece.Position, Quaternion.Identity, Vector3.One, ValidPiece.Source, default));
+      Assert.True(error.ParamName == "keyId", $"Parameter {error.ParamName}.");
+      Assert.True(editor.Map.Pieces.Count == 0, "Nothing should be added.");
+    }
+
+    [Fact]
+    public void AddPieceById_EmptyKeyOrBadField_IsRejected()
+    {
+      // Arrange: An editor with no pieces; the empty string interned.
+      var editor = NewEditor();
+      var empty = editor.Intern("");
+      var key = editor.Intern("debug.ent.marker");
+
+      // Act/Assert: An empty key string and a zero scale are refused, as by the spec overload; nothing is added.
+      Assert.Throws<ArgumentException>(() => editor.AddPiece(empty, 1, ValidPiece.Position, Quaternion.Identity, Vector3.One, ValidPiece.Source, default));
+      Assert.Throws<ArgumentException>(() => editor.AddPiece(key, 1, ValidPiece.Position, Quaternion.Identity, Vector3.Zero, ValidPiece.Source, default));
+      Assert.True(editor.Map.Pieces.Count == 0, "Nothing should be added.");
+    }
+
+    [Fact]
+    public void AddPiece_RepeatedChunk_StampsEveryChunkAndEveryRevision()
+    {
+      // Arrange: A realized editor.
+      var editor = NewEditor();
+      editor.MarkRealized();
+      var space = editor.Map.Spaces[0];
+      var start = editor.Map.Revision;
+
+      // Act: Pieces alternating between chunks (0, 0, 0) and (1, 0, 0), ending in (1, 0, 0); a new revision, then one
+      // more in chunk (1, 0, 0), the chunk stamped last.
+      var key = editor.Intern("debug.ent.marker");
+      var none = new LilPieceSource(EnPieceSource.None, null, null, 0);
+      foreach (var x in new[] { 0.5f, 16.5f, 1.5f, 17.5f })
+        editor.AddPiece(key, 1, new Vector3(x, 0.5f, 0.5f), Quaternion.Identity, Vector3.One, none, default);
+      editor.BeginRevision();
+      editor.AddPiece(key, 1, new Vector3(18.5f, 0.5f, 0.5f), Quaternion.Identity, Vector3.One, none, default);
+
+      // Assert: Both chunks are stamped; chunk (1, 0, 0) at the newer revision.
+      Assert.True(space.ChunksChangedSince(start - 1).Contains(new LilPoint(0, 0, 0)), "Chunk (0, 0, 0) should be stamped.");
+      Assert.True(space.ChunksChangedSince(start).SequenceEqual([new LilPoint(1, 0, 0)]),
+        $"Changed after {start}: {string.Join(", ", space.ChunksChangedSince(start))}.");
     }
   }
 

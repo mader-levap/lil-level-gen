@@ -4,7 +4,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 namespace LostInLimbo.LevelGen.Data.Edit.Map;
 
 /// <summary>
-/// Input of <see cref="Api.Editor.LevelMapEditor.AddPiece"/>: the fields of a <see cref="LilPiece"/>. The editor
+/// Input of <see cref="Api.Editor.LevelMapEditor.AddPiece(LilPieceSpec)"/>: the fields of a <see cref="LilPiece"/>. The editor
 /// interns <see cref="Key"/> into <see cref="LilPiece.AssetKey"/>.
 /// </summary>
 public sealed record LilPieceSpec

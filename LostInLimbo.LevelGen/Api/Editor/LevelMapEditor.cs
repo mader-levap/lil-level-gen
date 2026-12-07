@@ -79,6 +79,9 @@ public sealed partial class LevelMapEditor
   /// <summary>Linked object → ids of the live links touching it, ascending. Derived from live links, never stored in the map.</summary>
   private readonly Dictionary<LilMapObjectRef, SortedSet<int>> _linksByObject = [];
 
+  /// <summary>The last chunk stamp a piece wrote (pieces come in runs within one chunk); no space before the first.</summary>
+  private (LilSpace? Space, LilPoint Key, long Revision) _lastPieceStamp;
+
   #endregion
 
   /// <summary>Wrap a map for editing, rebuilding all bookkeeping from it.</summary>
@@ -445,7 +448,12 @@ public sealed partial class LevelMapEditor
   {
     if (piece.SpaceId < 1 || piece.SpaceId > Map.Spaces.Count || !CoordinateLimits.IsPositionInLimits(piece.Position)) return;
     var position = piece.Position;
-    Touch(Map.Spaces[piece.SpaceId - 1], new LilPoint((int)MathF.Floor(position.X), (int)MathF.Floor(position.Y), (int)MathF.Floor(position.Z)));
+    var space = Map.Spaces[piece.SpaceId - 1];
+    var key = ChunkAddressing.ChunkKeyOf(new LilPoint((int)MathF.Floor(position.X), (int)MathF.Floor(position.Y), (int)MathF.Floor(position.Z)));
+    // Stamps are only ever raised, so repeating the last one (same space, chunk and revision) changes nothing.
+    if (ReferenceEquals(space, _lastPieceStamp.Space) && key == _lastPieceStamp.Key && Map.Revision == _lastPieceStamp.Revision) return;
+    space.MarkChunk(key, Map.Revision);
+    _lastPieceStamp = (space, key, Map.Revision);
   }
 
   #endregion

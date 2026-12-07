@@ -116,6 +116,21 @@ public static class EntityFootprint
   /// <returns><see langword="true"/> when <see cref="WorldBox"/>, <see cref="Cells"/> and <see cref="Slots"/> would not throw.</returns>
   internal static bool CanCompute(LilEntity entity, LilEntityType type) => FindInputProblem(entity, type) is null;
 
+  /// <summary>
+  /// Both <see cref="WorldBox"/> and <see cref="Cells"/>, checking the input and computing the world box once.
+  /// </summary>
+  /// <param name="entity">The entity.</param>
+  /// <param name="type">Its entity type.</param>
+  /// <returns>The world box and the footprint.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="entity"/> or <paramref name="type"/> is null.</exception>
+  /// <exception cref="ArgumentException">The position or rotation is not finite, or the type's box or occupancy is invalid.</exception>
+  internal static ((Vector3 Min, Vector3 Max) World, LilBox Cells) WorldBoxAndCells(LilEntity entity, LilEntityType type)
+  {
+    CheckInput(entity, type);
+    var world = ComputeWorldBox(entity, type);
+    return (world, ComputeCells(entity, world));
+  }
+
   /// <summary>Validate the inputs of the public methods.</summary>
   private static void CheckInput(LilEntity entity, LilEntityType type)
   {

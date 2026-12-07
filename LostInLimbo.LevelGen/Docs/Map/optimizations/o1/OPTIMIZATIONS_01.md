@@ -8,7 +8,8 @@ Paths are relative to `LostInLimbo.LevelGen/`. Line numbers are as of 2026-12-07
 
 - Written 2026-12-07 from a code review. P0 done 2026-12-07: profiled, then the phases were renumbered into the measured order (see "Order of work").
 - P1 done 2026-12-07: 2.20 → 1.39 ms and 2123 → 1593 KB mean per run, output identical.
-- P2 done 2026-12-07 (with P3's first item and its `Touches` rewrite): 1.39 → 1.27 ms and 1593 → 1295 KB mean per run, output identical. Next: P3.
+- P2 done 2026-12-07 (with P3's first item and its `Touches` rewrite): 1.39 → 1.27 ms and 1593 → 1295 KB mean per run, output identical.
+- P3 done 2026-12-07: −7 % mean (−8 % median) generation time against P2 in alternating sweeps, 1295 → 1241 KB mean per run, output identical. Next: P4.
 - Do not execute without an explicit command.
 - Stop after every phase.
 
@@ -165,7 +166,28 @@ Stop after each phase. Each item gives its location, how often it runs, the prob
     - Use `stackalloc`/`Span` or reusable scratch buffers for the small arrays.
   - **Keep:** filler output must stay identical. Existing `NotchFillers` tests, plus seed-sweep identity.
 
-- **P3. Realizer**
+- **P3. Realizer** *(done 2026-12-07)*
+  - **Result:**
+    - SeedSweep (P0 options). The machine drifted by about 5 % during the work, so P2 (HEAD) and P3 were built side by side and swept alternately, 4 sweeps each: mean 1.318 → 1.224 ms (−7 %), median 1.264 → 1.165 ms (−8 %). Mean allocation 1295 → 1241 KB per run (−4 %).
+    - `report_map.md` and the non-timing `runs.csv` columns are identical to the P2 run. A temporary hash of every piece, in list order, of 300 sweep seeds matched before and after; it was deleted afterwards.
+    - Profile (`TestResults/Profiling/p3.*`): `Realize` 24.8 % → 18.7 % of generator time. `FillerCandidates` 3.9 % → 1.9 %, `Touches` 1.2 % → 0, `AddPiece` 4.9 % → 2.8 %. NotchFillers itself (10.5 %) is the largest part left.
+  - **Done:**
+    - Filler candidates are per-chunk vertex bitmaps instead of a `HashSet` and a sort. They are walked in global (Z, Y, X) order by interleaving the rows of a chunk row, so piece order is unchanged.
+    - Only Y and Z faces mark candidates. Every filler needs faces on two planes through its vertex, so one of them is a Y or Z face, which has the vertex as a corner.
+    - Every dependency box of a vertex holds the vertex's own cell, so when that chunk is dirty, `Touches` is skipped for all four boxes.
+    - Internal `LevelMapEditor.AddPiece(keyId, …)`: no spec allocation and no key string round trip. It shares validation with the public overload. Filler keys are interned lazily, so the string table grows as before.
+    - `PanelRotation` reads a precomputed table. `AddPiece` checks the 3 finishes without an array.
+    - `TouchPiece` skips a repeat of the last stamp (same space, chunk and revision). Piece stamps stay, because consumers redraw from them.
+    - Incremental paths: `IsStale` computes no box in a space without dirty chunks, but still drops pieces of gone sources. The entity loop tests the space before computing a footprint. `EntityOffset` computes the footprint once (`EntityFootprint.WorldBoxAndCells`) and reads faces through a `SpaceAccessor`.
+    - Tests:
+      - fillers follow global vertex order across chunk borders;
+      - a floor edit leaves the fillers of clean neighbour chunks alone;
+      - the internal `AddPiece` accepts valid input and rejects bad input;
+      - stamps repeat per chunk and per revision.
+    - Mutation checks:
+      - Caught: per-chunk emit order, wrong Z-face corners, dirty flag from a neighbour chunk, entity box not grown, stamp cache ignoring the revision.
+      - Survived, with no possible effect on output: wrong X-face corners, which led to dropping X marks; wrong upper Y-face corners; an early exit before the gone-source check (removing a source always stamps its space); a redundant opening space test (`Touches` checks the space itself), which was dropped.
+  - **Dropped:** reserving `Pieces` capacity up front. List growth showed 2.5 % in the profile, but reserving was no faster in the sweeps and saved only 2 KB per run.
   - ~~**Edge fillers are built before the dirty-chunk test.**~~ Done in P2 (`NotchFillers.EdgeCells`, `NotchFillers.Axes`). `Internal/Generator/Map/Realizers/Placeholder/MapRealizerPlaceholder.cs:257-268`.
     - **How often:** per realize, for each candidate vertex, for each of 3 axes.
     - **Problem:**
@@ -318,7 +340,7 @@ Phases are numbered in the order measured in P0 (renumbered 2026-12-07, see Hist
 
 1. ~~**P1 Validation** (50.5 %): lazy messages first (string formatting is 11 % of the total), then `CheckStrings`, `CheckOwnership` and `TightBounds`.~~ Done; validation is now 19.0 %.
 2. ~~**P2 NotchFillers** (12.4 %).~~ Done; 11.5 % after it. Start it with P3's first item, the dirty-chunk test before `ForEdge`: it cuts the number of NotchFillers calls, so measure P2's own gain after it.
-3. **P3 Realizer** (7.1 %; the realizer as a whole, with P2, is 19.3 %).
+3. ~~**P3 Realizer** (7.1 %; the realizer as a whole, with P2, is 19.3 %).~~ Done; `Realize` is 18.7 % after it, mostly NotchFillers.
 4. **P4 Editor box fills** (11.3 %), mostly `FillChildren` and `WriteOwnerTracked`.
 5. **P5 Furniture placement** (5.7 %).
 6. **P6 Step loop and quick wins**, mainly `Enum.IsDefined` (5.2 %); the step queries themselves are 0.1 %.
@@ -342,7 +364,7 @@ Phases are numbered in the order measured in P0 (renumbered 2026-12-07, see Hist
   - Record the mean and median of generation time and of allocated KB in History.
   - Re-profile when a phase is done (P0 trace command, `--runs 5000`) to confirm its bucket shrank.
 - Speed comes first; memory and churn count only where they cost time. A change that saves allocations but measures slower is not done.
-- Timing noise between identical sweeps is about ±3 %: compare the means and medians of 3 sweeps per side.
+- Timing noise between identical sweeps is about ±3 %: compare the means and medians of 3 sweeps per side. The machine also drifts over time, so for small gains build the previous commit next to the working tree (`git archive HEAD` into a scratch folder) and alternate the sweeps.
 - The sweep compares piece *counts* only. Changes that may move pieces (realizer, fillers) also need a piece-level check, for example a temporary hash of every piece over a few hundred sweep seeds, taken before and after.
 
 ## Done when
@@ -357,6 +379,7 @@ Phases are numbered in the order measured in P0 (renumbered 2026-12-07, see Hist
 
 ## History
 
+- 2026-12-07: P3 done (see the phase for details). Against P2, in alternating sweeps: −7 % mean and −8 % median generation time, 1295 → 1241 KB mean per run, output identical. Lesson: machine drift (about 5 % within an hour) can exceed a phase's gain. When the numbers look odd, compare against a build of the previous commit, swept alternately. Profile after P3: map steps 35.9 %, validation 23.6 %, realize 18.7 % (NotchFillers 10.5 %), world copy 4.7 %; editor box fills (P4) are 26.5 % inclusive.
 - 2026-12-07: P2 done (see the phase for details), with P3's dirty-test item and `Touches` rewrite. 1.39 → 1.27 ms and 1593 → 1295 KB mean per run, output identical (sweep, plus a temporary oracle and piece-hash check). Decided: priority is speed over memory and churn; phase order stays as numbered (P4 outranking P2 in the P1 profile does not reorder). Profile after P2: map steps 34.3 %, validation 22.0 %, P4 editor box fills 25.4 %, P3 realizer without NotchFillers 13.7 %, P2 NotchFillers 11.5 %, P5 furniture 7.6 %, P6 `Enum.IsDefined` 6.8 %.
 - 2026-12-07: P1 done (see the phase for details). 2.20 → 1.39 ms and 2123 → 1593 KB mean per run, output identical. Validation fell from 51.3 % to 19.0 % of generator time. In the new profile, map steps are 30.8 % and the realizer 31.0 %. By phase: P4 editor box fills 23.8 %, P2 NotchFillers 18.6 %, P3 realizer without NotchFillers 12.6 %, P6 `Enum.IsDefined` 7.9 %, P5 furniture 6.3 %. Shares grew because the total shrank. P4 now outranks P2; the numbering is unchanged until decided otherwise.
 - 2026-12-07: phases renumbered into the measured order (old → new): P4 → P1, P6 → P2, P1 → P3, P3 → P4, P2 → P5, P5 → P6, P7 stays, P9 → P8, P8 → P9. Earlier History entries keep the old numbers.

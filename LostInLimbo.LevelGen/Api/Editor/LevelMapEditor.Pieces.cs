@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -35,25 +36,70 @@ public sealed partial class LevelMapEditor
     const string param = nameof(spec);
     CheckKey(spec.Key, param);
     if (spec.Variant < 0) throw new ArgumentException($"Variant {spec.Variant} is negative.", param);
-    if (!CoordinateLimits.IsPositionInLimits(spec.Position))
-      throw new ArgumentException($"Position {spec.Position} is not finite or outside the coordinate limits.", param);
-    if (!MapRules.IsUnitRotation(spec.Rotation))
-      throw new ArgumentException($"Rotation {spec.Rotation} is not a finite unit quaternion.", param);
-    var scale = spec.Scale;
+    CheckPiece(spec.SpaceId, spec.Position, spec.Rotation, spec.Scale, spec.Source, spec.Finishes, param);
+    return AppendPiece(Intern(spec.Key), spec.Variant, spec.SpaceId, spec.Position, spec.Rotation, spec.Scale, spec.Source, spec.Finishes);
+  }
+
+  /// <summary>
+  /// Append a piece of variant 0 whose key is already interned, and stamp the chunk of its position: as
+  /// <see cref="AddPiece(LilPieceSpec)"/>, without a spec or a key lookup (for realization, which adds many pieces).
+  /// </summary>
+  /// <param name="keyId">String id of the asset key.</param>
+  /// <param name="spaceId">Id of the live space the piece lies in.</param>
+  /// <param name="position">Position, metres; finite and within the coordinate limits.</param>
+  /// <param name="rotation">A finite unit quaternion.</param>
+  /// <param name="scale">Scale per axis; finite and above 0.</param>
+  /// <param name="source">Geometry element it was generated from.</param>
+  /// <param name="finishes">Finishes; each in the finish table.</param>
+  /// <returns>Its index in <see cref="LilMap.Pieces"/>.</returns>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="keyId"/> is not a string id.</exception>
+  /// <exception cref="ArgumentException">
+  /// The key string is empty, or a field is invalid as for <see cref="AddPiece(LilPieceSpec)"/> (reported under
+  /// <paramref name="source"/>).
+  /// </exception>
+  /// <exception cref="InvalidOperationException">The source object lies in another space.</exception>
+  internal int AddPiece(int keyId, int spaceId, Vector3 position, Quaternion rotation, Vector3 scale, LilPieceSource source, LilPieceFinishes finishes)
+  {
+    if (keyId < 0 || keyId >= Map.Strings.Count)
+      throw new ArgumentOutOfRangeException(nameof(keyId), keyId, $"Not a string id ({Map.Strings.Count} strings).");
+    CheckKey(Map.Strings[keyId], nameof(keyId));
+    CheckPiece(spaceId, position, rotation, scale, source, finishes, nameof(source));
+    return AppendPiece(keyId, 0, spaceId, position, rotation, scale, source, finishes);
+  }
+
+  /// <summary>Reject invalid piece fields other than the key and variant (see <see cref="AddPiece(LilPieceSpec)"/>).</summary>
+  private void CheckPiece(int spaceId, Vector3 position, Quaternion rotation, Vector3 scale, LilPieceSource source, LilPieceFinishes finishes,
+    string param)
+  {
+    if (!CoordinateLimits.IsPositionInLimits(position))
+      throw new ArgumentException($"Position {position} is not finite or outside the coordinate limits.", param);
+    if (!MapRules.IsUnitRotation(rotation))
+      throw new ArgumentException($"Rotation {rotation} is not a finite unit quaternion.", param);
     if (!FloatChecks.IsFinite(scale) || scale.X <= 0 || scale.Y <= 0 || scale.Z <= 0)
       throw new ArgumentException($"Scale {scale} must be finite and above 0 on every axis.", param);
-    foreach (var finish in new[] { spec.Finishes.X, spec.Finishes.Y, spec.Finishes.Z })
-    {
-      if (finish >= Map.Finishes.Count)
-        throw new ArgumentException($"Finish {finish} is not in the finish table ({Map.Finishes.Count} entries).", param);
-    }
-    GetLiveSpace(spec.SpaceId, param);
-    CheckPieceSource(spec.Source, spec.SpaceId, param);
+    CheckPieceFinish(finishes.X, param);
+    CheckPieceFinish(finishes.Y, param);
+    CheckPieceFinish(finishes.Z, param);
+    GetLiveSpace(spaceId, param);
+    CheckPieceSource(source, spaceId, param);
+  }
 
+  /// <summary>Reject a finish that is not in the finish table.</summary>
+  private void CheckPieceFinish(ushort finish, string param)
+  {
+    if (finish >= Map.Finishes.Count)
+      throw new ArgumentException($"Finish {finish} is not in the finish table ({Map.Finishes.Count} entries).", param);
+  }
+
+  /// <summary>Append a checked piece and stamp the chunk of its position.</summary>
+  /// <returns>Its index in <see cref="LilMap.Pieces"/>.</returns>
+  private int AppendPiece(int keyId, int variant, int spaceId, Vector3 position, Quaternion rotation, Vector3 scale, LilPieceSource source,
+    LilPieceFinishes finishes)
+  {
     var piece = new LilPiece
     {
-      AssetKey = Intern(spec.Key), Variant = spec.Variant, SpaceId = spec.SpaceId, Position = spec.Position,
-      Rotation = spec.Rotation, Scale = scale, Source = spec.Source, Finishes = spec.Finishes,
+      AssetKey = keyId, Variant = variant, SpaceId = spaceId, Position = position,
+      Rotation = rotation, Scale = scale, Source = source, Finishes = finishes,
     };
     Map.Pieces.Add(piece);
     TouchPiece(piece);

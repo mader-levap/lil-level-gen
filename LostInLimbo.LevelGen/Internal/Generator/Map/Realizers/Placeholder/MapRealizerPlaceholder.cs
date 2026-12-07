@@ -110,17 +110,23 @@ internal static class MapRealizerPlaceholder
 
     editor.RemovePieces(piece => IsStale(map, dirty, piece));
     var joined = JoinedSides(map);
+    var candidates = new FillerCandidates();
+    var fillerKeys = new FillerKeyIds(editor);
     foreach (var space in map.Spaces)
     {
       if (!dirty.TryGetValue(space.Id, out var chunks)) continue;
       AddFacePieces(editor, space, chunks.Ordered);
-      AddFillerPieces(editor, space, dirty);
+      AddFillerPieces(editor, space, dirty, candidates, fillerKeys);
     }
     foreach (var opening in map.Openings)
       if (!opening.Removed && Touches(dirty, opening.SpaceId, OpeningCells(opening))) AddOpeningPiece(editor, opening, joined);
+    // A space without dirty chunks has nothing to redo; test that before computing a footprint.
     foreach (var entity in map.Entities)
-      if (!entity.Removed && entity.Kind != EnEntityKind.Reserve && Touches(dirty, entity.SpaceId, EntityCells(map, entity)))
-        AddEntityPiece(editor, entity);
+    {
+      if (entity.Removed || entity.Kind == EnEntityKind.Reserve || !dirty.ContainsKey(entity.SpaceId)) continue;
+      var footprint = EntityFootprint.WorldBoxAndCells(entity, map.EntityTypes[entity.Type]);
+      if (Touches(dirty, entity.SpaceId, Grown(footprint.Cells))) AddEntityPiece(editor, entity, footprint);
+    }
     editor.MarkRealized();
     return true;
   }
@@ -161,23 +167,37 @@ internal static class MapRealizerPlaceholder
   }
 
   /// <summary>
-  /// Whether a piece must go: its space is removed, its source object is gone, or its source touches a dirty chunk.
+  /// Whether a piece must go: its space is removed, its source is missing or gone, or its source touches a dirty chunk.
+  /// In a space without dirty chunks only the first two are possible, so no box is computed there.
   /// </summary>
   private static bool IsStale(LilMap map, Dictionary<int, DirtySet> dirty, LilPiece piece)
   {
     if (piece.SpaceId < 1 || piece.SpaceId > map.Spaces.Count || map.Spaces[piece.SpaceId - 1].Removed) return true;
+    var spaceDirty = dirty.ContainsKey(piece.SpaceId);
     var source = piece.Source;
-    LilBox? cells = source.Kind switch
+    switch (source.Kind)
     {
-      EnPieceSource.Faces => source.Rect?.GetCells(EnFaceSide.B),
-      EnPieceSource.Cells => source.Box,
-      EnPieceSource.Opening => Live(map.Openings, source.Id) is { } opening ? OpeningCells(opening) : null,
-      EnPieceSource.Feature => Live(map.Features, source.Id) is { } feature ? feature.Box : null,
-      EnPieceSource.Entity => Live(map.Entities, source.Id) is { } entity && entity.Type >= 1 && entity.Type < map.EntityTypes.Count
-        && EntityFootprint.CanCompute(entity, map.EntityTypes[entity.Type]) ? EntityCells(map, entity) : null,
-      _ => LilBox.FromCell(new LilPoint((int)MathF.Floor(piece.Position.X), (int)MathF.Floor(piece.Position.Y), (int)MathF.Floor(piece.Position.Z))),
-    };
-    return cells is not { } box || Touches(dirty, piece.SpaceId, box);
+      case EnPieceSource.Faces:
+        if (source.Rect is not { } rect) return true;
+        return spaceDirty && Touches(dirty, piece.SpaceId, rect.GetCells(EnFaceSide.B));
+      case EnPieceSource.Cells:
+        if (source.Box is not { } box) return true;
+        return spaceDirty && Touches(dirty, piece.SpaceId, box);
+      case EnPieceSource.Opening:
+        if (Live(map.Openings, source.Id) is not { } opening) return true;
+        return spaceDirty && Touches(dirty, piece.SpaceId, OpeningCells(opening));
+      case EnPieceSource.Feature:
+        if (Live(map.Features, source.Id) is not { } feature) return true;
+        return spaceDirty && Touches(dirty, piece.SpaceId, feature.Box);
+      case EnPieceSource.Entity:
+        if (Live(map.Entities, source.Id) is not { } entity || entity.Type < 1 || entity.Type >= map.EntityTypes.Count
+          || !EntityFootprint.CanCompute(entity, map.EntityTypes[entity.Type])) return true;
+        return spaceDirty && Touches(dirty, piece.SpaceId, Grown(EntityFootprint.Cells(entity, map.EntityTypes[entity.Type])));
+      default:
+        var position = piece.Position;
+        return spaceDirty && Touches(dirty, piece.SpaceId,
+          LilBox.FromCell(new LilPoint((int)MathF.Floor(position.X), (int)MathF.Floor(position.Y), (int)MathF.Floor(position.Z))));
+    }
   }
 
   /// <summary>The live object with an id, or null when out of range or removed.</summary>
@@ -190,11 +210,8 @@ internal static class MapRealizerPlaceholder
   /// <summary>
   /// An entity's footprint grown by one cell towards +X, +Y and +Z: the cells owning every face its offset may read.
   /// </summary>
-  private static LilBox EntityCells(LilMap map, LilEntity entity)
-  {
-    var footprint = EntityFootprint.Cells(entity, map.EntityTypes[entity.Type]);
-    return new LilBox(footprint.Min, new LilPoint(footprint.Size.X + 1, footprint.Size.Y + 1, footprint.Size.Z + 1));
-  }
+  private static LilBox Grown(LilBox footprint) =>
+    new(footprint.Min, new LilPoint(footprint.Size.X + 1, footprint.Size.Y + 1, footprint.Size.Z + 1));
 
   /// <summary>
   /// Rotation of a panel on a plane with the normal: maps local X onto U and local Z onto V
@@ -204,11 +221,17 @@ internal static class MapRealizerPlaceholder
   /// <returns>Identity for Y, +90° about Z for X, −90° about X for Z.</returns>
   internal static Quaternion PanelRotation(EnDimension normal) => normal switch
   {
-    EnDimension.X => Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2),
-    EnDimension.Y => Quaternion.Identity,
-    EnDimension.Z => Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2),
+    EnDimension.X or EnDimension.Y or EnDimension.Z => PanelRotations[(int)normal],
     _ => throw new ArgumentOutOfRangeException(nameof(normal), normal, "Not a plane normal."),
   };
+
+  /// <summary>Panel rotations by normal axis index (see <see cref="PanelRotation"/>), computed once.</summary>
+  private static readonly Quaternion[] PanelRotations =
+  [
+    Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2),
+    Quaternion.Identity,
+    Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2),
+  ];
 
   /// <summary>
   /// Offset of an entity's piece from its logical position: away from the mounted boundary and, for a body, from
@@ -218,22 +241,29 @@ internal static class MapRealizerPlaceholder
   /// <param name="map">The map.</param>
   /// <param name="entity">A live entity with a sound footprint.</param>
   /// <returns>The offset, metres.</returns>
-  internal static Vector3 EntityOffset(LilMap map, LilEntity entity)
+  internal static Vector3 EntityOffset(LilMap map, LilEntity entity) =>
+    EntityOffset(map, entity, EntityFootprint.WorldBoxAndCells(entity, map.EntityTypes[entity.Type]));
+
+  /// <summary>As <see cref="EntityOffset(LilMap, LilEntity)"/>, with the entity's world box and footprint computed.</summary>
+  private static Vector3 EntityOffset(LilMap map, LilEntity entity, ((Vector3 Min, Vector3 Max) World, LilBox Cells) footprint)
   {
     var type = map.EntityTypes[entity.Type];
-    var space = map.Spaces[entity.SpaceId - 1];
-    var world = EntityFootprint.WorldBox(entity, type);
-    var cells = EntityFootprint.Cells(entity, type);
+    var faces = map.Spaces[entity.SpaceId - 1].CreateAccessor();
+    var (world, cells) = footprint;
     var body = (type.Occupancy & EnOccupancy.Body) != 0;
     var offset = Vector3.Zero;
     foreach (var direction in Directions)
     {
       if (direction != entity.Mount && !(body && Gap(direction, world, cells) <= MapTolerances.PositionEpsilon)) continue;
       var thickest = 0f;
-      foreach (var cell in MapRules.MountedLayer(cells, direction).Cells())
+      var layer = MapRules.MountedLayer(cells, direction);
+      var (min, max) = (layer.Min, layer.Max);
+      for (var z = min.Z; z < max.Z; z++)
+      for (var y = min.Y; y < max.Y; y++)
+      for (var x = min.X; x < max.X; x++)
       {
-        var (face, _) = FaceAddressing.FaceOf(cell, direction);
-        thickest = MathF.Max(thickest, map.BoundaryTypes[space.GetFace(face).BoundaryType].Thickness);
+        var (face, _) = FaceAddressing.FaceOf(new LilPoint(x, y, z), direction);
+        thickest = MathF.Max(thickest, map.BoundaryTypes[faces.GetFace(face).BoundaryType].Thickness);
       }
       offset -= Outward(direction) * (thickest / 2);
     }
@@ -253,12 +283,9 @@ internal static class MapRealizerPlaceholder
         if (face.BoundaryType == 0 || face.Opening != 0) continue;
         var faceRef = chunk.FaceRefAt(index);
         var cell = faceRef.Cell;
-        editor.AddPiece(new LilPieceSpec
-        {
-          Key = map.Strings[map.BoundaryTypes[face.BoundaryType].Key], SpaceId = space.Id,
-          Position = new Vector3(cell.X, cell.Y, cell.Z), Rotation = PanelRotation(faceRef.Axis),
-          Source = new LilPieceSource(EnPieceSource.Faces, null, LilFaceRect.FromFace(faceRef), 0),
-        });
+        editor.AddPiece(map.BoundaryTypes[face.BoundaryType].Key, space.Id, new Vector3(cell.X, cell.Y, cell.Z),
+          PanelRotations[(int)faceRef.Axis], Vector3.One, new LilPieceSource(EnPieceSource.Faces, null, LilFaceRect.FromFace(faceRef), 0),
+          default);
       }
     }
   }
@@ -266,72 +293,227 @@ internal static class MapRealizerPlaceholder
   /// <summary>
   /// Notch fillers of every grid vertex and edge whose dependency cells reach a dirty chunk of the space. Candidates are
   /// the corners of the faces with a boundary in the dirty chunks and their neighbours (a filler needs faces, and every
-  /// face around a vertex has it as a corner).
+  /// face around a vertex has it as a corner), visited in (Z, Y, X) order.
   /// </summary>
-  private static void AddFillerPieces(LevelMapEditor editor, LilSpace space, Dictionary<int, DirtySet> dirty)
+  private static void AddFillerPieces(LevelMapEditor editor, LilSpace space, Dictionary<int, DirtySet> dirty, FillerCandidates candidates,
+    FillerKeyIds keys)
   {
-    var map = editor.Map;
     // Adding pieces leaves the geometry untouched, so one reader serves the whole pass.
     var faces = space.CreateAccessor();
-    foreach (var vertex in FillerCandidates(space, dirty[space.Id].Ordered))
+    candidates.Collect(space, dirty[space.Id]);
+    var chunks = candidates.Chunks;
+    // Chunks are in (Z, Y, X) key order; a global (Z, Y, X) walk takes, per chunk layer and local z, each chunk row
+    // and local y in turn, then the chunks of that row side by side.
+    for (var layer = 0; layer < chunks.Count;)
     {
-      if (Touches(dirty, space.Id, NotchFillers.VertexCells(vertex)))
-        AddFillers(editor, space.Id, NotchFillers.ForVertex(map, ref faces, vertex));
-      // The dependency box is known up front, so edges away from dirty chunks are skipped before any face is read.
-      foreach (var axis in NotchFillers.Axes)
+      var layerEnd = layer;
+      while (layerEnd < chunks.Count && chunks[layerEnd].Key.Z == chunks[layer].Key.Z) layerEnd++;
+      for (var localZ = 0; localZ < ChunkAddressing.ChunkSizeZ; localZ++)
       {
-        if (Touches(dirty, space.Id, NotchFillers.EdgeCells(vertex, axis)))
-          AddFillers(editor, space.Id, NotchFillers.ForEdge(map, ref faces, vertex, axis));
+        for (var row = layer; row < layerEnd;)
+        {
+          var rowEnd = row;
+          while (rowEnd < layerEnd && chunks[rowEnd].Key.Y == chunks[row].Key.Y) rowEnd++;
+          for (var localY = 0; localY < ChunkAddressing.ChunkSizeY; localY++)
+          {
+            for (var at = row; at < rowEnd; at++)
+            {
+              var chunk = chunks[at];
+              var bits = chunk.RowBits(localY, localZ);
+              if (bits == 0) continue;
+              var origin = ChunkAddressing.OriginOf(chunk.Key);
+              for (var localX = 0; localX < ChunkAddressing.ChunkSizeX; localX++)
+              {
+                if ((bits & (1UL << localX)) == 0) continue;
+                var vertex = new LilPoint(origin.X + localX, origin.Y + localY, origin.Z + localZ);
+                AddVertexFillers(editor, ref faces, keys, space.Id, dirty, vertex, chunk.Dirty);
+              }
+            }
+          }
+          row = rowEnd;
+        }
       }
+      layer = layerEnd;
     }
   }
 
-  /// <summary>Corners of the faces with a boundary in the given chunks and their 26 neighbours, sorted by Z, Y, X.</summary>
-  private static List<LilPoint> FillerCandidates(LilSpace space, IReadOnlyList<LilPoint> chunks)
+  /// <summary>
+  /// Fillers of a vertex and of its edges along +X, +Y and +Z whose dependency cells reach a dirty chunk. Each of those
+  /// boxes holds the vertex's own cell, so when its chunk is dirty (<paramref name="ownChunkDirty"/>) all of them do.
+  /// </summary>
+  private static void AddVertexFillers(LevelMapEditor editor, ref SpaceAccessor faces, FillerKeyIds keys, int spaceId,
+    Dictionary<int, DirtySet> dirty, LilPoint vertex, bool ownChunkDirty)
   {
-    var keys = new HashSet<LilPoint>();
-    foreach (var key in chunks)
+    var map = editor.Map;
+    if (ownChunkDirty || Touches(dirty, spaceId, NotchFillers.VertexCells(vertex)))
+      AddFillers(editor, keys, spaceId, NotchFillers.ForVertex(map, ref faces, vertex));
+    // The dependency box is known up front, so edges away from dirty chunks are skipped before any face is read.
+    foreach (var axis in NotchFillers.Axes)
     {
-      for (var dz = -1; dz <= 1; dz++)
-      for (var dy = -1; dy <= 1; dy++)
-      for (var dx = -1; dx <= 1; dx++)
-        keys.Add(new LilPoint(key.X + dx, key.Y + dy, key.Z + dz));
+      if (ownChunkDirty || Touches(dirty, spaceId, NotchFillers.EdgeCells(vertex, axis)))
+        AddFillers(editor, keys, spaceId, NotchFillers.ForEdge(map, ref faces, vertex, axis));
     }
-    var corners = new HashSet<LilPoint>();
-    foreach (var key in keys)
+  }
+
+  /// <summary>
+  /// Candidate vertices of notch fillers in one space: the corners of every Y and Z face with a boundary in the dirty
+  /// chunks and their 26 neighbours, as one bitmap per chunk (a vertex belongs to the chunk of the cell it is the minimum corner of,
+  /// bit <see cref="ChunkAddressing.LocalIndex(LilPoint)"/>). Reused across the spaces of one realization.
+  /// </summary>
+  private sealed class FillerCandidates
+  {
+    /// <summary>Bits per bitmap word.</summary>
+    private const int WordBits = 64;
+
+    /// <summary>Words per chunk bitmap: one bit per cell.</summary>
+    private const int WordsPerChunk = ChunkAddressing.CellsPerChunk / WordBits;
+
+    /// <summary>Bitmaps by chunk key.</summary>
+    private readonly Dictionary<LilPoint, ulong[]> _bits = new();
+
+    /// <summary>Cleared bitmaps of earlier spaces, for reuse.</summary>
+    private readonly Stack<ulong[]> _spare = new();
+
+    /// <summary>Chunks whose faces are scanned: the dirty ones and their neighbours.</summary>
+    private readonly HashSet<LilPoint> _scanned = new();
+
+    /// <summary>Key of the bitmap last marked (most corners fall in the same chunk as the one before).</summary>
+    private LilPoint _lastKey;
+
+    /// <summary>Bitmap last marked; null after clearing.</summary>
+    private ulong[]? _lastBits;
+
+    /// <summary>Chunks with candidates, in (Z, Y, X) key order.</summary>
+    public List<CandidateChunk> Chunks { get; } = new();
+
+    /// <summary>Replace the candidates with those of a space's dirty chunks.</summary>
+    public void Collect(LilSpace space, DirtySet dirty)
     {
-      if (!space.Geometry.TryGet(key, out var chunk)) continue;
-      for (var index = 0; index < chunk.Faces.Length; index++)
+      Clear();
+      foreach (var key in dirty.Ordered)
       {
-        if (chunk.Faces[index].BoundaryType == 0) continue;
-        var face = chunk.FaceRefAt(index);
-        var (b, c) = face.Axis switch
-        {
-          EnDimension.X => (EnDimension.Y, EnDimension.Z),
-          EnDimension.Y => (EnDimension.X, EnDimension.Z),
-          _ => (EnDimension.X, EnDimension.Y),
-        };
-        corners.Add(face.Cell);
-        corners.Add(face.Cell.Move(b, 1));
-        corners.Add(face.Cell.Move(c, 1));
-        corners.Add(face.Cell.Move(b, 1).Move(c, 1));
+        for (var dz = -1; dz <= 1; dz++)
+        for (var dy = -1; dy <= 1; dy++)
+        for (var dx = -1; dx <= 1; dx++)
+          _scanned.Add(new LilPoint(key.X + dx, key.Y + dy, key.Z + dz));
+      }
+      foreach (var key in _scanned)
+      {
+        if (space.Geometry.TryGet(key, out var chunk)) MarkCorners(chunk);
+      }
+      foreach (var entry in _bits) Chunks.Add(new CandidateChunk(entry.Key, entry.Value, dirty.Lookup.Contains(entry.Key)));
+      Chunks.Sort(static (left, right) => ChunkAddressing.KeyComparer.Compare(left.Key, right.Key));
+    }
+
+    /// <summary>
+    /// Mark the 4 corners of every Y and Z face with a boundary in a chunk. X faces are skipped: a filler needs faces on
+    /// two planes through its vertex (an edge's two planes, or all three at a vertex), so one of them is a Y or Z plane,
+    /// whose face there has the vertex as a corner.
+    /// </summary>
+    private void MarkCorners(LilGeometryChunk chunk)
+    {
+      var faces = chunk.Faces;
+      for (var cellIndex = 0; cellIndex < ChunkAddressing.CellsPerChunk; cellIndex++)
+      {
+        var faceIndex = cellIndex * ChunkAddressing.FacesPerCell;
+        var (y, z) = (faces[faceIndex + (int)EnDimension.Y].BoundaryType != 0, faces[faceIndex + (int)EnDimension.Z].BoundaryType != 0);
+        if (!y && !z) continue;
+        var cell = ChunkAddressing.CellAt(chunk.Origin, cellIndex);
+        // A face ⊥ an axis has its corners at the cell, moved by 0 or 1 along both other axes.
+        if (y) MarkFace(cell, 1, 0, 1);
+        if (z) MarkFace(cell, 1, 1, 0);
       }
     }
-    var sorted = new List<LilPoint>(corners);
-    sorted.Sort((left, right) => (left.Z, left.Y, left.X).CompareTo((right.Z, right.Y, right.X)));
-    return sorted;
+
+    /// <summary>Mark the corners of a face of a cell: the cell moved by 0 or 1 along each axis whose step is 1.</summary>
+    private void MarkFace(LilPoint cell, int stepX, int stepY, int stepZ)
+    {
+      for (var dz = 0; dz <= stepZ; dz++)
+      for (var dy = 0; dy <= stepY; dy++)
+      for (var dx = 0; dx <= stepX; dx++)
+        Mark(new LilPoint(cell.X + dx, cell.Y + dy, cell.Z + dz));
+    }
+
+    /// <summary>Mark a vertex.</summary>
+    private void Mark(LilPoint vertex)
+    {
+      var key = ChunkAddressing.ChunkKeyOf(vertex);
+      if (_lastBits is null || key != _lastKey)
+      {
+        if (!_bits.TryGetValue(key, out var bits))
+        {
+          bits = _spare.Count > 0 ? _spare.Pop() : new ulong[WordsPerChunk];
+          _bits.Add(key, bits);
+        }
+        (_lastKey, _lastBits) = (key, bits);
+      }
+      var index = ChunkAddressing.LocalIndex(vertex);
+      _lastBits[index / WordBits] |= 1UL << (index % WordBits);
+    }
+
+    /// <summary>Forget every candidate, keeping the bitmaps for reuse.</summary>
+    private void Clear()
+    {
+      foreach (var bits in _bits.Values)
+      {
+        Array.Clear(bits, 0, bits.Length);
+        _spare.Push(bits);
+      }
+      _bits.Clear();
+      _scanned.Clear();
+      Chunks.Clear();
+      _lastBits = null;
+    }
+  }
+
+  /// <summary>A chunk's candidate bitmap.</summary>
+  /// <param name="Key">The chunk key.</param>
+  /// <param name="Bits">One bit per vertex, by local index.</param>
+  /// <param name="Dirty">Whether the chunk itself is dirty.</param>
+  private readonly record struct CandidateChunk(LilPoint Key, ulong[] Bits, bool Dirty)
+  {
+    /// <summary>Bits per bitmap word.</summary>
+    private const int WordBits = 64;
+
+    /// <summary>Mask of the bits of one X row.</summary>
+    private const ulong RowMask = (1UL << ChunkAddressing.ChunkSizeX) - 1;
+
+    /// <summary>The bits of the X row at local y and z, bit n for local x = n (a row never spans two words).</summary>
+    public ulong RowBits(int localY, int localZ)
+    {
+      var index = ChunkAddressing.LocalIndex(0, localY, localZ);
+      return (Bits[index / WordBits] >> (index % WordBits)) & RowMask;
+    }
   }
 
   /// <summary>One piece per filler: <see cref="FillerKey"/> when its three finishes are equal, else <see cref="Filler3Key"/>.</summary>
-  private static void AddFillers(LevelMapEditor editor, int spaceId, IReadOnlyList<NotchFiller> fillers)
+  private static void AddFillers(LevelMapEditor editor, FillerKeyIds keys, int spaceId, IReadOnlyList<NotchFiller> fillers)
   {
-    foreach (var filler in fillers)
+    for (var index = 0; index < fillers.Count; index++)
     {
-      editor.AddPiece(new LilPieceSpec
-      {
-        Key = FillerKeyOf(filler.Finishes), SpaceId = spaceId, Position = filler.Min, Scale = filler.Max - filler.Min,
-        Source = new LilPieceSource(EnPieceSource.Cells, filler.Cells, null, 0), Finishes = filler.Finishes,
-      });
+      var filler = fillers[index];
+      editor.AddPiece(keys.Of(filler.Finishes), spaceId, filler.Min, Quaternion.Identity, filler.Max - filler.Min,
+        new LilPieceSource(EnPieceSource.Cells, filler.Cells, null, 0), filler.Finishes);
+    }
+  }
+
+  /// <summary>
+  /// String ids of the filler keys (<see cref="FillerKeyOf"/>), interned on first use, so the string table grows as if
+  /// each piece interned its key.
+  /// </summary>
+  private sealed class FillerKeyIds(LevelMapEditor editor)
+  {
+    /// <summary>Id of <see cref="FillerKey"/>; −1 until used.</summary>
+    private int _plain = -1;
+
+    /// <summary>Id of <see cref="Filler3Key"/>; −1 until used.</summary>
+    private int _three = -1;
+
+    /// <summary>The key id for a filler's finishes.</summary>
+    public int Of(LilPieceFinishes finishes)
+    {
+      if (ReferenceEquals(FillerKeyOf(finishes), FillerKey)) return _plain >= 0 ? _plain : _plain = editor.Intern(FillerKey);
+      return _three >= 0 ? _three : _three = editor.Intern(Filler3Key);
     }
   }
 
@@ -381,24 +563,16 @@ internal static class MapRealizerPlaceholder
     };
     var rect = opening.Rect;
     var corner = FaceAddressing.ToPoint(rect.Axis, rect.Plane, rect.MinU, rect.MinV);
-    editor.AddPiece(new LilPieceSpec
-    {
-      Key = key, SpaceId = opening.SpaceId, Position = new Vector3(corner.X, corner.Y, corner.Z),
-      Rotation = PanelRotation(rect.Axis), Scale = new Vector3(rect.SizeU, 1, rect.SizeV),
-      Source = new LilPieceSource(EnPieceSource.Opening, null, null, opening.Id),
-    });
+    editor.AddPiece(editor.Intern(key), opening.SpaceId, new Vector3(corner.X, corner.Y, corner.Z), PanelRotation(rect.Axis),
+      new Vector3(rect.SizeU, 1, rect.SizeV), new LilPieceSource(EnPieceSource.Opening, null, null, opening.Id), default);
   }
 
   /// <summary>One piece for an entity, moved off the boundaries it rests on.</summary>
-  private static void AddEntityPiece(LevelMapEditor editor, LilEntity entity)
+  private static void AddEntityPiece(LevelMapEditor editor, LilEntity entity, ((Vector3 Min, Vector3 Max) World, LilBox Cells) footprint)
   {
     var map = editor.Map;
-    editor.AddPiece(new LilPieceSpec
-    {
-      Key = map.Strings[map.EntityTypes[entity.Type].Key], SpaceId = entity.SpaceId,
-      Position = entity.Position + EntityOffset(map, entity), Rotation = entity.Rotation,
-      Source = new LilPieceSource(EnPieceSource.Entity, null, null, entity.Id),
-    });
+    editor.AddPiece(map.EntityTypes[entity.Type].Key, entity.SpaceId, entity.Position + EntityOffset(map, entity, footprint), entity.Rotation,
+      Vector3.One, new LilPieceSource(EnPieceSource.Entity, null, null, entity.Id), default);
   }
 
   /// <summary>Distance from a world box to the footprint's outer plane in a direction; ≤ 0 when touching.</summary>
