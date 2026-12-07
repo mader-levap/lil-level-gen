@@ -69,12 +69,11 @@ internal static partial class MapObjectChecks
     foreach (var opening in MapObjects.Live(map.Openings))
     {
       var subject = LilIssueSubject.Opening(opening.Id);
-      var name = $"Opening {opening.Id}";
-      var kindDefined = CheckEnum(opening.Kind, $"{name} Kind", subject, issues);
-      CheckEnum(opening.PassableFrom, $"{name} PassableFrom", subject, issues);
+      var kindDefined = CheckEnum(opening.Kind, new FieldName("Opening", opening.Id, "Kind"), subject, issues);
+      CheckEnum(opening.PassableFrom, new FieldName("Opening", opening.Id, "PassableFrom"), subject, issues);
 
       if (kindDefined && opening.Rect.IsWithinLimits && !opening.Kind.FitsAxis(opening.Rect.Axis))
-        issues.Error(EnIssueCode.MapOpeningKindAxisMismatch, $"{name} is a {opening.Kind} on {opening.Rect.Axis} faces.", subject, LilIssueSubject.Faces(opening.SpaceId, opening.Rect));
+        issues.Error(EnIssueCode.MapOpeningKindAxisMismatch, $"Opening {opening.Id} is a {opening.Kind} on {opening.Rect.Axis} faces.", subject, LilIssueSubject.Faces(opening.SpaceId, opening.Rect));
 
       CheckLocks(opening, subject, issues);
 
@@ -82,7 +81,7 @@ internal static partial class MapObjectChecks
       var inset = opening.Inset;
       var finite = FloatChecks.IsFinite(inset);
       if (finite && opening.Rect.IsValid && !inset.IsValidFor(opening.Rect))
-        issues.Error(EnIssueCode.MapOpeningInsetInvalid, $"{name} Inset {inset} has a negative margin or leaves no clear area in {opening.Rect}.", subject);
+        issues.Error(EnIssueCode.MapOpeningInsetInvalid, $"Opening {opening.Id} Inset {inset} has a negative margin or leaves no clear area in {opening.Rect}.", subject);
     }
   }
 
@@ -92,7 +91,7 @@ internal static partial class MapObjectChecks
     var locks = opening.Locks;
     for (var index = 0; index < locks.Count; index++)
     {
-      CheckEnum(locks[index].Type, $"Opening {opening.Id} lock {index} Type", subject, issues);
+      CheckEnum(locks[index].Type, new FieldName("Opening", opening.Id, $"lock {index} Type"), subject, issues);
       if (index == 0 || MapRules.CompareLocks(locks[index - 1], locks[index]) < 0) continue;
       issues.Error(EnIssueCode.MapOpeningLocksNotSorted,
         $"Opening {opening.Id} lock {index} ({locks[index].Type} on {locks[index].RequiresPoi}) does not follow lock {index - 1} ({locks[index - 1].Type} on {locks[index - 1].RequiresPoi}); locks are sorted by type, then POI, without repeats.",
@@ -179,11 +178,10 @@ internal static partial class MapObjectChecks
     {
       cancellationToken.ThrowIfCancellationRequested();
       var subject = LilIssueSubject.Feature(feature.Id);
-      var name = $"Feature {feature.Id}";
-      var kindDefined = CheckEnum(feature.Kind, $"{name} Kind", subject, issues);
-      var mountDefined = CheckEnum(feature.Mount, $"{name} Mount", subject, issues);
+      var kindDefined = CheckEnum(feature.Kind, new FieldName("Feature", feature.Id, "Kind"), subject, issues);
+      var mountDefined = CheckEnum(feature.Mount, new FieldName("Feature", feature.Id, "Mount"), subject, issues);
       var directionDefined = feature.Direction is not { } direction
-        || CheckEnum(direction, $"{name} Direction", subject, issues);
+        || CheckEnum(direction, new FieldName("Feature", feature.Id, "Direction"), subject, issues);
       if (!kindDefined) continue;
 
       if (directionDefined)
@@ -191,13 +189,13 @@ internal static partial class MapObjectChecks
         var needs = feature.Kind.NeedsDirection();
         if (!MapRules.IsValidFeatureDirection(feature.Kind, feature.Direction))
           issues.Error(EnIssueCode.MapFeatureDirectionInvalid,
-            $"{name} ({feature.Kind}) has Direction {feature.Direction?.ToString() ?? "null"}; {(needs ? "stairs and ramps need a cardinal direction" : "only stairs and ramps take a direction")}.", subject);
+            $"Feature {feature.Id} ({feature.Kind}) has Direction {feature.Direction?.ToString() ?? "null"}; {(needs ? "stairs and ramps need a cardinal direction" : "only stairs and ramps take a direction")}.", subject);
       }
 
       if (!mountDefined) continue;
       if (!feature.Kind.AllowsMount(feature.Mount))
       {
-        issues.Error(EnIssueCode.MapFeatureMountInvalid, $"{name} ({feature.Kind}) can't have mount {feature.Mount}.", subject);
+        issues.Error(EnIssueCode.MapFeatureMountInvalid, $"Feature {feature.Id} ({feature.Kind}) can't have mount {feature.Mount}.", subject);
         continue;
       }
       if (feature.Mount != EnMount.None && feature.Box.IsWithinLimits)
@@ -229,20 +227,19 @@ internal static partial class MapObjectChecks
     {
       cancellationToken.ThrowIfCancellationRequested();
       var subject = LilIssueSubject.Passage(passage.Id);
-      var name = $"Passage {passage.Id}";
-      var kindDefined = CheckEnum(passage.Kind, $"{name} Kind", subject, issues);
-      var directionDefined = CheckEnum(passage.Direction, $"{name} Direction", subject, issues);
-      CheckEnum(passage.State, $"{name} State", subject, issues);
+      var kindDefined = CheckEnum(passage.Kind, new FieldName("Passage", passage.Id, "Kind"), subject, issues);
+      var directionDefined = CheckEnum(passage.Direction, new FieldName("Passage", passage.Id, "Direction"), subject, issues);
+      CheckEnum(passage.State, new FieldName("Passage", passage.Id, "State"), subject, issues);
 
       if (kindDefined && directionDefined && !passage.Kind.AllowsDirection(passage.Direction))
-        issues.Error(EnIssueCode.MapPassageDirectionInvalid, $"{name} is a {passage.Direction} {passage.Kind}, which that kind doesn't allow.", subject);
+        issues.Error(EnIssueCode.MapPassageDirectionInvalid, $"Passage {passage.Id} is a {passage.Direction} {passage.Kind}, which that kind doesn't allow.", subject);
 
       foreach (var openingId in passage.OpeningIds)
       {
         var opening = map.Openings[openingId - 1];
         var openingSubject = LilIssueSubject.Opening(openingId);
         if (passage.Secret && !opening.Secret)
-          issues.Error(EnIssueCode.MapPassageSecretOpeningVisible, $"{name} is secret, but its opening {openingId} is not.", subject, openingSubject);
+          issues.Error(EnIssueCode.MapPassageSecretOpeningVisible, $"Passage {passage.Id} is secret, but its opening {openingId} is not.", subject, openingSubject);
         if (kindDefined && directionDefined && opening.Rect.IsWithinLimits && EnumBytes.IsDefined(opening.PassableFrom)
             && MapRules.FindOpeningSideProblem(map, map.Spaces[opening.SpaceId - 1], opening.Rect, opening.PassableFrom, passage) is { } sideProblem)
           issues.Error(EnIssueCode.MapPassageOpeningWrongSide, $"Opening {openingId}: {sideProblem}", subject, openingSubject);
@@ -251,7 +248,7 @@ internal static partial class MapObjectChecks
       // A Region outside the limits is reported by the geometry checks; realization would walk its faces.
       if (kindDefined && passage.State == EnPassageState.Realized && passage.Region is not { IsWithinLimits: false }
           && PassageRealization.FindProblem(map, passage) is { } problem)
-        issues.Error(EnIssueCode.MapPassageRealizationMismatch, $"{name} ({passage.Kind}) is Realized, but: {problem}", subject);
+        issues.Error(EnIssueCode.MapPassageRealizationMismatch, $"Passage {passage.Id} ({passage.Kind}) is Realized, but: {problem}", subject);
     }
   }
 
@@ -393,15 +390,14 @@ internal static partial class MapObjectChecks
     {
       cancellationToken.ThrowIfCancellationRequested();
       var subject = LilIssueSubject.Portal(portal.Id);
-      var name = $"Portal {portal.Id}";
-      var turnDefined = CheckEnum(portal.Turn, $"{name} Turn", subject, issues);
-      CheckEnum(portal.Direction, $"{name} Direction", subject, issues);
-      CheckEnum(portal.From.Side, $"{name} From.Side", subject, issues);
-      CheckEnum(portal.To.Side, $"{name} To.Side", subject, issues);
+      var turnDefined = CheckEnum(portal.Turn, new FieldName("Portal", portal.Id, "Turn"), subject, issues);
+      CheckEnum(portal.Direction, new FieldName("Portal", portal.Id, "Direction"), subject, issues);
+      CheckEnum(portal.From.Side, new FieldName("Portal", portal.Id, "From.Side"), subject, issues);
+      CheckEnum(portal.To.Side, new FieldName("Portal", portal.Id, "To.Side"), subject, issues);
 
       if (turnDefined && portal.From.Rect.IsWithinLimits && portal.To.Rect.IsWithinLimits && !MapRules.PortalSizesMatch(portal.From.Rect, portal.To.Rect, portal.Turn))
         issues.Error(EnIssueCode.MapPortalEndSizeMismatch,
-          $"{name} ends {portal.From.Rect.SizeU}×{portal.From.Rect.SizeV} and {portal.To.Rect.SizeU}×{portal.To.Rect.SizeV} don't match under {portal.Turn}.",
+          $"Portal {portal.Id} ends {portal.From.Rect.SizeU}×{portal.From.Rect.SizeV} and {portal.To.Rect.SizeU}×{portal.To.Rect.SizeV} don't match under {portal.Turn}.",
           subject, LilIssueSubject.Faces(portal.From.SpaceId, portal.From.Rect), LilIssueSubject.Faces(portal.To.SpaceId, portal.To.Rect));
 
       CheckPortalEnd(map, portal, portal.From, "From", claimed, issues);
@@ -476,7 +472,7 @@ internal static partial class MapObjectChecks
   #region Helpers
 
   /// <summary>Reports an undefined enum value; returns whether it is defined.</summary>
-  private static bool CheckEnum<T>(T value, string field, LilIssueSubject subject, IssueCollector issues) where T : struct, Enum
+  private static bool CheckEnum<T>(T value, FieldName field, LilIssueSubject subject, IssueCollector issues) where T : struct, Enum
   {
     var defined = EnumBytes.IsDefined(value);
     if (!defined) issues.Error(EnIssueCode.MapEnumUndefined, $"{field} {value} is not a defined {typeof(T).Name}.", subject);

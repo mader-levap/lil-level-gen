@@ -52,7 +52,7 @@ internal static class PassageRealization
       EnPassageKind.Drop => NeedOne(openings, "opening")
         ?? Every(openings, opening => IsDropOpening(map, passage, opening), "is not a hole or hatch in a floor with AreaA above and AreaB below")
         ?? Every(features, feature => feature.Kind is not (EnFeatureKind.Ladder or EnFeatureKind.Rope), "is a climbing feature, which a drop can't have"),
-      EnPassageKind.Portal => map.Portals.LiveByIds(passage.PortalIds).Any() ? null : "A Portal passage needs at least one portal.",
+      EnPassageKind.Portal => map.Portals.AnyLive(passage.PortalIds) ? null : "A Portal passage needs at least one portal.",
       _ => $"Unknown passage kind {passage.Kind}.",
     };
   }

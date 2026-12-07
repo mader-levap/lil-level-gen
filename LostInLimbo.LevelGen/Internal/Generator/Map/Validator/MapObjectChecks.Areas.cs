@@ -51,33 +51,32 @@ internal static partial class MapObjectChecks
     {
       cancellationToken.ThrowIfCancellationRequested();
       var subject = LilIssueSubject.Area(area.Id);
-      var name = $"Area {area.Id}";
       if (area.Removed)
       {
         CheckRemovedArea(map, area, subject, issues);
         continue;
       }
 
-      CheckEnum(area.State, $"{name} State", subject, issues);
-      CheckEnum(area.Role, $"{name} Role", subject, issues);
+      CheckEnum(area.State, new FieldName("Area", area.Id, "State"), subject, issues);
+      CheckEnum(area.Role, new FieldName("Area", area.Id, "Role"), subject, issues);
 
       foreach (var childId in area.ChildIds)
       {
         var parentOfChild = map.Areas[childId - 1].ParentId;
         if (parentOfChild != area.Id)
-          issues.Error(EnIssueCode.MapAreaTreeInvalid, $"{name} lists child {childId}, whose ParentId is {parentOfChild}.", subject, LilIssueSubject.Area(childId));
+          issues.Error(EnIssueCode.MapAreaTreeInvalid, $"Area {area.Id} lists child {childId}, whose ParentId is {parentOfChild}.", subject, LilIssueSubject.Area(childId));
       }
       if (area.ParentId != 0 && !map.Areas[area.ParentId - 1].ChildIds.Contains(area.Id))
-        issues.Error(EnIssueCode.MapAreaTreeInvalid, $"{name} names parent {area.ParentId}, which does not list it.", subject, LilIssueSubject.Area(area.ParentId));
+        issues.Error(EnIssueCode.MapAreaTreeInvalid, $"Area {area.Id} names parent {area.ParentId}, which does not list it.", subject, LilIssueSubject.Area(area.ParentId));
 
       if (depths[area.Id - 1] < 0)
       {
         if (IsOnCycle(map, area.Id))
-          issues.Error(EnIssueCode.MapAreaTreeInvalid, $"{name} lies on a cycle of parents.", subject);
+          issues.Error(EnIssueCode.MapAreaTreeInvalid, $"Area {area.Id} lies on a cycle of parents.", subject);
       }
       else if (area.Depth != depths[area.Id - 1])
       {
-        issues.Error(EnIssueCode.MapAreaDepthMismatch, $"{name} has Depth {area.Depth}; it lies {depths[area.Id - 1]} level(s) below its root.", subject);
+        issues.Error(EnIssueCode.MapAreaDepthMismatch, $"Area {area.Id} has Depth {area.Depth}; it lies {depths[area.Id - 1]} level(s) below its root.", subject);
       }
     }
   }
@@ -167,7 +166,7 @@ internal static partial class MapObjectChecks
           "the cells it and its same-space descendants own", area.SpaceId, area.Bounds, expected);
       }
 
-      if (expected is null && !map.Areas.LiveByIds(area.ChildIds).Any())
+      if (expected is null && !map.Areas.AnyLive(area.ChildIds))
         issues.Warn(EnIssueCode.MapLeafWithoutCells, $"Leaf area {area.Id} owns no cells.", subject);
     }
   }
@@ -185,17 +184,23 @@ internal static partial class MapObjectChecks
     foreach (var space in MapObjects.Live(map.Spaces))
     {
       var reported = new HashSet<int>();
+      // Neighbouring cells mostly share an owner, so the last owner found sound is skipped without a lookup.
+      var lastSoundOwner = 0;
       foreach (var (_, chunk) in space.Owners.SortedChunks())
       {
         cancellationToken.ThrowIfCancellationRequested();
         for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
         {
           var owner = chunk.Owner[index];
-          if (owner == 0 || reported.Contains(owner)) continue;
+          if (owner == 0 || owner == lastSoundOwner || reported.Contains(owner)) continue;
           var area = map.Areas[owner - 1];
           var problem = area.SpaceId != space.Id ? $"which lies in space {area.SpaceId}"
-            : map.Areas.LiveByIds(area.ChildIds).Any() ? "which is not a leaf" : null;
-          if (problem is null) continue;
+            : map.Areas.AnyLive(area.ChildIds) ? "which is not a leaf" : null;
+          if (problem is null)
+          {
+            lastSoundOwner = owner;
+            continue;
+          }
           reported.Add(owner);
           var cell = ChunkAddressing.CellAt(chunk.Origin, index);
           issues.Error(EnIssueCode.MapOwnerNotLiveLeaf, $"Cell {Format(cell)} of space {space.Id} is owned by area {owner}, {problem}.",
@@ -235,24 +240,23 @@ internal static partial class MapObjectChecks
     {
       cancellationToken.ThrowIfCancellationRequested();
       var subject = LilIssueSubject.Entity(entity.Id);
-      var name = $"Entity {entity.Id}";
-      var kindDefined = CheckEnum(entity.Kind, $"{name} Kind", subject, issues);
-      var mountDefined = CheckEnum(entity.Mount, $"{name} Mount", subject, issues);
+      var kindDefined = CheckEnum(entity.Kind, new FieldName("Entity", entity.Id, "Kind"), subject, issues);
+      var mountDefined = CheckEnum(entity.Mount, new FieldName("Entity", entity.Id, "Mount"), subject, issues);
 
       if (entity.Type == 0)
-        issues.Error(EnIssueCode.MapEntityTypeMissing, $"{name} has type 0; entry 0 of the entity type table is reserved.", subject);
+        issues.Error(EnIssueCode.MapEntityTypeMissing, $"Entity {entity.Id} has type 0; entry 0 of the entity type table is reserved.", subject);
       else if (kindDefined && entity.Kind == EnEntityKind.Reserve && entity.Type < map.EntityTypes.Count
         && map.EntityTypes[entity.Type].Occupancy == EnOccupancy.None)
         issues.Warn(EnIssueCode.MapEntityReserveClaimsNothing,
-          $"{name} is a Reserve entity but its type {entity.Type} claims no slots, so it reserves nothing.", subject);
+          $"Entity {entity.Id} is a Reserve entity but its type {entity.Type} claims no slots, so it reserves nothing.", subject);
 
       if (kindDefined && !MapRules.IsValidPoiLink(entity.Kind, entity.PoiId))
         issues.Error(EnIssueCode.MapEntityPoiMismatch,
-          $"{name} is a {entity.Kind} with PoiId {entity.PoiId?.ToString() ?? "null"}; a non-empty PoiId is set exactly on POI entities.", subject);
+          $"Entity {entity.Id} is a {entity.Kind} with PoiId {entity.PoiId?.ToString() ?? "null"}; a non-empty PoiId is set exactly on POI entities.", subject);
       if (entity.PoiId is { } poiId && poiId != Guid.Empty)
       {
         if (poiOwners.TryGetValue(poiId, out var first))
-          issues.Error(EnIssueCode.MapEntityPoiDuplicate, $"{name} realizes POI {poiId}, as entity {first} does.", LilIssueSubject.Entity(first), subject);
+          issues.Error(EnIssueCode.MapEntityPoiDuplicate, $"Entity {entity.Id} realizes POI {poiId}, as entity {first} does.", LilIssueSubject.Entity(first), subject);
         else
           poiOwners.Add(poiId, entity.Id);
       }
@@ -263,14 +267,14 @@ internal static partial class MapObjectChecks
       // The limits check also rejects NaN and infinities.
       var finite = CoordinateLimits.IsPositionInLimits(entity.Position);
       if (finite && !MapRules.IsInAnchorBox(entity.Position, entity.Anchor))
-        issues.Error(EnIssueCode.MapEntityPositionOutsideAnchor, $"{name} Position {entity.Position} lies outside anchor cell {Format(entity.Anchor)}.", subject);
+        issues.Error(EnIssueCode.MapEntityPositionOutsideAnchor, $"Entity {entity.Id} Position {entity.Position} lies outside anchor cell {Format(entity.Anchor)}.", subject);
 
       CheckEntityAnchor(map, entity, subject, issues);
       if (!mountDefined || entity.Mount == EnMount.None) continue;
       if (finite && !MapRules.IsOnMountPlane(entity.Position, entity.Anchor, entity.Mount))
-        issues.Error(EnIssueCode.MapEntityMountOffPlane, $"{name} Position {entity.Position} is off the plane of mount {entity.Mount} of its anchor cell.", subject);
+        issues.Error(EnIssueCode.MapEntityMountOffPlane, $"Entity {entity.Id} Position {entity.Position} is off the plane of mount {entity.Mount} of its anchor cell.", subject);
       if (!MapRules.HasSupport(map, map.Spaces[entity.SpaceId - 1], entity.Anchor, entity.Mount))
-        issues.Error(EnIssueCode.MapEntityMountUnsupported, $"{name} has no support at mount {entity.Mount} of cell {Format(entity.Anchor)}.",
+        issues.Error(EnIssueCode.MapEntityMountUnsupported, $"Entity {entity.Id} has no support at mount {entity.Mount} of cell {Format(entity.Anchor)}.",
           subject, LilIssueSubject.Cell(entity.SpaceId, entity.Anchor));
     }
   }
@@ -316,26 +320,25 @@ internal static partial class MapObjectChecks
     {
       cancellationToken.ThrowIfCancellationRequested();
       var subject = LilIssueSubject.ObjectLink(link.Id);
-      var name = $"Object link {link.Id}";
-      if (!CheckEnum(link.Kind, $"{name} Kind", subject, issues)) continue;
+      if (!CheckEnum(link.Kind, new FieldName("Object link", link.Id, "Kind"), subject, issues)) continue;
       if (link.Kind == EnObjectLinkKind.None)
       {
-        issues.Error(EnIssueCode.MapEnumUndefined, $"{name} Kind is None.", subject);
+        issues.Error(EnIssueCode.MapEnumUndefined, $"Object link {link.Id} Kind is None.", subject);
         continue;
       }
 
       if (link.A == link.B)
       {
-        issues.Error(EnIssueCode.MapObjectLinkInvalid, $"{name} joins {link.A} to itself.", subject, SubjectOf(link.A));
+        issues.Error(EnIssueCode.MapObjectLinkInvalid, $"Object link {link.Id} joins {link.A} to itself.", subject, SubjectOf(link.A));
         continue;
       }
 
       if (ObjectLinkRules.KindProblem(map, link.Kind, link.A, link.B) is { } problem)
-        issues.Error(EnIssueCode.MapObjectLinkInvalid, $"{name} ({link.Kind}): {problem}.", subject, SubjectOf(link.A), SubjectOf(link.B));
+        issues.Error(EnIssueCode.MapObjectLinkInvalid, $"Object link {link.Id} ({link.Kind}): {problem}.", subject, SubjectOf(link.A), SubjectOf(link.B));
 
       var key = link.A.CompareTo(link.B) <= 0 ? (link.Kind, link.A, link.B) : (link.Kind, link.B, link.A);
       if (seen.TryGetValue(key, out var earlier))
-        issues.Error(EnIssueCode.MapObjectLinkInvalid, $"{name} repeats object link {earlier} ({link.Kind}, {key.Item2} and {key.Item3}).",
+        issues.Error(EnIssueCode.MapObjectLinkInvalid, $"Object link {link.Id} repeats object link {earlier} ({link.Kind}, {key.Item2} and {key.Item3}).",
           subject, LilIssueSubject.ObjectLink(earlier));
       else seen.Add(key, link.Id);
     }
@@ -392,11 +395,10 @@ internal static partial class MapObjectChecks
     {
       var piece = map.Pieces[index];
       var subject = LilIssueSubject.Piece(index);
-      var name = $"Piece {index}";
       var source = piece.Source;
-      if (CheckEnum(source.Kind, $"{name} Source.Kind", subject, issues)
+      if (CheckEnum(source.Kind, new FieldName("Piece", index, "Source.Kind"), subject, issues)
           && FindSourceProblem(map, piece) is { } problem)
-        issues.Error(EnIssueCode.MapPieceSourceInvalid, $"{name} Source ({source.Kind}): {problem}", subject);
+        issues.Error(EnIssueCode.MapPieceSourceInvalid, $"Piece {index} Source ({source.Kind}): {problem}", subject);
 
       var scale = piece.Scale;
       var scaleBad = FloatChecks.IsFinite(scale) && (scale.X <= 0 || scale.Y <= 0 || scale.Z <= 0);
@@ -405,7 +407,7 @@ internal static partial class MapObjectChecks
         : scaleBad ? $"has Scale {scale}; every component is > 0"
         : null;
       if (valueProblem is not null)
-        issues.Error(EnIssueCode.MapPieceValueInvalid, $"{name} {valueProblem}.", subject);
+        issues.Error(EnIssueCode.MapPieceValueInvalid, $"Piece {index} {valueProblem}.", subject);
     }
   }
 
@@ -443,20 +445,20 @@ internal static partial class MapObjectChecks
   {
     foreach (var area in MapObjects.Live(map.Areas))
     {
-      CheckAscending(area.Tags, $"Area {area.Id} Tags", LilIssueSubject.Area(area.Id), issues);
-      CheckAscending(area.ChildIds, $"Area {area.Id} ChildIds", LilIssueSubject.Area(area.Id), issues);
+      CheckAscending(area.Tags, new FieldName("Area", area.Id, "Tags"), LilIssueSubject.Area(area.Id), issues);
+      CheckAscending(area.ChildIds, new FieldName("Area", area.Id, "ChildIds"), LilIssueSubject.Area(area.Id), issues);
     }
     foreach (var passage in MapObjects.Live(map.Passages))
     {
       var subject = LilIssueSubject.Passage(passage.Id);
-      CheckAscending(passage.OpeningIds, $"Passage {passage.Id} OpeningIds", subject, issues);
-      CheckAscending(passage.FeatureIds, $"Passage {passage.Id} FeatureIds", subject, issues);
-      CheckAscending(passage.PortalIds, $"Passage {passage.Id} PortalIds", subject, issues);
+      CheckAscending(passage.OpeningIds, new FieldName("Passage", passage.Id, "OpeningIds"), subject, issues);
+      CheckAscending(passage.FeatureIds, new FieldName("Passage", passage.Id, "FeatureIds"), subject, issues);
+      CheckAscending(passage.PortalIds, new FieldName("Passage", passage.Id, "PortalIds"), subject, issues);
     }
   }
 
   /// <summary>Reports a list that is not strictly ascending (one issue per list).</summary>
-  private static void CheckAscending(List<int> list, string field, LilIssueSubject subject, IssueCollector issues)
+  private static void CheckAscending(List<int> list, FieldName field, LilIssueSubject subject, IssueCollector issues)
   {
     for (var index = 1; index < list.Count; index++)
     {

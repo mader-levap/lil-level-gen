@@ -122,4 +122,26 @@ public sealed class LilMapTests
     Assert.Throws<ArgumentNullException>("objects", () => MapObjects.LiveByIds<LilSpace>(null!, [1]));
     Assert.Throws<ArgumentNullException>("ids", () => AreasWithTombstones().LiveByIds(null!));
   }
+
+  [Theory]
+  [InlineData(new[] { 2, 4, 5 }, true)]
+  [InlineData(new[] { 1 }, true)]
+  [InlineData(new[] { 2, 4 }, false)]
+  [InlineData(new int[0], false)]
+  public void AnyLive_ReportsWhetherAnyNamedObjectIsLive(int[] ids, bool expected)
+  {
+    // Act: Ask about the ids.
+    var any = AreasWithTombstones().AnyLive(ids);
+
+    // Assert: True exactly when a named area is not removed.
+    Assert.True(any == expected, $"AnyLive([{string.Join(", ", ids)}]) = {any}, expected {expected}.");
+  }
+
+  [Fact]
+  public void AnyLive_Null_ThrowsArgumentNullException()
+  {
+    // Act/Assert: Both arguments are validated.
+    Assert.Throws<ArgumentNullException>("objects", () => MapObjects.AnyLive<LilSpace>(null!, [1]));
+    Assert.Throws<ArgumentNullException>("ids", () => AreasWithTombstones().AnyLive(null!));
+  }
 }

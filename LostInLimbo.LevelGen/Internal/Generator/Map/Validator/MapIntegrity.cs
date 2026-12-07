@@ -258,11 +258,11 @@ internal static class MapIntegrity
   private static void CheckTableKeys(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     for (var index = 0; index < map.BoundaryTypes.Count; index++)
-      CheckString(map, issues, map.BoundaryTypes[index].Key, $"Boundary type {index} Key", LilIssueSubject.BoundaryType(index));
+      CheckString(map, issues, map.BoundaryTypes[index].Key, new FieldName("Boundary type", index, "Key"), LilIssueSubject.BoundaryType(index));
     for (var index = 0; index < map.Finishes.Count; index++)
-      CheckString(map, issues, map.Finishes[index].Key, $"Finish {index} Key", LilIssueSubject.Finish(index));
+      CheckString(map, issues, map.Finishes[index].Key, new FieldName("Finish", index, "Key"), LilIssueSubject.Finish(index));
     for (var index = 0; index < map.EntityTypes.Count; index++)
-      CheckString(map, issues, map.EntityTypes[index].Key, $"Entity type {index} Key", LilIssueSubject.EntityType(index));
+      CheckString(map, issues, map.EntityTypes[index].Key, new FieldName("Entity type", index, "Key"), LilIssueSubject.EntityType(index));
   }
 
   /// <summary>Checks areas: space, parent, children and string ids of live areas; the parent of removed ones.</summary>
@@ -271,24 +271,23 @@ internal static class MapIntegrity
     foreach (var area in map.Areas)
     {
       var subject = LilIssueSubject.Area(area.Id);
-      var name = $"Area {area.Id}";
       if (area.Removed)
       {
         // A tombstone keeps its place in the tree, so its parent must still exist.
-        CheckId(map.Areas, area.ParentId, required: false, allowRemoved: true, issues, subject, $"{name} ParentId", LilIssueSubject.Area);
+        CheckId(map.Areas, area.ParentId, required: false, allowRemoved: true, issues, subject, new FieldName("Area", area.Id, "ParentId"), LilIssueSubject.Area);
         continue;
       }
 
-      CheckId(map.Spaces, area.SpaceId, required: true, allowRemoved: false, issues, subject, $"{name} SpaceId", LilIssueSubject.Space);
-      CheckId(map.Areas, area.ParentId, required: false, allowRemoved: false, issues, subject, $"{name} ParentId", LilIssueSubject.Area);
+      CheckId(map.Spaces, area.SpaceId, required: true, allowRemoved: false, issues, subject, new FieldName("Area", area.Id, "SpaceId"), LilIssueSubject.Space);
+      CheckId(map.Areas, area.ParentId, required: false, allowRemoved: false, issues, subject, new FieldName("Area", area.Id, "ParentId"), LilIssueSubject.Area);
       foreach (var childId in area.ChildIds)
-        CheckId(map.Areas, childId, required: true, allowRemoved: true, issues, subject, $"{name} ChildIds", LilIssueSubject.Area);
+        CheckId(map.Areas, childId, required: true, allowRemoved: true, issues, subject, new FieldName("Area", area.Id, "ChildIds"), LilIssueSubject.Area);
 
-      CheckString(map, issues, area.Theme, $"{name} Theme", subject);
-      CheckString(map, issues, area.Subtheme, $"{name} Subtheme", subject);
-      CheckString(map, issues, area.Zone, $"{name} Zone", subject);
-      CheckString(map, issues, area.Builder, $"{name} Builder", subject);
-      foreach (var tag in area.Tags) CheckString(map, issues, tag, $"{name} Tags", subject);
+      CheckString(map, issues, area.Theme, new FieldName("Area", area.Id, "Theme"), subject);
+      CheckString(map, issues, area.Subtheme, new FieldName("Area", area.Id, "Subtheme"), subject);
+      CheckString(map, issues, area.Zone, new FieldName("Area", area.Id, "Zone"), subject);
+      CheckString(map, issues, area.Builder, new FieldName("Area", area.Id, "Builder"), subject);
+      foreach (var tag in area.Tags) CheckString(map, issues, tag, new FieldName("Area", area.Id, "Tags"), subject);
     }
   }
 
@@ -298,41 +297,40 @@ internal static class MapIntegrity
     foreach (var opening in MapObjects.Live(map.Openings))
     {
       var subject = LilIssueSubject.Opening(opening.Id);
-      CheckId(map.Spaces, opening.SpaceId, required: true, allowRemoved: false, issues, subject, $"Opening {opening.Id} SpaceId", LilIssueSubject.Space);
-      CheckId(map.Passages, opening.PassageId, required: false, allowRemoved: false, issues, subject, $"Opening {opening.Id} PassageId", LilIssueSubject.Passage);
+      CheckId(map.Spaces, opening.SpaceId, required: true, allowRemoved: false, issues, subject, new FieldName("Opening", opening.Id, "SpaceId"), LilIssueSubject.Space);
+      CheckId(map.Passages, opening.PassageId, required: false, allowRemoved: false, issues, subject, new FieldName("Opening", opening.Id, "PassageId"), LilIssueSubject.Passage);
     }
 
     foreach (var feature in MapObjects.Live(map.Features))
     {
       CheckId(map.Spaces, feature.SpaceId, required: true, allowRemoved: false, issues,
-        LilIssueSubject.Feature(feature.Id), $"Feature {feature.Id} SpaceId", LilIssueSubject.Space);
+        LilIssueSubject.Feature(feature.Id), new FieldName("Feature", feature.Id, "SpaceId"), LilIssueSubject.Space);
     }
 
     foreach (var passage in MapObjects.Live(map.Passages))
     {
       var subject = LilIssueSubject.Passage(passage.Id);
-      var name = $"Passage {passage.Id}";
-      CheckId(map.Areas, passage.AreaA, required: true, allowRemoved: false, issues, subject, $"{name} AreaA", LilIssueSubject.Area);
-      CheckId(map.Areas, passage.AreaB, required: true, allowRemoved: false, issues, subject, $"{name} AreaB", LilIssueSubject.Area);
+      CheckId(map.Areas, passage.AreaA, required: true, allowRemoved: false, issues, subject, new FieldName("Passage", passage.Id, "AreaA"), LilIssueSubject.Area);
+      CheckId(map.Areas, passage.AreaB, required: true, allowRemoved: false, issues, subject, new FieldName("Passage", passage.Id, "AreaB"), LilIssueSubject.Area);
       foreach (var id in passage.OpeningIds)
-        CheckId(map.Openings, id, required: true, allowRemoved: false, issues, subject, $"{name} OpeningIds", LilIssueSubject.Opening);
+        CheckId(map.Openings, id, required: true, allowRemoved: false, issues, subject, new FieldName("Passage", passage.Id, "OpeningIds"), LilIssueSubject.Opening);
       foreach (var id in passage.FeatureIds)
-        CheckId(map.Features, id, required: true, allowRemoved: false, issues, subject, $"{name} FeatureIds", LilIssueSubject.Feature);
+        CheckId(map.Features, id, required: true, allowRemoved: false, issues, subject, new FieldName("Passage", passage.Id, "FeatureIds"), LilIssueSubject.Feature);
       foreach (var id in passage.PortalIds)
-        CheckId(map.Portals, id, required: true, allowRemoved: false, issues, subject, $"{name} PortalIds", LilIssueSubject.Portal);
+        CheckId(map.Portals, id, required: true, allowRemoved: false, issues, subject, new FieldName("Passage", passage.Id, "PortalIds"), LilIssueSubject.Portal);
     }
 
     foreach (var portal in MapObjects.Live(map.Portals))
     {
       var subject = LilIssueSubject.Portal(portal.Id);
-      CheckId(map.Spaces, portal.From.SpaceId, required: true, allowRemoved: false, issues, subject, $"Portal {portal.Id} From.SpaceId", LilIssueSubject.Space);
-      CheckId(map.Spaces, portal.To.SpaceId, required: true, allowRemoved: false, issues, subject, $"Portal {portal.Id} To.SpaceId", LilIssueSubject.Space);
+      CheckId(map.Spaces, portal.From.SpaceId, required: true, allowRemoved: false, issues, subject, new FieldName("Portal", portal.Id, "From.SpaceId"), LilIssueSubject.Space);
+      CheckId(map.Spaces, portal.To.SpaceId, required: true, allowRemoved: false, issues, subject, new FieldName("Portal", portal.Id, "To.SpaceId"), LilIssueSubject.Space);
     }
 
     foreach (var entity in MapObjects.Live(map.Entities))
     {
       var subject = LilIssueSubject.Entity(entity.Id);
-      CheckId(map.Spaces, entity.SpaceId, required: true, allowRemoved: false, issues, subject, $"Entity {entity.Id} SpaceId", LilIssueSubject.Space);
+      CheckId(map.Spaces, entity.SpaceId, required: true, allowRemoved: false, issues, subject, new FieldName("Entity", entity.Id, "SpaceId"), LilIssueSubject.Space);
       if (entity.Type >= map.EntityTypes.Count)
         issues.Error(EnIssueCode.MapTableIndexOutOfRange, $"Entity {entity.Id} has Type {entity.Type}; the entity type table has {map.EntityTypes.Count} entries.", subject);
     }
@@ -340,29 +338,26 @@ internal static class MapIntegrity
     foreach (var link in MapObjects.Live(map.ObjectLinks))
     {
       var subject = LilIssueSubject.ObjectLink(link.Id);
-      CheckRef(map, link.A, issues, subject, $"Object link {link.Id} A");
-      CheckRef(map, link.B, issues, subject, $"Object link {link.Id} B");
+      CheckRef(map, link.A, issues, subject, new FieldName("Object link", link.Id, "A"));
+      CheckRef(map, link.B, issues, subject, new FieldName("Object link", link.Id, "B"));
     }
   }
 
   /// <summary>Checks pieces: space, asset key, finishes, and the source id of sources that name an object.</summary>
   private static void CheckPieceReferences(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
+    const string head = "Piece at index";
     for (var index = 0; index < map.Pieces.Count; index++)
     {
       var piece = map.Pieces[index];
       var subject = LilIssueSubject.Piece(index);
-      var name = $"Piece at index {index}";
-      CheckId(map.Spaces, piece.SpaceId, required: true, allowRemoved: false, issues, subject, $"{name} SpaceId", LilIssueSubject.Space);
-      CheckString(map, issues, piece.AssetKey, $"{name} AssetKey", subject);
-      var finishCount = map.Finishes.Count;
-      foreach (var (axis, finish) in new[] { ("X", piece.Finishes.X), ("Y", piece.Finishes.Y), ("Z", piece.Finishes.Z) })
-      {
-        if (finish >= finishCount)
-          issues.Error(EnIssueCode.MapTableIndexOutOfRange, $"{name} has Finishes.{axis} {finish}; the finish table has {finishCount} entries.", subject);
-      }
+      CheckId(map.Spaces, piece.SpaceId, required: true, allowRemoved: false, issues, subject, new FieldName(head, index, "SpaceId"), LilIssueSubject.Space);
+      CheckString(map, issues, piece.AssetKey, new FieldName(head, index, "AssetKey"), subject);
+      CheckPieceFinish(map, index, "X", piece.Finishes.X, issues, subject);
+      CheckPieceFinish(map, index, "Y", piece.Finishes.Y, issues, subject);
+      CheckPieceFinish(map, index, "Z", piece.Finishes.Z, issues, subject);
 
-      var source = $"{name} Source.Id";
+      var source = new FieldName(head, index, "Source.Id");
       switch (piece.Source.Kind)
       {
         case EnPieceSource.Opening:
@@ -376,6 +371,14 @@ internal static class MapIntegrity
           break;
       }
     }
+  }
+
+  /// <summary>Reports a piece finish (one axis) outside the finish table.</summary>
+  private static void CheckPieceFinish(LilMap map, int index, string axis, ushort finish, IssueCollector issues, LilIssueSubject subject)
+  {
+    var finishCount = map.Finishes.Count;
+    if (finish < finishCount) return;
+    issues.Error(EnIssueCode.MapTableIndexOutOfRange, $"Piece at index {index} has Finishes.{axis} {finish}; the finish table has {finishCount} entries.", subject);
   }
 
   /// <summary>Checks the table indices and id references of every grid entry, chunk by chunk.</summary>
@@ -405,7 +408,8 @@ internal static class MapIntegrity
     for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
     {
       var cell = chunk.Cells[index];
-      if (cell.Material == 0 && cell.Feature == 0) continue;
+      // Sound entries (nearly all) are skipped before any name or subject is built.
+      if (cell.Material < finishCount && !IsBadGridId(map.Features, cell.Feature)) continue;
 
       var point = ChunkAddressing.CellAt(chunk.Origin, index);
       var subject = LilIssueSubject.Cell(spaceId, point);
@@ -417,7 +421,8 @@ internal static class MapIntegrity
     for (var faceIndex = 0; faceIndex < ChunkAddressing.FacesPerChunk; faceIndex++)
     {
       var face = chunk.Faces[faceIndex];
-      if (face.IsEmpty) continue;
+      if (face.BoundaryType < boundaryCount && face.FinishA < finishCount && face.FinishB < finishCount
+          && !IsBadGridId(map.Openings, face.Opening)) continue;
 
       var faceRef = chunk.FaceRefAt(faceIndex);
       var subject = LilIssueSubject.Face(spaceId, faceRef);
@@ -438,7 +443,7 @@ internal static class MapIntegrity
     for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
     {
       var owner = chunk.Owner[index];
-      if (owner == 0) continue;
+      if (!IsBadGridId(map.Areas, owner)) continue;
 
       var point = ChunkAddressing.CellAt(chunk.Origin, index);
       CheckGridId(map.Areas, owner, issues, LilIssueSubject.Cell(spaceId, point), $"Owner of cell {Format(point)} of space {spaceId}", LilIssueSubject.Area);
@@ -446,7 +451,7 @@ internal static class MapIntegrity
   }
 
   /// <summary>Reports a string id outside the string table.</summary>
-  private static void CheckString(LilMap map, IssueCollector issues, int stringId, string field, LilIssueSubject holder)
+  private static void CheckString(LilMap map, IssueCollector issues, int stringId, FieldName field, LilIssueSubject holder)
   {
     if (stringId >= 0 && stringId < map.Strings.Count) return;
     issues.Error(EnIssueCode.MapStringIdOutOfRange, $"{field} {stringId} lies outside the string table ({map.Strings.Count} entries).", holder);
@@ -457,7 +462,7 @@ internal static class MapIntegrity
   /// <paramref name="required"/>) or, unless <paramref name="allowRemoved"/>, a removed one.
   /// </summary>
   private static void CheckId<T>(List<T> list, int id, bool required, bool allowRemoved, IssueCollector issues,
-    LilIssueSubject holder, string field, Func<int, LilIssueSubject> subjectOf) where T : IMapObject
+    LilIssueSubject holder, FieldName field, Func<int, LilIssueSubject> subjectOf) where T : IMapObject
   {
     if (id == 0 && !required) return;
     if (id <= 0 || id > list.Count)
@@ -471,7 +476,7 @@ internal static class MapIntegrity
   }
 
   /// <summary>Reports a link end whose kind names no linkable list, or whose id names no live object of its list.</summary>
-  private static void CheckRef(LilMap map, LilMapObjectRef reference, IssueCollector issues, LilIssueSubject holder, string field)
+  private static void CheckRef(LilMap map, LilMapObjectRef reference, IssueCollector issues, LilIssueSubject holder, FieldName field)
   {
     switch (reference.Kind)
     {
@@ -492,6 +497,10 @@ internal static class MapIntegrity
     else if (list[id - 1].Removed)
       issues.Error(EnIssueCode.MapGridReferenceRemoved, $"{field} {id} names a removed object.", location, subjectOf(id));
   }
+
+  /// <summary>Whether <see cref="CheckGridId"/> would report a grid entry's id: non-zero and naming no object or a removed one.</summary>
+  private static bool IsBadGridId<T>(List<T> list, int id) where T : IMapObject =>
+    id != 0 && (id < 0 || id > list.Count || list[id - 1].Removed);
 
   #endregion
 }

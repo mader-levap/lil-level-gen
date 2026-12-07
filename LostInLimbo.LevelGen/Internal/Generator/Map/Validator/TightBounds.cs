@@ -56,10 +56,12 @@ internal static class TightBounds
   public static LilBox?[] OfAreas(LilMap map, CancellationToken cancellationToken)
   {
     var boxes = new BoxAccumulator[map.Areas.Count];
+    // Per owner first (indexed by area id − 1, reused for every space), so the ancestor walk runs once per
+    // owner and space, not once per cell.
+    var perOwner = new BoxAccumulator[map.Areas.Count];
     foreach (var space in MapObjects.Live(map.Spaces))
     {
-      // Per owner first, so the ancestor walk runs once per owner and space, not once per cell.
-      var perOwner = new SortedDictionary<int, BoxAccumulator>();
+      Array.Clear(perOwner, 0, perOwner.Length);
       foreach (var (_, chunk) in space.Owners.SortedChunks())
       {
         cancellationToken.ThrowIfCancellationRequested();
@@ -67,14 +69,14 @@ internal static class TightBounds
         {
           var owner = chunk.Owner[index];
           if (owner == 0) continue;
-          perOwner.TryGetValue(owner, out var box);
-          box.Add(ChunkAddressing.CellAt(chunk.Origin, index));
-          perOwner[owner] = box;
+          perOwner[owner - 1].Add(ChunkAddressing.CellAt(chunk.Origin, index));
         }
       }
 
-      foreach (var (owner, box) in perOwner)
+      for (var owner = 1; owner <= perOwner.Length; owner++)
       {
+        var box = perOwner[owner - 1];
+        if (box.IsEmpty) continue;
         boxes[owner - 1].Merge(box);
         if (map.Areas[owner - 1].SpaceId != space.Id) continue;
         foreach (var id in AreaTree.Ancestors(map, owner))
@@ -97,6 +99,9 @@ internal static class TightBounds
     private LilPoint _min;
     /// <summary>Largest coordinates seen (inclusive).</summary>
     private LilPoint _max;
+
+    /// <summary>Whether no cell was added yet.</summary>
+    public readonly bool IsEmpty => !_any;
 
     /// <summary>Extends the box to contain the cell.</summary>
     /// <param name="cell">Cell to include.</param>

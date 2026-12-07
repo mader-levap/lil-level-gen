@@ -329,7 +329,7 @@ public sealed partial class LevelMapEditor
   private LilMapArea GetLiveArea(int id, string paramName) => GetLive(Map.Areas, id, "Area", paramName);
 
   /// <summary>Whether an area has a child that is not removed.</summary>
-  private bool HasLiveChildren(LilMapArea area) => Map.Areas.LiveByIds(area.ChildIds).Any();
+  private bool HasLiveChildren(LilMapArea area) => Map.Areas.AnyLive(area.ChildIds);
 
   /// <summary>Reject an area with live children: only leaves own cells.</summary>
   private void CheckLeaf(LilMapArea area)

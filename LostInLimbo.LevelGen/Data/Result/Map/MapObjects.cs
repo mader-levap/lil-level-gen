@@ -36,4 +36,24 @@ public static class MapObjects
     if (ids == null) throw new ArgumentNullException(nameof(ids));
     return ids.Select(id => objects[id - 1]).Where(item => !item.Removed);
   }
+
+  /// <summary>
+  /// Whether any object named by an id list is live (not removed), e.g. whether an area has live children.
+  /// Same ids as <see cref="LiveByIds{T}"/>, without allocating; stops at the first live object.
+  /// </summary>
+  /// <typeparam name="T">Map object type.</typeparam>
+  /// <param name="objects">An object list, e.g. <see cref="LilMap.Areas"/>.</param>
+  /// <param name="ids">Ids of objects in <paramref name="objects"/> (1-based, in range).</param>
+  /// <returns><see langword="true"/> when at least one named object is live.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="objects"/> or <paramref name="ids"/> is null.</exception>
+  public static bool AnyLive<T>(this IReadOnlyList<T> objects, IReadOnlyList<int> ids) where T : IMapObject
+  {
+    if (objects == null) throw new ArgumentNullException(nameof(objects));
+    if (ids == null) throw new ArgumentNullException(nameof(ids));
+    for (var index = 0; index < ids.Count; index++)
+    {
+      if (!objects[ids[index] - 1].Removed) return true;
+    }
+    return false;
+  }
 }

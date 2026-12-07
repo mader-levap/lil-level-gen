@@ -59,7 +59,7 @@ internal static class MapGeometryChecks
     if (map.Strings[0].Length != 0)
       issues.Error(EnIssueCode.MapStringZeroNotEmpty, $"String 0 is \"{map.Strings[0]}\"; it must be empty.", LilIssueSubject.String(0));
 
-    var first = new Dictionary<string, int>(StringComparer.Ordinal);
+    var first = new Dictionary<string, int>(map.Strings.Count, StringComparer.Ordinal);
     for (var index = 0; index < map.Strings.Count; index++)
     {
       var value = map.Strings[index];
@@ -150,17 +150,17 @@ internal static class MapGeometryChecks
     foreach (var entity in MapObjects.Live(map.Entities))
     {
       var subject = LilIssueSubject.Entity(entity.Id);
-      CheckVector(entity.Position, $"Entity {entity.Id} Position", subject, issues);
-      CheckRotation(entity.Rotation, $"Entity {entity.Id} Rotation", subject, issues);
+      CheckVector(entity.Position, new FieldName("Entity", entity.Id, "Position"), subject, issues);
+      CheckRotation(entity.Rotation, new FieldName("Entity", entity.Id, "Rotation"), subject, issues);
     }
 
     for (var index = 0; index < map.Pieces.Count; index++)
     {
       var piece = map.Pieces[index];
       var subject = LilIssueSubject.Piece(index);
-      CheckVector(piece.Position, $"Piece {index} Position", subject, issues);
-      CheckRotation(piece.Rotation, $"Piece {index} Rotation", subject, issues);
-      CheckVector(piece.Scale, $"Piece {index} Scale", subject, issues);
+      CheckVector(piece.Position, new FieldName("Piece", index, "Position"), subject, issues);
+      CheckRotation(piece.Rotation, new FieldName("Piece", index, "Rotation"), subject, issues);
+      CheckVector(piece.Scale, new FieldName("Piece", index, "Scale"), subject, issues);
     }
 
     foreach (var opening in MapObjects.Live(map.Openings))
@@ -172,14 +172,14 @@ internal static class MapGeometryChecks
   }
 
   /// <summary>Reports a vector with a non-finite component.</summary>
-  private static void CheckVector(Vector3 value, string field, LilIssueSubject subject, IssueCollector issues)
+  private static void CheckVector(Vector3 value, FieldName field, LilIssueSubject subject, IssueCollector issues)
   {
     if (!FloatChecks.IsFinite(value))
       issues.Error(EnIssueCode.MapFloatNotFinite, $"{field} {value} is not finite.", subject);
   }
 
   /// <summary>Reports a non-finite rotation, or one that is not of unit length.</summary>
-  private static void CheckRotation(Quaternion value, string field, LilIssueSubject subject, IssueCollector issues)
+  private static void CheckRotation(Quaternion value, FieldName field, LilIssueSubject subject, IssueCollector issues)
   {
     if (!FloatChecks.IsFinite(value))
       issues.Error(EnIssueCode.MapFloatNotFinite, $"{field} {value} is not finite.", subject);
@@ -347,17 +347,16 @@ internal static class MapGeometryChecks
   private static void CheckFace(LilMap map, FaceContext context, HashSet<(int SpaceId, LilFaceRef Face)> portalFaces, IssueCollector issues)
   {
     var (spaceId, faceRef, face, cellA, cellB) = context;
-    var subject = LilIssueSubject.Face(spaceId, faceRef);
-    var name = $"Face ({Format(faceRef.Cell)}, {faceRef.Axis}) of space {spaceId}";
+    // Name and subject are built only for a face that breaks a rule.
     var boundary = map.BoundaryTypes[face.BoundaryType];
 
     // An undefined kind is reported by CheckBoundaryTypes.
     if (EnumBytes.IsDefined(boundary.Kind) && !boundary.Kind.FitsAxis(faceRef.Axis))
-      issues.Error(EnIssueCode.MapFaceBoundaryAxisMismatch, $"{name} has a {boundary.Kind} boundary (type {face.BoundaryType}) on a {faceRef.Axis} face.", subject);
+      issues.Error(EnIssueCode.MapFaceBoundaryAxisMismatch, $"{FaceName(spaceId, faceRef)} has a {boundary.Kind} boundary (type {face.BoundaryType}) on a {faceRef.Axis} face.", LilIssueSubject.Face(spaceId, faceRef));
 
     if (cellA.Fill == EnCellFill.Feature && cellB.Fill == EnCellFill.Feature && cellA.Feature != 0 && cellA.Feature == cellB.Feature)
     {
-      issues.Error(EnIssueCode.MapFeatureInnerFaceNotEmpty, $"{name} lies inside feature {cellA.Feature} but is {face}.", subject, LilIssueSubject.Feature(cellA.Feature));
+      issues.Error(EnIssueCode.MapFeatureInnerFaceNotEmpty, $"{FaceName(spaceId, faceRef)} lies inside feature {cellA.Feature} but is {face}.", LilIssueSubject.Face(spaceId, faceRef), LilIssueSubject.Feature(cellA.Feature));
       return;
     }
 
@@ -365,7 +364,7 @@ internal static class MapGeometryChecks
     var solidB = cellB.Fill == EnCellFill.Solid;
     if (solidA && solidB)
     {
-      issues.Error(EnIssueCode.MapFaceBetweenSolidsNotEmpty, $"{name} lies between two solid cells but is {face}.", subject);
+      issues.Error(EnIssueCode.MapFaceBetweenSolidsNotEmpty, $"{FaceName(spaceId, faceRef)} lies between two solid cells but is {face}.", LilIssueSubject.Face(spaceId, faceRef));
       return;
     }
 
@@ -374,17 +373,20 @@ internal static class MapGeometryChecks
       var solidSide = solidA ? EnFaceSide.A : EnFaceSide.B;
       var finish = face.GetFinish(solidSide);
       if (finish != 0)
-        issues.Error(EnIssueCode.MapFaceSolidSideFinish, $"{name} has finish {finish} on its solid side {solidSide}.", subject);
+        issues.Error(EnIssueCode.MapFaceSolidSideFinish, $"{FaceName(spaceId, faceRef)} has finish {finish} on its solid side {solidSide}.", LilIssueSubject.Face(spaceId, faceRef));
       if (face.Opening != 0 && !portalFaces.Contains((spaceId, faceRef)))
-        issues.Error(EnIssueCode.MapFaceSolidSideOpening, $"{name} against a solid cell carries opening {face.Opening}, and no portal end lies on it.", subject, LilIssueSubject.Opening(face.Opening));
+        issues.Error(EnIssueCode.MapFaceSolidSideOpening, $"{FaceName(spaceId, faceRef)} against a solid cell carries opening {face.Opening}, and no portal end lies on it.", LilIssueSubject.Face(spaceId, faceRef), LilIssueSubject.Opening(face.Opening));
       if (face.BoundaryType != 0 && (boundary.Flags & EnBoundaryFlags.BlocksSight) == 0)
-        issues.Error(EnIssueCode.MapFaceSolidSideSeeThrough, $"{name} against a solid cell has boundary type {face.BoundaryType}, which does not block sight.", subject, LilIssueSubject.BoundaryType(face.BoundaryType));
+        issues.Error(EnIssueCode.MapFaceSolidSideSeeThrough, $"{FaceName(spaceId, faceRef)} against a solid cell has boundary type {face.BoundaryType}, which does not block sight.", LilIssueSubject.Face(spaceId, faceRef), LilIssueSubject.BoundaryType(face.BoundaryType));
       return;
     }
 
     if (face.BoundaryType == 0 && (face.FinishA != 0 || face.FinishB != 0))
-      issues.Error(EnIssueCode.MapFaceOpenFinishes, $"{name} has no boundary but finishes {face.FinishA}/{face.FinishB}.", subject);
+      issues.Error(EnIssueCode.MapFaceOpenFinishes, $"{FaceName(spaceId, faceRef)} has no boundary but finishes {face.FinishA}/{face.FinishB}.", LilIssueSubject.Face(spaceId, faceRef));
   }
+
+  /// <summary>How messages name a face: its cell (B side), axis and space.</summary>
+  private static string FaceName(int spaceId, LilFaceRef faceRef) => $"Face ({Format(faceRef.Cell)}, {faceRef.Axis}) of space {spaceId}";
 
   /// <summary>A cell, or the empty cell when it lies beyond the coordinate limits.</summary>
   private static LilCell CellOrEmpty(ref SpaceAccessor accessor, LilPoint point) =>
