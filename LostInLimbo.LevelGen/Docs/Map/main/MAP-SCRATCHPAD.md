@@ -70,8 +70,8 @@ Current preliminary list of undertakings:
 - **01: data structures.** `LilMap`, spaces, area tree, cells/faces/openings/features, passages, entities, realization entry shape, serialization, geometry validation.
 - **02: placeholder builder.** One hardcoded room, realized very simply into `debug.*` pieces.
 - **03: editor app.** The Stride editor spawns the placeholder room from its pieces and redraws only changed chunks as generation steps.
-- **04: map validator.** Reachability on the real grid; map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Early on purpose: everything later relies on it.
-- **05: builder framework.** `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion with valid output after each step.
+- **04: builder framework.** `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion with valid output after each step.
+- **05: map validator.** Reachability on the real grid; map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Early on purpose: everything later relies on it.
 - **06: first real theme.** Home / apartment block, no degeneration.
 - **07: theme catalog and realization.** `Thm*` data and the pass turning geometry into asset keys.
 - **08: features.** Stairs, elevators, multiple storeys.

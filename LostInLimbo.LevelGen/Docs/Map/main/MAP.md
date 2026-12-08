@@ -68,9 +68,9 @@ Traceability, checked by the map validator once UNDERTAKING_04 lands:
 |---|---|---|
 | 01 | Data structures: the whole map data model, `LevelMapEditor`, serialization, structural validation (`UNDERTAKING_01.md`) | done |
 | 02 | Entity types and collision (D10), then placeholder builder: one hardcoded room, very simple realization into `debug.*` pieces (`UNDERTAKING_02.md`) | done |
-| 03 | Editor app: the Stride editor spawns the placeholder room from its pieces, lit, redrawing changed chunks as generation steps (`UNDERTAKING_03.md`) | not started |
-| 04 | Map validator: reachability on the real grid, map ↔ graph consistency (codes 400–499) | not started |
-| 05 | Builder framework: `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion | not started |
+| 03 | Editor app: the Stride editor spawns the placeholder room from its pieces, lit, redrawing changed chunks as generation steps (`UNDERTAKING_03.md`) | done |
+| 04 | Builder framework: `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion | not started |
+| 05 | Map validator: reachability on the real grid, map ↔ graph consistency (codes 400–499) | not started |
 | 06 | First real theme: home / apartment block, no degeneration | not started |
 | 07 | Theme catalog (`Thm*`) and realization into asset keys | not started |
 | 08 | Features: stairs, elevators, multiple storeys | not started |
