@@ -330,4 +330,57 @@ public sealed class WorldCopyTests
     Assert.DoesNotContain("copy only", source.Map.Strings);
     Assert.NotEqual(EnOccupancy.None, source.Map.EntityTypes[1].Occupancy);
   }
+
+  [Fact]
+  public void CopyWithRevisionsReset_WithNullSource_ReturnsNull()
+  {
+    // Act: Copy nothing.
+    var copy = WorldCopy.CopyWithRevisionsReset(null);
+
+    // Assert: Null.
+    Assert.Null(copy);
+  }
+
+  [Fact]
+  public void CopyWithRevisionsReset_OfFullyPopulatedMap_ZeroesRevisionsAndKeepsStampedChunks()
+  {
+    // Arrange: A world holding the fully populated map (revisions and chunk stamps above 0).
+    var source = new LilWorld { Map = TestMaps.FullyPopulated.Create() };
+    var stamped = source.Map.Spaces.ConvertAll(space => space.ChunkRevisions.Keys.ToList());
+
+    // Act: Copy it with revisions reset.
+    var copy = WorldCopy.CopyWithRevisionsReset(source)!;
+
+    // Assert: Map revisions and every chunk stamp are 0; the same chunks stay stamped.
+    Assert.Equal(0, copy.Map.Revision);
+    Assert.Equal(0, copy.Map.RealizedRevision);
+    for (var i = 0; i < copy.Map.Spaces.Count; i++)
+    {
+      Assert.Equal(stamped[i], copy.Map.Spaces[i].ChunkRevisions.Keys);
+      Assert.All(copy.Map.Spaces[i].ChunkRevisions.Values, revision => Assert.Equal(0, revision));
+    }
+  }
+
+  [Fact]
+  public void CopyWithRevisionsReset_OfFullyPopulatedMap_KeepsOtherDataAndSourceUntouched()
+  {
+    // Arrange: A world holding the fully populated map.
+    var source = new LilWorld { Map = TestMaps.FullyPopulated.Create() };
+    var sourceRevision = source.Map.Revision;
+    var sourceStamps = source.Map.Spaces.ConvertAll(space => space.ChunkRevisions.ToList());
+
+    // Act: Copy it with revisions reset, then copy that again with the plain copy.
+    var reset = WorldCopy.CopyWithRevisionsReset(source)!;
+    var expected = WorldCopy.Copy(source)!;
+    expected.Map.Revision = 0;
+    expected.Map.RealizedRevision = 0;
+    foreach (var space in expected.Map.Spaces)
+      foreach (var key in space.ChunkRevisions.Keys.ToList()) space.ChunkRevisions[key] = 0;
+
+    // Assert: Equal to a plain copy with revisions zeroed by hand, detached, and the source keeps its revisions.
+    DeepAssert.Equal(expected, reset);
+    DeepAssert.NoSharedReferences(source, reset);
+    Assert.Equal(sourceRevision, source.Map.Revision);
+    Assert.Equal(sourceStamps, source.Map.Spaces.ConvertAll(space => space.ChunkRevisions.ToList()));
+  }
 }

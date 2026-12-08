@@ -10,7 +10,9 @@ namespace LostInLimbo.LevelGen.SeedSweep.Data;
 /// <param name="TimedOut">True when the run was cancelled for exceeding the timeout.</param>
 /// <param name="AllocatedBytes">
 /// Process-wide bytes allocated from just before the session started until its final status was seen (or the
-/// timeout cancelled it). Includes the library's publish copy and the harness' status polling, not the copy made by
-/// <see cref="LevelGenSession.World"/>. Exact only when nothing else runs (<c>--parallel 1</c>).
+/// timeout cancelled it). Includes the library's publish copies, the harness' status polling and, for step-by-step
+/// runs, the <see cref="LevelGenSession.World"/> copies made at intermediate pauses; not the copy of the final world.
+/// Exact only when nothing else runs (<c>--parallel 1</c>).
 /// </param>
-internal sealed record GenerationOutcome(GenerationStatus Status, LilWorld? World, bool TimedOut, long AllocatedBytes);
+/// <param name="Executions">Generator executions: the <c>Start</c> plus every <c>Resume</c>; 1 for an <see cref="EnRunKind.All"/> run.</param>
+internal sealed record GenerationOutcome(GenerationStatus Status, LilWorld? World, bool TimedOut, long AllocatedBytes, int Executions = 1);

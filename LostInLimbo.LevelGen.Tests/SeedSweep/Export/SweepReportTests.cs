@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Data.Result.Stats;
+using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.SeedSweep.Data;
 using LostInLimbo.LevelGen.SeedSweep.Export;
 using LostInLimbo.LevelGen.SeedSweep.Runner;
@@ -56,10 +57,25 @@ public sealed class SweepReportTests
     Assert.Contains("| Generation |", report);
     Assert.Contains("Slowest runs (generation time):", report);
     Assert.Contains("| Run | Seed | Generation (ms) | Wall (ms) | Comment |", report);
-    Assert.Contains(",ThreadRunOrdinal,JitMethods,GcGeneration,AllocatedKb,", lines[0]);
+    Assert.Contains(",ThreadRunOrdinal,JitMethods,GcGeneration,AllocatedKb,Executions,", lines[0]);
     Assert.True(report.Contains("| Allocated (KB) | Mean | Median | p99 | Max |"), "The timing section should have the allocation table.");
     Assert.True(report.Contains("| Generation run |"), "The allocation table should have its row.");
     Assert.Contains("Measured after 2 untimed warm-up runs", report);
+    Assert.False(report.Contains("| Executions per run |"), "All runs use one execution, so no executions table.");
+  }
+
+  [Fact]
+  public void BuildReports_StepRuns_ListExecutionsPerRun()
+  {
+    // Arrange: Tiny sweep driven step by step, without warm-up.
+    var result = SweepRunner.RunAll(TinySweep with { RunKind = EnRunKind.Step, WarmupRuns = 0 });
+
+    // Act: Build the main report.
+    var report = SweepReport.BuildReports(result, TimeSpan.FromSeconds(1), "--run-kind step").Main;
+
+    // Assert: Timing has the executions table.
+    Assert.True(report.Contains("| Executions per run |"), "Step runs should list executions per run.");
+    Assert.True(report.Contains("Step-by-step runs"), "Step runs should explain what the timing covers.");
   }
 
   [Fact]
@@ -92,6 +108,20 @@ public sealed class SweepReportTests
     // Assert: Phase in the table and in the reproduce command.
     Assert.Contains("| End at phase | Graph |", text);
     Assert.Contains("--end-at-phase graph", text);
+  }
+
+  [Fact]
+  public void BuildOptions_WithRunKind_ListsRunKind()
+  {
+    // Arrange: Sweep driven step by step.
+    var options = new SweepOptions { RunKind = EnRunKind.Step };
+
+    // Act: Build the options file.
+    var text = SweepReport.BuildOptions(options, "--run-kind step", "lib.dll");
+
+    // Assert: Run kind in the table and in the reproduce command.
+    Assert.Contains("| Run kind | Step |", text);
+    Assert.Contains("--run-kind step", text);
   }
 
   [Fact]

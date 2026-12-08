@@ -60,6 +60,29 @@ public static class WorldCopy
   }
 
   /// <summary>
+  /// Like <see cref="Copy"/>, with the map's revision bookkeeping reset: <see cref="LilMap.Revision"/> and
+  /// <see cref="LilMap.RealizedRevision"/> are 0, and every chunk stamp of every space is 0 (the same chunks stay
+  /// stamped). Everything else is preserved.
+  /// </summary>
+  /// <remarks>
+  /// Revisions count edits and realizations, so they depend on where a run was paused: a run resumed step by step
+  /// realizes at every pause and ends with higher revisions than one whole run of the same seed. Use this copy to
+  /// compare such worlds by content. The source is not changed.
+  /// </remarks>
+  /// <param name="source">World to copy, or <see langword="null"/>.</param>
+  /// <returns>The reset copy, or <see langword="null"/> when <paramref name="source"/> is <see langword="null"/>.</returns>
+  public static LilWorld? CopyWithRevisionsReset(LilWorld? source)
+  {
+    var copy = Copy(source);
+    if (copy is null) return null;
+
+    copy.Map.Revision = 0;
+    copy.Map.RealizedRevision = 0;
+    foreach (var space in copy.Map.Spaces) space.ResetChunkRevisions();
+    return copy;
+  }
+
+  /// <summary>
   /// Copies a graph with fresh node and edge lists. Nodes and edges are recreated via
   /// <c>with</c> so their mutable nested lists (<see cref="LilNode.Pois"/>,
   /// <see cref="LilEdge.Conditions"/>, <see cref="LilNode.OpenReach"/>) and dictionaries (<see cref="LilNode.Reach"/>) are

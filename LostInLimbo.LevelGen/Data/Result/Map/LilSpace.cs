@@ -101,6 +101,12 @@ public sealed record LilSpace : IMapObject
   /// <param name="revision">Revision of the change.</param>
   internal void MarkChunk(LilPoint chunkKey, long revision) => ChunkRevisions[chunkKey] = revision;
 
+  /// <summary>Set every chunk stamp to revision 0; the same chunks stay stamped.</summary>
+  internal void ResetChunkRevisions()
+  {
+    foreach (var key in ChunkRevisions.Keys.ToList()) ChunkRevisions[key] = 0;
+  }
+
   /// <summary>Stamp every chunk a box of cells reaches (raw: no checks).</summary>
   /// <param name="cells">A valid box of cells.</param>
   /// <param name="revision">Revision of the change.</param>

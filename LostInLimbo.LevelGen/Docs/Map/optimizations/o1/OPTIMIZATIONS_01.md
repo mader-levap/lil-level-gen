@@ -96,7 +96,7 @@ Stop after each phase. Each item gives its location, how often it runs, the prob
     - `CheckStrings` dictionary growth (P1);
     - `Enum.IsDefined` in `GenerationProgress.Compute` and `LilIssue` (P6);
     - `SlotOccupancy.Hold` dictionary growth (P5).
-  - **Not measurable yet:** P9. SeedSweep only starts `EnRunKind.All` runs (`SweepRunner.cs`); P9 first adds a step-by-step option.
+  - **Not measurable yet:** P9. SeedSweep only starts `EnRunKind.All` runs (`SweepRunner.cs`); P9 first adds a step-by-step option (added 2026-12-08, see P9).
   - **Negligible at current map sizes:** P6's step queries (0.1 %), P7 (0.0 %) and editor construction (0.1 %). They remain future-proofing for larger maps.
 
 - **P1. Validation** *(done 2026-12-07)*
@@ -336,16 +336,12 @@ Stop after each phase. Each item gives its location, how often it runs, the prob
   - Optional: the validator scans the owner grid 4 times, faces 4 times and cells 3 times. Merge the stage-3 grid passes into one pass per chunk. This is a constant factor only.
 
 - **P9. Step-by-step runs** *(skipped)* (`EnRunKind.Step` / `Area`: one step per `Execute`).
-  - **First: make it measurable.** SeedSweep starts only `EnRunKind.All` runs (`SweepRunner.Generate`).
-    - Add a new option, for example `--run-kind all|area|step` (default `all`). It is parsed in `Cli/SweepOptionsParser.cs`, kept in `SweepOptions`, listed in `options.md` and the reproduce command, and documented in the README options table.
-    - For `area`/`step`: `Start(kind, config)`, then `Resume(kind)` after every `Paused` until the run reaches `Finished` (or the expected end status with `--end-at-phase`), an error or the timeout.
-    - Call `World()` at every pause, as the editor app does. This makes the per-publish copy cost visible.
-    - Record per run:
-      - total generation time: the sum of `GenerationStatus.Elapsed` over all executions, if `Elapsed` restarts per execution; check this;
-      - total allocations across all executions;
-      - the number of executions.
-    - The final world must be identical to an `all` run of the same seed. Check it as a new hard error, and test it in `Tests/SeedSweep/`.
-    - Take the baseline with this option before the fixes below, and re-measure after them.
+  - **First: make it measurable.** *(done 2026-12-08)* SeedSweep started only `EnRunKind.All` runs (`SweepRunner.Generate`).
+    - **Result:** `--run-kind all|area|step` added as described below; `runs.csv` gained `Executions`.
+    - `GenerationStatus.Elapsed` is cumulative across resumes, so `GenerationMs` is the final `Elapsed`. It excludes the `PublishTerminal` copy (the stopwatch stops first); that copy shows in wall time and allocations only.
+    - Step and All worlds of the same seed are not byte-identical: every realize raises `Revision` (`MarkRealized` → `BeginRevision`), and incremental realization appends pieces in another order. Geometry, graph, areas, stats and the piece multiset are identical. The check therefore compares `WorldCopy.CopyWithRevisionsReset` copies (new public helper: map revisions and chunk stamps set to 0) without pieces byte for byte, and the pieces as multisets (`SweepRunner.SameContent`). It runs as the determinism rerun, which is an `All` run for `area`/`step`.
+    - Clean: 2000 runs each of `step` and `area` with `--determinism-every 1`; 500 runs each of `step` with `--end-at-phase graph` and `map`.
+    - Baseline (`--runs 2000 --warmup 100 --determinism-every 0 --parallel 1`, 4 executions per run today): generation 0.94 → 1.47 ms mean (`all` → `step`), wall 1.24 → 2.32 ms, allocations 1180 → 2436 KB per run.
   - **Problem:** every `Execute` still:
     - builds a new `MapGenerator` and editor (`Internal/Generator/LevelGenerator.cs:473`): `MapIntegrity`, the `BoundsTracker` rebuild, `GetStringIds`/`GetPortalIndex` (each built and then copied into a second dictionary, `LevelMapEditor.cs:101, 105`);
     - realizes (`LevelGenerator.cs:496`), scanning all pieces until P7;
@@ -401,6 +397,7 @@ Phases are numbered in the order measured in P0 (renumbered 2026-12-07, see Hist
 
 ## History
 
+- 2026-12-08: P9's first part done: SeedSweep `--run-kind all|area|step` (see the phase). A step run costs about +0.53 ms generation time and +1256 KB per run over `all`, at 4 executions per run. Step and All worlds differ only in revisions and piece order, so they are compared by content.
 - 2026-12-07: pass closed after P4; P5–P9 skipped as not worth it at today's map sizes (P5 furniture 7.8 %, P6 mostly `Enum.IsDefined`, P7–P9 under 0.1 %). Total: 2.20 → about 0.99 ms and 2123 → 1180 KB mean per run, output identical. A new pass (OPTIMIZATIONS_02) follows once more advanced builders make bigger maps; candidates then: validation (25.5 %), realizer and NotchFillers (23.0 %), editor fills and chunk allocation, and the skipped phases here.
 - 2026-12-07: P4 done (see the phase for details). Against P3, in alternating sweeps: −19 % mean and median generation time, 1241 → 1180 KB mean per run, output identical (sweep, plus a temporary full-state hash). Decided: visit order inside one editor call may change. Profile after P4: map steps 26.5 %, validation 25.5 %, realize 23.0 % (NotchFillers 12.0 %), graph 10.3 %, furniture 7.8 %, world copy 5.2 %; chunk allocation (GC) shows about 5 % under `LilChunkGrid.GetOrCreate`.
 - 2026-12-07: P3 done (see the phase for details). Against P2, in alternating sweeps: −7 % mean and −8 % median generation time, 1295 → 1241 KB mean per run, output identical. Lesson: machine drift (about 5 % within an hour) can exceed a phase's gain. When the numbers look odd, compare against a build of the previous commit, swept alternately. Profile after P3: map steps 35.9 %, validation 23.6 %, realize 18.7 % (NotchFillers 10.5 %), world copy 4.7 %; editor box fills (P4) are 26.5 % inclusive.

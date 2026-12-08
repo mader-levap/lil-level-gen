@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.SeedSweep.Data;
@@ -18,7 +19,8 @@ namespace LostInLimbo.LevelGen.SeedSweep.Runner;
 /// Each run resolves props to a config, then runs a session through the whole pipeline, so a
 /// successful run ends <see cref="EnGenResult.Finished"/>. With an end phase
 /// (<see cref="SweepOptions.EndAtPhase"/>) the run stops after that phase and a successful run ends
-/// <see cref="EnGenResult.Paused"/> instead (see <see cref="ExpectedResult"/>).
+/// <see cref="EnGenResult.Paused"/> instead (see <see cref="ExpectedResult"/>). With a step-by-step run kind
+/// (<see cref="SweepOptions.RunKind"/>) the session is resumed after every pause until the run ends.
 /// </remarks>
 internal static class SweepRunner
 {
@@ -52,7 +54,7 @@ internal static class SweepRunner
   {
     if (options is null) throw new ArgumentNullException(nameof(options));
 
-    var warmup = WarmUp(options.WarmupRuns, options.EffectiveParallelism, options.Timeout, options.EndAtPhase, cancellationToken);
+    var warmup = WarmUp(options.WarmupRuns, options.EffectiveParallelism, options.Timeout, options.EndAtPhase, options.RunKind, cancellationToken);
     var records = new RunRecord[options.Runs];
     var finished = 0;
     var parallel = new ParallelOptions
@@ -64,7 +66,7 @@ internal static class SweepRunner
     Parallel.For(0, options.Runs, parallel, i =>
     {
       var spec = RunSpec.ForIndex(options.StartIndex + i, options);
-      records[i] = Run(spec, ShouldCheckDeterminism(spec.Index, options), options.Timeout, options.EndAtPhase);
+      records[i] = Run(spec, ShouldCheckDeterminism(spec.Index, options), options.Timeout, options.EndAtPhase, options.RunKind);
       progress?.Invoke(Interlocked.Increment(ref finished));
     });
 
@@ -85,12 +87,14 @@ internal static class SweepRunner
   /// <param name="parallelism">Degree of parallelism; at least 1.</param>
   /// <param name="timeout">Per-run timeout.</param>
   /// <param name="endAtPhase">Phase after which each run stops, as in the sweep, so the same code gets compiled; <see langword="null"/> for the whole pipeline.</param>
+  /// <param name="runKind">Run kind of each run, as in the sweep, so the same code gets compiled.</param>
   /// <param name="cancellationToken">Stops scheduling new runs.</param>
   /// <returns>Records of the warm-up runs sorted by index, for the report summary.</returns>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="runs"/> is negative or <paramref name="parallelism"/> is below 1.</exception>
   /// <exception cref="OperationCanceledException">Cancelled.</exception>
   public static IReadOnlyList<RunRecord> WarmUp(
-    int runs, int parallelism, TimeSpan timeout, EnPhase? endAtPhase = null, CancellationToken cancellationToken = default)
+    int runs, int parallelism, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All,
+    CancellationToken cancellationToken = default)
   {
     if (runs < 0) throw new ArgumentOutOfRangeException(nameof(runs), runs, "Warm-up run count must not be negative.");
     if (parallelism < 1) throw new ArgumentOutOfRangeException(nameof(parallelism), parallelism, "Parallelism must be at least 1.");
@@ -101,7 +105,7 @@ internal static class SweepRunner
     Parallel.For(0, runs, parallel, i =>
     {
       var spec = new RunSpec(i, i % span, i / span % 2 == 1, $"{WarmupSeedPrefix}-{i}");
-      records[i] = Run(spec, checkDeterminism: false, timeout, endAtPhase);
+      records[i] = Run(spec, checkDeterminism: false, timeout, endAtPhase, runKind);
     });
 
     return records;
@@ -115,22 +119,27 @@ internal static class SweepRunner
   /// <param name="checkDeterminism">Generate a second time and compare the serialized worlds.</param>
   /// <param name="timeout">Per-generation timeout.</param>
   /// <param name="endAtPhase">Phase after which generation stops; <see langword="null"/> for the whole pipeline.</param>
+  /// <param name="runKind">How the session is driven (see <see cref="Generate"/>).</param>
   /// <returns>Filled record.</returns>
-  public static RunRecord Run(RunSpec spec, bool checkDeterminism, TimeSpan timeout, EnPhase? endAtPhase = null)
+  public static RunRecord Run(RunSpec spec, bool checkDeterminism, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All)
   {
-    return RunDetailed(spec, checkDeterminism, timeout, endAtPhase).Record;
+    return RunDetailed(spec, checkDeterminism, timeout, endAtPhase, runKind).Record;
   }
 
   /// <summary>
   /// Like <see cref="Run"/>, also returning the config and world (for dumps).
   /// </summary>
   /// <param name="spec">Run props.</param>
-  /// <param name="checkDeterminism">Generate a second time and compare the serialized worlds.</param>
+  /// <param name="checkDeterminism">
+  /// Generate a second time and compare the serialized worlds. The rerun is always an <see cref="EnRunKind.All"/> run,
+  /// so for a step-by-step run it also checks that stepping builds the same world.
+  /// </param>
   /// <param name="timeout">Per-generation timeout.</param>
   /// <param name="endAtPhase">Phase after which generation stops; <see langword="null"/> for the whole pipeline.</param>
+  /// <param name="runKind">How the session is driven (see <see cref="Generate"/>).</param>
   /// <returns>Record, plus config and world where they were produced.</returns>
   public static (RunRecord Record, CnfLevelGeneration? Config, LilWorld? World) RunDetailed(
-    RunSpec spec, bool checkDeterminism, TimeSpan timeout, EnPhase? endAtPhase = null)
+    RunSpec spec, bool checkDeterminism, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All)
   {
     if (spec is null) throw new ArgumentNullException(nameof(spec));
 
@@ -154,12 +163,13 @@ internal static class SweepRunner
       var jitBefore = JitInfo.GetCompiledMethodCount();
       var gcBefore = GcCounts();
       var stopwatch = Stopwatch.StartNew();
-      var outcome = Generate(config, timeout, endAtPhase);
+      var outcome = Generate(config, timeout, endAtPhase, runKind);
       record.WallMs = stopwatch.Elapsed.TotalMilliseconds;
       record.JitMethods = JitInfo.GetCompiledMethodCount() - jitBefore;
       record.GcGeneration = HighestCollectedGeneration(gcBefore, GcCounts());
       record.AllocatedKb = outcome.AllocatedBytes / BytesPerKb;
       record.GenerationMs = outcome.Status.Elapsed.TotalMilliseconds;
+      record.Executions = outcome.Executions;
       record.Status = outcome.TimedOut ? "Timeout" : outcome.Status.Result.ToString();
       if (outcome.Status.Result != ExpectedResult(endAtPhase) || outcome.World is null)
       {
@@ -170,7 +180,7 @@ internal static class SweepRunner
       world = outcome.World;
       record.MarkGenerated();
       RunAnalyzer.Analyze(record, config, world);
-      if (checkDeterminism) CheckDeterminism(record, config, world, timeout, endAtPhase);
+      if (checkDeterminism) CheckDeterminism(record, config, world, timeout, endAtPhase, runKind);
     }
     catch (Exception exception)
     {
@@ -185,47 +195,96 @@ internal static class SweepRunner
   /// Runs a session for <paramref name="config"/> through the whole pipeline, or up to the end of
   /// <paramref name="endAtPhase"/>.
   /// </summary>
+  /// <remarks>
+  /// <see cref="EnRunKind.All"/> starts the session once. <see cref="EnRunKind.Area"/> and <see cref="EnRunKind.Step"/>
+  /// start it with that kind, then read the world at every pause (as the editor app does, so its copy cost is
+  /// measured) and resume with the same kind until the run finishes, fails, or passes <paramref name="endAtPhase"/>
+  /// (see <see cref="ReachedEnd"/>). The timeout covers all executions together.
+  /// </remarks>
   /// <param name="config">Resolved config.</param>
   /// <param name="timeout">Cancel the session after this long.</param>
   /// <param name="endAtPhase">
   /// Phase after which the run stops (set as <see cref="CnfDebug.EndAtPhase"/>, other debug settings
   /// kept); <see langword="null"/> for the whole pipeline.
   /// </param>
+  /// <param name="runKind">Run kind of the start and of every resume.</param>
   /// <returns>Final status and world.</returns>
   /// <exception cref="InvalidOperationException">The session refused to start.</exception>
-  public static GenerationOutcome Generate(CnfLevelGeneration config, TimeSpan timeout, EnPhase? endAtPhase = null)
+  public static GenerationOutcome Generate(
+    CnfLevelGeneration config, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All)
   {
     if (config is null) throw new ArgumentNullException(nameof(config));
 
     if (endAtPhase is not null) config = config with { Debug = (config.Debug ?? new CnfDebug()) with { EndAtPhase = endAtPhase } };
     var session = new LevelGenSession();
     var allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
-    if (!session.Start(EnRunKind.All, config)) throw new InvalidOperationException("Level generation session refused to start.");
+    if (!session.Start(runKind, config)) throw new InvalidOperationException("Level generation session refused to start.");
 
+    var executions = 1;
     var stopwatch = Stopwatch.StartNew();
+    // Spin phase restarts with every execution, so each short step is picked up without sleeping.
+    var execution = Stopwatch.StartNew();
     var spinner = new SpinWait();
     while (true)
     {
       var status = session.Status();
       if (status.Result is not (EnGenResult.Running or EnGenResult.None))
       {
-        // Sampled before World(), so the consumer-side copy is not counted.
+        // Sampled before World(), so the consumer-side copy of the final world is not counted.
         var allocated = GC.GetTotalAllocatedBytes(precise: true) - allocatedBefore;
-        return new GenerationOutcome(status, session.World(), false, allocated);
+        var world = session.World();
+        if (runKind == EnRunKind.All || status.Result != EnGenResult.Paused || world is null || ReachedEnd(world.Phase, endAtPhase))
+          return new GenerationOutcome(status, world, false, allocated, executions);
+
+        if (!session.Resume(runKind))
+          return new GenerationOutcome(RefusedResume(session.Status()), null, false, allocated, executions);
+
+        executions++;
+        execution.Restart();
+        spinner = new SpinWait();
+        continue;
       }
 
-      var elapsed = stopwatch.Elapsed;
-      if (elapsed > timeout)
+      if (stopwatch.Elapsed > timeout)
       {
         session.Cancel();
-        return new GenerationOutcome(status, null, true, GC.GetTotalAllocatedBytes(precise: true) - allocatedBefore);
+        return new GenerationOutcome(status, null, true, GC.GetTotalAllocatedBytes(precise: true) - allocatedBefore, executions);
       }
 
       // Spin/yield first (never Sleep(1)), so a fast run is picked up right after it finishes;
       // sleep afterwards, so slow runs and timeouts do not keep a core busy.
-      if (ShouldSpin(elapsed)) spinner.SpinOnce(sleep1Threshold: -1);
+      if (ShouldSpin(execution.Elapsed)) spinner.SpinOnce(sleep1Threshold: -1);
       else Thread.Sleep(PollIntervalMs);
     }
+  }
+
+  /// <summary>
+  /// Whether a paused step-by-step run has ended: its world is past <paramref name="endAtPhase"/>, so the pause is the
+  /// debug stop of <see cref="CnfDebug.EndAtPhase"/> rather than a used-up step budget. Prepass and graph complete within
+  /// the first execution, so a graph end phase ends the run at its first pause.
+  /// </summary>
+  /// <param name="worldPhase">Phase of the paused world.</param>
+  /// <param name="endAtPhase">Phase after which the run stops; <see langword="null"/> for the whole pipeline (never ends paused).</param>
+  /// <returns><see langword="true"/> when the run should not be resumed.</returns>
+  internal static bool ReachedEnd(EnPhase worldPhase, EnPhase? endAtPhase) => endAtPhase is not null && worldPhase > endAtPhase;
+
+  /// <summary>
+  /// Status reported when the session refused a resume: the session's own status if it is an error, else an error
+  /// explaining the refusal (a refused resume would otherwise still read as paused).
+  /// </summary>
+  /// <param name="status">Session status after the refused resume.</param>
+  /// <returns>An <see cref="EnGenResult.Error"/> status.</returns>
+  private static GenerationStatus RefusedResume(GenerationStatus status)
+  {
+    if (status.Result == EnGenResult.Error) return status;
+
+    return new GenerationStatus
+    {
+      Result = EnGenResult.Error,
+      Seed = status.Seed,
+      Elapsed = status.Elapsed,
+      Error = new InvalidOperationException($"Level generation session refused to resume (status {status.Result})."),
+    };
   }
 
   /// <summary>
@@ -251,7 +310,7 @@ internal static class SweepRunner
   /// <summary>
   /// Whether the status loop should still spin rather than sleep; see <see cref="SpinPhase"/>.
   /// </summary>
-  /// <param name="elapsed">Time since the session was started.</param>
+  /// <param name="elapsed">Time since the current execution was started or resumed.</param>
   /// <returns><see langword="true"/> while <paramref name="elapsed"/> is below <see cref="SpinPhase"/>.</returns>
   internal static bool ShouldSpin(TimeSpan elapsed) => elapsed < SpinPhase;
 
@@ -286,14 +345,79 @@ internal static class SweepRunner
     return options.DeterminismEvery > 0 && index % options.DeterminismEvery == 0;
   }
 
-  /// <summary>Generates again and records an error when the world differs.</summary>
-  private static void CheckDeterminism(RunRecord record, CnfLevelGeneration config, LilWorld world, TimeSpan timeout, EnPhase? endAtPhase)
+  /// <summary>
+  /// Generates again as an <see cref="EnRunKind.All"/> run and records an error when the world differs
+  /// (see <see cref="CompareWithRerun"/>).
+  /// </summary>
+  private static void CheckDeterminism(
+    RunRecord record, CnfLevelGeneration config, LilWorld world, TimeSpan timeout, EnPhase? endAtPhase, EnRunKind runKind)
   {
     var rerun = Generate(config, timeout, endAtPhase);
     if (rerun.Status.Result != ExpectedResult(endAtPhase) || rerun.World is null)
       record.Error("determinism rerun failed");
-    else if (!Serialize(world).AsSpan().SequenceEqual(Serialize(rerun.World)))
-      record.Error("determinism: rerun produced different world");
+    else
+      CompareWithRerun(record, world, rerun.World, runKind);
+  }
+
+  /// <summary>
+  /// Compares a run's world with the world of its <see cref="EnRunKind.All"/> rerun and records an error when they
+  /// differ: a determinism error for an <see cref="EnRunKind.All"/> run, otherwise a run-kind error (stepping built a
+  /// different world than one whole run).
+  /// </summary>
+  /// <remarks>
+  /// An <see cref="EnRunKind.All"/> run must match byte for byte. A step-by-step run realizes at every pause, so two
+  /// things legitimately depend on where it stopped and are left out (see <see cref="SameContent"/>): revision
+  /// bookkeeping and the order of the realization pieces.
+  /// </remarks>
+  /// <param name="record">Record receiving the error.</param>
+  /// <param name="world">World of the run.</param>
+  /// <param name="rerunWorld">World of the <see cref="EnRunKind.All"/> rerun.</param>
+  /// <param name="runKind">Run kind of the run.</param>
+  internal static void CompareWithRerun(RunRecord record, LilWorld world, LilWorld rerunWorld, EnRunKind runKind)
+  {
+    if (runKind == EnRunKind.All)
+    {
+      if (!Serialize(world).AsSpan().SequenceEqual(Serialize(rerunWorld))) record.Error("determinism: rerun produced different world");
+      return;
+    }
+
+    if (!SameContent(world, rerunWorld))
+      record.Error($"run kind: {runKind.ToString().ToLowerInvariant()} world differs from all world");
+  }
+
+  /// <summary>
+  /// Whether two worlds hold the same content regardless of where their runs paused: compared byte for byte with
+  /// revisions reset (<see cref="WorldCopy.CopyWithRevisionsReset"/>) and without pieces, and their pieces compared as
+  /// multisets (same pieces, any order). Neither world is changed.
+  /// </summary>
+  /// <param name="first">First world.</param>
+  /// <param name="second">Second world.</param>
+  /// <returns><see langword="true"/> when the content matches.</returns>
+  internal static bool SameContent(LilWorld first, LilWorld second)
+  {
+    var a = WorldCopy.CopyWithRevisionsReset(first)!;
+    var b = WorldCopy.CopyWithRevisionsReset(second)!;
+    var piecesA = a.Map.Pieces;
+    var piecesB = b.Map.Pieces;
+    a.Map.Pieces = [];
+    b.Map.Pieces = [];
+    return SameMultiset(piecesA, piecesB) && Serialize(a).AsSpan().SequenceEqual(Serialize(b));
+  }
+
+  /// <summary>Whether two lists hold the same pieces, each as often, in any order (record value equality).</summary>
+  private static bool SameMultiset(List<LilPiece> first, List<LilPiece> second)
+  {
+    if (first.Count != second.Count) return false;
+
+    var counts = new Dictionary<LilPiece, int>(first.Count);
+    foreach (var piece in first) counts[piece] = counts.GetValueOrDefault(piece) + 1;
+    foreach (var piece in second)
+    {
+      if (!counts.TryGetValue(piece, out var count) || count == 0) return false;
+      counts[piece] = count - 1;
+    }
+
+    return true;
   }
 
   /// <summary>Serializes a world for byte comparison.</summary>

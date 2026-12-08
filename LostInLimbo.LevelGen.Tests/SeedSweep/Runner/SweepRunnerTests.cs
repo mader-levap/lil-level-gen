@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.SeedSweep.Data;
@@ -49,6 +50,189 @@ public sealed class SweepRunnerTests
     Assert.All(records, r => Assert.Empty(r.Issues));
     Assert.All(records, r => Assert.True(r.Nodes > 0, $"#{r.Index} has no nodes"));
   }
+
+  #region Run kinds
+
+  [Theory]
+  [InlineData(EnRunKind.Step)]
+  [InlineData(EnRunKind.Area)]
+  public void RunAll_StepByStepRuns_FinishCleanAndMatchAllRuns(EnRunKind runKind)
+  {
+    // Act: Tiny sweep driven step by step; every run is compared with an All rerun (DeterminismEvery = 1).
+    var records = SweepRunner.RunAll(TinySweep with { RunKind = runKind }).Records;
+
+    // Assert: Runs finish over several executions, with no errors (so each world equals its All world).
+    Assert.All(records, r => Assert.Equal("Finished", r.Status));
+    Assert.All(records, r => Assert.Empty(r.Issues));
+    Assert.All(records, r => Assert.True(r.Generated, $"Run {r.Label} was not generated."));
+    Assert.All(records, r => Assert.True(r.Executions > 1, $"Run {r.Label} used {r.Executions} execution(s)."));
+  }
+
+  [Fact]
+  public void RunAll_AllRuns_UseOneExecution()
+  {
+    // Act: Tiny sweep with the default run kind.
+    var records = SweepRunner.RunAll(TinySweep with { DeterminismEvery = 0 }).Records;
+
+    // Assert: One execution per run.
+    Assert.All(records, r => Assert.Equal(1, r.Executions));
+  }
+
+  [Fact]
+  public void RunAll_StepRunsEndAtGraph_PauseAfterFirstExecution()
+  {
+    // Act: Step runs that stop after the graph phase.
+    var records = SweepRunner.RunAll(TinySweep with { RunKind = EnRunKind.Step, EndAtPhase = EnPhase.Graph }).Records;
+
+    // Assert: Prepass and graph complete in the first execution, which is the debug stop.
+    Assert.All(records, r => Assert.Equal("Paused", r.Status));
+    Assert.All(records, r => Assert.Empty(r.Issues));
+    Assert.All(records, r => Assert.Equal(1, r.Executions));
+    Assert.All(records, r => Assert.True(r.Nodes > 0, $"#{r.Index} has no nodes"));
+  }
+
+  [Fact]
+  public void RunAll_StepRunsEndAtMap_PauseAfterCompleteMap()
+  {
+    // Act: Step runs that stop after the map phase; every run compared with an All rerun.
+    var records = SweepRunner.RunAll(TinySweep with { RunKind = EnRunKind.Step, EndAtPhase = EnPhase.Map }).Records;
+
+    // Assert: Resumed until the map completed, then stopped with a built map.
+    Assert.All(records, r => Assert.Equal("Paused", r.Status));
+    Assert.All(records, r => Assert.Empty(r.Issues));
+    Assert.All(records, r => Assert.True(r.Executions > 1, $"Run {r.Label} used {r.Executions} execution(s)."));
+    Assert.All(records, r => Assert.True(r.MapAreas > 0, $"#{r.Index} has no map areas"));
+  }
+
+  [Theory]
+  [InlineData(EnPhase.Map, null, false)]
+  [InlineData(EnPhase.Map, EnPhase.Graph, true)]
+  [InlineData(EnPhase.Map, EnPhase.Map, false)]
+  [InlineData(EnPhase.Finalization, EnPhase.Map, true)]
+  [InlineData(EnPhase.Graph, EnPhase.Graph, false)]
+  public void ReachedEnd_ComparesWorldPhaseWithEndPhase(EnPhase worldPhase, EnPhase? endAtPhase, bool expected)
+  {
+    // Act: Ask whether a paused world is past the end phase.
+    var reached = SweepRunner.ReachedEnd(worldPhase, endAtPhase);
+
+    // Assert: Only a world past the end phase ends the run; without an end phase, a pause never does.
+    Assert.True(expected == reached, $"ReachedEnd({worldPhase}, {endAtPhase}) = {reached}.");
+  }
+
+  [Theory]
+  [InlineData(EnRunKind.All, "determinism: rerun produced different world")]
+  [InlineData(EnRunKind.Step, "run kind: step world differs from all world")]
+  public void CompareWithRerun_DifferentWorlds_RecordsErrorForRunKind(EnRunKind runKind, string expected)
+  {
+    // Arrange: Worlds of two different seeds.
+    var first = GenerateWorld("compare-0");
+    var second = GenerateWorld("compare-1");
+    var record = new RunRecord();
+
+    // Act: Compare them as a run and its rerun.
+    SweepRunner.CompareWithRerun(record, first, second, runKind);
+
+    // Assert: One error naming what was compared.
+    Assert.Equal([expected], record.Issues);
+  }
+
+  [Fact]
+  public void CompareWithRerun_SameWorld_RecordsNothing()
+  {
+    // Arrange: One world and a deterministic regeneration of it.
+    var first = GenerateWorld("compare-0");
+    var second = GenerateWorld("compare-0");
+    var record = new RunRecord();
+
+    // Act: Compare them as a step run and its All rerun.
+    SweepRunner.CompareWithRerun(record, first, second, EnRunKind.Step);
+
+    // Assert: No error.
+    Assert.Empty(record.Issues);
+  }
+
+  [Fact]
+  public void SameContent_ReorderedPiecesAndOtherRevisions_IsTrue()
+  {
+    // Arrange: A world and a copy with reversed pieces and raised revisions, as after a step-by-step run.
+    var world = GenerateWorld("compare-0");
+    var stepped = WorldCopy.Copy(world)!;
+    stepped.Map.Pieces.Reverse();
+    stepped.Map.Revision += 3;
+    stepped.Map.RealizedRevision += 3;
+    foreach (var space in stepped.Map.Spaces)
+      foreach (var key in space.ChunkRevisions.Keys.ToList()) space.ChunkRevisions[key] += 3;
+
+    // Act: Compare by content.
+    var same = SweepRunner.SameContent(world, stepped);
+
+    // Assert: Same content; neither world was changed by the comparison.
+    Assert.True(world.Map.Pieces.Count > 1, "The world should have pieces to reorder.");
+    Assert.True(same, "Piece order and revisions should not count.");
+    Assert.Equal(world.Map.Revision + 3, stepped.Map.Revision);
+  }
+
+  [Fact]
+  public void SameContent_ChangedPiece_IsFalse()
+  {
+    // Arrange: A copy whose last piece uses another variant.
+    var world = GenerateWorld("compare-0");
+    var changed = WorldCopy.Copy(world)!;
+    changed.Map.Pieces[^1] = changed.Map.Pieces[^1] with { Variant = changed.Map.Pieces[^1].Variant + 1 };
+
+    // Act + Assert: Differs.
+    Assert.False(SweepRunner.SameContent(world, changed), "A changed piece should count.");
+  }
+
+  [Fact]
+  public void SameContent_DuplicatedInsteadOfOtherPiece_IsFalse()
+  {
+    // Arrange: A copy where the first piece replaces the last one (same count, other multiset).
+    var world = GenerateWorld("compare-0");
+    var changed = WorldCopy.Copy(world)!;
+    changed.Map.Pieces[^1] = changed.Map.Pieces[0] with { };
+
+    // Act + Assert: Differs.
+    Assert.False(SweepRunner.SameContent(world, changed), "Piece multiplicity should count.");
+  }
+
+  [Fact]
+  public void SameContent_ChangedArea_IsFalse()
+  {
+    // Arrange: A copy with an extra tag on an area (outside the pieces).
+    var world = GenerateWorld("compare-0");
+    var changed = WorldCopy.Copy(world)!;
+    changed.Map.Areas[0].Tags.Add(99);
+
+    // Act + Assert: Differs.
+    Assert.False(SweepRunner.SameContent(world, changed), "Map data other than pieces should count.");
+  }
+
+  [Fact]
+  public void Generate_StepRun_CountsExecutions()
+  {
+    // Arrange: Config of one difficulty-5 run.
+    var config = LevelGenConfig.Execute(new RunSpec(0, 5, false, "steps-0").ToProps());
+
+    // Act: Generate it step by step.
+    var outcome = SweepRunner.Generate(config, Timeout, runKind: EnRunKind.Step);
+
+    // Assert: Finished after several executions, with a world and allocations.
+    Assert.True(outcome.Status.Result == EnGenResult.Finished, $"Result {outcome.Status.Result}.");
+    Assert.NotNull(outcome.World);
+    Assert.True(outcome.Executions > 1, $"Executions {outcome.Executions}.");
+    Assert.True(outcome.AllocatedBytes > 0, $"AllocatedBytes {outcome.AllocatedBytes}.");
+  }
+
+  /// <summary>Generates the whole level of a difficulty-5 run with <paramref name="textSeed"/>.</summary>
+  private static LilWorld GenerateWorld(string textSeed)
+  {
+    var config = LevelGenConfig.Execute(new RunSpec(0, 5, false, textSeed).ToProps());
+    var outcome = SweepRunner.Generate(config, Timeout);
+    return outcome.World ?? throw new InvalidOperationException($"Seed {textSeed} ended {outcome.Status.Result}.");
+  }
+
+  #endregion
 
   [Theory]
   [InlineData(null, EnGenResult.Finished)]

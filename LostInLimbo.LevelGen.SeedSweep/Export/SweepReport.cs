@@ -117,6 +117,7 @@ internal static partial class SweepReport
     TableRow(text, "Timeout (s)", options.TimeoutSeconds.ToString(Invariant));
     TableRow(text, "Warm-up runs", options.WarmupRuns.ToString(Invariant));
     TableRow(text, "End at phase", options.EndAtPhase?.ToString() ?? "all");
+    TableRow(text, "Run kind", options.RunKind.ToString());
     TableRow(text, "Output root", options.OutputRoot ?? "(default)");
     if (options.Command == EnSweepCommand.Dump)
     {
@@ -262,6 +263,15 @@ internal static partial class SweepReport
       .AppendLine();
     TableHeader(text, "Allocated (KB)", "Mean", "Median", "p99", "Max");
     TimingRow(text, "Generation run", ok.Select(r => r.AllocatedKb));
+
+    if (ok.Any(r => r.Executions > 1))
+    {
+      text.AppendLine().AppendLine("Step-by-step runs (started, then resumed after every pause): generation time is cumulative over all executions and")
+        .AppendLine("excludes the library's world publish copies; wall time and allocations include them and the `World()` copies at intermediate pauses.")
+        .AppendLine();
+      TableHeader(text, "Count", "Mean", "Median", "p99", "Max");
+      TimingRow(text, "Executions per run", ok.Select(r => (double)r.Executions));
+    }
 
     text.AppendLine().AppendLine("Slowest runs (generation time):").AppendLine();
     var peers = PeerMedians.From(ok);

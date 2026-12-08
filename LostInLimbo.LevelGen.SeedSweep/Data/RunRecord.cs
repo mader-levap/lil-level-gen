@@ -53,6 +53,7 @@ internal sealed class RunRecord
   /// <summary>
   /// Generation time reported by the library (<c>GenerationStatus.Elapsed</c>), in milliseconds.
   /// Exact, without polling delay; the time of the first generation only (not the determinism rerun).
+  /// Cumulative over all executions of a step-by-step run; excludes the library's world publish copies.
   /// </summary>
   public double GenerationMs { get; set; }
   /// <summary>
@@ -81,6 +82,11 @@ internal sealed class RunRecord
   /// Process-wide, like <see cref="JitMethods"/>: exact only with <c>--parallel 1</c>.
   /// </summary>
   public double AllocatedKb { get; set; }
+  /// <summary>
+  /// Generator executions of this run (see <see cref="GenerationOutcome.Executions"/>): 1 for the <c>all</c> run kind,
+  /// one per <c>Start</c> or <c>Resume</c> for <c>area</c> and <c>step</c>.
+  /// </summary>
+  public int Executions { get; set; }
 
   #endregion
 

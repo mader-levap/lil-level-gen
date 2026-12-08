@@ -1,5 +1,6 @@
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result.Stats;
+using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.SeedSweep.Cli;
 using LostInLimbo.LevelGen.SeedSweep.Export;
 
@@ -74,6 +75,13 @@ internal sealed record SweepOptions
   /// <see cref="EnPhase.Map"/> are accepted by the parser. A stopped run ends paused instead of finished.
   /// </summary>
   public EnPhase? EndAtPhase { get; init; } = null;
+
+  /// <summary>
+  /// How each generation is driven: <see cref="EnRunKind.All"/> is one <c>Start</c>; <see cref="EnRunKind.Area"/> and
+  /// <see cref="EnRunKind.Step"/> start with that kind and resume with it after every pause (reading the world at each
+  /// pause, as the editor app does) until the run ends.
+  /// </summary>
+  public EnRunKind RunKind { get; init; } = EnRunKind.All;
 
   /// <summary>Output root; <see langword="null"/> uses <see cref="ResultPaths.DefaultRoot"/>.</summary>
   public string? OutputRoot { get; init; } = null;

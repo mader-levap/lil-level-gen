@@ -1,6 +1,7 @@
 using System.Globalization;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result.Stats;
+using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.SeedSweep.Data;
 
 namespace LostInLimbo.LevelGen.SeedSweep.Cli;
@@ -33,6 +34,7 @@ internal static class SweepOptionsParser
       --determinism-every N    Generate every Nth run twice and compare; 0 disables (default 25).
       --parallel N             Degree of parallelism; 0 = processor count (default 0).
       --end-at-phase P         Stop each generation after phase P: graph, map or all (default all).
+      --run-kind K             all, area or step: one Start, or Start and Resume after every pause (default all).
       --timeout-seconds N      Per-run timeout (default 20).
       --warmup N               Untimed warm-up runs before measuring; 0 disables (default 420).
       --out DIR                Output root (default <project>/TestResults).
@@ -103,7 +105,7 @@ internal static class SweepOptionsParser
   /// </summary>
   /// <remarks>
   /// A sweep lists all sweep options. A dump lists its indices or text seed plus the options
-  /// that shape a dumped run (difficulty, themes, seed prefix, timeout, warm-up, output root).
+  /// that shape a dumped run (difficulty, themes, seed prefix, end phase, run kind, timeout, warm-up, output root).
   /// <see cref="SweepOptions.OutputRoot"/> is included only when set.
   /// </remarks>
   /// <param name="options">Options to write out.</param>
@@ -126,7 +128,7 @@ internal static class SweepOptionsParser
 
       args.AddRange(["--difficulty", difficulty, "--many-themes", manyThemes]);
       if (options.DumpTextSeed is null) args.AddRange(["--seed-prefix", options.SeedPrefix]);
-      args.AddRange(["--end-at-phase", FormatEndAtPhase(options.EndAtPhase)]);
+      args.AddRange(["--end-at-phase", FormatEndAtPhase(options.EndAtPhase), "--run-kind", FormatRunKind(options.RunKind)]);
     }
     else
     {
@@ -139,6 +141,7 @@ internal static class SweepOptionsParser
         "--determinism-every", Invariant(options.DeterminismEvery),
         "--parallel", Invariant(options.Parallelism),
         "--end-at-phase", FormatEndAtPhase(options.EndAtPhase),
+        "--run-kind", FormatRunKind(options.RunKind),
       ]);
     }
 
@@ -167,6 +170,11 @@ internal static class SweepOptionsParser
   /// <param name="phase">End phase; <see langword="null"/> for the whole pipeline.</param>
   /// <returns><c>all</c>, or the lower-case phase name.</returns>
   internal static string FormatEndAtPhase(EnPhase? phase) => phase?.ToString().ToLowerInvariant() ?? AllPhases;
+
+  /// <summary>Formats a run kind as its <c>--run-kind</c> value.</summary>
+  /// <param name="runKind">Run kind.</param>
+  /// <returns>The lower-case run kind name.</returns>
+  internal static string FormatRunKind(EnRunKind runKind) => runKind.ToString().ToLowerInvariant();
 
   /// <summary>Formats an integer with the invariant culture.</summary>
   private static string Invariant(int value) => value.ToString(CultureInfo.InvariantCulture);
@@ -205,6 +213,8 @@ internal static class SweepOptionsParser
         return ApplyManyThemes(options, value, errors);
       case "--end-at-phase":
         return ApplyEndAtPhase(options, value, errors);
+      case "--run-kind":
+        return ApplyRunKind(options, value, errors);
       default:
         errors.Add($"Unknown option {name}.");
         return options;
@@ -263,6 +273,20 @@ internal static class SweepOptionsParser
       case AllPhases: return options with { EndAtPhase = null };
       default:
         errors.Add($"Option --end-at-phase needs graph, map or all, got '{value}'.");
+        return options;
+    }
+  }
+
+  /// <summary>Parses <c>all</c>, <c>area</c> or <c>step</c> (names only, no numbers).</summary>
+  private static SweepOptions ApplyRunKind(SweepOptions options, string value, List<string> errors)
+  {
+    switch (value.ToLowerInvariant())
+    {
+      case "all": return options with { RunKind = EnRunKind.All };
+      case "area": return options with { RunKind = EnRunKind.Area };
+      case "step": return options with { RunKind = EnRunKind.Step };
+      default:
+        errors.Add($"Option --run-kind needs all, area or step, got '{value}'.");
         return options;
     }
   }
