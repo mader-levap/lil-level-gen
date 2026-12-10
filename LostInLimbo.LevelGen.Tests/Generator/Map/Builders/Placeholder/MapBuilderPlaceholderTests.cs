@@ -339,13 +339,14 @@ public sealed class MapBuilderPlaceholderTests
         // Arrange/Act: Three steps.
         var map = WorldAfter(3, seed).Map;
 
-        // Assert: inside is building at the geometry stage, with openings and the door clearance as its only entity.
+        // Assert: inside is building at the geometry stage, with openings and one door clearance per door as its only entities.
         var inside = map.Areas[1];
         Assert.True(inside.State == EnAreaState.Building && inside.Stage == MapBuilderPlaceholder.GeometryBuiltStage,
           $"Seed {seed}: inside {inside.State} at stage {inside.Stage}.");
         Assert.True(map.Openings.Count >= 2, $"Seed {seed}: {map.Openings.Count} openings.");
-        Assert.True(map.Entities.Count == 1 && map.Entities[0].Kind == EnEntityKind.Reserve
-          && map.Strings[map.EntityTypes[map.Entities[0].Type].Key] == PlaceholderFurnishing.DoorClearance.FullKey,
+        var doors = map.Openings.Count(opening => opening.Kind == EnOpeningKind.Doorway);
+        Assert.True(map.Entities.Count == doors && map.Entities.All(entity => entity.Kind == EnEntityKind.Reserve
+          && map.Strings[map.EntityTypes[entity.Type].Key] == PlaceholderFurnishing.DoorClearance.FullKey),
           $"Seed {seed}: entities {string.Join(", ", map.Entities.Select(entity => entity.Kind))}.");
         Assert.True(map.Pieces.Count == 0, $"Seed {seed}: a step made pieces.");
       }
@@ -359,12 +360,13 @@ public sealed class MapBuilderPlaceholderTests
         // Arrange/Act: Four steps.
         var map = WorldAfter(4, seed).Map;
 
-        // Assert: inside is finalized at stage 0, with the spawn and the door clearance placed; no pieces.
+        // Assert: inside is finalized at stage 0, with the spawn and one door clearance per door placed; no pieces.
         var inside = map.Areas[1];
         Assert.True(inside.State == EnAreaState.Finalized && inside.Stage == 0, $"Seed {seed}: inside {inside.State} at stage {inside.Stage}.");
         Assert.True(map.Entities.Count(entity => entity.Kind == EnEntityKind.Spawn) == 1, $"Seed {seed}: spawn count.");
         Assert.True(map.Entities.Count(entity => entity.Kind == EnEntityKind.Reserve
-          && map.Strings[map.EntityTypes[entity.Type].Key] == PlaceholderFurnishing.DoorClearance.FullKey) == 1, $"Seed {seed}: door clearance count.");
+          && map.Strings[map.EntityTypes[entity.Type].Key] == PlaceholderFurnishing.DoorClearance.FullKey)
+          == map.Openings.Count(opening => opening.Kind == EnOpeningKind.Doorway), $"Seed {seed}: door clearance count.");
         Assert.True(map.Pieces.Count == 0, $"Seed {seed}: a step made pieces.");
       }
     }
@@ -397,9 +399,9 @@ public sealed class MapBuilderPlaceholderTests
         var map = WorldAfter(4, seed).Map;
         var space = map.Spaces[0];
 
-        // Assert: Exactly the chunks of the entities placed in step 4 (all but the step-3 reservation), all among step 3's chunks.
+        // Assert: Exactly the chunks of the entities placed in step 4 (all but the step-3 door clearances), all among step 3's chunks.
         var expected = new SortedSet<LilPoint>(ChunkAddressingComparer);
-        foreach (var entity in map.Entities.Where(entity => entity.Kind != EnEntityKind.Reserve))
+        foreach (var entity in map.Entities.Where(entity => map.Strings[map.EntityTypes[entity.Type].Key] != PlaceholderFurnishing.DoorClearance.FullKey))
           foreach (var cell in EntityFootprint.Cells(entity, map.EntityTypes[entity.Type]).Cells())
             expected.Add(LilSpace.ChunkKeyOf(cell));
         var changed = space.ChunksChangedSince(3);

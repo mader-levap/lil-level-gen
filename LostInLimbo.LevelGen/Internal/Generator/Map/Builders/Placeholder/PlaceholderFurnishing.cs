@@ -12,14 +12,14 @@ using static LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder.Pl
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 
 /// <summary>
-/// Entities of the placeholder room: the debug entity types, the door clearance (a <see cref="EnEntityKind.Reserve"/>
-/// entity), the player spawn, one guaranteed piece of floor furniture, one or two lights and props, and the
+/// Entities of the placeholder room: the debug entity types, the door clearances (one <see cref="EnEntityKind.Reserve"/>
+/// entity per door), the player spawn, one guaranteed piece of floor furniture, one or two lights and props, and the
 /// reservations some items need in front of them.
 /// Every placement goes through the editor's collision rules, so entities never overlap, cross walls or cover openings.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Two calls, one per builder step: <see cref="Reserve"/> right after the geometry, while the door is known, then
+/// Two calls, one per builder step: <see cref="Reserve"/> right after the geometry, while the doors are known, then
 /// <see cref="Furnish"/>, which needs only the room box, so nothing is read back from the map.
 /// </para>
 /// <para>
@@ -36,7 +36,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// <para>
 /// An item with a <see cref="ItemDef.FrontClearance"/> (the wardrobe) comes with a reservation of the cells in front of
 /// it, so it can be opened. Per try the reservation is checked first, then the item; both are added only when both
-/// fit, so neither is ever left without the other. Reservations may overlap other reservations (the door clearance);
+/// fit, so neither is ever left without the other. Reservations may overlap other reservations (the door clearances);
 /// they count no floor area and use no random draws.
 /// </para>
 /// <para>
@@ -98,7 +98,7 @@ internal static class PlaceholderFurnishing
     Wall,
     /// <summary>On the ceiling, in the top layer.</summary>
     Ceiling,
-    /// <summary>Reservation in front of the door; not placed by random tries.</summary>
+    /// <summary>Reservation in front of a door; not placed by random tries.</summary>
     Reserve,
   }
 
@@ -172,7 +172,7 @@ internal static class PlaceholderFurnishing
   /// <summary>Painting.</summary>
   public static readonly ItemDef Painting = ItemDef.OnWall("painting", 0.8f, 0.05f, 0.6f, EnOccupancy.Surface);
 
-  /// <summary>Door clearance: the room cell column in front of the door.</summary>
+  /// <summary>Door clearance: the room cell column in front of a door.</summary>
   public static readonly ItemDef DoorClearance = ItemDef.Clearance("reserve.clearance.door");
 
   /// <summary>Every item, in the order their types are added.</summary>
@@ -246,10 +246,11 @@ internal static class PlaceholderFurnishing
     throw new InvalidOperationException("Unreachable: the draw is below the total weight.");
   }
 
-  /// <summary>The floor-layer room cell in front of the door.</summary>
-  /// <param name="layout">The room and its door.</param>
+  /// <summary>The floor-layer room cell in front of a door.</summary>
+  /// <param name="layout">The room and its doors.</param>
+  /// <param name="door">One of the layout's doors.</param>
   /// <returns>The cell.</returns>
-  internal static LilPoint ClearanceCell(RoomLayout layout) => CellBeside(layout.Door, layout.Room.Min.Z);
+  internal static LilPoint ClearanceCell(RoomLayout layout, WallColumn door) => CellBeside(door, layout.Room.Min.Z);
 
   /// <summary>Centre of a cell's floor.</summary>
   private static Vector3 CellCentre(LilPoint cell) => new(cell.X + HalfCell, cell.Y + HalfCell, cell.Z);
@@ -268,26 +269,29 @@ internal static class PlaceholderFurnishing
   #endregion
 
   /// <summary>
-  /// Reserve the cell in front of the door: add the door clearance type and its <see cref="EnEntityKind.Reserve"/>
-  /// entity. No random draws.
+  /// Reserve the cell in front of each door: add the door clearance type and one <see cref="EnEntityKind.Reserve"/>
+  /// entity per door, in the layout's door order. No random draws.
   /// </summary>
   /// <param name="context">Step context (editor).</param>
   /// <param name="inside">The room area.</param>
-  /// <param name="layout">The room box and door, from <see cref="PlaceholderRoom.Build"/>.</param>
+  /// <param name="layout">The room box and doors, from <see cref="PlaceholderRoom.Build"/>.</param>
   public static void Reserve(MapBuildContext context, LilMapArea inside, RoomLayout layout)
   {
     var editor = context.Editor;
     var type = AddType(editor, DoorClearance);
-    var cell = ClearanceCell(layout);
-    editor.AddEntity(new LilEntitySpec
+    foreach (var door in layout.Doors)
     {
-      Kind = DoorClearance.Kind, Type = type, SpaceId = inside.SpaceId, Anchor = cell,
-      Position = CellCentre(cell), Mount = EnMount.None, Rotation = Quaternion.Identity,
-    });
+      var cell = ClearanceCell(layout, door);
+      editor.AddEntity(new LilEntitySpec
+      {
+        Kind = DoorClearance.Kind, Type = type, SpaceId = inside.SpaceId, Anchor = cell,
+        Position = CellCentre(cell), Mount = EnMount.None, Rotation = Quaternion.Identity,
+      });
+    }
   }
 
   /// <summary>
-  /// Furnish a room whose door is already reserved (<see cref="Reserve"/>): add the debug entity types, then the
+  /// Furnish a room whose doors are already reserved (<see cref="Reserve"/>): add the debug entity types, then the
   /// spawn, the lights and the props.
   /// </summary>
   /// <param name="context">Step context (editor and random).</param>

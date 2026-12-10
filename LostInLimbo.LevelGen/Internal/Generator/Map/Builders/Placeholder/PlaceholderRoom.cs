@@ -12,7 +12,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 
 /// <summary>
 /// Geometry of the placeholder room: the debug boundary type and finish tables, the closed shell (floor slab,
-/// ceiling slab, four walls) and its openings (one doorway, at least one window).
+/// ceiling slab, four walls) and its openings (one or two doorways, at least one window).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -21,11 +21,16 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// and on the plus walls. Walls are listed in the fixed order −X, +X, −Y, +Y; wall columns ascend along U.
 /// </para>
 /// <para>
-/// Random draws, in order: door wall, door column, one window roll per remaining wall column, then the fallback
-/// window if no roll succeeded, then one join roll per pair of windows in neighbouring columns of one wall (a joined
-/// pair is part of one wide window: <see cref="EnObjectLinkKind.Joined"/>). Deterministic for the same room and random sequence. Openings never overlap: the
-/// door uses rows 0–1, windows row 1 only, windows skip the door's column and the columns beside it on
-  /// its wall, and a column gets at most one window.
+/// Random draws, in order: the doors (<see cref="PickDoors"/>), one window roll per remaining wall column, then the
+/// fallback window if no roll succeeded, then one join roll per pair of windows in neighbouring columns of one wall (a
+/// joined pair is part of one wide window: <see cref="EnObjectLinkKind.Joined"/>). Deterministic for the same room and
+/// random sequence.
+/// </para>
+/// <para>
+/// Doors never take the first or last column of a wall (a corner). A room at least <see cref="SecondDoorMinSize"/>
+/// cells in X and Y may get a second door, on another wall than the first. Openings never overlap: doors use rows 0–1,
+/// windows row 1 only, windows skip each door's column and the columns beside it on its wall, and a column gets at
+/// most one window.
 /// </para>
 /// </remarks>
 internal static class PlaceholderRoom
@@ -74,13 +79,22 @@ internal static class PlaceholderRoom
   /// <summary>Door height, in faces (rows 0 and 1).</summary>
   public const int DoorHeight = 2;
 
+  /// <summary>Columns at each end of a wall (at the room's corners) that get no door.</summary>
+  public const int DoorCornerGap = 1;
+
+  /// <summary>Smallest room size in X and in Y, in cells (inclusive), that may get a second door.</summary>
+  public const int SecondDoorMinSize = 7;
+
+  /// <summary>Chance of a second door in a room that allows one (<see cref="AllowsSecondDoor"/>).</summary>
+  public const float SecondDoorChance = 0.2f;
+
   /// <summary>
   /// Door inset at the sides and the top, in metres. The bottom inset is the threshold (<see cref="DoorThreshold"/>).
   /// </summary>
   public const float DoorInset = 0.1f;
 
   /// <summary>Height of the door threshold above floors of the same height on both sides, in metres.</summary>
-  public const float ThresholdLift = 0.01f;
+  public const float ThresholdLift = 0.015f;
 
   /// <summary>Largest difference of two floor tops still counted as the same height, in metres.</summary>
   public const float FloorMatchTolerance = 0.001f;
@@ -92,7 +106,7 @@ internal static class PlaceholderRoom
   public const float WindowInset = 0.05f;
 
   /// <summary>Chance that two windows in neighbouring columns of one wall are joined into one wide window.</summary>
-  public const float JoinChance = 0.5f;
+  public const float JoinChance = 0.7f;
 
   #endregion
 
@@ -113,8 +127,8 @@ internal static class PlaceholderRoom
 
   /// <summary>What furnishing needs to know about a built room.</summary>
   /// <param name="Room">Room box (cells, inclusive min, exclusive max).</param>
-  /// <param name="Door">The door's wall column (rows 0–1).</param>
-  internal sealed record RoomLayout(LilBox Room, WallColumn Door);
+  /// <param name="Doors">The doors' wall columns (rows 0–1): one or two, in placement order, each on its own wall.</param>
+  internal sealed record RoomLayout(LilBox Room, IReadOnlyList<WallColumn> Doors);
 
   /// <summary>Indices of the debug table entries.</summary>
   private sealed record Tables(ushort Wall, ushort Slab, ushort Wallpaper, ushort Ceiling, ushort Floor, ushort Roof, ushort Facade);
@@ -126,7 +140,7 @@ internal static class PlaceholderRoom
   /// </summary>
   /// <param name="context">Step context (editor and random).</param>
   /// <param name="inside">The room area; its bounds are the room box.</param>
-  /// <returns>The room box and the door's column.</returns>
+  /// <returns>The room box and the doors' columns.</returns>
   /// <exception cref="InvalidOperationException">The area owns no cells.</exception>
   public static RoomLayout Build(MapBuildContext context, LilMapArea inside)
   {
@@ -135,9 +149,9 @@ internal static class PlaceholderRoom
     var tables = AddTables(editor);
     BuildShell(editor, inside.SpaceId, room, tables);
 
-    var walls = Walls(room);
-    var door = AddDoor(context, inside.SpaceId, room, walls);
-    var candidates = WallColumns(room).Where(column => !IsAtOrBesideDoor(column, door)).ToList();
+    var doors = PickDoors(context.Random, room, Walls(room));
+    foreach (var door in doors) AddDoor(context, inside.SpaceId, room, door);
+    var candidates = WallColumns(room).Where(column => !doors.Any(door => IsAtOrBesideDoor(column, door))).ToList();
     var columns = PickWindowColumns(context.Random, candidates, WindowChance);
     var windows = columns.Select(column => AddWindow(editor, inside.SpaceId, room, column)).ToList();
     foreach (var index in PickJoins(context.Random, columns, JoinChance))
@@ -147,7 +161,52 @@ internal static class PlaceholderRoom
         Kind = EnObjectLinkKind.Joined, A = LilMapObjectRef.Opening(windows[index]), B = LilMapObjectRef.Opening(windows[index + 1]),
       });
     }
-    return new RoomLayout(room, door);
+    return new RoomLayout(room, doors);
+  }
+
+  /// <summary>
+  /// Pick the doors: the first on a random wall (one draw), at a random door column of it (one draw); then, only when
+  /// the room allows a second door (<see cref="AllowsSecondDoor"/>), one roll with <see cref="SecondDoorChance"/>,
+  /// and on success a random wall of the other three (in <paramref name="walls"/> order) and a random door column of
+  /// it. Deterministic for the same room and random sequence.
+  /// </summary>
+  /// <param name="random">Random generator.</param>
+  /// <param name="room">Room box.</param>
+  /// <param name="walls">The room's walls, in <see cref="Walls"/> order.</param>
+  /// <returns>One or two door columns, in placement order, on different walls.</returns>
+  internal static IReadOnlyList<WallColumn> PickDoors(SeededRandom random, LilBox room, IReadOnlyList<RoomWall> walls)
+  {
+    var first = walls[random.NextInt(walls.Count)];
+    var doors = new List<WallColumn> { PickDoorColumn(random, first) };
+    if (AllowsSecondDoor(room) && random.NextBool(SecondDoorChance))
+    {
+      var others = walls.Where(wall => wall != first).ToList();
+      doors.Add(PickDoorColumn(random, others[random.NextInt(others.Count)]));
+    }
+    return doors;
+  }
+
+  /// <summary>Whether a room may get a second door: at least <see cref="SecondDoorMinSize"/> cells in both X and Y.</summary>
+  /// <param name="room">Room box.</param>
+  /// <returns>True when a second door may be rolled.</returns>
+  internal static bool AllowsSecondDoor(LilBox room) => room.Size.X >= SecondDoorMinSize && room.Size.Y >= SecondDoorMinSize;
+
+  /// <summary>
+  /// The columns of a wall a door may take: all except <see cref="DoorCornerGap"/> columns at each end, U ascending.
+  /// Empty for a wall too short to have any.
+  /// </summary>
+  /// <param name="wall">The wall.</param>
+  /// <returns>The door columns.</returns>
+  internal static IReadOnlyList<WallColumn> DoorColumns(RoomWall wall) =>
+    Enumerable.Range(wall.MinU + DoorCornerGap, Math.Max(0, wall.SizeU - 2 * DoorCornerGap)).Select(u => new WallColumn(wall, u)).ToList();
+
+  /// <summary>One random door column of a wall (one draw).</summary>
+  /// <exception cref="InvalidOperationException">The wall is too short for a door away from the corners.</exception>
+  private static WallColumn PickDoorColumn(SeededRandom random, RoomWall wall)
+  {
+    var columns = DoorColumns(wall);
+    if (columns.Count == 0) throw new InvalidOperationException($"Wall {wall} has no column for a door away from the corners.");
+    return columns[random.NextInt(columns.Count)];
   }
 
   /// <summary>
@@ -241,12 +300,10 @@ internal static class PlaceholderRoom
     }
   }
 
-  /// <summary>One doorway on a random wall column, rows 0–1.</summary>
-  /// <returns>The door's column.</returns>
-  private static WallColumn AddDoor(MapBuildContext context, int spaceId, LilBox room, IReadOnlyList<RoomWall> walls)
+  /// <summary>One doorway on a wall column, rows 0–1. No random draws.</summary>
+  private static void AddDoor(MapBuildContext context, int spaceId, LilBox room, WallColumn column)
   {
-    var wall = walls[context.Random.NextInt(walls.Count)];
-    var column = new WallColumn(wall, wall.MinU + context.Random.NextInt(wall.SizeU));
+    var wall = column.Wall;
     var rect = new LilFaceRect(wall.Axis, wall.Plane, column.U, room.Min.Z, DoorWidth, DoorHeight);
     var map = context.Editor.Map;
     context.Editor.AddOpening(new LilOpeningSpec
@@ -257,7 +314,6 @@ internal static class PlaceholderRoom
       Inset = new LilInset(DoorInset, DoorThreshold(map, map.Spaces[spaceId - 1], rect), DoorInset, DoorInset),
       PassableFrom = EnOpeningPass.Both,
     });
-    return column;
   }
 
   /// <summary>

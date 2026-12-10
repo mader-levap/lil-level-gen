@@ -228,23 +228,27 @@ public sealed class PlaceholderFurnishingTests
     {
       foreach (var seed in Enumerable.Range(0, 50))
       {
-        // Arrange: A completed map, its door and the two room cells in front of it.
+        // Arrange: A completed map, and per door the two room cells in front of it.
         var map = CompletedWorld(seed).Map;
         var room = Room(map);
-        var door = map.Openings.Single(opening => !opening.Removed && opening.Kind == EnOpeningKind.Doorway).Rect;
-        var isMinus = door.Plane == (door.Axis == EnDimension.X ? room.Min.X : room.Min.Y);
-        var inner = isMinus ? door.Plane : door.Plane - 1;
-        var floorCell = door.Axis == EnDimension.X ? new LilPoint(inner, door.MinU, room.Min.Z) : new LilPoint(door.MinU, inner, room.Min.Z);
-        var expected = new LilBox(floorCell, new LilPoint(1, 1, 2));
+        var expected = map.Openings.Where(opening => !opening.Removed && opening.Kind == EnOpeningKind.Doorway).Select(opening =>
+        {
+          var door = opening.Rect;
+          var isMinus = door.Plane == (door.Axis == EnDimension.X ? room.Min.X : room.Min.Y);
+          var inner = isMinus ? door.Plane : door.Plane - 1;
+          var floorCell = door.Axis == EnDimension.X ? new LilPoint(inner, door.MinU, room.Min.Z) : new LilPoint(door.MinU, inner, room.Min.Z);
+          return new LilBox(floorCell, new LilPoint(1, 1, 2));
+        }).ToList();
 
         // Act: The door clearances.
         var reserves = EntitiesOf(map, DoorClearance);
 
-        // Assert: One door clearance covering exactly those cells; no non-reservation body's footprint reaches them.
-        var reserve = Assert.Single(reserves);
-        Assert.True(reserve.Kind == EnEntityKind.Reserve, $"Seed {seed}: door clearance kind {reserve.Kind}.");
-        Assert.True(Footprint(map, reserve) == expected, $"Seed {seed}: footprint {Footprint(map, reserve)}, expected {expected}.");
-        AssertNoBodyIn(map, expected, $"Seed {seed}: the door clearance");
+        // Assert: One door clearance per door, together covering exactly those cells; no non-reservation body's footprint reaches them.
+        Assert.True(reserves.Count == expected.Count, $"Seed {seed}: {reserves.Count} door clearances for {expected.Count} doors.");
+        Assert.True(reserves.All(reserve => reserve.Kind == EnEntityKind.Reserve), $"Seed {seed}: a door clearance is not a reservation.");
+        var footprints = reserves.Select(reserve => Footprint(map, reserve)).ToHashSet();
+        Assert.True(footprints.SetEquals(expected), $"Seed {seed}: footprints {string.Join(", ", footprints)}, expected {string.Join(", ", expected)}.");
+        foreach (var box in expected) AssertNoBodyIn(map, box, $"Seed {seed}: the door clearance at {box}");
       }
     }
 
@@ -448,7 +452,7 @@ public sealed class PlaceholderFurnishingTests
         {
           var room = layout.Room;
           var spawn = new LilPoint(room.Min.X + 1, room.Min.Y + 1, room.Min.Z);
-          var clearance = ClearanceCell(layout);
+          var clearance = ClearanceCell(layout, Assert.Single(layout.Doors));
           corner = new[] { new LilPoint(0, 0, 0), new LilPoint(3, 0, 0), new LilPoint(0, 3, 0), new LilPoint(3, 3, 0) }
             .First(cell => Math.Abs(cell.X - clearance.X) + Math.Abs(cell.Y - clearance.Y) > 1);
           var block = TestMaps.EntityType(editor, "test.block");

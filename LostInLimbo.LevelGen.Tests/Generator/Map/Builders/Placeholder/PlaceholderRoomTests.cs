@@ -66,6 +66,9 @@ public sealed class PlaceholderRoomTests
     ];
   }
 
+  /// <summary>Live doorways' rects.</summary>
+  private static List<LilFaceRect> DoorRects(LilMap map) => Openings(map, EnOpeningKind.Doorway).Select(opening => opening.Rect).ToList();
+
   /// <summary>Whether a rect lies on one of the room's four wall planes.</summary>
   private static bool OnWallPlane(LilBox room, LilFaceRect rect) => rect.Axis switch
   {
@@ -153,29 +156,56 @@ public sealed class PlaceholderRoomTests
     private static readonly long[] ManySeeds = Enumerable.Range(0, 50).Select(seed => (long)seed).ToArray();
 
     [Fact]
-    public void Openings_ExactlyOneDoorwayAndAtLeastOneWindow()
+    public void Openings_OneOrTwoDoorwaysAndAtLeastOneWindow()
     {
-      // Arrange: Door axes and window counts seen.
+      // Arrange: Door axes, door counts and window counts seen.
       var doorAxes = new HashSet<EnDimension>();
+      var doorCounts = new HashSet<int>();
       var windowCounts = new HashSet<int>();
 
-      foreach (var seed in ManySeeds)
+      foreach (var seed in Enumerable.Range(0, 300))
       {
         // Act: Complete a map.
         var map = CompletedMap(seed);
+        var room = Room(map);
 
-        // Assert: One doorway, at least one window, nothing else.
-        var (doors, windows) = (Openings(map, EnOpeningKind.Doorway), Openings(map, EnOpeningKind.Window));
-        Assert.True(doors.Count == 1, $"Seed {seed}: {doors.Count} doorways.");
+        // Assert: One doorway, or two in a room at least 7 × 7; at least one window; nothing else.
+        var (doors, windows) = (DoorRects(map), Openings(map, EnOpeningKind.Window));
+        var maxDoors = room.Size.X >= 7 && room.Size.Y >= 7 ? 2 : 1;
+        Assert.True(doors.Count >= 1 && doors.Count <= maxDoors, $"Seed {seed}: {doors.Count} doorways in room {room}.");
         Assert.True(windows.Count >= 1, $"Seed {seed}: no window.");
         Assert.True(map.Openings.Count == doors.Count + windows.Count, $"Seed {seed}: {map.Openings.Count} openings in total.");
-        doorAxes.Add(doors[0].Rect.Axis);
+
+        // Assert: Two doors are on different walls.
+        if (doors.Count == 2)
+          Assert.True((doors[0].Axis, doors[0].Plane) != (doors[1].Axis, doors[1].Plane), $"Seed {seed}: doors {doors[0]} and {doors[1]} share a wall.");
+        doorAxes.UnionWith(doors.Select(door => door.Axis));
+        doorCounts.Add(doors.Count);
         windowCounts.Add(windows.Count);
       }
 
-      // Assert: The door goes on both wall axes and the window count varies.
+      // Assert: Doors go on both wall axes, both door counts occur and the window count varies.
       Assert.True(doorAxes.SetEquals([EnDimension.X, EnDimension.Y]), $"Door axes seen: {string.Join(", ", doorAxes)}.");
+      Assert.True(doorCounts.SetEquals([1, 2]), $"Door counts seen: {string.Join(", ", doorCounts)}.");
       Assert.True(windowCounts.Count >= 2, $"Window counts seen: {string.Join(", ", windowCounts)}.");
+    }
+
+    [Fact]
+    public void Doors_AreNotOnCorners()
+    {
+      foreach (var seed in ManySeeds)
+      {
+        // Arrange: A completed map.
+        var map = CompletedMap(seed);
+        var room = Room(map);
+
+        // Act/Assert: No door is in the first or last column of its wall.
+        foreach (var door in DoorRects(map))
+        {
+          var (min, size) = door.Axis == EnDimension.X ? (room.Min.Y, room.Size.Y) : (room.Min.X, room.Size.X);
+          Assert.True(door.MinU > min && door.MinU < min + size - 1, $"Seed {seed}: door {door} is on a corner of {room}.");
+        }
+      }
     }
 
     [Fact]
@@ -187,18 +217,19 @@ public sealed class PlaceholderRoomTests
         var map = CompletedMap(seed);
         var room = Room(map);
 
-        // Act: Read the door.
-        var door = Openings(map, EnOpeningKind.Doorway).Single();
-
-        // Assert: 1×2 on rows 0–1 of a wall, inset 0.1 m at the sides and top, open both ways, no passage.
-        Assert.True(OnWallPlane(room, door.Rect), $"Seed {seed}: door {door.Rect} is not on a wall of {room}.");
-        Assert.True(door.Rect is { SizeU: 1, SizeV: 2 } && door.Rect.MinV == room.Min.Z, $"Seed {seed}: door rect {door.Rect}.");
-        Assert.True(door.Inset is { MinU: 0.1f, MaxU: 0.1f, MaxV: 0.1f }, $"Seed {seed}: door inset {door.Inset}.");
-
-        // Assert: The threshold sits just above the inside floor (the outside has none).
-        var threshold = PlaceholderRoom.SlabThickness / 2 + PlaceholderRoom.ThresholdLift;
-        Assert.True(MathF.Abs(door.Inset.MinV - threshold) < 1e-5f, $"Seed {seed}: threshold {door.Inset.MinV}, expected {threshold}.");
-        Assert.True(door is { PassableFrom: EnOpeningPass.Both, PassageId: 0, Secret: false }, $"Seed {seed}: door passage data.");
+        // Act/Assert: Every door.
+        foreach (var door in Openings(map, EnOpeningKind.Doorway))
+        {
+          // Assert: 1×2 on rows 0–1 of a wall, inset 0.1 m at the sides and top, open both ways, no passage.
+          Assert.True(OnWallPlane(room, door.Rect), $"Seed {seed}: door {door.Rect} is not on a wall of {room}.");
+          Assert.True(door.Rect is { SizeU: 1, SizeV: 2 } && door.Rect.MinV == room.Min.Z, $"Seed {seed}: door rect {door.Rect}.");
+          Assert.True(door.Inset is { MinU: 0.1f, MaxU: 0.1f, MaxV: 0.1f }, $"Seed {seed}: door inset {door.Inset}.");
+  
+          // Assert: The threshold sits just above the inside floor (the outside has none).
+          var threshold = PlaceholderRoom.SlabThickness / 2 + PlaceholderRoom.ThresholdLift;
+          Assert.True(MathF.Abs(door.Inset.MinV - threshold) < 1e-5f, $"Seed {seed}: threshold {door.Inset.MinV}, expected {threshold}.");
+          Assert.True(door is { PassableFrom: EnOpeningPass.Both, PassageId: 0, Secret: false }, $"Seed {seed}: door passage data.");
+        }
       }
     }
 
@@ -237,10 +268,10 @@ public sealed class PlaceholderRoomTests
             Assert.True(space.GetFace(face).Opening == opening.Id,
               $"Seed {seed}: face {face} of opening {opening.Id} carries opening {space.GetFace(face).Opening}.");
 
-        // Assert: No window shares the door's wall column.
-        var door = Openings(map, EnOpeningKind.Doorway).Single().Rect;
-        Assert.DoesNotContain(Openings(map, EnOpeningKind.Window),
-          window => window.Rect.Axis == door.Axis && window.Rect.Plane == door.Plane && window.Rect.MinU == door.MinU);
+        // Assert: No window shares a door's wall column.
+        foreach (var door in DoorRects(map))
+          Assert.DoesNotContain(Openings(map, EnOpeningKind.Window),
+            window => window.Rect.Axis == door.Axis && window.Rect.Plane == door.Plane && window.Rect.MinU == door.MinU);
       }
     }
 
@@ -249,14 +280,14 @@ public sealed class PlaceholderRoomTests
     {
       foreach (var seed in ManySeeds)
       {
-        // Arrange: A completed map and its door.
+        // Arrange: A completed map.
         var map = CompletedMap(seed);
-        var door = Openings(map, EnOpeningKind.Doorway).Single().Rect;
 
-        // Act/Assert: No window is on the door's wall within one column of the door.
-        foreach (var window in Openings(map, EnOpeningKind.Window))
-          Assert.False(window.Rect.Axis == door.Axis && window.Rect.Plane == door.Plane && Math.Abs(window.Rect.MinU - door.MinU) <= 1,
-            $"Seed {seed}: window {window.Rect} is beside door {door}.");
+        // Act/Assert: No window is on a door's wall within one column of that door.
+        foreach (var door in DoorRects(map))
+          foreach (var window in Openings(map, EnOpeningKind.Window))
+            Assert.False(window.Rect.Axis == door.Axis && window.Rect.Plane == door.Plane && Math.Abs(window.Rect.MinU - door.MinU) <= 1,
+              $"Seed {seed}: window {window.Rect} is beside door {door}.");
       }
     }
   }
@@ -330,6 +361,130 @@ public sealed class PlaceholderRoomTests
 
       // Assert: Only the door's column and its neighbours on the same wall are excluded.
       Assert.True(actual == expected, $"Other wall {otherWall}, U {u}: {actual}, expected {expected}.");
+    }
+  }
+
+  #endregion
+
+  #region Door selection
+
+  /// <summary>Where doors go and how many: never on a corner, a second one only in large rooms.</summary>
+  public sealed class DoorSelectionTests
+  {
+    /// <summary>Seeds swept by the selection tests.</summary>
+    private static readonly IEnumerable<int> ManySeeds = Enumerable.Range(0, 500);
+
+    /// <summary>A room box of sizeX × sizeY × 3 cells, away from the origin.</summary>
+    private static LilBox Box(int sizeX, int sizeY) => new(new LilPoint(-3, 2, 0), new LilPoint(sizeX, sizeY, 3));
+
+    /// <summary>Doors picked for a room from a seed.</summary>
+    private static IReadOnlyList<PlaceholderRoom.WallColumn> Doors(LilBox room, int seed) =>
+      PlaceholderRoom.PickDoors(new SeededRandom(seed), room, PlaceholderRoom.Walls(room));
+
+    [Theory]
+    [InlineData(4, 1, new[] { 2, 3 })]
+    [InlineData(8, -2, new[] { -1, 0, 1, 2, 3, 4 })]
+    public void DoorColumns_ExcludeBothEnds(int sizeU, int minU, int[] expected)
+    {
+      // Arrange: A wall of sizeU columns from minU.
+      var wall = new PlaceholderRoom.RoomWall(EnDimension.X, 0, minU, sizeU, IsPlus: false);
+
+      // Act: Its door columns.
+      var columns = PlaceholderRoom.DoorColumns(wall).Select(column => column.U).ToArray();
+
+      // Assert: Every column except the first and the last, ascending, all on the wall.
+      Assert.True(columns.SequenceEqual(expected), $"Door columns: {string.Join(", ", columns)}.");
+      Assert.True(PlaceholderRoom.DoorColumns(wall).All(column => column.Wall == wall), "A door column is on another wall.");
+    }
+
+    [Theory]
+    [InlineData(7, 7, true)]
+    [InlineData(8, 7, true)]
+    [InlineData(8, 8, true)]
+    [InlineData(6, 8, false)]
+    [InlineData(7, 6, false)]
+    [InlineData(4, 4, false)]
+    public void AllowsSecondDoor_BySize(int sizeX, int sizeY, bool expected)
+    {
+      // Act: Ask for a room of that size.
+      var actual = PlaceholderRoom.AllowsSecondDoor(Box(sizeX, sizeY));
+
+      // Assert: Only rooms at least 7 × 7 allow a second door.
+      Assert.True(actual == expected, $"Room {sizeX} × {sizeY}: {actual}, expected {expected}.");
+    }
+
+    [Theory]
+    [InlineData(4, 4)]
+    [InlineData(4, 8)]
+    [InlineData(8, 8)]
+    public void PickDoors_NeverOnCorner(int sizeX, int sizeY)
+    {
+      var room = Box(sizeX, sizeY);
+      foreach (var seed in ManySeeds)
+      {
+        // Act: Pick doors.
+        var doors = Doors(room, seed);
+
+        // Assert: Every door is on a door column of its wall, so neither in the first nor in the last column.
+        foreach (var door in doors)
+          Assert.True(PlaceholderRoom.DoorColumns(door.Wall).Contains(door) && door.U > door.Wall.MinU && door.U < door.Wall.MinU + door.Wall.SizeU - 1,
+            $"Seed {seed}: door at U {door.U} on wall {door.Wall} is on a corner.");
+      }
+    }
+
+    [Fact]
+    public void PickDoors_LargeRoom_SometimesAddsSecondDoorOnDifferentWall()
+    {
+      // Arrange: An 8 × 8 room.
+      var room = Box(8, 8);
+      var twoDoors = 0;
+
+      foreach (var seed in ManySeeds)
+      {
+        // Act: Pick doors.
+        var doors = Doors(room, seed);
+
+        // Assert: One or two doors; two are on different walls.
+        Assert.True(doors.Count is 1 or 2, $"Seed {seed}: {doors.Count} doors.");
+        if (doors.Count < 2) continue;
+        Assert.True(doors[0].Wall != doors[1].Wall, $"Seed {seed}: both doors on wall {doors[0].Wall}.");
+        twoDoors++;
+      }
+
+      // Assert: About one room in five gets a second door (loose bounds around 20%).
+      var share = twoDoors / (float)ManySeeds.Count();
+      Assert.True(share is > 0.1f and < 0.3f, $"Share of rooms with two doors: {share}.");
+    }
+
+    [Theory]
+    [InlineData(6, 8)]
+    [InlineData(8, 6)]
+    [InlineData(4, 4)]
+    public void PickDoors_SmallRoom_HasOneDoor(int sizeX, int sizeY)
+    {
+      var room = Box(sizeX, sizeY);
+      foreach (var seed in ManySeeds)
+      {
+        // Act: Pick doors.
+        var doors = Doors(room, seed);
+
+        // Assert: Exactly one.
+        Assert.True(doors.Count == 1, $"Seed {seed}: {doors.Count} doors in a {sizeX} × {sizeY} room.");
+      }
+    }
+
+    [Fact]
+    public void PickDoors_WithSameSeed_PicksSame()
+    {
+      var room = Box(8, 7);
+      foreach (var seed in Enumerable.Range(0, 50))
+      {
+        // Act: Pick twice with the same seed.
+        var (first, second) = (Doors(room, seed), Doors(room, seed));
+
+        // Assert: Identical doors.
+        Assert.True(first.SequenceEqual(second), $"Seed {seed}: doors differ.");
+      }
     }
   }
 
