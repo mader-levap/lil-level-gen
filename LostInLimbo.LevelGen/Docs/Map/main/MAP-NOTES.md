@@ -222,13 +222,22 @@ Some map objects belong together. `LilMap.ObjectLinks` is an object list like th
   - whether map records stay mutable through internal setters only, or become immutable with replace-style updates;
   - generic setters versus one method per edit, undo support, and change notifications for redraws.
 
-## Undertakings (proposed order)
+## Undertakings
 
-1. **01: data structures.** `LilMap`, spaces, area tree, cells/faces/openings/features, passages, entities, realization entry shape, serialization, geometry validation.
-2. **02: placeholder builder.** Starts with entity types and collision (D10). One hardcoded room, realized very simply into `debug.*` pieces.
-3. **03: editor app.** The Stride editor spawns the placeholder room from its pieces (debug meshes, lights, area overlays) and redraws only changed chunks as generation steps.
-4. **04: builder framework.** `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion with valid output after each step.
-5. **05: map validator.** Reachability on the real grid (crossing portals through the portal index); map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Early on purpose: everything later relies on it. Rules that follow from free node interpretation (D5):
+DONE:
+
+- **01: data structures.** `LilMap`, spaces, area tree, cells/faces/openings/features, passages, entities, realization entry shape, serialization, geometry validation.
+- **02: placeholder builder.** Starts with entity types and collision (D10). One hardcoded room, realized very simply into `debug.*` pieces.
+- **03: editor app.** The Stride editor spawns the placeholder room from its pieces (debug meshes, lights, area overlays) and redraws only changed chunks as generation steps.
+
+TODO:
+
+- **04: theme catalog and realization.** `Thm*` data and the pass turning geometry into asset keys.
+   - Final-step check: every playable leaf resolves to a non-zero theme, and every resolved (theme, subtheme, zone) exists in the catalog.
+   - The catalog provides default finishes per boundary type and for solid masses (used where a visible finish is 0).
+   - Open: a face between two owned areas with different themes needs a rule for whose structure (boundary type) wins and where transition pieces go; shared with the morphers (09+).
+- **05: builder framework.** `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion with valid output after each step. Also features (like stairs), elevators, multiple storeys.
+- **06: map validator.** Reachability on the real grid (crossing portals through the portal index); map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Rules that follow from free node interpretation (D5):
    - no live area is still `Planned` or `Building` after the last step;
    - every reachable cell belongs to a node: reachable leaves have exactly one, reserved and void cells none;
    - a node's cells are connected without passing through another node;
@@ -239,10 +248,4 @@ Some map objects belong together. `LilMap.ObjectLinks` is an object list like th
    - a POI entity exists for each POI that needs one and is anchored in an area realizing its node;
    - an edge with conditions is realized only by openings carrying the locks; an `Open` passage (no boundary) can't hold a lock;
    - movement and sight across a face come from its boundary type's flags plus openings that pass them (a window passes sight only).
-6. **06: first real theme.** Home / apartment block, no degeneration.
-7. **07: theme catalog and realization.** `Thm*` data and the pass turning geometry into asset keys.
-   - Final-step check: every playable leaf resolves to a non-zero theme, and every resolved (theme, subtheme, zone) exists in the catalog.
-   - The catalog provides default finishes per boundary type and for solid masses (used where a visible finish is 0).
-   - Open: a face between two owned areas with different themes needs a rule for whose structure (boundary type) wins and where transition pieces go; shared with the morphers (09+).
-8. **08: features.** Stairs, elevators, multiple storeys.
-9. **09+: morphers and degeneration.** Natural → subtle unnatural → surreal; theme mixing and transition pieces; portals between spaces. Example of a mild effect: doors and windows to nowhere, built as a 1-cell niche behind the opening with a bare solid surface or wall at its back (openings never sit directly against a solid).
+- **07+: morphers and degeneration.** Natural → subtle unnatural → surreal; theme mixing and transition pieces; portals between spaces. Example of a mild effect: doors and windows to nowhere, built as a 1-cell niche behind the opening with a bare solid surface or wall at its back (openings never sit directly against a solid).
