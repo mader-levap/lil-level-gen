@@ -1,6 +1,6 @@
 # UNDERTAKING_04: Theme catalog and realization
 
-The theme catalog is the generator's knowledge of the game's assets and of how themes use them. It is loaded from JSON: one file with every asset, plus one file per theme. Builders ask it which assets fit a place: which TV goes in a living room, in which theme, subtheme and zone, at what degeneration. A new realization pass uses it to turn geometry into asset keys. This replaces the hardcoded `debug.*` keys of the placeholder realizer.
+The theme catalog is the generator's knowledge of the game's assets and of how themes use them. It is loaded from JSON: one file with every asset, one with what degeneration does to every theme, plus one file per theme. Builders ask it which assets fit a place: which TV goes in a living room, in which theme, subtheme and zone, at what degeneration. A new realization pass uses it to turn geometry into asset keys. This replaces the hardcoded `debug.*` keys of the placeholder realizer.
 
 Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use the catalog for the `home` theme are `UNDERTAKING_05.md`. What 05 finds out will refine this document before any phase starts.
 
@@ -8,6 +8,7 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
 
 - Draft 2026-12-12, under review. Do not execute without an explicit command.
 - All open questions of the first draft decided 2026-12-13. The design may still change after `UNDERTAKING_05.md` is designed.
+- Reviewed 2026-12-13: errors fixed in place; gaps added as proposed rules, six of them as open questions 9–14, all decided 2026-12-13.
 - Stop after every phase.
 
 ## Goals
@@ -15,7 +16,7 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
 - **Theme data as plain records** in `Data.Theme` (prefix `Thm`), read from and written to JSON: `assets.json` holds every asset, material and boundary type; one `<theme>.json` per theme.
 - **Asset selection by tags.** Builders describe what they need: required tags, a size limit, and the context (theme path, style, degeneration). The catalog returns weighted candidates. No table per combination of theme, subtheme and zone.
 - **Rules for borders between themes** that grow linearly with the number of themes, never with the number of theme pairs.
-- **Realization driven by the catalog:** faces, openings, entities, notch fillers and seams become asset keys, materials and variants, deterministically and incrementally (same rules as `UNDERTAKING_02.md` Part C).
+- **Realization driven by the catalog:** faces, openings, solid surfaces, entities, notch fillers and seams become asset keys, materials and variants, deterministically and incrementally (the rules of `UNDERTAKING_02.md` Part C, with dependencies widened to both sides of a face; see Realization).
 - **Catalog checks:** the catalog validates itself, and map validation checks maps against a catalog.
 - **A `debug` catalog built in code.** The placeholder builder runs on it, so the whole path is tested without files.
 
@@ -25,7 +26,7 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
 - Assets and themes other than `debug`. A `home` sketch appears only as an example.
 - Features (stairs, ramps): the asset kind is reserved, but no builder creates features yet.
 - Multi-cell panels (planned for a later undertaking, not dropped): panels cover exactly one face (1 × 1) in 04. Later, a panel asset declares a span in cells (`Fits.Span`, default 1 × 1, so existing catalogs and maps stay valid), and the realizer fills runs of faces with the largest fitting panels: run detection across chunks, openings, corners and theme borders; a tiling rule with end and corner pieces; incremental redo of whole runs. A possible step before that: 1 × 1 panels that know their neighbours (run start, middle, end, corner), like joined windows.
-- Morphers and degeneration effects (07+). The catalog only carries the data they will need (degeneration ranges on includes).
+- Morphers and degeneration effects (07+). 04 only reads degeneration, for selection and variants: the map-wide value from the config, overridable per area (see Glossary). The builder that creates an area sets its override at creation (see Map changes); how builders choose the value (from graph or zone hints, say) is 05's design.
 - Changes to the editor app. Its piece-key table follows in a small follow-up in `lil-level-editor`; see Phases.
 
 ## Glossary
@@ -42,9 +43,42 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
 
   The catalog treats every tag the same way; the sorts are only a convention.
 - **Context:** tag preferences coming from theme, subtheme, zone, style and the area. They scale the weights of candidate assets.
-- **Surface role:** where a visible surface is, as seen from the side being realized: `WallInterior`, `WallExterior`, `Floor`, `Ceiling`, `Roof`, `Underside`, `Railing` and `Mass` (a solid cell's surface). Theme defaults are given per role.
-- **Panel:** the asset realizing a face's boundary. A **two-sided panel** covers the whole thickness, with one material per side. A **half panel** covers one side, from the grid plane to that surface.
-- **Dominant theme:** of two themes meeting at a border, the one with the higher `StructuralRank`. On a tie, the theme key that comes first in ordinal order wins.
+- **Degeneration** *(decided 2026-12-13)*: how far a place has drifted from normal, in config units: 0 = none, open-ended. `CnfGeneral.Degeneration` is drawn from the difficulty, about 10 per step ± 20, so up to about 220.
+  - It is chosen with the map's other options and never changes during play: the game plays one map, then generates the next with a new seed and new options. So everything degeneration affects is decided at generation and baked into the map and its pieces; the game never selects again.
+  - The map holds a map-wide value (`LilMap.Degeneration`), and any area may override it for its subtree with an absolute value (`LilMapArea.Degeneration`, null = inherit), e.g. a single pristine room in a completely degraded flat. The builder creating the area sets it then, and it never changes afterwards (see Map changes).
+  - Each choice uses the degeneration of its scope area (see Selection, Scope area).
+  - Its data: what it does to every theme is in `degeneration.json` (`ThmDegeneration`); what it does to one theme is in that theme's includes (degeneration ranges).
+- **Enclosure** *(decided 2026-12-13, question 10)*: how closed a space is, `EnEnclosure`:
+  - `Open`: land that belongs to no structure (a street, a field, a forest);
+  - `Attached`: the outdoor parts of a structure (a balcony, terrace, porch, garden or courtyard);
+  - `Enclosed`: inside (a room, a corridor, a cave).
+
+  Set on the theme (default `Enclosed`) and optionally on subthemes and zones, resolved theme → subtheme → zone, later winning. Free void ranks below `Open`. Enclosure decides surface roles (`Enclosed` is indoors), boundary roles and, first of all, the dominant path.
+- **Surface role:** where a visible surface is, as seen from the side being realized: `WallInterior`, `WallExterior`, `Floor`, `Ceiling`, `Roof`, `Underside`, `Railing` and `Mass` (a solid cell's surface). Theme defaults are given per role. A side's role follows from the face and the side's cell:
+  - a wall side is `WallInterior` when its cell is `Enclosed`, `WallExterior` when the cell is `Attached`, `Open` or free void;
+  - a slab's top side is `Floor` when the cell above is owned (at any enclosure, such as a terrace), `Roof` when it is free void;
+  - a slab's bottom side is `Ceiling` when the cell below is `Enclosed`, `Underside` when it is `Attached`, `Open` or free void;
+  - a railing's sides are `Railing`; a solid cell's bare surface is `Mass`.
+
+  Free void here also means a cell owned by a `Reserved` leaf that resolves to no theme (a light well seen through a window). `WallInterior`, `Floor` and `Ceiling` are the interior roles; `WallExterior`, `Roof` and `Underside` the exterior ones.
+- **Boundary role:** what a face is for the building, as theme defaults name it: `wall.interior`, `wall.exterior`, `slab.floor`, `slab.roof`, `railing`. It follows from the face's two sides:
+  - a wall is `wall.interior` when both sides are `Enclosed`, otherwise `wall.exterior`;
+  - a slab is `slab.roof` when the cell below is `Enclosed` and the cell above isn't (a roof, a terrace over a room), otherwise `slab.floor`;
+  - a railing is `railing`.
+- **Panel:** the asset realizing a face's boundary. A **two-sided panel** covers the whole thickness, with one material per side. A **half panel** covers one side, from the grid plane to that surface. Assets name their sides in model terms (local −Y and +Y); the realizer maps them to the face's sides A and B per axis (see Realization, Panel sides).
+- **Dominant path** *(decided 2026-12-13, questions 9 and 10)*: of two theme paths meeting at a face, the one that comes first in this order:
+  1. the higher enclosure (so a facade, a front door and a balcony's railing belong to the structure, not to the street);
+  2. the theme with the higher `StructuralRank`, then the theme key that comes first in ordinal order;
+  3. within one theme, the higher subtheme `Rank`, then the subtheme key first in ordinal order;
+  4. with the same subtheme, the higher zone `Rank`, then the zone key first in ordinal order.
+
+  An unset level has rank 0 and sorts before any key. A side without a theme (free void) never dominates. A face's `Dominant` override, when set, names the dominant side instead (see Map changes). "Dominant theme" below means the theme of the dominant path.
+- **Dressing path:** the path that realizes one visible side of a face: its panel, its default finish, its wall fill and its variant.
+  - Interior roles: the side's own path. Each room dresses its own walls, floor and ceiling.
+  - `WallExterior` and `Roof`: the face's dominant path.
+  - `Underside`: the path of the cell above when that cell is owned, because the slab is that space's floor; otherwise the dominant path. This applies whatever the two enclosures are. Where the space above is more enclosed, it is the dominant path anyway; the rule matters where both sides are equally enclosed (a balcony over a neighbour's garden, a bridge over a forest path) and for an `Open` deck over an `Attached` space.
+  - `Railing`: the dominant path, on both sides, so a railing is one object.
+  - With a `Dominant` override set, the side it names dresses every exterior side and railing side of that face, undersides included.
 - **Seam:** a trim piece where the look changes along a surface: a door-threshold strip on the floor, or a vertical trim where one wall run passes from one theme into another.
 
 ## Decisions (proposed, for review)
@@ -53,7 +87,7 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
    - Now the entity type key *is* the asset key. The type's box and occupancy come from the asset, and builders copy them into `LilMap.EntityTypes` with `AddEntityType`, exactly as they do now.
    - Reason: a mansion TV and a studio TV differ in size, and collision must use the real box.
    - Cost: re-theming a furnished room means placing its furniture again. Morphers rebuild in any case.
-   - Exception: reservation types (`reserve.*`, kind `Reserve`) are not assets. Builders define them, as the placeholder does today. Realization never sees them.
+   - Exception: reservation types (`reserve.*`, kind `Reserve`) are not assets. Builders define them, as the placeholder does today, or take them from an asset's `Clearance` or `OpeningClearance` (see `ThmClearance` and `ThmOpeningClearance`). Realization never sees them.
    - The same asset may appear in any number of themes (`TODO.md`).
 2. **A finish is a material.**
    - `LilFinish` keys are material keys from `ThmAssets.Materials`.
@@ -62,22 +96,29 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
 3. **Global tables, theme files select** *(boundary types confirmed global 2026-12-13)*.
    - `assets.json` holds everything the themes share: assets, materials and boundary types. Boundary types are structure (thickness, flags), not look, so they don't depend on the theme, just as entity types don't.
    - Each theme file says which of them the theme uses, with what weight, and in which subthemes and zones.
-   - In memory, `ThmCatalog` combines one `ThmAssets` and any number of `ThmTheme`s. It is not a file.
+   - `degeneration.json` *(decided 2026-12-13)* holds what degeneration does to every theme: decay preferences, intrusions into all themes, the degeneration curve, and later 07's effects. What degeneration does to one theme stays in that theme's file (see Data model, `ThmDegeneration`).
+   - In memory, `ThmCatalog` combines one `ThmAssets`, one `ThmDegeneration` and any number of `ThmTheme`s. It is not a file.
 4. **Selection by tags and weights, not by combinations.**
-   - A theme lists its assets through includes: explicit keys or tag queries, each with a weight and optional filters for subtheme, zone and degeneration.
+   - A theme lists its assets through includes: explicit keys or tag queries, each with a weight and optional filters for subtheme, zone and degeneration. It lists its materials the same way (`ThmTheme.Materials`), so builders can pick a finish (a wallpaper for one bedroom) by selection as well.
    - Builders ask with required and excluded tags plus a size limit.
-   - The context (theme → subtheme → zone → style → area tags) multiplies the weights of candidates whose tags it prefers or avoids.
-   - Degeneration flattens the preferences and turns exclusions soft. Objects of another theme appear only through the receiving theme's own includes with a degeneration range, e.g. `{ "tags": ["hospital", "furniture"], "minDegeneration": 0.5, "weight": 0.2 }` in `home.json` for a hospital bed in a degenerated home.
+   - The context (theme → subtheme → zone → style → area tags) multiplies the weights of candidates whose tags it prefers or avoids. How the levels merge is in Selection.
+   - Degeneration flattens the theme's preferences and adds its own decay preferences (`worn`, `broken`). It is fixed per map, and an area may override it for its subtree. Hard rules of a theme, subtheme or zone are its includes, not its context. A knob value's exclusions never soften, and includes with a degeneration range are exempt from them (open question 11).
+   - Objects of another theme appear only through includes with a degeneration range:
+     - the receiving theme's own, e.g. `{ "tags": ["hospital", "furniture"], "minDegeneration": 100, "weight": 0.2 }` in `home.json` for a hospital bed in a degenerated home;
+     - or a degeneration include in `degeneration.json` that applies to every theme (or to the themes it names), e.g. rubble anywhere from 150.
+     - The rule: an intrusion that belongs to one theme (it names that theme's subthemes or zones, or is about that theme's character) goes in that theme's file; one that applies to every theme goes in `degeneration.json`.
    - *Dropped 2026-12-13:* `ThmTheme.Borrow` (a theme pulling in another theme's assets above a degeneration). Assets are global, so it only duplicated includes; the lending theme's subtheme and zone filters had no meaning for the receiving theme's zones; and a list naming other themes grows toward data per pair of themes. Bigger intrusions (whole rooms) are left to morphers (07+).
    - Data grows linearly with themes and tags, and needs no per-role or per-combination tables.
-5. **Theme borders: each side belongs to its own area, and the structure is shared.** Every rule is either "own side" or "dominant theme", so each theme only provides assets for itself (see Theme borders).
+5. **Theme borders: interior surfaces belong to their own side; structure, openings and exterior surfaces belong to the dominant path.** The dominant path ranks enclosure first, so a facade belongs to its building whatever lies outside. Every rule is either "own side" or "dominant path" (an underside: the space above), so each theme only provides assets for itself (see Theme borders). A builder may override the dominant side of a single face.
 6. **Style is theme knobs** *(confirmed 2026-12-13)*.
    - A theme declares knobs (`era`, `wealth`, `cleanliness`). Each knob value contributes a context, for example `era = soviet` prefers `soviet` and avoids `modern`.
-   - `CnfStyle` names the themes a level may use, with weights, an optional subtheme, and knob values.
+   - A knob value may also carry partial defaults (soviet wallpaper, soviet doors). Defaults are mostly what builders leave to the theme, so without them a knob would change the furniture but never the walls, floors or doors.
+   - `CnfStyle` names the themes a level may use: one entry per theme, with a weight, the allowed subthemes (weighted) and the theme's knob values. `LevelGenConfig.Execute` fills it from the catalog (see Config).
    - Style is level-wide for now. A per-area override could later use the same prefix inheritance as the theme path.
 7. **The consumer loads the catalog.**
    - JSON crosses the library boundary only as strings, as with `LevelGenSerializer`: same options, camelCase, unknown members rejected, enums by name.
-   - The caller hands the built `ThmCatalog` to `LevelGenSession.Start` and to `LevelGenConfig.Execute`. Builders and the realizer reach it through `MapBuildContext.Catalog`, which reads the world's snapshot (decision 10).
+   - The caller hands the built `ThmCatalog` to `LevelGenSession.Start`. `LevelGenConfig.Execute` takes it too, to fill `CnfStyle` *(decided 2026-12-13, open question 14)*.
+   - Builders and the realizer reach it through `MapBuildContext.Catalog`. The context holds only the map today, so the map generator passes in the world's snapshot (decision 10), and for 05's root builder also the graph (decision 9).
    - This is a breaking public API change, accepted only together with this design.
    - The catalog is immutable after it is built, so one instance can serve any number of sessions and threads.
 8. **The map stays self-contained** (as D10).
@@ -86,9 +127,13 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
    - The map's validator and serializer, and the editor app's piece drawing, still work from the map alone. The catalog checks and realization read the world's snapshot.
 9. **The hook for the graph** *(confirmed 2026-12-13; the details are built in 05, the data is reserved here)*.
    - The graph already splits nodes into style groups (`LilNode.Style.Group`, `ProcNodeStyle`; `PropMain.ManyThemes` gives two or more groups).
-   - Each group gets one theme path (theme plus subtheme), picked with `CnfStyle` weights and the build's seeded random, at the start of the map phase (05's root builder). One path per group, not per node: a group is a contiguous region, so each theme forms one recognisable part of the level; mixing inside a group stays a degeneration effect (includes with degeneration ranges, morphers).
+   - Each group gets one theme path (theme plus subtheme), picked with `CnfStyle` weights and the build's seeded random, at the start of the map phase (05's root builder). One path per group, not per node: a group is normally a contiguous region, so each theme forms one recognisable part of the level; mixing inside a group stays a degeneration effect (includes with degeneration ranges, morphers).
+   - Groups are not always contiguous: as a last resort, `ProcNodeStyle` puts a leftover node into any group with room. Such a node still takes its group's path and becomes an island of that theme, bordered by the usual rules.
+   - A node without a group (`LilStyle.Group` null, possible in hand-made graphs) is treated as a member of one extra group that holds all such nodes.
+   - The subtheme is picked from the entry's `Subthemes` at the same time, since whether a group suits a mansion or a studio depends on its size in the graph.
+   - When there are at least as many groups as listed themes, every listed theme gets a group first, and the remaining groups are picked by weight. So a generated config never lists a theme the level doesn't use.
    - When `CnfStyle` lists fewer themes than there are groups, themes repeat across groups (possibly with different subthemes); groups are never merged.
-   - Edges between groups are theme borders, so the Theme borders rules apply there (a door between groups is the dominant theme's door).
+   - Edges between groups are theme borders, so the Theme borders rules apply there (a door between groups is the dominant path's door).
    - Inside a group, builders match nodes to zones by the zones' graph hints (`ThmZoneGraph`): size range against `RelSize`, suitability as a hub or dead end, which POI kinds a zone can host, and whether it may be secret. No further hints for now; 05 may add more.
    - If a later graph phase becomes theme-aware (06), the group-to-theme choice can move into a graph processor without any change to the catalog data.
 10. **The world keeps its own copy of the catalog** *(decided 2026-12-12)*.
@@ -96,7 +141,9 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
    - `Start` copies the whole given catalog into the new world: every theme, asset, material and boundary type, not only those the run uses *(changed 2026-12-13; pruning to the used themes was dropped)*. Every later step, `Resume`, and work continued on a loaded world use only that copy. Changing the JSON files afterwards never changes an existing world's generation.
    - So a later extension of a saved world may use any theme the catalog had when the world was started, not only the themes of its style.
    - The editor app gets the catalog from the world it shows (materials, lights, validation), so it needs no separate catalog for a loaded world.
-   - Serialized as a new section of the world binary format, holding the catalog's canonical JSON (the assets and each theme, keys in ordinal order). So the same seed and the same catalog still give the same bytes.
+   - Serialized as a new section of the world binary format, holding the catalog's canonical JSON (the assets, the degeneration data and each theme, keys in ordinal order). So the same seed and the same catalog still give the same bytes.
+   - Loading builds the snapshot's indexes without running the catalog checks: malformed data fails with `InvalidDataException` like any corrupt section, but a catalog that only fails a check (perhaps one added to the library later) still loads, as MAP-NOTES requires ("loading is hardened, not validated"). `ThemeCatalogValidation` checks it separately.
+   - The config is not part of the world. Continuing a loaded world needs its config again from the caller; no public API continues a loaded world yet (tests use the internal generator).
    - The catalog is immutable, so `WorldCopy` and `LevelGenSession.World()` share the instance instead of copying it.
    - Cost (accepted): every saved world carries the whole catalog.
 
@@ -105,6 +152,7 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
 Namespace `LostInLimbo.LevelGen.Data.Theme`. All types are sealed records with read-only collections, built once.
 
 - **Dictionaries** are keyed by string key in JSON (an object per map). Generation never reads dictionary order: `ThmCatalog` builds sorted indexes (ordinal) when it is created.
+- **Duplicate keys** in one JSON object are rejected: the shared serializer options get `AllowDuplicateProperties = false`. Without it, System.Text.Json silently keeps the last of two equal keys, so an asset pasted twice in `assets.json` would lose one copy unnoticed.
 - **Vectors** are written as `[x, y, z]` arrays through a converter in the serializer. `System.Numerics.Vector3` has fields, not properties.
 - **Colours** are `"#RRGGBB"` strings.
 - **Versioning:** `CatalogVersion` exists, but it stays 1 until Early Access (AGENTS.md).
@@ -131,25 +179,47 @@ Namespace `LostInLimbo.LevelGen.Data.Theme`. All types are sealed records with r
 |---|---|---|
 | `Kind` | `EnThmAssetKind` | `Entity`, `Panel`, `HalfPanel`, `Opening`, `Filler`, `Seam`, `Feature` (reserved) |
 | `Tags` | string[] | what it is, its character, where it belongs, its condition |
-| `BoxMin`, `BoxMax` | Vector3 | local box in metres, D8 frame (Z up, +Y forward), relative to the pivot; for entities this becomes the entity type box |
+| `BoxMin`, `BoxMax` | Vector3 | local box in metres, D8 frame (Z up, +Y forward), relative to the pivot. Required for `Entity`, where it becomes the entity type box; optional for other kinds (the model's bounds at scale 1, for previews and error boxes) and never used by selection |
 | `Occupancy` | `EnOccupancy` | `Entity` only; copied into the entity type (D10) |
 | `Mount` | `EnMount` | `Entity` only: its natural mount (floor, wall, ceiling), a hint for builders that isn't enforced (degeneration mounts anything anywhere, D10) |
-| `Fits` | `ThmFits?` | `Panel`/`HalfPanel`: the boundary type keys it covers (`wall.glass`) and/or boundary kinds as a catch-all (`Wall`); one face each in 04, a span comes later (see Non-goals). `Opening`: opening kinds; it fits any rect large enough for its clear area plus frame (see `Clear` and `Frame`). Not used by `Entity`, `Filler` and `Seam`: entities fit through their box and collision, any filler fits any notch (it is stretched), and seams are chosen by the theme's `Defaults.Seams` slots |
+| `Clearance` | `ThmClearance[]` | `Entity` only *(decided 2026-12-13, open question 13)*: space the item needs kept clear (a wardrobe's front, the sides of a bed), as local boxes. Empty = none. A builder places each as a `Reserve` entity bound to the item (D11, D12); see below |
+| `OpeningClearance` | `ThmOpeningClearance?` | `Opening` only *(decided 2026-12-13, open question 13)*: how deep the space in front of and behind the opening is kept clear (a door's swing, room to step through, the space before a window). Missing = none. A builder places it as `Reserve` entities bound to the opening; see below |
+| `Fits` | `ThmFits?` | `Panel`/`HalfPanel`: the boundary type keys it covers (`wall.glass`) and/or boundary kinds as a catch-all (`Wall`); one face each in 04, a span comes later (see Non-goals). `Opening`: opening kinds, each with the boundary kinds it may sit in (a wall `Window` in `Wall`, a skylight `Window` in `Slab`); it fits any rect large enough for its clear area plus frame (see `Clear` and `Frame`). Not used by `Entity`, `Filler` and `Seam`: entities fit through their box and collision, any filler fits any notch (it is stretched), and seams are chosen by the theme's `Defaults.Seams` slots |
 | `Clear` | width and height ranges | `Opening` only, required: the clear (passable) width and height in metres, each as a min–max range; min = max for a fixed door, a range for stretchable openings such as a plain arch or a hole |
-| `Frame` | `LilInset?` | `Opening` only, required: the frame's width in metres on each side, measured outward from the clear area. Clear area plus frame is the frame's outline, which the model covers; the pivot is the outline's min corner, in the panel frame as for faces. The rest of the opening's rect is wall, filled by the realizer (see Realization) |
-| `Parts` | `ThmOpeningParts?` | `Opening` only: keys of the left, middle and right parts of a joined (wide) opening (D12); missing = the asset can't be joined |
-| `Stretch` | axes | local axes the realizer may scale (panels: Y to the thickness; fillers: all) |
+| `Frame` | `LilInset?` | `Opening` only, required: the frame's width in metres on each side, measured outward from the clear area. Clear area plus frame is the frame's outline, which the model covers; the pivot is the outline's min corner, in the panel frame as for faces. The rest of the opening's rect is wall, filled by the realizer (see Realization). A door usually has no frame at the bottom (`MinV` 0): its clear area starts on the threshold (see Map changes) |
+| `Parts` | `ThmOpeningParts?` | `Opening` only: keys of the left, middle and right parts of a joined (wide) opening (D12); missing = the asset can't be joined. Each part is an `Opening` asset of the same kind with its own `Frame` (the inner sides of a part carry a mullion, not a full frame) |
+| `Mirror` | string? | `Opening` only: key of its mirrored twin (hinges on the other side), used for an opening with `Mirrored` set; missing = the asset looks the same mirrored. Pieces can't mirror by negative scale (scale is always > 0) |
+| `Stretch` | axes | local axes the realizer may scale (panels: Y to the thickness; fill panels: X, Y and Z; fillers: all) |
 | `MaterialSlots` | `ThmMaterialSlot[]` | one per material slot of the model, see below |
-| `Variants` | `ThmVariant[]` | look-only alternatives (material sets); empty = one look |
+| `Variants` | `ThmVariant[]` | look-only alternatives (material sets); empty = the base look only |
+| `VariantScope` | `EnVariantScope` | which pieces share a drawn look: `Area` (default; one look per room, or per building for exterior sides) or `Piece` (each piece its own: books, bottles, plates); see Selection, Variants |
 | `Light` | `ThmLight?` | light the consumer adds (lamps); replaces the editor's hardcoded light constants |
-| `Model` | string? | opaque consumer reference (mesh path); null = a logical asset the consumer handles by key (spawn marker) |
+| `Model` | string? | logical model id (e.g. `props/home/tv_crt`), which each consumer maps to its own engine's asset (D7); not an engine path. Null = a logical asset the consumer handles by key (spawn marker) |
 
-- `ThmMaterialSlot`: `Slot` (the model's slot name), `From`, `Material`.
+- `ThmClearance`: `BoxMin`, `BoxMax` and `Occupancy` (default `Body`).
+  - The box is in the asset's own frame, like the asset's box (D8, relative to the pivot), so it turns with the item. `Occupancy` has the D11 meanings: `Body` keeps volume free, `Surface` keeps the faces it touches bare, both keep everything out.
+  - Collision is per cell (D10), so a clearance usually covers the cells next to the item, inset 0.15 m as D11 describes: it claims their volumes and no faces. The placeholder's wardrobe (1 × 0.6 m, pivot at its bottom centre, back against the wall) keeps the next cell clear with `{ "boxMin": [-0.35, 0.85, 0.15], "boxMax": [0.35, 1.55, 1.85] }`.
+  - Each box becomes the reservation type `reserve.clearance.<asset key>.<n>` (`n` from 0 in list order), placed at the item's position and rotation; a `Surface` clearance also takes the item's mount.
+  - An item's clearance is all or nothing: if a box can't be held (it runs into a wall or void), the item doesn't fit there either. A wardrobe whose front would be a wall is a wrong spot.
+- `ThmOpeningClearance`: `Front` and `Back`, depths in metres (default 0 = none). `Front` is kept clear on the side `LilOpening.Front` names, `Back` on the other side. Examples: a door with 0.9 on both sides (room to step through, its swing included), a double door swinging out with `Front` 1.2, a window with `Back` 0.6 only (its front looks outside).
+  - Depths, not boxes: an opening's clear area may sit anywhere in its rect and may stretch (an arch with a `Clear` range), so a box fixed to the model's pivot would miss part of it. A depth always covers the clear area as placed.
+  - On each side, the reservation covers the cells next to the rect whose columns and rows overlap the clear area, as many cells deep as the depth reaches (0.9 m is one cell, 1.2 m two), inset 0.15 m on every side (D11), so it claims their volumes and no faces. For a hatch in a slab the sides are above and below.
+  - Unlike an item's, it shrinks instead of failing on geometry: the opening's place is fixed by the layout. It stops before the first layer of cells it can't hold under D10's placement rules (outside the space, free void, solid, or across a movement-blocking face); when even the first layer can't be held, that side gets none. So a window to free void keeps only its inside clear.
+  - The box is cell-aligned, so it is placed unrotated, with the type `reserve.clearance.cells.<x>x<y>x<z>` (its size in cells along X, Y and Z), shared by every opening that needs the same box.
+  - Read from the opening's `Asset`, never from a part or a `Mirror` twin: each opening of a joined row clears in front of its own clear area, and the hinge side doesn't change the depths. An opening with `Asset` 0 (hand-made maps) gets none.
+  - Not covered: the wall beside a door where its leaf rests when fully open. Collision is per cell, and a swing lies mostly in the cells in front.
+- **Placing clearances** (both kinds): the `Clearances` helper (Selection) returns the reservation specs for an asset at a given item or opening and adds their types to the map.
+  - As D11 requires, the builder checks the reservations first, then the item, and adds everything only when all fit. For an opening it checks the reservations before cutting it; builders normally cut openings before furnishing, so they fit.
+  - It binds each reservation to its owner (`Bound`, the owner first), so removing either removes both.
+  - Reservations may overlap other reservations (a door's and a wardrobe's), never a non-reservation entity, the item itself included.
+  - Builders place clearances as a rule. A builder may leave one out on purpose (a degenerated room with a wardrobe facing the wall, 07), so the map checks don't require them.
+- `ThmMaterialSlot`: `Slot` (the model's slot name), `From`, `Material`, `Index`.
   - `From = Fixed` uses `Material`.
-  - `From = Piece` takes material index `Index` (0–2) from the piece. The realizer fills it by asset kind: a panel has 0 = side A and 1 = side B; a half panel 0 = its side; a filler X, Y, Z as now; a seam its two sides.
-- `ThmVariant`: `Weight`, `Tags`, and `Materials` (slot → material) overriding the fixed slots. The piece's `Variant` is an index into `Variants` (0 = defaults when there are none). Tags let the context prefer a variant, e.g. a `worn` sofa cover in a `cheap` subtheme.
-- `ThmLight`: `Kind` (`Point`, `Spot`), `Color`, `Intensity`, `Range`, `Offset` (local position), `Direction` (spot only).
-  - Engine-neutral units: `Color` as `"#RRGGBB"`, `Range` in metres (the radius the lamp meaningfully lights, which the generator may reason with), `Intensity` on one agreed neutral scale. Each consumer maps them to its engine.
+  - `From = Piece` takes the piece's material number `Index` (0–2). The realizer fills it by asset kind: a two-sided panel has 0 = its −Y side and 1 = its +Y side (the realizer maps face sides onto them, see Realization); a half, fill or mass panel 0 = its surface; a filler X, Y, Z as now; a seam its two sides.
+  - Only `Panel`, `HalfPanel`, `Filler` and `Seam` assets may read from the piece. An `Entity` or `Opening` has no per-piece materials, so a `From = Piece` slot there is a catalog error.
+- `ThmVariant`: `Weight`, `Tags`, and `Materials` (slot → material) overriding the fixed slots. The piece's `Variant` is 0 for the base look (the fixed slots as listed) and `i` ≥ 1 for `Variants[i − 1]`, so the base look stays available when variants exist. The base look takes part in the draw with weight 1 and no tags of its own; a variant is weighted by its own `Tags` only (see Selection, Variants). Tags let the context prefer a variant, e.g. a `worn` sofa cover in a subtheme that prefers `worn`.
+- `ThmLight`: `Kind` (`Point`, `Spot`), `Color`, `Intensity`, `Range`, `Offset` (local position), `Direction` and `Angle` (spot only: the full cone angle in degrees, as Stride counts it).
+  - Engine-neutral units: `Color` as `"#RRGGBB"`, `Range` in metres (the radius the lamp meaningfully lights, which the generator may reason with), `Intensity` relative to a reference household bulb (1 = about 800 lm; proposed). Each consumer maps them to its engine.
   - The consumer may add visual details the generator doesn't use: shadows, falloff curves, flicker effects, volumetrics.
   - Not in the catalog: the light state of one lamp (on, off, broken, flickering) belongs to its entity and comes later with degeneration; ambient light per theme or zone may later become a theme default.
 
@@ -159,48 +229,90 @@ Namespace `LostInLimbo.LevelGen.Data.Theme`. All types are sealed records with r
 |---|---|---|
 | `CatalogVersion` | int | as above |
 | `Key`, `Name`, `Description` | string | `Key` is stored in `LilMapArea.Theme` |
-| `StructuralRank` | int | border dominance (castle above home) |
+| `Weight` | number | chance that `LevelGenConfig.Execute` picks the theme for a generated config (default 1); 0 = only when a config names it (special or test themes) |
+| `Enclosure` | `EnEnclosure` | default `Enclosed`; a forest theme sets `Open` once here (see Glossary) |
+| `StructuralRank` | int | border dominance between equally enclosed sides (castle above home) |
 | `Context` | `ThmContext` | theme-wide tag preferences |
 | `Defaults` | `ThmDefaults` | see Defaults |
 | `Assets` | `ThmInclude[]` | the theme's asset set |
-| `Subthemes` | key → `ThmSubtheme` | `Name`, `Weight` (chance when style leaves it open), `Context`, `Defaults` (partial), `Zones` (allowed zone keys; empty = all) |
-| `Zones` | key → `ThmZone` | `Name`, `Context`, `Defaults` (partial), `Graph` (`ThmZoneGraph`, for 05) |
-| `Knobs` | key → `ThmKnob` | style knobs: `Values` (value → `ThmContext`), `Default` |
+| `Materials` | `ThmInclude[]` | the theme's material set, for builders that pick finishes by selection (same includes, matched against material keys and tags) |
+| `Subthemes` | key → `ThmSubtheme` | `Name`, `Enclosure` (optional), `Rank` (int, default 0: border dominance within the theme, e.g. a mansion above a studio), `Weight` (chance when style leaves it open), `Context`, `Defaults` (partial), `Zones` (allowed zone keys; empty = all) |
+| `Zones` | key → `ThmZone` | `Name`, `Rank` (int, default 0: border dominance within the subtheme, e.g. a bathroom above a hall, so the bathroom decides its door), `Enclosure` (optional: `Attached` for a balcony or garden, `Open` for a street), `Context`, `Defaults` (partial), `Graph` (`ThmZoneGraph`, for 05) |
+| `Knobs` | key → `ThmKnob` | style knobs: `Values` (value → `ThmKnobValue`: `Weight`, the chance that `Execute` picks it, default 1; `Context`, partial `Defaults` and `Exclude`, the tags it forbids in the theme's normal content), `Default` (one of the values, used when a config doesn't name the knob) |
 
-- `ThmContext`:
-  - `Prefer` (tag → factor > 0; below 1 means avoid);
-  - `Require` (tags every candidate must have; rarely used, e.g. a `clinical` hospital);
-  - `Exclude` (tags no candidate may have, e.g. `toy` in a prison).
+- `ThmContext`: `Prefer` (tag → factor > 0; below 1 means avoid). Soft only *(decided 2026-12-13, open question 11 point 2)*. A theme's, subtheme's or zone's hard rules are its includes, and a knob value's are its `Exclude` (point 3). How the levels' contexts merge, and which queries they apply to, is in Selection.
 - `ThmInclude`:
   - `Keys` or `Tags` (all assets having every listed tag);
+  - `Exclude` (with `Tags`: tags a matched asset must not have, e.g. `{ "tags": ["furniture"], "exclude": ["toy"] }` in a prison);
   - `Weight` (default 1);
   - `Subthemes` and `Zones` (filters; empty = all);
-  - `MinDegeneration` and `MaxDegeneration` (0–1; e.g. a toilet in a kitchen only from 0.3, or hospital furniture in a home only from 0.5).
+  - `MinDegeneration` (≥ 0, default 0) and `MaxDegeneration` (null = no upper bound), in config units (see Glossary); e.g. a toilet in a kitchen only from 60, or hospital furniture in a home only from 100.
 
-  An asset matched by several includes takes the highest weight.
+  An asset matched by several includes takes the highest weight. So a narrower include (a zone's toys) adds what a broader one excludes.
 - `ThmZoneGraph` (data only, read by 05): `RelSizeMin`, `RelSizeMax`, `Hub` and `DeadEnd` suitability (0–1), `PoiKinds` it can host, `Secret` (may be a secret node).
+  - Note for 05: these hints assume a node is about one room. D5 also lets a node be a whole flat (several zones), and such nodes may need hints at the subtheme or area level.
 
 ### Defaults
 
-`ThmDefaults` gives the look a builder doesn't choose. Every field is optional, and the resolution order is theme → subtheme → zone (later wins per entry), the same as the area theme path:
+`ThmDefaults` gives the look a builder doesn't choose. Every field is optional. The resolution order is theme → subtheme → knob values (in knob key order) → zone, later winning per entry. Knob values come after the subtheme because they restyle it, and the zone comes last because it is the most specific (bathroom tiles win over soviet wallpaper):
 
 - `Finishes`: surface role → material key. This resolves finish 0 on a visible side and a solid cell's `Material` 0 (`Mass`).
-- `BoundaryTypes`: boundary role (`wall.interior`, `wall.exterior`, `slab.floor`, `slab.roof`, `railing`) → boundary type key. Builders use it when they don't care which wall to build.
-- `Panels`: a two-sided panel key and a half panel key, given per boundary type key (`ByType`, e.g. `wall.glass` → glass panels) and per boundary kind as a fallback (`ByKind`, e.g. `Wall` → plaster panels). A face looks up its boundary type key first, then its kind, so a glass wall never gets a plaster panel. Each level of the theme path (theme → subtheme → zone) may override single entries.
-- `Openings`: opening kind → opening asset key (an ordinary door or window).
-- `Filler`, `Seams`: the filler asset and the seam assets (floor, wall, ceiling).
+  - Exterior roles are resolved through the dressing path, zone included. A zone of an `Enclosed` room that sets an exterior default therefore changes the facade at that room only, which is rarely wanted. Such zones should leave exterior roles to the subtheme. An `Attached` zone, such as a balcony's underside, may set them.
+- `BoundaryTypes`: boundary role (see Glossary) → boundary type key. Builders use it when they don't care which wall to build.
+- `Panels`: a two-sided panel key, a half panel key and a fill panel key, given per boundary type key (`ByType`, e.g. `wall.glass` → glass panels) and per boundary kind as a fallback (`ByKind`, e.g. `Wall` → plaster panels). A face looks up its boundary type key first, then its kind, so a glass wall never gets a plaster panel. Each level may override single entries.
+  - The fill panel is a plain `HalfPanel` that stretches in X and Z. It fills the strips between an opening's rect and its frame. A relief half panel squeezed into a 0.2 m strip would look distorted, so the fill uses its own panel.
+- `Mass`: the `HalfPanel` for a solid cell's bare surface: a flat 1 × 1 surface on the grid plane (depth 0).
+- `Openings`: opening kind and boundary role → opening asset key: an interior door in `wall.interior`, a front door in `wall.exterior`, a window in `wall.exterior`, a hatch in `slab.floor`, a skylight in `slab.roof`. Keyed by role, not by boundary kind, so a front door differs from a bathroom door.
+- `SecretOpenings`: opening kind and boundary role → a disguised opening asset (a bookcase door, a panel door flush with the wall), tagged `secret`.
+- `Filler`, `Seams`: the filler asset and the seam assets (floor, wall, ceiling, and the threshold under doorways).
 
 Decided against for now: pools of default finishes. A default is a single finish, so finish 0 resolves without any random draw. Builders who want variety pick finishes explicitly through selection.
 
+### `ThmDegeneration` (`degeneration.json`)
+
+*(Decided 2026-12-13.)* What degeneration does to every theme. What it does to one theme stays in that theme's includes (decision 4 gives the rule).
+
+| Field | Type | Meaning |
+|---|---|---|
+| `CatalogVersion` | int | as above |
+| `FullDegeneration` | number | the degeneration at which theme preferences are fully flat and the decay context fully applies (> 0; default 200, the centre of the config's range at the highest difficulty). Data rather than a constant, since it is tuning |
+| `Context` | `ThmContext` | decay preferences that grow with degeneration, e.g. `worn: 4`, `broken: 3`, `clean: 0.25`. They have no effect at 0 and their full factor from `FullDegeneration` on (see Selection, Weight) |
+| `Assets` | `ThmDegenerationInclude[]` | intrusions into every theme, e.g. rubble or "limbo" props |
+| `Materials` | `ThmDegenerationInclude[]` | the same for materials (stains, peeling paint) |
+
+- `ThmDegenerationInclude`: the `ThmInclude` fields without `Subthemes` and `Zones` (those are one theme's internals), plus `Themes` (theme keys; empty = every theme). `MinDegeneration` must be above 0: content for normal levels belongs in the themes.
+- 07 adds its sections here (morphers, effects, lamp states), so a later format change touches this file only.
+- Why a separate file (rather than all degeneration data in the themes, or all of it here):
+  - cross-cutting rules are written once instead of being copied into every theme, and a new theme gets them without edits;
+  - it mirrors decision 3: global data in global files, per-theme data in theme files;
+  - theme-specific degenerated content (a toilet in the kitchen from 60, a zone's own intrusions) stays next to the subthemes and zones it names, which a separate file could only reach through cross-file keys;
+  - cost: one more file, class set, serializer pair and set of checks, and two places that can express an intrusion, settled by decision 4's rule.
+
 ### Map changes
 
-- `LilOpening.Asset: int` (an interned asset key; 0 = the theme default for its kind). Builders choose a door or window like any other asset, e.g. a front door unlike the bathroom door. The validator checks it is 0 or names an `Opening` asset whose `Fits` accept the opening's kind and size (catalog stage).
-  - Builders set `Asset` whenever they cut an opening, to their own pick or to the resolved theme default, and place the clear area inside the rect: centred, or off-centre (a door near a corner). They write `Inset` as now, so it keeps meaning the clear area. Each `Inset` margin must be at least the asset's frame width on that side, and the clear size must lie within the asset's `Clear` range. The frame's outline is derived (`Inset − Frame` per side) and never stored, so the map format doesn't change. `Asset` 0 stays allowed (hand-made maps); the realizer then uses the dominant theme's default.
-  - Example: a 2×2 doorway with a 1.4 × 1.85 m door whose frame is 0.1 m wide on the left, right and top (none at the bottom), centred: `Inset` (MinU 0.3, MinV 0, MaxU 0.3, MaxV 0.15). The frame's outline is 1.6 × 1.95 m, leaving 0.2 m of wall on the left and on the right and 0.05 m above.
+These change the map and world formats, which is fine: nothing is released (AGENTS.md).
 
-    ![A 2×2 doorway with a narrower door: elevation with the map rect, frame outline, clear area and wall fill; section with two-sided panels, wall fill per side and the frame](img/door-frame.svg)
-- `LilPieceFinishes(X, Y, Z)` becomes `LilPieceMaterials(M0, M1, M2)`: up to three finish ids that the asset's `From = Piece` slots read. Fillers keep their per-axis meaning. Finish 0 never reaches a piece: the realizer resolves defaults and adds the finish entries it needs (table additions stamp nothing).
-- `LilPiece.Variant` is now used (an index into the asset's `Variants`).
+- `LilOpening.Asset: int` (an interned asset key; 0 = the theme default for its kind). Builders choose a door or window like any other asset, e.g. a front door unlike the bathroom door. The validator checks it is 0 or names an `Opening` asset whose `Fits` accept the opening's kind, boundary kind and size (catalog stage).
+  - Builders set `Asset` whenever they cut an opening, to their own pick or to the resolved theme default, and place the clear area inside the rect: centred, or off-centre (a door near a corner). They write `Inset` as now, so it keeps meaning the clear area. Each `Inset` margin must be at least the asset's frame width on that side, and the clear size must lie within the asset's `Clear` range. The frame's outline is derived (`Inset − Frame` per side) and never stored, so it needs no field of its own. `Asset` 0 stays allowed (hand-made maps); the realizer then uses the dominant path's default.
+  - A doorway's `Inset.MinV` is the floor top plus the threshold, not 0: slabs are centred on their plane (MAP-NOTES D1), so the floor top lies half a slab above the rect's bottom edge. The placeholder already computes it (`PlaceholderRoom.DoorThreshold`). The fixed clear height of a door asset then has to fit between that and the frame's top. Over a 0.2 m slab, two rows hold at most 2 − 0.115 − 0.1 = 1.785 m of clear height under a 0.1 m frame. Most real doors are about 2.0 m, so 05's doorways will usually be three rows high.
+  - For joined openings, the margins are checked against the part the links select (left, middle or right; see `Parts`). An opening left alone by an unjoin is checked as a lone opening again, so whoever unjoins also fixes its inset.
+  - Example: a 2×2 doorway over a 0.2 m slab, with a 1.4 × 1.75 m door whose frame is 0.1 m wide on the left, right and top (none at the bottom), centred: `Inset` (MinU 0.3, MinV 0.115 = floor top 0.1 + threshold 0.015, MaxU 0.3, MaxV 0.135). The frame's outline is 1.6 × 1.85 m, leaving 0.2 m of wall on the left and on the right and 0.035 m above. The 0.115 m below the clear area is floor slab and threshold, not wall.
+
+    ![A 2×2 doorway with a narrower door: elevation with the map rect, frame outline, clear area, floor slab, threshold and wall fill; section with two-sided panels, wall fill per side and the frame](img/door-frame.svg)
+- `LilOpening.Front: EnFaceSide` and `LilOpening.Mirrored: bool`. `Front` is the face side the asset's front (its model +Y side) looks towards: the street side of a front door, the outside of a window. The asset's model encodes the swing direction relative to its front. `Mirrored` puts the hinges on the other side, through the asset's `Mirror` twin. Builders set both; the defaults (side A, not mirrored) suit symmetric openings.
+- `LilFace.Dominant: EnFaceSide?` *(decided 2026-12-13, question 10)*: the side whose path is the face's dominant path, set by a builder that knows better than the rule. It is null (by the rule) on almost every face. Example: a fence between two neighbours' gardens is decided by theme rank, since both are `Attached`; the builder that put the fence up for one garden can name that garden's side.
+  - It replaces the dominant path for everything the face decides: the dressing of its exterior and railing sides (undersides included) and the default asset of an opening in it. It doesn't change the stored boundary type, which the builder writes anyway, nor seams and notch fillers, which have no face of their own.
+  - An opening takes the override of the face at its rect's min corner; builders set the same value on every face of the rect.
+  - `LilFace` stays 12 bytes: the field is declared after `FinishB` and before `Opening`, so it takes the 2 padding bytes in front of the int (`GridStructTests.StructSizes_MatchBudget` pins the size). The binary format stores it as one byte (0 = null, 1 = A, 2 = B).
+- `LilPieceFinishes(X, Y, Z)` becomes `LilPieceMaterials(M0, M1, M2)`: up to three finish ids that the asset's `From = Piece` slots read. Fillers keep their per-axis meaning. Finish 0 never reaches a piece: the realizer resolves defaults to finishes that were added to the table at the root step (see Realization, Keys and finishes).
+- `LilPiece.Variant` is now used: 0 = the asset's base look, `i` ≥ 1 = `Variants[i − 1]`.
+- `LilEntity.Variant: int?` (and `LilEntitySpec.Variant`) *(decided 2026-12-13, open question 12)*: null = drawn at realization (the usual case), otherwise the look to use, indexed like `LilPiece.Variant` (0 = base look). Null, not 0, means "drawn", so a builder can also force the base look. Builders set it for a deliberate look, such as the broken TV of a story POI, or for two different sets in one room. A `Reserve` entity has none.
+- Degeneration *(decided 2026-12-13)*:
+  - `LilMap.Degeneration: float` is the map-wide value. The map generator copies `CnfGeneral.Degeneration` into it at the root step, before anything is realized. A resumed or loaded world keeps its own value whatever config is passed in, so the map stays self-contained (decision 8).
+  - `LilMapArea.Degeneration: float?` (and `LilAreaSpec.Degeneration`): null = inherit; a value is absolute and applies to the area's subtree, so a pristine room is 0 whatever its flat's value.
+  - The builder that creates an area sets its value then, through `LilAreaSpec` in `AddArea`. The editor API has no setter, so neither value changes once written. The value is known before the area claims any cells, so nothing realized ever depends on an older value, and the builders of its subtree read it when they furnish or create child areas.
+  - `LevelMapQueries.ResolveDegeneration(map, areaId)` gives the effective value: the nearest area up the tree that sets one, otherwise `LilMap.Degeneration`. Consumers that read a lot cache it per leaf, like the theme (D4).
+  - The game can read it too, for local effects such as ambience, post-processing or lighting (MAP-NOTES keeps the area tree for that).
 - `LilWorld.Meta: LilWorldMeta` with `Catalog: ThmCatalog?` (null only for worlds built by hand without one), serialized in its own section (decision 10).
 
 ### Example (sketch only, not 05's content)
@@ -217,7 +329,7 @@ Decided against for now: pools of default finishes. A default is a single finish
   },
   "assets": {
     "home.tv.crt": {
-      "kind": "Entity", "tags": ["furniture", "electronics", "tv", "cheap", "old"],
+      "kind": "Entity", "tags": ["home", "furniture", "electronics", "tv", "cheap", "old"],
       "boxMin": [-0.3, 0, 0], "boxMax": [0.3, 0.45, 0.5], "occupancy": "Body", "mount": "Floor",
       "materialSlots": [ { "slot": "body", "from": "Fixed", "material": "plastic.beige" } ],
       "variants": [ { "weight": 1, "tags": ["worn"], "materials": { "body": "plastic.beige.dirty" } } ],
@@ -233,19 +345,37 @@ Decided against for now: pools of default finishes. A default is a single finish
   "catalogVersion": 1, "key": "home", "structuralRank": 10,
   "subthemes": {
     "studio":  { "weight": 3, "context": { "prefer": { "cheap": 3, "luxury": 0.1 } } },
-    "mansion": { "weight": 1, "context": { "prefer": { "luxury": 5, "cheap": 0.05 } } }
+    "mansion": { "rank": 1, "weight": 1, "context": { "prefer": { "luxury": 5, "cheap": 0.05 } } }
   },
   "zones": {
-    "bathroom": { "context": { "prefer": { "bathroom": 4 } }, "defaults": { "finishes": { "WallInterior": "tile.white.small" } } }
+    "bathroom": { "rank": 1, "context": { "prefer": { "bathroom": 4 } }, "defaults": { "finishes": { "WallInterior": "tile.white.small" } } },
+    "balcony":  { "enclosure": "Attached" }
   },
   "assets": [
     { "tags": ["home", "furniture"] },
     { "keys": ["shared.toilet.basic"], "zones": ["bathroom"] },
-    { "tags": ["hospital", "furniture"], "minDegeneration": 0.5, "weight": 0.2 }
+    { "tags": ["hospital", "furniture"], "minDegeneration": 100, "weight": 0.2 }
   ],
-  "knobs": { "era": { "default": "modern", "values": { "soviet": { "prefer": { "soviet": 4, "modern": 0.2 } } } } }
+  "materials": [
+    { "tags": ["wallpaper"] }
+  ],
+  "knobs": {
+    "era": {
+      "default": "modern",
+      "values": {
+        "modern": {},
+        "soviet": {
+          "weight": 0.5,
+          "context": { "prefer": { "soviet": 4, "modern": 0.2 } },
+          "defaults": { "finishes": { "WallInterior": "wallpaper.soviet.brown" } }
+        }
+      }
+    }
+  }
 }
 ```
+
+A generated config picks `soviet` a third of the time (weight 0.5 against 1). With `era = soviet`, a home room's walls default to the soviet wallpaper, but a bathroom keeps its tiles (the zone resolves last). At a wall between a mansion and a studio, the mansion is the dominant path. Within one subtheme, a bathroom dominates any zone of rank 0, so its defaults pick the wall's boundary type, the door and the threshold seam. A balcony is `Attached`: over a street (`Open`) it dresses its own underside and railing, while the wall behind it is the facade of the `Enclosed` room. The TV above has two looks: variant 0 is its base look (`plastic.beige`), variant 1 the worn one.
 
 ## Selection
 
@@ -253,20 +383,68 @@ Decided against for now: pools of default finishes. A default is a single finish
 
 - **Query** `ThmQuery`:
   - `Path` (resolved theme, subtheme, zone);
-  - `Knobs` (from style);
+  - `Knobs` (the knob values `CnfStyle` gives the path's theme; a knob it doesn't name takes its `Default`);
   - `AreaTags` (added to the context as soft preferences);
-  - `Degeneration` (0–1);
+  - `Degeneration` (config units, see Glossary): `ResolveDegeneration` of the choice's scope area (see Scope area below);
   - `Require` and `Exclude` tags;
   - `Kind`;
-  - `MaxBox` (the largest box that fits, in the asset's local frame; null = any).
-- **Candidates:** the theme's includes, filtered by subtheme, zone and degeneration range, then by kind, tags and box. The result is sorted by asset key, so the order never depends on the JSON.
-- **Weight:** `include weight × Π prefer(tag)^(1 − d)` over the asset's tags. `prefer` multiplies the factors from theme, subtheme, zone and knob values (missing = 1). `d` is the degeneration, so preferences fade as it rises. Required tags (query, and the merged context) are hard. The context's exclusions are hard below `ExcludeSoftFrom` (a named constant, e.g. 0.6); above it they become a small factor.
+  - `MaxBox` (entities only: the largest box that fits, in the asset's local frame; null = any);
+  - `OpeningSlot` (openings only: the rect's size, its boundary kind and the fixed bottom margin, such as a doorway's floor top plus threshold).
+- **Candidates:** the theme's includes plus the degeneration includes of `degeneration.json` whose `Themes` admit the theme, each without the assets its `Exclude` tags name, and without those the knob values exclude unless its `MinDegeneration` is above 0 (see Context; every degeneration include is above 0, so they are all exempt). They are then filtered by subtheme and zone (theme includes only) and by degeneration range, then by kind, tags and fit. Entities fit when their box fits `MaxBox`. Openings fit when `Fits` accepts the kind and boundary kind, and their smallest clear area plus frame fits in the rect above the slot's bottom margin. The result is sorted by asset key, so the order never depends on the JSON.
+- **Materials** are queried the same way (`PickMaterial`, `MaterialCandidates`) over the theme's `Materials` includes; `Kind`, `MaxBox` and `OpeningSlot` don't apply.
+- **Context** *(decided 2026-12-13, open question 11)*:
+  - the path levels (theme → subtheme → zone) give only `Prefer` factors, and they override per tag: the most specific level that names a tag sets its factor, so a servants' room's `cheap: 3` means 3 in a mansion that avoids `cheap`;
+  - knob values then multiply in their `Prefer` factors. Area tags add a `Prefer` factor of `AreaTagFactor` (a named constant, e.g. 2) each; tags don't inherit (D4), so only the leaf's tags count;
+  - the decay context of `degeneration.json` multiplies in last. Unlike the others it grows with degeneration instead of fading (see Weight), and it reaches the same choices as `Prefer` (see the scope table below);
+  - hard rules are not part of a path's context. What a theme, subtheme or zone may contain is what its includes admit, minus each include's `Exclude` tags. A zone include adds what a broader include leaves out (toys in a pediatric ward), and a degenerated include appears from its `MinDegeneration` with its own weight. So objects of another theme come only through includes (decision 4), never because a rule went soft;
+  - knob values may also `Exclude` tags, for anachronisms such as a flat-screen TV with `era = soviet` (decided 2026-12-13, point 3):
+    - an exclusion removes the assets that the theme's normal includes (`MinDegeneration` 0) admit, at every degeneration, so it never softens;
+    - includes with `MinDegeneration` above 0 are deliberate intrusions and are exempt: a degenerated soviet flat shows a smartphone exactly where such an include admits one. An asset admitted by both kinds of include still comes through the exempt one;
+    - the `Exclude` lists of several knobs are joined; a zone can't lift a knob's exclusion;
+    - knob values have no `Require`: `era = medieval` requiring `medieval` would also remove every plain chair;
+  - scope (decided 2026-12-13, point 4):
+
+    | Choice | Made by | `Prefer` | Knob `Exclude` | Context of |
+    |---|---|---|---|---|
+    | Entities | builder, by selection | yes | yes | the entity's area |
+    | Openings a builder picks | builder, by selection | yes | yes | the dominant path (Theme borders) |
+    | Materials a builder picks | builder, by selection | yes | yes | the dressing path of the side it is for |
+    | Variants | realizer, seeded draw | yes | no | the piece's scope area (see Scope area) |
+    | Defaults (panels, fillers, seams, default openings and finishes) | fixed data | no | no | none |
+
+    Variants get no knob `Exclude` because they are mostly condition and colour looks (`worn`, `broken`), and wearing things down is what degeneration should do: `Prefer` fades with degeneration and the decay context raises worn looks in every theme, while a knob `Exclude` would never let them in. Defaults stay fixed so finish 0 resolves without a draw; knob values change them through their own partial `Defaults`, and a catalog check warns when a default carries a tag its knob value excludes;
+  - the query's own `Require` and `Exclude` (the builder's) are always hard.
+- **Scope area** of each choice *(decided 2026-12-13)*: the area whose resolved degeneration the choice uses, and whose seed a variant is drawn from (see Variants):
+
+    | Choice or piece | Scope area |
+    |---|---|
+    | Entity | the leaf owning its anchor cell |
+    | Interior side (panel, wall fill), floor, ceiling, and a material a builder picks for one | the leaf owning the side's cell |
+    | Exterior side, underside, railing, and a material a builder picks for one | the area that sets the dressing path's subtheme: the nearest area, the leaf or an ancestor, whose `Subtheme` isn't 0, or the one setting the theme when the path has no subtheme. That is the building or style group, so a facade doesn't change look at every room |
+    | Opening | the leaf of the dominant side |
+    | Notch filler, seam | the leaf of the dominant cell |
+
+  So at a border each side keeps its own degeneration where it dresses its own surfaces. A pristine room's side of a wall stays clean while the degraded flat's side of the same wall wears; the door between them follows the dominant side, and the facade follows the building.
+- **Weight:** `include weight × Π fade(prefer(tag), d) × Π ramp(decay(tag), d)` over the asset's tags in ordinal order, where `d` is the degeneration, `t = min(d / FullDegeneration, 1)`, and:
+  - `fade(f, d) = 1 + (f − 1)(1 − t)` moves each theme preference linearly towards 1 as `d` rises; it is fully flat from `FullDegeneration` on, so a preference never inverts;
+  - `ramp(f, d) = 1 + (f − 1)t` does the opposite for the decay context: no effect at 0, the full factor from `FullDegeneration` on. So `worn: 4` makes worn things four times as likely in a fully degenerated level of any theme.
+
+  The product is then scaled by `WeightScale` and rounded to an integer, at least 1. The draw is one integer roll.
+  - `FullDegeneration` comes from `degeneration.json` (200 by default: the centre of the config's range at the highest difficulty, `PropMain.MaxDifficulty` × 10 per step). It could later be set per theme, if themes should lose their character at different rates.
+  - No `Math.Pow`: its last bits differ between runtimes (CoreCLR, Unity), and the project already avoids it (`GraphResolver`) or rounds weights before the roll (`ObstaclePassMain`).
 - **Pick** `Pick(query, SeededRandom)` draws one weighted candidate with the builder's random; it returns null when there are none (not an error: the builder falls back or skips). `Candidates(query)` returns the whole weighted list for builders that try several spots.
-- **Variants** use the same weighting on variant tags, but they are picked at realization with a seed derived from the world's map seed and the piece's source. They never use a shared random stream, so incremental realization gives the same variant whichever chunks are redone.
+- **Variants** are weighted with the context's `Prefer` factors only, so a variant is never filtered out. A look's weight is its `Weight` (1 for the base look, variant 0) times the faded `Prefer` factors and the ramped decay factors of its own `Tags` only. The base look has no tags of its own, so it is neutral. The asset's tags are the same for every look and must not skew the draw: counted in, a mansion's `cheap: 0.05` would make a cheap sofa it does pick worn 95% of the time. An entity whose `Variant` is set keeps that look (see Map changes). Every other piece draws its look at realization *(decided 2026-12-13, open question 12)*:
+  - **Seed:** `Derive(area.Seed, VariantChannel, FromText(assetKey))` from the scope area's `LilMapArea.Seed` (derived from its parent's seed and its child index, so it stays stable) and the asset key, with `SeedDerivation`. Never `string.GetHashCode`, which is randomized per process. So every chair of one room and every wallpaper panel of one room share a look. The look's weights use the same scope area's degeneration.
+  - **`VariantScope: Piece`** assets (books, bottles, plates, rubble) are seeded by their own source instead of an area: the entity id, the face and side, or the opening id (fill strips add their strip index). Every piece then has its own look.
+  - **Draw:** one uniform value u in [0, 1) from the seed (its top 53 bits, exact in a double). The look is picked by cumulative weight in variant order, base look first. Degeneration never changes during play, but the same seed may be generated again at another degeneration (editor previews, tuning, sweeps). With the cumulative draw, a higher degeneration wears rooms one by one and never back; a modulo draw would reshuffle every room at each small weight change.
+  - The seed never uses a shared random stream, so incremental realization gives the same variant whichever chunks are redone.
+  - Accepted: condition looks (`worn`, `broken`) change per room, not per piece. A more degenerated level has more worn rooms, and an area with its own degeneration keeps its own looks. Damage to single pieces is a degeneration effect for 07 (decals, morphers), not a second variant axis.
 - **Helpers for builders:**
-  - `ResolveDefaults(path)` gives the merged defaults;
-  - `BorderBoundaryType(pathA, pathB, role)` gives the dominant theme's default boundary type;
-  - `AddToMap(editor, assetKey)` copies an asset into `EntityTypes`, and its boundary type or material into the map tables when needed.
+  - `ResolveDefaults(path, knobs)` gives the merged defaults;
+  - `BorderBoundaryType(pathA, pathB, role)` gives the dominant path's default boundary type;
+  - `FitOpening(assetKey, rect, bottomMargin, placement)` gives the `Inset` for an opening asset in a rect (centred, or pushed to one side), checked against `Frame` and `Clear`;
+  - `AddToMap(editor, assetKey)` copies an asset into `EntityTypes`, and its boundary type or material into the map tables when needed. It also interns what the realizer may emit for the asset: its `Parts` and its `Mirror` twin;
+  - `Clearances(editor, spec, assetKey)`, for an entity spec or an opening spec, returns the reservation specs of the asset's `Clearance` or `OpeningClearance` there (see `ThmClearance` and `ThmOpeningClearance`) and adds their types to the map; empty when the asset has none.
 
 ## Theme borders
 
@@ -274,61 +452,124 @@ The aim is that mixed themes look deliberate and never collide. Every rule below
 
 | Situation | Rule |
 |---|---|
-| Wall or slab between two themes | **Structure:** one boundary type, written by the builder that builds the face; at a theme border it is the dominant theme's default for that role (`BorderBoundaryType`). **Look:** each visible side is realized by its own side's theme path (finish per side as already stored; 0 = that side's default for its surface role). |
-| Panel pieces (decided) | If both sides resolve to the same two-sided panel, the face gets one piece (materials A, B). Otherwise it gets two half panels, each from its own side's theme. So a plain plaster wall stays one piece, and a castle relief wall against a home flat becomes castle relief on one side and plaster on the other. Pictured in `img/wall-panels.svg`. |
-| Side facing free void or an outdoor area | That side uses its own theme if owned (exterior roles: `WallExterior`, `Roof`, `Underside`); if unowned, the owned side's theme with the exterior role. |
-| Theme or look changes along a surface (no boundary between: an open passage, a wall run continuing into another theme) | A seam piece on the shared edge, from the dominant of the two sides. Inside one theme (a zone border, such as a hall floor meeting bathroom tiles) a seam is placed wherever the resolved floor or wall material changes, from that theme. |
-| Opening between two themes (decided) | One opening asset (frame and leaf as one unit) from the dominant theme: its default for the kind, or, when the builder sets `Asset`, an asset the builder selected in the dominant theme's context. No casing per side: a castle door and a home door are too different for two halves to ever match. The wall fill around a frame smaller than its rect follows each side's own theme (half panels), like the faces around it. |
-| Notch filler at a mixed corner | Finishes per axis as now (MAP-NOTES D7); the filler asset comes from the dominant theme of the cells it closes. |
+| Wall or slab between two themes | **Structure:** one boundary type, written by the builder that builds the face; at a theme border it is the dominant path's default for the face's boundary role (`BorderBoundaryType`). **Look:** each visible side is realized by its dressing path (Glossary): its own path for interior roles, the dominant path for exterior roles and railings, the space above for an underside. Finishes per side are stored as now; 0 = the dressing path's default for the side's surface role. |
+| Panel pieces (decided) | If both sides resolve to the same two-sided panel, the face gets one piece (materials A, B). Otherwise it gets two half panels, each from its side's dressing path. So a plain plaster wall stays one piece, and a castle relief wall against a home flat becomes castle relief on one side and plaster on the other. A facade is usually one piece too, since the room's path dresses both of its sides. Pictured in `img/wall-panels.svg`. A hidden side (against a solid cell, finish 0 by D1) takes the visible side's panel and material, so the face stays one piece. |
+| Exterior surfaces *(decided 2026-12-13, question 10)* | An exterior side belongs to the dominant path, which ranks enclosure first. A facade belongs to the room behind it, whether a street, a garden or free void lies outside. A balcony's railing belongs to the balcony, not to the street it overhangs, and a garden fence to the garden. Between equally enclosed sides (two streets, two neighbours' gardens), theme strength decides, and one path dresses both sides. An underside belongs to the space above it, because the slab is that space's floor. A builder that knows better sets the face's `Dominant` override. |
+| Theme or look changes along a surface (no boundary between: an open passage, a wall run continuing into another theme) | A seam piece on the shared edge, from the dominant of the two sides' paths. This also covers a change inside one theme (a zone border, such as a hall floor meeting bathroom tiles): a seam goes wherever the resolved floor or wall material changes. |
+| Opening between two themes (decided) | One opening asset (frame and leaf as one unit) from the dominant path: its default for the kind and boundary role, or, when the builder sets `Asset`, an asset the builder selected in the dominant path's context. No casing per side: a castle door and a home door are too different for two halves to ever match. A door between a street and a hall is the house's `wall.exterior` door, whatever the street's theme. The wall fill around a frame smaller than its rect follows each side's dressing path (fill panels), like the faces around it. |
+| Notch filler at a mixed corner | Finishes per axis as now (MAP-NOTES D7); the filler asset comes from the dominant path among the owned cells around its edge or vertex. |
 | Entity | The anchor's area decides (already the rule); a wall item hung on the castle side of a border wall belongs to the castle. |
-| Degenerated intrusion (castle room cut into a flat) | The same rules apply; morphers (07+) may add transition dressing later. Cross-theme assets come from ordinary includes, so no rule changes. |
+| Degenerated intrusion (castle room cut into a flat) | The same rules apply; morphers (07+) may add transition dressing later. Cross-theme assets come from ordinary includes, so no rule changes. Enclosure ranks first, so an outdoor castle courtyard cut into a flat shows the flat's facade and exterior door, while castle rooms still dominate home rooms. |
+
+Examples of dominance and dressing (also the cases for T6's tests):
+
+| Case | Enclosure (first side / second side) | Result |
+|---|---|---|
+| Facade on a street or on free void | `Enclosed` / `Open` or void | The room's path dresses both sides: one two-sided panel. A door is the room path's `wall.exterior` door. |
+| Balcony over a street | `Attached` above / `Open` below | The balcony dresses its underside (it is the space above and dominant) and both sides of its railing. |
+| Balcony over a neighbour's garden | `Attached` above / `Attached` below | The balcony dresses its underside (the space above). |
+| Wall between a balcony and a room | `Attached` / `Enclosed` | The room's path dresses the balcony side: it is the facade. |
+| Porch under a room | `Enclosed` above / `Attached` below | The room's path dresses the porch's `Underside`. |
+| Terrace on a room | `Attached` above / `Enclosed` below | The terrace dresses its floor, the room its ceiling (interior roles). The slab's role is `slab.roof`. |
+| Garden fence on a street | `Attached` / `Open` | The garden's path dresses both sides. |
+| Wall between two streets of different themes | `Open` / `Open` | The stronger theme dresses both sides: one piece. |
+| Wall between two rooms of different themes | `Enclosed` / `Enclosed` | Each side its own path; boundary type and door from the stronger theme. |
+| Bridge over a forest path | `Open` above / `Open` below | The bridge dresses its underside (the space above), whichever theme is stronger. |
+
+![Exterior surfaces: a house with a balcony over a street and the next house's garden, dressed by the review draft's rule and by option B, plus the slab rule for equally enclosed sides](img/enclosure-borders.svg)
 
 - **Optional pair overrides** (`ThmTheme.BorderOverrides[otherTheme]`): not proposed. The rules above never need a pair. If a specific pair looks bad, a later revision can add overrides without changing anything else.
+- **Note for 05:** the dominance rule holds only if whoever writes a shared face knows both sides: the common parent's builder, or the dominant side's builder. If two sibling builders each wrote their own default, the first writer would win. The same builder sets `Dominant` where the rule picks the wrong side.
 
 ## Realization with the catalog
 
-`MapRealizerCatalog` replaces `MapRealizerPlaceholder`. It keeps the incremental rules of `UNDERTAKING_02.md` Part C (dirty chunks, sources redone, appended pieces, `MarkRealized`, keys interned at the root step) and keeps the same piece transforms where a panel frame is involved.
+`MapRealizerCatalog` replaces `MapRealizerPlaceholder`. It keeps the incremental scheme of `UNDERTAKING_02.md` Part C (dirty chunks, sources redone, appended pieces, `MarkRealized`) and Part C's panel frame. Three things change: pieces now depend on the theme of the cells around them, the realizer emits keys and finishes from an open set, and models have sides.
 
-- **Theme per cell:** one pass caches the resolved theme path and merged defaults per leaf area (D4: "consumers that read a lot cache the resolved value per leaf"). Lookups by cell are owner → leaf → cached entry.
-- **Faces** with a boundary and no opening: panel or half panels as in Theme borders, each side's panel looked up in that side's `Defaults.Panels` by the face's boundary type key, then by its kind. Pieces are scaled in local Y to the boundary thickness (or half of it), and carry materials (side A and side B, resolved).
-- **Openings:** `Asset`, or the dominant default. Joined openings use the asset's `Parts`.
+- **Dependencies.** Part C redoes a face when the chunk of its side-B cell is dirty, and an opening when a chunk of its side-B cells is. That was enough while pieces ignored ownership. Now a face's look depends on the paths of both sides, and for a face on a chunk plane the side-A cell lies in another chunk, so an ownership change there would never redo it. So:
+  - a face's dependency box is the cells on both of its sides, and an opening's the cells on both sides of its rect;
+  - a seam's source is `Cells`: the cells on both sides of the two faces it joins;
+  - notch fillers and entities keep their boxes (they already hold the cells around them);
+  - a write that changes what cells resolve to without touching the cells (an area's theme, subtheme, zone or tags) must stamp the chunks of every cell the area's subtree owns. Today only `AddArea` sets these fields, but the editor API (MAP-NOTES, Undecided) and morphers will change them. Degeneration needs no stamping: an area's value is written only by `AddArea`, before the area owns cells, and `LilMap.Degeneration` only at the root step, before anything is realized (see Map changes).
+- **Keys and finishes.** The placeholder realizer interns its seven keys at the root step, so the string table doesn't depend on where generation stops (Part C). The catalog realizer emits keys and finishes from an open set; interning them while realizing would order the string and finish tables differently in a stepped and a full run. So at the root step the generator interns, in ordinal order, every key the realizer can emit with the world's catalog, and adds every default material to `Finishes`:
+  - every default panel (two-sided, half, fill, mass), filler, seam, opening and secret opening, with their `Parts` and `Mirror` twins, of every theme, subtheme, zone and knob value;
+  - `debug.missing`.
+
+  Builders add what they pick (`AddToMap`). The realizer only looks keys up.
+- **Theme per cell:** one pass caches the resolved theme path, the merged defaults, the resolved degeneration, and the area that sets the subtheme (the scope area of exterior sides) with its degeneration, per leaf area (D4: "consumers that read a lot cache the resolved value per leaf"). Lookups by cell are owner → leaf → cached entry.
+- **Panel sides.** Pieces keep Part C's panel frame: local X = U, local Z = V, local Y = the face normal. That rotation sends local +Y to side B on Y faces, but to side A on X and Z faces, because U × V points to minus there (`UNDERTAKING_03.md` already reads side B from the rotated local Y). So assets name their sides in model terms, and the realizer maps them per axis:
+  - a two-sided panel: material 0 is its −Y side, 1 its +Y side; the realizer writes each face side's material to the model side facing it;
+  - half, fill and mass panels are modelled with their surface towards +Y (from local Y = 0 to their depth). For a side at local −Y, the realizer turns the piece 180° about local Z and moves its pivot to the rect's max-U corner, so the surface faces that side without mirroring;
+  - an opening's front is its model +Y side, turned the same way when `LilOpening.Front` lies at local −Y; a `Mirrored` opening uses the asset's `Mirror` twin.
+- **Faces** with a boundary and no opening: panel or half panels as in Theme borders, each side's panel looked up in its dressing path's `Defaults.Panels` by the face's boundary type key, then by its kind. The dressing paths depend only on the two sides' cells (for a slab, the cell above is one of them) and on the face's `Dominant`, so the dependency boxes above need no widening. Pieces are scaled in local Y to the boundary thickness (or half of it), and carry each side's resolved material.
+- **Solid surfaces:** a face without a boundary between a solid cell and an open cell gets the `Defaults.Mass` panel on the grid plane, facing the open cell. Its material is the face's finish on the open side when set (cladding, D1), otherwise the solid cell's `Material`, otherwise the `Mass` default finish. The panel comes from the solid cell's path when that cell is owned, otherwise from the open side's.
+- **Openings:** `Asset`, or the dominant path's default for the kind and boundary role. The dominant path and the boundary role are those of the face at the rect's min corner, with that face's `Dominant`. Joined openings use the asset's `Parts`.
   - **Frame:** the outline is the rect shrunk by `Inset − Frame` on each side. The frame model is placed on the outline, scaled in depth to the boundary thickness, and in width or height only within its `Clear` range.
-  - **Wall fill:** the band between the rect's edge and the outline is filled on each side with that side's half panel (looked up as for faces: boundary type key, then kind; each side's own theme), cut to the strip and carrying that side's face finish. So wallpaper on one side and tiles on the other continue through the rect. Consumers should map wall textures by world position, so cut strips don't stretch them.
-  - Accepted limit: the fill is plain panel surface. A castle door that wants relief around it uses a frame reaching the rect's edges.
+  - **Wall fill:** the band between the rect's edge and the outline is filled on each side with that side's fill panel (looked up as for faces: boundary type key, then kind, in the side's dressing path), cut to the strip and carrying that side's face finish. So wallpaper on one side and tiles on the other continue through the rect. Consumers should map wall textures by world position, so cut strips don't stretch them.
+  - Under a frame without a bottom part (`Frame.MinV` 0, a door), the band below the outline is floor slab and threshold, not wall. It gets no fill; a threshold seam spanning the outline's width covers the floor there, whether or not the floors differ.
+  - Accepted limit: the fill is a plain panel surface. A castle door that wants relief around it uses a frame reaching the rect's edges.
   - Notch fillers treat a rect edge covered by wall fill as a wall edge.
-- **Entities:** key = type key (an asset), variant as in Selection. Reservations are skipped as now.
-- **Notch fillers:** unchanged geometry (`NotchFillers`), with the filler asset from the dominant theme and resolved materials.
-- **Seams:** found on the edges between faces whose resolved side look differs (see Theme borders); the source is `Faces` or `Cells`, so incremental redo stays correct.
+  - **Secret openings** (`Secret` set) with `Asset` 0 take the dominant path's `SecretOpenings` default; a builder choosing one itself picks an asset tagged `secret`. Frame and fill rules are unchanged.
+- **Entities:** key = type key (an asset); variant = the entity's `Variant` when set, otherwise drawn as in Selection. Every drawn variant uses its scope area's degeneration; defaults don't depend on degeneration. Reservations are skipped as now.
+- **Notch fillers:** unchanged geometry (`NotchFillers`), with the filler asset from the dominant path and resolved materials.
+- **Seams:** found on the edges between faces whose resolved side look differs (see Theme borders), plus the threshold under every doorway; source `Cells` (see Dependencies).
 - **Without a catalog** (a world built by hand with none, in data-layer tests only), realization is skipped. A missing asset or default never throws during generation: the realizer emits a key the consumer shows as an error box (`debug.missing`), and the map catalog check reports it.
 
 ## Validation
 
 - **Catalog checks** (`ThemeCatalogValidation.Validate(catalog)`, public), with a new `EnIssueCode` range 500–599:
-  - keys: empty, duplicate across files, or not lowercase dotted;
-  - references to a missing asset, material, boundary type, theme, subtheme, zone or knob value;
-  - an asset whose `Kind` doesn't match its fields (an entity without occupancy, a panel without `Fits`, a `From = Piece` slot index out of range);
-  - an invalid box (the D10 rules);
-  - weights and factors not positive, and degeneration ranges outside 0–1;
-  - a default panel that doesn't fit the boundary type key or kind it is listed under, or a default opening asset that doesn't fit its opening kind;
+  - keys: empty, duplicate across files, or not lowercase dotted (duplicates within one file are already rejected when parsing);
+  - references to a missing asset, material, boundary type, theme, subtheme, zone or knob value, including a knob `Default` that isn't one of its values;
+  - an asset whose `Kind` doesn't match its fields (an entity without occupancy or box, a panel without `Fits`, a `From = Piece` slot index out of range or on an `Entity` or `Opening`, `Parts` or `Mirror` naming anything but an `Opening` asset of the same kinds, `Clearance` on anything but an `Entity`, `OpeningClearance` on anything but an `Opening`);
+  - an invalid box (the D10 rules), clearance boxes included; a clearance without occupancy (it would claim nothing, D11), or one whose box overlaps the asset's own box (the item would collide with its own reservation); an opening clearance depth that is negative or not finite;
+  - weights and factors not positive (only a theme's `Weight` may be 0); a degeneration bound negative or not finite, or `MinDegeneration` above `MaxDegeneration`;
+  - every theme with `Weight` 0 (a warning: `Execute` can't generate a config from such a catalog);
+  - a default panel that doesn't fit the boundary type key or kind it is listed under, a default fill panel that doesn't stretch in X and Z, a default opening asset that doesn't fit its opening kind and the boundary kind of its boundary role, or a default secret opening without the `secret` tag;
   - an `Opening` asset without `Fits`, `Clear` or `Frame`, a `Clear` range with min above max or a non-positive value, or `Fits` on an `Entity`, `Filler` or `Seam` asset;
+  - a spot light without `Direction` or with an `Angle` outside (0°, 180°);
   - a theme without defaults for any role a builder may leave 0 (a warning);
-  - an include matching nothing (a warning).
+  - an include with `Exclude` but no `Tags` (an error), or matching nothing (a warning);
+  - in `degeneration.json`: a degeneration include whose `MinDegeneration` isn't above 0, or whose `Themes` names an unknown theme (errors); a `FullDegeneration` that isn't positive (an error); decay factors fall under the factor check above;
+  - a knob value whose `Exclude` empties a normal include, e.g. the include `home, tv` matching nothing with `era = soviet` (a warning);
+  - a default, resolved with a knob value, that carries a tag the knob value excludes. Example: home's default `Door` in `wall.interior` is tagged `modern`, which `era = soviet` excludes, so the knob value should override that default (a warning). It is checked per subtheme, zone and knob value, with the other knobs at their default values.
 
-  Building a `ThmCatalog` runs these checks and throws when there are errors.
-- **Map against catalog** (a new stage of `LevelMapValidation.Validate`, run when a catalog is given; the generator passes the world's snapshot):
-  - every playable leaf resolves to a non-zero theme, and every resolved theme, subtheme and zone exists in the catalog (from MAP-NOTES);
-  - every non-reservation entity type is an `Entity` asset with the same box and occupancy;
+  Building a `ThmCatalog` runs these checks and throws when there are errors. The world reader is the exception: it builds indexes only (decision 10).
+- **Map against catalog** (a new stage of `LevelMapValidation.Validate`, run when the world has a catalog; `Validate` already takes the world, so it reads `Meta.Catalog`):
+  - every playable leaf resolves to a non-zero theme, every resolved theme, subtheme and zone exists in the catalog (from MAP-NOTES), and the zone is allowed by its subtheme's `Zones`;
+  - every entity type used by a live non-`Reserve` entity is an `Entity` asset with the same box and occupancy. Reserve is a kind of the entity, not of its type (D11), so the check goes through the entities;
   - every piece key is an asset;
-  - every opening `Asset` fits its opening's kind, each `Inset` margin is at least the asset's frame width on that side, and the clear size lies within its `Clear` range (errors); with `Asset` 0, the same checks against the resolved default asset give warnings;
+  - every opening `Asset` fits its opening's kind and boundary kind, each `Inset` margin is at least the frame width on that side (for joined openings, the frame of the part the links select), and the clear size lies within its `Clear` range (errors). With `Asset` 0, the same checks against the resolved default asset give warnings;
+  - a secret opening whose asset lacks the `secret` tag (a warning);
+  - an entity `Variant` beyond its type asset's variants (an error). A `Reserve` entity with a `Variant` is an error too; that check needs no catalog;
+  - a face `Dominant` set on a face without a boundary (an error, like finishes there; it belongs to the geometry checks, which run without a catalog), or naming a side whose cell resolves to no theme (a warning; the realizer ignores it); the faces of one opening's rect with different `Dominant` values (a warning);
   - every finish is a material.
+- **Degeneration** (a map check that needs no catalog, with new map issue codes): `LilMap.Degeneration` and every area's `Degeneration` must be finite and at least 0 (errors).
 
 ## Config
 
-`CnfStyle`:
-- `Themes: CnfStyleTheme[]`, each with `Theme`, `Weight`, `Subtheme?` and `Knobs` (knob → value). An empty list means every theme in the catalog with equal weight.
-- `CnfStyle.Validate()` checks only its shape. `LevelGenSession.Start` checks it against the catalog (unknown theme or knob → `ArgumentException`).
+*(Decided 2026-12-13, open question 14.)* The config step decides what kind of level it is (which themes, which knob values); the map step decides where each part goes (decision 9).
 
-`LevelGenConfig.Execute(PropMain, catalog)` resolves the style: with `ManyThemes` off it picks one theme entry, and with it on it lists several, which 05's root builder assigns to graph style groups.
+`CnfStyle`:
+- `Themes: CnfStyleTheme[]`, one entry per theme, each with:
+  - `Theme` (key; a theme appears at most once);
+  - `Weight` (> 0): its chance when the root builder picks a group's theme;
+  - `Subthemes` (subtheme key → weight > 0): the subthemes the root builder may pick; empty = all of the theme's subthemes, by their own `Weight`;
+  - `Knobs` (knob → value). A knob not named takes its `Default`: knob values are never drawn after the config step.
+- Knob values are per theme, so level-wide (decision 6). An area stores its theme and subtheme, not a config entry, so the realizer and builders find the knob values by the theme key. Two entries of one theme with different knob values couldn't be told apart.
+- An empty list means every theme in the catalog whose `Weight` is above 0, by its `Weight`, each with default knob values (for hand-written configs).
+- `CnfStyle.Validate()` checks only its shape (a duplicate theme, a weight not positive). `LevelGenSession.Start` checks it against the catalog (unknown theme, subtheme, knob or knob value → `ArgumentException`).
+
+`LevelGenConfig.Execute(PropMain, ThmCatalog)` fills `CnfStyle` (`StyleResolver`, with its own sub-seed as now):
+- **Themes:** one theme with `ManyThemes` off; with it on, up to `GroupCount` different themes. They are drawn by `ThmTheme.Weight` without replacement, from the themes in ordinal key order; a theme with `Weight` 0 is never drawn. Each listed theme gets entry weight 1, since the draw already used the theme weights. Fewer themes than groups is fine: themes repeat across groups (decision 9).
+- **Subthemes:** left empty. The root builder picks them at map time, because whether a group suits a mansion or a studio depends on its size in the graph.
+- **Knob values:** every knob of every listed theme, drawn by `ThmKnobValue.Weight` in knob key order and written out explicitly.
+- `StyleResolver` needs the group count, so `ConfigGenerator` resolves the graph's `CnfProcNodeStyleOpt.GroupCount` first. Each resolver has its own sub-seed, so the order changes no result.
+- Deterministic for the same `PropMain` (with a text seed) and the same catalog. A catalog without any theme whose `Weight` is above 0 → `ArgumentException`.
+
+Why in the config step:
+- Knob variety: without it, every generated level would use each theme's default knob values.
+- The realizer and every builder read knob values from the config anyway. Picking them at map time would need them stored in the world or re-derived everywhere.
+- The config shows the level's style ("home, era = soviet"), and the editor can change it and generate again ("the same level, but modern").
+- It follows the existing pattern: resolvers turn properties into concrete values, as `GraphResolver` already draws the group count. Theme fields in `PropMain` (a preferred theme) can come later without an API change.
 
 ## Phases
 
@@ -336,34 +577,39 @@ Stop after each. Names are provisional.
 
 - **T1. Data and JSON:**
   - the `Data/Theme` records and enums;
-  - serializer methods (`SerializeAssets`/`DeserializeAssets`, `SerializeTheme`/`DeserializeTheme`) with the shared options and a `Vector3` converter;
-  - `ThmCatalog.Create(assets, themes)` (indexes only).
-  - Tests: round trip, unknown members rejected, enums by name, a version mismatch rejected, sorted indexes independent of JSON order.
+  - serializer methods (`SerializeAssets`/`DeserializeAssets`, `SerializeDegeneration`/`DeserializeDegeneration`, `SerializeTheme`/`DeserializeTheme`) with the shared options (now with `AllowDuplicateProperties = false`) and a `Vector3` converter;
+  - `ThmCatalog.Create(assets, degeneration, themes)` (indexes only).
+  - Tests: round trip, unknown members and duplicate keys rejected, enums by name, a version mismatch rejected, sorted indexes independent of JSON order.
 - **T2. Catalog checks:** `ThemeCatalogValidation` and the 500–599 codes; `Create` throws on errors. Tests: one per code, plus a clean catalog.
 - **T3. Selection:**
-  - `ThmQuery`, `ThemeSelector` (candidates, weights, degeneration, box limit);
-  - merged contexts and defaults;
-  - `BorderBoundaryType`, `AddToMap`.
-  - Tests: determinism, filters, preference math, exclusions turning soft, degeneration ranges of includes, ties sorted by key, empty results.
+  - `ThmQuery`, `ThemeSelector` (candidates, integer weights, degeneration, box limit, opening slots), material queries;
+  - merged contexts and defaults (knob values included), resolved enclosure;
+  - the dominance order, boundary roles, `BorderBoundaryType`, `FitOpening`, `AddToMap`, `Clearances`.
+  - Tests: determinism, filters, preference math (fade, rounding, context override per tag, knob values and area tags multiplying on top), include exclusions and a narrower include adding what a broader one excludes, knob exclusions removing what normal includes admit at every degeneration but not what includes with a degeneration range admit (an asset admitted by both still comes through), joined knob exclusions, the scope (`Prefer` reaching openings and materials, knob exclusions not reaching variants), variant weights from a look's own tags only (asset tags don't skew the draw), degeneration ranges of includes, ties sorted by key, empty results, openings fitting by kind, boundary kind and slot; enclosure resolved theme → subtheme → zone; the dominance order (enclosure before `StructuralRank`, then ranks and keys); boundary roles from the two sides; `Clearances`: an item's boxes at its position and rotation, an opening's reservations over the cells of its clear area on the side `Front` names and on the other, depths rounded up to whole cells, stopping at free void, solid cells and blocking faces (none when the first layer can't be held), equal boxes sharing one type; fade at degeneration 0, half of `FullDegeneration`, `FullDegeneration` and above it (flat, never inverted); include ranges in config units, with an open `MaxDegeneration`; a query at a pristine room's degeneration not admitting what the degraded flat's admits; degeneration includes joining the candidates of every theme their `Themes` admit, exempt from knob exclusions; the decay ramp having no effect at 0 and its full factor at `FullDegeneration` and above, on entities and variants alike.
 - **T4. Debug catalog and placeholder:**
-  - `ThmDebugCatalog.Create()` (public, built in code), holding today's `debug.*` look as assets, materials and boundary types (its door and window frames equal their insets, so no wall fill appears);
+  - `DebugThemeCatalog.Create()` (public, built in code; no `Thm` prefix, which is for data), holding today's `debug.*` look as assets, materials and boundary types, and empty degeneration data (default `FullDegeneration`, no decay context, no degeneration includes). Its door and window frames equal their insets, so no wall fill appears; the door has no bottom frame, and its fixed clear height matches the debug slab's threshold;
   - the placeholder sets theme `debug` on `outside`;
-  - the placeholder's entity types come from assets, and its tables from the catalog;
-  - `LilOpening.Asset`, `MapBuildContext.Catalog`;
-  - `LilWorld.Meta` with the catalog snapshot: its world-format section, and sharing in `WorldCopy`.
-  - Tests: the placeholder output equals today's apart from keys; the map validates clean; the snapshot round-trips and gives identical bytes for the same seed and catalog; a resumed or loaded world keeps generating from its snapshot even when a different catalog is at hand; the snapshot holds the whole catalog, including themes the style doesn't use.
-- **T5. Realizer:** `MapRealizerCatalog` (theme cache, panels and half panels, materials on pieces, openings and parts, wall fill around frames smaller than their rect, entities and variants, fillers); `LilPieceMaterials`; the placeholder realizer removed. Tests: hand-made maps with one theme and with two themes across a wall; a 2×2 doorway with a narrower door gets its frame plus wall fill on each side with the right finishes, and a 1×2 door whose frame equals its inset gets no fill; incremental equals full; variants are stable when realized in a different order.
-- **T6. Borders and map checks:** seams; the catalog stage of map validation. Tests: hand-made border cases from the Theme borders table.
+  - the placeholder's entity types come from assets, and its tables from the catalog; the wardrobe's and the doors' clearances come from their assets through `Clearances` (`FrontClearance`, `DoorClearance` and the placeholder's own door reservation step dropped). Door reservations are now bound to their doors, and a door also clears its outer side where that can be held;
+  - `LilOpening.Asset`, `Front`, `Mirrored`; `LilFace.Dominant`; `LilEntity.Variant` (map format and editor); `MapBuildContext.Catalog`;
+  - `LilMap.Degeneration` and `LilMapArea.Degeneration` (with `LilAreaSpec`; map format, serializer and editor), `LevelMapQueries.ResolveDegeneration`, the degeneration map check; the root step copies `CnfGeneral.Degeneration` into the map;
+  - the root step interns the catalog's realizer keys and default finishes (Realization, Keys and finishes);
+  - `LilWorld.Meta` with the catalog snapshot: its world-format section, loading without checks, and sharing in `WorldCopy`;
+  - until T7, the generator gets the debug catalog internally.
+  - Tests: the map validates clean; doors and the wardrobe carry their reservations, bound to them; the snapshot (degeneration data included) round-trips and gives identical bytes for the same seed and catalog; a resumed or loaded world keeps generating from its snapshot even when a different catalog is at hand; the snapshot holds the whole catalog, including themes the style doesn't use; a world whose catalog fails a check still loads; a stepped and a full run give identical string and finish tables. That the placeholder output equals today's apart from keys and the door clearances is checked once during T4, not kept as a test (no full-pipeline regression tests, AGENTS.md). Degeneration: an area inherits its parent's value, an override applies to its subtree, a root falls back to the map's value; the fields round-trip; a negative or non-finite value is an error; a resumed world keeps its own value when given a config with another one; `AddArea` stores the spec's value.
+- **T5. Realizer:** `MapRealizerCatalog` (dependency boxes on both sides, theme cache, dressing paths, panel sides, panels and half panels, solid surfaces, materials on pieces, openings, parts, mirror twins and secret openings, wall fill around frames smaller than their rect, entities and variants, fillers); `LilPieceMaterials`; the placeholder realizer removed.
+  - Tests: hand-made maps with one theme and with two themes across a wall; half panels and two-sided panels on X, Y and Z faces show each side's material on that side; a 2×2 doorway with a narrower door gets its frame plus fill on each side with the right finishes and none below the door, and a 1×2 door whose frame equals its inset gets no fill; a solid surface with and without cladding; a secret door with `Asset` 0 gets the secret default; incremental equals full, including an ownership change on side A of a face on a chunk plane; variants are stable when realized in a different order; one look per room and asset, one facade look per building across several rooms, `Piece`-scoped props varying within a room; a rising variant weight switching rooms one way only; an entity's own `Variant` kept, including a forced base look; a pristine room in a degraded flat drawing its looks with its own degeneration while the facade uses the building's.
+- **T6. Borders and map checks:** seams (with `Cells` sources) and door thresholds; the catalog stage of map validation, and the `Dominant` checks. Tests: hand-made border cases from the Theme borders tables, including its examples; dominance by enclosure before `StructuralRank`, within one theme by subtheme and zone `Rank`, and by key order when the ranks are equal; a door between a street and a hall gets the house's `wall.exterior` default; a `Dominant` override changes a face's dressing and its opening's default; undersides dressed by the space above.
 - **T7. Public API, sweep and docs:**
-  - `LevelGenSession.Start(…, catalog)`, `LevelGenConfig.Execute(…, catalog)`, `CnfStyle`;
+  - `LevelGenSession.Start(…, catalog)`; `CnfStyle` and its checks; `LevelGenConfig.Execute(PropMain, catalog)` with `StyleResolver`, the group count resolved before style;
   - the seed sweep runs with the debug catalog;
-  - `GENERATOR.md`, `MAP.md`, MAP-NOTES D7 and D10 revised (and the stale "07" references in D10 and `UNDERTAKING_02.md` corrected);
+  - `GENERATOR.md` (degeneration is map-wide with per-area overrides, fixed during play), `MAP.md` (transitions between themes are now partly realization's: seams), MAP-NOTES D4 (area degeneration inherits; the game can read it for local effects), D7, D10, D11 (clearances come from asset data) and the 04 entry of its undertaking list revised (and the stale "07" references in D10 and `UNDERTAKING_02.md` corrected);
   - editor follow-up (separate repository, planned with the user): read the new keys, lights from `ThmLight`, and materials from the pieces.
+  - Tests: `Execute` gives the same config for the same properties and catalog; one theme with `ManyThemes` off, up to `GroupCount` different themes with it on, never a theme of `Weight` 0, and an `ArgumentException` when no theme can be drawn; every knob of every listed theme named, drawn by weight; `CnfStyle.Validate` rejecting a duplicate theme and weights not positive; `Start` rejecting unknown themes, subthemes, knobs and knob values.
 
 ## Done when
 
 - `dotnet build` and `dotnet test` pass.
-- The placeholder room is generated and realized through the debug catalog, validates clean against it (map and catalog stages), and the same seed gives the same world.
+- The placeholder room is generated and realized through the debug catalog, validates clean against it (map and catalog stages), and the same seed gives the same world. A stepped and a full run give the same tables and the same pieces up to order.
 - A hand-made two-theme map realizes its borders by the rules above without any pair-specific data.
 
 ## Open questions
@@ -378,8 +624,105 @@ Stop after each. Names are provisional.
 6. ~~**Graph.**~~ Decided 2026-12-13: the hook as proposed (decision 9): one theme path per style group, chosen at map time by 05's root builder; zones carry the listed graph hints; themes repeat when there are more groups than themes. Details in 05.
 7. ~~**Multi-cell panels.**~~ Decided 2026-12-13: 1 × 1 panels only in 04; multi-cell panels stay planned for a later undertaking (see Non-goals). Deferring is cheap: the span is an added field with a 1 × 1 default, and only the realizer's panel step changes.
 8. ~~**Light data.**~~ Decided 2026-12-13: in the catalog (`ThmAsset.Light`, engine-neutral units), so every engine lights a level the same way and the generator can reason about light and darkness. Leaving it to the consumer was rejected: the generator would be blind to light, engines could differ, and each consumer would keep its own table.
+9. ~~**Dominant path within one theme.**~~ Decided 2026-12-13: an optional `Rank` on subthemes and zones (default 0), higher wins; on equal ranks, ordinal key order (see Glossary, Dominant path). Needed because two groups `home/studio` and `home/mansion`, or a hall and a bathroom, tie on the theme while their defaults differ (boundary types, doors, seams, fillers). Key order alone was rejected: it would pick arbitrarily, e.g. a bathroom's door decided by the hall.
+10. ~~**Exterior surfaces.**~~ Decided 2026-12-13: an enclosure order for every border, plus a per-face override.
+    - The decision:
+      - `ThmZone.Outdoor` became `Enclosure` (`Open`, `Attached`, `Enclosed`) on theme, subtheme and zone;
+      - the dominant path ranks enclosure first, before `StructuralRank` (Glossary);
+      - interior sides are dressed by their own path, exterior sides and railings by the dominant path, and an underside by the space above it (Glossary, Dressing path);
+      - default openings are keyed by boundary role, so a front door differs from an interior door;
+      - `LilFace.Dominant`, null on almost every face, lets a builder name the dominant side of one face (Map changes).
+    - Why: the first draft had no order among outdoor spaces, and the review's indoor-first patch kept that gap. A street dressed a balcony's underside and railing, and a garden's fence. Theme strength also decided envelope questions: a street theme ranked above a house would have picked the house's front door, and with kind-keyed defaults that door was the bathroom door anyway. Enclosure belongs to the space, not to the theme, so theme designers don't have to rank outdoor themes below building themes.
+    - Rejected:
+      - patching only the underside (railings, fences and front doors stay wrong);
+      - marking structures in the area tree, with exterior sides belonging to the building that contains the face. It depends on how 05 cuts the tree, needs walks up the tree for every face, and still needs an order for ties.
+    - The override is the escape for what the order can't know: which building an `Attached` space belongs to.
+    - Pictured in `img/enclosure-borders.svg` (under Theme borders): the review draft against option B on one street, and the slab rule.
+11. ~~**Context merge and scope.**~~ Analysed and decided 2026-12-13, all four points (below); the result is in Selection, Context and Variants.
+    - **What the context is.** At selection time, a merged bag of `Prefer` factors (tag → weight factor), `Require` tags (every candidate must have them) and `Exclude` tags (no candidate may have them). It comes from five sources: the theme, subtheme and zone (the path), the knob values (style) and the leaf area's tags. The first draft defined only:
+      - `Prefer` factors from all levels multiply;
+      - `Require` and `Exclude` lists are joined;
+      - `Require` is always hard;
+      - `Exclude` is hard until degeneration reaches `ExcludeSoftFrom`, then a small factor.
+    - **Problems.**
+      1. *A more specific level can't contradict a general one.* This only matters for a tag named at two or more levels: different tags combine the same way under any rule.
+         - A hospital theme excludes `toy`; its `pediatric_ward` zone has an include `{ "tags": ["toy"], "zones": ["pediatric_ward"] }`. The joined exclusion blocks the toys anyway, so the include is dead data.
+         - A mansion subtheme prefers `cheap: 0.05`; a `servants_room` zone says `cheap: 3`. Multiplied, that gives 0.15, so cheap things stay strongly avoided, and the zone can't say "cheap is normal here".
+         - Stacking runs the other way too: theme `cozy: 2`, zone `cozy: 3` and an area tag `cozy` (× 2) give 12. To predict a weight, an author multiplies factors spread over several files.
+      2. *`Require` ignores degeneration while `Exclude` doesn't.* A hospital has `Require: [clinical]` and an include `{ "tags": ["home", "furniture"], "minDegeneration": 100 }` (a sofa in a degenerated hospital). Home furniture lacks `clinical`, so it never appears at any degeneration. The check "an include matching nothing" doesn't catch it, because the include itself matches assets. `Exclude` was softened for exactly this case; `Require` was forgotten.
+      3. *It is undefined which selections the context applies to.* The first draft spoke of "candidate assets", meaning furniture. Openings, materials and variants are selected too now.
+         - If the hospital's `Require: [clinical]` applies to doors and materials, every hospital door, wallpaper and floor needs that tag, or those queries return nothing.
+         - If it doesn't, a mansion's `luxury` preference doesn't reach its doors and wallpapers either.
+         - Defaults (panels, fillers, seams, default openings and finishes) must stay untouched: they are fixed data, and finish 0 resolves without a random draw.
+      4. *Where style and area tags enter.* With multiplication the order doesn't matter; with overrides it does. A zone that names `modern` shouldn't cancel `era = soviet`: style is a separate dimension that tints every zone. This is the reverse of Defaults, where the zone beats the knob (bathroom tiles over soviet wallpaper). The asymmetry is deliberate: a default is a single pick that must fit the room's function, while the context only shifts weights.
+    - **Proposal A** (the review's; rejected for point 2):
+      - path levels override per tag; knob values and area tags multiply and add on top;
+      - the context applies to every selection query, never to defaults;
+      - `Require` turns soft with degeneration, like `Exclude`.
 
-No questions are open at the moment. Designing `UNDERTAKING_05.md` may raise new ones.
+      It fixes problems 1, 2 and 4. What remains of 3: a theme-wide `Require` reaches doors and materials, so authors must tag every asset kind. Two mechanisms also still say yes or no about the same assets: includes admit them, context rules reject them.
+    - **Proposal B** (recommended; chosen for point 2 and now written in Selection, Context): no hard rules in path contexts. Includes already do hard selection per theme, subtheme, zone and degeneration. Several includes matching one asset are effectively unioned (the highest weight wins), so a zone include re-allows what a broader include left out, and a degenerated include is just another include.
+      - Path contexts (theme, subtheme, zone) hold `Prefer` only, overriding per tag (problem 1).
+      - `ThmInclude` gains `Exclude` (tags), e.g. `{ "tags": ["furniture"], "exclude": ["toy"] }` for a prison. A "clinical hospital" is simply what the hospital includes. Problem 2 can't arise.
+      - Knob values keep `Prefer`, multiplied on top, and a hard `Exclude` for anachronisms (no flat-screen TV with `era = soviet`). Knob values have no includes, and a low `Prefer` isn't enough: weights are rounded to at least 1, so the TV would still turn up now and then. The knob's `Exclude` turns soft above `ExcludeSoftFrom`; a smartphone in a degenerated soviet flat suits Limbo. Knob values get no `Require`. (Point 3 replaced the softening with an exemption for includes with a degeneration range.)
+      - Area tags stay a soft `Prefer` factor (`AreaTagFactor`) on top.
+      - Scope (problem 3): `Prefer` applies to every selection (entities, openings, materials) and to variants. A knob's `Exclude` applies to entities, openings and materials, but not to variants, since a variant can't be taken away from its asset. Defaults are never affected. (Point 4 kept this scope but corrected the reason for variants: see there.)
+      - The builder's own query `Require` and `Exclude` stay hard, as now.
+      - Cost: theme-wide hard rules can't be written once in the context. They go into the includes, which is where a theme states what it contains anyway.
+    - **To decide:**
+      1. ~~When a theme, subtheme or zone names the same `Prefer` tag, does the most specific level override, or do the factors multiply?~~ Decided 2026-12-13: **override**. The most specific path level that names a tag sets its factor, so a servants' room's `cheap: 3` means 3. Knob values and area tags still multiply on top (problem 4). Accepted cost: a level states an absolute factor and can't scale its parent's, so changing a theme's factor doesn't reach a zone that names the same tag.
+      2. ~~Do `Require` and `Exclude` leave path contexts, with hard rules moved into includes (B)? Or do they stay, with `Require` softened like `Exclude` (A)?~~ Decided 2026-12-13: **B**.
+         - Path contexts are `Prefer` only, and `ThmInclude` gains `Exclude`.
+         - Why: under A, two layers decide whether an asset may appear and can disagree. An include says yes, a context rule says no, and the outcome depends on per-tag overrides, the degeneration threshold and a penalty factor. A pediatric ward would have to name both `toy` and `clinical` in its `Prefer` just to undo its theme's rules. A degenerated include would be throttled by `ExcludeSoftFrom`. A broad include plus a softened `Require` would let other themes' objects leak in, against decision 4. And dead includes would need a new cross-check.
+         - Under B, the includes admit, the context only weighs, and the existing checks see everything.
+         - Accepted cost: a theme-wide "never X" is written as `exclude` on each broad include that could match X.
+      3. ~~Do knob values keep a hard `Exclude` for anachronisms, softened by degeneration?~~ Decided 2026-12-13: **a hard `Exclude`, with includes that have a degeneration range exempt** (option C).
+         - The rule: a knob value's `Exclude` removes what the theme's normal includes (`MinDegeneration` 0) admit, at every degeneration. Includes with `MinDegeneration` above 0 are deliberate intrusions and are exempt, so degenerated content appears exactly as its include says. Several knobs' lists are joined, and knob values get no `Require`.
+         - Why a hard rule at all: knob values have no includes, and `Prefer` can't say "never". Weights are rounded to at least 1, so with `WeightScale` 100, five soviet TVs at 400 each and five modern ones at 1, about 1 TV pick in 400 would be modern at degeneration 0.
+         - Rejected:
+           - `Prefer` only (option A): anachronisms in levels that should look clean;
+           - an exclusion that softens above `ExcludeSoftFrom` (option B): two constants (the threshold and a penalty factor), excluded items leaking in implicitly, and an explicit intrusion include throttled by a rule, which is point 2's conflict in small;
+           - a `Prefer` factor of 0 as "never" (it would fade smoothly, `fade(0, d) = t`): a hard rule disguised as a preference, available again in path contexts, and it would block an intrusion include at degeneration 0.
+         - Accepted:
+           - a degenerated soviet flat shows modern things only where an include says so;
+           - a zone can't lift a knob's exclusion.
+         - `ExcludeSoftFrom` and the penalty factor are gone from the design.
+      4. ~~Scope: `Prefer` for all selections including variants; `Exclude` for all selections except variants; nothing for defaults?~~ Decided 2026-12-13: **yes, with two corrections** (Selection, Context and Variants).
+         - Scope: `Prefer` reaches entities, openings, materials and variants. A knob's `Exclude` reaches entities, openings and materials. Defaults are untouched. Each choice uses the context of its own path: the entity's area, an opening's dominant path, the dressing path of a material's side, the leaf area of a variant.
+         - Variants get no knob `Exclude` because of degeneration, not because "a variant can't be taken away" (any variant could be, as long as the base look remains). Variants are mostly condition looks, and `Prefer` fades while a knob `Exclude` never does. With `cleanliness = clean` preferring `worn: 0.1`, worn looks rise from 9% at degeneration 0 to 35% at 100 and 50% at 200 (`FullDegeneration`), and further with the decay context added later; an exclusion would keep a "clean" level spotless even when fully degenerated.
+         - Correction 1, variant weights: a look counts only its own tags, and the base look is neutral. The first rule weighted the base look by the asset's tags. That made a studio's `cheap: 3` favour the clean look 3 : 1, and made a mansion's `cheap: 0.05` turn a cheap sofa worn 95% of the time.
+         - Correction 2, defaults: they bypass selection, so a knob's `Exclude` doesn't filter them. A new catalog warning flags a default, resolved with a knob value, that carries a tag the knob value excludes; the knob value should override it with its own partial `Defaults`.
+12. ~~**Variant seeding.**~~ Decided 2026-12-13 (Selection, Variants; Map changes).
+    - The problem: the first draft seeded each piece by its source, so every metre of wall and every chair drew its own look: patchwork walls, mismatched dining chairs. The seed decides what matches what, and variants hold two kinds of looks. Style looks (colour, fabric, wallpaper tint) should match within a set or room; condition looks (`worn`, `broken`) are individual in reality.
+    - The decision:
+      1. The default seed is the scope area plus the asset key: `Derive(area.Seed, VariantChannel, FromText(assetKey))`, from stable data only.
+      2. Exterior sides, undersides and railings use the area that sets the dressing path's subtheme (the building), so a facade doesn't change look at every room. Interior sides and entities use their leaf.
+      3. `ThmAsset.VariantScope` (`Area` by default, or `Piece`) lets props that should vary individually (books, bottles, plates) seed by their own source.
+      4. The draw is one uniform value per seed, picked by cumulative weight in variant order. When the same seed is generated at a higher degeneration, rooms switch one by one and never back.
+      5. `LilEntity.Variant: int?` is included now: null = drawn, otherwise the look to use (0 = base). It serves deliberate looks (a story POI's broken TV) and two different sets in one room.
+    - Rejected:
+      - per piece for everything: patchwork walls and mismatched sets;
+      - two variant axes (style per area, condition per piece): each piece would need a combined material set and a second map field, and consumers would have to merge overrides.
+    - Accepted: condition looks change per room. Damage to single pieces is left to degeneration effects in 07.
+13. ~~**Asset clearance.**~~ Decided 2026-12-13: in the asset data, for entities and openings.
+    - `Entity` assets have `Clearance`: `ThmClearance` boxes in the asset's frame.
+    - `Opening` assets have `OpeningClearance`: a depth for the front and the back side (`ThmOpeningClearance`). Depths, not boxes, because an opening's clear area moves within its rect and may stretch.
+    - Why: D7 lists placement rules among the data an asset needs, and 05's builders need keep-clear space for most furniture and every door. The space belongs to the model (how far its doors swing, which sides a bed is used from). So a mansion wardrobe gets a deeper clearance than a studio one, a double door more than a toilet door, and every builder uses the same rule with no table of its own.
+    - Mechanism unchanged: each reservation is a D11 entity, placed with its owner and bound to it (D12). The asset supplies the shape; the `Clearances` helper turns it into reservation specs and adds their types.
+    - Rejected: builders keeping their own clearance rules, as the placeholder does. Every builder would need a table keyed by asset, kept in step with the catalog by hand.
+    - Not covered: path reservations between doors, which are routing, not asset data.
+14. ~~**Config and catalog.**~~ Decided 2026-12-13: option B, `LevelGenConfig.Execute(PropMain, ThmCatalog)` fills `CnfStyle` (see Config).
+    - The review proposed option A: `Execute` takes no catalog, the generated `CnfStyle` stays empty, and themes are picked only at map time. It argued there was nothing to resolve while `PropMain` has no theme fields. That missed knob values: nothing would draw them, so every generated level would use each theme's default knob values.
+    - Rejected:
+      - A: no knob variety, and the config doesn't show the level's style;
+      - A′ (no catalog in `Execute`, knob values drawn at map time): the realizer and builders read knob values from the config, so map-time values would need storing in the world or re-deriving everywhere, and they would be invisible in the config.
+    - Points decided with it:
+      1. `CnfStyle` holds one entry per theme, with knob values per theme and subthemes as a weighted list. Needed under any option: an area doesn't record which config entry it came from, so two entries of one theme with different knob values couldn't be told apart.
+      2. `ThmKnobValue.Weight` (default 1) and `ThmTheme.Weight` (default 1; 0 = only when a config names it) weight the draws.
+      3. Subthemes are picked at map time, by the root builder, to fit the group.
+      4. With `ManyThemes`, up to `GroupCount` different themes are listed, and the root builder gives each listed theme a group first (decision 9). So a generated config never lists a theme the level doesn't use.
+
+Questions 9–14 come from the review of 2026-12-13; all are decided. Designing `UNDERTAKING_05.md` may raise new ones.
 
 ## History
 
@@ -396,3 +739,90 @@ No questions are open at the moment. Designing `UNDERTAKING_05.md` may raise new
 - 2026-12-13: `ThmTheme.Borrow` dropped: objects of another theme are ordinary includes of the receiving theme with a degeneration range; bigger intrusions are left to morphers.
 - 2026-12-13: `Fits` revised: panels fit boundary type keys as well as kinds (defaults `Panels.ByType` before `ByKind`, so a glass wall never gets a plaster panel); `Fits` dropped for fillers and seams; opening assets carry their `Inset`, which builders copy when they cut the opening (checked by the map validation).
 - 2026-12-13: opening frames may be smaller than their rect: opening assets declare `Clear` and `Frame` instead of an inset to copy; builders place the clear area in the rect; the realizer fills the rest of the rect with each side's half panels. No map format change.
+- 2026-12-13: review against the code and earlier undertakings.
+  - Errors fixed:
+    - realization dependencies now cover both sides of faces and openings;
+    - realizer keys and default finishes are interned at the root step, so tables don't depend on where generation stops;
+    - panel sides are named in model terms, with a per-axis mapping;
+    - piece variant 0 is the base look;
+    - the knob example lists its default value;
+    - the door example accounts for the centred floor slab and threshold, with the picture updated;
+    - weights use no `Math.Pow` and are rounded before the roll;
+    - decision 9 covers groups that aren't contiguous and nodes without a group.
+  - Added:
+    - dominant *path* (dominance within one theme);
+    - material includes and queries; knob values with defaults; `ThmZone.Outdoor` and the surface-role rules;
+    - solid-surface and secret-opening realization; fill panels;
+    - openings keyed by kind and boundary kind, with `Front`, `Mirrored` and `Mirror` twins; part frames for joined openings; `FitOpening`;
+    - context merge and scope; `AreaTagFactor`; degeneration 0 until 07;
+    - spot angle and an intensity scale for lights; `From = Piece` limited to panels, fillers and seams;
+    - check fixes; loading without checks; duplicate JSON keys rejected;
+    - `DebugThemeCatalog` naming; T4 to T7 adjusted.
+  - New open questions 9–14.
+- 2026-12-13: question 9 decided: subthemes and zones get an optional `Rank` (default 0) for dominance within one theme; ordinal key order breaks ties.
+- 2026-12-13: question 10 decided: the borders model is generalized.
+  - `Enclosure` (`Open`, `Attached`, `Enclosed`) replaces `ThmZone.Outdoor` and ranks first in the dominant path.
+  - Dressing paths: interior sides own; exterior sides and railings dominant; undersides from the space above.
+  - Boundary roles are derived from the two sides, and default openings are keyed by them.
+  - `LilFace.Dominant` added as a per-face override; theme border examples added, pictured in `img/enclosure-borders.svg`.
+- 2026-12-13: question 11 analysed.
+  - The four problems are spelled out: levels can't contradict each other, `Require` ignores degeneration, the scope is undefined, and the place of style and area tags is unclear.
+  - Proposal B (no hard rules in path contexts; includes gain `Exclude`; knob values keep a hard `Exclude`) is recommended over the review's proposal A.
+  - Four points are left to decide.
+- 2026-12-13: question 11, point 1 decided: the same `Prefer` tag at several path levels is overridden by the most specific level; knob values and area tags multiply on top.
+- 2026-12-13: question 11, point 2 decided: proposal B.
+  - Path contexts are `Prefer` only (`ThmContext` lost `Require` and `Exclude`), and `ThmInclude` gained `Exclude`.
+  - Selection, Context rewritten accordingly, with points 3 (knob `Exclude`) and 4 (scope) marked as proposed.
+  - Decision 4, the include check and the T3 tests adjusted.
+- 2026-12-13: question 11, point 3 decided (option C).
+  - Knob values keep a hard `Exclude`. It removes what the theme's normal includes admit, at every degeneration; includes with a degeneration range are exempt.
+  - `ExcludeSoftFrom` dropped.
+  - New warning for a knob value that empties a normal include; Selection, decision 4, `ThmKnobValue` and the T3 tests adjusted.
+- 2026-12-13: question 11, point 4 decided; question 11 closed.
+  - Scope as proposed, written as a table in Selection, Context: `Prefer` for every selection and variants, a knob's `Exclude` for every selection but not variants, nothing for defaults.
+  - The reason for variants corrected: `Prefer` fades with degeneration, so worn looks can return.
+  - Variant weights now count only a look's own tags (the base look is neutral).
+  - New warning for a default that carries a tag its knob value excludes.
+- 2026-12-13: question 12 decided.
+  - Variants are seeded by scope area plus asset key, from `LilMapArea.Seed` and `SeedDerivation.FromText`.
+  - Exterior sides, undersides and railings use the area that sets the subtheme (one facade look per building).
+  - `ThmAsset.VariantScope` (`Area` or `Piece`) added.
+  - One uniform draw per seed by cumulative weight, so rooms switch looks one way only as weights rise.
+  - `LilEntity.Variant: int?` added now (null = drawn), with its map checks and tests in T4 and T5.
+- 2026-12-13: question 13 decided: clearance is asset data.
+  - `ThmAsset.Clearance` (`ThmClearance`: box in the asset's frame and occupancy), `Entity` assets only.
+  - Each box becomes the reservation type `reserve.clearance.<asset key>.<n>`, added by `AddToMap` and placed and bound by the builder as D11 and D12 say.
+  - Catalog checks for clearance boxes; the placeholder's wardrobe clearance moves to its asset in T4.
+- 2026-12-13: openings get clearances too (user's request).
+  - `ThmAsset.OpeningClearance` (`ThmOpeningClearance`: `Front` and `Back` depths in metres).
+  - Each side's reservation covers the cells of the clear area, rounded up to whole cells deep, and shrinks at void, solid cells and blocking faces instead of failing. It is placed unrotated as `reserve.clearance.cells.<x>x<y>x<z>`.
+  - One `Clearances` helper for items and openings returns the reservation specs and adds their types (no longer `AddToMap`). Reservations are bound to their opening as to an item.
+  - In T4 the placeholder's door clearance moves to the debug door asset; door reservations become bound and also clear the outer side.
+- 2026-12-13: question 14 decided: option B; all open questions decided.
+  - `LevelGenConfig.Execute(PropMain, ThmCatalog)`: `StyleResolver` lists one theme, or up to `GroupCount` with `ManyThemes`, and draws every knob value; subthemes are left to map time.
+  - `CnfStyle` reshaped: one entry per theme, weighted subthemes, knob values per theme.
+  - `ThmTheme.Weight` and `ThmKnobValue.Weight` added; the root builder gives every listed theme a group first (decision 9).
+  - Config section rewritten; catalog check, query `Knobs`, example and T7 adjusted.
+- 2026-12-13: degeneration defined (user's clarification): fixed per map, never changing during play, with per-area overrides.
+  - Error fixed: Non-goals claimed no config field held a degeneration, but `CnfGeneral.Degeneration` exists.
+  - Scale: config units (0 = none, open-ended, about 0–220 from the difficulty), in include ranges (`MaxDegeneration` null = no upper bound) and queries too. The fade divides by `FullDegeneration` (200) and is flat above it. Examples and question 11's numbers rescaled.
+  - Map: `LilMap.Degeneration` (copied from the config at the root step) and `LilMapArea.Degeneration` (absolute, null = inherit), resolved by `LevelMapQueries.ResolveDegeneration`; a map check for invalid values.
+  - Selection: the scope-area table now gives every choice its degeneration as well as a variant its seed.
+  - Realization: degeneration cached per leaf, and area degeneration writes stamp their subtree.
+  - The variant draw's reasons reworded for degeneration fixed per map.
+  - Phases T3, T4, T5 and T7 adjusted.
+- 2026-12-13: area degeneration is set by the builder that creates the area, through `LilAreaSpec` in `AddArea` (user's decision).
+  - No setter: neither the area's value nor `LilMap.Degeneration` changes once written, and the area's value is written before the area owns cells.
+  - So degeneration needs no realization stamping (withdrawing that part of the previous entry), and the T5 test for it was dropped; T4 tests that `AddArea` stores the value.
+- 2026-12-13: degeneration data split (option C of three weighed).
+  - `degeneration.json` (`ThmDegeneration`) holds what degeneration does to every theme:
+    - `FullDegeneration`, now data rather than a constant;
+    - a decay context that grows with degeneration (`ramp`);
+    - degeneration includes for assets and materials, with a `Themes` filter and `MinDegeneration` above 0;
+    - room for 07's sections.
+  - What it does to one theme stays in that theme's includes. Decision 4 gives the rule for where an intrusion belongs.
+  - Rejected:
+    - everything in the themes: cross-cutting rules copied into every theme, and no home for 07;
+    - everything in the new file: theme-specific flavour would have to name other files' subthemes and zones, and content that vanishes would need a new mechanism.
+  - The decay context fixes a gap: degeneration only flattened preferences, so worn looks rose only in themes that avoid `worn`.
+  - Decisions 3, 4 and 10, Glossary, Selection (candidates, context, weight), catalog checks, T1, T3 and T4 adjusted; `ThmCatalog.Create` takes the degeneration data.

@@ -1,0 +1,316 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="990" viewBox="0 0 1200 990" font-family="Segoe UI, Arial, sans-serif">
+  <!-- Open question 10 of UNDERTAKING_04 (decided: option B): who dresses exterior surfaces.
+       Top: vertical section (Z up, 1 m = 32 px) through a house (home/studio: hall and living room Enclosed,
+       balcony Attached), a street (city, Open, StructuralRank 20 above home's 10) and the next house's garden
+       (home/mansion, Attached). Boundaries are drawn 6 px thick; the 4 px band on each side of a boundary has
+       the colour of the path that dresses that side. Left: the review draft (indoor side first, otherwise own
+       side; shared parts by StructuralRank). Right: option B (enclosure first).
+       Bottom: the slab rule for equally enclosed sides (1 m = 30 px), and the per-face override. -->
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0 L0 0 0 32" fill="none" stroke="#c9c9c9" stroke-width="1" stroke-dasharray="3 4"/>
+    </pattern>
+    <pattern id="attA" width="8" height="8" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" fill="#fdeedd"/>
+      <path d="M-2 2 L2 -2 M0 8 L8 0 M6 10 L10 6" stroke="#efb47a" stroke-width="1.2"/>
+    </pattern>
+    <pattern id="attB" width="8" height="8" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" fill="#e8f4e3"/>
+      <path d="M-2 2 L2 -2 M0 8 L8 0 M6 10 L10 6" stroke="#9fcf93" stroke-width="1.2"/>
+    </pattern>
+    <pattern id="ground" width="10" height="10" patternUnits="userSpaceOnUse">
+      <rect width="10" height="10" fill="#ddd0bb"/>
+      <path d="M-2 2 L2 -2 M0 10 L10 0 M8 12 L12 8" stroke="#b9a685" stroke-width="1.2"/>
+    </pattern>
+
+    <!-- Everything both options share. Local frame: x = 32 px per metre from the house's left wall,
+         y = -32 px per metre up from the ground's top (z = 0 at y = 0). -->
+    <g id="scene">
+      <!-- spaces -->
+      <rect x="0" y="-192" width="192" height="192" fill="#fde4c8"/>
+      <rect x="192" y="-192" width="256" height="192" fill="#e1e7f0"/>
+      <rect x="192" y="-192" width="64" height="96" fill="url(#attA)"/>
+      <rect x="448" y="-96" width="96" height="96" fill="url(#attB)"/>
+      <rect x="0" y="-224" width="544" height="224" fill="url(#grid)"/>
+      <rect x="-16" y="3" width="576" height="16" fill="url(#ground)"/>
+
+      <!-- bands that are the same in both options (house orange, street blue, garden green) -->
+      <g fill="#e07b24">
+        <rect x="-7" y="-195" width="4" height="192"/>
+        <rect x="3" y="-189" width="4" height="182"/>
+        <rect x="-7" y="-199" width="206" height="4"/>
+        <rect x="0" y="-189" width="189" height="4"/>
+        <rect x="0" y="-103" width="256" height="4"/>
+        <rect x="0" y="-93" width="189" height="4"/>
+        <rect x="185" y="-189" width="4" height="125"/>
+        <rect x="195" y="-189" width="4" height="86"/>
+        <rect x="195" y="-89" width="4" height="25"/>
+        <rect x="250" y="-128" width="4" height="25"/>
+        <rect x="0" y="-7" width="188" height="4"/>
+      </g>
+      <rect x="196" y="-7" width="252" height="4" fill="#4a6fa5"/>
+      <g fill="#3f9a4a">
+        <rect x="451" y="-32" width="4" height="29"/>
+        <rect x="448" y="-7" width="96" height="4"/>
+      </g>
+
+      <!-- boundary cores -->
+      <g fill="#555">
+        <rect x="-16" y="-3" width="576" height="6"/>
+        <rect x="-3" y="-195" width="6" height="192"/>
+        <rect x="-3" y="-195" width="198" height="6"/>
+        <rect x="0" y="-99" width="256" height="6"/>
+        <rect x="189" y="-195" width="6" height="131"/>
+        <rect x="254" y="-128" width="4" height="29"/>
+        <rect x="445" y="-32" width="6" height="29"/>
+      </g>
+
+      <!-- labels -->
+      <g text-anchor="middle" font-size="13">
+        <text x="96" y="-210" font-weight="bold" fill="#c0631a">house (home / studio)</text>
+        <text x="96" y="-148">living room</text>
+        <text x="96" y="-52">hall</text>
+        <text x="224" y="-160" font-size="12">balcony</text>
+        <text x="400" y="-160">street (city)</text>
+        <text x="496" y="-62" font-size="12">garden</text>
+        <text x="496" y="-48" font-size="11" fill="#555">(next house)</text>
+      </g>
+      <g text-anchor="middle" font-size="11" font-style="italic" fill="#666">
+        <text x="96" y="-133">Enclosed</text>
+        <text x="96" y="-37">Enclosed</text>
+        <text x="224" y="-146">Attached</text>
+        <text x="400" y="-145">Open</text>
+        <text x="496" y="-34">Attached</text>
+        <text x="496" y="-150" fill="#888">free void</text>
+        <text x="352" y="-205" fill="#888">free void</text>
+      </g>
+
+      <!-- markers and leaders -->
+      <g stroke="#333" stroke-width="1">
+        <line x1="290" y1="-119" x2="263" y2="-114"/>
+        <line x1="290" y1="-85" x2="240" y2="-88"/>
+        <line x1="290" y1="-58" x2="200" y2="-76"/>
+        <line x1="290" y1="-25" x2="197" y2="-30"/>
+        <line x1="417" y1="-48" x2="440" y2="-20"/>
+      </g>
+      <g fill="#fff" stroke="#333" stroke-width="1.5">
+        <circle cx="300" cy="-120" r="10"/>
+        <circle cx="300" cy="-84" r="10"/>
+        <circle cx="300" cy="-56" r="10"/>
+        <circle cx="300" cy="-24" r="10"/>
+        <circle cx="410" cy="-56" r="10"/>
+      </g>
+      <g font-size="12" font-weight="bold" text-anchor="middle">
+        <text x="300" y="-116">4</text>
+        <text x="300" y="-80">3</text>
+        <text x="300" y="-52">1</text>
+        <text x="300" y="-20">2</text>
+        <text x="410" y="-52">5</text>
+      </g>
+    </g>
+
+    <!-- Small section for the slab rule: x = 30 px per metre from the house wall, z = 0 at y = 0. -->
+    <g id="mini">
+      <rect x="-36" y="-129" width="36" height="129" fill="#fde4c8"/>
+      <rect x="0" y="-90" width="120" height="90" fill="url(#attB)"/>
+      <rect x="0" y="-120" width="60" height="30" fill="url(#attA)"/>
+      <rect x="-36" y="3" width="156" height="12" fill="url(#ground)"/>
+      <g fill="#e07b24">
+        <rect x="-7" y="-129" width="4" height="122"/>
+        <rect x="3" y="-129" width="4" height="32"/>
+        <rect x="3" y="-83" width="4" height="76"/>
+        <rect x="7" y="-97" width="47" height="4"/>
+        <rect x="54" y="-120" width="4" height="23"/>
+        <rect x="62" y="-120" width="4" height="27"/>
+        <rect x="-36" y="-7" width="29" height="4"/>
+      </g>
+      <rect x="7" y="-7" width="113" height="4" fill="#3f9a4a"/>
+      <g fill="#555">
+        <rect x="-36" y="-3" width="156" height="6"/>
+        <rect x="-3" y="-129" width="6" height="126"/>
+        <rect x="0" y="-93" width="60" height="6"/>
+        <rect x="58" y="-120" width="4" height="27"/>
+      </g>
+      <g text-anchor="middle">
+        <text x="-18" y="-50" font-size="10">house</text>
+        <text x="30" y="-102" font-size="10">balcony</text>
+        <text x="75" y="-45" font-size="11">garden</text>
+        <text x="75" y="-32" font-size="10" fill="#555">(mansion)</text>
+      </g>
+    </g>
+  </defs>
+
+  <rect width="1200" height="990" fill="#fff"/>
+
+  <text x="600" y="36" text-anchor="middle" font-size="22" font-weight="bold">Exterior surfaces: why enclosure ranks first (question 10, option B)</text>
+  <text x="600" y="60" text-anchor="middle" font-size="14" fill="#555">Section through a house, its balcony over a street, and the next house's garden behind a fence.</text>
+  <text x="600" y="78" text-anchor="middle" font-size="14" fill="#555">The band on each side of a boundary has the colour of the path that dresses that side; the door has the colour of the path it comes from.</text>
+
+  <!-- ===================== Panel headers ===================== -->
+  <line x1="602" y1="96" x2="602" y2="410" stroke="#ddd" stroke-width="2"/>
+  <g text-anchor="middle">
+    <text x="312" y="112" font-size="17" font-weight="bold">Review draft</text>
+    <text x="312" y="131" font-size="13" fill="#555">dressing: indoor side first, otherwise each side its own path</text>
+    <text x="312" y="147" font-size="13" fill="#555">shared parts (door, wall type): higher StructuralRank</text>
+    <text x="892" y="112" font-size="17" font-weight="bold">Option B (decided)</text>
+    <text x="892" y="131" font-size="13" fill="#555">dressing: interior sides own path, exterior sides the dominant path</text>
+    <text x="892" y="147" font-size="13" fill="#555">dominant path: enclosure first, then StructuralRank and ranks</text>
+  </g>
+
+  <!-- ===================== Left: review draft ===================== -->
+  <g transform="translate(40,384)">
+    <use xlink:href="#scene"/>
+    <rect x="192" y="-93" width="64" height="4" fill="#4a6fa5"/>
+    <rect x="258" y="-128" width="4" height="25" fill="#4a6fa5"/>
+    <rect x="441" y="-32" width="4" height="29" fill="#4a6fa5"/>
+    <rect x="188" y="-62" width="8" height="59" fill="#4a6fa5" stroke="#333" stroke-width="1"/>
+    <g font-size="17" font-weight="bold">
+      <text x="314" y="-114" fill="#d0342c">✗</text>
+      <text x="314" y="-78" fill="#d0342c">✗</text>
+      <text x="314" y="-50" fill="#2e8b3a">✓</text>
+      <text x="314" y="-18" fill="#d0342c">✗</text>
+      <text x="424" y="-50" fill="#d0342c">✗</text>
+    </g>
+  </g>
+
+  <!-- ===================== Right: option B ===================== -->
+  <g transform="translate(620,384)">
+    <use xlink:href="#scene"/>
+    <rect x="192" y="-93" width="64" height="4" fill="#e07b24"/>
+    <rect x="258" y="-128" width="4" height="25" fill="#e07b24"/>
+    <rect x="441" y="-32" width="4" height="29" fill="#3f9a4a"/>
+    <rect x="188" y="-62" width="8" height="59" fill="#e07b24" stroke="#333" stroke-width="1"/>
+    <g font-size="17" font-weight="bold" fill="#2e8b3a">
+      <text x="314" y="-114">✓</text>
+      <text x="314" y="-78">✓</text>
+      <text x="314" y="-50">✓</text>
+      <text x="314" y="-18">✓</text>
+      <text x="424" y="-50">✓</text>
+    </g>
+  </g>
+
+  <text x="600" y="424" text-anchor="middle" font-size="12" fill="#555">1 m = 32 px; boundaries drawn 6 px thick (a railing 4 px), with a 4 px band per side. Floors, ceilings and interior walls are dressed by their own side in both options.</text>
+
+  <!-- ===================== Legend ===================== -->
+  <g font-size="13">
+    <rect x="40" y="440" width="26" height="8" fill="#e07b24"/>
+    <text x="74" y="449">house: home / studio (StructuralRank 10)</text>
+    <rect x="370" y="440" width="26" height="8" fill="#4a6fa5"/>
+    <text x="404" y="449">street: city (StructuralRank 20)</text>
+    <rect x="640" y="440" width="26" height="8" fill="#3f9a4a"/>
+    <text x="674" y="449">next house's garden: home / mansion</text>
+    <text x="960" y="449"><tspan fill="#2e8b3a" font-weight="bold">✓</tspan> right   <tspan fill="#d0342c" font-weight="bold">✗</tspan> wrong</text>
+
+    <rect x="40" y="460" width="26" height="16" fill="#fde4c8" stroke="#999"/>
+    <text x="74" y="473">Enclosed (house)</text>
+    <rect x="200" y="460" width="26" height="16" fill="url(#attA)" stroke="#999"/>
+    <rect x="230" y="460" width="26" height="16" fill="url(#attB)" stroke="#999"/>
+    <text x="264" y="473">Attached (hatched)</text>
+    <rect x="400" y="460" width="26" height="16" fill="#e1e7f0" stroke="#999"/>
+    <text x="434" y="473">Open (street)</text>
+    <rect x="540" y="460" width="26" height="16" fill="#fff" stroke="#999"/>
+    <text x="574" y="473">free void (ranks below Open, never dominates)</text>
+  </g>
+
+  <!-- ===================== Table ===================== -->
+  <g font-size="13">
+    <g font-weight="bold">
+      <text x="52" y="510" text-anchor="middle">#</text>
+      <text x="72" y="510">surface</text>
+      <text x="262" y="510">review draft</text>
+      <text x="612" y="510">option B</text>
+      <text x="912" y="510">because</text>
+    </g>
+    <line x1="40" y1="518" x2="1160" y2="518" stroke="#999"/>
+
+    <g fill="#fff" stroke="#333" stroke-width="1.5">
+      <circle cx="52" cy="540" r="10"/>
+      <circle cx="52" cy="588" r="10"/>
+      <circle cx="52" cy="636" r="10"/>
+      <circle cx="52" cy="684" r="10"/>
+      <circle cx="52" cy="732" r="10"/>
+    </g>
+    <g font-size="12" font-weight="bold" text-anchor="middle">
+      <text x="52" y="544">1</text>
+      <text x="52" y="592">2</text>
+      <text x="52" y="640">3</text>
+      <text x="52" y="688">4</text>
+      <text x="52" y="736">5</text>
+    </g>
+
+    <text x="72" y="538">facade, street side</text>
+    <text x="262" y="538">house <tspan fill="#2e8b3a" font-weight="bold">✓</tspan>: an exterior side next to an indoor</text>
+    <text x="262" y="554">side takes the indoor side's path</text>
+    <text x="612" y="538">house <tspan fill="#2e8b3a" font-weight="bold">✓</tspan>: one two-sided panel, both</text>
+    <text x="612" y="554">sides dressed by the house</text>
+    <text x="912" y="538">a facade belongs to the room behind</text>
+    <text x="912" y="554">it: Enclosed ranks above Open</text>
+    <line x1="40" y1="564" x2="1160" y2="564" stroke="#e2e2e2"/>
+
+    <text x="72" y="586">front door</text>
+    <text x="72" y="602" fill="#555">(and the wall's type)</text>
+    <text x="262" y="586">city <tspan fill="#d0342c" font-weight="bold">✗</tspan>: city outranks home (20 above 10); and</text>
+    <text x="262" y="602">home's kind-keyed default is its bathroom door</text>
+    <text x="612" y="586">house <tspan fill="#2e8b3a" font-weight="bold">✓</tspan>: its default for Door in</text>
+    <text x="612" y="602">wall.exterior, a front door</text>
+    <text x="912" y="586">enclosure ranks before StructuralRank;</text>
+    <text x="912" y="602">default openings keyed by boundary role</text>
+    <line x1="40" y1="612" x2="1160" y2="612" stroke="#e2e2e2"/>
+
+    <text x="72" y="634">balcony underside</text>
+    <text x="262" y="634">street <tspan fill="#d0342c" font-weight="bold">✗</tspan>: both sides outdoor, so each side</text>
+    <text x="262" y="650">uses its own path</text>
+    <text x="612" y="634">balcony <tspan fill="#2e8b3a" font-weight="bold">✓</tspan>: Attached above Open, and</text>
+    <text x="612" y="650">the balcony is the space above</text>
+    <text x="912" y="634">an underside is the floor of the</text>
+    <text x="912" y="650">space above it</text>
+    <line x1="40" y1="660" x2="1160" y2="660" stroke="#e2e2e2"/>
+
+    <text x="72" y="682">balcony railing,</text>
+    <text x="72" y="698">street side</text>
+    <text x="262" y="682">street <tspan fill="#d0342c" font-weight="bold">✗</tspan>: each side its own path, so two</text>
+    <text x="262" y="698">half pieces with different looks</text>
+    <text x="612" y="682">balcony <tspan fill="#2e8b3a" font-weight="bold">✓</tspan> on both sides: one piece</text>
+    <text x="912" y="682">a railing is one object of the</text>
+    <text x="912" y="698">dominant path</text>
+    <line x1="40" y1="708" x2="1160" y2="708" stroke="#e2e2e2"/>
+
+    <text x="72" y="730">garden fence,</text>
+    <text x="72" y="746">street side</text>
+    <text x="262" y="730">street <tspan fill="#d0342c" font-weight="bold">✗</tspan>: both sides outdoor, own path</text>
+    <text x="612" y="730">garden <tspan fill="#2e8b3a" font-weight="bold">✓</tspan> on both sides</text>
+    <text x="912" y="730">Attached ranks above Open: the fence</text>
+    <text x="912" y="746">belongs to the garden</text>
+    <line x1="40" y1="756" x2="1160" y2="756" stroke="#999"/>
+  </g>
+
+  <!-- ===================== Slab rule and override ===================== -->
+  <text x="40" y="784" font-size="16" font-weight="bold">Equal enclosure: an underside belongs to the space above</text>
+
+  <g transform="translate(96,929)">
+    <use xlink:href="#mini"/>
+    <rect x="7" y="-87" width="53" height="4" fill="#3f9a4a"/>
+    <text x="72" y="-62" font-size="16" font-weight="bold" fill="#d0342c">✗</text>
+  </g>
+  <g transform="translate(296,929)">
+    <use xlink:href="#mini"/>
+    <rect x="7" y="-87" width="53" height="4" fill="#e07b24"/>
+    <text x="72" y="-62" font-size="16" font-weight="bold" fill="#2e8b3a">✓</text>
+  </g>
+  <g text-anchor="middle" font-size="12">
+    <text x="138" y="962">by the order alone:</text>
+    <text x="138" y="978">the garden dresses it</text>
+    <text x="338" y="962">with the slab rule:</text>
+    <text x="338" y="978">the balcony dresses it</text>
+  </g>
+
+  <g font-size="13">
+    <text x="480" y="818">The house's balcony (studio) over the next house's garden (mansion): both are <tspan font-style="italic">Attached</tspan>,</text>
+    <text x="480" y="836">so the dominant path is decided by rank: mansion's subtheme Rank 1 beats studio's 0,</text>
+    <text x="480" y="854">and the garden would dress the balcony's underside. The slab rule gives an underside</text>
+    <text x="480" y="872">to the space above, whose floor it is: the balcony. The same holds for a bridge over a road.</text>
+    <text x="480" y="904" font-weight="bold">What no order can know</text>
+    <text x="480" y="922">Which house a fence between two gardens belongs to: the builder that knows sets</text>
+    <text x="480" y="940"><tspan font-family="Consolas, monospace">LilFace.Dominant</tspan> on that face. It is null on almost every face.</text>
+  </g>
+</svg>
