@@ -9,6 +9,7 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
 - Draft 2026-12-12, under review. Do not execute without an explicit command.
 - All open questions of the first draft decided 2026-12-13. The design may still change after `UNDERTAKING_05.md` is designed.
 - Reviewed 2026-12-13: errors fixed in place; gaps added as proposed rules, six of them as open questions 9–14, all decided 2026-12-13.
+- 2026-12-13: `UNDERTAKING_05.md` drafted. Its section "Feedback for UNDERTAKING_04" (F1–F14) proposes refinements to this document, to be decided one by one; nothing here has changed yet.
 - Stop after every phase.
 
 ## Goals

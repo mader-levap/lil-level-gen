@@ -1,0 +1,740 @@
+# UNDERTAKING_05: Home theme builders
+
+This undertaking covers the builders that turn a graph and the theme catalog into a home: apartment blocks, houses and mansions, their storeys, flats and rooms, down to the keys on the kitchen table. It also completes the builder framework that `UNDERTAKING_02.md` started (MAP-NOTES, undertaking list):
+- builders recursing over the area tree;
+- builder choice per area;
+- planned passages tied to graph edges;
+- stairs and other features;
+- elevator shafts and several storeys.
+
+Design background:
+- `MAP-NOTES.md` (D1–D12);
+- `UNDERTAKING_04.md`: the catalog, selection and realization that 05 builds on.
+
+What 05 finds out refines 04; see Feedback for UNDERTAKING_04.
+
+Resources:
+- `pages/home-program.md`: what a realistic residential building contains;
+- `pages/home-assets.md`: the assets it needs;
+- pictures in `img/`.
+
+## Status
+
+- Draft 2026-12-13, under review. Do not execute without an explicit command.
+- Four questions were decided with the user before writing (2026-12-13):
+  - the full graph contract is part of 05;
+  - home's subthemes are building types;
+  - levels with several style groups get a simple layout;
+  - stacking is designed here.
+- Execution starts after 04's phases T1–T7, since every builder here uses the catalog.
+- Stop after every phase.
+
+## Goals
+
+- **The builder framework**, completing 02's minimal one:
+  - the builder contract and builder choice per area;
+  - who writes which faces;
+  - planned passages realized;
+  - a standalone start at any level of detail;
+  - helpers that later themes reuse.
+- **The graph from the start.** Every builder receives its share of the graph and hands it down:
+  - nodes become areas, edges become passages and openings;
+  - conditions become locks, and POIs become entities;
+  - secret and one-way edges become openings of their kind.
+  A one-node graph is the graph-free case.
+- **The `home` theme as catalog data:** subthemes, zones, knobs, defaults and includes, plus home's share of `assets.json`.
+- **Home builders at every level of detail:**
+  - buildings (apartment block, house, mansion), storeys, flats and rooms;
+  - the sub-builders they share: furniture ensembles, fixtures, structural parts.
+- **Features and storeys:** stair shapes, stairwells, ladders and hatches, elevator shafts, roofs, basements, balconies.
+- **Stacking:** things standing on furniture, such as a TV on its stand or keys on a table.
+- **Realism:** a full program of what a residential building contains, and the assets it needs.
+
+## Non-goals
+
+- **Other themes.** Function builders (`room.*`) are written for reuse, but only home uses them in 05.
+- **Morphers and degeneration effects (07+):** stairs that stop at the second storey, furniture on the ceiling.
+  - 05 reads degeneration only through selection (04). It also sets per-area overrides (see Degeneration).
+- **The map ↔ graph validator (06).**
+  - 05's tests check their own builders' graph invariants with a test helper (see Graph contract, Invariants).
+  - 06 turns those invariants into map checks.
+- **Sloped roofs and diagonal walls.** They need D2's cell shapes.
+  - Roofs are flat.
+  - Attics are mansard-like: vertical knee walls and a flat ceiling.
+- **Working elevators.** The shaft and its landing doors are built; the cabin is not (open question 3).
+- **Surroundings beyond a building's lot** (streets, a town). The lot ends in void.
+- Multi-cell panels (as in 04).
+- Changes to the editor app beyond the keys and lights 04 already plans.
+
+## Glossary
+
+- **Level of detail:** how coarse an area is. Home uses five:
+  - *level*: the whole map;
+  - *building*: with its lot;
+  - *storey*: plus cores spanning storeys;
+  - *unit*: a flat, a public corridor, a cellar block;
+  - *room*: a leaf.
+
+  Depth in the area tree is not fixed: a house has no unit level.
+- **Builder:** a registered `AMapBuilder`, named in `LilMapArea.Builder`, that works on one area per step.
+- **Sub-builder:** an internal helper that a builder calls within its own step.
+  - What it builds: a structural part (a stair flight, a balcony), a layout (a flat's rooms), or a furniture ensemble (a bed with its nightstands, a kitchen counter run).
+  - It isn't registered and is never named in an area. Like builders, it is stateless and deterministic.
+  - The TODO's bathroom sub-builder is the bathroom's fixture ensemble. Showers are an ensemble of their own: a home bathroom uses one now, a pool or a prison later.
+- **Function:** what a room is for: a bathroom, a kitchen.
+  - It is stored as a theme-neutral area tag (`bathroom`), so function builders work in any theme.
+  - The zone, which is theme data, gives the room its look.
+- **Brief** (`AreaBrief`): everything a builder needs to know about the area it works on.
+  - Derived from the map and the graph at the start of the step, never stored.
+  - Contents: the cells, theme path, degeneration and tags; the nodes and their POIs; the passages the area must honour; its envelope.
+- **Envelope:** the faces on an area's outer boundary. They are written before the area is expanded (decision 4).
+- **Slot:** a planned child of the area being expanded, before nodes are allotted to it. It has cells, a function, neighbours, and the kinds of passage possible to each neighbour.
+- **Allotment:** the assignment of an area's graph nodes to its slots, and of graph edges to pairs of slots.
+- **Pinned passage:** a passage, planned by an ancestor, that reaches the area being expanded.
+  - The slot holding its end must hold the node at that end.
+- **Program:** the spaces a building, storey or unit should contain, with target sizes (`pages/home-program.md`).
+- **Sealed space:** volume that a building needs in order to look real, but that the graph doesn't use, such as another family's flat.
+  - It is a `Reserved` leaf, never reachable. Its doors appear as closed props.
+- **Core:** vertical circulation spanning storeys: a stairwell or an elevator shaft.
+- **Bay:** one step of a facade's rhythm. It marks where windows and balconies may go, and is the same on every storey.
+- **Lot:** a building's plot: the building plus its yard or garden.
+- **Support:** the entity another one stands on (see Stacking).
+- **Standalone start:** generation that begins at a lower level of detail, such as one flat or one room, instead of a whole level.
+
+## Decisions (proposed, for review)
+
+1. **Builders are organised by level and by function, not by theme.**
+   - Builder names are lowercase and dotted:
+     - `level`, the root, is theme-neutral;
+     - `home.*` builders handle a home's building, storey and unit levels;
+     - `room.*` and `core.*` are function builders, reusable by every theme.
+
+     A function builder takes its look from the area's path, through selection. It takes its behaviour from the function tag, the subtheme and the size. So one `room.bathroom` builds a studio's 2 × 2 shower room and a mansion's bathroom with a freestanding tub.
+   - Public toilets with stalls (school, office) would be a separate function builder (`room.washroom`) that uses the same fixture sub-builders.
+   - Folders under `Internal/Generator/Map/Builders/`:
+     - `Framework/`: brief, standalone start, allotment, test hooks;
+     - `Level/`;
+     - `Home/`: home-specific builders;
+     - `Rooms/`: function builders;
+     - `Parts/`: sub-builders, with `Structure/`, `Layout/` and `Furnishing/` below it.
+   - `Placeholder/` and `Test/` stay as they are.
+2. **Every builder can start standalone.**
+   - A builder's `BuildRoot` creates what its parent would otherwise have given it:
+     - a space;
+     - the area, sized from `CnfMap.Start.Size` or from its own `Demand` (see Framework);
+     - the envelope;
+     - an entrance (a closed door, since the outside is void);
+     - the theme path, picked as for a style group (04, decision 9).
+   - Then the area is expanded as usual.
+   - `CnfMap.Start` names the builder to start with; generated configs start at `level` (see Config).
+   - A level of detail that can't hold the graph fails the run with `BuildFailed` and a message naming the limit. Example: a room holds one node. Tests and debug runs pair low starts with a one-node or hand-made graph.
+3. **Plan, allot, write.** Every expansion runs these stages in order:
+   - read the brief;
+   - lay out the slots;
+   - allot nodes to slots;
+   - write: areas, faces, openings, features, entities;
+   - change the area's state.
+   All search and retrying happens in memory before the first write, so no write is ever undone. Cancellation is checked before the first write, as now.
+4. **Write ownership.**
+   - **W1:** the builder that splits an area writes every face between two of its new children, and every face between a child and free void.
+     - Faces between the area and its siblings make up the area's envelope, which the parent wrote.
+   - **W2:** in the same step, it realizes every passage it plans between its children.
+     - It cuts the openings and builds the features.
+     - It places their clearances on both sides (`Clearances`, 04).
+     - It marks the passage realized.
+   - **W3:** a face with one playable side and one non-playable side (free void, a sealed leaf, an unplayable lot) may get openings from any builder of the playable side's subtree. So windows are cut by whoever decides the room behind them (decision 9).
+   - **W4:** only leaf builders place furniture, props, POIs and lights, and only in their own cells. Splitting builders place only reservations, such as opening clearances.
+   - **W5:** the writer picks a shared face's boundary type with `BorderBoundaryType`, from the paths of both sides as they are when it writes. Structural choices, such as a party wall, are its own. It sets `Dominant` where the rule picks the wrong side.
+   - Consequences:
+     - when an area is expanded, its envelope and every opening in it are fixed, and the builder lays its children out around them;
+     - this is what 04's theme-border note asks for: areas get their paths when they are created, so the writer knows both sides.
+   - This refines D5's "lower-level builders realize them":
+     - a passage is planned and realized in one step;
+     - lower builders honour it as a pinned passage;
+     - MAP-NOTES D5 is updated in H10.
+   - Rejected: children realizing the passages their parent planned. Two siblings would both write the shared wall, and the first one expanded would decide the door alone.
+5. **The graph enters at every level** *(decided 2026-12-13 with the user: the full contract in 05)*.
+   - Every expansion allots the area's nodes to its slots and plans a passage for each edge between slots (see Graph contract).
+   - Rooms place their node's POIs first.
+   - A one-node graph is the graph-free case, so the placeholder's style of building (no graph) is a special case, not a separate path.
+   - 06 adds the validator.
+6. **Size comes from the graph, scale from the config.**
+   - A node's target volume is `RelSize / smallest RelSize × RoomArea × storey height`:
+     - `RoomArea` is the floor area of an ordinary room (`CnfMap.Scale.RoomArea`, default 12 m²), times a factor per subtheme (code constants: block 1, house 1.2, mansion 2);
+     - so a node is roughly "one ordinary room per RelSize step".
+   - A building sizes itself to the sum over its nodes, plus circulation and a share of sealed space so its shape looks real, within `MaxStoreys`, `MaxFootprint` and `MaxSealedShare`.
+   - Volume is a soft target, as `RelSize` is.
+7. **Home's subthemes are building types** *(decided 2026-12-13)*: `block` (an apartment block), `house` (a single-family house) and `mansion`.
+   - A unit's kind (studio, one- to three-bedroom flat) is its program, chosen by the volume its nodes need. So one block mixes studios and family flats, as real ones do.
+   - Each subtheme names its building builder (feedback F3).
+8. **Zones are room functions.** Home has about 30 (see The home theme).
+   - A room area carries both its zone (look) and its function tag (behaviour). The function tags are the asset tags for where a thing belongs (`kitchen`, `bathroom`), so 04's `AreaTagFactor` favours fitting assets.
+   - Zone graph hints (`ThmZoneGraph`) weigh which room a node becomes.
+   - Higher levels use builder rules instead: corridors, halls and stairwells suit hubs; units, cellars and attics suit dead ends.
+9. **Storeys, doors, windows and facades.**
+   - Storeys are 3 cells high (mansion ground storeys 4).
+   - Slabs and walls are centred on their planes (D1); thicknesses are in `pages/home-assets.md`.
+   - Doorways are 1 × 3 faces (double doors 2 × 3), as 04 predicted.
+   - Windows sit in rows 1–2 (a 1 × 1 bathroom window in row 2).
+   - The building lays out facade bays as a pure function of its area (bounds and seed). Any descendant can recompute them, so no builder stores them.
+   - The unit-level builder (flat, house storey) cuts the windows of its rooms into bays (W3), when it splits the unit:
+     - a partition prefers bay boundaries;
+     - a bay split by a partition gets no window.
+   - Balconies are planned by the building: stacked in chosen bays, their cells claimed outside the facade, their slabs and railings written by it (W1). This is how a balcony "extrudes outside".
+   - The flat that receives a balcony cuts the balcony door (W2).
+10. **Stairs are shaped features; cores span storeys.**
+    - `LilFeature.Shape` is new (see Features). Stairwells and elevator shafts are core areas, children of the building, spanning its storeys, with one landing leaf per storey.
+    - An attic is reached by a hatch plus a ladder.
+    - Flat roofs only (Non-goals).
+11. **Rooms are furnished in two stages.**
+    - Stage 1:
+      - POIs;
+      - walking paths between the room's doors, kept clear;
+      - fixtures;
+      - main furniture with clearances.
+    - Stage 2: decor, clutter and lights.
+    - A placement planner tries spots in a fixed order (wall runs, corners, under windows, the centre), asks the catalog for candidates that fit (`MaxBox`), and tests each with `FindEntityConflicts`.
+12. **Degeneration overrides follow a contrast rule** (closing 04's remark that 05 decides how). See Degeneration.
+13. **Stacking** *(decided 2026-12-13: designed in 05)*. Entities may stand on other entities' top surfaces. See Stacking.
+14. **Real catalog files live in the repository** (open question 2). The library never reads files; tests and the seed sweep load them.
+
+## The builders
+
+![The area tree of an apartment block, with the builder of each area](img/builder-tree.svg)
+
+| Builder | Level | Expands into | Writes (W1–W3) | Steps |
+|---|---|---|---|---|
+| `level` | level | one lot per style group | party walls between neighbouring lots, the doors and portals between groups | 1 |
+| `home.block` | building | yard, storeys (basement, ground, typical, top), stairwell, elevator shaft, roof | slabs between storeys, facades, balconies with slabs and railings, core walls and the core's doors to each storey, the front door, the roof's parapet | 1 |
+| `home.house` | building | garden, storeys (basement, ground, upper, attic), internal stairs, garage | as above, plus the garage door | 1 |
+| `home.mansion` | building | grounds, storeys, the grand stair hall (two storeys high), service stairs | as above | 1 |
+| `home.storey.block` | storey | public corridor or landing access, flats, common rooms, cellar blocks, sealed flats | party walls (`wall.party`), corridor walls, flat entrance doors | 1 |
+| `home.storey.house` | storey | the storey's rooms (house and mansion) | partitions, doors, windows | 1 |
+| `home.flat` | unit | the flat's rooms, balcony | partitions, doors, windows, the balcony door | 1 |
+| `home.cellars` | unit | a basement corridor and cellar cages | mesh walls (`wall.mesh`), cage doors | 1 |
+| `core.stairs` | storey | one landing per storey | stair flights (features), railings, the stairwell holes | 1 |
+| `core.elevator` | storey | a sealed shaft, or an open shaft with a ladder (a vertical link) | the shaft, its openings when open | 1 |
+| `room.*` | room | (leaf) | nothing but its entities | 2 |
+
+**Room builders** (function builders; contents and sizes in `pages/home-program.md`):
+- **Rooms of a home:**
+  - `room.hall`: entrance hall, foyer; a mansion's grand hall by size;
+  - `room.corridor`: an internal corridor, or a public one with the tag `public`;
+  - `room.living`: living room; a salon with the tag `salon`;
+  - `room.kitchen`: also a kitchenette as an open zone of the living room;
+  - `room.dining`;
+  - `room.bedroom`: tags `master`, `child`, `guest`, `servants`;
+  - `room.study`: a library with the tag `library`;
+  - `room.bathroom`, `room.toilet`;
+  - `room.storage`: pantry, closet, walk-in wardrobe, box room;
+  - `room.utility`: laundry, drying room, or boiler room with the tag `boiler`.
+- **Rooms elsewhere in a building:**
+  - `room.cellar`: a private cellar cage or a house cellar; a wine cellar with the tag `wine`;
+  - `room.garage`;
+  - `room.attic`;
+  - `room.balcony`: balcony, loggia, terrace;
+  - `room.roof`: a flat roof you can walk on;
+  - `room.yard`: garden, yard, the lot's paths;
+  - `room.lobby`: a block's entrance lobby;
+  - `room.landing`: a storey's landing in a stairwell.
+
+  All of these are leaves with two stages.
+
+**Sub-builders** (`Parts/`):
+- **Structure:**
+  - `ShellWriter`: envelope faces by boundary role;
+  - `PartitionWriter`;
+  - `OpeningCutter`: `FitOpening`, `AddOpening` with asset, front, mirroring, locks, secrecy and direction, then clearances, the passage link and `MarkPassageRealized`;
+  - `PassagePlanner`: a passage from an edge;
+  - `FacadeBays`;
+  - `StairFlight`;
+  - `LadderShaft`;
+  - `BalconyWriter`;
+  - `Parapet`.
+- **Layout:**
+  - `RectSplitter`;
+  - `UnitLayout`: a flat's or a house storey's rooms, by constrained growth;
+  - `CorridorSpine`: a block storey's access;
+  - `NodeAllotment`;
+  - `VerticalAllotment`: nodes to storeys.
+- **Furnishing:**
+  - `PlacementPlanner`;
+  - `PathKeeper`: walking paths between doors, as `reserve.path` chains (D11);
+  - `PoiPlacer`;
+  - `Lighting`;
+  - `Radiators`;
+  - `BedSet`, `SofaSet`, `DiningSet`, `DeskSet`;
+  - `KitchenRun`: straight, L, U or galley;
+  - `BathroomFixtures`: toilet, sink, bath or shower, washing machine, mirror;
+  - `ShowerSet`: a tray with a screen or curtain, a cabin, or a walk-in shower;
+  - `WardrobeWall`, `ShelfWall`: bookshelves, or the soviet wall unit;
+  - `Decor`: pictures, clocks, mirrors, rugs, plants;
+  - `Clutter`: small props on surfaces and floors;
+  - `DoorDressing`: door numbers, doormats and nameplates in public corridors;
+  - `Barricade`: closes a sealed stair flight or doorway with junk.
+
+## Framework
+
+- **Context.** `MapBuildContext` gains:
+  - `Graph`, the world's graph, read-only, for every builder (feedback F1);
+  - the catalog, from 04 T4.
+
+  Builders read the style through `Config.Style`.
+- **Brief.** `AreaBriefs.Read(context, area)` returns the area's:
+  - cells (a mask over its bounds);
+  - resolved path, degeneration and tags;
+  - nodes, sorted by id, with `RelSize`, POIs, and the edges among them and to the outside;
+  - pinned passages (below);
+  - envelope: per outer face, what lies beyond (a sibling and its path, free void, sealed space), with its boundary and openings.
+- **Pinned passages:** every live passage with an end at this area or at an ancestor whose openings, features or portals touch this area's cells.
+  - The slot that holds those cells must hold the node of the passage's edge on this side.
+  - A passage without an edge (architectural) pins the same node as the other side, since D5 allows one only within a node.
+- **Demand.** `AMapBuilder.Demand(context, request)` is a sizing query:
+  - input: nodes, a path and tags;
+  - output: the smallest and the preferred box.
+
+  Parents size their slots with it, and `BuildRoot` sizes a standalone start with it. The default is "any box".
+- **Standalone start.** `StandaloneStart` is the shared part of every `BuildRoot`:
+  - space and area;
+  - the envelope through `ShellWriter`;
+  - an entrance door shown as a closed prop;
+  - the path, picked by the root rule;
+  - `GraphNodeIds` = every node of the graph.
+- **Registry and root.**
+  - `MapBuilderRegistry` registers every builder above.
+  - The root builder is `CnfMap.Start.Builder`, or `level` when it is null. Until `level` exists (H10), the default stays `placeholder`.
+  - `CnfMapDebug.ForcedBuilder` is replaced by `CnfMap.Start.Builder` (see Config).
+- **Test hooks.**
+  - `GraphFixtures`: hand-made graphs — one node; a chain; a hub; with a lock; with a secret node; with a one-way edge.
+  - `BuilderInvariants`: checks the graph invariants below, the POI entities, and that no passage is left planned.
+  - A helper that runs one builder standalone and returns the world.
+
+## Graph contract
+
+### Allotment
+
+Every expansion that creates children allots its nodes to them. `NodeAllotment` is shared by every splitting builder. Picture: `img/node-allotment.svg`.
+
+![A four-node graph allotted onto a flat: slots coloured by node, an architectural door within a node, a locked door, a secret door, and the pinned entrance](img/node-allotment.svg)
+
+- **Input:**
+  - the slots, each with:
+    - cells and capacity;
+    - function;
+    - suitability for each node: zone hints for rooms, builder rules above that;
+    - neighbours, with the passage kinds possible to each (door through a shared wall; hatch, hole or stairs through a shared slab);
+  - the nodes, with their target volumes;
+  - the edges;
+  - the pinned passages.
+- **Output:**
+  - **Slots:** each slot's nodes (`GraphNodeIds`). A leaf slot holds at most one node. A slot that will be expanded may hold several, which its own builder allots later.
+  - **Edges:** for each edge whose nodes sit in different slots, the slot pair and the kind of its passage.
+  - **Leftovers:** slots without a node are sealed (`Reserved`) or merged into a neighbour of a node.
+- **Procedure.** Deterministic: nodes are ordered by id, slots by position, and ties are broken by key.
+  1. Seed the slots that pinned passages force.
+  2. Grow the nodes in breadth-first order from the pinned ones (or from the node holding `Start`, when nothing is pinned):
+     - a node takes a free slot next to a slot of an already placed graph neighbour, so the edge between them can be realized there;
+     - it prefers suitable slots that fit its volume;
+     - a node keeps taking adjacent slots until it reaches its volume, so a node can span a hall, a living room and a kitchen.
+  3. Choose a slot pair for every edge between slots:
+     - a chokepoint edge gets exactly one passage;
+     - another edge gets one by default.
+  4. Give no opening to neighbouring slots of different nodes that share no edge: they are walls.
+  5. Score the result (volume error, suitability, number of fallbacks); retry with up to `AllotmentTries` (4) layout variants; keep the best.
+- **Fallbacks.** Used only when the best try still leaves an edge without a pair. The run never fails for a merely awkward graph.
+  1. A link wherever slots of the two nodes touch: a door in any shared wall, or a hatch with a ladder in any shared slab.
+  2. A short corridor taken from a neighbouring slot of one of the two nodes, so the slots touch. It must keep that node's cells connected.
+  3. A portal between two doorways in the two nodes' slots: deliberate wrongness, the last resort.
+
+  Fallbacks are counted in `LilStats` (`GraphFallbacks`, `PortalFallbacks`), and the seed sweep reports them as suspicious.
+
+### Across storeys
+
+- `VerticalAllotment` (building level) layers the nodes breadth-first from the entry node:
+  - with an inherited entrance, the node at the front door;
+  - otherwise the node holding `Start`.
+- **Layers to storeys:**
+  - Consecutive layers go to consecutive storeys, by volume. A layer may spill into the next storey, and the next layer starts where the previous one ended.
+  - So every edge joins nodes on the same or adjacent storeys.
+  - Dead ends (degree 1) next to the ground storey may go down to the basement instead; under the roof, to the attic.
+- **Core landings:**
+  - The landing on each storey belongs to one of that storey's nodes, usually its hub. The landings' nodes must form a walk in the graph: consecutive landings hold the same node or the two ends of an edge.
+  - The flight between two landings realizes that edge, or is architectural when both landings hold the same node.
+  - Where the walk breaks, the flight is sealed (`Barricade`), and the storeys connect only through other vertical links.
+- **Other vertical links.**
+  - Every other edge between storeys gets a vertical link that the building places in plan: a hatch with a ladder, a hole (a drop, for a one-way edge), or an open elevator shaft with a ladder.
+  - Both storeys' builders receive it as a pinned passage. So each puts that edge's node over or under the spot.
+
+### Edges, locks, secrets, POIs
+
+- **Passage kind by situation:**
+
+  | Situation | Passage | Realized by |
+  |---|---|---|
+  | rooms side by side | `Door` | a doorway; an arch between living and dining |
+  | open plan (kitchenette in a living room) | `Open` | faces without a boundary; a seam where the floor changes |
+  | across a slab | `Climb` | a hatch with a ladder |
+  | down, one-way | `Drop` | a hole or hatch, no ladder |
+  | between storeys at a core | `Stairs` | a stair flight between landings |
+  | through a vent (degenerated, secret) | `Vent` | a vent opening |
+  | no shared face (fallback) | `Portal` | two doorways joined by a portal |
+
+- **Locks.**
+  - The edge's conditions are copied onto its opening's `Locks`.
+  - One door carries all of an edge's locks. Its asset is picked with each condition's lock-family tag, or `lock.multi` when no asset has them all.
+  - **Lock families** (home: `key`, `code`, `fuse`, `crowbar`; `pages/home-assets.md`) pair a solution's look with its door's.
+  - The door is cut at a higher level than the room holding the key, so the family of a solution POI is a pure function: a seeded draw from the world seed and the POI's id over the families that the theme's assets support. The door cutter and the room builder compute the same answer independently.
+- **Secret edges** get secret openings: an asset tagged `secret`, or the dominant path's `SecretOpenings` default (bookcase door, wardrobe back, wall panel, hatch under a rug). A secret node prefers zones whose hint allows secrets: storage, attic, cellar, study.
+- **One-way edges:**
+  - a door with `PassableFrom` set (a door bolted on one side, asset tagged `oneway`);
+  - or, between storeys, a drop.
+- **POIs.** Each POI gets a `Poi` entity, placed first in stage 1 by the room builder holding its node:
+  - `Start`: a `poi.start` marker with the player's box (beside a bed, in a hall, in a lobby);
+  - `Exit`: a `poi.exit` object (open question 5);
+  - `Goal`: a `poi.goal` item (a photo album, a music box), on a surface when there is one (Stacking);
+  - `Solution`: the solution asset of its lock family (keys on a table or a hook, a fuse in a drawer, a crowbar against a wall, a code on a calendar).
+
+  Every POI must be reachable: `PathKeeper` reserves a path from the room's entrance to it.
+- **Volume:** a node's slots add up to about its target volume (decision 6). Circulation (halls, corridors, landings) counts toward the node it belongs to.
+
+### Invariants
+
+These are checked by `BuilderInvariants` in 05's tests, and by 06's validator later:
+1. Every node of an area is in at least one child. A finalized leaf holds at most one node. A leaf without a node is `Reserved`.
+2. A node's cells are connected without passing through another node.
+3. A crossing between two nodes exists only for an edge of the graph, and every edge has at least one passage. A chokepoint edge has exactly one.
+4. Every pinned passage lands in a slot that holds its node.
+5. Direction, secrecy and conditions are copied from the edge to its passage and openings.
+6. Every POI has its entity, anchored in an area holding the POI's node.
+
+## Features
+
+![Stair shapes on the 1 m grid: a straight flight crossing the slab, stacked U-turn flights in a shaft, and a spiral](img/stairwell.svg)
+
+- **`LilFeature.Shape`** (`EnFeatureShape : byte`): `None` (ladders, ropes, ramps), `Straight`, `UTurn`, `Spiral`.
+  - Stairs need a shape other than `None`.
+  - The validator checks each shape's box: footprint, height, and the direction against the long side.
+- **Rise and run.** A storey rises 3 m between floors of the same slab type:
+  - 17 risers of about 0.18 m, and treads of about 0.28 m, so about 4.5 m of run;
+  - end heights come from the slabs at each end, as now (01).
+- **`Straight`:**
+  - box W × 5 × 4 (W = 1 or 2);
+  - it crosses the upper slab's plane, so the box itself is the stairwell hole (01, Features);
+  - for open stairs in a house's hall or a mansion's grand hall;
+  - the arrival cell is beyond the box's far end, on the upper floor.
+- **`UTurn`:**
+  - box 2W × 4 × 3 per storey: two flights side by side, with the half landing at the far end;
+  - boxes of consecutive storeys stack in a shaft;
+  - the faces between stacked boxes are empty, so the well stays open and gives headroom;
+  - the floor landings lie outside the boxes, at the near end;
+  - the stairwell of a block, the service stairs of a mansion.
+- **`Spiral`:** box 2 × 2 × 3 per storey, stacked like `UTurn`; compact stairs in a small house, or a tower.
+- **Ladders:** a 1 × 1 column with a `Hatch` on its top face (the attic ladder) or into a shaft.
+- **The stairwell core** (`core.stairs`):
+  - A child area of the building spanning its storeys.
+  - Expanded in one step into one landing leaf per storey (`room.landing`, zone `stairwell`):
+    - each flight is a feature in the lower landing's cells, linked to the passage between the two landings;
+    - railings go on the faces along flights and around holes;
+    - the core's doors to each storey were cut by the building (W2).
+  - A block's core is 2 × 6 (U-turn) by default.
+- **Elevator shaft** (`core.elevator`):
+  - 2 × 2 cells over every storey.
+  - Sealed by default: a `Reserved` leaf, with closed elevator doors as wall props on each landing.
+  - As a vertical link, the shaft becomes a playable leaf with a ladder and a `Hole` opening on each storey it links (forced-open doors).
+  - Working elevators: open question 3.
+- **Feature realization** needs `Feature` assets that fit by kind, shape and box (feedback F5).
+
+## Stacking
+
+*(Decided 2026-12-13 that stacking is designed in 05; the mechanism below is proposed.)*
+
+- **Surfaces in the data:**
+  - `LilEntityType.Surfaces` (and its spec): an array of `LilEntitySurface(Min, Max)`. Each is a horizontal rectangle in the type's local frame (`Min.Z == Max.Z`, the surface height) where things may stand.
+  - Shelves have one surface per board. Empty means nothing stands on it.
+  - Copied from `ThmAsset.Surfaces` by `AddToMap` (feedback F6). Surfaces are part of the type's identity, like its box.
+- **The supported entity:** `LilEntity.Support: int` (and its spec): the id of the entity it stands on, 0 = none (on the grid, as now). A supported entity:
+  - has a live support that is not itself supported (one level for now), and neither of them is a `Reserve`;
+  - has no `Mount`. Its anchor is a footprint cell of the support, so its area is the support's;
+  - rests on one of the support's surfaces: its box's bottom at the surface height (within `MapTolerances`), its world footprint inside the surface's world rectangle;
+  - claims no slot in the support's footprint cells. Its `Body` still claims every other cell its box reaches, so a TV taller than its stand claims the cell above, and a ceiling lamp can't hang into it;
+  - doesn't overlap another item on the same support (an exact world-box test; touching is allowed).
+- **Removal.** `RemoveEntity` on a support also removes what it carries and returns it, like `Bound` (D12).
+- **Checks:**
+  - `FindEntityConflicts` and the validator report `MapEntitySupportInvalid`, `MapEntityNotOnSurface` and `MapEntityStackOverlap`.
+  - D10's principle holds: claims depend only on the entity's own fields and its type.
+- **Builders** use it for tabletop items, POIs on tables, books on shelves, a TV on its stand, and a lamp on a nightstand.
+- **Why a field rather than a D12 link** (the form named when stacking was decided): `AddEntity` must know the support before it claims slots, but a link can only be added after both ends exist. A link-dependent claim would also break D10's rule that claims come from the entity alone.
+- **Rejected:**
+  - a `Top` slot per cell: only one item per table cell;
+  - composite assets with items baked in: no variety, and POIs couldn't lie on tables.
+
+## Degeneration
+
+- Builders set `LilMapArea.Degeneration` only when they create an area (04).
+- **The contrast rule:**
+  - When a unit-level builder (flat, house storey) creates its rooms, it may give one room an override.
+  - The chance is `ContrastBase + ContrastSlope × t`, where `t = min(d / FullDegeneration, 1)` for the unit's degeneration `d` (named constants, proposed 0.05 and 0.25).
+  - Which override:
+    - above half of `FullDegeneration`, the room is pristine (0): a clean room in a ruined flat;
+    - below it, `d + FullDegeneration / 2`: one rotten room in a tidy flat.
+  - Secret rooms and rooms holding a `Goal` are favoured. MAP-FUN asks for contrast everywhere.
+- The draw uses the unit's seed, so a re-run at another degeneration changes rooms predictably.
+- Everything else about degeneration is 04's selection or 07's morphers.
+
+## The home theme
+
+The catalog data for home (`home.json`), sketched here and written in H3. Lists of assets and materials: `pages/home-assets.md`.
+
+- **Theme:** `home`, `Enclosure` `Enclosed`, `StructuralRank` 10, `Weight` 1.
+- **Subthemes:**
+
+  | Subtheme | Rank | Weight | Builder (F3) | Group size (F2) | Context |
+  |---|---|---|---|---|---|
+  | `block` | 0 | 3 | `home.block` | any | `cheap` 2, `luxury` 0.3 |
+  | `house` | 1 | 2 | `home.house` | up to 12 nodes | neutral |
+  | `mansion` | 2 | 1 | `home.mansion` | 6 nodes or more | `luxury` 4, `cheap` 0.1 |
+
+- **Knobs:**
+  - `era`: `modern` (default), `soviet` (prefab flats: brown wallpaper, wall units, lino, terrazzo stairs), `old` (pre-war: panelling, ornaments, iron beds);
+  - `wealth`: `poor`, `middle` (default), `rich`. Its `Prefer` multiplies on top of the subtheme's, so a poor mansion is faded grandeur.
+- **Zones** (graph hints per 04's `ThmZoneGraph`; `RelSize` relative to the graph's smallest, feedback F4):
+
+  | Zone | Enclosure | Rank | RelSize | Hub | Dead end | POIs | Secret |
+  |---|---|---|---|---|---|---|---|
+  | `hall` | Enclosed | 0 | 1–2 | 0.8 | 0.1 | Start, Exit | no |
+  | `corridor` | Enclosed | 0 | 1 | 0.9 | 0 | – | no |
+  | `living` | Enclosed | 1 | 2–4 | 0.6 | 0.3 | all | no |
+  | `kitchen` | Enclosed | 1 | 1–2 | 0.3 | 0.6 | Goal, Solution | no |
+  | `dining` | Enclosed | 1 | 1–3 | 0.5 | 0.4 | Goal, Solution | no |
+  | `bedroom` | Enclosed | 1 | 1–2 | 0.1 | 0.9 | Start, Goal, Solution | no |
+  | `study` | Enclosed | 1 | 1–2 | 0.1 | 0.9 | Goal, Solution | yes |
+  | `bathroom` | Enclosed | 2 | 1 | 0 | 1 | Solution | no |
+  | `toilet` | Enclosed | 2 | 1 | 0 | 1 | Solution | no |
+  | `storage` | Enclosed | 1 | 1 | 0 | 1 | Goal, Solution | yes |
+  | `utility` | Enclosed | 1 | 1 | 0.1 | 0.9 | Solution | no |
+  | `boiler` | Enclosed | 1 | 1 | 0 | 1 | Solution | yes |
+  | `cellar` | Enclosed | 1 | 1–2 | 0.1 | 0.9 | Goal, Solution | yes |
+  | `garage` | Enclosed | 1 | 2–3 | 0.4 | 0.5 | Exit, Solution | no |
+  | `attic` | Enclosed | 1 | 2–4 | 0.2 | 0.8 | Goal | yes |
+  | `balcony` | Attached | 1 | 1 | 0 | 1 | Goal | no |
+  | `roof` | Attached | 0 | 2–4 | 0.3 | 0.7 | Exit | no |
+  | `stairwell` | Enclosed | 0 | 1–2 | 1 | 0 | Start, Exit | no |
+  | `lobby` | Enclosed | 0 | 1–2 | 0.9 | 0.1 | Start, Exit | no |
+  | `hallway` (public corridor) | Enclosed | 0 | 1–4 | 1 | 0 | – | no |
+  | `laundry` (common) | Enclosed | 1 | 1–2 | 0.1 | 0.9 | Goal, Solution | no |
+  | `garden` | Attached | 0 | 2–4 | 0.6 | 0.4 | Start, Exit, Goal | no |
+  | `yard` | Attached | 0 | 1–3 | 0.6 | 0.4 | Start, Exit | no |
+  | `salon` | Enclosed | 1 | 3–4 | 0.7 | 0.2 | all | no |
+  | `library` | Enclosed | 1 | 2–3 | 0.3 | 0.6 | Goal, Solution | yes |
+  | `grand_hall` | Enclosed | 1 | 3–4 | 1 | 0 | Start, Exit | no |
+  | `servants` | Enclosed | 0 | 1 | 0.1 | 0.9 | Solution | yes |
+  | `wine_cellar` | Enclosed | 1 | 1–2 | 0 | 1 | Goal, Solution | yes |
+  | `conservatory` | Enclosed | 1 | 2–3 | 0.3 | 0.7 | Goal | no |
+
+  The subthemes' `Zones` lists keep mansion zones out of blocks, and public zones (`hallway`, `lobby`, `laundry`) out of houses.
+- **Defaults:**
+  - **Boundary types by role:**
+    - `wall.interior` → `wall.partition` (0.12);
+    - `wall.exterior` → `wall.exterior` (0.3);
+    - `slab.floor` → `slab.floor` (0.25);
+    - `slab.roof` → `slab.roof` (0.3);
+    - `railing` → `railing.metal`.
+
+    Builders pick `wall.party` (0.2) between units, and `wall.mesh` for cellar cages.
+  - **Finishes by role:**
+    - home: white paint, laminate floor, rendered facade, roofing felt, raw concrete undersides;
+    - zones override them: tiles in bathrooms and toilets, oil-painted dado walls and terrazzo floors in a block's stairwell, concrete in cellars and garages;
+    - `era = soviet` brings brown wallpaper and lino; `old` brings damask and herringbone parquet; a mansion brings oak parquet and silk wallpaper.
+  - **Openings by kind and role:** interior door, entrance door, 1 × 2 window, attic hatch, skylight; secret openings: bookcase door, panel door.
+- **Includes** (sketch):
+  - one broad `{ "tags": ["home"], "exclude": ["fixture"] }`;
+  - zone includes for fixtures: kitchen units only in kitchens, sanitary ware only in bathrooms and toilets, boilers in boiler rooms and utility rooms;
+  - degenerated intrusions with ranges, as in 04's example.
+
+## Config
+
+- **`CnfMap.Start`** (`CnfMapStart`):
+  - `Builder`: a registered builder to start with; null means `level`;
+  - `Size`: the start area in cells; null means the builder's `Demand`;
+  - `Subtheme`: null means picked as for a group;
+  - `Tags`: the function and modifiers of a room or unit start, e.g. `["bathroom"]` or `["studio"]`.
+
+  `Validate` rejects an unknown builder. It replaces `CnfMapDebug.ForcedBuilder`, which also forces the `test` builder today.
+- **`CnfMap.Scale`** (`CnfMapScale`):
+  - `RoomArea` (m², default 12);
+  - `MaxStoreys` (above ground, default 8);
+  - `MaxFootprint` (cells, default 48 × 24);
+  - `MaxSealedShare` (default 0.5).
+
+  The map resolver leaves the defaults, and generated configs start at `level`.
+- **Tuning in code:** room size tables, programs and subtheme factors are named constants of the home builders (open question 1).
+
+## Map and data changes
+
+These change the map, world and config formats. That is fine: nothing is released (AGENTS.md).
+
+- `LilFeature.Shape` and `EnFeatureShape`; validator rules per shape.
+- `LilEntity.Support`, `LilEntityType.Surfaces` and `LilEntitySurface`, with their specs, editor rules, validator codes and serializer.
+- `LilStats.GraphFallbacks`, `PortalFallbacks`.
+- `CnfMap.Start`, `CnfMap.Scale`; `CnfMapDebug.ForcedBuilder` removed.
+- `MapBuildContext.Graph`, and `AMapBuilder.Demand`.
+
+## Feedback for UNDERTAKING_04
+
+Requirements found while designing 05. They are listed here and decided for 04 one by one, as questions 9–14 were.
+
+- **F1. The graph for every builder.** Decision 7 gives the graph only to 05's root builder; every builder needs it (nodes, POIs, edges).
+- **F2. Subtheme graph hints.** Decision 9 picks a group's subtheme by the group's size. A subtheme needs data for that: `ThmSubtheme.Graph` with `NodesMin` and `NodesMax`.
+- **F3. Which builder builds a group.** `ThmSubtheme.Builder` (default `ThmTheme.Builder`) names the registered builder for a group of that path. `Start` rejects an unknown name. Data, so a new subtheme can reuse a builder.
+- **F4. Relative `RelSize` hints.** `RelSize` values depend on the graph config (`MinSize` 1–4, growth), so `ThmZoneGraph.RelSizeMin` and `RelSizeMax` are read relative to the graph's smallest `RelSize`.
+- **F5. Feature assets.** `Feature` stops being reserved:
+  - `Fits` by feature kind, shape and box;
+  - `Defaults.Features` by kind and shape;
+  - the realizer places stairs and ladders.
+
+  Either 04 takes this into T5, or 05 adds it in H7.
+- **F6. Stacking data.** `ThmAsset.Surfaces`, copied by `AddToMap` into `LilEntityType.Surfaces`, plus a check: surfaces lie within the asset's box and are flat. This revises D10's "stacking out of scope".
+- **F7. Opening dressing.** Curtains, blinds, door numbers and peepholes belong to an opening. D10 forbids entities claiming a face cut by an opening (open question 9).
+- **F8. Boundary types:**
+  - `wall.party`;
+  - `wall.mesh`: blocks movement, not sight, not mountable;
+  - `wall.glass`: conservatory.
+
+  This is content only.
+- **F9. A top margin for openings.** A 3-row doorway reaches the ceiling slab's plane, so `OpeningSlot` and `FitOpening` need a top margin (half the ceiling slab) as well as the bottom one. 04's 2-row example never reached a slab.
+- **F10. Clear ranges for home's doors and windows,** as listed in `pages/home-assets.md`. They confirm that 3-row doorways fit.
+- **F11. Function tags.** Area function tags are asset "where it belongs" tags, so `AreaTagFactor` favours fitting assets. Structural tags (`storey`, `unit`) match no asset and do nothing. No change, only stated.
+- **F12. The example.** 04's sketch uses `studio` and `mansion`. It becomes `block`, `house` and `mansion`.
+- **F13. Degeneration overrides.** 04 leaves the choice to 05, which answers with the contrast rule.
+- **F14. Lock families.** The tag conventions `poi.*`, `solves.<family>` and `lock.<family>`, plus a catalog warning when a theme supports a family on only one side (a solution without a matching lock, or the reverse).
+
+## Phases
+
+The prerequisite is 04 T1–T7. Stop after each phase. Every phase does its level's graph work. Tests mirror the source folders (without `Internal/`) and use hand-made graphs; there are no full-pipeline regression tests (AGENTS.md).
+
+- **H1. Framework.**
+  - **Context and brief:** `MapBuildContext.Graph`, `AreaBrief`, `Demand`.
+  - **Structure sub-builders:** `ShellWriter`, `PartitionWriter`, `OpeningCutter`, `PassagePlanner`.
+  - **Layout:** `RectSplitter`, `NodeAllotment`.
+  - **Start:** `StandaloneStart`.
+  - **Config:** `CnfMap.Start` and `CnfMap.Scale` (`ForcedBuilder` removed); the registry and folders.
+  - **Test hooks:** `GraphFixtures`, `BuilderInvariants`, the standalone runner.
+  - Tests:
+    - allotment on abstract slot graphs: connected nodes, pinned passages, chokepoints, sealed leftovers, each fallback step, determinism;
+    - the opening cutter: clearances on both sides, passage realized, locks, secrecy and direction copied;
+    - the shell writer at a theme border;
+    - `Start` validation.
+- **H2. Stacking:** `LilEntity.Support`, `LilEntityType.Surfaces`, editor rules and removal cascade, validator codes, serializer, `WorldCopy`, and the asset `Surfaces` data (F6).
+  - Tests:
+    - a lamp on a nightstand is allowed;
+    - two items overlapping on one table are refused;
+    - an item off the surface or floating is refused;
+    - a tall TV claims the cell above its stand;
+    - a supported support (two levels) and a `Reserve` support are refused;
+    - removing the table removes the keys on it;
+    - round trip.
+- **H3. Home data:**
+  - `home.json` and home's part of `assets.json`, with logical model ids, in the repository's catalog folder (open question 2);
+  - the tests and the seed sweep load them.
+  - Tests:
+    - the catalog validates clean;
+    - every zone and function tag that a builder uses exists and has includes;
+    - every lock family has both sides.
+- **H4. Furnishing and first rooms:**
+  - `PlacementPlanner`, `PathKeeper`, `PoiPlacer`, `Lighting`, `Radiators`;
+  - the ensembles `BathroomFixtures`, `ShowerSet`, `KitchenRun`, `BedSet`, `SofaSet`;
+  - the rooms `room.bathroom`, `room.toilet`, `room.kitchen`, `room.bedroom`, `room.living`, `room.hall`, each standalone.
+  - Tests:
+    - deterministic output;
+    - every POI kind is placed and reachable;
+    - paths between doors are kept clear;
+    - fixtures fit from the minimum size up;
+    - stage 1 leaves a valid map;
+    - selection follows subtheme and era.
+- **H5. The other rooms:** dining, study, storage, utility, cellar, garage, attic, balcony, corridor (incl. public), lobby, landing, roof, yard; the remaining ensembles. Same tests.
+- **H6. Flats:** `UnitLayout` (program by volume, constrained growth, partitions on bay boundaries) and `home.flat` (doors, windows, balcony door, allotment, locks, secrets, one-way, the contrast rule).
+  - Tests:
+    - standalone flats with one, two and four nodes, a locked edge, a secret node and a one-way edge;
+    - the invariants;
+    - circulation rules (`pages/home-program.md`): no bedroom reached only through another bedroom or a bathroom.
+- **H7. Features and cores:**
+  - `EnFeatureShape`;
+  - `StairFlight`, `core.stairs`, `room.landing`, ladders and hatches, `core.elevator`;
+  - feature realization (F5) when 04 didn't take it.
+  - Tests:
+    - shape boxes accepted and refused;
+    - stacked U-turns with an open well;
+    - a straight flight crossing a slab;
+    - the walk of landing nodes, and a sealed flight where it breaks;
+    - a ladder with its hatch.
+- **H8. Apartment blocks:**
+  - `CorridorSpine`, `home.storey.block` (point and corridor access, basement, ground, typical and top storeys, common rooms, sealed flats), `home.cellars`;
+  - `home.block`: footprint, storeys, cores, bays, balconies, entrance, roof, yard, `VerticalAllotment`.
+  - Tests:
+    - standalone storeys and blocks with chain, hub and branching graphs;
+    - every edge between storeys is adjacent;
+    - balconies stacked, and windows on bays;
+    - sealed share within the cap;
+    - the invariants.
+- **H9. Houses and mansions:**
+  - `home.storey.house`, `home.house` (garage, attic, basement, internal stairs, garden);
+  - `home.mansion` (grand stair hall over two storeys, service stairs, wings).
+  - Same tests.
+- **H10. Level root and wrap-up:**
+  - `level`: group paths (04, decision 9), one group, or a row of lots with party-wall doors and portal fallbacks;
+  - `LilStats` fallback counters;
+  - the default root becomes `level`;
+  - the seed sweep runs home levels at every difficulty, with and without `ManyThemes`, and reports fallbacks, volume errors and unrealized passages.
+  - Docs: `GENERATOR.md` (builders, graph contract), `MAP.md`, MAP-NOTES D5 (planned and realized in one step), D10 (stacking), and the undertaking list.
+
+## Done when
+
+- `dotnet build` and `dotnet test` pass.
+- A generated config at any difficulty gives a home level, with one group or several, that:
+  - passes map validation, including 04's catalog stage;
+  - holds 05's graph invariants.
+- Each builder starts standalone with a graph its level can hold.
+- The seed sweep reports how often fallbacks were needed; portals stay rare (a target to set with the first sweep).
+
+## Open questions
+
+1. **Where builder tuning lives.** Room size tables, programs and subtheme factors:
+   - code constants (proposed: they change with the algorithms);
+   - theme data (a new subtheme without code);
+   - config (per level).
+2. **Catalog file location.** Proposed: a `Catalog/` folder at the repository root with `assets.json`, `degeneration.json` and one file per theme.
+   - Tests and the seed sweep read it (copied to their output).
+   - The editor app reads its own copy or this one; the game ships its own.
+3. **Elevators.**
+   - Decorative shafts in 05 (proposed).
+   - A working elevator needs a feature kind (`Lift`), a passage kind, a cabin entity and game behaviour; later.
+4. **Double-height spaces and maisonettes.**
+   - A mansion's grand hall spans two storeys (proposed: yes, a storey child spanning both).
+   - Two-storey flats in blocks: later.
+5. **The exit in home.** What `poi.exit` looks like:
+   - proposed: a door that shouldn't be there, light leaking under it, hung on a wall of a hall, lobby, stairwell, garage or roof;
+   - alternatively the building's front door, which needs a playable yard.
+6. **Who cuts windows.** The unit-level builder from the building's bays (proposed), or the building cuts every window and partitions avoid them.
+7. **Contrast rule tuning:** constants, and whether larger areas (a whole flat) may get overrides too.
+8. **Stacking as a field.** `LilEntity.Support` is proposed instead of the D12 link named in the question (see Stacking for why).
+9. **Opening dressing** (F7). Options:
+   - `LilOpening.Dressing`: a second asset key that the realizer places with the opening;
+   - window and door assets with dressed variants;
+   - an exemption from D10's rule for entities tagged as dressing.
+
+   Proposed: the first; it keeps curtains a builder's choice.
+10. **Sealed space.**
+    - `Reserved` volume with closed-door props (proposed).
+    - Alternatively free void, which leaves holes in facades seen from balconies.
+11. **The lot.** How deep yards are, and whether an unplayable yard is owned (sealed, so it is dressed) or left as void.
+12. **The kitchenette.**
+    - A leaf of its own with an `Open` passage to the living room (proposed: the zone's tiles apply and a seam marks the change).
+    - Or part of the living room leaf.
+
+## History
+
+- 2026-12-13: first draft. Decided with the user before writing:
+  - the full graph contract is in 05;
+  - home's subthemes are building types (`block`, `house`, `mansion`);
+  - levels with several groups get a simple row layout in 05;
+  - stacking is designed in 05.

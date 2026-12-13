@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1250" height="600" viewBox="0 0 1250 600" font-family="Segoe UI, Arial, sans-serif">
+  <!-- UNDERTAKING_05: NodeAllotment on a flat. Left: a hand-made 4-node graph (A Start, B key solution,
+       C behind a key lock, D secret goal). Right: home.flat's six slots on the 1 m grid (1 cell = 40 px),
+       coloured by the node allotted to them, with numbered passages explained on the right. -->
+  <defs>
+    <pattern id="grid" x="470" y="110" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0 H0 V40" fill="none" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#333"/>
+    </marker>
+  </defs>
+  <rect width="1250" height="600" fill="#ffffff"/>
+  <text x="24" y="34" font-size="20" font-weight="600" fill="#222">Node allotment: a four-node graph on a flat</text>
+  <text x="24" y="58" font-size="13" fill="#555">home.flat splits its area into six slots and allots the flat's nodes to them; each node's slots stay connected.</text>
+  <text x="24" y="96" font-size="14" font-weight="600" fill="#222">The flat's nodes and edges</text>
+  <line x1="190" y1="118" x2="190" y2="164" stroke="#333" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="200" y="130" font-size="12" fill="#333">pinned: the entrance from the corridor</text>
+  <line x1="190" y1="200" x2="80" y2="330" stroke="#333" stroke-width="2.2"/>
+  <line x1="190" y1="200" x2="300" y2="330" stroke="#c0392b" stroke-width="2.6"/>
+  <line x1="300" y1="330" x2="300" y2="460" stroke="#7a4fa8" stroke-width="2.2" stroke-dasharray="6 4"/>
+  <text x="96" y="258" font-size="12" fill="#333">door</text>
+  <text x="252" y="254" font-size="12" fill="#c0392b">needs the key</text>
+  <text x="252" y="269" font-size="12" fill="#c0392b">(chokepoint)</text>
+  <text x="312" y="400" font-size="12" fill="#7a4fa8">secret</text>
+  <circle cx="190" cy="200" r="34" fill="#dbe8fb" stroke="#3d6fb6" stroke-width="2"/>
+  <text x="190" y="206" font-size="18" font-weight="600" text-anchor="middle" fill="#1d1d1d">A</text>
+  <text x="190" y="250" font-size="12" text-anchor="middle" fill="#333">Start</text>
+  <text x="190" y="265" font-size="12" text-anchor="middle" fill="#777">RelSize 2</text>
+  <circle cx="80" cy="330" r="26" fill="#fdebd3" stroke="#c27a1c" stroke-width="2"/>
+  <text x="80" y="336" font-size="18" font-weight="600" text-anchor="middle" fill="#1d1d1d">B</text>
+  <text x="80" y="372" font-size="12" text-anchor="middle" fill="#333">Solution: key</text>
+  <text x="80" y="387" font-size="12" text-anchor="middle" fill="#777">RelSize 1</text>
+  <circle cx="300" cy="330" r="34" fill="#dff1df" stroke="#3f8f4a" stroke-width="2"/>
+  <text x="300" y="336" font-size="18" font-weight="600" text-anchor="middle" fill="#1d1d1d">C</text>
+  <text x="342" y="334" font-size="12" fill="#777">RelSize 2</text>
+  <circle cx="300" cy="460" r="26" fill="#ece0f7" stroke="#7a4fa8" stroke-width="2"/>
+  <text x="300" y="466" font-size="18" font-weight="600" text-anchor="middle" fill="#1d1d1d">D</text>
+  <text x="300" y="502" font-size="12" text-anchor="middle" fill="#333">Goal</text>
+  <text x="300" y="517" font-size="12" text-anchor="middle" fill="#777">RelSize 1</text>
+  <text x="470" y="96" font-size="14" font-weight="600" fill="#222">The flat (10 × 7 cells), slots coloured by node</text>
+  <rect x="430" y="390" width="480" height="80" fill="#eeeeee"/>
+  <text x="678.0" y="440.0" font-size="12" fill="#666">public corridor (the storey's slot)</text>
+  <rect x="470" y="110" width="200" height="160" fill="#dbe8fb"/>
+  <rect x="670" y="110" width="200" height="160" fill="#dff1df"/>
+  <rect x="470" y="270" width="120" height="120" fill="#fdebd3"/>
+  <rect x="590" y="270" width="120" height="120" fill="#dbe8fb"/>
+  <rect x="710" y="270" width="80" height="120" fill="#dff1df"/>
+  <rect x="790" y="270" width="80" height="120" fill="#ece0f7"/>
+  <rect x="430" y="110" width="480" height="360" fill="url(#grid)"/>
+  <text x="476" y="127" font-size="12.5" fill="#1d1d1d">living · <tspan font-weight="600" fill="#3d6fb6">A</tspan></text>
+  <text x="676" y="127" font-size="12.5" fill="#1d1d1d">bedroom · <tspan font-weight="600" fill="#3f8f4a">C</tspan></text>
+  <text x="476" y="287" font-size="12.5" fill="#1d1d1d">kitchen · <tspan font-weight="600" fill="#c27a1c">B</tspan></text>
+  <text x="596" y="287" font-size="12.5" fill="#1d1d1d">hall · <tspan font-weight="600" fill="#3d6fb6">A</tspan></text>
+  <text x="716" y="287" font-size="12.5" fill="#1d1d1d">bathroom</text>
+  <text x="716" y="302" font-size="12.5" font-weight="600" fill="#3f8f4a">C</text>
+  <text x="796" y="287" font-size="12.5" fill="#1d1d1d">box room</text>
+  <text x="796" y="302" font-size="12.5" font-weight="600" fill="#7a4fa8">D</text>
+  <rect x="470" y="110" width="200" height="160" fill="none" stroke="#333" stroke-width="4"/>
+  <rect x="670" y="110" width="200" height="160" fill="none" stroke="#333" stroke-width="4"/>
+  <rect x="470" y="270" width="120" height="120" fill="none" stroke="#333" stroke-width="4"/>
+  <rect x="590" y="270" width="120" height="120" fill="none" stroke="#333" stroke-width="4"/>
+  <rect x="710" y="270" width="80" height="120" fill="none" stroke="#333" stroke-width="4"/>
+  <rect x="790" y="270" width="80" height="120" fill="none" stroke="#333" stroke-width="4"/>
+  <rect x="516" y="106" width="28" height="8" fill="#cfe8f7" stroke="#4a90c2" stroke-width="1.2"/>
+  <rect x="596" y="106" width="28" height="8" fill="#cfe8f7" stroke="#4a90c2" stroke-width="1.2"/>
+  <rect x="716" y="106" width="28" height="8" fill="#cfe8f7" stroke="#4a90c2" stroke-width="1.2"/>
+  <rect x="796" y="106" width="28" height="8" fill="#cfe8f7" stroke="#4a90c2" stroke-width="1.2"/>
+  <rect x="466" y="316" width="8" height="28" fill="#cfe8f7" stroke="#4a90c2" stroke-width="1.2"/>
+  <rect x="635" y="386" width="30" height="8" fill="#ffffff"/>
+  <rect x="637" y="387" width="26" height="6" fill="#222" stroke="#222" fill-opacity="1"/>
+  <circle cx="676.0" cy="404" r="9" fill="#ffffff" stroke="#333" stroke-width="1.3"/>
+  <text x="676.0" y="408" font-size="11" font-weight="600" text-anchor="middle" fill="#222">1</text>
+  <rect x="595" y="266" width="30" height="8" fill="#ffffff"/>
+  <rect x="597" y="267" width="26" height="6" fill="#9a9a9a" stroke="#9a9a9a" fill-opacity="1"/>
+  <circle cx="584.0" cy="256" r="9" fill="#ffffff" stroke="#333" stroke-width="1.3"/>
+  <text x="584.0" y="260" font-size="11" font-weight="600" text-anchor="middle" fill="#222">2</text>
+  <rect x="586" y="315" width="8" height="30" fill="#ffffff"/>
+  <rect x="587" y="317" width="6" height="26" fill="#222"/>
+  <circle cx="604" cy="360.0" r="9" fill="#ffffff" stroke="#333" stroke-width="1.3"/>
+  <text x="604" y="364.0" font-size="11" font-weight="600" text-anchor="middle" fill="#222">3</text>
+  <rect x="675" y="266" width="30" height="8" fill="#ffffff"/>
+  <rect x="677" y="267" width="26" height="6" fill="#c0392b" stroke="#c0392b" fill-opacity="1"/>
+  <circle cx="716.0" cy="256" r="9" fill="#ffffff" stroke="#333" stroke-width="1.3"/>
+  <text x="716.0" y="260" font-size="11" font-weight="600" text-anchor="middle" fill="#222">4</text>
+  <rect x="755" y="266" width="30" height="8" fill="#ffffff"/>
+  <rect x="757" y="267" width="26" height="6" fill="#9a9a9a" stroke="#9a9a9a" fill-opacity="1"/>
+  <circle cx="796.0" cy="256" r="9" fill="#ffffff" stroke="#333" stroke-width="1.3"/>
+  <text x="796.0" y="260" font-size="11" font-weight="600" text-anchor="middle" fill="#222">5</text>
+  <rect x="835" y="266" width="30" height="8" fill="#ffffff"/>
+  <rect x="837" y="267" width="26" height="6" fill="#7a4fa8" stroke="#7a4fa8" stroke-dasharray="3 2" fill-opacity="0.25"/>
+  <circle cx="850.0" cy="254" r="9" fill="#ffffff" stroke="#333" stroke-width="1.3"/>
+  <text x="850.0" y="258" font-size="11" font-weight="600" text-anchor="middle" fill="#222">6</text>
+  <line x1="650.0" y1="454.0" x2="650.0" y2="400.0" stroke="#333" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <rect x="498.0" y="314.0" width="64.0" height="40.0" rx="3" fill="#e2cfb0" stroke="#8a6d45"/>
+  <circle cx="530.0" cy="334.0" r="10" fill="#c27a1c" stroke="#222" stroke-width="1"/>
+  <text x="530.0" y="338.0" font-size="11" font-weight="700" text-anchor="middle" fill="#fff">K</text>
+  <text x="530.0" y="372.0" font-size="11" text-anchor="middle" fill="#333">key on a table</text>
+  <circle cx="650.0" cy="326.0" r="10" fill="#3d6fb6" stroke="#222" stroke-width="1"/>
+  <text x="650.0" y="330.0" font-size="11" font-weight="700" text-anchor="middle" fill="#fff">S</text>
+  <text x="650.0" y="350.0" font-size="11" text-anchor="middle" fill="#333">start</text>
+  <circle cx="830.0" cy="334.0" r="10" fill="#7a4fa8" stroke="#222" stroke-width="1"/>
+  <text x="830.0" y="338.0" font-size="11" font-weight="700" text-anchor="middle" fill="#fff">G</text>
+  <text x="830.0" y="358.0" font-size="11" text-anchor="middle" fill="#333">goal</text>
+  <text x="934.0" y="96" font-size="14" font-weight="600" fill="#222">Passages</text>
+  <circle cx="943.0" cy="120" r="9" fill="#ffffff" stroke="#333" stroke-width="1.3"/>
+  <text x="943.0" y="124" font-size="11" font-weight="600" text-anchor="middle" fill="#222">1</text>
+  <text x="960.0" y="124" font-size="12.5" fill="#222">pinned entrance: the storey cut it (W2);</text>
+  <text x="960.0" y="140" font-size="12.5" fill="#555">its node A is seeded first</text>
+  <circle cx="943.0" cy="160" r="9" fill="#ffffff" stroke="#333" stroke-width="1.3"/>
+  <text x="943.0" y="164" font-size="11" font-weight="600" text-anchor="middle" fill="#222">2</text>
+  <text x="960.0" y="164" font-size="12.5" fill="#222">hall – living: an architectural door</text>
+  <text x="960.0" y="180" font-size="12.5" fill="#555">inside node A, no edge</text>
+  <circle cx="943.0" cy="200" r="9" fill="#ffffff" stroke="#333" stroke-width="1.3"/>
+  <text x="943.0" y="204" font-size="11" font-weight="600" text-anchor="middle" fill="#222">3</text>
+  <text x="960.0" y="204" font-size="12.5" fill="#222">kitchen – hall: edge A–B, one door</text>
+  <circle cx="943.0" cy="240" r="9" fill="#ffffff" stroke="#333" stroke-width="1.3"/>
+  <text x="943.0" y="244" font-size="11" font-weight="600" text-anchor="middle" fill="#222">4</text>
+  <text x="960.0" y="244" font-size="12.5" fill="#222">hall – bedroom: edge A–C with its lock;</text>
+  <text x="960.0" y="260" font-size="12.5" fill="#555">a chokepoint, so the only crossing</text>
+  <circle cx="943.0" cy="280" r="9" fill="#ffffff" stroke="#333" stroke-width="1.3"/>
+  <text x="943.0" y="284" font-size="11" font-weight="600" text-anchor="middle" fill="#222">5</text>
+  <text x="960.0" y="284" font-size="12.5" fill="#222">bedroom – bathroom: architectural,</text>
+  <text x="960.0" y="300" font-size="12.5" fill="#555">inside node C</text>
+  <circle cx="943.0" cy="320" r="9" fill="#ffffff" stroke="#333" stroke-width="1.3"/>
+  <text x="943.0" y="324" font-size="11" font-weight="600" text-anchor="middle" fill="#222">6</text>
+  <text x="960.0" y="324" font-size="12.5" fill="#222">bedroom – box room: secret edge C–D,</text>
+  <text x="960.0" y="340" font-size="12.5" fill="#555">the back of a wardrobe</text>
+  <text x="934.0" y="370" font-size="14" font-weight="600" fill="#222">Walls between nodes</text>
+  <text x="934.0" y="392" font-size="12.5" fill="#333">kitchen – living (B, A): edge A–B already</text>
+  <text x="934.0" y="409" font-size="12.5" fill="#333">has its door; one passage by default</text>
+  <text x="934.0" y="426" font-size="12.5" fill="#333">hall – bathroom (A, C): the chokepoint</text>
+  <text x="934.0" y="443" font-size="12.5" fill="#333">A–C has its one crossing at 4</text>
+  <text x="934.0" y="460" font-size="12.5" fill="#333">bathroom – box room (C, D): likewise</text>
+  <text x="470" y="504" font-size="13" fill="#333">Floor cells: A 29 (hall and living), C 26 (bedroom and bathroom), B 9, D 6: near the RelSize shares 2 : 2 : 1 : 1.</text>
+  <rect x="470" y="522" width="26" height="6" fill="#222"/>
+  <text x="502" y="530" font-size="12.5" fill="#333">door of an edge</text>
+  <rect x="625" y="522" width="26" height="6" fill="#9a9a9a"/>
+  <text x="657" y="530" font-size="12.5" fill="#333">architectural door</text>
+  <rect x="801" y="522" width="26" height="6" fill="#c0392b"/>
+  <text x="833" y="530" font-size="12.5" fill="#333">locked door</text>
+  <rect x="928" y="522" width="26" height="6" fill="#7a4fa8"/>
+  <text x="960" y="530" font-size="12.5" fill="#333">secret door</text>
+  <rect x="1055" y="521" width="26" height="8" fill="#cfe8f7" stroke="#4a90c2" stroke-width="1.2"/>
+  <text x="1087" y="530" font-size="12.5" fill="#333">window</text>
+</svg>

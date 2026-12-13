@@ -1,0 +1,266 @@
+# Home assets: inventory and tags
+
+A reference for `UNDERTAKING_05.md`: the assets, materials and boundary types that the home theme needs, in `assets.json` terms (`UNDERTAKING_04.md`, Data model). Rooms and their contents are in `home-program.md`.
+
+Keys follow the dotted convention (the generator never parses them): `home.<category>.<thing>[.<style>]`. Assets shared with other themes later go under `shared.`.
+
+Marks in the tables:
+- **S:** the asset has top surfaces, so things can stand on it (Stacking);
+- **C:** it has a `Clearance`;
+- **M:** it is mounted on a wall (`Wall`) or the ceiling (`Ceiling`); otherwise on the floor.
+
+## Tags
+
+As in 04, four sorts by convention, plus three home conventions.
+
+- **What it is:** `furniture`, `fixture` (built in, plumbed or wired: sinks, toilets, kitchen units, boilers), `appliance`, `seat`, `table`, `bed`, `storage`, `lamp`, `decor`, `clutter`, `tabletop` (small enough to stand on furniture), `door`, `window`.
+- **Character:** `cheap`, `luxury`, `modern`, `soviet`, `old`, `child`, `rustic`.
+- **Where it belongs:** the function tags, the same strings as area function tags: `hall`, `living`, `kitchen`, `dining`, `bedroom`, `study`, `bathroom`, `toilet`, `storage`, `utility`, `boiler`, `cellar`, `garage`, `attic`, `balcony`, `garden`, `public`. An asset may carry several.
+- **Condition:** `clean`, `worn`, `broken` (mostly on variants).
+- **Graph conventions:**
+  - `poi.start`, `poi.exit`, `poi.goal`, `poi.solution`;
+  - `solves.<family>` on a solution asset;
+  - `lock.<family>` on a door that this family opens;
+  - `lock.multi` on a door with several locks;
+  - `secret` on disguised openings;
+  - `oneway` on doors that open from one side only;
+  - `sealed` on closed-door props (a sealed flat's door, the elevator's landing doors).
+
+## Boundary types
+
+| Key | Kind | Flags | Thickness | Use |
+|---|---|---|---|---|
+| `wall.partition` | Wall | movement, sight, mountable | 0.12 | rooms within a unit |
+| `wall.party` | Wall | movement, sight, mountable | 0.2 | between units, corridor walls, cores |
+| `wall.exterior` | Wall | movement, sight, mountable | 0.3 | facades |
+| `wall.mesh` | Wall | movement | 0.05 | cellar cages |
+| `wall.glass` | Wall | movement | 0.1 | conservatory, shower screens built as walls (later) |
+| `slab.floor` | Slab | movement, sight, mountable | 0.25 | floors between storeys, ground floor |
+| `slab.roof` | Slab | movement, sight, mountable | 0.3 | roofs and terraces over rooms |
+| `slab.ground` | Slab | movement, sight | 0.25 | yards and gardens on the ground |
+| `railing.metal` | Railing | movement | 0.05 | balconies, stairs, stairwell holes |
+| `railing.parapet` | Railing | movement, sight | 0.25 | roof parapets (a low wall) |
+| `railing.fence` | Railing | movement | 0.05 | lot fences |
+
+## Materials
+
+By surface role, with home's default first (`Defaults.Finishes`). Variants of each come from tints and wear.
+
+- **Wall, interior:**
+  - paint: white (default), cream, pale green, pale blue;
+  - wallpaper: floral, striped, geometric, soviet brown, damask, child (stars, animals), silk (mansion);
+  - tiles: white small, white large, blue mosaic, soviet beige;
+  - oil-paint dado: green or brown below, white above (block stairwells and corridors);
+  - wood panelling (old, mansion);
+  - whitewashed brick (cellars);
+  - bare concrete.
+- **Floor:**
+  - laminate (oak, default), parquet (oak, herringbone);
+  - lino (brown, grey, patterned);
+  - carpet (beige, red);
+  - tiles (grey, black and white checker);
+  - terrazzo (stairwells, lobbies);
+  - concrete, wooden planks (attics), marble (mansion halls).
+- **Ceiling:** white paint (default), textured plaster, wooden beams (old), stucco (mansion).
+- **Wall, exterior:** render (grey, default; cream, pastel), brick (red, yellow), prefab panels (soviet), stone cladding (mansion).
+- **Roof:** roofing felt (default), gravel, terrace tiles.
+- **Underside:** bare concrete (default), painted render.
+- **Mass:** concrete (default), brick, earth.
+- **Railing:** grey metal (default), black wrought iron (mansion), wood (house stairs).
+- **Others:** grass, gravel path, paving (lot); mesh (cellar cages).
+
+## Openings
+
+`Clear` gives width × height in metres, as a min–max range where the asset stretches. `Frame` is on the sides and top; doors have no bottom frame. `OpeningClearance` (front / back) is in metres. All fit 3-row doorways under a 0.25 m ceiling slab (feedback F9).
+
+| Key | Kind | Rect | Clear | Frame | Clearance | Notes |
+|---|---|---|---|---|---|---|
+| `home.door.interior` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | default for `wall.interior`; mirror twin |
+| `home.door.bathroom` | Doorway | 1 × 3 | 0.7 × 2.0 | 0.08 | 0.9 / 0.9 | vent grille, lock knob |
+| `home.door.entrance` | Doorway | 1 × 3 | 0.85 × 2.05 | 0.07 | 0.9 / 0.9 | default for `wall.exterior` and flat doors; peephole, number; tags `lock.key`. Clear width plus frame stays within the 1 m rect |
+| `home.door.front.block` | Doorway | 2 × 3 | 1.4 × 2.1 | 0.1 | 1.2 / 1.2 | glazed double door of a block |
+| `home.door.double` | Doorway | 2 × 3 | 1.4 × 2.1 | 0.1 | 1.2 / 1.2 | mansion, living to dining |
+| `home.door.glazed` | Doorway | 1 × 3 | 0.8 × 2.1 | 0.08 | 0.9 / 0.6 | balcony and terrace doors |
+| `home.door.garage` | Doorway | 3 × 3 | 2.4 × 2.1 | 0.1 | 1.0 / 1.0 | sectional door |
+| `home.door.cage` | Doorway | 1 × 3 | 0.8 × 1.9 | 0.03 | 0.9 / 0.9 | mesh door with a padlock, in `wall.mesh`; `lock.key` |
+| `home.door.boarded` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | `lock.crowbar` |
+| `home.door.keypad` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | `lock.code` |
+| `home.door.electric` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | `lock.fuse` (dead without power) |
+| `home.door.chained` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | `lock.multi`: chains and padlocks |
+| `home.door.bolted` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | `oneway`: bolt on one side, no handle on the other |
+| `home.arch` | Arch | 1–3 × 3 | 0.8–2.6 × 2.1–2.3 | 0.05 | 0.6 / 0.6 | living to dining, halls |
+| `home.window.1x2` | Window | 1 × 2 | 0.7 × 1.4 | 0.08 | 0 / 0.6 | default for `wall.exterior`; joinable (parts) |
+| `home.window.2x2` | Window | 2 × 2 | 1.6 × 1.4 | 0.1 | 0 / 0.6 | living rooms |
+| `home.window.small` | Window | 1 × 1 | 0.6 × 0.6 | 0.08 | 0 / 0.3 | bathrooms, cellars |
+| `home.window.stair` | Window | 1 × 2 | 0.7 × 1.2 | 0.08 | 0 / 0.3 | stairwell, at the half landing |
+| `home.hatch.attic` | Hatch | 1 × 1 | 0.7 × 0.7 | 0.05 | 0.6 / 0.6 | in `slab.floor`, with a pull-down ladder |
+| `home.hatch.roof` | Hatch | 1 × 1 | 0.8 × 0.8 | 0.05 | 0.6 / 0.6 | |
+| `home.hatch.floor` | Hatch | 1 × 1 | 0.7 × 0.7 | 0.03 | 0.6 / 0.6 | trapdoor; secret under a rug (`secret`) |
+| `home.vent.grille` | Vent | 1 × 1 | 0.4 × 0.4 | 0.03 | 0.3 / 0.3 | kitchens, bathrooms; a secret crawl in degenerated maps |
+| `home.secret.bookcase` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.1 | 0.9 / 0.9 | `secret`; default secret door for `wall.interior` |
+| `home.secret.wardrobe` | Doorway | 1 × 3 | 0.7 × 1.9 | 0.15 | 0.9 / 0.9 | `secret`; through the back of a wardrobe |
+| `home.secret.panel` | Doorway | 1 × 3 | 0.8 × 2.0 | 0 | 0.9 / 0.9 | `secret`; flush with the wall |
+
+Dressing (curtains, blinds, door numbers, doormats) is open question 9 of 05.
+
+## Features
+
+Assets of kind `Feature` (feedback F5); sizes from `UNDERTAKING_05.md`, Features.
+
+| Key | Kind, shape | Box | Notes |
+|---|---|---|---|
+| `home.stairs.straight.1` / `.2` | Stairs, Straight | 1 or 2 × 5 × 4 | house halls; open risers (modern) or closed (old) |
+| `home.stairs.grand` | Stairs, Straight | 3 × 5 × 4 | mansion grand hall; stretches to 4 wide |
+| `home.stairs.uturn` | Stairs, UTurn | 2 × 4 × 3 | block stairwells, service stairs; terrazzo, metal railing |
+| `home.stairs.spiral` | Stairs, Spiral | 2 × 2 × 3 | small houses, towers |
+| `home.ladder.attic` | Ladder | 1 × 1 × 3 | pull-down, under the attic hatch |
+| `home.ladder.metal` | Ladder | 1 × 1 × n | shafts, roof access |
+
+## Entities
+
+### Hall, corridors
+
+| Key | Size (m) | Marks | Notes |
+|---|---|---|---|
+| `home.hall.coatrack` | 0.5 × 0.4 × 1.8 | | standing, or a hook rail (M: Wall) |
+| `home.hall.shoecabinet` | 0.8 × 0.35 × 0.9 | S | |
+| `home.hall.mirror` | 0.6 × 0.03 × 1.0 | M: Wall | |
+| `home.hall.bench` | 1.0 × 0.4 × 0.45 | S | house |
+| `home.hall.umbrellastand` | 0.25 × 0.25 × 0.6 | | |
+| `home.hall.intercom` | 0.1 × 0.05 × 0.2 | M: Wall | flats |
+| `home.service.fusebox` | 0.4 × 0.1 × 0.5 | M: Wall | decor in halls and corridors; with a fuse missing it marks where the `fuse` family's solution belongs (the fuse itself is a tabletop item) |
+| `home.decor.runner` | 1 × 3 × 0 | Surface | corridor rug |
+
+### Living room
+
+| Key | Size (m) | Marks | Notes |
+|---|---|---|---|
+| `home.living.sofa.2` / `.3` / `.corner` | 1.6–2.6 × 0.9 × 0.85 | C, S (seat) | clearance in front |
+| `home.living.armchair` | 0.8 × 0.8 × 0.9 | | |
+| `home.living.coffeetable` | 1.0 × 0.6 × 0.45 | S | |
+| `home.living.tvstand` | 1.2 × 0.4 × 0.5 | S | |
+| `home.living.tv.crt` / `.flat` | 0.6 × 0.45 × 0.5 / 1.1 × 0.1 × 0.65 | tabletop | `old`/`soviet` vs `modern`; flat also wall-mounted (M: Wall) |
+| `home.living.wallunit` | 3.0 × 0.5 × 2.2 | C, S (shelves) | soviet wall unit (meblościanka) |
+| `home.living.bookshelf` | 0.8 × 0.3 × 2.0 | C, S | |
+| `home.living.displaycabinet` | 1.0 × 0.45 × 1.9 | C, S | |
+| `home.living.fireplace` | 1.5 × 0.5 × 1.2 | S (mantel) | house, mansion; carries a light |
+| `home.living.piano` | 1.5 × 0.6 × 1.3 | C, S | mansion, old |
+| `home.decor.rug.*` | 2 × 3 × 0 | Surface | |
+| `home.lamp.floor` | 0.4 × 0.4 × 1.7 | | |
+
+### Kitchen
+
+| Key | Size (m) | Marks | Notes |
+|---|---|---|---|
+| `home.kitchen.base` / `.base.corner` | 0.6 × 0.6 × 0.9 | C, S | counter run, one cell per unit |
+| `home.kitchen.sink` | 0.6 × 0.6 × 0.9 | C, S | prefers a window above |
+| `home.kitchen.stove` | 0.6 × 0.6 × 0.9 | C, S | not at a run's end against a wall |
+| `home.kitchen.fridge` | 0.6 × 0.65 × 1.8 | C | at a run's end |
+| `home.kitchen.dishwasher` | 0.6 × 0.6 × 0.85 | C, S | |
+| `home.kitchen.wallunit` | 0.6 × 0.35 × 0.7 | M: Wall, S (inside, later) | above base units |
+| `home.kitchen.hood` | 0.6 × 0.5 × 0.4 | M: Wall | above the stove |
+| `home.kitchen.kitchenette` | 1.2–1.8 × 0.6 × 0.9 | C, S | studio: sink, two rings, fridge under |
+| `home.kitchen.table` + `home.kitchen.chair` | 0.9 × 0.7 × 0.75 / 0.45 × 0.5 × 0.9 | S / – | `DiningSet` |
+| `home.kitchen.bin` | 0.35 × 0.35 × 0.6 | | |
+| tabletop: kettle, toaster, microwave, bread box, plates, cups, pots, fruit bowl | small | tabletop | `Clutter` |
+
+### Dining room
+
+Table (1.6–2.4 × 0.9–1.0), chairs, sideboard (S), display cabinet (S, C), chandelier (M: Ceiling, light).
+
+### Bedroom
+
+| Key | Size (m) | Marks | Notes |
+|---|---|---|---|
+| `home.bed.single` / `.double` / `.king` / `.iron` / `.crib` | 0.9 × 2.0 – 1.8 × 2.1 | C (sides) | head against a wall |
+| `home.bedroom.nightstand` | 0.45 × 0.4 × 0.55 | S | lamp and alarm clock on top |
+| `home.bedroom.wardrobe` | 1.0 × 0.6 × 2.0 | C | doors swing out |
+| `home.bedroom.dresser` | 1.0 × 0.45 × 0.85 | C, S | mirror above (M: Wall) |
+| `home.bedroom.dressingtable` | 1.0 × 0.45 × 0.75 | S | master |
+| `home.child.desk` / `.toybox` / `.shelf` | | S | `child` |
+| `home.decor.poster.*` | | M: Wall | `child`, teenage |
+
+### Study, library
+
+Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair, globe (mansion), desk lamp (tabletop), typewriter or computer (tabletop, by era).
+
+### Bathroom, WC
+
+| Key | Size (m) | Marks | Notes |
+|---|---|---|---|
+| `home.bath.toilet` | 0.4 × 0.7 × 0.8 | C | against a wall; clearance in front |
+| `home.bath.sink` | 0.6 × 0.45 × 0.85 | C, S | mirror and cabinet above (M: Wall) |
+| `home.bath.handbasin` | 0.4 × 0.3 × 0.8 | C | WC |
+| `home.bath.tub` | 0.75 × 1.7 × 0.55 | C, S (rim) | needs 2 cells of length |
+| `home.bath.tub.freestanding` | 0.8 × 1.7 × 0.6 | C | mansion |
+| `home.bath.shower.tray` + `.screen` / `.curtain` | 0.8 × 0.8 | C | `ShowerSet` |
+| `home.bath.shower.cabin` | 0.9 × 0.9 × 2.0 | C | modern |
+| `home.bath.washingmachine` | 0.6 × 0.6 × 0.85 | C, S | if no utility room |
+| `home.bath.towelrail` | 0.5 × 0.1 × 0.8 | M: Wall | doubles as a radiator |
+| `home.bath.bidet` | 0.4 × 0.6 × 0.4 | C | mansion |
+| tabletop: toothbrush cup, soap, bottles, towels | small | tabletop | |
+
+### Storage, utility, boiler, cellar, garage, attic
+
+- Shelving units (S), boxes and crates (S), jars (tabletop).
+- Utility: dryer, drying rack, ironing board, vacuum cleaner.
+- Boiler and furnace (C, fixture), water heater (M: Wall), pipes (M: Wall, decor), gas and water meters (M: Wall), coal pile (soviet, old).
+- Workbench (S, C), tool wall (M: Wall), tyres, bike, lawnmower, a car under a tarp (a box for now).
+- Old furniture under sheets, chests (S), a dress form, a rocking horse, a water tank, rafters (M: Ceiling, decor).
+- Wine racks (S), barrels.
+
+### Balcony, roof, yard
+
+- Plastic chairs, a small table (S), plants in pots, a drying rack, a satellite dish (M: Wall), junk.
+- Roof: vents, antennas, a hatch housing, an elevator machine room box.
+- Yard: bins, a bench, a lamp post (light), a washing line, a sandbox, hedges, garden chairs, a mailbox (house).
+
+### Public spaces
+
+- Mailboxes (M: Wall), notice board (M: Wall), intercom panel (M: Wall), fire extinguisher (M: Wall), rubbish-chute hatch (M: Wall).
+- Doormat (Surface), door number (dressing, open question 9).
+- Elevator landing door, closed (`sealed`, M: Wall). Sealed flat door (`sealed`, M: Wall): the doors of flats the level doesn't use.
+- A pram, a bike, a plant on the landing.
+
+### Decor and clutter (every room)
+
+- **Decor:** pictures and paintings (M: Wall), photos (tabletop), clocks (M: Wall), mirrors (M: Wall), plants (floor and tabletop), vases (tabletop), rugs (Surface), curtains (open question 9), crucifix or icon (M: Wall, `old`).
+- **Clutter:** books, magazines, newspapers, bottles, cans, cups, shoes, clothes, toys, cardboard boxes, a laundry basket. All small and `tabletop`; `VariantScope: Piece`.
+- **Radiators:** panel (modern), ribbed cast iron (soviet, old). Wall-mounted under windows, so they don't claim the window's faces.
+
+## Lights
+
+| Key | Light | Notes |
+|---|---|---|
+| `home.lamp.ceiling.pendant` / `.flush` / `.chandelier` / `.fluorescent` | point, ~1–2 | one per room; chandelier in mansion rooms, fluorescent tube in cellars and garages |
+| `home.lamp.floor` | point, ~0.8 | living rooms |
+| `home.lamp.table` / `.desk` / `.bedside` | point or spot, ~0.4–0.6 | tabletop |
+| `home.lamp.wall` | point, ~0.6 | sconces in halls, mansion corridors |
+| `home.lamp.stair` | point, ~1 | landings, timer switch (later: light states) |
+| `home.lamp.post` | point, ~1.5 | yards |
+
+## POI assets and lock families
+
+Each solution POI draws a lock family (see 05, Graph contract). A family needs both a solution asset and a matching lock opening in the theme.
+
+| Family | Solution assets (`poi.solution`, `solves.<family>`) | Lock openings (`lock.<family>`) |
+|---|---|---|
+| `key` | keys on a ring (tabletop), a key on a hook (M: Wall), a key under a doormat (Surface) | entrance door, interior door with keyhole, cellar cage padlock |
+| `code` | a note, a calendar page (M: Wall), a photo with numbers on the back (tabletop) | keypad door, combination padlock |
+| `fuse` | a fuse (tabletop), a fuse box with a missing fuse (M: Wall, the place it goes) | electric door, an elevator shaft's forced-open door (later) |
+| `crowbar` | a crowbar leaning against a wall | boarded-up door |
+
+Other POI assets:
+- **`poi.start`:** a logical marker with the player's box (no model).
+- **`poi.exit`:** the exit object (05 open question 5), e.g. `home.exit.door`: a door that shouldn't be there, light leaking underneath (M: Wall).
+- **`poi.goal`:** a family photo album, a music box, a teddy bear, a locket, a letter (tabletop, so on furniture when possible).
+
+## A first playable set
+
+Enough for H4–H6 (one flat in every subtheme and era). About 120 assets:
+- **Structure:** every boundary type above, about 30 materials.
+- **Openings:** the interior, bathroom and entrance doors, the glazed door, one lock door per family, two windows, the attic hatch, the bookcase and panel secret doors.
+- **Rooms:** for each of the six H4 rooms, its fixtures, one or two main pieces and three or four decor and clutter items.
+- **Graph and light:** every lock family's solution, one goal item, the start marker, the exit door, ceiling and table lamps.
+
+Everything else above follows with H5, H8 and H9.

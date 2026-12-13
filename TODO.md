@@ -48,7 +48,7 @@ We also need to work out how to deal with multiple themes on single map: handlin
 
 ## Undertaking 05: builders/sub-builders with home theme.
 
-We will design only one (for now) theme: `home` theme and list of builders and subbuilders it will need.
+We will design only one (for now) theme: `home` theme and list of builders and sub-builders it will need.
 
 Themes are realized by builders, though it is not as simple as one builder per theme.
 Good example are bathrooms and its content (toilet seat, shower, washing machine, sink etc). Bathroom has its own small sub-builder that builds bathroom according to area tags, theme and available size. After all, home bathroom is different to toilets in office/school. Showers are related yet distinct thing (think home shower vs shower for pool or prison). Bigger homes can have separate bathroom (shower/bathtub/sink and associated stuff like shelves) and separate small toilet room with only toilet seat. Small studio apartment will have minimal bathroom (or even shared bathroom with other units), compared to decadent bathroom in mansion. A lot of possibilities.
@@ -82,7 +82,7 @@ Home theme encompasses all things related to concept of **home**. It's areas of 
   - Corridor, attic, cellar
   - Balcony (special case: extrudes outside)
 
-We need full list of what is needed for generation of realistic building that you could imagine actually living inside. Same with assets.
+We need full list of what is needed for generation of realistic residential building that you could imagine actually living inside. Same with assets.
 
 Note: generator/config may demand starting from certain level of detail, for example making flat (without creating building or entire storey) or even just a single room. It must work correctly on its own, standalone. This also will make tests and debug easier.
 
@@ -90,3 +90,4 @@ We likely will start working from bottom up: first builders for specific rooms. 
 
 Everything related to builders is in `Internal.Generator.Map.Builders` and its subdirectories.
 
+Plan must have phases, like other undertakings.
