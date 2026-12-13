@@ -236,7 +236,7 @@ TODO:
    - Final-step check: every playable leaf resolves to a non-zero theme, and every resolved (theme, subtheme, zone) exists in the catalog.
    - The catalog provides default finishes per boundary type and for solid masses (used where a visible finish is 0).
    - Open: a face between two owned areas with different themes needs a rule for whose structure (boundary type) wins and where transition pieces go; shared with the morphers (09+).
-- **05: builder framework.** `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion with valid output after each step. Also features (like stairs), elevators, multiple storeys.
+- **05: builder framework.** `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion with valid output after each step. Also features (like stairs), elevator shafts (sealed or empty; working elevators later), multiple storeys.
 - **06: map validator.** Reachability on the real grid (crossing portals through the portal index); map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Rules that follow from free node interpretation (D5):
    - no live area is still `Planned` or `Building` after the last step;
    - every reachable cell belongs to a node: reachable leaves have exactly one, reserved and void cells none;

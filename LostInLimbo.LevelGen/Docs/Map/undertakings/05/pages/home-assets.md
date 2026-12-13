@@ -15,7 +15,7 @@ As in 04, four sorts by convention, plus three home conventions.
 
 - **What it is:** `furniture`, `fixture` (built in, plumbed or wired: sinks, toilets, kitchen units, boilers), `appliance`, `seat`, `table`, `bed`, `storage`, `lamp`, `decor`, `clutter`, `tabletop` (small enough to stand on furniture), `door`, `window`.
 - **Character:** `cheap`, `luxury`, `modern`, `soviet`, `old`, `child`, `rustic`.
-- **Where it belongs:** the function tags, the same strings as area function tags: `hall`, `living`, `kitchen`, `dining`, `bedroom`, `study`, `bathroom`, `toilet`, `storage`, `utility`, `boiler`, `cellar`, `garage`, `attic`, `balcony`, `garden`, `public`. An asset may carry several.
+- **Where it belongs:** the function tags, the same strings as area function tags: `hall`, `living`, `kitchen`, `dining`, `bedroom`, `study`, `bathroom`, `toilet`, `storage`, `utility`, `boiler`, `cellar`, `garage`, `attic`, `balcony`, `public`. An asset may carry several.
 - **Condition:** `clean`, `worn`, `broken` (mostly on variants).
 - **Graph conventions:**
   - `poi.start`, `poi.exit`, `poi.goal`, `poi.solution`;
@@ -36,11 +36,8 @@ As in 04, four sorts by convention, plus three home conventions.
 | `wall.mesh` | Wall | movement | 0.05 | cellar cages |
 | `wall.glass` | Wall | movement | 0.1 | conservatory, shower screens built as walls (later) |
 | `slab.floor` | Slab | movement, sight, mountable | 0.25 | floors between storeys, ground floor |
-| `slab.roof` | Slab | movement, sight, mountable | 0.3 | roofs and terraces over rooms |
-| `slab.ground` | Slab | movement, sight | 0.25 | yards and gardens on the ground |
+| `slab.roof` | Slab | movement, sight, mountable | 0.3 | roofs |
 | `railing.metal` | Railing | movement | 0.05 | balconies, stairs, stairwell holes |
-| `railing.parapet` | Railing | movement, sight | 0.25 | roof parapets (a low wall) |
-| `railing.fence` | Railing | movement | 0.05 | lot fences |
 
 ## Materials
 
@@ -63,11 +60,11 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
   - concrete, wooden planks (attics), marble (mansion halls).
 - **Ceiling:** white paint (default), textured plaster, wooden beams (old), stucco (mansion).
 - **Wall, exterior:** render (grey, default; cream, pastel), brick (red, yellow), prefab panels (soviet), stone cladding (mansion).
-- **Roof:** roofing felt (default), gravel, terrace tiles.
+- **Roof:** roofing felt (default), gravel.
 - **Underside:** bare concrete (default), painted render.
 - **Mass:** concrete (default), brick, earth.
 - **Railing:** grey metal (default), black wrought iron (mansion), wood (house stairs).
-- **Others:** grass, gravel path, paving (lot); mesh (cellar cages).
+- **Others:** mesh (cellar cages).
 
 ## Openings
 
@@ -80,7 +77,7 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 | `home.door.entrance` | Doorway | 1 × 3 | 0.85 × 2.05 | 0.07 | 0.9 / 0.9 | default for `wall.exterior` and flat doors; peephole, number; tags `lock.key`. Clear width plus frame stays within the 1 m rect |
 | `home.door.front.block` | Doorway | 2 × 3 | 1.4 × 2.1 | 0.1 | 1.2 / 1.2 | glazed double door of a block |
 | `home.door.double` | Doorway | 2 × 3 | 1.4 × 2.1 | 0.1 | 1.2 / 1.2 | mansion, living to dining |
-| `home.door.glazed` | Doorway | 1 × 3 | 0.8 × 2.1 | 0.08 | 0.9 / 0.6 | balcony and terrace doors |
+| `home.door.glazed` | Doorway | 1 × 3 | 0.8 × 2.1 | 0.08 | 0.9 / 0.6 | balcony doors |
 | `home.door.garage` | Doorway | 3 × 3 | 2.4 × 2.1 | 0.1 | 1.0 / 1.0 | sectional door |
 | `home.door.cage` | Doorway | 1 × 3 | 0.8 × 1.9 | 0.03 | 0.9 / 0.9 | mesh door with a padlock, in `wall.mesh`; `lock.key` |
 | `home.door.boarded` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | `lock.crowbar` |
@@ -94,8 +91,8 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 | `home.window.small` | Window | 1 × 1 | 0.6 × 0.6 | 0.08 | 0 / 0.3 | bathrooms, cellars |
 | `home.window.stair` | Window | 1 × 2 | 0.7 × 1.2 | 0.08 | 0 / 0.3 | stairwell, at the half landing |
 | `home.hatch.attic` | Hatch | 1 × 1 | 0.7 × 0.7 | 0.05 | 0.6 / 0.6 | in `slab.floor`, with a pull-down ladder |
-| `home.hatch.roof` | Hatch | 1 × 1 | 0.8 × 0.8 | 0.05 | 0.6 / 0.6 | |
 | `home.hatch.floor` | Hatch | 1 × 1 | 0.7 × 0.7 | 0.03 | 0.6 / 0.6 | trapdoor; secret under a rug (`secret`) |
+| `home.elevator.forced` | Hole | 1 × 3 | 0.8 × 2.0 | 0.1 | 0.9 / 0 | an empty elevator shaft's landing door, jammed half open; no clearance on the shaft side |
 | `home.vent.grille` | Vent | 1 × 1 | 0.4 × 0.4 | 0.03 | 0.3 / 0.3 | kitchens, bathrooms; a secret crawl in degenerated maps |
 | `home.secret.bookcase` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.1 | 0.9 / 0.9 | `secret`; default secret door for `wall.interior` |
 | `home.secret.wardrobe` | Doorway | 1 × 3 | 0.7 × 1.9 | 0.15 | 0.9 / 0.9 | `secret`; through the back of a wardrobe |
@@ -110,11 +107,11 @@ Assets of kind `Feature` (feedback F5); sizes from `UNDERTAKING_05.md`, Features
 | Key | Kind, shape | Box | Notes |
 |---|---|---|---|
 | `home.stairs.straight.1` / `.2` | Stairs, Straight | 1 or 2 × 5 × 4 | house halls; open risers (modern) or closed (old) |
-| `home.stairs.grand` | Stairs, Straight | 3 × 5 × 4 | mansion grand hall; stretches to 4 wide |
-| `home.stairs.uturn` | Stairs, UTurn | 2 × 4 × 3 | block stairwells, service stairs; terrazzo, metal railing |
+| `home.stairs.grand` | Stairs, Straight | 3 × 7 × 5 | mansion grand hall, up the 4 m ground storey to the gallery; stretches to 4 wide |
+| `home.stairs.uturn` | Stairs, UTurn | 2 × 4 × 3; 2 × 5 × 4 through a 4 m storey | block stairwells, service stairs; terrazzo, metal railing |
 | `home.stairs.spiral` | Stairs, Spiral | 2 × 2 × 3 | small houses, towers |
 | `home.ladder.attic` | Ladder | 1 × 1 × 3 | pull-down, under the attic hatch |
-| `home.ladder.metal` | Ladder | 1 × 1 × n | shafts, roof access |
+| `home.ladder.metal` | Ladder | 1 × 1 × n | shafts (an empty elevator shaft's maintenance ladder) |
 
 ## Entities
 
@@ -209,17 +206,15 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 - Old furniture under sheets, chests (S), a dress form, a rocking horse, a water tank, rafters (M: Ceiling, decor).
 - Wine racks (S), barrels.
 
-### Balcony, roof, yard
+### Balcony
 
 - Plastic chairs, a small table (S), plants in pots, a drying rack, a satellite dish (M: Wall), junk.
-- Roof: vents, antennas, a hatch housing, an elevator machine room box.
-- Yard: bins, a bench, a lamp post (light), a washing line, a sandbox, hedges, garden chairs, a mailbox (house).
 
 ### Public spaces
 
 - Mailboxes (M: Wall), notice board (M: Wall), intercom panel (M: Wall), fire extinguisher (M: Wall), rubbish-chute hatch (M: Wall).
 - Doormat (Surface), door number (dressing, open question 9).
-- Elevator landing door, closed (`sealed`, M: Wall). Sealed flat door (`sealed`, M: Wall): the doors of flats the level doesn't use.
+- Elevator landing door, closed (`sealed`, M: Wall), on a sealed shaft and on an empty shaft's other storeys. The forced-open door is an opening (`home.elevator.forced`). Sealed flat door (`sealed`, M: Wall): the doors of flats the level doesn't use.
 - A pram, a bike, a plant on the landing.
 
 ### Decor and clutter (every room)
@@ -237,7 +232,6 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 | `home.lamp.table` / `.desk` / `.bedside` | point or spot, ~0.4–0.6 | tabletop |
 | `home.lamp.wall` | point, ~0.6 | sconces in halls, mansion corridors |
 | `home.lamp.stair` | point, ~1 | landings, timer switch (later: light states) |
-| `home.lamp.post` | point, ~1.5 | yards |
 
 ## POI assets and lock families
 
@@ -247,7 +241,7 @@ Each solution POI draws a lock family (see 05, Graph contract). A family needs b
 |---|---|---|
 | `key` | keys on a ring (tabletop), a key on a hook (M: Wall), a key under a doormat (Surface) | entrance door, interior door with keyhole, cellar cage padlock |
 | `code` | a note, a calendar page (M: Wall), a photo with numbers on the back (tabletop) | keypad door, combination padlock |
-| `fuse` | a fuse (tabletop), a fuse box with a missing fuse (M: Wall, the place it goes) | electric door, an elevator shaft's forced-open door (later) |
+| `fuse` | a fuse (tabletop), a fuse box with a missing fuse (M: Wall, the place it goes) | electric door; a working elevator's doors (later) |
 | `crowbar` | a crowbar leaning against a wall | boarded-up door |
 
 Other POI assets:

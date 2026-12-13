@@ -46,29 +46,26 @@ A housing-estate block or a smaller city block. The most flexible type: it scale
   - the bike or pram room if the basement has none;
   - flats as on typical storeys.
 - **Typical storeys:** landing or public corridor, flats, the rubbish chute hatch, a fuse box in the corridor.
-- **Top storey or roof level:**
+- **Top storey:**
   - the elevator machine room;
-  - a drying attic in older blocks;
-  - a roof hatch or door; a flat roof with a parapet, vents and antennas.
+  - a drying attic in older blocks.
 - **Cores:**
   - a U-turn stairwell (2 × 6);
   - an elevator shaft (2 × 2) from about 5 storeys, or by chance from 4.
 - **Facade:** bays of 3 cells, windows centred in bays; stacked balconies or loggias on the living-room side.
-- **Lot:** a yard in front with a path to the entrance, bins, a bench and a lamp post; the rest is void.
 
 ### Single-family house (`house`)
 
 - **Size:** 1–2 storeys above ground, optional basement, optional attic. Footprint 7–12 × 7–10 cells.
 - **Basement:** boiler and fuel store, laundry, storage and pantry shelves, a workshop.
 - **Ground storey:**
-  - the entrance with a porch;
+  - the entrance;
   - hall, living room, kitchen (with dining area or a separate dining room), WC;
   - stairs up;
   - the garage, attached or inside, with a door to the hall or utility room.
 - **Upper storey:** landing, bedrooms (master, children), bathroom, storage closet.
 - **Attic:** reached by a pull-down ladder through a hatch; storage, or a converted bedroom.
 - **Cores:** internal stairs in the hall, `Straight` or `Spiral`.
-- **Lot:** front garden with a path and a fence, driveway to the garage, back garden with a shed (later), terrace.
 
 ### Mansion (`mansion`)
 
@@ -77,14 +74,13 @@ A housing-estate block or a smaller city block. The most flexible type: it scale
   - the service kitchen (old mansions), the wine cellar, the boiler room;
   - laundry, storage, servants' passages.
 - **Ground storey:**
-  - the grand stair hall, two storeys high, with a `Straight` grand staircase;
+  - the grand hall, two storeys high, with a `Straight` grand staircase up to a gallery on the first storey;
   - salon or drawing room, dining room, library, study, conservatory (glass walls);
   - a ballroom (rare);
   - guest WC, cloakroom.
 - **First storey:** master suite (bedroom, dressing room, en-suite bathroom), guest bedrooms with bathrooms, a gallery around the hall's upper part.
 - **Attic:** servants' rooms off a narrow corridor, storage.
 - **Cores:** the grand staircase in the hall; service stairs (`UTurn` or `Spiral`) at the back, from the basement to the attic.
-- **Lot:** a forecourt with a driveway, gardens, terraces.
 
 ## Units
 
@@ -136,7 +132,7 @@ What each room contains, in placement order: fixtures, main furniture, secondary
 | Internal corridor | width 1 | pictures, runner rug, a cabinet where wide enough |
 | Living room | 3 × 4 / 4 × 5 | sofa, armchairs, coffee table, TV on a stand, wall unit or bookshelves, rug, floor lamp, plants, pictures, radiator under the window; fireplace (house, mansion); piano (mansion) |
 | Kitchen | 2 × 3 / 3 × 3 | counter run (base units, sink under the window when possible, stove, wall units, hood), fridge at a run's end, dishwasher, microwave, kettle and toaster on the counter, small table with 2–4 chairs, bin, calendar, clock |
-| Kitchenette | 1 × 3 run | sink, two-ring stove, small fridge under the counter, wall cupboard |
+| Kitchenette (kitchen annex) | 2 × 2 / 2 × 3 | a counter run one cell deep: sink, two-ring stove, small fridge under the counter, wall cupboard. A leaf of its own, open to the living room: no wall or door between them, and the kitchen's tiles end at a seam |
 | Dining room | 3 × 3 / 4 × 5 | table with chairs, sideboard, display cabinet, chandelier |
 | Bedroom | 3 × 3 / 3 × 4 | bed (single 1 × 2, double 2 × 2), nightstands with lamps, wardrobe, dresser with mirror, chair, rug; child: bed, desk, toy box, shelves, posters; master: larger bed, dressing table |
 | Study, library | 2 × 3 / 3 × 4 | desk with chair and lamp, bookshelves, filing cabinet, armchair; library: shelf walls, reading chair, globe |
@@ -153,8 +149,6 @@ What each room contains, in placement order: fixtures, main furniture, secondary
 | Public corridor | width 2 | ceiling lamps, flat doors with numbers and doormats, fuse box, chute hatch, notice board, fire extinguisher |
 | Lobby | 3 × 4 | mailboxes, notice board, intercom panel, plant, bench (old blocks), elevator door |
 | Landing | 2 × 2 per storey | ceiling lamp, window at the half landing, elevator door (when there is a shaft), plant, a forgotten pram |
-| Flat roof | storey | parapet, vents, antennas, satellite dishes, the hatch housing, a chair someone brought up |
-| Yard, garden | lot | path, fence and gate, bins, bench, lamp post, washing line, sandbox (block); lawn, hedges, a shed (later), garden chairs (house) |
 | Salon (mansion) | 6 × 8 | as a living room, larger: several seating groups, fireplace, piano, portraits, chandelier, display cases |
 | Grand hall (mansion) | 6 × 8, two storeys | grand staircase, chandelier, statues, a long rug, coat stand, portraits along the stairs |
 | Servants' room | 2 × 3 | iron bed, washstand, small wardrobe, crucifix or a picture, a bell board in the corridor |
@@ -169,9 +163,9 @@ Where the solution POIs of home live naturally (lock families: `key`, `code`, `f
 - **Mailboxes:** lobby. A key can be in one.
 - **Boiler:** basement or utility room. A valve or a fuse.
 - **Rubbish chute:** hatches on landings, a room at the foot.
-- **Elevator machine room:** on the roof level, locked.
+- **Elevator machine room:** above the shaft, off the stairwell's top landing, locked.
 - **Intercom panel:** at the entrance. The `code` family.
 
 ## What is out of scope for now
 
-Sloped roofs and dormers (D2's diagonal shapes), maisonettes, gallery access, shops on a block's ground storey, underground garages, swimming pools, cars as more than a covered shape, and anything beyond the lot.
+Sloped roofs and dormers (D2's diagonal shapes), double-height spaces other than a mansion's grand hall, maisonettes, gallery access, shops on a block's ground storey, underground garages, swimming pools, cars as more than a covered shape, and anything outside the buildings except balconies: yards, gardens, terraces, walkable roofs, streets. Everything outside is void.
