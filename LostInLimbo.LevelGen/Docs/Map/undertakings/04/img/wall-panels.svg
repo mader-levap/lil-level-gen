@@ -1,0 +1,197 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="830" viewBox="0 0 1300 830" font-family="Segoe UI, Arial, sans-serif">
+  <!-- Open question 1 of UNDERTAKING_04: wall panels at theme borders.
+       Left: plan of the example (1 m = 50 px): a home flat (living room, bathroom) with two castle rooms cut into it.
+       Right: section through the three highlighted wall faces, seen from above, thickness exaggerated
+       (0.12 m drawn as 40 px; grid plane in the middle). Option A: always two half panels.
+       Option B (proposed): one two-sided panel when both sides resolve to the same panel asset. -->
+  <defs>
+    <pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse">
+      <path d="M50 0 L0 0 0 50" fill="none" stroke="#bdbdbd" stroke-width="1" stroke-dasharray="4 4"/>
+    </pattern>
+    <pattern id="wallpaper" width="10" height="10" patternUnits="userSpaceOnUse">
+      <rect width="10" height="10" fill="#a9cfa0"/>
+      <circle cx="5" cy="5" r="1.6" fill="#5f8f57"/>
+    </pattern>
+    <pattern id="tiles" width="8" height="8" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" fill="#f4f8fb"/>
+      <path d="M8 0 L0 0 0 8" fill="none" stroke="#8fb0c8" stroke-width="1"/>
+    </pattern>
+    <pattern id="stone" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#a19b91"/>
+      <rect x="2" y="3" width="5" height="3" fill="#857f76"/>
+      <rect x="9" y="10" width="5" height="3" fill="#857f76"/>
+      <rect x="11" y="1" width="3" height="2" fill="#bab4aa"/>
+    </pattern>
+  </defs>
+
+  <rect width="1300" height="830" fill="#fff"/>
+
+  <text x="650" y="38" text-anchor="middle" font-size="22" font-weight="bold">Wall panels at theme borders (open question 1)</text>
+  <text x="650" y="62" text-anchor="middle" font-size="14" fill="#555">How many pieces does one wall face become when its two sides belong to areas of the same or of different themes?</text>
+
+  <!-- ===================== Plan ===================== -->
+  <g transform="translate(40,130)">
+    <text x="200" y="-22" text-anchor="middle" font-size="17" font-weight="bold">Plan: home flat with two castle rooms</text>
+
+    <rect x="0" y="0" width="200" height="300" fill="#fbf3dc"/>
+    <rect x="200" y="0" width="200" height="100" fill="#e3f0fb"/>
+    <rect x="200" y="100" width="100" height="200" fill="#e2ddd3"/>
+    <rect x="300" y="100" width="100" height="200" fill="#e2ddd3"/>
+    <rect x="0" y="0" width="400" height="300" fill="url(#grid)"/>
+
+    <!-- walls -->
+    <g stroke="#555" stroke-width="5" fill="none">
+      <rect x="0" y="0" width="400" height="300" stroke-width="6"/>
+      <line x1="200" y1="0" x2="200" y2="300"/>
+      <line x1="200" y1="100" x2="400" y2="100"/>
+      <line x1="300" y1="100" x2="300" y2="300"/>
+    </g>
+
+    <!-- highlighted faces -->
+    <g stroke="#d0342c" stroke-width="9">
+      <line x1="200" y1="0" x2="200" y2="50"/>
+      <line x1="200" y1="150" x2="200" y2="200"/>
+      <line x1="300" y1="150" x2="300" y2="200"/>
+    </g>
+    <g font-size="15" font-weight="bold" text-anchor="middle" fill="#d0342c">
+      <circle cx="170" cy="25" r="13" fill="#fff" stroke="#d0342c" stroke-width="2"/>
+      <text x="170" y="30">1</text>
+      <circle cx="170" cy="175" r="13" fill="#fff" stroke="#d0342c" stroke-width="2"/>
+      <text x="170" y="180">2</text>
+      <circle cx="270" cy="175" r="13" fill="#fff" stroke="#d0342c" stroke-width="2"/>
+      <text x="270" y="180">3</text>
+    </g>
+
+    <g font-size="14" text-anchor="middle">
+      <text x="100" y="246">living room</text>
+      <text x="100" y="264" font-size="12" fill="#765">home</text>
+      <text x="300" y="56">bathroom</text>
+      <text x="300" y="74" font-size="12" fill="#356">home</text>
+      <text x="250" y="246">castle</text>
+      <text x="250" y="262">room</text>
+      <text x="350" y="246">castle</text>
+      <text x="350" y="262">room</text>
+    </g>
+
+    <text x="200" y="330" text-anchor="middle" font-size="13" fill="#555">1 m = 50 px. Red faces ①–③ are shown in section on the right.</text>
+
+    <!-- theme legend -->
+    <g font-size="13">
+      <rect x="0" y="352" width="18" height="18" fill="#fbf3dc" stroke="#999"/>
+      <rect x="20" y="352" width="18" height="18" fill="#e3f0fb" stroke="#999"/>
+      <text x="46" y="366">theme home (zones living room, bathroom)</text>
+      <rect x="0" y="380" width="38" height="18" fill="#e2ddd3" stroke="#999"/>
+      <text x="46" y="394">theme castle (higher StructuralRank, so it is dominant)</text>
+    </g>
+  </g>
+
+  <!-- ===================== Sections: headers ===================== -->
+  <line x1="470" y1="90" x2="470" y2="740" stroke="#ddd" stroke-width="2"/>
+  <g font-weight="bold" text-anchor="middle">
+    <text x="820" y="104" font-size="17">A: always two half panels</text>
+    <text x="1110" y="104" font-size="17">B: one panel when the sides agree</text>
+    <text x="1110" y="122" font-size="13" font-weight="normal" fill="#555">(proposed)</text>
+  </g>
+
+  <!-- ===================== Row 1: living | bathroom ===================== -->
+  <g font-size="14">
+    <text x="490" y="190" font-weight="bold" fill="#d0342c">① living room ↔ bathroom</text>
+    <text x="490" y="210" fill="#555">both home: same panel asset,</text>
+    <text x="490" y="228" fill="#555">only the materials differ</text>
+  </g>
+  <g transform="translate(720,160)">
+    <rect x="0" y="0" width="80" height="120" fill="#fbf3dc"/>
+    <rect x="120" y="0" width="80" height="120" fill="#e3f0fb"/>
+    <text x="40" y="-8" text-anchor="middle" font-size="12">living room</text>
+    <text x="160" y="-8" text-anchor="middle" font-size="12">bathroom</text>
+    <rect x="80" y="0" width="20" height="120" fill="url(#wallpaper)" stroke="#222" stroke-width="2"/>
+    <rect x="100" y="0" width="20" height="120" fill="url(#tiles)" stroke="#222" stroke-width="2"/>
+    <line x1="100" y1="-4" x2="100" y2="124" stroke="#d0342c" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="100" y="146" text-anchor="middle" font-size="14" font-weight="bold">2 pieces</text>
+    <text x="100" y="163" text-anchor="middle" font-size="12" fill="#555">home half + home half</text>
+  </g>
+  <g transform="translate(1010,160)">
+    <rect x="0" y="0" width="80" height="120" fill="#fbf3dc"/>
+    <rect x="120" y="0" width="80" height="120" fill="#e3f0fb"/>
+    <text x="40" y="-8" text-anchor="middle" font-size="12">living room</text>
+    <text x="160" y="-8" text-anchor="middle" font-size="12">bathroom</text>
+    <rect x="80" y="0" width="20" height="120" fill="url(#wallpaper)"/>
+    <rect x="100" y="0" width="20" height="120" fill="url(#tiles)"/>
+    <rect x="80" y="0" width="40" height="120" fill="none" stroke="#222" stroke-width="2"/>
+    <line x1="100" y1="-4" x2="100" y2="124" stroke="#d0342c" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="100" y="146" text-anchor="middle" font-size="14" font-weight="bold">1 piece</text>
+    <text x="100" y="163" text-anchor="middle" font-size="12" fill="#555">home two-sided panel, slots A / B</text>
+  </g>
+
+  <!-- ===================== Row 2: living | castle ===================== -->
+  <g font-size="14">
+    <text x="490" y="390" font-weight="bold" fill="#d0342c">② living room ↔ castle room</text>
+    <text x="490" y="410" fill="#555">theme border: plain home panel</text>
+    <text x="490" y="428" fill="#555">vs castle stone relief</text>
+  </g>
+  <g transform="translate(720,360)">
+    <rect x="0" y="0" width="80" height="120" fill="#fbf3dc"/>
+    <rect x="120" y="0" width="80" height="120" fill="#e2ddd3"/>
+    <text x="40" y="-8" text-anchor="middle" font-size="12">living room</text>
+    <text x="160" y="-8" text-anchor="middle" font-size="12">castle room</text>
+    <rect x="80" y="0" width="20" height="120" fill="url(#wallpaper)" stroke="#222" stroke-width="2"/>
+    <path d="M100 0 H120 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 H100 Z" fill="url(#stone)" stroke="#222" stroke-width="2"/>
+    <line x1="100" y1="-4" x2="100" y2="124" stroke="#d0342c" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="100" y="146" text-anchor="middle" font-size="14" font-weight="bold">2 pieces</text>
+    <text x="100" y="163" text-anchor="middle" font-size="12" fill="#555">home half + castle half</text>
+  </g>
+  <g transform="translate(1010,360)">
+    <rect x="0" y="0" width="80" height="120" fill="#fbf3dc"/>
+    <rect x="120" y="0" width="80" height="120" fill="#e2ddd3"/>
+    <text x="40" y="-8" text-anchor="middle" font-size="12">living room</text>
+    <text x="160" y="-8" text-anchor="middle" font-size="12">castle room</text>
+    <rect x="80" y="0" width="20" height="120" fill="url(#wallpaper)" stroke="#222" stroke-width="2"/>
+    <path d="M100 0 H120 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 H100 Z" fill="url(#stone)" stroke="#222" stroke-width="2"/>
+    <line x1="100" y1="-4" x2="100" y2="124" stroke="#d0342c" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="100" y="146" text-anchor="middle" font-size="14" font-weight="bold">2 pieces</text>
+    <text x="100" y="163" text-anchor="middle" font-size="12" fill="#555">panels differ, so B splits too</text>
+  </g>
+
+  <!-- ===================== Row 3: castle | castle ===================== -->
+  <g font-size="14">
+    <text x="490" y="590" font-weight="bold" fill="#d0342c">③ castle room ↔ castle room</text>
+    <text x="490" y="610" fill="#555">both castle: same panel asset</text>
+  </g>
+  <g transform="translate(720,560)">
+    <rect x="0" y="0" width="80" height="120" fill="#e2ddd3"/>
+    <rect x="120" y="0" width="80" height="120" fill="#e2ddd3"/>
+    <text x="40" y="-8" text-anchor="middle" font-size="12">castle room</text>
+    <text x="160" y="-8" text-anchor="middle" font-size="12">castle room</text>
+    <path d="M100 0 V120 H80 a6 10 0 0 1 0 -20 a6 10 0 0 1 0 -20 a6 10 0 0 1 0 -20 a6 10 0 0 1 0 -20 a6 10 0 0 1 0 -20 a6 10 0 0 1 0 -20 Z" fill="url(#stone)" stroke="#222" stroke-width="2"/>
+    <path d="M100 0 H120 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 H100 Z" fill="url(#stone)" stroke="#222" stroke-width="2"/>
+    <line x1="100" y1="-4" x2="100" y2="124" stroke="#d0342c" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="100" y="146" text-anchor="middle" font-size="14" font-weight="bold">2 pieces</text>
+    <text x="100" y="163" text-anchor="middle" font-size="12" fill="#555">castle half + castle half</text>
+  </g>
+  <g transform="translate(1010,560)">
+    <rect x="0" y="0" width="80" height="120" fill="#e2ddd3"/>
+    <rect x="120" y="0" width="80" height="120" fill="#e2ddd3"/>
+    <text x="40" y="-8" text-anchor="middle" font-size="12">castle room</text>
+    <text x="160" y="-8" text-anchor="middle" font-size="12">castle room</text>
+    <path d="M80 0 H120 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 a6 10 0 0 1 0 20 H80 a6 10 0 0 1 0 -20 a6 10 0 0 1 0 -20 a6 10 0 0 1 0 -20 a6 10 0 0 1 0 -20 a6 10 0 0 1 0 -20 a6 10 0 0 1 0 -20 Z" fill="url(#stone)" stroke="#222" stroke-width="2"/>
+    <line x1="100" y1="-4" x2="100" y2="124" stroke="#d0342c" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="100" y="146" text-anchor="middle" font-size="14" font-weight="bold">1 piece</text>
+    <text x="100" y="163" text-anchor="middle" font-size="12" fill="#555">castle two-sided panel</text>
+  </g>
+
+  <!-- ===================== Legend ===================== -->
+  <g font-size="13" transform="translate(490,770)">
+    <rect x="0" y="-13" width="18" height="18" fill="url(#wallpaper)" stroke="#999"/>
+    <text x="24" y="1">wallpaper</text>
+    <rect x="105" y="-13" width="18" height="18" fill="url(#tiles)" stroke="#999"/>
+    <text x="129" y="1">tiles</text>
+    <rect x="180" y="-13" width="18" height="18" fill="url(#stone)" stroke="#999"/>
+    <text x="204" y="1">castle stone (relief)</text>
+    <rect x="345" y="-13" width="26" height="18" fill="none" stroke="#222" stroke-width="2"/>
+    <text x="377" y="1">one outline = one piece</text>
+    <line x1="545" y1="-13" x2="545" y2="5" stroke="#d0342c" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="553" y="1">grid plane</text>
+  </g>
+  <text x="490" y="800" font-size="12" fill="#555">Sections seen from above; wall thickness exaggerated (0.12 m drawn as 40 px). Materials are per side in both options:</text>
+  <text x="490" y="817" font-size="12" fill="#555">B splits a face only where the two sides resolve to different panel assets.</text>
+</svg>
