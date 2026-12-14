@@ -1,0 +1,269 @@
+using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map;
+
+namespace LostInLimbo.LevelGen.Tests.Generator.Map;
+
+/// <summary>Tests of <see cref="StackingRules"/>: type data, support rules, the pose test and the exact box overlap.</summary>
+public sealed class StackingRulesTests
+{
+  #region Helpers
+
+  /// <summary>A crate type: 1 × 1 × 0.5 m, its top open at 0.5 m.</summary>
+  private static readonly LilEntityType CrateType = new()
+  {
+    Id = 1, Key = 1, BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 0.5f), Occupancy = EnOccupancy.Body,
+    Surfaces = [new LilEntitySurface(new Vector3(-0.5f, -0.5f, 0.5f), new Vector3(0.5f, 0.5f, 0.5f))], RestFaces = EnRestFaces.Bottom,
+  };
+
+  /// <summary>A brick type: 0.2 × 0.1 × 0.05 m, pivot at its bottom centre, resting on any face.</summary>
+  private static readonly LilEntityType BrickType = new()
+  {
+    Id = 2, Key = 2, BoxMin = new Vector3(-0.1f, -0.05f, 0f), BoxMax = new Vector3(0.1f, 0.05f, 0.05f), Occupancy = EnOccupancy.Body,
+    RestFaces = EnRestFaces.Bottom | EnRestFaces.Top | EnRestFaces.XMinus | EnRestFaces.XPlus | EnRestFaces.YMinus | EnRestFaces.YPlus,
+  };
+
+  /// <summary>An entity of a type at a position and rotation.</summary>
+  private static LilEntity Entity(int id, ushort type, Vector3 position, Quaternion rotation, int support = 0) =>
+    new() { Id = id, Kind = EnEntityKind.Prop, Type = type, SpaceId = 1, Position = position, Rotation = rotation, Anchor = new LilPoint(0, 0, 0), Support = support };
+
+  /// <summary>A brick placed on the crate's top in the crate's frame: turned by a rotation, its lowest corner on the top.</summary>
+  private static LilEntity BrickOnCrate(LilEntity crate, Quaternion relative, Vector3 offset)
+  {
+    var rotation = Quaternion.Normalize(Quaternion.Concatenate(relative, crate.Rotation)); // relative first, then the crate's
+    // Lowest point of the turned brick in the crate's frame, so its bottom lands on the surface.
+    var lowest = float.PositiveInfinity;
+    for (var corner = 0; corner < 8; corner++)
+    {
+      var local = new Vector3((corner & 1) == 0 ? BrickType.BoxMin.X : BrickType.BoxMax.X, (corner & 2) == 0 ? BrickType.BoxMin.Y : BrickType.BoxMax.Y,
+        (corner & 4) == 0 ? BrickType.BoxMin.Z : BrickType.BoxMax.Z);
+      lowest = MathF.Min(lowest, Vector3.Transform(local, relative).Z);
+    }
+    var inCrate = new Vector3(offset.X, offset.Y, 0.5f - lowest);
+    return Entity(2, 2, crate.Position + Vector3.Transform(inCrate, crate.Rotation), rotation, support: 1);
+  }
+
+  /// <summary>Quarter turns that put each face of the brick down: Bottom, Top, XMinus, XPlus, YMinus, YPlus.</summary>
+  public static TheoryData<string, Quaternion> FaceDownRotations => new()
+  {
+    { "Bottom", Quaternion.Identity },
+    { "Top", Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI) },
+    { "XMinus", Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathF.PI / 2) },
+    { "XPlus", Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2) },
+    { "YMinus", Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2) },
+    { "YPlus", Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2) },
+  };
+
+  /// <summary>Support rotations: upright, turned about Z, upside down on a ceiling.</summary>
+  public static TheoryData<string> SupportPoses => new() { "upright", "turned", "ceiling" };
+
+  /// <summary>The crate in one of <see cref="SupportPoses"/>.</summary>
+  private static LilEntity Crate(string pose) => Entity(1, 1, new Vector3(5f, 5f, pose == "ceiling" ? 2f : 0f), pose switch
+  {
+    "turned" => Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 0.7f),
+    "ceiling" => Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI),
+    _ => Quaternion.Identity,
+  });
+
+  #endregion
+
+  /// <summary>The pose test.</summary>
+  public sealed class PoseTests
+  {
+    [Theory]
+    [MemberData(nameof(FaceDownRotations), MemberType = typeof(StackingRulesTests))]
+    public void PoseProblem_EachRestFaceDown_OnEverySupportPose_IsNull(string face, Quaternion relative)
+    {
+      foreach (var pose in new[] { "upright", "turned", "ceiling" })
+      {
+        // Arrange: The brick with the face down on the crate's top, turned a quarter about the vertical too.
+        var crate = Crate(pose);
+        var brick = BrickOnCrate(crate, Quaternion.Concatenate(relative, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2)), new Vector3(0.1f, -0.1f, 0f));
+
+        // Act: Test the pose.
+        var problem = StackingRules.PoseProblem(brick, BrickType, crate, CrateType);
+
+        // Assert: It rests on the crate.
+        Assert.True(problem is null, $"{face} down on a {pose} crate should rest: {problem}");
+      }
+    }
+
+    [Theory]
+    [MemberData(nameof(FaceDownRotations), MemberType = typeof(StackingRulesTests))]
+    public void PoseProblem_FaceDownThatIsNoRestFace_IsReported(string face, Quaternion relative)
+    {
+      // Arrange: A brick type resting on every face except the one turned down.
+      var downFace = Enum.Parse<EnRestFaces>(face);
+      var type = BrickType with { RestFaces = BrickType.RestFaces & ~downFace };
+      var crate = Crate("upright");
+      var brick = BrickOnCrate(crate, relative, Vector3.Zero);
+
+      // Act: Test the pose.
+      var problem = StackingRules.PoseProblem(brick, type, crate, CrateType);
+
+      // Assert: No rest face is down.
+      Assert.True(problem is not null && problem.Contains("rest face"), $"{face} down should be refused: {problem}");
+    }
+
+    [Theory]
+    [MemberData(nameof(SupportPoses), MemberType = typeof(StackingRulesTests))]
+    public void PoseProblem_FloatingOrOutside_IsReported(string pose)
+    {
+      // Arrange: A brick 5 cm above the top, and one hanging over the edge.
+      var crate = Crate(pose);
+      var floating = BrickOnCrate(crate, Quaternion.Identity, Vector3.Zero);
+      floating.Position += Vector3.Transform(new Vector3(0f, 0f, 0.05f), crate.Rotation);
+      var outside = BrickOnCrate(crate, Quaternion.Identity, new Vector3(0.45f, 0f, 0f));
+
+      // Act: Test both.
+      var floatingProblem = StackingRules.PoseProblem(floating, BrickType, crate, CrateType);
+      var outsideProblem = StackingRules.PoseProblem(outside, BrickType, crate, CrateType);
+
+      // Assert: Both are refused, each for its reason.
+      Assert.True(floatingProblem is not null && floatingProblem.Contains("no surface"), $"Floating: {floatingProblem}");
+      Assert.True(outsideProblem is not null && outsideProblem.Contains("outside every surface"), $"Outside: {outsideProblem}");
+    }
+  }
+
+  /// <summary>The exact overlap test.</summary>
+  public sealed class OverlapTests
+  {
+    /// <summary>A unit cube type centred on its pivot.</summary>
+    private static readonly LilEntityType Cube = new()
+    {
+      Id = 1, Key = 1, BoxMin = new Vector3(-0.5f), BoxMax = new Vector3(0.5f), Occupancy = EnOccupancy.Body,
+    };
+
+    [Theory]
+    [InlineData(0.9f, true)]   // overlapping by 0.1
+    [InlineData(1.0f, false)]  // touching
+    [InlineData(1.005f, false)] // within the epsilon of touching
+    [InlineData(1.2f, false)]  // apart
+    public void BoxesOverlap_AxisAlignedCubes_DecidedByGap(float distance, bool expected)
+    {
+      // Arrange: Two cubes along X.
+      var first = Entity(1, 1, Vector3.Zero, Quaternion.Identity);
+      var second = Entity(2, 1, new Vector3(distance, 0f, 0f), Quaternion.Identity);
+
+      // Act/Assert: Overlap only when they really intersect.
+      Assert.True(StackingRules.BoxesOverlap(first, Cube, second, Cube) == expected, $"Distance {distance}: overlap should be {expected}.");
+    }
+
+    [Fact]
+    public void BoxesOverlap_RotatedCubesWithOverlappingBounds_AreApart()
+    {
+      // Arrange: Two cubes turned 45° about Z, 1.3 m apart diagonally: their axis-aligned bounds overlap, the boxes don't.
+      var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 4);
+      var first = Entity(1, 1, Vector3.Zero, turn);
+      var second = Entity(2, 1, new Vector3(0.92f, 0.92f, 0f), turn);
+
+      // Act/Assert: The separating axis is a face normal of the turned cubes.
+      Assert.False(StackingRules.BoxesOverlap(first, Cube, second, Cube), "Turned cubes side by side don't overlap.");
+    }
+
+    [Fact]
+    public void BoxesOverlap_CornerIntoFace_Overlaps()
+    {
+      // Arrange: A cube turned 45° pushing a corner 0.1 m into an upright cube's face.
+      var first = Entity(1, 1, Vector3.Zero, Quaternion.Identity);
+      var second = Entity(2, 1, new Vector3(0.5f + MathF.Sqrt(0.5f) - 0.1f, 0f, 0f), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 4));
+
+      // Act/Assert: Overlapping.
+      Assert.True(StackingRules.BoxesOverlap(first, Cube, second, Cube), "The corner reaches into the face.");
+    }
+  }
+
+  /// <summary>Type data and support rules.</summary>
+  public sealed class TypeAndSupportTests
+  {
+    [Fact]
+    public void TypeProblem_EntryZeroWithRestFaces_IsReported()
+    {
+      // Act/Assert: Entry 0 carries nothing and is never carried; a valid type has no problem.
+      Assert.True(StackingRules.TypeProblem(Vector3.Zero, Vector3.Zero, EnOccupancy.None, [], EnRestFaces.Bottom, isEntryZero: true) is not null, "Entry 0 with rest faces.");
+      Assert.True(StackingRules.TypeProblem(Vector3.Zero, Vector3.Zero, EnOccupancy.None, [], EnRestFaces.None, isEntryZero: true) is null, "A bare entry 0.");
+      Assert.True(StackingRules.TypeProblem(CrateType.BoxMin, CrateType.BoxMax, CrateType.Occupancy, CrateType.Surfaces, CrateType.RestFaces, isEntryZero: false) is null, "The crate.");
+    }
+
+    /// <summary>A map with the crate (entity 1) and the brick on it (entity 2), as entities and types.</summary>
+    private static LilMap Map(Action<LilEntity, LilEntity>? change = null)
+    {
+      var crate = Crate("upright");
+      var brick = BrickOnCrate(crate, Quaternion.Identity, Vector3.Zero);
+      change?.Invoke(crate, brick);
+      var map = new LilMap();
+      map.EntityTypes.Add(CrateType);
+      map.EntityTypes.Add(BrickType);
+      map.Entities.Add(crate);
+      map.Entities.Add(brick);
+      crate.Anchor = brick.Anchor = new LilPoint(5, 5, 0);
+      return map;
+    }
+
+    [Fact]
+    public void SupportProblem_ValidStack_IsNull()
+    {
+      // Arrange: The brick on the crate.
+      var map = Map();
+
+      // Act/Assert: Fit.
+      Assert.True(StackingRules.SupportProblem(map, map.Entities[1], BrickType) is null, "The crate is a fit support.");
+    }
+
+    [Theory]
+    [InlineData("mount", "mount")]
+    [InlineData("space", "space")]
+    [InlineData("carried", "itself carried")]
+    [InlineData("reserve", "Reserve")]
+    [InlineData("anchor", "outside the footprint")]
+    public void SupportProblem_EachBreak_IsReported(string change, string expected)
+    {
+      // Arrange: The stack, broken one way.
+      var map = Map();
+      var (crate, brick) = (map.Entities[0], map.Entities[1]);
+      switch (change)
+      {
+        case "mount": brick.Mount = EnMount.Floor; break;
+        case "space": crate.SpaceId = 2; break;
+        case "carried": crate.Support = 7; break;
+        case "reserve": crate.Kind = EnEntityKind.Reserve; break;
+        case "anchor": brick.Anchor = new LilPoint(7, 5, 0); break;
+      }
+
+      // Act: Test the support.
+      var problem = StackingRules.SupportProblem(map, brick, BrickType);
+
+      // Assert: Named.
+      Assert.True(problem is not null && problem.Contains(expected), $"{change}: {problem}");
+    }
+
+    [Fact]
+    public void SupportProblem_SupportWithHigherId_IsReported()
+    {
+      // Arrange: The brick (entity 1) names the crate as entity 2.
+      var map = Map();
+      var (crate, brick) = (map.Entities[0], map.Entities[1]);
+      (crate.Id, brick.Id, brick.Support) = (2, 1, 2);
+      map.Entities.Reverse();
+
+      // Act/Assert: Supports come first.
+      var problem = StackingRules.SupportProblem(map, brick, BrickType);
+      Assert.True(problem is not null && problem.Contains("not lower"), $"Problem: {problem}");
+    }
+
+    [Fact]
+    public void RootOf_WalksDownToTheGrid_AndStopsOnBrokenChains()
+    {
+      // Arrange: The stack, and a copy whose support id is not lower.
+      var map = Map();
+      var looped = map.Entities[1] with { Support = 2 };
+
+      // Act/Assert: The crate is the brick's root; a chain that doesn't descend has none.
+      Assert.True(ReferenceEquals(StackingRules.RootOf(map, map.Entities[1]), map.Entities[0]), "The crate is the root.");
+      Assert.True(ReferenceEquals(StackingRules.RootOf(map, map.Entities[0]), map.Entities[0]), "An entity on the grid is its own root.");
+      Assert.True(StackingRules.RootOf(map, looped) is null, "A chain that doesn't descend has no root.");
+    }
+  }
+}

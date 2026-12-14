@@ -109,8 +109,11 @@ internal static class WorldBinaryFormat
   /// <summary>Serialized finish: key.</summary>
   public const int FinishSize = IntSize;
 
-  /// <summary>Serialized entity type: box min, box max, occupancy, key.</summary>
-  public const int EntityTypeSize = Vector3Size * 2 + EnumSize + IntSize;
+  /// <summary>Smallest serialized entity type: box min, box max, occupancy, rest faces, key, surface count.</summary>
+  public const int MinEntityTypeSize = Vector3Size * 2 + EnumSize * 2 + IntSize + CountSize;
+
+  /// <summary>Serialized entity surface: min and max corner.</summary>
+  public const int EntitySurfaceSize = Vector3Size * 2;
 
   /// <summary>
   /// Smallest serialized space: removed flag, bounds presence flag, and the two chunk counts of its
@@ -139,8 +142,8 @@ internal static class WorldBinaryFormat
   /// <summary>Serialized portal: removed, two ends, turn, direction.</summary>
   public const int PortalSize = FlagSize + PortalEndSize * 2 + EnumSize * 2;
 
-  /// <summary>Smallest serialized entity: removed, kind, type, space, position, rotation, anchor, mount, POI presence.</summary>
-  public const int MinEntitySize = FlagSize + EnumSize + UShortSize + IntSize + Vector3Size + QuaternionSize + PointSize + EnumSize + FlagSize;
+  /// <summary>Smallest serialized entity: removed, kind, type, space, position, rotation, anchor, mount, support, POI presence.</summary>
+  public const int MinEntitySize = FlagSize + EnumSize + UShortSize + IntSize + Vector3Size + QuaternionSize + PointSize + EnumSize + IntSize + FlagSize;
 
   /// <summary>Serialized object reference: object kind, id.</summary>
   public const int ObjectRefSize = EnumSize + IntSize;

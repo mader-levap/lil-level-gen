@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 
@@ -11,7 +14,8 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 /// <remarks>
 /// <para>
 /// Entry 0 of <see cref="LilMap.EntityTypes"/> is the fixed "none" entry (key 0, zero box,
-/// <see cref="EnOccupancy.None"/>); no entity uses it. Every other entry has a non-zero key, unique in the table.
+/// <see cref="EnOccupancy.None"/>, no surfaces, rest faces <see cref="EnRestFaces.None"/>); no entity uses it.
+/// Every other entry has a non-zero key, unique in the table.
 /// </para>
 /// <para>
 /// The box is in the entity's local frame (Z up, +Y forward), in metres, relative to the pivot, which is the
@@ -37,4 +41,28 @@ public sealed record LilEntityType
 
   /// <summary>Slots the entity claims.</summary>
   public EnOccupancy Occupancy { get; set; }
+
+  /// <summary>
+  /// Places where other entities may stand (see <see cref="LilEntitySurface"/>); empty when nothing stands on the
+  /// type. Each lies within the box; only <see cref="EnOccupancy.Body"/> types have surfaces. Part of the identity.
+  /// </summary>
+  public List<LilEntitySurface> Surfaces { get; set; } = new();
+
+  /// <summary>
+  /// Faces the type may rest on when carried (<see cref="LilEntity.Support"/>); <see cref="EnRestFaces.None"/> =
+  /// never carried (the default here; <see cref="Edit.Map.LilEntityTypeSpec"/> defaults to
+  /// <see cref="EnRestFaces.Bottom"/>). An entity on the grid ignores them. Part of the identity.
+  /// </summary>
+  public EnRestFaces RestFaces { get; set; }
+
+  /// <summary>Value equality, comparing <see cref="Surfaces"/> element by element (a table entry is a value).</summary>
+  /// <param name="other">The other entry.</param>
+  /// <returns>Whether every field is equal.</returns>
+  public bool Equals(LilEntityType? other) =>
+    other is not null && Id == other.Id && Key == other.Key && BoxMin == other.BoxMin && BoxMax == other.BoxMax
+    && Occupancy == other.Occupancy && RestFaces == other.RestFaces
+    && (ReferenceEquals(Surfaces, other.Surfaces) || (Surfaces is not null && other.Surfaces is not null && Surfaces.SequenceEqual(other.Surfaces)));
+
+  /// <inheritdoc/>
+  public override int GetHashCode() => HashCode.Combine(Id, Key, BoxMin, BoxMax, Occupancy, RestFaces, Surfaces?.Count ?? -1);
 }

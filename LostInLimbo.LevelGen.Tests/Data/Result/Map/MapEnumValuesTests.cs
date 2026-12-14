@@ -49,6 +49,17 @@ public sealed class MapEnumValuesTests
     Assert.Equal(3, Enum.GetValues<EnOccupancy>().Length);
   }
 
+  [Fact]
+  public void EnRestFaces_HasPinnedBitValues()
+  {
+    // Assert: One bit per face of the box, None at 0.
+    Assert.True((int)EnRestFaces.None == 0, "None is 0.");
+    Assert.True((int)EnRestFaces.Bottom == 1 && (int)EnRestFaces.Top == 2, "Bottom 1, Top 2.");
+    Assert.True((int)EnRestFaces.XMinus == 4 && (int)EnRestFaces.XPlus == 8, "XMinus 4, XPlus 8.");
+    Assert.True((int)EnRestFaces.YMinus == 16 && (int)EnRestFaces.YPlus == 32, "YMinus 16, YPlus 32.");
+    Assert.True(Enum.GetValues<EnRestFaces>().Length == 7, "Seven members.");
+  }
+
   /// <summary>Asserts the enum's members, in value order, are exactly <paramref name="names"/> at 0, 1, 2...</summary>
   private static void AssertSequential<T>(params string[] names) where T : struct, Enum
   {

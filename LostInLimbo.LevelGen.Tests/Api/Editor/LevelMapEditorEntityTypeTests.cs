@@ -32,9 +32,9 @@ public sealed class LevelMapEditorEntityTypeTests
       // Act: Add the lamp.
       var index = editor.AddEntityType(Lamp);
 
-      // Assert: Index 1; key interned, box and occupancy read back.
+      // Assert: Index 1; key interned, box, occupancy and the default rest faces read back.
       Assert.Equal(1, index);
-      var expected = new LilEntityType { Id = 1, Key = editor.Intern(Lamp.Key), BoxMin = Lamp.BoxMin, BoxMax = Lamp.BoxMax, Occupancy = EnOccupancy.Body };
+      var expected = new LilEntityType { Id = 1, Key = editor.Intern(Lamp.Key), BoxMin = Lamp.BoxMin, BoxMax = Lamp.BoxMax, Occupancy = EnOccupancy.Body, RestFaces = EnRestFaces.Bottom };
       Assert.Equal(expected, editor.Map.EntityTypes[index]);
     }
 
@@ -58,7 +58,25 @@ public sealed class LevelMapEditorEntityTypeTests
       Lamp with { BoxMax = new Vector3(0.2f, 0.2f, 1.8f) },
       Lamp with { BoxMin = new Vector3(-0.3f, -0.2f, 0f) },
       Lamp with { Occupancy = EnOccupancy.Surface | EnOccupancy.Body },
+      Lamp with { RestFaces = EnRestFaces.Bottom | EnRestFaces.Top },
+      Lamp with { Surfaces = [new LilEntitySurface(new Vector3(-0.2f, -0.2f, 1.7f), new Vector3(0.2f, 0.2f, 1.7f))] },
     };
+
+    [Fact]
+    public void AddEntityType_SameSurfacesInNewList_ReturnsSameIndex()
+    {
+      // Arrange: A lamp with a top surface, added once.
+      var top = new LilEntitySurface(new Vector3(-0.2f, -0.2f, 1.7f), new Vector3(0.2f, 0.2f, 1.7f));
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      var first = editor.AddEntityType(Lamp with { Surfaces = [top], RestFaces = EnRestFaces.None });
+
+      // Act: Add it again with an equal surface in another list.
+      var second = editor.AddEntityType(Lamp with { Surfaces = new List<LilEntitySurface> { top }, RestFaces = EnRestFaces.None });
+
+      // Assert: Surfaces compare by value; the stored entry holds them.
+      Assert.True(first == second, "Equal surfaces deduplicate.");
+      Assert.True(editor.Map.EntityTypes[first].Surfaces.SequenceEqual([top]), "The surface is stored.");
+    }
 
     [Theory]
     [MemberData(nameof(ConflictingSpecs))]
@@ -104,7 +122,19 @@ public sealed class LevelMapEditorEntityTypeTests
       Lamp with { BoxMax = new Vector3(Beyond, 0.2f, 1.7f) },
       Lamp with { BoxMin = new Vector3(-0.2f, -0.2f, 1.7f) },               // body with no height
       Lamp with { Occupancy = EnOccupancy.Surface | EnOccupancy.Body, BoxMax = new Vector3(0.2f, 0.2f, 0f) },
+      Lamp with { Surfaces = null! },                                        // null list (deliberately invalid input)
+      Lamp with { RestFaces = (EnRestFaces)0x40 },                           // undefined rest-face bit
+      Lamp with { Surfaces = [Surface(new Vector3(float.NaN, -0.2f, 1f), new Vector3(0.2f, 0.2f, 1f))] },          // non-finite
+      Lamp with { Surfaces = [Surface(new Vector3(0.1f, -0.2f, 1f), new Vector3(-0.1f, 0.2f, 1f))] },              // min > max on X
+      Lamp with { Surfaces = [Surface(new Vector3(-0.2f, -0.2f, 1.2f), new Vector3(0.2f, 0.2f, 1f))] },            // min > max on Z
+      Lamp with { Surfaces = [Surface(new Vector3(-0.2f, 0.1f, 1f), new Vector3(0.2f, 0.1f, 1f))] },               // empty area
+      Lamp with { Surfaces = [Surface(new Vector3(-0.2f, -0.2f, 1.7f), new Vector3(0.2f, 0.2f, 1.9f))] },          // above the box
+      Lamp with { Surfaces = [Surface(new Vector3(-0.3f, -0.2f, 1f), new Vector3(0.2f, 0.2f, 1f))] },              // outside on X
+      Lamp with { Occupancy = EnOccupancy.None, Surfaces = [Surface(new Vector3(-0.2f, -0.2f, 1f), new Vector3(0.2f, 0.2f, 1f))] }, // no Body
     };
+
+    /// <summary>A surface from its corners.</summary>
+    private static LilEntitySurface Surface(Vector3 min, Vector3 max) => new(min, max);
 
     [Theory]
     [MemberData(nameof(InvalidSpecs))]

@@ -113,7 +113,9 @@ public sealed class MapSerializationTests
     {
       for (var component = 0; component < 6; component++) writer.Write(0f); // box min, box max
       writer.Write(occupancy);
+      writer.Write((byte)0); // rest faces
       writer.Write(index + 1);
+      writer.Write(0);       // surfaces
     }
     writer.Write(1);          // spaces
     writer.Write((byte)0);    // removed

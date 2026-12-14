@@ -32,6 +32,12 @@ namespace LostInLimbo.LevelGen.Api.Map;
 /// mount's side; without a mount it claims nothing (the editor and the validator reject that). Faces
 /// between two footprint cells are never claimed.
 /// </para>
+/// <para>
+/// <b>Carried entities</b> (<see cref="LilEntity.Support"/> not 0) claim no slot in a footprint cell of their root,
+/// the entity on the grid at the bottom of their chain of supports: what stands on a shelf doesn't claim the cells
+/// the shelf holds. Their other slots are shared with the other entities on the same root, which are tested
+/// against each other exactly instead.
+/// </para>
 /// </remarks>
 public static class EntityFootprint
 {
@@ -69,19 +75,70 @@ public static class EntityFootprint
   }
 
   /// <summary>
-  /// Get the collision slots an entity claims (see the remarks of <see cref="EntityFootprint"/>).
+  /// Get the collision slots an entity on the grid claims (see the remarks of <see cref="EntityFootprint"/>).
   /// </summary>
-  /// <param name="entity">The entity.</param>
+  /// <param name="entity">The entity; not carried (<see cref="LilEntity.Support"/> is 0).</param>
   /// <param name="type">Its entity type.</param>
   /// <returns>
   /// Distinct slots in the entity's space, cells in (Z, Y, X) order, then by slot value (volume first,
   /// then faces in <see cref="EnMount"/> order); empty when the type claims nothing.
   /// </returns>
   /// <exception cref="ArgumentNullException"><paramref name="entity"/> or <paramref name="type"/> is null.</exception>
-  /// <exception cref="ArgumentException">The position or rotation is not finite, or the type's box or occupancy is invalid.</exception>
+  /// <exception cref="ArgumentException">
+  /// The entity is carried (its slots depend on its root: use <see cref="Slots(LilEntity, LilEntityType, LilEntity, LilEntityType)"/>);
+  /// the position or rotation is not finite, or the type's box or occupancy is invalid.
+  /// </exception>
   public static IReadOnlyList<LilSlotRef> Slots(LilEntity entity, LilEntityType type)
   {
     CheckInput(entity, type);
+    if (entity.Support != 0)
+      throw new ArgumentException($"Entity {entity.Id} is carried by entity {entity.Support}; its slots depend on its root, so pass the root too.", nameof(entity));
+    return ComputeSlots(entity, type);
+  }
+
+  /// <summary>
+  /// Get the collision slots a carried entity claims: those an entity on the grid would claim, minus every slot
+  /// (volume or face) in a footprint cell of its root (see the remarks of <see cref="EntityFootprint"/>). The chain
+  /// from the entity down to the root is not checked: this method reads no map.
+  /// </summary>
+  /// <param name="entity">The carried entity (<see cref="LilEntity.Support"/> is not 0).</param>
+  /// <param name="type">Its entity type.</param>
+  /// <param name="root">The entity on the grid at the bottom of its chain of supports, in the same space.</param>
+  /// <param name="rootType">The root's entity type.</param>
+  /// <returns>The slots, ordered as by <see cref="Slots(LilEntity, LilEntityType)"/>.</returns>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  /// <exception cref="ArgumentException">
+  /// The entity is not carried, the root is carried or lies in another space, or a position, rotation, type box or
+  /// occupancy is invalid.
+  /// </exception>
+  public static IReadOnlyList<LilSlotRef> Slots(LilEntity entity, LilEntityType type, LilEntity root, LilEntityType rootType)
+  {
+    CheckInput(entity, type);
+    if (root == null) throw new ArgumentNullException(nameof(root));
+    if (rootType == null) throw new ArgumentNullException(nameof(rootType));
+    if (FindInputProblem(root, rootType) is { } problem) throw new ArgumentException(problem.Message, nameof(root));
+    if (entity.Support == 0) throw new ArgumentException($"Entity {entity.Id} is not carried; use the overload without a root.", nameof(entity));
+    if (root.Support != 0) throw new ArgumentException($"Root entity {root.Id} is itself carried; the root stands on the grid.", nameof(root));
+    if (root.SpaceId != entity.SpaceId)
+      throw new ArgumentException($"Root entity {root.Id} lies in space {root.SpaceId}, entity {entity.Id} in space {entity.SpaceId}.", nameof(root));
+
+    var rootCells = ComputeCells(root, ComputeWorldBox(root, rootType));
+    var slots = ComputeSlots(entity, type);
+    var kept = new List<LilSlotRef>(slots.Count);
+    foreach (var slot in slots)
+    {
+      if (!rootCells.Contains(slot.Cell)) kept.Add(slot);
+    }
+    return kept;
+  }
+
+  #endregion
+
+  #region Helpers
+
+  /// <summary>Slots of an entity with valid input, ignoring its support.</summary>
+  private static IReadOnlyList<LilSlotRef> ComputeSlots(LilEntity entity, LilEntityType type)
+  {
     var body = (type.Occupancy & EnOccupancy.Body) != 0;
     var surface = (type.Occupancy & EnOccupancy.Surface) != 0 && entity.Mount != EnMount.None;
     if (!body && !surface) return Array.Empty<LilSlotRef>();
@@ -100,10 +157,6 @@ public static class EntityFootprint
     return slots;
   }
 
-  #endregion
-
-  #region Helpers
-
   /// <summary>First and last face value of <see cref="EnMount"/>.</summary>
   private const EnMount FirstFace = EnMount.Floor, LastFace = EnMount.YPlus;
 
@@ -113,7 +166,7 @@ public static class EntityFootprint
   /// </summary>
   /// <param name="entity">The entity.</param>
   /// <param name="type">Its entity type.</param>
-  /// <returns><see langword="true"/> when <see cref="WorldBox"/>, <see cref="Cells"/> and <see cref="Slots"/> would not throw.</returns>
+  /// <returns><see langword="true"/> when <see cref="WorldBox"/>, <see cref="Cells"/> and the slot methods would not throw (for valid support arguments).</returns>
   internal static bool CanCompute(LilEntity entity, LilEntityType type) => FindInputProblem(entity, type) is null;
 
   /// <summary>

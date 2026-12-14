@@ -371,6 +371,54 @@ public sealed class EntityFootprintTests
   }
 
   /// <summary>Input validation shared by all three methods.</summary>
+  /// <summary>Slots of a carried entity: none in its root's cells; the old overload refuses it.</summary>
+  public sealed class CarriedSlotsTests
+  {
+    /// <summary>A dresser in cell (1, 0, 0), 0.9 m high.</summary>
+    private static readonly LilEntity Dresser = Entity(new Vector3(1.5f, 0.5f, 0f), new LilPoint(1, 0, 0));
+
+    /// <summary>The dresser's type.</summary>
+    private static readonly LilEntityType DresserType = Type(new Vector3(-0.4f, -0.3f, 0f), new Vector3(0.4f, 0.3f, 0.9f), EnOccupancy.Body);
+
+    /// <summary>A 0.6 m TV type.</summary>
+    private static readonly LilEntityType TvType = Type(new Vector3(-0.3f, -0.05f, 0f), new Vector3(0.3f, 0.05f, 0.6f), EnOccupancy.Body);
+
+    /// <summary>A TV on the dresser, rising into cell (1, 0, 1).</summary>
+    private static LilEntity Tv() => Entity(new Vector3(1.5f, 0.5f, 0.9f), new LilPoint(1, 0, 0)) with { Id = 2, Support = 1 };
+
+    [Fact]
+    public void Slots_CarriedTv_DropsRootCellsAndKeepsCellAbove()
+    {
+      // Act: The TV's slots with the dresser as root.
+      var slots = EntityFootprint.Slots(Tv(), TvType, Dresser, DresserType);
+
+      // Assert: Only the volume of the cell above; nothing in the dresser's cell.
+      Assert.True(slots.SequenceEqual([Slot(1, 0, 1, EnMount.None)]), $"Slots: {string.Join(", ", slots)}.");
+    }
+
+    [Fact]
+    public void Slots_OldOverloadOnCarriedEntity_ThrowsArgumentException()
+    {
+      // Act/Assert: A carried entity's slots need its root.
+      Assert.Throws<ArgumentException>("entity", () => EntityFootprint.Slots(Tv(), TvType));
+    }
+
+    [Fact]
+    public void Slots_RootOverloadWithBadArguments_ThrowsArgumentException()
+    {
+      // Arrange: A TV on the grid, a carried root and a root in another space.
+      var onGrid = Tv() with { Support = 0 };
+      var carriedRoot = Dresser with { Support = 5 };
+      var otherSpace = Dresser with { SpaceId = 2 };
+
+      // Act/Assert: Each is refused.
+      Assert.Throws<ArgumentException>("entity", () => EntityFootprint.Slots(onGrid, TvType, Dresser, DresserType));
+      Assert.Throws<ArgumentException>("root", () => EntityFootprint.Slots(Tv(), TvType, carriedRoot, DresserType));
+      Assert.Throws<ArgumentException>("root", () => EntityFootprint.Slots(Tv(), TvType, otherSpace, DresserType));
+      Assert.Throws<ArgumentNullException>("root", () => EntityFootprint.Slots(Tv(), TvType, null!, DresserType));
+    }
+  }
+
   public sealed class InputTests
   {
     public static TheoryData<LilEntity?, LilEntityType?> NullInputs => new()

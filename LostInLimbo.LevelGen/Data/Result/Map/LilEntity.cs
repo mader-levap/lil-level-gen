@@ -41,6 +41,13 @@ public sealed record LilEntity : IMapObject
   /// <summary>Face of the anchor cell it hangs on; <see cref="EnMount.None"/> = free-standing.</summary>
   public EnMount Mount { get; set; }
 
+  /// <summary>
+  /// Id of the entity this one stands on (its support), 0 = none (on the grid). A carried entity rests on one of the
+  /// support's surfaces with one of its rest faces down, has no mount, and its anchor is a footprint cell of the
+  /// support; the support has a lower id. Removing the support removes it.
+  /// </summary>
+  public int Support { get; set; }
+
   /// <summary>Graph POI this entity realizes; set exactly when <see cref="Kind"/> is <see cref="EnEntityKind.Poi"/>.</summary>
   public Guid? PoiId { get; set; }
 }

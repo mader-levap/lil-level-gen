@@ -1598,4 +1598,106 @@ public sealed class MapObjectChecksTests
       Assert.True(result.Issues.Count == 0, $"Issues: {string.Join("; ", result.Issues.Select(issue => issue.Code))}.");
     }
   }
+
+  /// <summary>Stacking: support rules, pose, shared slots and the exact overlap, on <see cref="TestMaps.Stacking"/>.</summary>
+  public sealed class StackingTests
+  {
+    /// <summary>A raw carried lamp (not through the editor), to break a map on purpose.</summary>
+    private static LilEntity RawLamp(LilMap map, int support, Vector3 position, LilPoint anchor) => new()
+    {
+      Id = map.Entities.Count + 1, Kind = EnEntityKind.Prop, Type = Stacking.Lamp, SpaceId = Stacking.Space, Position = position, Anchor = anchor,
+      Support = support,
+    };
+
+    [Fact]
+    public void Validate_SupportWithHigherId_ReportsSupportInvalid()
+    {
+      // Arrange: The lamp (2) moved onto a second nightstand added after it (3).
+      var editor = Stacking.CreateEditor();
+      editor.AddEntity(Stacking.Grid(Stacking.Nightstand, new Vector3(0.5f, 2.5f, 0f), new LilPoint(0, 2, 0)));
+      var lamp = editor.AddEntity(Stacking.On(1, Stacking.Lamp, new Vector3(0.5f, 2.5f, Stacking.NightstandTop), new LilPoint(0, 2, 0)));
+      var later = editor.AddEntity(Stacking.Grid(Stacking.Nightstand, new Vector3(2.5f, 2.5f, 0f), new LilPoint(2, 2, 0)));
+      var map = editor.Map;
+      map.Entities[lamp - 1].Support = later;
+      map.Entities[lamp - 1].Position = new Vector3(2.5f, 2.5f, Stacking.NightstandTop);
+      map.Entities[lamp - 1].Anchor = new LilPoint(2, 2, 0);
+
+      // Act/Assert: Supports must come first.
+      var issue = IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntitySupportInvalid, LilIssueSubject.Entity(lamp), LilIssueSubject.Entity(later));
+      Assert.Contains("not lower", issue.Message);
+    }
+
+    [Fact]
+    public void Validate_SupportThatIsCarried_ReportsSupportInvalid()
+    {
+      // Arrange: A crate (2) on a table (1), and raw keys-sized lamp on the crate (3).
+      var editor = Stacking.CreateEditor();
+      var table = editor.AddEntity(Stacking.Grid(Stacking.Table, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0)));
+      var crate = editor.AddEntity(Stacking.On(table, Stacking.Crate, new Vector3(1.5f, 1.5f, Stacking.TableTop), new LilPoint(1, 1, 0)));
+      var map = editor.Map;
+      map.Entities.Add(RawLamp(map, crate, new Vector3(1.5f, 1.5f, Stacking.TableTop + 0.6f), new LilPoint(1, 1, 1)));
+
+      // Act/Assert: Stacks are one level deep.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntitySupportInvalid, LilIssueSubject.Entity(3), LilIssueSubject.Entity(crate));
+    }
+
+    [Fact]
+    public void Validate_ReserveSupport_ReportsSupportInvalid()
+    {
+      // Arrange: The nightstand under the lamp made a reservation.
+      var map = Stacking.Create();
+      map.Entities[Stacking.NightstandId - 1].Kind = EnEntityKind.Reserve;
+
+      // Act/Assert: A reservation carries nothing.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntitySupportInvalid, LilIssueSubject.Entity(Stacking.LampId), LilIssueSubject.Entity(Stacking.NightstandId));
+    }
+
+    [Fact]
+    public void Validate_FloatingLamp_ReportsNotOnSurface()
+    {
+      // Arrange: The lamp lifted 0.1 m off the nightstand.
+      var map = Stacking.Create();
+      map.Entities[Stacking.LampId - 1].Position += new Vector3(0f, 0f, 0.1f);
+
+      // Act/Assert: Not on the surface.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityNotOnSurface, LilIssueSubject.Entity(Stacking.LampId), LilIssueSubject.Entity(Stacking.NightstandId));
+    }
+
+    [Fact]
+    public void Validate_TwoLampsInOnePlace_ReportsStackOverlap()
+    {
+      // Arrange: A second lamp, raw, where the first stands.
+      var map = Stacking.Create();
+      map.Entities.Add(RawLamp(map, Stacking.NightstandId, new Vector3(0.5f, 2.5f, Stacking.NightstandTop), new LilPoint(0, 2, 0)));
+
+      // Act/Assert: One exact overlap, naming the earlier lamp; they share no slot outside the nightstand.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityStackOverlap, LilIssueSubject.Entity(3), LilIssueSubject.Entity(Stacking.LampId));
+    }
+
+    [Fact]
+    public void Validate_WallShelfOverTwoFrames_AgreesWithEditor()
+    {
+      // Arrange: Two tall frames on the dresser share the cell above; a raw wall shelf in that cell.
+      var editor = Stacking.CreateEditor();
+      var dresser = editor.AddEntity(Stacking.Grid(Stacking.Dresser, new Vector3(1.5f, 0.35f, 0f), new LilPoint(1, 0, 0)));
+      editor.AddEntity(Stacking.On(dresser, Stacking.Frame, new Vector3(1.3f, 0.35f, Stacking.DresserTop), new LilPoint(1, 0, 0)));
+      editor.AddEntity(Stacking.On(dresser, Stacking.Frame, new Vector3(1.7f, 0.35f, Stacking.DresserTop), new LilPoint(1, 0, 0)));
+      var shelfSpec = Stacking.Grid(Stacking.WallShelf, new Vector3(1.5f, 0f, 1.5f), new LilPoint(1, 0, 1), EnMount.YMinus);
+      var editorIssues = editor.FindEntityConflicts(shelfSpec);
+      var map = editor.Map;
+      map.Entities.Add(new LilEntity
+      {
+        Id = 4, Kind = shelfSpec.Kind, Type = shelfSpec.Type, SpaceId = shelfSpec.SpaceId, Position = shelfSpec.Position, Anchor = shelfSpec.Anchor, Mount = shelfSpec.Mount,
+      });
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: One overlap per frame, as the editor reports.
+      IssueAssert.OnlyCode(result, EnIssueCode.MapEntityOverlap, 2);
+      Assert.True(editorIssues.Count == 2 && editorIssues.All(issue => issue.Code == EnIssueCode.MapEntityOverlap), "The editor reports the same two overlaps.");
+      IssueAssert.Contains(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(4), LilIssueSubject.Entity(2), LilIssueSubject.Cell(Stacking.Space, new LilPoint(1, 0, 1)));
+      IssueAssert.Contains(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(4), LilIssueSubject.Entity(3), LilIssueSubject.Cell(Stacking.Space, new LilPoint(1, 0, 1)));
+    }
+  }
 }

@@ -11,6 +11,7 @@ Design background:
 ## Status
 
 - Designed 2026-12-14; stacking, then stair shapes and walking paths, moved here from `UNDERTAKING_05.md`. Do not execute without an explicit command.
+- S1 built 2026-12-14.
 - Stop after every phase.
 
 ## Goals
@@ -69,7 +70,10 @@ Design background:
   - `AddEntityType` throws `ArgumentException`, and the validator's table stage reports `MapEntityTypeStackingInvalid` (next to `MapEntityTypeBoxInvalid`), for a surface with a non-finite corner, with min > max on an axis, with an empty standing area, outside the type's box, or on a type without `Body`, and for rest faces with undefined bits.
   - `FindEntityConflicts` and the validator report `MapEntitySupportInvalid`, `MapEntityNotOnSurface` and `MapEntityStackOverlap`.
   - `MapEntityNotOnSurface` covers the pose: a box bottom not at a surface's height, a box outside every surface at that height, or a rotation that doesn't rest the item on one of its rest faces.
-  - `MapEntitySupportInvalid` covers: a missing, removed or (until S3) supported support; a support id not lower than the entity's; a support without `Body` or surfaces; a `Reserve` at either end; a carried entity with a `Mount`, with an anchor outside the support's footprint, or whose type has no rest faces.
+  - `MapEntitySupportInvalid` covers: a supported support (until S3); a support id not lower than the entity's; a support in another space; a support without `Body` or surfaces; a `Reserve` at either end; a carried entity with a `Mount`, with an anchor outside the support's footprint, or whose type has no rest faces. With it, nothing later is checked, and the entity claims nothing (editor index and validator alike).
+  - A missing or removed support is a reference error, like `SpaceId`: `AddEntity` and `FindEntityConflicts` throw `ArgumentException`; the validator's stage 2 reports `MapReferenceMissing` or `MapReferenceRemoved`, and the editor refuses to load the map.
+  - The placement rule "the footprint covers the anchor" doesn't apply to a carried entity, whose anchor is a footprint cell of its support instead: an item on a surface lying on a grid plane (the top of a 1 m dresser) covers only the cell above.
+  - The exact overlap test compares only `Body` items; the pose test is skipped by the validator while either type's stacking data is invalid.
   - D10's principle holds in its purpose: a claim set can be recomputed at any time and never goes stale. Its exclusivity doesn't hold for items sharing a support (see Shared slots). A carried entity's claims depend on its fields, its type and its root, and no support below it can change or disappear while the entity lives (removal cascades).
 - **Public API.** A carried entity's slots depend on its root, so:
   - `EntityFootprint.Slots` gains an overload that also takes the root entity and its type (the support, at one level);
@@ -350,3 +354,4 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - 2026-12-14: stair shapes (R1) and walking paths (W1) moved here from `UNDERTAKING_05.md`, chosen by the user among its standalone parts (`NodeAllotment` stays in 05). Stair shapes gain concrete rules (`MaxRiser`, `Tread`, the arrival cell per shape, `MapFeatureShapeInvalid`, `MapFeatureRiseUnfit`, `StairRules`); `PathKeeper` gains its design (walkable cells, a tree of shortest routes, one reservation per run) and joins the placeholder's doors.
 - 2026-12-14: R1 gains a placeholder demo: rooms with a side of 7 or more sometimes get a straight staircase onto the roof (no passage, no railing), kept clear by a `reserve.clearance.stairs` reservation bound to it, realized as a `debug.feat.stairs.straight` piece and drawn by the editor app as steps, so a feature can be tested in the editor before 05.
 - 2026-12-14: R1's demo gains a ladder: a room without stairs, 5 × 5 or bigger, sometimes gets a 1 × 1 × 3 ladder against a wall with a `Hole` (no trapdoor) above it in the roof slab, never both stairs and a ladder; kept clear by `reserve.clearance.ladder`, realized as `debug.feat.ladder` (a `Hole` gets no piece) and drawn by the editor app as rails and rungs.
+- 2026-12-14: S1 built. Refined while building: a missing or removed support is a reference error (`ArgumentException`, stage 2); `MapEntitySupportInvalid` gains "support in another space", stops the later checks and makes the entity claim nothing; a carried entity's footprint needn't cover its anchor (an item on a surface at a grid plane covers only the cell above); the exact overlap compares only `Body` items. Surfaces are a `List` in the map data, like other nested lists.

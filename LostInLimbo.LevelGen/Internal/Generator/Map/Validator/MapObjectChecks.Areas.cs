@@ -232,7 +232,10 @@ internal static partial class MapObjectChecks
 
   #region Entities
 
-  /// <summary>Enums, anchor, position, type (a reservation must claim something), POI link, mount plane and support of every live entity (collision: <see cref="CheckEntityCollisions"/>).</summary>
+  /// <summary>
+  /// Enums, anchor, position, type (a reservation must claim something), POI link, the support and pose of a carried
+  /// entity, mount plane and support of every live entity (collision: <see cref="CheckEntityCollisions"/>).
+  /// </summary>
   private static void CheckEntities(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     var poiOwners = new Dictionary<Guid, int>();
@@ -270,6 +273,7 @@ internal static partial class MapObjectChecks
         issues.Error(EnIssueCode.MapEntityPositionOutsideAnchor, $"Entity {entity.Id} Position {entity.Position} lies outside anchor cell {Format(entity.Anchor)}.", subject);
 
       CheckEntityAnchor(map, entity, subject, issues);
+      CheckEntitySupport(map, entity, subject, issues);
       if (!mountDefined || entity.Mount == EnMount.None) continue;
       if (finite && !MapRules.IsOnMountPlane(entity.Position, entity.Anchor, entity.Mount))
         issues.Error(EnIssueCode.MapEntityMountOffPlane, $"Entity {entity.Id} Position {entity.Position} is off the plane of mount {entity.Mount} of its anchor cell.", subject);
@@ -285,10 +289,14 @@ internal static partial class MapObjectChecks
   /// (<see cref="EntityPlacementRules.CheckPlacement"/>) and overlap with an earlier entity (subjects: the entity,
   /// the holder, the first shared cell; one issue per holder, ascending). In id order; on a contested slot the
   /// lower id is the holder. Reservations never collide with each other (<see cref="SlotOccupancy.Conflicts"/>).
+  /// A carried entity with a fit support claims its slots outside its root's footprint, shared with the other entities
+  /// on that root, and its body is tested exactly against theirs (<see cref="EnIssueCode.MapEntityStackOverlap"/>;
+  /// subjects: the entity, the earlier one); with an unfit support it claims nothing.
   /// </summary>
   private static void CheckEntityCollisions(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     var occupancy = new SlotOccupancy();
+    var bodiesByRoot = new Dictionary<int, List<LilEntity>>();
     foreach (var entity in MapObjects.Live(map.Entities))
     {
       cancellationToken.ThrowIfCancellationRequested();
@@ -297,15 +305,68 @@ internal static partial class MapObjectChecks
       var type = map.EntityTypes[entity.Type];
       var subject = LilIssueSubject.Entity(entity.Id);
       var name = $"Entity {entity.Id}";
-      EntityPlacementRules.CheckPlacement(map, space, entity, type, name, issues, subject);
+      LilEntity? root = null;
+      if (entity.Support != 0)
+      {
+        if (!IsCarriedCheckable(map, entity, type)) continue;
+        root = StackingRules.RootOf(map, entity)!;
+      }
 
-      var slots = EntityFootprint.Slots(entity, type);
-      foreach (var (holder, cell) in occupancy.FindOverlaps(entity.Kind, slots))
+      var slots = root is null ? EntityFootprint.Slots(entity, type) : EntityFootprint.Slots(entity, type, root, map.EntityTypes[root.Type]);
+      EntityPlacementRules.CheckPlacement(map, space, entity, type, slots, name, issues, subject);
+
+      var rootId = root?.Id ?? 0;
+      foreach (var (holder, cell) in occupancy.FindOverlaps(entity.Kind, rootId, slots))
         issues.Error(EnIssueCode.MapEntityOverlap, $"{name} overlaps entity {holder} in cell {Format(cell)}.",
           subject, LilIssueSubject.Entity(holder), LilIssueSubject.Cell(entity.SpaceId, cell));
-      occupancy.Hold(entity.Kind, entity.Id, slots);
+      occupancy.Hold(entity.Kind, entity.Id, rootId, slots);
+      if (root is null || (type.Occupancy & EnOccupancy.Body) == 0) continue;
+
+      if (!bodiesByRoot.TryGetValue(rootId, out var bodies)) bodiesByRoot.Add(rootId, bodies = []);
+      foreach (var other in bodies)
+      {
+        if (StackingRules.BoxesOverlap(entity, type, other, map.EntityTypes[other.Type]))
+          issues.Error(EnIssueCode.MapEntityStackOverlap, $"{name} overlaps entity {other.Id}, carried by the same root {rootId}.",
+            subject, LilIssueSubject.Entity(other.Id));
+      }
+      bodies.Add(entity);
     }
   }
+
+  /// <summary>
+  /// The support and pose of a carried entity: <see cref="EnIssueCode.MapEntitySupportInvalid"/> (subjects: the entity,
+  /// the support), else, when both entities' placement is checkable and both types' stacking data valid,
+  /// <see cref="EnIssueCode.MapEntityNotOnSurface"/>.
+  /// The support is known to be a live entity (stage 2).
+  /// </summary>
+  private static void CheckEntitySupport(LilMap map, LilEntity entity, LilIssueSubject subject, IssueCollector issues)
+  {
+    if (entity.Support == 0 || entity.Type == 0) return;
+    var type = map.EntityTypes[entity.Type];
+    var supportSubject = LilIssueSubject.Entity(entity.Support);
+    if (StackingRules.SupportProblem(map, entity, type) is { } supportProblem)
+    {
+      issues.Error(EnIssueCode.MapEntitySupportInvalid, $"Entity {entity.Id} can't be carried: {supportProblem}.", subject, supportSubject);
+      return;
+    }
+    var support = map.Entities[entity.Support - 1];
+    var supportType = map.EntityTypes[support.Type];
+    if (!IsPlacementCheckable(map, entity) || !IsPlacementCheckable(map, support)) return;
+    if (HasStackingProblem(type) || HasStackingProblem(supportType)) return; // reported by the table checks
+    if (StackingRules.PoseProblem(entity, type, support, supportType) is { } poseProblem)
+      issues.Error(EnIssueCode.MapEntityNotOnSurface, $"Entity {entity.Id} doesn't rest on its support: {poseProblem}.", subject, supportSubject);
+  }
+
+  /// <summary>Whether an entity type's stacking data (surfaces, rest faces) is invalid.</summary>
+  private static bool HasStackingProblem(LilEntityType type) =>
+    StackingRules.TypeProblem(type.BoxMin, type.BoxMax, type.Occupancy, type.Surfaces, type.RestFaces, isEntryZero: type.Id == 0) is not null;
+
+  /// <summary>
+  /// Whether a carried entity takes part in collision: its support is fit and the support's placement is checkable.
+  /// Otherwise it claims nothing (its problems are reported by <see cref="CheckEntitySupport"/>).
+  /// </summary>
+  private static bool IsCarriedCheckable(LilMap map, LilEntity entity, LilEntityType type) =>
+    StackingRules.SupportProblem(map, entity, type) is null && IsPlacementCheckable(map, map.Entities[entity.Support - 1]);
 
   /// <summary>
   /// Live object links: a defined kind other than <see cref="EnObjectLinkKind.None"/> (<see cref="EnIssueCode.MapEnumUndefined"/>);

@@ -180,6 +180,8 @@ internal static class MapIntegrity
     {
       if (entry.Id != index)
         issues.Error(EnIssueCode.MapIdNotDense, $"Entity type at index {index} has id {entry.Id}.", LilIssueSubject.EntityType(index));
+      if (entry.Surfaces is null)
+        issues.Error(EnIssueCode.MapListNull, $"Entity type {index} Surfaces is null.", LilIssueSubject.EntityType(index));
     });
   }
 
@@ -331,6 +333,7 @@ internal static class MapIntegrity
     {
       var subject = LilIssueSubject.Entity(entity.Id);
       CheckId(map.Spaces, entity.SpaceId, required: true, allowRemoved: false, issues, subject, new FieldName("Entity", entity.Id, "SpaceId"), LilIssueSubject.Space);
+      CheckId(map.Entities, entity.Support, required: false, allowRemoved: false, issues, subject, new FieldName("Entity", entity.Id, "Support"), LilIssueSubject.Entity);
       if (entity.Type >= map.EntityTypes.Count)
         issues.Error(EnIssueCode.MapTableIndexOutOfRange, $"Entity {entity.Id} has Type {entity.Type}; the entity type table has {map.EntityTypes.Count} entries.", subject);
     }

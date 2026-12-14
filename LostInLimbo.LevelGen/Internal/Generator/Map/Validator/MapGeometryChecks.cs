@@ -122,7 +122,7 @@ internal static class MapGeometryChecks
     }
   }
 
-  /// <summary>Occupancy and box of every entity type.</summary>
+  /// <summary>Occupancy, box and stacking data (surfaces, rest faces) of every entity type.</summary>
   private static void CheckEntityTypes(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     for (var index = 0; index < map.EntityTypes.Count; index++)
@@ -137,6 +137,8 @@ internal static class MapGeometryChecks
           ? $"Entity type 0 has box {entry.BoxMin}..{entry.BoxMax}; entry 0 has a zero box."
           : $"Entity type {index} has box {entry.BoxMin}..{entry.BoxMax}; corners must be finite and within the coordinate limits, min at most max on every axis, and a Body box needs volume.",
           subject);
+      if (StackingRules.TypeProblem(entry.BoxMin, entry.BoxMax, entry.Occupancy, entry.Surfaces, entry.RestFaces, isNone) is { } problem)
+        issues.Error(EnIssueCode.MapEntityTypeStackingInvalid, $"Entity type {index} has invalid stacking data: {problem}.", subject);
     }
   }
 

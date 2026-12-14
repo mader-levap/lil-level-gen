@@ -1,0 +1,267 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using LostInLimbo.LevelGen.Api.Map;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Serialization;
+using static LostInLimbo.LevelGen.Internal.Generator.Map.MapText;
+
+namespace LostInLimbo.LevelGen.Internal.Generator.Map;
+
+/// <summary>
+/// Rules of stacking, shared by the map editor and the validator: an entity carried by another
+/// (<see cref="LilEntity.Support"/>) stands on one of the support's surfaces with one of its rest faces down.
+/// Pure and deterministic; every method that names a problem returns the first one, or null.
+/// </summary>
+/// <remarks>
+/// The root of a carried entity is the entity on the grid at the bottom of its chain of supports. Chains are one
+/// level deep for now: a support must stand on the grid, so the root is the support.
+/// </remarks>
+internal static class StackingRules
+{
+  #region Types
+
+  /// <summary>
+  /// First problem of an entity type's stacking data: entry 0 has surfaces or rest faces; a surface has a corner
+  /// not finite or outside the coordinate limits, min above max on an axis, an empty standing area (X or Y), lies
+  /// outside the type's box, or sits on a type without <see cref="EnOccupancy.Body"/>; the rest faces have
+  /// undefined bits.
+  /// </summary>
+  /// <param name="boxMin">Minimum corner of the type's box.</param>
+  /// <param name="boxMax">Maximum corner of the type's box.</param>
+  /// <param name="occupancy">The type's occupancy.</param>
+  /// <param name="surfaces">Its surfaces; not null.</param>
+  /// <param name="restFaces">Its rest faces.</param>
+  /// <param name="isEntryZero">Whether the type is entry 0 of the table.</param>
+  /// <returns>The problem, or null when the data is valid.</returns>
+  public static string? TypeProblem(Vector3 boxMin, Vector3 boxMax, EnOccupancy occupancy,
+    IReadOnlyList<LilEntitySurface> surfaces, EnRestFaces restFaces, bool isEntryZero)
+  {
+    if (!EnumBytes.HasOnlyDefinedBits(restFaces)) return $"rest faces {restFaces} have undefined bits";
+    if (isEntryZero && (surfaces.Count > 0 || restFaces != EnRestFaces.None)) return "entry 0 has no surfaces and no rest faces";
+    if (surfaces.Count > 0 && (occupancy & EnOccupancy.Body) == 0) return "only a type with Body occupancy may have surfaces";
+    for (var index = 0; index < surfaces.Count; index++)
+    {
+      var (min, max) = (surfaces[index].Min, surfaces[index].Max);
+      var name = $"surface {index} ({min}..{max})";
+      if (!CoordinateLimits.IsPositionInLimits(min) || !CoordinateLimits.IsPositionInLimits(max))
+        return $"{name} has a corner not finite or outside the coordinate limits";
+      if (min.X > max.X || min.Y > max.Y || min.Z > max.Z) return $"{name} has min above max on an axis";
+      if (min.X == max.X || min.Y == max.Y) return $"{name} has an empty standing area";
+      if (min.X < boxMin.X || min.Y < boxMin.Y || min.Z < boxMin.Z || max.X > boxMax.X || max.Y > boxMax.Y || max.Z > boxMax.Z)
+        return $"{name} lies outside the type's box {boxMin}..{boxMax}";
+    }
+    return null;
+  }
+
+  #endregion
+
+  #region Support
+
+  /// <summary>
+  /// First problem of a carried entity's support: its id is not lower than the entity's; it lies in another space;
+  /// it is itself carried; it has no <see cref="EnOccupancy.Body"/> or no surfaces; either end is a
+  /// <see cref="EnEntityKind.Reserve"/>; the entity has a mount or rest faces <see cref="EnRestFaces.None"/>; the
+  /// entity's anchor lies outside the support's footprint. Liveness is not checked (it is a reference rule), so the
+  /// answer stays the same while a support and what it carries are being removed together.
+  /// </summary>
+  /// <param name="map">The map; the support's id and type index are in range.</param>
+  /// <param name="entity">The carried entity (<see cref="LilEntity.Support"/> not 0).</param>
+  /// <param name="type">Its entity type.</param>
+  /// <returns>The problem, or null when the support is fit.</returns>
+  public static string? SupportProblem(LilMap map, LilEntity entity, LilEntityType type)
+  {
+    var support = map.Entities[entity.Support - 1];
+    if (entity.Support >= entity.Id) return $"its support {entity.Support} has an id not lower than its own";
+    if (support.SpaceId != entity.SpaceId) return $"its support {support.Id} lies in space {support.SpaceId}, not {entity.SpaceId}";
+    if (support.Support != 0) return $"its support {support.Id} is itself carried (stacks are one level deep)";
+    var supportType = support.Type < map.EntityTypes.Count ? map.EntityTypes[support.Type] : null;
+    if (supportType is null || (supportType.Occupancy & EnOccupancy.Body) == 0 || supportType.Surfaces is not { Count: > 0 })
+      return $"its support {support.Id} has no Body or no surfaces";
+    if (entity.Kind == EnEntityKind.Reserve || support.Kind == EnEntityKind.Reserve) return "a Reserve entity neither carries nor is carried";
+    if (entity.Mount != EnMount.None) return $"a carried entity has no mount, but it has {entity.Mount}";
+    if (type.RestFaces == EnRestFaces.None) return $"its type {type.Id} has no rest faces, so it is never carried";
+    if (!EntityFootprint.CanCompute(support, supportType)) return null; // the support's own problems are reported elsewhere
+    var supportCells = EntityFootprint.Cells(support, supportType);
+    if (!supportCells.Contains(entity.Anchor)) return $"its anchor {Format(entity.Anchor)} lies outside the footprint of its support {support.Id}";
+    return null;
+  }
+
+  /// <summary>
+  /// The root of an entity: the entity on the grid at the bottom of its chain of supports (itself when it stands on
+  /// the grid). The walk stops at a support with an id not lower than the current one, at an id out of range, or at a
+  /// removed support, returning null, so it ends on any map.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <param name="entity">The entity.</param>
+  /// <param name="allowRemoved">Whether removed supports may be walked over (while a group is being removed).</param>
+  /// <returns>The root, or null when the chain is broken.</returns>
+  public static LilEntity? RootOf(LilMap map, LilEntity entity, bool allowRemoved = false)
+  {
+    var current = entity;
+    while (current.Support != 0)
+    {
+      if (current.Support < 1 || current.Support >= current.Id || current.Support > map.Entities.Count) return null;
+      current = map.Entities[current.Support - 1];
+      if (current.Removed && !allowRemoved) return null;
+    }
+    return current;
+  }
+
+  #endregion
+
+  #region Pose
+
+  /// <summary>
+  /// First problem of a carried entity's pose on its support, tested in the support's local frame: no rest face
+  /// is turned down (its turned outward normal has Z above −1 + <see cref="MapTolerances.RotationEpsilon"/>); the
+  /// turned box's bottom is at no surface's height (within <see cref="MapTolerances.PositionEpsilon"/>); or the box
+  /// lies inside no surface at that height (in X and Y, and under the top of a compartment; within the epsilon).
+  /// </summary>
+  /// <param name="entity">The carried entity; finite position and unit rotation.</param>
+  /// <param name="type">Its entity type.</param>
+  /// <param name="support">Its support; finite position and unit rotation.</param>
+  /// <param name="supportType">The support's entity type.</param>
+  /// <returns>The problem, or null when the entity rests on a surface.</returns>
+  public static string? PoseProblem(LilEntity entity, LilEntityType type, LilEntity support, LilEntityType supportType)
+  {
+    var toSupport = Quaternion.Inverse(support.Rotation);
+    if (!HasRestFaceDown(type.RestFaces, entity.Rotation, toSupport))
+      return $"no rest face ({type.RestFaces}) is turned down onto its support {support.Id}";
+
+    // Bounds of the box in the support's frame; exact against the surfaces, which are axis-aligned there.
+    var min = new Vector3(float.PositiveInfinity);
+    var max = new Vector3(float.NegativeInfinity);
+    foreach (var corner in Corners(type.BoxMin, type.BoxMax))
+    {
+      var local = Vector3.Transform(Vector3.Transform(corner, entity.Rotation) + entity.Position - support.Position, toSupport);
+      min = Vector3.Min(min, local);
+      max = Vector3.Max(max, local);
+    }
+
+    const float epsilon = MapTolerances.PositionEpsilon;
+    var atHeight = false;
+    foreach (var surface in supportType.Surfaces)
+    {
+      if (MathF.Abs(min.Z - surface.Min.Z) > epsilon) continue;
+      atHeight = true;
+      var inPlan = min.X >= surface.Min.X - epsilon && max.X <= surface.Max.X + epsilon
+        && min.Y >= surface.Min.Y - epsilon && max.Y <= surface.Max.Y + epsilon;
+      if (inPlan && (surface.IsOpenAbove || max.Z <= surface.Max.Z + epsilon)) return null;
+    }
+    return atHeight
+      ? $"its box lies outside every surface of its support {support.Id} at height {min.Z} (support frame)"
+      : $"its box bottom at height {min.Z} (support frame) is at no surface of its support {support.Id}";
+  }
+
+  /// <summary>Whether one of the rest faces, turned by the entity's rotation into the support's frame, faces down.</summary>
+  private static bool HasRestFaceDown(EnRestFaces restFaces, Quaternion rotation, Quaternion toSupport)
+  {
+    foreach (var (face, normal) in FaceNormals)
+    {
+      if ((restFaces & face) == 0) continue;
+      var turned = Vector3.Transform(Vector3.Transform(normal, rotation), toSupport);
+      if (turned.Z <= -1f + MapTolerances.RotationEpsilon) return true;
+    }
+    return false;
+  }
+
+  /// <summary>Each rest face with its outward normal in the type's local frame.</summary>
+  private static readonly (EnRestFaces Face, Vector3 Normal)[] FaceNormals =
+  [
+    (EnRestFaces.Bottom, -Vector3.UnitZ), (EnRestFaces.Top, Vector3.UnitZ),
+    (EnRestFaces.XMinus, -Vector3.UnitX), (EnRestFaces.XPlus, Vector3.UnitX),
+    (EnRestFaces.YMinus, -Vector3.UnitY), (EnRestFaces.YPlus, Vector3.UnitY),
+  ];
+
+  /// <summary>The 8 corners of a box.</summary>
+  private static IEnumerable<Vector3> Corners(Vector3 min, Vector3 max)
+  {
+    for (var corner = 0; corner < 8; corner++)
+      yield return new Vector3((corner & 1) == 0 ? min.X : max.X, (corner & 2) == 0 ? min.Y : max.Y, (corner & 4) == 0 ? min.Z : max.Z);
+  }
+
+  #endregion
+
+  #region Overlap
+
+  /// <summary>
+  /// Whether the world boxes of two entities overlap: an exact separating-axis test of the two oriented boxes
+  /// (their face normals and the cross products of their edges). Boxes overlapping by at most
+  /// <see cref="MapTolerances.PositionEpsilon"/> on some axis are apart, so touching is allowed.
+  /// </summary>
+  /// <param name="first">One entity; finite position and unit rotation.</param>
+  /// <param name="firstType">Its entity type.</param>
+  /// <param name="second">The other entity, in the same space.</param>
+  /// <param name="secondType">Its entity type.</param>
+  /// <returns><see langword="true"/> when the boxes overlap.</returns>
+  public static bool BoxesOverlap(LilEntity first, LilEntityType firstType, LilEntity second, LilEntityType secondType)
+  {
+    var a = OrientedBox.Of(first, firstType);
+    var b = OrientedBox.Of(second, secondType);
+    var offset = b.Center - a.Center;
+    for (var i = 0; i < 3; i++)
+    {
+      if (IsSeparating(a.Axes[i], a, b, offset) || IsSeparating(b.Axes[i], a, b, offset)) return false;
+    }
+    for (var i = 0; i < 3; i++)
+    {
+      for (var j = 0; j < 3; j++)
+      {
+        var axis = Vector3.Cross(a.Axes[i], b.Axes[j]);
+        var lengthSquared = axis.LengthSquared();
+        if (lengthSquared < ParallelAxisLengthSquared) continue; // parallel edges: the face axes decide
+        if (IsSeparating(axis / MathF.Sqrt(lengthSquared), a, b, offset)) return false;
+      }
+    }
+    return true;
+  }
+
+  /// <summary>Squared length under which a cross product of two unit edge directions counts as zero.</summary>
+  private const float ParallelAxisLengthSquared = 1e-6f;
+
+  /// <summary>Whether the boxes' projections on a unit axis overlap by at most the position epsilon.</summary>
+  private static bool IsSeparating(Vector3 axis, OrientedBox a, OrientedBox b, Vector3 offset)
+  {
+    var overlap = a.Radius(axis) + b.Radius(axis) - MathF.Abs(Vector3.Dot(offset, axis));
+    return overlap <= MapTolerances.PositionEpsilon;
+  }
+
+  /// <summary>An entity's world box as centre, unit axes and half extents.</summary>
+  private readonly struct OrientedBox
+  {
+    /// <summary>Create a box.</summary>
+    private OrientedBox(Vector3 center, Vector3[] axes, Vector3 half)
+    {
+      Center = center;
+      Axes = axes;
+      Half = half;
+    }
+
+    /// <summary>Centre, metres.</summary>
+    public Vector3 Center { get; }
+
+    /// <summary>The box's local X, Y and Z axes in world space.</summary>
+    public Vector3[] Axes { get; }
+
+    /// <summary>Half extents along the axes.</summary>
+    public Vector3 Half { get; }
+
+    /// <summary>The box of an entity.</summary>
+    public static OrientedBox Of(LilEntity entity, LilEntityType type)
+    {
+      var rotation = entity.Rotation;
+      var axes = new[] { Vector3.Transform(Vector3.UnitX, rotation), Vector3.Transform(Vector3.UnitY, rotation), Vector3.Transform(Vector3.UnitZ, rotation) };
+      var center = entity.Position + Vector3.Transform((type.BoxMin + type.BoxMax) / 2, rotation);
+      return new OrientedBox(center, axes, (type.BoxMax - type.BoxMin) / 2);
+    }
+
+    /// <summary>Half the length of the box's projection on a unit axis.</summary>
+    public float Radius(Vector3 axis) =>
+      Half.X * MathF.Abs(Vector3.Dot(Axes[0], axis)) + Half.Y * MathF.Abs(Vector3.Dot(Axes[1], axis)) + Half.Z * MathF.Abs(Vector3.Dot(Axes[2], axis));
+  }
+
+  #endregion
+}

@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -632,15 +633,15 @@ public sealed class MapValidatorTests
     [Fact]
     public void Validate_LinkEndRemoved_ReportsMapReferenceRemoved()
     {
-      // Arrange: The live link's first end is the removed entity 3.
+      // Arrange: The live link's first end is the removed entity 4.
       var map = ValidMap();
-      map.ObjectLinks[0].A = LilMapObjectRef.Entity(3);
+      map.ObjectLinks[0].A = LilMapObjectRef.Entity(4);
 
       // Act: Validate it.
       var result = Validate(map);
 
       // Assert: The link and the removed entity are the subjects.
-      Assert.Contains("link 1 A", IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.ObjectLink(1), LilIssueSubject.Entity(3)).Message);
+      Assert.Contains("link 1 A", IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.ObjectLink(1), LilIssueSubject.Entity(4)).Message);
     }
 
     [Theory]
@@ -739,9 +740,9 @@ public sealed class MapValidatorTests
     [Fact]
     public void Validate_RemovedLinkToRemovedEntity_IsClean()
     {
-      // Arrange: The fixture as built: removed link 2 names removed entity 3.
+      // Arrange: The fixture as built: removed link 2 names removed entity 4.
       var map = ValidMap();
-      Assert.True(map.ObjectLinks[1] is { Removed: true } link && link.A == LilMapObjectRef.Entity(3) && map.Entities[2].Removed, "Fixture changed: link 2 no longer names removed entity 3.");
+      Assert.True(map.ObjectLinks[1] is { Removed: true } link && link.A == LilMapObjectRef.Entity(4) && map.Entities[3].Removed, "Fixture changed: link 2 no longer names removed entity 4.");
 
       // Act: Validate it.
       var result = Validate(map);
@@ -916,6 +917,45 @@ public sealed class MapValidatorTests
     {
       // Act/Assert: A missing map is broken.
       Assert.Throws<ArgumentException>("map", () => MapIntegrity.ThrowIfBroken(null, "map"));
+    }
+  }
+
+  /// <summary>The <c>Support</c> reference of entities.</summary>
+  public sealed class SupportReferenceTests
+  {
+    [Fact]
+    public void Validate_MissingSupport_ReportsMapReferenceMissingAndEditorThrows()
+    {
+      // Arrange: The lamp's support set to an entity that doesn't exist.
+      var map = TestMaps.Stacking.Create();
+      map.Entities[TestMaps.Stacking.LampId - 1].Support = 9;
+
+      // Act/Assert: A reference error; the editor refuses to load the map.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapReferenceMissing, LilIssueSubject.Entity(TestMaps.Stacking.LampId));
+      Assert.Throws<ArgumentException>("map", () => new LevelMapEditor(map, 1));
+    }
+
+    [Fact]
+    public void Validate_RemovedSupport_ReportsMapReferenceRemoved()
+    {
+      // Arrange: The nightstand marked removed under its live lamp.
+      var map = TestMaps.Stacking.Create();
+      map.Entities[TestMaps.Stacking.NightstandId - 1].Removed = true;
+
+      // Act/Assert: The removed support is named.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapReferenceRemoved,
+        LilIssueSubject.Entity(TestMaps.Stacking.LampId), LilIssueSubject.Entity(TestMaps.Stacking.NightstandId));
+    }
+
+    [Fact]
+    public void Validate_NullSurfaces_ReportsMapListNull()
+    {
+      // Arrange: A type without its surface list.
+      var map = TestMaps.Stacking.Create();
+      map.EntityTypes[TestMaps.Stacking.Lamp].Surfaces = null!;
+
+      // Act/Assert: A fundamental issue.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapListNull, LilIssueSubject.EntityType(TestMaps.Stacking.Lamp));
     }
   }
 }

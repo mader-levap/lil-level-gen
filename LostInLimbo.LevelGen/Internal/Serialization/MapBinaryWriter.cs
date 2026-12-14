@@ -77,7 +77,13 @@ internal static class MapBinaryWriter
       WriteVector3(writer, entry.BoxMin);
       WriteVector3(writer, entry.BoxMax);
       WriteFlags(writer, entry.Occupancy, "LilEntityType.Occupancy");
+      WriteFlags(writer, entry.RestFaces, "LilEntityType.RestFaces");
       writer.Write(entry.Key);
+      WriteList(writer, Require(entry.Surfaces, "LilEntityType.Surfaces"), (itemWriter, surface) =>
+      {
+        WriteVector3(itemWriter, surface.Min);
+        WriteVector3(itemWriter, surface.Max);
+      });
     }
 
     var spaces = Require(map.Spaces, "Map.Spaces");
@@ -227,6 +233,7 @@ internal static class MapBinaryWriter
     WriteQuaternion(writer, entity.Rotation);
     WritePoint(writer, entity.Anchor);
     WriteEnum(writer, entity.Mount, "LilEntity.Mount");
+    writer.Write(entity.Support);
     WriteFlag(writer, entity.PoiId.HasValue);
     if (entity.PoiId is { } poiId) WriteGuid(writer, poiId);
   }

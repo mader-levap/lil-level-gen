@@ -23,7 +23,8 @@ internal static class EntityPlacementRules
   /// (<see cref="EnIssueCode.MapEntityCrossesBoundary"/>), opening (<see cref="EnIssueCode.MapEntityBlocksOpening"/>).
   /// </summary>
   /// <remarks>
-  /// Footprint: a <see cref="EnOccupancy.Surface"/> entity without a mount, then the anchor not covered, then
+  /// Footprint: a <see cref="EnOccupancy.Surface"/> entity without a mount, then the anchor not covered (not for a
+  /// carried entity, whose anchor is a footprint cell of its support), then
   /// the first cell in (Z, Y, X) order outside the coordinate limits, solid or unowned (feature cells are
   /// fine). Crossing: the first face strictly inside the footprint (axis X, Y, Z, then plane, then cell in
   /// (Z, Y, X) order) whose boundary type has <see cref="EnBoundaryFlags.BlocksMovement"/>, whatever opening
@@ -34,18 +35,20 @@ internal static class EntityPlacementRules
   /// <param name="space">The entity's live space.</param>
   /// <param name="entity">The entity; <see cref="EntityFootprint.CanCompute"/> must hold.</param>
   /// <param name="type">Its entity type.</param>
+  /// <param name="slots">Its claimed slots, as <see cref="EntityFootprint.Slots(LilEntity, LilEntityType)"/> or, for a
+  /// carried entity, the overload with its root lists them.</param>
   /// <param name="name">How messages name the entity, e.g. "Entity 3".</param>
   /// <param name="issues">Collector the errors go to.</param>
   /// <param name="entitySubjects">Subjects put first in every issue (the entity, when it has an id).</param>
-  public static void CheckPlacement(LilMap map, LilSpace space, LilEntity entity, LilEntityType type, string name,
-    IssueCollector issues, params LilIssueSubject[] entitySubjects)
+  public static void CheckPlacement(LilMap map, LilSpace space, LilEntity entity, LilEntityType type,
+    IReadOnlyList<LilSlotRef> slots, string name, IssueCollector issues, params LilIssueSubject[] entitySubjects)
   {
     var cells = EntityFootprint.Cells(entity, type);
     var allInLimits = cells.Cells().All(CoordinateLimits.IsCellInLimits);
     CheckFootprint(space, entity, type, cells, name, issues, entitySubjects);
     if (!allInLimits) return;
     CheckCrossing(map, space, cells, name, issues, entitySubjects);
-    CheckOpenings(space, EntityFootprint.Slots(entity, type), name, issues, entitySubjects);
+    CheckOpenings(space, slots, name, issues, entitySubjects);
   }
 
   /// <summary>Surface without mount, anchor not covered, first bad cell: one issue, first problem.</summary>
@@ -57,7 +60,9 @@ internal static class EntityPlacementRules
       issues.Error(EnIssueCode.MapEntityFootprintInvalid, $"{name} claims a surface but has no mount.", entitySubjects);
       return;
     }
-    if (!cells.Contains(entity.Anchor))
+    // A carried entity's anchor is a footprint cell of its support instead (a stacking rule): an item on a surface
+    // lying on a grid plane, such as the top of a 1 m dresser, covers only the cell above.
+    if (entity.Support == 0 && !cells.Contains(entity.Anchor))
     {
       issues.Error(EnIssueCode.MapEntityFootprintInvalid,
         $"{name} footprint {Describe(cells)} does not cover its anchor cell {Format(entity.Anchor)}; check its rotation.",

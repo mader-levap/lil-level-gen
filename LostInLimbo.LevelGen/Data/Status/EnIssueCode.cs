@@ -152,6 +152,12 @@ public enum EnIssueCode : ushort
   MapEntityTypeBoxInvalid,
   /// <summary>An entity type has undefined occupancy bits, or entry 0 has occupancy.</summary>
   MapEntityTypeOccupancyInvalid,
+  /// <summary>
+  /// An entity type's stacking data is invalid: entry 0 has surfaces or rest faces; a surface has a corner not finite
+  /// or outside the coordinate limits, min above max on an axis, an empty standing area, lies outside the type's box,
+  /// or sits on a type without <c>Body</c>; or the rest faces have undefined bits.
+  /// </summary>
+  MapEntityTypeStackingInvalid,
   /// <summary>A position, rotation, scale or inset holds NaN or an infinity.</summary>
   MapFloatNotFinite,
   /// <summary>A rotation is not a unit quaternion within <see cref="Result.Map.MapTolerances.RotationEpsilon"/>.</summary>
@@ -286,6 +292,19 @@ public enum EnIssueCode : ushort
   MapEntityBlocksOpening,
   /// <summary>An entity claims a collision slot another live entity holds.</summary>
   MapEntityOverlap,
+  /// <summary>
+  /// A carried entity's support is unfit: its id is not lower, it lies in another space, it is itself carried, it has
+  /// no <c>Body</c> or no surfaces, either end is a <c>Reserve</c>, the carried entity has a mount or no rest faces, or
+  /// its anchor lies outside the support's footprint.
+  /// </summary>
+  MapEntitySupportInvalid,
+  /// <summary>
+  /// A carried entity doesn't rest on its support: no rest face is turned down, its box bottom is at no surface's
+  /// height, or its box lies outside every surface at that height.
+  /// </summary>
+  MapEntityNotOnSurface,
+  /// <summary>Two carried <c>Body</c> entities on the same root overlap (exact box test; touching is allowed).</summary>
+  MapEntityStackOverlap,
   /// <summary>A <c>Reserve</c> entity's type claims no slots (occupancy none), so it reserves nothing.</summary>
   MapEntityReserveClaimsNothing,
   /// <summary>A piece's source fields don't fit its kind, or its source object lies in another space.</summary>

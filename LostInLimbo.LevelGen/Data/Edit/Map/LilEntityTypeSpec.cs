@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -28,4 +29,14 @@ public sealed record LilEntityTypeSpec
 
   /// <summary>Slots the entity claims; only defined flags.</summary>
   public EnOccupancy Occupancy { get; init; }
+
+  /// <summary>
+  /// Places where other entities may stand; not null. Each must have finite corners within the coordinate limits,
+  /// min at most max on every axis, a non-empty standing area in X and Y, lie within the box, and the type must have
+  /// <see cref="EnOccupancy.Body"/>.
+  /// </summary>
+  public IReadOnlyList<LilEntitySurface> Surfaces { get; init; } = [];
+
+  /// <summary>Faces the type may rest on when carried; only defined flags. Defaults to <see cref="EnRestFaces.Bottom"/> (upright).</summary>
+  public EnRestFaces RestFaces { get; init; } = EnRestFaces.Bottom;
 }

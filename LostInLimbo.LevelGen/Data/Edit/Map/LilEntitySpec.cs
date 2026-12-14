@@ -36,6 +36,11 @@ public sealed record LilEntitySpec
   /// <summary>Face of the anchor cell it hangs on, which must give support; <see cref="EnMount.None"/> = free-standing.</summary>
   public EnMount Mount { get; init; }
 
+  /// <summary>
+  /// Id of the live entity this one stands on (its support), 0 = none (on the grid). See <see cref="LilEntity.Support"/>.
+  /// </summary>
+  public int Support { get; init; }
+
   /// <summary>Graph POI this entity realizes; set exactly when <see cref="Kind"/> is <see cref="EnEntityKind.Poi"/>, unique among live entities.</summary>
   public Guid? PoiId { get; init; }
 }

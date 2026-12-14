@@ -62,7 +62,7 @@ public sealed partial class LevelMapEditor
 
   /// <summary>
   /// Remove an object and every object reachable from it over live <see cref="EnObjectLinkKind.Bound"/> links, whatever
-  /// their kind. Every member is checked first (an opening must hold no portal end), so a refused removal changes
+  /// their kind, and from a support to the entities it carries. Every member is checked first (an opening must hold no portal end), so a refused removal changes
   /// nothing; then the members are removed in reference order, and every live link touching one of them is removed,
   /// stamping its surviving end (a window loses its joined neighbour, so its piece changes). Deterministic.
   /// </summary>
@@ -97,7 +97,7 @@ public sealed partial class LevelMapEditor
 
   /// <summary>
   /// The live object and every live object reachable from it over live cascading links
-  /// (<see cref="ObjectLinkRules.Cascades"/>), sorted. Breadth-first over the sorted link index, so the result never
+  /// (<see cref="ObjectLinkRules.Cascades"/>) and from supports to what they carry, sorted. Breadth-first over the sorted link index, so the result never
   /// depends on hash order.
   /// </summary>
   private List<LilMapObjectRef> BoundGroup(LilMapObjectRef start)
@@ -108,6 +108,14 @@ public sealed partial class LevelMapEditor
     while (queue.Count > 0)
     {
       var current = queue.Dequeue();
+      if (current.Kind == EnMapObjectKind.Entity && _carriedBySupport.TryGetValue(current.Id, out var carried))
+      {
+        foreach (var id in carried)
+        {
+          var other = LilMapObjectRef.Entity(id);
+          if (group.Add(other)) queue.Enqueue(other);
+        }
+      }
       if (!_linksByObject.TryGetValue(current, out var links)) continue;
       foreach (var linkId in links)
       {

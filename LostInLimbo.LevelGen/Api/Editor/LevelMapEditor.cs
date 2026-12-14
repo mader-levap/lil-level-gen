@@ -76,6 +76,12 @@ public sealed partial class LevelMapEditor
   /// </summary>
   private readonly SlotOccupancy _occupancy = new();
 
+  /// <summary>
+  /// Support index: live support id → ids of the live entities it carries, ascending. Derived from live entities,
+  /// never stored in the map; drives the removal cascade and the exact overlap test between carried entities.
+  /// </summary>
+  private readonly Dictionary<int, SortedSet<int>> _carriedBySupport = [];
+
   /// <summary>Linked object → ids of the live links touching it, ascending. Derived from live links, never stored in the map.</summary>
   private readonly Dictionary<LilMapObjectRef, SortedSet<int>> _linksByObject = [];
 
@@ -111,6 +117,7 @@ public sealed partial class LevelMapEditor
       if (entity.Removed) continue;
       if (entity.PoiId is { } poiId && !_poiIds.ContainsKey(poiId)) _poiIds.Add(poiId, entity.Id);
       HoldSlots(entity);
+      IndexSupport(entity);
     }
     foreach (var link in MapObjects.Live(map.ObjectLinks)) IndexLink(link);
   }
@@ -226,10 +233,12 @@ public sealed partial class LevelMapEditor
   /// <exception cref="ArgumentException">
   /// The key is empty, an occupancy bit is undefined, or the box is invalid: a corner not finite or outside
   /// the coordinate limits, <c>BoxMin</c> above <c>BoxMax</c> on an axis, or a <see cref="EnOccupancy.Body"/>
-  /// box without a positive extent on every axis.
+  /// box without a positive extent on every axis; the surfaces are null or invalid (a corner not finite or outside the
+  /// coordinate limits, min above max on an axis, an empty standing area, outside the box, or on a type without
+  /// <see cref="EnOccupancy.Body"/>); a rest-face bit is undefined.
   /// </exception>
   /// <exception cref="InvalidOperationException">
-  /// The key exists with different fields, or the table already holds <see cref="LilMap.MaxTableCount"/> entries.
+  /// The key exists with different fields (box, occupancy, surfaces or rest faces), or the table already holds <see cref="LilMap.MaxTableCount"/> entries.
   /// </exception>
   public ushort AddEntityType(LilEntityTypeSpec spec)
   {
@@ -241,19 +250,28 @@ public sealed partial class LevelMapEditor
       throw new ArgumentException(
         $"Entity type box {spec.BoxMin}..{spec.BoxMax} is invalid: corners must be finite and within the coordinate limits, min at most max on every axis, and a Body box needs volume.",
         nameof(spec));
+    if (spec.Surfaces is null) throw new ArgumentException("Surfaces is null; use an empty list for none.", nameof(spec));
+    if (StackingRules.TypeProblem(spec.BoxMin, spec.BoxMax, spec.Occupancy, spec.Surfaces, spec.RestFaces, isEntryZero: false) is { } problem)
+      throw new ArgumentException($"Entity type \"{spec.Key}\" has invalid stacking data: {problem}.", nameof(spec));
 
     if (TryGetStringId(spec.Key, out var key) && _entityTypesByKey.TryGetValue(key, out var existing))
     {
       var entry = Map.EntityTypes[existing];
-      if (entry.BoxMin.Equals(spec.BoxMin) && entry.BoxMax.Equals(spec.BoxMax) && entry.Occupancy == spec.Occupancy) return existing;
+      if (entry.BoxMin.Equals(spec.BoxMin) && entry.BoxMax.Equals(spec.BoxMax) && entry.Occupancy == spec.Occupancy
+        && entry.RestFaces == spec.RestFaces && entry.Surfaces.SequenceEqual(spec.Surfaces))
+        return existing;
       throw new InvalidOperationException(
-        $"Entity type \"{spec.Key}\" already exists with different fields (box {entry.BoxMin}..{entry.BoxMax}, occupancy {entry.Occupancy}).");
+        $"Entity type \"{spec.Key}\" already exists with different fields (box {entry.BoxMin}..{entry.BoxMax}, occupancy {entry.Occupancy}, {entry.Surfaces.Count} surface(s), rest faces {entry.RestFaces}).");
     }
 
     CheckTableRoom(Map.EntityTypes.Count, "entity type");
     var index = (ushort)Map.EntityTypes.Count;
     key = Intern(spec.Key);
-    Map.EntityTypes.Add(new LilEntityType { Id = index, Key = key, BoxMin = spec.BoxMin, BoxMax = spec.BoxMax, Occupancy = spec.Occupancy });
+    Map.EntityTypes.Add(new LilEntityType
+    {
+      Id = index, Key = key, BoxMin = spec.BoxMin, BoxMax = spec.BoxMax, Occupancy = spec.Occupancy,
+      Surfaces = [.. spec.Surfaces], RestFaces = spec.RestFaces,
+    });
     _entityTypesByKey.Add(key, index);
     return index;
   }

@@ -702,4 +702,39 @@ public sealed class MapGeometryChecksTests
       IssueAssert.Clean(Validate(map));
     }
   }
+
+  /// <summary>Stacking data of the entity type table.</summary>
+  public sealed class StackingTableTests
+  {
+    [Fact]
+    public void Validate_SurfaceOutsideTheBox_ReportsStackingInvalid()
+    {
+      // Arrange: The nightstand's top raised above its box.
+      var map = Stacking.Create();
+      map.EntityTypes[Stacking.Nightstand].Surfaces[0] = new LilEntitySurface(new Vector3(-0.25f, -0.25f, 0.6f), new Vector3(0.25f, 0.25f, 0.6f));
+
+      // Act: Validate (the table stage gates the lamp's pose check).
+      var result = Validate(map);
+
+      // Assert: Reported on the type.
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityTypeStackingInvalid, LilIssueSubject.EntityType(Stacking.Nightstand));
+    }
+
+    [Fact]
+    public void Validate_EntryZeroWithRestFacesOrUndefinedBits_ReportsStackingInvalid()
+    {
+      // Arrange: Entry 0 with rest faces, and an undefined rest-face bit on the lamp.
+      var map = Stacking.Create();
+      map.EntityTypes[0].RestFaces = EnRestFaces.Bottom;
+      map.EntityTypes[Stacking.Lamp].RestFaces = (EnRestFaces)0x80;
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: Both reported.
+      IssueAssert.OnlyCode(result, EnIssueCode.MapEntityTypeStackingInvalid, 2);
+      IssueAssert.Contains(result, EnIssueCode.MapEntityTypeStackingInvalid, LilIssueSubject.EntityType(0));
+      IssueAssert.Contains(result, EnIssueCode.MapEntityTypeStackingInvalid, LilIssueSubject.EntityType(Stacking.Lamp));
+    }
+  }
 }

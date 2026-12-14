@@ -52,6 +52,7 @@ internal static partial class TestMaps
     new(nameof(PlannedTree), PlannedTree.Create, [EnIssueCode.MapLeafWithoutCells, EnIssueCode.MapLeafWithoutCells, EnIssueCode.MapLeafWithoutCells]),
     new(nameof(OneSpace), OneSpace.Create, []),
     new(nameof(OwnedRoot), OwnedRoot.Create, []),
+    new(nameof(Stacking), Stacking.Create, []),
   ];
 
   /// <summary>Box from min and max corner (both inclusive).</summary>

@@ -56,7 +56,7 @@ internal static class MapBinaryReader
     var finishes = new List<LilFinish>(Capacity(finishCount));
     for (var index = 0; index < finishCount; index++) finishes.Add(new LilFinish { Id = (ushort)index, Key = reader.ReadInt32() });
 
-    var entityTypeCount = ReadTableCount(reader, "entity type", EntityTypeSize);
+    var entityTypeCount = ReadTableCount(reader, "entity type", MinEntityTypeSize);
     var entityTypes = new List<LilEntityType>(Capacity(entityTypeCount));
     for (var index = 0; index < entityTypeCount; index++)
     {
@@ -66,7 +66,9 @@ internal static class MapBinaryReader
         BoxMin = ReadVector3(reader),
         BoxMax = ReadVector3(reader),
         Occupancy = ReadFlags<EnOccupancy>(reader, "entity occupancy"),
+        RestFaces = ReadFlags<EnRestFaces>(reader, "entity rest faces"),
         Key = reader.ReadInt32(),
+        Surfaces = ReadList(reader, "entity surface", EntitySurfaceSize, itemReader => new LilEntitySurface(ReadVector3(itemReader), ReadVector3(itemReader))),
       });
     }
 
@@ -246,6 +248,7 @@ internal static class MapBinaryReader
       Rotation = ReadQuaternion(reader),
       Anchor = ReadPoint(reader),
       Mount = ReadEnum<EnMount>(reader, "entity mount"),
+      Support = reader.ReadInt32(),
       PoiId = ReadFlag(reader, "entity POI presence") ? ReadGuid(reader) : null,
     };
   }

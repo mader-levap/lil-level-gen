@@ -124,13 +124,15 @@ public sealed partial class LevelMapEditor
   /// <see cref="LilMap.EntityTypes"/>; <c>PoiId</c> is
   /// set on a kind other than <see cref="EnEntityKind.Poi"/>, missing on a POI or <see cref="Guid.Empty"/>;
   /// the anchor or position is outside the coordinate limits; the position is not finite, outside the
-  /// anchor box or off the mounted face's plane; the rotation is not a finite unit quaternion.
+  /// anchor box or off the mounted face's plane; the rotation is not a finite unit quaternion; the support is not 0
+  /// and not a live entity.
   /// </exception>
   /// <exception cref="InvalidOperationException">
   /// The anchor cell is solid or not owned; the mount has no support; another live entity already
-  /// realizes the POI; the footprint does not fit (a <c>Surface</c> type without a mount, the anchor not
+  /// realizes the POI; the support is unfit, or the entity doesn't rest on one of its surfaces; the footprint does not fit (a <c>Surface</c> type without a mount, the anchor not
   /// covered, a cell outside the limits, solid or unowned); the entity crosses a movement-blocking face,
-  /// covers an opening or overlaps another live entity. <see cref="FindEntityConflicts"/> lists these
+  /// covers an opening, overlaps another live entity, or overlaps an entity carried by the same root.
+  /// <see cref="FindEntityConflicts"/> lists these
   /// reasons without throwing; the message joins their texts.
   /// </exception>
   public int AddEntity(LilEntitySpec spec)
@@ -143,6 +145,7 @@ public sealed partial class LevelMapEditor
     Map.Entities.Add(entity);
     if (entity.PoiId is { } poiId) _poiIds.Add(poiId, entity.Id);
     HoldSlots(entity);
+    IndexSupport(entity);
     TouchEntity(entity);
     return entity.Id;
   }
@@ -157,6 +160,11 @@ public sealed partial class LevelMapEditor
   /// <item><see cref="EnIssueCode.MapEntityAnchorInvalid"/>: the anchor cell is solid or not owned (subject: the cell);</item>
   /// <item><see cref="EnIssueCode.MapEntityMountUnsupported"/>: the mount has no support (the cell);</item>
   /// <item><see cref="EnIssueCode.MapEntityPoiDuplicate"/>: another live entity realizes the POI (that entity, the POI);</item>
+  /// <item><see cref="EnIssueCode.MapEntitySupportInvalid"/>, for a carried entity: the support is unfit (it is carried
+  /// itself, lies in another space, has no Body or no surfaces, either end is a Reserve), or the entity has a mount,
+  /// no rest faces or an anchor outside the support's footprint (the support). Nothing later is checked then;</item>
+  /// <item><see cref="EnIssueCode.MapEntityNotOnSurface"/>: no rest face is down, or the box isn't on and inside one
+  /// of the support's surfaces (the support);</item>
   /// <item><see cref="EnIssueCode.MapEntityFootprintInvalid"/>: a <c>Surface</c> type without a mount, the
   /// footprint missing the anchor, or a footprint cell outside the limits, solid or unowned (the cell);</item>
   /// <item><see cref="EnIssueCode.MapEntityCrossesBoundary"/>: a face whose boundary type blocks movement lies
@@ -164,7 +172,10 @@ public sealed partial class LevelMapEditor
   /// <item><see cref="EnIssueCode.MapEntityBlocksOpening"/>: a claimed face surface is cut by an opening (the opening, the face);</item>
   /// <item><see cref="EnIssueCode.MapEntityOverlap"/>: one per live entity holding a slot the spec claims, in
   /// ascending id order (that entity, the first shared cell). Two <see cref="EnEntityKind.Reserve"/> entities never
-  /// overlap: reservations of the same slot add up, and every other entity must avoid all of them.</item>
+  /// overlap: reservations of the same slot add up, and every other entity must avoid all of them. Entities carried by
+  /// the same root share the slots outside the root's footprint;</item>
+  /// <item><see cref="EnIssueCode.MapEntityStackOverlap"/>: one per live <see cref="EnOccupancy.Body"/> entity on the
+  /// same root whose box overlaps the spec's (exact test, touching allowed), in ascending id order (that entity).</item>
   /// </list>
   /// The proposed entity has no id yet, so it is never a subject. Footprint and slots: see <see cref="EntityFootprint"/>.
   /// </remarks>
@@ -181,6 +192,7 @@ public sealed partial class LevelMapEditor
     GetLiveSpace(spec.SpaceId, nameof(spec));
     CheckEntityInput(spec);
     CheckEntityType(spec.Type, nameof(spec));
+    if (spec.Support != 0) GetLive(Map.Entities, spec.Support, "Support entity", nameof(spec));
     return new LilEntity
     {
       Id = Map.Entities.Count + 1,
@@ -191,6 +203,7 @@ public sealed partial class LevelMapEditor
       Rotation = spec.Rotation,
       Anchor = spec.Anchor,
       Mount = spec.Mount,
+      Support = spec.Support,
       PoiId = spec.PoiId,
     };
   }
@@ -212,20 +225,87 @@ public sealed partial class LevelMapEditor
       issues.Error(EnIssueCode.MapEntityPoiDuplicate, $"POI {poiId} is already realized by live entity {poiHolder}.",
         LilIssueSubject.Entity(poiHolder), LilIssueSubject.Poi(poiId));
 
-    EntityPlacementRules.CheckPlacement(Map, space, entity, type, "The entity", issues);
-    CollectOverlaps(entity, type, issues);
+    LilEntity? root = null;
+    if (entity.Support != 0)
+    {
+      var supportSubject = LilIssueSubject.Entity(entity.Support);
+      if (StackingRules.SupportProblem(Map, entity, type) is { } supportProblem)
+      {
+        issues.Error(EnIssueCode.MapEntitySupportInvalid, $"The entity can't be carried: {supportProblem}.", supportSubject);
+        return issues.ToResult().Issues;
+      }
+      var support = Map.Entities[entity.Support - 1];
+      if (StackingRules.PoseProblem(entity, type, support, Map.EntityTypes[support.Type]) is { } poseProblem)
+        issues.Error(EnIssueCode.MapEntityNotOnSurface, $"The entity doesn't rest on its support: {poseProblem}.", supportSubject);
+      root = StackingRules.RootOf(Map, entity)!;
+    }
+
+    var slots = root is null ? EntityFootprint.Slots(entity, type) : EntityFootprint.Slots(entity, type, root, Map.EntityTypes[root.Type]);
+    EntityPlacementRules.CheckPlacement(Map, space, entity, type, slots, "The entity", issues);
+    CollectOverlaps(entity, root?.Id ?? 0, slots, issues);
+    if (root is not null) CollectStackOverlaps(entity, type, root, issues);
     return issues.ToResult().Issues;
   }
 
   /// <summary>
-  /// One overlap error per live entity holding a claimed slot (a reservation only against non-reservations), ascending
-  /// id, with the first shared cell.
+  /// One overlap error per live entity holding a claimed slot (a reservation only against non-reservations, a carried
+  /// entity not against others on its root), ascending id, with the first shared cell.
   /// </summary>
-  private void CollectOverlaps(LilEntity entity, LilEntityType type, IssueCollector issues)
+  private void CollectOverlaps(LilEntity entity, int root, IReadOnlyList<LilSlotRef> slots, IssueCollector issues)
   {
-    foreach (var (holder, cell) in _occupancy.FindOverlaps(entity.Kind, EntityFootprint.Slots(entity, type)))
+    foreach (var (holder, cell) in _occupancy.FindOverlaps(entity.Kind, root, slots))
       issues.Error(EnIssueCode.MapEntityOverlap, $"The entity overlaps live entity {holder} in cell {MapText.Format(cell)}.",
         LilIssueSubject.Entity(holder), LilIssueSubject.Cell(entity.SpaceId, cell));
+  }
+
+  /// <summary>
+  /// One stack overlap error per live <see cref="EnOccupancy.Body"/> entity carried by the same root whose box overlaps
+  /// the entity's (exact test), ascending id. Nothing for an entity without a body.
+  /// </summary>
+  private void CollectStackOverlaps(LilEntity entity, LilEntityType type, LilEntity root, IssueCollector issues)
+  {
+    if ((type.Occupancy & EnOccupancy.Body) == 0) return;
+    foreach (var otherId in CarriedOn(root.Id))
+    {
+      var other = Map.Entities[otherId - 1];
+      var otherType = Map.EntityTypes[other.Type];
+      if ((otherType.Occupancy & EnOccupancy.Body) == 0 || !StackingRules.BoxesOverlap(entity, type, other, otherType)) continue;
+      issues.Error(EnIssueCode.MapEntityStackOverlap, $"The entity overlaps live entity {otherId}, carried by the same root {root.Id}.",
+        LilIssueSubject.Entity(otherId));
+    }
+  }
+
+  /// <summary>Ids of the live entities above a root (up the support index), ascending.</summary>
+  private SortedSet<int> CarriedOn(int rootId)
+  {
+    var result = new SortedSet<int>();
+    var queue = new Queue<int>();
+    queue.Enqueue(rootId);
+    while (queue.Count > 0)
+    {
+      if (!_carriedBySupport.TryGetValue(queue.Dequeue(), out var carried)) continue;
+      foreach (var id in carried)
+      {
+        if (result.Add(id)) queue.Enqueue(id);
+      }
+    }
+    return result;
+  }
+
+  /// <summary>Add a live carried entity to the support index.</summary>
+  private void IndexSupport(LilEntity entity)
+  {
+    if (entity.Support == 0) return;
+    if (!_carriedBySupport.TryGetValue(entity.Support, out var carried)) _carriedBySupport.Add(entity.Support, carried = []);
+    carried.Add(entity.Id);
+  }
+
+  /// <summary>Remove an entity from the support index, as carried and as support.</summary>
+  private void UnindexSupport(LilEntity entity)
+  {
+    _carriedBySupport.Remove(entity.Id);
+    if (entity.Support != 0 && _carriedBySupport.TryGetValue(entity.Support, out var carried) && carried.Remove(entity.Id) && carried.Count == 0)
+      _carriedBySupport.Remove(entity.Support);
   }
 
   /// <summary>
@@ -234,24 +314,40 @@ public sealed partial class LevelMapEditor
   /// </summary>
   private void HoldSlots(LilEntity entity)
   {
-    if (TryGetSlots(entity, out var slots)) _occupancy.Hold(entity.Kind, entity.Id, slots);
+    if (TryGetSlots(entity, out var root, out var slots)) _occupancy.Hold(entity.Kind, entity.Id, root, slots);
   }
 
   /// <summary>Remove an entity's slots from the occupancy index, only where it is a holder.</summary>
   private void ReleaseSlots(LilEntity entity)
   {
-    if (TryGetSlots(entity, out var slots)) _occupancy.Release(entity.Kind, entity.Id, slots);
+    if (TryGetSlots(entity, out var root, out var slots)) _occupancy.Release(entity.Kind, entity.Id, root, slots);
   }
 
-  /// <summary>The slots of an entity, or false when its space, type or footprint input is broken.</summary>
-  private bool TryGetSlots(LilEntity entity, out IReadOnlyList<LilSlotRef> slots)
+  /// <summary>
+  /// The slots of an entity and the id of its root (0 on the grid), or false when its space, type or footprint input
+  /// is broken, or when it is carried with an unfit support or a root whose footprint can't be computed (it claims
+  /// nothing then). A support removed in the same group still counts, so release matches hold.
+  /// </summary>
+  private bool TryGetSlots(LilEntity entity, out int rootId, out IReadOnlyList<LilSlotRef> slots)
   {
+    rootId = 0;
     slots = Array.Empty<LilSlotRef>();
     if (entity.SpaceId < 1 || entity.SpaceId > Map.Spaces.Count || Map.Spaces[entity.SpaceId - 1].Removed) return false;
     if (entity.Type == 0 || entity.Type >= Map.EntityTypes.Count) return false;
     var type = Map.EntityTypes[entity.Type];
     if (!EntityFootprint.CanCompute(entity, type)) return false;
-    slots = EntityFootprint.Slots(entity, type);
+    if (entity.Support == 0)
+    {
+      slots = EntityFootprint.Slots(entity, type);
+      return true;
+    }
+
+    if (StackingRules.SupportProblem(Map, entity, type) is not null) return false;
+    if (StackingRules.RootOf(Map, entity, allowRemoved: true) is not { } root || root.Type >= Map.EntityTypes.Count) return false;
+    var rootType = Map.EntityTypes[root.Type];
+    if (!EntityFootprint.CanCompute(root, rootType)) return false;
+    rootId = root.Id;
+    slots = EntityFootprint.Slots(entity, type, root, rootType);
     return true;
   }
 
@@ -288,7 +384,8 @@ public sealed partial class LevelMapEditor
 
   /// <summary>
   /// Remove an entity together with every object connected to it through <see cref="EnObjectLinkKind.Bound"/> links
-  /// (following chains, across object kinds; see <see cref="RemoveBoundGroup"/>). For each removed entity: deletes the
+  /// (following chains, across object kinds; see <see cref="RemoveBoundGroup"/>) and every entity it carries
+  /// (<see cref="LilEntity.Support"/>, up the chain; one way: removing a carried entity keeps its support). For each removed entity: deletes the
   /// pieces sourced from it, frees its POI for another entity and its collision slots.
   /// </summary>
   /// <param name="id">Id of a live entity.</param>
@@ -306,6 +403,7 @@ public sealed partial class LevelMapEditor
   {
     if (entity.PoiId is { } poiId && _poiIds.TryGetValue(poiId, out var holder) && holder == entity.Id) _poiIds.Remove(poiId);
     ReleaseSlots(entity);
+    UnindexSupport(entity);
     DeletePieces(EnPieceSource.Entity, entity.Id);
     TouchEntity(entity);
     entity.Removed = true;
