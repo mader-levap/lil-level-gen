@@ -11,11 +11,13 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// geometry only (entities are left to <c>FindEntityConflicts</c>). Deterministic.
 /// </summary>
 /// <remarks>
-/// A compartment gives its own height. An open surface is measured as drawn (moved by the support's
-/// <see cref="EntityDrawOffset"/>) along the support's up axis, up to the first ceiling over each cell column under it:
-/// a movement-blocking boundary (its plane minus half its thickness, toward the surface), or else an unowned, solid or
-/// out-of-limits cell (at its plane). The result is the smallest over the columns, at least 0. A support whose up axis
-/// isn't a grid axis (tilted) gives 0, so builders plan nothing on it.
+/// A surface of a face the support doesn't rest on (<see cref="SupportFrame.RestingFace"/>) gives 0. A compartment
+/// gives its own height. An open surface is measured as drawn (moved by the root's <see cref="EntityDrawOffset"/>)
+/// along the support's up axis, up to the first ceiling over each cell column under it: a movement-blocking boundary
+/// (its plane minus half its thickness, toward the surface), or else an unowned, solid or out-of-limits cell (at its
+/// plane); the smallest over the columns. A support whose up axis isn't a grid axis (tilted) gives 0 for an open
+/// surface, so builders plan nothing on it. On a carried support, either is capped by the compartments its supports
+/// stand in (<see cref="SupportFrame.CompartmentCap"/>). The result is at least 0.
 /// </remarks>
 internal static class SurfaceHeadroom
 {
@@ -23,23 +25,36 @@ internal static class SurfaceHeadroom
   /// The headroom of one surface.
   /// </summary>
   /// <param name="map">The map; references must be sound.</param>
-  /// <param name="support">A live entity on the grid with a sound footprint.</param>
+  /// <param name="support">A live entity with a sound footprint; when carried, its root is live with a sound footprint.</param>
+  /// <param name="root">Its root (itself on the grid).</param>
   /// <param name="surfaceIndex">Index into its type's <see cref="LilEntityType.Surfaces"/>; must be in range.</param>
   /// <returns>Metres, ≥ 0.</returns>
-  public static float Measure(LilMap map, LilEntity support, int surfaceIndex)
+  public static float Measure(LilMap map, LilEntity support, LilEntity root, int surfaceIndex)
   {
     var surface = map.EntityTypes[support.Type].Surfaces[surfaceIndex];
-    if (!surface.IsOpenAbove) return surface.Max.Z - surface.Min.Z;
-    if (!TryGridAxis(Vector3.Transform(Vector3.UnitZ, support.Rotation), out var axis, out var sign)) return 0f;
+    var face = SupportFrame.RestingFace(map, support);
+    if (face == EnRestFaces.None || surface.Face != face) return 0f;
+    var frame = SupportFrame.Frame(support, face);
+    var up = Vector3.Transform(Vector3.UnitZ, frame);
+    var (min, max) = SupportFrame.SurfaceBounds(surface);
+    var headroom = surface.IsOpenAbove ? OpenHeadroom(map, support, root, frame, up, min, max) : max.Z - min.Z;
+    if (support.Support != 0)
+      headroom = MathF.Min(headroom, SupportFrame.CompartmentCap(map, support, up) - (Vector3.Dot(support.Position, up) + min.Z));
+    return MathF.Max(0f, headroom);
+  }
+
+  /// <summary>Headroom of an open surface (bounds in the rest frame) up to the room's ceilings; 0 when up isn't a grid axis.</summary>
+  private static float OpenHeadroom(LilMap map, LilEntity support, LilEntity root, Quaternion frame, Vector3 up, Vector3 min, Vector3 max)
+  {
+    if (!TryGridAxis(up, out var axis, out var sign)) return 0f;
 
     // The surface's corners as drawn; its level along the up axis and its extent across it.
-    var offset = EntityDrawOffset.Of(map, support);
+    var offset = EntityDrawOffset.Of(map, root);
     var planMin = new Vector3(float.PositiveInfinity);
     var planMax = new Vector3(float.NegativeInfinity);
-    foreach (var corner in new[] { surface.Min, new Vector3(surface.Max.X, surface.Min.Y, surface.Min.Z),
-      new Vector3(surface.Min.X, surface.Max.Y, surface.Min.Z), new Vector3(surface.Max.X, surface.Max.Y, surface.Min.Z) })
+    foreach (var corner in new[] { min, new Vector3(max.X, min.Y, min.Z), new Vector3(min.X, max.Y, min.Z), new Vector3(max.X, max.Y, min.Z) })
     {
-      var world = support.Position + Vector3.Transform(corner, support.Rotation) + offset;
+      var world = support.Position + Vector3.Transform(corner, frame) + offset;
       planMin = Vector3.Min(planMin, world);
       planMax = Vector3.Max(planMax, world);
     }
@@ -51,7 +66,7 @@ internal static class SurfaceHeadroom
     for (var cellU = FirstCell(Component(planMin, u)); cellU < EndCell(Component(planMax, u)); cellU++)
     for (var cellV = FirstCell(Component(planMin, v)); cellV < EndCell(Component(planMax, v)); cellV++)
       headroom = MathF.Min(headroom, ColumnHeadroom(map, space, axis, sign, level, u, cellU, v, cellV));
-    return float.IsPositiveInfinity(headroom) ? 0f : MathF.Max(0f, headroom);
+    return float.IsPositiveInfinity(headroom) ? 0f : headroom;
   }
 
   /// <summary>Room from a level up (by <paramref name="sign"/> along <paramref name="axis"/>) to the first ceiling of one cell column.</summary>

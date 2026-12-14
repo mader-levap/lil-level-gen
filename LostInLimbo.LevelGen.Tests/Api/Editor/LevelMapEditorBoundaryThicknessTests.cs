@@ -61,6 +61,24 @@ public sealed class LevelMapEditorBoundaryThicknessTests
     }
 
     [Fact]
+    public void LowStorey_PileOnANightstand_HitsTheSlabAtItsDrawnHeight()
+    {
+      // Arrange: The 1 m storey with a nightstand (drawn top 0.625 m) and a book lying on it (cover drawn at 0.675 m).
+      var editor = CreateEditor(1);
+      var nightstand = editor.AddEntity(Grid(Nightstand, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor));
+      var book = editor.AddEntity(On(nightstand, Book, new Vector3(1.5f, 1.5f, NightstandTop), new LilPoint(1, 1, 0)));
+
+      // Act: A second book standing on the first: 0.55..0.8 m on the grid, drawn to 0.925 m.
+      var standing = editor.FindEntityConflicts(On(book, Book, new Vector3(1.5f, 1.5f, NightstandTop + BookThickness + BookHalfHeight),
+        new LilPoint(1, 1, 0)) with { Rotation = BookStanding });
+      var headroom = editor.FindSurfaceHeadroom(book, 0);
+
+      // Assert: It is drawn with its root's offset, 0.05 m into the ceiling slab; the headroom tells why.
+      Assert.Equal([EnIssueCode.MapEntityHitsBoundary], Codes(standing));
+      Assert.True(MathF.Abs(headroom - 0.2f) <= Tolerance, $"Headroom {headroom}.");
+    }
+
+    [Fact]
     public void Corridor_BodyAsWideAsIt_IsRefused_BodyTouchingOneWall_IsAllowed()
     {
       // Arrange: The 1 m corridor in cell column x = 3 of the 3 m storey.

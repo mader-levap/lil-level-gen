@@ -23,7 +23,8 @@ public sealed record LilEntitySpec
 
   /// <summary>
   /// Position in the space's frame, metres: within <see cref="MapTolerances.PositionEpsilon"/> of the closed
-  /// anchor box, and on the mounted face's plane when <see cref="Mount"/> is set.
+  /// anchor box (for a carried entity, of the closed box of its own footprint), and on the mounted face's plane when
+  /// <see cref="Mount"/> is set.
   /// </summary>
   public Vector3 Position { get; init; }
 

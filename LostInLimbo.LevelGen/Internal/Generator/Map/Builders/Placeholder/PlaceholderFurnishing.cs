@@ -45,11 +45,14 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// fallbacks; the first lamp key; per placement try, the candidate (floor: quarter turn, then cell; wall:
 /// column; ceiling: cell); the second-light roll and key; the prop area target; per prop pick, the weighted key, then
 /// its tries; then per support with surfaces (in placement order), per surface, per item roll: the roll, then the item,
-/// the rest face, the quarter turn and per try the spot (X, then Y). Deterministic for the same room and random sequence.
+/// the rest face, the quarter turn and per try the spot (X, then Y), then, for a placed item with a surface of the face
+/// it rests on, its pile: per level the roll, then the item as above. Deterministic for the same room and random sequence.
 /// </para>
 /// <para>
 /// Small items (<see cref="SurfaceItems"/>) are carried: they stand on a surface of a table or a bookcase, rest on one
 /// of their rest faces whose height fits the surface's headroom, take the support's cell as anchor and claim no floor.
+/// A lying book may get a pile on its cover, up to <see cref="MaxPileDepth"/> items above the furniture; a vase or a
+/// standing book ends it, and so does the board above in a compartment (through the headroom).
 /// </para>
 /// </remarks>
 internal static class PlaceholderFurnishing
@@ -94,6 +97,12 @@ internal static class PlaceholderFurnishing
 
   /// <summary>Random spots tried per surface item before skipping it.</summary>
   public const int SurfaceItemTries = 4;
+
+  /// <summary>Most items in one pile on a piece of furniture, counting the one standing on the furniture.</summary>
+  public const int MaxPileDepth = 3;
+
+  /// <summary>Chance of one more item on top of a pile item that carries things (a lying book).</summary>
+  public const float PileItemChance = 0.5f;
 
   /// <summary>Half of a cell, in metres.</summary>
   private const float HalfCell = 0.5f;
@@ -212,9 +221,16 @@ internal static class PlaceholderFurnishing
       ],
     };
 
-  /// <summary>Book (0.25 × 0.18 × 0.05 m, its local X its height): lying, or standing on its bottom edge.</summary>
+  /// <summary>
+  /// Book (0.25 × 0.18 × 0.05 m, its local X its height): lying, or standing on its bottom edge. Lying, its cover is a
+  /// surface (open above), so books pile; standing, it carries nothing.
+  /// </summary>
   public static readonly ItemDef Book = new("book", EnEntityKind.Prop, EnItemPlacement.OnSurface,
-    new Vector3(-0.125f, -0.09f, 0f), new Vector3(0.125f, 0.09f, 0.05f), EnOccupancy.Body) { RestFaces = EnRestFaces.Bottom | EnRestFaces.XMinus };
+    new Vector3(-0.125f, -0.09f, 0f), new Vector3(0.125f, 0.09f, 0.05f), EnOccupancy.Body)
+  {
+    RestFaces = EnRestFaces.Bottom | EnRestFaces.XMinus,
+    Surfaces = [new LilEntitySurface(new Vector3(-0.125f, -0.09f, 0.05f), new Vector3(0.125f, 0.09f, 0.05f), EnRestFaces.Bottom)],
+  };
 
   /// <summary>Vase (0.15 × 0.15 × 0.45 m), upright only: too tall for a compartment.</summary>
   public static readonly ItemDef Vase = ItemDef.OnFloor("vase", EnEntityKind.Prop, EnItemPlacement.OnSurface, 0.15f, 0.15f, 0.45f, EnOccupancy.Body)
@@ -562,61 +578,89 @@ internal static class PlaceholderFurnishing
     }
 
     /// <summary>
-    /// Small items on the surfaces of every placed support, in placement order, surface by surface: up to
-    /// <see cref="MaxItemsPerSurface"/> items, each only with chance <see cref="SurfaceItemChance"/>, picked by the
-    /// surface's headroom (<see cref="LevelMapEditor.FindSurfaceHeadroom"/>, asked once per surface). Outside the prop
-    /// budget, since they take no floor.
+    /// Small items on the surfaces of every placed support, in placement order, surface by surface (those of the face it
+    /// rests on): up to <see cref="MaxItemsPerSurface"/> items, each only with chance <see cref="SurfaceItemChance"/>,
+    /// picked by the surface's headroom (<see cref="LevelMapEditor.FindSurfaceHeadroom"/>, asked once per surface), each
+    /// followed by its pile (<see cref="AddPile"/>). Outside the prop budget, since they take no floor.
     /// </summary>
     private void AddSurfaceItems()
     {
+      var map = _context.Editor.Map;
       foreach (var (supportId, support) in _supports)
       {
+        var face = SupportFrame.RestingFace(map, map.Entities[supportId - 1]);
         for (var index = 0; index < support.Surfaces.Count; index++)
         {
+          if (support.Surfaces[index].Face != face) continue;
           var headroom = _context.Editor.FindSurfaceHeadroom(supportId, index);
           for (var slot = 0; slot < MaxItemsPerSurface; slot++)
           {
-            if (Random.NextBool(SurfaceItemChance)) TryPlaceOnSurface(supportId, support.Surfaces[index], headroom);
+            if (!Random.NextBool(SurfaceItemChance)) continue;
+            if (TryPlaceOnSurface(supportId, support.Surfaces[index], headroom) is { } placed) AddPile(placed.Id, placed.Item);
           }
         }
       }
     }
 
     /// <summary>
-    /// One item on a surface: a random item among those that fit its headroom in some pose, a random rest face that fits, a random
-    /// quarter turn, then up to <see cref="SurfaceItemTries"/> random spots where its plan fits, each tried through the
-    /// editor's rules. Nothing when no item fits the surface or no spot is free.
+    /// A pile on a placed item: while it has a surface of the face it rests on and the pile is under
+    /// <see cref="MaxPileDepth"/> items, one more item with chance <see cref="PileItemChance"/> on its first such surface,
+    /// picked by that surface's headroom. A failed roll or try, or an item carrying nothing, ends the pile.
     /// </summary>
-    private void TryPlaceOnSurface(int supportId, LilEntitySurface surface, float headroom)
+    private void AddPile(int itemId, ItemDef item)
+    {
+      var map = _context.Editor.Map;
+      for (var depth = 1; depth < MaxPileDepth; depth++)
+      {
+        var face = SupportFrame.RestingFace(map, map.Entities[itemId - 1]);
+        var index = item.Surfaces.ToList().FindIndex(surface => surface.Face == face);
+        if (index < 0 || !Random.NextBool(PileItemChance)) return;
+        var headroom = _context.Editor.FindSurfaceHeadroom(itemId, index);
+        if (TryPlaceOnSurface(itemId, item.Surfaces[index], headroom) is not { } placed) return;
+        (itemId, item) = placed;
+      }
+    }
+
+    /// <summary>
+    /// One item on a surface of the face its support rests on: a random item among those that fit its headroom in some
+    /// pose, a random rest face that fits, a random quarter turn, then up to <see cref="SurfaceItemTries"/> random spots
+    /// where its plan fits, each tried through the editor's rules. Placed in the support's rest frame
+    /// (<see cref="SupportFrame.Frame"/>). Null when no item fits the surface or no spot is free.
+    /// </summary>
+    /// <returns>The placed item's id and definition, or null.</returns>
+    private (int Id, ItemDef Item)? TryPlaceOnSurface(int supportId, LilEntitySurface surface, float headroom)
     {
       var fitting = SurfaceItems.Where(item => FittingFaces(item, headroom).Count > 0).ToList();
-      if (fitting.Count == 0) return;
+      if (fitting.Count == 0) return null;
       var item = fitting[Random.NextInt(fitting.Count)];
       var faces = FittingFaces(item, headroom);
       var face = faces[Random.NextInt(faces.Count)];
       var quarter = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Random.NextInt(4) * MathF.PI / 2);
       var relative = Quaternion.Concatenate(StackingRules.RestRotation(face), quarter); // rest face down, then the turn
       var (min, max) = StackingRules.TurnedBounds(item.BoxMin, item.BoxMax, relative);
-      var (freeX, freeY) = (surface.Max.X - surface.Min.X - (max.X - min.X), surface.Max.Y - surface.Min.Y - (max.Y - min.Y));
-      if (freeX < 0 || freeY < 0) return;
+      var (surfaceMin, surfaceMax) = SupportFrame.SurfaceBounds(surface);
+      var (freeX, freeY) = (surfaceMax.X - surfaceMin.X - (max.X - min.X), surfaceMax.Y - surfaceMin.Y - (max.Y - min.Y));
+      if (freeX < 0 || freeY < 0) return null;
 
       var editor = _context.Editor;
       var support = editor.Map.Entities[supportId - 1];
+      var frame = SupportFrame.Frame(support, surface.Face);
       var supportCells = Api.Map.EntityFootprint.Cells(support, editor.Map.EntityTypes[support.Type]);
       for (var attempt = 0; attempt < SurfaceItemTries; attempt++)
       {
-        var local = new Vector3(surface.Min.X + Random.NextFloat(0f, freeX) - min.X,
-          surface.Min.Y + Random.NextFloat(0f, freeY) - min.Y, surface.Min.Z - min.Z);
-        var position = support.Position + Vector3.Transform(local, support.Rotation);
+        var local = new Vector3(surfaceMin.X + Random.NextFloat(0f, freeX) - min.X,
+          surfaceMin.Y + Random.NextFloat(0f, freeY) - min.Y, surfaceMin.Z - min.Z);
+        var position = support.Position + Vector3.Transform(local, frame);
+        var anchor = SurfaceAnchor(position, supportCells);
         var spec = new LilEntitySpec
         {
-          Kind = item.Kind, Type = _types[item], SpaceId = _spaceId, Position = position, Anchor = SurfaceAnchor(position, supportCells),
-          Mount = EnMount.None, Rotation = Quaternion.Normalize(Quaternion.Concatenate(relative, support.Rotation)), Support = supportId,
+          Kind = item.Kind, Type = _types[item], SpaceId = _spaceId, Position = position, Anchor = anchor,
+          Mount = EnMount.None, Rotation = Quaternion.Normalize(Quaternion.Concatenate(relative, frame)), Support = supportId,
         };
         if (editor.FindEntityConflicts(spec).Count > 0) continue;
-        editor.AddEntity(spec);
-        return;
+        return (editor.AddEntity(spec), item);
       }
+      return null;
     }
 
     /// <summary>A random spot for an item, with the reservation that comes with it there (if any).</summary>

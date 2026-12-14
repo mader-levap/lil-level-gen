@@ -14,6 +14,7 @@ Design background:
 - S1 built 2026-12-14.
 - S2 built 2026-12-14 (library, and the editor app on package 0.0.25); confirmed in the app 2026-12-14.
 - B1 built 2026-12-14 (library, and the editor app on package 0.0.26).
+- S3 built 2026-12-14 (library; the editor app's part waits for a pack).
 - Stop after every phase.
 
 ## Goals
@@ -55,9 +56,9 @@ Design background:
 - **Root:** the entity on the grid at the bottom of a carried entity's chain of supports (`Support`, below). In S1–S2 chains are one level, so the root is always the support. The rules that name the root (claimed and shared slots, the exact overlap test, the `Slots` overload, the realization offset, the support index) need no change when S3 allows deeper chains.
 - **The supported entity:** `LilEntity.Support: int` (and its spec): the id of the entity it stands on, 0 = none (on the grid, as now). A supported entity:
   - has a live support with a lower id (it had to exist first, and ids are never reused, so chains can't loop and the validator needs one pass in id order);
-  - has a support that is not itself supported: one level until phase S3 (see Stacks of any depth), whose chains need no new field on the entity;
+  - may have a support that is itself supported (from S3, see Stacks of any depth; until then one level), whose chains need no new field on the entity;
   - neither it nor its support is a `Reserve`;
-  - has no `Mount`. Its anchor is a footprint cell of the support, so its area is the support's;
+  - has no `Mount`. Its anchor is a footprint cell of the support, so its area is the support's. Its position lies in the closed box of its own footprint, not of its anchor cell, since its pivot may rise past the support's cells (`img/carried-anchor-conflict.svg`);
   - rests on one of the support's surfaces, tested in the support's local frame: its rotation relative to the support turns one of its rest faces down (that face's outward normal goes to −Z, within tolerance), followed by any turn about the vertical; its turned box's bottom is at the surface's `Min.Z` (within `MapTolerances`); its turned box lies inside the surface (in plan only, when the surface is open above). So the rule holds for any orientation of the support, including furniture on a ceiling (degeneration), and the realizer needs nothing new: it keeps the entity's rotation (S3 refines which face a support rests on, see Which way is up);
   - claims no slot in its root's footprint cells, neither volumes nor face surfaces: a book on a shelf against a wall doesn't claim the wall the shelf already holds. Its `Body` still claims every other cell its box reaches, so a TV taller than its stand claims the cell above, and a ceiling lamp can't hang into it;
   - shares those other slots with the other items on the same root: they are tested against each other exactly (below), so two photo frames on a dresser may both rise into the cell above it. Anything else conflicts with each item holding such a slot;
@@ -337,7 +338,7 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 ## Done when
 
 - `dotnet build` and `dotnet test` pass in both repositories, and the seed sweep runs clean.
-- Entities can stand on other entities' surfaces, in chains of any depth (one level until S3): the editor and the validator enforce the rules, removal cascades, and the format round-trips.
+- Entities can stand on other entities' surfaces, in chains of any depth: the editor and the validator enforce the rules, removal cascades, and the format round-trips.
 - The placeholder room shows books and vases on its tables and books in its bookcase compartments in the editor app, resting on their surfaces, and from S3 piles of books.
 - No body is drawn into a wall or slab, and builders can ask how much room is above a surface.
 - Stairs carry a shape, and the validator checks their boxes against the rise; the placeholder room sometimes has stairs or a ladder onto its roof, shown in the editor app.
@@ -363,3 +364,5 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - 2026-12-14: S2 confirmed in the app (a table with a book on it).
 - 2026-12-14: B1 built. The placeholder bookcase narrowed from 0.9 to 0.8 m (user decision): at 0.9 m it stood 0.05 m from a corner's side wall, inside the wall's half-thickness, so the new rule refused it. Refined while building: `EntityPlacementRules.CheckPlacement` takes the entity's root (the drawn box needs its offset); `FindSurfaceHeadroom` refuses a carried support with `ArgumentException` until S3; test fixtures that stood 0.05 m from a wall or reached into a slab were corrected (the rule found them).
 - 2026-12-14: B1 in the editor app: package 0.0.26; no code change (the bookcase is drawn from its type, issues are shown by code), only `ShelfLayoutTests`' copy of the bookcase narrowed to 0.8 m.
+- 2026-12-14: S3 built. Refined while building: which way is up lives in a new internal `SupportFrame` (resting face, rest frame, compartment cap), shared by the rules, the headroom query and the placeholder; `StackingRules.PoseProblem` takes the map (it reads the chain below); `LilEntitySurface.Face` is a third positional field defaulting to `Bottom`, serialized as one byte; the placeholder piles with `PileItemChance` (0.5) per level, and skips a spot whose pivot rises past its support's cells (a book standing on a book: its anchor must be a footprint cell of the support, and its position must lie in the anchor cell).
+- 2026-12-14: a carried entity's position must lie in its own footprint instead of its anchor cell (user decision): with both rules, a book standing on a lying book just under a cell plane had no valid anchor (`img/carried-anchor-conflict.svg`). The placeholder's workaround is removed; `MapEntityPositionOutsideAnchor` covers both forms.

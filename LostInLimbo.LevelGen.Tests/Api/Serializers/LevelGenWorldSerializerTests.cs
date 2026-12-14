@@ -4,6 +4,7 @@ using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Internal.Serialization;
 using LostInLimbo.LevelGen.Tests.Helpers;
@@ -136,6 +137,20 @@ public sealed class LevelGenWorldSerializerTests
       Assert.NotEmpty(world.Graph.Nodes);
       Assert.NotEmpty(world.Graph.Edges);
       DeepAssert.Equal(world, loaded);
+    }
+
+    [Fact]
+    public void Read_OfWrittenStackingMap_KeepsSurfaceFaces()
+    {
+      // Arrange: The stacking room, whose side crate offers a surface for resting on its −X face.
+      var world = new LilWorld { Map = TestMaps.Stacking.Create() };
+
+      // Act: Save and load it.
+      var loaded = Load(Save(world));
+
+      // Assert: Every value survived, the faces included.
+      DeepAssert.Equal(world, loaded);
+      Assert.Equal(EnRestFaces.XMinus, loaded.Map.EntityTypes[TestMaps.Stacking.SideCrate].Surfaces[1].Face);
     }
 
     [Fact]

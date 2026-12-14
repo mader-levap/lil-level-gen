@@ -68,7 +68,8 @@ internal static class MapBinaryReader
         Occupancy = ReadFlags<EnOccupancy>(reader, "entity occupancy"),
         RestFaces = ReadFlags<EnRestFaces>(reader, "entity rest faces"),
         Key = reader.ReadInt32(),
-        Surfaces = ReadList(reader, "entity surface", EntitySurfaceSize, itemReader => new LilEntitySurface(ReadVector3(itemReader), ReadVector3(itemReader))),
+        Surfaces = ReadList(reader, "entity surface", EntitySurfaceSize, itemReader =>
+          new LilEntitySurface(ReadVector3(itemReader), ReadVector3(itemReader), ReadFlags<EnRestFaces>(itemReader, "entity surface face"))),
       });
     }
 

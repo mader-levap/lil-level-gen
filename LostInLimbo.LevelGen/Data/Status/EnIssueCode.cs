@@ -269,7 +269,10 @@ public enum EnIssueCode : ushort
   MapBoundaryWithoutOwnedCell,
   /// <summary>An entity's anchor cell lies outside its space's bounds, is solid or is unowned.</summary>
   MapEntityAnchorInvalid,
-  /// <summary>An entity's position lies outside its anchor cell (beyond <see cref="Result.Map.MapTolerances.PositionEpsilon"/>).</summary>
+  /// <summary>
+  /// An entity's position lies outside its anchor cell, or for a carried entity outside its own footprint (beyond
+  /// <see cref="Result.Map.MapTolerances.PositionEpsilon"/>).
+  /// </summary>
   MapEntityPositionOutsideAnchor,
   /// <summary>An entity has type 0 (the reserved "none" entry).</summary>
   MapEntityTypeMissing,
@@ -293,14 +296,15 @@ public enum EnIssueCode : ushort
   /// <summary>An entity claims a collision slot another live entity holds.</summary>
   MapEntityOverlap,
   /// <summary>
-  /// A carried entity's support is unfit: its id is not lower, it lies in another space, it is itself carried, it has
-  /// no <c>Body</c> or no surfaces, either end is a <c>Reserve</c>, the carried entity has a mount or no rest faces, or
+  /// A carried entity's support is unfit: its id is not lower, it lies in another space, it has no <c>Body</c> or no
+  /// surfaces, either end is a <c>Reserve</c>, the carried entity has a mount or no rest faces, or
   /// its anchor lies outside the support's footprint.
   /// </summary>
   MapEntitySupportInvalid,
   /// <summary>
-  /// A carried entity doesn't rest on its support: no rest face is turned down, its box bottom is at no surface's
-  /// height, or its box lies outside every surface at that height.
+  /// A carried entity doesn't rest on its support: the support rests on no face (so it carries nothing), no rest face is
+  /// turned down, its box bottom is at the height of no surface of the face the support rests on, its box lies outside
+  /// every such surface at that height, or it rises above a compartment that a support below it stands in.
   /// </summary>
   MapEntityNotOnSurface,
   /// <summary>Two carried <c>Body</c> entities on the same root overlap (exact box test; touching is allowed).</summary>

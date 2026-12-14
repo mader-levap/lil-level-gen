@@ -135,12 +135,14 @@ public sealed class PlaceholderFurnishingTests
     [Fact]
     public void StackingData_OnlySupportsHaveSurfaces_OnlySurfaceItemsRest()
     {
-      // Arrange/Act/Assert: The table has its top; the bookcase four 0.4 m compartments and its top; only surface items
-      // may be carried (book lying or on its edge, vase upright).
+      // Arrange/Act/Assert: The table has its top; the bookcase four 0.4 m compartments and its top; the book its cover,
+      // offered while it lies; only surface items may be carried (book lying or on its edge, vase upright).
       Assert.True(Table.Surfaces.Count == 1 && Table.Surfaces[0].IsOpenAbove && Table.Surfaces[0].Min.Z == Table.BoxMax.Z, "Table top.");
       Assert.True(Bookcase.Surfaces.Count == 5 && Bookcase.Surfaces.Take(4).All(surface => MathF.Abs(surface.Max.Z - surface.Min.Z - CompartmentHeight) <= Tolerance)
         && Bookcase.Surfaces[4].IsOpenAbove && Bookcase.Surfaces[4].Min.Z == Bookcase.BoxMax.Z, "Bookcase compartments and top.");
-      Assert.True(Items.Except([Table, Bookcase]).All(item => item.Surfaces.Count == 0), "Only the table and the bookcase have surfaces.");
+      Assert.True(Book.Surfaces.Count == 1 && Book.Surfaces[0].IsOpenAbove && Book.Surfaces[0].Face == EnRestFaces.Bottom
+        && Book.Surfaces[0].Min.Z == Book.BoxMax.Z, "Book cover.");
+      Assert.True(Items.Except([Table, Bookcase, Book]).All(item => item.Surfaces.Count == 0), "Only the table, the bookcase and the book have surfaces.");
       Assert.True((Book.RestFaces, Vase.RestFaces) == (EnRestFaces.Bottom | EnRestFaces.XMinus, EnRestFaces.Bottom), "Rest faces of book and vase.");
       Assert.True(Items.Except(SurfaceItems).All(item => item.RestFaces == EnRestFaces.None), "Only surface items may be carried.");
       Assert.True(SurfaceItems.All(item => item.Placement == EnItemPlacement.OnSurface), "Surface items are placed on surfaces.");
@@ -711,14 +713,15 @@ public sealed class PlaceholderFurnishingTests
           var what = $"Seed {seed}, {item.Key} {entity.Id}";
           var standing = StandingOf(map, entity);
 
-          // Assert: On a surface of a live table or bookcase, in a valid pose, fitting under a compartment's top.
-          Assert.True(!standing.Support.Removed && ItemOf(map, standing.Support) is var support && (support == Table || support == Bookcase),
+          // Assert: On a surface of a live table, bookcase or book, in a valid pose (which includes the compartments below),
+          // fitting under a compartment's top.
+          Assert.True(!standing.Support.Removed && ItemOf(map, standing.Support) is var support && (support == Table || support == Bookcase || support == Book),
             $"{what}: support {standing.Support.Id} ({ItemOf(map, standing.Support).Key}).");
           Assert.True(standing.Surface >= 0, $"{what}: on no surface of its support.");
           var surface = map.EntityTypes[standing.Support.Type].Surfaces[standing.Surface];
           Assert.True(surface.IsOpenAbove || standing.Height <= surface.Max.Z - surface.Min.Z + Tolerance,
             $"{what}: {standing.Height} m high in a {surface.Max.Z - surface.Min.Z} m compartment.");
-          var problem = StackingRules.PoseProblem(entity, map.EntityTypes[entity.Type], standing.Support, map.EntityTypes[standing.Support.Type]);
+          var problem = StackingRules.PoseProblem(map, entity, map.EntityTypes[entity.Type], standing.Support, map.EntityTypes[standing.Support.Type]);
           Assert.True(problem == null, $"{what}: {problem}");
           Assert.True(item != Vase || surface.IsOpenAbove, $"{what}: a vase in a compartment.");
         }
@@ -728,7 +731,7 @@ public sealed class PlaceholderFurnishingTests
     [Fact]
     public void SurfaceItems_AtMostMaxPerSurface_AndVaried()
     {
-      var (onTables, inCompartments, onBookcaseTops, lying, standingBooks, vases, bareSurfaces, fullSurfaces, surfaces) = (0, 0, 0, 0, 0, 0, 0, 0, 0);
+      var (onTables, inCompartments, onBookcaseTops, onBooks, lying, standingBooks, vases, bareSurfaces, fullSurfaces, surfaces) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
       foreach (var seed in ManySeeds)
       {
         // Arrange: A completed map.
@@ -746,6 +749,7 @@ public sealed class PlaceholderFurnishingTests
         {
           var support = ItemOf(map, standing.Support);
           if (support == Table) onTables++;
+          else if (support == Book) onBooks++;
           else if (map.EntityTypes[standing.Support.Type].Surfaces[standing.Surface].IsOpenAbove) onBookcaseTops++;
           else inCompartments++;
           if (ItemOf(map, entity) == Vase) vases++;
@@ -756,18 +760,56 @@ public sealed class PlaceholderFurnishingTests
         surfaces += supports.Sum(support => ItemOf(map, support).Surfaces.Count);
         bareSurfaces += supports.Sum(support =>
           Enumerable.Range(0, ItemOf(map, support).Surfaces.Count).Count(index => !perSurface.ContainsKey((support.Id, index))));
-        fullSurfaces += perSurface.Values.Count(count => count == MaxItemsPerSurface);
+        fullSurfaces += perSurface.Values.Count(count => count == MaxItemsPerSurface); // a book's cover gets one item at most
       }
 
       // Assert: Across seeds, items stand on tables, bookcase tops and in compartments; books both lie and stand; vases
       // appear; and some surfaces stay bare.
-      Assert.True(onTables > 0 && inCompartments > 0 && onBookcaseTops > 0,
-        $"On tables {onTables}, in compartments {inCompartments}, on bookcase tops {onBookcaseTops}.");
+      Assert.True(onTables > 0 && inCompartments > 0 && onBookcaseTops > 0 && onBooks > 0,
+        $"On tables {onTables}, in compartments {inCompartments}, on bookcase tops {onBookcaseTops}, on books {onBooks}.");
       Assert.True(lying > 0 && standingBooks > 0 && vases > 0, $"Books lying {lying}, standing {standingBooks}; vases {vases}.");
       // Assert: Each item is only a chance, so about a quarter of the surfaces stay bare and about a quarter are full
       // (somewhat fewer full: a spot may be taken); the bounds leave room for both.
       Assert.True(bareSurfaces >= surfaces * 0.15 && fullSurfaces <= surfaces * 0.4,
         $"{bareSurfaces} bare and {fullSurfaces} full of {surfaces} surfaces.");
+    }
+
+    [Fact]
+    public void Piles_OnTablesAndInCompartments_NoDeeperThanMax_OnlyOnLyingBooks()
+    {
+      var (onTableFurniture, inCompartmentFurniture, deepest) = (0, 0, 0);
+      foreach (var seed in ManySeeds)
+      {
+        // Arrange: A completed map.
+        var map = CompletedWorld(seed).Map;
+
+        foreach (var entity in EntitiesOf(map, [.. SurfaceItems]).Where(entity => ItemOf(map, map.Entities[entity.Support - 1]) == Book))
+        {
+          // Act: The pile below the item: its depth above the furniture, the furniture and the surface it stands on.
+          var depth = 1;
+          var bottom = entity;
+          while (ItemOf(map, map.Entities[bottom.Support - 1]) == Book)
+          {
+            bottom = map.Entities[bottom.Support - 1];
+            depth++;
+          }
+          var what = $"Seed {seed}, {ItemOf(map, entity).Key} {entity.Id}";
+          var book = map.Entities[entity.Support - 1];
+
+          // Assert: No deeper than the maximum; on a lying book (resting on its Bottom).
+          Assert.True(depth <= MaxPileDepth, $"{what}: {depth} items deep.");
+          Assert.True(SupportFrame.RestingFace(map, book) == EnRestFaces.Bottom, $"{what}: its book {book.Id} doesn't lie.");
+          deepest = Math.Max(deepest, depth);
+          var furniture = ItemOf(map, map.Entities[bottom.Support - 1]);
+          var seat = StandingOf(map, bottom);
+          if (furniture == Table) onTableFurniture++;
+          else if (!map.EntityTypes[seat.Support.Type].Surfaces[seat.Surface].IsOpenAbove) inCompartmentFurniture++;
+        }
+      }
+
+      // Assert: Across seeds, piles grow on tables and in compartments, some to more than two items.
+      Assert.True(onTableFurniture > 0 && inCompartmentFurniture > 0 && deepest >= MaxPileDepth,
+        $"Pile items on tables {onTableFurniture}, in compartments {inCompartmentFurniture}; deepest {deepest}.");
     }
 
     [Fact]

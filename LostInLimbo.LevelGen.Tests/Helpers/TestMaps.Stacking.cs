@@ -12,7 +12,7 @@ internal static partial class TestMaps
   /// <summary>
   /// A room for stacking: space 1, root area Room owning (0..3, 0..3, 0..1) (one storey, 2 m high), a slab floor on
   /// plane Z = 0, a mountable slab ceiling on plane Z = 2 and a mountable brick south wall on plane Y = 0. Entity
-  /// types: furniture with surfaces and small items (see the constants). <see cref="Create"/> adds a lamp
+  /// types: furniture with surfaces, small items, and items with surfaces that are carried themselves (see the constants). <see cref="Create"/> adds a lamp
   /// (<see cref="LampId"/>) on a nightstand (<see cref="NightstandId"/>), so the map holds one valid stack.
   /// </summary>
   public static class Stacking
@@ -25,7 +25,7 @@ internal static partial class TestMaps
 
     /// <summary>Entity type indices, in the order added.</summary>
     public const ushort Table = 1, Nightstand = 2, Bookcase = 3, Dresser = 4, Lamp = 5, Keys = 6, Book = 7, Vase = 8,
-      Tv = 9, Frame = 10, WallShelf = 11, Statue = 12, Rug = 13, Crate = 14;
+      Tv = 9, Frame = 10, WallShelf = 11, Statue = 12, Rug = 13, Crate = 14, PileBook = 15, SideCrate = 16, OpenBox = 17;
 
     /// <summary>Ids of the stack <see cref="Create"/> adds.</summary>
     public const int NightstandId = 1, LampId = 2;
@@ -47,6 +47,15 @@ internal static partial class TestMaps
 
     /// <summary>A rotation that turns the book's −X face down, so it stands on its bottom edge.</summary>
     public static readonly Quaternion BookStanding = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathF.PI / 2);
+
+    /// <summary>Thickness of a book lying flat: its cover (<see cref="PileBook"/>) is this high above its bottom.</summary>
+    public const float BookThickness = 0.05f;
+
+    /// <summary>Size of <see cref="SideCrate"/>'s cube, metres; its pivot is a bottom corner (box 0..size in X, centred in Y).</summary>
+    public const float SideCrateSize = 0.6f;
+
+    /// <summary><see cref="OpenBox"/>: 0.3 m high, its compartment from 0.02 to 0.28 m.</summary>
+    public const float OpenBoxHeight = 0.3f, OpenBoxFloor = 0.02f, OpenBoxRim = 0.28f;
 
     /// <summary>A half turn about X: upside down (a nightstand fixed to the ceiling).</summary>
     public static readonly Quaternion UpsideDown = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI);
@@ -96,6 +105,14 @@ internal static partial class TestMaps
       });
       AddFurniture(editor, "stack.crate", new Vector3(-0.3f, -0.3f, 0f), new Vector3(0.3f, 0.3f, 0.6f),
         Open(new Vector3(-0.3f, -0.3f, 0.6f), new Vector3(0.3f, 0.3f, 0.6f)));
+      AddCarrier(editor, "stack.book.pile", new Vector3(-BookHalfHeight, -0.09f, 0f), new Vector3(BookHalfHeight, 0.09f, BookThickness),
+        EnRestFaces.Bottom | EnRestFaces.XMinus, Open(new Vector3(-BookHalfHeight, -0.09f, BookThickness), new Vector3(BookHalfHeight, 0.09f, BookThickness)));
+      AddCarrier(editor, "stack.crate.side", new Vector3(0f, -0.3f, 0f), new Vector3(SideCrateSize, 0.3f, SideCrateSize),
+        EnRestFaces.Bottom | EnRestFaces.XMinus,
+        Open(new Vector3(0f, -0.3f, SideCrateSize), new Vector3(SideCrateSize, 0.3f, SideCrateSize)),
+        new LilEntitySurface(new Vector3(SideCrateSize, -0.3f, 0f), new Vector3(SideCrateSize, 0.3f, SideCrateSize), EnRestFaces.XMinus));
+      AddCarrier(editor, "stack.box.open", new Vector3(-0.2f, -0.2f, 0f), new Vector3(0.2f, 0.2f, OpenBoxHeight), EnRestFaces.Bottom,
+        new LilEntitySurface(new Vector3(-0.18f, -0.18f, OpenBoxFloor), new Vector3(0.18f, 0.18f, OpenBoxRim)));
       return editor;
     }
 
@@ -113,6 +130,10 @@ internal static partial class TestMaps
     /// <summary>Add a body type with surfaces, carried upright.</summary>
     private static void AddFurniture(LevelMapEditor editor, string key, Vector3 min, Vector3 max, params LilEntitySurface[] surfaces) =>
       editor.AddEntityType(new LilEntityTypeSpec { Key = key, BoxMin = min, BoxMax = max, Occupancy = EnOccupancy.Body, Surfaces = surfaces });
+
+    /// <summary>Add a body type with surfaces that may itself be carried.</summary>
+    private static void AddCarrier(LevelMapEditor editor, string key, Vector3 min, Vector3 max, EnRestFaces restFaces, params LilEntitySurface[] surfaces) =>
+      editor.AddEntityType(new LilEntityTypeSpec { Key = key, BoxMin = min, BoxMax = max, Occupancy = EnOccupancy.Body, Surfaces = surfaces, RestFaces = restFaces });
 
     /// <summary>Add a body type without surfaces.</summary>
     private static void AddItem(LevelMapEditor editor, string key, Vector3 min, Vector3 max, EnRestFaces restFaces) =>

@@ -1628,17 +1628,85 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
-    public void Validate_SupportThatIsCarried_ReportsSupportInvalid()
+    public void Validate_RawChain_IsClean()
     {
-      // Arrange: A crate (2) on a table (1), and raw keys-sized lamp on the crate (3).
+      // Arrange: A crate (2) on a table (1), and a raw lamp on the crate (3): a chain two levels deep.
       var editor = Stacking.CreateEditor();
       var table = editor.AddEntity(Stacking.Grid(Stacking.Table, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0)));
       var crate = editor.AddEntity(Stacking.On(table, Stacking.Crate, new Vector3(1.5f, 1.5f, Stacking.TableTop), new LilPoint(1, 1, 0)));
       var map = editor.Map;
       map.Entities.Add(RawLamp(map, crate, new Vector3(1.5f, 1.5f, Stacking.TableTop + 0.6f), new LilPoint(1, 1, 1)));
 
-      // Act/Assert: Stacks are one level deep.
-      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntitySupportInvalid, LilIssueSubject.Entity(3), LilIssueSubject.Entity(crate));
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: Chains have no depth limit.
+      Assert.True(result.Issues.Count == 0, $"Issues: {string.Join("; ", result.Issues.Select(issue => issue.Message))}");
+    }
+
+    [Fact]
+    public void Validate_RawPileThroughABoard_ReportsNotOnSurface_AsTheEditorDoes()
+    {
+      // Arrange: A book in the bookcase's compartment, and a raw vase on it rising past the board above.
+      var editor = Stacking.CreateEditor();
+      var bookcase = editor.AddEntity(Stacking.Grid(Stacking.Bookcase, new Vector3(1.5f, 0f, 0f), new LilPoint(1, 0, 0)));
+      var book = editor.AddEntity(Stacking.On(bookcase, Stacking.PileBook, new Vector3(1.5f, 0.15f, Stacking.CompartmentBottom), new LilPoint(1, 0, 0)));
+      var vaseSpec = Stacking.On(book, Stacking.Vase, new Vector3(1.5f, 0.15f, Stacking.CompartmentBottom + Stacking.BookThickness), new LilPoint(1, 0, 0));
+      var editorIssues = editor.FindEntityConflicts(vaseSpec);
+      var map = editor.Map;
+      map.Entities.Add(new LilEntity
+      {
+        Id = 3, Kind = vaseSpec.Kind, Type = vaseSpec.Type, SpaceId = vaseSpec.SpaceId, Position = vaseSpec.Position, Anchor = vaseSpec.Anchor,
+        Support = book,
+      });
+
+      // Act/Assert: The validator reports what the editor refuses.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityNotOnSurface, LilIssueSubject.Entity(3), LilIssueSubject.Entity(book));
+      Assert.True(editorIssues.Count == 1 && editorIssues[0].Code == EnIssueCode.MapEntityNotOnSurface, "The editor refuses the vase too.");
+    }
+
+    [Fact]
+    public void Validate_RawStandingBookWithPivotInTheCellAbove_IsClean()
+    {
+      // Arrange: A lying book on the dresser (cover 0.95 m), and a raw book standing on it: pivot at 1.075 m (cell z = 1),
+      // anchored in the lower book's cell z = 0.
+      var editor = Stacking.CreateEditor();
+      var dresser = editor.AddEntity(Stacking.Grid(Stacking.Dresser, new Vector3(1.5f, 0.3f, 0f), new LilPoint(1, 0, 0)));
+      var book = editor.AddEntity(Stacking.On(dresser, Stacking.PileBook, new Vector3(1.5f, 0.3f, Stacking.DresserTop), new LilPoint(1, 0, 0)));
+      var map = editor.Map;
+      map.Entities.Add(new LilEntity
+      {
+        Id = 3, Kind = EnEntityKind.Prop, Type = Stacking.PileBook, SpaceId = Stacking.Space, Rotation = Stacking.BookStanding,
+        Position = new Vector3(1.5f, 0.3f, Stacking.DresserTop + Stacking.BookThickness + Stacking.BookHalfHeight), Anchor = new LilPoint(1, 0, 0),
+        Support = book,
+      });
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: A carried entity's position only has to lie in its own footprint.
+      Assert.True(result.Issues.Count == 0, $"Issues: {string.Join("; ", result.Issues.Select(issue => issue.Message))}");
+    }
+
+    [Fact]
+    public void Validate_BookInACarriedCompartment_IsNoStackOverlap()
+    {
+      // Arrange: An open box on the table, and a raw book lying inside its compartment (inside the box's own box).
+      var editor = Stacking.CreateEditor();
+      var table = editor.AddEntity(Stacking.Grid(Stacking.Table, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0)));
+      var box = editor.AddEntity(Stacking.On(table, Stacking.OpenBox, new Vector3(1.5f, 1.5f, Stacking.TableTop), new LilPoint(1, 1, 0)));
+      var map = editor.Map;
+      map.Entities.Add(new LilEntity
+      {
+        Id = 3, Kind = EnEntityKind.Prop, Type = Stacking.PileBook, SpaceId = Stacking.Space,
+        Position = new Vector3(1.5f, 1.5f, Stacking.TableTop + Stacking.OpenBoxFloor), Anchor = new LilPoint(1, 1, 0), Support = box,
+      });
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: A support below is never an overlap.
+      Assert.True(result.Issues.Count == 0, $"Issues: {string.Join("; ", result.Issues.Select(issue => issue.Message))}");
     }
 
     [Fact]

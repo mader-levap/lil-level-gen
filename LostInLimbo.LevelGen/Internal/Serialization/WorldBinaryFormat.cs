@@ -112,8 +112,8 @@ internal static class WorldBinaryFormat
   /// <summary>Smallest serialized entity type: box min, box max, occupancy, rest faces, key, surface count.</summary>
   public const int MinEntityTypeSize = Vector3Size * 2 + EnumSize * 2 + IntSize + CountSize;
 
-  /// <summary>Serialized entity surface: min and max corner.</summary>
-  public const int EntitySurfaceSize = Vector3Size * 2;
+  /// <summary>Serialized entity surface: min and max corner, face.</summary>
+  public const int EntitySurfaceSize = Vector3Size * 2 + EnumSize;
 
   /// <summary>
   /// Smallest serialized space: removed flag, bounds presence flag, and the two chunk counts of its

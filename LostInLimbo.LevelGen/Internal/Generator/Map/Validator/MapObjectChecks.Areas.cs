@@ -269,8 +269,10 @@ internal static partial class MapObjectChecks
       if (!CoordinateLimits.IsCellInLimits(entity.Anchor)) continue;
       // The limits check also rejects NaN and infinities.
       var finite = CoordinateLimits.IsPositionInLimits(entity.Position);
-      if (finite && !MapRules.IsInAnchorBox(entity.Position, entity.Anchor))
-        issues.Error(EnIssueCode.MapEntityPositionOutsideAnchor, $"Entity {entity.Id} Position {entity.Position} lies outside anchor cell {Format(entity.Anchor)}.", subject);
+      if (finite && MapRules.IsPositionPlaced(map, entity) == false)
+        issues.Error(EnIssueCode.MapEntityPositionOutsideAnchor, entity.Support == 0
+          ? $"Entity {entity.Id} Position {entity.Position} lies outside anchor cell {Format(entity.Anchor)}."
+          : $"Entity {entity.Id} Position {entity.Position} lies outside its own footprint (it is carried).", subject);
 
       CheckEntityAnchor(map, entity, subject, issues);
       CheckEntitySupport(map, entity, subject, issues);
@@ -290,8 +292,9 @@ internal static partial class MapObjectChecks
   /// the holder, the first shared cell; one issue per holder, ascending). In id order; on a contested slot the
   /// lower id is the holder. Reservations never collide with each other (<see cref="SlotOccupancy.Conflicts"/>).
   /// A carried entity with a fit support claims its slots outside its root's footprint, shared with the other entities
-  /// on that root, and its body is tested exactly against theirs (<see cref="EnIssueCode.MapEntityStackOverlap"/>;
-  /// subjects: the entity, the earlier one); with an unfit support it claims nothing.
+  /// on that root, and its body is tested exactly against theirs, except its own supports below
+  /// (<see cref="EnIssueCode.MapEntityStackOverlap"/>; subjects: the entity, the earlier one); with an unfit support it
+  /// claims nothing.
   /// </summary>
   private static void CheckEntityCollisions(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
@@ -323,8 +326,10 @@ internal static partial class MapObjectChecks
       if (root is null || (type.Occupancy & EnOccupancy.Body) == 0) continue;
 
       if (!bodiesByRoot.TryGetValue(rootId, out var bodies)) bodiesByRoot.Add(rootId, bodies = []);
+      var below = StackingRules.SupportsBelow(map, entity);
       foreach (var other in bodies)
       {
+        if (below.Contains(other.Id)) continue;
         if (StackingRules.BoxesOverlap(entity, type, other, map.EntityTypes[other.Type]))
           issues.Error(EnIssueCode.MapEntityStackOverlap, $"{name} overlaps entity {other.Id}, carried by the same root {rootId}.",
             subject, LilIssueSubject.Entity(other.Id));
@@ -353,7 +358,7 @@ internal static partial class MapObjectChecks
     var supportType = map.EntityTypes[support.Type];
     if (!IsPlacementCheckable(map, entity) || !IsPlacementCheckable(map, support)) return;
     if (HasStackingProblem(type) || HasStackingProblem(supportType)) return; // reported by the table checks
-    if (StackingRules.PoseProblem(entity, type, support, supportType) is { } poseProblem)
+    if (StackingRules.PoseProblem(map, entity, type, support, supportType) is { } poseProblem)
       issues.Error(EnIssueCode.MapEntityNotOnSurface, $"Entity {entity.Id} doesn't rest on its support: {poseProblem}.", subject, supportSubject);
   }
 
@@ -416,7 +421,7 @@ internal static partial class MapObjectChecks
   /// <summary>
   /// Whether an entity passes every rule its footprint depends on: defined mount, a non-zero type whose box
   /// and occupancy are valid, finite position and unit rotation, anchor and position within the limits,
-  /// position in the anchor box (and on the mount plane when mounted), anchor inside the space bounds, owned
+  /// position in the anchor box, or in its own footprint when carried (and on the mount plane when mounted), anchor inside the space bounds, owned
   /// and not solid. A missing support does not matter.
   /// </summary>
   private static bool IsPlacementCheckable(LilMap map, LilEntity entity)
@@ -424,7 +429,7 @@ internal static partial class MapObjectChecks
     if (!EnumBytes.IsDefined(entity.Mount) || entity.Type == 0) return false;
     if (!EntityFootprint.CanCompute(entity, map.EntityTypes[entity.Type]) || !MapRules.IsUnitRotation(entity.Rotation)) return false;
     if (!CoordinateLimits.IsCellInLimits(entity.Anchor) || !CoordinateLimits.IsPositionInLimits(entity.Position)) return false;
-    if (!MapRules.IsInAnchorBox(entity.Position, entity.Anchor)) return false;
+    if (MapRules.IsPositionPlaced(map, entity) != true) return false;
     if (entity.Mount != EnMount.None && !MapRules.IsOnMountPlane(entity.Position, entity.Anchor, entity.Mount)) return false;
     var space = map.Spaces[entity.SpaceId - 1];
     return space.Bounds is { } bounds && bounds.Contains(entity.Anchor)

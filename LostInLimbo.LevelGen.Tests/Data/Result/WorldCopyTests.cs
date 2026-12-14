@@ -82,6 +82,21 @@ public sealed class WorldCopyTests
   }
 
   [Fact]
+  public void Copy_OfStackingMap_KeepsSurfaceFaces()
+  {
+    // Arrange: The stacking room, whose side crate offers a surface for resting on its −X face.
+    var source = new LilWorld { Map = TestMaps.Stacking.Create() };
+
+    // Act: Copy it.
+    var copy = WorldCopy.Copy(source);
+
+    // Assert: Equal, faces included.
+    Assert.NotNull(copy);
+    DeepAssert.Equal(source, copy);
+    Assert.Equal(EnRestFaces.XMinus, copy.Map.EntityTypes[TestMaps.Stacking.SideCrate].Surfaces[1].Face);
+  }
+
+  [Fact]
   public void Copy_WithNullSource_ReturnsNull()
   {
     // Act: Copy a null source.

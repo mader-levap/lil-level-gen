@@ -98,7 +98,9 @@ public sealed partial class LevelMapEditor
   /// <remarks>
   /// <para>
   /// <c>Position</c> lies in the closed anchor box <c>[x, x+1] × [y, y+1] × [z, z+1]</c> within
-  /// <see cref="MapTolerances.PositionEpsilon"/>; a mounted entity's <c>Position</c> (its attachment point)
+  /// <see cref="MapTolerances.PositionEpsilon"/>; a carried entity's instead lies in the closed box of its own
+  /// footprint (its anchor is a cell of its support's footprint, and its pivot may rise past those cells); a
+  /// mounted entity's <c>Position</c> (its attachment point)
   /// also lies on the mounted face's plane within that tolerance: <c>Floor</c> at <c>z</c>, <c>Ceiling</c>
   /// at <c>z + 1</c>, <c>XMinus</c> at <c>x</c>, <c>XPlus</c> at <c>x + 1</c>, likewise for Y.
   /// </para>
@@ -124,7 +126,7 @@ public sealed partial class LevelMapEditor
   /// <see cref="LilMap.EntityTypes"/>; <c>PoiId</c> is
   /// set on a kind other than <see cref="EnEntityKind.Poi"/>, missing on a POI or <see cref="Guid.Empty"/>;
   /// the anchor or position is outside the coordinate limits; the position is not finite, outside the
-  /// anchor box or off the mounted face's plane; the rotation is not a finite unit quaternion; the support is not 0
+  /// anchor box (for a carried entity: outside its own footprint) or off the mounted face's plane; the rotation is not a finite unit quaternion; the support is not 0
   /// and not a live entity.
   /// </exception>
   /// <exception cref="InvalidOperationException">
@@ -160,11 +162,12 @@ public sealed partial class LevelMapEditor
   /// <item><see cref="EnIssueCode.MapEntityAnchorInvalid"/>: the anchor cell is solid or not owned (subject: the cell);</item>
   /// <item><see cref="EnIssueCode.MapEntityMountUnsupported"/>: the mount has no support (the cell);</item>
   /// <item><see cref="EnIssueCode.MapEntityPoiDuplicate"/>: another live entity realizes the POI (that entity, the POI);</item>
-  /// <item><see cref="EnIssueCode.MapEntitySupportInvalid"/>, for a carried entity: the support is unfit (it is carried
-  /// itself, lies in another space, has no Body or no surfaces, either end is a Reserve), or the entity has a mount,
-  /// no rest faces or an anchor outside the support's footprint (the support). Nothing later is checked then;</item>
-  /// <item><see cref="EnIssueCode.MapEntityNotOnSurface"/>: no rest face is down, or the box isn't on and inside one
-  /// of the support's surfaces (the support);</item>
+  /// <item><see cref="EnIssueCode.MapEntitySupportInvalid"/>, for a carried entity: the support is unfit (it lies in
+  /// another space, has no Body or no surfaces, either end is a Reserve), or the entity has a mount, no rest faces or an
+  /// anchor outside the support's footprint (the support). Nothing later is checked then;</item>
+  /// <item><see cref="EnIssueCode.MapEntityNotOnSurface"/>: the support rests on no face, no rest face is down, the box
+  /// isn't on and inside one of the surfaces of the face the support rests on, or it rises above a compartment a
+  /// support below stands in (the support);</item>
   /// <item><see cref="EnIssueCode.MapEntityFootprintInvalid"/>: a <c>Surface</c> type without a mount, the
   /// footprint missing the anchor, or a footprint cell outside the limits, solid or unowned (the cell);</item>
   /// <item><see cref="EnIssueCode.MapEntityCrossesBoundary"/>: a face whose boundary type blocks movement lies
@@ -179,7 +182,8 @@ public sealed partial class LevelMapEditor
   /// overlap: reservations of the same slot add up, and every other entity must avoid all of them. Entities carried by
   /// the same root share the slots outside the root's footprint;</item>
   /// <item><see cref="EnIssueCode.MapEntityStackOverlap"/>: one per live <see cref="EnOccupancy.Body"/> entity on the
-  /// same root whose box overlaps the spec's (exact test, touching allowed), in ascending id order (that entity).</item>
+  /// same root whose box overlaps the spec's (exact test, touching allowed; not its own supports), in ascending id
+  /// order (that entity).</item>
   /// </list>
   /// The proposed entity has no id yet, so it is never a subject. Footprint and slots: see <see cref="EntityFootprint"/>.
   /// </remarks>
@@ -195,28 +199,32 @@ public sealed partial class LevelMapEditor
   /// <see cref="FindEntityConflicts"/>. Deterministic.
   /// </summary>
   /// <remarks>
-  /// A compartment gives its own height. An open surface is measured as drawn (its height plus the realization offset
-  /// the support is drawn with) along the support's up axis, up to the first ceiling over each cell column under it:
-  /// the underside of a movement-blocking boundary (its plane minus half its thickness), or else the plane of an
-  /// unowned, solid or out-of-limits cell; the smallest over the columns, at least 0. A support whose up axis isn't a
-  /// grid axis (tilted) gives 0.
+  /// A surface of a face the support doesn't rest on gives 0 (a standing book's cover, a crate's top while it lies on
+  /// its side; see <see cref="LilEntitySurface.Face"/>), and so does every surface of a support resting on no face. A
+  /// compartment gives its own height. An open surface is measured as drawn (its height plus the realization offset of
+  /// the support's root) along the support's up axis, up to the first ceiling over each cell column under it: the
+  /// underside of a movement-blocking boundary (its plane minus half its thickness), or else the plane of an unowned,
+  /// solid or out-of-limits cell; the smallest over the columns. A support whose up axis isn't a grid axis (tilted)
+  /// gives 0 there. On a carried support, the room is no more than what is left under the compartments its supports
+  /// stand in. At least 0.
   /// </remarks>
-  /// <param name="supportId">Id of a live entity whose type has surfaces.</param>
+  /// <param name="supportId">Id of a live entity, on the grid or carried.</param>
   /// <param name="surfaceIndex">Index into its type's <see cref="LilEntityType.Surfaces"/>.</param>
   /// <returns>The headroom, metres, ≥ 0.</returns>
-  /// <exception cref="ArgumentException">No live entity has <paramref name="supportId"/>, it is carried, or its footprint can't be computed.</exception>
+  /// <exception cref="ArgumentException">No live entity has <paramref name="supportId"/>, or its footprint or its root's can't be computed.</exception>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="surfaceIndex"/> is not an index of its type's surfaces.</exception>
   public float FindSurfaceHeadroom(int supportId, int surfaceIndex)
   {
     var support = GetLive(Map.Entities, supportId, "Entity", nameof(supportId));
-    if (support.Support != 0)
-      throw new ArgumentException($"Entity {supportId} is carried; only an entity on the grid can be measured.", nameof(supportId));
     var type = Map.EntityTypes[support.Type];
     if (surfaceIndex < 0 || surfaceIndex >= type.Surfaces.Count)
       throw new ArgumentOutOfRangeException(nameof(surfaceIndex), surfaceIndex, $"Entity {supportId}'s type has {type.Surfaces.Count} surfaces.");
     if (!EntityFootprint.CanCompute(support, type))
       throw new ArgumentException($"Entity {supportId}'s footprint can't be computed.", nameof(supportId));
-    return SurfaceHeadroom.Measure(Map, support, surfaceIndex);
+    var root = StackingRules.RootOf(Map, support);
+    if (root is null || root.Type >= Map.EntityTypes.Count || !EntityFootprint.CanCompute(root, Map.EntityTypes[root.Type]))
+      throw new ArgumentException($"Entity {supportId}'s root can't be found or its footprint can't be computed.", nameof(supportId));
+    return SurfaceHeadroom.Measure(Map, support, root, surfaceIndex);
   }
 
   /// <summary>Validate a spec's input and build the entity it would add (with the next id).</summary>
@@ -227,7 +235,7 @@ public sealed partial class LevelMapEditor
     CheckEntityInput(spec);
     CheckEntityType(spec.Type, nameof(spec));
     if (spec.Support != 0) GetLive(Map.Entities, spec.Support, "Support entity", nameof(spec));
-    return new LilEntity
+    var entity = new LilEntity
     {
       Id = Map.Entities.Count + 1,
       Kind = spec.Kind,
@@ -240,6 +248,9 @@ public sealed partial class LevelMapEditor
       Support = spec.Support,
       PoiId = spec.PoiId,
     };
+    if (entity.Support != 0 && MapRules.IsPositionPlaced(Map, entity) != true)
+      throw new ArgumentException($"Position {spec.Position} lies outside the carried entity's own footprint.", nameof(spec));
+    return entity;
   }
 
   /// <summary>Every map-state reason to refuse an entity with valid input (see <see cref="FindEntityConflicts"/>).</summary>
@@ -269,7 +280,7 @@ public sealed partial class LevelMapEditor
         return issues.ToResult().Issues;
       }
       var support = Map.Entities[entity.Support - 1];
-      if (StackingRules.PoseProblem(entity, type, support, Map.EntityTypes[support.Type]) is { } poseProblem)
+      if (StackingRules.PoseProblem(Map, entity, type, support, Map.EntityTypes[support.Type]) is { } poseProblem)
         issues.Error(EnIssueCode.MapEntityNotOnSurface, $"The entity doesn't rest on its support: {poseProblem}.", supportSubject);
       root = StackingRules.RootOf(Map, entity)!;
     }
@@ -294,13 +305,16 @@ public sealed partial class LevelMapEditor
 
   /// <summary>
   /// One stack overlap error per live <see cref="EnOccupancy.Body"/> entity carried by the same root whose box overlaps
-  /// the entity's (exact test), ascending id. Nothing for an entity without a body.
+  /// the entity's (exact test), ascending id, except the entity's own supports below it, which it rests on or stands
+  /// inside. Nothing for an entity without a body.
   /// </summary>
   private void CollectStackOverlaps(LilEntity entity, LilEntityType type, LilEntity root, IssueCollector issues)
   {
     if ((type.Occupancy & EnOccupancy.Body) == 0) return;
+    var below = StackingRules.SupportsBelow(Map, entity);
     foreach (var otherId in CarriedOn(root.Id))
     {
+      if (below.Contains(otherId)) continue;
       var other = Map.Entities[otherId - 1];
       var otherType = Map.EntityTypes[other.Type];
       if ((otherType.Occupancy & EnOccupancy.Body) == 0 || !StackingRules.BoxesOverlap(entity, type, other, otherType)) continue;
@@ -399,7 +413,7 @@ public sealed partial class LevelMapEditor
       throw new ArgumentException($"Position {spec.Position} is not finite or outside the coordinate limits.", param);
     if (!MapRules.IsUnitRotation(spec.Rotation))
       throw new ArgumentException($"Rotation {spec.Rotation} is not a finite unit quaternion.", param);
-    if (!MapRules.IsInAnchorBox(spec.Position, spec.Anchor))
+    if (spec.Support == 0 && !MapRules.IsInAnchorBox(spec.Position, spec.Anchor))
       throw new ArgumentException($"Position {spec.Position} lies outside anchor cell {spec.Anchor}.", param);
     if (spec.Mount != EnMount.None && !MapRules.IsOnMountPlane(spec.Position, spec.Anchor, spec.Mount))
       throw new ArgumentException($"Position {spec.Position} is off the plane of mount {spec.Mount} of cell {spec.Anchor}.", param);

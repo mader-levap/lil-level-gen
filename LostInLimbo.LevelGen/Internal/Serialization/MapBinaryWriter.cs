@@ -83,6 +83,7 @@ internal static class MapBinaryWriter
       {
         WriteVector3(itemWriter, surface.Min);
         WriteVector3(itemWriter, surface.Max);
+        WriteFlags(itemWriter, surface.Face, "LilEntitySurface.Face");
       });
     }
 

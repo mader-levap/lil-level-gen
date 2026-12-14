@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -227,9 +228,38 @@ internal static class MapRules
   public static bool IsInAnchorBox(Vector3 position, LilPoint anchor) =>
     IsInRange(position.X, anchor.X) && IsInRange(position.Y, anchor.Y) && IsInRange(position.Z, anchor.Z);
 
+  /// <summary>
+  /// Whether a position lies in the closed box of a block of cells, within <see cref="MapTolerances.PositionEpsilon"/>:
+  /// the rule for a carried entity's position, which must lie in its own footprint (its anchor is a cell of its support's
+  /// footprint, and its pivot may rise past it: a book standing on its edge has its pivot mid-height).
+  /// </summary>
+  /// <param name="position">Position in metres.</param>
+  /// <param name="cells">The cells, <c>[Min, Max)</c>.</param>
+  /// <returns><see langword="true"/> when the position lies in <c>[Min, Max]</c> on every axis (with the epsilon).</returns>
+  public static bool IsInCellsBox(Vector3 position, LilBox cells) =>
+    IsInRange(position.X, cells.Min.X, cells.Max.X) && IsInRange(position.Y, cells.Min.Y, cells.Max.Y) && IsInRange(position.Z, cells.Min.Z, cells.Max.Z);
+
+  /// <summary>
+  /// Whether an entity's position lies where it must: in its closed anchor box (<see cref="IsInAnchorBox"/>) on the grid;
+  /// in the closed box of its own footprint (<see cref="IsInCellsBox"/>) when carried. Null when that footprint can't be
+  /// computed (a bad type, rotation or position, reported by other rules).
+  /// </summary>
+  /// <param name="map">The map, for the entity's type.</param>
+  /// <param name="entity">The entity; finite position.</param>
+  /// <returns>Whether the position is placed right, or null when unknown.</returns>
+  public static bool? IsPositionPlaced(LilMap map, LilEntity entity)
+  {
+    if (entity.Support == 0) return IsInAnchorBox(entity.Position, entity.Anchor);
+    if (entity.Type == 0 || entity.Type >= map.EntityTypes.Count || !EntityFootprint.CanCompute(entity, map.EntityTypes[entity.Type])) return null;
+    return IsInCellsBox(entity.Position, EntityFootprint.Cells(entity, map.EntityTypes[entity.Type]));
+  }
+
   /// <summary>Whether a coordinate lies in <c>[cell, cell + 1]</c> within <see cref="MapTolerances.PositionEpsilon"/>.</summary>
-  private static bool IsInRange(float value, int cell) =>
-    value >= cell - MapTolerances.PositionEpsilon && value <= cell + 1 + MapTolerances.PositionEpsilon;
+  private static bool IsInRange(float value, int cell) => IsInRange(value, cell, cell + 1);
+
+  /// <summary>Whether a coordinate lies in <c>[min, max]</c> within <see cref="MapTolerances.PositionEpsilon"/>.</summary>
+  private static bool IsInRange(float value, int min, int max) =>
+    value >= min - MapTolerances.PositionEpsilon && value <= max + MapTolerances.PositionEpsilon;
 
   #region Object values
 

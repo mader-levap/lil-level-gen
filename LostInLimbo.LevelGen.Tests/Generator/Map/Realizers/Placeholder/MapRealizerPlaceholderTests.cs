@@ -556,6 +556,41 @@ public sealed class MapRealizerPlaceholderTests
     }
 
     [Fact]
+    public void WallTouchingOnlyTheRoot_Changed_RedoesItemTwoLevelsUp()
+    {
+      // Arrange: The realized two-chunk map with the bench touching the wall at X = 16, a 0.2 m tray on its −X end and
+      // keys on the tray (level 2), both in cell 14; realized.
+      var editor = TwoChunkMap();
+      var map = editor.Map;
+      var (benchType, keysType) = AddStackTypes(editor, new(-0.9f, -0.25f, 0), new(0.9f, 0.25f, 0.5f));
+      var trayType = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "tray", BoxMin = new(-0.1f, -0.1f, 0), BoxMax = new(0.1f, 0.1f, 0.02f), Occupancy = EnOccupancy.Body, RestFaces = EnRestFaces.Bottom,
+        Surfaces = [new LilEntitySurface(new Vector3(-0.1f, -0.1f, 0.02f), new Vector3(0.1f, 0.1f, 0.02f))],
+      });
+      var bench = editor.AddEntity(new LilEntitySpec
+      {
+        Kind = EnEntityKind.Prop, Type = benchType, SpaceId = 1, Position = new(15.1f, 2.5f, 0), Anchor = new(15, 2, 0), Mount = EnMount.None,
+      });
+      var tray = AddCarried(editor, trayType, new(14.3f, 2.5f, 0.5f), new(14, 2, 0), bench);
+      var keys = AddCarried(editor, keysType, new(14.3f, 2.5f, 0.52f), new(14, 2, 0), tray);
+      MapRealizerPlaceholder.Realize(editor);
+      var before = PieceOf(map, EnPieceSource.Entity, keys).Position.X;
+      Assert.True(MathF.Abs(before - (14.3f - WallThickness / 2)) <= Tolerance, $"Keys piece X {before}: the root's offset.");
+
+      // Act: Thicken the wall at X = 16 (chunk (1, 0, 0)), realize.
+      editor.FillFaces(1, new LilFaceRect(EnDimension.X, 16, 0, 0, 3, 2), new LilFace(ThickWall, 0, 0, 0));
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: The keys' piece follows the bench's, as the tray's does; the same as a full realization.
+      var after = PieceOf(map, EnPieceSource.Entity, keys).Position.X;
+      var trayAfter = PieceOf(map, EnPieceSource.Entity, tray).Position.X;
+      Assert.True(MathF.Abs(after - (14.3f - ThickWallThickness / 2)) <= Tolerance && MathF.Abs(after - trayAfter) <= Tolerance,
+        $"Keys piece X {after}, tray piece X {trayAfter}.");
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
+    }
+
+    [Fact]
     public void EditSequence_RealizedAfterEach_EqualsFullRealization()
     {
       // Arrange: The realized two-chunk map.

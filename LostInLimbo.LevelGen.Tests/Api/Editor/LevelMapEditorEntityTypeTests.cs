@@ -131,6 +131,10 @@ public sealed class LevelMapEditorEntityTypeTests
       Lamp with { Surfaces = [Surface(new Vector3(-0.2f, -0.2f, 1.7f), new Vector3(0.2f, 0.2f, 1.9f))] },          // above the box
       Lamp with { Surfaces = [Surface(new Vector3(-0.3f, -0.2f, 1f), new Vector3(0.2f, 0.2f, 1f))] },              // outside on X
       Lamp with { Occupancy = EnOccupancy.None, Surfaces = [Surface(new Vector3(-0.2f, -0.2f, 1f), new Vector3(0.2f, 0.2f, 1f))] }, // no Body
+      Lamp with { Surfaces = [new(new Vector3(-0.2f, -0.2f, 1f), new Vector3(0.2f, 0.2f, 1f), EnRestFaces.None)] },                  // no face
+      Lamp with { Surfaces = [new(new Vector3(-0.2f, -0.2f, 1f), new Vector3(0.2f, 0.2f, 1f), EnRestFaces.Bottom | EnRestFaces.Top)] }, // two faces
+      Lamp with { Surfaces = [new(new Vector3(-0.2f, -0.2f, 1f), new Vector3(0.2f, 0.2f, 1f), (EnRestFaces)0x80)] },                 // undefined bit
+      Lamp with { Surfaces = [new(new Vector3(0.2f, -0.2f, 1f), new Vector3(0.2f, 0.2f, 1f), EnRestFaces.XMinus)] },                // empty area across X
     };
 
     /// <summary>A surface from its corners.</summary>

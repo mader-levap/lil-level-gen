@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="760" viewBox="0 0 1300 760" font-family="Segoe UI, Arial, sans-serif">
+  <!-- Carried-entity anchor conflict: a book standing on a lying book. Cross-section along X (Z up).
+       Scale: 1 m = 500 px. In each panel (before its shift) y(z) = 560 - (z - 0.6) * 500 and x(x) = 60 + (x - 0.2) * 500.
+       Left: support top at 0.90 m (dresser): no anchor is valid. Right: support top at 0.75 m (table): fine. -->
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#333"/>
+    </marker>
+    <pattern id="wood" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+      <rect width="10" height="10" fill="#d9bf98"/>
+      <line x1="0" y1="0" x2="0" y2="10" stroke="#c4a67a" stroke-width="3"/>
+    </pattern>
+  </defs>
+
+  <rect width="1300" height="760" fill="#ffffff"/>
+  <text x="650" y="34" text-anchor="middle" font-size="22" font-weight="bold">Carried entity: no valid anchor when its pivot rises past its support's cells</text>
+
+  <!-- ===================== Panel 1: dresser top at 0.90 m ===================== -->
+  <g transform="translate(30,-60)">
+    <text x="260" y="150" text-anchor="middle" font-size="18" font-weight="bold">Dresser top at 0.90 m: refused</text>
+
+    <!-- Cells: z = 0 (book A's footprint) below plane 1, z = 1 above it. -->
+    <rect x="60" y="360" width="400" height="200" fill="#e3eefc"/>
+    <rect x="60" y="185" width="400" height="175" fill="#fdf0e0"/>
+    <line x1="40" y1="360" x2="480" y2="360" stroke="#555" stroke-width="2" stroke-dasharray="8 5"/>
+    <text x="470" y="352" text-anchor="end" font-size="13" fill="#555">grid plane z = 1</text>
+    <text x="468" y="380" text-anchor="end" font-size="14" fill="#2f5d9a">cell z = 0: book A's footprint</text>
+    <text x="468" y="205" text-anchor="end" font-size="14" fill="#a5641c">cell z = 1</text>
+
+    <!-- Dresser (support of A, root). -->
+    <rect x="60" y="410" width="400" height="150" fill="url(#wood)" stroke="#8a6a40" stroke-width="2"/>
+    <text x="400" y="490" text-anchor="middle" font-size="14" fill="#5b4220">dresser</text>
+    <text x="400" y="508" text-anchor="middle" font-size="12" fill="#5b4220">(root)</text>
+
+    <!-- Book A lying: x 0.35..0.60, z 0.90..0.95. -->
+    <rect x="135" y="385" width="125" height="25" fill="#2a9d8f" stroke="#1c6d63" stroke-width="2"/>
+    <text x="150" y="402" font-size="13" fill="#ffffff" font-weight="bold">A</text>
+
+    <!-- Book B standing on A: x 0.50..0.55, z 0.95..1.20. -->
+    <rect x="210" y="260" width="25" height="125" fill="#6fc6bb" stroke="#1c6d63" stroke-width="2"/>
+    <text x="222" y="252" text-anchor="middle" font-size="13" font-weight="bold">B</text>
+
+    <!-- B's pivot at x 0.55, z 1.075. -->
+    <circle cx="235" cy="322.5" r="7" fill="#d62828" stroke="#ffffff" stroke-width="2"/>
+    <line x1="300" y1="300" x2="245" y2="318" stroke="#d62828" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="305" y="290" font-size="14" fill="#d62828" font-weight="bold">B's pivot (position)</text>
+    <text x="305" y="308" font-size="13" fill="#d62828">z = 0.95 + 0.125 = 1.075 m</text>
+
+    <!-- Heights. -->
+    <g font-size="12" fill="#333">
+      <line x1="25" y1="410" x2="55" y2="410" stroke="#333"/><text x="20" y="414" text-anchor="end">0.90</text>
+      <line x1="25" y1="385" x2="55" y2="385" stroke="#333"/><text x="20" y="389" text-anchor="end">0.95</text>
+      <line x1="25" y1="360" x2="55" y2="360" stroke="#333"/><text x="20" y="364" text-anchor="end">1.00</text>
+      <line x1="25" y1="322.5" x2="55" y2="322.5" stroke="#d62828"/><text x="20" y="326" text-anchor="end" fill="#d62828">1.075</text>
+      <line x1="25" y1="260" x2="55" y2="260" stroke="#333"/><text x="20" y="264" text-anchor="end">1.20</text>
+    </g>
+
+    <!-- Verdict. -->
+    <rect x="60" y="590" width="400" height="74" rx="6" fill="#fde8e8" stroke="#d62828"/>
+    <text x="260" y="614" text-anchor="middle" font-size="14">anchor z = 0: pivot 1.075 is outside [0, 1] → rule 2 fails</text>
+    <text x="260" y="634" text-anchor="middle" font-size="14">anchor z = 1: not a cell of A's footprint → rule 1 fails</text>
+    <text x="260" y="654" text-anchor="middle" font-size="14" font-weight="bold" fill="#b01c1c">no anchor works</text>
+  </g>
+
+  <!-- ===================== Panel 2: table top at 0.75 m ===================== -->
+  <g transform="translate(680,-60)">
+    <text x="260" y="150" text-anchor="middle" font-size="18" font-weight="bold">Table top at 0.75 m: allowed</text>
+
+    <rect x="60" y="360" width="400" height="200" fill="#e3eefc"/>
+    <rect x="60" y="185" width="400" height="175" fill="#fdf0e0"/>
+    <line x1="40" y1="360" x2="480" y2="360" stroke="#555" stroke-width="2" stroke-dasharray="8 5"/>
+    <text x="470" y="352" text-anchor="end" font-size="13" fill="#555">grid plane z = 1</text>
+    <text x="468" y="380" text-anchor="end" font-size="14" fill="#2f5d9a">cell z = 0: book A's footprint</text>
+    <text x="468" y="205" text-anchor="end" font-size="14" fill="#a5641c">cell z = 1</text>
+
+    <!-- Table (root): top at 0.75 m. -->
+    <rect x="60" y="485" width="400" height="75" fill="url(#wood)" stroke="#8a6a40" stroke-width="2"/>
+    <text x="400" y="528" text-anchor="middle" font-size="14" fill="#5b4220">table (root)</text>
+
+    <!-- Book A lying: z 0.75..0.80. -->
+    <rect x="135" y="460" width="125" height="25" fill="#2a9d8f" stroke="#1c6d63" stroke-width="2"/>
+    <text x="150" y="477" font-size="13" fill="#ffffff" font-weight="bold">A</text>
+
+    <!-- Book B standing: z 0.80..1.05 (its box reaches cell z = 1; that's fine). -->
+    <rect x="210" y="335" width="25" height="125" fill="#6fc6bb" stroke="#1c6d63" stroke-width="2"/>
+    <text x="222" y="327" text-anchor="middle" font-size="13" font-weight="bold">B</text>
+
+    <!-- Pivot at z 0.925. -->
+    <circle cx="235" cy="397.5" r="7" fill="#2b9348" stroke="#ffffff" stroke-width="2"/>
+    <line x1="300" y1="420" x2="245" y2="402" stroke="#2b9348" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="305" y="430" font-size="14" fill="#2b9348" font-weight="bold">B's pivot</text>
+    <text x="305" y="448" font-size="13" fill="#2b9348">z = 0.80 + 0.125 = 0.925 m</text>
+
+    <g font-size="12" fill="#333">
+      <line x1="25" y1="485" x2="55" y2="485" stroke="#333"/><text x="20" y="489" text-anchor="end">0.75</text>
+      <line x1="25" y1="460" x2="55" y2="460" stroke="#333"/><text x="20" y="464" text-anchor="end">0.80</text>
+      <line x1="25" y1="397.5" x2="55" y2="397.5" stroke="#2b9348"/><text x="20" y="401" text-anchor="end" fill="#2b9348">0.925</text>
+      <line x1="25" y1="360" x2="55" y2="360" stroke="#333"/><text x="20" y="364" text-anchor="end">1.00</text>
+      <line x1="25" y1="335" x2="55" y2="335" stroke="#333"/><text x="20" y="339" text-anchor="end">1.05</text>
+    </g>
+
+    <rect x="60" y="590" width="400" height="74" rx="6" fill="#e6f4ea" stroke="#2b9348"/>
+    <text x="260" y="614" text-anchor="middle" font-size="14">anchor z = 0: a cell of A's footprint (rule 1)</text>
+    <text x="260" y="634" text-anchor="middle" font-size="14">and the pivot 0.925 lies in [0, 1] (rule 2)</text>
+    <text x="260" y="654" text-anchor="middle" font-size="14" font-weight="bold" fill="#1f6e35">valid</text>
+  </g>
+
+  <!-- ===================== The two rules ===================== -->
+  <g transform="translate(90,630)">
+    <rect x="0" y="0" width="1120" height="110" rx="8" fill="#f4f4f4" stroke="#999"/>
+    <text x="20" y="28" font-size="15"><tspan font-weight="bold">Rule 1</tspan> (stacking, <tspan font-family="Consolas, monospace">StackingRules.SupportProblem</tspan>): a carried entity's anchor is a footprint cell of its support, so its area is the support's.</text>
+    <text x="20" y="54" font-size="15"><tspan font-weight="bold">Rule 2</tspan> (every entity, <tspan font-family="Consolas, monospace">MapRules.IsInAnchorBox</tspan>): its position lies in the closed box of its anchor cell, ± 0.01 m.</text>
+    <text x="20" y="84" font-size="15">B's pivot is mid-height on its edge (the lying book's bottom centre, turned), so it sits 0.125 m above its bottom. When A's footprint ends</text>
+    <text x="20" y="102" font-size="15">less than 0.125 m above A's cover, the two rules exclude each other. Rule 2 is an input check: <tspan font-family="Consolas, monospace">FindEntityConflicts</tspan> throws instead of reporting it.</text>
+  </g>
+</svg>

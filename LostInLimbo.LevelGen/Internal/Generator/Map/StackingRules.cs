@@ -16,16 +16,17 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// Pure and deterministic; every method that names a problem returns the first one, or null.
 /// </summary>
 /// <remarks>
-/// The root of a carried entity is the entity on the grid at the bottom of its chain of supports. Chains are one
-/// level deep for now: a support must stand on the grid, so the root is the support.
+/// The root of a carried entity is the entity on the grid at the bottom of its chain of supports. Chains have no
+/// depth limit: supports have lower ids, so they can't loop. Which way is up comes from <see cref="SupportFrame"/>.
 /// </remarks>
 internal static class StackingRules
 {
   #region Types
 
   /// <summary>
-  /// First problem of an entity type's stacking data: entry 0 has surfaces or rest faces; a surface has a corner
-  /// not finite or outside the coordinate limits, min above max on an axis, an empty standing area (X or Y), lies
+  /// First problem of an entity type's stacking data: entry 0 has surfaces or rest faces; a surface has a face that
+  /// is not exactly one face, a corner not finite or outside the coordinate limits, min above max on an axis, an empty
+  /// standing area (on an axis across the face's), lies
   /// outside the type's box, or sits on a type without <see cref="EnOccupancy.Body"/>; the rest faces have
   /// undefined bits.
   /// </summary>
@@ -44,17 +45,37 @@ internal static class StackingRules
     if (surfaces.Count > 0 && (occupancy & EnOccupancy.Body) == 0) return "only a type with Body occupancy may have surfaces";
     for (var index = 0; index < surfaces.Count; index++)
     {
-      var (min, max) = (surfaces[index].Min, surfaces[index].Max);
-      var name = $"surface {index} ({min}..{max})";
+      var (min, max, face) = (surfaces[index].Min, surfaces[index].Max, surfaces[index].Face);
+      var name = $"surface {index} ({min}..{max}, face {face})";
+      if (!IsSingleFace(face)) return $"{name} has a face that is not exactly one face";
       if (!CoordinateLimits.IsPositionInLimits(min) || !CoordinateLimits.IsPositionInLimits(max))
         return $"{name} has a corner not finite or outside the coordinate limits";
       if (min.X > max.X || min.Y > max.Y || min.Z > max.Z) return $"{name} has min above max on an axis";
-      if (min.X == max.X || min.Y == max.Y) return $"{name} has an empty standing area";
+      var (across1, across2) = AcrossFace(face);
+      if (Component(min, across1) == Component(max, across1) || Component(min, across2) == Component(max, across2))
+        return $"{name} has an empty standing area";
       if (min.X < boxMin.X || min.Y < boxMin.Y || min.Z < boxMin.Z || max.X > boxMax.X || max.Y > boxMax.Y || max.Z > boxMax.Z)
         return $"{name} lies outside the type's box {boxMin}..{boxMax}";
     }
     return null;
   }
+
+  /// <summary>Whether a rest-face value is exactly one defined face.</summary>
+  /// <param name="face">The value.</param>
+  /// <returns><see langword="true"/> for one of the six faces.</returns>
+  public static bool IsSingleFace(EnRestFaces face) => face is EnRestFaces.Bottom or EnRestFaces.Top or EnRestFaces.XMinus
+    or EnRestFaces.XPlus or EnRestFaces.YMinus or EnRestFaces.YPlus;
+
+  /// <summary>The two local axes across a face's normal (X and Y for Bottom/Top).</summary>
+  private static (int First, int Second) AcrossFace(EnRestFaces face) => face switch
+  {
+    EnRestFaces.XMinus or EnRestFaces.XPlus => (1, 2),
+    EnRestFaces.YMinus or EnRestFaces.YPlus => (0, 2),
+    _ => (0, 1),
+  };
+
+  /// <summary>One component of a vector: 0 = X, 1 = Y, 2 = Z.</summary>
+  private static float Component(Vector3 value, int axis) => axis switch { 0 => value.X, 1 => value.Y, _ => value.Z };
 
   #endregion
 
@@ -62,7 +83,7 @@ internal static class StackingRules
 
   /// <summary>
   /// First problem of a carried entity's support: its id is not lower than the entity's; it lies in another space;
-  /// it is itself carried; it has no <see cref="EnOccupancy.Body"/> or no surfaces; either end is a
+  /// it has no <see cref="EnOccupancy.Body"/> or no surfaces; either end is a
   /// <see cref="EnEntityKind.Reserve"/>; the entity has a mount or rest faces <see cref="EnRestFaces.None"/>; the
   /// entity's anchor lies outside the support's footprint. Liveness is not checked (it is a reference rule), so the
   /// answer stays the same while a support and what it carries are being removed together.
@@ -76,7 +97,6 @@ internal static class StackingRules
     var support = map.Entities[entity.Support - 1];
     if (entity.Support >= entity.Id) return $"its support {entity.Support} has an id not lower than its own";
     if (support.SpaceId != entity.SpaceId) return $"its support {support.Id} lies in space {support.SpaceId}, not {entity.SpaceId}";
-    if (support.Support != 0) return $"its support {support.Id} is itself carried (stacks are one level deep)";
     var supportType = support.Type < map.EntityTypes.Count ? map.EntityTypes[support.Type] : null;
     if (supportType is null || (supportType.Occupancy & EnOccupancy.Body) == 0 || supportType.Surfaces is not { Count: > 0 })
       return $"its support {support.Id} has no Body or no surfaces";
@@ -87,6 +107,25 @@ internal static class StackingRules
     var supportCells = EntityFootprint.Cells(support, supportType);
     if (!supportCells.Contains(entity.Anchor)) return $"its anchor {Format(entity.Anchor)} lies outside the footprint of its support {support.Id}";
     return null;
+  }
+
+  /// <summary>
+  /// Ids of the supports below an entity, down to its root (empty on the grid). The walk stops where
+  /// <see cref="RootOf"/> would (an id not lower, out of range); removed supports are walked over.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <param name="entity">The entity.</param>
+  /// <returns>The ids, from the direct support down.</returns>
+  public static HashSet<int> SupportsBelow(LilMap map, LilEntity entity)
+  {
+    var result = new HashSet<int>();
+    var current = entity;
+    while (current.Support >= 1 && current.Support < current.Id && current.Support <= map.Entities.Count)
+    {
+      result.Add(current.Support);
+      current = map.Entities[current.Support - 1];
+    }
+    return result;
   }
 
   /// <summary>
@@ -115,45 +154,84 @@ internal static class StackingRules
   #region Pose
 
   /// <summary>
-  /// First problem of a carried entity's pose on its support, tested in the support's local frame: no rest face
-  /// is turned down (its turned outward normal has Z above −1 + <see cref="MapTolerances.RotationEpsilon"/>); the
-  /// turned box's bottom is at no surface's height (within <see cref="MapTolerances.PositionEpsilon"/>); or the box
-  /// lies inside no surface at that height (in X and Y, and under the top of a compartment; within the epsilon).
+  /// First problem of a carried entity's pose on its support, tested in the support's rest frame
+  /// (<see cref="SupportFrame.Frame"/>, the face it rests on turned down): the support rests on no face
+  /// (<see cref="SupportFrame.RestingFace"/>); no rest face of the entity is turned down (its turned outward normal has
+  /// Z above −1 + <see cref="MapTolerances.RotationEpsilon"/>); the turned box's bottom is at the height of no surface
+  /// of that face (within <see cref="MapTolerances.PositionEpsilon"/>); the box lies inside none of them at that height
+  /// (in plan, and under the top of a compartment; within the epsilon); or its top rises above a compartment that a
+  /// support below stands in (<see cref="SupportFrame.CompartmentCap"/>).
   /// </summary>
+  /// <param name="map">The map (for the chain below the support).</param>
   /// <param name="entity">The carried entity; finite position and unit rotation.</param>
   /// <param name="type">Its entity type.</param>
   /// <param name="support">Its support; finite position and unit rotation.</param>
   /// <param name="supportType">The support's entity type.</param>
   /// <returns>The problem, or null when the entity rests on a surface.</returns>
-  public static string? PoseProblem(LilEntity entity, LilEntityType type, LilEntity support, LilEntityType supportType)
+  public static string? PoseProblem(LilMap map, LilEntity entity, LilEntityType type, LilEntity support, LilEntityType supportType)
   {
-    var toSupport = Quaternion.Inverse(support.Rotation);
-    if (!HasRestFaceDown(type.RestFaces, entity.Rotation, toSupport))
+    var face = SupportFrame.RestingFace(map, support);
+    if (face == EnRestFaces.None) return $"its support {support.Id} rests on no face (tilted on its mount, or not resting itself), so it carries nothing";
+    var frame = SupportFrame.Frame(support, face);
+    if (!HasRestFaceDown(type.RestFaces, entity.Rotation, Quaternion.Inverse(frame)))
       return $"no rest face ({type.RestFaces}) is turned down onto its support {support.Id}";
 
-    // Bounds of the box in the support's frame; exact against the surfaces, which are axis-aligned there.
+    var seat = Seat(entity, type, support, supportType, face, out var atHeight);
+    if (seat < 0)
+      return atHeight
+        ? $"its box lies outside every surface of its support {support.Id} (resting on {face}) at its height"
+        : $"its box bottom is at no surface of its support {support.Id} (resting on {face})";
+    if (support.Support == 0) return null;
+
+    var up = Vector3.Transform(Vector3.UnitZ, frame);
+    var cap = SupportFrame.CompartmentCap(map, support, up);
+    if (float.IsPositiveInfinity(cap)) return null;
+    var top = float.NegativeInfinity;
+    foreach (var corner in Corners(type.BoxMin, type.BoxMax))
+      top = MathF.Max(top, Vector3.Dot(Vector3.Transform(corner, entity.Rotation) + entity.Position, up));
+    return top <= cap + MapTolerances.PositionEpsilon ? null
+      : $"its top rises {top - cap:0.###} m above a compartment a support below it stands in";
+  }
+
+  /// <summary>
+  /// The surface of a support an entity stands on, tested in the support's rest frame for a face: the first surface of
+  /// that face whose height is the turned box's bottom and which holds the box (in plan, and under the top of a
+  /// compartment), all within <see cref="MapTolerances.PositionEpsilon"/>. Rest faces are not checked.
+  /// </summary>
+  /// <param name="entity">The carried entity; finite position and unit rotation.</param>
+  /// <param name="type">Its entity type.</param>
+  /// <param name="support">Its support; finite position and unit rotation.</param>
+  /// <param name="supportType">The support's entity type.</param>
+  /// <param name="face">The face the support rests on (one face).</param>
+  /// <param name="atHeight">Whether some surface of that face lies at the box's bottom.</param>
+  /// <returns>Index into the support type's surfaces, or −1.</returns>
+  public static int Seat(LilEntity entity, LilEntityType type, LilEntity support, LilEntityType supportType, EnRestFaces face, out bool atHeight)
+  {
+    // Bounds of the box in the rest frame; exact against the surfaces, which are axis-aligned there.
+    var toFrame = Quaternion.Inverse(SupportFrame.Frame(support, face));
     var min = new Vector3(float.PositiveInfinity);
     var max = new Vector3(float.NegativeInfinity);
     foreach (var corner in Corners(type.BoxMin, type.BoxMax))
     {
-      var local = Vector3.Transform(Vector3.Transform(corner, entity.Rotation) + entity.Position - support.Position, toSupport);
+      var local = Vector3.Transform(Vector3.Transform(corner, entity.Rotation) + entity.Position - support.Position, toFrame);
       min = Vector3.Min(min, local);
       max = Vector3.Max(max, local);
     }
 
     const float epsilon = MapTolerances.PositionEpsilon;
-    var atHeight = false;
-    foreach (var surface in supportType.Surfaces)
+    atHeight = false;
+    for (var index = 0; index < supportType.Surfaces.Count; index++)
     {
-      if (MathF.Abs(min.Z - surface.Min.Z) > epsilon) continue;
+      var surface = supportType.Surfaces[index];
+      if (surface.Face != face) continue;
+      var (surfaceMin, surfaceMax) = SupportFrame.SurfaceBounds(surface);
+      if (MathF.Abs(min.Z - surfaceMin.Z) > epsilon) continue;
       atHeight = true;
-      var inPlan = min.X >= surface.Min.X - epsilon && max.X <= surface.Max.X + epsilon
-        && min.Y >= surface.Min.Y - epsilon && max.Y <= surface.Max.Y + epsilon;
-      if (inPlan && (surface.IsOpenAbove || max.Z <= surface.Max.Z + epsilon)) return null;
+      var inPlan = min.X >= surfaceMin.X - epsilon && max.X <= surfaceMax.X + epsilon
+        && min.Y >= surfaceMin.Y - epsilon && max.Y <= surfaceMax.Y + epsilon;
+      if (inPlan && (surface.IsOpenAbove || max.Z <= surfaceMax.Z + epsilon)) return index;
     }
-    return atHeight
-      ? $"its box lies outside every surface of its support {support.Id} at height {min.Z} (support frame)"
-      : $"its box bottom at height {min.Z} (support frame) is at no surface of its support {support.Id}";
+    return -1;
   }
 
   /// <summary>
@@ -173,6 +251,23 @@ internal static class StackingRules
     EnRestFaces.YPlus => Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2),
     _ => throw new ArgumentOutOfRangeException(nameof(face), face, "Not a single face."),
   };
+
+  /// <summary>All six faces.</summary>
+  public const EnRestFaces AllFaces = EnRestFaces.Bottom | EnRestFaces.Top | EnRestFaces.XMinus | EnRestFaces.XPlus
+    | EnRestFaces.YMinus | EnRestFaces.YPlus;
+
+  /// <summary>The outward normal of one face in the type's local frame.</summary>
+  /// <param name="face">One face (a single flag).</param>
+  /// <returns>A unit axis vector.</returns>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="face"/> is not a single face.</exception>
+  public static Vector3 FaceNormal(EnRestFaces face)
+  {
+    foreach (var (candidate, normal) in FaceNormals)
+    {
+      if (candidate == face) return normal;
+    }
+    throw new ArgumentOutOfRangeException(nameof(face), face, "Not a single face.");
+  }
 
   /// <summary>The single faces of a rest-face set, in flag order.</summary>
   /// <param name="faces">The set.</param>
@@ -209,7 +304,7 @@ internal static class StackingRules
     return (min, max);
   }
 
-  /// <summary>Whether one of the rest faces, turned by the entity's rotation into the support's frame, faces down.</summary>
+  /// <summary>Whether one of the rest faces, turned by the entity's rotation into the support's rest frame, faces down.</summary>
   private static bool HasRestFaceDown(EnRestFaces restFaces, Quaternion rotation, Quaternion toSupport)
   {
     foreach (var (face, normal) in FaceNormals)

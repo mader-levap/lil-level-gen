@@ -721,6 +721,20 @@ public sealed class MapGeometryChecksTests
     }
 
     [Fact]
+    public void Validate_SurfaceWithTwoFaces_ReportsStackingInvalid()
+    {
+      // Arrange: The nightstand's top offered for two faces.
+      var map = Stacking.Create();
+      map.EntityTypes[Stacking.Nightstand].Surfaces[0] = map.EntityTypes[Stacking.Nightstand].Surfaces[0] with { Face = EnRestFaces.Bottom | EnRestFaces.Top };
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: Reported on the type.
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityTypeStackingInvalid, LilIssueSubject.EntityType(Stacking.Nightstand));
+    }
+
+    [Fact]
     public void Validate_EntryZeroWithRestFacesOrUndefinedBits_ReportsStackingInvalid()
     {
       // Arrange: Entry 0 with rest faces, and an undefined rest-face bit on the lamp.

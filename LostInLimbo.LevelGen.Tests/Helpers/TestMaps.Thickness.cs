@@ -31,11 +31,17 @@ internal static partial class TestMaps
 
     /// <summary>Entity type indices, in the order added.</summary>
     public const ushort Table = 1, Dresser = 2, Keys = 3, Crate = 4, NarrowCrate = 5, Bookcase = 6, Nightstand = 7, Painting = 8,
-      Bench = 9;
+      Bench = 9, Book = 10;
 
     /// <summary>Heights: the table's top (open), the dresser, the bookcase's compartment and open top, the nightstand's top.</summary>
     public const float TableTop = 0.75f, DresserHeight = 0.9f, CompartmentBottom = 0.05f, CompartmentTop = 0.45f, BookcaseTop = 1.2f,
       NightstandTop = 0.5f;
+
+    /// <summary>The book (<see cref="Book"/>): 0.05 m thick lying, 0.25 m high standing on its −X edge; its cover carries.</summary>
+    public const float BookThickness = 0.05f, BookHalfHeight = 0.125f;
+
+    /// <summary>A rotation that turns the book's −X face down, so it stands on its edge.</summary>
+    public static readonly Quaternion BookStanding = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathF.PI / 2);
 
     /// <summary>The 3 m storey with a table in cells (0..1, 1, 0).</summary>
     public static LilMap Create()
@@ -81,6 +87,9 @@ internal static partial class TestMaps
         Key = "thick.painting", BoxMin = new Vector3(-0.4f, 0f, -0.3f), BoxMax = new Vector3(0.4f, 0.05f, 0.3f), Occupancy = EnOccupancy.Surface,
       });
       AddBody(editor, "thick.bench", new Vector3(-1f, -0.3f, 0f), new Vector3(1f, 0.3f, 0.5f));
+      AddBody(editor, "thick.book", new Vector3(-BookHalfHeight, -0.09f, 0f), new Vector3(BookHalfHeight, 0.09f, BookThickness),
+        surfaces: [new(new Vector3(-BookHalfHeight, -0.09f, BookThickness), new Vector3(BookHalfHeight, 0.09f, BookThickness))],
+        restFaces: EnRestFaces.Bottom | EnRestFaces.XMinus);
       return editor;
     }
 

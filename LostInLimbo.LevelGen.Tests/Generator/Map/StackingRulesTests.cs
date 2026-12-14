@@ -83,7 +83,7 @@ public sealed class StackingRulesTests
         var brick = BrickOnCrate(crate, Quaternion.Concatenate(relative, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2)), new Vector3(0.1f, -0.1f, 0f));
 
         // Act: Test the pose.
-        var problem = StackingRules.PoseProblem(brick, BrickType, crate, CrateType);
+        var problem = StackingRules.PoseProblem(new LilMap(), brick, BrickType, crate, CrateType);
 
         // Assert: It rests on the crate.
         Assert.True(problem is null, $"{face} down on a {pose} crate should rest: {problem}");
@@ -101,7 +101,7 @@ public sealed class StackingRulesTests
       var brick = BrickOnCrate(crate, relative, Vector3.Zero);
 
       // Act: Test the pose.
-      var problem = StackingRules.PoseProblem(brick, type, crate, CrateType);
+      var problem = StackingRules.PoseProblem(new LilMap(), brick, type, crate, CrateType);
 
       // Assert: No rest face is down.
       Assert.True(problem is not null && problem.Contains("rest face"), $"{face} down should be refused: {problem}");
@@ -118,8 +118,8 @@ public sealed class StackingRulesTests
       var outside = BrickOnCrate(crate, Quaternion.Identity, new Vector3(0.45f, 0f, 0f));
 
       // Act: Test both.
-      var floatingProblem = StackingRules.PoseProblem(floating, BrickType, crate, CrateType);
-      var outsideProblem = StackingRules.PoseProblem(outside, BrickType, crate, CrateType);
+      var floatingProblem = StackingRules.PoseProblem(new LilMap(), floating, BrickType, crate, CrateType);
+      var outsideProblem = StackingRules.PoseProblem(new LilMap(), outside, BrickType, crate, CrateType);
 
       // Assert: Both are refused, each for its reason.
       Assert.True(floatingProblem is not null && floatingProblem.Contains("no surface"), $"Floating: {floatingProblem}");
@@ -159,7 +159,7 @@ public sealed class StackingRulesTests
 
       // Assert: A brick put down by it on an upright crate rests there.
       var crate = Crate("upright");
-      var problem = StackingRules.PoseProblem(BrickOnCrate(crate, rotation, Vector3.Zero), BrickType, crate, CrateType);
+      var problem = StackingRules.PoseProblem(new LilMap(), BrickOnCrate(crate, rotation, Vector3.Zero), BrickType, crate, CrateType);
       Assert.True(problem is null, $"{face}: {problem}");
     }
 
@@ -282,7 +282,6 @@ public sealed class StackingRulesTests
     [Theory]
     [InlineData("mount", "mount")]
     [InlineData("space", "space")]
-    [InlineData("carried", "itself carried")]
     [InlineData("reserve", "Reserve")]
     [InlineData("anchor", "outside the footprint")]
     public void SupportProblem_EachBreak_IsReported(string change, string expected)
@@ -294,7 +293,6 @@ public sealed class StackingRulesTests
       {
         case "mount": brick.Mount = EnMount.Floor; break;
         case "space": crate.SpaceId = 2; break;
-        case "carried": crate.Support = 7; break;
         case "reserve": crate.Kind = EnEntityKind.Reserve; break;
         case "anchor": brick.Anchor = new LilPoint(7, 5, 0); break;
       }

@@ -228,20 +228,6 @@ public sealed class LevelMapEditorStackingTests
     }
 
     [Fact]
-    public void FindEntityConflicts_SupportThatIsCarried_ReportsSupportInvalid()
-    {
-      // Arrange: A crate on the table (top at 1.35 m).
-      var editor = WithTable(out var table);
-      var crate = editor.AddEntity(OnTable(table, Crate, 1.5f, 1.5f));
-
-      // Act: Keys on the crate.
-      var issues = editor.FindEntityConflicts(On(crate, Keys, new Vector3(1.5f, 1.5f, TableTop + 0.6f), new LilPoint(1, 1, 1)));
-
-      // Assert: Stacks are one level deep.
-      AssertSingle(issues, EnIssueCode.MapEntitySupportInvalid, LilIssueSubject.Entity(crate));
-    }
-
-    [Fact]
     public void FindEntityConflicts_ReserveAtEitherEnd_ReportsSupportInvalid()
     {
       // Arrange: The table, and a reservation shaped like a table in cell (2, 2, 0).
@@ -350,6 +336,259 @@ public sealed class LevelMapEditorStackingTests
       // Assert: Both frames still hold the cell, and the cascade still works.
       Assert.True(issues.Count == 2, "Both frames hold the shared cell after construction.");
       Assert.True(removed.SequenceEqual([LilMapObjectRef.Entity(1), LilMapObjectRef.Entity(2), LilMapObjectRef.Entity(3)]), "The frames go with the dresser.");
+    }
+  }
+
+  /// <summary>Stacks of any depth: chains, which way is up, compartments below, overlap and removal along a chain.</summary>
+  public sealed class ChainTests
+  {
+    /// <summary>The cover height of a book lying on another lying on the table, by level (1 = on the table).</summary>
+    private static float OnPile(int level) => TableTop + level * BookThickness;
+
+    /// <summary>A crate on its side (resting on −X, up its local +X).</summary>
+    private static readonly Quaternion OnItsSide = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathF.PI / 2);
+
+    /// <summary>The codes of issues, in order.</summary>
+    private static EnIssueCode[] Codes(IReadOnlyList<LilIssue> issues) => issues.Select(issue => issue.Code).ToArray();
+
+    [Fact]
+    public void VaseOnABookOnTheTable_AndAPileOfThree_AreAllowed()
+    {
+      // Arrange: The table, a lying book on it with a vase on its cover, and a second book.
+      var editor = WithTable(out var table);
+      var book = editor.AddEntity(OnTable(table, PileBook, 1.3f, 1.5f));
+      var vase = editor.AddEntity(On(book, Vase, new Vector3(1.3f, 1.5f, OnPile(1)), new LilPoint(1, 1, 0)));
+      var bottom = editor.AddEntity(OnTable(table, PileBook, 1.7f, 1.5f));
+
+      // Act: Two books piled on the second.
+      var middleSpec = On(bottom, PileBook, new Vector3(1.7f, 1.5f, OnPile(1)), new LilPoint(1, 1, 0));
+      var middleIssues = editor.FindEntityConflicts(middleSpec);
+      var middle = editor.AddEntity(middleSpec);
+      var topIssues = editor.FindEntityConflicts(On(middle, PileBook, new Vector3(1.7f, 1.5f, OnPile(2)), new LilPoint(1, 1, 0)));
+
+      // Assert: Every level is allowed; the vase stands two levels up.
+      Assert.True(vase > book && middleIssues.Count == 0, $"Vase {vase}; middle book: {string.Join("; ", middleIssues.Select(issue => issue.Message))}");
+      Assert.Empty(topIssues);
+    }
+
+    [Fact]
+    public void RemoveEntity_AlongAPile_RemovesWhatIsAbove()
+    {
+      // Arrange: A pile of three books on the table.
+      var editor = WithTable(out var table);
+      var bottom = editor.AddEntity(OnTable(table, PileBook, 1.5f, 1.5f));
+      var middle = editor.AddEntity(On(bottom, PileBook, new Vector3(1.5f, 1.5f, OnPile(1)), new LilPoint(1, 1, 0)));
+      var top = editor.AddEntity(On(middle, PileBook, new Vector3(1.5f, 1.5f, OnPile(2)), new LilPoint(1, 1, 0)));
+
+      // Act: Remove the middle book, then the table.
+      var middleRemoved = editor.RemoveEntity(middle);
+      var tableRemoved = editor.RemoveEntity(table);
+
+      // Assert: The middle book takes the top one; the table takes the rest.
+      Assert.True(middleRemoved.SequenceEqual([LilMapObjectRef.Entity(middle), LilMapObjectRef.Entity(top)]), "Middle and top books.");
+      Assert.True(tableRemoved.SequenceEqual([LilMapObjectRef.Entity(table), LilMapObjectRef.Entity(bottom)]), "Table and bottom book.");
+    }
+
+    [Fact]
+    public void VaseOnAStandingBook_IsRefused()
+    {
+      // Arrange: A book standing on its edge on the table (0.25 m high).
+      var editor = WithTable(out var table);
+      var book = editor.AddEntity(OnTable(table, PileBook, 1.5f, 1.5f, TableTop + BookHalfHeight, BookStanding));
+
+      // Act: A vase on its top edge.
+      var issues = editor.FindEntityConflicts(On(book, Vase, new Vector3(1.5f, 1.5f, TableTop + 2 * BookHalfHeight), new LilPoint(1, 1, 0)));
+
+      // Assert: A standing book offers no surface (its cover belongs to Bottom).
+      AssertSingle(issues, EnIssueCode.MapEntityNotOnSurface, LilIssueSubject.Entity(book));
+    }
+
+    [Fact]
+    public void CrateOnItsSide_CarriesByItsSide_OnTheFloorAndOnTheTable()
+    {
+      // Arrange: A crate on its side mounted on the floor in cell (0, 1, 0) (0.6 m cube), and one carried by the table.
+      var editor = WithTable(out var table);
+      var floorCrate = editor.AddEntity(Grid(SideCrate, new Vector3(SideCrateSize + 0.1f, 1.5f, 0f), new LilPoint(0, 1, 0), EnMount.Floor, OnItsSide));
+      var tableCrate = editor.AddEntity(OnTable(table, SideCrate, 1.8f, 1.5f, rotation: OnItsSide));
+
+      // Act: A book on the side of each, now facing up.
+      var onFloorCrate = editor.FindEntityConflicts(On(floorCrate, PileBook, new Vector3(0.4f, 1.5f, SideCrateSize), new LilPoint(0, 1, 0)));
+      var onTableCrate = editor.FindEntityConflicts(On(tableCrate, PileBook, new Vector3(1.5f, 1.5f, TableTop + SideCrateSize), new LilPoint(1, 1, 1)));
+
+      // Assert: Both are allowed; the crates' tops (now upright walls) carry nothing.
+      Assert.Empty(onFloorCrate);
+      Assert.Empty(onTableCrate);
+      Assert.Equal(0f, editor.FindSurfaceHeadroom(floorCrate, 0));
+      Assert.Equal(0f, editor.FindSurfaceHeadroom(tableCrate, 0));
+    }
+
+    [Fact]
+    public void StandingBookOnALyingBook_PivotInTheCellAbove_IsAllowed()
+    {
+      // Arrange: A lying book on the dresser (top 0.9 m, cover 0.95 m; its footprint is cell z = 0 only).
+      var editor = CreateEditor();
+      var dresser = editor.AddEntity(DresserSpec);
+      var book = editor.AddEntity(On(dresser, PileBook, new Vector3(1.5f, 0.3f, DresserTop), new LilPoint(1, 0, 0)));
+
+      // Act: A book standing on it: its pivot at 1.075 m lies in cell z = 1, its anchor in the lower book's cell z = 0.
+      var spec = On(book, PileBook, new Vector3(1.5f, 0.3f, DresserTop + BookThickness + BookHalfHeight), new LilPoint(1, 0, 0), BookStanding);
+      var issues = editor.FindEntityConflicts(spec);
+
+      // Assert: Allowed: the pivot lies in its own footprint.
+      Assert.True(issues.Count == 0, string.Join("; ", issues.Select(issue => issue.Message)));
+    }
+
+    [Fact]
+    public void UprightCrate_OffersOnlyTheSurfacesOfItsBottom()
+    {
+      // Arrange: The side crate standing upright on the floor over x 1.5..2.1. Turned onto its side, its side surface
+      // would lie at this height over x 0.9..1.5 of its rest frame.
+      var editor = CreateEditor();
+      var crate = editor.AddEntity(Grid(SideCrate, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor));
+
+      // Act: Keys on its top, and keys where the side surface would be.
+      var onTop = editor.FindEntityConflicts(On(crate, Keys, new Vector3(1.8f, 1.5f, SideCrateSize), new LilPoint(1, 1, 0)));
+      var onSide = editor.FindEntityConflicts(On(crate, Keys, new Vector3(1.2f, 1.5f, SideCrateSize), new LilPoint(1, 1, 0)));
+
+      // Assert: Only the top holds them.
+      Assert.Empty(onTop);
+      AssertSingle(onSide, EnIssueCode.MapEntityNotOnSurface, LilIssueSubject.Entity(crate));
+    }
+
+    [Fact]
+    public void TiltedRootOnTheFloor_CarriesNothing()
+    {
+      // Arrange: A crate mounted on the floor, tipped 0.3 rad about Y onto one bottom edge.
+      var editor = CreateEditor();
+      var crate = editor.AddEntity(Grid(SideCrate, new Vector3(1.2f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor,
+        Quaternion.CreateFromAxisAngle(Vector3.UnitY, -0.3f)));
+
+      // Act: Keys anywhere on it.
+      var issues = editor.FindEntityConflicts(On(crate, Keys, new Vector3(1.4f, 1.5f, 0.8f), new LilPoint(1, 1, 0)));
+
+      // Assert: It rests on no face, so it carries nothing; its headroom is 0.
+      Assert.Contains(EnIssueCode.MapEntityNotOnSurface, Codes(issues));
+      Assert.Contains(issues, issue => issue.Message.Contains("rests on no face", StringComparison.Ordinal));
+      Assert.Equal(0f, editor.FindSurfaceHeadroom(crate, 0));
+    }
+
+    [Fact]
+    public void PileInACompartment_RisingPastTheBoard_IsRefused()
+    {
+      // Arrange: A book lying in the bookcase's compartment (0.4 m high).
+      var editor = CreateEditor();
+      var bookcase = editor.AddEntity(BookcaseSpec);
+      var book = editor.AddEntity(On(bookcase, PileBook, new Vector3(1.5f, 0.15f, CompartmentBottom), new LilPoint(1, 0, 0)));
+
+      // Act: A 0.45 m vase on it (top at 0.55 m), and a book on it.
+      var vase = editor.FindEntityConflicts(On(book, Vase, new Vector3(1.5f, 0.15f, CompartmentBottom + BookThickness), new LilPoint(1, 0, 0)));
+      var second = editor.FindEntityConflicts(On(book, PileBook, new Vector3(1.5f, 0.15f, CompartmentBottom + BookThickness), new LilPoint(1, 0, 0)));
+
+      // Assert: The vase passes through the board above; the book fits.
+      AssertSingle(vase, EnIssueCode.MapEntityNotOnSurface, LilIssueSubject.Entity(book));
+      Assert.Contains("compartment", vase[0].Message, StringComparison.Ordinal);
+      Assert.Empty(second);
+    }
+
+    [Fact]
+    public void ItemInACarriedCompartment_DoesNotOverlapItsSupport_AndIsCappedByIt()
+    {
+      // Arrange: An open box on the table, and a book lying in its compartment.
+      var editor = WithTable(out var table);
+      var box = editor.AddEntity(OnTable(table, OpenBox, 1.5f, 1.5f));
+      var bookSpec = On(box, PileBook, new Vector3(1.5f, 1.5f, TableTop + OpenBoxFloor), new LilPoint(1, 1, 0));
+      var bookIssues = editor.FindEntityConflicts(bookSpec);
+      var book = editor.AddEntity(bookSpec);
+
+      // Act: A vase on the book (top 0.52 m above the box's floor, past its 0.28 m rim).
+      var vase = editor.FindEntityConflicts(On(book, Vase, new Vector3(1.5f, 1.5f, TableTop + OpenBoxFloor + BookThickness), new LilPoint(1, 1, 0)));
+
+      // Assert: The book lies inside the box without overlapping it; the vase is capped by the box's compartment.
+      Assert.Empty(bookIssues);
+      AssertSingle(vase, EnIssueCode.MapEntityNotOnSurface, LilIssueSubject.Entity(book));
+    }
+
+    [Fact]
+    public void FrameOnTheTable_AndVaseOnABook_ShareTheCellAbove_AnItemThereConflictsWithBoth()
+    {
+      // Arrange: A 0.3 m frame on the table and a vase on a book on it, both rising into cell (1, 1, 1).
+      var editor = WithTable(out var table);
+      var frame = editor.AddEntity(OnTable(table, Frame, 1.7f, 1.5f));
+      var book = editor.AddEntity(OnTable(table, PileBook, 1.3f, 1.5f));
+      var vase = editor.AddEntity(On(book, Vase, new Vector3(1.3f, 1.5f, OnPile(1)), new LilPoint(1, 1, 0)));
+
+      // Act: Keys floating in that cell.
+      var issues = editor.FindEntityConflicts(Grid(Keys, new Vector3(1.5f, 1.5f, 1.5f), new LilPoint(1, 1, 1)));
+
+      // Assert: One overlap with each.
+      Assert.Equal([EnIssueCode.MapEntityOverlap, EnIssueCode.MapEntityOverlap], Codes(issues));
+      Assert.True(issues[0].Subjects[0] == LilIssueSubject.Entity(frame) && issues[1].Subjects[0] == LilIssueSubject.Entity(vase),
+        $"Holders {issues[0].Subjects[0]}, {issues[1].Subjects[0]}.");
+    }
+
+    [Fact]
+    public void ItemOverlappingAPile_ReportsEachLevel()
+    {
+      // Arrange: Two books piled on the table (x 1.175..1.425).
+      var editor = WithTable(out var table);
+      var bottom = editor.AddEntity(OnTable(table, PileBook, 1.3f, 1.5f));
+      var top = editor.AddEntity(On(bottom, PileBook, new Vector3(1.3f, 1.5f, OnPile(1)), new LilPoint(1, 1, 0)));
+
+      // Act: A frame on the table reaching into both (x 1.35..1.55).
+      var issues = editor.FindEntityConflicts(OnTable(table, Frame, 1.45f, 1.5f));
+
+      // Assert: One stack overlap per book, ascending.
+      Assert.Equal([EnIssueCode.MapEntityStackOverlap, EnIssueCode.MapEntityStackOverlap], Codes(issues));
+      Assert.True(issues[0].Subjects.Single() == LilIssueSubject.Entity(bottom) && issues[1].Subjects.Single() == LilIssueSubject.Entity(top),
+        "The bottom book, then the top one.");
+    }
+  }
+
+  /// <summary>Headroom on carried supports and per resting face.</summary>
+  public sealed class ChainHeadroomTests
+  {
+    /// <summary>Tolerance of headroom comparisons, metres.</summary>
+    private const float Tolerance = 1e-4f;
+
+    [Fact]
+    public void LyingBookOnTheTable_HasTheTablesHeadroomLessItsThickness()
+    {
+      // Arrange: A book lying on the table.
+      var editor = WithTable(out var table);
+      var book = editor.AddEntity(OnTable(table, PileBook, 1.5f, 1.5f));
+
+      // Act
+      var tableRoom = editor.FindSurfaceHeadroom(table, 0);
+      var bookRoom = editor.FindSurfaceHeadroom(book, 0);
+
+      // Assert: 0.05 m less.
+      Assert.True(MathF.Abs(tableRoom - BookThickness - bookRoom) <= Tolerance, $"Table {tableRoom}, book {bookRoom}.");
+    }
+
+    [Fact]
+    public void BookInACompartment_HasTheRoomLeftUnderTheBoard()
+    {
+      // Arrange: A book lying in the bookcase's compartment.
+      var editor = CreateEditor();
+      var bookcase = editor.AddEntity(BookcaseSpec);
+      var book = editor.AddEntity(On(bookcase, PileBook, new Vector3(1.5f, 0.15f, CompartmentBottom), new LilPoint(1, 0, 0)));
+
+      // Act
+      var headroom = editor.FindSurfaceHeadroom(book, 0);
+
+      // Assert: 0.4 − 0.05 m.
+      Assert.True(MathF.Abs(headroom - (CompartmentTop - CompartmentBottom - BookThickness)) <= Tolerance, $"Headroom {headroom}.");
+    }
+
+    [Fact]
+    public void StandingBook_HasNoRoomOnItsCover()
+    {
+      // Arrange: A book standing on its edge on the table.
+      var editor = WithTable(out var table);
+      var book = editor.AddEntity(OnTable(table, PileBook, 1.5f, 1.5f, TableTop + BookHalfHeight, BookStanding));
+
+      // Act/Assert: Its cover isn't offered.
+      Assert.Equal(0f, editor.FindSurfaceHeadroom(book, 0));
     }
   }
 
