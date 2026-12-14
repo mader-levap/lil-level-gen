@@ -232,7 +232,7 @@ DONE:
 
 TODO:
 
-- **03a: map work before 04.** Stacking first: entities standing on other entities' surfaces.
+- **03a: map work before 04.** Stacking first: entities standing on other entities' surfaces; then bodies clear of boundary thickness, stair shapes and walking paths.
 - **04: theme catalog and realization.** `Thm*` data and the pass turning geometry into asset keys.
    - Final-step check: every playable leaf resolves to a non-zero theme, and every resolved (theme, subtheme, zone) exists in the catalog.
    - The catalog provides default finishes per boundary type and for solid masses (used where a visible finish is 0).

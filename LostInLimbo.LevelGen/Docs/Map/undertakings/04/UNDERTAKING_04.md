@@ -10,7 +10,8 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
 - All open questions of the first draft decided 2026-12-13. The design may still change after `UNDERTAKING_05.md` is designed.
 - Reviewed 2026-12-13: errors fixed in place; gaps added as proposed rules, six of them as open questions 9–14, all decided 2026-12-13.
 - 2026-12-13: `UNDERTAKING_05.md` drafted. Its section "Feedback for UNDERTAKING_04" (F1–F14) proposes refinements to this document, to be decided one by one; nothing here has changed yet.
-- 2026-12-14: stacking moved to `UNDERTAKING_03a.md`, to be built before 04. So 05's F6 (`ThmAsset.Surfaces` and `RestFaces`, the `AddToMap` copy, the catalog check) is required here, and T4's debug catalog must carry the debug table's surface, 03a's debug bookcase with its compartments, and its debug items (`debug.ent.book`, `debug.ent.vase`).
+- 2026-12-14: stacking moved to `UNDERTAKING_03a.md`, to be built before 04. So 05's F6 (`ThmAsset.Surfaces` and `RestFaces`, the `AddToMap` copy, the catalog check) is required here, and T4's debug catalog must carry the debug table's surface, 03a's debug bookcase with its compartments, and its debug items (`debug.ent.book`, `debug.ent.vase`), and from 03a's S3 the book's cover surface.
+- 2026-12-14: 03a's R1 (stair shapes) puts placeholder stairs or a ladder onto the roof and realizes them before 04. So 05's F5 (`Feature` assets fitting by kind, shape and box; the realizer placing stairs and ladders) is required here too, T4's debug catalog must carry `debug.feat.stairs.straight` and `debug.feat.ladder`, and T5 must realize the ladder's `Hole` opening (no asset).
 - Stop after every phase.
 
 ## Goals

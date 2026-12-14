@@ -1,15 +1,16 @@
 # UNDERTAKING_03a: Map work before 04
 
-This undertaking collects self-contained map-layer work that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2, then bodies clear of boundary thickness, B1.
+This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest.
 
 Design background:
-- `MAP-NOTES.md` D10 (entity types and collision) and D12 (object links);
+- `MAP-NOTES.md` D10 (entity types and collision), D11 (reservations) and D12 (object links);
+- `UNDERTAKING_01.md`: Features (boxes, end heights) and floor height;
 - `UNDERTAKING_05.md`: its decision 13 and open question 8, where stacking was decided.
 
 ---
 ## Status
 
-- Designed 2026-12-14; stacking moved here from `UNDERTAKING_05.md`. Do not execute without an explicit command.
+- Designed 2026-12-14; stacking, then stair shapes and walking paths, moved here from `UNDERTAKING_05.md`. Do not execute without an explicit command.
 - Stop after every phase.
 
 ## Goals
@@ -18,15 +19,19 @@ Design background:
 - **Shelves:** one prop carries things on several boards, each compartment limited in height.
 - **The placeholder room shows it:** small items on its tables and in a bookcase, visible in the editor app.
 - **Bodies clear of boundaries:** entities are never drawn into walls or slabs, which matters in low, degenerated storeys; builders can ask how much room is above a surface.
+- **Stacks of any depth:** a vase on a pile of books, crates on crates; a support lying on its side carries things on the surfaces listed for that side.
+- **Stair shapes:** a staircase says its shape (straight, U-turn, spiral), and the validator checks its box against the rise between its floors. The placeholder room sometimes has stairs or a ladder onto its roof, so the editor app shows features.
+- **Walking paths:** paths between doors stay clear of furniture, through one shared helper that 05's rooms use as well.
 
 ## Non-goals
 
 - The catalog side of stacking: `ThmAsset.Surfaces`, the `AddToMap` copy and its catalog check. These stay in 04, as 05's feedback F6.
-- More than one level of stacking.
 - Anything hanging from a support (a coat on a hook, a lamp under a shelf).
 - Closed storage, such as drawers or a fridge: a container holds things, a surface carries them.
 - Non-rectangular surfaces: a round table uses one or more rectangles inside its top.
 - Theme builders that place stacked items (05).
+- Real feature assets and their realization (05's F5): the placeholder draws a debug staircase only. Builders that make stairs (05's H7).
+- Paths across several areas: a path stays in one area.
 
 ---
 ## Stacking
@@ -44,36 +49,37 @@ Design background:
   - the spec defaults to `Bottom`, so every type stands upright unless told otherwise; `None` means it is never carried;
   - examples: a vase `Bottom`; a book `Bottom | XMinus` (lying flat, or standing on its bottom edge); a bowl on a drying rack `Bottom | Top`;
   - part of the type's identity, like its surfaces. They apply only to carried items: an entity on the grid keeps its free rotation.
+- **Root:** the entity on the grid at the bottom of a carried entity's chain of supports (`Support`, below). In S1–S2 chains are one level, so the root is always the support. The rules that name the root (claimed and shared slots, the exact overlap test, the `Slots` overload, the realization offset, the support index) need no change when S3 allows deeper chains.
 - **The supported entity:** `LilEntity.Support: int` (and its spec): the id of the entity it stands on, 0 = none (on the grid, as now). A supported entity:
   - has a live support with a lower id (it had to exist first, and ids are never reused, so chains can't loop and the validator needs one pass in id order);
-  - has a support that is not itself supported: one level for now. Deeper chains (stacked crates, a vase on books) need no format change later;
+  - has a support that is not itself supported: one level until phase S3 (see Stacks of any depth), whose chains need no new field on the entity;
   - neither it nor its support is a `Reserve`;
   - has no `Mount`. Its anchor is a footprint cell of the support, so its area is the support's;
-  - rests on one of the support's surfaces, tested in the support's local frame: its rotation relative to the support turns one of its rest faces down (that face's outward normal goes to −Z, within tolerance), followed by any turn about the vertical; its turned box's bottom is at the surface's `Min.Z` (within `MapTolerances`); its turned box lies inside the surface (in plan only, when the surface is open above). So the rule holds for any orientation of the support, including furniture on a ceiling (degeneration), and the realizer needs nothing new: it keeps the entity's rotation;
-  - claims no slot in the support's footprint cells, neither volumes nor face surfaces: a book on a shelf against a wall doesn't claim the wall the shelf already holds. Its `Body` still claims every other cell its box reaches, so a TV taller than its stand claims the cell above, and a ceiling lamp can't hang into it;
-  - shares those other slots with the other items on the same support: they are tested against each other exactly (below), so two photo frames on a dresser may both rise into the cell above it. Anything else conflicts with each item holding such a slot;
-  - doesn't overlap another item on the same support (an exact world-box test; touching is allowed);
+  - rests on one of the support's surfaces, tested in the support's local frame: its rotation relative to the support turns one of its rest faces down (that face's outward normal goes to −Z, within tolerance), followed by any turn about the vertical; its turned box's bottom is at the surface's `Min.Z` (within `MapTolerances`); its turned box lies inside the surface (in plan only, when the surface is open above). So the rule holds for any orientation of the support, including furniture on a ceiling (degeneration), and the realizer needs nothing new: it keeps the entity's rotation (S3 refines which face a support rests on, see Which way is up);
+  - claims no slot in its root's footprint cells, neither volumes nor face surfaces: a book on a shelf against a wall doesn't claim the wall the shelf already holds. Its `Body` still claims every other cell its box reaches, so a TV taller than its stand claims the cell above, and a ceiling lamp can't hang into it;
+  - shares those other slots with the other items on the same root: they are tested against each other exactly (below), so two photo frames on a dresser may both rise into the cell above it. Anything else conflicts with each item holding such a slot;
+  - doesn't overlap another item on the same root (an exact world-box test; touching is allowed);
   - obeys the placement rules over its whole box, like any entity (footprint, crossing, openings, and from B1 boundary volume): an item rising through the ceiling is refused with `MapEntityCrossesBoundary`, or with `MapEntityFootprintInvalid` when the cell above is void or solid.
-- **Removal.** `RemoveEntity` on a support also removes what it carries and returns it, like `Bound` (D12). The editor keeps an index from each support to what it carries; like `SlotOccupancy`, it is rebuilt on construction and never stored.
-- **Shared slots in the occupancy index.** `SlotOccupancy` keeps one non-reservation holder per slot, except slots shared by items on one support, which keep a set of holders (like reservations):
-  - `FindOverlaps` reports every holder that isn't carried by the same support as the proposed entity;
+- **Removal.** `RemoveEntity` on a support also removes what it carries and returns it, like `Bound` (D12). The editor keeps an index from each support to what it carries, which also gives each carried entity's root; like `SlotOccupancy`, it is rebuilt on construction and never stored.
+- **Shared slots in the occupancy index.** `SlotOccupancy` keeps one non-reservation holder per slot, except slots shared by items on one root, which keep a set of holders (like reservations):
+  - `FindOverlaps` reports every holder that isn't carried by the same root as the proposed entity;
   - releasing an item keeps the slot for the others;
   - the validator's one-pass `MapEntityOverlap` applies the same rule.
 - **Checks:**
   - `AddEntityType` throws `ArgumentException`, and the validator's table stage reports `MapEntityTypeStackingInvalid` (next to `MapEntityTypeBoxInvalid`), for a surface with a non-finite corner, with min > max on an axis, with an empty standing area, outside the type's box, or on a type without `Body`, and for rest faces with undefined bits.
   - `FindEntityConflicts` and the validator report `MapEntitySupportInvalid`, `MapEntityNotOnSurface` and `MapEntityStackOverlap`.
   - `MapEntityNotOnSurface` covers the pose: a box bottom not at a surface's height, a box outside every surface at that height, or a rotation that doesn't rest the item on one of its rest faces.
-  - `MapEntitySupportInvalid` covers: a missing, removed or supported support; a support id not lower than the entity's; a support without `Body` or surfaces; a `Reserve` at either end; a carried entity with a `Mount`, with an anchor outside the support's footprint, or whose type has no rest faces.
-  - D10's principle holds in its purpose: a claim set can be recomputed at any time and never goes stale. Its exclusivity doesn't hold for items sharing a support (see Shared slots). A carried entity's claims depend on its fields, its type and its support, and the support can't change or disappear while the entity lives (removal cascades).
-- **Public API.** A carried entity's slots depend on its support, so:
-  - `EntityFootprint.Slots` gains an overload that also takes the support entity and its type;
+  - `MapEntitySupportInvalid` covers: a missing, removed or (until S3) supported support; a support id not lower than the entity's; a support without `Body` or surfaces; a `Reserve` at either end; a carried entity with a `Mount`, with an anchor outside the support's footprint, or whose type has no rest faces.
+  - D10's principle holds in its purpose: a claim set can be recomputed at any time and never goes stale. Its exclusivity doesn't hold for items sharing a support (see Shared slots). A carried entity's claims depend on its fields, its type and its root, and no support below it can change or disappear while the entity lives (removal cascades).
+- **Public API.** A carried entity's slots depend on its root, so:
+  - `EntityFootprint.Slots` gains an overload that also takes the root entity and its type (the support, at one level);
   - the existing `Slots(entity, type)` throws `ArgumentException` for a carried entity;
   - its callers switch to the new overload: `LevelMapEditor.Objects`, `EntityPlacementRules` and the validator's `MapObjectChecks.Areas`.
 
   The change is not breaking for existing data, where every `Support` is 0.
 - **Realization:**
-  - A carried entity's piece takes its support's offset, not its own. The realizer moves a body off every boundary its box touches, by half that boundary's thickness. So a table rises off the slab, while the keys on it touch no boundary; with their own offset they would sink into the table.
-  - A carried entity's chunks include its support's, so the two pieces are remade together.
+  - A carried entity's piece takes its root's offset (its support's, at one level), not its own. The realizer moves a body off every boundary its box touches, by half that boundary's thickness. So a table rises off the slab, while the keys on it touch no boundary; with their own offset they would sink into the table.
+  - A carried entity's chunks include its root's, so the pieces are remade together.
   - The same rule holds for 04's realization pass.
 - **Builders** (05) use it for tabletop items, POIs on tables, books on shelves, a TV on its stand, and a lamp on a nightstand.
 - **Why a field rather than a D12 link** (the form named when 05 first decided stacking):
@@ -109,8 +115,12 @@ The placeholder room (`UNDERTAKING_02.md`) puts small items on its tables and in
   - `DebugAssetCatalog` gets colours for the new keys, with the usual facing tab: teal for the book, lavender for the vase, pale tan for the bookcase. Without them they show as magenta error boxes.
   - A type with surfaces below its top is drawn as an open shelf, not a solid box: back, sides, and a 2 cm board under each surface, all from the type in `map.EntityTypes`. Otherwise its contents would be hidden inside the box.
   - 03's "Pieces by key" table gains the three rows.
-- **For 04:** T4's `DebugThemeCatalog` holds today's debug look, so it must carry the table's surface, the bookcase with its compartments, and the two items (through F6).
+- **For 04:** T4's `DebugThemeCatalog` holds today's debug look, so it must carry the table's surface, the bookcase with its compartments, and the two items (through F6); from S3 on, also the book's cover surface.
 - **From B1 on,** items are picked by `FindSurfaceHeadroom` instead of the surface's own height, so a low room gets nothing it can't hold.
+- **From S3 on, piles of books:**
+  - `debug.ent.book` gets one surface for `Bottom`: its cover, open above. A standing book carries nothing;
+  - each lying book that was placed gets a seeded 0 or 1 item on top, picked by `FindSurfaceHeadroom` on its cover, and so on up the pile, to `MaxPileDepth` (3) items above the furniture, each with up to `SurfaceItemTries` spots. A vase ends a pile; in a compartment, the board above does;
+  - the editor app needs nothing new: the book's surface is its top, so it is still drawn as a box.
 
 ## Boundary thickness
 
@@ -120,7 +130,7 @@ Entity collision runs on the grid planes: positions lie on them, and the realize
 
 The fix, phase B1:
 - **The rule:** for every `Body` entity except a `Reserve`, carried or not, its drawn box doesn't reach into any movement-blocking boundary:
-  - the drawn box is the logical box plus the realization offset; a carried item uses its support's offset (see Stacking, Realization);
+  - the drawn box is the logical box plus the realization offset; a carried item uses its root's offset (see Stacking, Realization);
   - a boundary's volume is its face's rectangle, half its thickness on each side of the plane;
   - touching is allowed (within `MapTolerances.PositionEpsilon`);
   - the faces tested are those of the footprint grown by one cell, since an offset can move a box just past its footprint;
@@ -130,12 +140,98 @@ The fix, phase B1:
 - **Shared offset.** `MapRealizerPlaceholder.EntityOffset` moves into shared internal code next to `EntityPlacementRules`, used by the realizer, the placement rules and 04's realization pass. So what is checked is exactly what is drawn.
 - **Headroom query:** `LevelMapEditor.FindSurfaceHeadroom(supportId, surfaceIndex)`, in metres, the room above one surface of a live support:
   - for a compartment, its height;
-  - for an open surface, the distance from the surface as drawn (its `Min.Z` plus the support's offset) up to the underside of the first movement-blocking boundary above (its plane minus half its thickness), measured along the support's up axis, the smallest over the cell columns under the surface. A void, solid or out-of-limits cell counts as a ceiling at its plane;
+  - for an open surface, the distance from the surface as drawn (its `Min.Z` plus the offset the support is drawn with) up to the underside of the first movement-blocking boundary above (its plane minus half its thickness), measured along the support's up axis, the smallest over the cell columns under the surface. A void, solid or out-of-limits cell counts as a ceiling at its plane;
   - 0 for a support whose up axis isn't a grid axis (a tilted table), so builders plan nothing on it;
   - entities are ignored; `FindEntityConflicts` still settles those (a wall shelf above the table, a ceiling lamp).
 
   Builders (05) and the placeholder pick only items whose turned height fits the headroom.
 - **Effect:** entities that were drawn clipped are now refused. The placeholder keeps its margins (wall half-thickness 0.075 m against margins of at least 0.1 m), so its rooms should change little; the seed sweep confirms it.
+
+## Stacks of any depth
+
+Phase S3 lifts the one-level limit: a vase on a pile of books, crates on crates, a book on a crate lying on its side. It comes after B1 and extends B1's rule and headroom query to chains. S1–S2 are written against the root, so most rules carry over unchanged.
+
+- **Chains.** A support may itself be carried. Supports have lower ids, so chains can't loop, and the validator's one pass in id order sees every support before what it carries. There is no depth limit in the map layer: ids bound the chains, and each check reads only the support, the root and the compartments below. Builders limit their own piles.
+- **Surfaces per rest face.** `LilEntitySurface` gains `Face: EnRestFaces` (and its spec), exactly one face, default `Bottom`: the face the type rests on while the surface holds things.
+  - The box stays in the type's local frame. Its up is opposite that face's outward normal: things stand on its side toward the face (for `Bottom`, at `Min.Z`) and fit inside it; a box flat along that axis is open above.
+  - A crate lists its top for `Bottom` and a side for `XMinus`; a book lists its cover for `Bottom` and nothing for standing on its edge.
+  - The face needn't be among the type's rest faces: those say how the type may be carried, while a root may stand any way. A table with rest faces `None` keeps its top.
+- **Which way is up.** A support offers only the surfaces of the face it rests on:
+  - a carried support rests on the rest face its pose turns down;
+  - a root mounted on a floor or a ceiling rests on the face of its box turned toward that face: a crate on its side on the floor rests on its side, and a nightstand fixed to a ceiling, upside down, still rests on `Bottom`;
+  - any other root rests on `Bottom`, in its own frame whatever its orientation: a wall shelf, or furniture standing on a wall by degeneration;
+  - a root mounted on a floor or a ceiling with no face turned toward it (a tilted one) carries nothing.
+
+  The pose test runs in the support's frame turned so that its resting face is down, so up is the same all along a chain. Compared with S1, only roots mounted on a floor or a ceiling that don't rest on `Bottom` change: on their side they carry by the surfaces of that side, tilted they carry nothing.
+- **Compartments below.** A carried item stays under the top of every compartment its supports stand in, so books piled in a compartment don't pass through the board above. In plan it already lies within every surface below it, since each surface lies within its type's box.
+- **Shared slots and overlap.** Items with one root share the slots outside the root's footprint, as in S1, and are tested exactly against each other, except against the supports below them, which they rest on or stand inside.
+- **Removal** cascades up the chain: removing a book removes the pile and the vase above it, and removing the table removes all. The walk is iterative, so a tall pile needs no deep recursion; `Bound` groups mix in as today.
+- **Realization and B1.** Every carried piece takes its root's offset, and its chunks include its root's; the supports between don't matter, since the offset reads only the root's boundaries. B1's drawn box uses the same offset, so a pile reaching a low slab is refused with `MapEntityHitsBoundary`.
+- **Headroom.** `FindSurfaceHeadroom`:
+  - on a carried support, measures from the surface as drawn up to the first blocking boundary, as for a root, and gives no more than the room left under the compartments below;
+  - on any support, gives 0 for a surface of a face it doesn't rest on, such as a standing book's cover or a crate's top while it lies on its side.
+- **Codes.** No new codes:
+  - `MapEntitySupportInvalid` no longer covers a carried support;
+  - `MapEntityNotOnSurface` also covers an item on a support whose resting face has no surface that holds it, and an item rising above a compartment below;
+  - `MapEntityTypeStackingInvalid` also covers a surface whose face isn't exactly one defined face.
+- **Rejected:**
+  - surfaces for `Bottom` only, so a support on its side carries nothing: a crate used as a shelf would need its own type;
+  - sharing slots by the direct support: a frame on a table and a vase on a book on that table, both rising into the cell above, would conflict;
+  - every root resting on its own `Bottom`: a crate on its side on the floor would carry things sideways;
+  - the face toward any mount: a wall shelf would rest on its back;
+  - a depth limit in the map layer.
+
+## Stair shapes
+
+*(Moved from `UNDERTAKING_05.md` 2026-12-14; its Features keep how the builders use each shape.)*
+
+![Stair shapes on the 1 m grid: a straight flight crossing the slab, stacked U-turn flights in a shaft, and a spiral](../05/img/stairwell.svg)
+
+- **Data:** `LilFeature.Shape: EnFeatureShape` (`: byte`, and its spec): `None` (ladders, ropes, ramps), `Straight`, `UTurn`, `Spiral`. Stairs need a shape other than `None`; other kinds need `None`. The existing `Direction` is the way the first flight climbs.
+- **Rise:** from the floor under the box's bottom layer at its near end to the floor of the arrival cell. Floor heights follow 01's rule: the grid plane plus half the slab.
+- **Risers and run:** n = ceil(rise / `MaxRiser`) risers, `MaxRiser` 0.18 m; a flight of k risers needs (k − 1) × `Tread` of run, `Tread` 0.28 m. A 3 m storey needs 17 risers and about 4.5 m of run; a 4 m storey (a mansion's ground storey) 23 risers and about 6.2 m.
+- **Per shape** (the box builders use for a 3 m storey; for 4 m in brackets):
+  - **`Straight`:** its long side lies along `Direction`, at least the run of n risers long. It reaches from the lower floor to one layer above the upper floor: that layer gives headroom over the top steps, and the box is the stairwell hole (01, Features). It arrives in the cell beyond its far end, in its top layer. W × 5 × 4 (W × 7 × 5).
+  - **`UTurn`:** two flights side by side across the long side, each half the box's width. The first climbs along `Direction`; the second returns from a half landing at the far end, as deep as a flight is wide. Its length is at least the run of ceil(n / 2) risers plus the flight width, and its height is the storey. It arrives beyond its near end, in the layer above the box. 2W × 4 × 3 (2W × 5 × 4).
+  - **`Spiral`:** a 2 × 2 footprint and one full turn per storey, as high as the storey. It arrives beyond its near end, in the layer above the box. 2 × 2 × 3 (2 × 2 × 4).
+
+  Which way a U-turn or a spiral turns comes with the feature assets (05's F5).
+- **Checks:**
+  - `MapFeatureShapeInvalid`: a shape that doesn't suit the kind, a `Direction` not along the long side, a `UTurn` of odd width, or a `Spiral` whose footprint isn't 2 × 2. `AddFeature` throws `ArgumentException`, and the validator reports it.
+  - `MapFeatureRiseUnfit`: no floor at either end, a rise of 0 or less, or a box too short or too low for its rise. Only the validator reports it: floors may be written after the stairs, so (as in B1) later geometry isn't refused.
+  - The arithmetic lives in one internal helper, `StairRules`, used by the validator and later by 05's `StairFlight`, so builders size a box exactly as it is checked.
+- **Placeholder demo,** so the editor app shows features before 05:
+  - A room gets at most one way onto the roof, added by `PlaceholderRoom` after the doors and windows: stairs, or else a ladder. Nothing more: no passage, no railing, no door on the roof, just a way up.
+  - **Stairs** come in a room with a side of at least `StairsMinRoomLength` (7: a landing cell, the 5-cell box, and a cell under the arrival), with the seeded chance `StairsChance` (0.5).
+  - It is a `Straight` staircase 1 wide, sized by `StairRules` for the room's 3 m rise: 1 × 5 × 4, against a wall, along a side of 7 or more. Its box reaches from the floor to the layer above the roof, which lies in `outside.rest`'s cells (the outside box has three free layers there). `AddFeature` clears the roof slab inside the box, which makes the hole; the arrival cell is on the roof, over the room, so its floor is the roof slab.
+  - Its spot is seeded among those where the wall beside the box has no opening and neither the box nor its landing (the room cell before its near end) lies in front of a door. A room without such a spot gets no stairs.
+  - In the `Reserve` step, a `reserve.clearance.stairs` reservation covers the box's cells in the room and its landing, bound to the feature (D12), since furniture may otherwise stand in feature cells (D10). Reservations don't conflict with each other, so the door rule above is what keeps the stairs out of the door clearances. With W1, the landing is also a path target.
+  - The realizer emits one piece per live staircase, key `debug.feat.stairs.<shape>` (`debug.feat.stairs.straight` for now): pivot at the middle of the near end's bottom edge, on the lower floor; local +Y along `Direction`; scale (box width, box length, rise). Its chunks are its box grown by one cell, since its rise reads the floors at both ends.
+  - The editor app draws that key as ceil(rise / 0.18) solid steps filling the scaled box, stone grey; 03's "Pieces by key" table gains the row.
+  - **Ladder:** a room without stairs that is 5 × 5 or bigger gets a ladder onto the roof with the seeded chance `LadderChance` (0.5). Stairs are tried first, so no room gets both.
+  - The ladder is a `Ladder` feature (shape `None`), a 1 × 1 × 3 column from the floor up to under the roof slab, mounted on the wall behind it; the shell walls are mountable, so `AddFeature`'s support rule holds.
+  - Its spot is seeded among the room cells along a wall where that wall has no opening behind the column, and neither the column nor its approach (the room cell in front of it) lies in front of a door. A room without such a spot gets no ladder.
+  - On top, no trapdoor: a `Hole` opening on the column's top face, in the roof slab, as 01 has it (the box ends under the slab, the opening sits on its boundary face). It is 1 × 1 with inset 0, has no passage and is passable both ways. The player climbs out onto the roof.
+  - In the `Reserve` step, a `reserve.clearance.ladder` reservation covers the column and its approach. The hole and the reservation are bound to the ladder (D12), so they go with it. With W1, the approach is a path target.
+  - The realizer emits one `debug.feat.ladder` piece: pivot at the bottom middle of the column's wall face, moved off the wall by half its thickness, on the lower floor; local +Y away from the wall; scale (1, 1, the height to the roof's floor), so its rails reach through the hole. A `Hole` opening gets no piece: the missing slab face is the hole (the realizer's rule "doorways and windows only" gains `Hole`).
+  - The editor app draws that key as two rails with a rung every 0.3 m, steel grey; 03's "Pieces by key" table gains the row.
+  - **For 04:** its `MapRealizerCatalog` (T5) replaces this realizer, so it must realize features as well: 05's F5 becomes required in 04, and T4's `DebugThemeCatalog` carries `debug.feat.stairs.straight` and `debug.feat.ladder` as `Feature` assets. T5 also realizes a `Hole` opening, without an asset.
+
+## Walking paths
+
+*(Moved from `UNDERTAKING_05.md` 2026-12-14, where it was one line among the furnishing sub-builders.)*
+
+MAP-NOTES D11 gives the mechanism: "a path is a chain of reservations, one per straight run of cells. How to route a path is the builder's rule." `PathKeeper` is that rule, shared by every builder.
+
+- **Where:** a builder part (`Builders/Parts/PathKeeper`), used by the placeholder now and by 05's room builders later. It works in one area.
+- **Walkable cells:** cells of the area that are neither solid nor a feature, with a movement-blocking floor below (a slab, or a solid cell). A path's column is that cell plus the area's empty cells above it, up to `ClearanceRows` (2), as for the door clearances; in a storey one cell high, one row.
+- **Targets:** the cells to join: the room cell in front of each doorway, plus any the caller adds (05: its POIs). The first is the root: in 05 the entrance, in the placeholder the door with the lowest id.
+- **Route:** each further target joins the network built so far by the shortest route over walkable cells whose volume no non-reservation entity holds:
+  - fewest cells, then fewest turns; ties by a fixed direction order (−X, +X, −Y, +Y), then by cell order. No randomness;
+  - so the paths form a tree. They may cross other reservations, such as door clearances.
+- **Reservations:** one `Reserve` entity of type `reserve.path` per straight run: a `Body` box filling the run's columns, inset 0.15 m (D11), so it claims volume and no faces: a rug on the path and a painting beside it stay allowed. Runs overlap at their corner cells, which reservations allow. A route is added only when all its runs fit (`FindEntityConflicts`), as D11 asks for an item and its reservations. Paths aren't bound to doors.
+- **Failure:** a target without a route gets no path. `PathKeeper` returns the targets it couldn't join, and the caller decides (05 moves the POI). In the placeholder it doesn't happen, since its paths come before its furniture.
+- **Placeholder:** in its `Reserve` step, after the door clearances, `PathKeeper` joins the room's doors, and the foot of its stairs or ladder when R1 is built. Furniture then avoids the paths, so a room with several doors holds a little less; the seed sweep confirms its rooms stay furnished. The editor app needs nothing new: reservations are never realized.
 
 ---
 ## Phases
@@ -155,7 +251,7 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
     - two items overlapping on one table are refused;
     - an item off the surface or floating is refused;
     - a tall TV claims the cell above its stand;
-    - a supported support (two levels) and a `Reserve` support are refused;
+    - a supported support (two levels, until S3) and a `Reserve` support are refused;
     - a lamp on a nightstand fixed to the ceiling (a rotated support) is allowed;
     - a book in a lower compartment of a bookcase is allowed; a vase too tall for the compartment is refused (`MapEntityNotOnSurface`), and allowed on the open top;
     - two tall photo frames on one dresser share the cell above; a wall item in that cell is refused, with one `MapEntityOverlap` per frame; removing one frame keeps the slot held by the other; the validator agrees with the editor;
@@ -188,13 +284,57 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
     - the validator reports a clash caused by a later, thicker slab;
     - headroom: 0 on that table; 2.0 m on the same table in a 3 m storey; a compartment's own height; a support on the ceiling measured along its up axis; 0 for a tilted support;
     - the realizer's pieces are unchanged by the move of the offset.
+- **S3. Stacks of any depth** (after B1):
+  - `LilEntitySurface.Face` and its spec, the serializer, `WorldCopy` and the type check;
+  - the one-level rule lifted; which way is up, compartments below and the overlap exception, in the editor and the validator;
+  - removal up the chain;
+  - headroom on carried supports;
+  - the placeholder's piles of books;
+  - docs: `GENERATOR.md` (`LilEntitySurface`) and MAP-NOTES D10 (chains).
+  - Tests:
+    - a vase on a lying book on a table and a pile of three books are allowed; removing the bottom book removes what is above it, and removing the table removes all;
+    - a vase on a standing book is refused (`MapEntityNotOnSurface`); a crate on its side carries a book on its `XMinus` surface, both carried and as a floor-mounted root; a tilted root carries nothing; a nightstand fixed to the ceiling still carries a lamp;
+    - a pile in a compartment rising past the board above is refused;
+    - a frame on a table and a vase on a book on it share the cell above; a wall item there conflicts with both; two overlapping items with one root are refused (`MapEntityStackOverlap`); a book in a compartment doesn't overlap its bookcase; the validator agrees with the editor;
+    - a level-2 piece's offset is its root's, and a change in a chunk of the root remakes it; a pile in a low storey hits the slab (`MapEntityHitsBoundary`);
+    - headroom: on a lying book on a table, the table's minus the book's thickness; on a book in a compartment, the compartment's height minus the book's; 0 on a standing book's cover;
+    - bad surface faces (none, two, undefined bits) are refused by `AddEntityType` and reported by the validator; the serializer round trip and `WorldCopy` keep `Face`;
+    - the placeholder room puts piles on tables and in compartments, none deeper than `MaxPileDepth` and none above a board; the room validates clean, and the same seed gives the same world.
+  - Confirmed in the app.
+- **R1. Stair shapes:**
+  - `EnFeatureShape`, `LilFeature.Shape` and its spec, the shape rule in `AddFeature`, the validator codes, `StairRules`, the serializer and `WorldCopy`;
+  - the placeholder's stairs or ladder onto the roof, with their reservations and the ladder's hole; the realizer's stairs and ladder pieces and its `Hole` rule; the editor app's steps and ladder, and 03's rows;
+  - docs: `GENERATOR.md` (`LilFeature`).
+  - Tests:
+    - each shape's 3 m box between 0.25 m slabs is accepted; a `Straight` one cell short is refused (`MapFeatureRiseUnfit`); a 4 m storey needs the larger boxes;
+    - stairs with `None`, a ladder with `Straight`, a `Direction` across the long side, a `UTurn` of odd width and a 3 × 2 `Spiral` are refused (`MapFeatureShapeInvalid`) by `AddFeature` and reported by the validator;
+    - a missing arrival floor is reported, and so is a slab made thicker later;
+    - the serializer round trip and `WorldCopy` keep `Shape`;
+    - `Stairs` passages realize as before;
+    - a placeholder room with a side of 7 or more sometimes gets stairs onto the roof, a smaller one never: the room validates clean (the rise check included), the roof slab has a hole over the box, no entity stands in the box or on its landing, and the same seed gives the same world;
+    - a room 5 × 5 or bigger without stairs sometimes gets a ladder with a `Hole` above it, a smaller one never, and no room gets both; the ladder's mount is supported, the room validates clean, nothing stands on the ladder or its approach, and the same seed gives the same world;
+    - the hole gets no piece, and the roof slab has no face piece over the ladder;
+    - one piece per staircase, remade when the slab at either end changes; a stepped and a full run give the same pieces up to order.
+  - Confirmed in the app: the stairs and the ladder reach the roof.
+- **W1. Walking paths:**
+  - `PathKeeper`; the placeholder joins its doors;
+  - docs: MAP-NOTES D11 (`PathKeeper` is the shared routing rule).
+  - Tests:
+    - doors on opposite walls give one straight run; doors on adjacent walls give two runs sharing a corner cell; a third door joins the nearest cell of the first path;
+    - a route goes around a wardrobe placed first; a rug on a path is allowed, a chair is refused (`MapEntityOverlap`);
+    - a walled-off target is returned, and nothing is added for it;
+    - in a storey one cell high, paths are one row high;
+    - the same map gives the same reservations;
+    - in the placeholder room every pair of doors is joined through reserved cells, the room validates clean, and the same seed gives the same world.
 
 ## Done when
 
 - `dotnet build` and `dotnet test` pass in both repositories, and the seed sweep runs clean.
-- Entities can stand on other entities' surfaces, one level deep: the editor and the validator enforce the rules, removal cascades, and the format round-trips.
-- The placeholder room shows books and vases on its tables and books in its bookcase compartments in the editor app, resting on their surfaces.
+- Entities can stand on other entities' surfaces, in chains of any depth (one level until S3): the editor and the validator enforce the rules, removal cascades, and the format round-trips.
+- The placeholder room shows books and vases on its tables and books in its bookcase compartments in the editor app, resting on their surfaces, and from S3 piles of books.
 - No body is drawn into a wall or slab, and builders can ask how much room is above a surface.
+- Stairs carry a shape, and the validator checks their boxes against the rise; the placeholder room sometimes has stairs or a ladder onto its roof, shown in the editor app.
+- Paths between doors are kept clear in the placeholder room.
 
 ## Open questions
 
@@ -206,3 +346,7 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - 2026-12-14: stacking made to fit shelves: a surface is a box, the compartment where things may stand (flat: open above); items on one support share the slots above it; a type-table check for surfaces (`MapEntityTypeSurfacesInvalid`); a debug bookcase in the demo, drawn as an open shelf by the editor app. Non-goals added: hanging items, closed storage, non-rectangular surfaces.
 - 2026-12-14: rest faces: a type lists the faces of its box a carried item may rest on (`LilEntityType.RestFaces`, default `Bottom`, `None` = never carried), replacing "upright relative to the support"; so a book may lie or stand while a vase only stands. The pose is reported as `MapEntityNotOnSurface`; the type check is renamed `MapEntityTypeStackingInvalid` and covers rest faces. Demo books lie or stand.
 - 2026-12-14: part B added (phase B1): bodies clear of boundary thickness, checked on the drawn box (`MapEntityHitsBoundary`, the realizer's offset shared), and the headroom query `FindSurfaceHeadroom`, prompted by a degenerated storey 1 cell high where a table fits but nothing on it does. Stacking states that the placement rules cover a carried item's whole box.
+- 2026-12-14: phase S3 added: stacks of any depth (a support may be carried; compartments below cap what stands above; removal up the chain; the root's offset), and surfaces per rest face (`LilEntitySurface.Face`): a support offers the surfaces of the face it rests on, and a root mounted on a floor or a ceiling rests on the face turned toward it. S1–S2 now name the root (at one level, the support) in shared slots, claims, the `Slots` overload and realization, so S3 only lifts the limit. Non-goal "more than one level" removed; the demo piles books.
+- 2026-12-14: stair shapes (R1) and walking paths (W1) moved here from `UNDERTAKING_05.md`, chosen by the user among its standalone parts (`NodeAllotment` stays in 05). Stair shapes gain concrete rules (`MaxRiser`, `Tread`, the arrival cell per shape, `MapFeatureShapeInvalid`, `MapFeatureRiseUnfit`, `StairRules`); `PathKeeper` gains its design (walkable cells, a tree of shortest routes, one reservation per run) and joins the placeholder's doors.
+- 2026-12-14: R1 gains a placeholder demo: rooms with a side of 7 or more sometimes get a straight staircase onto the roof (no passage, no railing), kept clear by a `reserve.clearance.stairs` reservation bound to it, realized as a `debug.feat.stairs.straight` piece and drawn by the editor app as steps, so a feature can be tested in the editor before 05.
+- 2026-12-14: R1's demo gains a ladder: a room without stairs, 5 × 5 or bigger, sometimes gets a 1 × 1 × 3 ladder against a wall with a `Hole` (no trapdoor) above it in the roof slab, never both stairs and a ladder; kept clear by `reserve.clearance.ladder`, realized as `debug.feat.ladder` (a `Hole` gets no piece) and drawn by the editor app as rails and rungs.

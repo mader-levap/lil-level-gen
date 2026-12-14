@@ -25,9 +25,9 @@ Resources:
   - the full graph contract is part of 05;
   - home's subthemes are building types;
   - levels with several style groups get a simple layout;
-  - stacking is designed here (moved to `UNDERTAKING_03a.md` 2026-12-14).
+  - stacking is designed here (moved to `UNDERTAKING_03a.md` 2026-12-14; stair shapes and `PathKeeper` followed the same day).
 - Open questions 2, 3, 4, 7, 10, 11 and 12 decided 2026-12-13, open questions 1, 6, 8 and 9 on 2026-12-14. Open question 5 deferred 2026-12-14: graph elements are debug spheres for now.
-- Execution starts after 04's phases T1–T7, since every builder here uses the catalog, and after 03a's stacking (S1–S2).
+- Execution starts after 04's phases T1–T7, since every builder here uses the catalog, and after 03a's stacking (S1–S2), stair shapes (R1, before H7) and walking paths (W1, before H4).
 - Stop after every phase.
 
 ## Goals
@@ -196,7 +196,7 @@ Resources:
    - Balconies are planned by the building: stacked in chosen bays, their cells claimed outside the facade, their slabs and railings written by it (W1). This is how a balcony "extrudes outside".
    - The flat that receives a balcony cuts the balcony door (W2).
 10. **Stairs are shaped features; cores span storeys.**
-    - `LilFeature.Shape` is new (see Features). Stairwells and elevator shafts are core areas, children of the building, spanning its storeys, with one landing leaf per storey.
+    - `LilFeature.Shape` is new (see Features; built in `UNDERTAKING_03a.md`, R1). Stairwells and elevator shafts are core areas, children of the building, spanning its storeys, with one landing leaf per storey.
     - A mansion's grand hall is a core too, two storeys high *(decided 2026-12-13, open question 4)*. Other double-height spaces come later.
     - An attic is reached by a hatch plus a ladder.
     - Flat roofs only, and only as structure: nobody walks on them (Non-goals).
@@ -209,7 +209,7 @@ Resources:
     - Stage 2: decor, clutter and lights.
     - A placement planner tries spots in a fixed order (wall runs, corners, under windows, the centre), asks the catalog for candidates that fit (`MaxBox`), and tests each with `FindEntityConflicts`.
 12. **No per-area degeneration overrides yet** *(decided 2026-12-13, open question 7)*. Builders leave `LilMapArea.Degeneration` null, so every area inherits the map's value. Overrides, such as a pristine room in a ruined flat, come later.
-13. **Stacking** *(decided 2026-12-13: designed in 05; mechanism decided 2026-12-14, open question 8: a field, `LilEntity.Support`, one level)*. Entities may stand on other entities' top surfaces. The design moved to `UNDERTAKING_03a.md` 2026-12-14, to be built before 04.
+13. **Stacking** *(decided 2026-12-13: designed in 05; mechanism decided 2026-12-14, open question 8: a field, `LilEntity.Support`, one level)*. Entities may stand on other entities' top surfaces. The design moved to `UNDERTAKING_03a.md` 2026-12-14, to be built before 04. Chains of any depth and surfaces per rest face were added there as phase S3 (2026-12-14).
 14. **Real catalog files live in `Catalog/` at the repository root** *(decided 2026-12-13, open question 2)*: `assets.json`, `degeneration.json` and one file per theme. The library never reads files; tests and the seed sweep load them.
 15. **Opening dressing is part of the opening** *(decided 2026-12-14, open question 9)*. Curtains, blinds, shutters and number plates are asset keys on the opening, picked by the builder that cuts it. See Opening dressing.
 
@@ -272,7 +272,7 @@ Resources:
   - `VerticalAllotment`: nodes to storeys.
 - **Furnishing:**
   - `PlacementPlanner`;
-  - `PathKeeper`: walking paths between doors, as `reserve.path` chains (D11);
+  - `PathKeeper`: walking paths between doors, as `reserve.path` chains (D11); built in `UNDERTAKING_03a.md` (Walking paths, W1);
   - `PoiPlacer`;
   - `Lighting`;
   - `Radiators`;
@@ -441,14 +441,7 @@ These are checked by `BuilderInvariants` in 05's tests, and by 06's validator la
 
 ![Stair shapes on the 1 m grid: a straight flight crossing the slab, stacked U-turn flights in a shaft, and a spiral](img/stairwell.svg)
 
-- **`LilFeature.Shape`** (`EnFeatureShape : byte`): `None` (ladders, ropes, ramps), `Straight`, `UTurn`, `Spiral`.
-  - Stairs need a shape other than `None`.
-  - The validator checks each shape's box against the rise between the slabs at its ends: footprint, height, and the direction against the long side.
-- **Rise and run.** A storey rises 3 m between floors of the same slab type:
-  - 17 risers of about 0.18 m, and treads of about 0.28 m, so about 4.5 m of run;
-  - end heights come from the slabs at each end, as now (01);
-  - a 4 m storey (a mansion's ground storey) needs about 23 risers and 6.2 m of run, so its boxes are larger: `Straight` W × 7 × 5, `UTurn` 2W × 5 × 4. `Spiral` keeps its 2 × 2 footprint and only grows taller.
-  The sizes below are for 3 m storeys.
+- **Shapes and their rules** (`LilFeature.Shape`, rise and run, the box per shape, the checks) moved to `UNDERTAKING_03a.md` (Stair shapes, phase R1) on 2026-12-14. What follows is how the builders use each shape. The sizes are for 3 m storeys; a 4 m storey (a mansion's ground storey) needs larger boxes: `Straight` W × 7 × 5, `UTurn` 2W × 5 × 4, and a taller `Spiral`.
 - **`Straight`:**
   - box W × 5 × 4 (W = 1 or 2);
   - it crosses the upper slab's plane, so the box itself is the stairwell hole (01, Features);
@@ -617,9 +610,8 @@ The catalog data for home (`home.json`), sketched here and written in H3. Lists 
 
 ## Map and data changes
 
-These change the map, world and config formats. That is fine: nothing is released (AGENTS.md). Stacking's changes are `UNDERTAKING_03a.md`'s.
+These change the map, world and config formats. That is fine: nothing is released (AGENTS.md). The changes for stacking and stair shapes are `UNDERTAKING_03a.md`'s.
 
-- `LilFeature.Shape` and `EnFeatureShape`; validator rules per shape.
 - `LilOpening.DressingFront` and `DressingBack`, and the asset kind `Dressing` (through F7).
 - `LilStats.GraphFallbacks`, `PortalFallbacks`.
 - `CnfMap.Start`, `CnfMap.Scale`; `CnfMapDebug.ForcedBuilder` removed.
@@ -638,8 +630,8 @@ Requirements found while designing 05. They are listed here and decided for 04 o
   - `Defaults.Features` by kind and shape;
   - the realizer places stairs and ladders.
 
-  Either 04 takes this into T5, or 05 adds it in H7.
-- **F6. Stacking data.** `ThmAsset.Surfaces` and `ThmAsset.RestFaces` (default `Bottom`), copied by `AddToMap` into `LilEntityType.Surfaces` and `RestFaces` (built in `UNDERTAKING_03a.md`), plus a check: surfaces are boxes within the asset's box (a flat one is open above), only on assets with `Body` occupancy. Required since stacking moved to 03a (2026-12-14): 03a's placeholder demo puts items on the debug table, so T4's `DebugThemeCatalog` must carry its surface. 03a revises D10's "stacking out of scope".
+  Required in 04 (T5) since 2026-12-14: 03a's R1 realizes the placeholder's stairs before 04, so the catalog realizer must keep realizing them, and T4's `DebugThemeCatalog` carries `debug.feat.stairs.straight` and `debug.feat.ladder` as `Feature` assets; T5 also realizes the ladder's `Hole` opening. (Before, either 04 took it into T5 or 05 added it in H7.)
+- **F6. Stacking data.** `ThmAsset.Surfaces` (each with the rest face it holds things on, default `Bottom`, from 03a's S3) and `ThmAsset.RestFaces`, copied by `AddToMap` into `LilEntityType.Surfaces` and `RestFaces` (built in `UNDERTAKING_03a.md`). Carrying is opt-in in the catalog *(decided 2026-12-14)*: an asset that doesn't set its rest faces gets `Bottom` when tagged `tabletop` and `None` otherwise, so a wardrobe can't end up on a table. An asset may set its own, such as a book's `Bottom | XMinus` or a crate's faces for crates stacked on crates. The map layer stays permissive (`LilEntityTypeSpec` defaults to `Bottom`): it judges only what fits, and the catalog says what is meant to be carried. Plus a check: surfaces are boxes within the asset's box (a flat one is open above), each for exactly one face, only on assets with `Body` occupancy. Required since stacking moved to 03a (2026-12-14): 03a's placeholder demo puts items on the debug table, so T4's `DebugThemeCatalog` must carry its surface and give the debug items their rest faces (set, or through `tabletop`), or they would be `None`. 03a revises D10's "stacking out of scope".
 - **F7. Opening dressing** *(form decided 2026-12-14, open question 9; see Opening dressing)*:
   - a new asset kind `Dressing`: `Fits` by opening kind; stretched to the clear area or placed at its pivot; variants; `Parts` for joined openings;
   - `LilOpening.DressingFront` and `DressingBack` (interned asset keys, 0 = none), with `AddToMap` interning them;
@@ -662,7 +654,7 @@ Requirements found while designing 05. They are listed here and decided for 04 o
 
 ## Phases
 
-The prerequisites are 04 T1–T7 and 03a S1–S2. Stop after each phase. Every phase does its level's graph work. Tests mirror the source folders (without `Internal/`) and use hand-made graphs; there are no full-pipeline regression tests (AGENTS.md).
+The prerequisites are 04 T1–T7 and 03a's S1–S2, R1 and W1. Stop after each phase. Every phase does its level's graph work. Tests mirror the source folders (without `Internal/`) and use hand-made graphs; there are no full-pipeline regression tests (AGENTS.md).
 
 - **H1. Framework.**
   - **Context and brief:** `MapBuildContext.Graph`, `AreaBrief`, `Demand`.
@@ -686,7 +678,7 @@ The prerequisites are 04 T1–T7 and 03a S1–S2. Stop after each phase. Every p
     - every zone and function tag that a builder uses exists and has includes, and every knob value a tuning record names exists;
     - the debug graph markers (`debug.poi.*`, `debug.dress.lock`) are included through home's `poi.*` and `lock` tags.
 - **H4. Furnishing and first rooms:**
-  - `PlacementPlanner`, `PathKeeper`, `PoiPlacer` (the debug spheres), `Lighting`, `Radiators`;
+  - `PlacementPlanner`, `PoiPlacer` (the debug spheres), `Lighting`, `Radiators`; rooms keep their paths with `PathKeeper` (03a's W1);
   - the editor app draws the debug graph markers as spheres (sibling repository `lil-level-editor`);
   - the ensembles `BathroomFixtures`, `ShowerSet`, `KitchenRun`, `BedSet`, `SofaSet`;
   - the rooms `room.bathroom`, `room.toilet`, `room.kitchen`, `room.bedroom`, `room.living`, `room.hall`, each standalone.
@@ -704,11 +696,9 @@ The prerequisites are 04 T1–T7 and 03a S1–S2. Stop after each phase. Every p
     - the invariants;
     - circulation rules (`pages/home-program.md`): no bedroom reached only through another bedroom or a bathroom.
 - **H7. Features and cores:**
-  - `EnFeatureShape`;
-  - `StairFlight`, `core.stairs`, `room.landing`, ladders and hatches, `core.elevator`;
-  - feature realization (F5) when 04 didn't take it.
+  - `StairFlight` (sizing boxes with 03a's `StairRules`; `EnFeatureShape` and its checks are 03a's R1), `core.stairs`, `room.landing`, ladders and hatches, `core.elevator`;
+  - home's `Feature` assets for its stairs and ladders (realization itself is 04's, F5).
   - Tests:
-    - shape boxes accepted and refused;
     - stacked U-turns with an open well;
     - a straight flight crossing a slab;
     - the walk of landing nodes, and a sealed flight where it breaks;
@@ -755,7 +745,7 @@ The prerequisites are 04 T1–T7 and 03a S1–S2. Stop after each phase. Every p
    - alternatively the building's front door.
 6. ~~**Who cuts windows.**~~ Decided 2026-12-14: the builder that creates the area behind a window cuts it, in the same step, into the building's bays; the builder that seals an area cuts windows with closed dressing (a lowered roller shutter, drawn curtains) into its bays (see decision 9 and Opening dressing). The building cutting every window up front was rejected.
 7. ~~**Contrast rule tuning.**~~ Decided 2026-12-13: cut. 05 sets no degeneration overrides (decision 12); the pristine room in 04 was only an example of why an area may carry its own degeneration.
-8. ~~**Stacking as a field.**~~ Decided 2026-12-14: a field, `LilEntity.Support`, rather than a D12 link; one level of stacking in 05. The design, with the reasons, moved to `UNDERTAKING_03a.md` 2026-12-14. Rejected: a directed link kind, and a geometric relation with no reference.
+8. ~~**Stacking as a field.**~~ Decided 2026-12-14: a field, `LilEntity.Support`, rather than a D12 link; one level of stacking in 05. The design, with the reasons, moved to `UNDERTAKING_03a.md` 2026-12-14; chains of any depth came later, as 03a's phase S3 (2026-12-14). Rejected: a directed link kind, and a geometric relation with no reference.
 9. ~~**Opening dressing** (F7).~~ Decided 2026-12-14: `LilOpening.DressingFront` and `DressingBack`, asset keys of a new asset kind `Dressing`, picked by the builder that cuts the opening (see Opening dressing). Sealed space uses closed dressing instead of a closed window asset. Rejected: entities bound to the opening with D10 exemptions, and dressed opening assets.
 10. ~~**Sealed space.**~~ Decided 2026-12-13: sealed space is `Reserved` volume, never reachable, with closed-door props where its doors would be. Free void was rejected: it would leave holes in facades seen from balconies.
 11. ~~**The lot.**~~ Decided 2026-12-13: no outdoor spaces for now except balconies. There are no lots, yards, gardens or walkable roofs; everything outside the buildings is void.
@@ -784,3 +774,8 @@ The prerequisites are 04 T1–T7 and 03a S1–S2. Stop after each phase. Every p
 - 2026-12-14: F6 adds rest faces (`ThmAsset.RestFaces`), following 03a: how a carried item may rest, so a book may lie or stand.
 - 2026-12-14: `Clutter` picks surface items by headroom (`FindSurfaceHeadroom`, 03a's new part B: bodies clear of boundary thickness).
 - 2026-12-14: open question 5 deferred. For now graph elements are debug spheres: `debug.poi.start`, `.exit`, `.goal` and `.solution` entities, and the lock dressing `debug.dress.lock` on locked openings (obstacles). Lock families are deferred with it (locked doors are ordinary doors; F14 keeps only `poi.*` and `lock`); the editor app draws the spheres.
+- 2026-12-14: F6 follows 03a's new phase S3 (stacks of any depth): each surface names the rest face it holds things on.
+- 2026-12-14: F6 makes carrying opt-in in the catalog: an asset without its own rest faces gets `Bottom` when tagged `tabletop`, `None` otherwise; the map layer's default stays `Bottom`.
+- 2026-12-14: stair shapes and `PathKeeper` moved to `UNDERTAKING_03a.md` (phases R1 and W1), as standalone parts that need no catalog: Features keeps how builders use each shape, H4 and H7 lose their parts, and the prerequisites add R1 and W1.
+- 2026-12-14: F5 is required in 04 (T5), since 03a's R1 now realizes placeholder stairs onto the roof before 04; H7 keeps only home's feature assets.
+- 2026-12-14: F5 follows 03a's R1 demo, which adds a ladder with a `Hole` above it: the debug catalog carries `debug.feat.ladder`, and T5 realizes `Hole` openings.
