@@ -1665,6 +1665,34 @@ public sealed class MapObjectChecksTests
       Assert.True(editorIssues.Count == 1 && editorIssues[0].Code == EnIssueCode.MapEntityNotOnSurface, "The editor refuses the vase too.");
     }
 
+    [Theory]
+    [InlineData(1.54f, false)]
+    [InlineData(1.57f, true)]
+    public void Validate_RawOverhangingBook_AgreesWithTheEditor(float x, bool isRefused)
+    {
+      // Arrange: A lying book on the table, and a raw book on it shifted along its length (84% or 72% on the cover).
+      var editor = Stacking.CreateEditor();
+      var table = editor.AddEntity(Stacking.Grid(Stacking.Table, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0)));
+      var book = editor.AddEntity(Stacking.On(table, Stacking.PileBook, new Vector3(1.5f, 1.5f, Stacking.TableTop), new LilPoint(1, 1, 0)));
+      var spec = Stacking.On(book, Stacking.PileBook, new Vector3(x, 1.5f, Stacking.TableTop + Stacking.BookThickness), new LilPoint(1, 1, 0));
+      var editorIssues = editor.FindEntityConflicts(spec);
+      var map = editor.Map;
+      map.Entities.Add(new LilEntity
+      {
+        Id = 3, Kind = spec.Kind, Type = spec.Type, SpaceId = spec.SpaceId, Position = spec.Position, Anchor = spec.Anchor, Support = book,
+      });
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: Both refuse it past the limit and accept it below.
+      if (isRefused)
+        IssueAssert.SingleIssue(result, EnIssueCode.MapEntityNotOnSurface, LilIssueSubject.Entity(3), LilIssueSubject.Entity(book));
+      else
+        Assert.True(result.Issues.Count == 0, $"Issues: {string.Join("; ", result.Issues.Select(issue => issue.Message))}");
+      Assert.True((editorIssues.Count > 0) == isRefused, $"The editor agrees: {string.Join("; ", editorIssues.Select(issue => issue.Message))}");
+    }
+
     [Fact]
     public void Validate_RawStandingBookWithPivotInTheCellAbove_IsClean()
     {

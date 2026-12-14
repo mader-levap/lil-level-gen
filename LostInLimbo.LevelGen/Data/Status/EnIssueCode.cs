@@ -303,8 +303,9 @@ public enum EnIssueCode : ushort
   MapEntitySupportInvalid,
   /// <summary>
   /// A carried entity doesn't rest on its support: the support rests on no face (so it carries nothing), no rest face is
-  /// turned down, its box bottom is at the height of no surface of the face the support rests on, its box lies outside
-  /// every such surface at that height, or it rises above a compartment that a support below it stands in.
+  /// turned down, its box bottom is at the height of no surface of the face the support rests on, no such surface at that
+  /// height holds it (less than 80% of its face in contact on an open surface; not wholly inside a compartment), or it
+  /// rises above a compartment that a support below it stands in.
   /// </summary>
   MapEntityNotOnSurface,
   /// <summary>Two carried <c>Body</c> entities on the same root overlap (exact box test; touching is allowed).</summary>

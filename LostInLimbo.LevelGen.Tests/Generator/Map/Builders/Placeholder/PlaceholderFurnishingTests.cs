@@ -813,6 +813,51 @@ public sealed class PlaceholderFurnishingTests
     }
 
     [Fact]
+    public void SurfaceItems_AcrossSeeds_SomeAreTwisted_SomeOverhang_AllWithinTheLimits()
+    {
+      const float twistTolerance = 1e-3f;
+      var (twisted, overhanging) = (0, 0);
+      foreach (var seed in ManySeeds)
+      {
+        // Arrange: A completed map.
+        var map = CompletedWorld(seed).Map;
+
+        foreach (var entity in EntitiesOf(map, [.. SurfaceItems]))
+        {
+          // Act: The item's turn and box in its support's rest frame, and the surface it stands on.
+          var support = map.Entities[entity.Support - 1];
+          var frame = SupportFrame.Frame(support, SupportFrame.RestingFace(map, support));
+          var toFrame = Quaternion.Inverse(frame);
+          var relative = Quaternion.Concatenate(entity.Rotation, toFrame);
+          var what = $"Seed {seed}, {ItemOf(map, entity).Key} {entity.Id}";
+
+          // The twist off the nearest quarter turn, from the item's most level local axis.
+          var horizontal = new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ }.Select(axis => Vector3.Transform(axis, relative))
+            .OrderBy(axis => MathF.Abs(axis.Z)).First();
+          var angle = MathF.Atan2(horizontal.Y, horizontal.X);
+          var offQuarter = MathF.Abs(MathF.IEEERemainder(angle, MathF.PI / 2));
+          if (offQuarter > twistTolerance) twisted++;
+
+          var standing = StandingOf(map, entity);
+          var surface = map.EntityTypes[support.Type].Surfaces[standing.Surface];
+          var (surfaceMin, surfaceMax) = SupportFrame.SurfaceBounds(surface);
+          var local = Vector3.Transform(entity.Position - support.Position, toFrame);
+          var (min, max) = StackingRules.TurnedBounds(map.EntityTypes[entity.Type], relative);
+          var isOut = local.X + min.X < surfaceMin.X - Tolerance || local.X + max.X > surfaceMax.X + Tolerance
+            || local.Y + min.Y < surfaceMin.Y - Tolerance || local.Y + max.Y > surfaceMax.Y + Tolerance;
+          if (isOut) overhanging++;
+
+          // Assert: The twist stays within its maximum; only open surfaces are overhung.
+          Assert.True(offQuarter <= MaxSurfaceItemTwist + twistTolerance, $"{what}: twisted {offQuarter} rad.");
+          Assert.True(!isOut || surface.IsOpenAbove, $"{what}: pokes out of a compartment.");
+        }
+      }
+
+      // Assert: Across seeds, items are twisted and some reach past an edge.
+      Assert.True(twisted > 0 && overhanging > 0, $"Twisted {twisted}, overhanging {overhanging}.");
+    }
+
+    [Fact]
     public void FittingFaces_ByHeadroom_BooksLieThenStand_VaseNeedsItsHeight()
     {
       // Act/Assert: A book lies in 0.1 m and also stands in 0.3 m (on its 0.25 m edge); nothing fits in 0.03 m; the vase

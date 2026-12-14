@@ -45,14 +45,16 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// fallbacks; the first lamp key; per placement try, the candidate (floor: quarter turn, then cell; wall:
 /// column; ceiling: cell); the second-light roll and key; the prop area target; per prop pick, the weighted key, then
 /// its tries; then per support with surfaces (in placement order), per surface, per item roll: the roll, then the item,
-/// the rest face, the quarter turn and per try the spot (X, then Y), then, for a placed item with a surface of the face
+/// the rest face, the quarter turn, the twist and per try the spot (X, then Y), then, for a placed item with a surface of the face
 /// it rests on, its pile: per level the roll, then the item as above. Deterministic for the same room and random sequence.
 /// </para>
 /// <para>
 /// Small items (<see cref="SurfaceItems"/>) are carried: they stand on a surface of a table or a bookcase, rest on one
 /// of their rest faces whose height fits the surface's headroom, take the support's cell as anchor and claim no floor.
 /// A lying book may get a pile on its cover, up to <see cref="MaxPileDepth"/> items above the furniture; a vase or a
-/// standing book ends it, and so does the board above in a compartment (through the headroom).
+/// standing book ends it, and so does the board above in a compartment (through the headroom). Items get a twist of up
+/// to <see cref="MaxSurfaceItemTwist"/> and may overhang an open surface as far as
+/// <see cref="StackingRules.MinContactFraction"/> allows; spots that overhang too far are refused tries.
 /// </para>
 /// </remarks>
 internal static class PlaceholderFurnishing
@@ -96,7 +98,13 @@ internal static class PlaceholderFurnishing
   public const float SurfaceItemChance = 0.5f;
 
   /// <summary>Random spots tried per surface item before skipping it.</summary>
-  public const int SurfaceItemTries = 4;
+  public const int SurfaceItemTries = 6;
+
+  /// <summary>
+  /// Largest twist of a surface item on top of its quarter turn, radians (20°), either way, so items are not neatly
+  /// aligned with their support.
+  /// </summary>
+  public const float MaxSurfaceItemTwist = 20f * MathF.PI / 180f;
 
   /// <summary>Most items in one pile on a piece of furniture, counting the one standing on the furniture.</summary>
   public const int MaxPileDepth = 3;
@@ -623,8 +631,9 @@ internal static class PlaceholderFurnishing
 
     /// <summary>
     /// One item on a surface of the face its support rests on: a random item among those that fit its headroom in some
-    /// pose, a random rest face that fits, a random quarter turn, then up to <see cref="SurfaceItemTries"/> random spots
-    /// where its plan fits, each tried through the editor's rules. Placed in the support's rest frame
+    /// pose, a random rest face that fits, a random quarter turn and twist, then up to <see cref="SurfaceItemTries"/>
+    /// random spots where its plan fits (on an open surface widened by the overhang
+    /// <see cref="StackingRules.MinContactFraction"/> may allow), each tried through the editor's rules. Placed in the support's rest frame
     /// (<see cref="SupportFrame.Frame"/>). Null when no item fits the surface or no spot is free.
     /// </summary>
     /// <returns>The placed item's id and definition, or null.</returns>
@@ -635,11 +644,16 @@ internal static class PlaceholderFurnishing
       var item = fitting[Random.NextInt(fitting.Count)];
       var faces = FittingFaces(item, headroom);
       var face = faces[Random.NextInt(faces.Count)];
-      var quarter = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Random.NextInt(4) * MathF.PI / 2);
-      var relative = Quaternion.Concatenate(StackingRules.RestRotation(face), quarter); // rest face down, then the turn
+      var quarter = Random.NextInt(4) * MathF.PI / 2;
+      var twist = Random.NextFloat(-MaxSurfaceItemTwist, MaxSurfaceItemTwist);
+      var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, quarter + twist);
+      var relative = Quaternion.Concatenate(StackingRules.RestRotation(face), turn); // rest face down, then the turn
       var (min, max) = StackingRules.TurnedBounds(item.BoxMin, item.BoxMax, relative);
       var (surfaceMin, surfaceMax) = SupportFrame.SurfaceBounds(surface);
-      var (freeX, freeY) = (surfaceMax.X - surfaceMin.X - (max.X - min.X), surfaceMax.Y - surfaceMin.Y - (max.Y - min.Y));
+      // Open surfaces: the box may reach past each edge by the share that may overhang (the rule decides per spot).
+      var overhang = surface.IsOpenAbove ? 1f - StackingRules.MinContactFraction : 0f;
+      var (reachX, reachY) = (overhang * (max.X - min.X), overhang * (max.Y - min.Y));
+      var (freeX, freeY) = (surfaceMax.X - surfaceMin.X - (max.X - min.X) + 2 * reachX, surfaceMax.Y - surfaceMin.Y - (max.Y - min.Y) + 2 * reachY);
       if (freeX < 0 || freeY < 0) return null;
 
       var editor = _context.Editor;
@@ -648,8 +662,8 @@ internal static class PlaceholderFurnishing
       var supportCells = Api.Map.EntityFootprint.Cells(support, editor.Map.EntityTypes[support.Type]);
       for (var attempt = 0; attempt < SurfaceItemTries; attempt++)
       {
-        var local = new Vector3(surfaceMin.X + Random.NextFloat(0f, freeX) - min.X,
-          surfaceMin.Y + Random.NextFloat(0f, freeY) - min.Y, surfaceMin.Z - min.Z);
+        var local = new Vector3(surfaceMin.X - reachX + Random.NextFloat(0f, freeX) - min.X,
+          surfaceMin.Y - reachY + Random.NextFloat(0f, freeY) - min.Y, surfaceMin.Z - min.Z);
         var position = support.Position + Vector3.Transform(local, frame);
         var anchor = SurfaceAnchor(position, supportCells);
         var spec = new LilEntitySpec

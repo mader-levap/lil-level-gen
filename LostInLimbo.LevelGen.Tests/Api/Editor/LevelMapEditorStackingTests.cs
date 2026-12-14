@@ -627,4 +627,75 @@ public sealed class LevelMapEditorStackingTests
       Assert.True(editor.FindEntityConflicts(OnTable(table, Keys, 1.5f, 1.5f)).Count == 0, "The spot is free again.");
     }
   }
+
+  /// <summary>Overhang and yaw: an item may reach past an open surface while enough of its face in contact lies on it.</summary>
+  public sealed class OverhangTests
+  {
+    /// <summary>The cover height of a book lying on a book on the table.</summary>
+    private const float OnBook = TableTop + BookThickness;
+
+    /// <summary>A turn about up by degrees.</summary>
+    private static Quaternion Yaw(float degrees) => Quaternion.CreateFromAxisAngle(Vector3.UnitZ, degrees * MathF.PI / 180f);
+
+    [Fact]
+    public void BookOnABook_Shifted4cm_IsAllowed_7cm_IsRefused()
+    {
+      // Arrange: A lying book on the table (cover 0.25 m long along X).
+      var editor = WithTable(out var table);
+      var bottom = editor.AddEntity(OnTable(table, PileBook, 1.5f, 1.5f));
+
+      // Act: A book on it shifted along its length: 84% on the cover, then 72%.
+      var shifted4 = editor.FindEntityConflicts(On(bottom, PileBook, new Vector3(1.54f, 1.5f, OnBook), new LilPoint(1, 1, 0)));
+      var shifted7 = editor.FindEntityConflicts(On(bottom, PileBook, new Vector3(1.57f, 1.5f, OnBook), new LilPoint(1, 1, 0)));
+
+      // Assert: Below the limit it is fine; past it the book lies on no surface.
+      Assert.True(shifted4.Count == 0, $"4 cm: {string.Join("; ", shifted4.Select(issue => issue.Message))}");
+      AssertSingle(shifted7, EnIssueCode.MapEntityNotOnSurface, LilIssueSubject.Entity(bottom));
+    }
+
+    [Fact]
+    public void BookOnABook_Turned10Degrees_IsAllowed_Turned90_IsRefused()
+    {
+      // Arrange: A lying book on the table.
+      var editor = WithTable(out var table);
+      var bottom = editor.AddEntity(OnTable(table, PileBook, 1.5f, 1.5f));
+
+      // Act: A book on it in place, turned 10° (92% on the cover), then 90° (72%).
+      var turned10 = editor.FindEntityConflicts(On(bottom, PileBook, new Vector3(1.5f, 1.5f, OnBook), new LilPoint(1, 1, 0), Yaw(10f)));
+      var turned90 = editor.FindEntityConflicts(On(bottom, PileBook, new Vector3(1.5f, 1.5f, OnBook), new LilPoint(1, 1, 0), Yaw(90f)));
+
+      // Assert: A slight twist rests; a crossed book hangs out too far.
+      Assert.True(turned10.Count == 0, $"10°: {string.Join("; ", turned10.Select(issue => issue.Message))}");
+      AssertSingle(turned90, EnIssueCode.MapEntityNotOnSurface, LilIssueSubject.Entity(bottom));
+    }
+
+    [Fact]
+    public void VaseOverTheTableEdge_15Percent_IsAllowed_25Percent_IsRefused()
+    {
+      // Arrange: The table (top up to x = 1.9).
+      var editor = WithTable(out var table);
+
+      // Act: A vase (0.15 m wide) reaching past the edge by 15%, then by 25%.
+      var out15 = editor.FindEntityConflicts(OnTable(table, Vase, 1.9f - 0.075f + 0.0225f, 1.5f));
+      var out25 = editor.FindEntityConflicts(OnTable(table, Vase, 1.9f - 0.075f + 0.0375f, 1.5f));
+
+      // Assert: Only the second is too far out.
+      Assert.True(out15.Count == 0, $"15%: {string.Join("; ", out15.Select(issue => issue.Message))}");
+      AssertSingle(out25, EnIssueCode.MapEntityNotOnSurface, LilIssueSubject.Entity(table));
+    }
+
+    [Fact]
+    public void BookPokingOutOfACompartment_IsRefused()
+    {
+      // Arrange: An open box on the table; its compartment reaches 0.18 m from its centre.
+      var editor = WithTable(out var table);
+      var box = editor.AddEntity(OnTable(table, OpenBox, 1.5f, 1.5f));
+
+      // Act: A book in it, 1.5 cm through the wall (94% of its face on the compartment's floor).
+      var issues = editor.FindEntityConflicts(On(box, PileBook, new Vector3(1.57f, 1.5f, TableTop + OpenBoxFloor), new LilPoint(1, 1, 0)));
+
+      // Assert: A compartment's walls allow no overhang.
+      AssertSingle(issues, EnIssueCode.MapEntityNotOnSurface, LilIssueSubject.Entity(box));
+    }
+  }
 }

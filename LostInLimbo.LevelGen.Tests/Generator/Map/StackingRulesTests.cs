@@ -123,7 +123,133 @@ public sealed class StackingRulesTests
 
       // Assert: Both are refused, each for its reason.
       Assert.True(floatingProblem is not null && floatingProblem.Contains("no surface"), $"Floating: {floatingProblem}");
-      Assert.True(outsideProblem is not null && outsideProblem.Contains("outside every surface"), $"Outside: {outsideProblem}");
+      Assert.True(outsideProblem is not null && outsideProblem.Contains("rests less than"), $"Outside: {outsideProblem}");
+    }
+  }
+
+  /// <summary>Overhang over an open surface: allowed while the face in contact lies on it by the minimum share.</summary>
+  public sealed class OverhangPoseTests
+  {
+    [Theory]
+    [MemberData(nameof(SupportPoses), MemberType = typeof(StackingRulesTests))]
+    public void PoseProblem_OverhangBelowTheLimit_IsNull_AboveIt_IsReported(string pose)
+    {
+      // Arrange: A brick 0.2 m long over the crate's edge (x = 0.5): 15% out (0.43), then 25% out (0.45).
+      var crate = Crate(pose);
+      var allowed = BrickOnCrate(crate, Quaternion.Identity, new Vector3(0.43f, 0f, 0f));
+      var refused = BrickOnCrate(crate, Quaternion.Identity, new Vector3(0.45f, 0f, 0f));
+
+      // Act: Test both.
+      var allowedProblem = StackingRules.PoseProblem(new LilMap(), allowed, BrickType, crate, CrateType);
+      var refusedProblem = StackingRules.PoseProblem(new LilMap(), refused, BrickType, crate, CrateType);
+
+      // Assert: 85% on the top rests; 75% does not.
+      Assert.True(allowedProblem is null, $"15% overhang on a {pose} crate should rest: {allowedProblem}");
+      Assert.True(refusedProblem is not null && refusedProblem.Contains("rests less than"), $"25% overhang: {refusedProblem}");
+    }
+
+    [Fact]
+    public void PoseProblem_OverhangOnItsSide_CountsTheFaceThatIsDown()
+    {
+      // Arrange: The brick standing on its XMinus face (0.05 m along X × 0.1 m in plan, spanning x = offset − 0.05 .. offset),
+      // past the crate's edge (x = 0.5): 10% out, then 40% out.
+      var crate = Crate("upright");
+      var onSide = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathF.PI / 2);
+      var allowed = BrickOnCrate(crate, onSide, new Vector3(0.505f, 0f, 0f));
+      var refused = BrickOnCrate(crate, onSide, new Vector3(0.52f, 0f, 0f));
+
+      // Act: Test both.
+      var allowedProblem = StackingRules.PoseProblem(new LilMap(), allowed, BrickType, crate, CrateType);
+      var refusedProblem = StackingRules.PoseProblem(new LilMap(), refused, BrickType, crate, CrateType);
+
+      // Assert: 10% out rests; 40% out does not (the down face, not the long side, is measured).
+      Assert.True(allowedProblem is null, $"10% out should rest: {allowedProblem}");
+      Assert.True(refusedProblem is not null && refusedProblem.Contains("rests less than"), $"40% out: {refusedProblem}");
+    }
+
+    [Fact]
+    public void PoseProblem_AnyYawInsideTheSurface_IsNull()
+    {
+      // Arrange: The brick turned 37° about up, in the middle of the crate.
+      var crate = Crate("turned");
+      var brick = BrickOnCrate(crate, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 37f * MathF.PI / 180f), Vector3.Zero);
+
+      // Act: Test the pose.
+      var problem = StackingRules.PoseProblem(new LilMap(), brick, BrickType, crate, CrateType);
+
+      // Assert: It rests.
+      Assert.True(problem is null, $"A turned brick inside the top should rest: {problem}");
+    }
+  }
+
+  /// <summary>The share of a polygon inside a rectangle.</summary>
+  public sealed class ContactFractionTests
+  {
+    /// <summary>Tolerance of the computed shares.</summary>
+    private const float Tolerance = 1e-4f;
+
+    /// <summary>The rectangle of a book's cover, 0.25 × 0.18 m about the origin.</summary>
+    private static readonly (Vector2 Min, Vector2 Max) Cover = (new Vector2(-0.125f, -0.09f), new Vector2(0.125f, 0.09f));
+
+    /// <summary>The cover's corners turned by an angle about the origin and moved, counter-clockwise.</summary>
+    private static Vector2[] TurnedCover(float degrees, Vector2 offset)
+    {
+      var rotation = Matrix3x2.CreateRotation(degrees * MathF.PI / 180f);
+      return
+      [
+        Vector2.Transform(new Vector2(-0.125f, -0.09f), rotation) + offset, Vector2.Transform(new Vector2(0.125f, -0.09f), rotation) + offset,
+        Vector2.Transform(new Vector2(0.125f, 0.09f), rotation) + offset, Vector2.Transform(new Vector2(-0.125f, 0.09f), rotation) + offset,
+      ];
+    }
+
+    [Theory]
+    [InlineData(0f, 0f, 0f, 1f)]
+    [InlineData(0f, 0.05f, 0f, 0.8f)]
+    [InlineData(0f, -0.07f, 0f, 0.72f)]
+    [InlineData(0f, 0.04f, 0.018f, 0.84f * 0.9f)]
+    [InlineData(0f, 0.3f, 0f, 0f)]
+    [InlineData(90f, 0f, 0f, 0.72f)]
+    [InlineData(10f, 0f, 0f, 0.92175f)]
+    public void ContactFraction_OfTheCoverOnItself_IsTheSharedArea(float degrees, float x, float y, float expected)
+    {
+      // Arrange: The cover turned and moved over itself.
+      var polygon = TurnedCover(degrees, new Vector2(x, y));
+
+      // Act: Measure the share.
+      var fraction = StackingRules.ContactFraction(polygon, Cover.Min, Cover.Max);
+
+      // Assert: Equal to the overlap of the two rectangles over one cover's area.
+      Assert.True(MathF.Abs(fraction - expected) < Tolerance, $"{degrees}° moved ({x}, {y}): expected {expected}, got {fraction}.");
+    }
+
+    [Fact]
+    public void ContactFraction_SmallItemTurnedInside_IsOne_EitherWinding()
+    {
+      // Arrange: A 4 cm square turned 45° in the cover's middle, in both windings.
+      var square = new[] { new Vector2(0.02f, 0f), new Vector2(0f, 0.02f), new Vector2(-0.02f, 0f), new Vector2(0f, -0.02f) };
+      var reversed = square.Reverse().ToArray();
+
+      // Act: Measure both.
+      var counter = StackingRules.ContactFraction(square, Cover.Min, Cover.Max);
+      var clockwise = StackingRules.ContactFraction(reversed, Cover.Min, Cover.Max);
+
+      // Assert: Wholly on it.
+      Assert.True(MathF.Abs(counter - 1f) < Tolerance && MathF.Abs(clockwise - 1f) < Tolerance, $"Shares {counter}, {clockwise}.");
+    }
+
+    [Fact]
+    public void ContactFraction_DegenerateFace_CountsItsCentre()
+    {
+      // Arrange: A face with no area (a line), its centre on the cover, then off it.
+      var inside = new[] { new Vector2(-0.05f, 0f), new Vector2(0.05f, 0f), new Vector2(0.05f, 0f), new Vector2(-0.05f, 0f) };
+      var outside = inside.Select(corner => corner + new Vector2(0.2f, 0f)).ToArray();
+
+      // Act: Measure both.
+      var on = StackingRules.ContactFraction(inside, Cover.Min, Cover.Max);
+      var off = StackingRules.ContactFraction(outside, Cover.Min, Cover.Max);
+
+      // Assert: All or nothing by its centre.
+      Assert.True(on == 1f && off == 0f, $"Centre on: {on}; centre off: {off}.");
     }
   }
 

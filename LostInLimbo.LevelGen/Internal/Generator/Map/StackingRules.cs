@@ -18,6 +18,9 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// <remarks>
 /// The root of a carried entity is the entity on the grid at the bottom of its chain of supports. Chains have no
 /// depth limit: supports have lower ids, so they can't loop. Which way is up comes from <see cref="SupportFrame"/>.
+/// An item may overhang an open surface by up to 1 − <see cref="MinContactFraction"/> of its face in contact, at any
+/// yaw. The overhanging part is not tested against the support's own box (the stack-overlap test skips supports
+/// below), which is harmless while open surfaces lie on top of their boxes.
 /// </remarks>
 internal static class StackingRules
 {
@@ -158,8 +161,9 @@ internal static class StackingRules
   /// (<see cref="SupportFrame.Frame"/>, the face it rests on turned down): the support rests on no face
   /// (<see cref="SupportFrame.RestingFace"/>); no rest face of the entity is turned down (its turned outward normal has
   /// Z above −1 + <see cref="MapTolerances.RotationEpsilon"/>); the turned box's bottom is at the height of no surface
-  /// of that face (within <see cref="MapTolerances.PositionEpsilon"/>); the box lies inside none of them at that height
-  /// (in plan, and under the top of a compartment; within the epsilon); or its top rises above a compartment that a
+  /// of that face (within <see cref="MapTolerances.PositionEpsilon"/>); none of them at that height holds it (an open
+  /// surface under less than <see cref="MinContactFraction"/> of the face in contact, a compartment not around the whole
+  /// box in plan and under its top; within the epsilon); or its top rises above a compartment that a
   /// support below stands in (<see cref="SupportFrame.CompartmentCap"/>).
   /// </summary>
   /// <param name="map">The map (for the chain below the support).</param>
@@ -179,7 +183,7 @@ internal static class StackingRules
     var seat = Seat(entity, type, support, supportType, face, out var atHeight);
     if (seat < 0)
       return atHeight
-        ? $"its box lies outside every surface of its support {support.Id} (resting on {face}) at its height"
+        ? $"it rests less than {MinContactFraction:P0} on any surface of its support {support.Id} (resting on {face}) at its height, or pokes out of a compartment"
         : $"its box bottom is at no surface of its support {support.Id} (resting on {face})";
     if (support.Support == 0) return null;
 
@@ -195,8 +199,10 @@ internal static class StackingRules
 
   /// <summary>
   /// The surface of a support an entity stands on, tested in the support's rest frame for a face: the first surface of
-  /// that face whose height is the turned box's bottom and which holds the box (in plan, and under the top of a
-  /// compartment), all within <see cref="MapTolerances.PositionEpsilon"/>. Rest faces are not checked.
+  /// that face whose height is the turned box's bottom and which holds the box, all within
+  /// <see cref="MapTolerances.PositionEpsilon"/>. An open surface holds it when at least <see cref="MinContactFraction"/>
+  /// of the box face that points down (in plan) lies on it, so the box may overhang; a compartment holds it when the
+  /// whole box lies inside in plan and under its top. Rest faces are not checked.
   /// </summary>
   /// <param name="entity">The carried entity; finite position and unit rotation.</param>
   /// <param name="type">Its entity type.</param>
@@ -220,6 +226,7 @@ internal static class StackingRules
 
     const float epsilon = MapTolerances.PositionEpsilon;
     atHeight = false;
+    Vector2[]? contact = null;
     for (var index = 0; index < supportType.Surfaces.Count; index++)
     {
       var surface = supportType.Surfaces[index];
@@ -227,11 +234,130 @@ internal static class StackingRules
       var (surfaceMin, surfaceMax) = SupportFrame.SurfaceBounds(surface);
       if (MathF.Abs(min.Z - surfaceMin.Z) > epsilon) continue;
       atHeight = true;
+      if (surface.IsOpenAbove)
+      {
+        // Open surface: overhang is allowed while enough of the face in contact lies on it.
+        contact ??= LowestFace(entity, type, support.Position, toFrame);
+        var fraction = ContactFraction(contact, new Vector2(surfaceMin.X, surfaceMin.Y), new Vector2(surfaceMax.X, surfaceMax.Y));
+        if (fraction >= MinContactFraction - ContactFractionEpsilon) return index;
+        continue;
+      }
+      // Compartment: its walls allow no overhang, and the box stays under its top.
       var inPlan = min.X >= surfaceMin.X - epsilon && max.X <= surfaceMax.X + epsilon
         && min.Y >= surfaceMin.Y - epsilon && max.Y <= surfaceMax.Y + epsilon;
-      if (inPlan && (surface.IsOpenAbove || max.Z <= surfaceMax.Z + epsilon)) return index;
+      if (inPlan && max.Z <= surfaceMax.Z + epsilon) return index;
     }
     return -1;
+  }
+
+  /// <summary>
+  /// The least share of an item's face in contact (the box face turned down onto the surface) that must lie on an open
+  /// surface. The rest may overhang; centre of mass is not considered.
+  /// </summary>
+  public const float MinContactFraction = 0.8f;
+
+  /// <summary>Slack on <see cref="MinContactFraction"/> for float rounding.</summary>
+  private const float ContactFractionEpsilon = 1e-4f;
+
+  /// <summary>
+  /// The share of a convex polygon's area that lies inside an axis-aligned rectangle (clipped by its four edges).
+  /// A polygon of almost no area (under <see cref="MapTolerances.PositionEpsilon"/> squared) counts as 1 when its
+  /// centre lies in the rectangle (within that epsilon), else 0.
+  /// </summary>
+  /// <param name="polygon">Corners of a convex polygon, in order (either winding); at least 3 for a non-zero area.</param>
+  /// <param name="rectangleMin">Minimum corner of the rectangle.</param>
+  /// <param name="rectangleMax">Maximum corner of the rectangle.</param>
+  /// <returns>A value in 0..1.</returns>
+  public static float ContactFraction(IReadOnlyList<Vector2> polygon, Vector2 rectangleMin, Vector2 rectangleMax)
+  {
+    const float epsilon = MapTolerances.PositionEpsilon;
+    var area = MathF.Abs(SignedArea(polygon));
+    if (area < epsilon * epsilon)
+    {
+      var centre = Vector2.Zero;
+      foreach (var corner in polygon) centre += corner;
+      if (polygon.Count > 0) centre /= polygon.Count;
+      var inside = centre.X >= rectangleMin.X - epsilon && centre.X <= rectangleMax.X + epsilon
+        && centre.Y >= rectangleMin.Y - epsilon && centre.Y <= rectangleMax.Y + epsilon;
+      return inside ? 1f : 0f;
+    }
+
+    var clipped = new List<Vector2>(polygon);
+    clipped = Clip(clipped, point => point.X - rectangleMin.X);
+    clipped = Clip(clipped, point => rectangleMax.X - point.X);
+    clipped = Clip(clipped, point => point.Y - rectangleMin.Y);
+    clipped = Clip(clipped, point => rectangleMax.Y - point.Y);
+    return MathF.Min(1f, MathF.Abs(SignedArea(clipped)) / area);
+  }
+
+  /// <summary>
+  /// One step of Sutherland–Hodgman: the part of a polygon where an inside measure is at least 0 (a half-plane whose
+  /// edge is an edge of the rectangle).
+  /// </summary>
+  private static List<Vector2> Clip(List<Vector2> polygon, Func<Vector2, float> inside)
+  {
+    var result = new List<Vector2>(polygon.Count + 1);
+    for (var index = 0; index < polygon.Count; index++)
+    {
+      var current = polygon[index];
+      var next = polygon[(index + 1) % polygon.Count];
+      var (currentIn, nextIn) = (inside(current), inside(next));
+      if (currentIn >= 0) result.Add(current);
+      if ((currentIn >= 0) != (nextIn >= 0))
+      {
+        // The edge crosses the clip line: add the crossing point, exact on the clip axis.
+        var crossing = current + (next - current) * (currentIn / (currentIn - nextIn));
+        result.Add(crossing);
+      }
+    }
+    return result;
+  }
+
+  /// <summary>Signed area of a polygon (shoelace formula); positive for counter-clockwise corners.</summary>
+  private static float SignedArea(IReadOnlyList<Vector2> polygon)
+  {
+    var twice = 0f;
+    for (var index = 0; index < polygon.Count; index++)
+    {
+      var (current, next) = (polygon[index], polygon[(index + 1) % polygon.Count]);
+      twice += current.X * next.Y - next.X * current.Y;
+    }
+    return twice / 2;
+  }
+
+  /// <summary>
+  /// The face of an entity's box that points most down in a support's rest frame, as its 4 corners in plan (X, Y of
+  /// that frame, relative to the support's pivot), in order around the face.
+  /// </summary>
+  private static Vector2[] LowestFace(LilEntity entity, LilEntityType type, Vector3 supportPosition, Quaternion toFrame)
+  {
+    var (lowest, lowestZ) = (FaceNormals[0], float.PositiveInfinity);
+    foreach (var candidate in FaceNormals)
+    {
+      var z = Vector3.Transform(Vector3.Transform(candidate.Normal, entity.Rotation), toFrame).Z;
+      if (z < lowestZ) (lowest, lowestZ) = (candidate, z);
+    }
+
+    var (boxMin, boxMax) = (type.BoxMin, type.BoxMax);
+    var normal = lowest.Normal;
+    // The face's plane on its axis, then its rectangle walked around on the other two axes.
+    var axis = normal.X != 0 ? 0 : normal.Y != 0 ? 1 : 2;
+    var level = Component(normal, axis) < 0 ? Component(boxMin, axis) : Component(boxMax, axis);
+    var (first, second) = ((axis + 1) % 3, (axis + 2) % 3);
+    var walk = new[] { (false, false), (true, false), (true, true), (false, true) };
+    var corners = new Vector2[4];
+    for (var index = 0; index < 4; index++)
+    {
+      var (atFirstMax, atSecondMax) = walk[index];
+      var local = new float[3];
+      local[axis] = level;
+      local[first] = atFirstMax ? Component(boxMax, first) : Component(boxMin, first);
+      local[second] = atSecondMax ? Component(boxMax, second) : Component(boxMin, second);
+      var corner = new Vector3(local[0], local[1], local[2]);
+      var inFrame = Vector3.Transform(Vector3.Transform(corner, entity.Rotation) + entity.Position - supportPosition, toFrame);
+      corners[index] = new Vector2(inFrame.X, inFrame.Y);
+    }
+    return corners;
   }
 
   /// <summary>
