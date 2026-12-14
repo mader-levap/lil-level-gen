@@ -65,8 +65,11 @@ public sealed class LevelMapEditorCollisionTests
   /// <summary>The lamp standing in the middle of cell (1, 1, 0).</summary>
   private static readonly LilEntitySpec LampSpec = Prop(Lamp, new Vector3(1.5f, 1.5f, 0), new LilPoint(1, 1, 0));
 
-  /// <summary>The wardrobe with its back 0.05 m from the south wall, in cell (1, 0, 0).</summary>
-  private static readonly LilEntitySpec WardrobeSpec = Prop(Wardrobe, new Vector3(1.5f, 0.05f, 0), new LilPoint(1, 0, 0));
+  /// <summary>
+  /// The wardrobe with its back flush with the south wall, in cell (1, 0, 0). (A gap smaller than half the wall's
+  /// thickness would draw it into the wall.)
+  /// </summary>
+  private static readonly LilEntitySpec WardrobeSpec = Prop(Wardrobe, new Vector3(1.5f, 0, 0), new LilPoint(1, 0, 0));
 
   /// <summary>The painting on the south wall of cell (1, 0, 0).</summary>
   private static readonly LilEntitySpec PaintingSpec = Prop(Painting, new Vector3(1.5f, 0, 0.3f), new LilPoint(1, 0, 0), EnMount.YMinus);

@@ -36,8 +36,8 @@ internal static partial class TestMaps
     /// <summary>Height of the nightstand's top surface (open), metres.</summary>
     public const float NightstandTop = 0.5f;
 
-    /// <summary>The bookcase's compartment: from 0.05 to 0.45 m (0.4 m high); its open top is at 1.4 m.</summary>
-    public const float CompartmentBottom = 0.05f, CompartmentTop = 0.45f, BookcaseTop = 1.4f;
+    /// <summary>The bookcase's compartment: from 0.05 to 0.45 m (0.4 m high); its open top is at 1.3 m, so a vase on it clears the ceiling slab.</summary>
+    public const float CompartmentBottom = 0.05f, CompartmentTop = 0.45f, BookcaseTop = 1.3f;
 
     /// <summary>Height of the dresser's top surface (open), metres.</summary>
     public const float DresserTop = 0.9f;

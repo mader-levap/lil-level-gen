@@ -313,7 +313,7 @@ internal static partial class MapObjectChecks
       }
 
       var slots = root is null ? EntityFootprint.Slots(entity, type) : EntityFootprint.Slots(entity, type, root, map.EntityTypes[root.Type]);
-      EntityPlacementRules.CheckPlacement(map, space, entity, type, slots, name, issues, subject);
+      EntityPlacementRules.CheckPlacement(map, space, entity, type, root ?? entity, slots, name, issues, subject);
 
       var rootId = root?.Id ?? 0;
       foreach (var (holder, cell) in occupancy.FindOverlaps(entity.Kind, rootId, slots))

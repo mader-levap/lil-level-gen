@@ -72,10 +72,6 @@ internal static class MapRealizerPlaceholder
   /// </summary>
   public const string Filler3Key = "debug.geo.filler3";
 
-  /// <summary>The six cell faces, in <see cref="EnMount"/> order.</summary>
-  private static readonly EnMount[] Directions =
-    [EnMount.Floor, EnMount.Ceiling, EnMount.XMinus, EnMount.XPlus, EnMount.YMinus, EnMount.YPlus];
-
   /// <summary>
   /// Intern the realizer's own piece keys (doorway and the window parts). The map generator calls it when it starts a map, so
   /// the string table does not depend on where generation stops to realize. Idempotent.
@@ -261,43 +257,6 @@ internal static class MapRealizerPlaceholder
     Quaternion.Identity,
     Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2),
   ];
-
-  /// <summary>
-  /// Offset of an entity's piece from its logical position: away from the mounted boundary and, for a body, from
-  /// every boundary its box touches (within <see cref="MapTolerances.PositionEpsilon"/>), by half the thickest
-  /// boundary on that side of its footprint.
-  /// </summary>
-  /// <param name="map">The map.</param>
-  /// <param name="entity">A live entity with a sound footprint.</param>
-  /// <returns>The offset, metres.</returns>
-  internal static Vector3 EntityOffset(LilMap map, LilEntity entity) =>
-    EntityOffset(map, entity, EntityFootprint.WorldBoxAndCells(entity, map.EntityTypes[entity.Type]));
-
-  /// <summary>As <see cref="EntityOffset(LilMap, LilEntity)"/>, with the entity's world box and footprint computed.</summary>
-  private static Vector3 EntityOffset(LilMap map, LilEntity entity, ((Vector3 Min, Vector3 Max) World, LilBox Cells) footprint)
-  {
-    var type = map.EntityTypes[entity.Type];
-    var faces = map.Spaces[entity.SpaceId - 1].CreateAccessor();
-    var (world, cells) = footprint;
-    var body = (type.Occupancy & EnOccupancy.Body) != 0;
-    var offset = Vector3.Zero;
-    foreach (var direction in Directions)
-    {
-      if (direction != entity.Mount && !(body && Gap(direction, world, cells) <= MapTolerances.PositionEpsilon)) continue;
-      var thickest = 0f;
-      var layer = MapRules.MountedLayer(cells, direction);
-      var (min, max) = (layer.Min, layer.Max);
-      for (var z = min.Z; z < max.Z; z++)
-      for (var y = min.Y; y < max.Y; y++)
-      for (var x = min.X; x < max.X; x++)
-      {
-        var (face, _) = FaceAddressing.FaceOf(new LilPoint(x, y, z), direction);
-        thickest = MathF.Max(thickest, map.BoundaryTypes[faces.GetFace(face).BoundaryType].Thickness);
-      }
-      offset -= Outward(direction) * (thickest / 2);
-    }
-    return offset;
-  }
 
   /// <summary>One piece per face with a boundary and no opening, in the given chunks (in their order).</summary>
   private static void AddFacePieces(LevelMapEditor editor, LilSpace space, IReadOnlyList<LilPoint> chunks)
@@ -604,30 +563,8 @@ internal static class MapRealizerPlaceholder
   {
     var map = editor.Map;
     IsRealizable(map, entity, out var root);
-    var offset = EntityOffset(map, root);
+    var offset = EntityDrawOffset.Of(map, root);
     editor.AddPiece(map.EntityTypes[entity.Type].Key, entity.SpaceId, entity.Position + offset, entity.Rotation,
       Vector3.One, new LilPieceSource(EnPieceSource.Entity, null, null, entity.Id), default);
   }
-
-  /// <summary>Distance from a world box to the footprint's outer plane in a direction; ≤ 0 when touching.</summary>
-  private static float Gap(EnMount direction, (Vector3 Min, Vector3 Max) world, LilBox cells)
-  {
-    var normal = Outward(direction);
-    var positive = normal.X + normal.Y + normal.Z > 0;
-    var max = new Vector3(cells.Max.X, cells.Max.Y, cells.Max.Z);
-    var min = new Vector3(cells.Min.X, cells.Min.Y, cells.Min.Z);
-    return positive ? Vector3.Dot(max - world.Max, normal) : Vector3.Dot(min - world.Min, normal);
-  }
-
-  /// <summary>Unit outward normal of a cell face.</summary>
-  private static Vector3 Outward(EnMount direction) => direction switch
-  {
-    EnMount.Floor => -Vector3.UnitZ,
-    EnMount.Ceiling => Vector3.UnitZ,
-    EnMount.XMinus => -Vector3.UnitX,
-    EnMount.XPlus => Vector3.UnitX,
-    EnMount.YMinus => -Vector3.UnitY,
-    EnMount.YPlus => Vector3.UnitY,
-    _ => throw new ArgumentOutOfRangeException(nameof(direction), direction, "Not a cell face."),
-  };
 }

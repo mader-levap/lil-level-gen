@@ -12,7 +12,8 @@ Design background:
 
 - Designed 2026-12-14; stacking, then stair shapes and walking paths, moved here from `UNDERTAKING_05.md`. Do not execute without an explicit command.
 - S1 built 2026-12-14.
-- S2 built in the library 2026-12-14. Pending: the editor app's part (colours, open-shelf drawing), which needs a library pack; then "Confirmed in the app".
+- S2 built 2026-12-14 (library, and the editor app on package 0.0.25); confirmed in the app 2026-12-14.
+- B1 built 2026-12-14 (library, and the editor app on package 0.0.26).
 - Stop after every phase.
 
 ## Goals
@@ -105,8 +106,8 @@ Design background:
 The placeholder room (`UNDERTAKING_02.md`) puts small items on its tables and in a bookcase, so stacking is seen end to end, compartments included.
 
 - **Surfaces on debug types:** `ItemDef` gains `Surfaces`, passed to the type spec. The debug table (1.6 × 0.8 × 0.75 m) gets one surface, its whole top at 0.75 m, open above.
-- **Bookcase:** a new `debug.ent.bookcase`, 0.9 × 0.3 × 1.8 m, placed like the wardrobe (`WallFloor`, with its own front clearance, `reserve.clearance.bookcase`), with weight 1 in the prop weights. Its surfaces:
-  - four compartments, 0.86 × 0.28 m and 0.4 m high, standing at 0.05, 0.47, 0.89 and 1.31 m;
+- **Bookcase:** a new `debug.ent.bookcase`, 0.8 × 0.3 × 1.8 m (so it keeps a 0.1 m margin to a side wall in a corner cell, more than the wall's 0.075 m half-thickness), placed like the wardrobe (`WallFloor`, with its own front clearance, `reserve.clearance.bookcase`), with weight 1 in the prop weights. Its surfaces:
+  - four compartments, 0.76 × 0.28 m and 0.4 m high, standing at 0.05, 0.47, 0.89 and 1.31 m;
   - its open top at 1.8 m.
 - **New debug items:** small `Body` props with a new placement `EnItemPlacement.OnSurface`:
   - `debug.ent.book`, 0.25 × 0.18 × 0.05 m (its local X is its height), rest faces `Bottom | XMinus`: lying, or standing on its bottom edge;
@@ -358,3 +359,7 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - 2026-12-14: R1's demo gains a ladder: a room without stairs, 5 × 5 or bigger, sometimes gets a 1 × 1 × 3 ladder against a wall with a `Hole` (no trapdoor) above it in the roof slab, never both stairs and a ladder; kept clear by `reserve.clearance.ladder`, realized as `debug.feat.ladder` (a `Hole` gets no piece) and drawn by the editor app as rails and rungs.
 - 2026-12-14: S1 built. Refined while building: a missing or removed support is a reference error (`ArgumentException`, stage 2); `MapEntitySupportInvalid` gains "support in another space", stops the later checks and makes the entity claim nothing; a carried entity's footprint needn't cover its anchor (an item on a surface at a grid plane covers only the cell above); the exact overlap compares only `Body` items. Surfaces are a `List` in the map data, like other nested lists.
 - 2026-12-14: S2 built in the library (the editor app's part waits for a pack). The demo rolls each of a surface's `MaxItemsPerSurface` items with chance `SurfaceItemChance` (0.5) instead of a count of 0 to 2 (user decision); an item's anchor is clamped into its support's footprint. `StackingRules` gains `RestRotation`, `Faces` and `TurnedBounds` for builders. 03's "Pieces by key" gains the bookcase, book and vase rows.
+- 2026-12-14: S2's editor-app part built: `DebugAssetCatalog` knows the bookcase, book and vase; `EntityPieceData` carries the type's surfaces; the new `ShelfLayout` draws any type with a surface below its top as an open shelf (back and sides around the compartments, a 2 cm board under each surface, no facing tab). The inspector shows `support`, `surfaces` and `restFaces` with no change (tested).
+- 2026-12-14: S2 confirmed in the app (a table with a book on it).
+- 2026-12-14: B1 built. The placeholder bookcase narrowed from 0.9 to 0.8 m (user decision): at 0.9 m it stood 0.05 m from a corner's side wall, inside the wall's half-thickness, so the new rule refused it. Refined while building: `EntityPlacementRules.CheckPlacement` takes the entity's root (the drawn box needs its offset); `FindSurfaceHeadroom` refuses a carried support with `ArgumentException` until S3; test fixtures that stood 0.05 m from a wall or reached into a slab were corrected (the rule found them).
+- 2026-12-14: B1 in the editor app: package 0.0.26; no code change (the bookcase is drawn from its type, issues are shown by code), only `ShelfLayoutTests`' copy of the bookcase narrowed to 0.8 m.

@@ -1679,7 +1679,7 @@ public sealed class MapObjectChecksTests
     {
       // Arrange: Two tall frames on the dresser share the cell above; a raw wall shelf in that cell.
       var editor = Stacking.CreateEditor();
-      var dresser = editor.AddEntity(Stacking.Grid(Stacking.Dresser, new Vector3(1.5f, 0.35f, 0f), new LilPoint(1, 0, 0)));
+      var dresser = editor.AddEntity(Stacking.Grid(Stacking.Dresser, new Vector3(1.5f, 0.3f, 0f), new LilPoint(1, 0, 0))); // Flush with the south wall.
       editor.AddEntity(Stacking.On(dresser, Stacking.Frame, new Vector3(1.3f, 0.35f, Stacking.DresserTop), new LilPoint(1, 0, 0)));
       editor.AddEntity(Stacking.On(dresser, Stacking.Frame, new Vector3(1.7f, 0.35f, Stacking.DresserTop), new LilPoint(1, 0, 0)));
       var shelfSpec = Stacking.Grid(Stacking.WallShelf, new Vector3(1.5f, 0f, 1.5f), new LilPoint(1, 0, 1), EnMount.YMinus);
@@ -1698,6 +1698,31 @@ public sealed class MapObjectChecksTests
       Assert.True(editorIssues.Count == 2 && editorIssues.All(issue => issue.Code == EnIssueCode.MapEntityOverlap), "The editor reports the same two overlaps.");
       IssueAssert.Contains(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(4), LilIssueSubject.Entity(2), LilIssueSubject.Cell(Stacking.Space, new LilPoint(1, 0, 1)));
       IssueAssert.Contains(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(4), LilIssueSubject.Entity(3), LilIssueSubject.Cell(Stacking.Space, new LilPoint(1, 0, 1)));
+    }
+  }
+
+  /// <summary>Bodies drawn into a movement-blocking boundary (<see cref="Thickness"/>).</summary>
+  public sealed class BoundaryVolumeTests
+  {
+    [Fact]
+    public void Validate_CeilingMadeThicker_ReportsHitsBoundary_AsTheEditorDoes()
+    {
+      // Arrange: The 1 m storey's table (drawn up to 0.875 m), then the slab type thickened to 0.5 m after placement.
+      var editor = Thickness.CreateEditor(1);
+      var table = editor.AddEntity(Thickness.Grid(Thickness.Table, new Vector3(1f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor));
+      var map = editor.Map;
+      map.BoundaryTypes[Thickness.Slab].Thickness = 0.5f;
+
+      // Act: Validate; ask the editor about the same table once it is removed.
+      var result = Validate(map);
+      editor.RemoveEntity(table);
+      var editorIssues = editor.FindEntityConflicts(Thickness.Grid(Thickness.Table, new Vector3(1f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor));
+
+      // Assert: The first ceiling face over the footprint, in (Z, Y, X) order; the editor reports the same face.
+      var face = LilIssueSubject.Face(Thickness.Space, new LilFaceRef(new LilPoint(0, 1, 1), EnDimension.Z));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityHitsBoundary, LilIssueSubject.Entity(table), face);
+      var editorIssue = Assert.Single(editorIssues);
+      Assert.True(editorIssue.Code == EnIssueCode.MapEntityHitsBoundary && editorIssue.Subjects[^1] == face, $"Editor reports {editorIssue}.");
     }
   }
 }

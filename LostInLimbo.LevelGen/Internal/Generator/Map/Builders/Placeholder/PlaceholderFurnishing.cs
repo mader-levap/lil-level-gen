@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -48,7 +49,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// </para>
 /// <para>
 /// Small items (<see cref="SurfaceItems"/>) are carried: they stand on a surface of a table or a bookcase, rest on one
-/// of their rest faces, take the support's cell as anchor and claim no floor.
+/// of their rest faces whose height fits the surface's headroom, take the support's cell as anchor and claim no floor.
 /// </para>
 /// </remarks>
 internal static class PlaceholderFurnishing
@@ -196,17 +197,18 @@ internal static class PlaceholderFurnishing
   public static readonly IReadOnlyList<float> CompartmentFloors = [0.05f, 0.47f, 0.89f, 1.31f];
 
   /// <summary>
-  /// Bookcase (0.9 × 0.3 × 1.8 m), against a wall like the wardrobe, with <see cref="BookcaseClearance"/> in front: four
-  /// compartments of 0.86 × 0.28 × <see cref="CompartmentHeight"/> m, then its open top.
+  /// Bookcase (0.8 × 0.3 × 1.8 m), against a wall like the wardrobe, with <see cref="BookcaseClearance"/> in front: four
+  /// compartments of 0.76 × 0.28 × <see cref="CompartmentHeight"/> m, then its open top. 0.8 m wide, so in a corner it
+  /// keeps 0.1 m from the side wall, clear of its thickness.
   /// </summary>
-  public static readonly ItemDef Bookcase = ItemDef.OnFloor("bookcase", EnEntityKind.Prop, EnItemPlacement.WallFloor, 0.9f, 0.3f, 1.8f, EnOccupancy.Body)
+  public static readonly ItemDef Bookcase = ItemDef.OnFloor("bookcase", EnEntityKind.Prop, EnItemPlacement.WallFloor, 0.8f, 0.3f, 1.8f, EnOccupancy.Body)
     with
     {
       FrontClearance = BookcaseClearance,
       Surfaces =
       [
-        .. CompartmentFloors.Select(floor => new LilEntitySurface(new Vector3(-0.43f, -0.14f, floor), new Vector3(0.43f, 0.14f, floor + CompartmentHeight))),
-        new LilEntitySurface(new Vector3(-0.45f, -0.15f, 1.8f), new Vector3(0.45f, 0.15f, 1.8f)),
+        .. CompartmentFloors.Select(floor => new LilEntitySurface(new Vector3(-0.38f, -0.14f, floor), new Vector3(0.38f, 0.14f, floor + CompartmentHeight))),
+        new LilEntitySurface(new Vector3(-0.4f, -0.15f, 1.8f), new Vector3(0.4f, 0.15f, 1.8f)),
       ],
     };
 
@@ -312,21 +314,18 @@ internal static class PlaceholderFurnishing
   internal static LilPoint ClearanceCell(RoomLayout layout, WallColumn door) => CellBeside(door, layout.Room.Min.Z);
 
   /// <summary>
-  /// The rest faces of an item whose turned height fits a surface, in flag order: up to a compartment's height (within
-  /// <see cref="MapTolerances.PositionEpsilon"/>); any on an open surface.
+  /// The rest faces of an item whose turned height fits a surface's headroom (within
+  /// <see cref="MapTolerances.PositionEpsilon"/>), in flag order.
   /// </summary>
   /// <param name="item">The item.</param>
-  /// <param name="surface">The surface, in its support's frame.</param>
+  /// <param name="headroom">Room above the surface, metres (<see cref="LevelMapEditor.FindSurfaceHeadroom"/>).</param>
   /// <returns>The faces; empty when the item fits in no pose.</returns>
-  internal static List<EnRestFaces> FittingFaces(ItemDef item, LilEntitySurface surface)
-  {
-    var room = surface.Max.Z - surface.Min.Z;
-    return StackingRules.Faces(item.RestFaces).Where(face =>
+  internal static List<EnRestFaces> FittingFaces(ItemDef item, float headroom) =>
+    StackingRules.Faces(item.RestFaces).Where(face =>
     {
       var (min, max) = StackingRules.TurnedBounds(item.BoxMin, item.BoxMax, StackingRules.RestRotation(face));
-      return surface.IsOpenAbove || max.Z - min.Z <= room + MapTolerances.PositionEpsilon;
+      return max.Z - min.Z <= headroom + MapTolerances.PositionEpsilon;
     }).ToList();
-  }
 
   /// <summary>
   /// The anchor of an item on a surface: the cell holding its position, clamped into the support's footprint, so the
@@ -564,34 +563,36 @@ internal static class PlaceholderFurnishing
 
     /// <summary>
     /// Small items on the surfaces of every placed support, in placement order, surface by surface: up to
-    /// <see cref="MaxItemsPerSurface"/> items, each only with chance <see cref="SurfaceItemChance"/>. Outside the prop
+    /// <see cref="MaxItemsPerSurface"/> items, each only with chance <see cref="SurfaceItemChance"/>, picked by the
+    /// surface's headroom (<see cref="LevelMapEditor.FindSurfaceHeadroom"/>, asked once per surface). Outside the prop
     /// budget, since they take no floor.
     /// </summary>
     private void AddSurfaceItems()
     {
       foreach (var (supportId, support) in _supports)
       {
-        foreach (var surface in support.Surfaces)
+        for (var index = 0; index < support.Surfaces.Count; index++)
         {
+          var headroom = _context.Editor.FindSurfaceHeadroom(supportId, index);
           for (var slot = 0; slot < MaxItemsPerSurface; slot++)
           {
-            if (Random.NextBool(SurfaceItemChance)) TryPlaceOnSurface(supportId, surface);
+            if (Random.NextBool(SurfaceItemChance)) TryPlaceOnSurface(supportId, support.Surfaces[index], headroom);
           }
         }
       }
     }
 
     /// <summary>
-    /// One item on a surface: a random item among those that fit in some pose, a random rest face that fits, a random
+    /// One item on a surface: a random item among those that fit its headroom in some pose, a random rest face that fits, a random
     /// quarter turn, then up to <see cref="SurfaceItemTries"/> random spots where its plan fits, each tried through the
     /// editor's rules. Nothing when no item fits the surface or no spot is free.
     /// </summary>
-    private void TryPlaceOnSurface(int supportId, LilEntitySurface surface)
+    private void TryPlaceOnSurface(int supportId, LilEntitySurface surface, float headroom)
     {
-      var fitting = SurfaceItems.Where(item => FittingFaces(item, surface).Count > 0).ToList();
+      var fitting = SurfaceItems.Where(item => FittingFaces(item, headroom).Count > 0).ToList();
       if (fitting.Count == 0) return;
       var item = fitting[Random.NextInt(fitting.Count)];
-      var faces = FittingFaces(item, surface);
+      var faces = FittingFaces(item, headroom);
       var face = faces[Random.NextInt(faces.Count)];
       var quarter = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Random.NextInt(4) * MathF.PI / 2);
       var relative = Quaternion.Concatenate(StackingRules.RestRotation(face), quarter); // rest face down, then the turn

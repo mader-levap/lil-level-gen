@@ -771,19 +771,15 @@ public sealed class PlaceholderFurnishingTests
     }
 
     [Fact]
-    public void FittingFaces_CompartmentTakesLyingAndStandingBooks_NoVase()
+    public void FittingFaces_ByHeadroom_BooksLieThenStand_VaseNeedsItsHeight()
     {
-      // Arrange: A compartment of the bookcase and the table's open top.
-      var compartment = Bookcase.Surfaces[0];
-      var top = Table.Surfaces[0];
-
-      // Act/Assert: A book fits lying or standing anywhere; a vase only on the open top; nothing fits a 3 cm gap.
-      Assert.Equal([EnRestFaces.Bottom, EnRestFaces.XMinus], FittingFaces(Book, compartment));
-      Assert.Equal([EnRestFaces.Bottom, EnRestFaces.XMinus], FittingFaces(Book, top));
-      Assert.Empty(FittingFaces(Vase, compartment));
-      Assert.Equal([EnRestFaces.Bottom], FittingFaces(Vase, top));
-      Assert.Empty(FittingFaces(Book, compartment with { Max = compartment.Max with { Z = compartment.Min.Z + 0.03f } }));
-      Assert.Equal([EnRestFaces.Bottom], FittingFaces(Book, compartment with { Max = compartment.Max with { Z = compartment.Min.Z + 0.2f } }));
+      // Act/Assert: A book lies in 0.1 m and also stands in 0.3 m (on its 0.25 m edge); nothing fits in 0.03 m; the vase
+      // needs its 0.45 m; within PositionEpsilon counts as fitting.
+      Assert.Equal([EnRestFaces.Bottom], FittingFaces(Book, 0.1f));
+      Assert.Equal([EnRestFaces.Bottom, EnRestFaces.XMinus], FittingFaces(Book, 0.3f));
+      Assert.Empty(FittingFaces(Book, 0.03f));
+      Assert.Empty(FittingFaces(Vase, CompartmentHeight));
+      Assert.Equal([EnRestFaces.Bottom], FittingFaces(Vase, 0.45f - MapTolerances.PositionEpsilon / 2));
     }
 
     [Fact]

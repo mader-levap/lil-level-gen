@@ -130,8 +130,8 @@ public sealed partial class LevelMapEditor
   /// <exception cref="InvalidOperationException">
   /// The anchor cell is solid or not owned; the mount has no support; another live entity already
   /// realizes the POI; the support is unfit, or the entity doesn't rest on one of its surfaces; the footprint does not fit (a <c>Surface</c> type without a mount, the anchor not
-  /// covered, a cell outside the limits, solid or unowned); the entity crosses a movement-blocking face,
-  /// covers an opening, overlaps another live entity, or overlaps an entity carried by the same root.
+  /// covered, a cell outside the limits, solid or unowned); the entity crosses a movement-blocking face, would be
+  /// drawn into one, covers an opening, overlaps another live entity, or overlaps an entity carried by the same root.
   /// <see cref="FindEntityConflicts"/> lists these
   /// reasons without throwing; the message joins their texts.
   /// </exception>
@@ -169,6 +169,10 @@ public sealed partial class LevelMapEditor
   /// footprint missing the anchor, or a footprint cell outside the limits, solid or unowned (the cell);</item>
   /// <item><see cref="EnIssueCode.MapEntityCrossesBoundary"/>: a face whose boundary type blocks movement lies
   /// between two footprint cells, even with an opening on it (the face);</item>
+  /// <item><see cref="EnIssueCode.MapEntityHitsBoundary"/>, only without a crossing: a <see cref="EnOccupancy.Body"/>
+  /// entity (not a Reserve) would be drawn into a movement-blocking boundary: its box, moved by the realization offset
+  /// (its root's, when carried), reaches more than <see cref="MapTolerances.PositionEpsilon"/> into the boundary's
+  /// thickness (the face);</item>
   /// <item><see cref="EnIssueCode.MapEntityBlocksOpening"/>: a claimed face surface is cut by an opening (the opening, the face);</item>
   /// <item><see cref="EnIssueCode.MapEntityOverlap"/>: one per live entity holding a slot the spec claims, in
   /// ascending id order (that entity, the first shared cell). Two <see cref="EnEntityKind.Reserve"/> entities never
@@ -184,6 +188,36 @@ public sealed partial class LevelMapEditor
   /// <exception cref="ArgumentNullException"><paramref name="spec"/> is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">The input is invalid, as for <see cref="AddEntity"/>.</exception>
   public IReadOnlyList<LilIssue> FindEntityConflicts(LilEntitySpec spec) => CollectEntityConflicts(CheckEntitySpec(spec));
+
+  /// <summary>
+  /// How much room there is above one surface of a live support, in metres, so a builder picks only items whose
+  /// turned height fits. Geometry only: entities above (a wall shelf, a ceiling lamp) are left to
+  /// <see cref="FindEntityConflicts"/>. Deterministic.
+  /// </summary>
+  /// <remarks>
+  /// A compartment gives its own height. An open surface is measured as drawn (its height plus the realization offset
+  /// the support is drawn with) along the support's up axis, up to the first ceiling over each cell column under it:
+  /// the underside of a movement-blocking boundary (its plane minus half its thickness), or else the plane of an
+  /// unowned, solid or out-of-limits cell; the smallest over the columns, at least 0. A support whose up axis isn't a
+  /// grid axis (tilted) gives 0.
+  /// </remarks>
+  /// <param name="supportId">Id of a live entity whose type has surfaces.</param>
+  /// <param name="surfaceIndex">Index into its type's <see cref="LilEntityType.Surfaces"/>.</param>
+  /// <returns>The headroom, metres, ≥ 0.</returns>
+  /// <exception cref="ArgumentException">No live entity has <paramref name="supportId"/>, it is carried, or its footprint can't be computed.</exception>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="surfaceIndex"/> is not an index of its type's surfaces.</exception>
+  public float FindSurfaceHeadroom(int supportId, int surfaceIndex)
+  {
+    var support = GetLive(Map.Entities, supportId, "Entity", nameof(supportId));
+    if (support.Support != 0)
+      throw new ArgumentException($"Entity {supportId} is carried; only an entity on the grid can be measured.", nameof(supportId));
+    var type = Map.EntityTypes[support.Type];
+    if (surfaceIndex < 0 || surfaceIndex >= type.Surfaces.Count)
+      throw new ArgumentOutOfRangeException(nameof(surfaceIndex), surfaceIndex, $"Entity {supportId}'s type has {type.Surfaces.Count} surfaces.");
+    if (!EntityFootprint.CanCompute(support, type))
+      throw new ArgumentException($"Entity {supportId}'s footprint can't be computed.", nameof(supportId));
+    return SurfaceHeadroom.Measure(Map, support, surfaceIndex);
+  }
 
   /// <summary>Validate a spec's input and build the entity it would add (with the next id).</summary>
   private LilEntity CheckEntitySpec(LilEntitySpec spec)
@@ -241,7 +275,7 @@ public sealed partial class LevelMapEditor
     }
 
     var slots = root is null ? EntityFootprint.Slots(entity, type) : EntityFootprint.Slots(entity, type, root, Map.EntityTypes[root.Type]);
-    EntityPlacementRules.CheckPlacement(Map, space, entity, type, slots, "The entity", issues);
+    EntityPlacementRules.CheckPlacement(Map, space, entity, type, root ?? entity, slots, "The entity", issues);
     CollectOverlaps(entity, root?.Id ?? 0, slots, issues);
     if (root is not null) CollectStackOverlaps(entity, type, root, issues);
     return issues.ToResult().Issues;

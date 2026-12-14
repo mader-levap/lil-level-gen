@@ -23,8 +23,8 @@ public sealed class LevelMapEditorStackingTests
   /// <summary>The table in the middle of cell (1, 1, 0): top 1.1..1.9 × 1.2..1.8 at 0.75 m.</summary>
   private static readonly LilEntitySpec TableSpec = Grid(Table, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0));
 
-  /// <summary>The dresser against the south wall in cell (1, 0, 0): top 1.0..2.0 × 0.05..0.65 at 0.9 m.</summary>
-  private static readonly LilEntitySpec DresserSpec = Grid(Dresser, new Vector3(1.5f, 0.35f, 0f), new LilPoint(1, 0, 0));
+  /// <summary>The dresser flush with the south wall in cell (1, 0, 0): top 1.0..2.0 × 0..0.6 at 0.9 m.</summary>
+  private static readonly LilEntitySpec DresserSpec = Grid(Dresser, new Vector3(1.5f, 0.3f, 0f), new LilPoint(1, 0, 0));
 
   /// <summary>The bookcase backed onto the south wall in cells (1, 0, 0..1).</summary>
   private static readonly LilEntitySpec BookcaseSpec = Grid(Bookcase, new Vector3(1.5f, 0f, 0f), new LilPoint(1, 0, 0));

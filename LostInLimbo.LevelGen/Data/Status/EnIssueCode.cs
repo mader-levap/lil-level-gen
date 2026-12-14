@@ -305,6 +305,11 @@ public enum EnIssueCode : ushort
   MapEntityNotOnSurface,
   /// <summary>Two carried <c>Body</c> entities on the same root overlap (exact box test; touching is allowed).</summary>
   MapEntityStackOverlap,
+  /// <summary>
+  /// A <c>Body</c> entity (not a <c>Reserve</c>) would be drawn into a movement-blocking boundary: its box moved by
+  /// the realization offset (its root's, when carried) reaches into the boundary's thickness. Touching is allowed.
+  /// </summary>
+  MapEntityHitsBoundary,
   /// <summary>A <c>Reserve</c> entity's type claims no slots (occupancy none), so it reserves nothing.</summary>
   MapEntityReserveClaimsNothing,
   /// <summary>A piece's source fields don't fit its kind, or its source object lies in another space.</summary>
