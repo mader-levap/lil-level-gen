@@ -4,7 +4,7 @@ A reference for `UNDERTAKING_05.md`: the spaces that make a home believable, fro
 
 Sizes are in cells; a cell is 1 m. A floor size such as 3 × 4 is clear of the walls' centre lines: a 3 m room loses half a wall on each side (D1).
 
-Builders turn this into named constants and programs (open question 1). Assets and tags are in `home-assets.md`.
+Builders turn this into tuning records (`UNDERTAKING_05.md`, Framework, Tuning). Assets and tags are in `home-assets.md`.
 
 ## Common measures
 
@@ -112,6 +112,10 @@ Bedsits appear in `old` and `soviet` blocks with corridor access. Their storey g
 
 ## Windows
 
+Windows are cut by the builder that creates the area behind them, into the building's bays (`UNDERTAKING_05.md`, decision 9).
+
+Dressing (`UNDERTAKING_05.md`, Opening dressing): curtains or blinds in living rooms and bedrooms, blinds in kitchens, none in bathrooms, external roller shutters on soviet and modern blocks.
+
 | Room | Windows |
 |---|---|
 | Living room, bedroom | at least one 1 × 2; living rooms often 2 × 2 or two windows |
@@ -121,6 +125,7 @@ Bedsits appear in `old` and `soviet` blocks with corridor access. Their storey g
 | Stairwell | one per storey on the facade, at the half landing (blocks) |
 | Cellar | small windows high in the wall, into light wells, or none |
 | Attic | skylights (later, `Window` in a roof slab) or gable windows |
+| Sealed space | windows in its bays with closed dressing (a lowered roller shutter or drawn curtains) |
 
 ## Rooms
 
@@ -157,7 +162,7 @@ What each room contains, in placement order: fixtures, main furniture, secondary
 
 ## Building services
 
-Where the solution POIs of home live naturally (lock families: `key`, `code`, `fuse`, `crowbar`):
+Where the solution POIs of home live naturally (lock families: `key`, `code`, `fuse`, `crowbar`). For later: lock families are deferred with 05's open question 5, and for now solutions are debug spheres in the zones that host them.
 
 - **Fuse box and meters:** hall (flats), public corridor (block storeys), basement meter room. The `fuse` family's lock is a door on an electric lock or a dark corridor.
 - **Mailboxes:** lobby. A key can be in one.

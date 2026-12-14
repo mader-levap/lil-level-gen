@@ -5,7 +5,7 @@ A reference for `UNDERTAKING_05.md`: the assets, materials and boundary types th
 Keys follow the dotted convention (the generator never parses them): `home.<category>.<thing>[.<style>]`. Assets shared with other themes later go under `shared.`.
 
 Marks in the tables:
-- **S:** the asset has top surfaces, so things can stand on it (Stacking);
+- **S:** the asset has surfaces (tops, shelf compartments), so things can stand on it (stacking, `UNDERTAKING_03a.md`);
 - **C:** it has a `Clearance`;
 - **M:** it is mounted on a wall (`Wall`) or the ceiling (`Ceiling`); otherwise on the floor.
 
@@ -19,12 +19,11 @@ As in 04, four sorts by convention, plus three home conventions.
 - **Condition:** `clean`, `worn`, `broken` (mostly on variants).
 - **Graph conventions:**
   - `poi.start`, `poi.exit`, `poi.goal`, `poi.solution`;
-  - `solves.<family>` on a solution asset;
-  - `lock.<family>` on a door that this family opens;
-  - `lock.multi` on a door with several locks;
+  - `lock` on the lock dressing, the marker of a locked opening;
+  - deferred with lock families (05 open question 5): `solves.<family>` on a solution asset, `lock.<family>` on a door that this family opens, `lock.multi` on a door with several locks;
   - `secret` on disguised openings;
   - `oneway` on doors that open from one side only;
-  - `sealed` on closed-door props (a sealed flat's door, the elevator's landing doors).
+  - `sealed` on closed-door props (a sealed flat's door, the elevator's landing doors) and on closed dressing.
 
 ## Boundary types
 
@@ -74,7 +73,7 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 |---|---|---|---|---|---|---|
 | `home.door.interior` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | default for `wall.interior`; mirror twin |
 | `home.door.bathroom` | Doorway | 1 × 3 | 0.7 × 2.0 | 0.08 | 0.9 / 0.9 | vent grille, lock knob |
-| `home.door.entrance` | Doorway | 1 × 3 | 0.85 × 2.05 | 0.07 | 0.9 / 0.9 | default for `wall.exterior` and flat doors; peephole, number; tags `lock.key`. Clear width plus frame stays within the 1 m rect |
+| `home.door.entrance` | Doorway | 1 × 3 | 0.85 × 2.05 | 0.07 | 0.9 / 0.9 | default for `wall.exterior` and flat doors; peephole (the number plate is dressing); tags `lock.key`. Clear width plus frame stays within the 1 m rect |
 | `home.door.front.block` | Doorway | 2 × 3 | 1.4 × 2.1 | 0.1 | 1.2 / 1.2 | glazed double door of a block |
 | `home.door.double` | Doorway | 2 × 3 | 1.4 × 2.1 | 0.1 | 1.2 / 1.2 | mansion, living to dining |
 | `home.door.glazed` | Doorway | 1 × 3 | 0.8 × 2.1 | 0.08 | 0.9 / 0.6 | balcony doors |
@@ -98,7 +97,21 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 | `home.secret.wardrobe` | Doorway | 1 × 3 | 0.7 × 1.9 | 0.15 | 0.9 / 0.9 | `secret`; through the back of a wardrobe |
 | `home.secret.panel` | Doorway | 1 × 3 | 0.8 × 2.0 | 0 | 0.9 / 0.9 | `secret`; flush with the wall |
 
-Dressing (curtains, blinds, door numbers, doormats) is open question 9 of 05.
+## Dressing
+
+Asset kind `Dressing` (`UNDERTAKING_05.md`, Opening dressing). The builder that cuts an opening sets one per side; "usual side" is where builders put it.
+
+| Key | Dresses | Usual side | Fit | Notes |
+|---|---|---|---|---|
+| `home.dress.curtains` | Window | back | stretched | open curtains; variants: colours, net curtains, torn (degenerated) |
+| `home.dress.curtains.drawn` | Window | back | stretched | `sealed`; drawn shut |
+| `home.dress.blinds` | Window | back | stretched | venetian blinds: kitchens, studies |
+| `home.dress.rollerblind` | Window | back | stretched | fabric roller blind |
+| `home.dress.shutter` | Window | front | stretched | external roller shutter, open, box above the window (`soviet`, `modern`) |
+| `home.dress.shutter.closed` | Window | front | stretched | `sealed`; lowered |
+| `home.dress.plate.number` | Doorway | front | at its pivot | flat number plate; the digits come later |
+| `home.dress.wreath` | Doorway | front | at its pivot | seasonal |
+| `home.dress.tape` | Doorway | either | stretched | police or warning tape across the doorway (degenerated) |
 
 ## Features
 
@@ -213,13 +226,13 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 ### Public spaces
 
 - Mailboxes (M: Wall), notice board (M: Wall), intercom panel (M: Wall), fire extinguisher (M: Wall), rubbish-chute hatch (M: Wall).
-- Doormat (Surface), door number (dressing, open question 9).
+- Doormat (Surface), nameplate beside the door (M: Wall); the number plate is dressing.
 - Elevator landing door, closed (`sealed`, M: Wall), on a sealed shaft and on an empty shaft's other storeys. The forced-open door is an opening (`home.elevator.forced`). Sealed flat door (`sealed`, M: Wall): the doors of flats the level doesn't use.
 - A pram, a bike, a plant on the landing.
 
 ### Decor and clutter (every room)
 
-- **Decor:** pictures and paintings (M: Wall), photos (tabletop), clocks (M: Wall), mirrors (M: Wall), plants (floor and tabletop), vases (tabletop), rugs (Surface), curtains (open question 9), crucifix or icon (M: Wall, `old`).
+- **Decor:** pictures and paintings (M: Wall), photos (tabletop), clocks (M: Wall), mirrors (M: Wall), plants (floor and tabletop), vases (tabletop), rugs (Surface), curtains (opening dressing), crucifix or icon (M: Wall, `old`).
 - **Clutter:** books, magazines, newspapers, bottles, cans, cups, shoes, clothes, toys, cardboard boxes, a laundry basket. All small and `tabletop`; `VariantScope: Piece`.
 - **Radiators:** panel (modern), ribbed cast iron (soviet, old). Wall-mounted under windows, so they don't claim the window's faces.
 
@@ -234,6 +247,22 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 | `home.lamp.stair` | point, ~1 | landings, timer switch (later: light states) |
 
 ## POI assets and lock families
+
+### For now: debug spheres
+
+Decided 2026-12-14 with 05's open question 5 deferred: every graph element is a debug sphere, easy to tell from boxes and furniture. The editor app draws each as a sphere inscribed in its box (the box's smallest extent as diameter).
+
+| Key | Kind | Box (m) | Tags | Colour | Notes |
+|---|---|---|---|---|---|
+| `debug.poi.start` | Poi | 0.6 × 0.6 × 1.8 | `poi.start` | green | the player's box; the sphere floats at chest height |
+| `debug.poi.exit` | Poi | 0.6 × 0.6 × 0.6 | `poi.exit` | white | on the floor |
+| `debug.poi.goal` | Poi | 0.3 × 0.3 × 0.3 | `poi.goal`, `tabletop` | gold | on a surface when there is one |
+| `debug.poi.solution` | Poi | 0.3 × 0.3 × 0.3 | `poi.solution`, `tabletop` | cyan | on a surface or the floor |
+| `debug.dress.lock` | Dressing | 0.3 × 0.3 × 0.3 | `lock` | red | fits every passable opening kind; at its pivot, over the opening, on the front |
+
+### Later: lock families and real POI assets
+
+Deferred with 05's open question 5. Until then a locked door is an ordinary door, and the lock-only doors in Openings (boarded, keypad, electric, chained) and the `lock.<family>` tags are unused.
 
 Each solution POI draws a lock family (see 05, Graph contract). A family needs both a solution asset and a matching lock opening in the theme.
 
@@ -253,8 +282,8 @@ Other POI assets:
 
 Enough for H4–H6 (one flat in every subtheme and era). About 120 assets:
 - **Structure:** every boundary type above, about 30 materials.
-- **Openings:** the interior, bathroom and entrance doors, the glazed door, one lock door per family, two windows, the attic hatch, the bookcase and panel secret doors.
+- **Openings:** the interior, bathroom and entrance doors, the glazed door, two windows, the attic hatch, the bookcase and panel secret doors; dressing: curtains and blinds.
 - **Rooms:** for each of the six H4 rooms, its fixtures, one or two main pieces and three or four decor and clutter items.
-- **Graph and light:** every lock family's solution, one goal item, the start marker, the exit door, ceiling and table lamps.
+- **Graph and light:** the five debug graph markers, ceiling and table lamps.
 
 Everything else above follows with H5, H8 and H9.

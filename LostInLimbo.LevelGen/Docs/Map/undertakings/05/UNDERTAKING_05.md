@@ -25,9 +25,9 @@ Resources:
   - the full graph contract is part of 05;
   - home's subthemes are building types;
   - levels with several style groups get a simple layout;
-  - stacking is designed here.
-- Open questions 2, 3, 4, 7, 10, 11 and 12 decided 2026-12-13.
-- Execution starts after 04's phases T1–T7, since every builder here uses the catalog.
+  - stacking is designed here (moved to `UNDERTAKING_03a.md` 2026-12-14).
+- Open questions 2, 3, 4, 7, 10, 11 and 12 decided 2026-12-13, open questions 1, 6, 8 and 9 on 2026-12-14. Open question 5 deferred 2026-12-14: graph elements are debug spheres for now.
+- Execution starts after 04's phases T1–T7, since every builder here uses the catalog, and after 03a's stacking (S1–S2).
 - Stop after every phase.
 
 ## Goals
@@ -48,7 +48,7 @@ Resources:
   - buildings (apartment block, house, mansion), storeys, flats and rooms;
   - the sub-builders they share: furniture ensembles, fixtures, structural parts.
 - **Features and storeys:** stair shapes, stairwells, ladders and hatches, elevator shafts, roof slabs, basements, balconies.
-- **Stacking:** things standing on furniture, such as a TV on its stand or keys on a table.
+- **Stacking:** things standing on furniture, such as a TV on its stand or keys on a table. Built in `UNDERTAKING_03a.md`; the room builders here use it for clutter, goals and lamps on furniture.
 - **Realism:** a full program of what a residential building contains, and the assets it needs.
 
 ## Non-goals
@@ -66,7 +66,8 @@ Resources:
 - **Working elevators** come later *(decided 2026-12-13, open question 3)*. In 05 a shaft has no cabin: it is either sealed behind closed doors, or empty.
 - **Anything outside the buildings except balconies** *(decided 2026-12-13, open question 11)*: no yards, gardens, terraces, walkable roofs or streets. Everything outside is void.
 - Multi-cell panels (as in 04).
-- Changes to the editor app beyond the keys and lights 04 already plans.
+- **The look of graph elements** *(deferred 2026-12-14, open question 5)*: real start, exit, goal and solution assets, lock families and their doors. For now graph elements are debug spheres (see Edges, locks, secrets, POIs).
+- Changes to the editor app beyond the keys and lights 04 already plans, and the spheres of the debug graph markers.
 
 ## Glossary
 
@@ -100,7 +101,7 @@ Resources:
   - It is a `Reserved` leaf, never reachable. Its doors appear as closed props.
 - **Core:** vertical circulation spanning storeys: a stairwell, an elevator shaft, or a mansion's grand hall.
 - **Bay:** one step of a facade's rhythm. It marks where windows and balconies may go, and is the same on every storey.
-- **Support:** the entity another one stands on (see Stacking).
+- **Support:** the entity another one stands on (see Stacking, `UNDERTAKING_03a.md`).
 - **Standalone start:** generation that begins at a lower level of detail, such as one flat or one room, instead of a whole level.
 
 ## Decisions (proposed, for review)
@@ -144,7 +145,7 @@ Resources:
      - It cuts the openings and builds the features.
      - It places their clearances on both sides (`Clearances`, 04).
      - It marks the passage realized.
-   - **W3:** a face with one playable side and one non-playable side (free void, a sealed leaf) may get openings from any builder of the playable side's subtree. So windows are cut by whoever decides the room behind them (decision 9).
+   - **W3:** a face with one playable side and one non-playable side (free void, a sealed leaf) may get openings from any builder of the playable side's subtree. So windows are cut by whoever decides the room behind them (decision 9). The builder that seals an area may also cut windows with closed dressing into that area's facade, although neither side is playable.
    - **W4:** only leaf builders place furniture, props, POIs and lights, and only in their own cells. Splitting builders place only reservations, such as opening clearances.
    - **W5:** the writer picks a shared face's boundary type with `BorderBoundaryType`, from the paths of both sides as they are when it writes. Structural choices, such as a party wall, are its own. It sets `Dominant` where the rule picks the wrong side.
    - Consequences:
@@ -162,7 +163,7 @@ Resources:
    - 06 adds the validator.
 6. **Size comes from the graph, scale from the config.**
    - A node's target volume is `RelSize / smallest RelSize × RoomArea × storey height`:
-     - `RoomArea` is the floor area of an ordinary room (`CnfMap.Scale.RoomArea`, default 12 m²), times a factor per subtheme (code constants: block 1, house 1.2, mansion 2);
+     - `RoomArea` is the floor area of an ordinary room (`CnfMap.Scale.RoomArea`, default 12 m²), times a factor in the building builder's tuning (block 1, house 1.2, mansion 2; see Framework, Tuning);
      - so a node is roughly "one ordinary room per RelSize step".
    - A building sizes itself to the sum over its nodes, plus circulation and a share of sealed space so its shape looks real, within `MaxStoreys`, `MaxFootprint` and `MaxSealedShare`.
    - Volume is a soft target, as `RelSize` is.
@@ -179,9 +180,19 @@ Resources:
    - Doorways are 1 × 3 faces (double doors 2 × 3), as 04 predicted.
    - Windows sit in rows 1–2 (a 1 × 1 bathroom window in row 2).
    - The building lays out facade bays as a pure function of its area (bounds and seed). Any descendant can recompute them, so no builder stores them.
-   - The unit-level builder (flat, house storey) cuts the windows of its rooms into bays (W3), when it splits the unit:
+   - **Windows are cut by the builder that creates the area behind them**, in the same step, into the building's bays (W3) *(decided 2026-12-14, open question 6)*:
+     - flats and house storeys, for their rooms;
+     - the block storey builder, for public corridors and the lobby;
+     - `core.stairs`, for the half landings;
+     - the room's needs (`pages/home-program.md`, Windows) decide which of its bays get a window, and which kind;
      - a partition prefers bay boundaries;
      - a bay split by a partition gets no window.
+   - **Sealed space gets closed windows.** The builder that seals an area cuts windows into its bays with closed dressing (tag `sealed`: a lowered roller shutter on the front, or drawn curtains on the back; see Opening dressing), so facades seen from balconies look lived-in and nothing inside shows.
+   - Why not the building cutting every window up front:
+     - windows go only where rooms need them, never into a WC or a closet;
+     - their clearances land in rooms that already exist;
+     - layouts follow the graph and differ between storeys, and they need no fixed points to work around;
+     - columns still line up, because bays repeat on every storey; a room without a window leaves a gap, as in real blocks.
    - Balconies are planned by the building: stacked in chosen bays, their cells claimed outside the facade, their slabs and railings written by it (W1). This is how a balcony "extrudes outside".
    - The flat that receives a balcony cuts the balcony door (W2).
 10. **Stairs are shaped features; cores span storeys.**
@@ -198,8 +209,9 @@ Resources:
     - Stage 2: decor, clutter and lights.
     - A placement planner tries spots in a fixed order (wall runs, corners, under windows, the centre), asks the catalog for candidates that fit (`MaxBox`), and tests each with `FindEntityConflicts`.
 12. **No per-area degeneration overrides yet** *(decided 2026-12-13, open question 7)*. Builders leave `LilMapArea.Degeneration` null, so every area inherits the map's value. Overrides, such as a pristine room in a ruined flat, come later.
-13. **Stacking** *(decided 2026-12-13: designed in 05)*. Entities may stand on other entities' top surfaces. See Stacking.
+13. **Stacking** *(decided 2026-12-13: designed in 05; mechanism decided 2026-12-14, open question 8: a field, `LilEntity.Support`, one level)*. Entities may stand on other entities' top surfaces. The design moved to `UNDERTAKING_03a.md` 2026-12-14, to be built before 04.
 14. **Real catalog files live in `Catalog/` at the repository root** *(decided 2026-12-13, open question 2)*: `assets.json`, `degeneration.json` and one file per theme. The library never reads files; tests and the seed sweep load them.
+15. **Opening dressing is part of the opening** *(decided 2026-12-14, open question 9)*. Curtains, blinds, shutters and number plates are asset keys on the opening, picked by the builder that cuts it. See Opening dressing.
 
 ## The builders
 
@@ -211,11 +223,11 @@ Resources:
 | `home.block` | building | storeys (basement, ground, typical, top), stairwell, elevator shaft | slabs between storeys, the roof slab, facades, balconies with slabs and railings, core walls and the core's doors to each storey, the front door | 1 |
 | `home.house` | building | storeys (basement, ground, upper, attic), internal stairs, garage | as above, plus the garage door | 1 |
 | `home.mansion` | building | storeys, the grand hall (two storeys high), service stairs | as above | 1 |
-| `home.storey.block` | storey | public corridor or landing access, flats, common rooms, cellar blocks, sealed flats | party walls (`wall.party`), corridor walls, flat entrance doors | 1 |
+| `home.storey.block` | storey | public corridor or landing access, flats, common rooms, cellar blocks, sealed flats | party walls (`wall.party`), corridor walls, flat entrance doors, corridor and lobby windows, closed windows of sealed flats | 1 |
 | `home.storey.house` | storey | the storey's rooms (house and mansion) | partitions, doors, windows | 1 |
 | `home.flat` | unit | the flat's rooms, balcony | partitions, doors, windows, the balcony door | 1 |
 | `home.cellars` | unit | a basement corridor and cellar cages | mesh walls (`wall.mesh`), cage doors | 1 |
-| `core.stairs` | storey | one landing per storey | stair flights (features), railings, the stairwell holes | 1 |
+| `core.stairs` | storey | one landing per storey | stair flights (features), railings, the stairwell holes, the half-landing windows | 1 |
 | `core.elevator` | storey | a sealed shaft behind closed doors, or an empty shaft (a vertical link) | the shaft; its forced-open doors when empty | 1 |
 | `core.hall` | storey | a mansion's grand hall: the hall, two storeys high, and its gallery on the upper storey | the gallery's slab and railing, the grand staircase (a feature) | 1 |
 | `room.*` | room | (leaf) | nothing but its entities | 2 |
@@ -246,7 +258,7 @@ Resources:
 - **Structure:**
   - `ShellWriter`: envelope faces by boundary role;
   - `PartitionWriter`;
-  - `OpeningCutter`: `FitOpening`, `AddOpening` with asset, front, mirroring, locks, secrecy and direction, then clearances, the passage link and `MarkPassageRealized`;
+  - `OpeningCutter`: `FitOpening`, `AddOpening` with asset, dressing, front, mirroring, locks, secrecy and direction, then clearances, the passage link and `MarkPassageRealized`;
   - `PassagePlanner`: a passage from an edge;
   - `FacadeBays`;
   - `StairFlight`;
@@ -270,8 +282,8 @@ Resources:
   - `ShowerSet`: a tray with a screen or curtain, a cabin, or a walk-in shower;
   - `WardrobeWall`, `ShelfWall`: bookshelves, or the soviet wall unit;
   - `Decor`: pictures, clocks, mirrors, rugs, plants;
-  - `Clutter`: small props on surfaces and floors;
-  - `DoorDressing`: door numbers, doormats and nameplates in public corridors;
+  - `Clutter`: small props on surfaces and floors; items on a surface are picked to fit its headroom (`FindSurfaceHeadroom`, `UNDERTAKING_03a.md`), so a low, degenerated room gets nothing it can't hold;
+  - `DoorDressing`: doormats and nameplates beside flat doors in public corridors (entities); number plates are opening dressing, set by the cutter;
   - `Barricade`: closes a sealed stair flight or doorway with junk.
 
 ## Framework
@@ -305,6 +317,17 @@ Resources:
   - `MapBuilderRegistry` registers every builder above.
   - The root builder is `CnfMap.Start.Builder`, or `level` when it is null. Until `level` exists (H10), the default stays `placeholder`.
   - `CnfMapDebug.ForcedBuilder` is replaced by `CnfMap.Start.Builder` (see Config).
+- **Tuning** *(decided 2026-12-14, open question 1)*: tuning records in code.
+  - Each builder family has an internal immutable record with a `Default` instance:
+    - `MapBuilderTuning` (framework: `AllotmentTries`);
+    - `HomeBlockTuning`, `HomeHouseTuning`, `HomeMansionTuning`: storey heights, bay width, core sizes, the elevator threshold, the balcony share, the room-size factor;
+    - `HomeFlatTuning`: unit types, programs and their growth order, typical room sizes;
+    - `RoomTuning`: furnishing settings such as the placement order and retry counts.
+  - A builder receives its record through its constructor, when `MapBuilderRegistry` registers it. Tests construct builders with their own records (tiny storeys, one allotment try).
+  - Tuning belongs to builders, never to subtheme names. Data says which builder builds a subtheme (F3), so a new subtheme that reuses a builder gets that builder's tuning without code, and code never names a subtheme.
+  - Data names that tuning needs, such as the knob values `old` and `soviet` (bedsits) and function tags, appear only in tuning records. H3's catalog test checks that each one exists.
+  - Minimum sizes aren't tuned. A room builder computes its minimum from what its fixtures and ensembles need, and reports it through `Demand`. Typical sizes belong to the tuning of the builder that lays the rooms out (the flat's program).
+  - Level scale and limits stay in config (`CnfMap.Scale`). A record can later move to config (as a `Cnf*Opt` record, like the graph processors') or to theme data, one record at a time, when a second theme or the editor needs it.
 - **Test hooks.**
   - `GraphFixtures`: hand-made graphs — one node; a chain; a hub; with a lock; with a secret node; with a one-way edge.
   - `BuilderInvariants`: checks the graph invariants below, the POI entities, and that no passage is left planned.
@@ -341,7 +364,7 @@ Every expansion that creates children allots its nodes to them. `NodeAllotment` 
      - a chokepoint edge gets exactly one passage;
      - another edge gets one by default.
   4. Give no opening to neighbouring slots of different nodes that share no edge: they are walls.
-  5. Score the result (volume error, suitability, number of fallbacks); retry with up to `AllotmentTries` (4) layout variants; keep the best.
+  5. Score the result (volume error, suitability, number of fallbacks); retry with up to `AllotmentTries` (4, framework tuning) layout variants; keep the best.
 - **Fallbacks.** Used only when the best try still leaves an edge without a pair. The run never fails for a merely awkward graph.
   1. A link wherever slots of the two nodes touch: a door in any shared wall, or a hatch with a ladder in any shared slab.
   2. A short corridor taken from a neighbouring slot of one of the two nodes, so the slots touch. It must keep that node's cells connected.
@@ -384,18 +407,22 @@ Every expansion that creates children allots its nodes to them. `NodeAllotment` 
 
 - **Locks.**
   - The edge's conditions are copied onto its opening's `Locks`.
-  - One door carries all of an edge's locks. Its asset is picked with each condition's lock-family tag, or `lock.multi` when no asset has them all.
-  - **Lock families** (home: `key`, `code`, `fuse`, `crowbar`; `pages/home-assets.md`) pair a solution's look with its door's.
-  - The door is cut at a higher level than the room holding the key, so the family of a solution POI is a pure function: a seeded draw from the world seed and the POI's id over the families that the theme's assets support. The door cutter and the room builder compute the same answer independently.
+  - One door carries all of an edge's locks. For now it is an ordinary door of the dominant path, marked by the lock dressing (see POIs below).
+  - **Lock families** *(deferred 2026-12-14 with open question 5)* pair a solution's look with its door's (home: `key`, `code`, `fuse`, `crowbar`; `pages/home-assets.md`). They come back with the real POI assets. The design kept for then:
+    - the door's asset is picked with each condition's lock-family tag, or `lock.multi` when no asset has them all;
+    - the door is cut at a higher level than the room holding the key, so the family of a solution POI is a pure function: a seeded draw from the world seed and the POI's id over the families that the theme's assets support. The door cutter and the room builder compute the same answer independently.
 - **Secret edges** get secret openings: an asset tagged `secret`, or the dominant path's `SecretOpenings` default (bookcase door, wardrobe back, wall panel, hatch under a rug). A secret node prefers zones whose hint allows secrets: storage, attic, cellar, study.
 - **One-way edges:**
   - a door with `PassableFrom` set (a door bolted on one side, asset tagged `oneway`);
   - or, between storeys, a drop.
-- **POIs.** Each POI gets a `Poi` entity, placed first in stage 1 by the room builder holding its node:
-  - `Start`: a `poi.start` marker with the player's box (beside a bed, in a hall, in a lobby);
-  - `Exit`: a `poi.exit` object (open question 5);
-  - `Goal`: a `poi.goal` item (a photo album, a music box), on a surface when there is one (Stacking);
-  - `Solution`: the solution asset of its lock family (keys on a table or a hook, a fuse in a drawer, a crowbar against a wall, a code on a calendar).
+- **POIs.** Each POI gets a `Poi` entity, placed first in stage 1 by the room builder holding its node. For now every graph element is a debug sphere *(decided 2026-12-14, open question 5 deferred)*, easy to tell from the debug boxes and from home's furniture:
+  - `Start`: `debug.poi.start`, its box the player's box (beside a bed, in a hall, in a lobby);
+  - `Exit`: `debug.poi.exit`, on the floor of a zone that hosts exits;
+  - `Goal`: `debug.poi.goal`, on a surface when there is one (stacking, 03a);
+  - `Solution`: `debug.poi.solution`, on a surface or on the floor;
+  - obstacles: a locked opening's `DressingFront` is `debug.dress.lock`, a sphere over the opening (see Opening dressing). A locked secret opening gets no dressing, so it shows no sphere.
+
+  The assets carry the tags `poi.start`, `poi.exit`, `poi.goal`, `poi.solution` and `lock` (`pages/home-assets.md`), so real assets replace them later through data alone. The editor app draws every `debug.poi.*` key and `debug.dress.lock` as a sphere inscribed in its box (the box's smallest extent as diameter), coloured per key.
 
   Every POI must be reachable: `PathKeeper` reserves a path from the room's entrance to it.
 - **Volume:** a node's slots add up to about its target volume (decision 6). Circulation (halls, corridors, landings) counts toward the node it belongs to.
@@ -463,27 +490,45 @@ These are checked by `BuilderInvariants` in 05's tests, and by 06's validator la
 
 ## Stacking
 
-*(Decided 2026-12-13 that stacking is designed in 05; the mechanism below is proposed.)*
+*(Decided 2026-12-13 that stacking is designed in 05, its mechanism 2026-12-14, open question 8. Moved 2026-12-14.)*
 
-- **Surfaces in the data:**
-  - `LilEntityType.Surfaces` (and its spec): an array of `LilEntitySurface(Min, Max)`. Each is a horizontal rectangle in the type's local frame (`Min.Z == Max.Z`, the surface height) where things may stand.
-  - Shelves have one surface per board. Empty means nothing stands on it.
-  - Copied from `ThmAsset.Surfaces` by `AddToMap` (feedback F6). Surfaces are part of the type's identity, like its box.
-- **The supported entity:** `LilEntity.Support: int` (and its spec): the id of the entity it stands on, 0 = none (on the grid, as now). A supported entity:
-  - has a live support that is not itself supported (one level for now), and neither of them is a `Reserve`;
-  - has no `Mount`. Its anchor is a footprint cell of the support, so its area is the support's;
-  - rests on one of the support's surfaces: its box's bottom at the surface height (within `MapTolerances`), its world footprint inside the surface's world rectangle;
-  - claims no slot in the support's footprint cells. Its `Body` still claims every other cell its box reaches, so a TV taller than its stand claims the cell above, and a ceiling lamp can't hang into it;
-  - doesn't overlap another item on the same support (an exact world-box test; touching is allowed).
-- **Removal.** `RemoveEntity` on a support also removes what it carries and returns it, like `Bound` (D12).
-- **Checks:**
-  - `FindEntityConflicts` and the validator report `MapEntitySupportInvalid`, `MapEntityNotOnSurface` and `MapEntityStackOverlap`.
-  - D10's principle holds: claims depend only on the entity's own fields and its type.
-- **Builders** use it for tabletop items, POIs on tables, books on shelves, a TV on its stand, and a lamp on a nightstand.
-- **Why a field rather than a D12 link** (the form named when stacking was decided): `AddEntity` must know the support before it claims slots, but a link can only be added after both ends exist. A link-dependent claim would also break D10's rule that claims come from the entity alone.
+Stacking needs no catalog, so its design moved to `UNDERTAKING_03a.md`, to be built before 04:
+- the data (`LilEntity.Support`, `LilEntityType.Surfaces`);
+- the editor and validator rules;
+- the removal cascade;
+- realization;
+- a placeholder demo.
+
+05's builders use it for tabletop items, POIs on tables, books on shelves, a TV on its stand, and a lamp on a nightstand. The catalog side (`ThmAsset.Surfaces`) is 04's, through feedback F6.
+
+## Opening dressing
+
+*(Decided 2026-12-14, open question 9.)*
+
+Things that belong to an opening without being the opening asset: curtains, blinds, roller shutters, number plates, tape. D10 forbids entities claiming faces cut by an opening, so they are part of the opening instead.
+
+- **Data:** `LilOpening.DressingFront` and `DressingBack`, interned asset keys (0 = none). Front is the side the opening's `Front` names: the outside of a window, the corridor side of a flat door.
+- **Asset kind `Dressing`** (04, feedback F7):
+  - `Fits` names the opening kinds it dresses;
+  - the realizer fits it to the opening's clear area: stretched (curtains, blinds, shutters, tape), or placed at its pivot relative to the clear area for a fixed-size item (a number plate);
+  - variants give colours and wear, such as torn curtains;
+  - `Parts` serve joined openings, as for windows.
+- **Who picks:** the builder that cuts the opening, at cut time (decision 9 says who). It selects in the context of the area on that side: curtains in bedrooms, blinds in kitchens, none in bathrooms, torn ones when degenerated.
+- **Look only:** dressing never changes what passes. Movement and sight still come from the boundary and the opening.
+- **No dressing on secret openings:** the disguise is the opening asset.
+- **Lock marker** *(for now, open question 5 deferred)*: the cutter gives a locked opening the dressing tagged `lock` (`debug.dress.lock`, a debug sphere over the opening) on its front, in place of any other front dressing. Secret openings stay bare.
+- **Joined openings:** every part gets the same dressing.
+- **Sealed space:** its windows are normal windows with closed dressing, tagged `sealed`: a lowered roller shutter on the front, or drawn curtains on the back (decision 9).
+- **Door numbers:** a number plate is dressing. The digits aren't data yet; that waits for a later label field.
+- **Why fields:**
+  - D10 needs no exemption;
+  - the opening's clearance already keeps furniture out of the curtain's space;
+  - the dressing goes with its opening when the opening is removed;
+  - choice comes through selection, like any other asset;
+  - it is small: two ints, one asset kind, one realizer rule.
 - **Rejected:**
-  - a `Top` slot per cell: only one item per table cell;
-  - composite assets with items baked in: no variety, and POIs couldn't lie on tables.
+  - entities bound to their opening: they would need two D10 exemptions, one for the faces the opening cuts and one for the opening's own clearance;
+  - dressed opening assets: 04's variants change materials only, so every window and dressing pair would be an asset of its own.
 
 ## The home theme
 
@@ -568,14 +613,14 @@ The catalog data for home (`home.json`), sketched here and written in H3. Lists 
   - `MaxSealedShare` (default 0.5).
 
   The map resolver leaves the defaults, and generated configs start at `level`.
-- **Tuning in code:** room size tables, programs and subtheme factors are named constants of the home builders (open question 1).
+- **Builder tuning** is not config: it lives in code, as tuning records (see Framework, Tuning). Of the builders' numbers, config holds only the level's scale and limits (`CnfMap.Scale`).
 
 ## Map and data changes
 
-These change the map, world and config formats. That is fine: nothing is released (AGENTS.md).
+These change the map, world and config formats. That is fine: nothing is released (AGENTS.md). Stacking's changes are `UNDERTAKING_03a.md`'s.
 
 - `LilFeature.Shape` and `EnFeatureShape`; validator rules per shape.
-- `LilEntity.Support`, `LilEntityType.Surfaces` and `LilEntitySurface`, with their specs, editor rules, validator codes and serializer.
+- `LilOpening.DressingFront` and `DressingBack`, and the asset kind `Dressing` (through F7).
 - `LilStats.GraphFallbacks`, `PortalFallbacks`.
 - `CnfMap.Start`, `CnfMap.Scale`; `CnfMapDebug.ForcedBuilder` removed.
 - `MapBuildContext.Graph`, and `AMapBuilder.Demand`.
@@ -594,8 +639,14 @@ Requirements found while designing 05. They are listed here and decided for 04 o
   - the realizer places stairs and ladders.
 
   Either 04 takes this into T5, or 05 adds it in H7.
-- **F6. Stacking data.** `ThmAsset.Surfaces`, copied by `AddToMap` into `LilEntityType.Surfaces`, plus a check: surfaces lie within the asset's box and are flat. This revises D10's "stacking out of scope".
-- **F7. Opening dressing.** Curtains, blinds, door numbers and peepholes belong to an opening. D10 forbids entities claiming a face cut by an opening (open question 9).
+- **F6. Stacking data.** `ThmAsset.Surfaces` and `ThmAsset.RestFaces` (default `Bottom`), copied by `AddToMap` into `LilEntityType.Surfaces` and `RestFaces` (built in `UNDERTAKING_03a.md`), plus a check: surfaces are boxes within the asset's box (a flat one is open above), only on assets with `Body` occupancy. Required since stacking moved to 03a (2026-12-14): 03a's placeholder demo puts items on the debug table, so T4's `DebugThemeCatalog` must carry its surface. 03a revises D10's "stacking out of scope".
+- **F7. Opening dressing** *(form decided 2026-12-14, open question 9; see Opening dressing)*:
+  - a new asset kind `Dressing`: `Fits` by opening kind; stretched to the clear area or placed at its pivot; variants; `Parts` for joined openings;
+  - `LilOpening.DressingFront` and `DressingBack` (interned asset keys, 0 = none), with `AddToMap` interning them;
+  - the realizer emits dressing pieces with the opening;
+  - checks: a dressing key names a `Dressing` asset that fits the opening's kind (catalog stage); no dressing on a secret opening (map stage).
+
+  Either 04 takes this into its realization phase, or 05 adds it in H6.
 - **F8. Boundary types:**
   - `wall.party`;
   - `wall.mesh`: blocks movement, not sight, not mountable;
@@ -607,17 +658,18 @@ Requirements found while designing 05. They are listed here and decided for 04 o
 - **F11. Function tags.** Area function tags are asset "where it belongs" tags, so `AreaTagFactor` favours fitting assets. Structural tags (`storey`, `unit`) match no asset and do nothing. No change, only stated.
 - **F12. The example.** 04's sketch uses `studio` and `mansion`. It becomes `block`, `house` and `mansion`.
 - **F13. Degeneration overrides.** 05 sets none yet (decision 12); 04's `LilMapArea.Degeneration` stays for later. No change, only stated.
-- **F14. Lock families.** The tag conventions `poi.*`, `solves.<family>` and `lock.<family>`, plus a catalog warning when a theme supports a family on only one side (a solution without a matching lock, or the reverse).
+- **F14. Lock families** *(partly deferred 2026-12-14 with open question 5: only the `poi.*` convention and `lock` on the lock dressing are needed now)*. The tag conventions `poi.*`, `solves.<family>` and `lock.<family>`, plus a catalog warning when a theme supports a family on only one side (a solution without a matching lock, or the reverse).
 
 ## Phases
 
-The prerequisite is 04 T1–T7. Stop after each phase. Every phase does its level's graph work. Tests mirror the source folders (without `Internal/`) and use hand-made graphs; there are no full-pipeline regression tests (AGENTS.md).
+The prerequisites are 04 T1–T7 and 03a S1–S2. Stop after each phase. Every phase does its level's graph work. Tests mirror the source folders (without `Internal/`) and use hand-made graphs; there are no full-pipeline regression tests (AGENTS.md).
 
 - **H1. Framework.**
   - **Context and brief:** `MapBuildContext.Graph`, `AreaBrief`, `Demand`.
   - **Structure sub-builders:** `ShellWriter`, `PartitionWriter`, `OpeningCutter`, `PassagePlanner`.
   - **Layout:** `RectSplitter`, `NodeAllotment`.
   - **Start:** `StandaloneStart`.
+  - **Tuning:** `MapBuilderTuning`, and the pattern of tuning records passed in at registration.
   - **Config:** `CnfMap.Start` and `CnfMap.Scale` (`ForcedBuilder` removed); the registry and folders.
   - **Test hooks:** `GraphFixtures`, `BuilderInvariants`, the standalone runner.
   - Tests:
@@ -625,24 +677,17 @@ The prerequisite is 04 T1–T7. Stop after each phase. Every phase does its leve
     - the opening cutter: clearances on both sides, passage realized, locks, secrecy and direction copied;
     - the shell writer at a theme border;
     - `Start` validation.
-- **H2. Stacking:** `LilEntity.Support`, `LilEntityType.Surfaces`, editor rules and removal cascade, validator codes, serializer, `WorldCopy`, and the asset `Surfaces` data (F6).
-  - Tests:
-    - a lamp on a nightstand is allowed;
-    - two items overlapping on one table are refused;
-    - an item off the surface or floating is refused;
-    - a tall TV claims the cell above its stand;
-    - a supported support (two levels) and a `Reserve` support are refused;
-    - removing the table removes the keys on it;
-    - round trip.
+- **H2. Stacking:** moved to `UNDERTAKING_03a.md` (phases S1–S2) on 2026-12-14; nothing is left here. The number is kept, so the later phases keep theirs.
 - **H3. Home data:**
   - `home.json` and home's part of `assets.json`, with logical model ids, in `Catalog/` (decision 14); AGENTS.md's repository layout gains the folder;
   - the tests and the seed sweep load them.
   - Tests:
     - the catalog validates clean;
-    - every zone and function tag that a builder uses exists and has includes;
-    - every lock family has both sides.
+    - every zone and function tag that a builder uses exists and has includes, and every knob value a tuning record names exists;
+    - the debug graph markers (`debug.poi.*`, `debug.dress.lock`) are included through home's `poi.*` and `lock` tags.
 - **H4. Furnishing and first rooms:**
-  - `PlacementPlanner`, `PathKeeper`, `PoiPlacer`, `Lighting`, `Radiators`;
+  - `PlacementPlanner`, `PathKeeper`, `PoiPlacer` (the debug spheres), `Lighting`, `Radiators`;
+  - the editor app draws the debug graph markers as spheres (sibling repository `lil-level-editor`);
   - the ensembles `BathroomFixtures`, `ShowerSet`, `KitchenRun`, `BedSet`, `SofaSet`;
   - the rooms `room.bathroom`, `room.toilet`, `room.kitchen`, `room.bedroom`, `room.living`, `room.hall`, each standalone.
   - Tests:
@@ -653,7 +698,7 @@ The prerequisite is 04 T1–T7. Stop after each phase. Every phase does its leve
     - stage 1 leaves a valid map;
     - selection follows subtheme and era.
 - **H5. The other rooms:** dining, study, storage, utility, cellar, garage, attic, balcony, corridor (incl. public), lobby, landing; the remaining ensembles. Same tests.
-- **H6. Flats:** `UnitLayout` (program by volume, constrained growth, partitions on bay boundaries) and `home.flat` (doors, windows, balcony door, allotment, locks, secrets, one-way).
+- **H6. Flats:** `UnitLayout` (program by volume, constrained growth, partitions on bay boundaries) and `home.flat` (doors, windows, balcony door, window and door dressing, allotment, locks, secrets, one-way).
   - Tests:
     - standalone flats with one, two and four nodes, a locked edge, a secret node and a one-way edge;
     - the invariants;
@@ -674,7 +719,7 @@ The prerequisite is 04 T1–T7. Stop after each phase. Every phase does its leve
   - Tests:
     - standalone storeys and blocks with chain, hub and branching graphs;
     - every edge between storeys is adjacent;
-    - balconies stacked, and windows on bays;
+    - balconies stacked, windows on bays, and closed dressing on sealed flats' windows;
     - sealed share within the cap;
     - the invariants.
 - **H9. Houses and mansions:**
@@ -686,7 +731,7 @@ The prerequisite is 04 T1–T7. Stop after each phase. Every phase does its leve
   - `LilStats` fallback counters;
   - the default root becomes `level`;
   - the seed sweep runs home levels at every difficulty, with and without `ManyThemes`, and reports fallbacks, volume errors and unrealized passages.
-  - Docs: `GENERATOR.md` (builders, graph contract), `MAP.md`, MAP-NOTES D5 (planned and realized in one step), D10 (stacking), and the undertaking list.
+  - Docs: `GENERATOR.md` (builders, graph contract), `MAP.md`, MAP-NOTES D5 (planned and realized in one step), and the undertaking list.
 
 ## Done when
 
@@ -699,27 +744,19 @@ The prerequisite is 04 T1–T7. Stop after each phase. Every phase does its leve
 
 ## Open questions
 
-1. **Where builder tuning lives.** Room size tables, programs and subtheme factors:
-   - code constants (proposed: they change with the algorithms);
-   - theme data (a new subtheme without code);
-   - config (per level).
+1. ~~**Where builder tuning lives.**~~ Decided 2026-12-14: tuning records in code, one internal immutable record per builder family with a `Default` instance, passed into builders at registration (see Framework, Tuning). Level scale and limits stay in config. Records can move to config or theme data later, one at a time.
 2. ~~**Catalog file location.**~~ Decided 2026-12-13: a `Catalog/` folder at the repository root with `assets.json`, `degeneration.json` and one file per theme.
    - Tests and the seed sweep read it (copied to their output).
    - The editor app reads its own copy or this one; the game ships its own.
 3. ~~**Elevators.**~~ Decided 2026-12-13: working elevators come later. In 05 a shaft is either sealed behind closed doors, or empty (no cabin) and used as a vertical link (see Features). A working elevator needs a feature kind (`Lift`), a passage kind, a cabin entity and game behaviour.
 4. ~~**Double-height spaces and maisonettes.**~~ Decided 2026-12-13: a mansion's grand hall is two storeys high, a core of the mansion (`core.hall`, see Features). Other double-height spaces and maisonettes (two-storey flats) come later.
-5. **The exit in home.** What `poi.exit` looks like:
+5. **The exit in home.** *Deferred 2026-12-14:* for now graph elements (start, exit, goals, solutions, and locks as obstacles) are debug spheres, see Edges, locks, secrets, POIs. Real POI looks and lock families come back with this question. What `poi.exit` should look like:
    - proposed: a door that shouldn't be there, light leaking under it, hung on a wall of a hall, lobby, stairwell or garage;
    - alternatively the building's front door.
-6. **Who cuts windows.** The unit-level builder from the building's bays (proposed), or the building cuts every window and partitions avoid them.
+6. ~~**Who cuts windows.**~~ Decided 2026-12-14: the builder that creates the area behind a window cuts it, in the same step, into the building's bays; the builder that seals an area cuts windows with closed dressing (a lowered roller shutter, drawn curtains) into its bays (see decision 9 and Opening dressing). The building cutting every window up front was rejected.
 7. ~~**Contrast rule tuning.**~~ Decided 2026-12-13: cut. 05 sets no degeneration overrides (decision 12); the pristine room in 04 was only an example of why an area may carry its own degeneration.
-8. **Stacking as a field.** `LilEntity.Support` is proposed instead of the D12 link named in the question (see Stacking for why).
-9. **Opening dressing** (F7). Options:
-   - `LilOpening.Dressing`: a second asset key that the realizer places with the opening;
-   - window and door assets with dressed variants;
-   - an exemption from D10's rule for entities tagged as dressing.
-
-   Proposed: the first; it keeps curtains a builder's choice.
+8. ~~**Stacking as a field.**~~ Decided 2026-12-14: a field, `LilEntity.Support`, rather than a D12 link; one level of stacking in 05. The design, with the reasons, moved to `UNDERTAKING_03a.md` 2026-12-14. Rejected: a directed link kind, and a geometric relation with no reference.
+9. ~~**Opening dressing** (F7).~~ Decided 2026-12-14: `LilOpening.DressingFront` and `DressingBack`, asset keys of a new asset kind `Dressing`, picked by the builder that cuts the opening (see Opening dressing). Sealed space uses closed dressing instead of a closed window asset. Rejected: entities bound to the opening with D10 exemptions, and dressed opening assets.
 10. ~~**Sealed space.**~~ Decided 2026-12-13: sealed space is `Reserved` volume, never reachable, with closed-door props where its doors would be. Free void was rejected: it would leave holes in facades seen from balconies.
 11. ~~**The lot.**~~ Decided 2026-12-13: no outdoor spaces for now except balconies. There are no lots, yards, gardens or walkable roofs; everything outside the buildings is void.
 12. ~~**The kitchenette.**~~ Decided 2026-12-13: the kitchenette (kitchen annex) is a leaf of its own, zone `kitchen` with the tag `kitchenette`. Its passage to the living room is `Open`, a virtual passage: no boundary between the two, and a seam where the kitchen's tiles meet the living room's floor.
@@ -738,3 +775,12 @@ The prerequisite is 04 T1–T7. Stop after each phase. Every phase does its leve
 - 2026-12-13: open question 4 decided: a mansion's grand hall is two storeys high (`core.hall`); other double-height spaces later.
 - 2026-12-13: open question 7 decided: the contrast rule is cut; 05 sets no per-area degeneration overrides (decision 12), and the Degeneration section is removed.
 - 2026-12-13: open question 11 decided: nothing outside the buildings except balconies; everything outside is void. Lots, yards, gardens, terraces and walkable roofs removed (`room.yard`, `room.roof`, `Parapet`, zones `garden`, `yard`, `roof`).
+- 2026-12-14: open question 1 decided: builder tuning lives in code, as tuning records per builder family; level scale and limits stay in config.
+- 2026-12-14: open question 6 decided: windows are cut by the builder that creates the area behind them, into the building's bays; sealed space gets closed windows.
+- 2026-12-14: open question 9 decided: opening dressing is two asset keys on the opening (`DressingFront`, `DressingBack`) of a new asset kind `Dressing`, picked by the cutter; sealed space uses closed dressing, and `home.window.closed` is dropped.
+- 2026-12-14: open question 8 decided: a carried entity names its support in a field, `LilEntity.Support`; one level of stacking in 05. Stacking refined: surface tests in the support's local frame, surfaces only on `Body` types, supports with lower ids, no face-slot claims in the support's cells, a support index in the editor.
+- 2026-12-14: stacking moved to `UNDERTAKING_03a.md`, to be built before 04: the Stacking section became a pointer, H2 moved out (as 03a's S1–S2), and F6 keeps the catalog side only, now required by 04.
+- 2026-12-14: F6 follows 03a's surfaces: each is a box, the compartment where things may stand, flat when open above.
+- 2026-12-14: F6 adds rest faces (`ThmAsset.RestFaces`), following 03a: how a carried item may rest, so a book may lie or stand.
+- 2026-12-14: `Clutter` picks surface items by headroom (`FindSurfaceHeadroom`, 03a's new part B: bodies clear of boundary thickness).
+- 2026-12-14: open question 5 deferred. For now graph elements are debug spheres: `debug.poi.start`, `.exit`, `.goal` and `.solution` entities, and the lock dressing `debug.dress.lock` on locked openings (obstacles). Lock families are deferred with it (locked doors are ordinary doors; F14 keeps only `poi.*` and `lock`); the editor app draws the spheres.
