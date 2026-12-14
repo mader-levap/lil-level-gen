@@ -143,7 +143,7 @@ Entities need a size and a rule for what may overlap: a 2×2 carpet and a 1×1×
 
 **Conflict rules.**
 
-- **Entity vs entity:** two live entities conflict when they claim the same slot, unless both are reservations (D11). Carpet (`Surface` on the floor) + lamp (`Body` mounted on the floor): allowed. Carpet + carpet, or lamp + chair: conflict. Door clearance + wardrobe clearance in the same cell: allowed.
+- **Entity vs entity:** two live entities conflict when they claim the same slot, unless both are reservations (D11). Carpet (`Surface` on the floor) + lamp (`Body` mounted on the floor): allowed. Carpet + carpet, or lamp + chair: conflict. Door clearance + wardrobe clearance in the same cell: allowed. Planned (`UNDERTAKING_03a.md`, G1): types with `EnOccupancy.Exact` share slots with each other and are tested box against box, and mounts rest by the 80% contact rule of stacking.
 - **Entity vs geometry:**
   - every footprint cell lies in the space, is owned and is not solid (feature cells are allowed, as for anchors: a lamp on a staircase);
   - no movement-blocking face lies strictly between two footprint cells: a bed does not cross a wall, a lamp does not pierce a slab, a carpet does not run under a wall;

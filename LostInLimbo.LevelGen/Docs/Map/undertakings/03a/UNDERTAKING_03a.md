@@ -1,6 +1,6 @@
 # UNDERTAKING_03a: Map work before 04
 
-This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest.
+This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest. Exact placement on cell surfaces (G1) builds on S3's contact rule.
 
 Design background:
 - `MAP-NOTES.md` D10 (entity types and collision), D11 (reservations) and D12 (object links);
@@ -15,6 +15,7 @@ Design background:
 - S2 built 2026-12-14 (library, and the editor app on package 0.0.25); confirmed in the app 2026-12-14.
 - B1 built 2026-12-14 (library, and the editor app on package 0.0.26).
 - S3 built 2026-12-14 (library; the editor app's part waits for a pack).
+- G1 designed 2026-12-14. Do not execute without an explicit command.
 - Stop after every phase.
 
 ## Goals
@@ -26,6 +27,7 @@ Design background:
 - **Stacks of any depth:** a vase on a pile of books, crates on crates; a support lying on its side carries things on the surfaces listed for that side.
 - **Stair shapes:** a staircase says its shape (straight, U-turn, spiral), and the validator checks its box against the rise between its floors. The placeholder room sometimes has stairs or a ladder onto its roof, so the editor app shows features.
 - **Walking paths:** paths between doors stay clear of furniture, through one shared helper that 05's rooms use as well.
+- **Exact placement on cell surfaces:** grid entities that opt in share cells and are tested box against box, so several small pictures fit on one wall face; a mounted entity rests on its floor, wall or ceiling by the same 80% contact rule as stacked items; builders can nudge furniture off a thick wall into the next cell.
 
 ## Non-goals
 
@@ -241,6 +243,43 @@ MAP-NOTES D11 gives the mechanism: "a path is a chain of reservations, one per s
 - **Failure:** a target without a route gets no path. `PathKeeper` returns the targets it couldn't join, and the caller decides (05 moves the POI). In the placeholder it doesn't happen, since its paths come before its furniture.
 - **Placeholder:** in its `Reserve` step, after the door clearances, `PathKeeper` joins the room's doors, and the foot of its stairs or ladder when R1 is built. Furniture then avoids the paths, so a room with several doors holds a little less; the seed sweep confirms its rooms stay furnished. The editor app needs nothing new: reservations are never realized.
 
+## Exact placement on cell surfaces
+
+Stacked items may stand anywhere on a surface while 80% of their contact face lies on it (S3, `StackingRules.MinContactFraction`). G1 treats a cell's floor, wall or ceiling the same way, for the entities that opt in. Two cases drive it:
+- several small pictures on one 1×1 wall face;
+- a 1×2 bed beside a thick outer wall: it doesn't fit in what the wall leaves of its cells, but it fits if it reaches into the next cell.
+
+**Where the rules stand today.**
+- The bed case is already legal: a floor-mounted entity's pivot must lie in its anchor cell, and its footprint may cover any cells. Pushed off the wall, the bed covers a third cell and passes every rule. Two things are missing: it claims the whole third cell (no other entity may use the rest of it), and no builder moves an item off a wall.
+- The pictures case is refused by design: one non-reservation holder per slot (MAP-NOTES D10), so two pictures on one wall face conflict (`MapEntityOverlap`). Only entities carried by the same root share slots and are tested exactly.
+- A mount's support is checked at the anchor face only (`MapRules.HasSupport`): a 2-wide picture half over a cell without a wall is not caught, unless that face has an opening.
+
+**Exact sharing, opted in per type.**
+- A new flag `EnOccupancy.Exact` (a bit of the existing byte enum; no format change). Two grid entities that both have it share slots and are tested against each other box against box. Every other pair conflicts on a shared slot as now: reservations, carried entities, entities without the flag. So existing data, overlap tests and clearances keep their meaning.
+- `SlotOccupancy` generalizes its carried holder ("a group on one root") into an exact group; carried behaviour is unchanged.
+- The exact test:
+  - **bodies:** the separating-axis test of S3 (`StackingRules.BoxesOverlap`), each body's box first grown to a movement-blocking face it comes within `MapTolerances.WallContactDistance` of. A wardrobe near a wall still takes that wall, so no painting hides behind it;
+  - **flat entities on the same plane** (a `Surface`-only box with no depth along its mount's axis: carpets, flat pictures): their rectangles are tested for overlap in the plane, since a 3D test would call them touching;
+  - touching is allowed, within `MapTolerances.PositionEpsilon`, as for stacked items.
+- The code stays `MapEntityOverlap` (subjects: the entity, the holder, the first shared cell), in the editor and the validator through `SlotOccupancy`.
+- W1's walkable cells ("no non-reservation entity holds the volume") stay cell-based: a shared cell is still held, so a bed reaching 0.3 m into a cell blocks a path through it.
+
+**Contact rule for mounts** (shared with stacking).
+- A mounted entity's face turned toward its mount (its back on a wall, its bottom on a floor, its top on a ceiling) must lie flat on the mount plane, and at least `MinContactFraction` of it must lie over **supported faces** of that plane: faces where `HasSupport` holds and that have no opening.
+- `StackingRules.ContactFraction` sums over a list of rectangles: a stacked item gets its one surface, a mounted entity the supported unit faces its footprint touches in the plane. They don't overlap, so the clipped areas add up.
+- A picture can't hang in the air, and a bed may reach partly over a hole, but not far. Entities at today's default positions cover 100%, so nothing existing changes.
+- A new code, `MapEntityMountContactLow` (the grid twin of `MapEntityNotOnSurface`): checked with the other placement rules (`EntityPlacementRules`), once the footprint is known; its subjects are the entity and the first unsupported face it touches. `MapEntityMountUnsupported` keeps its narrow meaning (no support at the anchor's mounted face, checked first, for features too), and when it fires the contact check is skipped, so one cause gives one issue.
+
+**Nudging off a wall** (for builders).
+- An internal builder part, `PlacementNudge`: for a spec refused only by `MapEntityHitsBoundary`, it moves the entity along that face's normal by the reported depth plus `PositionEpsilon`. It keeps the result when the pivot still lies in the anchor cell and `FindEntityConflicts` is empty, else it gives up.
+- Editor users place pictures by `Position` directly; the editor needs no new API. A public snapping query can come later if the editor app wants one.
+
+**What stays separate.** Anchors and chunk ownership, mounts, slots and reservations, crossings, boundary volumes and openings belong to the grid; `SupportFrame`, compartments and headroom belong to stacking. The two share the contact maths, the flat overlap test and the placeholder's spot sampling with overhang (from `TryPlaceOnSurface`). Treating the floor as a support of carried entities would merge more, at the cost of a large refactor for little gain.
+
+**Placeholder.**
+- Its wall items and the furniture placed against walls become `Exact`. A wall face may get up to `MaxPicturesPerFace` (3) small pictures, placed at random spots on the face through the contact rule.
+- One of its four walls, picked by a seeded draw, is an outer wall `ThickWallThickness` (0.5 m) thick; the other three stay at `WallThickness` (0.15 m). Floor furniture by the thick wall is nudged into the next cell, so the app shows the nudge. Doors and windows in that wall work as before.
+
 ---
 ## Phases
 
@@ -334,6 +373,21 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
     - in a storey one cell high, paths are one row high;
     - the same map gives the same reservations;
     - in the placeholder room every pair of doors is joined through reserved cells, the room validates clean, and the same seed gives the same world.
+- **G1. Exact placement on cell surfaces** (after S3):
+  - `EnOccupancy.Exact` and its type check; the exact group in `SlotOccupancy`; the grown-box and flat-plane tests;
+  - the contact rule for mounts, with `ContactFraction` over several rectangles, and `MapEntityMountContactLow`, in the editor and the validator;
+  - `PlacementNudge`; the placeholder's pictures, `Exact` furniture and its one thick wall;
+  - docs: `GENERATOR.md` (`EnOccupancy`), MAP-NOTES D10 (the overlap rule gains the `Exact` exception).
+  - Tests:
+    - two `Exact` pictures side by side on one wall face are allowed; overlapping, they are refused (`MapEntityOverlap`); an `Exact` picture and one without the flag on one face are refused, as now;
+    - two `Exact` carpets side by side in one cell are allowed, overlapping ones refused (the flat test);
+    - an `Exact` painting behind an `Exact` wardrobe 0.05 m from the wall is refused (the grown box);
+    - a reservation still keeps an `Exact` entity out of its cells;
+    - a picture with 85% of its back on the wall is allowed, one with 75% refused (`MapEntityMountContactLow`); an unsupported anchor face gives only `MapEntityMountUnsupported`; a picture over an opening is refused, as now; every entity at its default position passes;
+    - a bed by a 0.6 m wall is refused, the nudge moves it into the next cell, and the result is allowed; a nudge that would move the pivot out of its anchor cell gives up;
+    - the validator agrees with the editor on each case;
+    - the placeholder room has one wall 0.5 m thick and three at 0.15 m; it has faces with several pictures, furniture by the thick wall reaches into the next cell and is drawn clear of it, the room validates clean, and the same seed gives the same world.
+  - Confirmed in the app: the thick wall, nudged furniture beside it, and several pictures on one face.
 
 ## Done when
 
@@ -343,6 +397,7 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - No body is drawn into a wall or slab, and builders can ask how much room is above a surface.
 - Stairs carry a shape, and the validator checks their boxes against the rise; the placeholder room sometimes has stairs or a ladder onto its roof, shown in the editor app.
 - Paths between doors are kept clear in the placeholder room.
+- Grid entities that opt in share cells exactly, mounts rest by the contact rule, and the placeholder room shows several pictures on one wall face.
 
 ## Open questions
 
@@ -367,3 +422,6 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - 2026-12-14: S3 built. Refined while building: which way is up lives in a new internal `SupportFrame` (resting face, rest frame, compartment cap), shared by the rules, the headroom query and the placeholder; `StackingRules.PoseProblem` takes the map (it reads the chain below); `LilEntitySurface.Face` is a third positional field defaulting to `Bottom`, serialized as one byte; the placeholder piles with `PileItemChance` (0.5) per level, and skips a spot whose pivot rises past its support's cells (a book standing on a book: its anchor must be a footprint cell of the support, and its position must lie in the anchor cell).
 - 2026-12-14: a carried entity's position must lie in its own footprint instead of its anchor cell (user decision): with both rules, a book standing on a lying book just under a cell plane had no valid anchor (`img/carried-anchor-conflict.svg`). The placeholder's workaround is removed; `MapEntityPositionOutsideAnchor` covers both forms.
 - 2026-12-14: contact-area rule (user decision): an item on an open surface needs 80% of its face in contact on it (`StackingRules.MinContactFraction`) instead of lying wholly inside, so it may overhang and turn freely; compartments stay strict. Centre of mass is ignored; the pile depth limit stays a placeholder constant (`MaxPileDepth`), not a rule. The placeholder adds a twist of up to ±20° and samples overhanging spots; `SurfaceItemTries` rises from 4 to 6.
+- 2026-12-14: G1 designed (exact placement on cell surfaces), after the user asked whether cell faces could be surfaces like an entity's: a type flag `EnOccupancy.Exact` opts into exact sharing, so default data keeps the slot rule; the bed beside a thick wall turned out to be legal already, so it needs only a builder nudge. Do not execute without an explicit command.
+- 2026-12-14: G1's placeholder gets one thick wall (user decision): one of its four walls, by a seeded draw, is 0.5 m thick; the others stay 0.15 m.
+- 2026-12-14: G1's low mount contact gets its own code, `MapEntityMountContactLow` (user decision), instead of widening `MapEntityMountUnsupported`: the two have different causes, fixes and subjects, and features use the latter.
