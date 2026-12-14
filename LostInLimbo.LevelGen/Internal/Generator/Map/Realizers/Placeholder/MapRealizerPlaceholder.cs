@@ -38,7 +38,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 /// Panels (faces and openings) pivot at their rect's minimum corner, with local X = U, local Z = V and local Y = the
 /// face normal (thickness centred on Y = 0). Entities keep their rotation; their position moves away from the
 /// boundary they are mounted on, and (for <see cref="EnOccupancy.Body"/> types) from every boundary their box
-/// touches, by half that boundary's thickness, since logical positions lie on the grid planes.
+/// touches, by half that boundary's thickness, since logical positions lie on the grid planes. A carried entity
+/// (<see cref="LilEntity.Support"/>) takes its root's offset instead, and its piece is redone when its root's is.
 /// </para>
 /// </remarks>
 internal static class MapRealizerPlaceholder
@@ -124,8 +125,7 @@ internal static class MapRealizerPlaceholder
     foreach (var entity in map.Entities)
     {
       if (entity.Removed || entity.Kind == EnEntityKind.Reserve || !dirty.ContainsKey(entity.SpaceId)) continue;
-      var footprint = EntityFootprint.WorldBoxAndCells(entity, map.EntityTypes[entity.Type]);
-      if (Touches(dirty, entity.SpaceId, Grown(footprint.Cells))) AddEntityPiece(editor, entity, footprint);
+      if (TouchesEntity(map, dirty, entity) == true) AddEntityPiece(editor, entity);
     }
     editor.MarkRealized();
     return true;
@@ -190,15 +190,44 @@ internal static class MapRealizerPlaceholder
         if (Live(map.Features, source.Id) is not { } feature) return true;
         return spaceDirty && Touches(dirty, piece.SpaceId, feature.Box);
       case EnPieceSource.Entity:
-        if (Live(map.Entities, source.Id) is not { } entity || entity.Type < 1 || entity.Type >= map.EntityTypes.Count
-          || !EntityFootprint.CanCompute(entity, map.EntityTypes[entity.Type])) return true;
-        return spaceDirty && Touches(dirty, piece.SpaceId, Grown(EntityFootprint.Cells(entity, map.EntityTypes[entity.Type])));
+        if (Live(map.Entities, source.Id) is not { } entity) return true;
+        if (!spaceDirty) return !IsRealizable(map, entity, out _);
+        return TouchesEntity(map, dirty, entity) != false;
       default:
         var position = piece.Position;
         return spaceDirty && Touches(dirty, piece.SpaceId,
           LilBox.FromCell(new LilPoint((int)MathF.Floor(position.X), (int)MathF.Floor(position.Y), (int)MathF.Floor(position.Z))));
     }
   }
+
+  /// <summary>
+  /// Whether an entity's piece must be redone: a dirty chunk touches its grown footprint or, for a carried entity, its
+  /// root's grown footprint (its piece takes the root's offset). Null when the entity can't be realized.
+  /// </summary>
+  private static bool? TouchesEntity(LilMap map, Dictionary<int, DirtySet> dirty, LilEntity entity)
+  {
+    if (!IsRealizable(map, entity, out var root)) return null;
+    if (Touches(dirty, entity.SpaceId, Grown(EntityFootprint.Cells(entity, map.EntityTypes[entity.Type])))) return true;
+    return root.Id != entity.Id && Touches(dirty, root.SpaceId, Grown(EntityFootprint.Cells(root, map.EntityTypes[root.Type])));
+  }
+
+  /// <summary>
+  /// Whether an entity can be realized: its type and footprint are sound, and so are its root's (itself on the grid;
+  /// for a carried entity, the entity on the grid at the bottom of its chain, which must be live).
+  /// </summary>
+  private static bool IsRealizable(LilMap map, LilEntity entity, out LilEntity root)
+  {
+    root = entity;
+    if (!HasSoundFootprint(map, entity)) return false;
+    if (entity.Support == 0) return true;
+    if (StackingRules.RootOf(map, entity) is not { } found || found.SpaceId != entity.SpaceId || !HasSoundFootprint(map, found)) return false;
+    root = found;
+    return true;
+  }
+
+  /// <summary>Whether an entity's type index is valid and its footprint can be computed.</summary>
+  private static bool HasSoundFootprint(LilMap map, LilEntity entity) =>
+    entity.Type >= 1 && entity.Type < map.EntityTypes.Count && EntityFootprint.CanCompute(entity, map.EntityTypes[entity.Type]);
 
   /// <summary>The live object with an id, or null when out of range or removed.</summary>
   private static T? Live<T>(List<T> objects, int id) where T : class, IMapObject =>
@@ -567,11 +596,16 @@ internal static class MapRealizerPlaceholder
       new Vector3(rect.SizeU, 1, rect.SizeV), new LilPieceSource(EnPieceSource.Opening, null, null, opening.Id), default);
   }
 
-  /// <summary>One piece for an entity, moved off the boundaries it rests on.</summary>
-  private static void AddEntityPiece(LevelMapEditor editor, LilEntity entity, ((Vector3 Min, Vector3 Max) World, LilBox Cells) footprint)
+  /// <summary>
+  /// One piece for a realizable entity, moved off the boundaries it rests on; a carried entity takes its root's offset,
+  /// so it moves with what it stands on.
+  /// </summary>
+  private static void AddEntityPiece(LevelMapEditor editor, LilEntity entity)
   {
     var map = editor.Map;
-    editor.AddPiece(map.EntityTypes[entity.Type].Key, entity.SpaceId, entity.Position + EntityOffset(map, entity, footprint), entity.Rotation,
+    IsRealizable(map, entity, out var root);
+    var offset = EntityOffset(map, root);
+    editor.AddPiece(map.EntityTypes[entity.Type].Key, entity.SpaceId, entity.Position + offset, entity.Rotation,
       Vector3.One, new LilPieceSource(EnPieceSource.Entity, null, null, entity.Id), default);
   }
 

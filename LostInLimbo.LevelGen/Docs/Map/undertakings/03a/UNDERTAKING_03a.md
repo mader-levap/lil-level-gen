@@ -12,6 +12,7 @@ Design background:
 
 - Designed 2026-12-14; stacking, then stair shapes and walking paths, moved here from `UNDERTAKING_05.md`. Do not execute without an explicit command.
 - S1 built 2026-12-14.
+- S2 built in the library 2026-12-14. Pending: the editor app's part (colours, open-shelf drawing), which needs a library pack; then "Confirmed in the app".
 - Stop after every phase.
 
 ## Goals
@@ -110,9 +111,10 @@ The placeholder room (`UNDERTAKING_02.md`) puts small items on its tables and in
 - **New debug items:** small `Body` props with a new placement `EnItemPlacement.OnSurface`:
   - `debug.ent.book`, 0.25 × 0.18 × 0.05 m (its local X is its height), rest faces `Bottom | XMinus`: lying, or standing on its bottom edge;
   - `debug.ent.vase`, 0.15 × 0.15 × 0.45 m: rest faces `Bottom`; too tall for a compartment, so it stands only on a table or on the bookcase's top.
-- **Placement:** `PlaceholderFurnishing` runs a step after the furniture. Each surface of each placed table or bookcase gets a seeded count of 0 to 2 items (`MaxItemsPerSurface`):
+- **Placement:** `PlaceholderFurnishing` runs a step after the furniture. Each surface of each placed table or bookcase gets up to `MaxItemsPerSurface` (2) items, each only with chance `SurfaceItemChance` (0.5), so many surfaces stay bare:
   - each item is picked among the items that fit the surface's height in some pose, then gets a seeded rest face among those whose turned height fits, so a bookcase gets standing and lying books;
-  - it gets a seeded spot where its box fits on the surface, and a seeded quarter turn relative to the support;
+  - it gets a seeded quarter turn relative to the support, then a seeded spot where its turned box fits on the surface;
+  - its anchor is the cell holding its position, clamped into the support's footprint (an item on a top at a grid plane would otherwise name the cell above);
   - up to `SurfaceItemTries` (4) spots per item, each tried through `FindEntityConflicts`; an item without a free spot is skipped;
   - the items are outside the prop budget, since they take no floor.
 - **Editor app** (sibling repository `lil-level-editor`):
@@ -355,3 +357,4 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - 2026-12-14: R1 gains a placeholder demo: rooms with a side of 7 or more sometimes get a straight staircase onto the roof (no passage, no railing), kept clear by a `reserve.clearance.stairs` reservation bound to it, realized as a `debug.feat.stairs.straight` piece and drawn by the editor app as steps, so a feature can be tested in the editor before 05.
 - 2026-12-14: R1's demo gains a ladder: a room without stairs, 5 × 5 or bigger, sometimes gets a 1 × 1 × 3 ladder against a wall with a `Hole` (no trapdoor) above it in the roof slab, never both stairs and a ladder; kept clear by `reserve.clearance.ladder`, realized as `debug.feat.ladder` (a `Hole` gets no piece) and drawn by the editor app as rails and rungs.
 - 2026-12-14: S1 built. Refined while building: a missing or removed support is a reference error (`ArgumentException`, stage 2); `MapEntitySupportInvalid` gains "support in another space", stops the later checks and makes the entity claim nothing; a carried entity's footprint needn't cover its anchor (an item on a surface at a grid plane covers only the cell above); the exact overlap compares only `Body` items. Surfaces are a `List` in the map data, like other nested lists.
+- 2026-12-14: S2 built in the library (the editor app's part waits for a pack). The demo rolls each of a surface's `MaxItemsPerSurface` items with chance `SurfaceItemChance` (0.5) instead of a count of 0 to 2 (user decision); an item's anchor is clamped into its support's footprint. `StackingRules` gains `RestRotation`, `Faces` and `TurnedBounds` for builders. 03's "Pieces by key" gains the bookcase, book and vase rows.

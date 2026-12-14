@@ -2,6 +2,7 @@ using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -11,6 +12,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using static LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder.PlaceholderFurnishing;
 using static LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder.PlaceholderRoom;
@@ -19,7 +21,7 @@ using LostInLimbo.LevelGen.Tests.Helpers;
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Placeholder;
 
 /// <summary>
-/// Tests the placeholder room's entities: types, spawn, door clearance, lights, props and their placement rules.
+/// Tests the placeholder room's entities: types, spawn, door clearance, lights, props, surface items and their placement rules.
 /// </summary>
 public sealed class PlaceholderFurnishingTests
 {
@@ -111,7 +113,7 @@ public sealed class PlaceholderFurnishingTests
   public sealed class TypeTests
   {
     [Fact]
-    public void Types_AreTheTwelveDebugEntries()
+    public void Types_AreTheSixteenDebugEntries()
     {
       // Arrange: A completed map.
       var map = CompletedWorld(0).Map;
@@ -119,14 +121,29 @@ public sealed class PlaceholderFurnishingTests
       // Act: The debug entity types by key.
       var types = map.EntityTypes.Skip(1).ToDictionary(type => map.Strings[type.Key]);
 
-      // Assert: Exactly the twelve items, with their boxes and occupancy.
-      Assert.True(types.Count == 12, $"Types: {string.Join(", ", types.Keys)}.");
+      // Assert: Exactly the sixteen items, with their boxes, occupancy, surfaces and rest faces.
+      Assert.True(types.Count == 16, $"Types: {string.Join(", ", types.Keys)}.");
       foreach (var item in Items)
       {
         Assert.True(types.TryGetValue(item.FullKey, out var type), $"Missing type {item.FullKey}.");
-        Assert.True((type!.BoxMin, type.BoxMax, type.Occupancy) == (item.BoxMin, item.BoxMax, item.Occupancy),
-          $"{item.FullKey}: {type.BoxMin}..{type.BoxMax} {type.Occupancy}.");
+        Assert.True((type!.BoxMin, type.BoxMax, type.Occupancy, type.RestFaces) == (item.BoxMin, item.BoxMax, item.Occupancy, item.RestFaces),
+          $"{item.FullKey}: {type.BoxMin}..{type.BoxMax} {type.Occupancy} {type.RestFaces}.");
+        Assert.True(type.Surfaces.SequenceEqual(item.Surfaces), $"{item.FullKey}: surfaces {string.Join(", ", type.Surfaces)}.");
       }
+    }
+
+    [Fact]
+    public void StackingData_OnlySupportsHaveSurfaces_OnlySurfaceItemsRest()
+    {
+      // Arrange/Act/Assert: The table has its top; the bookcase four 0.4 m compartments and its top; only surface items
+      // may be carried (book lying or on its edge, vase upright).
+      Assert.True(Table.Surfaces.Count == 1 && Table.Surfaces[0].IsOpenAbove && Table.Surfaces[0].Min.Z == Table.BoxMax.Z, "Table top.");
+      Assert.True(Bookcase.Surfaces.Count == 5 && Bookcase.Surfaces.Take(4).All(surface => MathF.Abs(surface.Max.Z - surface.Min.Z - CompartmentHeight) <= Tolerance)
+        && Bookcase.Surfaces[4].IsOpenAbove && Bookcase.Surfaces[4].Min.Z == Bookcase.BoxMax.Z, "Bookcase compartments and top.");
+      Assert.True(Items.Except([Table, Bookcase]).All(item => item.Surfaces.Count == 0), "Only the table and the bookcase have surfaces.");
+      Assert.True((Book.RestFaces, Vase.RestFaces) == (EnRestFaces.Bottom | EnRestFaces.XMinus, EnRestFaces.Bottom), "Rest faces of book and vase.");
+      Assert.True(Items.Except(SurfaceItems).All(item => item.RestFaces == EnRestFaces.None), "Only surface items may be carried.");
+      Assert.True(SurfaceItems.All(item => item.Placement == EnItemPlacement.OnSurface), "Surface items are placed on surfaces.");
     }
 
     [Fact]
@@ -252,18 +269,24 @@ public sealed class PlaceholderFurnishingTests
       }
     }
 
-    [Fact]
-    public void Wardrobe_HasFrontClearance()
+    /// <summary>An item with a front clearance, by key.</summary>
+    private static ItemDef WithClearance(string key) => Items.Single(item => item.Key == key && item.FrontClearance != null);
+
+    [Theory]
+    [InlineData("wardrobe")]
+    [InlineData("bookcase")]
+    public void ItemWithClearance_HasFrontClearance(string key)
     {
+      var item = WithClearance(key);
       var wardrobes = 0;
       foreach (var seed in Enumerable.Range(0, 100))
       {
         // Arrange: A completed map.
         var map = CompletedWorld(seed).Map;
 
-        // Act: Its wardrobes and wardrobe clearances.
-        var placed = EntitiesOf(map, Wardrobe);
-        var clearances = EntitiesOf(map, WardrobeClearance);
+        // Act: Its items (wardrobes or bookcases) and their clearances.
+        var placed = EntitiesOf(map, item);
+        var clearances = EntitiesOf(map, item.FrontClearance!);
         wardrobes += placed.Count;
 
         // Assert: One clearance per wardrobe, covering the two cells in front of it (rows 0–1), free of bodies. Two
@@ -281,20 +304,24 @@ public sealed class PlaceholderFurnishingTests
         foreach (var front in fronts) AssertNoBodyIn(map, front, $"Seed {seed}: the wardrobe clearance");
       }
 
-      // Assert: The seeds placed wardrobes at all.
-      Assert.True(wardrobes > 0, "No seed placed a wardrobe.");
+      // Assert: The seeds placed the item at all.
+      Assert.True(wardrobes > 0, $"No seed placed a {key}.");
     }
 
-    [Fact]
-    public void Wardrobe_IsBoundToItsOwnClearance()
+    [Theory]
+    [InlineData("wardrobe")]
+    [InlineData("bookcase")]
+    public void ItemWithClearance_IsBoundToItsOwnClearance(string key)
     {
+      var item = WithClearance(key);
+      var withClearance = Items.Where(other => other.FrontClearance != null).ToArray();
       var wardrobes = 0;
       foreach (var seed in Enumerable.Range(0, 100))
       {
         // Arrange: A completed map.
         var map = CompletedWorld(seed).Map;
 
-        foreach (var wardrobe in EntitiesOf(map, Wardrobe))
+        foreach (var wardrobe in EntitiesOf(map, item))
         {
           wardrobes++;
 
@@ -306,17 +333,17 @@ public sealed class PlaceholderFurnishingTests
           var link = links[0];
           Assert.True(link.Kind == EnObjectLinkKind.Bound && link.A == LilMapObjectRef.Entity(wardrobe.Id) && link.B.Kind == EnMapObjectKind.Entity, $"Seed {seed}: wardrobe {wardrobe.Id} link {link}.");
           var clearance = map.Entities[link.B.Id - 1];
-          Assert.True(ItemOf(map, clearance) == WardrobeClearance, $"Seed {seed}: wardrobe {wardrobe.Id} is bound to entity {clearance.Id}, not a clearance.");
+          Assert.True(ItemOf(map, clearance) == item.FrontClearance, $"Seed {seed}: {key} {wardrobe.Id} is bound to entity {clearance.Id}, not its clearance.");
           Assert.True(LevelMapQueries.GetLinks(map, LilMapObjectRef.Entity(clearance.Id)).Count == 1, $"Seed {seed}: clearance {clearance.Id} has more than one link.");
         }
 
-        // Assert: No other bound link.
+        // Assert: No other bound link than those of items with clearances.
         var linked = MapObjects.Live(map.ObjectLinks).Count(link => link.Kind == EnObjectLinkKind.Bound);
-        Assert.True(linked == EntitiesOf(map, Wardrobe).Count, $"Seed {seed}: {linked} links for {EntitiesOf(map, Wardrobe).Count} wardrobes.");
+        Assert.True(linked == EntitiesOf(map, withClearance).Count, $"Seed {seed}: {linked} links for {EntitiesOf(map, withClearance).Count} items with clearances.");
       }
 
-      // Assert: The seeds placed wardrobes at all.
-      Assert.True(wardrobes > 0, "No seed placed a wardrobe.");
+      // Assert: The seeds placed the item at all.
+      Assert.True(wardrobes > 0, $"No seed placed a {key}.");
     }
 
     [Theory]
@@ -416,13 +443,13 @@ public sealed class PlaceholderFurnishingTests
   public sealed class GuaranteedFurnitureTests
   {
     /// <summary>The floor furniture items.</summary>
-    private static readonly ItemDef[] Furniture = [Chair, Table, Wardrobe];
+    private static readonly ItemDef[] Furniture = [Chair, Table, Wardrobe, Bookcase];
 
     [Fact]
-    public void FloorFurnitureWeights_AreChairTableWardrobeFromPropWeights()
+    public void FloorFurnitureWeights_AreChairTableWardrobeBookcaseFromPropWeights()
     {
       // Act/Assert: Derived from PropWeights, in its order, with its weights.
-      Assert.True(FloorFurnitureWeights.SequenceEqual([(Chair, 3), (Table, 2), (Wardrobe, 1)]),
+      Assert.True(FloorFurnitureWeights.SequenceEqual([(Chair, 3), (Table, 2), (Wardrobe, 1), (Bookcase, 1)]),
         $"Weights: {string.Join(", ", FloorFurnitureWeights.Select(entry => $"{entry.Item.Key} {entry.Weight}"))}.");
     }
 
@@ -476,8 +503,8 @@ public sealed class PlaceholderFurnishingTests
 
         // Assert: Never a wardrobe (the blocks fill the cells in front of the corner), and its clearance is not left
         // behind either: the item and its reservation are placed together or not at all.
-        Assert.True(EntitiesOf(map, Wardrobe).Count == 0, $"Seed {seed}: a wardrobe stands in the corner with its front blocked.");
-        Assert.True(EntitiesOf(map, WardrobeClearance).Count == 0, $"Seed {seed}: a wardrobe clearance was left without its wardrobe.");
+        Assert.True(EntitiesOf(map, Wardrobe, Bookcase).Count == 0, $"Seed {seed}: a wardrobe or bookcase stands in the corner with its front blocked.");
+        Assert.True(EntitiesOf(map, WardrobeClearance, BookcaseClearance).Count == 0, $"Seed {seed}: a clearance was left without its item.");
       }
     }
   }
@@ -497,14 +524,15 @@ public sealed class PlaceholderFurnishingTests
         var world = CompletedWorld(seed);
         foreach (var entity in Entities(world.Map))
         {
-          // Act: Remove the entity from a copy and ask whether it would fit again.
+          // Act: Remove the entity from a copy and ask whether it would fit again (removing a support removes what it
+          // carries too, so the support is asked alone).
           var copy = WorldCopy.Copy(world)!;
           var editor = new LevelMapEditor(copy.Map, seed);
           editor.RemoveEntity(entity.Id);
           var issues = editor.FindEntityConflicts(new LilEntitySpec
           {
             Kind = entity.Kind, Type = entity.Type, SpaceId = entity.SpaceId, Position = entity.Position, Rotation = entity.Rotation,
-            Anchor = entity.Anchor, Mount = entity.Mount, PoiId = entity.PoiId,
+            Anchor = entity.Anchor, Mount = entity.Mount, PoiId = entity.PoiId, Support = entity.Support,
           });
 
           // Assert: Nothing else holds its slots and it breaks no placement rule.
@@ -625,9 +653,179 @@ public sealed class PlaceholderFurnishingTests
             case EnItemPlacement.Reserve:
               Assert.True(entity.Mount == EnMount.None, $"{what}: a reservation is not mounted.");
               break;
+            case EnItemPlacement.OnSurface:
+              Assert.True(entity.Mount == EnMount.None && entity.Support != 0, $"{what}: support {entity.Support}.");
+              var support = map.Entities[entity.Support - 1];
+              Assert.True(ItemOf(map, support).Surfaces.Count > 0 && Footprint(map, support).Contains(entity.Anchor),
+                $"{what}: support {ItemOf(map, support).Key} with footprint {Footprint(map, support)}.");
+              break;
           }
+          Assert.True((item.Placement == EnItemPlacement.OnSurface) == (entity.Support != 0), $"{what}: support {entity.Support}.");
         }
       }
+    }
+  }
+
+  #endregion
+
+  #region Surface items
+
+  public sealed class SurfaceItemTests
+  {
+    /// <summary>Seeds swept by the surface item tests (bookcases are rarer than tables).</summary>
+    private static readonly long[] ManySeeds = Enumerable.Range(0, 100).Select(seed => (long)seed).ToArray();
+
+    /// <summary>Where a carried entity stands: its support, the surface's index there, and its turned height.</summary>
+    private sealed record Standing(LilEntity Support, int Surface, float Height);
+
+    /// <summary>
+    /// The surface a carried entity stands on: the one whose bottom its turned bounds rest at, with its centre inside
+    /// in plan; −1 as surface when none.
+    /// </summary>
+    private static Standing StandingOf(LilMap map, LilEntity entity)
+    {
+      var support = map.Entities[entity.Support - 1];
+      var surfaces = map.EntityTypes[support.Type].Surfaces;
+      var inverse = Quaternion.Inverse(support.Rotation);
+      var local = Vector3.Transform(entity.Position - support.Position, inverse);
+      var (min, max) = StackingRules.TurnedBounds(map.EntityTypes[entity.Type], Quaternion.Concatenate(entity.Rotation, inverse));
+      var centre = local + (min + max) / 2;
+      var index = Enumerable.Range(0, surfaces.Count).FirstOrDefault(i =>
+        MathF.Abs(local.Z + min.Z - surfaces[i].Min.Z) <= Tolerance
+        && centre.X >= surfaces[i].Min.X && centre.X <= surfaces[i].Max.X && centre.Y >= surfaces[i].Min.Y && centre.Y <= surfaces[i].Max.Y, -1);
+      return new Standing(support, index, max.Z - min.Z);
+    }
+
+    [Fact]
+    public void SurfaceItems_StandOnTheirSurfacesInValidPoses()
+    {
+      foreach (var seed in ManySeeds)
+      {
+        // Arrange: A completed map.
+        var map = CompletedWorld(seed).Map;
+
+        foreach (var entity in EntitiesOf(map, [.. SurfaceItems]))
+        {
+          // Act: Where it stands.
+          var item = ItemOf(map, entity);
+          var what = $"Seed {seed}, {item.Key} {entity.Id}";
+          var standing = StandingOf(map, entity);
+
+          // Assert: On a surface of a live table or bookcase, in a valid pose, fitting under a compartment's top.
+          Assert.True(!standing.Support.Removed && ItemOf(map, standing.Support) is var support && (support == Table || support == Bookcase),
+            $"{what}: support {standing.Support.Id} ({ItemOf(map, standing.Support).Key}).");
+          Assert.True(standing.Surface >= 0, $"{what}: on no surface of its support.");
+          var surface = map.EntityTypes[standing.Support.Type].Surfaces[standing.Surface];
+          Assert.True(surface.IsOpenAbove || standing.Height <= surface.Max.Z - surface.Min.Z + Tolerance,
+            $"{what}: {standing.Height} m high in a {surface.Max.Z - surface.Min.Z} m compartment.");
+          var problem = StackingRules.PoseProblem(entity, map.EntityTypes[entity.Type], standing.Support, map.EntityTypes[standing.Support.Type]);
+          Assert.True(problem == null, $"{what}: {problem}");
+          Assert.True(item != Vase || surface.IsOpenAbove, $"{what}: a vase in a compartment.");
+        }
+      }
+    }
+
+    [Fact]
+    public void SurfaceItems_AtMostMaxPerSurface_AndVaried()
+    {
+      var (onTables, inCompartments, onBookcaseTops, lying, standingBooks, vases, bareSurfaces, fullSurfaces, surfaces) = (0, 0, 0, 0, 0, 0, 0, 0, 0);
+      foreach (var seed in ManySeeds)
+      {
+        // Arrange: A completed map.
+        var map = CompletedWorld(seed).Map;
+
+        // Act: Carried items per support surface.
+        var carried = EntitiesOf(map, [.. SurfaceItems]).Select(entity => (Entity: entity, Standing: StandingOf(map, entity))).ToList();
+        var perSurface = carried.GroupBy(pair => (pair.Standing.Support.Id, pair.Standing.Surface)).ToDictionary(group => group.Key, group => group.Count());
+
+        // Assert: No surface holds more than the maximum.
+        Assert.True(perSurface.Values.All(count => count <= MaxItemsPerSurface),
+          $"Seed {seed}: {string.Join(", ", perSurface.Select(pair => $"{pair.Key} {pair.Value}"))}.");
+
+        foreach (var (entity, standing) in carried)
+        {
+          var support = ItemOf(map, standing.Support);
+          if (support == Table) onTables++;
+          else if (map.EntityTypes[standing.Support.Type].Surfaces[standing.Surface].IsOpenAbove) onBookcaseTops++;
+          else inCompartments++;
+          if (ItemOf(map, entity) == Vase) vases++;
+          else if (standing.Height > Book.BoxMax.Z + Tolerance) standingBooks++;
+          else lying++;
+        }
+        var supports = EntitiesOf(map, Table, Bookcase);
+        surfaces += supports.Sum(support => ItemOf(map, support).Surfaces.Count);
+        bareSurfaces += supports.Sum(support =>
+          Enumerable.Range(0, ItemOf(map, support).Surfaces.Count).Count(index => !perSurface.ContainsKey((support.Id, index))));
+        fullSurfaces += perSurface.Values.Count(count => count == MaxItemsPerSurface);
+      }
+
+      // Assert: Across seeds, items stand on tables, bookcase tops and in compartments; books both lie and stand; vases
+      // appear; and some surfaces stay bare.
+      Assert.True(onTables > 0 && inCompartments > 0 && onBookcaseTops > 0,
+        $"On tables {onTables}, in compartments {inCompartments}, on bookcase tops {onBookcaseTops}.");
+      Assert.True(lying > 0 && standingBooks > 0 && vases > 0, $"Books lying {lying}, standing {standingBooks}; vases {vases}.");
+      // Assert: Each item is only a chance, so about a quarter of the surfaces stay bare and about a quarter are full
+      // (somewhat fewer full: a spot may be taken); the bounds leave room for both.
+      Assert.True(bareSurfaces >= surfaces * 0.15 && fullSurfaces <= surfaces * 0.4,
+        $"{bareSurfaces} bare and {fullSurfaces} full of {surfaces} surfaces.");
+    }
+
+    [Fact]
+    public void FittingFaces_CompartmentTakesLyingAndStandingBooks_NoVase()
+    {
+      // Arrange: A compartment of the bookcase and the table's open top.
+      var compartment = Bookcase.Surfaces[0];
+      var top = Table.Surfaces[0];
+
+      // Act/Assert: A book fits lying or standing anywhere; a vase only on the open top; nothing fits a 3 cm gap.
+      Assert.Equal([EnRestFaces.Bottom, EnRestFaces.XMinus], FittingFaces(Book, compartment));
+      Assert.Equal([EnRestFaces.Bottom, EnRestFaces.XMinus], FittingFaces(Book, top));
+      Assert.Empty(FittingFaces(Vase, compartment));
+      Assert.Equal([EnRestFaces.Bottom], FittingFaces(Vase, top));
+      Assert.Empty(FittingFaces(Book, compartment with { Max = compartment.Max with { Z = compartment.Min.Z + 0.03f } }));
+      Assert.Equal([EnRestFaces.Bottom], FittingFaces(Book, compartment with { Max = compartment.Max with { Z = compartment.Min.Z + 0.2f } }));
+    }
+
+    [Fact]
+    public void SurfaceAnchor_IsTheCellOfThePosition_ClampedIntoTheFootprint()
+    {
+      // Arrange: A support covering cells (2..3, 5, 0..1).
+      var cells = new LilBox(new LilPoint(2, 5, 0), new LilPoint(2, 1, 2));
+
+      // Act/Assert: Inside, the cell holding the position; on the top plane Z = 2 or the far side X = 4, the last cell.
+      Assert.True(SurfaceAnchor(new Vector3(3.4f, 5.5f, 0.75f), cells) == new LilPoint(3, 5, 0), "Inside.");
+      Assert.True(SurfaceAnchor(new Vector3(2.5f, 5.5f, 2f), cells) == new LilPoint(2, 5, 1), "On the top plane.");
+      Assert.True(SurfaceAnchor(new Vector3(4f, 6f, 1.2f), cells) == new LilPoint(3, 5, 1), "On the far planes.");
+    }
+
+    [Fact]
+    public void CompletedMap_WithSurfaceItems_ValidatesClean()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange/Act: A completed map, validated.
+        var result = new MapValidator(CompletedWorld(seed).Map, CnfValidMapOpt.Default with { Enabled = true }).Validate();
+
+        // Assert: Neither errors nor warnings.
+        Assert.True(result.Success && result.Issues.Count == 0,
+          $"Seed {seed}: {string.Join("; ", result.Issues.Select(issue => $"{issue.Severity} {issue.Code}: {issue.Message}"))}");
+      }
+    }
+
+    [Fact]
+    public void RemovingSupport_RemovesWhatItCarries()
+    {
+      // Arrange: The first seed with a carried item, and a fresh editor on its map.
+      var (seed, map) = ManySeeds.Select(seed => (seed, CompletedWorld(seed).Map)).First(pair => EntitiesOf(pair.Map, [.. SurfaceItems]).Count > 0);
+      var carried = EntitiesOf(map, [.. SurfaceItems])[0];
+      var supportId = carried.Support;
+      var editor = new LevelMapEditor(map, seed);
+
+      // Act: Remove its support.
+      editor.RemoveEntity(supportId);
+
+      // Assert: Every item it carried is gone too.
+      Assert.True(map.Entities.Where(entity => entity.Support == supportId).All(entity => entity.Removed), $"Seed {seed}: support {supportId} left items behind.");
     }
   }
 

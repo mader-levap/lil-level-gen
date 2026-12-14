@@ -34,7 +34,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// no floor and are capped separately by <see cref="WallItemCap"/>.
 /// </para>
 /// <para>
-/// An item with a <see cref="ItemDef.FrontClearance"/> (the wardrobe) comes with a reservation of the cells in front of
+/// An item with a <see cref="ItemDef.FrontClearance"/> (the wardrobe, the bookcase) comes with a reservation of the cells in front of
 /// it, so it can be opened. Per try the reservation is checked first, then the item; both are added only when both
 /// fit, so neither is ever left without the other. Reservations may overlap other reservations (the door clearances);
 /// they count no floor area and use no random draws.
@@ -43,7 +43,12 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// Random draws, in order: the spawn facing; the furniture key (<see cref="FloorFurnitureWeights"/>) and the tries of it and of its
 /// fallbacks; the first lamp key; per placement try, the candidate (floor: quarter turn, then cell; wall:
 /// column; ceiling: cell); the second-light roll and key; the prop area target; per prop pick, the weighted key, then
-/// its tries. Deterministic for the same room and random sequence.
+/// its tries; then per support with surfaces (in placement order), per surface, per item roll: the roll, then the item,
+/// the rest face, the quarter turn and per try the spot (X, then Y). Deterministic for the same room and random sequence.
+/// </para>
+/// <para>
+/// Small items (<see cref="SurfaceItems"/>) are carried: they stand on a surface of a table or a bookcase, rest on one
+/// of their rest faces, take the support's cell as anchor and claim no floor.
 /// </para>
 /// </remarks>
 internal static class PlaceholderFurnishing
@@ -80,6 +85,15 @@ internal static class PlaceholderFurnishing
   /// <summary>Rows (cells up from the floor) kept clear in front of the door; the door's height.</summary>
   public const int ClearanceRows = DoorHeight;
 
+  /// <summary>Most items placed on one surface of a support.</summary>
+  public const int MaxItemsPerSurface = 2;
+
+  /// <summary>Chance of each of the <see cref="MaxItemsPerSurface"/> items of a surface, so surfaces are often bare.</summary>
+  public const float SurfaceItemChance = 0.5f;
+
+  /// <summary>Random spots tried per surface item before skipping it.</summary>
+  public const int SurfaceItemTries = 4;
+
   /// <summary>Half of a cell, in metres.</summary>
   private const float HalfCell = 0.5f;
 
@@ -100,6 +114,8 @@ internal static class PlaceholderFurnishing
     Ceiling,
     /// <summary>Reservation in front of a door; not placed by random tries.</summary>
     Reserve,
+    /// <summary>On a surface of a placed support (table, bookcase), by the surface step.</summary>
+    OnSurface,
   }
 
   /// <summary>One debug entity type and how it is placed.</summary>
@@ -119,6 +135,12 @@ internal static class PlaceholderFurnishing
     /// high), placed together with it; none when <see langword="null"/>. Only for <see cref="EnItemPlacement.WallFloor"/> items.
     /// </summary>
     public ItemDef? FrontClearance { get; init; }
+
+    /// <summary>Places where other items may stand, in the local frame; none by default.</summary>
+    public IReadOnlyList<LilEntitySurface> Surfaces { get; init; } = [];
+
+    /// <summary>Faces the item may rest on when carried; <see cref="EnRestFaces.None"/> (never carried) by default.</summary>
+    public EnRestFaces RestFaces { get; init; }
 
     /// <summary>A clearance reservation: its cell column, <see cref="ClearanceRows"/> high, inset <see cref="ClearanceInset"/>; pivot at the bottom centre of its floor cell.</summary>
     public static ItemDef Clearance(string key) => new(key, EnEntityKind.Reserve, EnItemPlacement.Reserve,
@@ -153,8 +175,9 @@ internal static class PlaceholderFurnishing
   /// <summary>Chair.</summary>
   public static readonly ItemDef Chair = ItemDef.OnFloor("chair", EnEntityKind.Prop, EnItemPlacement.Floor, 0.5f, 0.5f, 0.9f, EnOccupancy.Body);
 
-  /// <summary>Table (two cells long).</summary>
-  public static readonly ItemDef Table = ItemDef.OnFloor("table", EnEntityKind.Prop, EnItemPlacement.Floor, 1.6f, 0.8f, 0.75f, EnOccupancy.Body);
+  /// <summary>Table (two cells long), its whole top an open surface.</summary>
+  public static readonly ItemDef Table = ItemDef.OnFloor("table", EnEntityKind.Prop, EnItemPlacement.Floor, 1.6f, 0.8f, 0.75f, EnOccupancy.Body)
+    with { Surfaces = [new LilEntitySurface(new Vector3(-0.8f, -0.4f, 0.75f), new Vector3(0.8f, 0.4f, 0.75f))] };
 
   /// <summary>Wardrobe clearance: the cell column in front of a wardrobe, kept clear so it can be opened.</summary>
   public static readonly ItemDef WardrobeClearance = ItemDef.Clearance("reserve.clearance.wardrobe");
@@ -162,6 +185,38 @@ internal static class PlaceholderFurnishing
   /// <summary>Wardrobe, against a wall, with <see cref="WardrobeClearance"/> in front. Declared after it (static fields initialize in declaration order).</summary>
   public static readonly ItemDef Wardrobe = ItemDef.OnFloor("wardrobe", EnEntityKind.Prop, EnItemPlacement.WallFloor, 1.0f, 0.6f, 2.0f, EnOccupancy.Body)
     with { FrontClearance = WardrobeClearance };
+
+  /// <summary>Bookcase clearance: the cell column in front of a bookcase.</summary>
+  public static readonly ItemDef BookcaseClearance = ItemDef.Clearance("reserve.clearance.bookcase");
+
+  /// <summary>Height of each bookcase compartment, metres.</summary>
+  public const float CompartmentHeight = 0.4f;
+
+  /// <summary>Heights the bookcase's compartments stand at, metres (a 2 cm board between them).</summary>
+  public static readonly IReadOnlyList<float> CompartmentFloors = [0.05f, 0.47f, 0.89f, 1.31f];
+
+  /// <summary>
+  /// Bookcase (0.9 × 0.3 × 1.8 m), against a wall like the wardrobe, with <see cref="BookcaseClearance"/> in front: four
+  /// compartments of 0.86 × 0.28 × <see cref="CompartmentHeight"/> m, then its open top.
+  /// </summary>
+  public static readonly ItemDef Bookcase = ItemDef.OnFloor("bookcase", EnEntityKind.Prop, EnItemPlacement.WallFloor, 0.9f, 0.3f, 1.8f, EnOccupancy.Body)
+    with
+    {
+      FrontClearance = BookcaseClearance,
+      Surfaces =
+      [
+        .. CompartmentFloors.Select(floor => new LilEntitySurface(new Vector3(-0.43f, -0.14f, floor), new Vector3(0.43f, 0.14f, floor + CompartmentHeight))),
+        new LilEntitySurface(new Vector3(-0.45f, -0.15f, 1.8f), new Vector3(0.45f, 0.15f, 1.8f)),
+      ],
+    };
+
+  /// <summary>Book (0.25 × 0.18 × 0.05 m, its local X its height): lying, or standing on its bottom edge.</summary>
+  public static readonly ItemDef Book = new("book", EnEntityKind.Prop, EnItemPlacement.OnSurface,
+    new Vector3(-0.125f, -0.09f, 0f), new Vector3(0.125f, 0.09f, 0.05f), EnOccupancy.Body) { RestFaces = EnRestFaces.Bottom | EnRestFaces.XMinus };
+
+  /// <summary>Vase (0.15 × 0.15 × 0.45 m), upright only: too tall for a compartment.</summary>
+  public static readonly ItemDef Vase = ItemDef.OnFloor("vase", EnEntityKind.Prop, EnItemPlacement.OnSurface, 0.15f, 0.15f, 0.45f, EnOccupancy.Body)
+    with { RestFaces = EnRestFaces.Bottom };
 
   /// <summary>Carpet (2 × 2 cells, flat enough to lie under bodies).</summary>
   public static readonly ItemDef Carpet = ItemDef.OnFloor("carpet", EnEntityKind.Prop, EnItemPlacement.Floor, 2.0f, 2.0f, 0.01f, EnOccupancy.Surface);
@@ -177,14 +232,18 @@ internal static class PlaceholderFurnishing
 
   /// <summary>Every item, in the order their types are added.</summary>
   public static readonly IReadOnlyList<ItemDef> Items =
-    [Spawn, LampStanding, LampCeiling, LampWall, Chair, Table, Wardrobe, Carpet, WallClock, Painting, DoorClearance, WardrobeClearance];
+    [Spawn, LampStanding, LampCeiling, LampWall, Chair, Table, Wardrobe, Carpet, WallClock, Painting, DoorClearance, WardrobeClearance,
+      Bookcase, BookcaseClearance, Book, Vase];
+
+  /// <summary>Items placed on surfaces, in pick order.</summary>
+  public static readonly IReadOnlyList<ItemDef> SurfaceItems = [Book, Vase];
 
   /// <summary>The lights, in fallback order.</summary>
   public static readonly IReadOnlyList<ItemDef> Lamps = [LampStanding, LampCeiling, LampWall];
 
   /// <summary>Props and their pick weights, in a fixed order.</summary>
   public static readonly IReadOnlyList<(ItemDef Item, int Weight)> PropWeights =
-    [(Chair, 3), (Table, 2), (Carpet, 2), (Painting, 2), (Wardrobe, 1), (WallClock, 1)];
+    [(Chair, 3), (Table, 2), (Carpet, 2), (Painting, 2), (Wardrobe, 1), (WallClock, 1), (Bookcase, 1)];
 
   /// <summary>
   /// Floor furniture (floor or wall-floor props claiming Body volume) and their weights, taken from
@@ -252,6 +311,37 @@ internal static class PlaceholderFurnishing
   /// <returns>The cell.</returns>
   internal static LilPoint ClearanceCell(RoomLayout layout, WallColumn door) => CellBeside(door, layout.Room.Min.Z);
 
+  /// <summary>
+  /// The rest faces of an item whose turned height fits a surface, in flag order: up to a compartment's height (within
+  /// <see cref="MapTolerances.PositionEpsilon"/>); any on an open surface.
+  /// </summary>
+  /// <param name="item">The item.</param>
+  /// <param name="surface">The surface, in its support's frame.</param>
+  /// <returns>The faces; empty when the item fits in no pose.</returns>
+  internal static List<EnRestFaces> FittingFaces(ItemDef item, LilEntitySurface surface)
+  {
+    var room = surface.Max.Z - surface.Min.Z;
+    return StackingRules.Faces(item.RestFaces).Where(face =>
+    {
+      var (min, max) = StackingRules.TurnedBounds(item.BoxMin, item.BoxMax, StackingRules.RestRotation(face));
+      return surface.IsOpenAbove || max.Z - min.Z <= room + MapTolerances.PositionEpsilon;
+    }).ToList();
+  }
+
+  /// <summary>
+  /// The anchor of an item on a surface: the cell holding its position, clamped into the support's footprint, so the
+  /// anchor stays the support's when the position lies on a cell's far plane (a top at a grid plane).
+  /// </summary>
+  /// <param name="position">The item's position, metres.</param>
+  /// <param name="supportCells">The support's footprint, <c>[Min, Max)</c>.</param>
+  /// <returns>A cell of the footprint.</returns>
+  internal static LilPoint SurfaceAnchor(Vector3 position, LilBox supportCells)
+  {
+    static int Clamp(float value, int min, int maxExclusive) => Math.Min(Math.Max((int)MathF.Floor(value), min), maxExclusive - 1);
+    return new LilPoint(Clamp(position.X, supportCells.Min.X, supportCells.Max.X), Clamp(position.Y, supportCells.Min.Y, supportCells.Max.Y),
+      Clamp(position.Z, supportCells.Min.Z, supportCells.Max.Z));
+  }
+
   /// <summary>Centre of a cell's floor.</summary>
   private static Vector3 CellCentre(LilPoint cell) => new(cell.X + HalfCell, cell.Y + HalfCell, cell.Z);
 
@@ -305,7 +395,10 @@ internal static class PlaceholderFurnishing
 
   /// <summary>Add (or find) an item's entity type.</summary>
   private static ushort AddType(Api.Editor.LevelMapEditor editor, ItemDef item) =>
-    editor.AddEntityType(new LilEntityTypeSpec { Key = item.FullKey, BoxMin = item.BoxMin, BoxMax = item.BoxMax, Occupancy = item.Occupancy });
+    editor.AddEntityType(new LilEntityTypeSpec
+    {
+      Key = item.FullKey, BoxMin = item.BoxMin, BoxMax = item.BoxMax, Occupancy = item.Occupancy, Surfaces = item.Surfaces, RestFaces = item.RestFaces,
+    });
 
   /// <summary>One candidate placement: the item's spec and the reservation placed with it, if any.</summary>
   /// <param name="Item">The item's entity.</param>
@@ -333,6 +426,9 @@ internal static class PlaceholderFurnishing
     /// <summary>Floor area (cells) of the guaranteed furniture; the props budget starts from it.</summary>
     private int _furnitureArea;
 
+    /// <summary>Placed items with surfaces (entity id and item), in placement order.</summary>
+    private readonly List<(int Id, ItemDef Item)> _supports = [];
+
     /// <summary>Creates the run.</summary>
     public Furnisher(MapBuildContext context, int spaceId, LilBox room)
     {
@@ -348,7 +444,7 @@ internal static class PlaceholderFurnishing
     /// <summary>Random generator.</summary>
     private SeededRandom Random => _context.Random;
 
-    /// <summary>Run every pass in order: types, spawn, guaranteed furniture, lights, props.</summary>
+    /// <summary>Run every pass in order: types, spawn, guaranteed furniture, lights, props, surface items.</summary>
     public void Run()
     {
       foreach (var item in Items) _types.Add(item, AddType(_context.Editor, item));
@@ -356,6 +452,7 @@ internal static class PlaceholderFurnishing
       AddGuaranteedFurniture();
       AddLights();
       AddProps();
+      AddSurfaceItems();
     }
 
     /// <summary>
@@ -380,7 +477,7 @@ internal static class PlaceholderFurnishing
     {
       var first = PickWeighted(Random, FloorFurnitureWeights);
       var placed = TryPlace(first) ? first
-        : FloorFurnitureWeights.Select(entry => entry.Item).Where(item => item != first).FirstOrDefault(TryPlace);
+        : FloorFurnitureWeights.Select(entry => entry.Item).Where(item => item != first).FirstOrDefault(item => TryPlace(item));
       placed ??= ScanForChair() ? Chair : null;
       _furnitureArea = placed is null
         ? throw new InvalidOperationException("No floor furniture fits in the placeholder room.")
@@ -410,7 +507,7 @@ internal static class PlaceholderFurnishing
     private void AddLights()
     {
       var first = Lamps[Random.NextInt(Lamps.Count)];
-      var placed = TryPlace(first) ? first : Lamps.Where(lamp => lamp != first).FirstOrDefault(TryPlace);
+      var placed = TryPlace(first) ? first : Lamps.Where(lamp => lamp != first).FirstOrDefault(lamp => TryPlace(lamp));
       if (placed is null) throw new InvalidOperationException("No light fits in the placeholder room.");
 
       if (!Random.NextBool(SecondLightChance)) return;
@@ -447,7 +544,7 @@ internal static class PlaceholderFurnishing
     /// reservation is checked first, then the item; both are added (reservation first) only when both fit, and bound
     /// (<see cref="EnObjectLinkKind.Bound"/>, the item first) so removing either removes both.
     /// </summary>
-    /// <returns>Whether it was placed.</returns>
+    /// <returns>Whether it was placed. An item with surfaces is recorded as a support for the surface step.</returns>
     private bool TryPlace(ItemDef item)
     {
       var editor = _context.Editor;
@@ -459,9 +556,66 @@ internal static class PlaceholderFurnishing
         var reserveId = reserve is null ? 0 : editor.AddEntity(reserve);
         var itemId = editor.AddEntity(spec);
         if (reserveId != 0) editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(itemId), B = LilMapObjectRef.Entity(reserveId) });
+        if (item.Surfaces.Count > 0) _supports.Add((itemId, item));
         return true;
       }
       return false;
+    }
+
+    /// <summary>
+    /// Small items on the surfaces of every placed support, in placement order, surface by surface: up to
+    /// <see cref="MaxItemsPerSurface"/> items, each only with chance <see cref="SurfaceItemChance"/>. Outside the prop
+    /// budget, since they take no floor.
+    /// </summary>
+    private void AddSurfaceItems()
+    {
+      foreach (var (supportId, support) in _supports)
+      {
+        foreach (var surface in support.Surfaces)
+        {
+          for (var slot = 0; slot < MaxItemsPerSurface; slot++)
+          {
+            if (Random.NextBool(SurfaceItemChance)) TryPlaceOnSurface(supportId, surface);
+          }
+        }
+      }
+    }
+
+    /// <summary>
+    /// One item on a surface: a random item among those that fit in some pose, a random rest face that fits, a random
+    /// quarter turn, then up to <see cref="SurfaceItemTries"/> random spots where its plan fits, each tried through the
+    /// editor's rules. Nothing when no item fits the surface or no spot is free.
+    /// </summary>
+    private void TryPlaceOnSurface(int supportId, LilEntitySurface surface)
+    {
+      var fitting = SurfaceItems.Where(item => FittingFaces(item, surface).Count > 0).ToList();
+      if (fitting.Count == 0) return;
+      var item = fitting[Random.NextInt(fitting.Count)];
+      var faces = FittingFaces(item, surface);
+      var face = faces[Random.NextInt(faces.Count)];
+      var quarter = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Random.NextInt(4) * MathF.PI / 2);
+      var relative = Quaternion.Concatenate(StackingRules.RestRotation(face), quarter); // rest face down, then the turn
+      var (min, max) = StackingRules.TurnedBounds(item.BoxMin, item.BoxMax, relative);
+      var (freeX, freeY) = (surface.Max.X - surface.Min.X - (max.X - min.X), surface.Max.Y - surface.Min.Y - (max.Y - min.Y));
+      if (freeX < 0 || freeY < 0) return;
+
+      var editor = _context.Editor;
+      var support = editor.Map.Entities[supportId - 1];
+      var supportCells = Api.Map.EntityFootprint.Cells(support, editor.Map.EntityTypes[support.Type]);
+      for (var attempt = 0; attempt < SurfaceItemTries; attempt++)
+      {
+        var local = new Vector3(surface.Min.X + Random.NextFloat(0f, freeX) - min.X,
+          surface.Min.Y + Random.NextFloat(0f, freeY) - min.Y, surface.Min.Z - min.Z);
+        var position = support.Position + Vector3.Transform(local, support.Rotation);
+        var spec = new LilEntitySpec
+        {
+          Kind = item.Kind, Type = _types[item], SpaceId = _spaceId, Position = position, Anchor = SurfaceAnchor(position, supportCells),
+          Mount = EnMount.None, Rotation = Quaternion.Normalize(Quaternion.Concatenate(relative, support.Rotation)), Support = supportId,
+        };
+        if (editor.FindEntityConflicts(spec).Count > 0) continue;
+        editor.AddEntity(spec);
+        return;
+      }
     }
 
     /// <summary>A random spot for an item, with the reservation that comes with it there (if any).</summary>

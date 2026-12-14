@@ -156,6 +156,59 @@ internal static class StackingRules
       : $"its box bottom at height {min.Z} (support frame) is at no surface of its support {support.Id}";
   }
 
+  /// <summary>
+  /// The quarter turn that puts one rest face of a box down (its outward normal to −Z): Bottom none, Top a half turn
+  /// about X, XMinus −90° about Y, XPlus +90° about Y, YMinus +90° about X, YPlus −90° about X.
+  /// </summary>
+  /// <param name="face">One face (a single flag).</param>
+  /// <returns>The rotation, relative to the support.</returns>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="face"/> is not a single face.</exception>
+  public static Quaternion RestRotation(EnRestFaces face) => face switch
+  {
+    EnRestFaces.Bottom => Quaternion.Identity,
+    EnRestFaces.Top => Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI),
+    EnRestFaces.XMinus => Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathF.PI / 2),
+    EnRestFaces.XPlus => Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2),
+    EnRestFaces.YMinus => Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2),
+    EnRestFaces.YPlus => Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2),
+    _ => throw new ArgumentOutOfRangeException(nameof(face), face, "Not a single face."),
+  };
+
+  /// <summary>The single faces of a rest-face set, in flag order.</summary>
+  /// <param name="faces">The set.</param>
+  /// <returns>Each face it contains.</returns>
+  public static IEnumerable<EnRestFaces> Faces(EnRestFaces faces)
+  {
+    foreach (var (face, _) in FaceNormals)
+    {
+      if ((faces & face) != 0) yield return face;
+    }
+  }
+
+  /// <summary>Bounds of a type's box turned by a rotation about its pivot (no move).</summary>
+  /// <param name="type">The entity type.</param>
+  /// <param name="rotation">The rotation.</param>
+  /// <returns>Minimum and maximum corner, metres, relative to the pivot.</returns>
+  public static (Vector3 Min, Vector3 Max) TurnedBounds(LilEntityType type, Quaternion rotation) => TurnedBounds(type.BoxMin, type.BoxMax, rotation);
+
+  /// <summary>Bounds of a local box turned by a rotation about its pivot (no move).</summary>
+  /// <param name="boxMin">Minimum corner of the box, metres, relative to the pivot.</param>
+  /// <param name="boxMax">Maximum corner of the box, metres, relative to the pivot.</param>
+  /// <param name="rotation">The rotation.</param>
+  /// <returns>Minimum and maximum corner, metres, relative to the pivot.</returns>
+  public static (Vector3 Min, Vector3 Max) TurnedBounds(Vector3 boxMin, Vector3 boxMax, Quaternion rotation)
+  {
+    var min = new Vector3(float.PositiveInfinity);
+    var max = new Vector3(float.NegativeInfinity);
+    foreach (var corner in Corners(boxMin, boxMax))
+    {
+      var turned = Vector3.Transform(corner, rotation);
+      min = Vector3.Min(min, turned);
+      max = Vector3.Max(max, turned);
+    }
+    return (min, max);
+  }
+
   /// <summary>Whether one of the rest faces, turned by the entity's rotation into the support's frame, faces down.</summary>
   private static bool HasRestFaceDown(EnRestFaces restFaces, Quaternion rotation, Quaternion toSupport)
   {

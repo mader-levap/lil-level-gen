@@ -223,13 +223,16 @@ An entity piece carries the entity type's key, the entity's position (moved off 
 | `debug.ent.carpet` | entity | type box, 2.0 × 2.0 × 0.01 m | deep red | – |
 | `debug.ent.painting` | entity | type box, 0.8 × 0.05 × 0.6 m | blue | – |
 | `debug.ent.wallclock` | entity | type box, 0.3 × 0.05 × 0.3 m | white | – |
+| `debug.ent.bookcase` | entity | open shelf from the type: back, sides, and a 2 cm board under each surface; 0.9 × 0.3 × 1.8 m | pale tan | – |
+| `debug.ent.book` | entity | type box, 0.25 × 0.18 × 0.05 m | teal | – |
+| `debug.ent.vase` | entity | type box, 0.15 × 0.15 × 0.45 m | lavender | – |
 | any other key | – | unit box | magenta error | – |
 
 Notes:
 
 - **Furniture and wall items share one mesh:** the unit box scaled to the type box. Its colour is the only way to tell them apart, so the colours above must stay distinct.
 - **Facing:** every entity box except the carpet gets a small darker tab on its local +Y face, so rotation is visible: wall items and the wardrobe face into the room, floor items show their random quarter turn. Size: 30% of the face's width and height, 3 cm deep, centred on the face at mid-height; colour: the item's colour at about 40% brightness. See `pages/facing-tab.html` (open it in a browser): the chair with its tab, and a room in plan with every tab's direction. The page is generated: edit `pages/src/render-tab.js` and run `node LostInLimbo.LevelGen/Docs/Map/undertakings/03/pages/src/render-tab.js` from the repository root.
-- **Not drawn:** reservations (`debug.ent.reserve.clearance.door`, `debug.ent.reserve.clearance.wardrobe`) have no pieces; the library never realizes them. Faces cut by an opening have no face piece either.
+- **Not drawn:** reservations (`debug.ent.reserve.clearance.door`, `debug.ent.reserve.clearance.wardrobe`, `debug.ent.reserve.clearance.bookcase`) have no pieces; the library never realizes them. Faces cut by an opening have no face piece either.
 - **Sizes come from the map, not the table:** the editor reads each type's box from `map.EntityTypes`, so a changed size in the library needs no editor change. Only the key → mesh and colour mapping lives in `DebugAssetCatalog`.
 
 ## Done when

@@ -77,6 +77,28 @@ public sealed class MapRealizerPlaceholderTests
   private static void Add(LevelMapEditor editor, EnEntityKind kind, ushort type, Vector3 position, LilPoint anchor, EnMount mount, Quaternion? rotation = null) =>
     editor.AddEntity(new LilEntitySpec { Kind = kind, Type = type, SpaceId = 1, Position = position, Anchor = anchor, Mount = mount, Rotation = rotation ?? Quaternion.Identity });
 
+  /// <summary>
+  /// Add a support type (Body box <paramref name="min"/>..<paramref name="max"/> with its whole top an open surface) and a
+  /// small item type (keys, 0.1 × 0.1 × 0.02 m, resting on its bottom); returns both.
+  /// </summary>
+  private static (ushort Support, ushort Item) AddStackTypes(LevelMapEditor editor, Vector3 min, Vector3 max)
+  {
+    var support = editor.AddEntityType(new LilEntityTypeSpec
+    {
+      Key = "support", BoxMin = min, BoxMax = max, Occupancy = EnOccupancy.Body,
+      Surfaces = [new LilEntitySurface(new Vector3(min.X, min.Y, max.Z), new Vector3(max.X, max.Y, max.Z))],
+    });
+    var item = editor.AddEntityType(new LilEntityTypeSpec
+    {
+      Key = "keys", BoxMin = new(-0.05f, -0.05f, 0), BoxMax = new(0.05f, 0.05f, 0.02f), Occupancy = EnOccupancy.Body, RestFaces = EnRestFaces.Bottom,
+    });
+    return (support, item);
+  }
+
+  /// <summary>Add an item in space 1 carried by a support: unmounted, anchored in the support's cell.</summary>
+  private static int AddCarried(LevelMapEditor editor, ushort type, Vector3 position, LilPoint anchor, int support) =>
+    editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = type, SpaceId = 1, Position = position, Anchor = anchor, Mount = EnMount.None, Support = support });
+
   /// <summary>The single piece with a source.</summary>
   private static LilPiece PieceOf(LilMap map, EnPieceSource kind, int id) =>
     Assert.Single(map.Pieces, piece => piece.Source.Kind == kind && piece.Source.Id == id);
@@ -241,6 +263,30 @@ public sealed class MapRealizerPlaceholderTests
     {
       // Act/Assert: No offset.
       Assert.True(Near(Offset(Probe), Vector3.Zero), $"Probe offset {Offset(Probe)}.");
+    }
+
+    [Fact]
+    public void CarriedKeys_GetTheirTablesOffset()
+    {
+      // Arrange: The hand-made room with a 0.8 × 0.6 m table flush with the −Y wall in cell (2, 0, 0), and keys on its
+      // top that touch no boundary themselves.
+      var editor = HandMadeRoom();
+      var (tableType, keysType) = AddStackTypes(editor, new(-0.4f, -0.3f, 0), new(0.4f, 0.3f, 0.75f));
+      var table = editor.AddEntity(new LilEntitySpec
+      {
+        Kind = EnEntityKind.Prop, Type = tableType, SpaceId = 1, Position = new(2.5f, 0.3f, 0), Anchor = new(2, 0, 0), Mount = EnMount.Floor,
+      });
+      var keys = AddCarried(editor, keysType, new(2.5f, 0.4f, 0.75f), new(2, 0, 0), table);
+
+      // Act: Realize.
+      MapRealizerPlaceholder.Realize(editor);
+      var map = editor.Map;
+      var tableOffset = PieceOf(map, EnPieceSource.Entity, table).Position - map.Entities[table - 1].Position;
+      var keysOffset = PieceOf(map, EnPieceSource.Entity, keys).Position - map.Entities[keys - 1].Position;
+
+      // Assert: The table moves off the floor and the wall; the keys move exactly with it, so they stay on its top.
+      Assert.True(Near(tableOffset, new Vector3(0, WallThickness / 2, SlabThickness / 2)), $"Table offset {tableOffset}.");
+      Assert.True(Near(keysOffset, tableOffset), $"Keys offset {keysOffset}, table offset {tableOffset}.");
     }
 
     [Fact]
@@ -478,6 +524,35 @@ public sealed class MapRealizerPlaceholderTests
       // Assert: The crate's piece follows the thicker wall.
       var after = PieceOf(map, EnPieceSource.Entity, Crate).Position.X;
       Assert.True(MathF.Abs(after - (15.75f - ThickWallThickness / 2)) <= Tolerance, $"Crate piece X {after}.");
+    }
+
+    [Fact]
+    public void WallTouchingOnlyTheSupport_Changed_RedoesCarriedItem()
+    {
+      // Arrange: The realized two-chunk map with a 1.8 m bench over cells (14..15, 2, 0) touching the wall at X = 16, and
+      // keys on its −X end in cell 14, whose own neighbourhood stays in chunk (0, 0, 0); realized.
+      var editor = TwoChunkMap();
+      var map = editor.Map;
+      var (benchType, keysType) = AddStackTypes(editor, new(-0.9f, -0.25f, 0), new(0.9f, 0.25f, 0.5f));
+      var bench = editor.AddEntity(new LilEntitySpec
+      {
+        Kind = EnEntityKind.Prop, Type = benchType, SpaceId = 1, Position = new(15.1f, 2.5f, 0), Anchor = new(15, 2, 0), Mount = EnMount.None,
+      });
+      var keys = AddCarried(editor, keysType, new(14.3f, 2.5f, 0.5f), new(14, 2, 0), bench);
+      MapRealizerPlaceholder.Realize(editor);
+      var before = PieceOf(map, EnPieceSource.Entity, keys).Position.X;
+      Assert.True(MathF.Abs(before - (14.3f - WallThickness / 2)) <= Tolerance, $"Keys piece X {before}.");
+
+      // Act: Thicken the wall at X = 16 (chunk (1, 0, 0)), realize.
+      editor.FillFaces(1, new LilFaceRect(EnDimension.X, 16, 0, 0, 3, 2), new LilFace(ThickWall, 0, 0, 0));
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: The keys' piece follows the bench's; the same as a full realization.
+      var after = PieceOf(map, EnPieceSource.Entity, keys).Position.X;
+      var benchShift = PieceOf(map, EnPieceSource.Entity, bench).Position.X - map.Entities[bench - 1].Position.X;
+      Assert.True(MathF.Abs(after - (14.3f - ThickWallThickness / 2)) <= Tolerance && MathF.Abs(after - 14.3f - benchShift) <= Tolerance,
+        $"Keys piece X {after}, bench shift {benchShift}.");
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
     }
 
     [Fact]

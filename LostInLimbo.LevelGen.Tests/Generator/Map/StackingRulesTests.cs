@@ -127,6 +127,73 @@ public sealed class StackingRulesTests
     }
   }
 
+  /// <summary>Rest rotations, rest-face sets and turned bounds.</summary>
+  public sealed class RestPoseTests
+  {
+    /// <summary>Outward normal of each single face in the local frame.</summary>
+    private static Vector3 Normal(EnRestFaces face) => face switch
+    {
+      EnRestFaces.Bottom => -Vector3.UnitZ,
+      EnRestFaces.Top => Vector3.UnitZ,
+      EnRestFaces.XMinus => -Vector3.UnitX,
+      EnRestFaces.XPlus => Vector3.UnitX,
+      EnRestFaces.YMinus => -Vector3.UnitY,
+      _ => Vector3.UnitY,
+    };
+
+    [Theory]
+    [InlineData(EnRestFaces.Bottom)]
+    [InlineData(EnRestFaces.Top)]
+    [InlineData(EnRestFaces.XMinus)]
+    [InlineData(EnRestFaces.XPlus)]
+    [InlineData(EnRestFaces.YMinus)]
+    [InlineData(EnRestFaces.YPlus)]
+    public void RestRotation_TurnsTheFaceDown_AndIsAValidPose(EnRestFaces face)
+    {
+      // Act: The rotation, and the face's normal turned by it.
+      var rotation = StackingRules.RestRotation(face);
+      var down = Vector3.Transform(Normal(face), rotation);
+
+      // Assert: The face points straight down.
+      Assert.True(Vector3.Distance(down, -Vector3.UnitZ) <= 1e-5f, $"{face}: normal turned to {down}.");
+
+      // Assert: A brick put down by it on an upright crate rests there.
+      var crate = Crate("upright");
+      var problem = StackingRules.PoseProblem(BrickOnCrate(crate, rotation, Vector3.Zero), BrickType, crate, CrateType);
+      Assert.True(problem is null, $"{face}: {problem}");
+    }
+
+    [Theory]
+    [InlineData(EnRestFaces.None)]
+    [InlineData(EnRestFaces.Bottom | EnRestFaces.Top)]
+    public void RestRotation_NotASingleFace_Throws(EnRestFaces faces)
+    {
+      // Act/Assert: Only one face can be put down.
+      Assert.Throws<ArgumentOutOfRangeException>(() => StackingRules.RestRotation(faces));
+    }
+
+    [Fact]
+    public void Faces_ListsSingleFlagsInFlagOrder()
+    {
+      // Act/Assert: Each face once, lowest flag first; none for an empty set.
+      Assert.Equal([EnRestFaces.Bottom, EnRestFaces.XMinus, EnRestFaces.YPlus], StackingRules.Faces(EnRestFaces.YPlus | EnRestFaces.Bottom | EnRestFaces.XMinus));
+      Assert.Empty(StackingRules.Faces(EnRestFaces.None));
+    }
+
+    [Fact]
+    public void TurnedBounds_OnItsEdge_IsTheBoxTurned()
+    {
+      // Act: The brick upright, and with −X down.
+      var upright = StackingRules.TurnedBounds(BrickType, Quaternion.Identity);
+      var onEdge = StackingRules.TurnedBounds(BrickType, StackingRules.RestRotation(EnRestFaces.XMinus));
+
+      // Assert: Upright it is its box; on −X its 0.2 m length stands up and its 0.05 m height lies along X.
+      Assert.True(upright == (BrickType.BoxMin, BrickType.BoxMax), $"Upright {upright}.");
+      var size = onEdge.Max - onEdge.Min;
+      Assert.True(Vector3.Distance(size, new Vector3(0.05f, 0.1f, 0.2f)) <= 1e-5f, $"On its edge: {onEdge.Min}..{onEdge.Max}.");
+    }
+  }
+
   /// <summary>The exact overlap test.</summary>
   public sealed class OverlapTests
   {
