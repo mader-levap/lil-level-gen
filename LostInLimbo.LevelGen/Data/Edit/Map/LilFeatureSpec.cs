@@ -25,6 +25,12 @@ public sealed record LilFeatureSpec
   /// <summary>Ladders: a wall face or <see cref="EnMount.None"/>; ropes: <see cref="EnMount.Ceiling"/> or <see cref="EnMount.None"/>; otherwise <see cref="EnMount.None"/>.</summary>
   public EnMount Mount { get; init; }
 
+  /// <summary>
+  /// Stairs: how the flights lie in the box (not <see cref="EnFeatureShape.None"/>); <see cref="EnFeatureShape.None"/>
+  /// for other kinds. Must suit the box (see <see cref="Api.Editor.LevelMapEditor.AddFeature"/>).
+  /// </summary>
+  public EnFeatureShape Shape { get; init; }
+
   /// <summary>Id of a live passage the feature realizes; 0 = none.</summary>
   public int PassageId { get; init; }
 }

@@ -30,6 +30,12 @@ public sealed partial class LevelMapEditor
   /// A ladder needs it at every cell of the box on the mounted side; a rope at every cell of the box's top
   /// layer. Openings are not considered.
   /// </para>
+  /// <para>
+  /// Stairs need a shape (<see cref="FeatureKinds.AllowsShape"/>) that suits the box: the direction along its long side, a
+  /// U-turn of even width, a spiral on 2 × 2, a straight flight at least 2 layers high. Whether the box fits the rise
+  /// between its floors is not checked here, since floors may be written later; the validator reports it
+  /// (<see cref="Data.Status.EnIssueCode.MapFeatureRiseUnfit"/>).
+  /// </para>
   /// <para>With a passage, the new id is appended to the passage's <c>FeatureIds</c>.</para>
   /// </remarks>
   /// <param name="spec">The feature's caller-set fields.</param>
@@ -38,7 +44,8 @@ public sealed partial class LevelMapEditor
   /// <exception cref="ArgumentException">
   /// The space or passage is unknown or removed; the box is invalid or outside the coordinate limits; the
   /// kind or mount is undefined or the mount not allowed for the kind (<see cref="FeatureKinds.AllowsMount"/>);
-  /// a direction is missing on stairs or ramps, set on another kind, undefined or not cardinal.
+  /// a direction is missing on stairs or ramps, set on another kind, undefined or not cardinal; the shape is undefined or
+  /// doesn't suit the kind or the box.
   /// </exception>
   /// <exception cref="InvalidOperationException">
   /// A cell of the box is not empty; an opening has faces inside the box; a mounted ladder or rope has no support.
@@ -61,6 +68,7 @@ public sealed partial class LevelMapEditor
       Box = spec.Box,
       Direction = spec.Direction,
       Mount = spec.Mount,
+      Shape = spec.Shape,
     };
     var cellValue = LilCell.OfFeature(feature.Id);
     WriteCells(space, spec.Box, cellValue, null);
@@ -81,12 +89,15 @@ public sealed partial class LevelMapEditor
     CheckBox(spec.Box, param);
     CheckDefined(spec.Kind, "Feature kind", param);
     CheckDefined(spec.Mount, "Mount", param);
+    CheckDefined(spec.Shape, "Feature shape", param);
     if (spec.Direction is { } direction) CheckDefined(direction, "Direction", param);
     if (!MapRules.IsValidFeatureDirection(spec.Kind, spec.Direction))
       throw new ArgumentException(
         $"A {spec.Kind} {(spec.Kind.NeedsDirection() ? "needs a cardinal" : "takes no")} direction; got {spec.Direction?.ToString() ?? "none"}.", param);
     if (!spec.Kind.AllowsMount(spec.Mount))
       throw new ArgumentException($"A {spec.Kind} can't have mount {spec.Mount}.", param);
+    if (StairRules.ShapeProblem(spec.Kind, spec.Shape, spec.Box, spec.Direction) is { } problem)
+      throw new ArgumentException($"Shape {spec.Shape} doesn't suit the {spec.Kind}: {problem}.", param);
   }
 
   /// <summary>Empty cells, no opening inside the box, support of a mounted ladder or rope.</summary>

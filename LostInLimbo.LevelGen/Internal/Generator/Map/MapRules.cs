@@ -343,4 +343,17 @@ internal static class MapRules
     (kind == EnEntityKind.Poi) == poiId.HasValue && poiId != Guid.Empty;
 
   #endregion
+
+  /// <summary>The turn about Z (up) that points local +Y in a cardinal direction: identity for north.</summary>
+  /// <param name="direction">A cardinal direction.</param>
+  /// <returns>The rotation.</returns>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="direction"/> is not cardinal.</exception>
+  public static Quaternion YawTowards(EnDir direction) => Quaternion.CreateFromAxisAngle(Vector3.UnitZ, direction switch
+  {
+    EnDir.N => 0f,
+    EnDir.E => -MathF.PI / 2,
+    EnDir.S => MathF.PI,
+    EnDir.W => MathF.PI / 2,
+    _ => throw new ArgumentOutOfRangeException(nameof(direction), direction, "Not a cardinal direction."),
+  });
 }

@@ -286,21 +286,23 @@ public sealed class MapObjectChecksTests
       var map = Annexed.Create();
       map.Features[0].Kind = kind;
       map.Features[0].Direction = direction;
+      if (kind == EnFeatureKind.Stairs) map.Features[0].Shape = EnFeatureShape.Straight;
 
-      // Act/Assert: Reported.
+      // Act/Assert: Reported (the rise is not checked without a direction).
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureDirectionInvalid, LilIssueSubject.Feature(1));
     }
 
     [Fact]
     public void StairsWithCardinalDirection_AreAccepted()
     {
-      // Arrange: Stairs going north.
+      // Arrange: Straight stairs going north (with no floor below, so only their rise is reported).
       var map = Annexed.Create();
       map.Features[0].Kind = EnFeatureKind.Stairs;
       map.Features[0].Direction = EnDir.N;
+      map.Features[0].Shape = EnFeatureShape.Straight;
 
-      // Act/Assert: No issue.
-      IssueAssert.Clean(Validate(map));
+      // Act/Assert: No direction or shape issue.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureRiseUnfit, LilIssueSubject.Feature(1));
     }
 
     [Theory]
@@ -397,6 +399,84 @@ public sealed class MapObjectChecksTests
 
 
   /// <summary>Passages: enums, direction, secrecy, opening sides, realization, links and opening places.</summary>
+  public sealed class StairsTests
+  {
+    /// <summary>The 3 m stairs storey with a straight flight 1 × 5 × 4 climbing north from (2, 2, 0) (feature 1).</summary>
+    private static LevelMapEditor WithStraight(int length = 5)
+    {
+      var editor = TestMaps.Stairs.CreateEditor(3);
+      editor.AddFeature(TestMaps.Stairs.Spec(EnFeatureShape.Straight, new LilBox(new LilPoint(2, 2, 0), new LilPoint(1, length, 4)), EnDir.N));
+      return editor;
+    }
+
+    /// <summary>The issues of the two stairs codes, in order.</summary>
+    private static EnIssueCode[] StairsCodes(LilResult result) => result.Issues
+      .Where(issue => issue.Code is EnIssueCode.MapFeatureShapeInvalid or EnIssueCode.MapFeatureRiseUnfit).Select(issue => issue.Code).ToArray();
+
+    [Fact]
+    public void Validate_StraightThatFits_HasNoStairsIssue()
+    {
+      // Act/Assert: The designed box between 0.25 m slabs.
+      Assert.True(StairsCodes(Validate(WithStraight().Map)).Length == 0, "A fitting staircase is reported.");
+    }
+
+    [Theory]
+    [InlineData(EnFeatureKind.Stairs, EnFeatureShape.None)]
+    [InlineData(EnFeatureKind.Stairs, EnFeatureShape.Spiral)]
+    [InlineData(EnFeatureKind.Ramp, EnFeatureShape.Straight)]
+    public void Validate_RawUnsuitedShape_ReportsShapeInvalidOnly(EnFeatureKind kind, EnFeatureShape shape)
+    {
+      // Arrange: The staircase's kind or shape written raw (a 1 × 5 spiral is not 2 × 2).
+      var map = WithStraight().Map;
+      map.Features[0].Kind = kind;
+      map.Features[0].Shape = shape;
+
+      // Act/Assert: Its shape is reported, and its rise is not checked.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureShapeInvalid, LilIssueSubject.Feature(1));
+    }
+
+    [Fact]
+    public void Validate_RawUndefinedShape_ReportsEnumUndefined()
+    {
+      // Arrange: An undefined shape.
+      var map = WithStraight().Map;
+      map.Features[0].Shape = (EnFeatureShape)9;
+
+      // Act/Assert: Only the enum issue.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Feature(1));
+    }
+
+    [Fact]
+    public void Validate_StraightOneCellShort_ReportsRiseUnfit()
+    {
+      // Act/Assert: 17 risers need 5 cells; it has 4.
+      IssueAssert.SingleIssue(Validate(WithStraight(4).Map), EnIssueCode.MapFeatureRiseUnfit, LilIssueSubject.Feature(1));
+    }
+
+    [Fact]
+    public void Validate_ArrivalFloorRemovedLater_ReportsRiseUnfit()
+    {
+      // Arrange: The upper floor under the arrival cell (2, 7, 3) cleared after the stairs.
+      var editor = WithStraight();
+      editor.SetFace(TestMaps.Stairs.Space, new LilFaceRef(new LilPoint(2, 7, 3), EnDimension.Z), default);
+
+      // Act/Assert: No floor where it arrives.
+      IssueAssert.SingleIssue(Validate(editor.Map), EnIssueCode.MapFeatureRiseUnfit, LilIssueSubject.Feature(1));
+    }
+
+    [Fact]
+    public void Validate_ArrivalSlabMadeThickerLater_ReportsRiseUnfit()
+    {
+      // Arrange: A 0.8 m slab under the arrival cell, written after the stairs: the rise grows to 3.275 m, 19 risers need 6 cells.
+      var editor = WithStraight();
+      var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab.thick", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.8f });
+      editor.SetFace(TestMaps.Stairs.Space, new LilFaceRef(new LilPoint(2, 7, 3), EnDimension.Z), new LilFace(thick, 0, 0, 0));
+
+      // Act/Assert: Too short now.
+      IssueAssert.SingleIssue(Validate(editor.Map), EnIssueCode.MapFeatureRiseUnfit, LilIssueSubject.Feature(1));
+    }
+  }
+
   public sealed class PassageTests
   {
     [Fact]

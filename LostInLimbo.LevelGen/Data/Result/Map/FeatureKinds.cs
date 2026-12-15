@@ -43,4 +43,24 @@ public static class FeatureKinds
       _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown EnFeatureKind value."),
     };
   }
+
+  /// <summary>
+  /// Whether a feature of this kind may have the given <see cref="LilFeature.Shape"/>: stairs need a shape,
+  /// every other kind has <see cref="EnFeatureShape.None"/>.
+  /// </summary>
+  /// <param name="kind">Feature kind.</param>
+  /// <param name="shape">The shape.</param>
+  /// <returns><see langword="true"/> when the shape suits the kind.</returns>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> or <paramref name="shape"/> is not a defined value.</exception>
+  public static bool AllowsShape(this EnFeatureKind kind, EnFeatureShape shape)
+  {
+    if (shape is < EnFeatureShape.None or > EnFeatureShape.Spiral)
+      throw new ArgumentOutOfRangeException(nameof(shape), shape, "Unknown EnFeatureShape value.");
+    return kind switch
+    {
+      EnFeatureKind.Stairs => shape != EnFeatureShape.None,
+      EnFeatureKind.Ramp or EnFeatureKind.Ladder or EnFeatureKind.Rope => shape == EnFeatureShape.None,
+      _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown EnFeatureKind value."),
+    };
+  }
 }

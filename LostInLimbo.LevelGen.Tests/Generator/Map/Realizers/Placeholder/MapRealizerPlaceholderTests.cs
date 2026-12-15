@@ -225,6 +225,187 @@ public sealed class MapRealizerPlaceholderTests
 
   #endregion
 
+  #region Feature pieces
+
+  /// <summary>Pieces of stairs, ladders and holes.</summary>
+  public sealed class FeaturePieceTests
+  {
+    /// <summary>Storey height of the stairs map, cells.</summary>
+    private const int Storey = 3;
+
+    /// <summary>Slab top above its plane in the stairs map, metres.</summary>
+    private const float FloorTop = TestMaps.Stairs.SlabThickness / 2;
+
+    /// <summary>Wall thickness of the ladder's wall, metres.</summary>
+    private const float LadderWallThickness = 0.15f;
+
+    /// <summary>A Straight staircase box for the 3 m storey: 5 cells long from the origin, 4 layers high.</summary>
+    private static LilBox StraightBox(EnDir direction) => direction is EnDir.N or EnDir.S
+      ? new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 5, 4))
+      : new LilBox(new LilPoint(0, 0, 0), new LilPoint(5, 1, 4));
+
+    /// <summary>The stairs map with one Straight staircase, realized; returns its feature id.</summary>
+    private static (LevelMapEditor Editor, int Stairs) StairsMap(EnDir direction)
+    {
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      var id = editor.AddFeature(TestMaps.Stairs.Spec(EnFeatureShape.Straight, StraightBox(direction), direction));
+      MapRealizerPlaceholder.Realize(editor);
+      return (editor, id);
+    }
+
+    [Theory]
+    [InlineData(EnDir.N, 0.5f, 0f)]
+    [InlineData(EnDir.S, 0.5f, 5f)]
+    [InlineData(EnDir.E, 0f, 0.5f)]
+    [InlineData(EnDir.W, 5f, 0.5f)]
+    public void StairsPiece_PivotsAtNearEndOnLowerFloor_FacesItsDirection_ScaledToBoxAndRise(EnDir direction, float x, float y)
+    {
+      // Arrange/Act: A realized Straight staircase between 0.25 m slabs on planes 0 and 3.
+      var (editor, id) = StairsMap(direction);
+      var map = editor.Map;
+
+      // Assert: Straight key; pivot at the middle of the near end's outer edge, at the lower floor's top; +Y along the
+      // direction; scale (width, length, rise).
+      var piece = PieceOf(map, EnPieceSource.Feature, id);
+      var (dx, dy) = direction.GetOffset();
+      Assert.True(map.Strings[piece.AssetKey] == MapRealizerPlaceholder.StairsKeyPrefix + "straight", $"Key {map.Strings[piece.AssetKey]}.");
+      Assert.True(Near(piece.Position, new Vector3(x, y, FloorTop)), $"{direction}: pivot {piece.Position}.");
+      Assert.True(Near(Vector3.Transform(Vector3.UnitY, piece.Rotation), new Vector3(dx, dy, 0)), $"{direction}: +Y turned to {Vector3.Transform(Vector3.UnitY, piece.Rotation)}.");
+      Assert.True(Near(piece.Scale, new Vector3(1, 5, Storey)), $"{direction}: scale {piece.Scale}.");
+    }
+
+    [Fact]
+    public void StairsWithoutArrivalFloor_GetNoPiece()
+    {
+      // Arrange: A Straight staircase heading N whose arrival floor (0, 5, 3) is removed.
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      var id = editor.AddFeature(TestMaps.Stairs.Spec(EnFeatureShape.Straight, StraightBox(EnDir.N), EnDir.N));
+      editor.SetFace(TestMaps.Stairs.Space, new LilFaceRef(new LilPoint(0, 5, Storey), EnDimension.Z), default);
+
+      // Act: Realize.
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: No feature piece.
+      Assert.False(editor.Map.Pieces.Any(piece => piece.Source.Kind == EnPieceSource.Feature && piece.Source.Id == id), "Stairs without a rise got a piece.");
+    }
+
+    [Fact]
+    public void Stairs_AfterArrivalSlabChangesInAnotherChunk_AreRedoneLikeAFullRealization()
+    {
+      // Arrange: A realized Straight staircase heading S from row Y = 4 down to row 0; it arrives in row Y = −1, chunk
+      // (0, −1, 0), which the box does not touch.
+      var (editor, id) = StairsMap(EnDir.S);
+      var map = editor.Map;
+      var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab.thick", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.45f });
+
+      // Act: Thicken the arrival slab, then realize.
+      editor.SetFace(TestMaps.Stairs.Space, new LilFaceRef(new LilPoint(0, -1, Storey), EnDimension.Z), new LilFace(thick, 0, 0, 0));
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: The rise grew by the extra half thickness, as in a full realization.
+      var piece = PieceOf(map, EnPieceSource.Feature, id);
+      Assert.True(MathF.Abs(piece.Scale.Z - (Storey + 0.45f / 2 - FloorTop)) <= Tolerance, $"Rise {piece.Scale.Z}.");
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
+    }
+
+    [Fact]
+    public void Stairs_AfterLowerSlabChanges_AreRedoneLikeAFullRealization()
+    {
+      // Arrange: A realized Straight staircase heading N; its lower floor is the slab face under (0, 0, 0).
+      var (editor, id) = StairsMap(EnDir.N);
+      var map = editor.Map;
+      var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab.thick", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.45f });
+
+      // Act: Thicken the lower slab, then realize.
+      editor.SetFace(TestMaps.Stairs.Space, new LilFaceRef(new LilPoint(0, 0, 0), EnDimension.Z), new LilFace(thick, 0, 0, 0));
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: The pivot rose and the rise shrank, as in a full realization.
+      var piece = PieceOf(map, EnPieceSource.Feature, id);
+      Assert.True(MathF.Abs(piece.Position.Z - 0.45f / 2) <= Tolerance && MathF.Abs(piece.Scale.Z - (Storey + FloorTop - 0.45f / 2)) <= Tolerance,
+        $"Pivot {piece.Position}, rise {piece.Scale.Z}.");
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
+    }
+
+    [Fact]
+    public void LadderPiece_StandsOnItsWallFace_FacesAwayFromIt_ReachesTheFloorAbove()
+    {
+      // Arrange: A wall on plane X = 0 over cell column (0, 0, 0..2) and a ladder in that column mounted on it.
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "wall", Kind = EnBoundaryKind.Wall, Thickness = LadderWallThickness,
+        Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable,
+      });
+      editor.FillFaces(TestMaps.Stairs.Space, new LilFaceRect(EnDimension.X, 0, 0, 0, 1, Storey), new LilFace(wall, 0, 0, 0));
+      var id = editor.AddFeature(new LilFeatureSpec
+      {
+        SpaceId = TestMaps.Stairs.Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 1, Storey)), Mount = EnMount.XMinus,
+      });
+
+      // Act: Realize.
+      MapRealizerPlaceholder.Realize(editor);
+      var map = editor.Map;
+
+      // Assert: Ladder key; pivot on the wall's room-side surface at the column's middle and the floor's top; +Y away
+      // from the wall (+X); scale (1, 1, floor to the floor above).
+      var piece = PieceOf(map, EnPieceSource.Feature, id);
+      Assert.True(map.Strings[piece.AssetKey] == MapRealizerPlaceholder.LadderKey, $"Key {map.Strings[piece.AssetKey]}.");
+      Assert.True(Near(piece.Position, new Vector3(LadderWallThickness / 2, 0.5f, FloorTop)), $"Pivot {piece.Position}.");
+      Assert.True(Near(Vector3.Transform(Vector3.UnitY, piece.Rotation), Vector3.UnitX), $"+Y turned to {Vector3.Transform(Vector3.UnitY, piece.Rotation)}.");
+      Assert.True(Near(piece.Scale, new Vector3(1, 1, Storey)), $"Scale {piece.Scale}.");
+    }
+
+    [Fact]
+    public void Hole_GetsNoPiece_AndItsFaceNone()
+    {
+      // Arrange: A hole in the upper slab over cell (4, 4).
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      var rect = new LilFaceRect(EnDimension.Z, Storey, 4, 4, 1, 1);
+      var hole = editor.AddOpening(new LilOpeningSpec { SpaceId = TestMaps.Stairs.Space, Rect = rect, Kind = EnOpeningKind.Hole, PassableFrom = EnOpeningPass.Both });
+
+      // Act: Realize.
+      MapRealizerPlaceholder.Realize(editor);
+      var map = editor.Map;
+
+      // Assert: No opening piece, and no face piece covers the hole's face; the slab around it still has pieces.
+      Assert.False(map.Pieces.Any(piece => piece.Source.Kind == EnPieceSource.Opening && piece.Source.Id == hole), "The hole got a piece.");
+      var faces = map.Pieces.Where(piece => piece.Source.Kind == EnPieceSource.Faces).ToList();
+      Assert.False(faces.Any(piece => piece.Source.Rect!.Value == rect), "The hole's face got a piece.");
+      Assert.True(faces.Count == 2 * TestMaps.Stairs.HallSize * TestMaps.Stairs.HallSize - 1, $"{faces.Count} face pieces.");
+    }
+
+    [Fact]
+    public void PlaceholderMapsWithClimbs_StepByStep_EqualFullRealization()
+    {
+      var climbs = 0;
+      foreach (var seed in Enumerable.Range(0, 30))
+      {
+        // Arrange: A placeholder generator realized after every step.
+        var world = new LilWorld();
+        var generator = new MapGenerator(CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = seed } }, world,
+          new MapBuilderPlaceholder(), name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null);
+        while (!generator.IsComplete())
+        {
+          Assert.True(generator.ExecuteStep().Outcome == Internal.Generator.EnGenerationOutcome.Success, $"Seed {seed}: a step failed.");
+          generator.Realize();
+        }
+        if (world.Map.Features.Count == 0) continue;
+        climbs++;
+
+        // Assert: Every climb has its piece, and the pieces equal a full realization.
+        foreach (var feature in world.Map.Features)
+          PieceOf(world.Map, EnPieceSource.Feature, feature.Id);
+        MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(world.Map), world.Map);
+      }
+
+      // Assert: The seeds had climbs at all.
+      Assert.True(climbs > 0, "No seed had a climb.");
+    }
+  }
+
+  #endregion
+
   #region Entity offsets
 
   public sealed class EntityOffsetTests
@@ -332,7 +513,8 @@ public sealed class MapRealizerPlaceholderTests
         // Arrange: A completed placeholder map.
         var map = CompletedWorld(seed).Map;
 
-        // Act: Count faces with a boundary, those cut by an opening, live openings and live non-reserve entities.
+        // Act: Count faces with a boundary, those cut by an opening, live openings but holes, live features and live
+        // non-reserve entities.
         var (boundaryFaces, cutFaces) = (0, 0);
         foreach (var space in map.Spaces.Where(space => !space.Removed))
           foreach (var (_, chunk) in space.Geometry.SortedChunks())
@@ -341,14 +523,15 @@ public sealed class MapRealizerPlaceholderTests
               boundaryFaces++;
               if (face.Opening != 0) cutFaces++;
             }
-        var openings = map.Openings.Count(opening => !opening.Removed);
+        var openings = map.Openings.Count(opening => !opening.Removed && opening.Kind != EnOpeningKind.Hole);
+        var features = map.Features.Count(feature => !feature.Removed);
         var entities = map.Entities.Count(entity => !entity.Removed && entity.Kind != EnEntityKind.Reserve);
 
         // Assert: One piece each, besides the fillers (a room always has corners).
-        var expected = boundaryFaces - cutFaces + openings + entities;
+        var expected = boundaryFaces - cutFaces + openings + features + entities;
         var fillers = map.Pieces.Count(piece => piece.Source.Kind == EnPieceSource.Cells);
         Assert.True(map.Pieces.Count - fillers == expected,
-          $"Seed {seed}: {map.Pieces.Count - fillers} pieces besides fillers, expected {boundaryFaces} − {cutFaces} + {openings} + {entities} = {expected}.");
+          $"Seed {seed}: {map.Pieces.Count - fillers} pieces besides fillers, expected {boundaryFaces} − {cutFaces} + {openings} + {features} + {entities} = {expected}.");
         Assert.True(fillers > 0, $"Seed {seed}: no fillers.");
       }
     }

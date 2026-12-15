@@ -196,6 +196,7 @@ internal static class MapBinaryReader
       Box = ReadBox(reader),
       Direction = ReadFlag(reader, "feature direction presence") ? ReadEnum<EnDir>(reader, "feature direction") : null,
       Mount = ReadEnum<EnMount>(reader, "feature mount"),
+      Shape = ReadEnum<EnFeatureShape>(reader, "feature shape"),
     };
   }
 

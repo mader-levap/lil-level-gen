@@ -423,7 +423,7 @@ public sealed class LevelMapEditorPortalTests
       // Arrange: A stairs passage with stairs; one with a ladder.
       var editor = NewEditor();
       var good = Passage(editor, EnPassageKind.Stairs, Cellar, Hall);
-      editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(0, 0, -1, 0, 1, 0), Direction = EnDir.N, PassageId = good });
+      editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(0, 0, -1, 0, 1, 0), Direction = EnDir.N, Shape = EnFeatureShape.Straight, PassageId = good });
       var bad = Passage(editor, EnPassageKind.Stairs, Cellar, Hall);
       editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(3, 3, -1, 3, 3, 0), PassageId = bad });
 
@@ -444,7 +444,7 @@ public sealed class LevelMapEditorPortalTests
       editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(3, 2, 0, 3, 2, 1), PassageId = doorway });
       Opening(editor, EnOpeningKind.Doorway, DoorRect, doorway);
       var stairs = Passage(editor, EnPassageKind.Climb, Cellar, Hall);
-      editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(3, 0, -1, 3, 0, -1), Direction = EnDir.N, PassageId = stairs });
+      editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(3, 0, -1, 3, 0, 0), Direction = EnDir.N, Shape = EnFeatureShape.Straight, PassageId = stairs });
 
       // Act/Assert: Only the ladder with the hatch realizes.
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(doorway));

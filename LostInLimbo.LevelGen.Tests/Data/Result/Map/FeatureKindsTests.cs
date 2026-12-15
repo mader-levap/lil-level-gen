@@ -4,7 +4,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelGen.Tests.Data.Result.Map;
 
-/// <summary>Tests <see cref="FeatureKinds"/>: direction and mount rules per feature kind.</summary>
+/// <summary>Tests <see cref="FeatureKinds"/>: direction, mount and shape rules per feature kind.</summary>
 public sealed class FeatureKindsTests
 {
   [Theory]
@@ -46,6 +46,23 @@ public sealed class FeatureKindsTests
     Assert.Equal(expected, kind.AllowsMount(mount));
   }
 
+  [Theory]
+  [InlineData(EnFeatureKind.Stairs, EnFeatureShape.None, false)]
+  [InlineData(EnFeatureKind.Stairs, EnFeatureShape.Straight, true)]
+  [InlineData(EnFeatureKind.Stairs, EnFeatureShape.UTurn, true)]
+  [InlineData(EnFeatureKind.Stairs, EnFeatureShape.Spiral, true)]
+  [InlineData(EnFeatureKind.Ramp, EnFeatureShape.None, true)]
+  [InlineData(EnFeatureKind.Ramp, EnFeatureShape.Straight, false)]
+  [InlineData(EnFeatureKind.Ladder, EnFeatureShape.None, true)]
+  [InlineData(EnFeatureKind.Ladder, EnFeatureShape.Spiral, false)]
+  [InlineData(EnFeatureKind.Rope, EnFeatureShape.None, true)]
+  [InlineData(EnFeatureKind.Rope, EnFeatureShape.UTurn, false)]
+  public void AllowsShape_OnlyStairsHaveOne(EnFeatureKind kind, EnFeatureShape shape, bool expected)
+  {
+    // Act/Assert: Stairs need a shape; other kinds have none.
+    Assert.True(kind.AllowsShape(shape) == expected, $"{kind} with {shape}: expected {expected}.");
+  }
+
   [Fact]
   public void UndefinedValues_Throw()
   {
@@ -53,5 +70,7 @@ public sealed class FeatureKindsTests
     Assert.Throws<ArgumentOutOfRangeException>("kind", () => ((EnFeatureKind)99).NeedsDirection());
     Assert.Throws<ArgumentOutOfRangeException>("kind", () => ((EnFeatureKind)99).AllowsMount(EnMount.None));
     Assert.Throws<ArgumentOutOfRangeException>("mount", () => EnFeatureKind.Stairs.AllowsMount((EnMount)99));
+    Assert.Throws<ArgumentOutOfRangeException>("shape", () => EnFeatureKind.Stairs.AllowsShape((EnFeatureShape)99));
+    Assert.Throws<ArgumentOutOfRangeException>("kind", () => ((EnFeatureKind)99).AllowsShape(EnFeatureShape.None));
   }
 }

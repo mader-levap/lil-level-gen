@@ -171,7 +171,10 @@ internal static partial class MapObjectChecks
 
   #region Features
 
-  /// <summary>Enums, direction, mount and mount support of every live feature.</summary>
+  /// <summary>
+  /// Enums, direction, mount and mount support of every live feature; its shape against its kind and box, and for a
+  /// staircase whose direction and shape are sound, the rise between its floors (<see cref="StairRules"/>).
+  /// </summary>
   private static void CheckFeatures(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     foreach (var feature in MapObjects.Live(map.Features))
@@ -182,15 +185,19 @@ internal static partial class MapObjectChecks
       var mountDefined = CheckEnum(feature.Mount, new FieldName("Feature", feature.Id, "Mount"), subject, issues);
       var directionDefined = feature.Direction is not { } direction
         || CheckEnum(direction, new FieldName("Feature", feature.Id, "Direction"), subject, issues);
+      var shapeDefined = CheckEnum(feature.Shape, new FieldName("Feature", feature.Id, "Shape"), subject, issues);
       if (!kindDefined) continue;
 
+      var directionValid = false;
       if (directionDefined)
       {
         var needs = feature.Kind.NeedsDirection();
-        if (!MapRules.IsValidFeatureDirection(feature.Kind, feature.Direction))
+        directionValid = MapRules.IsValidFeatureDirection(feature.Kind, feature.Direction);
+        if (!directionValid)
           issues.Error(EnIssueCode.MapFeatureDirectionInvalid,
             $"Feature {feature.Id} ({feature.Kind}) has Direction {feature.Direction?.ToString() ?? "null"}; {(needs ? "stairs and ramps need a cardinal direction" : "only stairs and ramps take a direction")}.", subject);
       }
+      if (shapeDefined) CheckFeatureShape(map, feature, directionValid, subject, issues);
 
       if (!mountDefined) continue;
       if (!feature.Kind.AllowsMount(feature.Mount))
@@ -201,6 +208,23 @@ internal static partial class MapObjectChecks
       if (feature.Mount != EnMount.None && feature.Box.IsWithinLimits)
         CheckFeatureSupport(map, feature, subject, issues);
     }
+  }
+
+  /// <summary>
+  /// The shape suits the kind and the box (<see cref="EnIssueCode.MapFeatureShapeInvalid"/>); then a staircase with a
+  /// valid direction, a box within the limits and a space with cells fits the rise between its floors
+  /// (<see cref="EnIssueCode.MapFeatureRiseUnfit"/>). One issue each at most.
+  /// </summary>
+  private static void CheckFeatureShape(LilMap map, LilFeature feature, bool directionValid, LilIssueSubject subject, IssueCollector issues)
+  {
+    if (StairRules.ShapeProblem(feature.Kind, feature.Shape, feature.Box, feature.Direction) is { } shapeProblem)
+    {
+      issues.Error(EnIssueCode.MapFeatureShapeInvalid, $"Feature {feature.Id} ({feature.Kind}, {feature.Shape}): {shapeProblem}.", subject);
+      return;
+    }
+    if (feature.Kind != EnFeatureKind.Stairs || !directionValid || !feature.Box.IsWithinLimits) return;
+    if (StairRules.RiseProblem(map, feature) is { } riseProblem)
+      issues.Error(EnIssueCode.MapFeatureRiseUnfit, $"Feature {feature.Id} ({feature.Shape} stairs): {riseProblem}.", subject);
   }
 
   /// <summary>A mounted ladder or rope has support at every cell of its mounted layer (one issue, naming the first bad cell).</summary>

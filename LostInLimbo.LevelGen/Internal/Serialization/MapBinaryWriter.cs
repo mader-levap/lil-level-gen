@@ -194,6 +194,7 @@ internal static class MapBinaryWriter
     WriteFlag(writer, feature.Direction.HasValue);
     if (feature.Direction is { } direction) WriteEnum(writer, direction, "LilFeature.Direction");
     WriteEnum(writer, feature.Mount, "LilFeature.Mount");
+    WriteEnum(writer, feature.Shape, "LilFeature.Shape");
   }
 
   /// <summary>Writes a passage's fields after <c>Removed</c>.</summary>

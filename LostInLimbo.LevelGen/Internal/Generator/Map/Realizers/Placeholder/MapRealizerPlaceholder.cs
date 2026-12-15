@@ -13,7 +13,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 
 /// <summary>
 /// Simple, incremental realization: one debug piece per face with a boundary (except faces cut by an opening),
-/// per opening and per entity (except reservations), and notch fillers (<see cref="NotchFillers"/>) closing the gaps
+/// per opening (except holes, where the missing face is the hole), per staircase and ladder, and per entity (except
+/// reservations), and notch fillers (<see cref="NotchFillers"/>) closing the gaps
 /// where panels meet at grid edges and vertices. A window <see cref="EnObjectLinkKind.Joined"/> to neighbours
 /// becomes the left, middle or right part of a wide window; the editor stamps both ends whenever a link changes, so a
 /// joined neighbour is redone with it. Redoes only the sources touching a dirty chunk (stamped after
@@ -23,7 +24,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 /// <para>
 /// Chunks of a source: a face, the chunk of its cell on side B; an opening, every chunk of its faces; an entity, its
 /// footprint grown by one cell towards +X, +Y and +Z (its offset reads boundaries on faces owned by those cells);
-/// a cell box or feature, its box (a notch filler's box holds the cells owning the faces it was computed from); a piece
+/// a feature, its box grown by one cell each way (its piece reads the floors at both ends and the wall it hangs on); a
+/// cell box, its box (a notch filler's box holds the cells owning the faces it was computed from); a piece
 /// without a source, the cell of its position. A source is redone when any of
 /// its chunks is dirty: its old pieces are deleted (with pieces of removed spaces and gone sources) and new ones are
 /// appended, so the result is the same set of pieces as a full realization, though not in the same order.
@@ -31,7 +33,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 /// <para>
 /// Order of appended pieces: live spaces by id, each with its dirty geometry chunks in key order, faces by index in
 /// the chunk, then its notch fillers by vertex (Z, Y, X), each vertex's own fillers before those of its edges along
-/// +X, +Y and +Z; then live openings by id; then live entities by id. No randomness, so the result is deterministic.
+/// +X, +Y and +Z; then live openings by id; then live features by id; then live entities by id. No randomness, so the
+/// result is deterministic.
 /// Variant 0; scale 1 except openings and fillers.
 /// </para>
 /// <para>
@@ -73,6 +76,27 @@ internal static class MapRealizerPlaceholder
   public const string Filler3Key = "debug.geo.filler3";
 
   /// <summary>
+  /// Prefix of a staircase's piece key, followed by its shape in lower case (<c>debug.feat.stairs.straight</c>). Pivot at
+  /// the middle of the near end's bottom edge, on the lower floor's top; local +Y along the climb; scale (width,
+  /// length, rise), so the steps fill the scaled unit box. Source <see cref="EnPieceSource.Feature"/>. None without a
+  /// floor at either end.
+  /// </summary>
+  public const string StairsKeyPrefix = "debug.feat.stairs.";
+
+  /// <summary>
+  /// Piece key of a ladder. Pivot at the bottom middle of its column's mounted face, moved off it by half the
+  /// boundary's thickness (the column's centre when free-standing), on the floor's top; local +Y away from the wall;
+  /// scale (1, 1, height up to the floor above its box), so its rails reach through a hole. Source
+  /// <see cref="EnPieceSource.Feature"/>. Without a floor below or above, the box's planes stand in.
+  /// </summary>
+  public const string LadderKey = "debug.feat.ladder";
+
+  /// <summary>Piece key of a staircase of a shape: <see cref="StairsKeyPrefix"/> and the shape in lower case.</summary>
+  /// <param name="shape">A staircase shape.</param>
+  /// <returns>The key.</returns>
+  internal static string StairsKey(EnFeatureShape shape) => StairsKeyPrefix + shape.ToString().ToLowerInvariant();
+
+  /// <summary>
   /// Intern the realizer's own piece keys (doorway and the window parts). The map generator calls it when it starts a map, so
   /// the string table does not depend on where generation stops to realize. Idempotent.
   /// </summary>
@@ -88,6 +112,8 @@ internal static class MapRealizerPlaceholder
     editor.Intern(WindowRightKey);
     editor.Intern(FillerKey);
     editor.Intern(Filler3Key);
+    foreach (var shape in new[] { EnFeatureShape.Straight, EnFeatureShape.UTurn, EnFeatureShape.Spiral }) editor.Intern(StairsKey(shape));
+    editor.Intern(LadderKey);
   }
 
   /// <summary>
@@ -97,7 +123,7 @@ internal static class MapRealizerPlaceholder
   /// <param name="editor">Editor of the map.</param>
   /// <returns>True when something was dirty and the map was realized.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="editor"/> is null.</exception>
-  /// <exception cref="InvalidOperationException">An opening has a kind other than Doorway or Window.</exception>
+  /// <exception cref="InvalidOperationException">An opening has a kind other than Doorway, Window or Hole.</exception>
   public static bool Realize(LevelMapEditor editor)
   {
     if (editor is null) throw new ArgumentNullException(nameof(editor));
@@ -117,6 +143,8 @@ internal static class MapRealizerPlaceholder
     }
     foreach (var opening in map.Openings)
       if (!opening.Removed && Touches(dirty, opening.SpaceId, OpeningCells(opening))) AddOpeningPiece(editor, opening, joined);
+    foreach (var feature in map.Features)
+      if (!feature.Removed && Touches(dirty, feature.SpaceId, GrownAround(feature.Box))) AddFeaturePiece(editor, feature);
     // A space without dirty chunks has nothing to redo; test that before computing a footprint.
     foreach (var entity in map.Entities)
     {
@@ -184,7 +212,7 @@ internal static class MapRealizerPlaceholder
         return spaceDirty && Touches(dirty, piece.SpaceId, OpeningCells(opening));
       case EnPieceSource.Feature:
         if (Live(map.Features, source.Id) is not { } feature) return true;
-        return spaceDirty && Touches(dirty, piece.SpaceId, feature.Box);
+        return spaceDirty && Touches(dirty, piece.SpaceId, GrownAround(feature.Box));
       case EnPieceSource.Entity:
         if (Live(map.Entities, source.Id) is not { } entity) return true;
         if (!spaceDirty) return !IsRealizable(map, entity, out _);
@@ -237,6 +265,10 @@ internal static class MapRealizerPlaceholder
   /// </summary>
   private static LilBox Grown(LilBox footprint) =>
     new(footprint.Min, new LilPoint(footprint.Size.X + 1, footprint.Size.Y + 1, footprint.Size.Z + 1));
+
+  /// <summary>A feature's box grown by one cell each way: the cells owning the floors and walls its piece reads.</summary>
+  private static LilBox GrownAround(LilBox box) =>
+    new(new LilPoint(box.Min.X - 1, box.Min.Y - 1, box.Min.Z - 1), new LilPoint(box.Size.X + 2, box.Size.Y + 2, box.Size.Z + 2));
 
   /// <summary>
   /// Rotation of a panel on a plane with the normal: maps local X onto U and local Z onto V
@@ -547,12 +579,62 @@ internal static class MapRealizerPlaceholder
     {
       EnOpeningKind.Doorway => DoorKey,
       EnOpeningKind.Window => joined.TryGetValue(opening.Id, out var sides) ? WindowPartKey(sides.Min, sides.Max) : WindowKey,
-      _ => throw new InvalidOperationException($"Opening {opening.Id} has kind {opening.Kind}; the placeholder realizer handles only doorways and windows."),
+      EnOpeningKind.Hole => null,
+      _ => throw new InvalidOperationException($"Opening {opening.Id} has kind {opening.Kind}; the placeholder realizer handles only doorways, windows and holes."),
     };
+    if (key is null) return; // a hole is the missing face
     var rect = opening.Rect;
     var corner = FaceAddressing.ToPoint(rect.Axis, rect.Plane, rect.MinU, rect.MinV);
     editor.AddPiece(editor.Intern(key), opening.SpaceId, new Vector3(corner.X, corner.Y, corner.Z), PanelRotation(rect.Axis),
       new Vector3(rect.SizeU, 1, rect.SizeV), new LilPieceSource(EnPieceSource.Opening, null, null, opening.Id), default);
+  }
+
+  /// <summary>One piece for a live staircase (when both its floors exist) or ladder; other kinds get none.</summary>
+  private static void AddFeaturePiece(LevelMapEditor editor, LilFeature feature)
+  {
+    var map = editor.Map;
+    if (feature.Kind == EnFeatureKind.Stairs && feature.Direction is { } direction && direction.IsCardinal()
+        && feature.Shape != EnFeatureShape.None && StairRules.Rise(map, feature) is { } rise)
+    {
+      var space = map.Spaces[feature.SpaceId - 1];
+      var (lower, _) = StairRules.Ends(feature.Box, direction, feature.Shape);
+      var (length, width) = StairRules.Extents(feature.Box, direction);
+      var (dx, dy) = direction.GetOffset();
+      // The near end's outer edge, across the middle of the width, at the lower floor's top.
+      var bottom = StairRules.FloorTop(map, space, lower.Min) ?? lower.Min.Z;
+      var x = dx != 0 ? (dx > 0 ? lower.Min.X : lower.Max.X) : lower.Min.X + lower.Size.X / 2f;
+      var y = dy != 0 ? (dy > 0 ? lower.Min.Y : lower.Max.Y) : lower.Min.Y + lower.Size.Y / 2f;
+      editor.AddPiece(editor.Intern(StairsKey(feature.Shape)), feature.SpaceId, new Vector3(x, y, bottom), MapRules.YawTowards(direction),
+        new Vector3(width, length, rise), new LilPieceSource(EnPieceSource.Feature, null, null, feature.Id), default);
+    }
+    else if (feature.Kind == EnFeatureKind.Ladder)
+    {
+      AddLadderPiece(editor, feature);
+    }
+  }
+
+  /// <summary>One piece for a ladder (see <see cref="LadderKey"/>).</summary>
+  private static void AddLadderPiece(LevelMapEditor editor, LilFeature feature)
+  {
+    var map = editor.Map;
+    var space = map.Spaces[feature.SpaceId - 1];
+    var box = feature.Box;
+    var cell = box.Min;
+    var bottom = StairRules.FloorTop(map, space, cell) ?? box.Min.Z;
+    var top = StairRules.FloorTop(map, space, new LilPoint(cell.X, cell.Y, box.Max.Z)) ?? box.Max.Z;
+    var position = new Vector3(box.Min.X + box.Size.X / 2f, box.Min.Y + box.Size.Y / 2f, bottom);
+    var rotation = Quaternion.Identity;
+    if (feature.Mount.IsWall())
+    {
+      // On the wall face of the bottom cell, moved off it into the cell by half the wall's thickness.
+      var (face, _) = FaceAddressing.FaceOf(cell, feature.Mount);
+      var thickness = map.BoundaryTypes[space.GetFace(face).BoundaryType].Thickness;
+      var outward = EntityDrawOffset.Outward(feature.Mount);
+      position += outward * (0.5f - thickness / 2);
+      rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(outward.X, -outward.Y));
+    }
+    editor.AddPiece(editor.Intern(LadderKey), feature.SpaceId, position, rotation, new Vector3(1f, 1f, top - bottom),
+      new LilPieceSource(EnPieceSource.Feature, null, null, feature.Id), default);
   }
 
   /// <summary>

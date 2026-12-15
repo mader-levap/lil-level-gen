@@ -119,6 +119,8 @@ internal static partial class TestMaps
       editor.AddEntityType(new LilEntityTypeSpec { Key = "decal.stain", BoxMin = new Vector3(-0.5f, -0.25f, 0f), BoxMax = new Vector3(0.5f, 0.75f, 0f), Occupancy = EnOccupancy.Surface });
       editor.FillCells(MainSpace, Box(-18, -2, -3, 3, 1, -1), LilCell.Solid(1));
       editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.Z, 0, -18, -2, 22, 4), new LilFace(slab, 0, plaster, 0));
+      // The landing the stairs (x 1..2, rising east) arrive on: one storey up, beyond their far end.
+      editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.Z, 1, 3, 0, 1, 1), new LilFace(slab, 0, plaster, 0));
       editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.X, 0, -2, 0, 4, 2), new LilFace(wall, plaster, plaster, 0));
       editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.Y, -2, -18, 0, 18, 2), new LilFace(wall, 0, plaster, 0));
       editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.Y, 2, -18, 0, 18, 2), new LilFace(wall, plaster, 0, 0));
@@ -141,7 +143,7 @@ internal static partial class TestMaps
       editor.AddOpening(new LilOpeningSpec { SpaceId = MainSpace, Rect = WindowRect, Kind = EnOpeningKind.Window, Inset = new LilInset(0.1f, 0.05f, 0.2f, 0.1f) });
 
       var stairs = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Kitchen, Kind = EnPassageKind.Stairs });
-      editor.AddFeature(new LilFeatureSpec { SpaceId = MainSpace, Kind = EnFeatureKind.Stairs, Box = Box(1, 0, 0, 2, 0, 1), Direction = EnDir.E, PassageId = stairs });
+      editor.AddFeature(new LilFeatureSpec { SpaceId = MainSpace, Kind = EnFeatureKind.Stairs, Box = Box(1, 0, 0, 2, 0, 1), Direction = EnDir.E, Shape = EnFeatureShape.Straight, PassageId = stairs });
       editor.AddFeature(new LilFeatureSpec { SpaceId = MainSpace, Kind = EnFeatureKind.Ladder, Box = Box(-10, 1, 0, -10, 1, 1), Mount = EnMount.YPlus });
 
       var portalPassage = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Annex, Kind = EnPassageKind.Portal });

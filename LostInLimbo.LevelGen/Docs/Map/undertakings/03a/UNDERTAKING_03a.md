@@ -16,6 +16,7 @@ Design background:
 - B1 built 2026-12-14 (library, and the editor app on package 0.0.26).
 - S3 built 2026-12-14 (library; the editor app's part waits for a pack).
 - G1 designed 2026-12-14. Do not execute without an explicit command.
+- R1 built 2026-12-15 (library; the editor app's part waits for a pack).
 - Stop after every phase.
 
 ## Goals
@@ -207,11 +208,12 @@ Phase S3 lifts the one-level limit: a vase on a pile of books, crates on crates,
 
   Which way a U-turn or a spiral turns comes with the feature assets (05's F5).
 - **Checks:**
-  - `MapFeatureShapeInvalid`: a shape that doesn't suit the kind, a `Direction` not along the long side, a `UTurn` of odd width, or a `Spiral` whose footprint isn't 2 × 2. `AddFeature` throws `ArgumentException`, and the validator reports it.
-  - `MapFeatureRiseUnfit`: no floor at either end, a rise of 0 or less, or a box too short or too low for its rise. Only the validator reports it: floors may be written after the stairs, so (as in B1) later geometry isn't refused.
+  - `MapFeatureShapeInvalid`: a shape that doesn't suit the kind, a `Direction` not along the long side, a `UTurn` of odd width, a `Spiral` whose footprint isn't 2 × 2, or a `Straight` under 2 layers. `AddFeature` throws `ArgumentException`, and the validator reports it.
+  - `MapFeatureRiseUnfit`: no floor at either end, a rise of 0 or less, or a box too short for its rise. Only the validator reports it: floors may be written after the stairs, so (as in B1) later geometry isn't refused.
+  - A box too low for its storey needs no check of its own: the arrival cell follows from the box, so it then lies below the upper floor and has no floor, which `MapFeatureRiseUnfit` reports.
   - The arithmetic lives in one internal helper, `StairRules`, used by the validator and later by 05's `StairFlight`, so builders size a box exactly as it is checked.
 - **Placeholder demo,** so the editor app shows features before 05:
-  - A room gets at most one way onto the roof, added by `PlaceholderRoom` after the doors and windows: stairs, or else a ladder. Nothing more: no passage, no railing, no door on the roof, just a way up.
+  - A room gets at most one way onto the roof, added by `PlaceholderRoom` after the doors and before the windows: stairs, or else a ladder. Nothing more: no passage, no railing, no door on the roof, just a way up. The windows then skip every wall column beside the climb's reservation (the stairs box and landing, or the ladder and its approach). The random draw order is doors, climb, windows, joins.
   - **Stairs** come in a room with a side of at least `StairsMinRoomLength` (7: a landing cell, the 5-cell box, and a cell under the arrival), with the seeded chance `StairsChance` (0.5).
   - It is a `Straight` staircase 1 wide, sized by `StairRules` for the room's 3 m rise: 1 × 5 × 4, against a wall, along a side of 7 or more. Its box reaches from the floor to the layer above the roof, which lies in `outside.rest`'s cells (the outside box has three free layers there). `AddFeature` clears the roof slab inside the box, which makes the hole; the arrival cell is on the roof, over the room, so its floor is the roof slab.
   - Its spot is seeded among those where the wall beside the box has no opening and neither the box nor its landing (the room cell before its near end) lies in front of a door. A room without such a spot gets no stairs.
@@ -425,3 +427,8 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - 2026-12-14: G1 designed (exact placement on cell surfaces), after the user asked whether cell faces could be surfaces like an entity's: a type flag `EnOccupancy.Exact` opts into exact sharing, so default data keeps the slot rule; the bed beside a thick wall turned out to be legal already, so it needs only a builder nudge. Do not execute without an explicit command.
 - 2026-12-14: G1's placeholder gets one thick wall (user decision): one of its four walls, by a seeded draw, is 0.5 m thick; the others stay 0.15 m.
 - 2026-12-14: G1's low mount contact gets its own code, `MapEntityMountContactLow` (user decision), instead of widening `MapEntityMountUnsupported`: the two have different causes, fixes and subjects, and features use the latter.
+- 2026-12-15: R1 built in the library (the editor app's part waits for a pack). Refined while building:
+  - the climb comes before the windows, not after: a stairs spot needs 5 window-free columns on its wall, about 0.65⁵ ≈ 12% per spot after the windows, so stairs would almost never appear. The windows skip the columns beside the climb instead;
+  - "too low" follows from the arrival cell, which the box defines, so it shows as "no floor at the arrival" (`MapFeatureRiseUnfit`); the only height check left is that a `Straight` has at least 2 layers (`MapFeatureShapeInvalid`). Lengths are checked against the rise as designed;
+  - the climb reservations are full cells up to `ClearanceInset` under the ceiling, so they claim the wall faces beside the climb but not the roof slab with the hole; `MapRules.YawTowards` turns them and the stairs piece;
+  - `MapFeatureShapeInvalid` and `MapFeatureRiseUnfit` follow `MapFeatureMountUnsupported` in `EnIssueCode`; `LilFeature.Shape` is one byte after `Mount` in the binary format.

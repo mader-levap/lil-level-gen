@@ -331,6 +331,11 @@ public sealed class MapBuilderPlaceholderTests
     /// <summary>Seeds of the step tests.</summary>
     private static readonly long[] Seeds = Enumerable.Range(0, 20).Select(seed => (long)seed).ToArray();
 
+    /// <summary>Whether <paramref name="key"/> is a reservation the geometry step places: a door's or the climb's clearance.</summary>
+    private static bool IsStepThreeKey(string key) =>
+      key == PlaceholderFurnishing.DoorClearance.FullKey || key == PlaceholderFurnishing.StairsClearance.FullKey
+      || key == PlaceholderFurnishing.LadderClearance.FullKey;
+
     [Fact]
     public void ThirdStep_BuildsGeometryAndReservation_InsideBuildingAtStageOne()
     {
@@ -339,15 +344,17 @@ public sealed class MapBuilderPlaceholderTests
         // Arrange/Act: Three steps.
         var map = WorldAfter(3, seed).Map;
 
-        // Assert: inside is building at the geometry stage, with openings and one door clearance per door as its only entities.
+        // Assert: inside is building at the geometry stage, with openings; its only entities are one door clearance per door
+        // and one climb clearance per climb.
         var inside = map.Areas[1];
         Assert.True(inside.State == EnAreaState.Building && inside.Stage == MapBuilderPlaceholder.GeometryBuiltStage,
           $"Seed {seed}: inside {inside.State} at stage {inside.Stage}.");
         Assert.True(map.Openings.Count >= 2, $"Seed {seed}: {map.Openings.Count} openings.");
         var doors = map.Openings.Count(opening => opening.Kind == EnOpeningKind.Doorway);
-        Assert.True(map.Entities.Count == doors && map.Entities.All(entity => entity.Kind == EnEntityKind.Reserve
-          && map.Strings[map.EntityTypes[entity.Type].Key] == PlaceholderFurnishing.DoorClearance.FullKey),
-          $"Seed {seed}: entities {string.Join(", ", map.Entities.Select(entity => entity.Kind))}.");
+        Assert.True(map.Entities.Count == doors + map.Features.Count && map.Entities.All(entity => entity.Kind == EnEntityKind.Reserve
+          && IsStepThreeKey(map.Strings[map.EntityTypes[entity.Type].Key])),
+          $"Seed {seed}: entities {string.Join(", ", map.Entities.Select(entity => map.Strings[map.EntityTypes[entity.Type].Key]))}, "
+          + $"{doors} doors, {map.Features.Count} climbs.");
         Assert.True(map.Pieces.Count == 0, $"Seed {seed}: a step made pieces.");
       }
     }
@@ -399,9 +406,9 @@ public sealed class MapBuilderPlaceholderTests
         var map = WorldAfter(4, seed).Map;
         var space = map.Spaces[0];
 
-        // Assert: Exactly the chunks of the entities placed in step 4 (all but the step-3 door clearances), all among step 3's chunks.
+        // Assert: Exactly the chunks of the entities placed in step 4 (all but the step-3 door and climb clearances), all among step 3's chunks.
         var expected = new SortedSet<LilPoint>(ChunkAddressingComparer);
-        foreach (var entity in map.Entities.Where(entity => map.Strings[map.EntityTypes[entity.Type].Key] != PlaceholderFurnishing.DoorClearance.FullKey))
+        foreach (var entity in map.Entities.Where(entity => !IsStepThreeKey(map.Strings[map.EntityTypes[entity.Type].Key])))
           foreach (var cell in EntityFootprint.Cells(entity, map.EntityTypes[entity.Type]).Cells())
             expected.Add(LilSpace.ChunkKeyOf(cell));
         var changed = space.ChunksChangedSince(3);

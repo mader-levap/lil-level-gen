@@ -30,4 +30,7 @@ public sealed record LilFeature : IMapObject
 
   /// <summary>Ladders and ropes: what it hangs on; <see cref="EnMount.None"/> for other kinds or free-standing.</summary>
   public EnMount Mount { get; set; }
+
+  /// <summary>Stairs: how the flights lie in the box (not <see cref="EnFeatureShape.None"/>); <see cref="EnFeatureShape.None"/> for other kinds.</summary>
+  public EnFeatureShape Shape { get; set; }
 }

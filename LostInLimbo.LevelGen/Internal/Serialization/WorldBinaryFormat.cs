@@ -130,8 +130,8 @@ internal static class WorldBinaryFormat
   /// <summary>Smallest serialized opening: removed, space, rect, kind, inset, passage, lock count, secret, passable-from.</summary>
   public const int MinOpeningSize = FlagSize + IntSize + FaceRectSize + EnumSize + InsetSize + IntSize + CountSize + FlagSize + EnumSize;
 
-  /// <summary>Smallest serialized feature: removed, space, kind, box, direction presence, mount.</summary>
-  public const int MinFeatureSize = FlagSize + IntSize + EnumSize + BoxSize + FlagSize + EnumSize;
+  /// <summary>Smallest serialized feature: removed, space, kind, box, direction presence, mount, shape.</summary>
+  public const int MinFeatureSize = FlagSize + IntSize + EnumSize + BoxSize + FlagSize + EnumSize + EnumSize;
 
   /// <summary>
   /// Smallest serialized passage: removed, two areas, region presence, kind, direction, required,

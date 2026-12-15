@@ -12,7 +12,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 
 /// <summary>
 /// Geometry of the placeholder room: the debug boundary type and finish tables, the closed shell (floor slab,
-/// ceiling slab, four walls) and its openings (one or two doorways, at least one window).
+/// ceiling slab, four walls), its openings (one or two doorways, at least one window) and at most one way onto the roof
+/// (stairs, or else a ladder with a hole above it).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -21,16 +22,24 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// and on the plus walls. Walls are listed in the fixed order −X, +X, −Y, +Y; wall columns ascend along U.
 /// </para>
 /// <para>
-/// Random draws, in order: the doors (<see cref="PickDoors"/>), one window roll per remaining wall column, then the
-/// fallback window if no roll succeeded, then one join roll per pair of windows in neighbouring columns of one wall (a
-/// joined pair is part of one wide window: <see cref="EnObjectLinkKind.Joined"/>). Deterministic for the same room and
-/// random sequence.
+/// Random draws, in order: the doors (<see cref="PickDoors"/>); the way onto the roof (<see cref="AddClimb"/>); one
+/// window roll per remaining wall column, then the fallback window if no roll succeeded, then one join roll per pair of
+/// windows in neighbouring columns of one wall (a joined pair is part of one wide window:
+/// <see cref="EnObjectLinkKind.Joined"/>). Deterministic for the same room and random sequence.
 /// </para>
 /// <para>
 /// Doors never take the first or last column of a wall (a corner). A room at least <see cref="SecondDoorMinSize"/>
 /// cells in X and Y may get a second door, on another wall than the first. Openings never overlap: doors use rows 0–1,
 /// windows row 1 only, windows skip each door's column and the columns beside it on its wall, and a column gets at
 /// most one window.
+/// </para>
+/// <para>
+/// A room with a side of at least <see cref="StairsMinRoomLength"/> rolls <see cref="StairsChance"/> for a straight
+/// staircase onto the roof, 1 cell wide, sized by <see cref="StairRules"/> for the room's rise, along a wall with a
+/// landing before it and the cell under its arrival after it. A room without stairs, at least
+/// <see cref="LadderMinRoomSize"/> in X and Y, rolls <see cref="LadderChance"/> for a ladder on a wall up to a
+/// <see cref="EnOpeningKind.Hole"/> in the roof, bound to it. Neither stands beside an opening or in a door's
+/// clearance cell, and windows skip the walls beside them (<see cref="RoomClimb.Reserved"/>).
 /// </para>
 /// </remarks>
 internal static class PlaceholderRoom
@@ -108,6 +117,27 @@ internal static class PlaceholderRoom
   /// <summary>Chance that two windows in neighbouring columns of one wall are joined into one wide window.</summary>
   public const float JoinChance = 0.7f;
 
+  /// <summary>Chance of stairs onto the roof in a room that has room for them.</summary>
+  public const float StairsChance = 0.5f;
+
+  /// <summary>Width of the stairs, in cells.</summary>
+  public const int StairsWidth = 1;
+
+  /// <summary>Chance of a ladder onto the roof in a room without stairs, at least <see cref="LadderMinRoomSize"/> in X and Y.</summary>
+  public const float LadderChance = 0.5f;
+
+  /// <summary>Smallest room size in X and in Y, in cells (inclusive), that may get a ladder.</summary>
+  public const int LadderMinRoomSize = 5;
+
+  /// <summary>
+  /// Length of the stairs, in cells: what <see cref="StairRules"/> needs for a straight flight up the room's height
+  /// (its floor and roof are the same slab, so the rise is the height): 5 for 3 m.
+  /// </summary>
+  public static int StairsLength => StairRules.RequiredLength(EnFeatureShape.Straight, MapBuilderPlaceholder.InsideHeight, StairsWidth);
+
+  /// <summary>Smallest room side, in cells, that may hold the stairs: the landing, the stairs and the cell under their arrival (7).</summary>
+  public static int StairsMinRoomLength => StairsLength + 2;
+
   #endregion
 
   #region Types
@@ -128,7 +158,24 @@ internal static class PlaceholderRoom
   /// <summary>What furnishing needs to know about a built room.</summary>
   /// <param name="Room">Room box (cells, inclusive min, exclusive max).</param>
   /// <param name="Doors">The doors' wall columns (rows 0–1): one or two, in placement order, each on its own wall.</param>
-  internal sealed record RoomLayout(LilBox Room, IReadOnlyList<WallColumn> Doors);
+  /// <param name="Climb">The way onto the roof, or null.</param>
+  internal sealed record RoomLayout(LilBox Room, IReadOnlyList<WallColumn> Doors, RoomClimb? Climb);
+
+  /// <summary>The way onto the roof: stairs or a ladder.</summary>
+  /// <param name="Kind"><see cref="EnFeatureKind.Stairs"/> or <see cref="EnFeatureKind.Ladder"/>.</param>
+  /// <param name="FeatureId">Id of the feature.</param>
+  /// <param name="Reserved">
+  /// Room cells kept clear for it, the room's height: the stairs' cells in the room and their landing, or the ladder's
+  /// column and its approach (the next cell towards the room).
+  /// </param>
+  /// <param name="Along">The reserved cells' long direction, away from the wall for a ladder, the climb for stairs.</param>
+  internal sealed record RoomClimb(EnFeatureKind Kind, int FeatureId, LilBox Reserved, EnDir Along);
+
+  /// <summary>A spot for the stairs: on a wall, from a first column, climbing towards +U or −U.</summary>
+  /// <param name="Wall">The wall the stairs run along.</param>
+  /// <param name="FirstU">The stairs' first column (lowest U).</param>
+  /// <param name="ClimbsToPlusU">Whether they climb towards +U (landing before <paramref name="FirstU"/>) or −U.</param>
+  internal readonly record struct StairsSpot(RoomWall Wall, int FirstU, bool ClimbsToPlusU);
 
   /// <summary>Indices of the debug table entries.</summary>
   private sealed record Tables(ushort Wall, ushort Slab, ushort Wallpaper, ushort Ceiling, ushort Floor, ushort Roof, ushort Facade);
@@ -151,7 +198,9 @@ internal static class PlaceholderRoom
 
     var doors = PickDoors(context.Random, room, Walls(room));
     foreach (var door in doors) AddDoor(context, inside.SpaceId, room, door);
-    var candidates = WallColumns(room).Where(column => !doors.Any(door => IsAtOrBesideDoor(column, door))).ToList();
+    var climb = AddClimb(context, inside.SpaceId, room, doors);
+    var candidates = WallColumns(room)
+      .Where(column => !doors.Any(door => IsAtOrBesideDoor(column, door)) && !IsBesideClimb(column, room, climb)).ToList();
     var columns = PickWindowColumns(context.Random, candidates, WindowChance);
     var windows = columns.Select(column => AddWindow(editor, inside.SpaceId, room, column)).ToList();
     foreach (var index in PickJoins(context.Random, columns, JoinChance))
@@ -161,7 +210,7 @@ internal static class PlaceholderRoom
         Kind = EnObjectLinkKind.Joined, A = LilMapObjectRef.Opening(windows[index]), B = LilMapObjectRef.Opening(windows[index + 1]),
       });
     }
-    return new RoomLayout(room, doors);
+    return new RoomLayout(room, doors, climb);
   }
 
   /// <summary>
@@ -254,6 +303,171 @@ internal static class PlaceholderRoom
   /// <returns>True when no window may go on <paramref name="column"/>.</returns>
   internal static bool IsAtOrBesideDoor(WallColumn column, WallColumn door) =>
     column.Wall == door.Wall && Math.Abs(column.U - door.U) <= DoorWindowGap;
+
+  #region Climb
+
+  /// <summary>
+  /// The way onto the roof: in a room with a side of at least <see cref="StairsMinRoomLength"/>, one roll with
+  /// <see cref="StairsChance"/>, then one draw among <see cref="StairsSpots"/>; without stairs, in a room at least
+  /// <see cref="LadderMinRoomSize"/> in X and Y, one roll with <see cref="LadderChance"/>, then one draw among
+  /// <see cref="LadderSpots"/>. No draw where nothing is rolled or no spot is free.
+  /// </summary>
+  /// <returns>The climb, or null.</returns>
+  private static RoomClimb? AddClimb(MapBuildContext context, int spaceId, LilBox room, IReadOnlyList<WallColumn> doors)
+  {
+    var space = context.Editor.Map.Spaces[spaceId - 1];
+    if (Math.Max(room.Size.X, room.Size.Y) >= StairsMinRoomLength && context.Random.NextBool(StairsChance))
+    {
+      var spots = StairsSpots(space, room, doors);
+      if (spots.Count > 0) return AddStairs(context.Editor, spaceId, room, spots[context.Random.NextInt(spots.Count)]);
+    }
+    if (room.Size.X >= LadderMinRoomSize && room.Size.Y >= LadderMinRoomSize && context.Random.NextBool(LadderChance))
+    {
+      var spots = LadderSpots(space, room, doors);
+      if (spots.Count > 0) return AddLadder(context.Editor, spaceId, room, spots[context.Random.NextInt(spots.Count)]);
+    }
+    return null;
+  }
+
+  /// <summary>
+  /// Free spots for the stairs: per wall (in <see cref="Walls"/> order) as long as <see cref="StairsMinRoomLength"/>,
+  /// per first column (ascending), climbing towards +U, then −U. The wall beside the stairs has no opening on any row,
+  /// and neither the stairs' bottom row nor their landing is a door's clearance cell.
+  /// </summary>
+  /// <param name="space">The room's space.</param>
+  /// <param name="room">Room box.</param>
+  /// <param name="doors">The doors' columns.</param>
+  /// <returns>The spots, in a fixed order.</returns>
+  internal static IReadOnlyList<StairsSpot> StairsSpots(LilSpace space, LilBox room, IReadOnlyList<WallColumn> doors)
+  {
+    var clearances = doors.Select(door => CellBeside(door, room.Min.Z)).ToList();
+    var length = StairsLength;
+    var spots = new List<StairsSpot>();
+    foreach (var wall in Walls(room))
+    {
+      for (var start = wall.MinU; start + length + 2 <= wall.MinU + wall.SizeU; start++)
+      {
+        var firstU = start + 1;
+        if (Enumerable.Range(firstU, length).Any(u => HasOpening(space, room, new WallColumn(wall, u)))) continue;
+        foreach (var climbsToPlusU in new[] { true, false })
+        {
+          var spot = new StairsSpot(wall, firstU, climbsToPlusU);
+          var floorCells = StairsReserved(spot, room);
+          if (!clearances.Any(cell => floorCells.Contains(cell))) spots.Add(spot);
+        }
+      }
+    }
+    return spots;
+  }
+
+  /// <summary>
+  /// Free spots for the ladder: every wall column (in <see cref="WallColumns"/> order) without an opening on any row,
+  /// whose room cell and approach (the next cell towards the room) are no door's clearance cell.
+  /// </summary>
+  /// <param name="space">The room's space.</param>
+  /// <param name="room">Room box.</param>
+  /// <param name="doors">The doors' columns.</param>
+  /// <returns>The spots, in a fixed order.</returns>
+  internal static IReadOnlyList<WallColumn> LadderSpots(LilSpace space, LilBox room, IReadOnlyList<WallColumn> doors)
+  {
+    var clearances = doors.Select(door => CellBeside(door, room.Min.Z)).ToList();
+    return WallColumns(room)
+      .Where(column => !HasOpening(space, room, column) && !clearances.Any(cell => LadderReserved(column, room).Contains(cell)))
+      .ToList();
+  }
+
+  /// <summary>Add the stairs at a spot: their box reaches from the floor to the layer above the roof (the hole).</summary>
+  private static RoomClimb AddStairs(LevelMapEditor editor, int spaceId, LilBox room, StairsSpot spot)
+  {
+    var box = Run(spot.Wall, spot.FirstU, StairsLength, room.Min.Z, room.Size.Z + 1);
+    var direction = UDirection(spot.Wall, spot.ClimbsToPlusU);
+    var id = editor.AddFeature(new LilFeatureSpec
+    {
+      SpaceId = spaceId, Kind = EnFeatureKind.Stairs, Box = box, Direction = direction, Shape = EnFeatureShape.Straight,
+    });
+    return new RoomClimb(EnFeatureKind.Stairs, id, StairsReserved(spot, room), direction);
+  }
+
+  /// <summary>Add the ladder on a wall column, the room's height, and the hole above it in the roof, bound to it.</summary>
+  private static RoomClimb AddLadder(LevelMapEditor editor, int spaceId, LilBox room, WallColumn column)
+  {
+    var cell = CellBeside(column, room.Min.Z);
+    var id = editor.AddFeature(new LilFeatureSpec
+    {
+      SpaceId = spaceId, Kind = EnFeatureKind.Ladder, Box = new LilBox(cell, new LilPoint(1, 1, room.Size.Z)), Mount = WallMount(column.Wall),
+    });
+    var hole = editor.AddOpening(new LilOpeningSpec
+    {
+      SpaceId = spaceId, Rect = new LilFaceRect(EnDimension.Z, room.Max.Z, cell.X, cell.Y, 1, 1), Kind = EnOpeningKind.Hole,
+      PassableFrom = EnOpeningPass.Both,
+    });
+    editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Feature(id), B = LilMapObjectRef.Opening(hole) });
+    return new RoomClimb(EnFeatureKind.Ladder, id, LadderReserved(column, room), Inward(column.Wall));
+  }
+
+  /// <summary>The stairs' room cells and their landing, the room's height.</summary>
+  private static LilBox StairsReserved(StairsSpot spot, LilBox room) =>
+    Run(spot.Wall, spot.ClimbsToPlusU ? spot.FirstU - 1 : spot.FirstU, StairsLength + 1, room.Min.Z, room.Size.Z);
+
+  /// <summary>A ladder's column and its approach, the room's height.</summary>
+  private static LilBox LadderReserved(WallColumn column, LilBox room)
+  {
+    var cell = CellBeside(column, room.Min.Z);
+    var wall = column.Wall;
+    var min = wall.IsPlus ? (wall.Axis == EnDimension.X ? cell with { X = cell.X - 1 } : cell with { Y = cell.Y - 1 }) : cell;
+    var size = wall.Axis == EnDimension.X ? new LilPoint(2, 1, room.Size.Z) : new LilPoint(1, 2, room.Size.Z);
+    return new LilBox(min, size);
+  }
+
+  /// <summary>Whether a wall column's room cell, on the window row, lies in the climb's reserved cells.</summary>
+  private static bool IsBesideClimb(WallColumn column, LilBox room, RoomClimb? climb) =>
+    climb is not null && climb.Reserved.Contains(CellBeside(column, room.Min.Z + WindowRow));
+
+  /// <summary>Whether a wall column has an opening on any row of the room.</summary>
+  private static bool HasOpening(LilSpace space, LilBox room, WallColumn column)
+  {
+    for (var z = room.Min.Z; z < room.Max.Z; z++)
+    {
+      var (face, _) = FaceAddressing.FaceOf(CellBeside(column, z), WallMount(column.Wall));
+      if (space.GetFace(face).Opening != 0) return true;
+    }
+    return false;
+  }
+
+  /// <summary>Room cells beside a wall: from a column, a number of columns along it, from a layer, a number of layers.</summary>
+  private static LilBox Run(RoomWall wall, int firstU, int columns, int z, int layers)
+  {
+    var min = CellBeside(new WallColumn(wall, firstU), z);
+    return new LilBox(min, wall.Axis == EnDimension.X ? new LilPoint(1, columns, layers) : new LilPoint(columns, 1, layers));
+  }
+
+  /// <summary>The direction along a wall's U: +U or −U (north or south along an X wall, east or west along a Y wall).</summary>
+  private static EnDir UDirection(RoomWall wall, bool towardsPlus) => wall.Axis == EnDimension.X
+    ? (towardsPlus ? EnDir.N : EnDir.S)
+    : (towardsPlus ? EnDir.E : EnDir.W);
+
+  /// <summary>The direction from a wall into the room.</summary>
+  internal static EnDir Inward(RoomWall wall) => wall.Axis == EnDimension.X
+    ? (wall.IsPlus ? EnDir.W : EnDir.E)
+    : (wall.IsPlus ? EnDir.S : EnDir.N);
+
+  /// <summary>The face of a room cell that a wall is: the cell's mount towards the wall.</summary>
+  internal static EnMount WallMount(RoomWall wall) => wall.Axis == EnDimension.X
+    ? (wall.IsPlus ? EnMount.XPlus : EnMount.XMinus)
+    : (wall.IsPlus ? EnMount.YPlus : EnMount.YMinus);
+
+  /// <summary>The room cell beside a wall column, at a height.</summary>
+  /// <param name="column">The column.</param>
+  /// <param name="z">The layer.</param>
+  /// <returns>The cell.</returns>
+  internal static LilPoint CellBeside(WallColumn column, int z)
+  {
+    var wall = column.Wall;
+    var inner = wall.IsPlus ? wall.Plane - 1 : wall.Plane;
+    return wall.Axis == EnDimension.X ? new LilPoint(inner, column.U, z) : new LilPoint(column.U, inner, z);
+  }
+
+  #endregion
 
   /// <summary>The four walls of a room box, in the order −X, +X, −Y, +Y.</summary>
   /// <param name="room">Room box.</param>

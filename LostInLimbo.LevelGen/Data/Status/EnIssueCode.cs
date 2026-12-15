@@ -219,6 +219,16 @@ public enum EnIssueCode : ushort
   MapFeatureMountInvalid,
   /// <summary>A mounted ladder or rope has nothing to hang on at a cell of its mounted side.</summary>
   MapFeatureMountUnsupported,
+  /// <summary>
+  /// A feature's shape doesn't suit its kind (stairs without a shape, another kind with one) or its box: a staircase's
+  /// direction across the long side, a U-turn of odd width, a spiral not on 2 × 2, a straight flight under 2 layers.
+  /// </summary>
+  MapFeatureShapeInvalid,
+  /// <summary>
+  /// A staircase doesn't fit the rise between its floors: a cell under its near end or where it arrives has no floor,
+  /// the rise is 0 or less, or the box is too short for the risers the rise needs.
+  /// </summary>
+  MapFeatureRiseUnfit,
   /// <summary>A passage's direction is not allowed for its kind.</summary>
   MapPassageDirectionInvalid,
   /// <summary>An opening of a secret passage is not secret.</summary>

@@ -113,7 +113,7 @@ public sealed class PlaceholderFurnishingTests
   public sealed class TypeTests
   {
     [Fact]
-    public void Types_AreTheSixteenDebugEntries()
+    public void Types_AreTheDebugEntries()
     {
       // Arrange: A completed map.
       var map = CompletedWorld(0).Map;
@@ -121,8 +121,8 @@ public sealed class PlaceholderFurnishingTests
       // Act: The debug entity types by key.
       var types = map.EntityTypes.Skip(1).ToDictionary(type => map.Strings[type.Key]);
 
-      // Assert: Exactly the sixteen items, with their boxes, occupancy, surfaces and rest faces.
-      Assert.True(types.Count == 16, $"Types: {string.Join(", ", types.Keys)}.");
+      // Assert: Exactly the items, with their boxes, occupancy, surfaces and rest faces.
+      Assert.True(types.Count == Items.Count, $"Types: {string.Join(", ", types.Keys)}.");
       foreach (var item in Items)
       {
         Assert.True(types.TryGetValue(item.FullKey, out var type), $"Missing type {item.FullKey}.");
@@ -271,6 +271,56 @@ public sealed class PlaceholderFurnishingTests
       }
     }
 
+    [Fact]
+    public void ClimbClearance_CoversTheClimbAndItsWayIn_IsBoundToIt_AndHoldsNothingElse()
+    {
+      var climbs = new HashSet<EnFeatureKind>();
+      foreach (var seed in Enumerable.Range(0, 100))
+      {
+        // Arrange: A completed map and its climb.
+        var map = CompletedWorld(seed).Map;
+        var room = Room(map);
+        var climb = map.Features.SingleOrDefault(feature => !feature.Removed);
+        var reserves = EntitiesOf(map, StairsClearance, LadderClearance);
+        if (climb is null)
+        {
+          Assert.True(reserves.Count == 0, $"Seed {seed}: a climb clearance without a climb.");
+          continue;
+        }
+        climbs.Add(climb.Kind);
+
+        // Act: The climb's room cells and the cell one steps onto it from: the stairs' landing before the near end, or the
+        // cell in front of the ladder.
+        var cells = new LilBox(climb.Box.Min, new LilPoint(climb.Box.Size.X, climb.Box.Size.Y, room.Size.Z));
+        var (dx, dy) = climb.Kind == EnFeatureKind.Stairs
+          ? climb.Direction!.Value.GetOffset()
+          : ((int)InwardNormal(climb.Mount).X, (int)InwardNormal(climb.Mount).Y);
+        var from = climb.Kind == EnFeatureKind.Stairs ? StairRules.Ends(climb.Box, climb.Direction!.Value, climb.Shape).Lower.Min : climb.Box.Min;
+        var step = climb.Kind == EnFeatureKind.Stairs ? -1 : 1;
+        var wayIn = new LilPoint(from.X + step * dx, from.Y + step * dy, from.Z);
+        var min = new LilPoint(Math.Min(cells.Min.X, wayIn.X), Math.Min(cells.Min.Y, wayIn.Y), cells.Min.Z);
+        var max = new LilPoint(Math.Max(cells.Max.X, wayIn.X + 1), Math.Max(cells.Max.Y, wayIn.Y + 1), cells.Max.Z);
+        var expected = new LilBox(min, new LilPoint(max.X - min.X, max.Y - min.Y, max.Z - min.Z));
+
+        // Assert: One clearance of the climb's kind, footprint exactly those cells, bound to the climb.
+        var reserve = Assert.Single(reserves);
+        var item = climb.Kind == EnFeatureKind.Stairs ? StairsClearance : LadderClearance;
+        Assert.True(ItemOf(map, reserve) == item && reserve.Kind == EnEntityKind.Reserve, $"Seed {seed}: clearance {ItemOf(map, reserve).Key} for a {climb.Kind}.");
+        Assert.True(Footprint(map, reserve) == expected, $"Seed {seed}: footprint {Footprint(map, reserve)}, expected {expected}.");
+        var links = LevelMapQueries.GetLinks(map, LilMapObjectRef.Entity(reserve.Id));
+        Assert.True(links.Count == 1 && links[0].Kind == EnObjectLinkKind.Bound
+          && new[] { links[0].A, links[0].B }.Contains(LilMapObjectRef.Feature(climb.Id)), $"Seed {seed}: clearance links {string.Join(", ", links)}.");
+
+        // Assert: No other entity, body or surface, reaches those cells.
+        foreach (var entity in Entities(map).Where(entity => entity.Kind != EnEntityKind.Reserve))
+          Assert.False(Footprint(map, entity).Cells().Any(expected.Contains),
+            $"Seed {seed}: the {climb.Kind} clearance {expected} is reached by {ItemOf(map, entity).Key} (footprint {Footprint(map, entity)}).");
+      }
+
+      // Assert: Both kinds were seen.
+      Assert.True(climbs.SetEquals([EnFeatureKind.Stairs, EnFeatureKind.Ladder]), $"Climbs seen: {string.Join(", ", climbs)}.");
+    }
+
     /// <summary>An item with a front clearance, by key.</summary>
     private static ItemDef WithClearance(string key) => Items.Single(item => item.Key == key && item.FrontClearance != null);
 
@@ -339,9 +389,12 @@ public sealed class PlaceholderFurnishingTests
           Assert.True(LevelMapQueries.GetLinks(map, LilMapObjectRef.Entity(clearance.Id)).Count == 1, $"Seed {seed}: clearance {clearance.Id} has more than one link.");
         }
 
-        // Assert: No other bound link than those of items with clearances.
-        var linked = MapObjects.Live(map.ObjectLinks).Count(link => link.Kind == EnObjectLinkKind.Bound);
+        // Assert: No other bound link between entities than those of items with clearances; the rest bind the climb.
+        var bound = MapObjects.Live(map.ObjectLinks).Where(link => link.Kind == EnObjectLinkKind.Bound).ToList();
+        var linked = bound.Count(link => link.A.Kind == EnMapObjectKind.Entity && link.B.Kind == EnMapObjectKind.Entity);
         Assert.True(linked == EntitiesOf(map, withClearance).Count, $"Seed {seed}: {linked} links for {EntitiesOf(map, withClearance).Count} items with clearances.");
+        Assert.True(bound.Count - linked == bound.Count(link => link.A.Kind == EnMapObjectKind.Feature || link.B.Kind == EnMapObjectKind.Feature),
+          $"Seed {seed}: a bound link joins neither two entities nor the climb.");
       }
 
       // Assert: The seeds placed the item at all.

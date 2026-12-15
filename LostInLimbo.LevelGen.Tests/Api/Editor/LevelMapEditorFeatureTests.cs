@@ -30,7 +30,7 @@ public sealed class LevelMapEditorFeatureTests
   public sealed class FeatureTests
   {
     /// <summary>A staircase in the hall, (1, 1..2, 0..1), rising north, across the slab plane.</summary>
-    private static readonly LilFeatureSpec Stairs = new() { SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(1, 1, 0, 1, 2, 1), Direction = EnDir.N };
+    private static readonly LilFeatureSpec Stairs = new() { SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(1, 1, 0, 1, 2, 1), Direction = EnDir.N, Shape = EnFeatureShape.Straight };
 
     [Fact]
     public void AddFeature_WritesCellsAndClearsInnerFacesOnly()
@@ -60,11 +60,11 @@ public sealed class LevelMapEditorFeatureTests
       // Arrange: A solid cell in the box; and an existing feature beside.
       var editor = NewEditor();
       editor.SetCell(1, new LilPoint(1, 2, 1), LilCell.Solid());
-      editor.AddFeature(Stairs with { Box = Box(3, 0, 0, 3, 0, 0) });
+      editor.AddFeature(Stairs with { Box = Box(3, 0, 0, 3, 0, 1) });
 
       // Act/Assert: Over the solid, and over the other feature.
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddFeature(Stairs));
-      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddFeature(Stairs with { Box = Box(2, 0, 0, 3, 0, 0), Direction = EnDir.E }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddFeature(Stairs with { Box = Box(2, 0, 0, 3, 0, 1), Direction = EnDir.E }));
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public sealed class LevelMapEditorFeatureTests
       var editor = NewEditor();
 
       // Act: A ramp in unowned empty cells beyond.
-      editor.AddFeature(Stairs with { Kind = EnFeatureKind.Ramp, Box = Box(8, 0, 0, 9, 0, 0), Direction = EnDir.E });
+      editor.AddFeature(Stairs with { Kind = EnFeatureKind.Ramp, Box = Box(8, 0, 0, 9, 0, 0), Direction = EnDir.E, Shape = EnFeatureShape.None });
 
       // Assert: Bounds grow to cover it; the feature cells can't be overwritten.
       Assert.Equal(Box(0, 0, 0, 9, 3, 1), editor.Map.Spaces[0].Bounds);
@@ -228,6 +228,49 @@ public sealed class LevelMapEditorFeatureTests
     }
   }
 
+  /// <summary>The shape of a feature against its kind and box.</summary>
+  public sealed class ShapeTests
+  {
+    /// <summary>Specs whose shape doesn't suit the kind or the box, in the 3 m stairs storey.</summary>
+    public static TheoryData<string, LilFeatureSpec> UnsuitedShapes => new()
+    {
+      { "stairs without shape", TestMaps.Stairs.Spec(EnFeatureShape.None, Box(2, 2, 0, 2, 6, 3), EnDir.N) },
+      { "ladder with a shape", new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(2, 2, 0, 2, 2, 2), Shape = EnFeatureShape.Straight } },
+      { "direction across", TestMaps.Stairs.Spec(EnFeatureShape.Straight, Box(2, 2, 0, 6, 2, 3), EnDir.N) },
+      { "odd U-turn", TestMaps.Stairs.Spec(EnFeatureShape.UTurn, Box(2, 2, 0, 4, 5, 2), EnDir.N) },
+      { "3 × 2 spiral", TestMaps.Stairs.Spec(EnFeatureShape.Spiral, Box(2, 2, 0, 4, 3, 2), EnDir.E) },
+      { "undefined shape", TestMaps.Stairs.Spec((EnFeatureShape)9, Box(2, 2, 0, 2, 6, 3), EnDir.N) },
+    };
+
+    [Theory]
+    [MemberData(nameof(UnsuitedShapes))]
+    public void AddFeature_UnsuitedShape_ThrowsAndChangesNothing(string name, LilFeatureSpec spec)
+    {
+      // Arrange: The 3 m stairs storey.
+      var editor = TestMaps.Stairs.CreateEditor(3);
+
+      // Act/Assert: Refused before anything is written.
+      var exception = EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(spec));
+      Assert.True(exception.ParamName == "spec", $"{name}: parameter {exception.ParamName}.");
+    }
+
+    [Theory]
+    [InlineData(EnFeatureShape.Straight, 1, 5, 4)]
+    [InlineData(EnFeatureShape.UTurn, 2, 4, 3)]
+    [InlineData(EnFeatureShape.Spiral, 2, 2, 3)]
+    public void AddFeature_DesignedBoxBetweenSlabs_IsAccepted_AndKeepsItsShape(EnFeatureShape shape, int width, int length, int height)
+    {
+      // Arrange: The 3 m stairs storey (0.25 m slabs).
+      var editor = TestMaps.Stairs.CreateEditor(3);
+
+      // Act: The staircase climbing north from (2, 2, 0).
+      var id = editor.AddFeature(TestMaps.Stairs.Spec(shape, new LilBox(new LilPoint(2, 2, 0), new LilPoint(width, length, height)), EnDir.N));
+
+      // Assert: Stored with its shape.
+      Assert.True(editor.Map.Features[id - 1].Shape == shape, $"Stored shape {editor.Map.Features[id - 1].Shape}.");
+    }
+  }
+
   /// <summary>Removing features.</summary>
   public sealed class RemoveFeatureTests
   {
@@ -240,7 +283,7 @@ public sealed class LevelMapEditorFeatureTests
       // Arrange: A staircase (8, 0, 0..1) outside the owned cells, linked to a realized stairs passage; a piece of it.
       var editor = NewHouseEditor();
       var passage = editor.AddPassage(new LilPassageSpec { AreaA = TestMaps.TwoSpaceHouse.Hall, AreaB = TestMaps.TwoSpaceHouse.Garden, Kind = EnPassageKind.Stairs });
-      var stairs = editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(8, 0, 0, 8, 0, 1), Direction = EnDir.N, PassageId = passage });
+      var stairs = editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(8, 0, 0, 8, 0, 1), Direction = EnDir.N, Shape = EnFeatureShape.Straight, PassageId = passage });
       editor.MarkPassageRealized(passage);
       AddPiece(editor, EnPieceSource.Feature, stairs, "stairs");
       var boundsWithStairs = editor.Map.Spaces[0].Bounds;

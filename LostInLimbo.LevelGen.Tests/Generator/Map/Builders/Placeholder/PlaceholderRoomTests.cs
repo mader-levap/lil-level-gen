@@ -1,11 +1,11 @@
 using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
-using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
@@ -69,6 +69,13 @@ public sealed class PlaceholderRoomTests
   /// <summary>Live doorways' rects.</summary>
   private static List<LilFaceRect> DoorRects(LilMap map) => Openings(map, EnOpeningKind.Doorway).Select(opening => opening.Rect).ToList();
 
+  /// <summary>
+  /// Whether a face lies inside a live feature's box (both its cells in the box): adding the stairs cleared it, which is
+  /// how the stairs get their way through the roof.
+  /// </summary>
+  private static bool InsideFeature(LilMap map, LilFaceRef face) =>
+    MapObjects.Live(map.Features).Any(feature => feature.Box.Contains(face.GetCell(EnFaceSide.A)) && feature.Box.Contains(face.GetCell(EnFaceSide.B)));
+
   /// <summary>Whether a rect lies on one of the room's four wall planes.</summary>
   private static bool OnWallPlane(LilBox room, LilFaceRect rect) => rect.Axis switch
   {
@@ -90,9 +97,9 @@ public sealed class PlaceholderRoomTests
         var map = CompletedMap(seed);
         var space = map.Spaces[0];
 
-        // Act/Assert: Every face of every surface carries the expected boundary type and side finishes.
+        // Act/Assert: Every face of every surface, except those the stairs cleared, carries the expected boundary type and side finishes.
         foreach (var (name, rect, boundary, finishA, finishB) in Surfaces(Room(map)))
-          foreach (var faceRef in rect.Faces())
+          foreach (var faceRef in rect.Faces().Where(faceRef => !InsideFeature(map, faceRef)))
           {
             var face = space.GetFace(faceRef);
             var actual = (BoundaryKey(map, face.BoundaryType), FinishKey(map, face.FinishA), FinishKey(map, face.FinishB));
@@ -118,8 +125,8 @@ public sealed class PlaceholderRoomTests
         var nonEmpty = scan.Cells().Sum(cell => new[] { EnDimension.X, EnDimension.Y, EnDimension.Z }
           .Count(axis => !space.GetFace(new LilFaceRef(cell, axis)).IsEmpty));
 
-        // Assert: Exactly the perimeter faces are set.
-        var expected = 2 * room.Size.X * room.Size.Y + 2 * room.Size.Z * (room.Size.X + room.Size.Y);
+        // Assert: Exactly the perimeter faces are set, but those the stairs cleared.
+        var expected = Surfaces(room).Sum(surface => surface.Rect.Faces().Count(faceRef => !InsideFeature(map, faceRef)));
         Assert.True(nonEmpty == expected, $"Seed {seed}: {nonEmpty} non-empty faces, expected {expected} for room {room}.");
       }
     }
@@ -169,12 +176,14 @@ public sealed class PlaceholderRoomTests
         var map = CompletedMap(seed);
         var room = Room(map);
 
-        // Assert: One doorway, or two in a room at least 7 × 7; at least one window; nothing else.
-        var (doors, windows) = (DoorRects(map), Openings(map, EnOpeningKind.Window));
+        // Assert: One doorway, or two in a room at least 7 × 7; at least one window; one hole per ladder; nothing else.
+        var (doors, windows, holes) = (DoorRects(map), Openings(map, EnOpeningKind.Window), Openings(map, EnOpeningKind.Hole));
         var maxDoors = room.Size.X >= 7 && room.Size.Y >= 7 ? 2 : 1;
         Assert.True(doors.Count >= 1 && doors.Count <= maxDoors, $"Seed {seed}: {doors.Count} doorways in room {room}.");
         Assert.True(windows.Count >= 1, $"Seed {seed}: no window.");
-        Assert.True(map.Openings.Count == doors.Count + windows.Count, $"Seed {seed}: {map.Openings.Count} openings in total.");
+        var ladders = map.Features.Count(feature => feature.Kind == EnFeatureKind.Ladder);
+        Assert.True(holes.Count == ladders, $"Seed {seed}: {holes.Count} holes for {ladders} ladders.");
+        Assert.True(map.Openings.Count == doors.Count + windows.Count + holes.Count, $"Seed {seed}: {map.Openings.Count} openings in total.");
 
         // Assert: Two doors are on different walls.
         if (doors.Count == 2)
@@ -224,7 +233,7 @@ public sealed class PlaceholderRoomTests
           Assert.True(OnWallPlane(room, door.Rect), $"Seed {seed}: door {door.Rect} is not on a wall of {room}.");
           Assert.True(door.Rect is { SizeU: 1, SizeV: 2 } && door.Rect.MinV == room.Min.Z, $"Seed {seed}: door rect {door.Rect}.");
           Assert.True(door.Inset is { MinU: 0.1f, MaxU: 0.1f, MaxV: 0.1f }, $"Seed {seed}: door inset {door.Inset}.");
-  
+
           // Assert: The threshold sits just above the inside floor (the outside has none).
           var threshold = PlaceholderRoom.SlabThickness / 2 + PlaceholderRoom.ThresholdLift;
           Assert.True(MathF.Abs(door.Inset.MinV - threshold) < 1e-5f, $"Seed {seed}: threshold {door.Inset.MinV}, expected {threshold}.");
@@ -652,6 +661,172 @@ public sealed class PlaceholderRoomTests
 
       // Assert: No threshold.
       Assert.True(threshold == 0f, $"Threshold {threshold}, expected 0.");
+    }
+  }
+
+  #endregion
+
+  #region Climb
+
+  /// <summary>The climb onto the roof: stairs or a ladder.</summary>
+  public sealed class ClimbTests
+  {
+    /// <summary>Seeds swept by the climb tests.</summary>
+    private static readonly long[] ClimbSeeds = Enumerable.Range(0, 150).Select(seed => (long)seed).ToArray();
+
+    /// <summary>Completed maps of <see cref="ClimbSeeds"/>, made once for all tests of the class.</summary>
+    private static readonly Lazy<IReadOnlyList<(long Seed, LilMap Map)>> Maps =
+      new(() => ClimbSeeds.Select(seed => (seed, CompletedMap(seed))).ToList());
+
+    /// <summary>Completed maps whose room has a climb of a kind, with it.</summary>
+    private static IEnumerable<(long Seed, LilMap Map, LilFeature Climb)> WithClimb(EnFeatureKind kind) =>
+      Maps.Value.SelectMany(entry => entry.Map.Features.Where(feature => feature.Kind == kind).Select(feature => (entry.Seed, entry.Map, feature)));
+
+    [Fact]
+    public void Climbs_StairsOnlyInLongRooms_LaddersOnlyInWideRooms_NeverBoth()
+    {
+      var (stairs, ladders) = (0, 0);
+      foreach (var (seed, map) in Maps.Value)
+      {
+        // Arrange: The room and its climbs.
+        var room = Room(map);
+        var climbs = map.Features.Where(feature => !feature.Removed).ToList();
+
+        // Assert: At most one climb; stairs need a side of StairsMinRoomLength, a ladder both sides of LadderMinRoomSize.
+        Assert.True(climbs.Count <= 1, $"Seed {seed}: {climbs.Count} climbs.");
+        if (climbs.Count == 0) continue;
+        if (climbs[0].Kind == EnFeatureKind.Stairs)
+        {
+          stairs++;
+          Assert.True(Math.Max(room.Size.X, room.Size.Y) >= PlaceholderRoom.StairsMinRoomLength, $"Seed {seed}: stairs in room {room}.");
+        }
+        else
+        {
+          ladders++;
+          Assert.True(climbs[0].Kind == EnFeatureKind.Ladder, $"Seed {seed}: a {climbs[0].Kind}.");
+          Assert.True(Math.Min(room.Size.X, room.Size.Y) >= PlaceholderRoom.LadderMinRoomSize, $"Seed {seed}: a ladder in room {room}.");
+        }
+      }
+
+      // Assert: Both kinds occur.
+      Assert.True(stairs > 0 && ladders > 0, $"{stairs} stairs, {ladders} ladders.");
+    }
+
+    [Fact]
+    public void Stairs_RunAlongAWall_FromTheFloorThroughTheRoof()
+    {
+      foreach (var (seed, map, stairs) in WithClimb(EnFeatureKind.Stairs))
+      {
+        // Arrange: The room and the stairs' extents.
+        var room = Room(map);
+        var space = map.Spaces[stairs.SpaceId - 1];
+        var box = stairs.Box;
+        var direction = stairs.Direction!.Value;
+        var (length, width) = StairRules.Extents(box, direction);
+
+        // Assert: A Straight one cell wide, StairsLength long, from the room's floor to the layer above the roof; inside
+        // the room's columns, along one of its walls.
+        Assert.True(stairs.Shape == EnFeatureShape.Straight && width == PlaceholderRoom.StairsWidth && length == PlaceholderRoom.StairsLength,
+          $"Seed {seed}: {stairs.Shape} {length} × {width}.");
+        Assert.True(box.Min.Z == room.Min.Z && box.Size.Z == room.Size.Z + 1, $"Seed {seed}: box {box} in room {room}.");
+        var columns = new LilBox(new LilPoint(room.Min.X, room.Min.Y, box.Min.Z), new LilPoint(room.Size.X, room.Size.Y, box.Size.Z));
+        Assert.True(columns.Contains(box), $"Seed {seed}: box {box} leaves room {room}.");
+        var alongWall = direction is EnDir.N or EnDir.S
+          ? box.Min.X == room.Min.X || box.Max.X == room.Max.X
+          : box.Min.Y == room.Min.Y || box.Max.Y == room.Max.Y;
+        Assert.True(alongWall, $"Seed {seed}: box {box} heading {direction} is off the walls of room {room}.");
+
+        // Assert: The roof faces over the box are cleared; the landing is a room cell; the rise is the storey's.
+        foreach (var cell in box.Cells().Where(cell => cell.Z == room.Max.Z))
+          Assert.True(space.GetFace(new LilFaceRef(cell, EnDimension.Z)).IsEmpty, $"Seed {seed}: roof face over {cell} not cleared.");
+        var (dx, dy) = direction.GetOffset();
+        var (lower, _) = StairRules.Ends(box, direction, stairs.Shape);
+        var landing = new LilPoint(lower.Min.X - dx, lower.Min.Y - dy, lower.Min.Z);
+        Assert.True(room.Contains(landing), $"Seed {seed}: landing {landing} outside room {room}.");
+        Assert.True(StairRules.Rise(map, stairs) is { } rise && MathF.Abs(rise - MapBuilderPlaceholder.InsideHeight) <= 1e-4f,
+          $"Seed {seed}: rise {StairRules.Rise(map, stairs)}.");
+      }
+    }
+
+    [Fact]
+    public void Ladder_StandsOnAWall_UnderABoundHoleInTheRoof()
+    {
+      foreach (var (seed, map, ladder) in WithClimb(EnFeatureKind.Ladder))
+      {
+        // Arrange: The room and the ladder's wall face.
+        var room = Room(map);
+        var space = map.Spaces[ladder.SpaceId - 1];
+        var box = ladder.Box;
+
+        // Assert: One room column high, from the floor; mounted on a wall face with a boundary.
+        Assert.True(box.Size == new LilPoint(1, 1, room.Size.Z) && box.Min.Z == room.Min.Z && room.Contains(box), $"Seed {seed}: box {box} in room {room}.");
+        Assert.True(ladder.Mount.IsWall() && ladder.Shape == EnFeatureShape.None, $"Seed {seed}: mount {ladder.Mount}, shape {ladder.Shape}.");
+        foreach (var cell in box.Cells())
+        {
+          var (face, _) = FaceAddressing.FaceOf(cell, ladder.Mount);
+          Assert.True(space.GetFace(face).BoundaryType != 0 && space.GetFace(face).Opening == 0, $"Seed {seed}: the ladder's wall face {face} is missing or open.");
+        }
+
+        // Assert: One hole on its column's roof face, passable both ways, bound to the ladder.
+        var hole = Assert.Single(Openings(map, EnOpeningKind.Hole));
+        Assert.True(hole.Rect == new LilFaceRect(EnDimension.Z, room.Max.Z, box.Min.X, box.Min.Y, 1, 1) && hole.PassableFrom == EnOpeningPass.Both,
+          $"Seed {seed}: hole {hole.Rect} {hole.PassableFrom} over ladder {box}.");
+        var links = LevelMapQueries.GetLinks(map, LilMapObjectRef.Opening(hole.Id));
+        Assert.True(links.Any(link => link.Kind == EnObjectLinkKind.Bound
+          && new[] { link.A, link.B }.ToHashSet().SetEquals([LilMapObjectRef.Opening(hole.Id), LilMapObjectRef.Feature(ladder.Id)])),
+          $"Seed {seed}: the hole is not bound to the ladder.");
+      }
+    }
+
+    [Fact]
+    public void Climb_HasNoOpeningInTheWallsBesideIt()
+    {
+      foreach (var (seed, map) in Maps.Value)
+      {
+        // Arrange: The room, and the faces on its wall planes beside the climb's room cells.
+        var room = Room(map);
+        var space = map.Spaces[0];
+        foreach (var climb in map.Features)
+          foreach (var cell in climb.Box.Cells().Where(room.Contains))
+            foreach (var mount in new[] { EnMount.XMinus, EnMount.XPlus, EnMount.YMinus, EnMount.YPlus })
+            {
+              var (face, _) = FaceAddressing.FaceOf(cell, mount);
+              var rect = new LilFaceRect(face.Axis, face.Plane, face.Axis == EnDimension.X ? cell.Y : cell.X, cell.Z, 1, 1);
+              if (!OnWallPlane(room, rect)) continue;
+
+              // Assert: No opening there.
+              Assert.True(space.GetFace(face).Opening == 0, $"Seed {seed}: an opening in face {face} beside the {climb.Kind} {climb.Box}.");
+            }
+      }
+    }
+
+    [Fact]
+    public void CompletedMapsWithClimbs_ValidateClean_IncludingTheRise()
+    {
+      foreach (var (seed, map) in Maps.Value.Where(entry => entry.Map.Features.Count > 0))
+      {
+        // Act: Validate it.
+        var result = new MapValidator(map, CnfValidMapOpt.Default with { Enabled = true }).Validate();
+
+        // Assert: Neither errors nor warnings.
+        Assert.True(result.Success && result.Issues.Count == 0,
+          $"Seed {seed}: {string.Join("; ", result.Issues.Select(issue => $"{issue.Severity} {issue.Code}: {issue.Message}"))}");
+      }
+    }
+
+    [Theory]
+    [InlineData(EnFeatureKind.Stairs)]
+    [InlineData(EnFeatureKind.Ladder)]
+    public void Climb_WithSameSeed_ProducesIdenticalMaps(EnFeatureKind kind)
+    {
+      // Arrange: The first seed whose room has a climb of the kind.
+      var seed = WithClimb(kind).First().Seed;
+
+      // Act: Complete it twice.
+      var (first, second) = (CompletedMap(seed), CompletedMap(seed));
+
+      // Assert: Identical maps.
+      DeepAssert.Equal(first, second);
     }
   }
 

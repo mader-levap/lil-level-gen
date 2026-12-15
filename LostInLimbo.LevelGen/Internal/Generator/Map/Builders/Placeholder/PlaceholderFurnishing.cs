@@ -165,6 +165,15 @@ internal static class PlaceholderFurnishing
       new Vector3(-HalfCell + ClearanceInset, -HalfCell + ClearanceInset, ClearanceInset),
       new Vector3(HalfCell - ClearanceInset, HalfCell - ClearanceInset, ClearanceRows - ClearanceInset), EnOccupancy.Body);
 
+    /// <summary>
+    /// A climb's clearance: a row of whole cells, 1 wide and <paramref name="length"/> long along local +Y, from the
+    /// floor to <see cref="ClearanceInset"/> under the ceiling; pivot at the bottom centre. Its sides and bottom touch
+    /// their cells' faces, so it also claims the walls and the floor beside it (no painting behind the steps, no carpet
+    /// under them), but not the ceiling, where a ladder's hole is.
+    /// </summary>
+    public static ItemDef ClimbClearance(string key, int length) => new(key, EnEntityKind.Reserve, EnItemPlacement.Reserve,
+      new Vector3(-HalfCell, -length / 2f, 0), new Vector3(HalfCell, length / 2f, MapBuilderPlaceholder.InsideHeight - ClearanceInset), EnOccupancy.Body);
+
     /// <summary>A floor item (or wardrobe) of width × depth × height, pivot at the bottom centre.</summary>
     public static ItemDef OnFloor(string key, EnEntityKind kind, EnItemPlacement placement, float width, float depth, float height, EnOccupancy occupancy) =>
       new(key, kind, placement, new Vector3(-width / 2, -depth / 2, 0), new Vector3(width / 2, depth / 2, height), occupancy);
@@ -256,10 +265,16 @@ internal static class PlaceholderFurnishing
   /// <summary>Door clearance: the room cell column in front of a door.</summary>
   public static readonly ItemDef DoorClearance = ItemDef.Clearance("reserve.clearance.door");
 
+  /// <summary>Stairs clearance: the stairs' room cells and their landing (<see cref="ItemDef.ClimbClearance"/>).</summary>
+  public static readonly ItemDef StairsClearance = ItemDef.ClimbClearance("reserve.clearance.stairs", StairsLength + 1);
+
+  /// <summary>Ladder clearance: the ladder's column and its approach (<see cref="ItemDef.ClimbClearance"/>).</summary>
+  public static readonly ItemDef LadderClearance = ItemDef.ClimbClearance("reserve.clearance.ladder", 2);
+
   /// <summary>Every item, in the order their types are added.</summary>
   public static readonly IReadOnlyList<ItemDef> Items =
     [Spawn, LampStanding, LampCeiling, LampWall, Chair, Table, Wardrobe, Carpet, WallClock, Painting, DoorClearance, WardrobeClearance,
-      Bookcase, BookcaseClearance, Book, Vase];
+      Bookcase, BookcaseClearance, Book, Vase, StairsClearance, LadderClearance];
 
   /// <summary>Items placed on surfaces, in pick order.</summary>
   public static readonly IReadOnlyList<ItemDef> SurfaceItems = [Book, Vase];
@@ -371,19 +386,13 @@ internal static class PlaceholderFurnishing
   /// <summary>Cells spanned by an extent when centred in whole cells.</summary>
   private static int CellsSpanned(float extent) => Math.Max(1, (int)MathF.Ceiling(extent - MapTolerances.PositionEpsilon));
 
-  /// <summary>The room cell beside a wall column, at a height.</summary>
-  private static LilPoint CellBeside(WallColumn column, int z)
-  {
-    var wall = column.Wall;
-    var inner = wall.IsPlus ? wall.Plane - 1 : wall.Plane;
-    return wall.Axis == EnDimension.X ? new LilPoint(inner, column.U, z) : new LilPoint(column.U, inner, z);
-  }
-
   #endregion
 
   /// <summary>
   /// Reserve the cell in front of each door: add the door clearance type and one <see cref="EnEntityKind.Reserve"/>
-  /// entity per door, in the layout's door order. No random draws.
+  /// entity per door, in the layout's door order. Then, for a way onto the roof, its clearance
+  /// (<see cref="StairsClearance"/> or <see cref="LadderClearance"/>) over <see cref="RoomClimb.Reserved"/>, turned
+  /// along <see cref="RoomClimb.Along"/>, anchored in the cell holding its centre and bound to the feature. No random draws.
   /// </summary>
   /// <param name="context">Step context (editor).</param>
   /// <param name="inside">The room area.</param>
@@ -401,7 +410,23 @@ internal static class PlaceholderFurnishing
         Position = CellCentre(cell), Mount = EnMount.None, Rotation = Quaternion.Identity,
       });
     }
+    if (layout.Climb is { } climb) ReserveClimb(editor, inside.SpaceId, climb);
   }
+
+  /// <summary>The clearance of a way onto the roof, bound to its feature.</summary>
+  private static void ReserveClimb(LevelMapEditor editor, int spaceId, RoomClimb climb)
+  {
+    var item = climb.Kind == EnFeatureKind.Stairs ? StairsClearance : LadderClearance;
+    var reserved = climb.Reserved;
+    var centre = new Vector3(reserved.Min.X + reserved.Size.X / 2f, reserved.Min.Y + reserved.Size.Y / 2f, reserved.Min.Z);
+    var id = editor.AddEntity(new LilEntitySpec
+    {
+      Kind = item.Kind, Type = AddType(editor, item), SpaceId = spaceId, Position = centre, Mount = EnMount.None,
+      Anchor = new LilPoint((int)MathF.Floor(centre.X), (int)MathF.Floor(centre.Y), reserved.Min.Z), Rotation = MapRules.YawTowards(climb.Along),
+    });
+    editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(id), B = LilMapObjectRef.Feature(climb.FeatureId) });
+  }
+
 
   /// <summary>
   /// Furnish a room whose doors are already reserved (<see cref="Reserve"/>): add the debug entity types, then the
