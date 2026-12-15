@@ -1,6 +1,6 @@
 # UNDERTAKING_03a: Map work before 04
 
-This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest. Exact placement on cell surfaces (G1) builds on S3's contact rule.
+This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest. Exact placement on cell surfaces (G1) builds on S3's contact rule. Drawn boxes (C1) follow G1: where things are drawn, how far they may clip, and what they may not clip into.
 
 Design background:
 - `MAP-NOTES.md` D10 (entity types and collision), D11 (reservations) and D12 (object links);
@@ -18,6 +18,7 @@ Design background:
 - R1 built 2026-12-15 (library, and the editor app on package 0.0.28, together with S3's part); confirmed in the app 2026-12-15.
 - W1 built 2026-12-15 (library; the editor app needs nothing, since reservations are never realized).
 - G1 built 2026-12-15 (library; the editor app's part waits for a pack).
+- C1 designed 2026-12-15. Do not execute without an explicit command.
 - Stop after every phase.
 
 ## Goals
@@ -286,6 +287,91 @@ Stacked items may stand anywhere on a surface while 80% of their contact face li
 - One of its four walls, picked by a seeded draw, is an outer wall `ThickWallThickness` (0.5 m) thick; the other three stay at `WallThickness` (0.15 m). Floor furniture by the thick wall is nudged into the next cell, so the app shows the nudge. Doors and windows in that wall work as before.
 - Stairs by a thicker wall shift off it, as the ladder does, at full width (user decision): the placeholder realizer moves the piece by half of the thickest movement-blocking boundary on that long side of the box, so the steps start at the wall's surface and reach as far past the box's other side. With such walls on both sides, a full-width piece can't clear both, so it sits midway between their surfaces.
 
+## Drawn boxes: shift, clip and spill
+
+**The problem.** Every rule runs on an entity's logical box and cells. The shift off boundaries (B1's `EntityDrawOffset`, the stairs' shift of G1) is applied afterwards, when the piece is drawn, and is checked against nothing but boundaries. So after G1:
+- stairs pushed off the thick wall are drawn into furniture in the next column (`StairsShiftedOffAThickWall_ClipIntoFurnitureBesideThem_WhichStaysAsPlaced`);
+- a 1 m wardrobe in a thick-wall corner is drawn into the bookcase in the next cell (`WardrobeInAThickWallCorner_IsDrawnIntoTheBookcaseInTheNextCell`);
+- nothing handles tight spots: 1 m stairs in a 1 m corridor between 0.1 m walls (0.9 m free) are drawn into both walls, with no limit.
+
+Both tests pin today's behaviour; C1 turns them into refusals.
+
+**Outer and inner** (user proposal). Everything that is drawn has two boxes:
+- the **outer** box is what is drawn, and what is shifted off level geometry;
+- the **inner** box says how far it may clip into level geometry when shifting isn't enough. Most things have inner = outer; stairs are clippable to some degree, so they fit a 1 m corridor.
+
+Clipping into level geometry (walls, slabs) is acceptable. Clipping into other drawn things, or through a wall so it shows on the far side, never is. When even the inner box can't fit, the thing is refused.
+
+**Data.**
+- `LilEntityType` gains `InnerMin`, `InnerMax` (`Vector3`, local frame, metres). In `LilEntityTypeSpec` they are nullable; omitted means equal to the box, so nothing clips unless a type opts in. The type always stores both: a spec without them stores the box itself. `MapEntityTypeBoxInvalid` gains: finite, min ≤ max, inside the outer box; entry 0 all zero.
+- `LilFeature` gains the same two fields (user decision: more kinds of feature will come), relative to the box's minimum corner in world axes, since a feature's box is axis-aligned and unrotated. So a builder sets them per `Direction` (across a flight heading N is along X, heading E along Y). Its outer box is its box. Nullable in `LilFeatureSpec`, omitted meaning the whole box. Extents on axes a kind doesn't fit are ignored. A new `MapFeatureInnerInvalid`: non-finite, min > max, or outside `[0, box size]`.
+- Both are carried by the binary format and `WorldCopy`.
+
+**Where a thing is drawn: `DrawnFit`** (internal, shared by the editor, the validator and the realizer; it replaces `EntityDrawOffset`'s touching rule).
+- **What it fits:** every `Body` entity on the grid that is not a `Reserve`, and stairs. Everything else keeps today's offset:
+  - a non-body entity (a carpet, a flat picture) moves only off its mount, so it may still tuck under a wall: a 1×1 carpet in a corridor cell between walls stays allowed;
+  - a carried entity takes its root's shift and has no fit of its own (it is checked, below);
+  - a reservation is never drawn.
+- **Limits.** Per axis, on the outer and inner world axis-aligned boxes (exact at quarter turns, larger otherwise, so a turned entity is judged conservatively), given the logical footprint and the boundaries. For each side of the footprint:
+  - **a movement-blocking face in that side's layer:** the hard limit is the plane (the outer box may not cross it, so nothing pokes through to the far side, and a clip is at most half a wall); the soft limit is the plane moved inward by half the thickest such boundary. A side walled only in part counts as walled;
+  - **otherwise, a neighbour cell beyond that side that can't be used** (solid, unowned or outside the limits): both limits are the plane, as headroom counts such a cell as a ceiling. So the box is clipped or refused, never spilled into it;
+  - **otherwise:** the hard limit is one cell further (a boundary is under 1 m thick, so a shift is under half a cell); the soft limit is that plane's wall surface if it blocks, else the hard limit.
+- **On each free axis:**
+  - **the outer box fits between the soft limits:** it moves the minimal distance into them, touching a plane or not (user decision: minimal shift);
+  - **it doesn't:** it is centred between the soft limits, then clamped so the outer box stays within the hard limits and the inner box within the soft limits. So a side that can't take clipping (no wall, or a thin one) pushes it toward the side that can;
+  - **no position is feasible:** refused.
+- **On a mounted entity's mount axis** the position is fixed, flush on its mount's surface (half the thickest boundary of the mount layer off the plane, as now), and only checked against the other side: the outer box within its hard limit, the inner box within its soft limit. There is no centring: a picture deeper than the corridor is refused, and a wardrobe taller than a low storey fits only if its inner box allows the clip into the ceiling.
+- Touching a limit is allowed within `MapTolerances.PositionEpsilon`, so a box exactly at a hard limit fits.
+
+**Checked on the drawn box.** The fit reads only the footprint's sides, but the drawn box may reach cells the footprint doesn't: a partition that starts in the next column (a T-junction), or a wall that stands only beside the spill. So after the fit, B1's test stays as a final check over the drawn cells (footprint and spill) grown by one cell: the outer box crosses no movement-blocking plane, and the inner box reaches into no boundary volume. A carried entity gets the same check on its box drawn with its root's shift: a book overhanging a table's wall-side edge, or a pile reaching a low slab, is refused.
+- `MapEntityHitsBoundary` covers both: no feasible position on some axis (subject: the face of the limiting side; the minimum side first when both limit), or the final check fails (subject: the first face hit, in B1's order).
+- A drawn box may leave its own cells (user decision). The **spill cells**, those it covers outside its footprint, are held to the cell rules as the footprint is:
+  - in limits, owned, not solid, else `MapEntityFootprintInvalid` (rare, since the fit doesn't spill into an unusable cell);
+  - the opening rule: a face of a spill cell that has an opening and whose wall surface the drawn box comes within `WallContactDistance` of gives `MapEntityBlocksOpening`, as a claimed face does. A wardrobe shifted in front of a doorway in the next cell would clip the door piece;
+  - mount contact (`MapEntityMountContactLow`) is measured on the drawn box over the footprint and spill: a bed shifted over a hole, or a picture slid along its wall over a window, is refused. So what is checked is what is drawn.
+- **Broken maps.** Geometry written after placement (a thicker wall) can leave an entity with no feasible fit; the validator reports it. The realizer then draws it centred and clamped to the hard limits, and doesn't throw. Such an entity takes no part in drawn-overlap tests, as one with `MapEntitySupportInvalid` claims nothing.
+- **Headroom:** `FindSurfaceHeadroom` measures from the surface as drawn with `DrawnFit`'s shift instead of `EntityDrawOffset`. It ignores inner boxes (conservative).
+- **Realization:** `DrawnFit` reads faces up to one cell past the footprint, which the realizer's dirty rule (the footprint grown by one cell) already covers.
+- **Features:** the axes depend on the kind.
+  - Stairs use the axis across their direction (their length and rise are fixed by the floors), with the feature's inner box on that axis. When nothing fits: a new `MapFeatureTooNarrow`, from `AddFeature` and the validator. Walls written after the feature aren't refused (as for `MapFeatureRiseUnfit`); the validator reports them.
+  - **A feature's drawn box**, used by the overlap tests: for stairs, their box moved across their direction by their fit (the steps lie within it lengthwise and in height, whatever the floors, so a missing floor doesn't stop `AddFeature` from testing it); for any other kind, its box.
+  - The fit reads only boundaries and cells, never other features or entities, so adding a feature never moves another thing's drawn box.
+  - The placeholder realizer reads `DrawnFit`, and its own side inset goes away.
+  - Ladders keep their wall rule for now. The far end of a `UTurn` or `Spiral` (a box longer than its run) isn't fitted until 05's F5 draws those shapes.
+
+**Drawn overlap replaces the slot rule between drawn things.** Since a drawn box may leave its cells, cell slots no longer cover everything drawn. A per-cell rule beside a box test would be two rules for one question, so boxes decide (user decision), and `EnOccupancy.Exact` goes away: every type behaves as an `Exact` one did.
+- **Entity against entity** (non-reservation grid entities, carried ones through their roots' shift): G1's exact test (`ExactRules`) on drawn boxes, for every pair:
+  - two flat `Surface`-only items on one plane: their rectangles in the plane;
+  - otherwise the separating-axis test (`StackingRules.BoxesOverlap`), each body's drawn box first grown toward every movement-blocking face whose wall surface (its soft limit) it comes within `WallContactDistance` of: up to that surface and `WallContactDistance` into the wall. So nothing hides behind a wardrobe near a wall, not even a flat picture flush on the surface (grown to the plane, as in G1, the drawn wardrobe would only touch it);
+  - **flat under body:** a flat `Surface`-only item under a body mounted on the same plane is allowed, on any plane: a lamp on a carpet, a chair over a stain, a flat picture behind a wall cabinet, a decal above a ceiling lamp. This keeps the slot rule's meaning (D10's trade-off): a body never claims the face of its own mount, so the two shared no slot. A body that isn't mounted on that plane gets no allowance: a wardrobe standing near a wall still hides nothing, by the grown box. An item with depth is a box like any other;
+  - touching is allowed; pairs on one root keep their stacking tests.
+  Code `MapEntityOverlap` (subjects: the entity, the other, the cell holding the overlap's centre). The validator reports each pair once, at the later id, with the subjects the editor gives when it adds that entity.
+- **What slots still do.** `SlotOccupancy` stays, without the exact group:
+  - **lookup:** the candidates for a box test are the holders of slots in the footprint grown by one cell. A large entity (a 2 × 3 table) holds slots in every footprint cell, so any of its cells within reach finds it.
+    - **One cell is enough:** a shift is at most half a boundary's thickness, under 0.5 m since boundaries are under 1 m thick (`MapRules.IsValidBoundaryThickness`), so two drawn boxes that overlap have footprints less than a cell apart. If that limit ever reaches 1 m, the growth must widen with it.
+    - **Several holders per slot:** the index no longer keeps one non-reservation holder per slot; any number may hold one. Candidates are collected over all seven slots of the grown cells, without duplicates, in id order.
+    - **Carried entities through their root:** a carried entity claims no slot in its root's footprint, so a book overhanging a table's edge but still above its cells is not in the index there. When a root is a candidate, every entity on its chains is one too.
+    - **Off-quarter rotations:** a turned entity's footprint (its axis-aligned box) only adds candidates; the box test decides, so the per-cell rule's false conflicts go away, except against reservations, which stay per cell;
+  - **reservations:** a reservation still conflicts per slot with any entity claiming a slot in its cells, as now;
+  - **walking paths:** `PathKeeper`'s `IsVolumeHeld` stays a cell question (a body stands in the cell);
+  - **openings:** `MapEntityBlocksOpening` still reads the faces an entity claims, plus the faces of its spill cells (above).
+- **Consequences:** two small items may share a cell (a chair and a lamp); spacing, where wanted, is a builder's choice. Nothing stands under a table, since its outer box is its whole volume (as with slots). `MapRules.IsValidOccupancy` loses the `Exact` check; bit 4 of `EnOccupancy` becomes undefined.
+- **entity against feature:** an entity whose footprint meets the feature's box keeps today's rule: it may stand in a feature cell (a separate gap). Any other entity, carried ones included, is refused when its drawn box overlaps the feature's drawn piece, wherever the overlap lies: the steps shifted into its column, or its own spill into the stairs column. A new `MapEntityHitsFeature` (subjects: the entity, the feature). `AddFeature` refuses a feature whose drawn piece overlaps such a live entity;
+- **feature against feature** (user decision: in C1, not left to 05): two live features are refused when their drawn boxes overlap; touching is allowed. Feature boxes never share a cell (`AddFeature` takes only empty cells), so only a shifted piece can do this: stairs pushed off a thick wall into a ladder's column, or into a second flight beside them.
+  - A new `MapFeatureHitsFeature` (subjects: the feature, the other).
+  - `AddFeature` throws `ArgumentException` when the new feature's drawn box overlaps a live feature's, either way round: the new stairs shift into an existing ladder, or existing stairs already reach into the new box.
+  - Walls written later that shift stairs into a neighbour aren't refused; the validator reports them, each pair once, at the later id.
+  - The placeholder never puts two features in one room, so it is unchanged;
+- **reservations take no part.** They keep their cell meaning, so `PathKeeper` and the clearances are unchanged. A spill claims no slot, so it may narrow a reserved cell (a path, a door clearance, a landing) by at most half a wall, and `IsVolumeHeld` doesn't see it when a later path is routed;
+- **order** in `FindEntityConflicts`: after `MapEntityMountContactLow`, one `MapEntityOverlap` per conflicting entity in id order (a reservation by slot, anything else by box), then `MapEntityHitsFeature` in feature id order. The validator mirrors it. `AddFeature` checks its fit (`MapFeatureTooNarrow`), then `MapFeatureHitsFeature`, then the live entities its drawn box hits.
+- **Speed:** each `FindEntityConflicts` now fits every candidate. Measure with the seed sweep before caching anything; a cache per entity would need invalidating on every face write in its grown footprint.
+
+**Placeholder.**
+- Its stairs get an inner box 0.8 m wide across (centred, full length and height), set on X or Y by their direction.
+- Its items keep inner = outer and lose `Exact`. Pictures group as before, now by the box rule alone; different wall items (a wall lamp and a picture) may now share a face. Floor items are centred in their cells, so two of them in one cell still overlap: in practice one floor item per cell, as now.
+- `PlacementNudge` and the editor's internal `FindBoundaryHit` are removed: the shift does what the nudge did, and moving the logical box can't change the limits of its sides. Furniture by the thick wall stays in its cells and is drawn into the next one.
+- A spot refused by a drawn overlap is tried elsewhere, as any refusal.
+
 ---
 ## Phases
 
@@ -395,6 +481,32 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
     - the validator agrees with the editor on each case;
     - the placeholder room has one wall 0.5 m thick and three at 0.15 m; it has faces with several pictures, furniture by the thick wall reaches into the next cell and is drawn clear of it, the room validates clean, and the same seed gives the same world.
   - Confirmed in the app: the thick wall, nudged furniture beside it, several pictures on one face, and stairs shifted off the wall.
+- **C1. Drawn boxes** (after G1):
+  - inner boxes on `LilEntityType` and `LilFeature`, their specs, the binary format, `WorldCopy`, and their validation (`MapEntityTypeBoxInvalid`, `MapFeatureInnerInvalid`);
+  - `DrawnFit`, replacing `EntityDrawOffset`'s touching rule, in the editor, the validator, the realizer and `FindSurfaceHeadroom`; the final check on the drawn box, carried entities included; spill cells (footprint, opening and contact rules); `MapFeatureTooNarrow`; features' drawn boxes and `MapFeatureHitsFeature`;
+  - the drawn-overlap test: `ExactRules` on drawn boxes for every pair of drawn entities, grown to wall surfaces, with the flat-under-body allowance on any mount plane, and `MapEntityHitsFeature`; `EnOccupancy.Exact`, `SlotOccupancy`'s exact group and `FindExactCandidates` removed; slots kept for lookup, reservations, `IsVolumeHeld` and openings;
+  - `PlacementNudge` and `FindBoundaryHit` removed;
+  - the placeholder's stairs inner box;
+  - docs: MAP-NOTES D10 (footprint, boundary volume, drawn overlap) and D11 (spills may narrow reserved cells), `GENERATOR.md` (inner boxes, new codes), 03 (the stairs row).
+  - Tests:
+    - `DrawnFit`: minimal shift, touching or not; free on one side, a full shift into the next cell; walls on both sides, a balanced clip with an inner box that fits, refused when it doesn't; one thick and one thin wall, the clamp keeps the inner box inside; never across a blocking plane; a box exactly at a hard limit fits; a rotated box by its axis-aligned box; a carried item takes its root's shift;
+    - a side next to a solid or unowned cell: the box is clipped or refused (`MapEntityHitsBoundary`), never spilled into it;
+    - the mount axis: a picture deeper than a corridor is refused; a wardrobe taller than a low storey is refused with inner = outer and allowed with an inner box that leaves room under the ceiling's soft limit;
+    - a 1×1 carpet in a corridor cell between walls is still allowed (non-bodies aren't fitted);
+    - the final check: a bed pushed off a thick wall into a column where a partition starts (a T-junction), and a box spilling beside a wall that only the spill cell has, are refused (`MapEntityHitsBoundary`); a book overhanging a shifted table's wall-side edge is refused, and a pile reaching a low slab still is;
+    - 1 m stairs in a 1 m corridor between 0.1 m walls: an inner width of 0.8 m is accepted, 0.95 m refused (`MapFeatureTooNarrow`), with the stairs heading N and heading E; bad inner boxes are refused, for types and features; a spec without an inner box stores the box; type entry 0 is all zero; occupancy bit 4 is refused;
+    - a wardrobe in a thick-wall corner and a bookcase in the next cell: the later one is refused (`MapEntityOverlap`), in either order;
+    - without any flag: two pictures side by side on one wall face are allowed, overlapping ones refused; a chair and a lamp share a cell; a lamp on a carpet is allowed, a second carpet over the first refused; a painting, and a flat picture, behind a wardrobe drawn near a thick wall are refused; a flat picture behind a wall cabinet is allowed, a picture with depth there refused; a reservation still keeps every entity out of its cells;
+    - lookup: a 2 × 3 table and a lamp within reach of its far cells are found and tested; a book overhanging a table's edge, inside the table's cells, refuses a lamp beside it; a table turned 30° beside a chair its box doesn't touch is allowed;
+    - stairs by the thick wall and a crate beside them: the crate is refused (`MapEntityHitsFeature`); with the crate first, `AddFeature` throws; a crate pushed off a thick wall into the stairs' column is refused too; stairs whose upper floor is missing are still tested by their box's height;
+    - feature against feature: stairs pushed off a thick wall beside a ladder in the next column, and two flights side by side with the first pushed toward the second, give `MapFeatureHitsFeature`, whichever is added first (`AddFeature` throws); the same pair with no wall beside the stairs (no shift, the boxes only touch) is allowed; a 0.15 m wall already shifts them 0.075 m into the ladder's column, which is refused; adding a feature moves no other feature's piece; a wall thickened later is reported by the validator only, once per pair;
+    - spill cells: a spill into a solid or unowned cell gives `MapEntityFootprintInvalid`; a wardrobe shifted in front of a doorway or a window in the next cell gives `MapEntityBlocksOpening`; a bed shifted over a hole, and a picture slid along its wall over a window, give `MapEntityMountContactLow`;
+    - a wall thickened after placement: the editor accepted both entities, the validator reports `MapEntityHitsBoundary` or `MapEntityOverlap`, and the realizer draws without throwing;
+    - headroom on a table shifted off a thick wall is measured from its drawn top;
+    - the two G1 clipping tests become refusals; pieces sit where `DrawnFit` says; stairs between walls clip evenly; a wall changed one cell past a footprint redraws the piece; incremental realization equals a full one;
+    - the validator agrees with the editor on each case and reports each overlapping pair once; serialization and the copy keep both inner boxes; the new codes are pinned;
+    - placeholder rooms still validate clean, the same seed gives the same world, and the spawn is always placed.
+  - Confirmed in the app: furniture beside the thick wall drawn clear of its neighbours, and stairs by the thick wall without clipping into anything.
 
 ## Done when
 
@@ -405,10 +517,11 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - Stairs carry a shape, and the validator checks their boxes against the rise; the placeholder room sometimes has stairs or a ladder onto its roof, shown in the editor app.
 - Paths between doors are kept clear in the placeholder room.
 - Grid entities that opt in share cells exactly, mounts rest by the contact rule, and the placeholder room shows several pictures on one wall face.
+- No drawn thing clips into another or shows through a wall, and stairs fit a 1 m corridor between thin walls. Conflicts between drawn things are decided by their boxes; `Exact` is gone. The seed sweep's run time is compared with G1's.
 
 ## Open questions
 
-- None yet.
+- None.
 
 ## History
 
@@ -449,5 +562,11 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
   - the thick wall is drawn before the doors, so the room's other draws keep their order;
   - the floor furniture weights take types with `Body` and without `Surface`, since `Exact` makes an equality test on the occupancy miss the wardrobe;
   - the bed of the design is the placeholder's 2-cell table in the tests;
-  - the stairs keep their full width (user decision, after a first version also narrowed them to stay inside their box): they reach up to half the wall's thickness past the box's open side;
+  - the stairs keep their full width (user decision, after a first version also narrowed them to stay inside their box): they reach up to half the wall's thickness past the box's open side; that part may clip into furniture in the next column or, between two walls, into both walls, which is accepted for now (user decision): nothing refuses or moves the furniture, since the stairs' box is still their own column;
   The seed sweep runs clean; mean entities 15.1 → 16.5 (picture groups), mean pieces 219.8 → 221.2.
+- 2026-12-15: C1 designed (drawn boxes), from the user's proposal after G1's two clipping tests: everything drawn has an outer box, shifted off level geometry, and an inner box, how far it may clip into it when shifting isn't enough; clipping into other drawn things or through a wall is never allowed. Decided with the user: a drawn box may leave its own cells, so drawn things get their own overlap test; entity types store an inner box; any box that fits is shifted minimally, touching a wall or not; features get the same two fields as entity types, since more kinds of feature will come. Decided in the design: reservations take no part in the drawn-overlap test, so they keep their cell meaning. This supersedes G1's "accepted for now" clipping. Do not execute without an explicit command.
+- 2026-12-15: C1 drops `EnOccupancy.Exact` (user decision, after asking whether it was still needed): once drawn boxes are tested against each other, a per-cell slot rule relaxed by a flag says the same thing twice, so G1's exact test on drawn boxes decides every pair of drawn entities, with a flat-under-body allowance. Slots stay for lookup, reservations, walking paths and openings. Two small items may now share a cell.
+- 2026-12-15: C1's lookup refined, after the user asked about large entities: a large entity is found through any of its footprint cells; the one-cell growth holds because a shift is under half a cell; the index keeps several holders per slot; carried entities are found through their root, since they hold no slots over it; a turned entity's footprint only adds candidates.
+- 2026-12-15: C1 reviewed against the code it replaces. The fit reads only the footprint's sides, so B1's test stays as a final check on the drawn box over its drawn cells (a T-junction past the spill, a wall only the spill cell has), and carried entities get that check with their root's shift. Spill cells also obey the opening rule, and mount contact is measured on the drawn box. A side next to an unusable cell is a limit at its plane. Only bodies and stairs are fitted; non-bodies keep the mount offset. The mount axis is fixed flush and only checked. Boxes grow to wall surfaces, not planes. Entity against feature is decided by the entity's footprint, not by where the overlap lies. A map broken by later geometry still realizes. `FindSurfaceHeadroom` reads the new shift. `PlacementNudge` is removed, since the shift does its work.
+- 2026-12-15: feature against feature moves into C1 (user decision): features whose drawn boxes overlap are refused (`MapFeatureHitsFeature`, from `AddFeature` and the validator). A feature's drawn box is defined: stairs, their box shifted across by their fit; other kinds, their box. Rejected: making a neighbouring feature's cells a limit of the fit, which would avoid the overlap, but then adding a feature could move or invalidate stairs already placed.
+- 2026-12-15: flat under body holds on any mount plane (user decision), not only on floors: the slot rule it replaces never let a body claim the face of its own mount, so a flat picture behind a wall cabinet was already allowed, and C1 keeps that meaning. Only G1's `Exact` test refused it.
