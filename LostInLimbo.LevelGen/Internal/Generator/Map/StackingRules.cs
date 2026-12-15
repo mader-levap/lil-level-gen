@@ -239,7 +239,7 @@ internal static class StackingRules
         // Open surface: overhang is allowed while enough of the face in contact lies on it.
         contact ??= LowestFace(entity, type, support.Position, toFrame);
         var fraction = ContactFraction(contact, new Vector2(surfaceMin.X, surfaceMin.Y), new Vector2(surfaceMax.X, surfaceMax.Y));
-        if (fraction >= MinContactFraction - ContactFractionEpsilon) return index;
+        if (IsEnoughContact(fraction)) return index;
         continue;
       }
       // Compartment: its walls allow no overhang, and the box stays under its top.
@@ -258,6 +258,37 @@ internal static class StackingRules
 
   /// <summary>Slack on <see cref="MinContactFraction"/> for float rounding.</summary>
   private const float ContactFractionEpsilon = 1e-4f;
+
+  /// <summary>Whether a contact fraction is enough: at least <see cref="MinContactFraction"/>, with slack for rounding.</summary>
+  /// <param name="fraction">The fraction, 0..1.</param>
+  /// <returns><see langword="true"/> when the item rests on enough.</returns>
+  public static bool IsEnoughContact(float fraction) => fraction >= MinContactFraction - ContactFractionEpsilon;
+
+  /// <summary>
+  /// The share of a convex polygon's area that lies inside any of a list of axis-aligned rectangles that don't overlap
+  /// (the clipped areas add up), at most 1. A polygon of almost no area (under <see cref="MapTolerances.PositionEpsilon"/>
+  /// squared) counts as 1 when its centre lies in one of them (within that epsilon), else 0.
+  /// </summary>
+  /// <param name="polygon">Corners of a convex polygon, in order (either winding).</param>
+  /// <param name="rectangles">The rectangles, as minimum and maximum corners; may be empty.</param>
+  /// <returns>A value in 0..1.</returns>
+  public static float ContactFraction(IReadOnlyList<Vector2> polygon, IReadOnlyList<(Vector2 Min, Vector2 Max)> rectangles)
+  {
+    const float epsilon = MapTolerances.PositionEpsilon;
+    var area = MathF.Abs(SignedArea(polygon));
+    if (area < epsilon * epsilon)
+    {
+      foreach (var (min, max) in rectangles)
+      {
+        if (ContactFraction(polygon, min, max) > 0f) return 1f;
+      }
+      return 0f;
+    }
+
+    var covered = 0f;
+    foreach (var (min, max) in rectangles) covered += ClippedArea(polygon, min, max);
+    return MathF.Min(1f, covered / area);
+  }
 
   /// <summary>
   /// The share of a convex polygon's area that lies inside an axis-aligned rectangle (clipped by its four edges).
@@ -282,12 +313,18 @@ internal static class StackingRules
       return inside ? 1f : 0f;
     }
 
+    return MathF.Min(1f, ClippedArea(polygon, rectangleMin, rectangleMax) / area);
+  }
+
+  /// <summary>The area of the part of a convex polygon inside an axis-aligned rectangle.</summary>
+  private static float ClippedArea(IReadOnlyList<Vector2> polygon, Vector2 rectangleMin, Vector2 rectangleMax)
+  {
     var clipped = new List<Vector2>(polygon);
     clipped = Clip(clipped, point => point.X - rectangleMin.X);
     clipped = Clip(clipped, point => rectangleMax.X - point.X);
     clipped = Clip(clipped, point => point.Y - rectangleMin.Y);
     clipped = Clip(clipped, point => rectangleMax.Y - point.Y);
-    return MathF.Min(1f, MathF.Abs(SignedArea(clipped)) / area);
+    return MathF.Abs(SignedArea(clipped));
   }
 
   /// <summary>
@@ -471,10 +508,17 @@ internal static class StackingRules
   /// <param name="second">The other entity, in the same space.</param>
   /// <param name="secondType">Its entity type.</param>
   /// <returns><see langword="true"/> when the boxes overlap.</returns>
-  public static bool BoxesOverlap(LilEntity first, LilEntityType firstType, LilEntity second, LilEntityType secondType)
+  public static bool BoxesOverlap(LilEntity first, LilEntityType firstType, LilEntity second, LilEntityType secondType) =>
+    BoxesOverlap(OrientedBox.Of(first, firstType), OrientedBox.Of(second, secondType));
+
+  /// <summary>
+  /// Whether two oriented boxes overlap: the exact separating-axis test of <see cref="BoxesOverlap(LilEntity, LilEntityType, LilEntity, LilEntityType)"/>.
+  /// </summary>
+  /// <param name="a">One box.</param>
+  /// <param name="b">The other.</param>
+  /// <returns><see langword="true"/> when they overlap by more than <see cref="MapTolerances.PositionEpsilon"/> on every axis tested.</returns>
+  public static bool BoxesOverlap(OrientedBox a, OrientedBox b)
   {
-    var a = OrientedBox.Of(first, firstType);
-    var b = OrientedBox.Of(second, secondType);
     var offset = b.Center - a.Center;
     for (var i = 0; i < 3; i++)
     {
@@ -501,40 +545,6 @@ internal static class StackingRules
   {
     var overlap = a.Radius(axis) + b.Radius(axis) - MathF.Abs(Vector3.Dot(offset, axis));
     return overlap <= MapTolerances.PositionEpsilon;
-  }
-
-  /// <summary>An entity's world box as centre, unit axes and half extents.</summary>
-  private readonly struct OrientedBox
-  {
-    /// <summary>Create a box.</summary>
-    private OrientedBox(Vector3 center, Vector3[] axes, Vector3 half)
-    {
-      Center = center;
-      Axes = axes;
-      Half = half;
-    }
-
-    /// <summary>Centre, metres.</summary>
-    public Vector3 Center { get; }
-
-    /// <summary>The box's local X, Y and Z axes in world space.</summary>
-    public Vector3[] Axes { get; }
-
-    /// <summary>Half extents along the axes.</summary>
-    public Vector3 Half { get; }
-
-    /// <summary>The box of an entity.</summary>
-    public static OrientedBox Of(LilEntity entity, LilEntityType type)
-    {
-      var rotation = entity.Rotation;
-      var axes = new[] { Vector3.Transform(Vector3.UnitX, rotation), Vector3.Transform(Vector3.UnitY, rotation), Vector3.Transform(Vector3.UnitZ, rotation) };
-      var center = entity.Position + Vector3.Transform((type.BoxMin + type.BoxMax) / 2, rotation);
-      return new OrientedBox(center, axes, (type.BoxMax - type.BoxMin) / 2);
-    }
-
-    /// <summary>Half the length of the box's projection on a unit axis.</summary>
-    public float Radius(Vector3 axis) =>
-      Half.X * MathF.Abs(Vector3.Dot(Axes[0], axis)) + Half.Y * MathF.Abs(Vector3.Dot(Axes[1], axis)) + Half.Z * MathF.Abs(Vector3.Dot(Axes[2], axis));
   }
 
   #endregion

@@ -38,6 +38,10 @@ namespace LostInLimbo.LevelGen.Api.Map;
 /// the shelf holds. Their other slots are shared with the other entities on the same root, which are tested
 /// against each other exactly instead.
 /// </para>
+/// <para>
+/// <b>Exact entities</b> (grid entities whose type has <see cref="EnOccupancy.Exact"/>) claim their slots as above,
+/// but share them with the other exact grid entities, which are tested against each other box against box instead.
+/// </para>
 /// </remarks>
 public static class EntityFootprint
 {

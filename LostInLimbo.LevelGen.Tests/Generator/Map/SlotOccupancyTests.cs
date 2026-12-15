@@ -135,4 +135,55 @@ public sealed class SlotOccupancyTests
   }
 
   #endregion
+
+  #region Exact group
+
+  [Theory]
+  [InlineData(EnEntityKind.Prop, EnOccupancy.Surface | EnOccupancy.Exact, 0, SlotOccupancy.ExactGroup)]
+  [InlineData(EnEntityKind.Prop, EnOccupancy.Body, 0, 0)]
+  [InlineData(EnEntityKind.Reserve, EnOccupancy.Body | EnOccupancy.Exact, 0, 0)]
+  [InlineData(EnEntityKind.Prop, EnOccupancy.Body | EnOccupancy.Exact, 7, 7)]
+  public void GroupOf_ExactOnTheGrid_IsTheExactGroup_ReservationsAndCarriedAreNot(EnEntityKind kind, EnOccupancy occupancy, int root, int expected)
+  {
+    // Act/Assert: Exact only for a non-reservation on the grid; a carried entity keeps its root.
+    Assert.True(SlotOccupancy.GroupOf(kind, occupancy, root) == expected, $"{kind} {occupancy} on root {root}: expected group {expected}.");
+  }
+
+  [Fact]
+  public void ExactHolders_ShareTheSlot_AndAreCandidates_OthersConflict()
+  {
+    // Arrange: Exact entities 3 and 5 on the volume.
+    var occupancy = new SlotOccupancy();
+    occupancy.Hold(EnEntityKind.Prop, 3, SlotOccupancy.ExactGroup, [Volume]);
+    occupancy.Hold(EnEntityKind.Prop, 5, SlotOccupancy.ExactGroup, [Volume]);
+
+    // Act: What another exact entity, a plain one and a carried one would overlap; the exact candidates.
+    var exact = occupancy.FindOverlaps(EnEntityKind.Prop, SlotOccupancy.ExactGroup, [Volume, Floor]);
+    var plain = occupancy.FindOverlaps(EnEntityKind.Prop, 0, [Volume]);
+    var carried = occupancy.FindOverlaps(EnEntityKind.Prop, 2, [Volume]);
+    var candidates = occupancy.FindExactCandidates([Floor, Volume]);
+
+    // Assert: Exact shares the slot but must be tested against both; everything else conflicts with both.
+    Assert.True(exact.Count == 0, "Exact entities share the slot.");
+    Assert.True(plain.Keys.SequenceEqual([3, 5]) && carried.Keys.SequenceEqual([3, 5]), "Others overlap both holders.");
+    Assert.True(candidates.Keys.SequenceEqual([3, 5]) && candidates[3] == Volume.Cell, "Both are candidates, at the volume's cell.");
+  }
+
+  [Fact]
+  public void Release_OneExactHolder_KeepsTheOtherAsCandidate()
+  {
+    // Arrange: Exact entities 3 and 5 on the volume.
+    var occupancy = new SlotOccupancy();
+    occupancy.Hold(EnEntityKind.Prop, 3, SlotOccupancy.ExactGroup, [Volume]);
+    occupancy.Hold(EnEntityKind.Prop, 5, SlotOccupancy.ExactGroup, [Volume]);
+
+    // Act: Release 3.
+    occupancy.Release(EnEntityKind.Prop, 3, SlotOccupancy.ExactGroup, [Volume]);
+
+    // Assert: 5 alone is left.
+    Assert.True(occupancy.FindExactCandidates([Volume]).Keys.SequenceEqual([5]), "Entity 5 keeps the slot.");
+    Assert.True(occupancy.HasBlockingHolder(Volume), "The volume is still held.");
+  }
+
+  #endregion
 }

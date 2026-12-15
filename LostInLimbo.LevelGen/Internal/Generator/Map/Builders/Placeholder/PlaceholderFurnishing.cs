@@ -113,6 +113,12 @@ internal static class PlaceholderFurnishing
   /// <summary>Chance of one more item on top of a pile item that carries things (a lying book).</summary>
   public const float PileItemChance = 0.5f;
 
+  /// <summary>Most small pictures (<see cref="Picture"/>) in one group on one wall face.</summary>
+  public const int MaxPicturesPerFace = 3;
+
+  /// <summary>Chance of each further picture of a group, after the first on a face.</summary>
+  public const float PictureGroupChance = 0.5f;
+
   /// <summary>Half of a cell, in metres.</summary>
   private const float HalfCell = 0.5f;
 
@@ -198,7 +204,7 @@ internal static class PlaceholderFurnishing
   public static readonly ItemDef LampCeiling = ItemDef.OnCeiling("lamp.ceiling", 0.5f, 0.5f, 0.4f, EnOccupancy.Surface | EnOccupancy.Body);
 
   /// <summary>Wall lamp.</summary>
-  public static readonly ItemDef LampWall = ItemDef.OnWall("lamp.wall", 0.3f, 0.2f, 0.3f, EnOccupancy.Surface | EnOccupancy.Body);
+  public static readonly ItemDef LampWall = ItemDef.OnWall("lamp.wall", 0.3f, 0.2f, 0.3f, EnOccupancy.Surface | EnOccupancy.Body | EnOccupancy.Exact);
 
   /// <summary>Chair.</summary>
   public static readonly ItemDef Chair = ItemDef.OnFloor("chair", EnEntityKind.Prop, EnItemPlacement.Floor, 0.5f, 0.5f, 0.9f, EnOccupancy.Body);
@@ -211,7 +217,7 @@ internal static class PlaceholderFurnishing
   public static readonly ItemDef WardrobeClearance = ItemDef.Clearance("reserve.clearance.wardrobe");
 
   /// <summary>Wardrobe, against a wall, with <see cref="WardrobeClearance"/> in front. Declared after it (static fields initialize in declaration order).</summary>
-  public static readonly ItemDef Wardrobe = ItemDef.OnFloor("wardrobe", EnEntityKind.Prop, EnItemPlacement.WallFloor, 1.0f, 0.6f, 2.0f, EnOccupancy.Body)
+  public static readonly ItemDef Wardrobe = ItemDef.OnFloor("wardrobe", EnEntityKind.Prop, EnItemPlacement.WallFloor, 1.0f, 0.6f, 2.0f, EnOccupancy.Body | EnOccupancy.Exact)
     with { FrontClearance = WardrobeClearance };
 
   /// <summary>Bookcase clearance: the cell column in front of a bookcase.</summary>
@@ -226,9 +232,9 @@ internal static class PlaceholderFurnishing
   /// <summary>
   /// Bookcase (0.8 × 0.3 × 1.8 m), against a wall like the wardrobe, with <see cref="BookcaseClearance"/> in front: four
   /// compartments of 0.76 × 0.28 × <see cref="CompartmentHeight"/> m, then its open top. 0.8 m wide, so in a corner it
-  /// keeps 0.1 m from the side wall, clear of its thickness.
+  /// keeps 0.1 m from the side wall, clear of its thickness. Exact, like the other wall-bound items.
   /// </summary>
-  public static readonly ItemDef Bookcase = ItemDef.OnFloor("bookcase", EnEntityKind.Prop, EnItemPlacement.WallFloor, 0.8f, 0.3f, 1.8f, EnOccupancy.Body)
+  public static readonly ItemDef Bookcase = ItemDef.OnFloor("bookcase", EnEntityKind.Prop, EnItemPlacement.WallFloor, 0.8f, 0.3f, 1.8f, EnOccupancy.Body | EnOccupancy.Exact)
     with
     {
       FrontClearance = BookcaseClearance,
@@ -258,10 +264,13 @@ internal static class PlaceholderFurnishing
   public static readonly ItemDef Carpet = ItemDef.OnFloor("carpet", EnEntityKind.Prop, EnItemPlacement.Floor, 2.0f, 2.0f, 0.01f, EnOccupancy.Surface);
 
   /// <summary>Wall clock.</summary>
-  public static readonly ItemDef WallClock = ItemDef.OnWall("wallclock", 0.3f, 0.05f, 0.3f, EnOccupancy.Surface);
+  public static readonly ItemDef WallClock = ItemDef.OnWall("wallclock", 0.3f, 0.05f, 0.3f, EnOccupancy.Surface | EnOccupancy.Exact);
 
   /// <summary>Painting.</summary>
-  public static readonly ItemDef Painting = ItemDef.OnWall("painting", 0.8f, 0.05f, 0.6f, EnOccupancy.Surface);
+  public static readonly ItemDef Painting = ItemDef.OnWall("painting", 0.8f, 0.05f, 0.6f, EnOccupancy.Surface | EnOccupancy.Exact);
+
+  /// <summary>Small picture (0.25 × 0.3 m), hung in groups of up to <see cref="MaxPicturesPerFace"/> on one wall face.</summary>
+  public static readonly ItemDef Picture = ItemDef.OnWall("picture", 0.25f, 0.02f, 0.3f, EnOccupancy.Surface | EnOccupancy.Exact);
 
   /// <summary>Door clearance: the room cell column in front of a door.</summary>
   public static readonly ItemDef DoorClearance = ItemDef.Clearance("reserve.clearance.door");
@@ -278,7 +287,7 @@ internal static class PlaceholderFurnishing
   /// <summary>Every item, in the order their types are added.</summary>
   public static readonly IReadOnlyList<ItemDef> Items =
     [Spawn, LampStanding, LampCeiling, LampWall, Chair, Table, Wardrobe, Carpet, WallClock, Painting, DoorClearance, WardrobeClearance,
-      Bookcase, BookcaseClearance, Book, Vase, StairsClearance, LadderClearance];
+      Bookcase, BookcaseClearance, Book, Vase, StairsClearance, LadderClearance, Picture];
 
   /// <summary>Items placed on surfaces, in pick order.</summary>
   public static readonly IReadOnlyList<ItemDef> SurfaceItems = [Book, Vase];
@@ -288,7 +297,7 @@ internal static class PlaceholderFurnishing
 
   /// <summary>Props and their pick weights, in a fixed order.</summary>
   public static readonly IReadOnlyList<(ItemDef Item, int Weight)> PropWeights =
-    [(Chair, 3), (Table, 2), (Carpet, 2), (Painting, 2), (Wardrobe, 1), (WallClock, 1), (Bookcase, 1)];
+    [(Chair, 3), (Table, 2), (Carpet, 2), (Painting, 2), (Wardrobe, 1), (WallClock, 1), (Bookcase, 1), (Picture, 2)];
 
   /// <summary>
   /// Floor furniture (floor or wall-floor props claiming Body volume) and their weights, taken from
@@ -297,7 +306,7 @@ internal static class PlaceholderFurnishing
   /// </summary>
   public static readonly IReadOnlyList<(ItemDef Item, int Weight)> FloorFurnitureWeights =
     PropWeights.Where(entry => entry.Item.Placement is EnItemPlacement.Floor or EnItemPlacement.WallFloor
-      && entry.Item.Occupancy == EnOccupancy.Body).ToList();
+      && (entry.Item.Occupancy & (EnOccupancy.Body | EnOccupancy.Surface)) == EnOccupancy.Body).ToList();
 
   #endregion
 
@@ -389,7 +398,8 @@ internal static class PlaceholderFurnishing
   /// along X plus along Y; further ties go by (Y, X). Free means no conflict, so the spawn stays off the walking paths.
   /// Turned 45°, its box stays inside its cell but comes close enough to a wall to claim its face (refused under a
   /// window); so a cell that refuses the drawn facing is tried facing north, where the box stays 0.2 m off the walls
-  /// and fits any cell no reservation covers. The reservations always leave such cells, so the spawn is always placed.
+  /// and fits any cell no reservation covers. Each try is nudged off a thick wall (<see cref="PlacementNudge"/>); the
+  /// 0.6 m spawn then still stays in its cell. The reservations always leave such cells, so the spawn is always placed.
   /// </summary>
   /// <param name="editor">Editor of the map.</param>
   /// <param name="spawn">The spawn's spec with its drawn rotation; position, anchor and mount are set here.</param>
@@ -410,8 +420,7 @@ internal static class PlaceholderFurnishing
       foreach (var rotation in new[] { spawn.Rotation, Quaternion.Identity })
       {
         var spec = spawn with { Position = CellCentre(cell), Anchor = cell, Mount = EnMount.Floor, Rotation = rotation };
-        if (editor.FindEntityConflicts(spec).Count > 0) continue;
-        return editor.AddEntity(spec);
+        if (PlacementNudge.TryNudge(editor, spec) is { } fitting) return editor.AddEntity(fitting);
       }
     }
     throw new InvalidOperationException("No floor cell is free for the spawn in the placeholder room.");
@@ -620,7 +629,11 @@ internal static class PlaceholderFurnishing
         var item = PickWeighted(Random, PropWeights);
         if (item.Placement == EnItemPlacement.Wall)
         {
-          if (wallItems < wallCap && TryPlace(item)) wallItems++;
+          if (wallItems >= wallCap) continue;
+          var placed = TryPlace(item, () => Candidate(item));
+          if (placed == 0) continue;
+          wallItems++;
+          if (item == Picture) AddPictureGroup(placed);
           continue;
         }
         var itemArea = FloorArea(item);
@@ -629,27 +642,51 @@ internal static class PlaceholderFurnishing
       }
     }
 
+    /// <summary>Try random spots for an item (<see cref="Candidate"/>); see <see cref="TryPlace(ItemDef, Func{Placement})"/>.</summary>
+    /// <returns>Whether it was placed.</returns>
+    private bool TryPlace(ItemDef item) => TryPlace(item, () => Candidate(item)) != 0;
+
     /// <summary>
-    /// Try random spots for an item; add it at the first that fits, with its reservation if it has one. Per try the
+    /// Try spots for an item; add it at the first that fits, with its reservation if it has one. Per try the
     /// reservation is checked first, then the item; both are added (reservation first) only when both fit, and bound
-    /// (<see cref="EnObjectLinkKind.Bound"/>, the item first) so removing either removes both.
+    /// (<see cref="EnObjectLinkKind.Bound"/>, the item first) so removing either removes both. An item without a
+    /// reservation that is drawn into a thick wall is nudged off it (<see cref="PlacementNudge"/>).
     /// </summary>
-    /// <returns>Whether it was placed. An item with surfaces is recorded as a support for the surface step.</returns>
-    private bool TryPlace(ItemDef item)
+    /// <param name="item">The item.</param>
+    /// <param name="candidate">Draws one candidate spot per try.</param>
+    /// <returns>The item's id, or 0 when it wasn't placed. An item with surfaces is recorded as a support for the surface step.</returns>
+    private int TryPlace(ItemDef item, Func<Placement> candidate)
     {
       var editor = _context.Editor;
       for (var attempt = 0; attempt < PlacementTries; attempt++)
       {
-        var (spec, reserve) = Candidate(item);
+        var (spec, reserve) = candidate();
         if (reserve is not null && editor.FindEntityConflicts(reserve).Count > 0) continue;
-        if (editor.FindEntityConflicts(spec).Count > 0) continue;
+        var fitting = reserve is null ? PlacementNudge.TryNudge(editor, spec) : editor.FindEntityConflicts(spec).Count == 0 ? spec : null;
+        if (fitting is null) continue;
         var reserveId = reserve is null ? 0 : editor.AddEntity(reserve);
-        var itemId = editor.AddEntity(spec);
+        var itemId = editor.AddEntity(fitting);
         if (reserveId != 0) editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(itemId), B = LilMapObjectRef.Entity(reserveId) });
         if (item.Surfaces.Count > 0) _supports.Add((itemId, item));
-        return true;
+        return itemId;
       }
-      return false;
+      return 0;
+    }
+
+    /// <summary>
+    /// More small pictures on the face of a placed one: up to <see cref="MaxPicturesPerFace"/> in all, each further one
+    /// only with chance <see cref="PictureGroupChance"/>, at random spots along that face (<see cref="WallCandidate(ItemDef, WallColumn)"/>).
+    /// </summary>
+    /// <param name="firstId">Id of the group's first picture.</param>
+    private void AddPictureGroup(int firstId)
+    {
+      var first = _context.Editor.Map.Entities[firstId - 1];
+      var column = _columns.First(candidate => CellBeside(candidate, first.Anchor.Z) == first.Anchor && WallMount(candidate.Wall) == first.Mount);
+      for (var extra = 1; extra < MaxPicturesPerFace; extra++)
+      {
+        if (!Random.NextBool(PictureGroupChance)) continue;
+        TryPlace(Picture, () => new Placement(WallCandidate(Picture, column), null));
+      }
     }
 
     /// <summary>
@@ -795,12 +832,25 @@ internal static class PlaceholderFurnishing
       return column.Wall.Axis == EnDimension.X ? beside with { X = beside.X + step } : beside with { Y = beside.Y + step };
     }
 
-    /// <summary>Random wall column; the item hangs on it in the middle of the window row.</summary>
-    private LilEntitySpec WallCandidate(ItemDef item)
+    /// <summary>Random wall column; the item hangs on it (<see cref="WallCandidate(ItemDef, WallColumn)"/>).</summary>
+    private LilEntitySpec WallCandidate(ItemDef item) => WallCandidate(item, _columns[Random.NextInt(_columns.Count)]);
+
+    /// <summary>
+    /// The item hung on a wall column in the middle of the window row. An exact item (<see cref="EnOccupancy.Exact"/>)
+    /// slides to a random spot along the column (one draw), reaching past either edge by the share the mount contact
+    /// rule (<see cref="StackingRules.MinContactFraction"/>) may allow, so several fit on one face; others hang centred.
+    /// </summary>
+    private LilEntitySpec WallCandidate(ItemDef item, WallColumn column)
     {
-      var column = _columns[Random.NextInt(_columns.Count)];
       var cell = CellBeside(column, Room.Min.Z + WindowRow);
       var position = OnWall(column, cell.Z + HalfCell);
+      if ((item.Occupancy & EnOccupancy.Exact) != 0)
+      {
+        var width = item.BoxMax.X - item.BoxMin.X;
+        var reach = (1f - StackingRules.MinContactFraction) * width;
+        var along = column.U - reach + width / 2 + Random.NextFloat(0f, 1f - width + 2 * reach);
+        position = column.Wall.Axis == EnDimension.X ? position with { Y = along } : position with { X = along };
+      }
       return Spec(item, position, cell, WallMount(column.Wall), FacingRoom(column.Wall));
     }
 

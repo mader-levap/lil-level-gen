@@ -1901,4 +1901,70 @@ public sealed class MapObjectChecksTests
       Assert.True(editorIssue.Code == EnIssueCode.MapEntityHitsBoundary && editorIssue.Subjects[^1] == face, $"Editor reports {editorIssue}.");
     }
   }
+
+  /// <summary>Exact sharing and mount contact (<see cref="TestMaps.Exact"/>): the validator agrees with the editor.</summary>
+  public sealed class ExactTests
+  {
+    /// <summary>Ask the editor about a spec, then add it raw to the map (the next id); the editor's issues.</summary>
+    private static IReadOnlyList<LilIssue> AddRaw(LevelMapEditor editor, LilEntitySpec spec)
+    {
+      var issues = editor.FindEntityConflicts(spec);
+      var map = editor.Map;
+      map.Entities.Add(new LilEntity
+      {
+        Id = map.Entities.Count + 1, Kind = spec.Kind, Type = spec.Type, SpaceId = spec.SpaceId, Position = spec.Position, Anchor = spec.Anchor,
+        Mount = spec.Mount, Rotation = spec.Rotation,
+      });
+      return issues;
+    }
+
+    [Fact]
+    public void Validate_OverlappingExactPictures_ReportsOverlap_AsTheEditorDoes()
+    {
+      // Arrange: A picture, then a raw one overlapping it on the same face.
+      var editor = Exact.CreateEditor();
+      editor.AddEntity(Exact.OnSouthWall(Exact.Picture, 0.47f, 1.5f, 0));
+      var editorIssues = AddRaw(editor, Exact.OnSouthWall(Exact.Picture, 0.6f, 1.5f, 0));
+
+      // Act: Validate.
+      var result = Validate(editor.Map);
+
+      // Assert: One overlap with the first, as the editor reports.
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(2), LilIssueSubject.Entity(1), LilIssueSubject.Cell(Exact.Space, new LilPoint(0, 0, 1)));
+      Assert.True(editorIssues.Count == 1 && editorIssues[0].Code == EnIssueCode.MapEntityOverlap, "The editor reports the same overlap.");
+    }
+
+    [Fact]
+    public void Validate_PictureBehindAWardrobe_ReportsOverlap_AsTheEditorDoes()
+    {
+      // Arrange: A wardrobe 0.08 m from the south wall, then a raw picture on the wall behind it.
+      var editor = Exact.CreateEditor();
+      editor.AddEntity(Exact.Grid(Exact.Wardrobe, new Vector3(1.5f, 0.08f, 0f), new LilPoint(1, 0, 0), EnMount.Floor));
+      var editorIssues = AddRaw(editor, Exact.OnSouthWall(Exact.Picture, 1.5f, 1.5f, 1));
+
+      // Act: Validate.
+      var result = Validate(editor.Map);
+
+      // Assert: The grown wardrobe overlaps it, as the editor reports.
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(2), LilIssueSubject.Entity(1), LilIssueSubject.Cell(Exact.Space, new LilPoint(1, 0, 1)));
+      Assert.True(editorIssues.Count == 1 && editorIssues[0].Code == EnIssueCode.MapEntityOverlap, "The editor reports the same overlap.");
+    }
+
+    [Fact]
+    public void Validate_PictureMostlyOffItsWall_ReportsMountContactLow_AsTheEditorDoes()
+    {
+      // Arrange: A raw picture resting on 75% of the south wall, reaching over column 3, which has none.
+      var editor = Exact.CreateEditor();
+      var editorIssues = AddRaw(editor, Exact.OnSouthWall(Exact.Picture, 2.925f, 0.5f, 2));
+
+      // Act: Validate.
+      var result = Validate(editor.Map);
+
+      // Assert: Low contact at column 3's face, as the editor reports.
+      var face = LilIssueSubject.Face(Exact.Space, new LilFaceRef(new LilPoint(3, 0, 0), EnDimension.Y));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityMountContactLow, LilIssueSubject.Entity(1), face);
+      Assert.True(editorIssues.Count == 1 && editorIssues[0].Code == EnIssueCode.MapEntityMountContactLow && editorIssues[0].Subjects[^1] == face,
+        "The editor reports the same face.");
+    }
+  }
 }

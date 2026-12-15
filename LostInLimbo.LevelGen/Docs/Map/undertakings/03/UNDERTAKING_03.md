@@ -209,6 +209,7 @@ An entity piece carries the entity type's key, the entity's position (moved off 
 | Key | Source | Mesh | Material | Extra |
 |---|---|---|---|---|
 | `debug.geo.wall` | face | unit box scaled to (1, thickness, 1) | finish of each side | – |
+| `debug.geo.wall.thick` | face | unit box scaled to (1, thickness, 1); the placeholder's one 0.5 m wall | finish of each side | – |
 | `debug.geo.slab` | face | unit box scaled to (1, thickness, 1) | finish of each side | – |
 | `debug.geo.door` | opening | door frame plus threshold (bottom inset band) | dark wood brown; threshold lighter | static, no leaf |
 | `debug.geo.window` | opening | window frame plus glass pane | light grey frame, translucent glass with blue tint | – |
@@ -223,10 +224,11 @@ An entity piece carries the entity type's key, the entity's position (moved off 
 | `debug.ent.carpet` | entity | type box, 2.0 × 2.0 × 0.01 m | deep red | – |
 | `debug.ent.painting` | entity | type box, 0.8 × 0.05 × 0.6 m | blue | – |
 | `debug.ent.wallclock` | entity | type box, 0.3 × 0.05 × 0.3 m | white | – |
+| `debug.ent.picture` | entity | type box, 0.25 × 0.02 × 0.3 m; up to 3 on one wall face | coral | – |
 | `debug.ent.bookcase` | entity | open shelf from the type (`ShelfLayout`), drawn for any type with a surface for its `Bottom` rest face below its top (surfaces for other rest faces are ignored): back and sides filling the gaps between the box and those surfaces, and a 2 cm board under each surface; 0.8 × 0.3 × 1.8 m | pale tan | no facing tab: the open front shows the facing |
 | `debug.ent.book` | entity | type box, 0.25 × 0.18 × 0.05 m | teal | – |
 | `debug.ent.vase` | entity | type box, 0.15 × 0.15 × 0.45 m | lavender | – |
-| `debug.feat.stairs.straight` | feature | ceil(rise / 0.18) solid steps filling the scaled box (`StairsLayout`): pivot at the middle of the near end's bottom edge, local +Y along the climb, scale (width, length, rise) | stone grey | other stair shapes stay unknown until a builder emits them |
+| `debug.feat.stairs.straight` | feature | ceil(rise / 0.18) solid steps filling the scaled box (`StairsLayout`): pivot at the middle of the near end's bottom edge, local +Y along the climb, scale (width, length, rise); beside a thicker wall the pivot is already shifted off it (full width) | stone grey | other stair shapes stay unknown until a builder emits them |
 | `debug.feat.ladder` | feature | two 5 cm rails 0.45 m across, 0.1 m off the wall, with a rung every 0.3 m (`LadderLayout`): pivot at the bottom middle of the wall face, local +Y away from the wall, scale (1, 1, height) | steel grey | a `Hole` opening has no piece: the missing slab face is the hole |
 | any other key | – | unit box | magenta error | – |
 

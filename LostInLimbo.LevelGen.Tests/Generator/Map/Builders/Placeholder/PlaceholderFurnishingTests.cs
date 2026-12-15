@@ -8,6 +8,7 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Stats;
+using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
@@ -292,16 +293,19 @@ public sealed class PlaceholderFurnishingTests
 
           foreach (var cell in floor.Cells().Where(cell => !reserved.Contains(cell)))
           {
-            // Act: Ask about the unturned spawn (the fallback facing) on the cell, as when the spawn is placed.
-            var issues = editor.FindEntityConflicts(new LilEntitySpec
+            // Act: Ask about the unturned spawn (the fallback facing) on the cell, nudged off a thick wall, as when the
+            // spawn is placed.
+            var spec = new LilEntitySpec
             {
               Kind = EnEntityKind.Spawn, Type = spawn.Type, SpaceId = spawn.SpaceId, Position = new Vector3(cell.X + 0.5f, cell.Y + 0.5f, cell.Z),
               Anchor = cell, Mount = EnMount.Floor, Rotation = Quaternion.Identity,
-            });
+            };
+            var nudged = PlacementNudge.TryNudge(editor, spec);
 
             // Assert: It fits, so with the free cells of the sweep test the spawn is always placed. (Turned 45°, it often
             // doesn't: beside a wall it claims the wall's face, refused under a window.)
-            Assert.True(issues.Count == 0, $"{sizeX} × {sizeY}, seed {seed}, {cell}: {string.Join("; ", issues.Select(issue => issue.Message))}");
+            Assert.True(nudged is not null,
+              $"{sizeX} × {sizeY}, seed {seed}, {cell}: {string.Join("; ", editor.FindEntityConflicts(spec).Select(issue => issue.Message))}");
           }
         }
       }
@@ -898,7 +902,10 @@ public sealed class PlaceholderFurnishingTests
         var (map, _) = FurnishedRoom(size, size, seed);
         var floorProps = EntitiesOf(map, FloorProps).Select(entity => ItemOf(map, entity)).ToList();
         var area = floorProps.Sum(FloorArea);
-        var wallItems = EntitiesOf(map, WallItems).Count;
+        // A group of small pictures on one face counts once.
+        var wallEntities = EntitiesOf(map, WallItems);
+        var wallItems = wallEntities.Count(entity => ItemOf(map, entity) != Picture)
+          + wallEntities.Where(entity => ItemOf(map, entity) == Picture).Select(entity => (entity.Anchor, entity.Mount)).Distinct().Count();
 
         // Assert: The floor area is within the budget; wall items within their cap.
         Assert.True(area >= minArea && area <= maxArea, $"Size {size}, seed {seed}: area {area}, expected {minArea}..{maxArea}.");
@@ -924,6 +931,62 @@ public sealed class PlaceholderFurnishingTests
       Assert.True((FloorArea(Chair), FloorArea(Table), FloorArea(Carpet), FloorArea(Wardrobe)) == (1, 2, 4, 1),
         $"Areas: chair {FloorArea(Chair)}, table {FloorArea(Table)}, carpet {FloorArea(Carpet)}, wardrobe {FloorArea(Wardrobe)}.");
       Assert.True(WallItemCap(new LilBox(new LilPoint(0, 0, 0), new LilPoint(4, 4, 3))) == 4, "Wall item cap of a 4 × 4 room.");
+    }
+  }
+
+  #endregion
+
+  #region Exact placement
+
+  /// <summary>Small pictures in groups on one face, and furniture nudged off the thick wall.</summary>
+  public sealed class ExactPlacementTests
+  {
+    /// <summary>Room sizes and seeds swept.</summary>
+    private static readonly (int X, int Y)[] Sizes = [(5, 5), (8, 8)];
+
+    /// <summary>Seeds swept.</summary>
+    private static readonly long[] ManySeeds = Enumerable.Range(0, 40).Select(seed => (long)seed).ToArray();
+
+    [Fact]
+    public void Pictures_SomeFaceHoldsSeveral_NoneMoreThanTheMax()
+    {
+      var most = 0;
+      foreach (var (sizeX, sizeY) in Sizes)
+        foreach (var seed in ManySeeds)
+        {
+          // Arrange/Act: A furnished room; its pictures by wall face (anchor and mount).
+          var (map, _) = FurnishedRoom(sizeX, sizeY, seed);
+          var byFace = EntitiesOf(map, Picture).GroupBy(entity => (entity.Anchor, entity.Mount)).Select(group => group.Count()).ToList();
+
+          // Assert: No face holds more than the group allows.
+          Assert.True(byFace.All(count => count <= MaxPicturesPerFace), $"{sizeX} × {sizeY}, seed {seed}: pictures per face {string.Join(", ", byFace)}.");
+          most = Math.Max(most, byFace.DefaultIfEmpty().Max());
+        }
+
+      // Assert: Some face holds more than one.
+      Assert.True(most >= 2, $"At most {most} pictures on one face over the sweep.");
+    }
+
+    [Fact]
+    public void FurnitureByTheThickWall_IsDrawnClearOfIt_AndSomeReachesIntoTheNextCell()
+    {
+      var reaching = 0;
+      foreach (var (sizeX, sizeY) in Sizes)
+        foreach (var seed in ManySeeds)
+        {
+          // Arrange/Act: A furnished room and its validation.
+          var (map, _) = FurnishedRoom(sizeX, sizeY, seed);
+          var issues = new MapValidator(map, CnfValidMapOpt.Default with { Enabled = true }).Validate().Issues;
+
+          // Assert: Nothing is drawn into a wall.
+          var hits = issues.Where(issue => issue.Code == EnIssueCode.MapEntityHitsBoundary).ToList();
+          Assert.True(hits.Count == 0, $"{sizeX} × {sizeY}, seed {seed}: {string.Join(" | ", hits.Select(issue => issue.Message))}");
+          // A 1.6 × 0.8 m table covers 2 cells; nudged off a wall, it reaches into a third row or column.
+          reaching += EntitiesOf(map, Table).Count(entity => Footprint(map, entity).Size.X * Footprint(map, entity).Size.Y > 2);
+        }
+
+      // Assert: Some tables were nudged into the next cells.
+      Assert.True(reaching > 0, "No table reached into the next cell over the sweep.");
     }
   }
 

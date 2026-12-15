@@ -274,6 +274,95 @@ public sealed class MapRealizerPlaceholderTests
       Assert.True(Near(piece.Scale, new Vector3(1, 5, Storey)), $"{direction}: scale {piece.Scale}.");
     }
 
+    /// <summary>Adds a movement-blocking wall type of a thickness and puts it on the faces of a rect.</summary>
+    private static void AddWall(LevelMapEditor editor, float thickness, LilFaceRect rect)
+    {
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = $"wall.{thickness}", Kind = EnBoundaryKind.Wall, Thickness = thickness,
+        Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable,
+      });
+      editor.FillFaces(TestMaps.Stairs.Space, rect, new LilFace(wall, 0, 0, 0));
+    }
+
+    [Theory]
+    [InlineData(EnDir.N)]
+    [InlineData(EnDir.E)]
+    public void StairsPiece_BesideAThickWall_IsShiftedOffIt_AtFullWidth(EnDir direction)
+    {
+      // Arrange: A Straight staircase along the row or column at 0, with a 0.5 m wall on its min side (plane 0 across
+      // the climb) along its whole length and height.
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      var across = direction == EnDir.N ? EnDimension.X : EnDimension.Y;
+      AddWall(editor, 0.5f, new LilFaceRect(across, 0, 0, 0, 5, 4));
+      var id = editor.AddFeature(TestMaps.Stairs.Spec(EnFeatureShape.Straight, StraightBox(direction), direction));
+
+      // Act: Realize.
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: Full width; the middle moved off the wall by half its thickness, so the side against the wall starts
+      // at its surface.
+      var piece = PieceOf(editor.Map, EnPieceSource.Feature, id);
+      var expected = direction == EnDir.N ? new Vector3(0.75f, 0, FloorTop) : new Vector3(0, 0.75f, FloorTop);
+      Assert.True(Near(piece.Position, expected), $"{direction}: pivot {piece.Position}.");
+      Assert.True(Near(piece.Scale, new Vector3(1, 5, Storey)), $"{direction}: scale {piece.Scale}.");
+    }
+
+    [Fact]
+    public void StairsPiece_BetweenTwoWalls_SitsMidwayBetweenTheirSurfaces_AndTheThickestPartCounts()
+    {
+      // Arrange: A Straight staircase heading N in column x = 0. On plane X = 0 a 0.15 m wall, with one 0.5 m face
+      // at y = 2; on plane X = 1 a 0.15 m wall.
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      AddWall(editor, 0.15f, new LilFaceRect(EnDimension.X, 0, 0, 0, 5, 4));
+      AddWall(editor, 0.15f, new LilFaceRect(EnDimension.X, 1, 0, 0, 5, 4));
+      AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 0, 2, 1, 1, 1));
+      var id = editor.AddFeature(TestMaps.Stairs.Spec(EnFeatureShape.Straight, StraightBox(EnDir.N), EnDir.N));
+
+      // Act: Realize.
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: Full width; the middle between the two surfaces (0.25 and 1 − 0.075).
+      var piece = PieceOf(editor.Map, EnPieceSource.Feature, id);
+      Assert.True(Near(piece.Scale, new Vector3(1, 5, Storey)), $"Scale {piece.Scale}.");
+      Assert.True(Near(piece.Position, new Vector3((0.25f + 1 - 0.075f) / 2, 0, FloorTop)), $"Pivot {piece.Position}.");
+    }
+
+    [Fact]
+    public void Stairs_AfterASideWallIsAdded_AreRedoneLikeAFullRealization()
+    {
+      // Arrange: A realized Straight staircase heading N, free-standing.
+      var (editor, id) = StairsMap(EnDir.N);
+      var map = editor.Map;
+
+      // Act: Put a 0.5 m wall on plane X = 1 along it, then realize.
+      AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 1, 0, 0, 5, 4));
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: The piece moved off the wall toward −X, as in a full realization.
+      var piece = PieceOf(map, EnPieceSource.Feature, id);
+      Assert.True(MathF.Abs(piece.Position.X - 0.25f) <= Tolerance, $"Pivot {piece.Position}.");
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
+    }
+
+    [Fact]
+    public void StairsPiece_BesideAWallThatDoesNotBlock_IsUnchanged()
+    {
+      // Arrange: A Straight staircase heading N with a 0.5 m railing that does not block movement on plane X = 0.
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      var railing = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "railing", Kind = EnBoundaryKind.Railing, Thickness = 0.5f });
+      editor.FillFaces(TestMaps.Stairs.Space, new LilFaceRect(EnDimension.X, 0, 0, 0, 5, 4), new LilFace(railing, 0, 0, 0));
+      var id = editor.AddFeature(TestMaps.Stairs.Spec(EnFeatureShape.Straight, StraightBox(EnDir.N), EnDir.N));
+
+      // Act: Realize.
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: Full width, centred in the column.
+      var piece = PieceOf(editor.Map, EnPieceSource.Feature, id);
+      Assert.True(Near(piece.Position, new Vector3(0.5f, 0, FloorTop)) && Near(piece.Scale, new Vector3(1, 5, Storey)),
+        $"Pivot {piece.Position}, scale {piece.Scale}.");
+    }
+
     [Fact]
     public void StairsWithoutArrivalFloor_GetNoPiece()
     {

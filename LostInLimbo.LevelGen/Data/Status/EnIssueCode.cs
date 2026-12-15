@@ -325,6 +325,13 @@ public enum EnIssueCode : ushort
   /// the realization offset (its root's, when carried) reaches into the boundary's thickness. Touching is allowed.
   /// </summary>
   MapEntityHitsBoundary,
+  /// <summary>
+  /// A mounted entity on the grid rests on too little of its mount: less than 80% of its face turned toward the mount,
+  /// projected onto the mount plane, lies over faces of its footprint that support the mount and have no opening.
+  /// Not reported when the anchor's mounted face has no support (<see cref="MapEntityMountUnsupported"/>) or the entity
+  /// covers an opening (<see cref="MapEntityBlocksOpening"/>).
+  /// </summary>
+  MapEntityMountContactLow,
   /// <summary>A <c>Reserve</c> entity's type claims no slots (occupancy none), so it reserves nothing.</summary>
   MapEntityReserveClaimsNothing,
   /// <summary>A piece's source fields don't fit its kind, or its source object lies in another space.</summary>

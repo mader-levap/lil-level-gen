@@ -20,6 +20,11 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// grid at the bottom of their chain) share their slots, since they are tested against each other exactly. Such a
 /// slot keeps its root and the set of its holders; anything else conflicts with every one of them.
 /// </para>
+/// <para>
+/// Entities on the grid whose types have <see cref="EnOccupancy.Exact"/> form one more such group,
+/// <see cref="ExactGroup"/>: they share their slots with each other, and the caller tests each pair box against box
+/// (<see cref="FindExactCandidates"/>).
+/// </para>
 /// <para>Derived data, never stored in the map. Deterministic: every query result is ordered by entity id.</para>
 /// </remarks>
 internal sealed class SlotOccupancy
@@ -27,7 +32,24 @@ internal sealed class SlotOccupancy
   /// <summary>Slot → id of its non-reservation holder on the grid.</summary>
   private readonly Dictionary<LilSlotRef, int> _holders = [];
 
-  /// <summary>Slot → its carried holders and their common root; never an empty set.</summary>
+  /// <summary>
+  /// Group of the entities on the grid that share slots exactly (<see cref="EnOccupancy.Exact"/>); carried groups are
+  /// named by their root's id, which is positive.
+  /// </summary>
+  public const int ExactGroup = -1;
+
+  /// <summary>
+  /// The group an entity's slots belong to: its root's id when carried, <see cref="ExactGroup"/> for an exact entity
+  /// on the grid that is not a reservation, else 0 (no group).
+  /// </summary>
+  /// <param name="kind">Kind of the entity.</param>
+  /// <param name="occupancy">Occupancy of its type.</param>
+  /// <param name="rootId">Id of its root when carried; 0 on the grid.</param>
+  /// <returns>The group.</returns>
+  public static int GroupOf(EnEntityKind kind, EnOccupancy occupancy, int rootId) =>
+    rootId != 0 ? rootId : kind != EnEntityKind.Reserve && (occupancy & EnOccupancy.Exact) != 0 ? ExactGroup : 0;
+
+  /// <summary>Slot → its grouped holders (carried on one root, or exact) and their group; never an empty set.</summary>
   private readonly Dictionary<LilSlotRef, SharedHolders> _sharedHolders = [];
 
   /// <summary>Slot → ids of its reservation holders, ascending; never an empty set.</summary>
@@ -42,20 +64,21 @@ internal sealed class SlotOccupancy
 
   /// <summary>
   /// Find the live entities that would conflict with an entity of a kind claiming slots, each with the first shared
-  /// cell (in slot order). Carried holders on the claimant's own root don't conflict.
+  /// cell (in slot order). Holders in the claimant's own group don't conflict (carried on its root: tested exactly by
+  /// the caller; exact: see <see cref="FindExactCandidates"/>).
   /// </summary>
   /// <param name="kind">Kind of the claiming entity.</param>
-  /// <param name="root">Id of its root when it is carried; 0 when it stands on the grid.</param>
+  /// <param name="group">Its group (<see cref="GroupOf"/>); 0 for none.</param>
   /// <param name="slots">Its claimed slots, as <see cref="Api.Map.EntityFootprint"/> lists them.</param>
   /// <returns>Holder id → first shared cell, in ascending holder id order; empty when nothing conflicts.</returns>
-  public SortedDictionary<int, LilPoint> FindOverlaps(EnEntityKind kind, int root, IReadOnlyList<LilSlotRef> slots)
+  public SortedDictionary<int, LilPoint> FindOverlaps(EnEntityKind kind, int group, IReadOnlyList<LilSlotRef> slots)
   {
     var firstShared = new SortedDictionary<int, LilPoint>();
     var checkReserves = Conflicts(kind, EnEntityKind.Reserve);
     foreach (var slot in slots)
     {
       if (_holders.TryGetValue(slot, out var holder)) AddFirst(firstShared, holder, slot.Cell);
-      if (_sharedHolders.TryGetValue(slot, out var shared) && (root == 0 || shared.Root != root))
+      if (_sharedHolders.TryGetValue(slot, out var shared) && (group == 0 || shared.Group != group))
         foreach (var id in shared.Ids) AddFirst(firstShared, id, slot.Cell);
       if (checkReserves && _reserveHolders.TryGetValue(slot, out var reserves))
         foreach (var reserve in reserves) AddFirst(firstShared, reserve, slot.Cell);
@@ -63,20 +86,37 @@ internal sealed class SlotOccupancy
     return firstShared;
   }
 
-  /// <summary>Whether a non-reservation entity holds a slot: on the grid, or carried.</summary>
+  /// <summary>
+  /// The exact holders (<see cref="ExactGroup"/>) of any of the slots, each with the first shared cell (in slot order):
+  /// the entities an exact claimant must be tested against box against box.
+  /// </summary>
+  /// <param name="slots">The claimant's slots.</param>
+  /// <returns>Holder id → first shared cell, in ascending holder id order.</returns>
+  public SortedDictionary<int, LilPoint> FindExactCandidates(IReadOnlyList<LilSlotRef> slots)
+  {
+    var firstShared = new SortedDictionary<int, LilPoint>();
+    foreach (var slot in slots)
+    {
+      if (_sharedHolders.TryGetValue(slot, out var shared) && shared.Group == ExactGroup)
+        foreach (var id in shared.Ids) AddFirst(firstShared, id, slot.Cell);
+    }
+    return firstShared;
+  }
+
+  /// <summary>Whether a non-reservation entity holds a slot: on the grid, or in a group (carried or exact).</summary>
   /// <param name="slot">The slot.</param>
   /// <returns>True when anything but a reservation holds it.</returns>
   public bool HasBlockingHolder(LilSlotRef slot) => _holders.ContainsKey(slot) || _sharedHolders.ContainsKey(slot);
 
   /// <summary>
-  /// Record an entity's slots. A non-reservation slot already held keeps its holders, except that a carried entity
-  /// joins the holders of its own root.
+  /// Record an entity's slots. A non-reservation slot already held keeps its holders, except that an entity in a group
+  /// joins the holders of its own group.
   /// </summary>
   /// <param name="kind">Kind of the entity.</param>
   /// <param name="id">Its id.</param>
-  /// <param name="root">Id of its root when it is carried; 0 when it stands on the grid.</param>
+  /// <param name="group">Its group (<see cref="GroupOf"/>); 0 for none.</param>
   /// <param name="slots">Its claimed slots.</param>
-  public void Hold(EnEntityKind kind, int id, int root, IReadOnlyList<LilSlotRef> slots)
+  public void Hold(EnEntityKind kind, int id, int group, IReadOnlyList<LilSlotRef> slots)
   {
     foreach (var slot in slots)
     {
@@ -89,21 +129,21 @@ internal sealed class SlotOccupancy
 
       if (_holders.ContainsKey(slot)) continue;
       var hasShared = _sharedHolders.TryGetValue(slot, out var shared);
-      if (root == 0)
+      if (group == 0)
       {
         if (!hasShared) _holders.Add(slot, id);
       }
-      else if (!hasShared) _sharedHolders.Add(slot, new SharedHolders(root, id));
-      else if (shared!.Root == root) shared.Ids.Add(id);
+      else if (!hasShared) _sharedHolders.Add(slot, new SharedHolders(group, id));
+      else if (shared!.Group == group) shared.Ids.Add(id);
     }
   }
 
   /// <summary>Forget an entity's slots, only where it is a holder; the other holders of a slot keep it.</summary>
   /// <param name="kind">Kind of the entity.</param>
   /// <param name="id">Its id.</param>
-  /// <param name="root">Id of its root when it is carried; 0 when it stands on the grid.</param>
+  /// <param name="group">Its group (<see cref="GroupOf"/>); 0 for none.</param>
   /// <param name="slots">Its claimed slots.</param>
-  public void Release(EnEntityKind kind, int id, int root, IReadOnlyList<LilSlotRef> slots)
+  public void Release(EnEntityKind kind, int id, int group, IReadOnlyList<LilSlotRef> slots)
   {
     foreach (var slot in slots)
     {
@@ -112,11 +152,11 @@ internal sealed class SlotOccupancy
         if (_reserveHolders.TryGetValue(slot, out var reserves) && reserves.Remove(id) && reserves.Count == 0)
           _reserveHolders.Remove(slot);
       }
-      else if (root == 0)
+      else if (group == 0)
       {
         if (_holders.TryGetValue(slot, out var holder) && holder == id) _holders.Remove(slot);
       }
-      else if (_sharedHolders.TryGetValue(slot, out var shared) && shared.Root == root && shared.Ids.Remove(id) && shared.Ids.Count == 0)
+      else if (_sharedHolders.TryGetValue(slot, out var shared) && shared.Group == group && shared.Ids.Remove(id) && shared.Ids.Count == 0)
         _sharedHolders.Remove(slot);
     }
   }
@@ -127,20 +167,20 @@ internal sealed class SlotOccupancy
     if (!firstShared.ContainsKey(holder)) firstShared.Add(holder, cell);
   }
 
-  /// <summary>Carried holders of one slot, all on the same root.</summary>
+  /// <summary>Grouped holders of one slot, all in the same group (one root, or exact).</summary>
   private sealed class SharedHolders
   {
     /// <summary>Start with one holder.</summary>
-    /// <param name="root">Id of the holders' root.</param>
+    /// <param name="group">The holders' group.</param>
     /// <param name="id">Id of the first holder.</param>
-    public SharedHolders(int root, int id)
+    public SharedHolders(int group, int id)
     {
-      Root = root;
+      Group = group;
       Ids = [id];
     }
 
-    /// <summary>Id of the holders' root.</summary>
-    public int Root { get; }
+    /// <summary>The holders' group: their root's id, or <see cref="ExactGroup"/>.</summary>
+    public int Group { get; }
 
     /// <summary>Ids of the holders, ascending.</summary>
     public SortedSet<int> Ids { get; }

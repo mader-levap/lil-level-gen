@@ -290,12 +290,16 @@ internal static class MapRules
   public static bool IsValidBoundaryThickness(float thickness, bool isEntryZero) =>
     isEntryZero ? thickness == 0f : float.IsFinite(thickness) && thickness > 0f && thickness < 1f;
 
-  /// <summary>Whether an entity type's occupancy is valid: only defined bits, and none at all on entry 0.</summary>
+  /// <summary>
+  /// Whether an entity type's occupancy is valid: only defined bits, <see cref="EnOccupancy.Exact"/> only with
+  /// <see cref="EnOccupancy.Surface"/> or <see cref="EnOccupancy.Body"/> (it shares what they claim), and none at all on entry 0.
+  /// </summary>
   /// <param name="occupancy">The occupancy flags.</param>
   /// <param name="isEntryZero">Whether the entity type is entry 0.</param>
   /// <returns><see langword="true"/> when the occupancy is valid.</returns>
   public static bool IsValidOccupancy(EnOccupancy occupancy, bool isEntryZero) =>
-    EnumBytes.HasOnlyDefinedBits(occupancy) && (!isEntryZero || occupancy == EnOccupancy.None);
+    EnumBytes.HasOnlyDefinedBits(occupancy) && (!isEntryZero || occupancy == EnOccupancy.None)
+    && ((occupancy & EnOccupancy.Exact) == 0 || (occupancy & (EnOccupancy.Surface | EnOccupancy.Body)) != 0);
 
   /// <summary>
   /// Whether an entity type's local box is valid. Entry 0 has a zero box. Other entries have finite corners

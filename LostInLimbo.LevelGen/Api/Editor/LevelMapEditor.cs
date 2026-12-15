@@ -231,7 +231,8 @@ public sealed partial class LevelMapEditor
   /// <returns>Its index in <see cref="LilMap.EntityTypes"/> (never 0).</returns>
   /// <exception cref="ArgumentNullException"><paramref name="spec"/> or its key is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">
-  /// The key is empty, an occupancy bit is undefined, or the box is invalid: a corner not finite or outside
+  /// The key is empty, an occupancy bit is undefined or <see cref="EnOccupancy.Exact"/> comes without
+  /// <see cref="EnOccupancy.Surface"/> or <see cref="EnOccupancy.Body"/>, or the box is invalid: a corner not finite or outside
   /// the coordinate limits, <c>BoxMin</c> above <c>BoxMax</c> on an axis, or a <see cref="EnOccupancy.Body"/>
   /// box without a positive extent on every axis; the surfaces are null or invalid (a corner not finite or outside the
   /// coordinate limits, min above max on an axis, an empty standing area, outside the box, or on a type without
@@ -245,7 +246,7 @@ public sealed partial class LevelMapEditor
     if (spec is null) throw new ArgumentNullException(nameof(spec));
     CheckKey(spec.Key, nameof(spec));
     if (!MapRules.IsValidOccupancy(spec.Occupancy, isEntryZero: false))
-      throw new ArgumentException($"Occupancy {spec.Occupancy} uses undefined bits.", nameof(spec));
+      throw new ArgumentException($"Occupancy {spec.Occupancy} uses undefined bits, or Exact without Surface or Body.", nameof(spec));
     if (!MapRules.IsValidEntityTypeBox(spec.BoxMin, spec.BoxMax, spec.Occupancy, isEntryZero: false))
       throw new ArgumentException(
         $"Entity type box {spec.BoxMin}..{spec.BoxMax} is invalid: corners must be finite and within the coordinate limits, min at most max on every axis, and a Body box needs volume.",

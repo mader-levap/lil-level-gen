@@ -97,6 +97,21 @@ public sealed class WorldCopyTests
   }
 
   [Fact]
+  public void Copy_OfExactMap_KeepsTheExactBit()
+  {
+    // Arrange: The exact room, whose pictures share a wall face.
+    var source = new LilWorld { Map = TestMaps.Exact.Create() };
+
+    // Act: Copy it.
+    var copy = WorldCopy.Copy(source);
+
+    // Assert: Equal, the exact bit included.
+    Assert.NotNull(copy);
+    DeepAssert.Equal(source, copy);
+    Assert.Equal(EnOccupancy.Surface | EnOccupancy.Exact, copy.Map.EntityTypes[TestMaps.Exact.Picture].Occupancy);
+  }
+
+  [Fact]
   public void Copy_WithNullSource_ReturnsNull()
   {
     // Act: Copy a null source.

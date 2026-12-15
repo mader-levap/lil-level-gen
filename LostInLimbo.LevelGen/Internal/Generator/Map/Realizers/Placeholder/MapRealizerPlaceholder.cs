@@ -78,8 +78,10 @@ internal static class MapRealizerPlaceholder
   /// <summary>
   /// Prefix of a staircase's piece key, followed by its shape in lower case (<c>debug.feat.stairs.straight</c>). Pivot at
   /// the middle of the near end's bottom edge, on the lower floor's top; local +Y along the climb; scale (width,
-  /// length, rise), so the steps fill the scaled unit box. Source <see cref="EnPieceSource.Feature"/>. None without a
-  /// floor at either end.
+  /// length, rise), so the steps fill the scaled unit box. Beside a movement-blocking boundary on one long side, the
+  /// piece keeps its width and moves off it by half the thickest one there, so the steps start at its surface and
+  /// reach that far past the box's other side; with such boundaries on both sides it sits midway between their
+  /// surfaces. Source <see cref="EnPieceSource.Feature"/>. None without a floor at either end.
   /// </summary>
   public const string StairsKeyPrefix = "debug.feat.stairs.";
 
@@ -600,10 +602,15 @@ internal static class MapRealizerPlaceholder
       var (lower, _) = StairRules.Ends(feature.Box, direction, feature.Shape);
       var (length, width) = StairRules.Extents(feature.Box, direction);
       var (dx, dy) = direction.GetOffset();
+      // Off a wall along one long side, at full width; between walls on both sides, midway between their surfaces.
+      var (minSide, maxSide) = dx != 0 ? (EnMount.YMinus, EnMount.YPlus) : (EnMount.XMinus, EnMount.XPlus);
+      var minInset = SideInset(map, space, feature.Box, minSide);
+      var maxInset = SideInset(map, space, feature.Box, maxSide);
+      var shift = minInset > 0 && maxInset > 0 ? (minInset - maxInset) / 2 : minInset - maxInset;
       // The near end's outer edge, across the middle of the width, at the lower floor's top.
       var bottom = StairRules.FloorTop(map, space, lower.Min) ?? lower.Min.Z;
-      var x = dx != 0 ? (dx > 0 ? lower.Min.X : lower.Max.X) : lower.Min.X + lower.Size.X / 2f;
-      var y = dy != 0 ? (dy > 0 ? lower.Min.Y : lower.Max.Y) : lower.Min.Y + lower.Size.Y / 2f;
+      var x = dx != 0 ? (dx > 0 ? lower.Min.X : lower.Max.X) : lower.Min.X + lower.Size.X / 2f + shift;
+      var y = dy != 0 ? (dy > 0 ? lower.Min.Y : lower.Max.Y) : lower.Min.Y + lower.Size.Y / 2f + shift;
       editor.AddPiece(editor.Intern(StairsKey(feature.Shape)), feature.SpaceId, new Vector3(x, y, bottom), MapRules.YawTowards(direction),
         new Vector3(width, length, rise), new LilPieceSource(EnPieceSource.Feature, null, null, feature.Id), default);
     }
@@ -611,6 +618,24 @@ internal static class MapRealizerPlaceholder
     {
       AddLadderPiece(editor, feature);
     }
+  }
+
+  /// <summary>
+  /// How far a wall on one side of a staircase's box reaches into it, metres: half the thickness of the thickest
+  /// movement-blocking boundary on that side's outer faces (all layers), 0 when there is none. Cells outside the
+  /// coordinate limits are skipped.
+  /// </summary>
+  private static float SideInset(LilMap map, LilSpace space, LilBox box, EnMount side)
+  {
+    var thickest = 0f;
+    foreach (var cell in MapRules.MountedLayer(box, side).Cells())
+    {
+      if (!CoordinateLimits.IsCellInLimits(cell)) continue;
+      var (face, _) = FaceAddressing.FaceOf(cell, side);
+      var boundary = map.BoundaryTypes[space.GetFace(face).BoundaryType];
+      if ((boundary.Flags & EnBoundaryFlags.BlocksMovement) != 0) thickest = MathF.Max(thickest, boundary.Thickness);
+    }
+    return thickest / 2;
   }
 
   /// <summary>One piece for a ladder (see <see cref="LadderKey"/>).</summary>

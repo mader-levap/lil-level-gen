@@ -291,8 +291,9 @@ internal static partial class MapObjectChecks
   /// (<see cref="EntityPlacementRules.CheckPlacement"/>) and overlap with an earlier entity (subjects: the entity,
   /// the holder, the first shared cell; one issue per holder, ascending). In id order; on a contested slot the
   /// lower id is the holder. Reservations never collide with each other (<see cref="SlotOccupancy.Conflicts"/>).
-  /// A carried entity with a fit support claims its slots outside its root's footprint, shared with the other entities
-  /// on that root, and its body is tested exactly against theirs, except its own supports below
+  /// Two exact entities on the grid (<see cref="EnOccupancy.Exact"/>) sharing a slot overlap only when their boxes do
+  /// (<see cref="ExactRules"/>). A carried entity with a fit support claims its slots outside its root's footprint,
+  /// shared with the other entities on that root, and its body is tested exactly against theirs, except its own supports below
   /// (<see cref="EnIssueCode.MapEntityStackOverlap"/>; subjects: the entity, the earlier one); with an unfit support it
   /// claims nothing.
   /// </summary>
@@ -319,10 +320,20 @@ internal static partial class MapObjectChecks
       EntityPlacementRules.CheckPlacement(map, space, entity, type, root ?? entity, slots, name, issues, subject);
 
       var rootId = root?.Id ?? 0;
-      foreach (var (holder, cell) in occupancy.FindOverlaps(entity.Kind, rootId, slots))
+      var group = SlotOccupancy.GroupOf(entity.Kind, type.Occupancy, rootId);
+      var overlaps = occupancy.FindOverlaps(entity.Kind, group, slots);
+      if (group == SlotOccupancy.ExactGroup)
+      {
+        foreach (var (holder, cell) in occupancy.FindExactCandidates(slots))
+        {
+          var other = map.Entities[holder - 1];
+          if (!overlaps.ContainsKey(holder) && ExactRules.Overlaps(map, space, entity, type, other, map.EntityTypes[other.Type])) overlaps.Add(holder, cell);
+        }
+      }
+      foreach (var (holder, cell) in overlaps)
         issues.Error(EnIssueCode.MapEntityOverlap, $"{name} overlaps entity {holder} in cell {Format(cell)}.",
           subject, LilIssueSubject.Entity(holder), LilIssueSubject.Cell(entity.SpaceId, cell));
-      occupancy.Hold(entity.Kind, entity.Id, rootId, slots);
+      occupancy.Hold(entity.Kind, entity.Id, group, slots);
       if (root is null || (type.Occupancy & EnOccupancy.Body) == 0) continue;
 
       if (!bodiesByRoot.TryGetValue(rootId, out var bodies)) bodiesByRoot.Add(rootId, bodies = []);

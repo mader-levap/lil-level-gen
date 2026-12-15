@@ -238,6 +238,24 @@ public sealed class StackingRulesTests
     }
 
     [Fact]
+    public void ContactFraction_OverSeveralRectangles_AddsTheirShares()
+    {
+      // Arrange: A 1 × 1 square over the join of two unit cells (x 0..1 and 1..2), half on each; a third cell elsewhere.
+      var square = new[] { new Vector2(0.5f, 0f), new Vector2(1.5f, 0f), new Vector2(1.5f, 1f), new Vector2(0.5f, 1f) };
+      var left = (new Vector2(0f, 0f), new Vector2(1f, 1f));
+      var right = (new Vector2(1f, 0f), new Vector2(2f, 1f));
+      var far = (new Vector2(5f, 0f), new Vector2(6f, 1f));
+
+      // Act: Measure over each set.
+      var both = StackingRules.ContactFraction(square, [left, right]);
+      var one = StackingRules.ContactFraction(square, [left, far]);
+      var none = StackingRules.ContactFraction(square, []);
+
+      // Assert: The shares add up.
+      Assert.True(MathF.Abs(both - 1f) < Tolerance && MathF.Abs(one - 0.5f) < Tolerance && none == 0f, $"Both {both}, one {one}, none {none}.");
+    }
+
+    [Fact]
     public void ContactFraction_DegenerateFace_CountsItsCentre()
     {
       // Arrange: A face with no area (a line), its centre on the cover, then off it.

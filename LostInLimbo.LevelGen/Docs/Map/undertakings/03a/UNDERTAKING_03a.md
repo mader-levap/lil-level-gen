@@ -15,9 +15,9 @@ Design background:
 - S2 built 2026-12-14 (library, and the editor app on package 0.0.25); confirmed in the app 2026-12-14.
 - B1 built 2026-12-14 (library, and the editor app on package 0.0.26).
 - S3 built 2026-12-14 (library, and the editor app on package 0.0.28).
-- G1 designed 2026-12-14. Do not execute without an explicit command.
 - R1 built 2026-12-15 (library, and the editor app on package 0.0.28, together with S3's part); confirmed in the app 2026-12-15.
 - W1 built 2026-12-15 (library; the editor app needs nothing, since reservations are never realized).
+- G1 built 2026-12-15 (library; the editor app's part waits for a pack).
 - Stop after every phase.
 
 ## Goals
@@ -270,20 +270,21 @@ Stacked items may stand anywhere on a surface while 80% of their contact face li
 - W1's walkable cells ("no non-reservation entity holds the volume") stay cell-based: a shared cell is still held, so a bed reaching 0.3 m into a cell blocks a path through it.
 
 **Contact rule for mounts** (shared with stacking).
-- A mounted entity's face turned toward its mount (its back on a wall, its bottom on a floor, its top on a ceiling) must lie flat on the mount plane, and at least `MinContactFraction` of it must lie over **supported faces** of that plane: faces where `HasSupport` holds and that have no opening.
+- The face of a mounted entity's box turned most toward its mount (its back on a wall, its bottom on a floor, its top on a ceiling) is projected onto the mount plane, and at least `MinContactFraction` of that projection must lie over **supported faces** of the plane: faces where `HasSupport` holds and that have no opening. There is no flatness check: a tilted crate on the floor passes, and an entity hovering off its mount is `MapEntityMountOffPlane`.
 - `StackingRules.ContactFraction` sums over a list of rectangles: a stacked item gets its one surface, a mounted entity the supported unit faces its footprint touches in the plane. They don't overlap, so the clipped areas add up.
 - A picture can't hang in the air, and a bed may reach partly over a hole, but not far. Entities at today's default positions cover 100%, so nothing existing changes.
-- A new code, `MapEntityMountContactLow` (the grid twin of `MapEntityNotOnSurface`): checked with the other placement rules (`EntityPlacementRules`), once the footprint is known; its subjects are the entity and the first unsupported face it touches. `MapEntityMountUnsupported` keeps its narrow meaning (no support at the anchor's mounted face, checked first, for features too), and when it fires the contact check is skipped, so one cause gives one issue.
+- A new code, `MapEntityMountContactLow` (the grid twin of `MapEntityNotOnSurface`): checked with the other placement rules (`EntityPlacementRules`), once the footprint is known; its subjects are the entity and the first unsupported face it touches. `MapEntityMountUnsupported` keeps its narrow meaning (no support at the anchor's mounted face, checked first, for features too), and when it fires the contact check is skipped, so one cause gives one issue. It is skipped too after a footprint problem or `MapEntityBlocksOpening`.
 
 **Nudging off a wall** (for builders).
-- An internal builder part, `PlacementNudge`: for a spec refused only by `MapEntityHitsBoundary`, it moves the entity along that face's normal by the reported depth plus `PositionEpsilon`. It keeps the result when the pivot still lies in the anchor cell and `FindEntityConflicts` is empty, else it gives up.
+- An internal builder part, `PlacementNudge`: for a spec refused only by `MapEntityHitsBoundary`, it moves the entity along that face's normal, away from the face toward the box's centre, by the reported depth plus `PositionEpsilon`, then re-anchors it to the footprint cell holding the moved pivot. It repeats this for at most one move per axis (a corner takes two) and keeps the first spec `FindEntityConflicts` accepts; it gives up on any other code, a second hit on a moved axis, or after the last move. The editor gains an internal `FindBoundaryHit` for it.
 - Editor users place pictures by `Position` directly; the editor needs no new API. A public snapping query can come later if the editor app wants one.
 
 **What stays separate.** Anchors and chunk ownership, mounts, slots and reservations, crossings, boundary volumes and openings belong to the grid; `SupportFrame`, compartments and headroom belong to stacking. The two share the contact maths, the flat overlap test and the placeholder's spot sampling with overhang (from `TryPlaceOnSurface`). Treating the floor as a support of carried entities would merge more, at the cost of a large refactor for little gain.
 
 **Placeholder.**
-- Its wall items and the furniture placed against walls become `Exact`. A wall face may get up to `MaxPicturesPerFace` (3) small pictures, placed at random spots on the face through the contact rule.
+- Its wall items and the furniture placed against walls become `Exact`. A wall face may get up to `MaxPicturesPerFace` (3) small pictures, placed at random spots on the face through the contact rule: a placed picture tries for up to 2 more on its face, each with chance `PictureGroupChance` (0.5); a group counts as one wall item.
 - One of its four walls, picked by a seeded draw, is an outer wall `ThickWallThickness` (0.5 m) thick; the other three stay at `WallThickness` (0.15 m). Floor furniture by the thick wall is nudged into the next cell, so the app shows the nudge. Doors and windows in that wall work as before.
+- Stairs by a thicker wall shift off it, as the ladder does, at full width (user decision): the placeholder realizer moves the piece by half of the thickest movement-blocking boundary on that long side of the box, so the steps start at the wall's surface and reach as far past the box's other side. With such walls on both sides, a full-width piece can't clear both, so it sits midway between their surfaces.
 
 ---
 ## Phases
@@ -381,7 +382,7 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - **G1. Exact placement on cell surfaces** (after S3):
   - `EnOccupancy.Exact` and its type check; the exact group in `SlotOccupancy`; the grown-box and flat-plane tests;
   - the contact rule for mounts, with `ContactFraction` over several rectangles, and `MapEntityMountContactLow`, in the editor and the validator;
-  - `PlacementNudge`; the placeholder's pictures, `Exact` furniture and its one thick wall;
+  - `PlacementNudge`; the placeholder's pictures, `Exact` furniture and its one thick wall; stairs shifted off thicker walls;
   - docs: `GENERATOR.md` (`EnOccupancy`), MAP-NOTES D10 (the overlap rule gains the `Exact` exception).
   - Tests:
     - two `Exact` pictures side by side on one wall face are allowed; overlapping, they are refused (`MapEntityOverlap`); an `Exact` picture and one without the flag on one face are refused, as now;
@@ -389,10 +390,11 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
     - an `Exact` painting behind an `Exact` wardrobe 0.05 m from the wall is refused (the grown box);
     - a reservation still keeps an `Exact` entity out of its cells;
     - a picture with 85% of its back on the wall is allowed, one with 75% refused (`MapEntityMountContactLow`); an unsupported anchor face gives only `MapEntityMountUnsupported`; a picture over an opening is refused, as now; every entity at its default position passes;
-    - a bed by a 0.6 m wall is refused, the nudge moves it into the next cell, and the result is allowed; a nudge that would move the pivot out of its anchor cell gives up;
+    - a table by a 0.6 m wall is refused, the nudge moves it into the next cell, and the result is allowed; a nudge that moves the pivot out of its anchor cell re-anchors; a corner takes two moves; a nudge into a held cell, or a spec with another conflict, gives up;
+    - a stairs piece beside a 0.5 m wall is shifted off it at full width; between two walls it sits midway between their surfaces; beside a railing it is unchanged;
     - the validator agrees with the editor on each case;
     - the placeholder room has one wall 0.5 m thick and three at 0.15 m; it has faces with several pictures, furniture by the thick wall reaches into the next cell and is drawn clear of it, the room validates clean, and the same seed gives the same world.
-  - Confirmed in the app: the thick wall, nudged furniture beside it, and several pictures on one face.
+  - Confirmed in the app: the thick wall, nudged furniture beside it, several pictures on one face, and stairs shifted off the wall.
 
 ## Done when
 
@@ -439,3 +441,13 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - 2026-12-15: R1 confirmed in the app: placeholder rooms sometimes get stairs or a ladder onto the roof.
 - 2026-12-15: W1 built. Decided with the user: a type has one box, so each path run size gets its own type, `reserve.path.len<L>.z<H>` (first `len<L>.rows<R>`; renamed by the user, since R is a height along Z; `len` kept over `l`, which reads like `1`), made on first use; one reservation per run, as D11 says. Refined while building: a run also breaks where the column height changes; each target searches toward the network (Dijkstra over cell and heading, cost cells then turns); the climb's target is its approach cell (`RoomClimb.Approach`); routing reads the editor's occupancy index (`IsVolumeHeld`), so it uses exactly the slots `AddEntity` checks; the spawn takes the free floor cell nearest the centre, since a path may cross the centre; the user asked that it always be placed, so a cell that refuses its drawn facing is tried facing north (turned 45° beside a wall it claims the wall's face). The seed sweep runs clean; mean entities 14.2 → 15.1 (the paths), mean pieces unchanged (219.9 → 219.8).
 - 2026-12-15: the ladder's clearance shrinks to its column (user decision): a ladder is thin and stands against its cell's wall side, so a climber fits in its cell, and the path to its approach keeps the cell in front clear. The spot rule is unchanged (neither the column nor the approach in front of a door). `PathKeeper` adds no run for a target already on the network.
+- 2026-12-15: G1 planned with the user: the nudge re-anchors to the footprint cell holding the moved pivot instead of giving up (the placeholder's 2-cell table has its pivot on the plane between its cells, so about half its nudges would fail); the contact rule is projection only (the face turned most toward the mount, projected onto its plane; no flatness check, so a tilted crate on the floor passes); stairs by a thicker wall shift off it, like the ladder (this also ends the 0.075 m clip at 0.15 m walls).
+- 2026-12-15: G1 built in the library (the editor app's part waits for a pack). Refined while building:
+  - the contact check is skipped after a footprint problem or `MapEntityBlocksOpening`, not only after `MapEntityMountUnsupported`;
+  - a picture group counts as one wall item toward `WallItemCap`;
+  - items placed with a reservation are not nudged (the reservation must fit as drawn); furniture without one, and the spawn, are;
+  - the thick wall is drawn before the doors, so the room's other draws keep their order;
+  - the floor furniture weights take types with `Body` and without `Surface`, since `Exact` makes an equality test on the occupancy miss the wardrobe;
+  - the bed of the design is the placeholder's 2-cell table in the tests;
+  - the stairs keep their full width (user decision, after a first version also narrowed them to stay inside their box): they reach up to half the wall's thickness past the box's open side;
+  The seed sweep runs clean; mean entities 15.1 → 16.5 (picture groups), mean pieces 219.8 → 221.2.

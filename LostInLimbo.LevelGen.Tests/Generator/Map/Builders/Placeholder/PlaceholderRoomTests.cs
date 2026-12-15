@@ -50,7 +50,7 @@ public sealed class PlaceholderRoomTests
 
   /// <summary>
   /// The six shell surfaces with the expected boundary key and finishes (side A, side B): floor, ceiling, then the
-  /// walls -X, +X, -Y, +Y.
+  /// walls -X, +X, -Y, +Y. A wall's key is the thin wall's; one wall is thick instead (<see cref="ThickWallIndex"/>).
   /// </summary>
   private static (string Name, LilFaceRect Rect, string Boundary, string FinishA, string FinishB)[] Surfaces(LilBox room)
   {
@@ -64,6 +64,21 @@ public sealed class PlaceholderRoomTests
       ("-Y wall", new(EnDimension.Y, min.Y, min.X, min.Z, size.X, size.Z), "debug.geo.wall", "debug.fin.facade", "debug.fin.wallpaper"),
       ("+Y wall", new(EnDimension.Y, min.Y + size.Y, min.X, min.Z, size.X, size.Z), "debug.geo.wall", "debug.fin.wallpaper", "debug.fin.facade"),
     ];
+  }
+
+  /// <summary>
+  /// Index of the thick wall in <see cref="PlaceholderRoom.Walls"/> order (−X, +X, −Y, +Y), read from the boundary type
+  /// of each wall's first face; −1 when no wall is thick.
+  /// </summary>
+  private static int ThickWallIndex(LilMap map)
+  {
+    var walls = Surfaces(Room(map)).Skip(2).ToArray();
+    for (var index = 0; index < walls.Length; index++)
+    {
+      var face = map.Spaces[0].GetFace(walls[index].Rect.Faces().First());
+      if (BoundaryKey(map, face.BoundaryType) == PlaceholderRoom.ThickWallKey) return index;
+    }
+    return -1;
   }
 
   /// <summary>Live doorways' rects.</summary>
@@ -97,16 +112,32 @@ public sealed class PlaceholderRoomTests
         var map = CompletedMap(seed);
         var space = map.Spaces[0];
 
-        // Act/Assert: Every face of every surface, except those the stairs cleared, carries the expected boundary type and side finishes.
-        foreach (var (name, rect, boundary, finishA, finishB) in Surfaces(Room(map)))
-          foreach (var faceRef in rect.Faces().Where(faceRef => !InsideFeature(map, faceRef)))
+        // Act/Assert: Every face of every surface, except those the stairs cleared, carries the expected boundary type
+        // (the thick wall's on the thick wall) and side finishes.
+        var thick = ThickWallIndex(map);
+        var surfaces = Surfaces(Room(map));
+        for (var index = 0; index < surfaces.Length; index++)
+          foreach (var faceRef in surfaces[index].Rect.Faces().Where(faceRef => !InsideFeature(map, faceRef)))
           {
+            var (name, _, wallBoundary, finishA, finishB) = surfaces[index];
+            var boundary = index - 2 == thick ? PlaceholderRoom.ThickWallKey : wallBoundary;
             var face = space.GetFace(faceRef);
             var actual = (BoundaryKey(map, face.BoundaryType), FinishKey(map, face.FinishA), FinishKey(map, face.FinishB));
             Assert.True(actual == (boundary, finishA, finishB),
               $"Seed {seed}, {name} face {faceRef}: {actual}, expected {(boundary, finishA, finishB)}.");
           }
       }
+    }
+
+    [Fact]
+    public void Shell_HasOneThickWall_EachWallSometimes()
+    {
+      // Arrange/Act: The thick wall of each seed.
+      var thick = Seeds.Select(seed => ThickWallIndex(CompletedMap(seed))).ToList();
+
+      // Assert: Always one; over the seeds, every wall.
+      Assert.True(thick.All(index => index >= 0), $"Thick walls by seed: {string.Join(", ", thick)}.");
+      Assert.True(thick.Distinct().Count() == 4, $"Thick walls by seed: {string.Join(", ", thick)}.");
     }
 
     [Fact]
@@ -142,12 +173,14 @@ public sealed class PlaceholderRoomTests
       var types = map.BoundaryTypes.Skip(1).ToDictionary(type => map.Strings[type.Key]);
       var finishes = map.Finishes.Skip(1).Select(finish => map.Strings[finish.Key]).ToHashSet();
 
-      // Assert: Both boundary types as specified, and the five finishes.
+      // Assert: The three boundary types as specified, and the five finishes.
       Assert.True(types.TryGetValue("debug.geo.wall", out var wall)
         && wall is { Kind: EnBoundaryKind.Wall, Thickness: 0.15f } && wall.Flags == flags, "Wall type missing or wrong.");
       Assert.True(types.TryGetValue("debug.geo.slab", out var slab)
         && slab is { Kind: EnBoundaryKind.Slab, Thickness: 0.2f } && slab.Flags == flags, "Slab type missing or wrong.");
-      Assert.True(types.Count == 2, $"Boundary types: {string.Join(", ", types.Keys)}.");
+      Assert.True(types.TryGetValue("debug.geo.wall.thick", out var thickWall)
+        && thickWall is { Kind: EnBoundaryKind.Wall, Thickness: 0.5f } && thickWall.Flags == flags, "Thick wall type missing or wrong.");
+      Assert.True(types.Count == 3, $"Boundary types: {string.Join(", ", types.Keys)}.");
       string[] expectedFinishes = ["debug.fin.wallpaper", "debug.fin.ceiling", "debug.fin.floor.wood", "debug.fin.roof", "debug.fin.facade"];
       Assert.True(finishes.SetEquals(expectedFinishes), $"Finishes: {string.Join(", ", finishes)}.");
     }

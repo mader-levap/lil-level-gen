@@ -227,6 +227,21 @@ public sealed class MapSerializationTests
     }
 
     [Fact]
+    public void ExactOccupancy_RoundTrips()
+    {
+      // Arrange: The exact room, whose pictures share a wall face.
+      var map = TestMaps.Exact.Create();
+
+      // Act: Save and load it.
+      var loaded = Load(Save(map)).Map;
+
+      // Assert: Identical, the exact bit included.
+      DeepAssert.Equal(map, loaded);
+      var occupancy = loaded.EntityTypes[TestMaps.Exact.Picture].Occupancy;
+      Assert.True(occupancy == (EnOccupancy.Surface | EnOccupancy.Exact), $"Loaded occupancy: {occupancy}.");
+    }
+
+    [Fact]
     public void OpeningLocks_RoundTripInOrder()
     {
       // Arrange: The fixture with a second lock on its first opening.

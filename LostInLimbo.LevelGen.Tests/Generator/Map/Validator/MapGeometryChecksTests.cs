@@ -190,6 +190,7 @@ public sealed class MapGeometryChecksTests
     [Theory]
     [InlineData(1, (EnOccupancy)0x80)]
     [InlineData(0, EnOccupancy.Surface)]
+    [InlineData(1, EnOccupancy.Exact)]
     public void EntityTypeOccupancyInvalid_IsReported(int index, EnOccupancy occupancy)
     {
       // Arrange: The occupancy.

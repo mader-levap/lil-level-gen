@@ -22,4 +22,12 @@ public enum EnOccupancy : byte
   /// face it is mounted on. For anything with real depth: furniture, lamps, a player spawn.
   /// </summary>
   Body = 2,
+  /// <summary>
+  /// Exact sharing, with <see cref="Surface"/> or <see cref="Body"/> (never alone): two entities on the grid whose
+  /// types both have it may claim the same slots, and are then tested against each other box against box, so several
+  /// small pictures fit on one wall face. A body counts as reaching a movement-blocking face it comes within
+  /// <see cref="MapTolerances.WallContactDistance"/> of, so nothing hides behind a wardrobe. Every other pair conflicts
+  /// on a shared slot as without the flag. Ignored by reservations and carried entities.
+  /// </summary>
+  Exact = 4,
 }

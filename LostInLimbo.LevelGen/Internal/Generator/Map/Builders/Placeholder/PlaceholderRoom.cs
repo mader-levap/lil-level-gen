@@ -12,7 +12,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 
 /// <summary>
 /// Geometry of the placeholder room: the debug boundary type and finish tables, the closed shell (floor slab,
-/// ceiling slab, four walls), its openings (one or two doorways, at least one window) and at most one way onto the roof
+/// ceiling slab, four walls, one of them a thick outer wall), its openings (one or two doorways, at least one window) and at most one way onto the roof
 /// (stairs, or else a ladder with a hole above it).
 /// </summary>
 /// <remarks>
@@ -22,7 +22,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// and on the plus walls. Walls are listed in the fixed order −X, +X, −Y, +Y; wall columns ascend along U.
 /// </para>
 /// <para>
-/// Random draws, in order: the doors (<see cref="PickDoors"/>); the way onto the roof (<see cref="AddClimb"/>); one
+/// Random draws, in order: the thick wall (one draw over <see cref="Walls"/>, <see cref="ThickWallThickness"/> thick; the
+/// other three are <see cref="WallThickness"/>); the doors (<see cref="PickDoors"/>); the way onto the roof (<see cref="AddClimb"/>); one
 /// window roll per remaining wall column, then the fallback window if no roll succeeded, then one join roll per pair of
 /// windows in neighbouring columns of one wall (a joined pair is part of one wide window:
 /// <see cref="EnObjectLinkKind.Joined"/>). Deterministic for the same room and random sequence.
@@ -54,6 +55,12 @@ internal static class PlaceholderRoom
 
   /// <summary>Wall thickness, in metres.</summary>
   public const float WallThickness = 0.15f;
+
+  /// <summary>Key of the thick wall boundary type (one outer wall of the room).</summary>
+  public const string ThickWallKey = "debug.geo.wall.thick";
+
+  /// <summary>Thickness of the thick wall, in metres: enough that furniture beside it is nudged into the next cell.</summary>
+  public const float ThickWallThickness = 0.5f;
 
   /// <summary>Slab thickness, in metres.</summary>
   public const float SlabThickness = 0.2f;
@@ -159,7 +166,8 @@ internal static class PlaceholderRoom
   /// <param name="Room">Room box (cells, inclusive min, exclusive max).</param>
   /// <param name="Doors">The doors' wall columns (rows 0–1): one or two, in placement order, each on its own wall.</param>
   /// <param name="Climb">The way onto the roof, or null.</param>
-  internal sealed record RoomLayout(LilBox Room, IReadOnlyList<WallColumn> Doors, RoomClimb? Climb);
+  /// <param name="ThickWall">The wall that is <see cref="ThickWallThickness"/> thick.</param>
+  internal sealed record RoomLayout(LilBox Room, IReadOnlyList<WallColumn> Doors, RoomClimb? Climb, RoomWall ThickWall);
 
   /// <summary>The way onto the roof: stairs or a ladder.</summary>
   /// <param name="Kind"><see cref="EnFeatureKind.Stairs"/> or <see cref="EnFeatureKind.Ladder"/>.</param>
@@ -180,7 +188,7 @@ internal static class PlaceholderRoom
   internal readonly record struct StairsSpot(RoomWall Wall, int FirstU, bool ClimbsToPlusU);
 
   /// <summary>Indices of the debug table entries.</summary>
-  private sealed record Tables(ushort Wall, ushort Slab, ushort Wallpaper, ushort Ceiling, ushort Floor, ushort Roof, ushort Facade);
+  private sealed record Tables(ushort Wall, ushort ThickWall, ushort Slab, ushort Wallpaper, ushort Ceiling, ushort Floor, ushort Roof, ushort Facade);
 
   #endregion
 
@@ -189,14 +197,16 @@ internal static class PlaceholderRoom
   /// </summary>
   /// <param name="context">Step context (editor and random).</param>
   /// <param name="inside">The room area; its bounds are the room box.</param>
-  /// <returns>The room box and the doors' columns.</returns>
+  /// <returns>The room box, the doors' columns, the way onto the roof and the thick wall.</returns>
   /// <exception cref="InvalidOperationException">The area owns no cells.</exception>
   public static RoomLayout Build(MapBuildContext context, LilMapArea inside)
   {
     if (inside.Bounds is not { } room) throw new InvalidOperationException($"Area {inside.Id} owns no cells.");
     var editor = context.Editor;
     var tables = AddTables(editor);
-    BuildShell(editor, inside.SpaceId, room, tables);
+    var walls = Walls(room);
+    var thickWall = walls[context.Random.NextInt(walls.Count)];
+    BuildShell(editor, inside.SpaceId, room, tables, thickWall);
 
     var doors = PickDoors(context.Random, room, Walls(room));
     foreach (var door in doors) AddDoor(context, inside.SpaceId, room, door);
@@ -212,7 +222,7 @@ internal static class PlaceholderRoom
         Kind = EnObjectLinkKind.Joined, A = LilMapObjectRef.Opening(windows[index]), B = LilMapObjectRef.Opening(windows[index + 1]),
       });
     }
-    return new RoomLayout(room, doors, climb);
+    return new RoomLayout(room, doors, climb, thickWall);
   }
 
   /// <summary>
@@ -493,13 +503,17 @@ internal static class PlaceholderRoom
   private static Tables AddTables(LevelMapEditor editor)
   {
     var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = WallKey, Kind = EnBoundaryKind.Wall, Flags = ShellFlags, Thickness = WallThickness });
+    var thickWall = editor.AddBoundaryType(new LilBoundaryTypeSpec
+    {
+      Key = ThickWallKey, Kind = EnBoundaryKind.Wall, Flags = ShellFlags, Thickness = ThickWallThickness,
+    });
     var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = SlabKey, Kind = EnBoundaryKind.Slab, Flags = ShellFlags, Thickness = SlabThickness });
-    return new Tables(wall, slab, editor.AddFinish(WallpaperKey), editor.AddFinish(CeilingKey), editor.AddFinish(FloorKey),
+    return new Tables(wall, thickWall, slab, editor.AddFinish(WallpaperKey), editor.AddFinish(CeilingKey), editor.AddFinish(FloorKey),
       editor.AddFinish(RoofKey), editor.AddFinish(FacadeKey));
   }
 
-  /// <summary>Floor, ceiling and the four walls.</summary>
-  private static void BuildShell(LevelMapEditor editor, int spaceId, LilBox room, Tables tables)
+  /// <summary>Floor, ceiling and the four walls, one of them thick.</summary>
+  private static void BuildShell(LevelMapEditor editor, int spaceId, LilBox room, Tables tables, RoomWall thickWall)
   {
     // Slabs: U = X, V = Y.
     editor.FillFaces(spaceId, new LilFaceRect(EnDimension.Z, room.Min.Z, room.Min.X, room.Min.Y, room.Size.X, room.Size.Y),
@@ -510,9 +524,10 @@ internal static class PlaceholderRoom
     // Walls: U along the wall, V = Z; the room is on side B of a minus wall and side A of a plus wall.
     foreach (var wall in Walls(room))
     {
+      var type = wall == thickWall ? tables.ThickWall : tables.Wall;
       var face = wall.IsPlus
-        ? new LilFace(tables.Wall, tables.Wallpaper, tables.Facade, 0)
-        : new LilFace(tables.Wall, tables.Facade, tables.Wallpaper, 0);
+        ? new LilFace(type, tables.Wallpaper, tables.Facade, 0)
+        : new LilFace(type, tables.Facade, tables.Wallpaper, 0);
       editor.FillFaces(spaceId, new LilFaceRect(wall.Axis, wall.Plane, wall.MinU, room.Min.Z, wall.SizeU, room.Size.Z), face);
     }
   }
