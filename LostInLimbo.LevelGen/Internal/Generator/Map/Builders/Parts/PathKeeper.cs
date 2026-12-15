@@ -32,9 +32,9 @@ internal sealed record PathResult(IReadOnlyList<int> ReservationIds, IReadOnlyLi
 /// faces that don't block movement.
 /// </para>
 /// <para>
-/// The first walkable target is the root. Each further target, in order, joins the network built so far by the route
-/// from it to the nearest network cell: fewest cells, then fewest turns; ties by heading (−X, +X, −Y, +Y), then by
-/// cell (Z, Y, X). Its cells join the network, so the paths form a tree. A route is cut into straight runs (sharing
+/// The first walkable target is the root. Each further target, in order, joins the network built so far (a target
+/// already on it adds nothing) by the route from it to the nearest network cell: fewest cells, then fewest turns; ties
+/// by heading (−X, +X, −Y, +Y), then by cell (Z, Y, X). Its cells join the network, so the paths form a tree. A route is cut into straight runs (sharing
 /// their corner cells, and breaking where the column height changes); each run is a reservation whose box fills its
 /// columns inset by <see cref="Inset"/>, so it claims the cells' volumes and no faces (a rug on the path and a painting
 /// beside it stay allowed). Its type is <c>{prefix}reserve.path.len{L}.z{H}</c> (length L, height H, in cells): one type per run size, since a type
@@ -100,6 +100,7 @@ internal static class PathKeeper
         network.Add(target);
         continue;
       }
+      if (network.Contains(target)) continue; // already on a path: joined, nothing to add
       if (FindRoute(walker, target, network) is not { } route || !TryReserve(editor, walker, route, typeKeyPrefix, added))
       {
         unjoined.Add(target);

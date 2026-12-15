@@ -144,6 +144,21 @@ public sealed class PathKeeperTests
     }
 
     [Fact]
+    public void TargetAlreadyOnThePath_AddsNoRun()
+    {
+      // Arrange: The room.
+      var editor = CreateEditor();
+      var map = editor.Map;
+
+      // Act: Join both ends of row 2, then a target in the middle of that row.
+      var result = Join(editor, At(0, 2), At(SizeX - 1, 2), At(3, 2));
+
+      // Assert: The middle target is already on the path: it is joined, with no one-cell run of its own.
+      var reservation = Assert.Single(Reservations(map));
+      Assert.True(result.Unjoined.Count == 0 && result.ReservationIds.SequenceEqual([reservation.Id]), $"Reservations: {Describe(map)}.");
+    }
+
+    [Fact]
     public void SingleTarget_AddsNothing()
     {
       // Arrange: The room.

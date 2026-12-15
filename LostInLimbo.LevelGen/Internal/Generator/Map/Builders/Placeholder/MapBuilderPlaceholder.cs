@@ -23,8 +23,9 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// (tag <see cref="RestTag"/>) owning the rest of the box, finalized at once.
 /// </para>
 /// <para>
-/// <c>inside</c> takes two steps. First its shell, doors and windows (<see cref="PlaceholderRoom"/>) and the door
-/// clearance reservations, while the doors are known (<see cref="PlaceholderFurnishing.Reserve"/>); the area becomes
+/// <c>inside</c> takes two steps. First its shell, doors, windows and way onto the roof (<see cref="PlaceholderRoom"/>),
+/// then its reservations, while the doors are known (<see cref="PlaceholderFurnishing.Reserve"/>): the door clearances,
+/// the climb's clearance and the walking paths joining them; the area becomes
 /// building at <see cref="GeometryBuiltStage"/>. Then the rest of its entities, which need only the room box
 /// (<see cref="PlaceholderFurnishing.Furnish"/>); the area is finalized. Deterministic.
 /// </para>

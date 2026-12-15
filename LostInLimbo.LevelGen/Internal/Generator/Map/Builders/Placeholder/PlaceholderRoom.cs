@@ -166,7 +166,8 @@ internal static class PlaceholderRoom
   /// <param name="FeatureId">Id of the feature.</param>
   /// <param name="Reserved">
   /// Room cells kept clear for it, the room's height: the stairs' cells in the room and their landing, or the ladder's
-  /// column and its approach (the next cell towards the room).
+  /// column alone (a ladder is thin and stands against its cell's wall side, so a climber fits in its cell; the path to
+  /// <paramref name="Approach"/> keeps the cell in front clear).
   /// </param>
   /// <param name="Along">The reserved cells' long direction, away from the wall for a ladder, the climb for stairs.</param>
   /// <param name="Approach">The floor cell one steps on from: the stairs' landing, or the ladder's approach; a path target.</param>
@@ -373,7 +374,8 @@ internal static class PlaceholderRoom
   {
     var clearances = doors.Select(door => CellBeside(door, room.Min.Z)).ToList();
     return WallColumns(room)
-      .Where(column => !HasOpening(space, room, column) && !clearances.Any(cell => LadderReserved(column, room).Contains(cell)))
+      .Where(column => !HasOpening(space, room, column)
+        && !clearances.Any(cell => cell == CellBeside(column, room.Min.Z) || cell == LadderApproach(column, room)))
       .ToList();
   }
 
@@ -405,23 +407,19 @@ internal static class PlaceholderRoom
       PassableFrom = EnOpeningPass.Both,
     });
     editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Feature(id), B = LilMapObjectRef.Opening(hole) });
-    var inward = Inward(column.Wall);
-    var (ix, iy) = inward.GetOffset();
-    return new RoomClimb(EnFeatureKind.Ladder, id, LadderReserved(column, room), inward, new LilPoint(cell.X + ix, cell.Y + iy, cell.Z));
+    return new RoomClimb(EnFeatureKind.Ladder, id, new LilBox(cell, new LilPoint(1, 1, room.Size.Z)), Inward(column.Wall), LadderApproach(column, room));
   }
 
   /// <summary>The stairs' room cells and their landing, the room's height.</summary>
   private static LilBox StairsReserved(StairsSpot spot, LilBox room) =>
     Run(spot.Wall, spot.ClimbsToPlusU ? spot.FirstU - 1 : spot.FirstU, StairsLength + 1, room.Min.Z, room.Size.Z);
 
-  /// <summary>A ladder's column and its approach, the room's height.</summary>
-  private static LilBox LadderReserved(WallColumn column, LilBox room)
+  /// <summary>A ladder's approach: the floor cell in front of its column, one cell towards the room.</summary>
+  private static LilPoint LadderApproach(WallColumn column, LilBox room)
   {
     var cell = CellBeside(column, room.Min.Z);
-    var wall = column.Wall;
-    var min = wall.IsPlus ? (wall.Axis == EnDimension.X ? cell with { X = cell.X - 1 } : cell with { Y = cell.Y - 1 }) : cell;
-    var size = wall.Axis == EnDimension.X ? new LilPoint(2, 1, room.Size.Z) : new LilPoint(1, 2, room.Size.Z);
-    return new LilBox(min, size);
+    var (ix, iy) = Inward(column.Wall).GetOffset();
+    return new LilPoint(cell.X + ix, cell.Y + iy, cell.Z);
   }
 
   /// <summary>Whether a wall column's room cell, on the window row, lies in the climb's reserved cells.</summary>

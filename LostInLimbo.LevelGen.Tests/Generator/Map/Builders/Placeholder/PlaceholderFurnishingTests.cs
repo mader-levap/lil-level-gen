@@ -471,7 +471,7 @@ public sealed class PlaceholderFurnishingTests
     }
 
     [Fact]
-    public void ClimbClearance_CoversTheClimbAndItsWayIn_IsBoundToIt_AndHoldsNothingElse()
+    public void ClimbClearance_CoversTheClimbAndTheStairsLanding_IsBoundToIt_AndHoldsNothingElse()
     {
       var climbs = new HashSet<EnFeatureKind>();
       foreach (var seed in Enumerable.Range(0, 100))
@@ -488,18 +488,19 @@ public sealed class PlaceholderFurnishingTests
         }
         climbs.Add(climb.Kind);
 
-        // Act: The climb's room cells and the cell one steps onto it from: the stairs' landing before the near end, or the
-        // cell in front of the ladder.
+        // Act: The climb's room cells, plus for stairs the landing before the near end. A ladder is thin and stands
+        // against its cell's wall side, so its own column is enough (the path keeps its approach clear).
         var cells = new LilBox(climb.Box.Min, new LilPoint(climb.Box.Size.X, climb.Box.Size.Y, room.Size.Z));
-        var (dx, dy) = climb.Kind == EnFeatureKind.Stairs
-          ? climb.Direction!.Value.GetOffset()
-          : ((int)InwardNormal(climb.Mount).X, (int)InwardNormal(climb.Mount).Y);
-        var from = climb.Kind == EnFeatureKind.Stairs ? StairRules.Ends(climb.Box, climb.Direction!.Value, climb.Shape).Lower.Min : climb.Box.Min;
-        var step = climb.Kind == EnFeatureKind.Stairs ? -1 : 1;
-        var wayIn = new LilPoint(from.X + step * dx, from.Y + step * dy, from.Z);
-        var min = new LilPoint(Math.Min(cells.Min.X, wayIn.X), Math.Min(cells.Min.Y, wayIn.Y), cells.Min.Z);
-        var max = new LilPoint(Math.Max(cells.Max.X, wayIn.X + 1), Math.Max(cells.Max.Y, wayIn.Y + 1), cells.Max.Z);
-        var expected = new LilBox(min, new LilPoint(max.X - min.X, max.Y - min.Y, max.Z - min.Z));
+        var expected = cells;
+        if (climb.Kind == EnFeatureKind.Stairs)
+        {
+          var (dx, dy) = climb.Direction!.Value.GetOffset();
+          var lower = StairRules.Ends(climb.Box, climb.Direction!.Value, climb.Shape).Lower.Min;
+          var landing = new LilPoint(lower.X - dx, lower.Y - dy, lower.Z);
+          var min = new LilPoint(Math.Min(cells.Min.X, landing.X), Math.Min(cells.Min.Y, landing.Y), cells.Min.Z);
+          var max = new LilPoint(Math.Max(cells.Max.X, landing.X + 1), Math.Max(cells.Max.Y, landing.Y + 1), cells.Max.Z);
+          expected = new LilBox(min, new LilPoint(max.X - min.X, max.Y - min.Y, max.Z - min.Z));
+        }
 
         // Assert: One clearance of the climb's kind, footprint exactly those cells, bound to the climb.
         var reserve = Assert.Single(reserves);

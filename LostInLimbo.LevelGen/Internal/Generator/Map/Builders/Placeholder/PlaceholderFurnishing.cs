@@ -269,8 +269,11 @@ internal static class PlaceholderFurnishing
   /// <summary>Stairs clearance: the stairs' room cells and their landing (<see cref="ItemDef.ClimbClearance"/>).</summary>
   public static readonly ItemDef StairsClearance = ItemDef.ClimbClearance("reserve.clearance.stairs", StairsLength + 1);
 
-  /// <summary>Ladder clearance: the ladder's column and its approach (<see cref="ItemDef.ClimbClearance"/>).</summary>
-  public static readonly ItemDef LadderClearance = ItemDef.ClimbClearance("reserve.clearance.ladder", 2);
+  /// <summary>
+  /// Ladder clearance: the ladder's column alone (<see cref="ItemDef.ClimbClearance"/>); a ladder is thin, so a climber
+  /// fits in its cell, and the walking path keeps its approach clear.
+  /// </summary>
+  public static readonly ItemDef LadderClearance = ItemDef.ClimbClearance("reserve.clearance.ladder", 1);
 
   /// <summary>Every item, in the order their types are added.</summary>
   public static readonly IReadOnlyList<ItemDef> Items =
