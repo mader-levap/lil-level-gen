@@ -14,9 +14,10 @@ Design background:
 - S1 built 2026-12-14.
 - S2 built 2026-12-14 (library, and the editor app on package 0.0.25); confirmed in the app 2026-12-14.
 - B1 built 2026-12-14 (library, and the editor app on package 0.0.26).
-- S3 built 2026-12-14 (library; the editor app's part waits for a pack).
+- S3 built 2026-12-14 (library, and the editor app on package 0.0.28).
 - G1 designed 2026-12-14. Do not execute without an explicit command.
-- R1 built 2026-12-15 (library; the editor app's part waits for a pack).
+- R1 built 2026-12-15 (library, and the editor app on package 0.0.28, together with S3's part); confirmed in the app 2026-12-15.
+- W1 built 2026-12-15 (library; the editor app needs nothing, since reservations are never realized).
 - Stop after every phase.
 
 ## Goals
@@ -236,14 +237,16 @@ Phase S3 lifts the one-level limit: a vase on a pile of books, crates on crates,
 MAP-NOTES D11 gives the mechanism: "a path is a chain of reservations, one per straight run of cells. How to route a path is the builder's rule." `PathKeeper` is that rule, shared by every builder.
 
 - **Where:** a builder part (`Builders/Parts/PathKeeper`), used by the placeholder now and by 05's room builders later. It works in one area.
-- **Walkable cells:** cells of the area that are neither solid nor a feature, with a movement-blocking floor below (a slab, or a solid cell). A path's column is that cell plus the area's empty cells above it, up to `ClearanceRows` (2), as for the door clearances; in a storey one cell high, one row.
+- **Walkable cells:** cells of the area that are neither solid nor a feature, with a movement-blocking floor below (a slab, or a solid cell; a `Hole` passes movement, so it is no floor), whose volume no non-reservation entity holds (so a rug doesn't block a path). A path's column is that cell plus the area's empty cells above it, reached through faces that don't block movement, up to `ClearanceHeight` (2 cells), as for the door clearances; in a storey one cell high, one cell.
 - **Targets:** the cells to join: the room cell in front of each doorway, plus any the caller adds (05: its POIs). The first is the root: in 05 the entrance, in the placeholder the door with the lowest id.
-- **Route:** each further target joins the network built so far by the shortest route over walkable cells whose volume no non-reservation entity holds:
+- **Route:** each further target, in the given order, joins the network built so far by the shortest route over walkable cells, searched from the target to the nearest network cell (a Dijkstra over cell and heading, so turns count):
   - fewest cells, then fewest turns; ties by a fixed direction order (−X, +X, −Y, +Y), then by cell order. No randomness;
-  - so the paths form a tree. They may cross other reservations, such as door clearances.
-- **Reservations:** one `Reserve` entity of type `reserve.path` per straight run: a `Body` box filling the run's columns, inset 0.15 m (D11), so it claims volume and no faces: a rug on the path and a painting beside it stay allowed. Runs overlap at their corner cells, which reservations allow. A route is added only when all its runs fit (`FindEntityConflicts`), as D11 asks for an item and its reservations. Paths aren't bound to doors.
+  - the route's cells join the network, so the paths form a tree. They may cross other reservations, such as door clearances.
+- **Reservations:** one `Reserve` entity per straight run: a `Body` box filling the run's columns, inset 0.15 m (D11), so it claims volume and no faces: a rug on the path and a painting beside it stay allowed. A type has one box, so each run size has its own type, `reserve.path.len<L>.z<H>` (L cells long, H cells high, always 1 wide), added on first use under the caller's key prefix (the placeholder's `debug.ent.`). The box lies along the run, its pivot at the run's centre on its floor. Runs overlap at their corner cells, which reservations allow; a run also ends where the column height changes, and the next starts at the cell that changes. A route is added only when all its runs fit (`FindEntityConflicts`), as D11 asks for an item and its reservations. Paths aren't bound to doors.
 - **Failure:** a target without a route gets no path. `PathKeeper` returns the targets it couldn't join, and the caller decides (05 moves the POI). In the placeholder it doesn't happen, since its paths come before its furniture.
-- **Placeholder:** in its `Reserve` step, after the door clearances, `PathKeeper` joins the room's doors, and the foot of its stairs or ladder when R1 is built. Furniture then avoids the paths, so a room with several doors holds a little less; the seed sweep confirms its rooms stay furnished. The editor app needs nothing new: reservations are never realized.
+- **Placeholder:** in its `Reserve` step, after the door and climb clearances, `PathKeeper` joins the room cells in front of its doors (in door order, so the first door is the root), then the stairs' landing or the ladder's approach (`RoomClimb.Approach`). The room is still empty then, so an unjoined target is a bug (`InvalidOperationException`). Furniture then avoids the paths, so a room with several doors holds a little less; the seed sweep confirms its rooms stay furnished. A path may cross the centre cell, so the spawn now takes the free floor cell nearest the centre (fewest cells along X plus Y, then (Y, X)), facing north on a cell that refuses its drawn facing (turned 45° beside a wall it claims the wall's face). Unturned it fits any cell no reservation covers, and over every room size the reservations leave at least half the floor free, so the spawn is always placed. The editor app needs nothing new: reservations are never realized.
+
+![PathKeeper's real output for a 12 × 9 room: five targets joined by seven runs around a partition, furniture and a hole, with a run breaking under a low ceiling](img/path-keeper-example.svg)
 
 ## Exact placement on cell surfaces
 
@@ -366,8 +369,8 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
     - one piece per staircase, remade when the slab at either end changes; a stepped and a full run give the same pieces up to order.
   - Confirmed in the app: the stairs and the ladder reach the roof.
 - **W1. Walking paths:**
-  - `PathKeeper`; the placeholder joins its doors;
-  - docs: MAP-NOTES D11 (`PathKeeper` is the shared routing rule).
+  - `PathKeeper`; the placeholder joins its doors and its climb's approach; the spawn avoids the paths;
+  - docs: MAP-NOTES D11 (`PathKeeper` is the shared routing rule, the per-size keys), `GENERATOR.md` (the placeholder's geometry step), 02 (the spawn rule).
   - Tests:
     - doors on opposite walls give one straight run; doors on adjacent walls give two runs sharing a corner cell; a third door joins the nearest cell of the first path;
     - a route goes around a wardrobe placed first; a rug on a path is allowed, a chair is refused (`MapEntityOverlap`);
@@ -432,3 +435,6 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
   - "too low" follows from the arrival cell, which the box defines, so it shows as "no floor at the arrival" (`MapFeatureRiseUnfit`); the only height check left is that a `Straight` has at least 2 layers (`MapFeatureShapeInvalid`). Lengths are checked against the rise as designed;
   - the climb reservations are full cells up to `ClearanceInset` under the ceiling, so they claim the wall faces beside the climb but not the roof slab with the hole; `MapRules.YawTowards` turns them and the stairs piece;
   - `MapFeatureShapeInvalid` and `MapFeatureRiseUnfit` follow `MapFeatureMountUnsupported` in `EnIssueCode`; `LilFeature.Shape` is one byte after `Mount` in the binary format.
+- 2026-12-15: R1 and S3 in the editor app, on package 0.0.28: `DebugAssetCatalog` knows `debug.feat.stairs.straight` and `debug.feat.ladder`; a new `FeaturePieceReader` checks the feature and the scale (a key over another kind of feature is broken); `StairsLayout` draws solid steps and `LadderLayout` rails and rungs; `ShelfLayout` uses only surfaces for the `Bottom` rest face (S3). U-turn and spiral keys stay unknown until a builder emits them.
+- 2026-12-15: R1 confirmed in the app: placeholder rooms sometimes get stairs or a ladder onto the roof.
+- 2026-12-15: W1 built. Decided with the user: a type has one box, so each path run size gets its own type, `reserve.path.len<L>.z<H>` (first `len<L>.rows<R>`; renamed by the user, since R is a height along Z; `len` kept over `l`, which reads like `1`), made on first use; one reservation per run, as D11 says. Refined while building: a run also breaks where the column height changes; each target searches toward the network (Dijkstra over cell and heading, cost cells then turns); the climb's target is its approach cell (`RoomClimb.Approach`); routing reads the editor's occupancy index (`IsVolumeHeld`), so it uses exactly the slots `AddEntity` checks; the spawn takes the free floor cell nearest the centre, since a path may cross the centre; the user asked that it always be placed, so a cell that refuses its drawn facing is tried facing north (turned 45° beside a wall it claims the wall's face). The seed sweep runs clean; mean entities 14.2 → 15.1 (the paths), mean pieces unchanged (219.9 → 219.8).

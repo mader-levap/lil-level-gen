@@ -54,6 +54,7 @@ internal static partial class TestMaps
     new(nameof(OwnedRoot), OwnedRoot.Create, []),
     new(nameof(Stacking), Stacking.Create, []),
     new(nameof(Thickness), Thickness.Create, []),
+    new(nameof(Paths), Paths.Create, []),
   ];
 
   /// <summary>Box from min and max corner (both inclusive).</summary>

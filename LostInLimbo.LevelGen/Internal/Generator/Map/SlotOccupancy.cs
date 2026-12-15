@@ -63,6 +63,11 @@ internal sealed class SlotOccupancy
     return firstShared;
   }
 
+  /// <summary>Whether a non-reservation entity holds a slot: on the grid, or carried.</summary>
+  /// <param name="slot">The slot.</param>
+  /// <returns>True when anything but a reservation holds it.</returns>
+  public bool HasBlockingHolder(LilSlotRef slot) => _holders.ContainsKey(slot) || _sharedHolders.ContainsKey(slot);
+
   /// <summary>
   /// Record an entity's slots. A non-reservation slot already held keeps its holders, except that a carried entity
   /// joins the holders of its own root.

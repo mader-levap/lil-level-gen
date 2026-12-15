@@ -11,6 +11,7 @@ using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
@@ -68,8 +69,20 @@ public sealed class PlaceholderFurnishingTests
     return (map, layout);
   }
 
-  /// <summary>Live entities.</summary>
-  private static List<LilEntity> Entities(LilMap map) => map.Entities.Where(entity => !entity.Removed).ToList();
+  /// <summary>Key prefix of the path reservation types.</summary>
+  private static readonly string PathKeyPrefix = PlaceholderFurnishing.KeyPrefix + PathKeeper.KeyPrefix;
+
+  /// <summary>Type key of an entity.</summary>
+  private static string KeyOf(LilMap map, LilEntity entity) => map.Strings[map.EntityTypes[entity.Type].Key];
+
+  /// <summary>Whether an entity is a path reservation (these have no item definition).</summary>
+  private static bool IsPath(LilMap map, LilEntity entity) => KeyOf(map, entity).StartsWith(PathKeyPrefix, StringComparison.Ordinal);
+
+  /// <summary>Live entities of items (path reservations left out).</summary>
+  private static List<LilEntity> Entities(LilMap map) => map.Entities.Where(entity => !entity.Removed && !IsPath(map, entity)).ToList();
+
+  /// <summary>Live path reservations.</summary>
+  private static List<LilEntity> Paths(LilMap map) => map.Entities.Where(entity => !entity.Removed && IsPath(map, entity)).ToList();
 
   /// <summary>The item definition of an entity, by its type key.</summary>
   private static ItemDef ItemOf(LilMap map, LilEntity entity)
@@ -84,6 +97,14 @@ public sealed class PlaceholderFurnishingTests
 
   /// <summary>Footprint of an entity.</summary>
   private static LilBox Footprint(LilMap map, LilEntity entity) => EntityFootprint.Cells(entity, map.EntityTypes[entity.Type]);
+
+  /// <summary>Asserts no live non-reservation entity claiming <see cref="EnOccupancy.Body"/> reaches the cells.</summary>
+  private static void AssertNoBodyIn(LilMap map, LilBox cells, string what)
+  {
+    foreach (var entity in Entities(map).Where(entity => entity.Kind != EnEntityKind.Reserve && (map.EntityTypes[entity.Type].Occupancy & EnOccupancy.Body) != 0))
+      Assert.False(Footprint(map, entity).Cells().Any(cells.Contains),
+        $"{what} {cells} is reached by {ItemOf(map, entity).Key} (footprint {Footprint(map, entity)}).");
+  }
 
   /// <summary>Whether two vectors are equal within <see cref="Tolerance"/>.</summary>
   private static bool Near(Vector3 a, Vector3 b) => Vector3.Distance(a, b) <= Tolerance;
@@ -119,7 +140,8 @@ public sealed class PlaceholderFurnishingTests
       var map = CompletedWorld(0).Map;
 
       // Act: The debug entity types by key.
-      var types = map.EntityTypes.Skip(1).ToDictionary(type => map.Strings[type.Key]);
+      var types = map.EntityTypes.Skip(1).Where(type => !map.Strings[type.Key].StartsWith(PathKeyPrefix, StringComparison.Ordinal))
+        .ToDictionary(type => map.Strings[type.Key]);
 
       // Assert: Exactly the items, with their boxes, occupancy, surfaces and rest faces.
       Assert.True(types.Count == Items.Count, $"Types: {string.Join(", ", types.Keys)}.");
@@ -169,26 +191,203 @@ public sealed class PlaceholderFurnishingTests
   public sealed class SpawnTests
   {
     [Fact]
-    public void Spawn_IsAtCentreCell()
+    public void Spawn_IsOnTheFreeCellNearestTheCentre()
     {
+      var offCentre = 0;
       foreach (var seed in Seeds)
       {
         // Arrange: A completed map.
-        var map = CompletedWorld(seed).Map;
+        var world = CompletedWorld(seed);
+        var map = world.Map;
         var room = Room(map);
 
         // Act: The spawn entities.
         var spawns = Entities(map).Where(entity => entity.Kind == EnEntityKind.Spawn).ToList();
 
-        // Assert: One spawn.start in the centre floor cell, at its centre, on the floor.
+        // Assert: One spawn.start on the floor, at the centre of its cell.
         var spawn = Assert.Single(spawns);
-        var cell = new LilPoint(room.Min.X + (room.Size.X - 1) / 2, room.Min.Y + (room.Size.Y - 1) / 2, room.Min.Z);
+        var cell = spawn.Anchor;
         Assert.True(ItemOf(map, spawn) == Spawn, $"Seed {seed}: spawn type {ItemOf(map, spawn).Key}.");
-        Assert.True(spawn.Anchor == cell, $"Seed {seed}: anchor {spawn.Anchor}, expected {cell} in room {room}.");
+        Assert.True(room.Contains(cell) && cell.Z == room.Min.Z, $"Seed {seed}: anchor {cell} not on the floor of room {room}.");
         Assert.True(Near(spawn.Position, new Vector3(cell.X + 0.5f, cell.Y + 0.5f, cell.Z)) && spawn.Mount == EnMount.Floor,
           $"Seed {seed}: position {spawn.Position}, mount {spawn.Mount}.");
+
+        // Assert: Every floor cell before it (nearer the centre, then (Y, X)) refuses even the unturned spawn (the
+        // fallback facing) without the spawn there; whatever blocked it then blocks it still, since the spawn is placed
+        // before anything but reservations.
+        var centre = new LilPoint(room.Min.X + (room.Size.X - 1) / 2, room.Min.Y + (room.Size.Y - 1) / 2, room.Min.Z);
+        var copy = WorldCopy.Copy(world)!;
+        var editor = new LevelMapEditor(copy.Map, seed);
+        editor.RemoveEntity(spawn.Id);
+        var before =
+          from y in Enumerable.Range(room.Min.Y, room.Size.Y)
+          from x in Enumerable.Range(room.Min.X, room.Size.X)
+          let other = new LilPoint(x, y, room.Min.Z)
+          orderby Math.Abs(x - centre.X) + Math.Abs(y - centre.Y), y, x
+          select other;
+        foreach (var other in before.TakeWhile(other => other != cell))
+        {
+          var spec = new LilEntitySpec
+          {
+            Kind = spawn.Kind, Type = spawn.Type, SpaceId = spawn.SpaceId, Position = new Vector3(other.X + 0.5f, other.Y + 0.5f, other.Z),
+            Rotation = Quaternion.Identity, Anchor = other, Mount = EnMount.Floor,
+          };
+          Assert.True(editor.FindEntityConflicts(spec).Count > 0, $"Seed {seed}: spawn at {cell}, but {other} (centre {centre}) is free.");
+        }
+        if (cell != centre) offCentre++;
+      }
+
+      // Assert: The seeds include a room whose path crosses the centre, so the rule is exercised.
+      Assert.True(offCentre > 0, "No seed moved the spawn off the centre cell.");
+    }
+
+    [Fact]
+    public void Spawn_IsAlwaysPlaced_InEveryRoomSize_WithFloorToSpare()
+    {
+      var (leastFree, worst) = (int.MaxValue, "");
+      for (var sizeX = MapBuilderPlaceholder.InsideMinSize; sizeX <= MapBuilderPlaceholder.InsideMaxSize; sizeX++)
+      {
+        for (var sizeY = MapBuilderPlaceholder.InsideMinSize; sizeY <= MapBuilderPlaceholder.InsideMaxSize; sizeY++)
+        {
+          foreach (var seed in Enumerable.Range(0, 40))
+          {
+            // Arrange/Act: A furnished hand-made room; before furnishing, count the floor cells no reservation covers.
+            var free = 0;
+            var (map, layout) = FurnishedRoom(sizeX, sizeY, seed, (editor, layout) =>
+            {
+              var reserved = editor.Map.Entities.Where(entity => !entity.Removed && entity.Kind == EnEntityKind.Reserve)
+                .SelectMany(entity => Footprint(editor.Map, entity).Cells()).Where(cell => cell.Z == layout.Room.Min.Z).ToHashSet();
+              free = sizeX * sizeY - reserved.Count;
+            });
+            var what = $"{sizeX} × {sizeY}, seed {seed}";
+
+            // Assert: Exactly one spawn, on the room's floor.
+            var spawn = Assert.Single(Entities(map), entity => entity.Kind == EnEntityKind.Spawn);
+            Assert.True(layout.Room.Contains(spawn.Anchor) && spawn.Anchor.Z == layout.Room.Min.Z, $"{what}: spawn at {spawn.Anchor}.");
+            if (free < leastFree) (leastFree, worst) = (free, what);
+          }
+        }
+      }
+
+      // Assert: Even the most crowded room leaves a good part of its floor free of reservations, so the spawn has room.
+      Assert.True(leastFree >= MinFreeFloorCells, $"Only {leastFree} floor cells free ({worst}).");
+    }
+
+    [Fact]
+    public void Spawn_Unturned_FitsEveryFloorCellFreeOfReservations()
+    {
+      foreach (var (sizeX, sizeY) in new[] { (4, 4), (4, 7), (5, 5), (7, 7), (8, 8) })
+      {
+        foreach (var seed in Enumerable.Range(0, 20))
+        {
+          // Arrange: A furnished room; an editor over it with everything but the reservations removed (the state the
+          // spawn is placed in).
+          var (map, layout) = FurnishedRoom(sizeX, sizeY, seed);
+          var spawn = Entities(map).Single(entity => entity.Kind == EnEntityKind.Spawn);
+          var editor = new LevelMapEditor(map, seed);
+          foreach (var entity in map.Entities.Where(entity => !entity.Removed && entity.Kind != EnEntityKind.Reserve && entity.Support == 0).ToList())
+            if (!entity.Removed) editor.RemoveEntity(entity.Id);
+          var reserved = map.Entities.Where(entity => !entity.Removed).SelectMany(entity => Footprint(map, entity).Cells()).ToHashSet();
+          var floor = new LilBox(layout.Room.Min, new LilPoint(layout.Room.Size.X, layout.Room.Size.Y, 1));
+
+          foreach (var cell in floor.Cells().Where(cell => !reserved.Contains(cell)))
+          {
+            // Act: Ask about the unturned spawn (the fallback facing) on the cell, as when the spawn is placed.
+            var issues = editor.FindEntityConflicts(new LilEntitySpec
+            {
+              Kind = EnEntityKind.Spawn, Type = spawn.Type, SpaceId = spawn.SpaceId, Position = new Vector3(cell.X + 0.5f, cell.Y + 0.5f, cell.Z),
+              Anchor = cell, Mount = EnMount.Floor, Rotation = Quaternion.Identity,
+            });
+
+            // Assert: It fits, so with the free cells of the sweep test the spawn is always placed. (Turned 45°, it often
+            // doesn't: beside a wall it claims the wall's face, refused under a window.)
+            Assert.True(issues.Count == 0, $"{sizeX} × {sizeY}, seed {seed}, {cell}: {string.Join("; ", issues.Select(issue => issue.Message))}");
+          }
+        }
       }
     }
+
+    /// <summary>
+    /// <see cref="TestMaps.Paths"/> with a spawn type, a window in the south wall over cell (3, 0, 0), and every floor
+    /// cell reserved except <paramref name="free"/>.
+    /// </summary>
+    private static (LevelMapEditor Editor, LilEntitySpec Spawn) SpawnRoom(params LilPoint[] free)
+    {
+      var editor = TestMaps.Paths.CreateEditor();
+      editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = TestMaps.Paths.Space, Rect = new LilFaceRect(EnDimension.Y, 0, 3, 0, 1, 1), Kind = EnOpeningKind.Window,
+      });
+      var reserve = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.reserve.cell", BoxMin = new Vector3(-0.35f, -0.35f, 0.15f), BoxMax = new Vector3(0.35f, 0.35f, 0.85f), Occupancy = EnOccupancy.Body,
+      });
+      foreach (var cell in SpawnRoomBox.Cells().Where(cell => cell.Z == 0 && !free.Contains(cell)))
+      {
+        editor.AddEntity(new LilEntitySpec
+        {
+          Kind = EnEntityKind.Reserve, Type = reserve, SpaceId = TestMaps.Paths.Space, Position = new Vector3(cell.X + 0.5f, cell.Y + 0.5f, 0f),
+          Anchor = cell, Rotation = Quaternion.Identity,
+        });
+      }
+      var type = editor.AddEntityType(new LilEntityTypeSpec { Key = Spawn.FullKey, BoxMin = Spawn.BoxMin, BoxMax = Spawn.BoxMax, Occupancy = Spawn.Occupancy });
+      var spec = new LilEntitySpec
+      {
+        Kind = EnEntityKind.Spawn, Type = type, SpaceId = TestMaps.Paths.Space, Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 4),
+      };
+      return (editor, spec);
+    }
+
+    /// <summary>The room box of <see cref="TestMaps.Paths"/>.</summary>
+    private static readonly LilBox SpawnRoomBox =
+      TestMaps.Box(0, 0, 0, TestMaps.Paths.SizeX - 1, TestMaps.Paths.SizeY - 1, TestMaps.Paths.SizeZ - 1);
+
+    [Fact]
+    public void PlaceSpawn_WithTheCentreFree_KeepsTheDrawnFacing()
+    {
+      // Arrange: Only the centre cell free.
+      var centre = new LilPoint(3, 2, 0);
+      var (editor, spawn) = SpawnRoom(centre);
+
+      // Act: Place the spawn turned 45°.
+      var id = PlaceSpawn(editor, spawn, SpawnRoomBox);
+
+      // Assert: On the centre cell, at its centre, turned as drawn.
+      var placed = editor.Map.Entities[id - 1];
+      Assert.True(placed.Anchor == centre && Near(placed.Position, new Vector3(3.5f, 2.5f, 0f)) && placed.Rotation == spawn.Rotation,
+        $"Spawn at {placed.Anchor} ({placed.Position}), rotation {placed.Rotation}.");
+    }
+
+    [Fact]
+    public void PlaceSpawn_UnderAWindow_FallsBackToFacingNorth_OnTheSameCell()
+    {
+      // Arrange: Only the cell under the window free (2 cells from the centre), and an inner cell farther away (3 cells)
+      // where the turned spawn would fit.
+      var (window, far) = (new LilPoint(3, 0, 0), new LilPoint(1, 3, 0));
+      var (editor, spawn) = SpawnRoom(window, far);
+      var turned = spawn with { Position = new Vector3(3.5f, 0.5f, 0f), Anchor = window, Mount = EnMount.Floor };
+      Assert.True(editor.FindEntityConflicts(turned).Count > 0, "Turned 45°, the spawn should reach the window's face.");
+
+      // Act: Place the spawn turned 45°.
+      var id = PlaceSpawn(editor, spawn, SpawnRoomBox);
+
+      // Assert: It stays on the nearest free cell, facing north, rather than moving away to keep its facing.
+      var placed = editor.Map.Entities[id - 1];
+      Assert.True(placed.Anchor == window && placed.Rotation == Quaternion.Identity, $"Spawn at {placed.Anchor}, rotation {placed.Rotation}.");
+    }
+
+    [Fact]
+    public void PlaceSpawn_WithNoFreeCell_ThrowsInvalidOperationException()
+    {
+      // Arrange: Every floor cell reserved.
+      var (editor, spawn) = SpawnRoom();
+
+      // Act/Assert: Placing the spawn throws.
+      Assert.Throws<InvalidOperationException>(() => PlaceSpawn(editor, spawn, SpawnRoomBox));
+    }
+
+    /// <summary>Fewest floor cells the reservations must leave free in any room (a margin, well above the one the spawn needs).</summary>
+    private const int MinFreeFloorCells = 6;
 
     [Fact]
     public void Spawn_FacesACompassDirection_AndStaysInItsCell()
@@ -349,7 +548,7 @@ public sealed class PlaceholderFurnishingTests
         {
           var forward = Vector3.Transform(Vector3.UnitY, wardrobe.Rotation);
           var front = new LilPoint(wardrobe.Anchor.X + (int)MathF.Round(forward.X), wardrobe.Anchor.Y + (int)MathF.Round(forward.Y), wardrobe.Anchor.Z);
-          return new LilBox(front, new LilPoint(1, 1, ClearanceRows));
+          return new LilBox(front, new LilPoint(1, 1, ClearanceHeight));
         }).OrderBy(box => box.ToString(), StringComparer.Ordinal).ToList();
         var footprints = clearances.Select(entity => Footprint(map, entity)).OrderBy(box => box.ToString(), StringComparer.Ordinal).ToList();
         Assert.True(fronts.SequenceEqual(footprints), $"Seed {seed}: fronts {string.Join(", ", fronts)}, clearances {string.Join(", ", footprints)}.");
@@ -419,13 +618,88 @@ public sealed class PlaceholderFurnishingTests
       Assert.Equal(new[] { wardrobe.Id, clearanceId }.Order().Select(LilMapObjectRef.Entity), removed);
       Assert.True(map.Entities[clearanceId - 1].Removed && wardrobe.Removed, $"Seed {seed}: the wardrobe or its clearance is still live.");
     }
+  }
 
-    /// <summary>Asserts no live non-reservation entity claiming <see cref="EnOccupancy.Body"/> reaches the cells.</summary>
-    private static void AssertNoBodyIn(LilMap map, LilBox cells, string what)
+  #endregion
+
+  #region Walking paths
+
+  public sealed class PathTests
+  {
+    [Fact]
+    public void Paths_JoinEveryDoorAndTheClimbApproach()
     {
-      foreach (var entity in Entities(map).Where(entity => entity.Kind != EnEntityKind.Reserve && (map.EntityTypes[entity.Type].Occupancy & EnOccupancy.Body) != 0))
-        Assert.False(Footprint(map, entity).Cells().Any(cells.Contains),
-          $"{what} {cells} is reached by {ItemOf(map, entity).Key} (footprint {Footprint(map, entity)}).");
+      var (joined, climbs) = (0, 0);
+      foreach (var seed in Enumerable.Range(0, 60))
+      {
+        // Arrange: A furnished hand-made room; its targets are the doors' clearance cells and the climb's approach.
+        var (map, layout) = FurnishedRoom(6 + seed % 3, 5 + seed % 2, seed);
+        var targets = layout.Doors.Select(door => ClearanceCell(layout, door)).ToList();
+        if (layout.Climb is { } climb)
+        {
+          targets.Add(climb.Approach);
+          climbs++;
+        }
+        if (targets.Count < 2) continue;
+
+        // Act: Walk from the first target over the floor cells the path reservations cover.
+        var cells = Paths(map).SelectMany(path => Footprint(map, path).Cells().Where(cell => cell.Z == layout.Room.Min.Z)).ToHashSet();
+        var reached = new HashSet<LilPoint> { targets[0] };
+        var queue = new Queue<LilPoint>(reached);
+        while (queue.Count > 0)
+        {
+          var cell = queue.Dequeue();
+          foreach (var dir in new[] { EnDir.N, EnDir.E, EnDir.S, EnDir.W })
+          {
+            var (dx, dy) = dir.GetOffset();
+            var next = new LilPoint(cell.X + dx, cell.Y + dy, cell.Z);
+            if (cells.Contains(next) && reached.Add(next)) queue.Enqueue(next);
+          }
+        }
+
+        // Assert: Every target is reached.
+        var missed = targets.Where(target => !reached.Contains(target)).ToList();
+        Assert.True(missed.Count == 0, $"Seed {seed}: targets {string.Join(", ", missed)} not joined; path cells {string.Join(", ", cells)}.");
+        joined++;
+      }
+
+      // Assert: The sweep joined rooms, some with a climb.
+      Assert.True(joined > 0 && climbs > 0, $"{joined} rooms joined, {climbs} with a climb.");
+    }
+
+    [Fact]
+    public void Paths_HoldNoOtherBody()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange: A completed map.
+        var map = CompletedWorld(seed).Map;
+
+        // Act/Assert: No body but a reservation reaches a path's cells.
+        foreach (var path in Paths(map)) AssertNoBodyIn(map, Footprint(map, path), $"Seed {seed}: path {path.Id} ({KeyOf(map, path)})");
+      }
+    }
+
+    [Fact]
+    public void Paths_AreReservationsOfTheirSize()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange: A completed map.
+        var map = CompletedWorld(seed).Map;
+
+        foreach (var path in Paths(map))
+        {
+          // Act: The footprint's size.
+          var footprint = Footprint(map, path);
+          var length = Math.Max(footprint.Size.X, footprint.Size.Y);
+
+          // Assert: A one-cell-wide reservation whose key names its length and height.
+          Assert.True(path.Kind == EnEntityKind.Reserve && Math.Min(footprint.Size.X, footprint.Size.Y) == 1
+            && KeyOf(map, path) == PathKeeper.TypeKey(PlaceholderFurnishing.KeyPrefix, length, footprint.Size.Z),
+            $"Seed {seed}: {path.Kind} {KeyOf(map, path)} over {footprint}.");
+        }
+      }
     }
   }
 
@@ -577,7 +851,7 @@ public sealed class PlaceholderFurnishingTests
       {
         // Arrange: A completed world.
         var world = CompletedWorld(seed);
-        foreach (var entity in Entities(world.Map))
+        foreach (var entity in world.Map.Entities.Where(entity => !entity.Removed))
         {
           // Act: Remove the entity from a copy and ask whether it would fit again (removing a support removes what it
           // carries too, so the support is asked alone).
@@ -592,7 +866,7 @@ public sealed class PlaceholderFurnishingTests
 
           // Assert: Nothing else holds its slots and it breaks no placement rule.
           Assert.True(issues.Count == 0,
-            $"Seed {seed}, entity {entity.Id} ({ItemOf(world.Map, entity).Key}): {string.Join("; ", issues.Select(issue => issue.Message))}");
+            $"Seed {seed}, entity {entity.Id} ({KeyOf(world.Map, entity)}): {string.Join("; ", issues.Select(issue => issue.Message))}");
         }
       }
     }

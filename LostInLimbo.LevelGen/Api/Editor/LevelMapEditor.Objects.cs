@@ -194,6 +194,16 @@ public sealed partial class LevelMapEditor
   public IReadOnlyList<LilIssue> FindEntityConflicts(LilEntitySpec spec) => CollectEntityConflicts(CheckEntitySpec(spec));
 
   /// <summary>
+  /// Whether a live non-reservation entity holds a cell's volume slot (<see cref="EnMount.None"/>), as
+  /// <see cref="AddEntity"/> sees it: a body standing in the cell, not a carpet on its floor. For builder parts that
+  /// route around entities (<c>PathKeeper</c>). Deterministic.
+  /// </summary>
+  /// <param name="spaceId">Id of the space.</param>
+  /// <param name="cell">The cell.</param>
+  /// <returns>True when the volume is held.</returns>
+  internal bool IsVolumeHeld(int spaceId, LilPoint cell) => _occupancy.HasBlockingHolder(new LilSlotRef(spaceId, cell, EnMount.None));
+
+  /// <summary>
   /// How much room there is above one surface of a live support, in metres, so a builder picks only items whose
   /// turned height fits. Geometry only: entities above (a wall shelf, a ceiling lamp) are left to
   /// <see cref="FindEntityConflicts"/>. Deterministic.

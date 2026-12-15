@@ -169,7 +169,8 @@ internal static class PlaceholderRoom
   /// column and its approach (the next cell towards the room).
   /// </param>
   /// <param name="Along">The reserved cells' long direction, away from the wall for a ladder, the climb for stairs.</param>
-  internal sealed record RoomClimb(EnFeatureKind Kind, int FeatureId, LilBox Reserved, EnDir Along);
+  /// <param name="Approach">The floor cell one steps on from: the stairs' landing, or the ladder's approach; a path target.</param>
+  internal sealed record RoomClimb(EnFeatureKind Kind, int FeatureId, LilBox Reserved, EnDir Along, LilPoint Approach);
 
   /// <summary>A spot for the stairs: on a wall, from a first column, climbing towards +U or −U.</summary>
   /// <param name="Wall">The wall the stairs run along.</param>
@@ -385,7 +386,9 @@ internal static class PlaceholderRoom
     {
       SpaceId = spaceId, Kind = EnFeatureKind.Stairs, Box = box, Direction = direction, Shape = EnFeatureShape.Straight,
     });
-    return new RoomClimb(EnFeatureKind.Stairs, id, StairsReserved(spot, room), direction);
+    var lower = StairRules.Ends(box, direction, EnFeatureShape.Straight).Lower.Min;
+    var (dx, dy) = direction.GetOffset();
+    return new RoomClimb(EnFeatureKind.Stairs, id, StairsReserved(spot, room), direction, new LilPoint(lower.X - dx, lower.Y - dy, lower.Z));
   }
 
   /// <summary>Add the ladder on a wall column, the room's height, and the hole above it in the roof, bound to it.</summary>
@@ -402,7 +405,9 @@ internal static class PlaceholderRoom
       PassableFrom = EnOpeningPass.Both,
     });
     editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Feature(id), B = LilMapObjectRef.Opening(hole) });
-    return new RoomClimb(EnFeatureKind.Ladder, id, LadderReserved(column, room), Inward(column.Wall));
+    var inward = Inward(column.Wall);
+    var (ix, iy) = inward.GetOffset();
+    return new RoomClimb(EnFeatureKind.Ladder, id, LadderReserved(column, room), inward, new LilPoint(cell.X + ix, cell.Y + iy, cell.Z));
   }
 
   /// <summary>The stairs' room cells and their landing, the room's height.</summary>

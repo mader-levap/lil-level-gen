@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -88,8 +89,8 @@ internal static class PlaceholderFurnishing
   /// <summary>Inset of the door clearance box from its cells on every side, in metres; above the contact distance, so it claims volume only.</summary>
   public const float ClearanceInset = 0.15f;
 
-  /// <summary>Rows (cells up from the floor) kept clear in front of the door; the door's height.</summary>
-  public const int ClearanceRows = DoorHeight;
+  /// <summary>Height kept clear in front of the door, cells up from the floor; the door's height.</summary>
+  public const int ClearanceHeight = DoorHeight;
 
   /// <summary>Most items placed on one surface of a support.</summary>
   public const int MaxItemsPerSurface = 2;
@@ -149,7 +150,7 @@ internal static class PlaceholderFurnishing
     public string FullKey => KeyPrefix + Key;
 
     /// <summary>
-    /// Reservation of the cell column in front of the item (one cell away from its wall, <see cref="ClearanceRows"/>
+    /// Reservation of the cell column in front of the item (one cell away from its wall, <see cref="ClearanceHeight"/>
     /// high), placed together with it; none when <see langword="null"/>. Only for <see cref="EnItemPlacement.WallFloor"/> items.
     /// </summary>
     public ItemDef? FrontClearance { get; init; }
@@ -160,10 +161,10 @@ internal static class PlaceholderFurnishing
     /// <summary>Faces the item may rest on when carried; <see cref="EnRestFaces.None"/> (never carried) by default.</summary>
     public EnRestFaces RestFaces { get; init; }
 
-    /// <summary>A clearance reservation: its cell column, <see cref="ClearanceRows"/> high, inset <see cref="ClearanceInset"/>; pivot at the bottom centre of its floor cell.</summary>
+    /// <summary>A clearance reservation: its cell column, <see cref="ClearanceHeight"/> high, inset <see cref="ClearanceInset"/>; pivot at the bottom centre of its floor cell.</summary>
     public static ItemDef Clearance(string key) => new(key, EnEntityKind.Reserve, EnItemPlacement.Reserve,
       new Vector3(-HalfCell + ClearanceInset, -HalfCell + ClearanceInset, ClearanceInset),
-      new Vector3(HalfCell - ClearanceInset, HalfCell - ClearanceInset, ClearanceRows - ClearanceInset), EnOccupancy.Body);
+      new Vector3(HalfCell - ClearanceInset, HalfCell - ClearanceInset, ClearanceHeight - ClearanceInset), EnOccupancy.Body);
 
     /// <summary>
     /// A climb's clearance: a row of whole cells, 1 wide and <paramref name="length"/> long along local +Y, from the
@@ -380,6 +381,39 @@ internal static class PlaceholderFurnishing
       Clamp(position.Z, supportCells.Min.Z, supportCells.Max.Z));
   }
 
+  /// <summary>
+  /// Add the spawn on the free floor cell nearest the room's centre cell (ties: lower X and Y). Nearest counts cells
+  /// along X plus along Y; further ties go by (Y, X). Free means no conflict, so the spawn stays off the walking paths.
+  /// Turned 45°, its box stays inside its cell but comes close enough to a wall to claim its face (refused under a
+  /// window); so a cell that refuses the drawn facing is tried facing north, where the box stays 0.2 m off the walls
+  /// and fits any cell no reservation covers. The reservations always leave such cells, so the spawn is always placed.
+  /// </summary>
+  /// <param name="editor">Editor of the map.</param>
+  /// <param name="spawn">The spawn's spec with its drawn rotation; position, anchor and mount are set here.</param>
+  /// <param name="room">The room box; its floor is its lowest layer.</param>
+  /// <returns>The spawn's id.</returns>
+  /// <exception cref="InvalidOperationException">No floor cell is free (a bug: see above).</exception>
+  internal static int PlaceSpawn(LevelMapEditor editor, LilEntitySpec spawn, LilBox room)
+  {
+    var centre = new LilPoint(room.Min.X + (room.Size.X - 1) / 2, room.Min.Y + (room.Size.Y - 1) / 2, room.Min.Z);
+    var cells =
+      from y in Enumerable.Range(room.Min.Y, room.Size.Y)
+      from x in Enumerable.Range(room.Min.X, room.Size.X)
+      let cell = new LilPoint(x, y, room.Min.Z)
+      orderby Math.Abs(x - centre.X) + Math.Abs(y - centre.Y), y, x
+      select cell;
+    foreach (var cell in cells)
+    {
+      foreach (var rotation in new[] { spawn.Rotation, Quaternion.Identity })
+      {
+        var spec = spawn with { Position = CellCentre(cell), Anchor = cell, Mount = EnMount.Floor, Rotation = rotation };
+        if (editor.FindEntityConflicts(spec).Count > 0) continue;
+        return editor.AddEntity(spec);
+      }
+    }
+    throw new InvalidOperationException("No floor cell is free for the spawn in the placeholder room.");
+  }
+
   /// <summary>Centre of a cell's floor.</summary>
   private static Vector3 CellCentre(LilPoint cell) => new(cell.X + HalfCell, cell.Y + HalfCell, cell.Z);
 
@@ -392,11 +426,14 @@ internal static class PlaceholderFurnishing
   /// Reserve the cell in front of each door: add the door clearance type and one <see cref="EnEntityKind.Reserve"/>
   /// entity per door, in the layout's door order. Then, for a way onto the roof, its clearance
   /// (<see cref="StairsClearance"/> or <see cref="LadderClearance"/>) over <see cref="RoomClimb.Reserved"/>, turned
-  /// along <see cref="RoomClimb.Along"/>, anchored in the cell holding its centre and bound to the feature. No random draws.
+  /// along <see cref="RoomClimb.Along"/>, anchored in the cell holding its centre and bound to the feature. Last, the
+  /// walking paths (<see cref="PathKeeper"/>): the door clearance cells in door order (the first is the root), then the
+  /// climb's <see cref="RoomClimb.Approach"/>, are joined by reserved paths. No random draws.
   /// </summary>
   /// <param name="context">Step context (editor).</param>
   /// <param name="inside">The room area.</param>
   /// <param name="layout">The room box and doors, from <see cref="PlaceholderRoom.Build"/>.</param>
+  /// <exception cref="InvalidOperationException">A path target could not be joined (cannot happen in an empty built room).</exception>
   public static void Reserve(MapBuildContext context, LilMapArea inside, RoomLayout layout)
   {
     var editor = context.Editor;
@@ -411,6 +448,12 @@ internal static class PlaceholderFurnishing
       });
     }
     if (layout.Climb is { } climb) ReserveClimb(editor, inside.SpaceId, climb);
+
+    var targets = layout.Doors.Select(door => ClearanceCell(layout, door)).ToList();
+    if (layout.Climb is { } way) targets.Add(way.Approach);
+    var paths = PathKeeper.Join(editor, inside.Id, targets, KeyPrefix);
+    if (paths.Unjoined.Count > 0)
+      throw new InvalidOperationException($"Room {inside.Id}: no path to {string.Join(", ", paths.Unjoined)}.");
   }
 
   /// <summary>The clearance of a way onto the roof, bound to its feature.</summary>
@@ -503,16 +546,12 @@ internal static class PlaceholderFurnishing
       AddSurfaceItems();
     }
 
-    /// <summary>
-    /// The spawn in the centre floor cell (ties: lower X and Y), facing one of <see cref="SpawnFacings"/> random compass
-    /// directions; far from the walls, so it always fits. Turned 45°, its box still stays inside its cell.
-    /// </summary>
+    /// <summary>The spawn (<see cref="PlaceSpawn"/>), facing one of <see cref="SpawnFacings"/> random compass directions.</summary>
     private void AddSpawn()
     {
-      var cell = new LilPoint(Room.Min.X + (Room.Size.X - 1) / 2, Room.Min.Y + (Room.Size.Y - 1) / 2, Room.Min.Z);
       var facing = Random.NextInt(SpawnFacings);
       var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, facing * 2 * MathF.PI / SpawnFacings);
-      _context.Editor.AddEntity(Spec(Spawn, CellCentre(cell), cell, EnMount.Floor, rotation));
+      PlaceSpawn(_context.Editor, Spec(Spawn, Vector3.Zero, default, EnMount.Floor, rotation), Room);
     }
 
     /// <summary>

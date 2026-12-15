@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="720" viewBox="0 0 1320 720" font-family="Segoe UI, Arial, sans-serif">
+  <!-- PathKeeper example: the real output of PathKeeper.Join on a hand-made 12 x 9 room (plan view, north up).
+       Scale: 1 cell = 60 px; x(x) = 60 + x * 60, y(y) = 110 + (9 - y) * 60. Runs are drawn as their boxes (inset 0.15 m). -->
+  <defs>
+    <pattern id="wood" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+      <rect width="10" height="10" fill="#d9bf98"/>
+      <line x1="0" y1="0" x2="0" y2="10" stroke="#c4a67a" stroke-width="3"/>
+    </pattern>
+    <pattern id="low" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="12" height="12" fill="#eef1f7"/>
+      <line x1="0" y1="0" x2="0" y2="12" stroke="#c9d2e6" stroke-width="5"/>
+    </pattern>
+    <pattern id="rug" width="8" height="8" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" fill="#f3d9e6"/>
+      <circle cx="4" cy="4" r="1.6" fill="#d79ab8"/>
+    </pattern>
+  </defs>
+  <rect width="1320" height="720" fill="#ffffff"/>
+  <text x="660.0" y="38" text-anchor="middle" font-size="22" font-weight="bold">PathKeeper: five targets joined by a tree of straight runs</text>
+  <text x="660.0" y="66" text-anchor="middle" font-size="15" fill="#555">Real output for a 12 × 9 room, 3 cells high. Targets join in order (1 is the root); each joins the nearest network cell by fewest cells, then fewest turns.</text>
+  <rect x="60" y="110" width="720" height="540" fill="#fafafa"/>
+  <rect x="540" y="110" width="240" height="180" fill="url(#low)"/>
+  <text x="660" y="128" text-anchor="middle" font-size="13" fill="#4a5a80">low ceiling (1 cell high)</text>
+  <line x1="60" y1="110" x2="60" y2="650" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="120" y1="110" x2="120" y2="650" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="180" y1="110" x2="180" y2="650" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="240" y1="110" x2="240" y2="650" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="300" y1="110" x2="300" y2="650" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="360" y1="110" x2="360" y2="650" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="420" y1="110" x2="420" y2="650" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="480" y1="110" x2="480" y2="650" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="540" y1="110" x2="540" y2="650" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="600" y1="110" x2="600" y2="650" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="660" y1="110" x2="660" y2="650" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="720" y1="110" x2="720" y2="650" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="780" y1="110" x2="780" y2="650" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="390" y1="338" x2="390" y2="354" stroke="#b5607f" stroke-width="1.5"/>
+  <text x="390" y="332" text-anchor="middle" font-size="13" fill="#9c3f66">rug</text>
+  <line x1="60" y1="650" x2="780" y2="650" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="60" y1="590" x2="780" y2="590" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="60" y1="530" x2="780" y2="530" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="60" y1="470" x2="780" y2="470" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="60" y1="410" x2="780" y2="410" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="60" y1="350" x2="780" y2="350" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="60" y1="290" x2="780" y2="290" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="60" y1="230" x2="780" y2="230" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="60" y1="170" x2="780" y2="170" stroke="#e2e2e2" stroke-width="1"/>
+  <line x1="60" y1="110" x2="780" y2="110" stroke="#e2e2e2" stroke-width="1"/>
+  <rect x="243" y="293" width="114" height="54" fill="#3a3a3a" rx="4"/>
+  <text x="300" y="325.0" text-anchor="middle" font-size="14" fill="#fff">hole</text>
+  <rect x="360" y="350" width="60" height="60" fill="url(#rug)"/>
+  <rect x="543" y="353" width="114" height="114" fill="url(#wood)" stroke="#8a6a40" stroke-width="2"/>
+  <text x="600.0" y="415.0" text-anchor="middle" font-size="13" fill="#5b4220">table</text>
+  <rect x="183" y="473" width="54" height="54" fill="url(#wood)" stroke="#8a6a40" stroke-width="2"/>
+  <text x="210.0" y="505.0" text-anchor="middle" font-size="13" fill="#5b4220">crate</text>
+  <rect x="183" y="413" width="54" height="54" fill="url(#wood)" stroke="#8a6a40" stroke-width="2"/>
+  <text x="210.0" y="445.0" text-anchor="middle" font-size="13" fill="#5b4220">crate</text>
+  <rect x="303" y="173" width="54" height="54" fill="url(#wood)" stroke="#8a6a40" stroke-width="2"/>
+  <text x="330.0" y="205.0" text-anchor="middle" font-size="13" fill="#5b4220">crate</text>
+  <rect x="429.0" y="539.0" width="342.0" height="42.0" rx="6" fill="#e76f51" fill-opacity="0.55" stroke="#e76f51" stroke-width="2"/>
+  <rect x="429.0" y="359.0" width="42.0" height="222.0" rx="6" fill="#f4a261" fill-opacity="0.55" stroke="#f4a261" stroke-width="2"/>
+  <rect x="69.0" y="359.0" width="402.0" height="42.0" rx="6" fill="#e9c46a" fill-opacity="0.55" stroke="#e9c46a" stroke-width="2"/>
+  <rect x="429.0" y="119.0" width="42.0" height="282.0" rx="6" fill="#2a9d8f" fill-opacity="0.55" stroke="#2a9d8f" stroke-width="2"/>
+  <rect x="249.0" y="359.0" width="42.0" height="282.0" rx="6" fill="#457b9d" fill-opacity="0.55" stroke="#457b9d" stroke-width="2"/>
+  <rect x="549.0" y="179.0" width="162.0" height="42.0" rx="6" fill="#8e5ad6" fill-opacity="0.55" stroke="#8e5ad6" stroke-width="2"/>
+  <rect x="429.0" y="179.0" width="102.0" height="42.0" rx="6" fill="#c77dff" fill-opacity="0.55" stroke="#c77dff" stroke-width="2"/>
+  <text x="570.0" y="566.0" text-anchor="middle" font-size="18" font-weight="bold" fill="#222">a</text>
+  <text x="450.0" y="506.0" text-anchor="middle" font-size="18" font-weight="bold" fill="#222">b</text>
+  <text x="150.0" y="386.0" text-anchor="middle" font-size="18" font-weight="bold" fill="#222">c</text>
+  <text x="450.0" y="296.0" text-anchor="middle" font-size="18" font-weight="bold" fill="#222">d</text>
+  <text x="270.0" y="566.0" text-anchor="middle" font-size="18" font-weight="bold" fill="#222">e</text>
+  <text x="570.0" y="206.0" text-anchor="middle" font-size="18" font-weight="bold" fill="#222">f</text>
+  <text x="510.0" y="206.0" text-anchor="middle" font-size="18" font-weight="bold" fill="#222">g</text>
+  <line x1="60" y1="650" x2="60" y2="410" stroke="#333" stroke-width="7" stroke-linecap="square"/>
+  <line x1="60" y1="350" x2="60" y2="110" stroke="#333" stroke-width="7" stroke-linecap="square"/>
+  <line x1="780" y1="650" x2="780" y2="590" stroke="#333" stroke-width="7" stroke-linecap="square"/>
+  <line x1="780" y1="530" x2="780" y2="110" stroke="#333" stroke-width="7" stroke-linecap="square"/>
+  <line x1="60" y1="110" x2="420" y2="110" stroke="#333" stroke-width="7" stroke-linecap="square"/>
+  <line x1="480" y1="110" x2="780" y2="110" stroke="#333" stroke-width="7" stroke-linecap="square"/>
+  <line x1="60" y1="650" x2="240" y2="650" stroke="#333" stroke-width="7" stroke-linecap="square"/>
+  <line x1="300" y1="650" x2="780" y2="650" stroke="#333" stroke-width="7" stroke-linecap="square"/>
+  <line x1="420" y1="650" x2="420" y2="410" stroke="#333" stroke-width="7" stroke-linecap="square"/>
+  <text x="412" y="530" text-anchor="end" font-size="13" fill="#333" transform="rotate(-90 412 530)">partition</text>
+  <circle cx="90.0" cy="380.0" r="16" fill="#ffffff" stroke="#111" stroke-width="3"/>
+  <text x="90.0" y="386.0" text-anchor="middle" font-size="17" font-weight="bold">1</text>
+  <circle cx="750.0" cy="560.0" r="16" fill="#ffffff" stroke="#111" stroke-width="3"/>
+  <text x="750.0" y="566.0" text-anchor="middle" font-size="17" font-weight="bold">2</text>
+  <circle cx="450.0" cy="140.0" r="16" fill="#ffffff" stroke="#111" stroke-width="3"/>
+  <text x="450.0" y="146.0" text-anchor="middle" font-size="17" font-weight="bold">3</text>
+  <circle cx="270.0" cy="620.0" r="16" fill="#ffffff" stroke="#111" stroke-width="3"/>
+  <text x="270.0" y="626.0" text-anchor="middle" font-size="17" font-weight="bold">4</text>
+  <circle cx="690.0" cy="200.0" r="16" fill="#ffffff" stroke="#111" stroke-width="3"/>
+  <text x="690.0" y="206.0" text-anchor="middle" font-size="17" font-weight="bold">5</text>
+  <rect x="734" y="178" width="32" height="44" fill="none" stroke="#555" stroke-width="2"/>
+  <line x1="734" y1="186" x2="766" y2="186" stroke="#555" stroke-width="2"/>
+  <line x1="734" y1="196" x2="766" y2="196" stroke="#555" stroke-width="2"/>
+  <line x1="734" y1="206" x2="766" y2="206" stroke="#555" stroke-width="2"/>
+  <line x1="734" y1="216" x2="766" y2="216" stroke="#555" stroke-width="2"/>
+  <text x="750.0" y="246" text-anchor="middle" font-size="12" fill="#555">ladder</text>
+  <text x="90.0" y="672" text-anchor="middle" font-size="12" fill="#888">0</text>
+  <text x="150.0" y="672" text-anchor="middle" font-size="12" fill="#888">1</text>
+  <text x="210.0" y="672" text-anchor="middle" font-size="12" fill="#888">2</text>
+  <text x="270.0" y="672" text-anchor="middle" font-size="12" fill="#888">3</text>
+  <text x="330.0" y="672" text-anchor="middle" font-size="12" fill="#888">4</text>
+  <text x="390.0" y="672" text-anchor="middle" font-size="12" fill="#888">5</text>
+  <text x="450.0" y="672" text-anchor="middle" font-size="12" fill="#888">6</text>
+  <text x="510.0" y="672" text-anchor="middle" font-size="12" fill="#888">7</text>
+  <text x="570.0" y="672" text-anchor="middle" font-size="12" fill="#888">8</text>
+  <text x="630.0" y="672" text-anchor="middle" font-size="12" fill="#888">9</text>
+  <text x="690.0" y="672" text-anchor="middle" font-size="12" fill="#888">10</text>
+  <text x="750.0" y="672" text-anchor="middle" font-size="12" fill="#888">11</text>
+  <text x="46" y="624.0" text-anchor="middle" font-size="12" fill="#888">0</text>
+  <text x="46" y="564.0" text-anchor="middle" font-size="12" fill="#888">1</text>
+  <text x="46" y="504.0" text-anchor="middle" font-size="12" fill="#888">2</text>
+  <text x="46" y="444.0" text-anchor="middle" font-size="12" fill="#888">3</text>
+  <text x="46" y="384.0" text-anchor="middle" font-size="12" fill="#888">4</text>
+  <text x="46" y="324.0" text-anchor="middle" font-size="12" fill="#888">5</text>
+  <text x="46" y="264.0" text-anchor="middle" font-size="12" fill="#888">6</text>
+  <text x="46" y="204.0" text-anchor="middle" font-size="12" fill="#888">7</text>
+  <text x="46" y="144.0" text-anchor="middle" font-size="12" fill="#888">8</text>
+  <text x="46" y="100" text-anchor="middle" font-size="12" fill="#888">N ↑</text>
+  <text x="840" y="120" font-size="17" font-weight="bold">Runs (one reservation each)</text>
+  <rect x="840" y="135" width="22" height="20" rx="4" fill="#e76f51" fill-opacity="0.55" stroke="#e76f51" stroke-width="2"/>
+  <text x="872" y="150" font-size="15"><tspan font-weight="bold">a</tspan>  reserve.path.len6.z2  <tspan fill="#666">(target 2)</tspan></text>
+  <rect x="840" y="165" width="22" height="20" rx="4" fill="#f4a261" fill-opacity="0.55" stroke="#f4a261" stroke-width="2"/>
+  <text x="872" y="180" font-size="15"><tspan font-weight="bold">b</tspan>  reserve.path.len4.z2  <tspan fill="#666">(target 2)</tspan></text>
+  <rect x="840" y="195" width="22" height="20" rx="4" fill="#e9c46a" fill-opacity="0.55" stroke="#e9c46a" stroke-width="2"/>
+  <text x="872" y="210" font-size="15"><tspan font-weight="bold">c</tspan>  reserve.path.len7.z2  <tspan fill="#666">(target 2)</tspan></text>
+  <rect x="840" y="225" width="22" height="20" rx="4" fill="#2a9d8f" fill-opacity="0.55" stroke="#2a9d8f" stroke-width="2"/>
+  <text x="872" y="240" font-size="15"><tspan font-weight="bold">d</tspan>  reserve.path.len5.z2  <tspan fill="#666">(target 3)</tspan></text>
+  <rect x="840" y="255" width="22" height="20" rx="4" fill="#457b9d" fill-opacity="0.55" stroke="#457b9d" stroke-width="2"/>
+  <text x="872" y="270" font-size="15"><tspan font-weight="bold">e</tspan>  reserve.path.len5.z2  <tspan fill="#666">(target 4)</tspan></text>
+  <rect x="840" y="285" width="22" height="20" rx="4" fill="#8e5ad6" fill-opacity="0.55" stroke="#8e5ad6" stroke-width="2"/>
+  <text x="872" y="300" font-size="15"><tspan font-weight="bold">f</tspan>  reserve.path.len3.z1  <tspan fill="#666">(target 5)</tspan></text>
+  <rect x="840" y="315" width="22" height="20" rx="4" fill="#c77dff" fill-opacity="0.55" stroke="#c77dff" stroke-width="2"/>
+  <text x="872" y="330" font-size="15"><tspan font-weight="bold">g</tspan>  reserve.path.len2.z2  <tspan fill="#666">(target 5)</tspan></text>
+  <text x="840" y="390" font-size="14" fill="#333">Target 1 (west door) is the root.</text>
+  <text x="840" y="414" font-size="14" fill="#333">Target 2: the partition blocks row 1, so its route</text>
+  <text x="840" y="438" font-size="14" fill="#333">  goes north to row 4: 14 cells, two turns (a, b, c).</text>
+  <text x="840" y="462" font-size="14" fill="#333">Target 3: straight down to row 4 (d).</text>
+  <text x="840" y="486" font-size="14" fill="#333">Target 4: between the crates and the hole (e).</text>
+  <text x="840" y="510" font-size="14" fill="#333">Target 5: joins d at (6, 7); the run breaks where</text>
+  <text x="840" y="534" font-size="14" fill="#333">  the ceiling drops: f is 1 cell high, g 2 cells.</text>
+  <text x="840" y="558" font-size="14" fill="#333">Runs overlap at corners and joins; a path may</text>
+  <text x="840" y="582" font-size="14" fill="#333">  cross the rug, never the table, crates or hole.</text>
+</svg>
