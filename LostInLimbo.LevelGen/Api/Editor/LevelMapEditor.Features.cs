@@ -5,9 +5,11 @@ using System.Numerics;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
+using LostInLimbo.LevelGen.Internal.Generator.Validation;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -51,22 +53,78 @@ public sealed partial class LevelMapEditor
   /// corner outside <c>[0, box size]</c>.
   /// </exception>
   /// <exception cref="InvalidOperationException">
-  /// A cell of the box is not empty; an opening has faces inside the box; a mounted ladder or rope has no support;
-  /// as drawn (staircases are fitted across their direction between the walls beside them, see <c>DrawnFit</c>), the
-  /// feature doesn't fit (<see cref="Data.Status.EnIssueCode.MapFeatureTooNarrow"/>), overlaps a live feature
-  /// (<see cref="Data.Status.EnIssueCode.MapFeatureHitsFeature"/>), or overlaps a live entity whose footprint misses its
-  /// box (<see cref="Data.Status.EnIssueCode.MapEntityHitsFeature"/>), or spills out of its box into a live reservation's
-  /// box (see <c>ReservationRules</c>). Walls written later aren't refused; the
-  /// validator reports them.
+  /// <see cref="FindFeatureConflicts"/> reports something: a cell of the box is not empty; an opening has faces inside
+  /// the box; a mounted ladder or rope has no support; as drawn (staircases are fitted across their direction between
+  /// the walls beside them, see <c>DrawnFit</c>), the feature doesn't fit, overlaps a live feature, overlaps a live
+  /// entity whose footprint misses its box, or spills out of its box into a live reservation's box. The message joins
+  /// every issue's message. Walls written later aren't refused; the validator reports them.
   /// </exception>
   public int AddFeature(LilFeatureSpec spec)
+  {
+    var (space, feature, passage) = CheckFeatureSpec(spec);
+    var conflicts = CollectFeatureConflicts(space, feature);
+    if (conflicts.Count > 0)
+      throw new InvalidOperationException(string.Join(" ", conflicts.Select(issue => issue.Message)));
+
+    // Everything is checked; from here on the call only writes.
+    var cellValue = LilCell.OfFeature(feature.Id);
+    WriteCells(space, feature.Box, cellValue, null);
+    foreach (var rect in InnerRects(feature.Box))
+    {
+      space.FillFaces(rect, default);
+      TouchFaces(space, rect);
+    }
+    Map.Features.Add(feature);
+    passage?.FeatureIds.Add(feature.Id);
+    return feature.Id;
+  }
+
+  /// <summary>
+  /// The reasons <see cref="AddFeature"/> would refuse a spec with valid input, as issues with the validator's codes,
+  /// without changing the map. Lets builders try a spot without exceptions. Empty exactly when <see cref="AddFeature"/>
+  /// would succeed. Deterministic.
+  /// </summary>
+  /// <remarks>
+  /// In this order (the proposed feature has no id, so it is never a subject):
+  /// <list type="number">
+  /// <item><see cref="EnIssueCode.MapFeatureBoxNotFilled"/>: the first cell of the box, in (Z, Y, X) order, that isn't
+  /// empty (subject: the cell);</item>
+  /// <item><see cref="EnIssueCode.MapFeatureInnerFaceNotEmpty"/>: the first face inside the box that carries an
+  /// opening (subjects: the opening, the face);</item>
+  /// <item><see cref="EnIssueCode.MapFeatureMountUnsupported"/>: for a mounted ladder or rope, the first cell of its
+  /// mounted layer without support (subject: the cell);</item>
+  /// <item><see cref="EnIssueCode.MapFeatureTooNarrow"/>: it can't be drawn between the walls beside it (subject: the
+  /// limiting side's face, when known); the list ends here, as there is no drawn box;</item>
+  /// <item><see cref="EnIssueCode.MapFeatureHitsFeature"/>: one per live feature its drawn box overlaps, ascending id
+  /// (subject: that feature);</item>
+  /// <item><see cref="EnIssueCode.MapEntityHitsFeature"/>: one per live entity, ascending id (subject: that entity): a
+  /// non-reservation entity whose drawn box it overlaps, the entity's root's footprint missing its box; or a
+  /// reservation whose box its drawn box spills into, out of its own box.</item>
+  /// </list>
+  /// The first three are independent and each is reported when it applies; the fit reads only faces outside the box, so
+  /// it is reported too. Not checked, as for <see cref="AddFeature"/>: the rise between floors
+  /// (<see cref="EnIssueCode.MapFeatureRiseUnfit"/>), which the validator reports.
+  /// </remarks>
+  /// <param name="spec">The feature's caller-set fields.</param>
+  /// <returns>The issues, in the order above; empty when the feature can be added.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="spec"/> is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">The input is invalid, as for <see cref="AddFeature"/>.</exception>
+  public IReadOnlyList<LilIssue> FindFeatureConflicts(LilFeatureSpec spec)
+  {
+    var (space, feature, _) = CheckFeatureSpec(spec);
+    return CollectFeatureConflicts(space, feature);
+  }
+
+  /// <summary>
+  /// Check a feature spec's input (throwing <see cref="ArgumentException"/>s as <see cref="AddFeature"/> documents) and
+  /// build the feature it would add, with the next id.
+  /// </summary>
+  private (LilSpace Space, LilFeature Feature, LilPassage? Passage) CheckFeatureSpec(LilFeatureSpec spec)
   {
     if (spec is null) throw new ArgumentNullException(nameof(spec));
     var space = GetLiveSpace(spec.SpaceId, nameof(spec));
     CheckFeatureInput(spec);
     var passage = GetLinkedPassage(spec.PassageId, nameof(spec));
-    var innerRects = InnerRects(spec.Box);
-    CheckFeatureState(space, spec, innerRects);
     var feature = new LilFeature
     {
       Id = Map.Features.Count + 1,
@@ -79,19 +137,16 @@ public sealed partial class LevelMapEditor
       InnerMin = InnerMinOf(spec),
       InnerMax = InnerMaxOf(spec),
     };
-    CheckFeatureFit(space, feature);
+    return (space, feature, passage);
+  }
 
-    // Everything is checked; from here on the call only writes.
-    var cellValue = LilCell.OfFeature(feature.Id);
-    WriteCells(space, spec.Box, cellValue, null);
-    foreach (var rect in innerRects)
-    {
-      space.FillFaces(rect, default);
-      TouchFaces(space, rect);
-    }
-    Map.Features.Add(feature);
-    passage?.FeatureIds.Add(feature.Id);
-    return feature.Id;
+  /// <summary>The reasons a checked feature can't be added, in <see cref="FindFeatureConflicts"/>'s order.</summary>
+  private IReadOnlyList<LilIssue> CollectFeatureConflicts(LilSpace space, LilFeature feature)
+  {
+    var issues = new IssueCollector();
+    CollectFeatureState(space, feature, issues);
+    CollectFeatureFit(space, feature, issues);
+    return issues.ToResult().Issues;
   }
 
   /// <summary>Checks of a feature spec that need nothing from the map.</summary>
@@ -122,52 +177,75 @@ public sealed partial class LevelMapEditor
   /// <summary>A feature spec's inner maximum corner: as given, or the box's size (the whole box).</summary>
   private static Vector3 InnerMaxOf(LilFeatureSpec spec) => spec.InnerMax ?? new Vector3(spec.Box.Size.X, spec.Box.Size.Y, spec.Box.Size.Z);
 
-  /// <summary>Empty cells, no opening inside the box, support of a mounted ladder or rope.</summary>
-  private void CheckFeatureState(LilSpace space, LilFeatureSpec spec, List<LilFaceRect> innerRects)
+  /// <summary>
+  /// The first non-empty cell of the box, the first face inside it with an opening, and the first unsupported cell of a
+  /// mounted ladder's or rope's mounted layer: one issue each.
+  /// </summary>
+  private void CollectFeatureState(LilSpace space, LilFeature feature, IssueCollector issues)
   {
-    foreach (var cell in spec.Box.Cells())
+    foreach (var cell in feature.Box.Cells())
     {
       var fill = space.GetCell(cell).Fill;
-      if (fill != EnCellFill.Empty)
-        throw new InvalidOperationException($"Cell {cell} is {fill}; a feature needs empty cells (carve first).");
+      if (fill == EnCellFill.Empty) continue;
+      issues.Error(EnIssueCode.MapFeatureBoxNotFilled, $"Cell {MapText.Format(cell)} is {fill}; a feature needs empty cells (carve first).",
+        LilIssueSubject.Cell(space.Id, cell));
+      break;
     }
-    foreach (var rect in innerRects)
-    {
-      foreach (var face in rect.Faces())
-      {
-        var opening = space.GetFace(face).Opening;
-        if (opening != 0) throw new InvalidOperationException($"Opening {opening} has face {face} inside the feature's box.");
-      }
-    }
+    if (FirstOpeningInside(space, feature.Box) is var (opening, face))
+      issues.Error(EnIssueCode.MapFeatureInnerFaceNotEmpty, $"Opening {opening} has face {MapText.Describe(face)} inside the feature's box.",
+        LilIssueSubject.Opening(opening), LilIssueSubject.Face(space.Id, face));
 
-    if (spec.Mount == EnMount.None) return;
-    foreach (var cell in MapRules.MountedLayer(spec.Box, spec.Mount).Cells())
+    if (feature.Mount == EnMount.None) return;
+    foreach (var cell in MapRules.MountedLayer(feature.Box, feature.Mount).Cells())
     {
-      if (!MapRules.HasSupport(Map, space, cell, spec.Mount))
-        throw new InvalidOperationException($"The {spec.Kind} has no support at mount {spec.Mount} of cell {cell}.");
+      if (MapRules.HasSupport(Map, space, cell, feature.Mount)) continue;
+      issues.Error(EnIssueCode.MapFeatureMountUnsupported, $"The {feature.Kind} has no support at mount {feature.Mount} of cell {MapText.Format(cell)}.",
+        LilIssueSubject.Cell(space.Id, cell));
+      break;
     }
   }
 
+  /// <summary>The first face inside a box (<see cref="InnerRects"/> order) that carries an opening, with the opening's id; null when none.</summary>
+  private static (int Opening, LilFaceRef Face)? FirstOpeningInside(LilSpace space, LilBox box)
+  {
+    foreach (var rect in InnerRects(box))
+      foreach (var face in rect.Faces())
+      {
+        var opening = space.GetFace(face).Opening;
+        if (opening != 0) return (opening, face);
+      }
+    return null;
+  }
+
   /// <summary>
-  /// Refuse a feature that, as drawn, doesn't fit between the walls beside it, overlaps a live feature, or overlaps a
-  /// live entity whose footprint misses its box (<see cref="FeatureFitRules"/>), or spills into a live reservation's box
-  /// (<see cref="ReservationRules"/>), in that order. Its fit reads only faces
-  /// outside its box, which adding it doesn't change.
+  /// The feature as drawn (<see cref="FeatureFitRules"/>, <see cref="ReservationRules"/>): an infeasible fit
+  /// (<see cref="EnIssueCode.MapFeatureTooNarrow"/>, which ends the checks), then one
+  /// <see cref="EnIssueCode.MapFeatureHitsFeature"/> per live feature it overlaps, then one
+  /// <see cref="EnIssueCode.MapEntityHitsFeature"/> per live entity it overlaps (an entity whose footprint misses its box)
+  /// or spills into (a reservation), each ascending id. Its fit reads only faces outside its box, which adding it
+  /// doesn't change.
   /// </summary>
-  private void CheckFeatureFit(LilSpace space, LilFeature feature)
+  private void CollectFeatureFit(LilSpace space, LilFeature feature, IssueCollector issues)
   {
     var fit = DrawnFit.OfFeature(Map, feature);
     if (!fit.Feasible)
-      throw new InvalidOperationException(
-        $"The {feature.Kind} doesn't fit between the walls beside it at face {(fit.LimitingFace is { } face ? MapText.Describe(face) : "?")}: its drawn piece would cross a wall's plane, or its inner box reach into a wall.");
+    {
+      var message = $"The {feature.Kind} doesn't fit between the walls beside it at face {(fit.LimitingFace is { } limit ? MapText.Describe(limit) : "?")}: its drawn piece would cross a wall's plane, or its inner box reach into a wall.";
+      if (fit.LimitingFace is { } face) issues.Error(EnIssueCode.MapFeatureTooNarrow, message, LilIssueSubject.Face(space.Id, face));
+      else issues.Error(EnIssueCode.MapFeatureTooNarrow, message);
+      return;
+    }
     var drawn = (DrawnFit.ToVector(feature.Box.Min) + fit.Shift, DrawnFit.ToVector(feature.Box.Max) + fit.Shift);
     var search = FeatureFitRules.SearchCells(feature.Box, drawn.Item1, drawn.Item2);
     foreach (var id in FeatureFitRules.FeaturesIn(space, search))
     {
-      if (FeatureFitRules.DrawnBoxOf(Map, Map.Features[id - 1]) is { } other && FeatureFitRules.BoxesOverlap(drawn, other))
-        throw new InvalidOperationException($"The {feature.Kind} would be drawn into feature {id} ({Map.Features[id - 1].Kind}).");
+      var other = Map.Features[id - 1];
+      if (FeatureFitRules.DrawnBoxOf(Map, other) is { } otherDrawn && FeatureFitRules.BoxesOverlap(drawn, otherDrawn))
+        issues.Error(EnIssueCode.MapFeatureHitsFeature, $"The {feature.Kind} would be drawn into feature {id} ({other.Kind}).", LilIssueSubject.Feature(id));
     }
 
+    // Entities and reservations in one ascending list: (id, whether a reservation).
+    var hits = new SortedDictionary<int, bool>();
     var candidates = _occupancy.FindCandidates(space.Id, search);
     foreach (var id in candidates.ToArray())
       if (Map.Entities[id - 1].Support == 0) candidates.UnionWith(CarriedOn(id));
@@ -176,17 +254,19 @@ public sealed partial class LevelMapEditor
       var entity = Map.Entities[id - 1];
       if (StackingRules.RootOf(Map, entity) is not { } root) continue;
       if (DrawnOverlapRules.Of(Map, entity, Map.EntityTypes[entity.Type], root) is not { } participant) continue;
-      if (FeatureFitRules.EntityHits(participant, feature, drawn))
-        throw new InvalidOperationException($"The {feature.Kind} would be drawn into live entity {id}.");
+      if (FeatureFitRules.EntityHits(participant, feature, drawn)) hits.Add(id, false);
     }
-
     foreach (var id in _occupancy.FindReservationHolders(space.Id, EntityPlacementRules.DrawnCells(feature.Box, drawn.Item1, drawn.Item2)))
     {
       var reservation = Map.Entities[id - 1];
       if (ReservationRules.Of(reservation, Map.EntityTypes[reservation.Type]) is { } keep
           && ReservationRules.SpillHit(keep, feature.Box, drawn.Item1, drawn.Item2) is not null)
-        throw new InvalidOperationException($"The {feature.Kind} would be drawn into reservation {id}.");
+        hits[id] = true;
     }
+    foreach (var (id, isReservation) in hits)
+      issues.Error(EnIssueCode.MapEntityHitsFeature,
+        isReservation ? $"The {feature.Kind} would be drawn into reservation {id}." : $"The {feature.Kind} would be drawn into live entity {id}.",
+        LilIssueSubject.Entity(id));
   }
 
   /// <summary>The faces between two cells of a box, one rect per inner plane (none along an axis of size 1).</summary>

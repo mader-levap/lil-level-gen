@@ -892,6 +892,62 @@ public sealed class PlaceholderRoomTests
 
   #endregion
 
+  #region Climb spots
+
+  /// <summary>
+  /// The climb spot lists skip what the editor would refuse (<see cref="LevelMapEditor.FindFeatureConflicts"/>), on a hand
+  /// map: a room box in the open hall of <see cref="TestMaps.Stairs"/>, no walls unless a test adds them.
+  /// </summary>
+  public sealed class ClimbSpotTests
+  {
+    /// <summary>Storey height, cells: the placeholder's inside height.</summary>
+    private const int Storey = MapBuilderPlaceholder.InsideHeight;
+
+    /// <summary>A room just long enough for stairs along X, 4 cells deep, a storey high.</summary>
+    private static readonly LilBox Room = new(new LilPoint(0, 0, 0), new LilPoint(PlaceholderRoom.StairsMinRoomLength, 4, Storey));
+
+    [Fact]
+    public void StairsSpots_SkipEverySpotOverASolidCell_AndKeepTheOthers()
+    {
+      // Arrange: The spots of the open room; then a solid cell beside the first spot's wall, at its first column.
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      var before = PlaceholderRoom.StairsSpots(editor, TestMaps.Stairs.Space, Room, []);
+      Assert.True(before.Count > 0, "The open room has no stairs spots.");
+      var (wall, u) = (before[0].Wall, before[0].FirstU);
+      editor.SetCell(TestMaps.Stairs.Space, PlaceholderRoom.CellBeside(new PlaceholderRoom.WallColumn(wall, u), Room.Min.Z + 1), LilCell.Solid());
+
+      // Act
+      var after = PlaceholderRoom.StairsSpots(editor, TestMaps.Stairs.Space, Room, []);
+
+      // Assert: Exactly the spots whose box covers that column of that wall are gone, in the same order otherwise.
+      var expected = before.Where(spot => !(spot.Wall == wall && spot.FirstU <= u && u < spot.FirstU + PlaceholderRoom.StairsLength)).ToList();
+      Assert.True(expected.Count < before.Count && expected.Count > 0, $"{before.Count} spots, {expected.Count} expected to remain.");
+      Assert.True(after.SequenceEqual(expected), $"Remaining: {string.Join(", ", after)}.");
+    }
+
+    [Fact]
+    public void LadderSpots_OnlyOnAWallTheLadderCanHangOn()
+    {
+      // Arrange: A mountable wall on the room's −X plane only.
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "wall", Kind = EnBoundaryKind.Wall, Thickness = 0.15f,
+        Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable,
+      });
+      editor.FillFaces(TestMaps.Stairs.Space, new LilFaceRect(EnDimension.X, Room.Min.X, Room.Min.Y, Room.Min.Z, Room.Size.Y, Room.Size.Z), new LilFace(wall, 0, 0, 0));
+
+      // Act
+      var spots = PlaceholderRoom.LadderSpots(editor, TestMaps.Stairs.Space, Room, []);
+
+      // Assert: Some spots, all on that wall: a ladder elsewhere would have nothing to hang on.
+      Assert.True(spots.Count > 0 && spots.All(column => column.Wall.Axis == EnDimension.X && !column.Wall.IsPlus),
+        $"Spots: {string.Join(", ", spots)}.");
+    }
+  }
+
+  #endregion
+
   #region Validator
 
   public sealed class ValidatorTests

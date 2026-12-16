@@ -336,15 +336,14 @@ internal static class PlaceholderRoom
   /// <returns>The climb, or null.</returns>
   private static RoomClimb? AddClimb(MapBuildContext context, int spaceId, LilBox room, IReadOnlyList<WallColumn> doors)
   {
-    var space = context.Editor.Map.Spaces[spaceId - 1];
     if (Math.Max(room.Size.X, room.Size.Y) >= StairsMinRoomLength && context.Random.NextBool(StairsChance))
     {
-      var spots = StairsSpots(space, room, doors);
+      var spots = StairsSpots(context.Editor, spaceId, room, doors);
       if (spots.Count > 0) return AddStairs(context.Editor, spaceId, room, spots[context.Random.NextInt(spots.Count)]);
     }
     if (room.Size.X >= LadderMinRoomSize && room.Size.Y >= LadderMinRoomSize && context.Random.NextBool(LadderChance))
     {
-      var spots = LadderSpots(space, room, doors);
+      var spots = LadderSpots(context.Editor, spaceId, room, doors);
       if (spots.Count > 0) return AddLadder(context.Editor, spaceId, room, spots[context.Random.NextInt(spots.Count)]);
     }
     return null;
@@ -353,14 +352,17 @@ internal static class PlaceholderRoom
   /// <summary>
   /// Free spots for the stairs: per wall (in <see cref="Walls"/> order) as long as <see cref="StairsMinRoomLength"/>,
   /// per first column (ascending), climbing towards +U, then −U. The wall beside the stairs has no opening on any row,
-  /// and neither the stairs' bottom row nor their landing is a door's clearance cell.
+  /// and neither the stairs' bottom row nor their landing is a door's clearance cell. A spot the editor would refuse
+  /// (<see cref="LevelMapEditor.FindFeatureConflicts"/>) is skipped.
   /// </summary>
-  /// <param name="space">The room's space.</param>
+  /// <param name="editor">The map editor.</param>
+  /// <param name="spaceId">The room's space.</param>
   /// <param name="room">Room box.</param>
   /// <param name="doors">The doors' columns.</param>
   /// <returns>The spots, in a fixed order.</returns>
-  internal static IReadOnlyList<StairsSpot> StairsSpots(LilSpace space, LilBox room, IReadOnlyList<WallColumn> doors)
+  internal static IReadOnlyList<StairsSpot> StairsSpots(LevelMapEditor editor, int spaceId, LilBox room, IReadOnlyList<WallColumn> doors)
   {
+    var space = editor.Map.Spaces[spaceId - 1];
     var clearances = doors.Select(door => CellBeside(door, room.Min.Z)).ToList();
     var length = StairsLength;
     var spots = new List<StairsSpot>();
@@ -374,7 +376,8 @@ internal static class PlaceholderRoom
         {
           var spot = new StairsSpot(wall, firstU, climbsToPlusU);
           var floorCells = StairsReserved(spot, room);
-          if (!clearances.Any(cell => floorCells.Contains(cell))) spots.Add(spot);
+          if (!clearances.Any(cell => floorCells.Contains(cell)) && editor.FindFeatureConflicts(StairsSpec(spaceId, room, spot)).Count == 0)
+            spots.Add(spot);
         }
       }
     }
@@ -383,32 +386,44 @@ internal static class PlaceholderRoom
 
   /// <summary>
   /// Free spots for the ladder: every wall column (in <see cref="WallColumns"/> order) without an opening on any row,
-  /// whose room cell and approach (the next cell towards the room) are no door's clearance cell.
+  /// whose room cell and approach (the next cell towards the room) are no door's clearance cell. A spot the editor
+  /// would refuse (<see cref="LevelMapEditor.FindFeatureConflicts"/>) is skipped.
   /// </summary>
-  /// <param name="space">The room's space.</param>
+  /// <param name="editor">The map editor.</param>
+  /// <param name="spaceId">The room's space.</param>
   /// <param name="room">Room box.</param>
   /// <param name="doors">The doors' columns.</param>
   /// <returns>The spots, in a fixed order.</returns>
-  internal static IReadOnlyList<WallColumn> LadderSpots(LilSpace space, LilBox room, IReadOnlyList<WallColumn> doors)
+  internal static IReadOnlyList<WallColumn> LadderSpots(LevelMapEditor editor, int spaceId, LilBox room, IReadOnlyList<WallColumn> doors)
   {
+    var space = editor.Map.Spaces[spaceId - 1];
     var clearances = doors.Select(door => CellBeside(door, room.Min.Z)).ToList();
     return WallColumns(room)
       .Where(column => !HasOpening(space, room, column)
-        && !clearances.Any(cell => cell == CellBeside(column, room.Min.Z) || cell == LadderApproach(column, room)))
+        && !clearances.Any(cell => cell == CellBeside(column, room.Min.Z) || cell == LadderApproach(column, room))
+        && editor.FindFeatureConflicts(LadderSpec(spaceId, room, column)).Count == 0)
       .ToList();
   }
 
-  /// <summary>Add the stairs at a spot: their box reaches from the floor to the layer above the roof (the hole).</summary>
-  private static RoomClimb AddStairs(LevelMapEditor editor, int spaceId, LilBox room, StairsSpot spot)
+  /// <summary>The stairs at a spot: a Straight flight whose box reaches from the floor to the layer above the roof (the hole).</summary>
+  private static LilFeatureSpec StairsSpec(int spaceId, LilBox room, StairsSpot spot)
   {
     var box = Run(spot.Wall, spot.FirstU, StairsLength, room.Min.Z, room.Size.Z + 1);
     var direction = UDirection(spot.Wall, spot.ClimbsToPlusU);
     var (innerMin, innerMax) = StairsInner(box, direction);
-    var id = editor.AddFeature(new LilFeatureSpec
+    return new LilFeatureSpec
     {
       SpaceId = spaceId, Kind = EnFeatureKind.Stairs, Box = box, Direction = direction, Shape = EnFeatureShape.Straight,
       InnerMin = innerMin, InnerMax = innerMax,
-    });
+    };
+  }
+
+  /// <summary>Add the stairs at a spot (<see cref="StairsSpec"/>).</summary>
+  private static RoomClimb AddStairs(LevelMapEditor editor, int spaceId, LilBox room, StairsSpot spot)
+  {
+    var spec = StairsSpec(spaceId, room, spot);
+    var (box, direction) = (spec.Box, spec.Direction!.Value);
+    var id = editor.AddFeature(spec);
     var lower = StairRules.Ends(box, direction, EnFeatureShape.Straight).Lower.Min;
     var (dx, dy) = direction.GetOffset();
     return new RoomClimb(EnFeatureKind.Stairs, id, StairsReserved(spot, room), direction, new LilPoint(lower.X - dx, lower.Y - dy, lower.Z));
@@ -428,14 +443,18 @@ internal static class PlaceholderRoom
       : (new Vector3(margin, 0f, 0f), size with { X = size.X - margin });
   }
 
-  /// <summary>Add the ladder on a wall column, the room's height, and the hole above it in the roof, bound to it.</summary>
+  /// <summary>The ladder on a wall column: the room's height, hung on the wall.</summary>
+  private static LilFeatureSpec LadderSpec(int spaceId, LilBox room, WallColumn column) => new()
+  {
+    SpaceId = spaceId, Kind = EnFeatureKind.Ladder, Box = new LilBox(CellBeside(column, room.Min.Z), new LilPoint(1, 1, room.Size.Z)),
+    Mount = WallMount(column.Wall),
+  };
+
+  /// <summary>Add the ladder on a wall column (<see cref="LadderSpec"/>), and the hole above it in the roof, bound to it.</summary>
   private static RoomClimb AddLadder(LevelMapEditor editor, int spaceId, LilBox room, WallColumn column)
   {
     var cell = CellBeside(column, room.Min.Z);
-    var id = editor.AddFeature(new LilFeatureSpec
-    {
-      SpaceId = spaceId, Kind = EnFeatureKind.Ladder, Box = new LilBox(cell, new LilPoint(1, 1, room.Size.Z)), Mount = WallMount(column.Wall),
-    });
+    var id = editor.AddFeature(LadderSpec(spaceId, room, column));
     var hole = editor.AddOpening(new LilOpeningSpec
     {
       SpaceId = spaceId, Rect = new LilFaceRect(EnDimension.Z, room.Max.Z, cell.X, cell.Y, 1, 1), Kind = EnOpeningKind.Hole,

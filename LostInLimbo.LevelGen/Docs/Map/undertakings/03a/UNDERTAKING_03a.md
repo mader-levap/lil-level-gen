@@ -1,6 +1,6 @@
 # UNDERTAKING_03a: Map work before 04
 
-This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest. Exact placement on cell surfaces (G1) builds on S3's contact rule. Drawn boxes (C1) follow G1: where things are drawn, how far they may clip, and what they may not clip into. C2 then holds reservations to drawn boxes, so a spill can't close a doorway or a path.
+This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest. Exact placement on cell surfaces (G1) builds on S3's contact rule. Drawn boxes (C1) follow G1: where things are drawn, how far they may clip, and what they may not clip into. C2 then holds reservations to drawn boxes, so a spill can't close a doorway or a path. C3 lets builders try a feature spot without exceptions, as they already can for entities.
 
 Design background:
 - `MAP-NOTES.md` D10 (entity types and collision), D11 (reservations) and D12 (object links);
@@ -20,6 +20,7 @@ Design background:
 - G1 built 2026-12-15 (library; the editor app's part waits for a pack).
 - C1 designed 2026-12-15; built 2026-12-16 (library; the editor app's part waits for a pack).
 - C2 designed 2026-12-16; built 2026-12-16 (library; the editor app's part waits for a pack).
+- C3 designed 2026-12-16; built 2026-12-16 (library; the editor app's part waits for a pack).
 - Stop after every phase.
 
 ## Goals
@@ -418,6 +419,34 @@ C1's spill-opening rule refuses only a spill within `WallContactDistance` of the
 - The placeholder's thin walls change nothing (0.075 m < 0.15 m); only its thick wall does.
 - No door swing data (user decision): which way a leaf opens isn't stored anywhere, and isn't needed while the reservation keeps the space clear. It can come with real doors in their frames.
 
+## Trying a feature without exceptions
+
+**The problem** (found after C2). A builder can ask the editor whether an entity fits (`FindEntityConflicts`) and gets issues back, but for a feature the only way is to call `AddFeature` and catch `InvalidOperationException`, which is exceptions as control flow (forbidden by the project rules). C1 and C2 made that worse: a staircase may now be refused because, as drawn, it doesn't fit between its walls, overlaps another feature or an entity, or spills into a reservation. Those depend on the map around the spot, so a builder can't know in advance. The placeholder gets away with it only because its own layouts never make the clash; every other builder (and the editor app, which wants to show why a spot is refused) needs the check.
+
+**The query:** `LevelMapEditor.FindFeatureConflicts(LilFeatureSpec spec)` returns `IReadOnlyList<LilIssue>`, the reasons `AddFeature` would refuse a spec with valid input, without changing the map. It mirrors `FindEntityConflicts`:
+- **Input** is checked exactly as by `AddFeature`: `ArgumentNullException` for a null spec, `ArgumentException` for an unknown or removed space or passage, a bad box, kind, mount, direction, shape or inner box. Bad input is a caller's bug, not a spot to try.
+- **An empty list** means `AddFeature` would succeed; a non-empty one means it would throw `InvalidOperationException`. `AddFeature` is rewritten on top of it: it collects the issues and throws with their messages joined, as `AddEntity` does. So the two can never disagree.
+- **Issues use the validator's codes**, so the editor app shows the same thing in both places. The proposed feature has no id, so it is never a subject.
+
+**Codes and order** (deterministic, one list):
+1. `MapFeatureBoxNotFilled`: a cell of the box isn't empty (it would not become the feature's); the first such cell in (Z, Y, X) order (subject: the cell).
+2. `MapFeatureInnerFaceNotEmpty`: an opening has a face inside the box; the first such face (subjects: the opening, the face).
+3. `MapFeatureMountUnsupported`: a mounted ladder or rope has no support; the first unsupported cell of the mounted layer (subject: the cell).
+4. `MapFeatureTooNarrow`: the drawn fit is infeasible (subject: the limiting face). Without a feasible fit there is no drawn box, so the list ends here.
+5. `MapFeatureHitsFeature`: one per live feature its drawn box overlaps, in ascending id order (subject: that feature).
+6. `MapEntityHitsFeature`: one per live entity, in ascending id order (subject: that entity): a non-reservation entity whose drawn box it overlaps (C1's rule, the entity's root's footprint missing its box), or a reservation whose box its spill enters (C2's rule). Both say "this entity and the feature collide", so one code and one id-ordered list.
+
+Steps 1–3 are independent, so each is reported when it applies (one issue each, first problem, as the entity placement codes are). The fit (4–6) is computed even when 1–3 report something, since it reads only faces outside the box; a caller sees every reason at once.
+
+**Not checked**, as now: the rise between floors (`MapFeatureRiseUnfit`), since floors may be written later (the validator reports it), and walls written after the feature.
+
+**Placeholder:** `StairsSpots` and `LadderSpots` keep only spots whose spec has no conflicts, so a refused spot is skipped instead of thrown. In today's layouts no spot is refused, so the draw and the generated worlds don't change (the sweep confirms it); the rule is there for robustness, not because the placeholder needs it.
+
+**Consequences:**
+- No builder needs a layout argument to add a feature safely: it asks first, as for entities.
+- `AddFeature`'s `InvalidOperationException` message now lists every reason, not only the first; its documented conditions are unchanged.
+- Small public API addition (one method); no data or format change.
+
 ---
 ## Phases
 
@@ -573,6 +602,19 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
     - C1 tests that flip are updated, not deleted: `WardrobeDrawnIntoAReservedCell_IsAllowed_EitherOrder`, `WardrobeInACorner_OffTheDoorsWall_ReachesHalfTheSideWall_IntoTheDoorClearance` and `StairsShiftedOffAThickWall_IntoAReservedCell_AreAllowed_EitherOrder` become refusals; `WallReservation_OverAPicture_SharesNoSlot_AndIsAllowed_EitherOrder` and `ReservationWithAnInnerBox_ConflictsAsOneWithout` stay;
     - the seed sweep is compared with C1 (entities, pieces, time).
   - Confirmed in the app: a placeholder room with stairs by the thick wall, its paths going around their spill.
+- **C3. Trying a feature without exceptions** (after C2):
+  - `LevelMapEditor.FindFeatureConflicts` (public), `AddFeature` rewritten on top of it;
+  - the placeholder's stairs and ladder spots filtered by it;
+  - docs: MAP-NOTES (the features bullet in the geometry section, next to `AddFeature`'s refusals; D10's enforcement bullet that lists `FindEntityConflicts`), `GENERATOR.md` (the editor paragraph listing `FindEntityConflicts`).
+  - Tests:
+    - each code on its own, with its subjects: a solid cell in the box, an opening face inside it, an unsupported ladder, stairs too narrow between thick walls, stairs drawn into a feature, into an entity, into a reservation;
+    - the order when several apply (state codes first, then the fit; several hits in id order); `MapFeatureTooNarrow` ends the list;
+    - a fitting spec gives an empty list, and the map is unchanged after the call (deep compare);
+    - `AddFeature` agrees: for every case above it throws `InvalidOperationException` exactly when the list is non-empty, and its message contains every issue's message;
+    - invalid input throws `ArgumentNullException`/`ArgumentException` as from `AddFeature`;
+    - the validator reports the same codes when the same map is built another way (walls written later, or the entity added after);
+    - placeholder: spots with conflicts are skipped (a spot made unfit by hand is never chosen); the same seed gives the same world; the seed sweep's entities, pieces and errors are unchanged.
+  - Confirmed in the app: none needed (no visible change) until the app uses the query.
 
 ## Done when
 
@@ -585,6 +627,7 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - Grid entities that opt in share cells exactly, mounts rest by the contact rule, and the placeholder room shows several pictures on one wall face.
 - No drawn thing clips into another or shows through a wall, and stairs fit a 1 m corridor between thin walls. Conflicts between drawn things are decided by their boxes; `Exact` is gone. The seed sweep's run time is compared with G1's.
 - No drawn spill closes a doorway, a path or a stairs approach: reservations keep their boxes clear of drawn things.
+- A builder can try a feature spot without exceptions, and `AddFeature` refuses exactly what `FindFeatureConflicts` reports.
 
 ## Open questions
 
@@ -654,3 +697,11 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
   - `PathKeeper` caches the spill test per cell for one `Join`.
   - A validator test with the reservation at the lower id was added after a mutation (validator holder lookup off) survived; every planned mutation is now caught.
   The seed sweep runs clean, with the same suspicious row as C1; mean entities 16.5 and mean pieces 221.2, unchanged. Timing on the same machine and day, C2 checks switched off vs on: mean generation 14.35 → 15.08 ms (+5%), median 11.26 → 11.90 ms; allocations 32.1 → 32.9 MB per run. (C1's 12.79 ms was measured on another day; today's C1-equivalent is 14.35 ms.)
+- 2026-12-16: C3 designed (`FindFeatureConflicts`), after the user pointed out that C2's "no stairs-spot rule needed" rested on the placeholder's room sizes: other builders will make other layouts, so each needs to ask before adding a feature, and the only way today is catching `AddFeature`'s exception. The query mirrors `FindEntityConflicts` (validator codes, fixed order, no map change), and `AddFeature` is rebuilt on it so the two can't disagree. Do not execute without an explicit command.
+- 2026-12-16: C3 built (library). As designed, with these refinements found while building:
+  - `MapFeatureTooNarrow` names the limiting face only when the fit knows it, else it has no subject.
+  - The entity and reservation hits are merged in one id-ordered list, so a reservation added before an entity comes first (a test pins both orders).
+  - The placeholder spot lists now take the editor and the space id. Without walls, `LadderSpots` keeps no spot (a ladder needs something to hang on), which the old prefilters didn't know.
+  - Validator agreement for the fit codes was already covered by C1/C2's "added later" tests; no new ones were needed.
+  - Every planned mutation is caught.
+  The seed sweep runs clean, with the same suspicious row; mean entities 16.5 and mean pieces 221.2, unchanged. Mean generation 13.91 ms (C2's 15.08 ms was measured in a slower run the same day; the query adds one fit per candidate spot, a handful per room).

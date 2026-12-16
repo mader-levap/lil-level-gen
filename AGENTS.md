@@ -139,35 +139,6 @@ Before considering work complete:
 - Keep methods small and focused; extract helper methods when a generation pass becomes complex.
 - Declare enums stored in map data `: byte` (keeps grid structs small; binary format stores enums as one byte). Other enums may be wider (e.g. `EnIssueCode`).
 
-### Testing requirements
-
-Use xUnit.
-
-For every meaningful generator feature, add tests that verify:
-
-- Deterministic output for the same seed and inputs.
-- Correct area dimensions and cell bounds.
-- Required areas are connected or reachable, where applicable.
-- No overlapping or invalid geometry.
-- Spawn points and important objects are placed within valid cells.
-- Boundary areas and edge cases do not throw or produce invalid data.
-- Cancellation is respected for expensive operations.
-
-Prefer focused tests. Example names:
-
-- `GenerateChunk_WithSameSeed_ProducesIdenticalData`
-- `GenerateChunk_WithInvalidDimensions_ThrowsArgumentException`
-- `GenerateChunk_WhenCancelled_ThrowsOperationCanceledException`
-
-Other rules:
-- If a bug is known, create a test first, run it to make sure the test catches the bug, then fix the bug.
-- If possible and practical, create a test first for new behavior, run it (should fail), then implement behavior.
-- As alternative, use mutation checks to ensure tests work.
-- Comment tests. Use the Arrange/Act/Assert convention, for example `// Assert: Value is correct.`
-- For test files with many tests, group them logically into test suites.
-- All assertions must have messages, if possible and practical.
-- No regression tests for full pipeline (these would fail every time some new feature change resulting graph). Make graph by hand instead.
-
 ### Error handling
 
 - Validate public inputs and throw specific exceptions such as `ArgumentException`, `ArgumentOutOfRangeException`, or `InvalidOperationException`.
@@ -183,6 +154,42 @@ Other rules:
 - Explain non-obvious generation rules, constraints, and coordinate-system assumptions.
 - Document units, coordinate origins, and whether coordinates are inclusive or exclusive.
 
+## Testing
+
+Use xUnit.
+
+### General testing rules
+
+- If a bug is known, create a test first, run it to make sure the test catches the bug, then fix the bug.
+- If possible and practical, create a test first for new behavior, run it (should fail), then implement behavior.
+- As alternative, use mutation checks to ensure tests work.
+- Comment tests. Use the Arrange/Act/Assert convention, for example `// Assert: Value is correct.`
+- For test files with many tests, group them logically into test suites.
+- All assertions must have messages, if possible and practical.
+- No regression tests for full pipeline (these would fail every time some new feature change resulting graph). Make graph by hand instead.
+
+Prefer focused tests. Example names:
+
+- `GenerateChunk_WithSameSeed_ProducesIdenticalData`
+- `GenerateChunk_WithInvalidDimensions_ThrowsArgumentException`
+- `GenerateChunk_WhenCancelled_ThrowsOperationCanceledException`
+
+### Generator testing rules
+
+For every meaningful generator feature, add tests that verify:
+
+- Deterministic output for the same seed and inputs.
+- Correct area dimensions and cell bounds.
+- Required areas are connected or reachable, where applicable.
+- No overlapping or invalid geometry.
+- Spawn points and important objects are placed within valid cells.
+- Boundary areas and edge cases do not throw or produce invalid data.
+- Cancellation is respected for expensive operations.
+
+### Map rules
+
+- Do not rely on what is possible in builders. Always check/test for general cases and hand-made maps.
+
 ## Other
 
 - **Never commit or push.** The user reviews and commits manually.
@@ -193,27 +200,7 @@ Other rules:
 Right now do not worry about versioning, backward compatibility or changes in generation result. These do not matter until Early Access.
 
 ### General generation rules
-The generator should be structured as separate, testable passes, for example:
 
-1. Initialize chunk context and random generator.
-2. Generate base layout: rooms, corridors, open areas, or maze cells.
-3. Validate connectivity and constraints.
-4. Place major features: doors, portals, exits, objectives.
-5. Place props, decorations, hazards, and spawn points.
-6. Return the completed `ChunkData`.
-
-Keep each pass independently testable where possible.
-
-A chunk generator should look conceptually like this:
-
-```csharp
-public ChunkData GenerateChunk(
-    ChunkKey key,
-    LevelGenerationContext context,
-    CancellationToken cancellationToken = default)
-```
-
-It must not depend on player position, camera, engine frame time, or scene state.
 
 ### World
 
