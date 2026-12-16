@@ -251,6 +251,98 @@ public sealed class MapObjectChecksTests
     }
   }
 
+  /// <summary>Opening insets against what perpendicular boundaries cover of their rects (a warning).</summary>
+  public sealed class OpeningInsetCoverTests
+  {
+    /// <summary>A window in the south-west corner of <see cref="OneRoom"/>: plane Y = 0, x 0, z 1, beside the 0.2 m west wall.</summary>
+    private static readonly LilFaceRect CornerWindow = new(EnDimension.Y, 0, 0, 1, 1, 1);
+
+    /// <summary><see cref="OneRoom"/> with the corner window of an inset added (opening 3).</summary>
+    private static LevelMapEditor WithCornerWindow(LilInset inset)
+    {
+      var editor = OneRoom.CreateEditor();
+      editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = CornerWindow, Kind = EnOpeningKind.Window, Inset = inset });
+      return editor;
+    }
+
+    [Fact]
+    public void CornerWindow_InsetBelowHalfTheWall_IsAWarningOnly()
+    {
+      // Arrange: A 0.05 m inset at the corner, where the west wall covers 0.1 m.
+      var editor = WithCornerWindow(new LilInset(0.05f, 0.05f, 0.05f, 0.05f));
+
+      // Act: Validate.
+      var result = Validate(editor.Map);
+
+      // Assert: One warning naming the opening and its rect; validation still succeeds.
+      IssueAssert.Success(result);
+      var issue = Assert.Single(result.Issues);
+      Assert.True(issue is { IsError: false, Code: EnIssueCode.MapOpeningInsetCovered }, $"Issue: {issue.Severity} {issue.Code}.");
+      Assert.Equal([LilIssueSubject.Opening(3), LilIssueSubject.Faces(1, CornerWindow)], issue.Subjects);
+      var edges = issue.Message[(issue.Message.LastIndexOf(": ", StringComparison.Ordinal) + 2)..];
+      Assert.True(edges.StartsWith("MinU", StringComparison.Ordinal) && !edges.Contains("MaxU", StringComparison.Ordinal) && !edges.Contains('V'),
+        $"Message: {issue.Message}");
+    }
+
+    [Fact]
+    public void CornerWindow_InsetPastTheWall_IsClean()
+    {
+      // Arrange: Half the wall plus a frame on the corner side.
+      var editor = WithCornerWindow(new LilInset(0.15f, 0.05f, 0.05f, 0.05f));
+
+      // Act/Assert: No issue.
+      IssueAssert.Clean(Validate(editor.Map));
+    }
+
+    [Fact]
+    public void WindowOnTheFloorRow_IsCheckedAtItsBottom()
+    {
+      // Arrange: A window on plane Y = 0, x 2, z 0 (the 0.25 m floor slab under it), no inset.
+      var editor = OneRoom.CreateEditor();
+      var rect = new LilFaceRect(EnDimension.Y, 0, 2, 0, 1, 1);
+      editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = rect, Kind = EnOpeningKind.Window });
+
+      // Act/Assert: A warning naming its bottom edge.
+      var result = Validate(editor.Map);
+      var issue = Assert.Single(result.Issues);
+      Assert.True(issue.Code == EnIssueCode.MapOpeningInsetCovered && issue.Message.Contains("MinV", StringComparison.Ordinal),
+        $"Issue: {issue.Code}: {issue.Message}");
+    }
+
+    [Fact]
+    public void DoorwayBottom_BelowTheFloorTop_IsNotChecked()
+    {
+      // Arrange: OneRoom's doorway stands on the 0.25 m slab with a zero inset (threshold below the floor top).
+      var map = OneRoom.Create();
+
+      // Act/Assert: No issue: the threshold has its own rule.
+      Assert.True(map.Openings[0] is { Kind: EnOpeningKind.Doorway, Inset.MinV: 0f }, "The fixture changed.");
+      IssueAssert.Clean(Validate(map));
+    }
+
+    [Fact]
+    public void HoleBesideAWall_IsNotChecked()
+    {
+      // Arrange: A hole in the floor slab at the corner cell (0, 0), beside two walls, with no inset.
+      var editor = OneRoom.CreateEditor();
+      editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.Z, 0, 0, 0, 1, 1), Kind = EnOpeningKind.Hole });
+
+      // Act/Assert: No inset warning: a hole has no frame.
+      Assert.DoesNotContain(Validate(editor.Map).Issues, issue => issue.Code == EnIssueCode.MapOpeningInsetCovered);
+    }
+
+    [Fact]
+    public void RemovedOpening_IsNotChecked()
+    {
+      // Arrange: The corner window with a short inset, removed.
+      var editor = WithCornerWindow(default);
+      editor.RemoveOpening(3);
+
+      // Act/Assert: No issue.
+      IssueAssert.Clean(Validate(editor.Map));
+    }
+  }
+
   /// <summary>Features: enums, direction, mount and support.</summary>
   public sealed class FeatureTests
   {

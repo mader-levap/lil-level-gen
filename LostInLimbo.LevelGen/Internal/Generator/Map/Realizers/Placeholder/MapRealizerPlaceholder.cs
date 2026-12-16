@@ -13,16 +13,17 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 
 /// <summary>
 /// Simple, incremental realization: one debug piece per face with a boundary (except faces cut by an opening),
-/// per opening (except holes, where the missing face is the hole), per staircase and ladder, and per entity (except
-/// reservations), and notch fillers (<see cref="NotchFillers"/>) closing the gaps
-/// where panels meet at grid edges and vertices. A window <see cref="EnObjectLinkKind.Joined"/> to neighbours
+/// per opening (except holes, where the missing face is the hole) with its strip fillers (<see cref="OpeningFillers"/>),
+/// per staircase and ladder, and per entity (except reservations), and notch fillers (<see cref="NotchFillers"/>)
+/// closing the gaps where panels meet at grid edges and vertices. A window <see cref="EnObjectLinkKind.Joined"/> to neighbours
 /// becomes the left, middle or right part of a wide window; the editor stamps both ends whenever a link changes, so a
 /// joined neighbour is redone with it. Redoes only the sources touching a dirty chunk (stamped after
 /// <see cref="LilMap.RealizedRevision"/>), then marks the map realized.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Chunks of a source: a face, the chunk of its cell on side B; an opening, every chunk of its faces; an entity, its
+/// Chunks of a source: a face, the chunk of its cell on side B; an opening, every chunk of the cells owning its faces and
+/// the perpendicular faces along its four edges (<see cref="OpeningTrims.DependencyCells"/>); an entity, its
 /// footprint grown by one cell towards +X, +Y and +Z (its offset reads boundaries on faces owned by those cells);
 /// a feature, its box grown by one cell each way (its piece reads the floors at both ends and the wall it hangs on); a
 /// cell box, its box (a notch filler's box holds the cells owning the faces it was computed from); a piece
@@ -33,9 +34,9 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 /// <para>
 /// Order of appended pieces: live spaces by id, each with its dirty geometry chunks in key order, faces by index in
 /// the chunk, then its notch fillers by vertex (Z, Y, X), each vertex's own fillers before those of its edges along
-/// +X, +Y and +Z; then live openings by id; then live features by id; then live entities by id. No randomness, so the
+/// +X, +Y and +Z; then live openings by id, each its piece, then its strip fillers; then live features by id; then live entities by id. No randomness, so the
 /// result is deterministic.
-/// Variant 0; scale 1 except openings and fillers.
+/// Variant 0; scale 1 except openings (their rect less its trims) and fillers.
 /// </para>
 /// <para>
 /// Panels (faces and openings) pivot at their rect's minimum corner, with local X = U, local Z = V and local Y = the
@@ -65,7 +66,7 @@ internal static class MapRealizerPlaceholder
   /// <summary>
   /// Piece key of a notch filler whose three finishes are equal (a plain single-material box): a unit box from its pivot
   /// (0, 0, 0)–(1, 1, 1), scaled to the filler's size, no rotation; coloured by <see cref="LilPiece.Finishes"/>;
-  /// source <see cref="EnPieceSource.Cells"/>.
+  /// source <see cref="EnPieceSource.Cells"/>, or <see cref="EnPieceSource.Opening"/> for an opening's strip fillers.
   /// </summary>
   public const string FillerKey = "debug.geo.filler";
 
@@ -144,7 +145,7 @@ internal static class MapRealizerPlaceholder
       AddFillerPieces(editor, space, dirty, candidates, fillerKeys);
     }
     foreach (var opening in map.Openings)
-      if (!opening.Removed && Touches(dirty, opening.SpaceId, OpeningCells(opening))) AddOpeningPiece(editor, opening, joined);
+      if (!opening.Removed && Touches(dirty, opening.SpaceId, OpeningDependencyCells(opening))) AddOpeningPiece(editor, opening, joined, fillerKeys);
     foreach (var feature in map.Features)
       if (!feature.Removed && Touches(dirty, feature.SpaceId, GrownAround(feature.Box))) AddFeaturePiece(editor, feature);
     // A space without dirty chunks has nothing to redo; test that before computing a footprint.
@@ -211,7 +212,7 @@ internal static class MapRealizerPlaceholder
         return spaceDirty && Touches(dirty, piece.SpaceId, box);
       case EnPieceSource.Opening:
         if (Live(map.Openings, source.Id) is not { } opening) return true;
-        return spaceDirty && Touches(dirty, piece.SpaceId, OpeningCells(opening));
+        return spaceDirty && Touches(dirty, piece.SpaceId, OpeningDependencyCells(opening));
       case EnPieceSource.Feature:
         if (Live(map.Features, source.Id) is not { } feature) return true;
         return spaceDirty && Touches(dirty, piece.SpaceId, GrownAround(feature.Box));
@@ -259,8 +260,8 @@ internal static class MapRealizerPlaceholder
   private static T? Live<T>(List<T> objects, int id) where T : class, IMapObject =>
     id >= 1 && id <= objects.Count && !objects[id - 1].Removed ? objects[id - 1] : null;
 
-  /// <summary>Cells owning an opening's faces (side B).</summary>
-  private static LilBox OpeningCells(LilOpening opening) => opening.Rect.GetCells(EnFaceSide.B);
+  /// <summary>Cells owning every face an opening's piece reads: its own and those along its edges (see <see cref="OpeningTrims"/>).</summary>
+  private static LilBox OpeningDependencyCells(LilOpening opening) => OpeningTrims.DependencyCells(opening.Rect);
 
   /// <summary>
   /// An entity's footprint grown by one cell towards +X, +Y and +Z: the cells owning every face its offset may read.
@@ -572,10 +573,15 @@ internal static class MapRealizerPlaceholder
   };
 
   /// <summary>
-  /// One piece for an opening, stretched over its rect. A window joined to neighbours is a part of a wide window
-  /// (<see cref="WindowPartKey"/>); other kinds ignore links.
+  /// One piece for an opening, stretched over its rect less the strips perpendicular boundaries cover
+  /// (<see cref="OpeningTrims"/>): the pivot moves in by the minimum-U and minimum-V trims, and the scale shrinks by
+  /// both trims of each axis. A doorway keeps its bottom on the floor plane (its threshold handles the floor slab). A
+  /// window joined to neighbours is a part of a wide window (<see cref="WindowPartKey"/>); other kinds ignore links.
+  /// Then its strip fillers (<see cref="OpeningFillers"/>), closing what the trims leave open on a side no
+  /// perpendicular panel covers: filler keys as notch fillers have, source the opening.
   /// </summary>
-  private static void AddOpeningPiece(LevelMapEditor editor, LilOpening opening, Dictionary<int, (bool Min, bool Max)> joined)
+  private static void AddOpeningPiece(LevelMapEditor editor, LilOpening opening, Dictionary<int, (bool Min, bool Max)> joined,
+    FillerKeyIds fillerKeys)
   {
     var key = opening.Kind switch
     {
@@ -585,11 +591,29 @@ internal static class MapRealizerPlaceholder
       _ => throw new InvalidOperationException($"Opening {opening.Id} has kind {opening.Kind}; the placeholder realizer handles only doorways, windows and holes."),
     };
     if (key is null) return; // a hole is the missing face
+    var map = editor.Map;
     var rect = opening.Rect;
+    var faces = map.Spaces[opening.SpaceId - 1].CreateAccessor();
+    var trim = OpeningTrims.Of(map, ref faces, rect);
+    if (opening.Kind == EnOpeningKind.Doorway) trim = trim with { MinV = 0 };
     var corner = FaceAddressing.ToPoint(rect.Axis, rect.Plane, rect.MinU, rect.MinV);
-    editor.AddPiece(editor.Intern(key), opening.SpaceId, new Vector3(corner.X, corner.Y, corner.Z), PanelRotation(rect.Axis),
-      new Vector3(rect.SizeU, 1, rect.SizeV), new LilPieceSource(EnPieceSource.Opening, null, null, opening.Id), default);
+    var position = new Vector3(corner.X, corner.Y, corner.Z) + UnitVector(rect.Axis.GetU()) * trim.MinU + UnitVector(rect.Axis.GetV()) * trim.MinV;
+    var scale = new Vector3(rect.SizeU - trim.MinU - trim.MaxU, 1, rect.SizeV - trim.MinV - trim.MaxV);
+    var source = new LilPieceSource(EnPieceSource.Opening, null, null, opening.Id);
+    editor.AddPiece(editor.Intern(key), opening.SpaceId, position, PanelRotation(rect.Axis), scale, source, default);
+    foreach (var filler in OpeningFillers.For(map, ref faces, opening, trim))
+      editor.AddPiece(fillerKeys.Of(filler.Finishes), opening.SpaceId, filler.Min, Quaternion.Identity, filler.Max - filler.Min, source,
+        filler.Finishes);
   }
+
+  /// <summary>Unit vector along an axis.</summary>
+  private static Vector3 UnitVector(EnDimension axis) => axis switch
+  {
+    EnDimension.X => Vector3.UnitX,
+    EnDimension.Y => Vector3.UnitY,
+    EnDimension.Z => Vector3.UnitZ,
+    _ => throw new ArgumentOutOfRangeException(nameof(axis), axis, "Not an axis."),
+  };
 
   /// <summary>One piece for a live staircase (when both its floors exist) or ladder; other kinds get none.</summary>
   private static void AddFeaturePiece(LevelMapEditor editor, LilFeature feature)

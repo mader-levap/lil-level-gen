@@ -214,6 +214,11 @@ public enum EnIssueCode : ushort
   MapOpeningLocksNotSorted,
   /// <summary>An opening's inset has a negative margin or leaves no clear area in its rect.</summary>
   MapOpeningInsetInvalid,
+  /// <summary>
+  /// Warning: an opening's inset margin is smaller than the part of its rect a perpendicular boundary covers at that
+  /// edge, so the clear area reaches into the boundary (holes and a doorway's bottom, its threshold, are not checked).
+  /// </summary>
+  MapOpeningInsetCovered,
   /// <summary>A stairs or ramp feature lacks a cardinal direction, or another kind has one.</summary>
   MapFeatureDirectionInvalid,
   /// <summary>A feature's mount is not allowed for its kind.</summary>

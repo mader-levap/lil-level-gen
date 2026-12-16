@@ -35,6 +35,10 @@ public sealed class PlaceholderRoomTests
     return world.Map;
   }
 
+  /// <summary>Whether two insets are equal within 1e-5 m on every margin.</summary>
+  private static bool NearInset(LilInset a, LilInset b) =>
+    MathF.Abs(a.MinU - b.MinU) < 1e-5f && MathF.Abs(a.MinV - b.MinV) < 1e-5f && MathF.Abs(a.MaxU - b.MaxU) < 1e-5f && MathF.Abs(a.MaxV - b.MaxV) < 1e-5f;
+
   /// <summary>The room box: bounds of the <c>inside</c> area (id 2).</summary>
   private static LilBox Room(LilMap map) => map.Areas[1].Bounds!.Value; // The inside area always owns its room.
 
@@ -262,10 +266,14 @@ public sealed class PlaceholderRoomTests
         // Act/Assert: Every door.
         foreach (var door in Openings(map, EnOpeningKind.Doorway))
         {
-          // Assert: 1×2 on rows 0–1 of a wall, inset 0.1 m at the sides and top, open both ways, no passage.
+          // Assert: 1×2 on rows 0–1 of a wall, inset 0.1 m at the sides and top past what the boundaries around cover,
+          // open both ways, no passage.
           Assert.True(OnWallPlane(room, door.Rect), $"Seed {seed}: door {door.Rect} is not on a wall of {room}.");
           Assert.True(door.Rect is { SizeU: 1, SizeV: 2 } && door.Rect.MinV == room.Min.Z, $"Seed {seed}: door rect {door.Rect}.");
-          Assert.True(door.Inset is { MinU: 0.1f, MaxU: 0.1f, MaxV: 0.1f }, $"Seed {seed}: door inset {door.Inset}.");
+          var trim = OpeningTrims.Of(map, map.Spaces[door.SpaceId - 1], door.Rect);
+          Assert.True(NearInset(door.Inset with { MinV = 0 },
+              new LilInset(trim.MinU + PlaceholderRoom.DoorInset, 0, trim.MaxU + PlaceholderRoom.DoorInset, trim.MaxV + PlaceholderRoom.DoorInset)),
+            $"Seed {seed}: door inset {door.Inset}, trims {trim}.");
 
           // Assert: The threshold sits just above the inside floor (the outside has none).
           var threshold = PlaceholderRoom.SlabThickness / 2 + PlaceholderRoom.ThresholdLift;
@@ -284,15 +292,57 @@ public sealed class PlaceholderRoomTests
         var map = CompletedMap(seed);
         var room = Room(map);
 
-        // Act/Assert: Every window is 1×1 on the middle row of a wall, with the same inset all round.
+        // Act/Assert: Every window is 1×1 on the middle row of a wall, with the same frame all round past what the
+        // boundaries around cover.
         foreach (var window in Openings(map, EnOpeningKind.Window))
         {
           Assert.True(OnWallPlane(room, window.Rect), $"Seed {seed}: window {window.Rect} is not on a wall of {room}.");
           Assert.True(window.Rect is { SizeU: 1, SizeV: 1 } && window.Rect.MinV == room.Min.Z + 1, $"Seed {seed}: window rect {window.Rect}.");
-          var inset = PlaceholderRoom.WindowInset;
-          Assert.True(window.Inset == new LilInset(inset, inset, inset, inset), $"Seed {seed}: window inset {window.Inset}.");
+          var trim = OpeningTrims.Of(map, map.Spaces[window.SpaceId - 1], window.Rect);
+          var frame = PlaceholderRoom.WindowInset;
+          Assert.True(NearInset(window.Inset, new LilInset(trim.MinU + frame, trim.MinV + frame, trim.MaxU + frame, trim.MaxV + frame)),
+            $"Seed {seed}: window inset {window.Inset}, trims {trim}.");
         }
       }
+    }
+
+    [Fact]
+    public void CornerWindows_ByTheThickWall_HaveTheirInsetGrownByHalfIt()
+    {
+      // Arrange/Act: Windows of completed maps whose min-U or max-U end meets the thick wall.
+      var found = 0;
+      foreach (var seed in ManySeeds)
+      {
+        var map = CompletedMap(seed);
+        foreach (var window in Openings(map, EnOpeningKind.Window))
+        {
+          var trim = OpeningTrims.Of(map, map.Spaces[window.SpaceId - 1], window.Rect);
+          foreach (var (edgeTrim, margin) in new[] { (trim.MinU, window.Inset.MinU), (trim.MaxU, window.Inset.MaxU) })
+          {
+            if (MathF.Abs(edgeTrim - PlaceholderRoom.ThickWallThickness / 2) > 1e-5f) continue;
+            found++;
+
+            // Assert: The margin is half the thick wall plus the frame.
+            Assert.True(MathF.Abs(margin - (PlaceholderRoom.ThickWallThickness / 2 + PlaceholderRoom.WindowInset)) < 1e-5f,
+              $"Seed {seed}: window {window.Rect} margin {margin} by the thick wall.");
+          }
+        }
+      }
+
+      // Assert: The sweep met such windows.
+      Assert.True(found > 0, "No window by the thick wall in the sweep.");
+    }
+
+    [Fact]
+    public void Insets_ThickWallsAtBothEnds_LeaveAClearArea()
+    {
+      // Arrange: A 1 m window with the thick wall's trim and the frame at both ends, and the same for a door.
+      var window = PlaceholderRoom.ThickWallThickness / 2 + PlaceholderRoom.WindowInset;
+      var door = PlaceholderRoom.ThickWallThickness / 2 + PlaceholderRoom.DoorInset;
+
+      // Act/Assert: Both leave a clear area in one cell.
+      Assert.True(new LilInset(window, window, window, window).IsValidFor(new LilFaceRect(EnDimension.Y, 0, 0, 0, 1, 1)), $"Window margins {window}.");
+      Assert.True(new LilInset(door, 0, door, door).IsValidFor(new LilFaceRect(EnDimension.Y, 0, 0, 0, 1, 2)), $"Door margins {door}.");
     }
 
     [Fact]

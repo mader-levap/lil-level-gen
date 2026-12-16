@@ -114,7 +114,8 @@ internal static class PlaceholderRoom
   public const float SecondDoorChance = 0.2f;
 
   /// <summary>
-  /// Door inset at the sides and the top, in metres. The bottom inset is the threshold (<see cref="DoorThreshold"/>).
+  /// Door frame width at the sides and the top, in metres: the inset there is this plus what perpendicular boundaries
+  /// cover of the rect (<see cref="OpeningTrims"/>). The bottom inset is the threshold (<see cref="DoorThreshold"/>).
   /// </summary>
   public const float DoorInset = 0.1f;
 
@@ -127,7 +128,10 @@ internal static class PlaceholderRoom
   /// <summary>Row of the windows above the floor (a 1 m sill).</summary>
   public const int WindowRow = 1;
 
-  /// <summary>Window inset on every side, in metres.</summary>
+  /// <summary>
+  /// Window frame width on every side, in metres: the inset is this plus what perpendicular boundaries cover of the
+  /// rect there (<see cref="OpeningTrims"/>).
+  /// </summary>
   public const float WindowInset = 0.05f;
 
   /// <summary>Chance that two windows in neighbouring columns of one wall are joined into one wide window.</summary>
@@ -576,18 +580,23 @@ internal static class PlaceholderRoom
     }
   }
 
-  /// <summary>One doorway on a wall column, rows 0–1. No random draws.</summary>
+  /// <summary>
+  /// One doorway on a wall column, rows 0–1: its sides and top inset by <see cref="DoorInset"/> past what the
+  /// boundaries around cover, its bottom by the threshold. No random draws.
+  /// </summary>
   private static void AddDoor(MapBuildContext context, int spaceId, LilBox room, WallColumn column)
   {
     var wall = column.Wall;
     var rect = new LilFaceRect(wall.Axis, wall.Plane, column.U, room.Min.Z, DoorWidth, DoorHeight);
     var map = context.Editor.Map;
+    var space = map.Spaces[spaceId - 1];
+    var trim = OpeningTrims.Of(map, space, rect);
     context.Editor.AddOpening(new LilOpeningSpec
     {
       SpaceId = spaceId,
       Rect = rect,
       Kind = EnOpeningKind.Doorway,
-      Inset = new LilInset(DoorInset, DoorThreshold(map, map.Spaces[spaceId - 1], rect), DoorInset, DoorInset),
+      Inset = new LilInset(trim.MinU + DoorInset, DoorThreshold(map, space, rect), trim.MaxU + DoorInset, trim.MaxV + DoorInset),
       PassableFrom = EnOpeningPass.Both,
     });
   }
@@ -638,14 +647,21 @@ internal static class PlaceholderRoom
     return top;
   }
 
-  /// <summary>One 1×1 window on <see cref="WindowRow"/> of a column; returns its id.</summary>
-  private static int AddWindow(LevelMapEditor editor, int spaceId, LilBox room, WallColumn column) =>
-    editor.AddOpening(new LilOpeningSpec
+  /// <summary>
+  /// One 1×1 window on <see cref="WindowRow"/> of a column, inset by <see cref="WindowInset"/> past what the boundaries
+  /// around cover; returns its id.
+  /// </summary>
+  private static int AddWindow(LevelMapEditor editor, int spaceId, LilBox room, WallColumn column)
+  {
+    var rect = new LilFaceRect(column.Wall.Axis, column.Wall.Plane, column.U, room.Min.Z + WindowRow, 1, 1);
+    var trim = OpeningTrims.Of(editor.Map, editor.Map.Spaces[spaceId - 1], rect);
+    return editor.AddOpening(new LilOpeningSpec
     {
       SpaceId = spaceId,
-      Rect = new LilFaceRect(column.Wall.Axis, column.Wall.Plane, column.U, room.Min.Z + WindowRow, 1, 1),
+      Rect = rect,
       Kind = EnOpeningKind.Window,
-      Inset = new LilInset(WindowInset, WindowInset, WindowInset, WindowInset),
+      Inset = new LilInset(trim.MinU + WindowInset, trim.MinV + WindowInset, trim.MaxU + WindowInset, trim.MaxV + WindowInset),
       PassableFrom = EnOpeningPass.Both,
     });
+  }
 }

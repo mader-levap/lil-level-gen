@@ -43,6 +43,7 @@ internal static partial class MapObjectChecks
       cancellationToken,
       CheckOpeningValues,
       CheckOpeningRects,
+      CheckOpeningInsetCover,
       CheckOpeningFaceReferences,
       CheckFeatures,
       CheckFeatureFits,
@@ -143,6 +144,40 @@ internal static partial class MapObjectChecks
         issues.Error(EnIssueCode.MapOpeningMixedBoundaryTypes, $"Face {Describe(other)} of {name} has boundary type {accessor.GetFace(other).BoundaryType}; the rect's first face has {firstBoundary}.",
           subject, rectSubject, LilIssueSubject.Face(space.Id, other));
     }
+  }
+
+  /// <summary>
+  /// Every live opening's inset reaches at least past what perpendicular boundaries cover of its rect
+  /// (<see cref="OpeningTrims"/>), within <see cref="MapTolerances.PositionEpsilon"/>; a warning naming the short edges
+  /// otherwise. A hole has no frame (it is the missing face), so it is skipped; so is a doorway's bottom, its threshold,
+  /// which may lie below the higher of two floors by design. Openings with a rect outside the limits or an invalid inset
+  /// are reported elsewhere and skipped.
+  /// </summary>
+  private static void CheckOpeningInsetCover(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    foreach (var opening in MapObjects.Live(map.Openings))
+    {
+      cancellationToken.ThrowIfCancellationRequested();
+      var (rect, inset) = (opening.Rect, opening.Inset);
+      if (opening.Kind == EnOpeningKind.Hole || !rect.IsWithinLimits || !rect.IsValid || !inset.IsValidFor(rect)) continue;
+      var space = map.Spaces[opening.SpaceId - 1];
+      var trim = OpeningTrims.Of(map, space, rect);
+      var shortEdges = new List<string>(4);
+      AddShortEdge(shortEdges, "MinU", inset.MinU, trim.MinU);
+      AddShortEdge(shortEdges, "MaxU", inset.MaxU, trim.MaxU);
+      if (opening.Kind != EnOpeningKind.Doorway) AddShortEdge(shortEdges, "MinV", inset.MinV, trim.MinV);
+      AddShortEdge(shortEdges, "MaxV", inset.MaxV, trim.MaxV);
+      if (shortEdges.Count == 0) continue;
+      issues.Warn(EnIssueCode.MapOpeningInsetCovered,
+        $"Opening {opening.Id} Inset {inset} is smaller than what perpendicular boundaries cover of its rect {rect}: {string.Join(", ", shortEdges)}.",
+        LilIssueSubject.Opening(opening.Id), LilIssueSubject.Faces(space.Id, rect));
+    }
+  }
+
+  /// <summary>Add an edge's description when its margin falls short of its trim by more than the position epsilon.</summary>
+  private static void AddShortEdge(List<string> edges, string name, float margin, float trim)
+  {
+    if (margin < trim - MapTolerances.PositionEpsilon) edges.Add($"{name} {margin} < {trim}");
   }
 
   /// <summary>No face outside an opening's rect, or in another space, references the opening.</summary>

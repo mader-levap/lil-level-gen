@@ -1,6 +1,6 @@
 # UNDERTAKING_03a: Map work before 04
 
-This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest. Exact placement on cell surfaces (G1) builds on S3's contact rule. Drawn boxes (C1) follow G1: where things are drawn, how far they may clip, and what they may not clip into. C2 then holds reservations to drawn boxes, so a spill can't close a doorway or a path. C3 lets builders try a feature spot without exceptions, as they already can for entities.
+This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest. Exact placement on cell surfaces (G1) builds on S3's contact rule. Drawn boxes (C1) follow G1: where things are drawn, how far they may clip, and what they may not clip into. C2 then holds reservations to drawn boxes, so a spill can't close a doorway or a path. C3 lets builders try a feature spot without exceptions, as they already can for entities. Opening trims (O1) then draw doors and windows only where no perpendicular wall or slab covers them, and strip fillers (O2) close the recess a trim can leave beside them.
 
 Design background:
 - `MAP-NOTES.md` D10 (entity types and collision), D11 (reservations) and D12 (object links);
@@ -17,10 +17,12 @@ Design background:
 - S3 built 2026-12-14 (library, and the editor app on package 0.0.28).
 - R1 built 2026-12-15 (library, and the editor app on package 0.0.28, together with S3's part); confirmed in the app 2026-12-15.
 - W1 built 2026-12-15 (library; the editor app needs nothing, since reservations are never realized).
-- G1 built 2026-12-15 (library; the editor app's part waits for a pack).
-- C1 designed 2026-12-15; built 2026-12-16 (library; the editor app's part waits for a pack).
-- C2 designed 2026-12-16; built 2026-12-16 (library; the editor app's part waits for a pack).
-- C3 designed 2026-12-16; built 2026-12-16 (library; the editor app's part waits for a pack).
+- G1 built 2026-12-15 (library, and the editor app on package 0.0.30).
+- C1 designed 2026-12-15; built 2026-12-16 (library, and the editor app on package 0.0.30).
+- C2 designed 2026-12-16; built 2026-12-16 (library, and the editor app on package 0.0.30).
+- C3 designed 2026-12-16; built 2026-12-16 (library, and the editor app on package 0.0.30).
+- O1 built 2026-12-16 (library, and the editor app's reader; the app's part waits for a pack).
+- O2 built 2026-12-17 (library only; the editor app draws the strip fillers as notch fillers, by key).
 - Stop after every phase.
 
 ## Goals
@@ -34,6 +36,7 @@ Design background:
 - **Walking paths:** paths between doors stay clear of furniture, through one shared helper that 05's rooms use as well.
 - **Exact placement on cell surfaces:** grid entities that opt in share cells and are tested box against box, so several small pictures fit on one wall face; a mounted entity rests on its floor, wall or ceiling by the same 80% contact rule as stacked items; builders can nudge furniture off a thick wall into the next cell.
 - **Drawn boxes:** everything is drawn clear of walls and of each other, clipping into walls only as far as its inner box allows. Reservations keep their boxes clear of spills too, entities and stairs alike, so a doorway or a path can't be closed by things pushed off thick walls.
+- **Openings drawn where they are visible:** door and window pieces stop at perpendicular walls and slabs, insets describe the real clear area, and no recess is left beside a trimmed opening.
 
 ## Non-goals
 
@@ -447,6 +450,34 @@ Steps 1–3 are independent, so each is reported when it applies (one issue each
 - `AddFeature`'s `InvalidOperationException` message now lists every reason, not only the first; its documented conditions are unchanged.
 - Small public API addition (one method); no data or format change.
 
+## Opening trims and strip fillers
+
+**Trims and insets (O1, built).** Boundaries are panels centred on their plane (`NotchFillers`' model), so a wall or slab perpendicular to an opening at one of its rect's edges reaches half its thickness into the rect. Before O1 the opening's piece covered the whole rect, so part of a corner window sat inside the thick wall.
+- **Trim** (`OpeningTrims`, `Internal/Generator/Map/`): at each edge of the rect, half the thickest face on the plane through that edge, over the rect's rows (U ends) or columns (V ends), in the cell layers on both sides of the opening's plane. Every boundary with thickness counts, thin walls included (user decision).
+- **Piece:** the rect less its trims; its pivot moves in by the min trims. A doorway's bottom is never trimmed, since its threshold handles the floor (user decision). The piece depends on the cells owning the faces read (`OpeningTrims.DependencyCells`), so a wall or slab edited beside an opening redoes it.
+- **Inset** stays the clear area measured from the rect, so it must reach past the trim. The placeholder builder insets windows by trim + `WindowInset` and doors by trim + `DoorInset` at the sides and top (bottom: `DoorThreshold`, which already included the slab). The validator warns `MapOpeningInsetCovered` when a margin is below its edge's trim; holes (no frame) and a doorway's bottom are skipped.
+- **Editor app:** `OpeningPieceReader` draws the piece's size, each frame band being the inset less that edge's trim, clamped at 0.
+
+![A normal window (trims 0, inset 0.05 all round, clear 0.90 m) beside a corner window by the 0.5 m wall (trim 0.25, piece 0.75 m, inset.MinU 0.30, frame 0.05, clear 0.65 m), in elevation and plan; the plan shows the 0.25 × 0.075 m strip filler outside the corner, where the trimmed piece no longer reaches and the thick wall doesn't cover](img/opening-trims.svg)
+
+**The recess (found after O1).** The trim is the maximum over both sides of the plane, but a perpendicular panel often covers only one side: at an L corner the thick wall runs inside the room only. `NotchFillers` counts the opening's own face as a panel covering |N| ≤ h (h = half the opening's boundary thickness), so it makes no filler there either. Outside a corner window by the thick wall, a strip 0.25 × 0.075 m stays empty for the window's full height, and the same happens at a V end trimmed against a slab on one side only.
+
+**Strip fillers (O2, built).** Separate filler boxes close it; the neighbouring notch filler isn't grown, so no two boxes share a face region that could z-fight (user decision). For a live opening other than a hole:
+- **The ring** is the rect less the piece. Each side of the plane is handled on its own: side A spans N ∈ [P − h, P], side B N ∈ [P, P + h].
+- **Covered parts:** in that side's cell layer, at a U end, each V row's face on the plane ⊥U at that end covers U within its half-thickness of the end over that row; at a V end, each U column's face on the plane ⊥V likewise. A face covers when it has a boundary of thickness above 0 and either carries no opening or carries an opening with a lower id that isn't a hole.
+- **Boxes:** U and V are broken at the rect, the piece, every covering bound and every integer row and column; each grid cell is open or not, with the finish of the opening's own face under it on that side; open cells merge greedily, U first, then V. Each box spans its side's N range and takes that finish on all three axes (`debug.geo.filler`).
+- **Pieces:** source `Opening` with the opening's id, so they are redone and removed with the opening (same dependency box); appended right after the opening's own piece. The editor app picks fillers by key and needs no change.
+
+**Why nothing overlaps:** the ring lies outside the piece; covering panels are cut out of it; notch fillers beside an opening face stay at |N| ≥ h (`EdgeArms.Uncovered` and the vertex octants count the opening face as covering); the two sides are disjoint. Where two openings meet at a corner (windows on both walls), each trims the other by its frame and both strips claim the same corner square: the lower id fills it, since the higher one counts the lower one's face as covering and the lower one doesn't count the higher's.
+
+**`OpeningTrims` fix:** a perpendicular face cut by a hole no longer counts towards a trim, since a hole draws nothing there. The builder's insets and the warning follow.
+
+**Not in scope:** `NotchFillers` also counts hole faces as panels, so a hole can leave a notch gap of its own.
+
+**Consequences:**
+- One or two more pieces beside a trimmed opening; an opening can own several pieces, so tests pick its piece by key.
+- No data or format change; the editor app draws the fillers as it draws notch fillers.
+
 ---
 ## Phases
 
@@ -615,6 +646,18 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
     - the validator reports the same codes when the same map is built another way (walls written later, or the entity added after);
     - placeholder: spots with conflicts are skipped (a spot made unfit by hand is never chosen); the same seed gives the same world; the seed sweep's entities, pieces and errors are unchanged.
   - Confirmed in the app: none needed (no visible change) until the app uses the query.
+- **O1. Opening trims and insets** (built 2026-12-16; see History):
+  - `OpeningTrims` (trims, dependency cells); `MapRealizerPlaceholder` trims opening pieces and redoes them from their dependency cells; `PlaceholderRoom` insets include the trims; the validator warning `MapOpeningInsetCovered`; the editor app's `OpeningPieceReader` reads the piece's size and rebases the inset;
+  - docs: MAP-NOTES (openings bullet), `UNDERTAKING_02.md` (opening row), `UNDERTAKING_03.md` (opening pieces), `img/opening-trims.svg`;
+  - tests: `OpeningTrimsTests` (L corner, T junction, partial rows, slabs, each axis, dependency cells); the realizer's corner, slab, doorway, wide-window and next-chunk cases; the builder's insets over many seeds and a corner window by the thick wall; the warning, with holes and doorway bottoms skipped; the app reader's rebasing, clamping and broken pieces; every planned mutation caught.
+- **O2. Strip fillers** (built 2026-12-17; see History):
+  - code: new `Internal/Generator/Map/Realizers/OpeningFillers.cs` (`For(map, ref faces, opening, trim)` returning `NotchFiller`s whose `Cells` is `OpeningTrims.DependencyCells`); `MapRealizerPlaceholder.AddOpeningPiece` appends them (`FillerKeyOf`, source `Opening`, reusing the piece's trim); `OpeningTrims` ignores faces cut by a hole;
+  - docs: `UNDERTAKING_02.md` (opening row: strip fillers); regenerate `img/opening-trims.svg` so the corner plan shows the strip filler instead of the recess, and update its alt text;
+  - tests:
+    - `OpeningFillersTests`: an untrimmed window gets none; an L corner with the thick wall on side B gets one side-A box over U [0, 0.25] and the window's rows, with the side-A finish; a T junction with equal walls gets none, with a thin wall on side A one box over U [0.075, 0.25]; a wall over one of two rows gives a box only on the other row; a slab on one side under a window gives a V-strip box on the other side over the piece's columns; a finish changing between rows splits the strip at the grid line; an opening on plane X maps U to Y; a doorway with its bottom trim zeroed gets none under it; a corner plus a ceiling gives boxes that don't overlap each other or the piece and cover exactly the open part of the ring; two corner windows: the lower id fills the shared square, each fills its own outer strip, nothing overlaps; a perpendicular hole gives no trim and no filler, and a hole itself gets none; the same map gives the same list; every box carries the dependency cells;
+    - `MapRealizerPlaceholderTests`: opening pieces picked by key; a corner window by the thick wall gets its filler piece; a doorway on a one-sided floor gets none; walls or slabs added in the next chunk give the same pieces as a full realization; removing the opening drops its fillers; on completed maps (20 seeds) no strip filler overlaps another filler, an opening piece or a face panel; the piece count counts strip fillers as fillers;
+    - mutations: no id tie-break, hole faces counted (as covering, and in trims), both sides read from one cell layer, side A skipped, a doorway's raw trim, no splits at grid lines.
+  - Confirmed in the app (after a pack): no recess outside corner windows, no flicker where the fillers meet the corner filler and the walls.
 
 ## Done when
 
@@ -628,6 +671,7 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - No drawn thing clips into another or shows through a wall, and stairs fit a 1 m corridor between thin walls. Conflicts between drawn things are decided by their boxes; `Exact` is gone. The seed sweep's run time is compared with G1's.
 - No drawn spill closes a doorway, a path or a stairs approach: reservations keep their boxes clear of drawn things.
 - A builder can try a feature spot without exceptions, and `AddFeature` refuses exactly what `FindFeatureConflicts` reports.
+- Door and window pieces stop at perpendicular boundaries, insets reach past them, and no recess is left beside a trimmed opening.
 
 ## Open questions
 
@@ -705,3 +749,8 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
   - Validator agreement for the fit codes was already covered by C1/C2's "added later" tests; no new ones were needed.
   - Every planned mutation is caught.
   The seed sweep runs clean, with the same suspicious row; mean entities 16.5 and mean pieces 221.2, unchanged. Mean generation 13.91 ms (C2's 15.08 ms was measured in a slower run the same day; the query adds one fit per candidate spot, a handful per room).
+- 2026-12-16: the editor app moved to package 0.0.30 (G1–C3). It draws the thick wall (`debug.geo.wall.thick`) as a wall and the small pictures (`debug.ent.picture`), and its debug overlay shows each reservation's box (C2) instead of whole reserved cells. Drawn boxes and stairs shifts come from the pieces, so the app needed nothing else; it doesn't use `FindFeatureConflicts` yet.
+- 2026-12-16: opening pieces trimmed where perpendicular boundaries cover them (user request: a corner window beside the thick wall looked partly walled over from outside). New engine-neutral `OpeningTrims`: each edge of an opening's rect is cut back by half the thickest face on the plane through that edge, over the rect's rows, in the cell layers on both sides of its plane; the placeholder realizer moves the pivot in by the min trims and shrinks the scale by both. User decisions: every boundary counts, thin ones too (a 0.15 m wall trims 0.075 m); width and height are both trimmed; a doorway's bottom is not, since its threshold (`PlaceholderRoom.DoorThreshold`) handles the floor. An opening's piece now depends on the cells owning those edge faces (`OpeningTrims.DependencyCells`), so a wall or slab edited next to it redoes it. `Inset` margins stay measured from the rect.
+- 2026-12-16: opening insets made truthful after the trims (user question: "shouldn't the inset be adjusted?"). `Inset` stays the clear area measured from the rect, so it must reach past what perpendicular boundaries cover; the placeholder's door threshold already worked that way. `OpeningTrims` moved to `Internal/Generator/Map/` (a shared rule, not a realizer part). `PlaceholderRoom` now insets windows by trim + `WindowInset` on every edge and doors by trim + `DoorInset` at the sides and top (bottom: `DoorThreshold`), so a corner window by the thick wall has 0.3 m there. New validator warning `MapOpeningInsetCovered` (user decision): an inset margin below its edge's trim; holes (no frame) and a doorway's bottom (the threshold may lie below the higher floor by design) are skipped. Correction to the entry above: the editor app did need a change. It drew the frame from the rect's size at the trimmed pivot, so a trimmed window reached into the next wall. Its `OpeningPieceReader` now reads the piece's size and rebases the inset onto the piece (inset − trim, clamped at 0).
+- 2026-12-17: the trims and insets (the two 2026-12-16 entries above) written up as phase O1, with the design section "Opening trims and strip fillers" and its picture. The picture showed a recess outside a corner window: the trim is the maximum over both sides of the wall, and no notch filler covers the uncovered side. O2 designed to close it with separate strip fillers, not by growing the neighbouring notch filler, to avoid z-fighting (user decision). Two openings meeting at a corner share a square; the lower id fills it. `OpeningTrims` will also ignore faces cut by a hole. Do not execute without an explicit command.
+- 2026-12-17: O2 built (user command). New engine-neutral `OpeningFillers` (next to `NotchFillers`) gives an opening's strip fillers. `MapRealizerPlaceholder` appends them after the opening's piece, with filler keys and source `Opening`. `OpeningTrims` ignores faces cut by a hole. Picture regenerated: the corner plan shows the strip filler. Tests: `OpeningFillersTests` (15), five realizer tests, including completed maps over 20 seeds where no strip filler overlaps a filler, opening piece or face panel. A hole case in `OpeningTrimsTests`. Mutation checks: every planned one caught. "No splits at grid lines" survived at first, so a finish-per-row test was added. Library: build clean, 4132 tests passed. Seed sweep: no errors or warnings, mean pieces 221.2 → 224.0, entities 16.5 unchanged. The editor app needs no change. Seeing it there waits for a pack.

@@ -117,6 +117,18 @@ public sealed class MapRealizerPlaceholderTests
   private static LilPiece PieceOf(LilMap map, EnPieceSource kind, int id) =>
     Assert.Single(map.Pieces, piece => piece.Source.Kind == kind && piece.Source.Id == id);
 
+  /// <summary>Whether a piece is a filler (a notch filler or an opening's strip filler).</summary>
+  private static bool IsFiller(LilMap map, LilPiece piece) =>
+    map.Strings[piece.AssetKey] is MapRealizerPlaceholder.FillerKey or MapRealizerPlaceholder.Filler3Key;
+
+  /// <summary>The single piece of an opening that is not one of its strip fillers.</summary>
+  private static LilPiece OpeningPieceOf(LilMap map, int id) =>
+    Assert.Single(map.Pieces, piece => piece.Source.Kind == EnPieceSource.Opening && piece.Source.Id == id && !IsFiller(map, piece));
+
+  /// <summary>The strip fillers of an opening.</summary>
+  private static LilPiece[] StripFillersOf(LilMap map, int id) =>
+    map.Pieces.Where(piece => piece.Source.Kind == EnPieceSource.Opening && piece.Source.Id == id && IsFiller(map, piece)).ToArray();
+
   /// <summary>Whether two vectors are equal within <see cref="Tolerance"/>.</summary>
   private static bool Near(Vector3 a, Vector3 b) => Vector3.Distance(a, b) <= Tolerance;
 
@@ -209,8 +221,8 @@ public sealed class MapRealizerPlaceholderTests
       var map = editor.Map;
 
       // Assert: Door at (0, 1, 0) stretched 1 × 2; window at (2, 0, 1), 1 × 1.
-      var door = PieceOf(map, EnPieceSource.Opening, Door);
-      var window = PieceOf(map, EnPieceSource.Opening, Window);
+      var door = OpeningPieceOf(map, Door);
+      var window = OpeningPieceOf(map, Window);
       Assert.True(map.Strings[door.AssetKey] == MapRealizerPlaceholder.DoorKey && Near(door.Position, new Vector3(0, 1, 0)) && door.Scale == new Vector3(1, 1, 2),
         $"Door: {map.Strings[door.AssetKey]} at {door.Position}, scale {door.Scale}.");
       Assert.True(map.Strings[window.AssetKey] == MapRealizerPlaceholder.WindowKey && Near(window.Position, new Vector3(2, 0, 1)) && window.Scale == Vector3.One,
@@ -706,12 +718,66 @@ public sealed class MapRealizerPlaceholderTests
 
         // Assert: One piece each, besides the fillers (a room always has corners).
         var expected = boundaryFaces - cutFaces + openings + features + entities;
-        var fillers = map.Pieces.Count(piece => piece.Source.Kind == EnPieceSource.Cells);
+        var fillers = map.Pieces.Count(piece => IsFiller(map, piece));
         Assert.True(map.Pieces.Count - fillers == expected,
           $"Seed {seed}: {map.Pieces.Count - fillers} pieces besides fillers, expected {boundaryFaces} − {cutFaces} + {openings} + {features} + {entities} = {expected}.");
         Assert.True(fillers > 0, $"Seed {seed}: no fillers.");
       }
     }
+
+    [Fact]
+    public void StripFillers_OverlapNoPanelOpeningPieceOrOtherFiller()
+    {
+      var stripFillers = 0;
+      foreach (var seed in Enumerable.Range(0, 20))
+      {
+        // Arrange: A completed placeholder map; the boxes of its face panels, opening pieces and fillers.
+        var map = CompletedWorld(seed).Map;
+        var boxes = new List<(int SpaceId, string Name, Vector3 Min, Vector3 Max, bool Strip)>();
+        foreach (var piece in map.Pieces)
+        {
+          if (IsFiller(map, piece))
+            boxes.Add((piece.SpaceId, $"filler {piece.Source.Kind} {piece.Source.Id}", piece.Position, piece.Position + piece.Scale,
+              piece.Source.Kind == EnPieceSource.Opening));
+          else if (piece.Source.Kind == EnPieceSource.Faces && piece.Source.Rect is { } rect)
+            boxes.Add(PanelBox(map, piece.SpaceId, $"face {rect}", rect, default));
+          else if (piece.Source.Kind == EnPieceSource.Opening)
+          {
+            var opening = map.Openings[piece.Source.Id - 1];
+            var trim = OpeningTrims.Of(map, map.Spaces[opening.SpaceId - 1], opening.Rect);
+            if (opening.Kind == EnOpeningKind.Doorway) trim = trim with { MinV = 0 };
+            boxes.Add(PanelBox(map, piece.SpaceId, $"opening {opening.Id}", opening.Rect, trim));
+          }
+        }
+
+        // Act/Assert: No strip filler overlaps another box of its space.
+        foreach (var strip in boxes.Where(box => box.Strip))
+        {
+          stripFillers++;
+          foreach (var other in boxes.Where(box => box.SpaceId == strip.SpaceId && box != strip))
+            Assert.False(Overlap(strip.Min, strip.Max, other.Min, other.Max),
+              $"Seed {seed}: {strip.Name} {strip.Min}–{strip.Max} overlaps {other.Name} {other.Min}–{other.Max}.");
+        }
+      }
+      Assert.True(stripFillers > 0, "No completed map had a strip filler; the test checks nothing.");
+    }
+
+    /// <summary>The box of a panel: a rect less trims, as deep as its boundary type, centred on its plane.</summary>
+    private static (int, string, Vector3, Vector3, bool) PanelBox(LilMap map, int spaceId, string name, LilFaceRect rect, OpeningTrim trim)
+    {
+      var type = map.Spaces[spaceId - 1].GetFace(rect.GetFace(rect.MinU, rect.MinV)).BoundaryType;
+      var half = map.BoundaryTypes[type].Thickness / 2;
+      var (u, v) = (Unit(rect.Axis.GetU()), Unit(rect.Axis.GetV()));
+      var normal = Unit(rect.Axis);
+      var min = normal * (rect.Plane - half) + u * (rect.MinU + trim.MinU) + v * (rect.MinV + trim.MinV);
+      var max = normal * (rect.Plane + half) + u * (rect.MaxU - trim.MaxU) + v * (rect.MaxV - trim.MaxV);
+      return (spaceId, name, min, max, false);
+    }
+
+    /// <summary>Whether two boxes overlap by more than <see cref="Tolerance"/> on every axis.</summary>
+    private static bool Overlap(Vector3 minA, Vector3 maxA, Vector3 minB, Vector3 maxB) =>
+      minA.X < maxB.X - Tolerance && minB.X < maxA.X - Tolerance && minA.Y < maxB.Y - Tolerance && minB.Y < maxA.Y - Tolerance
+      && minA.Z < maxB.Z - Tolerance && minB.Z < maxA.Z - Tolerance;
 
     [Fact]
     public void Realize_CleanMap_ChangesNothing()
@@ -1096,7 +1162,7 @@ public sealed class MapRealizerPlaceholderTests
 
     /// <summary>The piece key of each opening 1–4.</summary>
     private static string[] KeysOfWindows(LilMap map) =>
-      Enumerable.Range(1, 4).Select(id => map.Strings[PieceOf(map, EnPieceSource.Opening, id).AssetKey]).ToArray();
+      Enumerable.Range(1, 4).Select(id => map.Strings[OpeningPieceOf(map, id).AssetKey]).ToArray();
 
     [Fact]
     public void Realize_JoinedChainAndLoneWindow_PicksPartKeys()
@@ -1158,8 +1224,8 @@ public sealed class MapRealizerPlaceholderTests
       MapRealizerPlaceholder.Realize(editor);
 
       // Assert: Window 2 is now the right end of a two-part window.
-      Assert.True(editor.Map.Strings[PieceOf(editor.Map, EnPieceSource.Opening, 2).AssetKey] == MapRealizerPlaceholder.WindowRightKey,
-        $"Window 2 key: {editor.Map.Strings[PieceOf(editor.Map, EnPieceSource.Opening, 2).AssetKey]}.");
+      Assert.True(editor.Map.Strings[OpeningPieceOf(editor.Map, 2).AssetKey] == MapRealizerPlaceholder.WindowRightKey,
+        $"Window 2 key: {editor.Map.Strings[OpeningPieceOf(editor.Map, 2).AssetKey]}.");
     }
 
     [Fact]
@@ -1185,7 +1251,7 @@ public sealed class MapRealizerPlaceholderTests
       MapRealizerPlaceholder.Realize(editor);
 
       // Assert: The window in chunk 0 was redone as a small window (its chunk was stamped though nothing in it changed).
-      var key = editor.Map.Strings[PieceOf(editor.Map, EnPieceSource.Opening, 1).AssetKey];
+      var key = editor.Map.Strings[OpeningPieceOf(editor.Map, 1).AssetKey];
       Assert.True(key == MapRealizerPlaceholder.WindowKey, $"Window 1 key: {key}.");
     }
 
@@ -1236,6 +1302,256 @@ public sealed class MapRealizerPlaceholderTests
     {
       // Act/Assert: Each combination of joined sides has its key.
       Assert.Equal(expected, MapRealizerPlaceholder.WindowPartKey(joinedMin, joinedMax));
+    }
+  }
+
+  #endregion
+
+  #region Opening trims
+
+  /// <summary>Opening pieces cut back where perpendicular boundaries reach into their rects.</summary>
+  public sealed class OpeningTrimTests
+  {
+    /// <summary>Thicknesses of the trim room's boundary types, metres.</summary>
+    private const float Thin = 0.15f, Thick = 0.5f, BaseSlab = 0.2f, ThickSlab = 0.4f, CeilingSlab = 0.6f;
+
+    /// <summary>
+    /// A room owning cells (0..16, 0..2, 0..4), so it reaches into the next chunk along X and Z, with a thin wall on plane
+    /// Y = 0 (x 0..16, rows 0–4) and a <see cref="BaseSlab"/> floor on plane Z = 0. Boundary types are added for the
+    /// thin and thick walls and for the thick and ceiling slabs. Not realized.
+    /// </summary>
+    private sealed class TrimRoom
+    {
+      /// <summary>The editor.</summary>
+      public LevelMapEditor Editor { get; } = new(new LilMap(), 1);
+
+      /// <summary>Wall type <see cref="Thin"/> thick.</summary>
+      public ushort ThinWall { get; }
+
+      /// <summary>Wall type <see cref="Thick"/> thick.</summary>
+      public ushort ThickWall { get; }
+
+      /// <summary>Slab type <see cref="ThickSlab"/> thick.</summary>
+      public ushort Floor { get; }
+
+      /// <summary>Slab type <see cref="CeilingSlab"/> thick.</summary>
+      public ushort Ceiling { get; }
+
+      /// <summary>Create the room.</summary>
+      public TrimRoom()
+      {
+        var space = Editor.AddSpace();
+        var area = Editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["room"] });
+        Editor.FillOwners(space, new LilBox(new LilPoint(0, 0, 0), new LilPoint(17, 3, 5)), area);
+        ThinWall = Type("wall.thin", EnBoundaryKind.Wall, Thin);
+        ThickWall = Type("wall.thick", EnBoundaryKind.Wall, Thick);
+        Floor = Type("slab.thick", EnBoundaryKind.Slab, ThickSlab);
+        Ceiling = Type("slab.ceiling", EnBoundaryKind.Slab, CeilingSlab);
+        var baseSlab = Type("slab", EnBoundaryKind.Slab, BaseSlab);
+        Fill(new LilFaceRect(EnDimension.Y, 0, 0, 0, 17, 5), ThinWall);
+        Fill(new LilFaceRect(EnDimension.Z, 0, 0, 0, 17, 3), baseSlab);
+      }
+
+      /// <summary>Add a boundary type.</summary>
+      private ushort Type(string key, EnBoundaryKind kind, float thickness) => Editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = key, Kind = kind, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable, Thickness = thickness,
+      });
+
+      /// <summary>Fill a rect of faces with a boundary type.</summary>
+      public void Fill(LilFaceRect rect, ushort type) => Editor.FillFaces(1, rect, new LilFace(type, 0, 0, 0));
+
+      /// <summary>Add an opening in the Y = 0 wall at column x, rows from row, of a height.</summary>
+      public int Add(EnOpeningKind kind, int x, int row, int height = 1) =>
+        Editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, x, row, 1, height), Kind = kind });
+
+      /// <summary>The opening's piece, after realizing.</summary>
+      public LilPiece Piece(int opening)
+      {
+        MapRealizerPlaceholder.Realize(Editor);
+        return OpeningPieceOf(Editor.Map, opening);
+      }
+
+      /// <summary>The opening's strip fillers, after realizing.</summary>
+      public LilPiece[] Fillers(int opening)
+      {
+        MapRealizerPlaceholder.Realize(Editor);
+        return StripFillersOf(Editor.Map, opening);
+      }
+    }
+
+    [Theory]
+    [InlineData(true, Thick / 2)]
+    [InlineData(false, Thin / 2)]
+    public void OpeningPiece_InACornerByAWall_IsTrimmedByHalfItsThickness(bool thick, float trim)
+    {
+      // Arrange: A wall on plane X = 0 (y 0..2, rows 0–4); a window at its corner, x 0, row 1.
+      var room = new TrimRoom();
+      room.Fill(new LilFaceRect(EnDimension.X, 0, 0, 0, 3, 5), thick ? room.ThickWall : room.ThinWall);
+      var window = room.Add(EnOpeningKind.Window, 0, 1);
+
+      // Act: Realize.
+      var piece = room.Piece(window);
+
+      // Assert: Moved along U (X) by the trim and that much narrower; height unchanged.
+      Assert.True(Near(piece.Position, new Vector3(trim, 0, 1)) && Near(piece.Scale, new Vector3(1 - trim, 1, 1)),
+        $"Pivot {piece.Position}, scale {piece.Scale}.");
+    }
+
+    [Fact]
+    public void CornerWindow_ByAThickWallInsideOnly_GetsAStripFillerOutside()
+    {
+      // Arrange: A thick wall on plane X = 0 inside the room (y 0..2, rows 0–4); a window at its corner, x 0, row 1.
+      var room = new TrimRoom();
+      room.Fill(new LilFaceRect(EnDimension.X, 0, 0, 0, 3, 5), room.ThickWall);
+      var window = room.Add(EnOpeningKind.Window, 0, 1);
+
+      // Act: Realize.
+      var filler = Assert.Single(room.Fillers(window));
+
+      // Assert: A plain filler box outside, as wide as the trim and as deep as half the window's wall.
+      Assert.True(room.Editor.Map.Strings[filler.AssetKey] == MapRealizerPlaceholder.FillerKey, $"Key {room.Editor.Map.Strings[filler.AssetKey]}.");
+      Assert.True(Near(filler.Position, new Vector3(0, -Thin / 2, 1)) && Near(filler.Scale, new Vector3(Thick / 2, Thin / 2, 1))
+        && filler.Rotation == Quaternion.Identity, $"Pivot {filler.Position}, scale {filler.Scale}, rotation {filler.Rotation}.");
+    }
+
+    [Fact]
+    public void DoorPiece_OnAFloorInsideOnly_GetsNoStripUnderIt()
+    {
+      // Arrange: A doorway at x 8, rows 0–1; the room's floor slab lies inside (y 0..2) only.
+      var room = new TrimRoom();
+      var door = room.Add(EnOpeningKind.Doorway, 8, 0, 2);
+
+      // Act/Assert: Its piece reaches the floor plane, so nothing is left open under it.
+      Assert.True(room.Fillers(door).Length == 0, "A doorway's bottom is not trimmed, so it has no strip there.");
+    }
+
+    [Fact]
+    public void RemoveOpening_AfterRealization_DropsItsPieceAndStripFillers()
+    {
+      // Arrange: A realized corner window with its strip filler.
+      var room = new TrimRoom();
+      room.Fill(new LilFaceRect(EnDimension.X, 0, 0, 0, 3, 5), room.ThickWall);
+      var window = room.Add(EnOpeningKind.Window, 0, 1);
+      Assert.True(room.Fillers(window).Length == 1, "The corner window should have a strip filler.");
+
+      // Act: Remove it and realize.
+      room.Editor.RemoveOpening(window);
+      MapRealizerPlaceholder.Realize(room.Editor);
+
+      // Assert: Nothing of it is left; the result is a full realization.
+      var map = room.Editor.Map;
+      Assert.False(map.Pieces.Any(piece => piece.Source.Kind == EnPieceSource.Opening && piece.Source.Id == window), "The window left pieces.");
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
+    }
+
+    [Fact]
+    public void WindowPiece_BetweenThickSlabs_IsTrimmedAtBothEnds()
+    {
+      // Arrange: A 0.4 m floor on plane Z = 1 and a 0.6 m ceiling on Z = 2 over x 4..6, y 0..2; a window at x 5, row 1.
+      var room = new TrimRoom();
+      room.Fill(new LilFaceRect(EnDimension.Z, 1, 4, 0, 3, 3), room.Floor);
+      room.Fill(new LilFaceRect(EnDimension.Z, 2, 4, 0, 3, 3), room.Ceiling);
+      var window = room.Add(EnOpeningKind.Window, 5, 1);
+
+      // Act: Realize.
+      var piece = room.Piece(window);
+
+      // Assert: Raised by half the floor, lowered at the top by half the ceiling; width unchanged.
+      Assert.True(Near(piece.Position, new Vector3(5, 0, 1 + ThickSlab / 2)) && Near(piece.Scale, new Vector3(1, 1, 1 - ThickSlab / 2 - CeilingSlab / 2)),
+        $"Pivot {piece.Position}, scale {piece.Scale}.");
+    }
+
+    [Fact]
+    public void WindowPiece_OnTheFloor_IsTrimmedAtTheBottom()
+    {
+      // Arrange: A window at x 5, row 0, on the room's floor slab.
+      var room = new TrimRoom();
+      var window = room.Add(EnOpeningKind.Window, 5, 0);
+
+      // Act: Realize.
+      var piece = room.Piece(window);
+
+      // Assert: Raised by half the floor slab.
+      Assert.True(Near(piece.Position, new Vector3(5, 0, BaseSlab / 2)) && Near(piece.Scale, new Vector3(1, 1, 1 - BaseSlab / 2)),
+        $"Pivot {piece.Position}, scale {piece.Scale}.");
+    }
+
+    [Fact]
+    public void DoorPiece_OnAFloor_KeepsItsBottom_ButIsTrimmedAtTheTopAndSides()
+    {
+      // Arrange: A doorway at x 8, rows 0–1, on the floor slab; a 0.6 m ceiling on Z = 2 over it (y 0) and a thick wall
+      // on plane X = 9 beside it (y 0, rows 0–1).
+      var room = new TrimRoom();
+      room.Fill(new LilFaceRect(EnDimension.Z, 2, 8, 0, 1, 1), room.Ceiling);
+      room.Fill(new LilFaceRect(EnDimension.X, 9, 0, 0, 1, 2), room.ThickWall);
+      var door = room.Add(EnOpeningKind.Doorway, 8, 0, 2);
+
+      // Act: Realize.
+      var piece = room.Piece(door);
+
+      // Assert: The threshold stays on the floor plane; the max-U side and the top are cut.
+      Assert.True(Near(piece.Position, new Vector3(8, 0, 0)) && Near(piece.Scale, new Vector3(1 - Thick / 2, 1, 2 - CeilingSlab / 2)),
+        $"Pivot {piece.Position}, scale {piece.Scale}.");
+    }
+
+    [Fact]
+    public void WideWindowInACorner_TrimsOnlyItsEndPart()
+    {
+      // Arrange: A thick wall on plane X = 0; windows at x 0 and 1, row 1, joined into one wide window.
+      var room = new TrimRoom();
+      room.Fill(new LilFaceRect(EnDimension.X, 0, 0, 0, 3, 5), room.ThickWall);
+      var left = room.Add(EnOpeningKind.Window, 0, 1);
+      var right = room.Add(EnOpeningKind.Window, 1, 1);
+      room.Editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Joined, A = LilMapObjectRef.Opening(left), B = LilMapObjectRef.Opening(right) });
+
+      // Act: Realize.
+      MapRealizerPlaceholder.Realize(room.Editor);
+      var map = room.Editor.Map;
+      var (leftPiece, rightPiece) = (OpeningPieceOf(map, left), OpeningPieceOf(map, right));
+
+      // Assert: The corner part is cut at its outer end; the other part is whole.
+      Assert.True(Near(leftPiece.Position, new Vector3(Thick / 2, 0, 1)) && Near(leftPiece.Scale, new Vector3(1 - Thick / 2, 1, 1)),
+        $"Left: pivot {leftPiece.Position}, scale {leftPiece.Scale}.");
+      Assert.True(Near(rightPiece.Position, new Vector3(1, 0, 1)) && Near(rightPiece.Scale, Vector3.One),
+        $"Right: pivot {rightPiece.Position}, scale {rightPiece.Scale}.");
+    }
+
+    [Fact]
+    public void OpeningPiece_AfterAPerpendicularWallIsAddedInTheNextChunk_IsRedoneLikeAFullRealization()
+    {
+      // Arrange: A realized window at x 15, row 1, whose max-U end is the chunk boundary X = 16.
+      var room = new TrimRoom();
+      var window = room.Add(EnOpeningKind.Window, 15, 1);
+      MapRealizerPlaceholder.Realize(room.Editor);
+
+      // Act: Put a thick wall on plane X = 16 (owned by cells of the next chunk), then realize.
+      room.Fill(new LilFaceRect(EnDimension.X, 16, 0, 0, 3, 5), room.ThickWall);
+      var piece = room.Piece(window);
+
+      // Assert: Cut at its max-U end, as in a full realization.
+      Assert.True(Near(piece.Position, new Vector3(15, 0, 1)) && Near(piece.Scale, new Vector3(1 - Thick / 2, 1, 1)),
+        $"Pivot {piece.Position}, scale {piece.Scale}.");
+      Assert.True(StripFillersOf(room.Editor.Map, window).Length == 1, "The new wall stands inside only, so a strip is left outside.");
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(room.Editor.Map), room.Editor.Map);
+    }
+
+    [Fact]
+    public void OpeningPiece_AfterACeilingIsAddedInTheNextChunk_IsRedoneLikeAFullRealization()
+    {
+      // Arrange: A realized window at x 3, row 3, whose top is the chunk boundary Z = 4.
+      var room = new TrimRoom();
+      var window = room.Add(EnOpeningKind.Window, 3, 3);
+      MapRealizerPlaceholder.Realize(room.Editor);
+
+      // Act: Put a 0.6 m ceiling on plane Z = 4 over it (owned by cells of the next chunk), then realize.
+      room.Fill(new LilFaceRect(EnDimension.Z, 4, 3, 0, 1, 3), room.Ceiling);
+      var piece = room.Piece(window);
+
+      // Assert: Cut at its top, as in a full realization.
+      Assert.True(Near(piece.Position, new Vector3(3, 0, 3)) && Near(piece.Scale, new Vector3(1, 1, 1 - CeilingSlab / 2)),
+        $"Pivot {piece.Position}, scale {piece.Scale}.");
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(room.Editor.Map), room.Editor.Map);
     }
   }
 
