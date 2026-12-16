@@ -32,10 +32,31 @@ public sealed class LevelMapEditorEntityTypeTests
       // Act: Add the lamp.
       var index = editor.AddEntityType(Lamp);
 
-      // Assert: Index 1; key interned, box, occupancy and the default rest faces read back.
+      // Assert: Index 1; key interned, box, occupancy and the default rest faces read back; no inner box given, so it
+      // is the box itself.
       Assert.Equal(1, index);
-      var expected = new LilEntityType { Id = 1, Key = editor.Intern(Lamp.Key), BoxMin = Lamp.BoxMin, BoxMax = Lamp.BoxMax, Occupancy = EnOccupancy.Body, RestFaces = EnRestFaces.Bottom };
+      var expected = new LilEntityType
+      {
+        Id = 1, Key = editor.Intern(Lamp.Key), BoxMin = Lamp.BoxMin, BoxMax = Lamp.BoxMax, InnerMin = Lamp.BoxMin, InnerMax = Lamp.BoxMax,
+        Occupancy = EnOccupancy.Body, RestFaces = EnRestFaces.Bottom,
+      };
       Assert.Equal(expected, editor.Map.EntityTypes[index]);
+    }
+
+    [Fact]
+    public void AddEntityType_WithInnerBox_StoresIt()
+    {
+      // Arrange: Editor on a new map; the lamp allowed to clip 0.05 m on each side in plan.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      var innerMin = new Vector3(-0.15f, -0.15f, 0f);
+      var innerMax = new Vector3(0.15f, 0.15f, 1.7f);
+
+      // Act: Add it.
+      var index = editor.AddEntityType(Lamp with { InnerMin = innerMin, InnerMax = innerMax });
+
+      // Assert: The inner box is stored as given.
+      var entry = editor.Map.EntityTypes[index];
+      Assert.True(entry.InnerMin == innerMin && entry.InnerMax == innerMax, $"Inner box {entry.InnerMin}..{entry.InnerMax}.");
     }
 
     [Fact]
@@ -59,6 +80,7 @@ public sealed class LevelMapEditorEntityTypeTests
       Lamp with { BoxMin = new Vector3(-0.3f, -0.2f, 0f) },
       Lamp with { Occupancy = EnOccupancy.Surface | EnOccupancy.Body },
       Lamp with { RestFaces = EnRestFaces.Bottom | EnRestFaces.Top },
+      Lamp with { InnerMin = new Vector3(-0.1f, -0.2f, 0f) },
       Lamp with { Surfaces = [new LilEntitySurface(new Vector3(-0.2f, -0.2f, 1.7f), new Vector3(0.2f, 0.2f, 1.7f))] },
     };
 
@@ -115,6 +137,10 @@ public sealed class LevelMapEditorEntityTypeTests
     {
       Lamp with { Key = "" },
       Lamp with { Occupancy = (EnOccupancy)0x80 },
+      Lamp with { InnerMin = new Vector3(float.NaN, -0.2f, 0f) },                            // inner not finite
+      Lamp with { InnerMin = new Vector3(0.1f, -0.2f, 0f), InnerMax = new Vector3(-0.1f, 0.2f, 1.7f) }, // inner inverted on X
+      Lamp with { InnerMin = new Vector3(-0.3f, -0.2f, 0f) },                                 // inner outside the box on X
+      Lamp with { InnerMax = new Vector3(0.2f, 0.2f, 1.8f) },                                  // inner above the box
       Lamp with { BoxMin = new Vector3(0.3f, -0.2f, 0f) },                  // inverted on X
       Lamp with { BoxMax = new Vector3(0.2f, 0.2f, -1f) },                  // inverted on Z
       Lamp with { BoxMin = new Vector3(float.NaN, -0.2f, 0f) },

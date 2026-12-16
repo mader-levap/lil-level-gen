@@ -35,12 +35,11 @@ namespace LostInLimbo.LevelGen.Api.Map;
 /// <para>
 /// <b>Carried entities</b> (<see cref="LilEntity.Support"/> not 0) claim no slot in a footprint cell of their root,
 /// the entity on the grid at the bottom of their chain of supports: what stands on a shelf doesn't claim the cells
-/// the shelf holds. Their other slots are shared with the other entities on the same root, which are tested
-/// against each other exactly instead.
+/// the shelf holds; the entities on the same root are tested against each other exactly instead.
 /// </para>
 /// <para>
-/// <b>Exact entities</b> (grid entities whose type has <see cref="EnOccupancy.Exact"/>) claim their slots as above,
-/// but share them with the other exact grid entities, which are tested against each other box against box instead.
+/// Slots decide conflicts only between a reservation (<see cref="EnEntityKind.Reserve"/>) and anything else. Other
+/// entities share slots freely: the slots only find which entities to test against each other by their drawn boxes.
 /// </para>
 /// </remarks>
 public static class EntityFootprint

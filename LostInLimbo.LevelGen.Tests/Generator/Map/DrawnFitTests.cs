@@ -1,0 +1,404 @@
+using System.Numerics;
+using LostInLimbo.LevelGen.Data.Edit.Map;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map;
+using static LostInLimbo.LevelGen.Internal.Generator.Map.DrawnFit;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.Thickness;
+
+namespace LostInLimbo.LevelGen.Tests.Generator.Map;
+
+/// <summary>
+/// Tests of <see cref="DrawnFit"/>: the pure axis fit on hand-made limits, then whole fits on
+/// <see cref="Helpers.TestMaps.Thickness"/> (0.25 m slabs, 0.15 m walls, the 1 m corridor at x = 3). The realizer's own
+/// cases stay in <c>MapRealizerPlaceholderTests.EntityOffsetTests</c>.
+/// </summary>
+public sealed class DrawnFitTests
+{
+  /// <summary>Tolerance of comparisons, metres.</summary>
+  private const float Tolerance = 1e-5f;
+
+  /// <summary>Whether two vectors are equal within <see cref="Tolerance"/>.</summary>
+  private static bool Near(Vector3 a, Vector3 b) => Vector3.Distance(a, b) <= Tolerance;
+
+  /// <summary>Whether two numbers are equal within <see cref="Tolerance"/>.</summary>
+  private static bool Near(float a, float b) => MathF.Abs(a - b) <= Tolerance;
+
+  /// <summary>A face used where the limits' faces don't matter.</summary>
+  private static readonly LilFaceRef AnyFace = new(new LilPoint(0, 0, 0), EnDimension.X);
+
+  /// <summary>Limits of a side: walled with a wall of a thickness, hard at the plane.</summary>
+  private static SideLimits WalledSide(float plane, float thickness, int sign) => new(plane, plane - sign * thickness / 2, AnyFace, true);
+
+  /// <summary>Limits of a side that is not walled.</summary>
+  private static SideLimits OpenSide(float hard, float soft) => new(hard, soft, AnyFace, false);
+
+  /// <summary>Fit tests of <see cref="DrawnFit.FitAxis"/> and <see cref="DrawnFit.CheckFixed"/> on hand-made limits.</summary>
+  public sealed class AxisTests
+  {
+    [Fact]
+    public void FitAxis_BoxTouchingAWall_MovesTheMinimalDistance()
+    {
+      // Arrange: A 0.1 m wall on plane 0, nothing to plane 2; a 0.8 m box flush with the plane.
+      var limits = new AxisLimits(WalledSide(0f, 0.1f, -1), OpenSide(2f, 2f));
+
+      // Act
+      var fit = FitAxis(0f, 0.8f, 0f, 0.8f, limits);
+
+      // Assert: Moved off the wall to its surface, no further.
+      Assert.True(fit.Feasible, "A box that fits must be feasible.");
+      Assert.True(Near(fit.Shift, 0.05f), $"Shift {fit.Shift}.");
+    }
+
+    [Fact]
+    public void FitAxis_BoxNearButNotTouchingAWall_StillMovesOffIt()
+    {
+      // Arrange: A 0.3 m wall on plane 0 (surface at 0.15); a box 0.1 m off the plane.
+      var limits = new AxisLimits(WalledSide(0f, 0.3f, -1), OpenSide(2f, 2f));
+
+      // Act
+      var fit = FitAxis(0.1f, 0.9f, 0.1f, 0.9f, limits);
+
+      // Assert: Moved to the surface: touching or not, the rule is the same.
+      Assert.True(Near(fit.Shift, 0.05f), $"Shift {fit.Shift}.");
+    }
+
+    [Fact]
+    public void FitAxis_BoxClearOfTheSoftLimits_StaysPut()
+    {
+      // Arrange: Walls of 0.1 m on planes 0 and 2; a box in the middle.
+      var limits = new AxisLimits(WalledSide(0f, 0.1f, -1), WalledSide(2f, 0.1f, 1));
+
+      // Act
+      var fit = FitAxis(0.5f, 1.3f, 0.5f, 1.3f, limits);
+
+      // Assert: No shift.
+      Assert.True(fit.Feasible && fit.Shift == 0f, $"Shift {fit.Shift}, feasible {fit.Feasible}.");
+    }
+
+    [Fact]
+    public void FitAxis_WallOnOneSideFreeOnTheOther_ShiftsIntoTheNextCell()
+    {
+      // Arrange: A 0.15 m wall on plane 0; the next cell beyond plane 1 is free up to plane 2. A 1 m box fills its cell.
+      var limits = new AxisLimits(WalledSide(0f, 0.15f, -1), OpenSide(2f, 2f));
+
+      // Act
+      var fit = FitAxis(0f, 1f, 0f, 1f, limits);
+
+      // Assert: Shifted by the whole half-wall, 0.075 m into the next cell.
+      Assert.True(fit.Feasible && Near(fit.Shift, 0.075f), $"Shift {fit.Shift}, feasible {fit.Feasible}.");
+    }
+
+    [Fact]
+    public void FitAxis_WallsOnBothSidesAndAnInnerBoxThatFits_ClipsEvenly()
+    {
+      // Arrange: 0.1 m walls on planes 0 and 1; a 1 m box with a 0.8 m inner box.
+      var limits = new AxisLimits(WalledSide(0f, 0.1f, -1), WalledSide(1f, 0.1f, 1));
+
+      // Act
+      var fit = FitAxis(0f, 1f, 0.1f, 0.9f, limits);
+
+      // Assert: Centred, so it clips 0.05 m into each wall.
+      Assert.True(fit.Feasible && Near(fit.Shift, 0f), $"Shift {fit.Shift}, feasible {fit.Feasible}.");
+    }
+
+    [Fact]
+    public void FitAxis_WallsOnBothSidesAndAnInnerBoxTooWide_IsInfeasible()
+    {
+      // Arrange: 0.1 m walls on planes 0 and 1; a 1 m box with a 0.95 m inner box (soft limits leave 0.9 m).
+      var limits = new AxisLimits(WalledSide(0f, 0.1f, -1), WalledSide(1f, 0.1f, 1));
+
+      // Act
+      var fit = FitAxis(0f, 1f, 0.025f, 0.975f, limits);
+
+      // Assert: Refused; the fallback stays within the hard limits.
+      Assert.False(fit.Feasible, "An inner box wider than the soft limits must be infeasible.");
+      Assert.True(Near(fit.Shift, 0f), $"Fallback shift {fit.Shift}.");
+    }
+
+    [Fact]
+    public void FitAxis_ThickAndThinWall_ClampKeepsTheInnerBoxInside()
+    {
+      // Arrange: A 0.4 m wall on plane 0 (surface 0.2), a 0.1 m wall on plane 1 (surface 0.95); a 0.9 m box whose inner
+      // box reaches its maximum edge. Centred, it would shift 0.125 m and push the inner box 0.075 m past 0.95.
+      var limits = new AxisLimits(WalledSide(0f, 0.4f, -1), WalledSide(1f, 0.1f, 1));
+
+      // Act
+      var fit = FitAxis(0f, 0.9f, 0.15f, 0.9f, limits);
+
+      // Assert: Clamped back to 0.05 m, the inner box between the surfaces, the outer box clipping the thick wall.
+      Assert.True(fit.Feasible && Near(fit.Shift, 0.05f), $"Shift {fit.Shift}, feasible {fit.Feasible}.");
+    }
+
+    [Fact]
+    public void FitAxis_BoxExactlyAtTheHardLimits_Fits()
+    {
+      // Arrange: A 0.1 m wall on plane 0; an unusable cell beyond plane 1 (both limits there). A 1 m box, 0.8 m inside.
+      var limits = new AxisLimits(WalledSide(0f, 0.1f, -1), OpenSide(1f, 1f));
+
+      // Act
+      var fit = FitAxis(0f, 1f, 0.1f, 0.9f, limits);
+
+      // Assert: Stays at both planes: never past either, and the inner box fits.
+      Assert.True(fit.Feasible && Near(fit.Shift, 0f), $"Shift {fit.Shift}, feasible {fit.Feasible}.");
+    }
+
+    [Fact]
+    public void FitAxis_BoxWiderThanTheHardLimits_IsInfeasibleAndNeverCrossesBoth()
+    {
+      // Arrange: Planes 0 and 1 are both hard limits (unusable cells beyond); a 1.2 m box.
+      var limits = new AxisLimits(OpenSide(0f, 0f), OpenSide(1f, 1f));
+
+      // Act
+      var fit = FitAxis(-0.1f, 1.1f, -0.1f, 1.1f, limits);
+
+      // Assert: Refused.
+      Assert.False(fit.Feasible, "A box wider than the hard limits must be infeasible.");
+    }
+
+    [Fact]
+    public void CheckFixed_MountAxis_ChecksOnlyTheFarSide()
+    {
+      // Arrange: Floor slab 0.25 m on plane 0, ceiling slab 0.25 m on plane 1; a 0.8 m body flush on the floor
+      // (shift 0.125), with an inner box 0.6 m or 0.8 m high.
+      var limits = new AxisLimits(WalledSide(0f, 0.25f, -1), WalledSide(1f, 0.25f, 1));
+
+      // Act
+      var clipping = CheckFixed(0.125f, 0f, 0.8f, 0f, 0.6f, limits);
+      var tooTall = CheckFixed(0.125f, 0f, 0.8f, 0f, 0.8f, limits);
+
+      // Assert: Allowed with the inner box under the ceiling's surface (0.875), refused without; the shift is never changed.
+      Assert.True(clipping.Feasible && clipping.Shift == 0.125f, $"Clipping: shift {clipping.Shift}, feasible {clipping.Feasible}.");
+      Assert.False(tooTall.Feasible, "An inner box into the ceiling must be refused.");
+      Assert.Equal(0.125f, tooTall.Shift);
+    }
+  }
+
+  /// <summary>Whole fits of entities on <see cref="Helpers.TestMaps.Thickness"/>.</summary>
+  public sealed class EntityTests
+  {
+    [Fact]
+    public void Of_NarrowBodyInTheCorridor_FitsCentred()
+    {
+      // Arrange: A 0.7 m crate in the corridor between the walls on planes X = 3 and X = 4.
+      var editor = CreateEditor(3);
+      var crate = Detached(NarrowCrate, new Vector3(3.5f, 1.5f, 0f), new LilPoint(3, 1, 0), EnMount.Floor);
+
+      // Act
+      var fit = Of(editor.Map, crate);
+
+      // Assert: Between the wall surfaces with room to spare; only lifted off the floor.
+      Assert.True(fit.Feasible, "The narrow crate must fit.");
+      Assert.True(Near(fit.Shift, new Vector3(0f, 0f, SlabThickness / 2)), $"Shift {fit.Shift}.");
+    }
+
+    [Fact]
+    public void Of_FullWidthBodyInTheCorridor_IsInfeasibleAtTheMinimumWall()
+    {
+      // Arrange: A 1 m crate (inner box = box) in the 1 m corridor, 0.85 m between the wall surfaces.
+      var editor = CreateEditor(3);
+      var crate = Detached(Crate, new Vector3(3.5f, 1.5f, 0f), new LilPoint(3, 1, 0), EnMount.Floor);
+
+      // Act
+      var fit = Of(editor.Map, crate);
+
+      // Assert: Refused, named by the wall on plane X = 3.
+      Assert.False(fit.Feasible, "A 1 m body can't fit between two walls 1 m apart without an inner box.");
+      Assert.Equal(new LilFaceRef(new LilPoint(3, 1, 0), EnDimension.X), fit.LimitingFace);
+    }
+
+    [Fact]
+    public void Of_TurnedBody_IsFittedByItsAxisAlignedBox()
+    {
+      // Arrange: The 0.7 × 0.6 m crate turned 45° in the corridor: its axis-aligned box is about 0.92 m wide.
+      var editor = CreateEditor(3);
+      var turned = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 4);
+      var crate = Detached(NarrowCrate, new Vector3(3.5f, 1.5f, 0f), new LilPoint(3, 1, 0), EnMount.Floor, turned);
+
+      // Act
+      var fit = Of(editor.Map, crate);
+
+      // Assert: Too wide for the 0.85 m between the surfaces.
+      Assert.False(fit.Feasible, "The turned crate's axis-aligned box must be too wide.");
+    }
+
+    [Fact]
+    public void Of_BodyAgainstAWallWithAFreeCellBeside_ShiftsIntoIt()
+    {
+      // Arrange: A 1 m dresser in cell x = 2, against the wall on plane X = 3; cell x = 1 is free.
+      var editor = CreateEditor(3);
+      var dresser = Detached(Dresser, new Vector3(2.5f, 1.5f, 0f), new LilPoint(2, 1, 0), EnMount.Floor);
+
+      // Act
+      var fit = Of(editor.Map, dresser);
+
+      // Assert: Off the wall by half its thickness, spilling into cell x = 1.
+      Assert.True(fit.Feasible, "The dresser must fit.");
+      Assert.True(Near(fit.Shift, new Vector3(-WallThickness / 2, 0f, SlabThickness / 2)), $"Shift {fit.Shift}.");
+    }
+
+    [Fact]
+    public void Of_BodyBetweenAWallAndAnUnownedCell_IsRefusedNotSpilled()
+    {
+      // Arrange: A wall on plane X = 1; the 1 m dresser in cell x = 0, whose neighbour x = −1 is unowned.
+      var editor = CreateEditor(3);
+      editor.FillFaces(Space, new LilFaceRect(EnDimension.X, 1, 0, 0, 3, 3), new LilFace(Wall, 0, 0, 0));
+      var dresser = Detached(Dresser, new Vector3(0.5f, 1.5f, 0f), new LilPoint(0, 1, 0), EnMount.Floor);
+
+      // Act
+      var fit = Of(editor.Map, dresser);
+
+      // Assert: No room to move away from the wall; named by the wall, the only walled side.
+      Assert.False(fit.Feasible, "The dresser can't spill into an unowned cell.");
+      Assert.Equal(new LilFaceRef(new LilPoint(1, 1, 0), EnDimension.X), fit.LimitingFace);
+    }
+
+    [Fact]
+    public void Of_BodyTallerThanTheClearHeight_IsRefusedUnlessItsInnerBoxAllowsTheClip()
+    {
+      // Arrange: A 1 m storey (0.25 m slabs: 0.75 m clear); 0.8 m tall bodies, one with a 0.6 m inner box.
+      var editor = CreateEditor(1);
+      var tall = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.tall", BoxMin = new Vector3(-0.3f, -0.3f, 0f), BoxMax = new Vector3(0.3f, 0.3f, 0.8f), Occupancy = EnOccupancy.Body,
+      });
+      var clipping = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.tall.clip", BoxMin = new Vector3(-0.3f, -0.3f, 0f), BoxMax = new Vector3(0.3f, 0.3f, 0.8f),
+        InnerMin = new Vector3(-0.3f, -0.3f, 0f), InnerMax = new Vector3(0.3f, 0.3f, 0.6f), Occupancy = EnOccupancy.Body,
+      });
+
+      // Act
+      var refused = Of(editor.Map, Detached(tall, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor));
+      var allowed = Of(editor.Map, Detached(clipping, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor));
+
+      // Assert: The mount axis isn't moved to make room: refused with inner = outer, allowed with the clip.
+      Assert.False(refused.Feasible, "Inner = outer must not clip into the ceiling.");
+      Assert.True(allowed.Feasible, "An inner box under the ceiling's surface must fit.");
+      Assert.True(Near(allowed.Shift.Z, SlabThickness / 2), $"Shift {allowed.Shift}.");
+    }
+
+    [Fact]
+    public void Of_NonBody_OnlyMovesOffItsMount()
+    {
+      // Arrange: The painting (a surface, no body) on the south wall.
+      var editor = CreateEditor(3);
+      var painting = Detached(Painting, new Vector3(1.5f, 0f, 1.5f), new LilPoint(1, 0, 1), EnMount.YMinus);
+
+      // Act
+      var fit = Of(editor.Map, painting);
+
+      // Assert: Off the wall by half its thickness, nothing else, no limits.
+      Assert.True(fit.Feasible && Near(fit.Shift, new Vector3(0f, WallThickness / 2, 0f)), $"Shift {fit.Shift}.");
+      Assert.True(fit.X is null && fit.Y is null && fit.Z is null, "A non-body is not fitted.");
+    }
+
+    [Fact]
+    public void Of_Reservation_IsNotShifted()
+    {
+      // Arrange: A body crate marked as a reservation, against the south wall.
+      var editor = CreateEditor(3);
+      var reserve = Detached(Crate, new Vector3(1.5f, 0.3f, 0f), new LilPoint(1, 0, 0), EnMount.Floor) with { Kind = EnEntityKind.Reserve };
+
+      // Act
+      var fit = Of(editor.Map, reserve);
+
+      // Assert: Reservations keep their cell meaning.
+      Assert.Equal(Vector3.Zero, fit.Shift);
+    }
+
+    [Fact]
+    public void DrawnBox_GridEntity_IsItsBoxPlusItsShift()
+    {
+      // Arrange: The 3 m storey's table, clear of the walls, standing on the floor.
+      var map = Create();
+      var table = map.Entities[0];
+
+      // Act
+      var (min, max) = DrawnBox(map, table, map.EntityTypes[table.Type], table);
+
+      // Assert: Lifted by half the slab.
+      Assert.True(Near(min, new Vector3(0.6f, 1.2f, SlabThickness / 2)), $"Min {min}.");
+      Assert.True(Near(max, new Vector3(1.4f, 1.8f, TableTop + SlabThickness / 2)), $"Max {max}.");
+    }
+
+    [Fact]
+    public void DrawnBox_CarriedEntity_TakesItsRootsShift()
+    {
+      // Arrange: Keys on the table flush with the south wall; the keys touch no boundary themselves.
+      var editor = CreateEditor(3);
+      var table = editor.AddEntity(Grid(Table, new Vector3(1.5f, 0.3f, 0f), new LilPoint(1, 0, 0), EnMount.Floor));
+      var keys = editor.AddEntity(On(table, Keys, new Vector3(1.5f, 0.3f, TableTop), new LilPoint(1, 0, 0)));
+      var map = editor.Map;
+
+      // Act
+      var (min, max) = DrawnBox(map, map.Entities[keys - 1], map.EntityTypes[Keys], map.Entities[table - 1]);
+
+      // Assert: The keys' box moved off the wall and the floor as the table is.
+      var shift = new Vector3(0f, WallThickness / 2, SlabThickness / 2);
+      Assert.True(Near(min, new Vector3(1.45f, 0.27f, TableTop) + shift), $"Min {min}.");
+      Assert.True(Near(max, new Vector3(1.55f, 0.33f, TableTop + 0.02f) + shift), $"Max {max}.");
+    }
+
+    /// <summary>An entity not added to the map (for fits only).</summary>
+    private static LilEntity Detached(ushort type, Vector3 position, LilPoint anchor, EnMount mount, Quaternion? rotation = null) => new()
+    {
+      Id = 99, Kind = EnEntityKind.Prop, Type = type, SpaceId = Space, Position = position, Anchor = anchor, Mount = mount,
+      Rotation = rotation ?? Quaternion.Identity,
+    };
+  }
+
+  /// <summary>Fits of staircases on <see cref="Helpers.TestMaps.Thickness"/>.</summary>
+  public sealed class FeatureTests
+  {
+    [Theory]
+    [InlineData(EnDir.N, 0.8f, true)]
+    [InlineData(EnDir.N, 0.95f, false)]
+    [InlineData(EnDir.E, 0.8f, true)]
+    [InlineData(EnDir.E, 0.95f, false)]
+    public void OfFeature_StairsInA1MetreCorridor_FitByTheirInnerWidth(EnDir direction, float innerWidth, bool feasible)
+    {
+      // Arrange: Heading N, stairs in the corridor x = 3 (walls on X = 3 and X = 4). Heading E, stairs in row y = 0 of
+      // cells x 0..2, between the south wall and a wall added on plane Y = 1. Full width 1 m, the inner box centred.
+      var editor = CreateEditor(3);
+      editor.FillFaces(Space, new LilFaceRect(EnDimension.Y, 1, 0, 0, 3, 3), new LilFace(Wall, 0, 0, 0));
+      var north = direction == EnDir.N;
+      var box = north ? new LilBox(new LilPoint(3, 0, 0), new LilPoint(1, 3, 2)) : new LilBox(new LilPoint(0, 0, 0), new LilPoint(3, 1, 2));
+      var margin = (1f - innerWidth) / 2;
+      var feature = new LilFeature
+      {
+        Id = 1, SpaceId = Space, Kind = EnFeatureKind.Stairs, Box = box, Direction = direction, Shape = EnFeatureShape.Straight,
+        InnerMin = north ? new Vector3(margin, 0f, 0f) : new Vector3(0f, margin, 0f),
+        InnerMax = north ? new Vector3(1f - margin, 3f, 2f) : new Vector3(3f, 1f - margin, 2f),
+      };
+
+      // Act
+      var fit = OfFeature(editor.Map, feature);
+
+      // Assert: Fitted across its direction only; 0.85 m between the surfaces takes 0.8 m, not 0.95 m.
+      Assert.Equal(feasible, fit.Feasible);
+      Assert.Equal(north ? EnDimension.X : EnDimension.Y, FittedAxis(feature));
+      Assert.True(Near(fit.Shift, Vector3.Zero), $"Shift {fit.Shift}: equal walls leave it centred.");
+    }
+
+    [Fact]
+    public void OfFeature_Ladder_IsNotShifted()
+    {
+      // Arrange: A ladder in the corridor.
+      var editor = CreateEditor(3);
+      var ladder = new LilFeature
+      {
+        Id = 1, SpaceId = Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(3, 1, 0), new LilPoint(1, 1, 2)),
+        Mount = EnMount.XMinus, InnerMax = new Vector3(1f, 1f, 2f),
+      };
+
+      // Act
+      var fit = OfFeature(editor.Map, ladder);
+
+      // Assert: Only stairs are fitted.
+      Assert.True(fit.Feasible && fit.Shift == Vector3.Zero, $"Shift {fit.Shift}.");
+      Assert.Null(FittedAxis(ladder));
+    }
+  }
+}

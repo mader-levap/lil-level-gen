@@ -76,6 +76,8 @@ internal static class MapBinaryWriter
       CheckTableId(entry.Id, index, "Map.EntityTypes");
       WriteVector3(writer, entry.BoxMin);
       WriteVector3(writer, entry.BoxMax);
+      WriteVector3(writer, entry.InnerMin);
+      WriteVector3(writer, entry.InnerMax);
       WriteFlags(writer, entry.Occupancy, "LilEntityType.Occupancy");
       WriteFlags(writer, entry.RestFaces, "LilEntityType.RestFaces");
       writer.Write(entry.Key);
@@ -195,6 +197,8 @@ internal static class MapBinaryWriter
     if (feature.Direction is { } direction) WriteEnum(writer, direction, "LilFeature.Direction");
     WriteEnum(writer, feature.Mount, "LilFeature.Mount");
     WriteEnum(writer, feature.Shape, "LilFeature.Shape");
+    WriteVector3(writer, feature.InnerMin);
+    WriteVector3(writer, feature.InnerMax);
   }
 
   /// <summary>Writes a passage's fields after <c>Removed</c>.</summary>

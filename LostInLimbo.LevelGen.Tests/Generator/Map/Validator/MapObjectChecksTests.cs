@@ -435,6 +435,23 @@ public sealed class MapObjectChecksTests
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureShapeInvalid, LilIssueSubject.Feature(1));
     }
 
+    [Theory]
+    [InlineData(float.NaN, 0f)]
+    [InlineData(0.9f, 0.1f)]
+    [InlineData(-0.1f, 1f)]
+    [InlineData(0f, 1.1f)]
+    public void Validate_RawBadInnerBox_ReportsFeatureInnerInvalid(float minX, float maxX)
+    {
+      // Arrange: The staircase's inner box written raw: not finite, inverted, or outside [0, box size] on X.
+      var map = WithStraight().Map;
+      var feature = map.Features[0];
+      feature.InnerMin = feature.InnerMin with { X = minX };
+      feature.InnerMax = feature.InnerMax with { X = maxX };
+
+      // Act/Assert: Reported, once.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureInnerInvalid, LilIssueSubject.Feature(1));
+    }
+
     [Fact]
     public void Validate_RawUndefinedShape_ReportsEnumUndefined()
     {
@@ -1851,14 +1868,14 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
-    public void Validate_WallShelfOverTwoFrames_AgreesWithEditor()
+    public void Validate_ItemAcrossTwoFrames_AgreesWithEditor()
     {
-      // Arrange: Two tall frames on the dresser share the cell above; a raw wall shelf in that cell.
+      // Arrange: Two tall frames on the dresser share the cell above; a raw TV floating in that cell across their tops.
       var editor = Stacking.CreateEditor();
       var dresser = editor.AddEntity(Stacking.Grid(Stacking.Dresser, new Vector3(1.5f, 0.3f, 0f), new LilPoint(1, 0, 0))); // Flush with the south wall.
       editor.AddEntity(Stacking.On(dresser, Stacking.Frame, new Vector3(1.3f, 0.35f, Stacking.DresserTop), new LilPoint(1, 0, 0)));
       editor.AddEntity(Stacking.On(dresser, Stacking.Frame, new Vector3(1.7f, 0.35f, Stacking.DresserTop), new LilPoint(1, 0, 0)));
-      var shelfSpec = Stacking.Grid(Stacking.WallShelf, new Vector3(1.5f, 0f, 1.5f), new LilPoint(1, 0, 1), EnMount.YMinus);
+      var shelfSpec = Stacking.Grid(Stacking.Tv, new Vector3(1.5f, 0.45f, 1.2f), new LilPoint(1, 0, 1));
       var editorIssues = editor.FindEntityConflicts(shelfSpec);
       var map = editor.Map;
       map.Entities.Add(new LilEntity
@@ -1902,8 +1919,8 @@ public sealed class MapObjectChecksTests
     }
   }
 
-  /// <summary>Exact sharing and mount contact (<see cref="TestMaps.Exact"/>): the validator agrees with the editor.</summary>
-  public sealed class ExactTests
+  /// <summary>Drawn overlap and mount contact (<see cref="TestMaps.Drawn"/>): the validator agrees with the editor.</summary>
+  public sealed class DrawnOverlapTests
   {
     /// <summary>Ask the editor about a spec, then add it raw to the map (the next id); the editor's issues.</summary>
     private static IReadOnlyList<LilIssue> AddRaw(LevelMapEditor editor, LilEntitySpec spec)
@@ -1919,18 +1936,18 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
-    public void Validate_OverlappingExactPictures_ReportsOverlap_AsTheEditorDoes()
+    public void Validate_OverlappingPictures_ReportsOverlap_AsTheEditorDoes()
     {
       // Arrange: A picture, then a raw one overlapping it on the same face.
-      var editor = Exact.CreateEditor();
-      editor.AddEntity(Exact.OnSouthWall(Exact.Picture, 0.47f, 1.5f, 0));
-      var editorIssues = AddRaw(editor, Exact.OnSouthWall(Exact.Picture, 0.6f, 1.5f, 0));
+      var editor = Drawn.CreateEditor();
+      editor.AddEntity(Drawn.OnSouthWall(Drawn.Picture, 0.47f, 1.5f, 0));
+      var editorIssues = AddRaw(editor, Drawn.OnSouthWall(Drawn.Picture, 0.6f, 1.5f, 0));
 
       // Act: Validate.
       var result = Validate(editor.Map);
 
       // Assert: One overlap with the first, as the editor reports.
-      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(2), LilIssueSubject.Entity(1), LilIssueSubject.Cell(Exact.Space, new LilPoint(0, 0, 1)));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(2), LilIssueSubject.Entity(1), LilIssueSubject.Cell(Drawn.Space, new LilPoint(0, 0, 1)));
       Assert.True(editorIssues.Count == 1 && editorIssues[0].Code == EnIssueCode.MapEntityOverlap, "The editor reports the same overlap.");
     }
 
@@ -1938,30 +1955,92 @@ public sealed class MapObjectChecksTests
     public void Validate_PictureBehindAWardrobe_ReportsOverlap_AsTheEditorDoes()
     {
       // Arrange: A wardrobe 0.08 m from the south wall, then a raw picture on the wall behind it.
-      var editor = Exact.CreateEditor();
-      editor.AddEntity(Exact.Grid(Exact.Wardrobe, new Vector3(1.5f, 0.08f, 0f), new LilPoint(1, 0, 0), EnMount.Floor));
-      var editorIssues = AddRaw(editor, Exact.OnSouthWall(Exact.Picture, 1.5f, 1.5f, 1));
+      var editor = Drawn.CreateEditor();
+      editor.AddEntity(Drawn.Grid(Drawn.Wardrobe, new Vector3(1.5f, 0.08f, 0f), new LilPoint(1, 0, 0), EnMount.Floor));
+      var editorIssues = AddRaw(editor, Drawn.OnSouthWall(Drawn.Picture, 1.5f, 1.5f, 1));
 
       // Act: Validate.
       var result = Validate(editor.Map);
 
       // Assert: The grown wardrobe overlaps it, as the editor reports.
-      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(2), LilIssueSubject.Entity(1), LilIssueSubject.Cell(Exact.Space, new LilPoint(1, 0, 1)));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(2), LilIssueSubject.Entity(1), LilIssueSubject.Cell(Drawn.Space, new LilPoint(1, 0, 1)));
       Assert.True(editorIssues.Count == 1 && editorIssues[0].Code == EnIssueCode.MapEntityOverlap, "The editor reports the same overlap.");
+    }
+
+    [Fact]
+    public void Validate_WardrobeAndBookcaseInTheThickWallCorner_ReportsThePairOnce_AsTheEditorDoes()
+    {
+      // Arrange: A wardrobe drawn 0.3 m off the 0.6 m west wall into column x = 1, then a raw bookcase there, then a raw
+      // chair clear of both.
+      var editor = Drawn.CreateEditor();
+      editor.AddEntity(Drawn.Grid(Drawn.Wardrobe, new Vector3(0.5f, 0f, 0f), new LilPoint(0, 0, 0), EnMount.Floor));
+      var editorIssues = AddRaw(editor, Drawn.Grid(Drawn.LowBookcase, new Vector3(1.5f, 0f, 0f), new LilPoint(1, 0, 0), EnMount.Floor));
+      AddRaw(editor, Drawn.OnFloor(Drawn.Chair, 2.5f, 1.5f));
+
+      // Act: Validate.
+      var result = Validate(editor.Map);
+
+      // Assert: One overlap, at the later id, in the cell of the overlap's centre, as the editor reports.
+      var cell = LilIssueSubject.Cell(Drawn.Space, new LilPoint(1, 0, 0));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(2), LilIssueSubject.Entity(1), cell);
+      Assert.True(editorIssues.Count == 1 && editorIssues[0].Code == EnIssueCode.MapEntityOverlap && editorIssues[0].Subjects[^1] == cell,
+        "The editor reports the same overlap.");
+    }
+
+    [Fact]
+    public void Validate_ItemIntoABookInsideItsTablesCells_ReportsOverlap_AsTheEditorDoes()
+    {
+      // Arrange: A table and a book on it, which holds no slot; then a raw book floating into it.
+      var editor = Drawn.CreateEditor();
+      var table = editor.AddEntity(Drawn.OnFloor(Drawn.Table, 1.5f, 1.5f));
+      var book = editor.AddEntity(Drawn.On(table, Drawn.Book, new Vector3(1.6f, 1.5f, Drawn.TableTop), new LilPoint(1, 1, 0)));
+      var editorIssues = AddRaw(editor, Drawn.Grid(Drawn.Book, new Vector3(1.6f, 1.5f, 0.87f), new LilPoint(1, 1, 0)));
+
+      // Act: Validate.
+      var result = Validate(editor.Map);
+
+      // Assert: Found through the table, as the editor finds it.
+      var cell = LilIssueSubject.Cell(Drawn.Space, new LilPoint(1, 1, 0));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(3), LilIssueSubject.Entity(book), cell);
+      Assert.True(editorIssues.Count == 1 && editorIssues[0].Subjects[^1] == cell, "The editor reports the same overlap.");
+    }
+
+    [Fact]
+    public void Validate_BookOverhangingATableIntoALamp_ReportsOverlap_AsTheEditorDoes()
+    {
+      // Arrange: A table, a lamp touching its east side, then a raw book on the table overhanging into the lamp.
+      var editor = Drawn.CreateEditor();
+      var table = editor.AddEntity(Drawn.OnFloor(Drawn.Table, 1.6f, 1.5f));
+      var lamp = editor.AddEntity(Drawn.OnFloor(Drawn.Lamp, 2.15f, 1.5f));
+      var spec = Drawn.On(table, Drawn.Book, new Vector3(1.92f, 1.5f, Drawn.TableTop), new LilPoint(1, 1, 0));
+      var editorIssues = editor.FindEntityConflicts(spec);
+      editor.Map.Entities.Add(new LilEntity
+      {
+        Id = editor.Map.Entities.Count + 1, Kind = spec.Kind, Type = spec.Type, SpaceId = spec.SpaceId, Position = spec.Position, Anchor = spec.Anchor,
+        Rotation = spec.Rotation, Support = table,
+      });
+
+      // Act: Validate.
+      var result = Validate(editor.Map);
+
+      // Assert: The carried book overlaps the lamp, as the editor reports.
+      var cell = LilIssueSubject.Cell(Drawn.Space, new LilPoint(2, 1, 0));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(3), LilIssueSubject.Entity(lamp), cell);
+      Assert.True(editorIssues.Count == 1 && editorIssues[0].Subjects[^1] == cell, "The editor reports the same overlap.");
     }
 
     [Fact]
     public void Validate_PictureMostlyOffItsWall_ReportsMountContactLow_AsTheEditorDoes()
     {
       // Arrange: A raw picture resting on 75% of the south wall, reaching over column 3, which has none.
-      var editor = Exact.CreateEditor();
-      var editorIssues = AddRaw(editor, Exact.OnSouthWall(Exact.Picture, 2.925f, 0.5f, 2));
+      var editor = Drawn.CreateEditor();
+      var editorIssues = AddRaw(editor, Drawn.OnSouthWall(Drawn.Picture, 2.925f, 0.5f, 2));
 
       // Act: Validate.
       var result = Validate(editor.Map);
 
       // Assert: Low contact at column 3's face, as the editor reports.
-      var face = LilIssueSubject.Face(Exact.Space, new LilFaceRef(new LilPoint(3, 0, 0), EnDimension.Y));
+      var face = LilIssueSubject.Face(Drawn.Space, new LilFaceRef(new LilPoint(3, 0, 0), EnDimension.Y));
       IssueAssert.SingleIssue(result, EnIssueCode.MapEntityMountContactLow, LilIssueSubject.Entity(1), face);
       Assert.True(editorIssues.Count == 1 && editorIssues[0].Code == EnIssueCode.MapEntityMountContactLow && editorIssues[0].Subjects[^1] == face,
         "The editor reports the same face.");

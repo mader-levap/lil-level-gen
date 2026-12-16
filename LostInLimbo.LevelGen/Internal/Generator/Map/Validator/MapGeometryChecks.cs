@@ -122,7 +122,7 @@ internal static class MapGeometryChecks
     }
   }
 
-  /// <summary>Occupancy, box and stacking data (surfaces, rest faces) of every entity type.</summary>
+  /// <summary>Occupancy, box, inner box and stacking data (surfaces, rest faces) of every entity type.</summary>
   private static void CheckEntityTypes(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     for (var index = 0; index < map.EntityTypes.Count; index++)
@@ -131,11 +131,16 @@ internal static class MapGeometryChecks
       var subject = LilIssueSubject.EntityType(index);
       var isNone = index == 0;
       if (!MapRules.IsValidOccupancy(entry.Occupancy, isNone))
-        issues.Error(EnIssueCode.MapEntityTypeOccupancyInvalid, $"Entity type {index} has occupancy {entry.Occupancy}; {(isNone ? "entry 0 has none" : "undefined bits are set, or Exact without Surface or Body")}.", subject);
+        issues.Error(EnIssueCode.MapEntityTypeOccupancyInvalid, $"Entity type {index} has occupancy {entry.Occupancy}; {(isNone ? "entry 0 has none" : "undefined bits are set")}.", subject);
       if (!MapRules.IsValidEntityTypeBox(entry.BoxMin, entry.BoxMax, entry.Occupancy, isNone))
         issues.Error(EnIssueCode.MapEntityTypeBoxInvalid, isNone
           ? $"Entity type 0 has box {entry.BoxMin}..{entry.BoxMax}; entry 0 has a zero box."
           : $"Entity type {index} has box {entry.BoxMin}..{entry.BoxMax}; corners must be finite and within the coordinate limits, min at most max on every axis, and a Body box needs volume.",
+          subject);
+      else if (!MapRules.IsValidInnerBox(entry.BoxMin, entry.BoxMax, entry.InnerMin, entry.InnerMax, isNone))
+        issues.Error(EnIssueCode.MapEntityTypeBoxInvalid, isNone
+          ? $"Entity type 0 has inner box {entry.InnerMin}..{entry.InnerMax}; entry 0 has a zero inner box."
+          : $"Entity type {index} has inner box {entry.InnerMin}..{entry.InnerMax}; corners must be finite, min at most max on every axis, and within the box {entry.BoxMin}..{entry.BoxMax}.",
           subject);
       if (StackingRules.TypeProblem(entry.BoxMin, entry.BoxMax, entry.Occupancy, entry.Surfaces, entry.RestFaces, isNone) is { } problem)
         issues.Error(EnIssueCode.MapEntityTypeStackingInvalid, $"Entity type {index} has invalid stacking data: {problem}.", subject);

@@ -428,8 +428,8 @@ public sealed class LevelMapEditorCollisionTests
       // Act: Build a second editor on the map.
       var fresh = new LevelMapEditor(editor.Map, TestMaps.HallGarden.WorldSeed);
 
-      // Assert: The carpet's slots are held.
-      AssertSingle(fresh.FindEntityConflicts(CarpetSpec), EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(1), LilIssueSubject.Cell(Space, new LilPoint(1, 1, 0)));
+      // Assert: The carpet's slots are held; the overlap's centre is the floor corner (2, 2).
+      AssertSingle(fresh.FindEntityConflicts(CarpetSpec), EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(1), LilIssueSubject.Cell(Space, new LilPoint(2, 2, 0)));
     }
 
     [Fact]
@@ -444,8 +444,8 @@ public sealed class LevelMapEditorCollisionTests
       var fresh = new LevelMapEditor(editor.Map, TestMaps.HallGarden.WorldSeed);
       fresh.RemoveEntity(2);
 
-      // Assert: Carpet 1 still holds its slots.
-      AssertSingle(fresh.FindEntityConflicts(CarpetSpec), EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(1), LilIssueSubject.Cell(Space, new LilPoint(1, 1, 0)));
+      // Assert: Carpet 1 still holds its slots; the overlap's centre is the floor corner (2, 2).
+      AssertSingle(fresh.FindEntityConflicts(CarpetSpec), EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(1), LilIssueSubject.Cell(Space, new LilPoint(2, 2, 0)));
     }
 
     [Fact]

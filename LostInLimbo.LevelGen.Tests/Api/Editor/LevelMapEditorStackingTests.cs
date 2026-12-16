@@ -284,6 +284,12 @@ public sealed class LevelMapEditorStackingTests
   /// <summary>Slots of carried entities: claimed outside the root's footprint, shared on one root.</summary>
   public sealed class SlotTests
   {
+    /// <summary>
+    /// A TV floating in cell (1, 0, 1) at y 0.4..0.5 and z 1.2..1.8, across the tops of frames on the dresser (drawn at
+    /// y 0.43..0.47 and z 1.0..1.3).
+    /// </summary>
+    private static readonly LilEntitySpec FloatingTv = Grid(Tv, new Vector3(1.5f, 0.45f, 1.2f), new LilPoint(1, 0, 1));
+
     [Fact]
     public void AddEntity_TallTv_ClaimsCellAboveItsStand()
     {
@@ -292,10 +298,10 @@ public sealed class LevelMapEditorStackingTests
       var dresser = editor.AddEntity(DresserSpec);
       var tv = editor.AddEntity(On(dresser, Tv, new Vector3(1.5f, 0.35f, DresserTop), new LilPoint(1, 0, 0)));
 
-      // Act: A wall shelf in that cell.
-      var issues = editor.FindEntityConflicts(WallShelfSpec);
+      // Act: Keys floating in that cell, inside the TV as drawn (y 0.4..0.5, z 1.0..1.6).
+      var issues = editor.FindEntityConflicts(Grid(Keys, new Vector3(1.5f, 0.45f, 1.2f), new LilPoint(1, 0, 1)));
 
-      // Assert: It overlaps the TV in the cell above the dresser.
+      // Assert: They overlap the TV in the cell above the dresser, which the TV holds.
       AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(tv), LilIssueSubject.Cell(Space, new LilPoint(1, 0, 1)));
     }
 
@@ -308,10 +314,10 @@ public sealed class LevelMapEditorStackingTests
       var left = editor.AddEntity(On(dresser, Frame, new Vector3(1.3f, 0.35f, DresserTop), new LilPoint(1, 0, 0)));
       var right = editor.AddEntity(On(dresser, Frame, new Vector3(1.7f, 0.35f, DresserTop), new LilPoint(1, 0, 0)));
 
-      // Act: The wall shelf in that cell, before and after removing the left frame.
-      var both = editor.FindEntityConflicts(WallShelfSpec);
+      // Act: A TV floating in that cell across both frames' tops, before and after removing the left frame.
+      var both = editor.FindEntityConflicts(FloatingTv);
       editor.RemoveEntity(left);
-      var one = editor.FindEntityConflicts(WallShelfSpec);
+      var one = editor.FindEntityConflicts(FloatingTv);
 
       // Assert: One overlap per frame; after the removal the right frame still holds the cell.
       Assert.True(both.Select(issue => issue.Code).SequenceEqual([EnIssueCode.MapEntityOverlap, EnIssueCode.MapEntityOverlap]), "One overlap per frame.");
@@ -329,12 +335,12 @@ public sealed class LevelMapEditorStackingTests
       editor.AddEntity(On(dresser, Frame, new Vector3(1.7f, 0.35f, DresserTop), new LilPoint(1, 0, 0)));
       var reloaded = new LevelMapEditor(editor.Map, WorldSeed);
 
-      // Act: The wall shelf, and removing the dresser.
-      var issues = reloaded.FindEntityConflicts(WallShelfSpec);
+      // Act: The floating TV across both frames, and removing the dresser.
+      var issues = reloaded.FindEntityConflicts(FloatingTv);
       var removed = reloaded.RemoveEntity(dresser);
 
       // Assert: Both frames still hold the cell, and the cascade still works.
-      Assert.True(issues.Count == 2, "Both frames hold the shared cell after construction.");
+      Assert.True(issues.Count == 2, "Both frames are found in the shared cell after construction.");
       Assert.True(removed.SequenceEqual([LilMapObjectRef.Entity(1), LilMapObjectRef.Entity(2), LilMapObjectRef.Entity(3)]), "The frames go with the dresser.");
     }
   }
@@ -517,8 +523,8 @@ public sealed class LevelMapEditorStackingTests
       var book = editor.AddEntity(OnTable(table, PileBook, 1.3f, 1.5f));
       var vase = editor.AddEntity(On(book, Vase, new Vector3(1.3f, 1.5f, OnPile(1)), new LilPoint(1, 1, 0)));
 
-      // Act: Keys floating in that cell.
-      var issues = editor.FindEntityConflicts(Grid(Keys, new Vector3(1.5f, 1.5f, 1.5f), new LilPoint(1, 1, 1)));
+      // Act: A TV floating in that cell (z 1.05..1.65), across the frame's and the vase's tops.
+      var issues = editor.FindEntityConflicts(Grid(Tv, new Vector3(1.5f, 1.5f, 1.05f), new LilPoint(1, 1, 1)));
 
       // Assert: One overlap with each.
       Assert.Equal([EnIssueCode.MapEntityOverlap, EnIssueCode.MapEntityOverlap], Codes(issues));

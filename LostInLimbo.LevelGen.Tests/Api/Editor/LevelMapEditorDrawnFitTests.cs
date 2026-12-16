@@ -1,0 +1,156 @@
+using System.Numerics;
+using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Data.Edit.Map;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.Thickness;
+
+namespace LostInLimbo.LevelGen.Tests.Api.Editor;
+
+/// <summary>
+/// Tests of the placement rules on the drawn box (<see cref="LevelMapEditor.FindEntityConflicts"/>), on
+/// <see cref="Helpers.TestMaps.Thickness"/> (0.15 m walls on planes Y = 0, X = 3 and X = 4; 0.25 m slabs): the final
+/// check past the footprint, spill cells, openings beside a spill, and mount contact as drawn.
+/// </summary>
+public sealed class LevelMapEditorDrawnFitTests
+{
+  /// <summary>The codes of a list of issues, in order.</summary>
+  private static EnIssueCode[] Codes(IReadOnlyList<LilIssue> issues) => issues.Select(issue => issue.Code).ToArray();
+
+  /// <summary>The issues as text, for assertion messages.</summary>
+  private static string Describe(IReadOnlyList<LilIssue> issues) => string.Join("; ", issues.Select(issue => $"{issue.Code}: {issue.Message}"));
+
+  /// <summary>Add a 0.15 m wall on a face rectangle.</summary>
+  private static void AddWall(LevelMapEditor editor, LilFaceRect rect) => editor.FillFaces(Space, rect, new LilFace(Wall, 0, 0, 0));
+
+  /// <summary>The face subject of an issue (its last subject).</summary>
+  private static LilFaceRect? FaceOf(LilIssue issue) => issue.Subjects[^1].Rect;
+
+  /// <summary>Whether a face subject names one face.</summary>
+  private static bool IsFace(LilFaceRect? rect, EnDimension axis, int plane, int u, int v) =>
+    rect is { } face && face.Axis == axis && face.Plane == plane && face.MinU == u && face.MinV == v && face.Count == 1;
+
+  /// <summary>The final check: walls past the footprint that only the spill meets.</summary>
+  public sealed class FinalCheckTests
+  {
+    [Fact]
+    public void SpillPastAPartitionStart_TJunction_HitsBoundary()
+    {
+      // Arrange: The 1 m dresser in column x = 2 across plane Y = 1 (y 0.7..1.3), against the wall on plane X = 3, so it
+      // is drawn 0.075 m into column x = 1; a partition on plane Y = 1 starts in column x = 1 only.
+      var editor = CreateEditor(3);
+      var spec = Grid(Dresser, new Vector3(2.5f, 1f, 0f), new LilPoint(2, 1, 0), EnMount.Floor);
+      var before = editor.FindEntityConflicts(spec);
+      AddWall(editor, new LilFaceRect(EnDimension.Y, 1, 1, 0, 1, 3));
+
+      // Act
+      var issues = editor.FindEntityConflicts(spec);
+
+      // Assert: Allowed without the partition; with it, refused at the partition's face in column x = 1.
+      Assert.True(before.Count == 0, $"Before the partition: {Describe(before)}.");
+      var issue = Assert.Single(issues);
+      Assert.Equal(EnIssueCode.MapEntityHitsBoundary, issue.Code);
+      Assert.True(IsFace(FaceOf(issue), EnDimension.Y, 1, 1, 0), $"Face {FaceOf(issue)}.");
+    }
+
+    [Fact]
+    public void SpillBesideAWallOnlyTheSpillCellHas_HitsBoundary()
+    {
+      // Arrange: The dresser in column x = 2 flush with plane Y = 2 (y 1.4..2.0), drawn into column x = 1; a wall on
+      // plane Y = 2 in column x = 1 only.
+      var editor = CreateEditor(3);
+      AddWall(editor, new LilFaceRect(EnDimension.Y, 2, 1, 0, 1, 3));
+
+      // Act
+      var issues = editor.FindEntityConflicts(Grid(Dresser, new Vector3(2.5f, 1.7f, 0f), new LilPoint(2, 1, 0), EnMount.Floor));
+
+      // Assert: Its spill reaches into that wall.
+      var issue = Assert.Single(issues);
+      Assert.Equal(EnIssueCode.MapEntityHitsBoundary, issue.Code);
+      Assert.True(IsFace(FaceOf(issue), EnDimension.Y, 2, 1, 0), $"Face {FaceOf(issue)}.");
+    }
+
+    [Theory]
+    [InlineData(2.865f, true)]
+    [InlineData(2.8f, false)]
+    public void BookOverhangingAShiftedTablesWallSideEdge_HitsBoundaryOnlyWhenItReachesTheWall(float bookX, bool hits)
+    {
+      // Arrange: The table at x 2.15..2.95 is drawn 0.025 m off the wall on plane X = 3 (its surface at 2.925). A book on
+      // it overhangs its wall-side edge: at x 2.74..2.99 (drawn 0.04 m into the wall) or 2.675..2.925 (touching).
+      var editor = CreateEditor(3);
+      var table = editor.AddEntity(Grid(Table, new Vector3(2.55f, 1.5f, 0f), new LilPoint(2, 1, 0), EnMount.Floor));
+
+      // Act
+      var issues = editor.FindEntityConflicts(On(table, Book, new Vector3(bookX, 1.5f, TableTop), new LilPoint(2, 1, 0)));
+
+      // Assert: The carried book is checked as drawn with the table's shift.
+      Assert.True(hits ? Codes(issues).SequenceEqual([EnIssueCode.MapEntityHitsBoundary]) : issues.Count == 0, Describe(issues));
+    }
+  }
+
+  /// <summary>Spill cells: the cell rules, openings beside them, mount contact as drawn.</summary>
+  public sealed class SpillTests
+  {
+    [Fact]
+    public void SpillInFrontOfAWindowInTheNextCell_BlocksOpening()
+    {
+      // Arrange: The dresser in the corner of cell (2, 0, 0) is drawn 0.075 m into cell (1, 0, 0), whose south wall gets
+      // a window.
+      var editor = CreateEditor(3);
+      var spec = Grid(Dresser, new Vector3(2.5f, 0.3f, 0f), new LilPoint(2, 0, 0), EnMount.Floor);
+      var before = editor.FindEntityConflicts(spec);
+      var window = editor.AddOpening(new LilOpeningSpec { SpaceId = Space, Rect = new LilFaceRect(EnDimension.Y, 0, 1, 0, 1, 1), Kind = EnOpeningKind.Window });
+
+      // Act
+      var issues = editor.FindEntityConflicts(spec);
+
+      // Assert: Allowed before; with the window, its spill stands against it.
+      Assert.True(before.Count == 0, $"Before the window: {Describe(before)}.");
+      var issue = Assert.Single(issues);
+      Assert.Equal(EnIssueCode.MapEntityBlocksOpening, issue.Code);
+      Assert.Contains(LilIssueSubject.Opening(window), issue.Subjects);
+    }
+
+    [Fact]
+    public void BodyShiftedOverAMissingFloor_MountContactLow()
+    {
+      // Arrange: A 1.18 m body at x 1.82..3.0 against the wall on plane X = 3; the floor of cell (1, 1, 0) is missing.
+      // As placed, 85% of it rests on floor; drawn 0.075 m off the wall, 78%.
+      var editor = CreateEditor(3);
+      var wide = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.wide", BoxMin = new Vector3(-0.59f, -0.3f, 0f), BoxMax = new Vector3(0.59f, 0.3f, 0.5f), Occupancy = EnOccupancy.Body,
+      });
+      editor.FillFaces(Space, new LilFaceRect(EnDimension.Z, 0, 1, 1, 1, 1), new LilFace(0, 0, 0, 0));
+
+      // Act
+      var issues = editor.FindEntityConflicts(Grid(wide, new Vector3(2.41f, 1.5f, 0f), new LilPoint(2, 1, 0), EnMount.Floor));
+
+      // Assert: Measured as drawn.
+      var issue = Assert.Single(issues);
+      Assert.Equal(EnIssueCode.MapEntityMountContactLow, issue.Code);
+    }
+
+    [Fact]
+    public void NonBodyDrawnIntoAnUnownedCell_FootprintInvalid()
+    {
+      // Arrange: The 1 m storey; a 1 m tall floor surface (no body), lifted 0.125 m off the floor into the unowned layer
+      // above.
+      var editor = CreateEditor(1);
+      var post = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.post", BoxMin = new Vector3(-0.2f, -0.2f, 0f), BoxMax = new Vector3(0.2f, 0.2f, 1f), Occupancy = EnOccupancy.Surface,
+      });
+
+      // Act
+      var issues = editor.FindEntityConflicts(Grid(post, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor));
+
+      // Assert: Its spill cell (1, 1, 1) is not owned.
+      var issue = Assert.Single(issues);
+      Assert.Equal(EnIssueCode.MapEntityFootprintInvalid, issue.Code);
+      Assert.Contains(LilIssueSubject.Cell(Space, new LilPoint(1, 1, 1)), issue.Subjects);
+    }
+  }
+}

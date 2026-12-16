@@ -1,3 +1,4 @@
+using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -97,18 +98,19 @@ public sealed class WorldCopyTests
   }
 
   [Fact]
-  public void Copy_OfExactMap_KeepsTheExactBit()
+  public void Copy_KeepsInnerBoxes()
   {
-    // Arrange: The exact room, whose pictures share a wall face.
-    var source = new LilWorld { Map = TestMaps.Exact.Create() };
+    // Arrange: The fully populated map, whose stairs and cup have inner boxes smaller than their boxes.
+    var source = new LilWorld { Map = TestMaps.FullyPopulated.Create() };
 
     // Act: Copy it.
     var copy = WorldCopy.Copy(source);
 
-    // Assert: Equal, the exact bit included.
+    // Assert: Equal, the inner boxes included.
     Assert.NotNull(copy);
     DeepAssert.Equal(source, copy);
-    Assert.Equal(EnOccupancy.Surface | EnOccupancy.Exact, copy.Map.EntityTypes[TestMaps.Exact.Picture].Occupancy);
+    Assert.True(copy.Map.Features.Any(feature => feature.InnerMin == new Vector3(0f, 0.1f, 0f)), "The stairs' inner box must be copied.");
+    Assert.True(copy.Map.EntityTypes.Any(type => type.InnerMin == new Vector3(-0.04f, -0.04f, 0f)), "The cup's inner box must be copied.");
   }
 
   [Fact]

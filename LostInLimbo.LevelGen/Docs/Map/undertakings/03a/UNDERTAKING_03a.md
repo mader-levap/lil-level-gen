@@ -18,7 +18,7 @@ Design background:
 - R1 built 2026-12-15 (library, and the editor app on package 0.0.28, together with S3's part); confirmed in the app 2026-12-15.
 - W1 built 2026-12-15 (library; the editor app needs nothing, since reservations are never realized).
 - G1 built 2026-12-15 (library; the editor app's part waits for a pack).
-- C1 designed 2026-12-15. Do not execute without an explicit command.
+- C1 designed 2026-12-15; built 2026-12-16 (library; the editor app's part waits for a pack).
 - Stop after every phase.
 
 ## Goals
@@ -347,7 +347,7 @@ Clipping into level geometry (walls, slabs) is acceptable. Clipping into other d
   - touching is allowed; pairs on one root keep their stacking tests.
   Code `MapEntityOverlap` (subjects: the entity, the other, the cell holding the overlap's centre). The validator reports each pair once, at the later id, with the subjects the editor gives when it adds that entity.
 - **What slots still do.** `SlotOccupancy` stays, without the exact group:
-  - **lookup:** the candidates for a box test are the holders of slots in the footprint grown by one cell. A large entity (a 2 × 3 table) holds slots in every footprint cell, so any of its cells within reach finds it.
+  - **lookup:** the candidates for a box test are the holders of slots in the drawn cells grown by one cell. A large entity (a 2 × 3 table) holds slots in every footprint cell, so any of its cells within reach finds it.
     - **One cell is enough:** a shift is at most half a boundary's thickness, under 0.5 m since boundaries are under 1 m thick (`MapRules.IsValidBoundaryThickness`), so two drawn boxes that overlap have footprints less than a cell apart. If that limit ever reaches 1 m, the growth must widen with it.
     - **Several holders per slot:** the index no longer keeps one non-reservation holder per slot; any number may hold one. Candidates are collected over all seven slots of the grown cells, without duplicates, in id order.
     - **Carried entities through their root:** a carried entity claims no slot in its root's footprint, so a book overhanging a table's edge but still above its cells is not in the index there. When a root is a candidate, every entity on its chains is one too.
@@ -356,10 +356,10 @@ Clipping into level geometry (walls, slabs) is acceptable. Clipping into other d
   - **walking paths:** `PathKeeper`'s `IsVolumeHeld` stays a cell question (a body stands in the cell);
   - **openings:** `MapEntityBlocksOpening` still reads the faces an entity claims, plus the faces of its spill cells (above).
 - **Consequences:** two small items may share a cell (a chair and a lamp); spacing, where wanted, is a builder's choice. Nothing stands under a table, since its outer box is its whole volume (as with slots). `MapRules.IsValidOccupancy` loses the `Exact` check; bit 4 of `EnOccupancy` becomes undefined.
-- **entity against feature:** an entity whose footprint meets the feature's box keeps today's rule: it may stand in a feature cell (a separate gap). Any other entity, carried ones included, is refused when its drawn box overlaps the feature's drawn piece, wherever the overlap lies: the steps shifted into its column, or its own spill into the stairs column. A new `MapEntityHitsFeature` (subjects: the entity, the feature). `AddFeature` refuses a feature whose drawn piece overlaps such a live entity;
+- **entity against feature:** an entity whose footprint (a carried one: its root's) meets the feature's box keeps today's rule: it may stand in a feature cell (a separate gap). Any other entity, carried ones included, is refused when its drawn box overlaps the feature's drawn piece, wherever the overlap lies: the steps shifted into its column, or its own spill into the stairs column. A new `MapEntityHitsFeature` (subjects: the entity, the feature). `AddFeature` refuses a feature whose drawn piece overlaps such a live entity;
 - **feature against feature** (user decision: in C1, not left to 05): two live features are refused when their drawn boxes overlap; touching is allowed. Feature boxes never share a cell (`AddFeature` takes only empty cells), so only a shifted piece can do this: stairs pushed off a thick wall into a ladder's column, or into a second flight beside them.
   - A new `MapFeatureHitsFeature` (subjects: the feature, the other).
-  - `AddFeature` throws `ArgumentException` when the new feature's drawn box overlaps a live feature's, either way round: the new stairs shift into an existing ladder, or existing stairs already reach into the new box.
+  - `AddFeature` throws `InvalidOperationException` (as for its other map-state refusals) when the new feature's drawn box overlaps a live feature's, either way round: the new stairs shift into an existing ladder, or existing stairs already reach into the new box.
   - Walls written later that shift stairs into a neighbour aren't refused; the validator reports them, each pair once, at the later id.
   - The placeholder never puts two features in one room, so it is unchanged;
 - **reservations take no part.** They keep their cell meaning, so `PathKeeper` and the clearances are unchanged. A spill claims no slot, so it may narrow a reserved cell (a path, a door clearance, a landing) by at most half a wall, and `IsVolumeHeld` doesn't see it when a later path is routed;
@@ -367,7 +367,7 @@ Clipping into level geometry (walls, slabs) is acceptable. Clipping into other d
 - **Speed:** each `FindEntityConflicts` now fits every candidate. Measure with the seed sweep before caching anything; a cache per entity would need invalidating on every face write in its grown footprint.
 
 **Placeholder.**
-- Its stairs get an inner box 0.8 m wide across (centred, full length and height), set on X or Y by their direction.
+- Its stairs get an inner box 0.5 m wide across (centred, full length and height), set on X or Y by their direction: 1 m less the thick wall's 0.5 m. The top layer of their box (the hole in the roof) has unowned cells beside it, so there they can't shift off a wall and must clip into it; this width fits between any two of the room's walls.
 - Its items keep inner = outer and lose `Exact`. Pictures group as before, now by the box rule alone; different wall items (a wall lamp and a picture) may now share a face. Floor items are centred in their cells, so two of them in one cell still overlap: in practice one floor item per cell, as now.
 - `PlacementNudge` and the editor's internal `FindBoundaryHit` are removed: the shift does what the nudge did, and moving the logical box can't change the limits of its sides. Furniture by the thick wall stays in its cells and is drawn into the next one.
 - A spot refused by a drawn overlap is tried elsewhere, as any refusal.
@@ -570,3 +570,13 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - 2026-12-15: C1 reviewed against the code it replaces. The fit reads only the footprint's sides, so B1's test stays as a final check on the drawn box over its drawn cells (a T-junction past the spill, a wall only the spill cell has), and carried entities get that check with their root's shift. Spill cells also obey the opening rule, and mount contact is measured on the drawn box. A side next to an unusable cell is a limit at its plane. Only bodies and stairs are fitted; non-bodies keep the mount offset. The mount axis is fixed flush and only checked. Boxes grow to wall surfaces, not planes. Entity against feature is decided by the entity's footprint, not by where the overlap lies. A map broken by later geometry still realizes. `FindSurfaceHeadroom` reads the new shift. `PlacementNudge` is removed, since the shift does its work.
 - 2026-12-15: feature against feature moves into C1 (user decision): features whose drawn boxes overlap are refused (`MapFeatureHitsFeature`, from `AddFeature` and the validator). A feature's drawn box is defined: stairs, their box shifted across by their fit; other kinds, their box. Rejected: making a neighbouring feature's cells a limit of the fit, which would avoid the overlap, but then adding a feature could move or invalidate stairs already placed.
 - 2026-12-15: flat under body holds on any mount plane (user decision), not only on floors: the slot rule it replaces never let a body claim the face of its own mount, so a flat picture behind a wall cabinet was already allowed, and C1 keeps that meaning. Only G1's `Exact` test refused it.
+- 2026-12-16: C1 built in the library (the editor app's part waits for a pack). Refined while building:
+  - `AddFeature` refuses `MapFeatureTooNarrow`, `MapFeatureHitsFeature` and entities its drawn box hits with `InvalidOperationException`, like its other map-state refusals, not `ArgumentException`;
+  - on a mounted entity's mount axis the limiting face is the side away from the mount (the mount side is fixed flush, so only the far side can limit);
+  - a grid body's box is grown toward walled sides but never toward its own mount, so a lamp doesn't swallow a carpet under it;
+  - the spill checks (cells, openings) and mount contact run only when the footprint fits and the fit is feasible, so one cause gives one issue;
+  - the overlap cell is the cell holding the centre of the two boxes' intersection; the candidates come from the drawn cells grown by one cell, not the footprint, so a spill is found too;
+  - entity against feature skips a carried entity whose root's footprint meets the feature's box (its own footprint may poke into the stairs column while the chain stands beside it, which must still be tested);
+  - the placeholder stairs' inner box is 0.5 m wide, not 0.8 m: the top layer of their box (the hole in the roof) has unowned cells beside it, so there the stairs can't shift off a wall and must clip; 1 m less the 0.5 m thick wall fits between any two of the room's walls;
+  - an infeasible feature can't reach past its own column (its hard limits stay within it beside walls, and a free side always leaves room), so leaving it out of the overlap tests changes nothing in practice; the rule stays for clarity.
+  The seed sweep runs clean; mean entities 16.5 and mean pieces 221.2, unchanged. Mean generation time 9.29 → 12.79 ms (+38%), allocations 25.8 → 31.8 MB per run (+24%): `FindEntityConflicts` now fits every candidate. No cache yet (user's decision).

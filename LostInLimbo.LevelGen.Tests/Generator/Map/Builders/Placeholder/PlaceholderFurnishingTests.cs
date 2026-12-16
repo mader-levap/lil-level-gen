@@ -293,19 +293,18 @@ public sealed class PlaceholderFurnishingTests
 
           foreach (var cell in floor.Cells().Where(cell => !reserved.Contains(cell)))
           {
-            // Act: Ask about the unturned spawn (the fallback facing) on the cell, nudged off a thick wall, as when the
-            // spawn is placed.
+            // Act: Ask about the unturned spawn (the fallback facing) on the cell, as when the spawn is placed.
             var spec = new LilEntitySpec
             {
               Kind = EnEntityKind.Spawn, Type = spawn.Type, SpaceId = spawn.SpaceId, Position = new Vector3(cell.X + 0.5f, cell.Y + 0.5f, cell.Z),
               Anchor = cell, Mount = EnMount.Floor, Rotation = Quaternion.Identity,
             };
-            var nudged = PlacementNudge.TryNudge(editor, spec);
+            var conflicts = editor.FindEntityConflicts(spec);
 
             // Assert: It fits, so with the free cells of the sweep test the spawn is always placed. (Turned 45°, it often
             // doesn't: beside a wall it claims the wall's face, refused under a window.)
-            Assert.True(nudged is not null,
-              $"{sizeX} × {sizeY}, seed {seed}, {cell}: {string.Join("; ", editor.FindEntityConflicts(spec).Select(issue => issue.Message))}");
+            Assert.True(conflicts.Count == 0,
+              $"{sizeX} × {sizeY}, seed {seed}, {cell}: {string.Join("; ", conflicts.Select(issue => issue.Message))}");
           }
         }
       }
@@ -936,9 +935,9 @@ public sealed class PlaceholderFurnishingTests
 
   #endregion
 
-  #region Exact placement
+  #region Drawn placement
 
-  /// <summary>Small pictures in groups on one face, and furniture nudged off the thick wall.</summary>
+  /// <summary>Small pictures in groups on one face, and furniture drawn off the thick wall.</summary>
   public sealed class ExactPlacementTests
   {
     /// <summary>Room sizes and seeds swept.</summary>
@@ -981,12 +980,23 @@ public sealed class PlaceholderFurnishingTests
           // Assert: Nothing is drawn into a wall.
           var hits = issues.Where(issue => issue.Code == EnIssueCode.MapEntityHitsBoundary).ToList();
           Assert.True(hits.Count == 0, $"{sizeX} × {sizeY}, seed {seed}: {string.Join(" | ", hits.Select(issue => issue.Message))}");
-          // A 1.6 × 0.8 m table covers 2 cells; nudged off a wall, it reaches into a third row or column.
-          reaching += EntitiesOf(map, Table).Count(entity => Footprint(map, entity).Size.X * Footprint(map, entity).Size.Y > 2);
+          // A 1.6 × 0.8 m table covers 2 cells; drawn off a wall, its piece may reach past them (its cells stay).
+          reaching += EntitiesOf(map, Table).Count(entity => ReachesPastItsCells(map, entity));
         }
 
-      // Assert: Some tables were nudged into the next cells.
+      // Assert: Some tables were drawn into the next cells.
       Assert.True(reaching > 0, "No table reached into the next cell over the sweep.");
+    }
+
+    /// <summary>Whether an entity's drawn box reaches past its footprint, by more than the position tolerance.</summary>
+    private static bool ReachesPastItsCells(LilMap map, LilEntity entity)
+    {
+      var type = map.EntityTypes[entity.Type];
+      var cells = Footprint(map, entity);
+      var (min, max) = DrawnFit.DrawnBox(map, entity, type, entity);
+      const float epsilon = MapTolerances.PositionEpsilon;
+      return min.X < cells.Min.X - epsilon || min.Y < cells.Min.Y - epsilon
+        || max.X > cells.Max.X + epsilon || max.Y > cells.Max.Y + epsilon;
     }
   }
 

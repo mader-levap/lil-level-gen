@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -59,8 +60,14 @@ internal static class PlaceholderRoom
   /// <summary>Key of the thick wall boundary type (one outer wall of the room).</summary>
   public const string ThickWallKey = "debug.geo.wall.thick";
 
-  /// <summary>Thickness of the thick wall, in metres: enough that furniture beside it is nudged into the next cell.</summary>
+  /// <summary>Thickness of the thick wall, in metres: enough that furniture beside it is drawn into the next cell.</summary>
   public const float ThickWallThickness = 0.5f;
+
+  /// <summary>
+  /// Width of the stairs' inner box across their direction, metres, centred: they may clip half the thickest wall into
+  /// either side. Their top layer (the hole) has no usable cell beside it, so they can't move off a wall and must clip.
+  /// </summary>
+  public const float StairsInnerWidth = 1f - ThickWallThickness;
 
   /// <summary>Slab thickness, in metres.</summary>
   public const float SlabThickness = 0.2f;
@@ -394,13 +401,29 @@ internal static class PlaceholderRoom
   {
     var box = Run(spot.Wall, spot.FirstU, StairsLength, room.Min.Z, room.Size.Z + 1);
     var direction = UDirection(spot.Wall, spot.ClimbsToPlusU);
+    var (innerMin, innerMax) = StairsInner(box, direction);
     var id = editor.AddFeature(new LilFeatureSpec
     {
       SpaceId = spaceId, Kind = EnFeatureKind.Stairs, Box = box, Direction = direction, Shape = EnFeatureShape.Straight,
+      InnerMin = innerMin, InnerMax = innerMax,
     });
     var lower = StairRules.Ends(box, direction, EnFeatureShape.Straight).Lower.Min;
     var (dx, dy) = direction.GetOffset();
     return new RoomClimb(EnFeatureKind.Stairs, id, StairsReserved(spot, room), direction, new LilPoint(lower.X - dx, lower.Y - dy, lower.Z));
+  }
+
+  /// <summary>
+  /// The stairs' inner box (relative to the box's minimum corner): <see cref="StairsInnerWidth"/> wide across their
+  /// direction (X when heading N or S, Y when heading E or W), centred, at full length and height.
+  /// </summary>
+  internal static (Vector3 Min, Vector3 Max) StairsInner(LilBox box, EnDir direction)
+  {
+    var size = new Vector3(box.Size.X, box.Size.Y, box.Size.Z);
+    var (dx, _) = direction.GetOffset();
+    var margin = (1f - StairsInnerWidth) / 2;
+    return dx != 0
+      ? (new Vector3(0f, margin, 0f), size with { Y = size.Y - margin })
+      : (new Vector3(margin, 0f, 0f), size with { X = size.X - margin });
   }
 
   /// <summary>Add the ladder on a wall column, the room's height, and the hole above it in the roof, bound to it.</summary>

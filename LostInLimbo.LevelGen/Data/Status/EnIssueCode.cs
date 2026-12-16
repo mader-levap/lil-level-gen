@@ -146,8 +146,9 @@ public enum EnIssueCode : ushort
   /// <summary>A boundary type's thickness is not 0 on entry 0, or not finite with 0 &lt; thickness &lt; 1 m on another entry.</summary>
   MapBoundaryTypeThicknessInvalid,
   /// <summary>
-  /// An entity type's box is invalid: not zero on entry 0; on another entry a corner not finite or outside the
-  /// coordinate limits, min above max on an axis, or a <c>Body</c> box without a positive extent on every axis.
+  /// An entity type's box or inner box is invalid: not zero on entry 0; on another entry a corner not finite or outside
+  /// the coordinate limits, min above max on an axis, a <c>Body</c> box without a positive extent on every axis, or an
+  /// inner corner outside the box.
   /// </summary>
   MapEntityTypeBoxInvalid,
   /// <summary>An entity type has undefined occupancy bits, or entry 0 has occupancy.</summary>
@@ -229,6 +230,15 @@ public enum EnIssueCode : ushort
   /// the rise is 0 or less, or the box is too short for the risers the rise needs.
   /// </summary>
   MapFeatureRiseUnfit,
+  /// <summary>A feature's inner box has a corner not finite, min above max on an axis, or a corner outside <c>[0, box size]</c>.</summary>
+  MapFeatureInnerInvalid,
+  /// <summary>
+  /// A staircase can't be drawn between the walls beside it: even with its inner box clipping into their thickness, its
+  /// drawn piece would cross a wall's plane.
+  /// </summary>
+  MapFeatureTooNarrow,
+  /// <summary>Two features' drawn boxes overlap (touching is allowed): stairs shifted off a wall into the feature beside them.</summary>
+  MapFeatureHitsFeature,
   /// <summary>A passage's direction is not allowed for its kind.</summary>
   MapPassageDirectionInvalid,
   /// <summary>An opening of a secret passage is not secret.</summary>
@@ -295,15 +305,23 @@ public enum EnIssueCode : ushort
   /// <summary>A mounted entity has no support at its mounted face.</summary>
   MapEntityMountUnsupported,
   /// <summary>
-  /// An entity's footprint has a cell outside the coordinate limits, solid or unowned; or does not cover its
-  /// anchor; or a <c>Surface</c> entity has no mount.
+  /// An entity's footprint, or a cell its drawn box spills into outside the footprint, lies outside the coordinate
+  /// limits, is solid or unowned; or the footprint does not cover its anchor; or a <c>Surface</c> entity has no mount.
   /// </summary>
   MapEntityFootprintInvalid,
   /// <summary>A face whose boundary type blocks movement lies between two cells of an entity's footprint (openings do not help).</summary>
   MapEntityCrossesBoundary,
-  /// <summary>A face surface an entity claims is cut by an opening.</summary>
+  /// <summary>
+  /// A face surface an entity claims is cut by an opening, or its drawn box spills into the next cell in front of an
+  /// opening (within the wall contact distance of the wall's surface).
+  /// </summary>
   MapEntityBlocksOpening,
-  /// <summary>An entity claims a collision slot another live entity holds.</summary>
+  /// <summary>
+  /// An entity overlaps another live entity: a reservation and another entity claim the same collision slot, or two
+  /// other entities' drawn boxes overlap (touching allowed; a body near a wall counts as reaching it; a flat surface item
+  /// under a body mounted on the same plane is allowed). Entities on one root are tested by
+  /// <see cref="MapEntityStackOverlap"/> instead.
+  /// </summary>
   MapEntityOverlap,
   /// <summary>
   /// A carried entity's support is unfit: its id is not lower, it lies in another space, it has no <c>Body</c> or no
@@ -321,8 +339,10 @@ public enum EnIssueCode : ushort
   /// <summary>Two carried <c>Body</c> entities on the same root overlap (exact box test; touching is allowed).</summary>
   MapEntityStackOverlap,
   /// <summary>
-  /// A <c>Body</c> entity (not a <c>Reserve</c>) would be drawn into a movement-blocking boundary: its box moved by
-  /// the realization offset (its root's, when carried) reaches into the boundary's thickness. Touching is allowed.
+  /// A <c>Body</c> entity (not a <c>Reserve</c>) can't be drawn clear of movement-blocking boundaries: on some axis no
+  /// position keeps its drawn box off the far side of a wall and its inner box out of the walls' thickness; or its drawn
+  /// box (its root's shift, when carried) crosses such a boundary's plane, or its inner box reaches into the boundary's
+  /// thickness. Touching is allowed.
   /// </summary>
   MapEntityHitsBoundary,
   /// <summary>
@@ -332,6 +352,11 @@ public enum EnIssueCode : ushort
   /// covers an opening (<see cref="MapEntityBlocksOpening"/>).
   /// </summary>
   MapEntityMountContactLow,
+  /// <summary>
+  /// An entity's drawn box overlaps a feature's drawn box (touching allowed), unless the entity's footprint meets the
+  /// feature's box: an entity may stand in a feature cell.
+  /// </summary>
+  MapEntityHitsFeature,
   /// <summary>A <c>Reserve</c> entity's type claims no slots (occupancy none), so it reserves nothing.</summary>
   MapEntityReserveClaimsNothing,
   /// <summary>A piece's source fields don't fit its kind, or its source object lies in another space.</summary>

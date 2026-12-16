@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -45,10 +47,16 @@ public sealed partial class LevelMapEditor
   /// The space or passage is unknown or removed; the box is invalid or outside the coordinate limits; the
   /// kind or mount is undefined or the mount not allowed for the kind (<see cref="FeatureKinds.AllowsMount"/>);
   /// a direction is missing on stairs or ramps, set on another kind, undefined or not cardinal; the shape is undefined or
-  /// doesn't suit the kind or the box.
+  /// doesn't suit the kind or the box; the inner box (when given) has a corner not finite, min above max on an axis, or a
+  /// corner outside <c>[0, box size]</c>.
   /// </exception>
   /// <exception cref="InvalidOperationException">
-  /// A cell of the box is not empty; an opening has faces inside the box; a mounted ladder or rope has no support.
+  /// A cell of the box is not empty; an opening has faces inside the box; a mounted ladder or rope has no support;
+  /// as drawn (staircases are fitted across their direction between the walls beside them, see <c>DrawnFit</c>), the
+  /// feature doesn't fit (<see cref="Data.Status.EnIssueCode.MapFeatureTooNarrow"/>), overlaps a live feature
+  /// (<see cref="Data.Status.EnIssueCode.MapFeatureHitsFeature"/>), or overlaps a live entity whose footprint misses its
+  /// box (<see cref="Data.Status.EnIssueCode.MapEntityHitsFeature"/>). Walls written later aren't refused; the
+  /// validator reports them.
   /// </exception>
   public int AddFeature(LilFeatureSpec spec)
   {
@@ -58,8 +66,6 @@ public sealed partial class LevelMapEditor
     var passage = GetLinkedPassage(spec.PassageId, nameof(spec));
     var innerRects = InnerRects(spec.Box);
     CheckFeatureState(space, spec, innerRects);
-
-    // Everything is checked; from here on the call only writes.
     var feature = new LilFeature
     {
       Id = Map.Features.Count + 1,
@@ -69,7 +75,12 @@ public sealed partial class LevelMapEditor
       Direction = spec.Direction,
       Mount = spec.Mount,
       Shape = spec.Shape,
+      InnerMin = InnerMinOf(spec),
+      InnerMax = InnerMaxOf(spec),
     };
+    CheckFeatureFit(space, feature);
+
+    // Everything is checked; from here on the call only writes.
     var cellValue = LilCell.OfFeature(feature.Id);
     WriteCells(space, spec.Box, cellValue, null);
     foreach (var rect in innerRects)
@@ -98,7 +109,17 @@ public sealed partial class LevelMapEditor
       throw new ArgumentException($"A {spec.Kind} can't have mount {spec.Mount}.", param);
     if (StairRules.ShapeProblem(spec.Kind, spec.Shape, spec.Box, spec.Direction) is { } problem)
       throw new ArgumentException($"Shape {spec.Shape} doesn't suit the {spec.Kind}: {problem}.", param);
+    if (!MapRules.IsValidFeatureInner(spec.Box, InnerMinOf(spec), InnerMaxOf(spec)))
+      throw new ArgumentException(
+        $"Feature inner box {InnerMinOf(spec)}..{InnerMaxOf(spec)} is invalid: corners must be finite, min at most max on every axis, and within [0, {spec.Box.Size}].",
+        param);
   }
+
+  /// <summary>A feature spec's inner minimum corner: as given, or zero (the whole box).</summary>
+  private static Vector3 InnerMinOf(LilFeatureSpec spec) => spec.InnerMin ?? Vector3.Zero;
+
+  /// <summary>A feature spec's inner maximum corner: as given, or the box's size (the whole box).</summary>
+  private static Vector3 InnerMaxOf(LilFeatureSpec spec) => spec.InnerMax ?? new Vector3(spec.Box.Size.X, spec.Box.Size.Y, spec.Box.Size.Z);
 
   /// <summary>Empty cells, no opening inside the box, support of a mounted ladder or rope.</summary>
   private void CheckFeatureState(LilSpace space, LilFeatureSpec spec, List<LilFaceRect> innerRects)
@@ -123,6 +144,38 @@ public sealed partial class LevelMapEditor
     {
       if (!MapRules.HasSupport(Map, space, cell, spec.Mount))
         throw new InvalidOperationException($"The {spec.Kind} has no support at mount {spec.Mount} of cell {cell}.");
+    }
+  }
+
+  /// <summary>
+  /// Refuse a feature that, as drawn, doesn't fit between the walls beside it, overlaps a live feature, or overlaps a
+  /// live entity whose footprint misses its box (<see cref="FeatureFitRules"/>), in that order. Its fit reads only faces
+  /// outside its box, which adding it doesn't change.
+  /// </summary>
+  private void CheckFeatureFit(LilSpace space, LilFeature feature)
+  {
+    var fit = DrawnFit.OfFeature(Map, feature);
+    if (!fit.Feasible)
+      throw new InvalidOperationException(
+        $"The {feature.Kind} doesn't fit between the walls beside it at face {(fit.LimitingFace is { } face ? MapText.Describe(face) : "?")}: its drawn piece would cross a wall's plane, or its inner box reach into a wall.");
+    var drawn = (DrawnFit.ToVector(feature.Box.Min) + fit.Shift, DrawnFit.ToVector(feature.Box.Max) + fit.Shift);
+    var search = FeatureFitRules.SearchCells(feature.Box, drawn.Item1, drawn.Item2);
+    foreach (var id in FeatureFitRules.FeaturesIn(space, search))
+    {
+      if (FeatureFitRules.DrawnBoxOf(Map, Map.Features[id - 1]) is { } other && FeatureFitRules.BoxesOverlap(drawn, other))
+        throw new InvalidOperationException($"The {feature.Kind} would be drawn into feature {id} ({Map.Features[id - 1].Kind}).");
+    }
+
+    var candidates = _occupancy.FindCandidates(space.Id, search);
+    foreach (var id in candidates.ToArray())
+      if (Map.Entities[id - 1].Support == 0) candidates.UnionWith(CarriedOn(id));
+    foreach (var id in candidates)
+    {
+      var entity = Map.Entities[id - 1];
+      if (StackingRules.RootOf(Map, entity) is not { } root) continue;
+      if (DrawnOverlapRules.Of(Map, entity, Map.EntityTypes[entity.Type], root) is not { } participant) continue;
+      if (FeatureFitRules.EntityHits(participant, feature, drawn))
+        throw new InvalidOperationException($"The {feature.Kind} would be drawn into live entity {id}.");
     }
   }
 

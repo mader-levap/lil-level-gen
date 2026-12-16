@@ -187,10 +187,33 @@ public sealed class MapGeometryChecksTests
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityTypeBoxInvalid, LilIssueSubject.EntityType(index));
     }
 
+    public static TheoryData<int, Vector3, Vector3> InvalidEntityTypeInnerBoxes => new()
+    {
+      { 1, new Vector3(float.NaN, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.5f) },                 // not finite
+      { 1, new Vector3(0.1f, -0.25f, 0f), new Vector3(-0.1f, 0.25f, 0.5f) },                     // inverted on X
+      { 1, new Vector3(-0.3f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.5f) },                    // outside the box on X
+      { 0, new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, 0.1f) },                                 // entry 0 not zero
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidEntityTypeInnerBoxes))]
+    public void EntityTypeInnerBoxInvalid_IsReported(int index, Vector3 innerMin, Vector3 innerMax)
+    {
+      // Arrange: A valid 0.5 × 0.5 × 0.5 m body box (entry 0: its zero box) with a bad inner box.
+      var map = Annexed.Create();
+      var entry = map.EntityTypes[index];
+      if (index != 0) (entry.BoxMin, entry.BoxMax, entry.Occupancy) = (new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.5f), EnOccupancy.Body);
+      entry.InnerMin = innerMin;
+      entry.InnerMax = innerMax;
+
+      // Act/Assert: Reported as a bad box.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityTypeBoxInvalid, LilIssueSubject.EntityType(index));
+    }
+
     [Theory]
     [InlineData(1, (EnOccupancy)0x80)]
     [InlineData(0, EnOccupancy.Surface)]
-    [InlineData(1, EnOccupancy.Exact)]
+    [InlineData(1, (EnOccupancy)4)]
     public void EntityTypeOccupancyInvalid_IsReported(int index, EnOccupancy occupancy)
     {
       // Arrange: The occupancy.

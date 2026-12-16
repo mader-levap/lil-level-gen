@@ -288,19 +288,21 @@ internal static partial class MapObjectChecks
   /// <summary>
   /// Entity collision of every live entity whose anchor, position, rotation and type are sound (others are
   /// reported by <see cref="CheckEntities"/> or the geometry checks): placement against geometry
-  /// (<see cref="EntityPlacementRules.CheckPlacement"/>) and overlap with an earlier entity (subjects: the entity,
-  /// the holder, the first shared cell; one issue per holder, ascending). In id order; on a contested slot the
-  /// lower id is the holder. Reservations never collide with each other (<see cref="SlotOccupancy.Conflicts"/>).
-  /// Two exact entities on the grid (<see cref="EnOccupancy.Exact"/>) sharing a slot overlap only when their boxes do
-  /// (<see cref="ExactRules"/>). A carried entity with a fit support claims its slots outside its root's footprint,
-  /// shared with the other entities on that root, and its body is tested exactly against theirs, except its own supports below
-  /// (<see cref="EnIssueCode.MapEntityStackOverlap"/>; subjects: the entity, the earlier one); with an unfit support it
-  /// claims nothing.
+  /// (<see cref="EntityPlacementRules.CheckPlacement"/>) and overlap with an earlier entity, as the editor finds it
+  /// (subjects: the entity, the earlier one, the cell; one issue per earlier entity, ascending): a reservation and an
+  /// entity of the other sort by a shared slot (<see cref="SlotOccupancy.FindReservationConflicts"/>), everything else by
+  /// drawn box (<see cref="DrawnOverlapRules"/>); and an entity drawn into a feature (<see cref="CheckFeatureHits"/>). In
+  /// id order, so each pair is reported once, at the later id. A carried
+  /// entity with a fit support claims its slots outside its root's footprint, and its body is tested exactly against
+  /// the others on that root, except its own supports below (<see cref="EnIssueCode.MapEntityStackOverlap"/>; subjects:
+  /// the entity, the earlier one); with an unfit support it claims nothing.
   /// </summary>
   private static void CheckEntityCollisions(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     var occupancy = new SlotOccupancy();
     var bodiesByRoot = new Dictionary<int, List<LilEntity>>();
+    var carriedByRoot = new Dictionary<int, List<int>>();
+    var participants = new Dictionary<int, DrawnOverlapRules.Participant?>();
     foreach (var entity in MapObjects.Live(map.Entities))
     {
       cancellationToken.ThrowIfCancellationRequested();
@@ -319,22 +321,32 @@ internal static partial class MapObjectChecks
       var slots = root is null ? EntityFootprint.Slots(entity, type) : EntityFootprint.Slots(entity, type, root, map.EntityTypes[root.Type]);
       EntityPlacementRules.CheckPlacement(map, space, entity, type, root ?? entity, slots, name, issues, subject);
 
-      var rootId = root?.Id ?? 0;
-      var group = SlotOccupancy.GroupOf(entity.Kind, type.Occupancy, rootId);
-      var overlaps = occupancy.FindOverlaps(entity.Kind, group, slots);
-      if (group == SlotOccupancy.ExactGroup)
+      var ownRoot = root ?? entity;
+      var overlaps = occupancy.FindReservationConflicts(entity.Kind, slots);
+      var claimant = DrawnOverlapRules.Of(map, entity, type, ownRoot);
+      participants.Add(entity.Id, claimant);
+      if (claimant is not null)
       {
-        foreach (var (holder, cell) in occupancy.FindExactCandidates(slots))
+        var candidates = occupancy.FindCandidates(entity.SpaceId, DrawnOverlapRules.SearchCells(claimant));
+        foreach (var id in candidates.ToArray())
+          if (carriedByRoot.TryGetValue(id, out var carried)) candidates.UnionWith(carried);
+        foreach (var id in candidates)
         {
-          var other = map.Entities[holder - 1];
-          if (!overlaps.ContainsKey(holder) && ExactRules.Overlaps(map, space, entity, type, other, map.EntityTypes[other.Type])) overlaps.Add(holder, cell);
+          if (overlaps.ContainsKey(id) || participants[id] is not { } participant) continue;
+          if (RootIdOf(map, participant.Entity) == ownRoot.Id) continue;
+          if (DrawnOverlapRules.Overlap(claimant, participant) is { } cell) overlaps.Add(id, cell);
         }
       }
       foreach (var (holder, cell) in overlaps)
         issues.Error(EnIssueCode.MapEntityOverlap, $"{name} overlaps entity {holder} in cell {Format(cell)}.",
           subject, LilIssueSubject.Entity(holder), LilIssueSubject.Cell(entity.SpaceId, cell));
-      occupancy.Hold(entity.Kind, entity.Id, group, slots);
-      if (root is null || (type.Occupancy & EnOccupancy.Body) == 0) continue;
+      if (claimant is not null) CheckFeatureHits(map, space, claimant, name, subject, issues);
+      occupancy.Hold(entity.Kind, entity.Id, slots);
+      if (root is null) continue;
+      var rootId = root.Id;
+      if (!carriedByRoot.TryGetValue(rootId, out var onRoot)) carriedByRoot.Add(rootId, onRoot = []);
+      onRoot.Add(entity.Id);
+      if ((type.Occupancy & EnOccupancy.Body) == 0) continue;
 
       if (!bodiesByRoot.TryGetValue(rootId, out var bodies)) bodiesByRoot.Add(rootId, bodies = []);
       var below = StackingRules.SupportsBelow(map, entity);
@@ -348,6 +360,26 @@ internal static partial class MapObjectChecks
       bodies.Add(entity);
     }
   }
+
+  /// <summary>
+  /// <see cref="EnIssueCode.MapEntityHitsFeature"/> for each feature the entity's drawn box overlaps
+  /// (<see cref="FeatureFitRules"/>), found over its drawn cells grown by one cell, ascending id (subjects: the entity,
+  /// the feature).
+  /// </summary>
+  private static void CheckFeatureHits(LilMap map, LilSpace space, DrawnOverlapRules.Participant entity, string name, LilIssueSubject subject,
+    IssueCollector issues)
+  {
+    foreach (var id in FeatureFitRules.FeaturesIn(space, DrawnOverlapRules.SearchCells(entity)))
+    {
+      if (id > map.Features.Count) continue;
+      var feature = map.Features[id - 1];
+      if (FeatureFitRules.DrawnBoxOf(map, feature) is not { } drawn || !FeatureFitRules.EntityHits(entity, feature, drawn)) continue;
+      issues.Error(EnIssueCode.MapEntityHitsFeature, $"{name} would be drawn into feature {id} ({feature.Kind}).", subject, LilIssueSubject.Feature(id));
+    }
+  }
+
+  /// <summary>The id of the entity on the grid at the bottom of a checkable entity's chain: its own when it isn't carried.</summary>
+  private static int RootIdOf(LilMap map, LilEntity entity) => entity.Support == 0 ? entity.Id : StackingRules.RootOf(map, entity)!.Id;
 
   /// <summary>
   /// The support and pose of a carried entity: <see cref="EnIssueCode.MapEntitySupportInvalid"/> (subjects: the entity,

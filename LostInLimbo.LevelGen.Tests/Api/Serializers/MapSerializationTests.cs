@@ -1,3 +1,4 @@
+using System.Numerics;
 using LostInLimbo.LevelGen.Api.Map;
 using System.Buffers.Binary;
 using LostInLimbo.LevelGen.Api.Editor;
@@ -111,7 +112,7 @@ public sealed class MapSerializationTests
     var writtenTypes = Math.Min(entityTypeCount, LilMap.MaxTableCount + 1);
     for (var index = 0; index < writtenTypes; index++)
     {
-      for (var component = 0; component < 6; component++) writer.Write(0f); // box min, box max
+      for (var component = 0; component < 12; component++) writer.Write(0f); // box min, box max, inner min, inner max
       writer.Write(occupancy);
       writer.Write((byte)0); // rest faces
       writer.Write(index + 1);
@@ -227,18 +228,19 @@ public sealed class MapSerializationTests
     }
 
     [Fact]
-    public void ExactOccupancy_RoundTrips()
+    public void InnerBoxes_RoundTrip()
     {
-      // Arrange: The exact room, whose pictures share a wall face.
-      var map = TestMaps.Exact.Create();
+      // Arrange: The fully populated map, whose stairs and cup have inner boxes smaller than their boxes.
+      var map = TestMaps.FullyPopulated.Create();
 
       // Act: Save and load it.
       var loaded = Load(Save(map)).Map;
 
-      // Assert: Identical, the exact bit included.
+      // Assert: Identical, the inner boxes included.
       DeepAssert.Equal(map, loaded);
-      var occupancy = loaded.EntityTypes[TestMaps.Exact.Picture].Occupancy;
-      Assert.True(occupancy == (EnOccupancy.Surface | EnOccupancy.Exact), $"Loaded occupancy: {occupancy}.");
+      Assert.True(loaded.Features.Any(feature => feature.InnerMin == new Vector3(0f, 0.1f, 0f) && feature.InnerMax == new Vector3(2f, 0.9f, 2f)),
+        "The stairs' inner box must survive.");
+      Assert.True(loaded.EntityTypes.Any(type => type.InnerMax == new Vector3(0.04f, 0.04f, 0.1f)), "The cup's inner box must survive.");
     }
 
     [Fact]

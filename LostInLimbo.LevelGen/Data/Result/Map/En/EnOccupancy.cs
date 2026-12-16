@@ -3,9 +3,10 @@ using System;
 namespace LostInLimbo.LevelGen.Data.Result.Map.En;
 
 /// <summary>
-/// Which slots an entity claims, so entities that should not overlap are refused while a lamp may stand
-/// on a carpet. A cell has seven slots: its volume, and the surface of each of its six faces on the cell's
-/// side. Slots are relative to the entity's mount, never to fixed faces. Stored in map data as one byte.
+/// Which slots an entity claims. A cell has seven slots: its volume, and the surface of each of its six faces on the
+/// cell's side. Slots are relative to the entity's mount, never to fixed faces. Reservations conflict with other
+/// entities by slot; other entities are tested against each other by their drawn boxes, and the slots only find the
+/// candidates. Stored in map data as one byte.
 /// </summary>
 [Flags]
 public enum EnOccupancy : byte
@@ -22,12 +23,4 @@ public enum EnOccupancy : byte
   /// face it is mounted on. For anything with real depth: furniture, lamps, a player spawn.
   /// </summary>
   Body = 2,
-  /// <summary>
-  /// Exact sharing, with <see cref="Surface"/> or <see cref="Body"/> (never alone): two entities on the grid whose
-  /// types both have it may claim the same slots, and are then tested against each other box against box, so several
-  /// small pictures fit on one wall face. A body counts as reaching a movement-blocking face it comes within
-  /// <see cref="MapTolerances.WallContactDistance"/> of, so nothing hides behind a wardrobe. Every other pair conflicts
-  /// on a shared slot as without the flag. Ignored by reservations and carried entities.
-  /// </summary>
-  Exact = 4,
 }

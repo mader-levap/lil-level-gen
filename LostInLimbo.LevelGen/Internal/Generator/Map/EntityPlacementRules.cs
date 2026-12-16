@@ -13,44 +13,63 @@ using static LostInLimbo.LevelGen.Internal.Generator.Map.MapText;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 
 /// <summary>
-/// Entity-versus-geometry rules of entity collision, shared by the map editor and the validator: the
-/// footprint fits the space, crosses no movement-blocking face, is not drawn into one, claims no face cut by an
-/// opening, and a mounted entity rests on enough of its mount.
-/// Overlap between entities is not checked here (it needs the slot holders: <see cref="SlotOccupancy"/>).
+/// Entity-versus-geometry rules of entity collision, shared by the map editor and the validator: the footprint fits
+/// the space, crosses no movement-blocking face, its drawn box (<see cref="DrawnFit"/>) fits between the boundaries
+/// and the cells it spills into, covers no opening, and a mounted entity rests on enough of its mount.
+/// Overlap between entities is not checked here (<see cref="DrawnOverlapRules"/>, <see cref="SlotOccupancy"/>).
 /// </summary>
 internal static class EntityPlacementRules
 {
+  /// <summary>The six cell faces, in <see cref="EnMount"/> order.</summary>
+  private static readonly EnMount[] Directions =
+    [EnMount.Floor, EnMount.Ceiling, EnMount.XMinus, EnMount.XPlus, EnMount.YMinus, EnMount.YPlus];
+
   /// <summary>
-  /// Report the placement problems of an entity: at most one issue per code, the first problem found, in
-  /// the order footprint (<see cref="EnIssueCode.MapEntityFootprintInvalid"/>), crossing
-  /// (<see cref="EnIssueCode.MapEntityCrossesBoundary"/>), boundary volume (<see cref="EnIssueCode.MapEntityHitsBoundary"/>,
-  /// only without a crossing), opening (<see cref="EnIssueCode.MapEntityBlocksOpening"/>), mount contact
-  /// (<see cref="EnIssueCode.MapEntityMountContactLow"/>, only without a footprint or opening problem).
+  /// Report the placement problems of an entity: at most one issue per code, the first problem found, in the order
+  /// footprint (<see cref="EnIssueCode.MapEntityFootprintInvalid"/>), crossing
+  /// (<see cref="EnIssueCode.MapEntityCrossesBoundary"/>), fit and final check (<see cref="EnIssueCode.MapEntityHitsBoundary"/>,
+  /// only without a crossing), spill cells (<see cref="EnIssueCode.MapEntityFootprintInvalid"/>, only without a footprint
+  /// problem and with a feasible fit), opening (<see cref="EnIssueCode.MapEntityBlocksOpening"/>), mount contact
+  /// (<see cref="EnIssueCode.MapEntityMountContactLow"/>, only without a footprint, spill or opening problem and with a
+  /// feasible fit).
   /// </summary>
   /// <remarks>
+  /// <para>
   /// Footprint: a <see cref="EnOccupancy.Surface"/> entity without a mount, then the anchor not covered (not for a
-  /// carried entity, whose anchor is a footprint cell of its support), then
-  /// the first cell in (Z, Y, X) order outside the coordinate limits, solid or unowned (feature cells are
-  /// fine). Crossing: the first face strictly inside the footprint (axis X, Y, Z, then plane, then cell in
-  /// (Z, Y, X) order) whose boundary type has <see cref="EnBoundaryFlags.BlocksMovement"/>, whatever opening
-  /// cuts it. Boundary volume, for a <see cref="EnOccupancy.Body"/> entity that is not a <see cref="EnEntityKind.Reserve"/>:
-  /// the first movement-blocking face of the footprint grown by one cell (axis X, Y, Z, then plane, then cell in
-  /// (Z, Y, X) order; faces whose cell lies outside the limits skipped) whose volume (its unit rectangle, half its
-  /// thickness on each side of the plane; openings don't remove volume) overlaps the drawn box
-  /// (<see cref="EntityDrawOffset.DrawnBox"/>) by more than <see cref="MapTolerances.PositionEpsilon"/> on every axis.
-  /// Opening: the first claimed face slot whose face has an opening. Mount contact, for an entity on the grid with a
-  /// mount whose anchor face has support (<see cref="MapRules.HasSupport"/>; otherwise
-  /// <see cref="EnIssueCode.MapEntityMountUnsupported"/> is the cause): the face of its box turned most toward the mount,
-  /// projected onto the mount plane, must lie at least <see cref="StackingRules.MinContactFraction"/> over the faces of
-  /// the footprint's layer next to the mount that have support and no opening; its subject is the first other face of
-  /// that layer (in (Z, Y, X) order) the projection overlaps. With a footprint cell outside the limits, crossing,
-  /// boundary volume, opening and contact are not checked. Deterministic.
+  /// carried entity, whose anchor is a footprint cell of its support), then the first cell in (Z, Y, X) order outside
+  /// the coordinate limits, solid or unowned (feature cells are fine). Crossing: the first face strictly inside the
+  /// footprint (axis X, Y, Z, then plane, then cell in (Z, Y, X) order) whose boundary type has
+  /// <see cref="EnBoundaryFlags.BlocksMovement"/>, whatever opening cuts it.
+  /// </para>
+  /// <para>
+  /// The drawn box is the logical world box moved by the shift of <see cref="DrawnFit"/> (for a carried entity, its
+  /// root's); its drawn cells are the footprint and the cells the drawn box covers by more than
+  /// <see cref="MapTolerances.PositionEpsilon"/> (the spill cells: those outside the footprint). Fit and final check,
+  /// for a <see cref="EnOccupancy.Body"/> entity that is not a <see cref="EnEntityKind.Reserve"/>: an entity on the grid
+  /// whose fit is infeasible is reported at the face of the limiting side (<see cref="DrawnFit.Fit.LimitingFace"/>); otherwise the first movement-blocking face of
+  /// the drawn cells grown by one cell (axis X, Y, Z, then plane, then cell in (Z, Y, X) order; faces whose cell lies
+  /// outside the limits skipped) whose plane the drawn box crosses, or whose volume (its unit rectangle, half its
+  /// thickness on each side of the plane; openings don't remove volume) the drawn inner box overlaps, by more than
+  /// <see cref="MapTolerances.PositionEpsilon"/> on every axis. Spill cells: the first in (Z, Y, X) order outside the
+  /// limits, solid or unowned. Opening: the first claimed face slot whose face has an opening, then (with a feasible
+  /// fit) the first face of a spill cell (cell in (Z, Y, X) order, then faces in <see cref="EnMount"/> order) with an opening whose wall surface
+  /// the drawn box comes within <see cref="MapTolerances.WallContactDistance"/> of. Mount contact, for an entity on the
+  /// grid with a mount whose anchor face has support (<see cref="MapRules.HasSupport"/>; otherwise
+  /// <see cref="EnIssueCode.MapEntityMountUnsupported"/> is the cause): the face of its drawn box turned most toward the
+  /// mount, projected onto the mount plane, must lie at least <see cref="StackingRules.MinContactFraction"/> over the
+  /// faces of the drawn cells' layer next to the mount that have support and no opening; its subject is the first
+  /// other face of that layer (in (Z, Y, X) order) the projection overlaps.
+  /// </para>
+  /// <para>
+  /// With a footprint cell outside the limits, nothing after the footprint is checked; with a root footprint cell
+  /// outside them, nothing drawn is. Deterministic.
+  /// </para>
   /// </remarks>
   /// <param name="map">The map; its references must be sound (boundary type indices in range).</param>
   /// <param name="space">The entity's live space.</param>
   /// <param name="entity">The entity; <see cref="EntityFootprint.CanCompute"/> must hold.</param>
   /// <param name="type">Its entity type.</param>
-  /// <param name="root">The entity on the grid at the bottom of its chain, whose offset it is drawn with: itself when
+  /// <param name="root">The entity on the grid at the bottom of its chain, whose shift it is drawn with: itself when
   /// it isn't carried.</param>
   /// <param name="slots">Its claimed slots, as <see cref="EntityFootprint.Slots(LilEntity, LilEntityType)"/> or, for a
   /// carried entity, the overload with its root lists them.</param>
@@ -61,13 +80,61 @@ internal static class EntityPlacementRules
     IReadOnlyList<LilSlotRef> slots, string name, IssueCollector issues, params LilIssueSubject[] entitySubjects)
   {
     var cells = EntityFootprint.Cells(entity, type);
-    var allInLimits = cells.Cells().All(CoordinateLimits.IsCellInLimits);
     var footprintFits = CheckFootprint(space, entity, type, cells, name, issues, entitySubjects);
-    if (!allInLimits) return;
-    if (!CheckCrossing(map, space, cells, name, issues, entitySubjects))
-      CheckBoundaryVolume(map, space, entity, type, root, cells, name, issues, entitySubjects);
-    var blocksOpening = CheckOpenings(space, slots, name, issues, entitySubjects);
-    if (footprintFits && !blocksOpening) CheckMountContact(map, space, entity, type, cells, name, issues, entitySubjects);
+    if (!cells.Cells().All(CoordinateLimits.IsCellInLimits)) return;
+    var crosses = CheckCrossing(map, space, cells, name, issues, entitySubjects);
+    if (entity.Support != 0 && !EntityFootprint.Cells(root, map.EntityTypes[root.Type]).Cells().All(CoordinateLimits.IsCellInLimits))
+    {
+      CheckOpenings(space, slots, name, issues, entitySubjects);
+      return;
+    }
+
+    var fit = entity.Support == 0 ? DrawnFit.Of(map, entity, type) : DrawnFit.Of(map, root);
+    var drawn = Drawn.Of(entity, type, cells, fit.Shift);
+    if (!crosses) CheckBoundary(map, space, entity, type, fit, drawn, name, issues, entitySubjects);
+    // An infeasible fit's position is only a fallback: its spill is not judged.
+    if (footprintFits && fit.Feasible) footprintFits = CheckSpillCells(space, entity, cells, drawn, name, issues, entitySubjects);
+    var blocksOpening = CheckOpenings(space, slots, name, issues, entitySubjects)
+      || (footprintFits && fit.Feasible && CheckSpillOpenings(map, space, cells, drawn, name, issues, entitySubjects));
+    if (footprintFits && !blocksOpening && fit.Feasible) CheckMountContact(map, space, entity, type, drawn, name, issues, entitySubjects);
+  }
+
+  /// <summary>An entity's drawn box and drawn cells.</summary>
+  /// <param name="Shift">The shift from the logical box, metres.</param>
+  /// <param name="Min">Minimum corner of the drawn (outer) box, metres.</param>
+  /// <param name="Max">Maximum corner of the drawn (outer) box, metres.</param>
+  /// <param name="InnerMin">Minimum corner of the drawn inner box's axis-aligned box, metres.</param>
+  /// <param name="InnerMax">Maximum corner of the drawn inner box's axis-aligned box, metres.</param>
+  /// <param name="Cells">The drawn cells: the smallest box holding the footprint and the cells the drawn box covers.</param>
+  private readonly record struct Drawn(Vector3 Shift, Vector3 Min, Vector3 Max, Vector3 InnerMin, Vector3 InnerMax, LilBox Cells)
+  {
+    /// <summary>The drawn box of an entity with a known shift.</summary>
+    public static Drawn Of(LilEntity entity, LilEntityType type, LilBox footprint, Vector3 shift)
+    {
+      var (min, max) = EntityFootprint.WorldBox(entity, type);
+      var (innerMin, innerMax) = StackingRules.TurnedBounds(type.InnerMin, type.InnerMax, entity.Rotation);
+      var (drawnMin, drawnMax) = (min + shift, max + shift);
+      return new Drawn(shift, drawnMin, drawnMax, innerMin + entity.Position + shift, innerMax + entity.Position + shift,
+        DrawnCells(footprint, drawnMin, drawnMax));
+    }
+  }
+
+  /// <summary>
+  /// The smallest box of cells holding a footprint and every cell a box covers by more than
+  /// <see cref="MapTolerances.PositionEpsilon"/> on each axis.
+  /// </summary>
+  /// <param name="footprint">The footprint.</param>
+  /// <param name="min">Minimum corner of the box, metres.</param>
+  /// <param name="max">Maximum corner of the box, metres.</param>
+  /// <returns>The cells.</returns>
+  internal static LilBox DrawnCells(LilBox footprint, Vector3 min, Vector3 max)
+  {
+    const float epsilon = MapTolerances.PositionEpsilon;
+    var low = new LilPoint((int)MathF.Floor(min.X + epsilon), (int)MathF.Floor(min.Y + epsilon), (int)MathF.Floor(min.Z + epsilon));
+    var high = new LilPoint((int)MathF.Ceiling(max.X - epsilon), (int)MathF.Ceiling(max.Y - epsilon), (int)MathF.Ceiling(max.Z - epsilon));
+    var first = new LilPoint(Math.Min(low.X, footprint.Min.X), Math.Min(low.Y, footprint.Min.Y), Math.Min(low.Z, footprint.Min.Z));
+    var end = new LilPoint(Math.Max(high.X, footprint.Max.X), Math.Max(high.Y, footprint.Max.Y), Math.Max(high.Z, footprint.Max.Z));
+    return new LilBox(first, new LilPoint(end.X - first.X, end.Y - first.Y, end.Z - first.Z));
   }
 
   /// <summary>Surface without mount, anchor not covered, first bad cell: one issue, first problem; whether none was found.</summary>
@@ -123,37 +190,35 @@ internal static class EntityPlacementRules
     return false;
   }
 
-  /// <summary>First movement-blocking boundary volume the drawn box of a body reaches into (see <see cref="CheckPlacement"/>).</summary>
-  private static void CheckBoundaryVolume(LilMap map, LilSpace space, LilEntity entity, LilEntityType type, LilEntity root,
-    LilBox cells, string name, IssueCollector issues, LilIssueSubject[] entitySubjects)
+  /// <summary>Fit and final check of a body's drawn box (see <see cref="CheckPlacement"/>).</summary>
+  private static void CheckBoundary(LilMap map, LilSpace space, LilEntity entity, LilEntityType type, DrawnFit.Fit fit,
+    Drawn drawn, string name, IssueCollector issues, LilIssueSubject[] entitySubjects)
   {
-    if (FindBoundaryHit(map, space, entity, type, root, cells) is not { } hit) return;
-    issues.Error(EnIssueCode.MapEntityHitsBoundary,
-      $"{name} would be drawn {hit.Depth:0.###} m into the movement-blocking face {Describe(hit.Face)} (thickness {hit.Thickness:0.###} m).",
-      With(entitySubjects, LilIssueSubject.Face(space.Id, hit.Face)));
+    if ((type.Occupancy & EnOccupancy.Body) == 0 || entity.Kind == EnEntityKind.Reserve) return;
+    if (!fit.Feasible)
+    {
+      // A carried entity is drawn with its root's shift: the root reports a fit that fails.
+      if (entity.Support != 0 || fit.LimitingFace is not { } limiting) return;
+      issues.Error(EnIssueCode.MapEntityHitsBoundary,
+        $"{name} doesn't fit at face {Describe(limiting)}: no position keeps it off the far side of the boundaries and its inner box out of them.",
+        With(entitySubjects, LilIssueSubject.Face(space.Id, limiting)));
+      return;
+    }
+    if (FindDrawnHit(map, space, drawn) is not { } hit) return;
+    var message = hit.Crosses
+      ? $"{name} would be drawn across the movement-blocking face {Describe(hit.Face)}."
+      : $"{name} would be drawn {hit.Depth:0.###} m into the movement-blocking face {Describe(hit.Face)} (thickness {hit.Thickness:0.###} m) beyond its inner box.";
+    issues.Error(EnIssueCode.MapEntityHitsBoundary, message, With(entitySubjects, LilIssueSubject.Face(space.Id, hit.Face)));
   }
 
   /// <summary>
-  /// The first movement-blocking boundary volume the drawn box of a body (not a <see cref="EnEntityKind.Reserve"/>)
-  /// reaches into by more than <see cref="MapTolerances.PositionEpsilon"/>, in the order of <see cref="CheckPlacement"/>;
-  /// null when none, or when the entity has no body. Crossings are not considered.
+  /// The first movement-blocking face of the drawn cells grown by one cell whose plane the drawn box crosses or whose
+  /// volume the drawn inner box reaches into, in the order of <see cref="CheckPlacement"/>; null when none.
   /// </summary>
-  /// <param name="map">The map; boundary type indices must be sound.</param>
-  /// <param name="space">The entity's live space.</param>
-  /// <param name="entity">The entity; its footprint can be computed.</param>
-  /// <param name="type">Its entity type.</param>
-  /// <param name="root">Its root (itself when it isn't carried).</param>
-  /// <param name="cells">Its footprint, all cells within the coordinate limits.</param>
-  /// <returns>
-  /// The face, its boundary's thickness, the depth (the smallest overlap over the axes, metres) and the overlap along
-  /// the face's own axis (how far the box must move off it), or null.
-  /// </returns>
-  internal static (LilFaceRef Face, float Thickness, float Depth, float AxisDepth)? FindBoundaryHit(LilMap map, LilSpace space, LilEntity entity,
-    LilEntityType type, LilEntity root, LilBox cells)
+  private static (LilFaceRef Face, float Thickness, bool Crosses, float Depth)? FindDrawnHit(LilMap map, LilSpace space, Drawn drawn)
   {
-    if ((type.Occupancy & EnOccupancy.Body) == 0 || entity.Kind == EnEntityKind.Reserve) return null;
-    var (drawnMin, drawnMax) = EntityDrawOffset.DrawnBox(map, entity, type, root);
-    // An offset is at most half a boundary, so faces of the footprint grown by one cell are all it can reach.
+    const float epsilon = MapTolerances.PositionEpsilon;
+    var cells = drawn.Cells;
     var grown = new LilBox(new LilPoint(cells.Min.X - 1, cells.Min.Y - 1, cells.Min.Z - 1),
       new LilPoint(cells.Size.X + 2, cells.Size.Y + 2, cells.Size.Z + 2));
     foreach (var axis in new[] { EnDimension.X, EnDimension.Y, EnDimension.Z })
@@ -165,15 +230,146 @@ internal static class EntityPlacementRules
         var face = new LilFaceRef(cell, axis);
         var boundary = map.BoundaryTypes[space.GetFace(face).BoundaryType];
         if ((boundary.Flags & EnBoundaryFlags.BlocksMovement) == 0) continue;
+
+        // Across the plane: the box reaches both sides of it, over the face's unit rectangle.
+        var plane = DrawnFit.Get(cell, axis);
+        var (faceMin, faceMax) = Volume(cell, axis, 0f);
+        var spans = DrawnFit.Get(drawn.Min, axis) < plane - epsilon && DrawnFit.Get(drawn.Max, axis) > plane + epsilon;
+        if (spans && InPlaneOverlap(drawn.Min, drawn.Max, faceMin, faceMax, axis) > epsilon)
+          return (face, boundary.Thickness, true, 0f);
+
         var (volumeMin, volumeMax) = Volume(cell, axis, boundary.Thickness);
-        var depth = Depth(drawnMin, drawnMax, volumeMin, volumeMax);
-        if (depth <= MapTolerances.PositionEpsilon) continue;
-        var overlap = Vector3.Min(drawnMax, volumeMax) - Vector3.Max(drawnMin, volumeMin);
-        var axisDepth = axis switch { EnDimension.X => overlap.X, EnDimension.Y => overlap.Y, _ => overlap.Z };
-        return (face, boundary.Thickness, depth, axisDepth);
+        var depth = Depth(drawn.InnerMin, drawn.InnerMax, volumeMin, volumeMax);
+        if (depth > epsilon) return (face, boundary.Thickness, false, depth);
       }
     }
     return null;
+  }
+
+  /// <summary>Spill cells outside the limits, solid or unowned: one issue, first problem; whether none was found.</summary>
+  private static bool CheckSpillCells(LilSpace space, LilEntity entity, LilBox footprint, Drawn drawn, string name,
+    IssueCollector issues, LilIssueSubject[] entitySubjects)
+  {
+    foreach (var cell in drawn.Cells.Cells())
+    {
+      if (footprint.Contains(cell)) continue;
+      var problem = !CoordinateLimits.IsCellInLimits(cell) ? "lies outside the coordinate limits"
+        : space.GetCell(cell).Fill == EnCellFill.Solid ? "is solid"
+        : space.GetOwner(cell) == 0 ? "is not owned"
+        : null;
+      if (problem is null) continue;
+      issues.Error(EnIssueCode.MapEntityFootprintInvalid, $"{name} is drawn into cell {Format(cell)}, which {problem}.",
+        With(entitySubjects, LilIssueSubject.Cell(entity.SpaceId, cell)));
+      return false;
+    }
+    return true;
+  }
+
+  /// <summary>First claimed face slot cut by an opening; whether one was reported.</summary>
+  private static bool CheckOpenings(LilSpace space, IReadOnlyList<LilSlotRef> slots, string name, IssueCollector issues,
+    LilIssueSubject[] entitySubjects)
+  {
+    foreach (var slot in slots)
+    {
+      if (slot.Slot == EnMount.None) continue;
+      var (face, _) = FaceAddressing.FaceOf(slot.Cell, slot.Slot);
+      var opening = space.GetFace(face).Opening;
+      if (opening == 0) continue;
+      ReportOpening(space, opening, face, name, issues, entitySubjects);
+      return true;
+    }
+    return false;
+  }
+
+  /// <summary>
+  /// First face of a spill cell with an opening whose wall surface the drawn box comes within
+  /// <see cref="MapTolerances.WallContactDistance"/> of; whether one was reported. Spill cells are known to be in limits.
+  /// </summary>
+  private static bool CheckSpillOpenings(LilMap map, LilSpace space, LilBox footprint, Drawn drawn, string name,
+    IssueCollector issues, LilIssueSubject[] entitySubjects)
+  {
+    foreach (var cell in drawn.Cells.Cells())
+    {
+      if (footprint.Contains(cell)) continue;
+      foreach (var direction in Directions)
+      {
+        var (face, _) = FaceAddressing.FaceOf(cell, direction);
+        var state = space.GetFace(face);
+        if (state.Opening == 0) continue;
+        var (volumeMin, volumeMax) = Volume(face.Cell, face.Axis, map.BoundaryTypes[state.BoundaryType].Thickness);
+        if (InPlaneOverlap(drawn.Min, drawn.Max, volumeMin, volumeMax, face.Axis) <= MapTolerances.PositionEpsilon) continue;
+        var gap = MathF.Max(DrawnFit.Get(volumeMin, face.Axis) - DrawnFit.Get(drawn.Max, face.Axis),
+          DrawnFit.Get(drawn.Min, face.Axis) - DrawnFit.Get(volumeMax, face.Axis));
+        if (gap > MapTolerances.WallContactDistance) continue;
+        ReportOpening(space, state.Opening, face, name, issues, entitySubjects);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// <summary>Report <see cref="EnIssueCode.MapEntityBlocksOpening"/>.</summary>
+  private static void ReportOpening(LilSpace space, int opening, LilFaceRef face, string name, IssueCollector issues,
+    LilIssueSubject[] entitySubjects) =>
+    issues.Error(EnIssueCode.MapEntityBlocksOpening, $"{name} covers opening {opening} at face {Describe(face)}.",
+      With(entitySubjects, LilIssueSubject.Opening(opening), LilIssueSubject.Face(space.Id, face)));
+
+  /// <summary>Whether a mounted entity on the grid rests on enough of its mount, as drawn (see <see cref="CheckPlacement"/>).</summary>
+  private static void CheckMountContact(LilMap map, LilSpace space, LilEntity entity, LilEntityType type, Drawn drawn, string name,
+    IssueCollector issues, LilIssueSubject[] entitySubjects)
+  {
+    if (entity.Support != 0 || entity.Mount == EnMount.None || !MapRules.HasSupport(map, space, entity.Anchor, entity.Mount)) return;
+    var axis = FaceAddressing.FaceOf(entity.Anchor, entity.Mount).Face.Axis;
+    var contact = ContactFace(entity, type, DrawnFit.Outward(entity.Mount), axis, drawn.Shift);
+    var supported = new List<(Vector2 Min, Vector2 Max)>();
+    var unsupported = new List<(LilFaceRef Face, Vector2 Min, Vector2 Max)>();
+    foreach (var cell in MapRules.MountedLayer(drawn.Cells, entity.Mount).Cells())
+    {
+      var (face, _) = FaceAddressing.FaceOf(cell, entity.Mount);
+      var (min, max) = (Project(new Vector3(cell.X, cell.Y, cell.Z), axis), Project(new Vector3(cell.X + 1, cell.Y + 1, cell.Z + 1), axis));
+      if (MapRules.HasSupport(map, space, cell, entity.Mount) && space.GetFace(face).Opening == 0) supported.Add((min, max));
+      else unsupported.Add((face, min, max));
+    }
+    var fraction = StackingRules.ContactFraction(contact, supported);
+    if (StackingRules.IsEnoughContact(fraction)) return;
+    var first = unsupported.FirstOrDefault(entry => StackingRules.ContactFraction(contact, entry.Min, entry.Max) > 0f);
+    var faceSubjects = unsupported.Count == 0 ? [] : new[] { LilIssueSubject.Face(space.Id, (first == default ? unsupported[0] : first).Face) };
+    issues.Error(EnIssueCode.MapEntityMountContactLow,
+      $"{name} rests on {fraction:P0} of its face toward mount {entity.Mount}; at least {StackingRules.MinContactFraction:P0} must lie on supported faces without an opening.",
+      With(entitySubjects, faceSubjects));
+  }
+
+  /// <summary>
+  /// The face of an entity's box whose turned outward normal points most along a direction (toward its mount), moved by
+  /// a shift, as its 4 corners projected onto the plane across an axis, in order around the face.
+  /// </summary>
+  private static Vector2[] ContactFace(LilEntity entity, LilEntityType type, Vector3 toward, EnDimension axis, Vector3 shift)
+  {
+    var (bestNormal, bestDot) = (Vector3.Zero, float.NegativeInfinity);
+    foreach (var normal in LocalNormals)
+    {
+      var dot = Vector3.Dot(Vector3.Transform(normal, entity.Rotation), toward);
+      if (dot > bestDot) (bestNormal, bestDot) = (normal, dot);
+    }
+
+    // The face's plane on its local axis, then its rectangle walked around on the other two.
+    var (min, max) = (type.BoxMin, type.BoxMax);
+    var local = bestNormal.X != 0 ? 0 : bestNormal.Y != 0 ? 1 : 2;
+    var level = Component(bestNormal, local) < 0 ? Component(min, local) : Component(max, local);
+    var (first, second) = ((local + 1) % 3, (local + 2) % 3);
+    var walk = new[] { (false, false), (true, false), (true, true), (false, true) };
+    var corners = new Vector2[4];
+    for (var index = 0; index < 4; index++)
+    {
+      var (atFirstMax, atSecondMax) = walk[index];
+      var coordinates = new float[3];
+      coordinates[local] = level;
+      coordinates[first] = atFirstMax ? Component(max, first) : Component(min, first);
+      coordinates[second] = atSecondMax ? Component(max, second) : Component(min, second);
+      var world = Vector3.Transform(new Vector3(coordinates[0], coordinates[1], coordinates[2]), entity.Rotation) + entity.Position + shift;
+      corners[index] = Project(world, axis);
+    }
+    return corners;
   }
 
   /// <summary>Volume of a boundary: the face's unit rectangle, half the thickness on each side of its plane.</summary>
@@ -197,79 +393,16 @@ internal static class EntityPlacementRules
     return MathF.Min(overlap.X, MathF.Min(overlap.Y, overlap.Z));
   }
 
-  /// <summary>First claimed face slot cut by an opening; whether one was reported.</summary>
-  private static bool CheckOpenings(LilSpace space, IReadOnlyList<LilSlotRef> slots, string name, IssueCollector issues,
-    LilIssueSubject[] entitySubjects)
+  /// <summary>How far two boxes overlap on the two axes other than one: the smaller overlap; ≤ 0 when apart or touching.</summary>
+  private static float InPlaneOverlap(Vector3 aMin, Vector3 aMax, Vector3 bMin, Vector3 bMax, EnDimension axis)
   {
-    foreach (var slot in slots)
+    var overlap = Vector3.Min(aMax, bMax) - Vector3.Max(aMin, bMin);
+    return axis switch
     {
-      if (slot.Slot == EnMount.None) continue;
-      var (face, _) = FaceAddressing.FaceOf(slot.Cell, slot.Slot);
-      var opening = space.GetFace(face).Opening;
-      if (opening == 0) continue;
-      issues.Error(EnIssueCode.MapEntityBlocksOpening, $"{name} covers opening {opening} at face {Describe(face)}.",
-        With(entitySubjects, LilIssueSubject.Opening(opening), LilIssueSubject.Face(space.Id, face)));
-      return true;
-    }
-    return false;
-  }
-
-  /// <summary>Whether a mounted entity on the grid rests on enough of its mount (see <see cref="CheckPlacement"/>).</summary>
-  private static void CheckMountContact(LilMap map, LilSpace space, LilEntity entity, LilEntityType type, LilBox cells, string name,
-    IssueCollector issues, LilIssueSubject[] entitySubjects)
-  {
-    if (entity.Support != 0 || entity.Mount == EnMount.None || !MapRules.HasSupport(map, space, entity.Anchor, entity.Mount)) return;
-    var axis = FaceAddressing.FaceOf(entity.Anchor, entity.Mount).Face.Axis;
-    var contact = ContactFace(entity, type, EntityDrawOffset.Outward(entity.Mount), axis);
-    var supported = new List<(Vector2 Min, Vector2 Max)>();
-    var unsupported = new List<(LilFaceRef Face, Vector2 Min, Vector2 Max)>();
-    foreach (var cell in MapRules.MountedLayer(cells, entity.Mount).Cells())
-    {
-      var (face, _) = FaceAddressing.FaceOf(cell, entity.Mount);
-      var (min, max) = (Project(new Vector3(cell.X, cell.Y, cell.Z), axis), Project(new Vector3(cell.X + 1, cell.Y + 1, cell.Z + 1), axis));
-      if (MapRules.HasSupport(map, space, cell, entity.Mount) && space.GetFace(face).Opening == 0) supported.Add((min, max));
-      else unsupported.Add((face, min, max));
-    }
-    var fraction = StackingRules.ContactFraction(contact, supported);
-    if (StackingRules.IsEnoughContact(fraction)) return;
-    var first = unsupported.FirstOrDefault(entry => StackingRules.ContactFraction(contact, entry.Min, entry.Max) > 0f);
-    var faceSubjects = unsupported.Count == 0 ? [] : new[] { LilIssueSubject.Face(space.Id, (first == default ? unsupported[0] : first).Face) };
-    issues.Error(EnIssueCode.MapEntityMountContactLow,
-      $"{name} rests on {fraction:P0} of its face toward mount {entity.Mount}; at least {StackingRules.MinContactFraction:P0} must lie on supported faces without an opening.",
-      With(entitySubjects, faceSubjects));
-  }
-
-  /// <summary>
-  /// The face of an entity's box whose turned outward normal points most along a direction (toward its mount), as its
-  /// 4 corners projected onto the plane across an axis, in order around the face.
-  /// </summary>
-  private static Vector2[] ContactFace(LilEntity entity, LilEntityType type, Vector3 toward, EnDimension axis)
-  {
-    var (bestNormal, bestDot) = (Vector3.Zero, float.NegativeInfinity);
-    foreach (var normal in LocalNormals)
-    {
-      var dot = Vector3.Dot(Vector3.Transform(normal, entity.Rotation), toward);
-      if (dot > bestDot) (bestNormal, bestDot) = (normal, dot);
-    }
-
-    // The face's plane on its local axis, then its rectangle walked around on the other two.
-    var (min, max) = (type.BoxMin, type.BoxMax);
-    var local = bestNormal.X != 0 ? 0 : bestNormal.Y != 0 ? 1 : 2;
-    var level = Component(bestNormal, local) < 0 ? Component(min, local) : Component(max, local);
-    var (first, second) = ((local + 1) % 3, (local + 2) % 3);
-    var walk = new[] { (false, false), (true, false), (true, true), (false, true) };
-    var corners = new Vector2[4];
-    for (var index = 0; index < 4; index++)
-    {
-      var (atFirstMax, atSecondMax) = walk[index];
-      var coordinates = new float[3];
-      coordinates[local] = level;
-      coordinates[first] = atFirstMax ? Component(max, first) : Component(min, first);
-      coordinates[second] = atSecondMax ? Component(max, second) : Component(min, second);
-      var world = Vector3.Transform(new Vector3(coordinates[0], coordinates[1], coordinates[2]), entity.Rotation) + entity.Position;
-      corners[index] = Project(world, axis);
-    }
-    return corners;
+      EnDimension.X => MathF.Min(overlap.Y, overlap.Z),
+      EnDimension.Y => MathF.Min(overlap.X, overlap.Z),
+      _ => MathF.Min(overlap.X, overlap.Y),
+    };
   }
 
   /// <summary>The outward normals of a box's six faces in its local frame.</summary>

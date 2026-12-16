@@ -109,8 +109,8 @@ internal static class WorldBinaryFormat
   /// <summary>Serialized finish: key.</summary>
   public const int FinishSize = IntSize;
 
-  /// <summary>Smallest serialized entity type: box min, box max, occupancy, rest faces, key, surface count.</summary>
-  public const int MinEntityTypeSize = Vector3Size * 2 + EnumSize * 2 + IntSize + CountSize;
+  /// <summary>Smallest serialized entity type: box min, box max, inner min, inner max, occupancy, rest faces, key, surface count.</summary>
+  public const int MinEntityTypeSize = Vector3Size * 4 + EnumSize * 2 + IntSize + CountSize;
 
   /// <summary>Serialized entity surface: min and max corner, face.</summary>
   public const int EntitySurfaceSize = Vector3Size * 2 + EnumSize;
@@ -130,8 +130,8 @@ internal static class WorldBinaryFormat
   /// <summary>Smallest serialized opening: removed, space, rect, kind, inset, passage, lock count, secret, passable-from.</summary>
   public const int MinOpeningSize = FlagSize + IntSize + FaceRectSize + EnumSize + InsetSize + IntSize + CountSize + FlagSize + EnumSize;
 
-  /// <summary>Smallest serialized feature: removed, space, kind, box, direction presence, mount, shape.</summary>
-  public const int MinFeatureSize = FlagSize + IntSize + EnumSize + BoxSize + FlagSize + EnumSize + EnumSize;
+  /// <summary>Smallest serialized feature: removed, space, kind, box, direction presence, mount, shape, inner min, inner max.</summary>
+  public const int MinFeatureSize = FlagSize + IntSize + EnumSize + BoxSize + FlagSize + EnumSize + EnumSize + Vector3Size * 2;
 
   /// <summary>
   /// Smallest serialized passage: removed, two areas, region presence, kind, direction, required,

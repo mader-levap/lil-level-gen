@@ -27,6 +27,16 @@ public sealed record LilEntityTypeSpec
   /// </summary>
   public Vector3 BoxMax { get; init; }
 
+  /// <summary>
+  /// Minimum corner of the inner box (how far the drawn box may clip into walls and slabs), metres, relative to the
+  /// pivot; finite, at most <see cref="InnerMax"/> on every axis and within the box. Null means <see cref="BoxMin"/>:
+  /// the type doesn't clip.
+  /// </summary>
+  public Vector3? InnerMin { get; init; }
+
+  /// <summary>Maximum corner of the inner box (see <see cref="InnerMin"/>); null means <see cref="BoxMax"/>.</summary>
+  public Vector3? InnerMax { get; init; }
+
   /// <summary>Slots the entity claims; only defined flags.</summary>
   public EnOccupancy Occupancy { get; init; }
 

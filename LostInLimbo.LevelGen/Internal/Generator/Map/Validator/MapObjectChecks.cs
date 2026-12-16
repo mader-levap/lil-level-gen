@@ -45,6 +45,7 @@ internal static partial class MapObjectChecks
       CheckOpeningRects,
       CheckOpeningFaceReferences,
       CheckFeatures,
+      CheckFeatureFits,
       CheckPassages,
       CheckPassageLinks,
       CheckPassageOpeningPlaces,
@@ -172,7 +173,7 @@ internal static partial class MapObjectChecks
   #region Features
 
   /// <summary>
-  /// Enums, direction, mount and mount support of every live feature; its shape against its kind and box, and for a
+  /// Enums, inner box, direction, mount and mount support of every live feature; its shape against its kind and box, and for a
   /// staircase whose direction and shape are sound, the rise between its floors (<see cref="StairRules"/>).
   /// </summary>
   private static void CheckFeatures(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
@@ -187,6 +188,9 @@ internal static partial class MapObjectChecks
         || CheckEnum(direction, new FieldName("Feature", feature.Id, "Direction"), subject, issues);
       var shapeDefined = CheckEnum(feature.Shape, new FieldName("Feature", feature.Id, "Shape"), subject, issues);
       if (!kindDefined) continue;
+      if (!MapRules.IsValidFeatureInner(feature.Box, feature.InnerMin, feature.InnerMax))
+        issues.Error(EnIssueCode.MapFeatureInnerInvalid,
+          $"Feature {feature.Id} has inner box {feature.InnerMin}..{feature.InnerMax}; corners must be finite, min at most max on every axis, and within [0, {feature.Box.Size}].", subject);
 
       var directionValid = false;
       if (directionDefined)
@@ -207,6 +211,43 @@ internal static partial class MapObjectChecks
       }
       if (feature.Mount != EnMount.None && feature.Box.IsWithinLimits)
         CheckFeatureSupport(map, feature, subject, issues);
+    }
+  }
+
+  /// <summary>
+  /// Every live feature as drawn (<see cref="FeatureFitRules"/>; those that can't be fitted are skipped):
+  /// <see cref="EnIssueCode.MapFeatureTooNarrow"/> when it doesn't fit between the walls beside it (subjects: the
+  /// feature, the face of the limiting side), else <see cref="EnIssueCode.MapFeatureHitsFeature"/> with each earlier
+  /// feature that takes part, has a cell in its drawn cells grown by one cell and whose drawn box overlaps its own
+  /// (subjects: the feature, the earlier one). In id order, so each pair is reported once, at the later id.
+  /// </summary>
+  private static void CheckFeatureFits(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    foreach (var feature in MapObjects.Live(map.Features))
+    {
+      cancellationToken.ThrowIfCancellationRequested();
+      if (!FeatureFitRules.IsFittable(map, feature)) continue;
+      var subject = LilIssueSubject.Feature(feature.Id);
+      var fit = DrawnFit.OfFeature(map, feature);
+      if (!fit.Feasible)
+      {
+        var faceSubjects = fit.LimitingFace is { } face ? new[] { LilIssueSubject.Face(feature.SpaceId, face) } : [];
+        issues.Error(EnIssueCode.MapFeatureTooNarrow,
+          $"Feature {feature.Id} ({feature.Kind}) doesn't fit between the walls beside it: its drawn piece would cross a wall's plane, or its inner box reach into a wall.",
+          [subject, .. faceSubjects]);
+        continue;
+      }
+
+      var drawn = (DrawnFit.ToVector(feature.Box.Min) + fit.Shift, DrawnFit.ToVector(feature.Box.Max) + fit.Shift);
+      var space = map.Spaces[feature.SpaceId - 1];
+      foreach (var id in FeatureFitRules.FeaturesIn(space, FeatureFitRules.SearchCells(feature.Box, drawn.Item1, drawn.Item2)))
+      {
+        if (id >= feature.Id) continue;
+        var other = map.Features[id - 1];
+        if (FeatureFitRules.DrawnBoxOf(map, other) is { } otherDrawn && FeatureFitRules.BoxesOverlap(drawn, otherDrawn))
+          issues.Error(EnIssueCode.MapFeatureHitsFeature, $"Feature {feature.Id} ({feature.Kind}) would be drawn into feature {id} ({other.Kind}).",
+            subject, LilIssueSubject.Feature(id));
+      }
     }
   }
 

@@ -145,7 +145,7 @@ public sealed class LevelMapEditorBoundaryThicknessTests
 
       // Act/Assert: The dresser can't be added; nothing is added.
       var error = Assert.Throws<InvalidOperationException>(() => editor.AddEntity(Grid(Dresser, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor)));
-      Assert.Contains("drawn", error.Message, StringComparison.Ordinal);
+      Assert.Contains("doesn't fit", error.Message, StringComparison.Ordinal);
       Assert.Empty(editor.Map.Entities);
     }
 

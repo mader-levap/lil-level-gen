@@ -1,3 +1,4 @@
+using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -30,6 +31,16 @@ public sealed record LilFeatureSpec
   /// for other kinds. Must suit the box (see <see cref="Api.Editor.LevelMapEditor.AddFeature"/>).
   /// </summary>
   public EnFeatureShape Shape { get; init; }
+
+  /// <summary>
+  /// Minimum corner of the inner box (how far the drawn piece may clip into walls), metres, relative to the box's
+  /// minimum corner in world axes; finite, within <c>[0, box size]</c> and at most <see cref="InnerMax"/>. Null means
+  /// zero: the feature doesn't clip. Set it per <see cref="Direction"/>: across a flight heading N is along X.
+  /// </summary>
+  public Vector3? InnerMin { get; init; }
+
+  /// <summary>Maximum corner of the inner box (see <see cref="InnerMin"/>); null means the box's size.</summary>
+  public Vector3? InnerMax { get; init; }
 
   /// <summary>Id of a live passage the feature realizes; 0 = none.</summary>
   public int PassageId { get; init; }

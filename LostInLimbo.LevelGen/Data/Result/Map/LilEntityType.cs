@@ -39,6 +39,16 @@ public sealed record LilEntityType
   /// <summary>Maximum corner of the local box, metres, relative to the pivot.</summary>
   public Vector3 BoxMax { get; set; }
 
+  /// <summary>
+  /// Minimum corner of the inner box, metres, in the same frame as <see cref="BoxMin"/>: how far the drawn box may clip
+  /// into walls and slabs when shifting it off them isn't enough. Lies within the box; equal to <see cref="BoxMin"/>
+  /// when the type may not clip (the default). Entry 0 has zero.
+  /// </summary>
+  public Vector3 InnerMin { get; set; }
+
+  /// <summary>Maximum corner of the inner box, metres (see <see cref="InnerMin"/>); equal to <see cref="BoxMax"/> when the type may not clip.</summary>
+  public Vector3 InnerMax { get; set; }
+
   /// <summary>Slots the entity claims.</summary>
   public EnOccupancy Occupancy { get; set; }
 
@@ -60,9 +70,9 @@ public sealed record LilEntityType
   /// <returns>Whether every field is equal.</returns>
   public bool Equals(LilEntityType? other) =>
     other is not null && Id == other.Id && Key == other.Key && BoxMin == other.BoxMin && BoxMax == other.BoxMax
-    && Occupancy == other.Occupancy && RestFaces == other.RestFaces
+    && InnerMin == other.InnerMin && InnerMax == other.InnerMax && Occupancy == other.Occupancy && RestFaces == other.RestFaces
     && (ReferenceEquals(Surfaces, other.Surfaces) || (Surfaces is not null && other.Surfaces is not null && Surfaces.SequenceEqual(other.Surfaces)));
 
   /// <inheritdoc/>
-  public override int GetHashCode() => HashCode.Combine(Id, Key, BoxMin, BoxMax, Occupancy, RestFaces, Surfaces?.Count ?? -1);
+  public override int GetHashCode() => HashCode.Combine(Id, Key, BoxMin, BoxMax, InnerMin, InnerMax, Occupancy, HashCode.Combine(RestFaces, Surfaces?.Count ?? -1));
 }

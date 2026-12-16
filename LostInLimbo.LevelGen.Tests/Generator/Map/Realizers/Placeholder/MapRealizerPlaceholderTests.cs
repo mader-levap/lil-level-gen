@@ -6,6 +6,7 @@ using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
@@ -311,61 +312,61 @@ public sealed class MapRealizerPlaceholderTests
     }
 
     [Fact]
-    public void StairsShiftedOffAThickWall_ClipIntoFurnitureBesideThem_WhichStaysAsPlaced()
+    public void StairsShiftedOffAThickWall_IntoACrateBeside_AreRefused_EitherOrder()
     {
-      // Arrange: A Straight staircase heading N in column x = 0, a 0.5 m wall on plane X = 0 along it, and a
-      // 0.5 × 0.5 m crate on the floor of the next column, its side 0.05 m from the stairs' box (x 1.05..1.55).
+      // Arrange: A Straight staircase heading N in column x = 0, a 0.5 m wall on plane X = 0 along it (the stairs are
+      // drawn 0.25 m off it, to x 0.25..1.25), and a 0.5 × 0.5 m crate on the floor of the next column (x 1.05..1.55).
+      // One storey with the stairs first, one with the crate first.
+      var stairsSpec = TestMaps.Stairs.Spec(EnFeatureShape.Straight, StraightBox(EnDir.N), EnDir.N);
+      var (stairsFirst, crateSpec) = ThickWallStorey();
+      var (crateFirst, _) = ThickWallStorey();
+      var stairs = stairsFirst.AddFeature(stairsSpec);
+      crateFirst.AddEntity(crateSpec);
+
+      // Act: The other one.
+      var crateIssues = stairsFirst.FindEntityConflicts(crateSpec!);
+      var stairsError = Assert.Throws<InvalidOperationException>(() => crateFirst.AddFeature(stairsSpec));
+
+      // Assert: The crate would be drawn into by the shifted steps: refused either way, so nothing clips it.
+      var issue = Assert.Single(crateIssues);
+      Assert.True(issue.Code == EnIssueCode.MapEntityHitsFeature && issue.Subjects[^1] == LilIssueSubject.Feature(stairs), $"Crate: {issue.Code}: {issue.Message}");
+      Assert.True(stairsError.Message.Contains("live entity 1", StringComparison.Ordinal), $"Stairs: {stairsError.Message}");
+    }
+
+    /// <summary>The storey with the 0.5 m wall on plane X = 0 and the crate type; the crate's spec.</summary>
+    private static (LevelMapEditor Editor, LilEntitySpec Crate) ThickWallStorey()
+    {
       var editor = TestMaps.Stairs.CreateEditor(Storey);
       AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 0, 0, 0, 5, 4));
-      var stairs = editor.AddFeature(TestMaps.Stairs.Spec(EnFeatureShape.Straight, StraightBox(EnDir.N), EnDir.N));
-      const float crateHalf = 0.25f, crateX = 1.3f;
-      var crateType = AddType(editor, "crate", new Vector3(-crateHalf, -crateHalf, 0), new Vector3(crateHalf, crateHalf, 0.8f), EnOccupancy.Body);
-      var crateSpec = new LilEntitySpec
+      var crateType = AddType(editor, "crate", new Vector3(-0.25f, -0.25f, 0), new Vector3(0.25f, 0.25f, 0.8f), EnOccupancy.Body);
+      return (editor, new LilEntitySpec
       {
-        Kind = EnEntityKind.Prop, Type = crateType, SpaceId = TestMaps.Stairs.Space, Position = new Vector3(crateX, 2.5f, 0),
+        Kind = EnEntityKind.Prop, Type = crateType, SpaceId = TestMaps.Stairs.Space, Position = new Vector3(1.3f, 2.5f, 0),
         Anchor = new LilPoint(1, 2, 0), Mount = EnMount.Floor, Rotation = Quaternion.Identity,
-      };
-
-      // Act: Check and add the crate, realize, validate.
-      var conflicts = editor.FindEntityConflicts(crateSpec);
-      var crate = editor.AddEntity(crateSpec);
-      MapRealizerPlaceholder.Realize(editor);
-      var map = editor.Map;
-      var result = new MapValidator(map, CnfValidMapOpt.Default with { Enabled = true }).Validate();
-
-      // Assert: Nothing refuses or reports the crate: the stairs' box is still their own column.
-      Assert.True(conflicts.Count == 0, $"Conflicts: {string.Join("; ", conflicts.Select(issue => issue.Code))}.");
-      Assert.True(result.Success && result.Issues.Count == 0,
-        $"Issues: {string.Join("; ", result.Issues.Select(issue => $"{issue.Severity} {issue.Code}: {issue.Message}"))}");
-
-      // Assert: The crate's piece stays where it was placed (only lifted onto the slab's top).
-      var cratePiece = PieceOf(map, EnPieceSource.Entity, crate);
-      Assert.True(Near(cratePiece.Position, new Vector3(crateX, 2.5f, FloorTop)), $"Crate pivot {cratePiece.Position}.");
-
-      // Assert: The shifted steps (x 0.25..1.25) reach 0.2 m into the crate (from x 1.05): the clipping is accepted.
-      var stairsPiece = PieceOf(map, EnPieceSource.Feature, stairs);
-      var stairsEdge = stairsPiece.Position.X + stairsPiece.Scale.X / 2;
-      Assert.True(MathF.Abs(stairsEdge - (crateX - crateHalf) - 0.2f) <= Tolerance, $"Steps end at x {stairsEdge}.");
+      });
     }
 
     [Fact]
-    public void StairsPiece_BetweenTwoWalls_SitsMidwayBetweenTheirSurfaces_AndTheThickestPartCounts()
+    public void StairsPiece_BetweenTwoWalls_StaysCentredAndClipsBoth()
     {
-      // Arrange: A Straight staircase heading N in column x = 0. On plane X = 0 a 0.15 m wall, with one 0.5 m face
-      // at y = 2; on plane X = 1 a 0.15 m wall.
+      // Arrange: A Straight staircase heading N in column x = 0, 0.8 m wide inside, between 0.15 m walls on planes X = 0
+      // and X = 1.
       var editor = TestMaps.Stairs.CreateEditor(Storey);
       AddWall(editor, 0.15f, new LilFaceRect(EnDimension.X, 0, 0, 0, 5, 4));
       AddWall(editor, 0.15f, new LilFaceRect(EnDimension.X, 1, 0, 0, 5, 4));
-      AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 0, 2, 1, 1, 1));
-      var id = editor.AddFeature(TestMaps.Stairs.Spec(EnFeatureShape.Straight, StraightBox(EnDir.N), EnDir.N));
+      var box = StraightBox(EnDir.N);
+      var id = editor.AddFeature(TestMaps.Stairs.Spec(EnFeatureShape.Straight, box, EnDir.N) with
+      {
+        InnerMin = new Vector3(0.1f, 0f, 0f), InnerMax = new Vector3(0.9f, box.Size.Y, box.Size.Z),
+      });
 
       // Act: Realize.
       MapRealizerPlaceholder.Realize(editor);
 
-      // Assert: Full width; the middle between the two surfaces (0.25 and 1 − 0.075).
+      // Assert: Full width, centred in its column: no room to move, so it clips 0.075 m into each wall.
       var piece = PieceOf(editor.Map, EnPieceSource.Feature, id);
       Assert.True(Near(piece.Scale, new Vector3(1, 5, Storey)), $"Scale {piece.Scale}.");
-      Assert.True(Near(piece.Position, new Vector3((0.25f + 1 - 0.075f) / 2, 0, FloorTop)), $"Pivot {piece.Position}.");
+      Assert.True(Near(piece.Position, new Vector3(0.5f, 0, FloorTop)), $"Pivot {piece.Position}.");
     }
 
     [Fact]
@@ -569,45 +570,42 @@ public sealed class MapRealizerPlaceholderTests
     }
 
     [Fact]
-    public void WardrobeInAThickWallCorner_IsDrawnIntoTheBookcaseInTheNextCell()
+    public void WardrobeInAThickWallCorner_IsDrawnIntoTheNextCell_SoTheBookcaseThereIsRefused()
     {
       // Arrange: The open stairs hall with a 0.5 m wall on plane X = 0 and a 0.15 m wall on plane Y = 0. Against the
-      // Y = 0 wall, both Body | Exact as in the placeholder: a 1 m wide wardrobe in corner cell (0, 0, 0), flush with
-      // both walls and touching plane X = 1; a 0.8 m wide bookcase centred in cell (1, 0, 0) (x 1.1..1.9).
+      // Y = 0 wall: a 1 m wide wardrobe in corner cell (0, 0, 0), flush with both walls and touching plane X = 1; a
+      // 0.8 m wide bookcase centred in cell (1, 0, 0) (x 1.1..1.9).
       var editor = TestMaps.Stairs.CreateEditor(3);
       AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 0, 0, 0, 2, 3));
       AddWall(editor, WallThickness, new LilFaceRect(EnDimension.Y, 0, 0, 0, 3, 3));
-      const EnOccupancy exactBody = EnOccupancy.Body | EnOccupancy.Exact;
-      var wardrobeType = AddType(editor, "wardrobe", new(-0.5f, -0.3f, 0), new(0.5f, 0.3f, 2f), exactBody);
-      var bookcaseType = AddType(editor, "bookcase", new(-0.4f, -0.15f, 0), new(0.4f, 0.15f, 1.8f), exactBody);
-
-      // Act: Add both (the editor would throw on a conflict), realize, validate.
+      var wardrobeType = AddType(editor, "wardrobe", new(-0.5f, -0.3f, 0), new(0.5f, 0.3f, 2f), EnOccupancy.Body);
+      var bookcaseType = AddType(editor, "bookcase", new(-0.4f, -0.15f, 0), new(0.4f, 0.15f, 1.8f), EnOccupancy.Body);
       editor.AddEntity(new LilEntitySpec
       {
         Kind = EnEntityKind.Prop, Type = wardrobeType, SpaceId = TestMaps.Stairs.Space, Position = new(0.5f, 0.3f, 0), Anchor = new(0, 0, 0),
         Mount = EnMount.Floor, Rotation = Quaternion.Identity,
       });
-      editor.AddEntity(new LilEntitySpec
+      var bookcase = new LilEntitySpec
       {
         Kind = EnEntityKind.Prop, Type = bookcaseType, SpaceId = TestMaps.Stairs.Space, Position = new(1.5f, 0.15f, 0), Anchor = new(1, 0, 0),
         Mount = EnMount.Floor, Rotation = Quaternion.Identity,
-      });
+      };
+
+      // Act: Try the bookcase; realize and validate what is left.
+      var refusal = Assert.Throws<InvalidOperationException>(() => editor.AddEntity(bookcase));
       MapRealizerPlaceholder.Realize(editor);
       var map = editor.Map;
       var result = new MapValidator(map, CnfValidMapOpt.Default with { Enabled = true }).Validate();
 
-      // Assert: The validator reports nothing.
+      // Assert: The bookcase would overlap the drawn wardrobe, so it is refused; the map stays clean.
+      Assert.True(refusal.Message.Contains("overlaps", StringComparison.Ordinal), $"Refusal: {refusal.Message}");
       Assert.True(result.Success && result.Issues.Count == 0,
         $"Issues: {string.Join("; ", result.Issues.Select(issue => $"{issue.Severity} {issue.Code}: {issue.Message}"))}");
 
-      // Assert: The wardrobe is drawn 0.25 m off the thick wall, past plane X = 1 (x 0.25..1.25); the bookcase only
-      // off the Y = 0 wall and the floor, so x 1.1..1.9 still. They overlap by 0.15 m along X, and along Y and Z.
+      // Assert: The wardrobe is drawn 0.25 m off the thick wall, past plane X = 1 (x 0.25..1.25).
       var (wardrobeMin, wardrobeMax) = DrawnBox(map, 1);
-      var (bookcaseMin, bookcaseMax) = DrawnBox(map, 2);
-      Assert.True(MathF.Abs(wardrobeMax.X - 1.25f) <= Tolerance && MathF.Abs(bookcaseMin.X - 1.1f) <= Tolerance,
-        $"Wardrobe x {wardrobeMin.X}..{wardrobeMax.X}, bookcase x {bookcaseMin.X}..{bookcaseMax.X}.");
-      var overlap = Vector3.Min(wardrobeMax, bookcaseMax) - Vector3.Max(wardrobeMin, bookcaseMin);
-      Assert.True(MathF.Abs(overlap.X - 0.15f) <= Tolerance && overlap.Y > 0 && overlap.Z > 0, $"Overlap {overlap}.");
+      Assert.True(MathF.Abs(wardrobeMin.X - 0.25f) <= Tolerance && MathF.Abs(wardrobeMax.X - 1.25f) <= Tolerance,
+        $"Wardrobe x {wardrobeMin.X}..{wardrobeMax.X}.");
     }
 
     /// <summary>The world box an unrotated entity's piece is drawn with: its type's box around the piece position.</summary>

@@ -291,15 +291,13 @@ internal static class MapRules
     isEntryZero ? thickness == 0f : float.IsFinite(thickness) && thickness > 0f && thickness < 1f;
 
   /// <summary>
-  /// Whether an entity type's occupancy is valid: only defined bits, <see cref="EnOccupancy.Exact"/> only with
-  /// <see cref="EnOccupancy.Surface"/> or <see cref="EnOccupancy.Body"/> (it shares what they claim), and none at all on entry 0.
+  /// Whether an entity type's occupancy is valid: only defined bits, and none at all on entry 0.
   /// </summary>
   /// <param name="occupancy">The occupancy flags.</param>
   /// <param name="isEntryZero">Whether the entity type is entry 0.</param>
   /// <returns><see langword="true"/> when the occupancy is valid.</returns>
   public static bool IsValidOccupancy(EnOccupancy occupancy, bool isEntryZero) =>
-    EnumBytes.HasOnlyDefinedBits(occupancy) && (!isEntryZero || occupancy == EnOccupancy.None)
-    && ((occupancy & EnOccupancy.Exact) == 0 || (occupancy & (EnOccupancy.Surface | EnOccupancy.Body)) != 0);
+    EnumBytes.HasOnlyDefinedBits(occupancy) && (!isEntryZero || occupancy == EnOccupancy.None);
 
   /// <summary>
   /// Whether an entity type's local box is valid. Entry 0 has a zero box. Other entries have finite corners
@@ -318,6 +316,47 @@ internal static class MapRules
     if (!CoordinateLimits.IsPositionInLimits(min) || !CoordinateLimits.IsPositionInLimits(max)) return false;
     if ((occupancy & EnOccupancy.Body) != 0) return min.X < max.X && min.Y < max.Y && min.Z < max.Z;
     return min.X <= max.X && min.Y <= max.Y && min.Z <= max.Z;
+  }
+
+  /// <summary>
+  /// Whether an entity type's inner box is valid: zero on entry 0; otherwise finite corners, <paramref name="innerMin"/>
+  /// ≤ <paramref name="innerMax"/> on every axis, and within the type's box (within
+  /// <see cref="MapTolerances.PositionEpsilon"/>).
+  /// </summary>
+  /// <param name="boxMin">Minimum corner of the type's box.</param>
+  /// <param name="boxMax">Maximum corner of the type's box.</param>
+  /// <param name="innerMin">Minimum corner of the inner box.</param>
+  /// <param name="innerMax">Maximum corner of the inner box.</param>
+  /// <param name="isEntryZero">Whether the entity type is entry 0.</param>
+  /// <returns><see langword="true"/> when the inner box is valid.</returns>
+  public static bool IsValidInnerBox(Vector3 boxMin, Vector3 boxMax, Vector3 innerMin, Vector3 innerMax, bool isEntryZero)
+  {
+    if (isEntryZero) return innerMin == Vector3.Zero && innerMax == Vector3.Zero;
+    return IsFinite(innerMin) && IsFinite(innerMax)
+      && innerMin.X <= innerMax.X && innerMin.Y <= innerMax.Y && innerMin.Z <= innerMax.Z
+      && IsWithin(innerMin, boxMin, boxMax) && IsWithin(innerMax, boxMin, boxMax);
+  }
+
+  /// <summary>
+  /// Whether a feature's inner box is valid: finite corners, <paramref name="innerMin"/> ≤ <paramref name="innerMax"/>
+  /// on every axis, and within <c>[0, box size]</c> (within <see cref="MapTolerances.PositionEpsilon"/>).
+  /// </summary>
+  /// <param name="box">The feature's box.</param>
+  /// <param name="innerMin">Minimum corner of the inner box, relative to the box's minimum corner.</param>
+  /// <param name="innerMax">Maximum corner of the inner box, relative to the box's minimum corner.</param>
+  /// <returns><see langword="true"/> when the inner box is valid.</returns>
+  public static bool IsValidFeatureInner(LilBox box, Vector3 innerMin, Vector3 innerMax) =>
+    IsValidInnerBox(Vector3.Zero, new Vector3(box.Size.X, box.Size.Y, box.Size.Z), innerMin, innerMax, isEntryZero: false);
+
+  /// <summary>Whether every component of a vector is finite.</summary>
+  private static bool IsFinite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+
+  /// <summary>Whether a point lies in a closed box, within the position epsilon.</summary>
+  private static bool IsWithin(Vector3 point, Vector3 min, Vector3 max)
+  {
+    var epsilon = MapTolerances.PositionEpsilon;
+    return point.X >= min.X - epsilon && point.Y >= min.Y - epsilon && point.Z >= min.Z - epsilon
+      && point.X <= max.X + epsilon && point.Y <= max.Y + epsilon && point.Z <= max.Z + epsilon;
   }
 
   /// <summary>Whether a rotation is finite and of unit length within <see cref="MapTolerances.RotationEpsilon"/>.</summary>

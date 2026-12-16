@@ -65,6 +65,8 @@ internal static class MapBinaryReader
         Id = (ushort)index,
         BoxMin = ReadVector3(reader),
         BoxMax = ReadVector3(reader),
+        InnerMin = ReadVector3(reader),
+        InnerMax = ReadVector3(reader),
         Occupancy = ReadFlags<EnOccupancy>(reader, "entity occupancy"),
         RestFaces = ReadFlags<EnRestFaces>(reader, "entity rest faces"),
         Key = reader.ReadInt32(),
@@ -197,6 +199,8 @@ internal static class MapBinaryReader
       Direction = ReadFlag(reader, "feature direction presence") ? ReadEnum<EnDir>(reader, "feature direction") : null,
       Mount = ReadEnum<EnMount>(reader, "feature mount"),
       Shape = ReadEnum<EnFeatureShape>(reader, "feature shape"),
+      InnerMin = ReadVector3(reader),
+      InnerMax = ReadVector3(reader),
     };
   }
 

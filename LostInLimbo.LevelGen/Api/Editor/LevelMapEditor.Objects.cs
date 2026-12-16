@@ -173,18 +173,24 @@ public sealed partial class LevelMapEditor
   /// <item><see cref="EnIssueCode.MapEntityCrossesBoundary"/>: a face whose boundary type blocks movement lies
   /// between two footprint cells, even with an opening on it (the face);</item>
   /// <item><see cref="EnIssueCode.MapEntityHitsBoundary"/>, only without a crossing: a <see cref="EnOccupancy.Body"/>
-  /// entity (not a Reserve) would be drawn into a movement-blocking boundary: its box, moved by the realization offset
-  /// (its root's, when carried), reaches more than <see cref="MapTolerances.PositionEpsilon"/> into the boundary's
-  /// thickness (the face);</item>
-  /// <item><see cref="EnIssueCode.MapEntityBlocksOpening"/>: a claimed face surface is cut by an opening (the opening, the face);</item>
+  /// entity (not a Reserve) doesn't fit between the boundaries around its footprint (the limiting face), or its drawn
+  /// box (see <c>DrawnFit</c>; its root's shift, when carried) crosses a movement-blocking plane or its inner box
+  /// reaches more than <see cref="MapTolerances.PositionEpsilon"/> into a movement-blocking boundary (the face);</item>
+  /// <item><see cref="EnIssueCode.MapEntityFootprintInvalid"/> also when the drawn box spills into a cell outside the
+  /// limits, solid or unowned (the cell);</item>
+  /// <item><see cref="EnIssueCode.MapEntityBlocksOpening"/>: a claimed face surface is cut by an opening, or the drawn
+  /// box comes within <see cref="MapTolerances.WallContactDistance"/> of an opening in a face of a cell it spills
+  /// into (the opening, the face);</item>
   /// <item><see cref="EnIssueCode.MapEntityMountContactLow"/>, for a mounted grid entity, only after none of the
-  /// three above and with support at the anchor: the box face turned most toward the mount, projected onto its
-  /// plane, has less than 80% over supported faces without an opening (the first unsupported face it touches);</item>
-  /// <item><see cref="EnIssueCode.MapEntityOverlap"/>: one per live entity holding a slot the spec claims, in
-  /// ascending id order (that entity, the first shared cell). Two <see cref="EnEntityKind.Reserve"/> entities never
-  /// overlap: reservations of the same slot add up, and every other entity must avoid all of them. Entities carried by
-  /// the same root share the slots outside the root's footprint; two grid entities whose types both have
-  /// <see cref="EnOccupancy.Exact"/> share their slots and overlap only when their boxes do (touching allowed);</item>
+  /// footprint, spill and opening problems, with a fit and with support at the anchor: the drawn box face turned most
+  /// toward the mount, projected onto its plane, has less than 80% over supported faces without an opening (the first
+  /// unsupported face it touches);</item>
+  /// <item><see cref="EnIssueCode.MapEntityOverlap"/>: one per live entity it overlaps, in ascending id order (that
+  /// entity, a cell). A <see cref="EnEntityKind.Reserve"/> entity and any other sort overlap when they share a slot
+  /// (the first shared cell); two reservations never do. Any other two entities whose types have a body or a surface
+  /// overlap when their drawn boxes do (touching allowed; the cell of the overlap's centre), a body near a wall counting
+  /// up to the wall; a flat surface item never overlaps another flat one beside it, nor a body on the same mount
+  /// plane. Entities on the same root are left to the next rule;</item>
   /// <item><see cref="EnIssueCode.MapEntityStackOverlap"/>: one per live <see cref="EnOccupancy.Body"/> entity on the
   /// same root whose box overlaps the spec's (exact test, touching allowed; not its own supports), in ascending id
   /// order (that entity).</item>
@@ -206,28 +212,6 @@ public sealed partial class LevelMapEditor
   /// <param name="cell">The cell.</param>
   /// <returns>True when the volume is held.</returns>
   internal bool IsVolumeHeld(int spaceId, LilPoint cell) => _occupancy.HasBlockingHolder(new LilSlotRef(spaceId, cell, EnMount.None));
-
-  /// <summary>
-  /// The movement-blocking boundary a spec's body would be drawn into, as <see cref="EnIssueCode.MapEntityHitsBoundary"/>
-  /// reports it, with the overlap along the face's axis: how far the entity must move off the face. Null when there is
-  /// none, or when the spec is carried, a reservation, has no body, or has a footprint cell outside the coordinate
-  /// limits. For builder parts that move entities off walls (<c>PlacementNudge</c>). Deterministic.
-  /// </summary>
-  /// <param name="spec">The entity's caller-set fields.</param>
-  /// <returns>The face and the overlap along its axis, metres, or null.</returns>
-  /// <exception cref="ArgumentNullException"><paramref name="spec"/> is <see langword="null"/>.</exception>
-  /// <exception cref="ArgumentException">The input is invalid, as for <see cref="AddEntity"/>.</exception>
-  internal (LilFaceRef Face, float AxisDepth)? FindBoundaryHit(LilEntitySpec spec)
-  {
-    var entity = CheckEntitySpec(spec);
-    if (entity.Support != 0) return null;
-    var type = Map.EntityTypes[entity.Type];
-    var cells = EntityFootprint.Cells(entity, type);
-    if (!cells.Cells().All(CoordinateLimits.IsCellInLimits)) return null;
-    return EntityPlacementRules.FindBoundaryHit(Map, Map.Spaces[entity.SpaceId - 1], entity, type, entity, cells) is { } hit
-      ? (hit.Face, hit.AxisDepth)
-      : null;
-  }
 
   /// <summary>
   /// How much room there is above one surface of a live support, in metres, so a builder picks only items whose
@@ -323,30 +307,56 @@ public sealed partial class LevelMapEditor
 
     var slots = root is null ? EntityFootprint.Slots(entity, type) : EntityFootprint.Slots(entity, type, root, Map.EntityTypes[root.Type]);
     EntityPlacementRules.CheckPlacement(Map, space, entity, type, root ?? entity, slots, "The entity", issues);
-    CollectOverlaps(entity, type, space, SlotOccupancy.GroupOf(entity.Kind, type.Occupancy, root?.Id ?? 0), slots, issues);
+    CollectOverlaps(entity, type, root, slots, issues);
+    CollectFeatureHits(entity, type, root ?? entity, issues);
     if (root is not null) CollectStackOverlaps(entity, type, root, issues);
     return issues.ToResult().Issues;
   }
 
   /// <summary>
-  /// One overlap error per live entity holding a claimed slot (a reservation only against non-reservations, a carried
-  /// entity not against others on its root, an exact entity against another exact one only when their boxes overlap,
-  /// <see cref="ExactRules"/>), ascending id, with the first shared cell.
+  /// One overlap error per live entity it overlaps, ascending id: a reservation against the other sort by slot
+  /// (<see cref="SlotOccupancy.FindReservationConflicts"/>, the first shared cell), anything else also by drawn box
+  /// (<see cref="DrawnOverlapRules"/>, the overlap cell) against the entities that take part, found over its drawn cells
+  /// grown by one cell (<see cref="DrawnOverlapRules.SearchCells"/>) with everything carried on the grid entities found
+  /// there. Entities on its own root are left to <see cref="CollectStackOverlaps"/>.
   /// </summary>
-  private void CollectOverlaps(LilEntity entity, LilEntityType type, LilSpace space, int group, IReadOnlyList<LilSlotRef> slots, IssueCollector issues)
+  private void CollectOverlaps(LilEntity entity, LilEntityType type, LilEntity? root, IReadOnlyList<LilSlotRef> slots, IssueCollector issues)
   {
-    var overlaps = _occupancy.FindOverlaps(entity.Kind, group, slots);
-    if (group == SlotOccupancy.ExactGroup)
+    var overlaps = _occupancy.FindReservationConflicts(entity.Kind, slots);
+    var ownRoot = root ?? entity;
+    if (DrawnOverlapRules.Of(Map, entity, type, ownRoot) is { } claimant)
     {
-      foreach (var (holder, cell) in _occupancy.FindExactCandidates(slots))
+      var candidates = _occupancy.FindCandidates(entity.SpaceId, DrawnOverlapRules.SearchCells(claimant));
+      foreach (var id in candidates.ToArray())
+        if (Map.Entities[id - 1].Support == 0) candidates.UnionWith(CarriedOn(id));
+      foreach (var id in candidates)
       {
-        var other = Map.Entities[holder - 1];
-        if (!overlaps.ContainsKey(holder) && ExactRules.Overlaps(Map, space, entity, type, other, Map.EntityTypes[other.Type])) overlaps.Add(holder, cell);
+        if (overlaps.ContainsKey(id)) continue;
+        var other = Map.Entities[id - 1];
+        if (StackingRules.RootOf(Map, other) is not { } otherRoot || otherRoot.Id == ownRoot.Id) continue;
+        if (DrawnOverlapRules.Of(Map, other, Map.EntityTypes[other.Type], otherRoot) is not { } participant) continue;
+        if (DrawnOverlapRules.Overlap(claimant, participant) is { } cell) overlaps.Add(id, cell);
       }
     }
     foreach (var (holder, cell) in overlaps)
       issues.Error(EnIssueCode.MapEntityOverlap, $"The entity overlaps live entity {holder} in cell {MapText.Format(cell)}.",
         LilIssueSubject.Entity(holder), LilIssueSubject.Cell(entity.SpaceId, cell));
+  }
+
+  /// <summary>
+  /// One <see cref="EnIssueCode.MapEntityHitsFeature"/> per live feature the entity's drawn box overlaps, ascending id
+  /// (see <see cref="FeatureFitRules"/>), found over its drawn cells grown by one cell.
+  /// </summary>
+  private void CollectFeatureHits(LilEntity entity, LilEntityType type, LilEntity root, IssueCollector issues)
+  {
+    if (DrawnOverlapRules.Of(Map, entity, type, root) is not { } participant) return;
+    var space = Map.Spaces[entity.SpaceId - 1];
+    foreach (var id in FeatureFitRules.FeaturesIn(space, DrawnOverlapRules.SearchCells(participant)))
+    {
+      var feature = Map.Features[id - 1];
+      if (FeatureFitRules.DrawnBoxOf(Map, feature) is not { } drawn || !FeatureFitRules.EntityHits(participant, feature, drawn)) continue;
+      issues.Error(EnIssueCode.MapEntityHitsFeature, $"The entity would be drawn into feature {id} ({feature.Kind}).", LilIssueSubject.Feature(id));
+    }
   }
 
   /// <summary>
@@ -408,23 +418,22 @@ public sealed partial class LevelMapEditor
   /// </summary>
   private void HoldSlots(LilEntity entity)
   {
-    if (TryGetSlots(entity, out var group, out var slots)) _occupancy.Hold(entity.Kind, entity.Id, group, slots);
+    if (TryGetSlots(entity, out var slots)) _occupancy.Hold(entity.Kind, entity.Id, slots);
   }
 
   /// <summary>Remove an entity's slots from the occupancy index, only where it is a holder.</summary>
   private void ReleaseSlots(LilEntity entity)
   {
-    if (TryGetSlots(entity, out var group, out var slots)) _occupancy.Release(entity.Kind, entity.Id, group, slots);
+    if (TryGetSlots(entity, out var slots)) _occupancy.Release(entity.Kind, entity.Id, slots);
   }
 
   /// <summary>
-  /// The slots of an entity and their group (<see cref="SlotOccupancy.GroupOf"/>), or false when its space, type or
+  /// The slots of an entity, or false when its space, type or
   /// footprint input is broken, or when it is carried with an unfit support or a root whose footprint can't be computed
   /// (it claims nothing then). A support removed in the same group still counts, so release matches hold.
   /// </summary>
-  private bool TryGetSlots(LilEntity entity, out int group, out IReadOnlyList<LilSlotRef> slots)
+  private bool TryGetSlots(LilEntity entity, out IReadOnlyList<LilSlotRef> slots)
   {
-    group = 0;
     slots = Array.Empty<LilSlotRef>();
     if (entity.SpaceId < 1 || entity.SpaceId > Map.Spaces.Count || Map.Spaces[entity.SpaceId - 1].Removed) return false;
     if (entity.Type == 0 || entity.Type >= Map.EntityTypes.Count) return false;
@@ -432,7 +441,6 @@ public sealed partial class LevelMapEditor
     if (!EntityFootprint.CanCompute(entity, type)) return false;
     if (entity.Support == 0)
     {
-      group = SlotOccupancy.GroupOf(entity.Kind, type.Occupancy, 0);
       slots = EntityFootprint.Slots(entity, type);
       return true;
     }
@@ -441,7 +449,6 @@ public sealed partial class LevelMapEditor
     if (StackingRules.RootOf(Map, entity, allowRemoved: true) is not { } root || root.Type >= Map.EntityTypes.Count) return false;
     var rootType = Map.EntityTypes[root.Type];
     if (!EntityFootprint.CanCompute(root, rootType)) return false;
-    group = root.Id;
     slots = EntityFootprint.Slots(entity, type, root, rootType);
     return true;
   }

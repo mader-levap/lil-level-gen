@@ -602,15 +602,12 @@ internal static class MapRealizerPlaceholder
       var (lower, _) = StairRules.Ends(feature.Box, direction, feature.Shape);
       var (length, width) = StairRules.Extents(feature.Box, direction);
       var (dx, dy) = direction.GetOffset();
-      // Off a wall along one long side, at full width; between walls on both sides, midway between their surfaces.
-      var (minSide, maxSide) = dx != 0 ? (EnMount.YMinus, EnMount.YPlus) : (EnMount.XMinus, EnMount.XPlus);
-      var minInset = SideInset(map, space, feature.Box, minSide);
-      var maxInset = SideInset(map, space, feature.Box, maxSide);
-      var shift = minInset > 0 && maxInset > 0 ? (minInset - maxInset) / 2 : minInset - maxInset;
+      // Fitted across its direction between the walls beside it (DrawnFit), at full width.
+      var shift = DrawnFit.OfFeature(map, feature).Shift;
       // The near end's outer edge, across the middle of the width, at the lower floor's top.
       var bottom = StairRules.FloorTop(map, space, lower.Min) ?? lower.Min.Z;
-      var x = dx != 0 ? (dx > 0 ? lower.Min.X : lower.Max.X) : lower.Min.X + lower.Size.X / 2f + shift;
-      var y = dy != 0 ? (dy > 0 ? lower.Min.Y : lower.Max.Y) : lower.Min.Y + lower.Size.Y / 2f + shift;
+      var x = dx != 0 ? (dx > 0 ? lower.Min.X : lower.Max.X) : lower.Min.X + lower.Size.X / 2f + shift.X;
+      var y = dy != 0 ? (dy > 0 ? lower.Min.Y : lower.Max.Y) : lower.Min.Y + lower.Size.Y / 2f + shift.Y;
       editor.AddPiece(editor.Intern(StairsKey(feature.Shape)), feature.SpaceId, new Vector3(x, y, bottom), MapRules.YawTowards(direction),
         new Vector3(width, length, rise), new LilPieceSource(EnPieceSource.Feature, null, null, feature.Id), default);
     }
@@ -618,24 +615,6 @@ internal static class MapRealizerPlaceholder
     {
       AddLadderPiece(editor, feature);
     }
-  }
-
-  /// <summary>
-  /// How far a wall on one side of a staircase's box reaches into it, metres: half the thickness of the thickest
-  /// movement-blocking boundary on that side's outer faces (all layers), 0 when there is none. Cells outside the
-  /// coordinate limits are skipped.
-  /// </summary>
-  private static float SideInset(LilMap map, LilSpace space, LilBox box, EnMount side)
-  {
-    var thickest = 0f;
-    foreach (var cell in MapRules.MountedLayer(box, side).Cells())
-    {
-      if (!CoordinateLimits.IsCellInLimits(cell)) continue;
-      var (face, _) = FaceAddressing.FaceOf(cell, side);
-      var boundary = map.BoundaryTypes[space.GetFace(face).BoundaryType];
-      if ((boundary.Flags & EnBoundaryFlags.BlocksMovement) != 0) thickest = MathF.Max(thickest, boundary.Thickness);
-    }
-    return thickest / 2;
   }
 
   /// <summary>One piece for a ladder (see <see cref="LadderKey"/>).</summary>
@@ -654,7 +633,7 @@ internal static class MapRealizerPlaceholder
       // On the wall face of the bottom cell, moved off it into the cell by half the wall's thickness.
       var (face, _) = FaceAddressing.FaceOf(cell, feature.Mount);
       var thickness = map.BoundaryTypes[space.GetFace(face).BoundaryType].Thickness;
-      var outward = EntityDrawOffset.Outward(feature.Mount);
+      var outward = DrawnFit.Outward(feature.Mount);
       position += outward * (0.5f - thickness / 2);
       rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(outward.X, -outward.Y));
     }
@@ -663,15 +642,15 @@ internal static class MapRealizerPlaceholder
   }
 
   /// <summary>
-  /// One piece for a realizable entity, moved off the boundaries it rests on; a carried entity takes its root's offset,
-  /// so it moves with what it stands on.
+  /// One piece for a realizable entity, drawn where <see cref="DrawnFit"/> puts it; a carried entity takes its root's
+  /// shift, so it moves with what it stands on.
   /// </summary>
   private static void AddEntityPiece(LevelMapEditor editor, LilEntity entity)
   {
     var map = editor.Map;
     IsRealizable(map, entity, out var root);
-    var offset = EntityDrawOffset.Of(map, root);
-    editor.AddPiece(map.EntityTypes[entity.Type].Key, entity.SpaceId, entity.Position + offset, entity.Rotation,
+    var shift = DrawnFit.Of(map, root).Shift;
+    editor.AddPiece(map.EntityTypes[entity.Type].Key, entity.SpaceId, entity.Position + shift, entity.Rotation,
       Vector3.One, new LilPieceSource(EnPieceSource.Entity, null, null, entity.Id), default);
   }
 }

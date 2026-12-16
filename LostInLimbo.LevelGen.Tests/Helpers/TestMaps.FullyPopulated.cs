@@ -143,7 +143,8 @@ internal static partial class TestMaps
       editor.AddOpening(new LilOpeningSpec { SpaceId = MainSpace, Rect = WindowRect, Kind = EnOpeningKind.Window, Inset = new LilInset(0.1f, 0.05f, 0.2f, 0.1f) });
 
       var stairs = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Kitchen, Kind = EnPassageKind.Stairs });
-      editor.AddFeature(new LilFeatureSpec { SpaceId = MainSpace, Kind = EnFeatureKind.Stairs, Box = Box(1, 0, 0, 2, 0, 1), Direction = EnDir.E, Shape = EnFeatureShape.Straight, PassageId = stairs });
+      editor.AddFeature(new LilFeatureSpec { SpaceId = MainSpace, Kind = EnFeatureKind.Stairs, Box = Box(1, 0, 0, 2, 0, 1), Direction = EnDir.E, Shape = EnFeatureShape.Straight, PassageId = stairs,
+        InnerMin = new Vector3(0f, 0.1f, 0f), InnerMax = new Vector3(2f, 0.9f, 2f) });
       editor.AddFeature(new LilFeatureSpec { SpaceId = MainSpace, Kind = EnFeatureKind.Ladder, Box = Box(-10, 1, 0, -10, 1, 1), Mount = EnMount.YPlus });
 
       var portalPassage = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Annex, Kind = EnPassageKind.Portal });
@@ -166,6 +167,7 @@ internal static partial class TestMaps
       var cup = editor.AddEntityType(new LilEntityTypeSpec
       {
         Key = "prop.cup", BoxMin = new Vector3(-0.05f, -0.05f, 0f), BoxMax = new Vector3(0.05f, 0.05f, 0.1f), Occupancy = EnOccupancy.Body,
+        InnerMin = new Vector3(-0.04f, -0.04f, 0f), InnerMax = new Vector3(0.04f, 0.04f, 0.1f),
         RestFaces = EnRestFaces.Bottom | EnRestFaces.Top,
       });
       editor.AddEntity(new LilEntitySpec

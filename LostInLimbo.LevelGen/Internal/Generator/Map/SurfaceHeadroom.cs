@@ -12,7 +12,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// </summary>
 /// <remarks>
 /// A surface of a face the support doesn't rest on (<see cref="SupportFrame.RestingFace"/>) gives 0. A compartment
-/// gives its own height. An open surface is measured as drawn (moved by the root's <see cref="EntityDrawOffset"/>)
+/// gives its own height. An open surface is measured as drawn (moved by the root's <see cref="DrawnFit"/> shift)
 /// along the support's up axis, up to the first ceiling over each cell column under it: a movement-blocking boundary
 /// (its plane minus half its thickness, toward the surface), or else an unowned, solid or out-of-limits cell (at its
 /// plane); the smallest over the columns. A support whose up axis isn't a grid axis (tilted) gives 0 for an open
@@ -49,7 +49,7 @@ internal static class SurfaceHeadroom
     if (!TryGridAxis(up, out var axis, out var sign)) return 0f;
 
     // The surface's corners as drawn; its level along the up axis and its extent across it.
-    var offset = EntityDrawOffset.Of(map, root);
+    var offset = DrawnFit.Of(map, root).Shift;
     var planMin = new Vector3(float.PositiveInfinity);
     var planMax = new Vector3(float.NegativeInfinity);
     foreach (var corner in new[] { min, new Vector3(max.X, min.Y, min.Z), new Vector3(min.X, max.Y, min.Z), new Vector3(max.X, max.Y, min.Z) })

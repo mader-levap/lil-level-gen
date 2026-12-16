@@ -1,3 +1,4 @@
+using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -142,6 +143,29 @@ public sealed class LevelMapEditorFeatureTests
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(ladder with { Mount = (EnMount)20 }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(ladder with { Kind = EnFeatureKind.Rope, Mount = EnMount.XPlus }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(ladder with { PassageId = 1 }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { InnerMin = new Vector3(float.NaN, 0f, 0f) }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { InnerMin = new Vector3(0.9f, 0f, 0f), InnerMax = new Vector3(0.1f, 2f, 2f) }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { InnerMin = new Vector3(-0.1f, 0f, 0f) }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { InnerMax = new Vector3(1.1f, 2f, 2f) }));
+    }
+
+    [Fact]
+    public void AddFeature_InnerBox_StoredAsGivenOrTheWholeBox()
+    {
+      // Arrange: Editor with the hall.
+      var editor = NewEditor();
+      var innerMin = new Vector3(0.1f, 0f, 0f);
+      var innerMax = new Vector3(0.9f, 2f, 2f);
+
+      // Act: The staircase without an inner box, then a ramp with one.
+      var whole = editor.AddFeature(Stairs);
+      var given = editor.AddFeature(Stairs with { Kind = EnFeatureKind.Ramp, Box = Box(3, 1, 0, 3, 2, 1), Shape = EnFeatureShape.None, InnerMin = innerMin, InnerMax = innerMax });
+
+      // Assert: Omitted means [0, box size]; given is stored.
+      var first = editor.Map.Features[whole - 1];
+      var second = editor.Map.Features[given - 1];
+      Assert.True(first.InnerMin == Vector3.Zero && first.InnerMax == new Vector3(1f, 2f, 2f), $"Default inner {first.InnerMin}..{first.InnerMax}.");
+      Assert.True(second.InnerMin == innerMin && second.InnerMax == innerMax, $"Given inner {second.InnerMin}..{second.InnerMax}.");
     }
   }
 
