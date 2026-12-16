@@ -834,6 +834,33 @@ public sealed class PlaceholderRoomTests
     }
 
     [Fact]
+    public void Stairs_OffTheThickWall_SpillIntoTheRoom_AndNoReservationIsDrawnInto()
+    {
+      var spilling = 0;
+      foreach (var (seed, map, stairs) in WithClimb(EnFeatureKind.Stairs))
+      {
+        // Arrange: The stairs' drawn box.
+        var drawn = FeatureFitRules.DrawnBoxOf(map, stairs);
+        Assert.True(drawn is not null, $"Seed {seed}: the stairs have no drawn box.");
+        var (min, max) = drawn!.Value;
+        var corner = new System.Numerics.Vector3(stairs.Box.Min.X, stairs.Box.Min.Y, stairs.Box.Min.Z);
+        var far = corner + new System.Numerics.Vector3(stairs.Box.Size.X, stairs.Box.Size.Y, stairs.Box.Size.Z);
+        if (System.Numerics.Vector3.Min(min, corner) != corner || System.Numerics.Vector3.Max(max, far) != far) spilling++;
+
+        // Assert: No reservation (door clearance, the climb's, a path) has the drawn box spill into its box.
+        foreach (var entity in map.Entities.Where(entity => !entity.Removed && entity.Kind == EnEntityKind.Reserve))
+        {
+          if (ReservationRules.Of(entity, map.EntityTypes[entity.Type]) is not { } keep) continue;
+          Assert.True(ReservationRules.SpillHit(keep, stairs.Box, min, max) is null,
+            $"Seed {seed}: the stairs {stairs.Box} are drawn into reservation {entity.Id}.");
+        }
+      }
+
+      // Assert: Some stairs stand off the thick wall and spill, so the rule is exercised.
+      Assert.True(spilling > 0, "No stairs spill into their room.");
+    }
+
+    [Fact]
     public void CompletedMapsWithClimbs_ValidateClean_IncludingTheRise()
     {
       foreach (var (seed, map) in Maps.Value.Where(entry => entry.Map.Features.Count > 0))

@@ -65,7 +65,9 @@ internal static class PlaceholderRoom
 
   /// <summary>
   /// Width of the stairs' inner box across their direction, metres, centred: they may clip half the thickest wall into
-  /// either side. Their top layer (the hole) has no usable cell beside it, so they can't move off a wall and must clip.
+  /// either side. Off the thick wall they are pushed to its surface, so they spill a quarter cell into the room's row
+  /// beside them; the room's paths route around that (a room is at least four cells across, and the stairs keep a
+  /// corner column free at each end, so no door clearance or landing lies in that row).
   /// </summary>
   public const float StairsInnerWidth = 1f - ThickWallThickness;
 

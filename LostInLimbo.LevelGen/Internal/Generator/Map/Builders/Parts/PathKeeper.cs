@@ -26,7 +26,9 @@ internal sealed record PathResult(IReadOnlyList<int> ReservationIds, IReadOnlyLi
 /// <remarks>
 /// <para>
 /// A cell is walkable when the area owns it, it is empty (neither solid nor a feature), it has a floor (its −Z face
-/// blocks movement, or the cell below is solid; a hole is no floor), and no non-reservation entity holds its volume.
+/// blocks movement, or the cell below is solid; a hole is no floor), no non-reservation entity holds its volume, and no
+/// entity's or feature's drawn box spills into its path box (its column inset by <see cref="Inset"/>) beyond what a path
+/// reservation there would allow, so routes go around spills.
 /// A path's column is the cell plus the area's empty cells above it, reached through faces that don't block movement,
 /// up to <see cref="ClearanceHeight"/> cells high. Routes move to the four horizontal neighbours on the same level, through
 /// faces that don't block movement.
@@ -282,6 +284,9 @@ internal static class PathKeeper
     /// <summary>Id of the area.</summary>
     private readonly int _areaId;
 
+    /// <summary>Whether a spill reaches each cell's path box, as far as asked (order never read).</summary>
+    private readonly Dictionary<LilPoint, bool> _drawnInto = [];
+
     /// <summary>Wrap an area.</summary>
     public Walker(LevelMapEditor editor, LilMapArea area)
     {
@@ -302,13 +307,33 @@ internal static class PathKeeper
     /// <summary>Whether a face blocks movement.</summary>
     private bool Blocks(LilFaceRef face) => LevelMapQueries.BlocksMovement(_map, SpaceId, face);
 
-    /// <summary>Whether a cell is walkable: open, with a floor, its volume not held by a non-reservation entity.</summary>
+    /// <summary>
+    /// Whether a cell is walkable: open, with a floor, its volume not held by a non-reservation entity, and no drawn box
+    /// spilling into its path box.
+    /// </summary>
     public bool IsWalkable(LilPoint cell)
     {
       if (!IsOpen(cell)) return false;
       var below = new LilPoint(cell.X, cell.Y, cell.Z - 1);
       var hasFloor = Blocks(new LilFaceRef(cell, EnDimension.Z)) || _space.GetCell(below).Fill == EnCellFill.Solid;
-      return hasFloor && !_editor.IsVolumeHeld(SpaceId, cell);
+      return hasFloor && !_editor.IsVolumeHeld(SpaceId, cell) && !IsDrawnInto(cell);
+    }
+
+    /// <summary>
+    /// Whether an entity's or feature's drawn box spills into the cell's path box: its column of <see cref="Height"/>
+    /// cells inset by <see cref="Inset"/> on every side, as <see cref="RunSpec"/> boxes it. Cached per cell.
+    /// </summary>
+    private bool IsDrawnInto(LilPoint cell)
+    {
+      if (_drawnInto.TryGetValue(cell, out var known)) return known;
+      var height = Height(cell);
+      var column = new LilBox(cell, new LilPoint(1, 1, height));
+      var corner = new Vector3(cell.X, cell.Y, cell.Z);
+      var min = corner + new Vector3(Inset);
+      var max = corner + new Vector3(1 - Inset, 1 - Inset, height - Inset);
+      var drawnInto = _editor.IsDrawnInto(SpaceId, column, min, max);
+      _drawnInto.Add(cell, drawnInto);
+      return drawnInto;
     }
 
     /// <summary>Height of a cell's column, cells: the cell plus open cells above it, reached without crossing a blocking face, up to <see cref="ClearanceHeight"/>.</summary>

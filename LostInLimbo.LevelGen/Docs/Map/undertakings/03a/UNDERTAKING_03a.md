@@ -19,7 +19,7 @@ Design background:
 - W1 built 2026-12-15 (library; the editor app needs nothing, since reservations are never realized).
 - G1 built 2026-12-15 (library; the editor app's part waits for a pack).
 - C1 designed 2026-12-15; built 2026-12-16 (library; the editor app's part waits for a pack).
-- C2 designed 2026-12-16. Do not execute without an explicit command.
+- C2 designed 2026-12-16; built 2026-12-16 (library; the editor app's part waits for a pack).
 - Stop after every phase.
 
 ## Goals
@@ -366,7 +366,7 @@ Clipping into level geometry (walls, slabs) is acceptable. Clipping into other d
   - The placeholder never puts two features in one room, so it is unchanged;
 - **reservations take no part.** They keep their cell meaning, so `PathKeeper` and the clearances are unchanged. A spill claims no slot, so it may narrow a reserved cell (a path, a door clearance, a landing) by at most half a wall, and `IsVolumeHeld` doesn't see it when a later path is routed. The doorway itself stays clear: a spill within `WallContactDistance` of the doorway's wall is refused by the opening rule. *Superseded by C2 (Reservations against drawn boxes): a spill may reach into a reservation's cell, but not into its box;*
 
-  ![A wardrobe in a corner pushed 0.3 m off a 0.6 m wall into a door clearance: allowed 0.2 m off the doorway wall, refused flush with it](img/door-clearance-spill.svg)
+  ![A wardrobe in a corner pushed off a wall into a door clearance's cell: off a 0.6 m wall it is refused, 0.2 m off the doorway wall (its spill enters the clearance's box) or flush with it (it blocks the doorway); off a 0.15 m wall its spill stays within the clearance's inset and is allowed](img/door-clearance-spill.svg)
 - **order** in `FindEntityConflicts`: after `MapEntityMountContactLow`, one `MapEntityOverlap` per conflicting entity in id order (a reservation by slot, anything else by box), then `MapEntityHitsFeature` in feature id order. The validator mirrors it. `AddFeature` checks its fit (`MapFeatureTooNarrow`), then `MapFeatureHitsFeature`, then the live entities its drawn box hits.
 - **Speed:** each `FindEntityConflicts` now fits every candidate. Measure with the seed sweep before caching anything; a cache per entity would need invalidating on every face write in its grown footprint.
 
@@ -409,7 +409,9 @@ C1's spill-opening rule refuses only a spill within `WallContactDistance` of the
 
 **Placeholder.**
 - Reservations (door clearances, the climb's, paths) come before furniture, so furniture that would spill more than 0.15 m into them is refused and tried elsewhere. Fewer pieces may stand by the thick wall; the seed sweep shows how many.
-- Stairs are added before the reservations. A stairs spot is fit only when its drawn box (`DrawnFit.OfFeature` on the candidate) reaches no door clearance box, and, when it spills into the room, the room keeps a walkway beside the spill column (at least 3 cells across the stairs). Otherwise `Reserve` could fail to add a door clearance or to join the paths; its `InvalidOperationException` stays as the invariant.
+- Stairs are added before the reservations. Off the 0.5 m wall they are pushed 0.25 m into the room's row beside them, past a path's inset, so paths route around that row.
+- **The general guarantee is the editor's, not a builder's layout:** whatever the builder, a reservation that a spill would enter is refused (`FindEntityConflicts` reports it, `AddEntity` throws), and a feature drawn into a live reservation is refused by `AddFeature`. A builder must handle that refusal: pick another spot, or reserve first and place the stairs where they fit.
+- The placeholder's own layout happens never to put a door clearance, landing or approach in the stairs' spill row (its rooms are at least 4 cells across and the stairs keep a corner column free at each end), so it adds no stairs-spot rule for now. This is a fact about the placeholder only. `Reserve`'s `InvalidOperationException` stays as its invariant, and a test pins that no placeholder reservation is drawn into. A builder whose layouts can make the clash happen needs its own spot rule, or a check before it adds the stairs.
 
 **Consequences.**
 - A spill no longer narrows a reserved cell beyond its inset; reservations still don't box-test each other.
@@ -555,7 +557,7 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
   - the spill test against reservations in the editor (`CollectOverlaps`) and the validator (`CheckEntityCollisions`), with `SlotOccupancy.FindReservationHolders`;
   - features against reservations (`CollectFeatureHits`, `AddFeature`, the validator);
   - the internal editor query, and `PathKeeper`'s walkable test on it;
-  - the placeholder's stairs-spot rule;
+  - the placeholder: no stairs-spot rule for now, since its layouts never make the clash; other builders must handle the editor's refusal (see Placeholder above);
   - docs: MAP-NOTES D10 (the entity-against-reservation rule; the "spill may narrow a reserved cell" trade-off goes) and D11 (the overlap bullet), `GENERATOR.md` where it mentions reservations; `img/door-clearance-spill.svg`: the 0.3 m spill into the clearance becomes refused (`MapEntityOverlap`), and a panel shows a 0.075 m spill off a 0.15 m wall staying within the inset (allowed).
   - Tests:
     - the user's corridor, with 0.4 m side walls: a 1 m wardrobe in each outer column, 0.2 m off the doorway's wall, is pushed 0.2 m into the middle column (x 1.0..1.2 and 1.8..2.0). The two clear each other, so without a clearance both are allowed together; but each reaches 0.05 m into the door clearance (x 1.15..1.85). With the clearance placed first, each wardrobe is refused on its own (`MapEntityOverlap`, subject the clearance), whichever comes first; with both wardrobes placed first, the clearance is refused against both, one issue each in id order. Flush with the doorway's wall, a wardrobe is still `MapEntityBlocksOpening`;
@@ -646,3 +648,9 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
   - an infeasible feature can't reach past its own column (its hard limits stay within it beside walls, and a free side always leaves room), so leaving it out of the overlap tests changes nothing in practice; the rule stays for clarity.
   The seed sweep runs clean; mean entities 16.5 and mean pieces 221.2, unchanged. Mean generation time 9.29 → 12.79 ms (+38%), allocations 25.8 → 31.8 MB per run (+24%): `FindEntityConflicts` now fits every candidate. No cache yet (user's decision).
 - 2026-12-16: C2 designed (reservations against drawn boxes), after the user showed that C1's spills can close a doorway: in a 3-cell corridor with 0.9 m side walls, two wardrobes beside the doorway, 0.2 m off its wall, are each pushed 0.45 m into the door clearance and leave it 0.1 m; C1's spill-opening rule catches only the flush case. Decided with the user: a spill may not enter a reservation's box, tested only outside the entity's own cells, so the slot rule keeps its meaning inside them and the reservation's inset is the tolerance; features count too, and the placeholder routes around them (`PathKeeper` treats a spilled-into cell as unwalkable, stairs spots that would spill into a door clearance or cut off the walkway are skipped); no door swing data for now, since the reservation keeps the space. This supersedes C1's "reservations take no part". Do not execute without an explicit command.
+- 2026-12-16: C2 built (library). As designed, with these refinements found while building:
+  - `ReservationRules` (internal) holds the spill test; `DrawnOverlapRules.Participant` carries its own cells and its drawn box before growth, so the reservation test reuses the C1 fit. The editor and the validator look up reservation holders only when a drawn box leaves its own cells (most entities never spill).
+  - The placeholder adds no stairs-spot rule for now, because its own layouts never put a reservation in the stairs' spill row. That holds for the placeholder only; the general guarantee is the editor's refusal, which every builder must handle (the C2 design's bullet is rewritten above). This also corrects C1's note that the stairs can't shift off a wall: the fit doesn't limit them to the plane on the room side, so off the thick wall they are pushed to its surface, 0.25 m into the room; `PathKeeper` routes around that, and without its walkable test placeholder rooms failed to join their paths.
+  - `PathKeeper` caches the spill test per cell for one `Join`.
+  - A validator test with the reservation at the lower id was added after a mutation (validator holder lookup off) survived; every planned mutation is now caught.
+  The seed sweep runs clean, with the same suspicious row as C1; mean entities 16.5 and mean pieces 221.2, unchanged. Timing on the same machine and day, C2 checks switched off vs on: mean generation 14.35 → 15.08 ms (+5%), median 11.26 → 11.90 ms; allocations 32.1 → 32.9 MB per run. (C1's 12.79 ms was measured on another day; today's C1-equivalent is 14.35 ms.)

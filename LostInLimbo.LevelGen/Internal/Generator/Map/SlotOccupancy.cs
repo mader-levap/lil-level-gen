@@ -53,13 +53,22 @@ internal sealed class SlotOccupancy
   /// <param name="spaceId">Id of the space.</param>
   /// <param name="cells">The cells; those outside the coordinate limits hold nothing.</param>
   /// <returns>Their ids, ascending.</returns>
-  public SortedSet<int> FindCandidates(int spaceId, LilBox cells)
+  public SortedSet<int> FindCandidates(int spaceId, LilBox cells) => Collect(_holders, spaceId, cells);
+
+  /// <summary>The reservation holders of any slot (volume or face) of a box of cells.</summary>
+  /// <param name="spaceId">Id of the space.</param>
+  /// <param name="cells">The cells; those outside the coordinate limits hold nothing.</param>
+  /// <returns>Their ids, ascending.</returns>
+  public SortedSet<int> FindReservationHolders(int spaceId, LilBox cells) => Collect(_reserveHolders, spaceId, cells);
+
+  /// <summary>The holders in one index of every slot of a box of cells, ascending.</summary>
+  private static SortedSet<int> Collect(Dictionary<LilSlotRef, SortedSet<int>> index, int spaceId, LilBox cells)
   {
     var result = new SortedSet<int>();
     foreach (var cell in cells.Cells())
     {
       foreach (var slot in CellSlots)
-        if (_holders.TryGetValue(new LilSlotRef(spaceId, cell, slot), out var holders)) result.UnionWith(holders);
+        if (index.TryGetValue(new LilSlotRef(spaceId, cell, slot), out var holders)) result.UnionWith(holders);
     }
     return result;
   }

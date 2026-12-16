@@ -309,30 +309,92 @@ public sealed class LevelMapEditorFeatureFitTests
       Key = "reserve.cell", BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 1f), Occupancy = EnOccupancy.Body,
     });
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void StairsShiftedOffAThickWall_IntoAReservedCell_AreAllowed_EitherOrder(bool reservationFirst)
+    [Fact]
+    public void StairsShiftedOffAThickWall_IntoAReservedCell_TheReservationIsRefused()
     {
       // Arrange: A 0.5 m wall on plane X = 0 shifts stairs in column x = 0 by 0.25 m into column x = 1, where a
-      // reservation fills cell (1, 1, 0).
+      // reservation would fill cell (1, 1, 0).
       var editor = TestMaps.Stairs.CreateEditor(Storey);
       AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 0, 0, 0, 4, Height));
       var type = AddCellReserve(editor);
-      if (reservationFirst) editor.AddEntity(Reservation(type));
+      var stairs = editor.AddFeature(StairsNorth(0));
+
+      // Act
+      var issues = editor.FindEntityConflicts(Reservation(type));
+
+      // Assert: The stairs' spill reaches into its box: one hit, against the stairs.
+      var issue = Assert.Single(issues);
+      Assert.True(issue.Code == EnIssueCode.MapEntityHitsFeature && issue.Subjects[^1] == LilIssueSubject.Feature(stairs), Describe(issues));
+    }
+
+    [Fact]
+    public void StairsShiftedOffAThickWall_IntoAReservation_AreRefused()
+    {
+      // Arrange: The reservation in cell (1, 1, 0), then the 0.5 m wall.
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 0, 0, 0, 4, Height));
+      var type = AddCellReserve(editor);
+      var reservation = editor.AddEntity(Reservation(type));
+
+      // Act
+      var added = Record.Exception(() => editor.AddFeature(StairsNorth(0)));
+
+      // Assert: AddFeature refuses the stairs, naming the reservation.
+      Assert.True(added is InvalidOperationException && added.Message.Contains($"reservation {reservation}"), $"Adding the stairs threw {added?.Message}.");
+    }
+
+    [Fact]
+    public void WallAddedLater_PushingStairsIntoAReservation_Validator_ReportsTheReservation()
+    {
+      // Arrange: The reservation in cell (1, 1, 0) and the stairs, both allowed; then the 0.5 m wall shifts the stairs
+      // into it.
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      var type = AddCellReserve(editor);
+      var reservation = editor.AddEntity(Reservation(type));
+      var stairs = editor.AddFeature(StairsNorth(0));
+      AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 0, 0, 0, 4, Height));
+
+      // Act
+      var result = Validate(editor.Map);
+
+      // Assert: One hit, at the reservation, against the stairs.
+      var hits = result.Issues.Where(issue => issue.Code is EnIssueCode.MapEntityHitsFeature or EnIssueCode.MapFeatureHitsFeature).ToList();
+      Assert.True(hits.Count == 1, $"Issues: {Describe(result.Issues)}");
+      Assert.True(hits[0].Subjects.SequenceEqual([LilIssueSubject.Entity(reservation), LilIssueSubject.Feature(stairs)]),
+        $"Subjects: {string.Join(", ", hits[0].Subjects)}.");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StairsShiftedOffAThickWall_ReservationOverTheirOwnCells_IsAllowed_EitherOrder(bool reservationFirst)
+    {
+      // Arrange: The 0.5 m wall, and a reservation over the stairs' own column x = 0, rows 0..3 (as a climb clearance).
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 0, 0, 0, 4, Height));
+      var type = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "reserve.run", BoxMin = new Vector3(-0.5f, -2f, 0f), BoxMax = new Vector3(0.5f, 2f, 1f), Occupancy = EnOccupancy.Body,
+      });
+      var spec = new LilEntitySpec
+      {
+        Kind = EnEntityKind.Reserve, Type = type, SpaceId = TestMaps.Stairs.Space, Position = new Vector3(0.5f, 2f, 0f),
+        Anchor = new LilPoint(0, 2, 0), Rotation = Quaternion.Identity,
+      };
+      if (reservationFirst) editor.AddEntity(spec);
       else editor.AddFeature(StairsNorth(0));
 
       // Act
       var added = Record.Exception(() =>
       {
         if (reservationFirst) editor.AddFeature(StairsNorth(0));
-        else editor.AddEntity(Reservation(type));
+        else editor.AddEntity(spec);
       });
       var result = Validate(editor.Map);
 
-      // Assert: Reservations take no part in drawn-box tests, against features neither; the validator agrees.
+      // Assert: Inside the stairs' box nothing is a spill, so both stand; the validator agrees.
       Assert.True(added is null, $"Adding the second threw {added?.Message}.");
-      var hits = result.Issues.Where(issue => issue.Code is EnIssueCode.MapEntityHitsFeature or EnIssueCode.MapFeatureHitsFeature).ToList();
+      var hits = result.Issues.Where(issue => issue.Code is EnIssueCode.MapEntityHitsFeature or EnIssueCode.MapEntityOverlap).ToList();
       Assert.True(hits.Count == 0, $"Issues: {Describe(hits)}");
     }
 
@@ -348,7 +410,7 @@ public sealed class LevelMapEditorFeatureFitTests
       // Act: A prop of the reservation's type in its place.
       var issues = editor.FindEntityConflicts(Reservation(type) with { Kind = EnEntityKind.Prop });
 
-      // Assert: The shift is real: only the reservation's kind lets it pass.
+      // Assert: The shift is real: the prop hits the stairs too.
       var issue = Assert.Single(issues);
       Assert.True(issue.Code == EnIssueCode.MapEntityHitsFeature && issue.Subjects[^1] == LilIssueSubject.Feature(stairs), Describe(issues));
     }

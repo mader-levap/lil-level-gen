@@ -55,7 +55,8 @@ public sealed partial class LevelMapEditor
   /// as drawn (staircases are fitted across their direction between the walls beside them, see <c>DrawnFit</c>), the
   /// feature doesn't fit (<see cref="Data.Status.EnIssueCode.MapFeatureTooNarrow"/>), overlaps a live feature
   /// (<see cref="Data.Status.EnIssueCode.MapFeatureHitsFeature"/>), or overlaps a live entity whose footprint misses its
-  /// box (<see cref="Data.Status.EnIssueCode.MapEntityHitsFeature"/>). Walls written later aren't refused; the
+  /// box (<see cref="Data.Status.EnIssueCode.MapEntityHitsFeature"/>), or spills out of its box into a live reservation's
+  /// box (see <c>ReservationRules</c>). Walls written later aren't refused; the
   /// validator reports them.
   /// </exception>
   public int AddFeature(LilFeatureSpec spec)
@@ -149,7 +150,8 @@ public sealed partial class LevelMapEditor
 
   /// <summary>
   /// Refuse a feature that, as drawn, doesn't fit between the walls beside it, overlaps a live feature, or overlaps a
-  /// live entity whose footprint misses its box (<see cref="FeatureFitRules"/>), in that order. Its fit reads only faces
+  /// live entity whose footprint misses its box (<see cref="FeatureFitRules"/>), or spills into a live reservation's box
+  /// (<see cref="ReservationRules"/>), in that order. Its fit reads only faces
   /// outside its box, which adding it doesn't change.
   /// </summary>
   private void CheckFeatureFit(LilSpace space, LilFeature feature)
@@ -176,6 +178,14 @@ public sealed partial class LevelMapEditor
       if (DrawnOverlapRules.Of(Map, entity, Map.EntityTypes[entity.Type], root) is not { } participant) continue;
       if (FeatureFitRules.EntityHits(participant, feature, drawn))
         throw new InvalidOperationException($"The {feature.Kind} would be drawn into live entity {id}.");
+    }
+
+    foreach (var id in _occupancy.FindReservationHolders(space.Id, EntityPlacementRules.DrawnCells(feature.Box, drawn.Item1, drawn.Item2)))
+    {
+      var reservation = Map.Entities[id - 1];
+      if (ReservationRules.Of(reservation, Map.EntityTypes[reservation.Type]) is { } keep
+          && ReservationRules.SpillHit(keep, feature.Box, drawn.Item1, drawn.Item2) is not null)
+        throw new InvalidOperationException($"The {feature.Kind} would be drawn into reservation {id}.");
     }
   }
 

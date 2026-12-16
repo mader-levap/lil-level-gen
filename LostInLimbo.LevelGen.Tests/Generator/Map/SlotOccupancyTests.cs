@@ -96,6 +96,27 @@ public sealed class SlotOccupancyTests
   }
 
   [Fact]
+  public void FindReservationHolders_EverySlotOfTheCells_ReservationsAscending()
+  {
+    // Arrange: Reservations 6 and 2 share the volume, reservation 4 the floor and the volume, prop 3 the volume;
+    // reservation 8 in another cell.
+    var occupancy = new SlotOccupancy();
+    occupancy.Hold(EnEntityKind.Reserve, 6, [Volume]);
+    occupancy.Hold(EnEntityKind.Reserve, 2, [Volume]);
+    occupancy.Hold(EnEntityKind.Reserve, 4, [Floor, Volume]);
+    occupancy.Hold(EnEntityKind.Prop, 3, [Volume]);
+    occupancy.Hold(EnEntityKind.Reserve, 8, [new LilSlotRef(1, new LilPoint(4, 4, 0), EnMount.None)]);
+
+    // Act
+    var holders = occupancy.FindReservationHolders(1, Cell);
+    var otherSpace = occupancy.FindReservationHolders(2, Cell);
+
+    // Assert: Each reservation of the cell once, in ascending order; not the prop nor the far reservation.
+    Assert.True(holders.SequenceEqual([2, 4, 6]), $"Holders: {string.Join(", ", holders)}.");
+    Assert.True(otherSpace.Count == 0, "Another space holds nothing.");
+  }
+
+  [Fact]
   public void Release_OneOfTwoHolders_KeepsTheOther()
   {
     // Arrange: Props 1 and 2 hold the volume.

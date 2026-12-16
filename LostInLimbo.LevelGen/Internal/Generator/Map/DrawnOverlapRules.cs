@@ -48,8 +48,11 @@ internal static class DrawnOverlapRules
   /// <param name="Max">Maximum corner of <see cref="Box"/>'s axis-aligned box, metres.</param>
   /// <param name="Flat">The plane it lies flat in (see the remarks of <see cref="DrawnOverlapRules"/>), or null.</param>
   /// <param name="RootCells">The footprint of its root (itself when it isn't carried): the cells its chain uses.</param>
+  /// <param name="Cells">Its own footprint.</param>
+  /// <param name="DrawnMin">Minimum corner of <see cref="Drawn"/>'s axis-aligned box (never grown), metres.</param>
+  /// <param name="DrawnMax">Maximum corner of <see cref="Drawn"/>'s axis-aligned box (never grown), metres.</param>
   internal sealed record Participant(LilEntity Entity, LilEntityType Type, OrientedBox Drawn, OrientedBox Box, Vector3 Min, Vector3 Max,
-    (EnDimension Axis, float Level)? Flat, LilBox RootCells);
+    (EnDimension Axis, float Level)? Flat, LilBox RootCells, LilBox Cells, Vector3 DrawnMin, Vector3 DrawnMax);
 
   /// <summary>
   /// An entity as the overlap test sees it, or null when it takes no part (see the remarks of
@@ -74,8 +77,10 @@ internal static class DrawnOverlapRules
     var drawn = OrientedBox.Of(entity, type);
     var shifted = new OrientedBox(drawn.Center + fit.Shift, drawn.Axes, drawn.Half);
     var box = shifted;
+    var (drawnMin, drawnMax) = (min, max);
     if (entity.Support == 0 && (type.Occupancy & EnOccupancy.Body) != 0 && Grow(fit, entity.Mount, ref min, ref max)) box = OrientedBox.AxisAligned(min, max);
-    return new Participant(entity, type, shifted, box, min, max, FlatPlane(entity, type, min, max), rootCells);
+    return new Participant(entity, type, shifted, box, min, max, FlatPlane(entity, type, min, max), rootCells,
+      EntityFootprint.Cells(entity, type), drawnMin, drawnMax);
   }
 
   /// <summary>
@@ -105,9 +110,15 @@ internal static class DrawnOverlapRules
   /// <returns>The cells.</returns>
   public static LilBox SearchCells(Participant participant)
   {
-    var cells = EntityPlacementRules.DrawnCells(EntityFootprint.Cells(participant.Entity, participant.Type), participant.Min, participant.Max);
-    return new LilBox(new LilPoint(cells.Min.X - 1, cells.Min.Y - 1, cells.Min.Z - 1), new LilPoint(cells.Size.X + 2, cells.Size.Y + 2, cells.Size.Z + 2));
+    var cells = EntityPlacementRules.DrawnCells(participant.Cells, participant.Min, participant.Max);
+    return GrowByOne(cells);
   }
+
+  /// <summary>A box of cells grown by one cell on every side.</summary>
+  /// <param name="cells">The cells.</param>
+  /// <returns>The grown box.</returns>
+  internal static LilBox GrowByOne(LilBox cells) =>
+    new(new LilPoint(cells.Min.X - 1, cells.Min.Y - 1, cells.Min.Z - 1), new LilPoint(cells.Size.X + 2, cells.Size.Y + 2, cells.Size.Z + 2));
 
   /// <summary>The cell holding the centre of two participants' axis-aligned boxes' intersection.</summary>
   private static LilPoint OverlapCell(Participant first, Participant second)
@@ -157,7 +168,12 @@ internal static class DrawnOverlapRules
   #region Flat
 
   /// <summary>The plane a flat surface entity lies in (its mount's axis and drawn coordinate), or null when it isn't flat.</summary>
-  private static (EnDimension Axis, float Level)? FlatPlane(LilEntity entity, LilEntityType type, Vector3 min, Vector3 max)
+  /// <param name="entity">The entity.</param>
+  /// <param name="type">Its entity type.</param>
+  /// <param name="min">Minimum corner of its (drawn) axis-aligned box, metres.</param>
+  /// <param name="max">Maximum corner of its (drawn) axis-aligned box, metres.</param>
+  /// <returns>The plane, or null.</returns>
+  internal static (EnDimension Axis, float Level)? FlatPlane(LilEntity entity, LilEntityType type, Vector3 min, Vector3 max)
   {
     if ((type.Occupancy & EnOccupancy.Body) != 0 || (type.Occupancy & EnOccupancy.Surface) == 0 || entity.Mount == EnMount.None) return null;
     var axis = DrawnFit.MountAxis(entity.Mount);

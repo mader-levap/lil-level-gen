@@ -323,8 +323,8 @@ public sealed class LevelMapEditorDrawnOverlapTests
   #region Reservations
 
   /// <summary>
-  /// Reservations keep their cell meaning: they conflict by slot only, are never fitted and take no part in drawn-box
-  /// tests, so a drawn box may reach into a reserved cell.
+  /// Reservations conflict by slot, are never fitted, and keep their boxes clear of drawn spills: a drawn box may reach
+  /// into a reserved cell only as far as the reservation's inset.
   /// </summary>
   public sealed class ReservationTests
   {
@@ -341,26 +341,60 @@ public sealed class LevelMapEditorDrawnOverlapTests
     private static List<LilIssue> DrawnIssues(LilResult result) =>
       result.Issues.Where(issue => issue.Code is EnIssueCode.MapEntityOverlap or EnIssueCode.MapEntityHitsFeature).ToList();
 
+    /// <summary>The issues as text, for assertion messages.</summary>
+    private static string Describe(IEnumerable<LilIssue> issues) => string.Join(" | ", issues.Select(issue => $"{issue.Code}: {issue.Message}"));
+
+    /// <summary>Add a spec to the map directly (no checks), as a later live entity; returns its id.</summary>
+    private static int AddUnchecked(LevelMapEditor editor, LilEntitySpec spec)
+    {
+      var id = editor.Map.Entities.Count + 1;
+      editor.Map.Entities.Add(new LilEntity
+      {
+        Id = id, Kind = spec.Kind, Type = spec.Type, SpaceId = spec.SpaceId, Position = spec.Position, Anchor = spec.Anchor,
+        Mount = spec.Mount, Rotation = spec.Rotation, Support = spec.Support,
+      });
+      return id;
+    }
+
+    /// <summary>Add a door clearance type: its cell inset 0.15 m on every side, as the placeholder makes them (1.7 m high).</summary>
+    private static ushort AddClearanceType(LevelMapEditor editor) => editor.AddEntityType(new LilEntityTypeSpec
+    {
+      Key = "test.reserve.clearance.door", BoxMin = new Vector3(-0.35f, -0.35f, 0.15f), BoxMax = new Vector3(0.35f, 0.35f, 1.85f),
+      Occupancy = EnOccupancy.Body,
+    });
+
+    /// <summary>The door clearance in cell (1, 0, 0), in front of the doorway (x 1.15..1.85, y 0.15..0.85).</summary>
+    private static LilEntitySpec Clearance(ushort type) => Grid(type, new Vector3(1.5f, 0.5f, 0f), new LilPoint(1, 0, 0)) with { Kind = EnEntityKind.Reserve };
+
+    /// <summary>A doorway in the south wall at cell (1, 0, 0), 2 m high; returns its id.</summary>
+    private static int AddDoor(LevelMapEditor editor) => editor.AddOpening(new LilOpeningSpec
+    {
+      SpaceId = Space, Rect = new LilFaceRect(EnDimension.Y, 0, 1, 0, 1, 2), Kind = EnOpeningKind.Doorway, PassableFrom = EnOpeningPass.Both,
+    });
+
+    /// <summary>The room with the doorway and its clearance beside the south-west corner. Returns the doorway's and the clearance's ids.</summary>
+    private static (int Door, int Clearance) AddDoorWithClearance(LevelMapEditor editor)
+    {
+      var door = AddDoor(editor);
+      return (door, editor.AddEntity(Clearance(AddClearanceType(editor))));
+    }
+
+    #region Spills
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void WardrobeDrawnIntoAReservedCell_IsAllowed_EitherOrder(bool wardrobeFirst)
+    public void WardrobeDrawnIntoAReservedCell_IsRefused_EitherOrder(bool wardrobeFirst)
     {
-      // Arrange: The wardrobe's drawn box reaches x 1.0..1.3 of the reserved cell; they share no slot.
+      // Arrange: The wardrobe's drawn box reaches x 1.0..1.3 of the cell-filling reservation; they share no slot.
       var editor = CreateEditor();
-      var first = wardrobeFirst ? WardrobeByTheWestWall() : CellReservation();
-      var second = wardrobeFirst ? CellReservation() : WardrobeByTheWestWall();
-      editor.AddEntity(first);
+      var firstId = editor.AddEntity(wardrobeFirst ? WardrobeByTheWestWall() : CellReservation());
 
       // Act
-      var issues = editor.FindEntityConflicts(second);
-      editor.AddEntity(second);
-      var result = Validate(editor.Map);
+      var issues = editor.FindEntityConflicts(wardrobeFirst ? CellReservation() : WardrobeByTheWestWall());
 
-      // Assert: A spill may narrow a reserved cell; the validator agrees.
-      AssertFree(issues, wardrobeFirst ? "Reservation after the wardrobe" : "Wardrobe after the reservation");
-      var drawn = DrawnIssues(result);
-      Assert.True(drawn.Count == 0, $"Validator: {string.Join(" | ", drawn.Select(issue => issue.Message))}");
+      // Assert: The spill may not enter the reservation's box, whichever comes first.
+      AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(firstId), LilIssueSubject.Cell(Space, new LilPoint(1, 1, 0)));
     }
 
     [Fact]
@@ -376,6 +410,280 @@ public sealed class LevelMapEditorDrawnOverlapTests
       // Assert: The spill is real: a prop in that cell is refused by the drawn boxes.
       AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(wardrobe), LilIssueSubject.Cell(Space, new LilPoint(1, 1, 0)));
     }
+
+    [Fact]
+    public void WardrobeInACorner_OffTheDoorsWall_SpillsHalfTheSideWall_IntoTheClearance_AndIsRefused()
+    {
+      // Arrange: The doorway and its clearance beside the south-west corner; a 1 m wardrobe in corner cell (0, 0, 0),
+      // 0.2 m off the south (doorway) wall, so 0.125 m from its surface: more than the contact distance.
+      var editor = CreateEditor();
+      var (_, clearance) = AddDoorWithClearance(editor);
+      var spec = OnFloor(Wardrobe, 0.5f, 0.2f);
+      var probe = CreateEditor();
+      var probeId = probe.AddEntity(spec);
+      var wardrobe = probe.Map.Entities[probeId - 1];
+
+      // Act
+      var issues = editor.FindEntityConflicts(spec);
+      var (min, max) = DrawnFit.DrawnBox(probe.Map, wardrobe, probe.Map.EntityTypes[Wardrobe], wardrobe);
+
+      // Assert: Pushed off the 0.6 m west wall by exactly half its thickness, 0.15 m into the clearance's box: refused.
+      Assert.True(MathF.Abs(min.X - ThickWallThickness / 2) < 1e-5f && MathF.Abs(max.X - (1f + ThickWallThickness / 2)) < 1e-5f,
+        $"Drawn x {min.X}..{max.X}; expected a spill of half the west wall ({ThickWallThickness / 2} m).");
+      Assert.True(MathF.Abs(min.Y - 0.2f) < 1e-5f, $"Drawn y from {min.Y}: not moved toward or off the doorway wall.");
+      AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(clearance), LilIssueSubject.Cell(Space, new LilPoint(1, 0, 0)));
+    }
+
+    [Fact]
+    public void WardrobeInACorner_FlushWithTheDoorsWall_BlocksTheDoorway_AndHitsTheClearance()
+    {
+      // Arrange: The doorway and its clearance; the wardrobe in the corner cell, its back on the south (doorway) wall.
+      var editor = CreateEditor();
+      var (door, clearance) = AddDoorWithClearance(editor);
+
+      // Act
+      var issues = editor.FindEntityConflicts(OnFloor(Wardrobe, 0.5f, 0f));
+
+      // Assert: Its spill stands in front of the doorway, and in the clearance's box.
+      Assert.True(Codes(issues).SequenceEqual([EnIssueCode.MapEntityBlocksOpening, EnIssueCode.MapEntityOverlap]), Describe(issues));
+      Assert.True(issues[0].Subjects.Contains(LilIssueSubject.Opening(door)) && issues[0].Subjects[^1] == SouthFace(1, 0), Describe(issues));
+      Assert.True(issues[1].Subjects.Contains(LilIssueSubject.Entity(clearance)), Describe(issues));
+    }
+
+    [Theory]
+    [InlineData(0.15f, true)]
+    [InlineData(0.3f, true)]
+    [InlineData(0.5f, false)]
+    public void SpillBesideAClearance_IsAllowedWithinItsInset(float wallThickness, bool allowed)
+    {
+      // Arrange: The west wall of the given thickness pushes a wardrobe in cell (0, 0, 0), 0.2 m off the doorway's wall,
+      // by half of it into the clearance's cell: 0.075 m, 0.15 m (to the inset exactly) or 0.25 m.
+      var editor = CreateEditor();
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = $"test.wall.{wallThickness}", Kind = EnBoundaryKind.Wall, Thickness = wallThickness,
+        Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable,
+      });
+      editor.FillFaces(Space, new LilFaceRect(EnDimension.X, 0, 0, 0, 3, 3), new LilFace(wall, 0, 0, 0));
+      var (_, clearance) = AddDoorWithClearance(editor);
+
+      // Act
+      var issues = editor.FindEntityConflicts(OnFloor(Wardrobe, 0.5f, 0.2f));
+
+      // Assert: The inset is the tolerance.
+      if (allowed) AssertFree(issues, $"Spill of {wallThickness / 2} m");
+      else AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(clearance), LilIssueSubject.Cell(Space, new LilPoint(1, 0, 0)));
+    }
+
+    [Fact]
+    public void CarpetInAClearanceCell_IsStillAllowed()
+    {
+      // Arrange: The door clearance (it claims only its cell's volume).
+      var editor = CreateEditor();
+      AddDoorWithClearance(editor);
+
+      // Act: A carpet on the floor of its cell.
+      var issues = editor.FindEntityConflicts(OnFloor(Carpet, 1.5f, 0.5f));
+
+      // Assert: Inside its own cell the slot rule decides, as before.
+      AssertFree(issues, "Carpet in the clearance cell");
+    }
+
+    #endregion
+
+    #region Corridor
+
+    /// <summary>
+    /// The user's corridor: columns 0..2 between walls of a thickness on planes X = 0 and X = 3, a doorway in the middle
+    /// column's south face (rows 0–1) and the door clearance in front of it (x 1.15..1.85). Returns the clearance type.
+    /// </summary>
+    private static ushort Corridor(LevelMapEditor editor, float sideWall)
+    {
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "test.wall.side", Kind = EnBoundaryKind.Wall, Thickness = sideWall,
+        Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable,
+      });
+      editor.FillFaces(Space, new LilFaceRect(EnDimension.X, 0, 0, 0, 3, 3), new LilFace(wall, 0, 0, 0));
+      editor.FillFaces(Space, new LilFaceRect(EnDimension.X, 3, 0, 0, 3, 3), new LilFace(wall, 0, 0, 0));
+      AddDoor(editor);
+      return AddClearanceType(editor);
+    }
+
+    /// <summary>The corridor's wardrobe in an outer column (0 or 2), a distance off the doorway's wall.</summary>
+    private static LilEntitySpec CorridorWardrobe(int column, float offWall = 0.2f) => OnFloor(Wardrobe, column + 0.5f, offWall);
+
+    [Fact]
+    public void Corridor_TwoWardrobes_ClearEachOther()
+    {
+      // Arrange: The corridor with 0.4 m side walls, without its clearance; the west wardrobe is drawn at x 0.2..1.2.
+      var editor = CreateEditor();
+      Corridor(editor, 0.4f);
+      editor.AddEntity(CorridorWardrobe(0));
+
+      // Act: The east one, drawn at x 1.8..2.8.
+      var issues = editor.FindEntityConflicts(CorridorWardrobe(2));
+
+      // Assert: 0.6 m between them: allowed.
+      AssertFree(issues, "Second wardrobe");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void Corridor_ClearanceFirst_EachWardrobeIsRefused(int column)
+    {
+      // Arrange: The corridor and its clearance.
+      var editor = CreateEditor();
+      var clearance = editor.AddEntity(Clearance(Corridor(editor, 0.4f)));
+
+      // Act: A wardrobe pushed 0.2 m into the middle column: 0.05 m into the clearance's box.
+      var issues = editor.FindEntityConflicts(CorridorWardrobe(column));
+
+      // Assert: Refused against the clearance, on either side.
+      AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(clearance), LilIssueSubject.Cell(Space, new LilPoint(1, 0, 0)));
+    }
+
+    [Fact]
+    public void Corridor_ClearanceFirst_Validator_ReportsEachWardrobeAgainstTheClearance()
+    {
+      // Arrange: The corridor and its clearance, then both wardrobes added unchecked.
+      var editor = CreateEditor();
+      var clearance = editor.AddEntity(Clearance(Corridor(editor, 0.4f)));
+      var west = AddUnchecked(editor, CorridorWardrobe(0));
+      var east = AddUnchecked(editor, CorridorWardrobe(2));
+
+      // Act
+      var drawn = DrawnIssues(Validate(editor.Map));
+
+      // Assert: One overlap per wardrobe, at the wardrobe, against the clearance.
+      var cell = LilIssueSubject.Cell(Space, new LilPoint(1, 0, 0));
+      Assert.True(drawn.Count == 2
+        && drawn[0].Subjects.SequenceEqual([LilIssueSubject.Entity(west), LilIssueSubject.Entity(clearance), cell])
+        && drawn[1].Subjects.SequenceEqual([LilIssueSubject.Entity(east), LilIssueSubject.Entity(clearance), cell]),
+        $"Validator: {Describe(drawn)}");
+    }
+
+    [Fact]
+    public void Corridor_WardrobesFirst_TheClearanceIsRefusedAgainstBoth_AndTheValidatorAgrees()
+    {
+      // Arrange: Both wardrobes, then the clearance.
+      var editor = CreateEditor();
+      var type = Corridor(editor, 0.4f);
+      var west = editor.AddEntity(CorridorWardrobe(0));
+      var east = editor.AddEntity(CorridorWardrobe(2));
+
+      // Act: Ask the editor; then add the clearance unchecked and validate.
+      var issues = editor.FindEntityConflicts(Clearance(type));
+      var clearance = AddUnchecked(editor, Clearance(type));
+      var drawn = DrawnIssues(Validate(editor.Map));
+
+      // Assert: One overlap per wardrobe, in id order; the validator reports the same pairs once, at the clearance.
+      var cell = LilIssueSubject.Cell(Space, new LilPoint(1, 0, 0));
+      Assert.True(Codes(issues).SequenceEqual([EnIssueCode.MapEntityOverlap, EnIssueCode.MapEntityOverlap]), Describe(issues));
+      Assert.True(issues[0].Subjects.SequenceEqual([LilIssueSubject.Entity(west), cell]) && issues[1].Subjects.SequenceEqual([LilIssueSubject.Entity(east), cell]),
+        Describe(issues));
+      Assert.True(drawn.Count == 2
+        && drawn[0].Subjects.SequenceEqual([LilIssueSubject.Entity(clearance), LilIssueSubject.Entity(west), cell])
+        && drawn[1].Subjects.SequenceEqual([LilIssueSubject.Entity(clearance), LilIssueSubject.Entity(east), cell]),
+        $"Validator: {Describe(drawn)}");
+    }
+
+    [Fact]
+    public void Corridor_WardrobeFlushWithTheDoorsWall_BlocksTheDoorway()
+    {
+      // Arrange: The corridor without its clearance.
+      var editor = CreateEditor();
+      Corridor(editor, 0.4f);
+
+      // Act: The west wardrobe with its back on the doorway's wall.
+      var issues = editor.FindEntityConflicts(CorridorWardrobe(0, offWall: 0f));
+
+      // Assert: The spill-opening rule, as in C1.
+      Assert.True(Codes(issues).SequenceEqual([EnIssueCode.MapEntityBlocksOpening]), Describe(issues));
+    }
+
+    #endregion
+
+    #region Carried, flat, lookup
+
+    /// <summary>
+    /// A table 0.85 m wide by the thick west wall in cell (0, 0, 0), drawn at x 0.3..1.15 (touching the clearance), with
+    /// the clearance in place; returns the table's id and the spec of a book overhanging its east edge by 0.04 m, drawn
+    /// to x 1.19 (0.04 m into the clearance's box).
+    /// </summary>
+    private static (int Table, LilEntitySpec Book) TableWithBook(LevelMapEditor editor)
+    {
+      var wide = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.table.wide", BoxMin = new Vector3(-0.425f, -0.4f, 0f), BoxMax = new Vector3(0.425f, 0.4f, TableTop), Occupancy = EnOccupancy.Body,
+        Surfaces = [new LilEntitySurface(new Vector3(-0.425f, -0.4f, TableTop), new Vector3(0.425f, 0.4f, TableTop))],
+      });
+      var table = editor.AddEntity(OnFloor(wide, 0.425f, 0.6f));
+      return (table, On(table, Book, new Vector3(0.765f, 0.6f, TableTop), new LilPoint(0, 0, 0)));
+    }
+
+    [Fact]
+    public void CarriedItem_DrawnIntoAClearanceByItsRootsShift_IsRefused_ItsTableIsNot()
+    {
+      // Arrange: The doorway and its clearance; the wide table by the thick wall.
+      var editor = CreateEditor();
+      var (_, clearance) = AddDoorWithClearance(editor);
+      var (_, book) = TableWithBook(editor);
+
+      // Act
+      var issues = editor.FindEntityConflicts(book);
+
+      // Assert: The table only touches the clearance; the book, moved with it, reaches into it.
+      AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(clearance), LilIssueSubject.Cell(Space, new LilPoint(1, 0, 0)));
+    }
+
+    [Fact]
+    public void Clearance_AddedLast_FindsTheBookOnTheTable_AndTheValidatorAgrees()
+    {
+      // Arrange: The doorway, the wide table and its book; no clearance yet.
+      var editor = CreateEditor();
+      AddDoor(editor);
+      var type = AddClearanceType(editor);
+      var (_, bookSpec) = TableWithBook(editor);
+      var book = editor.AddEntity(bookSpec);
+
+      // Act: Ask the editor; then add the clearance unchecked and validate.
+      var issues = editor.FindEntityConflicts(Clearance(type));
+      var clearance = AddUnchecked(editor, Clearance(type));
+      var drawn = DrawnIssues(Validate(editor.Map));
+
+      // Assert: Found through the table, its root one cell away: one overlap with the book, not with the table.
+      var cell = LilIssueSubject.Cell(Space, new LilPoint(1, 0, 0));
+      AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(book), cell);
+      Assert.True(drawn.Count == 1 && drawn[0].Subjects.SequenceEqual([LilIssueSubject.Entity(clearance), LilIssueSubject.Entity(book), cell]),
+        $"Validator: {Describe(drawn)}");
+    }
+
+    [Theory]
+    [InlineData(0f, false)]
+    [InlineData(0.2f, true)]
+    public void BareWallReservation_WardrobeSpillingAlongIt_IsRefusedWhenFlush(float offWall, bool allowed)
+    {
+      // Arrange: A flat reservation keeping the south face of (1, 0, 1) bare.
+      var editor = CreateEditor();
+      var bare = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.reserve.wall.bare", BoxMin = new Vector3(-0.5f, 0f, -0.5f), BoxMax = new Vector3(0.5f, 0f, 0.5f), Occupancy = EnOccupancy.Surface,
+      });
+      var reservation = editor.AddEntity(Grid(bare, new Vector3(1.5f, 0f, 1.5f), new LilPoint(1, 0, 1), EnMount.YMinus) with { Kind = EnEntityKind.Reserve });
+
+      // Act: A wardrobe in the corner cell, pushed 0.3 m along that wall off the thick west wall.
+      var issues = editor.FindEntityConflicts(OnFloor(Wardrobe, 0.5f, offWall));
+
+      // Assert: Flush, it would cover the bare face; 0.2 m off, it is clear of it.
+      if (allowed) AssertFree(issues, "Wardrobe 0.2 m off the bare wall");
+      else AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(reservation), LilIssueSubject.Cell(Space, new LilPoint(1, 0, 1)));
+    }
+
+    #endregion
+
+    #region Unchanged
 
     [Theory]
     [InlineData(true)]
@@ -398,10 +706,10 @@ public sealed class LevelMapEditorDrawnOverlapTests
       editor.AddEntity(pictureFirst ? reservation : picture);
       var result = Validate(editor.Map);
 
-      // Assert: Reservations are never box-tested; the validator agrees.
+      // Assert: Inside the picture's own cell the slot rule decides; the validator agrees.
       AssertFree(issues, pictureFirst ? "Reservation over the picture" : "Picture under the reservation");
       var drawn = DrawnIssues(result);
-      Assert.True(drawn.Count == 0, $"Validator: {string.Join(" | ", drawn.Select(issue => issue.Message))}");
+      Assert.True(drawn.Count == 0, $"Validator: {Describe(drawn)}");
     }
 
     [Fact]
@@ -420,62 +728,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
 
       // Assert: The boxes do overlap: only the reservation's kind lets it pass.
       Assert.True(Codes(issues).SequenceEqual([EnIssueCode.MapEntityOverlap]) && issues[0].Subjects.Contains(LilIssueSubject.Entity(picture)),
-        $"Issues: {string.Join(" | ", issues.Select(issue => $"{issue.Code}: {issue.Message}"))}.");
-    }
-
-    /// <summary>
-    /// The room with a doorway in the south wall at cell (1, 0, 0), 2 m high, and its door clearance: a reservation of
-    /// that cell inset 0.15 m (x 1.15..1.85, 1.7 m high), as the placeholder makes them. Returns the doorway's id.
-    /// </summary>
-    private static int AddDoorWithClearance(LevelMapEditor editor)
-    {
-      var door = editor.AddOpening(new LilOpeningSpec
-      {
-        SpaceId = Space, Rect = new LilFaceRect(EnDimension.Y, 0, 1, 0, 1, 2), Kind = EnOpeningKind.Doorway, PassableFrom = EnOpeningPass.Both,
-      });
-      var clearance = editor.AddEntityType(new LilEntityTypeSpec
-      {
-        Key = "test.reserve.clearance.door", BoxMin = new Vector3(-0.35f, -0.35f, 0.15f), BoxMax = new Vector3(0.35f, 0.35f, 1.85f),
-        Occupancy = EnOccupancy.Body,
-      });
-      editor.AddEntity(Grid(clearance, new Vector3(1.5f, 0.5f, 0f), new LilPoint(1, 0, 0)) with { Kind = EnEntityKind.Reserve });
-      return door;
-    }
-
-    [Fact]
-    public void WardrobeInACorner_OffTheDoorsWall_ReachesHalfTheSideWall_IntoTheDoorClearance()
-    {
-      // Arrange: The doorway and its clearance beside the south-west corner; a 1 m wardrobe in corner cell (0, 0, 0),
-      // 0.2 m off the south (doorway) wall, so 0.125 m from its surface: more than the contact distance.
-      var editor = CreateEditor();
-      AddDoorWithClearance(editor);
-      var spec = OnFloor(Wardrobe, 0.5f, 0.2f);
-
-      // Act
-      var issues = editor.FindEntityConflicts(spec);
-      var id = editor.AddEntity(spec);
-      var wardrobe = editor.Map.Entities[id - 1];
-      var (min, max) = DrawnFit.DrawnBox(editor.Map, wardrobe, editor.Map.EntityTypes[Wardrobe], wardrobe);
-
-      // Assert: Allowed; pushed off the 0.6 m west wall by exactly half its thickness, 0.15 m into the clearance's box.
-      AssertFree(issues, "Wardrobe beside the door clearance");
-      Assert.True(MathF.Abs(min.X - ThickWallThickness / 2) < 1e-5f && MathF.Abs(max.X - (1f + ThickWallThickness / 2)) < 1e-5f,
-        $"Drawn x {min.X}..{max.X}; expected a spill of half the west wall ({ThickWallThickness / 2} m).");
-      Assert.True(MathF.Abs(min.Y - 0.2f) < 1e-5f, $"Drawn y from {min.Y}: not moved toward or off the doorway wall.");
-    }
-
-    [Fact]
-    public void WardrobeInACorner_FlushWithTheDoorsWall_BlocksTheDoorway()
-    {
-      // Arrange: The doorway and its clearance; the wardrobe in the corner cell, its back on the south (doorway) wall.
-      var editor = CreateEditor();
-      var door = AddDoorWithClearance(editor);
-
-      // Act
-      var issues = editor.FindEntityConflicts(OnFloor(Wardrobe, 0.5f, 0f));
-
-      // Assert: Its spill along the wall would stand in front of the doorway; the clearance itself isn't what refuses it.
-      AssertSingle(issues, EnIssueCode.MapEntityBlocksOpening, LilIssueSubject.Opening(door), SouthFace(1, 0));
+        Describe(issues));
     }
 
     [Fact]
@@ -493,7 +746,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       var at = new Vector3(0.5f, 1.5f, 0f);
       var cell = new LilPoint(0, 1, 0);
 
-      // Act: Each reservation, then a carpet and the wardrobe in its cell.
+      // Act: Each reservation, then a carpet in its cell.
       var plainIssues = plain.FindEntityConflicts(Grid(CellReserve, at, cell) with { Kind = EnEntityKind.Reserve });
       var innerIssues = inner.FindEntityConflicts(Grid(clipping, at, cell) with { Kind = EnEntityKind.Reserve });
       var plainId = plain.AddEntity(Grid(CellReserve, at, cell) with { Kind = EnEntityKind.Reserve });
@@ -507,6 +760,8 @@ public sealed class LevelMapEditorDrawnOverlapTests
       AssertSingle(plainCarpet, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(plainId), LilIssueSubject.Cell(Space, cell));
       AssertSingle(innerCarpet, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(innerId), LilIssueSubject.Cell(Space, cell));
     }
+
+    #endregion
   }
 
   #endregion

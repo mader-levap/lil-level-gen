@@ -8,6 +8,7 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Tests.Helpers;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.Paths;
 
@@ -232,6 +233,64 @@ public sealed class PathKeeperTests
       Assert.True(reservations.Count == 2 && PathCells(map).Count == 8, $"Reservations: {Describe(map)}.");
     }
 
+    /// <summary>
+    /// A 0.9 × 1 m box standing in cell (3, 0) against the south wall, after the wall over that column is made
+    /// <paramref name="thickness"/> thick: the fit pushes it half that thickness north, into row 1.
+    /// </summary>
+    internal static void BoxAgainstTheSouthWall(LevelMapEditor editor, float thickness)
+    {
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "brick.thick", Kind = EnBoundaryKind.Wall, Thickness = thickness,
+        Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable,
+      });
+      editor.FillFaces(Space, new LilFaceRect(EnDimension.Y, 0, 3, 0, 1, SizeZ), new LilFace(wall, 0, 0, 0));
+      var deep = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "path.box.deep", BoxMin = new System.Numerics.Vector3(-0.45f, -0.5f, 0f), BoxMax = new System.Numerics.Vector3(0.45f, 0.5f, 0.9f),
+        Occupancy = EnOccupancy.Body,
+      });
+      editor.AddEntity(OnFloor(deep, At(3, 0)));
+    }
+
+    [Fact]
+    public void Route_GoesAroundASpill_AndTheMapValidatesClean()
+    {
+      // Arrange: A 0.6 m wall pushes the box 0.3 m into cell (3, 1), past a path's 0.15 m inset.
+      var editor = CreateEditor();
+      var map = editor.Map;
+      BoxAgainstTheSouthWall(editor, 0.6f);
+
+      // Act: Join both ends of row 1.
+      var result = Join(editor, At(0, 1), At(SizeX - 1, 1));
+
+      // Assert: Joined around the spilled cell by the shortest detour.
+      var cells = PathCells(map);
+      Assert.True(result.Unjoined.Count == 0, $"Unjoined {string.Join(", ", result.Unjoined)}.");
+      Assert.True(!cells.Contains(At(3, 1)) && cells.Count == SizeX + 2, $"Cells: {Describe(map)}.");
+
+      // Assert: The validator finds nothing.
+      var issues = new MapValidator(map, CnfValidMapOpt.Default with { Enabled = true }).Validate().Issues;
+      Assert.True(issues.Count == 0, string.Join("; ", issues.Select(issue => $"{issue.Code}: {issue.Message}")));
+    }
+
+    [Fact]
+    public void Route_ThroughASpillWithinTheInset_StaysStraight()
+    {
+      // Arrange: A 0.2 m wall pushes the box only 0.1 m into cell (3, 1), within a path's 0.15 m inset.
+      var editor = CreateEditor();
+      var map = editor.Map;
+      BoxAgainstTheSouthWall(editor, 0.2f);
+
+      // Act: Join both ends of row 1.
+      var result = Join(editor, At(0, 1), At(SizeX - 1, 1));
+
+      // Assert: One straight run along row 1.
+      var reservation = Assert.Single(Reservations(map));
+      Assert.True(result.Unjoined.Count == 0 && FloorCells(map, reservation).SetEquals(Enumerable.Range(0, SizeX).Select(x => At(x, 1))),
+        $"Cells: {Describe(map)}.");
+    }
+
     [Fact]
     public void Route_DoesNotCrossAHoleInTheFloor()
     {
@@ -324,6 +383,20 @@ public sealed class PathKeeperTests
       // Assert: The corner is unjoined and no reservation was added.
       Assert.True(result.Unjoined.SequenceEqual([corner]) && result.ReservationIds.Count == 0 && map.Entities.Count == 0,
         $"Unjoined {string.Join(", ", result.Unjoined)}, {result.ReservationIds.Count} ids.");
+    }
+
+    [Fact]
+    public void SpilledIntoTarget_IsUnjoined()
+    {
+      // Arrange: A 0.6 m wall pushes the box 0.3 m into cell (3, 1).
+      var editor = CreateEditor();
+      RoutingTests.BoxAgainstTheSouthWall(editor, 0.6f);
+
+      // Act: Join a root, then the spilled cell.
+      var result = Join(editor, At(0, 1), At(3, 1));
+
+      // Assert: The spilled cell is unjoined.
+      Assert.True(result.Unjoined.SequenceEqual([At(3, 1)]), $"Unjoined {string.Join(", ", result.Unjoined)}.");
     }
 
     [Fact]

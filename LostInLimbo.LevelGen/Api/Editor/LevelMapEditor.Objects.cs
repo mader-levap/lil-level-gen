@@ -187,13 +187,17 @@ public sealed partial class LevelMapEditor
   /// unsupported face it touches);</item>
   /// <item><see cref="EnIssueCode.MapEntityOverlap"/>: one per live entity it overlaps, in ascending id order (that
   /// entity, a cell). A <see cref="EnEntityKind.Reserve"/> entity and any other sort overlap when they share a slot
-  /// (the first shared cell); two reservations never do. Any other two entities whose types have a body or a surface
+  /// (the first shared cell), or when the other's drawn box spills out of its own cells into the reservation's box
+  /// (<c>ReservationRules</c>; the spill cell); two reservations never do. Any other two entities whose types have a body or a surface
   /// overlap when their drawn boxes do (touching allowed; the cell of the overlap's centre), a body near a wall counting
   /// up to the wall; a flat surface item never overlaps another flat one beside it, nor a body on the same mount
   /// plane. Entities on the same root are left to the next rule;</item>
   /// <item><see cref="EnIssueCode.MapEntityStackOverlap"/>: one per live <see cref="EnOccupancy.Body"/> entity on the
   /// same root whose box overlaps the spec's (exact test, touching allowed; not its own supports), in ascending id
-  /// order (that entity).</item>
+  /// order (that entity);</item>
+  /// <item><see cref="EnIssueCode.MapEntityHitsFeature"/>: one per live feature, in ascending id order (that feature):
+  /// an entity whose root's footprint misses the feature's box overlaps its drawn box; a reservation has the feature's
+  /// drawn box spill out of its box into the reservation's box.</item>
   /// </list>
   /// The proposed entity has no id yet, so it is never a subject. Footprint and slots: see <see cref="EntityFootprint"/>.
   /// </remarks>
@@ -212,6 +216,22 @@ public sealed partial class LevelMapEditor
   /// <param name="cell">The cell.</param>
   /// <returns>True when the volume is held.</returns>
   internal bool IsVolumeHeld(int spaceId, LilPoint cell) => _occupancy.HasBlockingHolder(new LilSlotRef(spaceId, cell, EnMount.None));
+
+  /// <summary>
+  /// Whether a live entity's or feature's drawn box spills into a box kept clear, as a reservation there would see it
+  /// (<see cref="ReservationRules"/>): for builder parts that place reservations around drawn things
+  /// (<c>PathKeeper</c>). Deterministic.
+  /// </summary>
+  /// <param name="spaceId">Id of a live space.</param>
+  /// <param name="cells">The cells the box keeps; within the coordinate limits.</param>
+  /// <param name="min">Minimum corner of the kept box, metres.</param>
+  /// <param name="max">Maximum corner of the kept box, metres.</param>
+  /// <returns>True when something is drawn into it.</returns>
+  internal bool IsDrawnInto(int spaceId, LilBox cells, System.Numerics.Vector3 min, System.Numerics.Vector3 max)
+  {
+    var keep = ReservationRules.Of(cells, min, max);
+    return FindSpillsInto(spaceId, keep).Count > 0 || FeaturesSpillingInto(Map.Spaces[spaceId - 1], keep).Any();
+  }
 
   /// <summary>
   /// How much room there is above one surface of a live support, in metres, so a builder picks only items whose
@@ -315,7 +335,8 @@ public sealed partial class LevelMapEditor
 
   /// <summary>
   /// One overlap error per live entity it overlaps, ascending id: a reservation against the other sort by slot
-  /// (<see cref="SlotOccupancy.FindReservationConflicts"/>, the first shared cell), anything else also by drawn box
+  /// (<see cref="SlotOccupancy.FindReservationConflicts"/>, the first shared cell), else by a spill of the other's drawn
+  /// box into the reservation's box (<see cref="ReservationRules"/>, the spill cell); anything else also by drawn box
   /// (<see cref="DrawnOverlapRules"/>, the overlap cell) against the entities that take part, found over its drawn cells
   /// grown by one cell (<see cref="DrawnOverlapRules.SearchCells"/>) with everything carried on the grid entities found
   /// there. Entities on its own root are left to <see cref="CollectStackOverlaps"/>.
@@ -324,8 +345,25 @@ public sealed partial class LevelMapEditor
   {
     var overlaps = _occupancy.FindReservationConflicts(entity.Kind, slots);
     var ownRoot = root ?? entity;
-    if (DrawnOverlapRules.Of(Map, entity, type, ownRoot) is { } claimant)
+    if (ReservationRules.Of(entity, type) is { } keep)
     {
+      foreach (var pair in FindSpillsInto(entity.SpaceId, keep))
+        if (!overlaps.ContainsKey(pair.Key)) overlaps.Add(pair.Key, pair.Value);
+    }
+    else if (DrawnOverlapRules.Of(Map, entity, type, ownRoot) is { } claimant)
+    {
+      var spillCells = EntityPlacementRules.DrawnCells(claimant.Cells, claimant.DrawnMin, claimant.DrawnMax);
+      if (spillCells != claimant.Cells) // a drawn box in its own cells spills nowhere
+      {
+        foreach (var id in _occupancy.FindReservationHolders(entity.SpaceId, spillCells))
+        {
+          if (overlaps.ContainsKey(id)) continue;
+          var reservation = Map.Entities[id - 1];
+          if (ReservationRules.Of(reservation, Map.EntityTypes[reservation.Type]) is { } kept
+              && ReservationRules.SpillHit(kept, claimant.Cells, claimant.DrawnMin, claimant.DrawnMax) is { } cell)
+            overlaps.Add(id, cell);
+        }
+      }
       var candidates = _occupancy.FindCandidates(entity.SpaceId, DrawnOverlapRules.SearchCells(claimant));
       foreach (var id in candidates.ToArray())
         if (Map.Entities[id - 1].Support == 0) candidates.UnionWith(CarriedOn(id));
@@ -349,8 +387,14 @@ public sealed partial class LevelMapEditor
   /// </summary>
   private void CollectFeatureHits(LilEntity entity, LilEntityType type, LilEntity root, IssueCollector issues)
   {
-    if (DrawnOverlapRules.Of(Map, entity, type, root) is not { } participant) return;
     var space = Map.Spaces[entity.SpaceId - 1];
+    if (ReservationRules.Of(entity, type) is { } keep)
+    {
+      foreach (var (id, kind) in FeaturesSpillingInto(space, keep))
+        issues.Error(EnIssueCode.MapEntityHitsFeature, $"Feature {id} ({kind}) would be drawn into the reservation.", LilIssueSubject.Feature(id));
+      return;
+    }
+    if (DrawnOverlapRules.Of(Map, entity, type, root) is not { } participant) return;
     foreach (var id in FeatureFitRules.FeaturesIn(space, DrawnOverlapRules.SearchCells(participant)))
     {
       var feature = Map.Features[id - 1];
@@ -376,6 +420,38 @@ public sealed partial class LevelMapEditor
       if ((otherType.Occupancy & EnOccupancy.Body) == 0 || !StackingRules.BoxesOverlap(entity, type, other, otherType)) continue;
       issues.Error(EnIssueCode.MapEntityStackOverlap, $"The entity overlaps live entity {otherId}, carried by the same root {root.Id}.",
         LilIssueSubject.Entity(otherId));
+    }
+  }
+
+  /// <summary>
+  /// The live non-reservation entities whose drawn boxes spill into a kept box (<see cref="ReservationRules"/>), with the
+  /// spill cell, ascending id: found over the kept cells grown by one cell, with everything carried on the grid entities
+  /// found there.
+  /// </summary>
+  private SortedDictionary<int, LilPoint> FindSpillsInto(int spaceId, ReservationRules.Keep keep)
+  {
+    var result = new SortedDictionary<int, LilPoint>();
+    var candidates = _occupancy.FindCandidates(spaceId, ReservationRules.SearchCells(keep));
+    foreach (var id in candidates.ToArray())
+      if (Map.Entities[id - 1].Support == 0) candidates.UnionWith(CarriedOn(id));
+    foreach (var id in candidates)
+    {
+      var other = Map.Entities[id - 1];
+      if (StackingRules.RootOf(Map, other) is not { } otherRoot) continue;
+      if (DrawnOverlapRules.Of(Map, other, Map.EntityTypes[other.Type], otherRoot) is not { } participant) continue;
+      if (ReservationRules.SpillHit(keep, participant.Cells, participant.DrawnMin, participant.DrawnMax) is { } cell) result.Add(id, cell);
+    }
+    return result;
+  }
+
+  /// <summary>The live features whose drawn boxes spill out of their boxes into a kept box, ascending id.</summary>
+  private IEnumerable<(int Id, EnFeatureKind Kind)> FeaturesSpillingInto(LilSpace space, ReservationRules.Keep keep)
+  {
+    foreach (var id in FeatureFitRules.FeaturesIn(space, ReservationRules.SearchCells(keep)))
+    {
+      var feature = Map.Features[id - 1];
+      if (FeatureFitRules.DrawnBoxOf(Map, feature) is { } drawn && ReservationRules.SpillHit(keep, feature.Box, drawn.Min, drawn.Max) is not null)
+        yield return (id, feature.Kind);
     }
   }
 
