@@ -309,6 +309,28 @@ public sealed class DrawnFitTests
     }
 
     [Fact]
+    public void Of_ReservationWithAnInnerBox_IsNotShifted_WhereAPropOfItsTypeIs()
+    {
+      // Arrange: A 1 m crate type with a 0.6 m inner box, against the south wall; as a prop and as a reservation.
+      var editor = CreateEditor(3);
+      var clipping = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.crate.clip", BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 1f),
+        InnerMin = new Vector3(-0.3f, -0.3f, 0f), InnerMax = new Vector3(0.3f, 0.3f, 1f), Occupancy = EnOccupancy.Body,
+      });
+      var prop = Detached(clipping, new Vector3(1.5f, 0.5f, 0f), new LilPoint(1, 0, 0), EnMount.Floor);
+
+      // Act
+      var propFit = Of(editor.Map, prop);
+      var reserveFit = Of(editor.Map, prop with { Kind = EnEntityKind.Reserve });
+
+      // Assert: The prop moves off the wall and the floor; the reservation ignores its inner box and stays in its cell.
+      Assert.True(propFit.Shift != Vector3.Zero, $"Prop shift {propFit.Shift}: the case must shift a prop.");
+      Assert.True(reserveFit.Feasible && reserveFit.Shift == Vector3.Zero && reserveFit.X is null && reserveFit.Y is null && reserveFit.Z is null,
+        $"Reservation shift {reserveFit.Shift}, feasible {reserveFit.Feasible}; a reservation is not fitted.");
+    }
+
+    [Fact]
     public void DrawnBox_GridEntity_IsItsBoxPlusItsShift()
     {
       // Arrange: The 3 m storey's table, clear of the walls, standing on the floor.
