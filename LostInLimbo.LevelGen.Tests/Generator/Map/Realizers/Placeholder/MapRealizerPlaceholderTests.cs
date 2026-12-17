@@ -1909,6 +1909,64 @@ public sealed class MapRealizerPlaceholderTests
     }
 
     [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void HoleAtTheHousesCorner_AwayFromFloorAndRoof_EqualsFullRealizationEachTime(int originZ)
+    {
+      // Arrange: A house 5 high, at every height against the chunk borders (4 layers), realized.
+      var plan = new HousePlan(HousePlan.House(height: 5), [], origin: new LilPoint(13, 13, originZ));
+      MapRealizerPlaceholder.Realize(plan.Editor);
+      var before = plan.Map.Pieces.Count;
+
+      // Act/Assert: Cut three blocks at the corner, one after the other: each time the corner stays filled.
+      var blocks = Enumerable.Range(-4, 3).Select(z => plan.At(HousePlan.X(3, 2, z))).ToList();
+      var holes = new List<int>();
+      foreach (var block in blocks)
+      {
+        holes.Add(plan.CutHole(block));
+        RealizeAndCompare(plan);
+        foreach (var cut in blocks.Take(holes.Count))
+          Assert.True(plan.Map.Pieces.Any(piece => piece.Source.Kind == EnPieceSource.Cells && piece.Position is { X: >= 16, Y: >= 15 }
+            && piece.Position.Z <= cut.Cell.Z + 0.5f && piece.Position.Z + piece.Scale.Z >= cut.Cell.Z + 0.5f), $"No filler at the corner beside {cut}.");
+      }
+
+      // Act/Assert: A fourth one makes the gap too high; without them, as before.
+      holes.Add(plan.CutHole(plan.At(HousePlan.X(3, 2, -5))));
+      RealizeAndCompare(plan);
+      foreach (var hole in holes)
+      {
+        plan.Editor.RemoveOpening(hole);
+        RealizeAndCompare(plan);
+      }
+      Assert.Equal(before, plan.Map.Pieces.Count);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void WallHoleWhereAFloorAndAWallMeet_EditsAtItsFarEnds_EqualFullRealizationEachTime(int originZ)
+    {
+      // Arrange: The largest hole whose sides are both filled, across chunk borders, realized.
+      var plan = HousePlan.WallHole(4, 3, origin: new LilPoint(12, 13, originZ));
+      MapRealizerPlaceholder.Realize(plan.Editor);
+      var before = plan.Map.Pieces.Count;
+
+      // Act/Assert: Remove and restore the wall past each far end, then the floor and the wall at the joint.
+      foreach (var face in new[] { HousePlan.X(3, 1, -1), HousePlan.X(3, 2, -1), HousePlan.X(3, 6, -4), HousePlan.X(3, 6, -5), HousePlan.Z(2, 1, -4), HousePlan.Y(2, 2, -5) })
+      {
+        plan.Clear(plan.At(face));
+        RealizeAndCompare(plan);
+        plan.Set(plan.At(face));
+        RealizeAndCompare(plan);
+        Assert.Equal(before, plan.Map.Pieces.Count);
+      }
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
@@ -1922,7 +1980,7 @@ public sealed class MapRealizerPlaceholderTests
       // Arrange: A random house with gaps over the corner of eight chunks, realized.
       var random = new Random(seed);
       var height = 1 + seed % 4;
-      var plan = HousePlan.Random(random, height, new LilPoint(13, 13, random.Next(0, 4)));
+      var plan = HousePlan.Random(random, height, new LilPoint(13, 13, random.Next(0, 4)), thinSlabs: true);
       MapRealizerPlaceholder.Realize(plan.Editor);
       for (var edit = 0; edit < 15; edit++)
       {

@@ -41,13 +41,13 @@ public sealed class MissingBlocksTests
   private static (bool Found, LilFace Slab, float Half) Ask(PlatformPlan plan, LilPoint position)
   {
     var faces = plan.Space.CreateAccessor();
-    var found = MissingBlocks.TryGetSlab(plan.Map, ref faces, position, out var slab, out var half);
+    var found = MissingBlocks.TryGetPanel(plan.Map, ref faces, position, EnDimension.Z, out var slab, out var half);
     return (found, slab, half);
   }
 
   [Theory]
   [MemberData(nameof(Names))]
-  public void TryGetSlab_Plan_FindsExactlyTheGaps_InEveryVariant(string name)
+  public void TryGetPanel_Plan_FindsExactlyTheGaps_InEveryVariant(string name)
   {
     // Arrange: The plan in four rotations, its missing blocks open or cut by holes, its walls under or on the platform.
     for (var variant = 0; variant < 16; variant++)
@@ -69,11 +69,46 @@ public sealed class MissingBlocksTests
   }
 
   [Theory]
+  [MemberData(nameof(Names))]
+  public void TryGetPanel_PlanOnAnyPlane_FindsTheSameGaps_UpToThreeLayersHigh(string name)
+  {
+    // Arrange: The plan's panels, in its own frame.
+    var plan = new PlatformPlan(Plans[name]);
+    var panels = new List<(LilFaceRef Face, float Thickness)>();
+    foreach (var position in plan.Positions)
+    foreach (var face in new[] { new LilFaceRef(position, EnDimension.Z), new LilFaceRef(position.Move(EnDimension.Z, -1), EnDimension.X), new LilFaceRef(position.Move(EnDimension.Z, -1), EnDimension.Y) })
+    {
+      var half = NotchFillers.PanelHalf(plan.Map, plan.Space.GetFace(face));
+      if (half > 0) panels.Add((face, 2 * half));
+    }
+
+    for (var orientation = 0; orientation < TurnedMap.Orientations; orientation++)
+    {
+      var map = new TurnedMap(orientation);
+      foreach (var (face, thickness) in panels) map.Set(face, thickness);
+      var faces = map.Space.CreateAccessor();
+      // Only the row of four is higher than three layers, when it stands upright.
+      var isTooHigh = name == "four in a row, the limit" && map.Axis(EnDimension.X) == EnDimension.Z;
+
+      foreach (var position in plan.Positions)
+      {
+        // Act: Ask at every position.
+        var placed = map.Face(new LilFaceRef(position, EnDimension.Z));
+        var found = MissingBlocks.TryGetPanel(map.Map, ref faces, placed.Cell, placed.Axis, out _, out var half);
+
+        // Assert: The drawn gaps answer, with the platform's thickness.
+        var expected = plan.Gaps.Contains(position) && !isTooHigh;
+        Assert.True((expected, expected ? PlatformPlan.Slab / 2 : 0) == (found, half), $"{name}, orientation {orientation}, {position}: {found}, {half}.");
+      }
+    }
+  }
+
+  [Theory]
   [InlineData(0)]
   [InlineData(1)]
   [InlineData(2)]
   [InlineData(3)]
-  public void TryGetSlab_MixedThicknesses_GivesTheThinnest_AtEveryPositionOfThePocket(int turns)
+  public void TryGetPanel_MixedThicknesses_GivesTheThinnest_AtEveryPositionOfThePocket(int turns)
   {
     // Arrange: A two-block gap with one thin slab beside its far end.
     var plan = new PlatformPlan(["+-+-+-+", "|# # #|", "+ + + +", "|# # x|", "+ + + +", "|# t x|", "+-+-+-+"], turns);
@@ -88,7 +123,7 @@ public sealed class MissingBlocksTests
   }
 
   [Fact]
-  public void TryGetSlab_OpenSidedCornerByAThinSlab_GivesTheThinnest()
+  public void TryGetPanel_OpenSidedCornerByAThinSlab_GivesTheThinnest()
   {
     // Arrange: A corner block with one open side (the single-block rule) and a thin slab on one side.
     var plan = new PlatformPlan(["+ + +", " # # ", "+ + +", " t x ", "+-+-+-+"]);
@@ -98,7 +133,7 @@ public sealed class MissingBlocksTests
   }
 
   [Fact]
-  public void TryGetSlab_EqualSlabs_TakesTheLowestXThenY()
+  public void TryGetPanel_EqualSlabs_TakesTheLowestXThenY()
   {
     // Arrange: An inner gap; each slab around it with a finish of its own.
     var plan = new PlatformPlan(Plans["inner block"]);
@@ -124,10 +159,11 @@ public sealed class MissingBlocksTests
   {
     // Assert: A realizer that scans the chunks next to a change sees every position whose answer depends on it.
     Assert.True(MissingBlocks.Reach + 1 < Math.Min(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY), $"Reach {MissingBlocks.Reach}.");
+    Assert.True(MissingBlocks.ReachZ + 1 <= ChunkAddressing.ChunkSizeZ, $"Reach along Z {MissingBlocks.ReachZ}.");
   }
 
   [Fact]
-  public void TryGetSlab_SlabAtTheFarEndOfAFullPocket_LiesWithinReach()
+  public void TryGetPanel_SlabAtTheFarEndOfAFullPocket_LiesWithinReach()
   {
     // Arrange: Four blocks in a row; the slab at the far end is thin.
     var plan = new PlatformPlan(["+-+-+-+-+-+-+", "|# x x x x t|", "+ + + + + + +", "|# # # # # #|", "+-+-+-+-+-+-+"]);
@@ -138,7 +174,7 @@ public sealed class MissingBlocksTests
   }
 
   [Fact]
-  public void TryGetSlab_SlabChangesBeyondReach_NeverChangeTheAnswer()
+  public void TryGetPanel_SlabChangesBeyondReach_NeverChangeTheAnswer()
   {
     var gaps = 0;
     for (var seed = 0; seed < 300; seed++)

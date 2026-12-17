@@ -5,31 +5,31 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 
 /// <summary>
-/// Missing blocks of a platform: which missing faces of a Z plane are gaps in a slab, and which slab such a gap stands
-/// in for, so that walls along it can keep the height they have beside the slab (see <see cref="NotchFillers"/>).
+/// Missing blocks of a slab or wall: which missing faces of a plane are gaps in it, and which panel such a gap stands in
+/// for, so that what ends along it can reach as far as it does beside the slab or wall (see <see cref="NotchFillers"/>).
 /// Pure and deterministic; engine-neutral, so any realizer may use it.
 /// </summary>
 /// <remarks>
 /// <para>
-/// A position is a 1×1 face of one Z plane, addressed by the cell above it. It is slab when the face is a panel
-/// (<see cref="NotchFillers.PanelHalf"/>), else missing: never set, cleared or cut by a hole. Each side of a missing
-/// position is slab (the position across is slab, whether or not a wall runs between), else wall (a wall panel stands
-/// on or hangs under that side), else open.
+/// A position is a 1×1 face of one plane, addressed by the cell on its plus side. It has a panel
+/// (<see cref="NotchFillers.PanelHalf"/>) or is missing: never set, cleared or cut by a hole. Each side of a missing
+/// position is a panel (the position across has one, whether or not another panel runs between), else crossed (a
+/// perpendicular panel touches that side, on either side of the plane), else open.
 /// </para>
 /// <para>
-/// Pocket: missing positions connected across open sides. A position across an open side joins when it has a slab or
-/// wall side of its own; otherwise that side is a leak. A pocket counts as a gap when it has at most
-/// <see cref="MaxPocketBlocks"/> positions, no leak, and slab on at least half of its sides. It counts as a whole or not
-/// at all, so no step appears inside a gap.
+/// Pocket: missing positions connected across open sides. A position across an open side joins when it has a panel or
+/// crossed side of its own; otherwise that side is a leak. A pocket counts as a gap when it has at most
+/// <see cref="MaxPocketBlocks"/> positions, spans at most <see cref="MaxPocketHeight"/> layers, has no leak, and panels on
+/// at least half of its sides. It counts as a whole or not at all, so no step appears inside a gap.
 /// </para>
 /// <para>
-/// Single block: a missing position with a slab side also counts when it has no open side, or when it has exactly one,
-/// the position across has no slab side, and either two or more of its own sides are slab or the position across has no
-/// wall side either. So a missing corner block counts though a wall leads on past it, and a wall that merely leaves the
-/// platform does not count as bordering a gap.
+/// Single block: a missing position with a panel side also counts when it has no open side, or when it has exactly one,
+/// the position across has no panel side, and either two or more of its own sides are panels or the position across has no
+/// crossed side either. So a missing corner block of a platform counts though a wall leads on past it, and a wall that
+/// merely leaves the platform does not count as bordering a gap.
 /// </para>
 /// <para>
-/// A gap stands in for the thinnest slab on its slab sides; of equally thin ones, the one at the lowest X, then Y.
+/// A gap stands in for the thinnest panel on its panel sides; of equally thin ones, the one at the lowest X, then Y, then Z.
 /// </para>
 /// </remarks>
 internal static class MissingBlocks
@@ -37,11 +37,17 @@ internal static class MissingBlocks
   /// <summary>Most positions of a pocket that counts as a gap.</summary>
   public const int MaxPocketBlocks = 4;
 
+  /// <summary>Most layers such a pocket spans along Z; only a pocket in a wall can span more than one.</summary>
+  public const int MaxPocketHeight = 3;
+
   /// <summary>
   /// How far, in cells along X and Y, a search reads faces from its position. The sides of a position beyond a full
   /// pocket are never read, so it equals <see cref="MaxPocketBlocks"/>.
   /// </summary>
   public const int Reach = MaxPocketBlocks;
+
+  /// <summary>The same along Z, in a wall: it equals <see cref="MaxPocketHeight"/>.</summary>
+  public const int ReachZ = MaxPocketHeight;
 
   /// <summary>Number of sides of a position.</summary>
   private const int SideCount = 4;
@@ -49,31 +55,32 @@ internal static class MissingBlocks
   /// <summary>What lies along one side of a missing position.</summary>
   private enum EnSide : byte
   {
-    /// <summary>Neither slab nor wall.</summary>
+    /// <summary>Neither of the others.</summary>
     Open,
 
-    /// <summary>A wall panel above or below the plane, and no slab across.</summary>
-    Wall,
+    /// <summary>A perpendicular panel on either side of the plane, and no panel across.</summary>
+    Crossed,
 
-    /// <summary>The position across is slab.</summary>
-    Slab,
+    /// <summary>The position across has a panel.</summary>
+    Panel,
   }
 
   #region Public
 
-  /// <summary>The slab a missing position stands in for.</summary>
+  /// <summary>The panel a missing position stands in for.</summary>
   /// <param name="map">The map (boundary types, openings).</param>
   /// <param name="faces">Reader of the space.</param>
-  /// <param name="position">Cell above the position's face.</param>
-  /// <param name="slab">The slab face (for its finishes); default when false.</param>
+  /// <param name="position">Cell on the plus side of the position's face.</param>
+  /// <param name="normal">Normal of the plane: Z for a slab, X or Y for a wall.</param>
+  /// <param name="panel">The panel's face (for its finishes); default when false.</param>
   /// <param name="half">Half its thickness, metres; 0 when false.</param>
   /// <returns>Whether the position is missing and part of a gap.</returns>
-  public static bool TryGetSlab(LilMap map, ref SpaceAccessor faces, LilPoint position, out LilFace slab, out float half)
+  public static bool TryGetPanel(LilMap map, ref SpaceAccessor faces, LilPoint position, EnDimension normal, out LilFace panel, out float half)
   {
     var best = default(ThinnestPanel);
-    var isGap = NotchFillers.PanelHalf(map, faces.GetFace(new LilFaceRef(position, EnDimension.Z))) == 0
-      && (IsPocket(map, ref faces, position, ref best) || IsSingle(map, ref faces, position, ref best));
-    (slab, half) = isGap ? (best.Face, best.Half) : (default, 0);
+    var isGap = !GapFaces.IsPanel(map, ref faces, position, normal)
+      && (IsPocket(map, ref faces, position, normal, ref best) || IsSingle(map, ref faces, position, normal, ref best));
+    (panel, half) = isGap ? (best.Face, best.Half) : (default, 0);
     return isGap;
   }
 
@@ -81,57 +88,59 @@ internal static class MissingBlocks
 
   #region Gaps
 
-  /// <summary>Whether the pocket of a missing position counts as a gap; offers its slabs to <paramref name="best"/>.</summary>
-  private static bool IsPocket(LilMap map, ref SpaceAccessor faces, LilPoint position, ref ThinnestPanel best)
+  /// <summary>Whether the pocket of a missing position counts as a gap; offers its panels to <paramref name="best"/>.</summary>
+  private static bool IsPocket(LilMap map, ref SpaceAccessor faces, LilPoint position, EnDimension normal, ref ThinnestPanel best)
   {
     Span<LilPoint> pocket = stackalloc LilPoint[MaxPocketBlocks];
     pocket[0] = position;
     var count = 1;
-    var slabSides = 0;
+    var (minZ, maxZ) = (position.Z, position.Z);
+    var panelSides = 0;
     var closedSides = 0;
     for (var at = 0; at < count; at++)
     {
       for (var side = 0; side < SideCount; side++)
       {
-        var across = Across(pocket[at], side);
-        switch (SideOf(map, ref faces, pocket[at], side, out var face, out var half))
+        var across = Across(pocket[at], normal, side);
+        switch (SideOf(map, ref faces, pocket[at], normal, side, out var face, out var half))
         {
-          case EnSide.Slab:
+          case EnSide.Panel:
             best.Offer(across, face, half);
-            slabSides++;
+            panelSides++;
             closedSides++;
             break;
-          case EnSide.Wall:
+          case EnSide.Crossed:
             closedSides++;
             break;
           default:
             if (pocket[..count].IndexOf(across) >= 0) break;
             // Full: whether the position across joins or is a leak, this is no gap (so its sides need no reading).
-            if (count == MaxPocketBlocks) return false;
-            CountSides(map, ref faces, across, out var slabsAcross, out var wallsAcross);
-            if (slabsAcross + wallsAcross == 0) return false;
+            (minZ, maxZ) = (Math.Min(minZ, across.Z), Math.Max(maxZ, across.Z));
+            if (count == MaxPocketBlocks || maxZ - minZ >= MaxPocketHeight) return false;
+            CountSides(map, ref faces, across, normal, out var panelsAcross, out var crossedAcross);
+            if (panelsAcross + crossedAcross == 0) return false;
             pocket[count++] = across;
             break;
         }
       }
     }
-    return slabSides > 0 && 2 * slabSides >= closedSides;
+    return panelSides > 0 && 2 * panelSides >= closedSides;
   }
 
-  /// <summary>Whether a missing position counts as a single missing block; offers its slabs to <paramref name="best"/>.</summary>
-  private static bool IsSingle(LilMap map, ref SpaceAccessor faces, LilPoint position, ref ThinnestPanel best)
+  /// <summary>Whether a missing position counts as a single missing block; offers its panels to <paramref name="best"/>.</summary>
+  private static bool IsSingle(LilMap map, ref SpaceAccessor faces, LilPoint position, EnDimension normal, ref ThinnestPanel best)
   {
-    best = default; // without the slabs of a pocket that did not count
-    var slabSides = 0;
+    best = default; // without the panels of a pocket that did not count
+    var panelSides = 0;
     LilPoint? beyond = null;
     for (var side = 0; side < SideCount; side++)
     {
-      var across = Across(position, side);
-      switch (SideOf(map, ref faces, position, side, out var face, out var half))
+      var across = Across(position, normal, side);
+      switch (SideOf(map, ref faces, position, normal, side, out var face, out var half))
       {
-        case EnSide.Slab:
+        case EnSide.Panel:
           best.Offer(across, face, half);
-          slabSides++;
+          panelSides++;
           break;
         case EnSide.Open when beyond is not null:
           return false;
@@ -140,50 +149,45 @@ internal static class MissingBlocks
           break;
       }
     }
-    if (slabSides == 0) return false;
+    if (panelSides == 0) return false;
     if (beyond is not { } outside) return true;
-    CountSides(map, ref faces, outside, out var slabsOutside, out var wallsOutside);
-    return slabsOutside == 0 && (slabSides >= 2 || wallsOutside == 0);
+    CountSides(map, ref faces, outside, normal, out var panelsOutside, out var crossedOutside);
+    return panelsOutside == 0 && (panelSides >= 2 || crossedOutside == 0);
   }
 
   #endregion
 
   #region Sides
 
-  /// <summary>The position across a side: −X, +X, −Y, +Y.</summary>
-  private static LilPoint Across(LilPoint position, int side) => side switch
-  {
-    0 => position.Move(EnDimension.X, -1),
-    1 => position.Move(EnDimension.X, 1),
-    2 => position.Move(EnDimension.Y, -1),
-    _ => position.Move(EnDimension.Y, 1),
-  };
+  /// <summary>The axis across a side: U for sides 0 and 1, V for 2 and 3.</summary>
+  private static EnDimension AxisOf(EnDimension normal, int side) => side < 2 ? normal.GetU() : normal.GetV();
 
-  /// <summary>What lies along a side of a position, with the slab face across and half its thickness (else default, 0).</summary>
-  private static EnSide SideOf(LilMap map, ref SpaceAccessor faces, LilPoint position, int side, out LilFace slab, out float half)
+  /// <summary>The position across a side: −U, +U, −V, +V.</summary>
+  private static LilPoint Across(LilPoint position, EnDimension normal, int side) =>
+    position.Move(AxisOf(normal, side), side % 2 == 0 ? -1 : 1);
+
+  /// <summary>What lies along a side of a position, with the panel's face across and half its thickness (else default, 0).</summary>
+  private static EnSide SideOf(LilMap map, ref SpaceAccessor faces, LilPoint position, EnDimension normal, int side, out LilFace panel, out float half)
   {
-    var across = Across(position, side);
-    slab = faces.GetFace(new LilFaceRef(across, EnDimension.Z));
-    half = NotchFillers.PanelHalf(map, slab);
-    if (half > 0) return EnSide.Slab;
-    slab = default;
-    // The wall faces belong to the cells on the plus side of the border, above and below the plane.
-    var axis = side < 2 ? EnDimension.X : EnDimension.Y;
-    var above = side % 2 == 0 ? position : across;
-    var isWall = NotchFillers.PanelHalf(map, faces.GetFace(new LilFaceRef(above, axis))) > 0
-      || NotchFillers.PanelHalf(map, faces.GetFace(new LilFaceRef(above.Move(EnDimension.Z, -1), axis))) > 0;
-    return isWall ? EnSide.Wall : EnSide.Open;
+    var across = Across(position, normal, side);
+    half = GapFaces.Half(map, ref faces, across, normal, out panel);
+    if (half > 0) return EnSide.Panel;
+    panel = default;
+    // The crossing faces belong to the cells on the plus side of the border, on both sides of the plane.
+    var border = side % 2 == 0 ? position : across;
+    var isCrossed = GapFaces.Crossing(map, ref faces, border, normal, AxisOf(normal, side), out _) > 0;
+    return isCrossed ? EnSide.Crossed : EnSide.Open;
   }
 
-  /// <summary>Count the slab and wall sides of a position.</summary>
-  private static void CountSides(LilMap map, ref SpaceAccessor faces, LilPoint position, out int slabs, out int walls)
+  /// <summary>Count the panel and crossed sides of a position.</summary>
+  private static void CountSides(LilMap map, ref SpaceAccessor faces, LilPoint position, EnDimension normal, out int panels, out int crossed)
   {
-    (slabs, walls) = (0, 0);
+    (panels, crossed) = (0, 0);
     for (var side = 0; side < SideCount; side++)
     {
-      var kind = SideOf(map, ref faces, position, side, out _, out _);
-      if (kind == EnSide.Slab) slabs++;
-      else if (kind == EnSide.Wall) walls++;
+      var kind = SideOf(map, ref faces, position, normal, side, out _, out _);
+      if (kind == EnSide.Panel) panels++;
+      else if (kind == EnSide.Crossed) crossed++;
     }
   }
 

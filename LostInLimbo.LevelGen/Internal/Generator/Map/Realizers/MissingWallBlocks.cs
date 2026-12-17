@@ -28,10 +28,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 /// </para>
 /// <para>
 /// A run that turns and ends on both sides at a wall inside the slab, not on its outline, goes round a hole: no wall is
-/// missing there, so it borders no gap. But where two walls inside the slab meet at a hole's corner, the post between them
-/// stands in the hole. Each side of the hole that starts there is filled, as deep as the wall in line with it, when it has
-/// at most <see cref="MaxRunBlocks"/> edges and turns inward at its other end too. One such side is enough to take in the
-/// post, so the hole stays a rectangle.
+/// missing there, so it borders no gap. A side of the hole may still be filled for the post in its corner
+/// (<see cref="HoleSides"/>).
 /// </para>
 /// <para>
 /// Wall end: a vertical grid edge with exactly one panel, followed up and down until something lies across it. It borders
@@ -43,7 +41,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 /// </remarks>
 internal static class MissingWallBlocks
 {
-  /// <summary>Most edges of a run that borders a gap, and of a side of a hole that is filled.</summary>
+  /// <summary>Most edges of a run that borders a gap.</summary>
   public const int MaxRunBlocks = 4;
 
   /// <summary>Most edges, one above the other, of a wall end that borders a gap.</summary>
@@ -67,11 +65,12 @@ internal static class MissingWallBlocks
   /// <returns>Whether the edge is a free rim bordering a gap, or of a hole's side that starts at a post.</returns>
   public static bool TryGetRimWall(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, out LilFace wall, out float half)
   {
+    (wall, half) = (default, 0);
+    if (!TryGetFreeRim(map, ref faces, start, axis, out var rim)) return false;
     var best = default(ThinnestPanel);
-    var isGap = TryGetFreeRim(map, ref faces, start, axis, out var rim)
-      && (BordersGap(map, ref faces, rim, ref best) || StartsAtPost(map, ref faces, rim, out best));
-    (wall, half) = isGap ? (best.Face, best.Half) : (default, 0);
-    return isGap;
+    if (!BordersGap(map, ref faces, rim, ref best)) return HoleSides.TryGetPanel(map, ref faces, start, axis, EnDimension.Z, out wall, out half);
+    (wall, half) = (best.Face, best.Half);
+    return true;
   }
 
   /// <summary>The wall that the gap at a vertical edge stands in for.</summary>
@@ -99,9 +98,6 @@ internal static class MissingWallBlocks
 
   #region Runs
 
-  /// <summary>Both directions along an axis, minus first.</summary>
-  private static readonly int[] Directions = [-1, 1];
-
   /// <summary>A rim edge: its minimum end, its direction and the side of it, across, on which the slab lies (−1 or 1).</summary>
   private readonly record struct Rim(LilPoint Start, EnDimension Axis, int SlabSide);
 
@@ -117,7 +113,7 @@ internal static class MissingWallBlocks
   private static bool BordersGap(LilMap map, ref SpaceAccessor faces, Rim first, ref ThinnestPanel best)
   {
     var (blocks, straightEnds, insideEnds, turns) = (1, 0, 0, false);
-    foreach (var direction in Directions)
+    foreach (var direction in GapFaces.Directions)
     {
       var rim = first;
       var heading = direction;
@@ -147,34 +143,6 @@ internal static class MissingWallBlocks
       }
     }
     return turns ? straightEnds == 2 && insideEnds < 2 : straightEnds >= 1;
-  }
-
-  /// <summary>
-  /// Whether a free rim edge that borders no gap is of a hole's side that starts at a post, with the wall in line with it there.
-  /// </summary>
-  private static bool StartsAtPost(LilMap map, ref SpaceAccessor faces, Rim first, out ThinnestPanel wall)
-  {
-    wall = default;
-    var (blocks, posts) = (1, 0);
-    foreach (var direction in Directions)
-    {
-      var (rim, heading) = (first, direction);
-      EnNext next;
-      while ((next = Next(map, ref faces, ref rim, ref heading, ref wall)) == EnNext.Rim)
-        if (++blocks > MaxRunBlocks) return false;
-      if (next == EnNext.InsideWall && IsPostAt(map, ref faces, rim, heading)) posts++;
-      else if (next != EnNext.InnerCorner) return false;
-    }
-    return posts > 0;
-  }
-
-  /// <summary>Whether the side round the corner at the end of a hole's side is free, with a wall in line with it inside the slab.</summary>
-  private static bool IsPostAt(LilMap map, ref SpaceAccessor faces, Rim rim, int heading)
-  {
-    var across = Across(rim.Axis);
-    var vertex = heading > 0 ? rim.Start.Move(rim.Axis, 1) : rim.Start;
-    return WallAt(map, ref faces, EdgeFrom(vertex, across, rim.SlabSide), across, out _) > 0
-      && WallAt(map, ref faces, EdgeFrom(vertex, across, -rim.SlabSide), across, out _) == 0;
   }
 
   /// <summary>What follows a rim edge along the slab's outline.</summary>
@@ -211,9 +179,9 @@ internal static class MissingWallBlocks
     var across = Across(rim.Axis);
     var vertex = direction > 0 ? rim.Start.Move(rim.Axis, 1) : rim.Start;
     // The edge in line beyond the vertex, with the positions on the slab's side of it and on the open side.
-    var ahead = EdgeFrom(vertex, rim.Axis, direction);
-    var isSlabAhead = IsSlab(map, ref faces, Beside(ahead, across, rim.SlabSide));
-    var isSlabOpposite = IsSlab(map, ref faces, Beside(ahead, across, -rim.SlabSide));
+    var ahead = GapFaces.EdgeFrom(vertex, rim.Axis, direction);
+    var isSlabAhead = IsSlab(map, ref faces, GapFaces.Beside(ahead, across, rim.SlabSide));
+    var isSlabOpposite = IsSlab(map, ref faces, GapFaces.Beside(ahead, across, -rim.SlabSide));
     if (isSlabAhead && WallAt(map, ref faces, ahead, rim.Axis, out var wall) is > 0 and var half)
     {
       best.Offer(ahead, wall, half);
@@ -228,9 +196,9 @@ internal static class MissingWallBlocks
 
     // An outer corner turns toward the slab's side, an inner one away from it. At an inner corner a wall may come from
     // under the slab, in line with the edge round the corner: it ends the run for both.
-    if (isSlabAhead && WallAt(map, ref faces, EdgeFrom(vertex, across, rim.SlabSide), across, out _) > 0) return EnNext.Wall;
+    if (isSlabAhead && WallAt(map, ref faces, GapFaces.EdgeFrom(vertex, across, rim.SlabSide), across, out _) > 0) return EnNext.Wall;
     var turned = isSlabAhead ? -rim.SlabSide : rim.SlabSide;
-    var start = EdgeFrom(vertex, across, turned);
+    var start = GapFaces.EdgeFrom(vertex, across, turned);
     if (WallAt(map, ref faces, start, across, out _) > 0) return EnNext.Wall;
     rim = new Rim(start, across, isSlabAhead ? direction : -direction);
     direction = turned;
@@ -249,11 +217,11 @@ internal static class MissingWallBlocks
   {
     end = default;
     var count = 0;
-    foreach (var side in Directions)
+    foreach (var side in GapFaces.Directions)
     {
       foreach (var normal in Horizontal)
       {
-        if (Half(map, ref faces, EdgeFrom(start, Across(normal), side), normal, out _) == 0) continue;
+        if (GapFaces.Half(map, ref faces, GapFaces.EdgeFrom(start, Across(normal), side), normal, out _) == 0) continue;
         end = new WallEnd(normal, side);
         count++;
       }
@@ -296,9 +264,9 @@ internal static class MissingWallBlocks
   /// <summary>Whether a horizontal edge along an axis at a vertex has a wall, or slabs on both sides.</summary>
   private static bool IsClosedAt(LilMap map, ref SpaceAccessor faces, LilPoint vertex, EnDimension axis)
   {
-    foreach (var direction in Directions)
+    foreach (var direction in GapFaces.Directions)
     {
-      var start = EdgeFrom(vertex, axis, direction);
+      var start = GapFaces.EdgeFrom(vertex, axis, direction);
       if (WallAt(map, ref faces, start, axis, out _) > 0) return true;
       if (IsSlab(map, ref faces, start) && IsSlab(map, ref faces, start.Move(Across(axis), -1))) return true;
     }
@@ -312,10 +280,10 @@ internal static class MissingWallBlocks
   private static bool TryGetRimAcross(LilMap map, ref SpaceAccessor faces, LilPoint vertex, WallEnd end, out LilFace wall, out float half)
   {
     (wall, half) = (default, 0);
-    foreach (var direction in Directions)
+    foreach (var direction in GapFaces.Directions)
     {
-      var start = EdgeFrom(vertex, end.Normal, direction);
-      if (IsSlab(map, ref faces, Beside(start, Across(end.Normal), end.Side)) && TryGetRimWall(map, ref faces, start, end.Normal, out wall, out half)) return true;
+      var start = GapFaces.EdgeFrom(vertex, end.Normal, direction);
+      if (IsSlab(map, ref faces, GapFaces.Beside(start, Across(end.Normal), end.Side)) && TryGetRimWall(map, ref faces, start, end.Normal, out wall, out half)) return true;
     }
     return false;
   }
@@ -332,33 +300,15 @@ internal static class MissingWallBlocks
   /// <summary>The other horizontal axis.</summary>
   private static EnDimension Across(EnDimension axis) => axis == EnDimension.X ? EnDimension.Y : EnDimension.X;
 
-  /// <summary>Minimum end of the unit edge leaving a vertex along an axis towards a sign.</summary>
-  private static LilPoint EdgeFrom(LilPoint vertex, EnDimension axis, int direction) => direction > 0 ? vertex : vertex.Move(axis, -1);
-
-  /// <summary>The position (cell above its face) beside a horizontal edge, towards a sign of the axis across it.</summary>
-  private static LilPoint Beside(LilPoint start, EnDimension across, int side) => side > 0 ? start : start.Move(across, -1);
-
   /// <summary>Whether the face under a cell is a slab.</summary>
-  private static bool IsSlab(LilMap map, ref SpaceAccessor faces, LilPoint position) => Half(map, ref faces, position, EnDimension.Z, out _) > 0;
+  private static bool IsSlab(LilMap map, ref SpaceAccessor faces, LilPoint position) => GapFaces.IsPanel(map, ref faces, position, EnDimension.Z);
 
   /// <summary>
   /// The wall standing on a horizontal edge or hanging under it, the thicker of the two (the one below when equal).
   /// </summary>
   /// <returns>Half its thickness; 0 when there is none.</returns>
-  private static float WallAt(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, out LilFace wall)
-  {
-    var below = Half(map, ref faces, start.Move(EnDimension.Z, -1), Across(axis), out var wallBelow);
-    var above = Half(map, ref faces, start, Across(axis), out var wallAbove);
-    wall = above > below ? wallAbove : wallBelow;
-    return above > below ? above : below;
-  }
-
-  /// <summary>Half the thickness of the panel on a face, with the face; 0 when missing.</summary>
-  private static float Half(LilMap map, ref SpaceAccessor faces, LilPoint cell, EnDimension axis, out LilFace face)
-  {
-    face = faces.GetFace(new LilFaceRef(cell, axis));
-    return NotchFillers.PanelHalf(map, face);
-  }
+  private static float WallAt(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, out LilFace wall) =>
+    GapFaces.Crossing(map, ref faces, start, EnDimension.Z, Across(axis), out wall);
 
   #endregion
 }

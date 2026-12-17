@@ -13,8 +13,8 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Map.Realizers;
 /// </summary>
 internal sealed class HousePlan
 {
-  /// <summary>Thicknesses, metres: walls, thin walls, slabs.</summary>
-  public const float Wall = 0.5f, ThinWall = 0.2f, Slab = 0.4f;
+  /// <summary>Thicknesses, metres: walls, thin walls, slabs, thin slabs.</summary>
+  public const float Wall = 0.5f, ThinWall = 0.2f, Slab = 0.4f, ThinSlab = 0.2f;
 
   /// <summary>The editor; space 1 owns 40×40×24 cells around the house.</summary>
   public LevelMapEditor Editor { get; } = new(new LilMap(), 1);
@@ -25,7 +25,7 @@ internal sealed class HousePlan
   /// <summary>The space.</summary>
   public LilSpace Space => Map.Spaces[0];
 
-  /// <summary>The wall, thin wall and slab types.</summary>
+  /// <summary>The wall, thin wall, slab and thin slab types.</summary>
   public ushort WallType { get; }
 
   /// <inheritdoc cref="WallType"/>
@@ -33,6 +33,9 @@ internal sealed class HousePlan
 
   /// <inheritdoc cref="WallType"/>
   public ushort SlabType { get; }
+
+  /// <inheritdoc cref="WallType"/>
+  public ushort ThinSlabType { get; }
 
   /// <summary>Finish of both sides of walls, and of thin walls.</summary>
   public ushort WallFinish { get; }
@@ -65,6 +68,7 @@ internal sealed class HousePlan
     Editor.FillOwners(1, new LilBox(new LilPoint(origin.X - 20, origin.Y - 20, origin.Z - 12), new LilPoint(40, 40, 24)), area);
     (WallType, ThinType, SlabType) =
       (Type("wall", EnBoundaryKind.Wall, Wall), Type("wall.thin", EnBoundaryKind.Wall, ThinWall), Type("slab", EnBoundaryKind.Slab, Slab));
+    ThinSlabType = Type("slab.thin", EnBoundaryKind.Slab, ThinSlab);
     (WallFinish, ThinFinish) = (Editor.AddFinish("wall"), Editor.AddFinish("wall.thin"));
     (Bottom, Top) = (Editor.AddFinish("bottom"), Editor.AddFinish("top"));
     var missing = gaps.ToHashSet();
@@ -109,6 +113,21 @@ internal sealed class HousePlan
   public static IEnumerable<LilFaceRef> SlabOn(int z, int sizeX = 3, int sizeY = 3) =>
     from y in Enumerable.Range(0, sizeY) from x in Enumerable.Range(0, sizeX) select Z(x, y, z);
 
+  /// <summary>
+  /// A wall on x = 3, 5 high, with a hole from y = 2 and z = -4; behind it, against the hole's lower corner, a floor beside
+  /// the hole and a wall below it meet, so each is in line with one side of the hole.
+  /// </summary>
+  public static HousePlan WallHole(int sizeY, int sizeZ, bool isThin = false, LilPoint origin = default)
+  {
+    var facade = from y in Enumerable.Range(0, sizeY + 3) from z in Enumerable.Range(-5, 5) select X(3, y, z);
+    var floor = from x in Enumerable.Range(0, 3) from y in Enumerable.Range(0, 2) select Z(x, y, -4);
+    var wall = Enumerable.Range(0, 3).Select(x => Y(x, 2, -5)).ToList();
+    var hole = from y in Enumerable.Range(2, sizeY) from z in Enumerable.Range(-4, sizeZ) select X(3, y, z);
+    var plan = new HousePlan(facade.Concat(floor).Concat(wall), hole, origin: origin);
+    if (isThin) foreach (var face in wall) plan.Set(plan.At(face), thin: true);
+    return plan;
+  }
+
   /// <summary>A whole house: floor, walls of a height, and a roof on Z = 0.</summary>
   public static IEnumerable<LilFaceRef> House(int sizeX = 3, int sizeY = 3, int height = 2) =>
     Walls(-height, height, sizeX, sizeY).Concat(SlabOn(-height, sizeX, sizeY)).Concat(SlabOn(0, sizeX, sizeY));
@@ -146,9 +165,9 @@ internal sealed class HousePlan
 
   #region Editing (placed addresses)
 
-  /// <summary>Set a placed face: a wall, thin when asked, or a slab.</summary>
+  /// <summary>Set a placed face: a wall or a slab, thin when asked.</summary>
   public void Set(LilFaceRef face, bool thin = false) => Editor.SetFace(1, face, face.Axis == EnDimension.Z
-    ? new LilFace(SlabType, Bottom, Top, 0)
+    ? new LilFace(thin ? ThinSlabType : SlabType, Bottom, Top, 0)
     : thin ? new LilFace(ThinType, ThinFinish, ThinFinish, 0) : new LilFace(WallType, WallFinish, WallFinish, 0));
 
   /// <summary>Clear a placed face.</summary>
@@ -198,7 +217,8 @@ internal sealed class HousePlan
   /// <param name="random">The random source.</param>
   /// <param name="height">Layers.</param>
   /// <param name="origin">Added to every cell.</param>
-  public static HousePlan Random(Random random, int height, LilPoint origin = default)
+  /// <param name="thinSlabs">Whether some blocks of slab are thin, and some single blocks of wall missing halfway up.</param>
+  public static HousePlan Random(Random random, int height, LilPoint origin = default, bool thinSlabs = false)
   {
     const int size = 5;
     var plan = new HousePlan(House(size, size, height), [], origin: origin);
@@ -224,6 +244,13 @@ internal sealed class HousePlan
       plan.Clear(plan.At(Z(random.Next(size), random.Next(size), random.Next(2) == 0 ? 0 : -height)));
     for (var count = random.Next(3); count > 0; count--)
       plan.Set(plan.At(Z(random.Next(-1, size + 1), random.Next(-1, size + 1), random.Next(2) == 0 ? 0 : -height)));
+    if (!thinSlabs) return plan;
+    for (var count = random.Next(2, 12); count > 0; count--)
+    {
+      var slab = plan.At(Z(random.Next(size), random.Next(size), random.Next(3) > 0 ? 0 : -height));
+      if (plan.IsSet(slab)) plan.Set(slab, thin: true);
+    }
+    for (var count = random.Next(1, 5); count > 0; count--) plan.Clear(plan.At(Outer(random.Next(4), random.Next(size), random.Next(-height, 0))));
     return plan;
   }
 }
