@@ -1,0 +1,62 @@
+using System.Numerics;
+
+namespace LostInLimbo.LevelGen.Pictures.Scenes;
+
+/// <summary>What a box of a scene is.</summary>
+internal enum EnBoxKind
+{
+  /// <summary>A block of a wall or slab.</summary>
+  Panel,
+
+  /// <summary>A door or window, with its frame.</summary>
+  Opening,
+
+  /// <summary>A filler the library adds where panels meet.</summary>
+  Filler,
+}
+
+/// <summary>One box to draw, in metres (Z is up).</summary>
+/// <param name="Kind">What it is.</param>
+/// <param name="Min">Minimum corner.</param>
+/// <param name="Max">Maximum corner.</param>
+/// <param name="FinishX">Finish of the sides perpendicular to X.</param>
+/// <param name="FinishY">Finish of the sides perpendicular to Y.</param>
+/// <param name="FinishZ">Finish of the top (and of the bottom, which no view shows).</param>
+internal sealed record SceneBox(EnBoxKind Kind, Vector3 Min, Vector3 Max, string FinishX, string FinishY, string FinishZ)
+{
+  /// <summary>Slack when comparing positions, metres.</summary>
+  public const float Tolerance = 1e-4f;
+
+  /// <summary>The finish of the sides perpendicular to an axis (0 X, 1 Y, 2 Z).</summary>
+  public string Finish(int axis) => axis switch
+  {
+    0 => FinishX,
+    1 => FinishY,
+    2 => FinishZ,
+    _ => throw new ArgumentOutOfRangeException(nameof(axis), axis, "Not an axis index."),
+  };
+
+  /// <summary>The same box with one finish on every side.</summary>
+  public SceneBox WithFinish(string finish) => this with { FinishX = finish, FinishY = finish, FinishZ = finish };
+
+  /// <summary>Whether it lies in a region, borders included.</summary>
+  public bool IsWithin(Vector3 min, Vector3 max) =>
+    Min.X >= min.X - Tolerance && Min.Y >= min.Y - Tolerance && Min.Z >= min.Z - Tolerance
+    && Max.X <= max.X + Tolerance && Max.Y <= max.Y + Tolerance && Max.Z <= max.Z + Tolerance;
+
+  /// <summary>The box after quarter turns about the Z axis (+X to +Y), so that a view shows its other sides.</summary>
+  /// <param name="turns">Number of turns; may be negative.</param>
+  public SceneBox Turned(int turns)
+  {
+    var box = this;
+    for (var turn = ((turns % 4) + 4) % 4; turn > 0; turn--)
+    {
+      box = box with
+      {
+        Min = new Vector3(-box.Max.Y, box.Min.X, box.Min.Z), Max = new Vector3(-box.Min.Y, box.Max.X, box.Max.Z),
+        FinishX = box.FinishY, FinishY = box.FinishX,
+      };
+    }
+    return box;
+  }
+}

@@ -1,0 +1,57 @@
+using LostInLimbo.LevelGen.Pictures.Scenes;
+
+namespace LostInLimbo.LevelGen.Pictures.Drawing;
+
+/// <summary>Colours of a finish by the direction of the side, so that shapes read without light.</summary>
+/// <param name="Top">Upward sides.</param>
+/// <param name="Left">Sides toward +X, on the left of the isometric view.</param>
+/// <param name="Right">Sides toward +Y, on its right.</param>
+internal sealed record Shades(string Top, string Left, string Right)
+{
+  /// <summary>The colour of the side toward plus on an axis (0 X, 1 Y, 2 Z).</summary>
+  public string Of(int axis) => axis switch
+  {
+    0 => Left,
+    1 => Right,
+    2 => Top,
+    _ => throw new ArgumentOutOfRangeException(nameof(axis), axis, "Not an axis index."),
+  };
+}
+
+/// <summary>The colours of every picture.</summary>
+internal static class Palette
+{
+  /// <summary>Lines and normal text.</summary>
+  public const string Ink = "#2b2f36";
+
+  /// <summary>Secondary text and frames.</summary>
+  public const string Grey = "#555b64";
+
+  /// <summary>What is wrong or missing.</summary>
+  public const string Red = "#d62728";
+
+  /// <summary>What was added.</summary>
+  public const string Purple = "#6a4c93";
+
+  /// <summary>Background of row titles.</summary>
+  public const string Band = "#f1f3f5";
+
+  /// <summary>Finish for boxes a picture points out (<see cref="SceneBox.WithFinish"/>).</summary>
+  public const string MarkFinish = "mark";
+
+  /// <summary>Shades by finish.</summary>
+  private static readonly Dictionary<string, Shades> ByFinish = new()
+  {
+    [PanelType.WallFinish] = new("#c3cad3", "#8f99a6", "#aab3bf"),
+    [PanelType.SlabBottomFinish] = new("#f0cf8e", "#b98a3c", "#d9ad5f"),
+    [PanelType.SlabTopFinish] = new("#f0cf8e", "#b98a3c", "#d9ad5f"),
+    ["door"] = new("#b98a68", "#7d5a3a", "#9c7350"),
+    ["window"] = new("#cfe4f5", "#8fbbdc", "#afd0e9"),
+    [MarkFinish] = new("#cdb7ea", "#8a63bb", "#a985d4"),
+  };
+
+  /// <summary>The shades of a finish.</summary>
+  /// <exception cref="ArgumentException">No colour is defined for it.</exception>
+  public static Shades Of(string finish) =>
+    ByFinish.TryGetValue(finish, out var shades) ? shades : throw new ArgumentException($"The palette has no colour for the finish '{finish}'.", nameof(finish));
+}

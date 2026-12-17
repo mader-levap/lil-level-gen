@@ -29,6 +29,8 @@
   <ItemGroup>
     <!-- Allow the main test project to exercise internal types (generator internals, status store). -->
     <InternalsVisibleTo Include="LostInLimbo.LevelGen.Tests" />
+    <!-- Allow the picture tool to realize its small scenes. -->
+    <InternalsVisibleTo Include="LostInLimbo.LevelGen.Pictures" />
   </ItemGroup>
 
   <ItemGroup>

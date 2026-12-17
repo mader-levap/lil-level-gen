@@ -1,0 +1,202 @@
+using System.Numerics;
+using LostInLimbo.LevelGen.Pictures.Scenes;
+
+namespace LostInLimbo.LevelGen.Pictures.Drawing;
+
+/// <summary>A finished picture.</summary>
+/// <param name="Svg">The SVG document.</param>
+/// <param name="Width">Width, pixels.</param>
+/// <param name="Height">Height, pixels.</param>
+internal sealed record RenderedSheet(string Svg, int Width, int Height);
+
+/// <summary>Places the parts of a <see cref="Sheet"/> so that none overlap, and draws them. Deterministic.</summary>
+internal static class SheetRenderer
+{
+  #region Layout constants (pixels)
+
+  /// <summary>Space left and right of everything.</summary>
+  private const float PageMargin = 30;
+
+  /// <summary>Top of the first row below a subtitle of one line.</summary>
+  private const float FirstRowTop = 92;
+
+  /// <summary>Base line of the subtitle's first line, and the height of each.</summary>
+  private const float SubtitleTop = 70, SubtitleLineHeight = 20;
+
+  /// <summary>Height of a row's title band.</summary>
+  private const float BandHeight = 30;
+
+  /// <summary>From the top of a row to its figures, below heading and caption.</summary>
+  private const float FigureTop = 100;
+
+  /// <summary>Space below a row.</summary>
+  private const float RowGap = 28;
+
+  /// <summary>Space left of a figure and between it and its close-up.</summary>
+  private const float CellGap = 16;
+
+  /// <summary>Size of a close-up's frame.</summary>
+  private static readonly Vector2 CloseUpSize = new(260, 340);
+
+  /// <summary>Height of the legend with its spaces.</summary>
+  private const float LegendHeight = 50;
+
+  /// <summary>Estimated width of a character of the subtitle and the legend.</summary>
+  private const float CharacterWidth = 7.4f;
+
+  /// <summary>Size of a colour sample in the legend.</summary>
+  private static readonly Vector2 SampleSize = new(26, 17);
+
+  /// <summary>Space between two entries of the legend.</summary>
+  private const float LegendGap = 36;
+
+  #endregion
+
+  /// <summary>Draw a sheet.</summary>
+  /// <param name="sheet">The sheet; needs a row, and every row a figure.</param>
+  /// <returns>The picture.</returns>
+  public static RenderedSheet Render(Sheet sheet)
+  {
+    if (sheet.Rows.Count == 0 || sheet.Rows.Any(row => row.Figures.Count == 0)) throw new ArgumentException("A picture needs rows with figures.", nameof(sheet));
+    var canvas = new SvgCanvas();
+    canvas.Text(new Vector2(sheet.Width / 2f, 42), sheet.Title, 25, Palette.Ink, EnTextAnchor.Middle, isBold: true);
+    var subtitle = Wrapped(sheet.Subtitle, (int)((sheet.Width - 2 * PageMargin) / CharacterWidth));
+    for (var line = 0; line < subtitle.Count; line++)
+      canvas.Text(new Vector2(sheet.Width / 2f, SubtitleTop + line * SubtitleLineHeight), subtitle[line], 15, Palette.Grey, EnTextAnchor.Middle);
+
+    var cellWidth = (sheet.Width - 2 * PageMargin) / sheet.Rows.Max(row => row.Figures.Count);
+    var scale = sheet.Rows.SelectMany(row => row.Figures).Min(figure => FittingScale(figure, cellWidth, sheet.FigureHeight));
+    var top = FirstRowTop + (subtitle.Count - 1) * SubtitleLineHeight;
+    var drawn = 0;
+    foreach (var row in sheet.Rows)
+    {
+      canvas.Rectangle(new Vector2(PageMargin, top), new Vector2(sheet.Width - 2 * PageMargin, BandHeight), Palette.Band);
+      canvas.Text(new Vector2(PageMargin + CellGap, top + 21), row.Title, 17, Palette.Ink, isBold: true);
+      var height = row.Figures.Max(figure => Height(figure, scale));
+      for (var column = 0; column < row.Figures.Count; column++)
+      {
+        var position = new Vector2(PageMargin + column * cellWidth + CellGap, top);
+        DrawFigure(canvas, row.Figures[column], $"figure{drawn++}", position, cellWidth, height, scale);
+      }
+      top += FigureTop + height + RowGap;
+    }
+    if (sheet.Legend.Count > 0)
+    {
+      DrawLegend(canvas, sheet, top);
+      top += LegendHeight;
+    }
+    var pageHeight = (int)MathF.Ceiling(top);
+    return new RenderedSheet(canvas.ToSvg(sheet.Width, pageHeight), sheet.Width, pageHeight);
+  }
+
+  #region Figures
+
+  /// <summary>The rectangle on the page that a figure's boxes and marks need, seen with a view.</summary>
+  private static (Vector2 Min, Vector2 Max) Bounds(Figure figure, BoxView view) =>
+    view.Bounds(figure.Boxes.Select(box => (box.Min, box.Max)).Concat(figure.Marks.Select(mark => (mark.Min, mark.Max))).Select(box => Turned(box, figure.Turns)));
+
+  /// <summary>The largest scale at which a figure fits its cell.</summary>
+  private static float FittingScale(Figure figure, float cellWidth, float height)
+  {
+    var (min, max) = Bounds(figure, new BoxView(figure.View, 1, Vector2.Zero));
+    var width = cellWidth - 2 * CellGap - (figure.CloseUp is null ? 0 : CloseUpSize.X + CellGap);
+    return MathF.Min(width / (max.X - min.X), height / (max.Y - min.Y));
+  }
+
+  /// <summary>Height a figure needs, with its close-up.</summary>
+  private static float Height(Figure figure, float scale)
+  {
+    var (min, max) = Bounds(figure, new BoxView(figure.View, scale, Vector2.Zero));
+    return MathF.Max(max.Y - min.Y, figure.CloseUp is null ? 0 : CloseUpSize.Y);
+  }
+
+  /// <summary>Draw a figure with its texts and close-up.</summary>
+  private static void DrawFigure(SvgCanvas canvas, Figure figure, string id, Vector2 position, float cellWidth, float height, float scale)
+  {
+    canvas.Text(position + new Vector2(0, 56), figure.Heading, 17, Palette.Ink, isBold: true);
+    if (figure.Caption.Length > 0) canvas.Text(position + new Vector2(0, 78), figure.Caption, 15, figure.CaptionColour, isBold: true);
+
+    var (min, max) = Bounds(figure, new BoxView(figure.View, scale, Vector2.Zero));
+    var top = position + new Vector2(0, FigureTop);
+    var view = new BoxView(figure.View, scale, top + new Vector2(0, (height - (max.Y - min.Y)) / 2) - min);
+    canvas.Group(id, () =>
+    {
+      BoxPainter.Draw(canvas, figure.Boxes.Select(box => box.Turned(figure.Turns)).ToList(), view);
+      foreach (var mark in figure.Marks) DrawMark(canvas, mark, figure.Turns, view);
+    });
+    if (figure.CloseUp is { } closeUp)
+    {
+      var centre = view.Project(Turned((closeUp.Centre, closeUp.Centre), figure.Turns).Min);
+      var frame = new Vector2(position.X + cellWidth - 2 * CellGap - CloseUpSize.X, top.Y + (height - CloseUpSize.Y) / 2);
+      var part = CloseUpSize / closeUp.Zoom;
+      canvas.Line(centre + new Vector2(part.X / 2, 0), frame + new Vector2(0, CloseUpSize.Y / 2), Palette.Grey, 1.3f);
+      canvas.Rectangle(centre - part / 2, part, "none", Palette.Grey, 1.3f);
+      canvas.Magnified(id, centre, closeUp.Zoom, frame, CloseUpSize);
+    }
+    foreach (var label in figure.Labels) DrawLabel(canvas, label, view.Project(Turned((label.Tip, label.Tip), figure.Turns).Min));
+  }
+
+  /// <summary>Draw a mark's visible sides.</summary>
+  private static void DrawMark(SvgCanvas canvas, Mark mark, int turns, BoxView view)
+  {
+    var (min, max) = Turned((mark.Min, mark.Max), turns);
+    foreach (var axis in view.VisibleAxes)
+    {
+      var (u, v) = axis switch { 0 => (1, 2), 1 => (0, 2), _ => (0, 1) };
+      var corners = new Vector2[4];
+      for (var corner = 0; corner < 4; corner++)
+      {
+        var at = max;
+        at[u] = corner is 1 or 2 ? max[u] : min[u];
+        at[v] = corner >= 2 ? max[v] : min[v];
+        corners[corner] = view.Project(at);
+      }
+      canvas.Polygon(corners, mark.Colour, mark.Colour, 1.6f, opacity: 0.28f, dashes: "5 3");
+    }
+  }
+
+  /// <summary>Draw a label; its text goes away from the position.</summary>
+  private static void DrawLabel(SvgCanvas canvas, Label label, Vector2 tip)
+  {
+    var at = tip + label.Offset;
+    canvas.Line(at, tip, label.Colour, 1.5f);
+    var isLeft = label.Offset.X < 0;
+    canvas.Text(at + new Vector2(isLeft ? -6 : 6, 5), label.Text, 15, label.Colour, isLeft ? EnTextAnchor.End : EnTextAnchor.Start, isBold: true);
+  }
+
+  /// <summary>A region after quarter turns.</summary>
+  private static (Vector3 Min, Vector3 Max) Turned((Vector3 Min, Vector3 Max) region, int turns)
+  {
+    var box = new SceneBox(EnBoxKind.Panel, region.Min, region.Max, "", "", "").Turned(turns);
+    return (box.Min, box.Max);
+  }
+
+  #endregion
+
+  /// <summary>A text split at spaces into lines of at most some characters; a longer word gets a line of its own. At least one line.</summary>
+  private static List<string> Wrapped(string text, int length)
+  {
+    var lines = new List<string> { "" };
+    foreach (var word in text.Split(' '))
+    {
+      if (lines[^1].Length == 0) lines[^1] = word;
+      else if (lines[^1].Length + 1 + word.Length <= length) lines[^1] += " " + word;
+      else lines.Add(word);
+    }
+    return lines;
+  }
+
+  /// <summary>Draw the legend, centred.</summary>
+  private static void DrawLegend(SvgCanvas canvas, Sheet sheet, float top)
+  {
+    const float textGap = 8;
+    float WidthOf(LegendEntry entry) => SampleSize.X + textGap + entry.Text.Length * CharacterWidth;
+    var x = (sheet.Width - sheet.Legend.Sum(WidthOf) - (sheet.Legend.Count - 1) * LegendGap) / 2;
+    foreach (var entry in sheet.Legend)
+    {
+      canvas.Rectangle(new Vector2(x, top), SampleSize, entry.Fill, entry.Stroke, 1.5f);
+      canvas.Text(new Vector2(x + SampleSize.X + textGap, top + 14), entry.Text, 15, Palette.Ink);
+      x += WidthOf(entry) + LegendGap;
+    }
+  }
+}

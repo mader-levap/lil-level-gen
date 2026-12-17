@@ -1,0 +1,111 @@
+using System.Numerics;
+using System.Xml.Linq;
+using LostInLimbo.LevelGen.Pictures.Drawing;
+using LostInLimbo.LevelGen.Pictures.Scenes;
+
+namespace LostInLimbo.LevelGen.Tests.Pictures.Drawing;
+
+/// <summary>Tests of <see cref="SheetRenderer"/>: texts, turns, marks and what fits where.</summary>
+public sealed class SheetRendererTests
+{
+  /// <summary>A box 3 long along X, with a finish of its own on the sides toward Y.</summary>
+  private static readonly SceneBox Box = new(EnBoxKind.Panel, Vector3.Zero, new Vector3(3, 1, 1), PanelType.WallFinish, "door", PanelType.WallFinish);
+
+  /// <summary>A sheet with one row.</summary>
+  private static Sheet SheetOf(params Figure[] figures) => new("Title", "Subtitle", [new SheetRow("Row", figures)], []);
+
+  /// <summary>Every position of the elements of a kind.</summary>
+  private static List<Vector2> Points(XDocument svg, Func<XElement, bool> isWanted) =>
+    (from polygon in svg.Descendants() where polygon.Name.LocalName == "polygon" && isWanted(polygon)
+      from point in polygon.Attribute("points")!.Value.Split(' ')
+      let parts = point.Split(',')
+      select new Vector2(float.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture), float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture))).ToList();
+
+  [Fact]
+  public void Render_SpecialCharacters_AreEscaped()
+  {
+    // Act: parsing fails when they aren't.
+    var svg = XDocument.Parse(SheetRenderer.Render(SheetOf(new Figure("a < b & \"c\"", [Box]))).Svg);
+
+    // Assert
+    Assert.Contains(svg.Descendants(), element => element.Name.LocalName == "text" && element.Value == "a < b & \"c\"");
+  }
+
+  [Fact]
+  public void Render_Turned_ShowsTheOtherSide()
+  {
+    // Arrange: the side toward −Y of this box is the one toward +X after a quarter turn.
+    var shades = Palette.Of("door");
+
+    // Act
+    var (plain, turned) = (SheetRenderer.Render(SheetOf(new Figure("f", [Box]))).Svg, SheetRenderer.Render(SheetOf(new Figure("f", [Box]) { Turns = 1 })).Svg);
+
+    // Assert
+    Assert.True(plain.Contains(shades.Right) && !plain.Contains(shades.Left), "Unturned, the side is on the right.");
+    Assert.True(turned.Contains(shades.Left) && !turned.Contains(shades.Right), "Turned, it is on the left.");
+  }
+
+  [Theory]
+  [InlineData(1)]
+  [InlineData(3)]
+  public void Render_Figures_StayInTheirCellsAndOnThePage(int count)
+  {
+    // Arrange: a mark reaches beyond the box; a close-up takes its own space.
+    var mark = new Mark(new Vector3(-1), new Vector3(5), Palette.Red);
+    var figures = Enumerable.Range(0, count).Select(_ => new Figure("f", [Box]) { Marks = [mark], CloseUp = new CloseUp(new Vector3(3, 1, 0), 2) }).ToArray();
+    var sheet = SheetOf(figures) with { FigureHeight = 300 };
+
+    // Act
+    var picture = SheetRenderer.Render(sheet);
+    var svg = XDocument.Parse(picture.Svg);
+
+    // Assert
+    var groups = svg.Descendants().Where(element => element.Name.LocalName == "g" && element.Attribute("id") is not null).ToList();
+    Assert.True(groups.Count == count, $"Expected {count} figures, got {groups.Count}.");
+    var cellWidth = (sheet.Width - 60f) / count;
+    for (var index = 0; index < count; index++)
+    {
+      var points = Points(svg, polygon => polygon.Parent == groups[index]);
+      var (left, frameLeft) = (30 + index * cellWidth, 30 + (index + 1) * cellWidth - 260);
+      Assert.True(points.All(point => point.X >= left && point.X <= frameLeft), $"Figure {index} leaves its part of the cell.");
+      Assert.True(points.All(point => point.Y >= 190 && point.Y <= picture.Height), $"Figure {index} covers texts or leaves the page.");
+      Assert.True(points.Max(point => point.Y) - points.Min(point => point.Y) <= 300.1f, $"Figure {index} is too high.");
+    }
+  }
+
+  [Fact]
+  public void Render_LongSubtitle_WrapsWithoutLosingWords()
+  {
+    // Arrange
+    var subtitle = string.Join(' ', Enumerable.Range(0, 80).Select(index => $"word{index}"));
+    var sheet = SheetOf(new Figure("f", [Box])) with { Subtitle = subtitle, Width = 800 };
+
+    // Act
+    var (picture, plain) = (SheetRenderer.Render(sheet), SheetRenderer.Render(sheet with { Subtitle = "short" }));
+    var lines = XDocument.Parse(picture.Svg).Descendants().Where(element => element.Name.LocalName == "text" && element.Value.StartsWith("word", StringComparison.Ordinal)).Select(element => element.Value).ToList();
+
+    // Assert
+    Assert.True(lines.Count > 1 && lines.All(line => line.Length <= 100), $"Expected several short lines, got {lines.Count}.");
+    Assert.Equal(subtitle, string.Join(' ', lines));
+    Assert.True(picture.Height - plain.Height == 20 * (lines.Count - 1), "What follows moves down.");
+  }
+
+  [Fact]
+  public void Render_LabelsAndLegend_AreDrawn()
+  {
+    // Arrange
+    var sheet = SheetOf(new Figure("f", [Box]) { Labels = [new Label(Vector3.Zero, new Vector2(-40, 10), "left"), new Label(Vector3.Zero, new Vector2(40, 10), "right")] })
+      with { Legend = [new LegendEntry("walls", "#123456")] };
+
+    // Act
+    var svg = SheetRenderer.Render(sheet).Svg;
+
+    // Assert: a text goes away from its position.
+    Assert.Matches("text-anchor=\"end\"[^>]*>left<", svg);
+    Assert.Matches("text-anchor=\"start\"[^>]*>right<", svg);
+    Assert.Contains("#123456", svg);
+  }
+
+  [Fact]
+  public void Render_WithoutFigures_Throws() => Assert.Throws<ArgumentException>(() => SheetRenderer.Render(new Sheet("t", "s", [], [])));
+}

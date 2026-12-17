@@ -149,6 +149,29 @@ Exit codes: 0 = no errors, 1 = at least one run with errors, 2 = invalid argumen
 
 Timing in the report is generation time measured by the library (`GenerationStatus.Elapsed`): exact, without polling delay. The timing section also has an allocation table and the CSV an `AllocatedKb` column: bytes allocated process-wide while each run generated (`GC.GetTotalAllocatedBytes`, without the consumer copy made by `World()`); exact only with `--parallel 1`. The CSV also has `WallMs`, the harness' wall time including status polling (the harness spins for the first 2 ms, then sleeps, so runs longer than that may round up to the ~15 ms OS timer tick on Windows). Before measuring, the harness generates `--warmup` untimed levels in parallel (own `warmup-i` seeds, both builders, all difficulties) and runs with tiered JIT disabled, so measured runs see fully compiled code. Parallel runs still share the CPU; use `--parallel 1` for the cleanest numbers. The report's slowest-runs table has a Comment column with likely reasons: first run on a harness thread, JIT or garbage collection during the run (process-wide counters, so likely rather than proven), or a comparison with runs of the same builder and Size (heavy level vs. outlier worth a `dump`).
 
+### Pictures
+
+`LostInLimbo.LevelGen.Pictures` draws small scenes (walls, floors, roofs, holes, doors, windows) as SVG, for docs and questions. It builds a real map of each scene, lets the library realize it, and draws the resulting boxes in their finishes, so a picture shows what the editor app would draw. Stairs, entities and generated levels are not supported.
+
+```bash
+dotnet run --project LostInLimbo.LevelGen.Pictures -- list
+dotnet run --project LostInLimbo.LevelGen.Pictures -- draw small-annex
+dotnet run --project LostInLimbo.LevelGen.Pictures -- draw small-annex --out some/folder/annex.svg --no-png
+```
+
+Pictures go to `LostInLimbo.LevelGen.Pictures/Out/` (gitignored) unless `--out` names a file; copy those worth keeping to the `img/` folder of their document. The PNG beside the SVG needs Chrome or Edge; without either only the SVG is written. `LIL_PICTURES_BROWSER` may hold the path of another Chromium-based browser.
+
+**New picture:** add a class to `Pictures/` that implements `IPicture` and list it in `PictureCatalog`. `SmallAnnex` is a short example. `Scenes()` builds the scenes from `Faces` helpers with `Add`, `Remove` and `Cut`; `Layout()` gives rows of figures with captions and, as needed, marks, labels, close-ups, quarter turns or a view from above. The renderer picks the scale and places everything.
+
+**Before and after:** the tool can be built against another version of the library, for example in a git worktree, to save its boxes:
+
+```bash
+dotnet run --project LostInLimbo.LevelGen.Pictures -p:LibraryDir=<absolute path of its LostInLimbo.LevelGen folder> -- boxes filler-direction-effects --out before.txt
+dotnet run --project LostInLimbo.LevelGen.Pictures -- draw filler-direction-effects --before before.txt
+```
+
+A version older than the tool first needs the line `<InternalsVisibleTo Include="LostInLimbo.LevelGen.Pictures" />` in its project file.
+
 ### Profiling
 
 Usually, we will profile SeedSweep runs. You will need `dotnet-trace`, `speedscope` and `dotnet-counters`:

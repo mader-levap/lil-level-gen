@@ -65,12 +65,20 @@ lil-level-gen/
  │   ├─ Export/                     - Markdown/CSV output and result folders.
  │   ├─ Runner/                     - Generation and graph analysis.
  │   └─ TestResults/                - Sweep output, gitignored.
- └─ LostInLimbo.LevelGen.Tests/     - Tests for both LevelGen and SeedSweep.
+ ├─ LostInLimbo.LevelGen.Pictures/  - Picture tool (console app, net8.0).
+ │   ├─ Program.cs                  - Entry point only.
+ │   ├─ Cli/                        - Command-line parsing.
+ │   ├─ Scenes/                     - Small maps and the boxes the library makes of them.
+ │   ├─ Drawing/                    - Isometric and top view, sheet layout, SVG, PNG.
+ │   ├─ Pictures/                   - One class per picture.
+ │   └─ Out/                        - Drawn pictures, gitignored.
+ └─ LostInLimbo.LevelGen.Tests/     - Tests for LevelGen, SeedSweep and Pictures.
 ```
 
 - `LostInLimbo.LevelGen` contains all generator code.
-- `LostInLimbo.LevelGen.Tests` contains unit and integration tests, including tests of the seed sweep harness (`SeedSweep/`).
+- `LostInLimbo.LevelGen.Tests` contains unit and integration tests, including tests of the seed sweep harness (`SeedSweep/`) and the picture tool (`Pictures/`).
 - `LostInLimbo.LevelGen.SeedSweep` generates many levels through the public API and reports errors and suspicious results. It may do file and console I/O (it is not generator code) and must use only the public library API.
+- `LostInLimbo.LevelGen.Pictures` draws small scenes as SVG from the library's own boxes and colours. Use it whenever walls, floors, openings or fillers are to be visualized. It may do file and console I/O and use internal types.
 - Editor, Godot, Unity, and other engine-specific code must not be added to this library project.
 
 ## Basic commands
@@ -99,6 +107,13 @@ Seed sweep: mass generation with error and suspicious-result report. It is not p
 ```bash
 dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release
 dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release -- dump <index>
+```
+
+Pictures: draw a scene as SVG and PNG into `LostInLimbo.LevelGen.Pictures/Out/`. See README.md for adding one.
+
+```bash
+dotnet run --project LostInLimbo.LevelGen.Pictures -- list
+dotnet run --project LostInLimbo.LevelGen.Pictures -- draw <picture>
 ```
 
 Pack library (only when explicitly asked):

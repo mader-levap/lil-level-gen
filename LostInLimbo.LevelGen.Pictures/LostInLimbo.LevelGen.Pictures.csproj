@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Pictures for docs and questions: builds small scenes with the library and draws its real boxes and colours as SVG.
+    See the "Pictures" section of README.md for the command line.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- Another version of the library, for "before" boxes: -p:LibraryDir=<its LostInLimbo.LevelGen folder>. Built apart. -->
+  <PropertyGroup Condition="'$(LibraryDir)' != ''">
+    <OutputPath>bin\OtherLibrary\</OutputPath>
+    <IntermediateOutputPath>obj\OtherLibrary\</IntermediateOutputPath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(LibraryDir)' == ''">
+    <LibraryDir>..\LostInLimbo.LevelGen</LibraryDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(LibraryDir)\LostInLimbo.LevelGen.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Lets the tool find its own folder for the default output location. -->
+    <AssemblyMetadata Include="ProjectDirectory" Value="$(MSBuildProjectDirectory)" />
+    <InternalsVisibleTo Include="LostInLimbo.LevelGen.Tests" />
+  </ItemGroup>
+
+</Project>

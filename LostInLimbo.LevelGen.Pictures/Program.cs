@@ -1,0 +1,85 @@
+using System.Reflection;
+using LostInLimbo.LevelGen.Pictures.Cli;
+using LostInLimbo.LevelGen.Pictures.Drawing;
+using LostInLimbo.LevelGen.Pictures.Pictures;
+using LostInLimbo.LevelGen.Pictures.Scenes;
+
+namespace LostInLimbo.LevelGen.Pictures;
+
+/// <summary>Entry point of the picture tool: parses arguments and writes a picture, or its boxes, to a file.</summary>
+internal static class Program
+{
+  /// <summary>Exit code: done.</summary>
+  public const int ExitOk = 0;
+
+  /// <summary>Exit code: invalid arguments or files.</summary>
+  public const int ExitErrors = 1;
+
+  /// <summary>Entry point.</summary>
+  /// <param name="args">Command-line arguments.</param>
+  /// <returns>Exit code, see <see cref="ExitOk"/> and <see cref="ExitErrors"/>.</returns>
+  internal static int Main(string[] args)
+  {
+    Console.OutputEncoding = System.Text.Encoding.UTF8;
+    var (options, errors) = PictureOptionsParser.Parse(args);
+    if (errors.Count > 0)
+    {
+      foreach (var error in errors) Console.Error.WriteLine($"error: {error}");
+      Console.Error.WriteLine();
+      Console.Error.WriteLine(PictureOptionsParser.Usage);
+      return ExitErrors;
+    }
+    switch (options.Command)
+    {
+      case EnPictureCommand.Help:
+        Console.WriteLine(PictureOptionsParser.Usage);
+        return ExitOk;
+      case EnPictureCommand.List:
+        foreach (var picture in PictureCatalog.All) Console.WriteLine($"{picture.Name}: {picture.Description}");
+        return ExitOk;
+      default:
+        return Write(options);
+    }
+  }
+
+  /// <summary>Write a picture or its boxes.</summary>
+  private static int Write(PictureOptions options)
+  {
+    var picture = PictureCatalog.Find(options.Picture)!; // the parser accepts known names only
+    var isDraw = options.Command == EnPictureCommand.Draw;
+    var path = Path.GetFullPath(options.Out ?? Path.Combine(DefaultFolder, picture.Name + (isDraw ? ".svg" : ".boxes.txt")));
+    try
+    {
+      Directory.CreateDirectory(Path.GetDirectoryName(path)!); // a file's full path always has a folder
+      if (!isDraw)
+      {
+        File.WriteAllText(path, BoxFile.Write(PictureCatalog.BoxesOf(picture)));
+        Console.WriteLine(path);
+        return ExitOk;
+      }
+      var before = options.Before is null ? null : BoxFile.Read(File.ReadAllText(options.Before));
+      var sheet = PictureCatalog.Draw(picture, before);
+      File.WriteAllText(path, sheet.Svg);
+      Console.WriteLine(path);
+      if (!options.WithPng) return ExitOk;
+      var png = Path.ChangeExtension(path, ".png");
+      Console.WriteLine(BrowserPng.TryRender(path, png, sheet.Width, sheet.Height) is { } problem ? $"No PNG: {problem}." : png);
+      return ExitOk;
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FormatException or ArgumentException)
+    {
+      Console.Error.WriteLine($"error: {exception.Message}");
+      return ExitErrors;
+    }
+  }
+
+  /// <summary>Folder for results: <c>Out</c> in this project's folder, or in the working directory when that isn't known.</summary>
+  private static string DefaultFolder
+  {
+    get
+    {
+      var project = typeof(Program).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(attribute => attribute.Key == "ProjectDirectory")?.Value;
+      return Path.Combine(string.IsNullOrEmpty(project) ? Directory.GetCurrentDirectory() : project, "Out");
+    }
+  }
+}

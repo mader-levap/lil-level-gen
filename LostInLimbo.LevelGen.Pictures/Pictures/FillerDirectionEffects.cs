@@ -1,0 +1,65 @@
+using System.Numerics;
+using LostInLimbo.LevelGen.Pictures.Drawing;
+using LostInLimbo.LevelGen.Pictures.Scenes;
+
+namespace LostInLimbo.LevelGen.Pictures.Pictures;
+
+/// <summary>
+/// Three places where walls were once filled and coloured otherwise than floors and roofs. With older boxes it shows both
+/// versions, the notches marked.
+/// </summary>
+internal sealed class FillerDirectionEffects : IPicture
+{
+  /// <inheritdoc/>
+  public string Name => "filler-direction-effects";
+
+  /// <inheritdoc/>
+  public string Description => "Wall ends filled like the edges of floors and roofs, and wall colour beside gaps (older boxes: before and now).";
+
+  /// <inheritdoc/>
+  public IReadOnlyList<Scene> Scenes() =>
+  [
+    new Scene("edge").Add(Faces.House(4, 4, 4)).Remove(from x in Enumerable.Range(0, 4) from face in new[] { Faces.Z(x, 3, 0), Faces.Y(x, 4, -1) } select face),
+    new Scene("tall-hole").Add(Faces.House(4, 4, 5)).Remove(from y in Enumerable.Range(2, 2) from z in Enumerable.Range(-4, 3) select Faces.X(4, y, z)),
+    new Scene("top-hole").Add(Faces.House(4, 4, 5)).Remove([Faces.X(4, 3, -1)]),
+  ];
+
+  /// <inheritdoc/>
+  public Sheet Layout(PictureBoxes boxes)
+  {
+    var edge = new CloseUp(new Vector3(4.1f, 3.9f, -0.35f), 2.5f);
+    var tall = new CloseUp(new Vector3(4.1f, 3.3f, -2.5f), 1.6f);
+    var top = new CloseUp(new Vector3(4.2f, 3.5f, -0.45f), 2.7f);
+    var rows = new[]
+    {
+      Row("1. Roof and side wall missing along a corner, 1 wide × 4 long", "edge", edge,
+        "The front wall’s end keeps a notch", [new Mark(new Vector3(3.75f, 3, 0), new Vector3(4.25f, 4.25f, 0.2f), Palette.Red), new Mark(new Vector3(3.75f, 4, -1), new Vector3(4.25f, 4.25f, 0), Palette.Red)],
+        "Filled, round the corner too", new Mark(new Vector3(3.75f, 3, -1), new Vector3(4.25f, 4.25f, 0.2f), Palette.Purple)),
+      Row("2. A hole 3 high × 2 wide beside a wall, one layer below the roof", "tall-hole", tall,
+        "The side wall’s end keeps a notch", [new Mark(new Vector3(4, 3.75f, -4), new Vector3(4.25f, 4.25f, -1), Palette.Red)],
+        "Filled, as when the hole touches the roof", new Mark(new Vector3(3.75f, 3.75f, -4), new Vector3(4.25f, 4.25f, -1), Palette.Purple)),
+      Row("3. A 1 × 1 hole that touches the roof (fillers in their own colours)", "top-hole", top,
+        "The strip above the hole is roof-coloured on the wall", [], "The strip takes the wall’s colour; its underside stays ceiling", null),
+    };
+    return new Sheet("Walls filled like floors and roofs, and wall colour beside gaps",
+      "House of 4 × 4 m, walls 0.5 m, floor and roof 0.4 m thick, seen from outside, with a close-up beside each. Drawn from the library’s own boxes.",
+      rows,
+      [
+        new LegendEntry("walls", Palette.Of(PanelType.WallFinish).Left), new LegendEntry("floor and roof", Palette.Of(PanelType.SlabTopFinish).Right),
+        new LegendEntry("filled at the gap (coloured in 1 and 2 only)", Palette.Of(Palette.MarkFinish).Right),
+        .. boxes.HasBefore ? [new LegendEntry("notch", "#f4b9b9", Palette.Red)] : Array.Empty<LegendEntry>(),
+      ])
+    {
+      Width = boxes.HasBefore ? 1500 : 800,
+    };
+
+    // The older version, when given, beside this one; the fillers within a region are coloured in this one.
+    SheetRow Row(string title, string scene, CloseUp closeUp, string beforeCaption, IReadOnlyList<Mark> notches, string nowCaption, Mark? filled)
+    {
+      var now = boxes.Now(scene).Select(box => filled is not null && box.Kind == EnBoxKind.Filler && box.IsWithin(filled.Min, filled.Max) ? box.WithFinish(Palette.MarkFinish) : box).ToList();
+      var nowFigure = new Figure("Now", now) { Caption = nowCaption, CaptionColour = filled?.Colour ?? Palette.Ink, CloseUp = closeUp };
+      if (!boxes.HasBefore) return new SheetRow(title, [nowFigure]);
+      return new SheetRow(title, [new Figure("Before", boxes.Before(scene)) { Caption = beforeCaption, CaptionColour = Palette.Red, Marks = notches, CloseUp = closeUp }, nowFigure]);
+    }
+  }
+}

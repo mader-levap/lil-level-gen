@@ -25,6 +25,8 @@
     <ProjectReference Include="..\LostInLimbo.LevelGen\LostInLimbo.LevelGen.csproj" />
     <!-- Allows unit tests of the seed sweep harness (parser, analyzer, runner). -->
     <ProjectReference Include="..\LostInLimbo.LevelGen.SeedSweep\LostInLimbo.LevelGen.SeedSweep.csproj" />
+    <!-- Allows unit tests of the picture tool (scenes, drawing, parser). -->
+    <ProjectReference Include="..\LostInLimbo.LevelGen.Pictures\LostInLimbo.LevelGen.Pictures.csproj" />
   </ItemGroup>
 
 </Project>
