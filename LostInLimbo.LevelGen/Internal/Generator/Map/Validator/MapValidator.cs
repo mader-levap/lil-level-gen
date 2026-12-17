@@ -66,7 +66,7 @@ internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options)
       () =>
       {
         MapGeometryChecks.Check(_map!, issues, cancellationToken);
-        MapObjectChecks.Check(_map!, issues, cancellationToken);
+        MapObjectChecks.Check(_map!, _options, issues, cancellationToken);
       },
     ];
 

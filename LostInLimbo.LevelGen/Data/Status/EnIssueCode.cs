@@ -219,6 +219,13 @@ public enum EnIssueCode : ushort
   /// edge, so the clear area reaches into the boundary (holes and a doorway's bottom, its threshold, are not checked).
   /// </summary>
   MapOpeningInsetCovered,
+  /// <summary>
+  /// Error: the clear size of an opening, or of a run of openings joined into one, is below the minimum for its kind:
+  /// no glass to speak of in a window, or too small for the player to walk or crawl through. Clear size is the rect
+  /// less, at each edge, the larger of the inset and what perpendicular boundaries cover (the minimums are in
+  /// <c>CnfValidMapOpt</c>).
+  /// </summary>
+  MapOpeningTooSmall,
   /// <summary>A stairs or ramp feature lacks a cardinal direction, or another kind has one.</summary>
   MapFeatureDirectionInvalid,
   /// <summary>A feature's mount is not allowed for its kind.</summary>

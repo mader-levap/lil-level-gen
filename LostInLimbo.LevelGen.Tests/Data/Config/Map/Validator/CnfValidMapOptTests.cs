@@ -44,4 +44,44 @@ public sealed class CnfValidMapOptTests
     // Act/Assert: A negative cap is rejected, naming the property.
     Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfValidMapOpt.MaxIssuesPerCode), () => new CnfValidMapOpt { MaxIssuesPerCode = -1 }.Validate());
   }
+
+  [Fact]
+  public void CnfValidMapOpt_Default_OpeningMinimumsAreTheDocumentedValues()
+  {
+    // Assert: The defaults equal their constants, and validate.
+    var options = CnfValidMapOpt.Default;
+    Assert.True(options.MinWindowGlass == CnfValidMapOpt.DefaultMinWindowGlass && options.MinWalkWidth == CnfValidMapOpt.DefaultMinWalkWidth
+      && options.MinWalkHeight == CnfValidMapOpt.DefaultMinWalkHeight && options.MinCrawlSize == CnfValidMapOpt.DefaultMinCrawlSize,
+      $"Defaults {options.MinWindowGlass}, {options.MinWalkWidth}, {options.MinWalkHeight}, {options.MinCrawlSize}.");
+    options.Validate();
+  }
+
+  [Theory]
+  [InlineData(nameof(CnfValidMapOpt.MinWindowGlass), -0.1f)]
+  [InlineData(nameof(CnfValidMapOpt.MinWalkWidth), float.NaN)]
+  [InlineData(nameof(CnfValidMapOpt.MinWalkHeight), float.PositiveInfinity)]
+  [InlineData(nameof(CnfValidMapOpt.MinCrawlSize), -0.1f)]
+  [InlineData(nameof(CnfValidMapOpt.MinCrawlSize), float.NaN)]
+  [InlineData(nameof(CnfValidMapOpt.MinWindowGlass), float.PositiveInfinity)]
+  public void CnfValidMapOpt_Validate_WithBadOpeningMinimum_ThrowsArgumentOutOfRangeException(string field, float value)
+  {
+    // Arrange: Options with one bad minimum.
+    var options = field switch
+    {
+      nameof(CnfValidMapOpt.MinWindowGlass) => new CnfValidMapOpt { MinWindowGlass = value },
+      nameof(CnfValidMapOpt.MinWalkWidth) => new CnfValidMapOpt { MinWalkWidth = value },
+      nameof(CnfValidMapOpt.MinWalkHeight) => new CnfValidMapOpt { MinWalkHeight = value },
+      _ => new CnfValidMapOpt { MinCrawlSize = value },
+    };
+
+    // Act/Assert: Rejected, naming the field.
+    Assert.Throws<ArgumentOutOfRangeException>(field, () => options.Validate());
+  }
+
+  [Fact]
+  public void CnfValidMapOpt_Validate_WithOpeningMinimumsAtZero_DoesNotThrow()
+  {
+    // Act/Assert: 0 disables a check and is valid.
+    new CnfValidMapOpt { MinWindowGlass = 0, MinWalkWidth = 0, MinWalkHeight = 0, MinCrawlSize = 0 }.Validate();
+  }
 }

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
+using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -32,10 +34,11 @@ internal static partial class MapObjectChecks
 {
   /// <summary>Runs every object check.</summary>
   /// <param name="map">Map that passed stages 1 and 2 without errors.</param>
+  /// <param name="options">Validator options (the minimum opening sizes).</param>
   /// <param name="issues">Collector receiving the issues.</param>
   /// <param name="cancellationToken">Token checked between checks, once per chunk and once per object in scans.</param>
   /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
-  public static void Check(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  public static void Check(LilMap map, CnfValidMapOpt options, IssueCollector issues, CancellationToken cancellationToken)
   {
     MapChecks.RunChecks(
       map,
@@ -44,6 +47,7 @@ internal static partial class MapObjectChecks
       CheckOpeningValues,
       CheckOpeningRects,
       CheckOpeningInsetCover,
+      (m, i, c) => CheckOpeningClearance(m, options, i, c),
       CheckOpeningFaceReferences,
       CheckFeatures,
       CheckFeatureFits,
@@ -173,6 +177,42 @@ internal static partial class MapObjectChecks
         LilIssueSubject.Opening(opening.Id), LilIssueSubject.Faces(space.Id, rect));
     }
   }
+
+  /// <summary>
+  /// Every run of measured openings (<see cref="OpeningClearance"/>) has at least the clear size its kind needs
+  /// (<see cref="MinimumSize"/>); one error per run that falls short.
+  /// </summary>
+  private static void CheckOpeningClearance(LilMap map, CnfValidMapOpt options, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    foreach (var run in OpeningClearance.Runs(map))
+    {
+      cancellationToken.ThrowIfCancellationRequested();
+      var first = run[0].Opening;
+      var (minWidth, minHeight) = MinimumSize(options, first.Kind, first.Rect.SizeV);
+      if (minWidth <= 0 && minHeight <= 0) continue; // disabled
+      var (width, height) = OpeningClearance.Of(run);
+      if (width >= minWidth - MapTolerances.PositionEpsilon && height >= minHeight - MapTolerances.PositionEpsilon) continue;
+      var ids = string.Join(", ", run.Select(part => part.Opening.Id));
+      var what = run.Count == 1 ? $"Opening {ids} ({first.Kind})" : $"Openings {ids} ({first.Kind}, joined)";
+      var subjects = new List<LilIssueSubject>(run.Count * 2);
+      foreach (var part in run) subjects.Add(LilIssueSubject.Opening(part.Opening.Id));
+      foreach (var part in run) subjects.Add(LilIssueSubject.Faces(part.Opening.SpaceId, part.Opening.Rect));
+      issues.Error(EnIssueCode.MapOpeningTooSmall,
+        FormattableString.Invariant($"{what}: clear {width:0.00} × {height:0.00} m is below {minWidth:0.00} × {minHeight:0.00} m."),
+        subjects.ToArray());
+    }
+  }
+
+  /// <summary>
+  /// The least clear width and height of an opening kind: glass for a window; a walking size for a doorway or arch
+  /// two or more rows high; a crawling size for one a row high (a crawlspace), a hatch, a vent or a hole.
+  /// </summary>
+  private static (float Width, float Height) MinimumSize(CnfValidMapOpt options, EnOpeningKind kind, int rows) => kind switch
+  {
+    EnOpeningKind.Window => (options.MinWindowGlass, options.MinWindowGlass),
+    EnOpeningKind.Doorway or EnOpeningKind.Arch when rows > 1 => (options.MinWalkWidth, options.MinWalkHeight),
+    _ => (options.MinCrawlSize, options.MinCrawlSize),
+  };
 
   /// <summary>Add an edge's description when its margin falls short of its trim by more than the position epsilon.</summary>
   private static void AddShortEdge(List<string> edges, string name, float margin, float trim)

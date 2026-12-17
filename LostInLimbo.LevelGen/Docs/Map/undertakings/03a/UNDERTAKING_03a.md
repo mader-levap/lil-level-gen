@@ -1,6 +1,6 @@
 # UNDERTAKING_03a: Map work before 04
 
-This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest. Exact placement on cell surfaces (G1) builds on S3's contact rule. Drawn boxes (C1) follow G1: where things are drawn, how far they may clip, and what they may not clip into. C2 then holds reservations to drawn boxes, so a spill can't close a doorway or a path. C3 lets builders try a feature spot without exceptions, as they already can for entities. Opening trims (O1) then draw doors and windows only where no perpendicular wall or slab covers them, and strip fillers (O2) close the recess a trim can leave beside them.
+This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest. Exact placement on cell surfaces (G1) builds on S3's contact rule. Drawn boxes (C1) follow G1: where things are drawn, how far they may clip, and what they may not clip into. C2 then holds reservations to drawn boxes, so a spill can't close a doorway or a path. C3 lets builders try a feature spot without exceptions, as they already can for entities. Opening trims (O1) then draw doors and windows only where no perpendicular wall or slab covers them, and strip fillers (O2) close the recess a trim can leave beside them. Openings too small (O3) are then reported as errors: a window must keep some glass, and a passable opening must fit the player.
 
 Design background:
 - `MAP-NOTES.md` D10 (entity types and collision), D11 (reservations) and D12 (object links);
@@ -23,6 +23,7 @@ Design background:
 - C3 designed 2026-12-16; built 2026-12-16 (library, and the editor app on package 0.0.30).
 - O1 built 2026-12-16 (library, and the editor app's reader; the app's part waits for a pack).
 - O2 built 2026-12-17 (library only; the editor app draws the strip fillers as notch fillers, by key).
+- O3 designed 2026-12-17; built 2026-12-17 (library only; the editor app lists issues generically).
 - Stop after every phase.
 
 ## Goals
@@ -36,7 +37,7 @@ Design background:
 - **Walking paths:** paths between doors stay clear of furniture, through one shared helper that 05's rooms use as well.
 - **Exact placement on cell surfaces:** grid entities that opt in share cells and are tested box against box, so several small pictures fit on one wall face; a mounted entity rests on its floor, wall or ceiling by the same 80% contact rule as stacked items; builders can nudge furniture off a thick wall into the next cell.
 - **Drawn boxes:** everything is drawn clear of walls and of each other, clipping into walls only as far as its inner box allows. Reservations keep their boxes clear of spills too, entities and stairs alike, so a doorway or a path can't be closed by things pushed off thick walls.
-- **Openings drawn where they are visible:** door and window pieces stop at perpendicular walls and slabs, insets describe the real clear area, and no recess is left beside a trimmed opening.
+- **Openings drawn where they are visible:** door and window pieces stop at perpendicular walls and slabs, insets describe the real clear area, no recess is left beside a trimmed opening, and an opening too small to see through or pass is an error.
 
 ## Non-goals
 
@@ -478,6 +479,26 @@ Steps 1–3 are independent, so each is reported when it applies (one issue each
 - One or two more pieces beside a trimmed opening; an opening can own several pieces, so tests pick its piece by key.
 - No data or format change; the editor app draws the fillers as it draws notch fillers.
 
+**Openings too small (O3, built).** Trims and the insets grown by them (O1) can leave little of an opening: a window by a thick wall may be all frame and no glass, and a doorway or vent may be too narrow for the player. `MapOpeningInsetInvalid` only catches an inset that leaves no clear area at all. O3 makes a too-small useful part a validation error.
+- **Clear span of one opening** (metres, in the rect's U/V frame): each edge's margin is `max(inset, trim)` (`OpeningTrims`), since a perpendicular panel covering more than the inset decides. A doorway's bottom too: its inset is the threshold, at least the floor top, so `max` changes nothing for a builder that follows the rules, and it catches a hand-made threshold buried in the floor.
+- **Runs** (user decision: every kind, so two joined doorways are a double door): live openings linked by live, sound `Joined` links (`ObjectLinkRules.JoinedProblem` is null) form chains along U, sorted by `MinU`; an unjoined opening is a run of one. At an inner joint the inset doesn't count (the parts have no jamb there), but the trim does: a perpendicular wall or slab at the joint (trim above `PositionEpsilon` on either side) splits the run. Run width = its U length − the first part's min-U margin − the last part's max-U margin; run height = the smallest `SizeV − min-V margin − max-V margin` over its parts (they share their rows).
+- **Minimums** (user decision: all passable kinds, at a walking or a crawling size; thresholds in `CnfValidMapOpt`, 0 disables one):
+
+  | Kind | Width (U) | Height (V) |
+  | --- | --- | --- |
+  | Window | `MinWindowGlass` (0.1) | `MinWindowGlass` |
+  | Doorway, Arch two or more rows high | `MinWalkWidth` (0.6) | `MinWalkHeight` (1.7) |
+  | Doorway, Arch one row high (a crawlspace) | `MinCrawlSize` (0.5) | `MinCrawlSize` |
+  | Hatch, Vent, Hole | `MinCrawlSize` (0.5) | `MinCrawlSize` |
+
+  User decision (while planning the build): one-storey spaces with 1×1 doorways (the `TestMaps.Passages` fixture) stay valid, so a one-row doorway or arch is a crawlspace; both 1×1 and 1×2 doors are accepted. A run shares its rows, so the whole run uses one size.
+
+  On horizontal faces both axes are horizontal, so one size per kind keeps the rule independent of orientation. Compared within `PositionEpsilon`.
+- **Error** `MapOpeningTooSmall`, once per run that falls short; subjects: every opening of the run and its faces; the message names the ids, the kind, the clear size and the minimums, e.g. `Openings 3, 4 (Doorway, joined): clear 0.40 × 1.79 m is below 0.60 × 1.70 m.`
+- **Skipped:** removed openings; undefined kinds, rects invalid or out of limits, and insets failing `IsValidFor` (other codes report those). A run is measured from the parts that remain.
+- **Shared rule:** `OpeningClearance` (next to `OpeningTrims`) gives the runs and their clear size, so builders can use the same rule later.
+- **Builders:** no change expected. Placeholder windows are 1×1 with at least 0.65 m of glass, doors keep `DoorCornerGap` from corners (clear 0.8 × about 1.785 m), roof holes are 1×1; the sweep confirms it.
+
 ---
 ## Phases
 
@@ -658,6 +679,15 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
     - `MapRealizerPlaceholderTests`: opening pieces picked by key; a corner window by the thick wall gets its filler piece; a doorway on a one-sided floor gets none; walls or slabs added in the next chunk give the same pieces as a full realization; removing the opening drops its fillers; on completed maps (20 seeds) no strip filler overlaps another filler, an opening piece or a face panel; the piece count counts strip fillers as fillers;
     - mutations: no id tie-break, hole faces counted (as covering, and in trims), both sides read from one cell layer, side A skipped, a doorway's raw trim, no splits at grid lines.
   - Confirmed in the app (after a pack): no recess outside corner windows, no flicker where the fillers meet the corner filler and the walls.
+- **O3. Openings too small** (built 2026-12-17; see History):
+  - code: `CnfValidMapOpt` gains `MinWindowGlass`, `MinWalkWidth`, `MinWalkHeight`, `MinCrawlSize` (defaults 0.1, 0.6, 1.7, 0.5 m; `Validate` refuses negative or non-finite values); new `Internal/Generator/Map/OpeningClearance.cs` (`Runs(map)` → runs of `ClearancePart`s with their trims, `Of(run)` → clear width and height); `EnIssueCode.MapOpeningTooSmall` (Error); `MapObjectChecks.Check` takes the options and runs `CheckOpeningClearance` after `CheckOpeningInsetCover`;
+  - docs: MAP-NOTES (openings bullet: the clear-size rule, thresholds, joined runs);
+  - tests:
+    - `OpeningClearanceTests`: a lone window's span is the rect less its insets; by a thick wall the trim beats a smaller inset; two joined windows span both rects, their inner insets ignored; a broken or removed link gives two runs; a perpendicular wall at the joint splits the run; the height is the narrowest part's; three windows chained in any link order form one run in U order; unmeasured openings (invalid inset, removed) are left out; deterministic;
+    - `MapObjectChecksTests`: a window with 0.05 m of glass errs, 0.2 m doesn't, exactly 0.1 m (a hair under in floats) passes; a part with almost no glass passes when joined, errs alone; a doorway 0.5 m clear errs, 0.8 m doesn't; a too-short doorway errs on height; two joined 0.4 m doorways pass, unjoined they give two errors; an arch uses the walking size; a 1×1 doorway is a crawlspace (1 × 0.7 m passes, 0.4 m wide errs); the one-storey `Passages` fixture is clean; a vent 0.4 m clear errs, a hatch on Z and a hole use the crawl size; removed openings, invalid insets and undefined kinds give no `MapOpeningTooSmall`; thresholds at 0 give none, a higher `MinWalkWidth` makes a normal door err; the existing seed-wide placeholder validation stays clean; `InsetLeavingSmallClearArea_IsAccepted` became `…_IsAValidInsetButTooSmallADoorway`, expecting exactly `MapOpeningTooSmall` (user decision);
+    - `CnfValidMapOpt`: `Validate` refuses negative, NaN and infinite minimums, accepts 0; the defaults equal their constants;
+    - mutations: inner joint insets counted, runs never split at a trimmed joint, inset alone instead of `max(inset, trim)`, height from the first part, crawl kinds at the walking size, one-row doorways at the walking size, the comparison without its tolerance.
+  - Confirmed in the app: nothing to see (issues are listed generically).
 
 ## Done when
 
@@ -672,6 +702,7 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - No drawn spill closes a doorway, a path or a stairs approach: reservations keep their boxes clear of drawn things.
 - A builder can try a feature spot without exceptions, and `AddFeature` refuses exactly what `FindFeatureConflicts` reports.
 - Door and window pieces stop at perpendicular boundaries, insets reach past them, and no recess is left beside a trimmed opening.
+- An opening with no glass, or too small for the player to walk or crawl through, is a validation error; a wide window and a double door count as one.
 
 ## Open questions
 
@@ -754,3 +785,5 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - 2026-12-16: opening insets made truthful after the trims (user question: "shouldn't the inset be adjusted?"). `Inset` stays the clear area measured from the rect, so it must reach past what perpendicular boundaries cover; the placeholder's door threshold already worked that way. `OpeningTrims` moved to `Internal/Generator/Map/` (a shared rule, not a realizer part). `PlaceholderRoom` now insets windows by trim + `WindowInset` on every edge and doors by trim + `DoorInset` at the sides and top (bottom: `DoorThreshold`), so a corner window by the thick wall has 0.3 m there. New validator warning `MapOpeningInsetCovered` (user decision): an inset margin below its edge's trim; holes (no frame) and a doorway's bottom (the threshold may lie below the higher floor by design) are skipped. Correction to the entry above: the editor app did need a change. It drew the frame from the rect's size at the trimmed pivot, so a trimmed window reached into the next wall. Its `OpeningPieceReader` now reads the piece's size and rebases the inset onto the piece (inset − trim, clamped at 0).
 - 2026-12-17: the trims and insets (the two 2026-12-16 entries above) written up as phase O1, with the design section "Opening trims and strip fillers" and its picture. The picture showed a recess outside a corner window: the trim is the maximum over both sides of the wall, and no notch filler covers the uncovered side. O2 designed to close it with separate strip fillers, not by growing the neighbouring notch filler, to avoid z-fighting (user decision). Two openings meeting at a corner share a square; the lower id fills it. `OpeningTrims` will also ignore faces cut by a hole. Do not execute without an explicit command.
 - 2026-12-17: O2 built (user command). New engine-neutral `OpeningFillers` (next to `NotchFillers`) gives an opening's strip fillers. `MapRealizerPlaceholder` appends them after the opening's piece, with filler keys and source `Opening`. `OpeningTrims` ignores faces cut by a hole. Picture regenerated: the corner plan shows the strip filler. Tests: `OpeningFillersTests` (15), five realizer tests, including completed maps over 20 seeds where no strip filler overlaps a filler, opening piece or face panel. A hole case in `OpeningTrimsTests`. Mutation checks: every planned one caught. "No splits at grid lines" survived at first, so a finish-per-row test was added. Library: build clean, 4132 tests passed. Seed sweep: no errors or warnings, mean pieces 221.2 → 224.0, entities 16.5 unchanged. The editor app needs no change. Seeing it there waits for a pack.
+- 2026-12-17: O3 designed (user request: an error when the useful part of a door or window is too small; a window must not be all frame, a door must let the player through, and a window may be part of a wide window). User decisions: every passable kind is checked, Doorway and Arch at a walking size, Hatch, Vent and Hole at a crawling size; the thresholds live in `CnfValidMapOpt`; a run of joined openings counts as one for every kind, so joined doorways are a double door. The clear span is the rect less `max(inset, trim)` per edge; inner joints ignore insets but split at a perpendicular boundary. Do not execute without an explicit command.
+- 2026-12-17: O3 built (user command). `CnfValidMapOpt` gained the four opening minimums. New `OpeningClearance` gives runs of joined openings and their clear size. `MapObjectChecks` reports `MapOpeningTooSmall`. While planning, the user decided that one-row doorways and arches are crawlspaces, so the one-storey `Passages` fixture stays valid unmodified. One existing test (a doorway left 0.1 × 0.2 m clear) now expects the new error (user decision). Tests: `OpeningClearanceTests` (9), 20 validator tests in `MapObjectChecksTests.OpeningClearanceTests`, and option tests. All 7 mutations caught; the tolerance mutation needed a boundary test first. Library: build clean, 4171 tests passed. Seed sweep: no errors or warnings, entities 16.5 and pieces 224.0 unchanged. The editor app needs no change.

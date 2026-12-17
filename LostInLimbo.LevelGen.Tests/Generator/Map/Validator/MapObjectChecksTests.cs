@@ -1,5 +1,6 @@
 using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -138,14 +139,14 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
-    public void InsetLeavingSmallClearArea_IsAccepted()
+    public void InsetLeavingSmallClearArea_IsAValidInsetButTooSmallADoorway()
     {
       // Arrange: Margins that leave 0.1 m by 0.2 m.
       var map = Annexed.Create();
       map.Openings[0].Inset = new LilInset(0.45f, 0.9f, 0.45f, 0.9f);
 
-      // Act/Assert: No issue.
-      IssueAssert.Clean(Validate(map));
+      // Act/Assert: The inset itself is accepted (no MapOpeningInsetInvalid); the doorway is too small to walk through.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapOpeningTooSmall, LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, DoorRect));
     }
 
     [Fact]
@@ -2137,5 +2138,272 @@ public sealed class MapObjectChecksTests
       Assert.True(editorIssues.Count == 1 && editorIssues[0].Code == EnIssueCode.MapEntityMountContactLow && editorIssues[0].Subjects[^1] == face,
         "The editor reports the same face.");
     }
+  }
+
+  /// <summary>Openings too small: no glass, or too small to walk or crawl through (<c>MapOpeningTooSmall</c>).</summary>
+  public sealed class OpeningClearanceTests
+  {
+    /// <summary>A 1×1 rect on <see cref="OneRoom"/>'s north wall (plane Y = 3) at column x, row 1, clear of every corner.</summary>
+    private static LilFaceRect North(int x) => new(EnDimension.Y, 3, x, 1, 1, 1);
+
+    /// <summary>A 1×2 rect on the north wall at column x, rows 0–1, standing on the 0.25 m floor slab.</summary>
+    private static LilFaceRect NorthDoor(int x) => new(EnDimension.Y, 3, x, 0, 1, 2);
+
+    /// <summary><see cref="OneRoom"/> with openings added (ids from 3).</summary>
+    private static LevelMapEditor Room(params (LilFaceRect Rect, EnOpeningKind Kind, LilInset Inset)[] openings)
+    {
+      var editor = OneRoom.CreateEditor();
+      foreach (var (rect, kind, inset) in openings)
+        editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = rect, Kind = kind, Inset = inset });
+      return editor;
+    }
+
+    /// <summary>Join two openings.</summary>
+    private static void Join(LevelMapEditor editor, int a, int b) =>
+      editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Joined, A = LilMapObjectRef.Opening(a), B = LilMapObjectRef.Opening(b) });
+
+    /// <summary>The <c>MapOpeningTooSmall</c> issues of a result.</summary>
+    private static LilIssue[] TooSmall(LilResult result) => result.Issues.Where(issue => issue.Code == EnIssueCode.MapOpeningTooSmall).ToArray();
+
+    /// <summary>Same margin left and right, 0.1 m sill and lintel.</summary>
+    private static LilInset Sides(float left, float right) => new(left, 0.1f, right, 0.1f);
+
+    #region Windows
+
+    [Fact]
+    public void Window_WithAlmostNoGlass_IsAnError()
+    {
+      // Arrange: A window whose side insets leave 0.05 m of glass.
+      var editor = Room((North(1), EnOpeningKind.Window, Sides(0.45f, 0.5f)));
+
+      // Act
+      var result = Validate(editor.Map);
+
+      // Assert: One error naming the window, its faces and the shortfall.
+      var issue = IssueAssert.SingleIssue(result, EnIssueCode.MapOpeningTooSmall, LilIssueSubject.Opening(3), LilIssueSubject.Faces(1, North(1)));
+      Assert.True(issue.Message.Contains("Opening 3 (Window)", StringComparison.Ordinal) && issue.Message.Contains("0.05 × 0.80 m is below 0.10 × 0.10 m", StringComparison.Ordinal),
+        $"Message: {issue.Message}");
+    }
+
+    [Fact]
+    public void Window_WithSomeGlass_IsClean()
+    {
+      // Arrange: 0.2 m of glass.
+      var editor = Room((North(1), EnOpeningKind.Window, Sides(0.4f, 0.4f)));
+
+      // Act/Assert: No issue.
+      IssueAssert.Clean(Validate(editor.Map));
+    }
+
+    [Fact]
+    public void Window_AtExactlyTheMinimumGlass_IsClean()
+    {
+      // Arrange: 1 − 0.1 − 0.8 m of glass, which in floats lands a hair under 0.1.
+      var editor = Room((North(1), EnOpeningKind.Window, Sides(0.1f, 0.8f)));
+
+      // Act/Assert: Within the tolerance, so no issue.
+      IssueAssert.Clean(Validate(editor.Map));
+    }
+
+    [Fact]
+    public void WindowPart_WithAlmostNoGlass_IsCleanWhenJoined()
+    {
+      // Arrange: The almost-glassless window joined to a normal neighbour.
+      var editor = Room((North(1), EnOpeningKind.Window, Sides(0.45f, 0.5f)), (North(2), EnOpeningKind.Window, Sides(0.1f, 0.1f)));
+      Join(editor, 3, 4);
+
+      // Act/Assert: Their glass runs across the joint: 2 − 0.45 − 0.1 m.
+      IssueAssert.Clean(Validate(editor.Map));
+    }
+
+    [Fact]
+    public void WindowPart_WithAlmostNoGlass_IsAnErrorWhenNotJoined()
+    {
+      // Arrange: The same two windows, not joined.
+      var editor = Room((North(1), EnOpeningKind.Window, Sides(0.45f, 0.5f)), (North(2), EnOpeningKind.Window, Sides(0.1f, 0.1f)));
+
+      // Act/Assert: Only the first one errs.
+      IssueAssert.SingleIssue(Validate(editor.Map), EnIssueCode.MapOpeningTooSmall, LilIssueSubject.Opening(3), LilIssueSubject.Faces(1, North(1)));
+    }
+
+    #endregion
+
+    #region Doorways and arches
+
+    [Theory]
+    [InlineData(0.25f, true)]
+    [InlineData(0.1f, false)]
+    public void Doorway_TooNarrow_IsAnError(float jamb, bool error)
+    {
+      // Arrange: A 1×2 doorway on the floor with jambs of a width.
+      var editor = Room((NorthDoor(1), EnOpeningKind.Doorway, new LilInset(jamb, 0.125f, jamb, 0.1f)));
+
+      // Act/Assert: 0.5 m clear is too narrow, 0.8 m is not.
+      Assert.True(TooSmall(Validate(editor.Map)).Length == (error ? 1 : 0), $"Jambs {jamb}: {Validate(editor.Map).Summary()}");
+    }
+
+    [Fact]
+    public void Doorway_TooLow_IsAnError()
+    {
+      // Arrange: A 0.4 m lintel: 2 − 0.125 − 0.4 m high.
+      var editor = Room((NorthDoor(1), EnOpeningKind.Doorway, new LilInset(0.1f, 0.125f, 0.1f, 0.4f)));
+
+      // Act/Assert: Below the walking height.
+      var issue = Assert.Single(TooSmall(Validate(editor.Map)));
+      Assert.True(issue.Message.Contains("0.80 × 1.48 m is below 0.60 × 1.70 m", StringComparison.Ordinal), $"Message: {issue.Message}");
+    }
+
+    [Fact]
+    public void JoinedDoorways_AreOneDoubleDoor()
+    {
+      // Arrange: Two 1×2 doorways side by side, 0.3 m jambs each side (0.4 m clear each), joined.
+      var editor = Room((NorthDoor(1), EnOpeningKind.Doorway, new LilInset(0.3f, 0.125f, 0.3f, 0.1f)),
+        (NorthDoor(2), EnOpeningKind.Doorway, new LilInset(0.3f, 0.125f, 0.3f, 0.1f)));
+      Join(editor, 3, 4);
+
+      // Act/Assert: 2 − 0.3 − 0.3 = 1.4 m clear: no issue.
+      IssueAssert.Clean(Validate(editor.Map));
+    }
+
+    [Fact]
+    public void UnjoinedNarrowDoorways_AreTwoErrors()
+    {
+      // Arrange: The same doorways, not joined.
+      var editor = Room((NorthDoor(1), EnOpeningKind.Doorway, new LilInset(0.3f, 0.125f, 0.3f, 0.1f)),
+        (NorthDoor(2), EnOpeningKind.Doorway, new LilInset(0.3f, 0.125f, 0.3f, 0.1f)));
+
+      // Act/Assert: One error each.
+      var issues = TooSmall(Validate(editor.Map));
+      Assert.True(issues.Length == 2 && issues[0].Subjects[0] == LilIssueSubject.Opening(3) && issues[1].Subjects[0] == LilIssueSubject.Opening(4),
+        $"Issues: {string.Join("; ", issues.Select(issue => issue.Message))}");
+    }
+
+    [Fact]
+    public void Arch_TooNarrow_IsAnError()
+    {
+      // Arrange: A 1×2 arch with 0.25 m jambs.
+      var editor = Room((NorthDoor(1), EnOpeningKind.Arch, new LilInset(0.25f, 0.125f, 0.25f, 0.1f)));
+
+      // Act/Assert: The walking size applies.
+      IssueAssert.SingleIssue(Validate(editor.Map), EnIssueCode.MapOpeningTooSmall, LilIssueSubject.Opening(3), LilIssueSubject.Faces(1, NorthDoor(1)));
+    }
+
+    [Theory]
+    [InlineData(0f, false)]
+    [InlineData(0.3f, true)]
+    public void OneRowDoorway_IsACrawlspace(float jamb, bool error)
+    {
+      // Arrange: A 1×1 doorway with jambs of a width and a 0.3 m lintel.
+      var editor = Room((North(1), EnOpeningKind.Doorway, new LilInset(jamb, 0, jamb, 0.3f)));
+
+      // Act/Assert: Measured at the crawling size: 1 × 0.7 m passes, 0.4 × 0.7 m doesn't.
+      var issues = TooSmall(Validate(editor.Map));
+      Assert.True(issues.Length == (error ? 1 : 0), $"Jambs {jamb}: {string.Join("; ", issues.Select(issue => issue.Message))}");
+      if (error) Assert.True(issues[0].Message.Contains("below 0.50 × 0.50 m", StringComparison.Ordinal), $"Message: {issues[0].Message}");
+    }
+
+    [Fact]
+    public void PassagesFixture_OneStoreyDoorways_AreClean()
+    {
+      // Act/Assert: The 1×1 doorways of the one-storey fixture are crawlspaces large enough.
+      IssueAssert.Clean(Validate(Passages.Create()));
+    }
+
+    #endregion
+
+    #region Crawling
+
+    [Fact]
+    public void Vent_TooSmall_IsAnError()
+    {
+      // Arrange: A 1×1 vent with 0.3 m insets all round (0.4 m clear).
+      var editor = Room((North(1), EnOpeningKind.Vent, new LilInset(0.3f, 0.3f, 0.3f, 0.3f)));
+
+      // Act/Assert: Below the crawling size.
+      IssueAssert.SingleIssue(Validate(editor.Map), EnIssueCode.MapOpeningTooSmall, LilIssueSubject.Opening(3), LilIssueSubject.Faces(1, North(1)));
+    }
+
+    [Fact]
+    public void Hatch_TooSmall_IsAnError()
+    {
+      // Arrange: A 1×1 hatch in the floor slab with 0.3 m insets all round.
+      var rect = new LilFaceRect(EnDimension.Z, 0, 1, 1, 1, 1);
+      var editor = Room((rect, EnOpeningKind.Hatch, new LilInset(0.3f, 0.3f, 0.3f, 0.3f)));
+
+      // Act/Assert: Below the crawling size, either horizontal axis.
+      IssueAssert.SingleIssue(Validate(editor.Map), EnIssueCode.MapOpeningTooSmall, LilIssueSubject.Opening(3), LilIssueSubject.Faces(1, rect));
+    }
+
+    [Fact]
+    public void Hole_LargeEnough_IsClean()
+    {
+      // Arrange: A 1×1 hole with 0.2 m insets (0.6 m clear).
+      var editor = Room((North(1), EnOpeningKind.Hole, new LilInset(0.2f, 0.2f, 0.2f, 0.2f)));
+
+      // Act/Assert: No issue.
+      IssueAssert.Clean(Validate(editor.Map));
+    }
+
+    #endregion
+
+    #region Skipped and configured
+
+    [Fact]
+    public void RemovedOpening_IsNotChecked()
+    {
+      // Arrange: The almost-glassless window, removed.
+      var editor = Room((North(1), EnOpeningKind.Window, Sides(0.45f, 0.5f)));
+      editor.RemoveOpening(3);
+
+      // Act/Assert: No issue.
+      IssueAssert.Clean(Validate(editor.Map));
+    }
+
+    [Fact]
+    public void InvalidInset_IsReportedOnlyAsInvalid()
+    {
+      // Arrange: Side insets that leave no clear area.
+      var editor = Room((North(1), EnOpeningKind.Window, Sides(0.1f, 0.1f)));
+      editor.Map.Openings[2].Inset = Sides(0.6f, 0.6f);
+
+      // Act/Assert: Only MapOpeningInsetInvalid.
+      IssueAssert.SingleIssue(Validate(editor.Map), EnIssueCode.MapOpeningInsetInvalid, LilIssueSubject.Opening(3));
+    }
+
+    [Fact]
+    public void UndefinedKind_IsReportedOnlyAsUndefined()
+    {
+      // Arrange: A tiny vent, its kind then made undefined.
+      var editor = Room((North(1), EnOpeningKind.Vent, new LilInset(0.45f, 0.45f, 0.45f, 0.45f)));
+      editor.Map.Openings[2].Kind = (EnOpeningKind)99;
+
+      // Act/Assert: Only MapEnumUndefined.
+      IssueAssert.SingleIssue(Validate(editor.Map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Opening(3));
+    }
+
+    [Fact]
+    public void MinimumsAtZero_DisableTheCheck()
+    {
+      // Arrange: The almost-glassless window; every minimum 0.
+      var editor = Room((North(1), EnOpeningKind.Window, Sides(0.45f, 0.5f)));
+      var options = CnfValidMapOpt.Default with { MinWindowGlass = 0, MinWalkWidth = 0, MinWalkHeight = 0, MinCrawlSize = 0 };
+
+      // Act/Assert: No issue.
+      IssueAssert.Clean(new MapValidator(editor.Map, options).Validate());
+    }
+
+    [Fact]
+    public void HigherWalkWidth_MakesAnOrdinaryDoorErr()
+    {
+      // Arrange: OneRoom as is (its doorway is 1 m clear), validated with a 1.1 m minimum width.
+      var map = OneRoom.Create();
+      var options = CnfValidMapOpt.Default with { MinWalkWidth = 1.1f };
+
+      // Act/Assert: The doorway errs.
+      IssueAssert.SingleIssue(new MapValidator(map, options).Validate(), EnIssueCode.MapOpeningTooSmall,
+        LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, OneRoom.DoorRect));
+    }
+
+    #endregion
   }
 }

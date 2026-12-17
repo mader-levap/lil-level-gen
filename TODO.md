@@ -1,7 +1,6 @@
 # TODO
 
-- `NotchFillers` also counts hole faces as panels, so a hole can leave a notch gap of its own. What you mean by that?
-- We need to detect and error out too small doors or windows
+- `NotchFillers` also counts hole faces as panels, so a hole can leave a notch gap of its own. Plan fix for that.
 
 
 ## Order.
