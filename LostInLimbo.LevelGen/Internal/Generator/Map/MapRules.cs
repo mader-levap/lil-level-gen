@@ -291,6 +291,20 @@ internal static class MapRules
     isEntryZero ? thickness == 0f : float.IsFinite(thickness) && thickness > 0f && thickness < 1f;
 
   /// <summary>
+  /// How far an opening's frame may stand out of its wall's surface, metres (exclusive). Half a wall is thinner than half
+  /// a cell, so a frame below this never reaches past the cell beside it.
+  /// </summary>
+  public const float MaxFrameProtrusion = 0.5f;
+
+  /// <summary>
+  /// Whether an opening's <see cref="LilOpening.FrameProtrusion"/> is valid: finite, at least 0 and below
+  /// <see cref="MaxFrameProtrusion"/>.
+  /// </summary>
+  /// <param name="protrusion">The protrusion in metres.</param>
+  /// <returns><see langword="true"/> when it is valid.</returns>
+  public static bool IsValidFrameProtrusion(float protrusion) => protrusion >= 0f && protrusion < MaxFrameProtrusion;
+
+  /// <summary>
   /// Whether an entity type's occupancy is valid: only defined bits, and none at all on entry 0.
   /// </summary>
   /// <param name="occupancy">The occupancy flags.</param>

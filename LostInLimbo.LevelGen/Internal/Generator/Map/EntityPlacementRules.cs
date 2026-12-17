@@ -48,12 +48,12 @@ internal static class EntityPlacementRules
   /// for a fitted entity (<see cref="DrawnFit.IsFitted"/>) and a carried <see cref="EnOccupancy.Body"/>: an entity on the grid
   /// whose fit is infeasible is reported at the face of the limiting side (<see cref="DrawnFit.Fit.LimitingFace"/>); otherwise the first movement-blocking face of
   /// the drawn cells grown by one cell (axis X, Y, Z, then plane, then cell in (Z, Y, X) order; faces whose cell lies
-  /// outside the limits skipped) whose plane the drawn box crosses, or whose volume (its unit rectangle, half its
-  /// thickness on each side of the plane; openings don't remove volume) the drawn inner box overlaps, by more than
+  /// outside the limits skipped) whose plane the drawn box crosses, or whose volume (its unit rectangle, <see cref="DrawnFit.HalfDepth"/>
+  /// on each side of the plane: half its thickness and an opening's frame; openings don't remove volume) the drawn inner box overlaps, by more than
   /// <see cref="MapTolerances.PositionEpsilon"/> on every axis. Spill cells: the first in (Z, Y, X) order outside the
   /// limits, solid or unowned. Opening: the first claimed face slot whose face has an opening, then (with a feasible
-  /// fit) the first face of a spill cell (cell in (Z, Y, X) order, then faces in <see cref="EnMount"/> order) with an opening whose wall surface
-  /// the drawn box comes within <see cref="MapTolerances.WallContactDistance"/> of. Mount contact, for an entity on the
+  /// fit) the first face of a spill cell (cell in (Z, Y, X) order, then faces in <see cref="EnMount"/> order) with an opening whose surface
+  /// (the wall's, or the frame's where it stands out) the drawn box comes within <see cref="MapTolerances.WallContactDistance"/> of. Mount contact, for an entity on the
   /// grid with a mount whose anchor face has support (<see cref="MapRules.HasSupport"/>; otherwise
   /// <see cref="EnIssueCode.MapEntityMountUnsupported"/> is the cause): the face of its drawn box turned most toward the
   /// mount, projected onto the mount plane, must lie at least <see cref="StackingRules.MinContactFraction"/> over the
@@ -213,7 +213,7 @@ internal static class EntityPlacementRules
     if (FindDrawnHit(map, space, drawn) is not { } hit) return;
     var message = hit.Crosses
       ? $"{name} would be drawn across the movement-blocking face {Describe(hit.Face)}."
-      : $"{name} would be drawn {hit.Depth:0.###} m into the movement-blocking face {Describe(hit.Face)} (thickness {hit.Thickness:0.###} m) beyond its inner box.";
+      : $"{name} would be drawn {hit.Depth:0.###} m into the movement-blocking face {Describe(hit.Face)}, or a frame standing out of it (thickness {hit.Thickness:0.###} m) beyond its inner box.";
     issues.Error(EnIssueCode.MapEntityHitsBoundary, message, With(entitySubjects, LilIssueSubject.Face(space.Id, hit.Face)));
   }
 
@@ -235,7 +235,8 @@ internal static class EntityPlacementRules
       {
         if (!CoordinateLimits.IsCellInLimits(cell)) continue;
         var face = new LilFaceRef(cell, axis);
-        var boundary = map.BoundaryTypes[faces.GetFace(face).BoundaryType];
+        var value = faces.GetFace(face);
+        var boundary = map.BoundaryTypes[value.BoundaryType];
         if ((boundary.Flags & EnBoundaryFlags.BlocksMovement) == 0) continue;
 
         // Across the plane: the box reaches both sides of it, over the face's unit rectangle.
@@ -245,7 +246,7 @@ internal static class EntityPlacementRules
         if (spans && InPlaneOverlap(drawn.Min, drawn.Max, faceMin, faceMax, axis) > epsilon)
           return (face, boundary.Thickness, true, 0f);
 
-        var (volumeMin, volumeMax) = Volume(cell, axis, boundary.Thickness);
+        var (volumeMin, volumeMax) = Volume(cell, axis, DrawnFit.HalfDepth(map, value));
         var depth = Depth(drawn.InnerMin, drawn.InnerMax, volumeMin, volumeMax);
         if (depth > epsilon) return (face, boundary.Thickness, false, depth);
       }
@@ -289,7 +290,7 @@ internal static class EntityPlacementRules
   }
 
   /// <summary>
-  /// First face of a spill cell with an opening whose wall surface the drawn box comes within
+  /// First face of a spill cell with an opening whose surface (frame included) the drawn box comes within
   /// <see cref="MapTolerances.WallContactDistance"/> of; whether one was reported. Spill cells are known to be in limits.
   /// </summary>
   private static bool CheckSpillOpenings(LilMap map, LilSpace space, LilBox footprint, Drawn drawn, string name,
@@ -303,7 +304,7 @@ internal static class EntityPlacementRules
         var (face, _) = FaceAddressing.FaceOf(cell, direction);
         var state = space.GetFace(face);
         if (state.Opening == 0) continue;
-        var (volumeMin, volumeMax) = Volume(face.Cell, face.Axis, map.BoundaryTypes[state.BoundaryType].Thickness);
+        var (volumeMin, volumeMax) = Volume(face.Cell, face.Axis, DrawnFit.HalfDepth(map, state));
         if (InPlaneOverlap(drawn.Min, drawn.Max, volumeMin, volumeMax, face.Axis) <= MapTolerances.PositionEpsilon) continue;
         var gap = MathF.Max(DrawnFit.Get(volumeMin, face.Axis) - DrawnFit.Get(drawn.Max, face.Axis),
           DrawnFit.Get(drawn.Min, face.Axis) - DrawnFit.Get(volumeMax, face.Axis));
@@ -379,12 +380,11 @@ internal static class EntityPlacementRules
     return corners;
   }
 
-  /// <summary>Volume of a boundary: the face's unit rectangle, half the thickness on each side of its plane.</summary>
-  private static (Vector3 Min, Vector3 Max) Volume(LilPoint cell, EnDimension axis, float thickness)
+  /// <summary>Volume of a boundary: the face's unit rectangle, half its depth on each side of its plane.</summary>
+  private static (Vector3 Min, Vector3 Max) Volume(LilPoint cell, EnDimension axis, float half)
   {
     var min = new Vector3(cell.X, cell.Y, cell.Z);
     var max = min + Vector3.One;
-    var half = thickness / 2;
     return axis switch
     {
       EnDimension.X => (min with { X = cell.X - half }, max with { X = cell.X + half }),

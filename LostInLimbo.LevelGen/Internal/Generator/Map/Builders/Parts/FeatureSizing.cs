@@ -15,9 +15,9 @@ internal static class FeatureSizing
 {
   /// <summary>
   /// The outer box of a staircase as wide as the room between the walls beside it allows without leaving its cells: on
-  /// each side across its direction it ends at the surface of the thickest movement-blocking wall along that side, or at
-  /// the cells' edge where there is none. So it is drawn neither into a wall nor into the cells beside it. Full length
-  /// and height. Not for a <see cref="EnFeatureShape.Spiral"/>, which fills its box.
+  /// each side across its direction it ends at the surface of the thickest movement-blocking wall along that side (or at the
+  /// frame of an opening in it that stands out further), or at the cells' edge where there is none. So it is drawn neither into a wall nor into the cells beside it. Full length
+  /// and height. Add the openings beside the stairs first: only frames already in the map are seen. Not for a <see cref="EnFeatureShape.Spiral"/>, which fills its box.
   /// </summary>
   /// <param name="map">The map, its walls already written; boundary type indices must be sound.</param>
   /// <param name="spaceId">Id of a live space.</param>

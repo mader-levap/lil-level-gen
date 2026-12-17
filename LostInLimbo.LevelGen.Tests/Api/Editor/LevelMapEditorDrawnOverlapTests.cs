@@ -77,6 +77,85 @@ public sealed class LevelMapEditorDrawnOverlapTests
       AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(first), LilIssueSubject.Cell(Space, new LilPoint(0, 0, 1)));
     }
 
+    [Theory]
+    [InlineData(0.0005f, true)]
+    [InlineData(0.003f, false)]
+    [InlineData(0.009f, false)]
+    public void TwoPictures_OverlappingByAFewMillimetres_AreRefused(float overlap, bool allowed)
+    {
+      // Arrange: A picture on the south face of (0, 0, 1).
+      var editor = CreateEditor();
+      var first = editor.AddEntity(OnSouthWall(Picture, 0.47f, 1.5f, 0));
+
+      // Act: A second one to its right, over its edge by the given distance.
+      var issues = editor.FindEntityConflicts(OnSouthWall(Picture, 0.47f + 2 * PictureHalfWidth - overlap, 1.5f, 0));
+
+      // Assert: Only float noise counts as touching.
+      if (allowed) AssertFree(issues, $"Overlap {overlap}");
+      else AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(first), LilIssueSubject.Cell(Space, new LilPoint(0, 0, 1)));
+    }
+
+    [Theory]
+    [InlineData(0.0005f, true)]
+    [InlineData(0.003f, false)]
+    [InlineData(0.009f, false)]
+    public void Picture_AFewMillimetresOverAWindowsEdge_IsRefused(float reach, bool allowed)
+    {
+      // Arrange: The window at (2, 0, 1) starts at x = 2.
+      var editor = CreateEditor();
+
+      // Act: A picture on the wall of column 1 that reaches past x = 2.
+      var issues = editor.FindEntityConflicts(OnSouthWall(Picture, 2f - PictureHalfWidth + reach, 1.5f, 1));
+
+      // Assert: It covers the window's edge, unless only by float noise.
+      if (allowed) AssertFree(issues, $"Reach {reach}");
+      else Assert.True(Codes(issues).SequenceEqual([EnIssueCode.MapEntityBlocksOpening]), $"Reach {reach}: {string.Join(", ", Codes(issues))}.");
+    }
+
+    [Theory]
+    [InlineData(0.01f, true)]
+    [InlineData(0.02f, false)]
+    public void RugUnderALamp_IsAllowedUpToTheFlatThickness(float thickness, bool allowed)
+    {
+      // Arrange: A lamp in cell (1, 1, 0), and a rug type of a thickness.
+      var editor = CreateEditor();
+      var lamp = editor.AddEntity(OnFloor(Lamp, 1.5f, 1.5f));
+      var rug = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.rug", BoxMin = new Vector3(-0.3f, -0.3f, 0f), BoxMax = new Vector3(0.3f, 0.3f, thickness), Occupancy = EnOccupancy.Surface,
+      });
+
+      // Act
+      var issues = editor.FindEntityConflicts(OnFloor(rug, 1.5f, 1.5f));
+
+      // Assert: A thicker one is a solid thing the lamp would stand in.
+      if (allowed) AssertFree(issues, $"Rug of {thickness} m");
+      else AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(lamp), LilIssueSubject.Cell(Space, new LilPoint(1, 1, 0)));
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-1f)]
+    [InlineData(100f)]
+    [InlineData(4000f)]
+    [InlineData(-8000f)]
+    [InlineData(8191f)]
+    public void FlatPlane_OfARug_IsFoundAtAnyHeight(float floor)
+    {
+      // Arrange: A 0.01 m and a 0.02 m rug drawn on a 0.2 m slab; far out, float rounding changes their drawn thickness.
+      var type = new LilEntityType { Occupancy = EnOccupancy.Surface };
+      var rug = new LilEntity { Kind = EnEntityKind.Prop, Mount = EnMount.Floor };
+      var min = new Vector3(0f, 0f, floor + 0.1f);
+
+      // Act
+      var thin = DrawnOverlapRules.FlatPlane(rug, type, min, new Vector3(1f, 1f, floor + 0.01f + 0.1f));
+      var thick = DrawnOverlapRules.FlatPlane(rug, type, min, new Vector3(1f, 1f, floor + 0.02f + 0.1f));
+
+      // Assert
+      Assert.True(thin is { Axis: EnDimension.Z } plane && plane.Level == min.Z, $"The 0.01 m rug at {floor}: {thin}.");
+      Assert.True(thick is null, $"The 0.02 m rug at {floor}: {thick}.");
+    }
+
     [Fact]
     public void ChairAndLamp_InOneCell_AreAllowedApart_RefusedOverlapping()
     {
@@ -159,6 +238,28 @@ public sealed class LevelMapEditorDrawnOverlapTests
       // Assert: The wardrobe counts up to the wall, so nothing hangs behind it.
       AssertSingle(picture, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(wardrobe), LilIssueSubject.Cell(Space, new LilPoint(1, 0, 1)));
       AssertSingle(flat, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(wardrobe), LilIssueSubject.Cell(Space, new LilPoint(1, 0, 1)));
+    }
+
+    [Theory]
+    [InlineData(EnMount.YMinus)]
+    [InlineData(EnMount.YPlus)]
+    public void Picture_BehindAWardrobeKeptOffByADeepFrame_IsRefused(EnMount wall)
+    {
+      // Arrange: A window in column 2 of the south or the north wall, with a 0.3 m frame; a wardrobe over columns 1 and 2
+      // is drawn against it, 0.3 m off the wall's surface.
+      var editor = CreateEditor();
+      var north = wall == EnMount.YPlus;
+      if (north)
+        editor.AddOpening(new LilOpeningSpec { SpaceId = Space, Rect = new LilFaceRect(EnDimension.Y, 3, 2, 1, 1, 1), Kind = EnOpeningKind.Window, FrameProtrusion = 0.3f });
+      else editor.Map.Openings[0].FrameProtrusion = 0.3f;
+      var (row, turn) = north ? (2, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI)) : (0, Quaternion.Identity);
+      var wardrobe = editor.AddEntity(Grid(Wardrobe, new Vector3(1.9f, north ? 2.65f : 0.35f, 0f), new LilPoint(1, row, 0), EnMount.Floor, turn));
+
+      // Act: A picture on the plain wall of column 1, behind the wardrobe.
+      var issues = editor.FindEntityConflicts(Grid(Picture, new Vector3(1.6f, north ? 3f : 0f, 1.5f), new LilPoint(1, row, 1), wall, turn));
+
+      // Assert: The wardrobe still counts up to the wall itself, not only to the frame.
+      AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(wardrobe), LilIssueSubject.Cell(Space, new LilPoint(1, row, 1)));
     }
 
     [Fact]

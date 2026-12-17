@@ -1,6 +1,6 @@
 # UNDERTAKING_03a: Map work before 04
 
-This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest. Exact placement on cell surfaces (G1) builds on S3's contact rule. Drawn boxes (C1) follow G1: where things are drawn, how far they may clip, and what they may not clip into. C2 then holds reservations to drawn boxes, so a spill can't close a doorway or a path. C3 lets builders try a feature spot without exceptions, as they already can for entities. C4 fits pictures and carpets between the walls around them, as furniture is. Opening trims (O1) then draw doors and windows only where no perpendicular wall or slab covers them, and strip fillers (O2) close the recess a trim can leave beside them. Openings too small (O3) are then reported as errors: a window must keep some glass, and a passable opening must fit the player. Notch fillers (O4) then treat a hole as a missing face, closing the gaps it left. Missing blocks (O5) then keep a wall's top level where a block of the platform on it is missing, and missing wall blocks (O6) do the same for rims, thresholds and wall ends beside a gap in a wall.
+This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest. Exact placement on cell surfaces (G1) builds on S3's contact rule. Drawn boxes (C1) follow G1: where things are drawn, how far they may clip, and what they may not clip into. C2 then holds reservations to drawn boxes, so a spill can't close a doorway or a path. C3 lets builders try a feature spot without exceptions, as they already can for entities. C4 fits pictures and carpets between the walls around them, as furniture is, and C5 keeps everything clear of door and window frames that stand out of their wall. Opening trims (O1) then draw doors and windows only where no perpendicular wall or slab covers them, and strip fillers (O2) close the recess a trim can leave beside them. Openings too small (O3) are then reported as errors: a window must keep some glass, and a passable opening must fit the player. Notch fillers (O4) then treat a hole as a missing face, closing the gaps it left. Missing blocks (O5) then keep a wall's top level where a block of the platform on it is missing, and missing wall blocks (O6) do the same for rims, thresholds and wall ends beside a gap in a wall.
 
 Design background:
 - `MAP-NOTES.md` D10 (entity types and collision), D11 (reservations) and D12 (object links);
@@ -22,6 +22,9 @@ Design background:
 - C2 designed 2026-12-16; built 2026-12-16 (library, and the editor app on package 0.0.30).
 - C3 designed 2026-12-16; built 2026-12-16 (library, and the editor app on package 0.0.30).
 - C4 designed and built 2026-12-17 (library only; the editor app draws entities where their pieces say).
+- C5 designed 2026-12-17; step 1 (library) built 2026-12-17; step 2 (editor app) waits for a pack.
+- C6 designed and built 2026-12-17 (library only).
+- C7 designed and built 2026-12-17 (library only).
 - O1 built 2026-12-16 (library, and the editor app's reader; the app's part waits for a pack).
 - O2 built 2026-12-17 (library only; the editor app draws the strip fillers as notch fillers, by key).
 - O3 designed 2026-12-17; built 2026-12-17 (library only; the editor app lists issues generically).
@@ -296,7 +299,7 @@ Stacked items may stand anywhere on a surface while 80% of their contact face li
 **What stays separate.** Anchors and chunk ownership, mounts, slots and reservations, crossings, boundary volumes and openings belong to the grid; `SupportFrame`, compartments and headroom belong to stacking. The two share the contact maths, the flat overlap test and the placeholder's spot sampling with overhang (from `TryPlaceOnSurface`). Treating the floor as a support of carried entities would merge more, at the cost of a large refactor for little gain.
 
 **Placeholder.**
-- Its wall items and the furniture placed against walls become `Exact`. A wall face may get up to `MaxPicturesPerFace` (3) small pictures, placed at random spots on the face through the contact rule: a placed picture tries for up to 2 more on its face, each with chance `PictureGroupChance` (0.5); a group counts as one wall item.
+- Its wall items and the furniture placed against walls become `Exact`. A wall face may get up to `MaxPicturesPerFace` (3) small pictures, placed at random spots on the face through the contact rule: a placed picture tries for up to 2 more on its face, each with chance `PictureGroupChance` (0.5); a group counts as one wall item. *Since C7 only pictures get random spots; lamps, paintings and clocks hang in the middle of their face again.*
 - One of its four walls, picked by a seeded draw, is an outer wall `ThickWallThickness` (0.5 m) thick; the other three stay at `WallThickness` (0.15 m). Floor furniture by the thick wall is nudged into the next cell, so the app shows the nudge. Doors and windows in that wall work as before.
 - Stairs by a thicker wall shift off it, as the ladder does, at full width (user decision): the placeholder realizer moves the piece by half of the thickest movement-blocking boundary on that long side of the box, so the steps start at the wall's surface and reach as far past the box's other side. With such walls on both sides, a full-width piece can't clear both, so it sits midway between their surfaces. *Superseded by M1 (Custom feature dimensions): the placeholder's stairs are as wide as the walls leave of their cells;*
 
@@ -473,6 +476,35 @@ Reservations are still never moved, and types that claim nothing only move off t
 **For builders:**
 - a carpet or decal without an inner box is refused where it has no room, such as a 1 × 1 m rug in a 1 m corridor, so such types should set one;
 - 1 × 1 m carpets laid edge to edge along a wall push into each other and are refused: a floor covered that way should be a floor finish.
+
+### Frames that stand out of the wall
+
+**The problem** (user report, seed 31958, after C4). The corner picture ended exactly at the wall's surface, but the editor app draws frames 0.02 m proud of it, so the picture still overlapped the window's frame. The library didn't know of those 0.02 m: the width of a frame's bars comes from the map (the opening's inset less its trim), its depth came from the wall's thickness and a constant of the app.
+
+**The data** (user decision: the library stores it). `LilOpening.FrameProtrusion` (and its spec): how far the frame stands out of the wall's surface, the same on both sides, in metres. 0, the default, means flush or no frame. It must be below 0.5 m: half a wall is thinner than that, so a frame never reaches past the cell beside it. The editor refuses anything else; the validator reports `MapOpeningFrameInvalid`, or `MapFloatNotFinite`. The placeholder's doors and windows use 0.02 m (`PlaceholderRoom.FrameProtrusion`), its roof hole 0.
+
+**The rule.** A face with an opening reaches as far as its wall's surface plus the frame (`DrawnFit.HalfDepth`). That is the soft limit of every side, so pictures, carpets, furniture, stairs and sized ladders all end at the frame, and it is the volume that spilled and carried things are checked against. The whole side counts, as it does for thickness, not only the frame's bars.
+- **Own mount:** a thing is still drawn flush on its mount's wall or floor, not on a frame there. An entity that reaches over an opening in its own mount whose frame stands out doesn't fit, such as a crate a little over a framed hatch. A ladder isn't refused for a frame behind it, since the gap behind it is part of its depth.
+- **Behind furniture:** a body kept off the wall by a frame still counts up to the bare wall, so no picture hides in the gap.
+- **Carpets:** a fit reads only the sides of a thing's own cells. A carpet pushed off one wall into the next cell may meet a door there; its edge could then lie under that frame. *Refused since C6*, as a body there always was.
+
+**For builders:** add the openings before the stairs beside them, since `FeatureSizing.StairsBetweenWalls` sees only frames already in the map. The placeholder puts no window beside its stairs.
+
+### Position tolerance of 1 mm
+
+**The problem** (user report, after C5). `MapTolerances.PositionEpsilon` was 0.01 m. It was chosen for anchors and mount planes, where 1 cm doesn't matter, and later reused for overlaps between drawn boxes, where 1 cm is visible: a picture could reach 9 mm over the edge of a window in its own wall.
+
+**The change** (user decision):
+- `PositionEpsilon` is 0.001 m. It only has to absorb float rounding: neighbouring floats just below `MaxCoordinate` (8 km) are about 0.5 mm apart, and less than 0.02 mm within 250 m of the origin. It can't go much lower without a smaller coordinate limit.
+- `MapTolerances.FlatThickness` is new, 0.01 m. The old constant also decided which surface items count as flat, so that things may stand on them, and the placeholder's carpet is exactly 10 mm thick. The limit is compared with `PositionEpsilon` as slack, since a thickness computed from two rounded coordinates may come out slightly larger.
+
+**What else it changes.** A carpet is now thicker than the tolerance, so it counts where it is pushed out of its own cells: into a doorway's frame or a reservation beside them it is refused, instead of passing unnoticed.
+
+### Placeholder wall items in the middle of their face
+
+**The problem** (user report: a wall lamp right beside a door). Since G1 the placeholder hung every wall item at a random spot along its wall face, past its edge too. Random spots are only needed where several items share a face, which is the pictures' case.
+
+**The rule** (user decision). Wall lamps, paintings and wall clocks hang in the middle of their face. Beside a thicker wall, `DrawnFit` still moves a painting off it. Small pictures keep their random spots (`ItemDef.SlidesAlongWall`), and may reach past their cell's edge by up to 20%, but not where the next cell has a door or window. That needs no code in the builder: such a picture also claims the next cell's face, and a claimed face with an opening is refused (`MapEntityBlocksOpening`), so the builder tries another spot.
 
 ---
 ## Opening trims and strip fillers
@@ -825,7 +857,28 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
     - a rug moved into a reservation, a feature or an unowned cell is refused; furniture on a moved rug is allowed;
     - the corner picture's piece ends at the wall's surface, and follows when that wall changes;
     - every picture, painting, clock and carpet of the placeholder is drawn clear of walls and slabs.
-  - To confirm in the app, after a pack: seed 31958 has no picture in a window.
+  - To confirm in the app, after a pack: seed 31958 has no picture in a window. (It was off the wall, but still in the window's frame: C5.)
+- **C5. Clear of opening frames** (after C4; step 1 built 2026-12-17; see History):
+  - **Step 1, generator:**
+    - `LilOpening.FrameProtrusion` and its spec; the binary format; `MapRules.IsValidFrameProtrusion`; the code `MapOpeningFrameInvalid`;
+    - `DrawnFit.HalfDepth`, used by the fit and by `EntityPlacementRules`; `SideLimits.Surface`, the bare wall's surface, used by `DrawnOverlapRules`;
+    - the placeholder's doors and windows;
+    - docs: MAP-NOTES (openings, footprint and drawn box), `GENERATOR.md` (`LilOpening`).
+    - Tests:
+      - the value's default and range, refused by the editor and reported by the validator; round trip and copy;
+      - a picture beside a window or doorway on all four walls, at both ends, by thin and thick walls; a carpet, a body, a ladder in a corner, and stairs sized beside a window;
+      - a frame beside a thicker wall; a frame on the far wall of a free side; no room, up to the inner box; a frame in a thing's own mount;
+      - a carried book beside a frame; a picture behind a wardrobe kept off by a deep frame; editor and validator agree;
+      - the corner picture's piece follows when a window is added beside it;
+      - no placeholder entity (carpets excepted, until C6), stairs or ladder is drawn into a frame.
+  - **Step 2, editor app** (after a pack, on command): `OpeningPieceReader` reads the value, `OpeningLayout` draws from it and loses its own constant; tests, including that the inspector shows the field.
+  - To confirm in the app: the picture in seed 31958 is clear of the window's frame.
+- **C6. Position tolerance of 1 mm** (after C5; built 2026-12-17; see History):
+  - `MapTolerances.PositionEpsilon` 0.001 m, `MapTolerances.FlatThickness` 0.01 m, used by `DrawnOverlapRules.FlatPlane`; docs: MAP-NOTES, a note in `UNDERTAKING_01.md`.
+  - Tests: pictures overlapping each other or a window's edge by 0.5, 3 and 9 mm; a lamp on a rug of 10 and 20 mm; flat rugs at any height, up to the map's edge; the tolerance against the float spacing; furnished placeholder rooms far from the origin are valid; no placeholder entity, carpets included, is drawn into a frame.
+- **C7. Placeholder wall items in the middle of their face** (after C6; built 2026-12-17; see History):
+  - `ItemDef.SlidesAlongWall`, set for the small picture only; `PlaceholderFurnishing.WallCandidate`.
+  - Tests over many rooms: lamps, paintings and clocks are centred, on all four walls; pictures end at the edge of a cell with an opening (within 1 mm) and reach past other edges, at both ends on all four walls.
 - **O1. Opening trims and insets** (built 2026-12-16; see History):
   - `OpeningTrims` (trims, dependency cells); `MapRealizerPlaceholder` trims opening pieces and redoes them from their dependency cells; `PlaceholderRoom` insets include the trims; the validator warning `MapOpeningInsetCovered`; the editor app's `OpeningPieceReader` reads the piece's size and rebases the inset;
   - docs: MAP-NOTES (openings bullet), `UNDERTAKING_02.md` (opening row), `UNDERTAKING_03.md` (opening pieces), `img/opening-trims.svg`;
@@ -918,6 +971,7 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - No drawn thing clips into another or shows through a wall, and stairs fit a 1 m corridor between thin walls. Conflicts between drawn things are decided by their boxes; `Exact` is gone. The seed sweep's run time is compared with G1's.
 - No drawn spill closes a doorway, a path or a stairs approach: reservations keep their boxes clear of drawn things.
 - Pictures and carpets are drawn clear of the walls beside them, or clip only as far as their inner box allows.
+- Nothing is drawn more than 1 mm into a door's or window's frame, carpets included, and the editor app draws frames as far out of the wall as the map says.
 - A builder can try a feature spot without exceptions, and `AddFeature` refuses exactly what `FindFeatureConflicts` reports.
 - Door and window pieces stop at perpendicular boundaries, insets reach past them, and no recess is left beside a trimmed opening.
 - An opening with no glass, or too small for the player to walk or crawl through, is a validation error; a wide window and a double door count as one.
@@ -1028,3 +1082,18 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
   - In seed 31958 the picture now ends at the wall's surface. In 500 other levels, 296 of 2011 surface items reached into a wall or slab before, none after.
   - The final boundary check is skipped for an entity drawn inside its own footprint, since its fit already cleared the walls there. It changed no entity or piece count in 10000 levels.
   - Library: build clean, 4431 tests passed. Seed sweep (10000 runs, old and new build in turn, three times each): no errors or warnings. Mean generation time 16.07 ms before and 16.88 after (+5%; +9% without the skipped check), since surface items are now fitted on every try. Mean entities 16.497 → 16.466 and pieces 224.284 → 224.253, as some spots are now refused.
+- 2026-12-17: C5 designed, and its step 1 (library) built (user report: after C4 the picture of seed 31958 was off the wall but still in the window's frame; approved plan). User decision: the library stores how far a frame stands out, instead of the app drawing frames flush. Details:
+  - Found while building: an entity may reach over an opening in its own mount by up to 20% (the mount contact rule), so it could be drawn into a raised frame there. It is refused, at that wall or floor; the plan had taken this case for impossible. No placeholder opening is affected.
+  - 44 tests are new and none of the old ones had to change its result; all 24 mutations are caught (one only after the test of a picture behind a wardrobe covered both walls).
+  - In seed 31958 the picture ends at the frame (y = -3.905), without issues. In 500 other levels, 91 of 2013 surface items reached into a frame before, 31 after: 20 hang on the opening's own wall and reach over its edge by less than the position tolerance (0.01 m), 11 are carpets with an edge 0.02 m under a door's frame, within their clip.
+  - Library: build clean, 4475 tests passed. Seed sweep (10000 runs, old and new build in turn, three times each): no errors or warnings. Mean generation time 15.51 ms before and 14.99 after, within the runs' spread. Mean entities 16.466 → 16.468, pieces 224.253 → 224.255.
+- 2026-12-17: C6 designed and built (user report: an overlap of just under 0.01 m is still visible). User decision: a tolerance of 1 mm, and a separate limit for flat items that stays at 10 mm. Details:
+  - Found while building: the old flat check already failed for a 10 mm rug at heights such as 100 m and 4000 m, where rounding made it slightly thicker than the limit. The slack fixes that.
+  - 18 test cases are new, and the carpet exception is gone from the frame test; all 6 mutations are caught. No other existing test had to change.
+  - In the 500 levels of C5's check, surface items drawn into a wall or frame went from 31 to 0, without validation issues. They hold 1989 surface items instead of 2013: 11 pictures, 6 paintings, 6 wall clocks and 1 carpet fewer.
+  - Library: build clean, 4493 tests passed. Seed sweep (10000 runs, old and new build in turn, three times each): no errors or warnings. Mean generation time 14.94 ms before and 15.06 after, within the runs' spread. Mean entities 16.468 → 16.404, pieces 224.255 → 224.197.
+- 2026-12-17: C7 designed and built (user request). User decision: lamps, paintings and clocks centred; pictures keep random spots, but not over the edge of a cell with an opening. Details:
+  - Found while building: the existing rules already kept pictures off openings in the next cell, so only a test was added for them.
+  - 2 tests are new and no existing one had to change; every mutation is caught.
+  - In the 500 levels of C5's check nothing is drawn into a wall or frame and there are no validation issues. They hold 1950 surface items (1989 after C6); the random draws changed, so rooms differ.
+  - Library: build clean, 4495 tests passed. Seed sweep (10000 runs, old and new build in turn, three times each): no errors or warnings. Mean generation time 15.86 ms before and 15.71 after, within the runs' spread. Mean entities 16.404 → 16.417, pieces 224.197 → 224.216.

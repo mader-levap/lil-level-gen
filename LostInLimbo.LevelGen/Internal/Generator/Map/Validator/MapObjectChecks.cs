@@ -69,7 +69,7 @@ internal static partial class MapObjectChecks
 
   #region Openings
 
-  /// <summary>Enums, kind vs axis, locks and inset of every live opening.</summary>
+  /// <summary>Enums, kind vs axis, locks, inset and frame of every live opening.</summary>
   private static void CheckOpeningValues(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     foreach (var opening in MapObjects.Live(map.Openings))
@@ -83,11 +83,14 @@ internal static partial class MapObjectChecks
 
       CheckLocks(opening, subject, issues);
 
-      // A non-finite inset is reported as MapFloatNotFinite; a rect outside the limits as MapGeometryOutOfLimits.
+      // A non-finite inset or frame protrusion is reported as MapFloatNotFinite; a rect outside the limits as MapGeometryOutOfLimits.
       var inset = opening.Inset;
       var finite = FloatChecks.IsFinite(inset);
       if (finite && opening.Rect.IsValid && !inset.IsValidFor(opening.Rect))
         issues.Error(EnIssueCode.MapOpeningInsetInvalid, $"Opening {opening.Id} Inset {inset} has a negative margin or leaves no clear area in {opening.Rect}.", subject);
+      if (float.IsFinite(opening.FrameProtrusion) && !MapRules.IsValidFrameProtrusion(opening.FrameProtrusion))
+        issues.Error(EnIssueCode.MapOpeningFrameInvalid,
+          $"Opening {opening.Id} FrameProtrusion {opening.FrameProtrusion} must be at least 0 and below {MapRules.MaxFrameProtrusion} m.", subject);
     }
   }
 

@@ -1,4 +1,5 @@
 using System.Numerics;
+using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -105,6 +106,23 @@ public sealed class FeatureSizingTests
 
       // Assert
       Assert.True(outer is { } found && Near(found.Min, new Vector3(0.3f, 0f, 0f)), $"{outer}.");
+    }
+
+    [Fact]
+    public void StairsBetweenWalls_BesideAWindow_EndAtItsFrame()
+    {
+      // Arrange: A 0.5 m wall with a window in one cell, whose frame stands out 0.02 m.
+      var (map, box) = Hall(EnDir.N, 1, 0.5f, 0f);
+      new LevelMapEditor(map, 1L).AddOpening(new LilOpeningSpec
+      {
+        SpaceId = TestMaps.Stairs.Space, Rect = new LilFaceRect(EnDimension.X, First, 2, 1, 1, 1), Kind = EnOpeningKind.Window, FrameProtrusion = 0.02f,
+      });
+
+      // Act
+      var outer = FeatureSizing.StairsBetweenWalls(map, TestMaps.Stairs.Space, box, EnDir.N);
+
+      // Assert
+      Assert.True(outer is { } found && Near(found.Min, new Vector3(0.27f, 0f, 0f)), $"{outer}.");
     }
 
     [Fact]

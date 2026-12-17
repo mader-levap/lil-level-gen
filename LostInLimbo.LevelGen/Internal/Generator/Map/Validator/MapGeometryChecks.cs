@@ -151,7 +151,7 @@ internal static class MapGeometryChecks
 
   #region Values
 
-  /// <summary>Finite positions, rotations, scales and insets; unit rotations.</summary>
+  /// <summary>Finite positions, rotations, scales, insets and opening frames; unit rotations.</summary>
   private static void CheckFloats(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     foreach (var entity in MapObjects.Live(map.Entities))
@@ -172,6 +172,8 @@ internal static class MapGeometryChecks
 
     foreach (var opening in MapObjects.Live(map.Openings))
     {
+      if (!float.IsFinite(opening.FrameProtrusion))
+        issues.Error(EnIssueCode.MapFloatNotFinite, $"Opening {opening.Id} FrameProtrusion {opening.FrameProtrusion} is not finite.", LilIssueSubject.Opening(opening.Id));
       var inset = opening.Inset;
       if (!FloatChecks.IsFinite(inset))
         issues.Error(EnIssueCode.MapFloatNotFinite, $"Opening {opening.Id} Inset {inset} is not finite.", LilIssueSubject.Opening(opening.Id));

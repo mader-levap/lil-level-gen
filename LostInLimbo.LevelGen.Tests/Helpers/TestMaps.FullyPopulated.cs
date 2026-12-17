@@ -140,7 +140,7 @@ internal static partial class TestMaps
         Locks = [new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = PoiId }],
       });
       editor.MarkPassageRealized(door);
-      editor.AddOpening(new LilOpeningSpec { SpaceId = MainSpace, Rect = WindowRect, Kind = EnOpeningKind.Window, Inset = new LilInset(0.1f, 0.05f, 0.2f, 0.1f) });
+      editor.AddOpening(new LilOpeningSpec { SpaceId = MainSpace, Rect = WindowRect, Kind = EnOpeningKind.Window, Inset = new LilInset(0.1f, 0.05f, 0.2f, 0.1f), FrameProtrusion = 0.03f });
 
       var stairs = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Kitchen, Kind = EnPassageKind.Stairs });
       editor.AddFeature(new LilFeatureSpec { SpaceId = MainSpace, Kind = EnFeatureKind.Stairs, Box = Box(1, 0, 0, 2, 0, 1), Direction = EnDir.E, Shape = EnFeatureShape.Straight, PassageId = stairs,

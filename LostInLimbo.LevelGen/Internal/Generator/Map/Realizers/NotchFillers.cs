@@ -23,7 +23,7 @@ internal readonly record struct NotchFiller(Vector3 Min, Vector3 Max, LilBox Cel
 /// </summary>
 /// <remarks>
 /// <para>
-/// Model: every face with a boundary type of thickness above 0 (opening faces included: an opening's frame is as
+/// Model: every face with a boundary type of thickness above 0 (opening faces included: an opening's frame is at least as
 /// deep as its wall; except holes, which draw nothing, so their faces count as missing) is a panel: a slab of that
 /// thickness centred on its plane, covering exactly its 1×1 face. Four
 /// faces contain a grid edge, two on each plane through it; around a vertex lie twelve.

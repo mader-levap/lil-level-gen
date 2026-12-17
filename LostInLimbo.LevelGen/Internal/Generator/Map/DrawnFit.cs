@@ -17,16 +17,18 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// <para>
 /// <b>Limits.</b> Per axis, for each side of the footprint: a side whose layer has a movement-blocking face is
 /// <i>walled</i>: its hard limit is the plane (the drawn box may not cross it, so nothing shows on the far side), its
-/// soft limit the plane moved inward by half the thickest such face. Otherwise, a side with a cell beyond it that can't
+/// soft limit the furthest surface of such a face: the plane moved inward by half its thickness, and by how far the frame
+/// of an opening in it stands out (<see cref="HalfDepth"/>). Otherwise, a side with a cell beyond it that can't
 /// be used (solid, unowned or outside the coordinate limits) has both limits at the plane. Otherwise the hard limit is
-/// one cell further, and the soft limit that plane's wall surface if a face there blocks movement, else the hard limit.
+/// one cell further, and the soft limit that plane's wall surface (frames included) if a face there blocks movement, else the hard limit.
 /// </para>
 /// <para>
 /// <b>Fit</b> on a free axis, of the outer box (what is drawn) and the inner box (how far it may clip into walls): an
 /// outer box that fits between the soft limits moves the minimal distance into them; one that doesn't is centred
 /// between them, then clamped so the outer box stays within the hard limits and the inner box within the soft limits;
 /// when no position does both, the fit is infeasible. On a mounted entity's mount axis the shift is fixed, flush on its
-/// mount (half the thickest boundary of the mount layer), and only checked. Comparisons allow
+/// mount (half the thickest boundary of the mount layer, without frames), and only checked; so an entity reaching over an
+/// opening in its own mount whose frame stands out is refused. A ladder isn't: the gap behind it is part of its depth. Comparisons allow
 /// <see cref="MapTolerances.PositionEpsilon"/>, so a box exactly at a limit fits.
 /// </para>
 /// <para>
@@ -48,9 +50,10 @@ internal static class DrawnFit
   /// <summary>The limits of one side of a footprint along an axis (see the remarks of <see cref="DrawnFit"/>).</summary>
   /// <param name="Hard">Coordinate the outer box may not pass, metres.</param>
   /// <param name="Soft">Coordinate the inner box may not pass, and where an outer box that fits stops, metres.</param>
+  /// <param name="Surface">As <paramref name="Soft"/>, but the bare wall's surface, without opening frames, metres.</param>
   /// <param name="Face">A face of the side, named by issues: its first movement-blocking face when walled, else its first face.</param>
   /// <param name="Walled">Whether the side's layer has a movement-blocking face.</param>
-  internal readonly record struct SideLimits(float Hard, float Soft, LilFaceRef Face, bool Walled);
+  internal readonly record struct SideLimits(float Hard, float Soft, float Surface, LilFaceRef Face, bool Walled);
 
   /// <summary>The limits of both sides of a footprint along one axis.</summary>
   /// <param name="Min">The minimum side.</param>
@@ -62,7 +65,7 @@ internal static class DrawnFit
   /// <param name="Feasible">Whether every axis fits; when not, <see cref="Shift"/> is a fallback (centred, clamped).</param>
   /// <param name="LimitingFace">
   /// The face of the limiting side when infeasible (the first axis that fails, in X, Y, Z order): on a mount axis the
-  /// side away from the mount, otherwise a walled side, the minimum side first; null when feasible.
+  /// side away from the mount, or the mount's own side where a frame stands out of it; otherwise a walled side, the minimum side first; null when feasible.
   /// </param>
   /// <param name="X">Limits along X; null when the axis was not fitted.</param>
   /// <param name="Y">Limits along Y; null when the axis was not fitted.</param>
@@ -124,8 +127,10 @@ internal static class DrawnFit
       shift = With(shift, axis, axisFit.Shift);
       if (axisFit.Feasible || !feasible) continue;
       feasible = false;
-      // On the mount axis only the far side can limit.
-      limiting = !onMount ? LimitingFace(limits[index]) : IsPositive(entity.Mount) ? limits[index].Min.Face : limits[index].Max.Face;
+      // On the mount axis the far side limits, or a frame standing out of the mount.
+      limiting = !onMount ? LimitingFace(limits[index])
+        : IsPositive(entity.Mount) == ReachesIntoMount(entity.Mount, innerLow + axisFit.Shift, innerHigh + axisFit.Shift, limits[index]) ? limits[index].Max.Face
+        : limits[index].Min.Face;
     }
     return new Fit(shift, feasible, limiting, limits[0], limits[1], limits[2]);
   }
@@ -204,7 +209,7 @@ internal static class DrawnFit
       var (outerLow, outerHigh, innerLow, innerHigh) = (Get(outerMin, axis), Get(outerMax, axis), Get(innerMin, axis), Get(innerMax, axis));
       var onMount = isSizedLadder && MountAxis(feature.Mount) == axis;
       var axisFit = onMount
-        ? CheckFixed(Get(MountShift(map, faces, feature.Mount, feature.Box), axis), outerLow, outerHigh, innerLow, innerHigh, limits)
+        ? CheckFixed(Get(MountShift(map, faces, feature.Mount, feature.Box), axis), outerLow, outerHigh, innerLow, innerHigh, WithoutFrames(limits, feature.Mount))
         : FitAxis(outerLow, outerHigh, innerLow, innerHigh, limits);
       shift = With(shift, axis, axisFit.Shift);
       if (axis == EnDimension.X) x = limits;
@@ -281,6 +286,22 @@ internal static class DrawnFit
     return new AxisLimits(Side(map, faces, cells, minSide), Side(map, faces, cells, maxSide));
   }
 
+  /// <summary>
+  /// How far a face's boundary reaches from its plane on each side, metres: half its thickness, plus how far the frame of
+  /// an opening in it stands out (<see cref="LilOpening.FrameProtrusion"/>). An unknown or removed opening and an invalid
+  /// protrusion count as no frame, so a broken map can be judged.
+  /// </summary>
+  /// <param name="map">The map; boundary type indices must be sound.</param>
+  /// <param name="face">The face.</param>
+  /// <returns>The half depth.</returns>
+  public static float HalfDepth(LilMap map, LilFace face)
+  {
+    var half = map.BoundaryTypes[face.BoundaryType].Thickness / 2;
+    if (face.Opening <= 0 || face.Opening > map.Openings.Count) return half;
+    var opening = map.Openings[face.Opening - 1];
+    return !opening.Removed && MapRules.IsValidFrameProtrusion(opening.FrameProtrusion) ? half + opening.FrameProtrusion : half;
+  }
+
   /// <summary>The limits of one side of a box of cells.</summary>
   private static SideLimits Side(LilMap map, SpaceAccessor faces, LilBox cells, EnMount side)
   {
@@ -290,35 +311,40 @@ internal static class DrawnFit
     var layer = MapRules.MountedLayer(cells, side);
 
     // Walled: a movement-blocking face on the side's own plane.
-    var (thickest, walledFace, firstFace) = (0f, (LilFaceRef?)null, (LilFaceRef?)null);
+    var (thickest, deepest, walledFace, firstFace) = (0f, 0f, (LilFaceRef?)null, (LilFaceRef?)null);
     var unusable = false;
     foreach (var cell in layer.Cells())
     {
       var (face, _) = FaceAddressing.FaceOf(cell, side);
       firstFace ??= face;
-      var boundary = map.BoundaryTypes[faces.GetFace(face).BoundaryType];
+      var value = faces.GetFace(face);
+      var boundary = map.BoundaryTypes[value.BoundaryType];
       if ((boundary.Flags & EnBoundaryFlags.BlocksMovement) != 0)
       {
         walledFace ??= face;
         thickest = MathF.Max(thickest, boundary.Thickness);
+        deepest = MathF.Max(deepest, HalfDepth(map, value));
       }
       var beyond = cell.Move(axis, sign);
       unusable |= !CoordinateLimits.IsCellInLimits(beyond) || faces.GetCell(beyond).Fill == EnCellFill.Solid || faces.GetOwner(beyond) == 0;
     }
-    if (walledFace is { } wall) return new SideLimits(plane, plane - sign * thickest / 2, wall, true);
-    if (unusable) return new SideLimits(plane, plane, firstFace!.Value, false);
+    if (walledFace is { } wall) return new SideLimits(plane, plane - sign * deepest, plane - sign * thickest / 2, wall, true);
+    if (unusable) return new SideLimits(plane, plane, plane, firstFace!.Value, false);
 
     // Free: one cell further, less the wall surface there.
-    var farThickest = 0f;
+    var (farThickest, farDeepest) = (0f, 0f);
     foreach (var cell in layer.Cells())
     {
       var beyond = cell.Move(axis, sign);
       var (face, _) = FaceAddressing.FaceOf(beyond, side);
-      var boundary = map.BoundaryTypes[faces.GetFace(face).BoundaryType];
-      if ((boundary.Flags & EnBoundaryFlags.BlocksMovement) != 0) farThickest = MathF.Max(farThickest, boundary.Thickness);
+      var value = faces.GetFace(face);
+      var boundary = map.BoundaryTypes[value.BoundaryType];
+      if ((boundary.Flags & EnBoundaryFlags.BlocksMovement) == 0) continue;
+      farThickest = MathF.Max(farThickest, boundary.Thickness);
+      farDeepest = MathF.Max(farDeepest, HalfDepth(map, value));
     }
     var hard = plane + sign;
-    return new SideLimits(hard, hard - sign * farThickest / 2, firstFace!.Value, false);
+    return new SideLimits(hard, hard - sign * farDeepest, hard - sign * farThickest / 2, firstFace!.Value, false);
   }
 
   /// <summary>
@@ -361,6 +387,16 @@ internal static class DrawnFit
       && innerMin + shift >= limits.Min.Soft - epsilon && innerMax + shift <= limits.Max.Soft + epsilon;
     return new AxisFit(shift, feasible);
   }
+
+  /// <summary>The limits of a mount's axis with the mount's own side at its bare surface, whatever frames stand out of it.</summary>
+  private static AxisLimits WithoutFrames(AxisLimits limits, EnMount mount) => IsPositive(mount)
+    ? limits with { Max = limits.Max with { Soft = limits.Max.Surface } }
+    : limits with { Min = limits.Min with { Soft = limits.Min.Surface } };
+
+  /// <summary>Whether a box as drawn reaches past its mount's surface, into a frame standing out of it.</summary>
+  private static bool ReachesIntoMount(EnMount mount, float low, float high, AxisLimits limits) => IsPositive(mount)
+    ? high > limits.Max.Soft + MapTolerances.PositionEpsilon
+    : low < limits.Min.Soft - MapTolerances.PositionEpsilon;
 
   /// <summary>The face an infeasible axis names: a walled side's face, the minimum side first.</summary>
   private static LilFaceRef LimitingFace(AxisLimits limits) =>

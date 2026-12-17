@@ -311,6 +311,19 @@ public sealed class MapGeometryChecksTests
         result.Issues.Select(issue => issue.Subjects[0]));
     }
 
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void FloatNotFinite_InAFrameProtrusion_IsReportedOnce(float protrusion)
+    {
+      // Arrange: The opening's frame.
+      var map = Annexed.Create();
+      map.Openings[0].FrameProtrusion = protrusion;
+
+      // Act/Assert: Only that; nothing beside the opening is judged by it.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFloatNotFinite, LilIssueSubject.Opening(1));
+    }
+
     [Fact]
     public void RotationNotUnit_IsReported()
     {

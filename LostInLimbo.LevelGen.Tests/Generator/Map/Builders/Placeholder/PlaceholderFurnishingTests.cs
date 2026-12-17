@@ -54,14 +54,14 @@ public sealed class PlaceholderFurnishingTests
   /// furnished.
   /// </summary>
   private static (LilMap Map, RoomLayout Layout) FurnishedRoom(int sizeX, int sizeY, long seed,
-    Action<LevelMapEditor, RoomLayout>? beforeFurnish = null)
+    Action<LevelMapEditor, RoomLayout>? beforeFurnish = null, LilPoint origin = default)
   {
     var map = new LilMap();
     var context = new MapBuildContext(map, CnfLevelGeneration.Default, new LilStats(), seed);
     var editor = context.Editor;
     var spaceId = editor.AddSpace();
     var areaId = editor.AddArea(new LilAreaSpec { SpaceId = spaceId, Tags = [MapBuilderPlaceholder.InsideTag] });
-    editor.FillOwners(spaceId, new LilBox(new LilPoint(0, 0, 0), new LilPoint(sizeX, sizeY, MapBuilderPlaceholder.InsideHeight)), areaId);
+    editor.FillOwners(spaceId, new LilBox(origin, new LilPoint(sizeX, sizeY, MapBuilderPlaceholder.InsideHeight)), areaId);
     var inside = map.Areas[areaId - 1];
     var layout = PlaceholderRoom.Build(context, inside);
     PlaceholderFurnishing.Reserve(context, inside, layout);
@@ -967,6 +967,66 @@ public sealed class PlaceholderFurnishingTests
     }
 
     [Fact]
+    public void LampsPaintingsAndClocks_HangInTheMiddleOfTheirWallFace()
+    {
+      var seen = new HashSet<(string Item, EnMount Mount)>();
+      foreach (var (sizeX, sizeY) in Sizes)
+        foreach (var seed in ManySeeds)
+        {
+          // Arrange/Act: A furnished room.
+          var (map, _) = FurnishedRoom(sizeX, sizeY, seed);
+
+          foreach (var entity in EntitiesOf(map, LampWall, Painting, WallClock))
+          {
+            // Assert: The middle of the item is the middle of its cell along the wall and in height.
+            var (along, cell) = AlongWall(entity);
+            var what = $"{sizeX} × {sizeY}, seed {seed}: {ItemOf(map, entity).Key} {entity.Id} on {entity.Mount} at {entity.Position}";
+            Assert.True(MathF.Abs(along - (cell + 0.5f)) <= Tolerance && MathF.Abs(entity.Position.Z - (entity.Anchor.Z + 0.5f)) <= Tolerance, $"{what}, not centred in {entity.Anchor}.");
+            seen.Add((ItemOf(map, entity).Key, entity.Mount));
+          }
+        }
+
+      // Assert: The sweep had each of them on each wall.
+      Assert.True(seen.Count == 3 * 4, $"Seen: {string.Join(", ", seen)}.");
+    }
+
+    [Fact]
+    public void Pictures_StayInTheirCellBesideAnOpening_AndMayReachPastItElsewhere()
+    {
+      var half = (Picture.BoxMax.X - Picture.BoxMin.X) / 2;
+      var kept = new HashSet<(EnMount Mount, int Step)>();
+      var reaching = new HashSet<(EnMount Mount, int Step)>();
+      foreach (var (sizeX, sizeY) in Sizes)
+        foreach (var seed in Enumerable.Range(0, 150)) // A picture reaches past one given edge in about 1 of 17 cases.
+        {
+          // Arrange/Act: A furnished room.
+          var (map, layout) = FurnishedRoom(sizeX, sizeY, seed);
+
+          foreach (var entity in EntitiesOf(map, Picture))
+          {
+            var (along, cell) = AlongWall(entity);
+            foreach (var step in new[] { -1, 1 })
+            {
+              // The distance from the picture's end to the cell's edge on this side; negative when it reaches past.
+              var gap = step < 0 ? along - half - cell : cell + 1 - (along + half);
+              var next = entity.Mount is EnMount.XMinus or EnMount.XPlus ? entity.Anchor with { Y = cell + step } : entity.Anchor with { X = cell + step };
+              var opening = map.Spaces[0].GetFace(FaceAddressing.FaceOf(next, entity.Mount).Face).Opening;
+
+              // Assert: It ends at or before the edge of a cell with a door or window.
+              var what = $"{sizeX} × {sizeY}, seed {seed}: picture {entity.Id} on {entity.Mount} at {entity.Position}, opening {opening} at {next}";
+              Assert.True(opening == 0 || gap >= -MapTolerances.PositionEpsilon, $"{what}: reaches {-gap} m over it.");
+              if (opening != 0) kept.Add((entity.Mount, step));
+              else if (gap < -MapTolerances.PositionEpsilon && layout.Room.Contains(next)) reaching.Add((entity.Mount, step));
+            }
+          }
+        }
+
+      // Assert: The sweep had both cases on every wall, at both ends.
+      Assert.True(kept.Count == 4 * 2, $"Beside an opening: {string.Join(", ", kept)}.");
+      Assert.True(reaching.Count == 4 * 2, $"Past the cell's edge: {string.Join(", ", reaching)}.");
+    }
+
+    [Fact]
     public void FurnitureByTheThickWall_IsDrawnClearOfIt_AndSomeReachesIntoTheNextCell()
     {
       var reaching = 0;
@@ -1020,6 +1080,62 @@ public sealed class PlaceholderFurnishingTests
     }
 
     [Fact]
+    public void DrawnEntities_AreClearOfEveryFrame()
+    {
+      var touching = new HashSet<string>();
+      foreach (var (sizeX, sizeY) in Sizes)
+        foreach (var seed in ManySeeds)
+        {
+          // Arrange/Act: A furnished room and the boxes of its door and window frames.
+          var (map, _) = FurnishedRoom(sizeX, sizeY, seed);
+          var frames = map.Openings.Where(opening => opening.FrameProtrusion > 0f).Select(opening => FrameBoxes.Of(map, opening)).ToList();
+
+          foreach (var entity in Entities(map).Where(entity => entity.Kind != EnEntityKind.Reserve))
+          {
+            var type = map.EntityTypes[entity.Type];
+            if (type.Occupancy == EnOccupancy.None) continue;
+            var root = entity;
+            while (root.Support != 0) root = map.Entities[root.Support - 1];
+            var (min, max) = DrawnFit.DrawnBox(map, entity, type, root);
+            foreach (var (frameMin, frameMax) in frames)
+            {
+              // Assert: Not drawn into the frame.
+              Assert.False(FrameBoxes.Overlap(min, max, frameMin, frameMax),
+                $"{sizeX} × {sizeY}, seed {seed}: {KeyOf(map, entity)} {entity.Id} drawn {min}..{max} in the frame {frameMin}..{frameMax}.");
+              var slack = new Vector3(2 * MapTolerances.PositionEpsilon);
+              if (FrameBoxes.Overlap(min - slack, max + slack, frameMin, frameMax)) touching.Add(KeyOf(map, entity));
+            }
+          }
+        }
+
+      // Assert: The sweep had pictures that end exactly at a frame, so the frames were in the way.
+      Assert.True(touching.Contains(Picture.FullKey), $"Touching a frame: {string.Join(", ", touching)}.");
+    }
+
+    [Theory]
+    [InlineData(1000, -1000, 0)]
+    [InlineData(4000, -4000, 100)]
+    [InlineData(8180, -8190, 8180)]
+    public void RoomsFarFromTheOrigin_AreFurnishedAndValid(int x, int y, int z)
+    {
+      var carpets = 0;
+      foreach (var (sizeX, sizeY) in Sizes)
+        foreach (var seed in ManySeeds.Take(20))
+        {
+          // Arrange/Act: A furnished room where floats are coarse: up to 0.5 mm apart at the edge of the map.
+          var (map, _) = FurnishedRoom(sizeX, sizeY, seed, origin: new LilPoint(x, y, z));
+          var issues = new MapValidator(map, CnfValidMapOpt.Default with { Enabled = true }).Validate().Issues;
+
+          // Assert: What the builder placed there is valid, so rounding never counts as clipping.
+          Assert.True(issues.Count == 0, $"({x}, {y}, {z}), {sizeX} × {sizeY}, seed {seed}: {string.Join(" | ", issues.Select(issue => issue.Message))}.");
+          carpets += EntitiesOf(map, Carpet).Count();
+        }
+
+      // Assert: Carpets were placed there too.
+      Assert.True(carpets > 0, "No carpet in any room.");
+    }
+
+    [Fact]
     public void Carpet_MayGoUnderTheThickestWallOnEachSide_OtherItemsMayNot()
     {
       // Arrange/Act: The entity types of a furnished room.
@@ -1033,6 +1149,11 @@ public sealed class PlaceholderFurnishingTests
         Assert.True(type.InnerMin == type.BoxMin + clip && type.InnerMax == type.BoxMax - clip, $"{key}: inner {type.InnerMin}..{type.InnerMax}.");
       }
     }
+
+    /// <summary>A wall item's position along its wall, and its cell's coordinate on that axis.</summary>
+    private static (float Along, int Cell) AlongWall(LilEntity entity) => entity.Mount is EnMount.XMinus or EnMount.XPlus
+      ? (entity.Position.Y, entity.Anchor.Y)
+      : (entity.Position.X, entity.Anchor.X);
 
     /// <summary>Whether an entity's drawn box reaches past its footprint, by more than the position tolerance.</summary>
     private static bool ReachesPastItsCells(LilMap map, LilEntity entity)

@@ -274,6 +274,7 @@ public sealed class PlaceholderRoomTests
           Assert.True(NearInset(door.Inset with { MinV = 0 },
               new LilInset(trim.MinU + PlaceholderRoom.DoorInset, 0, trim.MaxU + PlaceholderRoom.DoorInset, trim.MaxV + PlaceholderRoom.DoorInset)),
             $"Seed {seed}: door inset {door.Inset}, trims {trim}.");
+          Assert.True(door.FrameProtrusion == PlaceholderRoom.FrameProtrusion, $"Seed {seed}: door frame {door.FrameProtrusion}.");
 
           // Assert: The threshold sits just above the inside floor (the outside has none).
           var threshold = PlaceholderRoom.SlabThickness / 2 + PlaceholderRoom.ThresholdLift;
@@ -302,6 +303,7 @@ public sealed class PlaceholderRoomTests
           var frame = PlaceholderRoom.WindowInset;
           Assert.True(NearInset(window.Inset, new LilInset(trim.MinU + frame, trim.MinV + frame, trim.MaxU + frame, trim.MaxV + frame)),
             $"Seed {seed}: window inset {window.Inset}, trims {trim}.");
+          Assert.True(window.FrameProtrusion == PlaceholderRoom.FrameProtrusion, $"Seed {seed}: window frame {window.FrameProtrusion}.");
         }
       }
     }
@@ -881,6 +883,33 @@ public sealed class PlaceholderRoomTests
               Assert.True(space.GetFace(face).Opening == 0, $"Seed {seed}: an opening in face {face} beside the {climb.Kind} {climb.Box}.");
             }
       }
+    }
+
+    [Fact]
+    public void Climbs_AreDrawnClearOfEveryFrame_AndTheRoofHoleHasNone()
+    {
+      var ladderHoles = 0;
+      foreach (var (seed, map, climb) in WithClimb(EnFeatureKind.Stairs).Concat(WithClimb(EnFeatureKind.Ladder)))
+      {
+        // Arrange: The climb's drawn box.
+        var (min, max) = FeatureFitRules.DrawnBoxOf(map, climb)!.Value;
+
+        foreach (var opening in map.Openings)
+        {
+          // Assert: A hole has no frame; no other opening's frame reaches into the climb.
+          if (opening.Kind == EnOpeningKind.Hole)
+          {
+            ladderHoles++;
+            Assert.True(opening.FrameProtrusion == 0f, $"Seed {seed}: hole with a frame {opening.FrameProtrusion}.");
+            continue;
+          }
+          var (frameMin, frameMax) = FrameBoxes.Of(map, opening);
+          Assert.False(FrameBoxes.Overlap(min, max, frameMin, frameMax), $"Seed {seed}: {climb.Kind} {min}..{max} in the frame {frameMin}..{frameMax}.");
+        }
+      }
+
+      // Assert: There were holes to look at.
+      Assert.True(ladderHoles > 0, "No hole in any map.");
     }
 
     [Fact]

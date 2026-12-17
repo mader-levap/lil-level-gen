@@ -20,7 +20,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// </para>
 /// <para>
 /// <b>Flat pair:</b> two <see cref="EnOccupancy.Surface"/> entities without a body, both flat along the axis of their
-/// mount (drawn extent at most <see cref="MapTolerances.PositionEpsilon"/>) and drawn on the same plane, are tested as
+/// mount (drawn extent at most <see cref="MapTolerances.FlatThickness"/>) and drawn on the same plane, are tested as
 /// rectangles in that plane, since in 3D they would only touch. A carpet, a flat picture.
 /// </para>
 /// <para>
@@ -29,9 +29,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// </para>
 /// <para>
 /// <b>Otherwise</b> their drawn boxes are tested exactly (<see cref="StackingRules.BoxesOverlap(OrientedBox, OrientedBox)"/>),
-/// a body on the grid first grown toward every walled side (<see cref="DrawnFit.SideLimits.Walled"/>) whose wall surface
-/// (soft limit) it comes within <see cref="MapTolerances.WallContactDistance"/> of: up to that surface and the contact
-/// distance into the wall. So nothing, not even a flat picture, hides behind a wardrobe near a wall. The side of its own
+/// a body on the grid first grown toward every walled side (<see cref="DrawnFit.SideLimits.Walled"/>) whose soft limit
+/// (the wall surface, or an opening's frame standing out of it) it comes within
+/// <see cref="MapTolerances.WallContactDistance"/> of: up to the bare wall's surface (<see cref="DrawnFit.SideLimits.Surface"/>)
+/// and the contact distance into the wall. So nothing, not even a flat picture, hides behind a wardrobe near a wall. The side of its own
 /// mount is not grown toward (what lies there flat is covered by the rule above), so a turned table on the floor keeps
 /// its turned box. A grown box is the drawn axis-aligned box (exact at quarter turns, larger at other turns).
 /// </para>
@@ -129,7 +130,7 @@ internal static class DrawnOverlapRules
 
   /// <summary>
   /// Grow a body's drawn box toward every walled side, except its mount's, whose soft limit it comes within the contact
-  /// distance of; whether it grew.
+  /// distance of, into the bare wall by that distance; whether it grew.
   /// </summary>
   private static bool Grow(DrawnFit.Fit fit, EnMount mount, ref Vector3 min, ref Vector3 max)
   {
@@ -141,12 +142,12 @@ internal static class DrawnOverlapRules
       var (growMin, growMax) = (!onMount || DrawnFit.IsPositive(mount), !onMount || !DrawnFit.IsPositive(mount));
       if (growMin && limits.Min.Walled && DrawnFit.Get(min, axis) - limits.Min.Soft <= MapTolerances.WallContactDistance)
       {
-        min = DrawnFit.With(min, axis, limits.Min.Soft - MapTolerances.WallContactDistance);
+        min = DrawnFit.With(min, axis, limits.Min.Surface - MapTolerances.WallContactDistance);
         grown = true;
       }
       if (growMax && limits.Max.Walled && limits.Max.Soft - DrawnFit.Get(max, axis) <= MapTolerances.WallContactDistance)
       {
-        max = DrawnFit.With(max, axis, limits.Max.Soft + MapTolerances.WallContactDistance);
+        max = DrawnFit.With(max, axis, limits.Max.Surface + MapTolerances.WallContactDistance);
         grown = true;
       }
     }
@@ -177,7 +178,8 @@ internal static class DrawnOverlapRules
   {
     if ((type.Occupancy & EnOccupancy.Body) != 0 || (type.Occupancy & EnOccupancy.Surface) == 0 || entity.Mount == EnMount.None) return null;
     var axis = DrawnFit.MountAxis(entity.Mount);
-    return DrawnFit.Get(max, axis) - DrawnFit.Get(min, axis) <= MapTolerances.PositionEpsilon ? (axis, DrawnFit.Get(min, axis)) : null;
+    var thickness = DrawnFit.Get(max, axis) - DrawnFit.Get(min, axis);
+    return thickness <= MapTolerances.FlatThickness + MapTolerances.PositionEpsilon ? (axis, DrawnFit.Get(min, axis)) : null;
   }
 
   /// <summary>

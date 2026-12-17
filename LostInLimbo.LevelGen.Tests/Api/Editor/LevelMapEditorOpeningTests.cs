@@ -52,6 +52,38 @@ public sealed class LevelMapEditorOpeningTests
       Assert.Equal((1, Door.Rect, EnOpeningKind.Doorway, inset, 0), (opening.Id, opening.Rect, opening.Kind, opening.Inset, opening.PassageId));
     }
 
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(0.02f)]
+    [InlineData(0.499f)]
+    public void AddOpening_StoresItsFrameProtrusion_ZeroByDefault(float protrusion)
+    {
+      // Arrange: Two editors with the wall.
+      var (given, plain) = (NewEditor(), NewEditor());
+
+      // Act: A doorway whose frame stands out, and one that says nothing.
+      given.AddOpening(Door with { FrameProtrusion = protrusion });
+      plain.AddOpening(Door);
+
+      // Assert
+      Assert.True(given.Map.Openings[0].FrameProtrusion == protrusion, $"Stored {given.Map.Openings[0].FrameProtrusion}.");
+      Assert.True(plain.Map.Openings[0].FrameProtrusion == 0f, $"Default {plain.Map.Openings[0].FrameProtrusion}.");
+    }
+
+    [Theory]
+    [InlineData(-0.01f)]
+    [InlineData(0.5f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void AddOpening_WithAnInvalidFrameProtrusion_Throws(float protrusion)
+    {
+      // Arrange: Editor with the wall.
+      var editor = NewEditor();
+
+      // Act/Assert: Rejected, nothing changed.
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { FrameProtrusion = protrusion }));
+    }
+
     [Fact]
     public void AddOpening_AcrossTwoBoundaryTypes_Throws()
     {

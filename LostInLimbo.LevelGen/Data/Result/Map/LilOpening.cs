@@ -30,6 +30,12 @@ public sealed record LilOpening : IMapObject
   /// <summary>Clear area inside <see cref="Rect"/> (door jambs, window sill and lintel, trapdoor frame).</summary>
   public LilInset Inset { get; set; }
 
+  /// <summary>
+  /// How far the frame stands out of the wall's surface, the same on both sides, metres: finite, at least 0 and below
+  /// 0.5. 0 = flush, or no frame. Things beside the opening are drawn clear of it.
+  /// </summary>
+  public float FrameProtrusion { get; set; }
+
   /// <summary>Id of the passage it realizes; 0 = not linked yet.</summary>
   public int PassageId { get; set; }
 

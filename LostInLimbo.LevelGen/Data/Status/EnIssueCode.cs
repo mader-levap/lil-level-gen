@@ -214,6 +214,8 @@ public enum EnIssueCode : ushort
   MapOpeningLocksNotSorted,
   /// <summary>An opening's inset has a negative margin or leaves no clear area in its rect.</summary>
   MapOpeningInsetInvalid,
+  /// <summary>An opening's frame stands out of its wall by a negative distance, or by 0.5 m or more.</summary>
+  MapOpeningFrameInvalid,
   /// <summary>
   /// Warning: an opening's inset margin is smaller than the part of its rect a perpendicular boundary covers at that
   /// edge, so the clear area reaches into the boundary (holes and a doorway's bottom, its threshold, are not checked).

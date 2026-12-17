@@ -126,6 +126,9 @@ internal static class PlaceholderRoom
   /// </summary>
   public const float WindowInset = 0.05f;
 
+  /// <summary>How far the frames of doors and windows stand out of their wall's surface on each side, in metres.</summary>
+  public const float FrameProtrusion = 0.02f;
+
   /// <summary>Chance that two windows in neighbouring columns of one wall are joined into one wide window.</summary>
   public const float JoinChance = 0.7f;
 
@@ -589,6 +592,7 @@ internal static class PlaceholderRoom
       Rect = rect,
       Kind = EnOpeningKind.Doorway,
       Inset = new LilInset(trim.MinU + DoorInset, DoorThreshold(map, space, rect), trim.MaxU + DoorInset, trim.MaxV + DoorInset),
+      FrameProtrusion = FrameProtrusion,
       PassableFrom = EnOpeningPass.Both,
     });
   }
@@ -653,6 +657,7 @@ internal static class PlaceholderRoom
       Rect = rect,
       Kind = EnOpeningKind.Window,
       Inset = new LilInset(trim.MinU + WindowInset, trim.MinV + WindowInset, trim.MaxU + WindowInset, trim.MaxV + WindowInset),
+      FrameProtrusion = FrameProtrusion,
       PassableFrom = EnOpeningPass.Both,
     });
   }

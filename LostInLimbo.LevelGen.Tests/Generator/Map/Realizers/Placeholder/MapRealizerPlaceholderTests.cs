@@ -673,6 +673,27 @@ public sealed class MapRealizerPlaceholderTests
     }
 
     [Fact]
+    public void PictureInACorner_EndsAtTheFrameOfAWindowAddedBesideIt()
+    {
+      // Arrange: The same picture, realized beside the plain −Y wall.
+      var editor = HandMadeRoom();
+      var map = editor.Map;
+      var type = AddType(editor, "picture", new(-0.125f, 0, -0.1f), new(0.125f, 0.02f, 0.1f), EnOccupancy.Surface);
+      Add(editor, EnEntityKind.Prop, type, new(0, 0.14f, 1.8f), new(0, 0, 1), EnMount.XMinus, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathF.PI / 2));
+      var picture = map.Entities.Count;
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Act: Cut a window with a 0.02 m frame into that wall and realize again.
+      editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, 0, 1, 1, 1), Kind = EnOpeningKind.Window, FrameProtrusion = 0.02f });
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: Its edge lies on the frame, and the result equals a full realization.
+      var position = PieceOf(map, EnPieceSource.Entity, picture).Position;
+      Assert.True(Near(position, new Vector3(WallThickness / 2, WallThickness / 2 + 0.02f + 0.125f, 1.8f)), $"Beside the window: {position}.");
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
+    }
+
+    [Fact]
     public void WardrobeInCorner_MovesOffFloorAndBothWalls()
     {
       // Act/Assert: Up 0.1 m and 0.075 m off the −X and −Y walls; the side at x = 1 has no boundary, so no push back.

@@ -177,6 +177,7 @@ internal static class MapBinaryReader
       Rect = ReadFaceRect(reader),
       Kind = ReadEnum<EnOpeningKind>(reader, "opening kind"),
       Inset = ReadInset(reader),
+      FrameProtrusion = reader.ReadSingle(),
       PassageId = reader.ReadInt32(),
     };
 

@@ -138,6 +138,25 @@ public sealed class MapObjectChecksTests
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapOpeningInsetInvalid, LilIssueSubject.Opening(1));
     }
 
+    [Theory]
+    [InlineData(-0.01f, false)]
+    [InlineData(0.5f, false)]
+    [InlineData(0f, true)]
+    [InlineData(0.499f, true)]
+    public void FrameProtrusion_OutsideItsRange_IsReported(float protrusion, bool valid)
+    {
+      // Arrange: How far the doorway's frame stands out.
+      var map = Annexed.Create();
+      map.Openings[0].FrameProtrusion = protrusion;
+
+      // Act
+      var result = Validate(map);
+
+      // Assert
+      if (valid) IssueAssert.Clean(result);
+      else IssueAssert.SingleIssue(result, EnIssueCode.MapOpeningFrameInvalid, LilIssueSubject.Opening(1));
+    }
+
     [Fact]
     public void InsetLeavingSmallClearArea_IsAValidInsetButTooSmallADoorway()
     {
@@ -2297,6 +2316,36 @@ public sealed class MapObjectChecksTests
       Assert.True(editorIssues.Count == (refused ? 1 : 0), $"Editor: {string.Join(" | ", editorIssues.Select(issue => issue.Message))}.");
       if (!refused) return;
       var face = LilIssueSubject.Face(Thickness.Space, new LilFaceRef(new LilPoint(3, isRug ? 1 : 0, isRug ? 0 : 1), EnDimension.X));
+      Assert.True(editorIssues[0].Code == EnIssueCode.MapEntityHitsBoundary && editorIssues[0].Subjects[^1] == face, $"Editor: {editorIssues[0].Message}.");
+      Assert.True(hits[0].Subjects[^1] == face, $"Validator: {hits[0].Message}.");
+    }
+
+    [Theory]
+    [InlineData(0f, false)]
+    [InlineData(0.02f, true)]
+    public void Validate_PaintingWithoutRoomBesideAFrame_HitsBoundary_AsTheEditorDoes(float protrusion, bool refused)
+    {
+      // Arrange: In the 1 m corridor at x = 3 (0.85 m between the walls' surfaces), a raw 0.84 m painting on its south
+      // wall; its west wall has a window beside the painting, whose frame may stand out.
+      var editor = Thickness.CreateEditor(3);
+      editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = Thickness.Space, Rect = new LilFaceRect(EnDimension.X, 3, 0, 1, 1, 1), Kind = EnOpeningKind.Window, FrameProtrusion = protrusion,
+      });
+      var type = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.wide", BoxMin = new Vector3(-0.42f, 0f, -0.3f), BoxMax = new Vector3(0.42f, 0.05f, 0.3f), Occupancy = EnOccupancy.Surface,
+      });
+      var editorIssues = AddRaw(editor, Thickness.Grid(type, new Vector3(3.5f, 0f, 1.5f), new LilPoint(3, 0, 1), EnMount.YMinus));
+
+      // Act: Validate.
+      var hits = Validate(editor.Map).Issues.Where(issue => issue.Code == EnIssueCode.MapEntityHitsBoundary).ToList();
+
+      // Assert: Refused at the window by both, or by neither.
+      Assert.True(hits.Count == (refused ? 1 : 0), $"Validator: {string.Join(" | ", hits.Select(issue => issue.Message))}.");
+      Assert.True(editorIssues.Count == (refused ? 1 : 0), $"Editor: {string.Join(" | ", editorIssues.Select(issue => issue.Message))}.");
+      if (!refused) return;
+      var face = LilIssueSubject.Face(Thickness.Space, new LilFaceRef(new LilPoint(3, 0, 1), EnDimension.X));
       Assert.True(editorIssues[0].Code == EnIssueCode.MapEntityHitsBoundary && editorIssues[0].Subjects[^1] == face, $"Editor: {editorIssues[0].Message}.");
       Assert.True(hits[0].Subjects[^1] == face, $"Validator: {hits[0].Message}.");
     }

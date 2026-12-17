@@ -30,10 +30,10 @@ public sealed class DrawnFitTests
   private static readonly LilFaceRef AnyFace = new(new LilPoint(0, 0, 0), EnDimension.X);
 
   /// <summary>Limits of a side: walled with a wall of a thickness, hard at the plane.</summary>
-  private static SideLimits WalledSide(float plane, float thickness, int sign) => new(plane, plane - sign * thickness / 2, AnyFace, true);
+  private static SideLimits WalledSide(float plane, float thickness, int sign) => new(plane, plane - sign * thickness / 2, plane - sign * thickness / 2, AnyFace, true);
 
   /// <summary>Limits of a side that is not walled.</summary>
-  private static SideLimits OpenSide(float hard, float soft) => new(hard, soft, AnyFace, false);
+  private static SideLimits OpenSide(float hard, float soft) => new(hard, soft, soft, AnyFace, false);
 
   /// <summary>Fit tests of <see cref="DrawnFit.FitAxis"/> and <see cref="DrawnFit.CheckFixed"/> on hand-made limits.</summary>
   public sealed class AxisTests
@@ -429,6 +429,10 @@ public sealed class DrawnFitTests
       _ => Item(Picture, new Vector3(along, 3f, z), mount, MathF.PI),
     };
 
+    /// <summary>Cut an opening whose frame stands out of its wall by a distance, metres.</summary>
+    private static void AddOpening(LevelMapEditor editor, LilFaceRect rect, float protrusion, EnOpeningKind kind = EnOpeningKind.Window) =>
+      editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = rect, Kind = kind, FrameProtrusion = protrusion });
+
     /// <summary>Add a carpet type of a size, with an inner box smaller by a margin on every side.</summary>
     private static ushort AddCarpet(LevelMapEditor editor, float size, float margin)
     {
@@ -474,6 +478,162 @@ public sealed class DrawnFitTests
           Assert.True(Near(edge, thickness / 2), $"{what}: {edge} m from the corner.");
           Assert.True(Near(fit.Shift.Z, 0f), $"{what}: height shift {fit.Shift.Z}.");
         }
+    }
+
+    [Theory]
+    [InlineData(EnMount.XMinus, false)]
+    [InlineData(EnMount.XMinus, true)]
+    [InlineData(EnMount.XPlus, false)]
+    [InlineData(EnMount.XPlus, true)]
+    [InlineData(EnMount.YMinus, false)]
+    [InlineData(EnMount.YMinus, true)]
+    [InlineData(EnMount.YPlus, false)]
+    [InlineData(EnMount.YPlus, true)]
+    public void Of_PictureBesideAFramedOpening_EndsAtTheFrame(EnMount mount, bool farEnd)
+    {
+      foreach (var thickness in new[] { 0.15f, 0.5f })
+        foreach (var (kind, protrusion) in new[] { (EnOpeningKind.Window, 0.02f), (EnOpeningKind.Window, 0.3f), (EnOpeningKind.Doorway, 0.02f) })
+        {
+          // Arrange: A picture 0.011 m from a room corner, beside a window or the upper half of a doorway.
+          var editor = Room(thickness);
+          var besideAxis = mount is EnMount.XMinus or EnMount.XPlus ? EnDimension.Y : EnDimension.X;
+          var column = mount is EnMount.XPlus or EnMount.YPlus ? 2 : 0;
+          var isDoor = kind == EnOpeningKind.Doorway;
+          AddOpening(editor, new LilFaceRect(besideAxis, farEnd ? 3 : 0, column, isDoor ? 0 : 1, 1, isDoor ? 2 : 1), protrusion, kind);
+          var near = 0.011f + HalfWidth;
+          var picture = OnWall(mount, farEnd ? 3 - near : near, 1.5f);
+
+          // Act
+          var fit = Of(editor.Map, picture);
+          var (min, max) = DrawnBox(editor.Map, picture, editor.Map.EntityTypes[Picture], picture);
+
+          // Assert: It moved just clear of the frame; off its own wall by that wall's half thickness only.
+          var what = $"{mount}, far end {farEnd}, wall {thickness}, {kind}, frame {protrusion}";
+          var edge = farEnd ? 3 - Get(max, besideAxis) : Get(min, besideAxis);
+          Assert.True(fit.Feasible && Near(edge, thickness / 2 + protrusion), $"{what}: {edge} m from the corner, feasible {fit.Feasible}.");
+          Assert.True(Near(MathF.Abs(Get(fit.Shift, MountAxis(mount))), thickness / 2), $"{what}: shift {fit.Shift}.");
+        }
+    }
+
+    [Fact]
+    public void Of_FrameBesideAThickerWall_TheFurthestSurfaceCounts()
+    {
+      // Arrange: A picture over rows 1 and 2, 0.011 m from plane X = 0: a window in row 1 of the 0.15 m wall; then row 2
+      // of that wall made 0.5 m thick.
+      var editor = Room(0.15f);
+      AddOpening(editor, new LilFaceRect(EnDimension.X, 0, 0, 1, 1, 1), 0.02f);
+      var picture = OnWall(EnMount.YMinus, 0.011f + HalfWidth, 2f);
+      var besideFrame = DrawnBox(editor.Map, picture, editor.Map.EntityTypes[Picture], picture).Min.X;
+      var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall.thick", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.5f });
+      editor.SetFace(1, new LilFaceRef(new LilPoint(0, 0, 2), EnDimension.X), new LilFace(thick, 0, 0, 0));
+
+      // Act
+      var besideThick = DrawnBox(editor.Map, picture, editor.Map.EntityTypes[Picture], picture).Min.X;
+
+      // Assert: The frame beats the bare thin wall above it; the thick wall beats the frame.
+      Assert.True(Near(besideFrame, 0.095f), $"Beside the frame and a bare wall: {besideFrame}.");
+      Assert.True(Near(besideThick, 0.25f), $"Beside the frame and a thick wall: {besideThick}.");
+    }
+
+    [Theory]
+    [InlineData(EnMount.YMinus)]
+    [InlineData(EnMount.YPlus)]
+    public void Of_PictureReachingOverAFramedWindowInItsOwnWall_IsRefusedAtThatWall(EnMount mount)
+    {
+      // Arrange: A picture across columns 1 and 2 of its wall; column 2 has a window.
+      var editor = Room(0.15f);
+      var plane = mount == EnMount.YPlus ? 3 : 0;
+      AddOpening(editor, new LilFaceRect(EnDimension.Y, plane, 2, 1, 1, 1), 0f);
+      var picture = OnWall(mount, 1.95f, 1.5f);
+      var flush = Of(editor.Map, picture);
+
+      // Act: Let the window's frame stand out.
+      editor.Map.Openings[0].FrameProtrusion = 0.02f;
+      var framed = Of(editor.Map, picture);
+
+      // Assert: It never moves off its own wall, so a frame there is in its way.
+      var off = new Vector3(0f, mount == EnMount.YPlus ? -0.075f : 0.075f, 0f);
+      Assert.True(flush.Feasible && Near(flush.Shift, off), $"Flush: shift {flush.Shift}, feasible {flush.Feasible}.");
+      Assert.True(!framed.Feasible && Near(framed.Shift, off), $"Framed: shift {framed.Shift}, feasible {framed.Feasible}.");
+      Assert.True(framed.LimitingFace is { Axis: EnDimension.Y } face && face.Cell.Y == plane, $"Limiting face {framed.LimitingFace}.");
+    }
+
+    [Fact]
+    public void Of_CarpetAndBodyBesideAFramedDoorway_EndAtTheFrame()
+    {
+      // Arrange: A doorway on plane X = 0 in row y = 0 with a 0.02 m frame; a 2 × 2 m carpet and a 0.6 m cube, flush with
+      // the planes X = 0 and Y = 0.
+      var editor = Room(0.15f);
+      AddOpening(editor, new LilFaceRect(EnDimension.X, 0, 0, 0, 1, 2), 0.02f, EnOpeningKind.Doorway);
+      var carpet = AddCarpet(editor, 2f, 0.25f);
+      var body = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "body", BoxMin = new Vector3(-0.3f, -0.3f, 0f), BoxMax = new Vector3(0.3f, 0.3f, 0.6f), Occupancy = EnOccupancy.Body,
+      });
+
+      // Act
+      var carpetFit = Of(editor.Map, Item(carpet, new Vector3(1f, 1f, 0f), EnMount.Floor) with { Anchor = new LilPoint(0, 0, 0) });
+      var bodyFit = Of(editor.Map, Item(body, new Vector3(0.3f, 0.3f, 0f), EnMount.Floor));
+
+      // Assert: 0.095 m off the doorway's wall, 0.075 m off the plain one.
+      var expected = new Vector3(0.095f, 0.075f, RoomSlabThickness / 2);
+      Assert.True(carpetFit.Feasible && Near(carpetFit.Shift, expected), $"Carpet shift {carpetFit.Shift}.");
+      Assert.True(bodyFit.Feasible && Near(bodyFit.Shift, expected), $"Body shift {bodyFit.Shift}.");
+    }
+
+    [Theory]
+    [InlineData(0.21f, true)]
+    [InlineData(0.19f, false)]
+    public void Of_CarpetWithoutRoomBesideAFrame_ClipsOnlyByItsInnerBox(float margin, bool fits)
+    {
+      // Arrange: A 1.9 × 1.9 m carpet between 0.5 m walls 2 m apart, one with a window at floor level and a 0.02 m frame:
+      // 1.48 m free.
+      var editor = Room(0.5f, sizeX: 2);
+      AddOpening(editor, new LilFaceRect(EnDimension.X, 0, 1, 0, 1, 1), 0.02f);
+      var carpet = AddCarpet(editor, 1.9f, margin);
+
+      // Act
+      var fit = Of(editor.Map, Item(carpet, new Vector3(1f, 2f, 0f), EnMount.Floor) with { Anchor = new LilPoint(0, 1, 0) });
+
+      // Assert: Centred between the frame at 0.27 and the wall's surface at 1.75, up to its margin.
+      Assert.True(fit.Feasible == fits, $"Margin {margin}: feasible {fit.Feasible}.");
+      if (fits) Assert.True(Near(fit.Shift.X, 0.01f), $"Margin {margin}: shift {fit.Shift}.");
+      else Assert.True(fit.LimitingFace is { Axis: EnDimension.X, Cell.X: 0 }, $"Limiting face {fit.LimitingFace}.");
+    }
+
+    [Fact]
+    public void Limits_FrameOnTheFarWallOfAFreeSide_Counts()
+    {
+      // Arrange: Windows with 0.02 m frames on planes X = 0 and X = 3, in row y = 1, z = 1.
+      var editor = Room(0.15f);
+      foreach (var plane in new[] { 0, 3 }) AddOpening(editor, new LilFaceRect(EnDimension.X, plane, 1, 1, 1, 1), 0.02f);
+      var faces = editor.Map.Spaces[0].CreateAccessor();
+
+      // Act: The middle cell (a cell from both walls), and the same beside plain walls.
+      var framed = Limits(editor.Map, faces, new LilBox(new LilPoint(1, 1, 1), new LilPoint(1, 1, 1)), EnDimension.X);
+      var plain = Limits(editor.Map, faces, new LilBox(new LilPoint(1, 0, 1), new LilPoint(1, 1, 1)), EnDimension.X);
+
+      // Assert: Both sides are free and end at the frame, or at the wall's surface.
+      Assert.True(Near(framed.Min.Soft, 0.095f) && Near(framed.Max.Soft, 2.905f), $"Framed {framed.Min.Soft}..{framed.Max.Soft}.");
+      Assert.True(Near(plain.Min.Soft, 0.075f) && Near(plain.Max.Soft, 2.925f), $"Plain {plain.Min.Soft}..{plain.Max.Soft}.");
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(-0.05f)]
+    [InlineData(5f)]
+    public void Limits_InvalidFrame_CountsAsNone(float protrusion)
+    {
+      // Arrange: A window on plane X = 0 whose frame is broken.
+      var editor = Room(0.15f);
+      AddOpening(editor, new LilFaceRect(EnDimension.X, 0, 1, 1, 1, 1), 0f);
+      editor.Map.Openings[0].FrameProtrusion = protrusion;
+
+      // Act
+      var limits = Limits(editor.Map, editor.Map.Spaces[0].CreateAccessor(), new LilBox(new LilPoint(0, 1, 1), new LilPoint(1, 1, 1)), EnDimension.X);
+
+      // Assert: The wall's surface; the validator reports the value itself.
+      Assert.True(Near(limits.Min.Soft, 0.075f), $"Soft limit {limits.Min.Soft}.");
     }
 
     [Theory]
@@ -714,11 +874,38 @@ public sealed class DrawnFitTests
       var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "thick", Kind = EnBoundaryKind.Wall, Thickness = ThickWall, Flags = EnBoundaryFlags.BlocksMovement });
       editor.FillFaces(Helpers.TestMaps.Stairs.Space, new LilFaceRect(EnDimension.Y, 0, 0, 0, 4, 3), new LilFace(thick, 0, 0, 0));
 
-      // Act
-      var (low, high) = DrawnBox(editor.Map, SizedLadder(EnMount.XMinus, 0f, 0.4f));
+      // Act: Beside the plain wall, then beside a window in it with a 0.02 m frame.
+      var ladder = SizedLadder(EnMount.XMinus, 0f, 0.4f);
+      var (low, high) = DrawnBox(editor.Map, ladder);
+      editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = Helpers.TestMaps.Stairs.Space, Rect = new LilFaceRect(EnDimension.Y, 0, 0, 1, 1, 1), Kind = EnOpeningKind.Window, FrameProtrusion = 0.02f,
+      });
+      var (framedLow, framedHigh) = DrawnBox(editor.Map, ladder);
 
-      // Assert: Off both walls.
+      // Assert: Off both walls, then off the frame.
       Assert.True(Near(low, new Vector3(0.05f, 0.25f, 0f)) && Near(high, new Vector3(0.2f, 0.65f, 2f)), $"Drawn {low}..{high}.");
+      Assert.True(Near(framedLow, new Vector3(0.05f, 0.27f, 0f)) && Near(framedHigh, new Vector3(0.2f, 0.67f, 2f)), $"By the frame {framedLow}..{framedHigh}.");
+    }
+
+    [Theory]
+    [InlineData(EnMount.XMinus)]
+    [InlineData(EnMount.XPlus)]
+    public void OfFeature_SizedLadderOverAFramedWindowInItsWall_Fits(EnMount mount)
+    {
+      // Arrange: A window with a 0.02 m frame in the ladder's own wall.
+      var editor = Hall(EnDimension.X, ThinWall, ThinWall);
+      var plane = mount == EnMount.XPlus ? 1 : 0;
+      editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = Helpers.TestMaps.Stairs.Space, Rect = new LilFaceRect(EnDimension.X, plane, 0, 1, 1, 1), Kind = EnOpeningKind.Window, FrameProtrusion = 0.02f,
+      });
+
+      // Act
+      var fit = OfFeature(editor.Map, SizedLadder(mount, 0.3f, 0.7f));
+
+      // Assert: The frame lies in the gap behind the ladder, which still stands on the wall's surface.
+      Assert.True(fit.Feasible && Near(fit.Shift, new Vector3(plane == 0 ? 0.05f : -0.05f, 0f, 0f)), $"Feasible {fit.Feasible}, shift {fit.Shift}.");
     }
 
     [Theory]

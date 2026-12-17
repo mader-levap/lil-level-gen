@@ -44,7 +44,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// <para>
 /// Random draws, in order: the spawn facing; the furniture key (<see cref="FloorFurnitureWeights"/>) and the tries of it and of its
 /// fallbacks; the first lamp key; per placement try, the candidate (floor: quarter turn, then cell; wall:
-/// column; ceiling: cell); the second-light roll and key; the prop area target; per prop pick, the weighted key, then
+/// column, then the spot along it for a picture; ceiling: cell); the second-light roll and key; the prop area target; per prop pick, the weighted key, then
 /// its tries; then per support with surfaces (in placement order), per surface, per item roll: the roll, then the item,
 /// the rest face, the quarter turn, the twist and per try the spot (X, then Y), then, for a placed item with a surface of the face
 /// it rests on, its pile: per level the roll, then the item as above. Deterministic for the same room and random sequence.
@@ -133,7 +133,7 @@ internal static class PlaceholderFurnishing
     Floor,
     /// <summary>On the floor, back flush against a wall (wardrobe).</summary>
     WallFloor,
-    /// <summary>On a wall, in the middle of <see cref="WindowRow"/>.</summary>
+    /// <summary>On a wall, in the middle of a face of <see cref="WindowRow"/>, unless it <see cref="ItemDef.SlidesAlongWall"/>.</summary>
     Wall,
     /// <summary>On the ceiling, in the top layer.</summary>
     Ceiling,
@@ -157,6 +157,12 @@ internal static class PlaceholderFurnishing
     /// walls: its inner box is its box less this on local X and Y. 0 (never) by default.
     /// </summary>
     public float SideClip { get; init; }
+
+    /// <summary>
+    /// Whether a <see cref="EnItemPlacement.Wall"/> item hangs at a random spot along its wall face, so several fit on
+    /// one; otherwise (the default) it hangs in the middle of the face.
+    /// </summary>
+    public bool SlidesAlongWall { get; init; }
 
     /// <summary>The full type key.</summary>
     public string FullKey => KeyPrefix + Key;
@@ -280,7 +286,8 @@ internal static class PlaceholderFurnishing
   public static readonly ItemDef Painting = ItemDef.OnWall("painting", 0.8f, 0.05f, 0.6f, EnOccupancy.Surface);
 
   /// <summary>Small picture (0.25 × 0.3 m), hung in groups of up to <see cref="MaxPicturesPerFace"/> on one wall face.</summary>
-  public static readonly ItemDef Picture = ItemDef.OnWall("picture", 0.25f, 0.02f, 0.3f, EnOccupancy.Surface);
+  public static readonly ItemDef Picture = ItemDef.OnWall("picture", 0.25f, 0.02f, 0.3f, EnOccupancy.Surface)
+    with { SlidesAlongWall = true };
 
   /// <summary>Door clearance: the room cell column in front of a door.</summary>
   public static readonly ItemDef DoorClearance = ItemDef.Clearance("reserve.clearance.door");
@@ -847,18 +854,21 @@ internal static class PlaceholderFurnishing
     private LilEntitySpec WallCandidate(ItemDef item) => WallCandidate(item, _columns[Random.NextInt(_columns.Count)]);
 
     /// <summary>
-    /// The item hung on a wall column in the middle of the window row, slid to a random spot along the column (one
-    /// draw), reaching past either edge by the share the mount contact rule (<see cref="StackingRules.MinContactFraction"/>)
-    /// may allow, so several fit on one face.
+    /// The item hung in the middle of a wall column's face in the window row. An item that <see cref="ItemDef.SlidesAlongWall"/>
+    /// gets a random spot along the face instead (one draw), reaching past either edge by the share the mount contact rule
+    /// (<see cref="StackingRules.MinContactFraction"/>) may allow; a spot over an opening is a refused try.
     /// </summary>
     private LilEntitySpec WallCandidate(ItemDef item, WallColumn column)
     {
       var cell = CellBeside(column, Room.Min.Z + WindowRow);
       var position = OnWall(column, cell.Z + HalfCell);
-      var width = item.BoxMax.X - item.BoxMin.X;
-      var reach = (1f - StackingRules.MinContactFraction) * width;
-      var along = column.U - reach + width / 2 + Random.NextFloat(0f, 1f - width + 2 * reach);
-      position = column.Wall.Axis == EnDimension.X ? position with { Y = along } : position with { X = along };
+      if (item.SlidesAlongWall)
+      {
+        var width = item.BoxMax.X - item.BoxMin.X;
+        var reach = (1f - StackingRules.MinContactFraction) * width;
+        var along = column.U - reach + width / 2 + Random.NextFloat(0f, 1f - width + 2 * reach);
+        position = column.Wall.Axis == EnDimension.X ? position with { Y = along } : position with { X = along };
+      }
       return Spec(item, position, cell, WallMount(column.Wall), FacingRoom(column.Wall));
     }
 

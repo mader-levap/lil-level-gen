@@ -39,8 +39,8 @@ public sealed partial class LevelMapEditor
   /// <exception cref="ArgumentNullException"><paramref name="spec"/> is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">
   /// The space or passage is unknown or removed; the rect is invalid or outside the coordinate limits; the
-  /// kind or <c>PassableFrom</c> is undefined; the inset is invalid for the rect; the lock list is null or
-  /// holds a null, undefined, empty or repeated condition.
+  /// kind or <c>PassableFrom</c> is undefined; the inset is invalid for the rect; the frame protrusion is
+  /// not finite, negative or 0.5 m or more; the lock list is null or holds a null, undefined, empty or repeated condition.
   /// </exception>
   /// <exception cref="InvalidOperationException">A placement or passage rule above is broken.</exception>
   public int AddOpening(LilOpeningSpec spec)
@@ -52,6 +52,8 @@ public sealed partial class LevelMapEditor
     CheckDefined(spec.PassableFrom, "PassableFrom", nameof(spec));
     if (!spec.Inset.IsValidFor(spec.Rect))
       throw new ArgumentException($"Inset {spec.Inset} has a negative or non-finite margin, or leaves no clear area in {spec.Rect}.", nameof(spec));
+    if (!MapRules.IsValidFrameProtrusion(spec.FrameProtrusion))
+      throw new ArgumentException($"FrameProtrusion {spec.FrameProtrusion} must be finite, at least 0 and below {MapRules.MaxFrameProtrusion} m.", nameof(spec));
     var locks = SortedLocks(spec.Locks, nameof(spec));
     var passage = GetLinkedPassage(spec.PassageId, nameof(spec));
 
@@ -66,6 +68,7 @@ public sealed partial class LevelMapEditor
       Rect = spec.Rect,
       Kind = spec.Kind,
       Inset = spec.Inset,
+      FrameProtrusion = spec.FrameProtrusion,
       PassageId = spec.PassageId,
       Locks = locks,
       Secret = spec.Secret,

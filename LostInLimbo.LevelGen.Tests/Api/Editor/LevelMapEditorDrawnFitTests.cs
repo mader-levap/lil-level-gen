@@ -96,6 +96,33 @@ public sealed class LevelMapEditorDrawnFitTests
     }
   }
 
+  /// <summary>Frames that stand out of their wall, past the footprint.</summary>
+  public sealed class FrameTests
+  {
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(0.1f, EnIssueCode.MapEntityBlocksOpening)]
+    [InlineData(0.3f, EnIssueCode.MapEntityHitsBoundary, EnIssueCode.MapEntityBlocksOpening)]
+    public void BookReachingUpBesideAWindow_IsJudgedAgainstItsFrame(float protrusion, params EnIssueCode[] expected)
+    {
+      // Arrange: A table clear of the wall on plane X = 3 (its surface at 2.925), and a window in that wall in row 1. A book
+      // stands on the table, at x 2.7..2.8 at most, and reaches from row 0 into row 1.
+      var editor = CreateEditor(3);
+      var table = editor.AddEntity(Grid(Table, new Vector3(2.5f, 1.5f, 0f), new LilPoint(2, 1, 0), EnMount.Floor));
+      editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = Space, Rect = new LilFaceRect(EnDimension.X, 3, 1, 1, 1, 1), Kind = EnOpeningKind.Window, FrameProtrusion = protrusion,
+      });
+
+      // Act
+      var issues = editor.FindEntityConflicts(
+        On(table, Book, new Vector3(2.75f, 1.5f, TableTop + BookHalfHeight), new LilPoint(2, 1, 0)) with { Rotation = BookStanding });
+
+      // Assert: Clear of the wall; within the contact distance of a 0.1 m frame; inside a 0.3 m one.
+      Assert.True(Codes(issues).SequenceEqual(expected), $"Frame {protrusion}: {Describe(issues)}.");
+    }
+  }
+
   /// <summary>Spill cells: the cell rules, openings beside them, mount contact as drawn.</summary>
   public sealed class SpillTests
   {
