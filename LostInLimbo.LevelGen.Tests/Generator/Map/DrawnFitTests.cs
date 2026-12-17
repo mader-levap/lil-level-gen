@@ -281,18 +281,18 @@ public sealed class DrawnFitTests
     }
 
     [Fact]
-    public void Of_NonBody_OnlyMovesOffItsMount()
+    public void Of_PaintingClearOfEverything_OnlyMovesOffItsMount()
     {
-      // Arrange: The painting (a surface, no body) on the south wall.
+      // Arrange: The painting (a surface, no body) on the south wall, clear of the other walls and the slabs.
       var editor = CreateEditor(3);
       var painting = Detached(Painting, new Vector3(1.5f, 0f, 1.5f), new LilPoint(1, 0, 1), EnMount.YMinus);
 
       // Act
       var fit = Of(editor.Map, painting);
 
-      // Assert: Off the wall by half its thickness, nothing else, no limits.
+      // Assert: Off the wall by half its thickness, nothing else, though it is fitted on every axis.
       Assert.True(fit.Feasible && Near(fit.Shift, new Vector3(0f, WallThickness / 2, 0f)), $"Shift {fit.Shift}.");
-      Assert.True(fit.X is null && fit.Y is null && fit.Z is null, "A non-body is not fitted.");
+      Assert.True(fit.X is not null && fit.Y is not null && fit.Z is not null, "A mounted surface item is fitted.");
     }
 
     [Fact]
@@ -370,6 +370,217 @@ public sealed class DrawnFitTests
       Id = 99, Kind = EnEntityKind.Prop, Type = type, SpaceId = Space, Position = position, Anchor = anchor, Mount = mount,
       Rotation = rotation ?? Quaternion.Identity,
     };
+  }
+
+  /// <summary>Fits of pictures, decals and carpets beside the walls and slabs of a small room.</summary>
+  public sealed class SurfaceItemTests
+  {
+    /// <summary>Boundary and entity type indices of <see cref="Room"/>, in the order added.</summary>
+    private const ushort RoomSlab = 1, RoomWall = 2, Picture = 1;
+
+    /// <summary>Slab thickness of <see cref="Room"/>, metres.</summary>
+    private const float RoomSlabThickness = 0.2f;
+
+    /// <summary>Picture half width and half height, metres (0.25 × 0.3, 0.02 deep).</summary>
+    private const float HalfWidth = 0.125f, HalfHeight = 0.15f;
+
+    /// <summary>
+    /// A room owning (0..sizeX − 1, 0..2, 0..2) with walls of a thickness on all four sides, slabs on planes Z = 0 and 3,
+    /// and the picture type; nothing is owned outside it.
+    /// </summary>
+    private static LevelMapEditor Room(float thickness, int sizeX = 3)
+    {
+      var editor = new LevelMapEditor(new LilMap(), 1L);
+      var space = editor.AddSpace();
+      const EnBoundaryFlags flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable;
+      editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = flags, Thickness = RoomSlabThickness });
+      editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = flags, Thickness = thickness });
+      var area = editor.AddArea(new LilAreaSpec { SpaceId = space });
+      editor.FillOwners(space, new LilBox(new LilPoint(0, 0, 0), new LilPoint(sizeX, 3, 3)), area);
+      foreach (var plane in new[] { 0, 3 })
+      {
+        editor.FillFaces(space, new LilFaceRect(EnDimension.Z, plane, 0, 0, sizeX, 3), new LilFace(RoomSlab, 0, 0, 0));
+        editor.FillFaces(space, new LilFaceRect(EnDimension.Y, plane, 0, 0, sizeX, 3), new LilFace(RoomWall, 0, 0, 0));
+        editor.FillFaces(space, new LilFaceRect(EnDimension.X, plane == 0 ? 0 : sizeX, 0, 0, 3, 3), new LilFace(RoomWall, 0, 0, 0));
+      }
+      editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "picture", BoxMin = new Vector3(-HalfWidth, 0f, -HalfHeight), BoxMax = new Vector3(HalfWidth, 0.02f, HalfHeight), Occupancy = EnOccupancy.Surface,
+      });
+      return editor;
+    }
+
+    /// <summary>An entity not added to the map (for fits only), anchored in the room cell nearest to its position.</summary>
+    private static LilEntity Item(ushort type, Vector3 position, EnMount mount, float turn = 0f, EnEntityKind kind = EnEntityKind.Prop) => new()
+    {
+      Id = 99, Kind = kind, Type = type, SpaceId = 1, Position = position, Mount = mount, Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, turn),
+      Anchor = new LilPoint(Cell(position.X), Cell(position.Y), Cell(position.Z)),
+    };
+
+    /// <summary>The cell (0..2) holding a coordinate; a coordinate on the far plane belongs to the last cell.</summary>
+    private static int Cell(float value) => Math.Clamp((int)MathF.Floor(value), 0, 2);
+
+    /// <summary>The picture on a wall of the 3 × 3 room, at a spot along it and a height.</summary>
+    private static LilEntity OnWall(EnMount mount, float along, float z) => mount switch
+    {
+      EnMount.XMinus => Item(Picture, new Vector3(0f, along, z), mount, -MathF.PI / 2),
+      EnMount.XPlus => Item(Picture, new Vector3(3f, along, z), mount, MathF.PI / 2),
+      EnMount.YMinus => Item(Picture, new Vector3(along, 0f, z), mount),
+      _ => Item(Picture, new Vector3(along, 3f, z), mount, MathF.PI),
+    };
+
+    /// <summary>Add a carpet type of a size, with an inner box smaller by a margin on every side.</summary>
+    private static ushort AddCarpet(LevelMapEditor editor, float size, float margin)
+    {
+      var (half, inner) = (size / 2, size / 2 - margin);
+      return editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = $"carpet.{size}.{margin}", BoxMin = new Vector3(-half, -half, 0f), BoxMax = new Vector3(half, half, 0.01f),
+        InnerMin = new Vector3(-inner, -inner, 0f), InnerMax = new Vector3(inner, inner, 0.01f), Occupancy = EnOccupancy.Surface,
+      });
+    }
+
+    [Theory]
+    [InlineData(EnMount.XMinus, false)]
+    [InlineData(EnMount.XMinus, true)]
+    [InlineData(EnMount.XPlus, false)]
+    [InlineData(EnMount.XPlus, true)]
+    [InlineData(EnMount.YMinus, false)]
+    [InlineData(EnMount.YMinus, true)]
+    [InlineData(EnMount.YPlus, false)]
+    [InlineData(EnMount.YPlus, true)]
+    public void Of_PictureInACorner_EndsAtTheNextWallsSurface(EnMount mount, bool farEnd)
+    {
+      foreach (var thickness in new[] { 0.15f, 0.5f })
+        foreach (var window in new[] { false, true })
+        {
+          // Arrange: A picture 0.011 m from a room corner; the wall beside it plain or with a window in the corner cell.
+          var editor = Room(thickness);
+          var besideAxis = mount is EnMount.XMinus or EnMount.XPlus ? EnDimension.Y : EnDimension.X;
+          var column = mount is EnMount.XPlus or EnMount.YPlus ? 2 : 0;
+          if (window)
+            editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(besideAxis, farEnd ? 3 : 0, column, 1, 1, 1), Kind = EnOpeningKind.Window });
+          var near = 0.011f + HalfWidth;
+          var picture = OnWall(mount, farEnd ? 3 - near : near, 1.5f);
+
+          // Act
+          var fit = Of(editor.Map, picture);
+          var (min, max) = DrawnBox(editor.Map, picture, editor.Map.EntityTypes[Picture], picture);
+
+          // Assert: It moved just clear of the wall beside it and kept its height.
+          var what = $"{mount}, far end {farEnd}, wall {thickness}, window {window}";
+          Assert.True(fit.Feasible, $"{what}: must fit.");
+          var edge = farEnd ? 3 - Get(max, besideAxis) : Get(min, besideAxis);
+          Assert.True(Near(edge, thickness / 2), $"{what}: {edge} m from the corner.");
+          Assert.True(Near(fit.Shift.Z, 0f), $"{what}: height shift {fit.Shift.Z}.");
+        }
+    }
+
+    [Theory]
+    [InlineData(0.16f, 0.1f)]
+    [InlineData(2.84f, 2.6f)]
+    public void Of_PictureNearASlab_MovesClearOfIt(float z, float drawnBottom)
+    {
+      // Arrange: A picture 0.01 m from the plane of the floor or the ceiling (0.2 m slabs).
+      var editor = Room(0.15f);
+      var picture = OnWall(EnMount.YMinus, 1.5f, z);
+
+      // Act
+      var (min, _) = DrawnBox(editor.Map, picture, editor.Map.EntityTypes[Picture], picture);
+
+      // Assert: Its edge lies on the slab's surface; it didn't move along the wall.
+      Assert.True(Near(min.Z, drawnBottom), $"Drawn bottom {min.Z}.");
+      Assert.True(Near(min.X, 1.5f - HalfWidth), $"Drawn X {min.X}.");
+    }
+
+    [Fact]
+    public void Of_FlatCeilingDecalInACorner_MovesClearOfBothWalls()
+    {
+      // Arrange: A flat 0.5 × 0.5 m decal on the ceiling, flush with the corner of two 0.5 m walls.
+      var editor = Room(0.5f);
+      var decal = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "decal", BoxMin = new Vector3(-0.25f, -0.25f, 0f), BoxMax = new Vector3(0.25f, 0.25f, 0f), Occupancy = EnOccupancy.Surface,
+      });
+
+      // Act
+      var fit = Of(editor.Map, Item(decal, new Vector3(0.25f, 0.25f, 3f), EnMount.Ceiling));
+
+      // Assert: Off both walls and the ceiling by half their thickness.
+      Assert.True(fit.Feasible && Near(fit.Shift, new Vector3(0.25f, 0.25f, -RoomSlabThickness / 2)), $"Shift {fit.Shift}.");
+    }
+
+    [Fact]
+    public void Of_CarpetWithRoom_MovesClearOfTheWalls_ThoughItMayClip()
+    {
+      // Arrange: A 2 × 2 m carpet that may clip 0.25 m, in the corner of a 3 × 3 m room with 0.5 m walls (2.5 m free).
+      var editor = Room(0.5f);
+      var carpet = AddCarpet(editor, 2f, 0.25f);
+
+      // Act
+      var fit = Of(editor.Map, Item(carpet, new Vector3(1f, 1f, 0f), EnMount.Floor) with { Anchor = new LilPoint(0, 0, 0) });
+
+      // Assert: Off both walls, not clipped.
+      Assert.True(fit.Feasible && Near(fit.Shift, new Vector3(0.25f, 0.25f, RoomSlabThickness / 2)), $"Shift {fit.Shift}.");
+    }
+
+    [Theory]
+    [InlineData(0.25f, true)]
+    [InlineData(0.24f, false)]
+    [InlineData(0f, false)]
+    public void Of_CarpetBetweenTwoWalls_ClipsOnlyByItsInnerBox(float margin, bool fits)
+    {
+      // Arrange: A 2 × 2 m carpet in a room 2 m wide between 0.5 m walls: 1.5 m free, so it must go 0.25 m under each.
+      var editor = Room(0.5f, sizeX: 2);
+      var carpet = AddCarpet(editor, 2f, margin);
+
+      // Act
+      var fit = Of(editor.Map, Item(carpet, new Vector3(1f, 2f, 0f), EnMount.Floor) with { Anchor = new LilPoint(0, 1, 0) });
+
+      // Assert: Fits up to its margin, in the middle; past it, refused at the wall on plane X = 0.
+      Assert.True(fit.Feasible == fits, $"Margin {margin}: feasible {fit.Feasible}.");
+      Assert.True(Near(fit.Shift.X, 0f), $"Margin {margin}: shift {fit.Shift}.");
+      if (!fits) Assert.True(fit.LimitingFace is { Axis: EnDimension.X, Cell.X: 0 }, $"Limiting face {fit.LimitingFace}.");
+    }
+
+    [Fact]
+    public void Of_CarpetBetweenAThickAndAThinWall_IsCentredBetweenTheirSurfaces()
+    {
+      // Arrange: A 1.8 m carpet in a 2 m wide room: a 0.5 m wall on plane X = 0, a 0.15 m wall on plane X = 2 (1.675 m free).
+      var editor = Room(0.5f, sizeX: 2);
+      var thin = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "wall.thin", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.Mountable, Thickness = 0.15f,
+      });
+      editor.FillFaces(1, new LilFaceRect(EnDimension.X, 2, 0, 0, 3, 3), new LilFace(thin, 0, 0, 0));
+      var carpet = AddCarpet(editor, 1.8f, 0.25f);
+
+      // Act
+      var fit = Of(editor.Map, Item(carpet, new Vector3(1f, 1.5f, 0f), EnMount.Floor) with { Anchor = new LilPoint(0, 1, 0) });
+
+      // Assert: Its middle lies halfway between the surfaces at 0.25 and 1.925.
+      Assert.True(fit.Feasible && Near(fit.Shift.X, 0.0875f), $"Shift {fit.Shift}, feasible {fit.Feasible}.");
+    }
+
+    [Fact]
+    public void Of_SurfaceReservationAndTypeClaimingNothing_AreNotFitted()
+    {
+      // Arrange: In the corner, a picture as a reservation, and a marker type of its size that claims nothing.
+      var editor = Room(0.5f);
+      var marker = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "marker", BoxMin = new Vector3(-HalfWidth, 0f, -HalfHeight), BoxMax = new Vector3(HalfWidth, 0.02f, HalfHeight),
+      });
+      var corner = new Vector3(HalfWidth, 0f, 1.5f);
+
+      // Act
+      var reserveFit = Of(editor.Map, Item(Picture, corner, EnMount.YMinus, kind: EnEntityKind.Reserve));
+      var markerFit = Of(editor.Map, Item(marker, corner, EnMount.YMinus, kind: EnEntityKind.Marker));
+
+      // Assert: The reservation stays; the marker moves off its mount only.
+      Assert.True(reserveFit.Shift == Vector3.Zero && reserveFit.X is null, $"Reservation shift {reserveFit.Shift}.");
+      Assert.True(Near(markerFit.Shift, new Vector3(0f, 0.25f, 0f)) && markerFit.X is null, $"Marker shift {markerFit.Shift}.");
+    }
   }
 
   /// <summary>Fits of staircases on <see cref="Helpers.TestMaps.Thickness"/>.</summary>

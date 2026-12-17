@@ -45,7 +45,7 @@ internal static class EntityPlacementRules
   /// The drawn box is the logical world box moved by the shift of <see cref="DrawnFit"/> (for a carried entity, its
   /// root's); its drawn cells are the footprint and the cells the drawn box covers by more than
   /// <see cref="MapTolerances.PositionEpsilon"/> (the spill cells: those outside the footprint). Fit and final check,
-  /// for a <see cref="EnOccupancy.Body"/> entity that is not a <see cref="EnEntityKind.Reserve"/>: an entity on the grid
+  /// for a fitted entity (<see cref="DrawnFit.IsFitted"/>) and a carried <see cref="EnOccupancy.Body"/>: an entity on the grid
   /// whose fit is infeasible is reported at the face of the limiting side (<see cref="DrawnFit.Fit.LimitingFace"/>); otherwise the first movement-blocking face of
   /// the drawn cells grown by one cell (axis X, Y, Z, then plane, then cell in (Z, Y, X) order; faces whose cell lies
   /// outside the limits skipped) whose plane the drawn box crosses, or whose volume (its unit rectangle, half its
@@ -91,7 +91,7 @@ internal static class EntityPlacementRules
 
     var fit = entity.Support == 0 ? DrawnFit.Of(map, entity, type) : DrawnFit.Of(map, root);
     var drawn = Drawn.Of(entity, type, cells, fit.Shift);
-    if (!crosses) CheckBoundary(map, space, entity, type, fit, drawn, name, issues, entitySubjects);
+    if (!crosses) CheckBoundary(map, space, entity, type, cells, fit, drawn, name, issues, entitySubjects);
     // An infeasible fit's position is only a fallback: its spill is not judged.
     if (footprintFits && fit.Feasible) footprintFits = CheckSpillCells(space, entity, cells, drawn, name, issues, entitySubjects);
     var blocksOpening = CheckOpenings(space, slots, name, issues, entitySubjects)
@@ -190,11 +190,14 @@ internal static class EntityPlacementRules
     return false;
   }
 
-  /// <summary>Fit and final check of a body's drawn box (see <see cref="CheckPlacement"/>).</summary>
-  private static void CheckBoundary(LilMap map, LilSpace space, LilEntity entity, LilEntityType type, DrawnFit.Fit fit,
-    Drawn drawn, string name, IssueCollector issues, LilIssueSubject[] entitySubjects)
+  /// <summary>Fit and final check of a fitted or carried entity's drawn box (see <see cref="CheckPlacement"/>).</summary>
+  private static void CheckBoundary(LilMap map, LilSpace space, LilEntity entity, LilEntityType type, LilBox footprint,
+    DrawnFit.Fit fit, Drawn drawn, string name, IssueCollector issues, LilIssueSubject[] entitySubjects)
   {
-    if ((type.Occupancy & EnOccupancy.Body) == 0 || entity.Kind == EnEntityKind.Reserve) return;
+    var isChecked = entity.Support == 0
+      ? DrawnFit.IsFitted(entity, type)
+      : (type.Occupancy & EnOccupancy.Body) != 0 && entity.Kind != EnEntityKind.Reserve;
+    if (!isChecked) return;
     if (!fit.Feasible)
     {
       // A carried entity is drawn with its root's shift: the root reports a fit that fails.
@@ -204,6 +207,9 @@ internal static class EntityPlacementRules
         With(entitySubjects, LilIssueSubject.Face(space.Id, limiting)));
       return;
     }
+    // A feasible fit is clear of every boundary on its footprint's sides, and no other reaches into the footprint, so
+    // only a spill can still hit one.
+    if (entity.Support == 0 && drawn.Cells == footprint) return;
     if (FindDrawnHit(map, space, drawn) is not { } hit) return;
     var message = hit.Crosses
       ? $"{name} would be drawn across the movement-blocking face {Describe(hit.Face)}."
@@ -218,6 +224,7 @@ internal static class EntityPlacementRules
   private static (LilFaceRef Face, float Thickness, bool Crosses, float Depth)? FindDrawnHit(LilMap map, LilSpace space, Drawn drawn)
   {
     const float epsilon = MapTolerances.PositionEpsilon;
+    var faces = space.CreateAccessor();
     var cells = drawn.Cells;
     var grown = new LilBox(new LilPoint(cells.Min.X - 1, cells.Min.Y - 1, cells.Min.Z - 1),
       new LilPoint(cells.Size.X + 2, cells.Size.Y + 2, cells.Size.Z + 2));
@@ -228,7 +235,7 @@ internal static class EntityPlacementRules
       {
         if (!CoordinateLimits.IsCellInLimits(cell)) continue;
         var face = new LilFaceRef(cell, axis);
-        var boundary = map.BoundaryTypes[space.GetFace(face).BoundaryType];
+        var boundary = map.BoundaryTypes[faces.GetFace(face).BoundaryType];
         if ((boundary.Flags & EnBoundaryFlags.BlocksMovement) == 0) continue;
 
         // Across the plane: the box reaches both sides of it, over the face's unit rectangle.

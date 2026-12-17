@@ -645,8 +645,31 @@ public sealed class MapRealizerPlaceholderTests
     [Fact]
     public void PaintingOnMinusXWall_MovesOffTheWallByHalfItsThickness()
     {
-      // Act/Assert: +X by 0.075 m (a surface item moves off its mount only).
+      // Act/Assert: +X by 0.075 m; it is clear of every other boundary.
       Assert.True(Near(Offset(Painting), new Vector3(WallThickness / 2, 0, 0)), $"Painting offset {Offset(Painting)}.");
+    }
+
+    [Fact]
+    public void PictureInACorner_EndsAtTheNextWallsSurface_AlsoAfterThatWallChanges()
+    {
+      // Arrange: A 0.25 m picture on the −X wall, 0.015 m from the plane of the −Y wall, above the wardrobe.
+      var editor = HandMadeRoom();
+      var map = editor.Map;
+      var type = AddType(editor, "picture", new(-0.125f, 0, -0.1f), new(0.125f, 0.02f, 0.1f), EnOccupancy.Surface);
+      Add(editor, EnEntityKind.Prop, type, new(0, 0.14f, 1.8f), new(0, 0, 1), EnMount.XMinus, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathF.PI / 2));
+      var picture = map.Entities.Count;
+
+      // Act: Realize; make the −Y wall beside it 0.5 m thick; realize again.
+      MapRealizerPlaceholder.Realize(editor);
+      var thin = PieceOf(map, EnPieceSource.Entity, picture).Position;
+      AddWall(editor, 0.5f, new LilFaceRect(EnDimension.Y, 0, 0, 1, 1, 1));
+      MapRealizerPlaceholder.Realize(editor);
+      var thick = PieceOf(map, EnPieceSource.Entity, picture).Position;
+
+      // Assert: Its edge lies on the wall's surface both times, and the second result equals a full realization.
+      Assert.True(Near(thin, new Vector3(WallThickness / 2, WallThickness / 2 + 0.125f, 1.8f)), $"By the 0.15 m wall: {thin}.");
+      Assert.True(Near(thick, new Vector3(WallThickness / 2, 0.25f + 0.125f, 1.8f)), $"By the 0.5 m wall: {thick}.");
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
     }
 
     [Fact]

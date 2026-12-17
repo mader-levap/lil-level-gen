@@ -25,6 +25,12 @@ public sealed class LevelMapEditorDrawnFitTests
   /// <summary>Add a 0.15 m wall on a face rectangle.</summary>
   private static void AddWall(LevelMapEditor editor, LilFaceRect rect) => editor.FillFaces(Space, rect, new LilFace(Wall, 0, 0, 0));
 
+  /// <summary>Add a 1 × 1 m rug type, 0.01 m thick, that may not clip into walls.</summary>
+  private static ushort AddRug(LevelMapEditor editor) => editor.AddEntityType(new LilEntityTypeSpec
+  {
+    Key = "test.rug", BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 0.01f), Occupancy = EnOccupancy.Surface,
+  });
+
   /// <summary>The face subject of an issue (its last subject).</summary>
   private static LilFaceRect? FaceOf(LilIssue issue) => issue.Subjects[^1].Rect;
 
@@ -134,10 +140,9 @@ public sealed class LevelMapEditorDrawnFitTests
     }
 
     [Fact]
-    public void NonBodyDrawnIntoAnUnownedCell_FootprintInvalid()
+    public void SurfaceItemTooTallForItsStorey_HitsBoundary()
     {
-      // Arrange: The 1 m storey; a 1 m tall floor surface (no body), lifted 0.125 m off the floor into the unowned layer
-      // above.
+      // Arrange: The 1 m storey (0.75 m clear); a 1 m tall floor surface (no body), lifted 0.125 m off the floor.
       var editor = CreateEditor(1);
       var post = editor.AddEntityType(new LilEntityTypeSpec
       {
@@ -147,10 +152,104 @@ public sealed class LevelMapEditorDrawnFitTests
       // Act
       var issues = editor.FindEntityConflicts(Grid(post, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor));
 
-      // Assert: Its spill cell (1, 1, 1) is not owned.
+      // Assert: Refused at the ceiling, as a body is.
+      var issue = Assert.Single(issues);
+      Assert.Equal(EnIssueCode.MapEntityHitsBoundary, issue.Code);
+      Assert.True(IsFace(FaceOf(issue), EnDimension.Z, 1, 1, 1), $"Face {FaceOf(issue)}.");
+    }
+
+    [Fact]
+    public void ShiftedDiagonallyIntoAnUnownedCell_FootprintInvalid()
+    {
+      // Arrange: A 1 × 1 m rug in corner cell (2, 0, 0), drawn 0.075 m off the walls on planes X = 3 and Y = 0, so it
+      // reaches into cells (1, 0), (2, 1) and, across the corner, (1, 1).
+      var editor = CreateEditor(3);
+      var rug = AddRug(editor);
+      var spec = Grid(rug, new Vector3(2.5f, 0.5f, 0f), new LilPoint(2, 0, 0), EnMount.Floor);
+      var before = editor.FindEntityConflicts(spec);
+      editor.FillOwners(Space, new LilBox(new LilPoint(1, 1, 0), new LilPoint(1, 1, 1)), 0);
+
+      // Act
+      var issues = editor.FindEntityConflicts(spec);
+
+      // Assert: Allowed while all are owned; the fit reads only the sides, so the spill check finds the diagonal cell.
+      Assert.True(before.Count == 0, $"Before: {Describe(before)}.");
       var issue = Assert.Single(issues);
       Assert.Equal(EnIssueCode.MapEntityFootprintInvalid, issue.Code);
-      Assert.Contains(LilIssueSubject.Cell(Space, new LilPoint(1, 1, 1)), issue.Subjects);
+      Assert.Contains(LilIssueSubject.Cell(Space, new LilPoint(1, 1, 0)), issue.Subjects);
+    }
+  }
+
+  /// <summary>Surface items moved off a wall beside them, against what else is there.</summary>
+  public sealed class SurfaceItemTests
+  {
+    [Fact]
+    public void RugMovedIntoAReservation_IsRefused()
+    {
+      // Arrange: A reservation of the whole cell (1, 1, 0); the rug's cell (2, 1, 0) lies by the wall on plane X = 3.
+      var editor = CreateEditor(3);
+      var rug = AddRug(editor);
+      var spec = Grid(rug, new Vector3(2.5f, 1.5f, 0f), new LilPoint(2, 1, 0), EnMount.Floor);
+      var before = editor.FindEntityConflicts(spec);
+      var cell = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.reserve", BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 1f), Occupancy = EnOccupancy.Body,
+      });
+      var reserve = editor.AddEntity(Grid(cell, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0)) with { Kind = EnEntityKind.Reserve });
+
+      // Act
+      var issues = editor.FindEntityConflicts(spec);
+
+      // Assert: Its spill enters the reserved box.
+      Assert.True(before.Count == 0, $"Before: {Describe(before)}.");
+      var issue = Assert.Single(issues);
+      Assert.Equal(EnIssueCode.MapEntityOverlap, issue.Code);
+      Assert.Contains(LilIssueSubject.Entity(reserve), issue.Subjects);
+    }
+
+    [Fact]
+    public void RugMovedIntoAFeature_IsRefused()
+    {
+      // Arrange: A ladder filling cells (1, 0, 0..2); the rug in cell (2, 0, 0) is drawn 0.075 m into its column.
+      var editor = CreateEditor(3);
+      var rug = AddRug(editor);
+      var spec = Grid(rug, new Vector3(2.5f, 0.5f, 0f), new LilPoint(2, 0, 0), EnMount.Floor);
+      var before = editor.FindEntityConflicts(spec);
+      var ladder = editor.AddFeature(new LilFeatureSpec
+      {
+        SpaceId = Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(1, 0, 0), new LilPoint(1, 1, 3)), Mount = EnMount.YMinus,
+      });
+
+      // Act
+      var issues = editor.FindEntityConflicts(spec);
+
+      // Assert
+      Assert.True(before.Count == 0, $"Before: {Describe(before)}.");
+      var issue = Assert.Single(issues);
+      Assert.Equal(EnIssueCode.MapEntityHitsFeature, issue.Code);
+      Assert.Contains(LilIssueSubject.Feature(ladder), issue.Subjects);
+    }
+
+    [Fact]
+    public void ChairOnAMovedRug_IsAllowed_EitherOrder()
+    {
+      // Arrange: The rug by the wall on plane X = 3 is drawn 0.075 m off it; the crate stands on its edge.
+      var rugFirst = CreateEditor(3);
+      var crateFirst = CreateEditor(3);
+      var rug = AddRug(rugFirst);
+      AddRug(crateFirst);
+      var rugSpec = Grid(rug, new Vector3(2.5f, 1.5f, 0f), new LilPoint(2, 1, 0), EnMount.Floor);
+      var crateSpec = Grid(NarrowCrate, new Vector3(2.4f, 1.5f, 0f), new LilPoint(2, 1, 0), EnMount.Floor);
+      rugFirst.AddEntity(rugSpec);
+      crateFirst.AddEntity(crateSpec);
+
+      // Act
+      var crate = rugFirst.FindEntityConflicts(crateSpec);
+      var under = crateFirst.FindEntityConflicts(rugSpec);
+
+      // Assert
+      Assert.True(crate.Count == 0, $"Crate on the rug: {Describe(crate)}.");
+      Assert.True(under.Count == 0, $"Rug under the crate: {Describe(under)}.");
     }
   }
 }

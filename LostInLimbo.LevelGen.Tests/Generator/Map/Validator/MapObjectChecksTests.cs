@@ -2263,6 +2263,67 @@ public sealed class MapObjectChecksTests
       Assert.True(editorIssues.Count == 1 && editorIssues[0].Subjects[^1] == cell, "The editor reports the same overlap.");
     }
 
+    [Theory]
+    [InlineData(0.9f, 0f, EnMount.YMinus, true)]
+    [InlineData(0.9f, 0.025f, EnMount.YMinus, false)]
+    [InlineData(0.8f, 0f, EnMount.YMinus, false)]
+    [InlineData(1f, 0f, EnMount.Floor, true)]
+    [InlineData(1f, 0.075f, EnMount.Floor, false)]
+    public void Validate_SurfaceItemBetweenTwoWalls_FitsByItsInnerBox_AsTheEditorDoes(float width, float margin, EnMount mount, bool refused)
+    {
+      // Arrange: In the 1 m corridor at x = 3 (0.85 m between the walls' surfaces), a raw painting on its south wall or a
+      // raw rug on its floor, allowed to clip by a margin on each side.
+      var editor = Thickness.CreateEditor(3);
+      var isRug = mount == EnMount.Floor;
+      var (min, max) = isRug
+        ? (new Vector3(-width / 2, -width / 2, 0f), new Vector3(width / 2, width / 2, 0.01f))
+        : (new Vector3(-width / 2, 0f, -0.3f), new Vector3(width / 2, 0.05f, 0.3f));
+      var type = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.wide", BoxMin = min, BoxMax = max, InnerMin = min + new Vector3(margin, 0f, 0f), InnerMax = max - new Vector3(margin, 0f, 0f),
+        Occupancy = EnOccupancy.Surface,
+      });
+      var spec = isRug
+        ? Thickness.Grid(type, new Vector3(3.5f, 1.5f, 0f), new LilPoint(3, 1, 0), mount)
+        : Thickness.Grid(type, new Vector3(3.5f, 0f, 1.5f), new LilPoint(3, 0, 1), mount);
+      var editorIssues = AddRaw(editor, spec);
+
+      // Act: Validate.
+      var result = Validate(editor.Map);
+
+      // Assert: Refused at the corridor's west wall by both, or by neither.
+      var hits = result.Issues.Where(issue => issue.Code == EnIssueCode.MapEntityHitsBoundary).ToList();
+      Assert.True(hits.Count == (refused ? 1 : 0), $"Validator: {string.Join(" | ", hits.Select(issue => issue.Message))}.");
+      Assert.True(editorIssues.Count == (refused ? 1 : 0), $"Editor: {string.Join(" | ", editorIssues.Select(issue => issue.Message))}.");
+      if (!refused) return;
+      var face = LilIssueSubject.Face(Thickness.Space, new LilFaceRef(new LilPoint(3, isRug ? 1 : 0, isRug ? 0 : 1), EnDimension.X));
+      Assert.True(editorIssues[0].Code == EnIssueCode.MapEntityHitsBoundary && editorIssues[0].Subjects[^1] == face, $"Editor: {editorIssues[0].Message}.");
+      Assert.True(hits[0].Subjects[^1] == face, $"Validator: {hits[0].Message}.");
+    }
+
+    [Fact]
+    public void Validate_PaintingMovedOffAWallOntoAnother_ReportsOverlap_AsTheEditorDoes()
+    {
+      // Arrange: On the south wall, a painting at x 1.2..2.0 and a raw one at x 2.1..2.9 clear of the wall on plane X = 3
+      // (its surface at 2.925); then the same with the second at x 2.2..3.0, drawn 0.075 m further from that wall, and
+      // the first at x 1.35..2.15, which it only overlaps as drawn.
+      var clear = Thickness.CreateEditor(3);
+      clear.AddEntity(Thickness.Grid(Thickness.Painting, new Vector3(1.6f, 0f, 1.5f), new LilPoint(1, 0, 1), EnMount.YMinus));
+      var clearIssues = AddRaw(clear, Thickness.Grid(Thickness.Painting, new Vector3(2.5f, 0f, 1.5f), new LilPoint(2, 0, 1), EnMount.YMinus));
+      var moved = Thickness.CreateEditor(3);
+      moved.AddEntity(Thickness.Grid(Thickness.Painting, new Vector3(1.75f, 0f, 1.5f), new LilPoint(1, 0, 1), EnMount.YMinus));
+      var movedIssues = AddRaw(moved, Thickness.Grid(Thickness.Painting, new Vector3(2.6f, 0f, 1.5f), new LilPoint(2, 0, 1), EnMount.YMinus));
+
+      // Act: Validate.
+      var clearOverlaps = Validate(clear.Map).Issues.Where(issue => issue.Code == EnIssueCode.MapEntityOverlap).ToList();
+      var movedOverlaps = Validate(moved.Map).Issues.Where(issue => issue.Code == EnIssueCode.MapEntityOverlap).ToList();
+
+      // Assert: Only the moved painting overlaps, for both.
+      Assert.True(clearIssues.Count == 0 && clearOverlaps.Count == 0, $"Clear: editor {clearIssues.Count}, validator {clearOverlaps.Count} issues.");
+      Assert.True(movedIssues.Count == 1 && movedIssues[0].Code == EnIssueCode.MapEntityOverlap, $"Editor: {string.Join(" | ", movedIssues.Select(issue => issue.Message))}.");
+      Assert.True(movedOverlaps.Count == 1, $"Validator: {movedOverlaps.Count} overlaps.");
+    }
+
     [Fact]
     public void Validate_PictureMostlyOffItsWall_ReportsMountContactLow_AsTheEditorDoes()
     {

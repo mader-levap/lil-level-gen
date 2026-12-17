@@ -988,6 +988,52 @@ public sealed class PlaceholderFurnishingTests
       Assert.True(reaching > 0, "No table reached into the next cell over the sweep.");
     }
 
+    [Fact]
+    public void SurfaceItems_AreDrawnClearOfEveryWallAndSlab()
+    {
+      var moved = new HashSet<string>();
+      foreach (var (sizeX, sizeY) in Sizes)
+        foreach (var seed in ManySeeds)
+        {
+          // Arrange/Act: A furnished room, and the surfaces of its walls, floor and ceiling.
+          var (map, layout) = FurnishedRoom(sizeX, sizeY, seed);
+          var room = layout.Room;
+          float Half(EnDimension axis, bool isPlus) => layout.ThickWall.Axis == axis && layout.ThickWall.IsPlus == isPlus ? ThickWallThickness / 2 : WallThickness / 2;
+          var low = new Vector3(room.Min.X + Half(EnDimension.X, false), room.Min.Y + Half(EnDimension.Y, false), room.Min.Z + SlabThickness / 2);
+          var high = new Vector3(room.Max.X - Half(EnDimension.X, true), room.Max.Y - Half(EnDimension.Y, true), room.Max.Z - SlabThickness / 2);
+
+          foreach (var entity in EntitiesOf(map, Picture, Painting, WallClock, Carpet))
+          {
+            // Assert: Drawn between them, with nothing under or in a wall.
+            var (min, max) = DrawnFit.DrawnBox(map, entity, map.EntityTypes[entity.Type], entity);
+            const float epsilon = MapTolerances.PositionEpsilon;
+            Assert.True(min.X >= low.X - epsilon && min.Y >= low.Y - epsilon && min.Z >= low.Z - epsilon
+              && max.X <= high.X + epsilon && max.Y <= high.Y + epsilon && max.Z <= high.Z + epsilon,
+              $"{sizeX} × {sizeY}, seed {seed}: {ItemOf(map, entity).Key} {entity.Id} drawn {min}..{max}, room {low}..{high}.");
+            var shift = DrawnFit.Of(map, entity).Shift;
+            if (Enumerable.Count([shift.X, shift.Y, shift.Z], component => component != 0f) > 1) moved.Add(ItemOf(map, entity).Key);
+          }
+        }
+
+      // Assert: The sweep had pictures, paintings and carpets that needed moving off a wall beside them.
+      Assert.True(new[] { Picture, Painting, Carpet }.All(item => moved.Contains(item.Key)), $"Moved: {string.Join(", ", moved)}.");
+    }
+
+    [Fact]
+    public void Carpet_MayGoUnderTheThickestWallOnEachSide_OtherItemsMayNot()
+    {
+      // Arrange/Act: The entity types of a furnished room.
+      var (map, _) = FurnishedRoom(8, 8, 1);
+
+      foreach (var type in map.EntityTypes.Skip(1))
+      {
+        // Assert: Only the carpet's inner box is smaller than its box, by half the thick wall on X and Y.
+        var key = map.Strings[type.Key];
+        var clip = key == Carpet.FullKey ? new Vector3(ThickWallThickness / 2, ThickWallThickness / 2, 0f) : Vector3.Zero;
+        Assert.True(type.InnerMin == type.BoxMin + clip && type.InnerMax == type.BoxMax - clip, $"{key}: inner {type.InnerMin}..{type.InnerMax}.");
+      }
+    }
+
     /// <summary>Whether an entity's drawn box reaches past its footprint, by more than the position tolerance.</summary>
     private static bool ReachesPastItsCells(LilMap map, LilEntity entity)
     {

@@ -30,10 +30,11 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// <see cref="MapTolerances.PositionEpsilon"/>, so a box exactly at a limit fits.
 /// </para>
 /// <para>
-/// <b>What is fitted:</b> a <see cref="EnOccupancy.Body"/> entity on the grid that is not a
-/// <see cref="EnEntityKind.Reserve"/>, on every axis; a staircase, across its direction; a wall-mounted ladder, on the
-/// horizontal axes its outer box doesn't fill. Any other entity only moves off its mount, a reservation and any other
-/// feature not at all. A carried entity is drawn with its root's shift.
+/// <b>What is fitted:</b> an entity on the grid that has a <see cref="EnOccupancy.Body"/>, or a
+/// <see cref="EnOccupancy.Surface"/> and a mount (a picture, a carpet), and is not a <see cref="EnEntityKind.Reserve"/>
+/// (<see cref="IsFitted"/>), on every axis; a staircase, across its direction; a wall-mounted ladder, on the horizontal
+/// axes its outer box doesn't fill. Any other entity only moves off its mount, a reservation and any other feature not
+/// at all. A carried entity is drawn with its root's shift.
 /// </para>
 /// </remarks>
 internal static class DrawnFit
@@ -102,8 +103,7 @@ internal static class DrawnFit
     var faces = space.CreateAccessor();
     var ((outerMin, outerMax), cells) = EntityFootprint.WorldBoxAndCells(entity, type);
     var mountShift = MountShift(map, faces, entity.Mount, cells);
-    var isBody = (type.Occupancy & EnOccupancy.Body) != 0 && entity.Kind != EnEntityKind.Reserve;
-    if (!isBody)
+    if (!IsFitted(entity, type))
       return new Fit(entity.Kind == EnEntityKind.Reserve ? Vector3.Zero : mountShift, true, null, null, null, null);
 
     var (innerLocalMin, innerLocalMax) = StackingRules.TurnedBounds(type.InnerMin, type.InnerMax, entity.Rotation);
@@ -129,6 +129,16 @@ internal static class DrawnFit
     }
     return new Fit(shift, feasible, limiting, limits[0], limits[1], limits[2]);
   }
+
+  /// <summary>
+  /// Whether an entity on the grid is fitted between the boundaries around it (see the remarks of <see cref="DrawnFit"/>).
+  /// </summary>
+  /// <param name="entity">The entity.</param>
+  /// <param name="type">Its entity type.</param>
+  /// <returns>False for a reservation, for a type that claims nothing, and for a surface without a mount (invalid anyway).</returns>
+  public static bool IsFitted(LilEntity entity, LilEntityType type) =>
+    entity.Kind != EnEntityKind.Reserve
+    && ((type.Occupancy & EnOccupancy.Body) != 0 || ((type.Occupancy & EnOccupancy.Surface) != 0 && entity.Mount != EnMount.None));
 
   /// <summary>
   /// The world box an entity is drawn with: its logical world box (<see cref="EntityFootprint.WorldBox"/>) moved by its

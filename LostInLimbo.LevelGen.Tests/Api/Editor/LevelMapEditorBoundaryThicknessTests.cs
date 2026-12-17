@@ -110,12 +110,12 @@ public sealed class LevelMapEditorBoundaryThicknessTests
     }
 
     [Fact]
-    public void ReserveAndSurfaceItem_AreNeverChecked()
+    public void ReserveFillingACorridor_AndPaintingClearOfTheWalls_AreAllowed()
     {
       // Arrange: The 3 m storey.
       var editor = CreateEditor(3);
 
-      // Act: A reservation filling the corridor, and a painting on the south wall (no Body).
+      // Act: A reservation filling the corridor, and a painting on the south wall (a surface, fitted like a body).
       var reserve = editor.FindEntityConflicts(Grid(Crate, new Vector3(3.5f, 1.5f, 0f), new LilPoint(3, 1, 0)) with { Kind = EnEntityKind.Reserve });
       var painting = editor.FindEntityConflicts(Grid(Painting, new Vector3(1.5f, 0f, 0.5f), new LilPoint(1, 0, 0), EnMount.YMinus));
 

@@ -152,6 +152,12 @@ internal static class PlaceholderFurnishing
   /// <param name="Occupancy">Claimed slots.</param>
   internal sealed record ItemDef(string Key, EnEntityKind Kind, EnItemPlacement Placement, Vector3 BoxMin, Vector3 BoxMax, EnOccupancy Occupancy)
   {
+    /// <summary>
+    /// How far the item may go into a wall beside it on each side, metres, where it has no room to be drawn clear of the
+    /// walls: its inner box is its box less this on local X and Y. 0 (never) by default.
+    /// </summary>
+    public float SideClip { get; init; }
+
     /// <summary>The full type key.</summary>
     public string FullKey => KeyPrefix + Key;
 
@@ -260,8 +266,12 @@ internal static class PlaceholderFurnishing
   public static readonly ItemDef Vase = ItemDef.OnFloor("vase", EnEntityKind.Prop, EnItemPlacement.OnSurface, 0.15f, 0.15f, 0.45f, EnOccupancy.Body)
     with { RestFaces = EnRestFaces.Bottom };
 
-  /// <summary>Carpet (2 × 2 cells, flat enough to lie under bodies).</summary>
-  public static readonly ItemDef Carpet = ItemDef.OnFloor("carpet", EnEntityKind.Prop, EnItemPlacement.Floor, 2.0f, 2.0f, 0.01f, EnOccupancy.Surface);
+  /// <summary>How far the carpet may go under a wall on each side when it can't lie clear of it: half the thickest wall, metres.</summary>
+  public const float CarpetClip = ThickWallThickness / 2;
+
+  /// <summary>Carpet (2 × 2 cells, flat enough to lie under bodies; may go under walls by <see cref="CarpetClip"/>).</summary>
+  public static readonly ItemDef Carpet = ItemDef.OnFloor("carpet", EnEntityKind.Prop, EnItemPlacement.Floor, 2.0f, 2.0f, 0.01f, EnOccupancy.Surface)
+    with { SideClip = CarpetClip };
 
   /// <summary>Wall clock.</summary>
   public static readonly ItemDef WallClock = ItemDef.OnWall("wallclock", 0.3f, 0.05f, 0.3f, EnOccupancy.Surface);
@@ -500,7 +510,9 @@ internal static class PlaceholderFurnishing
   private static ushort AddType(Api.Editor.LevelMapEditor editor, ItemDef item) =>
     editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = item.FullKey, BoxMin = item.BoxMin, BoxMax = item.BoxMax, Occupancy = item.Occupancy, Surfaces = item.Surfaces, RestFaces = item.RestFaces,
+      Key = item.FullKey, BoxMin = item.BoxMin, BoxMax = item.BoxMax,
+      InnerMin = item.BoxMin + new Vector3(item.SideClip, item.SideClip, 0), InnerMax = item.BoxMax - new Vector3(item.SideClip, item.SideClip, 0),
+      Occupancy = item.Occupancy, Surfaces = item.Surfaces, RestFaces = item.RestFaces,
     });
 
   /// <summary>One candidate placement: the item's spec and the reservation placed with it, if any.</summary>

@@ -1,6 +1,6 @@
 # UNDERTAKING_03a: Map work before 04
 
-This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest. Exact placement on cell surfaces (G1) builds on S3's contact rule. Drawn boxes (C1) follow G1: where things are drawn, how far they may clip, and what they may not clip into. C2 then holds reservations to drawn boxes, so a spill can't close a doorway or a path. C3 lets builders try a feature spot without exceptions, as they already can for entities. Opening trims (O1) then draw doors and windows only where no perpendicular wall or slab covers them, and strip fillers (O2) close the recess a trim can leave beside them. Openings too small (O3) are then reported as errors: a window must keep some glass, and a passable opening must fit the player. Notch fillers (O4) then treat a hole as a missing face, closing the gaps it left. Missing blocks (O5) then keep a wall's top level where a block of the platform on it is missing, and missing wall blocks (O6) do the same for rims, thresholds and wall ends beside a gap in a wall.
+This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest. Exact placement on cell surfaces (G1) builds on S3's contact rule. Drawn boxes (C1) follow G1: where things are drawn, how far they may clip, and what they may not clip into. C2 then holds reservations to drawn boxes, so a spill can't close a doorway or a path. C3 lets builders try a feature spot without exceptions, as they already can for entities. C4 fits pictures and carpets between the walls around them, as furniture is. Opening trims (O1) then draw doors and windows only where no perpendicular wall or slab covers them, and strip fillers (O2) close the recess a trim can leave beside them. Openings too small (O3) are then reported as errors: a window must keep some glass, and a passable opening must fit the player. Notch fillers (O4) then treat a hole as a missing face, closing the gaps it left. Missing blocks (O5) then keep a wall's top level where a block of the platform on it is missing, and missing wall blocks (O6) do the same for rims, thresholds and wall ends beside a gap in a wall.
 
 Design background:
 - `MAP-NOTES.md` D10 (entity types and collision), D11 (reservations) and D12 (object links);
@@ -21,13 +21,14 @@ Design background:
 - C1 designed 2026-12-15; built 2026-12-16 (library, and the editor app on package 0.0.30).
 - C2 designed 2026-12-16; built 2026-12-16 (library, and the editor app on package 0.0.30).
 - C3 designed 2026-12-16; built 2026-12-16 (library, and the editor app on package 0.0.30).
+- C4 designed and built 2026-12-17 (library only; the editor app draws entities where their pieces say).
 - O1 built 2026-12-16 (library, and the editor app's reader; the app's part waits for a pack).
 - O2 built 2026-12-17 (library only; the editor app draws the strip fillers as notch fillers, by key).
 - O3 designed 2026-12-17; built 2026-12-17 (library only; the editor app lists issues generically).
 - O4 built 2026-12-17 (library only; the editor app draws fillers by key).
 - O5 designed 2026-12-17; built 2026-12-17 (library only; the editor app draws fillers by key).
 - O6 noted 2026-12-17; designed and built 2026-12-17 (library only; the editor app draws fillers by key).
-- M1 designed 2026-12-17; step 1 (library) built 2026-12-17; step 2 (editor app) waits for a pack.
+- M1 designed 2026-12-17; step 1 (library) and step 2 (editor app) built 2026-12-17; not yet looked at in the running app.
 - Stop after every phase.
 
 ## Goals
@@ -321,7 +322,7 @@ Clipping into level geometry (walls, slabs) is acceptable. Clipping into other d
 
 **Where a thing is drawn: `DrawnFit`** (internal, shared by the editor, the validator and the realizer; it replaces `EntityDrawOffset`'s touching rule).
 - **What it fits:** every `Body` entity on the grid that is not a `Reserve`, and stairs. Everything else keeps today's offset:
-  - a non-body entity (a carpet, a flat picture) moves only off its mount, so it may still tuck under a wall: a 1×1 carpet in a corridor cell between walls stays allowed;
+  - a non-body entity (a carpet, a flat picture) moves only off its mount, so it may still tuck under a wall: a 1×1 carpet in a corridor cell between walls stays allowed. *Superseded by C4: surface items are fitted too;*
   - a carried entity takes its root's shift and has no fit of its own (it is checked, below);
   - a reservation is never drawn.
 - **Limits.** Per axis, on the outer and inner world axis-aligned boxes (exact at quarter turns, larger otherwise, so a turned entity is judged conservatively), given the logical footprint and the boundaries. For each side of the footprint:
@@ -456,6 +457,24 @@ Steps 1–3 are independent, so each is reported when it applies (one issue each
 - `AddFeature`'s `InvalidOperationException` message now lists every reason, not only the first; its documented conditions are unchanged.
 - Small public API addition (one method); no data or format change.
 
+## Surface items clear of walls
+
+**The problem** (user report, seed 31958). A small picture in a corner was drawn 0.064 m into the window on the wall beside it. C1 fitted only bodies; an entity with only `Surface` moved off its own mount and nothing else, so that carpets may tuck under walls. The editor, the validator and the realizer share that rule, so nothing was reported. Windows were only where it showed most: beside a plain wall a picture looked cut off. Every carpet along a wall reached under it, by 0.25 m at the thick wall.
+
+**The rule** (user decision). A mounted `Surface` entity is fitted as a body is, on walls, floors and ceilings (`DrawnFit.IsFitted`):
+- **with room** it moves the smallest distance that clears the walls and slabs beside it;
+- **without room** it is centred between them and clips as far as its type's inner box allows;
+- **past that** it is refused: `MapEntityHitsBoundary`, from the editor and the validator.
+
+Reservations are still never moved, and types that claim nothing only move off their mount. A wall with an opening counts as a wall, so a picture also stays clear of windows and doorways beside it. Overlap, mount contact, spill cells and reservations were already judged on the drawn box, so a picture moved onto its neighbour is refused and a builder tries another spot. A carpet under furniture stays allowed, since that rule compares planes.
+
+**Carpets may clip** (user decision). The placeholder's 2 × 2 m carpet has an inner box 0.25 m smaller on each side (`PlaceholderFurnishing.CarpetClip`, half the thickest wall; `ItemDef.SideClip`). An inner box doesn't stop the move: with room, the carpet is drawn whole, off the wall. Placeholder rooms are at least 4 cells wide, so there it always moves; the clip is for narrower rooms.
+
+**For builders:**
+- a carpet or decal without an inner box is refused where it has no room, such as a 1 × 1 m rug in a 1 m corridor, so such types should set one;
+- 1 × 1 m carpets laid edge to edge along a wall push into each other and are refused: a floor covered that way should be a floor finish.
+
+---
 ## Opening trims and strip fillers
 
 **Trims and insets (O1, built).** Boundaries are panels centred on their plane (`NotchFillers`' model), so a wall or slab perpendicular to an opening at one of its rect's edges reaches half its thickness into the rect. Before O1 the opening's piece covered the whole rect, so part of a corner window sat inside the thick wall.
@@ -796,6 +815,17 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
     - the validator reports the same codes when the same map is built another way (walls written later, or the entity added after);
     - placeholder: spots with conflicts are skipped (a spot made unfit by hand is never chosen); the same seed gives the same world; the seed sweep's entities, pieces and errors are unchanged.
   - Confirmed in the app: none needed (no visible change) until the app uses the query.
+- **C4. Surface items clear of walls** (after C1; built 2026-12-17; see History):
+  - `DrawnFit.IsFitted`, used by the fit and by `EntityPlacementRules`; the placeholder carpet's inner box;
+  - docs: MAP-NOTES (footprint and drawn box), `GENERATOR.md` (`LilEntityType`).
+  - Tests:
+    - a picture 0.011 m from a corner on all four walls, at both ends, beside thin and thick walls, with and without a window; near the floor and the ceiling; a ceiling decal in a corner;
+    - a carpet with room moves clear; between two walls it clips up to its inner box and no further;
+    - editor and validator agree on items too wide for a corridor and on one moved onto another;
+    - a rug moved into a reservation, a feature or an unowned cell is refused; furniture on a moved rug is allowed;
+    - the corner picture's piece ends at the wall's surface, and follows when that wall changes;
+    - every picture, painting, clock and carpet of the placeholder is drawn clear of walls and slabs.
+  - To confirm in the app, after a pack: seed 31958 has no picture in a window.
 - **O1. Opening trims and insets** (built 2026-12-16; see History):
   - `OpeningTrims` (trims, dependency cells); `MapRealizerPlaceholder` trims opening pieces and redoes them from their dependency cells; `PlaceholderRoom` insets include the trims; the validator warning `MapOpeningInsetCovered`; the editor app's `OpeningPieceReader` reads the piece's size and rebases the inset;
   - docs: MAP-NOTES (openings bullet), `UNDERTAKING_02.md` (opening row), `UNDERTAKING_03.md` (opening pieces), `img/opening-trims.svg`;
@@ -853,7 +883,7 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
     - `MapRealizerPlaceholderTests`: wall blocks cleared, restored and holed, a change at a wall end's foot at every height against the chunk borders, and random edits across chunk borders equal a full realization;
     - mutations: 43, over the run and wall end rules, the stand-in, the boxes and the early exits.
   - Confirmed in the app (after a pack): nothing to see until a builder leaves wall blocks open; a hand-made passage has a flush lintel and threshold.
-- **M1. Custom feature dimensions** (step 1 built 2026-12-17; step 2 waits for a pack; see History):
+- **M1. Custom feature dimensions** (built 2026-12-17; see History):
   - **Step 1, generator:**
     - `LilFeature` and `LilFeatureSpec`: the outer box; the binary format;
     - `MapRules`: `IsValidFeatureOuter`, `FillsBox`; the inner box is checked against the outer one;
@@ -869,13 +899,12 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
       - the width check at its limit, clipped by either wall, for a `UTurn`, and with other options;
       - `FeatureSizing` on hand-made walls; piece positions and scales;
       - every placeholder climb is drawn inside its cells and starts at its wall's surface.
-  - **Step 2, editor app** (after a pack):
+  - **Step 2, editor app** (package 0.0.34):
     - `LadderLayout` takes width and depth from the piece's scale, in metres; rails stay 0.05 m thick and 0.1 m off the wall, and shrink only in a ladder too small for that;
     - stairs and the piece reader need no change in logic, since they take any size from the scale;
     - the inspector shows the outer box (checked);
     - tests for all of these.
-    - Until then, an app on the new package draws the ladder much too small.
-  - Confirmed in the app: stairs by the thick wall start at its surface and end at their cells' edge; the ladder looks as before.
+  - To confirm in the running app: stairs by the thick wall start at its surface and end at their cells' edge; the ladder looks as before.
 
 ## Done when
 
@@ -888,6 +917,7 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - Grid entities that opt in share cells exactly, mounts rest by the contact rule, and the placeholder room shows several pictures on one wall face.
 - No drawn thing clips into another or shows through a wall, and stairs fit a 1 m corridor between thin walls. Conflicts between drawn things are decided by their boxes; `Exact` is gone. The seed sweep's run time is compared with G1's.
 - No drawn spill closes a doorway, a path or a stairs approach: reservations keep their boxes clear of drawn things.
+- Pictures and carpets are drawn clear of the walls beside them, or clip only as far as their inner box allows.
 - A builder can try a feature spot without exceptions, and `AddFeature` refuses exactly what `FindFeatureConflicts` reports.
 - Door and window pieces stop at perpendicular boundaries, insets reach past them, and no recess is left beside a trimmed opening.
 - An opening with no glass, or too small for the player to walk or crawl through, is a validation error; a wide window and a double door count as one.
@@ -991,3 +1021,10 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
   - Tests changed: the placeholder test that required spilling stairs now requires every climb to stay in its cells; hand-built features in `DrawnFitTests` and the fully populated map got an outer box.
   - 83 tests are new. One of 43 mutations survived at first (a feature with an invalid outer box still tested for overlaps); a test was added and all are caught now.
   - Library: build clean, 4401 tests passed. Seed sweep (10000 runs, old and new build in turn, three times each): no errors or warnings; mean generation time 14.7 ms before and 14.8 after, within the spread between runs. Mean entities went from 16.511 to 16.497 and pieces from 224.292 to 224.284, most likely because the freed row beside the stairs changes where paths and furniture go (not traced run by run).
+- 2026-12-17: M1's step 2 (editor app, package 0.0.34) built (user command). `LadderLayout` reads width and depth in metres from the piece's scale. In a ladder too small for its rails, a rail takes at most a third of the width, and stand-off, rails and rungs shrink together to fit the depth. Stairs, the piece reader and the inspector needed no change; the inspector's feature list and cell detail show the outer box. Tests: 6 new cases (ladder sizes, narrowed stairs), and the inspector's feature test checks the outer box; all seven mutations caught. All editor tests pass (1265, and 20 of the MCP server). The app itself wasn't started; instead 400 generated levels were laid out with the app's own code and measured: all 122 stairs start at their wall's surface and end at their cells' edge, and all 79 ladders are 0.45 m wide with their rails 0.1 m off the wall, as before.
+- 2026-12-17: C4 designed and built (user report: in seed 31958 a picture in a corner was drawn into the window beside it; approved plan). User decisions: an item that doesn't fit is refused, as furniture is; floor and ceiling items are fitted too, not only wall items; carpets may clip to some degree. Details:
+  - Two existing tests changed: a painting is now fitted (it still only moves off its mount when clear), and a surface item too tall for its storey gets `MapEntityHitsBoundary` instead of `MapEntityFootprintInvalid` (user decision). A new test keeps the unowned-cell rule covered: a rug pushed diagonally out of a corner.
+  - 30 tests are new; all 9 planned mutations are caught.
+  - In seed 31958 the picture now ends at the wall's surface. In 500 other levels, 296 of 2011 surface items reached into a wall or slab before, none after.
+  - The final boundary check is skipped for an entity drawn inside its own footprint, since its fit already cleared the walls there. It changed no entity or piece count in 10000 levels.
+  - Library: build clean, 4431 tests passed. Seed sweep (10000 runs, old and new build in turn, three times each): no errors or warnings. Mean generation time 16.07 ms before and 16.88 after (+5%; +9% without the skipped check), since surface items are now fitted on every try. Mean entities 16.497 → 16.466 and pieces 224.284 → 224.253, as some spots are now refused.
