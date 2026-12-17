@@ -563,6 +563,23 @@ public sealed class MapObjectChecksTests
       IssueAssert.SingleIssue(Validate(WithStraight(4).Map), EnIssueCode.MapFeatureRiseUnfit, LilIssueSubject.Feature(1));
     }
 
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void Validate_StairsBetweenFloorsOfABadThickness_ReportsOnlyTheThickness(float thickness)
+    {
+      // Arrange: A staircase that fits; then a slab thickness that leaves no finite rise.
+      var map = WithStraight(5).Map;
+      map.BoundaryTypes[TestMaps.Stairs.Slab].Thickness = thickness;
+
+      // Act: Must not throw.
+      var codes = Validate(map).Issues.Select(issue => issue.Code).ToArray();
+
+      // Assert: The thickness is reported, the rise is not.
+      Assert.True(codes.Contains(EnIssueCode.MapBoundaryTypeThicknessInvalid), $"Thickness {thickness}: not reported ({string.Join(", ", codes)}).");
+      Assert.True(!codes.Contains(EnIssueCode.MapFeatureRiseUnfit), $"Thickness {thickness}: the rise is reported too.");
+    }
+
     [Fact]
     public void Validate_ArrivalFloorRemovedLater_ReportsRiseUnfit()
     {

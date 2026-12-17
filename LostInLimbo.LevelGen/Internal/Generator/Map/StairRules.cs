@@ -25,13 +25,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// </remarks>
 internal static class StairRules
 {
-  /// <summary>Highest step of a staircase, metres.</summary>
-  public const float MaxRiser = 0.18f;
-
   /// <summary>Depth of one step (its tread), metres; a flight of k risers has k − 1 treads.</summary>
   public const float Tread = 0.28f;
 
-  /// <summary>Slack for float rounding when a rise or a run is an exact multiple.</summary>
+  /// <summary>Slack for float rounding, metres, when a length is a whole number of cells.</summary>
   private const float Slack = 1e-4f;
 
   /// <summary>Least height of a <see cref="EnFeatureShape.Straight"/> box, in cells: a layer to climb and the arrival layer.</summary>
@@ -41,11 +38,6 @@ internal static class StairRules
   public const int SpiralSide = 2;
 
   #region Arithmetic
-
-  /// <summary>Risers for a rise: ceil(rise / <see cref="MaxRiser"/>), at least 1.</summary>
-  /// <param name="rise">Rise in metres, above 0.</param>
-  /// <returns>The number of risers.</returns>
-  public static int Risers(float rise) => Math.Max(1, (int)MathF.Ceiling(rise / MaxRiser - Slack));
 
   /// <summary>Run of a flight of a number of risers: (risers − 1) × <see cref="Tread"/>.</summary>
   /// <param name="risers">Risers in the flight, at least 1.</param>
@@ -64,7 +56,7 @@ internal static class StairRules
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="shape"/> is not a staircase shape.</exception>
   public static int RequiredLength(EnFeatureShape shape, float rise, int width)
   {
-    var risers = Risers(rise);
+    var risers = MapMetrics.Risers(rise);
     return shape switch
     {
       EnFeatureShape.Straight => Cells(Run(risers)),
@@ -215,11 +207,12 @@ internal static class StairRules
     if (RowFloor(map, space, lower) is not { } bottom) return $"a cell under its near end ({Describe(lower)}) has no floor";
     if (RowFloor(map, space, arrival) is not { } top) return $"a cell where it arrives ({Describe(arrival)}) has no floor";
     var rise = top - bottom;
+    if (!float.IsFinite(rise)) return null; // a boundary's thickness is not finite, which is reported on its own
     if (rise <= 0) return $"its arrival floor is not above its lower floor (rise {rise:0.###} m)";
     var (length, width) = Extents(feature.Box, direction);
     var needed = RequiredLength(feature.Shape, rise, width);
     return length >= needed ? null
-      : $"a {feature.Shape} rising {rise:0.###} m ({Risers(rise)} risers) needs {needed} cells along its direction, but it has {length}";
+      : $"a {feature.Shape} rising {rise:0.###} m ({MapMetrics.Risers(rise)} risers) needs {needed} cells along its direction, but it has {length}";
   }
 
   /// <summary>A row of cells for a message.</summary>

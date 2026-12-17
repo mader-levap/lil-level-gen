@@ -13,20 +13,9 @@ public sealed class StairRulesTests
   /// <summary>Tolerance of metre comparisons.</summary>
   private const float Tolerance = 1e-4f;
 
-  /// <summary>Risers, run and the length each shape needs.</summary>
+  /// <summary>The run and the length each shape needs.</summary>
   public sealed class ArithmeticTests
   {
-    [Theory]
-    [InlineData(3f, 17)]
-    [InlineData(4f, 23)]
-    [InlineData(1.8f, 10)] // an exact multiple doesn't round up
-    [InlineData(0.05f, 1)]
-    public void Risers_OfARise_IsCeilOfRiseOverMaxRiser(float rise, int expected)
-    {
-      // Act/Assert: The count.
-      Assert.True(StairRules.Risers(rise) == expected, $"Rise {rise} m: expected {expected} risers, got {StairRules.Risers(rise)}.");
-    }
-
     [Fact]
     public void Run_Of17Risers_Is16Treads()
     {
