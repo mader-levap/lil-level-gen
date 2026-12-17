@@ -1720,6 +1720,105 @@ public sealed class MapRealizerPlaceholderTests
     }
   }
 
+  public sealed class MissingWallBlockTests
+  {
+    /// <summary>Realize, then assert the map's pieces are those of a full realization.</summary>
+    private static void RealizeAndCompare(HousePlan plan)
+    {
+      MapRealizerPlaceholder.Realize(plan.Editor);
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(plan.Map), plan.Map);
+    }
+
+    [Fact]
+    public void WallBlockClearedRestoredAndHoled_EqualsFullRealizationEachTime()
+    {
+      // Arrange: A house 2 high whose roof lies on the border of two chunks, realized; its wall on X = 16.
+      var plan = new HousePlan(HousePlan.House(), [], origin: new LilPoint(13, 13, 4));
+      MapRealizerPlaceholder.Realize(plan.Editor);
+      var before = plan.Map.Pieces.Count;
+      LilFaceRef[] passage = [plan.At(HousePlan.X(3, 2, -2)), plan.At(HousePlan.X(3, 2, -1))];
+      // Fillers outside the wall's plane at the passage: its rim, its threshold and the corner beside it.
+      int Outside() => plan.Map.Pieces.Count(piece => piece.Source.Kind == EnPieceSource.Cells && piece.Position is { X: 16, Y: >= 15 });
+      var whole = Outside();
+
+      // Act/Assert: Clear the upper block, then the lower one: the rims and then the corner are filled.
+      plan.Clear(passage[1]);
+      RealizeAndCompare(plan);
+      plan.Clear(passage[0]);
+      RealizeAndCompare(plan);
+      Assert.True(Outside() >= whole, $"{Outside()} fillers outside, {whole} with the whole wall.");
+
+      // Act/Assert: Put them back: as before.
+      foreach (var block in passage) plan.Set(block);
+      RealizeAndCompare(plan);
+      Assert.Equal(before, plan.Map.Pieces.Count);
+
+      // Act/Assert: Cut holes instead, then remove them.
+      var holes = passage.Select(plan.CutHole).ToList();
+      RealizeAndCompare(plan);
+      Assert.True(Outside() >= whole, $"{Outside()} fillers outside, {whole} with the whole wall.");
+      foreach (var hole in holes) plan.Editor.RemoveOpening(hole);
+      RealizeAndCompare(plan);
+      Assert.Equal(before, plan.Map.Pieces.Count);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void SlabAtTheFootOfAWallEnd_InTheChunkBelow_RedoesItsTop(int originZ)
+    {
+      // Arrange: A corner passage 3 high, at every height against the chunk borders (4 layers), realized.
+      var gaps = Enumerable.Range(-3, 3).Select(z => HousePlan.X(3, 2, z));
+      var plan = new HousePlan(HousePlan.House(height: 3), gaps, origin: new LilPoint(13, 13, originZ));
+      MapRealizerPlaceholder.Realize(plan.Editor);
+      int AtTheTop() => plan.Map.Pieces.Count(piece => piece.Source.Kind == EnPieceSource.Cells && piece.Scale.Z > 0.5f
+        && piece.Position is { X: 16, Y: > 15 } && piece.Position.Z == originZ - 1);
+      Assert.Equal(2, AtTheTop());
+
+      // Act/Assert: Without the floor there, the wall end borders no gap.
+      var floor = plan.At(HousePlan.Z(2, 2, -3));
+      plan.Clear(floor);
+      RealizeAndCompare(plan);
+      Assert.Equal(0, AtTheTop());
+
+      // Act/Assert: With it, filled again.
+      plan.Set(floor);
+      RealizeAndCompare(plan);
+      Assert.Equal(2, AtTheTop());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void RandomWallEdits_AcrossChunkBorders_EqualFullRealizationAfterEach(int seed)
+    {
+      // Arrange: A random house with gaps over the corner of eight chunks, realized.
+      var random = new Random(seed);
+      var height = 1 + seed % 4;
+      var plan = HousePlan.Random(random, height, new LilPoint(13, 13, random.Next(0, 4)));
+      MapRealizerPlaceholder.Realize(plan.Editor);
+      for (var edit = 0; edit < 15; edit++)
+      {
+        // Act: Add, remove or thin one face.
+        var face = plan.At(HousePlan.RandomFace(random, height));
+        if (!plan.IsSet(face)) plan.Set(face);
+        else if (random.Next(3) == 0) plan.Set(face, thin: true);
+        else plan.Clear(face);
+
+        // Assert: As a full realization.
+        RealizeAndCompare(plan);
+      }
+    }
+  }
+
   #endregion
 
   #region Filler order

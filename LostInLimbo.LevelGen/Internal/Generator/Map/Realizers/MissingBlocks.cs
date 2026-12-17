@@ -70,7 +70,7 @@ internal static class MissingBlocks
   /// <returns>Whether the position is missing and part of a gap.</returns>
   public static bool TryGetSlab(LilMap map, ref SpaceAccessor faces, LilPoint position, out LilFace slab, out float half)
   {
-    var best = default(ThinnestSlab);
+    var best = default(ThinnestPanel);
     var isGap = NotchFillers.PanelHalf(map, faces.GetFace(new LilFaceRef(position, EnDimension.Z))) == 0
       && (IsPocket(map, ref faces, position, ref best) || IsSingle(map, ref faces, position, ref best));
     (slab, half) = isGap ? (best.Face, best.Half) : (default, 0);
@@ -82,7 +82,7 @@ internal static class MissingBlocks
   #region Gaps
 
   /// <summary>Whether the pocket of a missing position counts as a gap; offers its slabs to <paramref name="best"/>.</summary>
-  private static bool IsPocket(LilMap map, ref SpaceAccessor faces, LilPoint position, ref ThinnestSlab best)
+  private static bool IsPocket(LilMap map, ref SpaceAccessor faces, LilPoint position, ref ThinnestPanel best)
   {
     Span<LilPoint> pocket = stackalloc LilPoint[MaxPocketBlocks];
     pocket[0] = position;
@@ -119,7 +119,7 @@ internal static class MissingBlocks
   }
 
   /// <summary>Whether a missing position counts as a single missing block; offers its slabs to <paramref name="best"/>.</summary>
-  private static bool IsSingle(LilMap map, ref SpaceAccessor faces, LilPoint position, ref ThinnestSlab best)
+  private static bool IsSingle(LilMap map, ref SpaceAccessor faces, LilPoint position, ref ThinnestPanel best)
   {
     best = default; // without the slabs of a pocket that did not count
     var slabSides = 0;
@@ -184,27 +184,6 @@ internal static class MissingBlocks
       var kind = SideOf(map, ref faces, position, side, out _, out _);
       if (kind == EnSide.Slab) slabs++;
       else if (kind == EnSide.Wall) walls++;
-    }
-  }
-
-  /// <summary>The thinnest slab offered so far; of equally thin ones, the one at the lowest X, then Y.</summary>
-  private struct ThinnestSlab
-  {
-    /// <summary>Its position.</summary>
-    private LilPoint _position;
-
-    /// <summary>The face; default when none was offered.</summary>
-    public LilFace Face { get; private set; }
-
-    /// <summary>Half its thickness, metres; 0 when none was offered.</summary>
-    public float Half { get; private set; }
-
-    /// <summary>Offer a slab.</summary>
-    public void Offer(LilPoint position, LilFace face, float half)
-    {
-      var isBetter = Half == 0 || half < Half
-        || half == Half && (position.X < _position.X || position.X == _position.X && position.Y < _position.Y);
-      if (isBetter) (_position, Face, Half) = (position, face, half);
     }
   }
 

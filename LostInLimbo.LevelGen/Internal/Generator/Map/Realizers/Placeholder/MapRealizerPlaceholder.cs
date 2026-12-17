@@ -431,8 +431,8 @@ internal static class MapRealizerPlaceholder
 
     /// <summary>
     /// Mark the 4 corners of every face with a boundary in a chunk. A filler always has a face with its vertex as a
-    /// corner, but along a gap in a slab (<see cref="MissingBlocks"/>) that may be the wall's alone, so no axis can be
-    /// skipped.
+    /// corner, but along a gap in a slab (<see cref="MissingBlocks"/>) that may be the wall's alone, and along one in a wall
+    /// (<see cref="MissingWallBlocks"/>) the slab's, so no axis can be skipped.
     /// </summary>
     private void MarkCorners(LilGeometryChunk chunk)
     {

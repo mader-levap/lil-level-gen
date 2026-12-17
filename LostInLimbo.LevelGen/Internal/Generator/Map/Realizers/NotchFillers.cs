@@ -38,36 +38,44 @@ internal readonly record struct NotchFiller(Vector3 Min, Vector3 Max, LilBox Cel
 /// fillers own the corner. A straight wall, a T or a cross gives nothing; an L corner gives its outer quadrant.
 /// </para>
 /// <para>
-/// Missing blocks: a horizontal edge with no Z-plane face, whose wall parts above and below differ in thickness (as at a
-/// free wall top or foot), takes Hc from the slab that a missing position beside it stands in for
-/// (<see cref="MissingBlocks"/>; with two, the thicker). The stand-in covers nothing, so the wall is filled over its full
-/// thickness as high as it is beside the slab. Other edges need no search: equal wall parts leave nothing uncovered, and
-/// a slab beside the edge borders the gap itself, so the gap never stands in for a thicker one.
+/// Gaps: an edge without a face on one of its planes may take that plane's H from the panel a gap beside it stands in
+/// for. The stand-in covers nothing, so what ends at the edge is filled out as far as it reaches beside the gap, and an
+/// edge without any face stays empty.
 /// </para>
 /// <para>
-/// Vertex: its core octants are [0, Hx] × [0, Hy] × [0, Hz] (signed), H from the faces around the vertex; none when any
-/// H is 0; Hz includes the stand-ins of the vertex's horizontal edges. A point of an octant is covered by a face in the
-/// octant's quadrant of that face's plane, or by the (cut) filler of an edge leaving the vertex into the octant. The
-/// rest is split on every thickness and filler bound, and the uncovered parts are merged greedily (X, then Y, then Z)
-/// into boxes.
+/// Missing blocks (<see cref="MissingBlocks"/>): a horizontal edge with no Z-plane face, whose wall parts above and below
+/// differ in thickness (as at a free wall top or foot), takes Hc from the slab that a missing position beside it stands in
+/// for (with two, the thicker). Other edges need no search: equal wall parts leave nothing uncovered, and a slab beside
+/// the edge borders the gap itself, so the gap never stands in for a thicker one.
+/// </para>
+/// <para>
+/// Missing wall blocks (<see cref="MissingWallBlocks"/>): a horizontal edge with one slab and no wall (a free rim) takes
+/// Hb from a wall, and so does, on the plane across it, a vertical edge with a single wall (a free wall end).
+/// </para>
+/// <para>
+/// Vertex: its core octants are [0, Hx] × [0, Hy] × [0, Hz] (signed), H from the faces around the vertex and the stand-ins
+/// of its edges; none when any H is 0. A point of an octant is covered by a face in the octant's quadrant of that face's
+/// plane, or by the (cut) filler of an edge leaving the vertex into the octant. The rest is split on every thickness and
+/// filler bound, and the uncovered parts are merged greedily (X, then Y, then Z) into boxes.
 /// </para>
 /// <para>
 /// Dependencies: an edge filler reads the faces around both end vertices (2×2×2 cells each), a vertex filler those
-/// around its vertex; <see cref="NotchFiller.Cells"/> holds them, grown by <see cref="MissingBlocks.Reach"/> along X and
-/// Y when missing blocks were searched. Whether they are is decided by the faces of the smaller box alone, so a change
-/// outside a filler's box never affects it. Panels thinner than 1 m are assumed.
+/// around its vertex; <see cref="NotchFiller.Cells"/> holds them, grown by the search's reach along X and Y when a gap was
+/// searched, and along Z too when that was at a wall end. Whether one is searched is decided by the faces of the smaller
+/// box alone, so a change outside a filler's box never affects it. Panels thinner than 1 m are assumed.
 /// </para>
 /// <para>
 /// Finishes: when a Z-plane face (floor or roof) lies around the edge or vertex, every side takes the finish of that
 /// slab on the side where the filler lies (the bottom of a floor, the top of a roof), so walls never look taller; with
-/// only a stand-in there, that slab's finish likewise. Else the sides perpendicular to an axis continue the outer
+/// only a slab's stand-in there, that slab's finish likewise. Else the sides perpendicular to an axis continue the outer
 /// surface of the faces on that axis's plane: the face next to the filler's quadrant (or, absent, the opposite one),
-/// its finish on the filler's side. An axis with no face takes the first non-zero finish of the other axes, in X, Y, Z
-/// order.
+/// its finish on the filler's side, or likewise the wall that a gap there stands in for. An axis with neither takes the
+/// first non-zero finish of the other axes, in X, Y, Z order.
 /// </para>
 /// <para>
-/// Performance: faces are read through a <see cref="SpaceAccessor"/>; a vertex reads its twelve faces once (stopping
-/// at the first plane without a face) and derives the six edges leaving it from them; all working data are value types.
+/// Performance: faces are read through a <see cref="SpaceAccessor"/>; a vertex reads its twelve faces once (fewer when
+/// the first planes already rule fillers out) and derives the six edges leaving it from them; all working data are value
+/// types.
 /// </para>
 /// </remarks>
 internal static class NotchFillers
@@ -107,18 +115,19 @@ internal static class NotchFillers
 
   /// <summary>
   /// Cells owning every face an edge's fillers may be computed from: <see cref="EdgeCells"/> grown by
-  /// <see cref="MissingBlocks.Reach"/> along X and Y, for the search of a gap beside the edge or beside an edge at its
-  /// ends. Fillers whose computation searched carry this box as <see cref="NotchFiller.Cells"/>.
+  /// the reach of a gap search along X and Y, for the edge or an edge at its ends, and for a vertical edge along Z too.
+  /// Fillers whose computation searched carry the part of this box the search may read as <see cref="NotchFiller.Cells"/>.
   /// </summary>
   /// <param name="start">Minimum end of the edge, a grid vertex.</param>
   /// <param name="axis">Direction of the edge.</param>
   /// <returns>The box; a change outside it never affects the edge's fillers.</returns>
-  public static LilBox EdgeSearchCells(LilPoint start, EnDimension axis) => Grown(EdgeCells(start, axis));
+  public static LilBox EdgeSearchCells(LilPoint start, EnDimension axis) =>
+    Grown(EdgeCells(start, axis), axis == EnDimension.Z ? EnSearch.WallEnd : EnSearch.Level);
 
-  /// <summary><see cref="VertexCells"/> grown like <see cref="EdgeSearchCells"/>.</summary>
+  /// <summary><see cref="VertexCells"/> grown like <see cref="EdgeSearchCells"/> of a vertical edge.</summary>
   /// <param name="vertex">The grid vertex.</param>
   /// <returns>The box; a change outside it never affects the vertex's fillers.</returns>
-  public static LilBox VertexSearchCells(LilPoint vertex) => Grown(VertexCells(vertex));
+  public static LilBox VertexSearchCells(LilPoint vertex) => Grown(VertexCells(vertex), EnSearch.WallEnd);
 
   /// <summary>Fillers of a grid edge, in quadrant order (sb −/+, then sc −/+; b, c the other axes ascending).</summary>
   /// <param name="map">The map (boundary types).</param>
@@ -140,16 +149,17 @@ internal static class NotchFillers
   /// <returns>0 to 4 fillers.</returns>
   public static IReadOnlyList<NotchFiller> ForEdge(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis)
   {
-    // The plane ⊥B first: without a face there (most edges) the plane ⊥C need not be read.
+    // Most edges have no face on the plane ⊥B, and two or none on the plane ⊥C: nothing, not even beside a gap.
     var (b0, c0) = Others(axis);
     var planeBMinus = Arm.At(map, ref faces, start.Move(c0, -1), b0);
     var planeBPlus = Arm.At(map, ref faces, start, b0);
-    if (MathF.Max(planeBMinus.Half, planeBPlus.Half) < Epsilon) return None;
-    var edge = new EdgeArms(b0, c0, planeBMinus, planeBPlus,
-      Arm.At(map, ref faces, start.Move(b0, -1), c0), Arm.At(map, ref faces, start, c0));
-    var searched = edge.NeedsStandIn;
-    if (searched) edge = edge.WithStandIn(map, ref faces, start);
-    if (edge.HalfC < Epsilon) return None;
+    var planeCMinus = Arm.At(map, ref faces, start.Move(b0, -1), c0);
+    var planeCPlus = Arm.At(map, ref faces, start, c0);
+    if (!planeBMinus.IsPresent && !planeBPlus.IsPresent && planeCMinus.IsPresent == planeCPlus.IsPresent) return None;
+    var edge = new EdgeArms(b0, c0, planeBMinus, planeBPlus, planeCMinus, planeCPlus);
+    var search = edge.NeededSearch;
+    if (search != EnSearch.None) edge = edge.WithStandIn(map, ref faces, start);
+    if (edge.HalfB < Epsilon || edge.HalfC < Epsilon) return None;
     List<NotchFiller>? fillers = null;
     var (a, b, c) = (Index(axis), Index(edge.B), Index(edge.C));
     var atStart = new FaceReader(map, faces, start);
@@ -162,8 +172,7 @@ internal static class NotchFillers
         var startCut = EdgeCut(ref atStart, axis, 1, signB, signC, in edge);
         var endCut = EdgeCut(ref atEnd, axis, -1, signB, signC, in edge);
         if (1 - startCut - endCut < Epsilon) continue;
-        searched |= atStart.Searched || atEnd.Searched;
-        var cells = searched ? EdgeSearchCells(start, axis) : EdgeCells(start, axis);
+        var cells = Grown(EdgeCells(start, axis), Wider(search, Wider(atStart.Search, atEnd.Search)));
         Triple<float> min = default, max = default;
         (min[a], max[a]) = (start.Get(axis) + startCut, start.Get(axis) + 1 - endCut);
         (min[b], max[b]) = Span(start.Get(edge.B), signB, lowB, edge.HalfB);
@@ -195,7 +204,7 @@ internal static class NotchFillers
     if (!VertexFaces.TryRead(map, ref faces, vertex, out var around)) return None;
     List<NotchFiller>? fillers = null;
     var boxes = new List<(Triple<float> Low, Triple<float> High)>();
-    var cells = around.Searched ? VertexSearchCells(vertex) : VertexCells(vertex);
+    var cells = Grown(VertexCells(vertex), around.Search);
     for (var octant = 0; octant < 8; octant++)
     {
       var signs = new Triple<int>((octant & 1) != 0 ? 1 : -1, (octant & 2) != 0 ? 1 : -1, (octant & 4) != 0 ? 1 : -1);
@@ -247,11 +256,11 @@ internal static class NotchFillers
     /// <summary>The vertex.</summary>
     private readonly LilPoint _vertex;
 
-    /// <summary>Whether an edge read so far searched missing blocks.</summary>
-    public bool Searched { get; private set; }
+    /// <summary>The widest search for a gap that an edge read so far needed.</summary>
+    public EnSearch Search { get; private set; }
 
     /// <summary>Create a reader of the faces around a vertex.</summary>
-    public FaceReader(LilMap map, SpaceAccessor faces, LilPoint vertex) => (_map, _faces, _vertex, Searched) = (map, faces, vertex, false);
+    public FaceReader(LilMap map, SpaceAccessor faces, LilPoint vertex) => (_map, _faces, _vertex, Search) = (map, faces, vertex, EnSearch.None);
 
     /// <inheritdoc/>
     public Arm Across(EnDimension axis, int signB, int signC)
@@ -268,8 +277,9 @@ internal static class NotchFillers
     {
       var start = sign > 0 ? _vertex : _vertex.Move(axis, -1);
       var edge = EdgeArms.Of(_map, ref _faces, start, axis);
-      if (!edge.NeedsStandIn) return edge;
-      Searched = true;
+      var search = edge.NeededSearch;
+      if (search == EnSearch.None) return edge;
+      Search = Wider(Search, search);
       return edge.WithStandIn(_map, ref _faces, start);
     }
   }
@@ -333,8 +343,8 @@ internal static class NotchFillers
 
   /// <summary>
   /// The four faces containing a grid edge: on the plane ⊥<see cref="B"/> the arms towards −C and +C, on the plane
-  /// ⊥<see cref="C"/> the arms towards −B and +B. A horizontal edge (C is Z) may also have a stand-in: the slab that the
-  /// missing positions beside it stand in for, which widens the core but covers nothing.
+  /// ⊥<see cref="C"/> the arms towards −B and +B. An edge with arms on one plane only may also have a stand-in on the
+  /// other: the slab or wall that a gap beside it stands in for, which widens the core but covers nothing.
   /// </summary>
   private readonly struct EdgeArms
   {
@@ -358,22 +368,51 @@ internal static class NotchFillers
       StandIn = standIn;
     }
 
-    /// <summary>The slab a missing position beside the edge stands in for; not present when there is none or none was searched.</summary>
+    /// <summary>
+    /// What a gap beside the edge stands in for, a panel on the plane without arms; not present when there is none or none
+    /// was searched.
+    /// </summary>
     public Arm StandIn { get; }
 
-    /// <summary>
-    /// Whether a stand-in could leave something uncovered, so that it must be searched: a horizontal edge without a
-    /// Z-plane face, whose wall parts above and below differ in thickness.
-    /// </summary>
-    public bool NeedsStandIn => C == EnDimension.Z && !_planeCMinus.IsPresent && !_planeCPlus.IsPresent
-      && MathF.Abs(_planeBMinus.Half - _planeBPlus.Half) >= Epsilon;
+    /// <summary>Whether the stand-in is on the plane ⊥B; else on the plane ⊥C.</summary>
+    private bool StandsInOnB => !_planeBMinus.IsPresent && !_planeBPlus.IsPresent;
 
-    /// <summary>The edge with the stand-in of its two missing positions: the thicker slab, the minus side's when equal.</summary>
+    /// <summary>
+    /// The search a stand-in takes, none when it couldn't leave anything uncovered. A horizontal edge: one without a slab
+    /// whose wall parts above and below differ in thickness (<see cref="MissingBlocks"/>), or one with a slab on one side
+    /// only and no wall (<see cref="MissingWallBlocks"/>). A vertical edge: one with a single wall, which ends there.
+    /// </summary>
+    public EnSearch NeededSearch
+    {
+      get
+      {
+        var isOneC = _planeCMinus.IsPresent != _planeCPlus.IsPresent;
+        if (StandsInOnB) return !isOneC ? EnSearch.None : C == EnDimension.Z ? EnSearch.Level : EnSearch.WallEnd;
+        if (isOneC || _planeCMinus.IsPresent) return EnSearch.None;
+        if (C == EnDimension.Z) return MathF.Abs(_planeBMinus.Half - _planeBPlus.Half) >= Epsilon ? EnSearch.Level : EnSearch.None;
+        return _planeBMinus.IsPresent != _planeBPlus.IsPresent ? EnSearch.WallEnd : EnSearch.None;
+      }
+    }
+
+    /// <summary>
+    /// The edge with its stand-in, when <see cref="NeededSearch"/> asks for one. Of the slabs that two missing positions
+    /// stand in for, the thicker, the minus side's when equal.
+    /// </summary>
     /// <param name="map">The map (boundary types, openings).</param>
     /// <param name="faces">Reader of the space.</param>
     /// <param name="start">Minimum end of the edge.</param>
     public EdgeArms WithStandIn(LilMap map, ref SpaceAccessor faces, LilPoint start)
     {
+      if (C != EnDimension.Z)
+      {
+        MissingWallBlocks.TryGetEndWall(map, ref faces, start, out var endWall, out var endHalf);
+        return WithStandIn(new Arm(endWall, endHalf));
+      }
+      if (StandsInOnB)
+      {
+        MissingWallBlocks.TryGetRimWall(map, ref faces, start, B == EnDimension.X ? EnDimension.Y : EnDimension.X, out var rimWall, out var rimHalf);
+        return WithStandIn(new Arm(rimWall, rimHalf));
+      }
       MissingBlocks.TryGetSlab(map, ref faces, start.Move(B, -1), out var minusSlab, out var minusHalf);
       MissingBlocks.TryGetSlab(map, ref faces, start, out var plusSlab, out var plusHalf);
       return WithStandIn(plusHalf > minusHalf ? new Arm(plusSlab, plusHalf) : new Arm(minusSlab, minusHalf));
@@ -388,11 +427,11 @@ internal static class NotchFillers
     /// <summary>Second other axis.</summary>
     public EnDimension C { get; }
 
-    /// <summary>Core half-extent along B: half the thickest arm on the plane ⊥B.</summary>
-    public float HalfB => MathF.Max(_planeBMinus.Half, _planeBPlus.Half);
+    /// <summary>Core half-extent along B: half the thickest arm on the plane ⊥B, or the stand-in there.</summary>
+    public float HalfB => StandsInOnB ? StandIn.Half : MathF.Max(_planeBMinus.Half, _planeBPlus.Half);
 
-    /// <summary>Core half-extent along C, the stand-in included.</summary>
-    public float HalfC => MathF.Max(MathF.Max(_planeCMinus.Half, _planeCPlus.Half), StandIn.Half);
+    /// <summary>Core half-extent along C, likewise.</summary>
+    public float HalfC => MathF.Max(MathF.Max(_planeCMinus.Half, _planeCPlus.Half), StandsInOnB ? 0 : StandIn.Half);
 
     /// <summary>The faces of the edge from a vertex along an axis, without a stand-in.</summary>
     public static EdgeArms Of(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis)
@@ -417,13 +456,13 @@ internal static class NotchFillers
     /// <summary>Finishes of the filler in a quadrant.</summary>
     public LilPieceFinishes Finishes(int signB, int signC)
     {
-      // Slab rule: a Z-plane arm, or else the stand-in, decides every side.
+      // Slab rule: a Z-plane arm, or else the slab a gap stands in for, decides every side.
       if (C == EnDimension.Z && Pick(_planeCMinus, _planeCPlus, signB) is { } slabC) return LilPieceFinishes.All(slabC.FinishOn(signC));
-      if (StandIn.IsPresent) return LilPieceFinishes.All(StandIn.FinishOn(signC));
+      if (C == EnDimension.Z && StandIn.IsPresent) return LilPieceFinishes.All(StandIn.FinishOn(signC));
       if (B == EnDimension.Z && Pick(_planeBMinus, _planeBPlus, signC) is { } slabB) return LilPieceFinishes.All(slabB.FinishOn(signB));
       var finishes = default(Triple<ushort>);
-      finishes[Index(B)] = Pick(_planeBMinus, _planeBPlus, signC)?.FinishOn(signB) ?? 0;
-      finishes[Index(C)] = Pick(_planeCMinus, _planeCPlus, signB)?.FinishOn(signC) ?? 0;
+      finishes[Index(B)] = (Pick(_planeBMinus, _planeBPlus, signC) ?? StandIn).FinishOn(signB);
+      finishes[Index(C)] = (Pick(_planeCMinus, _planeCPlus, signB) ?? StandIn).FinishOn(signC);
       return Fallback(finishes);
     }
 
@@ -439,72 +478,91 @@ internal static class NotchFillers
   /// <summary>
   /// The twelve faces around a grid vertex: per axis, the four on its plane by quadrant (bit 0: the first other axis'
   /// cell is the vertex's, not one below; bit 1: the same for the second). Holds every face of the six edges leaving the
-  /// vertex and the stand-ins of the four horizontal ones, so they need no reads.
+  /// vertex and their stand-ins, so they need no reads.
   /// </summary>
   private struct VertexFaces : IVertexFaceSource
   {
     /// <summary>Faces by axis index, then quadrant.</summary>
     private readonly Triple<Quad<Arm>> _faces;
 
-    /// <summary>Stand-ins of the horizontal edges (<see cref="EdgeArms.StandIn"/>): along −X, +X, −Y, +Y.</summary>
-    private readonly Quad<Arm> _standIns;
+    /// <summary>Stand-ins (<see cref="EdgeArms.StandIn"/>) of the edges leaving the vertex towards minus, by axis index.</summary>
+    private readonly Triple<Arm> _standInsMinus;
 
-    /// <summary>Create from the faces, the stand-ins and the core half-extents.</summary>
-    private VertexFaces(Triple<Quad<Arm>> faces, Quad<Arm> standIns, Triple<float> half, bool searched) =>
-      (_faces, _standIns, Half, Searched) = (faces, standIns, half, searched);
+    /// <summary>Stand-ins of the edges leaving it towards plus.</summary>
+    private readonly Triple<Arm> _standInsPlus;
 
-    /// <summary>Whether missing blocks were searched for an edge.</summary>
-    public bool Searched { get; }
+    /// <summary>Create from the faces, the stand-ins, the core half-extents and the widest search made.</summary>
+    private VertexFaces(Triple<Quad<Arm>> faces, Triple<Arm> standInsMinus, Triple<Arm> standInsPlus, Triple<float> half, EnSearch search) =>
+      (_faces, _standInsMinus, _standInsPlus, Half, Search) = (faces, standInsMinus, standInsPlus, half, search);
 
-    /// <summary>Core half-extent per axis index: half the thickest face on that axis's plane.</summary>
+    /// <summary>The widest search for a gap that an edge needed.</summary>
+    public EnSearch Search { get; }
+
+    /// <summary>Core half-extent per axis index: half the thickest face or stand-in on that axis's plane.</summary>
     public Triple<float> Half { get; }
 
     /// <summary>
-    /// Read the faces around a vertex plane by plane (X, Y, Z), stopping at the first plane whose thickest face is
-    /// thinner than <see cref="Epsilon"/>, for Z with the stand-ins of the vertex's edges: such a vertex has no fillers.
+    /// Read the faces around a vertex and the stand-ins of its edges. Stops early at most vertices without fillers: those
+    /// without a wall on some plane and either slabs all round or neither a slab nor another wall, which lie at no gap.
     /// </summary>
-    /// <returns>Whether every plane has a face; when false, <paramref name="around"/> is incomplete.</returns>
+    /// <returns>Whether every plane has a face or a stand-in; when false, <paramref name="around"/> is incomplete.</returns>
     public static bool TryRead(LilMap map, ref SpaceAccessor faces, LilPoint vertex, out VertexFaces around)
     {
+      around = default;
       var planes = default(Triple<Quad<Arm>>);
       var halves = default(Triple<float>);
-      for (var a = 0; a < 3; a++)
+      planes[0] = ReadPlane(map, ref faces, vertex, EnDimension.X, out var countX, out var halfX);
+      var (countY, halfY) = (0, 0f);
+      if (countX > 0) planes[1] = ReadPlane(map, ref faces, vertex, EnDimension.Y, out countY, out halfY);
+      planes[2] = ReadPlane(map, ref faces, vertex, EnDimension.Z, out var countZ, out var halfZ);
+      if (countX == 0 || countY == 0)
       {
-        var (b, c) = Others(Axes[a]);
-        var quad = default(Quad<Arm>);
-        var half = 0f;
-        for (var quadrant = 0; quadrant < 4; quadrant++)
+        // No rim is free under a whole slab, and a wall end stops there.
+        if (countZ == 4) return false;
+        if (countX == 0) planes[1] = ReadPlane(map, ref faces, vertex, EnDimension.Y, out countY, out halfY);
+        if (countX == 0 && countY == 0 && countZ == 0) return false;
+      }
+      (halves[0], halves[1], halves[2]) = (halfX, halfY, halfZ);
+
+      around = new VertexFaces(planes, default, default, halves, EnSearch.None);
+      var (minus, plus) = (default(Triple<Arm>), default(Triple<Arm>));
+      var search = EnSearch.None;
+      foreach (var axis in Axes)
+      {
+        foreach (var sign in Signs)
         {
-          var cell = vertex;
-          if ((quadrant & 1) == 0) cell = cell.Move(b, -1);
-          if ((quadrant & 2) == 0) cell = cell.Move(c, -1);
-          var arm = Arm.At(map, ref faces, cell, Axes[a]);
-          quad[quadrant] = arm;
-          half = MathF.Max(half, arm.Half);
-        }
-        planes[a] = quad;
-        halves[a] = half;
-        // The Z plane's stand-ins are still to come.
-        if (half < Epsilon && Axes[a] != EnDimension.Z)
-        {
-          around = default;
-          return false;
+          var edge = around.Edge(axis, sign);
+          var needed = edge.NeededSearch;
+          if (needed == EnSearch.None) continue;
+          search = Wider(search, needed);
+          edge = edge.WithStandIn(map, ref faces, sign > 0 ? vertex : vertex.Move(axis, -1));
+          if (sign > 0) plus[Index(axis)] = edge.StandIn;
+          else minus[Index(axis)] = edge.StandIn;
+          halves[Index(edge.B)] = MathF.Max(halves[Index(edge.B)], edge.HalfB);
+          halves[Index(edge.C)] = MathF.Max(halves[Index(edge.C)], edge.HalfC);
         }
       }
-      around = new VertexFaces(planes, default, halves, false);
-      var standIns = default(Quad<Arm>);
-      var searched = false;
-      for (var index = 0; index < 4; index++)
+      if (search != EnSearch.None) around = new VertexFaces(planes, minus, plus, halves, search);
+      return halves[0] >= Epsilon && halves[1] >= Epsilon && halves[2] >= Epsilon;
+    }
+
+    /// <summary>The four faces on an axis's plane at a vertex, how many are panels, and half the thickest.</summary>
+    private static Quad<Arm> ReadPlane(LilMap map, ref SpaceAccessor faces, LilPoint vertex, EnDimension axis, out int count, out float half)
+    {
+      var (b, c) = Others(axis);
+      var quad = default(Quad<Arm>);
+      (count, half) = (0, 0);
+      for (var quadrant = 0; quadrant < 4; quadrant++)
       {
-        var (axis, sign) = (index < 2 ? EnDimension.X : EnDimension.Y, index % 2 == 0 ? -1 : 1);
-        var edge = around.Edge(axis, sign);
-        if (!edge.NeedsStandIn) continue;
-        searched = true;
-        standIns[index] = edge.WithStandIn(map, ref faces, sign > 0 ? vertex : vertex.Move(axis, -1)).StandIn;
-        halves[2] = MathF.Max(halves[2], standIns[index].Half);
+        var cell = vertex;
+        if ((quadrant & 1) == 0) cell = cell.Move(b, -1);
+        if ((quadrant & 2) == 0) cell = cell.Move(c, -1);
+        var arm = Arm.At(map, ref faces, cell, axis);
+        quad[quadrant] = arm;
+        if (arm.IsPresent) count++;
+        half = MathF.Max(half, arm.Half);
       }
-      if (searched) around = new VertexFaces(planes, standIns, halves, true);
-      return halves[2] >= Epsilon;
+      return quad;
     }
 
     /// <summary>The face on axis index a's plane in a quadrant.</summary>
@@ -525,7 +583,7 @@ internal static class NotchFillers
       return new EdgeArms(b, c,
         FaceAt(ib, o, bitO, ic, 0), FaceAt(ib, o, bitO, ic, 1),
         FaceAt(ic, o, bitO, ib, 0), FaceAt(ic, o, bitO, ib, 1),
-        axis == EnDimension.Z ? default : _standIns[2 * o + bitO]);
+        sign > 0 ? _standInsPlus[o] : _standInsMinus[o]);
     }
 
     /// <summary>The face on plane index p whose cell has the given bits along p's two other axes u and w.</summary>
@@ -546,18 +604,24 @@ internal static class NotchFillers
     public readonly LilPieceFinishes Finishes(Triple<int> signs)
     {
       var z = Index(EnDimension.Z);
-      if ((Best(z, signs) ?? ThickestStandIn()) is { } slab) return LilPieceFinishes.All(slab.FinishOn(signs[z]));
+      if ((Best(z, signs) ?? ThickestSlabStandIn()) is { } slab) return LilPieceFinishes.All(slab.FinishOn(signs[z]));
       var finishes = default(Triple<ushort>);
       for (var a = 0; a < 3; a++) finishes[a] = Best(a, signs)?.FinishOn(signs[a]) ?? 0;
       return Fallback(finishes);
     }
 
-    /// <summary>The thickest stand-in of the vertex's edges, the first in their order when equal; null without one.</summary>
-    private readonly Arm? ThickestStandIn()
+    /// <summary>
+    /// The thickest slab that a gap at the vertex's horizontal edges stands in for, the first along −X, +X, −Y, +Y when
+    /// equal; null without one. Only for a vertex without a slab: elsewhere those edges may stand in for a wall.
+    /// </summary>
+    private readonly Arm? ThickestSlabStandIn()
     {
       var best = default(Arm);
-      for (var index = 0; index < 4; index++)
-        if (_standIns[index].Half > best.Half) best = _standIns[index];
+      for (var axis = 0; axis < 2; axis++)
+      {
+        if (_standInsMinus[axis].Half > best.Half) best = _standInsMinus[axis];
+        if (_standInsPlus[axis].Half > best.Half) best = _standInsPlus[axis];
+      }
       return best.IsPresent ? best : null;
     }
 
@@ -733,10 +797,33 @@ internal static class NotchFillers
 
   #region Helpers
 
-  /// <summary>A box grown by the reach of a gap search along X and Y.</summary>
-  private static LilBox Grown(LilBox cells) =>
-    new(new LilPoint(cells.Min.X - MissingBlocks.Reach, cells.Min.Y - MissingBlocks.Reach, cells.Min.Z),
-      new LilPoint(cells.Size.X + 2 * MissingBlocks.Reach, cells.Size.Y + 2 * MissingBlocks.Reach, cells.Size.Z));
+  /// <summary>How far, in cells along X and Y, the searches read beyond the cells of an edge or vertex.</summary>
+  private const int LevelReach = MissingBlocks.Reach > MissingWallBlocks.Reach ? MissingBlocks.Reach : MissingWallBlocks.Reach;
+
+  /// <summary>How far the search for a gap reaches, narrowest first.</summary>
+  private enum EnSearch : byte
+  {
+    /// <summary>No search.</summary>
+    None,
+
+    /// <summary>Along X and Y: a slab's missing blocks, or a rim.</summary>
+    Level,
+
+    /// <summary>Along Z too: a wall's end.</summary>
+    WallEnd,
+  }
+
+  /// <summary>The wider of two searches.</summary>
+  private static EnSearch Wider(EnSearch left, EnSearch right) => left > right ? left : right;
+
+  /// <summary>A box grown by the reach of a search.</summary>
+  private static LilBox Grown(LilBox cells, EnSearch search)
+  {
+    if (search == EnSearch.None) return cells;
+    var reachZ = search == EnSearch.WallEnd ? MissingWallBlocks.EndReach : 0;
+    return new LilBox(new LilPoint(cells.Min.X - LevelReach, cells.Min.Y - LevelReach, cells.Min.Z - reachZ),
+      new LilPoint(cells.Size.X + 2 * LevelReach, cells.Size.Y + 2 * LevelReach, cells.Size.Z + 2 * reachZ));
+  }
 
   /// <summary>Three values by axis index (X 0, Y 1, Z 2); a mutable value type for scratch data.</summary>
   private struct Triple<T> where T : unmanaged
