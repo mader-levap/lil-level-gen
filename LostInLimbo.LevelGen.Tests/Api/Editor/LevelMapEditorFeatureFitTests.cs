@@ -247,6 +247,54 @@ public sealed class LevelMapEditorFeatureFitTests
     }
 
     [Fact]
+    public void StairsNarrowedByAThickWall_LeaveTheRowBesideThemFree()
+    {
+      // Arrange: A 0.5 m wall on plane X = 0, stairs in column x = 0 from its surface to their cells' edge (0.75 m wide).
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 0, 0, 0, 4, Height));
+      var spec = TestMaps.Stairs.Spec(EnFeatureShape.Straight, new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 4, Height)), EnDir.N);
+      editor.AddFeature(spec with { OuterMin = new Vector3(0.25f, 0f, 0f), OuterMax = new Vector3(1f, 4f, Height) });
+
+      // Act: A 1 m crate, a reservation filling its cell, a second flight and a path, each beside them.
+      var crate = editor.FindEntityConflicts(Crate(AddCrate(editor), 1, 0.5f));
+      var reservation = editor.FindEntityConflicts(Reservation(AddCellReserve(editor)));
+      var flight = editor.FindFeatureConflicts(StairsNorth(1));
+      var path = editor.IsDrawnInto(TestMaps.Stairs.Space, new LilBox(new LilPoint(1, 0, 0), new LilPoint(1, 4, 1)), new Vector3(1f, 0f, 0f), new Vector3(2f, 4f, 1f));
+
+      // Assert: All are free; full-width stairs are drawn into each.
+      Assert.True(crate.Count == 0, $"Crate: {Describe(crate)}");
+      Assert.True(reservation.Count == 0, $"Reservation: {Describe(reservation)}");
+      Assert.True(flight.Count == 0, $"Second flight: {Describe(flight)}");
+      Assert.True(!path, "The row beside the stairs is drawn into.");
+    }
+
+    [Fact]
+    public void SizedLadder_LeavesTheRestOfItsCellFree_ForThingsDrawnIntoIt()
+    {
+      // Arrange: A 0.45 × 0.15 m ladder on the west wall of column x = 0, and a 0.5 m wall on plane X = 2, off which a
+      // crate in column x = 1 is drawn 0.25 m into the ladder's cell.
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      AddWall(editor, 0.15f, new LilFaceRect(EnDimension.X, 0, 0, 0, 4, Height));
+      AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 2, 0, 0, 4, Height));
+      var ladder = new LilFeatureSpec
+      {
+        SpaceId = TestMaps.Stairs.Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(0, 1, 0), new LilPoint(1, 1, Storey)), Mount = EnMount.XMinus,
+      };
+      var crate = Crate(AddCrate(editor), 1, 1.5f);
+
+      // Act: Against the sized ladder, then against one filling its cell.
+      var sized = editor.AddFeature(ladder with { OuterMin = new Vector3(0f, 0.275f, 0f), OuterMax = new Vector3(0.15f, 0.725f, Storey) });
+      var besideSized = editor.FindEntityConflicts(crate);
+      editor.RemoveFeature(sized);
+      editor.AddFeature(ladder);
+      var besideWhole = editor.FindEntityConflicts(crate);
+
+      // Assert
+      Assert.True(besideSized.Count == 0, Describe(besideSized));
+      Assert.True(besideWhole.Count == 1 && besideWhole[0].Code == EnIssueCode.MapEntityHitsFeature, Describe(besideWhole));
+    }
+
+    [Fact]
     public void CrateInTheStairsColumn_KeepsTheOldRule_AndIsAllowed()
     {
       // Arrange: Stairs in column x = 0.

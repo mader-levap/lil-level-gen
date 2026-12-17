@@ -323,6 +323,32 @@ public sealed class MapRealizerPlaceholderTests
       Assert.True(Near(piece.Scale, new Vector3(1, 5, Storey)), $"{direction}: scale {piece.Scale}.");
     }
 
+    [Theory]
+    [InlineData(EnDir.N)]
+    [InlineData(EnDir.S)]
+    [InlineData(EnDir.E)]
+    [InlineData(EnDir.W)]
+    public void StairsPiece_WithAnOuterBox_HasItsWidthAndMiddle(EnDir direction)
+    {
+      // Arrange: Stairs drawn from 0.2 to 0.9 m across their direction.
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      var northSouth = direction is EnDir.N or EnDir.S;
+      var id = editor.AddFeature(TestMaps.Stairs.Spec(EnFeatureShape.Straight, StraightBox(direction), direction) with
+      {
+        OuterMin = northSouth ? new Vector3(0.2f, 0f, 0f) : new Vector3(0f, 0.2f, 0f),
+        OuterMax = northSouth ? new Vector3(0.9f, 5f, 4f) : new Vector3(5f, 0.9f, 4f),
+      });
+
+      // Act: Realize.
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: 0.7 m wide, its pivot in the middle of that width at the near end.
+      var piece = PieceOf(editor.Map, EnPieceSource.Feature, id);
+      var near = direction is EnDir.N or EnDir.E ? 0f : 5f;
+      Assert.True(Near(piece.Position, northSouth ? new Vector3(0.55f, near, FloorTop) : new Vector3(near, 0.55f, FloorTop)), $"{direction}: pivot {piece.Position}.");
+      Assert.True(Near(piece.Scale, new Vector3(0.7f, 5, Storey)), $"{direction}: scale {piece.Scale}.");
+    }
+
     [Fact]
     public void StairsShiftedOffAThickWall_IntoACrateBeside_AreRefused_EitherOrder()
     {
@@ -496,6 +522,55 @@ public sealed class MapRealizerPlaceholderTests
       Assert.True(Near(piece.Position, new Vector3(LadderWallThickness / 2, 0.5f, FloorTop)), $"Pivot {piece.Position}.");
       Assert.True(Near(Vector3.Transform(Vector3.UnitY, piece.Rotation), Vector3.UnitX), $"+Y turned to {Vector3.Transform(Vector3.UnitY, piece.Rotation)}.");
       Assert.True(Near(piece.Scale, new Vector3(1, 1, Storey)), $"Scale {piece.Scale}.");
+    }
+
+    [Theory]
+    [InlineData(EnMount.XMinus, 0.25f, 0.4f)]
+    [InlineData(EnMount.XPlus, 0.75f, 0.4f)]
+    [InlineData(EnMount.YMinus, 0.4f, 0.25f)]
+    [InlineData(EnMount.YPlus, 0.4f, 0.75f)]
+    public void LadderPiece_WithAnOuterBox_HasItsWidthAndDepth_OnItsWallsSurface(EnMount mount, float x, float y)
+    {
+      // Arrange: A 0.5 m wall on one side of column (0, 0) and a ladder on it, 0.15 m deep, 0.2..0.6 m along the wall.
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      var axis = mount is EnMount.XMinus or EnMount.XPlus ? EnDimension.X : EnDimension.Y;
+      var plus = mount is EnMount.XPlus or EnMount.YPlus;
+      AddWall(editor, 0.5f, new LilFaceRect(axis, plus ? 1 : 0, 0, 0, 1, Storey));
+      var (near, far) = plus ? (0.85f, 1f) : (0f, 0.15f);
+      var id = editor.AddFeature(new LilFeatureSpec
+      {
+        SpaceId = TestMaps.Stairs.Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 1, Storey)), Mount = mount,
+        OuterMin = axis == EnDimension.X ? new Vector3(near, 0.2f, 0f) : new Vector3(0.2f, near, 0f),
+        OuterMax = axis == EnDimension.X ? new Vector3(far, 0.6f, Storey) : new Vector3(0.6f, far, Storey),
+      });
+
+      // Act: Realize.
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: Pivot on the surface at the middle of its width; scale (width, depth, height).
+      var piece = PieceOf(editor.Map, EnPieceSource.Feature, id);
+      Assert.True(Near(piece.Position, new Vector3(x, y, FloorTop)), $"{mount}: pivot {piece.Position}.");
+      Assert.True(Near(piece.Scale, new Vector3(0.4f, 0.15f, Storey)), $"{mount}: scale {piece.Scale}.");
+    }
+
+    [Fact]
+    public void LadderPiece_FreeStanding_PivotsAtItsMinimumYSide()
+    {
+      // Arrange: A free-standing ladder in column (0, 0), drawn 0.2..0.6 on X and 0.5..0.65 on Y.
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      var id = editor.AddFeature(new LilFeatureSpec
+      {
+        SpaceId = TestMaps.Stairs.Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 1, Storey)),
+        OuterMin = new Vector3(0.2f, 0.5f, 0f), OuterMax = new Vector3(0.6f, 0.65f, Storey),
+      });
+
+      // Act: Realize.
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: Unturned, so local +Y reaches from the pivot through its depth.
+      var piece = PieceOf(editor.Map, EnPieceSource.Feature, id);
+      Assert.True(Near(piece.Position, new Vector3(0.4f, 0.5f, FloorTop)), $"Pivot {piece.Position}.");
+      Assert.True(Near(piece.Scale, new Vector3(0.4f, 0.15f, Storey)) && piece.Rotation.IsIdentity, $"Scale {piece.Scale}, rotation {piece.Rotation}.");
     }
 
     [Fact]

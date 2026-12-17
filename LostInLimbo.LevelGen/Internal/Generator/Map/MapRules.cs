@@ -338,15 +338,59 @@ internal static class MapRules
   }
 
   /// <summary>
-  /// Whether a feature's inner box is valid: finite corners, <paramref name="innerMin"/> ≤ <paramref name="innerMax"/>
-  /// on every axis, and within <c>[0, box size]</c> (within <see cref="MapTolerances.PositionEpsilon"/>).
+  /// Whether a feature's outer box is valid: finite corners, a positive extent on every axis, within
+  /// <c>[0, box size]</c>, and filling the box where the kind needs it: every kind in height (its floors decide it),
+  /// stairs and ramps along a cardinal <see cref="LilFeature.Direction"/>, a <see cref="EnFeatureShape.Spiral"/> on
+  /// every axis; a wall-mounted ladder's touches its mount's side of the box. Comparisons with the box allow
+  /// <see cref="MapTolerances.PositionEpsilon"/>.
   /// </summary>
-  /// <param name="box">The feature's box.</param>
-  /// <param name="innerMin">Minimum corner of the inner box, relative to the box's minimum corner.</param>
-  /// <param name="innerMax">Maximum corner of the inner box, relative to the box's minimum corner.</param>
+  /// <param name="feature">The feature, with a defined kind, shape and mount.</param>
+  /// <returns><see langword="true"/> when the outer box is valid.</returns>
+  public static bool IsValidFeatureOuter(LilFeature feature)
+  {
+    var (size, min, max) = (DrawnFit.ToVector(feature.Box.Size), feature.OuterMin, feature.OuterMax);
+    if (!IsValidInnerBox(Vector3.Zero, size, min, max, isEntryZero: false)) return false;
+    if (!(min.X < max.X && min.Y < max.Y && min.Z < max.Z)) return false;
+    if (!feature.FillsBox(EnDimension.Z)) return false;
+    if (feature.Shape == EnFeatureShape.Spiral) return feature.FillsBox(EnDimension.X) && feature.FillsBox(EnDimension.Y);
+    if (feature.Kind.NeedsDirection() && feature.Direction is { } direction && direction.IsCardinal())
+      return feature.FillsBox(direction.GetOffset().X != 0 ? EnDimension.X : EnDimension.Y);
+    if (feature.Kind != EnFeatureKind.Ladder) return true;
+    return feature.Mount switch
+    {
+      EnMount.XMinus => min.X <= MapTolerances.PositionEpsilon,
+      EnMount.XPlus => max.X >= size.X - MapTolerances.PositionEpsilon,
+      EnMount.YMinus => min.Y <= MapTolerances.PositionEpsilon,
+      EnMount.YPlus => max.Y >= size.Y - MapTolerances.PositionEpsilon,
+      _ => true,
+    };
+  }
+
+  /// <summary>
+  /// Whether a feature's outer box spans its whole box along an axis (within <see cref="MapTolerances.PositionEpsilon"/>).
+  /// </summary>
+  /// <param name="feature">The feature.</param>
+  /// <param name="axis">The axis.</param>
+  /// <returns><see langword="true"/> when it does.</returns>
+  public static bool FillsBox(this LilFeature feature, EnDimension axis)
+  {
+    var (min, max, size) = axis switch
+    {
+      EnDimension.X => (feature.OuterMin.X, feature.OuterMax.X, feature.Box.Size.X),
+      EnDimension.Y => (feature.OuterMin.Y, feature.OuterMax.Y, feature.Box.Size.Y),
+      _ => (feature.OuterMin.Z, feature.OuterMax.Z, feature.Box.Size.Z),
+    };
+    return min <= MapTolerances.PositionEpsilon && max >= size - MapTolerances.PositionEpsilon;
+  }
+
+  /// <summary>
+  /// Whether a feature's inner box is valid: finite corners, min ≤ max on every axis, and within its outer box (within
+  /// <see cref="MapTolerances.PositionEpsilon"/>).
+  /// </summary>
+  /// <param name="feature">The feature, with a valid outer box (<see cref="IsValidFeatureOuter"/>).</param>
   /// <returns><see langword="true"/> when the inner box is valid.</returns>
-  public static bool IsValidFeatureInner(LilBox box, Vector3 innerMin, Vector3 innerMax) =>
-    IsValidInnerBox(Vector3.Zero, new Vector3(box.Size.X, box.Size.Y, box.Size.Z), innerMin, innerMax, isEntryZero: false);
+  public static bool IsValidFeatureInner(LilFeature feature) =>
+    IsValidInnerBox(feature.OuterMin, feature.OuterMax, feature.InnerMin, feature.InnerMax, isEntryZero: false);
 
   /// <summary>Whether every component of a vector is finite.</summary>
   private static bool IsFinite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);

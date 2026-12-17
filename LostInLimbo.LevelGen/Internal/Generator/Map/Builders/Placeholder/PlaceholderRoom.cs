@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
@@ -37,8 +37,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// </para>
 /// <para>
 /// A room with a side of at least <see cref="StairsMinRoomLength"/> rolls <see cref="StairsChance"/> for a straight
-/// staircase onto the roof, 1 cell wide, sized by <see cref="StairRules"/> for the room's rise, along a wall with a
-/// landing before it and the cell under its arrival after it. A room without stairs, at least
+/// staircase onto the roof, 1 cell wide less what the walls take of it (<see cref="FeatureSizing"/>), as long as
+/// <see cref="StairRules"/> needs for the room's rise, along a wall with a landing before it and the cell under its arrival after it. A room without stairs, at least
 /// <see cref="LadderMinRoomSize"/> in X and Y, rolls <see cref="LadderChance"/> for a ladder on a wall up to a
 /// <see cref="EnOpeningKind.Hole"/> in the roof, bound to it. Neither stands beside an opening or in a door's
 /// clearance cell, and windows skip the walls beside them (<see cref="RoomClimb.Reserved"/>).
@@ -62,14 +62,6 @@ internal static class PlaceholderRoom
 
   /// <summary>Thickness of the thick wall, in metres: enough that furniture beside it is drawn into the next cell.</summary>
   public const float ThickWallThickness = 0.5f;
-
-  /// <summary>
-  /// Width of the stairs' inner box across their direction, metres, centred: they may clip half the thickest wall into
-  /// either side. Off the thick wall they are pushed to its surface, so they spill a quarter cell into the room's row
-  /// beside them; the room's paths route around that (a room is at least four cells across, and the stairs keep a
-  /// corner column free at each end, so no door clearance or landing lies in that row).
-  /// </summary>
-  public const float StairsInnerWidth = 1f - ThickWallThickness;
 
   /// <summary>Slab thickness, in metres.</summary>
   public const float SlabThickness = 0.2f;
@@ -145,6 +137,12 @@ internal static class PlaceholderRoom
 
   /// <summary>Chance of a ladder onto the roof in a room without stairs, at least <see cref="LadderMinRoomSize"/> in X and Y.</summary>
   public const float LadderChance = 0.5f;
+
+  /// <summary>Width of the ladder across its rails, metres.</summary>
+  public const float LadderWidth = 0.45f;
+
+  /// <summary>Depth of the ladder from the wall's surface to its rails' front, the gap behind it included, metres.</summary>
+  public const float LadderDepth = 0.15f;
 
   /// <summary>Smallest room size in X and in Y, in cells (inclusive), that may get a ladder.</summary>
   public const int LadderMinRoomSize = 5;
@@ -380,7 +378,7 @@ internal static class PlaceholderRoom
         {
           var spot = new StairsSpot(wall, firstU, climbsToPlusU);
           var floorCells = StairsReserved(spot, room);
-          if (!clearances.Any(cell => floorCells.Contains(cell)) && editor.FindFeatureConflicts(StairsSpec(spaceId, room, spot)).Count == 0)
+          if (!clearances.Any(cell => floorCells.Contains(cell)) && editor.FindFeatureConflicts(StairsSpec(editor, spaceId, room, spot)).Count == 0)
             spots.Add(spot);
         }
       }
@@ -409,23 +407,26 @@ internal static class PlaceholderRoom
       .ToList();
   }
 
-  /// <summary>The stairs at a spot: a Straight flight whose box reaches from the floor to the layer above the roof (the hole).</summary>
-  private static LilFeatureSpec StairsSpec(int spaceId, LilBox room, StairsSpot spot)
+  /// <summary>
+  /// The stairs at a spot: a Straight flight whose box reaches from the floor to the layer above the roof (the hole), as
+  /// wide as the walls beside it leave of its cells (<see cref="FeatureSizing.StairsBetweenWalls"/>).
+  /// </summary>
+  private static LilFeatureSpec StairsSpec(LevelMapEditor editor, int spaceId, LilBox room, StairsSpot spot)
   {
     var box = Run(spot.Wall, spot.FirstU, StairsLength, room.Min.Z, room.Size.Z + 1);
     var direction = UDirection(spot.Wall, spot.ClimbsToPlusU);
-    var (innerMin, innerMax) = StairsInner(box, direction);
+    var outer = FeatureSizing.StairsBetweenWalls(editor.Map, spaceId, box, direction);
     return new LilFeatureSpec
     {
       SpaceId = spaceId, Kind = EnFeatureKind.Stairs, Box = box, Direction = direction, Shape = EnFeatureShape.Straight,
-      InnerMin = innerMin, InnerMax = innerMax,
+      OuterMin = outer?.Min, OuterMax = outer?.Max,
     };
   }
 
   /// <summary>Add the stairs at a spot (<see cref="StairsSpec"/>).</summary>
   private static RoomClimb AddStairs(LevelMapEditor editor, int spaceId, LilBox room, StairsSpot spot)
   {
-    var spec = StairsSpec(spaceId, room, spot);
+    var spec = StairsSpec(editor, spaceId, room, spot);
     var (box, direction) = (spec.Box, spec.Direction!.Value);
     var id = editor.AddFeature(spec);
     var lower = StairRules.Ends(box, direction, EnFeatureShape.Straight).Lower.Min;
@@ -433,26 +434,17 @@ internal static class PlaceholderRoom
     return new RoomClimb(EnFeatureKind.Stairs, id, StairsReserved(spot, room), direction, new LilPoint(lower.X - dx, lower.Y - dy, lower.Z));
   }
 
-  /// <summary>
-  /// The stairs' inner box (relative to the box's minimum corner): <see cref="StairsInnerWidth"/> wide across their
-  /// direction (X when heading N or S, Y when heading E or W), centred, at full length and height.
-  /// </summary>
-  internal static (Vector3 Min, Vector3 Max) StairsInner(LilBox box, EnDir direction)
+  /// <summary>The ladder on a wall column: the room's height, hung on the wall, <see cref="LadderWidth"/> × <see cref="LadderDepth"/>.</summary>
+  private static LilFeatureSpec LadderSpec(int spaceId, LilBox room, WallColumn column)
   {
-    var size = new Vector3(box.Size.X, box.Size.Y, box.Size.Z);
-    var (dx, _) = direction.GetOffset();
-    var margin = (1f - StairsInnerWidth) / 2;
-    return dx != 0
-      ? (new Vector3(0f, margin, 0f), size with { Y = size.Y - margin })
-      : (new Vector3(margin, 0f, 0f), size with { X = size.X - margin });
+    var box = new LilBox(CellBeside(column, room.Min.Z), new LilPoint(1, 1, room.Size.Z));
+    var mount = WallMount(column.Wall);
+    var (outerMin, outerMax) = FeatureSizing.LadderOnWall(box, mount, LadderWidth, LadderDepth);
+    return new LilFeatureSpec
+    {
+      SpaceId = spaceId, Kind = EnFeatureKind.Ladder, Box = box, Mount = mount, OuterMin = outerMin, OuterMax = outerMax,
+    };
   }
-
-  /// <summary>The ladder on a wall column: the room's height, hung on the wall.</summary>
-  private static LilFeatureSpec LadderSpec(int spaceId, LilBox room, WallColumn column) => new()
-  {
-    SpaceId = spaceId, Kind = EnFeatureKind.Ladder, Box = new LilBox(CellBeside(column, room.Min.Z), new LilPoint(1, 1, room.Size.Z)),
-    Mount = WallMount(column.Wall),
-  };
 
   /// <summary>Add the ladder on a wall column (<see cref="LadderSpec"/>), and the hole above it in the roof, bound to it.</summary>
   private static RoomClimb AddLadder(LevelMapEditor editor, int spaceId, LilBox room, WallColumn column)

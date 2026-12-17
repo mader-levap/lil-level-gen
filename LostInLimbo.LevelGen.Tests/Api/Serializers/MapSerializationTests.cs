@@ -240,6 +240,8 @@ public sealed class MapSerializationTests
       DeepAssert.Equal(map, loaded);
       Assert.True(loaded.Features.Any(feature => feature.InnerMin == new Vector3(0f, 0.1f, 0f) && feature.InnerMax == new Vector3(2f, 0.9f, 2f)),
         "The stairs' inner box must survive.");
+      Assert.True(loaded.Features.Any(feature => feature.OuterMin == new Vector3(0f, 0.05f, 0f) && feature.OuterMax == new Vector3(2f, 0.95f, 2f)),
+        "The stairs' outer box must survive.");
       Assert.True(loaded.EntityTypes.Any(type => type.InnerMax == new Vector3(0.04f, 0.04f, 0.1f)), "The cup's inner box must survive.");
     }
 

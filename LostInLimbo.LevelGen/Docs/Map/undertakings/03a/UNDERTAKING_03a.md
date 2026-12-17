@@ -27,6 +27,7 @@ Design background:
 - O4 built 2026-12-17 (library only; the editor app draws fillers by key).
 - O5 designed 2026-12-17; built 2026-12-17 (library only; the editor app draws fillers by key).
 - O6 noted 2026-12-17; designed and built 2026-12-17 (library only; the editor app draws fillers by key).
+- M1 designed 2026-12-17; step 1 (library) built 2026-12-17; step 2 (editor app) waits for a pack.
 - Stop after every phase.
 
 ## Goals
@@ -41,6 +42,7 @@ Design background:
 - **Exact placement on cell surfaces:** grid entities that opt in share cells and are tested box against box, so several small pictures fit on one wall face; a mounted entity rests on its floor, wall or ceiling by the same 80% contact rule as stacked items; builders can nudge furniture off a thick wall into the next cell.
 - **Drawn boxes:** everything is drawn clear of walls and of each other, clipping into walls only as far as its inner box allows. Reservations keep their boxes clear of spills too, entities and stairs alike, so a doorway or a path can't be closed by things pushed off thick walls.
 - **Openings drawn where they are visible:** door and window pieces stop at perpendicular walls and slabs, insets describe the real clear area, no recess is left beside a trimmed opening, and an opening too small to see through or pass is an error.
+- **Features of their own size:** stairs and ladders say in metres how much of their cells they take, so stairs beside a thick wall are narrower instead of being pushed into the room.
 
 ## Non-goals
 
@@ -295,7 +297,7 @@ Stacked items may stand anywhere on a surface while 80% of their contact face li
 **Placeholder.**
 - Its wall items and the furniture placed against walls become `Exact`. A wall face may get up to `MaxPicturesPerFace` (3) small pictures, placed at random spots on the face through the contact rule: a placed picture tries for up to 2 more on its face, each with chance `PictureGroupChance` (0.5); a group counts as one wall item.
 - One of its four walls, picked by a seeded draw, is an outer wall `ThickWallThickness` (0.5 m) thick; the other three stay at `WallThickness` (0.15 m). Floor furniture by the thick wall is nudged into the next cell, so the app shows the nudge. Doors and windows in that wall work as before.
-- Stairs by a thicker wall shift off it, as the ladder does, at full width (user decision): the placeholder realizer moves the piece by half of the thickest movement-blocking boundary on that long side of the box, so the steps start at the wall's surface and reach as far past the box's other side. With such walls on both sides, a full-width piece can't clear both, so it sits midway between their surfaces.
+- Stairs by a thicker wall shift off it, as the ladder does, at full width (user decision): the placeholder realizer moves the piece by half of the thickest movement-blocking boundary on that long side of the box, so the steps start at the wall's surface and reach as far past the box's other side. With such walls on both sides, a full-width piece can't clear both, so it sits midway between their surfaces. *Superseded by M1 (Custom feature dimensions): the placeholder's stairs are as wide as the walls leave of their cells;*
 
 ## Drawn boxes: shift, clip and spill
 
@@ -314,7 +316,7 @@ Clipping into level geometry (walls, slabs) is acceptable. Clipping into other d
 
 **Data.**
 - `LilEntityType` gains `InnerMin`, `InnerMax` (`Vector3`, local frame, metres). In `LilEntityTypeSpec` they are nullable; omitted means equal to the box, so nothing clips unless a type opts in. The type always stores both: a spec without them stores the box itself. `MapEntityTypeBoxInvalid` gains: finite, min ≤ max, inside the outer box; entry 0 all zero.
-- `LilFeature` gains the same two fields (user decision: more kinds of feature will come), relative to the box's minimum corner in world axes, since a feature's box is axis-aligned and unrotated. So a builder sets them per `Direction` (across a flight heading N is along X, heading E along Y). Its outer box is its box. Nullable in `LilFeatureSpec`, omitted meaning the whole box. Extents on axes a kind doesn't fit are ignored. A new `MapFeatureInnerInvalid`: non-finite, min > max, or outside `[0, box size]`.
+- `LilFeature` gains the same two fields (user decision: more kinds of feature will come), relative to the box's minimum corner in world axes, since a feature's box is axis-aligned and unrotated. So a builder sets them per `Direction` (across a flight heading N is along X, heading E along Y). Its outer box is its box (until M1, which gives it one of its own). Nullable in `LilFeatureSpec`, omitted meaning the whole box. Extents on axes a kind doesn't fit are ignored. A new `MapFeatureInnerInvalid`: non-finite, min > max, or outside `[0, box size]`.
 - Both are carried by the binary format and `WorldCopy`.
 
 **Where a thing is drawn: `DrawnFit`** (internal, shared by the editor, the validator and the realizer; it replaces `EntityDrawOffset`'s touching rule).
@@ -347,7 +349,7 @@ Clipping into level geometry (walls, slabs) is acceptable. Clipping into other d
   - **A feature's drawn box**, used by the overlap tests: for stairs, their box moved across their direction by their fit (the steps lie within it lengthwise and in height, whatever the floors, so a missing floor doesn't stop `AddFeature` from testing it); for any other kind, its box.
   - The fit reads only boundaries and cells, never other features or entities, so adding a feature never moves another thing's drawn box.
   - The placeholder realizer reads `DrawnFit`, and its own side inset goes away.
-  - Ladders keep their wall rule for now. The far end of a `UTurn` or `Spiral` (a box longer than its run) isn't fitted until 05's F5 draws those shapes.
+  - Ladders keep their wall rule for now (M1 fits those with a size of their own). The far end of a `UTurn` or `Spiral` (a box longer than its run) isn't fitted until 05's F5 draws those shapes.
 
 **Drawn overlap replaces the slot rule between drawn things.** Since a drawn box may leave its cells, cell slots no longer cover everything drawn. A per-cell rule beside a box test would be two rules for one question, so boxes decide (user decision), and `EnOccupancy.Exact` goes away: every type behaves as an `Exact` one did.
 - **Entity against entity** (non-reservation grid entities, carried ones through their roots' shift): G1's exact test (`ExactRules`) on drawn boxes, for every pair:
@@ -379,7 +381,7 @@ Clipping into level geometry (walls, slabs) is acceptable. Clipping into other d
 - **Speed:** each `FindEntityConflicts` now fits every candidate. Measure with the seed sweep before caching anything; a cache per entity would need invalidating on every face write in its grown footprint.
 
 **Placeholder.**
-- Its stairs get an inner box 0.5 m wide across (centred, full length and height), set on X or Y by their direction: 1 m less the thick wall's 0.5 m. The top layer of their box (the hole in the roof) has unowned cells beside it, so there they can't shift off a wall and must clip into it; this width fits between any two of the room's walls.
+- Its stairs get an inner box 0.5 m wide across (centred, full length and height), set on X or Y by their direction: 1 m less the thick wall's 0.5 m. The top layer of their box (the hole in the roof) has unowned cells beside it, so there they can't shift off a wall and must clip into it; this width fits between any two of the room's walls. *Superseded by M1: the stairs are narrowed instead and have no inner box of their own.*
 - Its items keep inner = outer and lose `Exact`. Pictures group as before, now by the box rule alone; different wall items (a wall lamp and a picture) may now share a face. Floor items are centred in their cells, so two of them in one cell still overlap: in practice one floor item per cell, as now.
 - `PlacementNudge` and the editor's internal `FindBoundaryHit` are removed: the shift does what the nudge did, and moving the logical box can't change the limits of its sides. Furniture by the thick wall stays in its cells and is drawn into the next one.
 - A spot refused by a drawn overlap is tried elsewhere, as any refusal.
@@ -417,7 +419,7 @@ C1's spill-opening rule refuses only a spill within `WallContactDistance` of the
 
 **Placeholder.**
 - Reservations (door clearances, the climb's, paths) come before furniture, so furniture that would spill more than 0.15 m into them is refused and tried elsewhere. Fewer pieces may stand by the thick wall; the seed sweep shows how many.
-- Stairs are added before the reservations. Off the 0.5 m wall they are pushed 0.25 m into the room's row beside them, past a path's inset, so paths route around that row.
+- Stairs are added before the reservations. Off the 0.5 m wall they are pushed 0.25 m into the room's row beside them, past a path's inset, so paths route around that row. *Superseded by M1: narrowed stairs stay in their cells, so the row is free.*
 - **The general guarantee is the editor's, not a builder's layout:** whatever the builder, a reservation that a spill would enter is refused (`FindEntityConflicts` reports it, `AddEntity` throws), and a feature drawn into a live reservation is refused by `AddFeature`. A builder must handle that refusal: pick another spot, or reserve first and place the stairs where they fit.
 - The placeholder's own layout happens never to put a door clearance, landing or approach in the stairs' spill row (its rooms are at least 4 cells across and the stairs keep a corner column free at each end), so it adds no stairs-spot rule for now. This is a fact about the placeholder only. `Reserve`'s `InvalidOperationException` stays as its invariant, and a test pins that no placeholder reservation is drawn into. A builder whose layouts can make the clash happen needs its own spot rule, or a check before it adds the stairs.
 
@@ -583,6 +585,48 @@ The last row is the one exception to "a single missing block is always filled": 
 - **Skipped:** removed openings; undefined kinds, rects invalid or out of limits, and insets failing `IsValidFor` (other codes report those). A run is measured from the parts that remain.
 - **Shared rule:** `OpeningClearance` (next to `OpeningTrims`) gives the runs and their clear size, so builders can use the same rule later.
 - **Builders:** no change expected. Placeholder windows are 1×1 with at least 0.65 m of glass, doors keep `DoorCornerGap` from corners (clear 0.8 × about 1.785 m), roof holes are 1×1; the sweep confirms it.
+
+---
+## Custom feature dimensions
+
+**The problem** (user request). A feature had no size of its own in metres: it counted as filling its box of whole cells.
+- 1 m stairs beside the 0.5 m thick wall can't stay in their cells, so they were pushed 0.25 m into the room, and paths and furniture had to avoid them.
+- A ladder counted as 1 × 1 m. Its real size (0.45 × 0.15 m) was known only to the editor app.
+
+![Plan view of placeholder stairs and a ladder by the thick wall, before and after M1: the 1 m stairs were pushed 0.25 m out of their cells, the narrowed ones run from the wall's surface to their cells' edge; the ladder counted as its whole cell and now has its own size](img/feature-dimensions.svg)
+
+**Data.** `LilFeature` gains an **outer box**, `OuterMin` and `OuterMax`: the space its drawn piece takes, in metres, in the inner box's frame (from the box's minimum corner, world axes). Nullable in `LilFeatureSpec`:
+- no outer box: the whole box, as before;
+- no inner box: the outer box, so nothing clips.
+
+Cells stay whole: narrow stairs still own all their feature cells. Carried by the binary format and `WorldCopy`.
+
+**Valid outer box** (`MapFeatureOuterInvalid` in the validator, `ArgumentException` from the editor):
+- finite, a positive size on every axis, within `[0, box size]`;
+- the box's full height for every kind, since the floors decide the height;
+- for stairs and ramps the full length along their direction, so only the width is free; a `Spiral` fills its box;
+- a wall-mounted ladder touches its mount's side of the box.
+
+The inner box must lie within the outer one (`MapFeatureInnerInvalid`); it isn't judged when the outer box is invalid.
+
+**Where it is drawn** (`DrawnFit`):
+- **Stairs:** fitted across their direction as in C1, with the outer box in place of the cells.
+- **Wall-mounted ladders:** moved off the wall by half the thickest boundary on the mounted side, and fitted along the wall. An axis on which the outer box fills the box isn't fitted. So a ladder without a size of its own behaves as before, also in a 1 × 1 shaft, where there is no room for any shift.
+- **Anything else:** the outer box, where it is.
+- Overlaps, reservations, paths and the validator read the drawn box, so they follow.
+
+**Too narrow to walk on** (user decision: an error below the existing `MinWalkWidth`, 0.6 m):
+- `MapFeatureWidthTooSmall`, for stairs, from the validator only, as O3's opening sizes.
+- Measured is what shows of one flight: the drawn width less what lies inside the walls beside it, halved for a `UTurn` and a `Spiral`, which have two flights side by side.
+
+**Sizing helpers** for any builder (`FeatureSizing`, in `Builders/Parts/`):
+- `StairsBetweenWalls`: the outer box from wall surface to wall surface within the box's cells, or to the cells' edge where there is no wall. None when no width is left.
+- `LadderOnWall`: a ladder of a width and depth, centred in its box, against its wall.
+
+**Placeholder:**
+- Stairs are sized by `StairsBetweenWalls` beside every wall (user decision): 0.75 m by the thick wall, 0.925 m by the others. They never clip or leave their cells, so their inner box is gone. This replaces G1's "full width".
+- The ladder is 0.45 m wide and 0.15 m deep, the gap behind it included.
+- Pieces: the stairs' scale is (drawn width, length, rise), with the pivot in the middle of that width. The ladder's scale is (width, depth, height) in metres instead of (1, 1, height). A free-standing ladder's pivot is at its minimum Y side, so the piece lies inside its outer box.
 
 ---
 ## Phases
@@ -809,6 +853,29 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
     - `MapRealizerPlaceholderTests`: wall blocks cleared, restored and holed, a change at a wall end's foot at every height against the chunk borders, and random edits across chunk borders equal a full realization;
     - mutations: 43, over the run and wall end rules, the stand-in, the boxes and the early exits.
   - Confirmed in the app (after a pack): nothing to see until a builder leaves wall blocks open; a hand-made passage has a flush lintel and threshold.
+- **M1. Custom feature dimensions** (step 1 built 2026-12-17; step 2 waits for a pack; see History):
+  - **Step 1, generator:**
+    - `LilFeature` and `LilFeatureSpec`: the outer box; the binary format;
+    - `MapRules`: `IsValidFeatureOuter`, `FillsBox`; the inner box is checked against the outer one;
+    - `DrawnFit`: the fit of stairs and ladders by the outer box, `VisibleFlightWidth`; one `DrawnBox` replaces the copies in the editor, the validator and `FeatureFitRules`;
+    - the codes `MapFeatureOuterInvalid` and `MapFeatureWidthTooSmall`;
+    - new `Builders/Parts/FeatureSizing.cs`;
+    - the placeholder's stairs and ladder, and their pieces;
+    - docs: `GENERATOR.md`, MAP-NOTES, `UNDERTAKING_03.md` (pieces by key);
+    - tests:
+      - every invalid outer box, refused by the editor and reported by the validator; defaults; round trip and copy;
+      - the fit of narrowed stairs by one wall, between two and without any, heading N and E; ladders on all four sides, in a corner, in a shaft too small for them, and without a size;
+      - the row beside narrowed stairs is free for furniture, a reservation, a path and a second flight;
+      - the width check at its limit, clipped by either wall, for a `UTurn`, and with other options;
+      - `FeatureSizing` on hand-made walls; piece positions and scales;
+      - every placeholder climb is drawn inside its cells and starts at its wall's surface.
+  - **Step 2, editor app** (after a pack):
+    - `LadderLayout` takes width and depth from the piece's scale, in metres; rails stay 0.05 m thick and 0.1 m off the wall, and shrink only in a ladder too small for that;
+    - stairs and the piece reader need no change in logic, since they take any size from the scale;
+    - the inspector shows the outer box (checked);
+    - tests for all of these.
+    - Until then, an app on the new package draws the ladder much too small.
+  - Confirmed in the app: stairs by the thick wall start at its surface and end at their cells' edge; the ladder looks as before.
 
 ## Done when
 
@@ -826,6 +893,7 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - An opening with no glass, or too small for the player to walk or crawl through, is a validation error; a wide window and a double door count as one.
 - A wall's top or foot stays level with the platform's rim along a missing block, and along gaps of up to 4 blocks mostly enclosed by slab.
 - Rims, thresholds and wall ends stay flush along gaps of up to 3 missing wall blocks, round an open corner too, where no post is added.
+- Stairs and ladders have a drawn size in metres; placeholder stairs run from their wall's surface to their cells' edge, and stairs too narrow to walk on are an error.
 
 ## Open questions
 
@@ -917,3 +985,9 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - 2026-12-17: O6's cases collected (user request: picture the issue and think through cases, without building it). Twelve cases computed with `NotchFillers`; the fault turned out to cover thresholds and wall ends, not only rims. O5's rule turned onto wall planes misses the corner passage; a rule following the rim handles all twelve in a prototype. Nothing is decided.
 - 2026-12-17: O6 designed and built (approved plan). User decisions: build it now; gaps of up to 3 blocks; the two-block gates are filled; an open corner, and the canopy's corner between its two blocks, are filled without a post; thresholds and half-closed wall ends stay open questions. Changed from the plan while building: a run that turns a corner needs a straight wall at both ends, not one, since otherwise a one-block balcony at a house's corner would get a wider rim though no wall is missing; and the rim that closes a wall end must belong to the slab on the wall's own side. No existing test was changed. Tests: 64 new. One of 30 mutations survived at first (a wall reaching an inner corner from under the slab); a case was added and all are caught now. Library: build clean, 4295 tests passed. Seed sweep (10000 runs, old and new build in turn, three times each): no errors or warnings; mean generation time 14.7 ms before and 14.8 after, within the spread between runs; pieces (224.3) and entities (16.5) are the same in every run, as no builder leaves such gaps. The editor app needs no change (its tests pass).
 - 2026-12-17: O6's open questions answered (user decisions, after a picture of both answers): thresholds stay filled with the rims, and a wall end with a filled rim only above or only below it is filled too. `MissingWallBlocks` now asks for one filled rim, and for the other end to be level already (a wall across it, or a slab going on outside); a free rim that isn't filled, or nothing at all, still leaves the wall end alone. Two cases that expected the old answer changed with the decision; 16 tests are new (the three pictured scenes, their mirror images, a partition under an upper storey, and the ends that must stay). One of 13 mutations survived at first (an unfilled rim halfway up a wall end); a case was added and all are caught now. Library: build clean, 4311 tests passed. Seed sweep (10000 runs, previous and new build in turn, three times each): no errors or warnings; mean generation time 15.0 ms before and 14.9 after, within the spread between runs; pieces and entities are the same in every run.
+- 2026-12-17: M1 designed, and its step 1 (library) built (user request, approved plan). User decisions: placeholder stairs are narrowed beside every wall, not only the thick one; ladders get a size of their own too; stairs showing less than 0.6 m of width are a validation error. Details settled while building:
+  - A ladder is fitted only on an axis it doesn't fill, since one without a size of its own could not be moved at all in a 1 × 1 shaft.
+  - The width check skips stairs whose shape is undefined or doesn't suit their box (reported on their own), and an undefined ladder mount takes a ladder out of the drawn-box checks.
+  - Tests changed: the placeholder test that required spilling stairs now requires every climb to stay in its cells; hand-built features in `DrawnFitTests` and the fully populated map got an outer box.
+  - 83 tests are new. One of 43 mutations survived at first (a feature with an invalid outer box still tested for overlaps); a test was added and all are caught now.
+  - Library: build clean, 4401 tests passed. Seed sweep (10000 runs, old and new build in turn, three times each): no errors or warnings; mean generation time 14.7 ms before and 14.8 after, within the spread between runs. Mean entities went from 16.511 to 16.497 and pieces from 224.292 to 224.284, most likely because the freed row beside the stairs changes where paths and furniture go (not traced run by run).

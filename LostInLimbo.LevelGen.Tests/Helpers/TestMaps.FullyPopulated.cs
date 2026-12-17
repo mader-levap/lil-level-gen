@@ -144,7 +144,7 @@ internal static partial class TestMaps
 
       var stairs = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Kitchen, Kind = EnPassageKind.Stairs });
       editor.AddFeature(new LilFeatureSpec { SpaceId = MainSpace, Kind = EnFeatureKind.Stairs, Box = Box(1, 0, 0, 2, 0, 1), Direction = EnDir.E, Shape = EnFeatureShape.Straight, PassageId = stairs,
-        InnerMin = new Vector3(0f, 0.1f, 0f), InnerMax = new Vector3(2f, 0.9f, 2f) });
+        OuterMin = new Vector3(0f, 0.05f, 0f), OuterMax = new Vector3(2f, 0.95f, 2f), InnerMin = new Vector3(0f, 0.1f, 0f), InnerMax = new Vector3(2f, 0.9f, 2f) });
       editor.AddFeature(new LilFeatureSpec { SpaceId = MainSpace, Kind = EnFeatureKind.Ladder, Box = Box(-10, 1, 0, -10, 1, 1), Mount = EnMount.YPlus });
 
       var portalPassage = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Annex, Kind = EnPassageKind.Portal });

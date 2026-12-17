@@ -4,6 +4,7 @@ using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Tests.Helpers;
 using static LostInLimbo.LevelGen.Tests.Helpers.RemovalHelpers;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
@@ -166,6 +167,117 @@ public sealed class LevelMapEditorFeatureTests
       var second = editor.Map.Features[given - 1];
       Assert.True(first.InnerMin == Vector3.Zero && first.InnerMax == new Vector3(1f, 2f, 2f), $"Default inner {first.InnerMin}..{first.InnerMax}.");
       Assert.True(second.InnerMin == innerMin && second.InnerMax == innerMax, $"Given inner {second.InnerMin}..{second.InnerMax}.");
+    }
+  }
+
+  /// <summary>Outer boxes: what is stored, and what is refused.</summary>
+  public sealed class OuterBoxTests
+  {
+    /// <summary>A staircase in the hall, (1, 1..2, 0..1), rising north, across the slab plane.</summary>
+    private static readonly LilFeatureSpec Stairs = new() { SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(1, 1, 0, 1, 2, 1), Direction = EnDir.N, Shape = EnFeatureShape.Straight };
+
+    /// <summary>A free-standing two-cell ladder.</summary>
+    private static readonly LilFeatureSpec Ladder = new() { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(2, 2, 0, 2, 2, 1) };
+
+    [Fact]
+    public void AddFeature_OuterBox_StoredAsGivenOrTheWholeBox_AndTheInnerBoxFollowsIt()
+    {
+      // Arrange: Editor with the hall.
+      var editor = NewEditor();
+      var (min, max) = (new Vector3(0.1f, 0f, 0f), new Vector3(0.8f, 2f, 2f));
+
+      // Act: The staircase without an outer box, then a narrowed ramp without an inner box.
+      var whole = editor.AddFeature(Stairs);
+      var given = editor.AddFeature(Stairs with { Kind = EnFeatureKind.Ramp, Box = Box(3, 1, 0, 3, 2, 1), Shape = EnFeatureShape.None, OuterMin = min, OuterMax = max });
+
+      // Assert: Omitted means the whole box; given is stored, and the inner box is the same.
+      var (first, second) = (editor.Map.Features[whole - 1], editor.Map.Features[given - 1]);
+      Assert.True(first.OuterMin == Vector3.Zero && first.OuterMax == new Vector3(1f, 2f, 2f), $"Default outer {first.OuterMin}..{first.OuterMax}.");
+      Assert.True(second.OuterMin == min && second.OuterMax == max, $"Given outer {second.OuterMin}..{second.OuterMax}.");
+      Assert.True(second.InnerMin == min && second.InnerMax == max, $"Inner {second.InnerMin}..{second.InnerMax}: without one, nothing may clip.");
+    }
+
+    [Theory]
+    [InlineData(float.NaN, 0f, 0f, 1f, 2f, 2f)] // not finite
+    [InlineData(-0.1f, 0f, 0f, 1f, 2f, 2f)] // below the box
+    [InlineData(0f, 0f, 0f, 1.1f, 2f, 2f)] // past the box
+    [InlineData(0.5f, 0f, 0f, 0.5f, 2f, 2f)] // no width
+    [InlineData(0.8f, 0f, 0f, 0.2f, 2f, 2f)] // inverted
+    [InlineData(0f, 0.1f, 0f, 1f, 2f, 2f)] // starts late along the climb
+    [InlineData(0f, 0f, 0f, 1f, 1.9f, 2f)] // ends early along the climb
+    [InlineData(0f, 0f, 0.1f, 1f, 2f, 2f)] // starts above its floor
+    [InlineData(0f, 0f, 0f, 1f, 2f, 1.9f)] // lower than its box
+    public void AddFeature_BadOuterBoxOfStairs_IsRefused(float minX, float minY, float minZ, float maxX, float maxY, float maxZ)
+    {
+      // Arrange: Stairs heading N in a 1 × 2 × 2 box.
+      var editor = NewEditor();
+      var spec = Stairs with { OuterMin = new Vector3(minX, minY, minZ), OuterMax = new Vector3(maxX, maxY, maxZ) };
+
+      // Act/Assert
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(spec));
+    }
+
+    [Theory]
+    [InlineData(0.1f, 2f)]
+    [InlineData(0f, 1.9f)]
+    public void AddFeature_OuterBoxOfASpiral_MustFillItsBox(float minX, float maxX)
+    {
+      // Arrange: A 2 × 2 spiral, narrower than its box across its direction.
+      var editor = NewEditor();
+      var spec = Stairs with { Box = Box(2, 1, 0, 3, 2, 1), Shape = EnFeatureShape.Spiral };
+
+      // Act/Assert: Refused; the same spiral filling its box is accepted.
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(spec with { OuterMin = new Vector3(minX, 0f, 0f), OuterMax = new Vector3(maxX, 2f, 2f) }));
+      var error = Record.Exception(() => editor.AddFeature(spec));
+      Assert.True(error is null, $"Whole spiral refused: {error?.Message}");
+    }
+
+    [Theory]
+    [InlineData(EnMount.XMinus)]
+    [InlineData(EnMount.XPlus)]
+    [InlineData(EnMount.YMinus)]
+    [InlineData(EnMount.YPlus)]
+    public void IsValidFeatureOuter_WallLadder_MustTouchItsMountsSide(EnMount mount)
+    {
+      // Arrange: Ladders hung on a side, 0.4 × 0.4 m, touching one side of their cell at a time.
+      foreach (var side in new[] { EnMount.XMinus, EnMount.XPlus, EnMount.YMinus, EnMount.YPlus })
+      {
+        var min = new Vector3(
+          side == EnMount.XMinus ? 0f : side == EnMount.XPlus ? 0.6f : 0.3f,
+          side == EnMount.YMinus ? 0f : side == EnMount.YPlus ? 0.6f : 0.3f, 0f);
+        var feature = new LilFeature
+        {
+          Id = 1, SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Ladder.Box, Mount = mount, OuterMin = min, OuterMax = min + new Vector3(0.4f, 0.4f, 2f),
+        };
+
+        // Act/Assert: Valid only when it touches its own mount's side.
+        Assert.True(MapRules.IsValidFeatureOuter(feature) == (side == mount), $"Mount {mount}, touching {side}.");
+      }
+    }
+
+    [Fact]
+    public void AddFeature_FreeStandingLadder_MayBeAnywhereInItsBox()
+    {
+      // Arrange: A thin ladder in the middle of its cell.
+      var editor = NewEditor();
+
+      // Act
+      var error = Record.Exception(() => editor.AddFeature(Ladder with { OuterMin = new Vector3(0.3f, 0.4f, 0f), OuterMax = new Vector3(0.7f, 0.5f, 2f) }));
+
+      // Assert
+      Assert.True(error is null, $"Refused: {error?.Message}");
+    }
+
+    [Fact]
+    public void AddFeature_InnerBoxOutsideTheOuterBox_IsRefused()
+    {
+      // Arrange: Stairs 0.8 m wide, whose inner box reaches past them.
+      var editor = NewEditor();
+      var spec = Stairs with { OuterMin = new Vector3(0.1f, 0f, 0f), OuterMax = new Vector3(0.9f, 2f, 2f) };
+
+      // Act/Assert: Refused on either side.
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(spec with { InnerMin = Vector3.Zero }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(spec with { InnerMax = new Vector3(1f, 2f, 2f) }));
     }
   }
 

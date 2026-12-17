@@ -31,8 +31,9 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// </para>
 /// <para>
 /// <b>What is fitted:</b> a <see cref="EnOccupancy.Body"/> entity on the grid that is not a
-/// <see cref="EnEntityKind.Reserve"/>, on every axis; a staircase, across its direction. Any other entity only moves off
-/// its mount, a reservation and any other feature not at all. A carried entity is drawn with its root's shift.
+/// <see cref="EnEntityKind.Reserve"/>, on every axis; a staircase, across its direction; a wall-mounted ladder, on the
+/// horizontal axes its outer box doesn't fill. Any other entity only moves off its mount, a reservation and any other
+/// feature not at all. A carried entity is drawn with its root's shift.
 /// </para>
 /// </remarks>
 internal static class DrawnFit
@@ -164,38 +165,86 @@ internal static class DrawnFit
   #region Features
 
   /// <summary>
-  /// Where a feature is drawn: a staircase with a cardinal direction and a shape is fitted across its direction with its
-  /// inner box on that axis; any other feature is drawn as its box.
+  /// Where a feature is drawn: a staircase with a cardinal direction and a shape is fitted across its direction, with
+  /// its outer and inner box on that axis. A wall-mounted ladder moves off its mount and is fitted along the wall, each
+  /// only when its outer box is smaller than its box there (one that fills its box has no size of its own, so it stays).
+  /// Any other feature is drawn as its outer box.
   /// </summary>
   /// <param name="map">The map; boundary type indices must be sound.</param>
   /// <param name="feature">A feature with a box within the limits, in a live space; need not be in the map yet.</param>
   /// <returns>Its fit.</returns>
   public static Fit OfFeature(LilMap map, LilFeature feature)
   {
-    if (FittedAxis(feature) is not { } axis) return new Fit(Vector3.Zero, true, null, null, null, null);
+    var isSizedLadder = feature.Kind == EnFeatureKind.Ladder && feature.Mount.IsWall()
+      && !(feature.FillsBox(EnDimension.X) && feature.FillsBox(EnDimension.Y));
+    var stairsAxis = FittedAxis(feature);
+    if (stairsAxis is null && !isSizedLadder) return new Fit(Vector3.Zero, true, null, null, null, null);
+
     var faces = map.Spaces[feature.SpaceId - 1].CreateAccessor();
-    var box = feature.Box;
-    var limits = Limits(map, faces, box, axis);
-    var low = (float)Get(box.Min, axis);
-    var axisFit = FitAxis(low, Get(box.Max, axis), low + Get(feature.InnerMin, axis), low + Get(feature.InnerMax, axis), limits);
-    var shift = With(Vector3.Zero, axis, axisFit.Shift);
-    AxisLimits? x = axis == EnDimension.X ? limits : null;
-    AxisLimits? y = axis == EnDimension.Y ? limits : null;
-    return new Fit(shift, axisFit.Feasible, axisFit.Feasible ? null : LimitingFace(limits), x, y, null);
+    var corner = ToVector(feature.Box.Min);
+    var (outerMin, outerMax) = (corner + feature.OuterMin, corner + feature.OuterMax);
+    var (innerMin, innerMax) = (corner + feature.InnerMin, corner + feature.InnerMax);
+    var shift = Vector3.Zero;
+    LilFaceRef? limiting = null;
+    AxisLimits? x = null, y = null;
+    for (var axis = EnDimension.X; axis <= EnDimension.Y; axis++)
+    {
+      if (isSizedLadder ? feature.FillsBox(axis) : axis != stairsAxis) continue;
+      var limits = Limits(map, faces, feature.Box, axis);
+      var (outerLow, outerHigh, innerLow, innerHigh) = (Get(outerMin, axis), Get(outerMax, axis), Get(innerMin, axis), Get(innerMax, axis));
+      var onMount = isSizedLadder && MountAxis(feature.Mount) == axis;
+      var axisFit = onMount
+        ? CheckFixed(Get(MountShift(map, faces, feature.Mount, feature.Box), axis), outerLow, outerHigh, innerLow, innerHigh, limits)
+        : FitAxis(outerLow, outerHigh, innerLow, innerHigh, limits);
+      shift = With(shift, axis, axisFit.Shift);
+      if (axis == EnDimension.X) x = limits;
+      else y = limits;
+      // On the mount axis only the far side can limit.
+      if (!axisFit.Feasible) limiting ??= !onMount ? LimitingFace(limits) : IsPositive(feature.Mount) ? limits.Min.Face : limits.Max.Face;
+    }
+    return new Fit(shift, limiting is null, limiting, x, y, null);
   }
 
-  /// <summary>The world box a feature is drawn with: its box moved by its shift (<see cref="OfFeature"/>).</summary>
+  /// <summary>The shift of a feature's drawn piece off its mount: half the thickest boundary of its mounted side; zero without a mount.</summary>
+  /// <param name="map">The map; boundary type indices must be sound.</param>
+  /// <param name="feature">A feature with a box within the limits, in a live space.</param>
+  /// <returns>The shift, metres.</returns>
+  public static Vector3 MountShift(LilMap map, LilFeature feature) =>
+    MountShift(map, map.Spaces[feature.SpaceId - 1].CreateAccessor(), feature.Mount, feature.Box);
+
+  /// <summary>The world box a feature is drawn with: its outer box moved by its shift (<see cref="OfFeature"/>).</summary>
   /// <param name="map">The map; boundary type indices must be sound.</param>
   /// <param name="feature">A feature with a box within the limits, in a live space.</param>
   /// <returns>Minimum and maximum corner, metres.</returns>
-  public static (Vector3 Min, Vector3 Max) DrawnBox(LilMap map, LilFeature feature)
+  public static (Vector3 Min, Vector3 Max) DrawnBox(LilMap map, LilFeature feature) => DrawnBox(feature, OfFeature(map, feature));
+
+  /// <summary>As <see cref="DrawnBox(LilMap, LilFeature)"/>, with the feature's fit given.</summary>
+  /// <param name="feature">The feature.</param>
+  /// <param name="fit">Its fit (<see cref="OfFeature"/>).</param>
+  /// <returns>Minimum and maximum corner, metres.</returns>
+  public static (Vector3 Min, Vector3 Max) DrawnBox(LilFeature feature, Fit fit)
   {
-    var shift = OfFeature(map, feature).Shift;
-    var box = feature.Box;
-    return (ToVector(box.Min) + shift, ToVector(box.Max) + shift);
+    var corner = ToVector(feature.Box.Min) + fit.Shift;
+    return (corner + feature.OuterMin, corner + feature.OuterMax);
   }
 
-  /// <summary>The axis a feature is fitted along: across a staircase's direction; null for anything else.</summary>
+  /// <summary>
+  /// The width of one flight of a staircase that shows between the walls beside it: its drawn width less what lies
+  /// within the walls' thickness, halved for a <see cref="EnFeatureShape.UTurn"/> and a
+  /// <see cref="EnFeatureShape.Spiral"/> (two flights side by side).
+  /// </summary>
+  /// <param name="feature">The feature.</param>
+  /// <param name="fit">Its fit (<see cref="OfFeature"/>).</param>
+  /// <returns>The width in metres, or null when the feature isn't a fitted staircase.</returns>
+  public static float? VisibleFlightWidth(LilFeature feature, Fit fit)
+  {
+    if (FittedAxis(feature) is not { } axis || fit.Along(axis) is not { } limits) return null;
+    var (min, max) = DrawnBox(feature, fit);
+    var width = MathF.Min(Get(max, axis), limits.Max.Soft) - MathF.Max(Get(min, axis), limits.Min.Soft);
+    return feature.Shape == EnFeatureShape.Straight ? width : width / 2;
+  }
+
+  /// <summary>The axis a staircase is fitted along: across its direction; null for anything else.</summary>
   /// <param name="feature">The feature.</param>
   /// <returns>The axis, or null.</returns>
   public static EnDimension? FittedAxis(LilFeature feature)

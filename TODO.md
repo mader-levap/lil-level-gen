@@ -1,6 +1,6 @@
 # TODO
 
-- `NotchFillers` also counts hole faces as panels, so a hole can leave a notch gap of its own. Plan fix for that.
+- Compare notch fillings for floor/ceiling with fillings for walls. Are there cases when it differs depending on axis involved? No code, report only.
 
 
 ## Order.

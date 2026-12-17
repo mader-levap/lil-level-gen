@@ -884,30 +884,45 @@ public sealed class PlaceholderRoomTests
     }
 
     [Fact]
-    public void Stairs_OffTheThickWall_SpillIntoTheRoom_AndNoReservationIsDrawnInto()
+    public void Climbs_AreDrawnInsideTheirCells_FromTheirWallsSurface()
     {
-      var spilling = 0;
-      foreach (var (seed, map, stairs) in WithClimb(EnFeatureKind.Stairs))
+      var thick = 0;
+      foreach (var (seed, map, climb) in WithClimb(EnFeatureKind.Stairs).Concat(WithClimb(EnFeatureKind.Ladder)))
       {
-        // Arrange: The stairs' drawn box.
-        var drawn = FeatureFitRules.DrawnBoxOf(map, stairs);
-        Assert.True(drawn is not null, $"Seed {seed}: the stairs have no drawn box.");
+        // Arrange: The climb's drawn box, and the side of its box its wall stands on.
+        var room = Room(map);
+        var box = climb.Box;
+        var isStairs = climb.Kind == EnFeatureKind.Stairs;
+        var drawn = FeatureFitRules.DrawnBoxOf(map, climb);
+        Assert.True(drawn is not null, $"Seed {seed}: the {climb.Kind} has no drawn box.");
         var (min, max) = drawn!.Value;
-        var corner = new System.Numerics.Vector3(stairs.Box.Min.X, stairs.Box.Min.Y, stairs.Box.Min.Z);
-        var far = corner + new System.Numerics.Vector3(stairs.Box.Size.X, stairs.Box.Size.Y, stairs.Box.Size.Z);
-        if (System.Numerics.Vector3.Min(min, corner) != corner || System.Numerics.Vector3.Max(max, far) != far) spilling++;
+        var axis = isStairs ? DrawnFit.FittedAxis(climb)!.Value : DrawnFit.MountAxis(climb.Mount);
+        var onMinus = isStairs ? DrawnFit.Get(box.Min, axis) == DrawnFit.Get(room.Min, axis) : !DrawnFit.IsPositive(climb.Mount);
+        var side = axis == EnDimension.X ? (onMinus ? EnMount.XMinus : EnMount.XPlus) : onMinus ? EnMount.YMinus : EnMount.YPlus;
+        var (face, _) = FaceAddressing.FaceOf(onMinus ? box.Min : new LilPoint(box.Max.X - 1, box.Max.Y - 1, box.Min.Z), side);
+        var thickness = map.BoundaryTypes[map.Spaces[0].GetFace(face).BoundaryType].Thickness;
+        if (thickness == PlaceholderRoom.ThickWallThickness) thick++;
 
-        // Assert: No reservation (door clearance, the climb's, a path) has the drawn box spill into its box.
-        foreach (var entity in map.Entities.Where(entity => !entity.Removed && entity.Kind == EnEntityKind.Reserve))
-        {
-          if (ReservationRules.Of(entity, map.EntityTypes[entity.Type]) is not { } keep) continue;
-          Assert.True(ReservationRules.SpillHit(keep, stairs.Box, min, max) is null,
-            $"Seed {seed}: the stairs {stairs.Box} are drawn into reservation {entity.Id}.");
-        }
+        // Assert: Within its cells, so nothing spills into the room.
+        var (cornerMin, cornerMax) = (DrawnFit.ToVector(box.Min), DrawnFit.ToVector(box.Max));
+        var slack = new System.Numerics.Vector3(1e-4f);
+        Assert.True(System.Numerics.Vector3.Min(min + slack, cornerMin) == cornerMin && System.Numerics.Vector3.Max(max - slack, cornerMax) == cornerMax,
+          $"Seed {seed}: {climb.Kind} {box} is drawn {min}..{max}.");
+
+        // Assert: It starts at its wall's surface; the stairs reach their cells' other edge, the ladder has its size.
+        var gap = onMinus ? DrawnFit.Get(min, axis) - DrawnFit.Get(cornerMin, axis) : DrawnFit.Get(cornerMax, axis) - DrawnFit.Get(max, axis);
+        Assert.True(MathF.Abs(gap - thickness / 2) <= 1e-4f, $"Seed {seed}: {climb.Kind} starts {gap} m off the plane of a {thickness} m wall.");
+        var depth = DrawnFit.Get(max, axis) - DrawnFit.Get(min, axis);
+        var expected = isStairs ? 1f - thickness / 2 : PlaceholderRoom.LadderDepth;
+        Assert.True(MathF.Abs(depth - expected) <= 1e-4f, $"Seed {seed}: {climb.Kind} reaches {depth} m off a {thickness} m wall, expected {expected}.");
+        if (isStairs) continue;
+        var along = axis == EnDimension.X ? EnDimension.Y : EnDimension.X;
+        var width = DrawnFit.Get(max, along) - DrawnFit.Get(min, along);
+        Assert.True(MathF.Abs(width - PlaceholderRoom.LadderWidth) <= 1e-4f, $"Seed {seed}: the ladder is {width} m wide.");
       }
 
-      // Assert: Some stairs stand off the thick wall and spill, so the rule is exercised.
-      Assert.True(spilling > 0, "No stairs spill into their room.");
+      // Assert: Some climbs stand by the thick wall, so the rule is exercised.
+      Assert.True(thick > 0, "No climb stands by the thick wall.");
     }
 
     [Fact]

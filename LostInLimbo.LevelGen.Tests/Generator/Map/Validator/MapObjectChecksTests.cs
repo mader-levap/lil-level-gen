@@ -545,6 +545,130 @@ public sealed class MapObjectChecksTests
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureInnerInvalid, LilIssueSubject.Feature(1));
     }
 
+    [Theory]
+    [InlineData(float.NaN, 1f)]
+    [InlineData(0.9f, 0.1f)]
+    [InlineData(-0.1f, 1f)]
+    [InlineData(0f, 1.1f)]
+    public void Validate_RawBadOuterBox_ReportsFeatureOuterInvalidOnly(float minX, float maxX)
+    {
+      // Arrange: The staircase's outer box written raw: not finite, inverted, or outside [0, box size] on X.
+      var map = WithStraight().Map;
+      var feature = map.Features[0];
+      feature.OuterMin = feature.OuterMin with { X = minX };
+      feature.OuterMax = feature.OuterMax with { X = maxX };
+
+      // Act/Assert: Reported once; the inner box isn't judged against it.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureOuterInvalid, LilIssueSubject.Feature(1));
+    }
+
+    [Fact]
+    public void Validate_RawOuterBoxReachingTheNextFlight_IsNotTestedForOverlaps()
+    {
+      // Arrange: A second flight beside the first, whose outer box is then written raw 0.5 m into the second's cells.
+      var editor = WithStraight();
+      editor.AddFeature(TestMaps.Stairs.Spec(EnFeatureShape.Straight, new LilBox(new LilPoint(3, 2, 0), new LilPoint(1, 5, 4)), EnDir.N));
+      editor.Map.Features[0].OuterMax = editor.Map.Features[0].OuterMax with { X = 1.5f };
+
+      // Act/Assert: Only its box is reported, not a hit between the two.
+      IssueAssert.SingleIssue(Validate(editor.Map), EnIssueCode.MapFeatureOuterInvalid, LilIssueSubject.Feature(1));
+    }
+
+    [Fact]
+    public void Validate_RawInnerBoxPastTheOuterBox_ReportsFeatureInnerInvalid()
+    {
+      // Arrange: The staircase narrowed raw, its inner box left as wide as its box.
+      var map = WithStraight().Map;
+      map.Features[0].OuterMax = map.Features[0].OuterMax with { X = 0.8f };
+
+      // Act/Assert
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureInnerInvalid, LilIssueSubject.Feature(1));
+    }
+
+    [Fact]
+    public void Validate_LadderWithAnUndefinedMount_ReportsEnumUndefinedOnly()
+    {
+      // Arrange: A free-standing sized ladder, its mount written raw.
+      var editor = TestMaps.Stairs.CreateEditor(3);
+      editor.AddFeature(new LilFeatureSpec
+      {
+        SpaceId = TestMaps.Stairs.Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(2, 2, 0), new LilPoint(1, 1, 3)),
+        OuterMin = new Vector3(0.3f, 0.3f, 0f), OuterMax = new Vector3(0.7f, 0.5f, 3f),
+      });
+      editor.Map.Features[0].Mount = (EnMount)20;
+
+      // Act/Assert
+      IssueAssert.SingleIssue(Validate(editor.Map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Feature(1));
+    }
+
+    [Theory]
+    [InlineData(0.6f, 0.6f, false)]
+    [InlineData(0.59f, 0.6f, true)]
+    [InlineData(0.59f, 0.5f, false)]
+    [InlineData(0.59f, 0f, false)]
+    [InlineData(0.9f, 1f, true)]
+    public void Validate_StairsNarrowerThanTheWalkingWidth_ReportsWidthTooSmall(float width, float minWalkWidth, bool reported)
+    {
+      // Arrange: The free-standing straight staircase, of a width.
+      var editor = TestMaps.Stairs.CreateEditor(3);
+      editor.AddFeature(TestMaps.Stairs.Spec(EnFeatureShape.Straight, new LilBox(new LilPoint(2, 2, 0), new LilPoint(1, 5, 4)), EnDir.N) with
+      {
+        OuterMax = new Vector3(width, 5f, 4f),
+      });
+
+      // Act
+      var result = new MapValidator(editor.Map, CnfValidMapOpt.Default with { Enabled = true, MinWalkWidth = minWalkWidth }).Validate();
+
+      // Assert: An error naming the stairs, only below the option.
+      if (reported) IssueAssert.SingleIssue(result, EnIssueCode.MapFeatureWidthTooSmall, LilIssueSubject.Feature(1));
+      else IssueAssert.Clean(result);
+    }
+
+    [Theory]
+    [InlineData(0.3f, 0.3f, false)] // 0.7 m between the surfaces
+    [InlineData(0.5f, 0.25f, false)] // 0.625 m
+    [InlineData(0.5f, 0.35f, true)] // 0.575 m
+    [InlineData(0.35f, 0.5f, true)]
+    public void Validate_StairsClippingIntoWalls_AreMeasuredBetweenTheSurfaces(float west, float east, bool reported)
+    {
+      // Arrange: 1 m stairs, 0.5 m wide inside, in a 1 m corridor between two walls.
+      var editor = TestMaps.Stairs.CreateEditor(3);
+      foreach (var (plane, thickness) in new[] { (2, west), (3, east) })
+      {
+        var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = $"wall.{plane}", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = thickness });
+        editor.FillFaces(TestMaps.Stairs.Space, new LilFaceRect(EnDimension.X, plane, 2, 0, 5, 4), new LilFace(wall, 0, 0, 0));
+      }
+      editor.AddFeature(TestMaps.Stairs.Spec(EnFeatureShape.Straight, new LilBox(new LilPoint(2, 2, 0), new LilPoint(1, 5, 4)), EnDir.N) with
+      {
+        InnerMin = new Vector3(0.25f, 0f, 0f), InnerMax = new Vector3(0.75f, 5f, 4f),
+      });
+
+      // Act
+      var reports = Validate(editor.Map).Issues.Where(issue => issue.Code == EnIssueCode.MapFeatureWidthTooSmall).ToList();
+
+      // Assert
+      Assert.True(reports.Count == (reported ? 1 : 0), $"Walls {west} and {east}: {reports.Count} report(s).");
+    }
+
+    [Theory]
+    [InlineData(1.2f, false)]
+    [InlineData(1.1f, true)]
+    public void Validate_UTurn_SharesItsWidthBetweenTwoFlights(float width, bool reported)
+    {
+      // Arrange: A U-turn in a 2 × 4 box, narrowed.
+      var editor = TestMaps.Stairs.CreateEditor(3);
+      editor.AddFeature(TestMaps.Stairs.Spec(EnFeatureShape.UTurn, new LilBox(new LilPoint(2, 2, 0), new LilPoint(2, 4, 3)), EnDir.N) with
+      {
+        OuterMax = new Vector3(width, 4f, 3f),
+      });
+
+      // Act
+      var reports = Validate(editor.Map).Issues.Where(issue => issue.Code == EnIssueCode.MapFeatureWidthTooSmall).ToList();
+
+      // Assert: 0.6 m per flight passes, 0.55 m doesn't.
+      Assert.True(reports.Count == (reported ? 1 : 0), $"{width} m: {reports.Count} report(s).");
+    }
+
     [Fact]
     public void Validate_RawUndefinedShape_ReportsEnumUndefined()
     {

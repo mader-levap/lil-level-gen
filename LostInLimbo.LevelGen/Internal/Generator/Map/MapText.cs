@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map;
@@ -17,6 +18,13 @@ internal static class MapText
   /// <param name="face">The face.</param>
   /// <returns>The text.</returns>
   public static string Describe(LilFaceRef face) => $"({Format(face.Cell)}, {face.Axis})";
+
+  /// <summary>Describes a feature's outer box and what it must satisfy, for messages about an invalid one.</summary>
+  /// <param name="feature">The feature.</param>
+  /// <returns>The text.</returns>
+  public static string DescribeOuter(LilFeature feature) =>
+    $"outer box {feature.OuterMin}..{feature.OuterMax}: corners must be finite, min below max on every axis, within [0, {Format(feature.Box.Size)}], "
+    + "filling the box in height, along the direction of stairs and ramps and wholly for a Spiral, and touching a wall-mounted ladder's wall side";
 
   /// <summary>Describes optional bounds as <c>(x, y, z) size (x, y, z)</c>, or <c>null</c>.</summary>
   /// <param name="box">The box (min inclusive, size in cells), or <see langword="null"/>.</param>

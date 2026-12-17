@@ -49,15 +49,16 @@ public sealed partial class LevelMapEditor
   /// The space or passage is unknown or removed; the box is invalid or outside the coordinate limits; the
   /// kind or mount is undefined or the mount not allowed for the kind (<see cref="FeatureKinds.AllowsMount"/>);
   /// a direction is missing on stairs or ramps, set on another kind, undefined or not cardinal; the shape is undefined or
-  /// doesn't suit the kind or the box; the inner box (when given) has a corner not finite, min above max on an axis, or a
-  /// corner outside <c>[0, box size]</c>.
+  /// doesn't suit the kind or the box; the outer box is invalid (see <see cref="LilFeatureSpec.OuterMin"/>); the
+  /// inner box has a corner not finite, min above max on an axis, or a corner outside the outer box.
   /// </exception>
   /// <exception cref="InvalidOperationException">
   /// <see cref="FindFeatureConflicts"/> reports something: a cell of the box is not empty; an opening has faces inside
   /// the box; a mounted ladder or rope has no support; as drawn (staircases are fitted across their direction between
-  /// the walls beside them, see <c>DrawnFit</c>), the feature doesn't fit, overlaps a live feature, overlaps a live
-  /// entity whose footprint misses its box, or spills out of its box into a live reservation's box. The message joins
-  /// every issue's message. Walls written later aren't refused; the validator reports them.
+  /// the walls beside them, wall ladders with a size of their own off their wall and along it, see <c>DrawnFit</c>),
+  /// the feature doesn't fit, overlaps a live feature, overlaps a live entity whose footprint misses its box, or spills
+  /// out of its box into a live reservation's box. The message joins every issue's message. Walls written later aren't
+  /// refused; the validator reports them.
   /// </exception>
   public int AddFeature(LilFeatureSpec spec)
   {
@@ -125,6 +126,8 @@ public sealed partial class LevelMapEditor
     var space = GetLiveSpace(spec.SpaceId, nameof(spec));
     CheckFeatureInput(spec);
     var passage = GetLinkedPassage(spec.PassageId, nameof(spec));
+    var outerMin = spec.OuterMin ?? Vector3.Zero;
+    var outerMax = spec.OuterMax ?? DrawnFit.ToVector(spec.Box.Size);
     var feature = new LilFeature
     {
       Id = Map.Features.Count + 1,
@@ -134,9 +137,17 @@ public sealed partial class LevelMapEditor
       Direction = spec.Direction,
       Mount = spec.Mount,
       Shape = spec.Shape,
-      InnerMin = InnerMinOf(spec),
-      InnerMax = InnerMaxOf(spec),
+      OuterMin = outerMin,
+      OuterMax = outerMax,
+      InnerMin = spec.InnerMin ?? outerMin,
+      InnerMax = spec.InnerMax ?? outerMax,
     };
+    if (!MapRules.IsValidFeatureOuter(feature))
+      throw new ArgumentException($"The {spec.Kind} has an invalid {MapText.DescribeOuter(feature)}.", nameof(spec));
+    if (!MapRules.IsValidFeatureInner(feature))
+      throw new ArgumentException(
+        $"Feature inner box {feature.InnerMin}..{feature.InnerMax} is invalid: corners must be finite, min at most max on every axis, and within the outer box {outerMin}..{outerMax}.",
+        nameof(spec));
     return (space, feature, passage);
   }
 
@@ -149,7 +160,10 @@ public sealed partial class LevelMapEditor
     return issues.ToResult().Issues;
   }
 
-  /// <summary>Checks of a feature spec that need nothing from the map.</summary>
+  /// <summary>
+  /// Checks of a feature spec that need nothing from the map; its outer and inner boxes aside, which are checked on the
+  /// feature built from it.
+  /// </summary>
   private static void CheckFeatureInput(LilFeatureSpec spec)
   {
     const string param = nameof(spec);
@@ -165,17 +179,7 @@ public sealed partial class LevelMapEditor
       throw new ArgumentException($"A {spec.Kind} can't have mount {spec.Mount}.", param);
     if (StairRules.ShapeProblem(spec.Kind, spec.Shape, spec.Box, spec.Direction) is { } problem)
       throw new ArgumentException($"Shape {spec.Shape} doesn't suit the {spec.Kind}: {problem}.", param);
-    if (!MapRules.IsValidFeatureInner(spec.Box, InnerMinOf(spec), InnerMaxOf(spec)))
-      throw new ArgumentException(
-        $"Feature inner box {InnerMinOf(spec)}..{InnerMaxOf(spec)} is invalid: corners must be finite, min at most max on every axis, and within [0, {spec.Box.Size}].",
-        param);
   }
-
-  /// <summary>A feature spec's inner minimum corner: as given, or zero (the whole box).</summary>
-  private static Vector3 InnerMinOf(LilFeatureSpec spec) => spec.InnerMin ?? Vector3.Zero;
-
-  /// <summary>A feature spec's inner maximum corner: as given, or the box's size (the whole box).</summary>
-  private static Vector3 InnerMaxOf(LilFeatureSpec spec) => spec.InnerMax ?? new Vector3(spec.Box.Size.X, spec.Box.Size.Y, spec.Box.Size.Z);
 
   /// <summary>
   /// The first non-empty cell of the box, the first face inside it with an opening, and the first unsupported cell of a
@@ -235,8 +239,8 @@ public sealed partial class LevelMapEditor
       else issues.Error(EnIssueCode.MapFeatureTooNarrow, message);
       return;
     }
-    var drawn = (DrawnFit.ToVector(feature.Box.Min) + fit.Shift, DrawnFit.ToVector(feature.Box.Max) + fit.Shift);
-    var search = FeatureFitRules.SearchCells(feature.Box, drawn.Item1, drawn.Item2);
+    var drawn = DrawnFit.DrawnBox(feature, fit);
+    var search = FeatureFitRules.SearchCells(feature.Box, drawn.Min, drawn.Max);
     foreach (var id in FeatureFitRules.FeaturesIn(space, search))
     {
       var other = Map.Features[id - 1];
@@ -256,11 +260,11 @@ public sealed partial class LevelMapEditor
       if (DrawnOverlapRules.Of(Map, entity, Map.EntityTypes[entity.Type], root) is not { } participant) continue;
       if (FeatureFitRules.EntityHits(participant, feature, drawn)) hits.Add(id, false);
     }
-    foreach (var id in _occupancy.FindReservationHolders(space.Id, EntityPlacementRules.DrawnCells(feature.Box, drawn.Item1, drawn.Item2)))
+    foreach (var id in _occupancy.FindReservationHolders(space.Id, EntityPlacementRules.DrawnCells(feature.Box, drawn.Min, drawn.Max)))
     {
       var reservation = Map.Entities[id - 1];
       if (ReservationRules.Of(reservation, Map.EntityTypes[reservation.Type]) is { } keep
-          && ReservationRules.SpillHit(keep, feature.Box, drawn.Item1, drawn.Item2) is not null)
+          && ReservationRules.SpillHit(keep, feature.Box, drawn.Min, drawn.Max) is not null)
         hits[id] = true;
     }
     foreach (var (id, isReservation) in hits)

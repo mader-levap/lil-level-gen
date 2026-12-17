@@ -54,8 +54,8 @@ public sealed record CnfValidMapOpt
   public float MinWindowGlass { get; init; } = DefaultMinWindowGlass;
 
   /// <summary>
-  /// Least clear width of a doorway or arch two or more rows high (or a run of joined ones), metres. 0 disables
-  /// the check.
+  /// Least clear width of a doorway or arch two or more rows high (or a run of joined ones), and least visible width of
+  /// a flight of stairs, metres. 0 disables both checks.
   /// </summary>
   public float MinWalkWidth { get; init; } = DefaultMinWalkWidth;
 

@@ -33,13 +33,25 @@ public sealed record LilFeatureSpec
   public EnFeatureShape Shape { get; init; }
 
   /// <summary>
-  /// Minimum corner of the inner box (how far the drawn piece may clip into walls), metres, relative to the box's
-  /// minimum corner in world axes; finite, within <c>[0, box size]</c> and at most <see cref="InnerMax"/>. Null means
-  /// zero: the feature doesn't clip. Set it per <see cref="Direction"/>: across a flight heading N is along X.
+  /// Minimum corner of the outer box (the space the drawn piece takes), metres, relative to the box's minimum corner in
+  /// world axes; finite, within <c>[0, box size]</c> and below <see cref="OuterMax"/> on every axis. Null means zero.
+  /// It must span the box's full height; for stairs and ramps also its full length along <see cref="Direction"/> (so
+  /// only the width is free: along X for a flight heading N); a <see cref="EnFeatureShape.Spiral"/> must fill its box;
+  /// a wall-mounted ladder must touch its mount's side.
+  /// </summary>
+  public Vector3? OuterMin { get; init; }
+
+  /// <summary>Maximum corner of the outer box (see <see cref="OuterMin"/>); null means the box's size.</summary>
+  public Vector3? OuterMax { get; init; }
+
+  /// <summary>
+  /// Minimum corner of the inner box (how far the drawn piece may clip into walls), metres, in the frame of
+  /// <see cref="OuterMin"/>; finite, within the outer box and at most <see cref="InnerMax"/>. Null means the outer
+  /// box's corner: the feature doesn't clip. Set it per <see cref="Direction"/>: across a flight heading N is along X.
   /// </summary>
   public Vector3? InnerMin { get; init; }
 
-  /// <summary>Maximum corner of the inner box (see <see cref="InnerMin"/>); null means the box's size.</summary>
+  /// <summary>Maximum corner of the inner box (see <see cref="InnerMin"/>); null means the outer box's corner.</summary>
   public Vector3? InnerMax { get; init; }
 
   /// <summary>Id of a live passage the feature realizes; 0 = none.</summary>

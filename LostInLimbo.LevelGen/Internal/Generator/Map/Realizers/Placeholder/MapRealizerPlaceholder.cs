@@ -79,17 +79,17 @@ internal static class MapRealizerPlaceholder
   /// <summary>
   /// Prefix of a staircase's piece key, followed by its shape in lower case (<c>debug.feat.stairs.straight</c>). Pivot at
   /// the middle of the near end's bottom edge, on the lower floor's top; local +Y along the climb; scale (width,
-  /// length, rise), so the steps fill the scaled unit box. Beside a movement-blocking boundary on one long side, the
-  /// piece keeps its width and moves off it by half the thickest one there, so the steps start at its surface and
-  /// reach that far past the box's other side; with such boundaries on both sides it sits midway between their
-  /// surfaces. Source <see cref="EnPieceSource.Feature"/>. None without a floor at either end.
+  /// length, rise), so the steps fill the scaled unit box. The width is its outer box's (<see cref="LilFeature.OuterMin"/>);
+  /// where that box reaches into the walls beside it, the piece keeps its width and moves off them
+  /// (<see cref="DrawnFit"/>). Source <see cref="EnPieceSource.Feature"/>. None without a floor at either end.
   /// </summary>
   public const string StairsKeyPrefix = "debug.feat.stairs.";
 
   /// <summary>
-  /// Piece key of a ladder. Pivot at the bottom middle of its column's mounted face, moved off it by half the
-  /// boundary's thickness (the column's centre when free-standing), on the floor's top; local +Y away from the wall;
-  /// scale (1, 1, height up to the floor above its box), so its rails reach through a hole. Source
+  /// Piece key of a ladder. Pivot at the bottom middle of its outer box's side at the wall, on the wall's surface (of the
+  /// minimum Y side when free-standing), on the floor's top; local +Y away from the wall; scale (width along the wall,
+  /// depth, height up to the floor above its box), in metres, width and depth of its outer box
+  /// (<see cref="LilFeature.OuterMin"/>), so its rails reach through a hole. Source
   /// <see cref="EnPieceSource.Feature"/>. Without a floor below or above, the box's planes stand in.
   /// </summary>
   public const string LadderKey = "debug.feat.ladder";
@@ -632,14 +632,15 @@ internal static class MapRealizerPlaceholder
     {
       var space = map.Spaces[feature.SpaceId - 1];
       var (lower, _) = StairRules.Ends(feature.Box, direction, feature.Shape);
-      var (length, width) = StairRules.Extents(feature.Box, direction);
+      var (length, _) = StairRules.Extents(feature.Box, direction);
       var (dx, dy) = direction.GetOffset();
-      // Fitted across its direction between the walls beside it (DrawnFit), at full width.
-      var shift = DrawnFit.OfFeature(map, feature).Shift;
+      // As wide as its outer box, fitted across its direction between the walls beside it (DrawnFit).
+      var (drawnMin, drawnMax) = DrawnFit.DrawnBox(map, feature);
+      var width = dx != 0 ? drawnMax.Y - drawnMin.Y : drawnMax.X - drawnMin.X;
       // The near end's outer edge, across the middle of the width, at the lower floor's top.
       var bottom = StairRules.FloorTop(map, space, lower.Min) ?? lower.Min.Z;
-      var x = dx != 0 ? (dx > 0 ? lower.Min.X : lower.Max.X) : lower.Min.X + lower.Size.X / 2f + shift.X;
-      var y = dy != 0 ? (dy > 0 ? lower.Min.Y : lower.Max.Y) : lower.Min.Y + lower.Size.Y / 2f + shift.Y;
+      var x = dx != 0 ? (dx > 0 ? lower.Min.X : lower.Max.X) : (drawnMin.X + drawnMax.X) / 2;
+      var y = dy != 0 ? (dy > 0 ? lower.Min.Y : lower.Max.Y) : (drawnMin.Y + drawnMax.Y) / 2;
       editor.AddPiece(editor.Intern(StairsKey(feature.Shape)), feature.SpaceId, new Vector3(x, y, bottom), MapRules.YawTowards(direction),
         new Vector3(width, length, rise), new LilPieceSource(EnPieceSource.Feature, null, null, feature.Id), default);
     }
@@ -658,18 +659,25 @@ internal static class MapRealizerPlaceholder
     var cell = box.Min;
     var bottom = StairRules.FloorTop(map, space, cell) ?? box.Min.Z;
     var top = StairRules.FloorTop(map, space, new LilPoint(cell.X, cell.Y, box.Max.Z)) ?? box.Max.Z;
-    var position = new Vector3(box.Min.X + box.Size.X / 2f, box.Min.Y + box.Size.Y / 2f, bottom);
+    var (drawnMin, drawnMax) = DrawnFit.DrawnBox(map, feature);
+    var size = drawnMax - drawnMin;
+    var position = ((drawnMin + drawnMax) / 2) with { Z = bottom };
     var rotation = Quaternion.Identity;
     if (feature.Mount.IsWall())
     {
-      // On the wall face of the bottom cell, moved off it into the cell by half the wall's thickness.
-      var (face, _) = FaceAddressing.FaceOf(cell, feature.Mount);
-      var thickness = map.BoundaryTypes[space.GetFace(face).BoundaryType].Thickness;
+      // On the wall's surface: a ladder that fills its box isn't moved off the wall by its fit, but its piece is.
       var outward = DrawnFit.Outward(feature.Mount);
-      position += outward * (0.5f - thickness / 2);
+      var axis = DrawnFit.MountAxis(feature.Mount);
+      float plane = DrawnFit.IsPositive(feature.Mount) ? DrawnFit.Get(box.Max, axis) : DrawnFit.Get(box.Min, axis);
+      position = DrawnFit.With(position, axis, plane + DrawnFit.Get(DrawnFit.MountShift(map, feature), axis));
       rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(outward.X, -outward.Y));
+      if (axis == EnDimension.X) size = new Vector3(size.Y, size.X, size.Z);
     }
-    editor.AddPiece(editor.Intern(LadderKey), feature.SpaceId, position, rotation, new Vector3(1f, 1f, top - bottom),
+    else
+    {
+      position = position with { Y = drawnMin.Y };
+    }
+    editor.AddPiece(editor.Intern(LadderKey), feature.SpaceId, position, rotation, new Vector3(size.X, size.Y, top - bottom),
       new LilPieceSource(EnPieceSource.Feature, null, null, feature.Id), default);
   }
 

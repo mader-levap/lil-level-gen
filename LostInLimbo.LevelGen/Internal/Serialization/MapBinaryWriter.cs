@@ -197,6 +197,8 @@ internal static class MapBinaryWriter
     if (feature.Direction is { } direction) WriteEnum(writer, direction, "LilFeature.Direction");
     WriteEnum(writer, feature.Mount, "LilFeature.Mount");
     WriteEnum(writer, feature.Shape, "LilFeature.Shape");
+    WriteVector3(writer, feature.OuterMin);
+    WriteVector3(writer, feature.OuterMax);
     WriteVector3(writer, feature.InnerMin);
     WriteVector3(writer, feature.InnerMax);
   }

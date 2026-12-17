@@ -36,13 +36,25 @@ public sealed record LilFeature : IMapObject
   public EnFeatureShape Shape { get; set; }
 
   /// <summary>
-  /// Minimum corner of the inner box, metres, relative to <see cref="Box"/>'s minimum corner in world axes (a feature's
-  /// box is axis-aligned and unrotated): how far its drawn piece may clip into walls when shifting it off them isn't
-  /// enough. Within <c>[0, box size]</c>; zero when the feature may not clip. Stairs use only the axis across their
-  /// direction; other axes and kinds ignore it.
+  /// Minimum corner of the outer box, metres, relative to <see cref="Box"/>'s minimum corner in world axes (a feature's
+  /// box is axis-aligned and unrotated): the space its drawn piece takes before it is shifted off walls. Within
+  /// <c>[0, box size]</c>; zero when the piece fills its box. Always spans the box's full height, and along
+  /// <see cref="Direction"/> its full length; a <see cref="EnFeatureShape.Spiral"/> fills its box, and a wall-mounted
+  /// ladder touches its mount's side.
+  /// </summary>
+  public Vector3 OuterMin { get; set; }
+
+  /// <summary>Maximum corner of the outer box (see <see cref="OuterMin"/>); the box's size when the piece fills its box.</summary>
+  public Vector3 OuterMax { get; set; }
+
+  /// <summary>
+  /// Minimum corner of the inner box, metres, in the frame of <see cref="OuterMin"/>: how far the drawn piece may clip
+  /// into walls when shifting it off them isn't enough. Within the outer box, and equal to it when the feature may not
+  /// clip. Stairs use only the axis across their direction, wall-mounted ladders the horizontal axes they are narrower
+  /// than their box on; other axes and kinds ignore it.
   /// </summary>
   public Vector3 InnerMin { get; set; }
 
-  /// <summary>Maximum corner of the inner box (see <see cref="InnerMin"/>); the box's size when the feature may not clip.</summary>
+  /// <summary>Maximum corner of the inner box (see <see cref="InnerMin"/>).</summary>
   public Vector3 InnerMax { get; set; }
 }

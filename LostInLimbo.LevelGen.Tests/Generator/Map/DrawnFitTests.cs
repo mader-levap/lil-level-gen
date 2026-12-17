@@ -1,4 +1,5 @@
 using System.Numerics;
+using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -391,6 +392,7 @@ public sealed class DrawnFitTests
       var feature = new LilFeature
       {
         Id = 1, SpaceId = Space, Kind = EnFeatureKind.Stairs, Box = box, Direction = direction, Shape = EnFeatureShape.Straight,
+        OuterMax = new Vector3(box.Size.X, box.Size.Y, box.Size.Z),
         InnerMin = north ? new Vector3(margin, 0f, 0f) : new Vector3(0f, margin, 0f),
         InnerMax = north ? new Vector3(1f - margin, 3f, 2f) : new Vector3(3f, 1f - margin, 2f),
       };
@@ -405,22 +407,139 @@ public sealed class DrawnFitTests
     }
 
     [Fact]
-    public void OfFeature_Ladder_IsNotShifted()
+    public void OfFeature_LadderFillingItsBox_IsNotShifted()
     {
-      // Arrange: A ladder in the corridor.
+      // Arrange: A ladder without a size of its own in the 1 m corridor, where no shift could fit.
       var editor = CreateEditor(3);
       var ladder = new LilFeature
       {
         Id = 1, SpaceId = Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(3, 1, 0), new LilPoint(1, 1, 2)),
-        Mount = EnMount.XMinus, InnerMax = new Vector3(1f, 1f, 2f),
+        Mount = EnMount.XMinus, OuterMax = new Vector3(1f, 1f, 2f), InnerMax = new Vector3(1f, 1f, 2f),
       };
 
       // Act
       var fit = OfFeature(editor.Map, ladder);
 
-      // Assert: Only stairs are fitted.
+      // Assert: It stays in its box.
       Assert.True(fit.Feasible && fit.Shift == Vector3.Zero, $"Shift {fit.Shift}.");
       Assert.Null(FittedAxis(ladder));
+    }
+
+    /// <summary>Thickness of the walls of the hand-made stairs and ladder maps, metres.</summary>
+    private const float ThickWall = 0.5f, ThinWall = 0.1f;
+
+    /// <summary>An open hall with movement-blocking walls of given thicknesses on the planes 0 and 1 of an axis; 0 = none.</summary>
+    private static LevelMapEditor Hall(EnDimension axis, float atZero, float atOne)
+    {
+      var editor = Helpers.TestMaps.Stairs.CreateEditor(2);
+      foreach (var (plane, thickness) in new[] { (0, atZero), (1, atOne) })
+      {
+        if (thickness == 0f) continue;
+        var type = editor.AddBoundaryType(new LilBoundaryTypeSpec
+        {
+          Key = $"wall.{plane}", Kind = EnBoundaryKind.Wall, Thickness = thickness, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.Mountable,
+        });
+        editor.FillFaces(Helpers.TestMaps.Stairs.Space, new LilFaceRect(axis, plane, 0, 0, 4, 3), new LilFace(type, 0, 0, 0));
+      }
+      return editor;
+    }
+
+    [Theory]
+    [InlineData(EnDir.N, 0f, 0f, 0f, 0.8f, 0f, 0.8f)] // no wall: as given
+    [InlineData(EnDir.E, 0f, 0f, 0f, 0.8f, 0f, 0.8f)]
+    [InlineData(EnDir.N, ThickWall, 0f, 0.25f, 1f, 0.25f, 1f)] // already clear of the wall
+    [InlineData(EnDir.E, ThickWall, 0f, 0.25f, 1f, 0.25f, 1f)]
+    [InlineData(EnDir.N, ThickWall, 0f, 0f, 0.6f, 0.25f, 0.85f)] // moved to the wall's surface
+    [InlineData(EnDir.N, 0f, ThickWall, 0.4f, 1f, 0.15f, 0.75f)]
+    [InlineData(EnDir.E, ThickWall, ThinWall, 0f, 0.7f, 0.25f, 0.95f)] // exactly between two
+    public void DrawnBox_NarrowedStairs_AreClearOfTheWallsBesideThem(EnDir direction, float atZero, float atOne, float min, float max, float drawnMin, float drawnMax)
+    {
+      // Arrange: Straight stairs in the row or column at 0, with an outer box min..max across.
+      var axis = direction == EnDir.N ? EnDimension.X : EnDimension.Y;
+      var editor = Hall(axis, atZero, atOne);
+      var box = direction == EnDir.N ? new LilBox(default, new LilPoint(1, 4, 3)) : new LilBox(default, new LilPoint(4, 1, 3));
+      var id = editor.AddFeature(Helpers.TestMaps.Stairs.Spec(EnFeatureShape.Straight, box, direction) with
+      {
+        OuterMin = With(Vector3.Zero, axis, min), OuterMax = With(ToVector(box.Size), axis, max),
+      });
+
+      // Act
+      var (low, high) = DrawnBox(editor.Map, editor.Map.Features[id - 1]);
+
+      // Assert: At its own width between the surfaces; full length and height.
+      Assert.True(Near(low, With(Vector3.Zero, axis, drawnMin)) && Near(high, With(ToVector(box.Size), axis, drawnMax)), $"Drawn {low}..{high}.");
+    }
+
+    [Theory]
+    [InlineData(EnMount.XMinus, ThinWall, 0.05f, 0.2f)]
+    [InlineData(EnMount.XMinus, ThickWall, 0.25f, 0.4f)]
+    [InlineData(EnMount.XPlus, ThinWall, 0.8f, 0.95f)]
+    [InlineData(EnMount.XPlus, ThickWall, 0.6f, 0.75f)]
+    [InlineData(EnMount.YMinus, ThickWall, 0.25f, 0.4f)]
+    [InlineData(EnMount.YPlus, ThickWall, 0.6f, 0.75f)]
+    public void DrawnBox_SizedLadder_StandsOnItsWallsSurface(EnMount mount, float thickness, float drawnMin, float drawnMax)
+    {
+      // Arrange: A 0.4 m wide, 0.15 m deep ladder in cell (0, 0) on a wall.
+      var axis = MountAxis(mount);
+      var editor = IsPositive(mount) ? Hall(axis, 0f, thickness) : Hall(axis, thickness, 0f);
+      var feature = SizedLadder(mount, 0.3f, 0.7f);
+
+      // Act
+      var fit = OfFeature(editor.Map, feature);
+      var (low, high) = DrawnBox(feature, fit);
+
+      // Assert: Flush on the surface, and not moved along the wall.
+      Assert.True(fit.Feasible, "It must fit.");
+      Assert.True(Near(Get(low, axis), drawnMin) && Near(Get(high, axis), drawnMax), $"Off the wall: {low}..{high}.");
+      var along = axis == EnDimension.X ? EnDimension.Y : EnDimension.X;
+      Assert.True(Near(Get(low, along), 0.3f) && Near(Get(high, along), 0.7f), $"Along the wall: {low}..{high}.");
+    }
+
+    [Fact]
+    public void DrawnBox_SizedLadderInACorner_MovesOffTheSideWall()
+    {
+      // Arrange: A ladder on the thin X wall whose outer box starts at the thick wall on plane Y = 0.
+      var editor = Hall(EnDimension.X, ThinWall, 0f);
+      var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "thick", Kind = EnBoundaryKind.Wall, Thickness = ThickWall, Flags = EnBoundaryFlags.BlocksMovement });
+      editor.FillFaces(Helpers.TestMaps.Stairs.Space, new LilFaceRect(EnDimension.Y, 0, 0, 0, 4, 3), new LilFace(thick, 0, 0, 0));
+
+      // Act
+      var (low, high) = DrawnBox(editor.Map, SizedLadder(EnMount.XMinus, 0f, 0.4f));
+
+      // Assert: Off both walls.
+      Assert.True(Near(low, new Vector3(0.05f, 0.25f, 0f)) && Near(high, new Vector3(0.2f, 0.65f, 2f)), $"Drawn {low}..{high}.");
+    }
+
+    [Theory]
+    [InlineData(EnMount.XMinus)]
+    [InlineData(EnMount.XPlus)]
+    public void OfFeature_SizedLadderTooDeepForItsShaft_NamesTheFarSide(EnMount mount)
+    {
+      // Arrange: 0.5 m walls on planes X = 0 and X = 1 (0.5 m between their surfaces) and a 0.6 m deep ladder.
+      var editor = Hall(EnDimension.X, ThickWall, ThickWall);
+      var ladder = SizedLadder(mount, 0.3f, 0.7f, 0.6f);
+
+      // Act
+      var fit = OfFeature(editor.Map, ladder);
+
+      // Assert: Refused at the wall it doesn't hang on.
+      var far = new LilFaceRef(new LilPoint(mount == EnMount.XMinus ? 1 : 0, 0, 0), EnDimension.X);
+      Assert.True(!fit.Feasible && fit.LimitingFace == far, $"Feasible {fit.Feasible}, face {fit.LimitingFace}.");
+    }
+
+    /// <summary>A two-cell ladder in column (0, 0), from min to max along its wall.</summary>
+    private static LilFeature SizedLadder(EnMount mount, float min, float max, float depth = 0.15f)
+    {
+      var axis = MountAxis(mount);
+      var along = axis == EnDimension.X ? EnDimension.Y : EnDimension.X;
+      var (near, far) = IsPositive(mount) ? (1f - depth, 1f) : (0f, depth);
+      var low = With(With(Vector3.Zero, axis, near), along, min);
+      var high = With(With(new Vector3(0f, 0f, 2f), axis, far), along, max);
+      return new LilFeature
+      {
+        Id = 1, SpaceId = Helpers.TestMaps.Stairs.Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(default, new LilPoint(1, 1, 2)), Mount = mount,
+        OuterMin = low, OuterMax = high, InnerMin = low, InnerMax = high,
+      };
     }
   }
 }

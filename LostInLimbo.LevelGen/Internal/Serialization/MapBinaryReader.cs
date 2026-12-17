@@ -199,6 +199,8 @@ internal static class MapBinaryReader
       Direction = ReadFlag(reader, "feature direction presence") ? ReadEnum<EnDir>(reader, "feature direction") : null,
       Mount = ReadEnum<EnMount>(reader, "feature mount"),
       Shape = ReadEnum<EnFeatureShape>(reader, "feature shape"),
+      OuterMin = ReadVector3(reader),
+      OuterMax = ReadVector3(reader),
       InnerMin = ReadVector3(reader),
       InnerMax = ReadVector3(reader),
     };

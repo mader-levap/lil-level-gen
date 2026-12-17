@@ -242,13 +242,24 @@ public enum EnIssueCode : ushort
   /// the rise is 0 or less, or the box is too short for the risers the rise needs.
   /// </summary>
   MapFeatureRiseUnfit,
-  /// <summary>A feature's inner box has a corner not finite, min above max on an axis, or a corner outside <c>[0, box size]</c>.</summary>
+  /// <summary>
+  /// A feature's outer box (what is drawn) has a corner not finite or outside <c>[0, box size]</c>, no extent on an
+  /// axis, or less than the box's extent where it must fill it: in height, along the direction of stairs and ramps, on
+  /// every axis for a spiral; or a wall-mounted ladder's doesn't touch its mount's side.
+  /// </summary>
+  MapFeatureOuterInvalid,
+  /// <summary>A feature's inner box has a corner not finite, min above max on an axis, or a corner outside its outer box.</summary>
   MapFeatureInnerInvalid,
   /// <summary>
-  /// A staircase can't be drawn between the walls beside it: even with its inner box clipping into their thickness, its
-  /// drawn piece would cross a wall's plane.
+  /// A staircase, or a ladder narrower than its box, can't be drawn between the walls beside it: even with its inner box
+  /// clipping into their thickness, its drawn piece would cross a wall's plane.
   /// </summary>
   MapFeatureTooNarrow,
+  /// <summary>
+  /// Error: a flight of a staircase is too narrow to walk on: its drawn width less what is clipped into the walls
+  /// beside it, shared by the two flights of a U-turn or a spiral, is below <c>CnfValidMapOpt.MinWalkWidth</c>.
+  /// </summary>
+  MapFeatureWidthTooSmall,
   /// <summary>Two features' drawn boxes overlap (touching is allowed): stairs shifted off a wall into the feature beside them.</summary>
   MapFeatureHitsFeature,
   /// <summary>A passage's direction is not allowed for its kind.</summary>

@@ -110,6 +110,8 @@ public sealed class WorldCopyTests
     Assert.NotNull(copy);
     DeepAssert.Equal(source, copy);
     Assert.True(copy.Map.Features.Any(feature => feature.InnerMin == new Vector3(0f, 0.1f, 0f)), "The stairs' inner box must be copied.");
+    Assert.True(copy.Map.Features.Any(feature => feature.OuterMin == new Vector3(0f, 0.05f, 0f) && feature.OuterMax == new Vector3(2f, 0.95f, 2f)),
+      "The stairs' outer box must be copied.");
     Assert.True(copy.Map.EntityTypes.Any(type => type.InnerMin == new Vector3(-0.04f, -0.04f, 0f)), "The cup's inner box must be copied.");
   }
 

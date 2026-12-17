@@ -13,8 +13,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// a feature against the walls beside it, against other features, and against entities. Deterministic.
 /// </summary>
 /// <remarks>
-/// A feature takes part when it is live, of a defined kind, with a box within the coordinate limits, a sound inner box
-/// and a feasible fit; one that doesn't fit is reported on its own (<see cref="Data.Status.EnIssueCode.MapFeatureTooNarrow"/>)
+/// A feature takes part when it is live, of a defined kind, with a box within the coordinate limits, sound outer and
+/// inner boxes and a feasible fit; one that doesn't fit is reported on its own (<see cref="Data.Status.EnIssueCode.MapFeatureTooNarrow"/>)
 /// and left out of the rest. Two features collide when their drawn boxes overlap by more than
 /// <see cref="MapTolerances.PositionEpsilon"/> on every axis. An entity collides with a feature when its drawn box
 /// (<see cref="DrawnOverlapRules.Participant.Drawn"/>) overlaps the feature's, unless its root's footprint meets the
@@ -30,7 +30,8 @@ internal static class FeatureFitRules
   public static bool IsFittable(LilMap map, LilFeature feature) =>
     !feature.Removed && EnumBytes.IsDefined(feature.Kind) && feature.Box.IsWithinLimits
     && feature.SpaceId >= 1 && feature.SpaceId <= map.Spaces.Count && !map.Spaces[feature.SpaceId - 1].Removed
-    && MapRules.IsValidFeatureInner(feature.Box, feature.InnerMin, feature.InnerMax);
+    && (feature.Kind != EnFeatureKind.Ladder || EnumBytes.IsDefined(feature.Mount))
+    && MapRules.IsValidFeatureOuter(feature) && MapRules.IsValidFeatureInner(feature);
 
   /// <summary>A feature's drawn box, or null when it takes no part (see the remarks of <see cref="FeatureFitRules"/>).</summary>
   /// <param name="map">The map; boundary type indices must be sound.</param>
@@ -40,8 +41,7 @@ internal static class FeatureFitRules
   {
     if (!IsFittable(map, feature)) return null;
     var fit = DrawnFit.OfFeature(map, feature);
-    if (!fit.Feasible) return null;
-    return (DrawnFit.ToVector(feature.Box.Min) + fit.Shift, DrawnFit.ToVector(feature.Box.Max) + fit.Shift);
+    return fit.Feasible ? DrawnFit.DrawnBox(feature, fit) : null;
   }
 
   /// <summary>The ids of the features with a cell in a box of cells (feature cells' ids), ascending.</summary>

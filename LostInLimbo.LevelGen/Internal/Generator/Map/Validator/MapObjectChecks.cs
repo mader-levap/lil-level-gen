@@ -34,7 +34,7 @@ internal static partial class MapObjectChecks
 {
   /// <summary>Runs every object check.</summary>
   /// <param name="map">Map that passed stages 1 and 2 without errors.</param>
-  /// <param name="options">Validator options (the minimum opening sizes).</param>
+  /// <param name="options">Validator options (the minimum opening and stairs sizes).</param>
   /// <param name="issues">Collector receiving the issues.</param>
   /// <param name="cancellationToken">Token checked between checks, once per chunk and once per object in scans.</param>
   /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
@@ -50,7 +50,7 @@ internal static partial class MapObjectChecks
       (m, i, c) => CheckOpeningClearance(m, options, i, c),
       CheckOpeningFaceReferences,
       CheckFeatures,
-      CheckFeatureFits,
+      (m, i, c) => CheckFeatureFits(m, options, i, c),
       CheckPassages,
       CheckPassageLinks,
       CheckPassageOpeningPlaces,
@@ -248,7 +248,7 @@ internal static partial class MapObjectChecks
   #region Features
 
   /// <summary>
-  /// Enums, inner box, direction, mount and mount support of every live feature; its shape against its kind and box, and for a
+  /// Enums, outer and inner box, direction, mount and mount support of every live feature; its shape against its kind and box, and for a
   /// staircase whose direction and shape are sound, the rise between its floors (<see cref="StairRules"/>).
   /// </summary>
   private static void CheckFeatures(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
@@ -263,9 +263,11 @@ internal static partial class MapObjectChecks
         || CheckEnum(direction, new FieldName("Feature", feature.Id, "Direction"), subject, issues);
       var shapeDefined = CheckEnum(feature.Shape, new FieldName("Feature", feature.Id, "Shape"), subject, issues);
       if (!kindDefined) continue;
-      if (!MapRules.IsValidFeatureInner(feature.Box, feature.InnerMin, feature.InnerMax))
+      if (!MapRules.IsValidFeatureOuter(feature))
+        issues.Error(EnIssueCode.MapFeatureOuterInvalid, $"Feature {feature.Id} ({feature.Kind}) has an invalid {MapText.DescribeOuter(feature)}.", subject);
+      else if (!MapRules.IsValidFeatureInner(feature))
         issues.Error(EnIssueCode.MapFeatureInnerInvalid,
-          $"Feature {feature.Id} has inner box {feature.InnerMin}..{feature.InnerMax}; corners must be finite, min at most max on every axis, and within [0, {feature.Box.Size}].", subject);
+          $"Feature {feature.Id} has inner box {feature.InnerMin}..{feature.InnerMax}; corners must be finite, min at most max on every axis, and within its outer box {feature.OuterMin}..{feature.OuterMax}.", subject);
 
       var directionValid = false;
       if (directionDefined)
@@ -294,9 +296,11 @@ internal static partial class MapObjectChecks
   /// <see cref="EnIssueCode.MapFeatureTooNarrow"/> when it doesn't fit between the walls beside it (subjects: the
   /// feature, the face of the limiting side), else <see cref="EnIssueCode.MapFeatureHitsFeature"/> with each earlier
   /// feature that takes part, has a cell in its drawn cells grown by one cell and whose drawn box overlaps its own
-  /// (subjects: the feature, the earlier one). In id order, so each pair is reported once, at the later id.
+  /// (subjects: the feature, the earlier one). In id order, so each pair is reported once, at the later id. A staircase
+  /// that fits, with a shape that suits it, also has flights wide enough to walk on
+  /// (<see cref="EnIssueCode.MapFeatureWidthTooSmall"/>, <see cref="CnfValidMapOpt.MinWalkWidth"/>).
   /// </summary>
-  private static void CheckFeatureFits(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  private static void CheckFeatureFits(LilMap map, CnfValidMapOpt options, IssueCollector issues, CancellationToken cancellationToken)
   {
     foreach (var feature in MapObjects.Live(map.Features))
     {
@@ -313,9 +317,14 @@ internal static partial class MapObjectChecks
         continue;
       }
 
-      var drawn = (DrawnFit.ToVector(feature.Box.Min) + fit.Shift, DrawnFit.ToVector(feature.Box.Max) + fit.Shift);
+      if (DrawnFit.VisibleFlightWidth(feature, fit) is { } width && width < options.MinWalkWidth - MapTolerances.PositionEpsilon
+          && EnumBytes.IsDefined(feature.Shape) && StairRules.ShapeProblem(feature.Kind, feature.Shape, feature.Box, feature.Direction) is null)
+        issues.Error(EnIssueCode.MapFeatureWidthTooSmall,
+          $"Feature {feature.Id} ({feature.Shape} stairs) shows {width:0.###} m of width per flight between the walls beside it; at least {options.MinWalkWidth:0.###} m is needed.", subject);
+
+      var drawn = DrawnFit.DrawnBox(feature, fit);
       var space = map.Spaces[feature.SpaceId - 1];
-      foreach (var id in FeatureFitRules.FeaturesIn(space, FeatureFitRules.SearchCells(feature.Box, drawn.Item1, drawn.Item2)))
+      foreach (var id in FeatureFitRules.FeaturesIn(space, FeatureFitRules.SearchCells(feature.Box, drawn.Min, drawn.Max)))
       {
         if (id >= feature.Id) continue;
         var other = map.Features[id - 1];
