@@ -1587,6 +1587,141 @@ public sealed class MapRealizerPlaceholderTests
 
   #endregion
 
+  #region Missing blocks
+
+  public sealed class MissingBlockTests
+  {
+    /// <summary>
+    /// A 3×7 platform on walls round its outline, its blocks at x 2, y 2..4 as given, placed at (13, 11): its max-X wall
+    /// lies on X = 16, and its row y 5 starts the next chunk (Y = 16).
+    /// </summary>
+    private static PlatformPlan Platform(char block) => new(
+      ["+-+-+-+", "|# # #|", "+ + + +", "|# # #|", "+ + + +", $"|# # {block}|", "+ + + +", $"|# # {block}|", "+ + + +", $"|# # {block}|",
+        "+ + + +", "|# # #|", "+ + + +", "|# # #|", "+-+-+-+"], origin: new LilPoint(13, 11, 0));
+
+    /// <summary>Top and finish of the fillers on the X = 16 wall's halves (inner, outer) along a row of cells.</summary>
+    private static (float Top, ushort Finish)[] RaisedAt(PlatformPlan plan, int y) => plan.Map.Pieces
+      .Where(piece => piece.Source.Kind == EnPieceSource.Cells && piece.Position.Z == 0 && piece.Scale.Y == 1 && piece.Position.Y == y
+        && piece.Position.X >= 16 - PlatformPlan.Wall / 2 && piece.Position.X <= 16)
+      .Select(piece => (piece.Position.Z + piece.Scale.Z, piece.Finishes.X)).ToArray();
+
+    /// <summary>Realize, then assert the map's pieces are those of a full realization.</summary>
+    private static void RealizeAndCompare(PlatformPlan plan)
+    {
+      MapRealizerPlaceholder.Realize(plan.Editor);
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(plan.Map), plan.Map);
+    }
+
+    [Fact]
+    public void ThreeBlockGapAlongAnXWall_IsRaisedAlongItsWholeLength()
+    {
+      // Arrange: A 3-block gap; the wall's middle face there touches no Y or Z face.
+      var plan = Platform('x');
+
+      // Act: Realize.
+      MapRealizerPlaceholder.Realize(plan.Editor);
+
+      // Assert: Both halves of every wall face along the gap are raised.
+      for (var y = 13; y <= 15; y++)
+      {
+        var raised = RaisedAt(plan, y);
+        Assert.True(raised.Length == 2 && raised.All(half => half == (PlatformPlan.Slab / 2, plan.Top)), $"Row {y}: {string.Join(", ", raised)}.");
+      }
+    }
+
+    [Fact]
+    public void BlockClearedRestoredAndHoled_EqualsFullRealizationEachTime()
+    {
+      // Arrange: The whole platform, realized.
+      var plan = Platform('#');
+      var block = plan.At(2, 3);
+      MapRealizerPlaceholder.Realize(plan.Editor);
+      var before = plan.Map.Pieces.Count;
+
+      // Act/Assert: Clear the block: the wall's inner half is raised too.
+      plan.SetSlab(block, 0);
+      RealizeAndCompare(plan);
+      Assert.Equal(2, RaisedAt(plan, block.Y).Length);
+
+      // Act/Assert: Put it back: as before.
+      plan.SetSlab(block, plan.SlabType);
+      RealizeAndCompare(plan);
+      Assert.Single(RaisedAt(plan, block.Y));
+      Assert.Equal(before, plan.Map.Pieces.Count);
+
+      // Act/Assert: Cut a hole instead: raised again.
+      var hole = plan.CutHole(block);
+      RealizeAndCompare(plan);
+      Assert.Equal(2, RaisedAt(plan, block.Y).Length);
+
+      // Act/Assert: Remove the hole: as before.
+      plan.Editor.RemoveOpening(hole);
+      RealizeAndCompare(plan);
+      Assert.Equal(before, plan.Map.Pieces.Count);
+    }
+
+    [Fact]
+    public void SlabAtTheFarEndOfAGap_InTheNextChunk_RedoesTheWholeGap()
+    {
+      // Arrange: The 3-block gap at y 13..15, realized; the slab at its far end (y 16) lies in the next chunk.
+      var plan = Platform('x');
+      var end = plan.At(2, 5);
+      Assert.Equal(16, end.Y);
+      MapRealizerPlaceholder.Realize(plan.Editor);
+
+      // Act: Make that slab thin.
+      plan.SetSlab(end, plan.ThinType);
+      RealizeAndCompare(plan);
+
+      // Assert: The near end follows it, down to the thin slab.
+      var lowered = RaisedAt(plan, 13);
+      Assert.True(lowered.Length == 2 && lowered.All(half => half == (PlatformPlan.ThinSlab / 2, plan.ThinTop)), $"{string.Join(", ", lowered)}.");
+
+      // Act: Remove it and the one after it: the gap grows past the limit.
+      plan.SetSlab(end, 0);
+      plan.SetSlab(plan.At(2, 6), 0);
+      RealizeAndCompare(plan);
+
+      // Assert: The near end is low.
+      Assert.Empty(RaisedAt(plan, 13));
+
+      // Act: Put both back.
+      plan.SetSlab(end, plan.SlabType);
+      plan.SetSlab(plan.At(2, 6), plan.SlabType);
+      RealizeAndCompare(plan);
+
+      // Assert: Raised again.
+      Assert.Equal(2, RaisedAt(plan, 13).Length);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void RandomSlabEdits_AcrossChunkBorders_EqualFullRealizationAfterEach(int seed)
+    {
+      // Arrange: A random 10×10 platform on random walls over the corner of four chunks, realized.
+      var random = new Random(seed);
+      var plan = PlatformPlan.Random(random, 10, new LilPoint(11, 11, 0));
+      MapRealizerPlaceholder.Realize(plan.Editor);
+      for (var edit = 0; edit < 12; edit++)
+      {
+        // Act: Flip one slab.
+        var position = plan.At(random.Next(10), random.Next(10));
+        var open = plan.Space.GetFace(new LilFaceRef(position, EnDimension.Z)).BoundaryType == 0;
+        plan.SetSlab(position, open ? plan.SlabType : (ushort)0);
+
+        // Assert: As a full realization.
+        RealizeAndCompare(plan);
+      }
+    }
+  }
+
+  #endregion
+
   #region Filler order
 
   public sealed class FillerOrderTests

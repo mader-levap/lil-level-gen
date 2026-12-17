@@ -243,6 +243,25 @@ public sealed class NotchFillersTests
     }
 
     [Fact]
+    public void ForEdge_WallUnderAHoleInTheRoof_FillsAboveTheWallOnTheHolesSide()
+    {
+      // Arrange: A wall on x = 0 (z 0..1) under a roof on plane Z = 1 on both sides; the roof face on +X is cut by a hole.
+      var scene = new Scene();
+      scene.WallOnX();
+      scene.SlabAt(1, minX: -1, sizeX: 2);
+      var top = new LilPoint(0, 0, 1);
+      scene.Hole(new LilFaceRef(top, EnDimension.Z));
+
+      // Act: Fillers of the edge along Y at the top of the wall.
+      var fillers = scene.Edge(top, EnDimension.Y);
+
+      // Assert: The hole draws nothing, so the wall's top on the hole's side is filled up through the roof, in its top finish.
+      var filler = Assert.Single(fillers);
+      AssertBox(filler, new Vector3(0, 0, 1), new Vector3(WallX / 2, 1, 1 + Slab / 2));
+      Assert.Equal(LilPieceFinishes.All(scene.Top), filler.Finishes);
+    }
+
+    [Fact]
     public void ForEdge_WallCorner_EachSideContinuesItsWall()
     {
       // Arrange: The L corner of two walls with different outside finishes.
@@ -477,6 +496,327 @@ public sealed class NotchFillersTests
 
     /// <summary>Seeds of the random configurations.</summary>
     public static TheoryData<int> Seeds() => [.. Enumerable.Range(0, 40)];
+  }
+
+  /// <summary>Walls along missing blocks of a platform (<see cref="MissingBlocks"/>).</summary>
+  public sealed class MissingBlockTests
+  {
+    /// <summary>Half the thicknesses of <see cref="PlatformPlan"/>.</summary>
+    private const float HalfWall = PlatformPlan.Wall / 2, HalfSlab = PlatformPlan.Slab / 2, HalfThin = PlatformPlan.ThinSlab / 2;
+
+    /// <summary>A 3×3 platform on walls; the blocks at (2, 1) and (2, 2) as given.</summary>
+    private static string[] Platform(char side, char corner) =>
+      ["+-+-+-+", "|# # #|", "+ + + +", $"|# # {side}|", "+ + + +", $"|# # {corner}|", "+-+-+-+"];
+
+    /// <summary>Every filler of the vertices and edges around the platform.</summary>
+    private static List<NotchFiller> All(PlatformPlan plan)
+    {
+      var fillers = new List<NotchFiller>();
+      foreach (var at in plan.Positions)
+      for (var z = -2; z <= 2; z++)
+      {
+        var vertex = new LilPoint(at.X, at.Y, z);
+        fillers.AddRange(NotchFillers.ForVertex(plan.Map, plan.Space, vertex));
+        foreach (var axis in NotchFillers.Axes) fillers.AddRange(NotchFillers.ForEdge(plan.Map, plan.Space, vertex, axis));
+      }
+      return fillers;
+    }
+
+    /// <summary>Half the thickness of a face's panel.</summary>
+    private static float Half(PlatformPlan plan, LilPoint cell, EnDimension axis) =>
+      NotchFillers.PanelHalf(plan.Map, plan.Space.GetFace(new LilFaceRef(cell, axis)));
+
+    /// <summary>Boxes of the plan's panels (holes draw nothing).</summary>
+    private static List<(Vector3 Min, Vector3 Max)> Panels(PlatformPlan plan)
+    {
+      var panels = new List<(Vector3, Vector3)>();
+      foreach (var at in plan.Positions)
+      for (var z = -2; z <= 2; z++)
+      foreach (var axis in NotchFillers.Axes)
+      {
+        var cell = new LilPoint(at.X, at.Y, z);
+        var half = Half(plan, cell, axis);
+        if (half == 0) continue;
+        var normal = axis switch { EnDimension.X => Vector3.UnitX, EnDimension.Y => Vector3.UnitY, _ => Vector3.UnitZ };
+        var corner = new Vector3(cell.X, cell.Y, cell.Z);
+        panels.Add((corner - normal * half, corner + Vector3.One - normal + normal * half));
+      }
+      return panels;
+    }
+
+    /// <summary>Panels and fillers together.</summary>
+    private static List<(Vector3 Min, Vector3 Max)> Boxes(PlatformPlan plan) =>
+      [.. Panels(plan), .. All(plan).Select(filler => (filler.Min, filler.Max))];
+
+    /// <summary>Whether a point lies in any of the boxes.</summary>
+    private static bool IsSolid(List<(Vector3 Min, Vector3 Max)> boxes, Vector3 point)
+    {
+      foreach (var (min, max) in boxes)
+        if (point.X > min.X && point.X < max.X && point.Y > min.Y && point.Y < max.Y && point.Z > min.Z && point.Z < max.Z) return true;
+      return false;
+    }
+
+    /// <summary>Whether two boxes share more than a hair of space.</summary>
+    private static bool Overlap(Vector3 minA, Vector3 maxA, Vector3 minB, Vector3 maxB)
+    {
+      var shared = Vector3.Min(maxA, maxB) - Vector3.Max(minA, minB);
+      return shared.X > Tolerance && shared.Y > Tolerance && shared.Z > Tolerance;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ForEdge_WallUnderAMissingSideBlock_IsRaisedOverItsFullThickness(bool hole)
+    {
+      // Arrange: The side block at x 2, y 1 missing (or cut by a hole); the wall on x = 3 under it.
+      var plan = new PlatformPlan(Platform('x', '#'), holes: hole);
+
+      // Act: Fillers of the wall's top edge there.
+      var fillers = NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(3, 1, 0), EnDimension.Y);
+
+      // Assert: Both halves of the wall go up to the slab's top, in its top finish.
+      Assert.True(fillers.Count == 2, $"{fillers.Count} fillers.");
+      AssertBox(fillers[0], new Vector3(3 - HalfWall, 1, 0), new Vector3(3, 2, HalfSlab));
+      AssertBox(fillers[1], new Vector3(3, 1, 0), new Vector3(3 + HalfWall, 2, HalfSlab));
+      Assert.All(fillers, filler => Assert.Equal(LilPieceFinishes.All(plan.Top), filler.Finishes));
+    }
+
+    [Fact]
+    public void ForEdge_WallStandingOnAMissingSideBlock_IsLoweredOverItsFullThickness()
+    {
+      // Arrange: The same with walls standing on the platform.
+      var plan = new PlatformPlan(Platform('x', '#'), standing: true);
+
+      // Act: Fillers of the wall's bottom edge there.
+      var fillers = NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(3, 1, 0), EnDimension.Y);
+
+      // Assert: Both halves go down to the slab's bottom, in its bottom finish.
+      Assert.True(fillers.Count == 2, $"{fillers.Count} fillers.");
+      AssertBox(fillers[0], new Vector3(3 - HalfWall, 1, -HalfSlab), new Vector3(3, 2, 0));
+      AssertBox(fillers[1], new Vector3(3, 1, -HalfSlab), new Vector3(3 + HalfWall, 2, 0));
+      Assert.All(fillers, filler => Assert.Equal(LilPieceFinishes.All(plan.Bottom), filler.Finishes));
+    }
+
+    [Theory]
+    [InlineData('#', '#')]
+    [InlineData('#', 'x')]
+    [InlineData('x', '#')]
+    [InlineData('x', 'x')]
+    public void Fillers_PlatformWithMissingBlocks_LeaveTheRimLevel(char side, char corner)
+    {
+      // Arrange: The platform, whole or with a corner, a side or both blocks missing; all its fillers and panels.
+      var boxes = Boxes(new PlatformPlan(Platform(side, corner)));
+
+      for (var x = -HalfWall + 0.03f; x < 3 + HalfWall; x += 0.06f)
+      for (var y = -HalfWall + 0.03f; y < 3 + HalfWall; y += 0.06f)
+      {
+        // Act/Assert: Just under the slab's top, every point over the walls is solid, the outer corner squares included.
+        var isOverWall = MathF.Min(MathF.Min(x, 3 - x), MathF.Min(y, 3 - y)) < HalfWall - 0.01f;
+        if (isOverWall) Assert.True(IsSolid(boxes, new Vector3(x, y, HalfSlab - 0.01f)), $"The rim is low at ({x}, {y}).");
+
+        // Act/Assert: Nothing stands above it.
+        Assert.False(IsSolid(boxes, new Vector3(x, y, HalfSlab + 0.01f)), $"Something stands above the rim at ({x}, {y}).");
+      }
+    }
+
+    [Fact]
+    public void ForVertex_YardWallLeavingTheGapsCorner_FillsTheCornerSquareOnly()
+    {
+      // Arrange: A missing corner block; a wall leads on from the corner at (3, 3).
+      var plan = new PlatformPlan(["+-+-+-+", "|# # #|", "+ + + +", "|# # #|", "+ + + +", "|# # x|", "+-+-+-+-+-+"]);
+
+      // Act/Assert: The yard wall's top stays as it is.
+      Assert.Empty(NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(3, 3, 0), EnDimension.X));
+
+      // Assert: The corner's square is filled in the slab's top finish, though no slab touches the corner.
+      var corner = NotchFillers.ForVertex(plan.Map, plan.Space, new LilPoint(3, 3, 0));
+      Assert.NotEmpty(corner);
+      Assert.All(corner, filler => Assert.Equal(LilPieceFinishes.All(plan.Top), filler.Finishes));
+
+      // Assert: It is solid up to the rim.
+      var boxes = Boxes(plan);
+      foreach (var (x, y) in new[] { (2.9f, 2.9f), (3.1f, 2.9f), (2.9f, 3.1f), (3.1f, 3.1f) })
+        Assert.True(IsSolid(boxes, new Vector3(x, y, HalfSlab / 2)), $"A gap at ({x}, {y}).");
+    }
+
+    [Fact]
+    public void ForEdge_GapByAThinSlab_IsFilledToTheThinnestSlab()
+    {
+      // Arrange: The side block missing; the slab inside of it is thin.
+      var plan = new PlatformPlan(["+-+-+-+", "|# # #|", "+ + + +", "|# t x|", "+ + + +", "|# # #|", "+-+-+-+"]);
+
+      // Act: Fillers of the wall's top edge there.
+      var fillers = NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(3, 1, 0), EnDimension.Y);
+
+      // Assert: As high as the thin slab, in its finish.
+      Assert.True(fillers.Count == 2, $"{fillers.Count} fillers.");
+      Assert.All(fillers, filler => Assert.Equal((HalfThin, LilPieceFinishes.All(plan.ThinTop)), (filler.Max.Z, filler.Finishes)));
+    }
+
+    [Theory]
+    [InlineData("|# x|x t|", "|# # t t|")]
+    [InlineData("|t x|x #|", "|t t # #|")]
+    public void ForEdge_WallBetweenTwoGaps_IsFilledToTheThickerSlab(string middle, string outer)
+    {
+      // Arrange: Two single gaps side by side with a wall between: one in a thick slab, one in a thin slab.
+      var plan = new PlatformPlan(["+-+-+-+-+", outer, "+ + + + +", middle, "+ + + + +", outer, "+-+-+-+-+"]);
+
+      // Act: Fillers of the top edge of the wall between them.
+      var fillers = NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(2, 1, 0), EnDimension.Y);
+
+      // Assert: As between a thick and a thin slab: up to the thick one.
+      Assert.True(fillers.Count == 2, $"{fillers.Count} fillers.");
+      Assert.All(fillers, filler => Assert.Equal((HalfSlab, LilPieceFinishes.All(plan.Top)), (filler.Max.Z, filler.Finishes)));
+    }
+
+    [Fact]
+    public void ForEdge_ThinWallStandingOnAThickOne_FillsTheStepBesideTheThinOne()
+    {
+      // Arrange: The side block missing; on the thick wall under it stands a 0.2 m one.
+      var plan = new PlatformPlan(Platform('x', '#'));
+      var thin = plan.Type("wall.thin", EnBoundaryKind.Wall, 0.2f);
+      plan.AddWall(plan.At(2, 1), plan.At(3, 1), standing: true, thin);
+
+      // Act: Fillers of the edge where they meet.
+      var fillers = NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(3, 1, 0), EnDimension.Y);
+
+      // Assert: The thick wall's top is raised on both sides of the thin one.
+      Assert.True(fillers.Count == 2, $"{fillers.Count} fillers.");
+      AssertBox(fillers[0], new Vector3(3 - HalfWall, 1, 0), new Vector3(3 - 0.1f, 2, HalfSlab));
+      AssertBox(fillers[1], new Vector3(3 + 0.1f, 1, 0), new Vector3(3 + HalfWall, 2, HalfSlab));
+    }
+
+    [Fact]
+    public void ForEdge_NoGapOrNoFreeWallTop_GivesNothing()
+    {
+      // Arrange: A wall leaving a whole platform; a wall passing through the plane at a missing side block.
+      var leaving = new PlatformPlan(["+-+-+", "|# #|", "+-+-+-+-+"]);
+      var passing = new PlatformPlan(Platform('x', '#'));
+      passing.AddWall(passing.At(2, 1), passing.At(3, 1), standing: true);
+
+      // Act/Assert: No filler on the leaving wall's top, nor where the wall goes on.
+      Assert.Empty(NotchFillers.ForEdge(leaving.Map, leaving.Space, new LilPoint(2, 1, 0), EnDimension.X));
+      Assert.Empty(NotchFillers.ForEdge(passing.Map, passing.Space, new LilPoint(3, 1, 0), EnDimension.Y));
+    }
+
+    [Fact]
+    public void Cells_OnlyFillersThatLookedForAGap_ReachFarther()
+    {
+      // Arrange: The side block missing.
+      var plan = new PlatformPlan(Platform('x', '#'));
+
+      // Act: A filler along the gap; one on the far side of the platform.
+      var raised = NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(3, 1, 0), EnDimension.Y)[0];
+      var usual = Assert.Single(NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(0, 1, 0), EnDimension.Y));
+
+      // Assert: The raised one depends on every cell the search may read, the other on those around its ends.
+      const int reach = MissingBlocks.Reach;
+      Assert.Equal(new LilBox(new LilPoint(2 - reach, -reach, -1), new LilPoint(2 + 2 * reach, 3 + 2 * reach, 2)), raised.Cells);
+      Assert.Equal(NotchFillers.EdgeSearchCells(new LilPoint(3, 1, 0), EnDimension.Y), raised.Cells);
+      Assert.Equal(NotchFillers.EdgeCells(new LilPoint(0, 1, 0), EnDimension.Y), usual.Cells);
+    }
+
+    /// <summary>A random platform on random walls, with walls of two thicknesses standing on some borders too.</summary>
+    private static PlatformPlan RandomWithStandingWalls(Random random, int size, int wallsInTen = 5)
+    {
+      var plan = PlatformPlan.Random(random, size, wallsInTen: wallsInTen);
+      var thin = plan.Type("wall.thin", EnBoundaryKind.Wall, 0.2f);
+      for (var y = 1; y < size; y++)
+      for (var x = 1; x < size; x++)
+      {
+        if (random.Next(4) == 0) plan.AddWall(plan.At(x - 1, y), plan.At(x, y), standing: true, random.Next(2) == 0 ? thin : null);
+        if (random.Next(4) == 0) plan.AddWall(plan.At(x, y - 1), plan.At(x, y), standing: true, random.Next(2) == 0 ? thin : null);
+      }
+      return plan;
+    }
+
+    [Fact]
+    public void Cells_SlabChangeOutsideThem_NeverAffectsAFiller()
+    {
+      var far = 0;
+      for (var seed = 0; seed < 150; seed++)
+      {
+        // Arrange: A 7×7 platform of slabs of two thicknesses, on walls round its outline and a few inside, with a gap of
+        // 1 to 4 blocks along its max-X side (a long gap inside seldom has a wall without a slab beside it); its fillers.
+        const int size = 7;
+        var random = new Random(seed);
+        var plan = RandomWithStandingWalls(random, size, wallsInTen: 1);
+        for (var y = 0; y < size; y++)
+        {
+          for (var x = 0; x < size; x++) plan.SetSlab(plan.At(x, y), random.Next(3) == 0 ? plan.ThinType : plan.SlabType);
+          plan.AddWall(plan.At(size - 1, y), plan.At(size, y), standing: false);
+          plan.AddWall(plan.At(y, size - 1), plan.At(y, size), standing: false);
+        }
+        var length = random.Next(1, MissingBlocks.MaxPocketBlocks + 1);
+        var first = random.Next(size - length + 1);
+        for (var y = first; y < first + length; y++) plan.SetSlab(plan.At(size - 1, y), 0);
+        var before = All(plan);
+
+        // Act: Flip one slab of the two outer columns.
+        var changed = plan.At(random.Next(size - 2, size), random.Next(size));
+        var open = plan.Space.GetFace(new LilFaceRef(changed, EnDimension.Z)).BoundaryType == 0;
+        plan.SetSlab(changed, open ? plan.SlabType : (ushort)0);
+        var after = All(plan);
+
+        // Assert: Every filler that is gone, new or different has the changed cell in its box, so a realizer redoes it.
+        foreach (var filler in before.Except(after).Concat(after.Except(before)))
+        {
+          Assert.True(filler.Cells.Contains(changed), $"Seed {seed}: {filler} changed with the slab at {changed}.");
+          if (MathF.Abs(filler.Min.X - changed.X) > 2 || MathF.Abs(filler.Min.Y - changed.Y) > 2) far++;
+        }
+      }
+      Assert.True(far > 20, $"Only {far} fillers changed at a distance.");
+    }
+
+    [Fact]
+    public void Fillers_RandomPlatforms_CoverEveryCore_AndOverlapNothing()
+    {
+      var raised = 0;
+      for (var seed = 0; seed < 30; seed++)
+      {
+        // Arrange: A random 5×5 platform on random walls, some standing on it too; its fillers and panels.
+        var plan = RandomWithStandingWalls(new Random(seed), 5);
+        var fillers = All(plan);
+        var panels = Panels(plan);
+
+        // Assert: No filler overlaps a panel or another filler.
+        for (var i = 0; i < fillers.Count; i++)
+        {
+          var filler = fillers[i];
+          foreach (var panel in panels)
+            Assert.False(Overlap(filler.Min, filler.Max, panel.Min, panel.Max), $"Seed {seed}: {filler} overlaps a panel.");
+          for (var j = 0; j < i; j++)
+            Assert.False(Overlap(filler.Min, filler.Max, fillers[j].Min, fillers[j].Max), $"Seed {seed}: {filler} overlaps {fillers[j]}.");
+        }
+
+        // Act/Assert: The core of every edge on the platform's plane is solid, its height taken from the slabs beside it
+        // and from the slabs its missing sides stand in for.
+        var boxes = Boxes(plan);
+        var faces = plan.Space.CreateAccessor();
+        foreach (var position in plan.Positions)
+        foreach (var axis in new[] { EnDimension.X, EnDimension.Y })
+        {
+          var across = axis == EnDimension.X ? EnDimension.Y : EnDimension.X;
+          var before = position.Move(across, -1);
+          var wall = MathF.Max(Half(plan, position, across), Half(plan, position.Move(EnDimension.Z, -1), across));
+          var slab = MathF.Max(Half(plan, position, EnDimension.Z), Half(plan, before, EnDimension.Z));
+          var isSlabBeside = slab > 0;
+          foreach (var side in new[] { before, position })
+            if (MissingBlocks.TryGetSlab(plan.Map, ref faces, side, out _, out var half)) slab = MathF.Max(slab, half);
+          if (wall == 0 || slab == 0) continue;
+          if (!isSlabBeside) raised++;
+          foreach (var along in new[] { 0.02f, 0.13f, 0.5f, 0.87f, 0.98f })
+          foreach (var b in new[] { -0.97f, -0.3f, 0.03f, 0.45f, 0.97f })
+          foreach (var c in new[] { -0.97f, -0.3f, 0.03f, 0.45f, 0.97f })
+          {
+            var point = new Vector3(position.X, position.Y, c * slab)
+              + (axis == EnDimension.X ? new Vector3(along, b * wall, 0) : new Vector3(b * wall, along, 0));
+            Assert.True(IsSolid(boxes, point), $"Seed {seed}: a gap at {point} (edge along {axis} at {position}).");
+          }
+        }
+      }
+      Assert.True(raised > 50, $"Only {raised} edges beside a gap were tried.");
+    }
   }
 
   /// <summary>Determinism.</summary>

@@ -1,6 +1,6 @@
 # UNDERTAKING_03a: Map work before 04
 
-This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest. Exact placement on cell surfaces (G1) builds on S3's contact rule. Drawn boxes (C1) follow G1: where things are drawn, how far they may clip, and what they may not clip into. C2 then holds reservations to drawn boxes, so a spill can't close a doorway or a path. C3 lets builders try a feature spot without exceptions, as they already can for entities. Opening trims (O1) then draw doors and windows only where no perpendicular wall or slab covers them, and strip fillers (O2) close the recess a trim can leave beside them. Openings too small (O3) are then reported as errors: a window must keep some glass, and a passable opening must fit the player. Notch fillers (O4) then treat a hole as a missing face, closing the gaps it left.
+This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest. Exact placement on cell surfaces (G1) builds on S3's contact rule. Drawn boxes (C1) follow G1: where things are drawn, how far they may clip, and what they may not clip into. C2 then holds reservations to drawn boxes, so a spill can't close a doorway or a path. C3 lets builders try a feature spot without exceptions, as they already can for entities. Opening trims (O1) then draw doors and windows only where no perpendicular wall or slab covers them, and strip fillers (O2) close the recess a trim can leave beside them. Openings too small (O3) are then reported as errors: a window must keep some glass, and a passable opening must fit the player. Notch fillers (O4) then treat a hole as a missing face, closing the gaps it left. Missing blocks (O5) then keep a wall's top level where a block of the platform on it is missing.
 
 Design background:
 - `MAP-NOTES.md` D10 (entity types and collision), D11 (reservations) and D12 (object links);
@@ -25,6 +25,8 @@ Design background:
 - O2 built 2026-12-17 (library only; the editor app draws the strip fillers as notch fillers, by key).
 - O3 designed 2026-12-17; built 2026-12-17 (library only; the editor app lists issues generically).
 - O4 built 2026-12-17 (library only; the editor app draws fillers by key).
+- O5 designed 2026-12-17; built 2026-12-17 (library only; the editor app draws fillers by key).
+- O6 noted 2026-12-17; not designed.
 - Stop after every phase.
 
 ## Goals
@@ -476,6 +478,50 @@ Steps 1–3 are independent, so each is reported when it applies (one issue each
 
 **Holes in notch fillers (O4, built).** `NotchFillers` counted hole faces as panels, so a hole could leave a notch gap of its own: beside a wall, the wall's foot over a floor hole stayed cut short. A hole draws nothing, so its faces now count as missing (`Arm.At` gives them no thickness), as in `OpeningTrims` and `OpeningFillers`. Other openings' faces stay panels, their frames being as deep as their walls. Staleness needs nothing new: adding or removing a hole stamps its faces.
 
+![Isometric cut through a hole beside a 0.5 m wall, in a 0.4 m floor and in a 0.4 m ceiling: before O4 a 0.25 × 0.20 m gap stays open under the wall's foot or above its top, since the hole's face counted as a slab panel; after O4 a notch filler closes it, flush with the slab](img/hole-notch-fillers.svg)
+
+**Missing blocks (O5, built).** A wall under a platform's edge ends at the platform's centre plane. Beside a slab face, a notch filler carries the outer half of the wall's top up to the slab's top, so the rim is level. Where a block of the platform is missing, no slab touches the wall's top, the edge has no core, and before O5 nothing was filled: the top stayed half a slab lower than beside it, over the wall's full thickness.
+
+![Before O5, a 3 × 3 platform on walls: with all nine blocks the rim is level; with a corner or a side block missing, the wall's top along that block is a notch 0.5 m wide and 0.2 m deep](img/platform-missing-block-notch.svg)
+
+Checked against `NotchFillers` before O5: a missing face and a hole gave the same result, and so did the mirror case, a wall standing on the platform's edge (its foot stayed half a slab too high). Walls that follow the reduced outline have no notch. Until O4 a hole still raised the outer half, so O4 made this case worse for holes.
+
+- **Why not follow the wall.** "Raise a low top within N metres of a raised one" needs no new idea, but it can't tell a missing block from a wall that merely leaves the platform. A yard wall joining the corner makes the low run any length, so either the single missing block isn't filled or the yard wall is raised too. A cap that cuts a run in the middle only moves the step. So the rule looks at the **missing area**, not at the wall.
+- **Positions.** On one Z plane, a position is a 1×1 face address. It is *slab* when its face is a panel, else *missing* (cleared, never set, or cut by a hole). Each side of a missing position is **slab** (the position across is slab, whether or not a wall runs between), else **wall** (a wall panel stands on or hangs under that side), else **open**.
+- **Single missing block (user decision: always filled).** A missing position with at least one slab side, and either
+  - no open side; or
+  - exactly one open side, the position across it having no slab side, and either two or more slab sides, or nothing at all (no slab, no wall) round the position across.
+- **Pocket (larger gaps; user decision: up to 4 blocks, at least half enclosed by slab).** Missing positions connected across open sides. A position across an open side joins when it has a slab or wall side of its own; otherwise that side is a leak. A pocket is filled when it has at most `MissingBlocks.MaxPocketBlocks` (4) positions, no leak, and slab on at least half of its sides. The search stops at the limit, so its cost and reach are bounded.
+- **All or nothing.** A pocket is filled along all its walls or not at all, so the rule never makes a new step inside a gap. A single block's fill ends where the block ends: a wall that runs on past it keeps its own height, as beside a whole platform.
+- **What is filled.** A filled position counts as a **virtual slab** (a stand-in): it lends its half-thickness to the cores of the horizontal edges round it and of their vertices, but covers nothing. Where a wall has a gap on both sides, the thicker of the two counts, as between two slabs. The existing edge and vertex rules then give the boxes, with the corner squares, the cuts past perpendicular panels and no overlaps: over a low top, the wall's full thickness from the plane to the slab's top. A side without a wall has no core, so the gap itself stays open. The fill stays within the wall's footprint, so it takes nothing more from the gap's clear width.
+- **Height and finish (user decision).** The thinnest slab on the gap's slab sides, so the fill never stands above both its neighbours. Its finish is that slab's, on the filled side (the notch rule: walls never look taller); of equally thin slabs, the one at the lowest (X, then Y) position.
+- **Both ways.** The virtual slab has both halves, so a wall hanging under the plane is filled up and a wall standing on it is filled down. A wall passing through the plane is already covered, except where its two parts differ in thickness; there it gets the same step as beside a slab.
+- **Holes count like missing blocks (user decision)**, as everywhere since O4.
+- **Searched only where it can matter:** at a horizontal edge with no slab on either side, whose wall parts above and below the plane differ in thickness (a free top or foot, or a step). Equal parts leave nothing uncovered, and a slab beside the edge borders the gap itself, so the thinnest one can't be thicker. Room walls at mid-height and outer walls on a floor cost nothing more.
+- **Staleness.** A search reads at most `MissingBlocks.Reach` (4) cells away. Fillers whose computation searched carry a source box grown by that much in X and Y, every other filler the same box as before, so ordinary edits redo no more than they did.
+
+The rule was tried as a prototype on these plans:
+
+![Sixteen plan views of platforms on walls with missing blocks, showing which low wall tops are raised when only single blocks are filled (A) and when pockets of up to four blocks are (B, built)](img/missing-block-cases.svg)
+
+| Case | A: single only | B: pockets up to 4 (built) | Why |
+| --- | --- | --- | --- |
+| Corner block, side block, end of a 1-wide strip, walls all round | raised | raised | a closed single block |
+| Corner block with a wall on one side only, also when that wall runs on | raised | raised | two slab sides, one open side leading out |
+| Corner block with a yard wall joining the corner | the block's walls only | the same | the yard wall borders no gap |
+| Two blocks, three side blocks, a 2 × 2 corner | low | raised | slab on at least half of the sides |
+| A whole end row missing | low | low | 3 of 8 sides are slab: as likely a smaller platform beside a roofless strip |
+| Walled yard with a little roof, long roofless corridor | low | low | too large, or mostly walls |
+| A wall leaving the platform, for one block or more | low | low | nothing is missing there |
+| End of a 1-wide strip with a wall on one long side only | low | low | the same faces as a wall running on one block past the platform |
+
+The last row is the one exception to "a single missing block is always filled": the faces are the same as in the row above it, so no rule can tell the two apart. It stays low, since a wall leaving a platform is the likelier meaning.
+
+**Other limits:**
+- **Only the same plane counts.** A platform one storey up or down lends nothing.
+- **Rims over missing wall blocks** are left to O6. The slab's rim has the same gap where a wall block under it is missing or cut by a hole: the outer half of the wall's thickness stays unfilled above it. The same idea would work on X and Y planes, but a passage is usually two or more rows high and open on purpose.
+- **Nothing is validated.** Like every notch filler, a raised top is drawn only; an entity placed by hand close above a low top can clip it.
+
 **Consequences:**
 - One or two more pieces beside a trimmed opening; an opening can own several pieces, so tests pick its piece by key.
 - No data or format change; the editor app draws the fillers as it draws notch fillers.
@@ -693,10 +739,28 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
   - code: `NotchFillers.Arm.At` treats a face cut by a hole as missing (`OpeningTrims.IsHole`); class remarks updated;
   - docs: `UNDERTAKING_03.md` (notch filler pieces: holes are not panels);
   - tests:
-    - `NotchFillersTests`: a wall on a floor with a hole on one side fills under the wall's foot on the hole's side (the slab's bottom finish); a hole equals a missing face, at an edge and at a room corner (vertex and its six edges); the random coverage configurations include holes (no gap, no overlap); a window at a corner still counts as its wall;
+    - `NotchFillersTests`: a wall on a floor with a hole on one side fills under the wall's foot on the hole's side (the slab's bottom finish), and a wall under a roof with a hole on one side fills above its top (the roof's top finish); a hole equals a missing face, at an edge and at a room corner (vertex and its six edges); the random coverage configurations include holes (no gap, no overlap); a window at a corner still counts as its wall;
     - `MapRealizerPlaceholderTests`: a hole cut beside the wall after realization adds the foot filler as a full realization does, and removing it restores the pieces; on completed maps (20 seeds, with holes) no filler, notch or strip, overlaps another filler, an opening piece or a face panel;
     - mutations: holes still panels, every opening absent, vertices still counting holes.
   - Confirmed in the app (after a pack): no notch where a wall meets the climb's roof hole.
+
+- **O5. Missing blocks** (built 2026-12-17; see History):
+  - code:
+    - new `Internal/Generator/Map/Realizers/MissingBlocks.cs`: `TryGetSlab` gives the slab a missing Z-plane position stands in for, or none (pocket, then single block); `MaxPocketBlocks`, `Reach`;
+    - `NotchFillers`: `EdgeArms` gains `StandIn` (widens the core, covers nothing, gives the finish when no slab is there) and `NeedsStandIn` (whether to search); `VertexFaces` holds the stand-ins of its four horizontal edges; `EdgeSearchCells` and `VertexSearchCells` (the grown boxes); `PanelHalf` shared with `MissingBlocks`;
+    - `MapRealizerPlaceholder`: fillers are computed when their grown box reaches a dirty chunk and added when their own box does, which is what removal tests; `FillerCandidates` marks the corners of X faces too, since the middle of a longer gap along an X wall touches no Y or Z face;
+  - docs: MAP-NOTES D7, `UNDERTAKING_02.md` and `UNDERTAKING_03.md` (notch fillers);
+  - tests:
+    - `PlatformPlan` (helper): platforms built from small drawn plans, turned, with gaps open or cut by holes, walls under or on them;
+    - `MissingBlocksTests`: every case of the table and more (the limit and one over it, exactly half and less than half slab, a leak, slab across walls, an inner block), each in 16 variants and asked at every position; mixed thicknesses, tie order, the reach;
+    - `NotchFillersTests`: exact boxes over a low top and at a raised foot; a level rim with a corner, a side or both missing; a yard wall at the corner; thin slabs; a wall between two gaps; a thin wall on a thick one; nothing where there is no gap or no free top; source boxes; on random platforms every core is covered, nothing overlaps, and no slab change outside a filler's box affects it;
+    - `MapRealizerPlaceholderTests`: a 3-block gap along an X wall is raised along its whole length; a block cleared, restored and holed, changes at a gap's far end in the next chunk, and random slab edits across chunk borders equal a full realization;
+    - mutations: 23, over the gap rules, the stand-in, the boxes and the candidate scan.
+  - Confirmed in the app (after a pack): the rim of a platform with a missing corner or side block is level.
+- **O6. Slab rims over missing wall blocks** (noted 2026-12-17, user decision to keep it out of O5; not designed, do not execute without an explicit command):
+  - the fault: where a wall block under a platform's edge is missing or cut by a hole, the slab's rim there lacks the outer half of the wall's thickness, so it steps back beside the rim over the wall (the fillers of the 3 × 3 platform with one wall block missing confirm it);
+  - idea: `MissingBlocks` on X and Y planes, the slab's free edge taking its stand-in from the wall faces round the gap;
+  - to decide: gaps are usually passages two or more rows high, so counting blocks needs another limit; which openings are left open on purpose and should keep a stepped rim; whether a recess over a passage looks wrong at all once seen in the app.
 
 ## Done when
 
@@ -712,10 +776,11 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - A builder can try a feature spot without exceptions, and `AddFeature` refuses exactly what `FindFeatureConflicts` reports.
 - Door and window pieces stop at perpendicular boundaries, insets reach past them, and no recess is left beside a trimmed opening.
 - An opening with no glass, or too small for the player to walk or crawl through, is a validation error; a wide window and a double door count as one.
+- A wall's top or foot stays level with the platform's rim along a missing block, and along gaps of up to 4 blocks mostly enclosed by slab.
 
 ## Open questions
 
-- None.
+- None for O1–O5; O6 lists its own.
 
 ## History
 
@@ -796,4 +861,7 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - 2026-12-17: O2 built (user command). New engine-neutral `OpeningFillers` (next to `NotchFillers`) gives an opening's strip fillers. `MapRealizerPlaceholder` appends them after the opening's piece, with filler keys and source `Opening`. `OpeningTrims` ignores faces cut by a hole. Picture regenerated: the corner plan shows the strip filler. Tests: `OpeningFillersTests` (15), five realizer tests, including completed maps over 20 seeds where no strip filler overlaps a filler, opening piece or face panel. A hole case in `OpeningTrimsTests`. Mutation checks: every planned one caught. "No splits at grid lines" survived at first, so a finish-per-row test was added. Library: build clean, 4132 tests passed. Seed sweep: no errors or warnings, mean pieces 221.2 → 224.0, entities 16.5 unchanged. The editor app needs no change. Seeing it there waits for a pack.
 - 2026-12-17: O3 designed (user request: an error when the useful part of a door or window is too small; a window must not be all frame, a door must let the player through, and a window may be part of a wide window). User decisions: every passable kind is checked, Doorway and Arch at a walking size, Hatch, Vent and Hole at a crawling size; the thresholds live in `CnfValidMapOpt`; a run of joined openings counts as one for every kind, so joined doorways are a double door. The clear span is the rect less `max(inset, trim)` per edge; inner joints ignore insets but split at a perpendicular boundary. Do not execute without an explicit command.
 - 2026-12-17: O3 built (user command). `CnfValidMapOpt` gained the four opening minimums. New `OpeningClearance` gives runs of joined openings and their clear size. `MapObjectChecks` reports `MapOpeningTooSmall`. While planning, the user decided that one-row doorways and arches are crawlspaces, so the one-storey `Passages` fixture stays valid unmodified. One existing test (a doorway left 0.1 × 0.2 m clear) now expects the new error (user decision). Tests: `OpeningClearanceTests` (9), 20 validator tests in `MapObjectChecksTests.OpeningClearanceTests`, and option tests. All 7 mutations caught; the tolerance mutation needed a boundary test first. Library: build clean, 4171 tests passed. Seed sweep: no errors or warnings, entities 16.5 and pieces 224.0 unchanged. The editor app needs no change.
-- 2026-12-17: O4 built (user request: fix `NotchFillers` counting hole faces as panels, left out of O2). `Arm.At` gives a face cut by a hole no thickness, so a hole counts as a missing face. Tests: three new `NotchFillersTests`, holes in the random coverage configurations, a realizer test cutting and removing a hole beside a wall, and the completed-map overlap check broadened from strip fillers to every filler. Mutations: all three caught. Library: build clean, 4175 tests passed. Seed sweep: no errors or warnings, entities 16.5 unchanged. Mean pieces fell from 224.0 to 223.7, not up as expected: the placeholder's roof hole lies by the outer wall, where the roof is on one side only. Counted as roof, the hole face made the wall top an L corner with a filler; counted as missing, the wall just ends there. The editor app needs no change.
+- 2026-12-17: O4 built (user request: fix `NotchFillers` counting hole faces as panels, left out of O2). `Arm.At` gives a face cut by a hole no thickness, so a hole counts as a missing face. Tests: four new `NotchFillersTests`, holes in the random coverage configurations, a realizer test cutting and removing a hole beside a wall, and the completed-map overlap check broadened from strip fillers to every filler. Mutations: all three caught. Library: build clean, 4176 tests passed. Seed sweep: no errors or warnings, entities 16.5 unchanged. Mean pieces fell from 224.0 to 223.7, not up as expected: the placeholder's roof hole lies by the outer wall, where the roof is on one side only. Counted as roof, the hole face made the wall top an L corner with a filler; counted as missing, the wall just ends there. The editor app needs no change.
+- 2026-12-17: O5 designed (user request: a platform with a missing corner or side block has a notch along the wall under it). User decision: a single missing block is always filled. Running `NotchFillers` on a 3 × 3 platform confirmed the notch for missing faces, holes and walls standing on the platform, and the same kind of gap at a slab rim over a missing wall block. The rule looks at the missing area instead of the wall's length, and was tried as a prototype on sixteen plans; trying them changed the single-block test, which had missed a corner block whose one wall runs on past the platform. How far larger gaps are filled, mixed slab thicknesses, holes and rims over missing wall blocks are open questions 1–4.
+- 2026-12-17: O5's questions answered (user decisions, all as recommended): gaps of up to 4 blocks with slab on at least half of their sides are filled, all or nothing; the thinnest slab round a gap gives height and finish; holes count like missing blocks; slab rims over missing wall blocks are left to a later phase, noted as O6.
+- 2026-12-17: O5 built (approved plan). New `MissingBlocks`; `NotchFillers` takes a stand-in slab at free wall tops and feet; the placeholder realizer tests each filler's own box and scans X faces too. Two details changed from the design: the search reaches 4 cells, not 5, since a full pocket fails without reading the next position's sides; and the source box grows only for fillers that searched, so existing redo areas and tests stay as they were. No existing test was changed. Tests: 55 new. Four of 23 mutations survived at first (the boxes of vertices and of edges whose end searched, the reach, the corner's finish), which led to the test that no slab change outside a filler's box affects it; all are caught now. Library: build clean, 4231 tests passed. Seed sweep (10000 runs, old and new build in turn, three times each): no errors or warnings; mean generation time 14.5 ms before and 14.6 after, within the spread between runs; entities 16.5 unchanged; mean pieces 223.7 → 224.3: 2050 maps gain 2 or 5 pieces, where the roof hole lies by one outer wall or in a corner. The editor app needs no change (its tests pass).

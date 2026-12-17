@@ -314,7 +314,7 @@ internal static class MapRealizerPlaceholder
   }
 
   /// <summary>
-  /// Notch fillers of every grid vertex and edge whose dependency cells reach a dirty chunk of the space. Candidates are
+  /// Notch fillers of every grid vertex and edge that depend on a dirty chunk of the space. Candidates are
   /// the corners of the faces with a boundary in the dirty chunks and their neighbours (a filler needs faces, and every
   /// face around a vertex has it as a corner), visited in (Z, Y, X) order.
   /// </summary>
@@ -361,25 +361,26 @@ internal static class MapRealizerPlaceholder
   }
 
   /// <summary>
-  /// Fillers of a vertex and of its edges along +X, +Y and +Z whose dependency cells reach a dirty chunk. Each of those
-  /// boxes holds the vertex's own cell, so when its chunk is dirty (<paramref name="ownChunkDirty"/>) all of them do.
+  /// Fillers of a vertex and of its edges along +X, +Y and +Z whose cells (<see cref="NotchFiller.Cells"/>) reach a dirty
+  /// chunk: exactly those whose pieces <see cref="IsStale"/> removed, and new ones. Each of those boxes holds the
+  /// vertex's own cell, so when its chunk is dirty (<paramref name="ownChunkDirty"/>) all of them do.
   /// </summary>
   private static void AddVertexFillers(LevelMapEditor editor, ref SpaceAccessor faces, FillerKeyIds keys, int spaceId,
     Dictionary<int, DirtySet> dirty, LilPoint vertex, bool ownChunkDirty)
   {
     var map = editor.Map;
-    if (ownChunkDirty || Touches(dirty, spaceId, NotchFillers.VertexCells(vertex)))
-      AddFillers(editor, keys, spaceId, NotchFillers.ForVertex(map, ref faces, vertex));
-    // The dependency box is known up front, so edges away from dirty chunks are skipped before any face is read.
+    if (ownChunkDirty || Touches(dirty, spaceId, NotchFillers.VertexSearchCells(vertex)))
+      AddFillers(editor, keys, spaceId, NotchFillers.ForVertex(map, ref faces, vertex), dirty, ownChunkDirty);
+    // The largest possible box is known up front, so edges away from dirty chunks are skipped before any face is read.
     foreach (var axis in NotchFillers.Axes)
     {
-      if (ownChunkDirty || Touches(dirty, spaceId, NotchFillers.EdgeCells(vertex, axis)))
-        AddFillers(editor, keys, spaceId, NotchFillers.ForEdge(map, ref faces, vertex, axis));
+      if (ownChunkDirty || Touches(dirty, spaceId, NotchFillers.EdgeSearchCells(vertex, axis)))
+        AddFillers(editor, keys, spaceId, NotchFillers.ForEdge(map, ref faces, vertex, axis), dirty, ownChunkDirty);
     }
   }
 
   /// <summary>
-  /// Candidate vertices of notch fillers in one space: the corners of every Y and Z face with a boundary in the dirty
+  /// Candidate vertices of notch fillers in one space: the corners of every face with a boundary in the dirty
   /// chunks and their 26 neighbours, as one bitmap per chunk (a vertex belongs to the chunk of the cell it is the minimum corner of,
   /// bit <see cref="ChunkAddressing.LocalIndex(LilPoint)"/>). Reused across the spaces of one realization.
   /// </summary>
@@ -429,9 +430,9 @@ internal static class MapRealizerPlaceholder
     }
 
     /// <summary>
-    /// Mark the 4 corners of every Y and Z face with a boundary in a chunk. X faces are skipped: a filler needs faces on
-    /// two planes through its vertex (an edge's two planes, or all three at a vertex), so one of them is a Y or Z plane,
-    /// whose face there has the vertex as a corner.
+    /// Mark the 4 corners of every face with a boundary in a chunk. A filler always has a face with its vertex as a
+    /// corner, but along a gap in a slab (<see cref="MissingBlocks"/>) that may be the wall's alone, so no axis can be
+    /// skipped.
     /// </summary>
     private void MarkCorners(LilGeometryChunk chunk)
     {
@@ -439,10 +440,12 @@ internal static class MapRealizerPlaceholder
       for (var cellIndex = 0; cellIndex < ChunkAddressing.CellsPerChunk; cellIndex++)
       {
         var faceIndex = cellIndex * ChunkAddressing.FacesPerCell;
+        var x = faces[faceIndex + (int)EnDimension.X].BoundaryType != 0;
         var (y, z) = (faces[faceIndex + (int)EnDimension.Y].BoundaryType != 0, faces[faceIndex + (int)EnDimension.Z].BoundaryType != 0);
-        if (!y && !z) continue;
+        if (!x && !y && !z) continue;
         var cell = ChunkAddressing.CellAt(chunk.Origin, cellIndex);
         // A face ⊥ an axis has its corners at the cell, moved by 0 or 1 along both other axes.
+        if (x) MarkFace(cell, 0, 1, 1);
         if (y) MarkFace(cell, 1, 0, 1);
         if (z) MarkFace(cell, 1, 1, 0);
       }
@@ -509,12 +512,17 @@ internal static class MapRealizerPlaceholder
     }
   }
 
-  /// <summary>One piece per filler: <see cref="FillerKey"/> when its three finishes are equal, else <see cref="Filler3Key"/>.</summary>
-  private static void AddFillers(LevelMapEditor editor, FillerKeyIds keys, int spaceId, IReadOnlyList<NotchFiller> fillers)
+  /// <summary>
+  /// One piece per filler whose cells reach a dirty chunk (all of them when <paramref name="allDirty"/>):
+  /// <see cref="FillerKey"/> when its three finishes are equal, else <see cref="Filler3Key"/>.
+  /// </summary>
+  private static void AddFillers(LevelMapEditor editor, FillerKeyIds keys, int spaceId, IReadOnlyList<NotchFiller> fillers,
+    Dictionary<int, DirtySet> dirty, bool allDirty)
   {
     for (var index = 0; index < fillers.Count; index++)
     {
       var filler = fillers[index];
+      if (!allDirty && !Touches(dirty, spaceId, filler.Cells)) continue;
       editor.AddPiece(keys.Of(filler.Finishes), spaceId, filler.Min, Quaternion.Identity, filler.Max - filler.Min,
         new LilPieceSource(EnPieceSource.Cells, filler.Cells, null, 0), filler.Finishes);
     }
