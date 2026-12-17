@@ -5,8 +5,8 @@ using static LostInLimbo.LevelGen.Tests.Generator.Map.Realizers.HousePlan;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Realizers;
 
-/// <summary>Tests of <see cref="MissingWallBlocks"/>: which rims and wall ends border a gap, and the wall it stands in for.</summary>
-public sealed class MissingWallBlocksTests
+/// <summary>Tests of <see cref="GapRuns"/>: which rims and wall ends border a gap, and the wall it stands in for.</summary>
+public sealed class GapRunsTests
 {
   /// <summary>A house, its missing faces, and the rim edges and wall ends expected to border a gap (all in the house's frame).</summary>
   private sealed record Case(IEnumerable<LilFaceRef> Whole, LilFaceRef[] Gaps, LilFaceRef[] Rims, params LilPoint[] Ends);
@@ -139,7 +139,7 @@ public sealed class MissingWallBlocksTests
   {
     var faces = plan.Space.CreateAccessor();
     var axis = edge.Axis == EnDimension.X ? EnDimension.Y : EnDimension.X;
-    var found = MissingWallBlocks.TryGetRimWall(plan.Map, ref faces, edge.Cell, axis, out var wall, out var half);
+    var found = GapRuns.TryGetRimWall(plan.Map, ref faces, edge.Cell, axis, out var wall, out var half);
     return (found, wall, half);
   }
 
@@ -147,7 +147,7 @@ public sealed class MissingWallBlocksTests
   private static (bool Found, LilFace Wall, float Half) AskEnd(HousePlan plan, LilPoint start)
   {
     var faces = plan.Space.CreateAccessor();
-    var found = MissingWallBlocks.TryGetEndWall(plan.Map, ref faces, start, out var wall, out var half);
+    var found = GapRuns.TryGetEndWall(plan.Map, ref faces, start, out var wall, out var half);
     return (found, wall, half);
   }
 
@@ -187,7 +187,7 @@ public sealed class MissingWallBlocksTests
   }
 
   [Fact]
-  public void TryGetRimWall_WallsOfTwoThicknesses_GivesTheThinnestAtTheStraightEnds_FromEveryBlock()
+  public void TryGetRimWall_WallsOfTwoThicknesses_GivesEachPartTheWallInLineWithIt()
   {
     for (var turns = 0; turns < 4; turns++)
     {
@@ -197,13 +197,28 @@ public sealed class MissingWallBlocksTests
         var plan = new HousePlan(House(), [X(3, 1, -1), X(3, 2, -1), Y(2, 3, -1)], turns);
         plan.Set(plan.At(thin), thin: true);
 
-        // Act/Assert: Every block of the run takes the thin one.
+        // Act/Assert: Every block of the part in line with it takes the thin one, the other part the thick one.
         foreach (var edge in new[] { X(3, 1, 0), X(3, 2, 0), Y(2, 3, 0) })
         {
-          var (found, wall, half) = AskRim(plan, plan.At(edge));
-          Assert.True((found, wall.BoundaryType, half) == (true, plan.ThinType, ThinWall / 2), $"{turns} turns, thin {thin}, {edge}: {wall}, {half}.");
+          var (found, _, half) = AskRim(plan, plan.At(edge));
+          Assert.True((found, half) == (true, (edge.Axis == thin.Axis ? ThinWall : Wall) / 2), $"{turns} turns, thin {thin}, {edge}: {found}, {half}.");
         }
       }
+    }
+  }
+
+  [Fact]
+  public void TryGetRimWall_PartWithoutAWallInLine_GivesTheThinnestOfAll()
+  {
+    for (var turns = 0; turns < 4; turns++)
+    {
+      // Arrange: The open end of a strip: the part across it meets no wall in line; one of the two others is thin.
+      var plan = new HousePlan(House(sizeY: 1), [Y(2, 0, -1), X(3, 0, -1), Y(2, 1, -1)], turns);
+      plan.Set(plan.At(Y(1, 1, -1)), thin: true);
+
+      // Act/Assert
+      foreach (var (edge, thickness) in new[] { (Y(2, 0, 0), Wall), (X(3, 0, 0), ThinWall), (Y(2, 1, 0), ThinWall) })
+        Assert.True(AskRim(plan, plan.At(edge)).Half == thickness / 2, $"{turns} turns, {edge}: {AskRim(plan, plan.At(edge))}.");
     }
   }
 
@@ -223,15 +238,15 @@ public sealed class MissingWallBlocksTests
   {
     for (var turns = 0; turns < 4; turns++)
     {
-      // Arrange: An open corner; the walls at its two ends have finishes of their own.
-      var plan = new HousePlan(House(), [X(3, 1, -1), X(3, 2, -1), Y(2, 3, -1)], turns);
-      var ends = new[] { plan.At(X(3, 0, -1)), plan.At(Y(1, 3, -1)) };
+      // Arrange: A gate 2 blocks wide; the walls at its two ends have finishes of their own.
+      var plan = new HousePlan(House(sizeY: 4), [X(3, 1, -1), X(3, 2, -1)], turns);
+      var ends = new[] { plan.At(X(3, 0, -1)), plan.At(X(3, 3, -1)) };
       foreach (var (end, index) in ends.Select((end, index) => (end, index)))
         plan.Editor.SetFace(1, end, new LilFace(plan.WallType, (ushort)(index + 1), (ushort)(index + 1), 0));
       var first = ends.OrderBy(end => end.Cell.X).ThenBy(end => end.Cell.Y).First();
 
       // Act/Assert: The same one from every block.
-      foreach (var edge in new[] { X(3, 1, 0), X(3, 2, 0), Y(2, 3, 0) })
+      foreach (var edge in new[] { X(3, 1, 0), X(3, 2, 0) })
         Assert.True(plan.Space.GetFace(first) == AskRim(plan, plan.At(edge)).Wall, $"{turns} turns, {edge}.");
     }
   }
@@ -298,11 +313,137 @@ public sealed class MissingWallBlocksTests
     }
   }
 
+  /// <summary>Thicknesses of the panels crossing a followed plane, by their normal in the scene, metres.</summary>
+  private const float CrossingX = 0.5f, CrossingY = 0.3f;
+
+  /// <summary>
+  /// A gap drawn at a slab of cells from (0, 0) on Z = 0: its missing blocks are the edges without a wall that the run
+  /// follows; the number of its ends in line, and whether it turns.
+  /// </summary>
+  private sealed record Run(int SizeX, int SizeY, LilFaceRef[] Crossing, LilFaceRef[] Edges, int Ends, bool Turns = false);
+
+  /// <summary>Walls under x = 8 over a range of y.</summary>
+  private static IEnumerable<LilFaceRef> SideX(int from, int to) => Enumerable.Range(from, to - from).Select(y => X(8, y, 0));
+
+  /// <summary>Walls under y = 8 over a range of x.</summary>
+  private static IEnumerable<LilFaceRef> SideY(int from, int to) => Enumerable.Range(from, to - from).Select(x => Y(x, 8, 0));
+
+  /// <summary>A gap round the corner (8, 8), of a length on each side.</summary>
+  private static Run Corner(int onX, int onY) =>
+    new(8, 8, [.. SideX(0, 8 - onX), .. SideY(0, 8 - onY)], [.. SideX(8 - onX, 8), .. SideY(8 - onY, 8)], 2, Turns: true);
+
+  /// <summary>A gap round both ends of a strip 2 or 3 wide, 1 long on each side.</summary>
+  private static Run StripEnd(int width) =>
+    new(8, width, [.. Enumerable.Range(0, 7).SelectMany(x => new[] { Y(x, 0, 0), Y(x, width, 0) })], [Y(7, 0, 0), .. SideX(0, width), Y(7, width, 0)], 2, Turns: true);
+
+  /// <summary>Gaps by name.</summary>
+  private static readonly Dictionary<string, Run> Runs = new()
+  {
+    ["1 block"] = new(8, 8, [.. SideX(0, 3), .. SideX(4, 8)], [.. SideX(3, 4)], 2),
+    ["3 blocks"] = new(8, 8, [.. SideX(0, 3), .. SideX(6, 8)], [.. SideX(3, 6)], 2),
+    ["4 blocks"] = new(8, 8, [.. SideX(0, 2), .. SideX(6, 8)], [.. SideX(2, 6)], 2),
+    ["5 blocks"] = new(8, 8, [.. SideX(0, 2), .. SideX(7, 8)], [.. SideX(2, 7)], 2),
+    ["corner, 1 and 1"] = Corner(1, 1),
+    ["corner, 2 and 2"] = Corner(2, 2),
+    ["corner, 3 and 1"] = Corner(3, 1),
+    ["corner, 4 and 1"] = Corner(4, 1),
+    ["end of a strip 2 wide"] = StripEnd(2),
+    ["end of a strip 3 wide"] = StripEnd(3),
+    ["from a panel in line to one from the side"] = new(8, 8, [.. SideX(0, 6), .. SideY(0, 8)], [.. SideX(6, 8)], 1),
+    ["between two panels from the side"] = new(8, 3, [.. Enumerable.Range(0, 8).SelectMany(x => new[] { Y(x, 0, 0), Y(x, 3, 0) })], [.. SideX(0, 3)], 0),
+    ["from a panel in line to a free corner"] = new(8, 8, [.. SideX(0, 6)], [.. SideX(6, 8), .. SideY(0, 8)], 1, Turns: true),
+  };
+
+  /// <summary>Every gap's name.</summary>
+  public static TheoryData<string> RunNames() => [.. Runs.Keys];
+
+  [Theory]
+  [MemberData(nameof(RunNames))]
+  public void TryGetPanel_GapFollowedOnEveryPlane_AnswersAlike_FromEveryBlock(string name)
+  {
+    var run = Runs[name];
+    for (var variant = 0; variant < 3 * TurnedMap.Orientations; variant++)
+    {
+      // Arrange: The gap in an orientation; its crossing panels on one side of the followed plane, the other, or both.
+      var map = new TurnedMap(variant / 3);
+      foreach (var face in SlabOn(0, run.SizeX, run.SizeY)) map.Set(face, Slab);
+      foreach (var face in run.Crossing)
+      foreach (var z in variant % 3 == 0 ? [-1] : variant % 3 == 1 ? [0] : new[] { -1, 0 })
+        map.Set(new LilFaceRef(new LilPoint(face.Cell.X, face.Cell.Y, z), face.Axis), face.Axis == EnDimension.X ? CrossingX : CrossingY);
+      var faces = map.Space.CreateAccessor();
+
+      // Two ends in line, or one along a slab's side; at most 4 blocks and 3 layers.
+      var isSlab = map.Axis(EnDimension.Z) == EnDimension.Z;
+      var layers = run.Edges.Select(edge => (edge, axis: Along(edge)))
+        .SelectMany(edge => new[] { map.Edge(edge.edge.Cell, edge.axis), map.Edge(edge.edge.Cell, edge.axis).Move(map.Axis(edge.axis), 1) }).Select(point => point.Z).ToList();
+      var isGap = run.Ends >= (isSlab && !run.Turns ? 1 : 2) && run.Edges.Length <= 4 && layers.Max() - layers.Min() <= 3;
+
+      for (var y = -1; y <= 9; y++)
+      for (var x = -1; x <= 9; x++)
+      foreach (var edge in new[] { X(x, y, 0), Y(x, y, 0) })
+      {
+        // Act: Ask at every edge of the plane.
+        var found = GapRuns.TryGetPanel(map.Map, ref faces, map.Edge(edge.Cell, Along(edge)), map.Axis(Along(edge)), map.Axis(EnDimension.Z), EnCrossingSides.Both, out _, out var half);
+
+        // Assert: The gap's edges only; each as thick as the panel in line, the thinnest one where none is.
+        var expected = !isGap || !run.Edges.Contains(edge) ? 0 : run.Crossing.Any(panel => panel.Axis == edge.Axis) && edge.Axis == EnDimension.X ? CrossingX / 2 : CrossingY / 2;
+        Assert.True((expected > 0, expected) == (found, half), $"{name}, variant {variant}, {edge}: {found}, {half}, expected {expected}.");
+      }
+    }
+  }
+
+  /// <summary>Direction of an edge named like a wall.</summary>
+  private static EnDimension Along(LilFaceRef edge) => edge.Axis == EnDimension.X ? EnDimension.Y : EnDimension.X;
+
+  [Theory]
+  // Blocks missing above a wall 8 long from y = 2; walls standing on it before and after them; a wall that meets its far end.
+  [InlineData(1, true, true, false, true)]
+  [InlineData(4, true, true, false, true)]
+  [InlineData(5, true, true, false, false)]
+  [InlineData(6, true, false, true, false)]
+  [InlineData(2, false, true, false, false)]
+  public void TryGetWallBeside_BlocksMissingOnAWall_FindsItsParts(int missing, bool isBefore, bool isAfter, bool isMet, bool expected)
+  {
+    AssertWallBeside(missing, 2, isBefore, isAfter, isMet, expected);
+  }
+
+  [Theory]
+  [InlineData(3, true, true, true)]
+  [InlineData(3, true, false, false)]
+  [InlineData(3, false, true, false)]
+  public void TryGetWallBeside_BlocksMissingUpToTheWallsEnd_NeedAWallThere(int missing, bool isBefore, bool isMet, bool expected)
+  {
+    AssertWallBeside(missing, 8 - missing, isBefore, false, isMet, expected);
+  }
+
+  /// <summary>Ask at every missing block on a wall on x = 3 from y = 0 to 8, above it and, upside down, below it.</summary>
+  private static void AssertWallBeside(int missing, int first, bool isBefore, bool isAfter, bool isMet, bool expected)
+  {
+    for (var turns = 0; turns < 4; turns++)
+    foreach (var side in new[] { -1, 1 })
+    {
+      // Arrange: The wall, what stands on it (or hangs from it) beside the missing blocks, and a wall across its end there.
+      var layer = side > 0 ? 0 : -1;
+      var wall = Enumerable.Range(0, 8).Select(y => X(3, y, -1 - layer));
+      var standing = Enumerable.Range(0, 8).Where(y => isBefore && y < first || isAfter && y >= first + missing).Select(y => X(3, y, layer));
+      var plan = new HousePlan(wall.Concat(standing).Concat(isMet ? [Y(2, 8, layer)] : []), [], turns);
+      var faces = plan.Space.CreateAccessor();
+
+      // Act/Assert: The same from every block.
+      for (var y = first; y < first + missing; y++)
+      {
+        var edge = plan.At(X(3, y, 0));
+        var found = GapRuns.TryGetWallBeside(plan.Map, ref faces, edge.Cell, Along(edge), side, out var face);
+        Assert.True((expected, expected ? plan.WallType : (ushort)0) == (found, face.BoundaryType), $"{turns} turns, side {side}, y {y}: {found}, {face}.");
+      }
+    }
+  }
+
   [Fact]
   public void Reaches_StayWithinANeighbouringChunk()
   {
     // Assert: A realizer looks for fillers one chunk around a change; a search plus the edge's own cell must fit.
-    Assert.True(MissingWallBlocks.Reach + 1 < Math.Min(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY), $"Reach {MissingWallBlocks.Reach}.");
-    Assert.True(MissingWallBlocks.EndReach + 1 <= ChunkAddressing.ChunkSizeZ, $"End reach {MissingWallBlocks.EndReach}.");
+    Assert.True(GapFaces.MaxLength + 1 < Math.Min(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY), $"Reach {GapFaces.MaxLength}.");
+    Assert.True(GapFaces.MaxHeight + 1 <= ChunkAddressing.ChunkSizeZ, $"End reach {GapFaces.MaxHeight}.");
   }
 }

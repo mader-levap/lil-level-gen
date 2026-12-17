@@ -326,11 +326,13 @@ public sealed class NotchFillersTests
       // Act: Fillers of the corner vertex.
       var fillers = scene.Vertex(Origin);
 
-      // Assert: One box in the outer octant, the floor's bottom finish; the 2×2×2 cells around the vertex.
+      // Assert: One box in the outer octant, the floor's bottom finish; the 2×2×2 cells around the vertex, and those along
+      // the floor's edges where a wall under it could be missing.
       var filler = Assert.Single(fillers);
       AssertBox(filler, new Vector3(-WallX / 2, -WallY / 2, -Slab / 2), Vector3.Zero);
       Assert.Equal(LilPieceFinishes.All(scene.Bottom), filler.Finishes);
-      Assert.Equal(new LilBox(new LilPoint(-1, -1, -1), new LilPoint(2, 2, 2)), filler.Cells);
+      const int reach = GapFaces.MaxLength;
+      Assert.Equal(new LilBox(new LilPoint(-1 - reach, -1 - reach, -1), new LilPoint(2 + 2 * reach, 2 + 2 * reach, 2)), filler.Cells);
     }
 
     [Fact]
@@ -705,16 +707,21 @@ public sealed class NotchFillersTests
       // Arrange: The side block missing.
       var plan = new PlatformPlan(Platform('x', '#'));
 
-      // Act: A filler along the gap; one on the far side of the platform.
+      // Act: A filler along the gap; one on the far side of the platform, above it; one of two walls that meet.
       var raised = NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(3, 1, 0), EnDimension.Y)[0];
       var usual = Assert.Single(NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(0, 1, 0), EnDimension.Y));
 
-      // Assert: The raised one depends on every cell the search may read, the other on those around its ends.
-      const int reach = MissingBlocks.Reach;
-      Assert.Equal(new LilBox(new LilPoint(2 - reach, -reach, -1), new LilPoint(2 + 2 * reach, 3 + 2 * reach, 2)), raised.Cells);
+      var walls = new HousePlan(HousePlan.Walls(-2, 2), []);
+      var corner = Assert.Single(NotchFillers.ForEdge(walls.Map, walls.Space, new LilPoint(3, 3, -1), EnDimension.Z));
+
+      // Assert: The raised one depends on every cell the search may read, the second on those in its layers, where it asked
+      // whether a wall is missing above, the third on those around its ends.
+      const int reach = GapFaces.MaxLength;
+      Assert.Equal(new LilBox(new LilPoint(2 - reach, -reach, -1 - GapFaces.MaxHeight), new LilPoint(2 + 2 * reach, 3 + 2 * reach, 2 + 2 * GapFaces.MaxHeight)), raised.Cells);
       var search = NotchFillers.EdgeSearchCells(new LilPoint(3, 1, 0), EnDimension.Y);
       Assert.True(search.Contains(raised.Cells.Min) && search.Contains(new LilPoint(raised.Cells.Max.X - 1, raised.Cells.Max.Y - 1, raised.Cells.Max.Z - 1)), $"{search} doesn't hold {raised.Cells}.");
-      Assert.Equal(NotchFillers.EdgeCells(new LilPoint(0, 1, 0), EnDimension.Y), usual.Cells);
+      Assert.Equal(new LilBox(new LilPoint(-1 - reach, -reach, -1), new LilPoint(2 + 2 * reach, 3 + 2 * reach, 2)), usual.Cells);
+      Assert.Equal(NotchFillers.EdgeCells(new LilPoint(3, 3, -1), EnDimension.Z), corner.Cells);
     }
 
     /// <summary>A random platform on random walls, with walls of two thicknesses standing on some borders too.</summary>
@@ -748,7 +755,7 @@ public sealed class NotchFillersTests
           plan.AddWall(plan.At(size - 1, y), plan.At(size, y), standing: false);
           plan.AddWall(plan.At(y, size - 1), plan.At(y, size), standing: false);
         }
-        var length = random.Next(1, MissingBlocks.MaxPocketBlocks + 1);
+        var length = random.Next(1, GapFaces.MaxLength + 1);
         var first = random.Next(size - length + 1);
         for (var y = first; y < first + length; y++) plan.SetSlab(plan.At(size - 1, y), 0);
         var before = All(plan);
@@ -820,7 +827,7 @@ public sealed class NotchFillersTests
     }
   }
 
-  /// <summary>Rims and wall ends beside missing blocks of walls (<see cref="MissingWallBlocks"/>).</summary>
+  /// <summary>Rims and wall ends beside missing blocks of walls (<see cref="GapRuns"/>).</summary>
   public sealed class MissingWallBlockTests
   {
     /// <summary>Half the thicknesses of <see cref="HousePlan"/>.</summary>
@@ -897,11 +904,14 @@ public sealed class NotchFillersTests
       // Act: Fillers along the threshold, or along the roof's rim.
       var fillers = NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(3, 1, z), EnDimension.Y);
 
-      // Assert: Both halves of the slab go on to the wall's outer side, in the slab's finishes.
+      // Assert: Both halves of the slab go on to the wall's outer side. Top and bottom are the slab's; the sides in the
+      // passage are the wall's, those beyond it, under the floor or on the roof, the slab's.
       Assert.True(fillers.Count == 2, $"{fillers.Count} fillers.");
       AssertBox(fillers[0], new Vector3(3, 1, z - HalfSlab), new Vector3(3 + HalfWall, 2, z));
       AssertBox(fillers[1], new Vector3(3, 1, z), new Vector3(3 + HalfWall, 2, z + HalfSlab));
-      Assert.Equal((LilPieceFinishes.All(plan.Bottom), LilPieceFinishes.All(plan.Top)), (fillers[0].Finishes, fillers[1].Finishes));
+      LilPieceFinishes Beside(ushort slab) => new(plan.WallFinish, plan.WallFinish, slab);
+      var expected = z == 0 ? (Beside(plan.Bottom), LilPieceFinishes.All(plan.Top)) : (LilPieceFinishes.All(plan.Bottom), Beside(plan.Top));
+      Assert.Equal(expected, (fillers[0].Finishes, fillers[1].Finishes));
     }
 
     [Fact]
@@ -1029,8 +1039,8 @@ public sealed class NotchFillersTests
       if (isThin) foreach (var wall in walls[..2]) plan.Set(wall, thin: true);
       var (fillers, panels, boxes) = (All(plan), Panels(plan), Boxes(plan));
       // A side longer than 4 blocks stays; the other one then hides the corner alone.
-      var minX = sizeY > MissingWallBlocks.MaxRunBlocks ? 2 : 2 + (isThin ? HousePlan.ThinWall / 2 : HalfWall);
-      var minY = sizeX > MissingWallBlocks.MaxRunBlocks ? 2 : 2 + HalfWall;
+      var minX = sizeY > GapFaces.MaxLength ? 2 : 2 + (isThin ? HousePlan.ThinWall / 2 : HalfWall);
+      var minY = sizeX > GapFaces.MaxLength ? 2 : 2 + HalfWall;
 
       // Act/Assert: Within the roof's thickness the sides at the walls' corner move in as far as the corner does, the
       // others stay.
@@ -1059,8 +1069,8 @@ public sealed class NotchFillersTests
       // Arrange: The hole; a side that is too long stays, the other one then hides the joint alone.
       var plan = HousePlan.WallHole(sizeY, sizeZ, isThin);
       var (fillers, panels, boxes) = (All(plan), Panels(plan), Boxes(plan));
-      var minY = sizeZ > HoleSides.MaxHeight ? 2 : 2 + (isThin ? HousePlan.ThinWall / 2 : HalfWall);
-      var minZ = sizeY > HoleSides.MaxLength ? -4 : -4 + HalfSlab;
+      var minY = sizeZ > GapFaces.MaxHeight ? 2 : 2 + (isThin ? HousePlan.ThinWall / 2 : HalfWall);
+      var minZ = sizeY > GapFaces.MaxLength ? -4 : -4 + HalfSlab;
 
       // Act/Assert: Within the wall's thickness the two sides at the joint move in as far as it does, the others stay.
       for (var y = 2.02f; y < 2 + sizeY; y += 0.06f)
@@ -1077,7 +1087,7 @@ public sealed class NotchFillersTests
     }
 
     [Fact]
-    public void ForEdge_WallHoleWithAThinnerFloorBehindIt_TakesTheMissingFloorBeforeTheHolesSide()
+    public void ForEdge_WallHoleWithAThinnerFloorBehindIt_TakesTheHolesSideBeforeTheMissingFloor()
     {
       // Arrange: A hole whose side starts at a thick floor, where the floor is missing behind it with thin floor around.
       var plan = HousePlan.WallHole(1, 1);
@@ -1088,9 +1098,9 @@ public sealed class NotchFillersTests
       // Act
       var fillers = NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(3, 2, -4), EnDimension.Y);
 
-      // Assert: As thick as the thinnest floor around the missing block.
+      // Assert: As thick as the floor in line with the side, so the hole stays a rectangle.
       Assert.True(fillers.Count > 0, "Nothing is filled.");
-      Assert.All(fillers, filler => Assert.Equal(-4 + HousePlan.ThinSlab / 2, filler.Max.Z, 4));
+      Assert.All(fillers, filler => Assert.Equal(-4 + HalfSlab, filler.Max.Z, 4));
     }
 
     [Theory]
@@ -1196,8 +1206,8 @@ public sealed class NotchFillersTests
       // Assert: The rim depends on cells farther along X and Y only, the wall's end on cells above and below too.
       var (rimCells, endCells) = (NotchFillers.EdgeCells(new LilPoint(3, 2, 0), EnDimension.Y), NotchFillers.EdgeCells(new LilPoint(3, 3, -1), EnDimension.Z));
       Assert.Equal((rimCells.Min.Z, rimCells.Size.Z), (rim.Cells.Min.Z, rim.Cells.Size.Z));
-      Assert.True(rim.Cells.Min.X <= rimCells.Min.X - MissingWallBlocks.Reach, $"{rim.Cells}");
-      Assert.Equal((endCells.Min.Z - MissingWallBlocks.EndReach, endCells.Size.Z + 2 * MissingWallBlocks.EndReach), (end.Cells.Min.Z, end.Cells.Size.Z));
+      Assert.True(rim.Cells.Min.X <= rimCells.Min.X - GapFaces.MaxLength, $"{rim.Cells}");
+      Assert.Equal((endCells.Min.Z - GapFaces.MaxHeight, endCells.Size.Z + 2 * GapFaces.MaxHeight), (end.Cells.Min.Z, end.Cells.Size.Z));
     }
 
     [Fact]
@@ -1281,8 +1291,8 @@ public sealed class NotchFillersTests
           };
           var halfB = MathF.Max(Half(plan, start, b), Half(plan, start.Move(c, -1), b));
           var halfC = MathF.Max(Half(plan, start, c), Half(plan, start.Move(b, -1), c));
-          if (axis != EnDimension.Z && halfB == 0 && MissingWallBlocks.TryGetRimWall(plan.Map, ref faces, start, axis, out _, out halfB)) rims++;
-          if (axis == EnDimension.Z && (halfB == 0 || halfC == 0) && MissingWallBlocks.TryGetEndWall(plan.Map, ref faces, start, out _, out var end))
+          if (axis != EnDimension.Z && halfB == 0 && GapRuns.TryGetRimWall(plan.Map, ref faces, start, axis, out _, out halfB)) rims++;
+          if (axis == EnDimension.Z && (halfB == 0 || halfC == 0) && GapRuns.TryGetEndWall(plan.Map, ref faces, start, out _, out var end))
           {
             ends++;
             if (halfB == 0) halfB = end;
@@ -1297,6 +1307,7 @@ public sealed class NotchFillersTests
             {
               MissingBlocks.TryGetPanel(plan.Map, ref faces, start.Move(present, -1), missing, out _, out var one);
               MissingBlocks.TryGetPanel(plan.Map, ref faces, start, missing, out _, out var other);
+              if (one + other == 0 && minusHalf * plusHalf == 0) GapRuns.TryGetPanel(plan.Map, ref faces, start, axis, present, EnCrossingSides.Both, out _, out one);
               if (halfB == 0) halfB = MathF.Max(one, other);
               else halfC = MathF.Max(one, other);
               if (one + other > 0) steps++;
@@ -1313,6 +1324,108 @@ public sealed class NotchFillersTests
         }
       }
       Assert.True(rims > 50 && ends > 10 && steps > 50, $"Only {rims} rims, {ends} wall ends and {steps} others at a gap were tried.");
+    }
+  }
+
+  /// <summary>Finishes of fillers beside slabs: the wall's where one is missing, else the slab's.</summary>
+  public sealed class FinishTests
+  {
+    /// <summary>Finishes a filler may have: the slab's bottom or top on every side, or a wall's on the sides of those.</summary>
+    private static string Name(HousePlan plan, LilPieceFinishes finishes)
+    {
+      if (finishes == LilPieceFinishes.All(plan.Bottom)) return "bottom";
+      if (finishes == LilPieceFinishes.All(plan.Top)) return "top";
+      if (finishes == new LilPieceFinishes(plan.WallFinish, plan.WallFinish, plan.Bottom)) return "wall, bottom";
+      if (finishes == new LilPieceFinishes(plan.WallFinish, plan.WallFinish, plan.Top)) return "wall, top";
+      return finishes == LilPieceFinishes.All(plan.WallFinish) ? "wall" : $"{finishes}";
+    }
+
+    /// <summary>A house 4 wide and 4 high with another storey on it, by name, with its gaps.</summary>
+    private static HousePlan Plan(string name)
+    {
+      var house = HousePlan.House(sizeY: 4, height: 4).ToList();
+      var storeys = house.Concat(HousePlan.Walls(0, 2, sizeY: 4)).Concat(HousePlan.SlabOn(2, 3, 4)).ToList();
+      LilFaceRef[] Row(int z, int from, int count) => [.. Enumerable.Range(from, count).Select(y => HousePlan.X(3, y, z))];
+      return name switch
+      {
+        "whole" => new(house, []),
+        "under the roof" => new(house, Row(-1, 1, 2)),
+        "on the floor" => new(house, Row(-4, 1, 2)),
+        "at the house's corner" => new(house, Row(-1, 3, 1)),
+        "open corner" => new(house, [HousePlan.X(3, 3, -1), HousePlan.Y(2, 4, -1)]),
+        "whole side" => new(house, Row(-1, 0, 4)),
+        "under an upper floor" => new(storeys, Row(-1, 1, 2)),
+        "on an upper floor" => new(storeys, Row(0, 1, 2)),
+        "on an upper floor with a hole in it" => new(storeys, [.. Row(0, 1, 2), HousePlan.Z(2, 2, 0)]),
+        "roof gone beside the wall" => new(house, [HousePlan.Z(2, 1, 0), HousePlan.Z(2, 2, 0)]),
+        "parapet with a long gap" => new(HousePlan.House(sizeY: 8).Concat([HousePlan.X(3, 0, 0), HousePlan.X(3, 7, 0)]), []),
+        "parapet with a short gap" => new(house.Concat([HousePlan.X(3, 0, 0), HousePlan.X(3, 3, 0)]), []),
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, "No such plan."),
+      };
+    }
+
+    [Theory]
+    // At the edge of the slab on z, along the facade on x = 3 at y: the fillers' finishes under it and on it; empty for none.
+    [InlineData("whole", 0, 1, "", "top")]
+    [InlineData("whole", -4, 1, "bottom", "")]
+    [InlineData("under the roof", 0, 1, "wall, bottom", "top")]
+    [InlineData("under the roof", 0, 2, "wall, bottom", "top")]
+    [InlineData("under the roof", 0, 0, "", "top")]
+    [InlineData("on the floor", -4, 1, "bottom", "wall, top")]
+    [InlineData("at the house's corner", 0, 3, "wall, bottom", "top")]
+    [InlineData("open corner", 0, 3, "wall, bottom", "top")]
+    [InlineData("whole side", 0, 1, "", "")]
+    [InlineData("under an upper floor", 0, 1, "wall, bottom", "")]
+    [InlineData("on an upper floor", 0, 2, "", "wall, top")]
+    [InlineData("on an upper floor with a hole in it", 0, 1, "", "wall, top")]
+    [InlineData("on an upper floor with a hole in it", 0, 2, "", "wall, top")]
+    [InlineData("roof gone beside the wall", 0, 1, "", "top")]
+    [InlineData("parapet with a long gap", 0, 3, "", "top")]
+    [InlineData("parapet with a short gap", 0, 1, "", "wall, top")]
+    public void ForEdge_SlabsEdgeInAFacade_TakesTheWallsFinishWhereItIsMissing(string name, int z, int y, string under, string on)
+    {
+      // Arrange
+      var plan = Plan(name);
+
+      // Act: The fillers on the facade's outer half.
+      var fillers = NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(3, y, z), EnDimension.Y).Where(filler => filler.Max.X > 3).ToList();
+
+      // Assert: One finish under the slab's plane and one on it.
+      foreach (var (expected, isUnder) in new[] { (under, true), (on, false) })
+      {
+        var names = string.Join("; ", fillers.Where(filler => filler.Min.Z < z == isUnder).Select(filler => Name(plan, filler.Finishes)).Distinct());
+        Assert.True(expected == names, $"{name}, {(isUnder ? "under" : "on")} {z}: '{names}', expected '{expected}'.");
+      }
+    }
+
+    [Fact]
+    public void ForVertex_OpenCorner_ContinuesEachWallBelowTheRoofOnly()
+    {
+      // Arrange: An open corner under the roof; the walls that lead to it have finishes of their own.
+      var plan = Plan("open corner");
+      var (onX, onY) = (plan.Editor.AddFinish("on x"), plan.Editor.AddFinish("on y"));
+      plan.Editor.SetFace(1, HousePlan.X(3, 2, -1), new LilFace(plan.WallType, plan.WallFinish, onX, 0));
+      plan.Editor.SetFace(1, HousePlan.Y(1, 4, -1), new LilFace(plan.WallType, plan.WallFinish, onY, 0));
+
+      // Act
+      var fillers = NotchFillers.ForVertex(plan.Map, plan.Space, new LilPoint(3, 4, 0)).Where(filler => filler.Min is { X: >= 3, Y: >= 4 }).ToList();
+
+      // Assert: The corner square under the roof's plane goes on from both walls, the one above it from the roof.
+      Assert.Equal(new LilPieceFinishes(onX, onY, plan.Bottom), Assert.Single(fillers, filler => filler.Max.Z <= 0).Finishes);
+      Assert.Equal(LilPieceFinishes.All(plan.Top), Assert.Single(fillers, filler => filler.Min.Z >= 0).Finishes);
+    }
+
+    [Fact]
+    public void ForEdge_RoofHoleWhereTwoWallsMeet_StaysTheRoofs()
+    {
+      // Arrange: A roof hole whose sides are filled for the post of two walls under it.
+      var plan = new HousePlan(HousePlan.SlabOn(0, 4, 4).Concat([HousePlan.X(2, 0, -1), HousePlan.X(2, 1, -1), HousePlan.Y(0, 2, -1), HousePlan.Y(1, 2, -1)]), [HousePlan.Z(2, 2, 0)]);
+
+      // Act
+      var fillers = NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(2, 2, 0), EnDimension.Y);
+
+      // Assert: No wall is missing there, so nothing but roof shows in the hole.
+      Assert.Equal(["bottom", "top"], fillers.Select(filler => Name(plan, filler.Finishes)));
     }
   }
 
@@ -1354,10 +1467,11 @@ public sealed class NotchFillersTests
     [InlineData("corner", 2, 4, 0, 1, true, true, false)]
     [InlineData("corner", 1, 5, 0, 1, false, false, false)]
     [InlineData("corner", 2, 1, 0, 4, true, true, true)]
-    [InlineData("corner", 2, 1, 0, 5, false, true, false)]
+    [InlineData("corner", 2, 1, 0, 5, true, true, true)]
     [InlineData("corner", 2, 2, 0, 2, true, true, true)]
-    [InlineData("corner", 2, 3, 0, 2, false, true, false)]
-    [InlineData("corner", 2, 2, 0, 3, false, true, false)]
+    [InlineData("corner", 2, 3, 0, 2, true, true, true)]
+    [InlineData("corner", 2, 2, 0, 3, true, true, true)]
+    [InlineData("corner", 1, 4, 0, 5, true, true, false)]
     [InlineData("box", 2, 1, 0, 1, true, true, true)]
     [InlineData("box", 2, 2, 0, 1, true, true, true)]
     [InlineData("box", 2, 4, 0, 1, true, true, false)]
@@ -1396,6 +1510,89 @@ public sealed class NotchFillersTests
           float[] offsets = [-0.19f, -0.11f, -0.05f, 0.05f, 0.11f, 0.19f];
           var isFlush = offsets.All(x => offsets.All(y => IsSolid(x, y)));
           Assert.True(expected == isFlush, $"{scene}, variant {variant}, z {z}: {(isFlush ? "flush" : "a notch")}.");
+        }
+      }
+    }
+
+    /// <summary>A house of 4×4×5 cells on every plane: walls 0.5 m, floor and roof 0.4 m, in an orientation.</summary>
+    private static TurnedMap House(int orientation, IReadOnlySet<LilFaceRef> missing)
+    {
+      var map = new TurnedMap(orientation);
+      map.Build(HousePlan.Walls(-5, 5, 4, 4), missing, false, HousePlan.Wall);
+      map.Build(HousePlan.SlabOn(-5, 4, 4).Concat(HousePlan.SlabOn(0, 4, 4)), missing, false, HousePlan.Slab);
+      return map;
+    }
+
+    /// <summary>Whether a point of the scene lies in a panel or a filler.</summary>
+    private static Func<Vector3, bool> Solid(TurnedMap map)
+    {
+      var boxes = new List<(Vector3 Min, Vector3 Max)>();
+      for (var z = -6; z <= 6; z++)
+      for (var y = -6; y <= 6; y++)
+      for (var x = -6; x <= 6; x++)
+      {
+        var at = new LilPoint(x, y, z);
+        boxes.AddRange(NotchFillers.ForVertex(map.Map, map.Space, at).Select(filler => (filler.Min, filler.Max)));
+        foreach (var axis in NotchFillers.Axes)
+        {
+          boxes.AddRange(NotchFillers.ForEdge(map.Map, map.Space, at, axis).Select(filler => (filler.Min, filler.Max)));
+          var half = NotchFillers.PanelHalf(map.Map, map.Space.GetFace(new LilFaceRef(at, axis)));
+          var unit = axis switch { EnDimension.X => Vector3.UnitX, EnDimension.Y => Vector3.UnitY, _ => Vector3.UnitZ };
+          if (half > 0) boxes.Add((new Vector3(x, y, z) - unit * half, new Vector3(x + 1, y + 1, z + 1) - unit + unit * half));
+        }
+      }
+      return point =>
+      {
+        var placed = map.Point(point);
+        return boxes.Any(box => placed.X > box.Min.X && placed.X < box.Max.X && placed.Y > box.Min.Y && placed.Y < box.Max.Y && placed.Z > box.Min.Z && placed.Z < box.Max.Z);
+      };
+    }
+
+    [Fact]
+    public void Fillers_StripsMissingOnBothSidesOfACorner_LeaveThePanelAcrossThemWhole_OnEveryPlane()
+    {
+      // Arrange: Both walls missing beside the house's corner (4, 4), 1 wide from the floor to the roof.
+      var missing = Enumerable.Range(-5, 5).SelectMany(z => new[] { HousePlan.X(4, 3, z), HousePlan.Y(3, 4, z) }).ToHashSet();
+      var offsets = new[] { -0.95f, -0.4f, 0.4f, 0.95f };
+      for (var orientation = 0; orientation < TurnedMap.Orientations; orientation++)
+      {
+        // Act
+        var isSolid = Solid(House(orientation, missing));
+
+        // Assert: The roof and the floor reach as far as over the walls, each side to its own wall's outer face; the corner
+        // between them stays open.
+        foreach (var z in new[] { 0, -5 })
+        foreach (var along in new[] { 3.05f, 3.5f, 3.95f, 4.2f })
+        foreach (var across in offsets)
+        foreach (var up in offsets)
+        {
+          var (a, h) = (4 + across * HousePlan.Wall / 2, z + up * HousePlan.Slab / 2);
+          Assert.True(isSolid(new Vector3(a, along, h)) && isSolid(new Vector3(along, a, h)), $"Orientation {orientation}: a notch at {along}, {a}, {h}.");
+        }
+        Assert.False(isSolid(new Vector3(4, 4, -2.5f)), $"Orientation {orientation}: a post stands in the open corner.");
+      }
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void Fillers_HoleBesideAWall_LeavesItsEndWhole_OnEveryPlane(int depth)
+    {
+      // Arrange: A hole 3 long beside the wall on y = 4, a block away from floor and roof, deeper than a small gap.
+      var missing = (from y in Enumerable.Range(4 - depth, depth) from z in Enumerable.Range(-4, 3) select HousePlan.X(4, y, z)).ToHashSet();
+      var offsets = new[] { -0.95f, -0.4f, 0.4f, 0.95f };
+      for (var orientation = 0; orientation < TurnedMap.Orientations; orientation++)
+      {
+        // Act
+        var isSolid = Solid(House(orientation, missing));
+
+        // Assert: The wall's end is as whole as beside the wall that is missing.
+        foreach (var z in new[] { -3.95f, -3.1f, -2.5f, -1.9f, -1.05f })
+        foreach (var x in offsets)
+        foreach (var y in offsets)
+        {
+          var point = new Vector3(4 + x * HousePlan.Wall / 2, 4 + y * HousePlan.Wall / 2, z);
+          Assert.True(isSolid(point), $"Orientation {orientation}: a notch at {point}.");
         }
       }
     }

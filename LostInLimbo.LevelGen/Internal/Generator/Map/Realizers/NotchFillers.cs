@@ -46,12 +46,10 @@ internal readonly record struct NotchFiller(Vector3 Min, Vector3 Max, LilBox Cel
 /// Which gaps are searched depends on the edge; the first that gives a panel decides. Other edges need none, since nothing
 /// at them would be left uncovered.
 /// <list type="bullet">
-/// <item>One slab (a free rim): a gap in a wall (<see cref="MissingWallBlocks"/>), else the side of a hole in the slab
+/// <item>One slab (a free rim): a gap followed along it (<see cref="GapRuns"/>), else the side of a hole in it
 /// (<see cref="HoleSides"/>).</item>
-/// <item>Vertical, one wall (a free wall end): a gap in a wall (<see cref="MissingWallBlocks"/>), else the side of a hole
-/// in the wall, else missing blocks of a wall across it (<see cref="MissingBlocks"/>).</item>
-/// <item>Horizontal, one wall (a free wall top or foot): missing blocks of a slab, else the side of a hole in the
-/// wall.</item>
+/// <item>One wall (its free end, top or foot): a gap from slab to slab at its end (<see cref="GapRuns"/>), else the side of
+/// a hole in it, else missing blocks of a panel across it (<see cref="MissingBlocks"/>), else a gap followed along it.</item>
 /// <item>Two slabs or two walls in line that differ in thickness (a step): missing blocks of the panel across them.</item>
 /// </list>
 /// Of the panels that two missing positions beside an edge stand in for, the thicker counts.
@@ -71,7 +69,9 @@ internal readonly record struct NotchFiller(Vector3 Min, Vector3 Max, LilBox Cel
 /// <para>
 /// Finishes: when a Z-plane face (floor or roof) lies around the edge or vertex, every side takes the finish of that
 /// slab on the side where the filler lies (the bottom of a floor, the top of a roof), so walls never look taller; with
-/// only a slab's stand-in there, that slab's finish likewise. Else the sides perpendicular to an axis continue the outer
+/// only a slab's stand-in there, that slab's finish likewise. But where the filler lies in the place of a missing wall block
+/// (<see cref="GapRuns"/>), only its top and bottom do, going on from the floor or ceiling, and the other sides go on from
+/// that wall, so no strip of slab shows in it. Without a slab the sides perpendicular to an axis continue the outer
 /// surface of the faces on that axis's plane: the face next to the filler's quadrant (or, absent, the opposite one),
 /// its finish on the filler's side, or likewise the wall that a gap there stands in for. An axis with neither takes the
 /// first non-zero finish of the other axes, in X, Y, Z order.
@@ -89,6 +89,9 @@ internal static class NotchFillers
 
   /// <summary>Signs of the two sides of a grid line or plane, minus first.</summary>
   private static readonly int[] Signs = [-1, 1];
+
+  /// <summary>The same, plus first.</summary>
+  private static readonly int[] SignsPlusFirst = [1, -1];
 
   /// <summary>Thinner extents than this (metres) are no notch.</summary>
   private const float Epsilon = MapTolerances.PositionEpsilon;
@@ -176,12 +179,13 @@ internal static class NotchFillers
         var startCut = EdgeCut(ref atStart, axis, 1, signB, signC, in edge);
         var endCut = EdgeCut(ref atEnd, axis, -1, signB, signC, in edge);
         if (1 - startCut - endCut < Epsilon) continue;
-        var cells = Grown(EdgeCells(start, axis), Wider(search, Wider(atStart.Search, atEnd.Search)));
+        var finishSearch = edge.TryGetMissingWall(map, ref faces, start, signC, out var wall);
+        var cells = Grown(EdgeCells(start, axis), Wider(Wider(search, finishSearch), Wider(atStart.Search, atEnd.Search)));
         Triple<float> min = default, max = default;
         (min[a], max[a]) = (start.Get(axis) + startCut, start.Get(axis) + 1 - endCut);
         (min[b], max[b]) = Span(start.Get(edge.B), signB, lowB, edge.HalfB);
         (min[c], max[c]) = Span(start.Get(edge.C), signC, lowC, edge.HalfC);
-        (fillers ??= new List<NotchFiller>(4)).Add(new NotchFiller(Vector(min), Vector(max), cells, edge.Finishes(signB, signC)));
+        (fillers ??= new List<NotchFiller>(4)).Add(new NotchFiller(Vector(min), Vector(max), cells, edge.Finishes(signB, signC, wall)));
       }
     }
     return fillers ?? None;
@@ -208,13 +212,14 @@ internal static class NotchFillers
     if (!VertexFaces.TryRead(map, ref faces, vertex, out var around)) return None;
     List<NotchFiller>? fillers = null;
     var boxes = new List<(Triple<float> Low, Triple<float> High)>();
-    var cells = Grown(VertexCells(vertex), around.Search);
     for (var octant = 0; octant < 8; octant++)
     {
       var signs = new Triple<int>((octant & 1) != 0 ? 1 : -1, (octant & 2) != 0 ? 1 : -1, (octant & 4) != 0 ? 1 : -1);
-      var finishes = around.Finishes(signs);
       boxes.Clear();
       UncoveredBoxes(ref around, signs, boxes);
+      if (boxes.Count == 0) continue;
+      var finishes = around.Finishes(map, ref faces, vertex, signs, out var finishSearch);
+      var cells = Grown(VertexCells(vertex), Wider(around.Search, finishSearch));
       foreach (var (low, high) in boxes)
       {
         Triple<float> min = default, max = default;
@@ -229,10 +234,10 @@ internal static class NotchFillers
   /// <param name="map">The map (boundary types, openings).</param>
   /// <param name="face">The face.</param>
   /// <returns>Metres; 0 for an open face and for one cut by a hole, which draws nothing.</returns>
-  internal static float PanelHalf(LilMap map, LilFace face) =>
-    face.BoundaryType == 0 || face.BoundaryType >= map.BoundaryTypes.Count || OpeningTrims.IsHole(map, face.Opening)
-      ? 0
-      : map.BoundaryTypes[face.BoundaryType].Thickness / 2;
+  internal static float PanelHalf(LilMap map, LilFace face) => OpeningTrims.IsHole(map, face.Opening) ? 0 : TypeHalf(map, face.BoundaryType);
+
+  /// <summary>Half the thickness of a boundary type, metres; 0 for none or an unknown one.</summary>
+  internal static float TypeHalf(LilMap map, ushort type) => type == 0 || type >= map.BoundaryTypes.Count ? 0 : map.BoundaryTypes[type].Thickness / 2;
 
   #endregion
 
@@ -391,6 +396,9 @@ internal static class NotchFillers
       ? _planeCMinus.IsPresent != _planeCPlus.IsPresent
       : _planeBMinus.IsPresent != _planeBPlus.IsPresent;
 
+    /// <summary>Whether the edge has a slab on one side only, and no wall.</summary>
+    private bool IsRim => C == EnDimension.Z && StandsInOnB && IsSingle;
+
     /// <summary>
     /// The search a stand-in takes: none when both planes have arms, or when those on one plane are equally thick, so that
     /// it couldn't leave anything uncovered.
@@ -400,9 +408,27 @@ internal static class NotchFillers
       get
       {
         if (!StandsInOnB && (_planeCMinus.IsPresent || _planeCPlus.IsPresent) || !IsUneven) return EnSearch.None;
-        // A rim is followed along X and Y, and so is what ends at a horizontal edge with walls only.
-        return C == EnDimension.Z && (!StandsInOnB || IsSingle) ? EnSearch.Level : EnSearch.Upright;
+        // Only a slab's outline stays in its layer.
+        return IsRim ? EnSearch.Level : EnSearch.Upright;
       }
+    }
+
+    /// <summary>
+    /// The wall of which a block is missing at a horizontal edge with a slab, or with one standing in, below (−1) or above
+    /// (1) it; not present when there is none.
+    /// </summary>
+    /// <returns>The search it took.</returns>
+    public EnSearch TryGetMissingWall(LilMap map, ref SpaceAccessor faces, LilPoint start, int side, out Arm wall)
+    {
+      wall = default;
+      if (C != EnDimension.Z || (side > 0 ? _planeBPlus : _planeBMinus).IsPresent || _planeCMinus.IsPresent && _planeCPlus.IsPresent) return EnSearch.None;
+      var isSlab = _planeCMinus.IsPresent || _planeCPlus.IsPresent;
+      if (!isSlab && !StandIn.IsPresent) return EnSearch.None;
+      var axis = PanelOutline.Third(B, C);
+      var sides = side > 0 ? EnCrossingSides.Plus : EnCrossingSides.Minus;
+      if (isSlab && GapRuns.TryGetPanel(map, ref faces, start, axis, EnDimension.Z, sides, out var face, out _)
+        || !StandsInOnB && GapRuns.TryGetWallBeside(map, ref faces, start, axis, side, out face)) wall = new Arm(face, PanelHalf(map, face));
+      return EnSearch.Level;
     }
 
     /// <summary>The edge with its stand-in, when <see cref="NeededSearch"/> asks for one.</summary>
@@ -411,26 +437,26 @@ internal static class NotchFillers
     /// <param name="start">Minimum end of the edge.</param>
     public EdgeArms WithStandIn(LilMap map, ref SpaceAccessor faces, LilPoint start)
     {
-      var axis = Axes[Axes.Length - Index(B) - Index(C)];
+      var axis = PanelOutline.Third(B, C);
       // Normals of the plane with arms and of the one without.
       var (present, missing) = StandsInOnB ? (C, B) : (B, C);
       LilFace panel;
       float half;
-      if (present == EnDimension.Z && IsSingle)
+      if (IsRim)
       {
-        MissingWallBlocks.TryGetRimWall(map, ref faces, start, axis, out panel, out half);
+        GapRuns.TryGetRimWall(map, ref faces, start, axis, out panel, out half);
         return WithStandIn(new Arm(panel, half));
       }
-      if (axis == EnDimension.Z && IsSingle
-        && (MissingWallBlocks.TryGetEndWall(map, ref faces, start, out panel, out half)
+      if (IsSingle
+        && (axis == EnDimension.Z && GapRuns.TryGetEndWall(map, ref faces, start, out panel, out half)
           || HoleSides.TryGetPanel(map, ref faces, start, axis, present, out panel, out half)))
         return WithStandIn(new Arm(panel, half));
 
       var isMinusGap = MissingBlocks.TryGetPanel(map, ref faces, start.Move(present, -1), missing, out var minusPanel, out var minusHalf);
       var isPlusGap = MissingBlocks.TryGetPanel(map, ref faces, start, missing, out var plusPanel, out var plusHalf);
       if (isMinusGap || isPlusGap) return WithStandIn(plusHalf > minusHalf ? new Arm(plusPanel, plusHalf) : new Arm(minusPanel, minusHalf));
-      if (axis == EnDimension.Z || !IsSingle) return this;
-      HoleSides.TryGetPanel(map, ref faces, start, axis, present, out panel, out half);
+      if (IsSingle) GapRuns.TryGetPanel(map, ref faces, start, axis, present, EnCrossingSides.Both, out panel, out half);
+      else (panel, half) = (default, 0);
       return WithStandIn(new Arm(panel, half));
     }
 
@@ -470,12 +496,14 @@ internal static class NotchFillers
     }
 
     /// <summary>Finishes of the filler in a quadrant.</summary>
-    public LilPieceFinishes Finishes(int signB, int signC)
+    public LilPieceFinishes Finishes(int signB, int signC, Arm wall)
     {
-      // Slab rule: a Z-plane arm, or else the slab a gap stands in for, decides every side.
-      if (C == EnDimension.Z && Pick(_planeCMinus, _planeCPlus, signB) is { } slabC) return LilPieceFinishes.All(slabC.FinishOn(signC));
-      if (C == EnDimension.Z && StandIn.IsPresent) return LilPieceFinishes.All(StandIn.FinishOn(signC));
-      if (B == EnDimension.Z && Pick(_planeBMinus, _planeBPlus, signC) is { } slabB) return LilPieceFinishes.All(slabB.FinishOn(signB));
+      // Slab rule: a Z-plane arm (always on the plane ⊥C), or else the slab a gap stands in for.
+      if (C == EnDimension.Z)
+      {
+        var beside = wall.FinishOn(signB);
+        return BesideSlab((Pick(_planeCMinus, _planeCPlus, signB) ?? StandIn).FinishOn(signC), beside, beside);
+      }
       var finishes = default(Triple<ushort>);
       finishes[Index(B)] = (Pick(_planeBMinus, _planeBPlus, signC) ?? StandIn).FinishOn(signB);
       finishes[Index(C)] = (Pick(_planeCMinus, _planeCPlus, signB) ?? StandIn).FinishOn(signC);
@@ -621,14 +649,29 @@ internal static class NotchFillers
       return Face(a, (signs[Index(b)] > 0 ? 1 : 0) | (signs[Index(c)] > 0 ? 2 : 0));
     }
 
-    /// <summary>Finishes of the fillers of an octant.</summary>
-    public readonly LilPieceFinishes Finishes(Triple<int> signs)
+    /// <summary>Finishes of the fillers of an octant, and the search they took.</summary>
+    public readonly LilPieceFinishes Finishes(LilMap map, ref SpaceAccessor faces, LilPoint vertex, Triple<int> signs, out EnSearch search)
     {
-      var z = Index(EnDimension.Z);
-      if ((Best(z, signs) ?? ThickestSlabStandIn()) is { } slab) return LilPieceFinishes.All(slab.FinishOn(signs[z]));
+      search = EnSearch.None;
       var finishes = default(Triple<ushort>);
       for (var a = 0; a < 3; a++) finishes[a] = Best(a, signs)?.FinishOn(signs[a]) ?? 0;
-      return Fallback(finishes);
+      var z = Index(EnDimension.Z);
+      if ((Best(z, signs) ?? ThickestSlabStandIn()) is not { } slab) return Fallback(finishes);
+
+      // The missing walls on this side of the slab, by their normals; a wall that is there goes on beside them.
+      var isMissing = false;
+      for (var a = 0; a < z; a++)
+      {
+        var along = z - 1 - a;
+        foreach (var sign in signs[along] > 0 ? SignsPlusFirst : Signs)
+        {
+          search = Wider(search, Edge(Axes[along], sign).TryGetMissingWall(map, ref faces, GapFaces.EdgeFrom(vertex, Axes[along], sign), signs[z], out var wall));
+          if (!wall.IsPresent) continue;
+          (finishes[a], isMissing) = (wall.FinishOn(signs[a]), true);
+          break;
+        }
+      }
+      return BesideSlab(slab.FinishOn(signs[z]), isMissing ? finishes[0] : (ushort)0, isMissing ? finishes[1] : (ushort)0);
     }
 
     /// <summary>
@@ -818,11 +861,14 @@ internal static class NotchFillers
 
   #region Helpers
 
-  /// <summary>How far, in cells along X and Y, the searches read beyond the cells of an edge or vertex.</summary>
-  private static readonly int LevelReach = Math.Max(Math.Max(MissingBlocks.Reach, MissingWallBlocks.Reach), HoleSides.MaxLength);
-
-  /// <summary>How far, in cells along Z, the searches that follow a wall up or down do.</summary>
-  private static readonly int UprightReach = Math.Max(Math.Max(MissingBlocks.ReachZ, MissingWallBlocks.EndReach), HoleSides.MaxHeight);
+  /// <summary>
+  /// Finishes of a filler beside a slab: the slab's on every side, or on top and bottom only where walls are missing.
+  /// </summary>
+  /// <param name="slab">The slab's finish on the filler's side.</param>
+  /// <param name="wallX">Finish of the missing wall on the sides perpendicular to X; 0 for none.</param>
+  /// <param name="wallY">The same for Y.</param>
+  private static LilPieceFinishes BesideSlab(ushort slab, ushort wallX, ushort wallY) =>
+    wallX == 0 && wallY == 0 ? LilPieceFinishes.All(slab) : new LilPieceFinishes(wallX != 0 ? wallX : wallY, wallY != 0 ? wallY : wallX, slab);
 
   /// <summary>How far the search for a gap reaches, narrowest first.</summary>
   private enum EnSearch : byte
@@ -844,9 +890,9 @@ internal static class NotchFillers
   private static LilBox Grown(LilBox cells, EnSearch search)
   {
     if (search == EnSearch.None) return cells;
-    var reachZ = search == EnSearch.Upright ? UprightReach : 0;
-    return new LilBox(new LilPoint(cells.Min.X - LevelReach, cells.Min.Y - LevelReach, cells.Min.Z - reachZ),
-      new LilPoint(cells.Size.X + 2 * LevelReach, cells.Size.Y + 2 * LevelReach, cells.Size.Z + 2 * reachZ));
+    var reachZ = search == EnSearch.Upright ? GapFaces.MaxHeight : 0;
+    return new LilBox(new LilPoint(cells.Min.X - GapFaces.MaxLength, cells.Min.Y - GapFaces.MaxLength, cells.Min.Z - reachZ),
+      new LilPoint(cells.Size.X + 2 * GapFaces.MaxLength, cells.Size.Y + 2 * GapFaces.MaxLength, cells.Size.Z + 2 * reachZ));
   }
 
   /// <summary>Three values by axis index (X 0, Y 1, Z 2); a mutable value type for scratch data.</summary>

@@ -49,6 +49,9 @@ internal sealed class TurnedMap
   /// <summary>Where an axis is placed.</summary>
   public EnDimension Axis(EnDimension axis) => Swaps[_orientation / 8][(int)axis];
 
+  /// <summary>Sign of an axis where it is placed: −1 when mirrored.</summary>
+  public int Sign(EnDimension axis) => IsMirrored(axis) ? -1 : 1;
+
   /// <summary>Whether an axis is mirrored.</summary>
   private bool IsMirrored(EnDimension axis) => (_orientation >> (int)axis & 1) != 0;
 

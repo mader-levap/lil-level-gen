@@ -158,8 +158,8 @@ public sealed class MissingBlocksTests
   public void Reach_StaysBelowAChunk()
   {
     // Assert: A realizer that scans the chunks next to a change sees every position whose answer depends on it.
-    Assert.True(MissingBlocks.Reach + 1 < Math.Min(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY), $"Reach {MissingBlocks.Reach}.");
-    Assert.True(MissingBlocks.ReachZ + 1 <= ChunkAddressing.ChunkSizeZ, $"Reach along Z {MissingBlocks.ReachZ}.");
+    Assert.True(GapFaces.MaxLength + 1 < Math.Min(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY), $"Reach {GapFaces.MaxLength}.");
+    Assert.True(GapFaces.MaxHeight + 1 <= ChunkAddressing.ChunkSizeZ, $"Reach along Z {GapFaces.MaxHeight}.");
   }
 
   [Fact]
@@ -170,7 +170,7 @@ public sealed class MissingBlocksTests
 
     // Act/Assert: The near end depends on it, and it lies exactly at Reach.
     Assert.Equal(PlatformPlan.ThinSlab / 2, Ask(plan, plan.At(1, 0)).Half);
-    Assert.Equal(MissingBlocks.Reach, plan.At(5, 0).X - plan.At(1, 0).X);
+    Assert.Equal(GapFaces.MaxLength, plan.At(5, 0).X - plan.At(1, 0).X);
   }
 
   [Fact]
@@ -188,7 +188,7 @@ public sealed class MissingBlocksTests
       // Act: Flip every slab farther than Reach along X or Y.
       foreach (var other in plan.Positions)
       {
-        if (Math.Max(Math.Abs(other.X - position.X), Math.Abs(other.Y - position.Y)) <= MissingBlocks.Reach) continue;
+        if (Math.Max(Math.Abs(other.X - position.X), Math.Abs(other.Y - position.Y)) <= GapFaces.MaxLength) continue;
         var open = plan.Space.GetFace(new LilFaceRef(other, EnDimension.Z)).BoundaryType == 0;
         plan.SetSlab(other, open ? plan.ThinType : (ushort)0);
       }

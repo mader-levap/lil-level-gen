@@ -4,12 +4,24 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 
 /// <summary>
-/// Steps along grid edges and the panels beside them, shared by the searches for gaps (<see cref="MissingBlocks"/>,
-/// <see cref="MissingWallBlocks"/>, <see cref="HoleSides"/>). A face is named by its cell and normal, a unit edge by its
+/// Steps along grid edges and the panels beside them, and how far a gap may go, shared by the searches for gaps
+/// (<see cref="MissingBlocks"/>, <see cref="GapRuns"/>, <see cref="HoleSides"/>). A face is named by its cell and normal, a unit edge by its
 /// minimum end and axis.
 /// </summary>
 internal static class GapFaces
 {
+  /// <summary>
+  /// Most blocks of a gap: in total for missing blocks of one panel, along its edge for what is followed there. Also how
+  /// far, in cells along X and Y, a search reads faces beyond the cells around its edge.
+  /// </summary>
+  public const int MaxLength = 4;
+
+  /// <summary>
+  /// Most layers of a gap that is followed up or down. Also how far, in cells along Z, a search reads faces beyond the cells
+  /// around its edge; it must stay below the layers of a chunk, since fillers are redone in the chunks next to a change.
+  /// </summary>
+  public const int MaxHeight = 3;
+
   /// <summary>Both directions along an axis, minus first.</summary>
   public static readonly int[] Directions = [-1, 1];
 

@@ -69,8 +69,7 @@ internal static class OpeningFillers
     if (trim.MinU < Epsilon && trim.MaxU < Epsilon && trim.MinV < Epsilon && trim.MaxV < Epsilon) return None;
     var rect = opening.Rect;
     var own = faces.GetFace(rect.GetFace(rect.MinU, rect.MinV)).BoundaryType;
-    if (own == 0 || own >= map.BoundaryTypes.Count) return None;
-    var half = map.BoundaryTypes[own].Thickness / 2;
+    var half = NotchFillers.TypeHalf(map, own);
     if (half < Epsilon) return None;
 
     var piece = new Span2(rect.MinU + trim.MinU, rect.MaxU - trim.MaxU, rect.MinV + trim.MinV, rect.MaxV - trim.MaxV);
@@ -129,9 +128,7 @@ internal static class OpeningFillers
   /// </summary>
   private static float? Covers(LilMap map, LilFace face, int openingId)
   {
-    var type = face.BoundaryType;
-    if (type == 0 || type >= map.BoundaryTypes.Count) return null;
-    var half = map.BoundaryTypes[type].Thickness / 2;
+    var half = NotchFillers.TypeHalf(map, face.BoundaryType);
     if (half < Epsilon) return null;
     if (face.Opening == 0) return half;
     return face.Opening < openingId && !OpeningTrims.IsHole(map, face.Opening) ? half : null;

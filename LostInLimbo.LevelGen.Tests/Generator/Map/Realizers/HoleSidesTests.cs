@@ -113,7 +113,7 @@ public sealed class HoleSidesTests
   public void Limits_StayWithinANeighbouringChunk()
   {
     // Assert: A realizer looks for fillers one chunk around a change; a search plus the edge's own cell must fit.
-    Assert.True(HoleSides.MaxLength + 1 < Math.Min(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY), $"Length {HoleSides.MaxLength}.");
-    Assert.True(HoleSides.MaxHeight + 1 <= ChunkAddressing.ChunkSizeZ, $"Height {HoleSides.MaxHeight}.");
+    Assert.True(GapFaces.MaxLength + 1 < Math.Min(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY), $"Length {GapFaces.MaxLength}.");
+    Assert.True(GapFaces.MaxHeight + 1 <= ChunkAddressing.ChunkSizeZ, $"Height {GapFaces.MaxHeight}.");
   }
 }

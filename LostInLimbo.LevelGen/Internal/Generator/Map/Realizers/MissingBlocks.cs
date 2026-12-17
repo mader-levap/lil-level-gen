@@ -19,7 +19,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 /// <para>
 /// Pocket: missing positions connected across open sides. A position across an open side joins when it has a panel or
 /// crossed side of its own; otherwise that side is a leak. A pocket counts as a gap when it has at most
-/// <see cref="MaxPocketBlocks"/> positions, spans at most <see cref="MaxPocketHeight"/> layers, has no leak, and panels on
+/// <see cref="GapFaces.MaxLength"/> positions, spans at most <see cref="GapFaces.MaxHeight"/> layers, has no leak, and panels on
 /// at least half of its sides. It counts as a whole or not at all, so no step appears inside a gap.
 /// </para>
 /// <para>
@@ -34,21 +34,6 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 /// </remarks>
 internal static class MissingBlocks
 {
-  /// <summary>Most positions of a pocket that counts as a gap.</summary>
-  public const int MaxPocketBlocks = 4;
-
-  /// <summary>Most layers such a pocket spans along Z; only a pocket in a wall can span more than one.</summary>
-  public const int MaxPocketHeight = 3;
-
-  /// <summary>
-  /// How far, in cells along X and Y, a search reads faces from its position. The sides of a position beyond a full
-  /// pocket are never read, so it equals <see cref="MaxPocketBlocks"/>.
-  /// </summary>
-  public const int Reach = MaxPocketBlocks;
-
-  /// <summary>The same along Z, in a wall: it equals <see cref="MaxPocketHeight"/>.</summary>
-  public const int ReachZ = MaxPocketHeight;
-
   /// <summary>Number of sides of a position.</summary>
   private const int SideCount = 4;
 
@@ -91,7 +76,7 @@ internal static class MissingBlocks
   /// <summary>Whether the pocket of a missing position counts as a gap; offers its panels to <paramref name="best"/>.</summary>
   private static bool IsPocket(LilMap map, ref SpaceAccessor faces, LilPoint position, EnDimension normal, ref ThinnestPanel best)
   {
-    Span<LilPoint> pocket = stackalloc LilPoint[MaxPocketBlocks];
+    Span<LilPoint> pocket = stackalloc LilPoint[GapFaces.MaxLength];
     pocket[0] = position;
     var count = 1;
     var (minZ, maxZ) = (position.Z, position.Z);
@@ -116,7 +101,7 @@ internal static class MissingBlocks
             if (pocket[..count].IndexOf(across) >= 0) break;
             // Full: whether the position across joins or is a leak, this is no gap (so its sides need no reading).
             (minZ, maxZ) = (Math.Min(minZ, across.Z), Math.Max(maxZ, across.Z));
-            if (count == MaxPocketBlocks || maxZ - minZ >= MaxPocketHeight) return false;
+            if (count == GapFaces.MaxLength || maxZ - minZ >= GapFaces.MaxHeight) return false;
             CountSides(map, ref faces, across, normal, out var panelsAcross, out var crossedAcross);
             if (panelsAcross + crossedAcross == 0) return false;
             pocket[count++] = across;

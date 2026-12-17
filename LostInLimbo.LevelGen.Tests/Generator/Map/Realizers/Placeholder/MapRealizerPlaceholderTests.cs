@@ -11,6 +11,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Tests.Helpers;
@@ -1948,6 +1949,41 @@ public sealed class MapRealizerPlaceholderTests
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
+    public void GapsFollowedAlongAWall_EditsAtTheirFarEnds_EqualFullRealizationEachTime(int originZ)
+    {
+      // Arrange: A house 5 high across chunk borders: a hole 3 high and wide beside the wall on y = 5, and the roof and the
+      // other wall missing beside the corner (4, 0), 4 long; realized.
+      var gaps = (from y in Enumerable.Range(2, 3) from z in Enumerable.Range(-4, 3) select HousePlan.X(4, y, z))
+        .Concat(Enumerable.Range(0, 4).SelectMany(x => new[] { HousePlan.Z(x, 0, 0), HousePlan.Y(x, 0, -1) })).ToArray();
+      var plan = new HousePlan(HousePlan.House(4, 5, 5), gaps, origin: new LilPoint(12, 13, originZ));
+      MapRealizerPlaceholder.Realize(plan.Editor);
+      var before = plan.Map.Pieces.ToList();
+
+      // Act/Assert: Remove and restore what the gaps end at: the facade above and below the hole, the roof and the wall
+      // round the corner, the side wall, and a block within each gap.
+      foreach (var face in new[] { HousePlan.X(4, 4, -1), HousePlan.X(4, 4, -5), HousePlan.Z(3, 1, 0), HousePlan.Y(3, 0, -2), HousePlan.X(4, 0, -1), HousePlan.Y(3, 5, -3) })
+      {
+        plan.Clear(plan.At(face));
+        RealizeAndCompare(plan);
+        plan.Set(plan.At(face));
+        RealizeAndCompare(plan);
+        Assert.Equal(before.Count, plan.Map.Pieces.Count);
+      }
+      foreach (var face in new[] { HousePlan.X(4, 3, -3), HousePlan.Z(2, 0, 0) })
+      {
+        plan.Set(plan.At(face));
+        RealizeAndCompare(plan);
+        plan.Clear(plan.At(face));
+        RealizeAndCompare(plan);
+        Assert.Equal(before.Count, plan.Map.Pieces.Count);
+      }
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
     public void WallHoleWhereAFloorAndAWallMeet_EditsAtItsFarEnds_EqualFullRealizationEachTime(int originZ)
     {
       // Arrange: The largest hole whose sides are both filled, across chunk borders, realized.
@@ -2031,10 +2067,12 @@ public sealed class MapRealizerPlaceholderTests
 
       // Act: Realize.
       MapRealizerPlaceholder.Realize(editor);
-      var mins = editor.Map.Pieces.Where(piece => piece.Source.Kind == EnPieceSource.Cells).Select(piece => piece.Source.Box!.Value.Min).ToList();
+      var mins = editor.Map.Pieces.Where(piece => piece.Source.Kind == EnPieceSource.Cells).Select(piece => Vertex(piece.Source.Box!.Value)).ToList();
+      static LilPoint Vertex(LilBox box) => box.Size.X <= 3 ? box.Min : new LilPoint(box.Min.X + GapFaces.MaxLength, box.Min.Y + GapFaces.MaxLength,
+        box.Min.Z + (box.Size.Z > 3 ? GapFaces.MaxHeight : 0));
 
       // Assert: Fillers exist on both sides of both borders, within one row; their dependency boxes (whose minimum is
-      // the vertex − 1) come in (Z, Y, X) order of the vertex.
+      // the vertex − 1, less the reach of a search) come in (Z, Y, X) order of the vertex.
       Assert.True(mins.Any(min => min.X < 15 && min.Y == 11) && mins.Any(min => min.X > 16 && min.Y == 11), "A row of fillers crosses X = 16.");
       Assert.True(mins.Any(min => min.Y < 15) && mins.Any(min => min.Y > 16), "Fillers on both sides of Y = 16.");
       var sorted = mins.OrderBy(min => (min.Z, min.Y, min.X)).ToList();
