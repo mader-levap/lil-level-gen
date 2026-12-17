@@ -1,6 +1,6 @@
 # TODO
 
-- Compare notch fillings for floor/ceiling with fillings for walls. Are there cases when it differs depending on axis involved? No code, report only.
+- Compare notch fillings for floor/ceiling with fillings for walls, especially around holes near edges. Are there cases when it differs depending on axis involved? Can some code be common? No code, report only.
 
 
 ## Order.

@@ -1012,6 +1012,70 @@ public sealed class NotchFillersTests
         Assert.False(IsSolid(boxes, new Vector3(3 + offset, 3 + offset, -1)), "A post stands under the corner.");
     }
 
+    [Theory]
+    [InlineData(1, 1, false)]
+    [InlineData(1, 1, true)]
+    [InlineData(2, 3, false)]
+    [InlineData(4, 4, true)]
+    [InlineData(2, 5, false)]
+    [InlineData(5, 1, true)]
+    public void Fillers_RoofHoleWhereTwoWallsMeet_LeaveARectangle(int sizeX, int sizeY, bool isThin)
+    {
+      // Arrange: A hole from (2, 2) in a roof; two walls under it meet at the hole's corner, the one on x = 2 thin or not.
+      LilFaceRef[] walls = [HousePlan.X(2, 0, -1), HousePlan.X(2, 1, -1), HousePlan.Y(0, 2, -1), HousePlan.Y(1, 2, -1)];
+      var plan = new HousePlan(HousePlan.SlabOn(0, sizeX + 3, sizeY + 3).Concat(walls),
+        HousePlan.SlabOn(0, sizeX, sizeY).Select(face => HousePlan.Z(face.Cell.X + 2, face.Cell.Y + 2, 0)));
+      if (isThin) foreach (var wall in walls[..2]) plan.Set(wall, thin: true);
+      var (fillers, panels, boxes) = (All(plan), Panels(plan), Boxes(plan));
+      // A side longer than 4 blocks stays; the other one then hides the corner alone.
+      var minX = sizeY > MissingWallBlocks.MaxRunBlocks ? 2 : 2 + (isThin ? HousePlan.ThinWall / 2 : HalfWall);
+      var minY = sizeX > MissingWallBlocks.MaxRunBlocks ? 2 : 2 + HalfWall;
+
+      // Act/Assert: Within the roof's thickness the sides at the walls' corner move in as far as the corner does, the
+      // others stay.
+      for (var x = 2.02f; x < 2 + sizeX; x += 0.06f)
+      for (var y = 2.02f; y < 2 + sizeY; y += 0.06f)
+      foreach (var z in new[] { -HalfSlab + 0.01f, HalfSlab - 0.01f })
+        Assert.True((x < minX || y < minY) == IsSolid(boxes, new Vector3(x, y, z)), $"The hole's shape differs at ({x}, {y}, {z}).");
+
+      // Assert: No filler overlaps a panel or another filler.
+      for (var i = 0; i < fillers.Count; i++)
+      {
+        foreach (var panel in panels) AssertApart(fillers[i], panel.Min, panel.Max, "Roof hole");
+        for (var j = 0; j < i; j++) AssertApart(fillers[i], fillers[j].Min, fillers[j].Max, "Roof hole");
+      }
+    }
+
+    [Fact]
+    public void Cells_FaceChangeOutsideThem_NeverAffectsAFillerOfARoofHole()
+    {
+      // Arrange: The largest hole whose sides are filled, at two walls' corner; its fillers.
+      LilFaceRef[] walls = [HousePlan.X(2, 0, -1), HousePlan.X(2, 1, -1), HousePlan.Y(0, 2, -1), HousePlan.Y(1, 2, -1)];
+      var plan = new HousePlan(HousePlan.SlabOn(0, 7, 7).Concat(walls), HousePlan.SlabOn(0, 4, 4).Select(face => HousePlan.Z(face.Cell.X + 2, face.Cell.Y + 2, 0)));
+      var before = All(plan);
+      var far = 0;
+      for (var y = 0; y <= 7; y++)
+      for (var x = 0; x <= 7; x++)
+      foreach (var face in new[] { HousePlan.Z(x, y, 0), HousePlan.X(x, y, -1), HousePlan.Y(x, y, -1) })
+      {
+        // Act: Add or remove one face, then undo it.
+        var wasSet = plan.IsSet(face);
+        if (wasSet) plan.Clear(face);
+        else plan.Set(face);
+        var after = All(plan);
+        if (wasSet) plan.Set(face);
+        else plan.Clear(face);
+
+        // Assert: Every filler that is gone, new or different has the changed cell in its box, so a realizer redoes it.
+        foreach (var filler in before.Except(after).Concat(after.Except(before)))
+        {
+          Assert.True(filler.Cells.Contains(face.Cell), $"{filler} changed with {face}.");
+          if (MathF.Abs(filler.Min.X - face.Cell.X) > 3 || MathF.Abs(filler.Min.Y - face.Cell.Y) > 3) far++;
+        }
+      }
+      Assert.True(far > 5, $"Only {far} fillers changed at a distance.");
+    }
+
     [Fact]
     public void Cells_ReachAlongZ_OnlyForFillersThatFollowedAWallEnd()
     {
@@ -1071,6 +1135,13 @@ public sealed class NotchFillersTests
       Assert.True(farAcross > 20 && farAbove > 20, $"Only {farAcross} and {farAbove} fillers changed at a distance across and above.");
     }
 
+    /// <summary>Assert that a filler shares no volume with a box.</summary>
+    private static void AssertApart(NotchFiller filler, Vector3 min, Vector3 max, string what)
+    {
+      var shared = Vector3.Min(filler.Max, max) - Vector3.Max(filler.Min, min);
+      Assert.False(shared.X > Tolerance && shared.Y > Tolerance && shared.Z > Tolerance, $"{what}: {filler} overlaps {min}..{max}.");
+    }
+
     [Fact]
     public void Fillers_RandomHouses_CoverEveryCore_AndOverlapNothing()
     {
@@ -1086,8 +1157,8 @@ public sealed class NotchFillersTests
         // Assert: No filler overlaps a panel or another filler.
         for (var i = 0; i < fillers.Count; i++)
         {
-          foreach (var panel in panels) AssertApart(fillers[i], panel.Min, panel.Max, seed);
-          for (var j = 0; j < i; j++) AssertApart(fillers[i], fillers[j].Min, fillers[j].Max, seed);
+          foreach (var panel in panels) AssertApart(fillers[i], panel.Min, panel.Max, $"Seed {seed}");
+          for (var j = 0; j < i; j++) AssertApart(fillers[i], fillers[j].Min, fillers[j].Max, $"Seed {seed}");
         }
 
         // Act/Assert: The core of every edge is solid, its extents taken from the panels on its planes, or from what a
@@ -1121,12 +1192,6 @@ public sealed class NotchFillersTests
         }
       }
       Assert.True(rims > 50 && ends > 10, $"Only {rims} rims and {ends} wall ends at a gap were tried.");
-
-      static void AssertApart(NotchFiller filler, Vector3 min, Vector3 max, int seed)
-      {
-        var shared = Vector3.Min(filler.Max, max) - Vector3.Max(filler.Min, min);
-        Assert.False(shared.X > Tolerance && shared.Y > Tolerance && shared.Z > Tolerance, $"Seed {seed}: {filler} overlaps {min}..{max}.");
-      }
     }
   }
 

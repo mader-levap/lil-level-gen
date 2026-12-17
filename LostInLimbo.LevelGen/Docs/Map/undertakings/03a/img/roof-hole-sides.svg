@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1020" width="1500" height="1020" font-family="Segoe UI, Arial, sans-serif">
+<rect width="1500" height="1020" fill="#fff"/>
+<text x="750.0" y="42.0" font-size="24" fill="#2b2f36" text-anchor="middle" font-weight="bold">Roof holes where two walls meet: each side up to 4 blocks long is filled</text>
+<text x="750.0" y="70.0" font-size="15" fill="#555b64" text-anchor="middle" font-weight="normal">Seen straight from above. Walls 0.5 m, roof 0.4 m thick. Drawn from the library’s own boxes. Before = the version with only 1 × 1 holes handled.</text>
+<rect x="30" y="95" width="1440" height="30" fill="#f1f3f5"/>
+<text x="750.0" y="116.0" font-size="16" fill="#2b2f36" text-anchor="middle" font-weight="bold">Before</text>
+<text x="250.0" y="157.0" font-size="18" fill="#2b2f36" text-anchor="middle" font-weight="bold">2 × 2 hole</text>
+<text x="250.0" y="181.0" font-size="15" fill="#d62728" text-anchor="middle" font-weight="bold">Walls’ corner stands in the hole</text>
+<polygon points="105.0,205.0 395.0,205.0 395.0,495.0 105.0,495.0" fill="#ecdcbd" stroke="#2b2f36" stroke-width="1.5"/>
+<polygon points="206.5,205.0 206.5,306.5 105.0,306.5 105.0,335.5 235.5,335.5 235.5,205.0" fill="#8f99a6" fill-opacity="0.28" stroke="#4b5563" stroke-width="1.6" stroke-dasharray="7 5"/>
+<polygon points="221.0,321.0 337.0,321.0 337.0,437.0 221.0,437.0" fill="#fff" stroke="none"/>
+<polygon points="221.0,321.0 235.5,321.0 235.5,335.5 221.0,335.5" fill="#c3cad3" stroke="#2b2f36" stroke-width="1.2"/>
+<polygon points="221.0,321.0 337.0,321.0 337.0,437.0 221.0,437.0" fill="none" stroke="#2b2f36" stroke-width="1.5"/>
+<text x="750.0" y="157.0" font-size="18" fill="#2b2f36" text-anchor="middle" font-weight="bold">2 × 5 hole</text>
+<text x="750.0" y="181.0" font-size="15" fill="#d62728" text-anchor="middle" font-weight="bold">Walls’ corner stands in the hole</text>
+<polygon points="518.0,205.0 982.0,205.0 982.0,495.0 518.0,495.0" fill="#ecdcbd" stroke="#2b2f36" stroke-width="1.5"/>
+<polygon points="619.5,205.0 619.5,306.5 518.0,306.5 518.0,335.5 648.5,335.5 648.5,205.0" fill="#8f99a6" fill-opacity="0.28" stroke="#4b5563" stroke-width="1.6" stroke-dasharray="7 5"/>
+<polygon points="634.0,321.0 924.0,321.0 924.0,437.0 634.0,437.0" fill="#fff" stroke="none"/>
+<polygon points="634.0,321.0 648.5,321.0 648.5,335.5 634.0,335.5" fill="#c3cad3" stroke="#2b2f36" stroke-width="1.2"/>
+<polygon points="634.0,321.0 924.0,321.0 924.0,437.0 634.0,437.0" fill="none" stroke="#2b2f36" stroke-width="1.5"/>
+<text x="1250.0" y="157.0" font-size="18" fill="#2b2f36" text-anchor="middle" font-weight="bold">1 × 1 hole against a wall</text>
+<text x="1250.0" y="181.0" font-size="15" fill="#d62728" text-anchor="middle" font-weight="bold">Filled on three sides: 0.5 × 0.5 m</text>
+<polygon points="1134.0,205.0 1366.0,205.0 1366.0,495.0 1134.0,495.0" fill="#ecdcbd" stroke="#2b2f36" stroke-width="1.5"/>
+<polygon points="1235.5,205.0 1235.5,306.5 1134.0,306.5 1134.0,335.5 1235.5,335.5 1235.5,364.5 1134.0,364.5 1134.0,393.5 1235.5,393.5 1235.5,495.0 1264.5,495.0 1264.5,205.0" fill="#8f99a6" fill-opacity="0.28" stroke="#4b5563" stroke-width="1.6" stroke-dasharray="7 5"/>
+<polygon points="1250.0,321.0 1308.0,321.0 1308.0,379.0 1250.0,379.0" fill="#fff" stroke="none"/>
+<polygon points="1250.0,321.0 1264.5,321.0 1264.5,379.0 1250.0,379.0" fill="#c3cad3" stroke="none" stroke-width="1.2"/>
+<polygon points="1264.5,321.0 1293.5,321.0 1293.5,335.5 1264.5,335.5" fill="#cdb7ea" stroke="none" stroke-width="1.2"/>
+<polygon points="1264.5,364.5 1293.5,364.5 1293.5,379.0 1264.5,379.0" fill="#cdb7ea" stroke="none" stroke-width="1.2"/>
+<polygon points="1293.5,321.0 1308.0,321.0 1308.0,379.0 1293.5,379.0" fill="#cdb7ea" stroke="none" stroke-width="1.2"/>
+<polygon points="1250.0,321.0 1308.0,321.0 1308.0,379.0 1250.0,379.0" fill="none" stroke="#2b2f36" stroke-width="1.5"/>
+<rect x="30" y="530" width="1440" height="30" fill="#f1f3f5"/>
+<text x="750.0" y="551.0" font-size="16" fill="#2b2f36" text-anchor="middle" font-weight="bold">Now</text>
+<text x="250.0" y="592.0" font-size="18" fill="#2b2f36" text-anchor="middle" font-weight="bold">2 × 2 hole</text>
+<text x="250.0" y="616.0" font-size="15" fill="#6a4c93" text-anchor="middle" font-weight="bold">1.75 × 1.75 m</text>
+<polygon points="105.0,640.0 395.0,640.0 395.0,930.0 105.0,930.0" fill="#ecdcbd" stroke="#2b2f36" stroke-width="1.5"/>
+<polygon points="206.5,640.0 206.5,741.5 105.0,741.5 105.0,770.5 235.5,770.5 235.5,640.0" fill="#8f99a6" fill-opacity="0.28" stroke="#4b5563" stroke-width="1.6" stroke-dasharray="7 5"/>
+<polygon points="221.0,756.0 337.0,756.0 337.0,872.0 221.0,872.0" fill="#fff" stroke="none"/>
+<polygon points="221.0,756.0 235.5,756.0 235.5,814.0 221.0,814.0" fill="#cdb7ea" stroke="none" stroke-width="1.2"/>
+<polygon points="235.5,756.0 279.0,756.0 279.0,770.5 235.5,770.5" fill="#cdb7ea" stroke="none" stroke-width="1.2"/>
+<polygon points="221.0,814.0 235.5,814.0 235.5,872.0 221.0,872.0" fill="#cdb7ea" stroke="none" stroke-width="1.2"/>
+<polygon points="279.0,756.0 337.0,756.0 337.0,770.5 279.0,770.5" fill="#cdb7ea" stroke="none" stroke-width="1.2"/>
+<polygon points="221.0,756.0 337.0,756.0 337.0,872.0 221.0,872.0" fill="none" stroke="#2b2f36" stroke-width="1.5"/>
+<text x="750.0" y="592.0" font-size="18" fill="#2b2f36" text-anchor="middle" font-weight="bold">2 × 5 hole</text>
+<text x="750.0" y="616.0" font-size="15" fill="#6a4c93" text-anchor="middle" font-weight="bold">2 × 4.75 m: filling the short side is enough</text>
+<polygon points="518.0,640.0 982.0,640.0 982.0,930.0 518.0,930.0" fill="#ecdcbd" stroke="#2b2f36" stroke-width="1.5"/>
+<polygon points="619.5,640.0 619.5,741.5 518.0,741.5 518.0,770.5 648.5,770.5 648.5,640.0" fill="#8f99a6" fill-opacity="0.28" stroke="#4b5563" stroke-width="1.6" stroke-dasharray="7 5"/>
+<polygon points="634.0,756.0 924.0,756.0 924.0,872.0 634.0,872.0" fill="#fff" stroke="none"/>
+<polygon points="634.0,756.0 648.5,756.0 648.5,814.0 634.0,814.0" fill="#cdb7ea" stroke="none" stroke-width="1.2"/>
+<polygon points="634.0,814.0 648.5,814.0 648.5,872.0 634.0,872.0" fill="#cdb7ea" stroke="none" stroke-width="1.2"/>
+<polygon points="634.0,756.0 924.0,756.0 924.0,872.0 634.0,872.0" fill="none" stroke="#2b2f36" stroke-width="1.5"/>
+<text x="1250.0" y="592.0" font-size="18" fill="#2b2f36" text-anchor="middle" font-weight="bold">1 × 1 hole against a wall</text>
+<text x="1250.0" y="616.0" font-size="15" fill="#6a4c93" text-anchor="middle" font-weight="bold">No corner stands in it: 0.75 × 1 m</text>
+<polygon points="1134.0,640.0 1366.0,640.0 1366.0,930.0 1134.0,930.0" fill="#ecdcbd" stroke="#2b2f36" stroke-width="1.5"/>
+<polygon points="1235.5,640.0 1235.5,741.5 1134.0,741.5 1134.0,770.5 1235.5,770.5 1235.5,799.5 1134.0,799.5 1134.0,828.5 1235.5,828.5 1235.5,930.0 1264.5,930.0 1264.5,640.0" fill="#8f99a6" fill-opacity="0.28" stroke="#4b5563" stroke-width="1.6" stroke-dasharray="7 5"/>
+<polygon points="1250.0,756.0 1308.0,756.0 1308.0,814.0 1250.0,814.0" fill="#fff" stroke="none"/>
+<polygon points="1250.0,756.0 1264.5,756.0 1264.5,814.0 1250.0,814.0" fill="#c3cad3" stroke="none" stroke-width="1.2"/>
+<polygon points="1250.0,756.0 1308.0,756.0 1308.0,814.0 1250.0,814.0" fill="none" stroke="#2b2f36" stroke-width="1.5"/>
+<rect x="230" y="978" width="26" height="17" fill="#ecdcbd" fill-opacity="1" stroke="#2b2f36" stroke-width="1.5"/>
+<text x="264.0" y="992.0" font-size="15" fill="#2b2f36" text-anchor="start" font-weight="normal">roof slab</text>
+<rect x="362.8" y="978" width="26" height="17" fill="#8f99a6" fill-opacity="0.4" stroke="#2b2f36" stroke-width="1.5"/>
+<text x="396.8" y="992.0" font-size="15" fill="#2b2f36" text-anchor="start" font-weight="normal">wall under the roof</text>
+<rect x="567.6" y="978" width="26" height="17" fill="#c3cad3" fill-opacity="1" stroke="#2b2f36" stroke-width="1.5"/>
+<text x="601.6" y="992.0" font-size="15" fill="#2b2f36" text-anchor="start" font-weight="normal">wall showing in the hole</text>
+<rect x="808.4000000000001" y="978" width="26" height="17" fill="#cdb7ea" fill-opacity="1" stroke="#2b2f36" stroke-width="1.5"/>
+<text x="842.4" y="992.0" font-size="15" fill="#2b2f36" text-anchor="start" font-weight="normal">filler along a side (coloured here only)</text>
+<rect x="1164.4" y="978" width="26" height="17" fill="#fff" fill-opacity="1" stroke="#2b2f36" stroke-width="1.5"/>
+<text x="1198.4" y="992.0" font-size="15" fill="#2b2f36" text-anchor="start" font-weight="normal">hole</text>
+</svg>

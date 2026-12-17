@@ -22,7 +22,7 @@ Design background:
 - C2 designed 2026-12-16; built 2026-12-16 (library, and the editor app on package 0.0.30).
 - C3 designed 2026-12-16; built 2026-12-16 (library, and the editor app on package 0.0.30).
 - C4 designed and built 2026-12-17 (library only; the editor app draws entities where their pieces say).
-- C5 designed 2026-12-17; step 1 (library) built 2026-12-17; step 2 (editor app) waits for a pack.
+- C5 designed 2026-12-17; step 1 (library) and step 2 (editor app, package 0.0.36) built 2026-12-17; not yet looked at in the running app.
 - C6 designed and built 2026-12-17 (library only).
 - C7 designed and built 2026-12-17 (library only).
 - O1 built 2026-12-16 (library, and the editor app's reader; the app's part waits for a pack).
@@ -30,7 +30,8 @@ Design background:
 - O3 designed 2026-12-17; built 2026-12-17 (library only; the editor app lists issues generically).
 - O4 built 2026-12-17 (library only; the editor app draws fillers by key).
 - O5 designed 2026-12-17; built 2026-12-17 (library only; the editor app draws fillers by key).
-- O6 noted 2026-12-17; designed and built 2026-12-17 (library only; the editor app draws fillers by key).
+- O6 noted 2026-12-17; designed and built 2026-12-17, gap length raised from 3 to 4 blocks 2026-12-17 (library only; the editor app draws fillers by key).
+- O7 designed 2026-12-17; not built. No open questions.
 - M1 designed 2026-12-17; step 1 (library) and step 2 (editor app) built 2026-12-17; not yet looked at in the running app.
 - Stop after every phase.
 
@@ -598,7 +599,19 @@ The last row is the one exception to "a single missing block is always filled": 
 - **Why follow the rim.** O5's rule turned onto the wall plane misses cases 3 and 5, where less than half of the gap's sides are wall. O5 couldn't follow the wall, since a wall may run on for any length; a rim ends with its slab.
 - **Rim.** A horizontal edge with a slab on exactly one side. *Walled* when a wall stands on it or hangs under it, else *free*. Holes count as missing, as everywhere since O4.
 - **Run.** Free rim edges followed along the slab's outline, round corners too. At a vertex the run ends at a wall when the next rim edge is walled, or when a wall carrying the slab is in line with either rim edge there. The end is *straight* when that wall is in line with the run's last edge. A partition that only ends at the rim doesn't end the run, so a gap is never filled in parts. Where two slabs touch only at a corner the run has no end.
-- **Filled** when a run has at most `MissingWallBlocks.MaxRunBlocks` (3, user decision) edges, ends at a wall on both sides, and has one straight end, or two when it turns a corner. The straight end tells case 2 from case 7. Asking for two round a corner leaves a balcony at a house's corner alone, which has no missing wall at all.
+- **Filled** when a run has at most `MissingWallBlocks.MaxRunBlocks` (4, user decision; 3 at first) edges, ends at a wall on both sides, and has one straight end, or two when it turns a corner. The straight end tells case 2 from case 7. Asking for two round a corner leaves a balcony at a house's corner alone, which has no missing wall at all.
+
+![Six isometric views of a house with a hole in its wall right under the roof. 4 blocks long, 1 or 2 high: a notch with the limit of 3, flush with 4. 3 blocks long: flush as before. 5 long: the rim stays at the wall's middle](img/rim-run-limit.svg)
+
+- **A hole where two walls meet** (user decision). Two walls that meet at the corner of a hole in a slab, under it or on it, leave their post standing in the hole, so it isn't a rectangle. Each side of the hole that starts at that corner is filled, as deep as the wall in line with it, when it is at most 4 blocks long. Beside 0.5 m walls a 1×1 hole becomes 0.75 × 0.75 m, where filling all of its rim would leave 0.5 × 0.5 m. One side is enough to take in the post, so a hole 2×5 is filled along its short side only; with both sides longer than 4 the post stays. A side must turn inward at its other end too, so a roof's outline isn't filled this way.
+- **Round a hole no wall is missing.** A run that turns and ends on both sides at a wall inside the slab, not on its outline, is therefore no gap. Before, a 1×1 hole against a wall, with other walls crossing at both its corners, was filled on its three free sides though no post stood in it.
+
+![A 1 × 1 m roof hole against a wall with two walls crossing at its corners, at an angle and from above. Before: the run from corner to corner round the hole passed for a gap in a wall, and three sides were filled, leaving 0.5 × 0.5 m. Now: nothing is filled, leaving 0.75 × 1 m](img/roof-hole-against-wall.svg)
+
+![A 1 × 1 m hole in a roof with two walls meeting under its corner, at an angle and from above. Nothing filled: the walls' corner stands in the hole. Filled all the way round: 0.5 × 0.5 m. Two sides filled, as now: 0.75 × 0.75 m](img/roof-hole-at-wall-corner.svg)
+
+![Three roof holes from above, before and now. 2 × 2 and 2 × 5: the walls' corner stood in the hole; now both sides of the first and the short side of the second are filled. 1 × 1 against a wall: filled on three sides before, left alone now](img/roof-hole-sides.svg)
+
 - **What is filled.** The gap lends each edge of the run a stand-in wall, as thick as the thinnest wall at the straight ends (ties: lowest X, Y, Z). As in O5 it widens the core and covers nothing, so the existing edge and vertex rules give the boxes, in the slab's finish. An edge without any panel has no core, so no post appears under an open corner.
 - **Thresholds** are filled like rims, by the same rule (user decision).
 - **Wall ends.** A vertical edge with exactly one panel, followed up and down until something lies across it. It is filled when it is at most `MaxEndBlocks` (3) high and
@@ -610,8 +623,41 @@ The last row is the one exception to "a single missing block is always filled": 
 ![Both answers to two questions, the fillers in question in orange: thresholds are filled with the rims, not left at the wall's middle, at a passage and at a corner passage; a wall end with a free rim only above or only below it is filled, not left as a notch in the corner, under an upper storey, where the floor goes on outside and above a low wall](img/missing-wall-block-questions.svg)
 
 - **Staleness.** Fillers whose computation searched carry a source box grown along X and Y as in O5, and along Z too (by 3) when a wall end was searched.
-- **Limits.** The edge of a floor opening is a rim like any other: where a wall under the slab leads straight into it, up to 3 blocks of the opening's edge grow by half that wall. The validator doesn't count fillers toward an opening's clear size.
-- **Not covered:** a wall end with no free rim at either end, such as a corner passage with walls above and below it. No rim says there how wide the gap may be.
+- **Limits.** The edge of a floor opening is a rim like any other: where a wall under the slab leads straight into it, up to 4 blocks of the opening's edge grow by half that wall. The validator doesn't count fillers toward an opening's clear size.
+- **Not covered:** a wall end with no free rim at either end, such as a corner passage with walls above and below it. No rim says there how wide the gap may be. *Planned as O7.*
+
+**Holes in a wall beside another wall (O7, designed, not built).** What closes a notch beside a hole depends on the planes involved. The boxes themselves don't: where a panel of the holed plane still touches the edge, the same core rule fills it on every axis. Where the hole takes the last one, a search decides whether there is a gap to fill, and there is one per kind of edge:
+
+| Hole in | What ends there | Search | Limit |
+| --- | --- | --- | --- |
+| a slab | a wall | `MissingBlocks`: the hole's area | 4 blocks, slab on at least half of the sides |
+| a wall | a slab | `MissingWallBlocks`: the slab's rim | 4 blocks along the edge, any depth |
+| a wall | another wall | `MissingWallBlocks`: the wall's end | 3 high, and only with a filled rim at its top or foot |
+
+So a hole in a wall at the house's corner is filled when it touches a floor or ceiling, and leaves a notch when it lies a block away from both:
+
+![Four isometric views of a 3 × 3 × 3 house with a 1 × 1 hole beside the middle of an edge: in the roof beside a wall (flush), in a wall under the roof (flush), in a wall beside another wall (a 0.25 × 0.50 m notch as high as the hole), and the last one with O7 (flush)](img/notch-fillers-by-plane.svg)
+
+Measured with `NotchFillers` on a house of 8 × 8 × 8 cells in all 48 orientations, with missing faces and with holes (both gave the same, and so did X and Y, and plus and minus). Sizes are along the edge × away from it:
+
+| Hole | Slab, by a wall | Wall, by a slab | Wall, by a wall | Wall, by a wall, with O7 |
+| --- | --- | --- | --- | --- |
+| 1×1, 2×1, 3×1, 1×2, 1×4, 2×2 | flush | flush | **notch** | flush |
+| 4×1 | flush | flush | notch | notch |
+| 1×5, 2×3, 3×2 | notch | flush | notch | notch |
+| 1×1 to 3×1 in a corner of the house | flush | flush | flush | flush |
+| 1×2 and 3×2, centred on the panel that ends there | flush | flush | **notch** | flush |
+| 1×1, the panel going on thinner past the plane | flush | **step** | **step** | flush (both wall columns) |
+
+- **The area rule on any plane.** `MissingBlocks` takes the plane's normal. A side of a missing position is then: a panel of the same plane across it, else a panel crossing the plane there, else open. Pockets, single blocks and the thinnest panel stay as they are.
+- **Wall ends.** A vertical edge with one panel asks `MissingWallBlocks` first, as now, then the area rule on the missing wall's plane, at the positions on both sides of the edge (the thicker of two, as in O5). So nothing filled today changes, and the new fills only add to it.
+- **Steps.** Two slabs or two walls in line with different thicknesses, where the panel across them is missing, ask the area rule too, as O5 does for wall parts above and below a slab. `ForEdge` returns early for two panels in line; it must compare their thicknesses instead of whether both are there, or an edge and its end vertices disagree.
+- **No more posts.** An edge without any panel still has no core, so an open corner stays open (O6, user decision).
+- **Height limit: 3 layers** (user decision, for now). Fillers are recomputed in the chunks next to a change, and a chunk is 4 layers high, so a search may read 3 layers up or down. On a wall's plane a pocket is therefore at most 3 layers high, measured over the whole pocket: measured from the position asked, one gap could be filled in parts. Along X and Y the reach stays 4.
+- **Source boxes of steps.** A step of two slabs searches on a wall's plane, so a horizontal edge may read cells above and below too. `EdgeSearchCells` must grow along Z for every edge, not only for vertical ones, or the realizer keeps stale fillers there. The neighbouring chunks still cover it.
+- **Unchanged.** The rim rule and its limit of 4 (user decision: raise that limit rather than add the area rule, which would fill a 4-block gap only when it is 1 high); the area rule can't replace it, since it misses corner passages and gates with a partition. The rim rule can't replace the area rule on slabs either, since a wall may run on for any length. Finishes follow the existing rule.
+- **Prototype.** Tried in a copy of the library: it gives the last column above, and the library tests pass, except one that expects the smaller `EdgeSearchCells` of horizontal edges. They include O6's twelve cases and the random houses and platforms (every core covered, no overlaps). Run time wasn't measured.
+- **How often.** Nothing shows today: the placeholder's only hole is the 1×1 ladder hole in the roof, which is flush, and doors and windows count as panels. It matters once a builder leaves wall blocks open or cuts holes in walls.
 
 **Consequences:**
 - One or two more pieces beside a trimmed opening; an opening can own several pieces, so tests pick its piece by key.
@@ -858,7 +904,7 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
     - the corner picture's piece ends at the wall's surface, and follows when that wall changes;
     - every picture, painting, clock and carpet of the placeholder is drawn clear of walls and slabs.
   - To confirm in the app, after a pack: seed 31958 has no picture in a window. (It was off the wall, but still in the window's frame: C5.)
-- **C5. Clear of opening frames** (after C4; step 1 built 2026-12-17; see History):
+- **C5. Clear of opening frames** (after C4; built 2026-12-17; see History):
   - **Step 1, generator:**
     - `LilOpening.FrameProtrusion` and its spec; the binary format; `MapRules.IsValidFrameProtrusion`; the code `MapOpeningFrameInvalid`;
     - `DrawnFit.HalfDepth`, used by the fit and by `EntityPlacementRules`; `SideLimits.Surface`, the bare wall's surface, used by `DrawnOverlapRules`;
@@ -871,7 +917,7 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
       - a carried book beside a frame; a picture behind a wardrobe kept off by a deep frame; editor and validator agree;
       - the corner picture's piece follows when a window is added beside it;
       - no placeholder entity (carpets excepted, until C6), stairs or ladder is drawn into a frame.
-  - **Step 2, editor app** (after a pack, on command): `OpeningPieceReader` reads the value, `OpeningLayout` draws from it and loses its own constant; tests, including that the inspector shows the field.
+  - **Step 2, editor app** (built): `OpeningPieceReader` reads the value and reports one out of range as a broken piece, `OpeningLayout` draws from it and loses its own constant; tests, including that the inspector shows the field.
   - To confirm in the app: the picture in seed 31958 is clear of the window's frame.
 - **C6. Position tolerance of 1 mm** (after C5; built 2026-12-17; see History):
   - `MapTolerances.PositionEpsilon` 0.001 m, `MapTolerances.FlatThickness` 0.01 m, used by `DrawnOverlapRules.FlatPlane`; docs: MAP-NOTES, a note in `UNDERTAKING_01.md`.
@@ -931,11 +977,27 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
   - docs: MAP-NOTES D7, `UNDERTAKING_02.md` and `UNDERTAKING_03.md` (notch fillers);
   - tests:
     - `HousePlan` (helper): houses from wall and slab faces, turned, with gaps open or cut by holes, and random ones;
-    - `MissingWallBlocksTests`: the twelve cases and 32 more, each in 8 variants and asked at every edge; mixed thicknesses, ties, reach;
+    - `MissingWallBlocksTests`: the twelve cases and 50 more, each in 8 variants and asked at every edge; mixed thicknesses, ties, reach;
     - `NotchFillersTests`: exact boxes; slab outlines equal to the whole house's beside gaps, without a post at an open corner; the canopy; source boxes; on random houses every core is covered, nothing overlaps, and no face change outside a filler's box affects it;
     - `MapRealizerPlaceholderTests`: wall blocks cleared, restored and holed, a change at a wall end's foot at every height against the chunk borders, and random edits across chunk borders equal a full realization;
     - mutations: 43, over the run and wall end rules, the stand-in, the boxes and the early exits.
   - Confirmed in the app (after a pack): nothing to see until a builder leaves wall blocks open; a hand-made passage has a flush lintel and threshold.
+- **O7. Holes in a wall beside another wall** (after O6; designed 2026-12-17, not built):
+  - code:
+    - `MissingBlocks`: the plane's normal as a parameter, sides by `GetU`/`GetV`, the height limit on wall planes; its names and docs no longer speak of slabs only;
+    - `NotchFillers`: `EdgeSearchCells` grows along Z for every edge; `EdgeArms.NeededSearch` and `WithStandIn` ask the area rule at wall ends and steps; the early return in `ForEdge` compares thicknesses; docs of the class (gaps, dependencies);
+    - the small helpers both `Missing…` classes have (stepping to a neighbouring position or edge, reading a panel) move to one place;
+    - no change in `MissingWallBlocks`' rules, `OpeningFillers`, the realizer or the data format.
+  - docs: MAP-NOTES D7, this section's "Not covered" in O6.
+  - tests (first):
+    - the table above, in all orientations, with open faces and holes; each block of a gap gets the same answer;
+    - `MissingBlocksTests`' plans also on X and Y planes, the height limit included; results on slabs stay as they are;
+    - steps of two slabs and of two walls, with and without the panel across them;
+    - an open corner stays without a post; O6's cases stay as they are;
+    - random houses: every core covered, no overlaps, and no face change outside a filler's source box affects it; `Cells` of fillers that searched at a step;
+    - `MapRealizerPlaceholderTests`: a hole in a wall at the house's corner cut and removed at every height against the chunk borders equals a full realization;
+    - mutations: the order of the two searches, the side kinds, the height limit, the thickness comparison.
+  - Seed sweep against the build before: placeholder pieces must not change; run time compared.
 - **M1. Custom feature dimensions** (built 2026-12-17; see History):
   - **Step 1, generator:**
     - `LilFeature` and `LilFeatureSpec`: the outer box; the binary format;
@@ -976,7 +1038,8 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - Door and window pieces stop at perpendicular boundaries, insets reach past them, and no recess is left beside a trimmed opening.
 - An opening with no glass, or too small for the player to walk or crawl through, is a validation error; a wide window and a double door count as one.
 - A wall's top or foot stays level with the platform's rim along a missing block, and along gaps of up to 4 blocks mostly enclosed by slab.
-- Rims, thresholds and wall ends stay flush along gaps of up to 3 missing wall blocks, round an open corner too, where no post is added.
+- Rims, thresholds and wall ends stay flush along gaps of up to 4 missing wall blocks, round an open corner too, where no post is added.
+- O7: a hole of up to 4 blocks (3 high) in a wall beside another wall leaves no notch, at any height, and two slabs or walls of different thickness stay level beside a missing block.
 - Stairs and ladders have a drawn size in metres; placeholder stairs run from their wall's surface to their cells' edge, and stairs too narrow to walk on are an error.
 
 ## Open questions
@@ -1097,3 +1160,9 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
   - 2 tests are new and no existing one had to change; every mutation is caught.
   - In the 500 levels of C5's check nothing is drawn into a wall or frame and there are no validation issues. They hold 1950 surface items (1989 after C6); the random draws changed, so rooms differ.
   - Library: build clean, 4495 tests passed. Seed sweep (10000 runs, old and new build in turn, three times each): no errors or warnings. Mean generation time 15.86 ms before and 15.71 after, within the runs' spread. Mean entities 16.404 → 16.417, pieces 224.197 → 224.216.
+- 2026-12-17: C5's step 2 (editor app, package 0.0.36) built (user command). `OpeningPieceData.FrameProtrusion` carries the map's value to `OpeningLayout`, whose 2 cm constant is gone; a value outside 0 to 0.5 m makes the piece broken, with the reason. The inspector and the MCP tools return whole openings, so `frameProtrusion` shows by itself; a test checks it. Placeholder levels look as before, since their openings carry the same 2 cm.
+- 2026-12-17: O7 designed (user request: compare the fillers of floors and ceilings with those of walls, then write the difference up). X and Y, and plus and minus, behave the same; only horizontal and vertical differ. The notch left at a wall end without a filled rim was known as O6's "Not covered"; the steps between two slabs or two walls of different thickness are new. A prototype outside the repository confirmed the design and turned up the early return in `ForEdge` and the height limit. Not built.
+- 2026-12-17: O7's first question answered: a gap in a wall beside another wall may be at most 3 layers high for now (user decision). The second question got a picture. Trying it out showed that steps between slabs need larger source boxes; added to the design.
+- 2026-12-17: O7's second question answered, and O6 changed with it (user decision, after the picture): the rim rule's limit is raised from 3 to 4 blocks, at any height, instead of asking the area rule at rims too. The search range stays as it was, since it was 4 cells for `MissingBlocks` already. New with a limit of 4: the rim of a 1×1 hole could be filled all the way round where two walls meet at the hole's corner, so a run whose ends meet is never filled. Wall ends stay at 3 high. Tests: 8 cases for 4 and 5 blocks (in line, with a partition, round one and two corners) and for that hole, 6 more than before; three that expected 4 blocks to stay open changed with the decision. Both mutations are caught. Library: build clean, 4501 tests passed. Seed sweep (10000 runs, old and new build in turn, three times each): no errors or warnings; mean generation time 15.96 ms before and 16.01 after, within the spread between runs; every map figure is the same in every run.
+- 2026-12-17: the hole where two walls meet changed (user decision, after a picture): instead of leaving it alone, the two sides at the walls' corner are filled, so the hole is a smaller square without a post in it. Each side takes the wall in line with it, not the thinnest, or the hole would keep a step beside walls of two thicknesses. Tests: 4 new, and the hole's case expects the two sides; they failed before the change. All 3 mutations are caught. Library: build clean, 4505 tests passed. Seed sweep (10000 runs, the last commit and the new build in turn, three times each): no errors or warnings; mean generation time 15.15 ms before and 15.12 after; every map figure is the same in every run.
+- 2026-12-17: larger holes follow the same rule (user decision): a side of up to 4 blocks that starts where two walls meet is filled. With it, a run round a hole no longer counts as a gap, which also corrects the 1×1 hole against a wall with others crossing at both corners (filled on three sides since O6). Tests: 16 new, 10 of which failed before the change. All 5 mutations are caught. Library: build clean, 4521 tests passed. Seed sweep (10000 runs, the last commit and the new build in turn, three times each): no errors or warnings; every map figure is the same in every run; mean generation time 15.60 ms before and 15.87 after. Since the new build was slower in all three pairs, both were measured again one run at a time (1500 runs, four times each, in changing order): 2.81 and 2.82 ms, so no difference.

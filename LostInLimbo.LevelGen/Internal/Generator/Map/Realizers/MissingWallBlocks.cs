@@ -27,6 +27,13 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 /// straight ends (<see cref="ThinnestPanel"/>).
 /// </para>
 /// <para>
+/// A run that turns and ends on both sides at a wall inside the slab, not on its outline, goes round a hole: no wall is
+/// missing there, so it borders no gap. But where two walls inside the slab meet at a hole's corner, the post between them
+/// stands in the hole. Each side of the hole that starts there is filled, as deep as the wall in line with it, when it has
+/// at most <see cref="MaxRunBlocks"/> edges and turns inward at its other end too. One such side is enough to take in the
+/// post, so the hole stays a rectangle.
+/// </para>
+/// <para>
 /// Wall end: a vertical grid edge with exactly one panel, followed up and down until something lies across it. It borders
 /// a gap when it is at most <see cref="MaxEndBlocks"/> high, at one of its ends the rim across it, of the slab on the
 /// wall's own side, borders one, and at the other end such a rim does too, or else a wall or a slab going on past the
@@ -36,8 +43,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 /// </remarks>
 internal static class MissingWallBlocks
 {
-  /// <summary>Most edges of a run that borders a gap.</summary>
-  public const int MaxRunBlocks = 3;
+  /// <summary>Most edges of a run that borders a gap, and of a side of a hole that is filled.</summary>
+  public const int MaxRunBlocks = 4;
 
   /// <summary>Most edges, one above the other, of a wall end that borders a gap.</summary>
   public const int MaxEndBlocks = 3;
@@ -57,11 +64,12 @@ internal static class MissingWallBlocks
   /// <param name="axis">Direction of the edge, X or Y.</param>
   /// <param name="wall">The wall face (for its finishes); default when false.</param>
   /// <param name="half">Half its thickness, metres; 0 when false.</param>
-  /// <returns>Whether the edge is a free rim bordering a gap.</returns>
+  /// <returns>Whether the edge is a free rim bordering a gap, or of a hole's side that starts at a post.</returns>
   public static bool TryGetRimWall(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, out LilFace wall, out float half)
   {
     var best = default(ThinnestPanel);
-    var isGap = BordersGap(map, ref faces, start, axis, ref best);
+    var isGap = TryGetFreeRim(map, ref faces, start, axis, out var rim)
+      && (BordersGap(map, ref faces, rim, ref best) || StartsAtPost(map, ref faces, rim, out best));
     (wall, half) = isGap ? (best.Face, best.Half) : (default, 0);
     return isGap;
   }
@@ -97,17 +105,21 @@ internal static class MissingWallBlocks
   /// <summary>A rim edge: its minimum end, its direction and the side of it, across, on which the slab lies (−1 or 1).</summary>
   private readonly record struct Rim(LilPoint Start, EnDimension Axis, int SlabSide);
 
-  /// <summary>Whether a horizontal edge is a free rim whose run borders a gap; offers the walls at its straight ends to <paramref name="best"/>.</summary>
-  private static bool BordersGap(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, ref ThinnestPanel best)
+  /// <summary>The rim at a horizontal edge, when it is one and free.</summary>
+  private static bool TryGetFreeRim(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, out Rim rim)
   {
-    var across = Across(axis);
     var isSlabAfter = IsSlab(map, ref faces, start);
-    if (isSlabAfter == IsSlab(map, ref faces, start.Move(across, -1))) return false;
-    if (WallAt(map, ref faces, start, axis, out _) > 0) return false;
-    var (blocks, straightEnds, turns) = (1, 0, false);
+    rim = new Rim(start, axis, isSlabAfter ? 1 : -1);
+    return isSlabAfter != IsSlab(map, ref faces, start.Move(Across(axis), -1)) && WallAt(map, ref faces, start, axis, out _) == 0;
+  }
+
+  /// <summary>Whether the run of a free rim edge borders a gap; offers the walls at its straight ends to <paramref name="best"/>.</summary>
+  private static bool BordersGap(LilMap map, ref SpaceAccessor faces, Rim first, ref ThinnestPanel best)
+  {
+    var (blocks, straightEnds, insideEnds, turns) = (1, 0, 0, false);
     foreach (var direction in Directions)
     {
-      var rim = new Rim(start, axis, isSlabAfter ? 1 : -1);
+      var rim = first;
       var heading = direction;
       while (true)
       {
@@ -117,10 +129,14 @@ internal static class MissingWallBlocks
             return false;
           case EnNext.Wall:
             break;
+          case EnNext.InsideWall:
+            insideEnds++;
+            goto case EnNext.StraightWall;
           case EnNext.StraightWall:
             straightEnds++;
             break;
-          case EnNext.Corner:
+          case EnNext.InnerCorner:
+          case EnNext.OuterCorner:
             turns = true;
             goto case EnNext.Rim;
           case EnNext.Rim:
@@ -130,7 +146,35 @@ internal static class MissingWallBlocks
         break;
       }
     }
-    return straightEnds >= (turns ? 2 : 1);
+    return turns ? straightEnds == 2 && insideEnds < 2 : straightEnds >= 1;
+  }
+
+  /// <summary>
+  /// Whether a free rim edge that borders no gap is of a hole's side that starts at a post, with the wall in line with it there.
+  /// </summary>
+  private static bool StartsAtPost(LilMap map, ref SpaceAccessor faces, Rim first, out ThinnestPanel wall)
+  {
+    wall = default;
+    var (blocks, posts) = (1, 0);
+    foreach (var direction in Directions)
+    {
+      var (rim, heading) = (first, direction);
+      EnNext next;
+      while ((next = Next(map, ref faces, ref rim, ref heading, ref wall)) == EnNext.Rim)
+        if (++blocks > MaxRunBlocks) return false;
+      if (next == EnNext.InsideWall && IsPostAt(map, ref faces, rim, heading)) posts++;
+      else if (next != EnNext.InnerCorner) return false;
+    }
+    return posts > 0;
+  }
+
+  /// <summary>Whether the side round the corner at the end of a hole's side is free, with a wall in line with it inside the slab.</summary>
+  private static bool IsPostAt(LilMap map, ref SpaceAccessor faces, Rim rim, int heading)
+  {
+    var across = Across(rim.Axis);
+    var vertex = heading > 0 ? rim.Start.Move(rim.Axis, 1) : rim.Start;
+    return WallAt(map, ref faces, EdgeFrom(vertex, across, rim.SlabSide), across, out _) > 0
+      && WallAt(map, ref faces, EdgeFrom(vertex, across, -rim.SlabSide), across, out _) == 0;
   }
 
   /// <summary>What follows a rim edge along the slab's outline.</summary>
@@ -142,14 +186,20 @@ internal static class MissingWallBlocks
     /// <summary>The run ends at a wall that is not in line with the edge.</summary>
     Wall,
 
-    /// <summary>The run ends at a wall in line with the edge, carrying the same slab.</summary>
+    /// <summary>The run ends at a wall in line with the edge, carrying the same slab, on its outline.</summary>
     StraightWall,
+
+    /// <summary>The same, but the slab goes on at both sides of that wall.</summary>
+    InsideWall,
 
     /// <summary>A free rim edge in line.</summary>
     Rim,
 
-    /// <summary>A free rim edge round a corner.</summary>
-    Corner,
+    /// <summary>A free rim edge round a corner, away from the slab's side, as in a hole.</summary>
+    InnerCorner,
+
+    /// <summary>A free rim edge round a corner, toward the slab's side, as at a house's corner.</summary>
+    OuterCorner,
   }
 
   /// <summary>
@@ -167,7 +217,7 @@ internal static class MissingWallBlocks
     if (isSlabAhead && WallAt(map, ref faces, ahead, rim.Axis, out var wall) is > 0 and var half)
     {
       best.Offer(ahead, wall, half);
-      return EnNext.StraightWall;
+      return isSlabOpposite ? EnNext.InsideWall : EnNext.StraightWall;
     }
     if (isSlabAhead && !isSlabOpposite)
     {
@@ -184,7 +234,7 @@ internal static class MissingWallBlocks
     if (WallAt(map, ref faces, start, across, out _) > 0) return EnNext.Wall;
     rim = new Rim(start, across, isSlabAhead ? direction : -direction);
     direction = turned;
-    return EnNext.Corner;
+    return isSlabAhead ? EnNext.InnerCorner : EnNext.OuterCorner;
   }
 
   #endregion
