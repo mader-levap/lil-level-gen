@@ -1,6 +1,6 @@
 # UNDERTAKING_03a: Map work before 04
 
-This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest. Exact placement on cell surfaces (G1) builds on S3's contact rule. Drawn boxes (C1) follow G1: where things are drawn, how far they may clip, and what they may not clip into. C2 then holds reservations to drawn boxes, so a spill can't close a doorway or a path. C3 lets builders try a feature spot without exceptions, as they already can for entities. Opening trims (O1) then draw doors and windows only where no perpendicular wall or slab covers them, and strip fillers (O2) close the recess a trim can leave beside them. Openings too small (O3) are then reported as errors: a window must keep some glass, and a passable opening must fit the player.
+This undertaking collects self-contained work on the map layer and its builder helpers that needs no theme catalog, so it can be built before `UNDERTAKING_04.md`. Each part has its own phase letter. Stacking comes first, as phases S1–S2 (one level), then bodies clear of boundary thickness, B1, then stacks of any depth, S3. Stair shapes (R1) and walking paths (W1) are independent of the rest. Exact placement on cell surfaces (G1) builds on S3's contact rule. Drawn boxes (C1) follow G1: where things are drawn, how far they may clip, and what they may not clip into. C2 then holds reservations to drawn boxes, so a spill can't close a doorway or a path. C3 lets builders try a feature spot without exceptions, as they already can for entities. Opening trims (O1) then draw doors and windows only where no perpendicular wall or slab covers them, and strip fillers (O2) close the recess a trim can leave beside them. Openings too small (O3) are then reported as errors: a window must keep some glass, and a passable opening must fit the player. Notch fillers (O4) then treat a hole as a missing face, closing the gaps it left.
 
 Design background:
 - `MAP-NOTES.md` D10 (entity types and collision), D11 (reservations) and D12 (object links);
@@ -24,6 +24,7 @@ Design background:
 - O1 built 2026-12-16 (library, and the editor app's reader; the app's part waits for a pack).
 - O2 built 2026-12-17 (library only; the editor app draws the strip fillers as notch fillers, by key).
 - O3 designed 2026-12-17; built 2026-12-17 (library only; the editor app lists issues generically).
+- O4 built 2026-12-17 (library only; the editor app draws fillers by key).
 - Stop after every phase.
 
 ## Goals
@@ -473,7 +474,7 @@ Steps 1–3 are independent, so each is reported when it applies (one issue each
 
 **`OpeningTrims` fix:** a perpendicular face cut by a hole no longer counts towards a trim, since a hole draws nothing there. The builder's insets and the warning follow.
 
-**Not in scope:** `NotchFillers` also counts hole faces as panels, so a hole can leave a notch gap of its own.
+**Holes in notch fillers (O4, built).** `NotchFillers` counted hole faces as panels, so a hole could leave a notch gap of its own: beside a wall, the wall's foot over a floor hole stayed cut short. A hole draws nothing, so its faces now count as missing (`Arm.At` gives them no thickness), as in `OpeningTrims` and `OpeningFillers`. Other openings' faces stay panels, their frames being as deep as their walls. Staleness needs nothing new: adding or removing a hole stamps its faces.
 
 **Consequences:**
 - One or two more pieces beside a trimmed opening; an opening can own several pieces, so tests pick its piece by key.
@@ -688,6 +689,14 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
     - `CnfValidMapOpt`: `Validate` refuses negative, NaN and infinite minimums, accepts 0; the defaults equal their constants;
     - mutations: inner joint insets counted, runs never split at a trimmed joint, inset alone instead of `max(inset, trim)`, height from the first part, crawl kinds at the walking size, one-row doorways at the walking size, the comparison without its tolerance.
   - Confirmed in the app: nothing to see (issues are listed generically).
+- **O4. Holes in notch fillers** (built 2026-12-17; see History):
+  - code: `NotchFillers.Arm.At` treats a face cut by a hole as missing (`OpeningTrims.IsHole`); class remarks updated;
+  - docs: `UNDERTAKING_03.md` (notch filler pieces: holes are not panels);
+  - tests:
+    - `NotchFillersTests`: a wall on a floor with a hole on one side fills under the wall's foot on the hole's side (the slab's bottom finish); a hole equals a missing face, at an edge and at a room corner (vertex and its six edges); the random coverage configurations include holes (no gap, no overlap); a window at a corner still counts as its wall;
+    - `MapRealizerPlaceholderTests`: a hole cut beside the wall after realization adds the foot filler as a full realization does, and removing it restores the pieces; on completed maps (20 seeds, with holes) no filler, notch or strip, overlaps another filler, an opening piece or a face panel;
+    - mutations: holes still panels, every opening absent, vertices still counting holes.
+  - Confirmed in the app (after a pack): no notch where a wall meets the climb's roof hole.
 
 ## Done when
 
@@ -787,3 +796,4 @@ Stop after each phase. Tests mirror the source folders (without `Internal/`) and
 - 2026-12-17: O2 built (user command). New engine-neutral `OpeningFillers` (next to `NotchFillers`) gives an opening's strip fillers. `MapRealizerPlaceholder` appends them after the opening's piece, with filler keys and source `Opening`. `OpeningTrims` ignores faces cut by a hole. Picture regenerated: the corner plan shows the strip filler. Tests: `OpeningFillersTests` (15), five realizer tests, including completed maps over 20 seeds where no strip filler overlaps a filler, opening piece or face panel. A hole case in `OpeningTrimsTests`. Mutation checks: every planned one caught. "No splits at grid lines" survived at first, so a finish-per-row test was added. Library: build clean, 4132 tests passed. Seed sweep: no errors or warnings, mean pieces 221.2 → 224.0, entities 16.5 unchanged. The editor app needs no change. Seeing it there waits for a pack.
 - 2026-12-17: O3 designed (user request: an error when the useful part of a door or window is too small; a window must not be all frame, a door must let the player through, and a window may be part of a wide window). User decisions: every passable kind is checked, Doorway and Arch at a walking size, Hatch, Vent and Hole at a crawling size; the thresholds live in `CnfValidMapOpt`; a run of joined openings counts as one for every kind, so joined doorways are a double door. The clear span is the rect less `max(inset, trim)` per edge; inner joints ignore insets but split at a perpendicular boundary. Do not execute without an explicit command.
 - 2026-12-17: O3 built (user command). `CnfValidMapOpt` gained the four opening minimums. New `OpeningClearance` gives runs of joined openings and their clear size. `MapObjectChecks` reports `MapOpeningTooSmall`. While planning, the user decided that one-row doorways and arches are crawlspaces, so the one-storey `Passages` fixture stays valid unmodified. One existing test (a doorway left 0.1 × 0.2 m clear) now expects the new error (user decision). Tests: `OpeningClearanceTests` (9), 20 validator tests in `MapObjectChecksTests.OpeningClearanceTests`, and option tests. All 7 mutations caught; the tolerance mutation needed a boundary test first. Library: build clean, 4171 tests passed. Seed sweep: no errors or warnings, entities 16.5 and pieces 224.0 unchanged. The editor app needs no change.
+- 2026-12-17: O4 built (user request: fix `NotchFillers` counting hole faces as panels, left out of O2). `Arm.At` gives a face cut by a hole no thickness, so a hole counts as a missing face. Tests: three new `NotchFillersTests`, holes in the random coverage configurations, a realizer test cutting and removing a hole beside a wall, and the completed-map overlap check broadened from strip fillers to every filler. Mutations: all three caught. Library: build clean, 4175 tests passed. Seed sweep: no errors or warnings, entities 16.5 unchanged. Mean pieces fell from 224.0 to 223.7, not up as expected: the placeholder's roof hole lies by the outer wall, where the roof is on one side only. Counted as roof, the hole face made the wall top an L corner with a filler; counted as missing, the wall just ends there. The editor app needs no change.

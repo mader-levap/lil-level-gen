@@ -88,6 +88,25 @@ public sealed class NotchFillersTests
     public void SlabAt(int z, int minX = 0, int sizeX = 1, int minY = 0, int sizeY = 1) =>
       Fill(new LilFaceRect(EnDimension.Z, z, minX, minY, sizeX, sizeY), SlabType, Bottom, Top);
 
+    /// <summary>Cut a 1×1 hole into a face.</summary>
+    public void Hole(LilFaceRef face) =>
+      Editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = LilFaceRect.FromFace(face), Kind = EnOpeningKind.Hole });
+
+    /// <summary>Clear a face.</summary>
+    public void Clear(LilFaceRef face) => Editor.FillFaces(1, LilFaceRect.FromFace(face), default);
+
+    /// <summary>Fillers of the vertex and of the six edges leaving it, in that order.</summary>
+    public List<NotchFiller> Around(LilPoint vertex)
+    {
+      var fillers = new List<NotchFiller>(Vertex(vertex));
+      foreach (var axis in new[] { EnDimension.X, EnDimension.Y, EnDimension.Z })
+      {
+        fillers.AddRange(Edge(vertex, axis));
+        fillers.AddRange(Edge(vertex.Move(axis, -1), axis));
+      }
+      return fillers;
+    }
+
     /// <summary>Fillers of an edge.</summary>
     public IReadOnlyList<NotchFiller> Edge(LilPoint start, EnDimension axis) => NotchFillers.ForEdge(Editor.Map, Space, start, axis);
 
@@ -168,6 +187,42 @@ public sealed class NotchFillersTests
       var filler = Assert.Single(fillers);
       AssertBox(filler, new Vector3(-WallX / 2, 0, -Slab / 2), new Vector3(0, 1, 0));
       Assert.Equal(LilPieceFinishes.All(scene.Bottom), filler.Finishes);
+    }
+
+    [Fact]
+    public void ForEdge_WallBesideAHoleInTheFloor_FillsUnderTheWallOnTheHolesSide()
+    {
+      // Arrange: A wall on x = 0 standing on a floor on both sides; the floor face on +X is cut by a hole.
+      var scene = new Scene();
+      scene.WallOnX();
+      scene.SlabAt(0, minX: -1, sizeX: 2);
+      scene.Hole(new LilFaceRef(Origin, EnDimension.Z));
+
+      // Act: Fillers of the edge along Y where they meet.
+      var fillers = scene.Edge(Origin, EnDimension.Y);
+
+      // Assert: The hole draws nothing, so the wall's foot on the hole's side is filled down through the floor.
+      var filler = Assert.Single(fillers);
+      AssertBox(filler, new Vector3(0, 0, -Slab / 2), new Vector3(WallX / 2, 1, 0));
+      Assert.Equal(LilPieceFinishes.All(scene.Bottom), filler.Finishes);
+    }
+
+    [Fact]
+    public void ForEdge_HoleBesideAWall_CountsAsNoFace()
+    {
+      // Arrange: The wall on a two-sided floor, once with a hole in the +X floor face, once without that face.
+      var holed = new Scene();
+      var missing = new Scene();
+      foreach (var scene in new[] { holed, missing })
+      {
+        scene.WallOnX();
+        scene.SlabAt(0, minX: -1, sizeX: 2);
+      }
+      holed.Hole(new LilFaceRef(Origin, EnDimension.Z));
+      missing.Clear(new LilFaceRef(Origin, EnDimension.Z));
+
+      // Act/Assert: The same fillers.
+      Assert.Equal(missing.Edge(Origin, EnDimension.Y), holed.Edge(Origin, EnDimension.Y));
     }
 
     [Fact]
@@ -260,6 +315,30 @@ public sealed class NotchFillersTests
     }
 
     [Fact]
+    public void ForVertex_RoomCornerOverAHole_FillsLikeAMissingFloorFace()
+    {
+      // Arrange: Two walls on a 2×2 floor around the origin, once with a hole in the floor's +X+Y face, once without it.
+      var holed = new Scene();
+      var missing = new Scene();
+      foreach (var scene in new[] { holed, missing })
+      {
+        scene.WallOnX();
+        scene.WallOnY();
+        scene.SlabAt(0, minX: -1, sizeX: 2, minY: -1, sizeY: 2);
+      }
+      holed.Hole(new LilFaceRef(Origin, EnDimension.Z));
+      missing.Clear(new LilFaceRef(Origin, EnDimension.Z));
+
+      // Act
+      var withHole = holed.Around(Origin);
+      var withoutFace = missing.Around(Origin);
+
+      // Assert: The same fillers, and some (the walls' feet over the hole).
+      Assert.True(withHole.Count > 0, "The corner over the hole needs fillers.");
+      Assert.Equal(withoutFace, withHole);
+    }
+
+    [Fact]
     public void ForVertex_MiddleOfWallFloorEdge_GivesNothing()
     {
       // Arrange: A wall on x = 0 over y −1..1 on a floor reaching towards +X.
@@ -293,12 +372,15 @@ public sealed class NotchFillersTests
     /// <summary>Vertex of the configurations.</summary>
     private static readonly LilPoint Centre = new(2, 2, 2);
 
-    /// <summary>Thickness of each of the twelve faces (by axis, then quadrant: bit 0 the first other axis' sign, bit 1 the second's).</summary>
+    /// <summary>
+    /// Thickness of each of the twelve faces (by axis, then quadrant: bit 0 the first other axis' sign, bit 1 the
+    /// second's). A face may be a thick wall cut by a hole, which counts as thickness 0 (it draws nothing).
+    /// </summary>
     private static float[,] RandomFaces(Scene scene, int seed)
     {
       var random = new Random(seed);
-      var types = new ushort[] { 0, scene.ThinWall, scene.ThickWall, scene.SlabType };
-      var thickness = new[] { 0f, WallX, WallY, Slab };
+      var types = new ushort[] { 0, scene.ThinWall, scene.ThickWall, scene.SlabType, scene.ThickWall };
+      var thickness = new[] { 0f, WallX, WallY, Slab, 0f };
       var result = new float[3, 4];
       for (var a = 0; a < 3; a++)
       {
@@ -311,7 +393,9 @@ public sealed class NotchFillersTests
           var cell = Centre;
           if ((quadrant & 1) == 0) cell = cell.Move((EnDimension)b, -1);
           if ((quadrant & 2) == 0) cell = cell.Move((EnDimension)c, -1);
-          scene.Fill(LilFaceRect.FromFace(new LilFaceRef(cell, (EnDimension)a)), types[pick]);
+          var face = new LilFaceRef(cell, (EnDimension)a);
+          scene.Fill(LilFaceRect.FromFace(face), types[pick]);
+          if (pick == types.Length - 1) scene.Hole(face);
         }
       }
       return result;

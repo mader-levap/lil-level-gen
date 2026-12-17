@@ -726,19 +726,20 @@ public sealed class MapRealizerPlaceholderTests
     }
 
     [Fact]
-    public void StripFillers_OverlapNoPanelOpeningPieceOrOtherFiller()
+    public void Fillers_OverlapNoPanelOpeningPieceOrOtherFiller()
     {
       var stripFillers = 0;
+      var holes = 0;
       foreach (var seed in Enumerable.Range(0, 20))
       {
         // Arrange: A completed placeholder map; the boxes of its face panels, opening pieces and fillers.
         var map = CompletedWorld(seed).Map;
-        var boxes = new List<(int SpaceId, string Name, Vector3 Min, Vector3 Max, bool Strip)>();
+        holes += map.Openings.Count(opening => !opening.Removed && opening.Kind == EnOpeningKind.Hole);
+        var boxes = new List<(int SpaceId, string Name, Vector3 Min, Vector3 Max, bool Filler)>();
         foreach (var piece in map.Pieces)
         {
           if (IsFiller(map, piece))
-            boxes.Add((piece.SpaceId, $"filler {piece.Source.Kind} {piece.Source.Id}", piece.Position, piece.Position + piece.Scale,
-              piece.Source.Kind == EnPieceSource.Opening));
+            boxes.Add((piece.SpaceId, $"filler {piece.Source.Kind} {piece.Source.Id} at {piece.Position}", piece.Position, piece.Position + piece.Scale, true));
           else if (piece.Source.Kind == EnPieceSource.Faces && piece.Source.Rect is { } rect)
             boxes.Add(PanelBox(map, piece.SpaceId, $"face {rect}", rect, default));
           else if (piece.Source.Kind == EnPieceSource.Opening)
@@ -750,16 +751,16 @@ public sealed class MapRealizerPlaceholderTests
           }
         }
 
-        // Act/Assert: No strip filler overlaps another box of its space.
-        foreach (var strip in boxes.Where(box => box.Strip))
+        // Act/Assert: No filler (notch or strip) overlaps another box of its space.
+        foreach (var strip in boxes.Where(box => box.Filler))
         {
-          stripFillers++;
+          if (strip.Name.StartsWith("filler Opening", StringComparison.Ordinal)) stripFillers++;
           foreach (var other in boxes.Where(box => box.SpaceId == strip.SpaceId && box != strip))
             Assert.False(Overlap(strip.Min, strip.Max, other.Min, other.Max),
               $"Seed {seed}: {strip.Name} {strip.Min}–{strip.Max} overlaps {other.Name} {other.Min}–{other.Max}.");
         }
       }
-      Assert.True(stripFillers > 0, "No completed map had a strip filler; the test checks nothing.");
+      Assert.True(stripFillers > 0 && holes > 0, $"Strip fillers {stripFillers}, holes {holes}: the maps should have both, or the test checks less than meant.");
     }
 
     /// <summary>The box of a panel: a rect less trims, as deep as its boundary type, centred on its plane.</summary>
@@ -1552,6 +1553,35 @@ public sealed class MapRealizerPlaceholderTests
       Assert.True(Near(piece.Position, new Vector3(3, 0, 3)) && Near(piece.Scale, new Vector3(1, 1, 1 - CeilingSlab / 2)),
         $"Pivot {piece.Position}, scale {piece.Scale}.");
       MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(room.Editor.Map), room.Editor.Map);
+    }
+
+    [Fact]
+    public void HoleInTheFloorBesideTheWall_FillsUnderTheWallsFoot_AndRemovingItUndoesThat()
+    {
+      // Arrange: Outside the Y = 0 wall (y = −1), a 0.4 m floor slab too; realized.
+      var room = new TrimRoom();
+      room.Fill(new LilFaceRect(EnDimension.Z, 0, 0, -1, 17, 1), room.Floor);
+      MapRealizerPlaceholder.Realize(room.Editor);
+      var map = room.Editor.Map;
+      var before = map.Pieces.Count;
+      bool IsFootFiller(LilPiece piece) => IsFiller(map, piece) && piece.Source.Kind == EnPieceSource.Cells
+        && Near(piece.Position, new Vector3(5, 0, -ThickSlab / 2)) && Near(piece.Scale, new Vector3(1, Thin / 2, ThickSlab / 2));
+
+      // Act: Cut a hole in the inside floor face at x 5, y 0, and realize.
+      var hole = room.Editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.Z, 0, 5, 0, 1, 1), Kind = EnOpeningKind.Hole });
+      MapRealizerPlaceholder.Realize(room.Editor);
+
+      // Assert: The hole draws nothing, so the wall's foot over it is filled down through the floor; as a full realization.
+      Assert.True(map.Pieces.Count(IsFootFiller) == 1, $"Foot fillers: {map.Pieces.Count(IsFootFiller)}.");
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
+
+      // Act: Remove the hole and realize.
+      room.Editor.RemoveOpening(hole);
+      MapRealizerPlaceholder.Realize(room.Editor);
+
+      // Assert: The filler is gone; the floor face is drawn again; as before.
+      Assert.True(!map.Pieces.Any(IsFootFiller) && map.Pieces.Count == before, $"Foot fillers {map.Pieces.Count(IsFootFiller)}, pieces {map.Pieces.Count} (before {before}).");
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
     }
   }
 

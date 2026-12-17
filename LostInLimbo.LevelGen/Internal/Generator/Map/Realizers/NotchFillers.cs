@@ -24,7 +24,8 @@ internal readonly record struct NotchFiller(Vector3 Min, Vector3 Max, LilBox Cel
 /// <remarks>
 /// <para>
 /// Model: every face with a boundary type of thickness above 0 (opening faces included: an opening's frame is as
-/// deep as its wall) is a panel: a slab of that thickness centred on its plane, covering exactly its 1×1 face. Four
+/// deep as its wall; except holes, which draw nothing, so their faces count as missing) is a panel: a slab of that
+/// thickness centred on its plane, covering exactly its 1×1 face. Four
 /// faces contain a grid edge, two on each plane through it; around a vertex lie twelve.
 /// </para>
 /// <para>
@@ -272,11 +273,13 @@ internal static class NotchFillers
     /// <summary>Whether there is a panel.</summary>
     public bool IsPresent => Half >= Epsilon / 2;
 
-    /// <summary>The face at an address, with its half-thickness.</summary>
+    /// <summary>The face at an address, with its half-thickness (0 for a face cut by a hole, which draws nothing).</summary>
     public static Arm At(LilMap map, ref SpaceAccessor faces, LilPoint cell, EnDimension axis)
     {
       var face = faces.GetFace(new LilFaceRef(cell, axis));
-      var half = face.BoundaryType == 0 || face.BoundaryType >= map.BoundaryTypes.Count ? 0 : map.BoundaryTypes[face.BoundaryType].Thickness / 2;
+      var half = face.BoundaryType == 0 || face.BoundaryType >= map.BoundaryTypes.Count || OpeningTrims.IsHole(map, face.Opening)
+        ? 0
+        : map.BoundaryTypes[face.BoundaryType].Thickness / 2;
       return new Arm(face, half);
     }
 
