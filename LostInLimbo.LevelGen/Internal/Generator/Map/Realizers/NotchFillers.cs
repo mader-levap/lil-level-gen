@@ -35,7 +35,10 @@ internal readonly record struct NotchFiller(Vector3 Min, Vector3 Max, LilBox Cel
 /// part of the core quadrant is one rectangle. It runs along the edge, cut back at each end past the panel lying across
 /// the edge there and past the filler of any lower-axis edge (X before Y before Z) leaving that vertex into the same
 /// octant with an overlapping cross-section, so fillers never overlap panels or each other, and horizontal (slab)
-/// fillers own the corner. A straight wall, a T or a cross gives nothing; an L corner gives its outer quadrant.
+/// fillers own the corner. Except that a vertical corner of walls comes before any horizontal edge: where such a corner
+/// rises from a slab's level beside the slab's edge (as where an annex's roof meets the corner of a taller part), it runs
+/// down to the slab's plane and the slab's filler stops at it, so no slab colour shows in the wall. A straight wall, a T or a cross
+/// gives nothing; an L corner gives its outer quadrant.
 /// </para>
 /// <para>
 /// Gaps: an edge without a face on one of its planes may take that plane's H from the panel a gap beside it stands in
@@ -251,6 +254,9 @@ internal static class NotchFillers
 
     /// <summary>The edge leaving the vertex along an axis towards a sign.</summary>
     EdgeArms Edge(EnDimension axis, int sign);
+
+    /// <summary>The faces of that edge, without searching for a stand-in (so the search's reach isn't needed).</summary>
+    EdgeArms Arms(EnDimension axis, int sign);
   }
 
   /// <summary>Faces around a vertex read on demand, each at most once per request (for edges, whose end vertices are not loaded).</summary>
@@ -291,13 +297,17 @@ internal static class NotchFillers
       Search = Wider(Search, search);
       return edge.WithStandIn(_map, ref _faces, start);
     }
+
+    /// <inheritdoc/>
+    public EdgeArms Arms(EnDimension axis, int sign) => EdgeArms.Of(_map, ref _faces, sign > 0 ? _vertex : _vertex.Move(axis, -1), axis);
   }
 
   /// <summary>
   /// How far an edge filler in quadrant (signB, signC) is cut back from a vertex at one of its ends: past the panel
   /// lying across the edge there (the face on the plane ⊥axis in that quadrant), and past the filler of every edge of
-  /// a lower axis leaving the vertex into the same octant whose cross-section overlaps this one. The vertex fills what
-  /// such a cut leaves uncovered.
+  /// a lower axis leaving the vertex into the same octant whose cross-section overlaps this one; a vertical corner of
+  /// walls comes before horizontal edges, though (<see cref="IsCornerFirst"/>). The vertex fills what such a cut leaves
+  /// uncovered.
   /// </summary>
   /// <typeparam name="TFaces">Source of the faces around the end vertex (a struct, so calls are not virtual).</typeparam>
   /// <param name="vertex">Faces around the end vertex.</param>
@@ -316,8 +326,14 @@ internal static class NotchFillers
     if (edge.Uncovered(signB, signC) is not var (lowB, lowC)) return cut;
     foreach (var other in Axes)
     {
-      if (Index(other) >= Index(axis)) continue;
-      var crossing = vertex.Edge(other, signs[Index(other)]);
+      if (other == axis) continue;
+      // Of the higher axes only Z can come first: a corner of walls, before a horizontal edge.
+      var isLower = Index(other) < Index(axis);
+      if (!isLower && other != EnDimension.Z) continue;
+      // A corner of walls has faces on both planes, so it never stands in for a gap: its faces tell enough.
+      var crossing = isLower ? vertex.Edge(other, signs[Index(other)]) : vertex.Arms(other, signs[Index(other)]);
+      var isCornerFirst = axis == EnDimension.Z ? IsCornerFirst(in edge) : other == EnDimension.Z && IsCornerFirst(in crossing);
+      if (isLower == isCornerFirst) continue;
       if (crossing.Uncovered(signs[Index(crossing.B)], signs[Index(crossing.C)]) is not var (crossLowB, crossLowC)) continue;
       // The axis shared by both cross-sections (neither this edge's axis nor the crossing one's).
       var shared = crossing.B == axis ? crossing.C : crossing.B;
@@ -328,6 +344,13 @@ internal static class NotchFillers
     }
     return cut;
   }
+
+  /// <summary>
+  /// Whether, of a horizontal edge's and a vertical edge's fillers leaving a vertex into one octant, the vertical one
+  /// comes first: when it is a corner of walls, which then rises beside the horizontal one (a slab's edge, or a gap's
+  /// that stands in for one). Otherwise the lower axis comes first, so slab fillers own the corner.
+  /// </summary>
+  private static bool IsCornerFirst(in EdgeArms vertical) => vertical.IsWallCorner;
 
   #endregion
 
@@ -398,6 +421,10 @@ internal static class NotchFillers
 
     /// <summary>Whether the edge has a slab on one side only, and no wall.</summary>
     private bool IsRim => C == EnDimension.Z && StandsInOnB && IsSingle;
+
+    /// <summary>Whether this is a vertical edge with a wall on both of its planes: a corner of walls.</summary>
+    public bool IsWallCorner => C == EnDimension.Y
+      && (_planeBMinus.IsPresent || _planeBPlus.IsPresent) && (_planeCMinus.IsPresent || _planeCPlus.IsPresent);
 
     /// <summary>
     /// The search a stand-in takes: none when both planes have arms, or when those on one plane are equally thick, so that
@@ -634,6 +661,9 @@ internal static class NotchFillers
         FaceAt(ic, o, bitO, ib, 0), FaceAt(ic, o, bitO, ib, 1),
         sign > 0 ? _standInsPlus[o] : _standInsMinus[o]);
     }
+
+    /// <inheritdoc/>
+    public readonly EdgeArms Arms(EnDimension axis, int sign) => Edge(axis, sign);
 
     /// <summary>The face on plane index p whose cell has the given bits along p's two other axes u and w.</summary>
     private readonly Arm FaceAt(int p, int u, int bitU, int w, int bitW)

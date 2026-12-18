@@ -1616,6 +1616,72 @@ public sealed class NotchFillersTests
     }
   }
 
+  /// <summary>
+  /// A wall corner rising from a slab's level beside the slab's free edge, as where an annex's roof meets the corner of a
+  /// taller part: the corner's filler runs down to the slab's plane and the slab's edge filler stops at it.
+  /// </summary>
+  public sealed class WallCornerBesideSlabTests
+  {
+    /// <summary>
+    /// The scene around the origin: the taller part at y &lt; 0 with its outer wall on x = 0 (z −1..1) and its wall on
+    /// y = 0 above the roof (x −1..0, z 0..1); the annex at y 0..1 with its wall on x = 0 below the roof (z −1..0) and
+    /// its roof on z = 0 (x −1..0).
+    /// </summary>
+    private static IEnumerable<(LilFaceRef Face, float Thickness)> Annex(float wall, float slab) =>
+    [
+      (HousePlan.X(0, -1, -1), wall), (HousePlan.X(0, -1, 0), wall), (HousePlan.X(0, 0, -1), wall),
+      (HousePlan.Y(-1, 0, 0), wall), (HousePlan.Z(-1, 0, 0), slab),
+    ];
+
+    [Fact]
+    public void Fillers_WallCornerRisingBesideARoofsEdge_KeepsTheWallCornerWhole()
+    {
+      // Arrange: The annex with the test types: X walls 0.2, Y walls 0.3, the roof 0.4 thick.
+      var scene = new Scene();
+      scene.Fill(new LilFaceRect(EnDimension.X, 0, -1, -1, 1, 2), scene.ThinWall, scene.OutX, scene.InX);
+      scene.Fill(new LilFaceRect(EnDimension.X, 0, 0, -1, 1, 1), scene.ThinWall, scene.OutX, scene.InX);
+      scene.Fill(new LilFaceRect(EnDimension.Y, 0, -1, 0, 1, 1), scene.ThickWall, scene.OutY, scene.InY);
+      scene.SlabAt(0, minX: -1, minY: 0);
+
+      // Act
+      var corner = Assert.Single(scene.Edge(Origin, EnDimension.Z));
+      var edge = Assert.Single(scene.Edge(Origin, EnDimension.Y));
+
+      // Assert: The corner reaches down to the roof's plane, in its walls' finishes.
+      Assert.True(MathF.Abs(corner.Min.Z) < Tolerance, $"The corner starts at z {corner.Min.Z}.");
+      Assert.True(corner.Finishes.X == scene.InX && corner.Finishes.Y == scene.InY, $"The corner's finishes are {corner.Finishes}.");
+      // Assert: The roof's edge starts past the corner, in the roof's top finish.
+      AssertBox(edge, new Vector3(0, WallY / 2, 0), new Vector3(WallX / 2, edge.Max.Y, Slab / 2));
+      Assert.True(edge.Finishes.Z == scene.Top, $"The roof's edge has finishes {edge.Finishes}.");
+    }
+
+    [Fact]
+    public void Fillers_WallCornerBesideASlabsEdge_OwnsTheirOverlap_AboveAndBelow_EitherWayRound()
+    {
+      for (var orientation = 0; orientation < TurnedMap.Orientations; orientation++)
+      {
+        // Arrange: The annex in every orientation that keeps Z upright; mirrored on Z, the corner goes down past a floor.
+        var map = new TurnedMap(orientation);
+        if (map.Axis(EnDimension.Z) != EnDimension.Z) continue;
+        foreach (var (face, thickness) in Annex(HousePlan.Wall, HousePlan.Slab)) map.Set(face, thickness);
+
+        // Act
+        var corner = NotchFillers.ForEdge(map.Map, map.Space, map.Edge(Origin, EnDimension.Z), map.Axis(EnDimension.Z));
+        var edge = NotchFillers.ForEdge(map.Map, map.Space, map.Edge(Origin, EnDimension.Y), map.Axis(EnDimension.Y));
+        bool In(IReadOnlyList<NotchFiller> fillers, Vector3 point)
+        {
+          var placed = map.Point(point);
+          return fillers.Any(box => placed.X > box.Min.X && placed.X < box.Max.X && placed.Y > box.Min.Y && placed.Y < box.Max.Y && placed.Z > box.Min.Z && placed.Z < box.Max.Z);
+        }
+
+        // Assert: Where both would lie, the corner does; past it, the slab's edge.
+        var shared = new Vector3(0.1f, 0.1f, 0.1f);
+        Assert.True(In(corner, shared) && !In(edge, shared), $"Orientation {orientation}: the corner doesn't own the overlap.");
+        Assert.True(In(edge, new Vector3(0.1f, 0.5f, 0.1f)), $"Orientation {orientation}: the slab's edge is missing.");
+      }
+    }
+  }
+
   /// <summary>Determinism.</summary>
   public sealed class DeterminismTests
   {
