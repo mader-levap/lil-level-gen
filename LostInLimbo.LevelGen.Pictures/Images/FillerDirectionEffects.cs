@@ -2,7 +2,7 @@ using System.Numerics;
 using LostInLimbo.LevelGen.Pictures.Drawing;
 using LostInLimbo.LevelGen.Pictures.Scenes;
 
-namespace LostInLimbo.LevelGen.Pictures.Pictures;
+namespace LostInLimbo.LevelGen.Pictures.Images;
 
 /// <summary>
 /// Three places where walls were once filled and coloured otherwise than floors and roofs. With older boxes it shows both

@@ -2,7 +2,7 @@ using System.Numerics;
 using LostInLimbo.LevelGen.Pictures.Drawing;
 using LostInLimbo.LevelGen.Pictures.Scenes;
 
-namespace LostInLimbo.LevelGen.Pictures.Pictures;
+namespace LostInLimbo.LevelGen.Pictures.Images;
 
 /// <summary>
 /// The colour of a roof's edge on a lower part of a house: up to 4 blocks of free edge it looks like a gap in the higher

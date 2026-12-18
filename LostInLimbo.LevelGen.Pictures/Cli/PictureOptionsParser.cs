@@ -1,4 +1,4 @@
-using LostInLimbo.LevelGen.Pictures.Pictures;
+using LostInLimbo.LevelGen.Pictures.Images;
 
 namespace LostInLimbo.LevelGen.Pictures.Cli;
 

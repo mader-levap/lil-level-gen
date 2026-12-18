@@ -1,7 +1,7 @@
 using LostInLimbo.LevelGen.Pictures.Drawing;
 using LostInLimbo.LevelGen.Pictures.Scenes;
 
-namespace LostInLimbo.LevelGen.Pictures.Pictures;
+namespace LostInLimbo.LevelGen.Pictures.Images;
 
 /// <summary>One picture: the scenes it needs and how they are laid out. Register it in <see cref="PictureCatalog"/>.</summary>
 internal interface IPicture

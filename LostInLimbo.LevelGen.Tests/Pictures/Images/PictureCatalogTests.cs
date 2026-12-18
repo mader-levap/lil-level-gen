@@ -1,6 +1,6 @@
-using LostInLimbo.LevelGen.Pictures.Pictures;
+using LostInLimbo.LevelGen.Pictures.Images;
 
-namespace LostInLimbo.LevelGen.Tests.Pictures.Pictures;
+namespace LostInLimbo.LevelGen.Tests.Pictures.Images;
 
 /// <summary>Tests over every picture of <see cref="PictureCatalog"/>.</summary>
 public sealed class PictureCatalogTests

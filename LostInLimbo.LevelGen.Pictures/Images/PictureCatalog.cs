@@ -1,7 +1,7 @@
 using LostInLimbo.LevelGen.Pictures.Drawing;
 using LostInLimbo.LevelGen.Pictures.Scenes;
 
-namespace LostInLimbo.LevelGen.Pictures.Pictures;
+namespace LostInLimbo.LevelGen.Pictures.Images;
 
 /// <summary>Every picture the tool can draw.</summary>
 internal static class PictureCatalog

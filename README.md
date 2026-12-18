@@ -161,7 +161,7 @@ dotnet run --project LostInLimbo.LevelGen.Pictures -- draw small-annex --out som
 
 Pictures go to `LostInLimbo.LevelGen.Pictures/Out/` (gitignored) unless `--out` names a file; copy those worth keeping to the `img/` folder of their document. The PNG beside the SVG needs Chrome or Edge; without either only the SVG is written. `LIL_PICTURES_BROWSER` may hold the path of another Chromium-based browser.
 
-**New picture:** add a class to `Pictures/` that implements `IPicture` and list it in `PictureCatalog`. `SmallAnnex` is a short example. `Scenes()` builds the scenes from `Faces` helpers with `Add`, `Remove` and `Cut`; `Layout()` gives rows of figures with captions and, as needed, marks, labels, close-ups, quarter turns or a view from above. The renderer picks the scale and places everything.
+**New picture:** add a class to `Images/` that implements `IPicture` and list it in `PictureCatalog`. `SmallAnnex` is a short example. `Scenes()` builds the scenes from `Faces` helpers with `Add`, `Remove` and `Cut`; `Layout()` gives rows of figures with captions and, as needed, marks, labels, close-ups, quarter turns or a view from above. The renderer picks the scale and places everything.
 
 **Before and after:** the tool can be built against another version of the library, for example in a git worktree, to save its boxes:
 

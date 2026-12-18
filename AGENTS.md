@@ -70,7 +70,7 @@ lil-level-gen/
  │   ├─ Cli/                        - Command-line parsing.
  │   ├─ Scenes/                     - Small maps and the boxes the library makes of them.
  │   ├─ Drawing/                    - Isometric and top view, sheet layout, SVG, PNG.
- │   ├─ Pictures/                   - One class per picture.
+ │   ├─ Images/                     - One class per picture.
  │   └─ Out/                        - Drawn pictures, gitignored.
  └─ LostInLimbo.LevelGen.Tests/     - Tests for LevelGen, SeedSweep and Pictures.
 ```

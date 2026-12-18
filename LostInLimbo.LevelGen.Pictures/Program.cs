@@ -1,7 +1,7 @@
 using System.Reflection;
 using LostInLimbo.LevelGen.Pictures.Cli;
 using LostInLimbo.LevelGen.Pictures.Drawing;
-using LostInLimbo.LevelGen.Pictures.Pictures;
+using LostInLimbo.LevelGen.Pictures.Images;
 using LostInLimbo.LevelGen.Pictures.Scenes;
 
 namespace LostInLimbo.LevelGen.Pictures;
