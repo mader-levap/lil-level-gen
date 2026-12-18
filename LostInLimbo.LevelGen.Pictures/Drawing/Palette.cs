@@ -1,3 +1,4 @@
+using System.Globalization;
 using LostInLimbo.LevelGen.Pictures.Scenes;
 
 namespace LostInLimbo.LevelGen.Pictures.Drawing;
@@ -39,19 +40,38 @@ internal static class Palette
   /// <summary>Finish for boxes a picture points out (<see cref="SceneBox.WithFinish"/>).</summary>
   public const string MarkFinish = "mark";
 
-  /// <summary>Shades by finish.</summary>
+  /// <summary>Brightness of sides toward +X against the top, for custom colours without picked shades.</summary>
+  public const float LeftBrightness = 0.73f;
+
+  /// <summary>Brightness of sides toward +Y against the top, for custom colours without picked shades.</summary>
+  public const float RightBrightness = 0.87f;
+
+  /// <summary>Shades by finish, picked by hand; the top shade of a scene's finish is its own colour.</summary>
   private static readonly Dictionary<string, Shades> ByFinish = new()
   {
-    [PanelType.WallFinish] = new("#c3cad3", "#8f99a6", "#aab3bf"),
-    [PanelType.SlabBottomFinish] = new("#f0cf8e", "#b98a3c", "#d9ad5f"),
-    [PanelType.SlabTopFinish] = new("#f0cf8e", "#b98a3c", "#d9ad5f"),
+    [SceneFinish.Wall] = new(SceneFinish.WallColour, "#8f99a6", "#aab3bf"),
+    [SceneFinish.Slab] = new(SceneFinish.SlabColour, "#b98a3c", "#d9ad5f"),
     ["door"] = new("#b98a68", "#7d5a3a", "#9c7350"),
     ["window"] = new("#cfe4f5", "#8fbbdc", "#afd0e9"),
     [MarkFinish] = new("#cdb7ea", "#8a63bb", "#a985d4"),
   };
 
-  /// <summary>The shades of a finish.</summary>
+  /// <summary>
+  /// The shades of a finish: picked ones, or for another custom finish (<see cref="SceneFinish"/>) its colour on top and
+  /// darker sides.
+  /// </summary>
   /// <exception cref="ArgumentException">No colour is defined for it.</exception>
-  public static Shades Of(string finish) =>
-    ByFinish.TryGetValue(finish, out var shades) ? shades : throw new ArgumentException($"The palette has no colour for the finish '{finish}'.", nameof(finish));
+  public static Shades Of(string finish)
+  {
+    if (ByFinish.TryGetValue(finish, out var shades)) return shades;
+    if (SceneFinish.TryParse(finish, out var colour)) return new Shades(colour.ToLowerInvariant(), Darker(colour, LeftBrightness), Darker(colour, RightBrightness));
+    throw new ArgumentException($"The palette has no colour for the finish '{finish}'.", nameof(finish));
+  }
+
+  /// <summary>A <c>#rrggbb</c> colour with each channel scaled by a brightness, rounded.</summary>
+  private static string Darker(string colour, float brightness)
+  {
+    string Channel(int start) => ((int)MathF.Round(int.Parse(colour.AsSpan(start, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture) * brightness)).ToString("x2", CultureInfo.InvariantCulture);
+    return $"#{Channel(1)}{Channel(3)}{Channel(5)}";
+  }
 }

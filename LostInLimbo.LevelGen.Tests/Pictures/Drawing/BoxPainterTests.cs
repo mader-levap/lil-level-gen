@@ -7,9 +7,12 @@ namespace LostInLimbo.LevelGen.Tests.Pictures.Drawing;
 /// <summary>Tests of <see cref="BoxPainter"/>: which sides and lines are drawn.</summary>
 public sealed class BoxPainterTests
 {
-  /// <summary>A unit cube with its minimum corner at (x, y, z).</summary>
-  private static SceneBox Cube(float x, float y, float z, string finish = PanelType.WallFinish) =>
-    new(EnBoxKind.Panel, new Vector3(x, y, z), new Vector3(x + 1, y + 1, z + 1), finish, finish, finish);
+  /// <summary>A unit cube with its minimum corner at (x, y, z), in a finish (null for the wall's).</summary>
+  private static SceneBox Cube(float x, float y, float z, string? finish = null)
+  {
+    finish ??= SceneFinish.Wall;
+    return new(EnBoxKind.Panel, new Vector3(x, y, z), new Vector3(x + 1, y + 1, z + 1), finish, finish, finish);
+  }
 
   /// <summary>Draw boxes; returns the SVG's elements.</summary>
   private static string[] Draw(EnView view, params SceneBox[] boxes)
@@ -29,7 +32,7 @@ public sealed class BoxPainterTests
     var svg = Draw(EnView.Isometric, Cube(0, 0, 0));
 
     // Assert
-    var shades = Palette.Of(PanelType.WallFinish);
+    var shades = Palette.Of(SceneFinish.Wall);
     Assert.True(Count(svg, "polygon") == 3, "Top, left and right side are drawn, nothing else.");
     foreach (var shade in new[] { shades.Top, shades.Left, shades.Right }) Assert.True(Count(svg, "polygon", $"fill=\"{shade}\"") == 1, $"One side is {shade}.");
     Assert.True(Count(svg, "line") == 12, "Every side has its four edges.");
@@ -52,7 +55,7 @@ public sealed class BoxPainterTests
   [Fact]
   public void Draw_TwoTouchingCubesOfTwoColours_HasALineBetweenThem()
   {
-    var svg = Draw(EnView.Isometric, Cube(0, 0, 0), Cube(1, 0, 0, PanelType.SlabTopFinish));
+    var svg = Draw(EnView.Isometric, Cube(0, 0, 0), Cube(1, 0, 0, SceneFinish.Slab));
     Assert.True(Count(svg, "line") == 5 * 4, $"Expected 20 lines, got {Count(svg, "line")}.");
   }
 
@@ -70,14 +73,14 @@ public sealed class BoxPainterTests
   public void Draw_FinishPerAxis_ColoursEachSide()
   {
     // Arrange
-    var box = Cube(0, 0, 0) with { FinishZ = PanelType.SlabTopFinish, FinishY = "door" };
+    var box = Cube(0, 0, 0) with { FinishZ = SceneFinish.Slab, FinishY = "door" };
 
     // Act
     var svg = Draw(EnView.Isometric, box);
 
     // Assert
-    Assert.True(Count(svg, "polygon", Palette.Of(PanelType.SlabTopFinish).Top) == 1, "The top is the slab's.");
-    Assert.True(Count(svg, "polygon", Palette.Of(PanelType.WallFinish).Left) == 1, "The side toward X is the wall's.");
+    Assert.True(Count(svg, "polygon", Palette.Of(SceneFinish.Slab).Top) == 1, "The top is the slab's.");
+    Assert.True(Count(svg, "polygon", Palette.Of(SceneFinish.Wall).Left) == 1, "The side toward X is the wall's.");
     Assert.True(Count(svg, "polygon", Palette.Of("door").Right) == 1, "The side toward Y is the door's.");
   }
 
@@ -90,7 +93,7 @@ public sealed class BoxPainterTests
     // Act: in both orders.
     foreach (var svg in new[] { Draw(EnView.Isometric, behind, front), Draw(EnView.Isometric, front, behind) })
     {
-      var last = Array.FindLastIndex(svg, line => line.Contains(Palette.Of(PanelType.WallFinish).Top, StringComparison.Ordinal));
+      var last = Array.FindLastIndex(svg, line => line.Contains(Palette.Of(SceneFinish.Wall).Top, StringComparison.Ordinal));
       var first = Array.FindIndex(svg, line => line.Contains(Palette.Of("door").Top, StringComparison.Ordinal));
 
       // Assert
@@ -109,7 +112,7 @@ public sealed class BoxPainterTests
   public void Draw_FromAbove_HasTopsOnly()
   {
     var svg = Draw(EnView.Top, Cube(0, 0, 0), Cube(3, 0, 0));
-    Assert.True(Count(svg, "polygon") == 2 && Count(svg, "polygon", Palette.Of(PanelType.WallFinish).Top) == 2, "One top per cube.");
+    Assert.True(Count(svg, "polygon") == 2 && Count(svg, "polygon", Palette.Of(SceneFinish.Wall).Top) == 2, "One top per cube.");
   }
 
   [Fact]

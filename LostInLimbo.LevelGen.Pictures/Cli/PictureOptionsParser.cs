@@ -14,14 +14,17 @@ internal static class PictureOptionsParser
       dotnet run --project LostInLimbo.LevelGen.Pictures -- list
       dotnet run --project LostInLimbo.LevelGen.Pictures -- draw <picture> [options]
       dotnet run --project LostInLimbo.LevelGen.Pictures -- boxes <picture> [--out FILE]
+      dotnet run --project LostInLimbo.LevelGen.Pictures -- map <picture> [--out FILE]
 
     Commands:
       list             Names and descriptions of the pictures.
       draw             Write the picture as SVG, and as PNG beside it when Chrome or Edge is found.
       boxes            Write the boxes of the picture's scenes, to compare library versions.
+      map              Write the picture's scenes as one realized map (.lilmap) to open in the editor,
+                       in a row along +X with 10 empty cells between them.
 
     Options:
-      --out FILE       File to write (default <project>/Out/<picture>.svg, or .boxes.txt for boxes).
+      --out FILE       File to write (default <project>/Out/<picture>.svg, .boxes.txt for boxes, .lilmap for map).
       --before FILE    draw only: boxes of an older library version, for pictures that show both.
       --no-png         draw only: no PNG.
       --help           Show this text.
@@ -47,12 +50,13 @@ internal static class PictureOptionsParser
       case "list": options = options with { Command = EnPictureCommand.List }; break;
       case "draw": options = options with { Command = EnPictureCommand.Draw }; break;
       case "boxes": options = options with { Command = EnPictureCommand.Boxes }; break;
+      case "map": options = options with { Command = EnPictureCommand.Map }; break;
       default: errors.Add($"Unknown command '{args[0]}'."); break;
     }
     if (errors.Count > 0) return new PictureParseResult(options, errors);
 
     var isDraw = options.Command == EnPictureCommand.Draw;
-    var hasPicture = options.Command is EnPictureCommand.Draw or EnPictureCommand.Boxes;
+    var hasPicture = options.Command is EnPictureCommand.Draw or EnPictureCommand.Boxes or EnPictureCommand.Map;
     for (var position = 1; position < args.Count; position++)
     {
       var arg = args[position];

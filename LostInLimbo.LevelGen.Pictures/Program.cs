@@ -1,4 +1,6 @@
 using System.Reflection;
+using LostInLimbo.LevelGen.Api.Serializers;
+using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Pictures.Cli;
 using LostInLimbo.LevelGen.Pictures.Drawing;
 using LostInLimbo.LevelGen.Pictures.Images;
@@ -6,7 +8,7 @@ using LostInLimbo.LevelGen.Pictures.Scenes;
 
 namespace LostInLimbo.LevelGen.Pictures;
 
-/// <summary>Entry point of the picture tool: parses arguments and writes a picture, or its boxes, to a file.</summary>
+/// <summary>Entry point of the picture tool: parses arguments and writes a picture, its boxes or its map to a file.</summary>
 internal static class Program
 {
   /// <summary>Exit code: done.</summary>
@@ -14,6 +16,9 @@ internal static class Program
 
   /// <summary>Exit code: invalid arguments or files.</summary>
   public const int ExitErrors = 1;
+
+  /// <summary>Empty cells between two scenes in a map file.</summary>
+  public const int MapGap = 10;
 
   /// <summary>Entry point.</summary>
   /// <param name="args">Command-line arguments.</param>
@@ -42,18 +47,29 @@ internal static class Program
     }
   }
 
-  /// <summary>Write a picture or its boxes.</summary>
+  /// <summary>Write a picture, its boxes or its map.</summary>
   private static int Write(PictureOptions options)
   {
     var picture = PictureCatalog.Find(options.Picture)!; // the parser accepts known names only
-    var isDraw = options.Command == EnPictureCommand.Draw;
-    var path = Path.GetFullPath(options.Out ?? Path.Combine(DefaultFolder, picture.Name + (isDraw ? ".svg" : ".boxes.txt")));
+    var extension = options.Command switch
+    {
+      EnPictureCommand.Draw => ".svg",
+      EnPictureCommand.Map => ".lilmap",
+      _ => ".boxes.txt",
+    };
+    var path = Path.GetFullPath(options.Out ?? Path.Combine(DefaultFolder, picture.Name + extension));
     try
     {
       Directory.CreateDirectory(Path.GetDirectoryName(path)!); // a file's full path always has a folder
-      if (!isDraw)
+      if (options.Command == EnPictureCommand.Boxes)
       {
         File.WriteAllText(path, BoxFile.Write(PictureCatalog.BoxesOf(picture)));
+        Console.WriteLine(path);
+        return ExitOk;
+      }
+      if (options.Command == EnPictureCommand.Map)
+      {
+        using (var stream = File.Create(path)) LevelGenWorldSerializer.Write(new LilWorld { Map = Scene.BuildMap(picture.Scenes(), MapGap) }, stream);
         Console.WriteLine(path);
         return ExitOk;
       }

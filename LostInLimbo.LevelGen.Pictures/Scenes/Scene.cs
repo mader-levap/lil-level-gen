@@ -4,6 +4,7 @@ using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 
 namespace LostInLimbo.LevelGen.Pictures.Scenes;
@@ -12,10 +13,20 @@ namespace LostInLimbo.LevelGen.Pictures.Scenes;
 /// A small arrangement of walls, slabs and openings, and the boxes the library makes of it. The boxes come from the
 /// library's own realization of a real map, so a picture shows what the editor app would draw. Deterministic.
 /// </summary>
+/// <remarks>
+/// Finishes are custom colours (<see cref="SceneFinish"/>) given by the placeholder room's rule, wall colour where it has a
+/// facade or wallpaper and slab colour where it has a floor, roof or ceiling: walls both sides, a slab's top, and its
+/// bottom inside are so coloured; a slab's bottom outside (under a ground floor) is wall-coloured. Inside are the cells
+/// the faces ever added enclose: panels taken out again leave holes in the house, not outside. A scene that encloses
+/// nothing is all outside.
+/// </remarks>
 internal sealed class Scene
 {
-  /// <summary>Cells the map owns around the outermost faces.</summary>
+  /// <summary>Cells a scene's area owns around its outermost faces.</summary>
   private const int Margin = 2;
+
+  /// <summary>Smallest gap between scenes in one map: their areas, margins included, must not overlap.</summary>
+  public const int MinGap = 2 * Margin + 1;
 
   /// <summary>Id of the map's only space.</summary>
   private const int SpaceId = 1;
@@ -25,6 +36,9 @@ internal sealed class Scene
 
   /// <summary>The panels' faces in the order added (a dictionary's order isn't promised).</summary>
   private readonly List<LilFaceRef> _order = [];
+
+  /// <summary>Every face ever added, also those removed again: what tells inside from outside.</summary>
+  private readonly HashSet<LilFaceRef> _shell = [];
 
   /// <summary>Openings.</summary>
   private readonly List<(LilFaceRect Rect, EnOpeningKind Kind)> _openings = [];
@@ -51,6 +65,7 @@ internal sealed class Scene
       if (!_panels.TryAdd(face, type ?? (face.Axis == EnDimension.Z ? PanelType.Slab : PanelType.Wall)))
         throw new ArgumentException($"Scene '{Name}' already has a panel at {face}.", nameof(faces));
       _order.Add(face);
+      _shell.Add(face);
     }
     return this;
   }
@@ -83,30 +98,78 @@ internal sealed class Scene
   /// <exception cref="InvalidOperationException">The scene is empty, or an opening lies where a panel is missing.</exception>
   public IReadOnlyList<SceneBox> Boxes()
   {
-    if (_order.Count == 0) throw new InvalidOperationException($"Scene '{Name}' is empty.");
-    var editor = new LevelMapEditor(new LilMap(), SpaceId);
-    var area = editor.AddArea(new LilAreaSpec { SpaceId = editor.AddSpace(), Tags = ["room"] });
-    editor.FillOwners(SpaceId, Bounds(), area);
-    var types = _order.Select(face => _panels[face]).Distinct().ToDictionary(type => type, type => AddType(editor, type));
-    foreach (var face in _order) editor.SetFace(SpaceId, face, types[_panels[face]]);
-    foreach (var (rect, kind) in _openings)
+    var map = BuildMap([this], 0);
+    return map.Pieces.Select(piece => ToBox(map, piece)).ToList();
+  }
+
+  /// <summary>
+  /// Build one realized map of scenes set in a row along +X: the first stays where it is, each next one starts
+  /// <paramref name="gap"/> cells past the last cell the one before uses (its outer wall plane). All share one space;
+  /// each scene has its own area, which owns the cells around its faces with a margin of 2. Cells between those stay
+  /// free void. Deterministic.
+  /// </summary>
+  /// <param name="scenes">Scenes, in order along +X; none may be empty.</param>
+  /// <param name="gap">Empty cells between two scenes; at least <see cref="MinGap"/> when there are two or more.</param>
+  /// <returns>The realized map.</returns>
+  /// <exception cref="ArgumentException">No scenes, or the gap is too small.</exception>
+  /// <exception cref="InvalidOperationException">A scene is empty, or an opening lies where a panel is missing.</exception>
+  public static LilMap BuildMap(IReadOnlyList<Scene> scenes, int gap)
+  {
+    if (scenes.Count == 0) throw new ArgumentException("A map needs a scene.", nameof(scenes));
+    if (gap < (scenes.Count > 1 ? MinGap : 0)) throw new ArgumentOutOfRangeException(nameof(gap), gap, $"The gap between scenes must be at least {MinGap}.");
+    var panels = new List<(LilFaceRef Face, PanelType Type, string FinishA, string FinishB)>();
+    var extents = new List<LilBox>();
+    var openings = new List<(LilFaceRect Rect, EnOpeningKind Kind)>();
+    int? nextX = null;
+    foreach (var scene in scenes)
     {
-      for (var v = rect.MinV; v < rect.MaxV; v++)
-        for (var u = rect.MinU; u < rect.MaxU; u++)
-          if (!_panels.ContainsKey(rect.GetFace(u, v))) throw new InvalidOperationException($"Scene '{Name}' has no panel at {rect.GetFace(u, v)} for its {kind}.");
-      editor.AddOpening(new LilOpeningSpec { SpaceId = SpaceId, Rect = rect, Kind = kind });
+      if (scene._order.Count == 0) throw new InvalidOperationException($"Scene '{scene.Name}' is empty.");
+      var (minX, maxX) = (scene._order.Min(face => face.Cell.X), scene._order.Max(face => face.Cell.X));
+      var shift = nextX is { } x ? x - minX : 0;
+      nextX = maxX + shift + gap;
+      var inside = scene.Inside();
+      foreach (var face in scene._order)
+      {
+        var (finishA, finishB) = Finishes(face, inside);
+        panels.Add((Shift(face, shift), scene._panels[face], finishA, finishB));
+      }
+      extents.Add(Bounds(scene._order.Select(face => Shift(face, shift))));
+      foreach (var (rect, kind) in scene._openings)
+      {
+        for (var v = rect.MinV; v < rect.MaxV; v++)
+          for (var u = rect.MinU; u < rect.MaxU; u++)
+            if (!scene._panels.ContainsKey(rect.GetFace(u, v))) throw new InvalidOperationException($"Scene '{scene.Name}' has no panel at {rect.GetFace(u, v)} for its {kind}.");
+        openings.Add((LilFaceRect.FromFace(Shift(rect.GetFace(rect.MinU, rect.MinV), shift)) with { SizeU = rect.SizeU, SizeV = rect.SizeV }, kind));
+      }
     }
+
+    var editor = new LevelMapEditor(new LilMap(), SpaceId);
+    editor.AddSpace();
+    foreach (var extent in extents) editor.FillOwners(SpaceId, extent, editor.AddArea(new LilAreaSpec { SpaceId = SpaceId, Tags = ["room"] }));
+    var types = panels.Select(panel => panel.Type).Distinct()
+      .ToDictionary(type => type, type => AddType(editor, type, panels.Any(panel => panel.Type == type && panel.Face.Axis == EnDimension.Z)));
+    var looks = new Dictionary<(PanelType, string, string), LilFace>();
+    foreach (var (face, type, finishA, finishB) in panels)
+    {
+      if (!looks.TryGetValue((type, finishA, finishB), out var look))
+        looks[(type, finishA, finishB)] = look = new LilFace(types[type], editor.AddFinish(finishA), editor.AddFinish(finishB), 0);
+      editor.SetFace(SpaceId, face, look);
+    }
+    foreach (var (rect, kind) in openings) editor.AddOpening(new LilOpeningSpec { SpaceId = SpaceId, Rect = rect, Kind = kind });
     MapRealizerPlaceholder.Realize(editor);
-    return editor.Map.Pieces.Select(piece => ToBox(editor.Map, piece)).ToList();
+    return editor.Map;
   }
 
   #region Helpers
 
+  /// <summary>A face moved along X.</summary>
+  private static LilFaceRef Shift(LilFaceRef face, int x) => face with { Cell = face.Cell.Move(EnDimension.X, x) };
+
   /// <summary>The cells around every face, with a margin.</summary>
-  private LilBox Bounds()
+  private static LilBox Bounds(IEnumerable<LilFaceRef> faces)
   {
-    var (min, max) = (_order[0].Cell, _order[0].Cell);
-    foreach (var face in _order)
+    var (min, max) = (new LilPoint(int.MaxValue, int.MaxValue, int.MaxValue), new LilPoint(int.MinValue, int.MinValue, int.MinValue));
+    foreach (var face in faces)
     {
       min = new LilPoint(Math.Min(min.X, face.Cell.X), Math.Min(min.Y, face.Cell.Y), Math.Min(min.Z, face.Cell.Z));
       max = new LilPoint(Math.Max(max.X, face.Cell.X), Math.Max(max.Y, face.Cell.Y), Math.Max(max.Z, face.Cell.Z));
@@ -115,16 +178,50 @@ internal sealed class Scene
     return new LilBox(new LilPoint(min.X - Margin, min.Y - Margin, min.Z - Margin), new LilPoint(max.X - min.X + grow, max.Y - min.Y + grow, max.Z - min.Z + grow));
   }
 
-  /// <summary>Add a panel type to the map; returns a face of it.</summary>
-  private LilFace AddType(LevelMapEditor editor, PanelType type)
+  /// <summary>
+  /// The cells the shell encloses: those not reached from outside its bounds without crossing a face of the shell.
+  /// </summary>
+  private HashSet<LilPoint> Inside()
   {
-    var isSlab = _panels.Any(panel => panel.Value == type && panel.Key.Axis == EnDimension.Z);
-    var id = editor.AddBoundaryType(new LilBoundaryTypeSpec
+    var bounds = Bounds(_shell);
+    var max = new LilPoint(bounds.Min.X + bounds.Size.X, bounds.Min.Y + bounds.Size.Y, bounds.Min.Z + bounds.Size.Z);
+    bool IsIn(LilPoint cell) => cell.X >= bounds.Min.X && cell.Y >= bounds.Min.Y && cell.Z >= bounds.Min.Z && cell.X < max.X && cell.Y < max.Y && cell.Z < max.Z;
+    // The bounds' corner lies in the margin, so outside every face.
+    var outside = new HashSet<LilPoint> { bounds.Min };
+    var todo = new Stack<LilPoint>([bounds.Min]);
+    while (todo.Count > 0)
     {
-      Key = type.Key, Kind = isSlab ? EnBoundaryKind.Slab : EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = type.Thickness,
-    });
-    return new LilFace(id, editor.AddFinish(type.FinishMinus), editor.AddFinish(type.FinishPlus), 0);
+      var cell = todo.Pop();
+      foreach (var axis in new[] { EnDimension.X, EnDimension.Y, EnDimension.Z })
+      {
+        // Toward plus the face is the next cell's, toward minus this cell's.
+        var (plus, minus) = (cell.Move(axis, 1), cell.Move(axis, -1));
+        if (IsIn(plus) && !_shell.Contains(new LilFaceRef(plus, axis)) && outside.Add(plus)) todo.Push(plus);
+        if (IsIn(minus) && !_shell.Contains(new LilFaceRef(cell, axis)) && outside.Add(minus)) todo.Push(minus);
+      }
+    }
+    var inside = new HashSet<LilPoint>();
+    for (var x = bounds.Min.X; x < max.X; x++)
+      for (var y = bounds.Min.Y; y < max.Y; y++)
+        for (var z = bounds.Min.Z; z < max.Z; z++)
+          if (!outside.Contains(new LilPoint(x, y, z))) inside.Add(new LilPoint(x, y, z));
+    return inside;
   }
+
+  /// <summary>Finishes of a panel's minus (A) and plus (B) side, by whether the cell there is inside.</summary>
+  private static (string A, string B) Finishes(LilFaceRef face, HashSet<LilPoint> inside)
+  {
+    // Walls are wallpaper or facade and a slab's top floor or roof: one colour each. Only a slab's bottom depends on the
+    // side: a ceiling inside, a facade outside.
+    if (face.Axis != EnDimension.Z) return (SceneFinish.Wall, SceneFinish.Wall);
+    return (inside.Contains(face.Cell.Move(face.Axis, -1)) ? SceneFinish.Slab : SceneFinish.Wall, SceneFinish.Slab);
+  }
+
+  /// <summary>Add a panel type to the map; returns its id.</summary>
+  private static ushort AddType(LevelMapEditor editor, PanelType type, bool isSlab) => editor.AddBoundaryType(new LilBoundaryTypeSpec
+  {
+    Key = type.Key, Kind = isSlab ? EnBoundaryKind.Slab : EnBoundaryKind.Wall, Flags = PlaceholderRoom.ShellFlags, Thickness = type.Thickness,
+  });
 
   /// <summary>The box of a piece.</summary>
   private static SceneBox ToBox(LilMap map, LilPiece piece)

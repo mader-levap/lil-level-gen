@@ -44,6 +44,6 @@ internal sealed class SmallAnnex : IPicture
           [Small("corner4", "2 × 2 m: free roof edge 2 + 2 = 4 blocks", corner), Larger("corner5", "2 × 3 m: free roof edge 2 + 3 = 5 blocks", corner)]),
         new SheetRow("2. Annex between two taller parts", [Small("between4", "4 blocks long", side), Larger("between5", "5 blocks long", side)]),
       ],
-      [new LegendEntry("walls", Palette.Of(PanelType.WallFinish).Left), new LegendEntry("floor and roofs", Palette.Of(PanelType.SlabTopFinish).Right)]);
+      [new LegendEntry("walls", Palette.Of(SceneFinish.Wall).Left), new LegendEntry("floor and roofs", Palette.Of(SceneFinish.Slab).Right)]);
   }
 }

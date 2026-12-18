@@ -45,7 +45,7 @@ internal sealed class FillerDirectionEffects : IPicture
       "House of 4 × 4 m, walls 0.5 m, floor and roof 0.4 m thick, seen from outside, with a close-up beside each. Drawn from the library’s own boxes.",
       rows,
       [
-        new LegendEntry("walls", Palette.Of(PanelType.WallFinish).Left), new LegendEntry("floor and roof", Palette.Of(PanelType.SlabTopFinish).Right),
+        new LegendEntry("walls", Palette.Of(SceneFinish.Wall).Left), new LegendEntry("floor and roof", Palette.Of(SceneFinish.Slab).Right),
         new LegendEntry("filled at the gap (coloured in 1 and 2 only)", Palette.Of(Palette.MarkFinish).Right),
         .. boxes.HasBefore ? [new LegendEntry("notch", "#f4b9b9", Palette.Red)] : Array.Empty<LegendEntry>(),
       ])

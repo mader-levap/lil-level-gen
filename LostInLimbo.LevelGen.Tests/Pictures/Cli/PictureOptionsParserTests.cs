@@ -17,6 +17,7 @@ public sealed class PictureOptionsParserTests
   [Theory]
   [InlineData("list", EnPictureCommand.List)]
   [InlineData("boxes small-annex --out a.txt", EnPictureCommand.Boxes)]
+  [InlineData("map small-annex --out a.lilmap", EnPictureCommand.Map)]
   [InlineData("draw nothing --help", EnPictureCommand.Help)]
   public void Parse_OtherCommands_AreKnown(string line, object command)
   {
@@ -34,6 +35,8 @@ public sealed class PictureOptionsParserTests
   [InlineData("draw small-annex --out", "--out needs a value")]
   [InlineData("draw small-annex --out --no-png", "--out needs a value")]
   [InlineData("boxes small-annex --before b.txt", "Unexpected argument '--before'")]
+  [InlineData("map small-annex --no-png", "Unexpected argument '--no-png'")]
+  [InlineData("map", "name of a picture is missing")]
   [InlineData("list small-annex", "Unexpected argument 'small-annex'")]
   public void Parse_BadArguments_AreReported(string line, string expected)
   {

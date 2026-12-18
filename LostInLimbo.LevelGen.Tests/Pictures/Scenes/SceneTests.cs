@@ -1,6 +1,11 @@
 using System.Numerics;
+using LostInLimbo.LevelGen.Api.Serializers;
+using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Pictures.Scenes;
 
 namespace LostInLimbo.LevelGen.Tests.Pictures.Scenes;
@@ -23,8 +28,8 @@ public sealed class SceneTests
     // Assert: panels are centred on their planes, a wall 0.5 and a slab 0.4 m thick, each in its own finish.
     var panels = boxes.Where(box => box.Kind == EnBoxKind.Panel).ToList();
     Assert.True(panels.Count == 24, $"Expected 24 panels, got {panels.Count}.");
-    Assert.True(panels.Single(box => IsAt(box, new Vector3(1.75f, 0, -1), new Vector3(2.25f, 1, 0))).FinishX == PanelType.WallFinish, "A wall has the wall's finish.");
-    Assert.True(panels.Single(box => IsAt(box, new Vector3(0, 0, -0.2f), new Vector3(1, 1, 0.2f))).FinishZ == PanelType.SlabTopFinish, "A roof shows its top finish.");
+    Assert.True(panels.Single(box => IsAt(box, new Vector3(1.75f, 0, -1), new Vector3(2.25f, 1, 0))).FinishX == SceneFinish.Wall, "A wall has the wall's finish.");
+    Assert.True(panels.Single(box => IsAt(box, new Vector3(0, 0, -0.2f), new Vector3(1, 1, 0.2f))).FinishZ == SceneFinish.Slab, "A roof shows its top finish.");
     // Assert: with the fillers the house is one whole block.
     Assert.Contains(boxes, box => box.Kind == EnBoxKind.Filler);
     Assert.True(boxes.Aggregate(new Vector3(9), (low, box) => Vector3.Min(low, box.Min)) is { X: -0.25f, Y: -0.25f }, "The fillers reach the outer sides.");
@@ -43,7 +48,7 @@ public sealed class SceneTests
     var corner = scene.Boxes().Single(box => IsAt(box, new Vector3(5, 5, 0), new Vector3(5.25f, 5.25f, 0.2f)));
 
     // Assert: each axis keeps its own finish.
-    Assert.True((corner.Kind, corner.FinishX, corner.FinishY, corner.FinishZ) == (EnBoxKind.Filler, PanelType.WallFinish, PanelType.WallFinish, PanelType.SlabTopFinish), corner.ToString());
+    Assert.True((corner.Kind, corner.FinishX, corner.FinishY, corner.FinishZ) == (EnBoxKind.Filler, SceneFinish.Wall, SceneFinish.Wall, SceneFinish.Slab), corner.ToString());
   }
 
   [Fact]
@@ -82,6 +87,154 @@ public sealed class SceneTests
     // Assert: 2 × 3 cells of the higher part, on the lower roof's height.
     Assert.True(missing.Count == 6 && missing.All(face => face.Axis == EnDimension.Z && face.Cell is { Z: 0, X: < 2 }), string.Join(", ", missing));
     Assert.True(Of(true).Distinct().Count() == Of(true).Count, "No face is listed twice.");
+  }
+
+  [Fact]
+  public void BuildMap_ThreeScenes_SetsThemInARowWithTheGapBetween()
+  {
+    // Arrange: houses 2 and 3 cells long along X, the last with a window, which must move with it.
+    var window = new LilFaceRect(EnDimension.Y, 0, 1, -2, 1, 2);
+    Scene[] scenes = [House(), new Scene("long").Add(Faces.House(3, 2, 2)), new Scene("windowed").Add(Faces.House(2, 2, 2)).Cut(window, EnOpeningKind.Window)];
+
+    // Act
+    var map = Scene.BuildMap(scenes, 5);
+
+    // Assert: outer walls at x = 0 and 2, then 7 and 10, then 15 and 17: 5 empty cells between houses.
+    var walls = map.Pieces.Where(piece => piece.Source.Kind == EnPieceSource.Faces && piece.Source.Rect!.Value.Axis == EnDimension.X)
+      .Select(piece => piece.Source.Rect!.Value.Plane).Distinct().Order().ToList();
+    Assert.True(walls.SequenceEqual([0, 2, 7, 10, 15, 17]), $"Wall planes: {string.Join(", ", walls)}.");
+    // Assert: the window moved by 15 along X with its house.
+    var opening = Assert.Single(map.Openings);
+    Assert.True(opening.Rect == window with { MinU = window.MinU + 15 }, $"The window is at {opening.Rect}.");
+  }
+
+  [Fact]
+  public void BuildMap_TwoScenes_EachHasItsOwnAreaAroundIt()
+  {
+    // Act: houses at x 0..2 and 12..14.
+    var map = Scene.BuildMap([House(), House()], 10);
+    var space = map.Spaces[0];
+
+    // Assert: two areas; each owns the cells of its house and 2 around, the cells between stay free.
+    Assert.True(map.Areas.Count == 2, $"Expected 2 areas, got {map.Areas.Count}.");
+    var (first, second) = (space.GetOwner(new LilPoint(0, 0, -1)), space.GetOwner(new LilPoint(12, 0, -1)));
+    Assert.True(first != 0 && second != 0 && first != second, $"The houses have areas {first} and {second}.");
+    Assert.True(space.GetOwner(new LilPoint(4, 0, -1)) == first && space.GetOwner(new LilPoint(10, 0, -1)) == second, "Each area reaches 2 cells past its walls.");
+    Assert.True(space.GetOwner(new LilPoint(7, 0, -1)) == 0, "A cell between the margins is free.");
+  }
+
+  [Fact]
+  public void BuildMap_OneScene_MakesTheSameBoxesAsTheScene()
+  {
+    // Act
+    var map = Scene.BuildMap([House()], 10);
+
+    // Assert: Boxes builds the same map; a map's pieces are its boxes.
+    Assert.True(map.Pieces.Count == House().Boxes().Count, $"Expected {House().Boxes().Count} pieces, got {map.Pieces.Count}.");
+    Assert.True(map.Pieces.Min(piece => piece.Position.X) < 0, "A single scene isn't moved.");
+  }
+
+  [Fact]
+  public void BuildMap_WrittenAndRead_KeepsItsPieces()
+  {
+    // Arrange
+    var map = Scene.BuildMap([House(), House()], 10);
+    using var stream = new MemoryStream();
+
+    // Act: as the map command saves it and the editor reads it.
+    LevelGenWorldSerializer.Write(new LilWorld { Map = map }, stream);
+    stream.Position = 0;
+    var read = LevelGenWorldSerializer.Read(stream).Map;
+
+    // Assert
+    Assert.True(read.Pieces.Count == map.Pieces.Count && read.Pieces.Count > 0, $"Wrote {map.Pieces.Count} pieces, read {read.Pieces.Count}.");
+  }
+
+  [Fact]
+  public void BuildMap_InvalidInput_Throws()
+  {
+    // Assert: each mistake names what is wrong.
+    Assert.Contains("needs a scene", Assert.Throws<ArgumentException>(() => Scene.BuildMap([], 10)).Message);
+    Assert.Equal("gap", Assert.Throws<ArgumentOutOfRangeException>(() => Scene.BuildMap([House()], -1)).ParamName);
+    Assert.Contains($"at least {Scene.MinGap}", Assert.Throws<ArgumentOutOfRangeException>(() => Scene.BuildMap([House(), House()], Scene.MinGap - 1)).Message);
+    Assert.Contains("'nothing' is empty", Assert.Throws<InvalidOperationException>(() => Scene.BuildMap([House(), new Scene("nothing")], 10)).Message);
+  }
+
+  /// <summary>Finish keys of a face's minus and plus side, as "A / B".</summary>
+  private static string FinishesOf(LilMap map, LilFaceRef face)
+  {
+    var look = map.Spaces[0].GetFace(face);
+    return $"{map.Strings[map.Finishes[look.FinishA].Key]} / {map.Strings[map.Finishes[look.FinishB].Key]}";
+  }
+
+  /// <summary>The finishes "A / B" named by colour: "wall" or "slab".</summary>
+  private static string Named(string minus, string plus)
+  {
+    static string Of(string name) => name == "wall" ? SceneFinish.Wall : SceneFinish.Slab;
+    return $"{Of(minus)} / {Of(plus)}";
+  }
+
+  [Theory]
+  [InlineData("outer wall", "X", 0, 1, -1, "wall", "wall")]
+  [InlineData("ground floor, outside below", "Z", 1, 1, -2, "wall", "slab")]
+  [InlineData("upper floor", "Z", 0, 1, 0, "slab", "slab")]
+  [InlineData("high roof", "Z", 0, 1, 2, "slab", "slab")]
+  [InlineData("lower roof", "Z", 2, 1, 0, "slab", "slab")]
+  [InlineData("wall above the lower roof", "X", 2, 1, 0, "wall", "wall")]
+  public void BuildMap_ClosedHouse_FinishesEachSideByWhatLiesThere(string what, string axis, int x, int y, int z, string minus, string plus)
+  {
+    // Arrange: 3 × 3, 2 storeys; the column x = 2 is 1 storey lower.
+    var scene = new Scene("house").Add(Faces.HouseWithLowerPart(3, 3, 2, 2, (column, _) => column == 2));
+
+    // Act
+    var finishes = FinishesOf(Scene.BuildMap([scene], 0), new LilFaceRef(new LilPoint(x, y, z), Enum.Parse<EnDimension>(axis)));
+
+    // Assert
+    Assert.True(finishes == Named(minus, plus), $"The {what} has {finishes}.");
+  }
+
+  [Fact]
+  public void BuildMap_RemovedPanel_KeepsTheInsideInside()
+  {
+    // Act: a wall block taken out of a closed house.
+    var map = Scene.BuildMap([House().Remove([Faces.X(2, 0, -1)])], 0);
+
+    // Assert: the house is still inside, so the roof above the hole keeps a ceiling below.
+    Assert.True(FinishesOf(map, Faces.Z(1, 0, 0)) == Named("slab", "slab"), FinishesOf(map, Faces.Z(1, 0, 0)));
+  }
+
+  [Fact]
+  public void BuildMap_OpenShape_IsAllOutside()
+  {
+    // Act: a lone wall and a lone slab enclose nothing.
+    var map = Scene.BuildMap([new Scene("open").Add([Faces.X(0, 0, 0), Faces.Z(3, 0, 0)])], 0);
+
+    // Assert
+    // Assert: the slab has outside below it.
+    Assert.True(FinishesOf(map, Faces.X(0, 0, 0)) == Named("wall", "wall"), FinishesOf(map, Faces.X(0, 0, 0)));
+    Assert.True(FinishesOf(map, Faces.Z(3, 0, 0)) == Named("wall", "slab"), FinishesOf(map, Faces.Z(3, 0, 0)));
+  }
+
+  [Fact]
+  public void BuildMap_UsesOnlyKeysTheEditorDraws()
+  {
+    // Arrange: every panel type, fillers, a door and a window.
+    var scene = new Scene("all").Add(Faces.HouseWithLowerPart(4, 3, 2, 2, (x, _) => x == 3)).Add([Faces.Y(1, 1, -2), Faces.Y(1, 1, -1)], PanelType.ThinWall)
+      .Cut(new LilFaceRect(EnDimension.X, 0, 1, -2, 1, 2), EnOpeningKind.Doorway).Cut(LilFaceRect.FromFace(Faces.Y(1, 0, -1)), EnOpeningKind.Window);
+
+    // Act
+    var map = Scene.BuildMap([scene], 0);
+
+    // Assert: the keys of the placeholder room and realizer, and custom finishes, which the editor knows.
+    string[] faceKeys = [PlaceholderRoom.WallKey, PlaceholderRoom.ThickWallKey, PlaceholderRoom.SlabKey];
+    string[] finishKeys = [SceneFinish.Wall, SceneFinish.Slab];
+    string[] otherKeys = [MapRealizerPlaceholder.FillerKey, MapRealizerPlaceholder.Filler3Key, MapRealizerPlaceholder.DoorKey, MapRealizerPlaceholder.WindowKey];
+    var pieceKeys = map.Pieces.Select(piece => map.Strings[piece.AssetKey]).Distinct().ToList();
+    Assert.True(pieceKeys.All(key => faceKeys.Contains(key) || otherKeys.Contains(key)), $"Piece keys: {string.Join(", ", pieceKeys)}.");
+    Assert.True(faceKeys.All(pieceKeys.Contains), $"Every panel type is drawn: {string.Join(", ", pieceKeys)}.");
+    var finishes = map.Finishes.Skip(1).Select(finish => map.Strings[finish.Key]).ToList();
+    Assert.True(finishes.All(finishKeys.Contains) && finishKeys.All(finishes.Contains), $"Finishes: {string.Join(", ", finishes)}.");
+    Assert.True(finishes.All(finish => SceneFinish.TryParse(finish, out _)), "Each finish is a custom colour.");
   }
 
   [Fact]

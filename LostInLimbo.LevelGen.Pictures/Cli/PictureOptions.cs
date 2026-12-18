@@ -14,6 +14,9 @@ internal enum EnPictureCommand
 
   /// <summary>Save the boxes of a picture's scenes.</summary>
   Boxes,
+
+  /// <summary>Save a picture's scenes as one map file for the editor.</summary>
+  Map,
 }
 
 /// <summary>Parsed command line.</summary>

@@ -9,7 +9,7 @@ namespace LostInLimbo.LevelGen.Tests.Pictures.Drawing;
 public sealed class SheetRendererTests
 {
   /// <summary>A box 3 long along X, with a finish of its own on the sides toward Y.</summary>
-  private static readonly SceneBox Box = new(EnBoxKind.Panel, Vector3.Zero, new Vector3(3, 1, 1), PanelType.WallFinish, "door", PanelType.WallFinish);
+  private static readonly SceneBox Box = new(EnBoxKind.Panel, Vector3.Zero, new Vector3(3, 1, 1), SceneFinish.Wall, "door", SceneFinish.Wall);
 
   /// <summary>A sheet with one row.</summary>
   private static Sheet SheetOf(params Figure[] figures) => new("Title", "Subtitle", [new SheetRow("Row", figures)], []);
