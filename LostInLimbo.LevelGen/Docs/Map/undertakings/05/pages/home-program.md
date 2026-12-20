@@ -96,7 +96,7 @@ A unit is one household's home inside a block. A house is one unit, so it has no
 
 A balcony comes with about half the flats of two rooms or more.
 
-Bedsits appear in `old` and `soviet` blocks with corridor access. Their storey gets a shared bathroom and WC off the public corridor: common rooms built by `room.bathroom` and `room.toilet` with the tag `shared` (no personal items, a bolt on the inside).
+Bedsits appear in `old` and `soviet` blocks with corridor access. Their storey gets a shared bathroom and WC off the public corridor: common rooms built by `room.bathroom` and `room.toilet` with the tag `m.shared` (no personal items, a bolt on the inside).
 
 **Programs** grow by volume, in this order: hall and bathroom → main room with kitchenette → separate kitchen → bedroom → second bedroom → WC separate from the bathroom → storage → third bedroom → dining area. A mansion adds its zones on top.
 

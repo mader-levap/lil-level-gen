@@ -95,7 +95,7 @@ internal static partial class TestMaps
       editor.AddSpace();
       editor.AddSpace();
       editor.AddSpace();
-      editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, Theme = "home", Subtheme = "flat", Builder = "simple", Tags = ["storey"], GraphNodeIds = [KitchenNode, HallNode, AnnexNode] });
+      editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, Theme = "home", Subtheme = "flat", Builder = "simple", Tags = ["s.storey"], GraphNodeIds = [KitchenNode, HallNode, AnnexNode] });
       editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, Priority = 2, Zone = "kitchen", GraphNodeIds = [KitchenNode] });
       editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, GraphNodeIds = [HallNode] });
       editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, Role = EnAreaRole.Reserved });

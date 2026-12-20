@@ -42,7 +42,7 @@ internal sealed class TurnedMap
   public TurnedMap(int orientation)
   {
     _orientation = orientation;
-    var area = Editor.AddArea(new LilAreaSpec { SpaceId = Editor.AddSpace(), Tags = ["room"] });
+    var area = Editor.AddArea(new LilAreaSpec { SpaceId = Editor.AddSpace(), Tags = ["s.room"] });
     Editor.FillOwners(1, new LilBox(new LilPoint(-16, -16, -16), new LilPoint(32, 32, 32)), area);
   }
 

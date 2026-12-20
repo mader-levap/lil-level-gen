@@ -39,7 +39,7 @@ public sealed class LevelMapEditorChunkRevisionTests
     editor.AddSpace();
     editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.Mountable, Thickness = 0.15f });
     editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.2f });
-    var area = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["room"] });
+    var area = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.room"] });
     editor.FillOwners(1, new LilBox(new LilPoint(-2, 0, 0), new LilPoint(4, 2, 1)), area);
     editor.FillFaces(1, new LilFaceRect(EnDimension.Z, 0, -2, 0, 4, 2), new LilFace(SlabType, 0, 0, 0));
     editor.FillFaces(1, EastWall, new LilFace(WallType, 0, 0, 0));
@@ -170,7 +170,7 @@ public sealed class LevelMapEditorChunkRevisionTests
     {
       // Arrange: The editor; a second root area.
       var editor = NewEditor();
-      var other = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["other"] });
+      var other = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.other"] });
       Assert.True(Changed(editor).Count == 0, "AddArea should stamp nothing.");
 
       // Act: Hand the east cells to it, and rewrite the west cells with their current owner.
@@ -304,7 +304,7 @@ public sealed class LevelMapEditorChunkRevisionTests
       var editor = NewEditor();
 
       // Act: A child area (the root expands), its advance and finalization, table additions and a string.
-      var child = editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = 1, Tags = ["child"] });
+      var child = editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = 1, Tags = ["s.child"] });
       editor.AdvanceArea(child);
       editor.FinalizeArea(child);
       editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "rail", Kind = EnBoundaryKind.Railing, Thickness = 0.05f });

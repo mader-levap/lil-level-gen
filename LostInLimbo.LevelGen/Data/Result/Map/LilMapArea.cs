@@ -51,7 +51,7 @@ public sealed record LilMapArea : IMapObject
   /// <summary>Seed derived from the parent seed and child index (roots: world seed and root index).</summary>
   public long Seed { get; set; }
 
-  /// <summary>Tags (string ids), e.g. "storey", "bathroom"; sorted ascending; not inherited.</summary>
+  /// <summary>Tags (string ids), e.g. "s.storey", "f.bathroom": area tags only (<see cref="TagNamespaces.IsAreaTag"/>); sorted ascending; not inherited.</summary>
   public List<int> Tags { get; set; } = new();
 
   /// <summary>Graph nodes this subtree realizes; sorted ascending. Finalized leaf: at most one; planned: the contract.</summary>

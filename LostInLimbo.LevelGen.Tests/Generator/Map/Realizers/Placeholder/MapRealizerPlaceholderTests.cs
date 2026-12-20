@@ -49,7 +49,7 @@ public sealed class MapRealizerPlaceholderTests
   {
     var editor = new LevelMapEditor(new LilMap(), 1);
     var space = editor.AddSpace();
-    var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["room"] });
+    var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["s.room"] });
     editor.FillOwners(space, new LilBox(new LilPoint(0, 0, 0), new LilPoint(3, 3, 2)), area);
     const EnBoundaryFlags flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable;
     var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = flags, Thickness = SlabThickness });
@@ -984,7 +984,7 @@ public sealed class MapRealizerPlaceholderTests
     {
       var editor = new LevelMapEditor(new LilMap(), 1);
       editor.AddSpace();
-      var area = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["room"] });
+      var area = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.room"] });
       editor.FillOwners(1, new LilBox(new LilPoint(12, 0, 0), new LilPoint(8, 3, 2)), area);
       editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = WallThickness });
       editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall.thick", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = ThickWallThickness });
@@ -1265,7 +1265,7 @@ public sealed class MapRealizerPlaceholderTests
     {
       var editor = new LevelMapEditor(new LilMap(), 1);
       var space = editor.AddSpace();
-      var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["room"] });
+      var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["s.room"] });
       editor.FillOwners(space, new LilBox(new LilPoint(0, 0, 0), new LilPoint(6, 2, 2)), area);
       const EnBoundaryFlags flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable;
       var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = flags, Thickness = WallThickness });
@@ -1356,7 +1356,7 @@ public sealed class MapRealizerPlaceholderTests
       // a new revision.
       var editor = new LevelMapEditor(new LilMap(), 1);
       var space = editor.AddSpace();
-      var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["room"] });
+      var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["s.room"] });
       editor.FillOwners(space, new LilBox(new LilPoint(0, 0, 0), new LilPoint(18, 2, 2)), area);
       const EnBoundaryFlags flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable;
       var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = flags, Thickness = WallThickness });
@@ -1394,7 +1394,7 @@ public sealed class MapRealizerPlaceholderTests
       // Arrange: Two walls with different outside finishes (side A) meeting at (0, 0) over a floor reaching towards +X, +Y.
       var editor = new LevelMapEditor(new LilMap(), 1);
       var space = editor.AddSpace();
-      var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["room"] });
+      var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["s.room"] });
       editor.FillOwners(space, new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 1, 1)), area);
       const EnBoundaryFlags flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable;
       var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = flags, Thickness = WallThickness });
@@ -1462,7 +1462,7 @@ public sealed class MapRealizerPlaceholderTests
       public TrimRoom()
       {
         var space = Editor.AddSpace();
-        var area = Editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["room"] });
+        var area = Editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["s.room"] });
         Editor.FillOwners(space, new LilBox(new LilPoint(0, 0, 0), new LilPoint(17, 3, 5)), area);
         ThinWall = Type("wall.thin", EnBoundaryKind.Wall, Thin);
         ThickWall = Type("wall.thick", EnBoundaryKind.Wall, Thick);
@@ -2071,7 +2071,7 @@ public sealed class MapRealizerPlaceholderTests
     {
       var editor = new LevelMapEditor(new LilMap(), 1);
       var space = editor.AddSpace();
-      var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["room"] });
+      var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["s.room"] });
       editor.FillOwners(space, new LilBox(new LilPoint(12, 12, 0), new LilPoint(8, 8, 2)), area);
       const EnBoundaryFlags flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable;
       var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = flags, Thickness = SlabThickness });

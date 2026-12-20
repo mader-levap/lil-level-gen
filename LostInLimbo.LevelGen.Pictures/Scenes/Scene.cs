@@ -151,7 +151,7 @@ internal sealed class Scene
 
     var editor = new LevelMapEditor(new LilMap(), SpaceId);
     editor.AddSpace();
-    foreach (var extent in extents) editor.FillOwners(SpaceId, extent, editor.AddArea(new LilAreaSpec { SpaceId = SpaceId, Tags = ["room"] }));
+    foreach (var extent in extents) editor.FillOwners(SpaceId, extent, editor.AddArea(new LilAreaSpec { SpaceId = SpaceId, Tags = ["s.room"] }));
     var types = panels.Select(panel => panel.Type).Distinct()
       .ToDictionary(type => type, type => AddType(editor, type, panels.Any(panel => panel.Type == type && panel.Face.Axis == EnDimension.Z)));
     var looks = new Dictionary<(PanelType, string, string), LilFace>();

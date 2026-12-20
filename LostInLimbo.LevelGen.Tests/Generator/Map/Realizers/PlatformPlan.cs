@@ -71,7 +71,7 @@ internal sealed class PlatformPlan
   public PlatformPlan(string[] lines, int turns = 0, bool holes = false, bool standing = false, LilPoint origin = default)
   {
     (_turns, _origin) = (turns, origin);
-    var area = Editor.AddArea(new LilAreaSpec { SpaceId = Editor.AddSpace(), Tags = ["room"] });
+    var area = Editor.AddArea(new LilAreaSpec { SpaceId = Editor.AddSpace(), Tags = ["s.room"] });
     Editor.FillOwners(1, new LilBox(new LilPoint(origin.X - 20, origin.Y - 20, -8), new LilPoint(40, 40, 16)), area);
     (WallType, SlabType, ThinType) =
       (Type("wall", EnBoundaryKind.Wall, Wall), Type("slab", EnBoundaryKind.Slab, Slab), Type("slab.thin", EnBoundaryKind.Slab, ThinSlab));

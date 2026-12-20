@@ -27,6 +27,7 @@ Resources:
   - levels with several style groups get a simple layout;
   - stacking is designed here (moved to `UNDERTAKING_03a.md` 2026-12-14; stair shapes and `PathKeeper` followed the same day).
 - Open questions 2, 3, 4, 7, 10, 11 and 12 decided 2026-12-13, open questions 1, 6, 8 and 9 on 2026-12-14. Open question 5 deferred 2026-12-14: graph elements are debug spheres for now.
+- Feedback F1–F14 decided 2026-12-20: all of it.
 - Execution starts after 04's phases T1–T7, since every builder here uses the catalog, and after 03a's stacking (S1–S2), stair shapes (R1, before H7) and walking paths (W1, before H4).
 - Stop after every phase.
 
@@ -85,7 +86,7 @@ Resources:
   - It isn't registered and is never named in an area. Like builders, it is stateless and deterministic.
   - The TODO's bathroom sub-builder is the bathroom's fixture ensemble. Showers are an ensemble of their own: a home bathroom uses one now, a pool or a prison later.
 - **Function:** what a room is for: a bathroom, a kitchen.
-  - It is stored as a theme-neutral area tag (`bathroom`), so function builders work in any theme.
+  - It is stored as a theme-neutral area tag (`f.bathroom`), so function builders work in any theme.
   - The zone, which is theme data, gives the room its look.
 - **Brief** (`AreaBrief`): everything a builder needs to know about the area it works on.
   - Derived from the map and the graph at the start of the step, never stored.
@@ -96,7 +97,7 @@ Resources:
 - **Pinned passage:** a passage, planned by an ancestor, that reaches the area being expanded.
   - The slot holding its end must hold the node at that end.
 - **Program:** the spaces a building, storey or unit should contain, with target sizes (`pages/home-program.md`).
-- **Kitchenette** (kitchen annex): a kitchen corner open to the living room. It is a leaf of its own (zone `kitchen`, tag `kitchenette`), joined to the living room by an `Open` passage.
+- **Kitchenette** (kitchen annex): a kitchen corner open to the living room. It is a leaf of its own (zone `kitchen`, tag `m.kitchenette`), joined to the living room by an `Open` passage.
 - **Sealed space:** volume that a building needs in order to look real, but that the graph doesn't use, such as another family's flat.
   - It is a `Reserved` leaf, never reachable. Its doors appear as closed props.
 - **Core:** vertical circulation spanning storeys: a stairwell, an elevator shaft, or a mansion's grand hall.
@@ -162,7 +163,7 @@ Resources:
    - A one-node graph is the graph-free case, so the placeholder's style of building (no graph) is a special case, not a separate path.
    - 06 adds the validator.
 6. **Size comes from the graph, scale from the config.**
-   - A node's target volume is `RelSize / smallest RelSize × RoomArea × storey height`:
+   - A node's target volume is `RelSize / smallest RelSize × RoomArea × storey height`, the smallest taken over the whole graph. The ratio is the graph index's `RelScale(node)` (Framework), which zone hints use too (F4), so a node's zone and its volume never disagree:
      - `RoomArea` is the floor area of an ordinary room (`CnfMap.Scale.RoomArea`, default 12 m²), times a factor in the building builder's tuning (block 1, house 1.2, mansion 2; see Framework, Tuning);
      - so a node is roughly "one ordinary room per RelSize step".
    - A building sizes itself to the sum over its nodes, plus circulation and a share of sealed space so its shape looks real, within `MaxStoreys`, `MaxFootprint` and `MaxSealedShare`.
@@ -171,7 +172,7 @@ Resources:
    - A unit's kind (studio, one- to three-bedroom flat) is its program, chosen by the volume its nodes need. So one block mixes studios and family flats, as real ones do.
    - Each subtheme names its building builder (feedback F3).
 8. **Zones are room functions.** Home has about 30 (see The home theme).
-   - A room area carries both its zone (look) and its function tag (behaviour). The function tags are the asset tags for where a thing belongs (`kitchen`, `bathroom`), so 04's `AreaTagFactor` favours fitting assets.
+   - A room area carries both its zone (look) and its function tag (behaviour). Area tags come in three namespaces (04, Glossary, Tags; feedback F11): **function** `f.` (`f.kitchen`, `f.bathroom`), the same strings as the asset tags for where a thing belongs, so 04's `AreaTagFactor` favours fitting assets; **modifier** `m.` (`m.salon`, `m.wine`, `m.public`), a variety of a room or unit, also matched against assets (wine racks carry `m.wine`); and **structural** `s.` (`s.storey`, `s.unit`), which builders read and selection ignores.
    - Zone graph hints (`ThmZoneGraph`) weigh which room a node becomes.
    - Higher levels use builder rules instead: corridors, halls and stairwells suit hubs; units, cellars and attics suit dead ends.
 9. **Storeys, doors, windows and facades.**
@@ -187,7 +188,7 @@ Resources:
      - the room's needs (`pages/home-program.md`, Windows) decide which of its bays get a window, and which kind;
      - a partition prefers bay boundaries;
      - a bay split by a partition gets no window.
-   - **Sealed space gets closed windows.** The builder that seals an area cuts windows into its bays with closed dressing (tag `sealed`: a lowered roller shutter on the front, or drawn curtains on the back; see Opening dressing), so facades seen from balconies look lived-in and nothing inside shows.
+   - **Sealed space gets closed windows.** The builder that seals an area cuts windows into its bays with closed dressing (tag `g.sealed`: a lowered roller shutter on the front, or drawn curtains on the back; see Opening dressing), so facades seen from balconies look lived-in and nothing inside shows.
    - Why not the building cutting every window up front:
      - windows go only where rooms need them, never into a WC or a closet;
      - their clearances land in rooms that already exist;
@@ -235,17 +236,17 @@ Resources:
 **Room builders** (function builders; contents and sizes in `pages/home-program.md`):
 - **Rooms of a home:**
   - `room.hall`: entrance hall, foyer; a mansion's grand hall by size;
-  - `room.corridor`: an internal corridor, a public one with the tag `public`, or a grand hall's gallery with the tag `gallery`;
-  - `room.living`: living room; a salon with the tag `salon`;
-  - `room.kitchen`: also a kitchenette (tag `kitchenette`), a leaf open to the living room;
+  - `room.corridor`: an internal corridor, a public one with the tag `m.public`, or a grand hall's gallery with the tag `m.gallery`;
+  - `room.living`: living room; a salon with the tag `m.salon`;
+  - `room.kitchen`: also a kitchenette (tag `m.kitchenette`), a leaf open to the living room;
   - `room.dining`;
-  - `room.bedroom`: tags `master`, `child`, `guest`, `servants`;
-  - `room.study`: a library with the tag `library`;
+  - `room.bedroom`: tags `m.master`, `m.child`, `m.guest`, `m.servants`;
+  - `room.study`: a library with the tag `m.library`;
   - `room.bathroom`, `room.toilet`;
   - `room.storage`: pantry, closet, walk-in wardrobe, box room;
-  - `room.utility`: laundry, drying room, or boiler room with the tag `boiler`.
+  - `room.utility`: laundry, drying room, or boiler room with the tag `f.boiler`.
 - **Rooms elsewhere in a building:**
-  - `room.cellar`: a private cellar cage or a house cellar; a wine cellar with the tag `wine`;
+  - `room.cellar`: a private cellar cage or a house cellar; a wine cellar with the tag `m.wine`;
   - `room.garage`;
   - `room.attic`;
   - `room.balcony`: balcony, loggia: the only outdoor space;
@@ -258,7 +259,7 @@ Resources:
 - **Structure:**
   - `ShellWriter`: envelope faces by boundary role;
   - `PartitionWriter`;
-  - `OpeningCutter`: `FitOpening`, `AddOpening` with asset, dressing, front, mirroring, locks, secrecy and direction, then clearances, the passage link and `MarkPassageRealized`;
+  - `OpeningCutter` (fitting rule decided 2026-12-20, F10): it tries the columns whose `OpeningMargins` leave room for the opening first (real flats put doors a little off corners anyway); it uses a default asset only when it fits the slot, otherwise selects a fitting asset by slot (a narrower door); when nothing fits, an open passage or `PassagePlanner`'s fallback, counted in `LilStats`. Common forced slots: a door in a room's corner, at the end of a 1-cell corridor (trimmed on both sides), a flat's door beside a party wall. Then `FitOpening`, `AddOpening` with asset, dressing, front, mirroring, locks, secrecy and direction, then clearances, the passage link and `MarkPassageRealized`;
   - `PassagePlanner`: a passage from an edge;
   - `FacadeBays`;
   - `StairFlight`;
@@ -289,7 +290,7 @@ Resources:
 ## Framework
 
 - **Context.** `MapBuildContext` gains:
-  - `Graph`, the world's graph, read-only, for every builder (feedback F1);
+  - `Graph`, the world's graph, for every builder (feedback F1): a read-only index built once per map generator, with nodes by id and the edges of each node, all returned sorted by id. It is never null but may be empty (hand-made or editor maps, areas without `GraphNodeIds`), and a builder then works without nodes. The index also carries the smallest `RelSize` in the graph and `RelScale(node)` = `RelSize / smallest` (a float), the one relative size used by volume (decision 6) and zone hints (F4);
   - the catalog, from 04 T4.
 
   Builders read the style through `Config.Style`.
@@ -409,11 +410,11 @@ Every expansion that creates children allots its nodes to them. `NodeAllotment` 
   - The edge's conditions are copied onto its opening's `Locks`.
   - One door carries all of an edge's locks. For now it is an ordinary door of the dominant path, marked by the lock dressing (see POIs below).
   - **Lock families** *(deferred 2026-12-14 with open question 5)* pair a solution's look with its door's (home: `key`, `code`, `fuse`, `crowbar`; `pages/home-assets.md`). They come back with the real POI assets. The design kept for then:
-    - the door's asset is picked with each condition's lock-family tag, or `lock.multi` when no asset has them all;
+    - the door's asset is picked with each condition's lock-family tag, or `g.lock.multi` when no asset has them all (`multi` is reserved, never a family name);
     - the door is cut at a higher level than the room holding the key, so the family of a solution POI is a pure function: a seeded draw from the world seed and the POI's id over the families that the theme's assets support. The door cutter and the room builder compute the same answer independently.
-- **Secret edges** get secret openings: an asset tagged `secret`, or the dominant path's `SecretOpenings` default (bookcase door, wardrobe back, wall panel, hatch under a rug). A secret node prefers zones whose hint allows secrets: storage, attic, cellar, study.
+- **Secret edges** get secret openings: an asset tagged `g.secret`, or the dominant path's `SecretOpenings` default (bookcase door, wardrobe back, wall panel, hatch under a rug). A secret node prefers zones whose hint allows secrets: storage, attic, cellar, study.
 - **One-way edges:**
-  - a door with `PassableFrom` set (a door bolted on one side, asset tagged `oneway`);
+  - a door with `PassableFrom` set (a door bolted on one side, asset tagged `g.oneway`);
   - or, between storeys, a drop.
 - **POIs.** Each POI gets a `Poi` entity, placed first in stage 1 by the room builder holding its node. For now every graph element is a debug sphere *(decided 2026-12-14, open question 5 deferred)*, easy to tell from the debug boxes and from home's furniture:
   - `Start`: `debug.poi.start`, its box the player's box (beside a bed, in a hall, in a lobby);
@@ -422,7 +423,7 @@ Every expansion that creates children allots its nodes to them. `NodeAllotment` 
   - `Solution`: `debug.poi.solution`, on a surface or on the floor;
   - obstacles: a locked opening's `DressingFront` is `debug.dress.lock`, a sphere over the opening (see Opening dressing). A locked secret opening gets no dressing, so it shows no sphere.
 
-  The assets carry the tags `poi.start`, `poi.exit`, `poi.goal`, `poi.solution` and `lock` (`pages/home-assets.md`), so real assets replace them later through data alone. The editor app draws every `debug.poi.*` key and `debug.dress.lock` as a sphere inscribed in its box (the box's smallest extent as diameter), coloured per key.
+  The assets carry the tags `g.poi.start`, `g.poi.exit`, `g.poi.goal`, `g.poi.solution` and `g.marker.lock` (`pages/home-assets.md`), so real assets replace them later through data alone. The editor app draws every `debug.poi.*` key and `debug.dress.lock` as a sphere inscribed in its box (the box's smallest extent as diameter), coloured per key.
 
   Every POI must be reachable: `PathKeeper` reserves a path from the room's entrance to it.
 - **Volume:** a node's slots add up to about its target volume (decision 6). Circulation (halls, corridors, landings) counts toward the node it belongs to.
@@ -466,7 +467,7 @@ These are checked by `BuilderInvariants` in 05's tests, and by 06's validator la
   - A child area of the mansion spanning its ground and first storeys.
   - Expanded in one step into two leaves:
     - the hall (`room.hall`, zone `grand_hall`): its floor on the ground storey, open up to the first storey's ceiling except under the gallery;
-    - the gallery (`room.corridor`, tag `gallery`, zone `grand_hall`): a walkway on the first storey along one or more of the hall's walls.
+    - the gallery (`room.corridor`, tag `m.gallery`, zone `grand_hall`): a walkway on the first storey along one or more of the hall's walls.
   - It writes the gallery's slab and the railing along its open edge (W1).
   - It builds the grand staircase (W2): a `Straight` flight in the hall's cells, arriving on the gallery, linked to the passage between the two leaves.
   - The doors to rooms on both storeys were cut by the mansion (W2).
@@ -501,17 +502,17 @@ Stacking needs no catalog, so its design moved to `UNDERTAKING_03a.md`, to be bu
 Things that belong to an opening without being the opening asset: curtains, blinds, roller shutters, number plates, tape. D10 forbids entities claiming faces cut by an opening, so they are part of the opening instead.
 
 - **Data:** `LilOpening.DressingFront` and `DressingBack`, interned asset keys (0 = none). Front is the side the opening's `Front` names: the outside of a window, the corridor side of a flat door.
-- **Asset kind `Dressing`** (04, feedback F7):
+- **Asset kind `Dressing`** (built in 04, feedback F7):
   - `Fits` names the opening kinds it dresses;
-  - the realizer fits it to the opening's clear area: stretched (curtains, blinds, shutters, tape), or placed at its pivot relative to the clear area for a fixed-size item (a number plate);
+  - the realizer fits it to the opening's clear area: stretched (curtains, blinds, shutters, tape), or placed at its `Anchor` in the clear area for a fixed-size item (a number plate at the top centre);
   - variants give colours and wear, such as torn curtains;
   - `Parts` serve joined openings, as for windows.
 - **Who picks:** the builder that cuts the opening, at cut time (decision 9 says who). It selects in the context of the area on that side: curtains in bedrooms, blinds in kitchens, none in bathrooms, torn ones when degenerated.
 - **Look only:** dressing never changes what passes. Movement and sight still come from the boundary and the opening.
 - **No dressing on secret openings:** the disguise is the opening asset.
-- **Lock marker** *(for now, open question 5 deferred)*: the cutter gives a locked opening the dressing tagged `lock` (`debug.dress.lock`, a debug sphere over the opening) on its front, in place of any other front dressing. Secret openings stay bare.
+- **Lock marker** *(for now, open question 5 deferred)*: the cutter gives a locked opening the dressing tagged `g.marker.lock` (`debug.dress.lock`, a debug sphere over the opening) on its front, in place of any other front dressing. Secret openings stay bare.
 - **Joined openings:** every part gets the same dressing.
-- **Sealed space:** its windows are normal windows with closed dressing, tagged `sealed`: a lowered roller shutter on the front, or drawn curtains on the back (decision 9).
+- **Sealed space:** its windows are normal windows with closed dressing, tagged `g.sealed`: a lowered roller shutter on the front, or drawn curtains on the back (decision 9).
 - **Door numbers:** a number plate is dressing. The digits aren't data yet; that waits for a later label field.
 - **Why fields:**
   - D10 needs no exemption;
@@ -527,14 +528,14 @@ Things that belong to an opening without being the opening asset: curtains, blin
 
 The catalog data for home (`home.json`), sketched here and written in H3. Lists of assets and materials: `pages/home-assets.md`.
 
-- **Theme:** `home`, `Enclosure` `Enclosed`, `StructuralRank` 10, `Weight` 1.
+- **Theme:** `home`, `Enclosure` `Enclosed`, `StructuralRank` 10, `Weight` 1, `Builder` `home.block` (each subtheme also names its own, F3).
 - **Subthemes:**
 
   | Subtheme | Rank | Weight | Builder (F3) | Group size (F2) | Context |
   |---|---|---|---|---|---|
-  | `block` | 0 | 3 | `home.block` | any | `cheap` 2, `luxury` 0.3 |
+  | `block` | 0 | 3 | `home.block` | any | `c.cheap` 2, `c.luxury` 0.3 |
   | `house` | 1 | 2 | `home.house` | up to 12 nodes | neutral |
-  | `mansion` | 2 | 1 | `home.mansion` | 6 nodes or more | `luxury` 4, `cheap` 0.1 |
+  | `mansion` | 2 | 1 | `home.mansion` | 6 nodes or more | `c.luxury` 4, `c.cheap` 0.1 |
 
 - **Knobs:**
   - `era`: `modern` (default), `soviet` (prefab flats: brown wallpaper, wall units, lino, terrazzo stairs), `old` (pre-war: panelling, ornaments, iron beds);
@@ -586,7 +587,7 @@ The catalog data for home (`home.json`), sketched here and written in H3. Lists 
     - `era = soviet` brings brown wallpaper and lino; `old` brings damask and herringbone parquet; a mansion brings oak parquet and silk wallpaper.
   - **Openings by kind and role:** interior door, entrance door, 1 × 2 window, attic hatch, skylight; secret openings: bookcase door, panel door.
 - **Includes** (sketch):
-  - one broad `{ "tags": ["home"], "exclude": ["fixture"] }`;
+  - one broad `{ "tags": ["o.home"], "exclude": ["t.fixture"] }`;
   - zone includes for fixtures: kitchen units only in kitchens, sanitary ware only in bathrooms and toilets, boilers in boiler rooms and utility rooms;
   - degenerated intrusions with ranges, as in 04's example.
 
@@ -596,7 +597,7 @@ The catalog data for home (`home.json`), sketched here and written in H3. Lists 
   - `Builder`: a registered builder to start with; null means `level`;
   - `Size`: the start area in cells; null means the builder's `Demand`;
   - `Subtheme`: null means picked as for a group;
-  - `Tags`: the function and modifiers of a room or unit start, e.g. `["bathroom"]` or `["studio"]`.
+  - `Tags`: the function and modifiers of a room or unit start, e.g. `["f.bathroom"]` or `["m.studio"]`; area tags only (`f.`, `m.`, `s.`).
 
   `Validate` rejects an unknown builder. It replaces `CnfMapDebug.ForcedBuilder`, which also forces the `test` builder today.
 - **`CnfMap.Scale`** (`CnfMapScale`):
@@ -612,7 +613,7 @@ The catalog data for home (`home.json`), sketched here and written in H3. Lists 
 
 These change the map, world and config formats. That is fine: nothing is released (AGENTS.md). The changes for stacking and stair shapes are `UNDERTAKING_03a.md`'s.
 
-- `LilOpening.DressingFront` and `DressingBack`, and the asset kind `Dressing` (through F7).
+- `LilOpening.DressingFront` and `DressingBack`, and the asset kind `Dressing` (built in 04 through F7; 05 only fills them).
 - `LilStats.GraphFallbacks`, `PortalFallbacks`.
 - `CnfMap.Start`, `CnfMap.Scale`; `CnfMapDebug.ForcedBuilder` removed.
 - `MapBuildContext.Graph`, and `AMapBuilder.Demand`.
@@ -621,48 +622,48 @@ These change the map, world and config formats. That is fine: nothing is release
 
 Requirements found while designing 05. They are listed here and decided for 04 one by one, as questions 9–14 were.
 
-- **F1. The graph for every builder.** Decision 7 gives the graph only to 05's root builder; every builder needs it (nodes, POIs, edges).
-- **F2. Subtheme graph hints.** Decision 9 picks a group's subtheme by the group's size. A subtheme needs data for that: `ThmSubtheme.Graph` with `NodesMin` and `NodesMax`.
-- **F3. Which builder builds a group.** `ThmSubtheme.Builder` (default `ThmTheme.Builder`) names the registered builder for a group of that path. `Start` rejects an unknown name. Data, so a new subtheme can reuse a builder.
-- **F4. Relative `RelSize` hints.** `RelSize` values depend on the graph config (`MinSize` 1–4, growth), so `ThmZoneGraph.RelSizeMin` and `RelSizeMax` are read relative to the graph's smallest `RelSize`.
+- **F1. The graph for every builder.** Decision 7 gives the graph only to 05's root builder; every builder needs it (nodes, POIs, edges). *(Decided 2026-12-20: 04's decision 7 rewritten. The graph is a read-only index sorted by id, never null and possibly empty; it is built in H1.)*
+- **F2. Subtheme graph hints.** Decision 9 picks a group's subtheme by the group's size. A subtheme needs data for that: `ThmSubtheme.Graph` with `NodesMin` and `NodesMax`. *(Decided 2026-12-20: `ThmSubthemeGraph` in 04's data model, the rule in its decision 9. Size is the node count; the range filters, then weight draws; when none fits, the nearest range wins and `GraphFallbacks` counts it; an empty graph counts as one node. The picking is built in H10.)*
+- **F3. Which builder builds a group.** `ThmSubtheme.Builder` (default `ThmTheme.Builder`) names the registered builder for a group of that path. `Start` rejects an unknown name. Data, so a new subtheme can reuse a builder. *(Decided 2026-12-20: `ThmTheme.Builder` required, `ThmSubtheme.Builder` an optional override, in 04's data model and decision 9. `Start` checks every theme and subtheme in the catalog against the registry; an unknown name in a loaded world fails with `BuildFailed`. No capability flag: a builder that can't hold its group fails as a too-low standalone start does. The check is built in H1, the use in H10.)*
+- **F4. Relative `RelSize` hints.** `RelSize` values depend on the graph config (`MinSize` 1–4, growth), so `ThmZoneGraph.RelSizeMin` and `RelSizeMax` are read relative to the graph's smallest `RelSize`. *(Decided 2026-12-20: relative to the smallest `RelSize` in the whole graph, not per group and not the config's `MinSize`, since hand-made and loaded graphs have no graph config. The ratio is computed once, as `RelScale` on F1's graph index, and shared with decision 6's volume. The hints are floats, an inclusive range, `RelSizeMin` default 0, `RelSizeMax` null for no limit. How strongly a hint weighs the zone choice stays with the allotment.)*
 - **F5. Feature assets.** `Feature` stops being reserved:
   - `Fits` by feature kind, shape and box;
   - `Defaults.Features` by kind and shape;
   - the realizer places stairs and ladders.
 
-  Required in 04 (T5) since 2026-12-14: 03a's R1 realizes the placeholder's stairs before 04, so the catalog realizer must keep realizing them, and T4's `DebugThemeCatalog` carries `debug.feat.stairs.straight` and `debug.feat.ladder` as `Feature` assets; T5 also realizes the ladder's `Hole` opening. (Before, either 04 took it into T5 or 05 added it in H7.)
-- **F6. Stacking data.** `ThmAsset.Surfaces` (each with the rest face it holds things on, default `Bottom`, from 03a's S3) and `ThmAsset.RestFaces`, copied by `AddToMap` into `LilEntityType.Surfaces` and `RestFaces` (built in `UNDERTAKING_03a.md`). Carrying is opt-in in the catalog *(decided 2026-12-14)*: an asset that doesn't set its rest faces gets `Bottom` when tagged `tabletop` and `None` otherwise, so a wardrobe can't end up on a table. An asset may set its own, such as a book's `Bottom | XMinus` or a crate's faces for crates stacked on crates. The map layer stays permissive (`LilEntityTypeSpec` defaults to `Bottom`): it judges only what fits, and the catalog says what is meant to be carried. Plus a check: surfaces are boxes within the asset's box (a flat one is open above), each for exactly one face, only on assets with `Body` occupancy. Required since stacking moved to 03a (2026-12-14): 03a's placeholder demo puts items on the debug table, so T4's `DebugThemeCatalog` must carry its surface and give the debug items their rest faces (set, or through `tabletop`), or they would be `None`. 03a revises D10's "stacking out of scope".
+  Required in 04 (T5) since 2026-12-14: 03a's R1 realizes the placeholder's stairs before 04, so the catalog realizer must keep realizing them, and T4's `DebugThemeCatalog` carries `debug.feat.stairs.straight` and `debug.feat.ladder` as `Feature` assets; T5 also realizes the ladder's `Hole` opening. (Before, either 04 took it into T5 or 05 added it in H7.) *(Details decided 2026-12-20: `Fits` by feature kinds and stair shapes, the box fit derived from the asset's box and `Stretch`; `Defaults.Features` by shape, then kind, used by the realizer without selection; the dressing path of the area at the feature's base cell; `debug.missing` when nothing fits, reported by the catalog check; all three stair shapes and the ladder in the debug catalog. Home's own feature assets come in H7.)*
+- **F6. Stacking data.** `ThmAsset.Surfaces` (each with the rest face it holds things on, default `Bottom`, from 03a's S3) and `ThmAsset.RestFaces`, copied by `AddToMap` into `LilEntityType.Surfaces` and `RestFaces` (built in `UNDERTAKING_03a.md`). Carrying is opt-in in the catalog *(decided 2026-12-14)*: an asset that doesn't set its rest faces gets `Bottom` when tagged `t.tabletop` and `None` otherwise, so a wardrobe can't end up on a table. An asset may set its own, such as a book's `Bottom | XMinus` or a crate's faces for crates stacked on crates. The map layer stays permissive (`LilEntityTypeSpec` defaults to `Bottom`): it judges only what fits, and the catalog says what is meant to be carried. Plus a check: surfaces are boxes within the asset's box (a flat one is open above), each for exactly one face, only on assets with `Body` occupancy. Required since stacking moved to 03a (2026-12-14): 03a's placeholder demo puts items on the debug table, so T4's `DebugThemeCatalog` must carry its surface and give the debug items their rest faces (set, or through `t.tabletop`), or they would be `None`. 03a revises D10's "stacking out of scope". *(Details decided 2026-12-20: `RestFaces` is nullable, so unset falls to the `t.tabletop` rule while an explicit `None` stays; `AddToMap` passes the resolved value explicitly; a warning for a surface that can never be offered; variants never change stacking data. Added: `ThmAsset.InnerMin` and `InnerMax`, the clip box 03a's C1 gave entity types, which 04 lacked. In the debug catalog the vase uses `t.tabletop`, the book explicit faces.)*
 - **F7. Opening dressing** *(form decided 2026-12-14, open question 9; see Opening dressing)*:
   - a new asset kind `Dressing`: `Fits` by opening kind; stretched to the clear area or placed at its pivot; variants; `Parts` for joined openings;
   - `LilOpening.DressingFront` and `DressingBack` (interned asset keys, 0 = none), with `AddToMap` interning them;
   - the realizer emits dressing pieces with the opening;
   - checks: a dressing key names a `Dressing` asset that fits the opening's kind (catalog stage); no dressing on a secret opening (map stage).
 
-  Either 04 takes this into its realization phase, or 05 adds it in H6.
+  Either 04 takes this into its realization phase, or 05 adds it in H6. *(Decided 2026-12-20: 04 builds it, in T1, T2, T4 and T5, since it already changes `LilOpening` and writes the realizer. Stretched axes come from `Stretch` (X, Z); fixed items sit at `Anchor`, fractions of the clear area; the pivot lies on the boundary's surface on its side, the back turned 180°; `Parts` follow the opening's links, `Mirror` serves mirrored openings; the piece's source is the opening. The debug catalog carries `debug.dress.curtain` and `debug.dress.lock`. H6 only picks dressing.)*
 - **F8. Boundary types:**
   - `wall.party`;
   - `wall.mesh`: blocks movement, not sight, not mountable;
   - `wall.glass`: conservatory.
 
-  This is content only.
-- **F9. A top margin for openings.** A 3-row doorway reaches the ceiling slab's plane, so `OpeningSlot` and `FitOpening` need a top margin (half the ceiling slab) as well as the bottom one. 04's 2-row example never reached a slab.
-- **F10. Clear ranges for home's doors and windows,** as listed in `pages/home-assets.md`. They confirm that 3-row doorways fit.
-- **F11. Function tags.** Area function tags are asset "where it belongs" tags, so `AreaTagFactor` favours fitting assets. Structural tags (`storey`, `unit`) match no asset and do nothing. No change, only stated.
-- **F12. The example.** 04's sketch uses `studio` and `mansion`. It becomes `block`, `house` and `mansion`.
-- **F13. Degeneration overrides.** 05 sets none yet (decision 12); 04's `LilMapArea.Degeneration` stays for later. No change, only stated.
-- **F14. Lock families** *(partly deferred 2026-12-14 with open question 5: only the `poi.*` convention and `lock` on the lock dressing are needed now)*. The tag conventions `poi.*`, `solves.<family>` and `lock.<family>`, plus a catalog warning when a theme supports a family on only one side (a solution without a matching lock, or the reverse).
+  This is content only. *(Decided 2026-12-20: content, in H3's `assets.json`. One rule changed in 04: a face whose boundary type lacks `BlocksSight` (mesh, glass, railing) is dressed by the dominant path on both sides as one piece, so a cage wall or a glass pane never splits into two looks. How notch fillers behave next to see-through walls is checked with the Pictures tool when cellars are built, H5.)*
+- **F9. A top margin for openings.** A 3-row doorway reaches the ceiling slab's plane, so `OpeningSlot` and `FitOpening` need a top margin (half the ceiling slab) as well as the bottom one. 04's 2-row example never reached a slab. *(Decided 2026-12-20, widened to all four edges: perpendicular walls cut into a rect at its sides too. `OpeningSlot.Margins` replaces the bottom margin, computed by a shared `OpeningMargins` helper from 03a's `OpeningTrims` plus a doorway's floor top and threshold; the map check requires trim + frame; wall fill stays inside the margins. 05's cutters use the helper.)*
+- **F10. Clear ranges for home's doors and windows,** as listed in `pages/home-assets.md`. They confirm that 3-row doorways fit. *(Decided 2026-12-20: content only, no 04 change. With F9's margins, height fits everywhere, but most 1-cell doors (clear plus frames 0.96–1.0 m) fit only with no perpendicular wall at their sides. Real sizes are kept; `OpeningCutter` places by fit (Framework), and H3 tests home's openings against typical slots.)*
+- **F11. Function tags.** Area function tags are asset "where it belongs" tags, so `AreaTagFactor` favours fitting assets. Structural tags (`storey`, `unit`) match no asset and do nothing. No change, only stated. *(Decided 2026-12-20, beyond the proposal (user's decision): one tag vocabulary gave double meanings (`storage` was both what a thing is and where it belongs) and left structural tags silent only by luck. So every tag has an obligatory namespace, one letter and a dot: `t.` type, `c.` character, `f.` function, `m.` modifier, `w.` wear, `g.` game conventions, `o.` origin, `s.` structural (04, Glossary, Tags). Areas carry `f.`, `m.`, `s.`; only `f.` and `m.` weigh selection; theme data never carries `s.`, which a catalog check enforces, so H3 needs no guard test. The map layer enforces area tags already.)*
+- **F12. The example.** 04's sketch uses `studio` and `mansion`. It becomes `block`, `house` and `mansion`. *(Decided 2026-12-20: 04's excerpt follows this document's home theme, with `builder` (F3) and `graph` (F2) shown and bathroom rank 2; its heading says 05 and the real `home.json` are authoritative.)*
+- **F13. Degeneration overrides.** 05 sets none yet (decision 12); 04's `LilMapArea.Degeneration` stays for later. No change, only stated. *(Decided 2026-12-20: kept in 04, unused by 05. 05 reads degeneration only through selection, where `ResolveDegeneration` gives the map's value; standalone starts take the map's value too.)*
+- **F14. Lock families** *(partly deferred 2026-12-14 with open question 5: only the `g.poi.*` convention and the lock dressing's marker tag are needed now)*. The tag conventions `g.poi.*`, `g.solves.<family>` and `g.lock.<family>`, plus a catalog warning when a theme supports a family on only one side (a solution without a matching lock, or the reverse). *(Decided 2026-12-20: the part needed now is in place: `g.poi.*`, and the marker tag, renamed `g.marker.lock` so it doesn't look like the parent of `g.lock.<family>`. Lock families, `g.lock.multi` (`multi` is reserved, so the warning skips it) and the warning come with open question 5; 04 lists them in its Non-goals. Tags stay the mechanism, since door selection is by tag.)*
 
 ## Phases
 
 The prerequisites are 04 T1–T7 and 03a's S1–S2, R1 and W1. Stop after each phase. Every phase does its level's graph work. Tests mirror the source folders (without `Internal/`) and use hand-made graphs; there are no full-pipeline regression tests (AGENTS.md).
 
 - **H1. Framework.**
-  - **Context and brief:** `MapBuildContext.Graph`, `AreaBrief`, `Demand`.
+  - **Context and brief:** `MapBuildContext.Graph` (the read-only graph index, empty for maps without a graph), `AreaBrief`, `Demand`.
   - **Structure sub-builders:** `ShellWriter`, `PartitionWriter`, `OpeningCutter`, `PassagePlanner`.
   - **Layout:** `RectSplitter`, `NodeAllotment`.
   - **Start:** `StandaloneStart`.
   - **Tuning:** `MapBuilderTuning`, and the pattern of tuning records passed in at registration.
-  - **Config:** `CnfMap.Start` and `CnfMap.Scale` (`ForcedBuilder` removed); the registry and folders.
+  - **Config:** `CnfMap.Start` and `CnfMap.Scale` (`ForcedBuilder` removed); the registry and folders; `Start` checking the catalog's builder names against the registry (F3).
   - **Test hooks:** `GraphFixtures`, `BuilderInvariants`, the standalone runner.
   - Tests:
     - allotment on abstract slot graphs: connected nodes, pinned passages, chokepoints, sealed leftovers, each fallback step, determinism;
@@ -676,7 +677,8 @@ The prerequisites are 04 T1–T7 and 03a's S1–S2, R1 and W1. Stop after each p
   - Tests:
     - the catalog validates clean;
     - every zone and function tag that a builder uses exists and has includes, and every knob value a tuning record names exists;
-    - the debug graph markers (`debug.poi.*`, `debug.dress.lock`) are included through home's `poi.*` and `lock` tags.
+    - the debug graph markers (`debug.poi.*`, `debug.dress.lock`) are included through home's `g.poi.*` and `g.marker.lock` tags;
+    - home's openings against a table of typical slots (mid-wall; a corner beside each wall type; both sides trimmed; under floor and roof slabs; mansion's 4 m storey): each fits where `pages/home-assets.md` says it does, so a data change that breaks a common slot fails here, not as fallbacks in the sweep (F10).
 - **H4. Furnishing and first rooms:**
   - `PlacementPlanner`, `PoiPlacer` (the debug spheres), `Lighting`, `Radiators`; rooms keep their paths with `PathKeeper` (03a's W1);
   - the editor app draws the debug graph markers as spheres (sibling repository `lil-level-editor`);
@@ -717,7 +719,7 @@ The prerequisites are 04 T1–T7 and 03a's S1–S2, R1 and W1. Stop after each p
   - `home.mansion` (service stairs, wings) and `core.hall` (the grand hall over two storeys).
   - Same tests, plus the grand hall: its gallery reached by the grand staircase, and doors on both storeys.
 - **H10. Level root and wrap-up:**
-  - `level`: group paths (04, decision 9), one group, or a row of buildings with party-wall doors and portal fallbacks;
+  - `level`: group paths (04, decision 9, subthemes by node count, F2), each group built by its path's builder (F3), one group, or a row of buildings with party-wall doors and portal fallbacks;
   - `LilStats` fallback counters;
   - the default root becomes `level`;
   - the seed sweep runs home levels at every difficulty, with and without `ManyThemes`, and reports fallbacks, volume errors and unrealized passages.
@@ -779,3 +781,17 @@ The prerequisites are 04 T1–T7 and 03a's S1–S2, R1 and W1. Stop after each p
 - 2026-12-14: stair shapes and `PathKeeper` moved to `UNDERTAKING_03a.md` (phases R1 and W1), as standalone parts that need no catalog: Features keeps how builders use each shape, H4 and H7 lose their parts, and the prerequisites add R1 and W1.
 - 2026-12-14: F5 is required in 04 (T5), since 03a's R1 now realizes placeholder stairs onto the roof before 04; H7 keeps only home's feature assets.
 - 2026-12-14: F5 follows 03a's R1 demo, which adds a ladder with a `Hole` above it: the debug catalog carries `debug.feat.ladder`, and T5 realizes `Hole` openings.
+- 2026-12-20: F1 decided: every builder reads the graph through `MapBuildContext.Graph`, a read-only index sorted by id, never null, possibly empty; 04's decision 7 rewritten, the code built in H1.
+- 2026-12-20: F2 decided: subthemes carry a node-count range (`ThmSubthemeGraph`); the root builder filters by it, draws by weight, and falls back to the nearest range (counted in `GraphFallbacks`); an empty graph counts as one node.
+- 2026-12-20: F3 decided: the theme names a group's builder (required), the subtheme may override it; `Start` checks every name in the catalog; `BuildFailed` for an unknown name in a loaded world; no capability flag.
+- 2026-12-20: F4 decided: zone size hints and node volume share one relative size, `RelScale` on the graph index (`RelSize` / the graph's smallest); hints are floats with an inclusive range.
+- 2026-12-20: F5's details decided: feature fitting by kind, shape and a box derived from `Stretch`; defaults by shape, then kind; the base cell's path; `debug.missing` when nothing fits.
+- 2026-12-20: F6's details decided: nullable `RestFaces`, resolved rest faces passed explicitly, a warning for unreachable surfaces, and the inner box added to `ThmAsset`.
+- 2026-12-20: F7 decided: 04 builds opening dressing (data, realization, checks, two debug dressings); H6 only picks it.
+- 2026-12-20: F8 decided: the boundary types are content; 04 dresses see-through faces by the dominant path on both sides.
+- 2026-12-20: F9 decided, widened: four margins per opening slot from a shared `OpeningMargins` helper (03a's `OpeningTrims` plus the threshold).
+- 2026-12-20: F10 decided: content only. Checked against F9's margins: heights fit, but most 1-cell doors don't fit beside a perpendicular wall. Real sizes kept; `OpeningCutter` places by fit (columns with room first, a default only when it fits, slot selection otherwise, a counted fallback); H3 tests openings against typical slots; `pages/home-assets.md` corrected.
+- 2026-12-20: F11 decided beyond its proposal: obligatory tag namespaces (`t. c. f. m. w. g. o. s.`), one meaning per tag; decision 8 names function, modifier and structural area tags; tag mentions namespaced (bedroom varieties as `m.` modifiers, `boiler` as a function, graph conventions under `g.`); map area tags enforced in code now.
+- 2026-12-20: F12 decided: 04's `home.json` excerpt follows 05's home theme.
+- 2026-12-20: F13 decided: `LilMapArea.Degeneration` stays in 04, unused by 05.
+- 2026-12-20: F14 decided: lock families wait for open question 5; the lock marker's tag is `g.marker.lock`; `multi` is reserved. All feedback for 04 is decided.

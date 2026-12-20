@@ -96,7 +96,7 @@ internal static partial class MapObjectChecks
       issues.Error(EnIssueCode.MapRemovedAreaInvalid, $"Removed area {area.Id} has Bounds {bounds}; removed areas have none.", subject);
   }
 
-  /// <summary>Roles and states against live children and stages; graph node ids; theme path.</summary>
+  /// <summary>Roles and states against live children and stages; graph node ids; theme path; tags.</summary>
   private static void CheckAreaContents(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     var depths = TreeDepths(map);
@@ -127,6 +127,14 @@ internal static partial class MapObjectChecks
           issues.Error(EnIssueCode.MapAreaThemePathInvalid, $"Area {area.Id} sets a zone, but no subtheme applies to it.", subject);
         else if (area.Subtheme != 0 && path.Theme == 0)
           issues.Error(EnIssueCode.MapAreaThemePathInvalid, $"Area {area.Id} sets a subtheme, but no theme applies to it.", subject);
+      }
+
+      // Stage 2 has checked the string ids.
+      foreach (var tag in area.Tags)
+      {
+        if (!TagNamespaces.IsAreaTag(map.Strings[tag]))
+          issues.Error(EnIssueCode.MapAreaTagInvalid,
+            $"Area {area.Id} tag \"{map.Strings[tag]}\" is not an area tag: areas carry function (f.), modifier (m.) and structural (s.) tags.", subject);
       }
     }
   }

@@ -683,7 +683,7 @@ public sealed class PlaceholderRoomTests
     {
       var editor = new LevelMapEditor(new LilMap(), 1);
       var space = editor.AddSpace();
-      var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["room"] });
+      var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["s.room"] });
       editor.FillOwners(space, new LilBox(new LilPoint(-1, 0, 0), new LilPoint(2, 1, 2)), area);
       AddFloor(editor, space, -1, front);
       AddFloor(editor, space, 0, back);

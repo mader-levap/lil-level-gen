@@ -284,7 +284,7 @@ public sealed class RunAnalyzerTests
       world.Phase = phase;
       var editor = new LevelMapEditor(world.Map, 1);
       editor.AddSpace();
-      var root = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["room"] });
+      var root = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.room"] });
       editor.FillOwners(1, new LilBox(new LilPoint(0, 0, 0), new LilPoint(2, 2, 1)), root);
       editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.1f });
       editor.FillFaces(1, new LilFaceRect(EnDimension.X, 0, 0, 0, 2, 1), new LilFace(Wall, 0, 0, 0));
@@ -363,7 +363,7 @@ public sealed class RunAnalyzerTests
       var world = World(BaseNodes(), BaseEdges());
       var editor = new LevelMapEditor(world.Map, 1);
       editor.AddSpace();
-      editor.AddArea(new LilAreaSpec { SpaceId = 1, Builder = builder, Tags = ["room"] });
+      editor.AddArea(new LilAreaSpec { SpaceId = 1, Builder = builder, Tags = ["s.room"] });
 
       // Act: Analyze the map.
       RunAnalyzer.AnalyzeMap(record, CnfLevelGeneration.Default, world);
@@ -411,8 +411,8 @@ public sealed class RunAnalyzerTests
       // Arrange: The map with a planned child area added under a new root, in the given phase.
       var record = CreateRecord();
       var (world, editor) = MapWorld(phase);
-      var root = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["other"] });
-      editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = root, Tags = ["child"] });
+      var root = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.other"] });
+      editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = root, Tags = ["s.child"] });
 
       // Act: Analyze the map.
       RunAnalyzer.AnalyzeMap(record, ValidatingConfig, world);
@@ -495,7 +495,7 @@ public sealed class RunAnalyzerTests
       var world = World(BaseNodes(), BaseEdges());
       var editor = new LevelMapEditor(world.Map, 1);
       editor.AddSpace();
-      var root = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["room"] });
+      var root = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.room"] });
       editor.FillOwners(1, new LilBox(new LilPoint(0, 0, 0), new LilPoint(3, 3, 2)), root);
       var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.1f });
       var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.1f });
@@ -596,7 +596,7 @@ public sealed class RunAnalyzerTests
       // (2, 2, 0), a spawn on (2, 0, 0) and a reservation on (0, 2, 0); outside the shell, a spawn at (-1, -1, 0)
       // (touching no face) and a reservation at (6, 6, 0), both cells owned by a second root area (entities need owners).
       var (world, editor) = Room();
-      var other = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["other"] });
+      var other = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.other"] });
       editor.FillOwners(1, LilBox.FromCell(new LilPoint(-1, -1, 0)), other);
       editor.FillOwners(1, LilBox.FromCell(new LilPoint(6, 6, 0)), other);
       var body = TestMaps.EntityType(editor, "prop.crate");

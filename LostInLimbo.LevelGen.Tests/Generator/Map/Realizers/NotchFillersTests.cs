@@ -59,7 +59,7 @@ public sealed class NotchFillersTests
     public Scene()
     {
       var space = Editor.AddSpace();
-      var area = Editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["room"] });
+      var area = Editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["s.room"] });
       Editor.FillOwners(space, new LilBox(new LilPoint(-8, -8, -8), new LilPoint(16, 16, 16)), area);
       ThinWall = Type("wall.thin", EnBoundaryKind.Wall, WallX);
       ThickWall = Type("wall.thick", EnBoundaryKind.Wall, WallY);

@@ -29,7 +29,7 @@ public sealed class LevelMapEditorPieceTests
     var editor = new LevelMapEditor(new LilMap(), Seed);
     editor.AddSpace();
     editor.AddSpace();
-    var area = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["room"] });
+    var area = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.room"] });
     editor.FillOwners(1, new LilBox(new LilPoint(0, 0, 0), new LilPoint(2, 2, 1)), area);
     var marker = editor.AddEntityType(new LilEntityTypeSpec { Key = "marker" });
     editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Marker, Type = marker, SpaceId = 1, Anchor = new LilPoint(0, 0, 0), Position = new Vector3(0.5f, 0.5f, 0.5f) });
@@ -317,7 +317,7 @@ public sealed class LevelMapEditorPieceTests
       editor.AddFinish("paint");
       editor.AddEntityType(new LilEntityTypeSpec { Key = "other" });
       editor.Intern("text");
-      editor.AddArea(new LilAreaSpec { SpaceId = 2, Tags = ["other"] });
+      editor.AddArea(new LilAreaSpec { SpaceId = 2, Tags = ["s.other"] });
       editor.FinalizeArea(1);
       editor.AddSpace();
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.RemoveEntity(9));

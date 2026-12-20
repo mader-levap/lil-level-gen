@@ -68,12 +68,12 @@ public sealed class LevelMapEditorFillTests
       var editor = new LevelMapEditor(new LilMap(), 1);
       var map = editor.Map;
       var space = map.Spaces[editor.AddSpace() - 1];
-      var parent = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["root"] });
+      var parent = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.root"] });
       editor.FillOwners(1, Region, parent);
       var children = Enumerable.Range(0, 3)
-        .Select(_ => editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = parent, Priority = random.Next(3), Tags = ["child"] }))
+        .Select(_ => editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = parent, Priority = random.Next(3), Tags = ["s.child"] }))
         .ToArray();
-      var other = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["other"] });
+      var other = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.other"] });
       int[] leaves = [.. children, other, 0];
 
       for (var step = 0; step < 12; step++)
@@ -172,7 +172,7 @@ public sealed class LevelMapEditorFillTests
       // at U = 20, V 0..1 (the next chunk along U); rooms on both sides own the cells, so the wall lies inside the space.
       var editor = new LevelMapEditor(new LilMap(), 1);
       editor.AddSpace();
-      var room = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["room"] });
+      var room = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.room"] });
       var rooms = axis == EnDimension.X
         ? new LilBox(new LilPoint(-1, 0, 0), new LilPoint(2, 24, 2))
         : new LilBox(new LilPoint(0, -1, 0), new LilPoint(24, 2, 2));

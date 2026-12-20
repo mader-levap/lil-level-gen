@@ -1352,6 +1352,21 @@ public sealed class MapObjectChecksTests
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaThemePathInvalid, LilIssueSubject.Area(3));
     }
 
+    [Theory]
+    [InlineData("hall")] // no namespace
+    [InlineData("x.hall")] // unknown namespace
+    [InlineData("t.table")] // asset-only namespace
+    public void TagNotAnAreaTag_IsReported(string tag)
+    {
+      // Arrange: The room carries a tag areas may not carry; a new string has the highest id, so the list stays sorted.
+      var map = Storey.Create();
+      map.Strings.Add(tag);
+      map.Areas[2].Tags.Add(map.Strings.Count - 1);
+
+      // Act/Assert: Reported on the room.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaTagInvalid, LilIssueSubject.Area(3));
+    }
+
     [Fact]
     public void SubthemeWithoutTheme_IsReported()
     {

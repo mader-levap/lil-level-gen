@@ -302,6 +302,8 @@ public enum EnIssueCode : ushort
   MapAreaGraphNodeIdsInvalid,
   /// <summary>An area sets a zone without a subtheme applying, or a subtheme without a theme applying.</summary>
   MapAreaThemePathInvalid,
+  /// <summary>An area tag is not a valid area tag: no namespace, an unknown one, or one areas may not carry (see <c>TagNamespaces</c>).</summary>
+  MapAreaTagInvalid,
   /// <summary>An area's <c>Bounds</c> is not the tight box of the cells it and its same-space descendants own.</summary>
   MapAreaBoundsNotTight,
   /// <summary>A removed area lists a live child or has <c>Bounds</c>.</summary>

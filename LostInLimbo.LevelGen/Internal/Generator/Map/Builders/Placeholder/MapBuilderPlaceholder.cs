@@ -36,13 +36,13 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
   public const string BuilderName = "placeholder";
 
   /// <summary>Tag of the root area.</summary>
-  public const string OutsideTag = "outside";
+  public const string OutsideTag = "s.outside";
 
   /// <summary>Tag of the room area.</summary>
-  public const string InsideTag = "inside";
+  public const string InsideTag = "s.inside";
 
   /// <summary>Tag of the area owning the outside box except the room.</summary>
-  public const string RestTag = "outside.rest";
+  public const string RestTag = "s.outside.rest";
 
   /// <summary>Priority of the room; above <see cref="RestPriority"/>, so the room wins the overlap.</summary>
   public const int InsidePriority = 1;

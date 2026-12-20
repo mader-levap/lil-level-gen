@@ -260,7 +260,7 @@ public sealed partial class LevelMapEditor
     return roots;
   }
 
-  /// <summary>Reject a null tag list, null or empty tags and repeated tags.</summary>
+  /// <summary>Reject a null tag list, null or empty tags, tags that aren't area tags (<see cref="TagNamespaces.IsAreaTag"/>) and repeated tags.</summary>
   private static void CheckTags(IReadOnlyList<string>? tags, string paramName)
   {
     if (tags is null) throw new ArgumentException("The tag list must not be null.", paramName);
@@ -268,6 +268,8 @@ public sealed partial class LevelMapEditor
     foreach (var tag in tags)
     {
       if (string.IsNullOrEmpty(tag)) throw new ArgumentException("Tags must not be null or empty.", paramName);
+      if (!TagNamespaces.IsAreaTag(tag))
+        throw new ArgumentException($"Tag \"{tag}\" is not an area tag: areas carry function (f.), modifier (m.) and structural (s.) tags, e.g. \"f.kitchen\".", paramName);
       if (!seen.Add(tag)) throw new ArgumentException($"Tag \"{tag}\" is repeated.", paramName);
     }
   }

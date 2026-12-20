@@ -64,7 +64,7 @@ internal sealed class HousePlan
   public HousePlan(IEnumerable<LilFaceRef> whole, IEnumerable<LilFaceRef> gaps, int turns = 0, bool holes = false, LilPoint origin = default)
   {
     (_turns, _origin) = (turns, origin);
-    var area = Editor.AddArea(new LilAreaSpec { SpaceId = Editor.AddSpace(), Tags = ["room"] });
+    var area = Editor.AddArea(new LilAreaSpec { SpaceId = Editor.AddSpace(), Tags = ["s.room"] });
     Editor.FillOwners(1, new LilBox(new LilPoint(origin.X - 20, origin.Y - 20, origin.Z - 12), new LilPoint(40, 40, 24)), area);
     (WallType, ThinType, SlabType) =
       (Type("wall", EnBoundaryKind.Wall, Wall), Type("wall.thin", EnBoundaryKind.Wall, ThinWall), Type("slab", EnBoundaryKind.Slab, Slab));

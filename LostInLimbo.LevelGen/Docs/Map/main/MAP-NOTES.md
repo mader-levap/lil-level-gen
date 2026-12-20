@@ -93,7 +93,7 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 
 - **Ids:** map objects use `int` ids in creation order (compact enough to store in the grid). Graph objects keep their `Guid`s.
 - **Removal by tombstone:** ids are never reused and objects are never deleted from their lists. A removed object stays in place with a `Removed` flag, so ids stay dense (`Id == index + 1`) and no reference needs renumbering. Removal helpers clear every live reference first. Removed children keep their position in the parent's child list, so sibling seeds never shift; a re-expanded subtree gets fresh seeds. No compaction for now.
-- **Strings interned from the start:** keys, tags, theme and builder names are indices into one string table in `LilMap`. The table is plain data; the string → id dictionary lives only in the map editor (rebuilt from the table whenever an editor is constructed), so equality, copying and threads never meet hidden state.
+- **Strings interned from the start:** keys, tags (namespaced, e.g. `f.kitchen`, `s.storey`; see `TagNamespaces`), theme and builder names are indices into one string table in `LilMap`. The table is plain data; the string → id dictionary lives only in the map editor (rebuilt from the table whenever an editor is constructed), so equality, copying and threads never meet hidden state.
 - **Rotations:** `Quaternion`.
 - **Format version:** not bumped on data changes for now. Saved-data compatibility matters only from Early Access on.
 
@@ -238,10 +238,9 @@ DONE:
 - **01: data structures.** `LilMap`, spaces, area tree, cells/faces/openings/features, passages, entities, realization entry shape, serialization, geometry validation.
 - **02: placeholder builder.** Starts with entity types and collision (D10). One hardcoded room, realized very simply into `debug.*` pieces.
 - **03: editor app.** The Stride editor spawns the placeholder room from its pieces (debug meshes, lights, area overlays) and redraws only changed chunks as generation steps.
+- **03a: map work before 04.** Stacking first: entities standing on other entities' surfaces; then bodies clear of boundary thickness, stair shapes and walking paths. Additionally, various map geometry issues and visualization.
 
 TODO:
-
-- **03a: map work before 04.** Stacking first: entities standing on other entities' surfaces; then bodies clear of boundary thickness, stair shapes and walking paths.
 - **04: theme catalog and realization.** `Thm*` data and the pass turning geometry into asset keys.
    - Final-step check: every playable leaf resolves to a non-zero theme, and every resolved (theme, subtheme, zone) exists in the catalog.
    - The catalog provides default finishes per boundary type and for solid masses (used where a visible finish is 0).

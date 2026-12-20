@@ -79,7 +79,7 @@ public sealed class LevelMapEditorAreaTests
       var id = editor.AddArea(new LilAreaSpec
       {
         SpaceId = 1, Priority = 3, Role = EnAreaRole.Reserved, Theme = "home", Subtheme = "flat", Zone = "kitchen", Builder = "simple",
-        Tags = ["storey", "flat", "entrance"], GraphNodeIds = [nodeA, nodeB],
+        Tags = ["s.storey", "s.flat", "m.entrance"], GraphNodeIds = [nodeA, nodeB],
       });
 
       // Assert: Fields copied; strings interned; tags sorted by string id, node ids sorted.
@@ -87,7 +87,7 @@ public sealed class LevelMapEditorAreaTests
       Assert.Equal(3, area.Priority);
       Assert.Equal(EnAreaRole.Reserved, area.Role);
       Assert.Equal(["home", "flat", "kitchen", "simple"], new[] { area.Theme, area.Subtheme, area.Zone, area.Builder }.Select(stringId => editor.Map.Strings[stringId]));
-      Assert.Equal(["storey", "flat", "entrance"], area.Tags.Select(stringId => editor.Map.Strings[stringId]));
+      Assert.Equal(["s.storey", "s.flat", "m.entrance"], area.Tags.Select(stringId => editor.Map.Strings[stringId]));
       Assert.Equal(area.Tags.Order(), area.Tags);
       Assert.Equal([nodeB, nodeA], area.GraphNodeIds);
     }
@@ -167,13 +167,13 @@ public sealed class LevelMapEditorAreaTests
       // Arrange: The same sequence, once in one editor and once split across two editors.
       void FirstHalf(LevelMapEditor editor)
       {
-        var root = editor.AddArea(Spec() with { Tags = ["storey"] });
+        var root = editor.AddArea(Spec() with { Tags = ["s.storey"] });
         editor.AddArea(Spec(root) with { Theme = "home" });
       }
 
       void SecondHalf(LevelMapEditor editor)
       {
-        editor.AddArea(Spec(1) with { Tags = ["flat"] });
+        editor.AddArea(Spec(1) with { Tags = ["s.flat"] });
         editor.AddArea(Spec());
         editor.AddArea(Spec(2) with { Zone = "kitchen" });
       }
@@ -457,9 +457,13 @@ public sealed class LevelMapEditorAreaTests
       new LilAreaSpec { SpaceId = 1, ParentId = 2 },
       new LilAreaSpec { SpaceId = 1, Role = (EnAreaRole)99 },
       new LilAreaSpec { SpaceId = 1, Tags = null! },
-      new LilAreaSpec { SpaceId = 1, Tags = ["a", null!] },
-      new LilAreaSpec { SpaceId = 1, Tags = ["a", ""] },
-      new LilAreaSpec { SpaceId = 1, Tags = ["a", "b", "a"] },
+      new LilAreaSpec { SpaceId = 1, Tags = ["f.a", null!] },
+      new LilAreaSpec { SpaceId = 1, Tags = ["f.a", ""] },
+      new LilAreaSpec { SpaceId = 1, Tags = ["f.a", "m.b", "f.a"] },
+      new LilAreaSpec { SpaceId = 1, Tags = ["f.a", "b"] },
+      new LilAreaSpec { SpaceId = 1, Tags = ["x.a"] },
+      new LilAreaSpec { SpaceId = 1, Tags = ["t.table"] },
+      new LilAreaSpec { SpaceId = 1, Tags = ["g.secret"] },
       new LilAreaSpec { SpaceId = 1, GraphNodeIds = null! },
       new LilAreaSpec { SpaceId = 1, GraphNodeIds = [Guid.Empty] },
       new LilAreaSpec { SpaceId = 1, GraphNodeIds = [new Guid("00000000-0000-0000-0000-000000000001"), new Guid("00000000-0000-0000-0000-000000000001")] },

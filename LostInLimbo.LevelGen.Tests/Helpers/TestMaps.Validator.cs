@@ -151,7 +151,7 @@ internal static partial class TestMaps
       var editor = new LevelMapEditor(new LilMap(), WorldSeed);
       editor.AddSpace();
       var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = SolidMountable, Thickness = 0.2f });
-      var storey = editor.AddArea(new LilAreaSpec { SpaceId = 1, Theme = "castle", Tags = ["storey"], GraphNodeIds = [G1, G2] });
+      var storey = editor.AddArea(new LilAreaSpec { SpaceId = 1, Theme = "castle", Tags = ["s.storey"], GraphNodeIds = [G1, G2] });
       var hall = editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = storey, Subtheme = "keep", GraphNodeIds = [G1] });
       var room = editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = storey, GraphNodeIds = [G2] });
       editor.FillOwners(1, Box(0, 0, 0, 1, 1, 0), hall);
@@ -202,7 +202,7 @@ internal static partial class TestMaps
       var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = SolidMountable, Thickness = 0.2f });
       var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = Solid, Thickness = 0.25f });
       var plaster = editor.AddFinish("plaster");
-      var room = editor.AddArea(new LilAreaSpec { SpaceId = space, Theme = "home", Tags = ["room"], GraphNodeIds = [NodeId] });
+      var room = editor.AddArea(new LilAreaSpec { SpaceId = space, Theme = "home", Tags = ["s.room"], GraphNodeIds = [NodeId] });
       editor.FillOwners(space, Box(0, 0, 0, 3, 2, 2), room);
       editor.FillFaces(space, new LilFaceRect(EnDimension.Z, 0, 0, 0, 4, 3), new LilFace(slab, 0, plaster, 0));
       editor.FillFaces(space, new LilFaceRect(EnDimension.Z, 3, 0, 0, 4, 3), new LilFace(slab, plaster, 0, 0));

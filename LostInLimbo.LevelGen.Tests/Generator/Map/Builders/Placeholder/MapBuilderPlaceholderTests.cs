@@ -88,7 +88,7 @@ public sealed class MapBuilderPlaceholderTests
       Assert.True(area is { Id: 1, ParentId: 0, Depth: 0, SpaceId: 1, State: EnAreaState.Planned, Role: EnAreaRole.Normal },
         $"Area: id {area.Id}, parent {area.ParentId}, depth {area.Depth}, space {area.SpaceId}, {area.State}, {area.Role}.");
       Assert.True(map.Strings[area.Builder] == "placeholder", $"Builder: '{map.Strings[area.Builder]}'.");
-      Assert.True(TagsOf(map, area).SequenceEqual(["outside"]), $"Tags: {string.Join(", ", TagsOf(map, area))}.");
+      Assert.True(TagsOf(map, area).SequenceEqual(["s.outside"]), $"Tags: {string.Join(", ", TagsOf(map, area))}.");
       Assert.True(area.Bounds == ExpectedOutsideBox, $"Bounds: {area.Bounds}.");
     }
 
@@ -149,10 +149,10 @@ public sealed class MapBuilderPlaceholderTests
       var (outside, inside, rest) = (map.Areas[0], map.Areas[1], map.Areas[2]);
       Assert.True(outside.State == EnAreaState.Expanded && outside.ChildIds.SequenceEqual([2, 3]),
         $"Outside: {outside.State}, children {string.Join(", ", outside.ChildIds)}.");
-      Assert.True(TagsOf(map, inside).SequenceEqual(["inside"]) && inside is { Priority: 1, Depth: 1, State: EnAreaState.Planned },
+      Assert.True(TagsOf(map, inside).SequenceEqual(["s.inside"]) && inside is { Priority: 1, Depth: 1, State: EnAreaState.Planned },
         $"Inside: tags {string.Join(", ", TagsOf(map, inside))}, priority {inside.Priority}, depth {inside.Depth}, {inside.State}.");
       Assert.True(map.Strings[inside.Builder] == "placeholder", $"Inside builder: '{map.Strings[inside.Builder]}'.");
-      Assert.True(TagsOf(map, rest).SequenceEqual(["outside.rest"]) && rest is { Priority: 0, Depth: 1, State: EnAreaState.Finalized },
+      Assert.True(TagsOf(map, rest).SequenceEqual(["s.outside.rest"]) && rest is { Priority: 0, Depth: 1, State: EnAreaState.Finalized },
         $"Rest: tags {string.Join(", ", TagsOf(map, rest))}, priority {rest.Priority}, depth {rest.Depth}, {rest.State}.");
     }
 
@@ -255,7 +255,7 @@ public sealed class MapBuilderPlaceholderTests
       var world = new LilWorld();
       var editor = new LevelMapEditor(world.Map, WorldSeed);
       editor.AddSpace();
-      editor.AddArea(new LilAreaSpec { SpaceId = 1, Builder = "placeholder", Tags = ["other"] });
+      editor.AddArea(new LilAreaSpec { SpaceId = 1, Builder = "placeholder", Tags = ["s.other"] });
 
       // Act/Assert: The builder refuses it.
       Assert.Throws<InvalidOperationException>(() => NewGenerator(world).ExecuteStep());
