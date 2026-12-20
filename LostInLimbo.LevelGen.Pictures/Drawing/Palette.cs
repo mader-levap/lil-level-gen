@@ -50,11 +50,21 @@ internal static class Palette
   private static readonly Dictionary<string, Shades> ByFinish = new()
   {
     [SceneFinish.Wall] = new(SceneFinish.WallColour, "#8f99a6", "#aab3bf"),
-    [SceneFinish.Slab] = new(SceneFinish.SlabColour, "#b98a3c", "#d9ad5f"),
+    [SceneFinish.Floor] = new(SceneFinish.FloorColour, "#b98a3c", "#d9ad5f"),
+    [SceneFinish.Ceiling] = new(SceneFinish.CeilingColour, "#b8b09d", "#d8d0bd"),
+    [SceneFinish.Roof] = new(SceneFinish.RoofColour, "#6e2419", "#8a3022"),
+    [SceneFinish.Fundament] = new(SceneFinish.FundamentColour, "#2b6358", "#367a6c"),
     ["door"] = new("#b98a68", "#7d5a3a", "#9c7350"),
     ["window"] = new("#cfe4f5", "#8fbbdc", "#afd0e9"),
     [MarkFinish] = new("#cdb7ea", "#8a63bb", "#a985d4"),
   };
+
+  /// <summary>Legend entries of the finishes scenes give faces (<see cref="SceneFinish.All"/>), in the shade sides show.</summary>
+  public static IReadOnlyList<LegendEntry> SceneLegend() =>
+  [
+    new("walls", Of(SceneFinish.Wall).Left), new("floors", Of(SceneFinish.Floor).Right), new("ceilings", Of(SceneFinish.Ceiling).Right),
+    new("roofs", Of(SceneFinish.Roof).Right), new("fundament", Of(SceneFinish.Fundament).Right),
+  ];
 
   /// <summary>
   /// The shades of a finish: picked ones, or for another custom finish (<see cref="SceneFinish"/>) its colour on top and

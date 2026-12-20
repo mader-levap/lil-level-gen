@@ -11,7 +11,18 @@ public sealed class PaletteTests
   {
     // Assert: the top shade is the finish's own colour, the sides as picked by hand.
     Assert.Equal(new Shades("#c3cad3", "#8f99a6", "#aab3bf"), Palette.Of(SceneFinish.Wall));
-    Assert.Equal(new Shades("#f0cf8e", "#b98a3c", "#d9ad5f"), Palette.Of(SceneFinish.Slab));
+    Assert.Equal(new Shades("#f0cf8e", "#b98a3c", "#d9ad5f"), Palette.Of(SceneFinish.Floor));
+    Assert.Equal(new Shades("#f3eee2", "#b8b09d", "#d8d0bd"), Palette.Of(SceneFinish.Ceiling));
+    Assert.Equal(new Shades("#a33b2b", "#6e2419", "#8a3022"), Palette.Of(SceneFinish.Roof));
+    Assert.Equal(new Shades("#3f8f7f", "#2b6358", "#367a6c"), Palette.Of(SceneFinish.Fundament));
+  }
+
+  [Fact]
+  public void Of_EverySceneFinish_HasItsOwnTopShade()
+  {
+    // Assert: each finish a scene gives faces is drawn in a colour of its own.
+    var tops = SceneFinish.All.Select(finish => Palette.Of(finish).Top).ToList();
+    Assert.True(tops.Distinct().Count() == SceneFinish.All.Count, $"Top shades: {string.Join(", ", tops)}.");
   }
 
   [Fact]

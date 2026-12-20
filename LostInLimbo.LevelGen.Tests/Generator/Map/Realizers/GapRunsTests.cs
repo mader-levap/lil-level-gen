@@ -408,6 +408,15 @@ public sealed class GapRunsTests
   }
 
   [Theory]
+  [InlineData(1)]
+  [InlineData(4)]
+  public void TryGetWallBeside_BlocksMissingOpenBeyond_FindsNone(int missing)
+  {
+    // Assert: Without a slab closing them beyond the walls standing on the wall, as beside a lower part's roof.
+    AssertWallBeside(missing, 2, true, true, false, false, isClosed: false);
+  }
+
+  [Theory]
   [InlineData(3, true, true, true)]
   [InlineData(3, true, false, false)]
   [InlineData(3, false, true, false)]
@@ -416,8 +425,11 @@ public sealed class GapRunsTests
     AssertWallBeside(missing, 8 - missing, isBefore, false, isMet, expected);
   }
 
-  /// <summary>Ask at every missing block on a wall on x = 3 from y = 0 to 8, above it and, upside down, below it.</summary>
-  private static void AssertWallBeside(int missing, int first, bool isBefore, bool isAfter, bool isMet, bool expected)
+  /// <summary>
+  /// Ask at every missing block on a wall on x = 3 from y = 0 to 8, above it and, upside down, below it; a slab beyond the
+  /// walls that stand on it closes the missing blocks unless told otherwise.
+  /// </summary>
+  private static void AssertWallBeside(int missing, int first, bool isBefore, bool isAfter, bool isMet, bool expected, bool isClosed = true)
   {
     for (var turns = 0; turns < 4; turns++)
     foreach (var side in new[] { -1, 1 })
@@ -426,7 +438,8 @@ public sealed class GapRunsTests
       var layer = side > 0 ? 0 : -1;
       var wall = Enumerable.Range(0, 8).Select(y => X(3, y, -1 - layer));
       var standing = Enumerable.Range(0, 8).Where(y => isBefore && y < first || isAfter && y >= first + missing).Select(y => X(3, y, layer));
-      var plan = new HousePlan(wall.Concat(standing).Concat(isMet ? [Y(2, 8, layer)] : []), [], turns);
+      var closing = Enumerable.Range(0, 8).Where(_ => isClosed).Select(y => Z(2, y, side > 0 ? 1 : -1));
+      var plan = new HousePlan(wall.Concat(standing).Concat(closing).Concat(isMet ? [Y(2, 8, layer)] : []), [], turns);
       var faces = plan.Space.CreateAccessor();
 
       // Act/Assert: The same from every block.
@@ -437,6 +450,27 @@ public sealed class GapRunsTests
         Assert.True((expected, expected ? plan.WallType : (ushort)0) == (found, face.BoundaryType), $"{turns} turns, side {side}, y {y}: {found}, {face}.");
       }
     }
+  }
+
+  [Theory]
+  // Height of the house and of the gap under its roof, which the floor closes within reach or not.
+  [InlineData(2, true)]
+  [InlineData(3, true)]
+  [InlineData(4, false)]
+  public void TryGetPanel_OneSideOfASlab_NeedsTheMissingWallClosedBeyond_BothSidesDoNot(int height, bool isClosed)
+  {
+    // Arrange: A gap 2 long under the roof, from the floor up.
+    var gap = from z in Enumerable.Range(-height, height) from y in new[] { 1, 2 } select X(3, y, z);
+    var plan = new HousePlan(House(sizeY: 4, height: height), gap);
+    var faces = plan.Space.CreateAccessor();
+
+    // Act
+    var below = GapRuns.TryGetPanel(plan.Map, ref faces, new LilPoint(3, 1, 0), EnDimension.Y, EnDimension.Z, EnCrossingSides.Minus, out _, out _);
+    var either = GapRuns.TryGetPanel(plan.Map, ref faces, new LilPoint(3, 1, 0), EnDimension.Y, EnDimension.Z, EnCrossingSides.Both, out _, out _);
+
+    // Assert: Below the roof a wall is missing only where the floor closes the gap; the stand-in doesn't ask.
+    Assert.True(below == isClosed, $"Height {height}: below {below}.");
+    Assert.True(either, $"Height {height}: no gap on either side.");
   }
 
   [Fact]

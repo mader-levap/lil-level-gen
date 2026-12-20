@@ -81,8 +81,11 @@ internal static class PlaceholderRoom
   /// <summary>Finish of the ceiling's top side.</summary>
   public const string RoofKey = "debug.fin.roof";
 
-  /// <summary>Finish of the walls' outer side and the floor's underside.</summary>
+  /// <summary>Finish of the walls' outer side.</summary>
   public const string FacadeKey = "debug.fin.facade";
+
+  /// <summary>Finish of the floor's underside: the fundament, outside below the room.</summary>
+  public const string FundamentKey = "debug.fin.fundament";
 
   /// <summary>Chance of a window on each wall column except the door's and those beside it.</summary>
   public const float WindowChance = 0.35f;
@@ -202,7 +205,7 @@ internal static class PlaceholderRoom
   internal readonly record struct StairsSpot(RoomWall Wall, int FirstU, bool ClimbsToPlusU);
 
   /// <summary>Indices of the debug table entries.</summary>
-  private sealed record Tables(ushort Wall, ushort ThickWall, ushort Slab, ushort Wallpaper, ushort Ceiling, ushort Floor, ushort Roof, ushort Facade);
+  private sealed record Tables(ushort Wall, ushort ThickWall, ushort Slab, ushort Wallpaper, ushort Ceiling, ushort Floor, ushort Roof, ushort Facade, ushort Fundament);
 
   #endregion
 
@@ -552,7 +555,7 @@ internal static class PlaceholderRoom
     });
     var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = SlabKey, Kind = EnBoundaryKind.Slab, Flags = ShellFlags, Thickness = SlabThickness });
     return new Tables(wall, thickWall, slab, editor.AddFinish(WallpaperKey), editor.AddFinish(CeilingKey), editor.AddFinish(FloorKey),
-      editor.AddFinish(RoofKey), editor.AddFinish(FacadeKey));
+      editor.AddFinish(RoofKey), editor.AddFinish(FacadeKey), editor.AddFinish(FundamentKey));
   }
 
   /// <summary>Floor, ceiling and the four walls, one of them thick.</summary>
@@ -560,7 +563,7 @@ internal static class PlaceholderRoom
   {
     // Slabs: U = X, V = Y.
     editor.FillFaces(spaceId, new LilFaceRect(EnDimension.Z, room.Min.Z, room.Min.X, room.Min.Y, room.Size.X, room.Size.Y),
-      new LilFace(tables.Slab, tables.Facade, tables.Floor, 0));
+      new LilFace(tables.Slab, tables.Fundament, tables.Floor, 0));
     editor.FillFaces(spaceId, new LilFaceRect(EnDimension.Z, room.Min.Z + room.Size.Z, room.Min.X, room.Min.Y, room.Size.X, room.Size.Y),
       new LilFace(tables.Slab, tables.Ceiling, tables.Roof, 0));
 

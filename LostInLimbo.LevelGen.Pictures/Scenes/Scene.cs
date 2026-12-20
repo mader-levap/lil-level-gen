@@ -14,9 +14,9 @@ namespace LostInLimbo.LevelGen.Pictures.Scenes;
 /// library's own realization of a real map, so a picture shows what the editor app would draw. Deterministic.
 /// </summary>
 /// <remarks>
-/// Finishes are custom colours (<see cref="SceneFinish"/>) given by the placeholder room's rule, wall colour where it has a
-/// facade or wallpaper and slab colour where it has a floor, roof or ceiling: walls both sides, a slab's top, and its
-/// bottom inside are so coloured; a slab's bottom outside (under a ground floor) is wall-coloured. Inside are the cells
+/// Finishes are custom colours (<see cref="SceneFinish"/>): walls the wall's on both sides; a slab's top the floor's with
+/// inside above it, else the roof's; its bottom the ceiling's with inside below it, else the fundament's (under a ground
+/// floor or a canopy). A panel shows each side's finish on its own half of its thickness, as the editor app draws it. Inside are the cells
 /// the faces ever added enclose: panels taken out again leave holes in the house, not outside. A scene that encloses
 /// nothing is all outside.
 /// </remarks>
@@ -94,13 +94,19 @@ internal sealed class Scene
   }
 
   /// <summary>Build the map, realize it and collect its boxes.</summary>
-  /// <returns>One box per panel, door, window and filler, in the library's order.</returns>
+  /// <returns>
+  /// One box per door, window and filler, and per panel (two, split at its plane, where its sides differ), in the library's order.
+  /// </returns>
   /// <exception cref="InvalidOperationException">The scene is empty, or an opening lies where a panel is missing.</exception>
   public IReadOnlyList<SceneBox> Boxes()
   {
-    var map = BuildMap([this], 0);
-    return map.Pieces.Select(piece => ToBox(map, piece)).ToList();
+    return BoxesOf(BuildMap([this], 0));
   }
+
+  /// <summary>The boxes of a realized map's pieces, as <see cref="Boxes"/> gives them.</summary>
+  /// <param name="map">A map from <see cref="BuildMap"/>.</param>
+  /// <returns>The boxes, in the order of the pieces.</returns>
+  public static IReadOnlyList<SceneBox> BoxesOf(LilMap map) => map.Pieces.SelectMany(piece => ToBoxes(map, piece)).ToList();
 
   /// <summary>
   /// Build one realized map of scenes set in a row along +X: the first stays where it is, each next one starts
@@ -211,10 +217,11 @@ internal sealed class Scene
   /// <summary>Finishes of a panel's minus (A) and plus (B) side, by whether the cell there is inside.</summary>
   private static (string A, string B) Finishes(LilFaceRef face, HashSet<LilPoint> inside)
   {
-    // Walls are wallpaper or facade and a slab's top floor or roof: one colour each. Only a slab's bottom depends on the
-    // side: a ceiling inside, a facade outside.
+    // Walls have one colour on both sides; a slab's top is a floor or a roof, its bottom a ceiling or the fundament, by
+    // whether the cell on that side is inside.
     if (face.Axis != EnDimension.Z) return (SceneFinish.Wall, SceneFinish.Wall);
-    return (inside.Contains(face.Cell.Move(face.Axis, -1)) ? SceneFinish.Slab : SceneFinish.Wall, SceneFinish.Slab);
+    var bottom = inside.Contains(face.Cell.Move(face.Axis, -1)) ? SceneFinish.Ceiling : SceneFinish.Fundament;
+    return (bottom, inside.Contains(face.Cell) ? SceneFinish.Floor : SceneFinish.Roof);
   }
 
   /// <summary>Add a panel type to the map; returns its id.</summary>
@@ -223,13 +230,13 @@ internal sealed class Scene
     Key = type.Key, Kind = isSlab ? EnBoundaryKind.Slab : EnBoundaryKind.Wall, Flags = PlaceholderRoom.ShellFlags, Thickness = type.Thickness,
   });
 
-  /// <summary>The box of a piece.</summary>
-  private static SceneBox ToBox(LilMap map, LilPiece piece)
+  /// <summary>The boxes of a piece: one, or a panel's two halves when its sides' finishes differ.</summary>
+  private static IEnumerable<SceneBox> ToBoxes(LilMap map, LilPiece piece)
   {
     var key = map.Strings[piece.AssetKey];
     string Finish(ushort finish) => map.Strings[map.Finishes[finish].Key];
     if (key is MapRealizerPlaceholder.FillerKey or MapRealizerPlaceholder.Filler3Key)
-      return new SceneBox(EnBoxKind.Filler, piece.Position, piece.Position + piece.Scale, Finish(piece.Finishes.X), Finish(piece.Finishes.Y), Finish(piece.Finishes.Z));
+      return [new SceneBox(EnBoxKind.Filler, piece.Position, piece.Position + piece.Scale, Finish(piece.Finishes.X), Finish(piece.Finishes.Y), Finish(piece.Finishes.Z))];
 
     var isOpening = piece.Source.Kind == EnPieceSource.Opening;
     var rect = isOpening ? map.Openings[piece.Source.Id - 1].Rect : piece.Source.Rect!.Value; // a face's piece always has its rect
@@ -239,9 +246,17 @@ internal sealed class Scene
       select map.BoundaryTypes[space.GetFace(rect.GetFace(u, v)).BoundaryType].Thickness / 2).Max();
     var min = piece.Position - Unit(rect.Axis) * half;
     var max = piece.Position + Unit(rect.Axis) * half + Unit(rect.Axis.GetU()) * piece.Scale.X + Unit(rect.Axis.GetV()) * piece.Scale.Z;
-    // Views look from plus, so they show the plus side.
-    var finish = isOpening ? map.Openings[piece.Source.Id - 1].Kind == EnOpeningKind.Doorway ? "door" : "window" : Finish(space.GetFace(rect.GetFace(rect.MinU, rect.MinV)).FinishB);
-    return new SceneBox(isOpening ? EnBoxKind.Opening : EnBoxKind.Panel, min, max, finish, finish, finish);
+    if (isOpening)
+    {
+      var kind = map.Openings[piece.Source.Id - 1].Kind == EnOpeningKind.Doorway ? "door" : "window";
+      return [new SceneBox(EnBoxKind.Opening, min, max, kind, kind, kind)];
+    }
+    // Each side's finish on its own half, minus side (A) below the plane, plus side (B) above it, as the editor draws it.
+    var face = space.GetFace(rect.GetFace(rect.MinU, rect.MinV));
+    var (minus, plus) = (Finish(face.FinishA), Finish(face.FinishB));
+    if (minus == plus) return [new SceneBox(EnBoxKind.Panel, min, max, plus, plus, plus)];
+    var (planeMin, planeMax) = (min + Unit(rect.Axis) * half, max - Unit(rect.Axis) * half);
+    return [new SceneBox(EnBoxKind.Panel, min, planeMax, minus, minus, minus), new SceneBox(EnBoxKind.Panel, planeMin, max, plus, plus, plus)];
   }
 
   /// <summary>Unit vector along an axis.</summary>

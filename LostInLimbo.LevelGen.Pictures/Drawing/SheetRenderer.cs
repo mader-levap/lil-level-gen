@@ -50,6 +50,12 @@ internal static class SheetRenderer
   /// <summary>Space between two entries of the legend.</summary>
   private const float LegendGap = 36;
 
+  /// <summary>Distance between two lines of a legend too wide for one.</summary>
+  private const float LegendLineHeight = 30;
+
+  /// <summary>Space between a legend's colour sample and its text.</summary>
+  private const float LegendTextGap = 8;
+
   #endregion
 
   /// <summary>Draw a sheet.</summary>
@@ -82,8 +88,9 @@ internal static class SheetRenderer
     }
     if (sheet.Legend.Count > 0)
     {
-      DrawLegend(canvas, sheet, top);
-      top += LegendHeight;
+      var lines = LegendLines(sheet);
+      DrawLegend(canvas, sheet, lines, top);
+      top += LegendHeight + (lines.Count - 1) * LegendLineHeight;
     }
     var pageHeight = (int)MathF.Ceiling(top);
     return new RenderedSheet(canvas.ToSvg(sheet.Width, pageHeight), sheet.Width, pageHeight);
@@ -186,17 +193,42 @@ internal static class SheetRenderer
     return lines;
   }
 
-  /// <summary>Draw the legend, centred.</summary>
-  private static void DrawLegend(SvgCanvas canvas, Sheet sheet, float top)
+  /// <summary>Estimated width of a legend entry: its sample and its text.</summary>
+  private static float LegendWidth(LegendEntry entry) => SampleSize.X + LegendTextGap + entry.Text.Length * CharacterWidth;
+
+  /// <summary>The legend's entries by line: as many on each as fit between the page margins, at least one.</summary>
+  private static List<List<LegendEntry>> LegendLines(Sheet sheet)
   {
-    const float textGap = 8;
-    float WidthOf(LegendEntry entry) => SampleSize.X + textGap + entry.Text.Length * CharacterWidth;
-    var x = (sheet.Width - sheet.Legend.Sum(WidthOf) - (sheet.Legend.Count - 1) * LegendGap) / 2;
+    var lines = new List<List<LegendEntry>>();
+    var (line, width) = (new List<LegendEntry>(), 0f);
     foreach (var entry in sheet.Legend)
     {
-      canvas.Rectangle(new Vector2(x, top), SampleSize, entry.Fill, entry.Stroke, 1.5f);
-      canvas.Text(new Vector2(x + SampleSize.X + textGap, top + 14), entry.Text, 15, Palette.Ink);
-      x += WidthOf(entry) + LegendGap;
+      var wider = width + (line.Count > 0 ? LegendGap : 0) + LegendWidth(entry);
+      if (line.Count > 0 && wider > sheet.Width - 2 * PageMargin)
+      {
+        lines.Add(line);
+        (line, wider) = (new List<LegendEntry>(), LegendWidth(entry));
+      }
+      line.Add(entry);
+      width = wider;
+    }
+    lines.Add(line);
+    return lines;
+  }
+
+  /// <summary>Draw the legend, each line centred.</summary>
+  private static void DrawLegend(SvgCanvas canvas, Sheet sheet, IReadOnlyList<List<LegendEntry>> lines, float top)
+  {
+    foreach (var line in lines)
+    {
+      var x = (sheet.Width - line.Sum(LegendWidth) - (line.Count - 1) * LegendGap) / 2;
+      foreach (var entry in line)
+      {
+        canvas.Rectangle(new Vector2(x, top), SampleSize, entry.Fill, entry.Stroke, 1.5f);
+        canvas.Text(new Vector2(x + SampleSize.X + LegendTextGap, top + 14), entry.Text, 15, Palette.Ink);
+        x += LegendWidth(entry) + LegendGap;
+      }
+      top += LegendLineHeight;
     }
   }
 }

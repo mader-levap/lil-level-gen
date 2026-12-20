@@ -61,7 +61,7 @@ public sealed class PlaceholderRoomTests
     var (min, size) = (room.Min, room.Size);
     return
     [
-      ("floor", new(EnDimension.Z, min.Z, min.X, min.Y, size.X, size.Y), "debug.geo.slab", "debug.fin.facade", "debug.fin.floor.wood"),
+      ("floor", new(EnDimension.Z, min.Z, min.X, min.Y, size.X, size.Y), "debug.geo.slab", "debug.fin.fundament", "debug.fin.floor.wood"),
       ("ceiling", new(EnDimension.Z, min.Z + size.Z, min.X, min.Y, size.X, size.Y), "debug.geo.slab", "debug.fin.ceiling", "debug.fin.roof"),
       ("-X wall", new(EnDimension.X, min.X, min.Y, min.Z, size.Y, size.Z), "debug.geo.wall", "debug.fin.facade", "debug.fin.wallpaper"),
       ("+X wall", new(EnDimension.X, min.X + size.X, min.Y, min.Z, size.Y, size.Z), "debug.geo.wall", "debug.fin.wallpaper", "debug.fin.facade"),
@@ -185,7 +185,7 @@ public sealed class PlaceholderRoomTests
       Assert.True(types.TryGetValue("debug.geo.wall.thick", out var thickWall)
         && thickWall is { Kind: EnBoundaryKind.Wall, Thickness: 0.5f } && thickWall.Flags == flags, "Thick wall type missing or wrong.");
       Assert.True(types.Count == 3, $"Boundary types: {string.Join(", ", types.Keys)}.");
-      string[] expectedFinishes = ["debug.fin.wallpaper", "debug.fin.ceiling", "debug.fin.floor.wood", "debug.fin.roof", "debug.fin.facade"];
+      string[] expectedFinishes = ["debug.fin.wallpaper", "debug.fin.ceiling", "debug.fin.floor.wood", "debug.fin.roof", "debug.fin.facade", "debug.fin.fundament"];
       Assert.True(finishes.SetEquals(expectedFinishes), $"Finishes: {string.Join(", ", finishes)}.");
     }
   }

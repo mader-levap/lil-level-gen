@@ -66,7 +66,7 @@ internal readonly record struct NotchFiller(Vector3 Min, Vector3 Max, LilBox Cel
 /// <para>
 /// Dependencies: an edge filler reads the faces around both end vertices (2×2×2 cells each), a vertex filler those
 /// around its vertex; <see cref="NotchFiller.Cells"/> holds them, grown by the search's reach along X and Y when a gap was
-/// searched, and along Z too when that search may follow a wall up or down. Whether one is searched is decided by the faces of the smaller
+/// searched, and along Z too when that search may follow a wall up or down, or ask whether a missing wall is closed above or below. Whether one is searched is decided by the faces of the smaller
 /// box alone, so a change outside a filler's box never affects it. Panels thinner than 1 m are assumed.
 /// </para>
 /// <para>
@@ -74,7 +74,8 @@ internal readonly record struct NotchFiller(Vector3 Min, Vector3 Max, LilBox Cel
 /// slab on the side where the filler lies (the bottom of a floor, the top of a roof), so walls never look taller; with
 /// only a slab's stand-in there, that slab's finish likewise. But where the filler lies in the place of a missing wall block
 /// (<see cref="GapRuns"/>), only its top and bottom do, going on from the floor or ceiling, and the other sides go on from
-/// that wall, so no strip of slab shows in it. Without a slab the sides perpendicular to an axis continue the outer
+/// that wall, so no strip of slab shows in it. Such a block must be closed within a gap's height beyond the slab (by that
+/// wall or another slab), so the roof edge of a lower part below a taller one keeps the roof's finish. Without a slab the sides perpendicular to an axis continue the outer
 /// surface of the faces on that axis's plane: the face next to the filler's quadrant (or, absent, the opposite one),
 /// its finish on the filler's side, or likewise the wall that a gap there stands in for. An axis with neither takes the
 /// first non-zero finish of the other axes, in X, Y, Z order.
@@ -455,7 +456,8 @@ internal static class NotchFillers
       var sides = side > 0 ? EnCrossingSides.Plus : EnCrossingSides.Minus;
       if (isSlab && GapRuns.TryGetPanel(map, ref faces, start, axis, EnDimension.Z, sides, out var face, out _)
         || !StandsInOnB && GapRuns.TryGetWallBeside(map, ref faces, start, axis, side, out face)) wall = new Arm(face, PanelHalf(map, face));
-      return EnSearch.Level;
+      // Whether the missing wall is closed is asked up to a gap's height away.
+      return EnSearch.Upright;
     }
 
     /// <summary>The edge with its stand-in, when <see cref="NeededSearch"/> asks for one.</summary>

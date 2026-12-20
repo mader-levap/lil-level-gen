@@ -327,12 +327,13 @@ public sealed class NotchFillersTests
       var fillers = scene.Vertex(Origin);
 
       // Assert: One box in the outer octant, the floor's bottom finish; the 2×2×2 cells around the vertex, and those along
-      // the floor's edges where a wall under it could be missing.
+      // the floor's edges where a wall under it could be missing, and below them, where something could close it.
       var filler = Assert.Single(fillers);
       AssertBox(filler, new Vector3(-WallX / 2, -WallY / 2, -Slab / 2), Vector3.Zero);
       Assert.Equal(LilPieceFinishes.All(scene.Bottom), filler.Finishes);
       const int reach = GapFaces.MaxLength;
-      Assert.Equal(new LilBox(new LilPoint(-1 - reach, -1 - reach, -1), new LilPoint(2 + 2 * reach, 2 + 2 * reach, 2)), filler.Cells);
+      const int height = GapFaces.MaxHeight;
+      Assert.Equal(new LilBox(new LilPoint(-1 - reach, -1 - reach, -1 - height), new LilPoint(2 + 2 * reach, 2 + 2 * reach, 2 + 2 * height)), filler.Cells);
     }
 
     [Fact]
@@ -714,13 +715,13 @@ public sealed class NotchFillersTests
       var walls = new HousePlan(HousePlan.Walls(-2, 2), []);
       var corner = Assert.Single(NotchFillers.ForEdge(walls.Map, walls.Space, new LilPoint(3, 3, -1), EnDimension.Z));
 
-      // Assert: The raised one depends on every cell the search may read, the second on those in its layers, where it asked
-      // whether a wall is missing above, the third on those around its ends.
+      // Assert: The raised one depends on every cell the search may read, the second too, where it asked whether a wall is
+      // missing above and closed beyond, the third on those around its ends.
       const int reach = GapFaces.MaxLength;
       Assert.Equal(new LilBox(new LilPoint(2 - reach, -reach, -1 - GapFaces.MaxHeight), new LilPoint(2 + 2 * reach, 3 + 2 * reach, 2 + 2 * GapFaces.MaxHeight)), raised.Cells);
       var search = NotchFillers.EdgeSearchCells(new LilPoint(3, 1, 0), EnDimension.Y);
       Assert.True(search.Contains(raised.Cells.Min) && search.Contains(new LilPoint(raised.Cells.Max.X - 1, raised.Cells.Max.Y - 1, raised.Cells.Max.Z - 1)), $"{search} doesn't hold {raised.Cells}.");
-      Assert.Equal(new LilBox(new LilPoint(-1 - reach, -reach, -1), new LilPoint(2 + 2 * reach, 3 + 2 * reach, 2)), usual.Cells);
+      Assert.Equal(new LilBox(new LilPoint(-1 - reach, -reach, -1 - GapFaces.MaxHeight), new LilPoint(2 + 2 * reach, 3 + 2 * reach, 2 + 2 * GapFaces.MaxHeight)), usual.Cells);
       Assert.Equal(NotchFillers.EdgeCells(new LilPoint(3, 3, -1), EnDimension.Z), corner.Cells);
     }
 
@@ -1194,7 +1195,7 @@ public sealed class NotchFillersTests
     }
 
     [Fact]
-    public void Cells_ReachAlongZ_OnlyForFillersThatFollowedAWallEnd()
+    public void Cells_ReachAlongZ_ForFillersThatFollowedAWallEnd_OrAskedForAWallBesideTheirSlab()
     {
       // Arrange: A passage at the corner.
       var plan = new HousePlan(HousePlan.House(), Passage(3, 2));
@@ -1203,9 +1204,10 @@ public sealed class NotchFillersTests
       var rim = NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(3, 2, 0), EnDimension.Y)[0];
       var end = NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(3, 3, -1), EnDimension.Z)[0];
 
-      // Assert: The rim depends on cells farther along X and Y only, the wall's end on cells above and below too.
+      // Assert: Both depend on cells farther along X and Y, and above and below: the rim's wall missing below may be closed
+      // there, the wall's end followed there.
       var (rimCells, endCells) = (NotchFillers.EdgeCells(new LilPoint(3, 2, 0), EnDimension.Y), NotchFillers.EdgeCells(new LilPoint(3, 3, -1), EnDimension.Z));
-      Assert.Equal((rimCells.Min.Z, rimCells.Size.Z), (rim.Cells.Min.Z, rim.Cells.Size.Z));
+      Assert.Equal((rimCells.Min.Z - GapFaces.MaxHeight, rimCells.Size.Z + 2 * GapFaces.MaxHeight), (rim.Cells.Min.Z, rim.Cells.Size.Z));
       Assert.True(rim.Cells.Min.X <= rimCells.Min.X - GapFaces.MaxLength, $"{rim.Cells}");
       Assert.Equal((endCells.Min.Z - GapFaces.MaxHeight, endCells.Size.Z + 2 * GapFaces.MaxHeight), (end.Cells.Min.Z, end.Cells.Size.Z));
     }
@@ -1340,6 +1342,10 @@ public sealed class NotchFillersTests
       return finishes == LilPieceFinishes.All(plan.WallFinish) ? "wall" : $"{finishes}";
     }
 
+    /// <summary>A parapet on the roof along x = 3 and y = 4, open round their corner, 1 block along each side.</summary>
+    private static IEnumerable<LilFaceRef> CornerParapet() =>
+      Enumerable.Range(0, 3).Select(y => HousePlan.X(3, y, 0)).Concat(Enumerable.Range(0, 2).Select(x => HousePlan.Y(x, 4, 0)));
+
     /// <summary>A house 4 wide and 4 high with another storey on it, by name, with its gaps.</summary>
     private static HousePlan Plan(string name)
     {
@@ -1360,6 +1366,9 @@ public sealed class NotchFillersTests
         "roof gone beside the wall" => new(house, [HousePlan.Z(2, 1, 0), HousePlan.Z(2, 2, 0)]),
         "parapet with a long gap" => new(HousePlan.House(sizeY: 8).Concat([HousePlan.X(3, 0, 0), HousePlan.X(3, 7, 0)]), []),
         "parapet with a short gap" => new(house.Concat([HousePlan.X(3, 0, 0), HousePlan.X(3, 3, 0)]), []),
+        "parapet with a short gap under a canopy" => new(house.Concat([HousePlan.X(3, 0, 0), HousePlan.X(3, 3, 0)]).Concat(HousePlan.SlabOn(1, 4, 4)), []),
+        "parapet open round the corner" => new(house.Concat(CornerParapet()), []),
+        "parapet open round the corner under a canopy" => new(house.Concat(CornerParapet()).Concat(HousePlan.SlabOn(1, 4, 5)), []),
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "No such plan."),
       };
     }
@@ -1381,7 +1390,8 @@ public sealed class NotchFillersTests
     [InlineData("on an upper floor with a hole in it", 0, 2, "", "wall, top")]
     [InlineData("roof gone beside the wall", 0, 1, "", "top")]
     [InlineData("parapet with a long gap", 0, 3, "", "top")]
-    [InlineData("parapet with a short gap", 0, 1, "", "wall, top")]
+    [InlineData("parapet with a short gap", 0, 1, "", "top")]
+    [InlineData("parapet with a short gap under a canopy", 0, 1, "", "wall, top")]
     public void ForEdge_SlabsEdgeInAFacade_TakesTheWallsFinishWhereItIsMissing(string name, int z, int y, string under, string on)
     {
       // Arrange
@@ -1396,6 +1406,24 @@ public sealed class NotchFillersTests
         var names = string.Join("; ", fillers.Where(filler => filler.Min.Z < z == isUnder).Select(filler => Name(plan, filler.Finishes)).Distinct());
         Assert.True(expected == names, $"{name}, {(isUnder ? "under" : "on")} {z}: '{names}', expected '{expected}'.");
       }
+    }
+
+    [Theory]
+    // Plans by name; whether the corner's fillers above the roof go on from the parapet's walls.
+    [InlineData("parapet open round the corner", false)]
+    [InlineData("parapet open round the corner under a canopy", true)]
+    public void ForVertex_ParapetOpenRoundTheCorner_TakesTheWallsFinish_OnlyWhereClosedAbove(string name, bool isClosed)
+    {
+      // Arrange
+      var plan = Plan(name);
+
+      // Act: The octant outside the house's corner, above the roof's plane.
+      var fillers = NotchFillers.ForVertex(plan.Map, plan.Space, new LilPoint(3, 4, 0)).Where(filler => filler.Min is { X: >= 3, Y: >= 4, Z: >= 0 }).ToList();
+
+      // Assert: A gap in the parapet where the canopy closes it, else the roof's edge, roof-coloured all round.
+      var expected = isClosed ? new LilPieceFinishes(plan.WallFinish, plan.WallFinish, plan.Top) : LilPieceFinishes.All(plan.Top);
+      Assert.NotEmpty(fillers);
+      Assert.All(fillers, filler => Assert.True(filler.Finishes == expected, $"{name}: {Name(plan, filler.Finishes)}."));
     }
 
     [Fact]
@@ -1679,6 +1707,167 @@ public sealed class NotchFillersTests
         Assert.True(In(corner, shared) && !In(edge, shared), $"Orientation {orientation}: the corner doesn't own the overlap.");
         Assert.True(In(edge, new Vector3(0.1f, 0.5f, 0.1f)), $"Orientation {orientation}: the slab's edge is missing.");
       }
+    }
+  }
+
+  /// <summary>
+  /// A lower part of a house (an annex) against taller parts, against the same corner of a house where walls are missing
+  /// under a roof: the annex's roof edge is no gap in a wall, since nothing closes it above.
+  /// </summary>
+  public sealed class AnnexTests
+  {
+    /// <summary>
+    /// The floor, outer walls and roofs of a house of cells (0.., 0..) whose columns end at different heights, with a floor
+    /// on Z = 0 inside the higher ones.
+    /// </summary>
+    /// <param name="sizeX">Size along X.</param>
+    /// <param name="sizeY">Size along Y.</param>
+    /// <param name="above">Height of the higher columns above Z = 0; the lower ones end at Z = 0, all start at Z = −2.</param>
+    /// <param name="isLower">Whether the column (x, y) is lower.</param>
+    private static IEnumerable<LilFaceRef> House(int sizeX, int sizeY, int above, Func<int, int, bool> isLower)
+    {
+      const int below = 2;
+      int? Top(int x, int y) => x >= 0 && y >= 0 && x < sizeX && y < sizeY ? isLower(x, y) ? 0 : above : null;
+      bool IsInside(int x, int y, int z) => Top(x, y) is { } top && z >= -below && z < top;
+      for (var x = 0; x <= sizeX; x++)
+      for (var y = 0; y <= sizeY; y++)
+      {
+        if (Top(x, y) is { } top)
+        {
+          yield return HousePlan.Z(x, y, -below);
+          yield return HousePlan.Z(x, y, top);
+          if (top > 0) yield return HousePlan.Z(x, y, 0);
+        }
+        for (var z = -below; z < above; z++)
+        {
+          if (IsInside(x, y, z) != IsInside(x - 1, y, z)) yield return HousePlan.X(x, y, z);
+          if (IsInside(x, y, z) != IsInside(x, y - 1, z)) yield return HousePlan.Y(x, y, z);
+        }
+      }
+    }
+
+    /// <summary>The corner x ≥ 3, y ≥ 3 of a 5 × 5 house: 2 × 2, its free roof edge 4 blocks.</summary>
+    private static bool Corner(int x, int y) => x >= 3 && y >= 3;
+
+    /// <summary>The walls of that corner that a house open there under its roof is missing, on the given layers.</summary>
+    private static IEnumerable<LilFaceRef> OpenCorner(int layers) =>
+      from z in Enumerable.Range(0, layers) from i in new[] { 3, 4 } from face in new[] { HousePlan.X(5, i, z), HousePlan.Y(i, 5, z) } select face;
+
+    /// <summary>Finishes of the fillers on the outer side of the facade x = 5 above the roof's plane at y, as names.</summary>
+    private static string FinishesAbove(HousePlan plan, int y)
+    {
+      var fillers = NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(5, y, 0), EnDimension.Y).Where(filler => filler.Min.X >= 5 && filler.Min.Z >= 0);
+      return string.Join("; ", fillers.Select(filler => Name(plan, filler.Finishes)).Distinct());
+    }
+
+    /// <summary>A filler's finishes: all the roof's top, or the wall's sides on the roof's top.</summary>
+    private static string Name(HousePlan plan, LilPieceFinishes finishes) =>
+      finishes == LilPieceFinishes.All(plan.Top) ? "top"
+      : finishes == new LilPieceFinishes(plan.WallFinish, plan.WallFinish, plan.Top) ? "wall, top" : $"{finishes}";
+
+    [Theory]
+    // Annexes by name, the y of an edge along their free roof edge on x = 5.
+    [InlineData("corner, 4 blocks", 3)]
+    [InlineData("corner, 4 blocks", 4)]
+    [InlineData("corner, 5 blocks", 2)]
+    [InlineData("between, 4 blocks", 2)]
+    [InlineData("between, 4 blocks", 4)]
+    [InlineData("taller part 3 above", 3)]
+    public void ForEdge_AnnexsRoofEdge_TakesTheRoofsFinish(string name, int y)
+    {
+      // Arrange
+      var plan = new HousePlan(name switch
+      {
+        "corner, 4 blocks" => House(5, 5, 2, Corner),
+        "corner, 5 blocks" => House(5, 5, 2, (x, y) => x >= 3 && y >= 2),
+        "between, 4 blocks" => House(5, 7, 2, (x, y) => x == 4 && y is >= 1 and < 5),
+        "taller part 3 above" => House(5, 5, 3, Corner),
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, "No such annex."),
+      }, []);
+
+      // Act
+      var names = FinishesAbove(plan, y);
+
+      // Assert: A roof band: nothing closes the annex above, so no wall is missing there.
+      Assert.True(names == "top", $"{name}, y {y}: '{names}'.");
+    }
+
+    [Theory]
+    // Layers of the house above Z = 0 and of the walls missing there; whether the roof closes them within reach.
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    [InlineData(3, true)]
+    [InlineData(4, false)]
+    public void ForEdge_CornerOpenUnderARoof_TakesTheWallsFinish_WhereTheRoofIsWithinReach(int layers, bool isClosed)
+    {
+      // Arrange: The same corner as the annex, but the walls missing under the roof.
+      var plan = new HousePlan(House(5, 5, layers, (_, _) => false), OpenCorner(layers));
+
+      // Act
+      var names = FinishesAbove(plan, 3);
+
+      // Assert: A gap in the wall where the roof closes it; farther up than a gap may reach, the floor's band.
+      Assert.True(names == (isClosed ? "wall, top" : "top"), $"{layers} layers: '{names}'.");
+    }
+
+    [Theory]
+    // Layers of the house above Z = 0 and of the walls missing there; whether the roof closes them within reach.
+    [InlineData(1, true)]
+    [InlineData(3, true)]
+    [InlineData(4, false)]
+    public void ForVertex_CornerOpenUnderARoof_TakesTheWallsFinish_WhereTheRoofIsWithinReach(int layers, bool isClosed)
+    {
+      // Arrange: The same corner as the annex, but the walls missing under the roof.
+      var plan = new HousePlan(House(5, 5, layers, (_, _) => false), OpenCorner(layers));
+
+      // Act: The octant outside the corner, above the floor's plane.
+      var fillers = NotchFillers.ForVertex(plan.Map, plan.Space, new LilPoint(5, 5, 0)).Where(filler => filler.Min is { X: >= 5, Y: >= 5, Z: >= 0 }).ToList();
+
+      // Assert: The walls go on in a gap the roof closes; farther up than a gap may reach, the floor's colour all round.
+      var expected = isClosed ? new LilPieceFinishes(plan.WallFinish, plan.WallFinish, plan.Top) : LilPieceFinishes.All(plan.Top);
+      Assert.NotEmpty(fillers);
+      Assert.All(fillers, filler => Assert.True(filler.Finishes == expected, $"{layers} layers: {Name(plan, filler.Finishes)}."));
+    }
+
+    [Fact]
+    public void ForEdge_CornerOpenUnderAWallAbove_TakesTheWallsFinish()
+    {
+      // Arrange: The corner open on layer 0 only, the walls going on above it up to the roof, 4 layers up.
+      var plan = new HousePlan(House(5, 5, 4, (_, _) => false), OpenCorner(1));
+
+      // Act
+      var names = FinishesAbove(plan, 3);
+
+      // Assert: The wall above closes the gap.
+      Assert.True(names == "wall, top", $"'{names}'.");
+    }
+
+    [Fact]
+    public void ForVertex_AnnexsOuterCorner_TakesTheRoofsFinish()
+    {
+      // Arrange
+      var plan = new HousePlan(House(5, 5, 2, Corner), []);
+
+      // Act: The octant outside the corner, above the roof's plane.
+      var fillers = NotchFillers.ForVertex(plan.Map, plan.Space, new LilPoint(5, 5, 0)).Where(filler => filler.Min is { X: >= 5, Y: >= 5, Z: >= 0 }).ToList();
+
+      // Assert
+      Assert.NotEmpty(fillers);
+      Assert.All(fillers, filler => Assert.True(filler.Finishes == LilPieceFinishes.All(plan.Top), $"Finishes {filler.Finishes}."));
+    }
+
+    [Fact]
+    public void Cells_RoofEdgeAskedWhetherAWallIsMissing_ReachAsHighAsAGap()
+    {
+      // Arrange
+      var plan = new HousePlan(House(5, 5, 2, Corner), []);
+
+      // Act
+      var filler = NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(5, 3, 0), EnDimension.Y).Single(filler => filler.Min is { X: >= 5, Z: >= 0 });
+
+      // Assert: A slab closing it 3 layers up, or a wall 3 layers down, would change its finish.
+      Assert.True(filler.Cells.Contains(new LilPoint(4, 3, GapFaces.MaxHeight)) && filler.Cells.Contains(new LilPoint(5, 3, -GapFaces.MaxHeight)),
+        $"Cells {filler.Cells}.");
     }
   }
 

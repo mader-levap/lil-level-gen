@@ -55,7 +55,7 @@ public sealed class BoxPainterTests
   [Fact]
   public void Draw_TwoTouchingCubesOfTwoColours_HasALineBetweenThem()
   {
-    var svg = Draw(EnView.Isometric, Cube(0, 0, 0), Cube(1, 0, 0, SceneFinish.Slab));
+    var svg = Draw(EnView.Isometric, Cube(0, 0, 0), Cube(1, 0, 0, SceneFinish.Floor));
     Assert.True(Count(svg, "line") == 5 * 4, $"Expected 20 lines, got {Count(svg, "line")}.");
   }
 
@@ -73,13 +73,13 @@ public sealed class BoxPainterTests
   public void Draw_FinishPerAxis_ColoursEachSide()
   {
     // Arrange
-    var box = Cube(0, 0, 0) with { FinishZ = SceneFinish.Slab, FinishY = "door" };
+    var box = Cube(0, 0, 0) with { FinishZ = SceneFinish.Floor, FinishY = "door" };
 
     // Act
     var svg = Draw(EnView.Isometric, box);
 
     // Assert
-    Assert.True(Count(svg, "polygon", Palette.Of(SceneFinish.Slab).Top) == 1, "The top is the slab's.");
+    Assert.True(Count(svg, "polygon", Palette.Of(SceneFinish.Floor).Top) == 1, "The top is the floor's.");
     Assert.True(Count(svg, "polygon", Palette.Of(SceneFinish.Wall).Left) == 1, "The side toward X is the wall's.");
     Assert.True(Count(svg, "polygon", Palette.Of("door").Right) == 1, "The side toward Y is the door's.");
   }

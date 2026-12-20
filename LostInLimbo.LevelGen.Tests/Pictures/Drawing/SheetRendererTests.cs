@@ -107,5 +107,26 @@ public sealed class SheetRendererTests
   }
 
   [Fact]
+  public void Render_LegendWiderThanTheSheet_WrapsOntoMoreLines()
+  {
+    // Arrange: eight entries, far wider together than a 400 px sheet; the same with one entry.
+    var entries = Enumerable.Range(0, 8).Select(i => new LegendEntry($"colour number {i}", $"#12345{i}")).ToList();
+    var wide = SheetOf(new Figure("f", [Box])) with { Legend = entries, Width = 400 };
+    var single = wide with { Legend = [entries[0]] };
+
+    // Act
+    var picture = SheetRenderer.Render(wide);
+    var svg = XDocument.Parse(picture.Svg);
+
+    // Assert: every sample lies within the sheet, and the legend takes more height.
+    var samples = svg.Descendants().Where(element => element.Name.LocalName == "rect" && (element.Attribute("fill")?.Value.StartsWith("#12345", StringComparison.Ordinal) ?? false)).ToList();
+    Assert.True(samples.Count == entries.Count, $"{samples.Count} samples drawn.");
+    Assert.All(samples, sample => Assert.True(float.Parse(sample.Attribute("x")!.Value, System.Globalization.CultureInfo.InvariantCulture) >= 0
+      && float.Parse(sample.Attribute("x")!.Value, System.Globalization.CultureInfo.InvariantCulture) + float.Parse(sample.Attribute("width")!.Value, System.Globalization.CultureInfo.InvariantCulture) <= 400,
+      $"A sample at x {sample.Attribute("x")!.Value} sticks out."));
+    Assert.True(picture.Height > SheetRenderer.Render(single).Height, "The wrapped legend adds lines below.");
+  }
+
+  [Fact]
   public void Render_WithoutFigures_Throws() => Assert.Throws<ArgumentException>(() => SheetRenderer.Render(new Sheet("t", "s", [], [])));
 }

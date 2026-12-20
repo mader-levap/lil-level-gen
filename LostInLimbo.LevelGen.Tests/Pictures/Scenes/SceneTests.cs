@@ -20,26 +20,48 @@ public sealed class SceneTests
   private static bool IsAt(SceneBox box, Vector3 min, Vector3 max) => (box.Min - min).Length() < 1e-4f && (box.Max - max).Length() < 1e-4f;
 
   [Fact]
-  public void Boxes_House_HasAPanelPerFaceAndFillersUpToTheOuterSides()
+  public void Boxes_House_HasAPanelPerFace_TwoForTheFloor_AndFillersUpToTheOuterSides()
   {
     // Act
     var boxes = House().Boxes();
 
-    // Assert: panels are centred on their planes, a wall 0.5 and a slab 0.4 m thick, each in its own finish.
+    // Assert: panels are centred on their planes, a wall 0.5 and a slab 0.4 m thick, each in its own finish; a slab, whose
+    // sides always differ, in two halves: 16 walls, 2 × 4 roof and 2 × 4 floor boxes.
     var panels = boxes.Where(box => box.Kind == EnBoxKind.Panel).ToList();
-    Assert.True(panels.Count == 24, $"Expected 24 panels, got {panels.Count}.");
+    Assert.True(panels.Count == 32, $"Expected 32 panel boxes, got {panels.Count}.");
+    Assert.True(panels.Single(box => IsAt(box, new Vector3(0, 0, -2.2f), new Vector3(1, 1, -2))).FinishZ == SceneFinish.Fundament, "The floor's bottom half is the fundament.");
+    Assert.True(panels.Single(box => IsAt(box, new Vector3(0, 0, -2), new Vector3(1, 1, -1.8f))).FinishZ == SceneFinish.Floor, "The floor's top half is floor.");
     Assert.True(panels.Single(box => IsAt(box, new Vector3(1.75f, 0, -1), new Vector3(2.25f, 1, 0))).FinishX == SceneFinish.Wall, "A wall has the wall's finish.");
-    Assert.True(panels.Single(box => IsAt(box, new Vector3(0, 0, -0.2f), new Vector3(1, 1, 0.2f))).FinishZ == SceneFinish.Slab, "A roof shows its top finish.");
+    Assert.True(panels.Single(box => IsAt(box, new Vector3(0, 0, -0.2f), new Vector3(1, 1, 0))).FinishZ == SceneFinish.Ceiling, "The roof's bottom half is ceiling.");
+    Assert.True(panels.Single(box => IsAt(box, new Vector3(0, 0, 0), new Vector3(1, 1, 0.2f))).FinishZ == SceneFinish.Roof, "The roof's top half is roof.");
     // Assert: with the fillers the house is one whole block.
     Assert.Contains(boxes, box => box.Kind == EnBoxKind.Filler);
     Assert.True(boxes.Aggregate(new Vector3(9), (low, box) => Vector3.Min(low, box.Min)) is { X: -0.25f, Y: -0.25f }, "The fillers reach the outer sides.");
   }
 
   [Fact]
+  public void Boxes_SlabWithAnOutsideBottom_HasTwoHalvesInTheirSidesFinishes()
+  {
+    // Arrange: a 1 × 1 canopy over the house's roof; the cells under it are outside.
+    var scene = House().Add([Faces.Z(0, 0, 1)]);
+
+    // Act
+    var panels = scene.Boxes().Where(box => box.Kind == EnBoxKind.Panel).ToList();
+
+    // Assert: the canopy's half below its plane shows its bottom (outside: fundament), the half above its top (roof).
+    var below = panels.Single(box => IsAt(box, new Vector3(0, 0, 0.8f), new Vector3(1, 1, 1)));
+    var above = panels.Single(box => IsAt(box, new Vector3(0, 0, 1), new Vector3(1, 1, 1.2f)));
+    Assert.True((below.FinishX, below.FinishY, below.FinishZ) == (SceneFinish.Fundament, SceneFinish.Fundament, SceneFinish.Fundament), below.ToString());
+    Assert.True((above.FinishX, above.FinishY, above.FinishZ) == (SceneFinish.Roof, SceneFinish.Roof, SceneFinish.Roof), above.ToString());
+    // Assert: the walls, the same on both sides, stay one box each.
+    Assert.Single(panels, box => IsAt(box, new Vector3(1.75f, 0, -1), new Vector3(2.25f, 1, 0)));
+  }
+
+  [Fact]
   public void Boxes_AskedTwice_AreEqual() => Assert.True(House().Boxes().SequenceEqual(House().Boxes()), "The same scene gives the same boxes.");
 
   [Fact]
-  public void Boxes_SmallAnnex_HasFillersWithWallSidesAndARoofTop()
+  public void Boxes_SmallAnnex_HasARoofBand()
   {
     // Arrange: a 2 × 2 annex in the corner of a taller house.
     var scene = new Scene("annex").Add(Faces.HouseWithLowerPart(5, 5, 2, 2, (x, y) => x >= 3 && y >= 3));
@@ -47,8 +69,22 @@ public sealed class SceneTests
     // Act
     var corner = scene.Boxes().Single(box => IsAt(box, new Vector3(5, 5, 0), new Vector3(5.25f, 5.25f, 0.2f)));
 
-    // Assert: each axis keeps its own finish.
-    Assert.True((corner.Kind, corner.FinishX, corner.FinishY, corner.FinishZ) == (EnBoxKind.Filler, SceneFinish.Wall, SceneFinish.Wall, SceneFinish.Slab), corner.ToString());
+    // Assert: the corner of the roof's edge is roof-coloured all round.
+    Assert.True((corner.Kind, corner.FinishX, corner.FinishY, corner.FinishZ) == (EnBoxKind.Filler, SceneFinish.Roof, SceneFinish.Roof, SceneFinish.Roof), corner.ToString());
+  }
+
+  [Fact]
+  public void Boxes_CornerOpenUnderTheRoof_HasFillersWithWallSidesAndARoofBottom()
+  {
+    // Arrange: a 5 × 5 house whose top layer of walls is missing at one corner, 2 blocks along each side.
+    var open = new[] { 3, 4 }.SelectMany(i => new[] { Faces.X(5, i, -1), Faces.Y(i, 5, -1) });
+    var scene = new Scene("open-corner").Add(Faces.House(5, 5, 2)).Remove(open);
+
+    // Act
+    var corner = scene.Boxes().Single(box => IsAt(box, new Vector3(5, 5, -0.2f), new Vector3(5.25f, 5.25f, 0)));
+
+    // Assert: each axis keeps its own finish: the walls go on in the gap, the roof over it.
+    Assert.True((corner.Kind, corner.FinishX, corner.FinishY, corner.FinishZ) == (EnBoxKind.Filler, SceneFinish.Wall, SceneFinish.Wall, SceneFinish.Ceiling), corner.ToString());
   }
 
   [Fact]
@@ -58,7 +94,7 @@ public sealed class SceneTests
     var boxes = House().Cut(LilFaceRect.FromFace(Faces.X(2, 0, -1)), EnOpeningKind.Hole).Boxes();
 
     // Assert
-    Assert.True(boxes.Count(box => box.Kind == EnBoxKind.Panel) == 23, "Only the holed panel is gone.");
+    Assert.True(boxes.Count(box => box.Kind == EnBoxKind.Panel) == 31, "Only the holed panel is gone (slabs in two halves).");
     Assert.DoesNotContain(boxes, box => box.Kind == EnBoxKind.Opening);
   }
 
@@ -129,8 +165,8 @@ public sealed class SceneTests
     // Act
     var map = Scene.BuildMap([House()], 10);
 
-    // Assert: Boxes builds the same map; a map's pieces are its boxes.
-    Assert.True(map.Pieces.Count == House().Boxes().Count, $"Expected {House().Boxes().Count} pieces, got {map.Pieces.Count}.");
+    // Assert: Boxes builds the same map.
+    Assert.True(Scene.BoxesOf(map).SequenceEqual(House().Boxes()), "The map's boxes differ from the scene's.");
     Assert.True(map.Pieces.Min(piece => piece.Position.X) < 0, "A single scene isn't moved.");
   }
 
@@ -167,19 +203,23 @@ public sealed class SceneTests
     return $"{map.Strings[map.Finishes[look.FinishA].Key]} / {map.Strings[map.Finishes[look.FinishB].Key]}";
   }
 
-  /// <summary>The finishes "A / B" named by colour: "wall" or "slab".</summary>
+  /// <summary>The finishes "A / B" by name: "wall", "floor", "ceiling", "roof" or "fundament".</summary>
   private static string Named(string minus, string plus)
   {
-    static string Of(string name) => name == "wall" ? SceneFinish.Wall : SceneFinish.Slab;
+    static string Of(string name) => name switch
+    {
+      "wall" => SceneFinish.Wall, "floor" => SceneFinish.Floor, "ceiling" => SceneFinish.Ceiling, "roof" => SceneFinish.Roof,
+      "fundament" => SceneFinish.Fundament, _ => throw new ArgumentOutOfRangeException(nameof(name), name, "No such finish."),
+    };
     return $"{Of(minus)} / {Of(plus)}";
   }
 
   [Theory]
   [InlineData("outer wall", "X", 0, 1, -1, "wall", "wall")]
-  [InlineData("ground floor, outside below", "Z", 1, 1, -2, "wall", "slab")]
-  [InlineData("upper floor", "Z", 0, 1, 0, "slab", "slab")]
-  [InlineData("high roof", "Z", 0, 1, 2, "slab", "slab")]
-  [InlineData("lower roof", "Z", 2, 1, 0, "slab", "slab")]
+  [InlineData("ground floor, outside below", "Z", 1, 1, -2, "fundament", "floor")]
+  [InlineData("upper floor", "Z", 0, 1, 0, "ceiling", "floor")]
+  [InlineData("high roof", "Z", 0, 1, 2, "ceiling", "roof")]
+  [InlineData("lower roof", "Z", 2, 1, 0, "ceiling", "roof")]
   [InlineData("wall above the lower roof", "X", 2, 1, 0, "wall", "wall")]
   public void BuildMap_ClosedHouse_FinishesEachSideByWhatLiesThere(string what, string axis, int x, int y, int z, string minus, string plus)
   {
@@ -200,7 +240,7 @@ public sealed class SceneTests
     var map = Scene.BuildMap([House().Remove([Faces.X(2, 0, -1)])], 0);
 
     // Assert: the house is still inside, so the roof above the hole keeps a ceiling below.
-    Assert.True(FinishesOf(map, Faces.Z(1, 0, 0)) == Named("slab", "slab"), FinishesOf(map, Faces.Z(1, 0, 0)));
+    Assert.True(FinishesOf(map, Faces.Z(1, 0, 0)) == Named("ceiling", "roof"), FinishesOf(map, Faces.Z(1, 0, 0)));
   }
 
   [Fact]
@@ -209,10 +249,9 @@ public sealed class SceneTests
     // Act: a lone wall and a lone slab enclose nothing.
     var map = Scene.BuildMap([new Scene("open").Add([Faces.X(0, 0, 0), Faces.Z(3, 0, 0)])], 0);
 
-    // Assert
-    // Assert: the slab has outside below it.
+    // Assert: the slab has outside below and above it, like a canopy: fundament and roof.
     Assert.True(FinishesOf(map, Faces.X(0, 0, 0)) == Named("wall", "wall"), FinishesOf(map, Faces.X(0, 0, 0)));
-    Assert.True(FinishesOf(map, Faces.Z(3, 0, 0)) == Named("wall", "slab"), FinishesOf(map, Faces.Z(3, 0, 0)));
+    Assert.True(FinishesOf(map, Faces.Z(3, 0, 0)) == Named("fundament", "roof"), FinishesOf(map, Faces.Z(3, 0, 0)));
   }
 
   [Fact]
@@ -227,7 +266,7 @@ public sealed class SceneTests
 
     // Assert: the keys of the placeholder room and realizer, and custom finishes, which the editor knows.
     string[] faceKeys = [PlaceholderRoom.WallKey, PlaceholderRoom.ThickWallKey, PlaceholderRoom.SlabKey];
-    string[] finishKeys = [SceneFinish.Wall, SceneFinish.Slab];
+    string[] finishKeys = [SceneFinish.Wall, SceneFinish.Floor, SceneFinish.Ceiling, SceneFinish.Roof, SceneFinish.Fundament];
     string[] otherKeys = [MapRealizerPlaceholder.FillerKey, MapRealizerPlaceholder.Filler3Key, MapRealizerPlaceholder.DoorKey, MapRealizerPlaceholder.WindowKey];
     var pieceKeys = map.Pieces.Select(piece => map.Strings[piece.AssetKey]).Distinct().ToList();
     Assert.True(pieceKeys.All(key => faceKeys.Contains(key) || otherKeys.Contains(key)), $"Piece keys: {string.Join(", ", pieceKeys)}.");

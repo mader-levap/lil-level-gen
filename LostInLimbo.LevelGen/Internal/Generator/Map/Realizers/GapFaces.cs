@@ -45,6 +45,33 @@ internal static class GapFaces
   public static bool IsPanel(LilMap map, ref SpaceAccessor faces, LilPoint cell, EnDimension normal) => Half(map, ref faces, cell, normal, out _) > 0;
 
   /// <summary>
+  /// Whether a wall missing beside a horizontal edge, on one side of it, is closed within <see cref="MaxHeight"/> layers
+  /// away from the edge: by a block of that wall further on (a lintel above, a sill below), or by a slab meeting the
+  /// wall's plane at the far side of a layer (a ceiling above, a floor below). A gap in a wall is closed so; the edge of a
+  /// lower part's roof below a taller part, open to the sky, is not.
+  /// </summary>
+  /// <param name="map">The map (boundary types, openings).</param>
+  /// <param name="faces">Reader of the space.</param>
+  /// <param name="start">Minimum end of the edge.</param>
+  /// <param name="axis">Direction of the edge, X or Y.</param>
+  /// <param name="side">Side on which the wall is missing: below (−1) or above (1).</param>
+  /// <returns>Whether something closes it; reads cells up to <see cref="MaxHeight"/> layers beyond the edge's own.</returns>
+  public static bool IsClosedBeyond(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, int side)
+  {
+    var normal = PanelOutline.Third(axis, EnDimension.Z);
+    for (var layer = 0; layer < MaxHeight; layer++)
+    {
+      // The wall's block on that layer: the gap itself on the first one.
+      var block = start.Move(EnDimension.Z, side > 0 ? layer : -1 - layer);
+      if (layer > 0 && IsPanel(map, ref faces, block, normal)) return true;
+      // The cells whose slabs lie on the layer's far side, on both sides of the wall's plane.
+      var far = side > 0 ? block.Move(EnDimension.Z, 1) : block;
+      if (IsPanel(map, ref faces, far, EnDimension.Z) || IsPanel(map, ref faces, far.Move(normal, -1), EnDimension.Z)) return true;
+    }
+    return false;
+  }
+
+  /// <summary>
   /// The panel that crosses a plane at an edge lying in it: the thicker of the two on the plane's sides, the one on the
   /// minus side when equal.
   /// </summary>

@@ -1984,6 +1984,31 @@ public sealed class MapRealizerPlaceholderTests
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
+    public void CornerOpenFromFloorToRoof_EditsOfWhatClosesIt_EqualFullRealizationEachTime(int originZ)
+    {
+      // Arrange: A house 3 high across chunk borders, its walls missing at the corner (5, 5) from floor to roof, 2 blocks
+      // along each side; realized. The roof closes the gap above the floor's edge, the floor the gap below the roof's.
+      var gaps = from z in Enumerable.Range(-3, 3) from i in new[] { 3, 4 } from face in new[] { HousePlan.X(5, i, z), HousePlan.Y(i, 5, z) } select face;
+      var plan = new HousePlan(HousePlan.House(5, 5, 3), gaps, origin: new LilPoint(12, 13, originZ));
+      MapRealizerPlaceholder.Realize(plan.Editor);
+      var before = plan.Map.Pieces.Count;
+
+      // Act/Assert: Remove and restore a block of the roof and of the floor over and under the gap, 3 layers from the other.
+      foreach (var face in new[] { HousePlan.Z(4, 4, 0), HousePlan.Z(4, 3, 0), HousePlan.Z(4, 4, -3), HousePlan.Z(3, 4, -3) })
+      {
+        plan.Clear(plan.At(face));
+        RealizeAndCompare(plan);
+        plan.Set(plan.At(face));
+        RealizeAndCompare(plan);
+        Assert.Equal(before, plan.Map.Pieces.Count);
+      }
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
     public void WallHoleWhereAFloorAndAWallMeet_EditsAtItsFarEnds_EqualFullRealizationEachTime(int originZ)
     {
       // Arrange: The largest hole whose sides are both filled, across chunk borders, realized.

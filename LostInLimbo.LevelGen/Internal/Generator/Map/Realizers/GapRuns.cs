@@ -26,6 +26,12 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 /// inside a roof and a wall leaving a platform border none. How far the gap reaches away from the run doesn't matter.
 /// </para>
 /// <para>
+/// Asked about one side of a slab only (whether a wall is missing above or below it), every edge of the run must also have
+/// that wall closed beyond it within <see cref="GapFaces.MaxHeight"/> layers (<see cref="GapFaces.IsClosedBeyond"/>): a
+/// hole in a wall is, the roof edge of a lower part below a taller one is not. The same holds for a wall followed beside a
+/// slab (<see cref="TryGetWallBeside"/>).
+/// </para>
+/// <para>
 /// A run that turns and ends on both sides at a panel inside its own plane's panels, not on their outline, goes round a
 /// hole: nothing is missing across it, so it borders no gap. A side of the hole may still be filled for the post in its
 /// corner (<see cref="HoleSides"/>).
@@ -61,6 +67,9 @@ internal static class GapRuns
   {
     (panel, half) = (default, 0);
     if (!PanelOutline.TryGetFree(map, ref faces, start, axis, normal, sides, out var first)) return false;
+    // Asked about one side of a slab, every edge must have its missing wall closed beyond it.
+    var closedSide = normal != EnDimension.Z ? 0 : sides switch { EnCrossingSides.Plus => 1, EnCrossingSides.Minus => -1, _ => 0 };
+    if (closedSide != 0 && !GapFaces.IsClosedBeyond(map, ref faces, first.Start, first.Axis, closedSide)) return false;
     var (inLine, any) = (default(ThinnestPanel), default(ThinnestPanel));
     var (blocks, ends, insideEnds, turns) = (1, 0, 0, false);
     var (minZ, maxZ) = (start.Z, start.Move(axis, 1).Z);
@@ -85,6 +94,7 @@ internal static class GapRuns
         if (step != EnOutlineStep.Edge) (isStraight, turns) = (false, true);
         (minZ, maxZ) = (Math.Min(minZ, edge.Start.Z), Math.Max(maxZ, edge.Start.Move(edge.Axis, 1).Z));
         if (++blocks > GapFaces.MaxLength || maxZ - minZ > GapFaces.MaxHeight) return false;
+        if (closedSide != 0 && !GapFaces.IsClosedBeyond(map, ref faces, edge.Start, edge.Axis, closedSide)) return false;
       }
     }
     if (ends < (normal == EnDimension.Z && !turns ? 1 : 2) || turns && insideEnds == 2) return false;
@@ -95,7 +105,8 @@ internal static class GapRuns
 
   /// <summary>
   /// The wall of which a block is missing beside a horizontal edge, on one side of it: looked for straight on, over at most
-  /// <see cref="GapFaces.MaxLength"/> blocks, along the wall that the edge has on its other side.
+  /// <see cref="GapFaces.MaxLength"/> blocks, along the wall that the edge has on its other side. Every missing block must
+  /// be closed beyond (<see cref="GapFaces.IsClosedBeyond"/>).
   /// </summary>
   /// <param name="map">The map (boundary types, openings).</param>
   /// <param name="faces">Reader of the space.</param>
@@ -110,6 +121,7 @@ internal static class GapRuns
     var normal = PanelOutline.Third(axis, EnDimension.Z);
     var best = default(ThinnestPanel);
     var blocks = 1;
+    if (!GapFaces.IsClosedBeyond(map, ref faces, start, axis, side)) return false;
     foreach (var direction in GapFaces.Directions)
     {
       var edge = start;
@@ -128,7 +140,7 @@ internal static class GapRuns
           if (GapFaces.Crossing(map, ref faces, GapFaces.EdgeFrom(vertex, EnDimension.Z, side), normal, axis, out _) == 0) return false;
           break;
         }
-        if (++blocks > GapFaces.MaxLength) return false;
+        if (++blocks > GapFaces.MaxLength || !GapFaces.IsClosedBeyond(map, ref faces, edge, axis, side)) return false;
       }
     }
     wall = best.Face;
