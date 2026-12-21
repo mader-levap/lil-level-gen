@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -564,6 +565,64 @@ public sealed class ProcRelSecretsTests
       foreach (var secret in secrets)
       {
         Assert.Single(secretEdges, edge => edge.From == secret.Id || edge.To == secret.Id);
+      }
+    }
+
+    [Theory]
+    [InlineData(1, 0f)]
+    [InlineData(1, 1f)]
+    [InlineData(2, 0f)]
+    [InlineData(2, 1f)]
+    public void Execute_WithTwoPassagesForced_KeepsTheSecretsOwnCap(int maxEdges, float returnToHost)
+    {
+      // Arrange: Every secret asks for two passages; its own cap allows one or two.
+      var options = CnfProcRelSecretsOpt.Default with
+      {
+        Amount = 3,
+        MaxEdges = maxEdges,
+        ChanceSecretInSecret = 0f,
+        ChanceTwoPassages = 1f,
+        ChanceReturnToHost = returnToHost,
+      };
+
+      for (var seed = 0; seed < 20; seed++)
+      {
+        // Act: Add the secrets to a four-node chain.
+        var graph = CreateStartExitChainGraph(4);
+        new ProcRelSecrets(graph, options, seed).Execute();
+
+        // Assert: A cap of one gives single-passage secrets, a cap of two still gives both.
+        GraphTestAssert.AssertMaxEdges(graph);
+        foreach (var secret in graph.Nodes.Where(node => node.Secret))
+        {
+          var passages = graph.Edges.Count(edge => edge.From == secret.Id || edge.To == secret.Id);
+          Assert.True(passages == maxEdges, $"Seed {seed}: {maxEdges} passage(s) expected, got {passages}.");
+        }
+      }
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void Execute_WithLargestExitDistance_FindsAnExit(int size)
+    {
+      // Arrange: One two-passage secret whose exit may lie anywhere.
+      var options = CnfProcRelSecretsOpt.Default with
+      {
+        Amount = 1, ChanceTwoPassages = 1f, ChanceReturnToHost = 0f, MaxExitDistance = CnfGraph.MaxSize,
+      };
+
+      for (var seed = 0; seed < 20; seed++)
+      {
+        // Act: Add the secret.
+        var graph = CreateStartExitChainGraph(size);
+        new ProcRelSecrets(graph, options, seed).Execute();
+
+        // Assert: Entry and exit passage exist.
+        Assert.True(graph.Edges.Count(edge => edge.Secret) == 2, $"Seed {seed}: the secret should have two passages.");
       }
     }
 

@@ -1054,6 +1054,84 @@ public sealed class GraphBuilderLinearTests
       GraphAssertions.AssertExactChainBuild(result, graph, size);
     }
 
+    [Fact]
+    public void Build_WithLargestDistances_AddsRequestedExtrasAndObstacles()
+    {
+      // Arrange: Both distances at their largest allowed value, on the largest graph.
+      var builderConfig = CnfGraphBuilder.Default with
+      {
+        Builder = EnGraphBuilder.Linear,
+        CnfLinear = CnfGraphBuilderLinear.Default with { MaxSkipDistance = CnfGraph.MaxSize, MaxConditionDistance = CnfGraph.MaxSize },
+      };
+      builderConfig.Validate();
+
+      // Act: Request ten extras and ten obstacles.
+      var (result, graph) = GraphTestSupport.Build(EnGraphBuilder.Linear, new CnfGraph
+      {
+        Size = CnfGraph.MaxSize,
+        Connectivity = 10,
+        Complexity = 10,
+        ProcOpts = GraphTestSupport.NoSecrets,
+      }, builderConfig: builderConfig);
+
+      // Assert: All of them were placed.
+      IssueAssert.Success(result);
+      Assert.True(graph.Edges.Count == CnfGraph.MaxSize - 1 + 10, $"Chain plus ten extras expected, got {graph.Edges.Count} passages.");
+      var solutions = graph.Nodes.Sum(node => node.Pois.Count(poi => poi.Type == EnPoiType.Solution));
+      Assert.True(solutions == 10, $"Ten solutions expected, got {solutions}.");
+    }
+
+    [Theory]
+    [InlineData(11)]
+    [InlineData(12)]
+    public void Build_WithLargestMaxEdges_BuildsSameExtrasAsAnyRoomyCap(int size)
+    {
+      // Arrange: Free slots kept for a secret whenever they run short, which a roomy cap never does.
+      string BuildWith(int maxEdges)
+      {
+        var builderConfig = CnfGraphBuilder.Default with
+        {
+          Builder = EnGraphBuilder.Linear,
+          CnfLinear = CnfGraphBuilderLinear.Default with { MaxEdges = maxEdges, ChanceReserveSecretSlots = 1f },
+        };
+        builderConfig.Validate();
+        var (result, graph) = GraphTestSupport.Build(EnGraphBuilder.Linear, new CnfGraph
+        {
+          Size = size,
+          Connectivity = 5,
+          ProcOpts = CnfProcOpt.Default with { RelSecrets = new CnfProcRelSecretsOpt { Amount = 1 } },
+        }, builderConfig: builderConfig);
+        IssueAssert.Success(result);
+        return OrdinaryEdgeSignature(graph);
+      }
+
+      // Act/Assert: The largest cap means "no limit", like a merely large one.
+      Assert.Equal(BuildWith(1000), BuildWith(int.MaxValue));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(5)]
+    public void Build_WithSmallestMaxEdges_KeepsTheCap(int size)
+    {
+      // Arrange: The smallest cap a chain can live with.
+      var builderConfig = CnfGraphBuilder.Default with
+      {
+        Builder = EnGraphBuilder.Linear,
+        CnfLinear = CnfGraphBuilderLinear.Default with { MaxEdges = 2 },
+      };
+      builderConfig.Validate();
+
+      // Act: Request more passages than fit.
+      var (result, graph) = GraphTestSupport.Build(EnGraphBuilder.Linear, new CnfGraph { Size = size, Connectivity = 10 }, builderConfig: builderConfig);
+
+      // Assert: No node is over its cap.
+      IssueAssert.Success(result);
+      GraphTestAssert.AssertMaxEdges(graph);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -1398,11 +1476,12 @@ public sealed class GraphBuilderLinearTests
     }
 
     [Theory]
+    [InlineData(1)]
     [InlineData(0)]
     [InlineData(-1)]
-    public void Validate_ZeroOrNegativeMaxEdges_ThrowsArgumentOutOfRange(int maxEdges)
+    public void Validate_MaxEdgesBelowTwo_ThrowsArgumentOutOfRange(int maxEdges)
     {
-      // Arrange: MaxEdges must be at least 1.
+      // Arrange: Every inner node of the chain needs two passages.
       var config = CnfGraphBuilderLinear.Default with { MaxEdges = maxEdges };
 
       // Assert: Validation rejects the value.
@@ -1455,6 +1534,22 @@ public sealed class GraphBuilderLinearTests
     }
 
     [Theory]
+    [InlineData(nameof(CnfGraphBuilderLinear.MaxConditionDistance))]
+    [InlineData(nameof(CnfGraphBuilderLinear.MaxSkipDistance))]
+    public void Validate_DistanceAboveMaxGraphSize_ThrowsArgumentOutOfRange(string property)
+    {
+      // Arrange: Configs with one distance set to a value.
+      CnfGraphBuilderLinear With(int value) => property == nameof(CnfGraphBuilderLinear.MaxSkipDistance)
+        ? CnfGraphBuilderLinear.Default with { MaxSkipDistance = value }
+        : CnfGraphBuilderLinear.Default with { MaxConditionDistance = value };
+
+      // Act/Assert: The largest graph size is allowed, anything above is rejected by name.
+      With(CnfGraph.MaxSize).Validate();
+      Assert.Throws<ArgumentOutOfRangeException>(property, () => With(CnfGraph.MaxSize + 1).Validate());
+      Assert.Throws<ArgumentOutOfRangeException>(property, () => With(int.MaxValue).Validate());
+    }
+
+    [Theory]
     [InlineData(-0.1f)]
     [InlineData(1.1f)]
     [InlineData(float.NaN)]
@@ -1493,7 +1588,7 @@ public sealed class GraphBuilderLinearTests
       // Arrange: The smallest valid values for every knob of the config.
       var config = CnfGraphBuilderLinear.Default with
       {
-        MaxEdges = 1,
+        MaxEdges = 2,
         MaxExtraDegree = 0,
         MaxConditionPerRel = 1,
         MaxConditionDistance = 0,

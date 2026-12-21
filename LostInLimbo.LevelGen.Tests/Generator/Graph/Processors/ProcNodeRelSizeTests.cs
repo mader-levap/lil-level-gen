@@ -65,6 +65,33 @@ public sealed class ProcNodeRelSizeTests
     }
 
     [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void Execute_WithMinSizeAboveMaximum_ThrowsArgumentOutOfRangeException(int steps)
+    {
+      // Arrange: A smallest size that would leave the Int32 range when rounded, even with a single step.
+      var options = CnfProcNodeRelSizeOpt.Default with { Steps = steps, MinSize = int.MaxValue };
+
+      // Act/Assert: MinSize is rejected as out of range.
+      Assert.Throws<ArgumentOutOfRangeException>("MinSize",
+        () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
+    }
+
+    [Fact]
+    public void Execute_WithSingleStepOfLargestMinSize_AssignsIt()
+    {
+      // Arrange: One step with the largest allowed size.
+      const int largest = 2147483520;
+      var graph = CreateChainGraph(4);
+
+      // Act: Assign sizes.
+      new ProcNodeRelSize(graph, CnfProcNodeRelSizeOpt.Default with { Steps = 1, MinSize = largest }, Seed).Execute();
+
+      // Assert: Every node has exactly that size.
+      Assert.All(graph.Nodes, node => Assert.Equal(largest, node.RelSize));
+    }
+
+    [Theory]
     [InlineData(-0.1f)]
     [InlineData(float.NaN)]
     [InlineData(float.PositiveInfinity)]

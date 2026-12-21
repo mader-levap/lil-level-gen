@@ -23,6 +23,7 @@ public sealed record CnfGraphBuilderLinear
   /// Maximum number of relationships a node may have, counting skeleton and extra
   /// relationships together. Assigned to every node as its <see cref="LilNode.MaxEdges"/>
   /// hard cap.
+  /// <para>Must be at least 2: every inner node of the chain links to both its neighbours.</para>
   /// </summary>
   public int MaxEdges { get; init; } = 5;
 
@@ -38,10 +39,14 @@ public sealed record CnfGraphBuilderLinear
   /// <summary>
   /// Maximum distance between the solution and the guarded node's chain predecessor (so at most
   /// <c>MaxConditionDistance + 1</c> from the guarded node).
+  /// <para>Must be within [0, <see cref="CnfGraph.MaxSize"/>].</para>
   /// </summary>
   public int MaxConditionDistance { get; init; } = 3;
 
-  /// <summary>Maximum number of nodes that can be skipped by an extra relationship.</summary>
+  /// <summary>
+  /// Maximum number of nodes that can be skipped by an extra relationship.
+  /// <para>Must be within [0, <see cref="CnfGraph.MaxSize"/>].</para>
+  /// </summary>
   public int MaxSkipDistance { get; init; } = 2;
 
   /// <summary>
@@ -69,11 +74,13 @@ public sealed record CnfGraphBuilderLinear
   /// <exception cref="ArgumentOutOfRangeException">A value is out of range.</exception>
   public void Validate()
   {
-    ConfigChecks.AtLeast(MaxEdges, 1, nameof(MaxEdges));
+    ConfigChecks.AtLeast(MaxEdges, 2, nameof(MaxEdges));
     ConfigChecks.AtLeast(MaxExtraDegree, 0, nameof(MaxExtraDegree));
     ConfigChecks.AtLeast(MaxConditionPerRel, 1, nameof(MaxConditionPerRel));
     ConfigChecks.AtLeast(MaxConditionDistance, 0, nameof(MaxConditionDistance));
+    ConfigChecks.AtMost(MaxConditionDistance, CnfGraph.MaxSize, nameof(MaxConditionDistance));
     ConfigChecks.AtLeast(MaxSkipDistance, 0, nameof(MaxSkipDistance));
+    ConfigChecks.AtMost(MaxSkipDistance, CnfGraph.MaxSize, nameof(MaxSkipDistance));
     ConfigChecks.Chance(ChanceObstacleBypass, nameof(ChanceObstacleBypass));
     ConfigChecks.Chance(ChanceReserveSecretSlots, nameof(ChanceReserveSecretSlots));
   }

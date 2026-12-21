@@ -248,6 +248,19 @@ public sealed class EvalWeightsTests
       Assert.Contains(value, new[] { 1, 2 });
     }
 
+    [Theory]
+    [InlineData(int.MaxValue, 1, 0)] // an int sum wraps to a negative number
+    [InlineData(int.MaxValue, int.MaxValue, 5)] // an int sum wraps back to 3
+    public void Pick_WeightTotalAboveIntMax_ThrowsNamingWeights(int first, int second, int third)
+    {
+      // Act: Draw with a total that doesn't fit.
+      var exception = Assert.Throws<ArgumentOutOfRangeException>("weights",
+        () => EvalWeights.Pick(new SeededRandom(7), [1, 2, 3], [first, second, third]));
+
+      // Assert: The message gives the real total.
+      Assert.Contains(((long)first + second + third).ToString(), exception.Message);
+    }
+
     [Fact]
     public void Pick_WithZeroWeight_NeverPicksThatValue()
     {

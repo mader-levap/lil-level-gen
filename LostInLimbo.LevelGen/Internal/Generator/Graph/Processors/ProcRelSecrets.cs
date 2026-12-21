@@ -45,7 +45,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors;
 /// <para>
 /// The hard cap <see cref="LilNode.MaxEdges"/> is observed for every host pick and every
 /// passage endpoint: a node whose current relationship count already reached its cap is
-/// never picked (a negative cap means no limit). When the nesting roll hits but every
+/// never picked (a negative cap means no limit), and secrets capped at one passage
+/// (<see cref="CnfProcRelSecretsOpt.MaxEdges"/>) never get the two-passage layout. When the nesting roll hits but every
 /// secret is full, the pass falls back to ordinary hosts; when no host of any kind has
 /// capacity left, the pass stops early and the graph simply holds fewer secrets than
 /// requested.
@@ -78,6 +79,9 @@ internal sealed class ProcRelSecrets : AGraphProcessor<CnfProcRelSecretsOpt>
   /// Initial relative size of every created secret node.
   /// </summary>
   private const int NodeRelSize = 1;
+
+  /// <summary>Relationship slots a two-passage secret needs on itself, and on its host when the exit returns there.</summary>
+  private const int TwoPassageSlots = 2;
 
   /// <summary>
   /// Prepares the pass over <paramref name="graph"/>. Validates the options eagerly, so bad
@@ -125,13 +129,13 @@ internal sealed class ProcRelSecrets : AGraphProcessor<CnfProcRelSecretsOpt>
       // that finds no eligible exit simply falls back to the single-passage secret.
       var returnToHost = false;
       Guid? exitId = null;
-      if (Random.NextBool(Options.ChanceTwoPassages))
+      if (Options.MaxEdges >= TwoPassageSlots && Random.NextBool(Options.ChanceTwoPassages))
       {
         // Rolled once per secret: either conditional passages may be crossed on the exit
         // path or none at all.
         var ignoreConditionals = Random.NextBool(Options.ChanceIgnoreConditionals);
 
-        if (Random.NextBool(Options.ChanceReturnToHost) && HasCapacity(parent, degrees, 2))
+        if (Random.NextBool(Options.ChanceReturnToHost) && HasCapacity(parent, degrees, TwoPassageSlots))
           returnToHost = true;
         else exitId = FindExitNode(parent.Id, hosts, degrees, ignoreConditionals);
       }

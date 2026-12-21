@@ -291,9 +291,9 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
   /// </summary>
   /// <param name="degrees">Total relationships per node; never above the cap.</param>
   /// <returns>Number of free slots.</returns>
-  private int CountFreeSlots(int[] degrees)
+  private long CountFreeSlots(int[] degrees)
   {
-    var free = 0;
+    var free = 0L; // The cap has no upper bound, so an int sum could overflow.
     foreach (var degree in degrees) free += Math.Max(0, _config.MaxEdges - degree);
     return free;
   }
@@ -314,7 +314,7 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
   /// <param name="freeSlots">Free slots of all nodes now.</param>
   /// <param name="secretHosts">Requested number of secret nodes; 0 reserves nothing.</param>
   /// <returns>True when the relationship keeps enough free slots.</returns>
-  private static bool KeepsSecretHosts(int freeSlots, int secretHosts)
+  private static bool KeepsSecretHosts(long freeSlots, int secretHosts)
   {
     return freeSlots - SlotsPerRelationship >= secretHosts;
   }

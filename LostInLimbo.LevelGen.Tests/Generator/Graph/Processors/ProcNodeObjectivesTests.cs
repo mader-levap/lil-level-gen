@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -89,6 +90,23 @@ public sealed class ProcNodeObjectivesTests
       // Assert: The graph stays empty instead of failing.
       Assert.Empty(graph.Nodes);
       Assert.Empty(graph.Edges);
+    }
+
+    [Fact]
+    public void Execute_WithLargestWeights_PlacesGoalsOnTheLargestGraph()
+    {
+      // Arrange: As many nodes as the largest graph with the most secrets has, each with the largest weight.
+      var graph = CreateStartExitChainGraph(CnfGraph.MaxSize + CnfProcRelSecretsOpt.MaxAmount);
+      var options = new CnfProcNodeObjectivesOpt
+      {
+        GoalAmount = 5, OptGoalAmount = 0, WeightNoPoi = 1_000_000, WeightOtherPoi = 1_000_000, WeightStartExitPoi = 1_000_000,
+      };
+
+      // Act: Place the goals.
+      new ProcNodeObjectives(graph, options, Seed).Execute();
+
+      // Assert: All were placed.
+      Assert.Equal(5, GetPois(graph, EnPoiType.Goal).Count);
     }
 
     [Fact]

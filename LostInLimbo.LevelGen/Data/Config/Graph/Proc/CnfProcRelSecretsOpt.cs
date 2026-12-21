@@ -42,7 +42,7 @@ public sealed record CnfProcRelSecretsOpt
   /// <summary>
   /// Hard cap on the number of passages a secret node created by this processor may
   /// have - entry passage, exit passage and nested secrets included. Applied to every
-  /// created secret node as <see cref="LilNode.MaxEdges"/>.
+  /// created secret node as <see cref="LilNode.MaxEdges"/>. With 1, no secret gets two passages.
   /// <para>Must be at least 1.</para>
   /// </summary>
   public int MaxEdges { get; init; } = 3;
@@ -56,7 +56,8 @@ public sealed record CnfProcRelSecretsOpt
   public float ChanceSecretInSecret { get; init; } = 0.1f;
 
   /// <summary>
-  /// Per-secret chance that secret node has two passages instead of one.
+  /// Per-secret chance that secret node has two passages instead of one. Only consulted when
+  /// <see cref="MaxEdges"/> is at least 2.
   /// <para>Must be a finite value within [0, 1].</para>
   /// </summary>
   public float ChanceTwoPassages { get; init; } = 0.0f;
@@ -86,7 +87,7 @@ public sealed record CnfProcRelSecretsOpt
   /// node and the exit node of a two-passage secret. Nearer exit nodes are proportionally
   /// more likely to be picked; nodes at the same distance are equally likely. Only
   /// consulted when <see cref="ChanceTwoPassages"/> hits.
-  /// <para>Must be at least 1.</para>
+  /// <para>Must be within [1, <see cref="CnfGraph.MaxSize"/>].</para>
   /// </summary>
   public int MaxExitDistance { get; init; } = 3;
 
@@ -109,6 +110,7 @@ public sealed record CnfProcRelSecretsOpt
     ConfigChecks.Chance(ChanceReturnToHost, nameof(ChanceReturnToHost));
     ConfigChecks.Chance(ChanceIgnoreConditionals, nameof(ChanceIgnoreConditionals));
     ConfigChecks.AtLeast(MaxExitDistance, 1, nameof(MaxExitDistance));
+    ConfigChecks.AtMost(MaxExitDistance, CnfGraph.MaxSize, nameof(MaxExitDistance));
   }
 
   #endregion

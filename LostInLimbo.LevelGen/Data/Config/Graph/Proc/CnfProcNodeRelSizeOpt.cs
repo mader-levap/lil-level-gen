@@ -26,6 +26,9 @@ namespace LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 /// </remarks>
 public sealed record CnfProcNodeRelSizeOpt
 {
+  /// <summary>Maximum allowed number of steps: one per node of the largest graph; more could never all be used.</summary>
+  public const int MaxSteps = CnfGraph.MaxSize;
+
   /// <summary>
   /// Default instance: three geometric steps (1, 2, 4), mild skew and mild bias toward
   /// well-connected POI carriers.
@@ -41,7 +44,9 @@ public sealed record CnfProcNodeRelSizeOpt
     BiasPois = 0.6f,
   };
 
-  /// <summary>Number of distinct relative sizes to distribute; 1 disables variation.</summary>
+  /// <summary>
+  /// Number of distinct relative sizes to distribute; 1 disables variation. Must be within [1, <see cref="MaxSteps"/>].
+  /// </summary>
   public int Steps { get; init; } = 3;
 
   /// <summary>
@@ -58,7 +63,10 @@ public sealed record CnfProcNodeRelSizeOpt
   /// <summary>Progression curve of the step values; see <see cref="EnRelSizeCurve"/>.</summary>
   public EnRelSizeCurve Curve { get; init; } = EnRelSizeCurve.Geometric;
 
-  /// <summary>Smallest step value (the first one); must be at least 1.</summary>
+  /// <summary>
+  /// Smallest step value (the first one); must be within [1, 2147483520], the largest step value a <see cref="float"/>
+  /// holds below 2^31.
+  /// </summary>
   public int MinSize { get; init; } = 1;
 
   /// <summary>
@@ -112,8 +120,10 @@ public sealed record CnfProcNodeRelSizeOpt
     if (!Enum.IsDefined(typeof(EnRelSizeCurve), Curve))
       throw new ArgumentOutOfRangeException(nameof(Curve), Curve, "Unknown rel-size curve.");
     ConfigChecks.AtLeast(Steps, 1, nameof(Steps));
+    ConfigChecks.AtMost(Steps, MaxSteps, nameof(Steps));
     ConfigChecks.FiniteWithin(Skew, 0f, 1f, nameof(Skew));
     ConfigChecks.AtLeast(MinSize, 1, nameof(MinSize));
+    ConfigChecks.AtMost(MinSize, (int)MaxStepValue, nameof(MinSize)); // Rounded through float, so also with one step.
     ConfigChecks.FiniteAtLeast(BiasRelationships, 0f, nameof(BiasRelationships));
     ConfigChecks.FiniteAtLeast(BiasPois, 0f, nameof(BiasPois));
 

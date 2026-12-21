@@ -188,6 +188,15 @@ public sealed class CnfProcOptsTests
     }
 
     [Fact]
+    public void RelSecrets_WithMaxExitDistanceAboveMaxGraphSize_ThrowsArgumentOutOfRangeException()
+    {
+      // Act/Assert: The largest graph size is allowed, anything above is rejected by name.
+      new CnfProcRelSecretsOpt { MaxExitDistance = CnfGraph.MaxSize }.Validate();
+      Assert.Throws<ArgumentOutOfRangeException>("MaxExitDistance", () => new CnfProcRelSecretsOpt { MaxExitDistance = CnfGraph.MaxSize + 1 }.Validate());
+      Assert.Throws<ArgumentOutOfRangeException>("MaxExitDistance", () => new CnfProcRelSecretsOpt { MaxExitDistance = int.MaxValue }.Validate());
+    }
+
+    [Fact]
     public void RelSecrets_WithPositiveMaxEdges_DoesNotThrow()
     {
       // Arrange: Config with a cap that allows at least one passage per secret.
@@ -223,6 +232,26 @@ public sealed class CnfProcOptsTests
       Assert.Equal(4, CnfProcNodeObjectivesOpt.Default.WeightNoPoi);
       Assert.Equal(2, CnfProcNodeObjectivesOpt.Default.WeightOtherPoi);
       Assert.Equal(1, CnfProcNodeObjectivesOpt.Default.WeightStartExitPoi);
+    }
+
+    [Theory]
+    [InlineData(nameof(CnfProcNodeObjectivesOpt.WeightNoPoi))]
+    [InlineData(nameof(CnfProcNodeObjectivesOpt.WeightOtherPoi))]
+    [InlineData(nameof(CnfProcNodeObjectivesOpt.WeightStartExitPoi))]
+    public void NodeObjectives_WithWeightAboveMaximum_ThrowsArgumentOutOfRangeException(string property)
+    {
+      // Arrange: Configs with one weight set to a value.
+      CnfProcNodeObjectivesOpt With(int value) => property switch
+      {
+        nameof(CnfProcNodeObjectivesOpt.WeightNoPoi) => new CnfProcNodeObjectivesOpt { WeightNoPoi = value },
+        nameof(CnfProcNodeObjectivesOpt.WeightOtherPoi) => new CnfProcNodeObjectivesOpt { WeightOtherPoi = value },
+        _ => new CnfProcNodeObjectivesOpt { WeightStartExitPoi = value },
+      };
+
+      // Act/Assert: One million is allowed, anything above is rejected by name.
+      With(1_000_000).Validate();
+      Assert.Throws<ArgumentOutOfRangeException>(property, () => With(1_000_001).Validate());
+      Assert.Throws<ArgumentOutOfRangeException>(property, () => With(int.MaxValue).Validate());
     }
 
     [Theory]
@@ -454,6 +483,28 @@ public sealed class CnfProcOptsTests
       Assert.Equal(EnRelSizeCurve.Geometric, CnfProcNodeRelSizeOpt.Default.Curve);
       Assert.Equal(1, CnfProcNodeRelSizeOpt.Default.MinSize);
       Assert.Equal(2f, CnfProcNodeRelSizeOpt.Default.Growth);
+    }
+
+    [Fact]
+    public void NodeRelSize_WithStepsAboveMaximum_ThrowsArgumentOutOfRangeException()
+    {
+      // Arrange: A linear curve, which stays strictly increasing for any number of steps.
+      var opts = CnfProcNodeRelSizeOpt.Default with { Curve = EnRelSizeCurve.Linear, Growth = 1f };
+
+      // Act/Assert: One step per node of the largest graph is allowed, anything above is rejected by name.
+      (opts with { Steps = 110 }).Validate();
+      Assert.Throws<ArgumentOutOfRangeException>("Steps", () => (opts with { Steps = 111 }).Validate());
+    }
+
+    [Fact]
+    public void NodeRelSize_WithMinSizeAboveMaximum_ThrowsArgumentOutOfRangeException()
+    {
+      // Arrange: A single step, so no growth rule applies.
+      var opts = CnfProcNodeRelSizeOpt.Default with { Steps = 1 };
+
+      // Act/Assert: The largest size a float holds below 2^31 is allowed, anything above is rejected by name.
+      (opts with { MinSize = 2147483520 }).Validate();
+      Assert.Throws<ArgumentOutOfRangeException>("MinSize", () => (opts with { MinSize = 2147483521 }).Validate());
     }
 
     [Fact]

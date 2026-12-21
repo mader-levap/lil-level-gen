@@ -26,9 +26,9 @@ Baseline:
 | BUG-05 | Medium | Fixed | Two bodies on opposite sides of a thin wall count as overlapping |
 | BUG-06 | Medium | Fixed | An `Open` passage counts as realized where the areas touch only through solid cells |
 | BUG-07 | Medium | Fixed | Map validator crashes on a broken chain of carried entities |
-| BUG-08 | Medium | Confirmed | Large but valid config numbers overflow |
-| BUG-09 | Medium | Confirmed | A two-passage secret breaks its own `MaxEdges` of 1 |
-| BUG-10 | Medium | Confirmed | Linear builder accepts `MaxEdges = 1` but can't honour it |
+| BUG-08 | Medium | Fixed | Large but valid config numbers overflow |
+| BUG-09 | Medium | Fixed | A two-passage secret breaks its own `MaxEdges` of 1 |
+| BUG-10 | Medium | Fixed | Linear builder accepts `MaxEdges = 1` but can't honour it |
 | BUG-11 | Low | By reading | Pausing just after a cancel can publish a map without up-to-date pieces |
 | BUG-12 | Low | Confirmed | Elapsed time drops to zero when a run is resumed |
 | BUG-13 | Low | Confirmed | Text seed with a broken Unicode character fails with an undocumented exception |
@@ -38,9 +38,8 @@ Baseline:
 
 Suggested order of fixing:
 
-1. BUG-01 to BUG-07: done.
-2. BUG-08 to BUG-10: config limits. Only hand-written configs are known to trigger them; no sweep run did.
-3. The rest whenever convenient.
+1. BUG-01 to BUG-10: done.
+2. The rest whenever convenient.
 
 ## Progress
 
@@ -133,7 +132,7 @@ Suggested order of fixing:
 
 ### BUG-08: Large but valid config numbers overflow
 
-- Severity: Medium. Status: Confirmed, except `Steps` (By reading).
+- Severity: Medium. Status: Fixed.
 - Where: `Internal/Utils/Evals/EvalWeights.cs` (`Pick`, int total); `Internal/Generator/Graph/Builders/GraphBuilderLinear.cs` (`LastTarget`, `FalloffWeight`); `Internal/Generator/Graph/Processors/ProcRelSecrets.cs:292`; `Data/Config/Graph/Proc/CnfProcNodeRelSizeOpt.cs:158`.
 - What: these settings have a lower bound but no upper one, and are then added or summed as `int`.
 - Scenarios, all passing `Validate`:
@@ -142,12 +141,15 @@ Suggested order of fixing:
   - `CnfGraphBuilderLinear.MaxSkipDistance = int.MaxValue`: no error, but no extra passages at all (19 instead of 29 at size 20).
   - `CnfProcRelSecretsOpt.MaxExitDistance = int.MaxValue`: the same exception for every seed tried on chains of 3, 5 and 7 nodes (50 of 50 each). Chains of 4 and 6 only get away with it because the sum wraps back to a positive number.
   - `CnfProcNodeRelSizeOpt.Steps` near `int.MaxValue`: `Validate` itself allocates an array of that size (by reading).
-- Fix: sum weights as `long`, and add upper bounds to these settings (`CnfGraph.MaxSize` is enough for distances).
+- Also found while fixing:
+  - `CnfGraphBuilderLinear.MaxEdges = int.MaxValue`: the count of free slots overflowed, so on some sizes the builder stopped adding extra passages to save room for secrets.
+  - `CnfProcNodeRelSizeOpt.MinSize = int.MaxValue` with one step was accepted, although it doesn't fit once rounded through `float`.
+- Fix: upper bounds in `Validate`: distances up to `CnfGraph.MaxSize`, weights up to 1,000,000, `Steps` up to 110, `MinSize` up to 2,147,483,520. `EvalWeights.Pick` sums as `long` and rejects a total that doesn't fit, and the free slots are counted as `long` (a very large `MaxEdges` stays allowed).
 - Test: each setting at its maximum builds a graph or is rejected by `Validate`.
 
 ### BUG-09: A two-passage secret breaks its own `MaxEdges` of 1
 
-- Severity: Medium. Status: Confirmed.
+- Severity: Medium. Status: Fixed.
 - Where: `Internal/Generator/Graph/Processors/ProcRelSecrets.cs:128`; allowed by `Data/Config/Graph/Proc/CnfProcRelSecretsOpt.cs:105`.
 - What: the two-passage layout is rolled without checking that the new secret node may have two passages.
 - Scenario: `Amount = 1, MaxEdges = 1, ChanceTwoPassages = 1, ChanceReturnToHost = 0` on a 4-node chain gives a secret node with cap 1 and 2 passages. The graph validator reports that as `NodeOverMaxEdges`.
@@ -156,11 +158,11 @@ Suggested order of fixing:
 
 ### BUG-10: Linear builder accepts `MaxEdges = 1` but can't honour it
 
-- Severity: Medium. Status: Confirmed.
+- Severity: Medium. Status: Fixed.
 - Where: `Data/Config/Graph/Builder/CnfGraphBuilderLinear.cs` (`Validate`); `Internal/Generator/Graph/Builders/GraphBuilderLinear.cs` (`CreateSkeleton`).
 - What: every inner node of the chain needs two passages.
 - Scenario: `MaxEdges = 1`, size 3 or 5: the builder reports success with nodes of degree 2, over their cap of 1. Size 2 is fine.
-- Fix: require at least 2. `Validate_MinimalBoundaryValues_DoesNotThrow` pins 1 today and must change with it.
+- Fix: `Validate` requires at least 2.
 - Test: `Validate` with `MaxEdges = 1` throws.
 
 ### BUG-11: Pausing just after a cancel can publish a map without up-to-date pieces
