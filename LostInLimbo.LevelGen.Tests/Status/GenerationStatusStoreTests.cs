@@ -190,6 +190,49 @@ public sealed class GenerationStatusStoreTests
       Assert.Equal(0.5f, store.Current.Completion);
     }
 
+    /// <summary>A paused status with every field that a resume keeps set to a non-default value.</summary>
+    private static GenerationStatus FullPausedStatus() => new()
+    {
+      Result = EnGenResult.Paused,
+      Seed = 7L,
+      Completion = 0.5f,
+      Elapsed = TimeSpan.FromSeconds(3),
+      ValidationIssues = [new LilIssue(EnIssueSeverity.Warning, EnIssueCode.DebugFailure, "Test warning.")],
+    };
+
+    [Fact]
+    public void TryBeginResume_WhenPaused_KeepsWholeStatusExceptResult()
+    {
+      // Arrange: Store has a paused run that reported progress, elapsed time and a warning.
+      var store = new GenerationStatusStore();
+      var paused = FullPausedStatus();
+      store.Publish(paused);
+
+      // Act: Claim the resume.
+      Assert.True(store.TryBeginResume(), "TryBeginResume was refused.");
+
+      // Assert: Only the result changed. Comparing whole records covers fields added later too.
+      var resumed = store.Current;
+      Assert.True(resumed.Elapsed == paused.Elapsed, $"Elapsed: {resumed.Elapsed}, expected {paused.Elapsed}.");
+      Assert.True(resumed.ValidationIssues.SequenceEqual(paused.ValidationIssues), $"Issues: {resumed.ValidationIssues.Count}, expected the paused warning.");
+      Assert.True(resumed == paused with { Result = EnGenResult.Running }, $"Resumed status: {resumed}.");
+    }
+
+    [Fact]
+    public void TryBeginRun_AfterPausedRun_ResetsElapsedAndIssues()
+    {
+      // Arrange: Store has a paused run that reported elapsed time and a warning.
+      var store = new GenerationStatusStore();
+      store.Publish(FullPausedStatus());
+
+      // Act: Claim a fresh run instead of resuming.
+      Assert.True(store.TryBeginRun(2L), "TryBeginRun was refused.");
+
+      // Assert: Nothing of the paused run is left.
+      Assert.True(store.Current.Elapsed == TimeSpan.Zero, $"Elapsed: {store.Current.Elapsed}.");
+      Assert.True(store.Current.ValidationIssues.Count == 0, $"Issues: {store.Current.ValidationIssues.Count}.");
+    }
+
     [Fact]
     public void TryBeginRun_WithSeed_PublishesRunningStatusWithSeed()
     {

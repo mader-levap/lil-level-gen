@@ -30,7 +30,7 @@ Baseline:
 | BUG-09 | Medium | Fixed | A two-passage secret breaks its own `MaxEdges` of 1 |
 | BUG-10 | Medium | Fixed | Linear builder accepts `MaxEdges = 1` but can't honour it |
 | BUG-11 | Low | Fixed | Pausing just after a cancel can publish a map without up-to-date pieces |
-| BUG-12 | Low | Confirmed | Elapsed time drops to zero when a run is resumed |
+| BUG-12 | Low | Fixed | Elapsed time drops to zero when a run is resumed |
 | BUG-13 | Low | Confirmed | Text seed with a broken Unicode character fails with an undocumented exception |
 | BUG-14 | Low | Confirmed | Pictures: `draw --out x.png` deletes the picture it just wrote |
 | BUG-15 | Low | Confirmed | SeedSweep: some accepted arguments crash it or break its table |
@@ -38,7 +38,7 @@ Baseline:
 
 Suggested order of fixing:
 
-1. BUG-01 to BUG-11: done.
+1. BUG-01 to BUG-12: done.
 2. The rest whenever convenient.
 
 ## Progress
@@ -175,12 +175,12 @@ Suggested order of fixing:
 
 ### BUG-12: Elapsed time drops to zero when a run is resumed
 
-- Severity: Low (until the worker's first update). Status: Confirmed.
+- Severity: Low (until the worker's first update). Status: Fixed.
 - Where: `Internal/Status/GenerationStatusStore.cs` (`TryBeginResume`).
 - What: the claim copies only `Seed` and `Completion`, though `GenerationStatus.Elapsed` is documented as cumulative. `ValidationIssues` are dropped too.
 - Scenario: a paused status with `Elapsed = 3 s` reads `00:00:00` right after `TryBeginResume`.
-- Fix: carry both over, e.g. `current.Status with { Result = Running }`.
-- Test: the scenario above; expect 3 s.
+- Fix: the claim keeps the whole paused status and changes only the result (`current.Status with { Result = Running }`).
+- Test: the scenario above; expect the paused status with only the result changed.
 
 ### BUG-13: Text seed with a broken Unicode character fails with an undocumented exception
 
@@ -218,7 +218,7 @@ Suggested order of fixing:
 
 ## Open questions
 
-- `LevelGenSession.Resume` that fails to launch (e.g. a disposed cancellation token) turns a paused session into `Error` and drops its world (`Api/LevelGenSession.cs:497`). Documented as a launch failure; is losing the paused world intended?
+- `LevelGenSession.Resume` that fails to launch (e.g. a disposed cancellation token) turns a paused session into `Error` and drops its world (`Api/LevelGenSession.cs:497`). Documented as a launch failure; is losing the paused world intended? That error status also reports zero completion and elapsed time and no validation issues.
 - The editor accepts a string with a broken Unicode character (a lone surrogate) into the map, and saving that map then throws. Should the editor refuse it?
 - An `Open` passage without a `Region` counts as realized when the only way between its areas is a doorway of another passage, even a locked one (`PassageRealization.IsOpenBetween` accepts any face that passes movement). Should faces with an opening be excluded?
 - An opening added to a passage that is already `Realized` leaves the state as it is, even if the passage no longer meets its rules. The validator reports it later. Should the editor re-check?

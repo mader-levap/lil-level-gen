@@ -98,9 +98,9 @@ internal sealed class GenerationStatusStore
   /// Stronger than <see cref="TryBeginRun"/>: the claim only succeeds when the current snapshot
   /// is <see cref="EnGenResult.Paused"/>, so a caller that checked for "paused" earlier cannot
   /// claim a state that changed in between.
-  /// <para>Unlike a fresh run, the resumed run keeps the paused
-  /// <see cref="GenerationStatus.Completion"/>, so progress never drops back to zero. It also
-  /// keeps the paused <see cref="GenerationStatus.Seed"/>: a resume continues the same run.</para>
+  /// <para>A resume continues the same run, so everything the paused status reported (seed,
+  /// completion, elapsed time, validation issues) is kept; only the result changes and the
+  /// world is no longer exposed.</para>
   /// </remarks>
   /// <returns>
   /// <see langword="true"/> if the run was paused and is now marked as running;
@@ -113,15 +113,9 @@ internal sealed class GenerationStatusStore
       {
         if (current.Status.Result != EnGenResult.Paused) return null;
 
-        // Fresh snapshot carrying the paused progress and seed; the CAS still pins the
-        // exact snapshot that was checked, so the claim stays atomic.
-        return new GenerationSnapshot(
-          new GenerationStatus
-          {
-            Result = EnGenResult.Running,
-            Seed = current.Status.Seed,
-            Completion = current.Status.Completion,
-          }, null);
+        // Fresh snapshot carrying the paused status; the CAS still pins the exact snapshot
+        // that was checked, so the claim stays atomic.
+        return new GenerationSnapshot(current.Status with { Result = EnGenResult.Running }, null);
       },
       bumpClaim: true);
   }

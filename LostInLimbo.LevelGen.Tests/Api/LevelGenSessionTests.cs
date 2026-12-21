@@ -888,6 +888,34 @@ public sealed class LevelGenSessionTests
     }
 
     [Fact]
+    public void Resume_BeforeWorkerStarts_KeepsPausedElapsed()
+    {
+      // Arrange: A stepwise run paused after its first step, and a hook that reads the status before the worker starts.
+      Assert.True(_session.Start(EnRunKind.Step, WithSeed(Config(sleep: 0))), "Start was refused.");
+      WaitForTerminal(_session);
+      var paused = _session.Status();
+      Assert.True(paused.Result == EnGenResult.Paused && paused.Elapsed > TimeSpan.Zero, $"Paused status: {paused}.");
+      GenerationStatus? claimed = null;
+      _session.AfterClaimTestHook = () => claimed = _session.Status();
+
+      // Act: Resume the run.
+      try
+      {
+        Assert.True(_session.Resume(EnRunKind.All), "Resume was refused.");
+      }
+      finally
+      {
+        _session.AfterClaimTestHook = null;
+      }
+      WaitForTerminal(_session);
+
+      // Assert: The claimed run already reports the paused time instead of zero.
+      Assert.True(claimed is not null, "The hook did not run.");
+      Assert.True(claimed.Result == EnGenResult.Running, $"Result: {claimed.Result}.");
+      Assert.True(claimed.Elapsed == paused.Elapsed, $"Elapsed: {claimed.Elapsed}, expected {paused.Elapsed}.");
+    }
+
+    [Fact]
     public void Start_WhenFailing_StatusSeedEqualsConfigSeed()
     {
       // Arrange: Config with a known seed that fails at start.
