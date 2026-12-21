@@ -57,7 +57,8 @@ internal static partial class SweepReport
 
   /// <summary>
   /// Builds the CSV table: one row per run, one column per settable <see cref="RunRecord"/>
-  /// property, then quoted Issues and Warnings columns joined with " | ".
+  /// property (quoted where needed, see <see cref="CsvField"/>), then quoted Issues and Warnings
+  /// columns joined with " | ".
   /// </summary>
   /// <param name="records">Records sorted by index.</param>
   /// <returns>CSV text with a header row.</returns>
@@ -75,13 +76,19 @@ internal static partial class SweepReport
     text.AppendLine(string.Join(",", columns.Select(p => p.Name)) + ",Issues,Warnings");
     foreach (var record in records)
     {
-      text.Append(string.Join(",", columns.Select(p => Convert.ToString(p.GetValue(record), Invariant))));
+      text.Append(string.Join(",", columns.Select(p => CsvField(Convert.ToString(p.GetValue(record), Invariant) ?? ""))));
       text.Append(",\"").Append(string.Join(" | ", record.Issues).Replace("\"", "'")).Append('"');
       text.Append(",\"").Append(string.Join(" | ", record.Warnings).Replace("\"", "'")).AppendLine("\"");
     }
 
     return text.ToString();
   }
+
+  /// <summary>A CSV field: quoted, with quotes doubled, only when it contains a comma, a quote or a line break.</summary>
+  /// <param name="value">Value of the field.</param>
+  /// <returns>Text to put between the commas.</returns>
+  private static string CsvField(string value) =>
+    value.AsSpan().IndexOfAny(",\"\r\n") < 0 ? value : $"\"{value.Replace("\"", "\"\"")}\"";
 
   /// <summary>
   /// Builds the Markdown options file: a full command that reproduces the result (every option
@@ -337,9 +344,9 @@ internal static partial class SweepReport
     TableRow(text, columns.Select(_ => "---").ToArray());
   }
 
-  /// <summary>Table row; pipes inside cells are escaped.</summary>
+  /// <summary>Table row; pipes inside cells are escaped and line breaks become spaces.</summary>
   private static void TableRow(StringBuilder text, params string[] cells) =>
-    text.Append("| ").Append(string.Join(" | ", cells.Select(c => c.Replace("|", "\\|")))).AppendLine(" |");
+    text.Append("| ").Append(string.Join(" | ", cells.Select(c => c.ReplaceLineEndings(" ").Replace("|", "\\|")))).AppendLine(" |");
 
   #endregion
 

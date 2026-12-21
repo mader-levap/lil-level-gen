@@ -1,0 +1,59 @@
+using LostInLimbo.LevelGen.SeedSweep;
+
+namespace LostInLimbo.LevelGen.Tests.SeedSweep;
+
+/// <summary>Tests of the harness entry point with dumps. Each test gets its own temporary output root.</summary>
+public sealed class ProgramTests : IDisposable
+{
+  /// <summary>Output root of this test, removed afterwards.</summary>
+  private readonly string _root = Directory.CreateTempSubdirectory("lil-sweep-").FullName;
+
+  /// <inheritdoc/>
+  public void Dispose() => Directory.Delete(_root, recursive: true);
+
+  /// <summary>Runs the harness without warm-up, writing below the test's root.</summary>
+  private int Main(params string[] args) => Program.Main([.. args, "--warmup", "0", "--out", _root]);
+
+  /// <summary>Paths of the written dump files.</summary>
+  private string[] Dumps() => Directory.GetFiles(_root, "dump-*.md", SearchOption.AllDirectories);
+
+  [Fact]
+  public void Main_DumpLongTextSeed_WritesDumpWithWholeSeed()
+  {
+    // Arrange: A seed longer than a file name may be.
+    var seed = new string('s', 300);
+
+    // Act
+    var code = Main("dump", "--text-seed", seed, "--difficulty", "0", "--many-themes", "off", "--end-at-phase", "graph");
+
+    // Assert: The dump exists and holds the whole seed.
+    Assert.True(code == Program.ExitOk, $"Exit code: {code}.");
+    Assert.True(File.ReadAllText(Assert.Single(Dumps())).Contains($"seed `{seed}`"), "The dump lacks the seed.");
+  }
+
+  [Fact]
+  public void Main_DumpManyIndices_WritesOneDump()
+  {
+    // Arrange: Enough indices to make a joined name too long.
+    var indices = Enumerable.Range(1_000_000_000, 30).Select(index => index.ToString()).ToArray();
+
+    // Act
+    var code = Main(["dump", .. indices, "--difficulty", "0", "--end-at-phase", "graph"]);
+
+    // Assert: One dump holds every run.
+    Assert.True(code == Program.ExitOk, $"Exit code: {code}.");
+    var dump = File.ReadAllText(Assert.Single(Dumps()));
+    Assert.True(indices.All(index => dump.Contains($"seed `sweep-{index}`")), "The dump lacks a run.");
+  }
+
+  [Fact]
+  public void Main_DumpIndexWithBlankTextSeed_EndsWithBadArguments()
+  {
+    // Act
+    var code = Main("dump", "5", "--text-seed", "");
+
+    // Assert: Refused before anything is written.
+    Assert.True(code == Program.ExitBadArguments, $"Exit code: {code}.");
+    Assert.True(!Directory.EnumerateFileSystemEntries(_root).Any(), "Something was written.");
+  }
+}

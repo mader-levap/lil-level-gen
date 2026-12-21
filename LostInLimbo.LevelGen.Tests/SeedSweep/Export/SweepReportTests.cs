@@ -177,6 +177,88 @@ public sealed class SweepReportTests
     Assert.Contains("Issues", header);
   }
 
+  /// <summary>Reads CSV text: rows of fields, with quoted fields, doubled quotes and line breaks inside quotes.</summary>
+  private static List<List<string>> ReadCsv(string csv)
+  {
+    var rows = new List<List<string>> { new() };
+    var field = new System.Text.StringBuilder();
+    var quoted = false;
+    for (var i = 0; i < csv.Length; i++)
+    {
+      var ch = csv[i];
+      if (quoted)
+      {
+        if (ch != '"') field.Append(ch);
+        else if (i + 1 < csv.Length && csv[i + 1] == '"') field.Append(csv[++i]);
+        else quoted = false;
+      }
+      else if (ch == '"') quoted = true;
+      else if (ch is ',' or '\n')
+      {
+        rows[^1].Add(field.ToString());
+        field.Clear();
+        if (ch == '\n') rows.Add([]);
+      }
+      else if (ch != '\r') field.Append(ch);
+    }
+
+    rows.RemoveAt(rows.Count - 1); // the text ends with a line break
+    return rows;
+  }
+
+  [Theory]
+  [InlineData("a,b-1")]
+  [InlineData("say \"hi\"-1")]
+  [InlineData("two\nlines-1")]
+  [InlineData("two\rlines-1")]
+  [InlineData("plain-1")]
+  public void BuildCsv_SpecialCharactersInSeed_KeepColumnsAndSeed(string seed)
+  {
+    // Arrange: A run with the seed, then an ordinary one.
+    var record = Run(1, 0.2);
+    record.Seed = seed;
+
+    // Act: Build the CSV and read it back.
+    var rows = ReadCsv(SweepReport.BuildCsv([record, Run(2, 0.2)]));
+
+    // Assert: Two data rows as wide as the header, with the seed unchanged.
+    Assert.True(rows.Count == 3, $"Rows: {rows.Count}.");
+    Assert.True(rows.All(row => row.Count == rows[0].Count), $"Columns: {string.Join(", ", rows.Select(row => row.Count))}.");
+    var read = rows[1][rows[0].IndexOf("Seed")];
+    Assert.True(read == seed, $"Seed read back: '{read}'.");
+  }
+
+  [Fact]
+  public void BuildCsv_OrdinarySeed_IsNotQuoted()
+  {
+    // Arrange
+    var record = Run(1, 0.2);
+    record.Seed = "sweep-1";
+
+    // Act
+    var csv = SweepReport.BuildCsv([record]);
+
+    // Assert: Quotes appear only where they are needed.
+    Assert.True(csv.Contains(",sweep-1,"), $"CSV: {csv}");
+  }
+
+  [Theory]
+  [InlineData("\r\n")]
+  [InlineData("\n")]
+  [InlineData("\r")]
+  public void BuildReports_LineBreakInError_StaysInOneTableRow(string lineBreak)
+  {
+    // Arrange: .NET puts the actual value of a bad argument on a second line of the message.
+    var record = Run(1, 0.2);
+    record.Error($"exception: out of range{lineBreak}Actual value");
+
+    // Act
+    var report = SweepReport.BuildReports(new SweepResult([record], []), TimeSpan.FromSeconds(1), "").Main;
+
+    // Assert: One row holds the whole message.
+    Assert.True(report.Contains("| 1 | `exception: out of range Actual value` |"), report);
+  }
+
   #region Report split
 
   [Fact]

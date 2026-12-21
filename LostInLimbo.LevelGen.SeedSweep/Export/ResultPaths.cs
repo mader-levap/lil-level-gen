@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using LostInLimbo.LevelGen.SeedSweep.Data;
 
 namespace LostInLimbo.LevelGen.SeedSweep.Export;
 
@@ -10,6 +11,12 @@ internal static class ResultPaths
   public const string ResultsFolderName = "TestResults";
   /// <summary>Folder name format of one invocation, local time.</summary>
   public const string FolderTimestampFormat = "yyyyMMdd-HHmmss";
+
+  /// <summary>
+  /// Longest text seed or index list used in a dump's file name, in UTF-16 units. File systems
+  /// allow 255 characters or bytes; UTF-8 needs at most 3 bytes per unit.
+  /// </summary>
+  public const int MaxDumpNameLength = 60;
 
   /// <summary>
   /// Default output root: <c>&lt;project folder&gt;/TestResults</c>. The project folder is baked
@@ -45,5 +52,40 @@ internal static class ResultPaths
 
     Directory.CreateDirectory(path);
     return path;
+  }
+
+  /// <summary>
+  /// File name of a dump: <c>dump-seed-&lt;text seed&gt;.md</c> or <c>dump-&lt;index&gt;-&lt;index&gt;….md</c>.
+  /// </summary>
+  /// <remarks>
+  /// A seed or index list longer than <see cref="MaxDumpNameLength"/> is shortened, so different
+  /// dumps may share a name; each has its own folder, and the file holds the whole seeds.
+  /// </remarks>
+  /// <param name="options">Dump options with a text seed or run indices.</param>
+  /// <returns>File name valid on this system.</returns>
+  public static string DumpFileName(SweepOptions options)
+  {
+    if (options is null) throw new ArgumentNullException(nameof(options));
+    if (options.DumpTextSeed is not null) return $"dump-seed-{SafeFileName(Shorten(options.DumpTextSeed))}.md";
+
+    var indices = string.Join("-", options.DumpIndices);
+    if (indices.Length > MaxDumpNameLength) indices = $"{options.DumpIndices[0]}-and-{options.DumpIndices.Count - 1}-more";
+    return $"dump-{indices}.md";
+  }
+
+  /// <summary>Cuts a long text to <see cref="MaxDumpNameLength"/>, never inside a surrogate pair, and marks it as cut.</summary>
+  private static string Shorten(string text)
+  {
+    if (text.Length <= MaxDumpNameLength) return text;
+
+    var length = char.IsHighSurrogate(text[MaxDumpNameLength - 1]) ? MaxDumpNameLength - 1 : MaxDumpNameLength;
+    return text[..length] + "-cut";
+  }
+
+  /// <summary>Replaces characters not allowed in file names.</summary>
+  private static string SafeFileName(string text)
+  {
+    var invalid = Path.GetInvalidFileNameChars();
+    return new string(text.Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray());
   }
 }

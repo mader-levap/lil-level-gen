@@ -27,7 +27,7 @@ internal static class Program
   /// <summary>Entry point.</summary>
   /// <param name="args">Command-line arguments.</param>
   /// <returns>Exit code, see <see cref="ExitOk"/>, <see cref="ExitErrors"/>, <see cref="ExitBadArguments"/>.</returns>
-  private static int Main(string[] args)
+  internal static int Main(string[] args)
   {
     var parsed = SweepOptionsParser.Parse(args);
     if (!parsed.Success)
@@ -120,22 +120,14 @@ internal static class Program
       else text.Append(GraphDumper.Dump(spec, config, world?.Graph, record));
     }
 
+    // Printed before the files are written, so a write error doesn't lose the dump.
+    Console.Write(text);
     var folder = ResultPaths.CreateRunFolder(outputRoot, DateTime.Now);
-    var fileName = options.DumpTextSeed is not null
-      ? $"dump-seed-{SafeFileName(options.DumpTextSeed)}.md"
-      : $"dump-{string.Join("-", options.DumpIndices)}.md";
+    var fileName = ResultPaths.DumpFileName(options);
     File.WriteAllText(Path.Combine(folder, fileName), $"# Seed sweep dump{Environment.NewLine}{Environment.NewLine}Command line: `{commandLine}`{Environment.NewLine}{Environment.NewLine}{text}");
     File.WriteAllText(Path.Combine(folder, SweepReports.OptionsFileName), SweepReport.BuildOptions(options, commandLine, typeof(LevelGenConfig).Assembly.Location));
 
-    Console.Write(text);
     Console.WriteLine($"Dump written to {Path.Combine(folder, fileName)}");
     return hasErrors ? ExitErrors : ExitOk;
-  }
-
-  /// <summary>Replaces characters not allowed in file names.</summary>
-  private static string SafeFileName(string text)
-  {
-    var invalid = Path.GetInvalidFileNameChars();
-    return new string(text.Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray());
   }
 }

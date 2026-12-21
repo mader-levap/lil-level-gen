@@ -307,10 +307,15 @@ internal static class SweepOptionsParser
     if (options.Command != EnSweepCommand.Dump)
     {
       if (options.DumpTextSeed is not null) errors.Add("--text-seed is only valid with dump.");
+      // The sum is computed as long: it may be above the largest int.
+      if (options.StartIndex + (long)options.Runs - 1 > int.MaxValue)
+        errors.Add($"--start-index plus --runs is too large: the last run index must not exceed {Invariant(int.MaxValue)}.");
       return;
     }
 
-    var hasSeed = !string.IsNullOrWhiteSpace(options.DumpTextSeed);
+    // A blank seed counts as given, here and when the dump runs, and is an error of its own.
+    var hasSeed = options.DumpTextSeed is not null;
+    if (hasSeed && string.IsNullOrWhiteSpace(options.DumpTextSeed)) errors.Add("--text-seed must not be empty.");
     if (hasSeed == options.DumpIndices.Count > 0)
       errors.Add("dump needs either run indices or --text-seed (not both).");
 

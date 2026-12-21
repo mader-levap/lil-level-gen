@@ -339,6 +339,45 @@ public sealed class SweepOptionsParserTests
       Assert.Equal(2, result.Errors.Count);
     }
 
+    [Theory]
+    [InlineData("dump", "5", "--text-seed", "")]
+    [InlineData("dump", "5", "--text-seed", " ")]
+    [InlineData("dump", "--text-seed", "", "--difficulty", "5", "--many-themes", "on")]
+    public void Parse_BlankTextSeed_ReturnsError(params string[] args)
+    {
+      // Act: Text seed given but blank, with and without an index.
+      var result = SweepOptionsParser.Parse(args);
+
+      // Assert: The error names the option, instead of the seed counting as not given.
+      Assert.True(result.Errors.Contains("--text-seed must not be empty."), $"Errors: {string.Join(" | ", result.Errors)}");
+    }
+
+    [Theory]
+    [InlineData("2147483647", "1", true)]
+    [InlineData("2147483638", "10", true)]
+    [InlineData("2147483647", "2", false)]
+    [InlineData("2147483638", "11", false)]
+    [InlineData("2147483647", "2147483647", false)]
+    public void Parse_LastRunIndex_MustFitInt(string startIndex, string runs, bool accepted)
+    {
+      // Act: A sweep whose last index is at or above the largest integer.
+      var result = SweepOptionsParser.Parse(["--start-index", startIndex, "--runs", runs]);
+
+      // Assert: Only an index above it is refused, naming both options.
+      Assert.True(result.Success == accepted, $"Errors: {string.Join(" | ", result.Errors)}");
+      if (!accepted) Assert.True(result.Errors.Single().Contains("--start-index plus --runs"), $"Error: {result.Errors[0]}");
+    }
+
+    [Fact]
+    public void Parse_DumpWithLargeStartIndex_IgnoresIt()
+    {
+      // Act: A dump uses neither the start index nor the number of runs.
+      var result = SweepOptionsParser.Parse(["dump", "5", "--start-index", "2147483647"]);
+
+      // Assert: Accepted.
+      Assert.True(result.Success, $"Errors: {string.Join(" | ", result.Errors)}");
+    }
+
     [Fact]
     public void Parse_SeveralProblems_ReportsAll()
     {

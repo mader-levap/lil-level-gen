@@ -33,12 +33,13 @@ Baseline:
 | BUG-12 | Low | Fixed | Elapsed time drops to zero when a run is resumed |
 | BUG-13 | Low | Fixed | Text seed with a broken Unicode character fails with an undocumented exception |
 | BUG-14 | Low | Fixed | Pictures: `draw --out x.png` deletes the picture it just wrote |
-| BUG-15 | Low | Confirmed | SeedSweep: some accepted arguments crash it or break its table |
+| BUG-15 | Low | Fixed | SeedSweep: some accepted arguments crash it or break its table |
 | BUG-16 | Low | Confirmed | `GENERATOR.md` gives the wrong size cap |
+| BUG-17 | Low | By reading | SeedSweep: the reproduce command doesn't quote characters special to a shell |
 
 Suggested order of fixing:
 
-1. BUG-01 to BUG-14: done.
+1. BUG-01 to BUG-15: done.
 2. The rest whenever convenient.
 
 ## Progress
@@ -202,20 +203,30 @@ Suggested order of fixing:
 
 ### BUG-15: SeedSweep: some accepted arguments crash it or break its table
 
-- Severity: Low (tool). Status: Confirmed.
+- Severity: Low (tool). Status: Fixed.
 - Where and scenarios (first three: unhandled exception):
-  - `dump 5 --text-seed ""`: the parser treats an empty seed as not given (`LostInLimbo.LevelGen.SeedSweep/Cli/SweepOptionsParser.cs:313`), but the run only checks for null (`LostInLimbo.LevelGen.SeedSweep/Program.cs:105`).
-  - `--start-index 2147483647 --runs 2`: the run index overflows (`LostInLimbo.LevelGen.SeedSweep/Runner/SweepRunner.cs:68`).
-  - `dump --text-seed <300 characters>`: the seed becomes the file name, which is too long (`LostInLimbo.LevelGen.SeedSweep/Program.cs:125`). The dump is lost, because it is printed only after the file is written. A long list of indices has the same problem.
-  - `--seed-prefix a,b`: the seed is not quoted in `runs.csv`, so data rows have 70 columns under a 69-column header (`LostInLimbo.LevelGen.SeedSweep/Export/SweepReport.cs:78`).
-- Fix: use one "has a seed" rule in both places, reject `StartIndex + Runs` over `int.MaxValue`, shorten the file name, and quote text columns.
+  - `dump 5 --text-seed ""`: the parser treats an empty seed as not given (`Validate` in `LostInLimbo.LevelGen.SeedSweep/Cli/SweepOptionsParser.cs`), but the run only checks for null (`RunDump` in `LostInLimbo.LevelGen.SeedSweep/Program.cs`).
+  - `--start-index 2147483647 --runs 2`: the run index overflows (`RunAll` in `LostInLimbo.LevelGen.SeedSweep/Runner/SweepRunner.cs`).
+  - `dump --text-seed <300 characters>`: the seed becomes the file name, which is too long (`RunDump`). The dump is lost, because it is printed only after the file is written. A long list of indices has the same problem.
+  - `--seed-prefix a,b`: the seed is not quoted in `runs.csv`, so data rows have 70 columns under a 69-column header (`BuildCsv` in `LostInLimbo.LevelGen.SeedSweep/Export/SweepReport.cs`).
+- Fix: the parser refuses a blank `--text-seed` and a last run index over `int.MaxValue`; `ResultPaths.DumpFileName` shortens long names, and the dump is printed before it is written; `runs.csv` quotes values that need it.
 - Test: one per scenario.
+- Also found while fixing: a line break in an error message (some .NET messages have one) broke the Markdown tables of the reports. It now becomes a space.
 
 ### BUG-16: `GENERATOR.md` gives the wrong size cap
 
-- Severity: Low (documentation). Status: Confirmed.
+- Severity: Low (documentation). Status: Fixed.
 - Where: `Docs/GENERATOR.md:38` says 100; `Data/Config/Graph/CnfGraph.cs:31` has `MaxSize = 110`, as does `OBSTACLES.md`.
 - Fix: change the document to 110.
+
+### BUG-17: SeedSweep: the reproduce command doesn't quote characters special to a shell
+
+- Severity: Low (tool). Status: By reading.
+- Where: `JoinArguments` in `LostInLimbo.LevelGen.SeedSweep/Cli/SweepOptionsParser.cs`.
+- What: the "Reproduce" command in `options.md` quotes only arguments with white space or quotes. Others special to a shell (`|`, `&`, `;`, `$`, a backtick, `*`, `<`) stay as they are.
+- Scenario: `--seed-prefix "a|b"` gives a command that pipes into `b` when pasted.
+- Fix: quote every argument with a character outside a safe set, in single quotes, since double quotes still expand `$` and backticks.
+- Test: arguments with each of those characters.
 
 ## Open questions
 

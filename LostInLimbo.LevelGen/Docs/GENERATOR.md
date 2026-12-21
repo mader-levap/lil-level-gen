@@ -35,7 +35,7 @@ Configuration must be (de)serializable to/from JSON.
   - `CnfStyle`: Style configuration. Currently placeholder.
   - `CnfGraph`: Graph configuration. Builders interpret these settings.
     - `Builder`: Which graph builder to use (`OneNode`, `Simple` or `Linear`; `OneNode` is the default). More builders will come.
-    - `Size`: Size of the graph. Usually the number of nodes. Soft cap - the builder is allowed to add more nodes if a small number of nodes makes it impossible to make the graph while fulfilling other settings. The hard cap is 100 (`CnfGraph.MaxSize`).
+    - `Size`: Size of the graph. Usually the number of nodes. Soft cap - the builder is allowed to add more nodes if a small number of nodes makes it impossible to make the graph while fulfilling other settings. The hard cap is 110 (`CnfGraph.MaxSize`).
     - `Connectivity`: General connectivity of the graph. It is not the number of relationships between nodes, at least not directly.
     - `Complexity`: General complexity of the graph. Usually the number of obstacles.
     - `ProcOpts` (`CnfProcOpt`): Options of the graph processors. One section per processor; sections left out keep defaults matching the hardcoded values used before options became configurable. Ignored by builders that run no processors (`OneNode`).
