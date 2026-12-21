@@ -1,6 +1,7 @@
 using LostInLimbo.LevelGen.Tests.Helpers;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Internal.Generator.Validation;
+using LostInLimbo.LevelGen.Tests.Generator.Graph;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Validation;
 
@@ -69,7 +70,7 @@ public sealed class IssueCollectorTests
 
     // Act: Report five errors of one code.
     for (var i = 0; i < 5; i++)
-      collector.Error(EnIssueCode.DebugFailure, $"Broken {i}.", LilIssueSubject.Node(Guid.NewGuid()));
+      collector.Error(EnIssueCode.DebugFailure, $"Broken {i}.", LilIssueSubject.Node(GraphTestCreate.Id(i + 1)));
     var result = collector.ToResult();
 
     // Assert: The first two are kept, then one summary naming the 3 omitted, without subjects.

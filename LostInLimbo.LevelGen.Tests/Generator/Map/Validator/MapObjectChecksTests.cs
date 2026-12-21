@@ -10,6 +10,7 @@ using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using LostInLimbo.LevelGen.Tests.Generator.Graph;
 using static LostInLimbo.LevelGen.Tests.Generator.Map.Validator.MapValidatorFixtures;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.Annexed;
@@ -118,7 +119,7 @@ public sealed class MapObjectChecksTests
     {
       // Arrange: A lock with an undefined type.
       var map = Annexed.Create();
-      map.Openings[0].Locks = [new LilCondition { Type = (EnConditionType)9, RequiresPoi = Guid.NewGuid() }];
+      map.Openings[0].Locks = [new LilCondition { Type = (EnConditionType)9, RequiresPoi = GraphTestCreate.Id(1) }];
 
       // Act/Assert: Reported.
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Opening(1));
@@ -173,7 +174,7 @@ public sealed class MapObjectChecksTests
     {
       // Arrange: A removed opening with an undefined kind, a bad inset and unsorted locks.
       var map = Annexed.Create();
-      var poi = Guid.NewGuid();
+      var poi = GraphTestCreate.Id(1);
       map.Openings.Add(new LilOpening
       {
         Id = 2, Removed = true, SpaceId = 1, Rect = DoorRect, Kind = (EnOpeningKind)99, Inset = new LilInset(-1, 0, 0, 0),
@@ -1529,7 +1530,7 @@ public sealed class MapObjectChecksTests
     {
       // Arrange: The PoiId.
       var map = Storey.Create();
-      map.Entities[index].PoiId = poiId switch { "null" => null, "empty" => Guid.Empty, _ => Guid.NewGuid() };
+      map.Entities[index].PoiId = poiId switch { "null" => null, "empty" => Guid.Empty, _ => GraphTestCreate.Id(99) };
 
       // Act/Assert: Reported.
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityPoiMismatch, LilIssueSubject.Entity(index + 1));

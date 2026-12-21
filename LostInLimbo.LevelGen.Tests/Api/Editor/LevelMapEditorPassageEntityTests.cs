@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using LostInLimbo.LevelGen.Tests.Generator.Graph;
 using static LostInLimbo.LevelGen.Tests.Helpers.RemovalHelpers;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.HallCellar;
 
@@ -58,7 +59,7 @@ public sealed class LevelMapEditorPassageEntityTests
     {
       // Arrange: Editor with two areas.
       var editor = NewEditor();
-      var edge = Guid.NewGuid();
+      var edge = GraphTestCreate.Id(1);
       var region = new LilFaceRect(EnDimension.Z, 0, 0, 0, 2, 2);
 
       // Act: Add a one-way secret door with a region and a graph edge.
@@ -170,7 +171,7 @@ public sealed class LevelMapEditorPassageEntityTests
     {
       // Arrange: Editor with owned cells and one POI entity.
       var editor = NewEditor();
-      var poi = Guid.NewGuid();
+      var poi = GraphTestCreate.Id(1);
       var poiSpec = Prop with { Kind = EnEntityKind.Poi, PoiId = poi };
       editor.AddEntity(poiSpec);
 
@@ -313,7 +314,7 @@ public sealed class LevelMapEditorPassageEntityTests
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Type = 0 }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Type = 99 }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Kind = EnEntityKind.Poi }));
-      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { PoiId = Guid.NewGuid() }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { PoiId = GraphTestCreate.Id(1) }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Kind = EnEntityKind.Poi, PoiId = Guid.Empty }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Anchor = new LilPoint(beyond, 0, 0), Position = new Vector3(beyond, 0, 0) }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Position = new Vector3(float.NaN, 1.5f, 0.5f) }));
@@ -367,7 +368,7 @@ public sealed class LevelMapEditorPassageEntityTests
     {
       // Arrange: A POI entity with a piece, and a piece of another entity.
       var editor = NewHouseEditor();
-      var poi = Guid.NewGuid();
+      var poi = GraphTestCreate.Id(1);
       var spec = new LilEntitySpec { Kind = EnEntityKind.Poi, PoiId = poi, Type = TestMaps.EntityType(editor, "poi.key"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) };
       var entity = editor.AddEntity(spec);
       var other = editor.AddEntity(spec with { Kind = EnEntityKind.Prop, PoiId = null, Type = TestMaps.PointEntityType(editor, "prop.other") });
@@ -390,7 +391,7 @@ public sealed class LevelMapEditorPassageEntityTests
     {
       // Arrange: A POI entity.
       var editor = NewHouseEditor();
-      var spec = new LilEntitySpec { Kind = EnEntityKind.Poi, PoiId = Guid.NewGuid(), Type = TestMaps.EntityType(editor, "poi.key"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) };
+      var spec = new LilEntitySpec { Kind = EnEntityKind.Poi, PoiId = GraphTestCreate.Id(1), Type = TestMaps.EntityType(editor, "poi.key"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) };
       editor.RemoveEntity(editor.AddEntity(spec));
 
       // Act: Realize the POI again with the same editor.

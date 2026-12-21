@@ -252,7 +252,7 @@ public sealed class MapSerializationTests
       // Arrange: The fixture with a second lock on its first locked opening.
       var map = TestMaps.FullyPopulated.Create();
       var opening = map.Openings.First(item => item.Locks.Count > 0);
-      opening.Locks.Add(new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = Guid.NewGuid() });
+      opening.Locks.Add(new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = new Guid("0b6f2c1e-4d5a-4f7b-9c3e-2a1d8e6f5b40") });
 
       // Act: Save and load it.
       var loaded = Load(Save(map)).Map.Openings[opening.Id - 1];

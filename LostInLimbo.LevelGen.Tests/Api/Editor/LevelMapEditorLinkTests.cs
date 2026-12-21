@@ -6,6 +6,7 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using LostInLimbo.LevelGen.Tests.Generator.Graph;
 
 namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 
@@ -364,7 +365,7 @@ public sealed class LevelMapEditorLinkTests
     {
       // Arrange: Lamp 1, and a POI entity (2) bound to it.
       var editor = RoomWithLamps(1);
-      var poi = Guid.NewGuid();
+      var poi = GraphTestCreate.Id(1);
       editor.AddEntity(Lamp(1) with { Kind = EnEntityKind.Poi, PoiId = poi });
       editor.AddLink(Bound(1, 2));
 

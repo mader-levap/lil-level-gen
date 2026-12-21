@@ -22,16 +22,10 @@ public sealed class LilIssueSubjectTests
   [Fact]
   public void GraphFactories_SetOnlyKindAndGraphId()
   {
-    // Act: Graph subjects.
-    var node = LilIssueSubject.Node(SomeId);
-    var edge = LilIssueSubject.Edge(SomeId);
-    var poi = LilIssueSubject.Poi(SomeId);
-
-    // Assert: Kind and graph id; map fields default.
-    Assert.Equal((EnIssueSubjectKind.Node, SomeId), (node.Kind, node.GraphId));
-    Assert.Equal((EnIssueSubjectKind.Edge, SomeId), (edge.Kind, edge.GraphId));
-    Assert.Equal((EnIssueSubjectKind.Poi, SomeId), (poi.Kind, poi.GraphId));
-    Assert.Equal((0, 0, (LilBox?)null, (LilFaceRect?)null), (node.MapId, node.SpaceId, node.Box, node.Rect));
+    // Act/Assert: Each factory sets its kind and graph id; map fields stay default.
+    AssertGraphId(LilIssueSubject.Node(SomeId), EnIssueSubjectKind.Node);
+    AssertGraphId(LilIssueSubject.Edge(SomeId), EnIssueSubjectKind.Edge);
+    AssertGraphId(LilIssueSubject.Poi(SomeId), EnIssueSubjectKind.Poi);
   }
 
   [Fact]
@@ -115,6 +109,17 @@ public sealed class LilIssueSubjectTests
   }
 
   #endregion
+
+  /// <summary>Asserts a graph subject that names <see cref="SomeId"/>.</summary>
+  private static void AssertGraphId(LilIssueSubject subject, EnIssueSubjectKind kind)
+  {
+    Assert.Equal(kind, subject.Kind);
+    Assert.Equal(SomeId, subject.GraphId);
+    Assert.Equal(0, subject.MapId);
+    Assert.Equal(0, subject.SpaceId);
+    Assert.Null(subject.Box);
+    Assert.Null(subject.Rect);
+  }
 
   /// <summary>Asserts a map object or table subject.</summary>
   private static void AssertMapId(LilIssueSubject subject, EnIssueSubjectKind kind, int mapId)

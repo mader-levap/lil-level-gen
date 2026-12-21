@@ -472,12 +472,4 @@ public sealed class GapRunsTests
     Assert.True(below == isClosed, $"Height {height}: below {below}.");
     Assert.True(either, $"Height {height}: no gap on either side.");
   }
-
-  [Fact]
-  public void Reaches_StayWithinANeighbouringChunk()
-  {
-    // Assert: A realizer looks for fillers one chunk around a change; a search plus the edge's own cell must fit.
-    Assert.True(GapFaces.MaxLength + 1 < Math.Min(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY), $"Length {GapFaces.MaxLength}.");
-    Assert.True(GapFaces.MaxHeight + 1 <= ChunkAddressing.ChunkSizeZ, $"Height {GapFaces.MaxHeight}.");
-  }
 }

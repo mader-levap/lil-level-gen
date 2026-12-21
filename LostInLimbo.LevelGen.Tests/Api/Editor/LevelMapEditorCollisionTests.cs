@@ -6,6 +6,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using LostInLimbo.LevelGen.Tests.Generator.Graph;
 
 namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 
@@ -376,7 +377,7 @@ public sealed class LevelMapEditorCollisionTests
     {
       // Arrange: A POI chest (a lamp-sized body) realized; a second entity realizing the same POI at the same spot.
       var editor = NewRoom();
-      var poi = Guid.NewGuid();
+      var poi = GraphTestCreate.Id(1);
       var chest = LampSpec with { Kind = EnEntityKind.Poi, PoiId = poi };
       editor.AddEntity(chest);
 

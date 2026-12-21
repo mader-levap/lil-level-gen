@@ -133,8 +133,8 @@ public sealed class GraphIndexTests
     /// <summary>Identifier of a node that is not in any test graph.</summary>
     private static readonly Guid Unknown = new("00000000-0000-0000-0000-0000000000ff");
 
-    /// <summary>Creates an edge between two nodes; the identifier is irrelevant to counting.</summary>
-    private static LilEdge Edge(Guid from, Guid to) => new() { Id = Guid.NewGuid(), From = from, To = to };
+    /// <summary>Creates an edge between two nodes; the identifier is irrelevant to counting, but unique within a graph.</summary>
+    private static LilEdge Edge(int id, Guid from, Guid to) => new() { Id = GraphTestCreate.Id(id), From = from, To = to };
 
     [Fact]
     public void CountDegreesById_CountsBothEndsAndParallelEdges()
@@ -144,7 +144,7 @@ public sealed class GraphIndexTests
       var graph = new LilGraph
       {
         Nodes = [Node(High), Node(Low), Node(Mid), Node(isolated)],
-        Edges = [Edge(Low, Mid), Edge(Mid, Low), Edge(Mid, High)],
+        Edges = [Edge(101, Low, Mid), Edge(102, Mid, Low), Edge(103, Mid, High)],
       };
 
       // Act: Count.
@@ -167,7 +167,7 @@ public sealed class GraphIndexTests
       var graph = new LilGraph
       {
         Nodes = [Node(Low)],
-        Edges = [unknownFrom ? Edge(Unknown, Low) : Edge(Low, Unknown)],
+        Edges = [unknownFrom ? Edge(101, Unknown, Low) : Edge(101, Low, Unknown)],
       };
 
       // Act: Count.
@@ -191,7 +191,7 @@ public sealed class GraphIndexTests
     {
       // Arrange: Unsorted graph (High, Low, Mid) with a triangle plus a second High-Low edge.
       var graph = CreateUnsortedGraph();
-      graph.Edges.Add(Edge(Low, High));
+      graph.Edges.Add(Edge(101, Low, High));
 
       // Act: Count.
       var degrees = GraphIndex.CountDegreesByIndex(graph);
@@ -204,7 +204,7 @@ public sealed class GraphIndexTests
     public void CountDegreesByIndex_WithUnknownEndpoint_ThrowsInvalidOperationException()
     {
       // Arrange: An edge to a node outside the graph.
-      var graph = new LilGraph { Nodes = [Node(Low)], Edges = [Edge(Low, Unknown)] };
+      var graph = new LilGraph { Nodes = [Node(Low)], Edges = [Edge(101, Low, Unknown)] };
 
       // Act/Assert: The strict variant refuses it.
       Assert.Throws<InvalidOperationException>(() => GraphIndex.CountDegreesByIndex(graph));

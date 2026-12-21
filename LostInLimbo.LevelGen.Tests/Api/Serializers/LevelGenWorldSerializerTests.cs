@@ -369,7 +369,7 @@ public sealed class LevelGenWorldSerializerTests
       var nullNodes = new LilWorld();
       nullNodes.Graph.Nodes = null!;
       var nullPois = new LilWorld();
-      nullPois.Graph.Nodes.Add(new LilNode { Id = Guid.NewGuid(), RelSize = 1, MaxEdges = -1, Pois = null! });
+      nullPois.Graph.Nodes.Add(new LilNode { Id = new Guid("00000000-0000-0000-0000-00000000000a"), RelSize = 1, MaxEdges = -1, Pois = null! });
 
       // Act/Assert: Each is rejected naming the world.
       foreach (var world in new[] { nullGraph, nullNodes, nullPois })

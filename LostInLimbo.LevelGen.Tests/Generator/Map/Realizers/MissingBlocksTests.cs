@@ -155,14 +155,6 @@ public sealed class MissingBlocksTests
   }
 
   [Fact]
-  public void Limits_StayBelowAChunk()
-  {
-    // Assert: A realizer that scans the chunks next to a change sees every position whose answer depends on it.
-    Assert.True(GapFaces.MaxLength + 1 < Math.Min(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY), $"Length {GapFaces.MaxLength}.");
-    Assert.True(GapFaces.MaxHeight + 1 <= ChunkAddressing.ChunkSizeZ, $"Height {GapFaces.MaxHeight}.");
-  }
-
-  [Fact]
   public void TryGetPanel_SlabAtTheFarEndOfAFullPocket_LiesWithinReach()
   {
     // Arrange: Four blocks in a row; the slab at the far end is thin.

@@ -196,15 +196,11 @@ public sealed class SeedDerivationTests
     [Theory]
     [InlineData("mordor")]
     [InlineData("MORDOR")]
-    [InlineData("")]
     [InlineData("a much longer seed text with spaces and punctuation!")]
     [InlineData("Poznań 日本語")]
     [InlineData("ǅungla")]
     public void FromText_WithSameText_IsDeterministic(string text)
     {
-      // Arrange: Empty and whitespace inputs are rejected, so skip them here.
-      if (string.IsNullOrWhiteSpace(text)) return;
-
       // Act: Hash the same text twice.
       var first = SeedDerivation.FromText(text);
       var second = SeedDerivation.FromText(text);

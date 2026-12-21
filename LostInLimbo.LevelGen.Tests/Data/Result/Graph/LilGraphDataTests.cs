@@ -1,5 +1,6 @@
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
+using static LostInLimbo.LevelGen.Tests.Generator.Graph.GraphTestCreate;
 
 namespace LostInLimbo.LevelGen.Tests.Data.Result.Graph;
 
@@ -40,10 +41,10 @@ public sealed class LilGraphDataTests
     public void LilGraph_WithBuiltGraph_ExposesNodesAndEdges()
     {
       // Arrange: Small graph: start room, key room, exit behind door requiring the key.
-      var startId = Guid.NewGuid();
-      var keyNodeId = Guid.NewGuid();
-      var keyPoiId = Guid.NewGuid();
-      var exitId = Guid.NewGuid();
+      var startId = Id(1);
+      var keyNodeId = Id(2);
+      var keyPoiId = Id(3);
+      var exitId = Id(4);
       var graph = new LilGraph
       {
         Nodes =
@@ -53,7 +54,7 @@ public sealed class LilGraphDataTests
             Id = startId,
             RelSize = NodeRelSize,
             MaxEdges = NodeMaxEdges,
-            Pois = [new LilPoi { Id = Guid.NewGuid(), Type = EnPoiType.Start }],
+            Pois = [new LilPoi { Id = Id(5), Type = EnPoiType.Start }],
           },
           new LilNode
           {
@@ -67,15 +68,15 @@ public sealed class LilGraphDataTests
             Id = exitId,
             RelSize = NodeRelSize,
             MaxEdges = NodeMaxEdges,
-            Pois = [new LilPoi { Id = Guid.NewGuid(), Type = EnPoiType.Exit }],
+            Pois = [new LilPoi { Id = Id(6), Type = EnPoiType.Exit }],
           },
         ],
         Edges =
         [
-          new LilEdge { Id = Guid.NewGuid(), From = startId, To = keyNodeId },
+          new LilEdge { Id = Id(7), From = startId, To = keyNodeId },
           new LilEdge
           {
-            Id = Guid.NewGuid(),
+            Id = Id(8),
             From = keyNodeId,
             To = exitId,
             Conditions = [new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = keyPoiId }],
@@ -104,7 +105,7 @@ public sealed class LilGraphDataTests
     public void LilNode_WithRequiredMembersOnly_HasEmptyPoisList()
     {
       // Arrange/Act: Create node with only the required members set.
-      var node = new LilNode { Id = Guid.NewGuid(), RelSize = NodeRelSize, MaxEdges = NodeMaxEdges };
+      var node = new LilNode { Id = Id(1), RelSize = NodeRelSize, MaxEdges = NodeMaxEdges };
 
       // Assert: Required members hold given values; Pois list is present and empty, never null.
       Assert.NotNull(node.Pois);
@@ -118,7 +119,7 @@ public sealed class LilGraphDataTests
     public void LilNode_WithRequiredMembersOnly_HasEmptyReach()
     {
       // Arrange/Act: Create node with only the required members set.
-      var node = new LilNode { Id = Guid.NewGuid(), RelSize = NodeRelSize, MaxEdges = NodeMaxEdges };
+      var node = new LilNode { Id = Id(1), RelSize = NodeRelSize, MaxEdges = NodeMaxEdges };
 
       // Assert: Reach dictionary is present and empty, never null; the metadata pass fills
       // it later (and it is mutable in place, like Pois).
@@ -130,7 +131,7 @@ public sealed class LilGraphDataTests
     public void LilNode_WithRequiredMembersOnly_HasEmptyOpenReach()
     {
       // Arrange/Act: Create node with only the required members set.
-      var node = new LilNode { Id = Guid.NewGuid(), RelSize = NodeRelSize, MaxEdges = NodeMaxEdges };
+      var node = new LilNode { Id = Id(1), RelSize = NodeRelSize, MaxEdges = NodeMaxEdges };
 
       // Assert: Open reach list is present and empty, never null; the metadata pass fills it later.
       Assert.NotNull(node.OpenReach);
@@ -141,11 +142,11 @@ public sealed class LilGraphDataTests
     public void LilNode_WithMultiplePois_ContainsAllPois()
     {
       // Arrange: Node with red and blue key in the same room.
-      var redKeyId = Guid.NewGuid();
-      var blueKeyId = Guid.NewGuid();
+      var redKeyId = Id(1);
+      var blueKeyId = Id(2);
       var node = new LilNode
       {
-        Id = Guid.NewGuid(),
+        Id = Id(3),
         RelSize = NodeRelSize,
         MaxEdges = NodeMaxEdges,
         Pois =
@@ -172,8 +173,8 @@ public sealed class LilGraphDataTests
     public void LilNode_WithSameData_ExposesEqualContents()
     {
       // Arrange: Same id and same POIs in two instances (separate list instances).
-      var id = Guid.NewGuid();
-      var poiId = Guid.NewGuid();
+      var id = Id(1);
+      var poiId = Id(2);
       var node1 = new LilNode
       {
         Id = id,
@@ -204,16 +205,16 @@ public sealed class LilGraphDataTests
       // Arrange: Node with a single POI.
       var node = new LilNode
       {
-        Id = Guid.NewGuid(),
+        Id = Id(1),
         RelSize = NodeRelSize,
         MaxEdges = NodeMaxEdges,
-        Pois = [new LilPoi { Id = Guid.NewGuid(), Type = EnPoiType.Goal }],
+        Pois = [new LilPoi { Id = Id(2), Type = EnPoiType.Goal }],
       };
 
       // Act: Add another POI via with-expression.
       var copy = node with
       {
-        Pois = [.. node.Pois, new LilPoi { Id = Guid.NewGuid(), Type = EnPoiType.Exit }],
+        Pois = [.. node.Pois, new LilPoi { Id = Id(3), Type = EnPoiType.Exit }],
       };
 
       // Assert: Copy has both POIs; original is unchanged.
@@ -229,9 +230,9 @@ public sealed class LilGraphDataTests
     public void LilEdge_WithRequiredMembersOnly_IsOpenBidirectional()
     {
       // Arrange/Act: Create edge with only the required members set.
-      var id = Guid.NewGuid();
-      var from = Guid.NewGuid();
-      var to = Guid.NewGuid();
+      var id = Id(1);
+      var from = Id(2);
+      var to = Id(3);
       var edge = new LilEdge { Id = id, From = from, To = to };
 
       // Assert: Required members hold given values; defaults describe an open, bidirectional passage.
@@ -247,13 +248,13 @@ public sealed class LilGraphDataTests
     public void LilEdge_WithMultipleConditions_RequiresBothKeys()
     {
       // Arrange: Two key POIs (red and blue) plus a door requiring both.
-      var redKeyId = Guid.NewGuid();
-      var blueKeyId = Guid.NewGuid();
+      var redKeyId = Id(1);
+      var blueKeyId = Id(2);
       var edge = new LilEdge
       {
-        Id = Guid.NewGuid(),
-        From = Guid.NewGuid(),
-        To = Guid.NewGuid(),
+        Id = Id(3),
+        From = Id(4),
+        To = Id(5),
         Direction = EnPassageDirection.OneWay,
         Conditions =
         [
@@ -278,11 +279,11 @@ public sealed class LilGraphDataTests
     {
       // Arrange: Single node holding both keys; two doors, each unlocked by a different key.
       // This is the motivating case for POI-level references: node-level would be ambiguous.
-      var redKeyId = Guid.NewGuid();
-      var blueKeyId = Guid.NewGuid();
+      var redKeyId = Id(1);
+      var blueKeyId = Id(2);
       var keyNode = new LilNode
       {
-        Id = Guid.NewGuid(),
+        Id = Id(3),
         RelSize = NodeRelSize,
         MaxEdges = NodeMaxEdges,
         Pois =
@@ -293,16 +294,16 @@ public sealed class LilGraphDataTests
       };
       var doorA = new LilEdge
       {
-        Id = Guid.NewGuid(),
+        Id = Id(4),
         From = keyNode.Id,
-        To = Guid.NewGuid(),
+        To = Id(5),
         Conditions = [new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = redKeyId }],
       };
       var doorB = new LilEdge
       {
-        Id = Guid.NewGuid(),
+        Id = Id(6),
         From = keyNode.Id,
-        To = Guid.NewGuid(),
+        To = Id(7),
         Conditions = [new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = blueKeyId }],
       };
 
@@ -320,15 +321,15 @@ public sealed class LilGraphDataTests
     public void LilEdge_WithSameData_ExposesEqualContents()
     {
       // Arrange: Same field values in two instances (separate list instances).
-      var id = Guid.NewGuid();
-      var from = Guid.NewGuid();
-      var to = Guid.NewGuid();
+      var id = Id(1);
+      var from = Id(2);
+      var to = Id(3);
       var edge1 = new LilEdge
       {
         Id = id,
         From = from,
         To = to,
-        Conditions = [new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = Guid.NewGuid() }],
+        Conditions = [new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = Id(4) }],
       };
       var edge2 = new LilEdge
       {
@@ -357,7 +358,7 @@ public sealed class LilGraphDataTests
     public void LilCondition_WithSameData_IsRecordEqual()
     {
       // Arrange: Same type and target POI.
-      var poi = Guid.NewGuid();
+      var poi = Id(1);
       var condition1 = new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = poi };
       var condition2 = new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = poi };
 

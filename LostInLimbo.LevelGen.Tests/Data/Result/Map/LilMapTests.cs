@@ -66,14 +66,17 @@ public sealed class LilMapTests
     Assert.Equal(EnPassageState.Planned, passage.State);
   }
 
+  /// <summary>Five areas; 2 and 4 are removed.</summary>
+  private static List<LilMapArea> AreasWithTombstones() =>
+  [
+    new() { Id = 1 }, new() { Id = 2, Removed = true }, new() { Id = 3 }, new() { Id = 4, Removed = true }, new() { Id = 5 },
+  ];
+
   [Fact]
   public void Live_SkipsRemovedObjectsAndKeepsOrder()
   {
     // Arrange: Areas with tombstones in between.
-    List<LilMapArea> areas =
-    [
-      new() { Id = 1 }, new() { Id = 2, Removed = true }, new() { Id = 3 }, new() { Id = 4, Removed = true }, new() { Id = 5 },
-    ];
+    var areas = AreasWithTombstones();
 
     // Act: Enumerate live areas.
     var live = areas.Live().Select(area => area.Id);
@@ -88,12 +91,6 @@ public sealed class LilMapTests
     // Act/Assert: The list is validated.
     Assert.Throws<ArgumentNullException>(() => MapObjects.Live<LilSpace>(null!));
   }
-
-  /// <summary>Five areas; 2 and 4 are removed.</summary>
-  private static List<LilMapArea> AreasWithTombstones() =>
-  [
-    new() { Id = 1 }, new() { Id = 2, Removed = true }, new() { Id = 3 }, new() { Id = 4, Removed = true }, new() { Id = 5 },
-  ];
 
   [Fact]
   public void LiveByIds_SkipsRemovedAndKeepsIdListOrder()

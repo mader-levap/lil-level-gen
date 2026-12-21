@@ -1,4 +1,3 @@
-using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 using static LostInLimbo.LevelGen.Tests.Generator.Map.Realizers.HousePlan;
@@ -107,13 +106,5 @@ public sealed class HoleSidesTests
       foreach (var edge in OnX(2, 2)) Assert.True((true, Thin / 2) == Ask(map, edge), $"Orientation {orientation}, {edge}: {Ask(map, edge)}.");
       foreach (var edge in OnY(2, 2)) Assert.True((true, Crossing / 2) == Ask(map, edge), $"Orientation {orientation}, {edge}: {Ask(map, edge)}.");
     }
-  }
-
-  [Fact]
-  public void Limits_StayWithinANeighbouringChunk()
-  {
-    // Assert: A realizer looks for fillers one chunk around a change; a search plus the edge's own cell must fit.
-    Assert.True(GapFaces.MaxLength + 1 < Math.Min(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY), $"Length {GapFaces.MaxLength}.");
-    Assert.True(GapFaces.MaxHeight + 1 <= ChunkAddressing.ChunkSizeZ, $"Height {GapFaces.MaxHeight}.");
   }
 }

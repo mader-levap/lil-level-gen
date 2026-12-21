@@ -53,11 +53,11 @@ public sealed class BinaryPrimitivesTests
     [Fact]
     public void ConditionList_RoundTrips()
     {
-      // Arrange: Two conditions with different POIs.
+      // Arrange: Two conditions with different POIs, the higher id first; every byte of an id differs, so none can be swapped unnoticed.
       List<LilCondition> conditions =
       [
-        new() { Type = EnConditionType.ReqSolution, RequiresPoi = Guid.NewGuid() },
-        new() { Type = EnConditionType.ReqSolution, RequiresPoi = Guid.NewGuid() },
+        new() { Type = EnConditionType.ReqSolution, RequiresPoi = new Guid("f1e2d3c4-b5a6-9788-796a-5b4c3d2e1f10") },
+        new() { Type = EnConditionType.ReqSolution, RequiresPoi = new Guid("01234567-89ab-cdef-1032-547698badcfe") },
       ];
       var data = Written(writer => BinaryWritePrimitives.WriteConditionList(writer, conditions, "Test.Conditions"));
 

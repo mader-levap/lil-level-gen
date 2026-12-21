@@ -230,7 +230,7 @@ public sealed class LevelGraphReachTests
       var graph = CreateEitherKeyGraph();
 
       // Act: Hold the exit POI and an id that exists nowhere, but no key.
-      var reached = LevelGraphReach.GetReachableNodes(graph, Id(StartPoi), [Id(15), Guid.NewGuid()]);
+      var reached = LevelGraphReach.GetReachableNodes(graph, Id(StartPoi), [Id(15), Id(99)]);
 
       // Assert: Same as holding nothing.
       Assert.Equal(Reach(graph), reached);

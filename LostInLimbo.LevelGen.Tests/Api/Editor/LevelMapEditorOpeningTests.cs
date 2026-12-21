@@ -11,6 +11,7 @@ using static LostInLimbo.LevelGen.Tests.Helpers.RemovalHelpers;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.HallGarden;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
+using LostInLimbo.LevelGen.Tests.Generator.Graph;
 
 namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 
@@ -333,7 +334,7 @@ public sealed class LevelMapEditorOpeningTests
     {
       // Arrange: Editor with the wall.
       var editor = NewEditor();
-      var poi = Guid.NewGuid();
+      var poi = GraphTestCreate.Id(1);
       var key = new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = poi };
 
       // Act/Assert: Null list, null entry, empty POI, undefined type, repeated lock.

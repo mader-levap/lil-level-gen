@@ -177,17 +177,5 @@ public sealed class LilResultTests
       // Assert: Subjects are part of equality.
       Assert.NotEqual(node, edge);
     }
-
-    [Fact]
-    public void Subject_Factories_SetKindAndGraphId()
-    {
-      // Arrange: Some id.
-      var id = new Guid(3, 0, 0, new byte[8]);
-
-      // Assert: Each factory sets its kind and leaves the map id at 0.
-      Assert.Equal(new LilIssueSubject(EnIssueSubjectKind.Node, id, 0), LilIssueSubject.Node(id));
-      Assert.Equal(new LilIssueSubject(EnIssueSubjectKind.Edge, id, 0), LilIssueSubject.Edge(id));
-      Assert.Equal(new LilIssueSubject(EnIssueSubjectKind.Poi, id, 0), LilIssueSubject.Poi(id));
-    }
   }
 }

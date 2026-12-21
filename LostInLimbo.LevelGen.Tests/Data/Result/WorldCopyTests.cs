@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using static LostInLimbo.LevelGen.Tests.Generator.Graph.GraphTestCreate;
 
 namespace LostInLimbo.LevelGen.Tests.Data.Result;
 
@@ -29,8 +30,8 @@ public sealed class WorldCopyTests
   /// <returns>World with data on all copy-relevant members.</returns>
   private static LilWorld PopulatedWorld()
   {
-    var startPoiId = Guid.NewGuid();
-    var keyPoiId = Guid.NewGuid();
+    var startPoiId = Id(11);
+    var keyPoiId = Id(12);
     return new LilWorld
     {
       Phase = EnPhase.Map,
@@ -40,7 +41,7 @@ public sealed class WorldCopyTests
         [
           new LilNode
           {
-            Id = Guid.NewGuid(),
+            Id = Id(1),
             RelSize = NodeRelSize,
             MaxEdges = NodeMaxEdges,
             Style = new LilStyle { Group = "Lobby" },
@@ -49,7 +50,7 @@ public sealed class WorldCopyTests
           },
           new LilNode
           {
-            Id = Guid.NewGuid(),
+            Id = Id(2),
             RelSize = NodeRelSize,
             MaxEdges = NodeMaxEdges,
             Secret = true,
@@ -59,19 +60,19 @@ public sealed class WorldCopyTests
           },
           new LilNode
           {
-            Id = Guid.NewGuid(),
+            Id = Id(3),
             RelSize = NodeRelSize,
             MaxEdges = NodeMaxEdges,
-            Pois = [new LilPoi { Id = Guid.NewGuid(), Type = EnPoiType.Exit }],
+            Pois = [new LilPoi { Id = Id(13), Type = EnPoiType.Exit }],
           },
         ],
         Edges =
         [
           new LilEdge
           {
-            Id = Guid.NewGuid(),
-            From = Guid.NewGuid(),
-            To = Guid.NewGuid(),
+            Id = Id(21),
+            From = Id(1),
+            To = Id(2),
             Direction = EnPassageDirection.OneWay,
             Chokepoint = true,
             Conditions = [new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = keyPoiId }],
@@ -296,8 +297,8 @@ public sealed class WorldCopyTests
     Assert.NotNull(copy);
     var copyNode = copy.Graph.Nodes[0];
     var startPoiId = Assert.Single(copyNode.Reach.Keys);
-    copyNode.Reach[startPoiId] = [Guid.NewGuid()];
-    copyNode.Reach[Guid.NewGuid()] = [];
+    copyNode.Reach[startPoiId] = [Id(98)];
+    copyNode.Reach[Id(99)] = [];
 
     // Assert: The source kept its original dictionary and required list; the copy's changes
     // are visible only on the copy's side.
@@ -319,7 +320,7 @@ public sealed class WorldCopyTests
     // Act: Copy, then change the copy's open reach list.
     var copy = WorldCopy.Copy(source);
     Assert.NotNull(copy);
-    copy.Graph.Nodes[1].OpenReach.Add(Guid.NewGuid());
+    copy.Graph.Nodes[1].OpenReach.Add(Id(99));
 
     // Assert: The source kept its single entry; the change is visible only on the copy.
     Assert.Single(source.Graph.Nodes[1].OpenReach);
