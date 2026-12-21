@@ -108,6 +108,7 @@ public sealed class EvalWeightsTests
 
     #endregion
   }
+
   /// <summary>Tests of weighted picks over float values.</summary>
   public sealed class FloatTests
   {

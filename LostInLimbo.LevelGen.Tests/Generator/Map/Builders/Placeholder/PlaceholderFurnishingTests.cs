@@ -536,7 +536,7 @@ public sealed class PlaceholderFurnishingTests
     public void ItemWithClearance_HasFrontClearance(string key)
     {
       var item = WithClearance(key);
-      var wardrobes = 0;
+      var found = 0;
       foreach (var seed in Enumerable.Range(0, 100))
       {
         // Arrange: A completed map.
@@ -545,7 +545,7 @@ public sealed class PlaceholderFurnishingTests
         // Act: Its items (wardrobes or bookcases) and their clearances.
         var placed = EntitiesOf(map, item);
         var clearances = EntitiesOf(map, item.FrontClearance!);
-        wardrobes += placed.Count;
+        found += placed.Count;
 
         // Assert: One clearance per item, covering the two cells in front of it (rows 0–1), free of bodies. Two
         // items in an L may share their front cell; each then has its own clearance there.
@@ -563,7 +563,7 @@ public sealed class PlaceholderFurnishingTests
       }
 
       // Assert: The seeds placed the item at all.
-      Assert.True(wardrobes > 0, $"No seed placed a {key}.");
+      Assert.True(found > 0, $"No seed placed a {key}.");
     }
 
     [Theory]
@@ -573,25 +573,25 @@ public sealed class PlaceholderFurnishingTests
     {
       var item = WithClearance(key);
       var withClearance = Items.Where(other => other.FrontClearance != null).ToArray();
-      var wardrobes = 0;
+      var found = 0;
       foreach (var seed in Enumerable.Range(0, 100))
       {
         // Arrange: A completed map.
         var map = CompletedWorld(seed).Map;
 
-        foreach (var wardrobe in EntitiesOf(map, item))
+        foreach (var owner in EntitiesOf(map, item))
         {
-          wardrobes++;
+          found++;
 
           // Act: The item's links.
-          var links = LevelMapQueries.GetLinks(map, LilMapObjectRef.Entity(wardrobe.Id));
+          var links = LevelMapQueries.GetLinks(map, LilMapObjectRef.Entity(owner.Id));
 
           // Assert: Exactly one Bound link, item first, to its own clearance whose only link it is.
-          Assert.True(links.Count == 1, $"Seed {seed}: {key} {wardrobe.Id} has {links.Count} links.");
+          Assert.True(links.Count == 1, $"Seed {seed}: {key} {owner.Id} has {links.Count} links.");
           var link = links[0];
-          Assert.True(link.Kind == EnObjectLinkKind.Bound && link.A == LilMapObjectRef.Entity(wardrobe.Id) && link.B.Kind == EnMapObjectKind.Entity, $"Seed {seed}: {key} {wardrobe.Id} link {link}.");
+          Assert.True(link.Kind == EnObjectLinkKind.Bound && link.A == LilMapObjectRef.Entity(owner.Id) && link.B.Kind == EnMapObjectKind.Entity, $"Seed {seed}: {key} {owner.Id} link {link}.");
           var clearance = map.Entities[link.B.Id - 1];
-          Assert.True(ItemOf(map, clearance) == item.FrontClearance, $"Seed {seed}: {key} {wardrobe.Id} is bound to entity {clearance.Id}, not its clearance.");
+          Assert.True(ItemOf(map, clearance) == item.FrontClearance, $"Seed {seed}: {key} {owner.Id} is bound to entity {clearance.Id}, not its clearance.");
           Assert.True(LevelMapQueries.GetLinks(map, LilMapObjectRef.Entity(clearance.Id)).Count == 1, $"Seed {seed}: clearance {clearance.Id} has more than one link.");
         }
 
@@ -604,7 +604,7 @@ public sealed class PlaceholderFurnishingTests
       }
 
       // Assert: The seeds placed the item at all.
-      Assert.True(wardrobes > 0, $"No seed placed a {key}.");
+      Assert.True(found > 0, $"No seed placed a {key}.");
     }
 
     [Theory]

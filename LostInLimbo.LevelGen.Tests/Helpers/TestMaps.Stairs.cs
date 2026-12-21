@@ -30,6 +30,12 @@ internal static partial class TestMaps
     /// <summary>The hall's first cell on X and Y, and its size on each.</summary>
     public const int HallMin = -2, HallSize = 12;
 
+    /// <summary>Storey height of <see cref="Create"/>, cells.</summary>
+    public const int DefaultHeight = 3;
+
+    /// <summary>Create the map with a storey of the default height.</summary>
+    public static LilMap Create() => CreateEditor(DefaultHeight).Map;
+
     /// <summary>Create an editor over a storey of a height (cells).</summary>
     public static LevelMapEditor CreateEditor(int height)
     {

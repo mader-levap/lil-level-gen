@@ -263,6 +263,21 @@ public sealed class MapSerializationTests
     }
 
     [Fact]
+    public void ObjectLinks_RoundTrip()
+    {
+      // Arrange: A live and a removed link.
+      var map = new LilMap();
+      map.ObjectLinks.Add(new LilObjectLink { Id = 1, Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(4), B = LilMapObjectRef.Opening(7) });
+      map.ObjectLinks.Add(new LilObjectLink { Id = 2, Removed = true, Kind = EnObjectLinkKind.Joined, A = LilMapObjectRef.Opening(7), B = LilMapObjectRef.Feature(1) });
+
+      // Act: Save and load.
+      var loaded = Load(Save(map)).Map;
+
+      // Assert: Identical.
+      DeepAssert.Equal(map.ObjectLinks, loaded.ObjectLinks);
+    }
+
+    [Fact]
     public void Read_OfWrittenEmptyAndMultiChunkMaps_EqualsSource()
     {
       // Arrange: A new map and a map with many chunks (negative keys, top-key face chunk).
@@ -504,21 +519,6 @@ public sealed class MapSerializationTests
 
       // Assert: The field is named.
       Assert.Contains("object link kind", exception.Message);
-    }
-
-    [Fact]
-    public void ObjectLinks_RoundTrip()
-    {
-      // Arrange: A live and a removed link.
-      var map = new LilMap();
-      map.ObjectLinks.Add(new LilObjectLink { Id = 1, Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(4), B = LilMapObjectRef.Opening(7) });
-      map.ObjectLinks.Add(new LilObjectLink { Id = 2, Removed = true, Kind = EnObjectLinkKind.Joined, A = LilMapObjectRef.Opening(7), B = LilMapObjectRef.Feature(1) });
-
-      // Act: Save and load.
-      var loaded = Load(Save(map)).Map;
-
-      // Assert: Identical.
-      DeepAssert.Equal(map.ObjectLinks, loaded.ObjectLinks);
     }
 
     [Fact]

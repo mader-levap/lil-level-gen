@@ -15,8 +15,11 @@ internal static class RemovalHelpers
   public static string[] PieceAssets(LevelMapEditor editor) =>
     editor.Map.Pieces.Select(piece => editor.Map.Strings[piece.AssetKey]).ToArray();
 
-  /// <summary>Asserts that a fresh editor constructs on the map, so no reference to a removed object is left.</summary>
-  public static void AssertNoDanglingReferences(LevelMapEditor editor, long worldSeed) => _ = new LevelMapEditor(editor.Map, worldSeed);
+  /// <summary>
+  /// Asserts that a fresh editor constructs on a copy of the map, so no reference to a removed object is left. A copy,
+  /// since construction rewrites bounds.
+  /// </summary>
+  public static void AssertNoDanglingReferences(LevelMapEditor editor, long worldSeed) => _ = new LevelMapEditor(EditorAssert.CopyMap(editor.Map), worldSeed);
 
   /// <summary>
   /// Asserts that stored bounds equal those a fresh editor rebuilds from the grids (construction rewrites

@@ -123,6 +123,7 @@ public sealed class SweepOptionsParserTests
 
       // Assert: Seed dump.
       Assert.True(result.Success, string.Join("; ", result.Errors));
+      Assert.Equal(EnSweepCommand.Dump, result.Options.Command);
       Assert.Equal("148", result.Options.DumpTextSeed);
       Assert.Empty(result.Options.DumpIndices);
     }

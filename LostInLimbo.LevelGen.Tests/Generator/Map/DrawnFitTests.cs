@@ -146,16 +146,17 @@ public sealed class DrawnFitTests
     }
 
     [Fact]
-    public void FitAxis_BoxWiderThanTheHardLimits_IsInfeasibleAndNeverCrossesBoth()
+    public void FitAxis_BoxWiderThanTheHardLimits_IsInfeasibleAndCentred()
     {
-      // Arrange: Planes 0 and 1 are both hard limits (unusable cells beyond); a 1.2 m box.
+      // Arrange: Planes 0 and 1 are both hard limits (unusable cells beyond); a 1.2 m box, 0.2 m off centre.
       var limits = new AxisLimits(OpenSide(0f, 0f), OpenSide(1f, 1f));
 
       // Act
-      var fit = FitAxis(-0.1f, 1.1f, -0.1f, 1.1f, limits);
+      var fit = FitAxis(0.1f, 1.3f, 0.1f, 1.3f, limits);
 
-      // Assert: Refused.
+      // Assert: Refused; the fallback centres it, since no shift keeps it within both planes.
       Assert.False(fit.Feasible, "A box wider than the hard limits must be infeasible.");
+      Assert.True(Near(fit.Shift, -0.2f), $"Fallback shift {fit.Shift}.");
     }
 
     [Fact]

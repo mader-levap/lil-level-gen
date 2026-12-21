@@ -85,6 +85,16 @@ public sealed class TestMapsTests
     Assert.Equal(TestMaps.All.Count, TestMaps.All.Select(entry => entry.Name).Distinct().Count());
   }
 
+  [Fact]
+  public void Registry_ListsEveryMap()
+  {
+    // Arrange: The maps are the nested static classes (static: abstract and sealed).
+    var maps = typeof(TestMaps).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic).Where(type => type.IsAbstract && type.IsSealed).Select(type => type.Name);
+
+    // Assert: Each is registered, so the tests above validate it.
+    Assert.Equal(maps.Order(StringComparer.Ordinal), TestMaps.All.Select(entry => entry.Name).Order(StringComparer.Ordinal));
+  }
+
   /// <summary>Properties that cannot be non-default yet, with the reason.</summary>
   private static readonly Dictionary<string, string> Exempt = new()
   {
@@ -142,6 +152,7 @@ public sealed class TestMapsTests
     Assert.Contains(map.Passages, item => item.Removed);
     Assert.Contains(map.Portals, item => item.Removed);
     Assert.Contains(map.Entities, item => item.Removed);
+    Assert.Contains(map.ObjectLinks, item => item.Removed);
     Assert.True(map.Spaces[0].Geometry.Count > 4, $"Expected more than 4 geometry chunks, got {map.Spaces[0].Geometry.Count}.");
     Assert.Equal(2, map.Spaces.Live().Count());
   }

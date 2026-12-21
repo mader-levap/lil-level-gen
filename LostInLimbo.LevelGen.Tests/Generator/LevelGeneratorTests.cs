@@ -278,13 +278,16 @@ public sealed class LevelGeneratorTests
     [Fact]
     public void Execute_AfterPausedStepRun_AdvancesOnlyMapPhaseOnResume()
     {
-      // Arrange: A stepwise run whose first execution covers the graph pass plus one map step.
+      // Arrange: A stepwise run whose first execution covers the graph pass plus one map step. Each graph pass adds
+      // one debug warning, and a resumed run keeps the warnings reported so far, so their number counts the passes.
+      var config = TestConfigs.WithDebug(new CnfDebug { TestBuilderSleep = 0, TestBuilderSteps = 3, WarnGraphValidation = true });
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
-      var generator = new LevelGenerator(EnRunKind.Step, FastConfig(testBuilderSteps: 3), statusStore);
+      var generator = new LevelGenerator(EnRunKind.Step, config, statusStore);
       generator.Execute();
 
       // Assert: State is correct.
+      Assert.Single(statusStore.Current.ValidationIssues, issue => issue.Code == EnIssueCode.DebugWarning);
       Assert.Equal(EnGenResult.Paused, statusStore.Current.Result);
       LilWorld partialWorld = PublishedWorld(statusStore);
       Assert.Equal(1L, partialWorld.Stats.Steps);
@@ -300,6 +303,8 @@ public sealed class LevelGeneratorTests
       LilWorld finishedWorld = PublishedWorld(statusStore);
       Assert.Equal(EnPhase.Completed, finishedWorld.Phase);
       Assert.Equal(3L, finishedWorld.Stats.Steps);
+      Assert.Single(statusStore.Current.ValidationIssues, issue => issue.Code == EnIssueCode.DebugWarning);
+      DeepAssert.Equal(partialWorld.Graph, finishedWorld.Graph);
     }
   }
 

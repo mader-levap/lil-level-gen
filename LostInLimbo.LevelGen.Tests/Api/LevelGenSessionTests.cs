@@ -71,6 +71,7 @@ public sealed class LevelGenSessionTests
   /// <summary>Tests the pristine never-ran state exposed before any command runs.</summary>
   public sealed class InitialStateTests
   {
+    /// <summary>Session under test, fresh for every test.</summary>
     private readonly LevelGenSession _session = new();
 
     [Fact]
@@ -88,6 +89,7 @@ public sealed class LevelGenSessionTests
   /// <summary>Tests <see cref="LevelGenSession.Start(EnRunKind, CnfLevelGeneration, CancellationToken)"/>: claims, validation and start failures.</summary>
   public sealed class StartTests
   {
+    /// <summary>Session under test, fresh for every test.</summary>
     private readonly LevelGenSession _session = new();
 
     [Fact]
@@ -334,6 +336,7 @@ public sealed class LevelGenSessionTests
   /// <summary>Tests <see cref="LevelGenSession.Resume(EnRunKind)"/>: stepwise and whole-level resumes.</summary>
   public sealed class ResumeTests
   {
+    /// <summary>Session under test, fresh for every test.</summary>
     private readonly LevelGenSession _session = new();
 
     [Fact]
@@ -465,6 +468,7 @@ public sealed class LevelGenSessionTests
   /// <summary>Tests <see cref="LevelGenSession.Pause()"/>: accepted pauses and no-op refusals.</summary>
   public sealed class PauseTests
   {
+    /// <summary>Session under test, fresh for every test.</summary>
     private readonly LevelGenSession _session = new();
 
     [Fact]
@@ -532,6 +536,7 @@ public sealed class LevelGenSessionTests
   /// <summary>Tests <see cref="LevelGenSession.Cancel()"/>: accepted cancellations, token cancellation and post-cancel recovery.</summary>
   public sealed class CancelTests
   {
+    /// <summary>Session under test, fresh for every test.</summary>
     private readonly LevelGenSession _session = new();
 
     [Fact]
@@ -666,6 +671,7 @@ public sealed class LevelGenSessionTests
   /// <summary>Tests <see cref="LevelGenSession.Clear()"/>: resets of idle, running and terminal state.</summary>
   public sealed class ClearTests
   {
+    /// <summary>Session under test, fresh for every test.</summary>
     private readonly LevelGenSession _session = new();
 
     [Fact]
@@ -821,6 +827,7 @@ public sealed class LevelGenSessionTests
     /// <summary>World seed the configs of this suite carry.</summary>
     private const long TestSeed = 1234L;
 
+    /// <summary>Session under test, fresh for every test.</summary>
     private readonly LevelGenSession _session = new();
 
     /// <summary>Returns the given config with its world seed replaced.</summary>
@@ -1038,6 +1045,7 @@ public sealed class LevelGenSessionTests
   /// </summary>
   public sealed class WorldIsolationTests
   {
+    /// <summary>Session under test, fresh for every test.</summary>
     private readonly LevelGenSession _session = new();
 
     [Fact]
@@ -1132,6 +1140,7 @@ public sealed class LevelGenSessionTests
   /// <summary>Tests command races through the test seams: Clear/Start, Cancel/Pause during claim windows and World sampling.</summary>
   public sealed class RaceTests
   {
+    /// <summary>Session under test, fresh for every test.</summary>
     private readonly LevelGenSession _session = new();
 
     [Fact]

@@ -405,232 +405,232 @@ public sealed class LevelGenSerializerTests
     }
   }
 
-    /// <summary>Tests <see cref="PropMain"/>.</summary>
-    public sealed class PropMainTests
+  /// <summary>Tests <see cref="PropMain"/>.</summary>
+  public sealed class PropMainTests
+  {
+    /// <summary>Tests <see cref="LevelGenSerializer.SerializeProperties"/>.</summary>
+    public sealed class SerializeTests
     {
-      /// <summary>Tests <see cref="LevelGenSerializer.SerializeProperties"/>.</summary>
-      public sealed class SerializeTests
+      [Fact]
+      public void Serialize_WithNullProps_ThrowsArgumentNullException()
       {
-        [Fact]
-        public void Serialize_WithNullProps_ThrowsArgumentNullException()
-        {
-          // Act/Assert: Null props are rejected, naming the parameter.
-          Assert.Throws<ArgumentNullException>("props", () => LevelGenSerializer.SerializeProperties(null!));
-        }
-
-        [Fact]
-        public void Serialize_WithValidProps_WritesCamelCaseIndentedJson()
-        {
-          // Arrange: Default properties dataset.
-          var props = PropMain.Default;
-
-          // Act: Serialize to canonical JSON.
-          var json = LevelGenSerializer.SerializeProperties(props);
-
-          // Assert: Property names are camelCase and every key starts a new indented line.
-          Assert.Contains($"\"configVersion\": {CnfLevelGeneration.CurrentConfigVersion}", json);
-          Assert.Matches(@"\r?\n +""textSeed""", json);
-          Assert.Matches(@"\r?\n +""difficulty""", json);
-          Assert.Matches(@"\r?\n +""manyThemes""", json);
-        }
-
-        [Fact]
-        public void Serialize_WithInvalidProps_ThrowsBeforeWriting()
-        {
-          // Arrange: Props violating their own invariants.
-          var props = PropMain.Default with { Difficulty = -1 };
-
-          // Act/Assert: Serialization validates before producing output.
-          Assert.Throws<ArgumentOutOfRangeException>(() => LevelGenSerializer.SerializeProperties(props));
-        }
-
-        [Fact]
-        public void Roundtrip_PreservesProperties()
-        {
-          // Arrange: Properties exercising every non-default field.
-          var props = PropMain.Default with
-          {
-            TextSeed = "abc",
-            Difficulty = 15,
-            ManyThemes = true,
-          };
-
-          // Act: Serialize then deserialize.
-          var roundtripped = LevelGenSerializer.DeserializeProperties(
-            LevelGenSerializer.SerializeProperties(props));
-
-          // Assert: The roundtrip is lossless (structural record equality).
-          Assert.Equal(props, roundtripped);
-        }
+        // Act/Assert: Null props are rejected, naming the parameter.
+        Assert.Throws<ArgumentNullException>("props", () => LevelGenSerializer.SerializeProperties(null!));
       }
 
-      /// <summary>Tests <see cref="LevelGenSerializer.DeserializeProperties"/> error paths: rejected inputs, parse failures and validation failures.</summary>
-      public sealed class DeserializeErrorTests
+      [Fact]
+      public void Serialize_WithValidProps_WritesCamelCaseIndentedJson()
       {
-        [Fact]
-        public void Deserialize_WithNull_ThrowsArgumentNullException()
-        {
-          // Act/Assert: Null input is rejected.
-          Assert.Throws<ArgumentNullException>(() => LevelGenSerializer.DeserializeProperties(null!));
-        }
+        // Arrange: Default properties dataset.
+        var props = PropMain.Default;
 
-        [Theory]
-        [InlineData("")]
-        [InlineData("   ")]
-        public void Deserialize_WithEmptyJson_ThrowsArgumentException(string json)
-        {
-          // Act/Assert: Empty input is rejected before parsing, naming the parameter.
-          Assert.Throws<ArgumentException>("json", () => LevelGenSerializer.DeserializeProperties(json));
-        }
+        // Act: Serialize to canonical JSON.
+        var json = LevelGenSerializer.SerializeProperties(props);
 
-        [Fact]
-        public void Deserialize_WithMalformedJson_ThrowsArgumentExceptionWrappingJsonException()
-        {
-          // Act/Assert: Parse failure surfaces as ArgumentException naming the parameter,
-          // keeping the original JsonException as the inner exception.
-          var exception = Assert.Throws<ArgumentException>("json",
-            () => LevelGenSerializer.DeserializeProperties("{ not json }"));
-          Assert.Contains(nameof(PropMain), exception.Message);
-          Assert.IsType<JsonException>(exception.InnerException);
-        }
-
-        [Fact]
-        public void Deserialize_WithJsonNullLiteral_ThrowsArgumentException()
-        {
-          // Act/Assert: Valid JSON that decodes to nothing is rejected.
-          Assert.Throws<ArgumentException>("json",
-            () => LevelGenSerializer.DeserializeProperties("null"));
-        }
-
-        [Fact]
-        public void Deserialize_WithUnsupportedConfigVersion_ThrowsArgumentException()
-        {
-          // Arrange: JSON declaring a version this library does not support.
-          var json = "{ \"configVersion\": 999 }";
-
-          // Act/Assert: The version gate rejects it and names the offending version.
-          var exception = Assert.Throws<ArgumentException>(() => LevelGenSerializer.DeserializeProperties(json));
-          Assert.Contains("Config version 999", exception.Message);
-          Assert.Contains($"supported version {CnfLevelGeneration.CurrentConfigVersion}", exception.Message);
-        }
-
-        [Fact]
-        public void Deserialize_WithInvalidDifficulty_ThrowsAfterParsing()
-        {
-          // Arrange: Well-formed JSON carrying an out-of-range difficulty.
-          var json = "{ \"difficulty\": -1 }";
-
-          // Act/Assert: Validation runs on the deserialized result.
-          Assert.Throws<ArgumentOutOfRangeException>(() => LevelGenSerializer.DeserializeProperties(json));
-        }
-
-        [Fact]
-        public void Deserialize_WithInvalidConfigVersion_ThrowsArgumentExceptionNamingJson()
-        {
-          // Arrange: Well-formed JSON whose config version is not the supported version.
-          var json = "{ \"configVersion\": 0 }";
-
-          // Act/Assert: The version gate rejects it before validation runs, naming the parameter.
-          Assert.Throws<ArgumentException>("json",
-            () => LevelGenSerializer.DeserializeProperties(json));
-        }
-
-        [Fact]
-        public void Deserialize_WithDifficultyAboveMax_ThrowsNamingDifficulty()
-        {
-          // Arrange: Well-formed JSON asking for difficulty one above the allowed maximum.
-          var json = $"{{ \"difficulty\": {PropMain.MaxDifficulty + 1} }}";
-
-          // Act/Assert: Validation runs on the deserialized result and names the offending property.
-          Assert.Throws<ArgumentOutOfRangeException>(nameof(PropMain.Difficulty),
-            () => LevelGenSerializer.DeserializeProperties(json));
-        }
-
-        [Fact]
-        public void Deserialize_WithUnknownMember_ThrowsArgumentExceptionWrappingJsonException()
-        {
-          // Arrange: Well-formed JSON carrying a key that names no property.
-          var json = "{ \"difficulty\": 1, \"bogus\": 2 }";
-
-          // Act/Assert: The unknown member is rejected during parsing instead of silently dropped.
-          var ex = Assert.Throws<ArgumentException>("json",
-            () => LevelGenSerializer.DeserializeProperties(json));
-          Assert.IsType<JsonException>(ex.InnerException);
-        }
+        // Assert: Property names are camelCase and every key starts a new indented line.
+        Assert.Contains($"\"configVersion\": {CnfLevelGeneration.CurrentConfigVersion}", json);
+        Assert.Matches(@"\r?\n +""textSeed""", json);
+        Assert.Matches(@"\r?\n +""difficulty""", json);
+        Assert.Matches(@"\r?\n +""manyThemes""", json);
       }
 
-      /// <summary>Tests <see cref="LevelGenSerializer.DeserializeProperties"/> success paths: defaults, case-insensitive keys and boolean parsing.</summary>
-      public sealed class DeserializeParsingTests
+      [Fact]
+      public void Serialize_WithInvalidProps_ThrowsBeforeWriting()
       {
-        [Fact]
-        public void Deserialize_WithoutConfigVersion_DefaultsToCurrentVersion()
+        // Arrange: Props violating their own invariants.
+        var props = PropMain.Default with { Difficulty = -1 };
+
+        // Act/Assert: Serialization validates before producing output.
+        Assert.Throws<ArgumentOutOfRangeException>(() => LevelGenSerializer.SerializeProperties(props));
+      }
+
+      [Fact]
+      public void Roundtrip_PreservesProperties()
+      {
+        // Arrange: Properties exercising every non-default field.
+        var props = PropMain.Default with
         {
-          // Arrange: Hand-written JSON omitting the version field.
-          var json = "{ \"difficulty\": 5 }";
+          TextSeed = "abc",
+          Difficulty = 15,
+          ManyThemes = true,
+        };
 
-          // Act: Deserialize.
-          var props = LevelGenSerializer.DeserializeProperties(json);
+        // Act: Serialize then deserialize.
+        var roundtripped = LevelGenSerializer.DeserializeProperties(
+          LevelGenSerializer.SerializeProperties(props));
 
-          // Assert: Missing properties keep their defaults; missing version counts as current.
-          Assert.Equal(CnfLevelGeneration.CurrentConfigVersion, props.ConfigVersion);
-          Assert.Equal(5, props.Difficulty);
-          Assert.False(props.ManyThemes, "Missing ManyThemes should default to false.");
-          Assert.Null(props.TextSeed);
-        }
-
-        [Fact]
-        public void Deserialize_IsCaseInsensitive()
-        {
-          // Arrange: JSON written with all-caps keys.
-          var json = "{ \"DIFFICULTY\": 7 }";
-
-          // Act: Deserialize.
-          var props = LevelGenSerializer.DeserializeProperties(json);
-
-          // Assert: Property matching ignores case on read.
-          Assert.Equal(7, props.Difficulty);
-        }
-
-        [Fact]
-        public void Deserialize_WithoutDifficulty_KeepsDefaultDifficulty()
-        {
-          // Arrange: Hand-written JSON omitting difficulty entirely.
-          var json = "{}";
-
-          // Act: Deserialize.
-          var props = LevelGenSerializer.DeserializeProperties(json);
-
-          // Assert: Missing difficulty keeps the default of zero.
-          Assert.Equal(0, props.Difficulty);
-          Assert.False(props.ManyThemes, "Missing ManyThemes should default to false.");
-          Assert.Null(props.TextSeed);
-        }
-
-        [Fact]
-        public void Deserialize_WithTextSeed_PreservesTextSeed()
-        {
-          // Arrange: Hand-written JSON providing a text seed.
-          var json = "{ \"textSeed\": \"abc\" }";
-
-          // Act: Deserialize.
-          var props = LevelGenSerializer.DeserializeProperties(json);
-
-          // Assert: The text seed roundtrips as a plain string.
-          Assert.Equal("abc", props.TextSeed);
-        }
-
-        [Fact]
-        public void Deserialize_WithManyThemes_ParsesBool()
-        {
-          // Arrange: Hand-written JSON enabling many themes.
-          var json = "{ \"manyThemes\": true }";
-
-          // Act: Deserialize.
-          var props = LevelGenSerializer.DeserializeProperties(json);
-
-          // Assert: The boolean value maps back correctly.
-          Assert.True(props.ManyThemes, "ManyThemes should read back as true.");
-        }
+        // Assert: The roundtrip is lossless (structural record equality).
+        Assert.Equal(props, roundtripped);
       }
     }
+
+    /// <summary>Tests <see cref="LevelGenSerializer.DeserializeProperties"/> error paths: rejected inputs, parse failures and validation failures.</summary>
+    public sealed class DeserializeErrorTests
+    {
+      [Fact]
+      public void Deserialize_WithNull_ThrowsArgumentNullException()
+      {
+        // Act/Assert: Null input is rejected.
+        Assert.Throws<ArgumentNullException>(() => LevelGenSerializer.DeserializeProperties(null!));
+      }
+
+      [Theory]
+      [InlineData("")]
+      [InlineData("   ")]
+      public void Deserialize_WithEmptyJson_ThrowsArgumentException(string json)
+      {
+        // Act/Assert: Empty input is rejected before parsing, naming the parameter.
+        Assert.Throws<ArgumentException>("json", () => LevelGenSerializer.DeserializeProperties(json));
+      }
+
+      [Fact]
+      public void Deserialize_WithMalformedJson_ThrowsArgumentExceptionWrappingJsonException()
+      {
+        // Act/Assert: Parse failure surfaces as ArgumentException naming the parameter,
+        // keeping the original JsonException as the inner exception.
+        var exception = Assert.Throws<ArgumentException>("json",
+          () => LevelGenSerializer.DeserializeProperties("{ not json }"));
+        Assert.Contains(nameof(PropMain), exception.Message);
+        Assert.IsType<JsonException>(exception.InnerException);
+      }
+
+      [Fact]
+      public void Deserialize_WithJsonNullLiteral_ThrowsArgumentException()
+      {
+        // Act/Assert: Valid JSON that decodes to nothing is rejected.
+        Assert.Throws<ArgumentException>("json",
+          () => LevelGenSerializer.DeserializeProperties("null"));
+      }
+
+      [Fact]
+      public void Deserialize_WithUnsupportedConfigVersion_ThrowsArgumentException()
+      {
+        // Arrange: JSON declaring a version this library does not support.
+        var json = "{ \"configVersion\": 999 }";
+
+        // Act/Assert: The version gate rejects it and names the offending version.
+        var exception = Assert.Throws<ArgumentException>(() => LevelGenSerializer.DeserializeProperties(json));
+        Assert.Contains("Config version 999", exception.Message);
+        Assert.Contains($"supported version {CnfLevelGeneration.CurrentConfigVersion}", exception.Message);
+      }
+
+      [Fact]
+      public void Deserialize_WithInvalidDifficulty_ThrowsAfterParsing()
+      {
+        // Arrange: Well-formed JSON carrying an out-of-range difficulty.
+        var json = "{ \"difficulty\": -1 }";
+
+        // Act/Assert: Validation runs on the deserialized result.
+        Assert.Throws<ArgumentOutOfRangeException>(() => LevelGenSerializer.DeserializeProperties(json));
+      }
+
+      [Fact]
+      public void Deserialize_WithInvalidConfigVersion_ThrowsArgumentExceptionNamingJson()
+      {
+        // Arrange: Well-formed JSON whose config version is not the supported version.
+        var json = "{ \"configVersion\": 0 }";
+
+        // Act/Assert: The version gate rejects it before validation runs, naming the parameter.
+        Assert.Throws<ArgumentException>("json",
+          () => LevelGenSerializer.DeserializeProperties(json));
+      }
+
+      [Fact]
+      public void Deserialize_WithDifficultyAboveMax_ThrowsNamingDifficulty()
+      {
+        // Arrange: Well-formed JSON asking for difficulty one above the allowed maximum.
+        var json = $"{{ \"difficulty\": {PropMain.MaxDifficulty + 1} }}";
+
+        // Act/Assert: Validation runs on the deserialized result and names the offending property.
+        Assert.Throws<ArgumentOutOfRangeException>(nameof(PropMain.Difficulty),
+          () => LevelGenSerializer.DeserializeProperties(json));
+      }
+
+      [Fact]
+      public void Deserialize_WithUnknownMember_ThrowsArgumentExceptionWrappingJsonException()
+      {
+        // Arrange: Well-formed JSON carrying a key that names no property.
+        var json = "{ \"difficulty\": 1, \"bogus\": 2 }";
+
+        // Act/Assert: The unknown member is rejected during parsing instead of silently dropped.
+        var ex = Assert.Throws<ArgumentException>("json",
+          () => LevelGenSerializer.DeserializeProperties(json));
+        Assert.IsType<JsonException>(ex.InnerException);
+      }
+    }
+
+    /// <summary>Tests <see cref="LevelGenSerializer.DeserializeProperties"/> success paths: defaults, case-insensitive keys and boolean parsing.</summary>
+    public sealed class DeserializeParsingTests
+    {
+      [Fact]
+      public void Deserialize_WithoutConfigVersion_DefaultsToCurrentVersion()
+      {
+        // Arrange: Hand-written JSON omitting the version field.
+        var json = "{ \"difficulty\": 5 }";
+
+        // Act: Deserialize.
+        var props = LevelGenSerializer.DeserializeProperties(json);
+
+        // Assert: Missing properties keep their defaults; missing version counts as current.
+        Assert.Equal(CnfLevelGeneration.CurrentConfigVersion, props.ConfigVersion);
+        Assert.Equal(5, props.Difficulty);
+        Assert.False(props.ManyThemes, "Missing ManyThemes should default to false.");
+        Assert.Null(props.TextSeed);
+      }
+
+      [Fact]
+      public void Deserialize_IsCaseInsensitive()
+      {
+        // Arrange: JSON written with all-caps keys.
+        var json = "{ \"DIFFICULTY\": 7 }";
+
+        // Act: Deserialize.
+        var props = LevelGenSerializer.DeserializeProperties(json);
+
+        // Assert: Property matching ignores case on read.
+        Assert.Equal(7, props.Difficulty);
+      }
+
+      [Fact]
+      public void Deserialize_WithoutDifficulty_KeepsDefaultDifficulty()
+      {
+        // Arrange: Hand-written JSON omitting difficulty entirely.
+        var json = "{}";
+
+        // Act: Deserialize.
+        var props = LevelGenSerializer.DeserializeProperties(json);
+
+        // Assert: Missing difficulty keeps the default of zero.
+        Assert.Equal(0, props.Difficulty);
+        Assert.False(props.ManyThemes, "Missing ManyThemes should default to false.");
+        Assert.Null(props.TextSeed);
+      }
+
+      [Fact]
+      public void Deserialize_WithTextSeed_PreservesTextSeed()
+      {
+        // Arrange: Hand-written JSON providing a text seed.
+        var json = "{ \"textSeed\": \"abc\" }";
+
+        // Act: Deserialize.
+        var props = LevelGenSerializer.DeserializeProperties(json);
+
+        // Assert: The text seed roundtrips as a plain string.
+        Assert.Equal("abc", props.TextSeed);
+      }
+
+      [Fact]
+      public void Deserialize_WithManyThemes_ParsesBool()
+      {
+        // Arrange: Hand-written JSON enabling many themes.
+        var json = "{ \"manyThemes\": true }";
+
+        // Act: Deserialize.
+        var props = LevelGenSerializer.DeserializeProperties(json);
+
+        // Assert: The boolean value maps back correctly.
+        Assert.True(props.ManyThemes, "ManyThemes should read back as true.");
+      }
+    }
+  }
 }

@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Pictures.Scenes;
+using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Pictures.Scenes;
 
@@ -182,8 +183,9 @@ public sealed class SceneTests
     stream.Position = 0;
     var read = LevelGenWorldSerializer.Read(stream).Map;
 
-    // Assert
-    Assert.True(read.Pieces.Count == map.Pieces.Count && read.Pieces.Count > 0, $"Wrote {map.Pieces.Count} pieces, read {read.Pieces.Count}.");
+    // Assert: There are pieces, and each comes back unchanged and in order.
+    Assert.NotEmpty(map.Pieces);
+    DeepAssert.Equal(map.Pieces, read.Pieces);
   }
 
   [Fact]

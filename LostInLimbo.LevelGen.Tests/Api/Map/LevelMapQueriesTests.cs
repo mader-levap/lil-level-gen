@@ -40,8 +40,14 @@ public sealed class LevelMapQueriesTests
     // Act: Append a string to the map.
     map.Strings.Add("later");
 
-    // Assert: The earlier dictionary does not see it; a null map is refused.
+    // Assert: The earlier dictionary does not see it.
     Assert.False(ids.ContainsKey("later"), "A string added later should not be in the dictionary.");
+  }
+
+  [Fact]
+  public void GetStringIds_Null_ThrowsArgumentNullException()
+  {
+    // Act/Assert: A null map is refused.
     Assert.Throws<ArgumentNullException>(() => LevelMapQueries.GetStringIds(null!));
   }
 

@@ -819,7 +819,6 @@ public sealed class GraphValidatorTests
   /// <summary>Tests the <see cref="LilNode.MaxEdges"/> hard cap: over-cap failures and unlimited negative caps.</summary>
   public sealed class MaxEdgesTests
   {
-    
     [Fact]
     public void Validate_NodeMaxEdgesZeroWithEdge_Fails()
     {
@@ -2328,7 +2327,6 @@ public sealed class GraphValidatorTests
   /// <param name="graph">Graph to validate.</param>
   private static LilResult Validate(LilGraph? graph)
     => Validate(graph, CnfValidGraphOpt.DefEnabled);
-
 
   /// <summary>
   /// Runs one validation on a fresh validator instance using given validator options.

@@ -154,8 +154,8 @@ public sealed class GraphBuilderCommonTests
       var poiIds = graph.Nodes.SelectMany(node => node.Pois).Select(poi => poi.Id).ToList();
       Assert.All(poiIds, id => Assert.NotEqual(Guid.Empty, id));
       Assert.Equal(poiIds.Count, poiIds.Distinct().Count());
-      Assert.DoesNotContain(poiIds[0], nodeIds);
-      Assert.DoesNotContain(poiIds[1], nodeIds);
+      Assert.NotEmpty(poiIds);
+      Assert.Empty(poiIds.Intersect(nodeIds));
     }
   }
 }

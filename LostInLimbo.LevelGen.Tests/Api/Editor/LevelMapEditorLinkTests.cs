@@ -440,17 +440,21 @@ public sealed class LevelMapEditorLinkTests
     [Fact]
     public void RemoveOpening_StampsTheJoinedNeighbour()
     {
-      // Arrange: Windows 1 and 2 joined; the next revision starts clean.
+      // Arrange: The wall prolonged past a chunk border at y = 16, with joined windows 1 and 2 on either side of it.
       var editor = RoomWithLamps(0);
-      editor.AddOpening(WallOpening(0));
-      editor.AddOpening(WallOpening(1));
+      const int border = ChunkAddressing.ChunkSizeY;
+      editor.FillOwners(Space, new LilBox(new LilPoint(0, 4, 0), new LilPoint(4, border, 2)), TestMaps.HallGarden.Hall);
+      editor.FillOwners(Space, new LilBox(new LilPoint(4, 4, 0), new LilPoint(2, border, 2)), TestMaps.HallGarden.Garden);
+      editor.FillFaces(Space, new LilFaceRect(EnDimension.X, 4, 4, 0, border, 2), new LilFace(TestMaps.HallGarden.Brick, 1, 1, 0));
+      editor.AddOpening(WallOpening(border - 1));
+      editor.AddOpening(WallOpening(border));
       editor.AddLink(Joined(1, 2));
 
       // Act: Remove window 1.
       var stamped = StampedBy(editor, () => editor.RemoveOpening(1));
 
-      // Assert: The neighbour's chunk is stamped (here the same chunk; the stamp also comes from the removed window).
-      Assert.Contains(ChunkAddressing.ChunkKeyOf(new LilPoint(4, 1, 1)), stamped);
+      // Assert: Both chunks are stamped: the removed window's, and the neighbour's, which only the link leads to.
+      Assert.Equal([ChunkAddressing.ChunkKeyOf(new LilPoint(4, border - 1, 1)), ChunkAddressing.ChunkKeyOf(new LilPoint(4, border, 1))], stamped);
     }
   }
 

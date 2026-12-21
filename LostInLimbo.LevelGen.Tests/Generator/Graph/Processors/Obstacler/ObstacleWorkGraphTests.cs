@@ -475,7 +475,7 @@ public sealed class ObstacleWorkGraphTests
     public void CountConditionLoad_CountsLockedPassagesAndStackedConditions()
     {
       // Arrange: Passages with 0, 1, 3 and (secret) 2 conditions.
-      var graph = CreateWorkGraph(
+      var work = CreateWorkGraph(
         5,
         new Passage(1, 2),
         new Passage(2, 3, Conditions: 1),
@@ -483,7 +483,7 @@ public sealed class ObstacleWorkGraphTests
         new Passage(4, 5, Secret: true, Conditions: 2));
 
       // Act: Count.
-      graph.CountConditionLoad(out var locked, out var extra);
+      work.CountConditionLoad(out var locked, out var extra);
 
       // Assert: Three passages are locked; 0 + 2 + 1 conditions lie beyond the first.
       Assert.Equal(3, locked);

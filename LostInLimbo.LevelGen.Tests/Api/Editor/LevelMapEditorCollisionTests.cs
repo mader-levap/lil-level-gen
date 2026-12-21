@@ -504,8 +504,9 @@ public sealed class LevelMapEditorCollisionTests
       // Arrange: The reservation and the wardrobe flush with the south wall in its cell.
       var editor = RoomWithReservation();
 
-      // Act/Assert: Refused.
-      Assert.NotEmpty(editor.FindEntityConflicts(WardrobeSpec));
+      // Act/Assert: Refused only for the reservation (entity 1): the wall behind the wardrobe is no obstacle.
+      AssertSingle(editor.FindEntityConflicts(WardrobeSpec), EnIssueCode.MapEntityOverlap,
+        LilIssueSubject.Entity(1), LilIssueSubject.Cell(Space, new LilPoint(1, 0, 0)));
     }
 
     [Fact]

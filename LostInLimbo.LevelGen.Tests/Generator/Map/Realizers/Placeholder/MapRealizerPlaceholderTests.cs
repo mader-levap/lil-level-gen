@@ -161,7 +161,7 @@ public sealed class MapRealizerPlaceholderTests
 
   #region Pieces
 
-  /// <summary>Face, filler, opening and entity pieces of the hand-made room, and panel rotations.</summary>
+  /// <summary>Face, filler, opening and entity pieces of the hand-made room, panel rotations, and filler keys and finishes.</summary>
   public sealed class PieceTests
   {
     [Fact]
@@ -248,6 +248,45 @@ public sealed class MapRealizerPlaceholderTests
       Assert.True(Near(u, Unit(normal.GetU())), $"{normal}: local X → {u}, U is {normal.GetU()}.");
       Assert.True(Near(v, Unit(normal.GetV())), $"{normal}: local Z → {v}, V is {normal.GetV()}.");
       Assert.True(MathF.Abs(MathF.Abs(Vector3.Dot(Vector3.Transform(Vector3.UnitY, rotation), Unit(normal))) - 1) <= Tolerance, $"{normal}: local Y off the normal.");
+    }
+
+    [Theory]
+    [InlineData(2, 2, 2, MapRealizerPlaceholder.FillerKey)]
+    [InlineData(0, 0, 0, MapRealizerPlaceholder.FillerKey)]
+    [InlineData(1, 2, 1, MapRealizerPlaceholder.Filler3Key)]
+    [InlineData(1, 1, 2, MapRealizerPlaceholder.Filler3Key)]
+    [InlineData(2, 1, 1, MapRealizerPlaceholder.Filler3Key)]
+    public void FillerKeyOf_EqualFinishes_PlainBox_ElseThreeMaterialBox(int x, int y, int z, string expected)
+    {
+      // Act/Assert: Equal finishes give the plain key; any difference the three-finish key.
+      Assert.Equal(expected, MapRealizerPlaceholder.FillerKeyOf(new LilPieceFinishes((ushort)x, (ushort)y, (ushort)z)));
+    }
+
+    [Fact]
+    public void Realize_WallCornerWithDifferentOutsides_GivesThreeFinishFiller_AndSlabEdgesPlainOnes()
+    {
+      // Arrange: Two walls with different outside finishes (side A) meeting at (0, 0) over a floor reaching towards +X, +Y.
+      var editor = new LevelMapEditor(new LilMap(), 1);
+      var space = editor.AddSpace();
+      var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["s.room"] });
+      editor.FillOwners(space, new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 1, 1)), area);
+      const EnBoundaryFlags flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable;
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = flags, Thickness = WallThickness });
+      var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = flags, Thickness = SlabThickness });
+      var (red, blue) = (editor.AddFinish("red"), editor.AddFinish("blue"));
+      editor.FillFaces(space, new LilFaceRect(EnDimension.X, 0, 0, 0, 1, 1), new LilFace(wall, red, 0, 0));
+      editor.FillFaces(space, new LilFaceRect(EnDimension.Y, 0, 0, 0, 1, 1), new LilFace(wall, blue, 0, 0));
+      editor.FillFaces(space, new LilFaceRect(EnDimension.Z, 0, 0, 0, 1, 1), new LilFace(slab, 0, 0, 0));
+
+      // Act: Realize.
+      MapRealizerPlaceholder.Realize(editor);
+      var fillers = editor.Map.Pieces.Where(piece => piece.Source.Kind == EnPieceSource.Cells).ToList();
+
+      // Assert: The vertical corner filler is three-finish (red ⊥X, blue ⊥Y); the slab-side fillers are plain.
+      var corner = Assert.Single(fillers, piece => editor.Map.Strings[piece.AssetKey] == MapRealizerPlaceholder.Filler3Key);
+      Assert.Equal(new LilPieceFinishes(red, blue, red), corner.Finishes);
+      Assert.True(fillers.Count > 1 && fillers.Where(piece => piece != corner).All(piece => editor.Map.Strings[piece.AssetKey] == MapRealizerPlaceholder.FillerKey),
+        $"{fillers.Count} fillers: {string.Join(", ", fillers.Select(piece => editor.Map.Strings[piece.AssetKey]))}.");
     }
   }
 
@@ -966,7 +1005,7 @@ public sealed class MapRealizerPlaceholderTests
   }
 
   #endregion
-  
+
   #region Incremental realization
 
   /// <summary>Realizing again after edits redoes only what changed, across chunk borders, and matches a full realization.</summary>
@@ -1382,44 +1421,6 @@ public sealed class MapRealizerPlaceholderTests
       Assert.True(key == MapRealizerPlaceholder.WindowKey, $"Window 1 key: {key}.");
     }
 
-    [Theory]
-    [InlineData(2, 2, 2, MapRealizerPlaceholder.FillerKey)]
-    [InlineData(0, 0, 0, MapRealizerPlaceholder.FillerKey)]
-    [InlineData(1, 2, 1, MapRealizerPlaceholder.Filler3Key)]
-    [InlineData(1, 1, 2, MapRealizerPlaceholder.Filler3Key)]
-    [InlineData(2, 1, 1, MapRealizerPlaceholder.Filler3Key)]
-    public void FillerKeyOf_EqualFinishes_PlainBox_ElseThreeMaterialBox(int x, int y, int z, string expected)
-    {
-      // Act/Assert: Equal finishes give the plain key; any difference the three-finish key.
-      Assert.Equal(expected, MapRealizerPlaceholder.FillerKeyOf(new LilPieceFinishes((ushort)x, (ushort)y, (ushort)z)));
-    }
-
-    [Fact]
-    public void Realize_WallCornerWithDifferentOutsides_GivesThreeFinishFiller_AndSlabEdgesPlainOnes()
-    {
-      // Arrange: Two walls with different outside finishes (side A) meeting at (0, 0) over a floor reaching towards +X, +Y.
-      var editor = new LevelMapEditor(new LilMap(), 1);
-      var space = editor.AddSpace();
-      var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["s.room"] });
-      editor.FillOwners(space, new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 1, 1)), area);
-      const EnBoundaryFlags flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable;
-      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = flags, Thickness = WallThickness });
-      var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = flags, Thickness = SlabThickness });
-      var (red, blue) = (editor.AddFinish("red"), editor.AddFinish("blue"));
-      editor.FillFaces(space, new LilFaceRect(EnDimension.X, 0, 0, 0, 1, 1), new LilFace(wall, red, 0, 0));
-      editor.FillFaces(space, new LilFaceRect(EnDimension.Y, 0, 0, 0, 1, 1), new LilFace(wall, blue, 0, 0));
-      editor.FillFaces(space, new LilFaceRect(EnDimension.Z, 0, 0, 0, 1, 1), new LilFace(slab, 0, 0, 0));
-
-      // Act: Realize.
-      MapRealizerPlaceholder.Realize(editor);
-      var fillers = editor.Map.Pieces.Where(piece => piece.Source.Kind == EnPieceSource.Cells).ToList();
-
-      // Assert: The vertical corner filler is three-finish (red ⊥X, blue ⊥Y); the slab-side fillers are plain.
-      var corner = Assert.Single(fillers, piece => editor.Map.Strings[piece.AssetKey] == MapRealizerPlaceholder.Filler3Key);
-      Assert.Equal(new LilPieceFinishes(red, blue, red), corner.Finishes);
-      Assert.True(fillers.Count > 1 && fillers.Where(piece => piece != corner).All(piece => editor.Map.Strings[piece.AssetKey] == MapRealizerPlaceholder.FillerKey),
-        $"{fillers.Count} fillers: {string.Join(", ", fillers.Select(piece => editor.Map.Strings[piece.AssetKey]))}.");
-    }
     [Theory]
     [InlineData(false, false, MapRealizerPlaceholder.WindowKey)]
     [InlineData(false, true, MapRealizerPlaceholder.WindowLeftKey)]
@@ -1868,13 +1869,15 @@ public sealed class MapRealizerPlaceholderTests
       // Fillers outside the wall's plane at the passage: its rim, its threshold and the corner beside it.
       int Outside() => plan.Map.Pieces.Count(piece => piece.Source.Kind == EnPieceSource.Cells && piece.Position is { X: 16, Y: >= 15 });
       var whole = Outside();
+      // What the open passage adds: its threshold, its top rim, and the corner beside it on each of the two layers.
+      const int openPassage = 4;
 
       // Act/Assert: Clear the upper block, then the lower one: the rims and then the corner are filled.
       plan.Clear(passage[1]);
       RealizeAndCompare(plan);
       plan.Clear(passage[0]);
       RealizeAndCompare(plan);
-      Assert.True(Outside() >= whole, $"{Outside()} fillers outside, {whole} with the whole wall.");
+      Assert.Equal(whole + openPassage, Outside());
 
       // Act/Assert: Put them back: as before.
       foreach (var block in passage) plan.Set(block);
@@ -1884,7 +1887,7 @@ public sealed class MapRealizerPlaceholderTests
       // Act/Assert: Cut holes instead, then remove them.
       var holes = passage.Select(plan.CutHole).ToList();
       RealizeAndCompare(plan);
-      Assert.True(Outside() >= whole, $"{Outside()} fillers outside, {whole} with the whole wall.");
+      Assert.Equal(whole + openPassage, Outside());
       foreach (var hole in holes) plan.Editor.RemoveOpening(hole);
       RealizeAndCompare(plan);
       Assert.Equal(before, plan.Map.Pieces.Count);

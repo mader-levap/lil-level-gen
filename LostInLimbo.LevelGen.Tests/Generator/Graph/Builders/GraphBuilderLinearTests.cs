@@ -756,7 +756,7 @@ public sealed class GraphBuilderLinearTests
       Assert.Empty(GraphTestSupport.GetPois(reference.Graph, EnPoiType.Solution));
       Assert.Equal(5, GraphTestSupport.GetPois(varied.Graph, EnPoiType.Solution).Count);
       GraphTestAssert.AssertOpenPassages(reference.Graph);
-      Assert.NotEqual(reference.Graph, varied.Graph);
+      Assert.Contains(varied.Graph.Edges, edge => edge.Conditions.Count > 0);
     }
 
     [Fact]

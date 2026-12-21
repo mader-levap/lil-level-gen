@@ -166,7 +166,7 @@ public sealed class ConfigGeneratorTests
   }
 
   /// <summary>Tests that generated values stay valid across the difficulty axis.</summary>
-  public sealed class DifficultyTheory
+  public sealed class DifficultyTests
   {
     [Theory]
     [InlineData(0)]

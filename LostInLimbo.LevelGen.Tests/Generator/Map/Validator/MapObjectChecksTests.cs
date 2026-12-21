@@ -510,7 +510,6 @@ public sealed class MapObjectChecksTests
     }
   }
 
-
   /// <summary>Stairs and ladders: shapes, inner and outer boxes, walking widths and rises.</summary>
   public sealed class StairsTests
   {
@@ -1120,7 +1119,6 @@ public sealed class MapObjectChecksTests
       return map;
     }
   }
-
 
   /// <summary>Adds an area raw (no bookkeeping) and returns it.</summary>
   private static LilMapArea AddRawArea(LilMap map, int parentId, int depth, bool removed = false)

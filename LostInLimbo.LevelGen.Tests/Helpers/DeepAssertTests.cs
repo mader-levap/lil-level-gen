@@ -1,3 +1,4 @@
+using System.Reflection;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Xunit.Sdk;
@@ -275,5 +276,52 @@ public sealed class DeepAssertTests
       Assert.Throws<XunitException>(() => DeepAssert.NoSharedReferences(space, space));
       DeepAssert.NoSharedReferences(space, space.DeepCopy());
     }
+
+    [Theory]
+    [InlineData("geometry grid", "$.Geometry:")]
+    [InlineData("owner grid", "$.Owners:")]
+    [InlineData("revisions", "$.ChunkRevisions:")]
+    [InlineData("geometry chunk", "$.Geometry chunk (0,0,1):")]
+    [InlineData("cells", "$.Geometry chunk (0,0,1):")]
+    [InlineData("faces", "$.Geometry chunk (0,0,1):")]
+    [InlineData("owner chunk", "$.Owners chunk (0,0,1):")]
+    [InlineData("owners", "$.Owners chunk (0,0,1):")]
+    public void NoSharedReferences_SharedPartOfASpace_ReportsPath(string part, string path)
+    {
+      // Arrange: A space with one chunk of each grid, and a deep copy that takes over one part of it.
+      var cell = new LilPoint(1, 1, 4);
+      var key = ChunkAddressing.ChunkKeyOf(cell);
+      var source = new LilSpace();
+      source.WriteCell(cell, LilCell.Solid());
+      source.WriteOwner(cell, 3);
+      var copy = source.DeepCopy();
+      switch (part)
+      {
+        case "geometry grid": Share(source, copy, Backing(nameof(LilSpace.Geometry))); break;
+        case "owner grid": Share(source, copy, Backing(nameof(LilSpace.Owners))); break;
+        case "revisions": Share(source, copy, Backing(nameof(LilSpace.ChunkRevisions))); break;
+        case "geometry chunk": Share(source.Geometry, copy.Geometry, "_chunks"); break;
+        case "cells": Share(source.Geometry.GetOrCreate(key), copy.Geometry.GetOrCreate(key), Backing(nameof(LilGeometryChunk.Cells))); break;
+        case "faces": Share(source.Geometry.GetOrCreate(key), copy.Geometry.GetOrCreate(key), Backing(nameof(LilGeometryChunk.Faces))); break;
+        case "owner chunk": Share(source.Owners, copy.Owners, "_chunks"); break;
+        case "owners": Share(source.Owners.GetOrCreate(key), copy.Owners.GetOrCreate(key), Backing(nameof(LilOwnerChunk.Owner))); break;
+        default: throw new ArgumentOutOfRangeException(nameof(part), part, "Unknown part.");
+      }
+
+      // Act/Assert: The shared part is reported with its path.
+      var exception = Assert.Throws<XunitException>(() => DeepAssert.NoSharedReferences(source, copy));
+      Assert.Contains($"at {path}", exception.Message);
+    }
+
+    /// <summary>Makes a copy use the source's instance of a private field; the library has no way to build such a copy.</summary>
+    private static void Share<T>(T source, T copy, string fieldName) where T : class
+    {
+      var field = typeof(T).GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
+      Assert.NotNull(field);
+      field.SetValue(copy, field.GetValue(source));
+    }
+
+    /// <summary>Name of the field behind an auto-property.</summary>
+    private static string Backing(string property) => $"<{property}>k__BackingField";
   }
 }
