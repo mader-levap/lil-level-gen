@@ -4,6 +4,7 @@ using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map;
 
 namespace LostInLimbo.LevelGen.Tests.Helpers;
 
@@ -107,6 +108,70 @@ internal static partial class TestMaps
         [new(new Vector3(-0.95f, -1.25f, TableTop), new Vector3(0.95f, 1.25f, TableTop))]);
       return editor;
     }
+
+    /// <summary>Add a wall (or slab) of a thickness through the whole room, on an inner plane.</summary>
+    public static void AddInnerWall(LevelMapEditor editor, EnDimension axis, int plane, float thickness)
+    {
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall.inner", Kind = EnBoundaryKind.Wall, Flags = SolidMountable, Thickness = thickness });
+      var (sizeU, sizeV) = axis == EnDimension.X ? (3, 3) : (4, 3);
+      editor.FillFaces(Space, new LilFaceRect(axis, plane, 0, 0, sizeU, sizeV), new LilFace(wall, 0, 0, 0));
+    }
+
+    /// <summary>Add the type of a 0.6 × 0.6 × 0.4 m body, its pivot at its centre.</summary>
+    public static ushort AddBoxType(LevelMapEditor editor) =>
+      editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "drawn.box", BoxMin = new Vector3(-0.3f, -0.3f, -0.2f), BoxMax = new Vector3(0.3f, 0.3f, 0.2f), Occupancy = EnOccupancy.Body,
+      });
+
+    /// <summary>
+    /// The room with an inner wall, and a box (<see cref="AddBoxType"/>) logically flush with each side of its plane, so
+    /// each is drawn against its side's surface.
+    /// </summary>
+    public static (LevelMapEditor Editor, LilEntitySpec Below, LilEntitySpec Above) CreateBoxesAcrossWall(EnDimension axis, float thickness)
+    {
+      var editor = CreateEditor();
+      var plane = axis == EnDimension.X ? 2 : 1;
+      AddInnerWall(editor, axis, plane, thickness);
+      var box = AddBoxType(editor);
+      var half = axis == EnDimension.Z ? 0.2f : 0.3f;
+      return (editor, At(plane - half), At(plane + half));
+
+      LilEntitySpec At(float along)
+      {
+        var position = DrawnFit.With(new Vector3(1.5f, 1.5f, 1.5f), axis, along);
+        return Grid(box, position, new LilPoint((int)MathF.Floor(position.X), (int)MathF.Floor(position.Y), (int)MathF.Floor(position.Z)));
+      }
+    }
+
+    /// <summary>
+    /// The room's column (0, 1) between its west wall and a wall on X = 1, one of them 0.6 m thick in the lowest cell and
+    /// 0.15 m above, the other 0.15 m. A body whose outer box may clip into walls is drawn 0.2 m into the thick part; a
+    /// 0.08 m deep picture hangs on the thin part of the same wall and reaches 0.055 m into the body.
+    /// </summary>
+    /// <param name="thickEast">Whether the mixed wall is the east one (X = 1), else the west one (X = 0).</param>
+    public static (LevelMapEditor Editor, LilEntitySpec Body, LilEntitySpec Picture) CreateClippedColumn(bool thickEast)
+    {
+      var editor = CreateEditor();
+      foreach (var plane in new[] { 0, 1 }) editor.FillFaces(Space, new LilFaceRect(EnDimension.X, plane, 0, 0, 3, 3), new LilFace(Wall, 0, 0, 0));
+      editor.FillFaces(Space, new LilFaceRect(EnDimension.X, thickEast ? 1 : 0, 0, 0, 3, 1), new LilFace(ThickWall, 0, 0, 0));
+      var body = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "drawn.clipping", BoxMin = new Vector3(-0.45f, -0.3f, 0f), BoxMax = new Vector3(0.45f, 0.3f, 1.8f),
+        InnerMin = new Vector3(-0.15f, -0.3f, 0f), InnerMax = new Vector3(0.15f, 0.3f, 1.8f), Occupancy = EnOccupancy.Body,
+      });
+      var picture = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "drawn.picture.deep", BoxMin = new Vector3(-PictureHalfWidth, 0f, -PictureHalfHeight),
+        BoxMax = new Vector3(PictureHalfWidth, 0.08f, PictureHalfHeight), Occupancy = EnOccupancy.Surface,
+      });
+      return (editor, OnFloor(body, 0.5f, 1.5f), OnXWall(picture, thickEast ? 1 : 0, !thickEast));
+    }
+
+    /// <summary>Spec of a picture-like type hung on a wall across X at (1.5, 1.5) in (y, z), on its east or its west side.</summary>
+    public static LilEntitySpec OnXWall(ushort type, int plane, bool onEastSide) =>
+      Grid(type, new Vector3(plane, 1.5f, 1.5f), new LilPoint(onEastSide ? plane : plane - 1, 1, 1), onEastSide ? EnMount.XMinus : EnMount.XPlus,
+        Quaternion.CreateFromAxisAngle(Vector3.UnitZ, onEastSide ? -MathF.PI / 2 : MathF.PI / 2));
 
     /// <summary>Spec of a prop on the grid, free-standing unless a mount is given.</summary>
     public static LilEntitySpec Grid(ushort type, Vector3 position, LilPoint anchor, EnMount mount = EnMount.None, Quaternion? rotation = null) =>

@@ -32,7 +32,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// a body on the grid first grown toward every walled side (<see cref="DrawnFit.SideLimits.Walled"/>) whose soft limit
 /// (the wall surface, or an opening's frame standing out of it) it comes within
 /// <see cref="MapTolerances.WallContactDistance"/> of: up to the bare wall's surface (<see cref="DrawnFit.SideLimits.Surface"/>)
-/// and the contact distance into the wall. So nothing, not even a flat picture, hides behind a wardrobe near a wall. The side of its own
+/// and the contact distance into the wall, but not past the wall's plane (what lies beyond it is on the other side), and
+/// never to less than it is drawn. So nothing, not even a flat picture, hides behind a wardrobe near a wall. The side of its own
 /// mount is not grown toward (what lies there flat is covered by the rule above), so a turned table on the floor keeps
 /// its turned box. A grown box is the drawn axis-aligned box (exact at quarter turns, larger at other turns).
 /// </para>
@@ -130,7 +131,7 @@ internal static class DrawnOverlapRules
 
   /// <summary>
   /// Grow a body's drawn box toward every walled side, except its mount's, whose soft limit it comes within the contact
-  /// distance of, into the bare wall by that distance; whether it grew.
+  /// distance of, into the bare wall by that distance but not past its plane; whether it grew.
   /// </summary>
   private static bool Grow(DrawnFit.Fit fit, EnMount mount, ref Vector3 min, ref Vector3 max)
   {
@@ -142,12 +143,15 @@ internal static class DrawnOverlapRules
       var (growMin, growMax) = (!onMount || DrawnFit.IsPositive(mount), !onMount || !DrawnFit.IsPositive(mount));
       if (growMin && limits.Min.Walled && DrawnFit.Get(min, axis) - limits.Min.Soft <= MapTolerances.WallContactDistance)
       {
-        min = DrawnFit.With(min, axis, limits.Min.Surface - MapTolerances.WallContactDistance);
+        // The hard limit is the wall's plane; a box that clips into the wall may already be drawn deeper.
+        var into = MathF.Max(limits.Min.Surface - MapTolerances.WallContactDistance, limits.Min.Hard);
+        min = DrawnFit.With(min, axis, MathF.Min(DrawnFit.Get(min, axis), into));
         grown = true;
       }
       if (growMax && limits.Max.Walled && limits.Max.Soft - DrawnFit.Get(max, axis) <= MapTolerances.WallContactDistance)
       {
-        max = DrawnFit.With(max, axis, limits.Max.Surface + MapTolerances.WallContactDistance);
+        var into = MathF.Min(limits.Max.Surface + MapTolerances.WallContactDistance, limits.Max.Hard);
+        max = DrawnFit.With(max, axis, MathF.Max(DrawnFit.Get(max, axis), into));
         grown = true;
       }
     }

@@ -2236,6 +2236,38 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
+    public void Validate_BodiesOnOppositeSidesOfAThinWall_ReportsNothing_AsTheEditorDoes()
+    {
+      // Arrange: A body against each side of a 0.15 m wall, the second one raw.
+      var (editor, below, above) = Drawn.CreateBoxesAcrossWall(EnDimension.Y, 0.15f);
+      editor.AddEntity(below);
+      var editorIssues = AddRaw(editor, above);
+
+      // Act: Validate.
+      var result = Validate(editor.Map);
+
+      // Assert: The wall separates them.
+      IssueAssert.Codes(result);
+      Assert.True(editorIssues.Count == 0, $"The editor reports: {string.Join(" | ", editorIssues.Select(issue => issue.Message))}.");
+    }
+
+    [Fact]
+    public void Validate_PictureInsideABodyClippingIntoAThickWall_ReportsOverlap_AsTheEditorDoes()
+    {
+      // Arrange: A body drawn deep into a wall's thick part, then a raw picture on the thin part, reaching into it.
+      var (editor, body, picture) = Drawn.CreateClippedColumn(thickEast: false);
+      editor.AddEntity(body);
+      var editorIssues = AddRaw(editor, picture);
+
+      // Act: Validate.
+      var result = Validate(editor.Map);
+
+      // Assert: One overlap with the body, as the editor reports.
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(2), LilIssueSubject.Entity(1), LilIssueSubject.Cell(Drawn.Space, new LilPoint(0, 1, 1)));
+      Assert.True(editorIssues.Count == 1 && editorIssues[0].Code == EnIssueCode.MapEntityOverlap, "The editor reports the same overlap.");
+    }
+
+    [Fact]
     public void Validate_WardrobeAndBookcaseInTheThickWallCorner_ReportsThePairOnce_AsTheEditorDoes()
     {
       // Arrange: A wardrobe drawn 0.3 m off the 0.6 m west wall into column x = 1, then a raw bookcase there, then a raw

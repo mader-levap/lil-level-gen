@@ -314,6 +314,88 @@ public sealed class LevelMapEditorDrawnOverlapTests
       AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(reserve), LilIssueSubject.Cell(Space, new LilPoint(2, 1, 0)));
     }
 
+    /// <summary>Every axis with thin walls (a half thinner than the contact distance) and a thicker one.</summary>
+    public static TheoryData<EnDimension, float> InnerWalls
+    {
+      get
+      {
+        var walls = new TheoryData<EnDimension, float>();
+        foreach (var axis in new[] { EnDimension.X, EnDimension.Y, EnDimension.Z })
+          foreach (var thickness in new[] { 0.05f, 0.15f, 0.19f, 0.25f }) walls.Add(axis, thickness);
+        return walls;
+      }
+    }
+
+    [Theory]
+    [MemberData(nameof(InnerWalls))]
+    public void TwoBodies_OnOppositeSidesOfAWall_AreAllowed(EnDimension axis, float thickness)
+    {
+      // Arrange: A wall, and a body against one side; one room each order.
+      var (belowFirst, below, above) = CreateBoxesAcrossWall(axis, thickness);
+      belowFirst.AddEntity(below);
+      var (aboveFirst, _, _) = CreateBoxesAcrossWall(axis, thickness);
+      aboveFirst.AddEntity(above);
+
+      // Act: The other body against the other side.
+      var aboveAfter = belowFirst.FindEntityConflicts(above);
+      var belowAfter = aboveFirst.FindEntityConflicts(below);
+
+      // Assert: The wall is between them, however thin.
+      AssertFree(aboveAfter, $"Second body above a {thickness} m wall across {axis}");
+      AssertFree(belowAfter, $"Second body below a {thickness} m wall across {axis}");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Picture_BehindAThinWall_IsAllowed(bool pictureEast)
+    {
+      // Arrange: A body against one side of a 0.05 m wall on X = 2.
+      var (editor, west, east) = CreateBoxesAcrossWall(EnDimension.X, 0.05f);
+      editor.AddEntity(pictureEast ? west : east);
+
+      // Act: A picture on the wall's other side, right behind it.
+      var issues = editor.FindEntityConflicts(OnXWall(Picture, 2, pictureEast));
+
+      // Assert: A body near a wall reaches at most to the wall's plane.
+      AssertFree(issues, "Picture behind the wall");
+    }
+
+    [Theory]
+    [InlineData(0.05f, false)]
+    [InlineData(0.05f, true)]
+    [InlineData(0.15f, false)]
+    [InlineData(0.15f, true)]
+    public void FlatPicture_BehindABody_AtAThinWall_IsRefused(float thickness, bool onEastSide)
+    {
+      // Arrange: A body against one side of a wall on X = 2.
+      var (editor, west, east) = CreateBoxesAcrossWall(EnDimension.X, thickness);
+      var body = editor.AddEntity(onEastSide ? east : west);
+
+      // Act: A flat picture on the same side, behind the body.
+      var issues = editor.FindEntityConflicts(OnXWall(FlatPicture, 2, onEastSide));
+
+      // Assert: The body still counts into the wall, so nothing hides behind it.
+      Assert.True(Codes(issues).SequenceEqual([EnIssueCode.MapEntityOverlap]), $"Got: {string.Join(", ", Codes(issues))}.");
+      Assert.Contains(LilIssueSubject.Entity(body), issues[0].Subjects);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Picture_InsideABodyClippingIntoAThickWall_IsRefused(bool thickEast)
+    {
+      // Arrange: A body drawn 0.2 m into the thick lower part of a wall, deeper than the contact distance.
+      var (editor, spec, picture) = CreateClippedColumn(thickEast);
+      var body = editor.AddEntity(spec);
+
+      // Act: A picture on the wall's thin upper part, reaching into the body.
+      var issues = editor.FindEntityConflicts(picture);
+
+      // Assert: Tested against the whole drawn body, not only its part near the thick wall's surface.
+      AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(body), LilIssueSubject.Cell(Space, new LilPoint(0, 1, 1)));
+    }
+
     [Fact]
     public void RemovingOnePicture_FreesItsPlace_KeepsTheOther()
     {

@@ -23,7 +23,7 @@ Baseline:
 | BUG-02 | Medium | Fixed | Graph validator ignores that crossing a locked one-way passage proves the key is held |
 | BUG-03 | Medium | Fixed | Partial realization leaves an entity's piece at an outdated position |
 | BUG-04 | Medium | Fixed | World writer saves files its reader refuses |
-| BUG-05 | Medium | Confirmed | Two bodies on opposite sides of a thin wall count as overlapping |
+| BUG-05 | Medium | Fixed | Two bodies on opposite sides of a thin wall count as overlapping |
 | BUG-06 | Medium | Confirmed | An `Open` passage counts as realized where the areas touch only through solid cells |
 | BUG-07 | Medium | Confirmed | Map validator crashes on a broken chain of carried entities |
 | BUG-08 | Medium | Confirmed | Large but valid config numbers overflow |
@@ -38,8 +38,8 @@ Baseline:
 
 Suggested order of fixing:
 
-1. BUG-01 to BUG-04: done.
-2. BUG-05 to BUG-07: small, separate fixes in the map code. BUG-05 and BUG-06 change what editor and validator accept, so do them before more builders rely on the current rules.
+1. BUG-01 to BUG-05: done.
+2. BUG-06 and BUG-07: small, separate fixes in the map code. BUG-06 changes what editor and validator accept, so do it before more builders rely on the current rules.
 3. BUG-08 to BUG-10: config limits. Only hand-written configs are known to trigger them; no sweep run did.
 4. The rest whenever convenient.
 
@@ -101,11 +101,12 @@ Suggested order of fixing:
 
 ### BUG-05: Two bodies on opposite sides of a thin wall count as overlapping
 
-- Severity: Medium (valid maps are refused; the placeholder's own thin wall is 0.15 m). Status: Confirmed.
+- Severity: Medium (valid maps are refused; the placeholder's own thin wall is 0.15 m). Status: Fixed.
 - Where: `Internal/Generator/Map/DrawnOverlapRules.cs:145` and `:150` (`Grow`).
 - What: a body close to a wall is grown 0.1 m into the wall, measured from the wall's surface. When half the wall is thinner than that, the box comes out past the wall's middle plane, so the boxes from both sides meet.
 - Scenario: two 0.6 x 0.6 x 0.4 bodies at X = 3.7 and X = 4.3, with a wall on plane X = 4. Thickness 0.05, 0.15 and 0.19 give `MapEntityOverlap`; 0.25 gives nothing.
-- Fix: never grow past the wall's plane (use the smaller of the contact distance and half the thickness).
+- Also found while fixing: with a wall thinner than 0.1 m a picture on the other side was enough; and growing could make the box smaller. A body clipping into a thick wall deeper than 0.1 m was cut back to that depth, so a real overlap with a picture on a thinner part of the same wall was missed.
+- Fix: a grown box stops at the wall's plane and is never smaller than the drawn box.
 - Test: the scenario above for thin and thick walls; expect no overlap.
 
 ### BUG-06: An `Open` passage counts as realized where the areas touch only through solid cells
