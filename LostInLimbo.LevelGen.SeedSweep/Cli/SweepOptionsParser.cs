@@ -150,15 +150,20 @@ internal static class SweepOptionsParser
     return args;
   }
 
-  /// <summary>Joins arguments into one shell line, quoting those with spaces or quotes.</summary>
+  /// <summary>
+  /// Joins arguments into one line for bash, quoted so that the shell passes them on unchanged.
+  /// </summary>
+  /// <remarks>
+  /// Double quotes are preferred, because they also work in PowerShell and cmd; arguments with
+  /// characters that bash acts on inside them get single quotes (see <see cref="Quote"/>).
+  /// </remarks>
   /// <param name="args">Arguments.</param>
   /// <returns>Command-line text.</returns>
   public static string JoinArguments(IEnumerable<string> args)
   {
     if (args is null) throw new ArgumentNullException(nameof(args));
 
-    return string.Join(" ", args.Select(a =>
-      a.Length == 0 || a.Any(ch => char.IsWhiteSpace(ch) || ch == '"') ? $"\"{a.Replace("\"", "\\\"")}\"" : a));
+    return string.Join(" ", args.Select(Quote));
   }
 
   #region Internals
@@ -175,6 +180,24 @@ internal static class SweepOptionsParser
   /// <param name="runKind">Run kind.</param>
   /// <returns>The lower-case run kind name.</returns>
   internal static string FormatRunKind(EnRunKind runKind) => runKind.ToString().ToLowerInvariant();
+
+  /// <summary>
+  /// Quotes one argument for bash: not at all when it has only letters, digits and <c>_ - . / :</c>;
+  /// in double quotes when bash leaves its characters alone there; else in single quotes, where
+  /// only a single quote itself needs replacing.
+  /// </summary>
+  /// <param name="argument">Argument; may be empty.</param>
+  /// <returns>Text that bash reads as exactly this argument.</returns>
+  private static string Quote(string argument)
+  {
+    if (argument.Length > 0 && argument.All(ch => char.IsLetterOrDigit(ch) || ch is '_' or '-' or '.' or '/' or ':')) return argument;
+
+    // Inside double quotes a backslash is kept, unless another one or the closing quote follows it.
+    var staysInDoubleQuotes = argument.IndexOfAny(['"', '$', '`', '!']) < 0
+      && !argument.Contains(@"\\", StringComparison.Ordinal)
+      && !argument.EndsWith('\\');
+    return staysInDoubleQuotes ? $"\"{argument}\"" : $"'{argument.Replace("'", @"'\''")}'";
+  }
 
   /// <summary>Formats an integer with the invariant culture.</summary>
   private static string Invariant(int value) => value.ToString(CultureInfo.InvariantCulture);

@@ -242,13 +242,13 @@ public sealed class SweepOptionsParserTests
     }
 
     [Fact]
-    public void JoinArguments_EmbeddedQuote_IsEscaped()
+    public void JoinArguments_EmbeddedQuote_UsesSingleQuotes()
     {
       // Act: Join a value containing a quote.
       var line = SweepOptionsParser.JoinArguments(["--seed", "a\"b"]);
 
-      // Assert: Quoted, with the inner quote escaped.
-      Assert.Equal("--seed \"a\\\"b\"", line);
+      // Assert: In single quotes, where the inner quote needs no escaping.
+      Assert.Equal("--seed 'a\"b'", line);
     }
 
     [Fact]
@@ -259,6 +259,103 @@ public sealed class SweepOptionsParserTests
 
       // Assert: Any whitespace, not only spaces, triggers quoting.
       Assert.Equal("--seed \"a\tb\"", line);
+    }
+
+    [Theory]
+    [InlineData("sweep_1-2", "sweep_1-2")]
+    [InlineData("some/folder:v1.0", "some/folder:v1.0")]
+    [InlineData("a|b", "\"a|b\"")]
+    [InlineData("it's", "\"it's\"")]
+    [InlineData("C:\\results", "\"C:\\results\"")]
+    [InlineData("C:\\", "'C:\\'")]
+    [InlineData("\\\\server", "'\\\\server'")]
+    [InlineData("a$b", "'a$b'")]
+    [InlineData("a`b", "'a`b'")]
+    [InlineData("a!b", "'a!b'")]
+    [InlineData("it's $5", "'it'\\''s $5'")]
+    public void JoinArguments_SpecialCharacters_ChooseTheQuotes(string argument, string expected)
+    {
+      // Act
+      var line = SweepOptionsParser.JoinArguments([argument]);
+
+      // Assert: No quotes when safe, double ones when those are enough, else single ones.
+      Assert.True(line == expected, $"Written: {line}, expected {expected}.");
+    }
+
+    [Fact]
+    public void JoinArguments_EveryAsciiCharacter_ReadsBackInBash()
+    {
+      // Arrange: Every printable character alone and at each place of an argument, then combinations.
+      var arguments = Enumerable.Range(' ', '~' - ' ' + 1).Select(code => (char)code)
+        .SelectMany(ch => new[] { $"{ch}", $"{ch}a", $"a{ch}b", $"a{ch}", $"{ch}{ch}" })
+        .Concat(["", "$'\"", "'", "''", "\\'", "'\\", "\\\"", "a\\\\'b", "$(x)", "Poznań 日本語", "tab\there"])
+        .ToList();
+
+      // Act
+      var read = ReadBash(SweepOptionsParser.JoinArguments(arguments));
+
+      // Assert: The shell passes on the same arguments.
+      Assert.True(read.Count == arguments.Count, $"Arguments: {read.Count}, expected {arguments.Count}.");
+      var wrong = arguments.Zip(read).Where(pair => pair.First != pair.Second).Select(pair => $"'{pair.First}' as '{pair.Second}'").ToList();
+      Assert.True(wrong.Count == 0, $"Changed: {string.Join("; ", wrong)}.");
+    }
+
+    [Fact]
+    public void ToArguments_SpecialSeedPrefix_SurvivesTheShell()
+    {
+      // Arrange
+      var options = new SweepOptions { SeedPrefix = "a|b $x" };
+
+      // Act: Write the command, read it like bash and parse it.
+      var parsed = SweepOptionsParser.Parse(ReadBash(SweepOptionsParser.JoinArguments(SweepOptionsParser.ToArguments(options))));
+
+      // Assert
+      Assert.True(parsed.Success, $"Errors: {string.Join(" | ", parsed.Errors)}");
+      Assert.True(parsed.Options.SeedPrefix == options.SeedPrefix, $"Seed prefix: {parsed.Options.SeedPrefix}.");
+    }
+
+    /// <summary>
+    /// Splits a line into arguments like bash. Fails on characters bash would act on instead of
+    /// passing them on; outside quotes that is anything but letters, digits, <c>_ - . / :</c> and <c>\'</c>.
+    /// </summary>
+    private static List<string> ReadBash(string line)
+    {
+      var arguments = new List<string>();
+      var argument = new System.Text.StringBuilder();
+      var quote = '\0';
+      for (var i = 0; i < line.Length; i++)
+      {
+        var ch = line[i];
+        var next = i + 1 < line.Length ? line[i + 1] : '\0';
+        if (quote == '\'')
+        {
+          if (ch == '\'') quote = '\0';
+          else argument.Append(ch);
+        }
+        else if (quote == '"')
+        {
+          Assert.False(ch is '$' or '`' or '!', $"Bash acts on '{ch}' at {i} in: {line}");
+          if (ch == '"') quote = '\0';
+          else if (ch == '\\' && next is ('\\' or '"' or '$' or '`')) argument.Append(line[++i]);
+          else argument.Append(ch);
+        }
+        else if (ch is '\'' or '"') quote = ch;
+        else if (ch == '\\' && next == '\'') argument.Append(line[++i]);
+        else if (ch == ' ')
+        {
+          arguments.Add(argument.ToString());
+          argument.Clear();
+        }
+        else
+        {
+          Assert.True(char.IsLetterOrDigit(ch) || ch is '_' or '-' or '.' or '/' or ':', $"Bash acts on '{ch}' at {i} in: {line}");
+          argument.Append(ch);
+        }
+      }
+
+      Assert.True(quote == '\0', $"Unclosed quote in: {line}");
+      arguments.Add(argument.ToString());
+      return arguments;
     }
   }
 

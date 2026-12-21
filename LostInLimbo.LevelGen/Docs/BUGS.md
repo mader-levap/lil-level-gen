@@ -35,11 +35,11 @@ Baseline:
 | BUG-14 | Low | Fixed | Pictures: `draw --out x.png` deletes the picture it just wrote |
 | BUG-15 | Low | Fixed | SeedSweep: some accepted arguments crash it or break its table |
 | BUG-16 | Low | Confirmed | `GENERATOR.md` gives the wrong size cap |
-| BUG-17 | Low | By reading | SeedSweep: the reproduce command doesn't quote characters special to a shell |
+| BUG-17 | Low | Fixed | SeedSweep: the reproduce command doesn't quote characters special to a shell |
 
 Suggested order of fixing:
 
-1. BUG-01 to BUG-15: done.
+1. BUG-01 to BUG-15, BUG-17: done.
 2. The rest whenever convenient.
 
 ## Progress
@@ -221,12 +221,12 @@ Suggested order of fixing:
 
 ### BUG-17: SeedSweep: the reproduce command doesn't quote characters special to a shell
 
-- Severity: Low (tool). Status: By reading.
+- Severity: Low (tool). Status: Fixed.
 - Where: `JoinArguments` in `LostInLimbo.LevelGen.SeedSweep/Cli/SweepOptionsParser.cs`.
-- What: the "Reproduce" command in `options.md` quotes only arguments with white space or quotes. Others special to a shell (`|`, `&`, `;`, `$`, a backtick, `*`, `<`) stay as they are.
+- What: the "Reproduce" command in `options.md` quoted only arguments with white space or quotes. Others special to a shell (`|`, `&`, `;`, `$`, a backtick, `*`, `<`) stayed as they were.
 - Scenario: `--seed-prefix "a|b"` gives a command that pipes into `b` when pasted.
-- Fix: quote every argument with a character outside a safe set, in single quotes, since double quotes still expand `$` and backticks.
-- Test: arguments with each of those characters.
+- Fix: every argument with a character outside a safe set is quoted for bash: in double quotes where those are enough (they also work in PowerShell and cmd), else in single quotes, since double quotes still expand `$` and backticks.
+- Test: every ASCII character at each place of an argument, read back the way bash does.
 
 ## Open questions
 
