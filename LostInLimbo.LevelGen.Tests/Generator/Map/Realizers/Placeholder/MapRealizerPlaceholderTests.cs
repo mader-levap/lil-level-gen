@@ -466,6 +466,37 @@ public sealed class MapRealizerPlaceholderTests
     }
 
     [Fact]
+    public void Stairs_AfterAFramedWindowIsAddedToTheFarWall_InTheNextChunk_AreRedoneLikeAFullRealization()
+    {
+      // Arrange: A Straight staircase heading N in column X = -2, 0.8 m wide inside; a 0.5 m wall on its plane X = -2 and
+      // a 0.8 m one across the free cell beside it, on plane X = 0, whose faces belong to the next chunk. Realized.
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      var map = editor.Map;
+      AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, -2, 0, 0, 5, 4));
+      AddWall(editor, 0.8f, new LilFaceRect(EnDimension.X, 0, 0, 0, 5, 4));
+      var box = new LilBox(new LilPoint(-2, 0, 0), new LilPoint(1, 5, 4));
+      var id = editor.AddFeature(TestMaps.Stairs.Spec(EnFeatureShape.Straight, box, EnDir.N) with
+      {
+        InnerMin = new Vector3(0.1f, 0f, 0f), InnerMax = new Vector3(0.9f, box.Size.Y, box.Size.Z),
+      });
+      MapRealizerPlaceholder.Realize(editor);
+      var before = PieceOf(map, EnPieceSource.Feature, id).Position.X;
+      Assert.True(MathF.Abs(before - -1.25f) <= Tolerance, $"Stairs piece X {before} before.");
+
+      // Act: Add a window whose frame stands 0.45 m out of the far wall, realize.
+      editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = 1, Rect = new LilFaceRect(EnDimension.X, 0, 2, 1, 1, 1), Kind = EnOpeningKind.Window, PassableFrom = EnOpeningPass.Both, FrameProtrusion = 0.45f,
+      });
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: The staircase is centred between the near wall and the frame, as in a full realization.
+      var after = PieceOf(map, EnPieceSource.Feature, id).Position.X;
+      Assert.True(MathF.Abs(after - -1.3f) <= Tolerance, $"Stairs piece X {after} after.");
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
+    }
+
+    [Fact]
     public void StairsPiece_BesideAWallThatDoesNotBlock_IsUnchanged()
     {
       // Arrange: A Straight staircase heading N with a 0.5 m railing that does not block movement on plane X = 0.
@@ -1116,6 +1147,140 @@ public sealed class MapRealizerPlaceholderTests
       // Assert: The crate's piece follows the thicker wall.
       var after = PieceOf(map, EnPieceSource.Entity, Crate).Position.X;
       Assert.True(MathF.Abs(after - (15.75f - ThickWallThickness / 2)) <= Tolerance, $"Crate piece X {after}.");
+    }
+
+    /// <summary>
+    /// Space 1 with area 1 owning the cells up to 5 away from a cell, and a boundary of a thickness on each of the given
+    /// faces. Not realized.
+    /// </summary>
+    private static LevelMapEditor AreaAround(LilPoint cell, params (LilFaceRef Face, float Thickness)[] boundaries)
+    {
+      var editor = new LevelMapEditor(new LilMap(), 1);
+      editor.AddSpace();
+      var area = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.room"] });
+      editor.FillOwners(1, new LilBox(new LilPoint(cell.X - 5, cell.Y - 5, cell.Z - 5), new LilPoint(11, 11, 11)), area);
+      foreach (var (face, thickness) in boundaries)
+      {
+        var type = editor.AddBoundaryType(new LilBoundaryTypeSpec
+        {
+          Key = $"boundary.{thickness}", Kind = face.Axis == EnDimension.Z ? EnBoundaryKind.Slab : EnBoundaryKind.Wall,
+          Flags = EnBoundaryFlags.BlocksMovement, Thickness = thickness,
+        });
+        editor.SetFace(1, face, new LilFace(type, 0, 0, 0));
+      }
+      return editor;
+    }
+
+    /// <summary>Add an unmounted 1 m cube filling a cell, which may clip 0.2 m into walls on every side; returns its id.</summary>
+    private static int AddCube(LevelMapEditor editor, LilPoint cell)
+    {
+      var type = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "cube", BoxMin = new Vector3(-0.5f), BoxMax = new Vector3(0.5f), InnerMin = new Vector3(-0.3f), InnerMax = new Vector3(0.3f), Occupancy = EnOccupancy.Body,
+      });
+      return editor.AddEntity(new LilEntitySpec
+      {
+        Kind = EnEntityKind.Prop, Type = type, SpaceId = 1, Position = new Vector3(cell.X + 0.5f, cell.Y + 0.5f, cell.Z + 0.5f), Anchor = cell, Mount = EnMount.None,
+      });
+    }
+
+    /// <summary>How far an entity's piece is drawn from its logical position.</summary>
+    private static Vector3 ShiftOf(LilMap map, int entityId) => PieceOf(map, EnPieceSource.Entity, entityId).Position - map.Entities[entityId - 1].Position;
+
+    /// <summary>Make a cell unusable for the things beside it: solid, or owned by nobody.</summary>
+    private static void Close(LevelMapEditor editor, LilPoint cell, bool isSolid)
+    {
+      if (isSolid) editor.FillCells(1, LilBox.FromCell(cell), LilCell.Solid(0));
+      else editor.FillOwners(1, LilBox.FromCell(cell), 0);
+    }
+
+    [Theory]
+    [InlineData(EnDimension.X, true)]
+    [InlineData(EnDimension.X, false)]
+    [InlineData(EnDimension.Y, true)]
+    [InlineData(EnDimension.Y, false)]
+    [InlineData(EnDimension.Z, true)]
+    [InlineData(EnDimension.Z, false)]
+    public void CellBeyondMinusSide_InTheNextChunk_Changed_RedoesEntityOffset(EnDimension axis, bool isSolid)
+    {
+      // Arrange: A cube in a cell that is the first of its chunk along the axis and inside it along the others, pushed
+      // half a 0.5 m boundary on its plus side towards the free cell before it; realized.
+      var cell = axis switch { EnDimension.X => new LilPoint(16, 5, 1), EnDimension.Y => new LilPoint(5, 16, 1), _ => new LilPoint(5, 5, 4) };
+      var editor = AreaAround(cell, (new LilFaceRef(cell.Move(axis, 1), axis), 0.5f));
+      var map = editor.Map;
+      var cube = AddCube(editor, cell);
+      MapRealizerPlaceholder.Realize(editor);
+      var before = ShiftOf(map, cube);
+      Assert.True(Near(before, -0.25f * Unit(axis)), $"{axis}: shift {before} before.");
+
+      // Act: Close the cell before it, in the previous chunk, realize.
+      Close(editor, cell.Move(axis, -1), isSolid);
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: The cube may not leave its cell any more, so it is back in place and clips the boundary, as in a full
+      // realization.
+      var after = ShiftOf(map, cube);
+      Assert.True(Near(after, Vector3.Zero), $"{axis}: shift {after} after.");
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
+    }
+
+    [Fact]
+    public void FarWallBeyondPlusSide_InTheNextChunk_Changed_RedoesEntityOffset()
+    {
+      // Arrange: A cube in cell (14, 5, 1) between a 0.5 m wall on its plane X = 14 and a 0.8 m one across the free cell
+      // beside it, on plane X = 16, whose face belongs to the next chunk; realized.
+      var cell = new LilPoint(14, 5, 1);
+      var editor = AreaAround(cell, (new LilFaceRef(cell, EnDimension.X), 0.5f), (new LilFaceRef(new LilPoint(16, 5, 1), EnDimension.X), 0.8f));
+      var map = editor.Map;
+      var cube = AddCube(editor, cell);
+      MapRealizerPlaceholder.Realize(editor);
+      var before = ShiftOf(map, cube);
+      Assert.True(Near(before, new Vector3(0.25f, 0, 0)), $"Shift {before} before.");
+
+      // Act: Add a window whose frame stands 0.45 m out of the far wall, realize.
+      editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = 1, Rect = new LilFaceRect(EnDimension.X, 16, 5, 1, 1, 1), Kind = EnOpeningKind.Window, PassableFrom = EnOpeningPass.Both, FrameProtrusion = 0.45f,
+      });
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: The cube is centred between the near wall and the frame, as in a full realization.
+      var after = ShiftOf(map, cube);
+      Assert.True(Near(after, new Vector3(0.2f, 0, 0)), $"Shift {after} after.");
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
+    }
+
+    [Fact]
+    public void CellBeyondMinusSideOfTheRoot_Changed_RedoesCarriedItem()
+    {
+      // Arrange: A bench over cells (16..18, 5, 1), pushed off a 0.5 m wall on plane X = 19 towards the free cell before
+      // it, and keys on it in cell 18, whose own neighbourhood stays in the bench's chunk; realized.
+      var cell = new LilPoint(17, 5, 1);
+      var editor = AreaAround(cell, (new LilFaceRef(new LilPoint(19, 5, 1), EnDimension.X), 0.5f));
+      var map = editor.Map;
+      var benchType = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "bench", BoxMin = new(-1.5f, -0.25f, 0), BoxMax = new(1.5f, 0.25f, 0.5f), InnerMin = new(-1.3f, -0.25f, 0), InnerMax = new(1.3f, 0.25f, 0.5f),
+        Occupancy = EnOccupancy.Body, Surfaces = [new LilEntitySurface(new Vector3(-1.5f, -0.25f, 0.5f), new Vector3(1.5f, 0.25f, 0.5f))],
+      });
+      var (_, keysType) = AddStackTypes(editor, new(-0.1f, -0.1f, 0), new(0.1f, 0.1f, 0.1f));
+      var bench = editor.AddEntity(new LilEntitySpec
+      {
+        Kind = EnEntityKind.Prop, Type = benchType, SpaceId = 1, Position = new(17.5f, 5.5f, 1f), Anchor = cell, Mount = EnMount.None,
+      });
+      var keys = AddCarried(editor, keysType, new(18.5f, 5.5f, 1.5f), new(18, 5, 1), bench);
+      MapRealizerPlaceholder.Realize(editor);
+      var before = ShiftOf(map, keys);
+      Assert.True(Near(before, new Vector3(-0.25f, 0, 0)), $"Keys' shift {before} before.");
+
+      // Act: Fill the cell before the bench, in the previous chunk, realize.
+      Close(editor, new LilPoint(15, 5, 1), isSolid: true);
+      MapRealizerPlaceholder.Realize(editor);
+
+      // Assert: The keys move back with the bench, which may not leave its cells any more, as in a full realization.
+      var after = ShiftOf(map, keys);
+      Assert.True(Near(after, Vector3.Zero), $"Keys' shift {after} after.");
+      MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
     }
 
     [Fact]

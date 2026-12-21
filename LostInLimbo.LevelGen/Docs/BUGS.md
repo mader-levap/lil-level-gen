@@ -21,7 +21,7 @@ Baseline:
 |---|---|---|---|
 | BUG-01 | High | Fixed | Graph validator rejects beatable levels that have a secret loop |
 | BUG-02 | Medium | Fixed | Graph validator ignores that crossing a locked one-way passage proves the key is held |
-| BUG-03 | Medium | Confirmed | Partial realization leaves an entity's piece at an outdated position |
+| BUG-03 | Medium | Fixed | Partial realization leaves an entity's piece at an outdated position |
 | BUG-04 | Medium | Confirmed | World writer saves files its reader refuses |
 | BUG-05 | Medium | Confirmed | Two bodies on opposite sides of a thin wall count as overlapping |
 | BUG-06 | Medium | Confirmed | An `Open` passage counts as realized where the areas touch only through solid cells |
@@ -38,8 +38,8 @@ Baseline:
 
 Suggested order of fixing:
 
-1. BUG-01 and BUG-02: done.
-2. BUG-03 to BUG-07: small, separate fixes in the map code. BUG-05 and BUG-06 change what editor and validator accept, so do them before more builders rely on the current rules.
+1. BUG-01 to BUG-03: done.
+2. BUG-04 to BUG-07: small, separate fixes in the map code. BUG-05 and BUG-06 change what editor and validator accept, so do them before more builders rely on the current rules.
 3. BUG-08 to BUG-10: config limits. Only hand-written configs are known to trigger them; no sweep run did.
 4. The rest whenever convenient.
 
@@ -82,11 +82,11 @@ Suggested order of fixing:
 
 ### BUG-03: Partial realization leaves an entity's piece at an outdated position
 
-- Severity: Medium (the drawn map depends on the order of edits). Status: Confirmed.
+- Severity: Medium (the drawn map depends on the order of edits). Status: Fixed.
 - Where: `Internal/Generator/Map/Realizers/Placeholder/MapRealizerPlaceholder.cs:269` (`Grown`), used at `:237-238`; the reads it misses are in `Internal/Generator/Map/DrawnFit.cs:307` (`Side`).
 - What: an entity's piece is redone when a changed chunk touches its footprint grown by one cell towards +X, +Y and +Z only. Its offset also depends on the cell one step towards minus (solid or unowned), and on the plus side on faces owned by the cell two steps away. A change there, in a neighbouring chunk, goes unnoticed.
 - Scenario: a 2 x 2 carpet (inner box inset 0.25) on cells X 16..17, with a 0.5 m wall on plane X = 18. Realize, make cell X = 15 (in the previous chunk) solid, realize again: the carpet stays at X = 16.75, while a full realization puts it at 17. The map is valid before and after. The same scene shifted by 4 cells, so that everything is in one chunk, is correct.
-- Fix: grow the box by one cell towards minus and two towards plus. Tried in the copy: both cases then match, and the existing realizer tests pass. `GrownAround` (features) should be checked for the same two-cell reach on the plus side.
+- Fix: entities and features now share one rule, `DrawnFit.DependencyCells`: one cell towards minus, two towards plus. Features had the same gap on the plus side only (stairs between a thick wall and an opening whose frame stands out).
 - Test: the scenario above, comparing the partial with a full realization.
 
 ### BUG-04: World writer saves files its reader refuses

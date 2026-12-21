@@ -287,6 +287,16 @@ internal static class DrawnFit
   }
 
   /// <summary>
+  /// Cells owning everything a fit reads around a box of cells: a change outside them can't move what is drawn. On each
+  /// axis one cell towards minus, and two towards plus: each side reads the cell beyond it and the face on that cell's
+  /// far side, and a face belongs to the cell on its plus side. Holds the box itself.
+  /// </summary>
+  /// <param name="cells">The footprint (or a feature's box).</param>
+  /// <returns>The box of cells; may reach past the coordinate limits.</returns>
+  public static LilBox DependencyCells(LilBox cells) =>
+    new(new LilPoint(cells.Min.X - 1, cells.Min.Y - 1, cells.Min.Z - 1), new LilPoint(cells.Size.X + 3, cells.Size.Y + 3, cells.Size.Z + 3));
+
+  /// <summary>
   /// How far a face's boundary reaches from its plane on each side, metres: half its thickness, plus how far the frame of
   /// an opening in it stands out (<see cref="LilOpening.FrameProtrusion"/>). An unknown or removed opening and an invalid
   /// protrusion count as no frame, so a broken map can be judged.

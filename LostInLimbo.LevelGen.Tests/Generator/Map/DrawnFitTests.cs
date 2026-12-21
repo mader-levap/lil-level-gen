@@ -39,6 +39,19 @@ public sealed class DrawnFitTests
   public sealed class AxisTests
   {
     [Fact]
+    public void DependencyCells_ReachOneCellTowardsMinusAndTwoTowardsPlus()
+    {
+      // Arrange: A box across the origin, cells (-3..-2, -1..1, 0).
+      var cells = new LilBox(new LilPoint(-3, -1, 0), new LilPoint(2, 3, 1));
+
+      // Act
+      var result = DependencyCells(cells);
+
+      // Assert: Cells (-4..0, -2..3, -1..2).
+      Assert.True(result == new LilBox(new LilPoint(-4, -2, -1), new LilPoint(5, 6, 4)), $"{result}.");
+    }
+
+    [Fact]
     public void FitAxis_BoxTouchingAWall_MovesTheMinimalDistance()
     {
       // Arrange: A 0.1 m wall on plane 0, nothing to plane 2; a 0.8 m box flush with the plane.

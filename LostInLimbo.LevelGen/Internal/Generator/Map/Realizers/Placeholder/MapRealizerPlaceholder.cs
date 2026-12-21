@@ -147,7 +147,7 @@ internal static class MapRealizerPlaceholder
     foreach (var opening in map.Openings)
       if (!opening.Removed && Touches(dirty, opening.SpaceId, OpeningDependencyCells(opening))) AddOpeningPiece(editor, opening, joined, fillerKeys);
     foreach (var feature in map.Features)
-      if (!feature.Removed && Touches(dirty, feature.SpaceId, GrownAround(feature.Box))) AddFeaturePiece(editor, feature);
+      if (!feature.Removed && Touches(dirty, feature.SpaceId, FeatureDependencyCells(feature))) AddFeaturePiece(editor, feature);
     // A space without dirty chunks has nothing to redo; test that before computing a footprint.
     foreach (var entity in map.Entities)
     {
@@ -215,7 +215,7 @@ internal static class MapRealizerPlaceholder
         return spaceDirty && Touches(dirty, piece.SpaceId, OpeningDependencyCells(opening));
       case EnPieceSource.Feature:
         if (Live(map.Features, source.Id) is not { } feature) return true;
-        return spaceDirty && Touches(dirty, piece.SpaceId, GrownAround(feature.Box));
+        return spaceDirty && Touches(dirty, piece.SpaceId, FeatureDependencyCells(feature));
       case EnPieceSource.Entity:
         if (Live(map.Entities, source.Id) is not { } entity) return true;
         if (!spaceDirty) return !IsRealizable(map, entity, out _);
@@ -228,14 +228,14 @@ internal static class MapRealizerPlaceholder
   }
 
   /// <summary>
-  /// Whether an entity's piece must be redone: a dirty chunk touches its grown footprint or, for a carried entity, its
-  /// root's grown footprint (its piece takes the root's offset). Null when the entity can't be realized.
+  /// Whether an entity's piece must be redone: a dirty chunk touches the cells its fit reads or, for a carried
+  /// entity, those its root's fit reads (its piece takes the root's offset). Null when the entity can't be realized.
   /// </summary>
   private static bool? TouchesEntity(LilMap map, Dictionary<int, DirtySet> dirty, LilEntity entity)
   {
     if (!IsRealizable(map, entity, out var root)) return null;
-    if (Touches(dirty, entity.SpaceId, Grown(EntityFootprint.Cells(entity, map.EntityTypes[entity.Type])))) return true;
-    return root.Id != entity.Id && Touches(dirty, root.SpaceId, Grown(EntityFootprint.Cells(root, map.EntityTypes[root.Type])));
+    if (Touches(dirty, entity.SpaceId, DrawnFit.DependencyCells(EntityFootprint.Cells(entity, map.EntityTypes[entity.Type])))) return true;
+    return root.Id != entity.Id && Touches(dirty, root.SpaceId, DrawnFit.DependencyCells(EntityFootprint.Cells(root, map.EntityTypes[root.Type])));
   }
 
   /// <summary>
@@ -264,14 +264,10 @@ internal static class MapRealizerPlaceholder
   private static LilBox OpeningDependencyCells(LilOpening opening) => OpeningTrims.DependencyCells(opening.Rect);
 
   /// <summary>
-  /// An entity's footprint grown by one cell towards +X, +Y and +Z: the cells owning every face its offset may read.
+  /// Cells owning every wall and floor a feature's piece reads: those of its fit, which hold the floors at its ends too
+  /// (at most one cell outside its box, see <see cref="StairRules.Ends"/> and <see cref="StairRules.FloorTop"/>).
   /// </summary>
-  private static LilBox Grown(LilBox footprint) =>
-    new(footprint.Min, new LilPoint(footprint.Size.X + 1, footprint.Size.Y + 1, footprint.Size.Z + 1));
-
-  /// <summary>A feature's box grown by one cell each way: the cells owning the floors and walls its piece reads.</summary>
-  private static LilBox GrownAround(LilBox box) =>
-    new(new LilPoint(box.Min.X - 1, box.Min.Y - 1, box.Min.Z - 1), new LilPoint(box.Size.X + 2, box.Size.Y + 2, box.Size.Z + 2));
+  private static LilBox FeatureDependencyCells(LilFeature feature) => DrawnFit.DependencyCells(feature.Box);
 
   /// <summary>
   /// Rotation of a panel on a plane with the normal: maps local X onto U and local Z onto V
