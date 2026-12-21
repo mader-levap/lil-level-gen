@@ -34,12 +34,12 @@ Baseline:
 | BUG-13 | Low | Fixed | Text seed with a broken Unicode character fails with an undocumented exception |
 | BUG-14 | Low | Fixed | Pictures: `draw --out x.png` deletes the picture it just wrote |
 | BUG-15 | Low | Fixed | SeedSweep: some accepted arguments crash it or break its table |
-| BUG-16 | Low | Confirmed | `GENERATOR.md` gives the wrong size cap |
+| BUG-16 | Low | Fixed | `GENERATOR.md` gives the wrong size cap |
 | BUG-17 | Low | Fixed | SeedSweep: the reproduce command doesn't quote characters special to a shell |
 
 Suggested order of fixing:
 
-1. BUG-01 to BUG-15, BUG-17: done.
+1. BUG-01 to BUG-17: done.
 2. The rest whenever convenient.
 
 ## Progress
@@ -230,11 +230,12 @@ Suggested order of fixing:
 
 ## Open questions
 
-- `LevelGenSession.Resume` that fails to launch (e.g. a disposed cancellation token) turns a paused session into `Error` and drops its world (`Api/LevelGenSession.cs:497`). Documented as a launch failure; is losing the paused world intended? That error status also reports zero completion and elapsed time and no validation issues.
-- The editor accepts a string with a broken Unicode character (a lone surrogate) into the map, and saving that map then throws. Should the editor refuse it?
-- An `Open` passage without a `Region` counts as realized when the only way between its areas is a doorway of another passage, even a locked one (`PassageRealization.IsOpenBetween` accepts any face that passes movement). Should faces with an opening be excluded?
-- An opening added to a passage that is already `Realized` leaves the state as it is, even if the passage no longer meets its rules. The validator reports it later. Should the editor re-check?
-- Two flat carpets under which the slabs have different thicknesses are not compared for overlap, because they are not in the same plane. That follows the documented rule; is it wanted?
+1. `LevelGenSession.Resume` that fails to launch (e.g. a disposed cancellation token) turns a paused session into `Error` and drops its world (`Api/LevelGenSession.cs:497`). Documented as a launch failure; is losing the paused world intended? That error status also reports zero completion and elapsed time and no validation issues.
+   - **Decided and done:** no. The session stays `Paused` with the same status and world, `GenerationStatus.Error` holds the reason, and it can be resumed again. (On current .NET a disposed token doesn't fail; a thread that can't be started does.)
+2. The editor accepts a string with a broken Unicode character (a lone surrogate) into the map, and saving that map then throws. Should the editor refuse it?
+3. An `Open` passage without a `Region` counts as realized when the only way between its areas is a doorway of another passage, even a locked one (`PassageRealization.IsOpenBetween` accepts any face that passes movement). Should faces with an opening be excluded?
+4. An opening added to a passage that is already `Realized` leaves the state as it is, even if the passage no longer meets its rules. The validator reports it later. Should the editor re-check?
+5. Two flat carpets under which the slabs have different thicknesses are not compared for overlap, because they are not in the same plane. That follows the documented rule; is it wanted?
 
 ## Without findings
 

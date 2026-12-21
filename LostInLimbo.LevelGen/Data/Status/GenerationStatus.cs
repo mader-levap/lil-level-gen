@@ -82,15 +82,17 @@ public sealed record GenerationStatus
   /// <para>
   /// Diagnostic only: it depends on the machine and its load, never influences generation and
   /// is not part of the world, so determinism of generated data is unaffected.
-  /// <see cref="TimeSpan.Zero"/> for <see cref="EnGenResult.None"/> and for a run that failed
-  /// to launch.
+  /// <see cref="TimeSpan.Zero"/> for <see cref="EnGenResult.None"/> and for a start that
+  /// failed to launch; a resume that failed to launch keeps the paused value.
   /// </para>
   /// </remarks>
   public TimeSpan Elapsed { get; init; } = TimeSpan.Zero;
 
   /// <summary>
-  /// Exception that terminated generation.
-  /// Invariant: non-<see langword="null"/> if and only if <see cref="Result"/> is <see cref="EnGenResult.Error"/>.
+  /// Exception that terminated generation, or the reason why a paused run could not be resumed.
+  /// Always non-<see langword="null"/> for <see cref="EnGenResult.Error"/>. For <see cref="EnGenResult.Paused"/>
+  /// it is set only after a resume that failed to launch, which leaves the run paused; the next
+  /// successful resume clears it. Check <see cref="Result"/>, not this value, to detect a failed run.
   /// Stays <see langword="null"/> for <see cref="EnGenResult.Cancelled"/>, which is a requested
   /// outcome, not a failure, and for <see cref="EnGenResult.ValidationError"/>, which reports its
   /// cause through <see cref="ValidationIssues"/> instead of an exception.

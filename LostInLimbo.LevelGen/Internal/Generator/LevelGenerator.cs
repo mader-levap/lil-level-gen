@@ -11,6 +11,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Generator.Prepass;
 using LostInLimbo.LevelGen.Internal.Status;
+using LostInLimbo.LevelGen.Internal.Status.Data;
 
 namespace LostInLimbo.LevelGen.Internal.Generator;
 
@@ -171,6 +172,25 @@ internal sealed class LevelGenerator
 
       _pauseRequested = true;
       return true;
+    }
+  }
+
+  /// <summary>
+  /// Puts back the paused state after a resume that claimed the run but could not launch it.
+  /// </summary>
+  /// <remarks>
+  /// Must only be called while the run is claimed and no worker was started, so nothing changed
+  /// in this generator since it paused. A pause requested in between is dropped: the run is
+  /// paused, and the request must not stop the next resume.
+  /// </remarks>
+  /// <param name="paused">Snapshot that the claim of the resume replaced.</param>
+  /// <param name="reason">Why the launch failed; reported in <see cref="GenerationStatus.Error"/>.</param>
+  internal void RestorePaused(GenerationSnapshot paused, Exception reason)
+  {
+    lock (_pauseGate)
+    {
+      _pauseRequested = false;
+      _statusStore.Publish(paused.Status with { Error = reason }, paused.World);
     }
   }
 

@@ -168,7 +168,7 @@ public sealed class GenerationStatusStoreTests
       store.Publish(new GenerationStatus { Result = EnGenResult.Paused });
 
       // Act: Claim the resume.
-      var claimed = store.TryBeginResume();
+      var claimed = store.TryBeginResume(out _);
 
       // Assert: Claim succeeded and store now reports running.
       Assert.True(claimed, "Claim was refused.");
@@ -183,7 +183,7 @@ public sealed class GenerationStatusStoreTests
       store.Publish(new GenerationStatus { Result = EnGenResult.Paused, Completion = 0.5f });
 
       // Act: Claim the resume.
-      Assert.True(store.TryBeginResume(), "TryBeginResume was refused.");
+      Assert.True(store.TryBeginResume(out _), "TryBeginResume was refused.");
 
       // Assert: The resumed run continues from the paused progress instead of dropping to 0.
       Assert.Equal(EnGenResult.Running, store.Current.Result);
@@ -209,13 +209,31 @@ public sealed class GenerationStatusStoreTests
       store.Publish(paused);
 
       // Act: Claim the resume.
-      Assert.True(store.TryBeginResume(), "TryBeginResume was refused.");
+      Assert.True(store.TryBeginResume(out _), "TryBeginResume was refused.");
 
       // Assert: Only the result changed. Comparing whole records covers fields added later too.
       var resumed = store.Current;
       Assert.True(resumed.Elapsed == paused.Elapsed, $"Elapsed: {resumed.Elapsed}, expected {paused.Elapsed}.");
       Assert.True(resumed.ValidationIssues.SequenceEqual(paused.ValidationIssues), $"Issues: {resumed.ValidationIssues.Count}, expected the paused warning.");
       Assert.True(resumed == paused with { Result = EnGenResult.Running }, $"Resumed status: {resumed}.");
+    }
+
+    [Fact]
+    public void TryBeginResume_AfterFailedResume_HandsOutPausedSnapshotAndClearsError()
+    {
+      // Arrange: A paused run with a world and the reason of an earlier failed resume.
+      var store = new GenerationStatusStore();
+      store.Publish(FullPausedStatus() with { Error = new InvalidOperationException("Launch failure.") }, new LilWorld());
+      var before = store.CurrentSnapshot;
+
+      // Act: Claim the resume, then try once more.
+      Assert.True(store.TryBeginResume(out var paused), "TryBeginResume was refused.");
+      Assert.False(store.TryBeginResume(out var refused), "A running run was resumed.");
+
+      // Assert: The very snapshot that was replaced, a clean running status, and nothing for a refusal.
+      Assert.Same(before, paused);
+      Assert.True(store.Current is { Result: EnGenResult.Running, Error: null }, $"Status: {store.Current}.");
+      Assert.True(refused is null, "A refused claim handed out a snapshot.");
     }
 
     [Fact]
@@ -270,7 +288,7 @@ public sealed class GenerationStatusStoreTests
       store.Publish(new GenerationStatus { Result = EnGenResult.Paused, Seed = -42L });
 
       // Act: Claim the resume.
-      Assert.True(store.TryBeginResume(), "TryBeginResume was refused.");
+      Assert.True(store.TryBeginResume(out _), "TryBeginResume was refused.");
 
       // Assert: The resumed run continues with the paused run's seed.
       Assert.Equal(EnGenResult.Running, store.Current.Result);
@@ -309,7 +327,7 @@ public sealed class GenerationStatusStoreTests
       });
 
       // Act: Attempting to claim a resume.
-      var claimed = store.TryBeginResume();
+      var claimed = store.TryBeginResume(out _);
 
       // Assert: Claim is refused and the status is left untouched.
       Assert.False(claimed, "Claim should be refused.");
@@ -324,7 +342,7 @@ public sealed class GenerationStatusStoreTests
       store.Publish(new GenerationStatus { Result = EnGenResult.Paused }, new LilWorld());
 
       // Act: Claim the resume.
-      Assert.True(store.TryBeginResume(), "TryBeginResume was refused.");
+      Assert.True(store.TryBeginResume(out _), "TryBeginResume was refused.");
 
       // Assert: The claim replaces the whole pair, so the new run's Running status never keeps
       // the paused run's world attached.
@@ -364,10 +382,10 @@ public sealed class GenerationStatusStoreTests
       var beforeRefused = store.ClaimId;
 
       // Act: A refused resume, then a successful one from Paused.
-      Assert.False(store.TryBeginResume(), "TryBeginResume should be refused.");
+      Assert.False(store.TryBeginResume(out _), "TryBeginResume should be refused.");
       var afterRefused = store.ClaimId;
       store.Publish(new GenerationStatus { Result = EnGenResult.Paused });
-      Assert.True(store.TryBeginResume(), "TryBeginResume was refused.");
+      Assert.True(store.TryBeginResume(out _), "TryBeginResume was refused.");
 
       // Assert: Only the successful resume bumped the id.
       Assert.Equal(beforeRefused, afterRefused);
@@ -550,7 +568,7 @@ public sealed class GenerationStatusStoreTests
         .Select(_ => Task.Run(() =>
         {
           barrier.SignalAndWait();
-          if (store.TryBeginResume()) Interlocked.Increment(ref wins);
+          if (store.TryBeginResume(out var _)) Interlocked.Increment(ref wins);
         }))
         .ToArray();
 

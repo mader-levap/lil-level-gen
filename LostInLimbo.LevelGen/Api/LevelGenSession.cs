@@ -6,6 +6,7 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Internal.Generator;
 using LostInLimbo.LevelGen.Internal.Status;
+using LostInLimbo.LevelGen.Internal.Status.Data;
 
 namespace LostInLimbo.LevelGen.Api;
 
@@ -81,6 +82,12 @@ public sealed class LevelGenSession
   internal volatile Action? AfterClaimTestHook;
 
   /// <summary>
+  /// Test-only hook invoked inside <see cref="Start"/> and <see cref="Resume"/> outside the gate, just before
+  /// the worker thread is started. An exception it throws acts as a failure to start the thread.
+  /// </summary>
+  internal volatile Action? BeforeThreadStartTestHook;
+
+  /// <summary>
   /// Test-only hook invoked inside <see cref="Clear(TimeSpan?)"/> after it captured the claim id
   /// and observed a running run, but before it requests the pause - the window in which a newer
   /// run may claim, which <see cref="Clear"/> then must not disturb.
@@ -129,7 +136,7 @@ public sealed class LevelGenSession
       () => _statusStore.TryBeginRun(config.General.Seed),
       // Under the gate after the claim: each run from scratch takes the next id (see LilWorld.RunId).
       () => new LevelGenerator(enRunKind, config, _statusStore, ++_lastRunId),
-      () => config.General.Seed,
+      exception => PublishError(config.General.Seed, exception),
       cancellationToken);
   }
 
@@ -145,6 +152,11 @@ public sealed class LevelGenSession
   /// previous <see cref="Start"/> call does not carry over automatically; pass it again here if
   /// this resumed run should honor it as well.
   /// </param>
+  /// <remarks>
+  /// When the run can't be launched (e.g. the system can't start a thread), the session stays
+  /// <see cref="EnGenResult.Paused"/> with its status and world unchanged, except that
+  /// <see cref="GenerationStatus.Error"/> holds the reason; it can be resumed again.
+  /// </remarks>
   /// <returns>
   /// True if successfully resumed generation, otherwise false. A refusal, a launch failure,
   /// or a violated internal invariant (see <see cref="EnGenResult.Error"/>) all return false;
@@ -157,8 +169,9 @@ public sealed class LevelGenSession
     // Validate before claiming so an invalid run kind cannot leave the status stuck at "running".
     ValidateRunKind(enRunKind);
 
+    GenerationSnapshot? paused = null;
     return ClaimAndRun(
-      _statusStore.TryBeginResume,
+      () => _statusStore.TryBeginResume(out paused),
       () =>
       {
         // The run is claimed, so no worker can be executing this generator yet: safe to update
@@ -168,8 +181,7 @@ public sealed class LevelGenSession
         generator.SetRunKind(enRunKind);
         return generator;
       },
-      // The resume claim carried the paused run's seed over, so the current status still has it.
-      () => _statusStore.Current.Seed,
+      exception => RestorePaused(paused, exception),
       cancellationToken);
   }
 
@@ -467,13 +479,13 @@ public sealed class LevelGenSession
   /// Provides the generator for the claimed run. Runs under the gate after a successful claim,
   /// so no worker can be using the generator yet.
   /// </param>
-  /// <param name="errorSeed">Seed to report when a failure after the claim ends the run as an error; read at the time of failure.</param>
+  /// <param name="onFailure">Ends the claim when anything after it fails; must publish a status other than running.</param>
   /// <param name="cancellationToken">Optional external token linked into the run's own source.</param>
   /// <returns>True if the worker was launched; false if the claim was refused or anything after it failed.</returns>
   private bool ClaimAndRun(
     Func<bool> tryClaim,
     Func<LevelGenerator> prepareGenerator,
-    Func<long> errorSeed,
+    Action<Exception> onFailure,
     CancellationToken cancellationToken)
   {
     try
@@ -492,14 +504,31 @@ public sealed class LevelGenSession
 
       // The thread is started outside the gate so the worker (and any Cancel of the freshly
       // installed source) never waits on command bookkeeping.
-      return TryRunOnNewThread(generator, source.Token);
+      RunOnNewThread(generator, source.Token);
+      return true;
     }
     catch (Exception exception)
     {
-      // Defensive: a failure after the claim (e.g. source creation on a disposed token)
-      // must not leave the status stuck at "running".
-      PublishError(errorSeed(), exception);
+      // A failure after the claim (e.g. the thread can't be started) must not leave the
+      // status stuck at "running". No worker runs here, so nothing else publishes.
+      onFailure(exception);
       return false;
+    }
+  }
+
+  /// <summary>
+  /// Puts a session back into the paused state its failed resume started from (see
+  /// <see cref="LevelGenerator.RestorePaused"/>).
+  /// </summary>
+  /// <param name="paused">Snapshot replaced by the claim of the resume; <see langword="null"/> if it failed before claiming.</param>
+  /// <param name="exception">Why the resume failed.</param>
+  private void RestorePaused(GenerationSnapshot? paused, Exception exception)
+  {
+    lock (_runGate)
+    {
+      if (_generator is not null && paused is not null) _generator.RestorePaused(paused, exception);
+      // Violated invariant: without a generator the session could never be resumed.
+      else PublishError(_statusStore.Current.Seed, exception);
     }
   }
 
@@ -558,36 +587,22 @@ public sealed class LevelGenSession
   /// The background thread will not keep the process alive on shutdown.
   /// </summary>
   /// <remarks>
-  /// If the thread cannot be created or started after the run was already claimed, the failure
-  /// is published as <see cref="EnGenResult.Error"/> with the exception captured in
-  /// <see cref="GenerationStatus.Error"/> and this method returns <see langword="false"/>.
-  /// Status therefore can never remain stuck at <see cref="EnGenResult.Running"/> because of
-  /// a launch failure. The run's cancellation source stays installed in that case and is
-  /// retired by the next run or by <see cref="Clear"/>.
+  /// A failure to create or start the thread is thrown to the caller, which ends the claim, so
+  /// the status can never remain stuck at <see cref="EnGenResult.Running"/>. The run's
+  /// cancellation source stays installed in that case and is retired by the next run or by
+  /// <see cref="Clear"/>.
   /// </remarks>
   /// <param name="generator">Generator to execute.</param>
   /// <param name="cancellationToken">Token governing the run, handed to the worker thread.</param>
-  /// <returns>
-  /// <see langword="true"/> if the worker thread was started;
-  /// <see langword="false"/> if launching failed (status reports the error).
-  /// </returns>
-  private bool TryRunOnNewThread(LevelGenerator generator, CancellationToken cancellationToken)
+  private void RunOnNewThread(LevelGenerator generator, CancellationToken cancellationToken)
   {
-    try
+    BeforeThreadStartTestHook?.Invoke();
+    var thread = new Thread(() => generator.Execute(cancellationToken))
     {
-      var thread = new Thread(() => generator.Execute(cancellationToken))
-      {
-        IsBackground = true,
-        Name = "LostInLimbo.LevelGenerator",
-      };
-      thread.Start();
-      return true;
-    }
-    catch (Exception exception)
-    {
-      PublishError(generator.Seed, exception);
-      return false;
-    }
+      IsBackground = true,
+      Name = "LostInLimbo.LevelGenerator",
+    };
+    thread.Start();
   }
 
   #endregion

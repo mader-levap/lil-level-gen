@@ -99,25 +99,36 @@ internal sealed class GenerationStatusStore
   /// is <see cref="EnGenResult.Paused"/>, so a caller that checked for "paused" earlier cannot
   /// claim a state that changed in between.
   /// <para>A resume continues the same run, so everything the paused status reported (seed,
-  /// completion, elapsed time, validation issues) is kept; only the result changes and the
-  /// world is no longer exposed.</para>
+  /// completion, elapsed time, validation issues) is kept; only the result changes, the
+  /// reason of an earlier failed resume is dropped and the world is no longer exposed.</para>
   /// </remarks>
+  /// <param name="paused">
+  /// The snapshot this claim replaced, so a resume that can't launch can put it back;
+  /// <see langword="null"/> when the claim is refused.
+  /// </param>
   /// <returns>
   /// <see langword="true"/> if the run was paused and is now marked as running;
   /// <see langword="false"/> otherwise.
   /// </returns>
-  public bool TryBeginResume()
+  public bool TryBeginResume(out GenerationSnapshot? paused)
   {
-    return TryTransition(
+    // Set on every attempt; the last one is the snapshot the successful swap replaced.
+    GenerationSnapshot? replaced = null;
+    var claimed = TryTransition(
       current =>
       {
+        replaced = null;
         if (current.Status.Result != EnGenResult.Paused) return null;
+
+        replaced = current;
 
         // Fresh snapshot carrying the paused status; the CAS still pins the exact snapshot
         // that was checked, so the claim stays atomic.
-        return new GenerationSnapshot(current.Status with { Result = EnGenResult.Running }, null);
+        return new GenerationSnapshot(current.Status with { Result = EnGenResult.Running, Error = null }, null);
       },
       bumpClaim: true);
+    paused = replaced;
+    return claimed;
   }
 
   /// <summary>
@@ -176,7 +187,7 @@ internal sealed class GenerationStatusStore
   /// <param name="next">
   /// Called after every snapshot read, including retries: returns the snapshot to install, or
   /// <see langword="null"/> to refuse the transition for that snapshot. May run more than once,
-  /// so it must have no side effects.
+  /// so it must have no side effects beyond values that every call sets anew.
   /// </param>
   /// <param name="bumpClaim">True to bump the claim id after a successful swap (claims only).</param>
   /// <returns><see langword="true"/> if the replacement was installed; <see langword="false"/> if refused.</returns>

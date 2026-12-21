@@ -283,7 +283,7 @@ internal static class SweepRunner
       Result = EnGenResult.Error,
       Seed = status.Seed,
       Elapsed = status.Elapsed,
-      Error = new InvalidOperationException($"Level generation session refused to resume (status {status.Result})."),
+      Error = new InvalidOperationException($"Level generation session refused to resume (status {status.Result}{(status.Error is null ? "" : $", {status.Error.Message}")})."),
     };
   }
 

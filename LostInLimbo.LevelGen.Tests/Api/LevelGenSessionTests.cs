@@ -1036,34 +1036,149 @@ public sealed class LevelGenSessionTests
       Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)), "Start was refused.");
       WaitForTerminal(_session);
     }
+  }
 
-    [Fact]
-    public void Resume_WhenFailingAfterClaim_PublishesErrorWithPausedSeed()
+  /// <summary>
+  /// Tests a <see cref="LevelGenSession.Resume"/> that fails after claiming the run, inside the claim or at the
+  /// start of the worker thread: the session stays paused with its world, and can be resumed again.
+  /// </summary>
+  public sealed class FailedResumeTests
+  {
+    /// <summary>Session under test.</summary>
+    private readonly LevelGenSession _session = new();
+
+    /// <summary>Pauses a run of the default config after two map steps, so its world has areas.</summary>
+    private void PauseInMap()
     {
-      // Arrange: A stepwise run paused after its first segment, then a hook that throws inside the claim.
-      Assert.True(_session.Start(EnRunKind.Step, WithSeed(Config(sleep: 0))), "Start was refused.");
+      Assert.True(_session.Start(EnRunKind.Step, CnfLevelGeneration.Default), "Start was refused.");
       WaitForTerminal(_session);
-      Assert.Equal(EnGenResult.Paused, _session.Status().Result);
-      var failure = new InvalidOperationException("Claim-time failure.");
-      _session.AfterClaimTestHook = () => throw failure;
+      Assert.True(_session.Resume(EnRunKind.Step), "Resume was refused.");
+      WaitForTerminal(_session);
+      Assert.True(_session.Status().Result == EnGenResult.Paused, $"Result: {_session.Status().Result}.");
+    }
 
-      // Act: Resume fails after claiming the run.
-      bool resumed;
+    /// <summary>Resumes while a hook throws, and checks that the session refuses.</summary>
+    /// <param name="atThreadStart">True to fail at the thread start, false to fail inside the claim.</param>
+    /// <param name="failure">Exception to throw.</param>
+    /// <param name="beforeFailure">Runs in the hook before it throws.</param>
+    private void FailResume(bool atThreadStart, Exception failure, Action? beforeFailure = null)
+    {
+      Action hook = () =>
+      {
+        beforeFailure?.Invoke();
+        throw failure;
+      };
+      if (atThreadStart) _session.BeforeThreadStartTestHook = hook;
+      else _session.AfterClaimTestHook = hook;
       try
       {
-        resumed = _session.Resume(EnRunKind.All);
+        Assert.False(_session.Resume(EnRunKind.All), "A failed resume should return false.");
       }
       finally
       {
+        _session.BeforeThreadStartTestHook = null;
         _session.AfterClaimTestHook = null;
       }
+    }
 
-      // Assert: Refused, and the claim ended as an error carrying the exception and the paused run's seed.
-      Assert.False(resumed, "Resume should be refused.");
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Resume_WhenLaunchFails_KeepsPausedStatusAndWorld(bool atThreadStart)
+    {
+      // Arrange: A paused run.
+      PauseInMap();
       var status = _session.Status();
-      Assert.Equal(EnGenResult.Error, status.Result);
-      Assert.Same(failure, status.Error);
-      Assert.Equal(TestSeed, status.Seed);
+      var world = _session.World();
+      Assert.NotNull(world);
+      var failure = new InvalidOperationException("Launch failure.");
+
+      // Act
+      FailResume(atThreadStart, failure);
+
+      // Assert: Only the reason was added to the status, and the world is the same.
+      Assert.True(_session.Status() == status with { Error = failure }, $"Status: {_session.Status()}.");
+      DeepAssert.Equal(world, _session.World());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Resume_AfterFailedLaunch_FinishesLikeUninterruptedRun(bool atThreadStart)
+    {
+      // Arrange: An uninterrupted run to compare with, and a paused run whose resume failed twice.
+      var full = new LevelGenSession();
+      Assert.True(full.Start(EnRunKind.All, CnfLevelGeneration.Default), "Start was refused.");
+      WaitForTerminal(full);
+      PauseInMap();
+      FailResume(atThreadStart, new InvalidOperationException("First failure."));
+      var second = new InvalidOperationException("Second failure.");
+      FailResume(atThreadStart, second);
+      Assert.True(_session.Status().Result == EnGenResult.Paused, $"Result: {_session.Status().Result}.");
+      Assert.Same(second, _session.Status().Error);
+
+      // Act: Resume without a failure, reading the status before the worker starts.
+      GenerationStatus? claimed = null;
+      _session.AfterClaimTestHook = () => claimed = _session.Status();
+      Assert.True(_session.Resume(EnRunKind.All), "Resume was refused.");
+      _session.AfterClaimTestHook = null;
+      WaitForTerminal(_session);
+
+      // Assert: The old reason is gone from the claim on, and the level is the same.
+      Assert.True(claimed is { Result: EnGenResult.Running, Error: null }, $"Claimed status: {claimed}.");
+      Assert.True(_session.Status() is { Result: EnGenResult.Finished, Error: null }, $"Status: {_session.Status()}.");
+      MapCompare.EqualIgnoringOrderAndRevisions(full.World()!.Map, _session.World()!.Map);
+    }
+
+    [Fact]
+    public void Resume_AfterPauseDuringFailedLaunch_DoesNotPauseAgain()
+    {
+      // Arrange: A pause accepted between the claim and the failure.
+      PauseInMap();
+      var accepted = false;
+      FailResume(atThreadStart: true, new InvalidOperationException("Launch failure."), () => accepted = _session.Pause());
+      Assert.True(accepted, "Pause was refused.");
+      Assert.True(_session.Status().Result == EnGenResult.Paused, $"Result: {_session.Status().Result}.");
+
+      // Act
+      Assert.True(_session.Resume(EnRunKind.All), "Resume was refused.");
+      WaitForTerminal(_session);
+
+      // Assert: That request ended with the failed launch.
+      Assert.True(_session.Status().Result == EnGenResult.Finished, $"Result: {_session.Status().Result}.");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Clear_AfterFailedResume_ResetsSession(bool atThreadStart)
+    {
+      // Arrange
+      PauseInMap();
+      FailResume(atThreadStart, new InvalidOperationException("Launch failure."));
+
+      // Act/Assert: Cleared like any paused session, including the reason.
+      Assert.True(_session.Clear(TimeSpan.Zero), "Clear was refused.");
+      Assert.True(_session.Status() == GenerationStatus.Default, $"Status: {_session.Status()}.");
+      Assert.True(_session.World() is null, "The world was kept.");
+    }
+
+    [Fact]
+    public void Start_WhenThreadStartFails_PublishesError()
+    {
+      // Arrange
+      var failure = new InvalidOperationException("Launch failure.");
+      _session.BeforeThreadStartTestHook = () => throw failure;
+
+      // Act
+      var started = _session.Start(EnRunKind.All, CnfLevelGeneration.Default);
+      _session.BeforeThreadStartTestHook = null;
+
+      // Assert: A run from scratch has nothing to keep.
+      Assert.False(started, "Start should be refused.");
+      Assert.True(_session.Status().Result == EnGenResult.Error, $"Result: {_session.Status().Result}.");
+      Assert.Same(failure, _session.Status().Error);
+      Assert.True(_session.World() is null, "A failed start has no world.");
     }
   }
 
