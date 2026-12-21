@@ -89,7 +89,7 @@ internal static class SeedDerivation
   /// <param name="text">Non-empty, non-whitespace text to hash.</param>
   /// <returns>Seed for the same text on every platform and process run.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
-  /// <exception cref="ArgumentException"><paramref name="text"/> is empty or whitespace.</exception>
+  /// <exception cref="ArgumentException"><paramref name="text"/> is empty or whitespace, or contains a broken Unicode character.</exception>
   public static long FromText(string text)
   {
     if (text is null)
@@ -97,6 +97,8 @@ internal static class SeedDerivation
 
     if (string.IsNullOrWhiteSpace(text))
       throw new ArgumentException("Seed text must not be empty or whitespace.", nameof(text));
+
+    ConfigChecks.NormalizableText(text, nameof(text));
 
     var bytes = Encoding.UTF8.GetBytes(text.Normalize(NormalizationForm.FormC));
 

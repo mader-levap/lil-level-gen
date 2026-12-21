@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Data.Prop;
+using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Data.Prop;
 
@@ -66,5 +67,32 @@ public sealed class PropMainTests
 
     // Act/Assert: Validation rejects the difficulty and names the offending parameter.
     Assert.Throws<ArgumentOutOfRangeException>(nameof(PropMain.Difficulty), () => propMain.Validate());
+  }
+
+  [Theory]
+  [MemberData(nameof(BrokenTexts.Names), MemberType = typeof(BrokenTexts))]
+  public void Validate_WithBrokenTextSeed_ThrowsArgumentExceptionNamingTextSeed(string name)
+  {
+    // Arrange: A text seed that can't be normalized, and so can't be hashed.
+    var propMain = PropMain.Default with { TextSeed = BrokenTexts.Get(name) };
+
+    // Act/Assert: Validation rejects the seed and names the offending parameter.
+    Assert.Throws<ArgumentException>(nameof(PropMain.TextSeed), () => propMain.Validate());
+  }
+
+  [Theory]
+  [InlineData(null)]
+  [InlineData("")]
+  [InlineData(" \t")]
+  [InlineData("Poznań 日本語")]
+  [InlineData("\U0001F600 and \U0001F600")]
+  [InlineData("a\uFFFFb")]
+  public void Validate_WithUsableTextSeed_DoesNotThrow(string? textSeed)
+  {
+    // Arrange: No seed, a blank one (the clock is used), or valid text including a surrogate pair.
+    var propMain = PropMain.Default with { TextSeed = textSeed };
+
+    // Act/Assert: Validation passes without throwing.
+    propMain.Validate();
   }
 }

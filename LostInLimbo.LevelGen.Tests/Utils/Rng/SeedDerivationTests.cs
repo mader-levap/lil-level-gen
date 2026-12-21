@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
+using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Utils.Rng;
 
@@ -248,6 +249,21 @@ public sealed class SeedDerivationTests
     {
       // Act/Assert: Empty and whitespace-only text is rejected.
       Assert.Throws<ArgumentException>(() => SeedDerivation.FromText(text));
+    }
+
+    [Theory]
+    [MemberData(nameof(BrokenTexts.Names), MemberType = typeof(BrokenTexts))]
+    public void FromText_WithBrokenText_ThrowsArgumentExceptionNamingText(string name)
+    {
+      // Act/Assert: Text that can't be normalized is rejected under this method's own parameter name.
+      Assert.Throws<ArgumentException>("text", () => SeedDerivation.FromText(BrokenTexts.Get(name)));
+    }
+
+    [Fact]
+    public void FromText_WithSurrogatePair_MatchesPinnedValue()
+    {
+      // Act/Assert: A whole surrogate pair is valid text and keeps its seed.
+      Assert.Equal(-967727565878601822L, SeedDerivation.FromText("\U0001F600"));
     }
 
     [Fact]

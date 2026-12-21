@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
 using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Tests.Generator.Graph;
+using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Api.Serializers;
 
@@ -462,6 +463,17 @@ public sealed class LevelGenSerializerTests
         // Assert: The roundtrip is lossless (structural record equality).
         Assert.Equal(props, roundtripped);
       }
+
+      [Theory]
+      [MemberData(nameof(BrokenTexts.Names), MemberType = typeof(BrokenTexts))]
+      public void Serialize_WithBrokenTextSeed_ThrowsArgumentException(string name)
+      {
+        // Arrange: An invalid text seed; JSON can't even store a lone surrogate unchanged.
+        var props = new PropMain { TextSeed = BrokenTexts.Get(name) };
+
+        // Act/Assert: Refused instead of saved changed.
+        Assert.Throws<ArgumentException>(nameof(PropMain.TextSeed), () => LevelGenSerializer.SerializeProperties(props));
+      }
     }
 
     /// <summary>Tests <see cref="LevelGenSerializer.DeserializeProperties"/> error paths: rejected inputs, parse failures and validation failures.</summary>
@@ -556,6 +568,18 @@ public sealed class LevelGenSerializerTests
         var ex = Assert.Throws<ArgumentException>("json",
           () => LevelGenSerializer.DeserializeProperties(json));
         Assert.IsType<JsonException>(ex.InnerException);
+      }
+
+      [Theory]
+      [InlineData("\\ud800")]
+      [InlineData("\\ufffe")]
+      public void Deserialize_WithBrokenTextSeed_ThrowsArgumentException(string escape)
+      {
+        // Arrange: Hand-written JSON whose text seed holds an escaped broken character.
+        var json = "{ \"textSeed\": \"abc" + escape + "\" }";
+
+        // Act/Assert: Refused with the documented exception type.
+        Assert.Throws<ArgumentException>(() => LevelGenSerializer.DeserializeProperties(json));
       }
     }
 

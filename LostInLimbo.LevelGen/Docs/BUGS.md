@@ -31,14 +31,14 @@ Baseline:
 | BUG-10 | Medium | Fixed | Linear builder accepts `MaxEdges = 1` but can't honour it |
 | BUG-11 | Low | Fixed | Pausing just after a cancel can publish a map without up-to-date pieces |
 | BUG-12 | Low | Fixed | Elapsed time drops to zero when a run is resumed |
-| BUG-13 | Low | Confirmed | Text seed with a broken Unicode character fails with an undocumented exception |
+| BUG-13 | Low | Fixed | Text seed with a broken Unicode character fails with an undocumented exception |
 | BUG-14 | Low | Confirmed | Pictures: `draw --out x.png` deletes the picture it just wrote |
 | BUG-15 | Low | Confirmed | SeedSweep: some accepted arguments crash it or break its table |
 | BUG-16 | Low | Confirmed | `GENERATOR.md` gives the wrong size cap |
 
 Suggested order of fixing:
 
-1. BUG-01 to BUG-12: done.
+1. BUG-01 to BUG-13: done.
 2. The rest whenever convenient.
 
 ## Progress
@@ -184,11 +184,12 @@ Suggested order of fixing:
 
 ### BUG-13: Text seed with a broken Unicode character fails with an undocumented exception
 
-- Severity: Low. Status: Confirmed.
-- Where: `Internal/Utils/Rng/SeedDerivation.cs:101`; not caught by `PropMain.Validate`.
+- Severity: Low. Status: Fixed.
+- Where: `Internal/Utils/Rng/SeedDerivation.cs` (`FromText`); not caught by `PropMain.Validate`.
 - Scenario: `LevelGenConfig.Execute(new PropMain { TextSeed = "abc\uD800" })` throws `ArgumentException` ("invalid Unicode code points", parameter `strInput`).
-- Fix: reject such text in `PropMain.Validate` with a clear message.
+- Fix: `PropMain.Validate` rejects such text with a clear message (`TextChecks.CanNormalize`); `FromText` does the same for internal callers.
 - Test: the scenario above; expect the error to name `TextSeed`.
+- Also found while fixing: a seed with U+FFFE failed the same way, and `LevelGenSerializer` saved a seed with a lone surrogate instead of refusing it.
 
 ### BUG-14: Pictures: `draw --out x.png` deletes the picture it just wrote
 

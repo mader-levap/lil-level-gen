@@ -71,6 +71,16 @@ internal static class ConfigChecks
     return section ?? throw new ArgumentException($"{name} config must not be null.", name);
   }
 
+  /// <summary>Requires text that can be normalized (see <see cref="TextChecks.CanNormalize"/>).</summary>
+  /// <param name="value">Text to check.</param>
+  /// <param name="name">Property name reported on failure.</param>
+  /// <exception cref="ArgumentException">The text holds an unpaired surrogate or U+FFFE.</exception>
+  public static void NormalizableText(string value, string name)
+  {
+    if (!TextChecks.CanNormalize(value))
+      throw new ArgumentException($"{name} contains a broken Unicode character (an unpaired surrogate or U+FFFE).", name);
+  }
+
   /// <summary>Formats a bound for messages, independent of the current culture.</summary>
   private static string Format(float value) => value.ToString(CultureInfo.InvariantCulture);
 }

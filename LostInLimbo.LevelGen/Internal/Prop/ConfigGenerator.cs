@@ -63,6 +63,7 @@ internal sealed class ConfigGenerator
   /// </remarks>
   /// <param name="propMain">Property dataset. Validated on construction.</param>
   /// <exception cref="ArgumentNullException"><paramref name="propMain"/> is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">A property is invalid; see <see cref="PropMain.Validate"/>.</exception>
   public ConfigGenerator(PropMain propMain)
   {
     _propMain = propMain ?? throw new ArgumentNullException(nameof(propMain));
@@ -85,6 +86,7 @@ internal sealed class ConfigGenerator
   /// <param name="propMain">Property dataset. Validated on construction.</param>
   /// <param name="seed">Internal supporting seed.</param>
   /// <exception cref="ArgumentNullException"><paramref name="propMain"/> is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">A property is invalid; see <see cref="PropMain.Validate"/>.</exception>
   public ConfigGenerator(PropMain propMain, long seed)
   {
     _propMain = propMain ?? throw new ArgumentNullException(nameof(propMain));

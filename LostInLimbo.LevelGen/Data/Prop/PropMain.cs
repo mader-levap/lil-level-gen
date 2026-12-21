@@ -44,6 +44,7 @@ public sealed record PropMain
   /// random draw of config generation, so the whole level is reproducible from it. Case-sensitive.
   /// If null, empty or whitespace, current time is used as seed.
   /// </summary>
+  /// <remarks>Must be valid Unicode text: no unpaired surrogates and no U+FFFE.</remarks>
   public string? TextSeed { get; init; } = null;
 
   /// <summary>
@@ -66,9 +67,12 @@ public sealed record PropMain
   /// Validates the invariants of these properties.
   /// </summary>
   /// <exception cref="ArgumentOutOfRangeException">A numeric setting is out of range.</exception>
+  /// <exception cref="ArgumentException"><see cref="TextSeed"/> contains a broken Unicode character.</exception>
   public void Validate()
   {
     ConfigChecks.AtLeast(ConfigVersion, 1, nameof(ConfigVersion));
+
+    if (TextSeed is not null) ConfigChecks.NormalizableText(TextSeed, nameof(TextSeed));
 
     ConfigChecks.AtLeast(Difficulty, 0, nameof(Difficulty));
     ConfigChecks.AtMost(Difficulty, MaxDifficulty, nameof(Difficulty));

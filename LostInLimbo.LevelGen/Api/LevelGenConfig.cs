@@ -22,6 +22,7 @@ public static class LevelGenConfig
   /// <returns>Generated configuration.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="propMain"/> is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentOutOfRangeException">A property is out of range; see <see cref="PropMain.Validate"/>.</exception>
+  /// <exception cref="ArgumentException"><see cref="PropMain.TextSeed"/> contains a broken Unicode character.</exception>
   public static CnfLevelGeneration Execute(PropMain propMain)
   {
     if (propMain is null) throw new ArgumentNullException(nameof(propMain));

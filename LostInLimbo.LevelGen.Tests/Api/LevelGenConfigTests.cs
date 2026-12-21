@@ -43,6 +43,16 @@ public sealed class LevelGenConfigTests
   }
 
   [Fact]
+  public void Execute_WithBrokenTextSeed_ThrowsArgumentExceptionNamingTextSeed()
+  {
+    // Arrange: A text seed ending with half of a surrogate pair.
+    var propMain = new PropMain { TextSeed = "abc\uD800" };
+
+    // Act/Assert: Generation rejects the dataset, and the error names the property.
+    Assert.Throws<ArgumentException>(nameof(PropMain.TextSeed), () => LevelGenConfig.Execute(propMain));
+  }
+
+  [Fact]
   public void Execute_WithTextSeed_ProducesIdenticalConfiguration()
   {
     // Arrange: Property dataset with a text seed and a large draw space.
