@@ -235,6 +235,7 @@ internal sealed class SeededRandom
   /// <summary>
   /// Rearranges the list into a uniformly random order using the Fisher-Yates algorithm.
   /// </summary>
+  /// <typeparam name="T">Element type.</typeparam>
   /// <param name="list">List to shuffle in place.</param>
   /// <exception cref="ArgumentNullException"><paramref name="list"/> is null.</exception>
   public void Shuffle<T>(IList<T> list)

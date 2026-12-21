@@ -21,8 +21,8 @@ namespace LostInLimbo.LevelGen.Api.Map;
 /// <b>Footprint.</b> Per axis, the world interval shrinks by <see cref="MapTolerances.PositionEpsilon"/> on
 /// each side, so a box touching a grid plane does not leak into the next cell. An interval narrower than
 /// twice the epsilon (a flat item, a point marker) collapses to its midpoint; when that lies on a grid
-/// plane, it covers the entity's anchor cell if the anchor is one of the two neighbours, otherwise the
-/// cell above the plane.
+/// plane (within the epsilon), it covers the entity's anchor cell if the anchor is one of the two neighbours,
+/// otherwise the cell holding the midpoint.
 /// </para>
 /// <para>
 /// <b>Slots.</b> <see cref="EnOccupancy.Body"/> claims the volume of every footprint cell, plus the surface

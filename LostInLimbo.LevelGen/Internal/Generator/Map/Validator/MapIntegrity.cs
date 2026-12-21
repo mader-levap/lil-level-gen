@@ -32,7 +32,7 @@ internal static class MapIntegrity
 
   /// <summary>
   /// Stage 1: the map exists, no list or entry is <see langword="null"/>, ids are dense, the boundary
-  /// type and finish tables are within <see cref="LilMap.MaxTableCount"/>, and chunk keys lie within
+  /// type, finish and entity type tables are within <see cref="LilMap.MaxTableCount"/>, and chunk keys lie within
   /// the key range of the coordinate limits. Every check runs and guards itself against what the
   /// others report.
   /// </summary>

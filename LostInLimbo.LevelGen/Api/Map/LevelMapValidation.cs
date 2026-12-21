@@ -13,8 +13,9 @@ namespace LostInLimbo.LevelGen.Api.Map;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Currently only <see cref="LilWorld.Map"/> is read: fundamentals and references are checked, structural checks are still to come.
-/// Map-graph consistency checks will be added to this same entry point, so callers do not change.
+/// Currently only <see cref="LilWorld.Map"/> is read: fundamentals, references and structure (geometry and the rules about
+/// map objects) are checked in gated stages. Map-graph consistency checks will be added to this same entry point, so
+/// callers do not change.
 /// </para>
 /// <para>
 /// Issues of one code are capped at <see cref="CnfValidMapOpt.MaxIssuesPerCode"/>, followed by one

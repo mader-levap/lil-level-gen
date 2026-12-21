@@ -19,8 +19,8 @@ public enum EnOccupancy : byte
   /// </summary>
   Surface = 1,
   /// <summary>
-  /// Claims the volume of every footprint cell, plus the surface of every face its box touches except the
-  /// face it is mounted on. For anything with real depth: furniture, lamps, a player spawn.
+  /// Claims the volume of every footprint cell, plus the surface of every outer face of the footprint its box comes
+  /// within the wall-contact distance of, except the face it is mounted on. For anything with real depth: furniture, lamps, a player spawn.
   /// </summary>
   Body = 2,
 }

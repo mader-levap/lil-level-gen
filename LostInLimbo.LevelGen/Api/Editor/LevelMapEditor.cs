@@ -71,8 +71,9 @@ public sealed partial class LevelMapEditor
   private readonly Dictionary<Guid, int> _poiIds = [];
 
   /// <summary>
-  /// Occupancy index: collision slot → the live entities holding it (one non-reservation holder, the lowest id on a
-  /// broken map; any number of reservations). Derived from live entities, never stored in the map.
+  /// Occupancy index: collision slot → the live entities holding it (any number of either sort: entities that are not
+  /// reservations share slots as long as their drawn boxes don't overlap). Derived from live entities, never stored in
+  /// the map.
   /// </summary>
   private readonly SlotOccupancy _occupancy = new();
 

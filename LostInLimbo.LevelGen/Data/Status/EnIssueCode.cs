@@ -8,8 +8,9 @@ namespace LostInLimbo.LevelGen.Data.Status;
 /// <para>There is deliberately no value 0, so a <see langword="default"/> code is detectably invalid.</para>
 /// <para>
 /// Declared <c>ushort</c> (not <c>byte</c> like map-data enums) so map codes fit their ranges:
-/// 200-399 for structural map checks (200-219 fundamentals, 220-239 references, 240-269 geometry,
-/// 270-369 objects), 400-499 for map-graph consistency checks.
+/// 1-9 generic, 10-199 graph checks (10-29 fundamentals, 30-49 structure, 50+ reachability), 200-399 structural
+/// map checks (200-219 fundamentals, 220-239 references, 240-269 geometry, 270-369 objects); 400-499 are reserved
+/// for map-graph consistency checks.
 /// </para>
 /// </remarks>
 public enum EnIssueCode : ushort
@@ -380,8 +381,9 @@ public enum EnIssueCode : ushort
   /// </summary>
   MapEntityMountContactLow,
   /// <summary>
-  /// An entity's drawn box overlaps a feature's drawn box (touching allowed), unless the entity's footprint meets the
-  /// feature's box: an entity may stand in a feature cell.
+  /// An entity's drawn box overlaps a feature's drawn box (touching allowed), unless the footprint of the entity's root
+  /// (itself when not carried) meets the feature's box: an entity may stand in a feature cell, and what it carries goes with it.
+  /// For a <c>Reserve</c> entity: a feature's drawn box spills out of the feature's box into the reservation's box.
   /// </summary>
   MapEntityHitsFeature,
   /// <summary>A <c>Reserve</c> entity's type claims no slots (occupancy none), so it reserves nothing.</summary>

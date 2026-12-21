@@ -16,10 +16,19 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 /// </remarks>
 public struct SpaceAccessor
 {
+  /// <summary>The space read; <see langword="null"/> only in a <c>default</c> accessor.</summary>
   private readonly LilSpace _space;
+
+  /// <summary>Key of <see cref="_geometry"/>; meaningless while it is null.</summary>
   private LilPoint _geometryKey;
+
+  /// <summary>Last geometry chunk read; null until one is found.</summary>
   private LilGeometryChunk? _geometry;
+
+  /// <summary>Key of <see cref="_owner"/>; meaningless while it is null.</summary>
   private LilPoint _ownerKey;
+
+  /// <summary>Last owner chunk read; null until one is found.</summary>
   private LilOwnerChunk? _owner;
 
   /// <summary>Create an accessor over a space.</summary>

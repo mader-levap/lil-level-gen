@@ -196,7 +196,7 @@ internal sealed class ProcNodeRelSize : AGraphProcessor<CnfProcNodeRelSizeOpt>
       if (target < cumulative) return step;
     }
 
-    // Floating-point fallback: only reachable through rounding drift; heaviest top step.
+    // Floating-point fallback: only reachable through rounding drift; returns the top step.
     return stepCount - 1;
   }
 

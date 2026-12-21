@@ -20,7 +20,7 @@ namespace LostInLimbo.LevelGen.Internal.Prop.Resolvers.Graph;
 /// <para>
 /// Only the graph size matters: larger graphs allow more steps, bounded by
 /// <c>min(MaxStepsCap, max(3, ceil(sqrt(Size))))</c>. Difficulty is deliberately ignored - the
-/// resolver does not even receive the property dataset.
+/// resolver never reads the property dataset.
 /// </para>
 /// <para>
 /// Every draw range yields options that pass <see cref="CnfProcNodeRelSizeOpt.Validate"/>:

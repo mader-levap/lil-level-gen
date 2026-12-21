@@ -6,7 +6,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Test;
 
 /// <summary>
-/// Debug and test builder that only imitates work: each map step sleeps and writes nothing, and the map is complete
+/// Debug and test builder that only imitates work: each map step sleeps and builds nothing, and the map is complete
 /// after <see cref="CnfDebug.TestBuilderSteps"/> steps. Never used for real levels.
 /// </summary>
 /// <remarks>

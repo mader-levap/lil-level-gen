@@ -15,8 +15,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Builders;
 internal static class GraphBuilderFactory
 {
   /// <summary>
-  /// Creates the builder implementation matching the configured value. The caller must
-  /// invoke <see cref="AGraphBuilder.Setup"/> before <see cref="AGraphBuilder.Build"/>.
+  /// Creates the builder implementation matching the configured value. The caller runs it with
+  /// <see cref="AGraphBuilder.Run"/>, which sets it up and builds.
   /// </summary>
   /// <param name="cnfGraphBuilder">Configuration for builders.</param>
   /// <returns>Fresh builder instance.</returns>

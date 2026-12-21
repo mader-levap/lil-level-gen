@@ -27,11 +27,10 @@ internal static class StackingRules
   #region Types
 
   /// <summary>
-  /// First problem of an entity type's stacking data: entry 0 has surfaces or rest faces; a surface has a face that
-  /// is not exactly one face, a corner not finite or outside the coordinate limits, min above max on an axis, an empty
-  /// standing area (on an axis across the face's), lies
-  /// outside the type's box, or sits on a type without <see cref="EnOccupancy.Body"/>; the rest faces have
-  /// undefined bits.
+  /// First problem of an entity type's stacking data, in this order: the rest faces have undefined bits; entry 0 has
+  /// surfaces or rest faces; a type without <see cref="EnOccupancy.Body"/> has surfaces; a surface has a face that is
+  /// not exactly one face, a corner not finite or outside the coordinate limits, min above max on an axis, an empty
+  /// standing area (on an axis across the face's), or lies outside the type's box.
   /// </summary>
   /// <param name="boxMin">Minimum corner of the type's box.</param>
   /// <param name="boxMax">Maximum corner of the type's box.</param>

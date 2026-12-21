@@ -44,6 +44,7 @@ public sealed record CnfMap
   /// <summary>
   /// Checks that this map generation config can be used for map generation.
   /// </summary>
+  /// <exception cref="ArgumentOutOfRangeException">A value of ValidatorOpts is out of range.</exception>
   /// <exception cref="ArgumentException">ValidatorOpts or DebugOpts is null, or DebugOpts is invalid.</exception>
   public void Validate()
   {

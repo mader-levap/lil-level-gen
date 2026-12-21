@@ -100,7 +100,7 @@ internal static class MapRealizerPlaceholder
   internal static string StairsKey(EnFeatureShape shape) => StairsKeyPrefix + shape.ToString().ToLowerInvariant();
 
   /// <summary>
-  /// Intern the realizer's own piece keys (doorway and the window parts). The map generator calls it when it starts a map, so
+  /// Intern the realizer's own piece keys (doorway, window parts, fillers, staircase shapes, ladder). The map generator calls it when it starts a map, so
   /// the string table does not depend on where generation stops to realize. Idempotent.
   /// </summary>
   /// <param name="editor">Editor of the map.</param>
@@ -315,7 +315,7 @@ internal static class MapRealizerPlaceholder
 
   /// <summary>
   /// Notch fillers of every grid vertex and edge that depend on a dirty chunk of the space. Candidates are
-  /// the corners of the faces with a boundary in the dirty chunks and their neighbours (a filler needs faces, and every
+  /// the corners of the faces with a boundary in the dirty chunks and their neighbouring chunks (a filler needs faces, and every
   /// face around a vertex has it as a corner), visited in (Z, Y, X) order.
   /// </summary>
   private static void AddFillerPieces(LevelMapEditor editor, LilSpace space, Dictionary<int, DirtySet> dirty, FillerCandidates candidates,
@@ -381,7 +381,7 @@ internal static class MapRealizerPlaceholder
 
   /// <summary>
   /// Candidate vertices of notch fillers in one space: the corners of every face with a boundary in the dirty
-  /// chunks and their 26 neighbours, as one bitmap per chunk (a vertex belongs to the chunk of the cell it is the minimum corner of,
+  /// chunks and their 26 neighbouring chunks, as one bitmap per chunk (a vertex belongs to the chunk of the cell it is the minimum corner of,
   /// bit <see cref="ChunkAddressing.LocalIndex(LilPoint)"/>). Reused across the spaces of one realization.
   /// </summary>
   private sealed class FillerCandidates

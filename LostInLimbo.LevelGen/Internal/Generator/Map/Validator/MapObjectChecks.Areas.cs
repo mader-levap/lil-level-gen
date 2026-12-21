@@ -140,7 +140,7 @@ internal static partial class MapObjectChecks
   }
 
   /// <summary>
-  /// Why an area's graph node ids break the rules: strictly ascending and non-empty; at most one when
+  /// Why an area's graph node ids break the rules: strictly ascending, no empty GUID; at most one when
   /// <c>Finalized</c>; none when <c>Reserved</c>; the union of the live children's when <c>Expanded</c>.
   /// </summary>
   private static string? FindGraphNodeProblem(LilMap map, LilMapArea area, List<LilMapArea> liveChildren)

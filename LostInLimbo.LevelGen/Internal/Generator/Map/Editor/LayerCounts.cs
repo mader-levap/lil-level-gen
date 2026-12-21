@@ -22,8 +22,13 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 /// </remarks>
 internal sealed class LayerCounts
 {
+  /// <summary>Counts per X coordinate.</summary>
   private readonly AxisCounts _x = new();
+
+  /// <summary>Counts per Y coordinate.</summary>
   private readonly AxisCounts _y = new();
+
+  /// <summary>Counts per Z coordinate.</summary>
   private readonly AxisCounts _z = new();
 
   /// <summary>Number of cells counted (duplicates included).</summary>
@@ -90,6 +95,7 @@ internal sealed class LayerCounts
     /// <summary>Array length of the first allocation.</summary>
     private const int InitialLength = 16;
 
+    /// <summary>Counted cells per coordinate, from <see cref="_origin"/> on; empty until the first cell.</summary>
     private int[] _counts = Array.Empty<int>();
 
     /// <summary>Coordinate stored at index 0 of the counts array.</summary>

@@ -908,10 +908,13 @@ internal static class NotchFillers
     /// <summary>No search.</summary>
     None,
 
-    /// <summary>Along X and Y: a slab's missing blocks, a rim, or a hole's horizontal side.</summary>
+    /// <summary>Along X and Y only: a slab's free rim (a gap followed along it, or the side of a hole in it).</summary>
     Level,
 
-    /// <summary>Along Z too: a wall's end or missing blocks, or a hole's vertical side.</summary>
+    /// <summary>
+    /// Along Z too: every other search (a wall's end, missing blocks, the side of a hole in a wall), and whether a missing
+    /// wall is closed above or below.
+    /// </summary>
     Upright,
   }
 

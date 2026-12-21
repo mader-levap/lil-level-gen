@@ -45,7 +45,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// Random draws, in order: the spawn facing; the furniture key (<see cref="FloorFurnitureWeights"/>) and the tries of it and of its
 /// fallbacks; the first lamp key; per placement try, the candidate (floor: quarter turn, then cell; wall:
 /// column, then the spot along it for a picture; ceiling: cell); the second-light roll and key; the prop area target; per prop pick, the weighted key, then
-/// its tries; then per support with surfaces (in placement order), per surface, per item roll: the roll, then the item,
+/// its tries (for a placed picture, then its group: per further picture the roll, then its tries); then per support with
+/// surfaces (in placement order), per surface, per item roll: the roll, then the item,
 /// the rest face, the quarter turn, the twist and per try the spot (X, then Y), then, for a placed item with a surface of the face
 /// it rests on, its pile: per level the roll, then the item as above. Deterministic for the same room and random sequence.
 /// </para>
@@ -77,7 +78,7 @@ internal static class PlaceholderFurnishing
   /// <summary>Floor cells per cell of the maximum prop area.</summary>
   public const int FloorCellsPerMaxPropArea = 4;
 
-  /// <summary>Wall columns per allowed wall item (painting, wall clock).</summary>
+  /// <summary>Wall columns per allowed wall item (painting, wall clock, picture group).</summary>
   public const int WallColumnsPerWallItem = 4;
 
   /// <summary>Prop picks allowed per cell of the maximum prop area; ends the loop in a crowded room.</summary>
@@ -348,7 +349,10 @@ internal static class PlaceholderFurnishing
     return CellsSpanned(size.X) * CellsSpanned(size.Y);
   }
 
-  /// <summary>Most wall items (painting, wall clock) a room gets: one per <see cref="WallColumnsPerWallItem"/> wall columns.</summary>
+  /// <summary>
+  /// Most wall items (painting, wall clock, picture group) a room gets as props: one per <see cref="WallColumnsPerWallItem"/>
+  /// wall columns. The pictures of a group count once.
+  /// </summary>
   /// <param name="room">Room box.</param>
   /// <returns>The cap.</returns>
   internal static int WallItemCap(LilBox room) => WallColumns(room).Count / WallColumnsPerWallItem;
@@ -411,7 +415,7 @@ internal static class PlaceholderFurnishing
   }
 
   /// <summary>
-  /// Add the spawn on the free floor cell nearest the room's centre cell (ties: lower X and Y). Nearest counts cells
+  /// Add the spawn on the free floor cell nearest the room's centre cell (rounded down on an even side). Nearest counts cells
   /// along X plus along Y; further ties go by (Y, X). Free means no conflict, so the spawn stays off the walking paths.
   /// Turned 45°, its box stays inside its cell but comes close enough to a wall to claim its face (refused under a
   /// window); so a cell that refuses the drawn facing is tried facing north, where the box stays 0.2 m off the walls

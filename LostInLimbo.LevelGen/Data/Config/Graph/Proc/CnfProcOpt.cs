@@ -43,9 +43,8 @@ public sealed record CnfProcOpt
   /// <summary>
   /// Checks that this config can be used for generation.
   /// </summary>
-  /// <exception cref="ArgumentException">A section is null.</exception>
   /// <exception cref="ArgumentOutOfRangeException">A value is out of range.</exception>
-  /// <exception cref="ArgumentException">Some values contradict each other.</exception>
+  /// <exception cref="ArgumentException">A section is null, or some values contradict each other.</exception>
   public void Validate()
   {
     ConfigChecks.NotNull(RelSecrets, nameof(RelSecrets));

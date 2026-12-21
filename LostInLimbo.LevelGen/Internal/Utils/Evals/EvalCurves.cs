@@ -13,8 +13,8 @@ internal static class EvalCurves
   /// </summary>
   /// <remarks>
   /// <para>
-  /// A standard normal variate is produced with the Box-Muller transform from two deterministic
-  /// uniform draws derived from the inputs, then scaled so roughly 95% of the distribution falls
+  /// A standard normal variate is produced with the Box-Muller transform from two uniform draws of
+  /// <paramref name="random"/> (none when the range is empty), then scaled so roughly 95% of the distribution falls
   /// inside the range and the rest is clamped to the bounds.
   /// </para>
   /// </remarks>

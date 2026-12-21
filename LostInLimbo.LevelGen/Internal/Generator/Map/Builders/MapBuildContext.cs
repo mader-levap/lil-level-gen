@@ -14,7 +14,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 /// The editor is created (or taken from the editor source) on first use: creating one checks the map and rebuilds
 /// its indices, so a context that only answers completion or progress stays cheap. A map generator hands every
 /// context the same source, so one editor serves all its steps. Randomness comes only from <see cref="Random"/>, seeded by the
-/// caller: the world seed for the root step, the area's seed for an expansion.
+/// caller: the world seed for the root step and queries, the area's step seed for an area step.
 /// </remarks>
 internal sealed class MapBuildContext
 {

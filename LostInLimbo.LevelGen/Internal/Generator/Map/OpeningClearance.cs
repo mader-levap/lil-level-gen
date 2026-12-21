@@ -104,6 +104,7 @@ internal static class OpeningClearance
 
   /// <summary>Whether an opening is measured: a defined kind, a valid rect within limits and a valid inset.</summary>
   /// <param name="opening">A live opening.</param>
+  /// <returns><see langword="true"/> when the opening is measured.</returns>
   public static bool IsMeasured(LilOpening opening) =>
     Enum.IsDefined(typeof(EnOpeningKind), opening.Kind) && opening.Rect.IsValid && opening.Rect.IsWithinLimits
     && opening.Inset.IsValidFor(opening.Rect);

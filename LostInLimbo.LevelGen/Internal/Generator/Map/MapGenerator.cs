@@ -86,7 +86,7 @@ internal sealed class MapGenerator
   }
 
   /// <summary>
-  /// Executes one step of map generation and counts it in <see cref="Data.Result.Stats.LilStats.Steps"/>.
+  /// Executes one step of map generation and, when it succeeds, counts it in <see cref="Data.Result.Stats.LilStats.Steps"/>.
   /// </summary>
   /// <remarks>
   /// Not cancellable inside: cancellation is checked between steps by the caller. A builder or editor exception

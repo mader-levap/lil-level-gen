@@ -19,7 +19,8 @@ namespace LostInLimbo.LevelGen.Internal.Serialization;
 /// <para>Layout (lists are an <c>int</c> count followed by the items; a nullable value is a presence
 /// flag followed by the value; ids are never written, the reader assigns them):</para>
 /// <list type="number">
-/// <item>Strings; boundary types (kind, flags, thickness, key); finishes (key). Entry 0 is written like any other.</item>
+/// <item>Strings; boundary types (kind, flags, thickness, key); finishes (key); entity types (box, inner box, occupancy,
+/// rest faces, key, surfaces). Entry 0 is written like any other.</item>
 /// <item>Space headers (removed, bounds).</item>
 /// <item>Areas, openings, features, passages, portals, entities, object links, pieces: fields in declaration order.</item>
 /// <item>Revision, then realized revision.</item>

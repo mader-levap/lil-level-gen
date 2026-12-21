@@ -19,7 +19,7 @@ internal sealed class GraphResolver(PropMain propMain, PropData propData)
   /// <summary>Salt for the graph resolver sub-seed; keeps this pass off other passes' streams.</summary>
   private const long SaltGraphResolver = 0x6366676772617068; // "cfggraph"
 
-  // Draw ranges below are [from, to); a "+ 1" turns an inclusive maximum into an exclusive bound.
+  // Draw ranges below are inclusive at both ends (NextIntInclusive).
 
   /// <summary>Smallest drawn connectivity (inclusive): no extra relationships.</summary>
   private const int MinConnectivity = 0;
@@ -319,7 +319,7 @@ internal sealed class GraphResolver(PropMain propMain, PropData propData)
   /// <returns>Relative size options.</returns>
   private CnfProcNodeRelSizeOpt ResolveRelSize()
   {
-    // Relative sizes do not depend on difficulty, so only the supporting data is passed.
+    // Relative sizes do not depend on difficulty; the resolver reads only the supporting data.
     return new ProcRelSizeResolver(PropMain, PropData).Execute();
   }
 

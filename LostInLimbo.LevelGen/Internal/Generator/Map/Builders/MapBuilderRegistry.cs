@@ -43,6 +43,7 @@ internal static class MapBuilderRegistry
   /// </summary>
   /// <param name="debug">Valid map debug options.</param>
   /// <returns>The root builder.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="debug"/> is null.</exception>
   /// <exception cref="ArgumentException">The forced builder is not registered.</exception>
   public static AMapBuilder RootBuilder(CnfMapDebug debug)
   {

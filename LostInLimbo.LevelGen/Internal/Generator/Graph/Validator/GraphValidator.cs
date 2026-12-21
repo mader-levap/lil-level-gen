@@ -77,15 +77,15 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
 
   /// <summary>All nodes mapped by id.</summary>
   private Dictionary<Guid, LilNode>? _nodesById;
-  /// <summary>All start nodes.</summary>
+  /// <summary>All nodes holding a <see cref="EnPoiType.Start"/> POI.</summary>
   private readonly HashSet<Guid> _startNodeIds = [];
-  /// <summary>All end nodes.</summary>
+  /// <summary>All nodes holding an <see cref="EnPoiType.Exit"/> POI.</summary>
   private readonly HashSet<Guid> _exitNodeIds = [];
   /// <summary>All nodes holding a mandatory <see cref="EnPoiType.Goal"/> POI.</summary>
   private readonly HashSet<Guid> _goalNodeIds = [];
   /// <summary>All POI types mapped by POI id.</summary>
   private readonly Dictionary<Guid, EnPoiType> _poiTypes = [];
-  /// <summary>Flooded nodes.</summary>
+  /// <summary>Nodes reached by the main flood of <see cref="CheckTraversals"/>.</summary>
   private readonly HashSet<Guid> _flooded = [];
   /// <summary>POIs collected by the main flood of <see cref="CheckTraversals"/>.</summary>
   private HashSet<Guid> _collectedPois = [];

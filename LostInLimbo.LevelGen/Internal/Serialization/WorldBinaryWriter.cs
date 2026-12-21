@@ -25,7 +25,10 @@ internal static class WorldBinaryWriter
   /// </summary>
   /// <param name="world">World to write.</param>
   /// <param name="stream">Writable target stream.</param>
-  /// <exception cref="ArgumentException">The world holds a null container or an undefined enum value.</exception>
+  /// <exception cref="ArgumentException">
+  /// The world holds a null container or an undefined enum value, or its map can't be written faithfully
+  /// (see <see cref="MapBinaryWriter"/>).
+  /// </exception>
   public static void Write(LilWorld world, Stream stream)
   {
     using var writer = new BinaryWriter(stream, Utf8, leaveOpen: true);

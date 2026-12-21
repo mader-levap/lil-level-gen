@@ -11,7 +11,7 @@ namespace LostInLimbo.LevelGen.Data.Utils.Geometry;
 public readonly record struct LilPoint(int X, int Y, int Z)
 {
   /// <summary>
-  /// Move the point in the given direction.
+  /// Move the point along the given dimension.
   /// </summary>
   /// <param name="dimension">The dimension (axis) to move along.</param>
   /// <param name="amount">The amount of cells; negative moves against the axis.</param>

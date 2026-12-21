@@ -18,9 +18,9 @@ internal static class EvalWeights
   /// mismatch). <b>The caller is responsible for valid weights</b>: every weight must be
   /// non-negative and their total must be positive and must not exceed <see cref="int.MaxValue"/>.
   /// A zero weight is allowed and its value is never picked. Invalid weights are not detected:
-  /// a total that is zero, negative or overflowed makes the draw throw
-  /// <see cref="ArgumentOutOfRangeException"/>; negative weights mixed with positive ones skew the
-  /// chances without any error.
+  /// a total that is zero or negative (an overflow may wrap to one) makes the draw throw
+  /// <see cref="ArgumentOutOfRangeException"/>; negative weights mixed with positive ones, or an
+  /// overflow that wraps to a positive total, skew the chances without any error.
   /// </remarks>
   /// <typeparam name="T">Type of the values.</typeparam>
   /// <param name="random">Used random number generator.</param>

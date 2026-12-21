@@ -11,7 +11,8 @@ public readonly record struct LilFaceSideRef(int SpaceId, LilFaceRef Face, EnFac
 
 /// <summary>
 /// One collision slot of one cell in one space: the cell's volume, or the surface of one of its six faces
-/// on the cell's side. Entities claim sets of slots; two live entities may not hold the same slot.
+/// on the cell's side. Entities claim sets of slots; a reservation and another live entity may not hold the same slot,
+/// while other entities share slots and are tested by their drawn boxes.
 /// </summary>
 /// <param name="SpaceId">Id of the space.</param>
 /// <param name="Cell">The cell.</param>

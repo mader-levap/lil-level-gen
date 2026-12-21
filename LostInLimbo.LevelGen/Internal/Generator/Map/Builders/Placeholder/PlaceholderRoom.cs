@@ -66,7 +66,7 @@ internal static class PlaceholderRoom
   /// <summary>Slab thickness, in metres.</summary>
   public const float SlabThickness = 0.2f;
 
-  /// <summary>Flags of both boundary types.</summary>
+  /// <summary>Flags of all three boundary types (wall, thick wall, slab).</summary>
   public const EnBoundaryFlags ShellFlags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable;
 
   /// <summary>Finish of the walls' room side.</summary>

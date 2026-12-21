@@ -5,7 +5,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 
 /// <summary>
 /// Thin boundary between two neighbouring cells: wall, slab, railing or nothing, with a finish on
-/// each side and an optional opening cut into it (D1). 12 bytes; the default is an open face.
+/// each side and an optional opening cut into it. 12 bytes; the default is an open face.
 /// Immutable; compares by value. Addressed by <see cref="LilFaceRef"/>: side A faces minus, side B plus.
 /// </summary>
 /// <param name="BoundaryType">Index into the map's boundary types; 0 = open (no boundary).</param>

@@ -9,7 +9,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 
 /// <summary>
 /// A declared connection between two areas, planned by a parent builder and realized by child
-/// builders (D5). Ties a graph edge to the openings, features or portals that implement it.
+/// builders. Ties a graph edge to the openings, features or portals that implement it.
 /// </summary>
 public sealed record LilPassage : IMapObject
 {

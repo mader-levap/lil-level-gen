@@ -6,7 +6,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 namespace LostInLimbo.LevelGen.Data.Result.Map;
 
 /// <summary>
-/// One self-contained coordinate frame with its own sparse, chunked grids (D3): geometry (cells and
+/// One self-contained coordinate frame with its own sparse, chunked grids: geometry (cells and
 /// the faces they own) and ownership (which leaf area owns each cell). Normal maps have one space;
 /// non-Euclidean tricks add more, joined by portals.
 /// </summary>

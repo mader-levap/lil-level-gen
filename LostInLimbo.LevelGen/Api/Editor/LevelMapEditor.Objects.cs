@@ -133,9 +133,9 @@ public sealed partial class LevelMapEditor
   /// The anchor cell is solid or not owned; the mount has no support; another live entity already
   /// realizes the POI; the support is unfit, or the entity doesn't rest on one of its surfaces; the footprint does not fit (a <c>Surface</c> type without a mount, the anchor not
   /// covered, a cell outside the limits, solid or unowned); the entity crosses a movement-blocking face, would be
-  /// drawn into one, covers an opening, overlaps another live entity, or overlaps an entity carried by the same root.
-  /// <see cref="FindEntityConflicts"/> lists these
-  /// reasons without throwing; the message joins their texts.
+  /// drawn into one, covers an opening, overlaps another live entity, overlaps a live feature as drawn, or overlaps an
+  /// entity carried by the same root. <see cref="FindEntityConflicts"/> lists these reasons without throwing; the
+  /// message joins their texts.
   /// </exception>
   public int AddEntity(LilEntitySpec spec)
   {
@@ -157,7 +157,8 @@ public sealed partial class LevelMapEditor
   /// valid. Lets builders try a spot without exceptions.
   /// </summary>
   /// <remarks>
-  /// Errors come in this order, at most one per code except overlaps:
+  /// Errors come in this order, at most one per code except the per-entity and per-feature ones (overlaps, feature hits,
+  /// stack overlaps):
   /// <list type="number">
   /// <item><see cref="EnIssueCode.MapEntityAnchorInvalid"/>: the anchor cell is solid or not owned (subject: the cell);</item>
   /// <item><see cref="EnIssueCode.MapEntityMountUnsupported"/>: the mount has no support (the cell);</item>
@@ -183,7 +184,8 @@ public sealed partial class LevelMapEditor
   /// into (the opening, the face);</item>
   /// <item><see cref="EnIssueCode.MapEntityMountContactLow"/>, for a mounted grid entity, only after none of the
   /// footprint, spill and opening problems, with a fit and with support at the anchor: the drawn box face turned most
-  /// toward the mount, projected onto its plane, has less than 80% over supported faces without an opening (the first
+  /// toward the mount, projected onto its plane, has less than <see cref="StackingRules.MinContactFraction"/> over
+  /// supported faces without an opening (the first
   /// unsupported face it touches);</item>
   /// <item><see cref="EnIssueCode.MapEntityOverlap"/>: one per live entity it overlaps, in ascending id order (that
   /// entity, a cell). A <see cref="EnEntityKind.Reserve"/> entity and any other sort overlap when they share a slot
@@ -191,13 +193,13 @@ public sealed partial class LevelMapEditor
   /// (<c>ReservationRules</c>; the spill cell); two reservations never do. Any other two entities whose types have a body or a surface
   /// overlap when their drawn boxes do (touching allowed; the cell of the overlap's centre), a body near a wall counting
   /// up to the wall; a flat surface item never overlaps another flat one beside it, nor a body on the same mount
-  /// plane. Entities on the same root are left to the next rule;</item>
-  /// <item><see cref="EnIssueCode.MapEntityStackOverlap"/>: one per live <see cref="EnOccupancy.Body"/> entity on the
-  /// same root whose box overlaps the spec's (exact test, touching allowed; not its own supports), in ascending id
-  /// order (that entity);</item>
+  /// plane. Entities on the same root are left to <see cref="EnIssueCode.MapEntityStackOverlap"/>;</item>
   /// <item><see cref="EnIssueCode.MapEntityHitsFeature"/>: one per live feature, in ascending id order (that feature):
   /// an entity whose root's footprint misses the feature's box overlaps its drawn box; a reservation has the feature's
-  /// drawn box spill out of its box into the reservation's box.</item>
+  /// drawn box spill out of its box into the reservation's box;</item>
+  /// <item><see cref="EnIssueCode.MapEntityStackOverlap"/>, for a carried entity: one per live
+  /// <see cref="EnOccupancy.Body"/> entity on the same root whose box overlaps the spec's (exact test, touching allowed;
+  /// not its own supports), in ascending id order (that entity).</item>
   /// </list>
   /// The proposed entity has no id yet, so it is never a subject. Footprint and slots: see <see cref="EntityFootprint"/>.
   /// </remarks>
@@ -489,8 +491,7 @@ public sealed partial class LevelMapEditor
   }
 
   /// <summary>
-  /// Add an entity's slots to the occupancy index, keeping non-reservation slots already held. Skips an entity of a
-  /// broken map (space not live, type out of range, footprint not computable); the validator reports those.
+  /// Add an entity's slots to the occupancy index (the other holders of a slot stay). Skips an entity of a broken map (space not live, type out of range, footprint not computable); the validator reports those.
   /// </summary>
   private void HoldSlots(LilEntity entity)
   {
@@ -504,8 +505,7 @@ public sealed partial class LevelMapEditor
   }
 
   /// <summary>
-  /// The slots of an entity, or false when its space, type or
-  /// footprint input is broken, or when it is carried with an unfit support or a root whose footprint can't be computed
+  /// The slots of an entity, or false when its space, type or footprint input is broken, or when it is carried with an unfit support or a root whose footprint can't be computed
   /// (it claims nothing then). A support removed in the same group still counts, so release matches hold.
   /// </summary>
   private bool TryGetSlots(LilEntity entity, out IReadOnlyList<LilSlotRef> slots)

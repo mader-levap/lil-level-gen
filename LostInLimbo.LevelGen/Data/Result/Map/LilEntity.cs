@@ -7,7 +7,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 
 /// <summary>
 /// Anything placed freely rather than snapped to the grid: furniture, props, spawn points, markers,
-/// and the physical form of graph POIs (D2). Its area is the owner of its <see cref="Anchor"/> cell.
+/// and the physical form of graph POIs. Its area is the owner of its <see cref="Anchor"/> cell.
 /// </summary>
 public sealed record LilEntity : IMapObject
 {

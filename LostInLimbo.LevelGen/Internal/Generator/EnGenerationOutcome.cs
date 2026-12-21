@@ -20,7 +20,7 @@ internal enum EnGenerationOutcome : byte
   BuildFailed,
 
   /// <summary>
-  /// The graph/map was built successfully, but validation rejected it. The built graph is intact
+  /// The graph/map was built successfully, but validation rejected it. The built graph/map is intact
   /// and can be published for debugging.
   /// </summary>
   ValidationFailed,

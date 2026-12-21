@@ -65,8 +65,7 @@ public sealed record PropMain
   /// <summary>
   /// Validates the invariants of these properties.
   /// </summary>
-  /// <exception cref="ArgumentOutOfRangeException">A numeric setting is out of range, or a section carries an invalid value.</exception>
-  /// <exception cref="ArgumentException">A section is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">A numeric setting is out of range.</exception>
   public void Validate()
   {
     ConfigChecks.AtLeast(ConfigVersion, 1, nameof(ConfigVersion));

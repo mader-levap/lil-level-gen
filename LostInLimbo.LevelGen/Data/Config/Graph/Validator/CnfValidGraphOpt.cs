@@ -28,7 +28,7 @@ public sealed record CnfValidGraphOpt
   /// Whether entering a one-way passage whose far side cannot reach the Exit is allowed.
   /// When <see langword="false"/>, such a one-way is always reported as a softlock, even if
   /// the dead end holds no important POI and the level stays winnable without crossing it.
-  /// Defaults to <see langword="true"/> to preserve existing validation behavior.
+  /// Defaults to <see langword="true"/>.
   /// </summary>
   public bool AllowOneWayDeadEnds { get; init; } = true;
 

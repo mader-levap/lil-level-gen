@@ -78,7 +78,7 @@ public sealed record CnfGraph
   /// Checks that this graph generation config can be used for graph generation.
   /// </summary>
   /// <exception cref="ArgumentOutOfRangeException">The builder is not a defined enum value, or a value is out of range.</exception>
-  /// <exception cref="ArgumentException">ProcOpts is null, or its values are invalid.</exception>
+  /// <exception cref="ArgumentException">GraphBuilder, ProcOpts or ValidatorOpts is null, or a section's values are invalid.</exception>
   public void Validate()
   {
     ConfigChecks.AtLeast(Size, 1, nameof(Size));

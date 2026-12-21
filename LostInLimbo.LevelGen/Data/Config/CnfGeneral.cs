@@ -45,7 +45,7 @@ public sealed record CnfGeneral
   /// <summary>
   /// Checks that this config can be used for generation.
   /// </summary>
-  /// <exception cref="ArgumentOutOfRangeException">The number is outside the range.</exception>
+  /// <exception cref="ArgumentOutOfRangeException"><see cref="Degeneration"/> is not finite or is negative.</exception>
   public void Validate()
   {
     ConfigChecks.FiniteAtLeast(Degeneration, 0f, nameof(Degeneration));

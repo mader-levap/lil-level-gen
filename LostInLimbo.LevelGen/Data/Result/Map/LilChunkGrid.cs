@@ -18,8 +18,13 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 /// <typeparam name="TChunk">Chunk type.</typeparam>
 internal sealed class LilChunkGrid<TChunk> where TChunk : class
 {
+  /// <summary>Creates an empty chunk given its origin (minimum cell).</summary>
   private readonly Func<LilPoint, TChunk> _createChunk;
+
+  /// <summary>Chunk key → chunk; lookup only, never enumerated.</summary>
   private readonly Dictionary<LilPoint, TChunk> _chunks = new();
+
+  /// <summary>Keys of <see cref="_chunks"/> in (Z, Y, X) order; replaced, never changed, when a chunk is added.</summary>
   private LilPoint[] _sortedKeys = Array.Empty<LilPoint>();
 
   /// <summary>Create an empty grid.</summary>

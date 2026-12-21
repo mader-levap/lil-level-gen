@@ -3,7 +3,8 @@ using System;
 namespace LostInLimbo.LevelGen.Data.Config.Map.Validator;
 
 /// <summary>
-/// Options controlling map validation in the finalization phase. Currently PLACEHOLDER.
+/// Options controlling map validation: the validation step in the finalization phase and
+/// <see cref="Api.Map.LevelMapValidation"/>.
 /// </summary>
 public sealed record CnfValidMapOpt
 {

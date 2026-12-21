@@ -62,8 +62,9 @@ public sealed partial class LevelMapEditor
 
   /// <summary>
   /// Remove an object and every object reachable from it over live <see cref="EnObjectLinkKind.Bound"/> links, whatever
-  /// their kind, and from a support to the entities it carries. Every member is checked first (an opening must hold no portal end), so a refused removal changes
-  /// nothing; then the members are removed in reference order, and every live link touching one of them is removed,
+  /// their kind, and from a support to the entities it carries. Every member is checked first (an opening must hold no
+  /// portal end), so a refused removal changes nothing; then the members are removed in reference order, and every live
+  /// link touching one of them is removed,
   /// stamping its surviving end (a window loses its joined neighbour, so its piece changes). Deterministic.
   /// </summary>
   /// <param name="start">A live object.</param>

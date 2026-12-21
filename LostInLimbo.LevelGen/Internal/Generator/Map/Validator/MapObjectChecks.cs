@@ -340,7 +340,7 @@ internal static partial class MapObjectChecks
 
   /// <summary>
   /// The shape suits the kind and the box (<see cref="EnIssueCode.MapFeatureShapeInvalid"/>); then a staircase with a
-  /// valid direction, a box within the limits and a space with cells fits the rise between its floors
+  /// valid direction and a box within the limits fits the rise between its floors
   /// (<see cref="EnIssueCode.MapFeatureRiseUnfit"/>). One issue each at most.
   /// </summary>
   private static void CheckFeatureShape(LilMap map, LilFeature feature, bool directionValid, LilIssueSubject subject, IssueCollector issues)

@@ -10,7 +10,7 @@ internal static class EnGenResultExtensions
   /// <summary>
   /// Checks whether a run with this result exposes its world: only the stable terminal states
   /// <see cref="EnGenResult.Paused"/> (partial world), <see cref="EnGenResult.Finished"/>
-  /// (complete world) and <see cref="EnGenResult.ValidationError"/> (the rejected graph, for
+  /// (complete world) and <see cref="EnGenResult.ValidationError"/> (the rejected graph or map, for
   /// debugging) do. Every other result hides the world.
   /// </summary>
   /// <param name="result">Result to check.</param>

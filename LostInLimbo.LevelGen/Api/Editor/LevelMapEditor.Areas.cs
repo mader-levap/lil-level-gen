@@ -30,8 +30,8 @@ public sealed partial class LevelMapEditor
   /// <exception cref="ArgumentNullException"><paramref name="spec"/> is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">
   /// The space or a non-zero parent is unknown or removed, the role is undefined, a list is
-  /// <see langword="null"/>, a tag is <see langword="null"/>, empty or repeated, or a graph node id is
-  /// empty or repeated.
+  /// <see langword="null"/>, a tag is <see langword="null"/>, empty, repeated or not an area tag
+  /// (<see cref="TagNamespaces.IsAreaTag"/>), or a graph node id is empty or repeated.
   /// </exception>
   /// <exception cref="InvalidOperationException">
   /// The parent is <see cref="EnAreaState.Finalized"/> or <see cref="EnAreaState.Building"/> (reset it first).

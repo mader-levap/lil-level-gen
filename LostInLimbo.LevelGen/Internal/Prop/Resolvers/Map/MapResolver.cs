@@ -23,10 +23,9 @@ internal sealed class MapResolver(PropMain propMain, PropData propData)
   /// <returns>Resolved map configuration.</returns>
   public override CnfMap Execute()
   {
-    // PLACEHOLDER: for now return default.
+    // PLACEHOLDER: defaults, except that map validation is enabled.
     return CnfMap.Default with
     {
-      // For now nothing in map configuration.
       ValidatorOpts = ResolveValidatorOpts(),
     };
   }

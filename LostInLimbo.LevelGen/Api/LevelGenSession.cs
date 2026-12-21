@@ -220,9 +220,10 @@ public sealed class LevelGenSession
   /// <see cref="Resume"/> can continue generation later.
   /// </summary>
   /// <remarks>
-  /// Like cancellation, the request is observed only at step boundaries: processing of a
-  /// running step is never interrupted. The partial world of the in-flight step's successor
-  /// is therefore consistent, same as after a Step/Area run.
+  /// The request is observed only at step boundaries: processing of a running step is never
+  /// interrupted (unlike cancellation, which is also observed inside the graph phase and map
+  /// validation). The partial world a pause leaves is therefore consistent, same as after a
+  /// Step/Area run.
   /// <para>
   /// Returns <see langword="false"/> when there is nothing to pause: no run is in flight, or
   /// the run already reached a terminal state. A request accepted while the final step was

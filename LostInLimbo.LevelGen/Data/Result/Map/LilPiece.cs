@@ -5,7 +5,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 namespace LostInLimbo.LevelGen.Data.Result.Map;
 
 /// <summary>
-/// One mesh the consumer should place: an asset key and a transform (D6, D7). Output layer generated
+/// One mesh the consumer should place: an asset key and a transform. Output layer generated
 /// from the geometry; nothing references pieces, so they have no id and are deleted, not tombstoned.
 /// </summary>
 public sealed record LilPiece

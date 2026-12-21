@@ -3,7 +3,7 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 namespace LostInLimbo.LevelGen.Data.Result.Map;
 
 /// <summary>
-/// What fills one 1 m³ cell: air, solid mass or part of a feature (D1). 8 bytes; the default is an
+/// What fills one 1 m³ cell: air, solid mass or part of a feature. 8 bytes; the default is an
 /// empty cell. Immutable; compares by value; plain data: <see cref="IsCanonical"/> checks it.
 /// </summary>
 /// <remarks>

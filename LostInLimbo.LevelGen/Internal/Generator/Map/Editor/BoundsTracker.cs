@@ -14,7 +14,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 /// <remarks>
 /// <para>
 /// An area counts the cells owned by it and by its descendants in the same space: an owned cell is counted
-/// for its owner and every ancestor in the owner's space (ancestors in other spaces are skipped). An owner
+/// for its owner and every live ancestor in the owner's space (removed ancestors and those in other spaces are skipped). An owner
 /// whose own space differs from the cell's space (an invalid map) is counted for itself alone. A space
 /// counts its cells in use: <see cref="LilCell.Fill"/> not <see cref="EnCellFill.Empty"/>, or owned.
 /// </para>

@@ -7,7 +7,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 
 /// <summary>
 /// A hole through a rectangle of faces in a wall, floor or ceiling: doorway, window, arch, vent,
-/// hatch (D2). Graph locks end up here: a locked door is an opening with conditions. Every face of
+/// hatch. Graph locks end up here: a locked door is an opening with conditions. Every face of
 /// <see cref="Rect"/> has <see cref="LilFace.Opening"/> equal to <see cref="Id"/>.
 /// </summary>
 public sealed record LilOpening : IMapObject

@@ -225,10 +225,10 @@ internal sealed class LevelGenerator
   /// unit; every other result hides the world by pairing with <see langword="null"/>.
   /// <para>A finished run reports a completion of exactly 1.0; every other result keeps the
   /// last completion reached (see <see cref="_completion"/>), so progress stops where the run stopped.</para>
+  /// <para>Every result carries the validation issues collected so far (see <see cref="_validationIssues"/>).</para>
   /// </remarks>
   /// <param name="result">Terminal result to publish.</param>
   /// <param name="error">Exception to attach when publishing <see cref="EnGenResult.Error"/>.</param>
-  /// <para>Every result carries the validation issues collected so far (see <see cref="_validationIssues"/>).</para>
   private void PublishTerminal(EnGenResult result, Exception? error = null)
   {
     // Stop first: the elapsed time covers generation, not the world copy below.
@@ -279,9 +279,9 @@ internal sealed class LevelGenerator
   /// </para>
   /// </remarks>
   /// <param name="cancellationToken">
-  /// Token governing this run. Checked before generation starts, at step boundaries and inside
+  /// Token governing this run. Checked before generation starts, at step boundaries, inside
   /// the graph phase (between and within its passes, see <see cref="GraphGenerator.Execute"/>)
-  /// - a running map step is never interrupted.
+  /// and inside map validation - a running map step is never interrupted.
   /// </param>
   public void Execute(CancellationToken cancellationToken = default)
   {
@@ -336,7 +336,7 @@ internal sealed class LevelGenerator
   }
 
   /// <summary>
-  /// <para>Main loop.</para>
+  /// Runs the phases in order, starting from the phase the world is in.
   /// </summary>
   /// <remarks>
   /// Each pass returns false to stop the run early: a pause request, a validation failure, or
@@ -439,9 +439,8 @@ internal sealed class LevelGenerator
   /// and <c>Step</c> run at most one step per execution.
   /// </para>
   /// <para>
-  /// Each loop first checks for a pause request (the only pause checkpoint, see
-  /// <see cref="TryRequestPause"/>), then the token (the only cancellation checkpoint), and
-  /// then calls map generator for execution of single step.
+  /// Each loop first passes the step-boundary checkpoint (<see cref="StopRequested"/>: a pause
+  /// request, then the token), and then calls the map generator to execute a single step.
   /// </para>
   /// <para>
   /// Every stop in the map phase realizes the map (<see cref="MapGenerator.Realize"/>): a pause, a used-up step
@@ -455,7 +454,9 @@ internal sealed class LevelGenerator
   /// </exception>
   /// <returns>
   /// <see langword="true"/> to continue with the next phase - also when the world is not in
-  /// the map phase, so the run skips this pass; <see langword="false"/> when a pause was
+  /// the map phase, so the run skips this pass, and when the step budget ran out before the map
+  /// completed (the world stays in <see cref="EnPhase.Map"/>; the next pass then does nothing,
+  /// so the run ends as paused); <see langword="false"/> when a pause was
   /// requested before the next step started (the world stays in
   /// <see cref="EnPhase.Map"/>) or when the map completed and <see cref="CnfDebug.EndAtPhase"/>
   /// stops the run after this phase. A failed build throws instead of returning

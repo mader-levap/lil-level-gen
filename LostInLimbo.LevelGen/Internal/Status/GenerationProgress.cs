@@ -16,9 +16,9 @@ namespace LostInLimbo.LevelGen.Internal.Status;
 /// </para>
 /// <para>
 /// Calibration: graph generation measured at ~0.1-3 ms on average (up to ~25 ms) even at maximum
-/// difficulty, while map generation is expected to take seconds. The map is still a placeholder,
-/// so these weights MUST be re-tuned once the real map generator (and map validation in
-/// finalization) exist.
+/// difficulty, while map generation is expected to take seconds. The map builders are still
+/// placeholders, so these weights MUST be re-tuned once the real ones exist (finalization's
+/// share covers map validation).
 /// </para>
 /// <para>Pure and deterministic.</para>
 /// </remarks>

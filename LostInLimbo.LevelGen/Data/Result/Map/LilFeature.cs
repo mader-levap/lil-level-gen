@@ -6,7 +6,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 
 /// <summary>
 /// Geometry spanning a box of cells that plain cells can't express: stairs or ramps, or climbing aids
-/// such as ladders and ropes (D2). Every cell of <see cref="Box"/> is a feature cell with this id; faces
+/// such as ladders and ropes. Every cell of <see cref="Box"/> is a feature cell with this id; faces
 /// inside the box are empty.
 /// </summary>
 public sealed record LilFeature : IMapObject

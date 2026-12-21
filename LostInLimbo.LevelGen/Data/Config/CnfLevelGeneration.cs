@@ -22,7 +22,7 @@ namespace LostInLimbo.LevelGen.Data.Config;
 /// </remarks>
 public sealed record CnfLevelGeneration
 {
-  /// <summary>Version of the configuration format currently written by the serializer.</summary>
+  /// <summary>Version of the configuration and properties format (<see cref="Prop.PropMain.ConfigVersion"/>) currently written by the serializer.</summary>
   public const int CurrentConfigVersion = 1;
 
   #region Defaults
@@ -60,7 +60,7 @@ public sealed record CnfLevelGeneration
   #region Helpers
 
   /// <summary>
-  /// Validates the invariants of this configuration and its general, graph and debug sections.
+  /// Validates the invariants of this configuration and all its sections (general, style, graph, map and, when set, debug).
   /// </summary>
   /// <exception cref="ArgumentOutOfRangeException">A numeric setting is out of range, or a section carries an invalid value.</exception>
   /// <exception cref="ArgumentException">A section is <see langword="null"/>.</exception>
