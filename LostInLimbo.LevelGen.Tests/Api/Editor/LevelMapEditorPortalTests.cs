@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Tests.Generator.Graph;
 using LostInLimbo.LevelGen.Tests.Helpers;
 using static LostInLimbo.LevelGen.Tests.Helpers.RemovalHelpers;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
@@ -458,6 +459,79 @@ public sealed class LevelMapEditorPortalTests
       var passage = Passage(editor, EnPassageKind.Open, Hall, Garden, withRegion ? Contact : null);
 
       // Act/Assert: One passable face is enough.
+      AssertRealizes(editor, passage);
+    }
+
+    /// <summary>Openings that let movement through the wall, by name, each with and without a region.</summary>
+    public static TheoryData<string, bool> PassableOpenings
+    {
+      get
+      {
+        var data = new TheoryData<string, bool>();
+        foreach (var name in new[] { "door passage's doorway", "locked doorway", "one-way doorway", "doorway without a passage", "arch", "hole" })
+        {
+          data.Add(name, false);
+          data.Add(name, true);
+        }
+        return data;
+      }
+    }
+
+    /// <summary>Add the named opening of <see cref="PassableOpenings"/> to the wall between hall and garden.</summary>
+    private static void AddPassableOpening(LevelMapEditor editor, string name)
+    {
+      var opening = new LilOpeningSpec { SpaceId = 1, Rect = DoorRect, Kind = EnOpeningKind.Doorway };
+      editor.AddOpening(name switch
+      {
+        "door passage's doorway" => opening with { PassageId = Passage(editor, EnPassageKind.Door, Hall, Garden) },
+        "locked doorway" => opening with { Locks = [new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = GraphTestCreate.Id(1) }] },
+        "one-way doorway" => opening with { PassableFrom = EnOpeningPass.FromSideA },
+        "doorway without a passage" => opening,
+        "arch" => opening with { Kind = EnOpeningKind.Arch },
+        "hole" => opening with { Kind = EnOpeningKind.Hole },
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Unknown case."),
+      });
+    }
+
+    [Theory]
+    [MemberData(nameof(PassableOpenings))]
+    public void Open_WithOnlyAnOpeningInTheWall_IsRefused(string opening, bool withRegion)
+    {
+      // Arrange: The whole wall standing, with one opening that isn't the open passage's.
+      var editor = NewEditor();
+      AddPassableOpening(editor, opening);
+      var passage = Passage(editor, EnPassageKind.Open, Hall, Garden, withRegion ? Contact : null);
+
+      // Act/Assert: The opening lets movement through, but doesn't make the border open.
+      var exception = EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(passage));
+      Assert.Contains("without an opening", exception.Message);
+    }
+
+    [Theory]
+    [MemberData(nameof(PassableOpenings))]
+    public void Open_WithAGapBesideAnOpening_Realizes(string opening, bool withRegion)
+    {
+      // Arrange: The same wall and opening, with one wall face removed away from the opening.
+      var editor = NewEditor();
+      AddPassableOpening(editor, opening);
+      editor.SetFace(1, new LilFaceRef(new LilPoint(4, 3, 1), EnDimension.X), default);
+      var passage = Passage(editor, EnPassageKind.Open, Hall, Garden, withRegion ? Contact : null);
+
+      // Act/Assert: The gap realizes the passage; the opening doesn't spoil it.
+      AssertRealizes(editor, passage);
+    }
+
+    [Theory]
+    [InlineData(EnOpeningKind.Arch)]
+    [InlineData(EnOpeningKind.Hole)]
+    public void Door_ArchOrHoleInAWall_Realizes(EnOpeningKind kind)
+    {
+      // Arrange: A door passage with an arch or a hole, which an open passage can't use.
+      var editor = NewEditor();
+      var passage = Passage(editor, EnPassageKind.Door, Hall, Garden);
+      Opening(editor, kind, DoorRect, passage);
+
+      // Act/Assert: Realized.
       AssertRealizes(editor, passage);
     }
 

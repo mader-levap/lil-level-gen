@@ -877,6 +877,18 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
+    public void RealizedOpenPassage_WithOnlyAnotherPassagesDoorway_IsReported()
+    {
+      // Arrange: Hall and Room joined only by the door passage's doorway; an open passage between them set to Realized by hand.
+      var editor = Passages.CreateEditor();
+      var passage = editor.AddPassage(new LilPassageSpec { AreaA = 1, AreaB = 2, Kind = EnPassageKind.Open, Direction = EnPassageDirection.Bidirectional });
+      editor.Map.Passages[passage - 1].State = EnPassageState.Realized;
+
+      // Act/Assert: Only the open passage is reported.
+      IssueAssert.SingleIssue(Validate(editor.Map), EnIssueCode.MapPassageRealizationMismatch, LilIssueSubject.Passage(passage));
+    }
+
+    [Fact]
     public void PlannedPassageWithWrongElements_IsAccepted()
     {
       // Arrange: As above, but the passage is only planned.

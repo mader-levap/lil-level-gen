@@ -5,7 +5,7 @@ public enum EnPassageKind : byte
 {
   /// <summary>One or more doorway, arch or hole openings in vertical faces.</summary>
   Door = 0,
-  /// <summary>No openings: faces between non-solid cells of the areas whose boundary doesn't block movement.</summary>
+  /// <summary>No openings: faces without an opening between non-solid cells of the areas, whose boundary doesn't block movement.</summary>
   Open = 1,
   /// <summary>One or more stairs or ramp features.</summary>
   Stairs = 2,
