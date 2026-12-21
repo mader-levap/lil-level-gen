@@ -417,6 +417,63 @@ public sealed class LevelMapEditorPortalTests
       AssertRealizes(editor, over);
     }
 
+    /// <summary>The whole contact of hall and garden: plane X = 4, Y 0..3, Z 0..1.</summary>
+    private static readonly LilFaceRect Contact = new(EnDimension.X, 4, 0, 0, 4, 2);
+
+    /// <summary>An editor with the wall between hall and garden removed and the cells along it solid on the given sides.</summary>
+    private static LevelMapEditor SolidContactEditor(bool solidHall, bool solidGarden)
+    {
+      var editor = NewEditor();
+      editor.FillFaces(1, Contact, default);
+      if (solidHall) editor.FillCells(1, Contact.GetCells(EnFaceSide.A), LilCell.Solid());
+      if (solidGarden) editor.FillCells(1, Contact.GetCells(EnFaceSide.B), LilCell.Solid());
+      return editor;
+    }
+
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    public void Open_ThroughSolidCells_IsRefused(bool solidHall, bool solidGarden, bool withRegion)
+    {
+      // Arrange: No wall between hall and garden, but solid cells along the whole contact.
+      var editor = SolidContactEditor(solidHall, solidGarden);
+      var passage = Passage(editor, EnPassageKind.Open, Hall, Garden, withRegion ? Contact : null);
+
+      // Act/Assert: A face against a solid cell has no boundary, yet nobody gets through.
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(passage));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Open_WithOnePassableFaceBesideSolidCells_Realizes(bool withRegion)
+    {
+      // Arrange: The contact solid on both sides, except one pair of facing cells.
+      var editor = SolidContactEditor(solidHall: true, solidGarden: true);
+      editor.FillCells(1, Box(3, 2, 0, 4, 2, 0), default);
+      var passage = Passage(editor, EnPassageKind.Open, Hall, Garden, withRegion ? Contact : null);
+
+      // Act/Assert: One passable face is enough.
+      AssertRealizes(editor, passage);
+    }
+
+    [Fact]
+    public void Open_ThroughAFeatureCell_Realizes()
+    {
+      // Arrange: The garden's side solid except one cell, which faces a ladder in the hall.
+      var editor = SolidContactEditor(solidHall: false, solidGarden: true);
+      editor.SetCell(1, new LilPoint(4, 2, 0), default);
+      editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(3, 2, 0, 3, 2, 1) });
+      var passage = Passage(editor, EnPassageKind.Open, Hall, Garden);
+
+      // Act/Assert: Only solid cells block.
+      AssertRealizes(editor, passage);
+    }
+
     [Fact]
     public void Stairs_StairsRealize_LadderDoesNot()
     {

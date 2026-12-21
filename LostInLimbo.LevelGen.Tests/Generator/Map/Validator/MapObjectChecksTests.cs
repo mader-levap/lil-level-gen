@@ -857,6 +857,26 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
+    public void RealizedOpenPassage_FilledSolidLater_IsReported()
+    {
+      // Arrange: An open passage between Hall and Room, realized through a removed wall face at y = 1 (its Region; the doorway at y = 0 is another passage's).
+      var editor = Passages.CreateEditor();
+      editor.SetFace(1, new LilFaceRef(new LilPoint(2, 1, 0), EnDimension.X), default);
+      var passage = editor.AddPassage(new LilPassageSpec
+      {
+        AreaA = 1, AreaB = 2, Kind = EnPassageKind.Open, Direction = EnPassageDirection.Bidirectional, Region = new LilFaceRect(EnDimension.X, 2, 1, 0, 1, 1),
+      });
+      editor.MarkPassageRealized(passage);
+      IssueAssert.Clean(Validate(editor.Map));
+
+      // Act: Fill the cells on both sides of that face with rock.
+      editor.FillCells(1, Box(1, 1, 0, 2, 1, 0), LilCell.Solid());
+
+      // Assert: No longer realized; nothing else is wrong.
+      IssueAssert.SingleIssue(Validate(editor.Map), EnIssueCode.MapPassageRealizationMismatch, LilIssueSubject.Passage(passage));
+    }
+
+    [Fact]
     public void PlannedPassageWithWrongElements_IsAccepted()
     {
       // Arrange: As above, but the passage is only planned.

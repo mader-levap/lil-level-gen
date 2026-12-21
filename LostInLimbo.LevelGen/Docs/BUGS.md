@@ -24,7 +24,7 @@ Baseline:
 | BUG-03 | Medium | Fixed | Partial realization leaves an entity's piece at an outdated position |
 | BUG-04 | Medium | Fixed | World writer saves files its reader refuses |
 | BUG-05 | Medium | Fixed | Two bodies on opposite sides of a thin wall count as overlapping |
-| BUG-06 | Medium | Confirmed | An `Open` passage counts as realized where the areas touch only through solid cells |
+| BUG-06 | Medium | Fixed | An `Open` passage counts as realized where the areas touch only through solid cells |
 | BUG-07 | Medium | Confirmed | Map validator crashes on a broken chain of carried entities |
 | BUG-08 | Medium | Confirmed | Large but valid config numbers overflow |
 | BUG-09 | Medium | Confirmed | A two-passage secret breaks its own `MaxEdges` of 1 |
@@ -38,8 +38,8 @@ Baseline:
 
 Suggested order of fixing:
 
-1. BUG-01 to BUG-05: done.
-2. BUG-06 and BUG-07: small, separate fixes in the map code. BUG-06 changes what editor and validator accept, so do it before more builders rely on the current rules.
+1. BUG-01 to BUG-06: done.
+2. BUG-07: a small, separate fix in the map code.
 3. BUG-08 to BUG-10: config limits. Only hand-written configs are known to trigger them; no sweep run did.
 4. The rest whenever convenient.
 
@@ -111,11 +111,11 @@ Suggested order of fixing:
 
 ### BUG-06: An `Open` passage counts as realized where the areas touch only through solid cells
 
-- Severity: Medium. Status: Confirmed.
+- Severity: Medium. Status: Fixed.
 - Where: `Internal/Generator/Map/Editor/PassageRealization.cs:112` (`IsOpenBetween`), used at `:47`.
 - What: the check looks at the owners and at the face, but not at whether the two cells are solid. A face inside solid mass has no boundary, so it reads as open.
 - Scenario: two neighbouring areas, the wall between them removed and the cells along it filled solid on both sides. `MarkPassageRealized` accepts the passage, and the map validator reports nothing.
-- Fix: require both cells to be non-solid.
+- Fix: both cells must be non-solid. One solid cell is enough to block (rock on one side only was accepted too); a feature's cell doesn't block.
 - Test: the scenario above; expect the editor to refuse and the validator to report `MapPassageRealizationMismatch`.
 
 ### BUG-07: Map validator crashes on a broken chain of carried entities
@@ -216,6 +216,7 @@ Suggested order of fixing:
 
 - `LevelGenSession.Resume` that fails to launch (e.g. a disposed cancellation token) turns a paused session into `Error` and drops its world (`Api/LevelGenSession.cs:497`). Documented as a launch failure; is losing the paused world intended?
 - The editor accepts a string with a broken Unicode character (a lone surrogate) into the map, and saving that map then throws. Should the editor refuse it?
+- An `Open` passage without a `Region` counts as realized when the only way between its areas is a doorway of another passage, even a locked one (`PassageRealization.IsOpenBetween` accepts any face that passes movement). Should faces with an opening be excluded?
 - An opening added to a passage that is already `Realized` leaves the state as it is, even if the passage no longer meets its rules. The validator reports it later. Should the editor re-check?
 - Two flat carpets under which the slabs have different thicknesses are not compared for overlap, because they are not in the same plane. That follows the documented rule; is it wanted?
 

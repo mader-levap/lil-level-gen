@@ -581,7 +581,7 @@ LilPassage
   |---|---|
   | `Door` | ≥ 1 opening of kind `Doorway`, `Arch` or `Hole` on vertical faces (a `Hatch` is used only by `Climb` and `Drop`: going through a floor needs a climbing feature or a drop) |
   | `Vent` | ≥ 1 opening of kind `Vent` |
-  | `Open` | no openings: in `Region`, faces between the two areas whose boundary doesn't block movement |
+  | `Open` | no openings: in `Region`, faces between non-solid cells of the two areas whose boundary doesn't block movement |
   | `Stairs` | ≥ 1 `Stairs` or `Ramp` feature |
   | `Climb` | ≥ 1 `Ladder` or `Rope` feature (plus optional `Hatch`/`Hole` openings) |
   | `Drop` | ≥ 1 `Hole` or `Hatch` opening on a horizontal face with the `AreaA` cell above and the `AreaB` cell below; no climbing feature |
