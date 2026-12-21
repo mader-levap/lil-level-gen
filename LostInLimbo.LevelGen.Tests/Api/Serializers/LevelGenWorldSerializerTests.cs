@@ -56,7 +56,7 @@ public sealed class LevelGenWorldSerializerTests
     return world;
   }
 
-  /// <summary>Creates a small hand-built world exercising every serialized field.</summary>
+  /// <summary>Creates a small hand-built world exercising every serialized graph field (the map stays empty).</summary>
   private static LilWorld CreateTinyWorld()
   {
     var nodeA = new Guid("00000000-0000-0000-0000-00000000000a");

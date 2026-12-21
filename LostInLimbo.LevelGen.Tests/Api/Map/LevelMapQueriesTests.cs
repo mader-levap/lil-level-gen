@@ -40,8 +40,8 @@ public sealed class LevelMapQueriesTests
     // Act: Append a string to the map.
     map.Strings.Add("later");
 
-    // Assert: The earlier dictionary does not see it.
-    Assert.False(ids.ContainsKey("later"));
+    // Assert: The earlier dictionary does not see it; a null map is refused.
+    Assert.False(ids.ContainsKey("later"), "A string added later should not be in the dictionary.");
     Assert.Throws<ArgumentNullException>(() => LevelMapQueries.GetStringIds(null!));
   }
 
@@ -52,7 +52,7 @@ public sealed class LevelMapQueriesTests
   [Fact]
   public void GetPortalIndex_FindsBothEndsOnEveryFaceAndSkipsRemoved()
   {
-    // Arrange: A live 1x2 portal between two spaces, and a removed one on other faces.
+    // Arrange: A live 1x2 portal between two spaces, and a removed one on the same faces of space 3.
     var entry = new LilPortalEnd(1, new LilFaceRect(EnDimension.X, 0, 0, 0, 1, 2), EnFaceSide.A);
     var exit = new LilPortalEnd(2, new LilFaceRect(EnDimension.Y, -3, 5, 0, 1, 2), EnFaceSide.B);
     var map = new LilMap
@@ -192,7 +192,7 @@ public sealed class LevelMapQueriesTests
     space.WriteFace(window, new LilFace(1, 0, 0, 1));
     space.WriteFace(doorway, new LilFace(1, 0, 0, 2));
 
-    // Assert: (movement, sight) blocked per face.
+    // Act/Assert: (movement, sight) blocked per face.
     Assert.Equal((true, true), Blocks(map, wall));
     Assert.Equal((true, false), Blocks(map, glass));
     Assert.Equal((true, false), Blocks(map, window));

@@ -47,6 +47,7 @@ public sealed class TestMapsTests
   [MemberData(nameof(Maps))]
   public void Map_IsValid_WithExactlyTheExpectedWarnings(string name)
   {
+    // Arrange: The map's registry entry.
     var entry = Find(name);
 
     // Act: Validate the map with every issue reported.
@@ -63,9 +64,9 @@ public sealed class TestMapsTests
   [MemberData(nameof(Maps))]
   public void Create_ReturnsFreshEqualInstances(string name)
   {
+    // Arrange: Two instances of the map.
     var entry = Find(name);
 
-    // Arrange: Two instances.
     var first = entry.Create();
     var second = entry.Create();
 

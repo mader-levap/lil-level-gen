@@ -295,7 +295,7 @@ public sealed class LevelMapEditorFeatureFitTests
     }
 
     [Fact]
-    public void CrateInTheStairsColumn_KeepsTheOldRule_AndIsAllowed()
+    public void CrateInTheStairsColumn_IsAllowed()
     {
       // Arrange: Stairs in column x = 0.
       var editor = TestMaps.Stairs.CreateEditor(Storey);

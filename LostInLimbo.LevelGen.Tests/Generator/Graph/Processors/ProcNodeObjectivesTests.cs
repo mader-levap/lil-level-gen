@@ -32,14 +32,14 @@ public sealed class ProcNodeObjectivesTests
     [Fact]
     public void Constructor_WithNullGraph_ThrowsArgumentNullException()
     {
-      // Act & Assert: A missing graph is rejected.
+      // Act/Assert: A missing graph is rejected.
       Assert.Throws<ArgumentNullException>(() => new ProcNodeObjectives(null!, CnfProcNodeObjectivesOpt.Default, Seed));
     }
 
     [Fact]
     public void Constructor_WithNullOptions_ThrowsArgumentNullException()
     {
-      // Act & Assert: Missing options are rejected.
+      // Act/Assert: Missing options are rejected.
       Assert.Throws<ArgumentNullException>(() => new ProcNodeObjectives(CreateStartExitChainGraph(4), null!, Seed));
     }
 
@@ -50,7 +50,7 @@ public sealed class ProcNodeObjectivesTests
       // CnfProcOptsTests.
       var options = CnfProcNodeObjectivesOpt.Default with { GoalAmount = -1 };
 
-      // Act & Assert: Construction alone rejects the options, before Execute can run.
+      // Act/Assert: Construction alone rejects the options, before Execute can run.
       Assert.Throws<ArgumentOutOfRangeException>(
         () => new ProcNodeObjectives(CreateStartExitChainGraph(4), options, Seed));
     }
@@ -148,7 +148,7 @@ public sealed class ProcNodeObjectivesTests
       Assert.Equal(6, GetPois(graph, EnPoiType.OptionalGoal).Count);
       foreach (var node in graph.Nodes)
       {
-        // Assert: One optional goal per node, nothing else added.
+        // Assert: One optional goal per node.
         Assert.Single(node.Pois, poi => poi.Type == EnPoiType.OptionalGoal);
       }
     }
@@ -276,7 +276,7 @@ public sealed class ProcNodeObjectivesTests
       // Arrange: Distinct weights so every class is identifiable.
       var options = CnfProcNodeObjectivesOpt.Default with { WeightNoPoi = 7, WeightOtherPoi = 5, WeightStartExitPoi = 3 };
 
-      // Act & Assert: Each POI class maps to its weight.
+      // Act/Assert: Each POI class maps to its weight.
       Assert.Equal(7, ProcNodeObjectives.ComputeWeight(Node(1), options));
       Assert.Equal(5, ProcNodeObjectives.ComputeWeight(Node(2, Poi(10, EnPoiType.Solution)), options));
       Assert.Equal(3, ProcNodeObjectives.ComputeWeight(Node(3, Poi(11, EnPoiType.Start)), options));
@@ -290,7 +290,7 @@ public sealed class ProcNodeObjectivesTests
       var options = CnfProcNodeObjectivesOpt.Default with { WeightNoPoi = 7, WeightOtherPoi = 5, WeightStartExitPoi = 3 };
       var node = Node(1, Poi(10, EnPoiType.Solution), Poi(11, EnPoiType.Start));
 
-      // Act & Assert: Start/Exit takes priority over the other POI.
+      // Act/Assert: Start/Exit takes priority over the other POI.
       Assert.Equal(3, ProcNodeObjectives.ComputeWeight(node, options));
     }
   }

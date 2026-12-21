@@ -3,6 +3,7 @@ using System.Reflection;
 
 namespace LostInLimbo.LevelGen.Tests.Api;
 
+/// <summary>Tests <see cref="LibraryInfo"/>: the library's name and version.</summary>
 public sealed class LibraryInfoTests
 {
     [Fact]

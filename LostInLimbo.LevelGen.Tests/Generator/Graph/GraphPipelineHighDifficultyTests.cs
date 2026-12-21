@@ -23,9 +23,9 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Graph;
 /// are collected per difficulty and reported together.
 /// </para>
 /// <para>
-/// <see cref="GraphGenerator.Execute"/> takes no cancellation token, so each run executes on a
-/// worker task with a timeout. A run that does not finish counts as a violation (a hang
-/// becomes a test failure). The abandoned task may keep running in the background.
+/// Each run executes on a dedicated thread through <see cref="TimedRun"/> and is timed from inside it.
+/// A run over <see cref="RunTimeout"/>, or one that does not end within the hang guard, counts as a
+/// violation (a hang becomes a test failure). An abandoned run may keep running in the background.
 /// </para>
 /// </remarks>
 [Trait("Category", "Stress")]

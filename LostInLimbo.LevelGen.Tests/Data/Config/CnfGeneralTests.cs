@@ -12,7 +12,7 @@ public sealed class CnfGeneralTests
   [InlineData(float.NaN)]
   [InlineData(float.PositiveInfinity)]
   [InlineData(float.NegativeInfinity)]
-  public void Validate_WithCorruptionOutsideValidRange_ThrowsNamingDegeneration(float degeneration)
+  public void Validate_WithDegenerationOutsideValidRange_ThrowsNamingDegeneration(float degeneration)
   {
     // Arrange: General config with a degeneration level that is negative or not finite.
     var general = new CnfGeneral { Degeneration = degeneration };

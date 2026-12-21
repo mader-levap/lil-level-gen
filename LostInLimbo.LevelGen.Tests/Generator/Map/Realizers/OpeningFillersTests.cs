@@ -185,7 +185,7 @@ public sealed class OpeningFillersTests
   [Fact]
   public void For_ThinWallOutsideAndThickInside_FillsOnlyBeyondTheThinOne()
   {
-    // Arrange: On plane X = 0, a thin wall on side A (y −3..−1) and a thick one on side B (y 0..3).
+    // Arrange: On plane X = 0, a thin wall on side A (y −3..0) and a thick one on side B (y 0..3).
     var scene = new Scene();
     scene.Fill(new LilFaceRect(EnDimension.X, 0, -3, 0, 3, 4), scene.ThinWall);
     scene.Fill(new LilFaceRect(EnDimension.X, 0, 0, 0, 3, 4), scene.ThickWall);
@@ -245,7 +245,7 @@ public sealed class OpeningFillersTests
   [Fact]
   public void For_FloorSlabInsideOnly_FillsTheOutsideStripUnderTheWindow()
   {
-    // Arrange: A 0.4 m slab on plane Z = 1 under the window, in the side-B layer only (y = 0).
+    // Arrange: A 0.4 m slab on plane Z = 1 under the window, in the side-B layer only (y 0..3).
     var scene = new Scene();
     scene.Fill(new LilFaceRect(EnDimension.Z, 1, -3, 0, 8, 3), scene.Floor);
     var id = scene.Add(Window);

@@ -8,8 +8,13 @@ namespace LostInLimbo.LevelGen.Tests.Data.Status;
 /// </summary>
 public sealed class LilIssueSubjectTests
 {
+  /// <summary>A graph id.</summary>
   private static readonly Guid SomeId = new(7, 0, 0, new byte[8]);
+
+  /// <summary>A cell box at mixed-sign coordinates.</summary>
   private static readonly LilBox SomeBox = new(new LilPoint(-1, 2, 3), new LilPoint(2, 2, 1));
+
+  /// <summary>A wall rect.</summary>
   private static readonly LilFaceRect SomeRect = new(EnDimension.X, 4, -2, 0, 3, 2);
 
   #region Factories
@@ -32,7 +37,7 @@ public sealed class LilIssueSubjectTests
   [Fact]
   public void MapObjectAndTableFactories_SetOnlyKindAndMapId()
   {
-    // Act/Assert: Each factory sets its kind and map id; other fields stay default.
+    // Act/Assert: Each factory sets its kind and map id (a piece's is its list index + 1); other fields stay default.
     AssertMapId(LilIssueSubject.Space(1), EnIssueSubjectKind.Space, 1);
     AssertMapId(LilIssueSubject.Area(2), EnIssueSubjectKind.Area, 2);
     AssertMapId(LilIssueSubject.Opening(3), EnIssueSubjectKind.Opening, 3);

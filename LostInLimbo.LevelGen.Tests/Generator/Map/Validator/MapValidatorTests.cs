@@ -565,10 +565,9 @@ public sealed class MapValidatorTests
     }
   }
 
-  /// <summary>Stage gating, the cap and determinism.</summary>
   /// <summary>
   /// Object links in every stage. The fixture holds live link 1 (chest 1 – bed 2) and removed link 2 (removed entity
-  /// 3 – bed 2), which is never checked.
+  /// 4 – bed 2), which is never checked.
   /// </summary>
   public sealed class ObjectLinkTests
   {
@@ -752,6 +751,7 @@ public sealed class MapValidatorTests
     }
   }
 
+  /// <summary>Stage gating, the cap and determinism.</summary>
   public sealed class GatingTests
   {
     [Fact]

@@ -47,7 +47,10 @@ public sealed class SceneBoxTests
   [InlineData("a Panel 1 2 x 4 5 6 wall wall wall")]
   public void BoxFile_BadLine_ThrowsWithItsNumber(string line)
   {
+    // Arrange: one good line before the bad one.
     var good = BoxFile.Write(new Dictionary<string, IReadOnlyList<SceneBox>> { ["a"] = [Box] });
+
+    // Act/Assert: the error names line 2.
     Assert.Contains("Line 2", Assert.Throws<FormatException>(() => BoxFile.Read(good + line)).Message);
   }
 }

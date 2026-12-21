@@ -117,7 +117,7 @@ public sealed class LevelGenSessionMapTests
           $"Seed {seed}: {string.Join("; ", status.ValidationIssues.Select(issue => $"{issue.Code}: {issue.Message}"))}");
 
         // Assert: One live space; outside, inside and outside.rest, all done.
-        Assert.True(map.Spaces.Count(space => !space.Removed) == 1, $"Seed {seed}: {map.Spaces.Count} spaces.");
+        Assert.True(map.Spaces.Count(space => !space.Removed) == 1, $"Seed {seed}: {map.Spaces.Count(space => !space.Removed)} live spaces.");
         var areas = map.Areas.Where(area => !area.Removed).ToList();
         Assert.True(areas.Select(area => Tags(map, area)).SequenceEqual(["s.outside", "s.inside", "s.outside.rest"]),
           $"Seed {seed}: areas {string.Join(" | ", areas.Select(area => Tags(map, area)))}.");

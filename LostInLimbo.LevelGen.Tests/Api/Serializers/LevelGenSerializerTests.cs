@@ -11,8 +11,8 @@ using LostInLimbo.LevelGen.Tests.Generator.Graph;
 namespace LostInLimbo.LevelGen.Tests.Api.Serializers;
 
 /// <summary>
-/// Tests the canonical JSON (de)serialization of level generation config, grouped into
-/// suites by direction (serialize, deserialize) and by success vs. error paths.
+/// Tests the canonical JSON (de)serialization of level generation config and properties, grouped into
+/// suites by type, by direction (serialize, deserialize) and by success vs. error paths.
 /// </summary>
 public sealed class LevelGenSerializerTests
 {
@@ -115,7 +115,7 @@ public sealed class LevelGenSerializerTests
       [Fact]
       public void Serialize_WithCustomProcOpts_WritesCamelCaseSections()
       {
-        // Arrange: Config with non-default processor options in every section.
+        // Arrange: Config with non-default secret and node-style processor options.
         var config = CnfLevelGeneration.Default with
         {
           Graph = new CnfGraph
@@ -319,7 +319,7 @@ public sealed class LevelGenSerializerTests
       [Fact]
       public void Deserialize_IsCaseInsensitive()
       {
-        // Arrange: JSON written with SCREAMING_CASE keys.
+        // Arrange: JSON written with all-caps keys.
         var json = "{ \"CONFIGVERSION\": 1, \"GENERAL\": { \"SEED\": 7 } }";
 
         // Act: Deserialize.
@@ -364,7 +364,7 @@ public sealed class LevelGenSerializerTests
         // Act: Deserialize.
         var config = LevelGenSerializer.DeserializeConfig(json);
 
-        // Assert: Missing proc options keep the defaults matching the legacy hardcoded ones.
+        // Assert: Missing proc options keep their defaults.
         Assert.Equal(CnfProcOpt.Default, config.Graph.ProcOpts);
       }
 
@@ -549,7 +549,7 @@ public sealed class LevelGenSerializerTests
         [Fact]
         public void Deserialize_WithUnknownMember_ThrowsArgumentExceptionWrappingJsonException()
         {
-          // Arrange: Well-formed JSON carrying a typo'd key that names no config property.
+          // Arrange: Well-formed JSON carrying a key that names no property.
           var json = "{ \"difficulty\": 1, \"bogus\": 2 }";
 
           // Act/Assert: The unknown member is rejected during parsing instead of silently dropped.
@@ -581,7 +581,7 @@ public sealed class LevelGenSerializerTests
         [Fact]
         public void Deserialize_IsCaseInsensitive()
         {
-          // Arrange: JSON written with SCREAMING_CASE keys.
+          // Arrange: JSON written with all-caps keys.
           var json = "{ \"DIFFICULTY\": 7 }";
 
           // Act: Deserialize.

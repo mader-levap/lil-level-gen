@@ -370,8 +370,7 @@ public sealed class EntityFootprintTests
     }
   }
 
-  /// <summary>Input validation shared by all three methods.</summary>
-  /// <summary>Slots of a carried entity: none in its root's cells; the old overload refuses it.</summary>
+  /// <summary>Slots of a carried entity: none in its root's cells; the overload without a root refuses it.</summary>
   public sealed class CarriedSlotsTests
   {
     /// <summary>A dresser in cell (1, 0, 0), 0.9 m high.</summary>
@@ -397,7 +396,7 @@ public sealed class EntityFootprintTests
     }
 
     [Fact]
-    public void Slots_OldOverloadOnCarriedEntity_ThrowsArgumentException()
+    public void Slots_WithoutRootOnCarriedEntity_ThrowsArgumentException()
     {
       // Act/Assert: A carried entity's slots need its root.
       Assert.Throws<ArgumentException>("entity", () => EntityFootprint.Slots(Tv(), TvType));
@@ -419,8 +418,10 @@ public sealed class EntityFootprintTests
     }
   }
 
+  /// <summary>Input validation shared by all three methods.</summary>
   public sealed class InputTests
   {
+    /// <summary>A null entity, then a null type.</summary>
     public static TheoryData<LilEntity?, LilEntityType?> NullInputs => new()
     {
       { null, Lamp },
@@ -437,6 +438,7 @@ public sealed class EntityFootprintTests
       Assert.Throws<ArgumentNullException>(() => EntityFootprint.Slots(entity!, type!));
     }
 
+    /// <summary>A non-finite position, a non-finite rotation, an inverted box and an undefined occupancy.</summary>
     public static TheoryData<LilEntity, LilEntityType> InvalidInputs => new()
     {
       { Entity(new Vector3(float.NaN, 0, 0), default), Lamp },

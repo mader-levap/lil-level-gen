@@ -14,14 +14,14 @@ namespace LostInLimbo.LevelGen.Tests.Api.Graph;
 /// </summary>
 /// <remarks>
 /// Grouped into suites: semantics on hand-built graphs, consistency with the metadata pass on
-/// generated graphs, determinism and boundary cases, and argument validation.
+/// generated graphs, determinism and boundary cases, the node overload, and argument validation.
 /// </remarks>
 public sealed class LevelGraphReachTests
 {
   /// <summary>POI id of the start used in hand-built graphs.</summary>
   private const int StartPoi = 11;
 
-  /// <summary>Runs the query and returns the reached node ids as small test integers would map to.</summary>
+  /// <summary>Runs the query from the start POI, holding the given POIs.</summary>
   /// <param name="graph">Graph to query.</param>
   /// <param name="held">Held POI ids as small test integers.</param>
   /// <returns>Reached node identifiers in result order.</returns>

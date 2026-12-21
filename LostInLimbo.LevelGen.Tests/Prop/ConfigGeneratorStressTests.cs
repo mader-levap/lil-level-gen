@@ -197,7 +197,7 @@ public sealed class ConfigGeneratorStressTests
 
   /// <summary>
   /// Structural signature of a generated graph: the integer and enum variables shown in
-  /// the statistics tables (main table minus Degeneration, plus the picked builder's own
+  /// the statistics tables (main table minus Degeneration and GroupCount, plus the picked builder's own
   /// int fields). Deliberately excludes all float chance values, so randomizing those
   /// within a range cannot inflate unique counts or entropy with fake diversity. The
   /// builder's Max* fields are additionally banded (0=Low, 1=Mid, 2=High) because a cap
@@ -356,7 +356,7 @@ public sealed class ConfigGeneratorStressTests
   /// <param name="goalAmountSamples">Collected <c>CnfProcNodeObjectivesOpt.GoalAmount</c> values.</param>
   /// <param name="optGoalAmountSamples">Collected <c>CnfProcNodeObjectivesOpt.OptGoalAmount</c> values.</param>
   /// <param name="secretsAmountSamples">Collected <c>CnfProcRelSecretsOpt.Amount</c> values.</param>
-  /// <param name="groupCountSamples">Collected <c>CnfProcNodeStyleOpt.groupCount</c> values.</param>
+  /// <param name="groupCountSamples">Collected <c>CnfProcNodeStyleOpt.GroupCount</c> values.</param>
   private void PrintStatsTable(
     int difficulty,
     IReadOnlyList<float> degenerationSamples,

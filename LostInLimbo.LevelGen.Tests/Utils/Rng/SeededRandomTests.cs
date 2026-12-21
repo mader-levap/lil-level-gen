@@ -385,7 +385,7 @@ public sealed class SeededRandomTests
       // Arrange: Generator with a known seed.
       var random = new SeededRandom(42);
 
-      // Act: Draw ten bounded values. True has a 100% chance.
+      // Act: Draw ten boolean values. True has a 100% chance.
       var draws = Enumerable.Range(0, 10).Select(_ => random.NextBool(1.0f)).ToArray();
 
       // Assert: All draws are true.
@@ -398,7 +398,7 @@ public sealed class SeededRandomTests
       // Arrange: Generator with a known seed.
       var random = new SeededRandom(42);
 
-      // Act: Draw ten bounded values. True has a 0% chance.
+      // Act: Draw ten boolean values. True has a 0% chance.
       var draws = Enumerable.Range(0, 10).Select(_ => random.NextBool(0.0f)).ToArray();
 
       // Assert: All draws are false.
@@ -411,10 +411,10 @@ public sealed class SeededRandomTests
       // Arrange: Generator with a seed that rolls exactly 5 true and 5 false at even odds.
       var random = new SeededRandom(2);
 
-      // Act: Draw ten bounded values. True has a 50% chance.
+      // Act: Draw ten boolean values. True has a 50% chance.
       var draws = Enumerable.Range(0, 10).Select(_ => random.NextBool(0.5f)).ToArray();
 
-      // Assert: Roughly half of the results are true.
+      // Assert: Exactly half of the results are true for this seed.
       CountBools(draws, 5);
     }
 
@@ -483,7 +483,7 @@ public sealed class SeededRandomTests
       var draws = Enumerable.Range(0, 10_000).Select(_ => random.NextBool(0.25f)).ToArray();
 
       // Assert: The true count stays within a broad band around 2 500, so neither
-      // outcome can dominate (the placeholder bug always returned true).
+      // outcome can dominate.
       var trueCount = draws.Count(value => value);
       Assert.InRange(trueCount, 2_000, 3_000);
     }
@@ -503,7 +503,7 @@ public sealed class SeededRandomTests
     }
 
     /// <summary>
-    /// Counts true values.
+    /// Asserts how many of the values are true.
     /// </summary>
     /// <param name="result">Array of boolean values.</param>
     /// <param name="expectedTrueCount">How many true values are expected.</param>

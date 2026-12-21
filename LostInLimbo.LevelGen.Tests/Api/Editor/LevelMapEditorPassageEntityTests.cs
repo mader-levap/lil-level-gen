@@ -133,7 +133,7 @@ public sealed class LevelMapEditorPassageEntityTests
   public sealed class EntityTests
   {
     [Fact]
-    public void AddEntity_Valid_CopiesFieldsAndInternsKey()
+    public void AddEntity_Valid_CopiesFields()
     {
       // Arrange: Editor with owned cells.
       var editor = NewEditor();

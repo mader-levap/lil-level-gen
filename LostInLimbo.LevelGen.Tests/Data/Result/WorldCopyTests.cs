@@ -403,7 +403,7 @@ public sealed class WorldCopyTests
     var sourceRevision = source.Map.Revision;
     var sourceStamps = source.Map.Spaces.ConvertAll(space => space.ChunkRevisions.ToList());
 
-    // Act: Copy it with revisions reset, then copy that again with the plain copy.
+    // Act: Copy it with revisions reset, and build the expected world from a plain copy with revisions zeroed by hand.
     var reset = WorldCopy.CopyWithRevisionsReset(source)!;
     var expected = WorldCopy.Copy(source)!;
     expected.Map.Revision = 0;

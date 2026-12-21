@@ -79,8 +79,8 @@ public sealed class ObstaclePassSideTests
       Assert.Equal([3], pocket.Nodes);
       Assert.Equal([2], pocket.PairEdges);
       Assert.Equal([2], pocket.EntryEdges);
-      Assert.True(pocket.Contains(3), "Pocket should hold leaf node 3.");
-      Assert.False(pocket.Contains(1), "Pocket should not hold node 1.");
+      Assert.True(pocket.Contains(3), "Pocket should hold the leaf (node 4).");
+      Assert.False(pocket.Contains(1), "Pocket should not hold its host (node 2).");
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public sealed class ObstaclePassSideTests
         var pocket = Assert.Single(CreatePass(graph, seed).Scan());
 
         // Assert: Either the leaf alone or the whole branch.
-        Assert.True(pocket.Contains(4), "Pocket should hold node 4.");
+        Assert.True(pocket.Contains(4), "Pocket should hold the goal leaf (node 5).");
         if (pocket.Nodes.Count == 1) Assert.Equal([3], pocket.EntryEdges);
         else
         {
@@ -393,7 +393,7 @@ public sealed class ObstaclePassSideTests
       MarkSecret(graph, 2);
       AddGoal(graph, 3);
 
-      // Act: The only node outside the pocket is secret and cannot hold a solution.
+      // Act: Node 1 is reachable only over a secret passage and node 2 is secret, so neither can hold a solution.
       var placed = CreatePass(graph).Execute(1);
 
       // Assert: The pocket stays open and the graph is untouched.

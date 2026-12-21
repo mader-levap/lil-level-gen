@@ -74,6 +74,7 @@ public sealed class LevelMapEditorEntityTypeTests
       Assert.Equal(2, editor.Map.EntityTypes.Count);
     }
 
+    /// <summary>Specs under the lamp's key that differ from it in one field: box, occupancy, rest faces, inner box or surfaces.</summary>
     public static TheoryData<LilEntityTypeSpec> ConflictingSpecs => new()
     {
       Lamp with { BoxMax = new Vector3(0.2f, 0.2f, 1.8f) },
@@ -133,6 +134,7 @@ public sealed class LevelMapEditorEntityTypeTests
     /// <summary>Just past the coordinate limits.</summary>
     private const float Beyond = CoordinateLimits.MaxCoordinate + 1f;
 
+    /// <summary>Specs refused for their key, occupancy, inner box, box, rest faces or surfaces (reasons beside each line).</summary>
     public static TheoryData<LilEntityTypeSpec> InvalidSpecs => new()
     {
       Lamp with { Key = "" },

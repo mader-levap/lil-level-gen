@@ -9,7 +9,10 @@ public sealed class PictureOptionsParserTests
   [Fact]
   public void Parse_DrawWithEveryOption_ReadsThem()
   {
+    // Act
     var (options, errors) = PictureOptionsParser.Parse(["draw", "small-annex", "--out", "a.svg", "--before", "b.txt", "--no-png"]);
+
+    // Assert: every value is read.
     Assert.Empty(errors);
     Assert.Equal(new PictureOptions { Command = EnPictureCommand.Draw, Picture = "small-annex", Out = "a.svg", Before = "b.txt", WithPng = false }, options);
   }
@@ -21,7 +24,10 @@ public sealed class PictureOptionsParserTests
   [InlineData("draw nothing --help", EnPictureCommand.Help)]
   public void Parse_OtherCommands_AreKnown(string line, object command)
   {
+    // Act
     var (options, errors) = PictureOptionsParser.Parse(line.Split(' '));
+
+    // Assert: the command, without errors; help wins over a bad picture name.
     Assert.Empty(errors);
     Assert.Equal((EnPictureCommand)command, options.Command);
   }
@@ -40,7 +46,10 @@ public sealed class PictureOptionsParserTests
   [InlineData("list small-annex", "Unexpected argument 'small-annex'")]
   public void Parse_BadArguments_AreReported(string line, string expected)
   {
+    // Act
     var errors = PictureOptionsParser.Parse(line.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Errors;
+
+    // Assert: an error says what is wrong.
     Assert.True(errors.Any(error => error.Contains(expected, StringComparison.Ordinal)), $"Expected '{expected}' in: {string.Join(" | ", errors)}");
   }
 

@@ -25,7 +25,7 @@ public sealed class GraphBuilderCommonTests
     }
   }
 
-  /// <summary>Every builder crossed with graph sizes from the smallest to a large one.</summary>
+  /// <summary>Every finalizing builder crossed with graph sizes from the smallest to a large one.</summary>
   public static TheoryData<EnGraphBuilder, int> BuildersBySize
   {
     get
@@ -41,7 +41,7 @@ public sealed class GraphBuilderCommonTests
     }
   }
 
-  /// <summary>Every builder crossed with (size, connectivity) pairs whose extras fit well under the capacity.</summary>
+  /// <summary>Every finalizing builder crossed with (size, connectivity) pairs whose extras fit well under the capacity.</summary>
   public static TheoryData<EnGraphBuilder, int, int> BuildersByConnectivity
   {
     get

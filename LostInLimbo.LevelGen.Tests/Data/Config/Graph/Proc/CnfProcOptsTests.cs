@@ -127,7 +127,7 @@ public sealed class CnfProcOptsTests
     [InlineData(nameof(CnfProcRelSecretsOpt.ChanceIgnoreConditionals))]
     public void RelSecrets_WithTwoPassageChanceWithinUnitInterval_DoesNotThrow(string property)
     {
-      // Arrange: Config with every two-passage chance at its allowed boundaries.
+      // Arrange: Config with one two-passage chance at a boundary or the midpoint.
       var opts = property switch
       {
         nameof(CnfProcRelSecretsOpt.ChanceTwoPassages) => new CnfProcRelSecretsOpt { ChanceTwoPassages = 1f },
@@ -212,10 +212,10 @@ public sealed class CnfProcOptsTests
     [Fact]
     public void NodeObjectives_WithDefaultInstance_DoesNotThrow()
     {
-      // Arrange/Act: The default instance uses the legacy hardcoded values.
+      // Arrange/Act: The default instance validates.
       CnfProcNodeObjectivesOpt.Default.Validate();
 
-      // Assert: Defaults match the values builders used before options were configurable.
+      // Assert: One goal and one optional goal by default.
       Assert.Equal(1, CnfProcNodeObjectivesOpt.Default.GoalAmount);
       Assert.Equal(1, CnfProcNodeObjectivesOpt.Default.OptGoalAmount);
 
@@ -277,7 +277,7 @@ public sealed class CnfProcOptsTests
       var opts = CnfProcObstaclePlacerOpt.Default;
       opts.Validate();
 
-      // Assert: Defaults match the values documented in OBSTACLES.md.
+      // Assert: The documented defaults.
       Assert.Equal(3, opts.MaxConditionsPerEdge);
       Assert.Equal(4, opts.MaxEdgesPerObstacle);
       Assert.Equal(0.7f, opts.MainShare);
@@ -446,10 +446,10 @@ public sealed class CnfProcOptsTests
     [Fact]
     public void NodeRelSize_WithDefaultInstance_DoesNotThrow()
     {
-      // Arrange/Act: The default instance uses the legacy hardcoded values.
+      // Arrange/Act: The default instance validates.
       CnfProcNodeRelSizeOpt.Default.Validate();
 
-      // Assert: Defaults match the values builders used before options were configurable.
+      // Assert: Three geometric steps from 1, doubling.
       Assert.Equal(3, CnfProcNodeRelSizeOpt.Default.Steps);
       Assert.Equal(EnRelSizeCurve.Geometric, CnfProcNodeRelSizeOpt.Default.Curve);
       Assert.Equal(1, CnfProcNodeRelSizeOpt.Default.MinSize);
@@ -495,10 +495,10 @@ public sealed class CnfProcOptsTests
     [Fact]
     public void NodeStyle_WithDefaultInstance_DoesNotThrow()
     {
-      // Arrange/Act: The default instance uses the legacy hardcoded values.
+      // Arrange/Act: The default instance validates.
       CnfProcNodeStyleOpt.Default.Validate();
 
-      // Assert: Defaults match the values builders used before options were configurable.
+      // Assert: Three style groups by default.
       Assert.Equal(3, CnfProcNodeStyleOpt.Default.GroupCount);
     }
 

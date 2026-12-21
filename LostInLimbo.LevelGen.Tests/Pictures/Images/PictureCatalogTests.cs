@@ -43,6 +43,7 @@ public sealed class PictureCatalogTests
   [Fact]
   public void Names_AreUniqueAndFitForFiles()
   {
+    // Assert: no name twice; lower-case words and digits joined by hyphens.
     Assert.True(PictureCatalog.All.Select(picture => picture.Name).Distinct().Count() == PictureCatalog.All.Count, "Two pictures share a name.");
     Assert.All(PictureCatalog.All, picture => Assert.Matches("^[a-z0-9]+(-[a-z0-9]+)*$", picture.Name));
   }

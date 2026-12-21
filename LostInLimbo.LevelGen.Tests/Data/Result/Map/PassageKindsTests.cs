@@ -18,7 +18,7 @@ public sealed class PassageKindsTests
   [InlineData(EnPassageKind.Drop, false, true)]
   public void AllowsDirection_FollowsDirectionTable(EnPassageKind kind, bool bidirectional, bool oneWay)
   {
-    // Act/Assert: The "Direction per kind" table.
+    // Act/Assert: Each kind allows exactly its directions.
     Assert.Equal(bidirectional, kind.AllowsDirection(EnPassageDirection.Bidirectional));
     Assert.Equal(oneWay, kind.AllowsDirection(EnPassageDirection.OneWay));
   }

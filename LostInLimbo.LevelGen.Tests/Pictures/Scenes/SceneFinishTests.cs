@@ -30,7 +30,7 @@ public sealed class SceneFinishTests
   [InlineData("#+3cad3")]
   public void Custom_NotAColour_Throws(string colour)
   {
-    // Act + Assert: the same texts the editor draws magenta.
+    // Act/Assert: the same texts the editor draws magenta.
     Assert.Throws<ArgumentException>(() => SceneFinish.Custom(colour));
     Assert.False(SceneFinish.TryParse(SceneFinish.CustomPrefix + colour, out var parsed), $"'{colour}' parsed as '{parsed}'.");
   }

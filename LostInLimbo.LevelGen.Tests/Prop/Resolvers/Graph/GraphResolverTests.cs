@@ -195,9 +195,8 @@ public sealed class GraphResolverTests
       // Act: Resolve the biggest graph at the highest difficulty.
       var configs = ResolveMany(100, PropMain.MaxDifficulty);
 
-      // Assert: Extras stay below a third of the node count, obstacles below a fifth and
-      // secrets and goals below a sixth, optional goals at a tenth - the old linear bounds
-      // allowed about two extras, half an obstacle, one secret and one optional goal per node.
+      // Assert: Extras stay below a third of the node count, obstacles below a fifth,
+      // secrets and goals below a sixth, and optional goals at a tenth.
       Assert.All(configs, config => Assert.True(config.Connectivity <= 30, $"Connectivity {config.Connectivity}."));
       Assert.All(configs, config => Assert.True(config.Complexity <= 20, $"Complexity {config.Complexity}."));
       Assert.All(configs, config => Assert.True(
@@ -458,7 +457,7 @@ public sealed class GraphResolverTests
       // Arrange: Expected inclusive upper bound from the resolver's rule: max(2, ceil(sqrt(Size))).
       int groupCountMax = Math.Max(2, (int)Math.Ceiling(Math.Sqrt(size)));
 
-      // Act & Assert: Across a seed sweep, group count always lands in [2, groupCountMax].
+      // Act/Assert: Across a seed sweep, group count always lands in [2, groupCountMax].
       for (long seed = 0; seed < 32; seed++)
       {
         var config = CreateResolver(seed, 3, size, manyThemes: true).Execute();
@@ -489,7 +488,7 @@ public sealed class GraphResolverTests
       const int size = 100;
       const int groupCountMax = 10;
 
-      // Act & Assert: Lowest and highest difficulty both stay inside the same range.
+      // Act/Assert: Lowest and highest difficulty both stay inside the same range.
       for (long seed = 0; seed < 32; seed++)
       {
         var low = CreateResolver(seed, 0, size, manyThemes: true).Execute();
@@ -545,13 +544,13 @@ public sealed class GraphResolverTests
   public sealed class DifficultyBoundaryTests
   {
     [Fact]
-    public void Execute_WithDifficultyNegativeOne_ReturnsMinimumSize()
+    public void Execute_WithDifficultyNegativeOne_KeepsSizeAndValidates()
     {
       // Act: Resolve with a negative difficulty; size comes fixed from PropData (2), so only
       // the square-root bounds react to the difficulty.
       var config = CreateResolver(42, -1).Execute();
 
-      // Assert: The size draw collapses to its fixed minimum and the config still validates.
+      // Assert: The size is the one from PropData and the config still validates.
       Assert.Equal(2, config.Size);
       config.Validate();
     }

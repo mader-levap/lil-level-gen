@@ -22,7 +22,7 @@ public sealed class PrepassGeneratorTests
     // Act: Create the prepass data.
     var prepData = generator.Create();
 
-    // Assert: Sub-seeds are the channel derivations of the world seed, not placeholders.
+    // Assert: Sub-seeds are the channel derivations of the world seed.
     Assert.Equal(SeedDerivation.Derive(42, SeedChannels.Graph), prepData.SeedGraph);
     Assert.Equal(SeedDerivation.Derive(42, SeedChannels.Map), prepData.SeedMap);
   }
@@ -68,7 +68,7 @@ public sealed class PrepassGeneratorTests
   }
 
   [Fact]
-  public void Create_WithAnyWorldSeed_ProducesIndependentChannelSubSeeds()
+  public void Create_WithDefaultWorldSeed_ProducesDistinctChannelSubSeeds()
   {
     // Arrange: Config with the default world seed.
     var config = CnfLevelGeneration.Default;
@@ -77,7 +77,7 @@ public sealed class PrepassGeneratorTests
     // Act: Create the prepass data.
     var prepData = generator.Create();
 
-    // Assert: Graph and Map sub-seeds never collapse onto the same value.
+    // Assert: Graph and Map sub-seeds differ.
     Assert.NotEqual(prepData.SeedGraph, prepData.SeedMap);
   }
 

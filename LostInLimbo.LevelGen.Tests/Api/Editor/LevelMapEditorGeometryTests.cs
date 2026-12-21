@@ -80,7 +80,7 @@ public sealed class LevelMapEditorGeometryTests
     [Fact]
     public void CellWrites_OverFeatureCell_ThrowInvalidOperationException()
     {
-      // Arrange: A feature cell written raw (features come in phase 9) and a feature to own it.
+      // Arrange: A feature cell written raw (past AddFeature) and a feature to own it.
       var editor = NewEditor();
       editor.Map.Features.Add(new LilFeature { Id = 1, SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = LilBox.FromCell(new LilPoint(2, 0, 0)) });
       editor.Map.Spaces[0].WriteCell(new LilPoint(2, 0, 0), LilCell.OfFeature(1));
@@ -94,7 +94,7 @@ public sealed class LevelMapEditorGeometryTests
     [Fact]
     public void FaceWrites_ChangingOpeningOrBadIndices_Throw()
     {
-      // Arrange: A face carrying opening 1 (stamped raw; openings come in phase 9).
+      // Arrange: A face carrying opening 1 (stamped raw, past AddOpening).
       var editor = NewEditor();
       var cut = new LilFaceRef(new LilPoint(0, 0, 0), EnDimension.X);
       editor.Map.Openings.Add(new LilOpening { Id = 1, SpaceId = 1, Rect = LilFaceRect.FromFace(cut), Kind = EnOpeningKind.Doorway });

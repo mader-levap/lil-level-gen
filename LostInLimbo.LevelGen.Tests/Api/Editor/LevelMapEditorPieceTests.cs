@@ -71,7 +71,7 @@ public sealed class LevelMapEditorPieceTests
       Assert.True(piece.Variant == 3 && piece.Scale == new Vector3(1, 1, 2) && piece.Source.Rect == FloorRect && piece.Finishes == new LilPieceFinishes(finish, 0, finish), $"Piece: {piece}.");
     }
 
-    /// <summary>Bad input: the spec change and the expected exception.</summary>
+    /// <summary>Names of the bad-input cases; <see cref="Bad"/> builds each spec.</summary>
     public static TheoryData<string> BadInputs => new()
     {
       "empty key", "negative variant", "infinite position", "position out of limits", "not unit rotation", "zero scale",

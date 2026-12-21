@@ -35,7 +35,7 @@ public sealed class LilGraphExtensionsTests
     graph.Edges.Add(GraphTestCreate.Edge(102, 2, 3));
     graph.Edges.Add(GraphTestCreate.Edge(103, 3, 4, conditions: [GraphTestCreate.Condition(10), GraphTestCreate.Condition(11)]));
 
-    // Act
+    // Act: Collect the required POIs.
     var required = graph.CollectRequiredPois();
 
     // Assert: Both POIs, each once.

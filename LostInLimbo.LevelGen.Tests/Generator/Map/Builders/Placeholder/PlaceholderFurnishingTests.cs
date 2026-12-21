@@ -132,6 +132,7 @@ public sealed class PlaceholderFurnishingTests
 
   #region Types
 
+  /// <summary>The debug entity types: keys, boxes, occupancy, surfaces and rest faces.</summary>
   public sealed class TypeTests
   {
     [Fact]
@@ -189,6 +190,7 @@ public sealed class PlaceholderFurnishingTests
 
   #region Spawn
 
+  /// <summary>The spawn: its cell nearest the centre, its facing, and its fallbacks.</summary>
   public sealed class SpawnTests
   {
     [Fact]
@@ -442,6 +444,7 @@ public sealed class PlaceholderFurnishingTests
 
   #region Door clearance
 
+  /// <summary>Reservations in front of doors, climbs, wardrobes and bookcases, and their links.</summary>
   public sealed class ClearanceTests
   {
     [Fact]
@@ -544,9 +547,9 @@ public sealed class PlaceholderFurnishingTests
         var clearances = EntitiesOf(map, item.FrontClearance!);
         wardrobes += placed.Count;
 
-        // Assert: One clearance per wardrobe, covering the two cells in front of it (rows 0–1), free of bodies. Two
-        // wardrobes in an L may share their front cell; each then has its own clearance there.
-        Assert.True(clearances.Count == placed.Count, $"Seed {seed}: {placed.Count} wardrobes, {clearances.Count} clearances.");
+        // Assert: One clearance per item, covering the two cells in front of it (rows 0–1), free of bodies. Two
+        // items in an L may share their front cell; each then has its own clearance there.
+        Assert.True(clearances.Count == placed.Count, $"Seed {seed}: {placed.Count} {key}s, {clearances.Count} clearances.");
         Assert.True(clearances.All(entity => entity is { Kind: EnEntityKind.Reserve, Mount: EnMount.None }), $"Seed {seed}: a clearance is no unmounted reservation.");
         var fronts = placed.Select(wardrobe =>
         {
@@ -556,7 +559,7 @@ public sealed class PlaceholderFurnishingTests
         }).OrderBy(box => box.ToString(), StringComparer.Ordinal).ToList();
         var footprints = clearances.Select(entity => Footprint(map, entity)).OrderBy(box => box.ToString(), StringComparer.Ordinal).ToList();
         Assert.True(fronts.SequenceEqual(footprints), $"Seed {seed}: fronts {string.Join(", ", fronts)}, clearances {string.Join(", ", footprints)}.");
-        foreach (var front in fronts) AssertNoBodyIn(map, front, $"Seed {seed}: the wardrobe clearance");
+        foreach (var front in fronts) AssertNoBodyIn(map, front, $"Seed {seed}: the {key} clearance");
       }
 
       // Assert: The seeds placed the item at all.
@@ -580,13 +583,13 @@ public sealed class PlaceholderFurnishingTests
         {
           wardrobes++;
 
-          // Act: The wardrobe's links.
+          // Act: The item's links.
           var links = LevelMapQueries.GetLinks(map, LilMapObjectRef.Entity(wardrobe.Id));
 
-          // Assert: Exactly one Bound link, wardrobe first, to a wardrobe clearance whose only link it is.
-          Assert.True(links.Count == 1, $"Seed {seed}: wardrobe {wardrobe.Id} has {links.Count} links.");
+          // Assert: Exactly one Bound link, item first, to its own clearance whose only link it is.
+          Assert.True(links.Count == 1, $"Seed {seed}: {key} {wardrobe.Id} has {links.Count} links.");
           var link = links[0];
-          Assert.True(link.Kind == EnObjectLinkKind.Bound && link.A == LilMapObjectRef.Entity(wardrobe.Id) && link.B.Kind == EnMapObjectKind.Entity, $"Seed {seed}: wardrobe {wardrobe.Id} link {link}.");
+          Assert.True(link.Kind == EnObjectLinkKind.Bound && link.A == LilMapObjectRef.Entity(wardrobe.Id) && link.B.Kind == EnMapObjectKind.Entity, $"Seed {seed}: {key} {wardrobe.Id} link {link}.");
           var clearance = map.Entities[link.B.Id - 1];
           Assert.True(ItemOf(map, clearance) == item.FrontClearance, $"Seed {seed}: {key} {wardrobe.Id} is bound to entity {clearance.Id}, not its clearance.");
           Assert.True(LevelMapQueries.GetLinks(map, LilMapObjectRef.Entity(clearance.Id)).Count == 1, $"Seed {seed}: clearance {clearance.Id} has more than one link.");
@@ -628,6 +631,7 @@ public sealed class PlaceholderFurnishingTests
 
   #region Walking paths
 
+  /// <summary>Path reservations: they join the doors and the climb and hold no other body.</summary>
   public sealed class PathTests
   {
     [Fact]
@@ -711,6 +715,7 @@ public sealed class PlaceholderFurnishingTests
 
   #region Lights
 
+  /// <summary>Lamps: how many, their keys, and the fallback when no wall lamp fits.</summary>
   public sealed class LightTests
   {
     [Fact]
@@ -773,6 +778,7 @@ public sealed class PlaceholderFurnishingTests
 
   #region Guaranteed furniture
 
+  /// <summary>The floor furniture every room gets, even a crowded one.</summary>
   public sealed class GuaranteedFurnitureTests
   {
     /// <summary>The floor furniture items.</summary>
@@ -834,7 +840,7 @@ public sealed class PlaceholderFurnishingTests
         Assert.True(furniture.Count == 1 && Footprint(map, furniture[0]).Contains(corner!.Value),
           $"Seed {seed}: {furniture.Count} pieces, first at {(furniture.Count > 0 ? Footprint(map, furniture[0]).ToString() : "-")}, corner {corner}.");
 
-        // Assert: Never a wardrobe (the blocks fill the cells in front of the corner), and its clearance is not left
+        // Assert: Never a wardrobe or bookcase (the blocks fill the cells in front of the corner), and its clearance is not left
         // behind either: the item and its reservation are placed together or not at all.
         Assert.True(EntitiesOf(map, Wardrobe, Bookcase).Count == 0, $"Seed {seed}: a wardrobe or bookcase stands in the corner with its front blocked.");
         Assert.True(EntitiesOf(map, WardrobeClearance, BookcaseClearance).Count == 0, $"Seed {seed}: a clearance was left without its item.");
@@ -846,6 +852,7 @@ public sealed class PlaceholderFurnishingTests
 
   #region Collision
 
+  /// <summary>Every placed entity fits where it stands.</summary>
   public sealed class CollisionTests
   {
     [Fact]
@@ -880,6 +887,7 @@ public sealed class PlaceholderFurnishingTests
 
   #region Props
 
+  /// <summary>The prop budget: floor area and the wall item cap.</summary>
   public sealed class PropTests
   {
     /// <summary>Floor props (not lamps, not wall items).</summary>
@@ -937,10 +945,13 @@ public sealed class PlaceholderFurnishingTests
 
   #region Drawn placement
 
-  /// <summary>Small pictures in groups on one face, and furniture drawn off the thick wall.</summary>
+  /// <summary>
+  /// Where entities are drawn: small pictures in groups on one face, wall items centred, furniture and surface items
+  /// drawn clear of walls, slabs and frames, rooms far from the origin, and the carpet's inner box.
+  /// </summary>
   public sealed class ExactPlacementTests
   {
-    /// <summary>Room sizes and seeds swept.</summary>
+    /// <summary>Room sizes swept.</summary>
     private static readonly (int X, int Y)[] Sizes = [(5, 5), (8, 8)];
 
     /// <summary>Seeds swept.</summary>
@@ -1075,7 +1086,7 @@ public sealed class PlaceholderFurnishingTests
           }
         }
 
-      // Assert: The sweep had pictures, paintings and carpets that needed moving off a wall beside them.
+      // Assert: The sweep had pictures, paintings and carpets moved on more than one axis (off a wall beside them too).
       Assert.True(new[] { Picture, Painting, Carpet }.All(item => moved.Contains(item.Key)), $"Moved: {string.Join(", ", moved)}.");
     }
 
@@ -1171,6 +1182,7 @@ public sealed class PlaceholderFurnishingTests
 
   #region Placement rules
 
+  /// <summary>Mount, anchor and rotation rules of each placement kind.</summary>
   public sealed class PlacementTests
   {
     [Fact]
@@ -1240,6 +1252,7 @@ public sealed class PlaceholderFurnishingTests
 
   #region Surface items
 
+  /// <summary>Items carried on tables, bookcases and books: poses, counts, piles, twist and overhang.</summary>
   public sealed class SurfaceItemTests
   {
     /// <summary>Seeds swept by the surface item tests (bookcases are rarer than tables).</summary>
@@ -1484,6 +1497,7 @@ public sealed class PlaceholderFurnishingTests
 
   #region Weighted pick
 
+  /// <summary>The weighted pick: determinism, zero weights and invalid weights.</summary>
   public sealed class PickWeightedTests
   {
     /// <summary>Entries with one zero weight.</summary>

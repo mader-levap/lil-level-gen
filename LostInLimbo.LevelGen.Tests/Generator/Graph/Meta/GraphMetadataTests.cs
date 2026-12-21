@@ -13,8 +13,9 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Graph.Meta;
 /// </summary>
 /// <remarks>
 /// Grouped into suites: specification semantics (the motivating example, minimality,
-/// secret passages), boundary and robustness cases (null/empty graphs, unreachable
-/// content, dangling references) and determinism (repeat runs, edge order independence).
+/// secret passages), open reach, boundary and robustness cases (null/empty graphs, unreachable
+/// content, dangling references), determinism (repeat runs, edge order independence) and
+/// scaling (time budgets on many-path and many-condition graphs).
 /// The pass never verifies the graph - broken references must be skipped, never thrown.
 /// </remarks>
 public sealed class GraphMetadataTests
@@ -112,7 +113,7 @@ public sealed class GraphMetadataTests
       // Act: Generate the metadata.
       new GraphMetadata(graph).Generate();
 
-      // Assert: A sits behind a one-way passage, so only start1 reaches it, with no conditions.
+      // Assert: A can only be left over a one-way passage, so only start1 (in A) reaches it, with no conditions.
       AssertReach(graph.Nodes[0], (11, []));
       // Assert: Both starts reach B through open passages (start1 via A, start2 in place).
       AssertReach(graph.Nodes[1], (11, []), (12, []));
@@ -308,7 +309,7 @@ public sealed class GraphMetadataTests
       // Act: Generate the metadata.
       new GraphMetadata(graph).Generate();
 
-      // Assert: A is behind a one-way passage from start1 only; B and C are open from both
+      // Assert: A can only be left one-way, so only start1 reaches it; B and C are open from both
       // starts; D lies behind the solution door, so no start reaches it openly.
       AssertOpenReach(graph.Nodes[0], 11);
       AssertOpenReach(graph.Nodes[1], 11, 12);
@@ -802,7 +803,7 @@ public sealed class GraphMetadataTests
     private const int VaultKeyPoi = 1500;
 
     /// <summary>
-    /// Builds the shape that blew up the exact search at difficulty 100: a chain 1..N where
+    /// Builds a shape that is costly for an exact search: a chain 1..N where
     /// passage (i, i+1) requires solution <c>PoiOffset + i</c> lying in node i, plus open
     /// one-way shortcuts (i -> i+2) that skip guarded nodes. A vault behind the last node requires a key
     /// lying in node 2, which itself is only reachable through the first guarded passage.

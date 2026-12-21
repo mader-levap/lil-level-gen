@@ -17,9 +17,9 @@ public sealed class IssueCollectorTests
     collector.Warn(EnIssueCode.DebugWarning, "Odd.");
 
     // Assert: Warnings do not count as errors; the result succeeds.
-    Assert.False(collector.HasErrors, "New collector should have no errors.");
+    Assert.False(collector.HasErrors, "A collector with only a warning should have no errors.");
     Assert.Equal(1, collector.Count);
-    Assert.True(collector.ToResult().Success, "New collector should give a successful result.");
+    Assert.True(collector.ToResult().Success, "A collector with only a warning should give a successful result.");
   }
 
   [Fact]

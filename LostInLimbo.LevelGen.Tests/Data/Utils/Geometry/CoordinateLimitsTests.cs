@@ -8,6 +8,7 @@ namespace LostInLimbo.LevelGen.Tests.Data.Utils.Geometry;
 /// </summary>
 public sealed class CoordinateLimitsTests
 {
+  /// <summary>Short name of the coordinate limit.</summary>
   private const int M = CoordinateLimits.MaxCoordinate;
 
   [Fact]

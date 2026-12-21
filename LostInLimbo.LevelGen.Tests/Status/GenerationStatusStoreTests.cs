@@ -10,8 +10,8 @@ namespace LostInLimbo.LevelGen.Tests.Status;
 /// </summary>
 /// <remarks>
 /// The concurrency suite spawns threads with barriers, so every suite is pinned to the
-/// <c>GenerationStatusStoreTests</c> xunit collection: the suites never run in parallel
-/// with each other, matching the sequential behavior of the original single-class layout.
+/// <c>GenerationStatusStoreTests</c> xunit collection, so the suites never run in parallel
+/// with each other.
 /// </remarks>
 public sealed class GenerationStatusStoreTests
 {

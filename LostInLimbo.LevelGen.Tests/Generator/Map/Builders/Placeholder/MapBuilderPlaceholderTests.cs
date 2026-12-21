@@ -27,7 +27,7 @@ public sealed class MapBuilderPlaceholderTests
   /// <summary>Default world seed of these tests.</summary>
   private const long WorldSeed = 5;
 
-  /// <summary>Expected outside box: x -4..5, y -6..3, z -1..4.</summary>
+  /// <summary>Expected outside box: x -4..5, y -6..3, z -1..4 (inclusive).</summary>
   private static readonly LilBox ExpectedOutsideBox = new(new LilPoint(-4, -6, -1), new LilPoint(10, 10, 6));
 
   /// <summary>A map generator over <paramref name="world"/> with the placeholder as root and registry lookup.</summary>
@@ -35,7 +35,7 @@ public sealed class MapBuilderPlaceholderTests
     new(CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = seed } }, world,
       new MapBuilderPlaceholder(), name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null);
 
-  /// <summary>A fresh world after given amount of map steps.</summary>
+  /// <summary>A fresh world after a given number of map steps.</summary>
   private static LilWorld WorldAfter(int steps, long seed = WorldSeed)
   {
     var world = new LilWorld();
@@ -68,6 +68,7 @@ public sealed class MapBuilderPlaceholderTests
 
   #region Root
 
+  /// <summary>The root step: the <c>outside</c> area and the box it owns.</summary>
   public sealed class RootTests
   {
     [Fact]
@@ -132,6 +133,7 @@ public sealed class MapBuilderPlaceholderTests
 
   #region Outside expansion
 
+  /// <summary>The expansion of <c>outside</c> into the room <c>inside</c> and the finalized rest.</summary>
   public sealed class OutsideExpansionTests
   {
     /// <summary>World seeds swept by the size tests.</summary>
@@ -266,6 +268,7 @@ public sealed class MapBuilderPlaceholderTests
 
   #region Completion
 
+  /// <summary>Progress, completion and determinism over the whole run.</summary>
   public sealed class CompletionTests
   {
     [Fact]

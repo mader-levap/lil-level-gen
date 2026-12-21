@@ -595,7 +595,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
     #region Corridor
 
     /// <summary>
-    /// The user's corridor: columns 0..2 between walls of a thickness on planes X = 0 and X = 3, a doorway in the middle
+    /// A corridor: columns 0..2 between walls of a thickness on planes X = 0 and X = 3, a doorway in the middle
     /// column's south face (rows 0–1) and the door clearance in front of it (x 1.15..1.85). Returns the clearance type.
     /// </summary>
     private static ushort Corridor(LevelMapEditor editor, float sideWall)
@@ -700,7 +700,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       // Act: The west wardrobe with its back on the doorway's wall.
       var issues = editor.FindEntityConflicts(CorridorWardrobe(0, offWall: 0f));
 
-      // Assert: The spill-opening rule, as in C1.
+      // Assert: Its spill stands in front of the doorway, as for the corner wardrobe flush with the doorway's wall.
       Assert.True(Codes(issues).SequenceEqual([EnIssueCode.MapEntityBlocksOpening]), Describe(issues));
     }
 

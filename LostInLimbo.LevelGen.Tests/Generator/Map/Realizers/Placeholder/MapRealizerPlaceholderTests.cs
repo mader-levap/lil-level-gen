@@ -161,6 +161,7 @@ public sealed class MapRealizerPlaceholderTests
 
   #region Pieces
 
+  /// <summary>Face, filler, opening and entity pieces of the hand-made room, and panel rotations.</summary>
   public sealed class PieceTests
   {
     [Fact]
@@ -626,6 +627,7 @@ public sealed class MapRealizerPlaceholderTests
 
   #region Entity offsets
 
+  /// <summary>Entity pieces drawn off the slabs, walls and frames they touch.</summary>
   public sealed class EntityOffsetTests
   {
     /// <summary>Piece position minus the entity's position, for an entity of the realized hand-made room.</summary>
@@ -812,6 +814,7 @@ public sealed class MapRealizerPlaceholderTests
 
   #region Completed maps
 
+  /// <summary>Pieces of completed placeholder maps: counts, overlaps, and equality with a full realization.</summary>
   public sealed class CompletedMapTests
   {
     [Fact]
@@ -880,6 +883,8 @@ public sealed class MapRealizerPlaceholderTests
               $"Seed {seed}: {strip.Name} {strip.Min}–{strip.Max} overlaps {other.Name} {other.Min}–{other.Max}.");
         }
       }
+
+      // Assert: The sweep had strip fillers and holes.
       Assert.True(stripFillers > 0 && holes > 0, $"Strip fillers {stripFillers}, holes {holes}: the maps should have both, or the test checks less than meant.");
     }
 
@@ -964,6 +969,7 @@ public sealed class MapRealizerPlaceholderTests
   
   #region Incremental realization
 
+  /// <summary>Realizing again after edits redoes only what changed, across chunk borders, and matches a full realization.</summary>
   public sealed class IncrementalTests
   {
     /// <summary>Boundary type indices of <see cref="TwoChunkMap"/>.</summary>
@@ -1040,7 +1046,7 @@ public sealed class MapRealizerPlaceholderTests
     [Fact]
     public void WallRemoved_RemovesItsFillers()
     {
-      // Arrange: The L corner of the previous test, realized.
+      // Arrange: The two-chunk map with the Y = 0 wall opened east of X = 16, so the walls meet in an L at (16, 0); realized.
       var editor = TwoChunkMap();
       var map = editor.Map;
       editor.FillFaces(1, new LilFaceRect(EnDimension.Y, 0, 16, 0, 4, 2), default);
@@ -1333,7 +1339,7 @@ public sealed class MapRealizerPlaceholderTests
     }
 
     [Fact]
-    public void Realize_AfterRemovingAJoinedWindow_TheNeighbourBecomesSmall()
+    public void Realize_AfterRemovingAJoinedWindow_TheNeighbourBecomesTheEnd()
     {
       // Arrange: The wall, realized; a new revision.
       var editor = WallWithWindows();
@@ -1709,6 +1715,7 @@ public sealed class MapRealizerPlaceholderTests
 
   #region Missing blocks
 
+  /// <summary>Fillers along missing blocks of a platform, realized again after edits across chunk borders.</summary>
   public sealed class MissingBlockTests
   {
     /// <summary>
@@ -1840,6 +1847,7 @@ public sealed class MapRealizerPlaceholderTests
     }
   }
 
+  /// <summary>Fillers beside missing wall blocks and wall holes, realized again after edits across chunk borders.</summary>
   public sealed class MissingWallBlockTests
   {
     /// <summary>Realize, then assert the map's pieces are those of a full realization.</summary>
@@ -2061,6 +2069,7 @@ public sealed class MapRealizerPlaceholderTests
 
   #region Filler order
 
+  /// <summary>Order of filler pieces across chunk borders, and fillers of clean chunks kept.</summary>
   public sealed class FillerOrderTests
   {
     /// <summary>

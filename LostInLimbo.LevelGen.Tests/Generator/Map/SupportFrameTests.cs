@@ -71,7 +71,7 @@ public sealed class SupportFrameTests
       var editor = CreateEditor();
       var surface = editor.Map.EntityTypes[SideCrate].Surfaces[1];
 
-      // Act
+      // Act: Its bounds in the rest frame.
       var (min, max) = SupportFrame.SurfaceBounds(surface);
 
       // Assert: In the rest frame it lies at height 0.6 m, flat, 0.6 × 0.6 m.
@@ -108,7 +108,7 @@ public sealed class SupportFrameTests
       var onTable = editor.AddEntity(On(table, PileBook, new Vector3(1.5f, 1.5f, TableTop), new LilPoint(1, 1, 0)));
       var map = editor.Map;
 
-      // Act
+      // Act: The cap above each book.
       var capped = SupportFrame.CompartmentCap(map, map.Entities[inCompartment - 1], Vector3.UnitZ);
       var open = SupportFrame.CompartmentCap(map, map.Entities[onTable - 1], Vector3.UnitZ);
 

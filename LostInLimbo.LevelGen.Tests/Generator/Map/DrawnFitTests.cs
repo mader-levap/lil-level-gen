@@ -743,7 +743,7 @@ public sealed class DrawnFitTests
     }
   }
 
-  /// <summary>Fits of staircases on <see cref="Helpers.TestMaps.Thickness"/>.</summary>
+  /// <summary>Fits of staircases and ladders, on <see cref="Helpers.TestMaps.Thickness"/> and on hand-made halls.</summary>
   public sealed class FeatureTests
   {
     [Theory]
@@ -796,7 +796,7 @@ public sealed class DrawnFitTests
       Assert.Null(FittedAxis(ladder));
     }
 
-    /// <summary>Thickness of the walls of the hand-made stairs and ladder maps, metres.</summary>
+    /// <summary>Thicknesses of the walls of the hand-made halls, metres.</summary>
     private const float ThickWall = 0.5f, ThinWall = 0.1f;
 
     /// <summary>An open hall with movement-blocking walls of given thicknesses on the planes 0 and 1 of an axis; 0 = none.</summary>

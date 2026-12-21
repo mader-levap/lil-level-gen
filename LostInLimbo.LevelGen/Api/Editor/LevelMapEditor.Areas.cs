@@ -245,10 +245,6 @@ public sealed partial class LevelMapEditor
     }
   }
 
-  /// <summary>Whether <paramref name="candidate"/> beats <paramref name="current"/> in the default fill rule.</summary>
-  private static bool Wins(LilMapArea candidate, LilMapArea current) =>
-    candidate.Priority > current.Priority || (candidate.Priority == current.Priority && candidate.Id < current.Id);
-
   /// <summary>Number of root areas, removed ones included: the index of the next root.</summary>
   private int CountRoots()
   {

@@ -18,7 +18,8 @@ using LostInLimbo.LevelGen.Tests.Helpers;
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Placeholder;
 
 /// <summary>
-/// Tests the placeholder room's geometry: debug tables, shell, door and windows.
+/// Tests the placeholder room's geometry: debug tables, shell, doors, windows and their joins, door thresholds and the
+/// climb onto the roof.
 /// </summary>
 public sealed class PlaceholderRoomTests
 {
@@ -105,6 +106,7 @@ public sealed class PlaceholderRoomTests
 
   #region Shell
 
+  /// <summary>The room's floor, ceiling and walls, and the debug tables.</summary>
   public sealed class ShellTests
   {
     [Fact]
@@ -177,7 +179,7 @@ public sealed class PlaceholderRoomTests
       var types = map.BoundaryTypes.Skip(1).ToDictionary(type => map.Strings[type.Key]);
       var finishes = map.Finishes.Skip(1).Select(finish => map.Strings[finish.Key]).ToHashSet();
 
-      // Assert: The three boundary types as specified, and the five finishes.
+      // Assert: The three boundary types as specified, and the six finishes.
       Assert.True(types.TryGetValue("debug.geo.wall", out var wall)
         && wall is { Kind: EnBoundaryKind.Wall, Thickness: 0.15f } && wall.Flags == flags, "Wall type missing or wrong.");
       Assert.True(types.TryGetValue("debug.geo.slab", out var slab)
@@ -194,6 +196,7 @@ public sealed class PlaceholderRoomTests
 
   #region Openings
 
+  /// <summary>Doors, windows and holes of completed rooms.</summary>
   public sealed class OpeningTests
   {
     /// <summary>Seeds swept by the opening count test.</summary>
@@ -390,6 +393,7 @@ public sealed class PlaceholderRoomTests
 
   #region Window selection
 
+  /// <summary>Which wall columns get windows.</summary>
   public sealed class WindowSelectionTests
   {
     /// <summary>Candidates used by the selection tests.</summary>
@@ -593,8 +597,8 @@ public sealed class PlaceholderRoomTests
     private static readonly PlaceholderRoom.RoomWall WallX = new(EnDimension.X, 0, 0, 10, IsPlus: false),
       WallY = new(EnDimension.Y, 0, 0, 10, IsPlus: false);
 
-    /// <summary>Window columns: a run of three on the −X wall (U 2–4), a lone one (U 7), and the −Y wall's U 0, which
-    /// follows −X U 7 in the list but lies on another wall.</summary>
+    /// <summary>Window columns: a run of three on the −X wall (U 2–4), a lone one (U 7), and a pair on the −Y wall
+    /// (U 8–9), whose U 8 follows −X U 7 in the list but lies on another wall.</summary>
     private static readonly PlaceholderRoom.WallColumn[] Columns =
       [new(WallX, 2), new(WallX, 3), new(WallX, 4), new(WallX, 7), new(WallY, 8), new(WallY, 9)];
 
@@ -664,6 +668,7 @@ public sealed class PlaceholderRoomTests
 
   #region Door threshold
 
+  /// <summary>The height of a door's threshold over the floors on both sides.</summary>
   public sealed class DoorThresholdTests
   {
     /// <summary>Tolerance of float comparisons.</summary>
@@ -1044,6 +1049,7 @@ public sealed class PlaceholderRoomTests
 
   #region Validator
 
+  /// <summary>Completed rooms pass map validation.</summary>
   public sealed class ValidatorTests
   {
     [Fact]

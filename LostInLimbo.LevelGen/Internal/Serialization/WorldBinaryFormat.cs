@@ -116,10 +116,10 @@ internal static class WorldBinaryFormat
   public const int EntitySurfaceSize = Vector3Size * 2 + EnumSize;
 
   /// <summary>
-  /// Smallest serialized space: removed flag, bounds presence flag, and the two chunk counts of its
-  /// grid block (written after the objects, but part of the same section).
+  /// Smallest serialized space: removed flag, bounds presence flag, and the three counts of its grid block
+  /// (geometry chunks, owner chunks, chunk revisions; written after the objects, but part of the same section).
   /// </summary>
-  public const int MinSpaceSize = FlagSize + FlagSize + CountSize * 2;
+  public const int MinSpaceSize = FlagSize + FlagSize + CountSize * 3;
 
   /// <summary>
   /// Smallest serialized area: removed, parent, depth, priority, space, role, bounds presence,
@@ -127,11 +127,17 @@ internal static class WorldBinaryFormat
   /// </summary>
   public const int MinAreaSize = FlagSize + IntSize * 4 + EnumSize + FlagSize + IntSize * 4 + LongSize + CountSize * 3 + EnumSize + IntSize;
 
-  /// <summary>Smallest serialized opening: removed, space, rect, kind, inset, passage, lock count, secret, passable-from.</summary>
-  public const int MinOpeningSize = FlagSize + IntSize + FaceRectSize + EnumSize + InsetSize + IntSize + CountSize + FlagSize + EnumSize;
+  /// <summary>
+  /// Smallest serialized opening: removed, space, rect, kind, inset, frame protrusion, passage, lock count, secret,
+  /// passable-from.
+  /// </summary>
+  public const int MinOpeningSize = FlagSize + IntSize + FaceRectSize + EnumSize + InsetSize + FloatSize + IntSize + CountSize + FlagSize + EnumSize;
 
-  /// <summary>Smallest serialized feature: removed, space, kind, box, direction presence, mount, shape, inner min, inner max.</summary>
-  public const int MinFeatureSize = FlagSize + IntSize + EnumSize + BoxSize + FlagSize + EnumSize + EnumSize + Vector3Size * 2;
+  /// <summary>
+  /// Smallest serialized feature: removed, space, kind, box, direction presence, mount, shape, outer min, outer max,
+  /// inner min, inner max.
+  /// </summary>
+  public const int MinFeatureSize = FlagSize + IntSize + EnumSize + BoxSize + FlagSize + EnumSize + EnumSize + Vector3Size * 4;
 
   /// <summary>
   /// Smallest serialized passage: removed, two areas, region presence, kind, direction, required,

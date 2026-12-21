@@ -13,12 +13,13 @@ using LostInLimbo.LevelGen.Tests.Helpers;
 namespace LostInLimbo.LevelGen.Tests.Generator.Graph;
 
 /// <summary>
-/// Tests graph generation dispatch: builder contract and the built graph shapes per builder.
+/// Tests graph generation: the built graph shape per builder, debug failures and warnings,
+/// the validation switch and the reach metadata.
 /// </summary>
 public sealed class GraphGeneratorTests
 {
   [Fact]
-  public void Execute_WithLinearBuilder_ReturnsTrueAndProducesChainGraph()
+  public void Execute_WithLinearBuilder_SucceedsAndProducesChainGraph()
   {
     // Arrange: Generator for the Linear builder with a small configured graph.
     var config = CnfLevelGeneration.Default with
@@ -44,7 +45,7 @@ public sealed class GraphGeneratorTests
   }
 
   [Fact]
-  public void Execute_WithSimpleBuilder_ReturnsTrueAndProducesConfiguredGraph()
+  public void Execute_WithSimpleBuilder_SucceedsAndProducesConfiguredGraph()
   {
     // Arrange: Generator for the Simple builder with a small configured graph.
     var config = CnfLevelGeneration.Default with
@@ -68,7 +69,7 @@ public sealed class GraphGeneratorTests
   }
 
   [Fact]
-  public void Execute_WithOneNodeBuilder_ReturnsTrueAndProducesSingleNodeGraph()
+  public void Execute_WithOneNodeBuilder_SucceedsAndProducesSingleNodeGraph()
   {
     // Arrange: Generator for the OneNode builder over a fresh world.
     var config = CnfLevelGeneration.Default with

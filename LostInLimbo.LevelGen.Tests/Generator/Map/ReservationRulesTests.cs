@@ -60,7 +60,7 @@ public sealed class ReservationRulesTests
     [Fact]
     public void SpillHit_IntoACellTheKeepDoesNotCover_IsIgnored()
     {
-      // Arrange: A box spilling down the Y axis into cell (0, -1, 0), away from the clearance.
+      // Arrange/Act: A box spilling down the Y axis into cell (0, -1, 0), away from the clearance.
       var cell = ReservationRules.SpillHit(Clearance, Own, new Vector3(0.1f, -0.3f, 0.1f), new Vector3(0.9f, 0.7f, 0.9f));
 
       // Assert: No hit.
@@ -108,7 +108,7 @@ public sealed class ReservationRulesTests
     [Fact]
     public void SpillHit_TouchingInThePlane_IsIgnored()
     {
-      // Arrange: A box flush with the wall that ends exactly at the face's edge (x = 1).
+      // Arrange/Act: A box flush with the wall that ends exactly at the face's edge (x = 1).
       var cell = ReservationRules.SpillHit(BareWall, Own, new Vector3(0f, 0.075f, 0.1f), new Vector3(1f, 0.675f, 0.9f));
 
       // Assert: Touching isn't covering.

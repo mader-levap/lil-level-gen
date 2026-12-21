@@ -85,7 +85,7 @@ public sealed class GraphBuilderLinearTests
       Assert.Single(pois, poi => poi.Type == EnPoiType.OptionalGoal);
 
       // Assert: The start lives in the first chain node, the exit in the last one; the
-      // secret node appended by processor never carries Start, Exit or a mandatory
+      // secret node appended by the processor pass never carries Start, Exit or a mandatory
       // goal - only an optional goal may land there.
       var chain = graph.Nodes.Where(node => !node.Secret).ToList();
       Assert.Single(chain[0].Pois, poi => poi.Type == EnPoiType.Start);
@@ -108,7 +108,7 @@ public sealed class GraphBuilderLinearTests
     [Theory]
     [InlineData(0)]
     [InlineData(10)]
-    public void Build_WithSizeOne_WithAnyConnectivity_ProducesSingleNodeWithoutEdges(int connectivity)
+    public void Build_WithSizeOne_WithAnyConnectivity_ProducesSingleOrdinaryNodeWithBothPois(int connectivity)
     {
       // Act: Build the degenerate one-node graph with and without extra connectivity.
       var (result, graph) = GraphTestSupport.Build(EnGraphBuilder.Linear, new CnfGraph
@@ -326,7 +326,7 @@ public sealed class GraphBuilderLinearTests
     [Fact]
     public void Build_WithExcessiveComplexity_SaturatesEveryRelationship()
     {
-      // Arrange: Four nodes without extras offer three guardable relationships with room for
+      // Act: Four nodes without extras offer three guardable relationships with room for
       // MaxConditionPerRel conditions each - nine obstacles - yet far more is requested.
       // Secrets are disabled so only builder relationships remain.
       const int size = 4;
@@ -508,6 +508,10 @@ public sealed class GraphBuilderLinearTests
     private const double MaxDefaultBypassShare = 0.15;
 
     /// <summary>Builds a Linear graph with many skips and obstacles and without secret nodes.</summary>
+    /// <param name="size">Number of chain nodes; also the connectivity, and twice the complexity.</param>
+    /// <param name="seed">Graph sub-seed.</param>
+    /// <param name="linearConfig">Linear builder config; the default when omitted.</param>
+    /// <returns>The built graph.</returns>
     private static LilGraph BuildObstacleGraph(int size, int seed, CnfGraphBuilderLinear? linearConfig = null)
     {
       var builderConfig = CnfGraphBuilder.Default with
@@ -791,7 +795,7 @@ public sealed class GraphBuilderLinearTests
       // Act: Build with the default seed.
       var (_, graph) = GraphTestSupport.Build(EnGraphBuilder.Linear, config);
 
-      // Assert: Skeleton plus extras (chain indices, from > to) match the pinned draws, so the
+      // Assert: Skeleton plus extras (chain indices, written from>to) match the pinned draws, so the
       // target eligibility, skip window, distance weighting and draw order cannot silently change.
       var pairs = string.Join(",", graph.Edges.Select(edge =>
         $"{graph.Nodes.FindIndex(node => node.Id == edge.From)}>{graph.Nodes.FindIndex(node => node.Id == edge.To)}"));
@@ -827,7 +831,7 @@ public sealed class GraphBuilderLinearTests
         }, seed);
 
         // Assert: The build succeeds and the beatability simulation passes: structure is
-        // valid, every passage is open for now, and start reaches exit with all nodes
+        // valid, every passage is open (no complexity), and start reaches exit with all nodes
         // reachable.
         Assert.True(result.Success, $"Build failed for size {size}, seed {seed}.");
         GraphTestAssert.AssertValidEdges(graph, allowDuplicates: true);
@@ -841,7 +845,7 @@ public sealed class GraphBuilderLinearTests
 
   /// <summary>
   /// Builder-specific structural assertions of <see cref="GraphBuilderLinear"/>: kept out of
-  /// the builder-neutral <see cref="GraphTestSupport"/> because they know the chain shape.
+  /// the builder-neutral <see cref="GraphTestAssert"/> because they know the chain shape.
   /// </summary>
   private static class GraphAssertions
   {
@@ -1019,6 +1023,8 @@ public sealed class GraphBuilderLinearTests
     }
   }
 
+  #endregion
+
   /// <summary>Tests that non-default builder configs flow into generation.</summary>
   public sealed class CustomConfigTests
   {
@@ -1087,7 +1093,7 @@ public sealed class GraphBuilderLinearTests
         var withSecrets = BuildSaturated(seed, 0f, secretAmount: 2);
         var withoutSecrets = BuildSaturated(seed, 0f, secretAmount: 0);
 
-        // Assert: Secrets do not hold back any ordinary relationship (behaviour before reservation).
+        // Assert: Secrets do not hold back any ordinary relationship.
         Assert.Equal(OrdinaryEdgeSignature(withoutSecrets), OrdinaryEdgeSignature(withSecrets));
       }
     }
@@ -1095,6 +1101,7 @@ public sealed class GraphBuilderLinearTests
     [Fact]
     public void Build_WithoutSaturation_DrawsNoReserveRoll()
     {
+      // Arrange: A roomy hard cap.
       var builderConfig = CnfGraphBuilder.Default with
       {
         Builder = EnGraphBuilder.Linear,
@@ -1498,6 +1505,4 @@ public sealed class GraphBuilderLinearTests
       config.Validate();
     }
   }
-
-  #endregion
 }

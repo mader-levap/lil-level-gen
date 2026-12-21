@@ -22,7 +22,8 @@ namespace LostInLimbo.LevelGen.Tests.Helpers;
 /// <para>
 /// Named special cases go into <see cref="TryCompareSpecial"/>. The only one: <see cref="LilSpace"/>
 /// compares its public properties, then its internal chunk grids over the union of chunk keys, with a
-/// missing chunk equal to an all-default one (the internal sorted-keys cache is ignored).
+/// missing chunk equal to an all-default one (the internal sorted-keys cache is ignored), then its internal
+/// chunk revisions in key order.
 /// <see cref="NoSharedReferences"/> also checks that a copied space shares no grid, chunk or chunk array.
 /// </para>
 /// </remarks>

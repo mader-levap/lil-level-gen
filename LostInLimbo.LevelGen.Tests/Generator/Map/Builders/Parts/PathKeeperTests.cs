@@ -350,7 +350,7 @@ public sealed class PathKeeperTests
     [Fact]
     public void Map_ValidatesClean()
     {
-      // Arrange/Act: Paths from both walls and the north wall.
+      // Arrange/Act: Paths joining the west, east and north walls and the south-west corner.
       var editor = CreateEditor();
       Join(editor, At(0, 2), At(SizeX - 1, 2), At(3, SizeY - 1), At(0, 0));
 

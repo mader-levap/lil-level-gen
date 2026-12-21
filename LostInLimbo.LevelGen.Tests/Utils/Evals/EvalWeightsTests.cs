@@ -14,7 +14,7 @@ public sealed class EvalWeightsTests
     [Fact]
     public void Pick_Int_WithSameSeed_ReturnsSameValue()
     {
-      // Act: Evaluate the same range twice with identically seeded generators.
+      // Act: Pick from the same table twice with identically seeded generators.
       var first = EvalWeights.Pick(new SeededRandom(42), [22, 33, 44], [1, 1, 1]);
       var second = EvalWeights.Pick(new SeededRandom(42), [22, 33, 44], [1, 1, 1]);
 
@@ -25,7 +25,7 @@ public sealed class EvalWeightsTests
     [Fact]
     public void Pick_Int_WithDifferentSeeds_ProducesDifferentValues()
     {
-      // Act: Evaluate the same range twice with differently seeded generators.
+      // Act: Pick from the same table twice with differently seeded generators.
       var first = EvalWeights.Pick(new SeededRandom(42), [22, 33, 44], [1, 1, 1]);
       var second = EvalWeights.Pick(new SeededRandom(43), [22, 33, 44], [1, 1, 1]);
 
@@ -36,7 +36,7 @@ public sealed class EvalWeightsTests
     [Fact]
     public void Pick_Int_TwoCallsInRow_ProducesDifferentValues()
     {
-      // Act: Evaluate the same range with same generator.
+      // Act: Pick from the same table with same generator.
       var random = new SeededRandom(42);
       var first = EvalWeights.Pick(random, [22, 33, 44], [1, 1, 1]);
       var second = EvalWeights.Pick(random, [22, 33, 44], [1, 1, 1]);
@@ -48,7 +48,7 @@ public sealed class EvalWeightsTests
     [Fact]
     public void Pick_Int_SingleValue_ReturnsThatValue()
     {
-      // Act: Evaluate a one-element table.
+      // Act: Pick from a one-element table.
       var value = EvalWeights.Pick(new SeededRandom(42), [7], [1]);
 
       // Assert: Only one value is available.
@@ -82,7 +82,7 @@ public sealed class EvalWeightsTests
         }
       }
 
-      // Assert: counts roughly follow weights.
+      // Assert: Counts roughly follow the weights.
       Assert.InRange(counts[0], 450, 550); // 22 has weight 5 out of 10
       Assert.InRange(counts[1], 275, 325); // 33 has weight 3 out of 10
       Assert.InRange(counts[2], 175, 225); // 44 has weight 2 out of 10
@@ -114,7 +114,7 @@ public sealed class EvalWeightsTests
     [Fact]
     public void Pick_Float_WithSameSeed_ReturnsSameValue()
     {
-      // Act: Evaluate the same range twice with identically seeded generators.
+      // Act: Pick from the same table twice with identically seeded generators.
       var first = EvalWeights.Pick(new SeededRandom(42), [1.0f, 1.5f, 2.0f], [1, 1, 1]);
       var second = EvalWeights.Pick(new SeededRandom(42), [1.0f, 1.5f, 2.0f], [1, 1, 1]);
 
@@ -125,7 +125,7 @@ public sealed class EvalWeightsTests
     [Fact]
     public void Pick_Float_WithDifferentSeeds_ProducesDifferentValues()
     {
-      // Act: Evaluate the same range twice with differently seeded generators.
+      // Act: Pick from the same table twice with differently seeded generators.
       var first = EvalWeights.Pick(new SeededRandom(42), [1.0f, 1.5f, 2.0f], [1, 1, 1]);
       var second = EvalWeights.Pick(new SeededRandom(43), [1.0f, 1.5f, 2.0f], [1, 1, 1]);
 
@@ -136,7 +136,7 @@ public sealed class EvalWeightsTests
     [Fact]
     public void Pick_Float_TwoCallsInRow_ProducesDifferentValues()
     {
-      // Act: Evaluate the same range with same generator.
+      // Act: Pick from the same table with same generator.
       var random = new SeededRandom(42);
       var first = EvalWeights.Pick(random, [1.0f, 1.5f, 2.0f], [1, 1, 1]);
       var second = EvalWeights.Pick(random, [1.0f, 1.5f, 2.0f], [1, 1, 1]);
@@ -148,7 +148,7 @@ public sealed class EvalWeightsTests
     [Fact]
     public void Pick_Float_SingleValue_ReturnsThatValue()
     {
-      // Act: Evaluate a one-element table.
+      // Act: Pick from a one-element table.
       var value = EvalWeights.Pick(new SeededRandom(42), [7.0f], [7]);
 
       // Assert: Only one value is available.
@@ -183,7 +183,7 @@ public sealed class EvalWeightsTests
         }
       }
 
-      // Assert: counts roughly follow weights.
+      // Assert: Counts roughly follow the weights.
       Assert.InRange(counts[0], 450, 550); // 1.0 has weight 5 out of 10
       Assert.InRange(counts[1], 275, 325); // 1.5 has weight 3 out of 10
       Assert.InRange(counts[2], 175, 225); // 2.0 has weight 2 out of 10
@@ -271,7 +271,7 @@ public sealed class EvalWeightsTests
   /// <summary>Tests that pin the pick rule shared by the generator's weighted choices.</summary>
   public sealed class RuleTests
   {
-    /// <summary>The roll-and-subtract walk the generator used before sharing <see cref="EvalWeights.Pick{T}"/>.</summary>
+    /// <summary>Reference roll-and-subtract walk: roll below the weight total, then subtract weights until the roll drops below 0.</summary>
     private static int SubtractWalk(SeededRandom random, int[] weights)
     {
       var roll = random.NextInt(weights.Sum());

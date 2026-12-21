@@ -120,7 +120,7 @@ public sealed class LevelMapEditorCollisionTests
     }
 
     [Fact]
-    public void AddEntity_ChairWhereLampStands_IsRejected()
+    public void AddEntity_SecondLampWhereLampStands_IsRejected()
     {
       // Arrange: A room with the lamp.
       var editor = NewRoom();
@@ -213,7 +213,7 @@ public sealed class LevelMapEditorCollisionTests
     [Fact]
     public void AddEntity_FootprintPastCoordinateLimits_IsRejectedWithoutReadingBeyond()
     {
-      // Arrange: The top cell along X owned; an unmounted lamp sticking out past the limit.
+      // Arrange: The top cell along X owned; an unmounted beam (type 7) sticking out past the limit.
       var editor = NewRoom();
       var top = CoordinateLimits.MaxCoordinate - 1;
       editor.FillOwners(Space, TestMaps.Box(top, 0, 0, top, 0, 0), TestMaps.HallGarden.Garden);

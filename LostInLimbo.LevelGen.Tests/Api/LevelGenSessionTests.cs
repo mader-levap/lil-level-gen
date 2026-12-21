@@ -11,7 +11,8 @@ namespace LostInLimbo.LevelGen.Tests.Api;
 
 /// <summary>
 /// Tests the level generation session API end to end, grouped into suites by command
-/// (Start, Resume, Pause, Cancel, Clear) plus a suite for the command races.
+/// (Start, Resume, Pause, Cancel, Clear), plus suites for the initial state, the reported seed,
+/// world isolation and the command races.
 /// </summary>
 /// <remarks>
 /// Every test method gets a fresh <see cref="LevelGenSession"/> (xunit constructs a new
@@ -20,6 +21,7 @@ namespace LostInLimbo.LevelGen.Tests.Api;
 /// </remarks>
 public sealed class LevelGenSessionTests
 {
+  /// <summary>Longest wait for one run to reach a terminal state.</summary>
   private static readonly TimeSpan TerminalTimeout = TimeSpan.FromSeconds(10);
 
   /// <summary>
@@ -488,13 +490,15 @@ public sealed class LevelGenSessionTests
     [Fact]
     public void Pause_WhenNoRunIsInFlight_ReturnsFalse()
     {
-      // Arrange: Fresh session with no run at all.
+      // Arrange/Act/Assert: A fresh session with no run at all has nothing to pause.
       Assert.False(_session.Pause(), "Pause should be refused.");
 
-      // Act: Pausing after the run already reached a terminal state (finished run arranged below).
+      // Arrange: A completed run with a visible world.
       Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0)), "Start was refused.");
       WaitForTerminal(_session);
       Assert.Equal(EnGenResult.Finished, _session.Status().Result);
+
+      // Act: Pausing after the run already reached a terminal state.
       var paused = _session.Pause();
 
       // Assert: The call is a no-op and does not disturb the finished run.
@@ -566,7 +570,7 @@ public sealed class LevelGenSessionTests
     [Fact]
     public void Cancel_WhenNoRunIsInFlight_ReturnsFalse()
     {
-      // Arrange: Fresh session with no run at all.
+      // Arrange/Act/Assert: A fresh session with no run at all has nothing to cancel.
       Assert.False(_session.Cancel(), "Cancel should be refused.");
 
       // Arrange: A completed run with a visible world.
@@ -827,6 +831,7 @@ public sealed class LevelGenSessionTests
   /// </summary>
   public sealed class SeedTests
   {
+    /// <summary>World seed the configs of this suite carry.</summary>
     private const long TestSeed = 1234L;
 
     private readonly LevelGenSession _session = new();

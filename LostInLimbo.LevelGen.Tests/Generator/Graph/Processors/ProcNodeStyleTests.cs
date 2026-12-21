@@ -31,14 +31,14 @@ public sealed class ProcNodeStyleTests
     [Fact]
     public void Constructor_WithNullGraph_ThrowsArgumentNullException()
     {
-      // Act & Assert: A missing graph is rejected.
+      // Act/Assert: A missing graph is rejected.
       Assert.Throws<ArgumentNullException>(() => new ProcNodeStyle(null!, CnfProcNodeStyleOpt.Default, Seed));
     }
 
     [Fact]
     public void Constructor_WithNullOptions_ThrowsArgumentNullException()
     {
-      // Act & Assert: Missing options are rejected.
+      // Act/Assert: Missing options are rejected.
       Assert.Throws<ArgumentNullException>(() => new ProcNodeStyle(CreateChainGraph(4), null!, Seed));
     }
 
@@ -49,7 +49,7 @@ public sealed class ProcNodeStyleTests
       // CnfProcOptsTests.
       var options = CnfProcNodeStyleOpt.Default with { GroupCount = 0 };
 
-      // Act & Assert: Construction alone rejects the options, before Execute can run.
+      // Act/Assert: Construction alone rejects the options, before Execute can run.
       Assert.Throws<ArgumentOutOfRangeException>(
         () => new ProcNodeStyle(CreateChainGraph(4), options, Seed));
     }
@@ -61,7 +61,7 @@ public sealed class ProcNodeStyleTests
       var graph = CreateChainGraph(4);
       graph.Edges.Add(CreateEdge(3, 77));
 
-      // Act & Assert: The dangling reference is reported.
+      // Act/Assert: The dangling reference is reported.
       var exception = Assert.Throws<InvalidOperationException>(
         () => new ProcNodeStyle(graph, CnfProcNodeStyleOpt.Default, Seed).Execute());
       Assert.Contains("unknown node", exception.Message);
@@ -74,7 +74,7 @@ public sealed class ProcNodeStyleTests
       var graph = CreateChainGraph(4);
       graph.Nodes.Add(graph.Nodes[0] with { });
 
-      // Act & Assert: The duplicate identifier is rejected.
+      // Act/Assert: The duplicate identifier is rejected.
       Assert.Throws<ArgumentException>(() => new ProcNodeStyle(graph, CnfProcNodeStyleOpt.Default, Seed).Execute());
     }
 
@@ -84,7 +84,7 @@ public sealed class ProcNodeStyleTests
       // Arrange: Graph without nodes.
       var graph = new LilGraph();
 
-      // Act & Assert: Styling an empty graph is a no-op, not an error.
+      // Act/Assert: Styling an empty graph is a no-op, not an error.
       new ProcNodeStyle(graph, CnfProcNodeStyleOpt.Default, Seed).Execute();
       Assert.Empty(graph.Nodes);
     }

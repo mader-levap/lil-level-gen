@@ -216,7 +216,7 @@ public sealed class GapRunsTests
       var plan = new HousePlan(House(sizeY: 1), [Y(2, 0, -1), X(3, 0, -1), Y(2, 1, -1)], turns);
       plan.Set(plan.At(Y(1, 1, -1)), thin: true);
 
-      // Act/Assert
+      // Act/Assert: The part in line with the thin wall takes it, the part across takes the thinnest of all, the third the thick wall.
       foreach (var (edge, thickness) in new[] { (Y(2, 0, 0), Wall), (X(3, 0, 0), ThinWall), (Y(2, 1, 0), ThinWall) })
         Assert.True(AskRim(plan, plan.At(edge)).Half == thickness / 2, $"{turns} turns, {edge}: {AskRim(plan, plan.At(edge))}.");
     }
@@ -477,7 +477,7 @@ public sealed class GapRunsTests
   public void Reaches_StayWithinANeighbouringChunk()
   {
     // Assert: A realizer looks for fillers one chunk around a change; a search plus the edge's own cell must fit.
-    Assert.True(GapFaces.MaxLength + 1 < Math.Min(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY), $"Reach {GapFaces.MaxLength}.");
-    Assert.True(GapFaces.MaxHeight + 1 <= ChunkAddressing.ChunkSizeZ, $"End reach {GapFaces.MaxHeight}.");
+    Assert.True(GapFaces.MaxLength + 1 < Math.Min(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY), $"Length {GapFaces.MaxLength}.");
+    Assert.True(GapFaces.MaxHeight + 1 <= ChunkAddressing.ChunkSizeZ, $"Height {GapFaces.MaxHeight}.");
   }
 }

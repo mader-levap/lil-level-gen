@@ -55,7 +55,10 @@ public sealed class BoxPainterTests
   [Fact]
   public void Draw_TwoTouchingCubesOfTwoColours_HasALineBetweenThem()
   {
+    // Act
     var svg = Draw(EnView.Isometric, Cube(0, 0, 0), Cube(1, 0, 0, SceneFinish.Floor));
+
+    // Assert: 5 sides, each with all four edges.
     Assert.True(Count(svg, "line") == 5 * 4, $"Expected 20 lines, got {Count(svg, "line")}.");
   }
 
@@ -104,14 +107,20 @@ public sealed class BoxPainterTests
   [Fact]
   public void Draw_OverlappingBoxes_ShowTheFirst()
   {
+    // Act: two boxes in the same place.
     var svg = Draw(EnView.Isometric, Cube(0, 0, 0, "door"), Cube(0, 0, 0));
+
+    // Assert: three sides, in the first one's finish.
     Assert.True(Count(svg, "polygon", Palette.Of("door").Top) == 1 && Count(svg, "polygon") == 3, "Only the first box is seen.");
   }
 
   [Fact]
   public void Draw_FromAbove_HasTopsOnly()
   {
+    // Act: two cubes apart, seen from above.
     var svg = Draw(EnView.Top, Cube(0, 0, 0), Cube(3, 0, 0));
+
+    // Assert: nothing but their tops.
     Assert.True(Count(svg, "polygon") == 2 && Count(svg, "polygon", Palette.Of(SceneFinish.Wall).Top) == 2, "One top per cube.");
   }
 

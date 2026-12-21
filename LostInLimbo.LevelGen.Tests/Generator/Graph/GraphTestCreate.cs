@@ -59,7 +59,7 @@ internal static class GraphTestCreate
     Pois = [.. pois],
   };
 
-  /// <summary>Creates a node with the given identifier and POIs.</summary>
+  /// <summary>Creates a node with the given identifier, style and POIs.</summary>
   /// <param name="id">Small integer identifier of the node.</param>
   /// <param name="style">Styling of this node.</param>
   /// <param name="pois">POIs contained in the node; none when omitted.</param>
@@ -76,7 +76,8 @@ internal static class GraphTestCreate
   /// <summary>Creates a POI with the given identifier and type.</summary>
   /// <param name="id">Small integer identifier of the POI.</param>
   /// <param name="type">Type of the POI.</param>
-  /// <returns>A POI without a name.</returns>
+  /// <param name="name">Name of the POI; none when omitted.</param>
+  /// <returns>The POI.</returns>
   public static LilPoi Poi(int id, EnPoiType type, string? name = null) => new()
   {
     Id = Id(id),
@@ -270,7 +271,7 @@ internal static class GraphTestCreate
   /// </summary>
   /// <param name="nodeIndex">Index of the owning node.</param>
   /// <param name="slot">POI slot on that node.</param>
-  /// <returns>A distinct, non-empty identifier; the POI type is Start.</returns>
+  /// <returns>A Start POI whose identifier is distinct per node and slot.</returns>
   public static LilPoi CreatePoi(int nodeIndex, int slot)
   {
     return new LilPoi

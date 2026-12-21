@@ -13,7 +13,7 @@ public sealed class EnumUnderlyingTypeTests
   /// <summary>Enums allowed a wider underlying type, none of them stored in map data.</summary>
   private static readonly Type[] WiderEnums =
   [
-    // Result enum; ushort so map issue codes fit their 200-299 and 300-399 ranges.
+    // Result enum; ushort so map issue codes fit their ranges (200-399, 400-499 reserved).
     typeof(EnIssueCode),
   ];
 
@@ -37,7 +37,7 @@ public sealed class EnumUnderlyingTypeTests
   [Fact]
   public void EnIssueCode_IsUShort()
   {
-    // Assert: Wide enough for the map code ranges (up to 399).
+    // Assert: Wide enough for the map code ranges (up to 499).
     Assert.Equal(typeof(ushort), Enum.GetUnderlyingType(typeof(EnIssueCode)));
   }
 }

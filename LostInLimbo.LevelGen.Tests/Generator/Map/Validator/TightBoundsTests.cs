@@ -112,7 +112,7 @@ public sealed class TightBoundsTests
     using var cancellation = new CancellationTokenSource();
     cancellation.Cancel();
 
-    // Act + Assert: Cancellation respected.
+    // Act/Assert: Cancellation respected.
     Assert.ThrowsAny<OperationCanceledException>(() => TightBounds.OfAreas(map, cancellation.Token));
   }
 }

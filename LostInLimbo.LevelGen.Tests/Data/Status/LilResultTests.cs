@@ -111,28 +111,28 @@ public sealed class LilResultTests
     [InlineData("   ")]
     public void Issue_WithEmptyMessage_ThrowsArgumentException(string message)
     {
-      // Act + Assert: Empty messages are rejected.
+      // Act/Assert: Empty messages are rejected.
       Assert.Throws<ArgumentException>("message", () => new LilIssue(EnIssueSeverity.Error, EnIssueCode.DebugFailure, message));
     }
 
     [Fact]
     public void Issue_WithUndefinedSeverity_ThrowsArgumentOutOfRangeException()
     {
-      // Act + Assert: Default (0) severity is not defined.
+      // Act/Assert: Default (0) severity is not defined.
       Assert.Throws<ArgumentOutOfRangeException>("severity", () => new LilIssue(default, EnIssueCode.DebugFailure, "Broken."));
     }
 
     [Fact]
     public void Issue_WithUndefinedCode_ThrowsArgumentOutOfRangeException()
     {
-      // Act + Assert: Default (0) code is not defined.
+      // Act/Assert: Default (0) code is not defined.
       Assert.Throws<ArgumentOutOfRangeException>("code", () => new LilIssue(EnIssueSeverity.Error, default, "Broken."));
     }
 
     [Fact]
     public void FromIssues_WithNullItem_ThrowsArgumentNullException()
     {
-      // Act + Assert: Null items are rejected.
+      // Act/Assert: Null items are rejected.
       Assert.Throws<ArgumentNullException>(() => LilResult.FromIssues([Error(), null!]));
     }
 

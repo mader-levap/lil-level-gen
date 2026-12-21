@@ -265,13 +265,13 @@ public sealed class DeepAssertTests
     }
 
     [Fact]
-    public void NoSharedReferences_SharedChunkArray_IsReported()
+    public void NoSharedReferences_SameSpaceInstance_IsReported()
     {
       // Arrange: A space and a "copy" that is the same instance.
       var space = new LilSpace();
       space.WriteCell(default, LilCell.Solid());
 
-      // Act/Assert: The shared grid is reported; a deep copy passes.
+      // Act/Assert: The shared space is reported; a deep copy passes.
       Assert.Throws<XunitException>(() => DeepAssert.NoSharedReferences(space, space));
       DeepAssert.NoSharedReferences(space, space.DeepCopy());
     }

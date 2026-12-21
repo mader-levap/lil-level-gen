@@ -25,16 +25,16 @@ public sealed class NotchFillersTests
     /// <summary>The editor.</summary>
     public LevelMapEditor Editor { get; } = new(new LilMap(), 1);
 
-    /// <summary>Boundary types: walls of thickness <see cref="WallX"/> and <see cref="WallY"/>, a slab of <see cref="Slab"/>.</summary>
+    /// <summary>The thin wall type (<see cref="WallX"/> thick).</summary>
     public ushort ThinWall { get; }
 
-    /// <summary>The thick wall type.</summary>
+    /// <summary>The thick wall type (<see cref="WallY"/> thick).</summary>
     public ushort ThickWall { get; }
 
-    /// <summary>The slab type.</summary>
+    /// <summary>The slab type (<see cref="Slab"/> thick).</summary>
     public ushort SlabType { get; }
 
-    /// <summary>Finishes: outside and inside of each wall, slab top and bottom.</summary>
+    /// <summary>Outside finish of the X wall.</summary>
     public ushort OutX { get; }
 
     /// <summary>Inside finish of the X wall.</summary>
@@ -78,13 +78,13 @@ public sealed class NotchFillersTests
     public void Fill(LilFaceRect rect, ushort type, ushort finishA = 0, ushort finishB = 0) =>
       Editor.FillFaces(1, rect, new LilFace(type, finishA, finishB, 0));
 
-    /// <summary>The X-plane wall at x = 0, y 0..ys, z 0..zs (thin; outside A, inside B).</summary>
+    /// <summary>The X-plane wall at x = 0 over y minY..minY + sizeY, z 0..sizeZ (thin; outside A, inside B).</summary>
     public void WallOnX(int minY = 0, int sizeY = 1, int sizeZ = 1) => Fill(new LilFaceRect(EnDimension.X, 0, minY, 0, sizeY, sizeZ), ThinWall, OutX, InX);
 
-    /// <summary>The Y-plane wall at y = 0, x 0..xs, z 0..zs (thick; outside A, inside B).</summary>
+    /// <summary>The Y-plane wall at y = 0 over x minX..minX + sizeX, z 0..sizeZ (thick; outside A, inside B).</summary>
     public void WallOnY(int minX = 0, int sizeX = 1, int sizeZ = 1) => Fill(new LilFaceRect(EnDimension.Y, 0, minX, 0, sizeX, sizeZ), ThickWall, OutY, InY);
 
-    /// <summary>A slab on plane Z = z over x, y 0..sizes (bottom A, top B).</summary>
+    /// <summary>A slab on plane Z = z over x minX..minX + sizeX, y minY..minY + sizeY (bottom A, top B).</summary>
     public void SlabAt(int z, int minX = 0, int sizeX = 1, int minY = 0, int sizeY = 1) =>
       Fill(new LilFaceRect(EnDimension.Z, z, minX, minY, sizeX, sizeY), SlabType, Bottom, Top);
 
@@ -774,6 +774,8 @@ public sealed class NotchFillersTests
           if (MathF.Abs(filler.Min.X - changed.X) > 2 || MathF.Abs(filler.Min.Y - changed.Y) > 2) far++;
         }
       }
+
+      // Assert: Some changed fillers lay more than two cells from the slab.
       Assert.True(far > 20, $"Only {far} fillers changed at a distance.");
     }
 
@@ -824,6 +826,8 @@ public sealed class NotchFillersTests
           }
         }
       }
+
+      // Assert: The sweep tried many edges beside a gap.
       Assert.True(raised > 50, $"Only {raised} edges beside a gap were tried.");
     }
   }
@@ -1161,6 +1165,8 @@ public sealed class NotchFillersTests
           if (MathF.Abs(filler.Min.Z - face.Cell.Z) > 2) farAbove++;
         }
       }
+
+      // Assert: Some changed fillers lay far from the face, across and above.
       Assert.True(farAcross > 0 && farAbove > 0, $"Only {farAcross} and {farAbove} fillers changed at a distance across and above.");
     }
 
@@ -1191,6 +1197,8 @@ public sealed class NotchFillersTests
           if (MathF.Abs(filler.Min.X - face.Cell.X) > 3 || MathF.Abs(filler.Min.Y - face.Cell.Y) > 3) far++;
         }
       }
+
+      // Assert: Some changed fillers lay more than three cells from the face.
       Assert.True(far > 5, $"Only {far} fillers changed at a distance.");
     }
 
@@ -1251,6 +1259,8 @@ public sealed class NotchFillersTests
           if (MathF.Abs(filler.Min.Z - changed.Cell.Z) > 2) farAbove++;
         }
       }
+
+      // Assert: Many changed fillers lay more than two cells from the face, across and above.
       Assert.True(farAcross > 20 && farAbove > 20, $"Only {farAcross} and {farAbove} fillers changed at a distance across and above.");
     }
 
@@ -1325,6 +1335,8 @@ public sealed class NotchFillersTests
           }
         }
       }
+
+      // Assert: The sweep tried many rims, wall ends and steps at a gap.
       Assert.True(rims > 50 && ends > 10 && steps > 50, $"Only {rims} rims, {ends} wall ends and {steps} others at a gap were tried.");
     }
   }
@@ -1332,7 +1344,10 @@ public sealed class NotchFillersTests
   /// <summary>Finishes of fillers beside slabs: the wall's where one is missing, else the slab's.</summary>
   public sealed class FinishTests
   {
-    /// <summary>Finishes a filler may have: the slab's bottom or top on every side, or a wall's on the sides of those.</summary>
+    /// <summary>
+    /// A short name of a filler's finishes: the slab's bottom or top on every side, a wall's on the sides of those, or the
+    /// wall's all round; else the finishes themselves.
+    /// </summary>
     private static string Name(HousePlan plan, LilPieceFinishes finishes)
     {
       if (finishes == LilPieceFinishes.All(plan.Bottom)) return "bottom";
@@ -1462,10 +1477,10 @@ public sealed class NotchFillersTests
   /// </summary>
   public sealed class HoleByPlaneTests
   {
-    /// <summary>Size of the panels, and their thicknesses.</summary>
+    /// <summary>Size of the panels, in cells.</summary>
     private const int Size = 7;
 
-    /// <inheritdoc cref="Size"/>
+    /// <summary>Thicknesses of the panels, metres.</summary>
     private const float Thick = 0.4f, Thin = 0.2f;
 
     /// <summary>Faces of a panel on a plane, from 0 along its other axes or from a minimum along the first.</summary>
@@ -1760,7 +1775,7 @@ public sealed class NotchFillersTests
       return string.Join("; ", fillers.Select(filler => Name(plan, filler.Finishes)).Distinct());
     }
 
-    /// <summary>A filler's finishes: all the roof's top, or the wall's sides on the roof's top.</summary>
+    /// <summary>A short name of a filler's finishes: all the roof's top, or the wall's sides on the roof's top; else the finishes themselves.</summary>
     private static string Name(HousePlan plan, LilPieceFinishes finishes) =>
       finishes == LilPieceFinishes.All(plan.Top) ? "top"
       : finishes == new LilPieceFinishes(plan.WallFinish, plan.WallFinish, plan.Top) ? "wall, top" : $"{finishes}";

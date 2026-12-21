@@ -11,6 +11,7 @@ public sealed class SweepOptionsParserTests
 {
   #region Valid input
 
+  /// <summary>Arguments that parse: defaults, every option, dumps and help.</summary>
   public sealed class ValidTests
   {
     [Fact]
@@ -142,6 +143,7 @@ public sealed class SweepOptionsParserTests
 
   #region ToArguments
 
+  /// <summary>Options written back as arguments, and the quoting of a joined command line.</summary>
   public sealed class ToArgumentsTests
   {
     [Fact]
@@ -263,6 +265,7 @@ public sealed class SweepOptionsParserTests
 
   #region Invalid input
 
+  /// <summary>Arguments that are rejected, and their errors.</summary>
   public sealed class InvalidTests
   {
     [Theory]

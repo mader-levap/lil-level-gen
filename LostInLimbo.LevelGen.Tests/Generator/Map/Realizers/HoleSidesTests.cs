@@ -14,7 +14,7 @@ public sealed class HoleSidesTests
   /// <summary>Thicknesses, metres.</summary>
   private const float Holed = 0.4f, Crossing = 0.5f, Thin = 0.2f;
 
-  /// <summary>A scene: size of the slab, its missing faces, the panels crossing its plane, and the sides expected to be found when short enough.</summary>
+  /// <summary>A scene: the slab, its missing faces, the panels crossing its plane, and the sides expected to be found when short enough.</summary>
   private sealed record Case(LilFaceRef[] Slab, LilFaceRef[] Gaps, LilFaceRef[] Walls, params LilFaceRef[][] Sides);
 
   /// <summary>A slab of cells from (0, 0) around a hole of a size, with 3 cells beyond it.</summary>

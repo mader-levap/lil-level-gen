@@ -10,8 +10,8 @@ using LostInLimbo.LevelGen.Tests.Helpers;
 namespace LostInLimbo.LevelGen.Tests.Generator.Graph.Builders;
 
 /// <summary>
-/// Tests the <see cref="AGraphBuilder"/> setup contract: input guards and the
-/// Setup-then-Build ordering used by <c>GraphGenerator</c>.
+/// Tests the <see cref="AGraphBuilder"/> contract shared by every builder: the setup input
+/// guards and the deliberate debug build failure.
 /// </summary>
 public sealed class AGraphBuilderTests
 {
@@ -61,7 +61,7 @@ public sealed class AGraphBuilderTests
   [InlineData(EnGraphBuilder.OneNode)]
   [InlineData(EnGraphBuilder.Simple)]
   [InlineData(EnGraphBuilder.Linear)]
-  public void Run_WithFailGraphBuildDebugConfig_ReturnsFalseWithoutMutatingGraph(EnGraphBuilder builderKind)
+  public void Run_WithFailGraphBuildDebugConfig_FailsWithoutMutatingGraph(EnGraphBuilder builderKind)
   {
     // Arrange: Builder and a config whose debug section requests a deliberate build failure.
     var builder = GraphBuilderFactory.Create(CnfGraphBuilder.Default with { Builder = builderKind });

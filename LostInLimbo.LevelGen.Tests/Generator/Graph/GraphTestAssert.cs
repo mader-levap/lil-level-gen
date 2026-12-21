@@ -13,7 +13,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Graph;
 /// Not a test class itself - xUnit only collects types that contain test methods.
 /// Assertions here must stay builder-neutral: builder-specific expectations belong in the
 /// individual test classes (see e.g. <c>GraphBuilderSimpleTests.MaxDegree</c>).
-/// Pairs of this class and its siblings: <see cref="GraphTestCreate"/> builds graphs,
+/// Sibling helpers: <see cref="GraphTestCreate"/> builds graphs,
 /// <see cref="GraphTestSupport"/> runs builders and queries results, this class asserts
 /// outcomes.
 /// </remarks>
@@ -250,6 +250,7 @@ internal static class GraphTestAssert
   /// every node is reachable and no condition can dangle.
   /// </summary>
   /// <param name="graph">Graph to check.</param>
+  /// <param name="failMsg">Context put before the validation summary on failure; none when empty.</param>
   public static void AssertBeatable(LilGraph graph, string failMsg = "")
   {
     var result = new GraphValidator(graph, CnfValidGraphOpt.DefEnabled).Validate();

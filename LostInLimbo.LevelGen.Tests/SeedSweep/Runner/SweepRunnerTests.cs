@@ -7,7 +7,7 @@ using LostInLimbo.LevelGen.SeedSweep.Runner;
 
 namespace LostInLimbo.LevelGen.Tests.SeedSweep.Runner;
 
-/// <summary>Tests <see cref="SweepRunner"/> end to end on a tiny sweep.</summary>
+/// <summary>Tests <see cref="SweepRunner"/>: tiny sweeps end to end, run kinds, warm-up, world comparison and helpers.</summary>
 public sealed class SweepRunnerTests
 {
   /// <summary>Tiny sweep: three runs at difficulty 5, every run checked for determinism, no warm-up.</summary>
@@ -180,7 +180,7 @@ public sealed class SweepRunnerTests
     var changed = WorldCopy.Copy(world)!;
     changed.Map.Pieces[^1] = changed.Map.Pieces[^1] with { Variant = changed.Map.Pieces[^1].Variant + 1 };
 
-    // Act + Assert: Differs.
+    // Act/Assert: Differs.
     Assert.False(SweepRunner.SameContent(world, changed), "A changed piece should count.");
   }
 
@@ -192,7 +192,7 @@ public sealed class SweepRunnerTests
     var changed = WorldCopy.Copy(world)!;
     changed.Map.Pieces[^1] = changed.Map.Pieces[0] with { };
 
-    // Act + Assert: Differs.
+    // Act/Assert: Differs.
     Assert.False(SweepRunner.SameContent(world, changed), "Piece multiplicity should count.");
   }
 
@@ -204,7 +204,7 @@ public sealed class SweepRunnerTests
     var changed = WorldCopy.Copy(world)!;
     changed.Map.Areas[0].Tags.Add(99);
 
-    // Act + Assert: Differs.
+    // Act/Assert: Differs.
     Assert.False(SweepRunner.SameContent(world, changed), "Map data other than pieces should count.");
   }
 
@@ -275,7 +275,7 @@ public sealed class SweepRunnerTests
     // Arrange: Status of a failed run without validation issues.
     var status = new GenerationStatus { Result = EnGenResult.Error, Error = new System.InvalidOperationException("Boom.") };
 
-    // Act + Assert: Falls back to the exception message.
+    // Act/Assert: Falls back to the exception message.
     Assert.Equal("Boom.", SweepRunner.StatusMessage(status));
   }
 

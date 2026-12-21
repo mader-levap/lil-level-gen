@@ -259,6 +259,7 @@ public sealed class LevelMapEditorConstructionTests
       EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.AddBoundaryType(Wall with { Thickness = 0.3f }));
     }
 
+    /// <summary>Specs refused for an empty key, a missing or unknown kind, unknown flags, or a thickness outside (0, 1) m.</summary>
     public static TheoryData<LilBoundaryTypeSpec> InvalidSpecs => new()
     {
       Wall with { Key = "" },
@@ -355,7 +356,7 @@ public sealed class LevelMapEditorConstructionTests
       editor.AddFinish("shared");
 
       // Act/Assert: The boundary type table does not have it.
-      Assert.False(editor.TryGetBoundaryType("shared", out _));
+      Assert.False(editor.TryGetBoundaryType("shared", out _), "A finish key should not be found as a boundary type.");
     }
 
     [Fact]

@@ -35,7 +35,7 @@ public sealed class StairRulesTests
       // Act: The length.
       var length = StairRules.RequiredLength(shape, rise, width);
 
-      // Assert: As the boxes builders use (03a, Stair shapes).
+      // Assert: The lengths of the boxes builders make for each shape.
       Assert.True(length == expected, $"{shape} rising {rise} m, {width} wide: expected {expected}, got {length}.");
     }
 

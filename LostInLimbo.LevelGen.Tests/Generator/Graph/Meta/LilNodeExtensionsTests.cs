@@ -47,7 +47,7 @@ public sealed class LilNodeExtensionsTests
   [Fact]
   public void FindPoi_WithSeveralMatches_ReturnsFirstInListOrder()
   {
-    // Arrange: Node with two goals around an optional goal.
+    // Arrange: Node with an optional goal followed by two goals.
     var node = GraphTestCreate.Node(
       1,
       GraphTestCreate.Poi(10, EnPoiType.OptionalGoal),

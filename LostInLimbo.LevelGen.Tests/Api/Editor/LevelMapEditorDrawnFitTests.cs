@@ -258,7 +258,7 @@ public sealed class LevelMapEditorDrawnFitTests
     }
 
     [Fact]
-    public void ChairOnAMovedRug_IsAllowed_EitherOrder()
+    public void CrateOnAMovedRug_IsAllowed_EitherOrder()
     {
       // Arrange: The rug by the wall on plane X = 3 is drawn 0.075 m off it; the crate stands on its edge.
       var rugFirst = CreateEditor(3);

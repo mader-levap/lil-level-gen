@@ -17,7 +17,7 @@ public sealed class MapResolverTests
     // Act: Resolve map configuration.
     var config = new MapResolver(PropMain.Default, PropData.Default with { Seed = 42 }).Execute();
 
-    // Assert: Map validation is enabled and everything else stays at default.
+    // Assert: Map validation is enabled with the default validator options.
     Assert.Equal(CnfValidMapOpt.DefEnabled, config.ValidatorOpts);
     Assert.True(config.ValidatorOpts.Enabled, "Map validation should be enabled.");
   }

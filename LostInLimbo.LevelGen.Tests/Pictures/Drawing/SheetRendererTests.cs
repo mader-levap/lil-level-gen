@@ -14,7 +14,7 @@ public sealed class SheetRendererTests
   /// <summary>A sheet with one row.</summary>
   private static Sheet SheetOf(params Figure[] figures) => new("Title", "Subtitle", [new SheetRow("Row", figures)], []);
 
-  /// <summary>Every position of the elements of a kind.</summary>
+  /// <summary>The corners of every wanted polygon.</summary>
   private static List<Vector2> Points(XDocument svg, Func<XElement, bool> isWanted) =>
     (from polygon in svg.Descendants() where polygon.Name.LocalName == "polygon" && isWanted(polygon)
       from point in polygon.Attribute("points")!.Value.Split(' ')

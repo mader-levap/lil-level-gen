@@ -16,7 +16,8 @@ using LostInLimbo.LevelGen.Tests.Helpers;
 namespace LostInLimbo.LevelGen.Tests.Generator.Map;
 
 /// <summary>
-/// Tests the map generator's step loop: root building, area expansion, completion and progress.
+/// Tests the map generator's step loop: the test builder, root building, area expansion, multi-step areas, revisions,
+/// realization, completion and progress.
 /// </summary>
 public sealed class MapGeneratorTests
 {
@@ -94,6 +95,7 @@ public sealed class MapGeneratorTests
 
   #region Test builder
 
+  /// <summary>Runs through the registered test builder, which only counts steps.</summary>
   public sealed class TestBuilderTests
   {
     [Fact]
@@ -160,6 +162,7 @@ public sealed class MapGeneratorTests
 
   #region Framework
 
+  /// <summary>The step loop with the probe builder: root, expansion order, editors, failures, completion and realization.</summary>
   public sealed class FrameworkTests
   {
     [Fact]
@@ -235,7 +238,7 @@ public sealed class MapGeneratorTests
       var first = new MapBuildContext(map, config, new LilWorld().Stats, seed: 1);
       var second = new MapBuildContext(map, config, new LilWorld().Stats, seed: 1);
 
-      // Act: Ask each for its editor twice.
+      // Act: Ask the first context for its editor (again below), and the second once.
       var firstEditor = first.Editor;
       var secondEditor = second.Editor;
 
@@ -350,7 +353,7 @@ public sealed class MapGeneratorTests
       editor.AddArea(Area());
       var generator = ProbeGenerator(world, new ProbeBuilder());
       generator.ExecuteStep();
-      Assert.True(generator.IsComplete(), "Complete after the last expansion.");
+      Assert.True(generator.IsComplete(), "Not complete after the last expansion.");
       var before = WorldCopy.Copy(world)!;
 
       // Act: Another step.
@@ -388,6 +391,7 @@ public sealed class MapGeneratorTests
 
   #region Revisions
 
+  /// <summary>When a step raises the map revision.</summary>
   public sealed class RevisionTests
   {
     [Fact]
@@ -430,6 +434,7 @@ public sealed class MapGeneratorTests
 
   #region Multi-step areas
 
+  /// <summary>Areas built over several steps: turn order, stage seeds, the step cap and progress.</summary>
   public sealed class MultiStepTests
   {
     /// <summary>A world with space 1 and two planned roots naming the probe.</summary>
@@ -464,7 +469,7 @@ public sealed class MapGeneratorTests
     [Fact]
     public void ExecuteStep_LaterStage_IsSeededFromAreaSeedAndStage()
     {
-      // Arrange: One root and a two-stage probe.
+      // Arrange: Two roots and a two-stage probe.
       var world = TwoRoots();
       var builder = new ProbeBuilder(stages: 2);
       var generator = ProbeGenerator(world, builder);

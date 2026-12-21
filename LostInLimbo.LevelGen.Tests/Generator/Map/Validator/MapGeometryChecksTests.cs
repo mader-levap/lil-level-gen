@@ -162,6 +162,7 @@ public sealed class MapGeometryChecksTests
       IssueAssert.Contains(result, EnIssueCode.MapTableKeyDuplicate, LilIssueSubject.EntityType(1), LilIssueSubject.EntityType(2));
     }
 
+    /// <summary>Entity type index, box min and max, and occupancy that make a bad box.</summary>
     public static TheoryData<int, Vector3, Vector3, EnOccupancy> InvalidEntityTypeBoxes => new()
     {
       { 1, new Vector3(0.3f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.5f), EnOccupancy.Body },      // inverted on X
@@ -187,6 +188,7 @@ public sealed class MapGeometryChecksTests
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityTypeBoxInvalid, LilIssueSubject.EntityType(index));
     }
 
+    /// <summary>Entity type index and inner box min and max that make a bad inner box.</summary>
     public static TheoryData<int, Vector3, Vector3> InvalidEntityTypeInnerBoxes => new()
     {
       { 1, new Vector3(float.NaN, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.5f) },                 // not finite
@@ -251,7 +253,7 @@ public sealed class MapGeometryChecksTests
       // Act: Validate.
       var result = Validate(map);
 
-      // Assert: Reported first (a None kind also makes later face checks moot here: none run on kinds).
+      // Assert: Reported, and validation fails (other issues may follow from the bad kind).
       IssueAssert.Contains(result, EnIssueCode.MapBoundaryTypeKindInvalid, LilIssueSubject.BoundaryType(index));
       IssueAssert.Failure(result);
     }

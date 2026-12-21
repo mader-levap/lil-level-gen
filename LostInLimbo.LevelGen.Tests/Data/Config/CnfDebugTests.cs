@@ -54,7 +54,7 @@ public sealed class CnfDebugTests
     // Arrange/Act: A freshly constructed debug config.
     var debug = new CnfDebug();
 
-    // Assert: Neither deliberate failure hook is active unless a test turns it on.
+    // Assert: No deliberate failure hook is active and no end phase is set unless a test sets them.
     Assert.False(debug.FailAtStart, "FailAtStart should be off by default.");
     Assert.False(debug.FailGraphBuild, "FailGraphBuild should be off by default.");
     Assert.False(debug.FailGraphValidation, "FailGraphValidation should be off by default.");

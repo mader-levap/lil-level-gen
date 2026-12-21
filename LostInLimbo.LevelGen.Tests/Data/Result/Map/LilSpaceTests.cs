@@ -10,7 +10,10 @@ namespace LostInLimbo.LevelGen.Tests.Data.Result.Map;
 /// </summary>
 public sealed class LilSpaceTests
 {
+  /// <summary>Short name of the coordinate limit.</summary>
   private const int M = CoordinateLimits.MaxCoordinate;
+
+  /// <summary>A face with a boundary type and a finish on each side.</summary>
   private static readonly LilFace Wall = new(1, 2, 3, 0);
 
   #region Reads and sparse allocation
@@ -353,9 +356,9 @@ public sealed class LilSpaceTests
   }
 
   [Fact]
-  public void Accessor_Default_ThrowsInvalidOperation()
+  public void Accessor_DefaultOrNullSpace_Throws()
   {
-    // Act/Assert: A default accessor has no space.
+    // Act/Assert: A default accessor has no space; a null space is refused.
     var accessor = default(SpaceAccessor);
     Assert.Throws<InvalidOperationException>(() => accessor.GetCell(default));
     Assert.Throws<ArgumentNullException>(() => new SpaceAccessor(null!));

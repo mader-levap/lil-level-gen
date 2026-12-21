@@ -394,7 +394,7 @@ public sealed class ProcObstaclePlacerTests
     }
 
     [Fact]
-    public void Execute_WithStartAndExitInSameNode_PlacesNoMainObstacles()
+    public void Execute_WithStartAndExitInSameNodeAndNoGoals_LeavesGraphUntouched()
     {
       // Arrange: Start and exit share node 2 of a chain.
       var graph = CreateLevel(4, 2, 2, Chain(4));
@@ -438,8 +438,8 @@ public sealed class ProcObstaclePlacerTests
     {
       for (var seed = 0; seed < SweepSeeds; seed++)
       {
-        // Arrange: The shape of the reported level - a triangle without pockets; start, exit
-        // and an optional goal in node 3, goals in nodes 1 and 2.
+        // Arrange: A triangle without pockets; start, exit and an optional goal in node 3,
+        // goals in nodes 1 and 2.
         var graph = CreateLevel(3, 3, 3, new Passage(1, 2), new Passage(1, 3), new Passage(2, 3));
         AddGoal(graph, 1);
         AddGoal(graph, 2);
@@ -728,7 +728,7 @@ public sealed class ProcObstaclePlacerTests
         // Act: One obstacle.
         var placer = Run(graph, 1, seed, options);
 
-        // Assert: Nothing fits the cap, so the exit stays open (old behaviour).
+        // Assert: Nothing fits the cap, so the exit stays open.
         Assert.Equal(0, placer.PlacedMainObstacles);
         Assert.True(IsExitOpen(graph), "Exit should stay open.");
       }
@@ -793,7 +793,7 @@ public sealed class ProcObstaclePlacerTests
     {
       for (var seed = 0; seed < SweepSeeds; seed++)
       {
-        // Arrange: The same chain, one condition per passage.
+        // Arrange: Chain 1 - 2 - 3, one condition per passage.
         var options = NoBypass with { MaxConditionsPerEdge = 1 };
         var graph = CreateLevel(3, 1, 3, Chain(3));
 
@@ -900,6 +900,7 @@ public sealed class ProcObstaclePlacerTests
         Assert.Equal(3, SolutionIds(graph).Count);
       }
 
+      // Assert: Enough seeds were checked.
       Assert.True(checkedSeeds > SweepSeeds / 2, $"Only {checkedSeeds} of {SweepSeeds} seeds were checked.");
     }
 
@@ -1079,7 +1080,7 @@ public sealed class ProcObstaclePlacerTests
     {
       for (var seed = 0; seed < SweepSeeds; seed++)
       {
-        // Arrange: Start and exit share node 1; goal leaves as before, so the goals are both
+        // Arrange: Start and exit share node 1; goal leaves as in CreateLevelWithPockets, so the goals are both
         // main targets and pocket treasures.
         var passages = new List<Passage>(Chain(6)) { new(2, 7), new(3, 8), new(4, 9) };
         var graph = CreateLevel(9, 1, 1, [.. passages]);
@@ -1166,7 +1167,7 @@ public sealed class ProcObstaclePlacerTests
     [Fact]
     public void Execute_WithSecretBypassNever_LocksSecretPassages()
     {
-      // Arrange: The same level; bypasses off.
+      // Arrange: Chain 1 - 2 - 3 plus secret node 4 bridging start and exit; bypasses off.
       var graph = CreateLevel(
         4, 1, 3,
         new Passage(1, 2),

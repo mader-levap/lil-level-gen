@@ -28,21 +28,21 @@ public sealed class PhaseRunResultTests
   [Fact]
   public void Succeed_WithoutResult_HasNoIssues()
   {
-    // Act + Assert: Defaults to an empty result.
+    // Act/Assert: Defaults to an empty result.
     Assert.Empty(PhaseRunResult.Succeed().Result.Issues);
   }
 
   [Fact]
   public void Succeed_WithError_ThrowsArgumentException()
   {
-    // Act + Assert: A success cannot carry errors.
+    // Act/Assert: A success cannot carry errors.
     Assert.Throws<ArgumentException>(() => PhaseRunResult.Succeed(Failure));
   }
 
   [Fact]
   public void FailBuildAndFailValidation_WithoutError_ThrowArgumentException()
   {
-    // Act + Assert: A failure needs at least one error; warnings are not enough.
+    // Act/Assert: A failure needs at least one error; warnings are not enough.
     Assert.Throws<ArgumentException>(() => PhaseRunResult.FailBuild(Warning));
     Assert.Throws<ArgumentException>(() => PhaseRunResult.FailValidation(LilResult.Succeed()));
   }

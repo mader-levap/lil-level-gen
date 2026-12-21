@@ -34,14 +34,14 @@ public sealed class ProcRelSecretsTests
     [Fact]
     public void Constructor_WithNullGraph_ThrowsArgumentNullException()
     {
-      // Act & Assert: A missing graph is rejected.
+      // Act/Assert: A missing graph is rejected.
       Assert.Throws<ArgumentNullException>(() => new ProcRelSecrets(null!, CnfProcRelSecretsOpt.Default, Seed));
     }
 
     [Fact]
     public void Constructor_WithNullOptions_ThrowsArgumentNullException()
     {
-      // Act & Assert: Missing options are rejected.
+      // Act/Assert: Missing options are rejected.
       Assert.Throws<ArgumentNullException>(() => new ProcRelSecrets(CreateStartExitChainGraph(4), null!, Seed));
     }
 
@@ -52,7 +52,7 @@ public sealed class ProcRelSecretsTests
       // CnfProcOptsTests.
       var options = CnfProcRelSecretsOpt.Default with { Amount = -1 };
 
-      // Act & Assert: Construction alone rejects the options, before Execute can run.
+      // Act/Assert: Construction alone rejects the options, before Execute can run.
       Assert.Throws<ArgumentOutOfRangeException>(
         () => new ProcRelSecrets(CreateStartExitChainGraph(4), options, Seed));
     }
@@ -488,7 +488,7 @@ public sealed class ProcRelSecretsTests
       // Act: Add the secrets.
       new ProcRelSecrets(graph, options, Seed).Execute();
 
-      // Assert: The secret passages (as node indices, from > to) match the pinned draws, so the pass salt
+      // Assert: The secret passages (node indices, written from>to) match the pinned draws, so the pass salt
       // and draw order cannot silently change.
       var passages = string.Join(",", graph.Edges.Where(edge => edge.Secret)
         .Select(edge => $"{graph.Nodes.FindIndex(node => node.Id == edge.From)}>{graph.Nodes.FindIndex(node => node.Id == edge.To)}"));
@@ -911,7 +911,7 @@ public sealed class ProcRelSecretsTests
     [Fact]
     public void Execute_WithConditionalsAllowed_CrossesConditionalForExit()
     {
-      // Arrange: The same pair, but this secret may cross conditional passages.
+      // Arrange: The conditional pair, but this secret may cross conditional passages.
       var graph = CreateConditionalPairGraph();
       var originalNodeIds = graph.Nodes.Select(node => node.Id).ToHashSet();
       var options = CnfProcRelSecretsOpt.Default with
@@ -1010,7 +1010,7 @@ public sealed class ProcRelSecretsTests
     }
   }
 
-  #region Graph fixtures
+  #region Graph fixtures and helpers
 
   /// <summary>
   /// Builds a two-node graph whose only passage is conditional: node 1 holds the Start

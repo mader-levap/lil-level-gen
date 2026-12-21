@@ -85,7 +85,7 @@ public sealed class PanelOutlineTests
       foreach (var sides in new[] { EnCrossingSides.Both, EnCrossingSides.Minus, EnCrossingSides.Plus })
       {
         // Act: Step towards it, and ask at it.
-        Assert.True(PanelOutline.TryGetFree(map.Map, ref faces, map.Edge(new LilPoint(4, 1, 0), EnDimension.Y), map.Axis(EnDimension.Y), map.Axis(EnDimension.Z), sides, out var edge));
+        Assert.True(PanelOutline.TryGetFree(map.Map, ref faces, map.Edge(new LilPoint(4, 1, 0), EnDimension.Y), map.Axis(EnDimension.Y), map.Axis(EnDimension.Z), sides, out var edge), $"Orientation {orientation}, z {z}, {sides}: start edge is not free.");
         var direction = map.Sign(EnDimension.Y);
         var step = PanelOutline.Next(map.Map, ref faces, ref edge, ref direction, sides, out _, out _, out _);
         var isFree = PanelOutline.TryGetFree(map.Map, ref faces, map.Edge(new LilPoint(4, 2, 0), EnDimension.Y), map.Axis(EnDimension.Y), map.Axis(EnDimension.Z), sides, out _);

@@ -36,7 +36,7 @@ public sealed class MapObjectChecksTests
   /// <summary>The two faces of the doorway.</summary>
   private static readonly LilFaceRef DoorBottom = new(new LilPoint(4, 1, 0), EnDimension.X), DoorTop = new(new LilPoint(4, 1, 1), EnDimension.X);
 
-  /// <summary>Opening values: enums, kind vs axis, locks, inset.</summary>
+  /// <summary>Opening values: enums, kind vs axis, locks, inset, frame.</summary>
   public sealed class OpeningValueTests
   {
     [Fact]
@@ -354,7 +354,7 @@ public sealed class MapObjectChecksTests
     [Fact]
     public void RemovedOpening_IsNotChecked()
     {
-      // Arrange: The corner window with a short inset, removed.
+      // Arrange: The corner window with no inset, removed.
       var editor = WithCornerWindow(default);
       editor.RemoveOpening(3);
 
@@ -510,7 +510,7 @@ public sealed class MapObjectChecksTests
   }
 
 
-  /// <summary>Passages: enums, direction, secrecy, opening sides, realization, links and opening places.</summary>
+  /// <summary>Stairs and ladders: shapes, inner and outer boxes, walking widths and rises.</summary>
   public sealed class StairsTests
   {
     /// <summary>The 3 m stairs storey with a straight flight 1 × 5 × 4 climbing north from (2, 2, 0) (feature 1).</summary>
@@ -747,6 +747,7 @@ public sealed class MapObjectChecksTests
     }
   }
 
+  /// <summary>Passages: enums, direction, secrecy, opening sides, realization, links and opening places.</summary>
   public sealed class PassageTests
   {
     [Fact]
@@ -1128,7 +1129,7 @@ public sealed class MapObjectChecksTests
     return area;
   }
 
-  /// <summary>The area tree: links, cycles, depth, roles and states, graph node ids, theme path, bounds.</summary>
+  /// <summary>The area tree: links, cycles, depth, roles and states, graph node ids, theme path, tags, bounds.</summary>
   public sealed class AreaTreeTests
   {
     [Fact]
@@ -2431,7 +2432,7 @@ public sealed class MapObjectChecksTests
     /// <summary>The <c>MapOpeningTooSmall</c> issues of a result.</summary>
     private static LilIssue[] TooSmall(LilResult result) => result.Issues.Where(issue => issue.Code == EnIssueCode.MapOpeningTooSmall).ToArray();
 
-    /// <summary>Same margin left and right, 0.1 m sill and lintel.</summary>
+    /// <summary>An inset with the given margins left and right, 0.1 m sill and lintel.</summary>
     private static LilInset Sides(float left, float right) => new(left, 0.1f, right, 0.1f);
 
     #region Windows

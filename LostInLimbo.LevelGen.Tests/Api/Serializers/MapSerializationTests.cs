@@ -59,7 +59,8 @@ public sealed class MapSerializationTests
     long gridBytes = 0;
     foreach (var space in map.Spaces)
     {
-      gridBytes += CountSize * 2;
+      // Grid block: geometry, owner and chunk revision counts, then the chunks and revisions.
+      gridBytes += CountSize * 3 + (long)space.ChunkRevisions.Count * ChunkRevisionSize;
       foreach (var (_, chunk) in space.Geometry.SortedChunks())
         if (!chunk.IsDefault()) gridBytes += GeometryChunkSize;
       foreach (var (_, chunk) in space.Owners.SortedChunks())
@@ -121,7 +122,7 @@ public sealed class MapSerializationTests
     writer.Write(1);          // spaces
     writer.Write((byte)0);    // removed
     writer.Write((byte)0);    // no bounds
-    for (var list = 0; list < 8; list++) writer.Write(0); // areas ... entities, entity links, pieces
+    for (var list = 0; list < 8; list++) writer.Write(0); // areas ... entities, object links, pieces
     writer.Write(revision);   // map revision
     writer.Write(realizedRevision);
     WriteChunks(writer, geometry);
@@ -248,7 +249,7 @@ public sealed class MapSerializationTests
     [Fact]
     public void OpeningLocks_RoundTripInOrder()
     {
-      // Arrange: The fixture with a second lock on its first opening.
+      // Arrange: The fixture with a second lock on its first locked opening.
       var map = TestMaps.FullyPopulated.Create();
       var opening = map.Openings.First(item => item.Locks.Count > 0);
       opening.Locks.Add(new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = Guid.NewGuid() });
@@ -655,6 +656,43 @@ public sealed class MapSerializationTests
       // Assert: The owner grid is named, with the reason.
       Assert.Contains("owner chunk key", message);
       Assert.Contains(expected, message);
+    }
+  }
+
+  /// <summary>The smallest-object sizes the reader bounds counts with, against the writer's real output.</summary>
+  public sealed class SizeTests
+  {
+    /// <summary>
+    /// Each object kind: its name, the size constant, and a way to add its smallest object (optional parts absent,
+    /// lists empty) to a map.
+    /// </summary>
+    public static TheoryData<string, int, Action<LilMap>> SmallestObjects => new()
+    {
+      { "space", MinSpaceSize, map => map.Spaces.Add(new LilSpace { Id = map.Spaces.Count + 1 }) },
+      { "area", MinAreaSize, map => map.Areas.Add(new LilMapArea { Id = map.Areas.Count + 1 }) },
+      { "opening", MinOpeningSize, map => map.Openings.Add(new LilOpening { Id = map.Openings.Count + 1 }) },
+      { "feature", MinFeatureSize, map => map.Features.Add(new LilFeature { Id = map.Features.Count + 1 }) },
+      { "passage", MinPassageSize, map => map.Passages.Add(new LilPassage { Id = map.Passages.Count + 1 }) },
+      { "portal", PortalSize, map => map.Portals.Add(new LilPortal { Id = map.Portals.Count + 1 }) },
+      { "entity", MinEntitySize, map => map.Entities.Add(new LilEntity { Id = map.Entities.Count + 1 }) },
+      { "object link", ObjectLinkSize, map => map.ObjectLinks.Add(new LilObjectLink { Id = map.ObjectLinks.Count + 1 }) },
+      { "piece", MinPieceSize, map => map.Pieces.Add(new LilPiece()) },
+    };
+
+    [Theory]
+    [MemberData(nameof(SmallestObjects))]
+    public void MinObjectSizes_EqualSerializedSizeOfSmallestObject(string kind, int constant, Action<LilMap> addSmallest)
+    {
+      // Arrange: An empty map, and the same map with one smallest object of the kind.
+      var empty = new LilMap();
+      var withObject = new LilMap();
+      addSmallest(withObject);
+
+      // Act: Save both.
+      var size = Save(withObject).Length - Save(empty).Length;
+
+      // Assert: The object takes exactly the constant's bytes, so the reader's count bound is tight.
+      Assert.True(size == constant, $"The smallest {kind} takes {size} bytes, but its size constant is {constant}.");
     }
   }
 }

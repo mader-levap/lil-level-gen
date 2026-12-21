@@ -12,7 +12,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Graph.Processors;
 /// relationship/POI bias behavior and determinism of the assignment.
 /// </summary>
 /// <remarks>
-/// The distributor works on a finished <see cref="LilGraph"/>, so most tests construct
+/// The pass works on a finished <see cref="LilGraph"/>, so most tests construct
 /// graphs directly instead of going through a builder - that keeps degrees and POI counts
 /// exactly controlled per test.
 /// </remarks>
@@ -27,12 +27,12 @@ public sealed class ProcNodeRelSizeTests
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
-    public void Distribute_WithStepsBelowOne_ThrowsArgumentOutOfRangeException(int steps)
+    public void Execute_WithStepsBelowOne_ThrowsArgumentOutOfRangeException(int steps)
     {
       // Arrange: Options demanding a forbidden step count.
       var options = CnfProcNodeRelSizeOpt.Default with { Steps = steps };
 
-      // Act & Assert: The distributor rejects the options before touching the graph.
+      // Act/Assert: The pass rejects the options before touching the graph.
       Assert.Throws<ArgumentOutOfRangeException>("Steps",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
     }
@@ -41,12 +41,12 @@ public sealed class ProcNodeRelSizeTests
     [InlineData(-0.1f)]
     [InlineData(1.1f)]
     [InlineData(float.NaN)]
-    public void Distribute_WithSkewOutOfRange_ThrowsArgumentOutOfRangeException(float skew)
+    public void Execute_WithSkewOutOfRange_ThrowsArgumentOutOfRangeException(float skew)
     {
       // Arrange: Options with a skew outside [0, 1] (NaN included).
       var options = CnfProcNodeRelSizeOpt.Default with { Skew = skew };
 
-      // Act & Assert: Skew is rejected as out of range.
+      // Act/Assert: Skew is rejected as out of range.
       Assert.Throws<ArgumentOutOfRangeException>("Skew",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
     }
@@ -54,12 +54,12 @@ public sealed class ProcNodeRelSizeTests
     [Theory]
     [InlineData(0)]
     [InlineData(-3)]
-    public void Distribute_WithMinSizeBelowOne_ThrowsArgumentOutOfRangeException(int minSize)
+    public void Execute_WithMinSizeBelowOne_ThrowsArgumentOutOfRangeException(int minSize)
     {
       // Arrange: Options asking for an impossible smallest size.
       var options = CnfProcNodeRelSizeOpt.Default with { MinSize = minSize };
 
-      // Act & Assert: MinSize is rejected as out of range.
+      // Act/Assert: MinSize is rejected as out of range.
       Assert.Throws<ArgumentOutOfRangeException>("MinSize",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
     }
@@ -68,12 +68,12 @@ public sealed class ProcNodeRelSizeTests
     [InlineData(-0.1f)]
     [InlineData(float.NaN)]
     [InlineData(float.PositiveInfinity)]
-    public void Distribute_WithInvalidRelationshipBias_ThrowsArgumentOutOfRangeException(float bias)
+    public void Execute_WithInvalidRelationshipBias_ThrowsArgumentOutOfRangeException(float bias)
     {
       // Arrange: Options with a negative or non-finite relationship bias.
       var options = CnfProcNodeRelSizeOpt.Default with { BiasRelationships = bias };
 
-      // Act & Assert: The relationship bias is rejected as out of range.
+      // Act/Assert: The relationship bias is rejected as out of range.
       Assert.Throws<ArgumentOutOfRangeException>("BiasRelationships",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
     }
@@ -82,19 +82,19 @@ public sealed class ProcNodeRelSizeTests
     [InlineData(-0.1f)]
     [InlineData(float.NaN)]
     [InlineData(float.PositiveInfinity)]
-    public void Distribute_WithInvalidPoiBias_ThrowsArgumentOutOfRangeException(float bias)
+    public void Execute_WithInvalidPoiBias_ThrowsArgumentOutOfRangeException(float bias)
     {
       // Arrange: Options with a negative or non-finite POI bias.
       var options = CnfProcNodeRelSizeOpt.Default with { BiasPois = bias };
 
-      // Act & Assert: The POI bias is rejected as out of range.
+      // Act/Assert: The POI bias is rejected as out of range.
       Assert.Throws<ArgumentOutOfRangeException>("BiasPois",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
     }
 
     [Theory]
     [InlineData(0f)]
-    public void Distribute_WithLinearCurveAndNonIncreasingGrowth_ThrowsArgumentException(float growth)
+    public void Execute_WithLinearCurveAndNonIncreasingGrowth_ThrowsArgumentException(float growth)
     {
       // Arrange: Linear options whose growth cannot separate the steps (zero keeps them
       // equal); negative growth is out of range and rejected separately.
@@ -104,7 +104,7 @@ public sealed class ProcNodeRelSizeTests
         Growth = growth,
       };
 
-      // Act & Assert: The collapsed step values are rejected as a contradiction.
+      // Act/Assert: The collapsed step values are rejected as a contradiction.
       Assert.Throws<ArgumentException>("Growth",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
     }
@@ -112,13 +112,13 @@ public sealed class ProcNodeRelSizeTests
     [Theory]
     [InlineData(1f)]
     [InlineData(0.5f)]
-    public void Distribute_WithGeometricCurveAndNonIncreasingGrowth_ThrowsArgumentException(float growth)
+    public void Execute_WithGeometricCurveAndNonIncreasingGrowth_ThrowsArgumentException(float growth)
     {
       // Arrange: Geometric options whose growth cannot separate the steps (1 keeps them
       // equal, below 1 shrinks them).
       var options = CnfProcNodeRelSizeOpt.Default with { Growth = growth };
 
-      // Act & Assert: The collapsed step values are rejected as a contradiction.
+      // Act/Assert: The collapsed step values are rejected as a contradiction.
       Assert.Throws<ArgumentException>("Growth",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
     }
@@ -126,7 +126,7 @@ public sealed class ProcNodeRelSizeTests
     [Theory]
     [InlineData(EnRelSizeCurve.Linear, -1f)]
     [InlineData(EnRelSizeCurve.Geometric, -2f)]
-    public void Distribute_WithNegativeGrowth_ThrowsArgumentOutOfRangeException(EnRelSizeCurve curve, float growth)
+    public void Execute_WithNegativeGrowth_ThrowsArgumentOutOfRangeException(EnRelSizeCurve curve, float growth)
     {
       // Arrange: Growth below zero violates the documented non-negative range, whichever
       // curve consumes it.
@@ -136,7 +136,7 @@ public sealed class ProcNodeRelSizeTests
         Growth = growth,
       };
 
-      // Act & Assert: The out-of-range growth is rejected before any step arithmetic.
+      // Act/Assert: The out-of-range growth is rejected before any step arithmetic.
       Assert.Throws<ArgumentOutOfRangeException>("Growth",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
     }
@@ -145,23 +145,23 @@ public sealed class ProcNodeRelSizeTests
     [InlineData(float.NaN)]
     [InlineData(float.PositiveInfinity)]
     [InlineData(float.MaxValue)]
-    public void Distribute_WithNonFiniteOrOverflowingGrowth_ThrowsArgumentOutOfRangeException(float growth)
+    public void Execute_WithNonFiniteOrOverflowingGrowth_ThrowsArgumentOutOfRangeException(float growth)
     {
       // Arrange: Growth that either is not finite or pushes step values out of Int32 range.
       var options = CnfProcNodeRelSizeOpt.Default with { Growth = growth };
 
-      // Act & Assert: Growth is rejected as out of range.
+      // Act/Assert: Growth is rejected as out of range.
       Assert.Throws<ArgumentOutOfRangeException>("Growth",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
     }
 
     [Fact]
-    public void Distribute_WithTooManySteps_ThrowsArgumentOutOfRangeException()
+    public void Execute_WithTooManySteps_ThrowsArgumentOutOfRangeException()
     {
       // Arrange: Sixty geometric doublings reach 2^59, far beyond Int32.
       var options = CnfProcNodeRelSizeOpt.Default with { Steps = 60 };
 
-      // Act & Assert: The overflowing step values are rejected.
+      // Act/Assert: The overflowing step values are rejected.
       Assert.Throws<ArgumentOutOfRangeException>("Growth",
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed).Execute());
     }
@@ -169,7 +169,7 @@ public sealed class ProcNodeRelSizeTests
     [Fact]
     public void Constructor_WithNullGraph_ThrowsArgumentNullException()
     {
-      // Act & Assert: The pass refuses to be built around a missing graph.
+      // Act/Assert: The pass refuses to be built around a missing graph.
       Assert.Throws<ArgumentNullException>("graph",
         () => new ProcNodeRelSize(null!, CnfProcNodeRelSizeOpt.Default, Seed));
     }
@@ -177,7 +177,7 @@ public sealed class ProcNodeRelSizeTests
     [Fact]
     public void Constructor_WithNullOptions_ThrowsArgumentNullException()
     {
-      // Act & Assert: The pass refuses missing options.
+      // Act/Assert: The pass refuses missing options.
       Assert.Throws<ArgumentNullException>("options",
         () => new ProcNodeRelSize(CreateChainGraph(4), null!, Seed));
     }
@@ -189,7 +189,7 @@ public sealed class ProcNodeRelSizeTests
       // CnfProcOptsTests.
       var options = CnfProcNodeRelSizeOpt.Default with { Steps = 0 };
 
-      // Act & Assert: Construction alone rejects the options, before Execute can run.
+      // Act/Assert: Construction alone rejects the options, before Execute can run.
       Assert.Throws<ArgumentOutOfRangeException>(
         () => new ProcNodeRelSize(CreateChainGraph(4), options, Seed));
     }
@@ -199,7 +199,7 @@ public sealed class ProcNodeRelSizeTests
   public sealed class DistributionTests
   {
     [Fact]
-    public void BuildStepValues_WithDefaults_ReturnsGeometricSteps()
+    public void Prepare_WithDefaults_ReturnsGeometricSteps()
     {
       // Act: Build the step values of the default options.
       var values = CnfProcNodeRelSizeOpt.Default.Prepare();
@@ -209,7 +209,7 @@ public sealed class ProcNodeRelSizeTests
     }
 
     [Fact]
-    public void BuildStepValues_WithLinearCurve_AppearsAdditively()
+    public void Prepare_WithLinearCurve_GrowsAdditively()
     {
       // Arrange: Four linear steps from 2 with an increment of 3.
       var options = CnfProcNodeRelSizeOpt.Default with
@@ -228,7 +228,7 @@ public sealed class ProcNodeRelSizeTests
     }
 
     [Fact]
-    public void Distribute_WithSingleStep_AssignsMinSizeToEveryNode()
+    public void Execute_WithSingleStep_AssignsMinSizeToEveryNode()
     {
       // Arrange: One allowed step value - the only configuration without variation, so
       // bias has no effect and every node gets the single step regardless of bias.
@@ -241,7 +241,7 @@ public sealed class ProcNodeRelSizeTests
       };
       var graph = CreateChainGraph(10);
 
-      // Act: Distribute with a bias-free single-step setup.
+      // Act: Run the pass; with a single step the bias has nothing to choose from.
       new ProcNodeRelSize(graph, options, Seed).Execute();
 
       // Assert: Every node uses the single step value, whatever the seed rolled.
@@ -249,7 +249,7 @@ public sealed class ProcNodeRelSizeTests
     }
 
     [Fact]
-    public void Distribute_WithFullSkewAndNoBias_AssignsOneSharedValue()
+    public void Execute_WithFullSkewAndNoBias_AssignsOneSharedValue()
     {
       // Arrange: All probability mass sits on the dominant step and no bias tilts away.
       var options = CnfProcNodeRelSizeOpt.Default with
@@ -259,7 +259,7 @@ public sealed class ProcNodeRelSizeTests
         BiasPois = 0f,
       };
 
-      // Act & Assert: Whatever step each seed rolled, all of its nodes landed on it.
+      // Act/Assert: Whatever step each seed rolled, all of its nodes landed on it.
       for (var seed = 0; seed < 10; seed++)
       {
         var graph = CreateStarGraph(15);
@@ -273,12 +273,12 @@ public sealed class ProcNodeRelSizeTests
     [InlineData(2)]
     [InlineData(10)]
     [InlineData(100)]
-    public void Distribute_WithDefaults_UsesOnlyStepValues(int nodeCount)
+    public void Execute_WithDefaults_UsesOnlyStepValues(int nodeCount)
     {
       // Arrange: The default options define the set of allowed values.
       var expected = CnfProcNodeRelSizeOpt.Default.Prepare();
 
-      // Act & Assert: Across many seeds only step values are ever assigned.
+      // Act/Assert: Across many seeds only step values are ever assigned.
       for (var seed = 0; seed < 20; seed++)
       {
         var graph = CreateChainGraph(nodeCount);
@@ -288,7 +288,7 @@ public sealed class ProcNodeRelSizeTests
     }
 
     [Fact]
-    public void Distribute_WithZeroSkew_OverSeeds_ObservesEveryStepValue()
+    public void Execute_WithZeroSkew_OverSeeds_ObservesEveryStepValue()
     {
       // Arrange: Flat base distribution without any bias to starve the extremes.
       var options = CnfProcNodeRelSizeOpt.Default with
@@ -316,7 +316,7 @@ public sealed class ProcNodeRelSizeTests
     }
 
     [Fact]
-    public void Distribute_WithDefaults_AcrossSeeds_ProducesVaryingSizes()
+    public void Execute_WithDefaults_AcrossSeeds_ProducesVaryingSizes()
     {
       // Act: Distribute the default options over several seeds.
       var varyingGraphs = 0;
@@ -333,7 +333,7 @@ public sealed class ProcNodeRelSizeTests
     }
 
     [Fact]
-    public void Distribute_WithEmptyGraph_DoesNothing()
+    public void Execute_WithEmptyGraph_DoesNothing()
     {
       // Arrange: A graph without nodes or edges.
       var graph = new LilGraph();
@@ -353,7 +353,7 @@ public sealed class ProcNodeRelSizeTests
   public sealed class BiasTests
   {
     [Fact]
-    public void Distribute_WithRelationshipBias_MakesHubLargerThanLeavesOnAverage()
+    public void Execute_WithRelationshipBias_MakesHubLargerThanLeavesOnAverage()
     {
       // Arrange: Star graph - one hub with the maximum degree, many leaves, no POIs, so
       // only the relationship bias can act.
@@ -387,7 +387,7 @@ public sealed class ProcNodeRelSizeTests
     }
 
     [Fact]
-    public void Distribute_WithPoiBias_MakesPoiNodeLargerThanOthersOnAverage()
+    public void Execute_WithPoiBias_MakesPoiNodeLargerThanOthersOnAverage()
     {
       // Arrange: Star graph with a single POI on the hub; relationship bias off, so
       // only the POI bias can act.
@@ -421,7 +421,7 @@ public sealed class ProcNodeRelSizeTests
     }
 
     [Fact]
-    public void Distribute_WithSeveralPois_PullsHarderThanSinglePoi()
+    public void Execute_WithSeveralPois_PullsHarderThanSinglePoi()
     {
       // Arrange: Two POIs on the first node, one on the second, none elsewhere; only two
       // steps, so the comparison is a simple bigger/smaller likelihood.
@@ -454,7 +454,7 @@ public sealed class ProcNodeRelSizeTests
     }
 
     [Fact]
-    public void Distribute_WithBias_StillAllowsAnyNodeAnySize()
+    public void Execute_WithBias_StillAllowsAnyNodeAnySize()
     {
       // Arrange: Strong POI bias on one node of the graph.
       var options = CnfProcNodeRelSizeOpt.Default with
@@ -485,7 +485,7 @@ public sealed class ProcNodeRelSizeTests
     }
 
     [Fact]
-    public void Distribute_WithEqualPoiCounts_BiasChangesNothing()
+    public void Execute_WithEqualPoiCounts_BiasChangesNothing()
     {
       // Arrange: No POIs anywhere, so the POI normalization has nothing to distinguish.
       var biased = CnfProcNodeRelSizeOpt.Default with
@@ -496,7 +496,7 @@ public sealed class ProcNodeRelSizeTests
       };
       var plain = biased with { BiasPois = 0f };
 
-      // Act & Assert: The biased run matches the unbiased run for the same seed.
+      // Act/Assert: The biased run matches the unbiased run for the same seed.
       for (var seed = 0; seed < 5; seed++)
       {
         var biasedGraph = CreateChainGraph(10);
@@ -508,7 +508,7 @@ public sealed class ProcNodeRelSizeTests
     }
 
     [Fact]
-    public void Distribute_WithEqualDegrees_BiasChangesNothing()
+    public void Execute_WithEqualDegrees_BiasChangesNothing()
     {
       // Arrange: Cycle graph - every node has the same degree, so relationship
       // normalization has nothing to distinguish.
@@ -520,7 +520,7 @@ public sealed class ProcNodeRelSizeTests
       };
       var plain = biased with { BiasRelationships = 0f };
 
-      // Act & Assert: The biased run matches the unbiased run for the same seed.
+      // Act/Assert: The biased run matches the unbiased run for the same seed.
       for (var seed = 0; seed < 5; seed++)
       {
         var biasedGraph = CreateCycleGraph(10);
@@ -536,7 +536,7 @@ public sealed class ProcNodeRelSizeTests
   public sealed class DeterminismTests
   {
     [Fact]
-    public void Distribute_WithSameSeed_ProducesIdenticalAssignments()
+    public void Execute_WithSameSeed_ProducesIdenticalAssignments()
     {
       // Act/Assert: The same graph distributed twice with the same seed - same identifiers with the same
       // sizes (the graph comparison covers each node's size).
@@ -549,7 +549,7 @@ public sealed class ProcNodeRelSizeTests
     }
 
     [Fact]
-    public void Distribute_WithFixedSeed_MatchesPinnedSizes()
+    public void Execute_WithFixedSeed_MatchesPinnedSizes()
     {
       // Arrange: A star graph with POIs on one node.
       var graph = CreateStarGraph(12, poiNodeIndex: 3, poiCount: 2);
@@ -563,7 +563,7 @@ public sealed class ProcNodeRelSizeTests
     }
 
     [Fact]
-    public void Distribute_WithDifferentSeed_ProducesDifferentAssignments()
+    public void Execute_WithDifferentSeed_ProducesDifferentAssignments()
     {
       // Act/Assert: Same structure under seeds 1 and 2 - the dominant step and draws are seed-driven,
       // so the size sequences differ.
@@ -576,7 +576,7 @@ public sealed class ProcNodeRelSizeTests
     }
 
     [Fact]
-    public void Distribute_IsIndependentOfNodeInsertionOrder()
+    public void Execute_IsIndependentOfNodeInsertionOrder()
     {
       // Arrange: Same graph twice, but the node and edge lists of the second one reversed.
       var original = CreateStarGraph(12, poiNodeIndex: 5, poiCount: 1);
@@ -593,9 +593,9 @@ public sealed class ProcNodeRelSizeTests
     }
 
     [Fact]
-    public void Distribute_ModifiesOnlyRelSize()
+    public void Execute_ModifiesOnlyRelSize()
     {
-      // Arrange: Graph with known identifiers, edges and POIs, plus a size snapshot.
+      // Arrange: Graph with known identifiers, edges and POIs, and a snapshot of them.
       var graph = CreateStarGraph(8, poiNodeIndex: 2, poiCount: 2);
       var nodeIdsBefore = graph.Nodes.Select(node => node.Id).ToList();
       var edgesBefore = graph.Edges.Select(edge => (edge.Id, edge.From, edge.To)).ToList();
@@ -614,7 +614,7 @@ public sealed class ProcNodeRelSizeTests
     }
 
     [Fact]
-    public void Distribute_Twice_ProducesTheSameAssignment()
+    public void Execute_Twice_ProducesTheSameAssignment()
     {
       // Arrange: One graph distributed once.
       var graph = CreateStarGraph(12, poiNodeIndex: 4, poiCount: 1);

@@ -42,7 +42,7 @@ public sealed class FeatureKindsTests
   [InlineData(EnFeatureKind.Ramp, EnMount.YMinus, false)]
   public void AllowsMount_FollowsKindRules(EnFeatureKind kind, EnMount mount, bool expected)
   {
-    // Act/Assert: The mount table from the design.
+    // Act/Assert: Each kind allows exactly its mounts.
     Assert.Equal(expected, kind.AllowsMount(mount));
   }
 

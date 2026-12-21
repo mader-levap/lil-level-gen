@@ -13,7 +13,7 @@ using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.OneSpace;
 namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 
 /// <summary>
-/// Tests <see cref="LevelMapEditor.AddArea"/>, <see cref="LevelMapEditor.FinalizeArea"/>,
+/// Tests <see cref="LevelMapEditor.AddArea"/>, <see cref="LevelMapEditor.AdvanceArea"/>, <see cref="LevelMapEditor.FinalizeArea"/>,
 /// <see cref="LevelMapEditor.ResetArea"/> and <see cref="LevelMapEditor.RemoveArea"/>: ids, links, depth,
 /// seeds, strings, state transitions, and subtree removal with freed cells and tight bounds.
 /// </summary>
@@ -447,6 +447,10 @@ public sealed class LevelMapEditorAreaTests
       return editor;
     }
 
+    /// <summary>
+    /// Specs refused for their space (none, unknown, removed), parent (unknown, negative, removed), role, tags (null,
+    /// null or empty entry, duplicate, no or unknown namespace, namespace not allowed on areas) or graph nodes.
+    /// </summary>
     public static TheoryData<LilAreaSpec> InvalidSpecs => new()
     {
       new LilAreaSpec { SpaceId = 0 },

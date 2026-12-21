@@ -122,7 +122,7 @@ internal static partial class TestMaps
   }
 
   /// <summary>
-  /// Space 1: Storey (1, theme "castle", tag "storey", nodes {<see cref="G1"/>, <see cref="G2"/>}, expanded)
+  /// Space 1: Storey (1, theme "castle", tag "s.storey", nodes {<see cref="G1"/>, <see cref="G2"/>}, expanded)
   /// with children Hall (2, subtheme "keep", node G1, planned) owning (0..1, 0..1, 0) and Room (3, node G2,
   /// finalized) owning (2..3, 0..1, 0); a mountable wall on plane X = 2 (<see cref="WallRect"/>). Entities: a
   /// POI chest (1, <see cref="ChestPoi"/>) at (0, 0, 0) and a torch (2) anchored at (1, 1, 0), mounted on the
@@ -169,7 +169,7 @@ internal static partial class TestMaps
   }
 
   /// <summary>
-  /// One 4×3×3 room: area Room (1, theme "home", tag "room", finalized) owning (0..3, 0..2, 0..2); floor,
+  /// One 4×3×3 room: area Room (1, theme "home", tag "s.room", finalized) owning (0..3, 0..2, 0..2); floor,
   /// ceiling and four walls, plastered inside; a doorway in the east wall (<see cref="DoorRect"/>), a window
   /// with an inset in the south wall (<see cref="WindowRect"/>); a POI chest at (0, 0, 0), a rotated chair at
   /// (2, 1, 0) and a torch on the east wall at (3, 2, 1).

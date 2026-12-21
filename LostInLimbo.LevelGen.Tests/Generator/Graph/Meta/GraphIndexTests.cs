@@ -121,7 +121,7 @@ public sealed class GraphIndexTests
         ? new LilEdge { Id = Low, From = unknown, To = Low }
         : new LilEdge { Id = Low, From = Low, To = unknown };
 
-      // Act/Assert: The missing endpoint is reported by name.
+      // Act/Assert: The missing endpoint is reported by its identifier.
       var exception = Assert.Throws<InvalidOperationException>(() => GraphIndex.ResolveEndpoints(indexById, edge));
       Assert.Contains(unknown.ToString(), exception.Message);
     }

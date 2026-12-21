@@ -85,7 +85,7 @@ public sealed class LevelMapEditorOwnershipTests
     [Fact]
     public void SetOwner_InChildSpace_SkipsAncestorsInOtherSpaces()
     {
-      // Arrange: A leaf in space 2 under A... A is a leaf in space 1, so add a child to it in space 2.
+      // Arrange: A child of leaf A (space 1) in space 2.
       var editor = NewEditor();
       var inside = editor.AddArea(new LilAreaSpec { SpaceId = 2, ParentId = LeafA });
 

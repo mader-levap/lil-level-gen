@@ -5,7 +5,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 namespace LostInLimbo.LevelGen.Tests.Data.Result.Map;
 
 /// <summary>
-/// Tests the defaults of <see cref="LilMap"/> and its records, and <see cref="MapObjects.Live"/>.
+/// Tests the defaults of <see cref="LilMap"/> and its records, and the <see cref="MapObjects"/> helpers.
 /// </summary>
 public sealed class LilMapTests
 {

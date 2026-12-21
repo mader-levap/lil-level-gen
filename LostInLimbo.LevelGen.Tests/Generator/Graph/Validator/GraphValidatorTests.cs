@@ -13,9 +13,10 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Graph.Validator;
 /// connectivity and the final beatability outcome with its issues.
 /// </summary>
 /// <remarks>
-/// Grouped into suites: structure (references, POIs), the MaxEdges hard cap, connectivity
-/// (flood-fill reachability), conditions (key/door solvability) and goal beatability
-/// (one-way passages vs. mandatory objectives). Test graphs are
+/// Grouped into suites: structure (references, POIs), connectivity (flood-fill
+/// reachability), conditions (key/door solvability), the MaxEdges hard cap, several start
+/// and exit POIs, goal POIs (goal-in-secret), goal beatability (one-way passages vs.
+/// mandatory objectives), stranded solutions and multiple issues. Test graphs are
 /// hand-built so each failure shape can be isolated; positive cases are additionally
 /// cross-checked against real builder output in <c>LevelGraphValidationTests</c>.
 /// </remarks>
@@ -659,7 +660,7 @@ public sealed class GraphValidatorTests
     [Fact]
     public void Validate_TwoSolutionsOneBehindDoor_Fails()
     {
-      // Arrange: Door requires both keys; the blue key is behind that same door.
+      // Arrange: Door requires both keys; key 13 is behind that same door.
       var graph = new LilGraph
       {
         Nodes =
@@ -822,7 +823,7 @@ public sealed class GraphValidatorTests
     [Fact]
     public void Validate_NodeMaxEdgesZeroWithEdge_Fails()
     {
-      // Arrange: Node with MaxEdges 0 but has an edge.
+      // Arrange: Two nodes with MaxEdges 0, joined by an edge.
       var graph = new LilGraph
       {
         Nodes =
@@ -987,7 +988,7 @@ public sealed class GraphValidatorTests
     }
   }
 
-  /// <summary>Tests for the goal-in-secret rule and its deliberate exceptions.</summary>
+  /// <summary>Tests for several start and exit POIs: every start must reach an exit and every exit must be reachable.</summary>
   public sealed class StartExitPoisTests
   {
     [Fact]
@@ -1727,7 +1728,7 @@ public sealed class GraphValidatorTests
     {
       // Arrange: A one-way leads straight to the exit, but the only mandatory goal is a
       // disconnected island - unreachable with or without crossing. The stranded report
-      // must only consider goals the player can actually reach today.
+      // must only consider goals the player can actually reach.
       var graph = new LilGraph
       {
         Nodes =

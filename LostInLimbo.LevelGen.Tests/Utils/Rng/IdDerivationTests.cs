@@ -64,7 +64,7 @@ public sealed class IdDerivationTests
     [InlineData(long.MaxValue, long.MinValue, 1L << 40)]
     public void Derive_WithSubChannel_EqualsTwoStepDerivation(long seed, long salt, long subChannel)
     {
-      // Act: The overload and the two-step form it replaces.
+      // Act: The overload and the equivalent two-step form.
       var nested = IdDerivation.Derive(seed, salt, subChannel);
       var twoStep = IdDerivation.Derive(SeedDerivation.Derive(seed, salt, subChannel), salt);
 

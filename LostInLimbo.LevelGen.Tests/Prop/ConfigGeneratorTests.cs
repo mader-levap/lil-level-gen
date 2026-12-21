@@ -58,7 +58,7 @@ public sealed class ConfigGeneratorTests
     }
 
     [Fact]
-    public void Ctor_WithMaxDifficulty_ThrowsArgumentOutOfRangeExceptionNamingDifficulty()
+    public void Ctor_WithDifficultyFarAboveMax_ThrowsArgumentOutOfRangeExceptionNamingDifficulty()
     {
       // Arrange: Property dataset above the difficulty ceiling, which would otherwise
       // overflow the graph size range inside GraphResolver.

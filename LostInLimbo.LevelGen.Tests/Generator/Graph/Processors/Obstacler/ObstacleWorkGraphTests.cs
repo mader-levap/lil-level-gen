@@ -149,12 +149,12 @@ public sealed class ObstacleWorkGraphTests
         new Passage(3, 4, Secret: true));
 
       // Assert: Parallel passages to one neighbour still make a dead end; two neighbours do
-      // not; secret passages are not counted, so nodes 3 and 4 are dead ends as well.
-      Assert.True(work.IsDeadEnd(0), "Node 0 should be a dead end.");
-      Assert.False(work.IsDeadEnd(1), "Node 1 should not be a dead end.");
-      Assert.True(work.IsDeadEnd(2), "Node 2 should be a dead end.");
-      Assert.True(work.IsDeadEnd(3), "Node 3 should be a dead end.");
-      Assert.True(work.IsDeadEnd(4), "Node 4 should be a dead end.");
+      // not; secret passages are not counted, so nodes 3, 4 and 5 are dead ends as well.
+      Assert.True(work.IsDeadEnd(0), "Node 1 should be a dead end.");
+      Assert.False(work.IsDeadEnd(1), "Node 2 should not be a dead end.");
+      Assert.True(work.IsDeadEnd(2), "Node 3 should be a dead end.");
+      Assert.True(work.IsDeadEnd(3), "Node 4 should be a dead end.");
+      Assert.True(work.IsDeadEnd(4), "Node 5 should be a dead end.");
     }
 
     [Fact]
@@ -260,7 +260,7 @@ public sealed class ObstacleWorkGraphTests
     [Fact]
     public void MainTargets_WithSharedStartAndExitAndGoalOnlyOnStart_FallsBackToOptionalGoals()
     {
-      // Arrange: Start, exit and the only goal share node 1; optional goals in nodes 3 and 1.
+      // Arrange: Start, exit and the only goal share node 1; an optional goal in node 3.
       var graph = CreateLevel(3, 1, 1, Chain(3));
       AddGoal(graph, 1);
       AddGoal(graph, 3, optional: true);

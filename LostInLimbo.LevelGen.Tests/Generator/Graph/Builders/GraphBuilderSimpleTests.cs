@@ -118,7 +118,7 @@ public sealed class GraphBuilderSimpleTests
     [Theory]
     [InlineData(0)]
     [InlineData(10)]
-    public void Build_WithSizeOne_WithAnyConnectivity_ProducesSingleNodeWithBothPois(int connectivity)
+    public void Build_WithSizeOne_WithAnyConnectivity_ProducesSingleOrdinaryNodeWithBothPois(int connectivity)
     {
       // Act: Build the degenerate one-node graph with and without extra connectivity.
       var (result, graph) = GraphTestSupport.Build(EnGraphBuilder.Simple, new CnfGraph

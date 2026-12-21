@@ -138,7 +138,7 @@ internal static class GraphTestSupport
   /// When false, secret relationships (appended by the processor pass) do not count -
   /// useful for asserting builder-owned degree caps.
   /// </param>
-  /// <returns>Relationship count per node; zero for node-less graphs.</returns>
+  /// <returns>Relationship count per node; empty for a graph without nodes.</returns>
   /// <exception cref="KeyNotFoundException">An edge references a node that does not exist.</exception>
   public static Dictionary<Guid, int> GetDegrees(LilGraph graph, bool includeSecretEdges = true)
   {

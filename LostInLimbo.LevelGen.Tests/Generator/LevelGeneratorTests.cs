@@ -13,13 +13,13 @@ namespace LostInLimbo.LevelGen.Tests.Generator;
 
 /// <summary>
 /// Tests level generator functionality, grouped into suites by concern: construction,
-/// Execute semantics, failure/cancellation and pause requests.
+/// Execute semantics, failure/cancellation, pause requests, the debug stop after a phase,
+/// completion, elapsed time and runs on the default config.
 /// </summary>
 /// <remarks>
 /// The pause and cancellation suites spawn worker threads with timing margins, so every
 /// suite is pinned to the <c>LevelGeneratorTests</c> xunit collection: the suites never
-/// run in parallel with each other, matching the sequential behavior of the original
-/// single-class layout.
+/// run in parallel with each other.
 /// </remarks>
 public sealed class LevelGeneratorTests
 {
@@ -205,7 +205,7 @@ public sealed class LevelGeneratorTests
     [Fact]
     public void Execute_WithAreaKind_RunsExactlyOneStep()
     {
-      // Arrange: Claimed area run; areas do not exist yet, so Area advances like Step.
+      // Arrange: Claimed area run; a map step handles one area, so Area advances like Step.
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.Area, FastConfig(), statusStore);
@@ -270,7 +270,7 @@ public sealed class LevelGeneratorTests
       // Act: Run generation to completion.
       generator.Execute();
 
-      // Assert: The successful graph pass moved the world into the map phase.
+      // Assert: The run passed through every phase and completed.
       Assert.Equal(EnGenResult.Finished, statusStore.Current.Result);
       Assert.Equal(EnPhase.Completed, PublishedWorld(statusStore).Phase);
     }
@@ -543,7 +543,7 @@ public sealed class LevelGeneratorTests
     public void TryRequestPause_OnFinalStep_PublishesPausedOnFinalization()
     {
       // Arrange: A single-step run taking 400 ms; pausing while that step sleeps means the
-      // step completes before the pause can be observed, so completion wins over the pause.
+      // step completes the map before the pause is observed, so the run pauses before finalization.
       const int sleepMilliseconds = 400;
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
@@ -557,7 +557,7 @@ public sealed class LevelGeneratorTests
       var accepted = generator.TryRequestPause();
       var joined = worker.Join(TimeSpan.FromSeconds(5));
 
-      // Assert: The request was accepted, but the in-flight step completed the level anyway.
+      // Assert: The request was accepted, but the in-flight step completed the map anyway.
       Assert.True(accepted, "Pause request was refused.");
       Assert.True(joined, "Generator did not finish within 5 s.");
       Assert.Equal(EnGenResult.Paused, statusStore.Current.Result);
@@ -942,7 +942,7 @@ public sealed class LevelGeneratorTests
     [Fact]
     public void Execute_WhileRunning_PublishesNonDecreasingIntermediateCompletion()
     {
-      // Arrange: A run of ten 50 ms test builder steps, observed from the test thread.
+      // Arrange: A run of ten 50 ms test builder steps (500 ms in all), observed from the test thread.
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var config = TestConfigs.WithDebug(new CnfDebug { TestBuilderSleep = 500, TestBuilderSteps = 10 });
@@ -1012,9 +1012,9 @@ public sealed class LevelGeneratorTests
     }
 
     [Fact]
-    public void Execute_StoppedAtGraphPhase_ReportsPositiveElapsed()
+    public void Execute_StoppedAfterMapPhase_ReportsPositiveElapsed()
     {
-      // Arrange: Real prepass and graph only, as the seed sweep runs it.
+      // Arrange: Real prepass and graph, then the test builder's map, stopped before finalization.
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var config = TestConfigs.WithDebug(new CnfDebug { EndAtPhase = EnPhase.Map });

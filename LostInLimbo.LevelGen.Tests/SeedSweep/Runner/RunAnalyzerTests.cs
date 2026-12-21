@@ -26,12 +26,18 @@ namespace LostInLimbo.LevelGen.Tests.SeedSweep.Runner;
 /// </remarks>
 public sealed class RunAnalyzerTests
 {
+  /// <summary>POI number of the start.</summary>
   private const int StartPoi = 10;
+
+  /// <summary>POI number of the exit.</summary>
   private const int ExitPoi = 11;
+
+  /// <summary>POI number of the key (solution) the lock before the exit needs.</summary>
   private const int KeyPoi = 20;
 
   #region Clean graph
 
+  /// <summary>The base graph: no errors, and its metrics.</summary>
   public sealed class CleanGraphTests
   {
     [Fact]
@@ -74,6 +80,7 @@ public sealed class RunAnalyzerTests
 
   #region Errors
 
+  /// <summary>Graphs with one defect each, and the error it gives.</summary>
   public sealed class ErrorTests
   {
     [Fact]
@@ -187,6 +194,7 @@ public sealed class RunAnalyzerTests
 
   #region Metrics
 
+  /// <summary>Key, obstacle, exit and secret metrics, and the values copied from the config.</summary>
   public sealed class MetricTests
   {
     [Fact]
@@ -269,6 +277,7 @@ public sealed class RunAnalyzerTests
 
   #region Map
 
+  /// <summary>Map metrics, and map errors and warnings.</summary>
   public sealed class MapTests
   {
     /// <summary>Boundary type index of the wall in <see cref="MapWorld"/>.</summary>
@@ -486,7 +495,10 @@ public sealed class RunAnalyzerTests
   /// </remarks>
   public sealed class CellAndSurfaceTests
   {
+    /// <summary>Cells in use in the unchanged room.</summary>
     private const int BaseInUse = 60;
+
+    /// <summary>Surface cells of the unchanged room, all walkable.</summary>
     private const int BaseSurface = 18;
 
     /// <summary>The room; returns the world and its editor.</summary>

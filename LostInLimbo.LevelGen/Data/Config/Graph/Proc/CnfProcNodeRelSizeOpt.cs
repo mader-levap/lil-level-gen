@@ -170,7 +170,7 @@ public sealed record CnfProcNodeRelSizeOpt
   }
 
   /// <summary>
-  /// Rounds the raw step values into the integers the distributor assigns.
+  /// Rounds the raw step values into the integers the processor assigns.
   /// </summary>
   /// <returns>Rounded step values; only valid to call once the range checks of <see cref="Validate"/> passed.</returns>
   private int[] ComputeStepValues()

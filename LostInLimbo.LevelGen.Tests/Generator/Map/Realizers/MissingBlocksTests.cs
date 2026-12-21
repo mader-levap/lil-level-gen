@@ -155,11 +155,11 @@ public sealed class MissingBlocksTests
   }
 
   [Fact]
-  public void Reach_StaysBelowAChunk()
+  public void Limits_StayBelowAChunk()
   {
     // Assert: A realizer that scans the chunks next to a change sees every position whose answer depends on it.
-    Assert.True(GapFaces.MaxLength + 1 < Math.Min(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY), $"Reach {GapFaces.MaxLength}.");
-    Assert.True(GapFaces.MaxHeight + 1 <= ChunkAddressing.ChunkSizeZ, $"Reach along Z {GapFaces.MaxHeight}.");
+    Assert.True(GapFaces.MaxLength + 1 < Math.Min(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY), $"Length {GapFaces.MaxLength}.");
+    Assert.True(GapFaces.MaxHeight + 1 <= ChunkAddressing.ChunkSizeZ, $"Height {GapFaces.MaxHeight}.");
   }
 
   [Fact]
@@ -168,7 +168,7 @@ public sealed class MissingBlocksTests
     // Arrange: Four blocks in a row; the slab at the far end is thin.
     var plan = new PlatformPlan(["+-+-+-+-+-+-+", "|# x x x x t|", "+ + + + + + +", "|# # # # # #|", "+-+-+-+-+-+-+"]);
 
-    // Act/Assert: The near end depends on it, and it lies exactly at Reach.
+    // Act/Assert: The near end depends on it, and it lies exactly GapFaces.MaxLength away.
     Assert.Equal(PlatformPlan.ThinSlab / 2, Ask(plan, plan.At(1, 0)).Half);
     Assert.Equal(GapFaces.MaxLength, plan.At(5, 0).X - plan.At(1, 0).X);
   }
@@ -185,7 +185,7 @@ public sealed class MissingBlocksTests
       var before = Ask(plan, position);
       if (before.Found) gaps++;
 
-      // Act: Flip every slab farther than Reach along X or Y.
+      // Act: Flip every slab farther than GapFaces.MaxLength along X or Y.
       foreach (var other in plan.Positions)
       {
         if (Math.Max(Math.Abs(other.X - position.X), Math.Abs(other.Y - position.Y)) <= GapFaces.MaxLength) continue;

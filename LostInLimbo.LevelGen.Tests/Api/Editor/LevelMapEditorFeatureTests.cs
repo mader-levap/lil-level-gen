@@ -13,8 +13,8 @@ using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.HallGarden;
 namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 
 /// <summary>
-/// Tests <see cref="LevelMapEditor.AddFeature"/>: what it writes, passage links, climbing support, every rule
-/// that rejects a spec without changing the map, and <see cref="LevelMapEditor.RemoveFeature"/>.
+/// Tests <see cref="LevelMapEditor.AddFeature"/>: what it writes, passage links, outer and inner boxes, climbing support,
+/// shapes, every rule that rejects a spec without changing the map, and <see cref="LevelMapEditor.RemoveFeature"/>.
 /// </summary>
 public sealed class LevelMapEditorFeatureTests
 {

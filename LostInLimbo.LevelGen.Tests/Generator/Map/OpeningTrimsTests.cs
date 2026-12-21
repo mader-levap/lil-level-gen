@@ -100,7 +100,7 @@ public sealed class OpeningTrimsTests
   [Fact]
   public void Of_WallAtTheMaxUEndOnSideA_TrimsTheMaxUEnd()
   {
-    // Arrange: A thin wall on plane X = 1, in the side-A layer only (y −3..−1), rows 0–1.
+    // Arrange: A thin wall on plane X = 1, in the side-A layer only (y −3..0), rows 0–1.
     var scene = new Scene();
     scene.Fill(new LilFaceRect(EnDimension.X, 1, -3, 0, 3, 2), scene.ThinWall);
 
