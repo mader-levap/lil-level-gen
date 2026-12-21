@@ -57,7 +57,7 @@ internal static class Program
       EnPictureCommand.Map => ".lilmap",
       _ => ".boxes.txt",
     };
-    var path = Path.GetFullPath(options.Out ?? Path.Combine(DefaultFolder, picture.Name + extension));
+    var path = Path.GetFullPath((options.Out ?? Path.Combine(DefaultFolder, picture.Name)) + extension);
     try
     {
       Directory.CreateDirectory(Path.GetDirectoryName(path)!); // a file's full path always has a folder

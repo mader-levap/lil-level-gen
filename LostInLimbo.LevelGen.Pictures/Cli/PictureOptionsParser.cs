@@ -13,8 +13,8 @@ internal static class PictureOptionsParser
     Usage:
       dotnet run --project LostInLimbo.LevelGen.Pictures -- list
       dotnet run --project LostInLimbo.LevelGen.Pictures -- draw <picture> [options]
-      dotnet run --project LostInLimbo.LevelGen.Pictures -- boxes <picture> [--out FILE]
-      dotnet run --project LostInLimbo.LevelGen.Pictures -- map <picture> [--out FILE]
+      dotnet run --project LostInLimbo.LevelGen.Pictures -- boxes <picture> [--out PATH]
+      dotnet run --project LostInLimbo.LevelGen.Pictures -- map <picture> [--out PATH]
 
     Commands:
       list             Names and descriptions of the pictures.
@@ -24,13 +24,15 @@ internal static class PictureOptionsParser
                        in a row along +X with 10 empty cells between them.
 
     Options:
-      --out FILE       File to write (default <project>/Out/<picture>.svg, .boxes.txt for boxes, .lilmap for map).
+      --out PATH       File to write, without extension (default <project>/Out/<picture>). The file name may contain
+                       only a-z, 0-9, '_' and '-'. The tool adds .svg and .png, .boxes.txt for boxes, .lilmap for map.
       --before FILE    draw only: boxes of an older library version, for pictures that show both.
       --no-png         draw only: no PNG.
       --help           Show this text.
 
     Boxes of an older version: build the tool against that version's LostInLimbo.LevelGen folder (absolute path):
-      dotnet run --project LostInLimbo.LevelGen.Pictures -p:LibraryDir=<folder> -- boxes <picture> --out before.txt
+      dotnet run --project LostInLimbo.LevelGen.Pictures -p:LibraryDir=<folder> -- boxes <picture> --out before
+    It writes before.boxes.txt, for --before.
 
     Exit codes: 0 = written, 1 = invalid arguments or files.
     """;
@@ -68,7 +70,11 @@ internal static class PictureOptionsParser
         case "--out" when hasPicture:
         case "--before" when isDraw:
           if (position + 1 >= args.Count || args[position + 1].StartsWith("--", StringComparison.Ordinal)) errors.Add($"Option {arg} needs a value.");
-          else if (arg == "--out") options = options with { Out = args[++position] };
+          else if (arg == "--out")
+          {
+            options = options with { Out = args[++position] };
+            CheckFileName(options.Out, errors);
+          }
           else options = options with { Before = args[++position] };
           break;
         default:
@@ -80,5 +86,24 @@ internal static class PictureOptionsParser
     if (hasPicture && options.Picture.Length == 0) errors.Add("The name of a picture is missing.");
     else if (hasPicture && PictureCatalog.Find(options.Picture) is null) errors.Add($"Unknown picture '{options.Picture}'. Known: {string.Join(", ", PictureCatalog.All.Select(picture => picture.Name))}.");
     return new PictureParseResult(options, errors);
+  }
+
+  /// <summary>
+  /// Whether a text may name a file this tool writes: one or more of a-z, 0-9, '_' and '-'. Without a
+  /// dot there is no extension, so files of different formats never share a path.
+  /// </summary>
+  /// <param name="name">File name without folder and extension.</param>
+  /// <returns>True if the name is allowed.</returns>
+  internal static bool IsFileName(string name) =>
+    name.Length > 0 && name.All(character => char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character) || character is '_' or '-');
+
+  /// <summary>Reports an <c>--out</c> path whose file name isn't allowed; its folder may be anything.</summary>
+  /// <param name="path">Value of <c>--out</c>.</param>
+  /// <param name="errors">Receives the problem, if any.</param>
+  private static void CheckFileName(string path, List<string> errors)
+  {
+    var name = Path.GetFileName(path);
+    if (name.Length == 0) errors.Add("--out needs a file name, not only a folder.");
+    else if (!IsFileName(name)) errors.Add($"--out: file name '{name}' may contain only a-z, 0-9, '_' and '-'; the extension is added automatically.");
   }
 }

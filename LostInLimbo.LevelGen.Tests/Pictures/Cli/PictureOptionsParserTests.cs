@@ -10,17 +10,17 @@ public sealed class PictureOptionsParserTests
   public void Parse_DrawWithEveryOption_ReadsThem()
   {
     // Act
-    var (options, errors) = PictureOptionsParser.Parse(["draw", "small-annex", "--out", "a.svg", "--before", "b.txt", "--no-png"]);
+    var (options, errors) = PictureOptionsParser.Parse(["draw", "small-annex", "--out", "a", "--before", "b.txt", "--no-png"]);
 
     // Assert: every value is read.
     Assert.Empty(errors);
-    Assert.Equal(new PictureOptions { Command = EnPictureCommand.Draw, Picture = "small-annex", Out = "a.svg", Before = "b.txt", WithPng = false }, options);
+    Assert.Equal(new PictureOptions { Command = EnPictureCommand.Draw, Picture = "small-annex", Out = "a", Before = "b.txt", WithPng = false }, options);
   }
 
   [Theory]
   [InlineData("list", EnPictureCommand.List)]
-  [InlineData("boxes small-annex --out a.txt", EnPictureCommand.Boxes)]
-  [InlineData("map small-annex --out a.lilmap", EnPictureCommand.Map)]
+  [InlineData("boxes small-annex --out a", EnPictureCommand.Boxes)]
+  [InlineData("map small-annex --out a", EnPictureCommand.Map)]
   [InlineData("draw nothing --help", EnPictureCommand.Help)]
   public void Parse_OtherCommands_AreKnown(string line, object command)
   {
@@ -51,6 +51,43 @@ public sealed class PictureOptionsParserTests
 
     // Assert: an error says what is wrong.
     Assert.True(errors.Any(error => error.Contains(expected, StringComparison.Ordinal)), $"Expected '{expected}' in: {string.Join(" | ", errors)}");
+  }
+
+  [Theory]
+  [InlineData("x.png", "'x.png' may contain only")]
+  [InlineData("annex.svg", "'annex.svg' may contain only")]
+  [InlineData("some/folder/annex.svg", "'annex.svg' may contain only")]
+  [InlineData("Annex", "'Annex' may contain only")]
+  [InlineData("my annex", "'my annex' may contain only")]
+  [InlineData("zażółć", "'zażółć' may contain only")]
+  [InlineData("..", "'..' may contain only")]
+  [InlineData("folder/", "needs a file name")]
+  [InlineData("", "needs a file name")]
+  public void Parse_OutWithBadFileName_IsReported(string path, string expected)
+  {
+    foreach (var command in new[] { "draw", "boxes", "map" })
+    {
+      // Act
+      var errors = PictureOptionsParser.Parse([command, "small-annex", "--out", path]).Errors;
+
+      // Assert: exactly one error, which says what is wrong.
+      Assert.True(errors.Count == 1 && errors[0].Contains(expected, StringComparison.Ordinal), $"{command}: expected '{expected}' in: {string.Join(" | ", errors)}");
+    }
+  }
+
+  [Theory]
+  [InlineData("annex")]
+  [InlineData("a_b-2")]
+  [InlineData("some/folder/annex")]
+  [InlineData("../My Folder v1.0/annex")]
+  public void Parse_OutWithGoodFileName_IsKept(string path)
+  {
+    // Act
+    var (options, errors) = PictureOptionsParser.Parse(["draw", "small-annex", "--out", path]);
+
+    // Assert: only the file name is restricted, not its folder.
+    Assert.True(errors.Count == 0, $"Errors: {string.Join(" | ", errors)}");
+    Assert.True(options.Out == path, $"Out: '{options.Out}'.");
   }
 
   [Fact]

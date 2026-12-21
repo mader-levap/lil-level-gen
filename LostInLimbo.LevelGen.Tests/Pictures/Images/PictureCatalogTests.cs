@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Pictures.Cli;
 using LostInLimbo.LevelGen.Pictures.Images;
 
 namespace LostInLimbo.LevelGen.Tests.Pictures.Images;
@@ -7,6 +8,14 @@ public sealed class PictureCatalogTests
 {
   /// <summary>Names of all pictures.</summary>
   public static TheoryData<string> Names => new(PictureCatalog.All.Select(picture => picture.Name));
+
+  [Theory]
+  [MemberData(nameof(Names))]
+  public void Name_IsAnAllowedFileName(string name)
+  {
+    // Assert: the name of a picture is its default file name.
+    Assert.True(PictureOptionsParser.IsFileName(name), $"'{name}' can't be a file name.");
+  }
 
   [Theory]
   [MemberData(nameof(Names))]

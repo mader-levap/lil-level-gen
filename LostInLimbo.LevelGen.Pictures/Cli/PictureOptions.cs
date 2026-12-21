@@ -28,7 +28,7 @@ internal sealed record PictureOptions
   /// <summary>Name of the picture; empty for commands without one.</summary>
   public string Picture { get; init; } = "";
 
-  /// <summary>File to write; null for the default.</summary>
+  /// <summary>File to write, without extension; null for the default.</summary>
   public string? Out { get; init; }
 
   /// <summary>File with boxes of an older library version; null for none.</summary>

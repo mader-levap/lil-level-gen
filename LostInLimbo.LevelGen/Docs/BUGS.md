@@ -32,13 +32,13 @@ Baseline:
 | BUG-11 | Low | Fixed | Pausing just after a cancel can publish a map without up-to-date pieces |
 | BUG-12 | Low | Fixed | Elapsed time drops to zero when a run is resumed |
 | BUG-13 | Low | Fixed | Text seed with a broken Unicode character fails with an undocumented exception |
-| BUG-14 | Low | Confirmed | Pictures: `draw --out x.png` deletes the picture it just wrote |
+| BUG-14 | Low | Fixed | Pictures: `draw --out x.png` deletes the picture it just wrote |
 | BUG-15 | Low | Confirmed | SeedSweep: some accepted arguments crash it or break its table |
 | BUG-16 | Low | Confirmed | `GENERATOR.md` gives the wrong size cap |
 
 Suggested order of fixing:
 
-1. BUG-01 to BUG-13: done.
+1. BUG-01 to BUG-14: done.
 2. The rest whenever convenient.
 
 ## Progress
@@ -193,12 +193,12 @@ Suggested order of fixing:
 
 ### BUG-14: Pictures: `draw --out x.png` deletes the picture it just wrote
 
-- Severity: Low (tool). Status: Confirmed.
-- Where: `LostInLimbo.LevelGen.Pictures/Program.cs:81`, `LostInLimbo.LevelGen.Pictures/Drawing/BrowserPng.cs:26`.
+- Severity: Low (tool). Status: Fixed.
+- Where: `LostInLimbo.LevelGen.Pictures/Program.cs` (`Write`), `LostInLimbo.LevelGen.Pictures/Drawing/BrowserPng.cs` (`TryRender`).
 - What: the SVG is written to the `--out` path. The PNG path is the same path with its extension changed to `.png`, so here it is the same file, and it is deleted before the browser reads it.
 - Scenario: `draw small-annex --out x.png` prints the path, then "No PNG: the browser ended with code 0 and no picture.", exits with 0 and leaves no file.
-- Fix: refuse an `--out` that ends in `.png`, or write the SVG beside it.
-- Test: parser test for the refused extension.
+- Fix: `--out` takes a file name without extension (only `a-z`, `0-9`, `_` and `-`; the folder is free), and the tool adds the extension, so the SVG and the PNG never share a path.
+- Test: parser tests for refused and accepted names; each command writes exactly the expected file.
 
 ### BUG-15: SeedSweep: some accepted arguments crash it or break its table
 

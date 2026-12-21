@@ -156,10 +156,10 @@ Timing in the report is generation time measured by the library (`GenerationStat
 ```bash
 dotnet run --project LostInLimbo.LevelGen.Pictures -- list
 dotnet run --project LostInLimbo.LevelGen.Pictures -- draw small-annex
-dotnet run --project LostInLimbo.LevelGen.Pictures -- draw small-annex --out some/folder/annex.svg --no-png
+dotnet run --project LostInLimbo.LevelGen.Pictures -- draw small-annex --out some/folder/annex --no-png
 ```
 
-Pictures go to `LostInLimbo.LevelGen.Pictures/Out/` (gitignored) unless `--out` names a file; copy those worth keeping to the `img/` folder of their document. The PNG beside the SVG needs Chrome or Edge; without either only the SVG is written. `LIL_PICTURES_BROWSER` may hold the path of another Chromium-based browser.
+Pictures go to `LostInLimbo.LevelGen.Pictures/Out/` (gitignored) unless `--out` names a file; copy those worth keeping to the `img/` folder of their document. Give `--out` without an extension: the tool adds `.svg` and `.png` (`.boxes.txt` for `boxes`, `.lilmap` for `map`). The file name may contain only `a-z`, `0-9`, `_` and `-`; its folder may be anything. The PNG beside the SVG needs Chrome or Edge; without either only the SVG is written. `LIL_PICTURES_BROWSER` may hold the path of another Chromium-based browser.
 
 **Map for the editor:** `map <picture>` saves the picture's scenes as one realized map, `Out/<picture>.lilmap` unless `--out` names a file, to open in the editor. The scenes stand in a row along +X in the order of `Scenes()`, with 10 empty cells between them. Each scene has its own area. Scenes use custom finishes `debug.fin.custom.#rrggbb` in the picture's colours (walls `#c3cad3`; a slab's top: floors `#f0cf8e` with inside above, roofs `#a33b2b` with outside above; its bottom: ceilings `#f3eee2` with inside below, fundament `#3f8f7f` with outside below), which the editor draws in those colours.
 
@@ -168,8 +168,8 @@ Pictures go to `LostInLimbo.LevelGen.Pictures/Out/` (gitignored) unless `--out` 
 **Before and after:** the tool can be built against another version of the library, for example in a git worktree, to save its boxes:
 
 ```bash
-dotnet run --project LostInLimbo.LevelGen.Pictures -p:LibraryDir=<absolute path of its LostInLimbo.LevelGen folder> -- boxes filler-direction-effects --out before.txt
-dotnet run --project LostInLimbo.LevelGen.Pictures -- draw filler-direction-effects --before before.txt
+dotnet run --project LostInLimbo.LevelGen.Pictures -p:LibraryDir=<absolute path of its LostInLimbo.LevelGen folder> -- boxes filler-direction-effects --out before
+dotnet run --project LostInLimbo.LevelGen.Pictures -- draw filler-direction-effects --before before.boxes.txt
 ```
 
 A version older than the tool first needs the line `<InternalsVisibleTo Include="LostInLimbo.LevelGen.Pictures" />` in its project file.
