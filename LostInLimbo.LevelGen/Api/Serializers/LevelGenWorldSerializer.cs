@@ -39,7 +39,8 @@ public static class LevelGenWorldSerializer
   /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">
   /// The stream is not writable, or the world holds a <see langword="null"/> container
-  /// (graph, node list, POI list, ...) or an undefined enum value.
+  /// (graph, node list, POI list, ...), an undefined enum value or another value that could not be loaded
+  /// back (e.g. a realized revision above the map's revision).
   /// </exception>
   public static void Write(LilWorld world, Stream stream)
   {

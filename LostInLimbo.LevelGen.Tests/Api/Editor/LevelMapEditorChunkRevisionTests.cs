@@ -1,6 +1,8 @@
 using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Edit.Map;
+using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -60,6 +62,15 @@ public sealed class LevelMapEditorChunkRevisionTests
   {
     Kind = EnEntityKind.Prop, Type = 1, SpaceId = 1, Anchor = new LilPoint(0, 0, 0), Position = new Vector3(0, 0.5f, 0), Mount = EnMount.Floor,
   };
+
+  /// <summary>The map after saving and loading it.</summary>
+  private static LilMap SavedAndLoaded(LilMap map)
+  {
+    using var stream = new MemoryStream();
+    LevelGenWorldSerializer.Write(new LilWorld { Map = map }, stream);
+    stream.Position = 0;
+    return LevelGenWorldSerializer.Read(stream).Map;
+  }
 
   #endregion
 
@@ -325,6 +336,77 @@ public sealed class LevelMapEditorChunkRevisionTests
       // Act/Assert: A refused entity (unknown type) changes nothing, stamps included.
       EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.AddEntity(Crate with { Type = 9 }));
       Assert.True(Changed(editor).Count == 0, $"Changed: {Text(Changed(editor))}.");
+    }
+  }
+
+  /// <summary>
+  /// Stamps at and beyond the coordinate limits: removing an object of a broken loaded map that lies outside them must
+  /// not stamp chunks no file can hold.
+  /// </summary>
+  public sealed class LimitsTests
+  {
+    /// <summary>A coordinate outside the limits.</summary>
+    private const int Beyond = CoordinateLimits.MaxCoordinate + 100;
+
+    [Fact]
+    public void FacesOnTheLastPlane_StampTheTopChunk()
+    {
+      // Arrange: The last valid Z plane; its faces belong to cells one step outside the cell limits.
+      const int top = CoordinateLimits.MaxCoordinate;
+      var topChunk = new LilPoint(0, 0, ChunkAddressing.MaxKeyZ);
+      var editor = NewEditor();
+
+      // Act/Assert: A single face stamps its chunk.
+      editor.SetFace(1, new LilFaceRef(new LilPoint(0, 0, top), EnDimension.Z), new LilFace(SlabType, 0, 0, 0));
+      Assert.True(Changed(editor).SequenceEqual([topChunk]), $"Face: {Text(Changed(editor))}.");
+
+      // Act/Assert: So does a rect at a new revision, and the map can be saved and loaded.
+      editor.BeginRevision();
+      editor.FillFaces(1, new LilFaceRect(EnDimension.Z, top, 0, 0, 2, 2), new LilFace(SlabType, 0, 0, 0));
+      Assert.True(Changed(editor).SequenceEqual([topChunk]), $"Rect: {Text(Changed(editor))}.");
+      DeepAssert.Equal(editor.Map, SavedAndLoaded(editor.Map));
+    }
+
+    [Theory]
+    [InlineData(Beyond)]
+    [InlineData(float.NaN)]
+    public void RemoveEntity_OutsideLimits_StampsNothingAndMapStaysSavable(float positionX)
+    {
+      // Arrange: A loaded map whose crate lies outside the limits; with X = NaN its footprint can't be computed, so only its anchor counts.
+      var source = NewEditor();
+      var id = source.AddEntity(Crate);
+      var crate = source.Map.Entities[id - 1];
+      crate.Anchor = new LilPoint(Beyond, 0, 0);
+      crate.Position = new Vector3(positionX, 0.5f, 0);
+      var editor = new LevelMapEditor(SavedAndLoaded(source.Map), 7);
+      editor.BeginRevision();
+
+      // Act: Remove the crate, repairing the map.
+      editor.RemoveEntity(id);
+
+      // Assert: Nothing stamped, and the repaired map can be saved and loaded.
+      Assert.True(Changed(editor).Count == 0, $"Changed: {Text(Changed(editor))}.");
+      DeepAssert.Equal(editor.Map, SavedAndLoaded(editor.Map));
+    }
+
+    [Fact]
+    public void RemoveLink_OfFeatureOutsideLimits_StampsOnlyTheOtherEnd()
+    {
+      // Arrange: A loaded map with a crate bound to a ladder whose box lies outside the limits.
+      var source = NewEditor();
+      var crate = source.AddEntity(Crate);
+      var ladder = source.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(-2, 1, 0), new LilPoint(1, 1, 1)) });
+      var link = source.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(crate), B = LilMapObjectRef.Feature(ladder) });
+      source.Map.Features[ladder - 1].Box = LilBox.FromCell(new LilPoint(Beyond, 0, 0));
+      var editor = new LevelMapEditor(SavedAndLoaded(source.Map), 7);
+      editor.BeginRevision();
+
+      // Act: Remove the link.
+      editor.RemoveLink(link);
+
+      // Assert: Only the crate's chunks are stamped, and the map can be saved and loaded.
+      Assert.True(Changed(editor).SequenceEqual([West, East]), $"Changed: {Text(Changed(editor))}.");
+      DeepAssert.Equal(editor.Map, SavedAndLoaded(editor.Map));
     }
   }
 }

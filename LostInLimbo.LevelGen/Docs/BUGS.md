@@ -22,7 +22,7 @@ Baseline:
 | BUG-01 | High | Fixed | Graph validator rejects beatable levels that have a secret loop |
 | BUG-02 | Medium | Fixed | Graph validator ignores that crossing a locked one-way passage proves the key is held |
 | BUG-03 | Medium | Fixed | Partial realization leaves an entity's piece at an outdated position |
-| BUG-04 | Medium | Confirmed | World writer saves files its reader refuses |
+| BUG-04 | Medium | Fixed | World writer saves files its reader refuses |
 | BUG-05 | Medium | Confirmed | Two bodies on opposite sides of a thin wall count as overlapping |
 | BUG-06 | Medium | Confirmed | An `Open` passage counts as realized where the areas touch only through solid cells |
 | BUG-07 | Medium | Confirmed | Map validator crashes on a broken chain of carried entities |
@@ -38,8 +38,8 @@ Baseline:
 
 Suggested order of fixing:
 
-1. BUG-01 to BUG-03: done.
-2. BUG-04 to BUG-07: small, separate fixes in the map code. BUG-05 and BUG-06 change what editor and validator accept, so do them before more builders rely on the current rules.
+1. BUG-01 to BUG-04: done.
+2. BUG-05 to BUG-07: small, separate fixes in the map code. BUG-05 and BUG-06 change what editor and validator accept, so do them before more builders rely on the current rules.
 3. BUG-08 to BUG-10: config limits. Only hand-written configs are known to trigger them; no sweep run did.
 4. The rest whenever convenient.
 
@@ -91,11 +91,12 @@ Suggested order of fixing:
 
 ### BUG-04: World writer saves files its reader refuses
 
-- Severity: Medium (the saved level can't be loaded). Status: Confirmed.
+- Severity: Medium (the saved level can't be loaded). Status: Fixed.
 - Where: `Internal/Serialization/MapBinaryWriter.cs:105` and `:300`; checks in `Internal/Serialization/MapBinaryReader.cs:96-99` and `:333`.
 - What: the writer promises to reject what the reader can't restore, but doesn't check `Revision`, `RealizedRevision` or the chunk stamps. All but the stamps are publicly settable.
 - Scenario: `Revision = 5, RealizedRevision = 7` writes 185 bytes; reading them throws `InvalidDataException`. The same happens when `Revision` is reset to 0 on a map with a chunk stamped 3.
-- Fix: check the same ranges in the writer and throw `ArgumentException`.
+- Also found while fixing: the editor could make such a map itself. Removing an entity outside the coordinate limits from a broken loaded map (or a link of a feature outside them) stamped a chunk outside the limits, which the reader refuses.
+- Fix: the writer checks the same ranges, and the stamped chunks' keys, and throws `ArgumentException`. The editor stamps nothing outside the limits, so a repaired map can be saved.
 - Test: both maps above; expect `ArgumentException` from `Write`.
 
 ### BUG-05: Two bodies on opposite sides of a thin wall count as overlapping

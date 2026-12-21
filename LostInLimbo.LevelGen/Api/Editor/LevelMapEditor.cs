@@ -445,16 +445,27 @@ public sealed partial class LevelMapEditor
   /// <returns>The new revision.</returns>
   public long BeginRevision() => ++Map.Revision;
 
-  /// <summary>Stamp the chunk of a cell with the current revision.</summary>
-  private void Touch(LilSpace space, LilPoint cell) => space.MarkChunk(ChunkAddressing.ChunkKeyOf(cell), Map.Revision);
+  /// <summary>
+  /// Stamp the chunk of a cell with the current revision; nothing for a chunk outside the limits (loaded maps). Checks
+  /// the chunk, not the cell: the cell owning a face on plane <c>MaxCoordinate</c> is one step outside the cell limits.
+  /// </summary>
+  private void Touch(LilSpace space, LilPoint cell)
+  {
+    var key = ChunkAddressing.ChunkKeyOf(cell);
+    if (ChunkAddressing.IsKeyInLimits(key)) space.MarkChunk(key, Map.Revision);
+  }
 
-  /// <summary>Stamp every chunk a box of cells reaches with the current revision.</summary>
-  private void Touch(LilSpace space, LilBox cells) => space.MarkChunks(cells, Map.Revision);
+  /// <summary>Stamp every chunk a box of cells reaches with the current revision; nothing for a box not within the limits (loaded maps).</summary>
+  private void Touch(LilSpace space, LilBox cells)
+  {
+    if (cells.IsWithinLimits) space.MarkChunks(cells, Map.Revision);
+  }
 
   /// <summary>Stamp the chunks holding a rect's faces (a face belongs to its cell on side B); a broken rect (loaded map) stamps nothing.</summary>
   private void TouchFaces(LilSpace space, LilFaceRect rect)
   {
-    if (rect.IsWithinLimits) Touch(space, rect.GetCells(EnFaceSide.B));
+    // Not Touch: the cells of a rect on plane MaxCoordinate lie outside the cell limits, but their chunks are valid.
+    if (rect.IsWithinLimits) space.MarkChunks(rect.GetCells(EnFaceSide.B), Map.Revision);
   }
 
   /// <summary>

@@ -31,8 +31,9 @@ namespace LostInLimbo.LevelGen.Internal.Serialization;
 /// <para>
 /// Deterministic. Rejects (with <see cref="ArgumentException"/>) what the reader could not restore:
 /// nulls, undefined enum values or flag bits, ids that are not dense (objects <c>index + 1</c>, table
-/// entries <c>index</c>) and tables over <see cref="LilMap.MaxTableCount"/> entries. References and canonical
-/// cells are not checked, so broken maps can still be saved for debugging.
+/// entries <c>index</c>), tables over <see cref="LilMap.MaxTableCount"/> entries, revisions out of range (map below 0,
+/// realized outside -1..map, chunk stamps outside 0..map) and stamped chunks outside the coordinate limits.
+/// References and canonical cells are not checked, so broken maps can still be saved for debugging.
 /// </para>
 /// </remarks>
 internal static class MapBinaryWriter
@@ -102,11 +103,12 @@ internal static class MapBinaryWriter
 
     var pieces = Require(map.Pieces, "Map.Pieces");
     WriteList(writer, pieces, (itemWriter, piece) => WritePiece(itemWriter, Require(piece, "Map.Pieces item")));
+    CheckRevisions(map);
     writer.Write(map.Revision);
     writer.Write(map.RealizedRevision);
 
     var buffer = new byte[GeometryBodySize];
-    foreach (var space in spaces) WriteGrids(writer, space, buffer);
+    foreach (var space in spaces) WriteGrids(writer, space, buffer, map.Revision);
   }
 
   /// <summary>Writes an object list: count, then each object after checking its id is <c>index + 1</c>.</summary>
@@ -135,6 +137,15 @@ internal static class MapBinaryWriter
     if (table.Count > LilMap.MaxTableCount)
       throw new ArgumentException($"World holds {path} with {table.Count} entries; at most {LilMap.MaxTableCount} are allowed.", WorldParam);
     return table;
+  }
+
+  /// <summary>Checks the map's revision (at least 0) and realized revision (-1 to the map's revision).</summary>
+  private static void CheckRevisions(LilMap map)
+  {
+    if (map.Revision < 0)
+      throw new ArgumentException($"World holds map revision {map.Revision}; it must be at least 0.", WorldParam);
+    if (map.RealizedRevision < -1 || map.RealizedRevision > map.Revision)
+      throw new ArgumentException($"World holds realized revision {map.RealizedRevision} outside -1..{map.Revision}.", WorldParam);
   }
 
   /// <summary>Checks a table entry's id is its index.</summary>
@@ -291,7 +302,9 @@ internal static class MapBinaryWriter
   /// <param name="writer">Payload writer.</param>
   /// <param name="space">The space.</param>
   /// <param name="buffer">Scratch buffer of at least <see cref="GeometryBodySize"/> bytes.</param>
-  private static void WriteGrids(BinaryWriter writer, LilSpace space, byte[] buffer)
+  /// <param name="mapRevision">The map's revision; no chunk stamp may exceed it.</param>
+  /// <exception cref="ArgumentException">A chunk stamp or its key is out of range.</exception>
+  private static void WriteGrids(BinaryWriter writer, LilSpace space, byte[] buffer, long mapRevision)
   {
     WriteChunks(writer, space.Geometry, buffer, GeometryBodySize, chunk => chunk.IsDefault(), EncodeGeometry);
     WriteChunks(writer, space.Owners, buffer, OwnerBodySize, chunk => chunk.IsDefault(), EncodeOwners);
@@ -299,6 +312,10 @@ internal static class MapBinaryWriter
     writer.Write(revisions.Count);
     foreach (var (key, revision) in revisions)
     {
+      if (!ChunkAddressing.IsKeyInLimits(key))
+        throw new ArgumentException($"World holds a revision of chunk {key} in space {space.Id} outside the coordinate limits.", WorldParam);
+      if (revision < 0 || revision > mapRevision)
+        throw new ArgumentException($"World holds revision {revision} of chunk {key} in space {space.Id} outside 0..{mapRevision}.", WorldParam);
       WritePoint(writer, key);
       writer.Write(revision);
     }

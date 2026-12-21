@@ -409,6 +409,64 @@ public sealed class MapSerializationTests
       Assert.Equal(LilMap.MaxTableCount + 1, map.Finishes.Count);
       Assert.Throws<ArgumentException>(() => Save(map));
     }
+
+    [Theory]
+    [InlineData(-1, -1, "map revision -1")]
+    [InlineData(5, -2, "realized revision -2")]
+    [InlineData(5, 6, "realized revision 6")]
+    [InlineData(5, 7, "realized revision 7")]
+    public void Write_RevisionsOutsideRange_ThrowsArgumentException(long revision, long realizedRevision, string expected)
+    {
+      // Arrange: A map with inconsistent revisions.
+      var map = new LilMap { Revision = revision, RealizedRevision = realizedRevision };
+
+      // Act/Assert: Refused, naming the value; the reader could not load it back.
+      Assert.Contains(expected, Assert.Throws<ArgumentException>("world", () => Save(map)).Message);
+    }
+
+    /// <summary>Bad chunk stamps: map revision, chunk key, stamp, expected message part.</summary>
+    public static TheoryData<long, LilPoint, long, string> BadChunkStamps => new()
+    {
+      { 0, default, 3, "outside 0..0" },
+      { 5, default, 6, "outside 0..5" },
+      { 5, default, -1, "outside 0..5" },
+      { 5, new LilPoint(ChunkAddressing.MaxKeyXY + 1, 0, 0), 1, "limits" },
+      { 5, new LilPoint(0, -ChunkAddressing.MaxKeyXY - 1, 0), 1, "limits" },
+      { 5, new LilPoint(0, 0, ChunkAddressing.MaxKeyZ + 1), 1, "limits" },
+    };
+
+    [Theory]
+    [MemberData(nameof(BadChunkStamps))]
+    public void Write_BadChunkStamp_ThrowsArgumentException(long revision, LilPoint key, long stamp, string expected)
+    {
+      // Arrange: A map whose second space has one bad stamp.
+      var map = new LilMap { Revision = revision };
+      map.Spaces.Add(new LilSpace { Id = 1 });
+      map.Spaces.Add(new LilSpace { Id = 2 });
+      map.Spaces[1].MarkChunk(key, stamp);
+
+      // Act/Assert: Refused, naming the space and the problem.
+      var message = Assert.Throws<ArgumentException>("world", () => Save(map)).Message;
+      Assert.Contains("space 2", message);
+      Assert.Contains(expected, message);
+    }
+
+    [Theory]
+    [InlineData(0, -1)]
+    [InlineData(0, 0)]
+    [InlineData(5, -1)]
+    [InlineData(5, 5)]
+    public void Write_RevisionsAtRangeEnds_RoundTrip(long revision, long realizedRevision)
+    {
+      // Arrange: Stamps of 0 and of the map's revision, at both ends of the chunk key range.
+      var map = new LilMap { Revision = revision, RealizedRevision = realizedRevision };
+      map.Spaces.Add(new LilSpace { Id = 1 });
+      map.Spaces[0].MarkChunk(new LilPoint(-ChunkAddressing.MaxKeyXY, -ChunkAddressing.MaxKeyXY, -ChunkAddressing.MaxKeyZ), 0);
+      map.Spaces[0].MarkChunk(new LilPoint(ChunkAddressing.MaxKeyXY, ChunkAddressing.MaxKeyXY, ChunkAddressing.MaxKeyZ), revision);
+
+      // Act/Assert: Every allowed extreme is accepted and survives.
+      DeepAssert.Equal(map, Load(Save(map)).Map);
+    }
   }
 
   /// <summary>Reader hardening against corrupt and hostile data.</summary>
