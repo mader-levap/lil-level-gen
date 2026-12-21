@@ -213,6 +213,22 @@ public sealed class LevelMapEditorConstructionTests
       Assert.Throws<ArgumentNullException>(() => editor.Intern(null!));
       Assert.Throws<ArgumentNullException>(() => editor.TryGetStringId(null!, out _));
     }
+
+    [Theory]
+    [MemberData(nameof(BrokenTexts.Names), MemberType = typeof(BrokenTexts))]
+    public void Intern_BrokenText_ThrowsArgumentExceptionAndChangesNothing(string name)
+    {
+      // Arrange: Editor on a new map.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      var text = BrokenTexts.Get(name);
+
+      // Act: Try to intern it.
+      var exception = EditorAssert.Rejected<ArgumentException>(editor, () => editor.Intern(text));
+
+      // Assert: The parameter is named; looking the text up doesn't throw, it is just not there.
+      Assert.True(exception.ParamName == "value", $"{name}: parameter {exception.ParamName}.");
+      Assert.False(editor.TryGetStringId(text, out _), $"{name}: the text should not be found.");
+    }
   }
 
   /// <summary>Boundary type and finish tables.</summary>
@@ -295,6 +311,21 @@ public sealed class LevelMapEditorConstructionTests
       Assert.Throws<ArgumentNullException>(() => editor.AddBoundaryType(Wall with { Key = null! }));
     }
 
+    [Theory]
+    [MemberData(nameof(BrokenTexts.Names), MemberType = typeof(BrokenTexts))]
+    public void AddBoundaryType_BrokenKey_ThrowsArgumentExceptionAndChangesNothing(string name)
+    {
+      // Arrange: Editor on a new map; a key with broken Unicode.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      var key = BrokenTexts.Get(name);
+
+      // Act: Try to add it.
+      var exception = EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddBoundaryType(Wall with { Key = key }));
+
+      // Assert: The caller's parameter is named.
+      Assert.True(exception.ParamName == "spec", $"{name}: parameter {exception.ParamName}.");
+    }
+
     [Fact]
     public void AddFinish_DeduplicatesByKey()
     {
@@ -322,6 +353,21 @@ public sealed class LevelMapEditorConstructionTests
       // Act/Assert: Empty and null keys are rejected.
       EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.AddFinish(""));
       Assert.Throws<ArgumentNullException>(() => editor.AddFinish(null!));
+    }
+
+    [Theory]
+    [MemberData(nameof(BrokenTexts.Names), MemberType = typeof(BrokenTexts))]
+    public void AddFinish_BrokenKey_ThrowsArgumentExceptionAndChangesNothing(string name)
+    {
+      // Arrange: Editor on a new map; a key with broken Unicode.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      var key = BrokenTexts.Get(name);
+
+      // Act: Try to add it.
+      var exception = EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFinish(key));
+
+      // Assert: The caller's parameter is named.
+      Assert.True(exception.ParamName == "key", $"{name}: parameter {exception.ParamName}.");
     }
 
     [Fact]

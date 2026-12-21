@@ -4,6 +4,7 @@ using System.Buffers.Binary;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
+using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -197,6 +198,24 @@ public sealed class MapSerializationTests
 
       // Assert: Every field, tombstones and grids included, survives.
       DeepAssert.Equal(map, loaded);
+    }
+
+    [Fact]
+    public void Texts_WithEmojiAndOtherScripts_RoundTrip()
+    {
+      // Arrange: Valid surrogate pairs and non-Latin text in keys, a theme and a plain string.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      var space = editor.AddSpace();
+      editor.AddFinish("wall.\U0001F600");
+      editor.AddArea(new LilAreaSpec { SpaceId = space, Theme = "\U0001F600\U0001F47B", Zone = "\u65E5\u672C\u8A9E" });
+      editor.Intern("Pozna\u0144");
+
+      // Act: Save and load it.
+      var loaded = Load(Save(editor.Map)).Map;
+
+      // Assert: Every text survives.
+      DeepAssert.Equal(editor.Map, loaded);
+      Assert.True(loaded.Strings.Contains("wall.\U0001F600"), "The emoji key should be in the string table.");
     }
 
     [Fact]

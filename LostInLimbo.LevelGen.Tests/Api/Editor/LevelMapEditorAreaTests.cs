@@ -485,6 +485,37 @@ public sealed class LevelMapEditorAreaTests
       EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.AddArea(withStrings));
     }
 
+    [Theory]
+    [InlineData("Theme")]
+    [InlineData("Subtheme")]
+    [InlineData("Zone")]
+    [InlineData("Builder")]
+    [InlineData("Tag")]
+    public void AddArea_BrokenText_ThrowsArgumentExceptionAndChangesNothing(string field)
+    {
+      // Arrange: A planned root; a child spec with new valid texts, one of them replaced by a broken one.
+      var editor = NewEditor();
+      var root = editor.AddArea(Spec());
+      const string broken = "f.a\uD83D";
+      var valid = Spec(root) with { Tags = ["f.new"], Theme = "theme", Subtheme = "subtheme", Zone = "zone", Builder = "builder" };
+      var spec = field switch
+      {
+        "Theme" => valid with { Theme = broken },
+        "Subtheme" => valid with { Subtheme = broken },
+        "Zone" => valid with { Zone = broken },
+        "Builder" => valid with { Builder = broken },
+        "Tag" => valid with { Tags = ["f.new", broken] },
+        _ => throw new ArgumentOutOfRangeException(nameof(field), field, "Unknown field."),
+      };
+
+      // Act: Try to add the child; no area, link, parent state or string may change.
+      var exception = EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddArea(spec));
+
+      // Assert: The parameter and the field are named.
+      Assert.True(exception.ParamName == "spec", $"{field}: parameter {exception.ParamName}.");
+      Assert.True(exception.Message.StartsWith(field, StringComparison.Ordinal), $"{field}: message \"{exception.Message}\".");
+    }
+
     [Fact]
     public void AddArea_NullSpec_ThrowsArgumentNullException()
     {

@@ -179,6 +179,21 @@ public sealed class LevelMapEditorEntityTypeTests
       EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.AddEntityType(spec));
     }
 
+    [Theory]
+    [MemberData(nameof(BrokenTexts.Names), MemberType = typeof(BrokenTexts))]
+    public void AddEntityType_BrokenKey_ThrowsArgumentExceptionAndChangesNothing(string name)
+    {
+      // Arrange: Editor on a new map; a key with broken Unicode.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      var key = BrokenTexts.Get(name);
+
+      // Act: Try to add it.
+      var exception = EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntityType(Lamp with { Key = key }));
+
+      // Assert: The caller's parameter is named.
+      Assert.True(exception.ParamName == "spec", $"{name}: parameter {exception.ParamName}.");
+    }
+
     [Fact]
     public void AddEntityType_NullSpecOrKey_ThrowsArgumentNullException()
     {

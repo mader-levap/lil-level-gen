@@ -116,6 +116,21 @@ public sealed class LevelMapEditorPieceTests
       Assert.True(exception.ParamName == "spec", $"{name}: parameter {exception.ParamName}.");
     }
 
+    [Theory]
+    [MemberData(nameof(BrokenTexts.Names), MemberType = typeof(BrokenTexts))]
+    public void AddPiece_BrokenKey_ThrowsArgumentExceptionAndChangesNothing(string name)
+    {
+      // Arrange: An editor that accepts the piece; a key with broken Unicode.
+      var editor = NewEditor();
+      var key = BrokenTexts.Get(name);
+
+      // Act: Try to add it.
+      var exception = EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPiece(ValidPiece with { Key = key }));
+
+      // Assert: The caller's parameter is named.
+      Assert.True(exception.ParamName == "spec", $"{name}: parameter {exception.ParamName}.");
+    }
+
     [Fact]
     public void AddPiece_SourceInAnotherSpace_IsRejected()
     {

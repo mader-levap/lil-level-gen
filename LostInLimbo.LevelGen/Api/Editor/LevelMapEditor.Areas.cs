@@ -31,7 +31,8 @@ public sealed partial class LevelMapEditor
   /// <exception cref="ArgumentException">
   /// The space or a non-zero parent is unknown or removed, the role is undefined, a list is
   /// <see langword="null"/>, a tag is <see langword="null"/>, empty, repeated or not an area tag
-  /// (<see cref="TagNamespaces.IsAreaTag"/>), or a graph node id is empty or repeated.
+  /// (<see cref="TagNamespaces.IsAreaTag"/>), a graph node id is empty or
+  /// repeated, or the theme, subtheme, zone or builder has broken Unicode (an unpaired surrogate or U+FFFE).
   /// </exception>
   /// <exception cref="InvalidOperationException">
   /// The parent is <see cref="EnAreaState.Finalized"/> or <see cref="EnAreaState.Building"/> (reset it first).
@@ -46,6 +47,10 @@ public sealed partial class LevelMapEditor
     CheckDefined(spec.Role, "Area role", nameof(spec));
     CheckTags(spec.Tags, nameof(spec));
     var nodeIds = SortedNodeIds(spec.GraphNodeIds, nameof(spec));
+    CheckText(spec.Theme, "Theme", nameof(spec));
+    CheckText(spec.Subtheme, "Subtheme", nameof(spec));
+    CheckText(spec.Zone, "Zone", nameof(spec));
+    CheckText(spec.Builder, "Builder", nameof(spec));
 
     // Everything is checked; from here on the call only writes.
     var tags = new List<int>(spec.Tags.Count);

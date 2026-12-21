@@ -23,7 +23,8 @@ public sealed partial class LevelMapEditor
   /// <returns>Its index in <see cref="LilMap.Pieces"/>.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="spec"/> or its key is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">
-  /// The key is empty; the variant is negative; the position is not finite or outside the coordinate limits; the
+  /// The key is empty or has broken Unicode (an unpaired surrogate or U+FFFE);
+  /// the variant is negative; the position is not finite or outside the coordinate limits; the
   /// rotation is not a finite unit quaternion; a scale component is not finite or not above 0; the source kind is
   /// undefined or its shape does not match the kind (box for <c>Cells</c>, rect for <c>Faces</c>, id for an opening,
   /// feature or entity), or its box or rect is invalid or outside the limits; a finish is not in the finish table;
@@ -35,6 +36,7 @@ public sealed partial class LevelMapEditor
     if (spec is null) throw new ArgumentNullException(nameof(spec));
     const string param = nameof(spec);
     CheckKey(spec.Key, param);
+    CheckText(spec.Key, "Key", param);
     if (spec.Variant < 0) throw new ArgumentException($"Variant {spec.Variant} is negative.", param);
     CheckPiece(spec.SpaceId, spec.Position, spec.Rotation, spec.Scale, spec.Source, spec.Finishes, param);
     return AppendPiece(Intern(spec.Key), spec.Variant, spec.SpaceId, spec.Position, spec.Rotation, spec.Scale, spec.Source, spec.Finishes);

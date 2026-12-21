@@ -10,6 +10,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Serialization;
+using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -138,10 +139,12 @@ public sealed partial class LevelMapEditor
   /// <param name="value">String to intern; compared ordinally.</param>
   /// <returns>Its id; 0 for <c>""</c>. Ids follow first use, so they are deterministic.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="value"/> is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException"><paramref name="value"/> has broken Unicode (an unpaired surrogate or U+FFFE).</exception>
   public int Intern(string value)
   {
     if (value is null) throw new ArgumentNullException(nameof(value));
     if (_stringIds.TryGetValue(value, out var id)) return id;
+    CheckText(value, "Text", nameof(value));
 
     id = Map.Strings.Count;
     Map.Strings.Add(value);
@@ -172,7 +175,8 @@ public sealed partial class LevelMapEditor
   /// <returns>Its index in <see cref="LilMap.BoundaryTypes"/> (never 0).</returns>
   /// <exception cref="ArgumentNullException"><paramref name="spec"/> or its key is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">
-  /// The key is empty, the kind is <see cref="EnBoundaryKind.None"/> or undefined, a flag bit is undefined,
+  /// The key is empty or has broken Unicode (an unpaired surrogate or U+FFFE),
+  /// the kind is <see cref="EnBoundaryKind.None"/> or undefined, a flag bit is undefined,
   /// or the thickness is not finite with 0 &lt; thickness &lt; 1.
   /// </exception>
   /// <exception cref="InvalidOperationException">
@@ -182,6 +186,7 @@ public sealed partial class LevelMapEditor
   {
     if (spec is null) throw new ArgumentNullException(nameof(spec));
     CheckKey(spec.Key, nameof(spec));
+    CheckText(spec.Key, "Key", nameof(spec));
     if (!MapRules.IsValidBoundaryKind(spec.Kind, isEntryZero: false))
       throw new ArgumentException($"Boundary kind {spec.Kind} is not allowed; None is reserved for entry 0.", nameof(spec));
     if (!MapRules.IsValidBoundaryFlags(spec.Flags, isEntryZero: false))
@@ -209,11 +214,12 @@ public sealed partial class LevelMapEditor
   /// <param name="key">Semantic key, e.g. "plaster.white"; non-empty.</param>
   /// <returns>Its index in <see cref="LilMap.Finishes"/> (never 0).</returns>
   /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
-  /// <exception cref="ArgumentException"><paramref name="key"/> is empty.</exception>
+  /// <exception cref="ArgumentException"><paramref name="key"/> is empty or has broken Unicode (an unpaired surrogate or U+FFFE).</exception>
   /// <exception cref="InvalidOperationException">The table already holds <see cref="LilMap.MaxTableCount"/> entries.</exception>
   public ushort AddFinish(string key)
   {
     CheckKey(key, nameof(key));
+    CheckText(key, "Key", nameof(key));
     if (TryGetFinish(key, out var existing)) return existing;
 
     CheckTableRoom(Map.Finishes.Count, "finish");
@@ -232,7 +238,8 @@ public sealed partial class LevelMapEditor
   /// <returns>Its index in <see cref="LilMap.EntityTypes"/> (never 0).</returns>
   /// <exception cref="ArgumentNullException"><paramref name="spec"/> or its key is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">
-  /// The key is empty, an occupancy bit is undefined, or the box is invalid: a corner not finite or outside
+  /// The key is empty or has broken Unicode (an unpaired surrogate or U+FFFE),
+  /// an occupancy bit is undefined, or the box is invalid: a corner not finite or outside
   /// the coordinate limits, <c>BoxMin</c> above <c>BoxMax</c> on an axis, or a <see cref="EnOccupancy.Body"/>
   /// box without a positive extent on every axis; the inner box (when given) has a corner not finite, min above max on
   /// an axis, or a corner outside the box; the surfaces are null or invalid (a corner not finite or outside the
@@ -246,6 +253,7 @@ public sealed partial class LevelMapEditor
   {
     if (spec is null) throw new ArgumentNullException(nameof(spec));
     CheckKey(spec.Key, nameof(spec));
+    CheckText(spec.Key, "Key", nameof(spec));
     if (!MapRules.IsValidOccupancy(spec.Occupancy, isEntryZero: false))
       throw new ArgumentException($"Occupancy {spec.Occupancy} uses undefined bits.", nameof(spec));
     if (!MapRules.IsValidEntityTypeBox(spec.BoxMin, spec.BoxMax, spec.Occupancy, isEntryZero: false))
@@ -392,6 +400,16 @@ public sealed partial class LevelMapEditor
   {
     if (key is null) throw new ArgumentNullException(paramName, "The key must not be null.");
     if (key.Length == 0) throw new ArgumentException("The key must not be empty.", paramName);
+  }
+
+  /// <summary>
+  /// Reject a text with broken Unicode (see <see cref="TextChecks.CanNormalize"/>): a map holding one can't be
+  /// saved. <see langword="null"/> passes. The message starts with <paramref name="what"/>, not with the text.
+  /// </summary>
+  private static void CheckText(string? value, string what, string paramName)
+  {
+    if (value is not null && !TextChecks.CanNormalize(value))
+      throw new ArgumentException($"{what} contains a broken Unicode character (an unpaired surrogate or U+FFFE).", paramName);
   }
 
   /// <summary>Reject adding to a full table.</summary>
