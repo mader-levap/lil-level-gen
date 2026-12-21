@@ -454,14 +454,15 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
   /// <summary>
   /// Checks that a player crossing a one-way passage with only the solutions they are forced
   /// to hold can still finish on the far side: reach an exit and every mandatory goal node of
-  /// the far side that the main flood reaches. Otherwise reports every solution that a blocked
+  /// the far side that the main flood reaches - or walk back to where they crossed, which
+  /// leaves nothing behind. Otherwise reports every solution that a blocked
   /// door at the edge of that far-side flood needs, the far side lacks and the main flood
   /// collects - once per solution, in edge list order. A door that needs only uncollectable
   /// solutions is left to <see cref="CheckTraversals"/>.
   /// </summary>
   /// <remarks>
-  /// Held when crossing are the POIs of <see cref="LilEdge.From"/> and of every node on all
-  /// routes to it (see <see cref="CollectForcedPois"/>). Conservative: when every route passes
+  /// Held when crossing are the POIs of <see cref="LilEdge.From"/> and of every node nobody
+  /// can cross without visiting (see <see cref="CollectForcedPois"/>). Conservative: when every route passes
   /// one of several key rooms but no single one, none of their keys counts as held.
   /// </remarks>
   /// <param name="edge">Reachable one-way passage.</param>
@@ -475,10 +476,12 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
     HashSet<Guid> referencedSolutions,
     CancellationToken cancellationToken)
   {
-    var held = CollectForcedPois(edge.From, referencedSolutions, cancellationToken);
+    var held = CollectForcedPois(edge, referencedSolutions, cancellationToken);
     var farReached = new HashSet<Guid>();
     var farHeld = FloodKeyDoor(farReached, excluded: null, cancellationToken, origins: [edge.To], initialHeld: held);
     if (FinishesOnFarSide(farReached, farSide)) return false;
+    // The player can walk back with everything they held, so crossing leaves nothing behind.
+    if (farReached.Contains(edge.From)) return false;
 
     var reported = new HashSet<Guid>();
     foreach (var door in _graph!.Edges)
@@ -646,28 +649,29 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
   }
 
   /// <summary>
-  /// Collects the POIs a player surely holds when standing at a node: those of the node itself
-  /// and of every main-flood node holding a referenced solution that no route to it avoids.
-  /// A route is a condition-aware flood from the starts that never enters the avoided node, so
-  /// a node whose key opens the only way in counts as well.
+  /// Collects the POIs a player surely holds when crossing a one-way passage: those of the node
+  /// it leaves and of every main-flood node holding a referenced solution that must be visited
+  /// first. A node must be visited when a condition-aware flood from the starts that never enters
+  /// it can't cross: it doesn't reach the passage, or lacks a key the passage needs. So a node
+  /// whose key opens the only way in counts, as does one whose key opens the passage itself.
   /// </summary>
-  /// <param name="nodeId">Node the player stands at; reached by the main flood.</param>
+  /// <param name="edge">Crossed one-way passage; its <see cref="LilEdge.From"/> is reached by the main flood.</param>
   /// <param name="referencedSolutions">Ids of all POIs referenced by passage conditions.</param>
   /// <param name="cancellationToken">Token checked inside the condition-aware floods.</param>
   /// <returns>Ids of the surely held POIs.</returns>
-  private HashSet<Guid> CollectForcedPois(Guid nodeId, HashSet<Guid> referencedSolutions, CancellationToken cancellationToken)
+  private HashSet<Guid> CollectForcedPois(LilEdge edge, HashSet<Guid> referencedSolutions, CancellationToken cancellationToken)
   {
     var held = new HashSet<Guid>();
     foreach (var node in _graph!.Nodes)
     {
       if (!_flooded.Contains(node.Id)) continue;
-      if (node.Id != nodeId)
+      if (node.Id != edge.From)
       {
         if (!HoldsAnyOf(node, referencedSolutions)) continue;
 
         var avoiding = new HashSet<Guid>();
-        FloodKeyDoor(avoiding, excluded: [node.Id], cancellationToken);
-        if (avoiding.Contains(nodeId)) continue; // Some route skips this node.
+        var avoidingHeld = FloodKeyDoor(avoiding, excluded: [node.Id], cancellationToken);
+        if (avoiding.Contains(edge.From) && edge.IsOpenWith(avoidingHeld)) continue; // Can cross without this node.
       }
 
       foreach (var poi in node.Pois) held.Add(poi.Id);

@@ -2127,6 +2127,149 @@ public sealed class GraphValidatorTests
         IssueAssert.FirstError(result, EnIssueCode.SolutionStranded, StrandedMessage(12, 101));
       }
     }
+
+    /// <summary>
+    /// Creates a room (node 4) with two locked ways in, each needing another key (12 and 13), so neither key is
+    /// surely held there. A one-way passage 105 leads from it to a side room (node 6), and 106 leads back.
+    /// </summary>
+    /// <param name="sideRoomPois">POIs of the side room.</param>
+    /// <param name="returnConditions">Conditions of the way back.</param>
+    /// <returns>The graph; its exit is open from the start.</returns>
+    private static LilGraph CreateLoopBehindTwoLockedRoutes(LilPoi[] sideRoomPois, LilCondition[] returnConditions) => new()
+    {
+      Nodes =
+      [
+        Node(1, Poi(10, EnPoiType.Start)),
+        Node(2, Poi(12, EnPoiType.Solution)),
+        Node(3, Poi(13, EnPoiType.Solution)),
+        Node(4),
+        Node(5, Poi(11, EnPoiType.Exit)),
+        Node(6, sideRoomPois),
+      ],
+      Edges =
+      [
+        Edge(100, from: 1, to: 2),
+        Edge(101, from: 1, to: 3),
+        Edge(102, from: 1, to: 5),
+        Edge(103, from: 1, to: 4, conditions: [Condition(12)]),
+        Edge(104, from: 3, to: 4, conditions: [Condition(13)]),
+        Edge(105, from: 4, to: 6, EnPassageDirection.OneWay),
+        Edge(106, from: 6, to: 4, EnPassageDirection.OneWay, conditions: returnConditions),
+      ],
+    };
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Validate_OneWayLoopBehindTwoLockedRoutes_Succeeds(bool allowDeadEnds)
+    {
+      // Arrange: The way back is open, so the player returns with everything they held.
+      var graph = CreateLoopBehindTwoLockedRoutes(sideRoomPois: [], returnConditions: []);
+      var options = CnfValidGraphOpt.DefEnabled with { AllowOneWayDeadEnds = allowDeadEnds };
+
+      // Act: Validate the graph.
+      var result = Validate(graph, options);
+
+      // Assert: Nothing is stranded.
+      IssueAssert.Success(result);
+    }
+
+    [Fact]
+    public void Validate_OneWayLoopReturningWithFarSideKey_Succeeds()
+    {
+      // Arrange: The way back needs a key that lies in the side room itself.
+      var graph = CreateLoopBehindTwoLockedRoutes([Poi(14, EnPoiType.Solution)], [Condition(14)]);
+
+      // Act: Validate the graph.
+      var result = Validate(graph);
+
+      // Assert: Nothing is stranded.
+      IssueAssert.Success(result);
+    }
+
+    [Fact]
+    public void Validate_OneWayLoopWithReturnLockedByMissableKey_Fails()
+    {
+      // Arrange: The way back needs key 12, which a player who came in with key 13 may lack.
+      var graph = CreateLoopBehindTwoLockedRoutes(sideRoomPois: [], [Condition(12)]);
+
+      // Act: Validate the graph.
+      var result = Validate(graph);
+
+      // Assert: Only the key of the way back is stranded, and only by the passage into the side room.
+      IssueAssert.Failure(result);
+      IssueAssert.SingleError(result, EnIssueCode.SolutionStranded, StrandedMessage(12, 105));
+    }
+
+    /// <summary>
+    /// Creates a start (node 1) with key 12 beside it and key 13 in another room, and a one-way passage 102 that needs
+    /// a key and leads to a hall whose only other door, to the exit, needs a key as well.
+    /// </summary>
+    /// <param name="keyRoomConditions">Conditions of the door to the room with key 13.</param>
+    /// <param name="passageKey">Key the one-way passage needs.</param>
+    /// <param name="exitKey">Key the exit door needs.</param>
+    /// <returns>The graph.</returns>
+    private static LilGraph CreateLockedOneWay(LilCondition[] keyRoomConditions, int passageKey, int exitKey) => new()
+    {
+      Nodes =
+      [
+        Node(1, Poi(10, EnPoiType.Start)),
+        Node(2, Poi(12, EnPoiType.Solution)),
+        Node(3, Poi(13, EnPoiType.Solution)),
+        Node(4),
+        Node(5, Poi(11, EnPoiType.Exit)),
+      ],
+      Edges =
+      [
+        Edge(100, from: 1, to: 2),
+        Edge(101, from: 1, to: 3, conditions: keyRoomConditions),
+        Edge(102, from: 1, to: 4, EnPassageDirection.OneWay, conditions: [Condition(passageKey)]),
+        Edge(103, from: 4, to: 5, conditions: [Condition(exitKey)]),
+      ],
+    };
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Validate_FarSideNeedsKeyOfCrossedPassage_Succeeds(bool allowDeadEnds)
+    {
+      // Arrange: The one-way and the exit door need the same key, so whoever crosses holds it.
+      var graph = CreateLockedOneWay(keyRoomConditions: [], passageKey: 12, exitKey: 12);
+      var options = CnfValidGraphOpt.DefEnabled with { AllowOneWayDeadEnds = allowDeadEnds };
+
+      // Act: Validate the graph.
+      var result = Validate(graph, options);
+
+      // Assert: Nothing is stranded.
+      IssueAssert.Success(result);
+    }
+
+    [Fact]
+    public void Validate_FarSideNeedsKeyThatLedToKeyOfCrossedPassage_Succeeds()
+    {
+      // Arrange: The one-way needs key 13, which lies behind a door needing key 12: whoever crosses holds both.
+      var graph = CreateLockedOneWay(keyRoomConditions: [Condition(12)], passageKey: 13, exitKey: 12);
+
+      // Act: Validate the graph.
+      var result = Validate(graph);
+
+      // Assert: Nothing is stranded.
+      IssueAssert.Success(result);
+    }
+
+    [Fact]
+    public void Validate_FarSideNeedsOtherKeyThanCrossedPassage_Fails()
+    {
+      // Arrange: The one-way needs key 12, but the exit door needs key 13, which can be skipped.
+      var graph = CreateLockedOneWay(keyRoomConditions: [], passageKey: 12, exitKey: 13);
+
+      // Act: Validate the graph.
+      var result = Validate(graph);
+
+      // Assert: Only the skipped key is stranded.
+      IssueAssert.Failure(result);
+      IssueAssert.SingleError(result, EnIssueCode.SolutionStranded, StrandedMessage(13, 102));
+    }
   }
 
   /// <summary>

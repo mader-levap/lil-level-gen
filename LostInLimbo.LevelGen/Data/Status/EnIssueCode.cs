@@ -84,7 +84,7 @@ public enum EnIssueCode : ushort
   GoalStranded,
   /// <summary>
   /// A Solution POI the far side of a one-way passage needs can be left behind: a player may cross
-  /// before fetching it, and the far side then never reaches an exit or a mandatory goal.
+  /// before fetching it, and the far side then never reaches an exit or a mandatory goal, nor a way back.
   /// </summary>
   SolutionStranded,
   /// <summary>An exit node is not reachable from any start.</summary>
