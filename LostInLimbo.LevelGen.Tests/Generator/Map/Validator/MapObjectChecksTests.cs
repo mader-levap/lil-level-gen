@@ -2029,6 +2029,80 @@ public sealed class MapObjectChecksTests
       Assert.True(result.Issues.Count == 0, $"Issues: {string.Join("; ", result.Issues.Select(issue => issue.Message))}");
     }
 
+    [Theory]
+    [InlineData("higher", EnIssueCode.MapEntitySupportInvalid, Stacking.ChainMiddleId)]
+    [InlineData("self", EnIssueCode.MapEntitySupportInvalid, Stacking.ChainMiddleId)]
+    [InlineData("position", EnIssueCode.MapFloatNotFinite, Stacking.ChainRootId)]
+    [InlineData("rotation", EnIssueCode.MapFloatNotFinite, Stacking.ChainRootId)]
+    [InlineData("type", EnIssueCode.MapEntityTypeMissing, Stacking.ChainRootId)]
+    [InlineData("box", EnIssueCode.MapEntityTypeBoxInvalid, null)]
+    [InlineData("space", EnIssueCode.MapEntitySupportInvalid, Stacking.ChainMiddleId)]
+    public void Validate_FaultBelowTheDirectSupport_IsReportedWithoutThrowing(string fault, EnIssueCode code, int? entityId)
+    {
+      // Arrange: A lamp on a crate on a table; the fault lies below the crate, so the lamp's own support looks fit.
+      var map = Stacking.CreateChain(fault);
+
+      // Act: Validate; it must not throw.
+      var result = Validate(map);
+
+      // Assert: The fault is reported where it is (a bad box at its entity type).
+      var subject = entityId is { } id ? LilIssueSubject.Entity(id) : LilIssueSubject.EntityType(Stacking.Table);
+      Assert.True(result.Issues.Any(issue => issue.Code == code && issue.Subjects.Contains(subject)),
+        $"{fault}: {string.Join("; ", result.Issues.Select(issue => $"{issue.Code} {issue.Message}"))}");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Validate_TopOfAChain_IsTestedOnlyWhenItsRootIsPlacedRight(bool isMisplaced)
+    {
+      // Arrange: Keys floating inside the lamp on top of the chain; when misplaced, the table's anchor is off its position.
+      var map = Stacking.CreateChain();
+      AddKeysIn(map, new Vector3(1.5f, 1.5f, Stacking.ChainTop + 0.2f));
+      if (isMisplaced) map.Entities[Stacking.ChainRootId - 1].Anchor = new LilPoint(2, 1, 0);
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: On a sound chain the lamp takes part; otherwise it claims nothing, like the crate, and the table is reported.
+      if (isMisplaced)
+      {
+        Assert.True(result.Issues.Any(issue => issue.Code == EnIssueCode.MapEntityPositionOutsideAnchor), "The table's position is reported.");
+        Assert.True(result.Issues.All(issue => issue.Code != EnIssueCode.MapEntityOverlap), "Nothing on a misplaced root overlaps.");
+      }
+      else
+        IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(5), LilIssueSubject.Entity(Stacking.ChainTopId),
+          LilIssueSubject.Cell(Stacking.Space, new LilPoint(1, 1, 1)));
+    }
+
+    [Fact]
+    public void Validate_FaultInTheMiddleOfALongChain_StillTestsTheTop()
+    {
+      // Arrange: Two books and a lamp piled on a table (entities 2, 3, 4), the lower book at NaN; keys floating inside the lamp.
+      var editor = Stacking.CreateEditor();
+      var (anchor, bookTop) = (new LilPoint(1, 1, 0), Stacking.TableTop + Stacking.BookThickness);
+      var table = editor.AddEntity(Stacking.Grid(Stacking.Table, new Vector3(1.5f, 1.5f, 0f), anchor));
+      var lower = editor.AddEntity(Stacking.On(table, Stacking.PileBook, new Vector3(1.5f, 1.5f, Stacking.TableTop), anchor));
+      var upper = editor.AddEntity(Stacking.On(lower, Stacking.PileBook, new Vector3(1.5f, 1.5f, bookTop), anchor));
+      var lamp = editor.AddEntity(Stacking.On(upper, Stacking.Lamp, new Vector3(1.5f, 1.5f, bookTop + Stacking.BookThickness), anchor));
+      var map = editor.Map;
+      map.Entities[lower - 1].Position = new Vector3(float.NaN);
+      AddKeysIn(map, new Vector3(1.5f, 1.5f, 1.1f));
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: The lamp's support and root are sound, so its overlap is found.
+      IssueAssert.Contains(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(5), LilIssueSubject.Entity(lamp),
+        LilIssueSubject.Cell(Stacking.Space, new LilPoint(1, 1, 1)));
+    }
+
+    /// <summary>Add raw keys floating free at a position in cell (1, 1, 1).</summary>
+    private static void AddKeysIn(LilMap map, Vector3 position) => map.Entities.Add(new LilEntity
+    {
+      Id = map.Entities.Count + 1, Kind = EnEntityKind.Prop, Type = Stacking.Keys, SpaceId = Stacking.Space, Position = position, Anchor = new LilPoint(1, 1, 1),
+    });
+
     [Fact]
     public void Validate_RawPileThroughABoard_ReportsNotOnSurface_AsTheEditorDoes()
     {

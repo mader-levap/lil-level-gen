@@ -69,6 +69,51 @@ internal static partial class TestMaps
       return editor.Map;
     }
 
+    /// <summary>Ids of the chain <see cref="CreateChain"/> adds, and of a nightstand apart from it.</summary>
+    public const int ChainRootId = 1, ChainMiddleId = 2, ChainTopId = 3, ChainSpareId = 4;
+
+    /// <summary>
+    /// Every fault <see cref="CreateChain"/> can put below the chain's middle entity: its support not lower than itself
+    /// (another entity, itself), or a root whose position, rotation, type, type box or space is wrong.
+    /// </summary>
+    public static readonly string[] ChainFaults = ["higher", "self", "position", "rotation", "type", "box", "space"];
+
+    /// <summary>
+    /// Create the room with a chain in cell (1, 1): a table (<see cref="ChainRootId"/>), a crate on it
+    /// (<see cref="ChainMiddleId"/>) and a lamp on the crate (<see cref="ChainTopId"/>); a nightstand
+    /// (<see cref="ChainSpareId"/>) in cell (3, 3); and space 2, owned like space 1, so the root can stand there too.
+    /// </summary>
+    /// <param name="fault">One of <see cref="ChainFaults"/>, written behind the editor's back; null for a valid map.</param>
+    public static LilMap CreateChain(string? fault = null)
+    {
+      var editor = CreateEditor();
+      editor.AddEntity(Grid(Table, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0)));
+      editor.AddEntity(On(ChainRootId, Crate, new Vector3(1.5f, 1.5f, TableTop), new LilPoint(1, 1, 0)));
+      editor.AddEntity(On(ChainMiddleId, Lamp, new Vector3(1.5f, 1.5f, ChainTop), new LilPoint(1, 1, 1)));
+      editor.AddEntity(Grid(Nightstand, new Vector3(3.5f, 3.5f, 0f), new LilPoint(3, 3, 0)));
+      var other = editor.AddSpace();
+      editor.FillOwners(other, Box(0, 0, 0, 3, 3, 1), editor.AddArea(new LilAreaSpec { SpaceId = other }));
+
+      var map = editor.Map;
+      var (root, middle) = (map.Entities[ChainRootId - 1], map.Entities[ChainMiddleId - 1]);
+      switch (fault)
+      {
+        case null: break;
+        case "higher": middle.Support = ChainSpareId; break;
+        case "self": middle.Support = ChainMiddleId; break;
+        case "position": root.Position = root.Position with { X = float.NaN }; break;
+        case "rotation": root.Rotation = new Quaternion(float.NaN, 0f, 0f, 1f); break;
+        case "type": root.Type = 0; break;
+        case "box": map.EntityTypes[Table].BoxMin = new Vector3(1f, -0.3f, 0f); break; // past BoxMax
+        case "space": root.SpaceId = other; break;
+        default: throw new ArgumentException($"Unknown fault {fault}.", nameof(fault));
+      }
+      return map;
+    }
+
+    /// <summary>Height of the crate's top in <see cref="CreateChain"/>, metres.</summary>
+    public const float ChainTop = TableTop + 0.6f;
+
     /// <summary>Create an editor over the room with its types and no entities.</summary>
     public static LevelMapEditor CreateEditor()
     {

@@ -474,5 +474,49 @@ public sealed class StackingRulesTests
       Assert.True(ReferenceEquals(StackingRules.RootOf(map, map.Entities[0]), map.Entities[0]), "An entity on the grid is its own root.");
       Assert.True(StackingRules.RootOf(map, looped) is null, "A chain that doesn't descend has no root.");
     }
+
+    [Theory]
+    [InlineData("none", true)]
+    [InlineData("chain", false)]
+    [InlineData("space", false)]
+    [InlineData("type 0", false)]
+    [InlineData("type out of range", false)]
+    [InlineData("position", false)]
+    [InlineData("rotation", false)]
+    [InlineData("box", false)]
+    public void SoundRootOf_EachFaultOfTheRoot_GivesNone(string fault, bool isSound)
+    {
+      // Arrange: The stack, with a root broken one way.
+      var map = Map();
+      var (crate, brick) = (map.Entities[0], map.Entities[1]);
+      switch (fault)
+      {
+        case "chain": brick.Support = brick.Id; break;
+        case "space": crate.SpaceId = 2; break;
+        case "type 0": crate.Type = 0; break;
+        case "type out of range": crate.Type = 99; break;
+        case "position": crate.Position = new Vector3(float.NaN); break;
+        case "rotation": crate.Rotation = new Quaternion(0f, 0f, 0f, float.NaN); break;
+        case "box": map.EntityTypes[crate.Type] = new LilEntityType { Id = 1, Key = 1, BoxMin = Vector3.One, BoxMax = Vector3.Zero, Occupancy = EnOccupancy.Body }; break;
+      }
+
+      // Act: Find the root.
+      var root = StackingRules.SoundRootOf(map, brick);
+
+      // Assert: The crate only when nothing is wrong.
+      Assert.True(ReferenceEquals(root, isSound ? crate : null), $"{fault}: root {root?.Id.ToString() ?? "none"}.");
+    }
+
+    [Fact]
+    public void SoundRootOf_RemovedSupport_CountsOnlyWhenAllowed()
+    {
+      // Arrange: The stack with its crate removed.
+      var map = Map();
+      map.Entities[0].Removed = true;
+
+      // Act/Assert: Walked over only while a group is being removed.
+      Assert.True(StackingRules.SoundRootOf(map, map.Entities[1]) is null, "A removed support breaks the chain.");
+      Assert.True(ReferenceEquals(StackingRules.SoundRootOf(map, map.Entities[1], allowRemoved: true), map.Entities[0]), "Allowed, it is the root.");
+    }
   }
 }

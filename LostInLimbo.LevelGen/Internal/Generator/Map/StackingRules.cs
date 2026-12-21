@@ -151,6 +151,22 @@ internal static class StackingRules
     return current;
   }
 
+  /// <summary>
+  /// The root of an entity (<see cref="RootOf"/>) when what depends on it can be computed: it lies in the entity's
+  /// space, has a type other than entry 0, and its footprint can be computed. Without a sound root a carried entity
+  /// has no slots and no drawn box, so it takes part in nothing.
+  /// </summary>
+  /// <param name="map">The map; possibly broken.</param>
+  /// <param name="entity">The entity.</param>
+  /// <param name="allowRemoved">Whether removed supports may be walked over (while a group is being removed).</param>
+  /// <returns>The root (the entity itself on the grid), or null when the chain is broken or the root isn't sound.</returns>
+  public static LilEntity? SoundRootOf(LilMap map, LilEntity entity, bool allowRemoved = false)
+  {
+    if (RootOf(map, entity, allowRemoved) is not { } root || root.SpaceId != entity.SpaceId) return null;
+    if (root.Type == 0 || root.Type >= map.EntityTypes.Count) return null;
+    return EntityFootprint.CanCompute(root, map.EntityTypes[root.Type]) ? root : null;
+  }
+
   #endregion
 
   #region Pose

@@ -165,7 +165,8 @@ public sealed partial class LevelMapEditor
   /// <item><see cref="EnIssueCode.MapEntityPoiDuplicate"/>: another live entity realizes the POI (that entity, the POI);</item>
   /// <item><see cref="EnIssueCode.MapEntitySupportInvalid"/>, for a carried entity: the support is unfit (it lies in
   /// another space, has no Body or no surfaces, either end is a Reserve), or the entity has a mount, no rest faces or an
-  /// anchor outside the support's footprint (the support). Nothing later is checked then;</item>
+  /// anchor outside the support's footprint, or, on a broken map, the support's footprint or the entity at the bottom
+  /// of its chain can't be computed (the support). Nothing later is checked then;</item>
   /// <item><see cref="EnIssueCode.MapEntityNotOnSurface"/>: the support rests on no face, no rest face is down, the box
   /// isn't on and inside one of the surfaces of the face the support rests on, or it rises above a compartment a
   /// support below stands in (the support);</item>
@@ -322,9 +323,15 @@ public sealed partial class LevelMapEditor
         return issues.ToResult().Issues;
       }
       var support = Map.Entities[entity.Support - 1];
+      root = StackingRules.SoundRootOf(Map, entity);
+      if (root is null || !EntityFootprint.CanCompute(support, Map.EntityTypes[support.Type]))
+      {
+        issues.Error(EnIssueCode.MapEntitySupportInvalid,
+          $"The entity can't be carried: its support {support.Id} is broken, or the chain of supports below it is.", supportSubject);
+        return issues.ToResult().Issues;
+      }
       if (StackingRules.PoseProblem(Map, entity, type, support, Map.EntityTypes[support.Type]) is { } poseProblem)
         issues.Error(EnIssueCode.MapEntityNotOnSurface, $"The entity doesn't rest on its support: {poseProblem}.", supportSubject);
-      root = StackingRules.RootOf(Map, entity)!;
     }
 
     var slots = root is null ? EntityFootprint.Slots(entity, type) : EntityFootprint.Slots(entity, type, root, Map.EntityTypes[root.Type]);
@@ -372,9 +379,7 @@ public sealed partial class LevelMapEditor
       foreach (var id in candidates)
       {
         if (overlaps.ContainsKey(id)) continue;
-        var other = Map.Entities[id - 1];
-        if (StackingRules.RootOf(Map, other) is not { } otherRoot || otherRoot.Id == ownRoot.Id) continue;
-        if (DrawnOverlapRules.Of(Map, other, Map.EntityTypes[other.Type], otherRoot) is not { } participant) continue;
+        if (ParticipantOf(id, exceptRootId: ownRoot.Id) is not { } participant) continue;
         if (DrawnOverlapRules.Overlap(claimant, participant) is { } cell) overlaps.Add(id, cell);
       }
     }
@@ -408,7 +413,7 @@ public sealed partial class LevelMapEditor
   /// <summary>
   /// One stack overlap error per live <see cref="EnOccupancy.Body"/> entity carried by the same root whose box overlaps
   /// the entity's (exact test), ascending id, except the entity's own supports below it, which it rests on or stands
-  /// inside. Nothing for an entity without a body.
+  /// inside, and any whose footprint can't be computed (a broken map). Nothing for an entity without a body.
   /// </summary>
   private void CollectStackOverlaps(LilEntity entity, LilEntityType type, LilEntity root, IssueCollector issues)
   {
@@ -419,7 +424,8 @@ public sealed partial class LevelMapEditor
       if (below.Contains(otherId)) continue;
       var other = Map.Entities[otherId - 1];
       var otherType = Map.EntityTypes[other.Type];
-      if ((otherType.Occupancy & EnOccupancy.Body) == 0 || !StackingRules.BoxesOverlap(entity, type, other, otherType)) continue;
+      if ((otherType.Occupancy & EnOccupancy.Body) == 0 || !EntityFootprint.CanCompute(other, otherType)) continue;
+      if (!StackingRules.BoxesOverlap(entity, type, other, otherType)) continue;
       issues.Error(EnIssueCode.MapEntityStackOverlap, $"The entity overlaps live entity {otherId}, carried by the same root {root.Id}.",
         LilIssueSubject.Entity(otherId));
     }
@@ -438,12 +444,25 @@ public sealed partial class LevelMapEditor
       if (Map.Entities[id - 1].Support == 0) candidates.UnionWith(CarriedOn(id));
     foreach (var id in candidates)
     {
-      var other = Map.Entities[id - 1];
-      if (StackingRules.RootOf(Map, other) is not { } otherRoot) continue;
-      if (DrawnOverlapRules.Of(Map, other, Map.EntityTypes[other.Type], otherRoot) is not { } participant) continue;
+      if (ParticipantOf(id) is not { } participant) continue;
       if (ReservationRules.SpillHit(keep, participant.Cells, participant.DrawnMin, participant.DrawnMax) is { } cell) result.Add(id, cell);
     }
     return result;
+  }
+
+  /// <summary>
+  /// A live entity as the drawn overlap test sees it (<see cref="DrawnOverlapRules.Of"/>), or null when it takes no part.
+  /// On a broken map that includes an entity whose own footprint can't be computed or without a sound root
+  /// (<see cref="StackingRules.SoundRootOf"/>): the support index lists such entities, though they claim nothing.
+  /// </summary>
+  /// <param name="id">Id of the live entity.</param>
+  /// <param name="exceptRootId">Root whose entities (itself included) take no part; 0 for none.</param>
+  private DrawnOverlapRules.Participant? ParticipantOf(int id, int exceptRootId = 0)
+  {
+    var entity = Map.Entities[id - 1];
+    var type = Map.EntityTypes[entity.Type];
+    if (!EntityFootprint.CanCompute(entity, type) || StackingRules.SoundRootOf(Map, entity) is not { } root || root.Id == exceptRootId) return null;
+    return DrawnOverlapRules.Of(Map, entity, type, root);
   }
 
   /// <summary>The live features whose drawn boxes spill out of their boxes into a kept box, ascending id.</summary>
@@ -505,7 +524,7 @@ public sealed partial class LevelMapEditor
   }
 
   /// <summary>
-  /// The slots of an entity, or false when its space, type or footprint input is broken, or when it is carried with an unfit support or a root whose footprint can't be computed
+  /// The slots of an entity, or false when its space, type or footprint input is broken, or when it is carried with an unfit support or without a sound root (<see cref="StackingRules.SoundRootOf"/>)
   /// (it claims nothing then). A support removed in the same group still counts, so release matches hold.
   /// </summary>
   private bool TryGetSlots(LilEntity entity, out IReadOnlyList<LilSlotRef> slots)
@@ -522,10 +541,8 @@ public sealed partial class LevelMapEditor
     }
 
     if (StackingRules.SupportProblem(Map, entity, type) is not null) return false;
-    if (StackingRules.RootOf(Map, entity, allowRemoved: true) is not { } root || root.Type >= Map.EntityTypes.Count) return false;
-    var rootType = Map.EntityTypes[root.Type];
-    if (!EntityFootprint.CanCompute(root, rootType)) return false;
-    slots = EntityFootprint.Slots(entity, type, root, rootType);
+    if (StackingRules.SoundRootOf(Map, entity, allowRemoved: true) is not { } root) return false;
+    slots = EntityFootprint.Slots(entity, type, root, Map.EntityTypes[root.Type]);
     return true;
   }
 

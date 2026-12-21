@@ -704,4 +704,95 @@ public sealed class LevelMapEditorStackingTests
       AssertSingle(issues, EnIssueCode.MapEntityNotOnSurface, LilIssueSubject.Entity(box));
     }
   }
+
+  /// <summary>Loaded maps with a broken chain or a carried entity that can't be computed: the editor works around them.</summary>
+  public sealed class BrokenChainTests
+  {
+    /// <summary>Every fault below the middle of a chain.</summary>
+    public static TheoryData<string> Faults() => [.. ChainFaults];
+
+    [Theory]
+    [MemberData(nameof(Faults))]
+    public void AddEntity_OnABrokenChain_IsRefusedWithAnIssue(string fault)
+    {
+      // Arrange: A loaded map whose crate stands on a faulty chain.
+      var editor = new LevelMapEditor(CreateChain(fault), WorldSeed);
+      var keys = On(ChainMiddleId, Keys, new Vector3(1.7f, 1.5f, ChainTop), new LilPoint(1, 1, 1));
+
+      // Act: Ask about keys on the crate, beside the lamp.
+      var issues = editor.FindEntityConflicts(keys);
+
+      // Assert: The crate can't carry them; adding is refused and changes nothing.
+      AssertSingle(issues, EnIssueCode.MapEntitySupportInvalid, LilIssueSubject.Entity(ChainMiddleId));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddEntity(keys));
+    }
+
+    [Fact]
+    public void AddEntity_OnASoundChain_IsAllowed()
+    {
+      // Arrange: The same chain without a fault, loaded.
+      var editor = new LevelMapEditor(CreateChain(), WorldSeed);
+
+      // Act: Ask about the same keys.
+      var issues = editor.FindEntityConflicts(On(ChainMiddleId, Keys, new Vector3(1.7f, 1.5f, ChainTop), new LilPoint(1, 1, 1)));
+
+      // Assert: Allowed.
+      Assert.True(issues.Count == 0, $"Issues: {string.Join("; ", issues.Select(issue => issue.Message))}");
+    }
+
+    [Fact]
+    public void AddEntity_OnASupportAtNaN_IsRefusedWithAnIssue()
+    {
+      // Arrange: The crate at NaN on a sound table.
+      var map = CreateChain();
+      map.Entities[ChainMiddleId - 1].Position = new Vector3(float.NaN);
+      var editor = new LevelMapEditor(map, WorldSeed);
+
+      // Act: Ask about keys on the crate.
+      var issues = editor.FindEntityConflicts(On(ChainMiddleId, Keys, new Vector3(1.7f, 1.5f, ChainTop), new LilPoint(1, 1, 1)));
+
+      // Assert: A support whose footprint is unknown carries nothing.
+      AssertSingle(issues, EnIssueCode.MapEntitySupportInvalid, LilIssueSubject.Entity(ChainMiddleId));
+    }
+
+    [Theory]
+    [InlineData("entity")]
+    [InlineData("reservation")]
+    [InlineData("carried")]
+    [InlineData("feature")]
+    public void Add_NearASoundTableCarryingAnItemAtNaN_IsAllowed(string added)
+    {
+      // Arrange: A loaded map with keys at NaN on the table in cell (1, 1, 0).
+      var map = WithTable(out var table).Map;
+      new LevelMapEditor(map, WorldSeed).AddEntity(OnTable(table, Keys, 1.3f, 1.5f));
+      map.Entities[1].Position = new Vector3(float.NaN);
+      var editor = new LevelMapEditor(map, WorldSeed);
+      var beside = Grid(Nightstand, new Vector3(2.5f, 1.5f, 0f), new LilPoint(2, 1, 0));
+
+      // Act: Ask about something next to the table, or on it.
+      var issues = added switch
+      {
+        "entity" => editor.FindEntityConflicts(beside),
+        "reservation" => editor.FindEntityConflicts(beside with { Kind = EnEntityKind.Reserve }),
+        "carried" => editor.FindEntityConflicts(OnTable(table, Lamp, 1.6f, 1.5f)),
+        _ => editor.FindFeatureConflicts(new LilFeatureSpec { SpaceId = Space, Kind = EnFeatureKind.Ladder, Box = TestMaps.Box(2, 1, 0, 2, 1, 1) }),
+      };
+
+      // Assert: The keys claim nothing, so they are in nobody's way.
+      Assert.True(issues.Count == 0, $"{added}: {string.Join("; ", issues.Select(issue => issue.Message))}");
+    }
+
+    [Fact]
+    public void AddEntity_NearARootCarryingIntoAnotherSpace_IgnoresTheCarried()
+    {
+      // Arrange: The table stands in space 2, its crate and lamp in space 1, in the same cells.
+      var editor = new LevelMapEditor(CreateChain("space"), WorldSeed);
+
+      // Act: Ask about keys in space 2, where the crate would be.
+      var issues = editor.FindEntityConflicts(Grid(Keys, new Vector3(1.5f, 1.5f, TableTop + 0.4f), new LilPoint(1, 1, 1)) with { SpaceId = 2 });
+
+      // Assert: Things in another space are in nobody's way.
+      Assert.True(issues.Count == 0, $"Issues: {string.Join("; ", issues.Select(issue => issue.Message))}");
+    }
+  }
 }

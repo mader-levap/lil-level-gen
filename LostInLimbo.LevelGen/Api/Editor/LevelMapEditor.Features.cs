@@ -255,9 +255,7 @@ public sealed partial class LevelMapEditor
       if (Map.Entities[id - 1].Support == 0) candidates.UnionWith(CarriedOn(id));
     foreach (var id in candidates)
     {
-      var entity = Map.Entities[id - 1];
-      if (StackingRules.RootOf(Map, entity) is not { } root) continue;
-      if (DrawnOverlapRules.Of(Map, entity, Map.EntityTypes[entity.Type], root) is not { } participant) continue;
+      if (ParticipantOf(id) is not { } participant) continue;
       if (FeatureFitRules.EntityHits(participant, feature, drawn)) hits.Add(id, false);
     }
     foreach (var id in _occupancy.FindReservationHolders(space.Id, EntityPlacementRules.DrawnCells(feature.Box, drawn.Min, drawn.Max)))

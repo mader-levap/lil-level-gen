@@ -305,7 +305,7 @@ internal static partial class MapObjectChecks
   /// id order, so each pair is reported once, at the later id. A carried
   /// entity with a fit support claims its slots outside its root's footprint, and its body is tested exactly against
   /// the others on that root, except its own supports below (<see cref="EnIssueCode.MapEntityStackOverlap"/>; subjects:
-  /// the entity, the earlier one); with an unfit support it claims nothing.
+  /// the entity, the earlier one); with an unfit support or a root that isn't checkable it claims nothing.
   /// </summary>
   private static void CheckEntityCollisions(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
@@ -324,8 +324,8 @@ internal static partial class MapObjectChecks
       LilEntity? root = null;
       if (entity.Support != 0)
       {
-        if (!IsCarriedCheckable(map, entity, type)) continue;
-        root = StackingRules.RootOf(map, entity)!;
+        root = CheckableRootOf(map, entity, type);
+        if (root is null) continue;
       }
 
       var slots = root is null ? EntityFootprint.Slots(entity, type) : EntityFootprint.Slots(entity, type, root, map.EntityTypes[root.Type]);
@@ -441,7 +441,10 @@ internal static partial class MapObjectChecks
     }
   }
 
-  /// <summary>The id of the entity on the grid at the bottom of a checkable entity's chain: its own when it isn't carried.</summary>
+  /// <summary>
+  /// The id of the entity on the grid at the bottom of a collision participant's chain: its own when it isn't carried.
+  /// Every participant has a root (<see cref="CheckableRootOf"/>).
+  /// </summary>
   private static int RootIdOf(LilMap map, LilEntity entity) => entity.Support == 0 ? entity.Id : StackingRules.RootOf(map, entity)!.Id;
 
   /// <summary>
@@ -473,11 +476,15 @@ internal static partial class MapObjectChecks
     StackingRules.TypeProblem(type.BoxMin, type.BoxMax, type.Occupancy, type.Surfaces, type.RestFaces, isEntryZero: type.Id == 0) is not null;
 
   /// <summary>
-  /// Whether a carried entity takes part in collision: its support is fit and the support's placement is checkable.
-  /// Otherwise it claims nothing (its problems are reported by <see cref="CheckEntitySupport"/>).
+  /// The root of a carried entity that takes part in collision: its support is fit, and the placement of both its
+  /// support and its root is checkable (its slots and drawn box depend on the root). Null otherwise: it claims nothing
+  /// then, and the fault is reported at the entity that has it.
   /// </summary>
-  private static bool IsCarriedCheckable(LilMap map, LilEntity entity, LilEntityType type) =>
-    StackingRules.SupportProblem(map, entity, type) is null && IsPlacementCheckable(map, map.Entities[entity.Support - 1]);
+  private static LilEntity? CheckableRootOf(LilMap map, LilEntity entity, LilEntityType type)
+  {
+    if (StackingRules.SupportProblem(map, entity, type) is not null || !IsPlacementCheckable(map, map.Entities[entity.Support - 1])) return null;
+    return StackingRules.SoundRootOf(map, entity) is { } root && IsPlacementCheckable(map, root) ? root : null;
+  }
 
   /// <summary>
   /// Live object links: a defined kind other than <see cref="EnObjectLinkKind.None"/> (<see cref="EnIssueCode.MapEnumUndefined"/>);

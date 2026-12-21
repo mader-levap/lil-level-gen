@@ -25,7 +25,7 @@ Baseline:
 | BUG-04 | Medium | Fixed | World writer saves files its reader refuses |
 | BUG-05 | Medium | Fixed | Two bodies on opposite sides of a thin wall count as overlapping |
 | BUG-06 | Medium | Fixed | An `Open` passage counts as realized where the areas touch only through solid cells |
-| BUG-07 | Medium | Confirmed | Map validator crashes on a broken chain of carried entities |
+| BUG-07 | Medium | Fixed | Map validator crashes on a broken chain of carried entities |
 | BUG-08 | Medium | Confirmed | Large but valid config numbers overflow |
 | BUG-09 | Medium | Confirmed | A two-passage secret breaks its own `MaxEdges` of 1 |
 | BUG-10 | Medium | Confirmed | Linear builder accepts `MaxEdges = 1` but can't honour it |
@@ -38,10 +38,9 @@ Baseline:
 
 Suggested order of fixing:
 
-1. BUG-01 to BUG-06: done.
-2. BUG-07: a small, separate fix in the map code.
-3. BUG-08 to BUG-10: config limits. Only hand-written configs are known to trigger them; no sweep run did.
-4. The rest whenever convenient.
+1. BUG-01 to BUG-07: done.
+2. BUG-08 to BUG-10: config limits. Only hand-written configs are known to trigger them; no sweep run did.
+3. The rest whenever convenient.
 
 ## Progress
 
@@ -120,14 +119,17 @@ Suggested order of fixing:
 
 ### BUG-07: Map validator crashes on a broken chain of carried entities
 
-- Severity: Medium (a broken map is exactly what the validator is for). Status: Confirmed.
+- Severity: Medium (a broken map is exactly what the validator is for). Status: Fixed.
 - Where: `Internal/Generator/Map/Validator/MapObjectChecks.Areas.cs:479` (`IsCarriedCheckable`), used at `:327`; `:445` (`RootIdOf`) relies on the same assumption.
 - What: only the direct support is checked, but the slots are computed from the root of the chain.
 - Scenario: E3 stands on E2, which stands on E1.
   - `E2.Support` set to an invalid id (5): `ArgumentException`, "Entity 3 is carried by entity 2; its slots depend on its root...".
   - `E1.Position.X = NaN`: `ArgumentException`, "Entity 1 has a non-finite position...".
-- Fix: also require that the root exists and that its placement can be checked.
-- Test: both maps; expect reported issues and no exception.
+- Also found while fixing:
+  - A root in another space than what it carries crashed the validator too.
+  - The map editor had the same gap. Loading a map with a root in another space threw; so did placing an item on a broken chain, and adding anything near a sound table that carries an item at NaN. An item at NaN was also reported as overlapping everything else on its table.
+- Fix: a carried entity takes part only with a sound root (`StackingRules.SoundRootOf`: found, in the same space, footprint computable), and in the validator only when the root's placement can be checked. Otherwise it claims nothing. The editor refuses to place things on a broken chain with `MapEntitySupportInvalid`.
+- Test: both maps, and every other fault of the root; expect reported issues and no exception.
 
 ### BUG-08: Large but valid config numbers overflow
 
