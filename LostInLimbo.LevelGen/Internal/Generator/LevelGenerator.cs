@@ -97,6 +97,12 @@ internal sealed class LevelGenerator
   private float _mapFraction;
 
   /// <summary>
+  /// Test-only hook invoked at every step boundary after the pause check and before the token check - the
+  /// window in which a cancellation may still be overridden by a pause. Null in production.
+  /// </summary>
+  internal Action? StopCheckTestHook { get; set; }
+
+  /// <summary>
   /// World seed of this generator's run, reported in every status it publishes
   /// (see <see cref="GenerationStatus.Seed"/>).
   /// </summary>
@@ -211,12 +217,12 @@ internal sealed class LevelGenerator
   }
 
   /// <summary>
-  /// Publishes a terminal status snapshot for a run that is no longer executing, applying
-  /// pause precedence and consuming any pending pause request.
+  /// Publishes a terminal status snapshot for a run that is no longer executing, consuming any
+  /// pending pause request. A cancelled run ends through <see cref="TryPublishCancelled"/> instead.
   /// </summary>
   /// <remarks>
   /// Takes <see cref="_pauseGate"/> itself, so callers must not hold it:
-  /// the pause flag is rewritten and cleared together with the publish, so a request accepted
+  /// the pause flag is cleared together with the publish, so a request accepted
   /// by <see cref="TryRequestPause"/> always belongs to the run that publishes next, and no
   /// stale pause leaks into a later run. Paused, finished and validation-failed results (see
   /// <see cref="EnGenResultExtensions.CarriesWorld"/>) carry
@@ -235,15 +241,36 @@ internal sealed class LevelGenerator
     _stopwatch.Stop();
     lock (_pauseGate)
     {
-      // Pause has precedence over cancellation only; Finished, ValidationError and Error
-      // always stand: a validation failure reports its graph, not a pause, and a failure or
-      // completion has no work to pause.
-      if (_pauseRequested && result == EnGenResult.Cancelled) result = EnGenResult.Paused;
-
+      // A pending pause never changes these results: a validation failure reports its graph,
+      // not a pause, and a failure or completion has no work to pause.
       _pauseRequested = false;
       if (result == EnGenResult.Finished) _completion = 1.0f;
       var world = result.CarriesWorld() ? WorldCopy.Copy(_world) : null;
       _statusStore.Publish(BuildStatus(result, error), world);
+    }
+  }
+
+  /// <summary>
+  /// Ends the run as <see cref="EnGenResult.Cancelled"/> (without a world), unless a pause is pending.
+  /// </summary>
+  /// <remarks>
+  /// The only place that decides between pause and cancellation once a cancellation was seen. The
+  /// decision is final: after true, <see cref="TryRequestPause"/> refuses; after false, the pause
+  /// request stays pending until <see cref="PublishTerminal"/> consumes it.
+  /// </remarks>
+  /// <returns>
+  /// True if the run was published as cancelled; false if a pause takes precedence, so nothing was
+  /// published and the caller must end the run as <see cref="EnGenResult.Paused"/>.
+  /// </returns>
+  private bool TryPublishCancelled()
+  {
+    lock (_pauseGate)
+    {
+      if (_pauseRequested) return false;
+
+      _stopwatch.Stop();
+      _statusStore.Publish(BuildStatus(EnGenResult.Cancelled));
+      return true;
     }
   }
 
@@ -291,18 +318,24 @@ internal sealed class LevelGenerator
     _statusStore.Publish(BuildStatus(EnGenResult.Running));
     try
     {
-      // First checkpoint: a token cancelled before the run got going ends it right away.
-      cancellationToken.ThrowIfCancellationRequested();
+      EnGenResult genResult;
+      try
+      {
+        // First checkpoint: a token cancelled before the run got going ends it right away.
+        cancellationToken.ThrowIfCancellationRequested();
+        genResult = RunGeneration(cancellationToken);
+      }
+      catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+      {
+        // Only our own token maps to Cancelled; an unrelated OperationCanceledException
+        // still falls through to the generic handler below and reports an error.
+        if (TryPublishCancelled()) return;
 
-      EnGenResult genResult = RunGeneration(cancellationToken);
+        // A pause takes precedence, so the world gets published: realize it like any other stop in the map phase.
+        if (_world.Phase == EnPhase.Map) NewMapGenerator().Realize();
+        genResult = EnGenResult.Paused;
+      }
       PublishTerminal(genResult); // Finished, Paused or ValidationError here.
-    }
-    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-    {
-      // Only our own token maps to Cancelled; an unrelated OperationCanceledException
-      // still falls through to the generic handler below and reports an error.
-      // A pending pause request rewrites Cancelled to Paused inside PublishTerminal.
-      PublishTerminal(EnGenResult.Cancelled);
     }
     catch (Exception exception)
     {
@@ -361,8 +394,8 @@ internal sealed class LevelGenerator
   /// </summary>
   /// <remarks>
   /// The pause is checked first, so a run with both pending stops as a pause here; a
-  /// cancellation that wins elsewhere is still rewritten to <see cref="EnGenResult.Paused"/>
-  /// by <see cref="PublishTerminal"/>.
+  /// cancellation seen here or elsewhere still gives way to a pause requested before
+  /// <see cref="TryPublishCancelled"/> ends the run.
   /// </remarks>
   /// <param name="cancellationToken">Token governing this run.</param>
   /// <returns>True when a pause is pending and the run should end.</returns>
@@ -371,6 +404,7 @@ internal sealed class LevelGenerator
   {
     // Pause checkpoint: a request pending before the next step starts ends the run.
     if (_pauseRequested) return true;
+    StopCheckTestHook?.Invoke();
     // Cancellation checkpoint: a token cancelled before the next step starts ends the run.
     cancellationToken.ThrowIfCancellationRequested();
     return false;
@@ -444,7 +478,8 @@ internal sealed class LevelGenerator
   /// </para>
   /// <para>
   /// Every stop in the map phase realizes the map (<see cref="MapGenerator.Realize"/>): a pause, a used-up step
-  /// budget or completion (before finalization validates it). A failed step or a cancellation does not.
+  /// budget or completion (before finalization validates it). A failed step or a cancellation does not; when a
+  /// pause overrides the cancellation, <see cref="Execute"/> realizes instead.
   /// </para>
   /// </remarks>
   /// <exception cref="InvalidOperationException">

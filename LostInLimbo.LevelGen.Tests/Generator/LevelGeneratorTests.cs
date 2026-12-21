@@ -1143,6 +1143,88 @@ public sealed class LevelGeneratorTests
       MapCompare.EqualIgnoringOrderAndRevisions(PublishedWorld(fullStore).Map, PublishedWorld(steppedStore).Map);
     }
 
+    /// <summary>
+    /// Runs a new generator and cancels it at the given step boundary, just after its pause check.
+    /// </summary>
+    /// <param name="checkpoint">1-based step boundary: 1 prepass, 2 graph, 3-6 map steps, 7 finalization.</param>
+    /// <param name="requestPause">True to request a pause right after the cancel.</param>
+    /// <returns>The generator, its status store and whether the pause was accepted.</returns>
+    private static (LevelGenerator Generator, GenerationStatusStore Store, bool PauseAccepted) RunCancelledAt(int checkpoint, bool requestPause)
+    {
+      var statusStore = new GenerationStatusStore();
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
+      var generator = new LevelGenerator(EnRunKind.All, DefaultConfig(), statusStore);
+      using var cancellationTokenSource = new CancellationTokenSource();
+      var reached = 0;
+      var accepted = false;
+      generator.StopCheckTestHook = () =>
+      {
+        if (++reached != checkpoint) return;
+        cancellationTokenSource.Cancel();
+        if (requestPause) accepted = generator.TryRequestPause();
+      };
+      generator.Execute(cancellationTokenSource.Token);
+      generator.StopCheckTestHook = null;
+      Assert.True(reached == checkpoint, $"Run stopped at checkpoint {reached}, expected {checkpoint}.");
+      return (generator, statusStore, accepted);
+    }
+
+    [Theory]
+    [InlineData(1, EnPhase.Prepass, 0)]
+    [InlineData(2, EnPhase.Graph, 0)]
+    [InlineData(3, EnPhase.Map, 0)]
+    [InlineData(4, EnPhase.Map, 1)]
+    [InlineData(5, EnPhase.Map, 2)]
+    [InlineData(6, EnPhase.Map, 3)]
+    [InlineData(7, EnPhase.Finalization, 4)]
+    public void Execute_PauseRightAfterCancel_PublishesRealizedMapAndResumes(int checkpoint, EnPhase phase, long steps)
+    {
+      // Arrange: An uninterrupted run to compare with.
+      var fullStore = new GenerationStatusStore();
+      Assert.True(fullStore.TryBeginRun(), "TryBeginRun was refused.");
+      new LevelGenerator(EnRunKind.All, DefaultConfig(), fullStore).Execute();
+
+      // Act: Cancel at the checkpoint, with a pause requested before the result is published.
+      var (generator, statusStore, accepted) = RunCancelledAt(checkpoint, requestPause: true);
+
+      // Assert: The pause wins, and the published world stopped there with up-to-date pieces.
+      Assert.True(accepted, "Pause request was refused.");
+      Assert.True(statusStore.Current.Result == EnGenResult.Paused, $"Result: {statusStore.Current.Result}, error: {statusStore.Current.Error}.");
+      Assert.True(statusStore.Current.Error is null, $"Error: {statusStore.Current.Error}.");
+      var world = PublishedWorld(statusStore);
+      Assert.True(world.Phase == phase && world.Stats.Steps == steps, $"Stopped in {world.Phase} after {world.Stats.Steps} steps.");
+      var stale = MapCompare.StaleChunks(world.Map);
+      Assert.True(stale.Count == 0, $"Stale chunks: {string.Join(", ", stale)}.");
+
+      // Act: Resume without interruptions.
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
+      generator.Execute();
+
+      // Assert: The run finishes with the map of the uninterrupted run.
+      Assert.True(statusStore.Current.Result == EnGenResult.Finished, $"Resumed result: {statusStore.Current.Result}.");
+      MapCompare.EqualIgnoringOrderAndRevisions(PublishedWorld(fullStore).Map, PublishedWorld(statusStore).Map);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void Execute_CancelWithoutPause_PublishesCancelledWithoutWorld(int checkpoint)
+    {
+      // Act: Cancel at the checkpoint; nobody requests a pause.
+      var (generator, statusStore, _) = RunCancelledAt(checkpoint, requestPause: false);
+
+      // Assert: The run is cancelled, hides its world and can no longer be paused.
+      Assert.True(statusStore.Current.Result == EnGenResult.Cancelled, $"Result: {statusStore.Current.Result}.");
+      Assert.True(statusStore.CurrentSnapshot.World is null, "A cancelled run published its world.");
+      Assert.False(generator.TryRequestPause(), "A cancelled run accepted a pause request.");
+      Assert.True(statusStore.Current.Result == EnGenResult.Cancelled, $"Result after the pause request: {statusStore.Current.Result}.");
+    }
+
     [Fact]
     public void Execute_CancelledBeforeMapStep_LeavesMapUnchanged()
     {

@@ -29,7 +29,7 @@ Baseline:
 | BUG-08 | Medium | Fixed | Large but valid config numbers overflow |
 | BUG-09 | Medium | Fixed | A two-passage secret breaks its own `MaxEdges` of 1 |
 | BUG-10 | Medium | Fixed | Linear builder accepts `MaxEdges = 1` but can't honour it |
-| BUG-11 | Low | By reading | Pausing just after a cancel can publish a map without up-to-date pieces |
+| BUG-11 | Low | Fixed | Pausing just after a cancel can publish a map without up-to-date pieces |
 | BUG-12 | Low | Confirmed | Elapsed time drops to zero when a run is resumed |
 | BUG-13 | Low | Confirmed | Text seed with a broken Unicode character fails with an undocumented exception |
 | BUG-14 | Low | Confirmed | Pictures: `draw --out x.png` deletes the picture it just wrote |
@@ -38,7 +38,7 @@ Baseline:
 
 Suggested order of fixing:
 
-1. BUG-01 to BUG-10: done.
+1. BUG-01 to BUG-11: done.
 2. The rest whenever convenient.
 
 ## Progress
@@ -167,11 +167,11 @@ Suggested order of fixing:
 
 ### BUG-11: Pausing just after a cancel can publish a map without up-to-date pieces
 
-- Severity: Low (tiny time window). Status: By reading.
-- Where: `Internal/Generator/LevelGenerator.cs:241`, `:480`, `:497`.
+- Severity: Low (tiny time window). Status: Fixed.
+- Where: `Internal/Generator/LevelGenerator.cs` (`Execute`, `PublishTerminal`, `RunMap`).
 - What: a cancel seen at a map step boundary skips `Realize()`. If a pause request arrives before the result is published, `Cancelled` is rewritten to `Paused` and the unrealized world is published.
-- Fix: decide between pause and cancel once, where the run stops, or realize before publishing a rewritten pause.
-- Test: request the pause from a hook between the stop and the publish; expect `RealizedRevision` to cover every chunk.
+- Fix: `TryPublishCancelled` decides between pause and cancel once; when the pause wins, `Execute` realizes the map before publishing it.
+- Test: cancel, then request a pause, from a hook inside each step-boundary check; expect a paused world without stale chunks that resumes to the same map as an uninterrupted run.
 
 ### BUG-12: Elapsed time drops to zero when a run is resumed
 
