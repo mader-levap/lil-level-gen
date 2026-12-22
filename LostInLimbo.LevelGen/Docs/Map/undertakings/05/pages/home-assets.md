@@ -69,13 +69,14 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 
 ## Openings
 
-`Clear` gives width × height in metres, as a min–max range where the asset stretches. `Frame` is on the sides and top and keeps its width when the asset stretches (04, question 16); doors have no bottom frame. `OpeningClearance` (front / back) is in metres. Checked against F9's margins (feedback F10, 2026-12-20):
+`Clear` gives width × height in metres, one fixed size per asset (04, question 16). `Frame` is on the sides and top; doors have no bottom frame. `OpeningClearance` (front / back) is in metres. Checked against F9's margins (feedback F10, 2026-12-20):
 
 - **Height:** every opening fits its rect. A 1 × 3 doorway between a `slab.floor` and a `slab.roof` keeps 3 − 0.14 − 0.15 = 2.71 m for clear height plus frame (the tallest door needs 2.2 m); a 1 × 2 window in rows 1–2 keeps 1.85 m under the ceiling slab (it needs at most 1.56 m).
 - **Width:** a perpendicular wall at a rect's side takes half its thickness. So in a 1 m rect:
   - `home.door.bathroom` and `home.door.cage` (0.86 m with frames) fit beside a partition (0.94 m left) or a party wall (0.9 m);
   - `home.door.interior`, its lock variants and `home.door.glazed` (0.96 m), `home.door.entrance` (0.99 m) and the secret doors (1.0 m) fit only with no wall at either side;
   - `home.window.1x2` (0.86 m) fits beside a partition or party wall, not beside a 0.3 m exterior wall (0.85 m);
+  - `home.arch.1x3` (0.9 m) fits beside a partition or party wall; the two wider arches fit even between two party walls (1.8 m in 2 m, 2.7 m in 3 m);
   - a 1-cell corridor's end is trimmed on both sides: 0.88 m between partitions, 0.8 m between party walls.
 
   The sizes stay real; `OpeningCutter` places openings by fit (see `UNDERTAKING_05.md`, Framework), and H3 tests these statements.
@@ -95,7 +96,9 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 | `home.door.electric` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | `g.lock.fuse` (dead without power) |
 | `home.door.chained` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | `g.lock.multi`: chains and padlocks |
 | `home.door.bolted` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | `g.oneway`: bolt on one side, no handle on the other |
-| `home.arch` | Arch | 1–3 × 3 | 0.8–2.6 × 2.1–2.3 | 0.05 | 0.6 / 0.6 | living to dining, halls |
+| `home.arch.1x3` | Arch | 1 × 3 | 0.8 × 2.1 | 0.05 | 0.6 / 0.6 | halls |
+| `home.arch.2x3` | Arch | 2 × 3 | 1.7 × 2.2 | 0.05 | 0.6 / 0.6 | living to dining, halls |
+| `home.arch.3x3` | Arch | 3 × 3 | 2.6 × 2.3 | 0.05 | 0.6 / 0.6 | living to dining |
 | `home.window.1x2` | Window | 1 × 2 | 0.7 × 1.4 | 0.08 | 0 / 0.6 | default for `ExteriorWall`; joinable (parts) |
 | `home.window.2x2` | Window | 2 × 2 | 1.6 × 1.4 | 0.1 | 0 / 0.6 | living rooms |
 | `home.window.small` | Window | 1 × 1 | 0.6 × 0.6 | 0.08 | 0 / 0.3 | bathrooms, cellars |
