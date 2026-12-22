@@ -216,7 +216,7 @@ internal static partial class TestMaps
       {
         Key = asset, Variant = 2, SpaceId = MainSpace, Position = new Vector3(-3f, -1f, 0f), Rotation = new Quaternion(0f, 0f, 1f, 0f),
         Scale = new Vector3(1f, 2f, 1f), Source = new LilPieceSource(EnPieceSource.Cells, Box(-3, -1, 0, -3, -1, 1), null, 0),
-        Finishes = new LilPieceFinishes(plasterFinish, plasterFinish, plasterFinish),
+        Finishes = new LilPieceFinishes(plasterFinish, plasterFinish, plasterFinish), HiddenSides = EnPieceSides.MinX | EnPieceSides.MaxZ,
       });
       editor.AddPiece(new LilPieceSpec { Key = asset, SpaceId = MainSpace, Source = new LilPieceSource(EnPieceSource.Faces, null, WindowRect, 0) });
       editor.AddPiece(new LilPieceSpec { Key = asset, SpaceId = MainSpace, Source = new LilPieceSource(EnPieceSource.Opening, null, null, 1) });

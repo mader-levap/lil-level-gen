@@ -185,7 +185,7 @@ internal sealed class HousePlan
   /// <summary>Add a boundary type.</summary>
   private ushort Type(string key, EnBoundaryKind kind, float thickness) => Editor.AddBoundaryType(new LilBoundaryTypeSpec
   {
-    Key = key, Kind = kind, Flags = EnBoundaryFlags.BlocksMovement, Thickness = thickness,
+    Key = key, Kind = kind, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = thickness,
   });
 
   #endregion

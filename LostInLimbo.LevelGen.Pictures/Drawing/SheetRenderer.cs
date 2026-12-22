@@ -128,7 +128,9 @@ internal static class SheetRenderer
     var view = new BoxView(figure.View, scale, top + new Vector2(0, (height - (max.Y - min.Y)) / 2) - min);
     canvas.Group(id, () =>
     {
-      BoxPainter.Draw(canvas, figure.Boxes.Select(box => box.Turned(figure.Turns)).ToList(), view);
+      var boxes = figure.Boxes.Select(box => box.Turned(figure.Turns)).ToList();
+      if (figure.HasSeparateBoxes) SeparateBoxPainter.Draw(canvas, boxes, view);
+      else BoxPainter.Draw(canvas, boxes, view);
       foreach (var mark in figure.Marks) DrawMark(canvas, mark, figure.Turns, view);
     });
     if (figure.CloseUp is { } closeUp)

@@ -292,6 +292,7 @@ internal static class MapBinaryWriter
     writer.Write(piece.Finishes.X);
     writer.Write(piece.Finishes.Y);
     writer.Write(piece.Finishes.Z);
+    WriteFlags(writer, piece.HiddenSides, "LilPiece.HiddenSides");
   }
 
   #endregion

@@ -390,7 +390,7 @@ public enum EnIssueCode : ushort
   MapEntityReserveClaimsNothing,
   /// <summary>A piece's source fields don't fit its kind, or its source object lies in another space.</summary>
   MapPieceSourceInvalid,
-  /// <summary>A piece has no asset key, a negative variant, or a scale component ≤ 0.</summary>
+  /// <summary>A piece has no asset key, a negative variant, a scale component ≤ 0, or hidden sides that are undefined or not allowed for its source.</summary>
   MapPieceValueInvalid,
   /// <summary>An id list inside an object (area tags or children, passage elements) is not strictly ascending.</summary>
   MapIdListNotAscending,

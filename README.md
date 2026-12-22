@@ -183,7 +183,7 @@ dotnet run --project LostInLimbo.LevelGen.Pictures -p:LibraryDir=<absolute path 
 dotnet run --project LostInLimbo.LevelGen.Pictures -- draw filler-direction-effects --before before.boxes.txt
 ```
 
-A version older than the tool first needs the line `<InternalsVisibleTo Include="LostInLimbo.LevelGen.Pictures" />` in its project file.
+A version older than the tool first needs the line `<InternalsVisibleTo Include="LostInLimbo.LevelGen.Pictures" />` in its project file. The tool reads `LilPiece.HiddenSides`, so for versions before 0.0.41 use the tool as it was then (from the same git worktree).
 
 ### Profiling
 

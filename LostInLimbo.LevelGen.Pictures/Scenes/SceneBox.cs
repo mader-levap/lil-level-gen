@@ -1,4 +1,5 @@
 using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 
 namespace LostInLimbo.LevelGen.Pictures.Scenes;
 
@@ -27,6 +28,15 @@ internal sealed record SceneBox(EnBoxKind Kind, Vector3 Min, Vector3 Max, string
   /// <summary>Slack when comparing positions, metres.</summary>
   public const float Tolerance = 1e-4f;
 
+  /// <summary>Index of the library's piece it belongs to: a panel can have two boxes. Not kept in a <see cref="BoxFile"/>.</summary>
+  public int Piece { get; init; }
+
+  /// <summary>
+  /// Its sides, along the scene's axes, that nobody can see: those the library calls hidden, and the one between a panel's two
+  /// boxes. Not kept in a <see cref="BoxFile"/>.
+  /// </summary>
+  public EnPieceSides HiddenSides { get; init; }
+
   /// <summary>The finish of the sides perpendicular to an axis (0 X, 1 Y, 2 Z).</summary>
   public string Finish(int axis) => axis switch
   {
@@ -44,6 +54,9 @@ internal sealed record SceneBox(EnBoxKind Kind, Vector3 Min, Vector3 Max, string
     Min.X >= min.X - Tolerance && Min.Y >= min.Y - Tolerance && Min.Z >= min.Z - Tolerance
     && Max.X <= max.X + Tolerance && Max.Y <= max.Y + Tolerance && Max.Z <= max.Z + Tolerance;
 
+  /// <summary>The box moved by an offset.</summary>
+  public SceneBox Moved(Vector3 offset) => this with { Min = Min + offset, Max = Max + offset };
+
   /// <summary>The box after quarter turns about the Z axis (+X to +Y), so that a view shows its other sides.</summary>
   /// <param name="turns">Number of turns; may be negative.</param>
   public SceneBox Turned(int turns)
@@ -54,9 +67,20 @@ internal sealed record SceneBox(EnBoxKind Kind, Vector3 Min, Vector3 Max, string
       box = box with
       {
         Min = new Vector3(-box.Max.Y, box.Min.X, box.Min.Z), Max = new Vector3(-box.Min.Y, box.Max.X, box.Max.Z),
-        FinishX = box.FinishY, FinishY = box.FinishX,
+        FinishX = box.FinishY, FinishY = box.FinishX, HiddenSides = Turned(box.HiddenSides),
       };
     }
     return box;
+  }
+
+  /// <summary>Sides after a quarter turn: +X goes to +Y, +Y to -X.</summary>
+  private static EnPieceSides Turned(EnPieceSides sides)
+  {
+    var result = sides & (EnPieceSides.MinZ | EnPieceSides.MaxZ);
+    if ((sides & EnPieceSides.MinX) != 0) result |= EnPieceSides.MinY;
+    if ((sides & EnPieceSides.MaxX) != 0) result |= EnPieceSides.MaxY;
+    if ((sides & EnPieceSides.MinY) != 0) result |= EnPieceSides.MaxX;
+    if ((sides & EnPieceSides.MaxY) != 0) result |= EnPieceSides.MinX;
+    return result;
   }
 }

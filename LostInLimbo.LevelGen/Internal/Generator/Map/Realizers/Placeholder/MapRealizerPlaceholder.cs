@@ -45,6 +45,11 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 /// touches, by half that boundary's thickness, since logical positions lie on the grid planes. A carried entity
 /// (<see cref="LilEntity.Support"/>) takes its root's offset instead, and its piece is redone when its root's is.
 /// </para>
+/// <para>
+/// Hidden sides: at the end the sides of panels and fillers that other pieces or solid cells cover completely are marked
+/// (<see cref="LilPiece.HiddenSides"/>, <see cref="PlaceholderHiddenSides"/>). That may change, and stamp, pieces beside
+/// those redone.
+/// </para>
 /// </remarks>
 internal static class MapRealizerPlaceholder
 {
@@ -134,7 +139,15 @@ internal static class MapRealizerPlaceholder
     var dirty = DirtyChunks(map);
     if (dirty.Count == 0) return false;
 
-    editor.RemovePieces(piece => IsStale(map, dirty, piece));
+    var hidden = new PlaceholderHiddenSides(editor);
+    foreach (var (spaceId, chunks) in dirty) hidden.AddChanged(spaceId, chunks.Ordered);
+    editor.RemovePieces(piece =>
+    {
+      if (!IsStale(map, dirty, piece)) return false;
+      hidden.AddChanged(piece);
+      return true;
+    });
+    var firstNew = map.Pieces.Count;
     var joined = JoinedSides(map);
     var candidates = new FillerCandidates();
     var fillerKeys = new FillerKeyIds(editor);
@@ -154,6 +167,7 @@ internal static class MapRealizerPlaceholder
       if (entity.Removed || entity.Kind == EnEntityKind.Reserve || !dirty.ContainsKey(entity.SpaceId)) continue;
       if (TouchesEntity(map, dirty, entity) == true) AddEntityPiece(editor, entity);
     }
+    hidden.Update(firstNew);
     editor.MarkRealized();
     return true;
   }

@@ -41,6 +41,29 @@ public sealed class SceneTests
   }
 
   [Fact]
+  public void Boxes_House_HaveTheirHiddenSidesAlongTheScenesAxes()
+  {
+    // Arrange: without its roof, so that walls show their tops.
+    var scene = House().Remove(from x in Enumerable.Range(0, 2) from y in Enumerable.Range(0, 2) select Faces.Z(x, y, 0));
+
+    // Act
+    var panels = scene.Boxes().Where(box => box.Kind == EnBoxKind.Panel).ToList();
+    void AssertSides(EnPieceSides expected, Vector3 min, Vector3 max, string what)
+    {
+      var box = panels.Single(panel => IsAt(panel, min, max));
+      Assert.True(box.HiddenSides == expected, $"{what}: hidden {box.HiddenSides}, expected {expected}.");
+    }
+
+    // Assert: a wall block shows its large sides and its top; the floor's top half only its top.
+    AssertSides(EnPieceSides.MinY | EnPieceSides.MaxY | EnPieceSides.MinZ, new Vector3(1.75f, 0, -1), new Vector3(2.25f, 1, 0), "Wall toward X");
+    AssertSides(EnPieceSides.MinX | EnPieceSides.MaxX | EnPieceSides.MinZ, new Vector3(0, 1.75f, -1), new Vector3(1, 2.25f, 0), "Wall toward Y");
+    AssertSides(EnPieceSides.All & ~EnPieceSides.MaxZ, new Vector3(0, 0, -2), new Vector3(1, 1, -1.8f), "Upper half of the floor");
+    AssertSides(EnPieceSides.All & ~EnPieceSides.MinZ, new Vector3(0, 0, -2.2f), new Vector3(1, 1, -2), "Lower half of the floor");
+    // Assert: both halves belong to one piece.
+    Assert.True(panels.GroupBy(box => box.Piece).Count(piece => piece.Count() == 2) == 4, "Each of the 4 floor blocks is one piece.");
+  }
+
+  [Fact]
   public void Boxes_SlabWithAnOutsideBottom_HasTwoHalvesInTheirSidesFinishes()
   {
     // Arrange: a 1 × 1 canopy over the house's roof; the cells under it are outside.

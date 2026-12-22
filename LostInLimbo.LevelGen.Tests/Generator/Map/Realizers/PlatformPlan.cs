@@ -119,7 +119,7 @@ internal sealed class PlatformPlan
   /// <summary>Add a boundary type.</summary>
   public ushort Type(string key, EnBoundaryKind kind, float thickness) => Editor.AddBoundaryType(new LilBoundaryTypeSpec
   {
-    Key = key, Kind = kind, Flags = EnBoundaryFlags.BlocksMovement, Thickness = thickness,
+    Key = key, Kind = kind, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = thickness,
   });
 
   /// <summary>A random square platform: slabs (some thin) with missing positions, and walls on random cell borders.</summary>

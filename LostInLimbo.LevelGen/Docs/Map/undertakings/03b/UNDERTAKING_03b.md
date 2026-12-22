@@ -11,7 +11,9 @@ Design background:
 ## Status
 
 - Designed 2026-12-22. Do not execute without an explicit command.
-- Nothing is built. The claims about Stride come from reading its code; P1 has to confirm them in the running app.
+- P1 (Stride spike) done 2026-12-22: shader, PNG textures and instancing work, so the drawing design stays. The spike is still in the editor's working tree; P3 removes it.
+- P2 (hidden sides, library) done 2026-12-22, in package 0.0.41. The editor app ignores the new field until P3.
+- P3–P6 not started.
 - Stop after every phase.
 
 ## Goals
@@ -60,27 +62,41 @@ Made by the user on 2026-12-22.
 - **Raw image files are already in use:** Gum's icons are PNGs copied next to the program by the project file and loaded without Stride's asset system.
 - **The level sits at the world origin.** Neither the root, the space nor the chunk entities are moved, so world position equals level position after the axis change of `LevelCoordinates`.
 
-### In Stride's code, read but not run
+### In Stride's code
 
-Read in the 4.4.4 packages where possible, otherwise in the public `master` source, which may differ from 4.4.4.
+Read in the 4.4.4 packages where possible, otherwise in the public `master` source. P1 then checked in the app what the design relies on (next section).
 
 - **Instancing** takes a `ModelComponent` and an `InstancingComponent` on one entity, the latter with an `InstancingUserArray` holding one matrix per instance.
   - Stride creates and frees the GPU buffers itself: 128 bytes per instance (the matrix and its inverse).
   - Each matrix is inverted. A flat rectangle must therefore keep scale 1 along its normal; scale 0 would break the normals.
-  - The group's bounding box is built from the instances' positions plus the *unscaled* mesh size. A rectangle larger than the shared 1 × 1 one could vanish at the screen edge.
+  - The group's bounding box is built from the instances' positions plus the *unscaled and unrotated* mesh size. So the flat shared rectangle needs the bounds of a unit cube, and a rectangle larger than 1 × 1 could still vanish at the screen edge.
 - **Stock textured materials** (`ComputeTextureColor`) use the mesh's own texture coordinates. All instances share them, so a 0.2 m strip would show the whole texture, squeezed.
 - **A custom `ComputeColor` shader** can compute the coordinates from world position and normal instead. Materials built in code can use one through `ComputeShaderClassColor`, with the texture as a parameter, and `ComputeBinaryColor` multiplies the result by a tint.
 - **Shader files** (`.sdsl`) anywhere in the project are picked up by the 4.4.4 build targets. The manual says they belong under `Assets/`.
 - **Raw PNGs** can be loaded with `Texture.Load`, but without mipmaps, so patterns would shimmer on distant walls. `Texture.New2D` accepts ready-made data for every mipmap level, so code can supply them. Texture assets (`.sdtex`) get mipmaps and GPU compression from the asset build.
 - **`Content.Load`** finds only assets that are referenced by a scene or marked as root assets (already noted in `STRIDE-RENDERING.md`).
 
-### Not known until P1
+### Checked in P1
 
-- Whether a custom shader in this project compiles and runs from a material built in code.
-- Whether instances get correct normals, lighting and shadows.
-- Whether single pixels show through where one long edge meets two shorter ones (a panel beside two fillers).
-- Whether repeated rebuilds keep memory flat.
-- Whether a texture made from a PNG with our own mipmaps looks right: colours as in the file, no shimmer.
+Details, code and pitfalls are in `STRIDE-RENDERING.md`, section 8.
+
+| Question | Result |
+|---|---|
+| Custom shader in a material built in code | Works, from an empty and from an existing cache. The texture size changes at run time without a new shader |
+| Orientation and continuity | Upright and unmirrored in all six directions; runs on across strips, also 400 m from the origin |
+| Tint | White × tint equals today's flat material exactly |
+| Lighting | Equals today's cubes, at most 2/255 apart |
+| Shadows | As with cubes while both sides of a wall are drawn. **Inner sides alone let light in along the corners** |
+| Screen edge | Nothing vanishes with the bounds of a unit cube. With flat bounds, a rectangle was missing in 28 of 84 views |
+| Pixels shining through | None where edges meet one to one. About one pixel per full-HD view where a long edge meets several short ones |
+| PNG with our own mipmaps | Colours right; the far wall is about 3 % darker than the average colour (12 % without mipmaps) and nearly free of flicker |
+| Memory | Flat over 300 rebuilds; textures are freed when disposed |
+| Draw calls | 1000 cubes: 5000, 1000 rectangles in one group: 5 |
+
+What follows for later phases. **The placeholder gets no mitigations for either effect** (user decision):
+
+- **Light leaks:** a panel on a solid mass has its far side hidden, so only its room side is drawn, like the inner-sides-only room above. The panels on the mass's other faces should still block light from outside. P4 looks at rooms beside solid masses and notes what it sees, but fixes nothing.
+- **Pixels shining through** are accepted. They count against merging rectangles and exact cutting, since both create more such edges. Moving edges to a grid of exact numbers doesn't help.
 
 ## Hidden sides (library)
 
@@ -89,18 +105,20 @@ Read in the 4.4.4 packages where possible, otherwise in the public `master` sour
 `LilPiece` gains `HiddenSides`, a flags enum stored as one byte. It has one bit per side of the piece's box, along the piece's **local** axes like `LilPieceFinishes`: min X, max X, min Y, max Y, min Z, max Z.
 
 - **A set bit means the side is completely covered and need not be drawn.** 0 means "draw everything", so a piece added by hand, or by a realizer that doesn't compute this, never shows holes.
-- **Panels:** min and max Y are the two large sides, the other four are the thin rims. A rim consists of two strips, one per side of the wall, each in its side's finish. They share one bit, which is set only if both are covered.
+- **Panels:** min and max Y are the two large sides, the other four are the thin rims. Local +Y points to the minus side (side A) on X and Z planes, but to the plus side (side B) on Y planes, since it follows the panel's rotation. A rim consists of two strips, one per side of the wall, each in its side's finish. They share one bit, which is set only if both are covered.
 - **Fillers:** exactly their six sides.
 - **Openings, features and entities:** always 0. The consumer draws them its own way.
 - It is a hint. A consumer that ignores it, such as the old realizer, draws too much but nothing wrong.
 
-`LevelMapEditor` gains the field in `AddPiece` and a method to change it on an existing piece. That method stamps the piece's chunk only if the value really changes.
+`LevelMapEditor` gains the field in `AddPiece` and a method to change it on an existing piece. That method, `SetPieceHiddenSides`, stamps the piece's chunk only if the value really changes.
+
+![The boxes of a room's corner pulled apart, with all sides and with only those that aren't hidden](img/hidden-sides.png)
 
 ### What covers
 
-- **A panel:** its box, over the whole thickness. Free wall ends, the edges of holes, roof edges and steps between two thicknesses need no special case: they are rims that aren't completely covered.
-- **A filler** (notch or strip): its box.
-- **A solid cell:** the whole cell. The large side of a panel facing a solid mass is therefore hidden.
+- **A panel:** its box, over the whole thickness, if its boundary type blocks sight. **A see-through one (glass wall, railing, grating) covers nothing**, but its own sides can be hidden. Free wall ends, the edges of holes, roof edges and steps between two thicknesses need no special case: they are rims that aren't completely covered.
+- **A filler** (notch or strip): its box, always. It doesn't know whether the panels around it are see-through, and it is drawn solid today as well.
+- **A solid cell:** whatever lies against it or inside it. The large side of a panel facing a solid mass is therefore hidden. A side that only shares a plane with the cell's own side stays, since nobody draws solid cells.
 - **The frame and sill of a door or window:** the bands between the piece's edge and the clear area, as deep as the wall is thick. They follow from the opening's `Inset` and its trims, which is also what the editor draws the frame from. A side joined to a neighbouring window has no band. The part of a frame that sticks out of the wall isn't counted.
 - **Glass, entities and features** cover nothing. Glass is see-through, and furniture hiding a wall is not worth the updates.
 - **A piece not aligned with the axes** covers nothing and hides nothing. No panel or filler is rotated that way today.
@@ -116,24 +134,24 @@ This makes the frame a contract: **a consumer's frame has to fill those bands th
 - It also matches production, where a panel is a finished 1 × 1 mesh that nobody can cut.
 - Several boxes together can cover a side, so testing it against one box at a time isn't enough.
 - A long filler has one bit per side for its whole length.
-- Lengths below 0.1 mm count as nothing, so rounding neither hides nor shows a side.
+- Lengths up to 1 mm (`MapTolerances.PositionEpsilon`, as for the fillers) count as nothing, so rounding neither hides nor shows a side. Far from the origin, positions aren't exact enough for less.
 
 **Sides on one plane.** If sides lie on the same plane, face the same way and overlap, each shared spot has one owner, and the spot counts as covered for all others. The owner is chosen:
 
-1. a frame or solid cell first;
+1. a frame first;
 2. then the larger side, so that a small side lying in a large one disappears;
 3. then by the box's min corner, max corner and finishes;
-4. then by the lower piece index.
+4. then by the lower piece index, which only identical boxes with identical finishes reach.
 
-Piece order must not decide earlier than that. A stepped run and a full run give the same pieces in a different order, and must also give the same hidden sides.
+These are compared exactly, without tolerance, so two sides never hide each other. Piece order must not decide earlier than that. A stepped run and a full run give the same pieces in a different order, and must also give the same hidden sides.
 
-If two sides overlap only partly, both are drawn. With the same finish that can't be seen, since the texture follows the world position. With different finishes the overlap would flicker. P2 checks whether that ever happens.
+If two sides overlap only partly, both are drawn. With the same finish that can't be seen, since the texture follows the world position. With different finishes the overlap would flicker. In the placeholder room this never happens (P2, 1000 seeds). **Other maps can have it:** where a canopy slab and a wall both end freely on one plane, their ends overlap by 0.1 × 0.1 m. Today's cubes overlap there as well. Builders with such shapes (05) would need a filler rule or strip pieces.
 
 ### Computing it
 
 - An internal helper in `Internal/Generator/Map/Realizers/`, beside `NotchFillers`, gets boxes and returns hidden sides. It knows no asset keys, so 04's realizer can use it as well.
 - `MapRealizerPlaceholder.Realize` calls it as its last step, before `MarkRealized`, when all pieces exist.
-- **Updates reach further than the changed chunks.** A new wall can hide a rim across the chunk border. So the step looks again at the pieces in every chunk stamped by the edits or by realization, in the chunks covered by openings that were redone (one thicker slab under a wide opening moves its whole frame), and in the 26 neighbours of all these. It writes only the bytes that changed.
+- **Updates reach further than the changed chunks.** A new wall can hide a rim across the chunk border. So the step collects the edited chunks and all chunks that a removed or added box reaches, then looks again at every piece whose box, grown by one cell, reaches one of them. The chunk of a piece's position isn't enough: chunks are only 4 m high, so a strip beside a high window reaches several. It writes only the bytes that changed.
 - The consumer notices none of this: a neighbour whose byte changed has its chunk stamped, and all others stay as they are.
 - The approach is that of `BoxPainter` in the Pictures tool: divide space along the box edges and see which squares of a side stay open. Here it can stop at the first open square. Boxes are looked up by cell, so the time grows with the number of boxes, not its square.
 
@@ -167,7 +185,7 @@ Consumers already draw fillers with hidden sides, so nothing changes for them.
 
 `ILevelRealizer` gains one call at the end of each chunk. There the advanced realizer spawns one instanced group per finish from the rectangles it collected; the old one does nothing. `RealizerContext` gains a method that spawns an instanced group and grows `Bounds`, so camera framing keeps working.
 
-`LevelMeshes` gains the shared rectangle: 1 × 1, one-sided, facing its normal. An instance's matrix holds position, a rotation to one of six directions, and scale (width, height, 1 along the normal).
+`LevelMeshes` gains the shared rectangle: 1 × 1, one-sided, facing its normal, with the bounding box of a unit cube (see Findings). An instance's matrix holds position, a rotation to one of six directions, and scale (width, height, 1 along the normal).
 
 ### Option: merging rectangles
 
@@ -178,7 +196,7 @@ If P4 shows that the number of rectangles is a problem, the editor can merge the
 - only rectangles of one chunk that have the same finish, lie in the same plane, face the same way and together form a full rectangle;
 - world-position textures look the same, and neither the map data nor the redraw changes;
 - rectangles then exceed 1 m, so the shared rectangle needs larger bounds, or groups near the screen edge could vanish (see Findings);
-- one long edge meets several short ones more often, where pixels could shine through (checked in P1).
+- one long edge meets several short ones more often, where single pixels shine through (see Checked in P1).
 
 ### Partial redraw
 
@@ -239,7 +257,7 @@ The PNGs are loaded directly, without Stride texture assets:
 
 Compared with texture assets this needs no import step in Game Studio, no root assets, and no asset build that could be stale. A changed PNG shows after a restart.
 
-**Fallback:** if P1 finds a problem, the PNGs become texture assets under `Assets/`, marked as root assets and loaded with `Content.Load`. Importing them would be a step for the user, since the editor's rules prefer Game Studio over editing asset files by hand.
+**Fallback**, not needed after P1: the PNGs become texture assets under `Assets/`, marked as root assets and loaded with `Content.Load`. Importing them would be a step for the user, since the editor's rules prefer Game Studio over editing asset files by hand.
 
 **Not for production:** the game will have many large textures and needs compression, so it should use its engine's texture assets.
 
@@ -256,8 +274,8 @@ A missing texture must not break drawing: the finish falls back to its flat colo
 
 Stop after each phase. Tests mirror the source folders and use hand-made maps. Every phase ends with `dotnet build` and `dotnet test` in each repository it touched, and mutation checks for new logic. Looking at the running app needs permission before taking over mouse or keyboard.
 
-- **P1. Stride spike** (editor):
-  - a temporary `Spike/` folder, removed at the end, its code staying in git if the user commits it, as in 03's E0;
+- **P1. Stride spike** (editor). **Done 2026-12-22**, see Checked in P1:
+  - a temporary `Spike/` folder, plus `Assets/Spike/`. It does nothing unless the environment variable `LIL_SPIKE` is set, and stays until P3, so the user can look at it and commit it;
   - the world-position shader, one material built in code from it, one instanced group;
   - `TEX_Arrows` and `TEX_UV_Grid_Coord` from `Resources/Graphics/Textures/Test/`, loaded directly as PNGs with our own mipmaps.
   - To check in the app:
@@ -272,7 +290,7 @@ Stop after each phase. Tests mirror the source folders and use hand-made maps. E
     - the PNGs show the right colours, a distant wall neither shimmers nor turns darker, and the textures are freed at shutdown.
   - Docs: a new section on textures, custom shaders and instancing in `STRIDE-RENDERING.md`.
   - **If instancing or the shader doesn't work, stop and ask.** P2 is unaffected, but the drawing design would have to change.
-- **P2. Hidden sides** (library):
+- **P2. Hidden sides** (library). **Done 2026-12-22**, numbers in History:
   - the enum and the field on `LilPiece` and `LilPieceSpec`, the editor method, the helper, the last step of realization;
   - serializer (undefined bits are rejected on load), map validator (undefined bits; hidden sides on a piece whose source is a feature or entity), `WorldCopy`, and `MapCompare` in the tests.
   - Tests of the helper, on boxes:
@@ -295,6 +313,7 @@ Stop after each phase. Tests mirror the source folders and use hand-made maps. E
   - Docs: `GENERATOR.md` (`LilPiece.HiddenSides`, and what a consumer's frame has to cover), `MAP.md` (Realizing).
   - Version bump and pack. The command for this phase includes both.
 - **P3. Editor plumbing:**
+  - first remove the spike: `Spike/`, `Assets/Spike/`, its lines in `LostInLimboEditor.cs` and in the project file. P5 takes the shader and the mipmap code from it (from git, or moved right away);
   - the new package version, the new call on `ILevelRealizer`, the shared rectangle, the instanced spawn method.
   - Tests:
     - the old realizer spawns exactly what it did before;
@@ -309,7 +328,7 @@ Stop after each phase. Tests mirror the source folders and use hand-made maps. E
     - openings, entities and features come out as from the old realizer;
     - broken and unknown pieces are reported as before;
     - after each of a series of random edits, the partially redrawn level equals a full rebuild (modelled on the library's `ConsumerRedrawingChangedChunks_MatchesAllPieces`).
-  - In the app: the same seeds with both realizers, looking for holes, flicker and wrong colours. Draw calls, triangles and frame time of both go into History.
+  - In the app: the same seeds with both realizers, looking for holes, flicker, and wrong colours. Light leaking into rooms beside solid masses is only noted (see Checked in P1). Draw calls, triangles and frame time of both go into History.
 - **P5. Textures:**
   - the generator script and its PNGs, copying them in the project file, the texture loader, the shader in its final place, the textured material kind, the table from finish to pattern and size.
   - Tests: every finish the placeholder room uses has a pattern; custom and unknown finishes get the plain one; the same finish gives the same material; a missing or unreadable PNG falls back to the flat colour; mipmaps of a plain image keep its colour, a black and white checkerboard averages to the right grey, and the number of levels is right.
@@ -340,7 +359,7 @@ P2 doesn't depend on P1 and may go first. P3 needs P2's package; P4 also needs P
 ## Open questions
 
 1. **Texture sizes.** The sizes in the Patterns table are guesses; to be settled by looking, in P5.
-2. **Realization cost.** The check runs on every realization, also if no consumer uses it. P2 measures it. If it is too slow, a config switch could turn it off, leaving every byte 0.
+2. **Realization cost.** The check runs on every realization, also if no consumer uses it. **Answered in P2:** mean generation time grows by 6 %, so there is no config switch.
 3. **Culling.** A group is drawn completely if any part of its chunk is on screen. Chunks are 16 × 16 × 4 m, so this should be fine; P4 measures it.
 4. **Number of rectangles.** If P4 finds it too high, neighbouring rectangles can be merged when drawing (see Option: merging rectangles).
 
@@ -352,3 +371,10 @@ P2 doesn't depend on P1 and may go first. P3 needs P2's package; P4 also needs P
 - 2026-12-22: panels stay 1 × 1 (user decision, after asking whether 1 × 3 m pieces would be faster); merging rectangles in the editor noted as an option.
 - 2026-12-22: textures are loaded directly from PNGs with mipmaps made in code (user decision, after asking whether assets are needed); Stride texture assets became the fallback.
 - 2026-12-22: Openings corrected: production frames have fixed sizes and don't stretch (user decision; 04's question 16 changed with it).
+- 2026-12-22: P1 done. Everything the design relies on works. New: the shared rectangle needs the bounds of a unit cube; walls drawn only on their inner side let light in along corners. The spike stays until P3 instead of being removed at the end of P1, so its code isn't lost before a commit.
+- 2026-12-22: no mitigations in the placeholder for single pixels shining through or for light leaks (user decision, after seeing both in a demo). Production meshes hide such joints with thickness, overlaps and trims.
+- 2026-12-22: P2 done. Changed against the design after reading the code: see-through panels cover nothing; solid cells never win a shared plane; the tolerance is 1 mm; updates go by the chunks a box reaches.
+  - **Triangles**, walls, slabs and fillers of the placeholder room, mean over 1000 seeds: 4016 → 837 per map, by count from the data (a panel's large side 2, a rim 4, a filler's side 2). P4 measures what is really drawn.
+  - **Still buried:** 4.6 % of the drawn area (60 seeds, sampled), the price of whole or nothing.
+  - **Partly overlapping sides with different finishes:** none. The counter does find the canopy case described under Rule.
+  - **Time:** generation 2.77 → 2.93 ms on average (+6 %; median 2.54 → 2.75 ms), over 2000 runs. Realization alone 0.47 → 0.67 ms for the whole room, 0.40 → 0.62 ms after changing one face.

@@ -567,7 +567,7 @@ internal static partial class MapObjectChecks
 
   #region Pieces
 
-  /// <summary>Source shape per kind and source object space; asset key, variant and scale.</summary>
+  /// <summary>Source shape per kind and source object space; asset key, variant, scale and hidden sides.</summary>
   private static void CheckPieces(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     for (var index = 0; index < map.Pieces.Count; index++)
@@ -584,6 +584,8 @@ internal static partial class MapObjectChecks
       var valueProblem = piece.AssetKey == 0 ? "has no asset key"
         : piece.Variant < 0 ? $"has Variant {piece.Variant}; variants are ≥ 0"
         : scaleBad ? $"has Scale {scale}; every component is > 0"
+        : !EnumBytes<EnPieceSides>.HasOnlyDefinedBits((byte)piece.HiddenSides) ? $"has HiddenSides {(byte)piece.HiddenSides} with undefined bits"
+        : piece.HiddenSides != EnPieceSides.None && !MapRules.AllowsHiddenSides(source.Kind) ? $"has HiddenSides {piece.HiddenSides}; a {source.Kind} piece has none"
         : null;
       if (valueProblem is not null)
         issues.Error(EnIssueCode.MapPieceValueInvalid, $"Piece {index} {valueProblem}.", subject);

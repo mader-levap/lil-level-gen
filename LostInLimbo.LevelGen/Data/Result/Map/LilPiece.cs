@@ -35,6 +35,15 @@ public sealed record LilPiece
   /// Finishes of the piece's sides, per local axis; all 0 (none) for pieces that take their colours from their source.
   /// </summary>
   public LilPieceFinishes Finishes { get; set; }
+
+  /// <summary>
+  /// Sides of the piece's box, per local axis, that other geometry covers completely, so they need not be drawn. A hint,
+  /// filled in by realization: a consumer that draws every side draws too much, but nothing wrong. Default
+  /// <see cref="EnPieceSides.None"/>: draw everything. Always none for features and entities. A panel's box is its face
+  /// rect by its boundary's thickness, local Y being across it. Which way local +Y points follows from
+  /// <see cref="Rotation"/>: with the placeholder realizer to side B on Y faces, but to side A on X and Z faces.
+  /// </summary>
+  public EnPieceSides HiddenSides { get; set; }
 }
 
 /// <summary>

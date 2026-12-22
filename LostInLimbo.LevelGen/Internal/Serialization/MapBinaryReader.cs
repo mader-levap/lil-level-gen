@@ -296,6 +296,7 @@ internal static class MapBinaryReader
     LilFaceRect? rect = ReadFlag(reader, "piece source rect presence") ? ReadFaceRect(reader) : null;
     piece.Source = new LilPieceSource(kind, box, rect, reader.ReadInt32());
     piece.Finishes = new LilPieceFinishes(reader.ReadUInt16(), reader.ReadUInt16(), reader.ReadUInt16());
+    piece.HiddenSides = ReadFlags<EnPieceSides>(reader, "piece hidden sides");
     return piece;
   }
 

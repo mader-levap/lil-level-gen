@@ -1,4 +1,5 @@
 using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Pictures.Scenes;
 
 namespace LostInLimbo.LevelGen.Tests.Pictures.Scenes;
@@ -24,6 +25,22 @@ public sealed class SceneBoxTests
   [InlineData(-1, 3)]
   [InlineData(6, 2)]
   public void Turned_WholeTurns_DoNotMatter(int turns, int same) => Assert.Equal(Box.Turned(same), Box.Turned(turns));
+
+  [Theory]
+  [InlineData(EnPieceSides.MinX, EnPieceSides.MinY)]
+  [InlineData(EnPieceSides.MaxX, EnPieceSides.MaxY)]
+  [InlineData(EnPieceSides.MinY, EnPieceSides.MaxX)]
+  [InlineData(EnPieceSides.MaxY, EnPieceSides.MinX)]
+  [InlineData(EnPieceSides.MinZ, EnPieceSides.MinZ)]
+  [InlineData(EnPieceSides.MaxZ, EnPieceSides.MaxZ)]
+  public void Turned_Once_TakesHiddenSidesAlong(EnPieceSides side, EnPieceSides expected)
+  {
+    // Act
+    var turned = (Box with { HiddenSides = side }).Turned(1);
+
+    // Assert
+    Assert.True(turned.HiddenSides == expected, $"{side} went to {turned.HiddenSides}.");
+  }
 
   [Fact]
   public void BoxFile_ReadsBackWhatItWrote()

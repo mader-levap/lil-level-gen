@@ -106,7 +106,8 @@ internal sealed class Scene
   /// <summary>The boxes of a realized map's pieces, as <see cref="Boxes"/> gives them.</summary>
   /// <param name="map">A map from <see cref="BuildMap"/>.</param>
   /// <returns>The boxes, in the order of the pieces.</returns>
-  public static IReadOnlyList<SceneBox> BoxesOf(LilMap map) => map.Pieces.SelectMany(piece => ToBoxes(map, piece)).ToList();
+  public static IReadOnlyList<SceneBox> BoxesOf(LilMap map) => 
+    map.Pieces.SelectMany((piece, index) => ToBoxes(map, piece).Select(box => box with { Piece = index })).ToList();
 
   /// <summary>
   /// Build one realized map of scenes set in a row along +X: the first stays where it is, each next one starts
@@ -236,7 +237,7 @@ internal sealed class Scene
     var key = map.Strings[piece.AssetKey];
     string Finish(ushort finish) => map.Strings[map.Finishes[finish].Key];
     if (key is MapRealizerPlaceholder.FillerKey or MapRealizerPlaceholder.Filler3Key)
-      return [new SceneBox(EnBoxKind.Filler, piece.Position, piece.Position + piece.Scale, Finish(piece.Finishes.X), Finish(piece.Finishes.Y), Finish(piece.Finishes.Z))];
+      return [new SceneBox(EnBoxKind.Filler, piece.Position, piece.Position + piece.Scale, Finish(piece.Finishes.X), Finish(piece.Finishes.Y), Finish(piece.Finishes.Z)) { HiddenSides = piece.HiddenSides }];
 
     var isOpening = piece.Source.Kind == EnPieceSource.Opening;
     var rect = isOpening ? map.Openings[piece.Source.Id - 1].Rect : piece.Source.Rect!.Value; // a face's piece always has its rect
@@ -254,9 +255,29 @@ internal sealed class Scene
     // Each side's finish on its own half, minus side (A) below the plane, plus side (B) above it, as the editor draws it.
     var face = space.GetFace(rect.GetFace(rect.MinU, rect.MinV));
     var (minus, plus) = (Finish(face.FinishA), Finish(face.FinishB));
-    if (minus == plus) return [new SceneBox(EnBoxKind.Panel, min, max, plus, plus, plus)];
+    var hidden = WorldSides(piece);
+    if (minus == plus) return [new SceneBox(EnBoxKind.Panel, min, max, plus, plus, plus) { HiddenSides = hidden }];
     var (planeMin, planeMax) = (min + Unit(rect.Axis) * half, max - Unit(rect.Axis) * half);
-    return [new SceneBox(EnBoxKind.Panel, min, planeMax, minus, minus, minus), new SceneBox(EnBoxKind.Panel, planeMin, max, plus, plus, plus)];
+    var (minusSide, plusSide) = rect.Axis switch
+    {
+      EnDimension.X => (EnPieceSides.MinX, EnPieceSides.MaxX),
+      EnDimension.Y => (EnPieceSides.MinY, EnPieceSides.MaxY),
+      _ => (EnPieceSides.MinZ, EnPieceSides.MaxZ),
+    };
+    return
+    [
+      new SceneBox(EnBoxKind.Panel, min, planeMax, minus, minus, minus) { HiddenSides = hidden | plusSide },
+      new SceneBox(EnBoxKind.Panel, planeMin, max, plus, plus, plus) { HiddenSides = hidden | minusSide },
+    ];
+  }
+
+  /// <summary>A panel's hidden sides along the world axes instead of its own.</summary>
+  private static EnPieceSides WorldSides(LilPiece piece)
+  {
+    var result = EnPieceSides.None;
+    for (var side = 1; side <= (int)EnPieceSides.MaxZ; side <<= 1)
+      if ((PlaceholderPieceBoxes.ToLocal((EnPieceSides)side, piece, EnPieceShape.Panel) & piece.HiddenSides) != 0) result |= (EnPieceSides)side;
+    return result;
   }
 
   /// <summary>Unit vector along an axis.</summary>

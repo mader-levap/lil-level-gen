@@ -36,6 +36,12 @@ internal sealed record Figure(string Heading, IReadOnlyList<SceneBox> Boxes)
   /// <summary>From where it is seen.</summary>
   public EnView View { get; init; } = EnView.Isometric;
 
+  /// <summary>
+  /// Whether every box is drawn by itself, without its hidden sides (<see cref="SeparateBoxPainter"/>), instead of all as one
+  /// solid shape. Boxes must not overlap then.
+  /// </summary>
+  public bool HasSeparateBoxes { get; init; }
+
   /// <summary>Quarter turns of the scene before it is drawn (+X to +Y). Marks, labels and the close-up turn with it.</summary>
   public int Turns { get; init; }
 

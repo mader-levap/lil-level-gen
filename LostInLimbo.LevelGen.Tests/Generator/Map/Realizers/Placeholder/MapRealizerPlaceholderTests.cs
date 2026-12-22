@@ -1062,8 +1062,8 @@ public sealed class MapRealizerPlaceholderTests
       editor.AddSpace();
       var area = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.room"] });
       editor.FillOwners(1, new LilBox(new LilPoint(12, 0, 0), new LilPoint(8, 3, 2)), area);
-      editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = WallThickness });
-      editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall.thick", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = ThickWallThickness });
+      editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = WallThickness });
+      editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall.thick", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = ThickWallThickness });
       editor.FillFaces(1, new LilFaceRect(EnDimension.Y, 0, 12, 0, 8, 2), new LilFace(Wall, 0, 0, 0));
       editor.FillFaces(1, new LilFaceRect(EnDimension.X, 16, 0, 0, 3, 2), new LilFace(Wall, 0, 0, 0));
       var crate = AddType(editor, "crate", new(-0.25f, -0.25f, 0), new(0.25f, 0.25f, 0.5f), EnOccupancy.Body);
@@ -1398,6 +1398,8 @@ public sealed class MapRealizerPlaceholderTests
         () => editor.RemoveEntity(Crate),
         () => editor.FillFaces(1, new LilFaceRect(EnDimension.X, 16, 0, 0, 3, 2), default),
         () => editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, 13, 1, 1, 1), Kind = EnOpeningKind.Window, PassableFrom = EnOpeningPass.Both }),
+        // Only the hidden sides of the wall panel at x = 15 change, in chunk (0, 0, 0); the edit lies in chunk (1, 0, 0).
+        () => editor.SetFace(1, new LilFaceRef(new LilPoint(16, 0, 0), EnDimension.Y), default),
       ];
 
       foreach (var (edit, index) in edits.Select((edit, index) => (edit, index)))

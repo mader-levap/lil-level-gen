@@ -77,6 +77,7 @@ public sealed class LevelMapEditorPieceTests
       "empty key", "negative variant", "infinite position", "position out of limits", "not unit rotation", "zero scale",
       "infinite scale", "faces without rect", "cells with rect", "entity with box", "none with id", "bad box", "removed space",
       "missing space", "missing entity", "finish X out of range", "finish Y out of range", "finish Z out of range",
+      "undefined hidden side", "hidden side of an entity",
     };
 
     /// <summary>The spec for a bad-input case.</summary>
@@ -100,6 +101,8 @@ public sealed class LevelMapEditorPieceTests
       "finish X out of range" => ValidPiece with { Finishes = new LilPieceFinishes(9, 0, 0) },
       "finish Y out of range" => ValidPiece with { Finishes = new LilPieceFinishes(0, 9, 0) },
       "finish Z out of range" => ValidPiece with { Finishes = new LilPieceFinishes(0, 0, 9) },
+      "undefined hidden side" => ValidPiece with { Source = new LilPieceSource(EnPieceSource.Faces, null, FloorRect, 0), HiddenSides = (EnPieceSides)64 },
+      "hidden side of an entity" => ValidPiece with { HiddenSides = EnPieceSides.MaxZ },
       _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Unknown case."),
     };
 
@@ -292,6 +295,57 @@ public sealed class LevelMapEditorPieceTests
       Assert.True(removed == 1 && keys.SequenceEqual(["a", "c"]), $"Removed {removed}, left {string.Join(", ", keys)}.");
       Assert.True(Stale(editor).SequenceEqual([new LilPoint(1, 0, 0)]), $"Stale: {string.Join(", ", Stale(editor))}.");
       Assert.Throws<ArgumentNullException>(() => editor.RemovePieces(null!));
+    }
+
+    /// <summary>A face piece in chunk (1, 0, 0) with sides hidden, after <see cref="ValidPiece"/>; realized.</summary>
+    private static LevelMapEditor EditorWithFacePiece(EnPieceSides hiddenSides)
+    {
+      var editor = NewEditor();
+      editor.AddPiece(ValidPiece);
+      editor.AddPiece(ValidPiece with { Position = new Vector3(16.5f, 0.5f, 0.5f), Source = new LilPieceSource(EnPieceSource.Faces, null, FloorRect, 0), HiddenSides = hiddenSides });
+      editor.MarkRealized();
+      return editor;
+    }
+
+    [Fact]
+    public void HiddenSides_AreNoneByDefault_AndKeptWhenGiven()
+    {
+      // Act: A piece without the field and one with it.
+      var pieces = EditorWithFacePiece(EnPieceSides.MinY | EnPieceSides.MaxZ).Map.Pieces;
+
+      // Assert: Nothing hidden by default; the given sides kept.
+      Assert.True(pieces[0].HiddenSides == EnPieceSides.None, $"Default: {pieces[0].HiddenSides}.");
+      Assert.True(pieces[1].HiddenSides == (EnPieceSides.MinY | EnPieceSides.MaxZ), $"Given: {pieces[1].HiddenSides}.");
+    }
+
+    [Fact]
+    public void SetPieceHiddenSides_StampsThePiecesChunk_OnlyWhenTheyChange()
+    {
+      // Arrange: A realized piece that hides one side.
+      var editor = EditorWithFacePiece(EnPieceSides.MinX);
+
+      // Act/Assert: The same sides change and stamp nothing.
+      Assert.False(editor.SetPieceHiddenSides(1, EnPieceSides.MinX), "Nothing should change.");
+      Assert.True(Stale(editor).Count == 0, $"Stale: {string.Join(", ", Stale(editor))}.");
+
+      // Act/Assert: Other sides are written and stamp the piece's chunk only.
+      Assert.True(editor.SetPieceHiddenSides(1, EnPieceSides.All), "The sides should change.");
+      Assert.True(editor.Map.Pieces[1].HiddenSides == EnPieceSides.All, $"Sides: {editor.Map.Pieces[1].HiddenSides}.");
+      Assert.True(Stale(editor).SequenceEqual([new LilPoint(1, 0, 0)]), $"Stale: {string.Join(", ", Stale(editor))}.");
+    }
+
+    [Fact]
+    public void SetPieceHiddenSides_BadInput_IsRejectedAndChangesNothing()
+    {
+      // Arrange: Piece 0 comes from an entity, piece 1 from a face.
+      var editor = EditorWithFacePiece(EnPieceSides.None);
+
+      // Act/Assert: Indices outside the list, undefined bits and sides of an entity's piece are refused; none is fine.
+      EditorAssert.Rejected<ArgumentOutOfRangeException>(editor, () => editor.SetPieceHiddenSides(-1, EnPieceSides.None));
+      EditorAssert.Rejected<ArgumentOutOfRangeException>(editor, () => editor.SetPieceHiddenSides(2, EnPieceSides.None));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.SetPieceHiddenSides(1, (EnPieceSides)128));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.SetPieceHiddenSides(0, EnPieceSides.MinX));
+      Assert.False(editor.SetPieceHiddenSides(0, EnPieceSides.None), "None changes nothing.");
     }
 
     /// <summary>Writes that make chunk (0, 0, 0) stale.</summary>

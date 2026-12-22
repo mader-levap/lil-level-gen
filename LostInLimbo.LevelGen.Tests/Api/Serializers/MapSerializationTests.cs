@@ -397,10 +397,13 @@ public sealed class MapSerializationTests
       combined.BoundaryTypes.Add(new LilBoundaryType { Id = 1, Key = 1, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.Mountable });
       var undefined = new LilMap();
       undefined.BoundaryTypes.Add(new LilBoundaryType { Id = 1, Key = 1, Flags = (EnBoundaryFlags)8 });
+      var undefinedSides = new LilMap();
+      undefinedSides.Pieces.Add(new LilPiece { HiddenSides = (EnPieceSides)64 });
 
       // Act/Assert: Combinations round trip; undefined bits are rejected.
       DeepAssert.Equal(combined, Load(Save(combined)).Map);
       Assert.Throws<ArgumentException>(() => Save(undefined));
+      Assert.Throws<ArgumentException>(() => Save(undefinedSides));
     }
 
     [Fact]
@@ -596,6 +599,26 @@ public sealed class MapSerializationTests
 
       // Assert: The field is named.
       Assert.Contains("object link kind", exception.Message);
+    }
+
+    [Fact]
+    public void Read_UndefinedHiddenSides_AreRejected()
+    {
+      // Arrange: A saved map with one piece whose finishes are recognizable; the hidden sides follow them.
+      const ushort marker = 0x5A6B;
+      var map = new LilMap();
+      map.Pieces.Add(new LilPiece { Finishes = LilPieceFinishes.All(marker), HiddenSides = EnPieceSides.All });
+      var data = Save(map);
+      byte[] markerBytes = [0x6B, 0x5A, 0x6B, 0x5A, 0x6B, 0x5A];
+      var sidesAt = Enumerable.Range(0, data.Length - 6).Single(index => data.AsSpan(index, 6).SequenceEqual(markerBytes)) + 6;
+      Assert.True(data[sidesAt] == (byte)EnPieceSides.All, $"Byte {data[sidesAt]} should be the hidden sides.");
+
+      // Act: Set an undefined bit.
+      data[sidesAt] = 64;
+      var exception = Assert.Throws<InvalidDataException>(() => Load(data));
+
+      // Assert: The field is named.
+      Assert.Contains("piece hidden sides", exception.Message);
     }
 
     [Fact]

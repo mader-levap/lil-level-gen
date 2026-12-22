@@ -291,6 +291,13 @@ internal static class MapRules
     isEntryZero ? thickness == 0f : float.IsFinite(thickness) && thickness > 0f && thickness < 1f;
 
   /// <summary>
+  /// Whether pieces of a source may have hidden sides: not those of features and entities, whose shape isn't their piece's box.
+  /// </summary>
+  /// <param name="source">Kind of source.</param>
+  /// <returns><see langword="true"/> when <see cref="LilPiece.HiddenSides"/> may be set.</returns>
+  public static bool AllowsHiddenSides(EnPieceSource source) => source is not (EnPieceSource.Feature or EnPieceSource.Entity);
+
+  /// <summary>
   /// How far an opening's frame may stand out of its wall's surface, metres (exclusive). Half a wall is thinner than half
   /// a cell, so a frame below this never reaches past the cell beside it.
   /// </summary>

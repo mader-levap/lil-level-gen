@@ -1,5 +1,6 @@
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 
 namespace LostInLimbo.LevelGen.Data.Edit.Map;
 
@@ -32,4 +33,10 @@ public sealed record LilPieceSpec
 
   /// <summary>Finishes of the piece's sides, per local axis; each 0 (none) or an index into the map's finishes.</summary>
   public LilPieceFinishes Finishes { get; init; }
+
+  /// <summary>
+  /// Sides that are completely covered and need not be drawn, per local axis; none by default, and always none for a
+  /// feature or entity source (see <see cref="LilPiece.HiddenSides"/>).
+  /// </summary>
+  public EnPieceSides HiddenSides { get; init; }
 }

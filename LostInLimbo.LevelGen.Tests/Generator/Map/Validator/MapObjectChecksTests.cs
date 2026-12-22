@@ -1826,10 +1826,24 @@ public sealed class MapObjectChecksTests
       IssueAssert.Clean(Validate(map));
     }
 
+    [Fact]
+    public void HiddenSidesOfCellAndFacePieces_AreAccepted()
+    {
+      // Arrange: The pieces from the hall's cells and the wall's faces hide sides.
+      var map = Storey.Create();
+      map.Pieces[1].HiddenSides = EnPieceSides.All;
+      map.Pieces[2].HiddenSides = EnPieceSides.MinX | EnPieceSides.MaxY;
+
+      // Act/Assert: No issue.
+      IssueAssert.Clean(Validate(map));
+    }
+
     [Theory]
     [InlineData("asset")]
     [InlineData("variant")]
     [InlineData("scale")]
+    [InlineData("undefined hidden side")]
+    [InlineData("hidden side of an entity")]
     public void InvalidValues_AreReported(string change)
     {
       // Arrange: Break one value of the torch's piece.
@@ -1839,6 +1853,8 @@ public sealed class MapObjectChecksTests
       {
         case "asset": piece.AssetKey = 0; break;
         case "variant": piece.Variant = -1; break;
+        case "undefined hidden side": piece.HiddenSides = (EnPieceSides)64; break;
+        case "hidden side of an entity": piece.HiddenSides = EnPieceSides.MinX; break;
         default: piece.Scale = new Vector3(1, 0, 1); break;
       }
 

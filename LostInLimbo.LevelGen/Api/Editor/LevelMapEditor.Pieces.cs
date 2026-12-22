@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
+using LostInLimbo.LevelGen.Internal.Serialization;
 using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
@@ -28,7 +29,7 @@ public sealed partial class LevelMapEditor
   /// rotation is not a finite unit quaternion; a scale component is not finite or not above 0; the source kind is
   /// undefined or its shape does not match the kind (box for <c>Cells</c>, rect for <c>Faces</c>, id for an opening,
   /// feature or entity), or its box or rect is invalid or outside the limits; a finish is not in the finish table;
-  /// the space or the source object does not exist or is removed.
+  /// the hidden sides have undefined bits, or are set for a feature or entity source; the space or the source object does not exist or is removed.
   /// </exception>
   /// <exception cref="InvalidOperationException">The source object lies in another space.</exception>
   public int AddPiece(LilPieceSpec spec)
@@ -39,7 +40,9 @@ public sealed partial class LevelMapEditor
     CheckText(spec.Key, "Key", param);
     if (spec.Variant < 0) throw new ArgumentException($"Variant {spec.Variant} is negative.", param);
     CheckPiece(spec.SpaceId, spec.Position, spec.Rotation, spec.Scale, spec.Source, spec.Finishes, param);
-    return AppendPiece(Intern(spec.Key), spec.Variant, spec.SpaceId, spec.Position, spec.Rotation, spec.Scale, spec.Source, spec.Finishes);
+    CheckHiddenSides(spec.HiddenSides, spec.Source.Kind, param);
+    return AppendPiece(Intern(spec.Key), spec.Variant, spec.SpaceId, spec.Position, spec.Rotation, spec.Scale, spec.Source, spec.Finishes,
+      spec.HiddenSides);
   }
 
   /// <summary>
@@ -66,7 +69,7 @@ public sealed partial class LevelMapEditor
       throw new ArgumentOutOfRangeException(nameof(keyId), keyId, $"Not a string id ({Map.Strings.Count} strings).");
     CheckKey(Map.Strings[keyId], nameof(keyId));
     CheckPiece(spaceId, position, rotation, scale, source, finishes, nameof(source));
-    return AppendPiece(keyId, 0, spaceId, position, rotation, scale, source, finishes);
+    return AppendPiece(keyId, 0, spaceId, position, rotation, scale, source, finishes, EnPieceSides.None);
   }
 
   /// <summary>Reject invalid piece fields other than the key and variant (see <see cref="AddPiece(LilPieceSpec)"/>).</summary>
@@ -93,19 +96,50 @@ public sealed partial class LevelMapEditor
       throw new ArgumentException($"Finish {finish} is not in the finish table ({Map.Finishes.Count} entries).", param);
   }
 
+  /// <summary>Reject hidden sides with undefined bits, and any for a feature or entity, whose shape isn't its piece's box.</summary>
+  private static void CheckHiddenSides(EnPieceSides sides, EnPieceSource source, string param)
+  {
+    if (sides == EnPieceSides.None) return;
+    if (!EnumBytes<EnPieceSides>.HasOnlyDefinedBits((byte)sides)) throw new ArgumentException($"Hidden sides {(byte)sides} have undefined bits.", param);
+    if (!MapRules.AllowsHiddenSides(source)) throw new ArgumentException($"A piece of kind {source} has no hidden sides, got {sides}.", param);
+  }
+
   /// <summary>Append a checked piece and stamp the chunk of its position.</summary>
   /// <returns>Its index in <see cref="LilMap.Pieces"/>.</returns>
   private int AppendPiece(int keyId, int variant, int spaceId, Vector3 position, Quaternion rotation, Vector3 scale, LilPieceSource source,
-    LilPieceFinishes finishes)
+    LilPieceFinishes finishes, EnPieceSides hiddenSides)
   {
     var piece = new LilPiece
     {
       AssetKey = keyId, Variant = variant, SpaceId = spaceId, Position = position,
-      Rotation = rotation, Scale = scale, Source = source, Finishes = finishes,
+      Rotation = rotation, Scale = scale, Source = source, Finishes = finishes, HiddenSides = hiddenSides,
     };
     Map.Pieces.Add(piece);
     TouchPiece(piece);
     return Map.Pieces.Count - 1;
+  }
+
+  /// <summary>
+  /// Change which sides of a piece need not be drawn (<see cref="LilPiece.HiddenSides"/>). Stamps the chunk of its
+  /// position only when they really change.
+  /// </summary>
+  /// <param name="index">Index in <see cref="LilMap.Pieces"/>.</param>
+  /// <param name="sides">The hidden sides, per local axis.</param>
+  /// <returns><see langword="true"/> when they changed.</returns>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not a piece's index.</exception>
+  /// <exception cref="ArgumentException">
+  /// <paramref name="sides"/> has undefined bits, or is set for a piece of a feature or entity.
+  /// </exception>
+  public bool SetPieceHiddenSides(int index, EnPieceSides sides)
+  {
+    if (index < 0 || index >= Map.Pieces.Count)
+      throw new ArgumentOutOfRangeException(nameof(index), index, $"Not a piece index ({Map.Pieces.Count} pieces).");
+    var piece = Map.Pieces[index];
+    CheckHiddenSides(sides, piece.Source.Kind, nameof(sides));
+    if (piece.HiddenSides == sides) return false;
+    piece.HiddenSides = sides;
+    TouchPiece(piece);
+    return true;
   }
 
   /// <summary>Delete every piece, stamping the chunk of each.</summary>
