@@ -164,5 +164,9 @@ public sealed partial class LevelMapEditor
     passage.State = EnPassageState.Realized;
   }
 
+  /// <summary>Message refusing an element that doesn't fit the kind of a realized passage.</summary>
+  private static string DescribeMisfit(LilPassage passage, string problem) =>
+    $"Passage {passage.Id} ({passage.Kind}) is Realized and the new element doesn't fit it: {problem}";
+
   #endregion
 }

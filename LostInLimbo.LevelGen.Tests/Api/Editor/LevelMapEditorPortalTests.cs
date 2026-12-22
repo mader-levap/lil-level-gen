@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Tests.Generator.Graph;
 using LostInLimbo.LevelGen.Tests.Helpers;
 using static LostInLimbo.LevelGen.Tests.Helpers.RemovalHelpers;
@@ -618,6 +619,172 @@ public sealed class LevelMapEditorPortalTests
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(bad));
       AssertRealizes(editor, good);
     }
+
+    #region Elements added to a realized passage
+
+    /// <summary>An editor with one passage of a kind, realized by one fitting element (a wall gap for Open).</summary>
+    private static (LevelMapEditor Editor, int Passage) Realized(EnPassageKind kind)
+    {
+      var editor = NewEditor();
+      var (areaA, areaB) = kind switch
+      {
+        EnPassageKind.Door or EnPassageKind.Vent or EnPassageKind.Open => (Hall, Garden),
+        EnPassageKind.Portal => (Hall, Annex),
+        EnPassageKind.Drop => (Hall, Cellar),
+        _ => (Cellar, Hall),
+      };
+      var passage = Passage(editor, kind, areaA, areaB);
+      switch (kind)
+      {
+        case EnPassageKind.Door: Opening(editor, EnOpeningKind.Doorway, DoorRect, passage); break;
+        case EnPassageKind.Vent: Opening(editor, EnOpeningKind.Vent, new LilFaceRect(EnDimension.X, 4, 0, 0, 1, 1), passage); break;
+        case EnPassageKind.Open: editor.SetFace(1, new LilFaceRef(new LilPoint(4, 0, 0), EnDimension.X), default); break;
+        case EnPassageKind.Stairs: editor.AddFeature(StairsAt(0, passage)); break;
+        case EnPassageKind.Climb: editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(1, 1, -1, 1, 1, -1), PassageId = passage }); break;
+        case EnPassageKind.Drop: Opening(editor, EnOpeningKind.Hole, SlabHole, passage, EnOpeningPass.FromSideB); break;
+        case EnPassageKind.Portal: editor.AddPortal(Portal with { PassageId = passage }); break;
+      }
+      AssertRealizes(editor, passage);
+      return (editor, passage);
+    }
+
+    /// <summary>Stairs from the cellar into the hall in column x = 0, two rows from <paramref name="row"/>.</summary>
+    private static LilFeatureSpec StairsAt(int row, int passage) => new()
+    {
+      SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(0, row, -1, 0, row + 1, 0), Direction = EnDir.N, Shape = EnFeatureShape.Straight, PassageId = passage,
+    };
+
+    /// <summary>Add a named element, linked to a passage, clear of what <see cref="Realized"/> places.</summary>
+    private static void AddElement(LevelMapEditor editor, int passage, string element)
+    {
+      var oneWay = editor.Map.Passages[passage - 1].Direction == EnPassageDirection.OneWay;
+      void OnWall(EnOpeningKind kind, int height) =>
+        Opening(editor, kind, new LilFaceRect(EnDimension.X, 4, 2, 0, 1, height), passage, oneWay ? EnOpeningPass.FromSideA : EnOpeningPass.Both);
+      void InSlab(EnOpeningKind kind, int x) =>
+        Opening(editor, kind, new LilFaceRect(EnDimension.Z, 0, x, 2, 1, 1), passage, oneWay ? EnOpeningPass.FromSideB : EnOpeningPass.Both);
+      void Climbing(EnFeatureKind kind) =>
+        editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = kind, Box = Box(3, 3, -1, 3, 3, -1), PassageId = passage });
+
+      switch (element)
+      {
+        case "doorway": OnWall(EnOpeningKind.Doorway, 2); break;
+        case "arch": OnWall(EnOpeningKind.Arch, 2); break;
+        case "window": OnWall(EnOpeningKind.Window, 1); break;
+        case "vent": OnWall(EnOpeningKind.Vent, 1); break;
+        case "wall hole": OnWall(EnOpeningKind.Hole, 1); break;
+        case "floor hole": InSlab(EnOpeningKind.Hole, 2); break;
+        case "hatch": InSlab(EnOpeningKind.Hatch, 2); break;
+        case "floor hole over no cellar":
+          editor.SetOwner(1, new LilPoint(3, 2, -1), 0);
+          InSlab(EnOpeningKind.Hole, 3);
+          break;
+        case "stairs": editor.AddFeature(StairsAt(2, passage)); break;
+        case "ladder": Climbing(EnFeatureKind.Ladder); break;
+        case "rope": Climbing(EnFeatureKind.Rope); break;
+        case "portal": editor.AddPortal(Portal with { PassageId = passage }); break;
+        default: throw new ArgumentOutOfRangeException(nameof(element), element, "Unknown element.");
+      }
+    }
+
+    /// <summary>Elements the realization table refuses, per kind.</summary>
+    public static TheoryData<EnPassageKind, string> UnfitElements => new()
+    {
+      { EnPassageKind.Door, "window" }, { EnPassageKind.Door, "vent" }, { EnPassageKind.Door, "floor hole" }, { EnPassageKind.Door, "hatch" },
+      { EnPassageKind.Vent, "doorway" }, { EnPassageKind.Vent, "wall hole" },
+      { EnPassageKind.Open, "doorway" }, { EnPassageKind.Open, "wall hole" },
+      { EnPassageKind.Stairs, "ladder" }, { EnPassageKind.Stairs, "rope" },
+      { EnPassageKind.Climb, "doorway" }, { EnPassageKind.Climb, "stairs" },
+      { EnPassageKind.Drop, "doorway" }, { EnPassageKind.Drop, "floor hole over no cellar" }, { EnPassageKind.Drop, "ladder" }, { EnPassageKind.Drop, "rope" },
+    };
+
+    /// <summary>Elements the realization table accepts or doesn't judge, per kind.</summary>
+    public static TheoryData<EnPassageKind, string> FitElements => new()
+    {
+      { EnPassageKind.Door, "doorway" }, { EnPassageKind.Door, "arch" }, { EnPassageKind.Door, "wall hole" }, { EnPassageKind.Door, "stairs" },
+      { EnPassageKind.Door, "ladder" }, { EnPassageKind.Door, "portal" },
+      { EnPassageKind.Vent, "vent" }, { EnPassageKind.Vent, "ladder" },
+      { EnPassageKind.Open, "ladder" }, { EnPassageKind.Open, "stairs" },
+      { EnPassageKind.Stairs, "stairs" }, { EnPassageKind.Stairs, "window" }, { EnPassageKind.Stairs, "doorway" },
+      { EnPassageKind.Climb, "ladder" }, { EnPassageKind.Climb, "rope" }, { EnPassageKind.Climb, "hatch" }, { EnPassageKind.Climb, "floor hole" },
+      { EnPassageKind.Drop, "floor hole" }, { EnPassageKind.Drop, "hatch" }, { EnPassageKind.Drop, "stairs" },
+      { EnPassageKind.Portal, "window" }, { EnPassageKind.Portal, "doorway" }, { EnPassageKind.Portal, "ladder" }, { EnPassageKind.Portal, "stairs" },
+    };
+
+    [Theory]
+    [MemberData(nameof(UnfitElements))]
+    public void AddElement_UnfitForARealizedPassage_IsRefused(EnPassageKind kind, string element)
+    {
+      // Arrange: A realized passage; the cell without an owner is prepared up front, so only the refused call could change the map.
+      var (editor, passage) = Realized(kind);
+      if (element == "floor hole over no cellar") editor.SetOwner(1, new LilPoint(3, 2, -1), 0);
+
+      // Act: Try to link an element its kind doesn't allow.
+      var exception = EditorAssert.Rejected<InvalidOperationException>(editor, () => AddElement(editor, passage, element));
+
+      // Assert: The message names the passage.
+      Assert.Contains($"Passage {passage} ({kind}) is Realized", exception.Message);
+    }
+
+    [Theory]
+    [MemberData(nameof(UnfitElements))]
+    public void AddElement_UnfitForAPlannedPassage_IsAccepted(EnPassageKind kind, string element)
+    {
+      // Arrange: The same passage, still planned.
+      var (editor, passage) = Realized(kind);
+      editor.Map.Passages[passage - 1].State = EnPassageState.Planned;
+
+      // Act: Link the unfit element.
+      AddElement(editor, passage, element);
+
+      // Assert: Accepted; marking the passage realized is what judges it.
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(passage));
+    }
+
+    [Theory]
+    [MemberData(nameof(FitElements))]
+    public void AddElement_FitForARealizedPassage_KeepsItRealized(EnPassageKind kind, string element)
+    {
+      // Arrange: A realized passage.
+      var (editor, passage) = Realized(kind);
+
+      // Act: Link one more element that fits, or that its kind doesn't judge.
+      AddElement(editor, passage, element);
+
+      // Assert: Still realized, and rightly so.
+      Assert.True(editor.Map.Passages[passage - 1].State == EnPassageState.Realized, "The passage should stay realized.");
+      Assert.Null(PassageRealization.FindProblem(editor.Map, editor.Map.Passages[passage - 1]));
+    }
+
+    [Fact]
+    public void AddOpening_AfterRemovalMadeThePassagePlanned_AcceptsAnyOpening()
+    {
+      // Arrange: A realized door passage that loses its doorway.
+      var (editor, passage) = Realized(EnPassageKind.Door);
+      editor.RemoveOpening(1);
+
+      // Act: Link a window.
+      AddElement(editor, passage, "window");
+
+      // Assert: Accepted; the passage is planned.
+      Assert.True(editor.Map.Passages[passage - 1].State == EnPassageState.Planned, "The passage should be planned.");
+      Assert.Single(editor.Map.Passages[passage - 1].OpeningIds);
+    }
+
+    [Fact]
+    public void AddOpening_FitForAPassageBrokenByHand_IsAccepted()
+    {
+      // Arrange: A realized door passage whose doorway was turned into a window by hand.
+      var (editor, passage) = Realized(EnPassageKind.Door);
+      editor.Map.Openings[0].Kind = EnOpeningKind.Window;
+
+      // Act: Link a proper doorway.
+      AddElement(editor, passage, "doorway");
+
+      // Assert: Accepted: only the new element is judged.
+      Assert.Equal([1, 2], editor.Map.Passages[passage - 1].OpeningIds);
+    }
+
+    #endregion
 
     [Fact]
     public void MarkPassageRealized_UnknownOrRemoved_ThrowsArgumentException()

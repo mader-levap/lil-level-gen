@@ -12,7 +12,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 /// <summary>
 /// The realization table: whether a passage's linked elements realize its kind. Strict: at least one
 /// required element, and every linked element of the type the table names fits the kind. Removed
-/// elements are ignored. Shared by <see cref="LevelMapEditor.MarkPassageRealized"/> and the validator.
+/// elements are ignored. Shared by <see cref="LevelMapEditor.MarkPassageRealized"/>, the editor's checks of an
+/// element added to a realized passage, and the validator.
 /// </summary>
 /// <remarks>
 /// <list type="table">
@@ -36,37 +37,66 @@ internal static class PassageRealization
   {
     var openings = map.Openings.LiveByIds(passage.OpeningIds).ToList();
     var features = map.Features.LiveByIds(passage.FeatureIds).ToList();
-    return passage.Kind switch
+    var problem = passage.Kind switch
     {
-      EnPassageKind.Door => NeedOne(openings, "opening")
-        ?? Every(openings, opening => opening.Kind is EnOpeningKind.Doorway or EnOpeningKind.Arch or EnOpeningKind.Hole && opening.Rect.Axis != EnDimension.Z,
-          "is not a doorway, arch or hole on a wall"),
-      EnPassageKind.Vent => NeedOne(openings, "opening") ?? Every(openings, opening => opening.Kind == EnOpeningKind.Vent, "is not a vent"),
-      EnPassageKind.Open => openings.Count > 0
-        ? $"Opening {openings[0].Id} is linked, but an Open passage has no openings."
-        : HasOpenFace(map, passage) ? null : $"No face without an opening between areas {passage.AreaA} and {passage.AreaB} lets movement through.",
-      EnPassageKind.Stairs => NeedOne(features, "feature") ?? Every(features, feature => feature.Kind is EnFeatureKind.Stairs or EnFeatureKind.Ramp, "is not stairs or a ramp"),
-      EnPassageKind.Climb => NeedOne(features, "feature")
-        ?? Every(features, feature => feature.Kind is EnFeatureKind.Ladder or EnFeatureKind.Rope, "is not a ladder or rope")
-        ?? Every(openings, opening => opening.Kind is EnOpeningKind.Hatch or EnOpeningKind.Hole, "is not a hatch or hole"),
-      EnPassageKind.Drop => NeedOne(openings, "opening")
-        ?? Every(openings, opening => IsDropOpening(map, passage, opening), "is not a hole or hatch in a floor with AreaA above and AreaB below")
-        ?? Every(features, feature => feature.Kind is not (EnFeatureKind.Ladder or EnFeatureKind.Rope), "is a climbing feature, which a drop can't have"),
+      EnPassageKind.Door or EnPassageKind.Vent or EnPassageKind.Drop => NeedOne(openings, "opening"),
+      EnPassageKind.Stairs or EnPassageKind.Climb => NeedOne(features, "feature"),
+      EnPassageKind.Open => null,
       EnPassageKind.Portal => map.Portals.AnyLive(passage.PortalIds) ? null : "A Portal passage needs at least one portal.",
       _ => $"Unknown passage kind {passage.Kind}.",
     };
+    problem ??= First(openings, opening => FindOpeningProblem(map, passage, opening)) ?? First(features, feature => FindFeatureProblem(passage, feature));
+    if (problem is null && passage.Kind == EnPassageKind.Open && !HasOpenFace(map, passage))
+      problem = $"No face without an opening between areas {passage.AreaA} and {passage.AreaB} lets movement through.";
+    return problem;
+  }
+
+  /// <summary>Find why an opening, linked or about to be linked, doesn't fit a passage's kind.</summary>
+  /// <param name="map">The map; references must be sound.</param>
+  /// <param name="passage">The passage.</param>
+  /// <param name="opening">The opening; need not be in the map yet.</param>
+  /// <returns><see langword="null"/> when it fits or the kind doesn't judge openings; otherwise a message.</returns>
+  public static string? FindOpeningProblem(LilMap map, LilPassage passage, LilOpening opening)
+  {
+    var (fits, failure) = passage.Kind switch
+    {
+      EnPassageKind.Door => (opening.Kind is EnOpeningKind.Doorway or EnOpeningKind.Arch or EnOpeningKind.Hole && opening.Rect.Axis != EnDimension.Z,
+        "is not a doorway, arch or hole on a wall"),
+      EnPassageKind.Vent => (opening.Kind == EnOpeningKind.Vent, "is not a vent"),
+      EnPassageKind.Open => (false, "is linked, but an Open passage has no openings"),
+      EnPassageKind.Climb => (opening.Kind is EnOpeningKind.Hatch or EnOpeningKind.Hole, "is not a hatch or hole"),
+      EnPassageKind.Drop => (IsDropOpening(map, passage, opening), "is not a hole or hatch in a floor with AreaA above and AreaB below"),
+      _ => (true, ""),
+    };
+    return fits ? null : $"Opening {opening.Id} {failure}.";
+  }
+
+  /// <summary>Find why a feature, linked or about to be linked, doesn't fit a passage's kind.</summary>
+  /// <param name="passage">The passage.</param>
+  /// <param name="feature">The feature; need not be in the map yet.</param>
+  /// <returns><see langword="null"/> when it fits or the kind doesn't judge features; otherwise a message.</returns>
+  public static string? FindFeatureProblem(LilPassage passage, LilFeature feature)
+  {
+    var (fits, failure) = passage.Kind switch
+    {
+      EnPassageKind.Stairs => (feature.Kind is EnFeatureKind.Stairs or EnFeatureKind.Ramp, "is not stairs or a ramp"),
+      EnPassageKind.Climb => (feature.Kind is EnFeatureKind.Ladder or EnFeatureKind.Rope, "is not a ladder or rope"),
+      EnPassageKind.Drop => (feature.Kind is not (EnFeatureKind.Ladder or EnFeatureKind.Rope), "is a climbing feature, which a drop can't have"),
+      _ => (true, ""),
+    };
+    return fits ? null : $"Feature {feature.Id} {failure}.";
   }
 
   /// <summary>Message when a list is empty.</summary>
   private static string? NeedOne<T>(List<T> items, string what) =>
     items.Count > 0 ? null : $"At least one {what} is needed.";
 
-  /// <summary>Message naming the first item failing a rule.</summary>
-  private static string? Every<T>(List<T> items, System.Func<T, bool> rule, string failure) where T : IMapObject
+  /// <summary>The first problem found among items; <see langword="null"/> when there is none.</summary>
+  private static string? First<T>(List<T> items, System.Func<T, string?> findProblem)
   {
     foreach (var item in items)
     {
-      if (!rule(item)) return $"{typeof(T).Name.Substring(3)} {item.Id} {failure}.";
+      if (findProblem(item) is { } problem) return problem;
     }
     return null;
   }

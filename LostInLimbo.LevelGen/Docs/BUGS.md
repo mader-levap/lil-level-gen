@@ -237,6 +237,7 @@ Suggested order of fixing:
 3. An `Open` passage without a `Region` counts as realized when the only way between its areas is a doorway of another passage, even a locked one (`PassageRealization.IsOpenBetween` accepts any face that passes movement). Should faces with an opening be excluded?
    - **Decided and done:** yes. An `Open` passage needs a face without any opening, with or without a `Region`; the editor and the validator share the rule. An arch or a hole in a wall belongs to a `Door` passage.
 4. An opening added to a passage that is already `Realized` leaves the state as it is, even if the passage no longer meets its rules. The validator reports it later. Should the editor re-check?
+   - **Decided and done:** yes. `AddOpening` and `AddFeature` refuse an element that doesn't fit the kind of a `Realized` passage, and `FindFeatureConflicts` reports it. Fitting elements are accepted, `Planned` passages take any, and a portal never breaks a passage. Changes to walls, cells and owners are still left to the validator.
 5. Two flat carpets under which the slabs have different thicknesses are not compared for overlap, because they are not in the same plane. That follows the documented rule; is it wanted?
 
 ## Without findings

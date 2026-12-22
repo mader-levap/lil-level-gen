@@ -8,6 +8,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
 using LostInLimbo.LevelGen.Internal.Generator.Validation;
 
@@ -40,7 +41,11 @@ public sealed partial class LevelMapEditor
   /// between its floors is not checked here, since floors may be written later; the validator reports it
   /// (<see cref="Data.Status.EnIssueCode.MapFeatureRiseUnfit"/>).
   /// </para>
-  /// <para>With a passage, the new id is appended to the passage's <c>FeatureIds</c>.</para>
+  /// <para>
+  /// With a passage, the new id is appended to the passage's <c>FeatureIds</c>. On a passage already
+  /// <see cref="EnPassageState.Realized"/>, the feature must fit the passage's kind (see
+  /// <see cref="MarkPassageRealized"/>); a planned passage takes any.
+  /// </para>
   /// </remarks>
   /// <param name="spec">The feature's caller-set fields.</param>
   /// <returns>The new feature's id.</returns>
@@ -53,7 +58,7 @@ public sealed partial class LevelMapEditor
   /// inner box has a corner not finite, min above max on an axis, or a corner outside the outer box.
   /// </exception>
   /// <exception cref="InvalidOperationException">
-  /// <see cref="FindFeatureConflicts"/> reports something: a cell of the box is not empty; an opening has faces inside
+  /// <see cref="FindFeatureConflicts"/> reports something: the feature doesn't fit its realized passage; a cell of the box is not empty; an opening has faces inside
   /// the box; a mounted ladder or rope has no support; as drawn (staircases are fitted across their direction between
   /// the walls beside them, wall ladders with a size of their own off their wall and along it, see <c>DrawnFit</c>),
   /// the feature doesn't fit, overlaps a live feature, overlaps a live entity whose footprint misses its box, or spills
@@ -63,7 +68,7 @@ public sealed partial class LevelMapEditor
   public int AddFeature(LilFeatureSpec spec)
   {
     var (space, feature, passage) = CheckFeatureSpec(spec);
-    var conflicts = CollectFeatureConflicts(space, feature);
+    var conflicts = CollectFeatureConflicts(space, feature, passage);
     if (conflicts.Count > 0)
       throw new InvalidOperationException(string.Join(" ", conflicts.Select(issue => issue.Message)));
 
@@ -88,6 +93,8 @@ public sealed partial class LevelMapEditor
   /// <remarks>
   /// In this order (the proposed feature has no id, so it is never a subject):
   /// <list type="number">
+  /// <item><see cref="EnIssueCode.MapPassageRealizationMismatch"/>: its passage is realized and the feature doesn't fit
+  /// the passage's kind (subject: the passage);</item>
   /// <item><see cref="EnIssueCode.MapFeatureBoxNotFilled"/>: the first cell of the box, in (Z, Y, X) order, that isn't
   /// empty (subject: the cell);</item>
   /// <item><see cref="EnIssueCode.MapFeatureInnerFaceNotEmpty"/>: the first face inside the box that carries an
@@ -102,7 +109,7 @@ public sealed partial class LevelMapEditor
   /// non-reservation entity whose drawn box it overlaps, the entity's root's footprint missing its box; or a
   /// reservation whose box its drawn box spills into, out of its own box.</item>
   /// </list>
-  /// The first three are independent and each is reported when it applies; the fit reads only faces outside the box, so
+  /// The first four are independent and each is reported when it applies; the fit reads only faces outside the box, so
   /// it is reported too. Not checked, as for <see cref="AddFeature"/>: the rise between floors
   /// (<see cref="EnIssueCode.MapFeatureRiseUnfit"/>), which the validator reports.
   /// </remarks>
@@ -112,8 +119,8 @@ public sealed partial class LevelMapEditor
   /// <exception cref="ArgumentException">The input is invalid, as for <see cref="AddFeature"/>.</exception>
   public IReadOnlyList<LilIssue> FindFeatureConflicts(LilFeatureSpec spec)
   {
-    var (space, feature, _) = CheckFeatureSpec(spec);
-    return CollectFeatureConflicts(space, feature);
+    var (space, feature, passage) = CheckFeatureSpec(spec);
+    return CollectFeatureConflicts(space, feature, passage);
   }
 
   /// <summary>
@@ -152,9 +159,11 @@ public sealed partial class LevelMapEditor
   }
 
   /// <summary>The reasons a checked feature can't be added, in <see cref="FindFeatureConflicts"/>'s order.</summary>
-  private IReadOnlyList<LilIssue> CollectFeatureConflicts(LilSpace space, LilFeature feature)
+  private IReadOnlyList<LilIssue> CollectFeatureConflicts(LilSpace space, LilFeature feature, LilPassage? passage)
   {
     var issues = new IssueCollector();
+    if (passage is { State: EnPassageState.Realized } && PassageRealization.FindFeatureProblem(passage, feature) is { } misfit)
+      issues.Error(EnIssueCode.MapPassageRealizationMismatch, DescribeMisfit(passage, misfit), LilIssueSubject.Passage(passage.Id));
     CollectFeatureState(space, feature, issues);
     CollectFeatureFit(space, feature, issues);
     return issues.ToResult().Issues;

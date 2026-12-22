@@ -6,6 +6,7 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
@@ -31,6 +32,8 @@ public sealed partial class LevelMapEditor
   /// passable from both sides; on a one-way <see cref="EnPassageKind.Door"/>, <see cref="EnPassageKind.Vent"/>
   /// or <see cref="EnPassageKind.Drop"/> passage it is passable from one side only, and every cell on that side
   /// lies under the passage's <c>AreaA</c>. One-way portal passages are judged when the portal is added.
+  /// On a passage already <see cref="EnPassageState.Realized"/>, the opening must fit the passage's kind (see
+  /// <see cref="MarkPassageRealized"/>); a planned passage takes any.
   /// The new id is appended to the passage's <c>OpeningIds</c> and stored as the opening's <c>PassageId</c>.
   /// </para>
   /// </remarks>
@@ -58,9 +61,7 @@ public sealed partial class LevelMapEditor
     var passage = GetLinkedPassage(spec.PassageId, nameof(spec));
 
     CheckOpeningPlacement(space, spec);
-    if (passage is not null) CheckOpeningForPassage(space, spec, passage);
 
-    // Everything is checked; from here on the call only writes.
     var opening = new LilOpening
     {
       Id = Map.Openings.Count + 1,
@@ -74,6 +75,9 @@ public sealed partial class LevelMapEditor
       Secret = spec.Secret,
       PassableFrom = spec.PassableFrom,
     };
+    if (passage is not null) CheckOpeningForPassage(space, opening, passage);
+
+    // Everything is checked; from here on the call only writes.
     StampOpening(space, spec.Rect, opening.Id);
     TouchFaces(space, spec.Rect);
     Map.Openings.Add(opening);
@@ -104,14 +108,17 @@ public sealed partial class LevelMapEditor
     }
   }
 
-  /// <summary>Secrecy and direction rules of an opening realizing a passage.</summary>
-  private void CheckOpeningForPassage(LilSpace space, LilOpeningSpec spec, LilPassage passage)
+  /// <summary>Secrecy and direction rules of an opening realizing a passage, and its fit to the kind of a realized one.</summary>
+  private void CheckOpeningForPassage(LilSpace space, LilOpening opening, LilPassage passage)
   {
-    if (passage.Secret && !spec.Secret)
+    if (passage.Secret && !opening.Secret)
       throw new InvalidOperationException($"Passage {passage.Id} is secret, so its openings must be secret.");
 
-    if (MapRules.FindOpeningSideProblem(Map, space, spec.Rect, spec.PassableFrom, passage) is { } problem)
+    if (MapRules.FindOpeningSideProblem(Map, space, opening.Rect, opening.PassableFrom, passage) is { } problem)
       throw new InvalidOperationException(problem);
+
+    if (passage.State == EnPassageState.Realized && PassageRealization.FindOpeningProblem(Map, passage, opening) is { } misfit)
+      throw new InvalidOperationException(DescribeMisfit(passage, misfit));
   }
 
   /// <summary>Set <c>Opening</c> on every face of a rect (0 clears it), keeping boundary types and finishes.</summary>

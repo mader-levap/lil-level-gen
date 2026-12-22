@@ -91,6 +91,18 @@ public sealed class LevelMapEditorFeatureConflictTests
     SpaceId = Space, Rect = new LilFaceRect(EnDimension.Z, Storey, 0, row, 1, 1), Kind = EnOpeningKind.Hole, PassableFrom = EnOpeningPass.Both,
   });
 
+  /// <summary>
+  /// Add a climb passage from the hall to a new area without cells, linked to a ladder in column (7, 7), and set its state.
+  /// </summary>
+  private static int AddClimbPassage(LevelMapEditor editor, bool realized)
+  {
+    var area = editor.AddArea(new LilAreaSpec { SpaceId = Space });
+    var passage = editor.AddPassage(new LilPassageSpec { AreaA = TestMaps.Stairs.Hall, AreaB = area, Kind = EnPassageKind.Climb });
+    editor.AddFeature(new LilFeatureSpec { SpaceId = Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(7, 7, 0), new LilPoint(1, 1, 1)), PassageId = passage });
+    if (realized) editor.MarkPassageRealized(passage);
+    return passage;
+  }
+
   /// <summary>A case: an editor, the spec to try, and the issues expected (code and subjects, in order).</summary>
   /// <param name="Editor">The map with everything placed except the spec.</param>
   /// <param name="Spec">The feature to try.</param>
@@ -105,6 +117,13 @@ public sealed class LevelMapEditorFeatureConflictTests
     {
       case "fits":
         return new Case(editor, StairsNorth(0), []);
+      case "stairs on a realized climb":
+      {
+        var passage = AddClimbPassage(editor, realized: true);
+        return new Case(editor, StairsNorth(0) with { PassageId = passage }, [(EnIssueCode.MapPassageRealizationMismatch, [LilIssueSubject.Passage(passage)])]);
+      }
+      case "stairs on a planned climb":
+        return new Case(editor, StairsNorth(0) with { PassageId = AddClimbPassage(editor, realized: false) }, []);
       case "solid cell":
       {
         var cell = new LilPoint(0, 1, 1);
@@ -151,7 +170,8 @@ public sealed class LevelMapEditorFeatureConflictTests
 
   /// <summary>Every case name.</summary>
   public static readonly TheoryData<string> Cases =
-    ["fits", "solid cell", "opening inside", "ladder unsupported", "too narrow", "into a feature", "into an entity", "into a reservation"];
+    ["fits", "solid cell", "opening inside", "ladder unsupported", "too narrow", "into a feature", "into an entity", "into a reservation",
+      "stairs on a realized climb", "stairs on a planned climb"];
 
   /// <summary>The issues as text, for assertion messages.</summary>
   private static string Describe(IEnumerable<LilIssue> issues) =>
@@ -213,6 +233,26 @@ public sealed class LevelMapEditorFeatureConflictTests
         (EnIssueCode.MapFeatureBoxNotFilled, [LilIssueSubject.Cell(Space, cell)]),
         (EnIssueCode.MapFeatureInnerFaceNotEmpty, [LilIssueSubject.Opening(hole), LilIssueSubject.Face(Space, new LilFaceRef(new LilPoint(0, 2, Storey), EnDimension.Z))]),
         (EnIssueCode.MapFeatureTooNarrow, [LilIssueSubject.Face(Space, new LilFaceRef(new LilPoint(0, 0, 0), EnDimension.X))]),
+      ], issues);
+    }
+
+    [Fact]
+    public void ThePassageReason_ComesFirst()
+    {
+      // Arrange: A realized climb passage that stairs don't fit, and a solid cell in the stairs' box.
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      var passage = AddClimbPassage(editor, realized: true);
+      var cell = new LilPoint(0, 1, 1);
+      editor.SetCell(Space, cell, LilCell.Solid());
+
+      // Act
+      var issues = editor.FindFeatureConflicts(StairsNorth(0) with { PassageId = passage });
+
+      // Assert: The passage, then the cell.
+      AssertIssues(
+      [
+        (EnIssueCode.MapPassageRealizationMismatch, [LilIssueSubject.Passage(passage)]),
+        (EnIssueCode.MapFeatureBoxNotFilled, [LilIssueSubject.Cell(Space, cell)]),
       ], issues);
     }
 
