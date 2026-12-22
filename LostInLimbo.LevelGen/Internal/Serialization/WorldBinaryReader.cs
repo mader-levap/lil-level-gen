@@ -61,10 +61,10 @@ internal static class WorldBinaryReader
 
     var world = new LilWorld();
     ReadSection(reader, EnSection.World, payload => world.Phase = ReadEnum<EnPhase>(payload, "phase"));
-    ReadSection(reader, EnSection.Inputs, payload =>
+    ReadSection(reader, EnSection.Meta, payload =>
     {
-      world.Props = ReadInput(payload, "properties", LevelGenSerializer.DeserializeProperties);
-      world.Config = ReadInput(payload, "configuration", LevelGenSerializer.DeserializeConfig);
+      world.Meta.Props = ReadInput(payload, "properties", LevelGenSerializer.DeserializeProperties);
+      world.Meta.Config = ReadInput(payload, "configuration", LevelGenSerializer.DeserializeConfig);
     });
     ReadSection(reader, EnSection.Stats, payload => world.Stats.Steps = payload.ReadInt64());
     ReadSection(reader, EnSection.Graph, payload => world.Graph = ReadGraph(payload));
@@ -127,7 +127,7 @@ internal static class WorldBinaryReader
       throw Fail($"section {expected} has {bounded.Remaining} unread bytes; its length does not match its content.");
   }
 
-  /// <summary>Reads one optional JSON object of the inputs section.</summary>
+  /// <summary>Reads one optional JSON object of the meta section.</summary>
   /// <typeparam name="T">Data class.</typeparam>
   /// <param name="reader">Payload reader.</param>
   /// <param name="what">Name of the object, for error messages.</param>

@@ -122,12 +122,12 @@ internal sealed class LevelGenerator
   /// <param name="config">Configuration data for level generation. Must not be <see langword="null"/> and must be valid.</param>
   /// <param name="statusStore">Store receiving status snapshots during execution.</param>
   /// <param name="runId">Id of the run, stored in <see cref="LilWorld.RunId"/> and never read; at least 1.</param>
-  /// <param name="props">Properties the config was generated from, stored in <see cref="LilWorld.Props"/> and never read; may be <see langword="null"/>.</param>
+  /// <param name="props">Properties the config was generated from, stored in <see cref="LilWorldMeta.Props"/> and never read; may be <see langword="null"/>.</param>
   /// <exception cref="ArgumentNullException">Status store is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="runId"/> is below 1.</exception>
   public LevelGenerator(
     EnRunKind enRunKind, CnfLevelGeneration config, GenerationStatusStore statusStore, long runId = 1, PropMain? props = null)
-    : this(new LilWorld { Props = props, Config = config }, enRunKind, config, statusStore, runId)
+    : this(new LilWorld { Meta = new LilWorldMeta { Props = props, Config = config } }, enRunKind, config, statusStore, runId)
   {
   }
 
@@ -164,7 +164,7 @@ internal sealed class LevelGenerator
   /// <returns>The generator, ready to be executed.</returns>
   internal static LevelGenerator Restore(LilWorld world, IReadOnlyList<LilIssue> graphWarnings, GenerationStatusStore statusStore, long runId)
   {
-    var config = world.Config ?? throw new ArgumentException("The world has no configuration.", nameof(world));
+    var config = world.Meta.Config ?? throw new ArgumentException("The world has no configuration.", nameof(world));
     var generator = new LevelGenerator(world, EnRunKind.All, config, statusStore, runId);
     if (world.Phase > EnPhase.Prepass) generator._prepData = new PrepassGenerator(config).Create();
     generator.AddValidationResult(LilResult.FromIssues(graphWarnings));

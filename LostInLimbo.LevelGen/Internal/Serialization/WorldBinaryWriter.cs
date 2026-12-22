@@ -36,11 +36,12 @@ internal static class WorldBinaryWriter
     writer.Write(Magic);
     writer.Write(FormatVersion);
 
+    var meta = Require(world.Meta, "Meta");
     var stats = Require(world.Stats, "Stats");
     var graph = Require(world.Graph, "Graph");
     var map = Require(world.Map, "Map");
     WriteSection(writer, EnSection.World, payload => WriteEnum(payload, world.Phase, "Phase"));
-    WriteSection(writer, EnSection.Inputs, payload => WriteInputs(payload, world));
+    WriteSection(writer, EnSection.Meta, payload => WriteMeta(payload, meta));
     WriteSection(writer, EnSection.Stats, payload => payload.Write(stats.Steps));
     WriteSection(writer, EnSection.Graph, payload => WriteGraph(payload, graph));
     WriteSection(writer, EnSection.Map, payload => MapBinaryWriter.Write(payload, map));
@@ -68,11 +69,11 @@ internal static class WorldBinaryWriter
 
   /// <summary>Writes the properties, then the configuration; each may be absent.</summary>
   /// <param name="writer">Payload writer.</param>
-  /// <param name="world">World holding them.</param>
-  private static void WriteInputs(BinaryWriter writer, LilWorld world)
+  /// <param name="meta">Meta data holding them.</param>
+  private static void WriteMeta(BinaryWriter writer, LilWorldMeta meta)
   {
-    WriteNullableString(writer, world.Props is null ? null : LevelGenSerializer.SerializePropertiesCompact(world.Props));
-    WriteNullableString(writer, world.Config is null ? null : LevelGenSerializer.SerializeConfigCompact(world.Config));
+    WriteNullableString(writer, meta.Props is null ? null : LevelGenSerializer.SerializePropertiesCompact(meta.Props));
+    WriteNullableString(writer, meta.Config is null ? null : LevelGenSerializer.SerializeConfigCompact(meta.Config));
   }
 
   #endregion

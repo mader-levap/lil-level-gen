@@ -338,7 +338,7 @@ public sealed class LevelGenSessionMapTests
       var config = PlaceholderConfig(7);
 
       // Act
-      Assert.True(session.Restore(new LilWorld { Config = config }), "The restore was refused.");
+      Assert.True(session.Restore(new LilWorld { Meta = new LilWorldMeta { Config = config } }), "The restore was refused.");
       var world = Finish(session, EnRunKind.All);
 
       // Assert: The same level as a run from scratch.
@@ -357,11 +357,11 @@ public sealed class LevelGenSessionMapTests
       var without = StepTo(1, config, null).World()!;
 
       // Assert: What was given is there; the props change nothing else.
-      Assert.Equal(props, with.Props);
-      Assert.Equal(config, with.Config);
-      Assert.Null(without.Props);
-      Assert.Equal(config, without.Config);
-      without.Props = props;
+      Assert.Equal(props, with.Meta.Props);
+      Assert.Equal(config, with.Meta.Config);
+      Assert.Null(without.Meta.Props);
+      Assert.Equal(config, without.Meta.Config);
+      without.Meta.Props = props;
       Assert.True(Bytes(with).SequenceEqual(Bytes(without)), "The props changed the world.");
     }
   }

@@ -34,10 +34,10 @@ public sealed class LevelGenWorldSerializerTests
   private const int WorldLengthOffset = 7;
   /// <summary>Offset of the phase byte (World section payload).</summary>
   private const int PhaseOffset = 11;
-  /// <summary>Offset of the Inputs section id.</summary>
-  private const int InputsSectionOffset = 12;
-  /// <summary>Offset of the Inputs section payload (presence flag of the props).</summary>
-  private const int InputsPayloadOffset = 17;
+  /// <summary>Offset of the Meta section id.</summary>
+  private const int MetaSectionOffset = 12;
+  /// <summary>Offset of the Meta section payload (presence flag of the props).</summary>
+  private const int MetaPayloadOffset = 17;
   /// <summary>Offset of the Stats section id, when the world has neither props nor config.</summary>
   private const int StatsSectionOffset = 19;
   /// <summary>Offset of the Graph section payload length.</summary>
@@ -239,7 +239,7 @@ public sealed class LevelGenWorldSerializerTests
   }
 
   /// <summary>Tests of the saved properties and configuration.</summary>
-  public sealed class InputsTests
+  public sealed class MetaTests
   {
     /// <summary>Props with every field changed; the seed needs escaping and has multi-byte characters.</summary>
     private static readonly PropMain Props = new() { TextSeed = "a \"b\"\r\n\\ żółw 🐢", Difficulty = 7, ManyThemes = true };
@@ -248,10 +248,10 @@ public sealed class LevelGenWorldSerializerTests
     private static CnfLevelGeneration Config() =>
       LevelGenConfig.Execute(Props) with { Debug = new CnfDebug { EndAtPhase = EnPhase.Map, TestBuilderSteps = 3 } };
 
-    /// <summary>The tiny world's data with its (empty) Inputs payload replaced by the given texts.</summary>
+    /// <summary>The tiny world's data with its (empty) Meta payload replaced by the given texts.</summary>
     /// <param name="props">Props text; null for absent.</param>
     /// <param name="config">Config text; null for absent.</param>
-    private static byte[] DataWithInputs(string? props, string? config)
+    private static byte[] DataWithMeta(string? props, string? config)
     {
       using var payload = new MemoryStream();
       using (var writer = new BinaryWriter(payload, new UTF8Encoding(false), leaveOpen: true))
@@ -266,7 +266,7 @@ public sealed class LevelGenWorldSerializerTests
       var data = Save(CreateTinyWorld());
       var length = new byte[4];
       BinaryPrimitives.WriteInt32LittleEndian(length, (int)payload.Length);
-      return [.. data[..(InputsSectionOffset + 1)], .. length, .. payload.ToArray(), .. data[StatsSectionOffset..]];
+      return [.. data[..(MetaSectionOffset + 1)], .. length, .. payload.ToArray(), .. data[StatsSectionOffset..]];
     }
 
     [Theory]
@@ -274,20 +274,20 @@ public sealed class LevelGenWorldSerializerTests
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(false, false)]
-    public void Read_OfWrittenInputs_PreservesThem(bool withProps, bool withConfig)
+    public void Read_OfWrittenMeta_PreservesIt(bool withProps, bool withConfig)
     {
       // Arrange: A world with none, one or both.
       var world = CreateTinyWorld();
-      world.Props = withProps ? Props : null;
-      world.Config = withConfig ? Config() : null;
+      world.Meta.Props = withProps ? Props : null;
+      world.Meta.Config = withConfig ? Config() : null;
 
       // Act: Save and load it.
       var loaded = Load(Save(world));
 
       // Assert: Everything is the same, what is absent included.
       DeepAssert.Equal(world, loaded);
-      Assert.Equal(world.Props, loaded.Props);
-      Assert.Equal(world.Config, loaded.Config);
+      Assert.Equal(world.Meta.Props, loaded.Meta.Props);
+      Assert.Equal(world.Meta.Config, loaded.Meta.Config);
     }
 
     [Fact]
@@ -297,7 +297,7 @@ public sealed class LevelGenWorldSerializerTests
       {
         // Arrange: A generated config: random floats, either graph builder.
         var props = new PropMain { TextSeed = $"seed{seed}", Difficulty = seed % (PropMain.MaxDifficulty + 1) };
-        var world = new LilWorld { Props = props, Config = LevelGenConfig.Execute(props) };
+        var world = new LilWorld { Meta = new LilWorldMeta { Props = props, Config = LevelGenConfig.Execute(props) } };
 
         // Act/Assert: The same values, bit for bit.
         DeepAssert.Equal(world, Load(Save(world)));
@@ -305,15 +305,15 @@ public sealed class LevelGenWorldSerializerTests
     }
 
     [Fact]
-    public void Write_Inputs_HaveNoLineBreaks()
+    public void Write_Meta_HasNoLineBreaks()
     {
       // Arrange: A world with both.
       var world = CreateTinyWorld();
-      world.Props = Props;
-      world.Config = Config();
+      world.Meta.Props = Props;
+      world.Meta.Config = Config();
 
       // Act: Read both texts back from the bytes.
-      using var reader = new BinaryReader(new MemoryStream(Save(world)[InputsPayloadOffset..]), Encoding.UTF8);
+      using var reader = new BinaryReader(new MemoryStream(Save(world)[MetaPayloadOffset..]), Encoding.UTF8);
       Assert.Equal(1, reader.ReadByte());
       var props = reader.ReadString();
       Assert.Equal(1, reader.ReadByte());
@@ -321,17 +321,17 @@ public sealed class LevelGenWorldSerializerTests
 
       // Assert: No line breaks, which would differ between platforms; still the canonical JSON.
       Assert.True((props + config).IndexOfAny(['\r', '\n']) < 0, "The saved JSON has line breaks.");
-      Assert.Equal(world.Props, LevelGenSerializer.DeserializeProperties(props));
-      Assert.Equal(world.Config, LevelGenSerializer.DeserializeConfig(config));
+      Assert.Equal(world.Meta.Props, LevelGenSerializer.DeserializeProperties(props));
+      Assert.Equal(world.Meta.Config, LevelGenSerializer.DeserializeConfig(config));
     }
 
     [Fact]
-    public void Read_WithAcceptedInputs_LoadsWorld()
+    public void Read_WithAcceptedMeta_LoadsWorld()
     {
       // Act/Assert: The helper builds loadable data, so the rejections below are about the texts.
-      var loaded = Load(DataWithInputs("""{"difficulty":3}""", """{"general":{"seed":5}}"""));
-      Assert.Equal(3, loaded.Props?.Difficulty);
-      Assert.Equal(5, loaded.Config?.General.Seed);
+      var loaded = Load(DataWithMeta("""{"difficulty":3}""", """{"general":{"seed":5}}"""));
+      Assert.Equal(3, loaded.Meta.Props?.Difficulty);
+      Assert.Equal(5, loaded.Meta.Config?.General.Seed);
     }
 
     [Theory]
@@ -344,7 +344,7 @@ public sealed class LevelGenWorldSerializerTests
     public void Read_WithInvalidProps_ThrowsInvalidDataException(string json)
     {
       // Act
-      var exception = Assert.Throws<InvalidDataException>(() => Load(DataWithInputs(json, null)));
+      var exception = Assert.Throws<InvalidDataException>(() => Load(DataWithMeta(json, null)));
 
       // Assert: The message says what is wrong.
       Assert.Contains("properties", exception.Message);
@@ -361,18 +361,18 @@ public sealed class LevelGenWorldSerializerTests
     public void Read_WithInvalidConfig_ThrowsInvalidDataException(string json)
     {
       // Act
-      var exception = Assert.Throws<InvalidDataException>(() => Load(DataWithInputs(null, json)));
+      var exception = Assert.Throws<InvalidDataException>(() => Load(DataWithMeta(null, json)));
 
       // Assert: The message says what is wrong.
       Assert.Contains("configuration", exception.Message);
     }
 
     [Fact]
-    public void Write_WithInvalidInputs_ThrowsArgumentException()
+    public void Write_WithInvalidMeta_ThrowsArgumentException()
     {
       // Act/Assert: What could not be loaded back is not written.
-      Assert.ThrowsAny<ArgumentException>(() => Save(new LilWorld { Props = new PropMain { Difficulty = -1 } }));
-      Assert.ThrowsAny<ArgumentException>(() => Save(new LilWorld { Config = new CnfLevelGeneration { Graph = null! } }));
+      Assert.ThrowsAny<ArgumentException>(() => Save(new LilWorld { Meta = new LilWorldMeta { Props = new PropMain { Difficulty = -1 } } }));
+      Assert.ThrowsAny<ArgumentException>(() => Save(new LilWorld { Meta = new LilWorldMeta { Config = new CnfLevelGeneration { Graph = null! } } }));
     }
   }
 
@@ -509,7 +509,8 @@ public sealed class LevelGenWorldSerializerTests
     [Fact]
     public void Write_WorldWithNullContainer_ThrowsArgumentException()
     {
-      // Arrange: Worlds with a null graph, node list and POI list.
+      // Arrange: Worlds with null meta data, graph, node list and POI list.
+      var nullMeta = new LilWorld { Meta = null! };
       var nullGraph = new LilWorld { Graph = null! };
       var nullNodes = new LilWorld();
       nullNodes.Graph.Nodes = null!;
@@ -517,7 +518,7 @@ public sealed class LevelGenWorldSerializerTests
       nullPois.Graph.Nodes.Add(new LilNode { Id = new Guid("00000000-0000-0000-0000-00000000000a"), RelSize = 1, MaxEdges = -1, Pois = null! });
 
       // Act/Assert: Each is rejected naming the world.
-      foreach (var world in new[] { nullGraph, nullNodes, nullPois })
+      foreach (var world in new[] { nullMeta, nullGraph, nullNodes, nullPois })
       {
         using var stream = new MemoryStream();
         Assert.Throws<ArgumentException>("world", () => LevelGenWorldSerializer.Write(world, stream));
@@ -571,8 +572,8 @@ public sealed class LevelGenWorldSerializerTests
     [Fact]
     public void Read_WithRepeatedSection_ThrowsInvalidDataException()
     {
-      // Act/Assert: A World section where Inputs or Stats must follow is rejected.
-      AssertCorruptionRejected(data => data[InputsSectionOffset] = data[WorldSectionOffset]);
+      // Act/Assert: A World section where Meta or Stats must follow is rejected.
+      AssertCorruptionRejected(data => data[MetaSectionOffset] = data[WorldSectionOffset]);
       AssertCorruptionRejected(data => data[StatsSectionOffset] = data[WorldSectionOffset]);
     }
 

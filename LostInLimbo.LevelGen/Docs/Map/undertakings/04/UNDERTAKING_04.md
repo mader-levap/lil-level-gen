@@ -12,7 +12,7 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
 - 2026-12-13: `UNDERTAKING_05.md` drafted. Its section "Feedback for UNDERTAKING_04" (F1–F14) proposes refinements to this document, to be decided one by one; nothing here has changed yet.
 - 2026-12-14: stacking moved to `UNDERTAKING_03a.md`, to be built before 04. So 05's F6 (`ThmAsset.Surfaces` and `RestFaces`, the `AddToMap` copy, the catalog check) is required here, and T4's debug catalog must carry the debug table's surface, 03a's debug bookcase with its compartments, and its debug items (`debug.ent.book`, `debug.ent.vase`), and from 03a's S3 the book's cover surface.
 - 2026-12-14: 03a's R1 (stair shapes) puts placeholder stairs or a ladder onto the roof and realizes them before 04. So 05's F5 (`Feature` assets fitting by kind, shape and box; the realizer placing stairs and ladders) is required here too, T4's debug catalog must carry `debug.feat.stairs.straight` and `debug.feat.ladder`, and T5 must realize the ladder's `Hole` opening (no asset).
-- Reviewed 2026-12-22 against the code and 05: text made stale by the code of 2026-12-21 and 2026-12-22 (props and config in the world, `Restore`) and errors fixed in place; gaps added as proposed rules, six of them as open questions 15–20, **to be decided before T1**. Text only.
+- Reviewed 2026-12-22 against the code and 05: text made stale by the code of 2026-12-21 and 2026-12-22 (props and config in the world, `Restore`) and errors fixed in place; gaps added as proposed rules, six of them as open questions 15–20 (15 decided 2026-12-22), **the rest to be decided before T1**. Text only.
 - 2026-12-20: `StartDegeneration` added to `degeneration.json` (user's decision): the fade and the decay ramp start there instead of at 0 (Data model, Selection, T2 check). Text only.
 - 2026-12-20: 05's F14 decided: the `g.poi.*` and marker conventions are in place (F11); lock families wait for 05's open question 5 (Non-goals). The lock marker's tag is `g.marker.lock`. All of 05's feedback is decided.
 - 2026-12-20: 05's F12 decided: the `home.json` example follows 05 (`block`, `house`, `mansion` with `builder` and `graph`; the theme's `builder`; bathroom rank 2), and 05 is authoritative for it.
@@ -167,13 +167,13 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
    - Inside a group, builders match nodes to zones by the zones' graph hints (`ThmZoneGraph`): size range against the node's relative size (`RelSize` divided by the smallest `RelSize` in the whole graph, *decided 2026-12-20, 05's feedback F4*, since raw `RelSize` values depend on the graph config), suitability as a hub or dead end, which POI kinds a zone can host, and whether it may be secret. No further hints for now; 05 may add more.
    - If a later graph phase becomes theme-aware (06), the group-to-theme choice can move into a graph processor without any change to the catalog data.
 10. **The world keeps its own copy of the catalog** *(decided 2026-12-12)*.
-   - `LilWorld.Catalog` (new, `ThmCatalog?`) holds the catalog the run started with, beside `LilWorld.Props` and `LilWorld.Config` *(proposed 2026-12-22, question 15; it was `LilWorld.Meta.Catalog`)*.
+   - `LilWorld.Meta` (`LilWorldMeta`) gains `Catalog` (`ThmCatalog?`): the catalog the run started with, beside `Props` and `Config`, which are there already *(confirmed 2026-12-22, question 15)*.
    - `Start` copies the whole given catalog into the new world: every theme, asset, material and boundary type, not only those the run uses *(changed 2026-12-13; pruning to the used themes was dropped)*. Every later step, `Resume`, and a world continued with `Restore` use only that copy. Changing the JSON files afterwards never changes an existing world's generation.
    - So a later extension of a saved world may use any theme the catalog had when the world was started, not only the themes of its style.
    - The editor app gets the catalog from the world it shows (materials, lights, validation), so it needs no separate catalog for a loaded world.
-   - Serialized in the world binary format's `Inputs` section, after the properties and the config, as the catalog's canonical JSON: the assets, the degeneration data and each theme, keys in ordinal order, on one line like the other two (indented JSON would use the system's line endings). So the same seed and the same catalog still give the same bytes.
+   - Serialized in the world binary format's `Meta` section, after the properties and the config, as the catalog's canonical JSON: the assets, the degeneration data and each theme, keys in ordinal order, on one line like the other two (indented JSON would use the system's line endings). So the same seed and the same catalog still give the same bytes.
    - Loading builds the snapshot's indexes without running the catalog checks: malformed data fails with `InvalidDataException` like any corrupt section, but a catalog that only fails a check (perhaps one added to the library later) still loads, as MAP-NOTES requires ("loading is hardened, not validated"). `ThemeCatalogValidation` checks it separately.
-   - The world holds its config too (`LilWorld.Config`), so a loaded world needs nothing from the caller: `LevelGenSession.Restore(world)` takes the config and the catalog from it.
+   - The world holds its config too (`LilWorld.Meta.Config`), so a loaded world needs nothing from the caller: `LevelGenSession.Restore(world)` takes the config and the catalog from it.
    - `Restore` is stricter than loading *(proposed 2026-12-22, question 19)*. `WorldRestoreCheck`, which `CanRestore` shares, also refuses:
      - a world without a catalog, or whose catalog has errors;
      - a config whose `Style` doesn't match the catalog (the checks `Start` makes);
@@ -366,7 +366,7 @@ These change the map and world formats, which is fine: nothing is released (AGEN
   - The builder that creates an area sets its value then, through `LilAreaSpec` in `AddArea`. The editor API has no setter, so neither value changes once written. The value is known before the area claims any cells, so nothing realized ever depends on an older value, and the builders of its subtree read it when they furnish or create child areas.
   - `LevelMapQueries.ResolveDegeneration(map, areaId)` gives the effective value: the nearest area up the tree that sets one, otherwise `LilMap.Degeneration`. Consumers that read a lot cache it per leaf, like the theme (D4).
   - The game can read it too, for local effects such as ambience, post-processing or lighting (MAP-NOTES keeps the area tree for that).
-- `LilWorld.Catalog: ThmCatalog?` (null only for worlds built by hand without one), serialized in the `Inputs` section (decision 10).
+- `LilWorldMeta.Catalog: ThmCatalog?` (null only for worlds built by hand without one), serialized in the `Meta` section (decision 10).
 - The new string ids (`LilOpening.Asset`, `DressingFront`, `DressingBack`) and fields join what guards the format: `MapIntegrity` (an id out of range breaks the map), the sizes in `WorldBinaryFormat` (a face grows from 10 to 11 bytes) and `WorldCopy`.
 
 ### Example (an excerpt of 05's home theme; 05 and the real `home.json` are authoritative)
@@ -611,7 +611,7 @@ Examples of dominance and dressing (also the cases for T6's tests):
   - a default, resolved with a knob value, that carries a tag the knob value excludes. Example: home's default `Door` in `InteriorWall` is tagged `c.modern`, which `era = soviet` excludes, so the knob value should override that default (a warning). It is checked per subtheme, zone and knob value, with the other knobs at their default values.
 
   Building a `ThmCatalog` runs these checks and throws when there are errors. The world reader is the exception: it builds indexes only (decision 10).
-- **Map against catalog** (a new stage of `LevelMapValidation.Validate`, run when the world has a catalog; `Validate` already takes the world, so it reads `LilWorld.Catalog`), with its own map issue codes 370–399:
+- **Map against catalog** (a new stage of `LevelMapValidation.Validate`, run when the world has a catalog; `Validate` already takes the world, so it reads `LilWorld.Meta.Catalog`), with its own map issue codes 370–399:
   - every playable leaf resolves to a non-zero theme, every resolved theme, subtheme and zone exists in the catalog (from MAP-NOTES), and the zone is allowed by its subtheme's `Zones`;
   - every entity type used by a live non-`Reserve` entity is an `Entity` asset with the same box and occupancy. Reserve is a kind of the entity, not of its type (D11), so the check goes through the entities;
   - every piece key is an asset;
@@ -673,7 +673,7 @@ Stop after each. Names are provisional.
   - `LilOpening.Asset`, `Front`, `Mirrored`, `DressingFront`, `DressingBack` (with `LilOpeningSpec`; a setter for the editor API can wait); `LilFace.Dominant`; `LilEntity.Variant` (map format and editor); `MapBuildContext.Catalog`;
   - `LilMap.Degeneration` and `LilMapArea.Degeneration` (with `LilAreaSpec`; map format, serializer and editor), `LevelMapQueries.ResolveDegeneration`, the degeneration map check; the root step copies `CnfGeneral.Degeneration` into the map;
   - the root step interns the catalog's realizer keys and default finishes (Realization, Keys and finishes);
-  - `LilWorld.Catalog` with the snapshot: its place in the `Inputs` section, loading without checks, sharing in `WorldCopy`, and the new `WorldRestoreCheck` rules (decision 10; the style rule comes with `CnfStyle` in T7);
+  - `LilWorldMeta.Catalog` with the snapshot: its place in the `Meta` section, loading without checks, sharing in `WorldCopy`, and the new `WorldRestoreCheck` rules (decision 10; the style rule comes with `CnfStyle` in T7);
   - `MapIntegrity`, `WorldBinaryFormat` and `WorldCopy` for the new ids and fields;
   - until T7, the generator gets the debug catalog internally.
   - Tests: the map validates clean; doors and the wardrobe carry their reservations, bound to them; the snapshot (degeneration data included) round-trips and gives identical bytes for the same seed and catalog; a resumed or restored world keeps generating from its snapshot; the snapshot holds the whole catalog, including themes the style doesn't use; a world whose catalog fails a check still loads, but `CanRestore` refuses it, as it does one without a catalog; a string id out of range is refused; a stepped and a full run give identical string and finish tables. That the placeholder output equals today's is checked once during T4, apart from keys, the door clearances and the insets of openings beside a wall (question 16), not kept as a test (no full-pipeline regression tests, AGENTS.md). Degeneration: an area inherits its parent's value, an override applies to its subtree, a root falls back to the map's value; the fields round-trip; a negative or non-finite value is an error; a restored world keeps its value after its own config was edited; `AddArea` stores the spec's value.
@@ -804,9 +804,7 @@ Stop after each. Names are provisional.
       3. Subthemes are picked at map time, by the root builder, to fit the group.
       4. With `ManyThemes`, up to `GroupCount` different themes are listed, and the root builder gives each listed theme a group first (decision 9). So a generated config never lists a theme the level doesn't use.
 
-15. **Where the world keeps its catalog.** Decision 10 (2026-12-12) put it in `LilWorld.Meta`. Since then `Props` and `Config` were added directly to `LilWorld`, saved in the `Inputs` section.
-    - A (recommended, written in): `LilWorld.Catalog` beside them, in the same section. All three are what the run started from.
-    - B: `LilWorldMeta` as decided, holding all three; `Props` and `Config` move into it.
+15. ~~**Where the world keeps its catalog.**~~ Decided 2026-12-22: in `LilWorld.Meta`, as decision 10 says. `Props` and `Config`, added directly to `LilWorld` on 2026-12-22, moved into `LilWorldMeta` too (built at once), so all three things a run starts from are in one place. The binary section `Inputs` is now `Meta`. Rejected: `LilWorld.Catalog` beside flat `Props` and `Config`.
 16. **Frames of stretched openings.** A `Clear` range lets the realizer scale the model, and scaling widens its frame too, while `Frame` was a constant. `home.arch` goes from 0.8 to 2.6 m clear: its 0.05 m frame becomes 0.16 m.
     - A (recommended, written in): the frame scales with the model. Scale 1 is the smallest `Clear`, and `FitOpening`, the checks and the realizer use `Frame` × scale. Simple and exact; a theme that dislikes wide frames splits the asset by width (three arches). A debug window beside a wall gets a slightly different inset than today.
     - B: the frame keeps its width, and the model is cut into bars and corners the realizer places one by one. Better looking, but every stretchable opening needs up to eight models or meshes, and more pieces.
@@ -824,7 +822,7 @@ Stop after each. Names are provisional.
     - A (recommended, written in): a debug zone `outdoors` with enclosure `Open` on `outside.rest`.
     - B: leave it, and test facades on hand-made maps only.
 
-Questions 9–14 come from the review of 2026-12-13; all are decided. Questions 15–20 come from the review of 2026-12-22 and are open: their recommendation is written into the sections above, marked "proposed", and changes there if another option is chosen. Designing `UNDERTAKING_05.md` may raise new ones.
+Questions 9–14 come from the review of 2026-12-13; all are decided. Questions 15–20 come from the review of 2026-12-22; 15 is decided, 16–20 are open: their recommendation is written into the sections above, marked "proposed", and changes there if another option is chosen. Designing `UNDERTAKING_05.md` may raise new ones.
 
 ## History
 
@@ -948,3 +946,4 @@ Questions 9–14 come from the review of 2026-12-13; all are decided. Questions 
   - Errors fixed: boundary roles are an enum with names of their own (`InteriorWall`, …), no longer equal to boundary type keys; `Mount` has its own enum; a feature's base cell is at its lower end; `Feature` needs a box; T5 and Goals include features and dressing; T2's checks moved into Validation; keys are unique per table; the builder-name check belongs to 05's H1; the example's 6–12 node group can also be a block.
   - Rules added as proposals: `FrameProtrusion`; exact types for T1; immutable collections; parts and mirror twins out of selection; `WeightScale` 100 and `MaxWeight`; joined rows turned and mirrored; holes with an asset; resolved finishes in the fillers; catalog validation from its parts, with a `Catalog` issue subject; map codes 370–399; knob defaults without a config.
   - New open questions 15–20.
+- 2026-12-22: question 15 decided (user's decision): `LilWorld.Meta` stays. `LilWorldMeta` built now with `Props` and `Config`; the binary section `Inputs` renamed `Meta` (same bytes); `Restore` refuses a world without meta data. T4 only adds `Catalog`.

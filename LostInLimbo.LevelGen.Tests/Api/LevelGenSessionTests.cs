@@ -136,7 +136,7 @@ public sealed class LevelGenSessionTests
     {
       // Arrange
       var world = PausedWorld();
-      world.Config = null;
+      world.Meta.Config = null;
 
       // Act/Assert
       AssertRefused(world, "no configuration");
@@ -147,7 +147,7 @@ public sealed class LevelGenSessionTests
     {
       // Arrange
       var world = PausedWorld();
-      world.Config = Config(steps: 0);
+      world.Meta.Config = Config(steps: 0);
 
       // Act/Assert
       AssertRefused(world, "configuration is invalid");
@@ -208,13 +208,13 @@ public sealed class LevelGenSessionTests
       var config = CnfLevelGeneration.Default;
       var world = PausedWorld(config);
       world.Graph.Nodes.Clear();
-      world.Config = config with { Graph = config.Graph with { ValidatorOpts = config.Graph.ValidatorOpts with { Enabled = true } } };
+      world.Meta.Config = config with { Graph = config.Graph with { ValidatorOpts = config.Graph.ValidatorOpts with { Enabled = true } } };
 
       // Act/Assert: Refused with validation, as such a graph could not have got this far.
       AssertRefused(world, "graph");
 
       // Act/Assert: Without validation nobody asked for a valid graph.
-      world.Config = config with { Graph = config.Graph with { ValidatorOpts = config.Graph.ValidatorOpts with { Enabled = false } } };
+      world.Meta.Config = config with { Graph = config.Graph with { ValidatorOpts = config.Graph.ValidatorOpts with { Enabled = false } } };
       Assert.True(LevelGenSession.CanRestore(world, out var problem), $"Refused: {problem}");
     }
 
@@ -227,12 +227,13 @@ public sealed class LevelGenSessionTests
     [InlineData("Condition")]
     [InlineData("Map")]
     [InlineData("Stats")]
+    [InlineData("Meta")]
     public void Restore_WithMissingData_IsRefused(string what)
     {
       // Arrange: Graph validation off, so nothing else notices.
       var config = CnfLevelGeneration.Default;
       var world = PausedWorld(config);
-      world.Config = config with { Graph = config.Graph with { ValidatorOpts = config.Graph.ValidatorOpts with { Enabled = false } } };
+      world.Meta.Config = config with { Graph = config.Graph with { ValidatorOpts = config.Graph.ValidatorOpts with { Enabled = false } } };
       var reason = what;
       switch (what)
       {
@@ -243,6 +244,7 @@ public sealed class LevelGenSessionTests
         case "Pois": world.Graph.Nodes[0] = world.Graph.Nodes[0] with { Pois = null! }; reason = "Graph"; break;
         case "Condition": world.Graph.Edges.Add(new LilEdge { Id = Guid.NewGuid(), From = Guid.NewGuid(), To = Guid.NewGuid(), Conditions = [null!] }); reason = "Graph"; break;
         case "Map": world.Map = null!; break;
+        case "Meta": world.Meta = null!; break;
         default: world.Stats = null!; break;
       }
 
@@ -407,7 +409,7 @@ public sealed class LevelGenSessionTests
     {
       // Arrange: A restored run of a slow config.
       var world = PausedWorld(Config(sleep: 0));
-      world.Config = InFlightConfig();
+      world.Meta.Config = InFlightConfig();
       Assert.True(_session.Restore(world), "The restore was refused.");
 
       // Act/Assert: Nothing to pause or cancel yet.

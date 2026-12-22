@@ -122,7 +122,7 @@ public sealed class LevelGenSession
   /// </param>
   /// <param name="props">
   /// Properties <paramref name="config"/> was generated from, or <see langword="null"/> when unknown. Only stored in
-  /// the world next to the config (<see cref="LilWorld.Props"/>); they don't affect generation.
+  /// the world next to the config (<see cref="LilWorldMeta.Props"/>); they don't affect generation.
   /// </param>
   /// <returns>True if successfully started generation, otherwise false.</returns>
   /// <exception cref="ArgumentNullException">Config is <see langword="null"/>.</exception>

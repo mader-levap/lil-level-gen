@@ -221,10 +221,10 @@ internal static class WorldBinaryFormat
     /// <summary>World-level values: <c>LilWorld.Phase</c>.</summary>
     World = 1,
     /// <summary>
-    /// What the world was generated from: <c>LilWorld.Props</c>, then <c>LilWorld.Config</c>. Each is a presence flag
+    /// What the world was generated from: <c>LilWorldMeta.Props</c>, then <c>LilWorldMeta.Config</c>. Each is a presence flag
     /// and, when present, a string with its JSON on one line (see <see cref="Api.Serializers.LevelGenSerializer"/>).
     /// </summary>
-    Inputs = 2,
+    Meta = 2,
     /// <summary>Statistics: <c>LilStats.Steps</c>.</summary>
     Stats = 3,
     /// <summary>Level graph: nodes with their POIs and reach metadata, then edges.</summary>

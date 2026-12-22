@@ -38,7 +38,7 @@ internal static class WorldRestoreCheck
   {
     graphWarnings = [];
     return FindMissingData(world)
-      ?? FindConfigProblem(world.Config)
+      ?? FindConfigProblem(world.Meta.Config)
       ?? FindPhaseProblem(world)
       ?? FindGraphProblem(world, ref graphWarnings)
       ?? FindMapProblem(world);
@@ -47,6 +47,7 @@ internal static class WorldRestoreCheck
   /// <summary>Reports <see langword="null"/> parts of the world, which even copying it relies on (the map has its own check).</summary>
   private static string? FindMissingData(LilWorld world)
   {
+    if (world.Meta is null) return "The world has no meta data.";
     if (world.Stats is null) return "The world has no stats.";
     if (world.Map is null) return "The world has no map.";
     if (world.Graph?.Nodes is null || world.Graph.Edges is null) return "The world has no graph.";
@@ -94,7 +95,7 @@ internal static class WorldRestoreCheck
     if (world.Phase <= EnPhase.Graph)
       return world.Graph.Nodes.Count == 0 && world.Graph.Edges.Count == 0 ? null : "The graph was built, but it did not pass validation.";
 
-    var result = GraphGenerator.Validate(world.Config!, world.Graph, CancellationToken.None);
+    var result = GraphGenerator.Validate(world.Meta.Config!, world.Graph, CancellationToken.None);
     if (!result.Success) return $"The graph is invalid: {result.Summary()}";
 
     graphWarnings = result.Issues;

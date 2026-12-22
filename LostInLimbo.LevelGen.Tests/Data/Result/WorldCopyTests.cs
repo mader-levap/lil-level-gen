@@ -140,6 +140,7 @@ public sealed class WorldCopyTests
     // Assert: The copy starts from the same initial state with fresh containers.
     Assert.NotNull(copy);
     Assert.NotSame(source, copy);
+    Assert.NotSame(source.Meta, copy.Meta);
     Assert.NotSame(source.Graph, copy.Graph);
     Assert.NotSame(source.Map, copy.Map);
     Assert.NotSame(source.Stats, copy.Stats);
@@ -254,12 +255,12 @@ public sealed class WorldCopyTests
   }
 
   [Fact]
-  public void Copy_KeepsPropsAndConfig()
+  public void Copy_KeepsMeta_WithoutSharingIt()
   {
     // Arrange: A world with both.
     var source = PopulatedWorld();
-    source.Props = new PropMain { TextSeed = "mordor", Difficulty = 3 };
-    source.Config = LevelGenConfig.Execute(source.Props);
+    source.Meta.Props = new PropMain { TextSeed = "mordor", Difficulty = 3 };
+    source.Meta.Config = LevelGenConfig.Execute(source.Meta.Props);
 
     // Act: Copy it, also with the revisions reset.
     var copy = WorldCopy.Copy(source);
@@ -268,8 +269,14 @@ public sealed class WorldCopyTests
     // Assert: The same data, and nothing mutable shared.
     DeepAssert.Equal(source, copy);
     DeepAssert.NoSharedReferences(source, copy);
-    Assert.Equal(source.Props, reset?.Props);
-    Assert.Equal(source.Config, reset?.Config);
+    Assert.Equal(source.Meta.Props, reset?.Meta.Props);
+    Assert.Equal(source.Meta.Config, reset?.Meta.Config);
+
+    // Assert: Replacing the copy's meta values leaves the source alone.
+    copy!.Meta.Props = null;
+    copy.Meta.Config = null;
+    Assert.NotNull(source.Meta.Props);
+    Assert.NotNull(source.Meta.Config);
   }
 
   [Fact]
