@@ -220,14 +220,19 @@ internal static class WorldBinaryFormat
     End = 0,
     /// <summary>World-level values: <c>LilWorld.Phase</c>.</summary>
     World = 1,
+    /// <summary>
+    /// What the world was generated from: <c>LilWorld.Props</c>, then <c>LilWorld.Config</c>. Each is a presence flag
+    /// and, when present, a string with its JSON on one line (see <see cref="Api.Serializers.LevelGenSerializer"/>).
+    /// </summary>
+    Inputs = 2,
     /// <summary>Statistics: <c>LilStats.Steps</c>.</summary>
-    Stats = 2,
+    Stats = 3,
     /// <summary>Level graph: nodes with their POIs and reach metadata, then edges.</summary>
-    Graph = 3,
+    Graph = 4,
     /// <summary>
     /// Map: strings, tables, space headers, object lists, then the chunk grids of every space
     /// (bulk last). See <see cref="MapBinaryWriter"/>.
     /// </summary>
-    Map = 4,
+    Map = 5,
   }
 }

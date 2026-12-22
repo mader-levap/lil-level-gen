@@ -23,5 +23,7 @@ public sealed class LilWorldTests
     Assert.Empty(world.Graph.Nodes);
     Assert.Empty(world.Graph.Edges);
     Assert.Equal(0L, world.Stats.Steps);
+    Assert.Null(world.Props);
+    Assert.Null(world.Config);
   }
 }

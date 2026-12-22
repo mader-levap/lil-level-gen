@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -17,8 +18,8 @@ namespace LostInLimbo.LevelGen.Internal.Serialization;
 /// <remarks>
 /// Strict: the signature and the format version must match, every section must appear exactly
 /// once in order and consume exactly its declared length, and every count, flag and enum value
-/// must be valid. Any violation is reported as <see cref="InvalidDataException"/>; graph
-/// and map semantics (references, beatability, map validity) are not checked.
+/// must be valid, as must the properties and the configuration. Any violation is reported as
+/// <see cref="InvalidDataException"/>; graph and map semantics (references, beatability, map validity) are not checked.
 /// </remarks>
 internal static class WorldBinaryReader
 {
@@ -60,6 +61,11 @@ internal static class WorldBinaryReader
 
     var world = new LilWorld();
     ReadSection(reader, EnSection.World, payload => world.Phase = ReadEnum<EnPhase>(payload, "phase"));
+    ReadSection(reader, EnSection.Inputs, payload =>
+    {
+      world.Props = ReadInput(payload, "properties", LevelGenSerializer.DeserializeProperties);
+      world.Config = ReadInput(payload, "configuration", LevelGenSerializer.DeserializeConfig);
+    });
     ReadSection(reader, EnSection.Stats, payload => world.Stats.Steps = payload.ReadInt64());
     ReadSection(reader, EnSection.Graph, payload => world.Graph = ReadGraph(payload));
     ReadSection(reader, EnSection.Map, payload => world.Map = MapBinaryReader.Read(payload));
@@ -119,6 +125,25 @@ internal static class WorldBinaryReader
 
     if (bounded.Remaining != 0)
       throw Fail($"section {expected} has {bounded.Remaining} unread bytes; its length does not match its content.");
+  }
+
+  /// <summary>Reads one optional JSON object of the inputs section.</summary>
+  /// <typeparam name="T">Data class.</typeparam>
+  /// <param name="reader">Payload reader.</param>
+  /// <param name="what">Name of the object, for error messages.</param>
+  /// <param name="deserialize">Parses and validates the JSON; throws <see cref="ArgumentException"/> when it is bad.</param>
+  /// <returns>The object, or <see langword="null"/> when absent.</returns>
+  private static T? ReadInput<T>(BinaryReader reader, string what, Func<string, T> deserialize) where T : class
+  {
+    if (ReadNullableString(reader, what) is not { } json) return null;
+    try
+    {
+      return deserialize(json);
+    }
+    catch (ArgumentException exception)
+    {
+      throw Fail($"the {what} can't be read: {exception.Message}", exception);
+    }
   }
 
   #endregion

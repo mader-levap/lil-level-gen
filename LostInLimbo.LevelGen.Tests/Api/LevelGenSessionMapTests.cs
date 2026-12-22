@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
+using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -235,6 +236,133 @@ public sealed class LevelGenSessionMapTests
           $"Seed {seed}: {string.Join("; ", result.Issues.Select(issue => $"{issue.Code}: {issue.Message}"))}");
         Assert.True(Bytes(loaded).SequenceEqual(Bytes(bare)), $"Seed {seed}: the round trip changed the world.");
       }
+    }
+  }
+
+  /// <summary>Paused worlds that were saved, loaded and continued in another session.</summary>
+  public sealed class RestoreTests
+  {
+    /// <summary>
+    /// Configs to run: default and generated ones, each also stopping after every phase, so there are pauses before
+    /// the graph, before the map and before finalization too.
+    /// </summary>
+    private static IEnumerable<(string Name, CnfLevelGeneration Config, PropMain? Props)> Cases()
+    {
+      EnPhase?[] stops = [null, EnPhase.Prepass, EnPhase.Graph, EnPhase.Map];
+      foreach (var stop in stops)
+      {
+        var debug = new CnfDebug { EndAtPhase = stop, WarnGraphValidation = true };
+        foreach (var seed in Seeds) yield return ($"seed {seed}, stop {stop}", PlaceholderConfig(seed) with { Debug = debug }, null);
+        foreach (var difficulty in new[] { 0, 10, PropMain.MaxDifficulty })
+        {
+          var props = new PropMain { TextSeed = "mordor", Difficulty = difficulty };
+          yield return ($"difficulty {difficulty}, stop {stop}", LevelGenConfig.Execute(props) with { Debug = debug }, props);
+        }
+      }
+    }
+
+    /// <summary>Starts a run with Step and resumes it with Step until it stopped the given number of times.</summary>
+    private static LevelGenSession StepTo(int stops, CnfLevelGeneration config, PropMain? props)
+    {
+      var session = new LevelGenSession();
+      Assert.True(session.Start(EnRunKind.Step, config, props: props), "Start was refused.");
+      WaitForTerminal(session);
+      for (var stop = 1; stop < stops; stop++)
+      {
+        Assert.True(session.Resume(EnRunKind.Step), $"Resume {stop} was refused.");
+        WaitForTerminal(session);
+      }
+      return session;
+    }
+
+    /// <summary>Resumes a paused session with the given run kind until it finishes; returns its world.</summary>
+    private static LilWorld Finish(LevelGenSession session, EnRunKind kind)
+    {
+      for (var run = 0; session.Status().Result != EnGenResult.Finished; run++)
+      {
+        Assert.True(run < MaxStepRuns, $"Not finished after {MaxStepRuns} runs.");
+        Assert.True(session.Resume(kind), $"Resume was refused ({session.Status().Result}: {session.Status().Error?.Message}).");
+        WaitForTerminal(session);
+      }
+      return session.World()!;
+    }
+
+    [Theory]
+    [InlineData(EnRunKind.Step)]
+    [InlineData(EnRunKind.All)]
+    public void Restore_OfSavedWorld_AtEveryPause_EndsLikeUnsavedRun(EnRunKind kind)
+    {
+      var phases = new HashSet<EnPhase>();
+      foreach (var (name, config, props) in Cases())
+      {
+        for (var stops = 1; ; stops++)
+        {
+          // Arrange: A run paused after that many stops; saved and loaded.
+          var original = StepTo(stops, config, props);
+          if (original.Status().Result == EnGenResult.Finished) break;
+          var paused = original.Status();
+          var saved = Bytes(original.World()!);
+          var loaded = LevelGenWorldSerializer.Read(new MemoryStream(saved));
+          phases.Add(loaded.Phase);
+
+          // Act: Continue the loaded world in a new session, and the original in its own.
+          var session = new LevelGenSession();
+          Assert.True(session.Restore(loaded), $"{name}, stop {stops}: the restore was refused.");
+          var restored = session.Status();
+          var restoredBytes = Bytes(session.World()!);
+          var expected = Finish(original, kind);
+          var actual = Finish(session, kind);
+
+          // Assert: The restored state is the paused one, except for the elapsed time.
+          Assert.True(restored.Result == EnGenResult.Paused && restored.Seed == paused.Seed && restored.Completion.Equals(paused.Completion)
+            && restored.Error is null && restored.Elapsed == TimeSpan.Zero, $"{name}, stop {stops}: {restored} instead of {paused}.");
+          DeepAssert.Equal(paused.ValidationIssues, restored.ValidationIssues);
+          Assert.True(restoredBytes.SequenceEqual(saved), $"{name}, stop {stops}: the restored world differs from the saved one.");
+
+          // Assert: Both ended with the same data (the bytes hold everything except the run id) and issues.
+          Assert.True(Bytes(actual).SequenceEqual(Bytes(expected)), $"{name}, stop {stops}: the finished worlds differ.");
+          DeepAssert.Equal(original.Status().ValidationIssues, session.Status().ValidationIssues);
+          Assert.True(session.Status().Completion.Equals(1f), $"{name}, stop {stops}: completion {session.Status().Completion}.");
+        }
+      }
+
+      // Assert: The pauses covered every phase a run can pause in.
+      Assert.True(phases.SetEquals([EnPhase.Graph, EnPhase.Map, EnPhase.Finalization]), $"Phases: {string.Join(", ", phases)}.");
+    }
+
+    [Fact]
+    public void Restore_OfUnstartedWorld_RunsWholeGeneration()
+    {
+      // Arrange: A world with a config and nothing else (a run paused before its first step).
+      var session = new LevelGenSession();
+      var config = PlaceholderConfig(7);
+
+      // Act
+      Assert.True(session.Restore(new LilWorld { Config = config }), "The restore was refused.");
+      var world = Finish(session, EnRunKind.All);
+
+      // Assert: The same level as a run from scratch.
+      Assert.True(Bytes(world).SequenceEqual(Bytes(RunAll(config).World)), "The worlds differ.");
+    }
+
+    [Fact]
+    public void Start_StoresPropsAndConfigInWorld()
+    {
+      // Arrange
+      var props = new PropMain { TextSeed = "mordor", Difficulty = 4 };
+      var config = LevelGenConfig.Execute(props);
+
+      // Act: A run with props and one without.
+      var with = StepTo(1, config, props).World()!;
+      var without = StepTo(1, config, null).World()!;
+
+      // Assert: What was given is there; the props change nothing else.
+      Assert.Equal(props, with.Props);
+      Assert.Equal(config, with.Config);
+      Assert.Null(without.Props);
+      Assert.Equal(config, without.Config);
+      without.Props = props;
+      Assert.True(Bytes(with).SequenceEqual(Bytes(without)), "The props changed the world.");
     }
   }
 

@@ -1,3 +1,5 @@
+using LostInLimbo.LevelGen.Data.Prop;
+using LostInLimbo.LevelGen.Api;
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result;
@@ -249,6 +251,25 @@ public sealed class WorldCopyTests
     // and no list, dictionary or mutable object is shared with the source.
     DeepAssert.Equal(source, copy);
     DeepAssert.NoSharedReferences(source, copy);
+  }
+
+  [Fact]
+  public void Copy_KeepsPropsAndConfig()
+  {
+    // Arrange: A world with both.
+    var source = PopulatedWorld();
+    source.Props = new PropMain { TextSeed = "mordor", Difficulty = 3 };
+    source.Config = LevelGenConfig.Execute(source.Props);
+
+    // Act: Copy it, also with the revisions reset.
+    var copy = WorldCopy.Copy(source);
+    var reset = WorldCopy.CopyWithRevisionsReset(source);
+
+    // Assert: The same data, and nothing mutable shared.
+    DeepAssert.Equal(source, copy);
+    DeepAssert.NoSharedReferences(source, copy);
+    Assert.Equal(source.Props, reset?.Props);
+    Assert.Equal(source.Config, reset?.Config);
   }
 
   [Fact]

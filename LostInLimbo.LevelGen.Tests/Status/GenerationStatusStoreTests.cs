@@ -1,6 +1,7 @@
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Internal.Status;
+using LostInLimbo.LevelGen.Internal.Status.Data;
 
 namespace LostInLimbo.LevelGen.Tests.Status;
 
@@ -349,6 +350,50 @@ public sealed class GenerationStatusStoreTests
       var snapshot = store.CurrentSnapshot;
       Assert.Equal(EnGenResult.Running, snapshot.Status.Result);
       Assert.Null(snapshot.World);
+    }
+
+    [Theory]
+    [InlineData(EnGenResult.None)]
+    [InlineData(EnGenResult.Paused)]
+    [InlineData(EnGenResult.Finished)]
+    [InlineData(EnGenResult.Cancelled)]
+    [InlineData(EnGenResult.ValidationError)]
+    [InlineData(EnGenResult.Error)]
+    public void TryRestorePaused_WhenNotRunning_PublishesSnapshotAsNewClaim(EnGenResult result)
+    {
+      // Arrange: A store in the given state.
+      var store = new GenerationStatusStore();
+      store.Publish(new GenerationStatus { Result = result });
+      var claim = store.ClaimId;
+      var paused = new GenerationSnapshot(new GenerationStatus { Result = EnGenResult.Paused, Seed = 5 }, new LilWorld());
+
+      // Act
+      var restored = store.TryRestorePaused(paused);
+
+      // Assert: That very snapshot is published; a clear meant for the previous run is refused, a resume is not.
+      Assert.True(restored, "The restore was refused.");
+      Assert.Same(paused, store.CurrentSnapshot);
+      Assert.Equal(claim + 1, store.ClaimId);
+      Assert.False(store.TryPublishIdle(claim), "A stale clear wiped the restored run.");
+      Assert.True(store.TryBeginResume(out _), "The restored run can't be resumed.");
+    }
+
+    [Fact]
+    public void TryRestorePaused_WhileRunning_ReturnsFalse()
+    {
+      // Arrange: A claimed run.
+      var store = new GenerationStatusStore();
+      Assert.True(store.TryBeginRun(), "The claim was refused.");
+      var running = store.CurrentSnapshot;
+      var claim = store.ClaimId;
+
+      // Act
+      var restored = store.TryRestorePaused(new GenerationSnapshot(new GenerationStatus { Result = EnGenResult.Paused }, new LilWorld()));
+
+      // Assert: Nothing changed.
+      Assert.False(restored, "The restore replaced a running run.");
+      Assert.Same(running, store.CurrentSnapshot);
+      Assert.Equal(claim, store.ClaimId);
     }
 
     [Fact]

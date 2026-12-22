@@ -22,9 +22,9 @@ internal sealed class GenerationStatusStore
   private GenerationSnapshot _snapshot = GenerationSnapshot.Default;
 
   /// <summary>
-  /// Id of the most recent successful claim (see <see cref="TryBeginRun"/> and
-  /// <see cref="TryBeginResume"/>). Bumped immediately after the claim's status CAS succeeds;
-  /// a claim that loses the CAS never bumps the id.
+  /// Id of the most recent successful claim (see <see cref="TryBeginRun"/>,
+  /// <see cref="TryBeginResume"/> and <see cref="TryRestorePaused"/>). Bumped immediately after the
+  /// claim's status CAS succeeds; a claim that loses the CAS never bumps the id.
   /// </summary>
   private long _claimId;
 
@@ -129,6 +129,22 @@ internal sealed class GenerationStatusStore
       bumpClaim: true);
     paused = replaced;
     return claimed;
+  }
+
+  /// <summary>
+  /// Atomically replaces the state with a paused run that did not run in this store (a restored world).
+  /// </summary>
+  /// <remarks>
+  /// Counts as a claim, although nothing runs: a caller that captured the claim id of the previous run (such as a
+  /// clear) then refuses to act on the restored one.
+  /// </remarks>
+  /// <param name="paused">Snapshot to publish: a <see cref="EnGenResult.Paused"/> status with its world.</param>
+  /// <returns>True if published; false if a run is in progress.</returns>
+  public bool TryRestorePaused(GenerationSnapshot paused)
+  {
+    return TryTransition(
+      current => current.Status.Result == EnGenResult.Running ? null : paused,
+      bumpClaim: true);
   }
 
   /// <summary>

@@ -100,23 +100,36 @@ internal sealed class GraphGenerator(CnfLevelGeneration config, PrepData prepDat
     GraphMetadata graphMetadata = new(_world.Graph);
     graphMetadata.Generate(cancellationToken);
 
-    if (_config.Debug?.FailGraphValidation == true)
-      return PhaseRunResult.FailValidation(LilResult.Fail(EnIssueCode.DebugFailure, "Deliberate validation failure."));
+    LilResult validationResult = Validate(_config, _world.Graph, cancellationToken);
+    return validationResult.Success ? PhaseRunResult.Succeed(validationResult) : PhaseRunResult.FailValidation(validationResult);
+  }
+
+  /// <summary>
+  /// Validates a built graph the way the configuration asks for: the last stage of <see cref="Execute"/>, also used to
+  /// check the graph of a world that is about to be continued.
+  /// </summary>
+  /// <remarks>Changes nothing. Deterministic: the same graph and configuration give the same issues.</remarks>
+  /// <param name="config">Valid configuration.</param>
+  /// <param name="graph">Graph with its metadata.</param>
+  /// <param name="cancellationToken">Token checked before and inside the validator.</param>
+  /// <returns>The result with every issue; successful without issues when validation is disabled.</returns>
+  /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+  internal static LilResult Validate(CnfLevelGeneration config, LilGraph graph, CancellationToken cancellationToken)
+  {
+    if (config.Debug?.FailGraphValidation == true)
+      return LilResult.Fail(EnIssueCode.DebugFailure, "Deliberate validation failure.");
 
     cancellationToken.ThrowIfCancellationRequested();
     // Enabled is the generator's switch; the validator itself always validates.
-    LilResult graphValidationResult = _config.Graph.ValidatorOpts.Enabled
-      ? new GraphValidator(_world.Graph, _config.Graph.ValidatorOpts).Validate(cancellationToken)
+    LilResult result = config.Graph.ValidatorOpts.Enabled
+      ? new GraphValidator(graph, config.Graph.ValidatorOpts).Validate(cancellationToken)
       : LilResult.Succeed();
-    if (!graphValidationResult.Success) return PhaseRunResult.FailValidation(graphValidationResult);
+    if (!result.Success || config.Debug?.WarnGraphValidation != true) return result;
 
-    if (_config.Debug?.WarnGraphValidation == true)
-      graphValidationResult = LilResult.FromIssues(
-      [
-        .. graphValidationResult.Issues,
-        new LilIssue(EnIssueSeverity.Warning, EnIssueCode.DebugWarning, "Deliberate validation warning."),
-      ]);
-
-    return PhaseRunResult.Succeed(graphValidationResult);
+    return LilResult.FromIssues(
+    [
+      .. result.Issues,
+      new LilIssue(EnIssueSeverity.Warning, EnIssueCode.DebugWarning, "Deliberate validation warning."),
+    ]);
   }
 }

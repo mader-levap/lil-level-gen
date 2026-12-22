@@ -73,9 +73,9 @@ internal static class MapIntegrity
   /// Keeps at most one issue per code, so even a corrupt grid costs little. Not cancellable.
   /// </summary>
   /// <param name="map">Map to check.</param>
-  /// <param name="paramName">Parameter name for the exception.</param>
+  /// <param name="paramName">Parameter name for the exception; null to name none.</param>
   /// <exception cref="ArgumentException">The map fails a fundamental or reference check; the message names the first issue.</exception>
-  public static void ThrowIfBroken(LilMap? map, string paramName)
+  public static void ThrowIfBroken(LilMap? map, string? paramName)
   {
     var issues = new IssueCollector(maxIssuesPerCode: 1);
     CheckFundamentals(map, issues, CancellationToken.None);

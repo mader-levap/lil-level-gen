@@ -3,6 +3,9 @@ using System.Diagnostics;
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
+using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Tests.Helpers;
@@ -68,6 +71,402 @@ public sealed class LevelGenSessionTests
     }
   }
 
+  /// <summary>
+  /// Tests <see cref="LevelGenSession.Restore"/> and <see cref="LevelGenSession.CanRestore"/>: what is refused, the
+  /// state after a restore and the commands on a restored run. That a restored run ends like an unsaved one is tested
+  /// in <see cref="LevelGenSessionMapTests"/>.
+  /// </summary>
+  public sealed class RestoreTests
+  {
+    /// <summary>Session under test, fresh for every test.</summary>
+    private readonly LevelGenSession _session = new();
+
+    /// <summary>A world of the default config (or the given one) paused after that many Step runs.</summary>
+    private static LilWorld PausedWorld(CnfLevelGeneration? config = null, int steps = 2)
+    {
+      var session = new LevelGenSession();
+      Assert.True(session.Start(EnRunKind.Step, config ?? CnfLevelGeneration.Default), "Start was refused.");
+      WaitForTerminal(session);
+      for (var step = 1; step < steps; step++)
+      {
+        Assert.True(session.Resume(EnRunKind.Step), "Resume was refused.");
+        WaitForTerminal(session);
+      }
+      Assert.True(session.Status().Result == EnGenResult.Paused, $"Result: {session.Status().Result}.");
+      return session.World()!;
+    }
+
+    /// <summary>Checks that both methods refuse a world for a reason holding the text, and that the session keeps its state.</summary>
+    private void AssertRefused(LilWorld world, string reason)
+    {
+      var status = _session.Status();
+      var before = _session.World();
+
+      Assert.False(LevelGenSession.CanRestore(world, out var problem), "The world was accepted.");
+      Assert.Contains(reason, problem);
+      var exception = Assert.Throws<ArgumentException>(() => _session.Restore(world));
+      Assert.Contains(reason, exception.Message);
+
+      Assert.Same(status, _session.Status());
+      DeepAssert.Equal(before, _session.World());
+    }
+
+    [Fact]
+    public void Restore_OfPausedWorld_IsAccepted()
+    {
+      // Arrange
+      var world = PausedWorld();
+
+      // Act/Assert: The base case of the refusals below.
+      Assert.True(LevelGenSession.CanRestore(world, out var problem), $"Refused: {problem}");
+      Assert.Null(problem);
+      Assert.True(_session.Restore(world), "The restore was refused.");
+    }
+
+    [Fact]
+    public void Restore_WithNullWorld_ThrowsArgumentNullException()
+    {
+      // Act/Assert
+      Assert.Throws<ArgumentNullException>(() => _session.Restore(null!));
+      Assert.Throws<ArgumentNullException>(() => LevelGenSession.CanRestore(null!, out _));
+    }
+
+    [Fact]
+    public void Restore_WithoutConfig_IsRefused()
+    {
+      // Arrange
+      var world = PausedWorld();
+      world.Config = null;
+
+      // Act/Assert
+      AssertRefused(world, "no configuration");
+    }
+
+    [Fact]
+    public void Restore_WithInvalidConfig_IsRefused()
+    {
+      // Arrange
+      var world = PausedWorld();
+      world.Config = Config(steps: 0);
+
+      // Act/Assert
+      AssertRefused(world, "configuration is invalid");
+    }
+
+    [Fact]
+    public void Restore_OfCompletedWorld_IsRefused_AndSessionKeepsItsRun()
+    {
+      // Arrange: A finished run; its session is the one asked to restore.
+      Assert.True(_session.Start(EnRunKind.All, CnfLevelGeneration.Default), "Start was refused.");
+      WaitForTerminal(_session);
+      var world = _session.World()!;
+
+      // Act/Assert
+      AssertRefused(world, "complete");
+    }
+
+    [Fact]
+    public void Restore_WithUndefinedPhase_IsRefused()
+    {
+      // Arrange
+      var world = PausedWorld();
+      world.Phase = (EnPhase)200;
+
+      // Act/Assert
+      AssertRefused(world, "phase");
+    }
+
+    [Theory]
+    [InlineData(EnPhase.Prepass)]
+    [InlineData(EnPhase.Graph)]
+    public void Restore_WithGraphBuiltBeforeItsPhaseEnded_IsRefused(EnPhase phase)
+    {
+      // Arrange: What a failed graph validation leaves: a graph, and still the graph phase.
+      var world = PausedWorld();
+      world.Phase = phase;
+
+      // Act/Assert: The graph phase needs an empty graph.
+      AssertRefused(world, "graph");
+    }
+
+    [Fact]
+    public void Restore_OfValidationErrorWorld_IsRefused()
+    {
+      // Arrange
+      Assert.True(_session.Start(EnRunKind.All, Config(sleep: 0, failGraphValidation: true)), "Start was refused.");
+      WaitForTerminal(_session);
+      Assert.True(_session.Status().Result == EnGenResult.ValidationError, $"Result: {_session.Status().Result}.");
+
+      // Act/Assert
+      AssertRefused(_session.World()!, "graph");
+    }
+
+    [Fact]
+    public void Restore_WithInvalidGraph_IsRefusedOnlyWhenValidationIsEnabled()
+    {
+      // Arrange: A paused world whose graph lost its nodes.
+      var config = CnfLevelGeneration.Default;
+      var world = PausedWorld(config);
+      world.Graph.Nodes.Clear();
+      world.Config = config with { Graph = config.Graph with { ValidatorOpts = config.Graph.ValidatorOpts with { Enabled = true } } };
+
+      // Act/Assert: Refused with validation, as such a graph could not have got this far.
+      AssertRefused(world, "graph");
+
+      // Act/Assert: Without validation nobody asked for a valid graph.
+      world.Config = config with { Graph = config.Graph with { ValidatorOpts = config.Graph.ValidatorOpts with { Enabled = false } } };
+      Assert.True(LevelGenSession.CanRestore(world, out var problem), $"Refused: {problem}");
+    }
+
+    [Theory]
+    [InlineData("Graph")]
+    [InlineData("Nodes")]
+    [InlineData("Edges")]
+    [InlineData("Node")]
+    [InlineData("Pois")]
+    [InlineData("Condition")]
+    [InlineData("Map")]
+    [InlineData("Stats")]
+    public void Restore_WithMissingData_IsRefused(string what)
+    {
+      // Arrange: Graph validation off, so nothing else notices.
+      var config = CnfLevelGeneration.Default;
+      var world = PausedWorld(config);
+      world.Config = config with { Graph = config.Graph with { ValidatorOpts = config.Graph.ValidatorOpts with { Enabled = false } } };
+      var reason = what;
+      switch (what)
+      {
+        case "Graph": world.Graph = null!; break;
+        case "Nodes": world.Graph = new() { Nodes = null! }; reason = "Graph"; break;
+        case "Edges": world.Graph = new() { Edges = null! }; reason = "Graph"; break;
+        case "Node": world.Graph.Nodes.Add(null!); reason = "Graph"; break;
+        case "Pois": world.Graph.Nodes[0] = world.Graph.Nodes[0] with { Pois = null! }; reason = "Graph"; break;
+        case "Condition": world.Graph.Edges.Add(new LilEdge { Id = Guid.NewGuid(), From = Guid.NewGuid(), To = Guid.NewGuid(), Conditions = [null!] }); reason = "Graph"; break;
+        case "Map": world.Map = null!; break;
+        default: world.Stats = null!; break;
+      }
+
+      // Act/Assert: Without the session check, whose world comparison is covered elsewhere.
+      Assert.False(LevelGenSession.CanRestore(world, out var problem), "The world was accepted.");
+      Assert.Contains(reason, problem, StringComparison.OrdinalIgnoreCase);
+      Assert.Throws<ArgumentException>(() => _session.Restore(world));
+    }
+
+    [Fact]
+    public void Restore_WithBrokenMap_IsRefused()
+    {
+      // Arrange: A dangling reference, and in another world a cycle of parents.
+      var dangling = PausedWorld();
+      dangling.Map.Areas[0] = dangling.Map.Areas[0] with { SpaceId = 99 };
+      var cycle = PausedWorld();
+      cycle.Map.Areas[0].ParentId = cycle.Map.Areas[1].Id;
+
+      // Act/Assert
+      AssertRefused(dangling, "map is broken");
+      AssertRefused(cycle, "map is broken");
+    }
+
+    [Theory]
+    [InlineData(EnAreaState.Planned)]
+    [InlineData(EnAreaState.Building)]
+    public void Restore_WithPendingAreaOfUnknownBuilder_IsRefused(EnAreaState state)
+    {
+      // Arrange: A pending area whose builder this library doesn't have.
+      var world = PausedWorld();
+      var area = world.Map.Areas.First(area => area.State is EnAreaState.Planned or EnAreaState.Building);
+      world.Map.Strings.Add("castle");
+      area.Builder = world.Map.Strings.Count - 1;
+      area.State = state;
+
+      // Act/Assert: Resuming would fail and lose the world.
+      AssertRefused(world, "castle");
+
+      // Act/Assert: A removed or finished area is never built, so its builder does not matter.
+      area.State = EnAreaState.Finalized;
+      Assert.True(LevelGenSession.CanRestore(world, out var problem), $"Refused: {problem}");
+      world.Map.Areas.Add(area with { Id = world.Map.Areas.Count + 1, State = state, Removed = true });
+      Assert.True(LevelGenSession.CanRestore(world, out problem), $"Refused: {problem}");
+    }
+
+    [Fact]
+    public void Restore_WhileRunning_ReturnsFalseAndKeepsRun()
+    {
+      // Arrange: A run in flight.
+      var world = PausedWorld();
+      Assert.True(_session.Start(EnRunKind.All, InFlightConfig()), "Start was refused.");
+
+      // Act
+      var restored = _session.Restore(world);
+
+      // Assert: Refused; the run can still be cancelled, and the next run takes the next id.
+      Assert.False(restored, "The restore replaced a running run.");
+      Assert.True(_session.Status().Result == EnGenResult.Running, $"Result: {_session.Status().Result}.");
+      Assert.True(_session.Cancel(), "Cancel was refused.");
+      WaitForTerminal(_session);
+      Assert.True(_session.Status().Result == EnGenResult.Cancelled, $"Result: {_session.Status().Result}.");
+      Assert.True(_session.Restore(world), "The restore was refused.");
+      Assert.Equal(2, _session.World()!.RunId);
+    }
+
+    [Fact]
+    public void Restore_TakesNextRunId_KeptByResume()
+    {
+      // Arrange: A session with one run.
+      Assert.True(_session.Start(EnRunKind.Step, CnfLevelGeneration.Default), "Start was refused.");
+      WaitForTerminal(_session);
+      var world = PausedWorld();
+
+      // Act
+      Assert.True(_session.Restore(world), "The restore was refused.");
+      var restored = _session.World()!.RunId;
+      Assert.True(_session.Resume(EnRunKind.All), "Resume was refused.");
+      WaitForTerminal(_session);
+
+      // Assert: Its own id, then the next one for a new run.
+      Assert.Equal(2, restored);
+      Assert.Equal(2, _session.World()!.RunId);
+      Assert.True(_session.Start(EnRunKind.All, CnfLevelGeneration.Default), "Start was refused.");
+      WaitForTerminal(_session);
+      Assert.Equal(3, _session.World()!.RunId);
+    }
+
+    [Fact]
+    public void Restore_ReportsSeedCompletionAndWarnings()
+    {
+      // Arrange: A paused run with a seed and a graph warning.
+      var config = Config(sleep: 0, warnGraphValidation: true);
+      config = config with { General = config.General with { Seed = 77 } };
+      var world = PausedWorld(config, steps: 3);
+
+      // Act
+      Assert.True(_session.Restore(world), "The restore was refused.");
+
+      // Assert: 3 of 10 map steps are done: 5 % before the map, 90 % for the map.
+      var status = _session.Status();
+      Assert.Equal(77, status.Seed);
+      Assert.Equal(0.05f + 0.9f * 0.3f, status.Completion, 4);
+      Assert.Equal(EnIssueCode.DebugWarning, Assert.Single(status.ValidationIssues).Code);
+      Assert.Null(status.Error);
+    }
+
+    [Fact]
+    public void Restore_TakesCopy_AndDoesNotChangeGivenWorld()
+    {
+      // Arrange
+      var world = PausedWorld();
+      world.RunId = 0;
+      var untouched = WorldCopy.Copy(world)!;
+      var reference = new LevelGenSession();
+      Assert.True(reference.Restore(untouched), "The restore was refused.");
+      untouched = WorldCopy.Copy(world)!;
+
+      // Act: Restore, check the given world, then wreck it.
+      Assert.True(_session.Restore(world), "The restore was refused.");
+      DeepAssert.Equal(untouched, world);
+      var shown = _session.World()!;
+      world.Map.Areas.Clear();
+      world.Graph.Nodes.Clear();
+      world.Stats.Steps = 1000;
+      world.Phase = EnPhase.Completed;
+      shown.Map.Strings.Clear();
+
+      // Assert: The session is not affected, and ends like the other one.
+      foreach (var session in new[] { reference, _session })
+      {
+        Assert.True(session.Resume(EnRunKind.All), "Resume was refused.");
+        WaitForTerminal(session);
+        Assert.True(session.Status().Result == EnGenResult.Finished, $"Result: {session.Status().Result} ({session.Status().Error?.Message}).");
+      }
+      DeepAssert.Equal(reference.World(), _session.World());
+    }
+
+    [Fact]
+    public void World_OfRestoredRun_SampledBeforeResume_IsNotChangedByIt()
+    {
+      // Arrange: A restored run that is resumed to the end between sampling and copying the world.
+      var world = PausedWorld();
+      Assert.True(_session.Restore(world), "The restore was refused.");
+      var expected = _session.World();
+      _session.WorldSampleTestHook = () =>
+      {
+        _session.WorldSampleTestHook = null;
+        Assert.True(_session.Resume(EnRunKind.All), "Resume was refused.");
+        WaitForTerminal(_session);
+      };
+
+      // Act
+      var sampled = _session.World();
+
+      // Assert: Still the paused world, although the run finished.
+      Assert.True(_session.Status().Result == EnGenResult.Finished, $"Result: {_session.Status().Result}.");
+      DeepAssert.Equal(expected, sampled);
+    }
+
+    [Fact]
+    public void Commands_OnRestoredRun_WorkLikeOnPausedOne()
+    {
+      // Arrange: A restored run of a slow config.
+      var world = PausedWorld(Config(sleep: 0));
+      world.Config = InFlightConfig();
+      Assert.True(_session.Restore(world), "The restore was refused.");
+
+      // Act/Assert: Nothing to pause or cancel yet.
+      Assert.False(_session.Pause(), "A paused run was paused.");
+      Assert.False(_session.Cancel(), "A paused run was cancelled.");
+
+      // Act/Assert: Resume, then pause.
+      Assert.True(_session.Resume(EnRunKind.All), "Resume was refused.");
+      Assert.True(_session.Pause(), "Pause was refused.");
+      WaitForTerminal(_session);
+      Assert.True(_session.Status().Result == EnGenResult.Paused, $"Result: {_session.Status().Result}.");
+
+      // Act/Assert: Restore again over it, resume and cancel.
+      Assert.True(_session.Restore(world), "The second restore was refused.");
+      Assert.True(_session.Resume(EnRunKind.All), "Resume was refused.");
+      Assert.True(_session.Cancel(), "Cancel was refused.");
+      WaitForTerminal(_session);
+      Assert.True(_session.Status().Result == EnGenResult.Cancelled, $"Result: {_session.Status().Result}.");
+
+      // Act/Assert: Restore and clear.
+      Assert.True(_session.Restore(world), "The third restore was refused.");
+      Assert.True(_session.Clear(TimeSpan.Zero), "Clear was refused.");
+      Assert.True(_session.Status() == GenerationStatus.Default, $"Status: {_session.Status()}.");
+      Assert.False(_session.Resume(EnRunKind.All), "A cleared run was resumed.");
+    }
+
+    [Fact]
+    public void Resume_OfRestoredRun_WhenLaunchFails_KeepsIt()
+    {
+      // Arrange
+      Assert.True(_session.Restore(PausedWorld()), "The restore was refused.");
+      var status = _session.Status();
+      var world = _session.World();
+      var failure = new InvalidOperationException("Launch failure.");
+      _session.BeforeThreadStartTestHook = () => throw failure;
+
+      // Act
+      var resumed = _session.Resume(EnRunKind.All);
+      _session.BeforeThreadStartTestHook = null;
+
+      // Assert: Still paused with the reason, and it can be resumed again.
+      Assert.False(resumed, "A failed resume should return false.");
+      Assert.True(_session.Status() == status with { Error = failure }, $"Status: {_session.Status()}.");
+      DeepAssert.Equal(world, _session.World());
+      Assert.True(_session.Resume(EnRunKind.All), "Resume was refused.");
+      WaitForTerminal(_session);
+      Assert.True(_session.Status().Result == EnGenResult.Finished, $"Result: {_session.Status().Result}.");
+    }
+
+    [Fact]
+    public void Start_WithInvalidProps_ThrowsWithoutClaimingRun()
+    {
+      // Act/Assert: Props that could not be saved later are refused at once.
+      Assert.Throws<ArgumentOutOfRangeException>(
+        () => _session.Start(EnRunKind.All, CnfLevelGeneration.Default, props: new PropMain { Difficulty = -1 }));
+      Assert.Equal(EnGenResult.None, _session.Status().Result);
+    }
+  }
+
   /// <summary>Tests the pristine never-ran state exposed before any command runs.</summary>
   public sealed class InitialStateTests
   {
@@ -86,7 +485,7 @@ public sealed class LevelGenSessionTests
     }
   }
 
-  /// <summary>Tests <see cref="LevelGenSession.Start(EnRunKind, CnfLevelGeneration, CancellationToken)"/>: claims, validation and start failures.</summary>
+  /// <summary>Tests <see cref="LevelGenSession.Start(EnRunKind, CnfLevelGeneration, CancellationToken, PropMain)"/>: claims, validation and start failures.</summary>
   public sealed class StartTests
   {
     /// <summary>Session under test, fresh for every test.</summary>

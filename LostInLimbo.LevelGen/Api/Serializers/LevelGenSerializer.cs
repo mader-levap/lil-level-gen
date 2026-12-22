@@ -25,11 +25,22 @@ namespace LostInLimbo.LevelGen.Api.Serializers;
 public static class LevelGenSerializer
 {
   /// <summary>Serializer options shared by reading and writing, so the format stays consistent.</summary>
-  private static readonly JsonSerializerOptions Options = new()
+  private static readonly JsonSerializerOptions Options = CreateOptions(indented: true);
+
+  /// <summary>
+  /// Same format on one line, for data embedded in a saved world: indented JSON uses the line endings of the system,
+  /// so the same data would give other bytes on another platform.
+  /// </summary>
+  private static readonly JsonSerializerOptions CompactOptions = CreateOptions(indented: false);
+
+  /// <summary>Creates the options of the canonical format.</summary>
+  /// <param name="indented">Whether written JSON is indented; reading accepts both.</param>
+  /// <returns>The options.</returns>
+  private static JsonSerializerOptions CreateOptions(bool indented) => new()
   {
     PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     PropertyNameCaseInsensitive = true,
-    WriteIndented = true,
+    WriteIndented = indented,
     // Unknown members are rejected so a typo'd key in a hand-edited config is surfaced
     // instead of silently dropped. (Relevant on deserialization; harmless on write.)
     UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
@@ -46,7 +57,15 @@ public static class LevelGenSerializer
   /// <exception cref="ArgumentNullException"><paramref name="config"/> is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">The configuration violates its own invariants.</exception>
   public static string SerializeConfig(CnfLevelGeneration config) =>
-    SerializeValidated(config, nameof(config), value => value.Validate());
+    SerializeValidated(config, nameof(config), value => value.Validate(), Options);
+
+  /// <summary>Like <see cref="SerializeConfig"/>, on one line (see <see cref="CompactOptions"/>).</summary>
+  /// <param name="config">Configuration to write. Validated before writing.</param>
+  /// <returns>JSON text without line breaks.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="config"/> is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">The configuration violates its own invariants.</exception>
+  internal static string SerializeConfigCompact(CnfLevelGeneration config) =>
+    SerializeValidated(config, nameof(config), value => value.Validate(), CompactOptions);
 
   /// <summary>
   /// Deserializes canonical JSON into a configuration and validates the result.
@@ -73,7 +92,15 @@ public static class LevelGenSerializer
   /// <exception cref="ArgumentNullException"><paramref name="props"/> is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">The properties violate their own invariants.</exception>
   public static string SerializeProperties(PropMain props) =>
-    SerializeValidated(props, nameof(props), value => value.Validate());
+    SerializeValidated(props, nameof(props), value => value.Validate(), Options);
+
+  /// <summary>Like <see cref="SerializeProperties"/>, on one line (see <see cref="CompactOptions"/>).</summary>
+  /// <param name="props">Properties to write. Validated before writing.</param>
+  /// <returns>JSON text without line breaks.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="props"/> is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">The properties violate their own invariants.</exception>
+  internal static string SerializePropertiesCompact(PropMain props) =>
+    SerializeValidated(props, nameof(props), value => value.Validate(), CompactOptions);
 
   /// <summary>
   /// Deserializes canonical JSON into a properties dataset and validates the result.
@@ -97,14 +124,15 @@ public static class LevelGenSerializer
   /// <param name="value">Value to write.</param>
   /// <param name="paramName">Name of the public parameter, for the null check.</param>
   /// <param name="validate">Throws when the value violates its invariants.</param>
+  /// <param name="options">Options to write with.</param>
   /// <returns>JSON text.</returns>
-  private static string SerializeValidated<T>(T? value, string paramName, Action<T> validate) where T : class
+  private static string SerializeValidated<T>(T? value, string paramName, Action<T> validate, JsonSerializerOptions options) where T : class
   {
     if (value is null) throw new ArgumentNullException(paramName);
 
     validate(value);
 
-    return JsonSerializer.Serialize(value, Options);
+    return JsonSerializer.Serialize(value, options);
   }
 
   /// <summary>

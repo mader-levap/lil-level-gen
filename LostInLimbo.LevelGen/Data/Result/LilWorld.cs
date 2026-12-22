@@ -1,3 +1,5 @@
+using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Stats;
@@ -24,6 +26,18 @@ public sealed record LilWorld
   /// <summary>Current phase of generation.</summary>
   public EnPhase Phase { get; set; } = EnPhase.Prepass;
 
+  /// <summary>
+  /// Properties the configuration was generated from; <see langword="null"/> when unknown (built by hand, or a run
+  /// started without them). Information for consumers only: generation never reads them.
+  /// </summary>
+  public PropMain? Props { get; set; }
+
+  /// <summary>
+  /// Configuration this world is generated with; <see langword="null"/> for a world built by hand. A partial world
+  /// needs it to be continued (see <see cref="Api.LevelGenSession.Restore"/>).
+  /// </summary>
+  public CnfLevelGeneration? Config { get; set; }
+
   /// <summary>Abstract representation of the level.</summary>
   public LilGraph Graph { get; set; } = new();
 
@@ -39,9 +53,10 @@ public sealed record LilWorld
   /// </summary>
   /// <remarks>
   /// <para>
-  /// Each <see cref="Api.LevelGenSession.Start"/> (a run from scratch) takes the next id of its session: 1, 2, 3 and
-  /// so on; <see cref="Api.LevelGenSession.Resume"/> keeps it, and <see cref="Api.LevelGenSession.Clear"/> does not
-  /// reset the count. Ids are unique within one session only: a consumer following several sessions pairs the id
+  /// Each <see cref="Api.LevelGenSession.Start"/> (a run from scratch) and each
+  /// <see cref="Api.LevelGenSession.Restore"/> takes the next id of its session: 1, 2, 3 and so on;
+  /// <see cref="Api.LevelGenSession.Resume"/> keeps it, and <see cref="Api.LevelGenSession.Clear"/> does not reset
+  /// the count. Ids are unique within one session only: a consumer following several sessions pairs the id
   /// with its session. The generator never reads it, so the same seed still gives the same world.
   /// </para>
   /// <para>

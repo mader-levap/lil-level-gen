@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
@@ -44,7 +45,7 @@ internal sealed class LevelGenerator
   /// <summary>World: partial or complete result of generation. Only a frozen deep copy of it
   /// reaches consumers, through <see cref="PublishTerminal"/>; the live instance stays on the
   /// worker thread for the whole lifetime of the run.</summary>
-  private readonly LilWorld _world = new();
+  private readonly LilWorld _world;
 
   /// <summary>
   /// Serializes pause requests against terminal publishes, so <see cref="TryRequestPause"/>
@@ -121,18 +122,63 @@ internal sealed class LevelGenerator
   /// <param name="config">Configuration data for level generation. Must not be <see langword="null"/> and must be valid.</param>
   /// <param name="statusStore">Store receiving status snapshots during execution.</param>
   /// <param name="runId">Id of the run, stored in <see cref="LilWorld.RunId"/> and never read; at least 1.</param>
+  /// <param name="props">Properties the config was generated from, stored in <see cref="LilWorld.Props"/> and never read; may be <see langword="null"/>.</param>
   /// <exception cref="ArgumentNullException">Status store is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="runId"/> is below 1.</exception>
-  public LevelGenerator(EnRunKind enRunKind, CnfLevelGeneration config, GenerationStatusStore statusStore, long runId = 1)
+  public LevelGenerator(
+    EnRunKind enRunKind, CnfLevelGeneration config, GenerationStatusStore statusStore, long runId = 1, PropMain? props = null)
+    : this(new LilWorld { Props = props, Config = config }, enRunKind, config, statusStore, runId)
+  {
+  }
+
+  /// <summary>Prepares a generator over the given world; shared by a new and a restored run.</summary>
+  /// <param name="world">World to generate; owned by this generator from now on.</param>
+  /// <param name="enRunKind">The kind of run.</param>
+  /// <param name="config">Valid configuration.</param>
+  /// <param name="statusStore">Store receiving status snapshots during execution.</param>
+  /// <param name="runId">Id of the run; at least 1.</param>
+  private LevelGenerator(LilWorld world, EnRunKind enRunKind, CnfLevelGeneration config, GenerationStatusStore statusStore, long runId)
   {
     if (statusStore is null) throw new ArgumentNullException(nameof(statusStore));
     if (runId < 1) throw new ArgumentOutOfRangeException(nameof(runId), runId, "Run id must be at least 1.");
+    _world = world;
     _world.RunId = runId;
 
     _enRunKind = enRunKind;
     _config = config;
     _statusStore = statusStore;
   }
+
+  /// <summary>
+  /// Creates a generator that continues a partial world, in the state in which the generator that made the world paused.
+  /// </summary>
+  /// <remarks>
+  /// Everything a generator holds besides its world is found again: the prepass data (its generator is deterministic),
+  /// the progress and the graph warnings. The elapsed time starts at zero. Publishes nothing
+  /// (see <see cref="CreatePausedSnapshot"/>); the kind of the run is set when it is resumed.
+  /// </remarks>
+  /// <param name="world">Private copy of a world that passed <see cref="WorldRestoreCheck"/>; owned by the generator from now on.</param>
+  /// <param name="graphWarnings">Warnings of that check.</param>
+  /// <param name="statusStore">Store receiving status snapshots during execution.</param>
+  /// <param name="runId">Id of the run; at least 1.</param>
+  /// <returns>The generator, ready to be executed.</returns>
+  internal static LevelGenerator Restore(LilWorld world, IReadOnlyList<LilIssue> graphWarnings, GenerationStatusStore statusStore, long runId)
+  {
+    var config = world.Config ?? throw new ArgumentException("The world has no configuration.", nameof(world));
+    var generator = new LevelGenerator(world, EnRunKind.All, config, statusStore, runId);
+    if (world.Phase > EnPhase.Prepass) generator._prepData = new PrepassGenerator(config).Create();
+    generator.AddValidationResult(LilResult.FromIssues(graphWarnings));
+    if (world.Phase == EnPhase.Map) generator._mapFraction = generator.NewMapGenerator().EstimateProgress();
+    generator._completion = GenerationProgress.Compute(world.Phase, world.Phase == EnPhase.Map ? generator._mapFraction : 0f);
+    return generator;
+  }
+
+  /// <summary>
+  /// The snapshot of this generator while it is paused: its status and a copy of its world. Must only be called while
+  /// it isn't running.
+  /// </summary>
+  /// <returns>The snapshot to publish.</returns>
+  internal GenerationSnapshot CreatePausedSnapshot() => new(BuildStatus(EnGenResult.Paused), WorldCopy.Copy(_world));
 
   /// <summary>
   /// Sets the kind of the next run. Called by the API layer when resuming a paused generation
@@ -664,7 +710,8 @@ internal sealed class LevelGenerator
   /// Returns the prepass data required by every phase after prepass.
   /// </summary>
   /// <exception cref="InvalidOperationException">
-  /// The world is past the prepass phase but the prepass never ran on this generator.
+  /// The world is past the prepass phase, but the prepass neither ran on this generator nor was redone by
+  /// <see cref="Restore"/>.
   /// </exception>
   private PrepData GetPrepData()
   {

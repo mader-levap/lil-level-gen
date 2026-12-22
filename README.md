@@ -26,8 +26,10 @@ Very simple example using default props:
 private readonly LevelGenSession _levelGenSession = new();
 PropMain propMain = new();
 CnfLevelGeneration config = LevelGenConfig.Execute(propMain);
-_levelGenSession.Start(EnRunKind.All, config);
+_levelGenSession.Start(EnRunKind.All, config, props: propMain);
 ```
+
+`props` is optional: the session only stores the properties in the world, next to the config.
 
 #### Save/load of world
 
@@ -36,6 +38,15 @@ Save and load a generated world (binary; the library only works on streams, file
 LilWorld? world = _levelGenSession.World();
 using (var file = File.Create("level.lilw")) LevelGenWorldSerializer.Write(world!, file);
 using (var file = File.OpenRead("level.lilw")) world = LevelGenWorldSerializer.Read(file);
+```
+
+A world saved while its generation was paused can be continued, also in another session:
+```csharp
+if (LevelGenSession.CanRestore(world, out string? problem))
+{
+  _levelGenSession.Restore(world);           // Paused, like before saving; false while a run is in flight.
+  _levelGenSession.Resume(EnRunKind.Step);
+}
 ```
 
 ## Releases

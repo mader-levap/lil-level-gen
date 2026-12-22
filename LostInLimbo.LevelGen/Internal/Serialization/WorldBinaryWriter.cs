@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using static LostInLimbo.LevelGen.Internal.Serialization.WorldBinaryFormat;
@@ -26,8 +27,8 @@ internal static class WorldBinaryWriter
   /// <param name="world">World to write.</param>
   /// <param name="stream">Writable target stream.</param>
   /// <exception cref="ArgumentException">
-  /// The world holds a null container or an undefined enum value, or its map can't be written faithfully
-  /// (see <see cref="MapBinaryWriter"/>).
+  /// The world holds a null container or an undefined enum value, its properties or configuration are invalid, or its
+  /// map can't be written faithfully (see <see cref="MapBinaryWriter"/>).
   /// </exception>
   public static void Write(LilWorld world, Stream stream)
   {
@@ -39,6 +40,7 @@ internal static class WorldBinaryWriter
     var graph = Require(world.Graph, "Graph");
     var map = Require(world.Map, "Map");
     WriteSection(writer, EnSection.World, payload => WriteEnum(payload, world.Phase, "Phase"));
+    WriteSection(writer, EnSection.Inputs, payload => WriteInputs(payload, world));
     WriteSection(writer, EnSection.Stats, payload => payload.Write(stats.Steps));
     WriteSection(writer, EnSection.Graph, payload => WriteGraph(payload, graph));
     WriteSection(writer, EnSection.Map, payload => MapBinaryWriter.Write(payload, map));
@@ -62,6 +64,15 @@ internal static class WorldBinaryWriter
     writer.Write((byte)section);
     writer.Write((int)buffer.Length);
     writer.Write(buffer.GetBuffer(), 0, (int)buffer.Length);
+  }
+
+  /// <summary>Writes the properties, then the configuration; each may be absent.</summary>
+  /// <param name="writer">Payload writer.</param>
+  /// <param name="world">World holding them.</param>
+  private static void WriteInputs(BinaryWriter writer, LilWorld world)
+  {
+    WriteNullableString(writer, world.Props is null ? null : LevelGenSerializer.SerializePropertiesCompact(world.Props));
+    WriteNullableString(writer, world.Config is null ? null : LevelGenSerializer.SerializeConfigCompact(world.Config));
   }
 
   #endregion

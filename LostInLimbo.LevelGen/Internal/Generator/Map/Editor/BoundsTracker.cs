@@ -69,7 +69,7 @@ internal sealed class BoundsTracker
   public BoundsTracker(LilMap map, string paramName)
   {
     _map = map;
-    CheckNoParentCycles(paramName);
+    CheckNoParentCycles(map, paramName);
 
     foreach (var space in map.Spaces)
     {
@@ -266,11 +266,14 @@ internal sealed class BoundsTracker
   }
 
   /// <summary>Reject parent chains that loop, which would make ancestor walks endless.</summary>
-  private void CheckNoParentCycles(string paramName)
+  /// <param name="map">Map that passed the fundamental and reference checks.</param>
+  /// <param name="paramName">Parameter name for the exception; null to name none.</param>
+  /// <exception cref="ArgumentException">The area parents form a cycle.</exception>
+  internal static void CheckNoParentCycles(LilMap map, string? paramName)
   {
-    foreach (var area in _map.Areas)
+    foreach (var area in map.Areas)
     {
-      if (!AreaTree.TryGetDepth(_map, area.Id, out _))
+      if (!AreaTree.TryGetDepth(map, area.Id, out _))
         throw new ArgumentException($"The map is broken: the parents of area {area.Id} form a cycle. Run LevelMapValidation to list every issue.", paramName);
     }
   }

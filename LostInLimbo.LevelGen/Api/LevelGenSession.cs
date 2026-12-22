@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Threading;
 using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Internal.Generator;
@@ -20,8 +21,9 @@ namespace LostInLimbo.LevelGen.Api;
 /// </para>
 /// <para>
 /// Commands like <see cref="Start"/>, <see cref="Resume"/>, <see cref="Cancel"/> and <see cref="Pause"/> are
-/// asynchronous and return immediately. <see cref="Clear"/> is the one exception: when a run is in flight,
-/// it pauses the run and waits (up to a timeout) for the worker to stop before clearing.
+/// asynchronous and return immediately. The exceptions: when a run is in flight, <see cref="Clear"/> pauses the run
+/// and waits (up to a timeout) for the worker to stop before clearing; <see cref="Restore"/> checks and copies the
+/// given world on the calling thread.
 /// </para>
 /// </summary>
 public sealed class LevelGenSession
@@ -50,7 +52,7 @@ public sealed class LevelGenSession
   /// </summary>
   private readonly object _runGate = new();
 
-  /// <summary>Id of the last run started from scratch (<see cref="LilWorld.RunId"/>); 0 before the first. Written under <see cref="_runGate"/>.</summary>
+  /// <summary>Id of the last run started from scratch or restored (<see cref="LilWorld.RunId"/>); 0 before the first. Written under <see cref="_runGate"/>.</summary>
   private long _lastRunId;
 
   /// <summary>
@@ -118,24 +120,29 @@ public sealed class LevelGenSession
   /// so this method does not need to observe it again; pass it to <see cref="Resume"/> as well
   /// if subsequent runs should honor it too.
   /// </param>
+  /// <param name="props">
+  /// Properties <paramref name="config"/> was generated from, or <see langword="null"/> when unknown. Only stored in
+  /// the world next to the config (<see cref="LilWorld.Props"/>); they don't affect generation.
+  /// </param>
   /// <returns>True if successfully started generation, otherwise false.</returns>
   /// <exception cref="ArgumentNullException">Config is <see langword="null"/>.</exception>
-  /// <exception cref="ArgumentOutOfRangeException">A numeric config setting is out of range,
+  /// <exception cref="ArgumentOutOfRangeException">A numeric config or props setting is out of range,
   /// or <paramref name="enRunKind"/> is not a defined value of <see cref="EnRunKind"/>.</exception>
-  /// <exception cref="ArgumentException">The configuration violates its own invariants.</exception>
-  public bool Start(EnRunKind enRunKind, CnfLevelGeneration config, CancellationToken cancellationToken = default)
+  /// <exception cref="ArgumentException">The configuration or the properties violate their own invariants.</exception>
+  public bool Start(EnRunKind enRunKind, CnfLevelGeneration config, CancellationToken cancellationToken = default, PropMain? props = null)
   {
     // Validate before claiming so configuration errors cannot leave the status stuck at "running".
     // This is the only validation pass; the generator trusts its caller.
     ValidateRunKind(enRunKind);
     ValidateConfig(config);
+    props?.Validate();
 
     return ClaimAndRun(
       // The seed is final at this point (any clock fallback was baked in when the config
       // was created), so the Running status reports it from the claim onwards.
       () => _statusStore.TryBeginRun(config.General.Seed),
       // Under the gate after the claim: each run from scratch takes the next id (see LilWorld.RunId).
-      () => new LevelGenerator(enRunKind, config, _statusStore, ++_lastRunId),
+      () => new LevelGenerator(enRunKind, config, _statusStore, ++_lastRunId, props),
       exception => PublishError(config.General.Seed, exception),
       cancellationToken);
   }
@@ -183,6 +190,68 @@ public sealed class LevelGenSession
       },
       exception => RestorePaused(paused, exception),
       cancellationToken);
+  }
+
+  /// <summary>
+  /// Puts a partial world, e.g. one loaded from a file, into this session as a paused run, so <see cref="Resume"/>
+  /// continues it as if it had never left the session. Replaces the previous run and its world.
+  /// </summary>
+  /// <remarks>
+  /// <para>
+  /// The session takes a copy, so later changes of <paramref name="world"/> have no effect. The status becomes
+  /// <see cref="EnGenResult.Paused"/>: seed from the config, completion computed from the world, and the graph
+  /// warnings found again by validating the graph. The elapsed time is not part of a world, so it counts from here.
+  /// The run takes the session's next run id (<see cref="LilWorld.RunId"/>).
+  /// </para>
+  /// <para>
+  /// Runs on the calling thread and starts nothing. Deterministic: the finished level is the same as without saving
+  /// and loading.
+  /// </para>
+  /// </remarks>
+  /// <param name="world">Partial world with its config; not changed. See <see cref="CanRestore"/> for what is accepted.</param>
+  /// <returns>True if the session is now paused with this world; false while a run is in flight (nothing changes).</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="world"/> is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">The world can't be continued; the message tells why. Nothing changes.</exception>
+  public bool Restore(LilWorld world)
+  {
+    if (world is null) throw new ArgumentNullException(nameof(world));
+
+    // Outside the gate: checking and copying a big world must not block the other commands.
+    if (WorldRestoreCheck.FindProblem(world, out var graphWarnings) is { } problem) throw new ArgumentException(problem, nameof(world));
+    var copy = WorldCopy.Copy(world)!;
+
+    lock (_runGate)
+    {
+      // Runs are claimed under the gate only, so no run can begin after this check.
+      if (_statusStore.Current.Result == EnGenResult.Running) return false;
+
+      var generator = LevelGenerator.Restore(copy, graphWarnings, _statusStore, _lastRunId + 1);
+      if (!_statusStore.TryRestorePaused(generator.CreatePausedSnapshot())) return false;
+
+      _lastRunId++;
+      InstallRunState(generator, null); // Resume brings its own source.
+      return true;
+    }
+  }
+
+  /// <summary>
+  /// Checks whether a world can be continued by <see cref="Restore"/>. Changes nothing; safe to call on any thread.
+  /// </summary>
+  /// <remarks>
+  /// Refused: a world without a valid config, a completed one, one whose graph failed validation (or fails the
+  /// validation its config asks for), one whose map is too broken to be edited
+  /// (see <see cref="Editor.LevelMapEditor"/>), and one with a pending area whose builder is not registered.
+  /// </remarks>
+  /// <param name="world">World to check.</param>
+  /// <param name="problem">Why the world can't be continued, as a sentence; <see langword="null"/> when it can.</param>
+  /// <returns>True if the world can be continued.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="world"/> is <see langword="null"/>.</exception>
+  public static bool CanRestore(LilWorld world, out string? problem)
+  {
+    if (world is null) throw new ArgumentNullException(nameof(world));
+
+    problem = WorldRestoreCheck.FindProblem(world, out _);
+    return problem is null;
   }
 
   /// <summary>
@@ -347,10 +416,7 @@ public sealed class LevelGenSession
       // between the check above and this point: a run that wins the claim is never disturbed.
       if (!_statusStore.TryPublishIdle(claimId)) return false;
 
-      var previous = _runSource;
-      _runSource = null;
-      _generator = null;
-      previous?.Dispose();
+      InstallRunState(null, null);
     }
 
     return true;
@@ -557,7 +623,8 @@ public sealed class LevelGenSession
 
   /// <summary>
   /// Publishes the new run's generator and cancellation source as the current ones and retires
-  /// the previous run's source, as one atomic step.
+  /// the previous run's source, as one atomic step. Also used by <see cref="Restore"/> (a paused run has no source)
+  /// and <see cref="Clear"/> (neither).
   /// </summary>
   /// <remarks>
   /// Must only be called while holding <see cref="_runGate"/> and after a successful
@@ -568,9 +635,9 @@ public sealed class LevelGenSession
   /// observed together with a status that belongs to a different run - and assigning
   /// <see cref="_generator"/> there pairs with <see cref="Clear"/> nulling it under the gate.
   /// </remarks>
-  /// <param name="generator">Generator of the run that holds the claim.</param>
-  /// <param name="source">Cancellation source of the run that holds the claim.</param>
-  private void InstallRunState(LevelGenerator generator, CancellationTokenSource source)
+  /// <param name="generator">Generator of the run that holds the claim; null for none.</param>
+  /// <param name="source">Cancellation source of the run that holds the claim; null when nothing runs.</param>
+  private void InstallRunState(LevelGenerator? generator, CancellationTokenSource? source)
   {
     lock (_runGate)
     {
