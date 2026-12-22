@@ -574,11 +574,11 @@ The catalog data for home (`home.json`), sketched here and written in H3. Lists 
   The subthemes' `Zones` lists keep mansion zones out of blocks, and public zones (`hallway`, `lobby`, `laundry`) out of houses.
 - **Defaults:**
   - **Boundary types by role:**
-    - `wall.interior` → `wall.partition` (0.12);
-    - `wall.exterior` → `wall.exterior` (0.3);
-    - `slab.floor` → `slab.floor` (0.25);
-    - `slab.roof` → `slab.roof` (0.3);
-    - `railing` → `railing.metal`.
+    - `InteriorWall` → `wall.partition` (0.12);
+    - `ExteriorWall` → `wall.exterior` (0.3);
+    - `FloorSlab` → `slab.floor` (0.25);
+    - `RoofSlab` → `slab.roof` (0.3);
+    - `Railing` → `railing.metal`.
 
     Builders pick `wall.party` (0.2) between units, and `wall.mesh` for cellar cages.
   - **Finishes by role:**
@@ -664,7 +664,7 @@ The prerequisites are 04 T1–T7 and 03a's S1–S2, R1 and W1. Stop after each p
   - **Layout:** `RectSplitter`, `NodeAllotment`.
   - **Start:** `StandaloneStart`.
   - **Tuning:** `MapBuilderTuning`, and the pattern of tuning records passed in at registration.
-  - **Config:** `CnfMap.Start` and `CnfMap.Scale` (`ForcedBuilder` removed); the registry and folders; `Start` checking the catalog's builder names against the registry (F3).
+  - **Config:** `CnfMap.Start` and `CnfMap.Scale` (`ForcedBuilder` removed); the registry and folders; `Start` and `Restore` checking the catalog's builder names against the registry (F3; 04, decision 10).
   - **Test hooks:** `GraphFixtures`, `BuilderInvariants`, the standalone runner.
   - Tests:
     - allotment on abstract slot graphs: connected nodes, pinned passages, chokepoints, sealed leftovers, each fallback step, determinism;
@@ -797,3 +797,4 @@ The prerequisites are 04 T1–T7 and 03a's S1–S2, R1 and W1. Stop after each p
 - 2026-12-20: F13 decided: `LilMapArea.Degeneration` stays in 04, unused by 05.
 - 2026-12-20: F14 decided: lock families wait for open question 5; the lock marker's tag is `g.marker.lock`; `multi` is reserved. All feedback for 04 is decided.
 - 2026-12-22: H1 gains the validator check for `Required` passages that were never realized (found in the code review, `BUGS.md` open question 4).
+- 2026-12-22: 04's review: boundary roles got enum names (`InteriorWall`, `ExteriorWall`, `FloorSlab`, `RoofSlab`, `Railing`), used in Defaults here and in `pages/home-assets.md`; H1's builder-name check covers `Restore` too. 04's new open questions 15–20 may touch home's data (16: frames of stretched openings, such as `home.arch`).

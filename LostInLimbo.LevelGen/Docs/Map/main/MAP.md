@@ -42,7 +42,7 @@ All of it hangs off `LilMap`, inside `LilWorld` next to the graph.
 - **Entities and pieces.** Entities (markers, props, spawns, POIs, reservations) are placed freely in world space with full rotation. Each has an anchor cell that gives it its area, and can hang on a face of that cell. Each entity has a type (D10) holding its box and the slots it claims (a body claims the volume of its cells and the faces it touches, a flat item the surface of the face it is mounted on; slots follow the mount, so furniture on walls and ceilings works the same). Two entities may not claim the same slot, so a lamp may stand on a carpet but not on a chair; an entity also may not cross a wall or slab, cover an opening, or reach into solid or unowned cells. The editor refuses such entities and the validator reports them. A reservation (D11) claims slots but is never spawned or realized, so it keeps space clear (a door clearance, a path) for every later placement. Pieces are the realization output.
 - **Data format (D9).** `int` ids in creation order. Removed objects stay as tombstones, so ids never shift. Strings are interned into one table. Everything is plain data, deterministic, and fits the binary world format: about 48 bytes per cell with its faces.
 
-Traceability, checked by the map validator once UNDERTAKING_04 lands:
+Traceability, checked by the map validator once UNDERTAKING_06 lands:
 
 - graph node → areas;
 - edge → passages → openings;

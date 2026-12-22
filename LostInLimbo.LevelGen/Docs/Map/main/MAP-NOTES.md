@@ -42,7 +42,7 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 - An area's children may lie in another space; bounds containment between areas applies only within one space.
 - At first there is exactly one space and no portals. The concept exists from day one because retrofitting it later would be painful.
 
-### D4. sXarea tree replaces Area/Room/Cell
+### D4. Area tree replaces Area/Room/Cell
 
 - One recursive area type instead of fixed `LilArea` → `LilRoom` layers; builder depth varies. "Room" is just a tag on a leaf.
 - **Nesting** is the normal case: building → storey → flat → room are parent/child areas.

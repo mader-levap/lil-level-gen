@@ -82,9 +82,9 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 
 | Key | Kind | Rect | Clear | Frame | Clearance | Notes |
 |---|---|---|---|---|---|---|
-| `home.door.interior` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | default for `wall.interior`; mirror twin |
+| `home.door.interior` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | default for `InteriorWall`; mirror twin |
 | `home.door.bathroom` | Doorway | 1 × 3 | 0.7 × 2.0 | 0.08 | 0.9 / 0.9 | vent grille, lock knob |
-| `home.door.entrance` | Doorway | 1 × 3 | 0.85 × 2.05 | 0.07 | 0.9 / 0.9 | default for `wall.exterior` and flat doors; peephole (the number plate is dressing); tags `g.lock.key`. Clear width plus frame stays within the 1 m rect |
+| `home.door.entrance` | Doorway | 1 × 3 | 0.85 × 2.05 | 0.07 | 0.9 / 0.9 | default for `ExteriorWall` and flat doors; peephole (the number plate is dressing); tags `g.lock.key`. Clear width plus frame stays within the 1 m rect |
 | `home.door.front.block` | Doorway | 2 × 3 | 1.4 × 2.1 | 0.1 | 1.2 / 1.2 | glazed double door of a block |
 | `home.door.double` | Doorway | 2 × 3 | 1.4 × 2.1 | 0.1 | 1.2 / 1.2 | mansion, living to dining |
 | `home.door.glazed` | Doorway | 1 × 3 | 0.8 × 2.1 | 0.08 | 0.9 / 0.6 | balcony doors |
@@ -96,7 +96,7 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 | `home.door.chained` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | `g.lock.multi`: chains and padlocks |
 | `home.door.bolted` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | `g.oneway`: bolt on one side, no handle on the other |
 | `home.arch` | Arch | 1–3 × 3 | 0.8–2.6 × 2.1–2.3 | 0.05 | 0.6 / 0.6 | living to dining, halls |
-| `home.window.1x2` | Window | 1 × 2 | 0.7 × 1.4 | 0.08 | 0 / 0.6 | default for `wall.exterior`; joinable (parts) |
+| `home.window.1x2` | Window | 1 × 2 | 0.7 × 1.4 | 0.08 | 0 / 0.6 | default for `ExteriorWall`; joinable (parts) |
 | `home.window.2x2` | Window | 2 × 2 | 1.6 × 1.4 | 0.1 | 0 / 0.6 | living rooms |
 | `home.window.small` | Window | 1 × 1 | 0.6 × 0.6 | 0.08 | 0 / 0.3 | bathrooms, cellars |
 | `home.window.stair` | Window | 1 × 2 | 0.7 × 1.2 | 0.08 | 0 / 0.3 | stairwell, at the half landing |
@@ -104,7 +104,7 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 | `home.hatch.floor` | Hatch | 1 × 1 | 0.7 × 0.7 | 0.03 | 0.6 / 0.6 | trapdoor; secret under a rug (`g.secret`) |
 | `home.elevator.forced` | Hole | 1 × 3 | 0.8 × 2.0 | 0.1 | 0.9 / 0 | an empty elevator shaft's landing door, jammed half open; no clearance on the shaft side |
 | `home.vent.grille` | Vent | 1 × 1 | 0.4 × 0.4 | 0.03 | 0.3 / 0.3 | kitchens, bathrooms; a secret crawl in degenerated maps |
-| `home.secret.bookcase` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.1 | 0.9 / 0.9 | `g.secret`; default secret door for `wall.interior` |
+| `home.secret.bookcase` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.1 | 0.9 / 0.9 | `g.secret`; default secret door for `InteriorWall` |
 | `home.secret.wardrobe` | Doorway | 1 × 3 | 0.7 × 1.9 | 0.15 | 0.9 / 0.9 | `g.secret`; through the back of a wardrobe |
 | `home.secret.panel` | Doorway | 1 × 3 | 0.8 × 2.0 | 0 | 0.9 / 0.9 | `g.secret`; flush with the wall |
 
