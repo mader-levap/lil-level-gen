@@ -664,7 +664,7 @@ The prerequisites are 04 T1–T7 and 03a's S1–S2, R1 and W1. Stop after each p
   - **Layout:** `RectSplitter`, `NodeAllotment`.
   - **Start:** `StandaloneStart`.
   - **Tuning:** `MapBuilderTuning`, and the pattern of tuning records passed in at registration.
-  - **Config:** `CnfMap.Start` and `CnfMap.Scale` (`ForcedBuilder` removed); the registry and folders; `Start` and `Restore` checking the catalog's builder names against the registry (F3; 04, decision 10).
+  - **Config:** `CnfMap.Start` and `CnfMap.Scale` (`ForcedBuilder` removed); the registry and folders; `Start` and `Restore` (only until the map phase is over) checking the catalog's builder names against the registry (F3; 04, decision 10).
   - **Test hooks:** `GraphFixtures`, `BuilderInvariants`, the standalone runner.
   - Tests:
     - allotment on abstract slot graphs: connected nodes, pinned passages, chokepoints, sealed leftovers, each fallback step, determinism;
@@ -797,4 +797,4 @@ The prerequisites are 04 T1–T7 and 03a's S1–S2, R1 and W1. Stop after each p
 - 2026-12-20: F13 decided: `LilMapArea.Degeneration` stays in 04, unused by 05.
 - 2026-12-20: F14 decided: lock families wait for open question 5; the lock marker's tag is `g.marker.lock`; `multi` is reserved. All feedback for 04 is decided.
 - 2026-12-22: H1 gains the validator check for `Required` passages that were never realized (found in the code review, `BUGS.md` open question 4).
-- 2026-12-22: 04's review: boundary roles got enum names (`InteriorWall`, `ExteriorWall`, `FloorSlab`, `RoofSlab`, `Railing`), used in Defaults here and in `pages/home-assets.md`; H1's builder-name check covers `Restore` too. 04's new open questions 15–20 may touch home's data (16: frames of stretched openings, such as `home.arch`).
+- 2026-12-22: 04's review: boundary roles got enum names (`InteriorWall`, `ExteriorWall`, `FloorSlab`, `RoofSlab`, `Railing`), used in Defaults here and in `pages/home-assets.md`; H1's builder-name check covers `Restore` too, until the map phase is over (04's question 19). 04's question 16, decided the same day, keeps the frame of a stretched opening (`home.arch`) at its width, so home's `Clear` ranges and frames stay as listed.

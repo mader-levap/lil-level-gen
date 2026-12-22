@@ -69,7 +69,7 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 
 ## Openings
 
-`Clear` gives width × height in metres, as a min–max range where the asset stretches. `Frame` is on the sides and top; doors have no bottom frame. `OpeningClearance` (front / back) is in metres. Checked against F9's margins (feedback F10, 2026-12-20):
+`Clear` gives width × height in metres, as a min–max range where the asset stretches. `Frame` is on the sides and top and keeps its width when the asset stretches (04, question 16); doors have no bottom frame. `OpeningClearance` (front / back) is in metres. Checked against F9's margins (feedback F10, 2026-12-20):
 
 - **Height:** every opening fits its rect. A 1 × 3 doorway between a `slab.floor` and a `slab.roof` keeps 3 − 0.14 − 0.15 = 2.71 m for clear height plus frame (the tallest door needs 2.2 m); a 1 × 2 window in rows 1–2 keeps 1.85 m under the ceiling slab (it needs at most 1.56 m).
 - **Width:** a perpendicular wall at a rect's side takes half its thickness. So in a 1 m rect:

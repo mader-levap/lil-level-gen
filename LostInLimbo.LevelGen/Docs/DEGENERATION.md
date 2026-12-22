@@ -31,6 +31,7 @@ Things that while not supernatural, they are out-of-place. I mean, more than the
   - Toilet annex in place of kitchen annex.
   - Elevator serving only half of storeys with some storeys skipped and with buttons that make no sense.
   - Missing walls, like flat fully open to public corridor.
+  - Door in floor or ceiling, or at unusual height.
 - Large-scale destruction, like big hole in side of building.
 
 ### Medium
@@ -52,7 +53,7 @@ At this stage, there is no doubt there is something very *wrong* with reality in
 It shouldn't be here, but it *exists* anyway. Why...?
 
 - Entire storey one cell tall (1 meter, in practice less due to slabs). Player is forced to crawl, making it harder to move and fight. Also very claustrophobic.
-- Unnatural scenery that you can see through windows. For example, fleshy gigastructures out of meat and bones with screaming sky.
+- Unnatural scenery that you can see through windows. For example, fleshy gigastructures out of meat and bones, screaming sky.
 
 ### Extreme
 We are in hell.
