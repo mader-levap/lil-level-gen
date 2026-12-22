@@ -239,6 +239,7 @@ Suggested order of fixing:
 4. An opening added to a passage that is already `Realized` leaves the state as it is, even if the passage no longer meets its rules. The validator reports it later. Should the editor re-check?
    - **Decided and done:** yes. `AddOpening` and `AddFeature` refuse an element that doesn't fit the kind of a `Realized` passage, and `FindFeatureConflicts` reports it. Fitting elements are accepted, `Planned` passages take any, and a portal never breaks a passage. Changes to walls, cells and owners are still left to the validator.
 5. Two flat carpets under which the slabs have different thicknesses are not compared for overlap, because they are not in the same plane. That follows the documented rule; is it wanted?
+   - **Decided and done:** no. Flat items are compared when they have the same mount on the same grid plane, whatever their drawn heights. Items thicker than 1 cm are still compared by their exact boxes.
 
 ## Without findings
 

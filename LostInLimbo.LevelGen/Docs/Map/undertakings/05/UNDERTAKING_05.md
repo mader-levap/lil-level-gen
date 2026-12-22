@@ -660,6 +660,7 @@ The prerequisites are 04 T1–T7 and 03a's S1–S2, R1 and W1. Stop after each p
 - **H1. Framework.**
   - **Context and brief:** `MapBuildContext.Graph` (the read-only graph index, empty for maps without a graph), `AreaBrief`, `Demand`.
   - **Structure sub-builders:** `ShellWriter`, `PartitionWriter`, `OpeningCutter`, `PassagePlanner`.
+  - **Required passages:** the map validator reports a `Required` passage that is still `Planned` in a finished map (a new `EnIssueCode`); during the build, and for optional passages, `Planned` is fine. Until then nothing reads `LilPassage.Required`, so a door that was never built goes unreported.
   - **Layout:** `RectSplitter`, `NodeAllotment`.
   - **Start:** `StandaloneStart`.
   - **Tuning:** `MapBuilderTuning`, and the pattern of tuning records passed in at registration.
@@ -795,3 +796,4 @@ The prerequisites are 04 T1–T7 and 03a's S1–S2, R1 and W1. Stop after each p
 - 2026-12-20: F12 decided: 04's `home.json` excerpt follows 05's home theme.
 - 2026-12-20: F13 decided: `LilMapArea.Degeneration` stays in 04, unused by 05.
 - 2026-12-20: F14 decided: lock families wait for open question 5; the lock marker's tag is `g.marker.lock`; `multi` is reserved. All feedback for 04 is decided.
+- 2026-12-22: H1 gains the validator check for `Required` passages that were never realized (found in the code review, `BUGS.md` open question 4).

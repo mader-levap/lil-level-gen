@@ -224,6 +224,119 @@ public sealed class LevelMapEditorDrawnOverlapTests
       AssertSingle(overlapping, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(first), LilIssueSubject.Cell(Space, new LilPoint(1, 1, 0)));
     }
 
+    /// <summary>Mounts whose surface changes thickness, with the other thickness (the slabs are 0.2 m, the south wall 0.15 m).</summary>
+    public static TheoryData<EnMount, float, bool> ThicknessSteps
+    {
+      get
+      {
+        var data = new TheoryData<EnMount, float, bool>();
+        foreach (var mount in new[] { EnMount.Floor, EnMount.Ceiling, EnMount.YMinus })
+          foreach (var thickness in new[] { 0.21f, 0.25f, 0.6f })
+          {
+            data.Add(mount, thickness, false);
+            data.Add(mount, thickness, true);
+          }
+        return data;
+      }
+    }
+
+    /// <summary>
+    /// The room with another thickness in column x = 2 of a mount's plane (row 1 of a slab, layer 1 of the south wall).
+    /// </summary>
+    private static LevelMapEditor CreateSteppedEditor(EnMount mount, float thickness)
+    {
+      var editor = CreateEditor();
+      var other = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "other", Kind = EnBoundaryKind.Slab, Thickness = thickness,
+        Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable,
+      });
+      var rect = mount switch
+      {
+        EnMount.Floor => new LilFaceRect(EnDimension.Z, 0, 2, 1, 1, 1),
+        EnMount.Ceiling => new LilFaceRect(EnDimension.Z, 3, 2, 1, 1, 1),
+        _ => new LilFaceRect(EnDimension.Y, 0, 1, 1, 1, 1),
+      };
+      editor.FillFaces(Space, rect, new LilFace(other, 0, 0, 0));
+      return editor;
+    }
+
+    /// <summary>
+    /// A flat 0.4 m carpet on a slab, or a flat 0.3 m picture on the south wall, at an offset along X from the thickness step
+    /// (<see cref="CreateSteppedEditor"/>), anchored on its near side.
+    /// </summary>
+    private static LilEntitySpec NearStep(EnMount mount, float offset) => mount switch
+    {
+      EnMount.Floor => Grid(Carpet, new Vector3(2f + offset, 1.5f, 0f), new LilPoint(1, 1, 0), mount),
+      EnMount.Ceiling => Grid(Carpet, new Vector3(2f + offset, 1.5f, 3f), new LilPoint(1, 1, 2), mount),
+      _ => OnSouthWall(FlatPicture, 1f + offset, 1.5f, 0),
+    };
+
+    [Theory]
+    [MemberData(nameof(ThicknessSteps))]
+    public void FlatItems_OverlappingAcrossAThicknessStep_AreRefused(EnMount mount, float thickness, bool acrossFirst)
+    {
+      // Arrange: One item reaches 0.1 m or more over the step, so it is drawn on the thicker surface; the other lies before the step.
+      var editor = CreateSteppedEditor(mount, thickness);
+      var (across, before) = (NearStep(mount, -0.05f), NearStep(mount, -0.25f));
+      var first = editor.AddEntity(acrossFirst ? across : before);
+
+      // Act: The other one, 0.2 m beside the first.
+      var issues = editor.FindEntityConflicts(acrossFirst ? before : across);
+
+      // Assert: They lie on one plane of the grid, so they overlap although they are drawn at different heights.
+      AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(first), LilIssueSubject.Cell(Space, across.Anchor));
+    }
+
+    [Theory]
+    [MemberData(nameof(ThicknessSteps))]
+    public void FlatItems_SideBySideAcrossAThicknessStep_AreAllowed(EnMount mount, float thickness, bool acrossFirst)
+    {
+      // Arrange: As above, but the items are further apart than their width.
+      var editor = CreateSteppedEditor(mount, thickness);
+      var (across, before) = (NearStep(mount, -0.05f), NearStep(mount, mount == EnMount.YMinus ? -0.4f : -0.5f));
+      editor.AddEntity(acrossFirst ? across : before);
+
+      // Act/Assert: No overlap.
+      AssertFree(editor.FindEntityConflicts(acrossFirst ? before : across), "Flat items side by side");
+    }
+
+    [Fact]
+    public void FlatItem_WithItsBoxAboveItsPivot_OverACarpet_IsRefused()
+    {
+      // Arrange: A carpet, and a stain type drawn 5 mm above the floor.
+      var editor = CreateEditor();
+      var carpet = editor.AddEntity(OnFloor(Carpet, 1.5f, 1.5f));
+      var stain = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.stain", BoxMin = new Vector3(-0.1f, -0.1f, 0.005f), BoxMax = new Vector3(0.1f, 0.1f, 0.005f), Occupancy = EnOccupancy.Surface,
+      });
+
+      // Act
+      var issues = editor.FindEntityConflicts(OnFloor(stain, 1.5f, 1.5f));
+
+      // Assert: A second flat item on the floor, whatever its height.
+      AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(carpet), LilIssueSubject.Cell(Space, new LilPoint(1, 1, 0)));
+    }
+
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    public void FlatPictures_BackToBack_OrOnNeighbouringWalls_AreAllowed(int plane, bool onEastSide)
+    {
+      // Arrange: Walls on planes X = 1 and X = 2; a flat picture on the east side of the second.
+      var editor = CreateEditor();
+      AddInnerWall(editor, EnDimension.X, 1, 0.15f);
+      AddInnerWall(editor, EnDimension.X, 2, 0.15f);
+      editor.AddEntity(OnXWall(FlatPicture, 2, onEastSide: true));
+
+      // Act: One at the same height on that wall's other side, or on the same side of the wall beside it.
+      var issues = editor.FindEntityConflicts(OnXWall(FlatPicture, plane, onEastSide));
+
+      // Assert: Different surfaces.
+      AssertFree(issues, $"Flat picture on plane {plane}");
+    }
+
     [Fact]
     public void Pictures_BehindAWardrobe_NearTheWall_AreRefused()
     {

@@ -2326,6 +2326,29 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
+    public void Validate_CarpetMovedOverAnother_AcrossAThicknessStep_ReportsOverlap()
+    {
+      // Arrange: A 0.25 m slab under cell (2, 1, 0) beside the 0.2 m one; a carpet reaching onto it, and one beside that carpet.
+      var editor = Drawn.CreateEditor();
+      var thicker = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "slab.thicker", Kind = EnBoundaryKind.Slab, Thickness = 0.25f,
+        Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable,
+      });
+      editor.FillFaces(Drawn.Space, new LilFaceRect(EnDimension.Z, 0, 2, 1, 1, 1), new LilFace(thicker, 0, 0, 0));
+      editor.AddEntity(Drawn.Grid(Drawn.Carpet, new Vector3(1.95f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor));
+      var moved = editor.AddEntity(Drawn.OnFloor(Drawn.Carpet, 1.5f, 1.5f));
+      IssueAssert.Clean(Validate(editor.Map));
+
+      // Act: Move the second over the first by hand.
+      editor.Map.Entities[moved - 1].Position = new Vector3(1.7f, 1.5f, 0f);
+      var result = Validate(editor.Map);
+
+      // Assert: One overlap, although the carpets are drawn 0.025 m apart in height.
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(moved), LilIssueSubject.Entity(1), LilIssueSubject.Cell(Drawn.Space, new LilPoint(1, 1, 0)));
+    }
+
+    [Fact]
     public void Validate_PictureBehindAWardrobe_ReportsOverlap_AsTheEditorDoes()
     {
       // Arrange: A wardrobe 0.08 m from the south wall, then a raw picture on the wall behind it.

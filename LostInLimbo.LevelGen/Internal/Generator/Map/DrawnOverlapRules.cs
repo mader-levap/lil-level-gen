@@ -20,8 +20,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// </para>
 /// <para>
 /// <b>Flat pair:</b> two <see cref="EnOccupancy.Surface"/> entities without a body, both flat along the axis of their
-/// mount (drawn extent at most <see cref="MapTolerances.FlatThickness"/>) and drawn on the same plane, are tested as
-/// rectangles in that plane, since in 3D they would only touch. A carpet, a flat picture.
+/// mount (drawn extent at most <see cref="MapTolerances.FlatThickness"/>), are tested as rectangles in the plane when they
+/// have the same mount on the same plane (the anchor faces' plane), since in 3D they would only touch; else they never
+/// overlap. Their drawn heights don't count: boundaries of different thickness under them lift them differently. A carpet,
+/// a flat picture.
 /// </para>
 /// <para>
 /// <b>Flat under a body:</b> such a flat entity and a body with the same mount on the same plane (the anchor faces'
@@ -94,11 +96,8 @@ internal static class DrawnOverlapRules
   /// <returns>The overlap cell, or null when they don't overlap.</returns>
   public static LilPoint? Overlap(Participant first, Participant second)
   {
-    if (first.Flat is { } a && second.Flat is { } b)
-    {
-      if (a.Axis != b.Axis || MathF.Abs(a.Level - b.Level) > MapTolerances.PositionEpsilon) return null;
-      return FlatOverlap(first.Box, second.Box, a.Axis) ? OverlapCell(first, second) : null;
-    }
+    if (first.Flat is { } flat && second.Flat is not null)
+      return OnSameMountPlane(first.Entity, second.Entity) && FlatOverlap(first.Box, second.Box, flat.Axis) ? OverlapCell(first, second) : null;
     if (IsFlatUnderBody(first, second) || IsFlatUnderBody(second, first)) return null;
     return StackingRules.BoxesOverlap(first.Box, second.Box) ? OverlapCell(first, second) : null;
   }
@@ -159,11 +158,15 @@ internal static class DrawnOverlapRules
   }
 
   /// <summary>Whether a flat entity lies under a body: the body has the same mount and the same anchor-face plane.</summary>
-  private static bool IsFlatUnderBody(Participant flat, Participant body)
+  private static bool IsFlatUnderBody(Participant flat, Participant body) =>
+    flat.Flat is not null && (body.Type.Occupancy & EnOccupancy.Body) != 0 && OnSameMountPlane(flat.Entity, body.Entity);
+
+  /// <summary>Whether two entities, the first one mounted, have the same mount and the same anchor-face plane.</summary>
+  private static bool OnSameMountPlane(LilEntity first, LilEntity second)
   {
-    if (flat.Flat is null || (body.Type.Occupancy & EnOccupancy.Body) == 0 || body.Entity.Mount != flat.Entity.Mount) return false;
-    var axis = DrawnFit.MountAxis(flat.Entity.Mount);
-    return FacePlane(flat.Entity, axis) == FacePlane(body.Entity, axis);
+    if (first.Mount != second.Mount) return false;
+    var axis = DrawnFit.MountAxis(first.Mount);
+    return FacePlane(first, axis) == FacePlane(second, axis);
   }
 
   /// <summary>The plane coordinate of an entity's anchor face along its mount's axis.</summary>
