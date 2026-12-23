@@ -18,8 +18,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// and left out of the rest. Two features collide when their drawn boxes overlap by more than
 /// <see cref="MapTolerances.PositionEpsilon"/> on every axis. An entity collides with a feature when its drawn box
 /// (<see cref="DrawnOverlapRules.Participant.Drawn"/>) overlaps the feature's, unless its root's footprint meets the
-/// feature's box (the chain may stand in a feature cell; an item carried there goes with it). Each search looks in the searcher's drawn cells grown by one cell: a drawn box
-/// reaches at most one cell past its own cells.
+/// feature's box (the chain may stand in a feature cell; an item carried there goes with it). Each search looks in the
+/// searcher's drawn cells grown by one cell: a drawn box reaches at most one cell past its own cells.
 /// </remarks>
 internal static class FeatureFitRules
 {
@@ -36,7 +36,7 @@ internal static class FeatureFitRules
   /// <summary>A feature's drawn box, or null when it takes no part (see the remarks of <see cref="FeatureFitRules"/>).</summary>
   /// <param name="map">The map; boundary type indices must be sound.</param>
   /// <param name="feature">The feature.</param>
-  /// <returns>Minimum and maximum corner, metres, or null.</returns>
+  /// <returns>Minimum and maximum corner, meters, or null.</returns>
   public static (Vector3 Min, Vector3 Max)? DrawnBoxOf(LilMap map, LilFeature feature)
   {
     if (!IsFittable(map, feature)) return null;
@@ -62,8 +62,8 @@ internal static class FeatureFitRules
 
   /// <summary>The cells to search around a box drawn from a box of cells: both, grown by one cell.</summary>
   /// <param name="cells">The logical cells (footprint or feature box).</param>
-  /// <param name="min">Minimum corner of the drawn box, metres.</param>
-  /// <param name="max">Maximum corner of the drawn box, metres.</param>
+  /// <param name="min">Minimum corner of the drawn box, meters.</param>
+  /// <param name="max">Maximum corner of the drawn box, meters.</param>
   /// <returns>The cells.</returns>
   public static LilBox SearchCells(LilBox cells, Vector3 min, Vector3 max)
   {

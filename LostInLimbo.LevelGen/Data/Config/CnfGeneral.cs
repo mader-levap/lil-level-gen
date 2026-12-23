@@ -33,7 +33,7 @@ public sealed record CnfGeneral
   public long Seed { get; init; } = DefaultSeed;
 
   /// <summary>
-  /// Level of degeneration. The more the world is degenerated, the worse are the effects on map generation.
+  /// Level of degeneration. The more the world is degenerated, the worse the effects on map generation.
   /// 0.0 means no corruption.
   /// </summary>
   public float Degeneration { get; init; } = DefaultDegeneration;

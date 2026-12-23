@@ -98,9 +98,9 @@ public static class LevelMapQueries
   /// </summary>
   /// <remarks>
   /// The direction into <c>From</c> (away from <c>From.Side</c>) maps to the direction out of <c>To</c>
-  /// (towards <c>To.Side</c>); <c>From</c>'s +V axis maps to <c>To</c>'s +V axis rotated by <c>Turn</c>,
+  /// (toward <c>To.Side</c>); <c>From</c>'s +V axis maps to <c>To</c>'s +V axis rotated by <c>Turn</c>,
   /// counter-clockwise seen from <c>To.Side</c>; the third axis follows from right-handedness (never a
-  /// mirror). The centre of <c>From.Rect</c> maps to the centre of <c>To.Rect</c>, so with sizes matching
+  /// mirror). The center of <c>From.Rect</c> maps to the center of <c>To.Rect</c>, so with sizes matching
   /// under the turn the whole <c>From</c> rect maps onto the <c>To</c> rect. Deterministic; the rotation
   /// is exact up to float rounding.
   /// </remarks>
@@ -124,24 +124,24 @@ public static class LevelMapQueries
     var z = Image(Vector3.UnitZ);
     var matrix = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1);
     var rotation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(matrix));
-    var translation = RectCentre(portal.To.Rect) - Vector3.Transform(RectCentre(portal.From.Rect), rotation);
+    var translation = RectCenter(portal.To.Rect) - Vector3.Transform(RectCenter(portal.From.Rect), rotation);
     return new LilPortalTransform(rotation, translation);
   }
 
   /// <summary>
   /// Unit normal of an end, pointing into the end (away from its side) when <paramref name="entering"/>,
-  /// out of it (towards its side) otherwise; and the unit +V axis of its faces.
+  /// out of it (toward its side) otherwise; and the unit +V axis of its faces.
   /// </summary>
   private static (Vector3 Normal, Vector3 V) EndAxes(LilPortalEnd end, bool entering)
   {
     var normal = UnitAxis(end.Rect.Axis);
-    var towardsSide = end.Side switch
+    var towardSide = end.Side switch
     {
       EnFaceSide.A => -normal,
       EnFaceSide.B => normal,
       _ => throw new ArgumentOutOfRangeException(nameof(end), end.Side, "Unknown EnFaceSide value."),
     };
-    return (entering ? -towardsSide : towardsSide, UnitAxis(end.Rect.Axis.GetV()));
+    return (entering ? -towardSide : towardSide, UnitAxis(end.Rect.Axis.GetV()));
   }
 
   /// <summary>Rotate a vector by a quarter turn counter-clockwise about a unit axis (right-hand rule).</summary>
@@ -158,8 +158,8 @@ public static class LevelMapQueries
     };
   }
 
-  /// <summary>Centre of a face rect in metres.</summary>
-  private static Vector3 RectCentre(LilFaceRect rect)
+  /// <summary>Center of a face rect in meters.</summary>
+  private static Vector3 RectCenter(LilFaceRect rect)
   {
     var normal = UnitAxis(rect.Axis);
     var u = UnitAxis(rect.Axis.GetU());
@@ -243,7 +243,8 @@ public static class LevelMapQueries
 
   /// <summary>
   /// Whether a face blocks movement: its boundary type has <see cref="EnBoundaryFlags.BlocksMovement"/>
-  /// and no opening that passes movement (<see cref="OpeningKinds.GetPasses"/>) cuts it. Direction and locks of the opening are not considered.
+  /// and no opening that passes movement (<see cref="OpeningKinds.GetPasses"/>) cuts it. Direction and locks of the
+  /// opening are not considered.
   /// </summary>
   /// <param name="map">The map.</param>
   /// <param name="spaceId">Id of a live space.</param>

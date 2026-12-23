@@ -15,7 +15,7 @@ public enum EnObjectLinkKind : byte
   /// </summary>
   Bound = 1,
   /// <summary>
-  /// Two neighbouring openings of the same kind form one wider opening (two windows become one wide window). Both ends
+  /// Two neighboring openings of the same kind form one wider opening (two windows become one wide window). Both ends
   /// are openings in one space, on the same plane and rows, touching along U. Symmetric. Removing one end removes only
   /// the link: the other opening stays and is realized on its own.
   /// </summary>

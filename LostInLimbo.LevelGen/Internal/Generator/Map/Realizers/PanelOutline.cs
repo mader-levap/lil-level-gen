@@ -25,16 +25,16 @@ internal enum EnOutlineStep : byte
   /// <summary>A free edge in line.</summary>
   Edge,
 
-  /// <summary>A free edge round a corner, away from the panel's side, as in a hole.</summary>
+  /// <summary>A free edge around a corner, away from the panel's side, as in a hole.</summary>
   InnerCorner,
 
-  /// <summary>A free edge round a corner, toward the panel's side, as at a roof's corner.</summary>
+  /// <summary>A free edge around a corner, toward the panel's side, as at a roof's corner.</summary>
   OuterCorner,
 
   /// <summary>A crossing panel in line with the edge, on the outline.</summary>
   InLine,
 
-  /// <summary>The same, but the plane has panels on both sides of it: the outline goes on round a corner there.</summary>
+  /// <summary>The same, but the plane has panels on both sides of it: the outline goes on around a corner there.</summary>
   InLineInside,
 
   /// <summary>A crossing panel at an inner corner, in line with the outline beyond the corner or across it.</summary>
@@ -93,7 +93,7 @@ internal static class PanelOutline
   /// <param name="sides">Which crossing panels count.</param>
   /// <param name="ahead">Minimum end of the edge in line beyond this one.</param>
   /// <param name="panel">The crossing panel in line, at that edge; default without one.</param>
-  /// <param name="half">Half its thickness, metres; 0 without one.</param>
+  /// <param name="half">Half its thickness, meters; 0 without one.</param>
   /// <returns>What follows.</returns>
   public static EnOutlineStep Next(LilMap map, ref SpaceAccessor faces, ref OutlineEdge edge, ref int direction, EnCrossingSides sides,
     out LilPoint ahead, out LilFace panel, out float half)
@@ -122,7 +122,7 @@ internal static class PanelOutline
     }
 
     // An outer corner turns toward the panel's side, an inner one away from it. At an inner corner a panel may come from
-    // the panel's side, in line with the edge round the corner: it ends the outline there for both.
+    // the panel's side, in line with the edge around the corner: it ends the outline there for both.
     if (isPanelAhead && Crossing(map, ref faces, GapFaces.EdgeFrom(vertex, across, edge.PanelSide), edge.Normal, edge.Axis, sides, out _) > 0)
       return EnOutlineStep.SideInner;
     var turned = isPanelAhead ? -edge.PanelSide : edge.PanelSide;

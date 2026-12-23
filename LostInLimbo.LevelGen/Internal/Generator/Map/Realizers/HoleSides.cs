@@ -17,9 +17,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 /// slab has no such side, except at the back of a recess.
 /// </para>
 /// <para>
-/// A side counts when it has at most <see cref="GapFaces.MaxLength"/> edges along X or Y, or <see cref="GapFaces.MaxHeight"/> along Z, and
-/// starts at a post at one end or both; with two posts it takes the thinner panel (<see cref="ThinnestPanel"/>). One of
-/// the two sides at a post is enough to take it in, so a hole too long for one of them stays a rectangle too.
+/// A side counts when it has at most <see cref="GapFaces.MaxLength"/> edges along X or Y, or
+/// <see cref="GapFaces.MaxHeight"/> along Z, and starts at a post at one end or both; with two posts it takes the
+/// thinner panel (<see cref="ThinnestPanel"/>). One of the two sides at a post is enough to take it in, so a hole too
+/// long for one of them stays a rectangle too.
 /// </para>
 /// </remarks>
 internal static class HoleSides
@@ -31,7 +32,7 @@ internal static class HoleSides
   /// <param name="axis">Direction of the edge.</param>
   /// <param name="normal">Normal of the holed plane.</param>
   /// <param name="panel">The panel's face (for its finishes), perpendicular to the holed plane; default when false.</param>
-  /// <param name="half">Half its thickness, metres; 0 when false.</param>
+  /// <param name="half">Half its thickness, meters; 0 when false.</param>
   /// <returns>Whether the edge is of such a side.</returns>
   public static bool TryGetPanel(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, EnDimension normal, out LilFace panel, out float half)
   {
@@ -68,7 +69,7 @@ internal static class HoleSides
   }
 
   /// <summary>
-  /// Whether the hole's other side at the end of an edge towards a sign has no crossing panel, but one in line with it
+  /// Whether the hole's other side at the end of an edge toward a sign has no crossing panel, but one in line with it
   /// beyond the corner.
   /// </summary>
   private static bool IsPostAt(LilMap map, ref SpaceAccessor faces, OutlineEdge edge, int direction)

@@ -14,8 +14,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors.Obstacler;
 /// within <c>r</c> hops (<c>r = 0 .. </c><see cref="MaxBallRadius"/>):
 /// </para>
 /// <list type="bullet">
-/// <item>target grown: the cut nearest the target is taken, pushed outwards as the ball grows;</item>
-/// <item>source grown: the cut nearest the source is taken, pushed outwards as the ball grows.</item>
+/// <item>target grown: the cut nearest the target is taken, pushed outward as the ball grows;</item>
+/// <item>source grown: the cut nearest the source is taken, pushed outward as the ball grows.</item>
 /// </list>
 /// <para>
 /// A ball never enters the opposite terminal; it grows around it instead. So a source next to

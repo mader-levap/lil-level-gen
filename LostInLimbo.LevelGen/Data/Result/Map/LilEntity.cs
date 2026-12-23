@@ -29,7 +29,7 @@ public sealed record LilEntity : IMapObject
   /// <summary>Id of the space the entity lies in.</summary>
   public int SpaceId { get; set; }
 
-  /// <summary>Position in the space's frame, metres; the attachment point, on the mounted face's plane when mounted.</summary>
+  /// <summary>Position in the space's frame, meters; the attachment point, on the mounted face's plane when mounted.</summary>
   public Vector3 Position { get; set; }
 
   /// <summary>Full rotation; a unit quaternion. Defaults to <see cref="Quaternion.Identity"/>.</summary>

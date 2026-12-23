@@ -1,7 +1,7 @@
 namespace LostInLimbo.LevelGen.Data.Result.Map;
 
 /// <summary>
-/// Finishes of a <see cref="LilPiece"/>'s sides, one per local axis: <see cref="X"/> colours both sides perpendicular to
+/// Finishes of a <see cref="LilPiece"/>'s sides, one per local axis: <see cref="X"/> colors both sides perpendicular to
 /// local X, and so on. Each is an index into <see cref="LilMap.Finishes"/>; 0 = none/theme default. Used by pieces whose
 /// source gives no finish, e.g. notch fillers, which close the gap where panels meet at an edge or corner.
 /// </summary>

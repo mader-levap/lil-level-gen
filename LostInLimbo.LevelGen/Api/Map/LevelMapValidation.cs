@@ -39,7 +39,7 @@ public static class LevelMapValidation
   /// </returns>
   /// <exception cref="ArgumentNullException"><paramref name="world"/> or <paramref name="validatorOpt"/> is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="validatorOpt"/> is invalid (see <see cref="CnfValidMapOpt.Validate"/>).</exception>
-  /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+  /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
   public static LilResult Validate(LilWorld world, CnfValidMapOpt validatorOpt, CancellationToken cancellationToken = default)
   {
     if (world is null) throw new ArgumentNullException(nameof(world));

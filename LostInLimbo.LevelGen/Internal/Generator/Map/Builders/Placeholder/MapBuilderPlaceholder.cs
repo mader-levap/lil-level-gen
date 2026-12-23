@@ -18,15 +18,15 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// </para>
 /// <para>
 /// Expanding <c>outside</c>: a planned child <c>inside</c> (tag <see cref="InsideTag"/>), X and Y sizes random in
-/// [<see cref="InsideMinSize"/>, <see cref="InsideMaxSize"/>], height <see cref="InsideHeight"/>, centred in X/Y
+/// [<see cref="InsideMinSize"/>, <see cref="InsideMaxSize"/>], height <see cref="InsideHeight"/>, centered in X/Y
 /// (rounded down) on the bottom layer, so the X/Y margin is at least 1 cell; and a child <c>outside.rest</c>
 /// (tag <see cref="RestTag"/>) owning the rest of the box, finalized at once.
 /// </para>
 /// <para>
 /// <c>inside</c> takes two steps. First its shell, doors, windows and way onto the roof (<see cref="PlaceholderRoom"/>),
 /// then its reservations, while the doors are known (<see cref="PlaceholderFurnishing.Reserve"/>): the door clearances,
-/// the climb's clearance and the walking paths joining them; the area becomes
-/// building at <see cref="GeometryBuiltStage"/>. Then the rest of its entities, which need only the room box
+/// the climb's clearance and the walking paths joining them; the area becomes building at
+/// <see cref="GeometryBuiltStage"/>. Then the rest of its entities, which need only the room box
 /// (<see cref="PlaceholderFurnishing.Furnish"/>); the area is finalized. Deterministic.
 /// </para>
 /// </remarks>
@@ -63,7 +63,7 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
   public const int GeometryBuiltStage = 1;
 
   /// <summary>
-  /// Lowest cell of the root area's box; chosen so the box, and the centred room of every size it can hold, cross a
+  /// Lowest cell of the root area's box; chosen so the box, and the centered room of every size it can hold, cross a
   /// chunk plane on each axis (x = 0, y = 0, z = 0).
   /// </summary>
   public static readonly LilPoint OutsideOrigin = new(-4, -6, -1);
@@ -127,7 +127,7 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
   }
 
   /// <summary>
-  /// The room box inside an outside box: centred in X/Y (rounded down), on the bottom layer, <see cref="InsideHeight"/> high.
+  /// The room box inside an outside box: centered in X/Y (rounded down), on the bottom layer, <see cref="InsideHeight"/> high.
   /// </summary>
   /// <param name="outside">The outside box.</param>
   /// <param name="sizeX">Room size in X, in cells.</param>

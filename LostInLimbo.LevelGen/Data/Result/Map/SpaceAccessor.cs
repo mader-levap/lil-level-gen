@@ -5,7 +5,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 
 /// <summary>
 /// Fast reader of one <see cref="LilSpace"/>: caches the last geometry chunk and the last owner chunk
-/// it read, so neighbouring reads skip the chunk lookup. Gives the same results as the
+/// it read, so neighboring reads skip the chunk lookup. Gives the same results as the
 /// <see cref="LilSpace"/> reads.
 /// </summary>
 /// <remarks>

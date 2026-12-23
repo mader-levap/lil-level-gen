@@ -116,7 +116,7 @@ internal static class WorldRestoreCheck
       return exception.Message;
     }
 
-    // After the map phase no area is built any more; the map validator judges what is left.
+    // After the map phase no area is built anymore; the map validator judges what is left.
     return world.Phase > EnPhase.Map ? null : FindUnknownBuilder(map);
   }
 

@@ -39,7 +39,7 @@ internal static class MapIntegrity
   /// <param name="map">Map to check.</param>
   /// <param name="issues">Collector receiving the issues.</param>
   /// <param name="cancellationToken">Token checked between checks and once per space.</param>
-  /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+  /// <exception cref="OperationCanceledException">The token was canceled.</exception>
   public static void CheckFundamentals(LilMap? map, IssueCollector issues, CancellationToken cancellationToken)
   {
     if (map is null)
@@ -61,7 +61,7 @@ internal static class MapIntegrity
   /// <param name="map">Map that passed <see cref="CheckFundamentals"/> without errors.</param>
   /// <param name="issues">Collector receiving the issues.</param>
   /// <param name="cancellationToken">Token checked between checks and once per chunk.</param>
-  /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+  /// <exception cref="OperationCanceledException">The token was canceled.</exception>
   public static void CheckReferences(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     MapChecks.RunChecks(map, issues, cancellationToken,
@@ -90,7 +90,10 @@ internal static class MapIntegrity
 
   #region Stage 1: fundamentals
 
-  /// <summary>Reports <see langword="null"/> top-level lists and <see langword="null"/> lists inside objects (tombstones included).</summary>
+  /// <summary>
+  /// Reports <see langword="null"/> top-level lists and <see langword="null"/> lists inside objects (tombstones included);
+  /// an entity type's surfaces are covered by <see cref="CheckDenseIds"/>.
+  /// </summary>
   private static void CheckNullLists(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     (string Name, object? List)[] lists =
@@ -154,7 +157,10 @@ internal static class MapIntegrity
     });
   }
 
-  /// <summary>Reports objects whose id is not index + 1 and table entries whose id is not their index.</summary>
+  /// <summary>
+  /// Reports objects whose id is not index + 1 and table entries whose id is not their index; also entity types whose
+  /// surface list is <see langword="null"/>.
+  /// </summary>
   private static void CheckDenseIds(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     ReportObjectIds(map.Spaces, "Space", id => LilIssueSubject.Space(id), issues);

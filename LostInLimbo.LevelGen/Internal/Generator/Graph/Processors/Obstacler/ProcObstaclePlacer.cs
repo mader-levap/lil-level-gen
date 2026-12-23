@@ -53,7 +53,6 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors.Obstacler;
 /// No nodes or passages are added, so <see cref="LilNode.MaxEdges"/> caps are untouched.
 /// Existing conditions and solutions are kept and respected. Deterministic for the same graph
 /// contents, options, complexity and seed; independent of the order of the graph lists.
-/// See <c>Docs/OBSTACLES.md</c> for the design.
 /// </para>
 /// </remarks>
 internal sealed class ProcObstaclePlacer
@@ -124,7 +123,7 @@ internal sealed class ProcObstaclePlacer
   /// </summary>
   /// <param name="cancellationToken">Token checked before every obstacle.</param>
   /// <exception cref="OperationCanceledException">
-  /// The token was cancelled. Obstacles placed so far are complete and the graph is still beatable.
+  /// The token was canceled. Obstacles placed so far are complete and the graph is still beatable.
   /// </exception>
   /// <exception cref="ArgumentException">Two nodes share an identifier.</exception>
   /// <exception cref="InvalidOperationException">A passage references a missing node.</exception>

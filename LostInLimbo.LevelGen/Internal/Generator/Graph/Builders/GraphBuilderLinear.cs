@@ -25,8 +25,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Builders;
 /// and/or shortcuts (a passage that skips one or more nodes in the chain - must respect required
 /// obstacles).
 /// The builder can ignore excess Connectivity if it cannot make more relationships.</item>
-/// <item><c>CnfGraph.Complexity</c> slightly indirectly determines the number of obstacles.
-/// Like Connectivity, it is a soft constraint.</item>
+/// <item><c>CnfGraph.Complexity</c> is the largest number of obstacles. Like Connectivity, it is a
+/// soft constraint: obstacles that find no room are dropped.</item>
 /// </list>
 /// <para>Even this simple shape allows different scenarios:</para>
 /// <list type="bullet">
@@ -42,10 +42,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Builders;
 /// and the node <see cref="LilNode.MaxEdges"/> hard cap.</item>
 /// <item>Create obstacles for relationships up to complexity and
 /// <see cref="CnfGraphBuilderLinear.MaxConditionPerRel"/>: one shared solution condition on every
-/// relationship crossing the cut in front of a chosen node (the node after the start only as a
-/// last resort; skips over it included, except for
-/// rare bypasses by <see cref="CnfGraphBuilderLinear.ChanceObstacleBypass"/>), solution most likely
-/// near its guarded passage within <see cref="CnfGraphBuilderLinear.MaxConditionDistance"/>.</item>
+/// relationship crossing the cut in front of a chosen node, skips over it included except for rare
+/// bypasses by <see cref="CnfGraphBuilderLinear.ChanceObstacleBypass"/>. The node after the start is
+/// chosen only as a last resort. The solution lies most likely near its guarded passage, within
+/// <see cref="CnfGraphBuilderLinear.MaxConditionDistance"/>.</item>
 /// <item>Processors: secret nodes, objective POIs, node relative size and grouping.</item>
 /// </list>
 /// </remarks>
@@ -322,8 +322,8 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
   /// <summary>
   /// Picks a target for the given source among its eligible targets, weighted linearly by
   /// remaining skips: the adjacent node counts <see cref="CnfGraphBuilderLinear.MaxSkipDistance"/> + 1, one node
-  /// skipped counts <see cref="CnfGraphBuilderLinear.MaxSkipDistance"/>, and so on down to 1 for the farthest skip. See <see cref="FalloffWeight"/>.
-  /// So the adjacent node is the most likely pick and likelihood falls with distance.
+  /// skipped counts <see cref="CnfGraphBuilderLinear.MaxSkipDistance"/>, and so on down to 1 for the farthest skip
+  /// (see <see cref="FalloffWeight"/>). So the adjacent node is the most likely pick and likelihood falls with distance.
   /// </summary>
   /// <remarks>Deterministic for the same generator state; candidates are enumerated in
   /// chain order.</remarks>
@@ -562,7 +562,7 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
   /// facing the guarded passage is the most likely and likelihood falls with distance. See
   /// <see cref="FalloffWeight"/>.
   /// </summary>
-  /// <remarks>Deterministic for the same generator state; candidates are enumerated backwards
+  /// <remarks>Deterministic for the same generator state; candidates are enumerated backward
   /// in chain order. The walk stops at the first node, so small chains simply lose the far
   /// candidates.</remarks>
   /// <param name="nearestSource">Index of the guarded passage's chain predecessor.</param>

@@ -192,7 +192,7 @@ internal static partial class MapObjectChecks
     foreach (var space in MapObjects.Live(map.Spaces))
     {
       var reported = new HashSet<int>();
-      // Neighbouring cells mostly share an owner, so the last owner found sound is skipped without a lookup.
+      // Neighboring cells mostly share an owner, so the last owner found sound is skipped without a lookup.
       var lastSoundOwner = 0;
       foreach (var (_, chunk) in space.Owners.SortedChunks())
       {
@@ -298,14 +298,14 @@ internal static partial class MapObjectChecks
   /// reported by <see cref="CheckEntities"/> or the geometry checks): placement against geometry
   /// (<see cref="EntityPlacementRules.CheckPlacement"/>) and overlap with an earlier entity, as the editor finds it
   /// (subjects: the entity, the earlier one, the cell; one issue per earlier entity, ascending): a reservation and an
-  /// entity of the other sort by a shared slot (<see cref="SlotOccupancy.FindReservationConflicts"/>), else by a spill of
-  /// the other's drawn box into the reservation's box (<see cref="ReservationRules"/>), everything else by drawn box
-  /// (<see cref="DrawnOverlapRules"/>); and an entity drawn into a feature, or a feature spilling into a reservation
-  /// (<see cref="CheckFeatureHits"/>). In
-  /// id order, so each pair is reported once, at the later id. A carried
-  /// entity with a fit support claims its slots outside its root's footprint, and its body is tested exactly against
-  /// the others on that root, except its own supports below (<see cref="EnIssueCode.MapEntityStackOverlap"/>; subjects:
-  /// the entity, the earlier one); with an unfit support or a root that isn't checkable it claims nothing.
+  /// entity that isn't one by a shared slot (<see cref="SlotOccupancy.FindReservationConflicts"/>), else by a spill of
+  /// the other's drawn box into the reservation's box (<see cref="ReservationRules"/>); two entities that aren't
+  /// reservations by drawn box (<see cref="DrawnOverlapRules"/>); two reservations never. Then an entity drawn into a
+  /// feature (<see cref="CheckFeatureHits"/>), or a feature spilling into a reservation
+  /// (<see cref="CheckFeatureSpills"/>). In id order, so each pair is reported once, at the later id. A carried entity
+  /// with a fit support claims its slots outside its root's footprint, and its body is tested exactly against the others
+  /// on that root, except its own supports below (<see cref="EnIssueCode.MapEntityStackOverlap"/>; subjects: the entity,
+  /// the earlier one); with an unfit support or a root that isn't checkable it claims nothing.
   /// </summary>
   private static void CheckEntityCollisions(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
@@ -534,8 +534,8 @@ internal static partial class MapObjectChecks
   /// <summary>
   /// Whether an entity passes every rule its footprint depends on: defined mount, a non-zero type whose box
   /// and occupancy are valid, finite position and unit rotation, anchor and position within the limits,
-  /// position in the anchor box, or in its own footprint when carried (and on the mount plane when mounted), anchor inside the space bounds, owned
-  /// and not solid. A missing support does not matter.
+  /// position in the anchor box, or in its own footprint when carried (and on the mount plane when mounted), anchor
+  /// inside the space bounds, owned and not solid. Missing support at the mount does not matter.
   /// </summary>
   private static bool IsPlacementCheckable(LilMap map, LilEntity entity)
   {

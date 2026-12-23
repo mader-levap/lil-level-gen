@@ -19,10 +19,10 @@ public sealed record LilBoundaryType
   /// <summary>Family: what it is.</summary>
   public EnBoundaryKind Kind { get; set; }
 
-  /// <summary>Behaviour: what it blocks and whether things can hang on it.</summary>
+  /// <summary>Behavior: what it blocks and whether things can hang on it.</summary>
   public EnBoundaryFlags Flags { get; set; }
 
-  /// <summary>Thickness in metres, centred on the grid plane (all kinds, slabs too).</summary>
+  /// <summary>Thickness in meters, centered on the grid plane (all kinds, slabs too).</summary>
   public float Thickness { get; set; }
 
   /// <summary>Semantic key (index into <see cref="LilMap.Strings"/>), e.g. "wall.interior"; the entry's identity.</summary>

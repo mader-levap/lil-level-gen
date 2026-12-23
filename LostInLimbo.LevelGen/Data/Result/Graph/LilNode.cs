@@ -15,7 +15,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Graph;
 /// <para>
 /// Scalar properties are init-only. Invariant (enforced by
 /// <see cref="LostInLimbo.LevelGen.Api.Graph.LevelGraphValidation"/>): <see cref="Id"/> must not be
-/// <see cref="Guid.Empty"/>; it is assigned by the generator.
+/// <see cref="Guid.Empty"/> and must be unique; it is assigned by the generator.
 /// </para>
 /// <para>
 /// <see cref="Pois"/>, <see cref="Reach"/> and <see cref="OpenReach"/> are mutable collections filled in place by
@@ -84,7 +84,7 @@ public sealed record LilNode
   /// <para>
   /// Sorted ascending; empty when every route from every start needs some solution, or when the
   /// node is unreachable. Every start listed here also has an empty <see cref="Reach"/> list,
-  /// but not the other way round. Never <see langword="null"/>.
+  /// but not the other way around. Never <see langword="null"/>.
   /// </para>
   /// </summary>
   public List<Guid> OpenReach { get; init; } = [];

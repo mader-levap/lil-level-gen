@@ -18,11 +18,12 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph;
 /// <remarks>
 /// <para>
 /// Dispatches to the <see cref="AGraphBuilder"/> implementation selected by configuration
-/// (see <see cref="GraphBuilderFactory"/>) and optionally calls graph validator.
+/// (see <see cref="GraphBuilderFactory"/>), then fills the reach metadata (<see cref="GraphMetadata"/>) and
+/// optionally runs the graph validator.
 /// </para>
 /// <para>
-/// Prepares the graph generator. Assumes the config was already validated by the API layer
-/// (see <see cref="CnfLevelGeneration.Validate"/>) before the run was claimed.
+/// Assumes the config was already validated by the API layer (see <see cref="CnfLevelGeneration.Validate"/>)
+/// before the run was claimed.
 /// </para>
 /// </remarks>
 /// <param name="config">Configuration data for level generation.
@@ -65,7 +66,7 @@ internal sealed class GraphGenerator(CnfLevelGeneration config, PrepData prepDat
   /// carrying its errors; a successful outcome carries the validation warnings, if any.
   /// </returns>
   /// <exception cref="OperationCanceledException">
-  /// The token was cancelled. The world's graph is reset to an empty one first, so no
+  /// The token was canceled. The world's graph is reset to an empty one first, so no
   /// partial graph is ever kept.
   /// </exception>
   public PhaseRunResult Execute(CancellationToken cancellationToken = default)
@@ -113,7 +114,7 @@ internal sealed class GraphGenerator(CnfLevelGeneration config, PrepData prepDat
   /// <param name="graph">Graph with its metadata.</param>
   /// <param name="cancellationToken">Token checked before and inside the validator.</param>
   /// <returns>The result with every issue; successful without issues when validation is disabled.</returns>
-  /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+  /// <exception cref="OperationCanceledException">The token was canceled.</exception>
   internal static LilResult Validate(CnfLevelGeneration config, LilGraph graph, CancellationToken cancellationToken)
   {
     if (config.Debug?.FailGraphValidation == true)

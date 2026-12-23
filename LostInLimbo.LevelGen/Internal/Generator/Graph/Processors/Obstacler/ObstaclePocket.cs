@@ -19,8 +19,8 @@ internal sealed class ObstaclePocket
   /// <summary>
   /// Creates a pocket.
   /// </summary>
-  /// <param name="gateNode">Node of the pocket that the passages of the pair lead to.</param>
-  /// <param name="hostNode">Node outside the pocket that the passages of the pair start at.</param>
+  /// <param name="gateNode">Node of the pair inside the pocket.</param>
+  /// <param name="hostNode">Node of the pair outside the pocket.</param>
   /// <param name="inside">Membership flag per node work index; taken over, not copied.</param>
   /// <param name="pairEdges">Every passage between gate and host, ascending.</param>
   /// <param name="entryEdges">Passages of the pair that can be walked into the pocket, ascending.</param>
@@ -47,10 +47,10 @@ internal sealed class ObstaclePocket
     Nodes = nodes;
   }
 
-  /// <summary>Node of the pocket that every passage of the pair leads to.</summary>
+  /// <summary>Node of the pair inside the pocket: the end every passage of the pair has in it.</summary>
   public int GateNode { get; }
 
-  /// <summary>Node outside the pocket that every passage of the pair starts at.</summary>
+  /// <summary>Node of the pair outside the pocket: the other end of every passage of the pair.</summary>
   public int HostNode { get; }
 
   /// <summary>Nodes of the pocket, ascending; never empty, always contains <see cref="GateNode"/>.</summary>

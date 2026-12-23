@@ -109,7 +109,7 @@ public sealed record CnfProcObstaclePlacerOpt
   /// Main pass: limit of stacking over the whole graph. With <c>locked</c> the number of
   /// passages carrying a condition and <c>extra</c> the number of conditions beyond the first
   /// on them, an obstacle that stacks is only placed while
-  /// <c>extra &lt;= FreeStackedConditions + MaxStackLoad * locked</c> still holds afterwards.
+  /// <c>extra &lt;= FreeStackedConditions + MaxStackLoad * locked</c> still holds afterward.
   /// When only stacking is left and the limit forbids it, the main pass ends early and the
   /// rest of its Complexity is not used by it.
   /// <para>Must be a finite value of at least 0; 0 leaves only <see cref="FreeStackedConditions"/>,
@@ -131,9 +131,9 @@ public sealed record CnfProcObstaclePlacerOpt
   /// cheapest one, so the cheapest is the most likely pick but not a certain one.
   /// <para>
   /// Cut costs: 4 per chokepoint passage, 6 per other passage, +2 per condition already on the
-  /// passage, 0 per secret passage. With the default 2, a cut swapping one chokepoint for an
-  /// ordinary passage is half as likely; a cut of two chokepoints a quarter as likely as one
-  /// chokepoint.
+  /// passage, 0 per secret passage. With the default 2, a cut swapping one chokepoint for a
+  /// non-chokepoint passage is half as likely; a cut of two chokepoints a quarter as likely as
+  /// one chokepoint.
   /// </para>
   /// <para>Must be a finite value of at least 0; 0 always takes the cheapest cut (equal costs are rolled).</para>
   /// </summary>

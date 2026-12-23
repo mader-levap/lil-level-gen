@@ -56,10 +56,10 @@ internal static class MapRules
   }
 
   /// <summary>
-  /// The cells of a feature box that need support for a mount: the one-cell layer next to the named face
-  /// (e.g. the top layer for <see cref="EnMount.Ceiling"/>, the whole column side for a wall mount).
+  /// The one-cell layer of a box of cells next to a face: the cells that touch what a feature or an entity with that
+  /// mount is mounted on (e.g. the top layer for <see cref="EnMount.Ceiling"/>, a whole side for a wall mount).
   /// </summary>
-  /// <param name="box">Feature box.</param>
+  /// <param name="box">Feature box or entity footprint.</param>
   /// <param name="mount">Face; not <see cref="EnMount.None"/>.</param>
   /// <returns>The layer.</returns>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="mount"/> names no face.</exception>
@@ -100,7 +100,7 @@ internal static class MapRules
   }
 
   /// <summary>
-  /// Whether two cell owners lie under a passage's <c>AreaA</c> and <c>AreaB</c>, one each, either way round;
+  /// Whether two cell owners lie under a passage's <c>AreaA</c> and <c>AreaB</c>, one each, either way around;
   /// owner 0 (unowned) is under nothing.
   /// </summary>
   /// <param name="map">The map.</param>
@@ -120,9 +120,9 @@ internal static class MapRules
     passableFrom == EnOpeningPass.Both || passableFrom == (side == EnFaceSide.A ? EnOpeningPass.FromSideA : EnOpeningPass.FromSideB);
 
   /// <summary>
-  /// Why an opening's <c>PassableFrom</c> breaks its passage's direction: on a bidirectional passage it is
-  /// <c>Both</c>; on a one-way door, vent or drop it names one side, all of whose cells lie under <c>AreaA</c>.
-  /// One-way portal passages are judged by the portal.
+  /// Why an opening's <c>PassableFrom</c> breaks its passage's direction: on a one-way door, vent or drop it names
+  /// one side, all of whose cells lie under <c>AreaA</c>; on any other passage it is <c>Both</c>. One-way portal
+  /// passages are judged by the portal.
   /// </summary>
   /// <param name="map">The map.</param>
   /// <param name="space">Space of the opening.</param>
@@ -209,7 +209,7 @@ internal static class MapRules
   /// Whether a mounted entity's position lies on the plane of the mounted face of its anchor cell, within
   /// <see cref="MapTolerances.PositionEpsilon"/>.
   /// </summary>
-  /// <param name="position">Position in metres.</param>
+  /// <param name="position">Position in meters.</param>
   /// <param name="anchor">Anchor cell.</param>
   /// <param name="mount">Face of the anchor cell; not <see cref="EnMount.None"/>.</param>
   /// <returns><see langword="true"/> when the position lies on the plane.</returns>
@@ -222,7 +222,7 @@ internal static class MapRules
   }
 
   /// <summary>Whether a position lies in the closed box of a cell, within <see cref="MapTolerances.PositionEpsilon"/>.</summary>
-  /// <param name="position">Position in metres.</param>
+  /// <param name="position">Position in meters.</param>
   /// <param name="anchor">Anchor cell.</param>
   /// <returns><see langword="true"/> when the position lies in <c>[x, x+1] × [y, y+1] × [z, z+1]</c> (with the epsilon).</returns>
   public static bool IsInAnchorBox(Vector3 position, LilPoint anchor) =>
@@ -233,7 +233,7 @@ internal static class MapRules
   /// the rule for a carried entity's position, which must lie in its own footprint (its anchor is a cell of its support's
   /// footprint, and its pivot may rise past it: a book standing on its edge has its pivot mid-height).
   /// </summary>
-  /// <param name="position">Position in metres.</param>
+  /// <param name="position">Position in meters.</param>
   /// <param name="cells">The cells, <c>[Min, Max)</c>.</param>
   /// <returns><see langword="true"/> when the position lies in <c>[Min, Max]</c> on every axis (with the epsilon).</returns>
   public static bool IsInCellsBox(Vector3 position, LilBox cells) =>
@@ -282,9 +282,9 @@ internal static class MapRules
 
   /// <summary>
   /// Whether a boundary type's thickness is valid: exactly 0 on entry 0, otherwise finite with
-  /// 0 &lt; thickness &lt; 1 (metres).
+  /// 0 &lt; thickness &lt; 1 (meters).
   /// </summary>
-  /// <param name="thickness">Thickness in metres.</param>
+  /// <param name="thickness">Thickness in meters.</param>
   /// <param name="isEntryZero">Whether the boundary type is entry 0.</param>
   /// <returns><see langword="true"/> when the thickness is valid.</returns>
   public static bool IsValidBoundaryThickness(float thickness, bool isEntryZero) =>
@@ -298,7 +298,7 @@ internal static class MapRules
   public static bool AllowsHiddenSides(EnPieceSource source) => source is not (EnPieceSource.Feature or EnPieceSource.Entity);
 
   /// <summary>
-  /// How far an opening's frame may stand out of its wall's surface, metres (exclusive). Half a wall is thinner than half
+  /// How far an opening's frame may stand out of its wall's surface, meters (exclusive). Half a wall is thinner than half
   /// a cell, so a frame below this never reaches past the cell beside it.
   /// </summary>
   public const float MaxFrameProtrusion = 0.5f;
@@ -307,7 +307,7 @@ internal static class MapRules
   /// Whether an opening's <see cref="LilOpening.FrameProtrusion"/> is valid: finite, at least 0 and below
   /// <see cref="MaxFrameProtrusion"/>.
   /// </summary>
-  /// <param name="protrusion">The protrusion in metres.</param>
+  /// <param name="protrusion">The protrusion in meters.</param>
   /// <returns><see langword="true"/> when it is valid.</returns>
   public static bool IsValidFrameProtrusion(float protrusion) => protrusion >= 0f && protrusion < MaxFrameProtrusion;
 
@@ -326,8 +326,8 @@ internal static class MapRules
   /// <see cref="EnOccupancy.Body"/> the box has a positive extent on every axis (a body has volume), while a
   /// <see cref="EnOccupancy.Surface"/> item may be flat (a decal) and a marker may be a point.
   /// </summary>
-  /// <param name="min">Minimum corner, metres, relative to the pivot.</param>
-  /// <param name="max">Maximum corner, metres, relative to the pivot.</param>
+  /// <param name="min">Minimum corner, meters, relative to the pivot.</param>
+  /// <param name="max">Maximum corner, meters, relative to the pivot.</param>
   /// <param name="occupancy">The entity type's occupancy; only its <see cref="EnOccupancy.Body"/> bit is read.</param>
   /// <param name="isEntryZero">Whether the entity type is entry 0.</param>
   /// <returns><see langword="true"/> when the box is valid.</returns>
@@ -456,7 +456,7 @@ internal static class MapRules
   /// <param name="direction">A cardinal direction.</param>
   /// <returns>The rotation.</returns>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="direction"/> is not cardinal.</exception>
-  public static Quaternion YawTowards(EnDir direction) => Quaternion.CreateFromAxisAngle(Vector3.UnitZ, direction switch
+  public static Quaternion YawToward(EnDir direction) => Quaternion.CreateFromAxisAngle(Vector3.UnitZ, direction switch
   {
     EnDir.N => 0f,
     EnDir.E => -MathF.PI / 2,

@@ -9,15 +9,16 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 
 /// <summary>
 /// Outer boxes (<see cref="LilFeatureSpec.OuterMin"/>, <see cref="LilFeatureSpec.OuterMax"/>) for features, so builders
-/// size them to the walls around them. All in metres, relative to the feature box's minimum corner. Deterministic.
+/// size them to the walls around them. All in meters, relative to the feature box's minimum corner. Deterministic.
 /// </summary>
 internal static class FeatureSizing
 {
   /// <summary>
   /// The outer box of a staircase as wide as the room between the walls beside it allows without leaving its cells: on
-  /// each side across its direction it ends at the surface of the thickest movement-blocking wall along that side (or at the
-  /// frame of an opening in it that stands out further), or at the cells' edge where there is none. So it is drawn neither into a wall nor into the cells beside it. Full length
-  /// and height. Add the openings beside the stairs first: only frames already in the map are seen. Not for a <see cref="EnFeatureShape.Spiral"/>, which fills its box.
+  /// each side across its direction it ends at the surface of the thickest movement-blocking wall along that side (or at
+  /// the frame of an opening in it that stands out further), or at the cells' edge where there is none. So it is drawn
+  /// neither into a wall nor into the cells beside it. Full length and height. Add the openings beside the stairs
+  /// first: only frames already in the map are seen. Not for a <see cref="EnFeatureShape.Spiral"/>, which fills its box.
   /// </summary>
   /// <param name="map">The map, its walls already written; boundary type indices must be sound.</param>
   /// <param name="spaceId">Id of a live space.</param>
@@ -37,13 +38,13 @@ internal static class FeatureSizing
   }
 
   /// <summary>
-  /// The outer box of a wall-mounted ladder: its width centred in its box along the wall, its depth from the mount's
+  /// The outer box of a wall-mounted ladder: its width centered in its box along the wall, its depth from the mount's
   /// side (drawing moves it on to the wall's surface), full height.
   /// </summary>
   /// <param name="box">The ladder's box.</param>
   /// <param name="mount">The wall side it hangs on.</param>
-  /// <param name="width">Width along the wall, metres; above 0 and at most the box's.</param>
-  /// <param name="depth">Depth off the wall's surface, the gap behind the ladder included, metres; above 0 and at most the box's.</param>
+  /// <param name="width">Width along the wall, meters; above 0 and at most the box's.</param>
+  /// <param name="depth">Depth off the wall's surface, the gap behind the ladder included, meters; above 0 and at most the box's.</param>
   /// <returns>Minimum and maximum corner.</returns>
   /// <exception cref="ArgumentOutOfRangeException">The mount is no wall, or a measure is out of range.</exception>
   public static (Vector3 Min, Vector3 Max) LadderOnWall(LilBox box, EnMount mount, float width, float depth)

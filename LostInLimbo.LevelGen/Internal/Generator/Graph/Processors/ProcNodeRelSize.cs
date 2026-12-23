@@ -42,7 +42,7 @@ internal sealed class ProcNodeRelSize : AGraphProcessor<CnfProcNodeRelSizeOpt>
 
   /// <summary>
   /// Precision of the uniform draw used for sampling a step: 24 bits mapped into
-  /// <c>[0, 1)</c> - far more than the float weights it is scaled by.
+  /// <c>[0, 1)</c>, as many as the float weights it is scaled by hold.
   /// </summary>
   private const int SamplePrecision = 1 << 24;
 
@@ -77,7 +77,7 @@ internal sealed class ProcNodeRelSize : AGraphProcessor<CnfProcNodeRelSizeOpt>
   {
     if (Graph.Nodes.Count == 0) return;
 
-    // One step: with no variation allowed by validation, every node gets the single step.
+    // A single step value means no variation: every node gets it, without a draw.
     if (_stepValues.Length == 1)
     {
       for (var i = 0; i < Graph.Nodes.Count; i++)

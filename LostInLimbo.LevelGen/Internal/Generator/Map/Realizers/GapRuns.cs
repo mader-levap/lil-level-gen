@@ -15,7 +15,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 /// Only panels count (<see cref="NotchFillers.PanelHalf"/>): a face never set, cleared or cut by a hole is missing.
 /// </para>
 /// <para>
-/// Run: free edges followed along the outline of a wall or slab, round corners too (<see cref="PanelOutline"/>). It ends
+/// Run: free edges followed along the outline of a wall or slab, around corners too (<see cref="PanelOutline"/>). It ends
 /// at a crossing panel, in line with its last edge or from the side. A panel that only ends at the outline from outside
 /// does not end the run, so a gap is never filled in parts; where two panels touch only at a corner, the run has no end.
 /// </para>
@@ -32,7 +32,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 /// slab (<see cref="TryGetWallBeside"/>).
 /// </para>
 /// <para>
-/// A run that turns and ends on both sides at a panel inside its own plane's panels, not on their outline, goes round a
+/// A run that turns and ends on both sides at a panel inside its own plane's panels, not on their outline, goes around a
 /// hole: nothing is missing across it, so it borders no gap. A side of the hole may still be filled for the post in its
 /// corner (<see cref="HoleSides"/>).
 /// </para>
@@ -60,7 +60,7 @@ internal static class GapRuns
   /// <param name="normal">Normal of the wall or slab that ends at the edge.</param>
   /// <param name="sides">Which crossing panels count: those on one side tell whether one is missing on that side.</param>
   /// <param name="panel">The panel's face (for its finishes), perpendicular to that wall or slab; default when false.</param>
-  /// <param name="half">Half its thickness, metres; 0 when false.</param>
+  /// <param name="half">Half its thickness, meters; 0 when false.</param>
   /// <returns>Whether the edge is of a run that borders a gap.</returns>
   public static bool TryGetPanel(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, EnDimension normal, EnCrossingSides sides,
     out LilFace panel, out float half)
@@ -153,7 +153,7 @@ internal static class GapRuns
   /// <param name="start">Minimum end of the edge.</param>
   /// <param name="axis">Direction of the edge, X or Y.</param>
   /// <param name="wall">The wall face (for its finishes); default when false.</param>
-  /// <param name="half">Half its thickness, metres; 0 when false.</param>
+  /// <param name="half">Half its thickness, meters; 0 when false.</param>
   /// <returns>Whether the edge is a free rim bordering a gap, or of a hole's side that starts at a post.</returns>
   public static bool TryGetRimWall(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, out LilFace wall, out float half) =>
     TryGetPanel(map, ref faces, start, axis, EnDimension.Z, EnCrossingSides.Both, out wall, out half)
@@ -164,7 +164,7 @@ internal static class GapRuns
   /// <param name="faces">Reader of the space.</param>
   /// <param name="start">Lower end of the edge.</param>
   /// <param name="wall">The wall face (for its finishes), perpendicular to the wall that ends; default when false.</param>
-  /// <param name="half">Half its thickness, metres; 0 when false.</param>
+  /// <param name="half">Half its thickness, meters; 0 when false.</param>
   /// <returns>Whether the edge is a free wall end bordering a gap.</returns>
   public static bool TryGetEndWall(LilMap map, ref SpaceAccessor faces, LilPoint start, out LilFace wall, out float half)
   {

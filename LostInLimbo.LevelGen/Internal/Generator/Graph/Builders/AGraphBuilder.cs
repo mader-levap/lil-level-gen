@@ -29,7 +29,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Builders;
 /// reachable before any condition requiring it, and the start is connected to the exit.
 /// No softlocks.</item>
 /// <item><b>Preconditions</b>: the target graph is guaranteed to be empty when
-/// <see cref="Build"/> is called (graph generation is a single phase step; a cancelled build
+/// <see cref="Build"/> is called (graph generation is a single phase step; a canceled build
 /// discards the world, and a pause that wins over the cancellation resets the graph to an empty
 /// one, see <see cref="GraphGenerator.Execute"/>, so the phase re-runs from scratch).</item>
 /// <item><b>Failsafe</b>: Graph build can fail, though builders should make a best effort to make it as unlikely as possible.
@@ -72,7 +72,7 @@ internal abstract class AGraphBuilder
   /// <summary>Target graph.</summary>
   protected LilGraph Graph = null!;
 
-  /// <summary>RNG generator.</summary>
+  /// <summary>Random number generator of the builder, seeded with the graph sub-seed.</summary>
   protected SeededRandom Random = null!;
 
   /// <summary>
@@ -87,7 +87,7 @@ internal abstract class AGraphBuilder
   /// <see cref="EnIssueCode.DebugFailure"/> for <see cref="CnfDebug.FailGraphBuild"/>).
   /// </returns>
   /// <exception cref="ArgumentNullException">A parameter is <see langword="null"/>.</exception>
-  /// <exception cref="OperationCanceledException">The token was cancelled; the graph may be partially filled.</exception>
+  /// <exception cref="OperationCanceledException">The token was canceled; the graph may be partially filled.</exception>
   public LilResult Run(CnfLevelGeneration config, PrepData prepData, LilGraph graph, CancellationToken cancellationToken = default)
   {
     Setup(config, prepData, graph);
@@ -123,7 +123,7 @@ internal abstract class AGraphBuilder
   /// the graph is successfully generated; otherwise a failed result whose errors use
   /// <see cref="EnIssueCode.BuildFailure"/>.
   /// </returns>
-  /// <exception cref="OperationCanceledException">The token was cancelled; the graph may be partially filled.</exception>
+  /// <exception cref="OperationCanceledException">The token was canceled; the graph may be partially filled.</exception>
   protected abstract LilResult Build(CancellationToken cancellationToken);
 
   /// <summary>
@@ -203,7 +203,7 @@ internal abstract class AGraphBuilder
   /// </para>
   /// </remarks>
   /// <param name="cancellationToken">Token checked before every processor.</param>
-  /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+  /// <exception cref="OperationCanceledException">The token was canceled.</exception>
   protected void RunProcessors(CancellationToken cancellationToken)
   {
     RunProcessorsShaping(cancellationToken);
@@ -214,7 +214,7 @@ internal abstract class AGraphBuilder
   /// Run shaping processors.
   /// </summary>
   /// <remarks>
-  /// All processors that shape graph (add/change nodes/relationships/POIs/etc) are run here.
+  /// All processors that shape the graph (add or change nodes, relationships, POIs etc.) are run here.
   /// The obstacle placer comes last and only for builders with <see cref="UsesObstaclePlacer"/>:
   /// it needs the final nodes, passages and objective POIs.
   /// </remarks>
@@ -241,7 +241,7 @@ internal abstract class AGraphBuilder
   /// Run final processors.
   /// </summary>
   /// <remarks>
-  /// Must be run last, as they need all data already in place.
+  /// Must run last, as they need all data already in place.
   /// </remarks>
   /// <param name="cancellationToken">Token checked before every processor.</param>
   private void RunProcessorsFinal(CancellationToken cancellationToken)

@@ -5,7 +5,7 @@ namespace LostInLimbo.LevelGen.Data.Utils.Geometry;
 /// <summary>
 /// Axis-aligned box of cells. Immutable; compares by value. Plain data: any values are accepted;
 /// <see cref="IsValid"/> and <see cref="IsWithinLimits"/> check them. Cell <c>(x, y, z)</c> covers
-/// <c>[x, x+1) × [y, y+1) × [z, z+1)</c> metres, so the box covers <c>[Min, Max)</c>.
+/// <c>[x, x+1) × [y, y+1) × [z, z+1)</c> meters, so the box covers <c>[Min, Max)</c>.
 /// </summary>
 /// <remarks>
 /// <see cref="Max"/>, <see cref="Contains(LilPoint)"/>, <see cref="Contains(LilBox)"/> and

@@ -12,7 +12,7 @@ namespace LostInLimbo.LevelGen.Data.Result;
 /// <remarks>
 /// <para>
 /// <see cref="LilWorld"/> is a mutable record: a plain <c>with</c> expression would only copy
-/// the top-level references and leave the copy sharing the source's graph containers, stats
+/// the top-level references and leave the copy sharing its graph containers, map, stats
 /// and nested lists with the source. This helper detaches every mutable part instead, so the
 /// copy can be handed to consumers (e.g. <see cref="Api.LevelGenSession.World"/>) or
 /// stored without either side being able to affect the other through shared state.
@@ -23,7 +23,7 @@ namespace LostInLimbo.LevelGen.Data.Result;
 /// <see cref="Copy"/> accordingly so the detachment guarantee holds, and extend the binary world
 /// format so the new state is saved too (versioning rule: see <c>WorldBinaryFormat</c>). Leaf records
 /// (<see cref="LilPoi"/>, <see cref="LilCondition"/>, <see cref="LilStyle"/>) are immutable
-/// (init-only) and are shared as list elements; they need no copying. So are <see cref="LilWorldMeta.Props"/> and
+/// (init-only), so they are shared and need no copying. The same goes for <see cref="LilWorldMeta.Props"/> and
 /// <see cref="LilWorldMeta.Config"/>.
 /// Note that <see cref="LilNode.Reach"/> and <see cref="LilNode.OpenReach"/> count as mutable
 /// state even though their leaves are <see cref="Guid"/> values: the dictionary and all lists

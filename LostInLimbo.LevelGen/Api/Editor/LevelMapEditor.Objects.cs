@@ -98,11 +98,11 @@ public sealed partial class LevelMapEditor
   /// <remarks>
   /// <para>
   /// <c>Position</c> lies in the closed anchor box <c>[x, x+1] × [y, y+1] × [z, z+1]</c> within
-  /// <see cref="MapTolerances.PositionEpsilon"/>; a carried entity's instead lies in the closed box of its own
-  /// footprint (its anchor is a cell of its support's footprint, and its pivot may rise past those cells); a
-  /// mounted entity's <c>Position</c> (its attachment point)
-  /// also lies on the mounted face's plane within that tolerance: <c>Floor</c> at <c>z</c>, <c>Ceiling</c>
-  /// at <c>z + 1</c>, <c>XMinus</c> at <c>x</c>, <c>XPlus</c> at <c>x + 1</c>, likewise for Y.
+  /// <see cref="MapTolerances.PositionEpsilon"/>. A carried entity's instead lies in the closed box of its own
+  /// footprint (its anchor is a cell of its support's footprint, and its pivot may rise past those cells). A mounted
+  /// entity's <c>Position</c> (its attachment point) also lies on the mounted face's plane within that tolerance:
+  /// <c>Floor</c> at <c>z</c>, <c>Ceiling</c> at <c>z + 1</c>, <c>XMinus</c> at <c>x</c>, <c>XPlus</c> at
+  /// <c>x + 1</c>, likewise for Y.
   /// </para>
   /// <para>
   /// A mount needs support: <c>Floor</c> a boundary type with <see cref="EnBoundaryFlags.BlocksMovement"/>
@@ -123,18 +123,18 @@ public sealed partial class LevelMapEditor
   /// <exception cref="ArgumentNullException"><paramref name="spec"/> is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">
   /// The space is unknown or removed; the kind or mount is undefined; the type is 0 or not in
-  /// <see cref="LilMap.EntityTypes"/>; <c>PoiId</c> is
-  /// set on a kind other than <see cref="EnEntityKind.Poi"/>, missing on a POI or <see cref="Guid.Empty"/>;
-  /// the anchor or position is outside the coordinate limits; the position is not finite, outside the
-  /// anchor box (for a carried entity: outside its own footprint) or off the mounted face's plane; the rotation is not a finite unit quaternion; the support is not 0
-  /// and not a live entity.
+  /// <see cref="LilMap.EntityTypes"/>; <c>PoiId</c> is set on a kind other than <see cref="EnEntityKind.Poi"/>, missing
+  /// on a POI or <see cref="Guid.Empty"/>; the anchor or position is outside the coordinate limits; the position is not
+  /// finite, outside the anchor box (for a carried entity: outside its own footprint) or off the mounted face's plane;
+  /// the rotation is not a finite unit quaternion; the support is neither 0 nor a live entity.
   /// </exception>
   /// <exception cref="InvalidOperationException">
-  /// The anchor cell is solid or not owned; the mount has no support; another live entity already
-  /// realizes the POI; the support is unfit, or the entity doesn't rest on one of its surfaces; the footprint does not fit (a <c>Surface</c> type without a mount, the anchor not
-  /// covered, a cell outside the limits, solid or unowned); the entity crosses a movement-blocking face, would be
-  /// drawn into one, covers an opening, overlaps another live entity, overlaps a live feature as drawn, or overlaps an
-  /// entity carried by the same root. <see cref="FindEntityConflicts"/> lists these reasons without throwing; the
+  /// The anchor cell is solid or not owned; the mount has no support, or too little of it touches supported faces;
+  /// another live entity already realizes the POI; the support is unfit, or the entity doesn't rest on one of its
+  /// surfaces; the footprint does not fit (a <c>Surface</c> type without a mount, the anchor not covered, a cell outside
+  /// the limits, solid or unowned); the entity crosses a movement-blocking face, would be drawn into one or into a cell
+  /// that can't hold it, covers an opening, overlaps another live entity, overlaps a live feature as drawn, or overlaps
+  /// an entity carried by the same root. <see cref="FindEntityConflicts"/> lists these reasons without throwing; the
   /// message joins their texts.
   /// </exception>
   public int AddEntity(LilEntitySpec spec)
@@ -186,15 +186,15 @@ public sealed partial class LevelMapEditor
   /// <item><see cref="EnIssueCode.MapEntityMountContactLow"/>, for a mounted grid entity, only after none of the
   /// footprint, spill and opening problems, with a fit and with support at the anchor: the drawn box face turned most
   /// toward the mount, projected onto its plane, has less than <see cref="StackingRules.MinContactFraction"/> over
-  /// supported faces without an opening (the first
-  /// unsupported face it touches);</item>
+  /// supported faces without an opening (the first unsupported face it touches);</item>
   /// <item><see cref="EnIssueCode.MapEntityOverlap"/>: one per live entity it overlaps, in ascending id order (that
   /// entity, a cell). A <see cref="EnEntityKind.Reserve"/> entity and any other sort overlap when they share a slot
   /// (the first shared cell), or when the other's drawn box spills out of its own cells into the reservation's box
-  /// (<c>ReservationRules</c>; the spill cell); two reservations never do. Any other two entities whose types have a body or a surface
-  /// overlap when their drawn boxes do (touching allowed; the cell of the overlap's centre), a body near a wall counting
-  /// up to the wall; a flat surface item never overlaps another flat one beside it, nor a body on the same mount
-  /// plane. Entities on the same root are left to <see cref="EnIssueCode.MapEntityStackOverlap"/>;</item>
+  /// (<c>ReservationRules</c>; the spill cell); two reservations never do. Any other two entities whose types have a
+  /// body or a surface overlap when their drawn boxes do (touching allowed; the cell of the overlap's center), a body
+  /// near a wall counting up to the wall; a flat surface item never overlaps another flat one beside it, nor a body on
+  /// the same mount plane. Entities on the same root are left to
+  /// <see cref="EnIssueCode.MapEntityStackOverlap"/>;</item>
   /// <item><see cref="EnIssueCode.MapEntityHitsFeature"/>: one per live feature, in ascending id order (that feature):
   /// an entity whose root's footprint misses the feature's box overlaps its drawn box; a reservation has the feature's
   /// drawn box spill out of its box into the reservation's box;</item>
@@ -227,8 +227,8 @@ public sealed partial class LevelMapEditor
   /// </summary>
   /// <param name="spaceId">Id of a live space.</param>
   /// <param name="cells">The cells the box keeps; within the coordinate limits.</param>
-  /// <param name="min">Minimum corner of the kept box, metres.</param>
-  /// <param name="max">Maximum corner of the kept box, metres.</param>
+  /// <param name="min">Minimum corner of the kept box, meters.</param>
+  /// <param name="max">Maximum corner of the kept box, meters.</param>
   /// <returns>True when something is drawn into it.</returns>
   internal bool IsDrawnInto(int spaceId, LilBox cells, System.Numerics.Vector3 min, System.Numerics.Vector3 max)
   {
@@ -237,7 +237,7 @@ public sealed partial class LevelMapEditor
   }
 
   /// <summary>
-  /// How much room there is above one surface of a live support, in metres, so a builder picks only items whose
+  /// How much room there is above one surface of a live support, in meters, so a builder picks only items whose
   /// turned height fits. Geometry only: entities above (a wall shelf, a ceiling lamp) are left to
   /// <see cref="FindEntityConflicts"/>. Deterministic.
   /// </summary>
@@ -253,7 +253,7 @@ public sealed partial class LevelMapEditor
   /// </remarks>
   /// <param name="supportId">Id of a live entity, on the grid or carried.</param>
   /// <param name="surfaceIndex">Index into its type's <see cref="LilEntityType.Surfaces"/>.</param>
-  /// <returns>The headroom, metres, ≥ 0.</returns>
+  /// <returns>The headroom, meters, ≥ 0.</returns>
   /// <exception cref="ArgumentException">No live entity has <paramref name="supportId"/>, or its footprint or its root's can't be computed.</exception>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="surfaceIndex"/> is not an index of its type's surfaces.</exception>
   public float FindSurfaceHeadroom(int supportId, int surfaceIndex)
@@ -510,7 +510,8 @@ public sealed partial class LevelMapEditor
   }
 
   /// <summary>
-  /// Add an entity's slots to the occupancy index (the other holders of a slot stay). Skips an entity of a broken map (space not live, type out of range, footprint not computable); the validator reports those.
+  /// Add an entity's slots to the occupancy index (the other holders of a slot stay). Skips an entity of a broken map
+  /// (space not live, type out of range, footprint not computable); the validator reports those.
   /// </summary>
   private void HoldSlots(LilEntity entity)
   {
@@ -524,8 +525,9 @@ public sealed partial class LevelMapEditor
   }
 
   /// <summary>
-  /// The slots of an entity, or false when its space, type or footprint input is broken, or when it is carried with an unfit support or without a sound root (<see cref="StackingRules.SoundRootOf"/>)
-  /// (it claims nothing then). A support removed in the same group still counts, so release matches hold.
+  /// The slots of an entity. False (it claims nothing) when its space, type or footprint input is broken, or when it is
+  /// carried with an unfit support or without a sound root (<see cref="StackingRules.SoundRootOf"/>). A support removed
+  /// in the same group still counts, so release matches hold.
   /// </summary>
   private bool TryGetSlots(LilEntity entity, out IReadOnlyList<LilSlotRef> slots)
   {
@@ -580,8 +582,8 @@ public sealed partial class LevelMapEditor
   /// <summary>
   /// Remove an entity together with every object connected to it through <see cref="EnObjectLinkKind.Bound"/> links
   /// (following chains, across object kinds; see <see cref="RemoveBoundGroup"/>) and every entity it carries
-  /// (<see cref="LilEntity.Support"/>, up the chain; one way: removing a carried entity keeps its support). For each removed entity: deletes the
-  /// pieces sourced from it, frees its POI for another entity and its collision slots.
+  /// (<see cref="LilEntity.Support"/>, up the chain; one way: removing a carried entity keeps its support). For each
+  /// removed entity: deletes the pieces sourced from it, frees its POI for another entity and frees its collision slots.
   /// </summary>
   /// <param name="id">Id of a live entity.</param>
   /// <returns>The removed objects, sorted by kind, then id; always contains the entity.</returns>

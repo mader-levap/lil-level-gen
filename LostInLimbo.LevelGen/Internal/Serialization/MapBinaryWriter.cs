@@ -33,7 +33,9 @@ namespace LostInLimbo.LevelGen.Internal.Serialization;
 /// nulls, undefined enum values or flag bits, ids that are not dense (objects <c>index + 1</c>, table
 /// entries <c>index</c>), tables over <see cref="LilMap.MaxTableCount"/> entries, revisions out of range (map below 0,
 /// realized outside -1..map, chunk stamps outside 0..map) and stamped chunks outside the coordinate limits.
-/// References and canonical cells are not checked, so broken maps can still be saved for debugging.
+/// References and canonical cells are not checked, so broken maps can still be saved for debugging. Not checked
+/// either: grid chunks whose key or content lies outside the coordinate limits, which only raw writes to the grids can
+/// make and which the reader refuses.
 /// </para>
 /// </remarks>
 internal static class MapBinaryWriter

@@ -25,10 +25,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// </remarks>
 internal static class StairRules
 {
-  /// <summary>Depth of one step (its tread), metres; a flight of k risers has k − 1 treads.</summary>
+  /// <summary>Depth of one step (its tread), meters; a flight of k risers has k − 1 treads.</summary>
   public const float Tread = 0.28f;
 
-  /// <summary>Slack for float rounding, metres, when a length is a whole number of cells.</summary>
+  /// <summary>Slack for float rounding, meters, when a length is a whole number of cells.</summary>
   private const float Slack = 1e-4f;
 
   /// <summary>Least height of a <see cref="EnFeatureShape.Straight"/> box, in cells: a layer to climb and the arrival layer.</summary>
@@ -41,7 +41,7 @@ internal static class StairRules
 
   /// <summary>Run of a flight of a number of risers: (risers − 1) × <see cref="Tread"/>.</summary>
   /// <param name="risers">Risers in the flight, at least 1.</param>
-  /// <returns>The run in metres.</returns>
+  /// <returns>The run in meters.</returns>
   public static float Run(int risers) => (risers - 1) * Tread;
 
   /// <summary>
@@ -50,7 +50,7 @@ internal static class StairRules
   /// as deep as a flight is wide (half the width); <see cref="EnFeatureShape.Spiral"/> <see cref="SpiralSide"/>.
   /// </summary>
   /// <param name="shape">A staircase shape (not <see cref="EnFeatureShape.None"/>).</param>
-  /// <param name="rise">Rise in metres, above 0.</param>
+  /// <param name="rise">Rise in meters, above 0.</param>
   /// <param name="width">Width of the box in cells.</param>
   /// <returns>The length in cells.</returns>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="shape"/> is not a staircase shape.</exception>
@@ -66,8 +66,8 @@ internal static class StairRules
     };
   }
 
-  /// <summary>Whole cells holding a length in metres (rounded up, an exact multiple not past it).</summary>
-  private static int Cells(float metres) => Math.Max(1, (int)MathF.Ceiling(metres - Slack));
+  /// <summary>Whole cells holding a length in meters (rounded up, an exact multiple not past it).</summary>
+  private static int Cells(float meters) => Math.Max(1, (int)MathF.Ceiling(meters - Slack));
 
   #endregion
 
@@ -85,7 +85,7 @@ internal static class StairRules
   /// direction is not along the long side (the length is shorter than the width), a <see cref="EnFeatureShape.UTurn"/>
   /// has an odd width (two flights side by side), a <see cref="EnFeatureShape.Spiral"/>'s footprint is not
   /// <see cref="SpiralSide"/> × <see cref="SpiralSide"/>, or a <see cref="EnFeatureShape.Straight"/> is lower than
-  /// <see cref="MinStraightHeight"/>. A stairs without a cardinal direction is left to the direction rule.
+  /// <see cref="MinStraightHeight"/>. Stairs without a cardinal direction are left to the direction rule.
   /// </summary>
   /// <param name="kind">A defined feature kind.</param>
   /// <param name="shape">A defined shape.</param>
@@ -148,7 +148,7 @@ internal static class StairRules
   #region Floors
 
   /// <summary>
-  /// Top of a cell's floor, metres: its grid plane plus half the thickness of a movement-blocking boundary on its floor
+  /// Top of a cell's floor, meters: its grid plane plus half the thickness of a movement-blocking boundary on its floor
   /// face, or the plane over a solid cell below. Null without a floor, or for a cell outside the coordinate limits.
   /// </summary>
   /// <param name="map">The map, for boundary types; indices must be sound.</param>
@@ -183,7 +183,7 @@ internal static class StairRules
   /// </summary>
   /// <param name="map">The map; boundary type indices must be sound.</param>
   /// <param name="feature">A live staircase in a live space, with a cardinal direction and a staircase shape.</param>
-  /// <returns>The rise in metres, or null.</returns>
+  /// <returns>The rise in meters, or null.</returns>
   public static float? Rise(LilMap map, LilFeature feature)
   {
     var space = map.Spaces[feature.SpaceId - 1];

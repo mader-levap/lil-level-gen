@@ -5,13 +5,13 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 
 /// <summary>
-/// A box in world space as centre, unit axes and half extents (metres), for exact overlap tests
+/// A box in world space as center, unit axes and half extents (meters), for exact overlap tests
 /// (<see cref="StackingRules.BoxesOverlap(OrientedBox, OrientedBox)"/>).
 /// </summary>
 internal readonly struct OrientedBox
 {
   /// <summary>Create a box.</summary>
-  /// <param name="center">Centre, metres.</param>
+  /// <param name="center">Center, meters.</param>
   /// <param name="axes">Its X, Y and Z axes in world space, unit length.</param>
   /// <param name="half">Half extents along the axes, ≥ 0.</param>
   public OrientedBox(Vector3 center, Vector3[] axes, Vector3 half)
@@ -21,7 +21,7 @@ internal readonly struct OrientedBox
     Half = half;
   }
 
-  /// <summary>Centre, metres.</summary>
+  /// <summary>Center, meters.</summary>
   public Vector3 Center { get; }
 
   /// <summary>The box's local X, Y and Z axes in world space.</summary>
@@ -43,15 +43,15 @@ internal readonly struct OrientedBox
   }
 
   /// <summary>An axis-aligned box between two corners.</summary>
-  /// <param name="min">Minimum corner, metres.</param>
-  /// <param name="max">Maximum corner, metres; ≥ <paramref name="min"/> on every axis.</param>
+  /// <param name="min">Minimum corner, meters.</param>
+  /// <param name="max">Maximum corner, meters; ≥ <paramref name="min"/> on every axis.</param>
   /// <returns>The box.</returns>
   public static OrientedBox AxisAligned(Vector3 min, Vector3 max) =>
     new((min + max) / 2, [Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ], (max - min) / 2);
 
   /// <summary>Half the length of the box's projection on a unit axis.</summary>
   /// <param name="axis">A unit axis.</param>
-  /// <returns>The half length, metres.</returns>
+  /// <returns>The half length, meters.</returns>
   public float Radius(Vector3 axis) =>
     Half.X * MathF.Abs(Vector3.Dot(Axes[0], axis)) + Half.Y * MathF.Abs(Vector3.Dot(Axes[1], axis)) + Half.Z * MathF.Abs(Vector3.Dot(Axes[2], axis));
 }

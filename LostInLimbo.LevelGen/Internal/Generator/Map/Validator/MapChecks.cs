@@ -17,7 +17,7 @@ internal static class MapChecks
   /// <param name="issues">Collector receiving the issues.</param>
   /// <param name="cancellationToken">Token checked before every check and passed on to it.</param>
   /// <param name="checks">Checks to run, in order.</param>
-  /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+  /// <exception cref="OperationCanceledException">The token was canceled.</exception>
   public static void RunChecks(
     LilMap map,
     IssueCollector issues,

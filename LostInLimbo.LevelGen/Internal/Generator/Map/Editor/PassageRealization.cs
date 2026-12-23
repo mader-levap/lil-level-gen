@@ -19,10 +19,16 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 /// <list type="table">
 /// <item><term>Door</term><description>≥ 1 opening; every opening a <c>Doorway</c>, <c>Arch</c> or <c>Hole</c> on X/Y faces.</description></item>
 /// <item><term>Vent</term><description>≥ 1 opening; every opening a <c>Vent</c>.</description></item>
-/// <item><term>Open</term><description>No linked openings; at least one face without an opening (of any passage) that doesn't block movement between a non-solid cell under <c>AreaA</c> and a non-solid cell under <c>AreaB</c>, among the faces of <c>Region</c> or, without one, the faces of the cells in <c>AreaA</c>'s bounds (in <c>AreaA</c>'s space).</description></item>
+/// <item><term>Open</term><description>No linked openings; at least one face without an opening (of any passage) that
+/// doesn't block movement between a non-solid cell under <c>AreaA</c> and a non-solid cell under <c>AreaB</c>, among
+/// the faces of <c>Region</c> or, without one, the faces of the cells in <c>AreaA</c>'s bounds (in <c>AreaA</c>'s
+/// space).</description></item>
 /// <item><term>Stairs</term><description>≥ 1 feature; every feature <c>Stairs</c> or <c>Ramp</c>.</description></item>
-/// <item><term>Climb</term><description>≥ 1 feature; every feature <c>Ladder</c> or <c>Rope</c>; every opening a <c>Hatch</c> or <c>Hole</c>.</description></item>
-/// <item><term>Drop</term><description>≥ 1 opening; every opening a <c>Hole</c> or <c>Hatch</c> on Z faces with all cells above under <c>AreaA</c> and all below under <c>AreaB</c>; no <c>Ladder</c> or <c>Rope</c> feature.</description></item>
+/// <item><term>Climb</term><description>≥ 1 feature; every feature <c>Ladder</c> or <c>Rope</c>; every opening a
+/// <c>Hatch</c> or <c>Hole</c>.</description></item>
+/// <item><term>Drop</term><description>≥ 1 opening; every opening a <c>Hole</c> or <c>Hatch</c> on Z faces with all
+/// cells above under <c>AreaA</c> and all below under <c>AreaB</c>; no <c>Ladder</c> or <c>Rope</c>
+/// feature.</description></item>
 /// <item><term>Portal</term><description>≥ 1 portal (openings, e.g. the portals' doorways, allowed).</description></item>
 /// </list>
 /// Deterministic; reads only.

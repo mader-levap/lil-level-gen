@@ -34,7 +34,8 @@ public sealed partial class LevelMapEditor
   /// <param name="spaceId">Id of a live space.</param>
   /// <param name="box">Box within the coordinate limits.</param>
   /// <param name="value">New cell; see <see cref="SetCell"/>.</param>
-  /// <exception cref="ArgumentException">The space is unknown or removed, the box is invalid or outside the limits, or the cell is not canonical or is a feature cell.</exception>
+  /// <exception cref="ArgumentException">The space is unknown or removed, the box is invalid or outside the limits, or
+  /// the cell is not canonical or is a feature cell.</exception>
   /// <exception cref="ArgumentOutOfRangeException">The material lies outside the finish table.</exception>
   /// <exception cref="InvalidOperationException">A cell of the box belongs to a feature.</exception>
   public void FillCells(int spaceId, LilBox box, LilCell value)
@@ -166,7 +167,8 @@ public sealed partial class LevelMapEditor
   /// <param name="spaceId">Id of a live space.</param>
   /// <param name="rect">Rect within the coordinate limits.</param>
   /// <param name="value">New face; its opening must equal every face's current one.</param>
-  /// <exception cref="ArgumentException">The space is unknown or removed, the rect is invalid, has an undefined axis or lies outside the limits, or <paramref name="value"/> changes a face's opening.</exception>
+  /// <exception cref="ArgumentException">The space is unknown or removed, the rect is invalid, has an undefined axis or
+  /// lies outside the limits, or <paramref name="value"/> changes a face's opening.</exception>
   /// <exception cref="ArgumentOutOfRangeException">A table index is out of range.</exception>
   public void FillFaces(int spaceId, LilFaceRect rect, LilFace value)
   {

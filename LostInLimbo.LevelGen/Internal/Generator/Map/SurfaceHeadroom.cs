@@ -7,7 +7,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 
 /// <summary>
-/// How much room there is above one surface of a support, in metres, so builders pick only items that fit. Reads
+/// How much room there is above one surface of a support, in meters, so builders pick only items that fit. Reads
 /// geometry only (entities are left to <c>FindEntityConflicts</c>). Deterministic.
 /// </summary>
 /// <remarks>
@@ -28,7 +28,7 @@ internal static class SurfaceHeadroom
   /// <param name="support">A live entity with a sound footprint; when carried, its root is live with a sound footprint.</param>
   /// <param name="root">Its root (itself on the grid).</param>
   /// <param name="surfaceIndex">Index into its type's <see cref="LilEntityType.Surfaces"/>; must be in range.</param>
-  /// <returns>Metres, ≥ 0.</returns>
+  /// <returns>Meters, ≥ 0.</returns>
   public static float Measure(LilMap map, LilEntity support, LilEntity root, int surfaceIndex)
   {
     var surface = map.EntityTypes[support.Type].Surfaces[surfaceIndex];

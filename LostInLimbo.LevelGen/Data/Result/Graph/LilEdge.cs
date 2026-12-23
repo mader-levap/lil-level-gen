@@ -9,7 +9,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Graph;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Relationships represent passages between places. A passage can be a single door or the
+/// Edges represent passages between places. A passage can be a single door or the
 /// entire width of an open level; that physical detail belongs to the map, not the graph.
 /// </para>
 /// <para>
@@ -41,7 +41,7 @@ public sealed record LilEdge
   /// <summary>Direction of this passage.</summary>
   public EnPassageDirection Direction { get; init; } = EnPassageDirection.Bidirectional;
 
-  /// <summary>If true, this relationship can represent only one physical passage.
+  /// <summary>If true, this edge can represent only one physical passage.
   /// False means multiple passages can exist (though it is up to the map generator).</summary>
   public bool Chokepoint { get; init; } = false;
 

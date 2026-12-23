@@ -5,7 +5,7 @@ using LostInLimbo.LevelGen.Internal.Utils.Rng;
 namespace LostInLimbo.LevelGen.Internal.Utils.Evals;
 
 /// <summary>
-/// Evaluates result using given values and their weights.
+/// Picks random values by their weights.
 /// </summary>
 internal static class EvalWeights
 {
@@ -21,7 +21,7 @@ internal static class EvalWeights
   /// ones skew the chances without any error. A single value is returned without looking at its weight.
   /// </remarks>
   /// <typeparam name="T">Type of the values.</typeparam>
-  /// <param name="random">Used random number generator.</param>
+  /// <param name="random">Random number generator to draw from.</param>
   /// <param name="values">Values to pick from; at least one.</param>
   /// <param name="weights">Weight of each value, matched by index. See remarks for the caller's obligations.</param>
   /// <returns>One value from <paramref name="values"/>.</returns>

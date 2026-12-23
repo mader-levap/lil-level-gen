@@ -23,7 +23,10 @@ public sealed record LilFeatureSpec
   /// <summary>Stairs and ramps: cardinal direction of ascent (required); <see langword="null"/> for other kinds.</summary>
   public EnDir? Direction { get; init; }
 
-  /// <summary>Ladders: a wall face or <see cref="EnMount.None"/>; ropes: <see cref="EnMount.Ceiling"/> or <see cref="EnMount.None"/>; otherwise <see cref="EnMount.None"/>.</summary>
+  /// <summary>
+  /// Ladders: a wall face or <see cref="EnMount.None"/>; ropes: <see cref="EnMount.Ceiling"/> or
+  /// <see cref="EnMount.None"/>; otherwise <see cref="EnMount.None"/>.
+  /// </summary>
   public EnMount Mount { get; init; }
 
   /// <summary>
@@ -33,7 +36,7 @@ public sealed record LilFeatureSpec
   public EnFeatureShape Shape { get; init; }
 
   /// <summary>
-  /// Minimum corner of the outer box (the space the drawn piece takes), metres, relative to the box's minimum corner in
+  /// Minimum corner of the outer box (the space the drawn piece takes), meters, relative to the box's minimum corner in
   /// world axes; finite, within <c>[0, box size]</c> and below <see cref="OuterMax"/> on every axis. Null means zero.
   /// It must span the box's full height; for stairs and ramps also its full length along <see cref="Direction"/> (so
   /// only the width is free: along X for a flight heading N); a <see cref="EnFeatureShape.Spiral"/> must fill its box;
@@ -45,7 +48,7 @@ public sealed record LilFeatureSpec
   public Vector3? OuterMax { get; init; }
 
   /// <summary>
-  /// Minimum corner of the inner box (how far the drawn piece may clip into walls), metres, in the frame of
+  /// Minimum corner of the inner box (how far the drawn piece may clip into walls), meters, in the frame of
   /// <see cref="OuterMin"/>; finite, within the outer box and at most <see cref="InnerMax"/>. Null means the outer
   /// box's corner: the feature doesn't clip. Set it per <see cref="Direction"/>: across a flight heading N is along X.
   /// </summary>

@@ -162,7 +162,7 @@ internal sealed class ConfigGenerator
   // ///////////////////////////////////////////////////////////////////////////
 
   /// <summary>
-  /// Create generation configuration based on given property dataset.
+  /// Create the generation configuration based on the given property dataset.
   /// </summary>
   /// <returns>Generated configuration.</returns>
   public CnfLevelGeneration Execute()

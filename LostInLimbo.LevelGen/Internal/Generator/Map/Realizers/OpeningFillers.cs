@@ -34,7 +34,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 /// </remarks>
 internal static class OpeningFillers
 {
-  /// <summary>Thinner extents than this (metres) are no strip.</summary>
+  /// <summary>Thinner extents than this (meters) are no strip.</summary>
   private const float Epsilon = MapTolerances.PositionEpsilon;
 
   /// <summary>The result without fillers (shared, never modified).</summary>
@@ -45,7 +45,7 @@ internal static class OpeningFillers
   /// <param name="space">The opening's space.</param>
   /// <param name="opening">A live opening.</param>
   /// <param name="trim">The trims its piece uses (a doorway's bottom at 0).</param>
-  /// <returns>Side A's boxes, then side B's; empty for a hole or an untrimmed piece.</returns>
+  /// <returns>Side A's boxes, then side B's; empty when nothing is left open, and for a hole or an untrimmed piece.</returns>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
   public static IReadOnlyList<NotchFiller> For(LilMap map, LilSpace space, LilOpening opening, OpeningTrim trim)
   {
@@ -59,7 +59,7 @@ internal static class OpeningFillers
   /// <param name="faces">Reader of the opening's space.</param>
   /// <param name="opening">A live opening.</param>
   /// <param name="trim">The trims its piece uses (a doorway's bottom at 0).</param>
-  /// <returns>Side A's boxes, then side B's; empty for a hole or an untrimmed piece.</returns>
+  /// <returns>Side A's boxes, then side B's; empty when nothing is left open, and for a hole or an untrimmed piece.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="map"/> or <paramref name="opening"/> is null.</exception>
   public static IReadOnlyList<NotchFiller> For(LilMap map, ref SpaceAccessor faces, LilOpening opening, OpeningTrim trim)
   {
@@ -91,7 +91,7 @@ internal static class OpeningFillers
     return fillers ?? None;
   }
 
-  /// <summary>A rectangle in a plane's (U, V) coordinates, metres.</summary>
+  /// <summary>A rectangle in a plane's (U, V) coordinates, meters.</summary>
   private readonly record struct Span2(float MinU, float MaxU, float MinV, float MaxV)
   {
     /// <summary>Whether a point lies strictly inside.</summary>
@@ -219,7 +219,7 @@ internal static class OpeningFillers
     return result;
   }
 
-  /// <summary>A point from a coordinate along the normal and in-plane U, V (as <see cref="FaceAddressing.ToPoint"/>), metres.</summary>
+  /// <summary>A point from a coordinate along the normal and in-plane U, V (as <see cref="FaceAddressing.ToPoint"/>), meters.</summary>
   private static Vector3 ToWorld(EnDimension normal, float n, float u, float v) => normal switch
   {
     EnDimension.X => new Vector3(n, u, v),

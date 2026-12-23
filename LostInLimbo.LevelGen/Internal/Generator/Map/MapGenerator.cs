@@ -143,8 +143,8 @@ internal sealed class MapGenerator
   public bool IsComplete() => _rootBuilder.IsComplete(NewContext(_config.General.Seed));
 
   /// <summary>
-  /// Estimates how much of the map phase is done, used for overall completion
-  /// (see <see cref="Status.GenerationProgress"/>), as the root builder estimates it.
+  /// Estimates how much of the map phase is done, as the root builder sees it, clamped to 0.0–1.0. Used for overall
+  /// completion (see <see cref="Status.GenerationProgress"/>).
   /// </summary>
   /// <returns>Fraction of the map phase that is done, from 0.0 to 1.0.</returns>
   public float EstimateProgress()

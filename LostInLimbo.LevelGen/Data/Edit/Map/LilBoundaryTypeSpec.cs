@@ -19,9 +19,9 @@ public sealed record LilBoundaryTypeSpec
   /// <summary>Family: what it is; never <see cref="EnBoundaryKind.None"/> (reserved for entry 0).</summary>
   public EnBoundaryKind Kind { get; init; }
 
-  /// <summary>Behaviour: what it blocks and whether things can hang on it.</summary>
+  /// <summary>Behavior: what it blocks and whether things can hang on it.</summary>
   public EnBoundaryFlags Flags { get; init; }
 
-  /// <summary>Thickness in metres, centred on the grid plane; finite, greater than 0 and less than 1.</summary>
+  /// <summary>Thickness in meters, centered on the grid plane; finite, greater than 0 and less than 1.</summary>
   public float Thickness { get; init; }
 }

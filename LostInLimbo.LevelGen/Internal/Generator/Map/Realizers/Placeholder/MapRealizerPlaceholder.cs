@@ -15,35 +15,35 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 /// Simple, incremental realization: one debug piece per face with a boundary (except faces cut by an opening),
 /// per opening (except holes, where the missing face is the hole) with its strip fillers (<see cref="OpeningFillers"/>),
 /// per staircase and ladder, and per entity (except reservations), and notch fillers (<see cref="NotchFillers"/>)
-/// closing the gaps where panels meet at grid edges and vertices. A window <see cref="EnObjectLinkKind.Joined"/> to neighbours
-/// becomes the left, middle or right part of a wide window; the editor stamps both ends whenever a link changes, so a
-/// joined neighbour is redone with it. Redoes only the sources touching a dirty chunk (stamped after
+/// closing the gaps where panels meet at grid edges and vertices. A window <see cref="EnObjectLinkKind.Joined"/> to
+/// neighbors becomes the left, middle or right part of a wide window; the editor stamps both ends whenever a link
+/// changes, so a joined neighbor is redone with it. Redoes only the sources touching a dirty chunk (stamped after
 /// <see cref="LilMap.RealizedRevision"/>), then marks the map realized.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Chunks of a source: a face, the chunk of its cell on side B; an opening, every chunk of the cells owning its faces and
-/// the perpendicular faces along its four edges (<see cref="OpeningTrims.DependencyCells"/>); an entity, its
-/// footprint grown by one cell towards +X, +Y and +Z (its offset reads boundaries on faces owned by those cells);
-/// a feature, its box grown by one cell each way (its piece reads the floors at both ends and the wall it hangs on); a
-/// cell box, its box (a notch filler's box holds the cells owning the faces it was computed from); a piece
-/// without a source, the cell of its position. A source is redone when any of
-/// its chunks is dirty: its old pieces are deleted (with pieces of removed spaces and gone sources) and new ones are
-/// appended, so the result is the same set of pieces as a full realization, though not in the same order.
+/// the perpendicular faces along its four edges (<see cref="OpeningTrims.DependencyCells"/>); an entity, the cells its
+/// fit reads around its footprint (<see cref="DrawnFit.DependencyCells"/>), and those around its root's when carried;
+/// a feature, the cells its fit reads around its box (they hold the floors at both ends and the wall it hangs on too);
+/// a cell box, its box (a notch filler's box holds the cells owning the faces it was computed from); a piece without a
+/// source, the cell of its position. A source is redone when any of its chunks is dirty: its old pieces are deleted
+/// (with pieces of removed spaces and gone sources) and new ones are appended, so the result is the same set of pieces
+/// as a full realization, though not in the same order.
 /// </para>
 /// <para>
 /// Order of appended pieces: live spaces by id, each with its dirty geometry chunks in key order, faces by index in
 /// the chunk, then its notch fillers by vertex (Z, Y, X), each vertex's own fillers before those of its edges along
-/// +X, +Y and +Z; then live openings by id, each its piece, then its strip fillers; then live features by id; then live entities by id. No randomness, so the
-/// result is deterministic.
-/// Variant 0; scale 1 except openings (their rect less its trims) and fillers.
+/// +X, +Y and +Z; then live openings by id, each its piece, then its strip fillers; then live features by id; then live
+/// entities by id. No randomness, so the result is deterministic. Variant 0; scale 1 except openings (their rect less
+/// its trims), features (their measures) and fillers.
 /// </para>
 /// <para>
 /// Panels (faces and openings) pivot at their rect's minimum corner, with local X = U, local Z = V and local Y = the
-/// face normal (thickness centred on Y = 0). Entities keep their rotation; their position moves away from the
-/// boundary they are mounted on, and (for <see cref="EnOccupancy.Body"/> types) from every boundary their box
-/// touches, by half that boundary's thickness, since logical positions lie on the grid planes. A carried entity
-/// (<see cref="LilEntity.Support"/>) takes its root's offset instead, and its piece is redone when its root's is.
+/// face normal (thickness centered on Y = 0). Entities keep their rotation; their position moves by the shift of their
+/// fit (<see cref="DrawnFit"/>), off the boundary they are mounted on and off the walls around them, since logical
+/// positions lie on the grid planes. A carried entity (<see cref="LilEntity.Support"/>) takes its root's shift instead,
+/// and its piece is redone when its root's is.
 /// </para>
 /// <para>
 /// Hidden sides: at the end the sides of panels and fillers that other pieces or solid cells cover completely are marked
@@ -56,21 +56,21 @@ internal static class MapRealizerPlaceholder
   /// <summary>Piece key of a doorway.</summary>
   public const string DoorKey = "debug.geo.door";
 
-  /// <summary>Piece key of a window joined to no neighbour (a small window).</summary>
+  /// <summary>Piece key of a window joined to no neighbor (a small window).</summary>
   public const string WindowKey = "debug.geo.window";
 
-  /// <summary>Piece key of the minimum-U end (local −X of the panel) of a wide window: joined only towards +U.</summary>
+  /// <summary>Piece key of the minimum-U end (local −X of the panel) of a wide window: joined only toward +U.</summary>
   public const string WindowLeftKey = "debug.geo.window.left";
 
-  /// <summary>Piece key of an inner part of a wide window: joined towards both −U and +U.</summary>
+  /// <summary>Piece key of an inner part of a wide window: joined toward both −U and +U.</summary>
   public const string WindowMiddleKey = "debug.geo.window.middle";
 
-  /// <summary>Piece key of the maximum-U end (local +X of the panel) of a wide window: joined only towards −U.</summary>
+  /// <summary>Piece key of the maximum-U end (local +X of the panel) of a wide window: joined only toward −U.</summary>
   public const string WindowRightKey = "debug.geo.window.right";
 
   /// <summary>
   /// Piece key of a notch filler whose three finishes are equal (a plain single-material box): a unit box from its pivot
-  /// (0, 0, 0)–(1, 1, 1), scaled to the filler's size, no rotation; coloured by <see cref="LilPiece.Finishes"/>;
+  /// (0, 0, 0)–(1, 1, 1), scaled to the filler's size, no rotation; colored by <see cref="LilPiece.Finishes"/>;
   /// source <see cref="EnPieceSource.Cells"/>, or <see cref="EnPieceSource.Opening"/> for an opening's strip fillers.
   /// </summary>
   public const string FillerKey = "debug.geo.filler";
@@ -93,7 +93,7 @@ internal static class MapRealizerPlaceholder
   /// <summary>
   /// Piece key of a ladder. Pivot at the bottom middle of its outer box's side at the wall, on the wall's surface (of the
   /// minimum Y side when free-standing), on the floor's top; local +Y away from the wall; scale (width along the wall,
-  /// depth, height up to the floor above its box), in metres, width and depth of its outer box
+  /// depth, height up to the floor above its box), in meters, width and depth of its outer box
   /// (<see cref="LilFeature.OuterMin"/>), so its rails reach through a hole. Source
   /// <see cref="EnPieceSource.Feature"/>. Without a floor below or above, the box's planes stand in.
   /// </summary>
@@ -105,8 +105,8 @@ internal static class MapRealizerPlaceholder
   internal static string StairsKey(EnFeatureShape shape) => StairsKeyPrefix + shape.ToString().ToLowerInvariant();
 
   /// <summary>
-  /// Intern the realizer's own piece keys (doorway, window parts, fillers, staircase shapes, ladder). The map generator calls it when it starts a map, so
-  /// the string table does not depend on where generation stops to realize. Idempotent.
+  /// Intern the realizer's own piece keys (doorway, window parts, fillers, staircase shapes, ladder). The map generator
+  /// calls it when it starts a map, so the string table does not depend on where generation stops to realize. Idempotent.
   /// </summary>
   /// <param name="editor">Editor of the map.</param>
   /// <exception cref="ArgumentNullException"><paramref name="editor"/> is null.</exception>
@@ -208,8 +208,8 @@ internal static class MapRealizerPlaceholder
   }
 
   /// <summary>
-  /// Whether a piece must go: its space is removed, its source is missing or gone, or its source touches a dirty chunk.
-  /// In a space without dirty chunks only the first two are possible, so no box is computed there.
+  /// Whether a piece must go: its space is removed, its source is missing, gone or can't be realized, or its source
+  /// touches a dirty chunk. In a space without dirty chunks only the first two are possible, so no box is computed there.
   /// </summary>
   private static bool IsStale(LilMap map, Dictionary<int, DirtySet> dirty, LilPiece piece)
   {
@@ -324,9 +324,9 @@ internal static class MapRealizerPlaceholder
   }
 
   /// <summary>
-  /// Notch fillers of every grid vertex and edge that depend on a dirty chunk of the space. Candidates are
-  /// the corners of the faces with a boundary in the dirty chunks and their neighbouring chunks (a filler needs faces, and every
-  /// face around a vertex has it as a corner), visited in (Z, Y, X) order.
+  /// Notch fillers of every grid vertex and edge that depend on a dirty chunk of the space. Candidates are the corners of
+  /// the faces with a boundary in the dirty chunks and their neighboring chunks (a filler needs faces, and every face
+  /// around a vertex has it as a corner), visited in (Z, Y, X) order.
   /// </summary>
   private static void AddFillerPieces(LevelMapEditor editor, LilSpace space, Dictionary<int, DirtySet> dirty, FillerCandidates candidates,
     FillerKeyIds keys)
@@ -390,9 +390,9 @@ internal static class MapRealizerPlaceholder
   }
 
   /// <summary>
-  /// Candidate vertices of notch fillers in one space: the corners of every face with a boundary in the dirty
-  /// chunks and their 26 neighbouring chunks, as one bitmap per chunk (a vertex belongs to the chunk of the cell it is the minimum corner of,
-  /// bit <see cref="ChunkAddressing.LocalIndex(LilPoint)"/>). Reused across the spaces of one realization.
+  /// Candidate vertices of notch fillers in one space: the corners of every face with a boundary in the dirty chunks and
+  /// their 26 neighboring chunks, as one bitmap per chunk (a vertex belongs to the chunk of the cell it is the minimum
+  /// corner of, bit <see cref="ChunkAddressing.LocalIndex(LilPoint)"/>). Reused across the spaces of one realization.
   /// </summary>
   private sealed class FillerCandidates
   {
@@ -408,7 +408,7 @@ internal static class MapRealizerPlaceholder
     /// <summary>Cleared bitmaps of earlier spaces, for reuse.</summary>
     private readonly Stack<ulong[]> _spare = new();
 
-    /// <summary>Chunks whose faces are scanned: the dirty ones and their neighbours.</summary>
+    /// <summary>Chunks whose faces are scanned: the dirty ones and their neighbors.</summary>
     private readonly HashSet<LilPoint> _scanned = new();
 
     /// <summary>Key of the bitmap last marked (most corners fall in the same chunk as the one before).</summary>
@@ -564,7 +564,7 @@ internal static class MapRealizerPlaceholder
 
   /// <summary>
   /// For every live opening with a live, sound <see cref="EnObjectLinkKind.Joined"/> link: whether it is joined to a
-  /// neighbour on its minimum-U side and on its maximum-U side. Openings with no such link are absent.
+  /// neighbor on its minimum-U side and on its maximum-U side. Openings with no such link are absent.
   /// </summary>
   private static Dictionary<int, (bool Min, bool Max)> JoinedSides(LilMap map)
   {
@@ -594,7 +594,7 @@ internal static class MapRealizerPlaceholder
   /// One piece for an opening, stretched over its rect less the strips perpendicular boundaries cover
   /// (<see cref="OpeningTrims"/>): the pivot moves in by the minimum-U and minimum-V trims, and the scale shrinks by
   /// both trims of each axis. A doorway keeps its bottom on the floor plane (its threshold handles the floor slab). A
-  /// window joined to neighbours is a part of a wide window (<see cref="WindowPartKey"/>); other kinds ignore links.
+  /// window joined to neighbors is a part of a wide window (<see cref="WindowPartKey"/>); other kinds ignore links.
   /// Then its strip fillers (<see cref="OpeningFillers"/>), closing what the trims leave open on a side no
   /// perpendicular panel covers: filler keys as notch fillers have, source the opening.
   /// </summary>
@@ -651,7 +651,7 @@ internal static class MapRealizerPlaceholder
       var bottom = StairRules.FloorTop(map, space, lower.Min) ?? lower.Min.Z;
       var x = dx != 0 ? (dx > 0 ? lower.Min.X : lower.Max.X) : (drawnMin.X + drawnMax.X) / 2;
       var y = dy != 0 ? (dy > 0 ? lower.Min.Y : lower.Max.Y) : (drawnMin.Y + drawnMax.Y) / 2;
-      editor.AddPiece(editor.Intern(StairsKey(feature.Shape)), feature.SpaceId, new Vector3(x, y, bottom), MapRules.YawTowards(direction),
+      editor.AddPiece(editor.Intern(StairsKey(feature.Shape)), feature.SpaceId, new Vector3(x, y, bottom), MapRules.YawToward(direction),
         new Vector3(width, length, rise), new LilPieceSource(EnPieceSource.Feature, null, null, feature.Id), default);
     }
     else if (feature.Kind == EnFeatureKind.Ladder)

@@ -16,16 +16,16 @@ public sealed record CnfValidMapOpt
   /// <summary>Default for <see cref="MaxIssuesPerCode"/>.</summary>
   public const int DefaultMaxIssuesPerCode = 20;
 
-  /// <summary>Default for <see cref="MinWindowGlass"/>, metres.</summary>
+  /// <summary>Default for <see cref="MinWindowGlass"/>, meters.</summary>
   public const float DefaultMinWindowGlass = 0.1f;
 
-  /// <summary>Default for <see cref="MinWalkWidth"/>, metres.</summary>
+  /// <summary>Default for <see cref="MinWalkWidth"/>, meters.</summary>
   public const float DefaultMinWalkWidth = 0.6f;
 
-  /// <summary>Default for <see cref="MinWalkHeight"/>, metres.</summary>
+  /// <summary>Default for <see cref="MinWalkHeight"/>, meters.</summary>
   public const float DefaultMinWalkHeight = 1.7f;
 
-  /// <summary>Default for <see cref="MinCrawlSize"/>, metres.</summary>
+  /// <summary>Default for <see cref="MinCrawlSize"/>, meters.</summary>
   public const float DefaultMinCrawlSize = 0.5f;
 
   /// <summary>Default with validation enabled.</summary>
@@ -49,22 +49,22 @@ public sealed record CnfValidMapOpt
   public int MaxIssuesPerCode { get; init; } = DefaultMaxIssuesPerCode;
 
   /// <summary>
-  /// Least clear size of a window (or a run of joined windows) each way, metres: its glass. Clear size is the rect
+  /// Least clear size of a window (or a run of joined windows) each way, meters: its glass. Clear size is the rect
   /// less, at each edge, the larger of the inset and what perpendicular boundaries cover. 0 disables the check.
   /// </summary>
   public float MinWindowGlass { get; init; } = DefaultMinWindowGlass;
 
   /// <summary>
   /// Least clear width of a doorway or arch two or more rows high (or a run of joined ones), and least visible width of
-  /// a flight of stairs, metres. 0 disables both checks.
+  /// a flight of stairs, meters. 0 disables both checks.
   /// </summary>
   public float MinWalkWidth { get; init; } = DefaultMinWalkWidth;
 
-  /// <summary>Least clear height of a doorway or arch two or more rows high, metres. 0 disables the check.</summary>
+  /// <summary>Least clear height of a doorway or arch two or more rows high, meters. 0 disables the check.</summary>
   public float MinWalkHeight { get; init; } = DefaultMinWalkHeight;
 
   /// <summary>
-  /// Least clear size each way of an opening crawled through, metres: a hatch, vent or hole, and a doorway or arch
+  /// Least clear size each way of an opening crawled through, meters: a hatch, vent or hole, and a doorway or arch
   /// one row high. 0 disables the check.
   /// </summary>
   public float MinCrawlSize { get; init; } = DefaultMinCrawlSize;

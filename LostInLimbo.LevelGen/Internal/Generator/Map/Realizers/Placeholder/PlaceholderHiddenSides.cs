@@ -27,8 +27,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 /// </remarks>
 internal sealed class PlaceholderHiddenSides
 {
-  /// <summary>How far around a box its neighbours may lie and still touch it, cells.</summary>
-  private const int Neighbour = 1;
+  /// <summary>How far around a box its neighbors may lie and still touch it, cells.</summary>
+  private const int Neighbor = 1;
 
   /// <summary>Editor of the map.</summary>
   private readonly LevelMapEditor _editor;
@@ -80,7 +80,7 @@ internal sealed class PlaceholderHiddenSides
       var shape = _boxes.ShapeOf(pieces[index]);
       if (shape == EnPieceShape.None) continue;
       // A frame covers but is never asked for: the consumer draws it its own way.
-      var isAsked = shape != EnPieceShape.Opening && work.Changed.Reaches(ChunkRange.Of(pieces[index], shape, Neighbour));
+      var isAsked = shape != EnPieceShape.Opening && work.Changed.Reaches(ChunkRange.Of(pieces[index], shape, Neighbor));
       (isAsked ? work.Asked : work.Others).Add((index, shape));
     }
     foreach (var space in _editor.Map.Spaces)
@@ -98,7 +98,7 @@ internal sealed class PlaceholderHiddenSides
     for (var at = 0; at < asked.Length; at++)
     {
       var (index, shape) = work.Asked[at];
-      needed.Add(ChunkRange.Of(pieces[index], shape, Neighbour));
+      needed.Add(ChunkRange.Of(pieces[index], shape, Neighbor));
       asked[at] = _boxes.Add(sides, ref faces, pieces[index], shape);
     }
     foreach (var (index, shape) in work.Others)
@@ -173,7 +173,7 @@ internal sealed class PlaceholderHiddenSides
       new LilPoint((int)MathF.Floor(point.X) + by, (int)MathF.Floor(point.Y) + by, (int)MathF.Floor(point.Z) + by));
   }
 
-  /// <summary>A set of chunk keys that remembers the last hit: neighbouring pieces mostly ask for the same chunk.</summary>
+  /// <summary>A set of chunk keys that remembers the last hit: neighboring pieces mostly ask for the same chunk.</summary>
   private sealed class ChunkSet
   {
     /// <summary>The keys. Their order must not matter to whoever walks them.</summary>

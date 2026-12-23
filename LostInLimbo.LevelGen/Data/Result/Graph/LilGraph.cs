@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace LostInLimbo.LevelGen.Data.Result.Graph;
 
 /// <summary>
-/// <para>Abstract representation of the level. Contains the level design: nodes are places and relationships are
+/// <para>Abstract representation of the level. Contains the level design: nodes are places and edges are
 /// passages between places.
 /// </para>
 /// <para>The map generator translates the abstract graph into an actual level.</para>
@@ -16,7 +16,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Graph;
 /// <item>A place can contain zero, one or many POIs (Points of Interest). It can be <c>start</c>, <c>exit</c>, <c>goal</c>, <c>solution</c> and more.</item>
 /// <item>Example of a <c>solution</c>: a key/button/lever used to open a door.</item>
 /// </list>
-/// <para>Relationships:</para>
+/// <para>Edges (the generator also calls them relationships):</para>
 /// <list type="bullet">
 /// <item>Represent passages between places. It can be a single door, wide archway or the entire width of an open level.</item>
 /// <item>A passage can be open or conditional.</item>

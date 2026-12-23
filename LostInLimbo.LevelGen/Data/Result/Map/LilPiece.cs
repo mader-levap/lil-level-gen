@@ -19,7 +19,7 @@ public sealed record LilPiece
   /// <summary>Id of the space the piece lies in.</summary>
   public int SpaceId { get; set; }
 
-  /// <summary>Position in the space's frame, metres.</summary>
+  /// <summary>Position in the space's frame, meters.</summary>
   public Vector3 Position { get; set; }
 
   /// <summary>Rotation; a unit quaternion. Defaults to <see cref="Quaternion.Identity"/>.</summary>
@@ -32,7 +32,7 @@ public sealed record LilPiece
   public LilPieceSource Source { get; set; }
 
   /// <summary>
-  /// Finishes of the piece's sides, per local axis; all 0 (none) for pieces that take their colours from their source.
+  /// Finishes of the piece's sides, per local axis; all 0 (none) for pieces that take their colors from their source.
   /// </summary>
   public LilPieceFinishes Finishes { get; set; }
 

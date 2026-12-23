@@ -155,8 +155,8 @@ internal sealed class GraphBuilderSimple(CnfGraphBuilder cnfGraphBuilder) : AGra
   }
 
   /// <summary>
-  /// Rolls the skeleton scenario with an equal chance each. Mixed degenerates to a chain when
-  /// there are too few nodes to tell the scenarios apart.
+  /// Rolls the skeleton scenario with an equal chance each. With too few nodes to tell the
+  /// scenarios apart it is always Linear, without a draw.
   /// </summary>
   /// <param name="size">Total number of nodes, from <c>CnfGraph.Size</c>.</param>
   /// <returns>The scenario to build the skeleton from. Deterministic for the same generator state.</returns>

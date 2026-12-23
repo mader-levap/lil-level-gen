@@ -63,10 +63,10 @@ internal static class SupportFrame
 
   /// <summary>
   /// A surface's box in the rest frame of its face (see <see cref="Frame"/>): turned with the face down, so things
-  /// stand at <c>Min.Z</c>, and it is open above when <c>Max.Z == Min.Z</c> (within rounding).
+  /// stand at <c>Min.Z</c>. A surface that is open above has <c>Max.Z == Min.Z</c> exactly.
   /// </summary>
   /// <param name="surface">The surface; its face is one face.</param>
-  /// <returns>Minimum and maximum corner in the frame, metres, relative to the pivot.</returns>
+  /// <returns>Minimum and maximum corner in the frame, meters, relative to the pivot.</returns>
   public static (Vector3 Min, Vector3 Max) SurfaceBounds(LilEntitySurface surface)
   {
     var (min, max) = StackingRules.TurnedBounds(surface.Min, surface.Max, StackingRules.RestRotation(surface.Face));

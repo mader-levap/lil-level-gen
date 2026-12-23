@@ -14,7 +14,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 
 /// <summary>What <see cref="PathKeeper.Join"/> did.</summary>
 /// <param name="ReservationIds">Ids of the path reservations it added, in the order added.</param>
-/// <param name="Unjoined">Targets it could not join (not walkable, or no route), in the given order.</param>
+/// <param name="Unjoined">Targets it could not join (not walkable, no route, or a reservation of the route refused), in the given order.</param>
 internal sealed record PathResult(IReadOnlyList<int> ReservationIds, IReadOnlyList<LilPoint> Unjoined);
 
 /// <summary>
@@ -30,17 +30,18 @@ internal sealed record PathResult(IReadOnlyList<int> ReservationIds, IReadOnlyLi
 /// entity's or feature's drawn box spills into its path box (its column inset by <see cref="Inset"/>) beyond what a path
 /// reservation there would allow, so routes go around spills.
 /// A path's column is the cell plus the area's empty cells above it, reached through faces that don't block movement,
-/// up to <see cref="ClearanceHeight"/> cells high. Routes move to the four horizontal neighbours on the same level, through
-/// faces that don't block movement.
+/// up to <see cref="ClearanceHeight"/> cells high. Routes move to the four horizontal neighbors on the same level,
+/// through faces that don't block movement.
 /// </para>
 /// <para>
 /// The first walkable target is the root. Each further target, in order, joins the network built so far (a target
 /// already on it adds nothing) by the route from it to the nearest network cell: fewest cells, then fewest turns; ties
-/// by heading (−X, +X, −Y, +Y), then by cell (Z, Y, X). Its cells join the network, so the paths form a tree. A route is cut into straight runs (sharing
-/// their corner cells, and breaking where the column height changes); each run is a reservation whose box fills its
-/// columns inset by <see cref="Inset"/>, so it claims the cells' volumes and no faces (a rug on the path and a painting
-/// beside it stay allowed). Its type is <c>{prefix}reserve.path.len{L}.z{H}</c> (length L, height H, in cells): one type per run size, since a type
-/// has one box. A route is added only when all its runs fit.
+/// by heading (−X, +X, −Y, +Y), then by cell (Z, Y, X). Its cells join the network, so the paths form a tree. A route
+/// is cut into straight runs (sharing their corner cells, and breaking where the column height changes); each run is a
+/// reservation whose box fills its columns inset by <see cref="Inset"/>, so it claims the cells' volumes and no faces
+/// (a rug on the path and a painting beside it stay allowed). Its type is <c>{prefix}reserve.path.len{L}.z{H}</c>
+/// (length L, height H, in cells): one type per run size, since a type has one box. A route is added only when all its
+/// runs fit.
 /// </para>
 /// </remarks>
 internal static class PathKeeper
@@ -48,7 +49,7 @@ internal static class PathKeeper
   /// <summary>Most height of a path's column, cells.</summary>
   public const int ClearanceHeight = 2;
 
-  /// <summary>Inset of a path reservation's box from its cells on every side, metres (more than the wall contact distance).</summary>
+  /// <summary>Inset of a path reservation's box from its cells on every side, meters (more than the wall contact distance).</summary>
   public const float Inset = 0.15f;
 
   /// <summary>Type key of path reservations, before their size.</summary>
@@ -230,8 +231,8 @@ internal static class PathKeeper
   private static (int X, int Y) Direction(LilPoint from, LilPoint to) => (to.X - from.X, to.Y - from.Y);
 
   /// <summary>
-  /// The reservation of a run: its size's type (added on first use), pivot at the run's centre on its floor plane,
-  /// anchored in the cell holding the centre, its box's local +Y along the run.
+  /// The reservation of a run: its size's type (added on first use), pivot at the run's center on its floor plane,
+  /// anchored in the cell holding the center, its box's local +Y along the run.
   /// </summary>
   private static LilEntitySpec RunSpec(LevelMapEditor editor, int spaceId, Run run, string typeKeyPrefix)
   {
@@ -239,7 +240,7 @@ internal static class PathKeeper
     var max = new LilPoint(Math.Max(run.First.X, run.Last.X), Math.Max(run.First.Y, run.Last.Y), run.First.Z);
     var alongX = max.X > min.X;
     var length = (alongX ? max.X - min.X : max.Y - min.Y) + 1;
-    var centre = new Vector3((min.X + max.X + 1) / 2f, (min.Y + max.Y + 1) / 2f, min.Z);
+    var center = new Vector3((min.X + max.X + 1) / 2f, (min.Y + max.Y + 1) / 2f, min.Z);
     var halfLength = length / 2f - Inset;
     const float halfWidth = 0.5f - Inset;
     var type = editor.AddEntityType(new LilEntityTypeSpec
@@ -251,9 +252,9 @@ internal static class PathKeeper
     });
     return new LilEntitySpec
     {
-      Kind = EnEntityKind.Reserve, Type = type, SpaceId = spaceId, Position = centre, Mount = EnMount.None,
-      Anchor = new LilPoint((int)MathF.Floor(centre.X), (int)MathF.Floor(centre.Y), min.Z),
-      Rotation = MapRules.YawTowards(alongX ? EnDir.E : EnDir.N),
+      Kind = EnEntityKind.Reserve, Type = type, SpaceId = spaceId, Position = center, Mount = EnMount.None,
+      Anchor = new LilPoint((int)MathF.Floor(center.X), (int)MathF.Floor(center.Y), min.Z),
+      Rotation = MapRules.YawToward(alongX ? EnDir.E : EnDir.N),
     };
   }
 
@@ -336,7 +337,10 @@ internal static class PathKeeper
       return drawnInto;
     }
 
-    /// <summary>Height of a cell's column, cells: the cell plus open cells above it, reached without crossing a blocking face, up to <see cref="ClearanceHeight"/>.</summary>
+    /// <summary>
+    /// Height of a cell's column, cells: the cell plus open cells above it, reached without crossing a blocking face,
+    /// up to <see cref="ClearanceHeight"/>.
+    /// </summary>
     public int Height(LilPoint cell)
     {
       var height = 1;
@@ -349,7 +353,7 @@ internal static class PathKeeper
       return height;
     }
 
-    /// <summary>The walkable neighbour one heading away, through a face that doesn't block movement; null otherwise.</summary>
+    /// <summary>The walkable neighbor one heading away, through a face that doesn't block movement; null otherwise.</summary>
     public LilPoint? Step(LilPoint cell, int heading)
     {
       var (dx, dy) = Headings[heading].GetOffset();

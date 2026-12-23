@@ -51,7 +51,7 @@ public sealed partial class LevelMapEditor
   /// </summary>
   /// <param name="keyId">String id of the asset key.</param>
   /// <param name="spaceId">Id of the live space the piece lies in.</param>
-  /// <param name="position">Position, metres; finite and within the coordinate limits.</param>
+  /// <param name="position">Position, meters; finite and within the coordinate limits.</param>
   /// <param name="rotation">A finite unit quaternion.</param>
   /// <param name="scale">Scale per axis; finite and above 0.</param>
   /// <param name="source">Geometry element it was generated from.</param>

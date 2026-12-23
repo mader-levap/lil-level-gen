@@ -18,9 +18,9 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 /// Every other entry has a non-zero key, unique in the table.
 /// </para>
 /// <para>
-/// The box is in the entity's local frame (Z up, +Y forward), in metres, relative to the pivot, which is the
-/// entity's attachment point (<see cref="LilEntity.Position"/>). Usual pivots: bottom-centre for floor items,
-/// back-centre for wall items (the box grows towards +Y), top-centre for ceiling items.
+/// The box is in the entity's local frame (Z up, +Y forward), in meters, relative to the pivot, which is the
+/// entity's attachment point (<see cref="LilEntity.Position"/>). Usual pivots: bottom-center for floor items,
+/// back-center for wall items (the box grows toward +Y), top-center for ceiling items.
 /// <see cref="BoxMin"/> ≤ <see cref="BoxMax"/> on every axis; a <see cref="EnOccupancy.Body"/> box has a
 /// positive extent on every axis.
 /// </para>
@@ -33,20 +33,20 @@ public sealed record LilEntityType
   /// <summary>Semantic key (index into <see cref="LilMap.Strings"/>), e.g. "ent.lamp.standing"; the entry's identity.</summary>
   public int Key { get; set; }
 
-  /// <summary>Minimum corner of the local box, metres, relative to the pivot.</summary>
+  /// <summary>Minimum corner of the local box, meters, relative to the pivot.</summary>
   public Vector3 BoxMin { get; set; }
 
-  /// <summary>Maximum corner of the local box, metres, relative to the pivot.</summary>
+  /// <summary>Maximum corner of the local box, meters, relative to the pivot.</summary>
   public Vector3 BoxMax { get; set; }
 
   /// <summary>
-  /// Minimum corner of the inner box, metres, in the same frame as <see cref="BoxMin"/>: how far the drawn box may clip
+  /// Minimum corner of the inner box, meters, in the same frame as <see cref="BoxMin"/>: how far the drawn box may clip
   /// into walls and slabs when shifting it off them isn't enough. Lies within the box; equal to <see cref="BoxMin"/>
   /// when the type may not clip (the default). Entry 0 has zero.
   /// </summary>
   public Vector3 InnerMin { get; set; }
 
-  /// <summary>Maximum corner of the inner box, metres (see <see cref="InnerMin"/>); equal to <see cref="BoxMax"/> when the type may not clip.</summary>
+  /// <summary>Maximum corner of the inner box, meters (see <see cref="InnerMin"/>); equal to <see cref="BoxMax"/> when the type may not clip.</summary>
   public Vector3 InnerMax { get; set; }
 
   /// <summary>Slots the entity claims.</summary>

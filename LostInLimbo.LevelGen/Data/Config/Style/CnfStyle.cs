@@ -4,7 +4,7 @@ namespace LostInLimbo.LevelGen.Data.Config.Style;
 /// <para>Style configuration data.</para>
 /// </summary>
 /// <remarks>
-/// Currently placeholder.
+/// Currently a placeholder without settings.
 /// </remarks>
 public sealed record CnfStyle
 {

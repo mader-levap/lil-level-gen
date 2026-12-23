@@ -23,13 +23,13 @@ public sealed record CnfGraphBuilderLinear
   /// Maximum number of relationships a node may have, counting skeleton and extra
   /// relationships together. Assigned to every node as its <see cref="LilNode.MaxEdges"/>
   /// hard cap.
-  /// <para>Must be at least 2: every inner node of the chain links to both its neighbours.</para>
+  /// <para>Must be at least 2: every inner node of the chain links to both its neighbors.</para>
   /// </summary>
   public int MaxEdges { get; init; } = 5;
 
   /// <summary>
   /// Maximum number of extra relationships a node may gain in the extra-relationships phase (inclusive).
-  /// Important: we count in and out relationships separately.
+  /// Important: incoming and outgoing relationships are counted separately.
   /// </summary>
   public int MaxExtraDegree { get; init; } = 2;
 

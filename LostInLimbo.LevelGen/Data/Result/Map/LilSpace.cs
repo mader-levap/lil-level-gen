@@ -15,7 +15,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 /// Reads go through the public helpers here or a <see cref="SpaceAccessor"/>; chunks are internal.
 /// Reads accept any coordinates: a missing chunk or a coordinate outside the coordinate limits reads
 /// as the default (empty cell, open face, owner 0). Cell <c>(x, y, z)</c> covers
-/// <c>[x, x+1) × [y, y+1) × [z, z+1)</c> metres in this space's frame.
+/// <c>[x, x+1) × [y, y+1) × [z, z+1)</c> meters in this space's frame.
 /// </para>
 /// <para>
 /// Writes are internal raw writes (map editor, deserializer, tests): they check coordinate limits but
@@ -203,7 +203,7 @@ public sealed record LilSpace : IMapObject
     }
   }
 
-  /// <summary>Create an accessor that caches the last chunk it read, for fast neighbouring reads.</summary>
+  /// <summary>Create an accessor that caches the last chunk it read, for fast neighboring reads.</summary>
   /// <returns>A new accessor over this space.</returns>
   public SpaceAccessor CreateAccessor() => new(this);
 

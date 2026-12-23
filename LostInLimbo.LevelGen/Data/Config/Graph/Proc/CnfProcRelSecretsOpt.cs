@@ -56,7 +56,7 @@ public sealed record CnfProcRelSecretsOpt
   public float ChanceSecretInSecret { get; init; } = 0.1f;
 
   /// <summary>
-  /// Per-secret chance that secret node has two passages instead of one. Only consulted when
+  /// Per-secret chance that the secret node has two passages instead of one. Only consulted when
   /// <see cref="MaxEdges"/> is at least 2.
   /// <para>Must be a finite value within [0, 1].</para>
   /// </summary>

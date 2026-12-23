@@ -26,11 +26,11 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors;
 /// (at least one node per group, exact total). Every group then claims a random
 /// ungrouped seed node, after which groups grow in cycles: a group picks one of its
 /// members that still reaches an ungrouped node over a traversal-eligible relationship
-/// and absorbs that neighbour. Growth stops for a group once its target is reached -
+/// and absorbs that neighbor. Growth stops for a group once its target is reached -
 /// the targets are hard capacities, so the final group sizes always match the split.
-/// Secret, one-way and conditional relationships are skipped while any group can still
-/// grow through an ordinary relationship; only when every group has run out does the
-/// pass fall back to them (one-way still only from source to destination). When growth
+/// Secret, one-way and conditional relationships are skipped until no group can grow
+/// through an ordinary relationship; then the groups grow over every relationship alike
+/// (one-way still only from source to destination) until they stall again. When growth
 /// stalls completely, a single leftover node is dumped into a random group that still
 /// has spare capacity - this breaks contiguity, but only ever as a last resort - and
 /// the pass starts growing again, because the dumped node may open new frontiers.
@@ -130,7 +130,7 @@ internal sealed class ProcNodeStyle : AGraphProcessor<CnfProcNodeStyleOpt>
   /// <summary>
   /// Runs growth cycles until a full cycle over all groups produces no assignment.
   /// </summary>
-  /// <param name="adjacency">Per-node traversal neighbours built by <see cref="BuildAdjacency"/>.</param>
+  /// <param name="adjacency">Per-node traversal neighbors built by <see cref="BuildAdjacency"/>.</param>
   /// <param name="idOrder">Node indices in ascending Id order.</param>
   /// <param name="groupOf">Group name per node index; rewritten in place.</param>
   /// <param name="capacity">Remaining nodes per group; decremented in place.</param>
@@ -175,7 +175,7 @@ internal sealed class ProcNodeStyle : AGraphProcessor<CnfProcNodeStyleOpt>
   /// Performs a single growth step for one group: picks a random member that still
   /// reaches an ungrouped node, then a random eligible relationship from it.
   /// </summary>
-  /// <param name="adjacency">Per-node traversal neighbours.</param>
+  /// <param name="adjacency">Per-node traversal neighbors.</param>
   /// <param name="idOrder">Node indices in ascending Id order.</param>
   /// <param name="groupOf">Group name per node index; rewritten in place.</param>
   /// <param name="capacity">Remaining nodes per group; decremented in place.</param>
@@ -220,7 +220,7 @@ internal sealed class ProcNodeStyle : AGraphProcessor<CnfProcNodeStyleOpt>
   /// <summary>
   /// Collects the ungrouped nodes reachable from one node over eligible relationships.
   /// </summary>
-  /// <param name="adjacency">Per-node traversal neighbours.</param>
+  /// <param name="adjacency">Per-node traversal neighbors.</param>
   /// <param name="nodeIndex">Index of the node to expand from.</param>
   /// <param name="groupOf">Group name per node index.</param>
   /// <param name="strict">When true, secret, one-way and conditional relationships are skipped.</param>
@@ -292,7 +292,7 @@ internal sealed class ProcNodeStyle : AGraphProcessor<CnfProcNodeStyleOpt>
   }
 
   /// <summary>
-  /// Builds the per-node traversal neighbours and validates that every edge endpoint exists.
+  /// Builds the per-node traversal neighbors and validates that every edge endpoint exists.
   /// </summary>
   /// <returns>
   /// One list per node index holding <c>(target node index, edge index)</c> pairs in

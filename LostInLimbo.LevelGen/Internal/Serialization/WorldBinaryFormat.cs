@@ -63,7 +63,7 @@ internal static class WorldBinaryFormat
   /// <summary>Smallest serialized edge: id, from, to, direction, chokepoint and secret flags, condition count.</summary>
   public const int MinEdgeSize = GuidSize * 3 + EnumSize + FlagSize + FlagSize + CountSize;
 
-  /// <summary>Serialized condition: type and required POI.</summary>
+  /// <summary>Serialized condition (always this size): type and required POI.</summary>
   public const int MinConditionSize = EnumSize + GuidSize;
 
   #endregion

@@ -15,7 +15,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors.Obstacler;
 /// Which nodes are safe is decided by the caller (the blocked flood); this class only chooses
 /// among them. Secret nodes are never chosen: progress must not depend on finding a secret.
 /// </para>
-/// <para>Weights favour interesting places:</para>
+/// <para>Weights favor interesting places:</para>
 /// <list type="bullet">
 /// <item>every candidate starts at <see cref="WeightBase"/>;</item>
 /// <item>a dead end adds <see cref="WeightDeadEnd"/> (a solution at the end of a side branch);</item>

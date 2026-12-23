@@ -35,7 +35,10 @@ public sealed record LilAreaSpec
   /// <summary>Builder that will expand the area; <see langword="null"/> or empty = none.</summary>
   public string? Builder { get; init; }
 
-  /// <summary>Tags, e.g. "s.storey", "f.bathroom": distinct area tags (<see cref="TagNamespaces.IsAreaTag"/>), any order (stored sorted by string id).</summary>
+  /// <summary>
+  /// Tags, e.g. "s.storey", "f.bathroom": distinct area tags (<see cref="TagNamespaces.IsAreaTag"/>), any order (stored
+  /// sorted by string id).
+  /// </summary>
   public IReadOnlyList<string> Tags { get; init; } = [];
 
   /// <summary>Graph nodes the subtree realizes (for a planned area: the contract); non-empty ids, distinct, any order (stored sorted).</summary>

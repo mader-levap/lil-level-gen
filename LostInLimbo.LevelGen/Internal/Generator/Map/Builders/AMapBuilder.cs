@@ -12,8 +12,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 /// <para>
 /// The generator calls <see cref="BuildRoot"/> while the map has no live space, otherwise
 /// <see cref="ExpandArea"/> on the first live planned or building area (by depth, then id) with the builder that area
-/// names.
-/// Only the root builder (forced or default) answers <see cref="IsComplete"/> and <see cref="EstimateProgress"/>.
+/// names. Only the root builder (forced or default) answers <see cref="IsComplete"/> and
+/// <see cref="EstimateProgress"/>.
 /// </para>
 /// <para>
 /// Builders must be stateless and deterministic: all randomness comes from the context. A builder that works on an
@@ -40,7 +40,7 @@ internal abstract class AMapBuilder
   public abstract void BuildRoot(MapBuildContext context);
 
   /// <summary>
-  /// Works on one pending area: expands it, finalizes it, or finishes one stage of it. Afterwards the area must be
+  /// Works on one pending area: expands it, finalizes it, or finishes one stage of it. Afterward the area must be
   /// <see cref="EnAreaState.Expanded"/>, <see cref="EnAreaState.Finalized"/>, or <see cref="EnAreaState.Building"/> at a
   /// higher stage than before, below <see cref="MaxAreaSteps"/>.
   /// </summary>

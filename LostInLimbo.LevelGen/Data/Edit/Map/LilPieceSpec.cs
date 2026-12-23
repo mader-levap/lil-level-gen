@@ -19,7 +19,7 @@ public sealed record LilPieceSpec
   /// <summary>Id of the live space the piece lies in.</summary>
   public int SpaceId { get; init; }
 
-  /// <summary>Position in the space's frame, metres; finite and within the coordinate limits.</summary>
+  /// <summary>Position in the space's frame, meters; finite and within the coordinate limits.</summary>
   public Vector3 Position { get; init; }
 
   /// <summary>Rotation; a finite unit quaternion.</summary>

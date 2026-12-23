@@ -6,7 +6,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 
 /// <summary>
-/// How far an opening's drawn panel is cut back at each edge of its rect, metres, measured inward from the rect's grid
+/// How far an opening's drawn panel is cut back at each edge of its rect, meters, measured inward from the rect's grid
 /// lines (U and V as in <see cref="FaceAddressing"/>).
 /// </summary>
 /// <param name="MinU">Cut at the minimum-U edge.</param>
@@ -22,7 +22,7 @@ internal readonly record struct OpeningTrim(float MinU, float MaxU, float MinV, 
 /// <remarks>
 /// <para>
 /// Model (as in <see cref="Realizers.NotchFillers"/>): every face with a boundary type of thickness above 0 (opening faces
-/// included, except holes, which draw nothing) is a panel, a slab of that thickness centred on its plane. A panel on a
+/// included, except holes, which draw nothing) is a panel, a slab of that thickness centered on its plane. A panel on a
 /// plane perpendicular to the opening's, along one of the opening's edges, reaches half its thickness into the opening's
 /// rect.
 /// </para>
@@ -106,6 +106,7 @@ internal static class OpeningTrims
   /// <summary>Whether an opening id names a hole (drawn as nothing, so it covers nothing).</summary>
   /// <param name="map">The map (openings).</param>
   /// <param name="openingId">A face's opening id; 0 for none.</param>
+  /// <returns><see langword="true"/> for a hole; false for no opening or an id out of range.</returns>
   internal static bool IsHole(LilMap map, int openingId) =>
     openingId > 0 && openingId <= map.Openings.Count && map.Openings[openingId - 1].Kind == EnOpeningKind.Hole;
 }

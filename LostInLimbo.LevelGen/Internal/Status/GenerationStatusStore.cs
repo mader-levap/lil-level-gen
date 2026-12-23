@@ -162,7 +162,7 @@ internal sealed class GenerationStatusStore
   /// own) is never wiped by a reset meant for an earlier run.</item>
   /// </list>
   /// The order of checks matters: the snapshot is read first and the claim id is checked
-  /// against it afterwards, so an entire claim (which updates the status before bumping the
+  /// against it afterward, so an entire claim (which updates the status before bumping the
   /// id) cannot fit between the two checks undetected. The compare-and-swap then pins the
   /// exact snapshot that was checked, so a claim landing after the checks causes a refusal
   /// instead of an overwrite.

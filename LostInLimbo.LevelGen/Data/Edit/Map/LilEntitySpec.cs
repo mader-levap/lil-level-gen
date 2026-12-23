@@ -22,7 +22,7 @@ public sealed record LilEntitySpec
   public int SpaceId { get; init; }
 
   /// <summary>
-  /// Position in the space's frame, metres: within <see cref="MapTolerances.PositionEpsilon"/> of the closed
+  /// Position in the space's frame, meters: within <see cref="MapTolerances.PositionEpsilon"/> of the closed
   /// anchor box (for a carried entity, of the closed box of its own footprint), and on the mounted face's plane when
   /// <see cref="Mount"/> is set.
   /// </summary>

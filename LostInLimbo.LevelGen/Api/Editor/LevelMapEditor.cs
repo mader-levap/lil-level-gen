@@ -175,9 +175,9 @@ public sealed partial class LevelMapEditor
   /// <returns>Its index in <see cref="LilMap.BoundaryTypes"/> (never 0).</returns>
   /// <exception cref="ArgumentNullException"><paramref name="spec"/> or its key is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">
-  /// The key is empty or has broken Unicode (an unpaired surrogate or U+FFFE),
-  /// the kind is <see cref="EnBoundaryKind.None"/> or undefined, a flag bit is undefined,
-  /// or the thickness is not finite with 0 &lt; thickness &lt; 1.
+  /// The key is empty or has broken Unicode (an unpaired surrogate or U+FFFE), the kind is
+  /// <see cref="EnBoundaryKind.None"/> or undefined, a flag bit is undefined, or the thickness is not finite with 0
+  /// &lt; thickness &lt; 1.
   /// </exception>
   /// <exception cref="InvalidOperationException">
   /// The key exists with different fields, or the table already holds <see cref="LilMap.MaxTableCount"/> entries.
@@ -238,16 +238,16 @@ public sealed partial class LevelMapEditor
   /// <returns>Its index in <see cref="LilMap.EntityTypes"/> (never 0).</returns>
   /// <exception cref="ArgumentNullException"><paramref name="spec"/> or its key is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">
-  /// The key is empty or has broken Unicode (an unpaired surrogate or U+FFFE),
-  /// an occupancy bit is undefined, or the box is invalid: a corner not finite or outside
-  /// the coordinate limits, <c>BoxMin</c> above <c>BoxMax</c> on an axis, or a <see cref="EnOccupancy.Body"/>
-  /// box without a positive extent on every axis; the inner box (when given) has a corner not finite, min above max on
-  /// an axis, or a corner outside the box; the surfaces are null or invalid (a corner not finite or outside the
-  /// coordinate limits, min above max on an axis, an empty standing area, outside the box, or on a type without
-  /// <see cref="EnOccupancy.Body"/>); a rest-face bit is undefined.
+  /// The key is empty or has broken Unicode (an unpaired surrogate or U+FFFE), an occupancy bit is undefined, or the
+  /// box is invalid: a corner not finite or outside the coordinate limits, <c>BoxMin</c> above <c>BoxMax</c> on an
+  /// axis, or a <see cref="EnOccupancy.Body"/> box without a positive extent on every axis; the inner box (when given)
+  /// has a corner not finite, min above max on an axis, or a corner outside the box; the surfaces are null or invalid
+  /// (a corner not finite or outside the coordinate limits, min above max on an axis, an empty standing area, outside
+  /// the box, or on a type without <see cref="EnOccupancy.Body"/>); a rest-face bit is undefined.
   /// </exception>
   /// <exception cref="InvalidOperationException">
-  /// The key exists with different fields (box, inner box, occupancy, surfaces or rest faces), or the table already holds <see cref="LilMap.MaxTableCount"/> entries.
+  /// The key exists with different fields (box, inner box, occupancy, surfaces or rest faces), or the table already
+  /// holds <see cref="LilMap.MaxTableCount"/> entries.
   /// </exception>
   public ushort AddEntityType(LilEntityTypeSpec spec)
   {
@@ -403,8 +403,9 @@ public sealed partial class LevelMapEditor
   }
 
   /// <summary>
-  /// Reject a text with broken Unicode (see <see cref="TextChecks.CanNormalize"/>): a map holding one can't be
-  /// saved. <see langword="null"/> passes. The message starts with <paramref name="what"/>, not with the text.
+  /// Reject a text with broken Unicode (see <see cref="TextChecks.CanNormalize"/>): a map holding an unpaired surrogate
+  /// can't be saved, and U+FFFE is never valid text. <see langword="null"/> passes. The message starts with
+  /// <paramref name="what"/>, not with the text.
   /// </summary>
   private static void CheckText(string? value, string what, string paramName)
   {

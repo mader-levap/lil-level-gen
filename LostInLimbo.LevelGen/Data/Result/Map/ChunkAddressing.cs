@@ -9,7 +9,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 /// <remarks>
 /// Per axis: chunk coordinate = <c>c &gt;&gt; shift</c>, local = <c>c &amp; mask</c>, origin =
 /// <c>chunk &lt;&lt; shift</c>. <c>&gt;&gt;</c> on <see langword="int"/> is arithmetic, so it floors for
-/// negatives (−1 lands in chunk −1 at local 15 on X/Y); division would round towards zero and is never used.
+/// negatives (−1 lands in chunk −1 at local 15 on X/Y); division would round toward zero and is never used.
 /// Chunks compare by Z, then Y, then X (signed), the same order as cells inside a chunk.
 /// </remarks>
 internal static class ChunkAddressing

@@ -8,10 +8,12 @@ using static LostInLimbo.LevelGen.Internal.Serialization.WorldBinaryFormat;
 namespace LostInLimbo.LevelGen.Internal.Serialization;
 
 /// <summary>
-/// Reading helpers shared by the world and map readers. Every helper reports invalid data as
-/// <see cref="InvalidDataException"/> (through <see cref="Fail"/>); payload readers must be bounded
-/// to their section (a <see cref="BoundedReadStream"/>), so counts and string lengths can be checked
-/// against the bytes left before anything is allocated.
+/// Reading helpers shared by the world and map readers. They report invalid data as
+/// <see cref="InvalidDataException"/> (through <see cref="Fail"/>), except data that ends too early
+/// (<see cref="EndOfStreamException"/>) and invalid UTF-8 (<see cref="System.Text.DecoderFallbackException"/>), which
+/// <see cref="WorldBinaryReader"/> converts. Payload readers must be bounded to their section (a
+/// <see cref="BoundedReadStream"/>), so counts and string lengths can be checked against the bytes left before
+/// anything is allocated.
 /// </summary>
 internal static class BinaryReadPrimitives
 {
@@ -68,7 +70,7 @@ internal static class BinaryReadPrimitives
   /// <summary>Bytes left in the section the payload reader is bounded to.</summary>
   /// <param name="reader">Payload reader created by <see cref="WorldBinaryReader"/>.</param>
   /// <returns>The bytes left.</returns>
-  /// <exception cref="InvalidOperationException">The reader is not bounded to a section (a bug in this class).</exception>
+  /// <exception cref="InvalidOperationException">The reader is not bounded to a section (a bug in the caller).</exception>
   internal static long SectionRemaining(BinaryReader reader)
   {
     return reader.BaseStream is BoundedReadStream bounded

@@ -17,7 +17,8 @@ namespace LostInLimbo.LevelGen.Internal.Serialization;
 /// Reads the payload of the Map section written by <see cref="MapBinaryWriter"/> (layout there).
 /// </summary>
 /// <remarks>
-/// Guarantees memory safety and shape only; every failure is <see cref="InvalidDataException"/>:
+/// Guarantees memory safety and shape only; every failure reaches the caller of <see cref="WorldBinaryReader"/> as an
+/// <see cref="InvalidDataException"/>:
 /// <list type="bullet">
 /// <item>every count is checked against the bytes left (each chunk is backed by its bytes), table counts are at most <see cref="LilMap.MaxTableCount"/>;</item>
 /// <item>enum bytes are defined, flag bits defined, flag bytes 0 or 1;</item>

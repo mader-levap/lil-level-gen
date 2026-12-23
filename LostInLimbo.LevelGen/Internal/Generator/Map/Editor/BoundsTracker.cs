@@ -14,9 +14,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 /// <remarks>
 /// <para>
 /// An area counts the cells owned by it and by its descendants in the same space: an owned cell is counted
-/// for its owner and every live ancestor in the owner's space (removed ancestors and those in other spaces are skipped). An owner
-/// whose own space differs from the cell's space (an invalid map) is counted for itself alone. A space
-/// counts its cells in use: <see cref="LilCell.Fill"/> not <see cref="EnCellFill.Empty"/>, or owned.
+/// for its owner and every live ancestor in the owner's space (removed ancestors and those in other spaces
+/// are skipped). An owner whose own space differs from the cell's space (an invalid map) is counted for
+/// itself alone. A space counts its cells in use: <see cref="LilCell.Fill"/> not
+/// <see cref="EnCellFill.Empty"/>, or owned.
 /// </para>
 /// <para>
 /// Bookkeeping of <c>LevelMapEditor</c> only: never stored in the map. Built from the grids of every live
@@ -35,7 +36,7 @@ internal sealed class BoundsTracker
   /// <summary>Counts per space, indexed by id − 1; created on first use.</summary>
   private readonly List<LayerCounts?> _spaces = [];
 
-  /// <summary>Scratch list of <see cref="CollectCountedAreas"/>, reused so updates allocate nothing.</summary>
+  /// <summary>Scratch list of <see cref="CollectCountedAreas"/>, reused so updates don't allocate a list each.</summary>
   private readonly List<int> _countedAreas = [];
 
   /// <summary>Whether a batch is open (<see cref="BeginBatch"/>): counts change, <c>Bounds</c> wait for <see cref="EndBatch"/>.</summary>
@@ -87,7 +88,8 @@ internal sealed class BoundsTracker
   /// <summary>
   /// Record a change of a cell's owner: the old owner and its counted ancestors lose it, the new owner and
   /// its counted ancestors gain it, and their <c>Bounds</c> are rewritten. Call before or after the raw
-  /// write; the space counts are updated separately (<see cref="UpdateInUse"/>). Allocation-free.
+  /// write; the space counts are updated separately (<see cref="UpdateInUse"/>). Allocates only when an area
+  /// is first counted or its counts must grow.
   /// </summary>
   /// <param name="spaceId">Space of the cell.</param>
   /// <param name="cell">The cell.</param>
@@ -265,7 +267,7 @@ internal sealed class BoundsTracker
     }
   }
 
-  /// <summary>Reject parent chains that loop, which would make ancestor walks endless.</summary>
+  /// <summary>Reject parent chains that loop: walks up such a chain reach no root, so ancestor counts would be wrong.</summary>
   /// <param name="map">Map that passed the fundamental and reference checks.</param>
   /// <param name="paramName">Parameter name for the exception; null to name none.</param>
   /// <exception cref="ArgumentException">The area parents form a cycle.</exception>

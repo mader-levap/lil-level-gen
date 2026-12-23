@@ -10,18 +10,18 @@ namespace LostInLimbo.LevelGen.Api.Map;
 
 /// <summary>
 /// Entity collision geometry: the world box of an entity, the cells it covers (its footprint) and the
-/// collision slots it claims. Pure and deterministic; reads only the entity and its type, never map
+/// collision slots it claims. Pure and deterministic; reads only the entities and types passed in, never map
 /// contents, so the same claims can be recomputed at any time.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Coordinates are in the entity's space, metres; cell <c>(x, y, z)</c> spans <c>[x, x + 1) × [y, y + 1) × [z, z + 1)</c>.
+/// Coordinates are in the entity's space, meters; cell <c>(x, y, z)</c> spans <c>[x, x + 1) × [y, y + 1) × [z, z + 1)</c>.
 /// </para>
 /// <para>
 /// <b>Footprint.</b> Per axis, the world interval shrinks by <see cref="MapTolerances.PositionEpsilon"/> on
 /// each side, so a box touching a grid plane does not leak into the next cell. An interval narrower than
 /// twice the epsilon (a flat item, a point marker) collapses to its midpoint; when that lies on a grid
-/// plane (within the epsilon), it covers the entity's anchor cell if the anchor is one of the two neighbours,
+/// plane (within the epsilon), it covers the entity's anchor cell if the anchor is one of the two neighbors,
 /// otherwise the cell holding the midpoint.
 /// </para>
 /// <para>
@@ -53,7 +53,7 @@ public static class EntityFootprint
   /// </summary>
   /// <param name="entity">The entity.</param>
   /// <param name="type">Its entity type.</param>
-  /// <returns>Minimum and maximum corner, metres.</returns>
+  /// <returns>Minimum and maximum corner, meters.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="entity"/> or <paramref name="type"/> is null.</exception>
   /// <exception cref="ArgumentException">The position or rotation is not finite, or the type's box or occupancy is invalid.</exception>
   public static (Vector3 Min, Vector3 Max) WorldBox(LilEntity entity, LilEntityType type)
@@ -154,7 +154,7 @@ public static class EntityFootprint
     {
       if (body) slots.Add(new LilSlotRef(entity.SpaceId, cell, EnMount.None));
       for (var face = FirstFace; face <= LastFace; face++)
-        if (claimed[(int)face] && IsInLayerTowards(cell, cells, face))
+        if (claimed[(int)face] && IsInLayerToward(cell, cells, face))
           slots.Add(new LilSlotRef(entity.SpaceId, cell, face));
     }
     return slots;
@@ -169,7 +169,8 @@ public static class EntityFootprint
   /// </summary>
   /// <param name="entity">The entity.</param>
   /// <param name="type">Its entity type.</param>
-  /// <returns><see langword="true"/> when <see cref="WorldBox"/>, <see cref="Cells"/> and the slot methods would not throw (for valid support arguments).</returns>
+  /// <returns><see langword="true"/> when <see cref="WorldBox"/>, <see cref="Cells"/> and the slot methods would not
+  /// throw (for valid support arguments).</returns>
   internal static bool CanCompute(LilEntity entity, LilEntityType type) => FindInputProblem(entity, type) is null;
 
   /// <summary>
@@ -284,7 +285,7 @@ public static class EntityFootprint
   }
 
   /// <summary>Whether a footprint cell lies in the footprint's outer layer in a face's direction.</summary>
-  private static bool IsInLayerTowards(LilPoint cell, LilBox cells, EnMount face)
+  private static bool IsInLayerToward(LilPoint cell, LilBox cells, EnMount face)
   {
     var (axis, positive) = DirectionOf(face);
     var coordinate = Component(cell, axis);

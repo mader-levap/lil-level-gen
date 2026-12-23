@@ -15,7 +15,7 @@ namespace LostInLimbo.LevelGen.Internal.Utils.Rng;
 /// </remarks>
 internal static class SeedDerivation
 {
-  /// <summary>First golden-ratio constant of SplitMix64.</summary>
+  /// <summary>Golden-ratio increment (gamma) of SplitMix64.</summary>
   private const long GoldenGamma = unchecked((long)0x9E3779B97F4A7C15UL);
 
   /// <summary>First odd multiplier of SplitMix64.</summary>

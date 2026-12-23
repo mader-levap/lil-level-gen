@@ -1,15 +1,15 @@
 namespace LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 /// <summary>
-/// Margins in metres measured inwards from the four edges of a <see cref="LilFaceRect"/>; they
+/// Margins in meters measured inward from the four edges of a <see cref="LilFaceRect"/>; they
 /// describe the clear area inside the rect in any orientation (e.g. door jambs are
 /// <see cref="MinU"/>/<see cref="MaxU"/>, a window sill and lintel <see cref="MinV"/>/<see cref="MaxV"/>).
 /// Immutable; compares by value; plain data: <see cref="IsValidFor"/> checks it. The default is no inset.
 /// </summary>
-/// <param name="MinU">Margin from the min-U edge, metres, ≥ 0.</param>
-/// <param name="MinV">Margin from the min-V edge, metres, ≥ 0.</param>
-/// <param name="MaxU">Margin from the max-U edge, metres, ≥ 0.</param>
-/// <param name="MaxV">Margin from the max-V edge, metres, ≥ 0.</param>
+/// <param name="MinU">Margin from the min-U edge, meters, ≥ 0.</param>
+/// <param name="MinV">Margin from the min-V edge, meters, ≥ 0.</param>
+/// <param name="MaxU">Margin from the max-U edge, meters, ≥ 0.</param>
+/// <param name="MaxV">Margin from the max-V edge, meters, ≥ 0.</param>
 public readonly record struct LilInset(float MinU, float MinV, float MaxU, float MaxV)
 {
   /// <summary>

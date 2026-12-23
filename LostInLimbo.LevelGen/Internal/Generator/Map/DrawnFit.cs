@@ -9,7 +9,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 
 /// <summary>
 /// Where a thing is drawn: its logical box shifted off the walls and slabs around its footprint, since logical positions
-/// lie on the grid planes while boundaries are centred on them. Shared by the map editor, the validator and the
+/// lie on the grid planes while boundaries are centered on them. Shared by the map editor, the validator and the
 /// realizers, so what is checked is exactly what is drawn. Reads only boundaries and cells, never other entities or
 /// features. Deterministic.
 /// </summary>
@@ -24,12 +24,12 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// </para>
 /// <para>
 /// <b>Fit</b> on a free axis, of the outer box (what is drawn) and the inner box (how far it may clip into walls): an
-/// outer box that fits between the soft limits moves the minimal distance into them; one that doesn't is centred
+/// outer box that fits between the soft limits moves the minimal distance into them; one that doesn't is centered
 /// between them, then clamped so the outer box stays within the hard limits and the inner box within the soft limits;
 /// when no position does both, the fit is infeasible. On a mounted entity's mount axis the shift is fixed, flush on its
 /// mount (half the thickest boundary of the mount layer, without frames), and only checked; so an entity reaching over an
-/// opening in its own mount whose frame stands out is refused. A ladder isn't: the gap behind it is part of its depth. Comparisons allow
-/// <see cref="MapTolerances.PositionEpsilon"/>, so a box exactly at a limit fits.
+/// opening in its own mount whose frame stands out is refused. A ladder isn't: the gap behind it is part of its depth.
+/// Comparisons allow <see cref="MapTolerances.PositionEpsilon"/>, so a box exactly at a limit fits.
 /// </para>
 /// <para>
 /// <b>What is fitted:</b> an entity on the grid that has a <see cref="EnOccupancy.Body"/>, or a
@@ -48,9 +48,9 @@ internal static class DrawnFit
   #region Types
 
   /// <summary>The limits of one side of a footprint along an axis (see the remarks of <see cref="DrawnFit"/>).</summary>
-  /// <param name="Hard">Coordinate the outer box may not pass, metres.</param>
-  /// <param name="Soft">Coordinate the inner box may not pass, and where an outer box that fits stops, metres.</param>
-  /// <param name="Surface">As <paramref name="Soft"/>, but the bare wall's surface, without opening frames, metres.</param>
+  /// <param name="Hard">Coordinate the outer box may not pass, meters.</param>
+  /// <param name="Soft">Coordinate the inner box may not pass, and where an outer box that fits stops, meters.</param>
+  /// <param name="Surface">As <paramref name="Soft"/>, but the bare wall's surface, without opening frames, meters.</param>
   /// <param name="Face">A face of the side, named by issues: its first movement-blocking face when walled, else its first face.</param>
   /// <param name="Walled">Whether the side's layer has a movement-blocking face.</param>
   internal readonly record struct SideLimits(float Hard, float Soft, float Surface, LilFaceRef Face, bool Walled);
@@ -61,8 +61,8 @@ internal static class DrawnFit
   internal readonly record struct AxisLimits(SideLimits Min, SideLimits Max);
 
   /// <summary>Where a thing is drawn.</summary>
-  /// <param name="Shift">The shift from its logical box to its drawn box, metres.</param>
-  /// <param name="Feasible">Whether every axis fits; when not, <see cref="Shift"/> is a fallback (centred, clamped).</param>
+  /// <param name="Shift">The shift from its logical box to its drawn box, meters.</param>
+  /// <param name="Feasible">Whether every axis fits; when not, <see cref="Shift"/> is a fallback (centered, clamped).</param>
   /// <param name="LimitingFace">
   /// The face of the limiting side when infeasible (the first axis that fails, in X, Y, Z order): on a mount axis the
   /// side away from the mount, or the mount's own side where a frame stands out of it; otherwise a walled side, the minimum side first; null when feasible.
@@ -79,7 +79,7 @@ internal static class DrawnFit
   }
 
   /// <summary>Result of fitting one axis.</summary>
-  /// <param name="Shift">Shift along the axis, metres.</param>
+  /// <param name="Shift">Shift along the axis, meters.</param>
   /// <param name="Feasible">Whether a position keeps both boxes within their limits.</param>
   internal readonly record struct AxisFit(float Shift, bool Feasible);
 
@@ -153,7 +153,7 @@ internal static class DrawnFit
   /// <param name="entity">The entity.</param>
   /// <param name="type">Its entity type.</param>
   /// <param name="root">The entity on the grid at the bottom of its chain: itself when it isn't carried.</param>
-  /// <returns>Minimum and maximum corner, metres.</returns>
+  /// <returns>Minimum and maximum corner, meters.</returns>
   public static (Vector3 Min, Vector3 Max) DrawnBox(LilMap map, LilEntity entity, LilEntityType type, LilEntity root)
   {
     var shift = entity.Support == 0 ? Of(map, entity, type).Shift : Of(map, root).Shift;
@@ -223,20 +223,20 @@ internal static class DrawnFit
   /// <summary>The shift of a feature's drawn piece off its mount: half the thickest boundary of its mounted side; zero without a mount.</summary>
   /// <param name="map">The map; boundary type indices must be sound.</param>
   /// <param name="feature">A feature with a box within the limits, in a live space.</param>
-  /// <returns>The shift, metres.</returns>
+  /// <returns>The shift, meters.</returns>
   public static Vector3 MountShift(LilMap map, LilFeature feature) =>
     MountShift(map, map.Spaces[feature.SpaceId - 1].CreateAccessor(), feature.Mount, feature.Box);
 
   /// <summary>The world box a feature is drawn with: its outer box moved by its shift (<see cref="OfFeature"/>).</summary>
   /// <param name="map">The map; boundary type indices must be sound.</param>
   /// <param name="feature">A feature with a box within the limits, in a live space.</param>
-  /// <returns>Minimum and maximum corner, metres.</returns>
+  /// <returns>Minimum and maximum corner, meters.</returns>
   public static (Vector3 Min, Vector3 Max) DrawnBox(LilMap map, LilFeature feature) => DrawnBox(feature, OfFeature(map, feature));
 
   /// <summary>As <see cref="DrawnBox(LilMap, LilFeature)"/>, with the feature's fit given.</summary>
   /// <param name="feature">The feature.</param>
   /// <param name="fit">Its fit (<see cref="OfFeature"/>).</param>
-  /// <returns>Minimum and maximum corner, metres.</returns>
+  /// <returns>Minimum and maximum corner, meters.</returns>
   public static (Vector3 Min, Vector3 Max) DrawnBox(LilFeature feature, Fit fit)
   {
     var corner = ToVector(feature.Box.Min) + fit.Shift;
@@ -250,7 +250,7 @@ internal static class DrawnFit
   /// </summary>
   /// <param name="feature">The feature.</param>
   /// <param name="fit">Its fit (<see cref="OfFeature"/>).</param>
-  /// <returns>The width in metres, or null when the feature isn't a fitted staircase.</returns>
+  /// <returns>The width in meters, or null when the feature isn't a fitted staircase.</returns>
   public static float? VisibleFlightWidth(LilFeature feature, Fit fit)
   {
     if (FittedAxis(feature) is not { } axis || fit.Along(axis) is not { } limits) return null;
@@ -288,7 +288,7 @@ internal static class DrawnFit
 
   /// <summary>
   /// Cells owning everything a fit reads around a box of cells: a change outside them can't move what is drawn. On each
-  /// axis one cell towards minus, and two towards plus: each side reads the cell beyond it and the face on that cell's
+  /// axis one cell toward minus, and two toward plus: each side reads the cell beyond it and the face on that cell's
   /// far side, and a face belongs to the cell on its plus side. Holds the box itself.
   /// </summary>
   /// <param name="cells">The footprint (or a feature's box).</param>
@@ -297,7 +297,7 @@ internal static class DrawnFit
     new(new LilPoint(cells.Min.X - 1, cells.Min.Y - 1, cells.Min.Z - 1), new LilPoint(cells.Size.X + 3, cells.Size.Y + 3, cells.Size.Z + 3));
 
   /// <summary>
-  /// How far a face's boundary reaches from its plane on each side, metres: half its thickness, plus how far the frame of
+  /// How far a face's boundary reaches from its plane on each side, meters: half its thickness, plus how far the frame of
   /// an opening in it stands out (<see cref="LilOpening.FrameProtrusion"/>). An unknown or removed opening and an invalid
   /// protrusion count as no frame, so a broken map can be judged.
   /// </summary>
@@ -359,10 +359,10 @@ internal static class DrawnFit
 
   /// <summary>
   /// Fit one free axis (see the remarks of <see cref="DrawnFit"/>): the minimal shift into the soft limits when the
-  /// outer box fits between them; else centred, then clamped; infeasible when no position keeps the outer box within the
-  /// hard limits and the inner box within the soft limits (the shift is then the centred one, clamped to the hard limits).
+  /// outer box fits between them; else centered, then clamped; infeasible when no position keeps the outer box within the
+  /// hard limits and the inner box within the soft limits (the shift is then the centered one, clamped to the hard limits).
   /// </summary>
-  /// <param name="outerMin">Outer box minimum along the axis, metres.</param>
+  /// <param name="outerMin">Outer box minimum along the axis, meters.</param>
   /// <param name="outerMax">Outer box maximum.</param>
   /// <param name="innerMin">Inner box minimum.</param>
   /// <param name="innerMax">Inner box maximum.</param>
@@ -378,15 +378,15 @@ internal static class DrawnFit
       return new AxisFit(shift, true);
     }
 
-    var centred = (softMin + softMax) / 2 - (outerMin + outerMax) / 2;
+    var centered = (softMin + softMax) / 2 - (outerMin + outerMax) / 2;
     var low = MathF.Max(limits.Min.Hard - outerMin, softMin - innerMin);
     var high = MathF.Min(limits.Max.Hard - outerMax, softMax - innerMax);
-    if (low <= high + epsilon) return new AxisFit(Math.Clamp(centred, MathF.Min(low, high), high), true);
+    if (low <= high + epsilon) return new AxisFit(Math.Clamp(centered, MathF.Min(low, high), high), true);
 
-    // Infeasible: centred, clamped to the hard limits when they allow it.
+    // Infeasible: centered, clamped to the hard limits when they allow it.
     var hardLow = limits.Min.Hard - outerMin;
     var hardHigh = limits.Max.Hard - outerMax;
-    return new AxisFit(hardLow <= hardHigh ? Math.Clamp(centred, hardLow, hardHigh) : centred, false);
+    return new AxisFit(hardLow <= hardHigh ? Math.Clamp(centered, hardLow, hardHigh) : centered, false);
   }
 
   /// <summary>Check a fixed shift (a mount axis): the outer box within the hard limits, the inner box within the soft limits.</summary>
@@ -432,8 +432,9 @@ internal static class DrawnFit
   };
 
   /// <summary>The axis of a cell face's normal.</summary>
-  /// <param name="face">A cell face.</param>
+  /// <param name="face">A cell face (not <see cref="EnMount.None"/>).</param>
   /// <returns>The axis.</returns>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="face"/> names no face.</exception>
   public static EnDimension MountAxis(EnMount face) => face switch
   {
     EnMount.Floor or EnMount.Ceiling => EnDimension.Z,
@@ -481,7 +482,7 @@ internal static class DrawnFit
 
   /// <summary>A grid point as a vector.</summary>
   /// <param name="point">The point.</param>
-  /// <returns>The vector, metres.</returns>
+  /// <returns>The vector, meters.</returns>
   public static Vector3 ToVector(LilPoint point) => new(point.X, point.Y, point.Z);
 
   #endregion

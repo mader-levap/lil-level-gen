@@ -65,7 +65,7 @@ public enum EnIssueCode : ushort
   ConditionPoiMissing,
   /// <summary>A solution condition references a POI that is not a Solution.</summary>
   ConditionPoiNotSolution,
-  /// <summary>A node has more relationships than its MaxEdges cap.</summary>
+  /// <summary>A node has more edges than its MaxEdges cap.</summary>
   NodeOverMaxEdges,
 
   #endregion
@@ -117,11 +117,14 @@ public enum EnIssueCode : ushort
 
   /// <summary>A string id lies outside the string table.</summary>
   MapStringIdOutOfRange = 220,
-  /// <summary>An object's id reference names no object (beyond its list, or 0 where 0 is not allowed).</summary>
+  /// <summary>
+  /// An object's id reference names no object (beyond its list, or 0 where 0 is not allowed), or a link end names an
+  /// object kind that cannot be linked.
+  /// </summary>
   MapReferenceMissing,
   /// <summary>An object's id reference names a removed object.</summary>
   MapReferenceRemoved,
-  /// <summary>A cell's material, a face's boundary type or finish, or an entity's type lies outside its table.</summary>
+  /// <summary>A cell's material, a face's boundary type or finish, a piece's finish, or an entity's type lies outside its table.</summary>
   MapTableIndexOutOfRange,
   /// <summary>A cell's feature, a face's opening or an owner entry names no object.</summary>
   MapGridReferenceMissing,
@@ -132,7 +135,7 @@ public enum EnIssueCode : ushort
 
   #region Map: geometry
 
-  /// <summary>String 0 is not the empty string.</summary>
+  /// <summary>String 0 is not the empty string, or the string table has no entries.</summary>
   MapStringZeroNotEmpty = 240,
   /// <summary>A string appears twice in the string table.</summary>
   MapStringDuplicate,
@@ -155,12 +158,12 @@ public enum EnIssueCode : ushort
   /// <summary>An entity type has undefined occupancy bits, or entry 0 has occupancy.</summary>
   MapEntityTypeOccupancyInvalid,
   /// <summary>
-  /// An entity type's stacking data is invalid: entry 0 has surfaces or rest faces; a surface has a corner not finite
-  /// or outside the coordinate limits, min above max on an axis, an empty standing area, lies outside the type's box,
-  /// or sits on a type without <c>Body</c>; or the rest faces have undefined bits.
+  /// An entity type's stacking data is invalid: entry 0 has surfaces or rest faces; a surface has a face that is not
+  /// exactly one face, a corner not finite or outside the coordinate limits, min above max on an axis, an empty standing
+  /// area, lies outside the type's box, or sits on a type without <c>Body</c>; or the rest faces have undefined bits.
   /// </summary>
   MapEntityTypeStackingInvalid,
-  /// <summary>A position, rotation, scale or inset holds NaN or an infinity.</summary>
+  /// <summary>A position, rotation, scale, inset or frame protrusion holds NaN or an infinity.</summary>
   MapFloatNotFinite,
   /// <summary>A rotation is not a unit quaternion within <see cref="Result.Map.MapTolerances.RotationEpsilon"/>.</summary>
   MapRotationNotUnit,
@@ -170,7 +173,7 @@ public enum EnIssueCode : ushort
   MapGeometryOutOfLimits,
   /// <summary>A cell is not canonical (its fill uses another fill's field, its shape is not <c>Full</c>, or its fill is undefined).</summary>
   MapCellNotCanonical,
-  /// <summary>A feature cell lies outside its feature's box.</summary>
+  /// <summary>A feature cell lies outside its feature's box, or in another space than the feature.</summary>
   MapFeatureCellOutsideBox,
   /// <summary>A cell in a feature's box is not a cell of that feature.</summary>
   MapFeatureBoxNotFilled,
@@ -199,7 +202,7 @@ public enum EnIssueCode : ushort
 
   #region Map: objects
 
-  /// <summary>An enum field of a map object holds an undefined value.</summary>
+  /// <summary>An enum field of a map object holds an undefined value, or an object link's kind is <c>None</c>.</summary>
   MapEnumUndefined = 270,
   /// <summary>A face of an opening's rect does not reference the opening, or a face outside the rect (or in another space) does.</summary>
   MapOpeningFaceMismatch,
@@ -269,7 +272,7 @@ public enum EnIssueCode : ushort
   MapPassageDirectionInvalid,
   /// <summary>An opening of a secret passage is not secret.</summary>
   MapPassageSecretOpeningVisible,
-  /// <summary>An opening's <c>PassableFrom</c> breaks its passage's direction (one-way doors and vents: the AreaA side only; otherwise both).</summary>
+  /// <summary>An opening's <c>PassableFrom</c> breaks its passage's direction (one-way doors, vents and drops: the AreaA side only; otherwise both).</summary>
   MapPassageOpeningWrongSide,
   /// <summary>A <c>Realized</c> passage's elements don't realize its kind.</summary>
   MapPassageRealizationMismatch,
@@ -299,7 +302,10 @@ public enum EnIssueCode : ushort
   /// stage 0 or less, any other area at a stage other than 0).
   /// </summary>
   MapAreaStateInvalid,
-  /// <summary>An area's graph node ids are unsorted, repeated or empty, too many for its state or role, or (expanded) not the union of its children's.</summary>
+  /// <summary>
+  /// An area's graph node ids are unsorted, repeated or empty, too many for its state or role, or (expanded) not the
+  /// union of its children's.
+  /// </summary>
   MapAreaGraphNodeIdsInvalid,
   /// <summary>An area sets a zone without a subtheme applying, or a subtheme without a theme applying.</summary>
   MapAreaThemePathInvalid,
@@ -341,7 +347,7 @@ public enum EnIssueCode : ushort
   MapEntityCrossesBoundary,
   /// <summary>
   /// A face surface an entity claims is cut by an opening, or its drawn box spills into the next cell in front of an
-  /// opening (within the wall contact distance of the wall's surface).
+  /// opening (within the wall contact distance of the wall's surface, or of the opening's frame where it stands out).
   /// </summary>
   MapEntityBlocksOpening,
   /// <summary>
@@ -364,20 +370,25 @@ public enum EnIssueCode : ushort
   /// rises above a compartment that a support below it stands in.
   /// </summary>
   MapEntityNotOnSurface,
-  /// <summary>Two carried <c>Body</c> entities on the same root overlap (exact box test; touching is allowed).</summary>
+  /// <summary>
+  /// Two carried <c>Body</c> entities on the same root overlap (exact box test; touching is allowed). An entity is not
+  /// tested against its own supports.
+  /// </summary>
   MapEntityStackOverlap,
   /// <summary>
-  /// A <c>Body</c> entity (not a <c>Reserve</c>) can't be drawn clear of movement-blocking boundaries: on some axis no
-  /// position keeps its drawn box off the far side of a wall and its inner box out of the walls' thickness; or its drawn
-  /// box (its root's shift, when carried) crosses such a boundary's plane, or its inner box reaches into the boundary's
-  /// thickness. Touching is allowed.
+  /// A <c>Body</c> entity, or a mounted <c>Surface</c> entity on the grid (never a <c>Reserve</c>), can't be drawn clear
+  /// of movement-blocking boundaries: on some axis no position keeps its drawn box off the far side of a wall and its
+  /// inner box out of the walls' thickness; or its drawn box (with its root's shift, when carried) crosses such a
+  /// boundary's plane, or its inner box reaches into the boundary's thickness. Touching is allowed.
   /// </summary>
   MapEntityHitsBoundary,
   /// <summary>
   /// A mounted entity on the grid rests on too little of its mount: less than 80% of its face turned toward the mount,
-  /// projected onto the mount plane, lies over faces of its footprint that support the mount and have no opening.
-  /// Not reported when the anchor's mounted face has no support (<see cref="MapEntityMountUnsupported"/>) or the entity
-  /// covers an opening (<see cref="MapEntityBlocksOpening"/>).
+  /// projected onto the mount plane, lies over faces of its drawn cells that support the mount and have no opening.
+  /// Not reported when the anchor's mounted face has no support (<see cref="MapEntityMountUnsupported"/>), the entity
+  /// covers an opening (<see cref="MapEntityBlocksOpening"/>), its footprint or spill is invalid
+  /// (<see cref="MapEntityFootprintInvalid"/>), or it can't be fitted between boundaries
+  /// (<see cref="MapEntityHitsBoundary"/>).
   /// </summary>
   MapEntityMountContactLow,
   /// <summary>
@@ -395,8 +406,8 @@ public enum EnIssueCode : ushort
   /// <summary>An id list inside an object (area tags or children, passage elements) is not strictly ascending.</summary>
   MapIdListNotAscending,
   /// <summary>
-  /// A live object link joins an object to itself, repeats another live link of the same kind and ends (unordered for a
-  /// symmetric kind), or breaks its kind's rule (a <c>Joined</c> link whose ends are not two neighbouring openings).
+  /// A live object link joins an object to itself, repeats another live link of the same kind and ends (in either
+  /// order), or breaks its kind's rule (a <c>Joined</c> link whose ends are not two neighboring openings).
   /// </summary>
   MapObjectLinkInvalid,
 

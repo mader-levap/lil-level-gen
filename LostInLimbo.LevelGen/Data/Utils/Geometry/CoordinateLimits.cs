@@ -9,7 +9,7 @@ namespace LostInLimbo.LevelGen.Data.Utils.Geometry;
 /// </summary>
 public static class CoordinateLimits
 {
-  /// <summary>Limit of every axis: 2¹³ = 8192 cells (metres), about ±8 km.</summary>
+  /// <summary>Limit of every axis: 2¹³ = 8192 cells (meters), about ±8 km.</summary>
   public const int MaxCoordinate = 1 << 13;
 
   /// <summary>Lowest valid cell coordinate (inclusive), −<see cref="MaxCoordinate"/>.</summary>
@@ -50,10 +50,10 @@ public static class CoordinateLimits
   }
 
   /// <summary>
-  /// Whether a world-space position (metres) lies in the closed range
+  /// Whether a world-space position (meters) lies in the closed range
   /// [−<see cref="MaxCoordinate"/>, <see cref="MaxCoordinate"/>] on every axis. NaN and infinities fail.
   /// </summary>
-  /// <param name="position">Position in the frame of its space, in metres.</param>
+  /// <param name="position">Position in the frame of its space, in meters.</param>
   /// <returns><see langword="true"/> when within the limits.</returns>
   public static bool IsPositionInLimits(Vector3 position)
   {

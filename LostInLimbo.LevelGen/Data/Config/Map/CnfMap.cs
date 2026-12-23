@@ -9,7 +9,7 @@ namespace LostInLimbo.LevelGen.Data.Config.Map;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Currently placeholder.
+/// Mostly a placeholder: only validator and debug options so far.
 /// </para>
 /// </remarks>
 public sealed record CnfMap

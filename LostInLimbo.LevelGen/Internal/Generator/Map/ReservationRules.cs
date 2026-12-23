@@ -31,8 +31,8 @@ internal static class ReservationRules
 {
   /// <summary>A box kept clear, as the spill test sees it.</summary>
   /// <param name="Cells">The cells it keeps (a reservation's footprint).</param>
-  /// <param name="Min">Minimum corner of its world box, metres.</param>
-  /// <param name="Max">Maximum corner of its world box, metres.</param>
+  /// <param name="Min">Minimum corner of its world box, meters.</param>
+  /// <param name="Max">Maximum corner of its world box, meters.</param>
   /// <param name="Flat">The plane it lies flat in, or null for a volume.</param>
   internal readonly record struct Keep(LilBox Cells, Vector3 Min, Vector3 Max, (EnDimension Axis, float Level)? Flat);
 
@@ -54,8 +54,8 @@ internal static class ReservationRules
 
   /// <summary>A volume kept clear that belongs to no entity (a probe, e.g. a path box not added yet).</summary>
   /// <param name="cells">Its cells.</param>
-  /// <param name="min">Minimum corner of its world box, metres.</param>
-  /// <param name="max">Maximum corner of its world box, metres.</param>
+  /// <param name="min">Minimum corner of its world box, meters.</param>
+  /// <param name="max">Maximum corner of its world box, meters.</param>
   /// <returns>The kept box.</returns>
   public static Keep Of(LilBox cells, Vector3 min, Vector3 max) => new(cells, min, max, null);
 
@@ -70,8 +70,8 @@ internal static class ReservationRules
   /// </summary>
   /// <param name="keep">The kept box.</param>
   /// <param name="ownCells">The drawn thing's own cells: an entity's footprint, a feature's box.</param>
-  /// <param name="drawnMin">Minimum corner of its drawn axis-aligned box, metres.</param>
-  /// <param name="drawnMax">Maximum corner of its drawn axis-aligned box, metres.</param>
+  /// <param name="drawnMin">Minimum corner of its drawn axis-aligned box, meters.</param>
+  /// <param name="drawnMax">Maximum corner of its drawn axis-aligned box, meters.</param>
   /// <returns>The cell, or null.</returns>
   public static LilPoint? SpillHit(Keep keep, LilBox ownCells, Vector3 drawnMin, Vector3 drawnMax)
   {

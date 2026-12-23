@@ -45,16 +45,18 @@ internal static class EntityPlacementRules
   /// The drawn box is the logical world box moved by the shift of <see cref="DrawnFit"/> (for a carried entity, its
   /// root's); its drawn cells are the footprint and the cells the drawn box covers by more than
   /// <see cref="MapTolerances.PositionEpsilon"/> (the spill cells: those outside the footprint). Fit and final check,
-  /// for a fitted entity (<see cref="DrawnFit.IsFitted"/>) and a carried <see cref="EnOccupancy.Body"/>: an entity on the grid
-  /// whose fit is infeasible is reported at the face of the limiting side (<see cref="DrawnFit.Fit.LimitingFace"/>); otherwise the first movement-blocking face of
-  /// the drawn cells grown by one cell (axis X, Y, Z, then plane, then cell in (Z, Y, X) order; faces whose cell lies
-  /// outside the limits skipped) whose plane the drawn box crosses, or whose volume (its unit rectangle, <see cref="DrawnFit.HalfDepth"/>
-  /// on each side of the plane: half its thickness and an opening's frame; openings don't remove volume) the drawn inner box overlaps, by more than
-  /// <see cref="MapTolerances.PositionEpsilon"/> on every axis. Spill cells: the first in (Z, Y, X) order outside the
-  /// limits, solid or unowned. Opening: the first claimed face slot whose face has an opening, then (with a feasible
-  /// fit) the first face of a spill cell (cell in (Z, Y, X) order, then faces in <see cref="EnMount"/> order) with an opening whose surface
-  /// (the wall's, or the frame's where it stands out) the drawn box comes within <see cref="MapTolerances.WallContactDistance"/> of. Mount contact, for an entity on the
-  /// grid with a mount whose anchor face has support (<see cref="MapRules.HasSupport"/>; otherwise
+  /// for a fitted entity (<see cref="DrawnFit.IsFitted"/>) and a carried <see cref="EnOccupancy.Body"/>: an entity on
+  /// the grid whose fit is infeasible is reported at the face of the limiting side
+  /// (<see cref="DrawnFit.Fit.LimitingFace"/>); otherwise the first movement-blocking face of the drawn cells grown by
+  /// one cell (axis X, Y, Z, then plane, then cell in (Z, Y, X) order; faces whose cell lies outside the limits skipped)
+  /// whose plane the drawn box crosses, or whose volume (its unit rectangle, <see cref="DrawnFit.HalfDepth"/> on each
+  /// side of the plane: half its thickness and an opening's frame; openings don't remove volume) the drawn inner box
+  /// overlaps, by more than <see cref="MapTolerances.PositionEpsilon"/> on every axis. Spill cells: the first in
+  /// (Z, Y, X) order outside the limits, solid or unowned. Opening: the first claimed face slot whose face has an
+  /// opening, then (with a feasible fit) the first face of a spill cell (cell in (Z, Y, X) order, then faces in
+  /// <see cref="EnMount"/> order) with an opening whose surface (the wall's, or the frame's where it stands out) the
+  /// drawn box comes within <see cref="MapTolerances.WallContactDistance"/> of. Mount contact, for an entity on the grid
+  /// with a mount whose anchor face has support (<see cref="MapRules.HasSupport"/>; otherwise
   /// <see cref="EnIssueCode.MapEntityMountUnsupported"/> is the cause): the face of its drawn box turned most toward the
   /// mount, projected onto the mount plane, must lie at least <see cref="StackingRules.MinContactFraction"/> over the
   /// faces of the drawn cells' layer next to the mount that have support and no opening; its subject is the first
@@ -100,11 +102,11 @@ internal static class EntityPlacementRules
   }
 
   /// <summary>An entity's drawn box and drawn cells.</summary>
-  /// <param name="Shift">The shift from the logical box, metres.</param>
-  /// <param name="Min">Minimum corner of the drawn (outer) box, metres.</param>
-  /// <param name="Max">Maximum corner of the drawn (outer) box, metres.</param>
-  /// <param name="InnerMin">Minimum corner of the drawn inner box's axis-aligned box, metres.</param>
-  /// <param name="InnerMax">Maximum corner of the drawn inner box's axis-aligned box, metres.</param>
+  /// <param name="Shift">The shift from the logical box, meters.</param>
+  /// <param name="Min">Minimum corner of the drawn (outer) box, meters.</param>
+  /// <param name="Max">Maximum corner of the drawn (outer) box, meters.</param>
+  /// <param name="InnerMin">Minimum corner of the drawn inner box's axis-aligned box, meters.</param>
+  /// <param name="InnerMax">Maximum corner of the drawn inner box's axis-aligned box, meters.</param>
   /// <param name="Cells">The drawn cells: the smallest box holding the footprint and the cells the drawn box covers.</param>
   private readonly record struct Drawn(Vector3 Shift, Vector3 Min, Vector3 Max, Vector3 InnerMin, Vector3 InnerMax, LilBox Cells)
   {
@@ -124,8 +126,8 @@ internal static class EntityPlacementRules
   /// <see cref="MapTolerances.PositionEpsilon"/> on each axis.
   /// </summary>
   /// <param name="footprint">The footprint.</param>
-  /// <param name="min">Minimum corner of the box, metres.</param>
-  /// <param name="max">Maximum corner of the box, metres.</param>
+  /// <param name="min">Minimum corner of the box, meters.</param>
+  /// <param name="max">Maximum corner of the box, meters.</param>
   /// <returns>The cells.</returns>
   internal static LilBox DrawnCells(LilBox footprint, Vector3 min, Vector3 max)
   {
@@ -322,7 +324,7 @@ internal static class EntityPlacementRules
     issues.Error(EnIssueCode.MapEntityBlocksOpening, $"{name} covers opening {opening} at face {Describe(face)}.",
       With(entitySubjects, LilIssueSubject.Opening(opening), LilIssueSubject.Face(space.Id, face)));
 
-  /// <summary>Whether a mounted entity on the grid rests on enough of its mount, as drawn (see <see cref="CheckPlacement"/>).</summary>
+  /// <summary>Report a mounted entity on the grid that rests on too little of its mount, as drawn (see <see cref="CheckPlacement"/>).</summary>
   private static void CheckMountContact(LilMap map, LilSpace space, LilEntity entity, LilEntityType type, Drawn drawn, string name,
     IssueCollector issues, LilIssueSubject[] entitySubjects)
   {

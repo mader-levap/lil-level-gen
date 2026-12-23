@@ -150,7 +150,7 @@ internal sealed class MinCutFinder
         return new MinCutResult(total, limited: true, new bool[_nodeCount], new bool[_nodeCount]);
     }
 
-    var sinkSide = FloodTowardsSinks(capacities, flow, sinks);
+    var sinkSide = FloodTowardSinks(capacities, flow, sinks);
     return new MinCutResult(total, limited: false, visited, sinkSide);
   }
 
@@ -309,7 +309,7 @@ internal sealed class MinCutFinder
   /// <param name="flow">Signed, maximal flow per edge.</param>
   /// <param name="sinks">Sink flags per node.</param>
   /// <returns>Flags of the nodes on the sink side, sinks included.</returns>
-  private bool[] FloodTowardsSinks(long[] capacities, long[] flow, bool[] sinks)
+  private bool[] FloodTowardSinks(long[] capacities, long[] flow, bool[] sinks)
   {
     var reached = new bool[_nodeCount];
     var queue = new Queue<int>();
@@ -325,7 +325,7 @@ internal sealed class MinCutFinder
       var node = queue.Dequeue();
       foreach (var edge in _incident[node])
       {
-        // Walking backwards: the neighbour must be able to push flow towards this node.
+        // Walking backward: the neighbor must be able to push flow toward this node.
         var previous = OtherEnd(edge, node);
         if (reached[previous] || Residual(capacities, flow, edge, previous) <= 0) continue;
 

@@ -31,8 +31,8 @@ public sealed partial class LevelMapEditor
   /// <exception cref="ArgumentException">
   /// The space or a non-zero parent is unknown or removed, the role is undefined, a list is
   /// <see langword="null"/>, a tag is <see langword="null"/>, empty, repeated or not an area tag
-  /// (<see cref="TagNamespaces.IsAreaTag"/>), a graph node id is empty or
-  /// repeated, or the theme, subtheme, zone or builder has broken Unicode (an unpaired surrogate or U+FFFE).
+  /// (<see cref="TagNamespaces.IsAreaTag"/>), a graph node id is empty or repeated, or the theme, subtheme, zone or
+  /// builder has broken Unicode (an unpaired surrogate or U+FFFE).
   /// </exception>
   /// <exception cref="InvalidOperationException">
   /// The parent is <see cref="EnAreaState.Finalized"/> or <see cref="EnAreaState.Building"/> (reset it first).
@@ -302,7 +302,7 @@ public sealed partial class LevelMapEditor
   /// </summary>
   /// <remarks>
   /// The parent keeps the ids in <c>ChildIds</c>, so siblings' seeds and the indices of children added later
-  /// are unchanged, and its state is left alone (re-expansion calls <see cref="ResetArea"/> afterwards).
+  /// are unchanged, and its state is left alone (re-expansion calls <see cref="ResetArea"/> afterward).
   /// Entities anchored in the freed cells are not checked; the validator reports them.
   /// </remarks>
   /// <param name="id">Id of a live area.</param>

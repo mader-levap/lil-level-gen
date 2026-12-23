@@ -22,16 +22,17 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors.Obstacler;
 /// <para>Per obstacle:</para>
 /// <list type="number">
 /// <item><b>Target order.</b> A primary target comes first for the first obstacle (with several
-/// goal targets, a random one per obstacle). Afterwards the node of the most recent solution
+/// goal targets, a random one per obstacle). Afterward the node of the most recent solution
 /// comes first with <see cref="CnfProcObstaclePlacerOpt.ChanceNestSolution"/> (a solution behind
 /// another obstacle), otherwise a primary target. The other required nodes follow in shuffled
 /// order.</item>
 /// <item><b>Cut per target.</b> One candidate cut is picked by weighted roll: the cheapest is
-/// the most likely, dearer ones less so (<see cref="CnfProcObstaclePlacerOpt.CutCostHalving"/>),
-/// so obstacles do not always land on the same bottleneck. A fresh cut (no passage of it carries a condition) is accepted at once. A stacking cut is
-/// accepted with chance <c>ChanceStack ^ c</c>, where <c>c</c> is the highest condition count
-/// on its passages; when refused, the cheapest fresh cut of the same target is taken instead,
-/// and without one the next target is tried.</item>
+/// the most likely, costlier ones less so (<see cref="CnfProcObstaclePlacerOpt.CutCostHalving"/>),
+/// so obstacles do not always land on the same bottleneck. A fresh cut (no passage of it
+/// carries a condition) is accepted at once. A stacking cut is accepted with chance
+/// <c>ChanceStack ^ c</c>, where <c>c</c> is the highest condition count on its passages; when
+/// refused, the cheapest fresh cut of the same target is taken instead, and without one the
+/// next target is tried.</item>
 /// <item><b>Forced stacking.</b> When no target yields an accepted cut, the least stacked of
 /// the refused cuts is used, so Complexity is not wasted on graphs where stacking is the only
 /// option. With no cut at all the pass ends early.</item>
@@ -95,7 +96,7 @@ internal sealed class ObstaclePassMain
   /// <param name="budget">Largest number of obstacles to place; 0 or less places none.</param>
   /// <param name="cancellationToken">Token checked before every obstacle.</param>
   /// <returns>Number of obstacles placed; less than the budget when no further cut exists.</returns>
-  /// <exception cref="OperationCanceledException">The token was cancelled; obstacles placed so far stay valid.</exception>
+  /// <exception cref="OperationCanceledException">The token was canceled; obstacles placed so far stay valid.</exception>
   public int Execute(int budget, CancellationToken cancellationToken = default)
   {
     var work = _state.Work;
@@ -164,26 +165,26 @@ internal sealed class ObstaclePassMain
   /// <returns>Every required node once, most wanted first.</returns>
   private List<int> OrderTargets(List<int> required, int primary, int lastSolutionNode, bool isFirst)
   {
-    var favourite = primary;
+    var favorite = primary;
     if (!isFirst
         && lastSolutionNode != ObstacleWorkGraph.NoNode
         && lastSolutionNode != primary
         && _state.Random.NextBool(_state.Options.ChanceNestSolution))
     {
-      favourite = lastSolutionNode;
+      favorite = lastSolutionNode;
     }
 
     // The rest in identifier order first, so the shuffle does not depend on insertion order.
     var rest = new List<int>(required.Count);
     foreach (var node in required)
     {
-      if (node != favourite) rest.Add(node);
+      if (node != favorite) rest.Add(node);
     }
 
     rest.Sort();
     _state.Random.Shuffle(rest);
 
-    var targets = new List<int>(required.Count) { favourite };
+    var targets = new List<int>(required.Count) { favorite };
     targets.AddRange(rest);
     return targets;
   }

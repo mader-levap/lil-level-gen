@@ -55,7 +55,7 @@ internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options)
   /// validates; whether the generator runs it at all is decided by the caller
   /// (<see cref="CnfValidMapOpt.Enabled"/>).
   /// </returns>
-  /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+  /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
   public LilResult Validate(CancellationToken cancellationToken = default)
   {
     var issues = new IssueCollector(_options.MaxIssuesPerCode);

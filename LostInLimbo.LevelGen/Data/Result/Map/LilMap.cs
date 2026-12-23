@@ -3,19 +3,19 @@ using System.Collections.Generic;
 namespace LostInLimbo.LevelGen.Data.Result.Map;
 
 /// <summary>
-/// Concrete representation of the level: spaces with their grids, the area tree, boundary and finish
-/// tables, openings, features, passages, portals, entity types, entities, object links and realization pieces. Plain mutable data;
-/// all writes should go through the map editor, which keeps bounds and links consistent.
+/// Concrete representation of the level: spaces with their grids, the area tree, boundary, finish and entity type
+/// tables, openings, features, passages, portals, entities, object links and realization pieces. Plain mutable data; all
+/// writes should go through the map editor, which keeps bounds and links consistent.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Zero means "none". Lookup tables (<see cref="Strings"/>, <see cref="BoundaryTypes"/>,
-/// <see cref="Finishes"/>, <see cref="EntityTypes"/>) are indexed by position, an entry's id equals its index, and entry 0 is the
-/// fixed "none" entry (a new map already holds it). Object lists (<see cref="Spaces"/>,
-/// <see cref="Areas"/>, <see cref="Openings"/>, <see cref="Features"/>, <see cref="Passages"/>,
-/// <see cref="Portals"/>, <see cref="Entities"/>, <see cref="ObjectLinks"/>) are referenced by id = index + 1; nothing is ever
-/// deleted from them (removed objects are tombstones, see <see cref="IMapObject.Removed"/>; iterate
-/// with <see cref="MapObjects.Live"/>). <see cref="Pieces"/> are output only and have no id.
+/// Zero means "none". Lookup tables (<see cref="Strings"/>, <see cref="BoundaryTypes"/>, <see cref="Finishes"/>,
+/// <see cref="EntityTypes"/>) are indexed by position, an entry's id equals its index, and entry 0 is the fixed "none"
+/// entry (a new map already holds it). Object lists (<see cref="Spaces"/>, <see cref="Areas"/>,
+/// <see cref="Openings"/>, <see cref="Features"/>, <see cref="Passages"/>, <see cref="Portals"/>,
+/// <see cref="Entities"/>, <see cref="ObjectLinks"/>) are referenced by id = index + 1; nothing is ever deleted from
+/// them (removed objects are tombstones, see <see cref="IMapObject.Removed"/>; iterate with
+/// <see cref="MapObjects.Live"/>). <see cref="Pieces"/> are output only and have no id.
 /// </para>
 /// <para>
 /// Map objects never hold strings directly: keys, tags, themes and builder names are indices into

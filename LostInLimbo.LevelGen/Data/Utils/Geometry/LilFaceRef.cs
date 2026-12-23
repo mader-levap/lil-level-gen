@@ -30,7 +30,7 @@ public readonly record struct LilFaceRef(LilPoint Cell, EnDimension Axis)
   }
 
   /// <summary>Get the cell on one side of the face.</summary>
-  /// <param name="side">Side A (minus neighbour) or B (owning cell).</param>
+  /// <param name="side">Side A (minus neighbor) or B (owning cell).</param>
   /// <returns><c>Cell - Axis</c> for A, <c>Cell</c> for B.</returns>
   /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="side"/> or <see cref="Axis"/> is not a defined value.</exception>
   public LilPoint GetCell(EnFaceSide side)

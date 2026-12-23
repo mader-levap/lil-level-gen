@@ -40,14 +40,14 @@ public readonly record struct LilOpeningPasses(bool Movement, bool Sight);
 
 /// <summary>
 /// Rigid transform (rotation, then translation; no scaling or mirroring) carrying positions and
-/// directions from a portal's <c>From</c> end to its <c>To</c> end, in the frames of their spaces (metres).
+/// directions from a portal's <c>From</c> end to its <c>To</c> end, in the frames of their spaces (meters).
 /// </summary>
 /// <param name="Rotation">Unit quaternion, applied first.</param>
-/// <param name="Translation">Translation in metres, applied after the rotation.</param>
+/// <param name="Translation">Translation in meters, applied after the rotation.</param>
 public readonly record struct LilPortalTransform(System.Numerics.Quaternion Rotation, System.Numerics.Vector3 Translation)
 {
   /// <summary>Map a position from the <c>From</c> space to the <c>To</c> space.</summary>
-  /// <param name="point">Position in the <c>From</c> end's space, metres.</param>
+  /// <param name="point">Position in the <c>From</c> end's space, meters.</param>
   /// <returns>The position in the <c>To</c> end's space.</returns>
   public System.Numerics.Vector3 TransformPoint(System.Numerics.Vector3 point) => System.Numerics.Vector3.Transform(point, Rotation) + Translation;
 

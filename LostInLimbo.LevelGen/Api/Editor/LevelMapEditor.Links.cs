@@ -16,7 +16,7 @@ public sealed partial class LevelMapEditor
   /// <summary>
   /// Link two different live objects (openings, features, entities). The link's kind says what it means:
   /// <see cref="EnObjectLinkKind.Bound"/> makes removing either end remove both; <see cref="EnObjectLinkKind.Joined"/>
-  /// makes two neighbouring openings one wider opening. The ends keep their order (by convention the owner first).
+  /// makes two neighboring openings one wider opening. The ends keep their order (by convention the owner first).
   /// Stamps the chunks of both ends, since realization may depend on links.
   /// </summary>
   /// <param name="spec">The link's caller-set fields.</param>
@@ -61,11 +61,11 @@ public sealed partial class LevelMapEditor
   public void RemoveLink(int id) => RemoveLink(GetLive(Map.ObjectLinks, id, "Link", nameof(id)));
 
   /// <summary>
-  /// Remove an object and every object reachable from it over live <see cref="EnObjectLinkKind.Bound"/> links, whatever
-  /// their kind, and from a support to the entities it carries. Every member is checked first (an opening must hold no
-  /// portal end), so a refused removal changes nothing; then the members are removed in reference order, and every live
-  /// link touching one of them is removed,
-  /// stamping its surviving end (a window loses its joined neighbour, so its piece changes). Deterministic.
+  /// Remove a live object and everything reachable from it (<see cref="BoundGroup"/>): objects of any kind over live
+  /// cascading links, and the entities a support carries. Every member is checked first (an opening must hold no portal
+  /// end), so a refused removal changes nothing; then the members are removed in reference order, and every live link
+  /// touching one of them, whatever the link's kind, is removed, stamping its surviving end (a window loses its joined
+  /// neighbor, so its piece changes). Deterministic.
   /// </summary>
   /// <param name="start">A live object.</param>
   /// <returns>The removed objects, sorted by kind, then id.</returns>
@@ -98,8 +98,8 @@ public sealed partial class LevelMapEditor
 
   /// <summary>
   /// The live object and every live object reachable from it over live cascading links
-  /// (<see cref="ObjectLinkRules.Cascades"/>) and from supports to what they carry, sorted. Breadth-first over the sorted link index, so the result never
-  /// depends on hash order.
+  /// (<see cref="ObjectLinkRules.Cascades"/>) and from supports to what they carry, in reference order (by kind, then
+  /// id), so the result never depends on hash order.
   /// </summary>
   private List<LilMapObjectRef> BoundGroup(LilMapObjectRef start)
   {

@@ -24,7 +24,7 @@ internal sealed class StyleResolver(PropMain propMain, PropData propData)
   {
     return CnfStyle.Default with
     {
-      // For now nothing in style configuration.      
+      // For now nothing in style configuration.
     };
   }
 }

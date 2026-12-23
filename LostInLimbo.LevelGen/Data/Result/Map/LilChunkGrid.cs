@@ -11,8 +11,8 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 /// </summary>
 /// <remarks>
 /// The dictionary is used for lookup only; every enumeration goes through <see cref="SortedKeys"/> or
-/// <see cref="SortedChunks"/>, so dictionary order is never observed. <see cref="SortedKeys"/> is rebuilt eagerly when a chunk is
-/// added, never lazily on read, so concurrent readers of a published world see no hidden writes.
+/// <see cref="SortedChunks"/>, so dictionary order is never observed. <see cref="SortedKeys"/> is rebuilt eagerly when
+/// a chunk is added, never lazily on read, so concurrent readers of a published world see no hidden writes.
 /// Chunks are never freed.
 /// </remarks>
 /// <typeparam name="TChunk">Chunk type.</typeparam>

@@ -32,7 +32,8 @@ public sealed partial class LevelMapEditor
   /// <param name="spaceId">Id of a live space.</param>
   /// <param name="box">Box within the coordinate limits.</param>
   /// <param name="areaId">0 (free void), or a live leaf area of this space.</param>
-  /// <exception cref="ArgumentException">The space or area is unknown or removed, the area lies in another space, or the box is invalid or outside the limits.</exception>
+  /// <exception cref="ArgumentException">The space or area is unknown or removed, the area lies in another space, or
+  /// the box is invalid or outside the limits.</exception>
   /// <exception cref="InvalidOperationException">The area has live children.</exception>
   public void FillOwners(int spaceId, LilBox box, int areaId)
   {

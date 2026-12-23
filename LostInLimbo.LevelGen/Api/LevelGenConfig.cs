@@ -6,17 +6,17 @@ using LostInLimbo.LevelGen.Internal.Prop;
 namespace LostInLimbo.LevelGen.Api;
 
 /// <summary>
-/// Generates full configuration dataset based on given property dataset.
+/// Generates a full generation configuration from a property dataset.
 /// </summary>
 public static class LevelGenConfig
 {
   /// <summary>
-  /// Create generation configuration based on given property dataset.
+  /// Create a generation configuration based on the given property dataset.
   /// </summary>
   /// <remarks>
   /// Deterministic when <see cref="PropMain.TextSeed"/> is set: the same property dataset always generates
-  /// identical configuration. Without a text seed, the clock is used and every call generates different
-  /// configuration (within constraints defined in properties).
+  /// an identical configuration. Without a text seed, the clock is used and every call generates a different
+  /// configuration (within the constraints defined by the properties).
   /// </remarks>
   /// <param name="propMain">Property dataset.</param>
   /// <returns>Generated configuration.</returns>

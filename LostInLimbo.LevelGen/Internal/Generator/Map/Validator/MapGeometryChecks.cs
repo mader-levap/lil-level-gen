@@ -31,7 +31,7 @@ internal static class MapGeometryChecks
   /// <param name="map">Map that passed stages 1 and 2 without errors.</param>
   /// <param name="issues">Collector receiving the issues.</param>
   /// <param name="cancellationToken">Token checked between checks and once per chunk.</param>
-  /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+  /// <exception cref="OperationCanceledException">The token was canceled.</exception>
   public static void Check(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     MapChecks.RunChecks(
@@ -53,10 +53,13 @@ internal static class MapGeometryChecks
 
   #region Tables
 
-  /// <summary>String 0 is empty; no string appears twice.</summary>
+  /// <summary>String 0 exists and is empty; no string appears twice.</summary>
   private static void CheckStrings(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
-    if (map.Strings[0].Length != 0)
+    // References alone don't prove string 0 exists: a map without table entries and objects has none.
+    if (map.Strings.Count == 0)
+      issues.Error(EnIssueCode.MapStringZeroNotEmpty, "The string table has no entries; string 0 must be the empty string.", LilIssueSubject.String(0));
+    else if (map.Strings[0].Length != 0)
       issues.Error(EnIssueCode.MapStringZeroNotEmpty, $"String 0 is \"{map.Strings[0]}\"; it must be empty.", LilIssueSubject.String(0));
 
     var first = new Dictionary<string, int>(map.Strings.Count, StringComparer.Ordinal);

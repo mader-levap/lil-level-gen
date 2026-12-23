@@ -46,10 +46,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors;
 /// The hard cap <see cref="LilNode.MaxEdges"/> is observed for every host pick and every
 /// passage endpoint: a node whose current relationship count already reached its cap is
 /// never picked (a negative cap means no limit), and secrets capped at one passage
-/// (<see cref="CnfProcRelSecretsOpt.MaxEdges"/>) never get the two-passage layout. When the nesting roll hits but every
-/// secret is full, the pass falls back to ordinary hosts; when no host of any kind has
-/// capacity left, the pass stops early and the graph simply holds fewer secrets than
-/// requested.
+/// (<see cref="CnfProcRelSecretsOpt.MaxEdges"/>) never get the two-passage layout. When
+/// the nesting roll hits but every secret is full, the pass falls back to ordinary hosts;
+/// when no host of any kind has capacity left, the pass stops early and the graph simply
+/// holds fewer secrets than requested.
 /// </para>
 /// <para>
 /// Deterministic for the same graph contents, options and seed: the pass derives its own
@@ -302,7 +302,7 @@ internal sealed class ProcRelSecrets : AGraphProcessor<CnfProcRelSecretsOpt>
 
   /// <summary>
   /// Measures the relationship distance from a start node over an undirected view of the
-  /// graph - passage direction is ignored, so a one-way passage can be traversed backwards
+  /// graph - passage direction is ignored, so a one-way passage can be traversed backward
   /// - bounded at <see cref="CnfProcRelSecretsOpt.MaxExitDistance"/> hops.
   /// </summary>
   /// <param name="startId">Node to measure from.</param>

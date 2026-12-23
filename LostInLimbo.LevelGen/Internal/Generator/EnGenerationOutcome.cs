@@ -1,7 +1,7 @@
 namespace LostInLimbo.LevelGen.Internal.Generator;
 
 /// <summary>
-/// Outcome of a single generation run.
+/// Outcome of a single phase run (graph build or map step).
 /// </summary>
 /// <remarks>
 /// Distinguishes a failed <b>build</b> (graph/map may be partially mutated, world must be hidden)
@@ -10,7 +10,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator;
 /// </remarks>
 internal enum EnGenerationOutcome : byte
 {
-  /// <summary>The graph/map was built and validated successfully.</summary>
+  /// <summary>The graph/map was built, and passed its validation when one ran.</summary>
   Success,
 
   /// <summary>

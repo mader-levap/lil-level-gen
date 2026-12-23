@@ -58,12 +58,12 @@ public sealed partial class LevelMapEditor
   /// inner box has a corner not finite, min above max on an axis, or a corner outside the outer box.
   /// </exception>
   /// <exception cref="InvalidOperationException">
-  /// <see cref="FindFeatureConflicts"/> reports something: the feature doesn't fit its realized passage; a cell of the box is not empty; an opening has faces inside
-  /// the box; a mounted ladder or rope has no support; as drawn (staircases are fitted across their direction between
-  /// the walls beside them, wall ladders with a size of their own off their wall and along it, see <c>DrawnFit</c>),
-  /// the feature doesn't fit, overlaps a live feature, overlaps a live entity whose footprint misses its box, or spills
-  /// out of its box into a live reservation's box. The message joins every issue's message. Walls written later aren't
-  /// refused; the validator reports them.
+  /// <see cref="FindFeatureConflicts"/> reports something: the feature doesn't fit its realized passage; a cell of the
+  /// box is not empty; an opening has faces inside the box; a mounted ladder or rope has no support; as drawn
+  /// (staircases are fitted across their direction between the walls beside them, wall ladders with a size of their own
+  /// off their wall and along it, see <c>DrawnFit</c>), the feature doesn't fit, overlaps a live feature, overlaps a
+  /// live entity whose footprint misses its box, or spills out of its box into a live reservation's box. The message
+  /// joins every issue's message. Walls written later aren't refused; the validator reports them.
   /// </exception>
   public int AddFeature(LilFeatureSpec spec)
   {
@@ -109,8 +109,8 @@ public sealed partial class LevelMapEditor
   /// non-reservation entity whose drawn box it overlaps, the entity's root's footprint missing its box; or a
   /// reservation whose box its drawn box spills into, out of its own box.</item>
   /// </list>
-  /// The first four are independent and each is reported when it applies; the fit reads only faces outside the box, so
-  /// it is reported too. Not checked, as for <see cref="AddFeature"/>: the rise between floors
+  /// The first five are independent, so each is reported when it applies (the fit reads only faces outside the box).
+  /// Not checked, as for <see cref="AddFeature"/>: the rise between floors
   /// (<see cref="EnIssueCode.MapFeatureRiseUnfit"/>), which the validator reports.
   /// </remarks>
   /// <param name="spec">The feature's caller-set fields.</param>

@@ -8,7 +8,7 @@ namespace LostInLimbo.LevelGen.Internal.Status;
 internal static class EnGenResultExtensions
 {
   /// <summary>
-  /// Checks whether a run with this result exposes its world: only the stable terminal states
+  /// Checks whether a run with this result exposes its world: only the stable states
   /// <see cref="EnGenResult.Paused"/> (partial world), <see cref="EnGenResult.Finished"/>
   /// (complete world) and <see cref="EnGenResult.ValidationError"/> (the rejected graph or map, for
   /// debugging) do. Every other result hides the world.

@@ -7,7 +7,8 @@ public static class Mounts
 {
   /// <summary>Whether the mount names one of the four wall (X/Y) faces of a cell.</summary>
   /// <param name="mount">The mount.</param>
-  /// <returns><see langword="true"/> for <see cref="EnMount.XMinus"/>, <see cref="EnMount.XPlus"/>, <see cref="EnMount.YMinus"/> and <see cref="EnMount.YPlus"/>.</returns>
+  /// <returns><see langword="true"/> for <see cref="EnMount.XMinus"/>, <see cref="EnMount.XPlus"/>,
+  /// <see cref="EnMount.YMinus"/> and <see cref="EnMount.YPlus"/>.</returns>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="mount"/> is not a defined value.</exception>
   public static bool IsWall(this EnMount mount)
   {

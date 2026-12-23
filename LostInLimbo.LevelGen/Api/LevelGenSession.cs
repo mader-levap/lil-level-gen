@@ -52,12 +52,15 @@ public sealed class LevelGenSession
   /// </summary>
   private readonly object _runGate = new();
 
-  /// <summary>Id of the last run started from scratch or restored (<see cref="LilWorld.RunId"/>); 0 before the first. Written under <see cref="_runGate"/>.</summary>
+  /// <summary>
+  /// Id of the last run started from scratch or restored (<see cref="LilWorld.RunId"/>); 0 before the first. Written
+  /// under <see cref="_runGate"/>.
+  /// </summary>
   private long _lastRunId;
 
   /// <summary>
   /// Cancellation source of the run that currently holds the claim, or of the last run.
-  /// Retired (disposed and replaced) when a new run claims, and by <see cref="Clear"/>.
+  /// Retired (disposed and replaced) when a new run claims, and by <see cref="Restore"/> and <see cref="Clear"/>.
   /// </summary>
   private CancellationTokenSource? _runSource;
 
@@ -115,7 +118,7 @@ public sealed class LevelGenSession
   /// <param name="enRunKind">The kind of run.</param>
   /// <param name="config">Configuration data for level generation.</param>
   /// <param name="cancellationToken">
-  /// Optional external token. When cancelled, the run stops at its next checkpoint and reports
+  /// Optional external token. When canceled, the run stops at its next checkpoint and reports
   /// <see cref="EnGenResult.Cancelled"/>. The token is linked into a source owned by this call,
   /// so this method does not need to observe it again; pass it to <see cref="Resume"/> as well
   /// if subsequent runs should honor it too.
@@ -139,7 +142,7 @@ public sealed class LevelGenSession
 
     return ClaimAndRun(
       // The seed is final at this point (any clock fallback was baked in when the config
-      // was created), so the Running status reports it from the claim onwards.
+      // was created), so the Running status reports it from the claim onward.
       () => _statusStore.TryBeginRun(config.General.Seed),
       // Under the gate after the claim: each run from scratch takes the next id (see LilWorld.RunId).
       () => new LevelGenerator(enRunKind, config, _statusStore, ++_lastRunId, props),
@@ -149,9 +152,9 @@ public sealed class LevelGenSession
 
   /// <summary>
   /// Resume level generation, applying the given run kind to the next segment. The run keeps its
-  /// <see cref="LilWorld.RunId"/>.
-  /// Works only if generation is <b>paused</b> (run kind budget exhausted or an explicit
-  /// <see cref="Pause"/> request stopped the previous run).
+  /// <see cref="LilWorld.RunId"/>. Works only if generation is <b>paused</b>: the run kind's budget was
+  /// exhausted, an explicit <see cref="Pause"/> request stopped the previous segment, or a partial world
+  /// was restored (<see cref="Restore"/>).
   /// </summary>
   /// <param name="enRunKind">The kind of run.</param>
   /// <param name="cancellationToken">
@@ -257,7 +260,7 @@ public sealed class LevelGenSession
   /// <summary>
   /// Request cancellation of the run that is currently in flight.
   /// The worker stops at its next checkpoint and publishes <see cref="EnGenResult.Cancelled"/>;
-  /// the partial world of a cancelled run is discarded.
+  /// the partial world of a canceled run is discarded.
   /// </summary>
   /// <remarks>
   /// Best-effort: a run that reaches a terminal state concurrently may still report
@@ -265,7 +268,7 @@ public sealed class LevelGenSession
   /// <see cref="Pause"/> request that is already pending takes precedence over cancellation.
   /// Calling this when no run is in flight is a no-op.
   /// <para>
-  /// A paused session is not in flight, so it cannot be cancelled: this method returns
+  /// A paused session is not in flight, so it cannot be canceled: this method returns
   /// <see langword="false"/>, the status stays <see cref="EnGenResult.Paused"/> and
   /// <see cref="World"/> still returns the partial world. An external token given to
   /// <see cref="Start"/> or <see cref="Resume"/> is likewise not observed while paused. To
@@ -314,7 +317,7 @@ public sealed class LevelGenSession
   /// <see cref="EnGenResult.Cancelled"/>: pause takes precedence over cancellation.
   /// </para>
   /// <para>
-  /// Once paused, the run can no longer be cancelled (see <see cref="Cancel"/>); discard it
+  /// Once paused, the run can no longer be canceled (see <see cref="Cancel"/>); discard it
   /// with <see cref="Clear"/> or continue generation with <see cref="Resume"/>.
   /// </para>
   /// </remarks>
@@ -465,12 +468,12 @@ public sealed class LevelGenSession
   /// </summary>
   /// <remarks>
   /// The method returns a world only for stable states:
-  /// <see cref="EnGenResult.Paused"/> (partial results of an Area or Step run),
+  /// <see cref="EnGenResult.Paused"/> (the partial world of a paused or restored run),
   /// <see cref="EnGenResult.Finished"/> (complete world) and
   /// <see cref="EnGenResult.ValidationError"/> (the rejected graph, so a consumer can debug
   /// the failed checks reported in <see cref="GenerationStatus.ValidationIssues"/>).
   /// It returns <see langword="null"/> while running, after <see cref="EnGenResult.Error"/>
-  /// (partial world must not be used), after <see cref="EnGenResult.Cancelled"/> (cancelled
+  /// (partial world must not be used), after <see cref="EnGenResult.Cancelled"/> (canceled
   /// runs discard their partial world), and before the first run. Status and world are sampled
   /// as one pair, so a returned world always belongs to the status this call observed (and
   /// that snapshot's publish guarantees the final data is visible to the caller), never to
@@ -610,7 +613,7 @@ public sealed class LevelGenSession
 
   /// <summary>
   /// Creates the cancellation source for a new run. When the caller supplied an external token,
-  /// the source is linked to it, so cancelling that token cancels the run as well.
+  /// the source is linked to it, so canceling that token cancels the run as well.
   /// </summary>
   /// <param name="externalToken">Optional caller-owned token. May be <see cref="CancellationToken.None"/>.</param>
   /// <returns>A fresh source; the caller owns it until it is installed via <see cref="InstallRunState"/>.</returns>

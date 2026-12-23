@@ -48,13 +48,13 @@ internal static class DrawnOverlapRules
   /// <param name="Type">Its entity type.</param>
   /// <param name="Drawn">Its drawn box: its box moved by its shift.</param>
   /// <param name="Box">The box it is tested with against entities: <see cref="Drawn"/>, grown when a body on the grid nears a wall.</param>
-  /// <param name="Min">Minimum corner of <see cref="Box"/>'s axis-aligned box, metres.</param>
-  /// <param name="Max">Maximum corner of <see cref="Box"/>'s axis-aligned box, metres.</param>
+  /// <param name="Min">Minimum corner of <see cref="Box"/>'s axis-aligned box, meters.</param>
+  /// <param name="Max">Maximum corner of <see cref="Box"/>'s axis-aligned box, meters.</param>
   /// <param name="Flat">The plane it lies flat in (see the remarks of <see cref="DrawnOverlapRules"/>), or null.</param>
   /// <param name="RootCells">The footprint of its root (itself when it isn't carried): the cells its chain uses.</param>
   /// <param name="Cells">Its own footprint.</param>
-  /// <param name="DrawnMin">Minimum corner of <see cref="Drawn"/>'s axis-aligned box (never grown), metres.</param>
-  /// <param name="DrawnMax">Maximum corner of <see cref="Drawn"/>'s axis-aligned box (never grown), metres.</param>
+  /// <param name="DrawnMin">Minimum corner of <see cref="Drawn"/>'s axis-aligned box (never grown), meters.</param>
+  /// <param name="DrawnMax">Maximum corner of <see cref="Drawn"/>'s axis-aligned box (never grown), meters.</param>
   internal sealed record Participant(LilEntity Entity, LilEntityType Type, OrientedBox Drawn, OrientedBox Box, Vector3 Min, Vector3 Max,
     (EnDimension Axis, float Level)? Flat, LilBox RootCells, LilBox Cells, Vector3 DrawnMin, Vector3 DrawnMax);
 
@@ -89,7 +89,7 @@ internal static class DrawnOverlapRules
 
   /// <summary>
   /// Whether two participants in one space overlap (see the remarks of <see cref="DrawnOverlapRules"/>), and where: the
-  /// cell holding the centre of their axis-aligned boxes' intersection.
+  /// cell holding the center of their axis-aligned boxes' intersection.
   /// </summary>
   /// <param name="first">One participant.</param>
   /// <param name="second">The other, in the same space.</param>
@@ -121,11 +121,11 @@ internal static class DrawnOverlapRules
   internal static LilBox GrowByOne(LilBox cells) =>
     new(new LilPoint(cells.Min.X - 1, cells.Min.Y - 1, cells.Min.Z - 1), new LilPoint(cells.Size.X + 2, cells.Size.Y + 2, cells.Size.Z + 2));
 
-  /// <summary>The cell holding the centre of two participants' axis-aligned boxes' intersection.</summary>
+  /// <summary>The cell holding the center of two participants' axis-aligned boxes' intersection.</summary>
   private static LilPoint OverlapCell(Participant first, Participant second)
   {
-    var centre = (Vector3.Max(first.Min, second.Min) + Vector3.Min(first.Max, second.Max)) / 2;
-    return new LilPoint((int)MathF.Floor(centre.X), (int)MathF.Floor(centre.Y), (int)MathF.Floor(centre.Z));
+    var center = (Vector3.Max(first.Min, second.Min) + Vector3.Min(first.Max, second.Max)) / 2;
+    return new LilPoint((int)MathF.Floor(center.X), (int)MathF.Floor(center.Y), (int)MathF.Floor(center.Z));
   }
 
   /// <summary>
@@ -178,8 +178,8 @@ internal static class DrawnOverlapRules
   /// <summary>The plane a flat surface entity lies in (its mount's axis and drawn coordinate), or null when it isn't flat.</summary>
   /// <param name="entity">The entity.</param>
   /// <param name="type">Its entity type.</param>
-  /// <param name="min">Minimum corner of its (drawn) axis-aligned box, metres.</param>
-  /// <param name="max">Maximum corner of its (drawn) axis-aligned box, metres.</param>
+  /// <param name="min">Minimum corner of its (drawn) axis-aligned box, meters.</param>
+  /// <param name="max">Maximum corner of its (drawn) axis-aligned box, meters.</param>
   /// <returns>The plane, or null.</returns>
   internal static (EnDimension Axis, float Level)? FlatPlane(LilEntity entity, LilEntityType type, Vector3 min, Vector3 max)
   {
@@ -209,7 +209,7 @@ internal static class DrawnOverlapRules
     return true;
   }
 
-  /// <summary>A flat box as a rectangle in the plane: its centre, its two in-plane axes and their half extents.</summary>
+  /// <summary>A flat box as a rectangle in the plane: its center, its two in-plane axes and their half extents.</summary>
   private static (Vector2 Center, Vector2[] Axes, float[] Halves) InPlane(OrientedBox box, EnDimension normal)
   {
     // Drop the local axis most along the normal; the other two span the rectangle.

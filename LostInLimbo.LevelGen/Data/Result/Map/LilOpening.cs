@@ -31,7 +31,7 @@ public sealed record LilOpening : IMapObject
   public LilInset Inset { get; set; }
 
   /// <summary>
-  /// How far the frame stands out of the wall's surface, the same on both sides, metres: finite, at least 0 and below
+  /// How far the frame stands out of the wall's surface, the same on both sides, meters: finite, at least 0 and below
   /// 0.5. 0 = flush, or no frame. Things beside the opening are drawn clear of it.
   /// </summary>
   public float FrameProtrusion { get; set; }

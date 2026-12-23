@@ -48,10 +48,10 @@ internal enum EnCoverRole : byte
 /// </remarks>
 internal sealed class HiddenSides
 {
-  /// <summary>Lengths up to this (metres) are nothing.</summary>
+  /// <summary>Lengths up to this (meters) are nothing.</summary>
   private const float Epsilon = MapTolerances.PositionEpsilon;
 
-  /// <summary>How far around a box its neighbours are looked up, metres; above <see cref="Epsilon"/>, so rounding loses none.</summary>
+  /// <summary>How far around a box its neighbors are looked up, meters; above <see cref="Epsilon"/>, so rounding loses none.</summary>
   private const float Reach = 2 * Epsilon;
 
   /// <summary>Number of axes, and so of coordinates per corner.</summary>
@@ -75,7 +75,7 @@ internal sealed class HiddenSides
   /// <summary>Role per box.</summary>
   private EnCoverRole[] _roles;
 
-  /// <summary>Per box, the last box whose neighbours it was collected for, plus 1; 0 for none.</summary>
+  /// <summary>Per box, the last box whose neighbors it was collected for, plus 1; 0 for none.</summary>
   private int[] _seen;
 
   /// <summary>Per bucket, its last entry plus 1; 0 when empty.</summary>
@@ -93,7 +93,7 @@ internal sealed class HiddenSides
   /// <summary>Number of entries: one per box and cell it lies in.</summary>
   private int _entries;
 
-  /// <summary>Neighbours of the box asked for.</summary>
+  /// <summary>Neighbors of the box asked for.</summary>
   private int[] _near = new int[32];
 
   /// <summary>Covered parts of the side looked at (<see cref="RectSize"/> coordinates each).</summary>
@@ -127,8 +127,8 @@ internal sealed class HiddenSides
   public int Count { get; private set; }
 
   /// <summary>Add a box. All boxes must be added before the first <see cref="Of"/> that should see them.</summary>
-  /// <param name="min">Minimum corner, metres; finite.</param>
-  /// <param name="max">Maximum corner, metres; finite and at least <paramref name="min"/> on every axis.</param>
+  /// <param name="min">Minimum corner, meters; finite.</param>
+  /// <param name="max">Maximum corner, meters; finite and at least <paramref name="min"/> on every axis.</param>
   /// <param name="role">What it covers.</param>
   /// <param name="finishes">Finishes of its sides; they only decide between otherwise equal boxes.</param>
   /// <returns>Its index, for <see cref="Of"/>.</returns>
@@ -170,7 +170,7 @@ internal sealed class HiddenSides
     return (EnPieceSides)sides;
   }
 
-  #region Neighbours
+  #region Neighbors
 
   /// <summary>Fill <see cref="_near"/> with the covering boxes that touch or overlap a box.</summary>
   /// <returns>Their number.</returns>
@@ -182,7 +182,7 @@ internal sealed class HiddenSides
     var (x0, x1, y0, y1, z0, z1) = (Floor(minX), Floor(maxX), Floor(minY), Floor(maxY), Floor(minZ), Floor(maxZ));
     var mask = _buckets.Length - 1;
     var stamp = box + 1;
-    _seen[box] = stamp; // not its own neighbour
+    _seen[box] = stamp; // not its own neighbor
     var count = 0;
     for (var z = z0; z <= z1; z++)
     for (var y = y0; y <= y1; y++)
@@ -238,7 +238,7 @@ internal sealed class HiddenSides
     Array.Resize(ref _seen, size);
   }
 
-  /// <summary>Hash of a cell; neighbouring cells get different buckets.</summary>
+  /// <summary>Hash of a cell; neighboring cells get different buckets.</summary>
   private static int Hash(int x, int y, int z) => unchecked(x + y * 73 + z * 5167);
 
   /// <summary>The cell coordinate a coordinate lies in.</summary>
@@ -263,7 +263,7 @@ internal sealed class HiddenSides
   /// <param name="box">The box.</param>
   /// <param name="axis">Axis the side is perpendicular to (0 X, 1 Y, 2 Z).</param>
   /// <param name="atMax">Whether it is the side at the maximum.</param>
-  /// <param name="near">Number of neighbours in <see cref="_near"/>.</param>
+  /// <param name="near">Number of neighbors in <see cref="_near"/>.</param>
   private bool IsHidden(int box, int axis, bool atMax, int near)
   {
     var at = box * Axes;

@@ -37,10 +37,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Validator;
 /// <see cref="LilNode.MaxEdges"/> hard cap.</item>
 /// <item>Reachability: conditioned passages the player can reach but never satisfy (softlocks);
 /// mandatory objectives trapped behind or stranded by one-way passages, and keys a player may
-/// leave behind before crossing one; unreachable exits,
-/// starts that cannot reach an exit and leftover unreachable nodes. All three checks run, so
-/// one root cause may be reported by several of them. The one-way checks are skipped entirely
-/// when no exit is reachable at all, since then they have nothing to measure.</item>
+/// leave behind before crossing one; unreachable exits, starts that cannot reach an exit and
+/// leftover unreachable nodes. All three checks run, so one root cause may be reported by
+/// several of them. The one-way checks are skipped entirely when no exit is reachable at all,
+/// since then they have nothing to measure.</item>
 /// </list>
 /// <para>
 /// A conditioned edge wholly inside an unreachable branch is never a softlock - the player
@@ -57,8 +57,12 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Validator;
 /// Optimizations will be done later. Main issues:
 /// </para>
 /// <list type="bullet">
-/// <item><b>CheckTraversals()</b>: O(N·E). Condition-aware fixpoint rescans all edges each iteration; a long chain floods one node/iteration → O(N²) edge scans.</item>
-/// <item><b>CheckGoalBeatability()</b>: O(K·((V+E) + N·E)). Per reachable one-way edge: a now-linear structural flood (adjacency list, see <see cref="FloodStructural"/>) plus a full condition-aware excluding flood that still rescans all edges per iteration; chained one-ways → quadratic in edges. The stranded-key check adds one condition-aware flood per node holding a referenced solution, plus one from the far side.</item>
+/// <item><b>CheckTraversals()</b>: O(N·E). Condition-aware fixpoint rescans all edges each iteration; a long chain
+/// floods one node/iteration → O(N²) edge scans.</item>
+/// <item><b>CheckGoalBeatability()</b>: O(K·((V+E) + N·E)). Per reachable one-way edge: a now-linear structural flood
+/// (adjacency list, see <see cref="FloodStructural"/>) plus a full condition-aware excluding flood that still rescans
+/// all edges per iteration; chained one-ways → quadratic in edges. The stranded-key check adds one condition-aware
+/// flood per node holding a referenced solution, plus one from the far side.</item>
 /// </list>
 /// </remarks>
 /// <param name="graph">Graph to verify.</param>
@@ -108,7 +112,7 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
   /// all is decided by the caller (<see cref="CnfValidGraphOpt.Enabled"/>).
   /// </returns>
   /// <param name="cancellationToken">Token checked between checks and inside the quadratic ones.</param>
-  /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+  /// <exception cref="OperationCanceledException">The token was canceled.</exception>
   public LilResult Validate(CancellationToken cancellationToken = default)
   {
     ResetState();
@@ -329,14 +333,14 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
   /// Checks that crossing a reachable one-way passage can never softlock the player. For
   /// every reachable one-way passage the level must stay beatable in at least one of two
   /// ways: the whole level can still be won without ever crossing it (a voluntary dead
-  /// end stays legal), or the far side alone still holds everything a winning playthrough
-  /// needs - every mandatory <see cref="EnPoiType.Goal"/> POI and an
-  /// <see cref="EnPoiType.Exit"/> POI. A forced crossing whose far side never reaches an
-  /// exit is reported as a trapped mandatory POI; a forced crossing that leaves reachable
-  /// mandatory goals on the near side reports each of them as stranded. Visiting a goal
-  /// node does not complete its objective - the player may walk through without doing it -
-  /// so crossing the point of no return can leave an incomplete mandatory objective out of
-  /// reach while the exit refuses to work.
+  /// end, legal only while <see cref="CnfValidGraphOpt.AllowOneWayDeadEnds"/> is on), or the
+  /// far side alone still holds everything a winning playthrough needs - every mandatory
+  /// <see cref="EnPoiType.Goal"/> POI and an <see cref="EnPoiType.Exit"/> POI. A forced
+  /// crossing whose far side never reaches an exit is reported as a trapped mandatory POI; a
+  /// forced crossing that leaves reachable mandatory goals on the near side reports each of
+  /// them as stranded. Visiting a goal node does not complete its objective - the player may
+  /// walk through without doing it - so crossing the point of no return can leave an
+  /// incomplete mandatory objective out of reach while the exit refuses to work.
   /// Keys are treated the same way: whoever crosses holds only the solutions lying on every
   /// route to the passage, so the far side must reach an exit and its mandatory goals with
   /// those and whatever it holds itself; every solution it still lacks is reported as stranded
@@ -455,15 +459,15 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
   /// Checks that a player crossing a one-way passage with only the solutions they are forced
   /// to hold can still finish on the far side: reach an exit and every mandatory goal node of
   /// the far side that the main flood reaches - or walk back to where they crossed, which
-  /// leaves nothing behind. Otherwise reports every solution that a blocked
-  /// door at the edge of that far-side flood needs, the far side lacks and the main flood
-  /// collects - once per solution, in edge list order. A door that needs only uncollectable
-  /// solutions is left to <see cref="CheckTraversals"/>.
+  /// leaves nothing behind. Otherwise reports every solution that a blocked door at the edge of
+  /// that far-side flood needs, the far side lacks and the main flood collects - once per
+  /// solution, in edge list order. A door that needs only uncollectable solutions is left to
+  /// <see cref="CheckTraversals"/>.
   /// </summary>
   /// <remarks>
   /// Held when crossing are the POIs of <see cref="LilEdge.From"/> and of every node nobody
-  /// can cross without visiting (see <see cref="CollectForcedPois"/>). Conservative: when every route passes
-  /// one of several key rooms but no single one, none of their keys counts as held.
+  /// can cross without visiting (see <see cref="CollectForcedPois"/>). Conservative: when every
+  /// route passes one of several key rooms but no single one, none of their keys counts as held.
   /// </remarks>
   /// <param name="edge">Reachable one-way passage.</param>
   /// <param name="farSide">Node ids structurally reachable beyond the passage.</param>
@@ -515,12 +519,12 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
   /// </summary>
   private void CheckExits()
   {
-    // Every start must be able to reach at least one exit. Walk backwards from the
+    // Every start must be able to reach at least one exit. Walk backward from the
     // exits along the passages: a node can reach an exit when it can step (forward
     // along any passage, or backward along a bidirectional one) into a node already
     // known to reach an exit.
     var canReachExit = new HashSet<Guid>();
-    FloodBackwardsFromExits(canReachExit);
+    FloodBackwardFromExits(canReachExit);
 
     // Node list order, not hash-set order, keeps the issue list deterministic.
     foreach (var node in _graph!.Nodes)
@@ -571,8 +575,8 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
 
   /// <summary>Floods a node and everything structurally reachable from it: bidirectional
   /// passages both ways, one-way passages forward only, conditions ignored and no POIs
-  /// collected. Used by the goal-beatability check to model the region beyond a
-  /// point of no return.</summary>
+  /// collected. Used by the goal-beatability check to model the region beyond a point of no
+  /// return.</summary>
   /// <param name="reached">Set of ids of reached nodes.</param>
   /// <param name="startNodeId">Node to flood from.</param>
   private void FloodStructural(HashSet<Guid> reached, Guid startNodeId)
@@ -590,11 +594,11 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
   }
 
   /// <summary>
-  /// Key-door flood from every start node (or the given origins) until no new node becomes reachable: open passages
-  /// are walked forward, bidirectional ones also backward, and every flooded node's POIs are
-  /// collected on arrival. With <paramref name="excluded"/> the flood models a playthrough that
-  /// stays on the near side of a point of no return: excluded nodes are never entered, so their
-  /// POIs are never collected.
+  /// Key-door flood from every start node (or the given origins) until no new node becomes
+  /// reachable: open passages are walked forward, bidirectional ones also backward, and every
+  /// flooded node's POIs are collected on arrival. With <paramref name="excluded"/> the flood
+  /// models a playthrough that stays on the near side of a point of no return: excluded nodes
+  /// are never entered, so their POIs are never collected.
   /// </summary>
   /// <param name="reached">Receives the ids of the reached nodes.</param>
   /// <param name="excluded">Node ids the flood must never enter, e.g. the far side of a one-way; <see langword="null"/> excludes nothing.</param>
@@ -817,14 +821,14 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
 
   /// <summary>
   /// Fills <paramref name="reached"/> with every node that can reach at least one exit,
-  /// walking backwards along the passages from the exit nodes. A node can reach an exit
+  /// walking backward along the passages from the exit nodes. A node can reach an exit
   /// when it can step forward along any passage, or backward along a bidirectional
   /// passage, into a node already known to reach an exit. Mirrors the traversal rules of
   /// the forward flood, so one-way passages only carry reachability in their forward
   /// sense. Deterministic: edges are scanned in list order.
   /// </summary>
   /// <param name="reached">Node ids that can reach an exit.</param>
-  private void FloodBackwardsFromExits(HashSet<Guid> reached)
+  private void FloodBackwardFromExits(HashSet<Guid> reached)
   {
     foreach (var exitId in _exitNodeIds)
       reached.Add(exitId);
@@ -853,7 +857,7 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
   /// <param name="flooded">Set of ids of flooded nodes.</param>
   /// <param name="collectedPois">Set of ids of found POIs.</param>
   /// <param name="nodeId">Node identifier.</param>
-  /// <returns>True if the flood was successful, otherwise false.</returns>
+  /// <returns>True when the node was newly flooded, false when it already was.</returns>
   private bool FloodNode(HashSet<Guid> flooded, HashSet<Guid> collectedPois, Guid nodeId)
   {
     if (!flooded.Add(nodeId)) return false;

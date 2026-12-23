@@ -106,6 +106,20 @@ public sealed class MapGeometryChecksTests
     }
 
     [Fact]
+    public void EmptyStringTable_IsReported()
+    {
+      // Arrange: No strings, and no table entry or object that would reference one.
+      var map = new LilMap();
+      map.Strings.Clear();
+      map.BoundaryTypes.Clear();
+      map.Finishes.Clear();
+      map.EntityTypes.Clear();
+
+      // Act/Assert: The missing string 0 is reported instead of thrown over.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapStringZeroNotEmpty, LilIssueSubject.String(0));
+    }
+
+    [Fact]
     public void StringDuplicate_NamesBothIndices()
     {
       // Arrange: A repeated string.

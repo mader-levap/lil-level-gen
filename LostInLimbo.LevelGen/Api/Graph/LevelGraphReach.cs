@@ -82,7 +82,8 @@ public static class LevelGraphReach
   /// <param name="startNode">Node to walk from; must belong to <paramref name="graph"/>.</param>
   /// <param name="heldPois">Identifiers of the POIs (solutions) the player holds; empty for none.</param>
   /// <returns>Identifiers of the reachable nodes, always including <paramref name="startNode"/>.</returns>
-  /// <exception cref="ArgumentNullException"><paramref name="graph"/>, <paramref name="startNode"/> or <paramref name="heldPois"/> is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentNullException"><paramref name="graph"/>, <paramref name="startNode"/> or
+  /// <paramref name="heldPois"/> is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException"><paramref name="graph"/> has no node with the identifier of <paramref name="startNode"/>.</exception>
   public static IReadOnlyList<Guid> GetReachableNodes(LilGraph graph, LilNode startNode, IReadOnlyCollection<Guid> heldPois)
   {

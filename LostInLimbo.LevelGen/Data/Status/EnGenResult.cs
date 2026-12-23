@@ -8,8 +8,8 @@ namespace LostInLimbo.LevelGen.Data.Status;
 /// <see cref="Finished"/>, <see cref="ValidationError"/>, <see cref="Error"/> or <see cref="Cancelled"/>.
 /// <para>
 /// <see cref="Cancelled"/>, <see cref="ValidationError"/> and <see cref="Error"/> are terminal just
-/// like <see cref="Finished"/>: only a fresh <c>Start</c> can run again after them. Partial data
-/// of a cancelled run is discarded.
+/// like <see cref="Finished"/>: they cannot be resumed, only a fresh <c>Start</c> or a <c>Restore</c> of another world
+/// replaces them. Partial data of a canceled run is discarded.
 /// </para>
 /// <para>
 /// Unlike <see cref="Error"/>, <see cref="ValidationError"/> exposes the world built up to the
@@ -23,7 +23,11 @@ public enum EnGenResult : byte
   None,
   /// <summary>Generation is running at this moment.</summary>
   Running,
-  /// <summary>Generation paused. Can happen if the run kind is not <c>All</c> or if a pause was explicitly requested. Incomplete, but consistent map data is available.</summary>
+  /// <summary>
+  /// Generation paused. Can happen if the run kind is not <c>All</c>, if a pause was explicitly requested, or right
+  /// after restoring a world.
+  /// Incomplete, but consistent map data is available.
+  /// </summary>
   Paused,
   /// <summary>Generation finished successfully. Completed map data is available.</summary>
   Finished,
@@ -35,6 +39,6 @@ public enum EnGenResult : byte
   ValidationError,
   /// <summary>Generation failed. See <see cref="GenerationStatus.Error"/> for details.</summary>
   Error,
-  /// <summary>Generation was cancelled.</summary>
+  /// <summary>Generation was canceled.</summary>
   Cancelled,
 }

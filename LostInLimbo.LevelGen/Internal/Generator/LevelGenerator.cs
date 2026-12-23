@@ -21,7 +21,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator;
 /// <para>Updates the status during execution, so the consumer can show progress.</para>
 /// </summary>
 /// <remarks>
-/// Prepass and graph runs are real passes that complete within a single execution; the map
+/// Prepass, graph and finalization each complete within a single execution; the map
 /// phase advances one map builder step at a time (see <see cref="MainLoop"/>).
 /// Mutates its world in place on the worker thread; the live instance never leaves the worker:
 /// terminal publishes pair a frozen deep copy of it with a <see cref="EnGenResult.Paused"/>,
@@ -122,7 +122,8 @@ internal sealed class LevelGenerator
   /// <param name="config">Configuration data for level generation. Must not be <see langword="null"/> and must be valid.</param>
   /// <param name="statusStore">Store receiving status snapshots during execution.</param>
   /// <param name="runId">Id of the run, stored in <see cref="LilWorld.RunId"/> and never read; at least 1.</param>
-  /// <param name="props">Properties the config was generated from, stored in <see cref="LilWorldMeta.Props"/> and never read; may be <see langword="null"/>.</param>
+  /// <param name="props">Properties the config was generated from, stored in <see cref="LilWorldMeta.Props"/> and never
+  /// read; may be <see langword="null"/>.</param>
   /// <exception cref="ArgumentNullException">Status store is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="runId"/> is below 1.</exception>
   public LevelGenerator(
@@ -205,7 +206,7 @@ internal sealed class LevelGenerator
   /// </remarks>
   /// <returns>
   /// <see langword="true"/> if a run was in flight and the request was accepted;
-  /// <see langword="false"/> if no run is running (already finished, paused, cancelled,
+  /// <see langword="false"/> if no run is running (already finished, paused, canceled,
   /// failed, or never started), so there is nothing to pause.
   /// </returns>
   internal bool TryRequestPause()
@@ -284,17 +285,15 @@ internal sealed class LevelGenerator
 
   /// <summary>
   /// Publishes a terminal status snapshot for a run that is no longer executing, consuming any
-  /// pending pause request. A cancelled run ends through <see cref="TryPublishCancelled"/> instead.
+  /// pending pause request. A canceled run ends through <see cref="TryPublishCanceled"/> instead.
   /// </summary>
   /// <remarks>
-  /// Takes <see cref="_pauseGate"/> itself, so callers must not hold it:
-  /// the pause flag is cleared together with the publish, so a request accepted
-  /// by <see cref="TryRequestPause"/> always belongs to the run that publishes next, and no
+  /// Takes <see cref="_pauseGate"/> itself. The pause flag is cleared together with the publish, so a
+  /// request accepted by <see cref="TryRequestPause"/> always belongs to the run that publishes next, and no
   /// stale pause leaks into a later run. Paused, finished and validation-failed results (see
-  /// <see cref="EnGenResultExtensions.CarriesWorld"/>) carry
-  /// a frozen deep copy of this generator's world into the store (see <see cref="WorldCopy"/>),
-  /// so the live instance is never handed out and <c>World</c> reads status and world as one
-  /// unit; every other result hides the world by pairing with <see langword="null"/>.
+  /// <see cref="EnGenResultExtensions.CarriesWorld"/>) carry a frozen deep copy of this generator's world into
+  /// the store (see <see cref="WorldCopy"/>), so the live instance is never handed out and <c>World</c> reads
+  /// status and world as one unit; every other result hides the world by pairing with <see langword="null"/>.
   /// <para>A finished run reports a completion of exactly 1.0; every other result keeps the
   /// last completion reached (see <see cref="_completion"/>), so progress stops where the run stopped.</para>
   /// <para>Every result carries the validation issues collected so far (see <see cref="_validationIssues"/>).</para>
@@ -325,10 +324,10 @@ internal sealed class LevelGenerator
   /// request stays pending until <see cref="PublishTerminal"/> consumes it.
   /// </remarks>
   /// <returns>
-  /// True if the run was published as cancelled; false if a pause takes precedence, so nothing was
+  /// True if the run was published as canceled; false if a pause takes precedence, so nothing was
   /// published and the caller must end the run as <see cref="EnGenResult.Paused"/>.
   /// </returns>
-  private bool TryPublishCancelled()
+  private bool TryPublishCanceled()
   {
     lock (_pauseGate)
     {
@@ -359,7 +358,7 @@ internal sealed class LevelGenerator
   /// so a consumer can inspect the rejected graph (see <see cref="RunGraph"/>).
   /// </para>
   /// <para>
-  /// Cancellation is not a failure: when <paramref name="cancellationToken"/> is cancelled, the run
+  /// Cancellation is not a failure: when <paramref name="cancellationToken"/> is canceled, the run
   /// stops at its next checkpoint and reports <see cref="EnGenResult.Cancelled"/> with a
   /// <see langword="null"/> error instead. An explicit pause request (see
   /// <see cref="TryRequestPause"/>) has precedence over cancellation: a run with both pending
@@ -387,15 +386,15 @@ internal sealed class LevelGenerator
       EnGenResult genResult;
       try
       {
-        // First checkpoint: a token cancelled before the run got going ends it right away.
+        // First checkpoint: a token canceled before the run got going ends it right away.
         cancellationToken.ThrowIfCancellationRequested();
         genResult = RunGeneration(cancellationToken);
       }
       catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
       {
-        // Only our own token maps to Cancelled; an unrelated OperationCanceledException
+        // Only our own token maps to Canceled; an unrelated OperationCanceledException
         // still falls through to the generic handler below and reports an error.
-        if (TryPublishCancelled()) return;
+        if (TryPublishCanceled()) return;
 
         // A pause takes precedence, so the world gets published: realize it like any other stop in the map phase.
         if (_world.Phase == EnPhase.Map) NewMapGenerator().Realize();
@@ -456,22 +455,22 @@ internal sealed class LevelGenerator
 
   /// <summary>
   /// Step-boundary checkpoint shared by every phase: ends the run on a pending pause or a
-  /// cancelled token before the next step starts.
+  /// canceled token before the next step starts.
   /// </summary>
   /// <remarks>
   /// The pause is checked first, so a run with both pending stops as a pause here; a
   /// cancellation seen here or elsewhere still gives way to a pause requested before
-  /// <see cref="TryPublishCancelled"/> ends the run.
+  /// <see cref="TryPublishCanceled"/> ends the run.
   /// </remarks>
   /// <param name="cancellationToken">Token governing this run.</param>
   /// <returns>True when a pause is pending and the run should end.</returns>
-  /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is cancelled.</exception>
+  /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is canceled.</exception>
   private bool StopRequested(CancellationToken cancellationToken)
   {
     // Pause checkpoint: a request pending before the next step starts ends the run.
     if (_pauseRequested) return true;
     StopCheckTestHook?.Invoke();
-    // Cancellation checkpoint: a token cancelled before the next step starts ends the run.
+    // Cancellation checkpoint: a token canceled before the next step starts ends the run.
     cancellationToken.ThrowIfCancellationRequested();
     return false;
   }
@@ -568,7 +567,7 @@ internal sealed class LevelGenerator
     // Are we in the correct phase?
     if (_world.Phase != EnPhase.Map) return true;
 
-    // Maximum number of steps this execution may add; real passes will budget work differently.
+    // Maximum number of steps this execution may add; Area and Step both allow one.
     var maxStepsThisRun = _enRunKind == EnRunKind.All ? int.MaxValue : 1;
 
     // One generator (and so one editor) for the whole call: only its steps change the map until it returns.
@@ -681,8 +680,8 @@ internal sealed class LevelGenerator
   /// </summary>
   /// <remarks>
   /// When <see cref="CnfDebug.EndAtPhase"/> names the finished phase, the run stops here as if
-  /// paused at the start of next phase. The stop fires only on the transition, so
-  /// a resumed run never finishes that phase again and continues normally.
+  /// paused at the start of the next phase. The stop fires only on the transition, so a
+  /// resumed run never finishes that phase again and continues normally.
   /// <para>Publishes the progress of the start of <paramref name="next"/>.</para>
   /// </remarks>
   /// <param name="finished">Phase that just finished.</param>

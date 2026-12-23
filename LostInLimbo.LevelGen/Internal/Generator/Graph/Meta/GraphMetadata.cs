@@ -39,7 +39,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Meta;
 /// references are skipped rather than thrown.
 /// </para>
 /// <para>Deterministic: flood results are sets and lists are filled in ascending POI order.</para>
-/// <para>Costly: may take noticeable amount of time for large graphs in certain circumstances.</para>
+/// <para>Costly: may take a noticeable amount of time for large graphs with many required POIs.</para>
 /// </remarks>
 internal sealed class GraphMetadata(LilGraph? graph)
 {
@@ -54,7 +54,7 @@ internal sealed class GraphMetadata(LilGraph? graph)
   /// Existing entries are replaced, so calling the pass twice yields the same result.
   /// </summary>
   /// <param name="cancellationToken">Token checked before every flood.</param>
-  /// <exception cref="OperationCanceledException">The token was cancelled; metadata may be partial.</exception>
+  /// <exception cref="OperationCanceledException">The token was canceled; metadata may be partial.</exception>
   public void Generate(CancellationToken cancellationToken = default)
   {
     var graph = _graph;

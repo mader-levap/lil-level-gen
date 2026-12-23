@@ -25,7 +25,7 @@ public sealed record LilOpeningSpec
   public LilInset Inset { get; init; }
 
   /// <summary>
-  /// How far the frame stands out of the wall's surface, the same on both sides, metres: finite, at least 0 and below
+  /// How far the frame stands out of the wall's surface, the same on both sides, meters: finite, at least 0 and below
   /// 0.5. 0 = flush, or no frame.
   /// </summary>
   public float FrameProtrusion { get; init; }

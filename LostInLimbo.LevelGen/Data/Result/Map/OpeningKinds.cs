@@ -26,7 +26,8 @@ public static class OpeningKinds
   }
 
   /// <summary>
-  /// Whether an opening of this kind may lie on faces of the given axis: doorways and arches only on X/Y faces, hatches only on Z faces, windows, holes and vents on any.
+  /// Whether an opening of this kind may lie on faces of the given axis: doorways and arches only on X/Y faces, hatches
+  /// only on Z faces, windows, holes and vents on any.
   /// </summary>
   /// <param name="kind">Opening kind.</param>
   /// <param name="axis">Axis (normal) of the opening's faces.</param>

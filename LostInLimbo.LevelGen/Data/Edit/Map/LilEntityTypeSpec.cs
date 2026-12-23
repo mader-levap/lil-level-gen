@@ -18,17 +18,17 @@ public sealed record LilEntityTypeSpec
   /// <summary>Semantic key, e.g. "ent.lamp.standing"; non-empty.</summary>
   public string Key { get; init; } = "";
 
-  /// <summary>Minimum corner of the local box, metres, relative to the pivot; finite and within the coordinate limits.</summary>
+  /// <summary>Minimum corner of the local box, meters, relative to the pivot; finite and within the coordinate limits.</summary>
   public Vector3 BoxMin { get; init; }
 
   /// <summary>
-  /// Maximum corner of the local box, metres, relative to the pivot; finite, within the coordinate limits and
+  /// Maximum corner of the local box, meters, relative to the pivot; finite, within the coordinate limits and
   /// at least <see cref="BoxMin"/> on every axis (greater on every axis for <see cref="EnOccupancy.Body"/>).
   /// </summary>
   public Vector3 BoxMax { get; init; }
 
   /// <summary>
-  /// Minimum corner of the inner box (how far the drawn box may clip into walls and slabs), metres, relative to the
+  /// Minimum corner of the inner box (how far the drawn box may clip into walls and slabs), meters, relative to the
   /// pivot; finite, at most <see cref="InnerMax"/> on every axis and within the box. Null means <see cref="BoxMin"/>:
   /// the type doesn't clip.
   /// </summary>

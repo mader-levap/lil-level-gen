@@ -10,7 +10,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 /// <remarks>
 /// <para>
 /// For each axis it counts how many counted cells lie at each coordinate. Adding a cell beyond an
-/// edge extends the box; when an edge layer's count drops to 0, that side moves inwards past every
+/// edge extends the box; when an edge layer's count drops to 0, that side moves inward past every
 /// empty layer. Counts form a multiset: a cell added twice must be removed twice.
 /// </para>
 /// <para>

@@ -21,7 +21,7 @@ internal static class TightBounds
   /// <param name="space">Space to scan.</param>
   /// <param name="cancellationToken">Token checked once per chunk.</param>
   /// <returns>The box (min inclusive, size in cells), or <see langword="null"/> when no cell is in use.</returns>
-  /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+  /// <exception cref="OperationCanceledException">The token was canceled.</exception>
   public static LilBox? OfSpace(LilSpace space, CancellationToken cancellationToken)
   {
     var accumulator = new BoxAccumulator();
@@ -46,13 +46,13 @@ internal static class TightBounds
   /// The tight box of every area: the cells owned by it and by its descendants in the same space. An owned cell
   /// counts for its owner and for every ancestor whose space is the cell's space (ancestors in other spaces are
   /// skipped, the walk goes on above them). An owner whose own space differs from the cell's (a broken map)
-  /// counts the cell for itself alone, as the editor's bookkeeping does. Walks stop after as many steps as there are areas, so a cyclic tree
-  /// (a broken map) still ends. Removed areas get no box; live spaces only.
+  /// counts the cell for itself alone, as the editor's bookkeeping does. Walks stop after as many steps as there are
+  /// areas, so a cyclic tree (a broken map) still ends. Removed areas get no box; live spaces only.
   /// </summary>
   /// <param name="map">Map whose references are sound.</param>
   /// <param name="cancellationToken">Token checked once per chunk.</param>
   /// <returns>Boxes indexed by area id − 1 (min inclusive, size in cells); <see langword="null"/> when an area has no cells.</returns>
-  /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+  /// <exception cref="OperationCanceledException">The token was canceled.</exception>
   public static LilBox?[] OfAreas(LilMap map, CancellationToken cancellationToken)
   {
     var boxes = new BoxAccumulator[map.Areas.Count];

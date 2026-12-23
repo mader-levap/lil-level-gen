@@ -18,7 +18,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 /// </summary>
 public static class TagNamespaces
 {
-  /// <summary>Function, where a thing belongs (<c>f.kitchen</c>): on areas and assets alike, so a room favours what belongs in it.</summary>
+  /// <summary>Function, where a thing belongs (<c>f.kitchen</c>): on areas and assets alike, so a room favors what belongs in it.</summary>
   public const char Function = 'f';
 
   /// <summary>Modifier, a variety of a room or unit (<c>m.salon</c>, <c>m.wine</c>): on areas and assets alike.</summary>
@@ -79,7 +79,10 @@ public static class TagNamespaces
     return tag[0];
   }
 
-  /// <summary>Whether an area may carry <paramref name="tag"/>: a valid tag in <see cref="Function"/>, <see cref="Modifier"/> or <see cref="Structural"/>.</summary>
+  /// <summary>
+  /// Whether an area may carry <paramref name="tag"/>: a valid tag in <see cref="Function"/>, <see cref="Modifier"/> or
+  /// <see cref="Structural"/>.
+  /// </summary>
   /// <param name="tag">The tag; null is not valid.</param>
   /// <returns><see langword="true"/> for a valid area tag.</returns>
   public static bool IsAreaTag(string? tag) => IsValid(tag) && tag![0] is Function or Modifier or Structural;

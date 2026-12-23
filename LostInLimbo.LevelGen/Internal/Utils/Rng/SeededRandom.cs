@@ -98,8 +98,8 @@ internal sealed class SeededRandom
     if (maxExclusive <= 0.0f)
       throw new ArgumentOutOfRangeException(nameof(maxExclusive), maxExclusive, "Upper bound must be positive.");
 
-    // Exact math guarantees maxExclusive * u < maxExclusive for every unit draw u,
-    // because the smallest gap below the bound is maxExclusive * 2^-24.
+    // The product never rounds up to the bound: even the largest draw, 1 - 2^-24, lowers it by more than half the
+    // gap to the next float below (by exactly the gap at a power of two). Subnormal bounds are the exception.
     return maxExclusive * NextUnitFloat();
   }
 
@@ -124,8 +124,8 @@ internal sealed class SeededRandom
     if (chance == 1.0f) return true;
 
     // Compare a uniform 32-bit draw against the chance scaled to [0, 2^32).
-    // Double arithmetic keeps the scaling exact; the comparison is unbiased for
-    // any chance the float can represent.
+    // Double arithmetic keeps the scaling exact; the cut to a whole number lowers the chance by
+    // less than 2^-32, so only chances below that never succeed.
     var threshold = (uint)(chance * 4294967296.0);
     return (uint)NextULong() < threshold;
   }
@@ -140,7 +140,9 @@ internal sealed class SeededRandom
   /// <param name="minInclusive">Lower bound, inclusive.</param>
   /// <param name="maxExclusive">Upper bound, exclusive.</param>
   /// <returns>Value in <c>[minInclusive, maxExclusive)</c> range; <paramref name="minInclusive"/> when the range is empty.</returns>
-  /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxExclusive"/> is less than <paramref name="minInclusive"/>.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">
+  /// <paramref name="maxExclusive"/> is less than <paramref name="minInclusive"/>, or the range is wider than <see cref="int.MaxValue"/>.
+  /// </exception>
   public int NextInt(int minInclusive, int maxExclusive)
   {
     if (minInclusive > maxExclusive)
@@ -159,8 +161,8 @@ internal sealed class SeededRandom
   /// <param name="maxInclusive">Upper bound, inclusive; below <see cref="int.MaxValue"/>.</param>
   /// <returns>Value in <c>[minInclusive, maxInclusive]</c> range.</returns>
   /// <exception cref="ArgumentOutOfRangeException">
-  /// <paramref name="maxInclusive"/> is less than <paramref name="minInclusive"/>, or is
-  /// <see cref="int.MaxValue"/> (the exclusive bound would overflow).
+  /// <paramref name="maxInclusive"/> is less than <paramref name="minInclusive"/> or is <see cref="int.MaxValue"/> (the
+  /// exclusive bound would overflow), or the range is wider than <see cref="int.MaxValue"/>.
   /// </exception>
   public int NextIntInclusive(int minInclusive, int maxInclusive)
   {

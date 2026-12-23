@@ -33,7 +33,7 @@ internal readonly record struct ClearancePart(LilOpening Opening, OpeningTrim Tr
 /// </remarks>
 internal static class OpeningClearance
 {
-  /// <summary>Trims at a joint up to this (metres) don't split a run.</summary>
+  /// <summary>Trims at a joint up to this (meters) don't split a run.</summary>
   private const float Epsilon = MapTolerances.PositionEpsilon;
 
   /// <summary>The runs of measured openings: parts in U order; runs ordered by their first part's id.</summary>
@@ -48,7 +48,7 @@ internal static class OpeningClearance
       if (IsMeasured(opening))
         parts[opening.Id] = new ClearancePart(opening, OpeningTrims.Of(map, map.Spaces[opening.SpaceId - 1], opening.Rect));
 
-    // Neighbours along U from sound Joined links between measured openings.
+    // Neighbors along U from sound Joined links between measured openings.
     var next = new int[parts.Length];
     var previous = new int[parts.Length];
     foreach (var link in MapObjects.Live(map.ObjectLinks))
@@ -85,7 +85,7 @@ internal static class OpeningClearance
 
   /// <summary>The clear size of a run (see <see cref="OpeningClearance"/>).</summary>
   /// <param name="run">Parts in U order, touching along U and sharing their rows; at least one.</param>
-  /// <returns>Clear width (along U) and height (along V), metres; may be negative when margins overlap.</returns>
+  /// <returns>Clear width (along U) and height (along V), meters; may be negative when margins overlap.</returns>
   /// <exception cref="ArgumentException"><paramref name="run"/> is empty.</exception>
   public static (float Width, float Height) Of(IReadOnlyList<ClearancePart> run)
   {

@@ -9,8 +9,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 /// <summary>
 /// One box that closes a notch: part of the space next to a grid edge or vertex that the panels around it leave empty.
 /// </summary>
-/// <param name="Min">Minimum corner, metres, in the space's frame.</param>
-/// <param name="Max">Maximum corner, metres, in the space's frame; above <see cref="Min"/> on every axis.</param>
+/// <param name="Min">Minimum corner, meters, in the space's frame.</param>
+/// <param name="Max">Maximum corner, meters, in the space's frame; above <see cref="Min"/> on every axis.</param>
 /// <param name="Cells">
 /// Cells owning every face the filler was computed from: a change to any of those faces stamps one of these cells.
 /// </param>
@@ -25,20 +25,20 @@ internal readonly record struct NotchFiller(Vector3 Min, Vector3 Max, LilBox Cel
 /// <para>
 /// Model: every face with a boundary type of thickness above 0 (opening faces included: an opening's frame is at least as
 /// deep as its wall; except holes, which draw nothing, so their faces count as missing) is a panel: a slab of that
-/// thickness centred on its plane, covering exactly its 1×1 face. Four
-/// faces contain a grid edge, two on each plane through it; around a vertex lie twelve.
+/// thickness centered on its plane, covering exactly its 1×1 face. Four faces contain a grid edge, two on each plane
+/// through it; around a vertex lie twelve.
 /// </para>
 /// <para>
 /// Edge (a unit segment along axis a; b, c the other axes): its core is [−Hb, Hb] × [−Hc, Hc], H being half the
-/// thickest face on the plane perpendicular to that axis. In quadrant (sb, sc) the arm on the plane ⊥b towards sc
-/// covers |b| ≤ its half-thickness, the arm on the plane ⊥c towards sb covers |c| ≤ its half-thickness, so the uncovered
+/// thickest face on the plane perpendicular to that axis. In quadrant (sb, sc) the arm on the plane ⊥b toward sc
+/// covers |b| ≤ its half-thickness, the arm on the plane ⊥c toward sb covers |c| ≤ its half-thickness, so the uncovered
 /// part of the core quadrant is one rectangle. It runs along the edge, cut back at each end past the panel lying across
 /// the edge there and past the filler of any lower-axis edge (X before Y before Z) leaving that vertex into the same
 /// octant with an overlapping cross-section, so fillers never overlap panels or each other, and horizontal (slab)
 /// fillers own the corner. Except that a vertical corner of walls comes before any horizontal edge: where such a corner
 /// rises from a slab's level beside the slab's edge (as where an annex's roof meets the corner of a taller part), it runs
-/// down to the slab's plane and the slab's filler stops at it, so no slab colour shows in the wall. A straight wall, a T or a cross
-/// gives nothing; an L corner gives its outer quadrant.
+/// down to the slab's plane and the slab's filler stops at it, so no slab color shows in the wall. A straight wall, a T
+/// or a cross gives nothing; an L corner gives its outer quadrant.
 /// </para>
 /// <para>
 /// Gaps: an edge without a face on one of its planes may take that plane's H from the panel a gap beside it stands in
@@ -66,19 +66,20 @@ internal readonly record struct NotchFiller(Vector3 Min, Vector3 Max, LilBox Cel
 /// <para>
 /// Dependencies: an edge filler reads the faces around both end vertices (2×2×2 cells each), a vertex filler those
 /// around its vertex; <see cref="NotchFiller.Cells"/> holds them, grown by the search's reach along X and Y when a gap was
-/// searched, and along Z too when that search may follow a wall up or down, or ask whether a missing wall is closed above or below. Whether one is searched is decided by the faces of the smaller
-/// box alone, so a change outside a filler's box never affects it. Panels thinner than 1 m are assumed.
+/// searched, and along Z too when that search may follow a wall up or down, or ask whether a missing wall is closed
+/// above or below. Whether one is searched is decided by the faces of the smaller box alone, so a change outside a
+/// filler's box never affects it. Panels thinner than 1 m are assumed.
 /// </para>
 /// <para>
 /// Finishes: when a Z-plane face (floor or roof) lies around the edge or vertex, every side takes the finish of that
 /// slab on the side where the filler lies (the bottom of a floor, the top of a roof), so walls never look taller; with
-/// only a slab's stand-in there, that slab's finish likewise. But where the filler lies in the place of a missing wall block
-/// (<see cref="GapRuns"/>), only its top and bottom do, going on from the floor or ceiling, and the other sides go on from
-/// that wall, so no strip of slab shows in it. Such a block must be closed within a gap's height beyond the slab (by that
-/// wall or another slab), so the roof edge of a lower part below a taller one keeps the roof's finish. Without a slab the sides perpendicular to an axis continue the outer
-/// surface of the faces on that axis's plane: the face next to the filler's quadrant (or, absent, the opposite one),
-/// its finish on the filler's side, or likewise the wall that a gap there stands in for. An axis with neither takes the
-/// first non-zero finish of the other axes, in X, Y, Z order.
+/// only a slab's stand-in there, that slab's finish likewise. But where the filler lies in the place of a missing wall
+/// block (<see cref="GapRuns"/>), only its top and bottom do, going on from the floor or ceiling, and the other sides go
+/// on from that wall, so no strip of slab shows in it. Such a block must be closed within a gap's height beyond the slab
+/// (by that wall or another slab), so the roof edge of a lower part below a taller one keeps the roof's finish. Without a
+/// slab the sides perpendicular to an axis continue the outer surface of the faces on that axis's plane: the face next to
+/// the filler's quadrant (or, absent, the opposite one), its finish on the filler's side, or likewise the wall that a gap
+/// there stands in for. An axis with neither takes the first non-zero finish of the other axes, in X, Y, Z order.
 /// </para>
 /// <para>
 /// Performance: faces are read through a <see cref="SpaceAccessor"/>; a vertex reads its twelve faces once (fewer when
@@ -97,7 +98,7 @@ internal static class NotchFillers
   /// <summary>The same, plus first.</summary>
   private static readonly int[] SignsPlusFirst = [1, -1];
 
-  /// <summary>Thinner extents than this (metres) are no notch.</summary>
+  /// <summary>Thinner extents than this (meters) are no notch.</summary>
   private const float Epsilon = MapTolerances.PositionEpsilon;
 
   /// <summary>Most breakpoints along one axis of a vertex octant: 0, the core extent, 4 face halves, 2 per edge filler (3).</summary>
@@ -125,9 +126,9 @@ internal static class NotchFillers
     new(new LilPoint(vertex.X - 1, vertex.Y - 1, vertex.Z - 1), new LilPoint(2, 2, 2));
 
   /// <summary>
-  /// Cells owning every face an edge's fillers may be computed from: <see cref="EdgeCells"/> grown by
-  /// the reach of a gap search along every axis, for the edge or an edge at its ends.
-  /// Fillers whose computation searched carry the part of this box the search may read as <see cref="NotchFiller.Cells"/>.
+  /// Cells owning every face an edge's fillers may be computed from: <see cref="EdgeCells"/> grown by the reach of a gap
+  /// search along every axis, for the edge or an edge at its ends. Fillers whose computation searched carry the part of
+  /// this box the search may read as <see cref="NotchFiller.Cells"/>.
   /// </summary>
   /// <param name="start">Minimum end of the edge, a grid vertex.</param>
   /// <param name="axis">Direction of the edge.</param>
@@ -199,7 +200,7 @@ internal static class NotchFillers
   /// <param name="map">The map (boundary types).</param>
   /// <param name="space">The space.</param>
   /// <param name="vertex">The grid vertex.</param>
-  /// <returns>The fillers; empty when any axis has no face around the vertex.</returns>
+  /// <returns>The fillers; empty when any axis has neither a panel nor a stand-in around the vertex.</returns>
   public static IReadOnlyList<NotchFiller> ForVertex(LilMap map, LilSpace space, LilPoint vertex)
   {
     var faces = space.CreateAccessor();
@@ -210,7 +211,7 @@ internal static class NotchFillers
   /// <param name="map">The map (boundary types).</param>
   /// <param name="faces">Reader of the space; reuse one across calls on the same space.</param>
   /// <param name="vertex">The grid vertex.</param>
-  /// <returns>The fillers; empty when any axis has no face around the vertex.</returns>
+  /// <returns>The fillers; empty when any axis has neither a panel nor a stand-in around the vertex.</returns>
   public static IReadOnlyList<NotchFiller> ForVertex(LilMap map, ref SpaceAccessor faces, LilPoint vertex)
   {
     if (!VertexFaces.TryRead(map, ref faces, vertex, out var around)) return None;
@@ -237,10 +238,10 @@ internal static class NotchFillers
   /// <summary>Half the thickness of a face's panel.</summary>
   /// <param name="map">The map (boundary types, openings).</param>
   /// <param name="face">The face.</param>
-  /// <returns>Metres; 0 for an open face and for one cut by a hole, which draws nothing.</returns>
+  /// <returns>Meters; 0 for an open face and for one cut by a hole, which draws nothing.</returns>
   internal static float PanelHalf(LilMap map, LilFace face) => OpeningTrims.IsHole(map, face.Opening) ? 0 : TypeHalf(map, face.BoundaryType);
 
-  /// <summary>Half the thickness of a boundary type, metres; 0 for none or an unknown one.</summary>
+  /// <summary>Half the thickness of a boundary type, meters; 0 for none or an unknown one.</summary>
   internal static float TypeHalf(LilMap map, ushort type) => type == 0 || type >= map.BoundaryTypes.Count ? 0 : map.BoundaryTypes[type].Thickness / 2;
 
   #endregion
@@ -253,7 +254,7 @@ internal static class NotchFillers
     /// <summary>The face on the plane ⊥<paramref name="axis"/> at the vertex in quadrant (signB, signC) of its other axes.</summary>
     Arm Across(EnDimension axis, int signB, int signC);
 
-    /// <summary>The edge leaving the vertex along an axis towards a sign.</summary>
+    /// <summary>The edge leaving the vertex along an axis toward a sign.</summary>
     EdgeArms Edge(EnDimension axis, int sign);
 
     /// <summary>The faces of that edge, without searching for a stand-in (so the search's reach isn't needed).</summary>
@@ -317,7 +318,7 @@ internal static class NotchFillers
   /// <param name="signB">Quadrant sign on the edge's first other axis.</param>
   /// <param name="signC">Quadrant sign on the edge's second other axis.</param>
   /// <param name="edge">The edge's faces.</param>
-  /// <returns>Distance from the vertex, metres; 0 when nothing cuts.</returns>
+  /// <returns>Distance from the vertex, meters; 0 when nothing cuts.</returns>
   private static float EdgeCut<TFaces>(ref TFaces vertex, EnDimension axis, int direction, int signB, int signC, in EdgeArms edge)
     where TFaces : struct, IVertexFaceSource
   {
@@ -375,22 +376,22 @@ internal static class NotchFillers
   }
 
   /// <summary>
-  /// The four faces containing a grid edge: on the plane ⊥<see cref="B"/> the arms towards −C and +C, on the plane
-  /// ⊥<see cref="C"/> the arms towards −B and +B. An edge with arms on one plane only may also have a stand-in on the
+  /// The four faces containing a grid edge: on the plane ⊥<see cref="B"/> the arms toward −C and +C, on the plane
+  /// ⊥<see cref="C"/> the arms toward −B and +B. An edge with arms on one plane only may also have a stand-in on the
   /// other: the slab or wall that a gap beside it stands in for, which widens the core but covers nothing.
   /// </summary>
   private readonly struct EdgeArms
   {
-    /// <summary>Arm on the plane ⊥B towards −C.</summary>
+    /// <summary>Arm on the plane ⊥B toward −C.</summary>
     private readonly Arm _planeBMinus;
 
-    /// <summary>Arm on the plane ⊥B towards +C.</summary>
+    /// <summary>Arm on the plane ⊥B toward +C.</summary>
     private readonly Arm _planeBPlus;
 
-    /// <summary>Arm on the plane ⊥C towards −B.</summary>
+    /// <summary>Arm on the plane ⊥C toward −B.</summary>
     private readonly Arm _planeCMinus;
 
-    /// <summary>Arm on the plane ⊥C towards +B.</summary>
+    /// <summary>Arm on the plane ⊥C toward +B.</summary>
     private readonly Arm _planeCPlus;
 
     /// <summary>Create the arms of an edge whose other axes are <paramref name="b"/> and <paramref name="c"/> (ascending).</summary>
@@ -539,7 +540,7 @@ internal static class NotchFillers
       return Fallback(finishes);
     }
 
-    /// <summary>The arm towards a sign if present, else the opposite one if present.</summary>
+    /// <summary>The arm toward a sign if present, else the opposite one if present.</summary>
     private static Arm? Pick(Arm minus, Arm plus, int sign)
     {
       var (toward, opposite) = sign > 0 ? (plus, minus) : (minus, plus);
@@ -558,10 +559,10 @@ internal static class NotchFillers
     /// <summary>Faces by axis index, then quadrant.</summary>
     private readonly Triple<Quad<Arm>> _faces;
 
-    /// <summary>Stand-ins (<see cref="EdgeArms.StandIn"/>) of the edges leaving the vertex towards minus, by axis index.</summary>
+    /// <summary>Stand-ins (<see cref="EdgeArms.StandIn"/>) of the edges leaving the vertex toward minus, by axis index.</summary>
     private readonly Triple<Arm> _standInsMinus;
 
-    /// <summary>Stand-ins of the edges leaving it towards plus.</summary>
+    /// <summary>Stand-ins of the edges leaving it toward plus.</summary>
     private readonly Triple<Arm> _standInsPlus;
 
     /// <summary>Create from the faces, the stand-ins, the core half-extents and the widest search made.</summary>
@@ -576,7 +577,7 @@ internal static class NotchFillers
 
     /// <summary>
     /// Read the faces around a vertex and the stand-ins of its edges. Stops early at most vertices without fillers: those
-    /// without a wall on some plane and either equally thick slabs all round, which cover it whole, or neither a slab nor
+    /// without a wall on some plane and either equally thick slabs all around, which cover it whole, or neither a slab nor
     /// another wall.
     /// </summary>
     /// <returns>Whether every plane has a face or a stand-in; when false, <paramref name="around"/> is incomplete.</returns>
@@ -654,7 +655,7 @@ internal static class NotchFillers
     public readonly EdgeArms Edge(EnDimension axis, int sign)
     {
       // The edge's cells lie at the vertex (bit 1) or one below (bit 0) along its axis, per sign; its arms on the
-      // plane ⊥b reach towards −c (bit 0) and +c (bit 1), those on the plane ⊥c towards −b and +b.
+      // plane ⊥b reach toward −c (bit 0) and +c (bit 1), those on the plane ⊥c toward −b and +b.
       var (b, c) = Others(axis);
       int o = Index(axis), ib = Index(b), ic = Index(c);
       var bitO = sign > 0 ? 1 : 0;
@@ -747,7 +748,7 @@ internal static class NotchFillers
 
   /// <summary>
   /// The filler of the edge along axis index a into an octant, as distance ranges from the vertex per axis index
-  /// (along a: from its cut onwards).
+  /// (along a: from its cut onward).
   /// </summary>
   /// <returns>Whether the edge has a filler there.</returns>
   private static bool TryEdgeFiller(ref VertexFaces around, int a, Triple<int> signs, out Triple<float> low, out Triple<float> high)
@@ -794,8 +795,8 @@ internal static class NotchFillers
     for (var j = 0; j < size[1]; j++)
     for (var i = 0; i < size[0]; i++)
     {
-      var centre = new Triple<float>(Mid(breaksX, i), Mid(breaksY, j), Mid(breaksZ, k));
-      open[OpenIndex(size, i, j, k)] = !IsCovered(centre, in around, lows, highs, signs);
+      var center = new Triple<float>(Mid(breaksX, i), Mid(breaksY, j), Mid(breaksZ, k));
+      open[OpenIndex(size, i, j, k)] = !IsCovered(center, in around, lows, highs, signs);
     }
     Merge(open, size, breaksX, breaksY, breaksZ, boxes);
   }

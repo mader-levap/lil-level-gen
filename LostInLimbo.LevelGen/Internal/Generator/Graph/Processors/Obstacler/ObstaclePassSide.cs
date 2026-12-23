@@ -311,7 +311,7 @@ internal sealed class ObstaclePassSide
   /// <param name="budget">Largest number of obstacles to place; 0 or less places none.</param>
   /// <param name="cancellationToken">Token checked before every obstacle.</param>
   /// <returns>Number of obstacles placed; less than the budget when the usable pockets run out.</returns>
-  /// <exception cref="OperationCanceledException">The token was cancelled; obstacles placed so far stay valid.</exception>
+  /// <exception cref="OperationCanceledException">The token was canceled; obstacles placed so far stay valid.</exception>
   public int Execute(int budget, CancellationToken cancellationToken = default)
   {
     var pockets = Scan();

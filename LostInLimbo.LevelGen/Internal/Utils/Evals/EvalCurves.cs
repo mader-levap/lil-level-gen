@@ -4,12 +4,12 @@ using LostInLimbo.LevelGen.Internal.Utils.Rng;
 namespace LostInLimbo.LevelGen.Internal.Utils.Evals;
 
 /// <summary>
-/// Evaluates result using given value range and curve representing probability of getting particular value at given point.
+/// Picks random values from a range, with a curve giving the probability of each value.
 /// </summary>
 internal static class EvalCurves
 {
   /// <summary>
-  /// Get float value in range between from and to, using gaussian curve (normal distribution).
+  /// Picks a value between two bounds, following a Gaussian curve (normal distribution).
   /// </summary>
   /// <remarks>
   /// <para>
@@ -18,11 +18,11 @@ internal static class EvalCurves
   /// inside the range and the rest is clamped to the bounds.
   /// </para>
   /// </remarks>
-  /// <param name="random">Used random number generator.</param>
+  /// <param name="random">Random number generator to draw from.</param>
   /// <param name="from">Start value, inclusive lower bound of the result.</param>
   /// <param name="to">End value, inclusive upper bound of the result.</param>
   /// <returns>Value between <paramref name="from"/> and <paramref name="to"/>, with probability
-  /// following a gaussian curve centered on the midpoint of the range.</returns>
+  /// following a Gaussian curve centered on the midpoint of the range.</returns>
   /// <exception cref="ArgumentException"><paramref name="from"/> is greater than <paramref name="to"/>.</exception>
   public static float Gaussian(SeededRandom random, float from, float to)
   {

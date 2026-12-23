@@ -14,9 +14,9 @@ using static LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder.Pl
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 
 /// <summary>
-/// Entities of the placeholder room: the debug entity types, the door clearances (one <see cref="EnEntityKind.Reserve"/>
-/// entity per door), the player spawn, one guaranteed piece of floor furniture, one or two lights and props, and the
-/// reservations some items need in front of them.
+/// Entities of the placeholder room: the debug entity types, the reservations (<see cref="EnEntityKind.Reserve"/>) of
+/// the doors, the way onto the roof and the walking paths, the player spawn, one guaranteed piece of floor furniture,
+/// one or two lights, props with the reservations some need in front of them, and small items on the furniture.
 /// Every placement goes through the editor's collision rules, so entities never overlap, cross walls or cover openings.
 /// </summary>
 /// <remarks>
@@ -26,29 +26,30 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// </para>
 /// <para>
 /// Local boxes follow the entity convention (Z up, +Y forward). Floor items (and the wardrobe) pivot at the bottom
-/// centre, wall items at the back centre with the box growing towards +Y, the ceiling lamp at the top centre.
-/// Floor items get a random quarter turn (the spawn: one of 8 compass directions) and are centred in the cells they cover; wall-bound items turn so local +Y
-/// points into the room: −90° on the −X wall, +90° on +X, 0° on −Y, 180° on +Y.
+/// center, wall items at the back center with the box growing toward +Y, the ceiling lamp at the top center.
+/// Floor items get a random quarter turn (the spawn: one of 8 compass directions) and are centered in the cells they
+/// cover; wall-bound items turn so local +Y points into the room: −90° on the −X wall, +90° on +X, 0° on −Y, 180° on +Y.
 /// </para>
 /// <para>
 /// Props are budgeted by floor area (cells their footprint covers): a random target between
-/// <see cref="MinPropArea"/> and <see cref="MaxPropArea"/>; the guaranteed furniture counts towards it. Wall items take
+/// <see cref="MinPropArea"/> and <see cref="MaxPropArea"/>; the guaranteed furniture counts toward it. Wall items take
 /// no floor and are capped separately by <see cref="WallItemCap"/>.
 /// </para>
 /// <para>
-/// An item with a <see cref="ItemDef.FrontClearance"/> (the wardrobe, the bookcase) comes with a reservation of the cells in front of
-/// it, so it can be opened. Per try the reservation is checked first, then the item; both are added only when both
-/// fit, so neither is ever left without the other. Reservations may overlap other reservations (the door clearances);
-/// they count no floor area and use no random draws.
+/// An item with a <see cref="ItemDef.FrontClearance"/> (the wardrobe, the bookcase) comes with a reservation of the
+/// cells in front of it, so it can be opened. Per try the reservation is checked first, then the item; both are added
+/// only when both fit, so neither is ever left without the other. Reservations may overlap other reservations (the door
+/// clearances); they count no floor area and use no random draws.
 /// </para>
 /// <para>
-/// Random draws, in order: the spawn facing; the furniture key (<see cref="FloorFurnitureWeights"/>) and the tries of it and of its
-/// fallbacks; the first lamp key; per placement try, the candidate (floor: quarter turn, then cell; wall:
-/// column, then the spot along it for a picture; ceiling: cell); the second-light roll and key; the prop area target; per prop pick, the weighted key, then
-/// its tries (for a placed picture, then its group: per further picture the roll, then its tries); then per support with
-/// surfaces (in placement order), per surface, per item roll: the roll, then the item,
-/// the rest face, the quarter turn, the twist and per try the spot (X, then Y), then, for a placed item with a surface of the face
-/// it rests on, its pile: per level the roll, then the item as above. Deterministic for the same room and random sequence.
+/// Random draws, in order: the spawn facing; the furniture key (<see cref="FloorFurnitureWeights"/>) and the tries of it
+/// and of its fallbacks; the first lamp key and its tries; the second-light roll, key and tries; the prop area target;
+/// per prop pick, the weighted key, then its tries (for a placed picture, then its group: per further picture the roll,
+/// then its tries); then per support with surfaces (in placement order), per surface, per item: the roll, then the item,
+/// the rest face, the quarter turn, the twist and per try the spot (X, then Y), then, for a placed item with a surface
+/// of the face it rests on, its pile: per level the roll, then the item as above. Each other try draws its candidate
+/// (floor: quarter turn, then cell; wall: column, then the spot along it for a picture; ceiling: cell). Deterministic
+/// for the same room and random sequence.
 /// </para>
 /// <para>
 /// Small items (<see cref="SurfaceItems"/>) are carried: they stand on a surface of a table or a bookcase, rest on one
@@ -87,10 +88,10 @@ internal static class PlaceholderFurnishing
   /// <summary>Random spots tried per placement before giving up.</summary>
   public const int PlacementTries = 20;
 
-  /// <summary>Inset of the door clearance box from its cells on every side, in metres; above the contact distance, so it claims volume only.</summary>
+  /// <summary>Inset of a clearance box from its cells on every side, in meters; above the contact distance, so it claims volume only.</summary>
   public const float ClearanceInset = 0.15f;
 
-  /// <summary>Height kept clear in front of the door, cells up from the floor; the door's height.</summary>
+  /// <summary>Height kept clear in front of a door or an item, cells up from the floor; the door's height.</summary>
   public const int ClearanceHeight = DoorHeight;
 
   /// <summary>Most items placed on one surface of a support.</summary>
@@ -120,7 +121,7 @@ internal static class PlaceholderFurnishing
   /// <summary>Chance of each further picture of a group, after the first on a face.</summary>
   public const float PictureGroupChance = 0.5f;
 
-  /// <summary>Half of a cell, in metres.</summary>
+  /// <summary>Half of a cell, in meters.</summary>
   private const float HalfCell = 0.5f;
 
   #endregion
@@ -130,7 +131,7 @@ internal static class PlaceholderFurnishing
   /// <summary>How an item is placed.</summary>
   internal enum EnItemPlacement : byte
   {
-    /// <summary>On the floor, centred in the cells it covers, random quarter turn.</summary>
+    /// <summary>On the floor, centered in the cells it covers, random quarter turn.</summary>
     Floor,
     /// <summary>On the floor, back flush against a wall (wardrobe).</summary>
     WallFloor,
@@ -138,7 +139,7 @@ internal static class PlaceholderFurnishing
     Wall,
     /// <summary>On the ceiling, in the top layer.</summary>
     Ceiling,
-    /// <summary>Reservation in front of a door; not placed by random tries.</summary>
+    /// <summary>A reservation (of a door, a way onto the roof or the front of an item); not placed by random tries of its own.</summary>
     Reserve,
     /// <summary>On a surface of a placed support (table, bookcase), by the surface step.</summary>
     OnSurface,
@@ -148,13 +149,13 @@ internal static class PlaceholderFurnishing
   /// <param name="Key">Key without <see cref="KeyPrefix"/>.</param>
   /// <param name="Kind">Kind of its entities.</param>
   /// <param name="Placement">How it is placed.</param>
-  /// <param name="BoxMin">Local box minimum, metres, relative to the pivot.</param>
-  /// <param name="BoxMax">Local box maximum, metres, relative to the pivot.</param>
+  /// <param name="BoxMin">Local box minimum, meters, relative to the pivot.</param>
+  /// <param name="BoxMax">Local box maximum, meters, relative to the pivot.</param>
   /// <param name="Occupancy">Claimed slots.</param>
   internal sealed record ItemDef(string Key, EnEntityKind Kind, EnItemPlacement Placement, Vector3 BoxMin, Vector3 BoxMax, EnOccupancy Occupancy)
   {
     /// <summary>
-    /// How far the item may go into a wall beside it on each side, metres, where it has no room to be drawn clear of the
+    /// How far the item may go into a wall beside it on each side, meters, where it has no room to be drawn clear of the
     /// walls: its inner box is its box less this on local X and Y. 0 (never) by default.
     /// </summary>
     public float SideClip { get; init; }
@@ -180,29 +181,32 @@ internal static class PlaceholderFurnishing
     /// <summary>Faces the item may rest on when carried; <see cref="EnRestFaces.None"/> (never carried) by default.</summary>
     public EnRestFaces RestFaces { get; init; }
 
-    /// <summary>A clearance reservation: its cell column, <see cref="ClearanceHeight"/> high, inset <see cref="ClearanceInset"/>; pivot at the bottom centre of its floor cell.</summary>
+    /// <summary>
+    /// A clearance reservation: its cell column, <see cref="ClearanceHeight"/> high, inset
+    /// <see cref="ClearanceInset"/>; pivot at the bottom center of its floor cell.
+    /// </summary>
     public static ItemDef Clearance(string key) => new(key, EnEntityKind.Reserve, EnItemPlacement.Reserve,
       new Vector3(-HalfCell + ClearanceInset, -HalfCell + ClearanceInset, ClearanceInset),
       new Vector3(HalfCell - ClearanceInset, HalfCell - ClearanceInset, ClearanceHeight - ClearanceInset), EnOccupancy.Body);
 
     /// <summary>
     /// A climb's clearance: a row of whole cells, 1 wide and <paramref name="length"/> long along local +Y, from the
-    /// floor to <see cref="ClearanceInset"/> under the ceiling; pivot at the bottom centre. Its sides and bottom touch
+    /// floor to <see cref="ClearanceInset"/> under the ceiling; pivot at the bottom center. Its sides and bottom touch
     /// their cells' faces, so it also claims the walls and the floor beside it (no painting behind the steps, no carpet
     /// under them), but not the ceiling, where a ladder's hole is.
     /// </summary>
     public static ItemDef ClimbClearance(string key, int length) => new(key, EnEntityKind.Reserve, EnItemPlacement.Reserve,
       new Vector3(-HalfCell, -length / 2f, 0), new Vector3(HalfCell, length / 2f, MapBuilderPlaceholder.InsideHeight - ClearanceInset), EnOccupancy.Body);
 
-    /// <summary>A floor item (or wardrobe) of width × depth × height, pivot at the bottom centre.</summary>
+    /// <summary>A floor item (or wardrobe) of width × depth × height, pivot at the bottom center.</summary>
     public static ItemDef OnFloor(string key, EnEntityKind kind, EnItemPlacement placement, float width, float depth, float height, EnOccupancy occupancy) =>
       new(key, kind, placement, new Vector3(-width / 2, -depth / 2, 0), new Vector3(width / 2, depth / 2, height), occupancy);
 
-    /// <summary>A wall item, pivot at the back centre, depth towards +Y.</summary>
+    /// <summary>A wall item, pivot at the back center, depth toward +Y.</summary>
     public static ItemDef OnWall(string key, float width, float depth, float height, EnOccupancy occupancy) =>
       new(key, EnEntityKind.Prop, EnItemPlacement.Wall, new Vector3(-width / 2, 0, -height / 2), new Vector3(width / 2, depth, height / 2), occupancy);
 
-    /// <summary>A ceiling item, pivot at the top centre.</summary>
+    /// <summary>A ceiling item, pivot at the top center.</summary>
     public static ItemDef OnCeiling(string key, float width, float depth, float height, EnOccupancy occupancy) =>
       new(key, EnEntityKind.Prop, EnItemPlacement.Ceiling, new Vector3(-width / 2, -depth / 2, -height), new Vector3(width / 2, depth / 2, 0), occupancy);
   }
@@ -229,23 +233,26 @@ internal static class PlaceholderFurnishing
   /// <summary>Wardrobe clearance: the cell column in front of a wardrobe, kept clear so it can be opened.</summary>
   public static readonly ItemDef WardrobeClearance = ItemDef.Clearance("reserve.clearance.wardrobe");
 
-  /// <summary>Wardrobe, against a wall, with <see cref="WardrobeClearance"/> in front. Declared after it (static fields initialize in declaration order).</summary>
+  /// <summary>
+  /// Wardrobe, against a wall, with <see cref="WardrobeClearance"/> in front. Declared after it (static fields
+  /// initialize in declaration order).
+  /// </summary>
   public static readonly ItemDef Wardrobe = ItemDef.OnFloor("wardrobe", EnEntityKind.Prop, EnItemPlacement.WallFloor, 1.0f, 0.6f, 2.0f, EnOccupancy.Body)
     with { FrontClearance = WardrobeClearance };
 
   /// <summary>Bookcase clearance: the cell column in front of a bookcase.</summary>
   public static readonly ItemDef BookcaseClearance = ItemDef.Clearance("reserve.clearance.bookcase");
 
-  /// <summary>Height of each bookcase compartment, metres.</summary>
+  /// <summary>Height of each bookcase compartment, meters.</summary>
   public const float CompartmentHeight = 0.4f;
 
-  /// <summary>Heights the bookcase's compartments stand at, metres (a 2 cm board between them).</summary>
+  /// <summary>Heights the bookcase's compartments stand at, meters (a 2 cm board between them).</summary>
   public static readonly IReadOnlyList<float> CompartmentFloors = [0.05f, 0.47f, 0.89f, 1.31f];
 
   /// <summary>
   /// Bookcase (0.8 × 0.3 × 1.8 m), against a wall like the wardrobe, with <see cref="BookcaseClearance"/> in front: four
   /// compartments of 0.76 × 0.28 × <see cref="CompartmentHeight"/> m, then its open top. 0.8 m wide, so in a corner it
-  /// keeps 0.1 m from the side wall, clear of its thickness.
+  /// keeps 0.1 m from the side wall's plane, clear of a wall <see cref="WallThickness"/> thick.
   /// </summary>
   public static readonly ItemDef Bookcase = ItemDef.OnFloor("bookcase", EnEntityKind.Prop, EnItemPlacement.WallFloor, 0.8f, 0.3f, 1.8f, EnOccupancy.Body)
     with
@@ -273,7 +280,7 @@ internal static class PlaceholderFurnishing
   public static readonly ItemDef Vase = ItemDef.OnFloor("vase", EnEntityKind.Prop, EnItemPlacement.OnSurface, 0.15f, 0.15f, 0.45f, EnOccupancy.Body)
     with { RestFaces = EnRestFaces.Bottom };
 
-  /// <summary>How far the carpet may go under a wall on each side when it can't lie clear of it: half the thickest wall, metres.</summary>
+  /// <summary>How far the carpet may go under a wall on each side when it can't lie clear of it: half the thickest wall, meters.</summary>
   public const float CarpetClip = ThickWallThickness / 2;
 
   /// <summary>Carpet (2 × 2 cells, flat enough to lie under bodies; may go under walls by <see cref="CarpetClip"/>).</summary>
@@ -340,7 +347,7 @@ internal static class PlaceholderFurnishing
   /// <returns>The maximum area, in cells.</returns>
   internal static int MaxPropArea(int floorCells) => Math.Max(MinPropArea(floorCells), floorCells / FloorCellsPerMaxPropArea);
 
-  /// <summary>Floor cells an item covers when centred in its cells (any quarter turn): ceil(width) × ceil(depth).</summary>
+  /// <summary>Floor cells an item covers when centered in its cells (any quarter turn): ceil(width) × ceil(depth).</summary>
   /// <param name="item">The item.</param>
   /// <returns>Its floor area, in cells.</returns>
   internal static int FloorArea(ItemDef item)
@@ -391,7 +398,7 @@ internal static class PlaceholderFurnishing
   /// <see cref="MapTolerances.PositionEpsilon"/>), in flag order.
   /// </summary>
   /// <param name="item">The item.</param>
-  /// <param name="headroom">Room above the surface, metres (<see cref="LevelMapEditor.FindSurfaceHeadroom"/>).</param>
+  /// <param name="headroom">Room above the surface, meters (<see cref="LevelMapEditor.FindSurfaceHeadroom"/>).</param>
   /// <returns>The faces; empty when the item fits in no pose.</returns>
   internal static List<EnRestFaces> FittingFaces(ItemDef item, float headroom) =>
     StackingRules.Faces(item.RestFaces).Where(face =>
@@ -404,7 +411,7 @@ internal static class PlaceholderFurnishing
   /// The anchor of an item on a surface: the cell holding its position, clamped into the support's footprint, so the
   /// anchor stays the support's when the position lies on a cell's far plane (a top at a grid plane).
   /// </summary>
-  /// <param name="position">The item's position, metres.</param>
+  /// <param name="position">The item's position, meters.</param>
   /// <param name="supportCells">The support's footprint, <c>[Min, Max)</c>.</param>
   /// <returns>A cell of the footprint.</returns>
   internal static LilPoint SurfaceAnchor(Vector3 position, LilBox supportCells)
@@ -415,7 +422,7 @@ internal static class PlaceholderFurnishing
   }
 
   /// <summary>
-  /// Add the spawn on the free floor cell nearest the room's centre cell (rounded down on an even side). Nearest counts cells
+  /// Add the spawn on the free floor cell nearest the room's center cell (rounded down on an even side). Nearest counts cells
   /// along X plus along Y; further ties go by (Y, X). Free means no conflict, so the spawn stays off the walking paths.
   /// Turned 45°, its box stays inside its cell but comes close enough to a wall to claim its face (refused under a
   /// window); so a cell that refuses the drawn facing is tried facing north, where the box stays 0.2 m off the walls
@@ -429,28 +436,28 @@ internal static class PlaceholderFurnishing
   /// <exception cref="InvalidOperationException">No floor cell is free (a bug: see above).</exception>
   internal static int PlaceSpawn(LevelMapEditor editor, LilEntitySpec spawn, LilBox room)
   {
-    var centre = new LilPoint(room.Min.X + (room.Size.X - 1) / 2, room.Min.Y + (room.Size.Y - 1) / 2, room.Min.Z);
+    var center = new LilPoint(room.Min.X + (room.Size.X - 1) / 2, room.Min.Y + (room.Size.Y - 1) / 2, room.Min.Z);
     var cells =
       from y in Enumerable.Range(room.Min.Y, room.Size.Y)
       from x in Enumerable.Range(room.Min.X, room.Size.X)
       let cell = new LilPoint(x, y, room.Min.Z)
-      orderby Math.Abs(x - centre.X) + Math.Abs(y - centre.Y), y, x
+      orderby Math.Abs(x - center.X) + Math.Abs(y - center.Y), y, x
       select cell;
     foreach (var cell in cells)
     {
       foreach (var rotation in new[] { spawn.Rotation, Quaternion.Identity })
       {
-        var spec = spawn with { Position = CellCentre(cell), Anchor = cell, Mount = EnMount.Floor, Rotation = rotation };
+        var spec = spawn with { Position = CellCenter(cell), Anchor = cell, Mount = EnMount.Floor, Rotation = rotation };
         if (editor.FindEntityConflicts(spec).Count == 0) return editor.AddEntity(spec);
       }
     }
     throw new InvalidOperationException("No floor cell is free for the spawn in the placeholder room.");
   }
 
-  /// <summary>Centre of a cell's floor.</summary>
-  private static Vector3 CellCentre(LilPoint cell) => new(cell.X + HalfCell, cell.Y + HalfCell, cell.Z);
+  /// <summary>Center of a cell's floor.</summary>
+  private static Vector3 CellCenter(LilPoint cell) => new(cell.X + HalfCell, cell.Y + HalfCell, cell.Z);
 
-  /// <summary>Cells spanned by an extent when centred in whole cells.</summary>
+  /// <summary>Cells spanned by an extent when centered in whole cells.</summary>
   private static int CellsSpanned(float extent) => Math.Max(1, (int)MathF.Ceiling(extent - MapTolerances.PositionEpsilon));
 
   #endregion
@@ -459,7 +466,7 @@ internal static class PlaceholderFurnishing
   /// Reserve the cell in front of each door: add the door clearance type and one <see cref="EnEntityKind.Reserve"/>
   /// entity per door, in the layout's door order. Then, for a way onto the roof, its clearance
   /// (<see cref="StairsClearance"/> or <see cref="LadderClearance"/>) over <see cref="RoomClimb.Reserved"/>, turned
-  /// along <see cref="RoomClimb.Along"/>, anchored in the cell holding its centre and bound to the feature. Last, the
+  /// along <see cref="RoomClimb.Along"/>, anchored in the cell holding its center and bound to the feature. Last, the
   /// walking paths (<see cref="PathKeeper"/>): the door clearance cells in door order (the first is the root), then the
   /// climb's <see cref="RoomClimb.Approach"/>, are joined by reserved paths. No random draws.
   /// </summary>
@@ -477,7 +484,7 @@ internal static class PlaceholderFurnishing
       editor.AddEntity(new LilEntitySpec
       {
         Kind = DoorClearance.Kind, Type = type, SpaceId = inside.SpaceId, Anchor = cell,
-        Position = CellCentre(cell), Mount = EnMount.None, Rotation = Quaternion.Identity,
+        Position = CellCenter(cell), Mount = EnMount.None, Rotation = Quaternion.Identity,
       });
     }
     if (layout.Climb is { } climb) ReserveClimb(editor, inside.SpaceId, climb);
@@ -494,11 +501,11 @@ internal static class PlaceholderFurnishing
   {
     var item = climb.Kind == EnFeatureKind.Stairs ? StairsClearance : LadderClearance;
     var reserved = climb.Reserved;
-    var centre = new Vector3(reserved.Min.X + reserved.Size.X / 2f, reserved.Min.Y + reserved.Size.Y / 2f, reserved.Min.Z);
+    var center = new Vector3(reserved.Min.X + reserved.Size.X / 2f, reserved.Min.Y + reserved.Size.Y / 2f, reserved.Min.Z);
     var id = editor.AddEntity(new LilEntitySpec
     {
-      Kind = item.Kind, Type = AddType(editor, item), SpaceId = spaceId, Position = centre, Mount = EnMount.None,
-      Anchor = new LilPoint((int)MathF.Floor(centre.X), (int)MathF.Floor(centre.Y), reserved.Min.Z), Rotation = MapRules.YawTowards(climb.Along),
+      Kind = item.Kind, Type = AddType(editor, item), SpaceId = spaceId, Position = center, Mount = EnMount.None,
+      Anchor = new LilPoint((int)MathF.Floor(center.X), (int)MathF.Floor(center.Y), reserved.Min.Z), Rotation = MapRules.YawToward(climb.Along),
     });
     editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(id), B = LilMapObjectRef.Feature(climb.FeatureId) });
   }
@@ -506,11 +513,13 @@ internal static class PlaceholderFurnishing
 
   /// <summary>
   /// Furnish a room whose doors are already reserved (<see cref="Reserve"/>): add the debug entity types, then the
-  /// spawn, the lights and the props.
+  /// spawn, the guaranteed furniture, the lights, the props and the small items on the furniture.
   /// </summary>
   /// <param name="context">Step context (editor and random).</param>
   /// <param name="inside">The room area; its bounds are the room box.</param>
-  /// <exception cref="InvalidOperationException">The area owns no cells, or no light fits (cannot happen in a built room).</exception>
+  /// <exception cref="InvalidOperationException">
+  /// The area owns no cells, or the spawn, a piece of floor furniture or a light fits nowhere (cannot happen in a built room).
+  /// </exception>
   public static void Furnish(MapBuildContext context, LilMapArea inside)
   {
     if (inside.Bounds is not { } room) throw new InvalidOperationException($"Area {inside.Id} owns no cells.");
@@ -616,7 +625,7 @@ internal static class PlaceholderFurnishing
         for (var x = Room.Min.X; x < Room.Max.X; x++)
         {
           var cell = new LilPoint(x, y, Room.Min.Z);
-          var spec = Spec(Chair, CellCentre(cell), cell, EnMount.Floor, Quaternion.Identity);
+          var spec = Spec(Chair, CellCenter(cell), cell, EnMount.Floor, Quaternion.Identity);
           if (editor.FindEntityConflicts(spec).Count > 0) continue;
           editor.AddEntity(spec);
           return true;
@@ -638,7 +647,7 @@ internal static class PlaceholderFurnishing
     }
 
     /// <summary>
-    /// Props until the floor area target is reached (counting the guaranteed furniture), the pick limit runs out, or both.
+    /// Props until the floor area target is reached (counting the guaranteed furniture) or the pick limit runs out.
     /// </summary>
     private void AddProps()
     {
@@ -759,8 +768,8 @@ internal static class PlaceholderFurnishing
     /// One item on a surface of the face its support rests on: a random item among those that fit its headroom in some
     /// pose, a random rest face that fits, a random quarter turn and twist, then up to <see cref="SurfaceItemTries"/>
     /// random spots where its plan fits (on an open surface widened by the overhang
-    /// <see cref="StackingRules.MinContactFraction"/> may allow), each tried through the editor's rules. Placed in the support's rest frame
-    /// (<see cref="SupportFrame.Frame"/>). Null when no item fits the surface or no spot is free.
+    /// <see cref="StackingRules.MinContactFraction"/> may allow), each tried through the editor's rules. Placed in the
+    /// support's rest frame (<see cref="SupportFrame.Frame"/>). Null when no item fits the surface or no spot is free.
     /// </summary>
     /// <returns>The placed item's id and definition, or null.</returns>
     private (int Id, ItemDef Item)? TryPlaceOnSurface(int supportId, LilEntitySurface surface, float headroom)
@@ -813,7 +822,7 @@ internal static class PlaceholderFurnishing
       _ => throw new InvalidOperationException($"Item {item.Key} is not placed by random tries."),
     };
 
-    /// <summary>Random quarter turn, then a random block of cells that holds it; centred in that block.</summary>
+    /// <summary>Random quarter turn, then a random block of cells that holds it; centered in that block.</summary>
     private LilEntitySpec FloorCandidate(ItemDef item)
     {
       var quarter = Random.NextInt(4);
@@ -832,7 +841,7 @@ internal static class PlaceholderFurnishing
 
     /// <summary>
     /// Random wall column; the item stands on the floor beside it, back flush with the wall. Its front clearance (if
-    /// any) stands on the floor of the next cell towards the room, unrotated and unmounted.
+    /// any) stands on the floor of the next cell toward the room, unrotated and unmounted.
     /// </summary>
     private Placement WallFloorCandidate(ItemDef item)
     {
@@ -843,7 +852,7 @@ internal static class PlaceholderFurnishing
       var spec = Spec(item, position, cell, EnMount.Floor, FacingRoom(column.Wall));
       if (item.FrontClearance is not { } clearance) return new Placement(spec, null);
       var front = CellInFront(column, cell.Z);
-      return new Placement(spec, Spec(clearance, CellCentre(front), front, EnMount.None, Quaternion.Identity));
+      return new Placement(spec, Spec(clearance, CellCenter(front), front, EnMount.None, Quaternion.Identity));
     }
 
     /// <summary>The room cell one step further into the room than the cell beside a wall column, at a height.</summary>
@@ -876,16 +885,16 @@ internal static class PlaceholderFurnishing
       return Spec(item, position, cell, WallMount(column.Wall), FacingRoom(column.Wall));
     }
 
-    /// <summary>Random top-layer cell; the item hangs from the centre of its ceiling.</summary>
+    /// <summary>Random top-layer cell; the item hangs from the center of its ceiling.</summary>
     private LilEntitySpec CeilingCandidate(ItemDef item)
     {
       var index = Random.NextInt(Room.Size.X * Room.Size.Y);
       var cell = new LilPoint(Room.Min.X + index % Room.Size.X, Room.Min.Y + index / Room.Size.X, Room.Min.Z + Room.Size.Z - 1);
-      var position = CellCentre(cell) + new Vector3(0, 0, 1);
+      var position = CellCenter(cell) + new Vector3(0, 0, 1);
       return Spec(item, position, cell, EnMount.Ceiling, Quaternion.Identity);
     }
 
-    /// <summary>The point on a wall column's plane at the column's centre and a height.</summary>
+    /// <summary>The point on a wall column's plane at the column's center and a height.</summary>
     private static Vector3 OnWall(WallColumn column, float z)
     {
       var wall = column.Wall;

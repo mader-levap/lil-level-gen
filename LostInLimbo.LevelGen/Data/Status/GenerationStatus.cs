@@ -52,7 +52,7 @@ public sealed record GenerationStatus
   /// </summary>
   /// <remarks>
   /// <para>
-  /// For consumers, so they can show progress bar directly using this value. For example,
+  /// For consumers, so they can show a progress bar directly using this value. For example,
   /// 0.37 would mean generation is 37% complete.
   /// </para>
   /// <para>
@@ -62,7 +62,7 @@ public sealed record GenerationStatus
   /// </para>
   /// <para>
   /// Never decreases within a run, and a resumed run continues from the paused value.
-  /// Exactly 1.0 only for <see cref="EnGenResult.Finished"/>; paused, failed, cancelled and
+  /// Exactly 1.0 only for <see cref="EnGenResult.Finished"/>; paused, failed, canceled and
   /// validation-failed runs keep the value they reached. A fresh run starts at 0.0.
   /// </para>
   /// </remarks>

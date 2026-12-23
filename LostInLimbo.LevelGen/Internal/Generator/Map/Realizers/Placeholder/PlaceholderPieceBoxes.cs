@@ -28,14 +28,14 @@ internal enum EnPieceShape : byte
 /// doors and windows. Reads pieces, so it works for those of earlier realizations too.
 /// </summary>
 /// <remarks>
-/// A frame is the band between the edge of an opening's piece and its clear area (<see cref="LilOpening.Inset"/>, less what
-/// the piece is trimmed), as deep as the wall: that is what a consumer's frame must fill or close off, so nothing behind it can
-/// be seen. A window part has none on a side joined to its neighbour. What stands out of the wall (<see cref="LilOpening.FrameProtrusion"/>) isn't counted, and
-/// neither is glass.
+/// A frame is the band between the edge of an opening's piece and its clear area (<see cref="LilOpening.Inset"/>, less
+/// what the piece is trimmed), as deep as the wall: that is what a consumer's frame must fill or close off, so nothing
+/// behind it can be seen. A window part has none on a side joined to its neighbor. What stands out of the wall
+/// (<see cref="LilOpening.FrameProtrusion"/>) isn't counted, and neither is glass.
 /// </remarks>
 internal sealed class PlaceholderPieceBoxes
 {
-  /// <summary>How far a panel, door or window may reach to each side of its plane, metres: boundaries are under 1 m thick.</summary>
+  /// <summary>How far a panel, door or window may reach to each side of its plane, meters: boundaries are under 1 m thick.</summary>
   private const float MaxHalfDepth = 0.5f;
 
   /// <summary>Id no string has.</summary>
@@ -82,7 +82,7 @@ internal sealed class PlaceholderPieceBoxes
   /// <summary>A box around all of a piece's boxes, from the piece alone: its source may be gone.</summary>
   /// <param name="piece">A piece.</param>
   /// <param name="shape">Its shape, not <see cref="EnPieceShape.None"/>.</param>
-  /// <returns>Minimum and maximum corner, metres; a panel's depth is the greatest possible.</returns>
+  /// <returns>Minimum and maximum corner, meters; a panel's depth is the greatest possible.</returns>
   public static (Vector3 Min, Vector3 Max) Around(LilPiece piece, EnPieceShape shape)
   {
     var (position, scale) = (piece.Position, piece.Scale);
@@ -159,7 +159,7 @@ internal sealed class PlaceholderPieceBoxes
     return type > 0 && type < _map.BoundaryTypes.Count ? _map.BoundaryTypes[type] : null;
   }
 
-  /// <summary>Whether a window's key names a part joined to a neighbour at its minimum-U and maximum-U side.</summary>
+  /// <summary>Whether a window's key names a part joined to a neighbor at its minimum-U and maximum-U side.</summary>
   private (bool Min, bool Max) JoinedSides(int key) =>
     (key == _windowMiddle || key == _windowRight, key == _windowMiddle || key == _windowLeft);
 
@@ -171,7 +171,7 @@ internal sealed class PlaceholderPieceBoxes
     return null;
   }
 
-  /// <summary>A point from its coordinate along a normal and the in-plane U and V (as <see cref="FaceAddressing.ToPoint"/>), metres.</summary>
+  /// <summary>A point from its coordinate along a normal and the in-plane U and V (as <see cref="FaceAddressing.ToPoint"/>), meters.</summary>
   private static Vector3 ToWorld(EnDimension normal, float n, float u, float v) => normal switch
   {
     EnDimension.X => new Vector3(n, u, v),
@@ -199,7 +199,7 @@ internal sealed class PlaceholderPieceBoxes
       for (var end = 0; end < 2; end++)
       {
         var outward = localAxis switch { 0 => Vector3.UnitX, 1 => Vector3.UnitY, _ => Vector3.UnitZ };
-        var world = SideTowards(Vector3.Transform(end == 0 ? -outward : outward, rotation));
+        var world = SideToward(Vector3.Transform(end == 0 ? -outward : outward, rotation));
         for (var sides = 0; sides < table.Length; sides++)
           if ((sides & (int)world) != 0) table[sides] |= (EnPieceSides)(1 << (2 * localAxis + end));
       }
@@ -208,7 +208,7 @@ internal sealed class PlaceholderPieceBoxes
   }
 
   /// <summary>The side facing a direction along an axis.</summary>
-  private static EnPieceSides SideTowards(Vector3 direction)
+  private static EnPieceSides SideToward(Vector3 direction)
   {
     const float along = 0.5f; // tells an axis direction from the two others in spite of rounding
     if (direction.X < -along) return EnPieceSides.MinX;

@@ -14,7 +14,7 @@ public readonly record struct LilPoint(int X, int Y, int Z)
   /// Move the point along the given dimension.
   /// </summary>
   /// <param name="dimension">The dimension (axis) to move along.</param>
-  /// <param name="amount">The amount of cells; negative moves against the axis.</param>
+  /// <param name="amount">Number of cells to move by; negative moves against the axis.</param>
   /// <returns>A new point moved along <paramref name="dimension"/>; this point is unchanged.</returns>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="dimension"/> is not a defined <see cref="EnDimension"/> value.</exception>
   public LilPoint Move(EnDimension dimension, int amount)

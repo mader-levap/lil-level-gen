@@ -24,7 +24,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors.Obstacler;
 /// </para>
 /// <para>
 /// The structure (nodes, passages, endpoints) is captured at construction and must not change
-/// afterwards. Conditions and POIs are read live, so obstacles added later are seen.
+/// afterward. Conditions and POIs are read live, so obstacles added later are seen.
 /// For structural purposes (hops, sides of a cut) every passage counts as two-way.
 /// </para>
 /// </remarks>
@@ -246,21 +246,21 @@ internal sealed class ObstacleWorkGraph
 
   /// <summary>
   /// Checks whether a node is a dead end: all its ordinary (non-secret) passages lead to at
-  /// most one other node. Parallel passages to the same neighbour do not change that, and a
+  /// most one other node. Parallel passages to the same neighbor do not change that, and a
   /// node whose only passages are secret counts as a dead end too.
   /// </summary>
   /// <param name="node">Work index of the node.</param>
-  /// <returns>True when the node has at most one distinct ordinary neighbour.</returns>
+  /// <returns>True when the node has at most one distinct ordinary neighbor.</returns>
   public bool IsDeadEnd(int node)
   {
-    var neighbour = NoNode;
+    var neighbor = NoNode;
     foreach (var edge in _incident[node])
     {
       if (_edges[edge].Secret) continue;
 
       var other = OtherEnd(edge, node);
-      if (neighbour == NoNode) neighbour = other;
-      else if (other != neighbour) return false;
+      if (neighbor == NoNode) neighbor = other;
+      else if (other != neighbor) return false;
     }
 
     return true;

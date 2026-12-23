@@ -4,8 +4,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Map.En;
 
 /// <summary>
 /// Sides of a <see cref="LilPiece"/>'s box, along the piece's local axes (as <see cref="LilPieceFinishes"/>): turn them by
-/// <see cref="LilPiece.Rotation"/> to get world directions.
-/// Stored in map data as one byte.
+/// <see cref="LilPiece.Rotation"/> to get world directions. Stored in map data as one byte.
 /// </summary>
 [Flags]
 public enum EnPieceSides : byte

@@ -58,7 +58,7 @@ internal static class MissingBlocks
   /// <param name="position">Cell on the plus side of the position's face.</param>
   /// <param name="normal">Normal of the plane: Z for a slab, X or Y for a wall.</param>
   /// <param name="panel">The panel's face (for its finishes); default when false.</param>
-  /// <param name="half">Half its thickness, metres; 0 when false.</param>
+  /// <param name="half">Half its thickness, meters; 0 when false.</param>
   /// <returns>Whether the position is missing and part of a gap.</returns>
   public static bool TryGetPanel(LilMap map, ref SpaceAccessor faces, LilPoint position, EnDimension normal, out LilFace panel, out float half)
   {

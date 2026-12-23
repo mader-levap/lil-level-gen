@@ -27,7 +27,8 @@ public sealed record CnfDebug
   #region Fields
 
   /// <summary>
-  /// If true, throw an exception already at the start.
+  /// If true, the run throws an exception right at its start, which ends it with
+  /// <see cref="Data.Status.EnGenResult.Error"/>.
   /// </summary>
   public bool FailAtStart { get; init; } = false;
 
@@ -54,7 +55,7 @@ public sealed record CnfDebug
   public bool WarnGraphValidation { get; init; } = false;
 
   /// <summary>
-  /// If not null, end generation after given phase finishes as if it was paused (at beginning of next phase).
+  /// If not null, generation stops after the given phase finishes, as if paused at the beginning of the next phase.
   /// </summary>
   /// <remarks>
   /// <para>

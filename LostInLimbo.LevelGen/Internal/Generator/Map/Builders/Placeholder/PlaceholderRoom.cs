@@ -13,20 +13,20 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 
 /// <summary>
 /// Geometry of the placeholder room: the debug boundary type and finish tables, the closed shell (floor slab,
-/// ceiling slab, four walls, one of them a thick outer wall), its openings (one or two doorways, at least one window) and at most one way onto the roof
-/// (stairs, or else a ladder with a hole above it).
+/// ceiling slab, four walls, one of them thick), its openings (one or two doorways, at least one window) and at most
+/// one way onto the roof (stairs, or else a ladder with a hole above it).
 /// </summary>
 /// <remarks>
 /// <para>
 /// Faces lie on the planes bounding the room box (cells, inclusive min, exclusive max). Side A of a face looks
-/// towards minus, so the room-side finish is side B on the floor and on the minus walls, and side A on the ceiling
+/// toward minus, so the room-side finish is side B on the floor and on the minus walls, and side A on the ceiling
 /// and on the plus walls. Walls are listed in the fixed order −X, +X, −Y, +Y; wall columns ascend along U.
 /// </para>
 /// <para>
 /// Random draws, in order: the thick wall (one draw over <see cref="Walls"/>, <see cref="ThickWallThickness"/> thick; the
-/// other three are <see cref="WallThickness"/>); the doors (<see cref="PickDoors"/>); the way onto the roof (<see cref="AddClimb"/>); one
-/// window roll per remaining wall column, then the fallback window if no roll succeeded, then one join roll per pair of
-/// windows in neighbouring columns of one wall (a joined pair is part of one wide window:
+/// other three are <see cref="WallThickness"/>); the doors (<see cref="PickDoors"/>); the way onto the roof
+/// (<see cref="AddClimb"/>); one window roll per remaining wall column, then the fallback window if no roll succeeded,
+/// then one join roll per pair of windows in neighboring columns of one wall (a joined pair is part of one wide window:
 /// <see cref="EnObjectLinkKind.Joined"/>). Deterministic for the same room and random sequence.
 /// </para>
 /// <para>
@@ -38,10 +38,11 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// <para>
 /// A room with a side of at least <see cref="StairsMinRoomLength"/> rolls <see cref="StairsChance"/> for a straight
 /// staircase onto the roof, 1 cell wide less what the walls take of it (<see cref="FeatureSizing"/>), as long as
-/// <see cref="StairRules"/> needs for the room's rise, along a wall with a landing before it and the cell under its arrival after it. A room without stairs, at least
-/// <see cref="LadderMinRoomSize"/> in X and Y, rolls <see cref="LadderChance"/> for a ladder on a wall up to a
-/// <see cref="EnOpeningKind.Hole"/> in the roof, bound to it. Neither stands beside an opening or in a door's
-/// clearance cell, and windows skip the walls beside them (<see cref="RoomClimb.Reserved"/>).
+/// <see cref="StairRules"/> needs for the room's rise, along a wall with a landing before it and the cell under its
+/// arrival after it. A room without stairs, at least <see cref="LadderMinRoomSize"/> in X and Y, rolls
+/// <see cref="LadderChance"/> for a ladder on a wall up to a <see cref="EnOpeningKind.Hole"/> in the roof, bound to it.
+/// Neither stands beside an opening or in a door's clearance cell, and windows skip the walls beside them
+/// (<see cref="RoomClimb.Reserved"/>).
 /// </para>
 /// </remarks>
 internal static class PlaceholderRoom
@@ -54,16 +55,16 @@ internal static class PlaceholderRoom
   /// <summary>Key of the slab boundary type (floor and ceiling).</summary>
   public const string SlabKey = "debug.geo.slab";
 
-  /// <summary>Wall thickness, in metres.</summary>
+  /// <summary>Wall thickness, in meters.</summary>
   public const float WallThickness = 0.15f;
 
   /// <summary>Key of the thick wall boundary type (one outer wall of the room).</summary>
   public const string ThickWallKey = "debug.geo.wall.thick";
 
-  /// <summary>Thickness of the thick wall, in metres: enough that furniture beside it is drawn into the next cell.</summary>
+  /// <summary>Thickness of the thick wall, in meters: enough that furniture beside it is drawn into the next cell.</summary>
   public const float ThickWallThickness = 0.5f;
 
-  /// <summary>Slab thickness, in metres.</summary>
+  /// <summary>Slab thickness, in meters.</summary>
   public const float SlabThickness = 0.2f;
 
   /// <summary>Flags of all three boundary types (wall, thick wall, slab).</summary>
@@ -84,10 +85,10 @@ internal static class PlaceholderRoom
   /// <summary>Finish of the walls' outer side.</summary>
   public const string FacadeKey = "debug.fin.facade";
 
-  /// <summary>Finish of the floor's underside: the fundament, outside below the room.</summary>
+  /// <summary>Finish of the floor's underside: the foundation, outside below the room.</summary>
   public const string FundamentKey = "debug.fin.fundament";
 
-  /// <summary>Chance of a window on each wall column except the door's and those beside it.</summary>
+  /// <summary>Chance of a window on each wall column, except at and beside a door and beside the way onto the roof.</summary>
   public const float WindowChance = 0.35f;
 
   /// <summary>Columns on each side of the door, on its wall, that get no window.</summary>
@@ -109,30 +110,30 @@ internal static class PlaceholderRoom
   public const float SecondDoorChance = 0.2f;
 
   /// <summary>
-  /// Door frame width at the sides and the top, in metres: the inset there is this plus what perpendicular boundaries
+  /// Door frame width at the sides and the top, in meters: the inset there is this plus what perpendicular boundaries
   /// cover of the rect (<see cref="OpeningTrims"/>). The bottom inset is the threshold (<see cref="DoorThreshold"/>).
   /// </summary>
   public const float DoorInset = 0.1f;
 
-  /// <summary>Height of the door threshold above floors of the same height on both sides, in metres.</summary>
+  /// <summary>Height of the door threshold above floors of the same height on both sides, in meters.</summary>
   public const float ThresholdLift = 0.015f;
 
-  /// <summary>Largest difference of two floor tops still counted as the same height, in metres.</summary>
+  /// <summary>Largest difference of two floor tops still counted as the same height, in meters.</summary>
   public const float FloorMatchTolerance = 0.001f;
 
   /// <summary>Row of the windows above the floor (a 1 m sill).</summary>
   public const int WindowRow = 1;
 
   /// <summary>
-  /// Window frame width on every side, in metres: the inset is this plus what perpendicular boundaries cover of the
+  /// Window frame width on every side, in meters: the inset is this plus what perpendicular boundaries cover of the
   /// rect there (<see cref="OpeningTrims"/>).
   /// </summary>
   public const float WindowInset = 0.05f;
 
-  /// <summary>How far the frames of doors and windows stand out of their wall's surface on each side, in metres.</summary>
+  /// <summary>How far the frames of doors and windows stand out of their wall's surface on each side, in meters.</summary>
   public const float FrameProtrusion = 0.02f;
 
-  /// <summary>Chance that two windows in neighbouring columns of one wall are joined into one wide window.</summary>
+  /// <summary>Chance that two windows in neighboring columns of one wall are joined into one wide window.</summary>
   public const float JoinChance = 0.7f;
 
   /// <summary>Chance of stairs onto the roof in a room that has room for them.</summary>
@@ -144,10 +145,10 @@ internal static class PlaceholderRoom
   /// <summary>Chance of a ladder onto the roof in a room without stairs, at least <see cref="LadderMinRoomSize"/> in X and Y.</summary>
   public const float LadderChance = 0.5f;
 
-  /// <summary>Width of the ladder across its rails, metres.</summary>
+  /// <summary>Width of the ladder across its rails, meters.</summary>
   public const float LadderWidth = 0.45f;
 
-  /// <summary>Depth of the ladder from the wall's surface to its rails' front, the gap behind it included, metres.</summary>
+  /// <summary>Depth of the ladder from the wall's surface to its rails' front, the gap behind it included, meters.</summary>
   public const float LadderDepth = 0.15f;
 
   /// <summary>Smallest room size in X and in Y, in cells (inclusive), that may get a ladder.</summary>
@@ -194,14 +195,14 @@ internal static class PlaceholderRoom
   /// column alone (a ladder is thin and stands against its cell's wall side, so a climber fits in its cell; the path to
   /// <paramref name="Approach"/> keeps the cell in front clear).
   /// </param>
-  /// <param name="Along">The reserved cells' long direction, away from the wall for a ladder, the climb for stairs.</param>
+  /// <param name="Along">The direction the stairs climb in, or the direction away from the wall for a ladder.</param>
   /// <param name="Approach">The floor cell one steps on from: the stairs' landing, or the ladder's approach; a path target.</param>
   internal sealed record RoomClimb(EnFeatureKind Kind, int FeatureId, LilBox Reserved, EnDir Along, LilPoint Approach);
 
-  /// <summary>A spot for the stairs: on a wall, from a first column, climbing towards +U or −U.</summary>
+  /// <summary>A spot for the stairs: on a wall, from a first column, climbing toward +U or −U.</summary>
   /// <param name="Wall">The wall the stairs run along.</param>
   /// <param name="FirstU">The stairs' first column (lowest U).</param>
-  /// <param name="ClimbsToPlusU">Whether they climb towards +U (landing before <paramref name="FirstU"/>) or −U.</param>
+  /// <param name="ClimbsToPlusU">Whether they climb toward +U (landing before <paramref name="FirstU"/>) or −U.</param>
   internal readonly record struct StairsSpot(RoomWall Wall, int FirstU, bool ClimbsToPlusU);
 
   /// <summary>Indices of the debug table entries.</summary>
@@ -304,7 +305,7 @@ internal static class PlaceholderRoom
   }
 
   /// <summary>
-  /// Pick which neighbouring windows are joined: one roll with <paramref name="chance"/> per pair of consecutive
+  /// Pick which neighboring windows are joined: one roll with <paramref name="chance"/> per pair of consecutive
   /// columns on the same wall whose U differs by 1, in order. A run of three or more windows rolls per pair, so it may
   /// become one wide window, several, or a mix. Deterministic for the same random sequence.
   /// </summary>
@@ -358,8 +359,8 @@ internal static class PlaceholderRoom
   }
 
   /// <summary>
-  /// Free spots for the stairs: per wall (in <see cref="Walls"/> order) as long as <see cref="StairsMinRoomLength"/>,
-  /// per first column (ascending), climbing towards +U, then −U. The wall beside the stairs has no opening on any row,
+  /// Free spots for the stairs: per wall (in <see cref="Walls"/> order) at least <see cref="StairsMinRoomLength"/> long,
+  /// per first column (ascending), climbing toward +U, then −U. The wall beside the stairs has no opening on any row,
   /// and neither the stairs' bottom row nor their landing is a door's clearance cell. A spot the editor would refuse
   /// (<see cref="LevelMapEditor.FindFeatureConflicts"/>) is skipped.
   /// </summary>
@@ -394,7 +395,7 @@ internal static class PlaceholderRoom
 
   /// <summary>
   /// Free spots for the ladder: every wall column (in <see cref="WallColumns"/> order) without an opening on any row,
-  /// whose room cell and approach (the next cell towards the room) are no door's clearance cell. A spot the editor
+  /// whose room cell and approach (the next cell toward the room) are no door's clearance cell. A spot the editor
   /// would refuse (<see cref="LevelMapEditor.FindFeatureConflicts"/>) is skipped.
   /// </summary>
   /// <param name="editor">The map editor.</param>
@@ -470,7 +471,7 @@ internal static class PlaceholderRoom
   private static LilBox StairsReserved(StairsSpot spot, LilBox room) =>
     Run(spot.Wall, spot.ClimbsToPlusU ? spot.FirstU - 1 : spot.FirstU, StairsLength + 1, room.Min.Z, room.Size.Z);
 
-  /// <summary>A ladder's approach: the floor cell in front of its column, one cell towards the room.</summary>
+  /// <summary>A ladder's approach: the floor cell in front of its column, one cell toward the room.</summary>
   private static LilPoint LadderApproach(WallColumn column, LilBox room)
   {
     var cell = CellBeside(column, room.Min.Z);
@@ -501,16 +502,16 @@ internal static class PlaceholderRoom
   }
 
   /// <summary>The direction along a wall's U: +U or −U (north or south along an X wall, east or west along a Y wall).</summary>
-  private static EnDir UDirection(RoomWall wall, bool towardsPlus) => wall.Axis == EnDimension.X
-    ? (towardsPlus ? EnDir.N : EnDir.S)
-    : (towardsPlus ? EnDir.E : EnDir.W);
+  private static EnDir UDirection(RoomWall wall, bool towardPlus) => wall.Axis == EnDimension.X
+    ? (towardPlus ? EnDir.N : EnDir.S)
+    : (towardPlus ? EnDir.E : EnDir.W);
 
   /// <summary>The direction from a wall into the room.</summary>
   internal static EnDir Inward(RoomWall wall) => wall.Axis == EnDimension.X
     ? (wall.IsPlus ? EnDir.W : EnDir.E)
     : (wall.IsPlus ? EnDir.S : EnDir.N);
 
-  /// <summary>The face of a room cell that a wall is: the cell's mount towards the wall.</summary>
+  /// <summary>The face of a room cell that a wall is: the cell's mount toward the wall.</summary>
   internal static EnMount WallMount(RoomWall wall) => wall.Axis == EnDimension.X
     ? (wall.IsPlus ? EnMount.XPlus : EnMount.XMinus)
     : (wall.IsPlus ? EnMount.YPlus : EnMount.YMinus);
@@ -607,13 +608,13 @@ internal static class PlaceholderRoom
   /// on either side: 0. Deterministic; reads the map only.
   /// </summary>
   /// <remarks>
-  /// A floor is the boundary on a cell's floor face; its top is its plane plus half its thickness (slabs are centred
+  /// A floor is the boundary on a cell's floor face; its top is its plane plus half its thickness (slabs are centered
   /// on their plane). A side's height is its highest floor top along the bottom row.
   /// </remarks>
   /// <param name="map">The map, for boundary thicknesses.</param>
   /// <param name="space">The door's space.</param>
   /// <param name="rect">The door's rect on a wall (axis X or Y; V is Z).</param>
-  /// <returns>The bottom inset, in metres above the rect's bottom edge; never negative.</returns>
+  /// <returns>The bottom inset, in meters above the rect's bottom edge; never negative.</returns>
   internal static float DoorThreshold(LilMap map, LilSpace space, LilFaceRect rect)
   {
     var front = FloorTop(map, space, rect.GetCells(EnFaceSide.A), rect.MinV);

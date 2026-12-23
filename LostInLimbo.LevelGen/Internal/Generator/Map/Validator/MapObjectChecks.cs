@@ -37,7 +37,7 @@ internal static partial class MapObjectChecks
   /// <param name="options">Validator options (the minimum opening and stairs sizes).</param>
   /// <param name="issues">Collector receiving the issues.</param>
   /// <param name="cancellationToken">Token checked between checks, once per chunk and once per object in scans.</param>
-  /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+  /// <exception cref="OperationCanceledException">The token was canceled.</exception>
   public static void Check(LilMap map, CnfValidMapOpt options, IssueCollector issues, CancellationToken cancellationToken)
   {
     MapChecks.RunChecks(
@@ -251,8 +251,9 @@ internal static partial class MapObjectChecks
   #region Features
 
   /// <summary>
-  /// Enums, outer and inner box, direction, mount and mount support of every live feature; its shape against its kind and box, and for a
-  /// staircase whose direction and shape are sound, the rise between its floors (<see cref="StairRules"/>).
+  /// Enums, outer and inner box, direction, mount and mount support of every live feature; its shape against its kind
+  /// and box, and for a staircase whose direction and shape are sound, the rise between its floors
+  /// (<see cref="StairRules"/>).
   /// </summary>
   private static void CheckFeatures(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {

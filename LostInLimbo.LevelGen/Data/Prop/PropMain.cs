@@ -11,12 +11,12 @@ namespace LostInLimbo.LevelGen.Data.Prop;
 /// </summary>
 /// <remarks>
 /// <para>
-/// With a <see cref="TextSeed"/>, the same properties always produce identical configuration,
-/// and so identical level. Without one, the clock is used and every run produces different
-/// configuration (within constraints defined by the properties).
+/// With a <see cref="TextSeed"/>, the same properties always produce an identical configuration,
+/// and so an identical level. Without one, the clock is used and every run produces a different
+/// configuration (within the constraints defined by the properties).
 /// </para>
 /// <para>
-/// This is the root of the JSON configuration file. The shape maps one-to-one to JSON via <see cref="Api.Serializers.LevelGenSerializer"/>.
+/// This is the root of the JSON properties file. The shape maps one-to-one to JSON via <see cref="Api.Serializers.LevelGenSerializer"/>.
 /// </para>
 /// </remarks>
 public sealed record PropMain
@@ -34,21 +34,21 @@ public sealed record PropMain
   #region Fields
 
   /// <summary>
-  /// Schema version of this configuration. Increment when the JSON format changes in a way that
+  /// Schema version of these properties, shared with the configuration format. Increment when the JSON format changes in a way that
   /// introduces incompatibility so that older files can be detected and migrated.
   /// </summary>
   public int ConfigVersion { get; init; } = CnfLevelGeneration.CurrentConfigVersion;
 
   /// <summary>
-  /// Provided text seed that will be hashed into actual seed. Drives both the world seed and every
+  /// Text seed that is hashed into the actual seed. Drives both the world seed and every
   /// random draw of config generation, so the whole level is reproducible from it. Case-sensitive.
-  /// If null, empty or whitespace, current time is used as seed.
+  /// If null, empty or whitespace, the current time is used as the seed.
   /// </summary>
   /// <remarks>Must be valid Unicode text: no unpaired surrogates and no U+FFFE.</remarks>
   public string? TextSeed { get; init; } = null;
 
   /// <summary>
-  /// Difficulty. In game these would be descriptive texts like "easy" or "hard", but here we represent it as number. Smallest is 0.
+  /// Difficulty. In game these would be descriptive texts like "easy" or "hard", but here it is a number.
   /// </summary>
   /// <remarks>
   /// Allowed range is 0 (easiest) to <see cref="MaxDifficulty"/> (hardest). Difficulty drives graph size range and

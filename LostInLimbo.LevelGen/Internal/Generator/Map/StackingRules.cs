@@ -267,7 +267,7 @@ internal static class StackingRules
 
   /// <summary>
   /// The least share of an item's face in contact (the box face turned down onto the surface) that must lie on an open
-  /// surface. The rest may overhang; centre of mass is not considered.
+  /// surface. The rest may overhang; center of mass is not considered.
   /// </summary>
   public const float MinContactFraction = 0.8f;
 
@@ -282,7 +282,7 @@ internal static class StackingRules
   /// <summary>
   /// The share of a convex polygon's area that lies inside any of a list of axis-aligned rectangles that don't overlap
   /// (the clipped areas add up), at most 1. A polygon of almost no area (under <see cref="MapTolerances.PositionEpsilon"/>
-  /// squared) counts as 1 when its centre lies in one of them (within that epsilon), else 0.
+  /// squared) counts as 1 when its center lies in one of them (within that epsilon), else 0.
   /// </summary>
   /// <param name="polygon">Corners of a convex polygon, in order (either winding).</param>
   /// <param name="rectangles">The rectangles, as minimum and maximum corners; may be empty.</param>
@@ -308,7 +308,7 @@ internal static class StackingRules
   /// <summary>
   /// The share of a convex polygon's area that lies inside an axis-aligned rectangle (clipped by its four edges).
   /// A polygon of almost no area (under <see cref="MapTolerances.PositionEpsilon"/> squared) counts as 1 when its
-  /// centre lies in the rectangle (within that epsilon), else 0.
+  /// center lies in the rectangle (within that epsilon), else 0.
   /// </summary>
   /// <param name="polygon">Corners of a convex polygon, in order (either winding); at least 3 for a non-zero area.</param>
   /// <param name="rectangleMin">Minimum corner of the rectangle.</param>
@@ -320,11 +320,11 @@ internal static class StackingRules
     var area = MathF.Abs(SignedArea(polygon));
     if (area < epsilon * epsilon)
     {
-      var centre = Vector2.Zero;
-      foreach (var corner in polygon) centre += corner;
-      if (polygon.Count > 0) centre /= polygon.Count;
-      var inside = centre.X >= rectangleMin.X - epsilon && centre.X <= rectangleMax.X + epsilon
-        && centre.Y >= rectangleMin.Y - epsilon && centre.Y <= rectangleMax.Y + epsilon;
+      var center = Vector2.Zero;
+      foreach (var corner in polygon) center += corner;
+      if (polygon.Count > 0) center /= polygon.Count;
+      var inside = center.X >= rectangleMin.X - epsilon && center.X <= rectangleMax.X + epsilon
+        && center.Y >= rectangleMin.Y - epsilon && center.Y <= rectangleMax.Y + epsilon;
       return inside ? 1f : 0f;
     }
 
@@ -461,14 +461,14 @@ internal static class StackingRules
   /// <summary>Bounds of a type's box turned by a rotation about its pivot (no move).</summary>
   /// <param name="type">The entity type.</param>
   /// <param name="rotation">The rotation.</param>
-  /// <returns>Minimum and maximum corner, metres, relative to the pivot.</returns>
+  /// <returns>Minimum and maximum corner, meters, relative to the pivot.</returns>
   public static (Vector3 Min, Vector3 Max) TurnedBounds(LilEntityType type, Quaternion rotation) => TurnedBounds(type.BoxMin, type.BoxMax, rotation);
 
   /// <summary>Bounds of a local box turned by a rotation about its pivot (no move).</summary>
-  /// <param name="boxMin">Minimum corner of the box, metres, relative to the pivot.</param>
-  /// <param name="boxMax">Maximum corner of the box, metres, relative to the pivot.</param>
+  /// <param name="boxMin">Minimum corner of the box, meters, relative to the pivot.</param>
+  /// <param name="boxMax">Maximum corner of the box, meters, relative to the pivot.</param>
   /// <param name="rotation">The rotation.</param>
-  /// <returns>Minimum and maximum corner, metres, relative to the pivot.</returns>
+  /// <returns>Minimum and maximum corner, meters, relative to the pivot.</returns>
   public static (Vector3 Min, Vector3 Max) TurnedBounds(Vector3 boxMin, Vector3 boxMax, Quaternion rotation)
   {
     var min = new Vector3(float.PositiveInfinity);
