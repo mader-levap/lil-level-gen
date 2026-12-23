@@ -8,7 +8,7 @@ Design background: `MAP-NOTES.md` (D1..D11). The library side (builder, realizat
 
 - Designed 2026-12-02 as Part D of `UNDERTAKING_02.md`; moved here 2026-12-04. Do not execute without an explicit command.
 - E0 to E4 done 2026-12-04. E5 (a to d) and E6 done 2026-12-07; E6 confirmed in the app 2026-12-07.
-- **Finished 2026-12-07.**
+- **Finished 2026-12-07.** Since `UNDERTAKING_03b.md` (2026-12-23) a second, advanced placeholder realizer draws walls, slabs and fillers by default; see Reading pieces.
 - Stop after every phase.
 
 ## Goals
@@ -187,6 +187,13 @@ Actual meshes:
 
 ### Reading pieces
 
+**Two realizers** draw the same pieces, and a button in the view toolbar switches between them (`UNDERTAKING_03b.md`):
+
+- the **advanced placeholder** (`AdvPlaceholderRealizer`, the default) draws walls, slabs and fillers as flat, textured rectangles;
+- the **placeholder** (`PlaceholderRealizer`) draws them as resized cubes in flat colours, as described below. It also draws everything else (openings, features, entities, lights) for both.
+
+They read pieces the same way and use the same finish colours. Only the advanced one uses `piece.HiddenSides`, one bit per side of the piece's box along its local axes: a set bit means that other geometry covers the side completely, so it need not be drawn. A consumer that ignores the byte draws too much, but nothing wrong.
+
 What a `LilPiece` carries, and what the editor has to look up in the map:
 
 - **Key:** `map.Strings[piece.AssetKey]`.
@@ -202,7 +209,7 @@ What a `LilPiece` carries, and what the editor has to look up in the map:
 
 ### Pieces by key
 
-Every key the placeholder room produces, and what the editor draws for it. For now we use **debug boxes** (with tab) of various size and color.
+Every key the placeholder room produces, and what the editor draws for it. For now we use **debug boxes** (with tab) of various size and color. The advanced realizer draws the wall, slab and filler rows differently: one flat rectangle per side that isn't hidden, with its finish's pattern tinted in the finish's colour. All other rows hold for both realizers.
 
 An entity piece carries the entity type's key, the entity's position (moved off the boundaries it rests on, see `UNDERTAKING_02.md` Part C) and its rotation, at scale 1. Its box is the type's local box (`BoxMin`..`BoxMax` in `map.EntityTypes`, found by key), relative to the piece position, which is the entity's pivot.
 
@@ -279,3 +286,4 @@ Notes:
 - 2026-12-07: camera framing only for generating in one go (Start, F5; loop only zooming out); Steps never move the camera.
 - 2026-12-07: E6 confirmed in the app. Leak check: a 10-minute generation loop (about 20,000 maps) kept the managed heap (26–29 MB), private memory (757–769 MB), handles and threads flat. Follow-up from an allocation trace: `LevelGenService.World()` now copies the world once per published state and shares it between the level sync and the panels (it was copied by every caller).
 - 2026-12-07: undertaking finished.
+- 2026-12-23: Reading pieces and Pieces by key updated for the second realizer and `HiddenSides` (`UNDERTAKING_03b.md`).

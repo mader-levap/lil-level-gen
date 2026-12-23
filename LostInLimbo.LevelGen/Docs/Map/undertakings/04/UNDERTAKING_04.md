@@ -27,6 +27,7 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
 - 2026-12-20: 05's F2 decided: `ThmSubtheme.Graph` (`ThmSubthemeGraph`, a node-count range) and the subtheme rule in decision 9. Text only; the picking is built in 05.
 - 2026-12-20: 05's F1 decided: every builder reads the graph through `MapBuildContext.Graph` (decision 7). Text only; the code comes with 05's H1.
 - Open question 21 (depth of opening frames) added 2026-12-22; to be decided before T1.
+- Open questions 22–24 (panel rims, hidden sides, relief panels) added 2026-12-23, from `UNDERTAKING_03b.md`'s feedback (B1–B3); to be decided before T1, since 22 and 24 may add fields to the catalog.
 - Stop after every phase.
 
 ## Goals
@@ -837,8 +838,19 @@ proposed 2026-12-22`, as decision 10 says. `Props` and `Config`, added directly 
       - A: keep scaling in depth. Simplest; assets must be designed for it;
       - B: an asset declares the wall thicknesses it fits, by boundary type or as a range, and is never scaled. More assets, and another reason for "nothing fits";
       - C: split the model: a front and a back face with fixed depth, set on the wall's two surfaces, and a plain lining between them that stretches. Any thickness works; more pieces per opening, and it must be settled where the door leaf sits.
+22. **Panel rims** *(open, raised 2026-12-23, 03b's feedback B1)*. A two-sided panel covers the wall's whole thickness and a half panel its side, but nothing says who draws the thickness where it can be seen: at free wall ends, the edges of holes, roof edges, and steps between two thicknesses. The panel's own mesh can't, since the same panel has a hidden rim in one place and a visible one in another.
+    - Proposal: panel meshes are flat, and visible rims are drawn like wall fill, with the fill panel of that side sized to the rim. The placeholder already works this way in 03b: a rim is two strips, one per side, each in its side's finish.
+    - Other options:
+      - panel meshes with rims, and a second mesh without them; the realizer picks. Twice the panel assets;
+      - trim assets for rims, chosen by the theme. The best look, but one more asset kind that every theme must supply.
+23. **Hidden sides from the catalog realizer** *(open, raised 2026-12-23, 03b's feedback B2)*. `LilPiece.HiddenSides` is computed as the last step of the placeholder's realization. Whether `MapRealizerCatalog` does the same isn't said, nor what its frames cover.
+    - Proposal: yes, with the same helper, from its panels, half panels, fillers and fill panels. A frame covers its outline (`Inset` and `Frame`), not the whole band up to the rect's edge as in the placeholder, since wall fill closes the rest.
+    - Otherwise the byte stays 0. Nothing would look wrong, but every buried side would be drawn, and question 22 would have no way to tell which rims show.
+24. **What relief panels cover** *(open, raised 2026-12-23, 03b's feedback B3)*. A panel with depth (castle stone) sticks out of its box, and its surface isn't flat. If its whole depth counted as covering, sides behind its hollows would be hidden and leave holes.
+    - Proposal: a panel covers only its solid part, which is its box up to the wall's thickness; relief in front of that covers nothing. The catalog check could warn about a relief that reaches further than a frame's protrusion.
+    - Alternative: relief panels cover nothing at all. Safe and simplest, but the sides behind them are always drawn.
 
-Questions 9–14 come from the review of 2026-12-13; all are decided. Questions 15–20 come from the review of 2026-12-22; all are decided too. Question 21 is open. Designing `UNDERTAKING_05.md` may raise new ones.
+Questions 9–14 come from the review of 2026-12-13; all are decided. Questions 15–20 come from the review of 2026-12-22; all are decided too. Questions 21–24 are open; 22–24 come from 03b's feedback. Designing `UNDERTAKING_05.md` may raise new ones.
 
 ## History
 
@@ -970,3 +982,4 @@ Questions 9–14 come from the review of 2026-12-13; all are decided. Questions 
 - 2026-12-22: question 20 decided (user's decision): option A, a debug zone `outdoors` (`Open`) on the placeholder's `outside.rest`. Its reasoning corrected: it brings the facade and the `RoofSlab` role, not a `Roof` side, which T5 tests on a hand-made map. All questions from the review of 2026-12-22 are decided.
 - 2026-12-22: question 16 changed (user's decision, while reviewing 03b): option C instead of D. `Clear` is one fixed size, no ranges; openings are never scaled in width or height, and the consumer's resize function is gone. T4's debug catalog gets a narrower window for corner columns, so the placeholder's windows there will differ from today's. Dressing and features keep their `Stretch`.
 - 2026-12-22: open question 21 added: whether opening models are scaled in depth to the wall's thickness.
+- 2026-12-23: open questions 22–24 added from 03b's feedback: who draws visible panel rims, whether the catalog realizer computes hidden sides, and what relief panels cover.

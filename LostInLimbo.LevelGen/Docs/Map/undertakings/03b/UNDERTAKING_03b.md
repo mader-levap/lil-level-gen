@@ -11,10 +11,13 @@ Design background:
 ## Status
 
 - Designed 2026-12-22. Do not execute without an explicit command.
-- P1 (Stride spike) done 2026-12-22: shader, PNG textures and instancing work, so the drawing design stays. The spike is still in the editor's working tree; P3 removes it.
-- P2 (hidden sides, library) done 2026-12-22, in package 0.0.41. The editor app ignores the new field until P3.
-- P3–P6 not started.
-- Stop after every phase.
+- P1 (Stride spike) done 2026-12-22: shader, PNG textures and instancing work, so the drawing design stays. The spike was removed in P3 and is in the editor's git history (commit `a5da215`).
+- P2 (hidden sides, library) done 2026-12-22, in package 0.0.41.
+- P3 (editor plumbing) done 2026-12-23.
+- P4 (advanced realizer, flat colours) done 2026-12-23.
+- P5 (textures) done 2026-12-23.
+- P6 (switch and docs) done 2026-12-23. The app draws with the advanced realizer; a button in the view toolbar switches to the old one.
+- **Finished 2026-12-23.** The feedback for 04 is waiting there as open questions 22–24.
 
 ## Goals
 
@@ -67,7 +70,7 @@ Made by the user on 2026-12-22.
 Read in the 4.4.4 packages where possible, otherwise in the public `master` source. P1 then checked in the app what the design relies on (next section).
 
 - **Instancing** takes a `ModelComponent` and an `InstancingComponent` on one entity, the latter with an `InstancingUserArray` holding one matrix per instance.
-  - Stride creates and frees the GPU buffers itself: 128 bytes per instance (the matrix and its inverse).
+  - Stride creates and frees the GPU buffers itself: 128 bytes per instance (the matrix and its inverse). **But it creates them anew in every frame**, about 0.5 ms per group, so the realizer uses buffers of its own (found in P4, see Interface).
   - Each matrix is inverted. A flat rectangle must therefore keep scale 1 along its normal; scale 0 would break the normals.
   - The group's bounding box is built from the instances' positions plus the *unscaled and unrotated* mesh size. So the flat shared rectangle needs the bounds of a unit cube, and a rectangle larger than 1 × 1 could still vanish at the screen edge.
 - **Stock textured materials** (`ComputeTextureColor`) use the mesh's own texture coordinates. All instances share them, so a 0.2 m strip would show the whole texture, squeezed.
@@ -95,7 +98,7 @@ Details, code and pitfalls are in `STRIDE-RENDERING.md`, section 8.
 
 What follows for later phases. **The placeholder gets no mitigations for either effect** (user decision):
 
-- **Light leaks:** a panel on a solid mass has its far side hidden, so only its room side is drawn, like the inner-sides-only room above. The panels on the mass's other faces should still block light from outside. P4 looks at rooms beside solid masses and notes what it sees, but fixes nothing.
+- **Light leaks:** a panel on a solid mass has its far side hidden, so only its room side is drawn, like the inner-sides-only room above. The panels on the mass's other faces should still block light from outside. P4 looked at a room beside a solid mass, with a lamp behind, above and beside the mass: no light got in, as with the old realizer.
 - **Pixels shining through** are accepted. They count against merging rectangles and exact cutting, since both create more such edges. Moving edges to a grid of exact numbers doesn't help.
 
 ## Hidden sides (library)
@@ -178,14 +181,19 @@ Consumers already draw fillers with hidden sides, so nothing changes for them.
 
 - faces and fillers: checked with the existing `FacePieceReader` and `FillerPieceReader`, so broken pieces are reported as now. Each side that isn't hidden becomes a rectangle;
 - a panel's visible rim becomes two strips, one per side of the wall, each in its side's finish. If one finish is 0 (none) and the other isn't, both take the other, so a wall end never shows an unfinished strip;
-- a side longer than 1 m (a long filler) is divided into parts of at most 1 m, since instancing needs that;
+- a side longer than 1 m (a long filler) is cut at whole metres, since instancing needs parts of at most 1 m. The cuts then meet the joints of the 1 × 1 panels beside them;
+- a panel or filler that isn't aligned with the world's axes goes to the old realizer as a box, since rectangles only face along axes. The library makes none, but a hand-made map can have one;
 - everything else goes to a `PlaceholderRealizer` it holds: openings, entities, features, lights.
 
 ### Interface
 
-`ILevelRealizer` gains one call at the end of each chunk. There the advanced realizer spawns one instanced group per finish from the rectangles it collected; the old one does nothing. `RealizerContext` gains a method that spawns an instanced group and grows `Bounds`, so camera framing keeps working.
+`ILevelRealizer` has one call at the end of each chunk, `FinishChunk`, also for chunks in which nothing could be drawn. There the advanced realizer spawns one instanced group per finish from the rectangles it collected; the old one does nothing. `RealizerContext.SpawnRectangles` spawns an instanced group and grows `Bounds`, so camera framing keeps working.
 
-`LevelMeshes` gains the shared rectangle: 1 × 1, one-sided, facing its normal, with the bounding box of a unit cube (see Findings). An instance's matrix holds position, a rotation to one of six directions, and scale (width, height, 1 along the normal).
+`LevelMeshes.UnitRectangle` is the shared rectangle: 1 × 1, one-sided, facing its normal, with the bounding box of a unit cube (see Findings). An instance's matrix holds position, a rotation to one of six directions, and scale (width, height, 1 along the normal). `LevelRectangle` makes it from centre, normal, width and height. It refuses sizes over 1 m (plus 1 mm for rounding), so a longer side can't slip through undivided.
+
+`RectangleInstances` holds the matrices of a group in two GPU buffers that are written once. Stride doesn't free those, so `LevelRealService` does (`LevelEntities.ReleaseInstances`) wherever it removes a chunk, a space or everything.
+
+Creating the buffers costs about 0.6 ms per group, once per redraw. For large levels see Full redraw of large levels.
 
 ### Option: merging rectangles
 
@@ -201,6 +209,25 @@ If P4 shows that the number of rectangles is a problem, the editor can merge the
 ### Partial redraw
 
 Nothing changes. `RedrawPlanner` keeps redrawing the stamped chunks only, since the library stamps every chunk in which a piece or its hidden sides changed.
+
+### Full redraw of large levels
+
+A full redraw builds the whole level within one frame, so the editor freezes meanwhile. It happens on the first draw of a new run, when a map is loaded, and when the map goes back to an earlier state. Everything else redraws only the changed chunks, whatever the size of the level.
+
+In P4's room it took 19 ms. About 2 ms went into reading pieces and creating entities, the rest into the buffers of the groups (one group per finish and chunk). **Expected to become a problem, since real levels will be far larger.** Estimates, assuming the time grows with the number of groups and a chunk has about 4 finishes, as in that room:
+
+| Chunks | Groups | Full redraw |
+|---|---|---|
+| 8 (P4's room) | 32 | 19 ms (measured) |
+| 100 | about 400 | about 0.25 s |
+| 1000 | about 4000 | about 2.5 s |
+
+More finishes per chunk make it slower. Two possible fixes, neither planned yet:
+
+1. **Shared buffers.** One pair per chunk means about 4 times fewer buffers. One pair for the whole redraw would remove nearly all of their cost, but makes it harder to redraw or free single chunks. Whether Stride's instancing can draw from a part of a buffer is untested, so this starts with a short test.
+2. **Spreading the redraw over several frames.** The level appears chunk by chunk and the editor stays responsive. The total time stays the same, but this also helps with all other costs that grow with the level.
+
+Measure with a larger level first, then try shared buffers before spreading.
 
 ### What will look different
 
@@ -227,32 +254,37 @@ The shader works on Stride positions `(x, z, −y)`: for walls `dot(P, Y × N)` 
 
 ### Material
 
-Texture × tint, one material per texture, tint and texture size. `LevelMaterials` caches them under a new textured kind. The tint is `DebugAssetCatalog.FinishColor`, so colours stay defined in one place. The texture size should be a shader parameter: as a template argument, every value would compile another shader.
+Texture × tint, one material per texture, tint and texture size, made and cached by `LevelMaterials.GetTextured`. This is a method of its own instead of a new material kind, since `Get(kind, colour)` can carry neither texture nor size. The tint is `DebugAssetCatalog.FinishColor`, so colours stay defined in one place. The texture size is a shader parameter: as a template argument, every value would compile another shader.
+
+Frames, glass, furniture, features and panels not aligned with the axes stay in flat colours.
 
 ### Patterns
 
-| Finish | Pattern | Texture size (proposed) |
-|---|---|---|
-| `debug.fin.wallpaper` | vertical stripes | 1 m |
-| `debug.fin.ceiling` | fine plaster grain | 2 m |
-| `debug.fin.floor.wood` | planks with staggered joints | 2 m |
-| `debug.fin.roof` | overlapping tiles | 1 m |
-| `debug.fin.facade` | bricks | 1 m |
-| `debug.fin.fundament` | large concrete blocks | 2 m |
-| none, `debug.fin.custom.*` | plain, faint grid | 1 m |
+| Finish | Pattern | File | Texture size | Average brightness |
+|---|---|---|---|---|
+| `debug.fin.wallpaper` | vertical stripes | `Wallpaper.png` | 1 m | 87 % |
+| `debug.fin.ceiling` | fine plaster grain | `Ceiling.png` | 2 m | 90 % |
+| `debug.fin.floor.wood` | planks with staggered joints | `FloorWood.png` | 2 m | 84 % |
+| `debug.fin.roof` | overlapping tiles | `Roof.png` | 1 m | 83 % |
+| `debug.fin.facade` | bricks | `Facade.png` | 1 m | 84 % |
+| `debug.fin.fundament` | large concrete blocks | `Fundament.png` | 2 m | 86 % |
+| none, `debug.fin.custom.*`, unknown | plain, faint grid | `Plain.png` | 1 m | 95 % |
 
-- Seamless and greyscale. The greys stay light, since the tint only darkens and finishes must remain recognizable by colour.
+![The seven patterns, each repeated 2 × 2 and tinted, above a strip of the plain tint](img/patterns.png)
+
+- The table is `FinishPatterns` in the editor (`Services/LevelReal/Realizers/AdvPlaceholder/`). Changing a size there needs nothing else.
+- Seamless and greyscale. The greys stay light, since the tint only darkens and finishes must remain recognizable by colour. The script refuses a pattern whose average is below 80 % of white.
 - Sizes divide the 16 m chunk evenly; this isn't needed for continuity, but it makes seams easy to spot.
-- Generated by a script kept with this undertaking, as 03 does for its facing-tab page. The PNGs go to `Resources/Game/AdvPlaceholder/Geometry/` in the editor project.
+- Generated by `pages/src/render-patterns.js` (run with node from the library repository's root; needs no packages). It writes the PNGs to `Resources/Game/AdvPlaceholder/Geometry/` in the sibling editor project, or to a folder given as argument, and the overview picture to `img/patterns.png`. Running it again gives the same pictures.
 
 ### Loading
 
 The PNGs are loaded directly, without Stride texture assets:
 
-- the project file copies them next to the program, as it does for Gum's icons;
-- a small loader in `Services/LevelReal/Shell/` decodes a PNG, makes the mipmaps and creates the texture as an sRGB one;
+- the project file copies them next to the program, to `LevelContent/AdvPlaceholder/Geometry/`, as it does for Gum's icons;
+- in `Services/LevelReal/Shell/`, `PatternImages` reads a PNG, `MipmapChain` makes the mipmaps, and `PatternTextures` creates the sRGB textures and owns them;
 - **mipmaps:** each level averages 2 × 2 pixels of the one before, down to 1 × 1. It averages linear values, not the stored sRGB ones, or distant walls would come out slightly too dark. This part works on plain arrays and is tested without a graphics device;
-- each texture is loaded once, on first use. We own it, so it is disposed at shutdown like the buffers of `LevelMeshes`, not on every rebuild;
+- each texture is loaded once, on first use. We own it, so it is disposed at shutdown (through `LevelMaterials`) like the buffers of `LevelMeshes`, not on every rebuild;
 - images are square with a power of two as size (512 × 512). Uncompressed with mipmaps, all seven take about 10 MB of graphics memory.
 
 Compared with texture assets this needs no import step in Game Studio, no root assets, and no asset build that could be stale. A changed PNG shows after a restart.
@@ -261,7 +293,7 @@ Compared with texture assets this needs no import step in Game Studio, no root a
 
 **Not for production:** the game will have many large textures and needs compression, so it should use its engine's texture assets.
 
-A missing texture must not break drawing: the finish falls back to its flat colour and the log says so.
+A missing, damaged or unsuitable PNG doesn't break drawing: the finish falls back to its flat colour, and the log has one warning per file, not one per redraw.
 
 ## Openings
 
@@ -312,15 +344,15 @@ Stop after each phase. Tests mirror the source folders and use hand-made maps. E
   - Measured over a range of seeds of the placeholder room, written into History: triangles before and after, how much of the drawn area is buried, generation time before and after (seed sweep), and the **number of partly overlapping sides with different finishes**. If there are any, stop and ask whether to fix the fillers or to cut those sides with strip pieces.
   - Docs: `GENERATOR.md` (`LilPiece.HiddenSides`, and what a consumer's frame has to cover), `MAP.md` (Realizing).
   - Version bump and pack. The command for this phase includes both.
-- **P3. Editor plumbing:**
-  - first remove the spike: `Spike/`, `Assets/Spike/`, its lines in `LostInLimboEditor.cs` and in the project file. P5 takes the shader and the mipmap code from it (from git, or moved right away);
+- **P3. Editor plumbing.** **Done 2026-12-23:**
+  - the spike is removed last, not first: its checks run once on the new code before that. P5 takes the shader and the mipmap code from git;
   - the new package version, the new call on `ILevelRealizer`, the shared rectangle, the instanced spawn method.
   - Tests:
     - the old realizer spawns exactly what it did before;
     - matrices for all six directions put the rectangle's corners and normal in the right place;
     - group bounds enclose all rectangles.
-- **P4. Advanced realizer, flat colours:**
-  - `AdvPlaceholderRealizer` with today's colours, chosen in code for now.
+- **P4. Advanced realizer, flat colours.** **Done 2026-12-23**, numbers in History:
+  - `AdvPlaceholderRealizer` with today's colours, chosen in code for now. Rectangles collected for a chunk must not reach the next one, also after an exception.
   - Tests:
     - each bit removes the right rectangle, on X, Y and Z panels and on fillers; a visible rim gives two strips with the right finishes; a long side is divided;
     - rectangles per finish of a small room match a hand count;
@@ -328,12 +360,12 @@ Stop after each phase. Tests mirror the source folders and use hand-made maps. E
     - openings, entities and features come out as from the old realizer;
     - broken and unknown pieces are reported as before;
     - after each of a series of random edits, the partially redrawn level equals a full rebuild (modelled on the library's `ConsumerRedrawingChangedChunks_MatchesAllPieces`).
-  - In the app: the same seeds with both realizers, looking for holes, flicker, and wrong colours. Light leaking into rooms beside solid masses is only noted (see Checked in P1). Draw calls, triangles and frame time of both go into History.
-- **P5. Textures:**
-  - the generator script and its PNGs, copying them in the project file, the texture loader, the shader in its final place, the textured material kind, the table from finish to pattern and size.
+  - In the app: the camera frames a level as with the old realizer (only then are the bounds from `FinishChunk` known to count). The same seeds with both realizers, looking for holes, flicker, and wrong colours. Light leaking into rooms beside solid masses is only noted (see Checked in P1). Draw calls, triangles and frame time of both go into History.
+- **P5. Textures.** **Done 2026-12-23**, numbers in History:
+  - the generator script and its PNGs, copying them in the project file, the texture loader, the shader in its final place, the textured materials, the table from finish to pattern and size.
   - Tests: every finish the placeholder room uses has a pattern; custom and unknown finishes get the plain one; the same finish gives the same material; a missing or unreadable PNG falls back to the flat colour; mipmaps of a plain image keep its colour, a black and white checkerboard averages to the right grey, and the number of levels is right.
   - In the app: orientation, seams between panels, strips, fillers and chunks lying in one plane (a sideways jump around a corner is expected, see Coordinates); finishes still tell apart.
-- **P6. Switch and docs:**
+- **P6. Switch and docs.** **Done 2026-12-23**, details in History:
   - `LevelRealService` can change its realizer: it clears the level, then draws the current world again without moving the camera;
   - a toggle in `GumViewToolbar` with its own icon and tooltip; a field in `DatUiSettings`, on by default, so older settings files get the advanced realizer.
   - Tests: switching there and back gives the same level as before and leaves no entity or light behind; switching with no level drawn does nothing until the next one; the setting survives a round trip and a file without it.
@@ -342,6 +374,8 @@ Stop after each phase. Tests mirror the source folders and use hand-made maps. E
 P2 doesn't depend on P1 and may go first. P3 needs P2's package; P4 also needs P1's result.
 
 ## Done when
+
+All points hold since 2026-12-23. The numbers are in History.
 
 - `dotnet build` and `dotnet test` pass in both repositories.
 - The advanced realizer is the default and shows the placeholder room without holes, flicker or stretched textures, from Start and Step runs alike.
@@ -352,16 +386,19 @@ P2 doesn't depend on P1 and may go first. P3 needs P2's package; P4 also needs P
 
 ## Feedback for 04
 
+B1, B2 and B3 are open questions 22, 23 and 24 in `UNDERTAKING_04.md`.
+
 - **B1. Panel rims have no rule.** A two-sided panel "covers the whole thickness" and a half panel its side, but nothing says who draws the thickness where it shows: free wall ends, hole edges, roof edges, steps between two thicknesses. A fixed panel mesh can't, because the same panel has a hidden rim in one place and a visible one in another. Proposal: panel meshes are flat, and rims are drawn like wall fill, with the side's fill panel sized to the rim.
 - **B2. The helper can be reused.** `MapRealizerCatalog` can compute hidden sides the same way from its panels, half panels, fillers and fill panels. It has to say what its frames cover: the outline (`Inset` and `Frame`), not the whole band, since 04 fills the rest with wall fill.
 - **B3. Relief panels don't fit their box.** A panel with depth (castle stone) sticks out of its box, so what it covers must be the solid part behind the relief.
 
 ## Open questions
 
-1. **Texture sizes.** The sizes in the Patterns table are guesses; to be settled by looking, in P5.
+1. **Texture sizes.** The sizes in the Patterns table were guesses. **Answered in P5:** kept as proposed. Stripes, planks, tiles, bricks and blocks have believable sizes next to doors, windows and the character.
 2. **Realization cost.** The check runs on every realization, also if no consumer uses it. **Answered in P2:** mean generation time grows by 6 %, so there is no config switch.
-3. **Culling.** A group is drawn completely if any part of its chunk is on screen. Chunks are 16 × 16 × 4 m, so this should be fine; P4 measures it.
-4. **Number of rectangles.** If P4 finds it too high, neighbouring rectangles can be merged when drawing (see Option: merging rectangles).
+3. **Culling.** A group is drawn completely if any part of its chunk is on screen. Chunks are 16 × 16 × 4 m, so this should be fine. **Answered in P4:** yes. Looking up from just above the roof, the old realizer draws nothing and the new one still needs 137–205 draw calls, but all groups together cost only about 0.2 ms per frame. Larger levels haven't been measured.
+4. **Number of rectangles.** If P4 finds it too high, neighbouring rectangles can be merged when drawing (see Option: merging rectangles). **Answered in P4:** 263–509 rectangles per room, in 32 groups. The number of groups costs time, not that of rectangles, so nothing is merged.
+5. **Full redraw of large levels.** Estimated at 0.25 s for 100 chunks and 2.5 s for 1000 (see Full redraw of large levels). To be measured once there is a larger level; then choose a fix.
 
 ## History
 
@@ -378,3 +415,37 @@ P2 doesn't depend on P1 and may go first. P3 needs P2's package; P4 also needs P
   - **Still buried:** 4.6 % of the drawn area (60 seeds, sampled), the price of whole or nothing.
   - **Partly overlapping sides with different finishes:** none. The counter does find the canopy case described under Rule.
   - **Time:** generation 2.77 → 2.93 ms on average (+6 %; median 2.54 → 2.75 ms), over 2000 runs. Realization alone 0.47 → 0.67 ms for the whole room, 0.40 → 0.62 ms after changing one face.
+- 2026-12-23: P3 done. Before its removal, the spike ran its checks on the new rectangle, mesh and groups: same results as in P1, and byte-identical images for the same rectangles drawn by the spike's own code. Dividing rectangles at 1 m opens no gaps and only moves the rounding of single pixels in shadow stripes. Graphics memory stays flat over 300 rebuilds. The old realizer draws as before: for three seeds, full and step by step, the piece counts in the log and the framed camera are unchanged.
+- 2026-12-23: P4 done. Both realizers drew the same rooms and were compared in the app, in a debug build, over up to six seeds.
+  - **Images:** 58 views per seed, from outside and inside. Without sun shadows, only single pixels differ, at most 33 of 2 million in a view. Most are places where a hidden side shone through before. With sun shadows, their soft edges also move slightly, as they do between two pictures of the old realizer. No holes, no wrong colours.
+  - **Flicker** while the camera moves in tiny steps: 3 and 0 pixels in two views from outside, against 294 and 366 with the old realizer.
+  - **Pixels shining through** also occur where edges meet one to one, unlike in P1: 33 along one ceiling joint seen from 11 cm above the roof, at the same places in both realizers. Stays accepted.
+  - **Found and fixed:** at first a frame took about 19 ms instead of 3, since Stride creates the buffers of `InstancingUserArray` anew in every frame. P1 had only counted draw calls. With our own buffers the groups cost about 0.2 ms.
+
+  | | Old | New |
+  |---|---|---|
+  | Draw calls, three seeds, two views from outside | 1140–1894 | 248–370 |
+  | Triangles in the same views | 21,870–30,958 | 11,798–17,690 |
+  | Entities with a mesh | 235–473 | 64–98 |
+  | Frame time (seed p3-c; the scene without a level takes 0.9 ms) | 2.8–3.5 ms | 1.9–2.0 ms |
+  | Full redraw (seed p3-c) | 1.8 ms | 19 ms |
+
+  - The full redraw is slower because it creates the buffers of all 32 groups; redrawing one chunk creates only its own, about four.
+  - Triangles include the openings, furniture and features, and every shadow pass, so they aren't comparable with P2's count.
+  - Graphics memory stays flat over 200 redraws. Piece counts and framed camera are as in P3, up to rounding in the last digit.
+- 2026-12-23: P5 done. Patterns on walls, floors, ceilings, roofs, facades and foundations, compared in the app with the flat colours of P4 (PNGs removed), in a debug build.
+  - **Orientation**, with `TEX_Arrows` in place of the patterns: upright and unmirrored on walls, floor and ceiling. Patterns run on across panels, strips, fillers and chunks, and brick courses meet around corners.
+  - **Step by step or in one go:** the same picture in all 58 views (seed p3-b, without sun shadows).
+  - **Missing and damaged PNG:** only that finish is flat, with one warning each, also over 200 redraws.
+  - **Cost:** none that can be measured. Draw calls and triangles are as in P4 (one group per finish and chunk). Frame time 1.9–2.1 ms with patterns and 2.2–2.4 ms without, which is only noise. Full redraw 19 ms, graphics memory flat over 200 redraws.
+  - **In the distance:** while the camera moves in steps of 13 mm, the patterns change by about 2/255 on average from 25 and 60 m (5/255 from 8 m), so they hardly shimmer.
+  - **First start:** with an empty cache all shaders were compiled within 5 s.
+  - Creating textures and materials, and the shader itself, are covered by no test, since they need a graphics device.
+  - The shader's generated class gives two CS1591 warnings (missing comments). `.editorconfig` has no effect on it, and switching the warning off for the whole project would hide missing comments in our own code.
+- 2026-12-23: P6 done, undertaking finished.
+  - **Switch:** `ILevelRealService.UseAdvancedRealizer`, a brick wall button in `GumViewToolbar`, and `DatUiSettings.AdvancedRealizer` (on by default, so older settings files get the advanced realizer). It is on or off; a third realizer (04) would need a list instead.
+  - The service remembers the world it shows and draws that one again. Generation can't be asked, since it has no world while a Step or a resumed run is going, although the old one is still on screen. The camera stays, and a framing asked for by a run waits for that run's world.
+  - **Checked in the app**, without sun shadows, in 58 views per seed: after switching there and back, the picture is the same in all views (two seeds, one with the debug overlay). After a switch between two Steps, the next Step redraws only its changed chunks and ends with the same picture as a full redraw. The old realizer differs by up to 3 pixels, about as much as two direct draws of it do.
+  - **Memory:** graphics memory stays flat over 200 switches.
+  - The choice survives a restart.
+  - The tests of the switch use stand-ins for both realizers, since the real ones need a graphics device. The button itself is covered by no test.
