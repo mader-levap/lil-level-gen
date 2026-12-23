@@ -26,7 +26,7 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
 - 2026-12-20: 05's F3 decided: `ThmTheme.Builder` (required) and `ThmSubtheme.Builder` (optional) name a group's builder (decision 9); `Start` checks every name. Text only; the check comes with 05's H1, the use with H10.
 - 2026-12-20: 05's F2 decided: `ThmSubtheme.Graph` (`ThmSubthemeGraph`, a node-count range) and the subtheme rule in decision 9. Text only; the picking is built in 05.
 - 2026-12-20: 05's F1 decided: every builder reads the graph through `MapBuildContext.Graph` (decision 7). Text only; the code comes with 05's H1.
-- Open question 21 (depth of opening frames) added 2026-12-22; to be decided before T1.
+- Open question 21 (depth of opening frames) added 2026-12-22, decided 2026-12-23: lining and faces for doors, a frame of fixed depth with a reveal for windows. Some details are to be worked out before T1. Text only.
 - Open questions 22–24 (panel rims, hidden sides, relief panels) added 2026-12-23, from `UNDERTAKING_03b.md`'s feedback (B1–B3); to be decided before T1, since 22 and 24 may add fields to the catalog.
 - Stop after every phase.
 
@@ -566,7 +566,10 @@ Examples of dominance and dressing (also the cases for T6's tests):
 - **Faces** with a boundary and no opening: panel or half panels as in Theme borders, each side's panel looked up in its dressing path's `Defaults.Panels` by the face's boundary type key, then by its kind. The dressing paths depend only on the two sides' cells (for a slab, the cell above is one of them) and on the face's `Dominant`, so the dependency boxes above need no widening. Pieces are scaled in local Y to the boundary thickness (or half of it), and carry each side's resolved material.
 - **Solid surfaces:** a face without a boundary between a solid cell and an open cell gets the `Defaults.Mass` panel on the grid plane, facing the open cell. Its material is the face's finish on the open side when set (cladding, D1), otherwise the solid cell's `Material`, otherwise the `Mass` default finish. The panel comes from the solid cell's path when that cell is owned, otherwise from the open side's.
 - **Openings:** `Asset`, or the dominant path's default for the kind and boundary role. The dominant path and the boundary role are those of the face at the rect's min corner, with that face's `Dominant`. Joined openings use the asset's `Parts`.
-  - **Frame:** the outline is the rect shrunk by `Inset − Frame` on each side. The frame model is placed on the outline, scaled in depth to the boundary thickness plus twice the opening's `FrameProtrusion`, and never in width or height. Whether scaling in depth stays is open question 21.
+  - **Frame:** the outline is the rect shrunk by `Inset − Frame` on each side. The frame model is placed on the outline and never scaled in width or height.
+  - **Depth** *(decided 2026-12-23, question 21)*: no model with a profile is scaled in depth. Each asset is one of two kinds; the fields for it are to be worked out before T1:
+    - *faces and lining* (doors): a front and a back face of fixed depth on the wall's two surfaces, and a plain lining between them that is scaled to the boundary thickness;
+    - *fixed frame* (windows): a frame of fixed depth in the middle of the wall. What it leaves free of the hole's sides is a reveal, drawn like wall fill: each half in the finish of its side. Out of a thinner wall it sticks out on both sides, by at most `FrameProtrusion`.
   - **Fixed sizes** *(decided 2026-12-22, question 16)*: an opening's piece has scale 1 in width and height, so any shape works, a round arch or a carved frame included, and consumers just place it. What the outline leaves of the rect is wall fill.
   - With `Asset` 0 on a hand-made map, the clear area may differ from the default asset's `Clear` (the map check warns). The model is then placed unscaled, centred in the clear area's width and standing on its lower edge, and wall fill follows the model's outline *(proposed 2026-12-22)*.
   - **Wall fill** *(one rule for the whole rect, decided 2026-12-22, question 17)*: on each side of the boundary's plane, every part of the rect that isn't the frame's outline and isn't covered by a perpendicular slab or wall standing on that side is filled with that side's fill panel (looked up as for faces: boundary type key, then kind, in the side's dressing path), cut to the strip, half the boundary's thickness deep, and carrying that side's face finish. So wallpaper on one side and tiles on the other continue through the rect. Consumers should map wall textures by world position, so cut strips don't stretch them.
@@ -833,11 +836,20 @@ proposed 2026-12-22`, as decision 10 says. `Props` and `Config`, added directly 
     - The decision (A): a debug zone `outdoors` with enclosure `Open` on `outside.rest`. The placeholder is the default builder until 05's H10, so the editor app and the seed sweep run the facade and enclosure rules until then, and it stays the only generated map with an `Open` space (05 has void and balconies). The drawn pieces should stay the same.
     - Corrected with it: the first text also promised a real roof and underside. The underside is there under both options (free void below the room), and the slab's upper side is a `Floor` under both, since the cells above are owned. So the `Roof` role needs a hand-made map (T5's tests).
     - Rejected: B, leaving it and testing facades on hand-made maps only.
-21. **Depth of opening frames** *(open, raised 2026-12-22 while reviewing 03b)*. An opening's model has a fixed width and height (question 16), but is still scaled in depth to the wall's thickness plus the frame's protrusion. A frame made for a 0.15 m wall gets more than three times as deep in a 0.5 m one. That is fine for a flat lining, but distorts carved profiles, and handles too if the door leaf is part of the model.
-    - Options:
-      - A: keep scaling in depth. Simplest; assets must be designed for it;
-      - B: an asset declares the wall thicknesses it fits, by boundary type or as a range, and is never scaled. More assets, and another reason for "nothing fits";
-      - C: split the model: a front and a back face with fixed depth, set on the wall's two surfaces, and a plain lining between them that stretches. Any thickness works; more pieces per opening, and it must be settled where the door leaf sits.
+21. ~~**Depth of opening frames.**~~ Decided 2026-12-23: options C and D side by side, chosen per asset (Realization, Depth). An opening's model has a fixed width and height (question 16), but was still scaled in depth to the wall's thickness plus the frame's protrusion. A frame made for a 0.15 m wall got more than three times as deep in a 0.5 m one, which distorts carved profiles, and handles too if the door leaf is part of the model.
+    - The decision:
+      - C for doors: a front and a back face of fixed depth, set on the wall's two surfaces, and a plain lining between them that stretches to the wall's thickness;
+      - D for windows: a frame of fixed depth in the wall, and a reveal: the sides of the hole that the frame leaves free, drawn like wall fill in the finish of each side. In a wall thinner than the frame there is no reveal, and the frame sticks out on both sides, as far as `FrameProtrusion` allows.
+    - Why: tried in 03b's P9 (feedback B5) with rectangles, in walls of 0.05, 0.15 and 0.5 m. The user looked at the result and approved it; a frame flush with a thin wall looked unnatural.
+    - Accepted: more pieces per opening, and lining or reveal must close off the wall's hidden rims.
+    - Still to be worked out before T1:
+      - the catalog field that says which of the two an asset is, and the keys of C's faces and lining;
+      - for D, whether an asset may stand elsewhere than in the middle of the wall (at the inner or outer surface);
+      - for D, very thin walls: a model can't get shallower as 03b's rectangles do, so a frame deeper than the wall plus twice `FrameProtrusion` doesn't fit. Proposal: the fit and the map check refuse it;
+      - the door leaf. Proposal: it belongs to one of C's faces, on the side it opens to.
+    - Rejected:
+      - A, scaling in depth: every asset would have to be designed for it, and it looks wrong in thick walls;
+      - B, wall thicknesses declared per asset, never scaled: more assets, and another reason for "nothing fits".
 22. **Panel rims** *(open, raised 2026-12-23, 03b's feedback B1)*. A two-sided panel covers the wall's whole thickness and a half panel its side, but nothing says who draws the thickness where it can be seen: at free wall ends, the edges of holes, roof edges, and steps between two thicknesses. The panel's own mesh can't, since the same panel has a hidden rim in one place and a visible one in another.
     - Proposal: panel meshes are flat, and visible rims are drawn like wall fill, with the fill panel of that side sized to the rim. The placeholder already works this way in 03b: a rim is two strips, one per side, each in its side's finish.
     - Other options:
@@ -850,7 +862,7 @@ proposed 2026-12-22`, as decision 10 says. `Props` and `Config`, added directly 
     - Proposal: a panel covers only its solid part, which is its box up to the wall's thickness; relief in front of that covers nothing. The catalog check could warn about a relief that reaches further than a frame's protrusion.
     - Alternative: relief panels cover nothing at all. Safe and simplest, but the sides behind them are always drawn.
 
-Questions 9–14 come from the review of 2026-12-13; all are decided. Questions 15–20 come from the review of 2026-12-22; all are decided too. Questions 21–24 are open; 22–24 come from 03b's feedback. Designing `UNDERTAKING_05.md` may raise new ones.
+Questions 9–14 come from the review of 2026-12-13; all are decided. Questions 15–20 come from the review of 2026-12-22; all are decided too. Question 21 is decided since 2026-12-23. Questions 22–24, from 03b's feedback, are open. Designing `UNDERTAKING_05.md` may raise new ones.
 
 ## History
 
@@ -983,3 +995,5 @@ Questions 9–14 come from the review of 2026-12-13; all are decided. Questions 
 - 2026-12-22: question 16 changed (user's decision, while reviewing 03b): option C instead of D. `Clear` is one fixed size, no ranges; openings are never scaled in width or height, and the consumer's resize function is gone. T4's debug catalog gets a narrower window for corner columns, so the placeholder's windows there will differ from today's. Dressing and features keep their `Stretch`.
 - 2026-12-22: open question 21 added: whether opening models are scaled in depth to the wall's thickness.
 - 2026-12-23: open questions 22–24 added from 03b's feedback: who draws visible panel rims, whether the catalog realizer computes hidden sides, and what relief panels cover.
+- 2026-12-23: question 21 got the result of 03b's P9 (feedback B5), an option D (frame of fixed depth with a reveal around it) and a proposal. It stays open.
+- 2026-12-23: question 21 decided (user's decision): options C and D, chosen per asset. Doors get faces of fixed depth and a lining that stretches, windows a frame of fixed depth with a reveal. Nothing with a profile is scaled in depth any more. Four details are left to work out before T1: the catalog fields, where in the wall a frame may stand, very thin walls, and the door leaf.

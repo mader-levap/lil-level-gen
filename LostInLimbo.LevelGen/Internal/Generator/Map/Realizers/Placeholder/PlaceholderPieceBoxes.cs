@@ -29,8 +29,8 @@ internal enum EnPieceShape : byte
 /// </summary>
 /// <remarks>
 /// A frame is the band between the edge of an opening's piece and its clear area (<see cref="LilOpening.Inset"/>, less what
-/// the piece is trimmed), as deep as the wall: that is what a consumer's frame must fill. A window part has none on a side
-/// joined to its neighbour. What stands out of the wall (<see cref="LilOpening.FrameProtrusion"/>) isn't counted, and
+/// the piece is trimmed), as deep as the wall: that is what a consumer's frame must fill or close off, so nothing behind it can
+/// be seen. A window part has none on a side joined to its neighbour. What stands out of the wall (<see cref="LilOpening.FrameProtrusion"/>) isn't counted, and
 /// neither is glass.
 /// </remarks>
 internal sealed class PlaceholderPieceBoxes
