@@ -20,13 +20,18 @@ internal static class Program
   public const int ExitErrors = 1;
   /// <summary>Exit code: invalid arguments.</summary>
   public const int ExitBadArguments = 2;
+  /// <summary>Exit code: the output folder or a file in it can't be written.</summary>
+  public const int ExitOutputError = 3;
 
   /// <summary>Report progress every this many finished runs.</summary>
   private const int ProgressEvery = 500;
 
   /// <summary>Entry point.</summary>
   /// <param name="args">Command-line arguments.</param>
-  /// <returns>Exit code, see <see cref="ExitOk"/>, <see cref="ExitErrors"/>, <see cref="ExitBadArguments"/>.</returns>
+  /// <returns>
+  /// Exit code, see <see cref="ExitOk"/>, <see cref="ExitErrors"/>, <see cref="ExitBadArguments"/> and
+  /// <see cref="ExitOutputError"/>.
+  /// </returns>
   internal static int Main(string[] args)
   {
     var parsed = SweepOptionsParser.Parse(args);
@@ -42,15 +47,23 @@ internal static class Program
     var outputRoot = parsed.Options.OutputRoot ?? ResultPaths.DefaultRoot;
     var options = parsed.Options with { OutputRoot = outputRoot };
     var commandLine = SweepOptionsParser.JoinArguments(args);
-    switch (options.Command)
+    if (options.Command == EnSweepCommand.Help)
     {
-      case EnSweepCommand.Help:
-        Console.WriteLine(SweepOptionsParser.Usage);
-        return ExitOk;
-      case EnSweepCommand.Dump:
-        return RunDump(options, outputRoot, commandLine);
-      default:
-        return RunSweep(options, outputRoot, commandLine);
+      Console.WriteLine(SweepOptionsParser.Usage);
+      return ExitOk;
+    }
+
+    try
+    {
+      return options.Command == EnSweepCommand.Dump
+        ? RunDump(options, outputRoot, commandLine)
+        : RunSweep(options, outputRoot, commandLine);
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+    {
+      // Exceptions of a generation are errors of its run (see SweepRunner), so only the output can cause these.
+      Console.Error.WriteLine($"error: Can't write the results: {exception.Message}");
+      return ExitOutputError;
     }
   }
 
@@ -77,6 +90,9 @@ internal static class Program
     stopwatch.Stop();
 
     var reports = SweepReport.BuildReports(result, stopwatch.Elapsed, commandLine);
+    // Printed before the files are written, so a write error doesn't lose the main report.
+    Console.WriteLine();
+    Console.WriteLine(reports.Main);
     var written = new List<string>();
     void Write(string name, string text)
     {
@@ -90,8 +106,6 @@ internal static class Program
     Write(SweepReports.CsvFileName, SweepReport.BuildCsv(result.Records));
     Write(SweepReports.OptionsFileName, SweepReport.BuildOptions(options, commandLine, typeof(LevelGenConfig).Assembly.Location));
 
-    Console.WriteLine();
-    Console.WriteLine(reports.Main);
     Console.WriteLine($"Results written to {folder}: {string.Join(", ", written)}");
     var anyErrors = result.Records.Concat(result.WarmupRecords).Any(r => r.HasErrors);
     return anyErrors ? ExitErrors : ExitOk;
@@ -104,6 +118,8 @@ internal static class Program
   /// <returns><see cref="ExitErrors"/> when a dumped or warm-up run had errors, else <see cref="ExitOk"/>.</returns>
   private static int RunDump(SweepOptions options, string outputRoot, string commandLine)
   {
+    // Created first, so an unusable output root shows before anything is generated.
+    var folder = ResultPaths.CreateRunFolder(outputRoot, DateTime.Now);
     var specs = options.DumpTextSeed is not null
       ? [RunSpec.ForTextSeed(options)]
       : options.DumpIndices.Select(i => RunSpec.ForIndex(i, options)).ToList();
@@ -124,7 +140,6 @@ internal static class Program
 
     // Printed before the files are written, so a write error doesn't lose the dump.
     Console.Write(text);
-    var folder = ResultPaths.CreateRunFolder(outputRoot, DateTime.Now);
     var fileName = ResultPaths.DumpFileName(options);
     File.WriteAllText(Path.Combine(folder, fileName),
       $"# Seed sweep dump{Environment.NewLine}{Environment.NewLine}" +

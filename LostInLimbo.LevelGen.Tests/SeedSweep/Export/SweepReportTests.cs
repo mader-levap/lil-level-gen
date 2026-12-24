@@ -97,6 +97,27 @@ public sealed class SweepReportTests
   }
 
   [Fact]
+  public void BuildOptions_Table_ListsOnlyOptionsOfTheCommand()
+  {
+    // Arrange: The rows a dump doesn't use, and one set of options per command.
+    string[] sweepRows = ["| Runs |", "| Start index |", "| Determinism every |"];
+    const string prefixRow = "| Seed prefix |";
+    var dumpIndex = new SweepOptions { Command = EnSweepCommand.Dump, DumpIndices = [924] };
+    var dumpSeed = new SweepOptions { Command = EnSweepCommand.Dump, DumpTextSeed = "148" };
+
+    // Act: Build the options files.
+    var sweep = SweepReport.BuildOptions(new SweepOptions(), "", "lib.dll");
+    var ofIndex = SweepReport.BuildOptions(dumpIndex, "dump 924", "lib.dll");
+    var ofSeed = SweepReport.BuildOptions(dumpSeed, "dump --text-seed 148", "lib.dll");
+
+    // Assert: A sweep lists them all, a dump none; the prefix is left out only for a text seed.
+    Assert.All(sweepRows, row => Assert.True(sweep.Contains(row), $"The sweep lacks {row}"));
+    Assert.All(sweepRows, row => Assert.False(ofIndex.Contains(row) || ofSeed.Contains(row), $"A dump lists {row}"));
+    Assert.True(sweep.Contains(prefixRow) && ofIndex.Contains(prefixRow), "The seed prefix is missing where it is used.");
+    Assert.False(ofSeed.Contains(prefixRow), "The dump of a text seed lists a seed prefix.");
+  }
+
+  [Fact]
   public void BuildOptions_WithEndAtPhase_ListsPhase()
   {
     // Arrange: Sweep that stops after the graph phase.

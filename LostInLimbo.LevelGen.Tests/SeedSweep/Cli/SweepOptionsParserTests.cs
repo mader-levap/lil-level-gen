@@ -465,14 +465,54 @@ public sealed class SweepOptionsParserTests
       if (!accepted) Assert.True(result.Errors.Single().Contains("--start-index plus --runs"), $"Error: {result.Errors[0]}");
     }
 
-    [Fact]
-    public void Parse_DumpWithLargeStartIndex_IgnoresIt()
+    [Theory]
+    [InlineData("--runs", "7")]
+    [InlineData("--runs", "10000")] // The default: refused because it was typed.
+    [InlineData("--start-index", "3")]
+    [InlineData("--start-index", "0")]
+    [InlineData("--determinism-every", "2")]
+    [InlineData("--determinism-every", "25")]
+    public void Parse_DumpWithSweepOption_ReturnsError(string name, string value)
     {
-      // Act: A dump uses neither the start index nor the number of runs.
-      var result = SweepOptionsParser.Parse(["dump", "5", "--start-index", "2147483647"]);
+      // Act: A dump with an option that only a sweep uses.
+      var result = SweepOptionsParser.Parse(["dump", "5", name, value]);
+
+      // Assert: The only error names the option.
+      Assert.Equal([$"{name} has no effect with dump."], result.Errors);
+    }
+
+    [Fact]
+    public void Parse_DumpTextSeedWithSeedPrefix_ReturnsError()
+    {
+      // Act: A text seed is used as it is, so the prefix has no use.
+      var result = SweepOptionsParser.Parse(["dump", "--text-seed", "148", "--difficulty", "5", "--many-themes", "on", "--seed-prefix", "x"]);
+
+      // Assert: The only error names the option.
+      Assert.Equal(["--seed-prefix has no effect with dump --text-seed."], result.Errors);
+    }
+
+    [Theory]
+    [InlineData("--parallel", "2")] // Used by the warm-up.
+    [InlineData("--seed-prefix", "x")]
+    public void Parse_DumpIndexWithUsedOption_IsAccepted(string name, string value)
+    {
+      // Act: A dump of an index with an option it uses.
+      var result = SweepOptionsParser.Parse(["dump", "5", name, value]);
 
       // Assert: Accepted.
       Assert.True(result.Success, $"Errors: {string.Join(" | ", result.Errors)}");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void Parse_BlankOutputRoot_ReturnsError(string value)
+    {
+      // Act: An output root without a name.
+      var result = SweepOptionsParser.Parse(["--out", value]);
+
+      // Assert: Refused.
+      Assert.Equal(["--out must not be empty."], result.Errors);
     }
 
     [Fact]

@@ -136,12 +136,12 @@ dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release -- dump --text-se
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--runs N` | 10000 | Number of runs. |
+| `--runs N` | 10000 | Number of runs. Sweep only. |
 | `--difficulty A[-B]` | 0-20 | Difficulty or range; runs cycle through it. |
 | `--many-themes on\|off\|both` | both | `both` alternates per difficulty cycle. |
-| `--seed-prefix P` | `sweep` | Text seed of run `i` is `P-i`. |
-| `--start-index N` | 0 | Index of the first run. |
-| `--determinism-every N` | 25 | Generate every Nth run twice and compare; 0 disables. |
+| `--seed-prefix P` | `sweep` | Text seed of run `i` is `P-i`. Not with `--text-seed`. |
+| `--start-index N` | 0 | Index of the first run. Sweep only. |
+| `--determinism-every N` | 25 | Generate every Nth run twice and compare; 0 disables. Sweep only. |
 | `--parallel N` | CPU count | Degree of parallelism. |
 | `--end-at-phase graph\|map\|all` | all | Stop each generation after this phase, e.g. `graph` to measure only prepass and graph. Successful runs then end `Paused` instead of `Finished`. |
 | `--run-kind all\|area\|step` | all | How each generation is driven. `all`: one `Start`. `area`/`step`: `Start` with that kind, then `World()` and `Resume` after every pause until the run ends, as the editor app does; measures the per-execution overhead. Generation time is cumulative over executions (without the library's publish copies); wall time and allocations include those copies and the intermediate `World()` copies. The determinism rerun is then an `all` run, so it also checks that stepping builds the same world. `runs.csv` column `Executions` counts `Start` plus every `Resume`. |
@@ -150,13 +150,13 @@ dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release -- dump --text-se
 | `--out DIR` | `LostInLimbo.LevelGen.SeedSweep/TestResults` | Output root. |
 | `--help`, `-h` | | Usage. |
 
-Run indices are reproducible: `dump <index>` with the same `--difficulty`, `--many-themes` and `--seed-prefix` options regenerates the exact run from a sweep report.
+Run indices are reproducible: `dump <index>` with the same `--difficulty`, `--many-themes` and `--seed-prefix` options regenerates the exact run from a sweep report. `dump` refuses the options marked "Sweep only", because they have no effect on it.
 
 Each invocation writes a new folder `LostInLimbo.LevelGen.SeedSweep/TestResults/<yyyyMMdd-HHmmss>/` (gitignored):
 - A sweep writes `report_main.md` (header, errors, warnings, timing; also printed to the console), `report_graph.md` (graph means, shortfalls, builders, connectivity), `report_map.md` (map means and shortfalls; only when maps were generated, so not with `--end-at-phase graph`), `runs.csv` (one row per run with all metrics) and `options.md`.
 - A dump writes `dump-*.md` (and `options.md`). A run that validation rejected is dumped with its graph and the errors.
 
-Exit codes: 0 = no errors, 1 = at least one run with errors (warm-up included), 2 = invalid arguments.
+Exit codes: 0 = no errors, 1 = at least one run with errors (warm-up included), 2 = invalid arguments, 3 = the results can't be written (e.g. `--out` names a file).
 
 Timing in the report is generation time measured by the library (`GenerationStatus.Elapsed`): exact, without polling delay. The timing section also has an allocation table and the CSV an `AllocatedKb` column: bytes allocated process-wide while each run generated (`GC.GetTotalAllocatedBytes`, without the consumer copy made by `World()`); exact only with `--parallel 1`. The CSV also has `WallMs`, the harness' wall time including status polling (the harness spins for the first 2 ms, then sleeps, so runs longer than that may round up to the ~15 ms OS timer tick on Windows). Before measuring, the harness generates `--warmup` untimed levels in parallel (own `warmup-i` seeds, both builders, all difficulties) and runs with tiered JIT disabled, so measured runs see fully compiled code. Parallel runs still share the CPU; use `--parallel 1` for the cleanest numbers. The report's slowest-runs table has a Comment column with likely reasons: first run on a harness thread, JIT or garbage collection during the run (process-wide counters, so likely rather than proven), or a comparison with runs of the same builder and Size (heavy level vs. outlier worth a `dump`).
 

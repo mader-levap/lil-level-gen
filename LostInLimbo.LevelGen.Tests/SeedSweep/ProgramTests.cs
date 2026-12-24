@@ -2,7 +2,7 @@ using LostInLimbo.LevelGen.SeedSweep;
 
 namespace LostInLimbo.LevelGen.Tests.SeedSweep;
 
-/// <summary>Tests of the harness entry point with dumps. Each test gets its own temporary output root.</summary>
+/// <summary>Tests of the harness entry point: dumps and output problems. Each test gets its own temporary output root.</summary>
 public sealed class ProgramTests : IDisposable
 {
   /// <summary>Output root of this test, removed afterwards.</summary>
@@ -55,5 +55,32 @@ public sealed class ProgramTests : IDisposable
     // Assert: Refused before anything is written.
     Assert.True(code == Program.ExitBadArguments, $"Exit code: {code}.");
     Assert.True(!Directory.EnumerateFileSystemEntries(_root).Any(), "Something was written.");
+  }
+
+  [Theory]
+  [InlineData("--runs", "1")]
+  [InlineData("dump", "5")]
+  public void Main_OutputRootIsFile_EndsWithOutputError(params string[] args)
+  {
+    // Arrange: A file where the output folder should be.
+    var file = Path.Combine(_root, "taken");
+    File.WriteAllText(file, "keep");
+
+    // Act: Run a sweep or a dump into it.
+    var code = Program.Main([.. args, "--difficulty", "0", "--end-at-phase", "graph", "--warmup", "0", "--out", file]);
+
+    // Assert: An exit code of its own instead of an exception, and the file is left alone.
+    Assert.True(code == Program.ExitOutputError, $"Exit code: {code}.");
+    Assert.True(File.ReadAllText(file) == "keep", "The file was changed.");
+  }
+
+  [Fact]
+  public void Main_BlankOutputRoot_EndsWithBadArguments()
+  {
+    // Act
+    var code = Program.Main(["--runs", "1", "--warmup", "0", "--out", ""]);
+
+    // Assert
+    Assert.True(code == Program.ExitBadArguments, $"Exit code: {code}.");
   }
 }

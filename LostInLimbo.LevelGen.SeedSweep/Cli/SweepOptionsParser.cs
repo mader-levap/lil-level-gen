@@ -27,23 +27,24 @@ internal static class SweepOptionsParser
       dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release -- dump --text-seed <seed> --difficulty <d> --many-themes on|off
 
     Options:
-      --runs N                 Number of runs (default 10000).
+      --runs N                 Sweep only: number of runs (default 10000).
       --difficulty A[-B]       Difficulty or inclusive range, 0-20 (default 0-20). Runs cycle through it.
       --many-themes MODE       on, off or both (default both: alternates per difficulty cycle).
-      --seed-prefix P          Text seed of run i is "P-i" (default sweep).
-      --start-index N          Index of the first run (default 0).
-      --determinism-every N    Generate every Nth run twice and compare; 0 disables (default 25).
+      --seed-prefix P          Text seed of run i is "P-i" (default sweep). Not with --text-seed.
+      --start-index N          Sweep only: index of the first run (default 0).
+      --determinism-every N    Sweep only: generate every Nth run twice and compare; 0 disables (default 25).
       --parallel N             Degree of parallelism; 0 = processor count (default 0).
       --end-at-phase P         Stop each generation after phase P: graph, map or all (default all).
       --run-kind K             all, area or step: one Start, or Start and Resume after every pause (default all).
       --timeout-seconds N      Per-run timeout (default 20).
       --warmup N               Untimed warm-up runs before measuring; 0 disables (default 420).
       --out DIR                Output root (default <project>/TestResults).
-      --text-seed S            dump only: dump this text seed instead of run indices.
+      --text-seed S            Dump only: dump this text seed instead of run indices.
       --help, -h               Show this text.
 
     Results go to <output root>/<yyyyMMdd-HHmmss>/.
-    Exit codes: 0 = no errors, 1 = at least one run with errors (warm-up included), 2 = invalid arguments.
+    Exit codes: 0 = no errors, 1 = at least one run with errors (warm-up included), 2 = invalid arguments,
+                3 = the results can't be written.
     """;
 
   /// <summary>
@@ -59,6 +60,7 @@ internal static class SweepOptionsParser
     var errors = new List<string>();
     var options = new SweepOptions();
     var dumpIndices = new List<int>();
+    var typed = new HashSet<string>(StringComparer.Ordinal);
     var position = 0;
 
     if (args.Count > 0 && args[0] == "dump")
@@ -89,11 +91,12 @@ internal static class SweepOptionsParser
       }
 
       var value = args[++position];
+      typed.Add(arg);
       options = ApplyOption(options, arg, value, errors);
     }
 
     options = options with { DumpIndices = dumpIndices };
-    Validate(options, errors);
+    Validate(options, typed, errors);
     return new SweepParseResult(options, errors);
   }
 
@@ -168,6 +171,9 @@ internal static class SweepOptionsParser
   }
 
   #region Internals
+
+  /// <summary>Options that only a sweep uses; a dump refuses them.</summary>
+  private static readonly string[] SweepOnlyOptions = ["--runs", "--start-index", "--determinism-every"];
 
   /// <summary>Value of <c>--end-at-phase</c> meaning the whole pipeline.</summary>
   private const string AllPhases = "all";
@@ -316,7 +322,10 @@ internal static class SweepOptionsParser
   }
 
   /// <summary>Checks value ranges and combinations once all arguments are read.</summary>
-  private static void Validate(SweepOptions options, List<string> errors)
+  /// <param name="options">Parsed options.</param>
+  /// <param name="typed">Names of the options that were typed, even with their default value.</param>
+  /// <param name="errors">Problem list to extend.</param>
+  private static void Validate(SweepOptions options, HashSet<string> typed, List<string> errors)
   {
     if (options.Runs < 1) errors.Add("--runs must be at least 1.");
     if (options.StartIndex < 0) errors.Add("--start-index must not be negative.");
@@ -325,6 +334,7 @@ internal static class SweepOptionsParser
     if (options.TimeoutSeconds < 1) errors.Add("--timeout-seconds must be at least 1.");
     if (options.WarmupRuns < 0) errors.Add("--warmup must not be negative.");
     if (string.IsNullOrWhiteSpace(options.SeedPrefix)) errors.Add("--seed-prefix must not be empty.");
+    if (options.OutputRoot is not null && string.IsNullOrWhiteSpace(options.OutputRoot)) errors.Add("--out must not be empty.");
     if (options.DifficultyMin < 0 || options.DifficultyMax > PropMain.MaxDifficulty || options.DifficultyMin > options.DifficultyMax)
       errors.Add($"--difficulty must be within 0-{PropMain.MaxDifficulty}, low end first.");
 
@@ -337,6 +347,9 @@ internal static class SweepOptionsParser
       return;
     }
 
+    foreach (var name in SweepOnlyOptions)
+      if (typed.Contains(name)) errors.Add($"{name} has no effect with dump.");
+
     // A blank seed counts as given, here and when the dump runs, and is an error of its own.
     var hasSeed = options.DumpTextSeed is not null;
     if (hasSeed && string.IsNullOrWhiteSpace(options.DumpTextSeed)) errors.Add("--text-seed must not be empty.");
@@ -345,6 +358,7 @@ internal static class SweepOptionsParser
 
     if (hasSeed)
     {
+      if (typed.Contains("--seed-prefix")) errors.Add("--seed-prefix has no effect with dump --text-seed.");
       if (options.DifficultyMin != options.DifficultyMax) errors.Add("dump --text-seed needs a single --difficulty.");
       if (options.ManyThemes == EnManyThemesMode.Both) errors.Add("dump --text-seed needs --many-themes on or off.");
     }

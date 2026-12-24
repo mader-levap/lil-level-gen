@@ -94,7 +94,7 @@ internal static partial class SweepReport
   /// <summary>
   /// Builds the Markdown options file: a full command that reproduces the result (every option
   /// explicit, defaults included, except <c>--out</c>: where results go does not affect them),
-  /// the command line as typed, and the effective option values.
+  /// the command line as typed, and the effective values of the options that the command uses.
   /// </summary>
   /// <param name="options">Effective options; pass a resolved <see cref="SweepOptions.OutputRoot"/> to have it listed in the table.</param>
   /// <param name="commandLine">Command line as typed.</param>
@@ -115,19 +115,24 @@ internal static partial class SweepReport
     text.AppendLine($"- LevelGen assembly: `{assemblyLocation}`").AppendLine();
     TableHeader(text, "Option", "Value");
     TableRow(text, "Command", options.Command.ToString());
-    TableRow(text, "Runs", options.Runs.ToString(Invariant));
+    var isDump = options.Command == EnSweepCommand.Dump;
+    if (!isDump) TableRow(text, "Runs", options.Runs.ToString(Invariant));
     TableRow(text, "Difficulty", $"{options.DifficultyMin}-{options.DifficultyMax}");
     TableRow(text, "Many themes", options.ManyThemes.ToString());
-    TableRow(text, "Seed prefix", $"`{options.SeedPrefix}`");
-    TableRow(text, "Start index", options.StartIndex.ToString(Invariant));
-    TableRow(text, "Determinism every", options.DeterminismEvery.ToString(Invariant));
+    if (!isDump || options.DumpTextSeed is null) TableRow(text, "Seed prefix", $"`{options.SeedPrefix}`");
+    if (!isDump)
+    {
+      TableRow(text, "Start index", options.StartIndex.ToString(Invariant));
+      TableRow(text, "Determinism every", options.DeterminismEvery.ToString(Invariant));
+    }
+
     TableRow(text, "Parallelism", options.EffectiveParallelism.ToString(Invariant));
     TableRow(text, "Timeout (s)", options.TimeoutSeconds.ToString(Invariant));
     TableRow(text, "Warm-up runs", options.WarmupRuns.ToString(Invariant));
     TableRow(text, "End at phase", options.EndAtPhase?.ToString() ?? "all");
     TableRow(text, "Run kind", options.RunKind.ToString());
     TableRow(text, "Output root", options.OutputRoot ?? "(default)");
-    if (options.Command == EnSweepCommand.Dump)
+    if (isDump)
     {
       TableRow(text, "Dump indices", options.DumpIndices.Count == 0 ? "-" : string.Join(" ", options.DumpIndices));
       TableRow(text, "Dump text seed", options.DumpTextSeed is null ? "-" : $"`{options.DumpTextSeed}`");
