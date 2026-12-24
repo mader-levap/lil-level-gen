@@ -88,6 +88,18 @@ public sealed class AssetRulesTests
   }
 
   [Fact]
+  public void FitsDressing_NeedsTheOpeningKind()
+  {
+    // Arrange: A curtain for windows.
+    var curtain = new ThmAsset { Kind = EnThmAssetKind.Dressing, Fits = new ThmFits { Dresses = [EnOpeningKind.Window] } };
+
+    // Act/Assert: Only those.
+    Assert.True(AssetRules.FitsDressing(curtain, EnOpeningKind.Window), "Should dress a window.");
+    Assert.False(AssetRules.FitsDressing(curtain, EnOpeningKind.Doorway), "Should not dress a doorway.");
+    Assert.False(AssetRules.FitsDressing(new ThmAsset(), EnOpeningKind.Window), "Without fits nothing should be dressed.");
+  }
+
+  [Fact]
   public void FitsFeature_TakesEmptyListsAsAny()
   {
     // Arrange: Straight stairs, a ladder, and a feature that names nothing.

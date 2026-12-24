@@ -7,7 +7,7 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
-using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
+using LostInLimbo.LevelGen.Tests.Generator.Map.Realizers;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
@@ -103,7 +103,7 @@ public sealed class LevelMapEditorFeatureFitTests
       editor.Map.BoundaryTypes[wall].Thickness = 0.3f;
 
       // Act: Realize; then remove the upper floor (so the rise is broken too) and validate.
-      var realize = Record.Exception(() => MapRealizerPlaceholder.Realize(editor));
+      var realize = Record.Exception(() => RealizerMaps.Realize(editor));
       var pieces = editor.Map.Pieces.Count(piece => piece.Source.Kind == EnPieceSource.Feature && piece.Source.Id == stairs);
       editor.FillFaces(TestMaps.Stairs.Space, new LilFaceRect(EnDimension.Z, Storey, 0, 0, 1, 4), default);
       var result = Validate(editor.Map);

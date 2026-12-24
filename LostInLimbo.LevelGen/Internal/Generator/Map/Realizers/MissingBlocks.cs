@@ -60,7 +60,7 @@ internal static class MissingBlocks
   /// <param name="panel">The panel's face (for its finishes); default when false.</param>
   /// <param name="half">Half its thickness, meters; 0 when false.</param>
   /// <returns>Whether the position is missing and part of a gap.</returns>
-  public static bool TryGetPanel(LilMap map, ref SpaceAccessor faces, LilPoint position, EnDimension normal, out LilFace panel, out float half)
+  public static bool TryGetPanel(LilMap map, ref SpaceAccessor faces, LilPoint position, EnDimension normal, out PanelFace panel, out float half)
   {
     var best = default(ThinnestPanel);
     var isGap = !GapFaces.IsPanel(map, ref faces, position, normal)
@@ -152,7 +152,7 @@ internal static class MissingBlocks
     position.Move(AxisOf(normal, side), side % 2 == 0 ? -1 : 1);
 
   /// <summary>What lies along a side of a position, with the panel's face across and half its thickness (else default, 0).</summary>
-  private static EnSide SideOf(LilMap map, ref SpaceAccessor faces, LilPoint position, EnDimension normal, int side, out LilFace panel, out float half)
+  private static EnSide SideOf(LilMap map, ref SpaceAccessor faces, LilPoint position, EnDimension normal, int side, out PanelFace panel, out float half)
   {
     var across = Across(position, normal, side);
     half = GapFaces.Half(map, ref faces, across, normal, out panel);

@@ -8,7 +8,6 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
-using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Internal.Generator.Prepass;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
@@ -56,6 +55,9 @@ internal sealed class MapGenerator
 
   /// <summary>Editor shared by every context; created on first use.</summary>
   private LevelMapEditor? _editor;
+
+  /// <summary>Realizer of the map; created on first use.</summary>
+  private MapRealizer? _realizer;
 
   /// <summary>
   /// Creates a map generator using the registered builders.
@@ -108,7 +110,6 @@ internal sealed class MapGenerator
       map.Degeneration = _config.General.Degeneration;
       // Realization runs at every stop; what it uses goes first, so the tables do not depend on where it stops.
       RealizerEntries.AddTo(context.Editor, context.Catalog);
-      MapRealizerPlaceholder.InternKeys(context.Editor);
       _rootBuilder.BuildRoot(context);
     }
     else if (FirstPending(map) is { } area)
@@ -134,10 +135,16 @@ internal sealed class MapGenerator
 
   /// <summary>
   /// Realizes the map: redoes the pieces of the chunks changed since the last realization
-  /// (<see cref="MapRealizerPlaceholder"/>). Does nothing when no chunk changed. Deterministic, not cancellable.
+  /// (<see cref="MapRealizer"/>). Does nothing when no chunk changed, and without a theme catalog. Deterministic, not
+  /// cancellable.
   /// </summary>
   /// <returns>True when something changed and the map was realized.</returns>
-  public bool Realize() => MapRealizerPlaceholder.Realize(NewContext(_config.General.Seed).Editor);
+  public bool Realize()
+  {
+    if (_world.Meta.Catalog is not { } catalog) return false;
+    _realizer ??= new MapRealizer(catalog);
+    return _realizer.Realize(GetEditor());
+  }
 
   /// <summary>
   /// The area the next step works on. A builder that needs several steps leaves its area pending, so an area that was

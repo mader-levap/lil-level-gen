@@ -10,7 +10,6 @@ using LostInLimbo.LevelGen.Internal.Generator;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
-using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Tests.Helpers;
@@ -126,7 +125,6 @@ public sealed class MapGeneratorTests
       var expected = new LilMap { Revision = 2 };
       var editor = new LevelMapEditor(expected, WorldSeed);
       RealizerEntries.AddTo(editor, world.Meta.Catalog!);
-      MapRealizerPlaceholder.InternKeys(editor);
       DeepAssert.Equal(expected, world.Map);
     }
 

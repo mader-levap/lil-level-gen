@@ -5,7 +5,6 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
-using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Pictures.Scenes;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
@@ -304,7 +303,7 @@ public sealed class SceneTests
     string[] faceKeys = [DebugKeys.Wall, DebugKeys.ThickWall, DebugKeys.Slab];
     string[] finishKeys = [SceneFinish.Wall, SceneFinish.Floor, SceneFinish.Ceiling, SceneFinish.Roof, SceneFinish.Fundament];
     string[] otherKeys =
-      [MapRealizerPlaceholder.FillerKey, MapRealizerPlaceholder.Filler3Key, MapRealizerPlaceholder.DoorKey, MapRealizerPlaceholder.WindowKey];
+      [DebugKeys.Filler, DebugKeys.HalfPanel, DebugKeys.FillPanel, DebugKeys.Door, DebugKeys.DoorBack, DebugKeys.DoorLining, DebugKeys.DoorLeaf, DebugKeys.Window];
     var pieceKeys = map.Pieces.Select(piece => map.Strings[piece.AssetKey]).Distinct().ToList();
     Assert.True(pieceKeys.All(key => faceKeys.Contains(key) || otherKeys.Contains(key)), $"Piece keys: {string.Join(", ", pieceKeys)}.");
     Assert.True(faceKeys.All(pieceKeys.Contains), $"Every panel type is drawn: {string.Join(", ", pieceKeys)}.");

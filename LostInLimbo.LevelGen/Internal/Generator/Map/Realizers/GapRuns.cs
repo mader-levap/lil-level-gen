@@ -63,7 +63,7 @@ internal static class GapRuns
   /// <param name="half">Half its thickness, meters; 0 when false.</param>
   /// <returns>Whether the edge is of a run that borders a gap.</returns>
   public static bool TryGetPanel(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, EnDimension normal, EnCrossingSides sides,
-    out LilFace panel, out float half)
+    out PanelFace panel, out float half)
   {
     (panel, half) = (default, 0);
     if (!PanelOutline.TryGetFree(map, ref faces, start, axis, normal, sides, out var first)) return false;
@@ -115,7 +115,7 @@ internal static class GapRuns
   /// <param name="side">Side on which the block is missing: below (−1) or above (1).</param>
   /// <param name="wall">The wall face (for its finishes), the thinner of two; default when false.</param>
   /// <returns>Whether it goes on there in one direction, and in the other too or up to a wall that meets it.</returns>
-  public static bool TryGetWallBeside(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, int side, out LilFace wall)
+  public static bool TryGetWallBeside(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, int side, out PanelFace wall)
   {
     wall = default;
     var normal = PanelOutline.Third(axis, EnDimension.Z);
@@ -155,7 +155,7 @@ internal static class GapRuns
   /// <param name="wall">The wall face (for its finishes); default when false.</param>
   /// <param name="half">Half its thickness, meters; 0 when false.</param>
   /// <returns>Whether the edge is a free rim bordering a gap, or of a hole's side that starts at a post.</returns>
-  public static bool TryGetRimWall(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, out LilFace wall, out float half) =>
+  public static bool TryGetRimWall(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, out PanelFace wall, out float half) =>
     TryGetPanel(map, ref faces, start, axis, EnDimension.Z, EnCrossingSides.Both, out wall, out half)
     || HoleSides.TryGetPanel(map, ref faces, start, axis, EnDimension.Z, out wall, out half);
 
@@ -166,7 +166,7 @@ internal static class GapRuns
   /// <param name="wall">The wall face (for its finishes), perpendicular to the wall that ends; default when false.</param>
   /// <param name="half">Half its thickness, meters; 0 when false.</param>
   /// <returns>Whether the edge is a free wall end bordering a gap.</returns>
-  public static bool TryGetEndWall(LilMap map, ref SpaceAccessor faces, LilPoint start, out LilFace wall, out float half)
+  public static bool TryGetEndWall(LilMap map, ref SpaceAccessor faces, LilPoint start, out PanelFace wall, out float half)
   {
     (wall, half) = (default, 0);
     if (!PanelOutline.TryGetFree(map, ref faces, start, EnDimension.Z, EnDimension.X, EnCrossingSides.Both, out var end)
@@ -202,7 +202,7 @@ internal static class GapRuns
   /// Follow a wall end down (−1) or up (1) to what lies across it, with the wall a gap stands in for when that is a rim.
   /// Counts the edges passed in <paramref name="blocks"/>; too many of them leave it open.
   /// </summary>
-  private static EnClosing FollowEnd(LilMap map, ref SpaceAccessor faces, OutlineEdge end, int direction, ref int blocks, out LilFace wall, out float half)
+  private static EnClosing FollowEnd(LilMap map, ref SpaceAccessor faces, OutlineEdge end, int direction, ref int blocks, out PanelFace wall, out float half)
   {
     while (true)
     {
@@ -231,7 +231,7 @@ internal static class GapRuns
   }
 
   /// <summary>The wall a gap stands in for at a rim that crosses a wall end's vertex, on the wall's side of which its slab lies.</summary>
-  private static bool TryGetRimAcross(LilMap map, ref SpaceAccessor faces, LilPoint vertex, OutlineEdge end, out LilFace wall, out float half)
+  private static bool TryGetRimAcross(LilMap map, ref SpaceAccessor faces, LilPoint vertex, OutlineEdge end, out PanelFace wall, out float half)
   {
     (wall, half) = (default, 0);
     foreach (var direction in GapFaces.Directions)

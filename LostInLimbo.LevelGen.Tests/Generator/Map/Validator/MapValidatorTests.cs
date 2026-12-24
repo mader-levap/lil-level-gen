@@ -416,22 +416,22 @@ public sealed class MapValidatorTests
     }
 
     [Theory]
-    [InlineData("X")]
-    [InlineData("Y")]
-    [InlineData("Z")]
-    public void Validate_PieceFinishOutOfRange_ReportsMapTableIndexOutOfRange(string axis)
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Validate_PieceFinishOutOfRange_ReportsMapTableIndexOutOfRange(int number)
     {
-      // Arrange: One of the first piece's finishes is past the finish table.
+      // Arrange: One of the first piece's materials is past the finish table.
       var map = ValidMap();
       var bad = (ushort)map.Finishes.Count;
-      map.Pieces[0].Finishes =
-        axis switch { "X" => new LilPieceFinishes(bad, 0, 0), "Y" => new LilPieceFinishes(0, bad, 0), _ => new LilPieceFinishes(0, 0, bad) };
+      map.Pieces[0].Materials =
+        number switch { 0 => new LilPieceMaterials(bad, 0, 0), 1 => new LilPieceMaterials(0, bad, 0), _ => new LilPieceMaterials(0, 0, bad) };
 
       // Act: Validate it.
       var result = Validate(map);
 
-      // Assert: The piece is the subject; the message names the axis.
-      Assert.Contains($"Finishes.{axis}", IssueAssert.SingleIssue(result, EnIssueCode.MapTableIndexOutOfRange, LilIssueSubject.Piece(0)).Message);
+      // Assert: The piece is the subject; the message names the material.
+      Assert.Contains($"Materials.M{number}", IssueAssert.SingleIssue(result, EnIssueCode.MapTableIndexOutOfRange, LilIssueSubject.Piece(0)).Message);
     }
 
     [Fact]

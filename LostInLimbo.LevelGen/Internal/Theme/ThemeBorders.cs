@@ -61,6 +61,56 @@ internal static class ThemeBorders
     };
   }
 
+  /// <summary>
+  /// Where a side of a face is: a wall's by whether its own space is enclosed; a slab's top by whether anything lies above it,
+  /// its bottom by whether the space below is enclosed.
+  /// </summary>
+  /// <param name="kind">Kind of the face's boundary; not <see cref="EnBoundaryKind.None"/>.</param>
+  /// <param name="side">The side; of a slab, A is the bottom and B the top.</param>
+  /// <param name="path">Path of the space on that side; null for free void.</param>
+  /// <returns>The role.</returns>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> names no boundary.</exception>
+  public static EnSurfaceRole SurfaceRoleOf(EnBoundaryKind kind, EnFaceSide side, ResolvedPath? path)
+  {
+    var isEnclosed = path?.Enclosure == EnEnclosure.Enclosed;
+    return kind switch
+    {
+      EnBoundaryKind.Wall => isEnclosed ? EnSurfaceRole.WallInterior : EnSurfaceRole.WallExterior,
+      EnBoundaryKind.Slab when side == EnFaceSide.B => path is null ? EnSurfaceRole.Roof : EnSurfaceRole.Floor,
+      EnBoundaryKind.Slab => isEnclosed ? EnSurfaceRole.Ceiling : EnSurfaceRole.Underside,
+      EnBoundaryKind.Railing => EnSurfaceRole.Railing,
+      _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The face needs a boundary to have surfaces."),
+    };
+  }
+
+  /// <summary>Whether a surface belongs to the space it faces: a wall seen from inside, a floor or a ceiling.</summary>
+  /// <param name="role">The role.</param>
+  /// <returns>True for the interior roles.</returns>
+  public static bool IsInterior(EnSurfaceRole role) => role is EnSurfaceRole.WallInterior or EnSurfaceRole.Floor or EnSurfaceRole.Ceiling;
+
+  /// <summary>
+  /// The side whose path dresses a side of a face, so gives its panel, default finish and wall fill:
+  /// <list type="bullet">
+  /// <item>of a see-through face, the dominant side for both, so it is one object;</item>
+  /// <item>an interior surface: its own side;</item>
+  /// <item>an underside: the side above, whose floor it is, unless that is free void or a builder chose a side;</item>
+  /// <item>any other exterior surface: the dominant side.</item>
+  /// </list>
+  /// </summary>
+  /// <param name="role">Role of the surface (<see cref="SurfaceRoleOf"/>).</param>
+  /// <param name="side">The side it is on.</param>
+  /// <param name="a">Path of side A.</param>
+  /// <param name="b">Path of side B.</param>
+  /// <param name="isSeeThrough">Whether one sees through the face's boundary.</param>
+  /// <param name="chosen">The dominant side a builder names; ignored when null or without a theme.</param>
+  /// <returns>The side; null when neither has a theme.</returns>
+  public static EnFaceSide? DressingSide(EnSurfaceRole role, EnFaceSide side, ResolvedPath? a, ResolvedPath? b, bool isSeeThrough, EnFaceSide? chosen = null)
+  {
+    if (!isSeeThrough && IsInterior(role)) return side;
+    if (!isSeeThrough && role == EnSurfaceRole.Underside && b is not null && (chosen is null || a is null)) return EnFaceSide.B;
+    return DominantSide(a, b, chosen);
+  }
+
   /// <summary>The boundary type for a face with a role: the dominant path's default.</summary>
   /// <param name="a">Path of side A.</param>
   /// <param name="b">Path of side B.</param>

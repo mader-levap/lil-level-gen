@@ -13,7 +13,7 @@ internal struct ThinnestPanel
   private LilPoint _position;
 
   /// <summary>The face; default when none was offered.</summary>
-  public LilFace Face { get; private set; }
+  public PanelFace Face { get; private set; }
 
   /// <summary>Half its thickness, meters; 0 when none was offered.</summary>
   public float Half { get; private set; }
@@ -22,7 +22,7 @@ internal struct ThinnestPanel
   /// <param name="position">Address of its cell.</param>
   /// <param name="face">The face.</param>
   /// <param name="half">Half its thickness, meters; above 0.</param>
-  public void Offer(LilPoint position, LilFace face, float half)
+  public void Offer(LilPoint position, PanelFace face, float half)
   {
     if (Half == 0 || half < Half || half == Half && IsBefore(position, _position)) (_position, Face, Half) = (position, face, half);
   }

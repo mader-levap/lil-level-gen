@@ -23,7 +23,7 @@ public sealed class HiddenSidesTests
   private static EnPieceSides[] Hidden(params Box[] boxes)
   {
     var sides = new HiddenSides();
-    foreach (var box in boxes) sides.Add(box.Min, box.Max, box.Role, LilPieceFinishes.All(box.Finish));
+    foreach (var box in boxes) sides.Add(box.Min, box.Max, box.Role, LilPieceMaterials.All(box.Finish));
     return Enumerable.Range(0, boxes.Length).Select(sides.Of).ToArray();
   }
 
@@ -261,7 +261,7 @@ public sealed class HiddenSidesTests
       return false;
     }
 
-    /// <summary>Whether every square of a side is covered.</summary>
+    /// <summary>Whether every square of a side is covered; what is see-through covers only its like.</summary>
     private static bool IsHidden(GridBox[] boxes, int box, int axis, bool atMax)
     {
       var (min, max) = (boxes[box].Min, boxes[box].Max);
@@ -273,7 +273,7 @@ public sealed class HiddenSidesTests
       {
         var outside = (int[])inside.Clone();
         outside[axis] += atMax ? 1 : -1;
-        var isCovered = Enumerable.Range(0, boxes.Length).Any(other => other != box && boxes[other].Role != EnCoverRole.SeeThrough
+        var isCovered = Enumerable.Range(0, boxes.Length).Any(other => other != box && (boxes[other].Role != EnCoverRole.SeeThrough || boxes[box].Role == EnCoverRole.SeeThrough)
           && (boxes[other].Holds(outside)
             || (boxes[other].Holds(inside) && (atMax ? boxes[other].Max : boxes[other].Min)[axis] == (atMax ? max : min)[axis]
               && ComesFirst(boxes, other, box, axis))));

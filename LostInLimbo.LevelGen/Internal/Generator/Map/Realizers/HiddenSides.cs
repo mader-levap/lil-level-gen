@@ -17,7 +17,7 @@ internal enum EnCoverRole : byte
   /// <summary>Opaque but not drawn itself (solid mass): covers others, but gives way where sides share a plane.</summary>
   Mass = 2,
 
-  /// <summary>Drawn but see-through: covers nothing.</summary>
+  /// <summary>Drawn but see-through: covers only what is see-through too, so panes in a row are one.</summary>
   SeeThrough = 3,
 }
 
@@ -28,7 +28,7 @@ internal enum EnCoverRole : byte
 /// <remarks>
 /// <para>
 /// Whole or nothing: a side is hidden only when every spot on it is covered, by one box or by several together. A spot is
-/// covered when the spot just outside it lies in another box that covers (<see cref="EnCoverRole"/>). A side that is
+/// covered when the spot just outside it lies in another box that covers it (<see cref="EnCoverRole"/>). A side that is
 /// partly open is not hidden, so nothing visible is ever lost.
 /// </para>
 /// <para>
@@ -70,7 +70,7 @@ internal sealed class HiddenSides
   private float[] _max;
 
   /// <summary>Finishes per box.</summary>
-  private LilPieceFinishes[] _finishes;
+  private LilPieceMaterials[] _finishes;
 
   /// <summary>Role per box.</summary>
   private EnCoverRole[] _roles;
@@ -112,7 +112,7 @@ internal sealed class HiddenSides
     capacity = Math.Max(capacity, 1);
     _min = new float[capacity * Axes];
     _max = new float[capacity * Axes];
-    _finishes = new LilPieceFinishes[capacity];
+    _finishes = new LilPieceMaterials[capacity];
     _roles = new EnCoverRole[capacity];
     _seen = new int[capacity];
     var buckets = MinBuckets;
@@ -132,7 +132,7 @@ internal sealed class HiddenSides
   /// <param name="role">What it covers.</param>
   /// <param name="finishes">Finishes of its sides; they only decide between otherwise equal boxes.</param>
   /// <returns>Its index, for <see cref="Of"/>.</returns>
-  public int Add(Vector3 min, Vector3 max, EnCoverRole role, LilPieceFinishes finishes = default)
+  public int Add(Vector3 min, Vector3 max, EnCoverRole role, LilPieceMaterials finishes = default)
   {
     if (Count == _roles.Length) GrowBoxes();
     var box = Count++;
@@ -141,7 +141,6 @@ internal sealed class HiddenSides
     (_max[at], _max[at + 1], _max[at + 2]) = (max.X, max.Y, max.Z);
     _finishes[box] = finishes;
     _roles[box] = role;
-    if (role == EnCoverRole.SeeThrough) return box; // never looked up
 
     var (x0, x1) = (Floor(min.X), LastCell(min.X, max.X));
     var (y0, y1) = (Floor(min.Y), LastCell(min.Y, max.Y));
@@ -294,6 +293,7 @@ internal sealed class HiddenSides
   /// <summary>Whether another box covers the spots of a side it lies at: beyond its plane, or as the owner of a shared plane.</summary>
   private bool Covers(int other, int box, int axis, bool atMax, int u, int v)
   {
+    if (_roles[other] == EnCoverRole.SeeThrough && _roles[box] != EnCoverRole.SeeThrough) return false;
     var (at, o) = (box * Axes + axis, other * Axes + axis);
     if (atMax)
     {
@@ -343,8 +343,8 @@ internal sealed class HiddenSides
   }
 
   /// <summary>Order of finishes: by X, then Y, then Z.</summary>
-  private static int CompareFinishes(LilPieceFinishes first, LilPieceFinishes second) =>
-    first.X != second.X ? first.X.CompareTo(second.X) : first.Y != second.Y ? first.Y.CompareTo(second.Y) : first.Z.CompareTo(second.Z);
+  private static int CompareFinishes(LilPieceMaterials first, LilPieceMaterials second) =>
+    first.M0 != second.M0 ? first.M0.CompareTo(second.M0) : first.M1 != second.M1 ? first.M1.CompareTo(second.M1) : first.M2.CompareTo(second.M2);
 
   /// <summary>
   /// Whether the collected rectangles cover a side together: it is divided along their edges, and the middle of every

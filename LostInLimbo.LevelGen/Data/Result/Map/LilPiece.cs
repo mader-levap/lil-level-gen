@@ -13,7 +13,7 @@ public sealed record LilPiece
   /// <summary>Asset key (string id), e.g. "home.wall.plaster.straight"; always set.</summary>
   public int AssetKey { get; set; }
 
-  /// <summary>Variant of the asset; ≥ 0.</summary>
+  /// <summary>Look of the asset: 0 its base look, i ≥ 1 its variant i − 1.</summary>
   public int Variant { get; set; }
 
   /// <summary>Id of the space the piece lies in.</summary>
@@ -32,16 +32,20 @@ public sealed record LilPiece
   public LilPieceSource Source { get; set; }
 
   /// <summary>
-  /// Finishes of the piece's sides, per local axis; all 0 (none) for pieces that take their colors from their source.
+  /// Materials for the slots of its asset that read from the piece; all 0 (none) for assets with materials of their own.
   /// </summary>
-  public LilPieceFinishes Finishes { get; set; }
+  public LilPieceMaterials Materials { get; set; }
 
   /// <summary>
-  /// Sides of the piece's box, per local axis, that other geometry covers completely, so they need not be drawn. A hint,
-  /// filled in by realization: a consumer that draws every side draws too much, but nothing wrong. Default
-  /// <see cref="EnPieceSides.None"/>: draw everything. Always none for features and entities. A panel's box is its face
-  /// rect by its boundary's thickness, local Y being across it. Which way local +Y points follows from
-  /// <see cref="Rotation"/>: with the placeholder realizer to side B on Y faces, but to side A on X and Z faces.
+  /// Sides of the piece's box, per local axis, that need not be drawn. Filled in by realization; default
+  /// <see cref="EnPieceSides.None"/>: draw everything. Only two sorts of pieces have any:
+  /// <list type="bullet">
+  /// <item>fillers: sides that other geometry covers completely;</item>
+  /// <item>panels, half panels and wall fill, whose box is their rect by the thickness they stand for, local Y across the wall:
+  /// always the four narrow sides, since those that can be seen are pieces of their own, and a large side that other geometry
+  /// covers. A half panel has one large side, at local +Y.</item>
+  /// </list>
+  /// Which way local +Y points follows from <see cref="Rotation"/>.
   /// </summary>
   public EnPieceSides HiddenSides { get; set; }
 }

@@ -723,6 +723,7 @@ The prerequisites are 04 T1–T7 and 03a's S1–S2, R1 and W1. Stop after each p
   - `level`: group paths (04, decision 9, subthemes by node count, F2), each group built by its path's builder (F3), one group, or a row of buildings with party-wall doors and portal fallbacks;
   - `LilStats` fallback counters;
   - the default root becomes `level`;
+  - *(open, found 2026-12-24)* the debug catalog under `level`: its theme names `placeholder` as its builder, but that one only builds a whole level, not one group's area, so a run with the debug catalog and no `Start.Builder` would fail. To decide with how `level` hands over groups: a placeholder that can also fill a given area, or a `Start` that refuses such a catalog unless `Start.Builder` names a builder for it;
   - the seed sweep runs home levels at every difficulty, with and without `ManyThemes`, and reports fallbacks, volume errors and unrealized passages.
   - Docs: `GENERATOR.md` (builders, graph contract), `MAP.md`, MAP-NOTES D5 (planned and realized in one step), and the undertaking list.
 
@@ -800,3 +801,4 @@ The prerequisites are 04 T1–T7 and 03a's S1–S2, R1 and W1. Stop after each p
 - 2026-12-22: 04's review: boundary roles got enum names (`InteriorWall`, `ExteriorWall`, `FloorSlab`, `RoofSlab`, `Railing`), used in Defaults here and in `pages/home-assets.md`; H1's builder-name check covers `Restore` too, until the map phase is over (04's question 19). 04's question 16, decided the same day, keeps the frame of a stretched opening (`home.arch`) at its width, so home's `Clear` ranges and frames stay as listed.
 - 2026-12-22: 04's question 16 changed to fixed sizes (user's decision): opening assets no longer stretch. `home.arch` becomes three arches, `home.arch.1x3`, `.2x3` and `.3x3`, each free to have its own shape. All other home openings already had one size. Dressing (curtains, blinds) still stretches to the clear area.
 - 2026-12-24: 04's questions 21–24 decided. Home's openings need `Place`, `Depth` and `Components` before H3 (noted in `pages/home-assets.md`); a wall with relief on both sides needs two half panels.
+- 2026-12-24: H10 gains an open point: the debug catalog's theme names `placeholder`, which can't build a group inside `level`. From 04's T7 on, `Start` and `Restore` refuse a catalog without what the root builder needs (04, Config).

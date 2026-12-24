@@ -10,7 +10,7 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
-using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
+using LostInLimbo.LevelGen.Tests.Generator.Map.Realizers;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -304,9 +304,12 @@ public sealed class RunAnalyzerTests
       editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.1f });
       editor.FillFaces(1, new LilFaceRect(EnDimension.X, 0, 0, 0, 2, 1), new LilFace(Wall, 0, 0, 0));
       editor.FinalizeArea(root);
-      MapRealizerPlaceholder.Realize(editor);
+      RealizerMaps.Realize(editor);
       return (world, editor);
     }
+
+    /// <summary>Pieces of the map's wall: two panels, each with a strip per side of the wall on its three free rims.</summary>
+    private const int WallPieces = 2 + 2 * 3 * 2;
 
     /// <summary>Map config with validation on.</summary>
     private static readonly CnfLevelGeneration ValidatingConfig = CnfLevelGeneration.Default with
@@ -324,9 +327,9 @@ public sealed class RunAnalyzerTests
       // Act: Analyze the map.
       RunAnalyzer.AnalyzeMap(record, ValidatingConfig, world);
 
-      // Assert: No errors or warnings; one area, no entities, two wall pieces.
+      // Assert: No errors or warnings; one area, no entities, the wall's pieces.
       Assert.True(record.Issues.Count == 0 && record.Warnings.Count == 0, $"Issues: {string.Join("; ", record.Issues.Concat(record.Warnings))}.");
-      Assert.True((record.MapAreas, record.MapEntities, record.MapPieces) == (1, 0, 2),
+      Assert.True((record.MapAreas, record.MapEntities, record.MapPieces) == (1, 0, WallPieces),
         $"Metrics: {record.MapAreas}, {record.MapEntities}, {record.MapPieces}.");
     }
 
@@ -504,7 +507,7 @@ public sealed class RunAnalyzerTests
       {
         Kind = EnEntityKind.Reserve, Type = type, SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0),
       });
-      MapRealizerPlaceholder.Realize(editor);
+      RealizerMaps.Realize(editor);
 
       // Act: Analyze the map.
       RunAnalyzer.AnalyzeMap(record, ValidatingConfig, world);
@@ -525,7 +528,7 @@ public sealed class RunAnalyzerTests
       RunAnalyzer.Analyze(record, ValidatingConfig, world);
 
       // Assert: Map metrics are filled.
-      Assert.True(record.MapAreas == 1 && record.MapPieces == 2, $"Metrics: {record.MapAreas}, {record.MapPieces}.");
+      Assert.True(record.MapAreas == 1 && record.MapPieces == WallPieces, $"Metrics: {record.MapAreas}, {record.MapPieces}.");
     }
   }
 

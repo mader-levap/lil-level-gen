@@ -187,7 +187,7 @@ public sealed class NotchFillersTests
       // Assert: One box below the floor, outside the wall; every side takes the floor's bottom finish.
       var filler = Assert.Single(fillers);
       AssertBox(filler, new Vector3(-WallX / 2, 0, -Slab / 2), new Vector3(0, 1, 0));
-      Assert.Equal(LilPieceFinishes.All(scene.Bottom), filler.Finishes);
+      Assert.Equal(LilPieceMaterials.All(scene.Bottom), filler.Finishes);
     }
 
     [Fact]
@@ -205,7 +205,7 @@ public sealed class NotchFillersTests
       // Assert: The hole draws nothing, so the wall's foot on the hole's side is filled down through the floor.
       var filler = Assert.Single(fillers);
       AssertBox(filler, new Vector3(0, 0, -Slab / 2), new Vector3(WallX / 2, 1, 0));
-      Assert.Equal(LilPieceFinishes.All(scene.Bottom), filler.Finishes);
+      Assert.Equal(LilPieceMaterials.All(scene.Bottom), filler.Finishes);
     }
 
     [Fact]
@@ -240,7 +240,7 @@ public sealed class NotchFillersTests
       // Assert: One box above the roof plane, outside the wall, in the roof's top finish.
       var filler = Assert.Single(fillers);
       AssertBox(filler, new Vector3(-WallX / 2, 0, 1), new Vector3(0, 1, 1 + Slab / 2));
-      Assert.Equal(LilPieceFinishes.All(scene.Top), filler.Finishes);
+      Assert.Equal(LilPieceMaterials.All(scene.Top), filler.Finishes);
     }
 
     [Fact]
@@ -259,7 +259,7 @@ public sealed class NotchFillersTests
       // Assert: The hole draws nothing, so the wall's top on the hole's side is filled up through the roof, in its top finish.
       var filler = Assert.Single(fillers);
       AssertBox(filler, new Vector3(0, 0, 1), new Vector3(WallX / 2, 1, 1 + Slab / 2));
-      Assert.Equal(LilPieceFinishes.All(scene.Top), filler.Finishes);
+      Assert.Equal(LilPieceMaterials.All(scene.Top), filler.Finishes);
     }
 
     [Fact]
@@ -274,7 +274,7 @@ public sealed class NotchFillersTests
       var filler = Assert.Single(scene.Edge(Origin, EnDimension.Z));
 
       // Assert: Sides ⊥X continue wall X's outside, sides ⊥Y wall Y's; Z (no face) falls back to X's.
-      Assert.Equal(new LilPieceFinishes(scene.OutX, scene.OutY, scene.OutX), filler.Finishes);
+      Assert.Equal(new LilPieceMaterials(scene.OutX, scene.OutY, scene.OutX), filler.Finishes);
     }
 
     [Fact]
@@ -308,7 +308,7 @@ public sealed class NotchFillersTests
       // Assert: One box under the threshold, outside, in the floor's bottom finish.
       var filler = Assert.Single(fillers);
       AssertBox(filler, new Vector3(-WallX / 2, 0, -Slab / 2), new Vector3(0, 1, 0));
-      Assert.Equal(LilPieceFinishes.All(scene.Bottom), filler.Finishes);
+      Assert.Equal(LilPieceMaterials.All(scene.Bottom), filler.Finishes);
     }
   }
 
@@ -328,13 +328,14 @@ public sealed class NotchFillersTests
       var fillers = scene.Vertex(Origin);
 
       // Assert: One box in the outer octant, the floor's bottom finish; the 2×2×2 cells around the vertex, and those along
-      // the floor's edges where a wall under it could be missing, and below them, where something could close it.
+      // the floor's edges where a wall under it could be missing, those on the walls' other sides, and below them, where
+      // something could close it.
       var filler = Assert.Single(fillers);
       AssertBox(filler, new Vector3(-WallX / 2, -WallY / 2, -Slab / 2), Vector3.Zero);
-      Assert.Equal(LilPieceFinishes.All(scene.Bottom), filler.Finishes);
+      Assert.Equal(LilPieceMaterials.All(scene.Bottom), filler.Finishes);
       const int reach = GapFaces.MaxLength;
       const int height = GapFaces.MaxHeight;
-      Assert.Equal(new LilBox(new LilPoint(-1 - reach, -1 - reach, -1 - height), new LilPoint(2 + 2 * reach, 2 + 2 * reach, 2 + 2 * height)), filler.Cells);
+      Assert.Equal(new LilBox(new LilPoint(-2 - reach, -2 - reach, -1 - height), new LilPoint(3 + 2 * reach, 3 + 2 * reach, 2 + 2 * height)), filler.Cells);
     }
 
     [Fact]
@@ -583,7 +584,7 @@ public sealed class NotchFillersTests
       Assert.True(fillers.Count == 2, $"{fillers.Count} fillers.");
       AssertBox(fillers[0], new Vector3(3 - HalfWall, 1, 0), new Vector3(3, 2, HalfSlab));
       AssertBox(fillers[1], new Vector3(3, 1, 0), new Vector3(3 + HalfWall, 2, HalfSlab));
-      Assert.All(fillers, filler => Assert.Equal(LilPieceFinishes.All(plan.Top), filler.Finishes));
+      Assert.All(fillers, filler => Assert.Equal(LilPieceMaterials.All(plan.Top), filler.Finishes));
     }
 
     [Fact]
@@ -599,7 +600,7 @@ public sealed class NotchFillersTests
       Assert.True(fillers.Count == 2, $"{fillers.Count} fillers.");
       AssertBox(fillers[0], new Vector3(3 - HalfWall, 1, -HalfSlab), new Vector3(3, 2, 0));
       AssertBox(fillers[1], new Vector3(3, 1, -HalfSlab), new Vector3(3 + HalfWall, 2, 0));
-      Assert.All(fillers, filler => Assert.Equal(LilPieceFinishes.All(plan.Bottom), filler.Finishes));
+      Assert.All(fillers, filler => Assert.Equal(LilPieceMaterials.All(plan.Bottom), filler.Finishes));
     }
 
     [Theory]
@@ -636,7 +637,7 @@ public sealed class NotchFillersTests
       // Assert: The corner's square is filled in the slab's top finish, though no slab touches the corner.
       var corner = NotchFillers.ForVertex(plan.Map, plan.Space, new LilPoint(3, 3, 0));
       Assert.NotEmpty(corner);
-      Assert.All(corner, filler => Assert.Equal(LilPieceFinishes.All(plan.Top), filler.Finishes));
+      Assert.All(corner, filler => Assert.Equal(LilPieceMaterials.All(plan.Top), filler.Finishes));
 
       // Assert: It is solid up to the rim.
       var boxes = Boxes(plan);
@@ -655,7 +656,7 @@ public sealed class NotchFillersTests
 
       // Assert: As high as the thin slab, in its finish.
       Assert.True(fillers.Count == 2, $"{fillers.Count} fillers.");
-      Assert.All(fillers, filler => Assert.Equal((HalfThin, LilPieceFinishes.All(plan.ThinTop)), (filler.Max.Z, filler.Finishes)));
+      Assert.All(fillers, filler => Assert.Equal((HalfThin, LilPieceMaterials.All(plan.ThinTop)), (filler.Max.Z, filler.Finishes)));
     }
 
     [Theory]
@@ -671,7 +672,7 @@ public sealed class NotchFillersTests
 
       // Assert: As between a thick and a thin slab: up to the thick one.
       Assert.True(fillers.Count == 2, $"{fillers.Count} fillers.");
-      Assert.All(fillers, filler => Assert.Equal((HalfSlab, LilPieceFinishes.All(plan.Top)), (filler.Max.Z, filler.Finishes)));
+      Assert.All(fillers, filler => Assert.Equal((HalfSlab, LilPieceMaterials.All(plan.Top)), (filler.Max.Z, filler.Finishes)));
     }
 
     [Fact]
@@ -717,16 +718,16 @@ public sealed class NotchFillersTests
       var walls = new HousePlan(HousePlan.Walls(-2, 2), []);
       var corner = Assert.Single(NotchFillers.ForEdge(walls.Map, walls.Space, new LilPoint(3, 3, -1), EnDimension.Z));
 
-      // Assert: The raised one depends on every cell the search may read, the second too, where it asked whether a wall is
+      // Assert: The raised one depends on every cell on both sides of the faces the search may read, the second too, where it asked whether a wall is
       // missing above and closed beyond, the third on those around its ends.
       const int reach = GapFaces.MaxLength;
-      Assert.Equal(new LilBox(new LilPoint(2 - reach, -reach, -1 - GapFaces.MaxHeight), new LilPoint(2 + 2 * reach, 3 + 2 * reach, 2 + 2 * GapFaces.MaxHeight)),
+      Assert.Equal(new LilBox(new LilPoint(1 - reach, -1 - reach, -1 - GapFaces.MaxHeight), new LilPoint(3 + 2 * reach, 4 + 2 * reach, 2 + 2 * GapFaces.MaxHeight)),
         raised.Cells);
       var search = NotchFillers.EdgeSearchCells(new LilPoint(3, 1, 0), EnDimension.Y);
       Assert.True(search.Contains(raised.Cells.Min) && search.Contains(new LilPoint(raised.Cells.Max.X - 1, raised.Cells.Max.Y - 1, raised.Cells.Max.Z - 1)),
         $"{search} doesn't hold {raised.Cells}.");
-      Assert.Equal(new LilBox(new LilPoint(-1 - reach, -reach, -1 - GapFaces.MaxHeight),
-        new LilPoint(2 + 2 * reach, 3 + 2 * reach, 2 + 2 * GapFaces.MaxHeight)), usual.Cells);
+      Assert.Equal(new LilBox(new LilPoint(-2 - reach, -1 - reach, -1 - GapFaces.MaxHeight),
+        new LilPoint(3 + 2 * reach, 4 + 2 * reach, 2 + 2 * GapFaces.MaxHeight)), usual.Cells);
       Assert.Equal(NotchFillers.EdgeCells(new LilPoint(3, 3, -1), EnDimension.Z), corner.Cells);
     }
 
@@ -919,8 +920,8 @@ public sealed class NotchFillersTests
       Assert.True(fillers.Count == 2, $"{fillers.Count} fillers.");
       AssertBox(fillers[0], new Vector3(3, 1, z - HalfSlab), new Vector3(3 + HalfWall, 2, z));
       AssertBox(fillers[1], new Vector3(3, 1, z), new Vector3(3 + HalfWall, 2, z + HalfSlab));
-      LilPieceFinishes Beside(ushort slab) => new(plan.WallFinish, plan.WallFinish, slab);
-      var expected = z == 0 ? (Beside(plan.Bottom), LilPieceFinishes.All(plan.Top)) : (LilPieceFinishes.All(plan.Bottom), Beside(plan.Top));
+      LilPieceMaterials Beside(ushort slab) => new(plan.WallFinish, plan.WallFinish, slab);
+      var expected = z == 0 ? (Beside(plan.Bottom), LilPieceMaterials.All(plan.Top)) : (LilPieceMaterials.All(plan.Bottom), Beside(plan.Top));
       Assert.Equal(expected, (fillers[0].Finishes, fillers[1].Finishes));
     }
 
@@ -941,7 +942,7 @@ public sealed class NotchFillersTests
       Assert.True(fillers.Count == 2, $"{fillers.Count} fillers.");
       AssertBox(fillers[0], new Vector3(3, 3 - HalfWall, -1), new Vector3(3 + HalfWall, 3, -HalfSlab));
       AssertBox(fillers[1], new Vector3(3, 3, -1), new Vector3(3 + HalfWall, 3 + HalfWall, 0));
-      Assert.All(fillers, filler => Assert.Equal(new LilPieceFinishes(outside, plan.WallFinish, outside), filler.Finishes));
+      Assert.All(fillers, filler => Assert.Equal(new LilPieceMaterials(outside, plan.WallFinish, outside), filler.Finishes));
     }
 
     /// <summary>Missing walls by name, and whether the corner at (3, 3) has no support.</summary>
@@ -1357,13 +1358,13 @@ public sealed class NotchFillersTests
     /// A short name of a filler's finishes: the slab's bottom or top on every side, a wall's on the sides of those, or the
     /// wall's all round; else the finishes themselves.
     /// </summary>
-    private static string Name(HousePlan plan, LilPieceFinishes finishes)
+    private static string Name(HousePlan plan, LilPieceMaterials finishes)
     {
-      if (finishes == LilPieceFinishes.All(plan.Bottom)) return "bottom";
-      if (finishes == LilPieceFinishes.All(plan.Top)) return "top";
-      if (finishes == new LilPieceFinishes(plan.WallFinish, plan.WallFinish, plan.Bottom)) return "wall, bottom";
-      if (finishes == new LilPieceFinishes(plan.WallFinish, plan.WallFinish, plan.Top)) return "wall, top";
-      return finishes == LilPieceFinishes.All(plan.WallFinish) ? "wall" : $"{finishes}";
+      if (finishes == LilPieceMaterials.All(plan.Bottom)) return "bottom";
+      if (finishes == LilPieceMaterials.All(plan.Top)) return "top";
+      if (finishes == new LilPieceMaterials(plan.WallFinish, plan.WallFinish, plan.Bottom)) return "wall, bottom";
+      if (finishes == new LilPieceMaterials(plan.WallFinish, plan.WallFinish, plan.Top)) return "wall, top";
+      return finishes == LilPieceMaterials.All(plan.WallFinish) ? "wall" : $"{finishes}";
     }
 
     /// <summary>A parapet on the roof along x = 3 and y = 4, open round their corner, 1 block along each side.</summary>
@@ -1448,7 +1449,7 @@ public sealed class NotchFillersTests
       var fillers = NotchFillers.ForVertex(plan.Map, plan.Space, new LilPoint(3, 4, 0)).Where(filler => filler.Min is { X: >= 3, Y: >= 4, Z: >= 0 }).ToList();
 
       // Assert: A gap in the parapet where the canopy closes it, else the roof's edge, roof-colored all round.
-      var expected = isClosed ? new LilPieceFinishes(plan.WallFinish, plan.WallFinish, plan.Top) : LilPieceFinishes.All(plan.Top);
+      var expected = isClosed ? new LilPieceMaterials(plan.WallFinish, plan.WallFinish, plan.Top) : LilPieceMaterials.All(plan.Top);
       Assert.NotEmpty(fillers);
       Assert.All(fillers, filler => Assert.True(filler.Finishes == expected, $"{name}: {Name(plan, filler.Finishes)}."));
     }
@@ -1466,8 +1467,8 @@ public sealed class NotchFillersTests
       var fillers = NotchFillers.ForVertex(plan.Map, plan.Space, new LilPoint(3, 4, 0)).Where(filler => filler.Min is { X: >= 3, Y: >= 4 }).ToList();
 
       // Assert: The corner square under the roof's plane goes on from both walls, the one above it from the roof.
-      Assert.Equal(new LilPieceFinishes(onX, onY, plan.Bottom), Assert.Single(fillers, filler => filler.Max.Z <= 0).Finishes);
-      Assert.Equal(LilPieceFinishes.All(plan.Top), Assert.Single(fillers, filler => filler.Min.Z >= 0).Finishes);
+      Assert.Equal(new LilPieceMaterials(onX, onY, plan.Bottom), Assert.Single(fillers, filler => filler.Max.Z <= 0).Finishes);
+      Assert.Equal(LilPieceMaterials.All(plan.Top), Assert.Single(fillers, filler => filler.Min.Z >= 0).Finishes);
     }
 
     [Fact]
@@ -1707,10 +1708,10 @@ public sealed class NotchFillersTests
 
       // Assert: The corner reaches down to the roof's plane, in its walls' finishes.
       Assert.True(MathF.Abs(corner.Min.Z) < Tolerance, $"The corner starts at z {corner.Min.Z}.");
-      Assert.True(corner.Finishes.X == scene.InX && corner.Finishes.Y == scene.InY, $"The corner's finishes are {corner.Finishes}.");
+      Assert.True(corner.Finishes.M0 == scene.InX && corner.Finishes.M1 == scene.InY, $"The corner's finishes are {corner.Finishes}.");
       // Assert: The roof's edge starts past the corner, in the roof's top finish.
       AssertBox(edge, new Vector3(0, WallY / 2, 0), new Vector3(WallX / 2, edge.Max.Y, Slab / 2));
-      Assert.True(edge.Finishes.Z == scene.Top, $"The roof's edge has finishes {edge.Finishes}.");
+      Assert.True(edge.Finishes.M2 == scene.Top, $"The roof's edge has finishes {edge.Finishes}.");
     }
 
     [Fact]
@@ -1792,9 +1793,9 @@ public sealed class NotchFillersTests
     }
 
     /// <summary>A short name of a filler's finishes: all the roof's top, or the wall's sides on the roof's top; else the finishes themselves.</summary>
-    private static string Name(HousePlan plan, LilPieceFinishes finishes) =>
-      finishes == LilPieceFinishes.All(plan.Top) ? "top"
-      : finishes == new LilPieceFinishes(plan.WallFinish, plan.WallFinish, plan.Top) ? "wall, top" : $"{finishes}";
+    private static string Name(HousePlan plan, LilPieceMaterials finishes) =>
+      finishes == LilPieceMaterials.All(plan.Top) ? "top"
+      : finishes == new LilPieceMaterials(plan.WallFinish, plan.WallFinish, plan.Top) ? "wall, top" : $"{finishes}";
 
     [Theory]
     // Annexes by name, the y of an edge along their free roof edge on x = 5.
@@ -1855,7 +1856,7 @@ public sealed class NotchFillersTests
       var fillers = NotchFillers.ForVertex(plan.Map, plan.Space, new LilPoint(5, 5, 0)).Where(filler => filler.Min is { X: >= 5, Y: >= 5, Z: >= 0 }).ToList();
 
       // Assert: The walls go on in a gap the roof closes; farther up than a gap may reach, the floor's color all round.
-      var expected = isClosed ? new LilPieceFinishes(plan.WallFinish, plan.WallFinish, plan.Top) : LilPieceFinishes.All(plan.Top);
+      var expected = isClosed ? new LilPieceMaterials(plan.WallFinish, plan.WallFinish, plan.Top) : LilPieceMaterials.All(plan.Top);
       Assert.NotEmpty(fillers);
       Assert.All(fillers, filler => Assert.True(filler.Finishes == expected, $"{layers} layers: {Name(plan, filler.Finishes)}."));
     }
@@ -1884,7 +1885,7 @@ public sealed class NotchFillersTests
 
       // Assert: Roof-colored all round.
       Assert.NotEmpty(fillers);
-      Assert.All(fillers, filler => Assert.True(filler.Finishes == LilPieceFinishes.All(plan.Top), $"Finishes {filler.Finishes}."));
+      Assert.All(fillers, filler => Assert.True(filler.Finishes == LilPieceMaterials.All(plan.Top), $"Finishes {filler.Finishes}."));
     }
 
     [Fact]

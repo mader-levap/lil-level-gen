@@ -13,7 +13,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Map;
 /// <summary>
 /// Tests of <see cref="DrawnFit"/>: the pure axis fit on hand-made limits, then whole fits on
 /// <see cref="Helpers.TestMaps.Thickness"/> (0.25 m slabs, 0.15 m walls, the 1 m corridor at x = 3). The realizer's own
-/// cases stay in <c>MapRealizerPlaceholderTests.EntityOffsetTests</c>.
+/// cases stay in <c>EntityPiecesTests</c>.
 /// </summary>
 public sealed class DrawnFitTests
 {

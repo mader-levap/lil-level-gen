@@ -1,11 +1,15 @@
 using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
-using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
+using LostInLimbo.LevelGen.Internal.Theme.Selection;
 
 namespace LostInLimbo.LevelGen.Pictures.Scenes;
 
@@ -14,7 +18,7 @@ namespace LostInLimbo.LevelGen.Pictures.Scenes;
 /// library's own realization of a real map, so a picture shows what the editor app would draw. Deterministic.
 /// </summary>
 /// <remarks>
-/// Finishes are custom colors (<see cref="SceneFinish"/>): walls the wall's on both sides; a slab's top the floor's with
+/// The map is realized with the debug theme. Finishes are custom colors (<see cref="SceneFinish"/>): walls the wall's on both sides; a slab's top the floor's with
 /// inside above it, else the roof's; its bottom the ceiling's with inside below it, else the fundament's (under a ground
 /// floor or a canopy). A panel shows each side's finish on its own half of its thickness, as the editor app draws it.
 /// Inside are the cells the faces ever added enclose: panels taken out again leave holes in the house, not outside. A
@@ -103,8 +107,9 @@ internal sealed class Scene
 
   /// <summary>Build the map, realize it and collect its boxes.</summary>
   /// <returns>
-  /// One box per door, window and filler, and per panel (two, split at its plane, where its sides' finishes differ), in the
-  /// library's order. A hole has none.
+  /// One box per door, window, filler and strip of wall beside a frame, and per panel (two, split at its plane, where its
+  /// sides' finishes differ), in the library's order. A hole has none. The strips the library draws on visible rims are
+  /// visible sides of the boxes.
   /// </returns>
   /// <exception cref="InvalidOperationException">The scene is empty, or an opening lies where a panel is missing or types mix.</exception>
   public IReadOnlyList<SceneBox> Boxes()
@@ -115,8 +120,11 @@ internal sealed class Scene
   /// <summary>The boxes of a realized map's pieces, as <see cref="Boxes"/> gives them.</summary>
   /// <param name="map">A map from <see cref="BuildMap"/>.</param>
   /// <returns>The boxes, in the order of the pieces.</returns>
-  public static IReadOnlyList<SceneBox> BoxesOf(LilMap map) =>
-    map.Pieces.SelectMany((piece, index) => ToBoxes(map, piece).Select(box => box with { Piece = index })).ToList();
+  public static IReadOnlyList<SceneBox> BoxesOf(LilMap map)
+  {
+    var strips = map.Pieces.Where(piece => IsRimStrip(map, piece)).ToLookup(piece => piece.Source);
+    return map.Pieces.SelectMany((piece, index) => ToBoxes(map, piece, strips[piece.Source]).Select(box => box with { Piece = index })).ToList();
+  }
 
   /// <summary>
   /// Build one realized map of scenes set in a row along +X: the first stays where it is, each next one has its first
@@ -168,7 +176,7 @@ internal sealed class Scene
 
     var editor = new LevelMapEditor(new LilMap(), SpaceId);
     editor.AddSpace();
-    foreach (var extent in extents) editor.FillOwners(SpaceId, extent, editor.AddArea(new LilAreaSpec { SpaceId = SpaceId, Tags = ["s.room"] }));
+    foreach (var extent in extents) editor.FillOwners(SpaceId, extent, editor.AddArea(new LilAreaSpec { SpaceId = SpaceId, Theme = DebugKeys.Theme, Tags = ["s.room"] }));
     var types = panels.Select(panel => panel.Type).Distinct()
       .ToDictionary(type => type, type => AddType(editor, type));
     var looks = new Dictionary<(PanelType, string, string), LilFace>();
@@ -178,8 +186,9 @@ internal sealed class Scene
         looks[(type, finishA, finishB)] = look = new LilFace(types[type], editor.AddFinish(finishA), editor.AddFinish(finishB), 0);
       editor.SetFace(SpaceId, face, look);
     }
-    foreach (var (rect, kind) in openings) editor.AddOpening(new LilOpeningSpec { SpaceId = SpaceId, Rect = rect, Kind = kind });
-    MapRealizerPlaceholder.Realize(editor);
+    foreach (var (rect, kind) in openings)
+      editor.AddOpening(new LilOpeningSpec { SpaceId = SpaceId, Rect = rect, Kind = kind, Inset = InsetOf(editor.Map, rect, kind) });
+    MapRealizer.Realize(editor, DebugThemeCatalog.Shared);
     return editor.Map;
   }
 
@@ -250,42 +259,89 @@ internal sealed class Scene
     Key = type.Key, Kind = type.IsSlab ? EnBoundaryKind.Slab : EnBoundaryKind.Wall, Flags = DebugStructure.ShellFlags, Thickness = type.Thickness,
   });
 
-  /// <summary>The boxes of a piece: one, or a panel's two halves when its sides' finishes differ.</summary>
-  private static IEnumerable<SceneBox> ToBoxes(LilMap map, LilPiece piece)
+  /// <summary>
+  /// Where a door or window stands in its rect: where the debug theme's default fits. In a rect too small for it the clear area is
+  /// what the panels around leave. A hole has the whole rect.
+  /// </summary>
+  private static LilInset InsetOf(LilMap map, LilFaceRect rect, EnOpeningKind kind)
   {
-    var key = map.Strings[piece.AssetKey];
+    if (kind == EnOpeningKind.Hole) return default;
+    var space = map.Spaces[SpaceId - 1];
+    var type = map.BoundaryTypes[space.GetFace(rect.GetFace(rect.MinU, rect.MinV)).BoundaryType];
+    var margins = OpeningMargins.Of(map, space, rect, kind);
+    var assets = DebugThemeCatalog.Shared.Assets.Assets;
+    var asset = assets[kind == EnOpeningKind.Doorway ? DebugKeys.Door : DebugKeys.Window];
+    return OpeningFit.Place(assets, asset, new OpeningSlot(kind, type.Kind, type.Thickness, rect.SizeU, rect.SizeV, margins)) ?? margins;
+  }
+
+  /// <summary>Whether a piece is a strip on the visible rim of a panel: it lies across the plane it comes from.</summary>
+  private static bool IsRimStrip(LilMap map, LilPiece piece) =>
+    RectOf(map, piece) is { } rect && PanelFrame.TryRead(piece.Rotation, out var normal, out _) && normal != rect.Axis;
+
+  /// <summary>The rect of the face or opening a piece comes from; null for a filler.</summary>
+  private static LilFaceRect? RectOf(LilMap map, LilPiece piece) =>
+    piece.Source.Kind == EnPieceSource.Opening ? map.Openings[piece.Source.Id - 1].Rect : piece.Source.Rect;
+
+  /// <summary>
+  /// The boxes of a piece: one, or a panel's two halves when its sides' finishes differ; none for rim strips and for the
+  /// parts of a door besides its own model, which stands for all of it.
+  /// </summary>
+  private static IEnumerable<SceneBox> ToBoxes(LilMap map, LilPiece piece, IEnumerable<LilPiece> strips)
+  {
     string Finish(ushort finish) => map.Strings[map.Finishes[finish].Key];
-    if (key is MapRealizerPlaceholder.FillerKey or MapRealizerPlaceholder.Filler3Key)
+    if (RectOf(map, piece) is not { } rect)
       return
       [
         new SceneBox(EnBoxKind.Filler, piece.Position, piece.Position + piece.Scale,
-          Finish(piece.Finishes.X), Finish(piece.Finishes.Y), Finish(piece.Finishes.Z)) { HiddenSides = piece.HiddenSides },
+          Finish(piece.Materials.M0), Finish(piece.Materials.M1), Finish(piece.Materials.M2)) { HiddenSides = piece.HiddenSides },
       ];
+    if (!PanelFrame.TryRead(piece.Rotation, out var normal, out var isTurned) || normal != rect.Axis) return [];
 
-    var isOpening = piece.Source.Kind == EnPieceSource.Opening;
-    var rect = isOpening ? map.Openings[piece.Source.Id - 1].Rect : piece.Source.Rect!.Value; // a face's piece always has its rect
     var space = map.Spaces[piece.SpaceId - 1];
     // All faces of a panel or an opening have one type, so the first one tells how deep the box is.
     var face = space.GetFace(rect.GetFace(rect.MinU, rect.MinV));
     var half = map.BoundaryTypes[face.BoundaryType].Thickness / 2;
+    var key = map.Strings[piece.AssetKey];
+    if (piece.Source.Kind == EnPieceSource.Opening && key != DebugKeys.FillPanel)
+    {
+      if (key is not (DebugKeys.Door or DebugKeys.Window)) return [];
+      // As deep as the wall, and only where no other panel is.
+      var kind = map.Openings[piece.Source.Id - 1].Kind;
+      var asset = DebugThemeCatalog.Shared.Assets.Assets[key];
+      var (width, height) = (asset.Clear!.Value.Width + asset.Frame!.Value.MinU + asset.Frame.Value.MaxU, asset.Clear.Value.Height + asset.Frame.Value.MinV + asset.Frame.Value.MaxV);
+      var trim = OpeningTrims.Of(map, space, rect);
+      var (_, u, v) = PanelFrame.FromWorld(normal, piece.Position);
+      if (isTurned) u -= width;
+      var isDoor = kind == EnOpeningKind.Doorway;
+      var name = isDoor ? "door" : "window";
+      return
+      [
+        new SceneBox(EnBoxKind.Opening,
+          PanelFrame.ToWorld(normal, rect.Plane - half, MathF.Max(u, rect.MinU + trim.MinU), isDoor ? rect.MinV : MathF.Max(v, rect.MinV + trim.MinV)),
+          PanelFrame.ToWorld(normal, rect.Plane + half, MathF.Min(u + width, rect.MaxU - trim.MaxU), MathF.Min(v + height, rect.MaxV - trim.MaxV)),
+          name, name, name),
+      ];
+    }
+
+    var (minusSide, plusSide) = (SideOf(rect.Axis, false), SideOf(rect.Axis, true));
+    if (key == DebugKeys.FillPanel)
+    {
+      var isPlus = PanelFrame.FrontOf(normal, isTurned) == EnFaceSide.B;
+      var end = piece.Position + Vector3.Transform(new Vector3(piece.Scale.X, 0, piece.Scale.Z), piece.Rotation);
+      var (low, high) = (Vector3.Min(piece.Position, end), Vector3.Max(piece.Position, end));
+      if (isPlus) low -= Unit(normal) * half;
+      else high += Unit(normal) * half;
+      var finish = Finish(piece.Materials.M0);
+      return [new SceneBox(EnBoxKind.Filler, low, high, finish, finish, finish) { HiddenSides = HiddenSides(piece, low, high, strips) }];
+    }
+
     var min = piece.Position - Unit(rect.Axis) * half;
     var max = piece.Position + Unit(rect.Axis) * half + Unit(rect.Axis.GetU()) * piece.Scale.X + Unit(rect.Axis.GetV()) * piece.Scale.Z;
-    if (isOpening)
-    {
-      var kind = map.Openings[piece.Source.Id - 1].Kind == EnOpeningKind.Doorway ? "door" : "window";
-      return [new SceneBox(EnBoxKind.Opening, min, max, kind, kind, kind)];
-    }
     // Each side's finish on its own half, minus side (A) below the plane, plus side (B) above it, as the editor draws it.
     var (minus, plus) = (Finish(face.FinishA), Finish(face.FinishB));
-    var hidden = WorldSides(piece);
+    var hidden = HiddenSides(piece, min, max, strips);
     if (minus == plus) return [new SceneBox(EnBoxKind.Panel, min, max, plus, plus, plus) { HiddenSides = hidden }];
     var (planeMin, planeMax) = (min + Unit(rect.Axis) * half, max - Unit(rect.Axis) * half);
-    var (minusSide, plusSide) = rect.Axis switch
-    {
-      EnDimension.X => (EnPieceSides.MinX, EnPieceSides.MaxX),
-      EnDimension.Y => (EnPieceSides.MinY, EnPieceSides.MaxY),
-      _ => (EnPieceSides.MinZ, EnPieceSides.MaxZ),
-    };
     return
     [
       new SceneBox(EnBoxKind.Panel, min, planeMax, minus, minus, minus) { HiddenSides = hidden | plusSide },
@@ -293,14 +349,37 @@ internal sealed class Scene
     ];
   }
 
-  /// <summary>A panel's hidden sides along the world axes instead of its own.</summary>
-  private static EnPieceSides WorldSides(LilPiece piece)
+  /// <summary>
+  /// The sides of a panel's box that don't show, along the world axes: those the piece marks, except the rims that strips of the
+  /// same source lie on.
+  /// </summary>
+  private static EnPieceSides HiddenSides(LilPiece piece, Vector3 min, Vector3 max, IEnumerable<LilPiece> strips)
   {
+    PanelFrame.TryRead(piece.Rotation, out var normal, out var isTurned);
     var result = EnPieceSides.None;
     for (var side = 1; side <= (int)EnPieceSides.MaxZ; side <<= 1)
-      if ((PlaceholderPieceBoxes.ToLocal((EnPieceSides)side, piece, EnPieceShape.Panel) & piece.HiddenSides) != 0) result |= (EnPieceSides)side;
+      if ((PanelFrame.ToLocal((EnPieceSides)side, normal, isTurned) & piece.HiddenSides) != 0) result |= (EnPieceSides)side;
+    foreach (var strip in strips)
+    {
+      PanelFrame.TryRead(strip.Rotation, out var axis, out var isStripTurned);
+      var isPlus = PanelFrame.FrontOf(axis, isStripTurned) == EnFaceSide.B;
+      var middle = strip.Position + Vector3.Transform(new Vector3(strip.Scale.X, 0, strip.Scale.Z) / 2, strip.Rotation);
+      var end = isPlus ? max : min;
+      // The strip lies in the plane of that side and inside its edges.
+      if (MathF.Abs(PanelFrame.FromWorld(axis, middle - end).N) < Close && IsWithin(middle, min, max)) result &= ~SideOf(axis, isPlus);
+    }
     return result;
   }
+
+  /// <summary>Distance below which two planes are the same, meters.</summary>
+  private const float Close = 0.001f;
+
+  /// <summary>Whether a point lies in a box or on its sides.</summary>
+  private static bool IsWithin(Vector3 point, Vector3 min, Vector3 max) =>
+    point.X > min.X - Close && point.Y > min.Y - Close && point.Z > min.Z - Close && point.X < max.X + Close && point.Y < max.Y + Close && point.Z < max.Z + Close;
+
+  /// <summary>The side of a box facing along an axis.</summary>
+  private static EnPieceSides SideOf(EnDimension axis, bool isPlus) => (EnPieceSides)((isPlus ? 2 : 1) << (2 * (int)axis));
 
   /// <summary>Unit vector along an axis.</summary>
   private static Vector3 Unit(EnDimension axis) => axis switch

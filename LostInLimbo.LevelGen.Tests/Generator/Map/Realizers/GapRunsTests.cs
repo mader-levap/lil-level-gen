@@ -141,7 +141,7 @@ public sealed class GapRunsTests
     var faces = plan.Space.CreateAccessor();
     var axis = edge.Axis == EnDimension.X ? EnDimension.Y : EnDimension.X;
     var found = GapRuns.TryGetRimWall(plan.Map, ref faces, edge.Cell, axis, out var wall, out var half);
-    return (found, wall, half);
+    return (found, wall.Face, half);
   }
 
   /// <summary>The stand-in at a placed vertical edge.</summary>
@@ -149,7 +149,7 @@ public sealed class GapRunsTests
   {
     var faces = plan.Space.CreateAccessor();
     var found = GapRuns.TryGetEndWall(plan.Map, ref faces, start, out var wall, out var half);
-    return (found, wall, half);
+    return (found, wall.Face, half);
   }
 
   [Theory]
@@ -455,7 +455,7 @@ public sealed class GapRunsTests
       {
         var edge = plan.At(X(3, y, 0));
         var found = GapRuns.TryGetWallBeside(plan.Map, ref faces, edge.Cell, Along(edge), side, out var face);
-        Assert.True((expected, expected ? plan.WallType : (ushort)0) == (found, face.BoundaryType), $"{turns} turns, side {side}, y {y}: {found}, {face}.");
+        Assert.True((expected, expected ? plan.WallType : (ushort)0) == (found, face.Face.BoundaryType), $"{turns} turns, side {side}, y {y}: {found}, {face}.");
       }
     }
   }

@@ -15,7 +15,14 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 /// Cells owning every face the filler was computed from: a change to any of those faces stamps one of these cells.
 /// </param>
 /// <param name="Finishes">Finish of the box's sides per axis (see <see cref="NotchFillers"/> for the rule).</param>
-internal readonly record struct NotchFiller(Vector3 Min, Vector3 Max, LilBox Cells, LilPieceFinishes Finishes);
+internal readonly record struct NotchFiller(Vector3 Min, Vector3 Max, LilBox Cells, LilPieceMaterials Finishes);
+
+/// <summary>The finish of a side of a face, with defaults resolved.</summary>
+/// <param name="at">Address of the face.</param>
+/// <param name="face">The face; it has a boundary.</param>
+/// <param name="side">The side.</param>
+/// <returns>Index in the map's finishes; 0 for none.</returns>
+internal delegate ushort SideFinish(LilFaceRef at, LilFace face, EnFaceSide side);
 
 /// <summary>
 /// Notch fillers: where panels meet at a grid edge or vertex, the boxes that close the gaps between them. Pure and
@@ -146,20 +153,22 @@ internal static class NotchFillers
   /// <param name="space">The space.</param>
   /// <param name="start">Minimum end of the edge, a grid vertex.</param>
   /// <param name="axis">Direction of the edge.</param>
+  /// <param name="finishOf">Resolves the finish of a face side; null to take it as the face has it.</param>
   /// <returns>0 to 4 fillers.</returns>
-  public static IReadOnlyList<NotchFiller> ForEdge(LilMap map, LilSpace space, LilPoint start, EnDimension axis)
+  public static IReadOnlyList<NotchFiller> ForEdge(LilMap map, LilSpace space, LilPoint start, EnDimension axis, SideFinish? finishOf = null)
   {
     var faces = space.CreateAccessor();
-    return ForEdge(map, ref faces, start, axis);
+    return ForEdge(map, ref faces, start, axis, finishOf);
   }
 
-  /// <summary>Fillers of a grid edge; see <see cref="ForEdge(LilMap, LilSpace, LilPoint, EnDimension)"/>.</summary>
+  /// <summary>Fillers of a grid edge; see <see cref="ForEdge(LilMap, LilSpace, LilPoint, EnDimension, SideFinish)"/>.</summary>
   /// <param name="map">The map (boundary types).</param>
   /// <param name="faces">Reader of the space; reuse one across calls on the same space.</param>
   /// <param name="start">Minimum end of the edge, a grid vertex.</param>
   /// <param name="axis">Direction of the edge.</param>
+  /// <param name="finishOf">Resolves the finish of a face side; null to take it as the face has it.</param>
   /// <returns>0 to 4 fillers.</returns>
-  public static IReadOnlyList<NotchFiller> ForEdge(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis)
+  public static IReadOnlyList<NotchFiller> ForEdge(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, SideFinish? finishOf = null)
   {
     // Most edges have no face on the plane ⊥B, and two equally thick or none on the plane ⊥C: nothing, not even beside a gap.
     var (b0, c0) = Others(axis);
@@ -190,7 +199,7 @@ internal static class NotchFillers
         (min[a], max[a]) = (start.Get(axis) + startCut, start.Get(axis) + 1 - endCut);
         (min[b], max[b]) = Span(start.Get(edge.B), signB, lowB, edge.HalfB);
         (min[c], max[c]) = Span(start.Get(edge.C), signC, lowC, edge.HalfC);
-        (fillers ??= new List<NotchFiller>(4)).Add(new NotchFiller(Vector(min), Vector(max), cells, edge.Finishes(signB, signC, wall)));
+        (fillers ??= new List<NotchFiller>(4)).Add(new NotchFiller(Vector(min), Vector(max), cells, edge.Finishes(signB, signC, wall, finishOf)));
       }
     }
     return fillers ?? None;
@@ -200,19 +209,21 @@ internal static class NotchFillers
   /// <param name="map">The map (boundary types).</param>
   /// <param name="space">The space.</param>
   /// <param name="vertex">The grid vertex.</param>
+  /// <param name="finishOf">Resolves the finish of a face side; null to take it as the face has it.</param>
   /// <returns>The fillers; empty when any axis has neither a panel nor a stand-in around the vertex.</returns>
-  public static IReadOnlyList<NotchFiller> ForVertex(LilMap map, LilSpace space, LilPoint vertex)
+  public static IReadOnlyList<NotchFiller> ForVertex(LilMap map, LilSpace space, LilPoint vertex, SideFinish? finishOf = null)
   {
     var faces = space.CreateAccessor();
-    return ForVertex(map, ref faces, vertex);
+    return ForVertex(map, ref faces, vertex, finishOf);
   }
 
-  /// <summary>Fillers of a grid vertex; see <see cref="ForVertex(LilMap, LilSpace, LilPoint)"/>.</summary>
+  /// <summary>Fillers of a grid vertex; see <see cref="ForVertex(LilMap, LilSpace, LilPoint, SideFinish)"/>.</summary>
   /// <param name="map">The map (boundary types).</param>
   /// <param name="faces">Reader of the space; reuse one across calls on the same space.</param>
   /// <param name="vertex">The grid vertex.</param>
+  /// <param name="finishOf">Resolves the finish of a face side; null to take it as the face has it.</param>
   /// <returns>The fillers; empty when any axis has neither a panel nor a stand-in around the vertex.</returns>
-  public static IReadOnlyList<NotchFiller> ForVertex(LilMap map, ref SpaceAccessor faces, LilPoint vertex)
+  public static IReadOnlyList<NotchFiller> ForVertex(LilMap map, ref SpaceAccessor faces, LilPoint vertex, SideFinish? finishOf = null)
   {
     if (!VertexFaces.TryRead(map, ref faces, vertex, out var around)) return None;
     List<NotchFiller>? fillers = null;
@@ -223,7 +234,7 @@ internal static class NotchFillers
       boxes.Clear();
       UncoveredBoxes(ref around, signs, boxes);
       if (boxes.Count == 0) continue;
-      var finishes = around.Finishes(map, ref faces, vertex, signs, out var finishSearch);
+      var finishes = around.Finishes(map, ref faces, vertex, signs, finishOf, out var finishSearch);
       var cells = Grown(VertexCells(vertex), Wider(around.Search, finishSearch));
       foreach (var (low, high) in boxes)
       {
@@ -359,7 +370,7 @@ internal static class NotchFillers
   #region Faces
 
   /// <summary>A face and its panel half-thickness (0 when open).</summary>
-  private readonly record struct Arm(LilFace Face, float Half)
+  private readonly record struct Arm(PanelFace Panel, float Half)
   {
     /// <summary>Whether there is a panel.</summary>
     public bool IsPresent => Half >= Epsilon / 2;
@@ -367,12 +378,17 @@ internal static class NotchFillers
     /// <summary>The face at an address, with its half-thickness (0 for a face cut by a hole, which draws nothing).</summary>
     public static Arm At(LilMap map, ref SpaceAccessor faces, LilPoint cell, EnDimension axis)
     {
-      var face = faces.GetFace(new LilFaceRef(cell, axis));
-      return new Arm(face, PanelHalf(map, face));
+      var at = new LilFaceRef(cell, axis);
+      var face = faces.GetFace(at);
+      return new Arm(new PanelFace(at, face), PanelHalf(map, face));
     }
 
-    /// <summary>Its finish on the side with a sign (minus → A).</summary>
-    public ushort FinishOn(int sign) => Face.GetFinish(sign < 0 ? EnFaceSide.A : EnFaceSide.B);
+    /// <summary>Its finish on the side with a sign (minus → A), as a lookup gives it; without one, as the face has it.</summary>
+    public ushort FinishOn(int sign, SideFinish? finishes)
+    {
+      var side = sign < 0 ? EnFaceSide.A : EnFaceSide.B;
+      return finishes is null || Panel.Face.BoundaryType == 0 ? Panel.Face.GetFinish(side) : finishes(Panel.At, Panel.Face, side);
+    }
   }
 
   /// <summary>
@@ -456,7 +472,7 @@ internal static class NotchFillers
       var axis = PanelOutline.Third(B, C);
       var sides = side > 0 ? EnCrossingSides.Plus : EnCrossingSides.Minus;
       if (isSlab && GapRuns.TryGetPanel(map, ref faces, start, axis, EnDimension.Z, sides, out var face, out _)
-        || !StandsInOnB && GapRuns.TryGetWallBeside(map, ref faces, start, axis, side, out face)) wall = new Arm(face, PanelHalf(map, face));
+        || !StandsInOnB && GapRuns.TryGetWallBeside(map, ref faces, start, axis, side, out face)) wall = new Arm(face, PanelHalf(map, face.Face));
       // Whether the missing wall is closed is asked up to a gap's height away.
       return EnSearch.Upright;
     }
@@ -470,7 +486,7 @@ internal static class NotchFillers
       var axis = PanelOutline.Third(B, C);
       // Normals of the plane with arms and of the one without.
       var (present, missing) = StandsInOnB ? (C, B) : (B, C);
-      LilFace panel;
+      PanelFace panel;
       float half;
       if (IsRim)
       {
@@ -526,17 +542,17 @@ internal static class NotchFillers
     }
 
     /// <summary>Finishes of the filler in a quadrant.</summary>
-    public LilPieceFinishes Finishes(int signB, int signC, Arm wall)
+    public LilPieceMaterials Finishes(int signB, int signC, Arm wall, SideFinish? finishOf)
     {
       // Slab rule: a Z-plane arm (always on the plane ⊥C), or else the slab a gap stands in for.
       if (C == EnDimension.Z)
       {
-        var beside = wall.FinishOn(signB);
-        return BesideSlab((Pick(_planeCMinus, _planeCPlus, signB) ?? StandIn).FinishOn(signC), beside, beside);
+        var beside = wall.FinishOn(signB, finishOf);
+        return BesideSlab((Pick(_planeCMinus, _planeCPlus, signB) ?? StandIn).FinishOn(signC, finishOf), beside, beside);
       }
       var finishes = default(Triple<ushort>);
-      finishes[Index(B)] = (Pick(_planeBMinus, _planeBPlus, signC) ?? StandIn).FinishOn(signB);
-      finishes[Index(C)] = (Pick(_planeCMinus, _planeCPlus, signB) ?? StandIn).FinishOn(signC);
+      finishes[Index(B)] = (Pick(_planeBMinus, _planeBPlus, signC) ?? StandIn).FinishOn(signB, finishOf);
+      finishes[Index(C)] = (Pick(_planeCMinus, _planeCPlus, signB) ?? StandIn).FinishOn(signC, finishOf);
       return Fallback(finishes);
     }
 
@@ -683,11 +699,11 @@ internal static class NotchFillers
     }
 
     /// <summary>Finishes of the fillers of an octant, and the search they took.</summary>
-    public readonly LilPieceFinishes Finishes(LilMap map, ref SpaceAccessor faces, LilPoint vertex, Triple<int> signs, out EnSearch search)
+    public readonly LilPieceMaterials Finishes(LilMap map, ref SpaceAccessor faces, LilPoint vertex, Triple<int> signs, SideFinish? finishOf, out EnSearch search)
     {
       search = EnSearch.None;
       var finishes = default(Triple<ushort>);
-      for (var a = 0; a < 3; a++) finishes[a] = Best(a, signs)?.FinishOn(signs[a]) ?? 0;
+      for (var a = 0; a < 3; a++) finishes[a] = Best(a, signs)?.FinishOn(signs[a], finishOf) ?? 0;
       var z = Index(EnDimension.Z);
       if ((Best(z, signs) ?? ThickestSlabStandIn()) is not { } slab) return Fallback(finishes);
 
@@ -701,11 +717,11 @@ internal static class NotchFillers
           search = Wider(search, Edge(Axes[along], sign)
             .TryGetMissingWall(map, ref faces, GapFaces.EdgeFrom(vertex, Axes[along], sign), signs[z], out var wall));
           if (!wall.IsPresent) continue;
-          (finishes[a], isMissing) = (wall.FinishOn(signs[a]), true);
+          (finishes[a], isMissing) = (wall.FinishOn(signs[a], finishOf), true);
           break;
         }
       }
-      return BesideSlab(slab.FinishOn(signs[z]), isMissing ? finishes[0] : (ushort)0, isMissing ? finishes[1] : (ushort)0);
+      return BesideSlab(slab.FinishOn(signs[z], finishOf), isMissing ? finishes[0] : (ushort)0, isMissing ? finishes[1] : (ushort)0);
     }
 
     /// <summary>
@@ -902,8 +918,8 @@ internal static class NotchFillers
   /// <param name="slab">The slab's finish on the filler's side.</param>
   /// <param name="wallX">Finish of the missing wall on the sides perpendicular to X; 0 for none.</param>
   /// <param name="wallY">The same for Y.</param>
-  private static LilPieceFinishes BesideSlab(ushort slab, ushort wallX, ushort wallY) =>
-    wallX == 0 && wallY == 0 ? LilPieceFinishes.All(slab) : new LilPieceFinishes(wallX != 0 ? wallX : wallY, wallY != 0 ? wallY : wallX, slab);
+  private static LilPieceMaterials BesideSlab(ushort slab, ushort wallX, ushort wallY) =>
+    wallX == 0 && wallY == 0 ? LilPieceMaterials.All(slab) : new LilPieceMaterials(wallX != 0 ? wallX : wallY, wallY != 0 ? wallY : wallX, slab);
 
   /// <summary>How far the search for a gap reaches, narrowest first.</summary>
   private enum EnSearch : byte
@@ -924,13 +940,16 @@ internal static class NotchFillers
   /// <summary>The wider of two searches.</summary>
   private static EnSearch Wider(EnSearch left, EnSearch right) => left > right ? left : right;
 
-  /// <summary>A box grown by the reach of a search.</summary>
+  /// <summary>
+  /// A box grown by the reach of a search, along X and Y one more toward minus: a face found at the end of that reach has a
+  /// cell beyond it, whose owner may decide its finish. (Along Z a found slab lies a layer inside the reach.)
+  /// </summary>
   private static LilBox Grown(LilBox cells, EnSearch search)
   {
     if (search == EnSearch.None) return cells;
     var reachZ = search == EnSearch.Upright ? GapFaces.MaxHeight : 0;
-    return new LilBox(new LilPoint(cells.Min.X - GapFaces.MaxLength, cells.Min.Y - GapFaces.MaxLength, cells.Min.Z - reachZ),
-      new LilPoint(cells.Size.X + 2 * GapFaces.MaxLength, cells.Size.Y + 2 * GapFaces.MaxLength, cells.Size.Z + 2 * reachZ));
+    return new LilBox(new LilPoint(cells.Min.X - GapFaces.MaxLength - 1, cells.Min.Y - GapFaces.MaxLength - 1, cells.Min.Z - reachZ),
+      new LilPoint(cells.Size.X + 2 * GapFaces.MaxLength + 1, cells.Size.Y + 2 * GapFaces.MaxLength + 1, cells.Size.Z + 2 * reachZ));
   }
 
   /// <summary>Three values by axis index (X 0, Y 1, Z 2); a mutable value type for scratch data.</summary>
@@ -1021,7 +1040,7 @@ internal static class NotchFillers
   private static Vector3 Vector(Triple<float> values) => new(values[0], values[1], values[2]);
 
   /// <summary>Give every axis without a finish the first non-zero finish of the axes, in X, Y, Z order.</summary>
-  private static LilPieceFinishes Fallback(Triple<ushort> finishes)
+  private static LilPieceMaterials Fallback(Triple<ushort> finishes)
   {
     var first = (ushort)0;
     for (var a = 0; a < 3; a++)
@@ -1030,7 +1049,7 @@ internal static class NotchFillers
       first = finishes[a];
       break;
     }
-    return new LilPieceFinishes(Or(finishes[0], first), Or(finishes[1], first), Or(finishes[2], first));
+    return new LilPieceMaterials(Or(finishes[0], first), Or(finishes[1], first), Or(finishes[2], first));
   }
 
   /// <summary>The value, or a fallback when 0.</summary>

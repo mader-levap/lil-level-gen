@@ -39,41 +39,44 @@ public sealed partial class LevelMapEditor
     CheckKey(spec.Key, param);
     CheckText(spec.Key, "Key", param);
     if (spec.Variant < 0) throw new ArgumentException($"Variant {spec.Variant} is negative.", param);
-    CheckPiece(spec.SpaceId, spec.Position, spec.Rotation, spec.Scale, spec.Source, spec.Finishes, param);
+    CheckPiece(spec.SpaceId, spec.Position, spec.Rotation, spec.Scale, spec.Source, spec.Materials, param);
     CheckHiddenSides(spec.HiddenSides, spec.Source.Kind, param);
-    return AppendPiece(Intern(spec.Key), spec.Variant, spec.SpaceId, spec.Position, spec.Rotation, spec.Scale, spec.Source, spec.Finishes,
+    return AppendPiece(Intern(spec.Key), spec.Variant, spec.SpaceId, spec.Position, spec.Rotation, spec.Scale, spec.Source, spec.Materials,
       spec.HiddenSides);
   }
 
   /// <summary>
-  /// Append a piece of variant 0 whose key is already interned, and stamp the chunk of its position: as
+  /// Append a piece whose key is already interned, and stamp the chunk of its position: as
   /// <see cref="AddPiece(LilPieceSpec)"/>, without a spec or a key lookup (for realization, which adds many pieces).
   /// </summary>
   /// <param name="keyId">String id of the asset key.</param>
+  /// <param name="variant">Look of the asset; at least 0.</param>
   /// <param name="spaceId">Id of the live space the piece lies in.</param>
   /// <param name="position">Position, meters; finite and within the coordinate limits.</param>
   /// <param name="rotation">A finite unit quaternion.</param>
   /// <param name="scale">Scale per axis; finite and above 0.</param>
   /// <param name="source">Geometry element it was generated from.</param>
-  /// <param name="finishes">Finishes; each in the finish table.</param>
+  /// <param name="materials">Materials; each in the finish table.</param>
   /// <returns>Its index in <see cref="LilMap.Pieces"/>.</returns>
-  /// <exception cref="ArgumentOutOfRangeException"><paramref name="keyId"/> is not a string id.</exception>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="keyId"/> is not a string id, or <paramref name="variant"/> is negative.</exception>
   /// <exception cref="ArgumentException">
   /// The key string is empty, or a field is invalid as for <see cref="AddPiece(LilPieceSpec)"/> (reported under
   /// <paramref name="source"/>).
   /// </exception>
   /// <exception cref="InvalidOperationException">The source object lies in another space.</exception>
-  internal int AddPiece(int keyId, int spaceId, Vector3 position, Quaternion rotation, Vector3 scale, LilPieceSource source, LilPieceFinishes finishes)
+  internal int AddPiece(int keyId, int variant, int spaceId, Vector3 position, Quaternion rotation, Vector3 scale, LilPieceSource source,
+    LilPieceMaterials materials)
   {
     if (keyId < 0 || keyId >= Map.Strings.Count)
       throw new ArgumentOutOfRangeException(nameof(keyId), keyId, $"Not a string id ({Map.Strings.Count} strings).");
+    if (variant < 0) throw new ArgumentOutOfRangeException(nameof(variant), variant, "The variant must be at least 0.");
     CheckKey(Map.Strings[keyId], nameof(keyId));
-    CheckPiece(spaceId, position, rotation, scale, source, finishes, nameof(source));
-    return AppendPiece(keyId, 0, spaceId, position, rotation, scale, source, finishes, EnPieceSides.None);
+    CheckPiece(spaceId, position, rotation, scale, source, materials, nameof(source));
+    return AppendPiece(keyId, variant, spaceId, position, rotation, scale, source, materials, EnPieceSides.None);
   }
 
   /// <summary>Reject invalid piece fields other than the key and variant (see <see cref="AddPiece(LilPieceSpec)"/>).</summary>
-  private void CheckPiece(int spaceId, Vector3 position, Quaternion rotation, Vector3 scale, LilPieceSource source, LilPieceFinishes finishes,
+  private void CheckPiece(int spaceId, Vector3 position, Quaternion rotation, Vector3 scale, LilPieceSource source, LilPieceMaterials materials,
     string param)
   {
     if (!CoordinateLimits.IsPositionInLimits(position))
@@ -82,9 +85,9 @@ public sealed partial class LevelMapEditor
       throw new ArgumentException($"Rotation {rotation} is not a finite unit quaternion.", param);
     if (!FloatChecks.IsFinite(scale) || scale.X <= 0 || scale.Y <= 0 || scale.Z <= 0)
       throw new ArgumentException($"Scale {scale} must be finite and above 0 on every axis.", param);
-    CheckPieceFinish(finishes.X, param);
-    CheckPieceFinish(finishes.Y, param);
-    CheckPieceFinish(finishes.Z, param);
+    CheckPieceFinish(materials.M0, param);
+    CheckPieceFinish(materials.M1, param);
+    CheckPieceFinish(materials.M2, param);
     GetLiveSpace(spaceId, param);
     CheckPieceSource(source, spaceId, param);
   }
@@ -107,12 +110,12 @@ public sealed partial class LevelMapEditor
   /// <summary>Append a checked piece and stamp the chunk of its position.</summary>
   /// <returns>Its index in <see cref="LilMap.Pieces"/>.</returns>
   private int AppendPiece(int keyId, int variant, int spaceId, Vector3 position, Quaternion rotation, Vector3 scale, LilPieceSource source,
-    LilPieceFinishes finishes, EnPieceSides hiddenSides)
+    LilPieceMaterials materials, EnPieceSides hiddenSides)
   {
     var piece = new LilPiece
     {
       AssetKey = keyId, Variant = variant, SpaceId = spaceId, Position = position,
-      Rotation = rotation, Scale = scale, Source = source, Finishes = finishes, HiddenSides = hiddenSides,
+      Rotation = rotation, Scale = scale, Source = source, Materials = materials, HiddenSides = hiddenSides,
     };
     Map.Pieces.Add(piece);
     TouchPiece(piece);

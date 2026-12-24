@@ -300,9 +300,9 @@ internal static class MapBinaryWriter
     WriteFlag(writer, source.Rect.HasValue);
     if (source.Rect is { } rect) WriteFaceRect(writer, rect);
     writer.Write(source.Id);
-    writer.Write(piece.Finishes.X);
-    writer.Write(piece.Finishes.Y);
-    writer.Write(piece.Finishes.Z);
+    writer.Write(piece.Materials.M0);
+    writer.Write(piece.Materials.M1);
+    writer.Write(piece.Materials.M2);
     WriteFlags(writer, piece.HiddenSides, "LilPiece.HiddenSides");
   }
 

@@ -3,6 +3,11 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 
+/// <summary>A face with its address.</summary>
+/// <param name="At">Address of the face.</param>
+/// <param name="Face">The face.</param>
+internal readonly record struct PanelFace(LilFaceRef At, LilFace Face);
+
 /// <summary>
 /// Steps along grid edges and the panels beside them, and how far a gap may go, shared by the searches for gaps
 /// (<see cref="MissingBlocks"/>, <see cref="GapRuns"/>, <see cref="HoleSides"/>). A face is named by its cell and
@@ -35,10 +40,11 @@ internal static class GapFaces
   public static LilPoint Beside(LilPoint start, EnDimension across, int side) => side > 0 ? start : start.Move(across, -1);
 
   /// <summary>Half the thickness of the panel on a face, meters, with the face; 0 when missing.</summary>
-  public static float Half(LilMap map, ref SpaceAccessor faces, LilPoint cell, EnDimension normal, out LilFace face)
+  public static float Half(LilMap map, ref SpaceAccessor faces, LilPoint cell, EnDimension normal, out PanelFace face)
   {
-    face = faces.GetFace(new LilFaceRef(cell, normal));
-    return NotchFillers.PanelHalf(map, face);
+    var at = new LilFaceRef(cell, normal);
+    face = new PanelFace(at, faces.GetFace(at));
+    return NotchFillers.PanelHalf(map, face.Face);
   }
 
   /// <summary>Whether a face has a panel.</summary>
@@ -82,7 +88,7 @@ internal static class GapFaces
   /// <param name="across">Normal of the crossing panel: the third axis, besides the edge's and <paramref name="normal"/>.</param>
   /// <param name="panel">The face of that panel.</param>
   /// <returns>Half its thickness, meters; 0 when there is none.</returns>
-  public static float Crossing(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension normal, EnDimension across, out LilFace panel)
+  public static float Crossing(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension normal, EnDimension across, out PanelFace panel)
   {
     var minus = Half(map, ref faces, start.Move(normal, -1), across, out var minusFace);
     var plus = Half(map, ref faces, start, across, out var plusFace);

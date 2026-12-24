@@ -62,6 +62,12 @@ internal static class AssetRules
   public static bool FitsOpening(ThmAsset opening, EnOpeningKind kind, EnBoundaryKind boundary) =>
     opening.Fits is { } fits && fits.Openings.TryGetValue(kind, out var boundaries) && boundaries.Contains(boundary);
 
+  /// <summary>Whether a dressing asset dresses an opening kind.</summary>
+  /// <param name="dressing">The dressing asset.</param>
+  /// <param name="kind">Opening kind.</param>
+  /// <returns>True when it fits.</returns>
+  public static bool FitsDressing(ThmAsset dressing, EnOpeningKind kind) => dressing.Fits is { } fits && fits.Dresses.Contains(kind);
+
   /// <summary>Whether a feature asset can be a feature kind; one that names no kinds can be any.</summary>
   /// <param name="feature">The feature asset.</param>
   /// <param name="kind">Feature kind.</param>

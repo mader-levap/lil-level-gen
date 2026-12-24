@@ -34,7 +34,7 @@ internal static class HoleSides
   /// <param name="panel">The panel's face (for its finishes), perpendicular to the holed plane; default when false.</param>
   /// <param name="half">Half its thickness, meters; 0 when false.</param>
   /// <returns>Whether the edge is of such a side.</returns>
-  public static bool TryGetPanel(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, EnDimension normal, out LilFace panel, out float half)
+  public static bool TryGetPanel(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, EnDimension normal, out PanelFace panel, out float half)
   {
     (panel, half) = (default, 0);
     if (!PanelOutline.TryGetFree(map, ref faces, start, axis, normal, EnCrossingSides.Both, out var first)) return false;

@@ -501,6 +501,7 @@ public sealed class MapBuilderPlaceholderTests
     [Fact]
     public void RealizationAfterEachRoomStep_KeepsPiecesOfChunksWithoutEntities()
     {
+      var keptCount = 0;
       foreach (var seed in Seeds)
       {
         // Arrange: Realize after the geometry step; note the pieces outside the chunks the entity step will stamp.
@@ -512,18 +513,19 @@ public sealed class MapBuilderPlaceholderTests
         bool Untouched(LilPiece piece) => piece.Source.Kind == EnPieceSource.Faces
           && !entityChunks.Contains(LilSpace.ChunkKeyOf(piece.Source.Rect!.Value.GetCells(EnFaceSide.B).Min));
         var kept = world.Map.Pieces.Where(Untouched).ToList();
+        keptCount += kept.Count;
 
         // Act: Realize after the entity step.
         generator.Realize();
 
-        // Assert: Those pieces are the same instances, in the same order, at the front; the map matches a full
-        // realization.
-        Assert.True(kept.Count == 0 || world.Map.Pieces.Take(kept.Count).Zip(kept, ReferenceEquals).All(same => same),
+        // Assert: Those pieces are the same instances in the same order; the map matches a full realization.
+        Assert.True(world.Map.Pieces.Where(Untouched).SequenceEqual(kept, ReferenceEqualityComparer.Instance),
           $"Seed {seed}: pieces of chunks without entities were redone.");
         var full = WorldAfter(4, seed);
         NewGenerator(full, seed).Realize();
         MapCompare.EqualIgnoringOrderAndRevisions(full.Map, world.Map);
       }
+      Assert.True(keptCount > 0, "No seed has pieces away from entities.");
     }
 
     /// <summary>Chunk keys in (Z, Y, X) order, as <see cref="LilSpace.ChunksChangedSince"/> lists them.</summary>

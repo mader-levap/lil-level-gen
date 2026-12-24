@@ -42,7 +42,7 @@ public sealed class MissingBlocksTests
   {
     var faces = plan.Space.CreateAccessor();
     var found = MissingBlocks.TryGetPanel(plan.Map, ref faces, position, EnDimension.Z, out var slab, out var half);
-    return (found, slab, half);
+    return (found, slab.Face, half);
   }
 
   [Theory]

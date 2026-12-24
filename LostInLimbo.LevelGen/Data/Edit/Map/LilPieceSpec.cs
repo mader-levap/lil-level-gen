@@ -31,8 +31,8 @@ public sealed record LilPieceSpec
   /// <summary>Geometry element it was generated from; its shape must match its kind (see <see cref="LilPieceSource"/>).</summary>
   public LilPieceSource Source { get; init; }
 
-  /// <summary>Finishes of the piece's sides, per local axis; each 0 (none) or an index into the map's finishes.</summary>
-  public LilPieceFinishes Finishes { get; init; }
+  /// <summary>Materials the asset's slots read from the piece; each 0 (none) or an index into the map's finishes.</summary>
+  public LilPieceMaterials Materials { get; init; }
 
   /// <summary>
   /// Sides that are completely covered and need not be drawn, per local axis; none by default, and always none for a

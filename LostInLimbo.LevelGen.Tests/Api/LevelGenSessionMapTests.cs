@@ -133,7 +133,7 @@ public sealed class LevelGenSessionMapTests
         Assert.True(Count(map, EnPieceSource.Faces) > 0 && Count(map, EnPieceSource.Entity) == entities,
           $"Seed {seed}: {Count(map, EnPieceSource.Faces)} face pieces, {Count(map, EnPieceSource.Entity)} entity pieces for {entities} entities.");
         var openingKeys = map.Pieces.Where(piece => piece.Source.Kind == EnPieceSource.Opening).Select(piece => map.Strings[piece.AssetKey]).ToList();
-        Assert.True(openingKeys.Count(key => key == "debug.geo.door") == 1 && openingKeys.Any(key => key == "debug.geo.window"),
+        Assert.True(openingKeys.Count(key => key == "debug.geo.door") == 1 && openingKeys.Any(key => key.StartsWith("debug.geo.window", StringComparison.Ordinal)),
           $"Seed {seed}: opening pieces {string.Join(", ", openingKeys)}.");
         Assert.True(MapCompare.StaleChunks(map).Count == 0 && map.RealizedRevision == map.Revision - 1,
           $"Seed {seed}: stale {string.Join(", ", MapCompare.StaleChunks(map))}, realized {map.RealizedRevision}, revision {map.Revision}.");

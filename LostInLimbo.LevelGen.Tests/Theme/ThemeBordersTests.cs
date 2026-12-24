@@ -119,6 +119,59 @@ public sealed class ThemeBordersTests
     Assert.Throws<ArgumentOutOfRangeException>("kind", () => ThemeBorders.RoleOf(EnBoundaryKind.None, Path("home"), Path("home")));
   }
 
+  [Theory]
+  [InlineData(EnBoundaryKind.Wall, EnFaceSide.A, "home", EnSurfaceRole.WallInterior, true)]
+  [InlineData(EnBoundaryKind.Wall, EnFaceSide.B, "home/-/yard", EnSurfaceRole.WallExterior, false)]
+  [InlineData(EnBoundaryKind.Wall, EnFaceSide.B, "home/-/balcony", EnSurfaceRole.WallExterior, false)]
+  [InlineData(EnBoundaryKind.Wall, EnFaceSide.A, "", EnSurfaceRole.WallExterior, false)]
+  [InlineData(EnBoundaryKind.Slab, EnFaceSide.B, "home", EnSurfaceRole.Floor, true)]
+  [InlineData(EnBoundaryKind.Slab, EnFaceSide.B, "home/-/yard", EnSurfaceRole.Floor, true)]
+  [InlineData(EnBoundaryKind.Slab, EnFaceSide.B, "", EnSurfaceRole.Roof, false)]
+  [InlineData(EnBoundaryKind.Slab, EnFaceSide.A, "home", EnSurfaceRole.Ceiling, true)]
+  [InlineData(EnBoundaryKind.Slab, EnFaceSide.A, "home/-/balcony", EnSurfaceRole.Underside, false)]
+  [InlineData(EnBoundaryKind.Slab, EnFaceSide.A, "", EnSurfaceRole.Underside, false)]
+  [InlineData(EnBoundaryKind.Railing, EnFaceSide.A, "home", EnSurfaceRole.Railing, false)]
+  public void SurfaceRoleOf_FollowsTheSpaceOnItsOwnSide(EnBoundaryKind kind, EnFaceSide side, string path, EnSurfaceRole expected, bool isInterior)
+  {
+    // Act/Assert: The role, and whether the surface belongs to the space it faces.
+    Assert.Equal(expected, ThemeBorders.SurfaceRoleOf(kind, side, Path(path)));
+    Assert.Equal(isInterior, ThemeBorders.IsInterior(expected));
+  }
+
+  [Fact]
+  public void SurfaceRoleOf_WithoutABoundary_Throws()
+  {
+    // Act/Assert: An open face has no surfaces.
+    Assert.Throws<ArgumentOutOfRangeException>("kind", () => ThemeBorders.SurfaceRoleOf(EnBoundaryKind.None, EnFaceSide.A, Path("home")));
+  }
+
+  [Theory]
+  [InlineData(EnSurfaceRole.WallInterior, EnFaceSide.A, "home", "castle", false, null, EnFaceSide.A)] // a room dresses its own side
+  [InlineData(EnSurfaceRole.WallInterior, EnFaceSide.A, "home", "castle", false, EnFaceSide.B, EnFaceSide.A)] // whatever is chosen
+  [InlineData(EnSurfaceRole.WallInterior, EnFaceSide.A, "home", "castle", true, null, EnFaceSide.B)] // one object: the dominant side
+  [InlineData(EnSurfaceRole.WallInterior, EnFaceSide.A, "home", "castle", true, EnFaceSide.A, EnFaceSide.A)]
+  [InlineData(EnSurfaceRole.WallExterior, EnFaceSide.A, "castle/-/yard", "home", false, null, EnFaceSide.B)] // a facade is its building's
+  [InlineData(EnSurfaceRole.WallExterior, EnFaceSide.A, "castle/-/yard", "home", false, EnFaceSide.A, EnFaceSide.A)]
+  [InlineData(EnSurfaceRole.WallExterior, EnFaceSide.B, "home", "", false, EnFaceSide.B, EnFaceSide.A)] // free void never dresses
+  [InlineData(EnSurfaceRole.Roof, EnFaceSide.B, "home", "", false, null, EnFaceSide.A)]
+  [InlineData(EnSurfaceRole.Floor, EnFaceSide.B, "castle", "home/-/yard", false, null, EnFaceSide.B)]
+  [InlineData(EnSurfaceRole.Underside, EnFaceSide.A, "home/-/balcony", "home/-/yard", false, null, EnFaceSide.B)] // of the floor above, dominant or not
+  [InlineData(EnSurfaceRole.Underside, EnFaceSide.A, "home/-/balcony", "home/-/yard", false, EnFaceSide.A, EnFaceSide.A)] // unless one is chosen
+  [InlineData(EnSurfaceRole.Underside, EnFaceSide.A, "home/-/balcony", "", false, null, EnFaceSide.A)] // or nothing is above
+  public void DressingSide_IsTheSideASurfaceBelongsTo(EnSurfaceRole role, EnFaceSide side, string sideA, string sideB, bool isSeeThrough, EnFaceSide? chosen,
+    EnFaceSide expected)
+  {
+    // Act/Assert: The side whose path gives the look.
+    Assert.Equal(expected, ThemeBorders.DressingSide(role, side, Path(sideA), Path(sideB), isSeeThrough, chosen));
+  }
+
+  [Fact]
+  public void DressingSide_BetweenTwoVoids_IsNone()
+  {
+    // Act/Assert: Nobody dresses it.
+    Assert.Null(ThemeBorders.DressingSide(EnSurfaceRole.WallExterior, EnFaceSide.A, null, null, false, EnFaceSide.A));
+  }
+
   [Fact]
   public void BorderBoundaryType_IsTheDominantPathsDefault()
   {

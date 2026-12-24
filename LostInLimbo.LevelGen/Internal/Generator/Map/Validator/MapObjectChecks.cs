@@ -168,7 +168,7 @@ internal static partial class MapObjectChecks
   /// <summary>
   /// Every live opening's inset reaches at least past what perpendicular boundaries cover of its rect
   /// (<see cref="OpeningTrims"/>), within <see cref="MapTolerances.PositionEpsilon"/>; a warning naming the short edges
-  /// otherwise. A hole has no frame (it is the missing face), so it is skipped; so is a doorway's bottom, its threshold,
+  /// otherwise. A plain hole has no frame (it is the missing face), so it is skipped; so is a doorway's bottom, its threshold,
   /// which may lie below the higher of two floors by design. Openings with a rect outside the limits or an invalid inset
   /// are reported elsewhere and skipped.
   /// </summary>
@@ -178,7 +178,7 @@ internal static partial class MapObjectChecks
     {
       cancellationToken.ThrowIfCancellationRequested();
       var (rect, inset) = (opening.Rect, opening.Inset);
-      if (opening.Kind == EnOpeningKind.Hole || !rect.IsWithinLimits || !rect.IsValid || !inset.IsValidFor(rect)) continue;
+      if (OpeningTrims.IsHole(opening) || !rect.IsWithinLimits || !rect.IsValid || !inset.IsValidFor(rect)) continue;
       var space = map.Spaces[opening.SpaceId - 1];
       var trim = OpeningTrims.Of(map, space, rect);
       var shortEdges = new List<string>(4);

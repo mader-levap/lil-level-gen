@@ -22,7 +22,7 @@ internal readonly record struct OpeningTrim(float MinU, float MaxU, float MinV, 
 /// <remarks>
 /// <para>
 /// Model (as in <see cref="Realizers.NotchFillers"/>): every face with a boundary type of thickness above 0 (opening faces
-/// included, except holes, which draw nothing) is a panel, a slab of that thickness centered on its plane. A panel on a
+/// included, except holes without an asset, which draw nothing) is a panel, a slab of that thickness centered on its plane. A panel on a
 /// plane perpendicular to the opening's, along one of the opening's edges, reaches half its thickness into the opening's
 /// rect.
 /// </para>
@@ -103,10 +103,18 @@ internal static class OpeningTrims
     return half;
   }
 
-  /// <summary>Whether an opening id names a hole (drawn as nothing, so it covers nothing).</summary>
+  /// <summary>Whether an opening id names a plain hole (<see cref="IsHole(LilOpening)"/>).</summary>
   /// <param name="map">The map (openings).</param>
   /// <param name="openingId">A face's opening id; 0 for none.</param>
-  /// <returns><see langword="true"/> for a hole; false for no opening or an id out of range.</returns>
+  /// <returns><see langword="true"/> for a plain hole; false for no opening or an id out of range.</returns>
   internal static bool IsHole(LilMap map, int openingId) =>
-    openingId > 0 && openingId <= map.Openings.Count && map.Openings[openingId - 1].Kind == EnOpeningKind.Hole;
+    openingId > 0 && openingId <= map.Openings.Count && IsHole(map.Openings[openingId - 1]);
+
+  /// <summary>
+  /// Whether an opening is a plain hole: one without an asset. It draws nothing, whatever the theme's defaults, so it covers
+  /// nothing; a hole with an asset has a frame and wall around it like any other opening.
+  /// </summary>
+  /// <param name="opening">The opening.</param>
+  /// <returns><see langword="true"/> for a plain hole.</returns>
+  internal static bool IsHole(LilOpening opening) => opening is { Kind: EnOpeningKind.Hole, Asset: 0 };
 }

@@ -390,9 +390,9 @@ internal static class MapIntegrity
       var subject = LilIssueSubject.Piece(index);
       CheckId(map.Spaces, piece.SpaceId, required: true, allowRemoved: false, issues, subject, new FieldName(head, index, "SpaceId"), LilIssueSubject.Space);
       CheckString(map, issues, piece.AssetKey, new FieldName(head, index, "AssetKey"), subject);
-      CheckPieceFinish(map, index, "X", piece.Finishes.X, issues, subject);
-      CheckPieceFinish(map, index, "Y", piece.Finishes.Y, issues, subject);
-      CheckPieceFinish(map, index, "Z", piece.Finishes.Z, issues, subject);
+      CheckPieceFinish(map, index, 0, piece.Materials.M0, issues, subject);
+      CheckPieceFinish(map, index, 1, piece.Materials.M1, issues, subject);
+      CheckPieceFinish(map, index, 2, piece.Materials.M2, issues, subject);
 
       var source = new FieldName(head, index, "Source.Id");
       switch (piece.Source.Kind)
@@ -410,13 +410,13 @@ internal static class MapIntegrity
     }
   }
 
-  /// <summary>Reports a piece finish (one axis) outside the finish table.</summary>
-  private static void CheckPieceFinish(LilMap map, int index, string axis, ushort finish, IssueCollector issues, LilIssueSubject subject)
+  /// <summary>Reports a piece material outside the finish table.</summary>
+  private static void CheckPieceFinish(LilMap map, int index, int number, ushort finish, IssueCollector issues, LilIssueSubject subject)
   {
     var finishCount = map.Finishes.Count;
     if (finish < finishCount) return;
     issues.Error(EnIssueCode.MapTableIndexOutOfRange,
-      $"Piece at index {index} has Finishes.{axis} {finish}; the finish table has {finishCount} entries.", subject);
+      $"Piece at index {index} has Materials.M{number} {finish}; the finish table has {finishCount} entries.", subject);
   }
 
   /// <summary>Checks the table indices and id references of every grid entry, chunk by chunk.</summary>

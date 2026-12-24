@@ -1,4 +1,5 @@
 using System.Collections;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Theme;
 
 namespace LostInLimbo.LevelGen.Tests.Helpers;
@@ -39,6 +40,19 @@ public sealed class TestCatalogsTests
 
     // Assert: None is left.
     Assert.True(missing.Count == 0, "Set in TestCatalogs: " + string.Join(", ", missing));
+  }
+
+  [Fact]
+  public void RealizerCatalog_IsValid()
+  {
+    // Arrange: The catalog of the realizer's tests, which is built without checks.
+    var parts = new TestCatalogs.Realizer();
+
+    // Act: Check it.
+    var result = ThemeCatalogValidation.Validate(parts.Tables, parts.Degeneration, parts.Themes);
+
+    // Assert: No errors, so tests that change nothing use what a consumer could load.
+    Assert.True(result.Errors.Count == 0, string.Join("; ", result.Errors));
   }
 
   [Fact]

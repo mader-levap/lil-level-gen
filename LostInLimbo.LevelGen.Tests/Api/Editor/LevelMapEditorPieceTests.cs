@@ -65,7 +65,7 @@ public sealed class LevelMapEditorPieceTests
       var second = editor.AddPiece(ValidPiece with
       {
         Variant = 3, Scale = new Vector3(1, 1, 2), Source = new LilPieceSource(EnPieceSource.Faces, null, FloorRect, 0),
-        Finishes = new LilPieceFinishes(finish, 0, finish),
+        Materials = new LilPieceMaterials(finish, 0, finish),
       });
 
       // Assert: Indices 0 and 1, key interned, fields kept.
@@ -73,7 +73,7 @@ public sealed class LevelMapEditorPieceTests
       var piece = editor.Map.Pieces[1];
       Assert.True(editor.Map.Strings[piece.AssetKey] == "debug.ent.marker", "The key should be interned.");
       Assert.True(piece.Variant == 3 && piece.Scale == new Vector3(1, 1, 2) && piece.Source.Rect == FloorRect
-        && piece.Finishes == new LilPieceFinishes(finish, 0, finish), $"Piece: {piece}.");
+        && piece.Materials == new LilPieceMaterials(finish, 0, finish), $"Piece: {piece}.");
     }
 
     /// <summary>Names of the bad-input cases; <see cref="Bad"/> builds each spec.</summary>
@@ -105,9 +105,9 @@ public sealed class LevelMapEditorPieceTests
       "removed space" => ValidPiece with { SpaceId = 3, Source = new LilPieceSource(EnPieceSource.Faces, null, FloorRect, 0) },
       "missing space" => ValidPiece with { SpaceId = 9 },
       "missing entity" => ValidPiece with { Source = new LilPieceSource(EnPieceSource.Entity, null, null, 7) },
-      "finish X out of range" => ValidPiece with { Finishes = new LilPieceFinishes(9, 0, 0) },
-      "finish Y out of range" => ValidPiece with { Finishes = new LilPieceFinishes(0, 9, 0) },
-      "finish Z out of range" => ValidPiece with { Finishes = new LilPieceFinishes(0, 0, 9) },
+      "finish X out of range" => ValidPiece with { Materials = new LilPieceMaterials(9, 0, 0) },
+      "finish Y out of range" => ValidPiece with { Materials = new LilPieceMaterials(0, 9, 0) },
+      "finish Z out of range" => ValidPiece with { Materials = new LilPieceMaterials(0, 0, 9) },
       "undefined hidden side" => ValidPiece with { Source = new LilPieceSource(EnPieceSource.Faces, null, FloorRect, 0), HiddenSides = (EnPieceSides)64 },
       "hidden side of an entity" => ValidPiece with { HiddenSides = EnPieceSides.MaxZ },
       _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Unknown case."),
@@ -159,18 +159,18 @@ public sealed class LevelMapEditorPieceTests
     }
 
     [Fact]
-    public void AddPieceById_Valid_AppendsVariantZeroWithTheKeyId()
+    public void AddPieceById_Valid_AppendsItsKeyIdAndVariant()
     {
       // Arrange: An editor with no pieces; the key interned.
       var editor = NewEditor();
       var key = editor.Intern("debug.ent.marker");
 
-      // Act: Add a piece by key id.
-      var index = editor.AddPiece(key, 1, ValidPiece.Position, Quaternion.Identity, new Vector3(1, 2, 1), ValidPiece.Source, default);
+      // Act: Add a piece of look 2 by key id.
+      var index = editor.AddPiece(key, 2, 1, ValidPiece.Position, Quaternion.Identity, new Vector3(1, 2, 1), ValidPiece.Source, default);
 
-      // Assert: Appended with the key id, variant 0 and the given fields.
+      // Assert: Appended with the key id, the variant and the given fields.
       var piece = Assert.Single(editor.Map.Pieces);
-      Assert.True(index == 0 && piece.AssetKey == key && piece.Variant == 0 && piece.Scale == new Vector3(1, 2, 1) && piece.Source == ValidPiece.Source,
+      Assert.True(index == 0 && piece.AssetKey == key && piece.Variant == 2 && piece.Scale == new Vector3(1, 2, 1) && piece.Source == ValidPiece.Source,
         $"Index {index}, piece {piece}.");
     }
 
@@ -184,8 +184,22 @@ public sealed class LevelMapEditorPieceTests
 
       // Act/Assert: A key id outside the string table is refused; nothing is added.
       var error = Assert.Throws<ArgumentOutOfRangeException>(() =>
-        editor.AddPiece(key, 1, ValidPiece.Position, Quaternion.Identity, Vector3.One, ValidPiece.Source, default));
+        editor.AddPiece(key, 0, 1, ValidPiece.Position, Quaternion.Identity, Vector3.One, ValidPiece.Source, default));
       Assert.True(error.ParamName == "keyId", $"Parameter {error.ParamName}.");
+      Assert.True(editor.Map.Pieces.Count == 0, "Nothing should be added.");
+    }
+
+    [Fact]
+    public void AddPieceById_NegativeVariant_IsRejected()
+    {
+      // Arrange: An editor with no pieces; the key interned.
+      var editor = NewEditor();
+      var key = editor.Intern("debug.ent.marker");
+
+      // Act/Assert: Refused; nothing is added.
+      var error = Assert.Throws<ArgumentOutOfRangeException>(() =>
+        editor.AddPiece(key, -1, 1, ValidPiece.Position, Quaternion.Identity, Vector3.One, ValidPiece.Source, default));
+      Assert.True(error.ParamName == "variant", $"Parameter {error.ParamName}.");
       Assert.True(editor.Map.Pieces.Count == 0, "Nothing should be added.");
     }
 
@@ -198,8 +212,8 @@ public sealed class LevelMapEditorPieceTests
       var key = editor.Intern("debug.ent.marker");
 
       // Act/Assert: An empty key string and a zero scale are refused, as by the spec overload; nothing is added.
-      Assert.Throws<ArgumentException>(() => editor.AddPiece(empty, 1, ValidPiece.Position, Quaternion.Identity, Vector3.One, ValidPiece.Source, default));
-      Assert.Throws<ArgumentException>(() => editor.AddPiece(key, 1, ValidPiece.Position, Quaternion.Identity, Vector3.Zero, ValidPiece.Source, default));
+      Assert.Throws<ArgumentException>(() => editor.AddPiece(empty, 0, 1, ValidPiece.Position, Quaternion.Identity, Vector3.One, ValidPiece.Source, default));
+      Assert.Throws<ArgumentException>(() => editor.AddPiece(key, 0, 1, ValidPiece.Position, Quaternion.Identity, Vector3.Zero, ValidPiece.Source, default));
       Assert.True(editor.Map.Pieces.Count == 0, "Nothing should be added.");
     }
 
@@ -217,9 +231,9 @@ public sealed class LevelMapEditorPieceTests
       var key = editor.Intern("debug.ent.marker");
       var none = new LilPieceSource(EnPieceSource.None, null, null, 0);
       foreach (var x in new[] { 0.5f, 16.5f, 1.5f, 17.5f })
-        editor.AddPiece(key, 1, new Vector3(x, 0.5f, 0.5f), Quaternion.Identity, Vector3.One, none, default);
+        editor.AddPiece(key, 0, 1, new Vector3(x, 0.5f, 0.5f), Quaternion.Identity, Vector3.One, none, default);
       editor.BeginRevision();
-      editor.AddPiece(key, 1, new Vector3(18.5f, 0.5f, 0.5f), Quaternion.Identity, Vector3.One, none, default);
+      editor.AddPiece(key, 0, 1, new Vector3(18.5f, 0.5f, 0.5f), Quaternion.Identity, Vector3.One, none, default);
 
       // Assert: Both chunks are stamped; chunk (1, 0, 0) at the newer revision.
       Assert.True(space.ChunksChangedSince(start - 1).Contains(new LilPoint(0, 0, 0)), "Chunk (0, 0, 0) should be stamped.");

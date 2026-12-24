@@ -691,7 +691,7 @@ public sealed class MapSerializationTests
       // Arrange: A saved map with one piece whose finishes are recognizable; the hidden sides follow them.
       const ushort marker = 0x5A6B;
       var map = new LilMap();
-      map.Pieces.Add(new LilPiece { Finishes = LilPieceFinishes.All(marker), HiddenSides = EnPieceSides.All });
+      map.Pieces.Add(new LilPiece { Materials = LilPieceMaterials.All(marker), HiddenSides = EnPieceSides.All });
       var data = Save(map);
       byte[] markerBytes = [0x6B, 0x5A, 0x6B, 0x5A, 0x6B, 0x5A];
       var sidesAt = Enumerable.Range(0, data.Length - 6).Single(index => data.AsSpan(index, 6).SequenceEqual(markerBytes)) + 6;

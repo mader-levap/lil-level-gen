@@ -97,7 +97,7 @@ internal static class PanelOutline
   /// <param name="half">Half its thickness, meters; 0 without one.</param>
   /// <returns>What follows.</returns>
   public static EnOutlineStep Next(LilMap map, ref SpaceAccessor faces, ref OutlineEdge edge, ref int direction, EnCrossingSides sides,
-    out LilPoint ahead, out LilFace panel, out float half)
+    out LilPoint ahead, out PanelFace panel, out float half)
   {
     var across = edge.Across;
     var vertex = GapFaces.EndOf(edge.Start, edge.Axis, direction);
@@ -136,7 +136,7 @@ internal static class PanelOutline
 
   /// <summary>The counted panel crossing a plane at an edge, the thicker of two (<see cref="GapFaces.Crossing"/>).</summary>
   private static float Crossing(
-    LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension normal, EnDimension across, EnCrossingSides sides, out LilFace panel) =>
+    LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension normal, EnDimension across, EnCrossingSides sides, out PanelFace panel) =>
     sides switch
     {
       EnCrossingSides.Minus => GapFaces.Half(map, ref faces, start.Move(normal, -1), across, out panel),

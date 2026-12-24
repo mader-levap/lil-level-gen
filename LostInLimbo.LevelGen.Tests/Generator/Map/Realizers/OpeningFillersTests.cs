@@ -6,10 +6,11 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Realizers;
 
-/// <summary>Tests of <see cref="OpeningFillers"/>: boxes closing the strips a trimmed opening piece leaves uncovered.</summary>
+/// <summary>Tests of <see cref="OpeningFillers"/>: wall fill where an opening's frame leaves its rect uncovered.</summary>
 public sealed class OpeningFillersTests
 {
   #region Helpers
@@ -86,9 +87,22 @@ public sealed class OpeningFillersTests
     /// <summary>The trims of an opening.</summary>
     public OpeningTrim Trims(int id) => OpeningTrims.Of(Editor.Map, Editor.Map.Spaces[0], Opening(id).Rect);
 
-    /// <summary>The strip fillers of an opening with a trim (its own trims by default).</summary>
-    public IReadOnlyList<NotchFiller> Fillers(int id, OpeningTrim? trim = null) =>
-      OpeningFillers.For(Editor.Map, Editor.Map.Spaces[0], Opening(id), trim ?? Trims(id));
+    /// <summary>The wall fill of an opening whose frame leaves a trim of its rect (its own trims by default), as boxes up to the plane.</summary>
+    public IReadOnlyList<Strip> Fillers(int id, OpeningTrim? trim = null, bool isFrameless = false)
+    {
+      var rect = Opening(id).Rect;
+      var by = trim ?? Trims(id);
+      return FillersAround(id, new PlaneSpan(rect.MinU + by.MinU, rect.MaxU - by.MaxU, rect.MinV + by.MinV, rect.MaxV - by.MaxV), isFrameless);
+    }
+
+    /// <summary>The wall fill of an opening around an outline, as boxes up to the plane; its looks are the finishes.</summary>
+    public IReadOnlyList<Strip> FillersAround(int id, PlaneSpan outline, bool isFrameless = false)
+    {
+      var rect = Opening(id).Rect;
+      return OpeningFillers.For(Editor.Map, Editor.Map.Spaces[0], Opening(id), outline, isFrameless, (_, face, side) => face.GetFinish(side))
+        .Select(fill => new Strip(World(rect.Axis, fill.Side == EnFaceSide.A ? rect.Plane - Depth : rect.Plane, fill.Span.MinU, fill.Span.MinV),
+          World(rect.Axis, fill.Side == EnFaceSide.A ? rect.Plane : rect.Plane + Depth, fill.Span.MaxU, fill.Span.MaxV), fill.Look)).ToList();
+    }
 
     /// <summary>The box an opening's piece fills: its rect less its trims, as deep as its own wall.</summary>
     public (Vector3 Min, Vector3 Max) PieceBox(int id, float depth)
@@ -99,6 +113,9 @@ public sealed class OpeningFillersTests
         World(rect.Axis, rect.Plane + depth, rect.MaxU - trim.MaxU, rect.MaxV - trim.MaxV));
     }
   }
+
+  /// <summary>A strip of wall fill as a box up to the wall's plane, with its finish.</summary>
+  private readonly record struct Strip(Vector3 Min, Vector3 Max, int Finish);
 
   /// <summary>The window of most tests: on plane Y = 0, x 0..1, z 1..2.</summary>
   private static readonly LilFaceRect Window = new(EnDimension.Y, 0, 0, 1, 1, 1);
@@ -116,15 +133,15 @@ public sealed class OpeningFillersTests
     MathF.Abs(a.X - b.X) <= Tolerance && MathF.Abs(a.Y - b.Y) <= Tolerance && MathF.Abs(a.Z - b.Z) <= Tolerance;
 
   /// <summary>Assert a filler list, in order, by box and finish.</summary>
-  private static void AssertBoxes(IReadOnlyList<NotchFiller> actual, params (Vector3 Min, Vector3 Max, ushort Finish)[] expected)
+  private static void AssertBoxes(IReadOnlyList<Strip> actual, params (Vector3 Min, Vector3 Max, ushort Finish)[] expected)
   {
-    var text = string.Join("; ", actual.Select(f => $"{f.Min}–{f.Max} {f.Finishes}"));
+    var text = string.Join("; ", actual.Select(f => $"{f.Min}–{f.Max} {f.Finish}"));
     Assert.True(actual.Count == expected.Length, $"Expected {expected.Length} fillers, got {actual.Count}: {text}.");
     for (var i = 0; i < expected.Length; i++)
     {
       Assert.True(Near(actual[i].Min, expected[i].Min) && Near(actual[i].Max, expected[i].Max),
         $"Filler {i} should be {expected[i].Min}–{expected[i].Max}; got {text}.");
-      Assert.True(actual[i].Finishes == LilPieceFinishes.All(expected[i].Finish), $"Filler {i} should have finish {expected[i].Finish}; got {text}.");
+      Assert.True(actual[i].Finish == expected[i].Finish, $"Filler {i} should have finish {expected[i].Finish}; got {text}.");
     }
   }
 
@@ -272,13 +289,13 @@ public sealed class OpeningFillersTests
       (new Vector3(0, -Depth, 1), new Vector3(Thick / 2, 0, top), scene.Out),
       (new Vector3(Thick / 2, 0, top), new Vector3(1, Depth, 2), scene.In));
 
-    // Assert: Neither box overlaps the piece.
+    // Assert: Neither box overlaps the frame.
     var piece = scene.PieceBox(id, Depth);
     AssertDisjoint([("piece", piece.Min, piece.Max), ("filler 0", fillers[0].Min, fillers[0].Max), ("filler 1", fillers[1].Min, fillers[1].Max)]);
   }
 
   [Fact]
-  public void For_DoorwayWithItsBottomTrimZeroed_LeavesTheThresholdAlone()
+  public void For_DoorwayWithoutALowerEdge_LeavesTheFloorsEdgeAlone()
   {
     // Arrange: A doorway (x 0..1, z 0..2) over a floor slab on plane Z = 0, inside (side B) only.
     var scene = new Scene();
@@ -286,13 +303,111 @@ public sealed class OpeningFillersTests
     var id = scene.Add(new LilFaceRect(EnDimension.Y, 0, 0, 0, 1, 2), EnOpeningKind.Doorway);
     var trim = scene.Trims(id);
 
-    // Act: Strip fillers with the bottom trim zeroed, and with the raw trim.
-    var zeroed = scene.Fillers(id, trim with { MinV = 0 });
-    var raw = scene.Fillers(id, trim);
+    // Act: Wall fill of a frame that reaches the floor plane, and of two that start on the floor, with and without a sill.
+    var zeroed = scene.Fillers(id, trim with { MinV = 0 }, isFrameless: true);
+    var frameless = scene.Fillers(id, trim, isFrameless: true);
+    var framed = scene.Fillers(id, trim);
 
-    // Assert: With the piece reaching down to the floor plane, nothing is left; the raw trim would leave a strip.
+    // Assert: Down to the plane nothing is left. Otherwise the outside, which has no floor, is filled up to the inner floor's top.
     Assert.True(zeroed.Count == 0, "A doorway whose piece reaches its rect's bottom has no strip there.");
-    Assert.True(raw.Count == 1, $"The raw trim leaves the outside strip under the doorway; got {raw.Count} fillers.");
+    AssertBoxes(frameless, (new Vector3(0, -Depth, 0), new Vector3(1, 0, FloorSlab / 2), scene.Out));
+    AssertBoxes(framed, (new Vector3(0, -Depth, 0), new Vector3(1, 0, FloorSlab / 2), scene.Out));
+  }
+
+  [Fact]
+  public void For_DoorStandingAboveItsFloor_FillsTheSideWithoutFloorUpToTheFloorsTopOnly()
+  {
+    // Arrange: A doorway 2 wide over a floor inside, thin at its second column; its frame starts 0.25 m up, above the floor's top.
+    var scene = new Scene();
+    scene.Fill(new LilFaceRect(EnDimension.Z, 0, -3, 0, 8, 3), scene.Floor);
+    var id = scene.Add(new LilFaceRect(EnDimension.Y, 0, 0, 0, 2, 2), EnOpeningKind.Doorway);
+    var outline = new PlaneSpan(0, 2, 0.25f, 2);
+
+    // Act: Wall fill without a sill, and with one.
+    var frameless = scene.FillersAround(id, outline, isFrameless: true);
+    var framed = scene.FillersAround(id, outline);
+
+    // Assert: Without a sill, a gap stays under the door, where a threshold goes, and nothing is put on the floor's side.
+    AssertBoxes(frameless, (new Vector3(0, -Depth, 0), new Vector3(2, 0, FloorSlab / 2), scene.Out));
+    // Assert: With a sill, both sides are filled up to it.
+    AssertBoxes(framed, (new Vector3(0, -Depth, 0), new Vector3(2, 0, 0.25f), scene.Out),
+      (new Vector3(0, 0, FloorSlab / 2), new Vector3(2, Depth, 0.25f), scene.In));
+  }
+
+  [Fact]
+  public void For_DoorWithFloorsOfTwoHeights_FillsOnlyColumnsWithoutFloor_UpToTheOtherSidesHighest()
+  {
+    // Arrange: A doorway 2 wide; inside a thick floor under column 0 and a thicker one under column 1; outside a floor under
+    // column 1 only.
+    var scene = new Scene();
+    scene.Fill(new LilFaceRect(EnDimension.Z, 0, 0, 0, 1, 3), scene.Floor);
+    scene.Fill(new LilFaceRect(EnDimension.Z, 0, 1, 0, 1, 3), scene.Ceiling);
+    scene.Fill(new LilFaceRect(EnDimension.Z, 0, 1, -3, 1, 3), scene.Floor);
+    var id = scene.Add(new LilFaceRect(EnDimension.Y, 0, 0, 0, 2, 2), EnOpeningKind.Doorway);
+
+    // Act: Wall fill of a frame without a sill, 0.35 m up.
+    var fillers = scene.FillersAround(id, new PlaneSpan(0, 2, 0.35f, 2), isFrameless: true);
+
+    // Assert: Only the outer column without a floor, up to the higher inner floor's top.
+    AssertBoxes(fillers, (new Vector3(0, -Depth, 0), new Vector3(1, 0, CeilingSlab / 2), scene.Out));
+  }
+
+  [Fact]
+  public void For_DoorBetweenTwoRoomsWithoutFloor_IsFilledBelowOnBothSides()
+  {
+    // Arrange: A doorway in a wall without any floor beside it.
+    var scene = new Scene();
+    var id = scene.Add(new LilFaceRect(EnDimension.Y, 0, 0, 0, 1, 2), EnOpeningKind.Doorway);
+
+    // Act/Assert: The band below it is ordinary wall on both sides.
+    AssertBoxes(scene.FillersAround(id, new PlaneSpan(0, 1, 0.25f, 2), isFrameless: true),
+      (new Vector3(0, -Depth, 0), new Vector3(1, 0, 0.25f), scene.Out), (new Vector3(0, 0, 0), new Vector3(1, Depth, 0.25f), scene.In));
+  }
+
+  [Fact]
+  public void For_SolidGroundBelow_CountsAsAFloorAtItsPlane()
+  {
+    // Arrange: A doorway with solid cells below it outside and a slab inside.
+    var scene = new Scene();
+    scene.Fill(new LilFaceRect(EnDimension.Z, 0, -3, 0, 8, 3), scene.Floor);
+    scene.Editor.FillCells(1, new LilBox(new LilPoint(0, -1, -1), new LilPoint(1, 1, 1)), LilCell.Solid(0));
+    var id = scene.Add(new LilFaceRect(EnDimension.Y, 0, 0, 0, 1, 2), EnOpeningKind.Doorway);
+
+    // Act/Assert: Both sides have a floor, so nothing is filled.
+    Assert.Empty(scene.FillersAround(id, new PlaneSpan(0, 1, FloorSlab / 2, 2), isFrameless: true));
+  }
+
+  #endregion
+
+  #region Around a frame
+
+  [Fact]
+  public void For_NarrowFrameInTheMiddle_FillsAroundItOnBothSides()
+  {
+    // Arrange: A 2×2 doorway whose frame is 1 wide and 1.9 high, in the middle on the lower edge.
+    var scene = new Scene();
+    var id = scene.Add(new LilFaceRect(EnDimension.Y, 0, 0, 0, 2, 2), EnOpeningKind.Doorway);
+
+    // Act: Its wall fill.
+    var fillers = scene.FillersAround(id, new PlaneSpan(0.5f, 1.5f, 0, 1.9f), isFrameless: true);
+
+    // Assert: On each side a strip left and right of it, and the band above over the whole width.
+    AssertBoxes(fillers,
+      (new Vector3(0, -Depth, 0), new Vector3(0.5f, 0, 2), scene.Out), (new Vector3(1.5f, -Depth, 0), new Vector3(2, 0, 2), scene.Out),
+      (new Vector3(0.5f, -Depth, 1.9f), new Vector3(1.5f, 0, 2), scene.Out),
+      (new Vector3(0, 0, 0), new Vector3(0.5f, Depth, 2), scene.In), (new Vector3(1.5f, 0, 0), new Vector3(2, Depth, 2), scene.In),
+      (new Vector3(0.5f, 0, 1.9f), new Vector3(1.5f, Depth, 2), scene.In));
+  }
+
+  [Fact]
+  public void For_FrameReachingBeyondTheRect_GivesNothing()
+  {
+    // Arrange: The window with an outline larger than its rect, as an asset not chosen for it may have.
+    var scene = new Scene();
+    var id = scene.Add(Window);
+
+    // Act/Assert: Nothing is left open.
+    Assert.Empty(scene.FillersAround(id, new PlaneSpan(-0.2f, 1.2f, 0.9f, 2.1f)));
   }
 
   #endregion
@@ -351,6 +466,20 @@ public sealed class OpeningFillersTests
   }
 
   [Fact]
+  public void For_PerpendicularHoleWithAnAsset_CoversLikeAnyOpening()
+  {
+    // Arrange: The thick wall inside at the min-U end, with a framed hole through it beside the window.
+    var scene = new Scene();
+    scene.Fill(new LilFaceRect(EnDimension.X, 0, 0, 0, 3, 4), scene.ThickWall);
+    scene.Editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.X, 0, 0, 1, 1, 1), Kind = EnOpeningKind.Hole, Asset = "frame" });
+    var id = scene.Add(Window);
+
+    // Act/Assert: Its frame is drawn, so it trims the window and only the outer strip stays open.
+    Assert.Equal(new OpeningTrim(Thick / 2, 0, 0, 0), scene.Trims(id));
+    AssertBoxes(scene.Fillers(id), (new Vector3(0, -Depth, 1), new Vector3(Thick / 2, 0, 2), scene.Out));
+  }
+
+  [Fact]
   public void For_Hole_GivesNothing()
   {
     // Arrange: A hole where the window would be, the thick wall inside at its min-U end.
@@ -377,19 +506,6 @@ public sealed class OpeningFillersTests
 
     // Act/Assert: Deterministic.
     Assert.True(scene.Fillers(id).SequenceEqual(scene.Fillers(id)), "Two calls should give equal lists.");
-  }
-
-  [Fact]
-  public void For_Fillers_DependOnTheTrimsCells()
-  {
-    // Arrange: The L corner.
-    var scene = new Scene();
-    scene.Fill(new LilFaceRect(EnDimension.X, 0, 0, 0, 3, 4), scene.ThickWall);
-    var id = scene.Add(Window);
-
-    // Act/Assert: Every box carries the cells the trims read.
-    var cells = OpeningTrims.DependencyCells(Window);
-    Assert.All(scene.Fillers(id), filler => Assert.True(filler.Cells == cells, $"Cells {filler.Cells}, expected {cells}."));
   }
 
   #endregion
