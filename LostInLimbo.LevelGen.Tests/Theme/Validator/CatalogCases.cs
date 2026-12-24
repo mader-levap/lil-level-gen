@@ -187,6 +187,14 @@ internal static class CatalogCases
     new("dressing as a part of a window", CatalogAssetKindWrong, "assets/window",
       parts => parts.Asset("window", asset => asset with { Parts = asset.Parts! with { Left = "curtain" } })),
     new("window as the twin of a dressing", CatalogAssetKindWrong, "assets/sign", parts => parts.Asset("sign", asset => asset with { Mirror = "window" })),
+    new("unknown threshold", CatalogReferenceMissing, "assets/door.secret", parts => parts.Asset("door.secret", asset => asset with { Threshold = "threshold.gone" })),
+    new("leaf as a threshold", CatalogAssetKindWrong, "assets/door.secret", parts => parts.Asset("door.secret", asset => asset with { Threshold = "door.leaf" })),
+    new("door with a threshold of fixed height", CatalogComponentInvalid, "assets/door.secret", parts =>
+    {
+      parts.Assets["strip"] = parts.Assets["threshold"] with { Stretch = EnThmAxes.X | EnThmAxes.Y };
+      parts.Asset("door.secret", asset => asset with { Threshold = "strip" });
+    }),
+    new("window with a threshold", CatalogThresholdUnused, "assets/window", parts => parts.Asset("window", asset => asset with { Threshold = "threshold" }), Warning),
     new("part of another opening kind", CatalogPartKindsDiffer, "assets/window", parts => parts.Asset("window.middle",
       asset => asset with { Fits = Valid.Fitting(EnOpeningKind.Vent) })),
     new("part of another dressing", CatalogPartKindsDiffer, "assets/curtain", parts => parts.Asset("curtain",

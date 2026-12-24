@@ -39,39 +39,61 @@ public sealed class SceneTests
     Assert.Throws<ArgumentException>(() => new Scene("test").Paint([Faces.Z(0, 0, 0)], EnFaceSide.B, "blue"));
 
   [Theory]
-  [InlineData(true)]
-  [InlineData(false)]
-  public void Seams_AreBoxesOnlyWhereShown(bool isShown)
+  [InlineData(true, null)]
+  [InlineData(true, SceneCatalog.FloorThresholdDoor)]
+  [InlineData(false, null)]
+  public void Seams_AreBoxesOnlyWhereShown(bool isShown, string? door)
   {
-    // Arrange: A floor of two colors along y = 1, and a door in a wall across x = 2, whose floor is of one color.
+    // Arrange: A floor of two colors along y = 1, and a door in a wall across x = 2, whose floor is of one color, with either threshold.
     const string color = "#7fa7d6";
     var floor = (from x in Enumerable.Range(0, 4) from y in Enumerable.Range(0, 2) select Faces.Z(x, y, 0)).ToList();
     var scene = new Scene("test") { ShowsSeams = isShown }.Add(floor).Paint(floor.Where(face => face.Cell.Y == 1), EnFaceSide.B, color)
-      .Add([Faces.X(2, 0, 0), Faces.X(2, 0, 1)], PanelType.ThinWall).Cut(new LilFaceRect(EnDimension.X, 2, 0, 0, 1, 2), EnOpeningKind.Doorway);
+      .Add([Faces.X(2, 0, 0), Faces.X(2, 0, 1)], PanelType.ThinWall).Cut(new LilFaceRect(EnDimension.X, 2, 0, 0, 1, 2), EnOpeningKind.Doorway, door);
 
     // Act: Its boxes.
     var boxes = scene.Boxes();
-    var seams = boxes.Where(box => box.Kind == EnBoxKind.Seam).ToList();
-    var door = Assert.Single(boxes, box => box.Kind == EnBoxKind.Opening);
+    var (onFloor, below) = (boxes.Where(box => box.Kind == EnBoxKind.Seam).ToList(), boxes.Where(box => box.Kind == EnBoxKind.Threshold).ToList());
+    var opening = Assert.Single(boxes, box => box.Kind == EnBoxKind.Opening);
 
     // Assert: The door stands on the plane, or over its threshold.
-    Assert.True(isShown ? door.Min.Z > 0.2f : door.Min.Z == 0f, $"The door starts at {door.Min.Z}.");
+    Assert.True(isShown ? opening.Min.Z > 0.2f : opening.Min.Z == 0f, $"The door starts at {opening.Min.Z}.");
     if (!isShown)
     {
-      Assert.Empty(seams);
+      Assert.Empty(onFloor);
+      Assert.Empty(below);
       return;
     }
 
     // Assert: Four seams on the floor's border, each half on its own floor in that floor's color.
-    var (onFloor, below) = (seams.Where(box => box.Max.X - box.Min.X > 0.9f).ToList(), seams.Where(box => box.Max.X - box.Min.X < 0.9f).ToList());
     Assert.True(onFloor.Count == 8, $"{onFloor.Count} halves of seams.");
     Assert.All(onFloor, box => Assert.True(MathF.Abs(box.Min.Z - 0.2f) < SceneBox.Tolerance, $"{box} should lie on the floor."));
     Assert.All(onFloor, box => Assert.Equal(box.Min.Y > 1f - SceneBox.Tolerance ? SceneFinish.Custom(color) : SceneFinish.Roof, box.FinishZ));
-    // Assert: The threshold's halves fill the wall's thickness from the floor to the door.
-    Assert.True(below.Count == 2, $"{below.Count} halves of thresholds.");
+    // Assert: The threshold fills the wall's thickness from the floor to the door: one box in its own color, or halves in the floor's.
+    Assert.True(below.Count == (door is null ? 1 : 2), $"{below.Count} parts of thresholds.");
+    Assert.All(below, box => Assert.Equal(door is null ? SceneFinish.Custom("#7D5A3A") : SceneFinish.Roof, box.FinishZ));
     Assert.True(MathF.Abs(below.Min(box => box.Min.X) - 1.9f) < SceneBox.Tolerance && MathF.Abs(below.Max(box => box.Max.X) - 2.1f) < SceneBox.Tolerance,
       "The threshold should be as deep as the wall.");
-    Assert.All(below, box => Assert.True(MathF.Abs(box.Min.Z - 0.2f) < SceneBox.Tolerance && MathF.Abs(box.Max.Z - door.Min.Z) < SceneBox.Tolerance, $"{box} should fill the gap."));
+    Assert.All(below, box => Assert.True(MathF.Abs(box.Min.Z - 0.2f) < SceneBox.Tolerance && MathF.Abs(box.Max.Z - opening.Min.Z) < SceneBox.Tolerance, $"{box} should fill the gap."));
+  }
+
+  [Fact]
+  public void ThresholdBetweenTwoFloors_HasTheirSeamAcross()
+  {
+    // Arrange: Two floors that meet under a door whose threshold continues them.
+    const string color = "#7fa7d6";
+    var scene = new Scene("test") { ShowsSeams = true }.Add([Faces.Z(0, 0, 0), Faces.Z(0, 1, 0)]).Paint([Faces.Z(0, 1, 0)], EnFaceSide.B, color)
+      .Add([Faces.Y(0, 1, 0), Faces.Y(0, 1, 1)], PanelType.ThinWall).Cut(new LilFaceRect(EnDimension.Y, 1, 0, 0, 1, 2), EnOpeningKind.Doorway, SceneCatalog.FloorThresholdDoor);
+
+    // Act: Its boxes.
+    var boxes = scene.Boxes();
+
+    // Assert: The threshold's halves are like the floors on their sides, and a seam of two halves lies on top of them.
+    string Side(SceneBox box) => box.Min.Y > 1f - SceneBox.Tolerance ? SceneFinish.Custom(color) : SceneFinish.Roof;
+    var threshold = boxes.Where(box => box.Kind == EnBoxKind.Threshold).ToList();
+    var seam = boxes.Where(box => box.Kind == EnBoxKind.Seam).ToList();
+    Assert.Equal((2, 2), (threshold.Count, seam.Count));
+    Assert.All(threshold.Concat(seam), box => Assert.Equal(Side(box), box.FinishZ));
+    Assert.All(seam, box => Assert.True(MathF.Abs(box.Min.Z - threshold[0].Max.Z) < SceneBox.Tolerance, $"{box} should lie on the threshold."));
   }
 
   [Fact]

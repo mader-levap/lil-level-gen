@@ -26,6 +26,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 /// names for that kind of surface; when it names none, there is no seam.
 /// </para>
 /// <para>
+/// A threshold that continues the floors on both sides of a door (<see cref="AssetRules.ContinuesFloors"/>) has the floors' seam
+/// across it, in the middle of the wall. One with a material of its own divides them itself.
+/// </para>
+/// <para>
 /// A seam depends on the cells on both sides of its two faces and on all that the openings around its edge depend on. That
 /// box is its source, and it is added exactly when the box touches a dirty chunk, so when an old one was removed.
 /// </para>
@@ -44,14 +48,18 @@ internal sealed class SeamPieces
 
   /// <summary>
   /// Add the seams that depend on a dirty chunk: per space those away from openings, by chunk and face; then those around
-  /// each opening, by id.
+  /// each opening and on its threshold, by id.
   /// </summary>
   public void Add()
   {
     foreach (var space in _context.Map.Spaces)
       if (_context.Dirty.TryGet(space.Id, out var chunks)) AddBetweenFaces(space, chunks);
     foreach (var opening in _context.Map.Openings)
-      if (!opening.Removed && _context.Dirty.HasAny(opening.SpaceId)) AddAround(opening);
+    {
+      if (opening.Removed || !_context.Dirty.HasAny(opening.SpaceId)) continue;
+      AddAround(opening);
+      if (OpeningPieces.IsDirty(_context.Dirty, opening)) AddOnThreshold(opening);
+    }
   }
 
   #region Edges
@@ -145,6 +153,32 @@ internal sealed class SeamPieces
 
   #endregion
 
+  #region Seams on thresholds
+
+  /// <summary>
+  /// Add the seams across a threshold that continues two floors of different material: the same as between the floors where no
+  /// door stands, but on top of the threshold. One per column of the opening that the threshold reaches into.
+  /// </summary>
+  private void AddOnThreshold(LilOpening opening)
+  {
+    var layout = _context.LayoutOf(opening);
+    if (layout.Threshold is not { } gap || layout.ThresholdAsset.Asset is not { } threshold || !AssetRules.ContinuesFloors(threshold)) return;
+    var (a, b) = (FloorLook.Of(_context, opening, EnFaceSide.A), FloorLook.Of(_context, opening, EnFaceSide.B));
+    if (a.Area is null || b.Area is null || a.Material == 0 || b.Material == 0 || a.Material == b.Material) return;
+    var area = ThemeBorders.DominantSide(a.Area.Path, b.Area.Path) == EnFaceSide.B ? b.Area : a.Area;
+    if (area.Look.SeamOf(EnDimension.Z, EnFaceSide.B) is not { } asset) return;
+
+    var rect = opening.Rect;
+    for (var column = rect.MinU; column < rect.MaxU; column++)
+    {
+      if (MathF.Min(gap.MaxU, column + 1) - MathF.Max(gap.MinU, column) < MapTolerances.PositionEpsilon) continue;
+      var edge = new SeamEdge(FaceAddressing.ToPoint(rect.Axis, rect.Plane, column, rect.MinV), rect.Axis.GetU(), EnDimension.Z);
+      AddSeam(opening.SpaceId, edge, EnFaceSide.B, gap.MaxV - rect.MinV, asset, area, a.Material, b.Material, DoorFloors.DependencyCells(rect));
+    }
+  }
+
+  #endregion
+
   #region Seams of an edge
 
   /// <summary>Both sides of a plane.</summary>
@@ -194,7 +228,9 @@ internal sealed class SeamPieces
   }
 
   /// <summary>Whether a boundary has surfaces that seams may join: a wall or slab one can't see through.</summary>
-  private static bool IsSurface(LilBoundaryType type) =>
+  /// <param name="type">The boundary type.</param>
+  /// <returns>True when they may.</returns>
+  public static bool IsSurface(LilBoundaryType type) =>
     type.Kind is EnBoundaryKind.Wall or EnBoundaryKind.Slab && (type.Flags & EnBoundaryFlags.BlocksSight) != 0;
 
   /// <summary>Whether a face shows its surface at the edge: always without an opening, otherwise when wall fill reaches the edge.</summary>

@@ -112,6 +112,10 @@ internal static class RealizerMaps
   /// <summary>The seams between looks.</summary>
   public static LilPiece[] SeamsOf(LilMap map) => map.Pieces.Where(IsSeam).ToArray();
 
+  /// <summary>Whether a piece is the threshold of a door.</summary>
+  public static bool IsThreshold(LilMap map, LilPiece piece) =>
+    KeyOf(map, piece) is DebugKeys.ThresholdSeam or TestCatalogs.Realizer.OtherThreshold or TestCatalogs.Realizer.FloorThreshold;
+
   /// <summary>Whether a piece is a strip on a visible rim: it lies across the plane it comes from.</summary>
   public static bool IsRimStrip(LilMap map, LilPiece piece) =>
     RectOf(map, piece) is { } rect && PanelFrame.TryRead(piece.Rotation, out var normal, out _) && normal != rect.Axis;

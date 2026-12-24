@@ -64,16 +64,16 @@ public sealed class CatalogEntriesTests
   {
     // Arrange: A door joined from itself and two others.
     var parts = new TestCatalogs.Valid();
-    parts.Asset("door", asset => asset with { Parts = new ThmOpeningParts { Left = "door.secret", Middle = "door", Right = "door.mirrored" } });
+    parts.Asset("door", asset => asset with { Parts = new ThmOpeningParts { Left = "door.secret", Middle = "door", Right = "door.mirrored" }, Threshold = "threshold" });
     var editor = CreateEditor();
     var count = editor.Map.Strings.Count;
 
     // Act: Add it.
     var id = CatalogEntries.AddAsset(editor, ThmCatalog.CreateUnchecked(parts.Tables, parts.Degeneration, parts.Themes), "door");
 
-    // Assert: The asset, its parts, its twin (a part already) and its components, each once.
+    // Assert: The asset, its parts, its twin (a part already), its threshold and its components, each once.
     Assert.Equal("door", editor.Map.Strings[id]);
-    Assert.Equal(["door", "door.secret", "door.mirrored", "door.back", "door.lining", "door.leaf"], StringsAfter(editor.Map, count));
+    Assert.Equal(["door", "door.secret", "door.mirrored", "threshold", "door.back", "door.lining", "door.leaf"], StringsAfter(editor.Map, count));
   }
 
   [Fact]

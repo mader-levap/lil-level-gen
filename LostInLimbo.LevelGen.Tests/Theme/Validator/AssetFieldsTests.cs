@@ -32,6 +32,7 @@ public sealed class AssetFieldsTests
     ["Components"] = (asset => asset with { Components = [new ThmOpeningComponent { Asset = "door.back" }] }, [Opening]),
     ["Parts"] = (asset => asset with { Parts = new ThmOpeningParts() }, [Opening, Dressing]),
     ["Mirror"] = (asset => asset with { Mirror = "sign" }, [Opening, Dressing]),
+    ["Threshold"] = (asset => asset with { Threshold = "threshold" }, [Opening]),
     ["OpeningClearance"] = (asset => asset with { OpeningClearance = new ThmOpeningClearance() }, [Opening]),
     ["Anchor"] = (asset => asset with { Anchor = Vector2.Zero }, [Dressing]),
     ["Fits.BoundaryTypes"] = (Fits(new ThmFits { BoundaryTypes = ["wall.inner"] }), [Panel, HalfPanel]),

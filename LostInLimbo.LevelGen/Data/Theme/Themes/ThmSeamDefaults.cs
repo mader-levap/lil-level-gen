@@ -10,6 +10,8 @@ namespace LostInLimbo.LevelGen.Data.Theme.Themes;
 /// <para>
 /// A threshold is scaled along all three axes to fill the gap below a door: its model is 1 m wide along X, 1 m deep around
 /// local Y = 0 and 1 m high, with its pivot at the lower −X end. Material 0 is that of the floor at its −Y side, 1 at its +Y side.
+/// One whose slots take both materials continues the two floors; where these differ, the floor seam lies across it. One with a
+/// material of its own is the transition itself and gets none.
 /// </para>
 /// </remarks>
 public sealed record ThmSeamDefaults
@@ -23,6 +25,9 @@ public sealed record ThmSeamDefaults
   /// <summary>Between two ceilings; null for none.</summary>
   public string? Ceiling { get; init; }
 
-  /// <summary>Under doors whose frame has no lower edge; null for none: a door of the theme then shows a stand-in there.</summary>
+  /// <summary>
+  /// Under doors whose frame has no lower edge and whose asset names no threshold of its own; null for none: such a door of the
+  /// theme then shows a stand-in there.
+  /// </summary>
   public string? Threshold { get; init; }
 }

@@ -135,31 +135,13 @@ internal sealed class OpeningPieces
   /// </summary>
   private PieceData Threshold(OpeningLayout layout, PlaneSpan gap)
   {
-    var threshold = layout.Area?.Look.Threshold is { Asset.Kind: EnThmAssetKind.Seam } seam ? seam : _context.Assets.Missing;
+    var threshold = layout.ThresholdAsset;
     var front = PanelFrame.FrontOf(layout.Normal, layout.IsTurned);
-    var (atBack, atFront) = (FloorMaterial(layout.Opening, front.Opposite()), FloorMaterial(layout.Opening, front));
+    var (atBack, atFront) = (FloorLook.Of(_context, layout.Opening, front.Opposite()).Material, FloorLook.Of(_context, layout.Opening, front).Material);
     var materials = new LilPieceMaterials(atBack != 0 ? atBack : atFront, atFront != 0 ? atFront : atBack, 0);
     var look = _context.LookOf(threshold, layout.Area?.Leaf, PieceContext.SourceOf(layout.Opening.Id, ThresholdPart));
     return new PieceData(threshold.KeyId, look, PanelFrame.Corner(layout.Normal, layout.IsTurned, layout.Opening.Rect.Plane, gap),
       PanelFrame.Rotation(layout.Normal, layout.IsTurned), new Vector3(gap.SizeU, MathF.Max(2 * layout.Half, PieceContext.MinDepth), gap.SizeV), materials);
-  }
-
-  /// <summary>Material of the floor beside an opening's bottom row, of the first column that has one; 0 for none.</summary>
-  private ushort FloorMaterial(LilOpening opening, EnFaceSide side)
-  {
-    var (map, rect) = (_context.Map, opening.Rect);
-    var faces = map.Spaces[opening.SpaceId - 1].CreateAccessor();
-    for (var column = rect.MinU; column < rect.MaxU; column++)
-    {
-      if (DoorFloors.TopAt(map, ref faces, rect, side, column) is null) continue;
-      var cell = DoorFloors.CellAt(rect, side, column);
-      var at = new LilFaceRef(cell, EnDimension.Z);
-      var floor = faces.GetFace(at);
-      return floor.BoundaryType != 0
-        ? _context.FacesOf(opening.SpaceId).FinishOf(at, floor, EnFaceSide.B)
-        : faces.GetCell(cell.Move(EnDimension.Z, -1)).Material;
-    }
-    return 0;
   }
 
   #endregion

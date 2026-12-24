@@ -526,8 +526,8 @@ public enum EnIssueCode : ushort
   /// <summary>An anchor lies outside the clear area (0 to 1).</summary>
   CatalogAnchorInvalid,
   /// <summary>
-  /// An opening's own model stands through the wall, a component through the wall doesn't stretch in depth, or another
-  /// component closes edges.
+  /// An opening's own model stands through the wall, a component through the wall doesn't stretch in depth, another component
+  /// closes edges, or the threshold doesn't stretch along all axes.
   /// </summary>
   CatalogComponentInvalid,
   /// <summary>A mirrored twin differs from its asset in size, place or fit.</summary>
@@ -542,6 +542,8 @@ public enum EnIssueCode : ushort
   CatalogVariantCountDiffers,
   /// <summary>An opening's clear size is below the default minimum for one of its kinds (a warning).</summary>
   CatalogOpeningTooSmall,
+  /// <summary>An opening names a threshold though its frame has a lower edge, so there is no gap to fill (a warning).</summary>
+  CatalogThresholdUnused,
 
   #endregion
 

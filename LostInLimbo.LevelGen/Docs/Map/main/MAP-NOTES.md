@@ -82,7 +82,7 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 
   ![Notch fillers: the notch panels leave, the edge rule (one rectangle per core quadrant), the fillers of a room corner, and cutting back](img/notch-fillers.svg) Its source is `Cells`: the cells owning every face it was computed from, so incremental realization redoes it when any of them changes.
 
-- **Seams.** Where two looks meet along a surface without a boundary between them, a seam piece covers the joint: one per grid edge and side, 1 m long, from the dominant of the two themes. A threshold does the same under a door, where a gap is left between the floors and the frame; it fills the whole thickness of the wall. Rules: `UNDERTAKING_04.md`, Theme borders and Realization with the catalog.
+- **Seams.** Where two looks meet along a surface without a boundary between them, a seam piece covers the joint: one per grid edge and side, 1 m long, from the dominant of the two themes. A threshold does the same under a door, where a gap is left between the floors and the frame; it fills the whole thickness of the wall. The door's asset may name its own, otherwise the theme's is used. One with a material of its own is the transition itself; one that takes the materials of both floors continues them, and their seam lies across it. Rules: `UNDERTAKING_04.md`, Theme borders and Realization with the catalog.
 
 ### D8. Asset authoring conventions (contract with art)
 

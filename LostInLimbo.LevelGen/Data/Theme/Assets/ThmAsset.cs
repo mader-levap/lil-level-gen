@@ -159,6 +159,13 @@ public sealed record ThmAsset
   /// </summary>
   public string? Mirror { get; init; }
 
+  /// <summary>
+  /// Key of the threshold that fills the gap between the floors and a frame without a lower edge: a <see cref="EnThmAssetKind.Seam"/>
+  /// asset stretching along all axes. Null takes the theme's (<see cref="Themes.ThmSeamDefaults.Threshold"/>). A joined row or a
+  /// mirrored opening takes that of the asset it was given, not of its parts or twin. <see cref="EnThmAssetKind.Opening"/> only.
+  /// </summary>
+  public string? Threshold { get; init; }
+
   /// <summary>Space to keep clear on both sides of the opening; null for none. <see cref="EnThmAssetKind.Opening"/> only.</summary>
   public ThmOpeningClearance? OpeningClearance { get; init; }
 

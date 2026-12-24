@@ -1,6 +1,5 @@
 using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -10,6 +9,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
+using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using LostInLimbo.LevelGen.Internal.Theme.Selection;
 
@@ -20,7 +20,7 @@ namespace LostInLimbo.LevelGen.Pictures.Scenes;
 /// library's own realization of a real map, so a picture shows what the editor app would draw. Deterministic.
 /// </summary>
 /// <remarks>
-/// The map is realized with the debug theme. Finishes are custom colors (<see cref="SceneFinish"/>): walls the wall's on both sides; a slab's top the floor's with
+/// The map is realized with the debug theme (<see cref="SceneCatalog"/>). Finishes are custom colors (<see cref="SceneFinish"/>): walls the wall's on both sides; a slab's top the floor's with
 /// inside above it, else the roof's; its bottom the ceiling's with inside below it, else the fundament's (under a ground
 /// floor or a canopy). A panel shows each side's finish on its own half of its thickness, as the editor app draws it.
 /// Inside are the cells the faces ever added enclose: panels taken out again leave holes in the house, not outside. A
@@ -47,7 +47,7 @@ internal sealed class Scene
   private readonly HashSet<LilFaceRef> _shell = [];
 
   /// <summary>Openings in the order added; checked against the panels when the map is built.</summary>
-  private readonly List<(LilFaceRect Rect, EnOpeningKind Kind)> _openings = [];
+  private readonly List<(LilFaceRect Rect, EnOpeningKind Kind, string? Asset)> _openings = [];
 
   /// <summary>Finishes that replace the usual ones, by face and side.</summary>
   private readonly Dictionary<(LilFaceRef Face, EnFaceSide Side), string> _paint = new();
@@ -122,10 +122,11 @@ internal sealed class Scene
   /// <summary>Cut a hole, door or window.</summary>
   /// <param name="rect">Its faces; each must have a panel, all of one type. Checked when the map is built, not here.</param>
   /// <param name="kind">Its kind.</param>
+  /// <param name="asset">Key of its asset in the <see cref="SceneCatalog"/>; null for the theme's default.</param>
   /// <returns>This scene.</returns>
-  public Scene Cut(LilFaceRect rect, EnOpeningKind kind)
+  public Scene Cut(LilFaceRect rect, EnOpeningKind kind, string? asset = null)
   {
-    _openings.Add((rect, kind));
+    _openings.Add((rect, kind, asset));
     return this;
   }
 
@@ -174,7 +175,7 @@ internal sealed class Scene
     if (gap < minGap) throw new ArgumentOutOfRangeException(nameof(gap), gap, $"The gap between scenes must be at least {minGap}.");
     var panels = new List<(LilFaceRef Face, PanelType Type, string FinishA, string FinishB)>();
     var extents = new List<LilBox>();
-    var openings = new List<(LilFaceRect Rect, EnOpeningKind Kind)>();
+    var openings = new List<(LilFaceRect Rect, EnOpeningKind Kind, string? Asset)>();
     int? nextX = null;
     foreach (var scene in scenes)
     {
@@ -190,13 +191,13 @@ internal sealed class Scene
           scene._paint.GetValueOrDefault((face, EnFaceSide.A), finishA), scene._paint.GetValueOrDefault((face, EnFaceSide.B), finishB)));
       }
       extents.Add(Bounds(scene._order.Select(face => Shift(face, shift))));
-      foreach (var (rect, kind) in scene._openings)
+      foreach (var (rect, kind, asset) in scene._openings)
       {
         for (var v = rect.MinV; v < rect.MaxV; v++)
           for (var u = rect.MinU; u < rect.MaxU; u++)
             if (!scene._panels.ContainsKey(rect.GetFace(u, v)))
               throw new InvalidOperationException($"Scene '{scene.Name}' has no panel at {rect.GetFace(u, v)} for its {kind}.");
-        openings.Add((LilFaceRect.FromFace(Shift(rect.GetFace(rect.MinU, rect.MinV), shift)) with { SizeU = rect.SizeU, SizeV = rect.SizeV }, kind));
+        openings.Add((LilFaceRect.FromFace(Shift(rect.GetFace(rect.MinU, rect.MinV), shift)) with { SizeU = rect.SizeU, SizeV = rect.SizeV }, kind, asset));
       }
     }
 
@@ -212,9 +213,9 @@ internal sealed class Scene
         looks[(type, finishA, finishB)] = look = new LilFace(types[type], editor.AddFinish(finishA), editor.AddFinish(finishB), 0);
       editor.SetFace(SpaceId, face, look);
     }
-    foreach (var (rect, kind) in openings)
-      editor.AddOpening(new LilOpeningSpec { SpaceId = SpaceId, Rect = rect, Kind = kind, Inset = InsetOf(editor.Map, rect, kind) });
-    MapRealizer.Realize(editor, DebugThemeCatalog.Shared);
+    foreach (var (rect, kind, asset) in openings)
+      editor.AddOpening(new LilOpeningSpec { SpaceId = SpaceId, Rect = rect, Kind = kind, Asset = asset, Inset = InsetOf(editor.Map, rect, kind, asset) });
+    MapRealizer.Realize(editor, SceneCatalog.Shared);
     return editor.Map;
   }
 
@@ -286,17 +287,17 @@ internal sealed class Scene
   });
 
   /// <summary>
-  /// Where a door or window stands in its rect: where the debug theme's default fits. In a rect too small for it the clear area is
+  /// Where a door or window stands in its rect: where its asset or the debug theme's default fits. In a rect too small for it the clear area is
   /// what the panels around leave. A hole has the whole rect.
   /// </summary>
-  private static LilInset InsetOf(LilMap map, LilFaceRect rect, EnOpeningKind kind)
+  private static LilInset InsetOf(LilMap map, LilFaceRect rect, EnOpeningKind kind, string? key)
   {
     if (kind == EnOpeningKind.Hole) return default;
     var space = map.Spaces[SpaceId - 1];
     var type = map.BoundaryTypes[space.GetFace(rect.GetFace(rect.MinU, rect.MinV)).BoundaryType];
     var margins = OpeningMargins.Of(map, space, rect, kind);
-    var assets = DebugThemeCatalog.Shared.Assets.Assets;
-    var asset = assets[kind == EnOpeningKind.Doorway ? DebugKeys.Door : DebugKeys.Window];
+    var assets = SceneCatalog.Shared.Assets.Assets;
+    var asset = assets[key ?? (kind == EnOpeningKind.Doorway ? DebugKeys.Door : DebugKeys.Window)];
     return OpeningFit.Place(assets, asset, new OpeningSlot(kind, type.Kind, type.Thickness, rect.SizeU, rect.SizeV, margins)) ?? margins;
   }
 
@@ -315,7 +316,7 @@ internal sealed class Scene
   private static IEnumerable<SceneBox> ToBoxes(LilMap map, LilPiece piece, IEnumerable<LilPiece> strips, bool showsSeams)
   {
     string Finish(ushort finish) => map.Strings[map.Finishes[finish].Key];
-    if (DebugThemeCatalog.Shared.Assets.Assets.TryGetValue(map.Strings[piece.AssetKey], out var drawn) && drawn.Kind == EnThmAssetKind.Seam)
+    if (SceneCatalog.Shared.Assets.Assets.TryGetValue(map.Strings[piece.AssetKey], out var drawn) && drawn.Kind == EnThmAssetKind.Seam)
       return showsSeams ? SeamBoxes(map, piece, drawn) : [];
     if (RectOf(map, piece) is not { } rect)
       return
@@ -332,11 +333,10 @@ internal sealed class Scene
     var key = map.Strings[piece.AssetKey];
     if (piece.Source.Kind == EnPieceSource.Opening && key != DebugKeys.FillPanel)
     {
-      if (key is not (DebugKeys.Door or DebugKeys.Window)) return [];
+      if (drawn is not { Kind: EnThmAssetKind.Opening, Clear: { } clear, Frame: { } frame }) return [];
       // As deep as the wall, and only where no other panel is.
       var kind = map.Openings[piece.Source.Id - 1].Kind;
-      var asset = DebugThemeCatalog.Shared.Assets.Assets[key];
-      var (width, height) = (asset.Clear!.Value.Width + asset.Frame!.Value.MinU + asset.Frame.Value.MaxU, asset.Clear.Value.Height + asset.Frame.Value.MinV + asset.Frame.Value.MaxV);
+      var (width, height) = (clear.Width + frame.MinU + frame.MaxU, clear.Height + frame.MinV + frame.MaxV);
       var trim = OpeningTrims.Of(map, space, rect);
       var (_, u, v) = PanelFrame.FromWorld(normal, piece.Position);
       if (isTurned) u -= width;
@@ -378,22 +378,25 @@ internal sealed class Scene
   }
 
   /// <summary>
-  /// The two halves of a seam's box, each in its own material: before and behind the edge, or for a threshold on the two sides of
-  /// the wall.
+  /// The box of a seam or threshold: in two halves when it takes the materials of both sides, before and behind the edge, or for a
+  /// threshold on the two sides of the wall; in one when it has a material of its own.
   /// </summary>
   private static IEnumerable<SceneBox> SeamBoxes(LilMap map, LilPiece piece, ThmAsset asset)
   {
     var (min, max) = (asset.BoxMin!.Value, asset.BoxMax!.Value); // the debug theme's seams have one
     var middle = (min + max) / 2;
     var isThreshold = piece.Source.Kind == EnPieceSource.Opening;
+    if (!AssetRules.ContinuesFloors(asset))
+      return [Part(min, max, SceneFinish.Custom(SceneCatalog.Shared.Assets.Materials[asset.MaterialSlots[0].Material!].Params[DebugMaterials.ColorParam]))];
     var (firstMax, secondMin) = isThreshold ? (max with { Y = middle.Y }, min with { Y = middle.Y }) : (max with { Z = middle.Z }, min with { Z = middle.Z });
-    return [Half(min, firstMax, piece.Materials.M0), Half(secondMin, max, piece.Materials.M1)];
+    return [Part(min, firstMax, KeyOf(piece.Materials.M0)), Part(secondMin, max, KeyOf(piece.Materials.M1))];
 
-    SceneBox Half(Vector3 low, Vector3 high, ushort material)
+    string KeyOf(ushort material) => map.Strings[map.Finishes[material].Key];
+
+    SceneBox Part(Vector3 low, Vector3 high, string finish)
     {
       var (a, b) = (InMap(low), InMap(high));
-      var finish = map.Strings[map.Finishes[material].Key];
-      return new SceneBox(EnBoxKind.Seam, Vector3.Min(a, b), Vector3.Max(a, b), finish, finish, finish);
+      return new SceneBox(isThreshold ? EnBoxKind.Threshold : EnBoxKind.Seam, Vector3.Min(a, b), Vector3.Max(a, b), finish, finish, finish);
     }
 
     Vector3 InMap(Vector3 local) => piece.Position + Vector3.Transform(local * piece.Scale, piece.Rotation);

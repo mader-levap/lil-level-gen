@@ -23,6 +23,25 @@ public sealed class AssetRulesTests
     Assert.Equal(expected, AssetRules.RestFacesOf(asset));
   }
 
+  [Theory]
+  [InlineData(EnThmMaterialSource.Piece, 0, EnThmMaterialSource.Piece, 1, true)]
+  [InlineData(EnThmMaterialSource.Piece, 1, EnThmMaterialSource.Piece, 0, true)]
+  [InlineData(EnThmMaterialSource.Piece, 0, EnThmMaterialSource.Piece, 0, false)]
+  [InlineData(EnThmMaterialSource.Piece, 0, EnThmMaterialSource.Fixed, 1, false)]
+  [InlineData(EnThmMaterialSource.Fixed, 0, EnThmMaterialSource.Fixed, 1, false)]
+  public void ContinuesFloors_TakesTheMaterialsOfBoth(EnThmMaterialSource first, int firstIndex, EnThmMaterialSource second, int secondIndex, bool expected)
+  {
+    // Arrange: A threshold with two slots.
+    var threshold = new ThmAsset
+    {
+      MaterialSlots = [new ThmMaterialSlot { Slot = "a", From = first, Index = firstIndex }, new ThmMaterialSlot { Slot = "b", From = second, Index = secondIndex }],
+    };
+
+    // Act/Assert: Only one that shows both floors continues them; one without slots doesn't.
+    Assert.Equal(expected, AssetRules.ContinuesFloors(threshold));
+    Assert.False(AssetRules.ContinuesFloors(new ThmAsset()));
+  }
+
   [Fact]
   public void KindOf_GivesEveryRoleAKind()
   {

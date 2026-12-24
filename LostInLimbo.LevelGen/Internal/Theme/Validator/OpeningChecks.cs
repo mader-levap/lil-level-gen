@@ -40,6 +40,7 @@ internal static class OpeningChecks
           CheckComponents(checks, path, asset);
           CheckParts(checks, path, asset);
           CheckMirror(checks, path, key, asset);
+          CheckThreshold(checks, path, asset);
           if (!parts.Contains(key)) CheckMinimumSize(checks, path, asset);
           break;
         case EnThmAssetKind.OpeningPart:
@@ -156,6 +157,16 @@ internal static class OpeningChecks
       checks.Error(EnIssueCode.CatalogComponentInvalid, path,
         $"component {index} stands at the same place ({component.Place}) as {taken[component.Place]}, so they always overlap.");
     }
+  }
+
+  /// <summary>Check the threshold an opening brings along.</summary>
+  private static void CheckThreshold(CatalogChecks checks, string path, ThmAsset asset)
+  {
+    if (asset.Threshold is not { } key || checks.FindAsset(path, key, EnThmAssetKind.Seam, "threshold") is not { } threshold) return;
+    if (!AssetRules.FillsGap(threshold))
+      checks.Error(EnIssueCode.CatalogComponentInvalid, path, $"the threshold \"{key}\" must stretch along X, Y and Z.");
+    if (asset.Frame is { MinV: > 0f })
+      checks.Warn(EnIssueCode.CatalogThresholdUnused, path, $"the threshold \"{key}\" is never used, because the frame has a lower edge.");
   }
 
   /// <summary>Check the assets of a joined row.</summary>

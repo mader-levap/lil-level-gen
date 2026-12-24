@@ -745,6 +745,7 @@ public sealed class MapRealizerTests
         .AddLooks(EnVariantScope.Area, TestCatalogs.Realizer.Wall, TestCatalogs.Realizer.Half, DebugKeys.Window, DebugKeys.WindowLeft)
         .AddLooks(EnVariantScope.Piece, TestCatalogs.Realizer.Fill, TestCatalogs.Realizer.Mass, TestCatalogs.Realizer.WideDoor, TestCatalogs.Realizer.WideLeaf);
       catalog.Degeneration = catalog.Degeneration with { ComponentMismatch = 0.5f };
+      catalog.Change(TestCatalogs.Realizer.WideDoor, door => door with { Threshold = TestCatalogs.Realizer.FloorThreshold });
       var plan = new ThemePlan(catalog.Create(), seed);
       var random = new Random(seed);
       var areas = new List<int> { 0 };
@@ -758,7 +759,7 @@ public sealed class MapRealizerTests
       for (var edit = 0; edit < 60; edit++) Edit();
       plan.Realize();
       var kinds = new HashSet<EnPieceSource>();
-      var (seams, thresholds) = (0, 0);
+      var (seams, thresholds, across) = (0, 0, 0);
 
       for (var round = 0; round < 60; round++)
       {
@@ -769,12 +770,13 @@ public sealed class MapRealizerTests
         plan.RealizeAndCompare();
         kinds.UnionWith(plan.Map.Pieces.Select(piece => piece.Source.Kind));
         seams += SeamsOf(plan.Map).Length;
-        thresholds += plan.Map.Pieces.Count(piece => plan.KeyOf(piece) is DebugKeys.ThresholdSeam or TestCatalogs.Realizer.OtherThreshold);
+        thresholds += plan.Map.Pieces.Count(piece => IsThreshold(plan.Map, piece));
+        across += SeamsOf(plan.Map).Count(seam => MathF.Abs(seam.Position.Z % 1 - 0.25f) < Tolerance); // only a threshold is that high
       }
 
       // Assert: All kinds of pieces occurred.
       Assert.True(kinds.IsSupersetOf([EnPieceSource.Faces, EnPieceSource.Cells, EnPieceSource.Opening]), $"Only {string.Join(", ", kinds)}.");
-      Assert.True(seams > 0 && thresholds > 0, $"{seams} seams, {thresholds} thresholds.");
+      Assert.True(seams > 0 && thresholds > 0 && across > 0, $"{seams} seams, {across} of them on {thresholds} thresholds.");
 
       LilPoint Cell() => new(Origin.X + random.Next(Size.X), Origin.Y + random.Next(Size.Y), Origin.Z + random.Next(Size.Z));
 
@@ -829,6 +831,12 @@ public sealed class MapRealizerTests
         if (!IsFree(rect) || rect.MaxU > Origin.X + Size.X || rect.MaxV > Origin.Z + Size.Z) return; // X and Y have one range
         plan.Fill(axis, at, u, v, rect.SizeU, rect.SizeV, random.Next(2) == 0 ? plan.Wall : plan.ThickWall);
         if (random.Next(2) == 0) plan.Fill(EnDimension.Z, cell.Z, cell.X, cell.Y, 1, 1, random.Next(2) == 0 ? plan.Slab : plan.ThickSlab);
+        if (isDoor && random.Next(2) == 0)
+        {
+          // Floors of two materials that meet at the door.
+          var before = cell.Move(axis, -1);
+          plan.Fill(EnDimension.Z, cell.Z, cell.X, cell.Y, 1, 1, plan.Slab, finishB: paint).Fill(EnDimension.Z, before.Z, before.X, before.Y, 1, 1, plan.Slab);
+        }
         var kind = isDoor ? random.Next(4) == 0 ? EnOpeningKind.Arch : EnOpeningKind.Doorway : random.Next(3) == 0 ? EnOpeningKind.Hole : EnOpeningKind.Window;
         plan.Open(rect, kind, spec => spec with
         {

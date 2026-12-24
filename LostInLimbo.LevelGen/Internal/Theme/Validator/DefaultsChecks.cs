@@ -24,9 +24,6 @@ internal static class DefaultsChecks
   /// <summary>Knob values when none is chosen: every knob takes its default.</summary>
   private static readonly IReadOnlyDictionary<string, string> DefaultKnobs = new Dictionary<string, string>();
 
-  /// <summary>What a threshold stretches along: it fills the gap under a door through the whole wall.</summary>
-  private const EnThmAxes AllAxes = EnThmAxes.X | EnThmAxes.Y | EnThmAxes.Z;
-
   /// <summary>Surface roles that only the inside of a building has.</summary>
   private static readonly EnSurfaceRole[] InteriorSurfaces = [EnSurfaceRole.WallInterior, EnSurfaceRole.Ceiling];
 
@@ -73,7 +70,7 @@ internal static class DefaultsChecks
     if (defaults.Seams is { } seams)
     {
       foreach (var (key, name) in new[] { (seams.Floor, "floor"), (seams.Wall, "wall"), (seams.Ceiling, "ceiling"), (seams.Threshold, "threshold") })
-        if (key != null && checks.FindAsset(path, key, EnThmAssetKind.Seam, $"{name} seam") is { } seam && name == "threshold" && seam.Stretch != AllAxes)
+        if (key != null && checks.FindAsset(path, key, EnThmAssetKind.Seam, $"{name} seam") is { } seam && name == "threshold" && !AssetRules.FillsGap(seam))
           Misfit(checks, path, $"the threshold seam \"{key}\" must stretch along X, Y and Z");
     }
     if (defaults.Features is not { } features) return;
@@ -171,14 +168,14 @@ internal static class DefaultsChecks
   }
 
   /// <summary>
-  /// Whether a default doorway or arch in a wall has a frame without a lower edge, so a threshold has to close the gap between it and
-  /// the floors.
+  /// Whether a default doorway or arch in a wall has a frame without a lower edge and no threshold of its own, so one of the theme
+  /// has to close the gap between it and the floors.
   /// </summary>
   private static bool HasDoorWithoutLowerEdge(CatalogChecks checks, ThmDefaults defaults) =>
     new[] { defaults.Openings, defaults.SecretOpenings }.SelectMany(openings => openings)
       .Where(entry => entry.Key is EnOpeningKind.Doorway or EnOpeningKind.Arch).SelectMany(entry => entry.Value)
       .Any(entry => AssetRules.KindOf(entry.Key) == EnBoundaryKind.Wall
-        && checks.Assets.Assets.TryGetValue(entry.Value, out var asset) && asset is { Kind: EnThmAssetKind.Opening, Frame: { MinV: <= 0f } });
+        && checks.Assets.Assets.TryGetValue(entry.Value, out var asset) && asset is { Kind: EnThmAssetKind.Opening, Threshold: null, Frame: { MinV: <= 0f } });
 
   /// <summary>
   /// Add the panels a boundary type lacks: a two-sided one when it is see-through, otherwise a half panel (its two sides may

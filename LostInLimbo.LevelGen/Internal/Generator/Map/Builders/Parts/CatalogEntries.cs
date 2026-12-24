@@ -40,8 +40,8 @@ internal static class CatalogEntries
   }
 
   /// <summary>
-  /// Add the key of an opening or dressing asset, and of every asset that may be realized for it: its parts, its mirrored twin
-  /// and its components, and theirs in turn. So realization never adds a string.
+  /// Add the key of an opening or dressing asset, and of every asset that may be realized for it: its parts, its mirrored twin,
+  /// its threshold and its components, and theirs in turn. So realization never adds a string.
   /// </summary>
   /// <param name="editor">Editor of the map.</param>
   /// <param name="catalog">The catalog.</param>

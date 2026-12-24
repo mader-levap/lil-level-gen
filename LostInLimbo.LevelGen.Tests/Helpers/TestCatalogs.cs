@@ -176,6 +176,7 @@ internal static partial class TestCatalogs
     }),
     Parts = new ThmOpeningParts { Left = "part.left", Middle = "part.middle", Right = "part.right" },
     Mirror = "test.mirror",
+    Threshold = "test.threshold",
     OpeningClearance = new ThmOpeningClearance { Front = 0.9f, Back = 0.6f },
     Anchor = new Vector2(0.5f, 1f),
   };

@@ -39,6 +39,26 @@ internal static class AssetRules
   /// <returns>True without <see cref="EnBoundaryFlags.BlocksSight"/>.</returns>
   public static bool IsSeeThrough(ThmBoundaryType type) => (type.Flags & EnBoundaryFlags.BlocksSight) == 0;
 
+  /// <summary>Whether a threshold stretches along all axes, so that it fills any gap under a door through the whole wall.</summary>
+  /// <param name="threshold">The threshold.</param>
+  /// <returns>True when it does.</returns>
+  public static bool FillsGap(ThmAsset threshold) => threshold.Stretch == (EnThmAxes.X | EnThmAxes.Y | EnThmAxes.Z);
+
+  /// <summary>Whether a threshold continues the floors on its two sides: its slots take the materials of both.</summary>
+  /// <param name="threshold">The threshold.</param>
+  /// <returns>False when it has materials of its own or that of one floor only.</returns>
+  public static bool ContinuesFloors(ThmAsset threshold)
+  {
+    var (takesFirst, takesSecond) = (false, false);
+    foreach (var slot in threshold.MaterialSlots)
+    {
+      if (slot.From != EnThmMaterialSource.Piece) continue;
+      takesFirst |= slot.Index == 0;
+      takesSecond |= slot.Index == 1;
+    }
+    return takesFirst && takesSecond;
+  }
+
   /// <summary>Whether a panel or half panel covers a boundary type, by its key or its kind.</summary>
   /// <param name="panel">The panel.</param>
   /// <param name="typeKey">Key of the boundary type.</param>

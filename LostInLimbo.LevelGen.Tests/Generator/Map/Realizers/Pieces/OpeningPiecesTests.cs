@@ -305,7 +305,7 @@ public sealed class OpeningPiecesTests
 
     /// <summary>The door's threshold; null for none.</summary>
     private static LilPiece? ThresholdOf(ThemePlan plan, int door) =>
-      PiecesOfOpening(plan.Map, door).SingleOrDefault(piece => plan.KeyOf(piece) is DebugKeys.ThresholdSeam or Catalog.OtherThreshold);
+      PiecesOfOpening(plan.Map, door).SingleOrDefault(piece => IsThreshold(plan.Map, piece));
 
     /// <summary>Lay a slab in the door's columns on one side of the wall.</summary>
     private static void Floor(ThemePlan plan, EnFaceSide side, ushort type, int column = 0, int columns = 2) =>
@@ -429,6 +429,52 @@ public sealed class OpeningPiecesTests
 
       // Act/Assert: The stronger theme's threshold.
       Assert.Equal(expected, plan.KeyOf(ThresholdOf(plan.Realize(), door)!));
+    }
+
+    [Theory]
+    [InlineData(Catalog.WideDoor, Catalog.WideDoor)]
+    [InlineData(null, DebugKeys.Door)]
+    public void DoorWithItsOwn_ShowsThatOne_NotTheThemes(string? asset, string drawn)
+    {
+      // Arrange: A door, named or the theme's default, that brings its own threshold.
+      var plan = WithFloors(Wall(catalog: new Catalog().Change(drawn, door => door with { Threshold = Catalog.FloorThreshold })));
+      var door = Open(plan, asset: asset);
+
+      // Act/Assert: Its own, in the same place as the theme's.
+      var threshold = ThresholdOf(plan.Realize(), door)!;
+      Assert.Equal((drawn, Catalog.FloorThreshold), (plan.KeyOf(ModelOf(plan.Map, door)), plan.KeyOf(threshold)));
+      AssertThreshold(threshold, EnDimension.Y, EnFaceSide.B, ThemePlan.WallThickness / 2, OutlineOf(plan.Map, door) with { MinV = Top, MaxV = Bottom });
+    }
+
+    [Fact]
+    public void MirroredDoor_ShowsThatOfItsAsset_NotOfTheTwinDrawn()
+    {
+      // Arrange: A door whose twin has another threshold.
+      var plan = WithFloors(Wall(catalog: new Catalog().Change(Catalog.LeftDoor, door => door with { Threshold = Catalog.FloorThreshold })
+        .Change(Catalog.RightDoor, door => door with { Threshold = Catalog.OtherThreshold })));
+      var door = plan.Open(new LilFaceRect(EnDimension.Y, 0, 0, 0, 2, 2), change: spec => spec with
+      {
+        Asset = Catalog.LeftDoor, Front = EnFaceSide.B, Mirrored = true, Inset = new LilInset(0.65f, Bottom, 0.65f, 0f),
+      });
+
+      // Act/Assert: The twin stands on the threshold of the asset the door was given.
+      plan.Realize();
+      Assert.Equal((Catalog.RightDoor, Catalog.FloorThreshold), (plan.KeyOf(ModelOf(plan.Map, door)), plan.KeyOf(ThresholdOf(plan, door)!)));
+    }
+
+    [Theory]
+    [InlineData("no.such.threshold")]
+    [InlineData(DebugKeys.Lock)]
+    public void DoorWithOneThatIsNone_ShowsAStandIn_NotTheThemes(string key)
+    {
+      // Arrange: A door that names something unknown, or no seam.
+      var plan = WithFloors(Wall(catalog: new Catalog().Change(Catalog.WideDoor, door => door with { Threshold = key })));
+      var door = Open(plan);
+
+      // Act/Assert: The mistake shows, and the gap is closed.
+      plan.Realize();
+      Assert.Null(ThresholdOf(plan, door));
+      AssertThreshold(PartOf(plan.Map, door, DebugKeys.Missing), EnDimension.Y, EnFaceSide.B, ThemePlan.WallThickness / 2, new PlaneSpan(0.5f, 1.5f, Top, Bottom));
     }
 
     [Theory]

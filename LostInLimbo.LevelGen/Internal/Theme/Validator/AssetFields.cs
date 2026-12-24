@@ -41,6 +41,7 @@ internal static class AssetFields
     new("Components", asset => asset.Components.Count > 0, Opening),
     new("Parts", asset => asset.Parts != null, Opening, Dressing),
     new("Mirror", asset => asset.Mirror != null, Opening, Dressing),
+    new("Threshold", asset => asset.Threshold != null, Opening),
     new("OpeningClearance", asset => asset.OpeningClearance != null, Opening),
     new("Anchor", asset => asset.Anchor != null, Dressing),
   ];

@@ -29,10 +29,11 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 internal sealed class OpeningLayout
 {
   /// <summary>Create for an opening.</summary>
-  private OpeningLayout(LilOpening opening, JoinedSides joined) => (Opening, Joined) = (opening, joined);
+  private OpeningLayout(LilOpening opening, JoinedSides joined, PieceAsset threshold) =>
+    (Opening, Joined, ThresholdAsset) = (opening, joined, threshold);
 
   /// <summary>Create from another layout, to change what the initializer names.</summary>
-  private OpeningLayout(OpeningLayout other) : this(other.Opening, other.Joined) =>
+  private OpeningLayout(OpeningLayout other) : this(other.Opening, other.Joined, other.ThresholdAsset) =>
     (Half, Area, Clear, Outline) = (other.Half, other.Area, other.Clear, other.Outline);
 
   /// <summary>The opening.</summary>
@@ -74,6 +75,12 @@ internal sealed class OpeningLayout
   /// </summary>
   public PlaneSpan? Threshold { get; private init; }
 
+  /// <summary>
+  /// What fills <see cref="Threshold"/>: the seam the opening's asset names, otherwise the one of the area that decides; the
+  /// stand-in when there is none or it is no seam.
+  /// </summary>
+  public PieceAsset ThresholdAsset { get; }
+
   /// <summary>Whether models seen from its front are turned round.</summary>
   public bool IsTurned => PanelFrame.IsTurned(Normal, Opening.Front);
 
@@ -96,7 +103,9 @@ internal sealed class OpeningLayout
     var isPlainHole = OpeningTrims.IsHole(opening);
     var chosen = isPlainHole ? null : ChosenAsset(context, opening, type, around, area);
     var clear = ClearOf(opening);
-    var layout = new OpeningLayout(opening, joined) { Half = type.Thickness / 2, Area = area, Clear = clear, Outline = clear };
+    var threshold = context.Assets.OfOptional(chosen?.Asset?.Threshold) ?? area?.Look.Threshold;
+    if (threshold is not { Asset.Kind: EnThmAssetKind.Seam }) threshold = context.Assets.Missing;
+    var layout = new OpeningLayout(opening, joined, threshold) { Half = type.Thickness / 2, Area = area, Clear = clear, Outline = clear };
     if (isPlainHole) return layout;
 
     var isTurned = layout.IsTurned;

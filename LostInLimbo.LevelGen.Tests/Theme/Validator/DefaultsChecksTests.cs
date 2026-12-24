@@ -36,13 +36,14 @@ public sealed class DefaultsChecksTests
   }
 
   [Theory]
-  [InlineData(0f, true)]
-  [InlineData(0.05f, false)]
-  public void CheckMissing_ExpectsAThreshold_OnlyUnderADoorWithoutALowerFrameEdge(float bottom, bool isExpected)
+  [InlineData(0f, null, true)]
+  [InlineData(0.05f, null, false)]
+  [InlineData(0f, "threshold", false)]
+  public void CheckMissing_ExpectsAThreshold_OnlyUnderADoorWithoutALowerFrameEdgeOrItsOwn(float bottom, string? threshold, bool isExpected)
   {
-    // Arrange: A theme without seams whose only door has a frame of that width below.
+    // Arrange: A theme without seams whose only door has a frame of that width below, and maybe a threshold of its own.
     var parts = new TestCatalogs.Valid();
-    parts.Assets["door.sill"] = parts.Assets["door"] with { Frame = new LilInset(0.1f, bottom, 0.12f, 0.1f), Mirror = null };
+    parts.Assets["door.sill"] = parts.Assets["door"] with { Frame = new LilInset(0.1f, bottom, 0.12f, 0.1f), Mirror = null, Threshold = threshold };
     parts.Themes[1] = parts.Themes[1] with
     {
       Defaults = parts.Themes[1].Defaults! with
@@ -54,7 +55,7 @@ public sealed class DefaultsChecksTests
     // Act: Check it.
     var issues = parts.Validate().Issues;
 
-    // Assert: Only a gap has to be filled.
+    // Assert: Only a gap nothing fills yet needs the theme's.
     Assert.Equal(isExpected ? [EnIssueCode.CatalogDefaultMissing] : [], issues.Select(issue => issue.Code));
   }
 

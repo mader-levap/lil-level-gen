@@ -473,6 +473,173 @@ public sealed class SeamPiecesTests
 
   #endregion
 
+  #region Thresholds
+
+  /// <summary>Seams across the thresholds of doors between two floors.</summary>
+  public sealed class ThresholdTests
+  {
+    /// <summary>Lower edge of the doors' clear area, where their thresholds end, meters.</summary>
+    private const float Top = 0.25f;
+
+    /// <summary>A catalog whose wide door has a threshold that continues the floors.</summary>
+    private static Catalog Continuing() => new Catalog().Change(Catalog.WideDoor, door => door with { Threshold = Catalog.FloorThreshold });
+
+    /// <summary>
+    /// Rooms of two themes at both sides of plane 0 of an axis, with a wall between them and a door of two cells in it whose frame lies
+    /// over 0.5..1.5. The floors are slabs of the types given, 0 for none.
+    /// </summary>
+    private static ThemePlan Doorway(EnDimension axis, Catalog catalog, EnFaceSide front = EnFaceSide.B, string? after = Catalog.Other, bool isThickBefore = false,
+      bool hasFloorAfter = true, float shift = 0f)
+    {
+      var plan = new ThemePlan(catalog.Create()).Split(axis, Catalog.Main, after);
+      var isAlongU = axis == EnDimension.X;
+      plan.Fill(EnDimension.Z, 0, isAlongU ? -2 : 0, isAlongU ? 0 : -2, 2, 2, isThickBefore ? plan.ThickSlab : plan.Slab);
+      if (hasFloorAfter) plan.Fill(EnDimension.Z, 0, 0, 0, 2, 2, plan.Slab);
+      plan.Fill(axis, 0, 0, 0, 2, 3, plan.Wall);
+      plan.Open(new LilFaceRect(axis, 0, 0, 0, 2, 2),
+        change: spec => spec with { Asset = Catalog.WideDoor, Front = front, Inset = new LilInset(0.6f + shift, Top, 0.6f - shift, 0.05f) });
+      return plan;
+    }
+
+    /// <summary>The seams on top of floors and thresholds, in order.</summary>
+    private static LilPiece[] TopSeams(ThemePlan plan) => SeamsOf(plan.Map).Where(seam => SurfaceOf(seam) == (EnDimension.Z, EnFaceSide.B))
+      .OrderBy(seam => seam.Position.X).ThenBy(seam => seam.Position.Y).ToArray();
+
+    [Theory]
+    [InlineData(EnDimension.X, EnFaceSide.A)]
+    [InlineData(EnDimension.X, EnFaceSide.B)]
+    [InlineData(EnDimension.Y, EnFaceSide.A)]
+    [InlineData(EnDimension.Y, EnFaceSide.B)]
+    public void ThresholdThatContinuesTheFloors_HasTheirSeamAcross_WithEachFloorOnItsSide(EnDimension axis, EnFaceSide front)
+    {
+      // Act: A door between two themes, seen from either side.
+      var plan = Doorway(axis, Continuing(), front).Realize();
+
+      // Assert: One seam per column, in the middle of the wall, on top of the threshold, along the wall, never scaled.
+      var seams = TopSeams(plan);
+      Assert.Equal(2, seams.Length);
+      var along = Vector3.One - Unit(axis) - Unit(EnDimension.Z);
+      for (var column = 0; column < seams.Length; column++)
+      {
+        // Its pivot is at the lower or upper end of the edge, whichever way it runs.
+        var middle = seams[column].Position + Vector3.Transform(Vector3.UnitX, seams[column].Rotation) / 2;
+        Assert.True(Near(middle, Top * Vector3.UnitZ + (column + 0.5f) * along), $"Middle of seam {column} at {middle}.");
+        Assert.Equal(Vector3.One, seams[column].Scale);
+
+        // Assert: The stronger theme's floor seam; each floor's material on its side.
+        Assert.Equal(DebugKeys.FloorSeam, plan.KeyOf(seams[column]));
+        string[] materials = [DebugKeys.WoodFloor, Catalog.OtherFloor];
+        if (Vector3.Dot(Vector3.Transform(Vector3.UnitZ, seams[column].Rotation), Unit(axis)) < 0) Array.Reverse(materials);
+        Assert.Equal(materials, new[] { FinishKey(plan.Map, seams[column].Materials.M0), FinishKey(plan.Map, seams[column].Materials.M1) });
+      }
+    }
+
+    [Fact]
+    public void ThresholdOfItsOwnMaterial_HasNone()
+    {
+      // Act: The debug theme's threshold, brown whatever the floors are.
+      var plan = Doorway(EnDimension.Y, new Catalog()).Realize();
+
+      // Assert: It divides the floors itself.
+      Assert.Single(plan.Map.Pieces, piece => IsThreshold(plan.Map, piece));
+      Assert.Empty(TopSeams(plan));
+    }
+
+    [Fact]
+    public void FloorsOfOneMaterial_OrOnOneSideOnly_HaveNone()
+    {
+      // Act/Assert: Nothing changes across the threshold.
+      foreach (var plan in new[] { Doorway(EnDimension.Y, Continuing(), after: Catalog.Main), Doorway(EnDimension.Y, Continuing(), hasFloorAfter: false) })
+      {
+        plan.Realize();
+        Assert.Single(plan.Map.Pieces, piece => IsThreshold(plan.Map, piece));
+        Assert.Empty(TopSeams(plan));
+      }
+    }
+
+    [Fact]
+    public void BareSolidGround_HasNone()
+    {
+      // Arrange: Solid ground instead of the second floor.
+      var plan = Doorway(EnDimension.Y, Continuing(), hasFloorAfter: false);
+      plan.Editor.FillCells(1, new LilBox(new LilPoint(0, 0, -1), new LilPoint(2, 2, 1)), LilCell.Solid(plan.Editor.AddFinish("soil")));
+
+      // Act/Assert: As where ground meets a floor without a door.
+      Assert.Empty(TopSeams(plan.Realize()));
+    }
+
+    [Fact]
+    public void UnevenFloors_HaveOne_BecauseTheThresholdIsLevel()
+    {
+      // Act: A thick floor beside a thin one.
+      var plan = Doorway(EnDimension.Y, Continuing(), isThickBefore: true).Realize();
+
+      // Assert: On its top.
+      Assert.Equal([Top, Top], TopSeams(plan).Select(seam => seam.Position.Z));
+    }
+
+    [Fact]
+    public void ColumnTheThresholdDoesntReach_HasNone()
+    {
+      // Act: A door of two cells whose frame lies in the second one.
+      var plan = Doorway(EnDimension.Y, Continuing(), shift: 0.5f).Realize();
+
+      // Assert: One seam, there.
+      var seam = Assert.Single(TopSeams(plan));
+      Assert.Equal(1.5f, (seam.Position + Vector3.Transform(Vector3.UnitX, seam.Rotation) / 2).X, 3);
+    }
+
+    [Theory]
+    [InlineData(0, DebugKeys.FloorSeam)]
+    [InlineData(20, Catalog.OtherSeam)]
+    public void Asset_ComesFromTheStrongerTheme(int otherRank, string expected)
+    {
+      // Arrange: The first theme has rank 10.
+      var catalog = Continuing();
+      catalog.OtherRank = otherRank;
+
+      // Act/Assert: As between floors without a door.
+      var plan = Doorway(EnDimension.Y, catalog).Realize();
+      Assert.Equal([expected, expected], TopSeams(plan).Select(plan.KeyOf));
+    }
+
+    [Fact]
+    public void StrongerThemeWithoutAFloorSeam_LeavesNone()
+    {
+      // Arrange: The stronger theme names no floor seam.
+      var catalog = Continuing();
+      catalog.Defaults = catalog.Defaults with { Seams = catalog.Defaults.Seams! with { Floor = null } };
+
+      // Act/Assert: None, though the other one has one.
+      Assert.Empty(TopSeams(Doorway(EnDimension.Y, catalog).Realize()));
+    }
+
+    [Fact]
+    public void SeamsGo_WithTheDoor_AndComeBack_WithTheFloorsMaterial()
+    {
+      // Arrange: A door, realized.
+      var plan = Doorway(EnDimension.Y, Continuing());
+      plan.Realize();
+      Assert.Equal(2, TopSeams(plan).Length);
+
+      // Act/Assert: Paint one floor like the other: none. Take the paint off: back.
+      var wood = plan.Editor.AddFinish(DebugKeys.WoodFloor);
+      plan.Fill(EnDimension.Z, 0, 0, 0, 2, 2, plan.Slab, finishB: wood);
+      plan.RealizeAndCompare();
+      Assert.Empty(TopSeams(plan));
+      plan.Fill(EnDimension.Z, 0, 0, 0, 2, 2, plan.Slab);
+      plan.RealizeAndCompare();
+      Assert.Equal(2, TopSeams(plan).Length);
+
+      // Act/Assert: Wall the door up: none.
+      plan.Editor.RemoveOpening(1);
+      plan.RealizeAndCompare();
+      Assert.Empty(TopSeams(plan));
+    }
+  }
+
+  #endregion
+
   #region Updates
 
   /// <summary>Changes that add and remove seams.</summary>

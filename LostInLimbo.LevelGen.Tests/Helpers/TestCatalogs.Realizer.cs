@@ -54,6 +54,9 @@ internal static partial class TestCatalogs
     /// <summary>Seams of <see cref="Other"/> and <see cref="Yard"/>, the same on every surface, and their threshold.</summary>
     public const string OtherSeam = "other.seam", OtherThreshold = "other.seam.threshold";
 
+    /// <summary>A threshold no theme uses: it continues the floors on both sides in their own materials.</summary>
+    public const string FloorThreshold = "test.threshold";
+
     /// <summary>Finishes of <see cref="Other"/> and <see cref="Yard"/>, and the wallpaper of <see cref="Bath"/>.</summary>
     public const string OtherWallpaper = "other.fin.wallpaper", OtherFacade = "other.fin.facade", OtherFloor = "other.fin.floor", OtherCeiling = "other.fin.ceiling",
       OtherUnderside = "other.fin.underside", OtherRoof = "other.fin.roof", OtherMass = "other.fin.mass", Tiles = "test.fin.tiles";
@@ -181,6 +184,7 @@ internal static partial class TestCatalogs
         [ReliefHalf] = HalfPanel(EnThmAxes.None) with { Relief = 0.05f },
         [OtherSeam] = DebugThemeCatalog.Shared.Assets.Assets[DebugKeys.WallSeam] with { Tags = [Tag] },
         [OtherThreshold] = DebugThemeCatalog.Shared.Assets.Assets[DebugKeys.ThresholdSeam] with { Tags = [Tag] },
+        [FloorThreshold] = DebugThemeCatalog.Shared.Assets.Assets[DebugKeys.ThresholdSeam] with { Tags = [Tag], MaterialSlots = DebugMaterials.FromPiece("back", "front") },
         [SecretDoor] = Door(0.6f, 1.6f, new LilInset(0.1f, 0f, 0.1f, 0.05f)) with { Tags = [Tag, "g.secret"] },
         [LeftDoor] = Door(LeftDoorWidth, LeftDoorHeight, new LilInset(NarrowJamb, 0f, WideJamb, Lintel)) with { Mirror = RightDoor },
         [RightDoor] = Door(LeftDoorWidth, LeftDoorHeight, new LilInset(WideJamb, 0f, NarrowJamb, Lintel)) with { Mirror = LeftDoor },
