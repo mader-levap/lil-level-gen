@@ -31,7 +31,7 @@ internal static class SeparateBoxPainter
     {
       // Hidden ones first: an edge shared with a drawn side is a full line.
       foreach (var axis in view.VisibleAxes)
-        if (IsHidden(box, axis)) canvas.Polygon(Side(box, axis, view), "none", Palette.Grey, HiddenWidth, dashes: HiddenDashes);
+        if (IsHidden(box, axis)) canvas.Polygon(Side(box, axis, view), "none", Palette.Gray, HiddenWidth, dashes: HiddenDashes);
       foreach (var axis in view.VisibleAxes)
         if (!IsHidden(box, axis)) canvas.Polygon(Side(box, axis, view), Palette.Of(box.Finish(axis)).Of(axis), Palette.Ink, OutlineWidth);
     }
@@ -56,7 +56,7 @@ internal static class SeparateBoxPainter
     return corners;
   }
 
-  /// <summary>The boxes so that none comes before one it can hide; otherwise in their order.</summary>
+  /// <summary>The boxes sorted so that none comes before one it can hide; otherwise in their order.</summary>
   private static IEnumerable<SceneBox> FromBackToFront(IReadOnlyList<SceneBox> boxes)
   {
     var left = boxes.ToList();
@@ -69,7 +69,7 @@ internal static class SeparateBoxPainter
     }
   }
 
-  /// <summary>Whether a box can't hide another one: on some axis it ends before the other begins.</summary>
+  /// <summary>Whether a box can't hide another one: on some axis it ends before the other begins, or where it begins.</summary>
   private static bool IsBehind(SceneBox box, SceneBox other)
   {
     for (var axis = 0; axis < 3; axis++)

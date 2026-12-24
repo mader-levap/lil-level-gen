@@ -9,23 +9,23 @@ internal enum EnBoxKind
   /// <summary>A block of a wall or slab.</summary>
   Panel,
 
-  /// <summary>A door or window, with its frame.</summary>
+  /// <summary>A door or window, drawn as one solid box in place of frame and leaf or glass.</summary>
   Opening,
 
   /// <summary>A filler the library adds where panels meet.</summary>
   Filler,
 }
 
-/// <summary>One box to draw, in metres (Z is up).</summary>
+/// <summary>One box to draw, in meters (Z is up).</summary>
 /// <param name="Kind">What it is.</param>
 /// <param name="Min">Minimum corner.</param>
 /// <param name="Max">Maximum corner.</param>
 /// <param name="FinishX">Finish of the sides perpendicular to X.</param>
 /// <param name="FinishY">Finish of the sides perpendicular to Y.</param>
-/// <param name="FinishZ">Finish of the top (and of the bottom, which no view shows).</param>
+/// <param name="FinishZ">Finish of the top and of the bottom, which no view shows.</param>
 internal sealed record SceneBox(EnBoxKind Kind, Vector3 Min, Vector3 Max, string FinishX, string FinishY, string FinishZ)
 {
-  /// <summary>Slack when comparing positions, metres.</summary>
+  /// <summary>Slack when comparing positions, meters.</summary>
   public const float Tolerance = 1e-4f;
 
   /// <summary>Index of the library's piece it belongs to: a panel can have two boxes. Not kept in a <see cref="BoxFile"/>.</summary>
@@ -33,7 +33,7 @@ internal sealed record SceneBox(EnBoxKind Kind, Vector3 Min, Vector3 Max, string
 
   /// <summary>
   /// Its sides, along the scene's axes, that nobody can see: those the library calls hidden, and the one between a panel's two
-  /// boxes. Not kept in a <see cref="BoxFile"/>.
+  /// boxes. None for a door or window. Not kept in a <see cref="BoxFile"/>.
   /// </summary>
   public EnPieceSides HiddenSides { get; init; }
 
@@ -49,7 +49,7 @@ internal sealed record SceneBox(EnBoxKind Kind, Vector3 Min, Vector3 Max, string
   /// <summary>The same box with one finish on every side.</summary>
   public SceneBox WithFinish(string finish) => this with { FinishX = finish, FinishY = finish, FinishZ = finish };
 
-  /// <summary>Whether it lies in a region, borders included.</summary>
+  /// <summary>Whether all of it lies in a region, borders included (within <see cref="Tolerance"/>).</summary>
   public bool IsWithin(Vector3 min, Vector3 max) =>
     Min.X >= min.X - Tolerance && Min.Y >= min.Y - Tolerance && Min.Z >= min.Z - Tolerance
     && Max.X <= max.X + Tolerance && Max.Y <= max.Y + Tolerance && Max.Z <= max.Z + Tolerance;

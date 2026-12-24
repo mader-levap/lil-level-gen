@@ -11,13 +11,13 @@ namespace LostInLimbo.LevelGen.Pictures;
 /// <summary>Entry point of the picture tool: parses arguments and writes a picture, its boxes or its map to a file.</summary>
 internal static class Program
 {
-  /// <summary>Exit code: done.</summary>
+  /// <summary>Exit code: done, also when only the PNG could not be made.</summary>
   public const int ExitOk = 0;
 
-  /// <summary>Exit code: invalid arguments or files.</summary>
+  /// <summary>Exit code: invalid arguments, or a file that can't be read or written.</summary>
   public const int ExitErrors = 1;
 
-  /// <summary>Empty cells between two scenes in a map file.</summary>
+  /// <summary>Empty cells between two scenes in a map file (the gap of <see cref="Scene.BuildMap"/>).</summary>
   public const int MapGap = 10;
 
   /// <summary>Entry point.</summary>
@@ -47,7 +47,9 @@ internal static class Program
     }
   }
 
-  /// <summary>Write a picture, its boxes or its map.</summary>
+  /// <summary>Write a picture, its boxes or its map, and print the paths of the files written.</summary>
+  /// <param name="options">Options without errors, for a command that writes.</param>
+  /// <returns>Exit code; file problems are printed, not thrown.</returns>
   private static int Write(PictureOptions options)
   {
     var picture = PictureCatalog.Find(options.Picture)!; // the parser accepts known names only
@@ -89,12 +91,16 @@ internal static class Program
     }
   }
 
-  /// <summary>Folder for results: <c>Out</c> in this project's folder, or in the working directory when that isn't known.</summary>
+  /// <summary>
+  /// Folder for results: <c>Out</c> in this project's folder (known from the build), or in the working directory when that
+  /// isn't known.
+  /// </summary>
   private static string DefaultFolder
   {
     get
     {
-      var project = typeof(Program).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(attribute => attribute.Key == "ProjectDirectory")?.Value;
+      var project = typeof(Program).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+        .FirstOrDefault(attribute => attribute.Key == "ProjectDirectory")?.Value;
       return Path.Combine(string.IsNullOrEmpty(project) ? Directory.GetCurrentDirectory() : project, "Out");
     }
   }

@@ -8,22 +8,30 @@ internal static class BrowserPng
   /// <summary>Environment variable with the path of the browser to use instead of looking for one.</summary>
   public const string BrowserVariable = "LIL_PICTURES_BROWSER";
 
-  /// <summary>Longest wait for the browser.</summary>
+  /// <summary>Longest wait for the browser; after it the browser is ended.</summary>
   private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
 
-  /// <summary>Where Chrome and Edge lie in a Windows program folder.</summary>
+  /// <summary>Where Chrome and Edge lie in a Windows program folder, in the order tried.</summary>
   private static readonly string[] KnownPaths = [@"Google\Chrome\Application\chrome.exe", @"Microsoft\Edge\Application\msedge.exe"];
 
-  /// <summary>Make a PNG of an SVG.</summary>
+  /// <summary>Make a PNG of an SVG. An older file at the PNG's path is deleted, also when no new one can be made.</summary>
   /// <param name="svgPath">The SVG file.</param>
-  /// <param name="pngPath">The PNG file to write.</param>
+  /// <param name="pngPath">The PNG file to write; its folder exists.</param>
   /// <param name="width">Width, pixels.</param>
   /// <param name="height">Height, pixels.</param>
-  /// <returns>Null on success, else why there is no PNG.</returns>
+  /// <returns>Null on success, else why there is no PNG, without a period at the end.</returns>
+  /// <exception cref="IOException">The older PNG is in use.</exception>
+  /// <exception cref="UnauthorizedAccessException">The older PNG may not be deleted.</exception>
   public static string? TryRender(string svgPath, string pngPath, int width, int height)
   {
-    if (FindBrowser() is not { } browser) return $"no Chrome or Edge found (set {BrowserVariable} to its path)";
     File.Delete(pngPath); // an old picture must not pass for the new one
+    var chosen = Environment.GetEnvironmentVariable(BrowserVariable);
+    if (FindBrowser(chosen) is not { } browser)
+    {
+      return string.IsNullOrEmpty(chosen)
+        ? $"no Chrome or Edge found (set {BrowserVariable} to the path of one, or of another Chromium-based browser)"
+        : $"{BrowserVariable} names a file that doesn't exist: {chosen}";
+    }
     var profile = Directory.CreateTempSubdirectory("lil-pictures-");
     try
     {
@@ -57,10 +65,10 @@ internal static class BrowserPng
     }
   }
 
-  /// <summary>The browser to use; null when there is none.</summary>
-  private static string? FindBrowser()
+  /// <summary>The path of the browser to use; null when there is none.</summary>
+  /// <param name="chosen">Path the user chose, the only one tried then; null or empty to look for Chrome and Edge.</param>
+  private static string? FindBrowser(string? chosen)
   {
-    var chosen = Environment.GetEnvironmentVariable(BrowserVariable);
     if (!string.IsNullOrEmpty(chosen)) return File.Exists(chosen) ? chosen : null;
     var folders = new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.LocalApplicationData };
     return (from path in KnownPaths from folder in folders select Path.Combine(Environment.GetFolderPath(folder), path)).FirstOrDefault(File.Exists);

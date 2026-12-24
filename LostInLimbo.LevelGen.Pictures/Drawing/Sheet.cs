@@ -5,9 +5,9 @@ namespace LostInLimbo.LevelGen.Pictures.Drawing;
 
 /// <summary>A whole picture: titles, rows of figures and a legend. <see cref="SheetRenderer"/> places them.</summary>
 /// <param name="Title">What the picture shows.</param>
-/// <param name="Subtitle">Sizes and how it was made.</param>
+/// <param name="Subtitle">Sizes and how it was made; broken into lines as needed.</param>
 /// <param name="Rows">The rows, from the top.</param>
-/// <param name="Legend">Explained colours; may be empty.</param>
+/// <param name="Legend">Explained colors; may be empty.</param>
 internal sealed record Sheet(string Title, string Subtitle, IReadOnlyList<SheetRow> Rows, IReadOnlyList<LegendEntry> Legend)
 {
   /// <summary>Width, pixels.</summary>
@@ -24,14 +24,14 @@ internal sealed record SheetRow(string Title, IReadOnlyList<Figure> Figures);
 
 /// <summary>One view of a scene.</summary>
 /// <param name="Heading">Its case.</param>
-/// <param name="Boxes">What to draw.</param>
+/// <param name="Boxes">What to draw; at least one box.</param>
 internal sealed record Figure(string Heading, IReadOnlyList<SceneBox> Boxes)
 {
-  /// <summary>What to see in it, a short line under the heading.</summary>
+  /// <summary>What to see in it, a short line under the heading; empty for none. Must fit the figure's cell, as it isn't broken.</summary>
   public string Caption { get; init; } = "";
 
-  /// <summary>Colour of the caption.</summary>
-  public string CaptionColour { get; init; } = Palette.Ink;
+  /// <summary>Color of the caption.</summary>
+  public string CaptionColor { get; init; } = Palette.Ink;
 
   /// <summary>From where it is seen.</summary>
   public EnView View { get; init; } = EnView.Isometric;
@@ -56,28 +56,28 @@ internal sealed record Figure(string Heading, IReadOnlyList<SceneBox> Boxes)
 }
 
 /// <summary>A region pointed out in a figure.</summary>
-/// <param name="Min">Minimum corner, metres.</param>
-/// <param name="Max">Maximum corner.</param>
-/// <param name="Colour">Its colour.</param>
-internal sealed record Mark(Vector3 Min, Vector3 Max, string Colour);
+/// <param name="Min">Minimum corner, meters.</param>
+/// <param name="Max">Maximum corner, meters.</param>
+/// <param name="Color">Its color.</param>
+internal sealed record Mark(Vector3 Min, Vector3 Max, string Color);
 
 /// <summary>A text with a line to a position in a figure. It isn't considered when figures are placed.</summary>
-/// <param name="Tip">The position, metres.</param>
-/// <param name="Offset">From there to the text, pixels, Y down.</param>
+/// <param name="Tip">The position, meters.</param>
+/// <param name="Offset">From there to the text, pixels, Y down. The text goes on to the left when X is negative, else to the right.</param>
 /// <param name="Text">The text.</param>
 internal sealed record Label(Vector3 Tip, Vector2 Offset, string Text)
 {
-  /// <summary>Colour of text and line.</summary>
-  public string Colour { get; init; } = Palette.Ink;
+  /// <summary>Color of text and line.</summary>
+  public string Color { get; init; } = Palette.Ink;
 }
 
 /// <summary>An enlarged part of a figure.</summary>
-/// <param name="Centre">Its middle, metres.</param>
-/// <param name="Zoom">Enlargement over the figure.</param>
-internal sealed record CloseUp(Vector3 Centre, float Zoom);
+/// <param name="Center">Its middle, meters.</param>
+/// <param name="Zoom">How many times larger than in the figure it is shown.</param>
+internal sealed record CloseUp(Vector3 Center, float Zoom);
 
-/// <summary>A colour explained under the figures.</summary>
+/// <summary>A color explained under the figures.</summary>
 /// <param name="Text">What it stands for.</param>
-/// <param name="Fill">The colour.</param>
-/// <param name="Stroke">Colour of the sample's frame.</param>
+/// <param name="Fill">The color.</param>
+/// <param name="Stroke">Color of the sample's frame.</param>
 internal sealed record LegendEntry(string Text, string Fill, string Stroke = Palette.Ink);

@@ -6,8 +6,8 @@ using LostInLimbo.LevelGen.Pictures.Scenes;
 namespace LostInLimbo.LevelGen.Pictures.Images;
 
 /// <summary>
-/// The colour of a roof's edge on a lower part of a house: roof-coloured however short its free edge is, since nothing
-/// closes it above; only where walls are missing under a roof, the same corner takes the wall's colour.
+/// The color of a roof's edge on a lower part of a house: the roof's, however short the free edge is, since nothing closes
+/// it above. Where walls are missing under a roof instead, the same corner takes the wall's color.
 /// </summary>
 internal sealed class SmallAnnex : IPicture
 {
@@ -15,7 +15,7 @@ internal sealed class SmallAnnex : IPicture
   public string Name => "small-annex";
 
   /// <inheritdoc/>
-  public string Description => "Colour of the roof's edge on annexes with 4 and 5 blocks of free edge, and of a corner open under a roof.";
+  public string Description => "Color of the roof's edge on annexes with 4 and 5 blocks of free edge, and of a corner open under a roof.";
 
   /// <summary>The walls of the corner x ≥ 3, y ≥ 3 of a 5 × 5 house on the layers of its upper storey.</summary>
   private static IEnumerable<LilFaceRef> OpenCorner() =>
@@ -34,17 +34,17 @@ internal sealed class SmallAnnex : IPicture
   /// <inheritdoc/>
   public Sheet Layout(PictureBoxes boxes)
   {
-    Figure Annex(string scene, string heading, Vector3 centre) => new(heading, boxes.Now(scene))
+    Figure Annex(string scene, string heading, Vector3 center) => new(heading, boxes.Now(scene))
     {
-      Caption = "Edge roof-coloured: open to the sky above", CloseUp = new CloseUp(centre, 3),
+      Caption = "Edge roof-colored: open to the sky above", CloseUp = new CloseUp(center, 3),
     };
     var (corner, side) = (new Vector3(5.25f, 4.3f, 0), new Vector3(7.25f, 5.1f, 0));
     var open = new Figure("The same 2 × 2 m corner, walls missing under the roof", boxes.Now("open-corner"))
     {
-      Caption = "Edge wall-coloured: the roof closes the gap", CaptionColour = Palette.Red, CloseUp = new CloseUp(corner, 3),
+      Caption = "Edge wall-colored: the roof closes the gap", CaptionColor = Palette.Red, CloseUp = new CloseUp(corner, 3),
     };
     return new Sheet("A small annex has a roof band like a larger one",
-      "Walls 0.5 m, roofs 0.4 m thick, seen from outside, with a close-up beside each. Drawn from the library’s own boxes and colours.",
+      "Walls 0.5 m, roofs 0.4 m thick, seen from outside, with a close-up beside each. Drawn from the library’s own boxes and colors.",
       [
         new SheetRow("1. Annex in the corner of a taller house",
           [Annex("corner4", "2 × 2 m: free roof edge 2 + 2 = 4 blocks", corner), Annex("corner5", "2 × 3 m: free roof edge 2 + 3 = 5 blocks", corner)]),

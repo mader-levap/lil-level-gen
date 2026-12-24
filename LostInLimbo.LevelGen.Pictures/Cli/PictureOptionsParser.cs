@@ -8,7 +8,7 @@ internal static class PictureOptionsParser
   /// <summary>Usage text printed by <c>--help</c> and after invalid arguments.</summary>
   public const string Usage =
     """
-    Pictures of small Lost in Limbo scenes, drawn from the library's own boxes and colours.
+    Pictures of small Lost in Limbo scenes, drawn from the library's own boxes and colors.
 
     Usage:
       dotnet run --project LostInLimbo.LevelGen.Pictures -- list
@@ -28,13 +28,13 @@ internal static class PictureOptionsParser
                        only a-z, 0-9, '_' and '-'. The tool adds .svg and .png, .boxes.txt for boxes, .lilmap for map.
       --before FILE    draw only: boxes of an older library version, for pictures that show both.
       --no-png         draw only: no PNG.
-      --help           Show this text.
+      --help, -h       Show this text.
 
     Boxes of an older version: build the tool against that version's LostInLimbo.LevelGen folder (absolute path):
       dotnet run --project LostInLimbo.LevelGen.Pictures -p:LibraryDir=<folder> -- boxes <picture> --out before
     It writes before.boxes.txt, for --before.
 
-    Exit codes: 0 = written, 1 = invalid arguments or files.
+    Exit codes: 0 = done, also when only the PNG could not be made; 1 = invalid arguments or files.
     """;
 
   /// <summary>Parse the arguments.</summary>
@@ -84,7 +84,8 @@ internal static class PictureOptionsParser
       }
     }
     if (hasPicture && options.Picture.Length == 0) errors.Add("The name of a picture is missing.");
-    else if (hasPicture && PictureCatalog.Find(options.Picture) is null) errors.Add($"Unknown picture '{options.Picture}'. Known: {string.Join(", ", PictureCatalog.All.Select(picture => picture.Name))}.");
+    else if (hasPicture && PictureCatalog.Find(options.Picture) is null)
+      errors.Add($"Unknown picture '{options.Picture}'. Known: {string.Join(", ", PictureCatalog.All.Select(picture => picture.Name))}.");
     return new PictureParseResult(options, errors);
   }
 
@@ -97,7 +98,7 @@ internal static class PictureOptionsParser
   internal static bool IsFileName(string name) =>
     name.Length > 0 && name.All(character => char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character) || character is '_' or '-');
 
-  /// <summary>Reports an <c>--out</c> path whose file name isn't allowed; its folder may be anything.</summary>
+  /// <summary>Report an <c>--out</c> path whose file name isn't allowed; its folder may be anything.</summary>
   /// <param name="path">Value of <c>--out</c>.</param>
   /// <param name="errors">Receives the problem, if any.</param>
   private static void CheckFileName(string path, List<string> errors)

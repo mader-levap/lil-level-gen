@@ -39,5 +39,5 @@ public sealed class PaletteTests
   [InlineData("debug.fin.facade")]
   [InlineData("debug.fin.custom.#abc")]
   public void Of_UnknownFinish_Throws(string finish) =>
-    Assert.Contains("no colour", Assert.Throws<ArgumentException>(() => Palette.Of(finish)).Message);
+    Assert.Contains("no color", Assert.Throws<ArgumentException>(() => Palette.Of(finish)).Message);
 }

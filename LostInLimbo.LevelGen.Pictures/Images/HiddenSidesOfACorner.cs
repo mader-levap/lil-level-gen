@@ -21,7 +21,7 @@ internal sealed class HiddenSidesOfACorner : IPicture
   /// <summary>How far boxes are pulled apart: their distance from the origin grows by this part of it.</summary>
   private const float Spread = 0.6f;
 
-  /// <summary>Quarter turns that show the corner from outside.</summary>
+  /// <summary>Half a turn, in quarter turns: shows the corner from outside.</summary>
   private const int HalfTurn = 2;
 
   /// <inheritdoc/>
@@ -55,7 +55,7 @@ internal sealed class HiddenSidesOfACorner : IPicture
     { Width = 1100, FigureHeight = 480 };
   }
 
-  /// <summary>Boxes moved away from the origin, those of one piece together.</summary>
+  /// <summary>Boxes moved away from the origin, those of one piece together, by <see cref="Spread"/> of its middle's distance.</summary>
   private static IReadOnlyList<SceneBox> PulledApart(IReadOnlyList<SceneBox> boxes) =>
     boxes.GroupBy(box => box.Piece).SelectMany(piece =>
     {

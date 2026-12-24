@@ -216,7 +216,9 @@ public sealed class SceneTests
   {
     // Assert: each mistake names what is wrong.
     Assert.Contains("needs a scene", Assert.Throws<ArgumentException>(() => Scene.BuildMap([], 10)).Message);
-    Assert.Equal("gap", Assert.Throws<ArgumentOutOfRangeException>(() => Scene.BuildMap([House()], -1)).ParamName);
+    var negative = Assert.Throws<ArgumentOutOfRangeException>(() => Scene.BuildMap([House()], -1));
+    Assert.Equal("gap", negative.ParamName);
+    Assert.Contains("at least 0", negative.Message); // one scene needs no gap
     Assert.Contains($"at least {Scene.MinGap}", Assert.Throws<ArgumentOutOfRangeException>(() => Scene.BuildMap([House(), House()], Scene.MinGap - 1)).Message);
     Assert.Contains("'nothing' is empty", Assert.Throws<InvalidOperationException>(() => Scene.BuildMap([House(), new Scene("nothing")], 10)).Message);
   }

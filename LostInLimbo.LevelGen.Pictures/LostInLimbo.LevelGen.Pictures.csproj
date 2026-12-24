@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Pictures for docs and questions: builds small scenes with the library and draws its real boxes and colours as SVG.
+    Pictures for docs and questions: builds small scenes with the library and draws its real boxes and colors as SVG.
     See the "Pictures" section of README.md for the command line.
   -->
   <PropertyGroup>

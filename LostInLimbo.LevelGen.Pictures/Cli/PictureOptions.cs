@@ -3,7 +3,7 @@ namespace LostInLimbo.LevelGen.Pictures.Cli;
 /// <summary>What the tool is asked to do.</summary>
 internal enum EnPictureCommand
 {
-  /// <summary>Print the usage.</summary>
+  /// <summary>Print the usage. Also the default, kept when the command isn't valid.</summary>
   Help,
 
   /// <summary>List the pictures.</summary>
@@ -28,10 +28,10 @@ internal sealed record PictureOptions
   /// <summary>Name of the picture; empty for commands without one.</summary>
   public string Picture { get; init; } = "";
 
-  /// <summary>File to write, without extension; null for the default.</summary>
+  /// <summary>Path of the file to write, without extension; null for the default.</summary>
   public string? Out { get; init; }
 
-  /// <summary>File with boxes of an older library version; null for none.</summary>
+  /// <summary>Path of the file with boxes of an older library version, with extension; null for none.</summary>
   public string? Before { get; init; }
 
   /// <summary>Whether to make a PNG beside the SVG.</summary>
@@ -40,5 +40,5 @@ internal sealed record PictureOptions
 
 /// <summary>Options and what was wrong with the arguments.</summary>
 /// <param name="Options">The options; incomplete when there are errors.</param>
-/// <param name="Errors">Every problem; empty when the arguments are fine.</param>
+/// <param name="Errors">The problems; empty when the arguments are fine. After a bad command the rest isn't checked.</param>
 internal sealed record PictureParseResult(PictureOptions Options, IReadOnlyList<string> Errors);
