@@ -82,6 +82,8 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 
   ![Notch fillers: the notch panels leave, the edge rule (one rectangle per core quadrant), the fillers of a room corner, and cutting back](img/notch-fillers.svg) Its source is `Cells`: the cells owning every face it was computed from, so incremental realization redoes it when any of them changes.
 
+- **Seams.** Where two looks meet along a surface without a boundary between them, a seam piece covers the joint: one per grid edge and side, 1 m long, from the dominant of the two themes. A threshold does the same under a door, where a gap is left between the floors and the frame; it fills the whole thickness of the wall. Rules: `UNDERTAKING_04.md`, Theme borders and Realization with the catalog.
+
 ### D8. Asset authoring conventions (contract with art)
 
 - 1 m module.
@@ -217,7 +219,7 @@ Some map objects belong together. `LilMap.ObjectLinks` is an object list like th
 - **Chunks** of 16×16×4 (first 16³): maps are wide and low, so flat chunks waste little height (padding ≤ 3 cells, the face-only roof layer stays small) and every per-chunk array stays below the Large Object Heap threshold. In a finite, mostly filled map their main value is growth without knowing the extent, uniform addressing independent of history, and per-chunk bookkeeping later (editor redraws, copy-on-write, parallel work); free empty volume is a bonus. Lookup by dictionary, every enumeration in (Z, Y, X) order; serialization skips all-default chunks so the format is canonical. A single dense box per space and variable-size regions were rejected (no growth without copying; regions need layout management that depends on history).
 - **Step consistency:** `GENERATOR.md` requires valid data after every step. With fractal builders a step is naturally "expand one area", so an unexpanded area must be valid output too (e.g. drawn as a placeholder box). Areas carry a state for this.
 - **Map steps plan, then write:** cancellation is checked only before a step's first write, so it never interrupts a write and the map never needs a reset.
-- **Public map validation:** `LevelMapValidation` (the editor app validates after edits and loads); stages gate later checks; `Enabled` only switches the run during generation.
+- **Public map validation:** `LevelMapValidation` (the editor app validates after edits and loads); stages gate later checks, the last one compares the map with the world's theme catalog when there is one; `Enabled` only switches the run during generation.
 - **Map issues point at cells and faces** (space + box or face rect), not only at objects; one code per check, capped per code, reported in a deterministic order.
 - **Loading is hardened, not validated:** a corrupt file fails with `InvalidDataException` (allocations bounded by the bytes present, ids assigned by position, canonical chunks); `LevelMapEditor` checks the references it indexes with when built on a loaded map; full validation stays separate so broken maps can be kept for debugging.
 - **Coordinates:** cell `(x, y, z)` covers `[x, x+1) × [y, y+1) × [z, z+1)` metres in its space. The floor slab of a cell is its -Z face. Z is up.

@@ -390,6 +390,10 @@ internal static class MapGeometryChecks
       return;
     }
 
+    if (face.BoundaryType == 0 && face.Dominant is { } dominant)
+      issues.Error(EnIssueCode.MapFaceOpenDominant,
+        $"{FaceName(spaceId, faceRef)} has no boundary but names side {dominant} as dominant.", LilIssueSubject.Face(spaceId, faceRef));
+
     if (solidA || solidB)
     {
       var solidSide = solidA ? EnFaceSide.A : EnFaceSide.B;

@@ -39,6 +39,15 @@ internal sealed class PieceAssets
   /// <summary>What stands in for an asset that is missing or doesn't fit.</summary>
   public PieceAsset Missing { get; }
 
+  /// <summary>An opening or dressing as it stands: a part or twin of the chosen one (<see cref="OpeningParts.Standing"/>).</summary>
+  /// <param name="chosen">The chosen asset.</param>
+  /// <param name="joined">Sides on which the opening is joined to others.</param>
+  /// <param name="isTurned">Whether the asset is turned round.</param>
+  /// <param name="isMirrored">Whether the opening is mirrored.</param>
+  /// <returns>The asset.</returns>
+  public PieceAsset Standing(PieceAsset chosen, JoinedSides joined, bool isTurned, bool isMirrored) =>
+    Of(OpeningParts.Standing(_catalog.Assets.Assets, chosen.Key, joined, isTurned, isMirrored));
+
   /// <summary>An asset by its key.</summary>
   /// <param name="key">The key.</param>
   /// <returns>The asset, the same object for the same key.</returns>

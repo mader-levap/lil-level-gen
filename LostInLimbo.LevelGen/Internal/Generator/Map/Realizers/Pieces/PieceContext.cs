@@ -119,12 +119,18 @@ internal sealed class PieceContext
       new Vector3(span.SizeU, depth, span.SizeV), new LilPieceMaterials(material, 0, 0));
   }
 
-  /// <summary>Add a piece to the map.</summary>
+  /// <summary>
+  /// Add a piece to the map; none when its position lies beyond the coordinate limits. That happens on the outer surface of a
+  /// boundary on the outermost plane of a space, where no cell is that one could see it from.
+  /// </summary>
   /// <param name="piece">The piece.</param>
   /// <param name="spaceId">Id of its space.</param>
   /// <param name="source">What it is made from.</param>
-  public void Add(PieceData piece, int spaceId, LilPieceSource source) =>
+  public void Add(PieceData piece, int spaceId, LilPieceSource source)
+  {
+    if (!CoordinateLimits.IsPositionInLimits(piece.Position)) return;
     Editor.AddPiece(piece.KeyId, piece.Variant, spaceId, piece.Position, piece.Rotation, piece.Scale, source, piece.Materials);
+  }
 
   #region Sources
 

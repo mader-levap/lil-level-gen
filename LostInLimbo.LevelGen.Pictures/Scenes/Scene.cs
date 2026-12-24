@@ -4,6 +4,8 @@ using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
@@ -47,6 +49,9 @@ internal sealed class Scene
   /// <summary>Openings in the order added; checked against the panels when the map is built.</summary>
   private readonly List<(LilFaceRect Rect, EnOpeningKind Kind)> _openings = [];
 
+  /// <summary>Finishes that replace the usual ones, by face and side.</summary>
+  private readonly Dictionary<(LilFaceRef Face, EnFaceSide Side), string> _paint = new();
+
   /// <summary>Create an empty scene.</summary>
   /// <param name="name">Name, unique in its picture; without white space, which separates the fields of a <see cref="BoxFile"/>.</param>
   /// <exception cref="ArgumentException">The name is empty or has white space.</exception>
@@ -59,6 +64,12 @@ internal sealed class Scene
 
   /// <summary>Name of the scene.</summary>
   public string Name { get; }
+
+  /// <summary>
+  /// Whether its boxes include seams and thresholds. A door's box then starts where its frame does instead of on the floor's plane, so
+  /// it doesn't hide the threshold.
+  /// </summary>
+  public bool ShowsSeams { get; init; }
 
   /// <summary>Add walls and slabs.</summary>
   /// <param name="faces">Their faces; none may be there already.</param>
@@ -95,6 +106,19 @@ internal sealed class Scene
     return this;
   }
 
+  /// <summary>Give one side of walls or slabs a color of its own.</summary>
+  /// <param name="faces">Their faces; one without a panel when the map is built has no effect.</param>
+  /// <param name="side">The side: A toward minus, B toward plus.</param>
+  /// <param name="color">The color, <c>#rrggbb</c>.</param>
+  /// <returns>This scene.</returns>
+  /// <exception cref="ArgumentException">The color isn't <c>#rrggbb</c>.</exception>
+  public Scene Paint(IEnumerable<LilFaceRef> faces, EnFaceSide side, string color)
+  {
+    var finish = SceneFinish.Custom(color);
+    foreach (var face in faces) _paint[(face, side)] = finish;
+    return this;
+  }
+
   /// <summary>Cut a hole, door or window.</summary>
   /// <param name="rect">Its faces; each must have a panel, all of one type. Checked when the map is built, not here.</param>
   /// <param name="kind">Its kind.</param>
@@ -114,16 +138,17 @@ internal sealed class Scene
   /// <exception cref="InvalidOperationException">The scene is empty, or an opening lies where a panel is missing or types mix.</exception>
   public IReadOnlyList<SceneBox> Boxes()
   {
-    return BoxesOf(BuildMap([this], 0));
+    return BoxesOf(BuildMap([this], 0), ShowsSeams);
   }
 
   /// <summary>The boxes of a realized map's pieces, as <see cref="Boxes"/> gives them.</summary>
   /// <param name="map">A map from <see cref="BuildMap"/>.</param>
+  /// <param name="showsSeams">Whether to include seams and thresholds (<see cref="ShowsSeams"/>).</param>
   /// <returns>The boxes, in the order of the pieces.</returns>
-  public static IReadOnlyList<SceneBox> BoxesOf(LilMap map)
+  public static IReadOnlyList<SceneBox> BoxesOf(LilMap map, bool showsSeams = false)
   {
     var strips = map.Pieces.Where(piece => IsRimStrip(map, piece)).ToLookup(piece => piece.Source);
-    return map.Pieces.SelectMany((piece, index) => ToBoxes(map, piece, strips[piece.Source]).Select(box => box with { Piece = index })).ToList();
+    return map.Pieces.SelectMany((piece, index) => ToBoxes(map, piece, strips[piece.Source], showsSeams).Select(box => box with { Piece = index })).ToList();
   }
 
   /// <summary>
@@ -161,7 +186,8 @@ internal sealed class Scene
       foreach (var face in scene._order)
       {
         var (finishA, finishB) = Finishes(face, inside);
-        panels.Add((Shift(face, shift), scene._panels[face], finishA, finishB));
+        panels.Add((Shift(face, shift), scene._panels[face],
+          scene._paint.GetValueOrDefault((face, EnFaceSide.A), finishA), scene._paint.GetValueOrDefault((face, EnFaceSide.B), finishB)));
       }
       extents.Add(Bounds(scene._order.Select(face => Shift(face, shift))));
       foreach (var (rect, kind) in scene._openings)
@@ -283,12 +309,14 @@ internal sealed class Scene
     piece.Source.Kind == EnPieceSource.Opening ? map.Openings[piece.Source.Id - 1].Rect : piece.Source.Rect;
 
   /// <summary>
-  /// The boxes of a piece: one, or a panel's two halves when its sides' finishes differ; none for rim strips and for the
-  /// parts of a door besides its own model, which stands for all of it.
+  /// The boxes of a piece: one, or a panel's two halves when its sides' finishes differ; none for rim strips, for seams unless
+  /// shown, and for the parts of a door besides its own model, which stands for all of it.
   /// </summary>
-  private static IEnumerable<SceneBox> ToBoxes(LilMap map, LilPiece piece, IEnumerable<LilPiece> strips)
+  private static IEnumerable<SceneBox> ToBoxes(LilMap map, LilPiece piece, IEnumerable<LilPiece> strips, bool showsSeams)
   {
     string Finish(ushort finish) => map.Strings[map.Finishes[finish].Key];
+    if (DebugThemeCatalog.Shared.Assets.Assets.TryGetValue(map.Strings[piece.AssetKey], out var drawn) && drawn.Kind == EnThmAssetKind.Seam)
+      return showsSeams ? SeamBoxes(map, piece, drawn) : [];
     if (RectOf(map, piece) is not { } rect)
       return
       [
@@ -317,7 +345,7 @@ internal sealed class Scene
       return
       [
         new SceneBox(EnBoxKind.Opening,
-          PanelFrame.ToWorld(normal, rect.Plane - half, MathF.Max(u, rect.MinU + trim.MinU), isDoor ? rect.MinV : MathF.Max(v, rect.MinV + trim.MinV)),
+          PanelFrame.ToWorld(normal, rect.Plane - half, MathF.Max(u, rect.MinU + trim.MinU), isDoor && !showsSeams ? rect.MinV : MathF.Max(v, rect.MinV + trim.MinV)),
           PanelFrame.ToWorld(normal, rect.Plane + half, MathF.Min(u + width, rect.MaxU - trim.MaxU), MathF.Min(v + height, rect.MaxV - trim.MaxV)),
           name, name, name),
       ];
@@ -347,6 +375,28 @@ internal sealed class Scene
       new SceneBox(EnBoxKind.Panel, min, planeMax, minus, minus, minus) { HiddenSides = hidden | plusSide },
       new SceneBox(EnBoxKind.Panel, planeMin, max, plus, plus, plus) { HiddenSides = hidden | minusSide },
     ];
+  }
+
+  /// <summary>
+  /// The two halves of a seam's box, each in its own material: before and behind the edge, or for a threshold on the two sides of
+  /// the wall.
+  /// </summary>
+  private static IEnumerable<SceneBox> SeamBoxes(LilMap map, LilPiece piece, ThmAsset asset)
+  {
+    var (min, max) = (asset.BoxMin!.Value, asset.BoxMax!.Value); // the debug theme's seams have one
+    var middle = (min + max) / 2;
+    var isThreshold = piece.Source.Kind == EnPieceSource.Opening;
+    var (firstMax, secondMin) = isThreshold ? (max with { Y = middle.Y }, min with { Y = middle.Y }) : (max with { Z = middle.Z }, min with { Z = middle.Z });
+    return [Half(min, firstMax, piece.Materials.M0), Half(secondMin, max, piece.Materials.M1)];
+
+    SceneBox Half(Vector3 low, Vector3 high, ushort material)
+    {
+      var (a, b) = (InMap(low), InMap(high));
+      var finish = map.Strings[map.Finishes[material].Key];
+      return new SceneBox(EnBoxKind.Seam, Vector3.Min(a, b), Vector3.Max(a, b), finish, finish, finish);
+    }
+
+    Vector3 InMap(Vector3 local) => piece.Position + Vector3.Transform(local * piece.Scale, piece.Rotation);
   }
 
   /// <summary>

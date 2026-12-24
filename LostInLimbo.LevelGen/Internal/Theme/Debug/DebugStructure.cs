@@ -24,6 +24,9 @@ internal static class DebugStructure
   /// <summary>Flags of walls and slabs.</summary>
   public const EnBoundaryFlags ShellFlags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable;
 
+  /// <summary>Width and height of a seam, meters.</summary>
+  private const float SeamWidth = 0.06f, SeamHeight = 0.01f;
+
   /// <summary>Both axes along a surface.</summary>
   private const EnThmAxes Flat = EnThmAxes.X | EnThmAxes.Z;
 
@@ -62,7 +65,10 @@ internal static class DebugStructure
     });
     foreach (var key in new[] { DebugKeys.FloorSeam, DebugKeys.WallSeam, DebugKeys.CeilingSeam })
       yield return new(key, Seam(DebugMaterials.FromPiece("first", "second")));
-    yield return new(DebugKeys.ThresholdSeam, Seam(DebugMaterials.Fixed(DebugMaterials.Threshold)));
+    yield return new(DebugKeys.ThresholdSeam, Seam(DebugMaterials.Fixed(DebugMaterials.Threshold)) with
+    {
+      Stretch = AllAxes, BoxMin = new Vector3(0f, -0.5f, 0f), BoxMax = new Vector3(1f, 0.5f, 1f),
+    });
 
     foreach (var shape in new[] { EnFeatureShape.Straight, EnFeatureShape.UTurn, EnFeatureShape.Spiral })
       yield return new(DebugKeys.Stairs(shape), Feature(new ThmFits { FeatureKinds = [EnFeatureKind.Stairs], Shapes = [shape] }, DebugMaterials.Stairs));
@@ -75,10 +81,11 @@ internal static class DebugStructure
     Kind = EnThmAssetKind.HalfPanel, Tags = [DebugKeys.OriginTag], Stretch = stretch, Fits = fits, MaterialSlots = DebugMaterials.FromPiece("front"),
   };
 
-  /// <summary>A seam.</summary>
+  /// <summary>A flat strip along one edge.</summary>
   private static ThmAsset Seam(IReadOnlyList<ThmMaterialSlot> slots) => new()
   {
     Kind = EnThmAssetKind.Seam, Tags = [DebugKeys.OriginTag], MaterialSlots = slots,
+    BoxMin = new Vector3(0f, 0f, -SeamWidth / 2), BoxMax = new Vector3(1f, SeamHeight, SeamWidth / 2),
   };
 
   /// <summary>Stairs or a ladder: a unit box with its pivot at the middle of the near bottom edge, scaled to the feature.</summary>

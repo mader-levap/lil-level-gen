@@ -102,7 +102,15 @@ internal static class RealizerMaps
     Assert.Single(map.Pieces, piece => piece.Source.Kind == kind && piece.Source.Id == id);
 
   /// <summary>Whether a piece closes a notch between panels.</summary>
-  public static bool IsNotchFiller(LilPiece piece) => piece.Source.Kind == EnPieceSource.Cells;
+  public static bool IsNotchFiller(LilPiece piece) => piece.Source.Kind == EnPieceSource.Cells && !IsSeam(piece);
+
+  /// <summary>
+  /// Whether a piece is a seam between two looks: never scaled, unlike a filler, which is thinner than a cell along two axes.
+  /// </summary>
+  public static bool IsSeam(LilPiece piece) => piece.Source.Kind == EnPieceSource.Cells && piece.Scale == Vector3.One;
+
+  /// <summary>The seams between looks.</summary>
+  public static LilPiece[] SeamsOf(LilMap map) => map.Pieces.Where(IsSeam).ToArray();
 
   /// <summary>Whether a piece is a strip on a visible rim: it lies across the plane it comes from.</summary>
   public static bool IsRimStrip(LilMap map, LilPiece piece) =>

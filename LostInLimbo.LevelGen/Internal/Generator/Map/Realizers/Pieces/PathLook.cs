@@ -3,6 +3,8 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Theme;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 
@@ -14,6 +16,12 @@ internal sealed record PanelLook(PieceAsset? TwoSided, PieceAsset? Half, PieceAs
 {
   /// <summary>No panels.</summary>
   public static readonly PanelLook None = new(null, null, null);
+
+  /// <summary>Whether another set names the same panels. Compares by object: there is one per asset key.</summary>
+  /// <param name="other">The other set.</param>
+  /// <returns>True when all three are the same.</returns>
+  public bool IsSameAs(PanelLook other) => ReferenceEquals(this, other)
+    || ReferenceEquals(TwoSided, other.TwoSided) && ReferenceEquals(Half, other.Half) && ReferenceEquals(Fill, other.Fill);
 }
 
 /// <summary>The default look of a theme path as entries of a map's tables; looked up on first use.</summary>
@@ -47,6 +55,7 @@ internal sealed class PathLook
     _panels = new PanelLook?[map.BoundaryTypes.Count];
     Mass = assets.OfOptional(defaults.Mass);
     Filler = assets.OfOptional(defaults.Filler);
+    Threshold = assets.OfOptional(defaults.Seams?.Threshold);
   }
 
   /// <summary>Panel of a solid cell's bare surface; null when the path names none.</summary>
@@ -54,6 +63,16 @@ internal sealed class PathLook
 
   /// <summary>Notch filler; null when the path names none.</summary>
   public PieceAsset? Filler { get; }
+
+  /// <summary>Threshold under a doorway; null when the path names none.</summary>
+  public PieceAsset? Threshold { get; }
+
+  /// <summary>The seam between two surfaces in one plane.</summary>
+  /// <param name="normal">Normal of the plane.</param>
+  /// <param name="side">The side of it they face.</param>
+  /// <returns>The one for floors, ceilings or walls; null when the path names none.</returns>
+  public PieceAsset? SeamOf(EnDimension normal, EnFaceSide side) => _assets.OfOptional(
+    normal != EnDimension.Z ? _defaults.Seams?.Wall : side == EnFaceSide.B ? _defaults.Seams?.Floor : _defaults.Seams?.Ceiling);
 
   /// <summary>The default material of a surface.</summary>
   /// <param name="role">Its role.</param>
@@ -72,9 +91,7 @@ internal sealed class PathLook
   /// <param name="isSecret">Whether it is disguised.</param>
   /// <returns>The asset; null when the path names none.</returns>
   public PieceAsset? OpeningOf(EnOpeningKind kind, EnBoundaryRole role, bool isSecret) =>
-    (isSecret ? _defaults.SecretOpenings : _defaults.Openings).TryGetValue(kind, out var roles) && roles.TryGetValue(role, out var key)
-      ? _assets.Of(key)
-      : null;
+    _assets.OfOptional(DefaultKeys.OpeningOf(_defaults, kind, role, isSecret));
 
   /// <summary>The default asset of a feature: by its shape, otherwise by its kind.</summary>
   /// <param name="kind">Its kind.</param>

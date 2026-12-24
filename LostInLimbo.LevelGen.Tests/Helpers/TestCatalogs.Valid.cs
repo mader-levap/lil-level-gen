@@ -152,6 +152,7 @@ internal static partial class TestCatalogs
       ["mass"] = new() { Kind = EnThmAssetKind.HalfPanel, MaterialSlots = PieceSlots(1) },
       ["filler"] = new() { Kind = EnThmAssetKind.Filler, Stretch = EnThmAxes.X | EnThmAxes.Y | EnThmAxes.Z, MaterialSlots = PieceSlots(3) },
       ["seam"] = new() { Kind = EnThmAssetKind.Seam, MaterialSlots = PieceSlots(2) },
+      ["threshold"] = new() { Kind = EnThmAssetKind.Seam, MaterialSlots = PieceSlots(2), Stretch = EnThmAxes.X | EnThmAxes.Y | EnThmAxes.Z },
       ["stairs"] = new()
       {
         Kind = EnThmAssetKind.Feature, Stretch = EnThmAxes.X, BoxMin = Vector3.Zero, BoxMax = new Vector3(1f, 3f, 3f),
@@ -313,7 +314,7 @@ internal static partial class TestCatalogs
       Openings = Openings((EnOpeningKind.Doorway, "door"), (EnOpeningKind.Window, "window")),
       SecretOpenings = Openings((EnOpeningKind.Doorway, "door.secret")),
       Filler = "filler",
-      Seams = new ThmSeamDefaults { Floor = "seam", Threshold = "seam" },
+      Seams = new ThmSeamDefaults { Floor = "seam", Threshold = "threshold" },
       Features = new ThmFeatureDefaults
       {
         ByShape = new Dictionary<EnFeatureShape, string> { [EnFeatureShape.Straight] = "stairs" },

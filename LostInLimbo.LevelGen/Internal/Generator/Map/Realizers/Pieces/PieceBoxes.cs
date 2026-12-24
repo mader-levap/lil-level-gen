@@ -12,7 +12,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 /// <summary>What a piece is to the search for hidden sides (see <see cref="PieceBoxes"/>).</summary>
 internal enum EnPieceShape : byte
 {
-  /// <summary>Nothing that covers or can be covered: a feature, an entity, a part of an opening, a stand-in for a missing asset.</summary>
+  /// <summary>Nothing that covers or can be covered: a feature, an entity, a part of an opening, a seam, a stand-in for a missing asset.</summary>
   None = 0,
 
   /// <summary>Both sides of a wall or slab: its face by the boundary's thickness.</summary>
@@ -96,6 +96,7 @@ internal sealed class PieceBoxes
   /// <returns>The range; null for a piece that covers nothing and can't be covered.</returns>
   public ChunkRange? RangeOf(LilPiece piece, int grow)
   {
+    if (piece.Source.Kind == EnPieceSource.Cells && KindOf(piece.AssetKey) == EnThmAssetKind.Seam) return null;
     if (piece.Source.Kind == EnPieceSource.Cells) return ChunkRange.Of(piece.Position, piece.Position + piece.Scale, grow);
     if (RectOf(piece.Source) is not { } rect) return null;
     return ChunkRange.Of(PanelFrame.ToWorld(rect.Axis, rect.Plane - MaxHalfDepth, rect.MinU, rect.MinV),

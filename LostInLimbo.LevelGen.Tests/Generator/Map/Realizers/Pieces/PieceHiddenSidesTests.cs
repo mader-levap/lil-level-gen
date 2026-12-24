@@ -665,23 +665,24 @@ public sealed class PieceHiddenSidesTests
     [Fact]
     public void WideWindow_EditFarFromItsPosition_ReachesItsWallFill()
     {
-      // Arrange: A 40 m wide opening with a small window in the middle, over a row of walls that hides the bottom of the wall fill
-      // beside it. The fill on side A reaches from chunk 1, where its position is, into chunk 0.
+      // Arrange: A 40 m wide opening with a small window in the middle, next to a column of walls that hides the end of the wall fill
+      // beside it. The fill on side A reaches from chunk 2, where its position is, through chunk 1 to the edge of chunk 0.
       var plan = new Plan();
-      plan.Fill(EnDimension.Y, 4, 0, -1, 42, 4, plan.Wall).Fill(EnDimension.Z, 0, 0, 4, 42, 2, plan.Slab);
-      plan.Cut(new LilFaceRect(EnDimension.Y, 4, 1, 0, 40, 2), default);
+      plan.Fill(EnDimension.Y, 4, 14, 0, 44, 3, plan.Wall);
+      plan.Cut(new LilFaceRect(EnDimension.Y, 4, 16, 0, 40, 2), default);
       plan.Realize();
-      LilPiece Fill() => Assert.Single(plan.Map.Pieces, piece => plan.IsWallFill(piece) && SpanOf(piece) is { Side: EnFaceSide.A, Span: { MinU: 1, SizeV: > 1 } });
+      LilPiece Fill() => Assert.Single(plan.Map.Pieces, piece => plan.IsWallFill(piece) && SpanOf(piece) is { Side: EnFaceSide.A, Span: { MinU: 16, SizeV: > 1 } });
+      const EnPieceSides towardMinX = EnPieceSides.MaxX; // the fill faces −Y, so it is turned round
       var fill = Fill();
-      Assert.True(fill.Position.X > 16, $"The fill's position is {fill.Position}.");
-      Assert.True((plan.HiddenOf(fill) & EnPieceSides.MinZ) != 0, $"Before: hidden {plan.HiddenOf(fill)}.");
+      Assert.True(fill.Position.X > 32, $"The fill's position is {fill.Position}.");
+      Assert.True((plan.HiddenOf(fill) & towardMinX) != 0, $"Before: hidden {plan.HiddenOf(fill)}.");
 
-      // Act: Turn the wall under its far end, in chunk 0, into glass.
-      RealizeAfter(plan, () => plan.Fill(EnDimension.Y, 4, 2, -1, 1, 1, plan.Glass));
+      // Act: Turn the walls at its far end, in chunk 0, into glass.
+      RealizeAfter(plan, () => plan.Fill(EnDimension.Y, 4, 15, 0, 1, 2, plan.Glass));
 
-      // Assert: The fill isn't redone, but has a strip on its bottom.
+      // Assert: The fill isn't redone, but has a strip at that end.
       Assert.True(ReferenceEquals(fill, Fill()), "The fill should not be redone.");
-      Assert.True((plan.HiddenOf(fill) & EnPieceSides.MinZ) == 0, $"After: hidden {plan.HiddenOf(fill)}.");
+      Assert.True((plan.HiddenOf(fill) & towardMinX) == 0, $"After: hidden {plan.HiddenOf(fill)}.");
       AssertLikeFull(plan);
     }
 

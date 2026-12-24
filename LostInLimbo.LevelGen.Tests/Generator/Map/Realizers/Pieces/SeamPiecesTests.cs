@@ -1,0 +1,550 @@
+using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme.En;
+using LostInLimbo.LevelGen.Data.Theme.Themes;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
+using LostInLimbo.LevelGen.Internal.Theme.Debug;
+using static LostInLimbo.LevelGen.Tests.Generator.Map.Realizers.RealizerMaps;
+using Catalog = LostInLimbo.LevelGen.Tests.Helpers.TestCatalogs.Realizer;
+
+namespace LostInLimbo.LevelGen.Tests.Generator.Map.Realizers.Pieces;
+
+/// <summary>Tests of <see cref="SeamPieces"/>: where the look of a surface changes, what hides that, and what the seam looks like.</summary>
+public sealed class SeamPiecesTests
+{
+  #region Helpers
+
+  /// <summary>Both sides of planes, with the axis across which the look changes.</summary>
+  public static TheoryData<EnDimension, EnDimension, EnFaceSide> Surfaces
+  {
+    get
+    {
+      var data = new TheoryData<EnDimension, EnDimension, EnFaceSide>();
+      foreach (var normal in Enum.GetValues<EnDimension>())
+        foreach (var across in Enum.GetValues<EnDimension>().Where(axis => axis != normal))
+          foreach (var side in Enum.GetValues<EnFaceSide>())
+            data.Add(normal, across, side);
+      return data;
+    }
+  }
+
+  /// <summary>Both sides of a floor slab, and of a wall.</summary>
+  private static readonly EnFaceSide[] Sides = [EnFaceSide.A, EnFaceSide.B];
+
+  /// <summary>
+  /// Rooms of two themes that meet at plane 0 of an axis, and two faces in line on plane 0 of another one, one in each room: with the
+  /// edge between them at the origin.
+  /// </summary>
+  private static ThemePlan Pair(EnDimension normal, EnDimension across, Catalog? catalog = null, string? after = Catalog.Other, ushort? type = null)
+  {
+    var plan = new ThemePlan(catalog?.Create()).Split(across, Catalog.Main, after);
+    return FillPair(plan, normal, across, type ?? (normal == EnDimension.Z ? plan.Slab : plan.Wall));
+  }
+
+  /// <summary>Put a boundary on the two faces beside the edge at the origin.</summary>
+  private static ThemePlan FillPair(ThemePlan plan, EnDimension normal, EnDimension across, ushort type)
+  {
+    var isAlongU = across == normal.GetU();
+    return plan.Fill(normal, 0, isAlongU ? -1 : 0, isAlongU ? 0 : -1, isAlongU ? 2 : 1, isAlongU ? 1 : 2, type);
+  }
+
+  /// <summary>Two floors that meet at the plane X = 0, between y = 0 and 1.</summary>
+  private static ThemePlan Floors(Catalog? catalog = null) => Pair(EnDimension.Z, EnDimension.X, catalog);
+
+  /// <summary>The way a seam's surface faces.</summary>
+  private static (EnDimension Normal, EnFaceSide Side) SurfaceOf(LilPiece seam)
+  {
+    var facing = FacingOf(seam);
+    var normal = MathF.Abs(facing.X) > 0.5f ? EnDimension.X : MathF.Abs(facing.Y) > 0.5f ? EnDimension.Y : EnDimension.Z;
+    return (normal, Vector3.Dot(facing, Unit(normal)) > 0 ? EnFaceSide.B : EnFaceSide.A);
+  }
+
+  /// <summary>Assert which sides of the planes of one normal have a seam, one each.</summary>
+  private static void AssertSides(ThemePlan plan, EnDimension normal, params EnFaceSide[] expected) =>
+    Assert.Equal(expected, SeamsOf(plan.Map).Select(SurfaceOf).Where(at => at.Normal == normal).Select(at => at.Side).Order());
+
+  #endregion
+
+  #region Looks
+
+  /// <summary>What a seam looks like, and which looks need one.</summary>
+  public sealed class LookTests
+  {
+    [Theory]
+    [MemberData(nameof(Surfaces), MemberType = typeof(SeamPiecesTests))]
+    public void TwoThemes_MeetInASeam_WithEachSidesMaterialOnItsSide(EnDimension normal, EnDimension across, EnFaceSide side)
+    {
+      // Act: Realize two faces in line.
+      var plan = Pair(normal, across).Realize();
+
+      // Assert: One seam on each side of the plane; this side's lies on the surface at the edge, along it, never scaled.
+      Assert.Equal(2, SeamsOf(plan.Map).Length);
+      var seam = Assert.Single(SeamsOf(plan.Map), piece => SurfaceOf(piece) == (normal, side));
+      var half = (normal == EnDimension.Z ? ThemePlan.SlabThickness : ThemePlan.WallThickness) / 2;
+      Assert.True(Near(seam.Position, half * PanelFrame.SignOf(side) * Unit(normal)), $"At {seam.Position}.");
+      var along = Vector3.Transform(Vector3.UnitX, seam.Rotation);
+      Assert.True(Near(along, Vector3.One - Unit(normal) - Unit(across)), $"Runs along {along}.");
+      Assert.Equal(Vector3.One, seam.Scale);
+
+      // Assert: The stronger theme's asset for that surface.
+      var key = normal != EnDimension.Z ? DebugKeys.WallSeam : side == EnFaceSide.B ? DebugKeys.FloorSeam : DebugKeys.CeilingSeam;
+      Assert.Equal(key, plan.KeyOf(seam));
+
+      // Assert: Material 0 is that of the face at the model's −Z side, 1 that of the one at +Z.
+      string[] materials = normal != EnDimension.Z ? [DebugKeys.Wallpaper, Catalog.OtherWallpaper]
+        : side == EnFaceSide.B ? [DebugKeys.WoodFloor, Catalog.OtherFloor] : [DebugKeys.Ceiling, Catalog.OtherCeiling];
+      if (Vector3.Dot(Vector3.Transform(Vector3.UnitZ, seam.Rotation), Unit(across)) < 0) Array.Reverse(materials);
+      Assert.Equal(materials, new[] { FinishKey(plan.Map, seam.Materials.M0), FinishKey(plan.Map, seam.Materials.M1) });
+      Assert.Equal(0, seam.Materials.M2);
+    }
+
+    [Fact]
+    public void LongerEdge_HasASeamPerCell()
+    {
+      // Arrange: Two floors that meet along four cells, across a chunk border.
+      var plan = new ThemePlan().Split(EnDimension.X, Catalog.Main, Catalog.Other);
+      plan.Fill(EnDimension.Z, 0, -2, -2, 4, 4, plan.Slab);
+
+      // Act/Assert: One per cell and side.
+      var seams = SeamsOf(plan.Realize().Map).Where(seam => SurfaceOf(seam).Side == EnFaceSide.B);
+      Assert.Equal([-2f, -1f, 0f, 1f], seams.Select(seam => seam.Position.Y).Order());
+    }
+
+    [Fact]
+    public void RoomsOfOneTheme_HaveNone_EvenWhenTheirLooksDiffer()
+    {
+      // Arrange: Eight rooms in a row, one cell each, whose panels have four looks per room.
+      var catalog = new Catalog().AddLooks(EnVariantScope.Area, Catalog.Slab, Catalog.Half).Create();
+      var plan = new ThemePlan(catalog);
+      for (var x = 0; x < 8; x++) plan.Area(new LilBox(new LilPoint(x, 0, -1), new LilPoint(1, 1, 2)));
+      plan.Fill(EnDimension.Z, 0, 0, 0, 8, 1, plan.Slab).Realize();
+      Assert.True(plan.Map.Pieces.Select(piece => piece.Variant).Distinct().Count() > 1, "The rooms should look different.");
+
+      // Act/Assert: The same material and panel everywhere.
+      Assert.Empty(SeamsOf(plan.Map));
+    }
+
+    [Fact]
+    public void ZoneWithItsOwnWallpaper_HasOneOnThatSideOnly()
+    {
+      // Arrange: A wall along a hall on side A; on side B a hall, then a bathroom with tiles.
+      var plan = new ThemePlan();
+      plan.Area(new LilBox(new LilPoint(-4, -4, 0), new LilPoint(8, 4, 1)));
+      plan.Area(new LilBox(new LilPoint(-4, 0, 0), new LilPoint(4, 4, 1)));
+      plan.Area(new LilBox(new LilPoint(0, 0, 0), new LilPoint(4, 4, 1)), subtheme: Catalog.Flat, zone: Catalog.Bath);
+      plan.Fill(EnDimension.Y, 0, -1, 0, 2, 1, plan.Wall).Realize();
+
+      // Assert: Only side B changes from paint to tiles.
+      AssertSides(plan, EnDimension.Y, EnFaceSide.B);
+    }
+
+    [Fact]
+    public void PaintedFace_IsFramed_OnThePaintedSide()
+    {
+      // Arrange: One room; a wall of 3 × 3 faces whose middle one is painted on side A.
+      var plan = new ThemePlan().Split(EnDimension.Y, Catalog.Main, Catalog.Main);
+      plan.Fill(EnDimension.Y, 0, 0, 0, 3, 3, plan.Wall).Fill(EnDimension.Y, 0, 1, 1, 1, 1, plan.Wall, finishA: plan.Editor.AddFinish("paint"));
+
+      // Act: Realize.
+      plan.Realize();
+
+      // Assert: Four seams around it, on that side.
+      AssertSides(plan, EnDimension.Y, EnFaceSide.A, EnFaceSide.A, EnFaceSide.A, EnFaceSide.A);
+    }
+
+    [Fact]
+    public void OtherPanelOfTheSameMaterial_HasOne()
+    {
+      // Arrange: Two themes that differ only in their panels.
+      var catalog = new Catalog();
+      catalog.OtherDefaults = catalog.Defaults with { Panels = catalog.OtherDefaults.Panels };
+
+      // Act/Assert: Seams on both sides.
+      AssertSides(Floors(catalog).Realize(), EnDimension.Z, EnFaceSide.A, EnFaceSide.B);
+    }
+
+    [Theory]
+    [InlineData(10, DebugKeys.FloorSeam)]
+    [InlineData(-10, Catalog.OtherSeam)]
+    public void Asset_ComesFromTheStrongerTheme(int lead, string expected)
+    {
+      // Arrange: The first theme's rank is 10; the other's is lower or higher.
+      var plan = Floors(new Catalog { OtherRank = 10 - lead });
+
+      // Act/Assert: Its seam on the floor.
+      Assert.Equal(expected, plan.KeyOf(SeamsOf(plan.Realize().Map).Single(seam => SurfaceOf(seam).Side == EnFaceSide.B)));
+    }
+
+    [Fact]
+    public void ChosenDominantSide_DoesntDecideIt()
+    {
+      // Arrange: Walls between rooms of the weaker theme on side B and the stronger on side A, beside walls with the stronger on both.
+      // Every face names side B.
+      var plan = new ThemePlan();
+      plan.Area(new LilBox(new LilPoint(-4, -4, 0), new LilPoint(8, 4, 1)));
+      plan.Area(new LilBox(new LilPoint(-4, 0, 0), new LilPoint(4, 4, 1)));
+      plan.Area(new LilBox(new LilPoint(0, 0, 0), new LilPoint(4, 4, 1)), Catalog.Other);
+      plan.Fill(EnDimension.Y, 0, -1, 0, 2, 1, plan.Wall, dominant: EnFaceSide.B).Realize();
+
+      // Assert: On side B the two rooms meet, and the stronger one decides.
+      var seam = Assert.Single(SeamsOf(plan.Map), piece => SurfaceOf(piece) == (EnDimension.Y, EnFaceSide.B));
+      Assert.Equal(DebugKeys.WallSeam, plan.KeyOf(seam));
+    }
+
+    [Fact]
+    public void StrongerThemeWithoutASeam_LeavesNone_EvenWhenTheOtherHasOne()
+    {
+      // Arrange: No floor seam in the stronger theme.
+      var catalog = new Catalog();
+      catalog.Defaults = catalog.Defaults with { Seams = catalog.Defaults.Seams! with { Floor = null } };
+
+      // Act/Assert: Only the ceiling's.
+      AssertSides(Floors(catalog).Realize(), EnDimension.Z, EnFaceSide.A);
+    }
+
+    [Theory]
+    [InlineData("no.such.asset")]
+    [InlineData(DebugKeys.Lock)]
+    public void KeyThatIsNoSeam_IsMissing_AsAThinStrip(string key)
+    {
+      // Arrange: A floor seam that isn't one.
+      var catalog = new Catalog();
+      catalog.Defaults = catalog.Defaults with { Seams = catalog.Defaults.Seams! with { Floor = key, Ceiling = null } };
+
+      // Act: Realize.
+      var plan = Floors(catalog).Realize();
+
+      // Assert: A stand-in along the edge.
+      var piece = Assert.Single(plan.Map.Pieces, piece => plan.KeyOf(piece) == DebugKeys.Missing);
+      Assert.Equal((EnPieceSource.Cells, new Vector3(1, PieceContext.MinDepth, PieceContext.MinDepth)), (piece.Source.Kind, piece.Scale));
+    }
+  }
+
+  #endregion
+
+  #region Places
+
+  /// <summary>Which edges can have a seam.</summary>
+  public sealed class PlaceTests
+  {
+    [Theory]
+    [MemberData(nameof(Surfaces), MemberType = typeof(SeamPiecesTests))]
+    public void BoundaryStandingOnTheEdge_HidesItOnItsSide(EnDimension normal, EnDimension across, EnFaceSide side)
+    {
+      // Arrange: A wall or slab on the edge, on one side of the plane.
+      var plan = Pair(normal, across);
+      var cell = new LilPoint(0, 0, 0).Move(normal, side == EnFaceSide.A ? -1 : 0);
+      var (_, u, v) = FaceAddressing.FromPoint(across, cell);
+      plan.Fill(across, 0, u, v, 1, 1, across == EnDimension.Z ? plan.Slab : plan.Wall);
+
+      // Act/Assert: Only the other side has its seam.
+      AssertSides(plan.Realize(), normal, side.Opposite());
+    }
+
+    [Fact]
+    public void RailingOnTheEdge_HidesItToo()
+    {
+      // Arrange: A railing between two floors.
+      var plan = Floors();
+      plan.Fill(EnDimension.X, 0, 0, 0, 1, 1, plan.Railing);
+
+      // Act/Assert: Only the ceilings' seam.
+      AssertSides(plan.Realize(), EnDimension.Z, EnFaceSide.A);
+    }
+
+    [Fact]
+    public void SurfacesAtDifferentHeights_HaveNone()
+    {
+      // Arrange: A thicker slab in the second room: a step on both sides.
+      var plan = Floors();
+      plan.Fill(EnDimension.Z, 0, 0, 0, 1, 1, plan.ThickSlab);
+
+      // Act/Assert: The step divides them.
+      Assert.Empty(SeamsOf(plan.Realize().Map));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    public void SolidCellOverAFace_BuriesTheEdgeOnItsSide(int x)
+    {
+      // Arrange: Solid ground above one of two floors.
+      var plan = Floors();
+      plan.Editor.SetCell(1, new LilPoint(x, 0, 0), LilCell.Solid());
+
+      // Act/Assert: Only the ceilings' seam.
+      AssertSides(plan.Realize(), EnDimension.Z, EnFaceSide.A);
+    }
+
+    [Fact]
+    public void SeeThroughWalls_AndRailings_HaveNone()
+    {
+      // Arrange: Glass walls and railings running on into another theme.
+      var glass = Pair(EnDimension.Y, EnDimension.X);
+      FillPair(glass, EnDimension.Y, EnDimension.X, glass.Glass);
+      var railing = Pair(EnDimension.Y, EnDimension.X);
+      FillPair(railing, EnDimension.Y, EnDimension.X, railing.Railing);
+
+      // Act/Assert: None.
+      Assert.Empty(SeamsOf(glass.Realize().Map));
+      Assert.Empty(SeamsOf(railing.Realize().Map));
+    }
+
+    [Fact]
+    public void WallThatGoesOnAsGlass_HasNone()
+    {
+      // Arrange: A wall that turns into glass at the theme border.
+      var plan = Pair(EnDimension.Y, EnDimension.X);
+      plan.Fill(EnDimension.Y, 0, 0, 0, 1, 1, plan.Glass);
+
+      // Act/Assert: None.
+      Assert.Empty(SeamsOf(plan.Realize().Map));
+    }
+
+    [Fact]
+    public void BareSolidGround_HasNone()
+    {
+      // Arrange: Bare solid cells of two themes side by side.
+      var plan = new ThemePlan().Split(EnDimension.X, Catalog.Main, Catalog.Other);
+      plan.Editor.FillCells(1, new LilBox(new LilPoint(-1, 0, -1), new LilPoint(2, 1, 1)), LilCell.Solid());
+
+      // Act: Realize.
+      plan.Realize();
+
+      // Assert: Their surfaces are drawn, without a seam.
+      Assert.Contains(plan.Map.Pieces, piece => plan.KeyOf(piece) == Catalog.Mass);
+      Assert.Empty(SeamsOf(plan.Map));
+    }
+
+    [Fact]
+    public void FloorEndingAtTheBorder_HasNone()
+    {
+      // Arrange: A floor in the first room only.
+      var plan = new ThemePlan().Split(EnDimension.X, Catalog.Main, Catalog.Other);
+      plan.Fill(EnDimension.Z, 0, -1, 0, 1, 1, plan.Slab);
+
+      // Act/Assert: Nothing to meet.
+      Assert.Empty(SeamsOf(plan.Realize().Map));
+    }
+
+    [Fact]
+    public void FacadeOfTwoHouses_HasOne_FromTheStronger()
+    {
+      // Arrange: Two rooms of different themes beside each other, and free void before both.
+      var plan = new ThemePlan();
+      plan.Area(new LilBox(new LilPoint(-4, 0, 0), new LilPoint(4, 4, 1)));
+      plan.Area(new LilBox(new LilPoint(0, 0, 0), new LilPoint(4, 4, 1)), Catalog.Other);
+      plan.Fill(EnDimension.Y, 0, -1, 0, 2, 1, plan.Wall).Fill(EnDimension.X, 0, 0, 0, 1, 1, plan.Wall);
+
+      // Act: Realize.
+      plan.Realize();
+
+      // Assert: Outside only, since the wall between the rooms stands on the edge inside.
+      var seam = Assert.Single(SeamsOf(plan.Map));
+      Assert.Equal(((EnDimension.Y, EnFaceSide.A), DebugKeys.WallSeam), (SurfaceOf(seam), plan.KeyOf(seam)));
+      Assert.Equal([DebugKeys.Facade, Catalog.OtherFacade],
+        new[] { seam.Materials.M0, seam.Materials.M1 }.Select(finish => FinishKey(plan.Map, finish)).Order());
+    }
+  }
+
+  #endregion
+
+  #region Openings
+
+  /// <summary>Edges beside and below openings.</summary>
+  public sealed class OpeningTests
+  {
+    /// <summary>A wall across a border of two themes at X = 0, 2 cells to each side and 1 high.</summary>
+    private static ThemePlan Wall()
+    {
+      var plan = new ThemePlan().Split(EnDimension.X, Catalog.Main, Catalog.Other);
+      return plan.Fill(EnDimension.Y, 0, -2, 0, 4, 1, plan.Wall);
+    }
+
+    /// <summary>A window in one cell of the wall with a clear area; its asset is picked for that size.</summary>
+    private static void AddWindow(ThemePlan plan, int u, LilInset inset) =>
+      plan.Open(new LilFaceRect(EnDimension.Y, 0, u, 0, 1, 1), EnOpeningKind.Window, spec => spec with { Asset = "no.such.asset", Inset = inset });
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void WallFillReachingTheEdge_CountsAsWall(int u)
+    {
+      // Arrange: A window beside the border, with 0.2 m of wall around it.
+      var plan = Wall();
+      AddWindow(plan, u, new LilInset(0.2f, 0.2f, 0.2f, 0.2f));
+
+      // Act/Assert: The seam is there as without the window.
+      AssertSides(plan.Realize(), EnDimension.Y, EnFaceSide.A, EnFaceSide.B);
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(-1, false)]
+    public void FrameReachingTheEdge_LeavesNone(int u, bool isAtMinU)
+    {
+      // Arrange: A window beside the border whose frame ends right at it.
+      var plan = Wall();
+      AddWindow(plan, u, new LilInset(isAtMinU ? 0 : 0.2f, 0.2f, isAtMinU ? 0.2f : 0, 0.2f));
+
+      // Act/Assert: No wall there.
+      Assert.Empty(SeamsOf(plan.Realize().Map));
+    }
+
+    [Fact]
+    public void WindowsOnBothSidesOfTheEdge_HaveOneSeamPerSide()
+    {
+      // Arrange: A window on each side of the border, with wall between them.
+      var plan = Wall();
+      AddWindow(plan, -1, new LilInset(0.2f, 0.2f, 0.2f, 0.2f));
+      AddWindow(plan, 0, new LilInset(0.2f, 0.2f, 0.2f, 0.2f));
+
+      // Act/Assert: Once, not once per window.
+      AssertSides(plan.Realize(), EnDimension.Y, EnFaceSide.A, EnFaceSide.B);
+    }
+
+    [Fact]
+    public void OpeningOverTheBorder_HasNoneInside()
+    {
+      // Arrange: A window whose rect lies on both sides of the border.
+      var plan = Wall();
+      plan.Open(new LilFaceRect(EnDimension.Y, 0, -1, 0, 2, 1), EnOpeningKind.Window, spec => spec with { Inset = new LilInset(0.4f, 0.2f, 0.4f, 0.2f) });
+
+      // Act/Assert: The edge lies inside it.
+      Assert.Empty(SeamsOf(plan.Realize().Map));
+    }
+
+    [Fact]
+    public void PlainHoleBesideTheEdge_LeavesNone_InItsWall()
+    {
+      // Arrange: A hole on one side of the border.
+      var plan = Wall();
+      plan.Open(new LilFaceRect(EnDimension.Y, 0, 0, 0, 1, 1), EnOpeningKind.Hole);
+
+      // Act/Assert: No wall there.
+      Assert.Empty(SeamsOf(plan.Realize().Map));
+    }
+
+    /// <summary>Two rooms with floors, a wall between them, and an opening of 1 × 2 in it.</summary>
+    private static ThemePlan Passage(EnOpeningKind kind, float bottom)
+    {
+      var plan = new ThemePlan().Split(EnDimension.X, Catalog.Main, Catalog.Other);
+      plan.Fill(EnDimension.Z, 0, -2, -2, 4, 4, plan.Slab).Fill(EnDimension.X, 0, -2, 0, 4, 3, plan.Wall);
+      plan.Open(new LilFaceRect(EnDimension.X, 0, 0, 0, 1, 2), kind,
+        spec => kind == EnOpeningKind.Hole ? spec : spec with { Asset = Catalog.WideDoor, Inset = new LilInset(0.1f, bottom, 0.1f, 0.1f) });
+      return plan.Realize();
+    }
+
+    [Fact]
+    public void FloorUnderAPlainHole_HasItsSeam()
+    {
+      // Act/Assert: Just in the hole; the wall stands on the rest.
+      var floor = SeamsOf(Passage(EnOpeningKind.Hole, 0).Map).Where(seam => SurfaceOf(seam) == (EnDimension.Z, EnFaceSide.B));
+      Assert.Equal(0, Assert.Single(floor).Position.Y);
+    }
+
+    [Theory]
+    [InlineData(ThemePlan.SlabThickness / 2, true)]
+    [InlineData(ThemePlan.SlabThickness / 2 + 0.015f, false)]
+    public void FloorUnderADoor_HasItsSeam_WhenNoThresholdIsThere(float bottom, bool hasSeam)
+    {
+      // Arrange/Act: A door that starts right on the floors, or a gap above them.
+      var plan = Passage(EnOpeningKind.Doorway, bottom);
+
+      // Assert: Either the seam or the threshold.
+      Assert.Equal(hasSeam ? 1 : 0, SeamsOf(plan.Map).Count(seam => SurfaceOf(seam) == (EnDimension.Z, EnFaceSide.B)));
+      Assert.Equal(hasSeam ? 0 : 1, plan.Map.Pieces.Count(piece => plan.KeyOf(piece) == DebugKeys.ThresholdSeam));
+    }
+
+    [Fact]
+    public void CeilingsOverAHole_AreStillDividedByTheWall()
+    {
+      // Arrange: A hole under a ceiling that goes on over the wall: the wall ends at the hole's top.
+      var plan = new ThemePlan().Split(EnDimension.X, Catalog.Main, Catalog.Other);
+      plan.Fill(EnDimension.Z, 2, -1, 0, 2, 1, plan.Slab).Fill(EnDimension.X, 0, 0, 0, 1, 2, plan.Wall);
+      plan.Open(new LilFaceRect(EnDimension.X, 0, 0, 0, 1, 1), EnOpeningKind.Hole);
+
+      // Act/Assert: Only the floors above have a seam.
+      AssertSides(plan.Realize(), EnDimension.Z, EnFaceSide.B);
+    }
+  }
+
+  #endregion
+
+  #region Updates
+
+  /// <summary>Changes that add and remove seams.</summary>
+  public sealed class UpdateTests
+  {
+    [Theory]
+    [MemberData(nameof(Surfaces), MemberType = typeof(SeamPiecesTests))]
+    public void WallStandingOnAChunkBorder_TakesItsSeamAway_AndGivesItBack(EnDimension normal, EnDimension across, EnFaceSide side)
+    {
+      // Arrange: Two faces beside an edge where four chunks meet.
+      var plan = Pair(normal, across).Realize();
+      var (_, u, v) = FaceAddressing.FromPoint(across, new LilPoint(0, 0, 0).Move(normal, side == EnFaceSide.A ? -1 : 0));
+
+      // Act/Assert: A boundary on the edge, then none again; each time as a full realization.
+      plan.Fill(across, 0, u, v, 1, 1, across == EnDimension.Z ? plan.Slab : plan.Wall).RealizeAndCompare();
+      AssertSides(plan, normal, side.Opposite());
+      plan.Fill(across, 0, u, v, 1, 1, 0).RealizeAndCompare();
+      AssertSides(plan, normal, Sides);
+    }
+
+    [Theory]
+    [MemberData(nameof(Surfaces), MemberType = typeof(SeamPiecesTests))]
+    public void OwnerChanged_InAnyCellAroundTheEdge_RedoesIt(EnDimension normal, EnDimension across, EnFaceSide side)
+    {
+      // Arrange: Two faces beside an edge where four chunks meet.
+      var plan = Pair(normal, across).Realize();
+      var cell = new LilPoint(0, 0, 0).Move(normal, side == EnFaceSide.A ? -1 : 0);
+
+      // Act: The other room's cell on one side of the plane joins the first room.
+      plan.Editor.SetOwner(1, cell, 1);
+      plan.RealizeAndCompare();
+
+      // Assert: No seam there any more.
+      AssertSides(plan, normal, side.Opposite());
+    }
+
+    [Fact]
+    public void DoorChangedByGroundInTheNextChunk_RedoesTheSeamUnderIt()
+    {
+      // Arrange: Two floors at a corner of chunks and a door between them that starts right on them.
+      var plan = new ThemePlan().Split(EnDimension.X, Catalog.Main, Catalog.Other);
+      plan.Fill(EnDimension.Z, 0, -1, 0, 2, 1, plan.Slab).Fill(EnDimension.X, 0, -1, 0, 2, 3, plan.Wall);
+      plan.Open(new LilFaceRect(EnDimension.X, 0, -1, 0, 2, 2),
+        change: spec => spec with { Asset = Catalog.WideDoor, Inset = new LilInset(0.6f, ThemePlan.SlabThickness / 2, 0.6f, 0.1f) });
+      plan.Realize();
+      var floor = (EnDimension.Z, EnFaceSide.B);
+      Assert.Contains(SeamsOf(plan.Map), seam => SurfaceOf(seam) == floor);
+
+      // Act: Solid ground in the door's other column, lower than the slabs, in a chunk the edge doesn't touch.
+      plan.Editor.SetCell(1, new LilPoint(0, -1, -1), LilCell.Solid());
+      plan.RealizeAndCompare();
+
+      // Assert: Now a threshold reaches down there and covers the edge.
+      Assert.DoesNotContain(SeamsOf(plan.Map), seam => SurfaceOf(seam) == floor);
+    }
+
+    [Fact]
+    public void EdgeAtTheCoordinateLimit_HasOneOnItsInnerSideOnly()
+    {
+      // Arrange: Two walls on the first plane a map can have.
+      var plan = new ThemePlan();
+      const int low = CoordinateLimits.MinCell;
+      plan.Area(new LilBox(new LilPoint(0, low, 0), new LilPoint(1, 1, 1)));
+      plan.Area(new LilBox(new LilPoint(1, low, 0), new LilPoint(1, 1, 1)), Catalog.Other);
+      plan.Fill(EnDimension.Y, low, 0, 0, 2, 1, plan.Wall);
+
+      // Act/Assert: None beyond the limit; the source of the inner one holds only cells that can exist.
+      plan.RealizeAndCompare();
+      AssertSides(plan, EnDimension.Y, EnFaceSide.B);
+      Assert.All(SeamsOf(plan.Map), seam => Assert.Equal(low, seam.Source.Box!.Value.Min.Y));
+    }
+  }
+
+  #endregion
+}

@@ -13,22 +13,23 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 /// <summary>
 /// Makes the pieces a consumer draws from a map and a theme catalog: walls and slabs (<see cref="FacePieces"/>), what closes the
 /// notches between them (<see cref="FillerPieces"/>), openings (<see cref="OpeningPieces"/>), stairs and ladders
-/// (<see cref="FeaturePieces"/>), entities (<see cref="EntityPieces"/>), and the rims where a wall's thickness shows
+/// (<see cref="FeaturePieces"/>), entities (<see cref="EntityPieces"/>), seams between different looks
+/// (<see cref="SeamPieces"/>), and the rims where a wall's thickness shows
 /// (<see cref="PieceHiddenSides"/>). Every piece gets its asset, materials and look from the theme of the cells around it.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Incremental: only sources touching a dirty chunk (stamped after <see cref="LilMap.RealizedRevision"/>) are redone, then the map
 /// is marked realized. Cells of a source: a face, those on both sides of it; an opening, those on both sides of it and of
-/// the faces along its edges; a feature or entity, those its fit reads, for a carried entity also its root's; a notch
-/// filler, its box; a piece without a source, the cell of its position. The old pieces of a redone source are deleted (with those
+/// the faces along its edges, and the ground below it; a feature or entity, those its fit reads, for a carried entity also its
+/// root's; a notch filler or seam, its box; a piece without a source, the cell of its position. The old pieces of a redone source are deleted (with those
 /// of removed spaces and gone sources) and new ones are appended, so the result is the same set of pieces as after a full
 /// realization, though not in the same order.
 /// </para>
 /// <para>
 /// Order of appended pieces: live spaces by id, each with the faces of its dirty chunks, then its notch fillers by vertex
 /// (Z, Y, X), each vertex's own before those of its edges along +X, +Y and +Z; then live openings, features and entities by id;
-/// last the rims. No randomness: looks come from the areas' seeds, so the result is deterministic.
+/// then the seams; last the rims. No randomness: looks come from the areas' seeds, so the result is deterministic.
 /// </para>
 /// <para>
 /// Whatever has no asset, or one that doesn't fit, gets a stand-in a consumer shows as an error box, never an exception.
@@ -86,6 +87,7 @@ internal sealed class MapRealizer
     new OpeningPieces(context).Add();
     new FeaturePieces(context).Add();
     new EntityPieces(context).Add();
+    new SeamPieces(context).Add();
     hidden.Update(firstNew);
     editor.MarkRealized();
     return true;

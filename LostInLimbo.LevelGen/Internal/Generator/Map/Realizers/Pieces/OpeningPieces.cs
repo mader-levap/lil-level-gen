@@ -13,16 +13,19 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 
 /// <summary>
 /// Pieces of openings (<see cref="OpeningLayout"/>): the asset's own model, its components in order, its dressing on the front
-/// and back, then the wall fill around the frame (<see cref="OpeningFillers"/>) as fill panels on the wall's surfaces. A plain
-/// hole has only its dressing. Deterministic.
+/// and back, the threshold below a frame without a lower edge, then the wall fill around the frame (<see cref="OpeningFillers"/>)
+/// as fill panels on the wall's surfaces. A plain hole has only its dressing. Deterministic.
 /// </summary>
 internal sealed class OpeningPieces
 {
   /// <summary>First part number of the dressings; the opening's own model is 0.</summary>
   private const int DressingPart = 1;
 
-  /// <summary>First part number of the wall fill, after both dressings.</summary>
-  private const int FillPart = 3;
+  /// <summary>Part number of the threshold, after both dressings.</summary>
+  private const int ThresholdPart = 3;
+
+  /// <summary>First part number of the wall fill.</summary>
+  private const int FillPart = 4;
 
   /// <summary>What the realization knows.</summary>
   private readonly PieceContext _context;
@@ -41,12 +44,12 @@ internal sealed class OpeningPieces
       if (!opening.Removed && IsDirty(_context.Dirty, opening)) Add(opening);
   }
 
-  /// <summary>Whether an opening must be redone: a dirty chunk touches the cells on both sides of it and of the faces along its edges.</summary>
+  /// <summary>Whether an opening must be redone: a dirty chunk touches the cells it depends on (<see cref="DoorFloors.DependencyCells"/>).</summary>
   /// <param name="dirty">The dirty chunks.</param>
   /// <param name="opening">A live opening.</param>
   /// <returns>True when it must.</returns>
   public static bool IsDirty(DirtyChunks dirty, LilOpening opening) =>
-    dirty.Touches(opening.SpaceId, OpeningTrims.DependencyCells(opening.Rect));
+    dirty.Touches(opening.SpaceId, DoorFloors.DependencyCells(opening.Rect));
 
   /// <summary>Add the pieces of an opening.</summary>
   private void Add(LilOpening opening)
@@ -61,6 +64,7 @@ internal sealed class OpeningPieces
     }
     if (opening.DressingFront != 0) _context.Add(Dressing(layout, opening.DressingFront, isBack: false), opening.SpaceId, source);
     if (opening.DressingBack != 0) _context.Add(Dressing(layout, opening.DressingBack, isBack: true), opening.SpaceId, source);
+    if (layout.Threshold is { } gap) _context.Add(Threshold(layout, gap), opening.SpaceId, source);
     if (layout.Asset is not null) AddFills(layout, source);
   }
 
@@ -101,7 +105,7 @@ internal sealed class OpeningPieces
     var isTurned = layout.IsTurned != isBack;
     var n = layout.SurfaceAt(isBack ? opening.Front.Opposite() : opening.Front);
     var chosen = _context.Assets.Of(keyId);
-    var drawn = OpeningParts.Standing(_context.Assets, chosen, layout.Joined, isTurned, opening.Mirrored);
+    var drawn = _context.Assets.Standing(chosen, layout.Joined, isTurned, opening.Mirrored);
     if (!IsFitting(chosen, opening.Kind) || !IsFitting(drawn, opening.Kind)) return Missing(layout, n, isTurned, PieceContext.MinDepth);
 
     var asset = drawn.Asset!; // a fitting one exists
@@ -120,6 +124,43 @@ internal sealed class OpeningPieces
   /// <summary>Whether an asset can dress an opening of a kind.</summary>
   private static bool IsFitting(PieceAsset asset, EnOpeningKind kind) =>
     asset.Asset is { Kind: EnThmAssetKind.Dressing } dressing && AssetRules.FitsDressing(dressing, kind);
+
+  #endregion
+
+  #region Threshold
+
+  /// <summary>
+  /// The threshold below a door: a seam scaled along all axes to fill the gap through the whole wall, turned like the door's
+  /// model. Its materials are those of the floors on its two sides.
+  /// </summary>
+  private PieceData Threshold(OpeningLayout layout, PlaneSpan gap)
+  {
+    var threshold = layout.Area?.Look.Threshold is { Asset.Kind: EnThmAssetKind.Seam } seam ? seam : _context.Assets.Missing;
+    var front = PanelFrame.FrontOf(layout.Normal, layout.IsTurned);
+    var (atBack, atFront) = (FloorMaterial(layout.Opening, front.Opposite()), FloorMaterial(layout.Opening, front));
+    var materials = new LilPieceMaterials(atBack != 0 ? atBack : atFront, atFront != 0 ? atFront : atBack, 0);
+    var look = _context.LookOf(threshold, layout.Area?.Leaf, PieceContext.SourceOf(layout.Opening.Id, ThresholdPart));
+    return new PieceData(threshold.KeyId, look, PanelFrame.Corner(layout.Normal, layout.IsTurned, layout.Opening.Rect.Plane, gap),
+      PanelFrame.Rotation(layout.Normal, layout.IsTurned), new Vector3(gap.SizeU, MathF.Max(2 * layout.Half, PieceContext.MinDepth), gap.SizeV), materials);
+  }
+
+  /// <summary>Material of the floor beside an opening's bottom row, of the first column that has one; 0 for none.</summary>
+  private ushort FloorMaterial(LilOpening opening, EnFaceSide side)
+  {
+    var (map, rect) = (_context.Map, opening.Rect);
+    var faces = map.Spaces[opening.SpaceId - 1].CreateAccessor();
+    for (var column = rect.MinU; column < rect.MaxU; column++)
+    {
+      if (DoorFloors.TopAt(map, ref faces, rect, side, column) is null) continue;
+      var cell = DoorFloors.CellAt(rect, side, column);
+      var at = new LilFaceRef(cell, EnDimension.Z);
+      var floor = faces.GetFace(at);
+      return floor.BoundaryType != 0
+        ? _context.FacesOf(opening.SpaceId).FinishOf(at, floor, EnFaceSide.B)
+        : faces.GetCell(cell.Move(EnDimension.Z, -1)).Material;
+    }
+    return 0;
+  }
 
   #endregion
 

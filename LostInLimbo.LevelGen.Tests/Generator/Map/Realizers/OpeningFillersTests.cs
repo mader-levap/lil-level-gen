@@ -335,7 +335,7 @@ public sealed class OpeningFillersTests
   }
 
   [Fact]
-  public void For_DoorWithFloorsOfTwoHeights_FillsOnlyColumnsWithoutFloor_UpToTheOtherSidesHighest()
+  public void For_DoorWithFloorsOfTwoHeights_FillsOnlyColumnsWithoutFloor_UpToTheLowestTop()
   {
     // Arrange: A doorway 2 wide; inside a thick floor under column 0 and a thicker one under column 1; outside a floor under
     // column 1 only.
@@ -348,8 +348,8 @@ public sealed class OpeningFillersTests
     // Act: Wall fill of a frame without a sill, 0.35 m up.
     var fillers = scene.FillersAround(id, new PlaneSpan(0, 2, 0.35f, 2), isFrameless: true);
 
-    // Assert: Only the outer column without a floor, up to the higher inner floor's top.
-    AssertBoxes(fillers, (new Vector3(0, -Depth, 0), new Vector3(1, 0, CeilingSlab / 2), scene.Out));
+    // Assert: Only the outer column without a floor, up to the lowest floor's top, where the threshold starts.
+    AssertBoxes(fillers, (new Vector3(0, -Depth, 0), new Vector3(1, 0, FloorSlab / 2), scene.Out));
   }
 
   [Fact]

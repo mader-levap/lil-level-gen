@@ -53,6 +53,14 @@ public sealed class OpeningPiecesTests
     Assert.True(MathF.Abs(n1 - n) <= Tolerance && Near(actual, span), $"At {n1} over {actual}, expected {n} over {span}.");
   }
 
+  /// <summary>Assert that a threshold fills a span through a wall, turned like a door's model seen from its front.</summary>
+  private static void AssertThreshold(LilPiece piece, EnDimension axis, EnFaceSide front, float half, PlaneSpan span)
+  {
+    var size = new Vector3(span.SizeU, 2 * half, span.SizeV);
+    Assert.True(Near(piece.Scale, size), $"Scale {piece.Scale}, expected {size}.");
+    AssertAt(piece, axis, 0, span, Toward(axis, front));
+  }
+
   /// <summary>Assert the wall fill of an opening, in any order.</summary>
   private static void AssertFill(LilMap map, int opening, params (EnFaceSide Side, PlaneSpan Span)[] expected)
   {
@@ -86,7 +94,7 @@ public sealed class OpeningPiecesTests
       var outline = new PlaneSpan(1, 2, 0.115f, 2);
       var (toFront, toBack) = (Toward(axis, front), -Toward(axis, front));
       var sign = PanelFrame.SignOf(front);
-      Assert.Equal([DebugKeys.Door, DebugKeys.DoorBack, DebugKeys.DoorLining, DebugKeys.DoorLeaf], PiecesOfOpening(plan.Map, door).Select(plan.KeyOf));
+      Assert.Equal([DebugKeys.Door, DebugKeys.DoorBack, DebugKeys.DoorLining, DebugKeys.DoorLeaf, DebugKeys.ThresholdSeam], PiecesOfOpening(plan.Map, door).Select(plan.KeyOf));
       AssertAt(PartOf(plan.Map, door, DebugKeys.Door), axis, sign * half, outline, toFront);
       AssertAt(PartOf(plan.Map, door, DebugKeys.DoorBack), axis, -sign * half, outline, toBack);
 
@@ -95,9 +103,13 @@ public sealed class OpeningPiecesTests
       AssertAt(lining, axis, 0, outline, toFront);
       AssertAt(PartOf(plan.Map, door, DebugKeys.DoorLeaf), axis, sign * half, new PlaneSpan(1.1f, 1.9f, 0.115f, 1.9f), toFront);
 
-      // Assert: Only the lining is scaled, to the wall's thickness.
+      // Assert: The threshold fills the gap below, through the wall.
+      var threshold = PartOf(plan.Map, door, DebugKeys.ThresholdSeam);
+      AssertThreshold(threshold, axis, front, half, new PlaneSpan(1, 2, 0.1f, 0.115f));
+
+      // Assert: Only they are scaled, the lining just to the wall's thickness.
       Assert.True(Near(lining.Scale, new Vector3(1, ThemePlan.ThickWallThickness, 1)), $"Lining scale {lining.Scale}.");
-      Assert.All(PiecesOfOpening(plan.Map, door).Except([lining]), piece => Assert.Equal(Vector3.One, piece.Scale));
+      Assert.All(PiecesOfOpening(plan.Map, door).Except([lining, threshold]), piece => Assert.Equal(Vector3.One, piece.Scale));
     }
 
     [Fact]
@@ -210,10 +222,10 @@ public sealed class OpeningPiecesTests
       // Act: Realize.
       plan.Realize();
 
-      // Assert: The model, and a stand-in for each: one through the wall, one flat.
+      // Assert: The model, a stand-in for each, one through the wall and one flat, and the threshold.
       var pieces = PiecesOfOpening(plan.Map, door).Where(piece => !plan.KeyOf(piece).EndsWith("fill", StringComparison.Ordinal)).ToList();
-      Assert.Equal([Catalog.WideDoor, DebugKeys.Missing, DebugKeys.Missing], pieces.Select(plan.KeyOf));
-      Assert.Equal([ThemePlan.WallThickness, PieceContext.MinDepth], pieces.Skip(1).Select(piece => piece.Scale.Y));
+      Assert.Equal([Catalog.WideDoor, DebugKeys.Missing, DebugKeys.Missing, DebugKeys.ThresholdSeam], pieces.Select(plan.KeyOf));
+      Assert.Equal([ThemePlan.WallThickness, PieceContext.MinDepth], pieces.Skip(1).Take(2).Select(piece => piece.Scale.Y));
     }
 
     [Fact]
@@ -273,6 +285,204 @@ public sealed class OpeningPiecesTests
       // Assert: Nothing of it is left; the result is a full realization.
       plan.RealizeAndCompare();
       Assert.Empty(PiecesOfOpening(plan.Map, door));
+    }
+  }
+
+  #endregion
+
+  #region Thresholds
+
+  /// <summary>What closes the gap between the floors and a door that starts above them.</summary>
+  public sealed class ThresholdTests
+  {
+    /// <summary>Tops of the slabs on plane 0, and the clear area's lower edge above both, meters.</summary>
+    private const float Top = ThemePlan.SlabThickness / 2, ThickTop = ThemePlan.ThickSlabThickness / 2, Bottom = 0.25f;
+
+    /// <summary>A doorway of 2 × 2 in the wall, whose frame lies over 0.5..1.5.</summary>
+    private static int Open(ThemePlan plan, EnFaceSide front = EnFaceSide.B, string? asset = Catalog.WideDoor, float bottom = Bottom, int column = 0) =>
+      plan.Open(new LilFaceRect(EnDimension.Y, 0, column, 0, 2, 2),
+        change: spec => spec with { Asset = asset, Front = front, Inset = new LilInset(0.6f, bottom, 0.6f, 0.05f) });
+
+    /// <summary>The door's threshold; null for none.</summary>
+    private static LilPiece? ThresholdOf(ThemePlan plan, int door) =>
+      PiecesOfOpening(plan.Map, door).SingleOrDefault(piece => plan.KeyOf(piece) is DebugKeys.ThresholdSeam or Catalog.OtherThreshold);
+
+    /// <summary>Lay a slab in the door's columns on one side of the wall.</summary>
+    private static void Floor(ThemePlan plan, EnFaceSide side, ushort type, int column = 0, int columns = 2) =>
+      plan.Fill(EnDimension.Z, 0, column, side == EnFaceSide.A ? -2 : 0, columns, 2, type);
+
+    [Theory]
+    [InlineData(EnFaceSide.A)]
+    [InlineData(EnFaceSide.B)]
+    public void UnevenFloors_AreFilledFromTheLower_ThroughTheWholeWall(EnFaceSide lower)
+    {
+      // Arrange: A door between a thin and a thick floor.
+      var plan = Wall(isThick: true);
+      Floor(plan, lower, plan.Slab);
+      Floor(plan, lower.Opposite(), plan.ThickSlab);
+      var door = Open(plan);
+
+      // Act: Realize.
+      plan.Realize();
+
+      // Assert: From the lower floor up to the frame, as wide as the frame; no wall fill below the frame.
+      AssertThreshold(ThresholdOf(plan, door)!, EnDimension.Y, EnFaceSide.B, ThemePlan.ThickWallThickness / 2, new PlaneSpan(0.5f, 1.5f, Top, Bottom));
+      Assert.DoesNotContain(WallFillOf(plan.Map, door).Select(SpanOf), strip => strip.Span.MaxU > 0.6f && strip.Span.MinU < 1.4f && strip.Span.MinV < Bottom);
+    }
+
+    [Theory]
+    [InlineData(EnFaceSide.A)]
+    [InlineData(EnFaceSide.B)]
+    public void FloorOnOneSide_IsEnough_AndTheOtherSideIsFilledBelow(EnFaceSide side)
+    {
+      // Arrange: A door from a room with a floor into a shaft.
+      var plan = Wall();
+      Floor(plan, side, plan.Slab);
+      var door = Open(plan);
+
+      // Act: Realize.
+      plan.Realize();
+
+      // Assert: The threshold from the floor's top; on the other side wall below it, up to where it starts.
+      AssertThreshold(ThresholdOf(plan, door)!, EnDimension.Y, EnFaceSide.B, ThemePlan.WallThickness / 2, new PlaneSpan(0.5f, 1.5f, Top, Bottom));
+      EnFaceSide[] FilledAt(float v) => WallFillOf(plan.Map, door).Select(SpanOf)
+        .Where(strip => strip.Span is { MinU: < 1, MaxU: > 1 } && strip.Span.MinV < v && strip.Span.MaxV > v).Select(strip => strip.Side).ToArray();
+      Assert.Equal([side.Opposite()], FilledAt(Top - 0.001f));
+      Assert.Empty(FilledAt(Top + 0.001f));
+    }
+
+    [Fact]
+    public void SolidGround_CountsAsAFloorAtItsTop()
+    {
+      // Arrange: Solid ground below plane 0 on both sides, of different materials.
+      var plan = Wall();
+      var (stone, soil) = (plan.Editor.AddFinish("stone"), plan.Editor.AddFinish("soil"));
+      plan.Editor.FillCells(1, new LilBox(new LilPoint(0, -1, -1), new LilPoint(2, 1, 1)), LilCell.Solid(stone));
+      plan.Editor.FillCells(1, new LilBox(new LilPoint(0, 0, -1), new LilPoint(2, 1, 1)), LilCell.Solid(soil));
+      var door = Open(plan);
+
+      // Act: Realize.
+      plan.Realize();
+
+      // Assert: From the ground up, with the ground's materials.
+      var threshold = ThresholdOf(plan, door)!;
+      AssertThreshold(threshold, EnDimension.Y, EnFaceSide.B, ThemePlan.WallThickness / 2, new PlaneSpan(0.5f, 1.5f, 0, Bottom));
+      Assert.Equal((stone, soil), (threshold.Materials.M0, threshold.Materials.M1));
+    }
+
+    [Fact]
+    public void LowestOfAllColumns_Counts()
+    {
+      // Arrange: A thick floor on both sides but for one thin slab in the second column.
+      var plan = Wall();
+      Floor(plan, EnFaceSide.A, plan.ThickSlab);
+      Floor(plan, EnFaceSide.B, plan.ThickSlab);
+      Floor(plan, EnFaceSide.B, plan.Slab, column: 1, columns: 1);
+      var door = Open(plan);
+
+      // Act/Assert: Down to the thin one.
+      AssertThreshold(ThresholdOf(plan.Realize(), door)!, EnDimension.Y, EnFaceSide.B, ThemePlan.WallThickness / 2, new PlaneSpan(0.5f, 1.5f, Top, Bottom));
+    }
+
+    [Fact]
+    public void DoorWithoutFloors_OrRightOnThem_OrWithALowerFrame_HasNone()
+    {
+      // Arrange: A door over nothing; one right on its floors; a window with a frame all round.
+      var shaft = Wall();
+      var overNothing = Open(shaft);
+      var level = WithFloors(Wall());
+      var onTheFloor = Open(level, bottom: Top);
+      var window = level.Open(new LilFaceRect(EnDimension.Y, 0, -2, 0, 1, 1), EnOpeningKind.Window, spec => spec with { Inset = new LilInset(0.05f, 0.3f, 0.05f, 0.05f) });
+
+      // Act/Assert: None.
+      Assert.Null(ThresholdOf(shaft.Realize(), overNothing));
+      Assert.Null(ThresholdOf(level.Realize(), onTheFloor));
+      Assert.Null(ThresholdOf(level, window));
+    }
+
+    [Theory]
+    [InlineData(EnFaceSide.A, Catalog.OtherFloor, DebugKeys.WoodFloor)]
+    [InlineData(EnFaceSide.B, DebugKeys.WoodFloor, Catalog.OtherFloor)]
+    public void Materials_AreThoseOfTheFloorsOnItsSides_AlsoTurned(EnFaceSide front, string atBack, string atFront)
+    {
+      // Arrange: A door between two themes, seen from either side.
+      var plan = WithFloors(Wall(themeB: Catalog.Other));
+      var door = Open(plan, front);
+
+      // Act: Realize.
+      plan.Realize();
+
+      // Assert: Turned like the door; each side's floor is on its side.
+      var threshold = ThresholdOf(plan, door)!;
+      AssertThreshold(threshold, EnDimension.Y, front, ThemePlan.WallThickness / 2, new PlaneSpan(0.5f, 1.5f, Top, Bottom));
+      Assert.Equal((atBack, atFront), (FinishKey(plan.Map, threshold.Materials.M0), FinishKey(plan.Map, threshold.Materials.M1)));
+    }
+
+    [Theory]
+    [InlineData(0, DebugKeys.ThresholdSeam)]
+    [InlineData(20, Catalog.OtherThreshold)]
+    public void Asset_ComesFromTheDominantTheme(int otherRank, string expected)
+    {
+      // Arrange: A door between two themes, the first of rank 10.
+      var plan = WithFloors(Wall(catalog: new Catalog { OtherRank = otherRank }, themeB: Catalog.Other));
+      var door = Open(plan);
+
+      // Act/Assert: The stronger theme's threshold.
+      Assert.Equal(expected, plan.KeyOf(ThresholdOf(plan.Realize(), door)!));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(DebugKeys.Lock)]
+    public void ThemeWithoutAThreshold_ShowsAStandInThatClosesTheGap(string? key)
+    {
+      // Arrange: No threshold, or something that is no seam.
+      var catalog = new Catalog();
+      catalog.Defaults = catalog.Defaults with { Seams = catalog.Defaults.Seams! with { Threshold = key } };
+      var plan = WithFloors(Wall(catalog: catalog));
+      var door = Open(plan);
+
+      // Act: Realize.
+      plan.Realize();
+
+      // Assert: The stand-in fills the same box.
+      AssertThreshold(PartOf(plan.Map, door, DebugKeys.Missing), EnDimension.Y, EnFaceSide.B, ThemePlan.WallThickness / 2, new PlaneSpan(0.5f, 1.5f, Top, Bottom));
+    }
+
+    [Fact]
+    public void JoinedDoors_HaveOneEach_ThatMeetWhereTheFramesDo()
+    {
+      // Arrange: Two joined doorways of one cell, their clear areas reaching their shared edge.
+      var plan = WithFloors(Wall());
+      LilInset Inset(bool isFirst) => new(isFirst ? 0.1f : 0, Bottom, isFirst ? 0 : 0.1f, 0.05f);
+      var first = plan.Open(new LilFaceRect(EnDimension.Y, 0, 0, 0, 1, 2), change: spec => spec with { Asset = "no.such.asset", Front = EnFaceSide.B, Inset = Inset(true) });
+      var second = plan.Open(new LilFaceRect(EnDimension.Y, 0, 1, 0, 1, 2), change: spec => spec with { Asset = "no.such.asset", Front = EnFaceSide.B, Inset = Inset(false) });
+      plan.Join(first, second);
+
+      // Act: Realize.
+      plan.Realize();
+
+      // Assert: Together under the whole width.
+      var half = ThemePlan.WallThickness / 2;
+      AssertThreshold(ThresholdOf(plan, first)!, EnDimension.Y, EnFaceSide.B, half, new PlaneSpan(0.1f, 1, Top, Bottom));
+      AssertThreshold(ThresholdOf(plan, second)!, EnDimension.Y, EnFaceSide.B, half, new PlaneSpan(1, 1.9f, Top, Bottom));
+    }
+
+    [Fact]
+    public void FloorChangedInTheNextChunk_RedoesIt()
+    {
+      // Arrange: A door on a chunk border, with its second column in the next chunk.
+      var plan = WithFloors(Wall());
+      var door = Open(plan, column: -1);
+      plan.Realize();
+
+      // Act: Make the floors thicker in both chunks.
+      Floor(plan, EnFaceSide.A, plan.ThickSlab, column: -1);
+      Floor(plan, EnFaceSide.B, plan.ThickSlab, column: -1);
+      plan.RealizeAndCompare();
+
+      // Assert: Up to the thick floors' top now.
+      AssertThreshold(ThresholdOf(plan, door)!, EnDimension.Y, EnFaceSide.B, ThemePlan.WallThickness / 2, new PlaneSpan(-0.5f, 0.5f, ThickTop, Bottom));
     }
   }
 
@@ -621,6 +831,24 @@ public sealed class OpeningPiecesTests
 
       // Act/Assert: Nothing to fill.
       Assert.Empty(WallFillOf(plan.Realize().Map, door));
+    }
+
+    [Fact]
+    public void GroundAddedInTheChunkBelow_RedoesTheDoor()
+    {
+      // Arrange: A realized door at the bottom of a chunk, out of a building with a floor into nothing.
+      var plan = new ThemePlan().Split(EnDimension.Y, null, Catalog.Main);
+      plan.Fill(EnDimension.Y, 0, -4, 4, 8, 4, plan.Wall).Fill(EnDimension.Z, 4, -4, 0, 8, 4, plan.Slab);
+      var door = plan.Open(new LilFaceRect(EnDimension.Y, 0, 0, 4, 1, 2), change: spec => spec with { Inset = DoorInset });
+      plan.Realize();
+      var before = WallFillOf(plan.Map, door).Length;
+
+      // Act: Solid ground outside, right below the door: only the chunk below changes.
+      plan.Editor.SetCell(1, new LilPoint(0, -1, 3), LilCell.Solid());
+      plan.RealizeAndCompare();
+
+      // Assert: The facade that went on below the door is gone, since there is a floor now.
+      Assert.Equal((1, 0), (before, WallFillOf(plan.Map, door).Length));
     }
 
     [Theory]

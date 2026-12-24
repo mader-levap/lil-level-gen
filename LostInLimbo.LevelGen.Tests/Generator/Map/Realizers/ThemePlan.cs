@@ -17,8 +17,8 @@ internal sealed class ThemePlan
   /// <summary>Thicknesses of the boundary types, meters.</summary>
   public const float WallThickness = 0.2f, ThickWallThickness = 0.5f, SlabThickness = 0.2f, ThickSlabThickness = 0.4f;
 
-  /// <summary>Boundary types: walls and slabs of two thicknesses, and a see-through wall as thick as the thin one.</summary>
-  public readonly ushort Wall, ThickWall, Slab, ThickSlab, Glass;
+  /// <summary>Boundary types: walls and slabs of two thicknesses, and a see-through wall and a railing as thick as the thin one.</summary>
+  public readonly ushort Wall, ThickWall, Slab, ThickSlab, Glass, Railing;
 
   /// <summary>The catalog.</summary>
   private readonly ThmCatalog _catalog;
@@ -39,6 +39,7 @@ internal sealed class ThemePlan
     Slab = Type("slab", EnBoundaryKind.Slab, SlabThickness, opaque);
     ThickSlab = Type("slab.thick", EnBoundaryKind.Slab, ThickSlabThickness, opaque);
     Glass = Type("glass", EnBoundaryKind.Wall, WallThickness, EnBoundaryFlags.BlocksMovement);
+    Railing = Type("railing", EnBoundaryKind.Railing, WallThickness, EnBoundaryFlags.BlocksMovement);
   }
 
   /// <summary>Editor of the map.</summary>

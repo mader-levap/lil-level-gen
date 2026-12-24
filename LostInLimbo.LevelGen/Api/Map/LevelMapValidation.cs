@@ -48,6 +48,6 @@ public static class LevelMapValidation
     cancellationToken.ThrowIfCancellationRequested();
 
     // Fresh validator per call: instances must not be shared across concurrent calls.
-    return new MapValidator(world.Map, validatorOpt).Validate(cancellationToken);
+    return new MapValidator(world.Map, validatorOpt, world.Meta.Catalog).Validate(cancellationToken);
   }
 }

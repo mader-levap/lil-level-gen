@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Api.Map;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -52,6 +53,24 @@ public sealed class LevelMapValidationTests
 
     // Act/Assert: Cancellation is respected.
     Assert.ThrowsAny<OperationCanceledException>(() => LevelMapValidation.Validate(new LilWorld(), CnfValidMapOpt.Default, source.Token));
+  }
+
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Validate_ComparesTheMapWithTheWorldsCatalog(bool hasCatalog)
+  {
+    // Arrange: A map with a finish no catalog has.
+    var world = new LilWorld { Meta = new LilWorldMeta { Catalog = hasCatalog ? DebugThemeCatalog.Shared : null } };
+    world.Map.Strings.Add("gone.paint");
+    world.Map.Finishes.Add(new LilFinish { Id = 1, Key = world.Map.Strings.Count - 1 });
+
+    // Act: Validate it.
+    var result = LevelMapValidation.Validate(world, CnfValidMapOpt.Default);
+
+    // Assert: Known only with a catalog.
+    if (hasCatalog) IssueAssert.SingleIssue(result, EnIssueCode.MapFinishUnknown, LilIssueSubject.Finish(1));
+    else IssueAssert.Clean(result);
   }
 
   [Fact]

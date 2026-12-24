@@ -66,6 +66,29 @@ public sealed class MapRealizerTests
       DeepAssert.Equal(first.Map, second.Map);
     }
 
+    [Theory]
+    [InlineData(CoordinateLimits.MinCell, CoordinateLimits.MinCell, EnFaceSide.B)]
+    [InlineData(CoordinateLimits.MaxCell + 1, CoordinateLimits.MaxCell, EnFaceSide.A)]
+    public void DoorOnTheOutermostPlane_IsRealized_WithoutWhatLiesBeyond(int plane, int room, EnFaceSide inside)
+    {
+      // Arrange: A room at the coordinate limit; a wall on its outer side with a door seen from inside.
+      var plan = new ThemePlan();
+      plan.Area(new LilBox(new LilPoint(0, room, 0), new LilPoint(1, 1, 3)));
+      plan.Fill(EnDimension.Y, plane, 0, 0, 1, 3, plan.Wall);
+      var door = plan.Open(new LilFaceRect(EnDimension.Y, plane, 0, 0, 1, 2),
+        change: spec => spec with { Front = inside, Inset = new LilInset(0.1f, 0.115f, 0.1f, 0.1f) });
+
+      // Act: Realize, again after a change.
+      plan.RealizeAndCompare();
+      plan.Fill(EnDimension.Y, plane, 0, 2, 1, 1, plan.ThickWall).RealizeAndCompare();
+
+      // Assert: The wall and the door's front, not its back, which no cell could see.
+      Assert.Single(plan.Panels(EnDimension.Y, plane, 0, 2));
+      var keys = PiecesOfOpening(plan.Map, door).Select(plan.KeyOf).ToList();
+      Assert.True(keys.Contains(DebugKeys.Door) && !keys.Contains(DebugKeys.DoorBack), string.Join(", ", keys));
+      Assert.All(plan.Map.Pieces, piece => Assert.True(CoordinateLimits.IsPositionInLimits(piece.Position), $"{piece.Position}"));
+    }
+
     [Fact]
     public void Realize_WithoutArguments_Throws()
     {
@@ -103,8 +126,8 @@ public sealed class MapRealizerTests
         var features = map.Features.Count(feature => !feature.Removed);
         var entities = map.Entities.Count(entity => !entity.Removed && entity.Kind != EnEntityKind.Reserve);
 
-        // Assert: One piece each, four per door, besides fillers, strips on rims and wall fill (a room always has corners).
-        const int doorPieces = 4;
+        // Assert: One piece each, five per door with its threshold, and no seams within one look, besides fillers, strips on rims and wall fill (a room always has corners).
+        const int doorPieces = 5;
         var expected = boundaryFaces - cutFaces + doorPieces * doors + windows + features + entities;
         var fillers = map.Pieces.Count(IsNotchFiller);
         var actual = map.Pieces.Count(piece => !IsNotchFiller(piece) && KeyOf(map, piece) != DebugKeys.FillPanel);
@@ -735,6 +758,7 @@ public sealed class MapRealizerTests
       for (var edit = 0; edit < 60; edit++) Edit();
       plan.Realize();
       var kinds = new HashSet<EnPieceSource>();
+      var (seams, thresholds) = (0, 0);
 
       for (var round = 0; round < 60; round++)
       {
@@ -744,10 +768,13 @@ public sealed class MapRealizerTests
         // Assert: The same pieces as a full realization: looks, materials, strips and hidden sides included.
         plan.RealizeAndCompare();
         kinds.UnionWith(plan.Map.Pieces.Select(piece => piece.Source.Kind));
+        seams += SeamsOf(plan.Map).Length;
+        thresholds += plan.Map.Pieces.Count(piece => plan.KeyOf(piece) is DebugKeys.ThresholdSeam or TestCatalogs.Realizer.OtherThreshold);
       }
 
       // Assert: All kinds of pieces occurred.
       Assert.True(kinds.IsSupersetOf([EnPieceSource.Faces, EnPieceSource.Cells, EnPieceSource.Opening]), $"Only {string.Join(", ", kinds)}.");
+      Assert.True(seams > 0 && thresholds > 0, $"{seams} seams, {thresholds} thresholds.");
 
       LilPoint Cell() => new(Origin.X + random.Next(Size.X), Origin.Y + random.Next(Size.Y), Origin.Z + random.Next(Size.Z));
 
@@ -792,20 +819,21 @@ public sealed class MapRealizerTests
       bool IsFree(LilFaceRect rect) => !plan.Map.Openings.Any(opening => !opening.Removed && opening.Rect.Axis == rect.Axis && opening.Rect.Plane == rect.Plane
         && opening.Rect.MinU < rect.MaxU && rect.MinU < opening.Rect.MaxU && opening.Rect.MinV < rect.MaxV && rect.MinV < opening.Rect.MaxV);
 
-      // Put a wall with a door, window or framed or plain hole on a rect that has no opening yet.
+      // Put a wall with a door, window or framed or plain hole on a rect that has no opening yet; often with a floor beside it.
       void AddOpening(EnDimension axis, LilPoint cell)
       {
         if (axis == EnDimension.Z) axis = EnDimension.X;
         var (at, u, v) = InPlane(axis, cell);
         var isDoor = random.Next(2) == 0;
-        var rect = new LilFaceRect(axis, at, u, v, 1, isDoor ? 2 : 1);
-        if (!IsFree(rect) || rect.MaxV > Origin.Z + Size.Z) return;
-        plan.Fill(axis, at, u, v, 1, rect.SizeV, random.Next(2) == 0 ? plan.Wall : plan.ThickWall);
-        var kind = isDoor ? EnOpeningKind.Doorway : random.Next(3) == 0 ? EnOpeningKind.Hole : EnOpeningKind.Window;
+        var rect = new LilFaceRect(axis, at, u, v, isDoor ? random.Next(1, 3) : 1, isDoor ? 2 : 1);
+        if (!IsFree(rect) || rect.MaxU > Origin.X + Size.X || rect.MaxV > Origin.Z + Size.Z) return; // X and Y have one range
+        plan.Fill(axis, at, u, v, rect.SizeU, rect.SizeV, random.Next(2) == 0 ? plan.Wall : plan.ThickWall);
+        if (random.Next(2) == 0) plan.Fill(EnDimension.Z, cell.Z, cell.X, cell.Y, 1, 1, random.Next(2) == 0 ? plan.Slab : plan.ThickSlab);
+        var kind = isDoor ? random.Next(4) == 0 ? EnOpeningKind.Arch : EnOpeningKind.Doorway : random.Next(3) == 0 ? EnOpeningKind.Hole : EnOpeningKind.Window;
         plan.Open(rect, kind, spec => spec with
         {
           Asset = isDoor && random.Next(2) == 0 ? TestCatalogs.Realizer.WideDoor : null, Front = (EnFaceSide)random.Next(2),
-          Inset = isDoor ? new LilInset(0.1f, 0.1f, 0.1f, 0.2f) : new LilInset(0.05f, 0.05f, 0.05f, 0.05f),
+          Inset = isDoor ? new LilInset(0.1f, random.Next(2) == 0 ? ThemePlan.SlabThickness / 2 : 0.25f, 0.1f, 0.05f) : new LilInset(0.05f, 0.05f, 0.05f, 0.05f),
           DressingFront = kind == EnOpeningKind.Window && random.Next(2) == 0 ? DebugKeys.Curtain : null,
         });
       }

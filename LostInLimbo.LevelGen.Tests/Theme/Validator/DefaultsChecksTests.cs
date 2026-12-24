@@ -35,6 +35,29 @@ public sealed class DefaultsChecksTests
     Assert.Equal(6, issues.Count);
   }
 
+  [Theory]
+  [InlineData(0f, true)]
+  [InlineData(0.05f, false)]
+  public void CheckMissing_ExpectsAThreshold_OnlyUnderADoorWithoutALowerFrameEdge(float bottom, bool isExpected)
+  {
+    // Arrange: A theme without seams whose only door has a frame of that width below.
+    var parts = new TestCatalogs.Valid();
+    parts.Assets["door.sill"] = parts.Assets["door"] with { Frame = new LilInset(0.1f, bottom, 0.12f, 0.1f), Mirror = null };
+    parts.Themes[1] = parts.Themes[1] with
+    {
+      Defaults = parts.Themes[1].Defaults! with
+      {
+        Seams = null, Openings = TestCatalogs.Valid.Openings((EnOpeningKind.Doorway, "door.sill")), SecretOpenings = new ThmDefaults().SecretOpenings,
+      },
+    };
+
+    // Act: Check it.
+    var issues = parts.Validate().Issues;
+
+    // Assert: Only a gap has to be filled.
+    Assert.Equal(isExpected ? [EnIssueCode.CatalogDefaultMissing] : [], issues.Select(issue => issue.Code));
+  }
+
   [Fact]
   public void CheckRelief_AsDeepAsTheFrame_FindsNothing()
   {

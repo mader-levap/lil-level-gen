@@ -20,6 +20,61 @@ public sealed class SceneTests
   private static bool IsAt(SceneBox box, Vector3 min, Vector3 max) => (box.Min - min).Length() < 1e-4f && (box.Max - max).Length() < 1e-4f;
 
   [Fact]
+  public void Paint_ColorsOneSideOfItsFaces()
+  {
+    // Arrange: Two slabs, the top of one painted.
+    const string color = "#7fa7d6";
+    var scene = new Scene("test").Add([Faces.Z(0, 0, 0), Faces.Z(1, 0, 0)]).Paint([Faces.Z(1, 0, 0)], EnFaceSide.B, color);
+
+    // Act: Its boxes, each slab in two halves.
+    var finishes = scene.Boxes().Where(box => box.Kind == EnBoxKind.Panel).Select(box => box.FinishZ).ToList();
+
+    // Assert: Only that half has the color.
+    Assert.Equal([SceneFinish.Fundament, SceneFinish.Roof, SceneFinish.Fundament, SceneFinish.Custom(color)], finishes);
+  }
+
+  [Fact]
+  public void Paint_WithoutAColor_Throws() =>
+    // Act/Assert: Only #rrggbb is a color.
+    Assert.Throws<ArgumentException>(() => new Scene("test").Paint([Faces.Z(0, 0, 0)], EnFaceSide.B, "blue"));
+
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Seams_AreBoxesOnlyWhereShown(bool isShown)
+  {
+    // Arrange: A floor of two colors along y = 1, and a door in a wall across x = 2, whose floor is of one color.
+    const string color = "#7fa7d6";
+    var floor = (from x in Enumerable.Range(0, 4) from y in Enumerable.Range(0, 2) select Faces.Z(x, y, 0)).ToList();
+    var scene = new Scene("test") { ShowsSeams = isShown }.Add(floor).Paint(floor.Where(face => face.Cell.Y == 1), EnFaceSide.B, color)
+      .Add([Faces.X(2, 0, 0), Faces.X(2, 0, 1)], PanelType.ThinWall).Cut(new LilFaceRect(EnDimension.X, 2, 0, 0, 1, 2), EnOpeningKind.Doorway);
+
+    // Act: Its boxes.
+    var boxes = scene.Boxes();
+    var seams = boxes.Where(box => box.Kind == EnBoxKind.Seam).ToList();
+    var door = Assert.Single(boxes, box => box.Kind == EnBoxKind.Opening);
+
+    // Assert: The door stands on the plane, or over its threshold.
+    Assert.True(isShown ? door.Min.Z > 0.2f : door.Min.Z == 0f, $"The door starts at {door.Min.Z}.");
+    if (!isShown)
+    {
+      Assert.Empty(seams);
+      return;
+    }
+
+    // Assert: Four seams on the floor's border, each half on its own floor in that floor's color.
+    var (onFloor, below) = (seams.Where(box => box.Max.X - box.Min.X > 0.9f).ToList(), seams.Where(box => box.Max.X - box.Min.X < 0.9f).ToList());
+    Assert.True(onFloor.Count == 8, $"{onFloor.Count} halves of seams.");
+    Assert.All(onFloor, box => Assert.True(MathF.Abs(box.Min.Z - 0.2f) < SceneBox.Tolerance, $"{box} should lie on the floor."));
+    Assert.All(onFloor, box => Assert.Equal(box.Min.Y > 1f - SceneBox.Tolerance ? SceneFinish.Custom(color) : SceneFinish.Roof, box.FinishZ));
+    // Assert: The threshold's halves fill the wall's thickness from the floor to the door.
+    Assert.True(below.Count == 2, $"{below.Count} halves of thresholds.");
+    Assert.True(MathF.Abs(below.Min(box => box.Min.X) - 1.9f) < SceneBox.Tolerance && MathF.Abs(below.Max(box => box.Max.X) - 2.1f) < SceneBox.Tolerance,
+      "The threshold should be as deep as the wall.");
+    Assert.All(below, box => Assert.True(MathF.Abs(box.Min.Z - 0.2f) < SceneBox.Tolerance && MathF.Abs(box.Max.Z - door.Min.Z) < SceneBox.Tolerance, $"{box} should fill the gap."));
+  }
+
+  [Fact]
   public void Boxes_House_HasAPanelPerFace_TwoForTheFloor_AndFillersUpToTheOuterSides()
   {
     // Act: The boxes of the house.
@@ -303,7 +358,8 @@ public sealed class SceneTests
     string[] faceKeys = [DebugKeys.Wall, DebugKeys.ThickWall, DebugKeys.Slab];
     string[] finishKeys = [SceneFinish.Wall, SceneFinish.Floor, SceneFinish.Ceiling, SceneFinish.Roof, SceneFinish.Fundament];
     string[] otherKeys =
-      [DebugKeys.Filler, DebugKeys.HalfPanel, DebugKeys.FillPanel, DebugKeys.Door, DebugKeys.DoorBack, DebugKeys.DoorLining, DebugKeys.DoorLeaf, DebugKeys.Window];
+      [DebugKeys.Filler, DebugKeys.HalfPanel, DebugKeys.FillPanel, DebugKeys.Door, DebugKeys.DoorBack, DebugKeys.DoorLining, DebugKeys.DoorLeaf, DebugKeys.Window,
+       DebugKeys.ThresholdSeam];
     var pieceKeys = map.Pieces.Select(piece => map.Strings[piece.AssetKey]).Distinct().ToList();
     Assert.True(pieceKeys.All(key => faceKeys.Contains(key) || otherKeys.Contains(key)), $"Piece keys: {string.Join(", ", pieceKeys)}.");
     Assert.True(faceKeys.All(pieceKeys.Contains), $"Every panel type is drawn: {string.Join(", ", pieceKeys)}.");

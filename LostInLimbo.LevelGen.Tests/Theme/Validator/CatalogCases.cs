@@ -315,7 +315,7 @@ internal static class CatalogCases
     new("unknown filler of a knob value", CatalogReferenceMissing, "home/knobs/era/old/defaults",
       parts => parts.Old(value => value with { Defaults = new ThmDefaults { Filler = "gone" } })),
     new("panel as a filler", CatalogAssetKindWrong, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with { Filler = "panel" }),
-    new("filler as a seam", CatalogAssetKindWrong, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with { Seams = new ThmSeamDefaults { Wall = "filler" } }),
+    new("filler as a seam", CatalogAssetKindWrong, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with { Seams = parts.HomeDefaults.Seams! with { Wall = "filler" } }),
     new("slab as a wall", CatalogDefaultMisfit, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with
     {
       BoundaryTypes = Valid.With(parts.HomeDefaults.BoundaryTypes, EnBoundaryRole.InteriorWall, "slab.floor"),
@@ -365,8 +365,23 @@ internal static class CatalogCases
     {
       Features = new ThmFeatureDefaults { ByKind = new Dictionary<EnFeatureKind, string> { [EnFeatureKind.Rope] = "stairs" } },
     }),
+    new("threshold of fixed height", CatalogDefaultMisfit, "home/defaults", parts =>
+    {
+      parts.Assets["strip"] = parts.Assets["threshold"] with { Stretch = EnThmAxes.X | EnThmAxes.Y };
+      parts.HomeDefaults = parts.HomeDefaults with { Seams = parts.HomeDefaults.Seams! with { Threshold = "strip" } };
+    }),
+    new("default for holes", CatalogDefaultUnused, "home/zones/bath/defaults", parts =>
+    {
+      var fits = new ThmFits { Openings = new Dictionary<EnOpeningKind, IReadOnlyList<EnBoundaryKind>> { [EnOpeningKind.Hole] = [EnBoundaryKind.Wall] } };
+      parts.Assets["hole"] = parts.Assets["door.secret"] with { Fits = fits };
+      parts.Bath(zone => zone with { Defaults = new ThmDefaults { Openings = Valid.Openings((EnOpeningKind.Hole, "hole")) } });
+    }, Warning),
 
     // Merged looks.
+    new("door without a threshold", CatalogDefaultMissing, "yard", parts => parts.Themes[1] = parts.Themes[1] with
+    {
+      Defaults = parts.Themes[1].Defaults! with { Seams = null, Openings = Valid.Openings((EnOpeningKind.Doorway, "door")) },
+    }, Warning),
     new("no roof finish outdoors", CatalogDefaultMissing, "yard", parts => parts.Themes[1] = parts.Themes[1] with
     {
       Defaults = parts.Themes[1].Defaults! with { Finishes = Valid.Without(parts.Themes[1].Defaults!.Finishes, EnSurfaceRole.Roof) },

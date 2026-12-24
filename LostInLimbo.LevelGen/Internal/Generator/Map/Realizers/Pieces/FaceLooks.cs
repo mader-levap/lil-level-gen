@@ -17,6 +17,9 @@ internal readonly record struct FaceSurroundings(bool IsSolidA, bool IsSolidB, A
   /// <summary>The side nobody can see, since only its cell is solid; null when both or neither are.</summary>
   public EnFaceSide? BuriedSide => IsSolidA == IsSolidB ? null : IsSolidA ? EnFaceSide.A : EnFaceSide.B;
 
+  /// <summary>Whether the cell on a side is solid.</summary>
+  public bool IsSolid(EnFaceSide side) => side == EnFaceSide.A ? IsSolidA : IsSolidB;
+
   /// <summary>The look of the area on a side.</summary>
   public AreaLook? Of(EnFaceSide side) => side == EnFaceSide.A ? A : B;
 
@@ -30,10 +33,11 @@ internal readonly record struct FaceSurroundings(bool IsSolidA, bool IsSolidB, A
 }
 
 /// <summary>How one side of a face looks.</summary>
-/// <param name="Scope">Decides the looks of its pieces; null when no theme is on either side.</param>
+/// <param name="Area">The look of the area that dresses it; null when no theme is on either side.</param>
+/// <param name="Scope">Decides the looks of its pieces; null without an area.</param>
 /// <param name="Panels">The panels for the face's boundary type.</param>
 /// <param name="Material">Its material, defaults resolved: index in the map's finishes, 0 for none.</param>
-internal readonly record struct SideLook(LookScope? Scope, PanelLook Panels, ushort Material);
+internal readonly record struct SideLook(AreaLook? Area, LookScope? Scope, PanelLook Panels, ushort Material);
 
 /// <summary>
 /// Finds how the sides of the faces of one space look: which path dresses each, its panels and its material. For one
@@ -84,10 +88,10 @@ internal sealed class FaceLooks
     var role = ThemeBorders.SurfaceRoleOf(type.Kind, side, around.Of(side)?.Path);
     var finish = face.GetFinish(side);
     if (ThemeBorders.DressingSide(role, side, around.A?.Path, around.B?.Path, isSeeThrough, face.Dominant) is not { } dressing)
-      return new SideLook(null, PanelLook.None, finish);
+      return new SideLook(null, null, PanelLook.None, finish);
     var area = around.Of(dressing)!; // the dressing side has a path
     var scope = ThemeBorders.IsInterior(role) && !isSeeThrough ? area.Leaf : area.Exterior;
-    return new SideLook(scope, area.Look.PanelsOf(face.BoundaryType), finish != 0 ? finish : area.Look.FinishOf(role));
+    return new SideLook(area, scope, area.Look.PanelsOf(face.BoundaryType), finish != 0 ? finish : area.Look.FinishOf(role));
   }
 
   /// <summary>The material of a side of a face, defaults resolved (a <see cref="SideFinish"/>).</summary>

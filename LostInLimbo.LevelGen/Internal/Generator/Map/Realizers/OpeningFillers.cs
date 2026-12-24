@@ -28,12 +28,12 @@ internal readonly record struct WallFill(EnFaceSide Side, PlaneSpan Span, int Lo
 /// </para>
 /// <para>
 /// Below a frame without a lower edge in a wall (a door's) lies the edge of the floor, not wall: a column with a floor on a side
-/// gets nothing there on that side. One without a floor is filled up to the other side's highest floor top, so a facade
-/// goes on below a door to nowhere; and all the way when there is no floor on either side.
+/// gets nothing there on that side. One without a floor is filled up to the lowest floor top of all, where the threshold
+/// starts, so a facade goes on below a door to nowhere; and all the way when there is no floor on either side.
 /// </para>
 /// <para>
 /// Nothing overlaps: the strips lie outside the outline, covering panels are cut out, and notch fillers beside an opening
-/// face stay beyond its half-thickness. Reads only <see cref="OpeningTrims.DependencyCells"/> of the rect.
+/// face stay beyond its half-thickness. Reads only <see cref="DoorFloors.DependencyCells"/> of the rect.
 /// </para>
 /// </remarks>
 internal static class OpeningFillers
@@ -84,28 +84,17 @@ internal static class OpeningFillers
 
   /// <summary>
   /// The parts below a frame without a lower edge that a side leaves open: of a column with a floor all, of another what lies
-  /// above the other side's highest floor top.
+  /// above the lowest floor top on either side.
   /// </summary>
   private static void CollectBelow(LilMap map, ref SpaceAccessor faces, LilFaceRect rect, EnFaceSide side, PlaneSpan outline, List<PlaneSpan> covering)
   {
-    float? beyond = null;
-    for (var column = rect.MinU; column < rect.MaxU; column++)
-      if (FloorTop(map, ref faces, rect, side.Opposite(), column) is { } top) beyond = MathF.Max(beyond ?? top, top);
+    var lowest = DoorFloors.LowestTop(map, ref faces, rect);
     for (var column = rect.MinU; column < rect.MaxU; column++)
     {
-      var from = FloorTop(map, ref faces, rect, side, column) is null ? beyond : rect.MinV;
+      var from = DoorFloors.TopAt(map, ref faces, rect, side, column) is null ? lowest : rect.MinV;
       var (minU, maxU) = (MathF.Max(column, outline.MinU), MathF.Min(column + 1, outline.MaxU));
       if (from is { } height && minU < maxU && height < outline.MinV) covering.Add(new PlaneSpan(minU, maxU, height, outline.MinV));
     }
-  }
-
-  /// <summary>Height of the floor beside a wall's bottom row in a column: a slab's top or a solid cell's; null without a floor.</summary>
-  private static float? FloorTop(LilMap map, ref SpaceAccessor faces, LilFaceRect rect, EnFaceSide side, int column)
-  {
-    var cell = FaceAddressing.ToPoint(rect.Axis, side == EnFaceSide.A ? rect.Plane - 1 : rect.Plane, column, rect.MinV);
-    var half = NotchFillers.PanelHalf(map, faces.GetFace(new LilFaceRef(cell, EnDimension.Z)));
-    if (half >= Epsilon) return rect.MinV + half;
-    return faces.GetCell(cell.Move(EnDimension.Z, -1)).Fill == EnCellFill.Solid ? rect.MinV : null;
   }
 
   /// <summary>

@@ -14,6 +14,9 @@ internal enum EnBoxKind
 
   /// <summary>A filler the library adds where panels meet.</summary>
   Filler,
+
+  /// <summary>A strip where two looks meet, or a door's threshold. Only in scenes that show them (<see cref="Scene.ShowsSeams"/>).</summary>
+  Seam,
 }
 
 /// <summary>One box to draw, in meters (Z is up).</summary>

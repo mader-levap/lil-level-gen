@@ -82,7 +82,11 @@ internal static class OpeningFit
   }
 
   /// <summary>Whether every piece fits the wall's depth and those on the outline don't overlap.</summary>
-  private static bool FitsDepth(IReadOnlyDictionary<string, ThmAsset> assets, ThmAsset asset, float thickness)
+  /// <param name="assets">Assets by key, for the components.</param>
+  /// <param name="asset">The opening asset.</param>
+  /// <param name="thickness">Thickness of the wall or slab, meters.</param>
+  /// <returns>True when they fit; false when a depth is unknown.</returns>
+  public static bool FitsDepth(IReadOnlyDictionary<string, ThmAsset> assets, ThmAsset asset, float thickness)
   {
     if (asset.Depth is not { } ownDepth) return false;
     var room = thickness + 2 * asset.FrameProtrusion;

@@ -618,6 +618,28 @@ public sealed class MapGeometryChecksTests
     }
 
     [Fact]
+    public void DominantWithoutBoundary_IsReported()
+    {
+      // Arrange: An open face that names a side.
+      var map = Annexed.Create();
+      map.Spaces[0].WriteFace(OpenFace, new LilFace(0, 0, 0, 0) { Dominant = EnFaceSide.B });
+
+      // Act/Assert: Reported.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFaceOpenDominant, LilIssueSubject.Face(1, OpenFace));
+    }
+
+    [Fact]
+    public void DominantOnAWall_IsAccepted()
+    {
+      // Arrange: A wall that names a side.
+      var map = Annexed.Create();
+      map.Spaces[0].WriteFace(OpenFace, new LilFace(Wall, 0, 0, 0) { Dominant = EnFaceSide.B });
+
+      // Act/Assert: Nothing to report.
+      IssueAssert.Clean(Validate(map));
+    }
+
+    [Fact]
     public void CurtainBetweenEmptyCells_IsAccepted()
     {
       // Arrange: A wall that blocks nothing, finished on both sides, between empty cells.

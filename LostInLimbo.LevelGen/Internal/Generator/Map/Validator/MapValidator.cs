@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Internal.Generator.Validation;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
@@ -25,6 +27,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 /// <item>Structure: tables, values, the grid and space bounds (<see cref="MapGeometryChecks"/>), then the
 /// rules about objects: openings, features, passages, portals, the area tree, ownership, entities,
 /// pieces and the order of id lists (<see cref="MapObjectChecks"/>).</item>
+/// <item>Catalog, only for a world that has one: the map names only what the theme catalog has and uses it as the catalog says
+/// (<see cref="MapCatalogChecks"/>).</item>
 /// </list>
 /// <para>
 /// Stages 1 and 2 are shared with map editor construction. Issues of one code are capped at
@@ -35,12 +39,15 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 /// </remarks>
 /// <param name="map">Map to verify.</param>
 /// <param name="options">Validator options.</param>
-internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options)
+/// <param name="catalog">The world's theme catalog, which may have errors; null to check the map alone.</param>
+internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options, ThmCatalog? catalog = null)
 {
   /// <summary>Map to verify.</summary>
   private readonly LilMap? _map = map;
   /// <summary>Validator options.</summary>
   private readonly CnfValidMapOpt _options = options;
+  /// <summary>The world's theme catalog; null without one.</summary>
+  private readonly ThmCatalog? _catalog = catalog;
 
   /// <summary>Test hook called after each stage that ran, with its number (1-based).</summary>
   internal Action<int>? AfterStageHook { get; init; }
@@ -59,8 +66,8 @@ internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options)
   public LilResult Validate(CancellationToken cancellationToken = default)
   {
     var issues = new IssueCollector(_options.MaxIssuesPerCode);
-    Action[] stages =
-    [
+    var stages = new List<Action>
+    {
       () => MapIntegrity.CheckFundamentals(_map, issues, cancellationToken),
       () => MapIntegrity.CheckReferences(_map!, issues, cancellationToken),
       () =>
@@ -68,9 +75,10 @@ internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options)
         MapGeometryChecks.Check(_map!, issues, cancellationToken);
         MapObjectChecks.Check(_map!, _options, issues, cancellationToken);
       },
-    ];
+    };
+    if (_catalog is not null) stages.Add(() => MapCatalogChecks.Check(_map!, _catalog, issues, cancellationToken));
 
-    for (var stage = 0; stage < stages.Length; stage++)
+    for (var stage = 0; stage < stages.Count; stage++)
     {
       cancellationToken.ThrowIfCancellationRequested();
       stages[stage]();

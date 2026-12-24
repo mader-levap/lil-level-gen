@@ -68,6 +68,12 @@ internal sealed class OpeningLayout
   /// <summary>Whether the frame has no lower edge, so what lies below it is the floor's edge and not wall.</summary>
   public bool IsFrameless { get; private init; }
 
+  /// <summary>
+  /// What a threshold covers below a frame without a lower edge in a wall, through the whole wall: as wide as the outline, from
+  /// the lowest floor beside it up to the frame. Null when there is no gap or no floor on either side.
+  /// </summary>
+  public PlaneSpan? Threshold { get; private init; }
+
   /// <summary>Whether models seen from its front are turned round.</summary>
   public bool IsTurned => PanelFrame.IsTurned(Normal, Opening.Front);
 
@@ -94,17 +100,21 @@ internal sealed class OpeningLayout
     if (isPlainHole) return layout;
 
     var isTurned = layout.IsTurned;
-    var drawn = chosen is null ? null : OpeningParts.Standing(context.Assets, chosen, joined, isTurned, opening.Mirrored);
-    if (drawn is not { Asset: { Kind: EnThmAssetKind.Opening, Clear: { } size, Frame: { } frame } model })
-      return new OpeningLayout(layout) { Asset = context.Assets.Missing, IsFrameless = opening.Kind is EnOpeningKind.Doorway or EnOpeningKind.Arch };
+    var drawn = chosen is null ? null : context.Assets.Standing(chosen, joined, isTurned, opening.Mirrored);
+    if (drawn is not { Asset: { Kind: EnThmAssetKind.Opening, Clear: { } size, Frame: { } ownFrame } model })
+    {
+      var isDoor = opening.Kind is EnOpeningKind.Doorway or EnOpeningKind.Arch;
+      return new OpeningLayout(layout) { Asset = context.Assets.Missing, IsFrameless = isDoor, Threshold = isDoor ? ThresholdOf(map, opening, clear) : null };
+    }
 
     var middle = (clear.MinU + clear.MaxU) / 2;
     var modelClear = new PlaneSpan(middle - size.Width / 2, middle + size.Width / 2, clear.MinV, clear.MinV + size.Height);
-    var (frameMin, frameMax) = isTurned ? (frame.MaxU, frame.MinU) : (frame.MinU, frame.MaxU);
+    var frame = OpeningParts.FrameInPlane(ownFrame, isTurned);
+    var outline = new PlaneSpan(modelClear.MinU - frame.MinU, modelClear.MaxU + frame.MaxU, modelClear.MinV - frame.MinV, modelClear.MaxV + frame.MaxV);
     return new OpeningLayout(layout)
     {
-      Asset = drawn, Model = model, Clear = modelClear, IsFrameless = frame.MinV <= 0,
-      Outline = new PlaneSpan(modelClear.MinU - frameMin, modelClear.MaxU + frameMax, modelClear.MinV - frame.MinV, modelClear.MaxV + frame.MaxV),
+      Asset = drawn, Model = model, Clear = modelClear, Outline = outline,
+      IsFrameless = frame.MinV <= 0, Threshold = frame.MinV <= 0 ? ThresholdOf(map, opening, outline) : null,
       Look = PieceVariants.Shared(model, context.LookOf(chosen!, area?.Leaf, PieceContext.SourceOf(opening.Id, 0))),
     };
   }
@@ -115,6 +125,17 @@ internal sealed class OpeningLayout
     if (opening.Asset != 0) return context.Assets.Of(opening.Asset);
     return type.Kind == EnBoundaryKind.None ? null
       : area?.Look.OpeningOf(opening.Kind, ThemeBorders.RoleOf(type.Kind, around.A?.Path, around.B?.Path), opening.Secret);
+  }
+
+  /// <summary>The gap between the floors and a frame without a lower edge; see <see cref="Threshold"/>.</summary>
+  private static PlaneSpan? ThresholdOf(LilMap map, LilOpening opening, PlaneSpan outline)
+  {
+    var rect = opening.Rect;
+    if (rect.Axis == EnDimension.Z) return null;
+    var faces = map.Spaces[opening.SpaceId - 1].CreateAccessor();
+    if (DoorFloors.LowestTop(map, ref faces, rect) is not { } bottom) return null;
+    var span = new PlaneSpan(MathF.Max(outline.MinU, rect.MinU), MathF.Min(outline.MaxU, rect.MaxU), bottom, outline.MinV);
+    return span.SizeU >= MapTolerances.PositionEpsilon && span.SizeV >= MapTolerances.PositionEpsilon ? span : null;
   }
 
   /// <summary>The clear area an opening's insets leave; the whole rect when they leave none.</summary>

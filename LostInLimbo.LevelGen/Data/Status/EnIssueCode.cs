@@ -9,7 +9,7 @@ namespace LostInLimbo.LevelGen.Data.Status;
 /// <para>
 /// Declared <c>ushort</c> (not <c>byte</c> like map-data enums) so map codes fit their ranges:
 /// 1-9 generic, 10-199 graph checks (10-29 fundamentals, 30-49 structure, 50+ reachability), 200-399 structural
-/// map checks (200-219 fundamentals, 220-239 references, 240-269 geometry, 270-369 objects); 400-499 are reserved
+/// map checks (200-219 fundamentals, 220-239 references, 240-269 geometry, 270-369 objects, 370-399 against the theme catalog); 400-499 are reserved
 /// for map-graph consistency checks; 500-599 theme catalog checks (500-519 general, 520-549 assets, 550-579 themes, 580-599
 /// degeneration).
 /// </para>
@@ -200,6 +200,8 @@ public enum EnIssueCode : ushort
   MapSpaceWithoutBoundsReferenced,
   /// <summary>A removed space still holds non-default grid data or has <c>Bounds</c>.</summary>
   MapRemovedSpaceNotEmpty,
+  /// <summary>A face without a boundary names a dominant side.</summary>
+  MapFaceOpenDominant,
 
   #endregion
 
@@ -422,6 +424,48 @@ public enum EnIssueCode : ushort
 
   #endregion
 
+  #region Map: against the theme catalog
+
+  /// <summary>An area that is played in has no theme.</summary>
+  MapAreaThemeMissing = 370,
+  /// <summary>An area names a theme, subtheme or zone the catalog lacks.</summary>
+  MapAreaThemeUnknown,
+  /// <summary>An area has a zone its subtheme doesn't allow, or one without a subtheme in a theme that has some.</summary>
+  MapAreaZoneNotAllowed,
+  /// <summary>An entity's type, reservations aside, is no entity asset of the catalog.</summary>
+  MapEntityTypeNotInCatalog,
+  /// <summary>An entity type's box or occupancy differs from its asset's.</summary>
+  MapEntityTypeDiffers,
+  /// <summary>An entity has a variant its asset lacks.</summary>
+  MapEntityVariantUnknown,
+  /// <summary>Pieces show an asset the catalog lacks, or stand in for one (then a warning).</summary>
+  MapPieceAssetUnknown,
+  /// <summary>A finish is no material of the catalog.</summary>
+  MapFinishUnknown,
+  /// <summary>
+  /// An opening's asset is missing, no opening, or doesn't fit the opening's kind or its wall. A warning for a default asset, and
+  /// when the theme has no default.
+  /// </summary>
+  MapOpeningAssetMisfit,
+  /// <summary>An opening's margins have no room for its asset's frame beside the walls and slabs around it (a warning for a default asset).</summary>
+  MapOpeningFrameUnfit,
+  /// <summary>An opening's clear size differs from its asset's (a warning for a default asset).</summary>
+  MapOpeningClearDiffers,
+  /// <summary>An opening's frame stands out of the wall by another length than its asset's (a warning).</summary>
+  MapOpeningProtrusionDiffers,
+  /// <summary>Joined openings differ in their asset, front or mirroring (a warning).</summary>
+  MapOpeningRowMixed,
+  /// <summary>A secret opening's asset isn't tagged as a disguised one (a warning).</summary>
+  MapOpeningSecretUntagged,
+  /// <summary>An opening's dressing is no dressing asset of the catalog, or can't dress its kind.</summary>
+  MapOpeningDressingUnfit,
+  /// <summary>A face names a dominant side where no theme is (a warning).</summary>
+  MapFaceDominantWithoutTheme,
+  /// <summary>The faces of one opening name different dominant sides (a warning).</summary>
+  MapOpeningDominantMixed,
+
+  #endregion
+
   #region Catalog: general
 
   /// <summary>A part of a theme catalog has a format version other than the library's.</summary>
@@ -525,6 +569,8 @@ public enum EnIssueCode : ushort
   CatalogKnobEmptiesInclude,
   /// <summary>A default used with a knob value has a tag that the knob value excludes (a warning).</summary>
   CatalogKnobExcludesDefault,
+  /// <summary>A default that nothing ever uses, such as one for holes (a warning).</summary>
+  CatalogDefaultUnused,
 
   #endregion
 

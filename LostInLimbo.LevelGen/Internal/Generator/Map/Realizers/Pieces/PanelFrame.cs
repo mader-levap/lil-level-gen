@@ -49,6 +49,17 @@ internal static class PanelFrame
     new(-Half, 0, 0, Half), new(0, Half, Half, 0), // −90° about X, and with the turn before it
   ];
 
+  /// <summary>
+  /// Rotations of a model whose local X runs along an axis and whose local +Y points out of a plane: by that axis, the plane's
+  /// normal and the side (A, B). Those with the axis as the normal don't exist.
+  /// </summary>
+  private static readonly Quaternion[] EdgeRotations =
+  [
+    default, default, new(1, 0, 0, 0), new(0, 0, 0, 1), new(-Half, 0, 0, Half), new(Half, 0, 0, Half), // X; out of Y, Z
+    new(0, 0, Half, Half), new(Half, Half, 0, 0), default, default, new(-0.5f, -0.5f, 0.5f, 0.5f), new(0.5f, 0.5f, 0.5f, 0.5f), // Y; X, Z
+    new(0.5f, -0.5f, 0.5f, 0.5f), new(-0.5f, -0.5f, -0.5f, 0.5f), new(Half, 0, Half, 0), new(0, -Half, 0, Half), default, default, // Z; X, Y
+  ];
+
   /// <summary>Per rotation and set of sides along the world axes, the same sides along the local axes.</summary>
   private static readonly EnPieceSides[][] LocalSides = CreateLocalSides();
 
@@ -59,6 +70,16 @@ internal static class PanelFrame
   /// <param name="isTurned">Whether it is turned round.</param>
   /// <returns>The rotation.</returns>
   public static Quaternion Rotation(EnDimension normal, bool isTurned = false) => Rotations[IndexOf(normal, isTurned)];
+
+  /// <summary>Rotation of a model that lies along an edge of a plane: local X runs along the edge, local +Y points away from the plane.</summary>
+  /// <param name="along">The axis of the edge.</param>
+  /// <param name="normal">Normal of the plane; not <paramref name="along"/>.</param>
+  /// <param name="side">The side of the plane it points to.</param>
+  /// <returns>The rotation.</returns>
+  /// <exception cref="ArgumentException">Both axes are the same.</exception>
+  public static Quaternion EdgeRotation(EnDimension along, EnDimension normal, EnFaceSide side) => along != normal
+    ? EdgeRotations[6 * (int)along + 2 * (int)normal + (int)side]
+    : throw new ArgumentException($"An edge along {along} doesn't lie in a plane across {normal}.", nameof(normal));
 
   /// <summary>Whether a model must be turned to show its +Y side to a side of the plane.</summary>
   /// <param name="normal">Normal of the plane.</param>

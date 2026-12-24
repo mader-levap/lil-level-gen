@@ -51,6 +51,9 @@ internal static partial class TestCatalogs
     public const string Bar = "test.bar", RowCurtain = "test.curtain", RowCurtainLeft = "test.curtain.left", RowCurtainMiddle = "test.curtain.middle",
       RowCurtainRight = "test.curtain.right";
 
+    /// <summary>Seams of <see cref="Other"/> and <see cref="Yard"/>, the same on every surface, and their threshold.</summary>
+    public const string OtherSeam = "other.seam", OtherThreshold = "other.seam.threshold";
+
     /// <summary>Finishes of <see cref="Other"/> and <see cref="Yard"/>, and the wallpaper of <see cref="Bath"/>.</summary>
     public const string OtherWallpaper = "other.fin.wallpaper", OtherFacade = "other.fin.facade", OtherFloor = "other.fin.floor", OtherCeiling = "other.fin.ceiling",
       OtherUnderside = "other.fin.underside", OtherRoof = "other.fin.roof", OtherMass = "other.fin.mass", Tiles = "test.fin.tiles";
@@ -75,6 +78,21 @@ internal static partial class TestCatalogs
 
     /// <summary>Default look of <see cref="Other"/> and <see cref="Yard"/>.</summary>
     public ThmDefaults OtherDefaults { get; set; } = CreateOtherDefaults();
+
+    /// <summary>Enclosure of <see cref="Main"/> and <see cref="Other"/>.</summary>
+    public EnEnclosure MainEnclosure { get; set; } = EnEnclosure.Enclosed;
+
+    /// <inheritdoc cref="MainEnclosure"/>
+    public EnEnclosure OtherEnclosure { get; set; } = EnEnclosure.Enclosed;
+
+    /// <summary>Structural rank of <see cref="Other"/>; that of <see cref="Main"/> is 10.</summary>
+    public int OtherRank { get; set; }
+
+    /// <summary>Further subthemes of <see cref="Main"/>.</summary>
+    public Dictionary<string, ThmSubtheme> MoreSubthemes { get; } = new();
+
+    /// <summary>Further zones of <see cref="Main"/>.</summary>
+    public Dictionary<string, ThmZone> MoreZones { get; } = new();
 
     /// <summary>Preferences of <see cref="Bath"/>.</summary>
     public ThmContext? BathContext { get; set; }
@@ -120,10 +138,10 @@ internal static partial class TestCatalogs
     public IReadOnlyList<ThmTheme> Themes =>
     [
       DebugThemeCatalog.Shared.Themes[DebugKeys.Theme],
-      Theme(Main, "Main", Defaults, EnEnclosure.Enclosed, rank: 10) with
+      Theme(Main, "Main", Defaults, MainEnclosure, rank: 10) with
       {
-        Subthemes = new Dictionary<string, ThmSubtheme> { [Flat] = new() { Name = "Flat" } },
-        Zones = new Dictionary<string, ThmZone>
+        Subthemes = new Dictionary<string, ThmSubtheme>(MoreSubthemes) { [Flat] = new() { Name = "Flat" } },
+        Zones = new Dictionary<string, ThmZone>(MoreZones)
         {
           [Bath] = new()
           {
@@ -133,7 +151,7 @@ internal static partial class TestCatalogs
           [Balcony] = new() { Name = "Balcony", Enclosure = EnEnclosure.Open },
         },
       },
-      Theme(Other, "Other", OtherDefaults, EnEnclosure.Enclosed, rank: 0),
+      Theme(Other, "Other", OtherDefaults, OtherEnclosure, OtherRank),
       Theme(Yard, "Yard", OtherDefaults, EnEnclosure.Open, rank: 20),
     ];
 
@@ -161,6 +179,8 @@ internal static partial class TestCatalogs
         [Half] = HalfPanel(EnThmAxes.None), [OtherHalf] = HalfPanel(EnThmAxes.None), [Mass] = HalfPanel(EnThmAxes.None),
         [Fill] = HalfPanel(flat), [OtherFill] = HalfPanel(flat),
         [ReliefHalf] = HalfPanel(EnThmAxes.None) with { Relief = 0.05f },
+        [OtherSeam] = DebugThemeCatalog.Shared.Assets.Assets[DebugKeys.WallSeam] with { Tags = [Tag] },
+        [OtherThreshold] = DebugThemeCatalog.Shared.Assets.Assets[DebugKeys.ThresholdSeam] with { Tags = [Tag] },
         [SecretDoor] = Door(0.6f, 1.6f, new LilInset(0.1f, 0f, 0.1f, 0.05f)) with { Tags = [Tag, "g.secret"] },
         [LeftDoor] = Door(LeftDoorWidth, LeftDoorHeight, new LilInset(NarrowJamb, 0f, WideJamb, Lintel)) with { Mirror = RightDoor },
         [RightDoor] = Door(LeftDoorWidth, LeftDoorHeight, new LilInset(WideJamb, 0f, NarrowJamb, Lintel)) with { Mirror = LeftDoor },
@@ -262,10 +282,11 @@ internal static partial class TestCatalogs
       };
     }
 
-    /// <summary>The same with other panels and finishes.</summary>
+    /// <summary>The same with other panels, finishes and seams.</summary>
     private static ThmDefaults CreateOtherDefaults() => CreateDefaults() with
     {
       Panels = Panels(OtherWall, OtherSlab, OtherHalf, OtherFill),
+      Seams = new ThmSeamDefaults { Floor = OtherSeam, Wall = OtherSeam, Ceiling = OtherSeam, Threshold = OtherThreshold },
       Finishes = new Dictionary<EnSurfaceRole, string>
       {
         [EnSurfaceRole.WallInterior] = OtherWallpaper, [EnSurfaceRole.WallExterior] = OtherFacade, [EnSurfaceRole.Floor] = OtherFloor,

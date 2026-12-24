@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
 
 namespace LostInLimbo.LevelGen.Internal.Theme;
@@ -19,6 +21,15 @@ internal static class DefaultKeys
       .Concat(defaults.Openings.Values.Concat(defaults.SecretOpenings.Values).SelectMany(roles => roles.Values))
       .Concat(defaults.Features?.ByShape.Values ?? []).Concat(defaults.Features?.ByKind.Values ?? []);
   }
+
+  /// <summary>The default asset of an opening.</summary>
+  /// <param name="defaults">The look.</param>
+  /// <param name="kind">Kind of the opening.</param>
+  /// <param name="role">Role of the boundary it is in.</param>
+  /// <param name="isSecret">Whether it is disguised.</param>
+  /// <returns>The asset's key; null when the look names none.</returns>
+  public static string? OpeningOf(ThmDefaults defaults, EnOpeningKind kind, EnBoundaryRole role, bool isSecret) =>
+    (isSecret ? defaults.SecretOpenings : defaults.Openings).TryGetValue(kind, out var roles) && roles.TryGetValue(role, out var key) ? key : null;
 
   /// <summary>
   /// Keys of the assets realized for some assets: those themselves, then their joined parts, mirrored twins and components, and
