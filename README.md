@@ -154,7 +154,7 @@ Run indices are reproducible: `dump <index>` with the same `--difficulty`, `--ma
 
 Each invocation writes a new folder `LostInLimbo.LevelGen.SeedSweep/TestResults/<yyyyMMdd-HHmmss>/` (gitignored):
 - A sweep writes `report_main.md` (header, errors, warnings, timing; also printed to the console), `report_graph.md` (graph means, shortfalls, builders, connectivity), `report_map.md` (map means and shortfalls; only when maps were generated, so not with `--end-at-phase graph`), `runs.csv` (one row per run with all metrics) and `options.md`.
-- A dump writes `dump-*.md` (and `options.md`).
+- A dump writes `dump-*.md` (and `options.md`). A run that validation rejected is dumped with its graph and the errors.
 
 Exit codes: 0 = no errors, 1 = at least one run with errors (warm-up included), 2 = invalid arguments.
 

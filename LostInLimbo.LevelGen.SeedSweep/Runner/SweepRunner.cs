@@ -149,12 +149,13 @@ internal static class SweepRunner
   /// <param name="timeout">Per-generation timeout.</param>
   /// <param name="endAtPhase">Phase after which generation stops; <see langword="null"/> for the whole pipeline.</param>
   /// <param name="runKind">How the session is driven (see <see cref="Generate"/>).</param>
+  /// <param name="debug">Debug settings put into the resolved config, e.g. to force a failure in a test; may be null.</param>
   /// <returns>
-  /// Record; the config, null when resolving it failed; the world, null unless generation succeeded. After a validation
-  /// error it is null too, although the session offers a world then.
+  /// Record; the config, null when resolving it failed; the world, null when the session has none (error, timeout). A
+  /// run rejected by validation returns its world too, not analyzed; <see cref="RunRecord.Generated"/> tells success.
   /// </returns>
   public static (RunRecord Record, CnfLevelGeneration? Config, LilWorld? World) RunDetailed(
-    RunSpec spec, bool checkDeterminism, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All)
+    RunSpec spec, bool checkDeterminism, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All, CnfDebug? debug = null)
   {
     if (spec is null) throw new ArgumentNullException(nameof(spec));
 
@@ -172,6 +173,7 @@ internal static class SweepRunner
     try
     {
       config = LevelGenConfig.Execute(spec.ToProps());
+      if (debug is not null) config = config with { Debug = debug };
       RunAnalyzer.FillConfig(record, config);
 
       // Evidence for slow-run comments: JIT and GC activity within the timed window.
@@ -186,13 +188,13 @@ internal static class SweepRunner
       record.GenerationMs = outcome.Status.Elapsed.TotalMilliseconds;
       record.Executions = outcome.Executions;
       record.Status = outcome.TimedOut ? TimeoutStatus : outcome.Status.Result.ToString();
-      if (outcome.Status.Result != ExpectedResult(endAtPhase) || outcome.World is null)
+      world = outcome.World;
+      if (outcome.Status.Result != ExpectedResult(endAtPhase) || world is null)
       {
         record.Error($"status {record.Status}: {StatusMessage(outcome.Status)}");
-        return (record, config, null);
+        return (record, config, world);
       }
 
-      world = outcome.World;
       record.MarkGenerated();
       RunAnalyzer.Analyze(record, config, world);
       if (checkDeterminism) CheckDeterminism(record, config, world, timeout, endAtPhase, runKind);

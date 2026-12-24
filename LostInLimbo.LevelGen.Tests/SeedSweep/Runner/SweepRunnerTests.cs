@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
@@ -65,6 +66,42 @@ public sealed class SweepRunnerTests
     Assert.StartsWith("exception ", record.Issues[0]);
     Assert.Equal("Exception", record.Status);
     Assert.False(record.Generated, "A run without a world counts as generated.");
+  }
+
+  [Theory]
+  [InlineData(EnRunKind.All)]
+  [InlineData(EnRunKind.Step)]
+  public void RunDetailed_ValidationError_ReturnsRejectedWorld(EnRunKind runKind)
+  {
+    // Arrange: A run whose graph is built and then rejected by validation.
+    var spec = new RunSpec(0, 5, false, "sweep-0");
+    var debug = new CnfDebug { FailGraphValidation = true };
+
+    // Act: Run it.
+    var (record, _, world) = SweepRunner.RunDetailed(spec, checkDeterminism: true, Timeout, runKind: runKind, debug: debug);
+
+    // Assert: The rejected graph is returned, but the run counts as failed and wasn't analyzed.
+    Assert.True(world is not null, "The rejected world was dropped.");
+    Assert.True(world.Graph.Nodes.Count > 0, "The rejected graph has no nodes.");
+    Assert.Equal("ValidationError", record.Status);
+    Assert.StartsWith("status ValidationError: ", Assert.Single(record.Issues));
+    Assert.False(record.Generated, "A rejected run counts as generated.");
+    Assert.True(record.Nodes == 0, $"A rejected run was analyzed: {record.Nodes} nodes.");
+  }
+
+  [Fact]
+  public void RunDetailed_GenerationError_ReturnsNoWorld()
+  {
+    // Arrange: A run that fails before it builds anything.
+    var spec = new RunSpec(0, 5, false, "sweep-0");
+
+    // Act: Run it.
+    var (record, _, world) = SweepRunner.RunDetailed(spec, checkDeterminism: false, Timeout, debug: new CnfDebug { FailAtStart = true });
+
+    // Assert: An error, and no world to look at.
+    Assert.Equal("Error", record.Status);
+    Assert.True(record.HasErrors, "The failure was not recorded as an error.");
+    Assert.True(world is null, "A failed run returned a world.");
   }
 
   #region Run kinds

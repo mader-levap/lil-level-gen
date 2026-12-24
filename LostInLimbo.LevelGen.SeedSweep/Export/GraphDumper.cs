@@ -22,7 +22,7 @@ internal static class GraphDumper
   /// </summary>
   /// <param name="spec">Run props.</param>
   /// <param name="config">Resolved config.</param>
-  /// <param name="graph">Generated graph; null when generation failed.</param>
+  /// <param name="graph">Generated graph, possibly one that validation rejected; null when the run has none.</param>
   /// <param name="record">Analyzed record; its timing, errors and warnings are listed.</param>
   /// <returns>Dump text.</returns>
   /// <exception cref="ArgumentNullException">An argument other than <paramref name="graph"/> is null.</exception>
@@ -89,21 +89,24 @@ internal static class GraphDumper
         $"condDist {linear.MaxConditionDistance}, skip {linear.MaxSkipDistance}");
   }
 
-  /// <summary>Nodes and passages.</summary>
+  /// <summary>
+  /// Nodes and passages. The graph may be broken: of several nodes or solutions with the same id, passages name the first.
+  /// </summary>
   private static void AppendGraph(StringBuilder text, LilGraph graph)
   {
     var nodeNames = new Dictionary<Guid, string>();
-    for (var i = 0; i < graph.Nodes.Count; i++) nodeNames[graph.Nodes[i].Id] = $"N{i}";
+    for (var i = 0; i < graph.Nodes.Count; i++) nodeNames.TryAdd(graph.Nodes[i].Id, $"N{i}");
 
     var solutionNames = new Dictionary<Guid, string>();
     foreach (var poi in graph.Nodes.SelectMany(n => n.Pois).Where(p => p.Type == EnPoiType.Solution))
-      solutionNames[poi.Id] = $"k{solutionNames.Count}";
+      solutionNames.TryAdd(poi.Id, $"k{solutionNames.Count}");
 
-    foreach (var node in graph.Nodes)
+    for (var i = 0; i < graph.Nodes.Count; i++)
     {
+      var node = graph.Nodes[i];
       var pois = string.Join(",", node.Pois.Select(p => solutionNames.TryGetValue(p.Id, out var key) ? key : p.Type.ToString()));
       var degree = graph.Edges.Count(e => e.From == node.Id || e.To == node.Id);
-      text.AppendLine($"{nodeNames[node.Id]}{(node.Secret ? " (secret)" : "")} deg {degree}/{node.MaxEdges} [{pois}]");
+      text.AppendLine($"N{i}{(node.Secret ? " (secret)" : "")} deg {degree}/{node.MaxEdges} [{pois}]");
     }
 
     foreach (var edge in graph.Edges)
