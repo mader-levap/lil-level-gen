@@ -56,6 +56,11 @@ public sealed class HiddenSidesTests
       AssertHidden([Cube, Of(x, y, z, x + 1, y + 1, z + 1)], ofCube, ofOther);
 
     [Fact]
+    public void BoxesTouchingAlongAnEdge_HideNothing() =>
+      // Act/Assert: The cube's top and the other one's bottom lie side by side on the plane z = 1.
+      AssertHidden([Cube, Of(1, 0, 1, 2, 1, 2)], EnPieceSides.None, EnPieceSides.None);
+
+    [Fact]
     public void SideWithinAThickerBox_IsHidden_TheOthersIsNot() =>
       // Act/Assert: The second box starts inside the cube and is wider, so it buries the cube's +X side but none of its own.
       AssertHidden([Cube, Of(0.5f, -1, -1, 3, 2, 2)], EnPieceSides.MaxX, EnPieceSides.None);
@@ -136,7 +141,7 @@ public sealed class HiddenSidesTests
       AssertHidden([Of(at, at, at, at + 1, at + 1, at + 1), Of(at + 1, at, at, at + 1.15f, at + 1, at + 1)], EnPieceSides.MaxX, EnPieceSides.MinX);
   }
 
-  /// <summary>Overlapping sides on one plane that face the same way.</summary>
+  /// <summary>Overlapping sides on one plane.</summary>
   public sealed class SharedPlaneTests
   {
     [Fact]
@@ -167,11 +172,14 @@ public sealed class HiddenSidesTests
       // Act/Assert: Each box hides only its end inside the other; the long sides share half their length and stay.
       AssertHidden([Of(0, 0, 0, 2, 1, 1), Of(1, 0, 0, 3, 1, 1)], EnPieceSides.MaxX, EnPieceSides.MinX);
 
-    [Fact]
-    public void SidesFacingOppositeWays_DontShareASpot() =>
-      // Act/Assert: The cube's top and the other one's bottom lie side by side on the plane z = 1, so the cubes touch only
-      // along an edge: nothing is covered.
-      AssertHidden([Cube, Of(1, 0, 1, 2, 1, 2)], EnPieceSides.None, EnPieceSides.None);
+    [Theory]
+    [InlineData(nameof(EnCoverRole.Opaque))]
+    [InlineData(nameof(EnCoverRole.Frame))]
+    [InlineData(nameof(EnCoverRole.Mass))]
+    public void SidesFacingEachOther_AreBothHidden(string role) =>
+      // Act/Assert: The cube's top and the other one's bottom are equal and lie on the plane z = 1. They face opposite
+      // ways, so neither owns the shared spots: each covers the other, whatever the cube's role.
+      AssertHidden([Cube with { Role = Enum.Parse<EnCoverRole>(role) }, Of(0, 0, 1, 1, 1, 2)], EnPieceSides.MaxZ, EnPieceSides.MinZ);
 
     [Fact]
     public void SharedPlane_AndABoxBeyond_CoverTogether() =>

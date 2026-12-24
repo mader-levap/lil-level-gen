@@ -370,7 +370,7 @@ internal static class MapGeometryChecks
     // An undefined kind is reported by CheckBoundaryTypes.
     if (EnumBytes.IsDefined(boundary.Kind) && !boundary.Kind.FitsAxis(faceRef.Axis))
       issues.Error(EnIssueCode.MapFaceBoundaryAxisMismatch,
-        $"{FaceName(spaceId, faceRef)} has a {boundary.Kind} boundary (type {face.BoundaryType}) on a {faceRef.Axis} face.",
+        $"{FaceName(spaceId, faceRef)} has a {boundary.Kind} boundary (type {face.BoundaryType}), which does not fit axis {faceRef.Axis}.",
         LilIssueSubject.Face(spaceId, faceRef));
 
     if (cellA.Fill == EnCellFill.Feature && cellB.Fill == EnCellFill.Feature && cellA.Feature != 0 && cellA.Feature == cellB.Feature)

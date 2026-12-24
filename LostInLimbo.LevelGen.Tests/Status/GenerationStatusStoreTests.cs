@@ -321,16 +321,21 @@ public sealed class GenerationStatusStoreTests
     [InlineData(EnGenResult.None)]
     [InlineData(EnGenResult.Running)]
     [InlineData(EnGenResult.Finished)]
+    [InlineData(EnGenResult.ValidationError)]
     [InlineData(EnGenResult.Error)]
+    [InlineData(EnGenResult.Cancelled)]
     public void TryBeginResume_WhenNotPaused_ReturnsFalse(EnGenResult result)
     {
-      // Arrange: Store is in the given non-paused state (with a real error object when needed,
-      // respecting the documented GenerationStatus invariant).
+      // Arrange: Store is in the given non-paused state (with an exception or a validation error when needed,
+      // respecting the documented GenerationStatus invariants).
       var store = new GenerationStatusStore();
       store.Publish(new GenerationStatus
       {
         Result = result,
         Error = result == EnGenResult.Error ? new InvalidOperationException() : null,
+        ValidationIssues = result == EnGenResult.ValidationError
+          ? [new LilIssue(EnIssueSeverity.Error, EnIssueCode.DebugFailure, "Test error.")]
+          : [],
       });
 
       // Act: Attempting to claim a resume.

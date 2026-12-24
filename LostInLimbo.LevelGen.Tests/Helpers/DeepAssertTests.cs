@@ -146,6 +146,18 @@ public sealed class DeepAssertTests
       // Act/Assert: Floats compare exactly.
       AssertDifferenceAt(expected, actual, "$.Items[1].Weight");
     }
+
+    [Fact]
+    public void Equal_WithSharedExpectedObject_ComparesEveryPlace()
+    {
+      // Arrange: One object at two places of the expected tree; the actual tree differs at the second place.
+      var item = new Item { Name = "a" };
+      var expected = new Root { Items = [item, item] };
+      var actual = new Root { Items = [new Item { Name = "a" }, new Item { Name = "b" }] };
+
+      // Act/Assert: The second place is compared too.
+      AssertDifferenceAt(expected, actual, "$.Items[1].Name");
+    }
   }
 
   /// <summary>Tests of <see cref="DeepAssert.NoSharedReferences"/>.</summary>
@@ -193,6 +205,19 @@ public sealed class DeepAssertTests
 
       // Act/Assert: Immutable objects may be shared.
       DeepAssert.NoSharedReferences(source, copy);
+    }
+
+    [Fact]
+    public void NoSharedReferences_WithRepeatedSourceObject_ChecksEveryCopy()
+    {
+      // Arrange: A source object used twice; its first copy is deep, its second one reuses the source's collections.
+      var root = Sample();
+      Root[] source = [root, root];
+      Root[] copy = [Sample(), root with { }];
+
+      // Act/Assert: The second copy is checked too.
+      var exception = Assert.Throws<XunitException>(() => DeepAssert.NoSharedReferences(source, copy));
+      Assert.Contains("at $[1].Items:", exception.Message);
     }
   }
 

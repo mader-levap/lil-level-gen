@@ -2,6 +2,7 @@ using LostInLimbo.LevelGen.Data.Config.Graph.Validator;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Validator;
+using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Graph;
 
@@ -109,8 +110,8 @@ internal static class GraphTestAssert
   //
 
   /// <summary>
-  /// Asserts that two builds produced structurally identical graphs, in order. Reach metadata and
-  /// <see cref="LilNode.BuildOrder"/> are not compared.
+  /// Asserts that two builds produced structurally identical graphs, in order. Every field is compared, reach
+  /// metadata and <see cref="LilNode.BuildOrder"/> included (see <see cref="DeepAssert"/>).
   /// </summary>
   /// <param name="expected">Reference graph.</param>
   /// <param name="actual">Graph under test.</param>
@@ -120,86 +121,8 @@ internal static class GraphTestAssert
   /// </remarks>
   public static void AssertEqualGraphs(LilGraph expected, LilGraph actual)
   {
-    // Assert: Two given graphs are the same.
-    Assert.Equal(expected.Nodes.Count, actual.Nodes.Count);
-    for (var i = 0; i < expected.Nodes.Count; i++)
-    {
-      AssertEqualNode(expected.Nodes[i], actual.Nodes[i]);
-    }
-
-    Assert.Equal(expected.Edges.Count, actual.Edges.Count);
-    for (var i = 0; i < expected.Edges.Count; i++)
-    {
-      AssertEqualEdge(expected.Edges[i], actual.Edges[i]);
-    }
-  }
-
-  /// <summary>
-  /// Asserts two provided nodes are identical.
-  /// </summary>
-  /// <param name="expected">Reference node.</param>
-  /// <param name="actual">Node under test.</param>
-  private static void AssertEqualNode(LilNode expected, LilNode actual)
-  {
-    // Assert: Same node properties, and the same POIs in the same order.
-    Assert.Equal(expected.Id, actual.Id);
-    Assert.Equal(expected.RelSize, actual.RelSize);
-    Assert.Equal(expected.MaxEdges, actual.MaxEdges);
-    Assert.Equal(expected.Secret, actual.Secret);
-    Assert.Equal(expected.Style, actual.Style);
-
-    Assert.Equal(expected.Pois.Count, actual.Pois.Count);
-    for (var i = 0; i < expected.Pois.Count; i++)
-    {
-      AssertEqualPoi(expected.Pois[i], actual.Pois[i]);
-    }
-  }
-
-  /// <summary>
-  /// Asserts two provided POIs are identical.
-  /// </summary>
-  /// <param name="expected">Reference POI.</param>
-  /// <param name="actual">POI under test.</param>
-  private static void AssertEqualPoi(LilPoi expected, LilPoi actual)
-  {
-    // Assert: Same POI properties.
-    Assert.Equal(expected.Id, actual.Id);
-    Assert.Equal(expected.Type, actual.Type);
-    Assert.Equal(expected.Name, actual.Name);
-  }
-
-  /// <summary>
-  /// Asserts two provided relationships are identical.
-  /// </summary>
-  /// <param name="expected">Reference relationship.</param>
-  /// <param name="actual">Relationship under test.</param>
-  private static void AssertEqualEdge(LilEdge expected, LilEdge actual)
-  {
-    // Assert: Same edge properties and conditions in the same order.
-    Assert.Equal(expected.Id, actual.Id);
-    Assert.Equal(expected.From, actual.From);
-    Assert.Equal(expected.To, actual.To);
-    Assert.Equal(expected.Direction, actual.Direction);
-    Assert.Equal(expected.Chokepoint, actual.Chokepoint);
-    Assert.Equal(expected.Secret, actual.Secret);
-
-    Assert.Equal(expected.Conditions.Count, actual.Conditions.Count);
-    for (var i = 0; i < expected.Conditions.Count; i++)
-    {
-      AssertEqualCondition(expected.Conditions[i], actual.Conditions[i]);
-    }
-  }
-
-  /// <summary>
-  /// Asserts two provided conditions are identical.
-  /// </summary>
-  /// <param name="expected">Reference condition.</param>
-  /// <param name="actual">Condition under test.</param>
-  private static void AssertEqualCondition(LilCondition expected, LilCondition actual)
-  {
-    // Assert: Same condition properties.
-    Assert.Equal(expected.Type, actual.Type);
-    Assert.Equal(expected.RequiresPoi, actual.RequiresPoi);
+    // Assert: Two given graphs are the same; a failure names the path of the first difference.
+    DeepAssert.Equal(expected, actual);
   }
 
   //

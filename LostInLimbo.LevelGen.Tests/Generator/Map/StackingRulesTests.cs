@@ -406,11 +406,10 @@ public sealed class StackingRulesTests
     }
 
     /// <summary>A map with the crate (entity 1) and the brick on it (entity 2), as entities and types.</summary>
-    private static LilMap Map(Action<LilEntity, LilEntity>? change = null)
+    private static LilMap Map()
     {
       var crate = Crate("upright");
       var brick = BrickOnCrate(crate, Quaternion.Identity, Vector3.Zero);
-      change?.Invoke(crate, brick);
       var map = new LilMap();
       map.EntityTypes.Add(CrateType);
       map.EntityTypes.Add(BrickType);

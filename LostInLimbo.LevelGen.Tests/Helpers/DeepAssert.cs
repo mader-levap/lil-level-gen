@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using Xunit.Sdk;
 
@@ -38,15 +39,15 @@ internal static class DeepAssert
   /// <exception cref="XunitException">The trees differ; the message names the path of the first difference.</exception>
   public static void Equal(object? expected, object? actual)
   {
-    CompareNode(expected, actual, "$", new HashSet<object>(ReferenceEqualityComparer.Instance));
+    CompareNode(expected, actual, "$", new HashSet<(object, object)>(new PairComparer()));
   }
 
   /// <summary>Compares one node of both trees, then recurses into its children.</summary>
   /// <param name="expected">Expected value.</param>
   /// <param name="actual">Actual value.</param>
   /// <param name="path">Path of the node, for failure messages.</param>
-  /// <param name="visited">Expected reference objects already compared (cycle guard).</param>
-  private static void CompareNode(object? expected, object? actual, string path, HashSet<object> visited)
+  /// <param name="visited">Pairs of reference objects already compared (cycle guard).</param>
+  private static void CompareNode(object? expected, object? actual, string path, HashSet<(object, object)> visited)
   {
     if (expected is null || actual is null)
     {
@@ -63,8 +64,9 @@ internal static class DeepAssert
       return;
     }
 
-    // Each expected reference object is compared once: shared or cyclic references stop here.
-    if (!type.IsValueType && !visited.Add(expected)) return;
+    // Each pair of reference objects is compared once, which stops cycles. An expected object used in several places
+    // is still compared with whatever stands there in the actual tree.
+    if (!type.IsValueType && !visited.Add((expected, actual))) return;
 
     if (TryCompareSpecial(expected, actual, path, visited)) return;
 
@@ -91,7 +93,7 @@ internal static class DeepAssert
   /// <param name="actual">Actual list.</param>
   /// <param name="path">Path of the list.</param>
   /// <param name="visited">Cycle guard.</param>
-  private static void CompareLists(IList expected, IList actual, string path, HashSet<object> visited)
+  private static void CompareLists(IList expected, IList actual, string path, HashSet<(object, object)> visited)
   {
     if (expected.Count != actual.Count)
       Fail($"{path}.Count", expected.Count.ToString(CultureInfo.InvariantCulture), actual.Count.ToString(CultureInfo.InvariantCulture));
@@ -104,7 +106,7 @@ internal static class DeepAssert
   /// <param name="actual">Actual dictionary.</param>
   /// <param name="path">Path of the dictionary.</param>
   /// <param name="visited">Cycle guard.</param>
-  private static void CompareDictionaries(IDictionary expected, IDictionary actual, string path, HashSet<object> visited)
+  private static void CompareDictionaries(IDictionary expected, IDictionary actual, string path, HashSet<(object, object)> visited)
   {
     var expectedKeys = SortedKeys(expected);
     foreach (var key in expectedKeys)
@@ -122,21 +124,21 @@ internal static class DeepAssert
   /// <param name="path">Path of the value.</param>
   /// <param name="visited">Cycle guard.</param>
   /// <returns><see langword="true"/> when the pair was compared here.</returns>
-  private static bool TryCompareSpecial(object expected, object actual, string path, HashSet<object> visited)
+  private static bool TryCompareSpecial(object expected, object actual, string path, HashSet<(object, object)> visited)
   {
     if (expected is not LilSpace expectedSpace) return false;
     var actualSpace = (LilSpace)actual;
     foreach (var property in ReadableProperties(typeof(LilSpace)))
       CompareNode(property.GetValue(expected), property.GetValue(actual), $"{path}.{property.Name}", visited);
 
-    CompareGrid(expectedSpace.Geometry, actualSpace.Geometry, $"{path}.Geometry", visited, (expectedChunk, actualChunk, chunkPath) =>
+    CompareGrid(expectedSpace.Geometry, actualSpace.Geometry, $"{path}.Geometry", (expectedChunk, actualChunk, chunkPath) =>
     {
       for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
         CompareStruct(expectedChunk?.Cells[index] ?? default, actualChunk?.Cells[index] ?? default, $"{chunkPath} cell {index}", visited);
       for (var index = 0; index < ChunkAddressing.FacesPerChunk; index++)
         CompareStruct(expectedChunk?.Faces[index] ?? default, actualChunk?.Faces[index] ?? default, $"{chunkPath} face {index}", visited);
     });
-    CompareGrid(expectedSpace.Owners, actualSpace.Owners, $"{path}.Owners", visited, (expectedChunk, actualChunk, chunkPath) =>
+    CompareGrid(expectedSpace.Owners, actualSpace.Owners, $"{path}.Owners", (expectedChunk, actualChunk, chunkPath) =>
     {
       for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
         CompareStruct(expectedChunk?.Owner[index] ?? 0, actualChunk?.Owner[index] ?? 0, $"{chunkPath} owner {index}", visited);
@@ -155,13 +157,10 @@ internal static class DeepAssert
   /// <param name="expected">Expected grid.</param>
   /// <param name="actual">Actual grid.</param>
   /// <param name="path">Path of the grid.</param>
-  /// <param name="visited">Cycle guard; not used here, since every chunk key is visited once.</param>
   /// <param name="compareChunks">Compares the contents of two chunks (either may be null).</param>
   private static void CompareGrid<TChunk>(
-    LilChunkGrid<TChunk> expected, LilChunkGrid<TChunk> actual, string path, HashSet<object> visited,
-    Action<TChunk?, TChunk?, string> compareChunks) where TChunk : class
+    LilChunkGrid<TChunk> expected, LilChunkGrid<TChunk> actual, string path, Action<TChunk?, TChunk?, string> compareChunks) where TChunk : class
   {
-    _ = visited;
     var keys = expected.SortedKeys.Union(actual.SortedKeys).OrderBy(key => key, ChunkAddressing.KeyComparer);
     foreach (var key in keys)
     {
@@ -177,7 +176,7 @@ internal static class DeepAssert
   /// <param name="actual">Actual value.</param>
   /// <param name="path">Path of the value.</param>
   /// <param name="visited">Cycle guard.</param>
-  private static void CompareStruct<T>(T expected, T actual, string path, HashSet<object> visited) where T : struct
+  private static void CompareStruct<T>(T expected, T actual, string path, HashSet<(object, object)> visited) where T : struct
   {
     if (!EqualityComparer<T>.Default.Equals(expected, actual)) CompareNode(expected, actual, path, visited);
   }
@@ -197,15 +196,15 @@ internal static class DeepAssert
   /// <exception cref="XunitException">A mutable object is shared; the message names its path.</exception>
   public static void NoSharedReferences(object? source, object? copy)
   {
-    CheckSharing(source, copy, "$", new HashSet<object>(ReferenceEqualityComparer.Instance));
+    CheckSharing(source, copy, "$", new HashSet<(object, object)>(new PairComparer()));
   }
 
   /// <summary>Checks one node of both trees for sharing, then recurses into its children.</summary>
   /// <param name="source">Source value.</param>
   /// <param name="copy">Copied value.</param>
   /// <param name="path">Path of the node.</param>
-  /// <param name="visited">Source objects already checked (cycle guard).</param>
-  private static void CheckSharing(object? source, object? copy, string path, HashSet<object> visited)
+  /// <param name="visited">Pairs of source and copy already checked (cycle guard).</param>
+  private static void CheckSharing(object? source, object? copy, string path, HashSet<(object, object)> visited)
   {
     if (source is null || copy is null) return;
     var type = source.GetType();
@@ -214,7 +213,8 @@ internal static class DeepAssert
     {
       if (ReferenceEquals(source, copy) && IsMutable(type))
         throw new XunitException($"DeepAssert.NoSharedReferences failed at {path}: the copy shares this {type.Name} instance with the source.");
-      if (!visited.Add(source)) return;
+      // By pair, since a source object used in several places may have a different copy at each.
+      if (!visited.Add((source, copy))) return;
     }
 
     if (source is LilSpace sourceSpace) CheckSpaceSharing(sourceSpace, (LilSpace)copy, path);
@@ -286,6 +286,18 @@ internal static class DeepAssert
   #endregion
 
   #region Helpers
+
+  /// <summary>Compares pairs of objects by reference, not by value: records have value equality of their own.</summary>
+  private sealed class PairComparer : IEqualityComparer<(object First, object Second)>
+  {
+    /// <inheritdoc/>
+    public bool Equals((object First, object Second) pair, (object First, object Second) other) =>
+      ReferenceEquals(pair.First, other.First) && ReferenceEquals(pair.Second, other.Second);
+
+    /// <inheritdoc/>
+    public int GetHashCode((object First, object Second) pair) =>
+      HashCode.Combine(RuntimeHelpers.GetHashCode(pair.First), RuntimeHelpers.GetHashCode(pair.Second));
+  }
 
   /// <summary>True for types compared as a whole rather than walked.</summary>
   /// <param name="type">Runtime type of a value.</param>

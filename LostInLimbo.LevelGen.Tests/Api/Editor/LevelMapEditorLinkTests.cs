@@ -421,43 +421,56 @@ public sealed class LevelMapEditorLinkTests
       return editor.Map.Spaces[0].ChunksChangedSince(revision - 1);
     }
 
+    /// <summary>First column of the second chunk along Y.</summary>
+    private const int Border = ChunkAddressing.ChunkSizeY;
+
+    /// <summary>The chunks of the two windows of <see cref="WindowsAcrossBorder"/>, window 1's first.</summary>
+    private static readonly LilPoint[] WindowChunks =
+      [ChunkAddressing.ChunkKeyOf(new LilPoint(4, Border - 1, 1)), ChunkAddressing.ChunkKeyOf(new LilPoint(4, Border, 1))];
+
+    /// <summary>
+    /// The room with its wall prolonged past the chunk border at y = <see cref="Border"/>, and windows 1 and 2 on either
+    /// side of the border, not joined.
+    /// </summary>
+    private static LevelMapEditor WindowsAcrossBorder()
+    {
+      var editor = RoomWithLamps(0);
+      editor.FillOwners(Space, new LilBox(new LilPoint(0, 4, 0), new LilPoint(4, Border, 2)), TestMaps.HallGarden.Hall);
+      editor.FillOwners(Space, new LilBox(new LilPoint(4, 4, 0), new LilPoint(2, Border, 2)), TestMaps.HallGarden.Garden);
+      editor.FillFaces(Space, new LilFaceRect(EnDimension.X, 4, 4, 0, Border, 2), new LilFace(TestMaps.HallGarden.Brick, 1, 1, 0));
+      editor.AddOpening(WallOpening(Border - 1));
+      editor.AddOpening(WallOpening(Border));
+      return editor;
+    }
+
     [Fact]
     public void AddAndRemoveLink_StampBothEnds()
     {
-      // Arrange: Two neighboring windows.
-      var editor = RoomWithLamps(0);
-      editor.AddOpening(WallOpening(0));
-      editor.AddOpening(WallOpening(1));
+      // Arrange: Two neighboring windows, each in a chunk of its own.
+      var editor = WindowsAcrossBorder();
       var link = 0;
 
       // Act: Join them in one revision, unlink in the next.
       var onAdd = StampedBy(editor, () => link = editor.AddLink(Joined(1, 2)));
       var onRemove = StampedBy(editor, () => editor.RemoveLink(link));
 
-      // Assert: Both changes stamp the windows' chunk.
-      var chunk = ChunkAddressing.ChunkKeyOf(new LilPoint(4, 0, 1));
-      Assert.True(onAdd.Contains(chunk), "Adding the link stamped nothing.");
-      Assert.True(onRemove.Contains(chunk), "Removing the link stamped nothing.");
+      // Assert: Both changes stamp the chunks of both windows, and no other.
+      Assert.True(onAdd.SequenceEqual(WindowChunks), $"Adding the link stamped: {string.Join(", ", onAdd)}.");
+      Assert.True(onRemove.SequenceEqual(WindowChunks), $"Removing the link stamped: {string.Join(", ", onRemove)}.");
     }
 
     [Fact]
     public void RemoveOpening_StampsTheJoinedNeighbor()
     {
-      // Arrange: The wall prolonged past a chunk border at y = 16, with joined windows 1 and 2 on either side of it.
-      var editor = RoomWithLamps(0);
-      const int border = ChunkAddressing.ChunkSizeY;
-      editor.FillOwners(Space, new LilBox(new LilPoint(0, 4, 0), new LilPoint(4, border, 2)), TestMaps.HallGarden.Hall);
-      editor.FillOwners(Space, new LilBox(new LilPoint(4, 4, 0), new LilPoint(2, border, 2)), TestMaps.HallGarden.Garden);
-      editor.FillFaces(Space, new LilFaceRect(EnDimension.X, 4, 4, 0, border, 2), new LilFace(TestMaps.HallGarden.Brick, 1, 1, 0));
-      editor.AddOpening(WallOpening(border - 1));
-      editor.AddOpening(WallOpening(border));
+      // Arrange: Joined windows, each in a chunk of its own.
+      var editor = WindowsAcrossBorder();
       editor.AddLink(Joined(1, 2));
 
       // Act: Remove window 1.
       var stamped = StampedBy(editor, () => editor.RemoveOpening(1));
 
       // Assert: Both chunks are stamped: the removed window's, and the neighbor's, which only the link leads to.
-      Assert.Equal([ChunkAddressing.ChunkKeyOf(new LilPoint(4, border - 1, 1)), ChunkAddressing.ChunkKeyOf(new LilPoint(4, border, 1))], stamped);
+      Assert.Equal(WindowChunks, stamped);
     }
   }
 

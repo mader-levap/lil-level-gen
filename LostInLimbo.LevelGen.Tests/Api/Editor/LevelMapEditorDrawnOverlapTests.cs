@@ -82,7 +82,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
     [InlineData(0.0005f, true)]
     [InlineData(0.003f, false)]
     [InlineData(0.009f, false)]
-    public void TwoPictures_OverlappingByAFewMillimeters_AreRefused(float overlap, bool allowed)
+    public void TwoPictures_OverlappingSlightly_AreRefusedUnlessByFloatNoise(float overlap, bool allowed)
     {
       // Arrange: A picture on the south face of (0, 0, 1).
       var editor = CreateEditor();
@@ -100,7 +100,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
     [InlineData(0.0005f, true)]
     [InlineData(0.003f, false)]
     [InlineData(0.009f, false)]
-    public void Picture_AFewMillimetersOverAWindowsEdge_IsRefused(float reach, bool allowed)
+    public void Picture_SlightlyOverAWindowsEdge_IsRefusedUnlessByFloatNoise(float reach, bool allowed)
     {
       // Arrange: The window at (2, 0, 1) starts at x = 2.
       var editor = CreateEditor();

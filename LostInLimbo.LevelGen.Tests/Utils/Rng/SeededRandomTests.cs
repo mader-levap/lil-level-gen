@@ -122,13 +122,19 @@ public sealed class SeededRandomTests
     }
 
     [Fact]
-    public void NextInt_WithEqualBounds_ReturnsThatBound()
+    public void NextInt_WithEqualBounds_ReturnsThatBoundWithoutDrawing()
     {
-      // Arrange: Generator and a degenerate range.
+      // Arrange: A generator and a fresh twin on the same seed.
       var random = new SeededRandom(5);
+      var twin = new SeededRandom(5);
 
-      // Act/Assert: An empty range yields the bound.
-      Assert.Equal(7, random.NextInt(7, 7));
+      // Act: Ask for a value of an empty range, then draw.
+      var value = random.NextInt(7, 7);
+      var next = random.NextULong();
+
+      // Assert: The bound, and the stream did not move.
+      Assert.Equal(7, value);
+      Assert.Equal(twin.NextULong(), next);
     }
 
     [Fact]
@@ -312,13 +318,19 @@ public sealed class SeededRandomTests
     }
 
     [Fact]
-    public void NextFloat_WithEqualBounds_ReturnsThatBound()
+    public void NextFloat_WithEqualBounds_ReturnsThatBoundWithoutDrawing()
     {
-      // Arrange: Generator and a degenerate range.
+      // Arrange: A generator and a fresh twin on the same seed.
       var random = new SeededRandom(5);
+      var twin = new SeededRandom(5);
 
-      // Act/Assert: An empty range yields the bound.
-      Assert.Equal(7.5f, random.NextFloat(7.5f, 7.5f));
+      // Act: Ask for a value of an empty range, then draw.
+      var value = random.NextFloat(7.5f, 7.5f);
+      var next = random.NextULong();
+
+      // Assert: The bound, and the stream did not move.
+      Assert.Equal(7.5f, value);
+      Assert.Equal(twin.NextULong(), next);
     }
 
     [Fact]

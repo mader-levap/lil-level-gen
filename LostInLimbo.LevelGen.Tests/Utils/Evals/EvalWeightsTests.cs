@@ -65,14 +65,12 @@ public sealed class EvalWeightsTests
       int[] weights = [5, 3, 2]; // in total 10
 
       const int SampleCount = 1000;
-      int[] samples = new int[SampleCount];
       int[] counts = new int[values.Length];
 
       // Act: Draw samples and tally distribution statistics.
       for (int i = 0; i < SampleCount; i++)
       {
         int value = EvalWeights.Pick(random, values, weights);
-        samples[i] = value;
         for (int j=0; j<values.Length; j++)
         {
           if (value == values[j]) {
@@ -166,14 +164,12 @@ public sealed class EvalWeightsTests
       int[] weights = [5, 3, 2]; // in total 10
 
       const int sampleCount = 1000;
-      float[] samples = new float[sampleCount];
       int[] counts = new int[values.Length];
 
       // Act: Draw samples and tally distribution statistics.
       for (int i = 0; i < sampleCount; i++)
       {
         float value = EvalWeights.Pick(random, values, weights);
-        samples[i] = value;
         for (int j=0; j<values.Length; j++)
         {
           // we can get away with straight comparison of floats here

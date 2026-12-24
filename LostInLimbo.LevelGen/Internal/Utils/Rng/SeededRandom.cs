@@ -139,7 +139,7 @@ internal sealed class SeededRandom
   /// </summary>
   /// <param name="minInclusive">Lower bound, inclusive.</param>
   /// <param name="maxExclusive">Upper bound, exclusive.</param>
-  /// <returns>Value in <c>[minInclusive, maxExclusive)</c> range; <paramref name="minInclusive"/> when the range is empty.</returns>
+  /// <returns>Value in <c>[minInclusive, maxExclusive)</c> range; <paramref name="minInclusive"/>, without drawing, when the range is empty.</returns>
   /// <exception cref="ArgumentOutOfRangeException">
   /// <paramref name="maxExclusive"/> is less than <paramref name="minInclusive"/>, or the range is wider than <see cref="int.MaxValue"/>.
   /// </exception>
@@ -185,7 +185,7 @@ internal sealed class SeededRandom
   /// </remarks>
   /// <param name="minInclusive">Lower bound, inclusive; must be finite.</param>
   /// <param name="maxExclusive">Upper bound, exclusive; must be finite.</param>
-  /// <returns>Value in <c>[minInclusive, maxExclusive)</c>; <paramref name="minInclusive"/> when the range is empty.</returns>
+  /// <returns>Value in <c>[minInclusive, maxExclusive)</c>; <paramref name="minInclusive"/>, without drawing, when the range is empty.</returns>
   /// <exception cref="ArgumentOutOfRangeException">
   /// <paramref name="minInclusive"/> or <paramref name="maxExclusive"/> is NaN or infinite, or
   /// <paramref name="maxExclusive"/> is less than <paramref name="minInclusive"/>.

@@ -314,7 +314,8 @@ public sealed class MapValidatorMessageTests
       var result = Validate(map);
 
       // Assert: Exact messages.
-      AssertMessages(result, EnIssueCode.MapFaceBoundaryAxisMismatch, "Face ((4, 0, 0), X) of space 1 has a Slab boundary (type 2) on a X face.");
+      AssertMessages(result, EnIssueCode.MapFaceBoundaryAxisMismatch,
+        "Face ((4, 0, 0), X) of space 1 has a Slab boundary (type 2), which does not fit axis X.");
       AssertMessages(result, EnIssueCode.MapFaceOpenFinishes, "Face ((2, 2, 0), Y) of space 1 has no boundary but finishes 1/0.");
     }
 

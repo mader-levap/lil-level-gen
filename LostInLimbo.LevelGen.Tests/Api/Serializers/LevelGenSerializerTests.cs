@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 
 using LostInLimbo.LevelGen.Api.Serializers;
@@ -142,7 +143,7 @@ public sealed class LevelGenSerializerTests
       [Fact]
       public void Roundtrip_PreservesProcessorOptions()
       {
-        // Arrange: Config with non-default values in every processor section except the obstacle placer.
+        // Arrange: Config with a non-default value in every processor option.
         var config = CnfLevelGeneration.Default with
         {
           Graph = new CnfGraph
@@ -150,7 +151,16 @@ public sealed class LevelGenSerializerTests
             GraphBuilder = GraphTestSupport.CreateDefBuilder(EnGraphBuilder.Linear),
             ProcOpts = new CnfProcOpt
             {
-              RelSecrets = new CnfProcRelSecretsOpt { Amount = 3, ChanceSecretInSecret = 0.75f },
+              RelSecrets = new CnfProcRelSecretsOpt
+              {
+                Amount = 3,
+                MaxEdges = 5,
+                ChanceSecretInSecret = 0.75f,
+                ChanceTwoPassages = 0.35f,
+                ChanceReturnToHost = 0.15f,
+                ChanceIgnoreConditionals = 0.45f,
+                MaxExitDistance = 6,
+              },
               NodeObjectives = new CnfProcNodeObjectivesOpt
               {
                 GoalAmount = 2,
@@ -158,6 +168,23 @@ public sealed class LevelGenSerializerTests
                 WeightNoPoi = 9,
                 WeightOtherPoi = 6,
                 WeightStartExitPoi = 3,
+              },
+              ObstaclePlacer = new CnfProcObstaclePlacerOpt
+              {
+                MaxConditionsPerEdge = 2,
+                MaxEdgesPerObstacle = 5,
+                MaxEdgesPerObstacleFallback = 9,
+                MainShare = 0.6f,
+                SmallComplexityMax = 4,
+                ChanceReserveSide = 0.65f,
+                ChanceReserveSideOnly = 0.15f,
+                ChanceNestSolution = 0.3f,
+                ChanceStack = 0.55f,
+                MaxStackLoad = 0.5f,
+                FreeStackedConditions = 1,
+                CutCostHalving = 3f,
+                ChanceSecretBypass = 0.85f,
+                ChanceBypass = 0.05f,
               },
               NodeRelSize = new CnfProcNodeRelSizeOpt
               {
@@ -173,6 +200,7 @@ public sealed class LevelGenSerializerTests
             },
           },
         };
+        AssertNoDefaults(config.Graph.ProcOpts);
 
         // Act: Serialize then deserialize.
         var roundtripped = LevelGenSerializer.DeserializeConfig(
@@ -180,6 +208,21 @@ public sealed class LevelGenSerializerTests
 
         // Assert: The roundtrip is lossless (structural record equality).
         Assert.Equal(config, roundtripped);
+      }
+
+      /// <summary>
+      /// Asserts that every option of every processor section differs from its default. An option at its default would
+      /// survive a roundtrip that loses it; this also catches options added later.
+      /// </summary>
+      private static void AssertNoDefaults(CnfProcOpt options)
+      {
+        const BindingFlags instance = BindingFlags.Public | BindingFlags.Instance;
+        foreach (var section in typeof(CnfProcOpt).GetProperties(instance))
+          foreach (var option in section.PropertyType.GetProperties(instance))
+          {
+            var (value, byDefault) = (option.GetValue(section.GetValue(options)), option.GetValue(section.GetValue(CnfProcOpt.Default)));
+            Assert.True(!Equals(value, byDefault), $"{section.Name}.{option.Name} has its default value {byDefault}; set another one.");
+          }
       }
     }
 

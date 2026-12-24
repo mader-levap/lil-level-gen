@@ -88,21 +88,24 @@ public sealed class IssueCollectorTests
   [Fact]
   public void ToResult_PastCap_CapsEachCodeAndSeverityIndependently()
   {
-    // Arrange: Cap of 1 per code.
+    // Arrange: Cap of 1 per code and severity.
     var collector = new IssueCollector(maxIssuesPerCode: 1);
 
-    // Act: Two errors of one code, two warnings of another, one error of a third.
-    collector.Error(EnIssueCode.DebugFailure, "A1.");
-    collector.Warn(EnIssueCode.DebugWarning, "B1.");
-    collector.Error(EnIssueCode.DebugFailure, "A2.");
-    collector.Warn(EnIssueCode.DebugWarning, "B2.");
-    collector.Error(EnIssueCode.BuildFailure, "C1.");
+    // Act: Two errors and three warnings of one code, one error of another.
+    collector.Error(EnIssueCode.DebugFailure, "Error 1.");
+    collector.Warn(EnIssueCode.DebugFailure, "Warning 1.");
+    collector.Error(EnIssueCode.DebugFailure, "Error 2.");
+    collector.Warn(EnIssueCode.DebugFailure, "Warning 2.");
+    collector.Warn(EnIssueCode.DebugFailure, "Warning 3.");
+    collector.Error(EnIssueCode.BuildFailure, "Other error.");
     var result = collector.ToResult();
 
-    // Assert: One kept per code, then a summary with the severity of its code, in the order the caps were exceeded.
-    Assert.Equal(["A1.", "B1.", "C1."], result.Issues.Take(3).Select(issue => issue.Message));
-    Assert.Equal([EnIssueCode.DebugFailure, EnIssueCode.DebugWarning], result.Issues.Skip(3).Select(issue => issue.Code));
-    Assert.Equal(EnIssueSeverity.Warning, result.Issues[4].Severity);
+    // Assert: One kept per code and severity, then a summary for each cap exceeded, in the order that happened.
+    Assert.Equal(["Error 1.", "Warning 1.", "Other error."], result.Issues.Take(3).Select(issue => issue.Message));
+    Assert.Equal([(EnIssueCode.DebugFailure, EnIssueSeverity.Error), (EnIssueCode.DebugFailure, EnIssueSeverity.Warning)],
+      result.Issues.Skip(3).Select(issue => (issue.Code, issue.Severity)));
+    Assert.Contains("1 more", result.Issues[3].Message);
+    Assert.Contains("2 more", result.Issues[4].Message);
   }
 
   [Fact]
