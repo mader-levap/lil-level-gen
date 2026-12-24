@@ -29,13 +29,19 @@ internal static class SweepRunner
   /// <summary>Bytes per kilobyte of <see cref="RunRecord.AllocatedKb"/>.</summary>
   private const double BytesPerKb = 1024;
   /// <summary>
-  /// How long after the start the status loop spins and yields instead of sleeping. Most runs
-  /// finish well within it (generation takes well under a millisecond); a sleep would last at
-  /// least <see cref="PollIntervalMs"/>, often a whole OS timer tick, and dominate the run.
+  /// How long after a start or resume the status loop spins and yields instead of sleeping. Short executions, such as
+  /// runs that stop after the graph, end within it and are picked up at once; a sleep would last at least
+  /// <see cref="PollIntervalMs"/>, often a whole OS timer tick, and dominate them. A run with a map usually takes
+  /// longer, so its wall time includes such a sleep.
   /// </summary>
   internal static readonly TimeSpan SpinPhase = TimeSpan.FromMilliseconds(2);
-  /// <summary>Text seed prefix of warm-up runs; distinct from any sweep prefix default.</summary>
+  /// <summary>Text seed prefix of warm-up runs; differs from <see cref="SweepOptions.DefaultSeedPrefix"/>.</summary>
   public const string WarmupSeedPrefix = "warmup";
+
+  /// <summary><see cref="RunRecord.Status"/> of a run canceled for exceeding its timeout.</summary>
+  private const string TimeoutStatus = "Timeout";
+  /// <summary><see cref="RunRecord.Status"/> of a run that threw before its session reported a result.</summary>
+  private const string ExceptionStatus = "Exception";
 
   /// <summary>Runs started on the current harness thread so far (warm-up included); see <see cref="RunRecord.ThreadRunOrdinal"/>.</summary>
   [ThreadStatic] private static int _threadRunCount;
@@ -45,10 +51,13 @@ internal static class SweepRunner
   /// warm-up runs (see <see cref="WarmUp"/>).
   /// </summary>
   /// <param name="options">Sweep options.</param>
-  /// <param name="progress">Called with the number of finished runs after each run; may be null.</param>
+  /// <param name="progress">
+  /// Called with the number of finished runs after each measured run; may be null. Called on the worker threads, so
+  /// calls may overlap and arrive out of order.
+  /// </param>
   /// <param name="cancellationToken">Stops scheduling new runs.</param>
   /// <returns>Measured records sorted by run index, plus the warm-up records.</returns>
-  /// <exception cref="OperationCanceledException">Cancelled.</exception>
+  /// <exception cref="OperationCanceledException">Canceled.</exception>
   public static SweepResult RunAll(
     SweepOptions options, Action<int>? progress = null, CancellationToken cancellationToken = default)
   {
@@ -78,20 +87,23 @@ internal static class SweepRunner
   /// generator's code paths, and the worker threads start, before anything is measured.
   /// </summary>
   /// <remarks>
-  /// Independent of sweep options: run <c>i</c> uses difficulty <c>i % 21</c>, many themes on
-  /// for odd difficulty cycles and text seed <c>"warmup-i"</c>, covering both graph builders
-  /// across all difficulties. Never the same levels as sweep runs. Use the sweep's degree of
-  /// parallelism so the same worker threads get warmed up.
+  /// The levels don't depend on the sweep's difficulty, themes or seed prefix: run <c>i</c> uses difficulty
+  /// <c>i % 21</c>, many themes on for odd difficulty cycles and text seed <c>"warmup-i"</c>, covering both graph
+  /// builders across all difficulties. They differ from the sweep's levels unless its prefix is
+  /// <see cref="WarmupSeedPrefix"/> too. Use the sweep's degree of parallelism so the same worker threads get warmed up.
   /// </remarks>
   /// <param name="runs">Number of warm-up runs; 0 does nothing.</param>
   /// <param name="parallelism">Degree of parallelism; at least 1.</param>
   /// <param name="timeout">Per-run timeout.</param>
-  /// <param name="endAtPhase">Phase after which each run stops, as in the sweep, so the same code gets compiled; <see langword="null"/> for the whole pipeline.</param>
+  /// <param name="endAtPhase">
+  /// Phase after which each run stops, as in the sweep, so the same code gets compiled; <see langword="null"/> for the
+  /// whole pipeline.
+  /// </param>
   /// <param name="runKind">Run kind of each run, as in the sweep, so the same code gets compiled.</param>
   /// <param name="cancellationToken">Stops scheduling new runs.</param>
-  /// <returns>Records of the warm-up runs sorted by index, for the report summary.</returns>
+  /// <returns>Records of the warm-up runs sorted by index; the report counts them and lists their errors.</returns>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="runs"/> is negative or <paramref name="parallelism"/> is below 1.</exception>
-  /// <exception cref="OperationCanceledException">Cancelled.</exception>
+  /// <exception cref="OperationCanceledException">Canceled.</exception>
   public static IReadOnlyList<RunRecord> WarmUp(
     int runs, int parallelism, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All,
     CancellationToken cancellationToken = default)
@@ -137,7 +149,10 @@ internal static class SweepRunner
   /// <param name="timeout">Per-generation timeout.</param>
   /// <param name="endAtPhase">Phase after which generation stops; <see langword="null"/> for the whole pipeline.</param>
   /// <param name="runKind">How the session is driven (see <see cref="Generate"/>).</param>
-  /// <returns>Record, plus config and world where they were produced.</returns>
+  /// <returns>
+  /// Record; the config, null when resolving it failed; the world, null unless generation succeeded. After a validation
+  /// error it is null too, although the session offers a world then.
+  /// </returns>
   public static (RunRecord Record, CnfLevelGeneration? Config, LilWorld? World) RunDetailed(
     RunSpec spec, bool checkDeterminism, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All)
   {
@@ -170,7 +185,7 @@ internal static class SweepRunner
       record.AllocatedKb = outcome.AllocatedBytes / BytesPerKb;
       record.GenerationMs = outcome.Status.Elapsed.TotalMilliseconds;
       record.Executions = outcome.Executions;
-      record.Status = outcome.TimedOut ? "Timeout" : outcome.Status.Result.ToString();
+      record.Status = outcome.TimedOut ? TimeoutStatus : outcome.Status.Result.ToString();
       if (outcome.Status.Result != ExpectedResult(endAtPhase) || outcome.World is null)
       {
         record.Error($"status {record.Status}: {StatusMessage(outcome.Status)}");
@@ -185,6 +200,7 @@ internal static class SweepRunner
     catch (Exception exception)
     {
       // Harness boundary: any library exception is a finding of this run, not a harness crash.
+      if (record.Status.Length == 0) record.Status = ExceptionStatus;
       record.Error($"exception {exception.GetType().Name}: {exception.Message}");
     }
 
@@ -208,7 +224,7 @@ internal static class SweepRunner
   /// kept); <see langword="null"/> for the whole pipeline.
   /// </param>
   /// <param name="runKind">Run kind of the start and of every resume.</param>
-  /// <returns>Final status and world.</returns>
+  /// <returns>Final status, world and measurements; see <see cref="GenerationOutcome"/> for a timeout.</returns>
   /// <exception cref="InvalidOperationException">The session refused to start.</exception>
   public static GenerationOutcome Generate(
     CnfLevelGeneration config, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All)
@@ -260,7 +276,7 @@ internal static class SweepRunner
 
   /// <summary>
   /// Whether a paused step-by-step run has ended: its world is past <paramref name="endAtPhase"/>, so the pause is the
-  /// debug stop of <see cref="CnfDebug.EndAtPhase"/> rather than a used-up step budget. Prepass and graph complete within
+  /// debug stop of <see cref="CnfDebug.EndAtPhase"/> rather than the end of a step or area. Prepass and graph complete within
   /// the first execution, so a graph end phase ends the run at its first pause.
   /// </summary>
   /// <param name="worldPhase">Phase of the paused world.</param>
@@ -283,7 +299,8 @@ internal static class SweepRunner
       Result = EnGenResult.Error,
       Seed = status.Seed,
       Elapsed = status.Elapsed,
-      Error = new InvalidOperationException($"Level generation session refused to resume (status {status.Result}{(status.Error is null ? "" : $", {status.Error.Message}")})."),
+      Error = new InvalidOperationException(
+        $"Level generation session refused to resume (status {status.Result}{(status.Error is null ? "" : $", {status.Error.Message}")})."),
     };
   }
 

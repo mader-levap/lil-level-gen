@@ -41,6 +41,7 @@ internal static class ResultPaths
   /// <param name="root">Output root; created when missing.</param>
   /// <param name="now">Timestamp for the folder name.</param>
   /// <returns>Full path of the created folder.</returns>
+  /// <exception cref="ArgumentException"><paramref name="root"/> is empty or blank.</exception>
   public static string CreateRunFolder(string root, DateTime now)
   {
     if (string.IsNullOrWhiteSpace(root)) throw new ArgumentException("Output root must not be empty.", nameof(root));
@@ -63,6 +64,7 @@ internal static class ResultPaths
   /// </remarks>
   /// <param name="options">Dump options with a text seed or run indices.</param>
   /// <returns>File name valid on this system.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
   public static string DumpFileName(SweepOptions options)
   {
     if (options is null) throw new ArgumentNullException(nameof(options));

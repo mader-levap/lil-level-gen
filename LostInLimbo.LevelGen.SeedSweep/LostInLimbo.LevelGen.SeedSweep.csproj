@@ -13,6 +13,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsPackable>false</IsPackable>
+    <!-- Methods are fully optimized at once, so after the warm-up no recompilation disturbs the timings. -->
     <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
 
@@ -23,7 +24,7 @@
   <ItemGroup>
     <!-- Lets the harness find its own folder for the default TestResults location. -->
     <AssemblyMetadata Include="ProjectDirectory" Value="$(MSBuildProjectDirectory)" />
-    <!-- The parser, analyzer and runner are unit-tested from the main test project. -->
+    <!-- The harness is unit-tested from the main test project. -->
     <InternalsVisibleTo Include="LostInLimbo.LevelGen.Tests" />
   </ItemGroup>
 

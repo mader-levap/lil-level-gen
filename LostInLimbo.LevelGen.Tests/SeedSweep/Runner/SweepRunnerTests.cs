@@ -51,6 +51,22 @@ public sealed class SweepRunnerTests
     Assert.All(records, r => Assert.True(r.Nodes > 0, $"#{r.Index} has no nodes"));
   }
 
+  [Fact]
+  public void Run_ExceptionBeforeGeneration_HasExceptionStatus()
+  {
+    // Arrange: Props the library refuses, so it throws before a session starts.
+    var spec = new RunSpec(0, -1, false, "sweep-0");
+
+    // Act: Run it.
+    var record = SweepRunner.Run(spec, checkDeterminism: false, Timeout);
+
+    // Assert: The exception is an error of the run, and the status names it instead of staying empty.
+    Assert.True(record.HasErrors, "The exception was not recorded as an error.");
+    Assert.StartsWith("exception ", record.Issues[0]);
+    Assert.Equal("Exception", record.Status);
+    Assert.False(record.Generated, "A run without a world counts as generated.");
+  }
+
   #region Run kinds
 
   [Theory]

@@ -148,7 +148,7 @@ dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release -- dump --text-se
 | `--timeout-seconds N` | 20 | Per-run timeout. |
 | `--warmup N` | 420 | Untimed warm-up runs before measuring (run in parallel); 0 disables. |
 | `--out DIR` | `LostInLimbo.LevelGen.SeedSweep/TestResults` | Output root. |
-| `--help` | | Usage. |
+| `--help`, `-h` | | Usage. |
 
 Run indices are reproducible: `dump <index>` with the same `--difficulty`, `--many-themes` and `--seed-prefix` options regenerates the exact run from a sweep report.
 
@@ -156,7 +156,7 @@ Each invocation writes a new folder `LostInLimbo.LevelGen.SeedSweep/TestResults/
 - A sweep writes `report_main.md` (header, errors, warnings, timing; also printed to the console), `report_graph.md` (graph means, shortfalls, builders, connectivity), `report_map.md` (map means and shortfalls; only when maps were generated, so not with `--end-at-phase graph`), `runs.csv` (one row per run with all metrics) and `options.md`.
 - A dump writes `dump-*.md` (and `options.md`).
 
-Exit codes: 0 = no errors, 1 = at least one run with errors, 2 = invalid arguments.
+Exit codes: 0 = no errors, 1 = at least one run with errors (warm-up included), 2 = invalid arguments.
 
 Timing in the report is generation time measured by the library (`GenerationStatus.Elapsed`): exact, without polling delay. The timing section also has an allocation table and the CSV an `AllocatedKb` column: bytes allocated process-wide while each run generated (`GC.GetTotalAllocatedBytes`, without the consumer copy made by `World()`); exact only with `--parallel 1`. The CSV also has `WallMs`, the harness' wall time including status polling (the harness spins for the first 2 ms, then sleeps, so runs longer than that may round up to the ~15 ms OS timer tick on Windows). Before measuring, the harness generates `--warmup` untimed levels in parallel (own `warmup-i` seeds, both builders, all difficulties) and runs with tiered JIT disabled, so measured runs see fully compiled code. Parallel runs still share the CPU; use `--parallel 1` for the cleanest numbers. The report's slowest-runs table has a Comment column with likely reasons: first run on a harness thread, JIT or garbage collection during the run (process-wide counters, so likely rather than proven), or a comparison with runs of the same builder and Size (heavy level vs. outlier worth a `dump`).
 

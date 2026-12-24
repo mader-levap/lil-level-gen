@@ -5,12 +5,18 @@ using LostInLimbo.LevelGen.Data.Status;
 namespace LostInLimbo.LevelGen.SeedSweep.Data;
 
 /// <summary>Outcome of one generation through <see cref="LevelGenSession"/>.</summary>
-/// <param name="Status">Final session status; <see cref="EnGenResult.Finished"/> on success, or <see cref="EnGenResult.Paused"/> on success with an end phase.</param>
-/// <param name="World">Generated world; null when generation did not succeed.</param>
-/// <param name="TimedOut">True when the run was cancelled for exceeding the timeout.</param>
+/// <param name="Status">
+/// Final session status: <see cref="EnGenResult.Finished"/> on success, or <see cref="EnGenResult.Paused"/> on success
+/// with an end phase. After a timeout the last polled one, so still <see cref="EnGenResult.Running"/>.
+/// </param>
+/// <param name="World">
+/// World of the session when the run ended; null when there is none (error, timeout, refused resume). A run that failed
+/// validation has one too, so check <paramref name="Status"/> for success.
+/// </param>
+/// <param name="TimedOut">True when the run was canceled for exceeding the timeout.</param>
 /// <param name="AllocatedBytes">
 /// Process-wide bytes allocated from just before the session started until its final status was seen (or the
-/// timeout cancelled it). Includes the library's publish copies, the harness' status polling and, for step-by-step
+/// timeout canceled it). Includes the library's publish copies, the harness' status polling and, for step-by-step
 /// runs, the <see cref="LevelGenSession.World"/> copies made at intermediate pauses; not the copy of the final world.
 /// Exact only when nothing else runs (<c>--parallel 1</c>).
 /// </param>

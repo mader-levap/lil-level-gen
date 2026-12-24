@@ -1,7 +1,7 @@
 namespace LostInLimbo.LevelGen.SeedSweep.Data;
 
 /// <summary>
-/// Everything measured for one run: props, resolved config values, graph metrics and errors.
+/// Everything measured for one run: props, resolved config values, timing, graph and map metrics, errors and warnings.
 /// </summary>
 /// <remarks>
 /// Mutable so the runner and analyzer can fill it step by step. Every settable public property
@@ -48,7 +48,10 @@ internal sealed class RunRecord
 
   #region Run
 
-  /// <summary>Final generation status.</summary>
+  /// <summary>
+  /// Final generation status: name of the library's <c>EnGenResult</c>, <c>Timeout</c> when the harness gave up, or
+  /// <c>Exception</c> when the run threw before the library reported a result.
+  /// </summary>
   public string Status { get; set; } = "";
   /// <summary>
   /// Generation time reported by the library (<c>GenerationStatus.Elapsed</c>), in milliseconds.
@@ -57,9 +60,9 @@ internal sealed class RunRecord
   /// </summary>
   public double GenerationMs { get; set; }
   /// <summary>
-  /// Wall time of the harness session loop including status polling, in milliseconds. Close to
-  /// generation time for fast runs (the loop spins at first); runs longer than the spin phase can
-  /// pick up sleep delays up to the OS timer tick. Kept for comparison.
+  /// Wall time of the whole generation as the harness sees it, in milliseconds: status polling and every copy the
+  /// library or <c>World()</c> makes included. Close to generation time for fast runs (the loop spins at first); runs
+  /// longer than the spin phase can pick up sleep delays up to the OS timer tick. Kept for comparison.
   /// </summary>
   public double WallMs { get; set; }
   /// <summary>
@@ -205,16 +208,19 @@ internal sealed class RunRecord
   /// <summary>Warnings found in this run (e.g. validator warnings); never make the run fail.</summary>
   public List<string> Warnings { get; } = [];
 
-  /// <summary>Backing field of <see cref="Generated"/>.</summary>
+  /// <summary>
+  /// Backing field of <see cref="Generated"/>. Needed because a property with a setter, even a private one, would become
+  /// a CSV column.
+  /// </summary>
   private bool _generated;
 
   /// <summary>
-  /// True when the run produced a world whose graph was analyzed. Get-only, so it is not a CSV
+  /// True when the run produced a world, which was then analyzed. Get-only, so it is not a CSV
   /// column; set through <see cref="MarkGenerated"/>.
   /// </summary>
   public bool Generated => _generated;
 
-  /// <summary>Marks the run as generated successfully; called right before its graph is analyzed.</summary>
+  /// <summary>Marks the run as generated successfully; called right before its world is analyzed.</summary>
   internal void MarkGenerated() => _generated = true;
 
   /// <summary>Records an error.</summary>

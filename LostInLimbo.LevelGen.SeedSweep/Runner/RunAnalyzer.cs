@@ -45,7 +45,7 @@ internal static class RunAnalyzer
   /// Analyzes the graph of <paramref name="world"/>, then its map (see <see cref="AnalyzeMap"/>). Expects
   /// <see cref="FillConfig"/> to have run.
   /// </summary>
-  /// <param name="record">Record to fill with metrics and errors.</param>
+  /// <param name="record">Record to fill with metrics, errors and warnings.</param>
   /// <param name="config">Resolved config of the run (validator options).</param>
   /// <param name="world">Generated world.</param>
   public static void Analyze(RunRecord record, CnfLevelGeneration config, LilWorld world)
@@ -77,7 +77,7 @@ internal static class RunAnalyzer
   #region Map
 
   /// <summary>
-  /// Checks and measures the map of <paramref name="world"/>; skipped when it has no live space (a run stopped
+  /// Checks and measures the map of <paramref name="world"/>; skipped when it has no live space (normally a run stopped
   /// before the map phase). Errors: map validator errors; pieces stale after the realization every stop runs; once
   /// the map phase is over, a pending (planned or building) area or no piece at all. Map validator warnings are
   /// warnings.
@@ -173,7 +173,7 @@ internal static class RunAnalyzer
   /// <param name="bounds">Its bounds.</param>
   private static void MeasureCells(RunRecord record, LilMap map, LilSpace space, LilBox bounds)
   {
-    var (entityCells, propCells) = EntityCells(map, space.Id);
+    var (entityCells, bodyPropCells) = EntityCells(map, space.Id);
     var grown = new LilBox(new LilPoint(bounds.Min.X - 1, bounds.Min.Y - 1, bounds.Min.Z - 1),
       new LilPoint(bounds.Size.X + 2, bounds.Size.Y + 2, bounds.Size.Z + 2));
     foreach (var cell in grown.Cells())
@@ -182,7 +182,7 @@ internal static class RunAnalyzer
       if (IsInUse(space, cell, entityCells)) record.MapCellsInUse++;
       if (!HasBlockingFloor(map, space, cell)) continue;
       record.MapSurface++;
-      if (IsWalkable(map, space, cell, propCells)) record.MapSurfaceWalkable++;
+      if (IsWalkable(map, space, cell, bodyPropCells)) record.MapSurfaceWalkable++;
     }
   }
 
@@ -234,18 +234,18 @@ internal static class RunAnalyzer
   /// Whether a player 2 cells high fits on a surface cell: the cell above is not solid, the face between them does
   /// not block movement, and no Body prop lies in either cell.
   /// </summary>
-  private static bool IsWalkable(LilMap map, LilSpace space, LilPoint cell, HashSet<LilPoint> propCells)
+  private static bool IsWalkable(LilMap map, LilSpace space, LilPoint cell, HashSet<LilPoint> bodyPropCells)
   {
     var above = new LilPoint(cell.X, cell.Y, cell.Z + 1);
     return !IsSolid(space, above)
       && !LevelMapQueries.BlocksMovement(map, space.Id, new LilFaceRef(above, EnDimension.Z))
-      && !propCells.Contains(cell) && !propCells.Contains(above);
+      && !bodyPropCells.Contains(cell) && !bodyPropCells.Contains(above);
   }
 
   /// <summary>The three axes.</summary>
   private static readonly EnDimension[] Axes = [EnDimension.X, EnDimension.Y, EnDimension.Z];
 
-  /// <summary>The neighbour one cell further along an axis.</summary>
+  /// <summary>The neighbor one cell further along an axis.</summary>
   private static LilPoint Step(LilPoint cell, EnDimension axis) => axis switch
   {
     EnDimension.X => new LilPoint(cell.X + 1, cell.Y, cell.Z),

@@ -5,7 +5,7 @@ namespace LostInLimbo.LevelGen.SeedSweep.Data;
 /// <summary>
 /// Props of one run: which difficulty, theme mode and text seed it uses.
 /// </summary>
-/// <param name="Index">Absolute run index; not negative.</param>
+/// <param name="Index">Absolute run index; -1 for an explicit text seed (see <see cref="ForTextSeed"/>).</param>
 /// <param name="Difficulty">Difficulty of the run.</param>
 /// <param name="ManyThemes">Value of <see cref="PropMain.ManyThemes"/>.</param>
 /// <param name="TextSeed">Text seed of the run.</param>
@@ -47,7 +47,8 @@ internal sealed record RunSpec(int Index, int Difficulty, bool ManyThemes, strin
   /// </summary>
   /// <param name="options">Options with a single difficulty and theme mode on or off.</param>
   /// <returns>Spec with index -1.</returns>
-  /// <exception cref="ArgumentException">Options do not hold a text seed.</exception>
+  /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
+  /// <exception cref="ArgumentException">Options do not hold a text seed, or it is blank.</exception>
   public static RunSpec ForTextSeed(SweepOptions options)
   {
     if (options is null) throw new ArgumentNullException(nameof(options));

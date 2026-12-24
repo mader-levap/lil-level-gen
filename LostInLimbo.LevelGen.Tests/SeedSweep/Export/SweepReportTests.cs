@@ -273,7 +273,7 @@ public sealed class SweepReportTests
     // Assert: Main has its sections and none of the others.
     foreach (var section in new[] { "## Errors (by kind)", "## Warnings (count of runs)", "## Timing" })
       Assert.True(reports.Main.Contains(section), $"Main report lacks {section}.");
-    foreach (var section in new[] { "## Per difficulty (means)", "## Shortfalls / suspicious", "## By builder", "## Connectivity fulfilment", "## Map (means)", "- Builders:" })
+    foreach (var section in new[] { "## Per difficulty (means)", "## Shortfalls / suspicious", "## By builder", "## Connectivity fulfillment", "## Map (means)", "- Builders:" })
       Assert.False(reports.Main.Contains(section), $"Main report holds {section}.");
   }
 
@@ -290,7 +290,7 @@ public sealed class SweepReportTests
     Assert.StartsWith("# Seed sweep report: graphs", graph);
     Assert.Contains("- Command line: `--runs 2`", graph);
     Assert.Contains("- Builders: Simple=2", graph);
-    foreach (var section in new[] { "## Per difficulty (means)", "## Shortfalls / suspicious", "## By builder", "## Connectivity fulfilment" })
+    foreach (var section in new[] { "## Per difficulty (means)", "## Shortfalls / suspicious", "## By builder", "## Connectivity fulfillment" })
       Assert.True(graph.Contains(section), $"Graph report lacks {section}.");
     foreach (var section in new[] { "## Errors (by kind)", "## Timing", "## Map (means)", "| SizeX |" })
       Assert.False(graph.Contains(section), $"Graph report holds {section}.");

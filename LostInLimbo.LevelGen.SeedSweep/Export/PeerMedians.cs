@@ -20,6 +20,7 @@ internal sealed class PeerMedians
   /// <summary>Computes the medians of <paramref name="runs"/>.</summary>
   /// <param name="runs">Generated runs.</param>
   /// <returns>Peer medians.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="runs"/> is null.</exception>
   public static PeerMedians From(IEnumerable<RunRecord> runs)
   {
     if (runs is null) throw new ArgumentNullException(nameof(runs));
@@ -36,8 +37,8 @@ internal sealed class PeerMedians
 
   /// <summary>Median generation time and run count of the peers of <paramref name="run"/> (itself included).</summary>
   /// <param name="run">Run whose builder and Size select the group.</param>
-  /// <param name="median">Median generation time in ms.</param>
-  /// <param name="count">Number of runs in the group.</param>
+  /// <param name="median">Median generation time in ms; 0 when the group is unknown.</param>
+  /// <param name="count">Number of runs in the group; 0 when it is unknown.</param>
   /// <returns>False when the group is unknown.</returns>
   public bool TryGet(RunRecord run, out double median, out int count)
   {

@@ -35,7 +35,7 @@ internal sealed record SweepOptions
 
   /// <summary>
   /// Untimed runs generated before measuring, so measured runs see JIT-compiled code; 0 disables.
-  /// Warm-up runs use their own seeds and are not part of the results.
+  /// Warm-up runs use their own seeds and are not part of the results, but their errors are reported.
   /// </summary>
   public int WarmupRuns { get; init; } = DefaultWarmupRuns;
 
@@ -51,7 +51,7 @@ internal sealed record SweepOptions
   /// <summary>Highest difficulty, inclusive; not below <see cref="DifficultyMin"/>.</summary>
   public int DifficultyMax { get; init; } = PropMain.MaxDifficulty;
 
-  /// <summary>How many themes are set per run.</summary>
+  /// <summary>How the many-themes prop is set per run.</summary>
   public EnManyThemesMode ManyThemes { get; init; } = EnManyThemesMode.Both;
 
   /// <summary>Text seed prefix; run <c>i</c> uses <c>"{prefix}-{i}"</c>.</summary>
@@ -66,7 +66,7 @@ internal sealed record SweepOptions
   /// <summary>Degree of parallelism; 0 uses the processor count.</summary>
   public int Parallelism { get; init; } = 0;
 
-  /// <summary>Per-run timeout in seconds; at least 1.</summary>
+  /// <summary>Per-run timeout in seconds; at least 1. A determinism rerun gets the same time again.</summary>
   public int TimeoutSeconds { get; init; } = DefaultTimeoutSeconds;
 
   /// <summary>

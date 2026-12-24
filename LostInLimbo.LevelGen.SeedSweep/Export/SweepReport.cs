@@ -8,15 +8,15 @@ namespace LostInLimbo.LevelGen.SeedSweep.Export;
 
 /// <summary>
 /// Turns sweep records into the Markdown reports (main, graph and map; the graph and map sections live in their own
-/// partial files) and the CSV table. Pure: returns strings only.
+/// partial files), the CSV table and the options file. Pure: returns strings only.
 /// </summary>
 internal static partial class SweepReport
 {
   /// <summary>How many example runs a report line lists.</summary>
   private const int ExampleCount = 4;
-  /// <summary>Error kinds are cut to this length before grouping.</summary>
+  /// <summary>Error and warning kinds are cut to this length before grouping.</summary>
   private const int MaxErrorKindLength = 110;
-  /// <summary>Runs whose generation time exceeds this (ms) are listed as slow.</summary>
+  /// <summary>Runs whose generation time exceeds this (ms) are counted as slow in the graph report.</summary>
   private const double SlowRunMs = 50;
   /// <summary>How many of the slowest runs the timing section lists.</summary>
   private const int SlowestRunCount = 5;
@@ -27,6 +27,7 @@ internal static partial class SweepReport
   /// <summary>Percentile reported besides the median.</summary>
   private const double HighPercentile = 0.99;
 
+  /// <summary>Culture of every formatted number, so output doesn't depend on the system.</summary>
   private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
   /// <summary>
@@ -57,8 +58,8 @@ internal static partial class SweepReport
 
   /// <summary>
   /// Builds the CSV table: one row per run, one column per settable <see cref="RunRecord"/>
-  /// property (quoted where needed, see <see cref="CsvField"/>), then quoted Issues and Warnings
-  /// columns joined with " | ".
+  /// property (quoted where needed, see <see cref="CsvField"/>), then the Issues and Warnings columns:
+  /// always quoted, messages joined with " | ", double quotes inside them turned into single quotes.
   /// </summary>
   /// <param name="records">Records sorted by index.</param>
   /// <returns>CSV text with a header row.</returns>
@@ -140,9 +141,9 @@ internal static partial class SweepReport
   /// <returns>Text to display.</returns>
   internal static string DisplayCommandLine(string commandLine) => commandLine.Length == 0 ? "(defaults)" : commandLine;
 
-  /// <summary>Groups an error message by kind: digits become '#', long messages are cut.</summary>
-  /// <param name="issue">Error message.</param>
-  /// <returns>Error kind.</returns>
+  /// <summary>Kind of an error or warning, for grouping: digits become '#', long messages are cut.</summary>
+  /// <param name="issue">Error or warning message.</param>
+  /// <returns>Kind of the message.</returns>
   public static string ErrorKind(string issue)
   {
     var kind = new StringBuilder(issue.Length);
@@ -245,7 +246,9 @@ internal static partial class SweepReport
       text.AppendLine($"- {record.Label} `{record.Seed}`: {string.Join("; ", record.Issues)}");
   }
 
-  /// <summary>Distribution of generation and wall time, and the slowest runs.</summary>
+  /// <summary>
+  /// Distribution of generation time, wall time, allocations and (for step-by-step runs) executions, and the slowest runs.
+  /// </summary>
   private static void AppendTiming(StringBuilder text, List<RunRecord> ok, IReadOnlyList<RunRecord> warmup)
   {
     Heading(text, "Timing");
@@ -260,7 +263,8 @@ internal static partial class SweepReport
       : $"Measured after {warmup.Count} untimed warm-up runs (builders: {Counts(warmup, r => r.Builder)}); tiered JIT is off in the harness.";
     text.AppendLine(warmupNote)
       .AppendLine("Generation time is measured by the library (`GenerationStatus.Elapsed`). Wall time includes the harness'")
-      .AppendLine("status polling (spins first, then sleeps; slow runs may round up to the OS timer tick). Parallel runs share the CPU; use `--parallel 1` for clean numbers.")
+      .AppendLine("status polling (spins first, then sleeps; slow runs may round up to the OS timer tick). " +
+        "Parallel runs share the CPU; use `--parallel 1` for clean numbers.")
       .AppendLine();
     TableHeader(text, "Time (ms)", "Mean", "Median", "p99", "Max");
     TimingRow(text, "Generation", ok.Select(r => r.GenerationMs));

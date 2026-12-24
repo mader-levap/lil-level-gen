@@ -138,10 +138,13 @@ internal static partial class SweepReport
     }
   }
 
-  /// <summary>Delivered extra passages vs. Connectivity by builder and Size band.</summary>
+  /// <summary>
+  /// Delivered extra passages vs. Connectivity by builder and Size band. A run counts at most its Connectivity, so
+  /// a surplus in one run doesn't hide a shortfall in another.
+  /// </summary>
   private static void AppendConnectivityBands(StringBuilder text, List<RunRecord> ok)
   {
-    Heading(text, "Connectivity fulfilment");
+    Heading(text, "Connectivity fulfillment");
     text.AppendLine("Extra edges / Connectivity, runs with Connectivity > 0; run count in parentheses.").AppendLine();
 
     var bandNames = new List<string>();

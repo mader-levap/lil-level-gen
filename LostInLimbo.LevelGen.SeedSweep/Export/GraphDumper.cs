@@ -8,7 +8,8 @@ using LostInLimbo.LevelGen.SeedSweep.Data;
 namespace LostInLimbo.LevelGen.SeedSweep.Export;
 
 /// <summary>
-/// Markdown dump of one run: heading, config summary, then (in a code block), nodes with POIs, passages with conditions.
+/// Markdown dump of one run: heading, config summary and generation time, then in a code block nodes with POIs and
+/// passages with conditions, then errors and warnings.
 /// </summary>
 /// <remarks>
 /// Nodes are named <c>N0..</c> and solutions <c>k0..</c> in graph order. Passages print as
@@ -22,8 +23,9 @@ internal static class GraphDumper
   /// <param name="spec">Run props.</param>
   /// <param name="config">Resolved config.</param>
   /// <param name="graph">Generated graph; null when generation failed.</param>
-  /// <param name="record">Analyzed record; its errors are listed.</param>
+  /// <param name="record">Analyzed record; its timing, errors and warnings are listed.</param>
   /// <returns>Dump text.</returns>
+  /// <exception cref="ArgumentNullException">An argument other than <paramref name="graph"/> is null.</exception>
   public static string Dump(RunSpec spec, CnfLevelGeneration config, LilGraph? graph, RunRecord record)
   {
     if (spec is null) throw new ArgumentNullException(nameof(spec));
@@ -32,7 +34,9 @@ internal static class GraphDumper
 
     var text = new StringBuilder();
     AppendConfig(text, spec, config);
-    text.AppendLine(string.Format(CultureInfo.InvariantCulture, "- Generation time: {0:F2} ms (wall {1:F1} ms), allocated {2:F0} KB, {3} execution(s)", record.GenerationMs, record.WallMs, record.AllocatedKb, record.Executions));
+    text.AppendLine(string.Format(CultureInfo.InvariantCulture,
+      "- Generation time: {0:F2} ms (wall {1:F1} ms), allocated {2:F0} KB, {3} execution(s)",
+      record.GenerationMs, record.WallMs, record.AllocatedKb, record.Executions));
     text.AppendLine();
     if (graph is null)
     {

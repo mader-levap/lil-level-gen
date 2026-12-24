@@ -16,7 +16,7 @@ internal static class Program
 {
   /// <summary>Exit code: no run had errors.</summary>
   public const int ExitOk = 0;
-  /// <summary>Exit code: at least one run had errors.</summary>
+  /// <summary>Exit code: at least one run had errors, warm-up runs included.</summary>
   public const int ExitErrors = 1;
   /// <summary>Exit code: invalid arguments.</summary>
   public const int ExitBadArguments = 2;
@@ -54,10 +54,11 @@ internal static class Program
     }
   }
 
-  /// <summary>Runs a sweep and writes report.md, runs.csv and options.md.</summary>
+  /// <summary>Runs a sweep, prints its main report and writes the files named in <see cref="SweepReports"/>.</summary>
   /// <param name="options">Parsed options.</param>
   /// <param name="outputRoot">Resolved output root; the timestamped run folder is created under it.</param>
-  /// <param name="commandLine">The command line as typed, for the report.</param>
+  /// <param name="commandLine">The command line as typed, for the reports.</param>
+  /// <returns><see cref="ExitErrors"/> when a measured or warm-up run had errors, else <see cref="ExitOk"/>.</returns>
   private static int RunSweep(SweepOptions options, string outputRoot, string commandLine)
   {
     var folder = ResultPaths.CreateRunFolder(outputRoot, DateTime.Now);
@@ -96,10 +97,11 @@ internal static class Program
     return anyErrors ? ExitErrors : ExitOk;
   }
 
-  /// <summary>Dumps the selected runs to the console and to dump-*.md.</summary>
+  /// <summary>Dumps the selected runs to the console and to <c>dump-*.md</c>, and writes <c>options.md</c>.</summary>
   /// <param name="options">Parsed options.</param>
   /// <param name="outputRoot">Resolved output root; the timestamped run folder is created under it.</param>
-  /// <param name="commandLine">The command line as typed, for the dump file.</param>
+  /// <param name="commandLine">The command line as typed, for the written files.</param>
+  /// <returns><see cref="ExitErrors"/> when a dumped or warm-up run had errors, else <see cref="ExitOk"/>.</returns>
   private static int RunDump(SweepOptions options, string outputRoot, string commandLine)
   {
     var specs = options.DumpTextSeed is not null
@@ -124,8 +126,11 @@ internal static class Program
     Console.Write(text);
     var folder = ResultPaths.CreateRunFolder(outputRoot, DateTime.Now);
     var fileName = ResultPaths.DumpFileName(options);
-    File.WriteAllText(Path.Combine(folder, fileName), $"# Seed sweep dump{Environment.NewLine}{Environment.NewLine}Command line: `{commandLine}`{Environment.NewLine}{Environment.NewLine}{text}");
-    File.WriteAllText(Path.Combine(folder, SweepReports.OptionsFileName), SweepReport.BuildOptions(options, commandLine, typeof(LevelGenConfig).Assembly.Location));
+    File.WriteAllText(Path.Combine(folder, fileName),
+      $"# Seed sweep dump{Environment.NewLine}{Environment.NewLine}" +
+      $"Command line: `{commandLine}`{Environment.NewLine}{Environment.NewLine}{text}");
+    File.WriteAllText(Path.Combine(folder, SweepReports.OptionsFileName),
+      SweepReport.BuildOptions(options, commandLine, typeof(LevelGenConfig).Assembly.Location));
 
     Console.WriteLine($"Dump written to {Path.Combine(folder, fileName)}");
     return hasErrors ? ExitErrors : ExitOk;

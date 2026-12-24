@@ -4,7 +4,7 @@ namespace LostInLimbo.LevelGen.SeedSweep.Export;
 internal static class Stats
 {
   /// <summary>
-  /// Nearest-rank percentile with the lower index: the element at <c>(int)(count * fraction)</c>.
+  /// Percentile without interpolation: the element at index <c>(int)(count * fraction)</c>.
   /// </summary>
   /// <param name="sorted">Values sorted ascending; not checked.</param>
   /// <param name="fraction">Rank within [0, 1); 0.5 gives the (upper) median.</param>

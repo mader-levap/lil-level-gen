@@ -10,8 +10,9 @@ namespace LostInLimbo.LevelGen.SeedSweep.Cli;
 /// Parses the harness command line. Pure: no console output, no file access.
 /// </summary>
 /// <remarks>
-/// Grammar: <c>[dump] [index...] [--option value]... [--help]</c>. Bare integers are dump
-/// indices and are only valid after <c>dump</c>. Every problem is collected, not only the first.
+/// Grammar: <c>[dump] [index...] [--option value]... [--help|-h]</c>. Bare integers are dump
+/// indices and are only valid after <c>dump</c>; they may stand between options. Every problem is
+/// collected, not only the first.
 /// </remarks>
 internal static class SweepOptionsParser
 {
@@ -39,10 +40,10 @@ internal static class SweepOptionsParser
       --warmup N               Untimed warm-up runs before measuring; 0 disables (default 420).
       --out DIR                Output root (default <project>/TestResults).
       --text-seed S            dump only: dump this text seed instead of run indices.
-      --help                   Show this text.
+      --help, -h               Show this text.
 
     Results go to <output root>/<yyyyMMdd-HHmmss>/.
-    Exit codes: 0 = no errors, 1 = at least one run with errors, 2 = invalid arguments.
+    Exit codes: 0 = no errors, 1 = at least one run with errors (warm-up included), 2 = invalid arguments.
     """;
 
   /// <summary>
