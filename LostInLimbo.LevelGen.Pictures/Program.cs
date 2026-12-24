@@ -77,10 +77,12 @@ internal static class Program
       }
       var before = options.Before is null ? null : BoxFile.Read(File.ReadAllText(options.Before));
       var sheet = PictureCatalog.Draw(picture, before);
+      var png = Path.ChangeExtension(path, ".png");
+      // An old PNG must not pass for the new picture. First, so that when this fails the old SVG still matches it.
+      if (!options.WithPng) File.Delete(png);
       File.WriteAllText(path, sheet.Svg);
       Console.WriteLine(path);
       if (!options.WithPng) return ExitOk;
-      var png = Path.ChangeExtension(path, ".png");
       Console.WriteLine(BrowserPng.TryRender(path, png, sheet.Width, sheet.Height) is { } problem ? $"No PNG: {problem}." : png);
       return ExitOk;
     }

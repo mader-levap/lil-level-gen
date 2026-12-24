@@ -31,6 +31,41 @@ public sealed class ProgramTests : IDisposable
     Assert.True(Written() == expected, $"Written: {Written()}.");
   }
 
+  [Theory]
+  [InlineData("draw", "--no-png", false)]
+  [InlineData("boxes", null, true)]
+  [InlineData("map", null, true)]
+  public void Main_OldPngBesideTheOutput_StaysOnlyWhereNoPictureIsDrawn(string command, string? option, bool isKept)
+  {
+    // Arrange: the PNG of an earlier run.
+    var png = Path.Combine(_folder, "annex.png");
+    File.WriteAllText(png, "old");
+    string[] args = [command, "small-annex", "--out", Path.Combine(_folder, "annex")];
+
+    // Act
+    var code = Program.Main(option is null ? args : [.. args, option]);
+
+    // Assert: a new SVG has no older PNG beside it; other commands leave it alone.
+    Assert.True(code == Program.ExitOk, $"Exit code: {code}.");
+    Assert.True(File.Exists(png) == isKept, $"Written: {Written()}.");
+  }
+
+  [Fact]
+  public void Main_OldPngCannotBeDeleted_EndsWithAnErrorAndKeepsTheOldSvg()
+  {
+    // Arrange: a folder in the PNG's place can't be deleted as a file, on any system.
+    var svg = Path.Combine(_folder, "annex.svg");
+    File.WriteAllText(svg, "old");
+    Directory.CreateDirectory(Path.Combine(_folder, "annex.png"));
+
+    // Act
+    var code = Program.Main(["draw", "small-annex", "--out", Path.Combine(_folder, "annex"), "--no-png"]);
+
+    // Assert: the old SVG still belongs to what is beside it.
+    Assert.True(code == Program.ExitErrors, $"Exit code: {code}.");
+    Assert.True(File.ReadAllText(svg) == "old", "The SVG was replaced.");
+  }
+
   [Fact]
   public void Main_OutWithPngExtension_WritesNothing()
   {

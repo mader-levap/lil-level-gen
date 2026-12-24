@@ -12,6 +12,12 @@ internal interface IPicture
   /// <summary>What it shows, one line.</summary>
   string Description { get; }
 
+  /// <summary>
+  /// Whether it shows the boxes of an older library version beside this one's when they are given. If not, the command line
+  /// refuses them.
+  /// </summary>
+  bool ShowsBefore => false;
+
   /// <summary>Build its scenes.</summary>
   /// <returns>The scenes; names are unique.</returns>
   IReadOnlyList<Scene> Scenes();

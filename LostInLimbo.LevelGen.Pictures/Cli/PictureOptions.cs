@@ -34,7 +34,7 @@ internal sealed record PictureOptions
   /// <summary>Path of the file with boxes of an older library version, with extension; null for none.</summary>
   public string? Before { get; init; }
 
-  /// <summary>Whether to make a PNG beside the SVG.</summary>
+  /// <summary>Whether to make a PNG beside the SVG. If not, one from an earlier run is deleted, as it may show something else.</summary>
   public bool WithPng { get; init; } = true;
 }
 

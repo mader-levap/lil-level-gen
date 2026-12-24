@@ -59,7 +59,46 @@ internal static class SheetRenderer
   /// <summary>Space between a legend's color sample and its text.</summary>
   private const float LegendTextGap = 8;
 
+  /// <summary>Font size of the picture's title.</summary>
+  private const int TitleSize = 25;
+
+  /// <summary>Font size of row titles and headings.</summary>
+  private const int HeadingSize = 17;
+
+  /// <summary>Font size of the subtitle, captions, labels and the legend.</summary>
+  private const int TextSize = 15;
+
+  /// <summary>Baseline of the picture's title.</summary>
+  private const float TitleTop = 42;
+
+  /// <summary>Baselines of a row's title, a figure's heading and its caption, from the top of the row.</summary>
+  private const float RowTitleTop = 21, HeadingTop = 56, CaptionTop = 78;
+
+  /// <summary>Baseline of a legend entry's text, from the top of its color sample.</summary>
+  private const float LegendTextTop = 14;
+
+  /// <summary>From the end of a label's line to its text, and down to the text's baseline.</summary>
+  private const float LabelTextGap = 6, LabelTextDrop = 5;
+
+  /// <summary>Width of the frame around the enlarged part of a figure and of the line to its close-up.</summary>
+  private const float CloseUpLineWidth = 1.3f;
+
+  /// <summary>Width of a mark's outlines.</summary>
+  private const float MarkLineWidth = 1.6f;
+
+  /// <summary>Width of a label's line.</summary>
+  private const float LabelLineWidth = 1.5f;
+
+  /// <summary>Width of the frame of a color sample in the legend.</summary>
+  private const float SampleLineWidth = 1.5f;
+
   #endregion
+
+  /// <summary>Opacity of a mark's sides, so that the scene shows through; 0 to 1.</summary>
+  private const float MarkOpacity = 0.28f;
+
+  /// <summary>Lengths of the dashes and gaps of a mark's outlines, pixels.</summary>
+  private const string MarkDashes = "5 3";
 
   /// <summary>Draw a sheet.</summary>
   /// <param name="sheet">The sheet; needs a row, and every row a figure.</param>
@@ -72,10 +111,10 @@ internal static class SheetRenderer
     if (sheet.Rows.Count == 0 || sheet.Rows.Any(row => row.Figures.Count == 0))
       throw new ArgumentException("A picture needs rows with figures.", nameof(sheet));
     var canvas = new SvgCanvas();
-    canvas.Text(new Vector2(sheet.Width / 2f, 42), sheet.Title, 25, Palette.Ink, EnTextAnchor.Middle, isBold: true);
+    canvas.Text(new Vector2(sheet.Width / 2f, TitleTop), sheet.Title, TitleSize, Palette.Ink, EnTextAnchor.Middle, isBold: true);
     var subtitle = Wrapped(sheet.Subtitle, (int)((sheet.Width - 2 * PageMargin) / CharacterWidth));
     for (var line = 0; line < subtitle.Count; line++)
-      canvas.Text(new Vector2(sheet.Width / 2f, SubtitleTop + line * SubtitleLineHeight), subtitle[line], 15, Palette.Gray, EnTextAnchor.Middle);
+      canvas.Text(new Vector2(sheet.Width / 2f, SubtitleTop + line * SubtitleLineHeight), subtitle[line], TextSize, Palette.Gray, EnTextAnchor.Middle);
 
     var cellWidth = (sheet.Width - 2 * PageMargin) / sheet.Rows.Max(row => row.Figures.Count);
     var scale = sheet.Rows.SelectMany(row => row.Figures).Min(figure => FittingScale(figure, cellWidth, sheet.FigureHeight));
@@ -84,7 +123,7 @@ internal static class SheetRenderer
     foreach (var row in sheet.Rows)
     {
       canvas.Rectangle(new Vector2(PageMargin, top), new Vector2(sheet.Width - 2 * PageMargin, BandHeight), Palette.Band);
-      canvas.Text(new Vector2(PageMargin + CellGap, top + 21), row.Title, 17, Palette.Ink, isBold: true);
+      canvas.Text(new Vector2(PageMargin + CellGap, top + RowTitleTop), row.Title, HeadingSize, Palette.Ink, isBold: true);
       var height = row.Figures.Max(figure => Height(figure, scale));
       for (var column = 0; column < row.Figures.Count; column++)
       {
@@ -136,8 +175,8 @@ internal static class SheetRenderer
   /// <param name="scale">Pixels per meter.</param>
   private static void DrawFigure(SvgCanvas canvas, Figure figure, string id, Vector2 position, float cellWidth, float height, float scale)
   {
-    canvas.Text(position + new Vector2(0, 56), figure.Heading, 17, Palette.Ink, isBold: true);
-    if (figure.Caption.Length > 0) canvas.Text(position + new Vector2(0, 78), figure.Caption, 15, figure.CaptionColor, isBold: true);
+    canvas.Text(position + new Vector2(0, HeadingTop), figure.Heading, HeadingSize, Palette.Ink, isBold: true);
+    if (figure.Caption.Length > 0) canvas.Text(position + new Vector2(0, CaptionTop), figure.Caption, TextSize, figure.CaptionColor, isBold: true);
 
     var (min, max) = Bounds(figure, new BoxView(figure.View, scale, Vector2.Zero));
     var top = position + new Vector2(0, FigureTop);
@@ -154,8 +193,8 @@ internal static class SheetRenderer
       var center = view.Project(Turned((closeUp.Center, closeUp.Center), figure.Turns).Min);
       var frame = new Vector2(position.X + cellWidth - 2 * CellGap - CloseUpSize.X, top.Y + (height - CloseUpSize.Y) / 2);
       var part = CloseUpSize / closeUp.Zoom;
-      canvas.Line(center + new Vector2(part.X / 2, 0), frame + new Vector2(0, CloseUpSize.Y / 2), Palette.Gray, 1.3f);
-      canvas.Rectangle(center - part / 2, part, "none", Palette.Gray, 1.3f);
+      canvas.Line(center + new Vector2(part.X / 2, 0), frame + new Vector2(0, CloseUpSize.Y / 2), Palette.Gray, CloseUpLineWidth);
+      canvas.Rectangle(center - part / 2, part, "none", Palette.Gray, CloseUpLineWidth);
       canvas.Magnified(id, center, closeUp.Zoom, frame, CloseUpSize);
     }
     foreach (var label in figure.Labels) DrawLabel(canvas, label, view.Project(Turned((label.Tip, label.Tip), figure.Turns).Min));
@@ -176,7 +215,7 @@ internal static class SheetRenderer
         at[v] = corner >= 2 ? max[v] : min[v];
         corners[corner] = view.Project(at);
       }
-      canvas.Polygon(corners, mark.Color, mark.Color, 1.6f, opacity: 0.28f, dashes: "5 3");
+      canvas.Polygon(corners, mark.Color, mark.Color, MarkLineWidth, MarkOpacity, MarkDashes);
     }
   }
 
@@ -184,9 +223,10 @@ internal static class SheetRenderer
   private static void DrawLabel(SvgCanvas canvas, Label label, Vector2 tip)
   {
     var at = tip + label.Offset;
-    canvas.Line(at, tip, label.Color, 1.5f);
+    canvas.Line(at, tip, label.Color, LabelLineWidth);
     var isLeft = label.Offset.X < 0;
-    canvas.Text(at + new Vector2(isLeft ? -6 : 6, 5), label.Text, 15, label.Color, isLeft ? EnTextAnchor.End : EnTextAnchor.Start, isBold: true);
+    var textAt = at + new Vector2(isLeft ? -LabelTextGap : LabelTextGap, LabelTextDrop);
+    canvas.Text(textAt, label.Text, TextSize, label.Color, isLeft ? EnTextAnchor.End : EnTextAnchor.Start, isBold: true);
   }
 
   /// <summary>A region after quarter turns.</summary>
@@ -242,8 +282,8 @@ internal static class SheetRenderer
       var x = (sheet.Width - line.Sum(LegendWidth) - (line.Count - 1) * LegendGap) / 2;
       foreach (var entry in line)
       {
-        canvas.Rectangle(new Vector2(x, top), SampleSize, entry.Fill, entry.Stroke, 1.5f);
-        canvas.Text(new Vector2(x + SampleSize.X + LegendTextGap, top + 14), entry.Text, 15, Palette.Ink);
+        canvas.Rectangle(new Vector2(x, top), SampleSize, entry.Fill, entry.Stroke, SampleLineWidth);
+        canvas.Text(new Vector2(x + SampleSize.X + LegendTextGap, top + LegendTextTop), entry.Text, TextSize, Palette.Ink);
         x += LegendWidth(entry) + LegendGap;
       }
       top += LegendLineHeight;

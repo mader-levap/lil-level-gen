@@ -31,6 +31,20 @@ public sealed class PictureCatalogTests
     Assert.True(first == second, $"{name} isn't the same twice.");
   }
 
+  [Theory]
+  [MemberData(nameof(Names))]
+  public void ShowsBefore_TellsWhetherOlderBoxesChangeThePicture(string name)
+  {
+    // Arrange
+    var picture = PictureCatalog.Find(name)!; // the name comes from the catalog
+
+    // Act: this version's boxes stand in for the older ones.
+    var isChanged = PictureCatalog.Draw(picture, PictureCatalog.BoxesOf(picture)) != PictureCatalog.Draw(picture);
+
+    // Assert
+    Assert.True(isChanged == picture.ShowsBefore, $"{name}: older boxes change it: {isChanged}, ShowsBefore: {picture.ShowsBefore}.");
+  }
+
   [Fact]
   public void Draw_WithOlderBoxes_AddsTheBeforeHalf()
   {

@@ -170,11 +170,11 @@ dotnet run --project LostInLimbo.LevelGen.Pictures -- draw small-annex
 dotnet run --project LostInLimbo.LevelGen.Pictures -- draw small-annex --out some/folder/annex --no-png
 ```
 
-Pictures go to `LostInLimbo.LevelGen.Pictures/Out/` (gitignored) unless `--out` names a file; copy those worth keeping to the `img/` folder of their document. Give `--out` without an extension: the tool adds `.svg` and `.png` (`.boxes.txt` for `boxes`, `.lilmap` for `map`). The file name may contain only `a-z`, `0-9`, `_` and `-`; its folder may be anything. The PNG beside the SVG needs Chrome or Edge; without either only the SVG is written. `LIL_PICTURES_BROWSER` may hold the path of another Chromium-based browser.
+Pictures go to `LostInLimbo.LevelGen.Pictures/Out/` (gitignored) unless `--out` names a file; copy those worth keeping to the `img/` folder of their document. Give `--out` without an extension: the tool adds `.svg` and `.png` (`.boxes.txt` for `boxes`, `.lilmap` for `map`). The file name may contain only `a-z`, `0-9`, `_` and `-`; its folder may be anything. The PNG beside the SVG needs Chrome or Edge; without either, or with `--no-png`, only the SVG is written, and a PNG that an earlier run left beside it is deleted. `LIL_PICTURES_BROWSER` may hold the path of another Chromium-based browser.
 
 **Map for the editor:** `map <picture>` saves the picture's scenes as one realized map, `Out/<picture>.lilmap` unless `--out` names a file, to open in the editor. The scenes stand in a row along +X in the order of `Scenes()`, with 10 empty cells between them. Each scene has its own area. Scenes use custom finishes `debug.fin.custom.#rrggbb` in the picture's colours (walls `#c3cad3`; a slab's top: floors `#f0cf8e` with inside above, roofs `#a33b2b` with outside above; its bottom: ceilings `#f3eee2` with inside below, fundament `#3f8f7f` with outside below), which the editor draws in those colours.
 
-**New picture:** add a class to `Images/` that implements `IPicture` and list it in `PictureCatalog`. `SmallAnnex` is a short example. `Scenes()` builds the scenes from `Faces` helpers with `Add`, `Remove` and `Cut`; `Layout()` gives rows of figures with captions and, as needed, marks, labels, close-ups, quarter turns or a view from above. The renderer picks the scale and places everything.
+**New picture:** add a class to `Images/` that implements `IPicture` and list it in `PictureCatalog`. `SmallAnnex` is a short example. `Scenes()` builds the scenes from `Faces` helpers with `Add`, `Remove` and `Cut`; `Layout()` gives rows of figures with captions and, as needed, marks, labels, close-ups, quarter turns or a view from above. The renderer picks the scale and places everything. A picture that also shows the boxes of an older library version returns true from `ShowsBefore`.
 
 **Before and after:** the tool can be built against another version of the library, for example in a git worktree, to save its boxes:
 
@@ -182,6 +182,8 @@ Pictures go to `LostInLimbo.LevelGen.Pictures/Out/` (gitignored) unless `--out` 
 dotnet run --project LostInLimbo.LevelGen.Pictures -p:LibraryDir=<absolute path of its LostInLimbo.LevelGen folder> -- boxes filler-direction-effects --out before
 dotnet run --project LostInLimbo.LevelGen.Pictures -- draw filler-direction-effects --before before.boxes.txt
 ```
+
+Of the current pictures only `filler-direction-effects` shows an older version; the others refuse `--before`.
 
 A version older than the tool first needs the line `<InternalsVisibleTo Include="LostInLimbo.LevelGen.Pictures" />` in its project file. The tool reads `LilPiece.HiddenSides`, so for versions before 0.0.41 use the tool as it was then (from the same git worktree).
 

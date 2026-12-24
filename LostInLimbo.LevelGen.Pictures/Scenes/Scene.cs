@@ -60,12 +60,16 @@ internal sealed class Scene
   /// <param name="faces">Their faces; none may be there already.</param>
   /// <param name="type">Their type; null for <see cref="PanelType.Wall"/> and <see cref="PanelType.Slab"/> by direction.</param>
   /// <returns>This scene.</returns>
-  /// <exception cref="ArgumentException">A face already has a panel.</exception>
+  /// <exception cref="ArgumentException">A face already has a panel, or the type is for faces of the other direction.</exception>
   public Scene Add(IEnumerable<LilFaceRef> faces, PanelType? type = null)
   {
     foreach (var face in faces)
     {
-      if (!_panels.TryAdd(face, type ?? (face.Axis == EnDimension.Z ? PanelType.Slab : PanelType.Wall)))
+      var isSlab = face.Axis == EnDimension.Z;
+      var panel = type ?? (isSlab ? PanelType.Slab : PanelType.Wall);
+      if (panel.IsSlab != isSlab)
+        throw new ArgumentException($"Scene '{Name}': panel type '{panel.Key}' is for {(panel.IsSlab ? "slabs" : "walls")}, not for {face}.", nameof(type));
+      if (!_panels.TryAdd(face, panel))
         throw new ArgumentException($"Scene '{Name}' already has a panel at {face}.", nameof(faces));
       _order.Add(face);
       _shell.Add(face);
@@ -128,7 +132,7 @@ internal sealed class Scene
   /// <returns>The realized map.</returns>
   /// <exception cref="ArgumentException">No scenes, or the gap is too small.</exception>
   /// <exception cref="InvalidOperationException">
-  /// A scene is empty, an opening lies where a panel is missing or types mix, or two types share a key but not a thickness.
+  /// A scene is empty, an opening lies where a panel is missing or types mix, or two different types share a key.
   /// </exception>
   public static LilMap BuildMap(IReadOnlyList<Scene> scenes, int gap)
   {
@@ -166,7 +170,7 @@ internal sealed class Scene
     editor.AddSpace();
     foreach (var extent in extents) editor.FillOwners(SpaceId, extent, editor.AddArea(new LilAreaSpec { SpaceId = SpaceId, Tags = ["s.room"] }));
     var types = panels.Select(panel => panel.Type).Distinct()
-      .ToDictionary(type => type, type => AddType(editor, type, panels.Any(panel => panel.Type == type && panel.Face.Axis == EnDimension.Z)));
+      .ToDictionary(type => type, type => AddType(editor, type));
     var looks = new Dictionary<(PanelType, string, string), LilFace>();
     foreach (var (face, type, finishA, finishB) in panels)
     {
@@ -241,9 +245,9 @@ internal sealed class Scene
   }
 
   /// <summary>Add a panel type to the map; returns its id.</summary>
-  private static ushort AddType(LevelMapEditor editor, PanelType type, bool isSlab) => editor.AddBoundaryType(new LilBoundaryTypeSpec
+  private static ushort AddType(LevelMapEditor editor, PanelType type) => editor.AddBoundaryType(new LilBoundaryTypeSpec
   {
-    Key = type.Key, Kind = isSlab ? EnBoundaryKind.Slab : EnBoundaryKind.Wall, Flags = PlaceholderRoom.ShellFlags, Thickness = type.Thickness,
+    Key = type.Key, Kind = type.IsSlab ? EnBoundaryKind.Slab : EnBoundaryKind.Wall, Flags = PlaceholderRoom.ShellFlags, Thickness = type.Thickness,
   });
 
   /// <summary>The boxes of a piece: one, or a panel's two halves when its sides' finishes differ.</summary>

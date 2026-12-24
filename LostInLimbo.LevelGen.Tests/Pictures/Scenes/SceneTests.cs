@@ -308,6 +308,8 @@ public sealed class SceneTests
   {
     // Assert: each mistake names what is wrong.
     Assert.Contains("already has a panel", Assert.Throws<ArgumentException>(() => House().Add([Faces.Z(0, 0, 0)])).Message);
+    Assert.Contains("for slabs", Assert.Throws<ArgumentException>(() => new Scene("wall").Add([Faces.X(0, 0, 0)], PanelType.Slab)).Message);
+    Assert.Contains("for walls", Assert.Throws<ArgumentException>(() => new Scene("slab").Add([Faces.Z(0, 0, 0)], PanelType.Wall)).Message);
     Assert.Contains("no panel to remove", Assert.Throws<ArgumentException>(() => House().Remove([Faces.Z(9, 0, 0)])).Message);
     Assert.Contains("no panel at", Assert.Throws<InvalidOperationException>(() => House().Cut(LilFaceRect.FromFace(Faces.X(9, 0, 0)), EnOpeningKind.Window).Boxes()).Message);
     Assert.Contains("is empty", Assert.Throws<InvalidOperationException>(() => new Scene("nothing").Boxes()).Message);

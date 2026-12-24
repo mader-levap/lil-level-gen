@@ -17,6 +17,9 @@ internal sealed class FillerDirectionEffects : IPicture
   public string Description => "Wall ends filled like the edges of floors and roofs, and wall color beside gaps (older boxes: before and now).";
 
   /// <inheritdoc/>
+  public bool ShowsBefore => true;
+
+  /// <inheritdoc/>
   public IReadOnlyList<Scene> Scenes() =>
   [
     new Scene("edge").Add(Faces.House(4, 4, 4)).Remove(from x in Enumerable.Range(0, 4) from face in new[] { Faces.Z(x, 3, 0), Faces.Y(x, 4, -1) } select face),

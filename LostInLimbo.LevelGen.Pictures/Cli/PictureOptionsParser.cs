@@ -26,8 +26,8 @@ internal static class PictureOptionsParser
     Options:
       --out PATH       File to write, without extension (default <project>/Out/<picture>). The file name may contain
                        only a-z, 0-9, '_' and '-'. The tool adds .svg and .png, .boxes.txt for boxes, .lilmap for map.
-      --before FILE    draw only: boxes of an older library version, for pictures that show both.
-      --no-png         draw only: no PNG.
+      --before FILE    draw only: boxes of an older library version. Refused for pictures that show only one version.
+      --no-png         draw only: make no PNG, and delete the one an earlier run left beside the SVG.
       --help, -h       Show this text.
 
     Boxes of an older version: build the tool against that version's LostInLimbo.LevelGen folder (absolute path):
@@ -83,10 +83,20 @@ internal static class PictureOptionsParser
           break;
       }
     }
-    if (hasPicture && options.Picture.Length == 0) errors.Add("The name of a picture is missing.");
-    else if (hasPicture && PictureCatalog.Find(options.Picture) is null)
-      errors.Add($"Unknown picture '{options.Picture}'. Known: {string.Join(", ", PictureCatalog.All.Select(picture => picture.Name))}.");
+    if (hasPicture) CheckPicture(options, errors);
     return new PictureParseResult(options, errors);
+  }
+
+  /// <summary>Report a missing or unknown picture, and <c>--before</c> for one that shows only one library version.</summary>
+  /// <param name="options">Options of a command that needs a picture.</param>
+  /// <param name="errors">Receives the problem, if any.</param>
+  private static void CheckPicture(PictureOptions options, List<string> errors)
+  {
+    if (options.Picture.Length == 0) errors.Add("The name of a picture is missing.");
+    else if (PictureCatalog.Find(options.Picture) is not { } picture)
+      errors.Add($"Unknown picture '{options.Picture}'. Known: {string.Join(", ", PictureCatalog.All.Select(known => known.Name))}.");
+    else if (options.Before is not null && !picture.ShowsBefore)
+      errors.Add($"Picture '{picture.Name}' shows only one library version, so --before isn't for it.");
   }
 
   /// <summary>

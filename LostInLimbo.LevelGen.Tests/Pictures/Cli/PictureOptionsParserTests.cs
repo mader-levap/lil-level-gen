@@ -10,11 +10,12 @@ public sealed class PictureOptionsParserTests
   public void Parse_DrawWithEveryOption_ReadsThem()
   {
     // Act
-    var (options, errors) = PictureOptionsParser.Parse(["draw", "small-annex", "--out", "a", "--before", "b.txt", "--no-png"]);
+    var (options, errors) = PictureOptionsParser.Parse(["draw", "filler-direction-effects", "--out", "a", "--before", "b.txt", "--no-png"]);
 
     // Assert: every value is read.
     Assert.Empty(errors);
-    Assert.Equal(new PictureOptions { Command = EnPictureCommand.Draw, Picture = "small-annex", Out = "a", Before = "b.txt", WithPng = false }, options);
+    var expected = new PictureOptions { Command = EnPictureCommand.Draw, Picture = "filler-direction-effects", Out = "a", Before = "b.txt", WithPng = false };
+    Assert.Equal(expected, options);
   }
 
   [Theory]
@@ -40,6 +41,8 @@ public sealed class PictureOptionsParserTests
   [InlineData("draw small-annex --size 3", "Unexpected argument '--size'")]
   [InlineData("draw small-annex --out", "--out needs a value")]
   [InlineData("draw small-annex --out --no-png", "--out needs a value")]
+  [InlineData("draw small-annex --before b.txt", "'small-annex' shows only one library version")]
+  [InlineData("draw --before b.txt small-annex", "'small-annex' shows only one library version")]
   [InlineData("boxes small-annex --before b.txt", "Unexpected argument '--before'")]
   [InlineData("map small-annex --no-png", "Unexpected argument '--no-png'")]
   [InlineData("map", "name of a picture is missing")]

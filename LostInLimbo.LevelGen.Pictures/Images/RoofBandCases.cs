@@ -52,7 +52,7 @@ internal sealed class RoofBandCases : IPicture
       Caption = $"Wall color: {why}", CloseUp = new CloseUp(center, 3),
     };
     var (side, corner) = (new Vector3(4.25f, 2.6f, 0), new Vector3(4.25f, 3.3f, 0));
-    return new Sheet("Gaps that now show the roof’s or floor’s band",
+    return new Sheet("Gaps that show the roof’s or floor’s band",
       "4 × 4 m houses, walls 0.5 m, slabs 0.4 m thick, seen from outside, with a close-up beside each. " +
       "A missing wall block counts only when something closes it within 3 layers. Drawn from the library’s own boxes and colors.",
       [
