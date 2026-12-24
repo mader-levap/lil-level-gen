@@ -1,5 +1,6 @@
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
@@ -75,10 +76,10 @@ public sealed class SweepRunnerTests
   {
     // Arrange: A run whose graph is built and then rejected by validation.
     var spec = new RunSpec(0, 5, false, "sweep-0");
-    var debug = new CnfDebug { FailGraphValidation = true };
 
     // Act: Run it.
-    var (record, _, world) = SweepRunner.RunDetailed(spec, checkDeterminism: true, Timeout, runKind: runKind, debug: debug);
+    var (record, _, world) = SweepRunner.RunDetailed(spec, checkDeterminism: true, Timeout, runKind: runKind,
+      adjustConfig: config => config with { Debug = new CnfDebug { FailGraphValidation = true } });
 
     // Assert: The rejected graph is returned, but the run counts as failed and wasn't analyzed.
     Assert.True(world is not null, "The rejected world was dropped.");
@@ -96,13 +97,118 @@ public sealed class SweepRunnerTests
     var spec = new RunSpec(0, 5, false, "sweep-0");
 
     // Act: Run it.
-    var (record, _, world) = SweepRunner.RunDetailed(spec, checkDeterminism: false, Timeout, debug: new CnfDebug { FailAtStart = true });
+    var (record, _, world) = SweepRunner.RunDetailed(spec, checkDeterminism: false, Timeout,
+      adjustConfig: config => config with { Debug = new CnfDebug { FailAtStart = true } });
 
     // Assert: An error, and no world to look at.
     Assert.Equal("Error", record.Status);
     Assert.True(record.HasErrors, "The failure was not recorded as an error.");
     Assert.True(world is null, "A failed run returned a world.");
   }
+
+  #region Timeouts
+
+  /// <summary>Per-run timeout far below the time a <see cref="SlowConfig"/> run needs.</summary>
+  private static readonly TimeSpan TinyTimeout = TimeSpan.FromMilliseconds(20);
+
+  /// <summary>Props of the slow runs.</summary>
+  private static readonly RunSpec SlowSpec = new(0, 5, false, "sweep-0");
+
+  /// <summary>
+  /// Makes a run slow and hard to cancel: the library's test map builder sleeps for half a second in its only step, and
+  /// a running step is never interrupted.
+  /// </summary>
+  private static CnfLevelGeneration SlowConfig(CnfLevelGeneration config) => config with
+  {
+    Debug = new CnfDebug { TestBuilderSleep = 500, TestBuilderSteps = 1 },
+    Map = config.Map with { DebugOpts = new CnfMapDebug { ForcedBuilder = "test" } },
+  };
+
+  /// <summary>Session with a slow run in flight.</summary>
+  private static LevelGenSession StartSlowSession()
+  {
+    var session = new LevelGenSession();
+    Assert.True(session.Start(EnRunKind.All, SlowConfig(LevelGenConfig.Execute(SlowSpec.ToProps()))), "The session refused to start.");
+    return session;
+  }
+
+  [Fact]
+  public void WaitForStop_CanceledSession_ReturnsOnceItStopped()
+  {
+    // Arrange: A slow run that was asked to stop.
+    var session = StartSlowSession();
+    session.Cancel();
+
+    // Act
+    var stopped = SweepRunner.WaitForStop(session, Timeout);
+
+    // Assert: The worker is done, not just asked to stop.
+    Assert.True(stopped, "The session did not stop in time.");
+    Assert.Equal(EnGenResult.Cancelled, session.Status().Result);
+  }
+
+  [Fact]
+  public void WaitForStop_RunningSessionAndNoTime_ReturnsFalse()
+  {
+    // Arrange: A slow run that nobody asked to stop.
+    var session = StartSlowSession();
+
+    // Act
+    var stopped = SweepRunner.WaitForStop(session, TimeSpan.Zero);
+
+    // Assert
+    Assert.False(stopped, "A running session counts as stopped.");
+
+    // Cleanup: Nothing keeps running after the test.
+    session.Cancel();
+    SweepRunner.WaitForStop(session, Timeout);
+  }
+
+  [Fact]
+  public void Generate_Timeout_ReturnsAfterRunStopped()
+  {
+    // Arrange: A run far slower than its timeout.
+    var config = SlowConfig(LevelGenConfig.Execute(SlowSpec.ToProps()));
+
+    // Act
+    var outcome = SweepRunner.Generate(config, TinyTimeout);
+
+    // Assert: Timed out, with the final status of a stopped run and no world.
+    Assert.True(outcome.TimedOut, "The run did not time out.");
+    Assert.Equal(EnGenResult.Cancelled, outcome.Status.Result);
+    Assert.True(outcome.World is null, "A run that timed out returned a world.");
+  }
+
+  [Fact]
+  public void RunDetailed_Timeout_ExplainsStatus()
+  {
+    // Act: Run far slower than its timeout.
+    var (record, _, world) = SweepRunner.RunDetailed(SlowSpec, checkDeterminism: true, TinyTimeout, adjustConfig: SlowConfig);
+
+    // Assert: One error that tells the timeout, and nothing to look at.
+    Assert.Equal("Timeout", record.Status);
+    Assert.Equal(["status Timeout: canceled after 0.02 s"], record.Issues);
+    Assert.True(world is null && !record.Generated, "A run that timed out counts as generated.");
+  }
+
+  [Theory]
+  [InlineData(true, EnGenResult.Running, true)]
+  [InlineData(true, EnGenResult.Cancelled, false)]
+  [InlineData(false, EnGenResult.Finished, false)]
+  public void CheckStopped_ReportsOnlyRunsStillRunning(bool timedOut, EnGenResult result, bool expectError)
+  {
+    // Arrange: Outcome with the given last status.
+    var record = new RunRecord();
+    var outcome = new GenerationOutcome(new GenerationStatus { Result = result }, null, timedOut, 0);
+
+    // Act
+    SweepRunner.CheckStopped(record, outcome);
+
+    // Assert
+    Assert.Equal(expectError ? ["timeout: still running 10 s after it was canceled; it may distort later timings"] : [], record.Issues);
+  }
+
+  #endregion
 
   #region Run kinds
 

@@ -62,7 +62,8 @@ internal sealed class RunRecord
   /// <summary>
   /// Wall time of the whole generation as the harness sees it, in milliseconds: status polling and every copy the
   /// library or <c>World()</c> makes included. Close to generation time for fast runs (the loop spins at first); runs
-  /// longer than the spin phase can pick up sleep delays up to the OS timer tick. Kept for comparison.
+  /// longer than the spin phase can pick up sleep delays up to the OS timer tick. After a timeout it includes the wait
+  /// for the canceled run to stop. Kept for comparison.
   /// </summary>
   public double WallMs { get; set; }
   /// <summary>

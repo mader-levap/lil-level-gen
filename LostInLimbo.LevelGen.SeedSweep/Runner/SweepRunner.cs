@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime;
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Serializers;
@@ -35,6 +36,11 @@ internal static class SweepRunner
   /// longer, so its wall time includes such a sleep.
   /// </summary>
   internal static readonly TimeSpan SpinPhase = TimeSpan.FromMilliseconds(2);
+  /// <summary>
+  /// How long to wait for a run canceled after its timeout to stop. A running map step is never interrupted, so
+  /// stopping can take a moment.
+  /// </summary>
+  internal static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(10);
   /// <summary>Text seed prefix of warm-up runs; differs from <see cref="SweepOptions.DefaultSeedPrefix"/>.</summary>
   public const string WarmupSeedPrefix = "warmup";
 
@@ -149,13 +155,14 @@ internal static class SweepRunner
   /// <param name="timeout">Per-generation timeout.</param>
   /// <param name="endAtPhase">Phase after which generation stops; <see langword="null"/> for the whole pipeline.</param>
   /// <param name="runKind">How the session is driven (see <see cref="Generate"/>).</param>
-  /// <param name="debug">Debug settings put into the resolved config, e.g. to force a failure in a test; may be null.</param>
+  /// <param name="adjustConfig">Changes the resolved config before the run, e.g. to force a failure in a test; may be null.</param>
   /// <returns>
   /// Record; the config, null when resolving it failed; the world, null when the session has none (error, timeout). A
   /// run rejected by validation returns its world too, not analyzed; <see cref="RunRecord.Generated"/> tells success.
   /// </returns>
   public static (RunRecord Record, CnfLevelGeneration? Config, LilWorld? World) RunDetailed(
-    RunSpec spec, bool checkDeterminism, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All, CnfDebug? debug = null)
+    RunSpec spec, bool checkDeterminism, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All,
+    Func<CnfLevelGeneration, CnfLevelGeneration>? adjustConfig = null)
   {
     if (spec is null) throw new ArgumentNullException(nameof(spec));
 
@@ -173,7 +180,7 @@ internal static class SweepRunner
     try
     {
       config = LevelGenConfig.Execute(spec.ToProps());
-      if (debug is not null) config = config with { Debug = debug };
+      if (adjustConfig is not null) config = adjustConfig(config);
       RunAnalyzer.FillConfig(record, config);
 
       // Evidence for slow-run comments: JIT and GC activity within the timed window.
@@ -191,7 +198,9 @@ internal static class SweepRunner
       world = outcome.World;
       if (outcome.Status.Result != ExpectedResult(endAtPhase) || world is null)
       {
-        record.Error($"status {record.Status}: {StatusMessage(outcome.Status)}");
+        var reason = outcome.TimedOut ? $"canceled after {Seconds(timeout)} s" : StatusMessage(outcome.Status);
+        record.Error($"status {record.Status}: {reason}");
+        CheckStopped(record, outcome);
         return (record, config, world);
       }
 
@@ -217,7 +226,9 @@ internal static class SweepRunner
   /// <see cref="EnRunKind.All"/> starts the session once. <see cref="EnRunKind.Area"/> and <see cref="EnRunKind.Step"/>
   /// start it with that kind, then read the world at every pause (as the editor app does, so its copy cost is
   /// measured) and resume with the same kind until the run finishes, fails, or passes <paramref name="endAtPhase"/>
-  /// (see <see cref="ReachedEnd"/>). The timeout covers all executions together.
+  /// (see <see cref="ReachedEnd"/>). The timeout covers all executions together. After it the session is canceled, and
+  /// the method returns once it has stopped (or <see cref="StopTimeout"/> is over), so that it doesn't run beside, and
+  /// distort, the next measurement.
   /// </remarks>
   /// <param name="config">Resolved config.</param>
   /// <param name="timeout">Cancel the session after this long.</param>
@@ -266,7 +277,9 @@ internal static class SweepRunner
       if (stopwatch.Elapsed > timeout)
       {
         session.Cancel();
-        return new GenerationOutcome(status, null, true, GC.GetTotalAllocatedBytes(precise: true) - allocatedBefore, executions);
+        var allocated = GC.GetTotalAllocatedBytes(precise: true) - allocatedBefore;
+        WaitForStop(session, StopTimeout);
+        return new GenerationOutcome(session.Status(), null, true, allocated, executions);
       }
 
       // Spin/yield first (never Sleep(1)), so a fast run is picked up right after it finishes;
@@ -275,6 +288,38 @@ internal static class SweepRunner
       else Thread.Sleep(PollIntervalMs);
     }
   }
+
+  /// <summary>Waits until a session has no run in flight. Requests nothing: cancel the run first.</summary>
+  /// <remarks>
+  /// Not <see cref="LevelGenSession.Clear"/>: that requests a pause, which overrides the cancellation and is only seen
+  /// between steps, so the run could stop later.
+  /// </remarks>
+  /// <param name="session">Session to wait for.</param>
+  /// <param name="timeout">Longest time to wait; zero only looks.</param>
+  /// <returns><see langword="false"/> when the run is still in flight after <paramref name="timeout"/>.</returns>
+  internal static bool WaitForStop(LevelGenSession session, TimeSpan timeout)
+  {
+    var stopwatch = Stopwatch.StartNew();
+    while (session.Status().Result == EnGenResult.Running)
+    {
+      if (stopwatch.Elapsed >= timeout) return false;
+      Thread.Sleep(PollIntervalMs);
+    }
+
+    return true;
+  }
+
+  /// <summary>Records an error when a run that timed out is still in flight, although it was canceled.</summary>
+  /// <param name="record">Record receiving the error.</param>
+  /// <param name="outcome">Outcome of the run or of its determinism rerun.</param>
+  internal static void CheckStopped(RunRecord record, GenerationOutcome outcome)
+  {
+    if (outcome.TimedOut && outcome.Status.Result == EnGenResult.Running)
+      record.Error($"timeout: still running {Seconds(StopTimeout)} s after it was canceled; it may distort later timings");
+  }
+
+  /// <summary>A time in seconds for a message, invariant culture.</summary>
+  private static string Seconds(TimeSpan time) => time.TotalSeconds.ToString(CultureInfo.InvariantCulture);
 
   /// <summary>
   /// Whether a paused step-by-step run has ended: its world is past <paramref name="endAtPhase"/>, so the pause is the
@@ -373,9 +418,13 @@ internal static class SweepRunner
   {
     var rerun = Generate(config, timeout, endAtPhase);
     if (rerun.Status.Result != ExpectedResult(endAtPhase) || rerun.World is null)
+    {
       record.Error("determinism rerun failed");
-    else
-      CompareWithRerun(record, world, rerun.World, runKind);
+      CheckStopped(record, rerun);
+      return;
+    }
+
+    CompareWithRerun(record, world, rerun.World, runKind);
   }
 
   /// <summary>

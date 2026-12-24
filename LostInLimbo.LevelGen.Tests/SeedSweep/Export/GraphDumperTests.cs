@@ -18,12 +18,12 @@ public sealed class GraphDumperTests
   public void Dump_RunRejectedByValidation_ShowsGraphAndError()
   {
     // Arrange: A run whose graph is built and then rejected by validation.
-    var (record, config, world) = SweepRunner.RunDetailed(Spec, checkDeterminism: false,
-      TimeSpan.FromSeconds(SweepOptions.DefaultTimeoutSeconds), debug: new CnfDebug { FailGraphValidation = true });
-    Assert.True(config is not null, "The run has no config.");
+    var (record, resolved, world) = SweepRunner.RunDetailed(Spec, checkDeterminism: false,
+      TimeSpan.FromSeconds(SweepOptions.DefaultTimeoutSeconds), adjustConfig: config => config with { Debug = new CnfDebug { FailGraphValidation = true } });
+    Assert.True(resolved is not null, "The run has no config.");
 
     // Act: Dump it as the harness does.
-    var dump = GraphDumper.Dump(Spec, config, world?.Graph, record);
+    var dump = GraphDumper.Dump(Spec, resolved, world?.Graph, record);
 
     // Assert: The graph is there, and so is the reason why it was rejected.
     Assert.True(!dump.Contains("No graph"), $"The graph is missing: {dump}");

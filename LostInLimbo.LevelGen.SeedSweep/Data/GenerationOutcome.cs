@@ -7,7 +7,8 @@ namespace LostInLimbo.LevelGen.SeedSweep.Data;
 /// <summary>Outcome of one generation through <see cref="LevelGenSession"/>.</summary>
 /// <param name="Status">
 /// Final session status: <see cref="EnGenResult.Finished"/> on success, or <see cref="EnGenResult.Paused"/> on success
-/// with an end phase. After a timeout the last polled one, so still <see cref="EnGenResult.Running"/>.
+/// with an end phase. After a timeout usually <see cref="EnGenResult.Cancelled"/>, but still
+/// <see cref="EnGenResult.Running"/> when the run did not stop.
 /// </param>
 /// <param name="World">
 /// World of the session when the run ended; null when there is none (error, timeout, refused resume). A run that failed
