@@ -1,3 +1,4 @@
+using System.Numerics;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -74,6 +75,27 @@ public sealed class DebugThemeCatalogTests
     Assert.True(Fits(DebugKeys.Door, EnOpeningKind.Doorway, 2, thickness, new LilInset(0f, FloorMargin, 0f, 0f)), "The door doesn't fit.");
     Assert.False(Fits(DebugKeys.Door, EnOpeningKind.Doorway, 2, thickness, new LilInset(WallMargin, FloorMargin, 0f, 0f)), "The door fits beside a corner.");
     Assert.False(Fits(DebugKeys.Door, EnOpeningKind.Doorway, 2, thickness, new LilInset(0f, FloorMargin, 0f, SlabMargin)), "The door fits under a slab.");
+  }
+
+  [Fact]
+  public void DoorLeaf_FillsTheClearAreaBehindTheFramesFront()
+  {
+    // Arrange: The door and its leaf, whose pivot is the lower corner of the clear area on the wall's surface.
+    var assets = DebugThemeCatalog.Shared.Assets.Assets;
+    var (door, leaf) = (assets[DebugKeys.Door], assets[DebugKeys.DoorLeaf]);
+    var component = Assert.Single(door.Components, part => part.Moves);
+    Assert.Equal((DebugKeys.DoorLeaf, Vector2.Zero), (component.Asset, component.Anchor));
+
+    // Act/Assert: As large as the clear area.
+    Assert.True(leaf is { BoxMin: not null, BoxMax: not null }, "The leaf has no box.");
+    var (min, max) = (leaf.BoxMin!.Value, leaf.BoxMax!.Value);
+    Assert.Equal((0f, 0f), (min.X, min.Z));
+    Assert.Equal((door.Clear!.Value.Width, door.Clear.Value.Height), (max.X, max.Z));
+
+    // Assert: Clearly behind the front of the frame, as thick as it says, and with its back inside even the thinnest wall.
+    Assert.Equal(0.015f, door.FrameProtrusion - max.Y, 1e-5f);
+    Assert.Equal(leaf.Depth!.Value, max.Y - min.Y, 1e-5f);
+    Assert.True(min.Y > -DebugStructure.WallThickness, "The leaf stands out of the back of the wall.");
   }
 
   [Theory]

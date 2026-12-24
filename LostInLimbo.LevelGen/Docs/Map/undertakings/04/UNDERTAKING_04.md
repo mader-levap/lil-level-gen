@@ -6,7 +6,8 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
 
 ## Status
 
-- **Done 2026-12-24: all phases, T1 to T7.** Only the editor app's update is left (T7, editor follow-up): a separate repository, to be planned with the user.
+- **T1 to T7 done 2026-12-24:** the library is finished.
+- **T8 done 2026-12-24:** the editor app works with the new library (Editor app (T8), Phases). With it, the undertaking is finished.
 - Draft 2026-12-12.
 - All open questions of the first draft decided 2026-12-13. The design may still change after `UNDERTAKING_05.md` is designed.
 - Reviewed 2026-12-13: errors fixed in place; gaps added as proposed rules, six of them as open questions 9–14, all decided 2026-12-13.
@@ -48,7 +49,7 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
 - Multi-cell panels (planned for a later undertaking, not dropped): panels cover exactly one face (1 × 1) in 04. Later, a panel asset declares a span in cells (`Fits.Span`, default 1 × 1, so existing catalogs and maps stay valid), and the realizer fills runs of faces with the largest fitting panels: run detection across chunks, openings, corners and theme borders; a tiling rule with end and corner pieces; incremental redo of whole runs. A possible step before that: 1 × 1 panels that know their neighbours (run start, middle, end, corner), like joined windows.
 - Morphers and degeneration effects (07+). 04 only reads degeneration, for selection and variants: the map-wide value from the config, overridable per area (see Glossary). The builder that creates an area sets its override at creation (see Map changes); how builders choose the value (from graph or zone hints, say) is 05's design.
 - Lock families (`g.solves.<family>`, `g.lock.<family>`, `g.lock.multi`) and their catalog warning for a family supported on one side only: with 05's open question 5 (real POI assets), not here *(05's feedback F14, decided 2026-12-20)*.
-- Changes to the editor app. Its piece-key table follows in a small follow-up in `lil-level-editor`; see Phases.
+- In the editor app, editing the style (`CnfStyle`) and opening catalog files. The debug catalog has one theme without subthemes and knobs, so there is nothing to choose yet; both wait for 05's real theme *(2026-12-24, user's decision)*.
 
 ## Glossary
 
@@ -776,6 +777,129 @@ Why in the config step:
 - The config shows the level's style ("home, era = soviet"), and the editor can change it and generate again ("the same level, but modern").
 - It follows the existing pattern: resolvers turn properties into concrete values, as `GraphResolver` already draws the group count. Theme fields in `PropMain` (a preferred theme) can come later without an API change.
 
+## Editor app (T8)
+
+What must change in the editor app (`lil-level-editor`) so that it works with the library as T7 left it. Checked 2026-12-24 against both code bases, before T8.1. Paths starting with `Services/`, `Ui/` or `Extra/` are in `LostInLimbo.LevelEditor.Game`; `Conversion/` and `Realizers/` are in `Services/LevelReal/` there. How the two realizers work is in `UNDERTAKING_03.md` and `UNDERTAKING_03b.md`.
+
+Decisions *(2026-12-24, user's decision)*:
+
+- **Door leaves are drawn closed**, as the library places them, without a switch. One can no longer look through a doorway.
+- **What a piece looks like follows from the kind and sizes of its asset** in the world's catalog, not from its key. Keys stay only for shapes of their own (spawn marker, stairs, ladder) and for textures. So a real theme shows up as boxes of the right size and colour without an editor change, not as error boxes.
+- **Only the built-in debug catalog.** Editing the style and opening catalog files wait for 05's real theme (Non-goals).
+
+### Package and API
+
+- Library 0.0.42, with T1–T7, is packed and the editor refers to it already. Until T8.1 the editor didn't compile with it: six errors in three files.
+- `Services/LevelGen/LevelGenService` keeps one catalog, `DebugThemeCatalog.Create()`, shows it as `Catalog`, and passes it to `LevelGenConfig.Execute` and `LevelGenSession.Start`. A continued import keeps the catalog of its own world. `Start` throws `ArgumentException` for an unusable catalog or style; the service catches and logs that already.
+- `Ui/Gum/App/LevelGen/Helpers/ImportedFormSettings` calls `Execute` twice to find out whether the form can reproduce an imported map. The question is whether a new run gives the same map, and a new run uses the service's catalog, so `Execute` gets that one and not the map's. If the map's `Meta.Catalog` has other content or is missing, the map counts as not reproducible, too *(corrected with T8.1's plan, 2026-12-24)*. Catalogs only compare by reference, so `CatalogContent` compares their JSON.
+- `Conversion/FillerPieceReader` reads `LilPiece.Finishes`, which is `LilPiece.Materials` now.
+- `.lilmap` files saved before T1 no longer load. They aren't converted: the format doesn't matter before Early Access.
+
+### The catalog in the realizers
+
+- The catalog is that of the world drawn, `world.Meta.Catalog`, never the service's: a loaded world may have another one. `LevelRealService` has the world at hand wherever it draws and passes the catalog on in `RealizerContext`.
+- **Error box:** `debug.missing`, a key the catalog lacks, and every piece of a world without a catalog. A piece whose asset is of a kind that doesn't suit its source is reported as broken, as today. An entity type the catalog lacks keeps its own key; its box is in the map, so it is drawn as that box in the error colour.
+- **Pivot of `debug.missing`:** its scale is its size. `UnknownPieceLayout` has it right for faces, openings and fillers. For features the pivot is the middle of the lower −Y edge, not the centre. A seam's stand-in can't be told from a filler's; it is about 1 cm thin, so that doesn't matter.
+- **Material of a slot** (`ThmMaterialSlot`): `Fixed` names a material key; `Piece` takes number `Index` of `LilPiece.Materials`, an index into `map.Finishes`, 0 = none. If the piece's `Variant` is i ≥ 1, `Variants[i − 1].Materials` replaces the slot's key when it names that slot.
+- **Slot of a side** *(T8.2)*: the side of a panel, half panel or filler with material number n takes the slot that reads number n from the piece. Without one it takes the first `Fixed` slot, so a panel with one material of its own has it on both sides. An asset without slots gets the colour for "no finish".
+- **Colour:** the material's `Params["color"]`, `#RRGGBB`. The debug catalog has today's colours, so nothing changes by this. A material without it gets the colour for "no finish", one the catalog lacks the error colour, as unknown finishes do today; hand-made finishes (`debug.fin.custom.#rrggbb`) keep their own parsing.
+- **Textures** are the editor's own: `SurfacePatterns` keeps choosing them by key, for a material now. The door's, window's and threshold's entries move from asset keys to `debug.mat.door`, `debug.mat.window` and `debug.mat.threshold`. The extra surfaces of stairs and ladders (step edges, rungs) stay. A material without an entry gets the plain pattern in its colour.
+
+### Pieces by kind
+
+Local axes, +Y forward and Z up. "Scale" is the piece's, already applied to the sizes given.
+
+| Kind | Pivot | Shape | Materials |
+|---|---|---|---|
+| `Panel` | the face's minimum corner, on the plane | 1 × scale Y × 1, centred in Y | M0 on −Y, M1 on +Y |
+| `HalfPanel`: half panels, wall fill, rim strips, surfaces of solid cells | the lower corner at its −X end, on the surface it covers | one surface at Y = 0 facing +Y, scale X × scale Z; `Relief` isn't drawn | M0 |
+| `Filler` | the minimum corner; never rotated | scale X × Y × Z | M0, M1, M2 for the sides across X, Y, Z |
+| `Seam`, thresholds included | on the edge, at its lower end; a threshold's at the lower corner at its −X end, in the middle of the wall | the asset's box times the scale | as its slots say: M0 toward −Z and M1 toward +Z; for a threshold the floor behind the door and the one before it |
+| `Opening`, `OpeningPart` | see Doors and windows | | its slots |
+| `Dressing` | in the clear area, on the wall's surface | the asset's box times the scale. Without a box: along stretched axes from 0 to the scale, along others a 10 cm marker around the pivot; from the surface to 2 cm beyond the `FrameProtrusion` of the opening's own model *(T8.4)* | its slots |
+| `Feature` | as the asset's box says | straight stairs and the ladder by key, as today; any other as the asset's box times the scale (U-turn and spiral stairs too, until they get shapes) | its slots |
+| `Entity` | its own | as today: the box from the map's entity types, shelves, spawn marker, facing tab | its slots |
+
+- **The materials on the piece are resolved.** The face may have finish 0 (the theme's default) while the piece has the material to draw, so nothing is read from the face any more. That includes whether it is open: the surface of a solid cell has no boundary there either. Broken are a source that doesn't suit the kind, a size that isn't positive, and a material or variant number out of range *(T8.2)*. The thickness is the piece's scale along Y.
+- **Wall fill and rim strips are half panels like any other,** so they need no code of their own. A rim strip has the source of the wall or opening it belongs to, but stands across it.
+- **Fillers:** `debug.geo.filler3` is gone. The placeholder realizer compares the three materials to choose between the plain cube and the one with three.
+- **As cubes** (placeholder realizer), a one-sided surface is a thin box behind it, 1 cm deep. It also stands out by 1 mm, so a rim strip doesn't flicker against the wall's cube, which ends in the same plane.
+- **Settled with T8.4:**
+  - A seam is made for cells or, as a threshold, for an opening. Without a box it is a strip 6 cm wide and 1 cm high along the edge. With two materials it is split at the edge; when its slots only read one side, it has that material on both.
+  - A dressing without a box stands out beyond the frame because a door's closed leaf may reach as far out as its frame and would hide it. A plain hole has no model, so there it is 2 cm deep.
+  - Stairs and the ladder take their place and size from their asset's box, so its pivot may be anywhere. Step edges and rungs follow the material of their piece.
+  - An entity, feature or dressing has the colour of its first slot, the variant's if it has one. An entity's facing tab is the same colour, darker; things lower than 2 cm, like a carpet, have none.
+  - The error box of an entity is its box in the map, also when the catalog lacks its asset or the world has no catalog.
+- **Reservations** have no pieces. Their keys in the debug overlay are new, `reserve.clearance.cells.1x1x2` and `reserve.clearance.<asset key>.<number>`; `ReservedBoxes` reads any key, only the example in its comment is old.
+
+### Doors and windows
+
+The biggest change, and the one that fails quietly: the code compiles and draws nonsense.
+
+- **An opening's piece has scale 1** and its pivot at the lower corner of its frame's outline. `Conversion/OpeningPieceReader` takes the size from the scale, so every door and window would be drawn 1 m wide and high, or not at all when that doesn't fit its rect. Clear size, frame and depth now come from the asset (`Clear`, `Frame`, `Depth`, `FrameProtrusion`).
+- **A door is several pieces**, all with the opening as their source: its own model (the front face), the back face, the lining, the leaf, the threshold, then wall fill and rim strips. Each is drawn by itself.
+- **Finding what a part belongs to:** an `OpeningPart` piece only has its key. Its place, its anchor and the size of its opening are with the asset of the opening's own model:
+  1. of all pieces in the map with the same opening as their source, take the one of the kind `Opening`;
+  2. take the entry of its asset's `Components` with the part's key; when several have it (two equal leaves), the n-th piece takes the n-th entry.
+  - `LilOpening.Asset` won't do instead: 0 means the theme's default, and a joined or mirrored opening is drawn with another asset than it names.
+  - All pieces of the map, not only the chunk's: pieces are grouped by the chunk of their pivot, and those of one door may lie in two. The library redoes all of an opening's pieces together, so all their chunks are redrawn.
+- **Depth**, along local Y:
+
+  | `Place` | From | To |
+  |---|---|---|
+  | `Front`, `Back` | protrusion − depth | protrusion |
+  | `Middle` | −depth/2 | depth/2 |
+  | `Through` | −scale Y/2 | scale Y/2 |
+
+  The protrusion is always that of the opening's own model.
+- **Shape:** the box of the asset (`BoxMin`, `BoxMax`) when it has one. It is optional for these kinds; in the debug catalog only the door's leaf has one. Without a box:
+  - the opening's own model, and a part without `Anchor`: the frame, that is the outline without the clear area. On a part turned to the back, the frame's left and right swap;
+  - a `Through` part: the frame's strips on the edges it `Closes`;
+  - a part with an `Anchor`: the whole clear area, its pivot at that point of it. A double door's leaves need boxes, since the catalog doesn't say how they share the area;
+  - a slot named `glass` on the opening's own model: a pane in the clear area, in the middle of the frame's depth, drawn as glass is today.
+- **Settled with T8.3:**
+  - Nothing is read from the faces or the opening's rect. A model that reaches outside its rect is drawn as it is. Broken are a source that isn't an opening, a part whose opening has no own model or whose model doesn't list it, and a size, material or variant number that makes no sense.
+  - The frame takes the first slot not named `glass`, a part its first slot. A model with a box and a `glass` slot is drawn as the box and the pane.
+  - A closed edge is as wide as the frame there, but at least 1 cm, as `HiddenSides` counts it. A `Through` part that closes nothing and has neither box nor anchor is the whole frame.
+  - A threshold without a box fills the gap it is scaled to. With two materials it is split in the middle of the wall; when its slots only read the floor of one side, it has that one on both.
+  - The glass's colour is that of its material, its transparency the editor's.
+- **What goes:** the editor's own reveal, sill, lining and threshold (`Realizers/AdvPlaceholder/OpeningParts` and `OpeningRectangles`, `Realizers/Placeholder/OpeningLayout`, `Conversion/OpeningFinishes`). The reveal is made of rim strips now, and there is no sill.
+- **How the debug door looks** *(decided 2026-12-25)*:
+  - Where the leaf is, only the data says: its asset has a box, 1.5 cm behind the front of the frame. The editor never moves it.
+  - The advanced placeholder draws the leaf of any doorway, that is a part that `Moves` and fills a box, with panels, a little lighter than its material, and with a brass handle on both faces. The handle is opposite the hinges, which are at the end nearer to the pivot. The plain placeholder draws the box only.
+- **Left for later** *(user's decision, 2026-12-24)*: how the debug catalog's window looks.
+- **What will look different:** door leaves; windows without a sill, with a frame 7 cm deep in the middle of the wall; a full frame on every part of a joined window, so a post at each joint, where the editor left the joined sides open.
+
+### No longer the editor's job
+
+- **Rims.** They are pieces, and `HiddenSides` always marks the four narrow sides of panels. Drawing them goes from `Realizers/AdvPlaceholder/PieceRectangles` for panels. Large sides of panels and half panels, and all sides of fillers, still follow `HiddenSides`.
+- **Colours and lamp data** in `Realizers/Placeholder/DebugAssetCatalog`. A light comes from the asset's `Light` (kind, colour, range, offset in the asset's frame; direction and angle for a spot light), for any kind of asset, and an entity with a light is drawn as glowing. An `Intensity` of 1 is today's brightness, 3.0 in Stride's units; that factor stays in the editor. The debug lamps have today's colour, range and positions. *Settled with T8.4:*
+  - The offset is stretched and turned with the piece, a spot light's direction only turned.
+  - A spot light fades over the outer fifth of its cone. No light casts shadows.
+  - A light with range or intensity 0 isn't made. One that makes no sense (its colour, a direction or angle missing or out of range) makes the piece broken, since nobody has checked the catalog of a loaded world.
+  - Only three keys are left, for shapes of their own: the spawn marker, the straight stairs and the ladder. Textures are chosen by material key.
+
+### Inspection and MCP
+
+- `Extra/Inspect/WorldInspector` copies some objects field by field and drops what is new: an issue subject's `Key` (kind `Catalog`: which entry), a face's `Dominant`. The summary lacks the map's degeneration, and an area should show the value it inherits (`LevelMapQueries.ResolveDegeneration`) beside its own. Openings and pieces are passed on whole, but their asset, dressings and materials are numbers; they need names, as a piece's asset key has one.
+- A new read-only tool lists the catalog of the world shown (assets, materials, boundary types, themes) and gives one entry by key, with the same limits as the tools for map objects. Without it, an issue about the catalog can't be looked up.
+- `run_inputs` shows the style without a change.
+- **Settled with T8.5:**
+  - Nothing in the editor checked a catalog, so there were no issues about one to look up. Reading a map file now validates its catalog too. A finished map whose catalog has errors is shown as a validation error, and is still drawn.
+  - Two tools: `catalog_entries` lists the entries of a kind in short form, `catalog_entry` gives one in the catalog's JSON format. Entries are named by the paths that issues use (`assets/home.tv.crt`, `home/zones/bathroom`), so an issue's key can be looked up as it is.
+  - Openings and entities are wrapped like areas and pieces (`{ assetName, …, opening }`, `{ typeName, entity }`). Entities weren't asked for here, but their type is a number too.
+  - Cells and faces keep their numbers for finishes and boundary types, since a query returns thousands of them.
+
+### Tests
+
+- To change: the readers of faces, fillers and openings; both realizers and their layouts (`OpeningLayout`, `OpeningRectangles`, `PieceRectangles`, `HiddenSidesCoverageTests`, `SurfacePatterns`, `DebugAssetCatalog`); `LevelGenService`, `ImportedFormSettings`, `WorldInspector`. Hand-made worlds need a catalog to be drawn, and also to be continued, since `CanRestore` refuses one without.
+- New, on hand-made maps and catalogs, never only the debug one:
+  - every kind of the table: box, side of each material, rotation on X, Y and Z planes;
+  - a door on a chunk border, turned round, mirrored, in a thin and a thick wall; two leaves of one asset; an opening with `Asset` 0; a joined window;
+  - a material from the slot, from the piece and from a variant; a material the catalog lacks;
+  - `debug.missing` for every source; a world without a catalog;
+  - a generated level has no error box and no broken piece.
+
 ## Phases
 
 Stop after each. Names are provisional.
@@ -795,7 +919,7 @@ Stop after each. Names are provisional.
   - Tests: determinism, filters, preference math (fade, rounding, no change up to `StartDegeneration`, linear between it and `FullDegeneration`, flat above, context override per tag, knob values and area tags multiplying on top), include exclusions and a narrower include adding what a broader one excludes, knob exclusions removing what normal includes admit at every degeneration but not what includes with a degeneration range admit (an asset admitted by both still comes through), joined knob exclusions, the scope (`Prefer` reaching openings and materials, knob exclusions not reaching variants), variant weights from a look's own tags only (asset tags don't skew the draw), degeneration ranges of includes, ties sorted by key, empty results, parts and mirror twins never offered, weights held at `MaxWeight`, `FitOpening` giving exactly the asset's `Clear` as clear area and failing when the outline doesn't fit inside the margins, openings fitting by kind, boundary kind, slot and the wall's thickness (own model and components alone, front and back face together, leaves only alone), components never offered; enclosure resolved theme → subtheme → zone; the dominance order (enclosure before `StructuralRank`, then ranks and keys); boundary roles from the two sides; `Clearances`: an item's boxes turned with it, and none across a wall, an opening's reservations over the cells of its clear area on the side `Front` names and on the other, depths rounded up to whole cells, stopping at free void, solid cells and blocking faces (none when the first layer can't be held), equal boxes sharing one type; fade at degeneration 0, half of `FullDegeneration`, `FullDegeneration` and above it (flat, never inverted); include ranges in config units, with an open `MaxDegeneration`; a query at a pristine room's degeneration not admitting what the degraded flat's admits; degeneration includes joining the candidates of every theme their `Themes` admit, exempt from knob exclusions; the decay ramp having no effect at 0 and its full factor at `FullDegeneration` and above, on entities and variants alike.
 - **T4. Debug catalog and placeholder** *(done 2026-12-24)*:
   - `DebugThemeCatalog.Create()` (public, built in code; no `Thm` prefix, which is for data; its theme's `Builder` is `placeholder`; two dressings, one per fitting mode: `debug.dress.curtain` (stretched) and `debug.dress.lock` (fixed, a sphere over the opening, 05's temporary lock marker); the placeholder dresses nothing; its stacking data as the placeholder has it today: the table's surface, the bookcase's four compartments and its open top, the book with explicit rest faces `Bottom, XMinus` and its cover surface, the vase tagged `t.tabletop` (so the default rule runs on real data), the carpet's inner box, every other item not carried; its features `debug.feat.stairs.straight`, `.uturn`, `.spiral` and `debug.feat.ladder`, as `Defaults.Features` by shape and kind, stretching the axes the placeholder scales today; no ramp or rope), holding today's `debug.*` look as assets, materials and boundary types, and empty degeneration data (default `FullDegeneration`, no decay context, no degeneration includes). It has both wall types (`debug.geo.wall`, `debug.geo.wall.thick`) and every item, the picture included. Its door and window frames equal their insets less the margins (trims, and a door's threshold), so wall fill appears only where a slab or wall stands on one side of an opening's edge; the door has no bottom frame. Sizes are fixed (question 16): the door is 0.8 × 1.785 m clear, which fits every door slot, since doors keep one column away from the corners; the window and its parts keep today's size without a wall beside them (0.9 × 0.9 m alone). A window in a corner column has a wall beside it that takes 0.075 or 0.25 m, so it uses a narrower one, `debug.geo.window.narrow` (0.65 × 0.9 m), which is never joined; wall fill closes the rest *(proposed 2026-12-22)*. Both kinds have `FrameProtrusion` 0.02. Made of *(decided 2026-12-24)*:
-    - the door: its own model as the front face (`Front`), `debug.geo.door.back` (`Back`), `debug.geo.door.lining` (`Through`, closing left, right and top) and one `debug.geo.door.leaf` (`Front`, hinged at `Anchor` (0, 0), `Moves`). Both faces are 0.02 m deep, so they only lie on the wall; the leaf is 0.04 m;
+    - the door: its own model as the front face (`Front`), `debug.geo.door.back` (`Back`), `debug.geo.door.lining` (`Through`, closing left, right and top) and one `debug.geo.door.leaf` (`Front`, hinged at `Anchor` (0, 0), `Moves`). Both faces are 0.02 m deep, so they only lie on the wall; the leaf is 0.04 m and has a box, 1.5 cm behind the front of the frame (since 2026-12-25);
     - every window, the narrow one and the joined parts included: a frame 0.07 m deep in the `Middle`, without components, so its reveal shows. The placeholder's thinnest wall is thick enough;
   - the placeholder sets theme `debug` on `outside`, and on `outside.rest` the zone `outdoors` with enclosure `Open` and nothing else, so the room's outer walls are `ExteriorWall` with a real facade and its top slab is a `RoofSlab` *(decided 2026-12-22, question 20)*. The slab's upper side stays a `Floor` (the cells above are owned, and stairs or a ladder may lead there); its roof look is the finish the builder writes;
   - the placeholder's entity types come from assets, and its tables from the catalog; the wardrobe's, the bookcase's and the doors' clearances come from their assets through `Clearances` (`FrontClearance`, `DoorClearance` and the placeholder's own door reservation step dropped); its stairs and ladder clearances and its kept paths stay its own. Door reservations are now bound to their doors, and a door also clears its outer side where that can be held;
@@ -830,7 +954,7 @@ Stop after each. Names are provisional.
   - the `WorldRestoreCheck` rule for the style;
   - the seed sweep runs with the debug catalog (`Runner/SweepRunner.cs` calls `Execute` and `Start`), and the tests that call either follow;
   - `GENERATOR.md` (degeneration is map-wide with per-area overrides, fixed during play), `MAP.md` (transitions between themes are now partly realization's: seams), MAP-NOTES D4 (area degeneration inherits; the game can read it for local effects), D7, D10, D11 (clearances come from asset data) and the 04 entry of its undertaking list revised (and the stale "07" references in D10 and `UNDERTAKING_02.md` corrected, with D10's table of semantic keys, which decision 1 replaces); `README.md` (the new `Start` and `Execute`); the outdated `g.lock` example in `TagNamespaces`' comment (now `g.marker.lock`); in `GENERATOR.md` also what hidden sides mean now (rims are pieces, consumers close off no bands any more) and the texture conventions (Realization, Textures);
-  - editor follow-up (separate repository, planned with the user): read the new keys (the debug fill panel's and `debug.geo.window.narrow` included; reservations of doors, wardrobes and bookcases have new type keys since T4, `reserve.clearance.cells.1x1x2` and `reserve.clearance.<asset key>.<number>`; `debug.geo.filler3` is gone, so the one-material or three-material box is chosen by comparing the piece's three materials, not by key), lights from `ThmLight`, and materials from the pieces; draw the door's and window's components; stop drawing rims from `HiddenSides`, since they are pieces; and decide how to show leaves, which the library always places closed. It must also pass a catalog to `Execute` and `Start` (new signatures since T7), take the one of a loaded world from `Meta.Catalog`, and may offer `CnfStyle` for editing (themes, subthemes, knob values; `Start` names what is wrong). It must draw seams and thresholds (new since T6): a seam in the box of its asset, 1 m long, a threshold as its unit box scaled by the piece, both with the piece's two materials.
+  - the editor app's update is a phase of its own, T8;
   - Tests: the placeholder with a catalog lacking its theme, its zone, or one of its boundary types, finishes or assets, or with an asset of another kind under such a key: refused by `Start` and by `CanRestore` in the map phase and before, with the builder and the entry in the message, and accepted by `CanRestore` after it; a builder that needs nothing accepted with any sound catalog; `Execute` gives the same config for the same properties and catalog; one theme with `ManyThemes` off, up to `GroupCount` different themes with it on, never a theme of `Weight` 0, and an `ArgumentException` when no theme can be drawn; every knob of every listed theme named, drawn by weight; `CnfStyle.Validate` rejecting a duplicate theme and weights not positive; `Start` and `CanRestore` rejecting unknown themes, subthemes, knobs and knob values (unknown builder names: 05's H1, refused by `CanRestore` in the map phase and before, accepted after it).
   - Decided with the plan *(2026-12-24, user's approval)*:
     - `Start` and `Execute` refuse a catalog with errors, as `Restore` does. One made by `ThmCatalog.Create` isn't checked again, so only a catalog taken from a loaded world costs a check;
@@ -841,12 +965,33 @@ Stop after each. Names are provisional.
     - theme and knob weights become whole numbers as asset weights do.
   - Where it is: `Data/Config/Style`, `Internal/Theme/StyleCheck` and `CatalogCheck`, `Internal/Generator/Map/Builders/CatalogNeeds` with `AMapBuilder.CatalogNeeds`, `Internal/Prop/Resolvers/StyleResolver`. The realizer and the map checks take the knob values from the world's config; without one, the defaults.
   - Checked once: 400 seeds against the version before T7. Worlds are equal, byte for byte, apart from the config's new `style`. The seed sweep (10000 runs, `ManyThemes` on and off) has no errors and no warnings. `Start` and generation take as long as before; `Execute` takes 0.03 ms instead of 0.01 ms.
+- **T8. Editor app** *(done 2026-12-24)*, in `lil-level-editor`; details in Editor app (T8). Stop after each step. Each ends with a build without new warnings, all editor tests, and a look at a generated level in the running app with both realizers.
+  - **T8.1. API and catalog** *(done 2026-12-24)*. The catalog in `LevelGenService` and `ImportedFormSettings`; the catalog in `RealizerContext`; fillers read `Materials`, and the placeholder realizer compares them instead of asking for `debug.geo.filler3` (first planned for T8.2). The editor compiles, generates, saves and loads. Doors and windows are still drawn wrong or not at all, and wall fill, rim strips, parts, thresholds and narrow windows are error boxes.
+    - `HiddenSidesCoverageTests` is skipped until T8.3: it compares generated rooms with what is drawn, and half of that is missing.
+    - Checked in the running app with both realizers: whole and stepped runs, export, import of a finished and a paused map, the paused one continued. The only unknown keys are those named above, and nothing is reported about maps the forms can't reproduce.
+  - **T8.2. Surfaces** *(done 2026-12-24)*. Materials and colours from the catalog; panels, half panels and fillers by kind; the rims go from `PieceRectangles`.
+    - New in `Conversion/`: `SlotMaterials` (material of a slot or side, also for T8.3 and T8.4), `MaterialColors`, and `SurfacePieceReader` in place of `FacePieceReader` and `FillerPieceReader`. A `color` that isn't `#RRGGBB` gets the error colour; the library doesn't check this parameter.
+    - A world without a catalog is all error boxes already, whatever the kind.
+    - Checked in the running app with both realizers: wall fill, reveals and roof edges are drawn, colours are as before, and a map whose own catalog has another facade colour is drawn in that. Left as error boxes: door parts, thresholds and narrow windows. Doors and some windows are still reported as broken.
+  - **T8.3. Doors and windows** *(done 2026-12-24)*. Openings and their parts by kind, leaves and thresholds included; the editor's own reveal, sill, lining and threshold go. `HiddenSidesCoverageTests` runs again, over all pieces. Afterwards a generated level has no error box.
+    - New in `Conversion/`: `OpeningPieceIndex` (what a part belongs to; one for all chunks of a draw) and `ThresholdPieceReader`; `OpeningPieceReader`, `OpeningLayout` and `OpeningRectangles` are rewritten. Seams made for anything but an opening stay error boxes until T8.4.
+    - `HiddenSidesCoverageTests` also checks that the wall's edges around every door and window are closed. Doors need their lining and threshold for that; around windows the wall has rim strips.
+    - Checked in the running app: seven rooms, two of them with both realizers, a stepped run, export and import, joined rows of two and three windows. No unknown key, no broken piece.
+  - **T8.4. The rest** *(done 2026-12-24)*. Seams, dressings, other features, entities and lights by kind; `DebugAssetCatalog` is gone. The placeholder makes no seams and dressings, so they were looked at on a prepared map.
+    - New in `Conversion/`: `SeamPieceReader` (in place of `ThresholdPieceReader`), `DressingPieceReader`, `LightReader` and `PieceBoxReader`. In `Realizers/Placeholder/`: `BoxLayout` and `PieceShape` for everything made of boxes, and `EntityLook`. `OpeningRectangles` is now `ShapeRectangles`.
+    - Checked in the running app: a level looks as after T8.3 with both realizers; eight more seeds and a stepped run without an unknown key or broken piece.
+    - The prepared map is a paused run with part of its floor, walls and ceiling in other finishes, curtains and locks. Continued by the library, it had 31 seams and 12 dressings, all drawn and without flicker. Another map with a changed catalog showed spot lights, the ladder under another key as its box, and error boxes in place of the tables, whose asset was removed.
+  - **T8.5. Inspection, MCP and docs** *(done 2026-12-24)*. The inspector's new fields and the catalog tool; the editor's `README.md`, `AGENTS.md` and the MCP project's `README.md`; in `UNDERTAKING_03.md` a note that Pieces by key is replaced. In the library, the comment on `LilPieceMaterials` said that seams have no materials of the piece; it names them now, without a new package.
+    - New in `Extra/Inspect/`: `CatalogInspector`. The catalog of a map file is validated in `Services/Maps/MapFileService`.
+    - Checked in the running app: the assets and materials of every opening, entity and piece of a generated and of an imported level are found in the catalog. A map file with a faulty default in its catalog is shown as a validation error and still drawn, and the issue's key leads to the entry, also through the MCP server.
+  - A change to the library that turns out to be needed is asked for first, and so are the new version and package it takes.
 
 ## Done when
 
 - `dotnet build` and `dotnet test` pass.
 - The placeholder room is generated and realized through the debug catalog, validates clean against it (map and catalog stages), and the same seed gives the same world. A stepped and a full run give the same tables and the same pieces up to order.
 - A hand-made two-theme map realizes its borders by the rules above without any pair-specific data.
+- The editor app draws generated and loaded worlds by their catalog, with both realizers and without error boxes (T8).
 
 ## Open questions
 
@@ -972,7 +1117,7 @@ Stop after each. Names are provisional.
     - Rejected: A, keeping filler boxes for the strips. `Defaults.Filler` isn't chosen by boundary type, so a strip in a mesh wall would be a solid lump, and above a facade window two different pieces would lie side by side. (The review had recommended A, claiming B overlaps the slab; per side it doesn't.)
 18. ~~**One filler asset or two.**~~ Decided 2026-12-22: option A, one asset (Data model, `Defaults`). The placeholder uses `debug.geo.filler` for equal finishes and `debug.geo.filler3` for different ones, but the second key only repeats what the piece's three finishes already say; box, pivot and scale are the same.
     - The decision (A): one asset with three material slots; equal finishes fill all three. A consumer may still draw equal materials with a plain one-material box, to save draw calls: its own choice, unknown to the library.
-    - Accepted: the debug key `filler3` disappears in T5, and the editor app must compare the materials instead (T7, editor follow-up). A theme can't use another model where the finishes differ; if one ever needs it, an optional second default can be added.
+    - Accepted: the debug key `filler3` disappears in T5, and the editor app must compare the materials instead (T8). A theme can't use another model where the finishes differ; if one ever needs it, an optional second default can be added.
     - Rejected: B, two defaults. Every theme would have to define two assets that look alike, and every consumer supply both, for a shortcut A allows too.
 19. ~~**Restoring a world whose catalog is missing or fails a check.**~~ Decided 2026-12-22: option A, refuse with a reason (decision 10). Loading never checks, but `Restore` already refuses an invalid config, a bad graph and pending areas with unknown builders. `Start` accepts only a checked catalog, so a bad snapshot comes from an edited file, or from a newer library with a new check or without an old builder.
     - The decision (A): `Restore` also refuses a missing catalog, one with errors, a style that doesn't match it, and, until the map phase is over, an unknown builder name in it. So the generator can trust its catalog.
@@ -1168,3 +1313,10 @@ Questions 9–14 come from the review of 2026-12-13; all are decided. Questions 
 - 2026-12-24: T6 built: seams, thresholds, the map checks against the catalog, three catalog checks. Decided with its plan (user's approval): everything marked "T6" above. Settled while building: pieces outside the coordinate limits are left out, which also fixes a crash of T5 on the outermost planes.
 - 2026-12-24: thresholds, after T6 (user's decision): an opening asset may name its own (`Threshold`), and one that continues both floors has their seam across it. The picture `seams` corrected: it drew the debug theme's brown threshold in the floors' materials.
 - 2026-12-24: T7 built: the catalog as a parameter of `Execute` and `Start`, `CnfStyle` and its checks, what a builder needs from the catalog, knob values in the realizer and the map checks; `GENERATOR.md`, `MAP.md`, `MAP-NOTES.md` and `README.md` revised. Decided with its plan (user's approval): the six points listed under T7. The undertaking is done, except for the editor app.
+- 2026-12-24: T8 written up, the update of the editor app, from a comparison of both code bases. Decided for it (user's decision): door leaves are drawn closed; pieces are drawn by the kind and sizes of their assets, not by key; editing the style and opening catalog files wait for 05. New against the bullet it replaces: openings have scale 1, so the editor must take their size from the catalog, and parts of a door must be matched to their opening. Text only.
+- 2026-12-24: T8.1 done: the editor works with library 0.0.42 and hands the drawn world's catalog to its realizers. Decided with its plan (user's approval): whether the forms can reproduce an imported map is asked of the editor's catalog, not the map's, which the write-up had wrong; one test is skipped until T8.3; the comparison of a filler's materials moved here from T8.2.
+- 2026-12-24: T8.2 done: the editor draws panels, half panels and fillers by the kind of their asset, with materials and colours from the drawn world's catalog. Decided with its plan (user's approval): the face is no longer read; which slot a side takes; a malformed colour is an error; a world without a catalog is all error boxes at once.
+- 2026-12-24: T8.3 done: the editor draws doors, windows and thresholds by the kind and sizes of their assets; a generated level has no error box any more. Decided with its plan (user's approval): what is listed under Doors and windows as settled with T8.3.
+- 2026-12-24: T8.4 done: the editor draws seams, dressings, features, entities and lights by the kind of their asset, and its table of debug keys is gone. Decided with its plan (user's approval): what is listed as settled with T8.4 under Pieces by kind and No longer the editor's job. How the debug door and window look is left for later (user's decision).
+- 2026-12-24: T8.5 done, and with it T8 and the undertaking: the inspection and the MCP tools know the catalog and name assets, dressings, entity types and materials. Decided with its plan (user's approval): what is listed under Inspection and MCP as settled with T8.5.
+- 2026-12-25: the debug door looks like a door (user request): the leaf's asset got a box, set back behind the frame, and the editor's advanced placeholder draws leaves with panels and handles. What was decided is under Doors and windows.

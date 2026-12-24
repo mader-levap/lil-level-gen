@@ -209,6 +209,8 @@ What a `LilPiece` carries, and what the editor has to look up in the map:
 
 ### Pieces by key
 
+> **Replaced 2026-12-24** by `UNDERTAKING_04.md`, "Pieces by kind": the editor draws a piece by its asset's kind, sizes and materials from the theme catalog. `DebugAssetCatalog` and most keys below are gone; only the spawn marker, straight stairs and the ladder are still chosen by key. The section is kept as history.
+
 Every key the placeholder room produces, and what the editor draws for it. For now we use **debug boxes** (with tab) of various size and color. The advanced realizer draws the wall, slab and filler rows differently: one flat rectangle per side that isn't hidden, with its finish's pattern tinted in the finish's colour. All other rows hold for both realizers.
 
 An entity piece carries the entity type's key, the entity's position (moved off the boundaries it rests on, see `UNDERTAKING_02.md` Part C) and its rotation, at scale 1. Its box is the type's local box (`BoxMin`..`BoxMax` in `map.EntityTypes`, found by key), relative to the piece position, which is the entity's pivot.
@@ -287,3 +289,4 @@ Notes:
 - 2026-12-07: E6 confirmed in the app. Leak check: a 10-minute generation loop (about 20,000 maps) kept the managed heap (26–29 MB), private memory (757–769 MB), handles and threads flat. Follow-up from an allocation trace: `LevelGenService.World()` now copies the world once per published state and shares it between the level sync and the panels (it was copied by every caller).
 - 2026-12-07: undertaking finished.
 - 2026-12-23: Reading pieces and Pieces by key updated for the second realizer and `HiddenSides` (`UNDERTAKING_03b.md`).
+- 2026-12-24: note at Pieces by key: replaced by drawing by the asset's kind (`UNDERTAKING_04.md`, T8).

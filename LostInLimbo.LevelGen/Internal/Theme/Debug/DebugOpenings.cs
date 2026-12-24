@@ -43,6 +43,9 @@ internal static class DebugOpenings
   /// <summary>Depth of the door's leaf, meters.</summary>
   private const float DoorLeafDepth = 0.04f;
 
+  /// <summary>How far the front of the door's leaf lies behind the front of its frame, meters.</summary>
+  private const float DoorLeafSetback = 0.015f;
+
   /// <summary>Depth of a window's frame, meters: thinner than the thinnest wall, so the reveal shows.</summary>
   private const float WindowDepth = 0.07f;
 
@@ -56,7 +59,7 @@ internal static class DebugOpenings
     yield return new(DebugKeys.Door, Door());
     yield return new(DebugKeys.DoorBack, Part(DoorFaceDepth, EnThmAxes.None));
     yield return new(DebugKeys.DoorLining, Part(null, EnThmAxes.Y));
-    yield return new(DebugKeys.DoorLeaf, Part(DoorLeafDepth, EnThmAxes.None));
+    yield return new(DebugKeys.DoorLeaf, DoorLeaf());
 
     var window = Window(WindowClearSize);
     yield return new(DebugKeys.Window, window with
@@ -96,6 +99,19 @@ internal static class DebugOpenings
     ],
     MaterialSlots = DebugMaterials.Fixed(DebugMaterials.DoorFrame),
   };
+
+  /// <summary>
+  /// The door's leaf: it fills the clear area, a little behind the front of the frame. Its pivot is the lower corner at the hinges,
+  /// on the wall's surface.
+  /// </summary>
+  private static ThmAsset DoorLeaf()
+  {
+    const float front = FrameProtrusion - DoorLeafSetback;
+    return Part(DoorLeafDepth, EnThmAxes.None) with
+    {
+      BoxMin = new Vector3(0f, front - DoorLeafDepth, 0f), BoxMax = new Vector3(DoorClearWidth, front, DoorClearHeight),
+    };
+  }
 
   /// <summary>A further piece of the door.</summary>
   private static ThmAsset Part(float? depth, EnThmAxes stretch) => new()
