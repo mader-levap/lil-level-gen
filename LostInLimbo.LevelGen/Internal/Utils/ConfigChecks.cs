@@ -42,6 +42,17 @@ internal static class ConfigChecks
       throw new ArgumentOutOfRangeException(name, value, $"{name} must be a finite value of at least {Format(min)}.");
   }
 
+  /// <summary>Requires a float to be finite and above 0.</summary>
+  /// <param name="value">Value to check.</param>
+  /// <param name="name">Property name reported on failure.</param>
+  /// <param name="place">What the value is, for the message.</param>
+  /// <exception cref="ArgumentOutOfRangeException">The value is NaN, infinite, 0 or negative.</exception>
+  public static void FinitePositive(float value, string name, string place)
+  {
+    if (!float.IsFinite(value) || value <= 0)
+      throw new ArgumentOutOfRangeException(name, value, $"{place} must be a finite value above 0.");
+  }
+
   /// <summary>Requires a float to be finite and within a closed range.</summary>
   /// <param name="value">Value to check.</param>
   /// <param name="min">Smallest allowed value (inclusive).</param>

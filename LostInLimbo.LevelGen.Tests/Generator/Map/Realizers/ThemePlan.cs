@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Data.Config.Style;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -23,11 +24,16 @@ internal sealed class ThemePlan
   /// <summary>The catalog.</summary>
   private readonly ThmCatalog _catalog;
 
+  /// <summary>Style for the knob values; null for the default values.</summary>
+  private readonly CnfStyle? _style;
+
   /// <summary>Create without areas and faces.</summary>
   /// <param name="catalog">The catalog; null for the test catalog.</param>
   /// <param name="worldSeed">Seed the areas derive theirs from.</param>
-  public ThemePlan(ThmCatalog? catalog = null, long worldSeed = 1)
+  /// <param name="style">Style for the knob values; null for the default values.</param>
+  public ThemePlan(ThmCatalog? catalog = null, long worldSeed = 1, CnfStyle? style = null)
   {
+    _style = style;
     _catalog = catalog ?? TestCatalogs.Realizer.Shared;
     Editor = new LevelMapEditor(new LilMap(), worldSeed);
     Editor.AddSpace();
@@ -101,7 +107,7 @@ internal sealed class ThemePlan
   /// <summary>Realize what changed.</summary>
   public ThemePlan Realize()
   {
-    RealizerMaps.Realize(Editor, _catalog);
+    RealizerMaps.Realize(Editor, _catalog, _style);
     return this;
   }
 
@@ -109,7 +115,7 @@ internal sealed class ThemePlan
   public void RealizeAndCompare()
   {
     Realize();
-    RealizerMaps.AssertLikeFull(Map, _catalog);
+    RealizerMaps.AssertLikeFull(Map, _catalog, _style);
   }
 
   /// <summary>The single panel or half panel on a face, without strips.</summary>

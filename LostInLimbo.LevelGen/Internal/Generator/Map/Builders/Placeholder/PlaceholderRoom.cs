@@ -111,6 +111,23 @@ internal static class PlaceholderRoom
 
   #endregion
 
+  #region Catalog entries
+
+  /// <summary>Boundary types of the shell, in the order they are added to the map.</summary>
+  public static readonly IReadOnlyList<string> BoundaryTypes = [DebugKeys.Wall, DebugKeys.ThickWall, DebugKeys.Slab];
+
+  /// <summary>Finishes of the shell (materials of the catalog), in the order they are added to the map.</summary>
+  public static readonly IReadOnlyList<string> Finishes =
+    [DebugKeys.Wallpaper, DebugKeys.Ceiling, DebugKeys.WoodFloor, DebugKeys.Roof, DebugKeys.Facade, DebugKeys.Fundament];
+
+  /// <summary>Windows, in the order they are tried.</summary>
+  private static readonly IReadOnlyList<string> WindowAssets = [DebugKeys.Window, DebugKeys.NarrowWindow];
+
+  /// <summary>Doors and windows, in the order their keys are added to the map.</summary>
+  public static readonly IReadOnlyList<string> OpeningAssets = [DebugKeys.Door, .. WindowAssets];
+
+  #endregion
+
   #region Types
 
   /// <summary>One wall of the room: its plane and the U range of its columns; V is always Z.</summary>
@@ -498,12 +515,13 @@ internal static class PlaceholderRoom
   /// <summary>Add (or find) the boundary types and finishes of the shell, and the keys of the doors and windows.</summary>
   private static Tables AddTables(LevelMapEditor editor, ThmCatalog catalog)
   {
-    foreach (var asset in new[] { DebugKeys.Door, DebugKeys.Window, DebugKeys.NarrowWindow }) CatalogEntries.AddAsset(editor, catalog, asset);
-    return new Tables(BoundaryType(DebugKeys.Wall), BoundaryType(DebugKeys.ThickWall), BoundaryType(DebugKeys.Slab), Finish(DebugKeys.Wallpaper),
-      Finish(DebugKeys.Ceiling), Finish(DebugKeys.WoodFloor), Finish(DebugKeys.Roof), Finish(DebugKeys.Facade), Finish(DebugKeys.Fundament));
-
-    ushort BoundaryType(string key) => CatalogEntries.AddBoundaryType(editor, catalog, key);
-    ushort Finish(string key) => CatalogEntries.AddFinish(editor, catalog, key);
+    foreach (var asset in OpeningAssets) CatalogEntries.AddAsset(editor, catalog, asset);
+    // By key, so that only entries of the lists can be used.
+    var types = BoundaryTypes.ToDictionary(key => key, key => CatalogEntries.AddBoundaryType(editor, catalog, key));
+    var finishes = Finishes.ToDictionary(key => key, key => CatalogEntries.AddFinish(editor, catalog, key));
+    return new Tables(types[DebugKeys.Wall], types[DebugKeys.ThickWall], types[DebugKeys.Slab], finishes[DebugKeys.Wallpaper],
+      finishes[DebugKeys.Ceiling], finishes[DebugKeys.WoodFloor], finishes[DebugKeys.Roof], finishes[DebugKeys.Facade],
+      finishes[DebugKeys.Fundament]);
   }
 
   /// <summary>Floor, ceiling and the four walls, one of them thick.</summary>
@@ -551,7 +569,7 @@ internal static class PlaceholderRoom
   private static (int Id, bool CanJoin) AddWindow(MapBuildContext context, int spaceId, LilBox room, WallColumn column)
   {
     var rect = new LilFaceRect(column.Wall.Axis, column.Wall.Plane, column.U, room.Min.Z + WindowRow, 1, 1);
-    foreach (var key in new[] { DebugKeys.Window, DebugKeys.NarrowWindow })
+    foreach (var key in WindowAssets)
     {
       if (OpeningSpec(context, spaceId, rect, EnOpeningKind.Window, key, OuterSide(column.Wall)) is { } spec)
         return (context.Editor.AddOpening(spec), context.Catalog.Assets.Assets[key].Parts is not null);

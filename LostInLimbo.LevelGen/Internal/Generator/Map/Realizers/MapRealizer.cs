@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Data.Config.Style;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
@@ -43,15 +44,17 @@ internal sealed class MapRealizer
 
   /// <summary>Create for a catalog.</summary>
   /// <param name="catalog">The world's catalog.</param>
+  /// <param name="style">Style of the world's configuration, for its knob values; null when unknown (default values).</param>
   /// <exception cref="ArgumentNullException"><paramref name="catalog"/> is null.</exception>
-  public MapRealizer(ThmCatalog catalog) => _themes = new ThemeResolver(catalog);
+  public MapRealizer(ThmCatalog catalog, CnfStyle? style = null) => _themes = ThemeResolver.ForStyle(catalog, style);
 
   /// <summary>Realize a map once; see <see cref="Realize(LevelMapEditor)"/>.</summary>
   /// <param name="editor">Editor of the map.</param>
   /// <param name="catalog">The world's catalog.</param>
+  /// <param name="style">Style of the world's configuration; null when unknown.</param>
   /// <returns>True when something was dirty and the map was realized.</returns>
-  /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public static bool Realize(LevelMapEditor editor, ThmCatalog catalog) => new MapRealizer(catalog).Realize(editor);
+  /// <exception cref="ArgumentNullException"><paramref name="editor"/> or <paramref name="catalog"/> is null.</exception>
+  public static bool Realize(LevelMapEditor editor, ThmCatalog catalog, CnfStyle? style = null) => new MapRealizer(catalog, style).Realize(editor);
 
   /// <summary>
   /// Redo the pieces of every source touching a dirty chunk, then mark the map realized. Does nothing (revision included) when no

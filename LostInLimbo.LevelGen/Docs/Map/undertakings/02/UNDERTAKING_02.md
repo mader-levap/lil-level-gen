@@ -28,7 +28,7 @@ Design background and decisions: `MAP-NOTES.md` (D1..D10). Entity collision is D
 Also out of scope:
 
 - the full builder framework (planned passages, builder selection per area beyond a name lookup), which is 05;
-- the theme catalog and real realization, which is 07;
+- the theme catalog and real realization, which is 04;
 - the editor app, which is `UNDERTAKING_03.md`.
 
 ## Decisions

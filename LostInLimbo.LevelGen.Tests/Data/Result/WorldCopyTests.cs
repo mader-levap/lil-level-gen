@@ -261,7 +261,7 @@ public sealed class WorldCopyTests
     // Arrange: A world with both meta values, properties and config.
     var source = PopulatedWorld();
     source.Meta.Props = new PropMain { TextSeed = "mordor", Difficulty = 3 };
-    source.Meta.Config = LevelGenConfig.Execute(source.Meta.Props);
+    source.Meta.Config = LevelGenConfig.Execute(source.Meta.Props, DebugThemeCatalog.Shared);
 
     // Act: Copy it, also with the revisions reset.
     var copy = WorldCopy.Copy(source);

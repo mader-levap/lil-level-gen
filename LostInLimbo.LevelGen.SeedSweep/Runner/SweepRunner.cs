@@ -3,12 +3,14 @@ using System.Globalization;
 using System.Runtime;
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Serializers;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.SeedSweep.Data;
 
 namespace LostInLimbo.LevelGen.SeedSweep.Runner;
@@ -43,6 +45,9 @@ internal static class SweepRunner
   internal static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(10);
   /// <summary>Text seed prefix of warm-up runs; differs from <see cref="SweepOptions.DefaultSeedPrefix"/>.</summary>
   public const string WarmupSeedPrefix = "warmup";
+
+  /// <summary>Theme catalog of every run; it never changes, so runs on all threads share it.</summary>
+  private static readonly ThmCatalog Catalog = DebugThemeCatalog.Create();
 
   /// <summary><see cref="RunRecord.Status"/> of a run canceled for exceeding its timeout.</summary>
   private const string TimeoutStatus = "Timeout";
@@ -179,7 +184,7 @@ internal static class SweepRunner
 
     try
     {
-      config = LevelGenConfig.Execute(spec.ToProps());
+      config = LevelGenConfig.Execute(spec.ToProps(), Catalog);
       if (adjustConfig is not null) config = adjustConfig(config);
       RunAnalyzer.FillConfig(record, config);
 
@@ -247,7 +252,7 @@ internal static class SweepRunner
     if (endAtPhase is not null) config = config with { Debug = (config.Debug ?? new CnfDebug()) with { EndAtPhase = endAtPhase } };
     var session = new LevelGenSession();
     var allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
-    if (!session.Start(runKind, config)) throw new InvalidOperationException("Level generation session refused to start.");
+    if (!session.Start(runKind, config, Catalog)) throw new InvalidOperationException("Level generation session refused to start.");
 
     var executions = 1;
     var stopwatch = Stopwatch.StartNew();

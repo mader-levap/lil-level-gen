@@ -142,7 +142,7 @@ internal sealed class MapGenerator
   public bool Realize()
   {
     if (_world.Meta.Catalog is not { } catalog) return false;
-    _realizer ??= new MapRealizer(catalog);
+    _realizer ??= new MapRealizer(catalog, _config.Style);
     return _realizer.Realize(GetEditor());
   }
 

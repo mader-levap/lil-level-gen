@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Config;
@@ -47,7 +48,7 @@ internal static class GraphTestSupport
   /// </param>
   /// <returns>The resolved config.</returns>
   public static CnfLevelGeneration Resolve(PropMain props, long? seed = null) =>
-    seed is { } value ? new ConfigGenerator(props, value).Execute() : LevelGenConfig.Execute(props);
+    seed is { } value ? new ConfigGenerator(props, DebugThemeCatalog.Shared, value).Execute() : LevelGenConfig.Execute(props, DebugThemeCatalog.Shared);
 
   /// <summary>Runs the prepass and the graph phase (metadata included) for a config into the given world.</summary>
   /// <param name="config">Generation config.</param>

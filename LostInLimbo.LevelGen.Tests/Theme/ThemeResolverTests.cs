@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Data.Config.Style;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
@@ -154,6 +155,41 @@ public sealed class ThemeResolverTests
     // Act/Assert: The old era has another filler.
     Assert.Equal("old", Resolve(Resolver(era: "old")).Defaults.Filler);
     Assert.Null(Resolve(Resolver()).Defaults.Filler);
+  }
+
+  #endregion
+
+  #region Style
+
+  /// <summary>Exclusions of the theme's knob values for a style.</summary>
+  private static string[] ExcludeFor(CnfStyle? style) => Resolve(ThemeResolver.ForStyle(Resolver().Catalog, style)).KnobExclude;
+
+  /// <summary>An entry for the theme <c>home</c> with one knob value.</summary>
+  private static CnfStyleTheme Home(string knob, string value) => new() { Theme = "home", Knobs = new Dictionary<string, string> { [knob] = value } };
+
+  [Fact]
+  public void ForStyle_TakesTheKnobValuesOfTheTheme()
+  {
+    // Act/Assert: The named knob has its value, the other its default; without an entry both have.
+    Assert.Equal(["c.digital", "c.modern"], ExcludeFor(new CnfStyle { Themes = [new CnfStyleTheme { Theme = "yard" }, Home("era", "old")] }));
+    Assert.Empty(ExcludeFor(new CnfStyle { Themes = [new CnfStyleTheme { Theme = "yard", Knobs = new Dictionary<string, string> { ["era"] = "old" } }] }));
+    Assert.Empty(ExcludeFor(CnfStyle.Default));
+    Assert.Empty(ExcludeFor(null));
+  }
+
+  [Fact]
+  public void ForStyle_WithBrokenStyle_TakesWhatItCan()
+  {
+    // Arrange: Styles no check has seen: missing parts, unknown names, a theme listed twice.
+    CnfStyle[] broken =
+    [
+      new() { Themes = null! }, new() { Themes = [null!, new CnfStyleTheme { Theme = null! }, new CnfStyleTheme { Theme = "home", Knobs = null! }] },
+      new() { Themes = [Home("era", "gone")] }, new() { Themes = [Home("gone", "old")] },
+    ];
+
+    // Act/Assert: Default values, no exception; the first of two entries counts.
+    Assert.All(broken, style => Assert.Empty(ExcludeFor(style)));
+    Assert.Equal(["c.digital", "c.modern"], ExcludeFor(new CnfStyle { Themes = [Home("era", "old"), Home("class", "poor")] }));
   }
 
   #endregion

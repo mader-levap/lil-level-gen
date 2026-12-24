@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -266,11 +267,16 @@ internal static class DeepAssert
     }
   }
 
-  /// <summary>True for arrays, collections and types with a settable (not init-only) public property.</summary>
+  /// <summary>
+  /// True for arrays, collections and types with a settable (not init-only) public property. Read-only collections don't count: data
+  /// classes only use them around private copies.
+  /// </summary>
   /// <param name="type">Reference type to test.</param>
   /// <returns>Whether instances can be changed after construction.</returns>
   private static bool IsMutable(Type type)
   {
+    if (type.IsGenericType && (type.GetGenericTypeDefinition() == typeof(ReadOnlyCollection<>) || type.GetGenericTypeDefinition() == typeof(ReadOnlyDictionary<,>)))
+      return false;
     if (type.IsArray || typeof(IEnumerable).IsAssignableFrom(type)) return true;
     return ReadableProperties(type).Any(property =>
       property.SetMethod is { IsPublic: true } setter

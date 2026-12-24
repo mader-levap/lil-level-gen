@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
@@ -53,7 +54,7 @@ public sealed class ConfigGeneratorHighDifficultyTests
       var propMain = new PropMain { TextSeed = TextSeed, Difficulty = difficulty, ManyThemes = true };
 
       // Act: Generate the configuration.
-      var config = new ConfigGenerator(propMain, seed).Execute();
+      var config = new ConfigGenerator(propMain, DebugThemeCatalog.Shared, seed).Execute();
 
       // Assert: Collect every violated rule for this seed.
       foreach (var violation in CheckConfiguration(config, difficulty))

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LostInLimbo.LevelGen.Data.Config.Style;
 using LostInLimbo.LevelGen.Data.Theme;
 
 namespace LostInLimbo.LevelGen.Internal.Theme;
@@ -34,6 +35,22 @@ internal sealed class ThemeResolver
   {
     Catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
     _knobs = knobs ?? new Dictionary<string, IReadOnlyDictionary<string, string>>();
+  }
+
+  /// <summary>
+  /// Create with the knob values of a level's style. The style may be broken, as one of a world put together by hand can be: what
+  /// is missing in it is skipped, and the first of two entries of one theme counts.
+  /// </summary>
+  /// <param name="catalog">The catalog.</param>
+  /// <param name="style">The style; null when it is unknown, so every knob has its default value.</param>
+  /// <returns>The resolver.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="catalog"/> is null.</exception>
+  public static ThemeResolver ForStyle(ThmCatalog catalog, CnfStyle? style)
+  {
+    var knobs = new Dictionary<string, IReadOnlyDictionary<string, string>>();
+    foreach (var entry in style?.Themes ?? [])
+      if (entry is { Theme: not null, Knobs: not null }) knobs.TryAdd(entry.Theme, entry.Knobs);
+    return new ThemeResolver(catalog, knobs);
   }
 
   /// <summary>The catalog.</summary>

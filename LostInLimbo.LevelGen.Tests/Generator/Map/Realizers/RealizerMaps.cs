@@ -1,6 +1,7 @@
 using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Config.Style;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -40,32 +41,35 @@ internal static class RealizerMaps
   /// </summary>
   /// <param name="editor">Editor of the map.</param>
   /// <param name="catalog">Another catalog.</param>
+  /// <param name="style">Style for the knob values; null for the default values.</param>
   /// <returns>Whether anything had to be done.</returns>
-  public static bool Realize(LevelMapEditor editor, ThmCatalog? catalog = null)
+  public static bool Realize(LevelMapEditor editor, ThmCatalog? catalog = null, CnfStyle? style = null)
   {
     foreach (var area in editor.Map.Areas)
       if (area is { ParentId: 0, Theme: 0 }) area.Theme = editor.Intern(TestCatalogs.Realizer.Main);
-    return MapRealizer.Realize(editor, catalog ?? TestCatalogs.Realizer.Shared);
+    return MapRealizer.Realize(editor, catalog ?? TestCatalogs.Realizer.Shared, style);
   }
 
   /// <summary>A copy of a map with no pieces, never realized, then realized.</summary>
   /// <param name="map">The map.</param>
   /// <param name="catalog">Another catalog than the test catalog.</param>
+  /// <param name="style">Style for the knob values; null for the default values.</param>
   /// <returns>The copy.</returns>
-  public static LilMap FullyRealized(LilMap map, ThmCatalog? catalog = null)
+  public static LilMap FullyRealized(LilMap map, ThmCatalog? catalog = null, CnfStyle? style = null)
   {
     var copy = WorldCopy.Copy(new LilWorld { Map = map })!.Map;
     copy.Pieces.Clear();
     copy.RealizedRevision = -1;
-    Realize(new LevelMapEditor(copy, 1), catalog);
+    Realize(new LevelMapEditor(copy, 1), catalog, style);
     return copy;
   }
 
   /// <summary>Assert that a map has the pieces of its full realization, hidden sides included, in any order, and no new entries in its tables.</summary>
   /// <param name="map">The map.</param>
   /// <param name="catalog">Another catalog than the test catalog.</param>
-  public static void AssertLikeFull(LilMap map, ThmCatalog? catalog = null) =>
-    MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map, catalog), map);
+  /// <param name="style">Style for the knob values; null for the default values.</param>
+  public static void AssertLikeFull(LilMap map, ThmCatalog? catalog = null, CnfStyle? style = null) =>
+    MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map, catalog, style), map);
 
   /// <summary>A completed placeholder world for a world seed, realized with the debug catalog.</summary>
   /// <param name="seed">The seed.</param>

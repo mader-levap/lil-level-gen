@@ -23,8 +23,23 @@ The generator engine has some concepts related to themes:
 
 Theme data must be (de)serializable to/from JSON.
 
-- `ThmThemes`: Root of level themes. Contains map of themes: the key is the identifier of a theme, the value is a `ThmTheme`.
-  - `ThmTheme`: Single theme.
+- `ThmCatalog`: all theme data of a level, built by `ThmCatalog.Create` from the parts below. It is immutable, so sessions and worlds can share one. `Create` throws when the data has errors; `ThemeCatalogValidation` (`Api/Theme/`) lists them, warnings included.
+  - `ThmAssets` (`assets.json`): what all themes share. Boundary types (thickness, flags), materials, and assets: what an asset is (kind, tags), its size, what it fits, its variants, lights and clearances.
+  - `ThmDegeneration` (`degeneration.json`): what degeneration does to every theme.
+  - `ThmTheme` (one file per theme): its subthemes, zones and knobs, which assets and materials it uses with what weight, and its defaults (what walls, floors, doors, stairs and seams look like when a builder doesn't say).
+- Each part has its own pair of methods in `LevelGenSerializer`. JSON crosses the library boundary only as text; the caller reads the files.
+- `DebugThemeCatalog.Create()` (`Api/Theme/`) gives the built-in catalog with the `debug.*` entries the placeholder builder needs.
+
+Selection rules, theme borders and defaults: `Docs/Map/undertakings/04/UNDERTAKING_04.md`.
+
+**Degeneration.** The config's `Degeneration` is copied into the map (`LilMap.Degeneration`) in the first map step and stays fixed for the whole run. An area may override it for itself and everything below it (`LilMapArea.Degeneration`), so a level can hold a ruined flat in a tidy block, or a pristine room in a ruined one. `LevelMapQueries.ResolveDegeneration` gives an area's value, for the generator and the game alike.
+
+**Textures.** The library never reads material parameters (`ThmMaterial.Params`), but all consumers must read them the same way:
+
+- green points up in normal maps; maps made for DirectX or Unreal need it inverted;
+- only the colour image is sRGB; normals, roughness (0 = mirror, 1 = matt), ambient occlusion and the others hold plain values;
+- fill panels and rim strips have any size, and stretching a panel distorts its normal map, so a consumer with normal maps needs a shader that divides the scale out, or flat maps on them;
+- wall textures should be mapped by world position, so cut strips don't stretch them.
 
 ## Structure of config
 
@@ -32,7 +47,11 @@ Configuration must be (de)serializable to/from JSON.
 
 - `CnfLevelGeneration`: Root of level configuration.
   - `CnfGeneral`: General configuration data like `Seed` or `Degeneration`.
-  - `CnfStyle`: Style configuration. Currently placeholder.
+  - `CnfStyle`: Style configuration: which themes the level may use, and how.
+    - `Themes` (`CnfStyleTheme`): one entry per theme, with its `Weight` (chance to be picked for a part of the level), its allowed `Subthemes` with weights (empty = all of the theme's) and the values of its `Knobs` (a knob not named has its default). An empty list means every theme of the catalog, by its own weight.
+    - `LevelGenConfig.Execute` draws it from the catalog: one theme, or with `PropMain.ManyThemes` up to as many as the graph has style groups, and a value for every knob of each. Knob values are never drawn later, and hold for the whole level: they can change what a theme prefers and its defaults, so also the look of its walls and doors.
+    - Its shape is checked with the config; whether the catalog has the named themes, subthemes, knobs and values is checked by `Start` and `Restore`.
+    - The placeholder builder always uses the theme `debug`, whatever the style says.
   - `CnfGraph`: Graph configuration. Builders interpret these settings.
     - `Builder`: Which graph builder to use (`OneNode`, `Simple` or `Linear`; `OneNode` is the default). More builders will come.
     - `Size`: Size of the graph. Usually the number of nodes. Soft cap - the builder is allowed to add more nodes if a small number of nodes makes it impossible to make the graph while fulfilling other settings. The hard cap is 110 (`CnfGraph.MaxSize`).
@@ -48,7 +67,7 @@ Configuration must be (de)serializable to/from JSON.
   - Contains `LilGraph`. This is the abstract representation of the level. The graph is generated first based on the config, then `LilMap` is built by map builders, step by step (see Map builders below; the placeholder builder does not read the graph yet).
   - Contains `LilMap`. This is the concrete representation of the map that can be used for generating meshes and objects in the game.
   - Contains `LilStats`. Various statistics about the current state of the world, like the count of areas, how many steps were made, etc.
-  - Contains `LilWorldMeta` (`Meta`): what it was generated from, `Props`, `Config` and `Catalog` (the whole theme catalog, so a loaded world keeps building from the assets it was started with; the built-in debug catalog for now). `LevelGenSession.Start` stores its config, the catalog and, when given, the properties (`props`); all are `null` for a world built by hand. A world without a catalog, or with errors in it, loads but can't be restored. The properties are information only (text seed, difficulty); the config is what a loaded world needs to be continued.
+  - Contains `LilWorldMeta` (`Meta`): what it was generated from, `Props`, `Config` and `Catalog` (the whole theme catalog, so a loaded world keeps building from the assets it was started with). `LevelGenSession.Start` stores its config, the catalog and, when given, the properties (`props`); all are `null` for a world built by hand. A world without a catalog, or with errors in it, loads but can't be restored. The properties are information only (text seed, difficulty); the config is what a loaded world needs to be continued.
   - `RunId`: the run that produced it. Each `LevelGenSession.Start` (a run from scratch) and each `LevelGenSession.Restore` takes the session's next id (1, 2, 3, …); `Resume` keeps it; `Clear` does not reset the count. 0 = not from a session (built by hand, loaded). Unique within one session only. The generator never reads it, and it is the one field not serialized (it describes the run, not the content), so the same seed still gives the same bytes.
 
 The world is saved and loaded as binary data (it gets large once it carries a map) by `LevelGenWorldSerializer` in `Api/Serializers`: a `"LILW"` signature and format version, then length-prefixed sections (world, meta, stats, graph, map), little-endian. The meta section holds the properties and the config as the JSON of `LevelGenSerializer`, written on one line so the bytes are the same on every platform; they are validated on load. It works on a caller-provided `Stream`; opening files and optional compression stay with the caller. A file loads only with the same format version. Until Early Access there is no saved-data compatibility: `WorldBinaryFormat.FormatVersion` stays at 1 and a change to the saved data only updates the pinned-bytes test. From Early Access on, every such change bumps the version.
@@ -56,10 +75,14 @@ The world is saved and loaded as binary data (it gets large once it carries a ma
 A world saved while paused can be continued after loading: `LevelGenSession.Restore(world)` puts a copy of it into a session as a paused run, and `Resume` goes on from there. The finished level is the same as without saving. Whatever a generator holds besides the world is found again: the prepass data, the completion and the graph warnings (by validating the graph); the elapsed time starts at zero. `Restore` throws an `ArgumentException` with the reason, and `CanRestore` returns it, when the world
 
 - has no config, or an invalid one;
+- has no catalog, one with errors, or one without something the config's style names;
+- is not past the map phase yet, and its catalog lacks an entry the map builder asks for by name (`AMapBuilder.CatalogNeeds`; the placeholder's are in the debug catalog);
 - is already `Completed`;
 - is still in the graph phase with a graph (it failed validation), or its graph fails the validation its config asks for;
 - has a map too broken for `LevelMapEditor`;
 - has a pending area whose builder is not registered.
+
+`Start` refuses a catalog for the same reasons, with an `ArgumentException`. A catalog made by `ThmCatalog.Create` is known to have no errors, so it isn't checked again.
 
 ### Graph
 

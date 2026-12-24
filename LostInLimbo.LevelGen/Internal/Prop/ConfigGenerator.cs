@@ -4,10 +4,12 @@ using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Data.Config.Style;
 using LostInLimbo.LevelGen.Data.Prop;
+using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Internal.Prop.Data;
 using LostInLimbo.LevelGen.Internal.Prop.Resolvers;
 using LostInLimbo.LevelGen.Internal.Prop.Resolvers.Graph;
 using LostInLimbo.LevelGen.Internal.Prop.Resolvers.Map;
+using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
 namespace LostInLimbo.LevelGen.Internal.Prop;
@@ -45,6 +47,8 @@ internal sealed class ConfigGenerator
 
   /// <summary>Property dataset.</summary>
   private readonly PropMain _propMain;
+  /// <summary>Theme catalog the style is drawn from.</summary>
+  private readonly ThmCatalog _catalog;
   /// <summary>Supporting data.</summary>
   private readonly PropData _propData;
 
@@ -58,16 +62,16 @@ internal sealed class ConfigGenerator
   /// </summary>
   /// <remarks>
   /// With a text seed, the generated configuration is deterministic for the same property
-  /// dataset. Without one, the clock is read exactly once, so the reported
+  /// dataset and catalog. Without one, the clock is read exactly once, so the reported
   /// <see cref="CnfGeneral.Seed"/> still determines every config draw.
   /// </remarks>
   /// <param name="propMain">Property dataset. Validated on construction.</param>
-  /// <exception cref="ArgumentNullException"><paramref name="propMain"/> is <see langword="null"/>.</exception>
-  /// <exception cref="ArgumentException">A property is invalid; see <see cref="PropMain.Validate"/>.</exception>
-  public ConfigGenerator(PropMain propMain)
+  /// <param name="catalog">Theme catalog; checked for errors on construction.</param>
+  /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">A property is invalid (see <see cref="PropMain.Validate"/>), or the catalog has errors.</exception>
+  public ConfigGenerator(PropMain propMain, ThmCatalog catalog)
   {
-    _propMain = propMain ?? throw new ArgumentNullException(nameof(propMain));
-    _propMain.Validate();
+    (_propMain, _catalog) = Checked(propMain, catalog);
 
     var worldSeed = ResolveWorldSeed();
     var seed = SeedDerivation.Derive(worldSeed, SaltPropSeed);
@@ -84,16 +88,26 @@ internal sealed class ConfigGenerator
   /// the clock. Deterministic for the same inputs when a text seed is given.
   /// </remarks>
   /// <param name="propMain">Property dataset. Validated on construction.</param>
+  /// <param name="catalog">Theme catalog; checked for errors on construction.</param>
   /// <param name="seed">Internal supporting seed.</param>
-  /// <exception cref="ArgumentNullException"><paramref name="propMain"/> is <see langword="null"/>.</exception>
-  /// <exception cref="ArgumentException">A property is invalid; see <see cref="PropMain.Validate"/>.</exception>
-  public ConfigGenerator(PropMain propMain, long seed)
+  /// <exception cref="ArgumentNullException"><paramref name="propMain"/> or <paramref name="catalog"/> is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">A property is invalid (see <see cref="PropMain.Validate"/>), or the catalog has errors.</exception>
+  public ConfigGenerator(PropMain propMain, ThmCatalog catalog, long seed)
   {
-    _propMain = propMain ?? throw new ArgumentNullException(nameof(propMain));
-    _propMain.Validate();
+    (_propMain, _catalog) = Checked(propMain, catalog);
 
     _random = new(SeedDerivation.Derive(seed, SaltResolver));
     _propData = ResolvePropData(seed, ResolveWorldSeed());
+  }
+
+  /// <summary>Checks the inputs of both constructors and gives them back.</summary>
+  private static (PropMain PropMain, ThmCatalog Catalog) Checked(PropMain propMain, ThmCatalog catalog)
+  {
+    if (propMain is null) throw new ArgumentNullException(nameof(propMain));
+    if (catalog is null) throw new ArgumentNullException(nameof(catalog));
+    propMain.Validate();
+    if (CatalogCheck.FindProblem(catalog) is { } problem) throw new ArgumentException(problem, nameof(catalog));
+    return (propMain, catalog);
   }
 
   /// <summary>
@@ -162,16 +176,19 @@ internal sealed class ConfigGenerator
   // ///////////////////////////////////////////////////////////////////////////
 
   /// <summary>
-  /// Create the generation configuration based on the given property dataset.
+  /// Create the generation configuration based on the given property dataset and catalog.
   /// </summary>
   /// <returns>Generated configuration.</returns>
+  /// <exception cref="ArgumentException">The catalog has no theme with a weight above 0.</exception>
   public CnfLevelGeneration Execute()
   {
+    // First, since the style depends on its group count. Every resolver has its own random stream, so the order changes nothing.
+    var graph = ResolveGraph();
     return CnfLevelGeneration.Default with
     {
       General = ResolveGeneral(),
-      Style = ResolveStyle(),
-      Graph = ResolveGraph(),
+      Style = ResolveStyle(graph.ProcOpts.NodeStyle.GroupCount),
+      Graph = graph,
       Map = ResolveMap(),
       // Debug is null
     };
@@ -190,10 +207,11 @@ internal sealed class ConfigGenerator
   /// <summary>
   /// Resolve style configuration.
   /// </summary>
+  /// <param name="groupCount">Number of style groups the graph asks for.</param>
   /// <returns>Generated style configuration.</returns>
-  private CnfStyle ResolveStyle()
+  private CnfStyle ResolveStyle(int groupCount)
   {
-    StyleResolver styleResolver = new(_propMain, _propData);
+    StyleResolver styleResolver = new(_propMain, _propData, _catalog, groupCount);
     return styleResolver.Execute();
   }
 

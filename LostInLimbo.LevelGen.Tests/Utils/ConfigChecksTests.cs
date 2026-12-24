@@ -39,6 +39,19 @@ public sealed class ConfigChecksTests
   /// <summary>Float bounds.</summary>
   public sealed class FloatTests
   {
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-1f)]
+    [MemberData(nameof(NonFinite), MemberType = typeof(ConfigChecksTests))]
+    public void FinitePositive_AboveZero_Passes_OthersThrow(float value)
+    {
+      // Act/Assert: The smallest positive value is allowed; the rest is rejected with name, value and place.
+      ConfigChecks.FinitePositive(float.Epsilon, "Value", "It");
+      var error = Assert.Throws<ArgumentOutOfRangeException>("Value", () => ConfigChecks.FinitePositive(value, "Value", "It"));
+      Assert.Equal(value, error.ActualValue);
+      Assert.Contains("It must be a finite value above 0.", error.Message);
+    }
+
     [Fact]
     public void FiniteAtLeast_AtMinimum_Passes_BelowThrows()
     {

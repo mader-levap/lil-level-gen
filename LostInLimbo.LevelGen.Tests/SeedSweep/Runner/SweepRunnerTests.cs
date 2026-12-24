@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Data.Result;
@@ -128,7 +129,7 @@ public sealed class SweepRunnerTests
   private static LevelGenSession StartSlowSession()
   {
     var session = new LevelGenSession();
-    Assert.True(session.Start(EnRunKind.All, SlowConfig(LevelGenConfig.Execute(SlowSpec.ToProps()))), "The session refused to start.");
+    Assert.True(session.Start(EnRunKind.All, SlowConfig(LevelGenConfig.Execute(SlowSpec.ToProps(), DebugThemeCatalog.Shared)), DebugThemeCatalog.Shared), "The session refused to start.");
     return session;
   }
 
@@ -168,7 +169,7 @@ public sealed class SweepRunnerTests
   public void Generate_Timeout_ReturnsAfterRunStopped()
   {
     // Arrange: A run far slower than its timeout.
-    var config = SlowConfig(LevelGenConfig.Execute(SlowSpec.ToProps()));
+    var config = SlowConfig(LevelGenConfig.Execute(SlowSpec.ToProps(), DebugThemeCatalog.Shared));
 
     // Act: Generate with the tiny timeout.
     var outcome = SweepRunner.Generate(config, TinyTimeout);
@@ -371,7 +372,7 @@ public sealed class SweepRunnerTests
   public void Generate_StepRun_CountsExecutions()
   {
     // Arrange: Config of one difficulty-5 run.
-    var config = LevelGenConfig.Execute(new RunSpec(0, 5, false, "steps-0").ToProps());
+    var config = LevelGenConfig.Execute(new RunSpec(0, 5, false, "steps-0").ToProps(), DebugThemeCatalog.Shared);
 
     // Act: Generate it step by step.
     var outcome = SweepRunner.Generate(config, Timeout, runKind: EnRunKind.Step);
@@ -386,7 +387,7 @@ public sealed class SweepRunnerTests
   /// <summary>Generates the whole level of a difficulty-5 run with <paramref name="textSeed"/>.</summary>
   private static LilWorld GenerateWorld(string textSeed)
   {
-    var config = LevelGenConfig.Execute(new RunSpec(0, 5, false, textSeed).ToProps());
+    var config = LevelGenConfig.Execute(new RunSpec(0, 5, false, textSeed).ToProps(), DebugThemeCatalog.Shared);
     var outcome = SweepRunner.Generate(config, Timeout);
     return outcome.World ?? throw new InvalidOperationException($"Seed {textSeed} ended {outcome.Status.Result}.");
   }
@@ -463,7 +464,7 @@ public sealed class SweepRunnerTests
   public void Generate_NormalRun_ReportsAllocatedBytes()
   {
     // Arrange: Config of one difficulty-5 run.
-    var config = LevelGenConfig.Execute(new RunSpec(0, 5, false, "alloc-0").ToProps());
+    var config = LevelGenConfig.Execute(new RunSpec(0, 5, false, "alloc-0").ToProps(), DebugThemeCatalog.Shared);
 
     // Act: Generate it.
     var outcome = SweepRunner.Generate(config, Timeout);

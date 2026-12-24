@@ -36,7 +36,7 @@ public static class TagNamespaces
   /// <summary>Wear, its condition (<c>w.worn</c>, <c>w.broken</c>): assets, materials and their variants.</summary>
   public const char Wear = 'w';
 
-  /// <summary>Game conventions, what the generator and the game read (<c>g.poi.start</c>, <c>g.lock</c>, <c>g.secret</c>): assets.</summary>
+  /// <summary>Game conventions, what the generator and the game read (<c>g.poi.start</c>, <c>g.marker.lock</c>, <c>g.secret</c>): assets.</summary>
   public const char Game = 'g';
 
   /// <summary>Origin, the theme a thing comes from (<c>o.home</c>): assets and materials, for broad includes.</summary>

@@ -3,6 +3,7 @@ using LostInLimbo.LevelGen.Internal.Prop.Data;
 using LostInLimbo.LevelGen.Internal.Prop.Resolvers;
 using LostInLimbo.LevelGen.Internal.Prop.Resolvers.Graph;
 using LostInLimbo.LevelGen.Internal.Prop.Resolvers.Map;
+using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Prop.Resolvers;
 
@@ -41,7 +42,7 @@ public sealed class ResolverContractTests
   private static readonly Dictionary<string, Resolve> Cases = new()
   {
     ["General"] = (main, data) => { var config = new GeneralResolver(main, data).Execute(); return (config, config.Validate); },
-    ["Style"] = (main, data) => { var config = new StyleResolver(main, data).Execute(); return (config, config.Validate); },
+    ["Style"] = (main, data) => { var config = new StyleResolver(main, data, TestCatalogs.Styled.Shared, groupCount: 3).Execute(); return (config, config.Validate); },
     ["Map"] = (main, data) => { var config = new MapResolver(main, data).Execute(); return (config, config.Validate); },
     ["BuilderSimple"] = (main, data) => { var config = new BuilderSimpleResolver(main, data).Execute(); return (config, config.Validate); },
     ["BuilderLinear"] = (main, data) => { var config = new BuilderLinearResolver(main, data).Execute(); return (config, config.Validate); },

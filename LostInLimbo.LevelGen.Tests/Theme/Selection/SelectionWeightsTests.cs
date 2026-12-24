@@ -139,4 +139,15 @@ public sealed class SelectionWeightsTests
   }
 
   #endregion
+
+  [Theory]
+  [InlineData(1, 100)]
+  [InlineData(0.125, 13)]
+  [InlineData(1e-9, 1)]
+  [InlineData(1e30, SelectionWeights.MaxWeight)]
+  public void Scale_RoundsAndHoldsInRange(double weight, int expected)
+  {
+    // Act/Assert: Hundredths, half away from zero, never 0 and never above the maximum.
+    Assert.Equal(expected, SelectionWeights.Scale(weight));
+  }
 }

@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Internal.Generator;
@@ -18,7 +19,7 @@ public sealed class GraphTestSupportTests
   {
     // Act: Resolve through the helper and directly.
     var resolved = GraphTestSupport.Resolve(Props(), seed: 7);
-    var expected = new ConfigGenerator(Props(), 7).Execute();
+    var expected = new ConfigGenerator(Props(), DebugThemeCatalog.Shared, 7).Execute();
 
     // Assert: Same config.
     DeepAssert.Equal(expected, resolved);
@@ -29,7 +30,7 @@ public sealed class GraphTestSupportTests
   {
     // Act: Resolve through the helper and through the public API.
     var resolved = GraphTestSupport.Resolve(Props());
-    var expected = LevelGenConfig.Execute(Props());
+    var expected = LevelGenConfig.Execute(Props(), DebugThemeCatalog.Shared);
 
     // Assert: Same config.
     DeepAssert.Equal(expected, resolved);

@@ -5,9 +5,12 @@ using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Internal.Generator;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Status;
 using LostInLimbo.LevelGen.Internal.Status.Data;
+using LostInLimbo.LevelGen.Internal.Theme;
 
 namespace LostInLimbo.LevelGen.Api;
 
@@ -111,12 +114,17 @@ public sealed class LevelGenSession
   #region Commands
 
   /// <summary>
-  /// Begin level generation based on the given config. Will discard all and any partial data,
+  /// Begin level generation based on the given config and theme catalog. Will discard all and any partial data,
   /// including the world built by any previous run. The run takes the session's next run id
   /// (<see cref="LilWorld.RunId"/>), carried by every world it publishes.
   /// </summary>
   /// <param name="enRunKind">The kind of run.</param>
   /// <param name="config">Configuration data for level generation.</param>
+  /// <param name="catalog">
+  /// Theme data to generate from, usually the one <paramref name="config"/> was generated with. The world keeps it
+  /// (<see cref="LilWorldMeta.Catalog"/>), so a restored run needs no other. Until there are builders for real themes, every
+  /// level is a placeholder room, which needs the entries of <see cref="Theme.DebugThemeCatalog"/>.
+  /// </param>
   /// <param name="cancellationToken">
   /// Optional external token. When canceled, the run stops at its next checkpoint and reports
   /// <see cref="EnGenResult.Cancelled"/>. The token is linked into a source owned by this call,
@@ -128,16 +136,22 @@ public sealed class LevelGenSession
   /// the world next to the config (<see cref="LilWorldMeta.Props"/>); they don't affect generation.
   /// </param>
   /// <returns>True if successfully started generation, otherwise false.</returns>
-  /// <exception cref="ArgumentNullException">Config is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentNullException">Config or catalog is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentOutOfRangeException">A numeric config or props setting is out of range,
   /// or <paramref name="enRunKind"/> is not a defined value of <see cref="EnRunKind"/>.</exception>
-  /// <exception cref="ArgumentException">The configuration or the properties violate their own invariants.</exception>
-  public bool Start(EnRunKind enRunKind, CnfLevelGeneration config, CancellationToken cancellationToken = default, PropMain? props = null)
+  /// <exception cref="ArgumentException">
+  /// The configuration or the properties violate their own invariants; the catalog has errors
+  /// (<see cref="Theme.ThemeCatalogValidation"/>), lacks something the style names
+  /// (<see cref="CnfLevelGeneration.Style"/>), or lacks an entry the map builder needs. The message names it.
+  /// </exception>
+  public bool Start(
+    EnRunKind enRunKind, CnfLevelGeneration config, ThmCatalog catalog, CancellationToken cancellationToken = default, PropMain? props = null)
   {
     // Validate before claiming so configuration errors cannot leave the status stuck at "running".
     // This is the only validation pass; the generator trusts its caller.
     ValidateRunKind(enRunKind);
     ValidateConfig(config);
+    ValidateCatalog(catalog, config);
     props?.Validate();
 
     return ClaimAndRun(
@@ -145,7 +159,7 @@ public sealed class LevelGenSession
       // was created), so the Running status reports it from the claim onward.
       () => _statusStore.TryBeginRun(config.General.Seed),
       // Under the gate after the claim: each run from scratch takes the next id (see LilWorld.RunId).
-      () => new LevelGenerator(enRunKind, config, _statusStore, ++_lastRunId, props),
+      () => new LevelGenerator(enRunKind, config, catalog, _statusStore, ++_lastRunId, props),
       exception => PublishError(config.General.Seed, exception),
       cancellationToken);
   }
@@ -241,8 +255,9 @@ public sealed class LevelGenSession
   /// Checks whether a world can be continued by <see cref="Restore"/>. Changes nothing; safe to call on any thread.
   /// </summary>
   /// <remarks>
-  /// Refused: a world without a valid config or without a theme catalog free of errors, a completed one, one whose graph failed validation (or fails the
-  /// validation its config asks for), one whose map is too broken to be edited
+  /// Refused: a world without a valid config or without a theme catalog free of errors, one whose catalog lacks something the
+  /// config's style names or, until the map is built, an entry the map builder needs, a completed one, one whose graph failed
+  /// validation (or fails the validation its config asks for), one whose map is too broken to be edited
   /// (see <see cref="Editor.LevelMapEditor"/>), and one with a pending area whose builder is not registered.
   /// </remarks>
   /// <param name="world">World to check.</param>
@@ -518,6 +533,23 @@ public sealed class LevelGenSession
   {
     if (config is null) throw new ArgumentNullException(nameof(config));
     config.Validate();
+  }
+
+  /// <summary>
+  /// Validates a theme catalog before its run is claimed: it has no errors, and it has what the config's style and the root
+  /// builder name.
+  /// </summary>
+  /// <param name="catalog">Catalog to validate.</param>
+  /// <param name="config">Valid configuration of the run.</param>
+  /// <exception cref="ArgumentNullException">Catalog is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">The catalog has errors or lacks something the run names.</exception>
+  private static void ValidateCatalog(ThmCatalog catalog, CnfLevelGeneration config)
+  {
+    if (catalog is null) throw new ArgumentNullException(nameof(catalog));
+    if (CatalogCheck.FindProblem(catalog) is { } problem) throw new ArgumentException(problem, nameof(catalog));
+    if (StyleCheck.FindProblem(config.Style, catalog) is { } styleProblem) throw new ArgumentException(styleProblem, nameof(config));
+    if (MapBuilderRegistry.RootBuilder(config.Map.DebugOpts).FindCatalogProblem(catalog) is { } needsProblem)
+      throw new ArgumentException(needsProblem, nameof(catalog));
   }
 
   /// <summary>

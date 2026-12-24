@@ -3,6 +3,7 @@ using System.Linq;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
 
@@ -76,8 +77,22 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
   /// <summary>Box owned by the root area.</summary>
   public static LilBox OutsideBox => new(OutsideOrigin, OutsideSize);
 
+  /// <summary>What <see cref="CatalogNeeds"/> gives, from the lists the room and its furnishing are built from.</summary>
+  private static readonly CatalogNeeds Needs = new()
+  {
+    Themes = [DebugKeys.Theme],
+    Zones = [(DebugKeys.Theme, DebugKeys.OutdoorsZone)],
+    BoundaryTypes = PlaceholderRoom.BoundaryTypes,
+    Materials = PlaceholderRoom.Finishes,
+    Assets = PlaceholderRoom.OpeningAssets.Select(key => (key, EnThmAssetKind.Opening))
+      .Concat(PlaceholderFurnishing.Items.Select(item => (item.Key, EnThmAssetKind.Entity))).ToArray(),
+  };
+
   /// <inheritdoc/>
   public override string Name => BuilderName;
+
+  /// <inheritdoc/>
+  public override CatalogNeeds CatalogNeeds => Needs;
 
   /// <inheritdoc/>
   public override void BuildRoot(MapBuildContext context)

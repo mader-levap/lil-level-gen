@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Threading;
 using LostInLimbo.LevelGen.Api.Map;
+using LostInLimbo.LevelGen.Data.Config.Style;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Status;
@@ -52,21 +53,22 @@ internal sealed partial class MapCatalogChecks
   private readonly Dictionary<int, ResolvedPath?> _paths = new();
 
   /// <summary>Create for a map.</summary>
-  private MapCatalogChecks(LilMap map, ThmCatalog catalog, IssueCollector issues, CancellationToken cancellationToken)
+  private MapCatalogChecks(LilMap map, ThmCatalog catalog, CnfStyle? style, IssueCollector issues, CancellationToken cancellationToken)
   {
     (_map, _catalog, _issues, _cancellationToken) = (map, catalog, issues, cancellationToken);
-    _themes = new ThemeResolver(catalog);
+    _themes = ThemeResolver.ForStyle(catalog, style);
   }
 
   /// <summary>Runs every check against the catalog.</summary>
   /// <param name="map">Map that passed the earlier stages without errors.</param>
   /// <param name="catalog">The world's catalog.</param>
+  /// <param name="style">Style of the world's configuration; null when unknown.</param>
   /// <param name="issues">Collector receiving the issues.</param>
   /// <param name="cancellationToken">Token checked between checks, once per chunk and once per opening.</param>
   /// <exception cref="OperationCanceledException">The token was canceled.</exception>
-  public static void Check(LilMap map, ThmCatalog catalog, IssueCollector issues, CancellationToken cancellationToken)
+  public static void Check(LilMap map, ThmCatalog catalog, CnfStyle? style, IssueCollector issues, CancellationToken cancellationToken)
   {
-    var checks = new MapCatalogChecks(map, catalog, issues, cancellationToken);
+    var checks = new MapCatalogChecks(map, catalog, style, issues, cancellationToken);
     Action[] all =
       [checks.CheckAreas, checks.CheckFinishes, checks.CheckDominantSides, checks.CheckOpenings, checks.CheckRows, checks.CheckEntities, checks.CheckPieces];
     foreach (var check in all)

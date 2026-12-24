@@ -97,6 +97,9 @@ internal static partial class TestCatalogs
     /// <summary>Further zones of <see cref="Main"/>.</summary>
     public Dictionary<string, ThmZone> MoreZones { get; } = new();
 
+    /// <summary>Knobs of <see cref="Main"/>.</summary>
+    public Dictionary<string, ThmKnob> Knobs { get; } = new();
+
     /// <summary>Preferences of <see cref="Bath"/>.</summary>
     public ThmContext? BathContext { get; set; }
 
@@ -153,6 +156,7 @@ internal static partial class TestCatalogs
           },
           [Balcony] = new() { Name = "Balcony", Enclosure = EnEnclosure.Open },
         },
+        Knobs = new Dictionary<string, ThmKnob>(Knobs),
       },
       Theme(Other, "Other", OtherDefaults, OtherEnclosure, OtherRank),
       Theme(Yard, "Yard", OtherDefaults, EnEnclosure.Open, rank: 20),

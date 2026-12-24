@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
+using LostInLimbo.LevelGen.Data.Config.Style;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Internal.Generator.Validation;
@@ -40,7 +41,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 /// <param name="map">Map to verify.</param>
 /// <param name="options">Validator options.</param>
 /// <param name="catalog">The world's theme catalog, which may have errors; null to check the map alone.</param>
-internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options, ThmCatalog? catalog = null)
+/// <param name="style">Style of the world's configuration, for its knob values; null when unknown (default values).</param>
+internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options, ThmCatalog? catalog = null, CnfStyle? style = null)
 {
   /// <summary>Map to verify.</summary>
   private readonly LilMap? _map = map;
@@ -48,6 +50,8 @@ internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options, ThmCatal
   private readonly CnfValidMapOpt _options = options;
   /// <summary>The world's theme catalog; null without one.</summary>
   private readonly ThmCatalog? _catalog = catalog;
+  /// <summary>Style of the world's configuration; null when unknown.</summary>
+  private readonly CnfStyle? _style = style;
 
   /// <summary>Test hook called after each stage that ran, with its number (1-based).</summary>
   internal Action<int>? AfterStageHook { get; init; }
@@ -76,7 +80,7 @@ internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options, ThmCatal
         MapObjectChecks.Check(_map!, _options, issues, cancellationToken);
       },
     };
-    if (_catalog is not null) stages.Add(() => MapCatalogChecks.Check(_map!, _catalog, issues, cancellationToken));
+    if (_catalog is not null) stages.Add(() => MapCatalogChecks.Check(_map!, _catalog, _style, issues, cancellationToken));
 
     for (var stage = 0; stage < stages.Count; stage++)
     {

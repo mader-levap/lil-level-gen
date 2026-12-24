@@ -1,6 +1,7 @@
 using System.Numerics;
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
@@ -431,7 +432,7 @@ public sealed class RunAnalyzerTests
     public void Analyze_FinishedRunOfBuilderThatBuildsNothing_ReportsError()
     {
       // Arrange: A real run with the library's test builder, which finishes with an empty map.
-      var config = LevelGenConfig.Execute(new RunSpec(0, 5, false, "sweep-0").ToProps());
+      var config = LevelGenConfig.Execute(new RunSpec(0, 5, false, "sweep-0").ToProps(), DebugThemeCatalog.Shared);
       config = config with { Map = config.Map with { DebugOpts = new CnfMapDebug { ForcedBuilder = "test" } } };
       var outcome = SweepRunner.Generate(config, TimeSpan.FromSeconds(SweepOptions.DefaultTimeoutSeconds));
       Assert.True(outcome is { Status.Result: EnGenResult.Finished, World: not null }, $"The run ended {outcome.Status.Result}.");

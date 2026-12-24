@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 
@@ -32,6 +33,19 @@ internal abstract class AMapBuilder
 
   /// <summary>Registered name, stored in <see cref="LilMapArea.Builder"/> of the areas it should expand.</summary>
   public abstract string Name { get; }
+
+  /// <summary>
+  /// Entries of the theme catalog this builder can't do without, those of the builders its areas name included. A run with this
+  /// root builder is refused when the catalog lacks one. Default: none.
+  /// </summary>
+  public virtual CatalogNeeds CatalogNeeds => CatalogNeeds.None;
+
+  /// <summary>Finds out whether a catalog has what this builder needs (<see cref="CatalogNeeds"/>). Deterministic.</summary>
+  /// <param name="catalog">The catalog.</param>
+  /// <returns>The first missing entry as a sentence that names the builder, or null when nothing is missing.</returns>
+  public string? FindCatalogProblem(ThmCatalog catalog) => CatalogNeeds.FindMissing(catalog) is { } missing
+    ? $"Builder '{Name}' needs {missing}, which the theme catalog doesn't have."
+    : null;
 
   /// <summary>
   /// Builds the root of an empty map (usually a space and its root areas).

@@ -24,12 +24,27 @@ Use `LevelGenSession` instance.
 Very simple example using default props:
 ```csharp
 private readonly LevelGenSession _levelGenSession = new();
+ThmCatalog catalog = DebugThemeCatalog.Create();
 PropMain propMain = new();
-CnfLevelGeneration config = LevelGenConfig.Execute(propMain);
-_levelGenSession.Start(EnRunKind.All, config, props: propMain);
+CnfLevelGeneration config = LevelGenConfig.Execute(propMain, catalog);
+_levelGenSession.Start(EnRunKind.All, config, catalog, props: propMain);
 ```
 
-`props` is optional: the session only stores the properties in the world, next to the config.
+- `catalog` is the theme data: assets, degeneration data and themes. One catalog can be shared by any number of sessions. `Execute` draws the level's style from it, and `Start` refuses a config whose style names something the catalog lacks.
+- For now every level is a placeholder room, which needs the built-in debug catalog; `Start` refuses a catalog without its entries.
+- `props` is optional: the session only stores the properties in the world, next to the config.
+
+#### Load theme data
+
+The library reads theme data from JSON text; opening the files is up to you:
+```csharp
+ThmAssets assets = LevelGenSerializer.DeserializeAssets(File.ReadAllText("assets.json"));
+ThmDegeneration degeneration = LevelGenSerializer.DeserializeDegeneration(File.ReadAllText("degeneration.json"));
+ThmTheme home = LevelGenSerializer.DeserializeTheme(File.ReadAllText("home.json"));
+ThmCatalog catalog = ThmCatalog.Create(assets, degeneration, new[] { home }); // Throws when the data has errors.
+```
+
+`ThemeCatalogValidation.Validate` lists all errors and warnings instead of throwing.
 
 #### Save/load of world
 

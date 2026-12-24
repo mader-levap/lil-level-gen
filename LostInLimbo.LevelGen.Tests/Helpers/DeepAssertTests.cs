@@ -208,6 +208,20 @@ public sealed class DeepAssertTests
     }
 
     [Fact]
+    public void NoSharedReferences_WithSharedReadOnlyCollections_Passes()
+    {
+      // Arrange: Collections nobody can change, unlike a plain array.
+      var items = Array.AsReadOnly(new[] { "a" });
+      var map = new System.Collections.ObjectModel.ReadOnlyDictionary<string, int>(new Dictionary<string, int> { ["a"] = 1 });
+      string[] array = ["a"];
+
+      // Act/Assert: They may be shared, the array may not.
+      DeepAssert.NoSharedReferences(items, items);
+      DeepAssert.NoSharedReferences(map, map);
+      Assert.Throws<XunitException>(() => DeepAssert.NoSharedReferences(array, array));
+    }
+
+    [Fact]
     public void NoSharedReferences_WithRepeatedSourceObject_ChecksEveryCopy()
     {
       // Arrange: A source object used twice; its first copy is deep, its second one reuses the source's collections.

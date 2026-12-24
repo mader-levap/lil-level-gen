@@ -21,8 +21,9 @@ public sealed class ThmCatalog
   public const int CurrentCatalogVersion = 1;
 
   /// <summary>Create from parts that are already copies.</summary>
-  private ThmCatalog(ThmAssets assets, ThmDegeneration degeneration, IReadOnlyDictionary<string, ThmTheme> themes)
+  private ThmCatalog(ThmAssets assets, ThmDegeneration degeneration, IReadOnlyDictionary<string, ThmTheme> themes, bool isChecked)
   {
+    IsChecked = isChecked;
     Assets = assets;
     Degeneration = degeneration;
     Themes = themes;
@@ -36,6 +37,9 @@ public sealed class ThmCatalog
 
   /// <summary>Themes by key.</summary>
   public IReadOnlyDictionary<string, ThmTheme> Themes { get; }
+
+  /// <summary>Whether <see cref="Create"/> made it, so it is known to have no errors; false for one that may have some.</summary>
+  internal bool IsChecked { get; }
 
   /// <summary>Most errors listed in the message of the exception <see cref="Create"/> throws.</summary>
   private const int MaxListedErrors = 20;
@@ -82,7 +86,7 @@ public sealed class ThmCatalog
     var degenerationCopy = ThemeCopy.Of(degeneration, nameof(degeneration));
     var themesCopy = ThemeCopy.All(themes, nameof(themes));
     if (isChecked) ThrowOnErrors(CatalogValidator.Validate(assetsCopy, degenerationCopy, themesCopy).Errors);
-    return new ThmCatalog(assetsCopy, degenerationCopy, ThemeCopy.ByKey(themesCopy, nameof(themes)));
+    return new ThmCatalog(assetsCopy, degenerationCopy, ThemeCopy.ByKey(themesCopy, nameof(themes)), isChecked);
   }
 
   /// <summary>Throw when there are errors, listing the first ones.</summary>

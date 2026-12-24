@@ -663,6 +663,7 @@ The prerequisites are 04 T1–T7 and 03a's S1–S2, R1 and W1. Stop after each p
   - **Required passages:** the map validator reports a `Required` passage that is still `Planned` in a finished map (a new `EnIssueCode`); during the build, and for optional passages, `Planned` is fine. Until then nothing reads `LilPassage.Required`, so a door that was never built goes unreported.
   - **Layout:** `RectSplitter`, `NodeAllotment`.
   - **Start:** `StandaloneStart`.
+  - **No drawable theme** *(noted 2026-12-24, 04's T7)*: a config with an empty `CnfStyle.Themes` means every theme with a weight above 0, and a catalog may have none. `Execute` refuses such a catalog, `Start` doesn't, since the placeholder draws no theme. The root builder that draws themes (H10) must handle this case.
   - **Tuning:** `MapBuilderTuning`, and the pattern of tuning records passed in at registration.
   - **Config:** `CnfMap.Start` and `CnfMap.Scale` (`ForcedBuilder` removed); the registry and folders; `Start` and `Restore` (only until the map phase is over) checking the catalog's builder names against the registry (F3; 04, decision 10).
   - **Test hooks:** `GraphFixtures`, `BuilderInvariants`, the standalone runner.

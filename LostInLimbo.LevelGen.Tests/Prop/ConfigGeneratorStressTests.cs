@@ -1,4 +1,5 @@
 using System.Globalization;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Internal.Prop;
@@ -83,7 +84,7 @@ public sealed class ConfigGeneratorStressTests
       // 1024 distinct draw streams and any failure is exactly reproducible.
       long seed = (long)difficulty * GenerationsPerDifficulty + i;
       var generator = new ConfigGenerator(
-        new PropMain { TextSeed = TextSeed, Difficulty = difficulty, ManyThemes = true },
+        new PropMain { TextSeed = TextSeed, Difficulty = difficulty, ManyThemes = true }, DebugThemeCatalog.Shared,
         seed);
 
       // Act: Generate the full configuration.

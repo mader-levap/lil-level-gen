@@ -16,10 +16,10 @@ namespace LostInLimbo.LevelGen.Api.Theme;
 /// </remarks>
 public static class DebugThemeCatalog
 {
-  /// <summary>The one catalog everything inside the library uses; built at the first use.</summary>
+  /// <summary>The instance behind <see cref="Shared"/>; built at the first use.</summary>
   private static readonly Lazy<ThmCatalog> LazyShared = new(Create);
 
-  /// <summary>A shared instance; a catalog never changes, so worlds may share it.</summary>
+  /// <summary>A shared instance for tests and tools; a catalog never changes, so worlds may share it.</summary>
   internal static ThmCatalog Shared => LazyShared.Value;
 
   /// <summary>Build the catalog. Deterministic: equal every time.</summary>

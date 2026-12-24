@@ -63,7 +63,7 @@ public sealed class LevelGenSessionMapTests
   private static (GenerationStatus Status, LilWorld World) RunAll(CnfLevelGeneration config)
   {
     var session = new LevelGenSession();
-    Assert.True(session.Start(EnRunKind.All, config), "Start was refused.");
+    Assert.True(session.Start(EnRunKind.All, config, DebugThemeCatalog.Shared), "Start was refused.");
     var status = WaitForTerminal(session);
     var world = session.World();
     Assert.True(world is not null, $"No world published ({status.Result}: {status.Error?.Message}).");
@@ -75,7 +75,7 @@ public sealed class LevelGenSessionMapTests
   {
     var session = new LevelGenSession();
     var worlds = new List<LilWorld>();
-    Assert.True(session.Start(EnRunKind.Step, config), "Start was refused.");
+    Assert.True(session.Start(EnRunKind.Step, config, DebugThemeCatalog.Shared), "Start was refused.");
     for (var run = 0; ; run++)
     {
       var status = WaitForTerminal(session);
@@ -275,7 +275,7 @@ public sealed class LevelGenSessionMapTests
         foreach (var difficulty in new[] { 0, 10, PropMain.MaxDifficulty })
         {
           var props = new PropMain { TextSeed = "mordor", Difficulty = difficulty };
-          yield return ($"difficulty {difficulty}, stop {stop}", LevelGenConfig.Execute(props) with { Debug = debug }, props);
+          yield return ($"difficulty {difficulty}, stop {stop}", LevelGenConfig.Execute(props, DebugThemeCatalog.Shared) with { Debug = debug }, props);
         }
       }
     }
@@ -284,7 +284,7 @@ public sealed class LevelGenSessionMapTests
     private static LevelGenSession StepTo(int stops, CnfLevelGeneration config, PropMain? props)
     {
       var session = new LevelGenSession();
-      Assert.True(session.Start(EnRunKind.Step, config, props: props), "Start was refused.");
+      Assert.True(session.Start(EnRunKind.Step, config, DebugThemeCatalog.Shared, props: props), "Start was refused.");
       WaitForTerminal(session);
       for (var stop = 1; stop < stops; stop++)
       {
@@ -411,7 +411,7 @@ public sealed class LevelGenSessionMapTests
     {
       // Arrange: Properties and the config generated from them.
       var props = new PropMain { TextSeed = "mordor", Difficulty = 4 };
-      var config = LevelGenConfig.Execute(props);
+      var config = LevelGenConfig.Execute(props, DebugThemeCatalog.Shared);
 
       // Act: A run with props and one without.
       var with = StepTo(1, config, props).World()!;
@@ -433,7 +433,7 @@ public sealed class LevelGenSessionMapTests
     /// <summary>Starts a whole run in a session and returns the world it publishes.</summary>
     private static LilWorld StartAll(LevelGenSession session, long seed = 0)
     {
-      Assert.True(session.Start(EnRunKind.All, PlaceholderConfig(seed)), "Start was refused.");
+      Assert.True(session.Start(EnRunKind.All, PlaceholderConfig(seed), DebugThemeCatalog.Shared), "Start was refused.");
       var status = WaitForTerminal(session);
       Assert.True(status.Result == EnGenResult.Finished, $"Run ended {status.Result} ({status.Error?.Message}).");
       return session.World()!;

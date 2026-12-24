@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Serializers;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
@@ -247,7 +248,7 @@ public sealed class LevelGenWorldSerializerTests
 
     /// <summary>Config generated from <see cref="Props"/>, with a debug section.</summary>
     private static CnfLevelGeneration Config() =>
-      LevelGenConfig.Execute(Props) with { Debug = new CnfDebug { EndAtPhase = EnPhase.Map, TestBuilderSteps = 3 } };
+      LevelGenConfig.Execute(Props, DebugThemeCatalog.Shared) with { Debug = new CnfDebug { EndAtPhase = EnPhase.Map, TestBuilderSteps = 3 } };
 
     /// <summary>The tiny world's data with its (empty) Meta payload replaced by the given texts.</summary>
     /// <param name="props">Props text; null for absent.</param>
@@ -306,7 +307,7 @@ public sealed class LevelGenWorldSerializerTests
       {
         // Arrange: A generated config: random floats, either graph builder.
         var props = new PropMain { TextSeed = $"seed{seed}", Difficulty = seed % (PropMain.MaxDifficulty + 1) };
-        var world = new LilWorld { Meta = new LilWorldMeta { Props = props, Config = LevelGenConfig.Execute(props) } };
+        var world = new LilWorld { Meta = new LilWorldMeta { Props = props, Config = LevelGenConfig.Execute(props, DebugThemeCatalog.Shared) } };
 
         // Act/Assert: The same values, bit for bit.
         DeepAssert.Equal(world, Load(Save(world)));

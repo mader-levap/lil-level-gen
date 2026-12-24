@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Internal.Generator.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
@@ -116,20 +116,22 @@ internal sealed class LevelGenerator
   #region Lifecycle and run control
 
   /// <summary>
-  /// Prepares the level generator, with the debug theme catalog. Assumes the config was already validated by the API layer
-  /// (see <see cref="CnfLevelGeneration.Validate"/>) before the run was claimed.
+  /// Prepares the level generator. Assumes the API layer already checked the config
+  /// (see <see cref="CnfLevelGeneration.Validate"/>) and that the catalog fits it, before the run was claimed.
   /// </summary>
   /// <param name="enRunKind">The kind of run.</param>
   /// <param name="config">Configuration data for level generation. Must not be <see langword="null"/> and must be valid.</param>
+  /// <param name="catalog">Theme catalog of the world (<see cref="LilWorldMeta.Catalog"/>).</param>
   /// <param name="statusStore">Store receiving status snapshots during execution.</param>
   /// <param name="runId">Id of the run, stored in <see cref="LilWorld.RunId"/> and never read; at least 1.</param>
   /// <param name="props">Properties the config was generated from, stored in <see cref="LilWorldMeta.Props"/> and never
   /// read; may be <see langword="null"/>.</param>
-  /// <exception cref="ArgumentNullException">Status store is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentNullException">Catalog or status store is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="runId"/> is below 1.</exception>
   public LevelGenerator(
-    EnRunKind enRunKind, CnfLevelGeneration config, GenerationStatusStore statusStore, long runId = 1, PropMain? props = null)
-    : this(new LilWorld { Meta = new LilWorldMeta { Props = props, Config = config, Catalog = DebugThemeCatalog.Shared } }, enRunKind, config, statusStore, runId)
+    EnRunKind enRunKind, CnfLevelGeneration config, ThmCatalog catalog, GenerationStatusStore statusStore, long runId = 1, PropMain? props = null)
+    : this(new LilWorld { Meta = new LilWorldMeta { Props = props, Config = config, Catalog = catalog ?? throw new ArgumentNullException(nameof(catalog)) } },
+      enRunKind, config, statusStore, runId)
   {
   }
 
@@ -628,7 +630,7 @@ internal sealed class LevelGenerator
 
     // Enabled is the generator's switch; the validator itself always validates.
     LilResult mapValidationResult = _config.Map.ValidatorOpts.Enabled
-      ? new MapValidator(_world.Map, _config.Map.ValidatorOpts, _world.Meta.Catalog).Validate(cancellationToken)
+      ? new MapValidator(_world.Map, _config.Map.ValidatorOpts, _world.Meta.Catalog, _config.Style).Validate(cancellationToken)
       : LilResult.Succeed();
     AddValidationResult(mapValidationResult);
     if (!mapValidationResult.Success) return; // Still on Finalization phase.

@@ -13,8 +13,9 @@ namespace LostInLimbo.LevelGen.Api.Map;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Currently only <see cref="LilWorld.Map"/> is read: fundamentals, references and structure (geometry and the rules about
-/// map objects) are checked in gated stages. Map-graph consistency checks will be added to this same entry point, so
+/// Checked in gated stages: fundamentals, references and structure (geometry and the rules about map objects) of
+/// <see cref="LilWorld.Map"/>, then, for a world with a theme catalog, whether the map fits it
+/// (<see cref="LilWorldMeta.Catalog"/>, with the knob values of <see cref="LilWorldMeta.Config"/>, if there is one). Map-graph consistency checks will be added to this same entry point, so
 /// callers do not change.
 /// </para>
 /// <para>
@@ -48,6 +49,6 @@ public static class LevelMapValidation
     cancellationToken.ThrowIfCancellationRequested();
 
     // Fresh validator per call: instances must not be shared across concurrent calls.
-    return new MapValidator(world.Map, validatorOpt, world.Meta.Catalog).Validate(cancellationToken);
+    return new MapValidator(world.Map, validatorOpt, world.Meta.Catalog, world.Meta.Config?.Style).Validate(cancellationToken);
   }
 }

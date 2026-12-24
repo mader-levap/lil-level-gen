@@ -1,11 +1,17 @@
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
 using LostInLimbo.LevelGen.Data.Config.Style;
 using LostInLimbo.LevelGen.Data.Prop;
+using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.Degeneration;
+using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Internal.Prop;
 using LostInLimbo.LevelGen.Internal.Prop.Data;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
+using LostInLimbo.LevelGen.Tests.Helpers;
 using LostInLimbo.LevelGen.Tests.Prop.Resolvers.Graph;
 
 namespace LostInLimbo.LevelGen.Tests.Prop;
@@ -21,7 +27,7 @@ public sealed class ConfigGeneratorTests
   private static ConfigGenerator CreateGenerator(long propSeed, int difficulty = 0, string? textSeed = "mordor")
   {
     return new ConfigGenerator(
-      new PropMain { TextSeed = textSeed, Difficulty = difficulty },
+      new PropMain { TextSeed = textSeed, Difficulty = difficulty }, DebugThemeCatalog.Shared,
       propSeed);
   }
 
@@ -32,7 +38,7 @@ public sealed class ConfigGeneratorTests
     public void Ctor_WithDefaultPropMain_DoesNotThrow()
     {
       // Act/Assert: The default property dataset passes validation at construction.
-      _ = new ConfigGenerator(PropMain.Default, PropData.DefaultSeed);
+      _ = new ConfigGenerator(PropMain.Default, DebugThemeCatalog.Shared, PropData.DefaultSeed);
     }
 
     [Fact]
@@ -43,7 +49,7 @@ public sealed class ConfigGeneratorTests
 
       // Act/Assert: Construction rejects the version and names the offending parameter.
       Assert.Throws<ArgumentOutOfRangeException>(nameof(PropMain.ConfigVersion),
-        () => new ConfigGenerator(propMain, PropData.DefaultSeed));
+        () => new ConfigGenerator(propMain, DebugThemeCatalog.Shared, PropData.DefaultSeed));
     }
 
     [Fact]
@@ -54,7 +60,7 @@ public sealed class ConfigGeneratorTests
 
       // Act/Assert: Construction rejects the difficulty before any drawing happens.
       Assert.Throws<ArgumentOutOfRangeException>(nameof(PropMain.Difficulty),
-        () => new ConfigGenerator(propMain, PropData.DefaultSeed));
+        () => new ConfigGenerator(propMain, DebugThemeCatalog.Shared, PropData.DefaultSeed));
     }
 
     [Fact]
@@ -66,21 +72,21 @@ public sealed class ConfigGeneratorTests
 
       // Act/Assert: Construction rejects the difficulty before any drawing happens.
       Assert.Throws<ArgumentOutOfRangeException>(nameof(PropMain.Difficulty),
-        () => new ConfigGenerator(propMain, PropData.DefaultSeed));
+        () => new ConfigGenerator(propMain, DebugThemeCatalog.Shared, PropData.DefaultSeed));
     }
 
     [Fact]
     public void Ctor_WithNullPropMain_ThrowsArgumentNullException()
     {
       // Act/Assert: The seam constructor rejects a missing dataset naming the parameter.
-      Assert.Throws<ArgumentNullException>("propMain", () => new ConfigGenerator(null!, PropData.DefaultSeed));
+      Assert.Throws<ArgumentNullException>("propMain", () => new ConfigGenerator(null!, DebugThemeCatalog.Shared, PropData.DefaultSeed));
     }
 
     [Fact]
     public void PublicCtor_WithNullPropMain_ThrowsArgumentNullException()
     {
       // Act/Assert: The public-path constructor rejects a missing dataset naming the parameter.
-      Assert.Throws<ArgumentNullException>("propMain", () => new ConfigGenerator(null!));
+      Assert.Throws<ArgumentNullException>("propMain", () => new ConfigGenerator(null!, DebugThemeCatalog.Shared));
     }
   }
 
@@ -153,13 +159,13 @@ public sealed class ConfigGeneratorTests
       // Act: Generate from a default-shaped property dataset.
       var config = CreateGenerator(42).Execute();
 
-      // Assert: Every resolvable section is populated and wired, style stays at its
-      // placeholder default, and the debug section is left off.
+      // Assert: Every resolvable section is populated and wired, the style lists the only theme of
+      // the catalog, and the debug section is left off.
       Assert.NotNull(config.General);
       Assert.NotNull(config.Style);
       Assert.NotNull(config.Graph);
       Assert.NotNull(config.Map);
-      Assert.Equal(CnfStyle.Default, config.Style);
+      Assert.Equal(new CnfStyle { Themes = [new CnfStyleTheme { Theme = "debug" }] }, config.Style);
       Assert.Equal(CnfLevelGeneration.CurrentConfigVersion, config.ConfigVersion);
       Assert.Null(config.Debug);
     }
@@ -294,9 +300,9 @@ public sealed class ConfigGeneratorTests
 
       // Act: Generate twice, with the clock ticking between runs so a clock-derived
       // seed could not accidentally match.
-      var first = new ConfigGenerator(propMain).Execute();
+      var first = new ConfigGenerator(propMain, DebugThemeCatalog.Shared).Execute();
       WaitForNextClockTick();
-      var second = new ConfigGenerator(propMain).Execute();
+      var second = new ConfigGenerator(propMain, DebugThemeCatalog.Shared).Execute();
 
       // Assert: The whole configuration comes from the text seed, so it is identical.
       Assert.Equal(first, second);
@@ -306,8 +312,8 @@ public sealed class ConfigGeneratorTests
     public void Execute_WithDifferentTextSeeds_ProducesDifferentConfigurations()
     {
       // Act: Generate from two different text seeds.
-      var first = new ConfigGenerator(new PropMain { TextSeed = "mordor", Difficulty = 10 }).Execute();
-      var second = new ConfigGenerator(new PropMain { TextSeed = "gondor", Difficulty = 10 }).Execute();
+      var first = new ConfigGenerator(new PropMain { TextSeed = "mordor", Difficulty = 10 }, DebugThemeCatalog.Shared).Execute();
+      var second = new ConfigGenerator(new PropMain { TextSeed = "gondor", Difficulty = 10 }, DebugThemeCatalog.Shared).Execute();
 
       // Assert: Both the world seed and the config draws diverge.
       Assert.NotEqual(first.General.Seed, second.General.Seed);
@@ -318,7 +324,7 @@ public sealed class ConfigGeneratorTests
     public void Execute_WithTextSeed_UsesTextHashAsGeneralSeed()
     {
       // Act: Generate from a known text seed.
-      var config = new ConfigGenerator(new PropMain { TextSeed = "mordor" }).Execute();
+      var config = new ConfigGenerator(new PropMain { TextSeed = "mordor" }, DebugThemeCatalog.Shared).Execute();
 
       // Assert: The world seed is the raw FromText hash.
       Assert.Equal(SeedDerivation.FromText("mordor"), config.General.Seed);
@@ -328,8 +334,8 @@ public sealed class ConfigGeneratorTests
     public void Execute_WithTextSeedDifferingByCase_ProducesDifferentGeneralSeeds()
     {
       // Act: Generate from text seeds that differ only in case.
-      var lower = new ConfigGenerator(new PropMain { TextSeed = "mordor" }).Execute();
-      var upper = new ConfigGenerator(new PropMain { TextSeed = "Mordor" }).Execute();
+      var lower = new ConfigGenerator(new PropMain { TextSeed = "mordor" }, DebugThemeCatalog.Shared).Execute();
+      var upper = new ConfigGenerator(new PropMain { TextSeed = "Mordor" }, DebugThemeCatalog.Shared).Execute();
 
       // Assert: Text seeding is case-sensitive.
       Assert.NotEqual(lower.General.Seed, upper.General.Seed);
@@ -345,7 +351,7 @@ public sealed class ConfigGeneratorTests
 
       // Act: Capture the clock window around generation.
       var before = DateTime.UtcNow.Ticks;
-      var config = new ConfigGenerator(propMain).Execute();
+      var config = new ConfigGenerator(propMain, DebugThemeCatalog.Shared).Execute();
       var after = DateTime.UtcNow.Ticks;
 
       // Assert: The general seed is a timestamp taken between the two clock reads.
@@ -359,9 +365,9 @@ public sealed class ConfigGeneratorTests
       var propMain = new PropMain { Difficulty = 10 };
 
       // Act: Generate twice with the clock ticking between runs.
-      var first = new ConfigGenerator(propMain).Execute();
+      var first = new ConfigGenerator(propMain, DebugThemeCatalog.Shared).Execute();
       WaitForNextClockTick();
-      var second = new ConfigGenerator(propMain).Execute();
+      var second = new ConfigGenerator(propMain, DebugThemeCatalog.Shared).Execute();
 
       // Assert: The config draws come from the clock, so they diverge.
       Assert.NotEqual(first.General.Degeneration, second.General.Degeneration);
@@ -371,7 +377,7 @@ public sealed class ConfigGeneratorTests
     public void Execute_WithTextSeed_MatchesPinnedValues()
     {
       // Act: Generate from a known text seed through the public-path constructor.
-      var config = new ConfigGenerator(new PropMain { TextSeed = "mordor", Difficulty = 3 }).Execute();
+      var config = new ConfigGenerator(new PropMain { TextSeed = "mordor", Difficulty = 3 }, DebugThemeCatalog.Shared).Execute();
 
       // Assert: Values match the pinned reference, so a text seed keeps mapping to the
       // same level across library versions unless this test is deliberately updated.
@@ -421,7 +427,7 @@ public sealed class ConfigGeneratorTests
       // Act: Generate from a property dataset without a text seed, capturing the clock window
       // around generation so the fallback seed can be bracketed.
       var before = DateTime.UtcNow.Ticks;
-      var config = new ConfigGenerator(PropMain.Default).Execute();
+      var config = new ConfigGenerator(PropMain.Default, DebugThemeCatalog.Shared).Execute();
       var after = DateTime.UtcNow.Ticks;
 
       // Assert: The general seed is a timestamp taken between the two clock reads.
@@ -436,9 +442,9 @@ public sealed class ConfigGeneratorTests
 
       // Act: Generate from the clock, then replay the config draws from the internal seed
       // derived from the reported world seed.
-      var config = new ConfigGenerator(propMain).Execute();
+      var config = new ConfigGenerator(propMain, DebugThemeCatalog.Shared).Execute();
       var internalSeed = SeedDerivation.Derive(config.General.Seed, ConfigGenerator.SaltPropSeed);
-      var replay = new ConfigGenerator(propMain, internalSeed).Execute();
+      var replay = new ConfigGenerator(propMain, DebugThemeCatalog.Shared, internalSeed).Execute();
 
       // Assert: The clock is read once, so the reported world seed alone reproduces every
       // config draw.
@@ -468,7 +474,7 @@ public sealed class ConfigGeneratorTests
       var propMain = new PropMain { TextSeed = "mordor", Difficulty = 3, ManyThemes = true };
 
       // Act: Generate from a fixed supporting seed.
-      var config = new ConfigGenerator(propMain, PropData.DefaultSeed).Execute();
+      var config = new ConfigGenerator(propMain, DebugThemeCatalog.Shared, PropData.DefaultSeed).Execute();
 
       // Assert: The full configuration validates end to end.
       config.Validate();
@@ -477,6 +483,76 @@ public sealed class ConfigGeneratorTests
       var size = config.Graph.Size;
       int groupCountMax = Math.Max(2, (int)Math.Ceiling(Math.Sqrt(size)));
       Assert.InRange(config.Graph.ProcOpts.NodeStyle.GroupCount, 2, groupCountMax);
+    }
+  }
+
+  /// <summary>What the theme catalog decides.</summary>
+  public sealed class CatalogTests
+  {
+    /// <summary>A sound catalog of many themes, more than a level ever has groups.</summary>
+    private static ThmCatalog ManyThemes()
+    {
+      var parts = new TestCatalogs.Valid();
+      return ThmCatalog.Create(parts.Tables, new ThmDegeneration(), Enumerable.Range(0, 40).Select(index => parts.Home with { Key = $"home{index}" }));
+    }
+
+    [Fact]
+    public void Ctor_WithNullCatalog_ThrowsArgumentNullException()
+    {
+      // Act/Assert: Both constructors name it.
+      Assert.Throws<ArgumentNullException>("catalog", () => new ConfigGenerator(PropMain.Default, null!));
+      Assert.Throws<ArgumentNullException>("catalog", () => new ConfigGenerator(PropMain.Default, null!, PropData.DefaultSeed));
+    }
+
+    [Fact]
+    public void Ctor_WithErrorsInCatalog_Throws()
+    {
+      // Arrange: A catalog as a loaded world can have it: its themes name assets that aren't there.
+      var parts = new TestCatalogs.Valid();
+      var broken = ThmCatalog.CreateUnchecked(new ThmAssets(), parts.Degeneration, parts.Themes);
+
+      // Act/Assert: Refused before anything is drawn.
+      Assert.Contains("invalid", Assert.Throws<ArgumentException>("catalog", () => new ConfigGenerator(PropMain.Default, broken)).Message);
+      Assert.Throws<ArgumentException>("catalog", () => new ConfigGenerator(PropMain.Default, broken, PropData.DefaultSeed));
+    }
+
+    [Fact]
+    public void Execute_ListsAsManyThemesAsTheGraphHasGroups()
+    {
+      // Arrange: Enough themes for every group count.
+      var catalog = ManyThemes();
+      var counts = new HashSet<int>();
+
+      for (var seed = 0; seed < 50; seed++)
+      {
+        // Act: Generate with many themes and with one.
+        var many = new ConfigGenerator(new PropMain { TextSeed = "mordor", Difficulty = 20, ManyThemes = true }, catalog, seed).Execute();
+        var single = new ConfigGenerator(new PropMain { TextSeed = "mordor", Difficulty = 20 }, catalog, seed).Execute();
+
+        // Assert: One theme per group.
+        Assert.Equal(many.Graph.ProcOpts.NodeStyle.GroupCount, many.Style.Themes.Count);
+        Assert.Single(single.Style.Themes);
+        counts.Add(many.Style.Themes.Count);
+      }
+      Assert.True(counts.Count > 1, "The seeds gave only one group count.");
+    }
+
+    [Fact]
+    public void Execute_OnlyTheStyleDependsOnTheCatalog()
+    {
+      // Arrange: Two different catalogs.
+      var (first, second) = (TestCatalogs.Styled.Shared, ManyThemes());
+
+      for (var seed = 0; seed < 20; seed++)
+      {
+        // Act: Generate with both.
+        var props = new PropMain { TextSeed = "mordor", Difficulty = 10, ManyThemes = true };
+        var (one, other) = (new ConfigGenerator(props, first, seed).Execute(), new ConfigGenerator(props, second, seed).Execute());
+
+        // Assert: Different themes, everything else equal.
+        Assert.NotEqual(one.Style, other.Style);
+        Assert.Equal(one, other with { Style = one.Style });
+      }
     }
   }
 }

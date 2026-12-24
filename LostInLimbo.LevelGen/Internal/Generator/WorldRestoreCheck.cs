@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -15,6 +14,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
+using LostInLimbo.LevelGen.Internal.Theme;
 
 namespace LostInLimbo.LevelGen.Internal.Generator;
 
@@ -43,6 +43,8 @@ internal static class WorldRestoreCheck
       ?? FindConfigProblem(world.Meta.Config)
       ?? FindPhaseProblem(world)
       ?? FindCatalogProblem(world.Meta.Catalog)
+      ?? StyleCheck.FindProblem(world.Meta.Config!.Style, world.Meta.Catalog!)
+      ?? FindNeedsProblem(world)
       ?? FindGraphProblem(world, ref graphWarnings)
       ?? FindMapProblem(world);
   }
@@ -88,10 +90,16 @@ internal static class WorldRestoreCheck
   /// </summary>
   private static string? FindCatalogProblem(ThmCatalog? catalog)
   {
-    if (catalog is null) return "The world has no theme catalog.";
-    var result = ThemeCatalogValidation.Validate(catalog);
-    return result.Success ? null : $"The theme catalog is invalid: {result.Summary()}";
+    return catalog is null ? "The world has no theme catalog." : CatalogCheck.FindProblem(catalog);
   }
+
+  /// <summary>
+  /// Reports an entry the root builder needs and the catalog lacks. After the map phase nothing is built anymore, so nothing is
+  /// needed.
+  /// </summary>
+  private static string? FindNeedsProblem(LilWorld world) => world.Phase > EnPhase.Map
+    ? null
+    : MapBuilderRegistry.RootBuilder(world.Meta.Config!.Map.DebugOpts).FindCatalogProblem(world.Meta.Catalog!);
 
   /// <summary>Reports a phase that has nothing left to run, or that does not exist.</summary>
   private static string? FindPhaseProblem(LilWorld world)
