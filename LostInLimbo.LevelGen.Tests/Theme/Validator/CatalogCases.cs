@@ -176,6 +176,12 @@ internal static class CatalogCases
     new("back face closing an edge", CatalogComponentInvalid, "assets/door.secret",
       parts => Component(parts, 0, component => component with { Closes = EnOpeningEdges.MinU })),
     new("lining of fixed depth", CatalogComponentInvalid, "assets/door.secret", parts => Component(parts, 1, component => component with { Asset = "door.back" })),
+    new("two back faces", CatalogComponentInvalid, "assets/door.secret", parts => parts.Asset("door.secret", asset => asset with
+    {
+      Components = [.. asset.Components, new ThmOpeningComponent { Asset = "door.back", Place = EnOpeningPlace.Back }],
+    })),
+    new("face where the own model stands", CatalogComponentInvalid, "assets/door.secret",
+      parts => Component(parts, 0, component => component with { Place = EnOpeningPlace.Front })),
     new("unknown component", CatalogReferenceMissing, "assets/door.secret", parts => Component(parts, 0, component => component with { Asset = "door.gone" })),
     new("door as a component", CatalogAssetKindWrong, "assets/door.secret", parts => Component(parts, 0, component => component with { Asset = "door" })),
     new("dressing as a part of a window", CatalogAssetKindWrong, "assets/window",
@@ -196,6 +202,12 @@ internal static class CatalogCases
     }),
     new("twin with another clear size", CatalogMirrorDiffers, "assets/door",
       parts => parts.Asset("door.mirrored", asset => asset with { Mirror = null, Clear = new ThmClear(0.9f, 2f) })),
+    new("twin with another twin", CatalogMirrorDiffers, "assets/door", parts =>
+    {
+      // The third door has the first one's frame, so only the names are wrong.
+      parts.Assets["door.third"] = parts.Assets["door"] with { Mirror = null };
+      parts.Asset("door.mirrored", asset => asset with { Mirror = "door.third" });
+    }),
     new("twin for other boundaries", CatalogMirrorDiffers, "assets/door", parts => parts.Asset("door.mirrored",
       asset => asset with { Mirror = null, Fits = Valid.Fitting(EnOpeningKind.Doorway, EnBoundaryKind.Wall, EnBoundaryKind.Railing) })),
     new("component with fewer looks", CatalogVariantCountDiffers, "assets/door.secret",

@@ -28,17 +28,25 @@ internal static class DefaultsResolver
     merged.Add(theme.Defaults);
     if (subtheme != null && theme.Subthemes.TryGetValue(subtheme, out var subthemeData)) merged.Add(subthemeData.Defaults);
 
-    var knobKeys = new SortedSet<string>(theme.Knobs.Keys, StringComparer.Ordinal);
-    foreach (var key in knobKeys)
+    foreach (var value in KnobValues(theme, knobs)) merged.Add(value.Defaults);
+
+    if (zone != null && theme.Zones.TryGetValue(zone, out var zoneData)) merged.Add(zoneData.Defaults);
+    return merged.ToDefaults();
+  }
+
+  /// <summary>The values a theme's knobs have, in the order they apply: by knob key, ordinal.</summary>
+  /// <param name="theme">The theme.</param>
+  /// <param name="knobs">Chosen knob values; a knob not named here, or with an unknown value, takes its default value.</param>
+  /// <returns>One value per knob; a knob whose default value is unknown too is left out.</returns>
+  public static IEnumerable<ThmKnobValue> KnobValues(ThmTheme theme, IReadOnlyDictionary<string, string> knobs)
+  {
+    foreach (var key in new SortedSet<string>(theme.Knobs.Keys, StringComparer.Ordinal))
     {
       var knob = theme.Knobs[key];
       if ((knobs.TryGetValue(key, out var chosen) && knob.Values.TryGetValue(chosen, out var value))
         || knob.Values.TryGetValue(knob.Default, out value))
-        merged.Add(value.Defaults);
+        yield return value;
     }
-
-    if (zone != null && theme.Zones.TryGetValue(zone, out var zoneData)) merged.Add(zoneData.Defaults);
-    return merged.ToDefaults();
   }
 
   /// <summary>The panels for a boundary type: those listed for its key, otherwise those for its kind.</summary>

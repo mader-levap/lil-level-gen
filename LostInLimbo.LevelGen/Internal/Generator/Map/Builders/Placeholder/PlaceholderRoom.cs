@@ -111,15 +111,9 @@ internal static class PlaceholderRoom
 
   /// <summary>
   /// Door frame width at the sides and the top, in meters: the inset there is this plus what perpendicular boundaries
-  /// cover of the rect (<see cref="OpeningTrims"/>). The bottom inset is the threshold (<see cref="DoorThreshold"/>).
+  /// cover of the rect. The bottom inset is the threshold (<see cref="OpeningMargins"/>).
   /// </summary>
   public const float DoorInset = 0.1f;
-
-  /// <summary>Height of the door threshold above floors of the same height on both sides, in meters.</summary>
-  public const float ThresholdLift = 0.015f;
-
-  /// <summary>Largest difference of two floor tops still counted as the same height, in meters.</summary>
-  public const float FloorMatchTolerance = 0.001f;
 
   /// <summary>Row of the windows above the floor (a 1 m sill).</summary>
   public const int WindowRow = 1;
@@ -590,62 +584,16 @@ internal static class PlaceholderRoom
     var rect = new LilFaceRect(wall.Axis, wall.Plane, column.U, room.Min.Z, DoorWidth, DoorHeight);
     var map = context.Editor.Map;
     var space = map.Spaces[spaceId - 1];
-    var trim = OpeningTrims.Of(map, space, rect);
+    var margins = OpeningMargins.Of(map, space, rect, EnOpeningKind.Doorway);
     context.Editor.AddOpening(new LilOpeningSpec
     {
       SpaceId = spaceId,
       Rect = rect,
       Kind = EnOpeningKind.Doorway,
-      Inset = new LilInset(trim.MinU + DoorInset, DoorThreshold(map, space, rect), trim.MaxU + DoorInset, trim.MaxV + DoorInset),
+      Inset = new LilInset(margins.MinU + DoorInset, margins.MinV, margins.MaxU + DoorInset, margins.MaxV + DoorInset),
       FrameProtrusion = FrameProtrusion,
       PassableFrom = EnOpeningPass.Both,
     });
-  }
-
-  /// <summary>
-  /// Bottom inset (threshold height) of a door on a wall, from the floors of the cells in front of and behind its
-  /// bottom row. Both floors at the same height (within <see cref="FloorMatchTolerance"/>): <see cref="ThresholdLift"/>
-  /// above them. Different heights: halfway between them. One side without a floor: that side is ignored. No floor
-  /// on either side: 0. Deterministic; reads the map only.
-  /// </summary>
-  /// <remarks>
-  /// A floor is the boundary on a cell's floor face; its top is its plane plus half its thickness (slabs are centered
-  /// on their plane). A side's height is its highest floor top along the bottom row.
-  /// </remarks>
-  /// <param name="map">The map, for boundary thicknesses.</param>
-  /// <param name="space">The door's space.</param>
-  /// <param name="rect">The door's rect on a wall (axis X or Y; V is Z).</param>
-  /// <returns>The bottom inset, in meters above the rect's bottom edge; never negative.</returns>
-  internal static float DoorThreshold(LilMap map, LilSpace space, LilFaceRect rect)
-  {
-    var front = FloorTop(map, space, rect.GetCells(EnFaceSide.A), rect.MinV);
-    var back = FloorTop(map, space, rect.GetCells(EnFaceSide.B), rect.MinV);
-    float height;
-    if (front is { } a && back is { } b)
-      height = MathF.Abs(a - b) <= FloorMatchTolerance ? MathF.Max(a, b) + ThresholdLift : (a + b) / 2;
-    else if ((front ?? back) is { } only)
-      height = only + ThresholdLift;
-    else
-      return 0f;
-    return MathF.Max(0f, height);
-  }
-
-  /// <summary>
-  /// Highest floor top of the cells of a box on row <paramref name="z"/>, relative to <paramref name="z"/>; null when
-  /// none of them has a floor.
-  /// </summary>
-  private static float? FloorTop(LilMap map, LilSpace space, LilBox cells, int z)
-  {
-    float? top = null;
-    foreach (var cell in cells.Cells())
-    {
-      if (cell.Z != z) continue;
-      var face = space.GetFace(FaceAddressing.FaceOf(cell, EnMount.Floor).Face);
-      if (face.BoundaryType == 0) continue;
-      var height = map.BoundaryTypes[face.BoundaryType].Thickness / 2;
-      top = top is { } best ? MathF.Max(best, height) : height;
-    }
-    return top;
   }
 
   /// <summary>
@@ -655,13 +603,13 @@ internal static class PlaceholderRoom
   private static int AddWindow(LevelMapEditor editor, int spaceId, LilBox room, WallColumn column)
   {
     var rect = new LilFaceRect(column.Wall.Axis, column.Wall.Plane, column.U, room.Min.Z + WindowRow, 1, 1);
-    var trim = OpeningTrims.Of(editor.Map, editor.Map.Spaces[spaceId - 1], rect);
+    var margins = OpeningMargins.Of(editor.Map, editor.Map.Spaces[spaceId - 1], rect, EnOpeningKind.Window);
     return editor.AddOpening(new LilOpeningSpec
     {
       SpaceId = spaceId,
       Rect = rect,
       Kind = EnOpeningKind.Window,
-      Inset = new LilInset(trim.MinU + WindowInset, trim.MinV + WindowInset, trim.MaxU + WindowInset, trim.MaxV + WindowInset),
+      Inset = new LilInset(margins.MinU + WindowInset, margins.MinV + WindowInset, margins.MaxU + WindowInset, margins.MaxV + WindowInset),
       FrameProtrusion = FrameProtrusion,
       PassableFrom = EnOpeningPass.Both,
     });

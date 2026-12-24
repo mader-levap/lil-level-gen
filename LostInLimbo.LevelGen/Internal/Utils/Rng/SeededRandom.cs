@@ -76,6 +76,30 @@ internal sealed class SeededRandom
   }
 
   /// <summary>
+  /// Produces a non-negative random integer less than <paramref name="maxExclusive"/>, for ranges past <see cref="int"/>.
+  /// </summary>
+  /// <remarks>Not the same draw as <see cref="NextInt(int)"/> with an equal bound.</remarks>
+  /// <param name="maxExclusive">Upper bound, exclusive; must be positive.</param>
+  /// <returns>Value in <c>[0, maxExclusive)</c>. Unbiased.</returns>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxExclusive"/> is not positive.</exception>
+  public long NextLong(long maxExclusive)
+  {
+    if (maxExclusive < 1)
+      throw new ArgumentOutOfRangeException(nameof(maxExclusive), maxExclusive, "Upper bound must be positive.");
+
+    // Reject the lowest 2^64 mod range draws, so the rest is a whole number of ranges and the modulo is unbiased.
+    var range = (ulong)maxExclusive;
+    var rejected = unchecked(0UL - range) % range;
+    ulong draw;
+    do
+    {
+      draw = NextULong();
+    } while (draw < rejected);
+
+    return (long)(draw % range);
+  }
+
+  /// <summary>
   /// Produces the next uniform float in <c>[0, 1)</c> with 2^24 distinct values.
   /// </summary>
   /// <returns>Value in <c>[0, 1)</c>. Deterministic for the same seed and draw position.</returns>

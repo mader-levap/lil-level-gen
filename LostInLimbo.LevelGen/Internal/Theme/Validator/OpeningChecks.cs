@@ -39,7 +39,7 @@ internal static class OpeningChecks
           CheckOpeningFits(checks, path, asset);
           CheckComponents(checks, path, asset);
           CheckParts(checks, path, asset);
-          CheckMirror(checks, path, asset);
+          CheckMirror(checks, path, key, asset);
           if (!parts.Contains(key)) CheckMinimumSize(checks, path, asset);
           break;
         case EnThmAssetKind.OpeningPart:
@@ -51,7 +51,7 @@ internal static class OpeningChecks
           if (asset.Fits is { Dresses.Count: 0 }) checks.Error(EnIssueCode.CatalogAssetFitsInvalid, path, "Fits names no opening kind to dress.");
           if (asset.Anchor is { } anchor && !IsFraction(anchor)) ReportAnchor(checks, path, "Anchor", anchor);
           CheckParts(checks, path, asset);
-          CheckMirror(checks, path, asset);
+          CheckMirror(checks, path, key, asset);
           break;
       }
     }
@@ -139,6 +139,23 @@ internal static class OpeningChecks
         checks.Error(EnIssueCode.CatalogComponentInvalid, path, $"{name} (\"{component.Asset}\") stands through the wall but doesn't stretch along Y.");
       CheckVariantCount(checks, path, asset, component.Asset, part);
     }
+    CheckOutlinePlaces(checks, path, asset);
+  }
+
+  /// <summary>
+  /// Check that at most one piece on the opening's outline stands at each place: its own model and the components without an
+  /// anchor, those through the wall aside. Two would always overlap, so the asset would fit no wall.
+  /// </summary>
+  private static void CheckOutlinePlaces(CatalogChecks checks, string path, ThmAsset asset)
+  {
+    var taken = new Dictionary<EnOpeningPlace, string> { [asset.Place] = "its own model" };
+    for (var index = 0; index < asset.Components.Count; index++)
+    {
+      var component = asset.Components[index];
+      if (component.Anchor != null || component.Place == EnOpeningPlace.Through || taken.TryAdd(component.Place, $"component {index}")) continue;
+      checks.Error(EnIssueCode.CatalogComponentInvalid, path,
+        $"component {index} stands at the same place ({component.Place}) as {taken[component.Place]}, so they always overlap.");
+    }
   }
 
   /// <summary>Check the assets of a joined row.</summary>
@@ -159,10 +176,12 @@ internal static class OpeningChecks
   }
 
   /// <summary>Check that a mirrored twin can stand in for its asset: the same size, place and fit, with left and right swapped.</summary>
-  private static void CheckMirror(CatalogChecks checks, string path, ThmAsset asset)
+  private static void CheckMirror(CatalogChecks checks, string path, string ownKey, ThmAsset asset)
   {
     if (asset.Mirror is not { } key || checks.FindAsset(path, key, asset.Kind, "mirrored twin") is not { } twin) return;
     CheckVariantCount(checks, path, asset, key, twin);
+    if (twin.Mirror is { } back && back != ownKey && back != key)
+      checks.Error(EnIssueCode.CatalogMirrorDiffers, path, $"its mirrored twin \"{key}\" names a third asset, \"{back}\", as its own twin.");
     var differences = new List<string>();
     if (!HaveSameFits(asset, twin)) differences.Add("Fits");
     if (asset.Kind == EnThmAssetKind.Opening)

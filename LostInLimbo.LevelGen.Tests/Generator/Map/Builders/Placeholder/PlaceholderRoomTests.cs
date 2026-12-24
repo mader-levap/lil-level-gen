@@ -281,7 +281,7 @@ public sealed class PlaceholderRoomTests
           Assert.True(door.FrameProtrusion == PlaceholderRoom.FrameProtrusion, $"Seed {seed}: door frame {door.FrameProtrusion}.");
 
           // Assert: The threshold sits just above the inside floor (the outside has none).
-          var threshold = PlaceholderRoom.SlabThickness / 2 + PlaceholderRoom.ThresholdLift;
+          var threshold = PlaceholderRoom.SlabThickness / 2 + OpeningMargins.ThresholdLift;
           Assert.True(MathF.Abs(door.Inset.MinV - threshold) < 1e-5f, $"Seed {seed}: threshold {door.Inset.MinV}, expected {threshold}.");
           Assert.True(door is { PassableFrom: EnOpeningPass.Both, PassageId: 0, Secret: false }, $"Seed {seed}: door passage data.");
         }
@@ -663,96 +663,6 @@ public sealed class PlaceholderRoomTests
 
       // Assert: Over the seeds both outcomes occur.
       Assert.True(joinedPairs > 0 && separatePairs > 0, $"Joined pairs {joinedPairs}, separate neighbor pairs {separatePairs}.");
-    }
-  }
-
-  #endregion
-
-  #region Door threshold
-
-  /// <summary>The height of a door's threshold over the floors on both sides.</summary>
-  public sealed class DoorThresholdTests
-  {
-    /// <summary>Tolerance of float comparisons.</summary>
-    private const float Tolerance = 1e-5f;
-
-    /// <summary>Thicknesses of the thin and thick slab types, meters.</summary>
-    private const float Thin = 0.2f, Thick = 0.4f;
-
-    /// <summary>A 1×2 door on plane X = 0: cell (−1, 0, 0) is in front (side A), cell (0, 0, 0) behind (side B).</summary>
-    private static readonly LilFaceRect DoorRect = new(EnDimension.X, 0, 0, 0, 1, 2);
-
-    /// <summary>
-    /// A space owning cells (−1..0, 0, 0..1) with the given floors (slab thickness, or null for none) in front of and
-    /// behind <see cref="DoorRect"/>; returns the threshold.
-    /// </summary>
-    private static float Threshold(float? front, float? back)
-    {
-      var editor = new LevelMapEditor(new LilMap(), 1);
-      var space = editor.AddSpace();
-      var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["s.room"] });
-      editor.FillOwners(space, new LilBox(new LilPoint(-1, 0, 0), new LilPoint(2, 1, 2)), area);
-      AddFloor(editor, space, -1, front);
-      AddFloor(editor, space, 0, back);
-      return PlaceholderRoom.DoorThreshold(editor.Map, editor.Map.Spaces[space - 1], DoorRect);
-    }
-
-    /// <summary>A slab floor of a thickness under cell (x, 0, 0); nothing when the thickness is null.</summary>
-    private static void AddFloor(LevelMapEditor editor, int space, int x, float? thickness)
-    {
-      if (thickness is not { } value) return;
-      var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec
-      {
-        Key = $"slab.{value}", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = value,
-      });
-      editor.FillFaces(space, new LilFaceRect(EnDimension.Z, 0, x, 0, 1, 1), new LilFace(slab, 0, 0, 0));
-    }
-
-    [Fact]
-    public void DoorThreshold_SameFloors_IsJustAboveThem()
-    {
-      // Act: Equal floors on both sides.
-      var threshold = Threshold(Thin, Thin);
-
-      // Assert: Floor top plus the lift.
-      var expected = Thin / 2 + PlaceholderRoom.ThresholdLift;
-      Assert.True(MathF.Abs(threshold - expected) < Tolerance, $"Threshold {threshold}, expected {expected}.");
-    }
-
-    [Theory]
-    [InlineData(Thin, Thick)]
-    [InlineData(Thick, Thin)]
-    public void DoorThreshold_DifferentFloors_IsHalfwayBetweenThem(float front, float back)
-    {
-      // Act: Floors of different heights.
-      var threshold = Threshold(front, back);
-
-      // Assert: Halfway between the two floor tops, whichever side is higher.
-      var expected = (front / 2 + back / 2) / 2;
-      Assert.True(MathF.Abs(threshold - expected) < Tolerance, $"Front {front}, back {back}: threshold {threshold}, expected {expected}.");
-    }
-
-    [Theory]
-    [InlineData(Thick, null)]
-    [InlineData(null, Thick)]
-    public void DoorThreshold_OneFloorMissing_UsesTheOther(float? front, float? back)
-    {
-      // Act: A floor on one side only.
-      var threshold = Threshold(front, back);
-
-      // Assert: The present floor's top plus the lift.
-      var expected = Thick / 2 + PlaceholderRoom.ThresholdLift;
-      Assert.True(MathF.Abs(threshold - expected) < Tolerance, $"Front {front}, back {back}: threshold {threshold}, expected {expected}.");
-    }
-
-    [Fact]
-    public void DoorThreshold_NoFloors_IsZero()
-    {
-      // Act: No floor on either side.
-      var threshold = Threshold(null, null);
-
-      // Assert: No threshold.
-      Assert.True(threshold == 0f, $"Threshold {threshold}, expected 0.");
     }
   }
 

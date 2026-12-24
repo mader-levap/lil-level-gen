@@ -207,6 +207,65 @@ public sealed class SeededRandomTests
     }
   }
 
+  /// <summary>Sub-suite covering bounded long draws.</summary>
+  public sealed class NextLongTests
+  {
+    [Theory]
+    [InlineData(0L)]
+    [InlineData(-5L)]
+    [InlineData(long.MinValue)]
+    public void NextLong_WithNonPositiveBound_ThrowsArgumentOutOfRangeException(long maxExclusive)
+    {
+      // Act/Assert: No value is below such a bound.
+      Assert.Throws<ArgumentOutOfRangeException>("maxExclusive", () => new SeededRandom(1).NextLong(maxExclusive));
+    }
+
+    [Theory]
+    [InlineData(1L)]
+    [InlineData(6L)]
+    [InlineData(5_000_000_000L)]
+    [InlineData(long.MaxValue)]
+    public void NextLong_WithSameSeed_ProducesIdenticalValuesWithinRange(long maxExclusive)
+    {
+      // Arrange: Two generators of one seed.
+      var (first, second) = (new SeededRandom(42), new SeededRandom(42));
+
+      // Act: Draw from both.
+      var draws = Enumerable.Range(0, 500).Select(_ => first.NextLong(maxExclusive)).ToArray();
+      var again = Enumerable.Range(0, 500).Select(_ => second.NextLong(maxExclusive)).ToArray();
+
+      // Assert: The same draws, all in range.
+      Assert.Equal(draws, again);
+      Assert.All(draws, draw => Assert.InRange(draw, 0, maxExclusive - 1));
+    }
+
+    [Fact]
+    public void NextLong_WithBoundPastInt_ReachesPastInt()
+    {
+      // Act: Draw below twice the range of an int.
+      var random = new SeededRandom(7);
+      var draws = Enumerable.Range(0, 200).Select(_ => random.NextLong(2L * int.MaxValue)).ToArray();
+
+      // Assert: Both halves are drawn.
+      Assert.True(draws.Any(draw => draw > int.MaxValue) && draws.Any(draw => draw < int.MaxValue), "Draws must cover the whole range.");
+    }
+
+    [Fact]
+    public void NextLong_WithBoundThatDoesNotDivideTheDraws_IsUnbiased()
+    {
+      // Arrange: 2^64 is 2 2/3 of these ranges, so a plain modulo would favor the lower part.
+      const long bound = 3L << 61;
+      const int count = 30_000;
+      var random = new SeededRandom(3);
+
+      // Act: Count the draws in the lower third.
+      var lower = Enumerable.Range(0, count).Count(_ => random.NextLong(bound) < bound / 3);
+
+      // Assert: About a third (a plain modulo gives 0.375).
+      Assert.InRange(lower / (double)count, 0.31, 0.36);
+    }
+  }
+
   /// <summary>Sub-suite covering bounded float draws.</summary>
   public sealed class NextFloatTests
   {
