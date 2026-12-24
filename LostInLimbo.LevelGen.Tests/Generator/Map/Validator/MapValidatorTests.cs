@@ -305,7 +305,8 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The child and the removed parent are the subjects.
-      IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Area(TestMaps.FullyPopulated.Hall), LilIssueSubject.Area(TestMaps.FullyPopulated.RemovedArea));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Area(TestMaps.FullyPopulated.Hall),
+        LilIssueSubject.Area(TestMaps.FullyPopulated.RemovedArea));
     }
 
     [Fact]
@@ -395,7 +396,8 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The portal and the space are the subjects.
-      Assert.Contains("To.SpaceId", IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Portal(1), LilIssueSubject.Space(2)).Message);
+      Assert.Contains("To.SpaceId",
+        IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.Portal(1), LilIssueSubject.Space(2)).Message);
     }
 
     [Fact]
@@ -422,7 +424,8 @@ public sealed class MapValidatorTests
       // Arrange: One of the first piece's finishes is past the finish table.
       var map = ValidMap();
       var bad = (ushort)map.Finishes.Count;
-      map.Pieces[0].Finishes = axis switch { "X" => new LilPieceFinishes(bad, 0, 0), "Y" => new LilPieceFinishes(0, bad, 0), _ => new LilPieceFinishes(0, 0, bad) };
+      map.Pieces[0].Finishes =
+        axis switch { "X" => new LilPieceFinishes(bad, 0, 0), "Y" => new LilPieceFinishes(0, bad, 0), _ => new LilPieceFinishes(0, 0, bad) };
 
       // Act: Validate it.
       var result = Validate(map);
@@ -579,7 +582,8 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The cell and the area are the subjects.
-      IssueAssert.SingleIssue(result, EnIssueCode.MapGridReferenceRemoved, LilIssueSubject.Cell(1, cell), LilIssueSubject.Area(TestMaps.FullyPopulated.RemovedArea));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapGridReferenceRemoved, LilIssueSubject.Cell(1, cell),
+        LilIssueSubject.Area(TestMaps.FullyPopulated.RemovedArea));
     }
 
     [Fact]
@@ -672,7 +676,8 @@ public sealed class MapValidatorTests
       var result = Validate(map);
 
       // Assert: The link and the removed entity are the subjects.
-      Assert.Contains("link 1 A", IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.ObjectLink(1), LilIssueSubject.Entity(4)).Message);
+      Assert.Contains("link 1 A",
+        IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.ObjectLink(1), LilIssueSubject.Entity(4)).Message);
     }
 
     [Theory]
@@ -753,7 +758,7 @@ public sealed class MapValidatorTests
     }
 
     [Fact]
-    public void Validate_JoinedOpeningsThatAreNotNeighbours_ReportsMapObjectLinkInvalid()
+    public void Validate_JoinedOpeningsThatAreNotNeighbors_ReportsMapObjectLinkInvalid()
     {
       // Arrange: The link joins the doorway (plane X = 0) and the window (plane Y = −2).
       var map = ValidMap();
@@ -773,7 +778,8 @@ public sealed class MapValidatorTests
     {
       // Arrange: The fixture as built: removed link 2 names removed entity 4.
       var map = ValidMap();
-      Assert.True(map.ObjectLinks[1] is { Removed: true } link && link.A == LilMapObjectRef.Entity(4) && map.Entities[3].Removed, "Fixture changed: link 2 no longer names removed entity 4.");
+      Assert.True(map.ObjectLinks[1] is { Removed: true } link && link.A == LilMapObjectRef.Entity(4) && map.Entities[3].Removed,
+        "Fixture changed: link 2 no longer names removed entity 4.");
 
       // Act: Validate it.
       var result = Validate(map);
@@ -853,18 +859,18 @@ public sealed class MapValidatorTests
   public sealed class CancellationTests
   {
     [Fact]
-    public void Validate_WithCancelledToken_Throws()
+    public void Validate_WithCanceledToken_Throws()
     {
-      // Arrange: An already cancelled token.
+      // Arrange: An already canceled token.
       using var source = new CancellationTokenSource();
       source.Cancel();
 
-      // Act/Assert: Cancelled before any check.
+      // Act/Assert: Canceled before any check.
       Assert.ThrowsAny<OperationCanceledException>(() => new MapValidator(ValidMap(), CnfValidMapOpt.Default).Validate(source.Token));
     }
 
     [Fact]
-    public void Validate_CancelledAfterFirstStage_StopsBeforeSecond()
+    public void Validate_CanceledAfterFirstStage_StopsBeforeSecond()
     {
       // Arrange: A hook that records stages and cancels after the first.
       using var source = new CancellationTokenSource();

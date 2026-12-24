@@ -16,13 +16,13 @@ public sealed class SeedDerivationTests
     [Fact]
     public void Mix_WithZero_MatchesCanonicalSplitMix64Reference()
     {
-      // Arrange: SplitMix64(0) is a well-known reference value from the original paper.
+      // Arrange: The well-known first output of SplitMix64 seeded with 0.
       const long expected = unchecked((long)0xE220A8397B1DCDAFUL);
 
       // Act: Mix the zero input.
       var mixed = SeedDerivation.Mix(0);
 
-      // Assert: Output matches the published SplitMix64 result.
+      // Assert: Output matches the reference value.
       Assert.Equal(expected, mixed);
     }
 

@@ -4,7 +4,8 @@ namespace LostInLimbo.LevelGen.Tests.Data.Config.Map.Validator;
 
 /// <summary>
 /// Tests validation of the map validator option record <see cref="CnfValidMapOpt"/>:
-/// every flag value is usable, and the issue cap must not be negative.
+/// every flag value is usable, the issue cap must not be negative, and the opening minimums must be finite and
+/// not negative.
 /// </summary>
 public sealed class CnfValidMapOptTests
 {
@@ -23,7 +24,7 @@ public sealed class CnfValidMapOptTests
   [Fact]
   public void CnfValidMapOpt_Default_CapsIssuesAtDefaultValue()
   {
-    // Assert: The documented default cap.
+    // Act/Assert: The documented default cap.
     Assert.Equal(20, CnfValidMapOpt.Default.MaxIssuesPerCode);
     Assert.Equal(CnfValidMapOpt.DefaultMaxIssuesPerCode, CnfValidMapOpt.Default.MaxIssuesPerCode);
   }
@@ -48,7 +49,7 @@ public sealed class CnfValidMapOptTests
   [Fact]
   public void CnfValidMapOpt_Default_OpeningMinimumsAreTheDocumentedValues()
   {
-    // Assert: The defaults equal their constants, and validate.
+    // Act/Assert: The defaults equal their constants, and validate.
     var options = CnfValidMapOpt.Default;
     Assert.True(options.MinWindowGlass == CnfValidMapOpt.DefaultMinWindowGlass && options.MinWalkWidth == CnfValidMapOpt.DefaultMinWalkWidth
       && options.MinWalkHeight == CnfValidMapOpt.DefaultMinWalkHeight && options.MinCrawlSize == CnfValidMapOpt.DefaultMinCrawlSize,

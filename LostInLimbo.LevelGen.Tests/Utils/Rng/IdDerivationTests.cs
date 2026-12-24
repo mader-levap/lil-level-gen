@@ -75,7 +75,7 @@ public sealed class IdDerivationTests
     [Fact]
     public void Derive_WithSubChannel_DiffersPerSubChannelAndSalt()
     {
-      // Arrange: Neighbouring sub-channels under two salts.
+      // Arrange: Neighboring sub-channels under two salts.
       const long Seed = 1234;
       var ids = new HashSet<Guid>();
 

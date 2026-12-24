@@ -109,7 +109,7 @@ public sealed class WorldCopyTests
     // Act: Copy it.
     var copy = WorldCopy.Copy(source);
 
-    // Assert: Equal, the inner boxes included.
+    // Assert: Equal, the inner boxes and the stairs' outer box included.
     Assert.NotNull(copy);
     DeepAssert.Equal(source, copy);
     Assert.True(copy.Map.Features.Any(feature => feature.InnerMin == new Vector3(0f, 0.1f, 0f)), "The stairs' inner box must be copied.");
@@ -257,7 +257,7 @@ public sealed class WorldCopyTests
   [Fact]
   public void Copy_KeepsMeta_WithoutSharingIt()
   {
-    // Arrange: A world with both.
+    // Arrange: A world with both meta values, properties and config.
     var source = PopulatedWorld();
     source.Meta.Props = new PropMain { TextSeed = "mordor", Difficulty = 3 };
     source.Meta.Config = LevelGenConfig.Execute(source.Meta.Props);
@@ -285,7 +285,7 @@ public sealed class WorldCopyTests
     // Arrange: A world with data on every copy-relevant surface.
     var source = PopulatedWorld();
 
-    // Act: Mutate every mutable surface of the copy.
+    // Act: Mutate the copy's graph, stats and phase.
     var copy = WorldCopy.Copy(source);
     Assert.NotNull(copy);
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Tests.Utils;
@@ -79,9 +80,19 @@ public sealed class ConfigChecksTests
     [Fact]
     public void FiniteWithin_FormatsBoundsInvariantly()
     {
-      // Act/Assert: Fractional bounds use a dot whatever the current culture.
-      var error = Assert.Throws<ArgumentOutOfRangeException>(() => ConfigChecks.FiniteWithin(3f, 0.5f, 2.5f, "Value"));
-      Assert.Contains("[0.5, 2.5]", error.Message);
+      // Arrange: A culture with a decimal comma.
+      var previousCulture = CultureInfo.CurrentCulture;
+      CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+      try
+      {
+        // Act/Assert: Fractional bounds use a dot whatever the current culture.
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() => ConfigChecks.FiniteWithin(3f, 0.5f, 2.5f, "Value"));
+        Assert.Contains("[0.5, 2.5]", error.Message);
+      }
+      finally
+      {
+        CultureInfo.CurrentCulture = previousCulture;
+      }
     }
   }
 

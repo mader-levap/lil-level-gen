@@ -13,7 +13,7 @@ namespace LostInLimbo.LevelGen.Tests.Prop;
 /// <summary>
 /// Tests full configuration generation from a property dataset, grouped into suites by
 /// concern: constructor validation, reproducibility via the injectable <see cref="PropData"/>
-/// seam, output structure, difficulty-driven ranges, clock-seeded behavior, and edge cases.
+/// seam, output structure, difficulty-driven ranges, the source of the seeds and many themes.
 /// </summary>
 public sealed class ConfigGeneratorTests
 {
@@ -143,7 +143,7 @@ public sealed class ConfigGeneratorTests
       // Act: Generate from a default-shaped property dataset.
       var config = CreateGenerator(42).Execute();
 
-      // Act/Assert: The generated configuration validates end to end.
+      // Assert: The generated configuration validates end to end.
       config.Validate();
     }
 
@@ -187,7 +187,8 @@ public sealed class ConfigGeneratorTests
       var (sizeMin, sizeMax) = ConfigGenerator.ResolveSizeRange(difficulty);
       Assert.InRange(config.Graph.Size, sizeMin, sizeMax);
       Assert.InRange(config.Graph.Connectivity, 0, GraphResolverExpect.MaxConnectivity(config.Graph.Size, difficulty));
-      Assert.InRange(config.Graph.Complexity, GraphResolverExpect.MinComplexity(config.Graph.Size, difficulty), GraphResolverExpect.MaxComplexity(config.Graph.Size, difficulty));
+      Assert.InRange(config.Graph.Complexity, GraphResolverExpect.MinComplexity(config.Graph.Size, difficulty),
+        GraphResolverExpect.MaxComplexity(config.Graph.Size, difficulty));
       Assert.InRange(config.Graph.ProcOpts.RelSecrets.Amount, 0, GraphResolverExpect.MaxSecretAmount(config.Graph.Size, difficulty));
       Assert.InRange(config.Graph.ProcOpts.NodeObjectives.GoalAmount, 1, GraphResolverExpect.MaxGoalAmount(config.Graph.Size, difficulty));
       Assert.InRange(config.Graph.ProcOpts.NodeObjectives.OptGoalAmount, 0, GraphResolverExpect.MaxOptGoalAmount(config.Graph.Size, difficulty));
@@ -417,8 +418,8 @@ public sealed class ConfigGeneratorTests
     [Fact]
     public void Execute_WithoutTextSeed_UsesClockForGeneralSeed()
     {
-      // Arrange: Property dataset without a text seed; capture the clock window around
-      // generation so the fallback seed can be bracketed.
+      // Act: Generate from a property dataset without a text seed, capturing the clock window
+      // around generation so the fallback seed can be bracketed.
       var before = DateTime.UtcNow.Ticks;
       var config = new ConfigGenerator(PropMain.Default).Execute();
       var after = DateTime.UtcNow.Ticks;

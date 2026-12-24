@@ -84,7 +84,7 @@ public sealed class ObjectLinkRulesTests
   [Fact]
   public void Cascades_OnlyBound()
   {
-    // Assert: Bound removes both ends; Joined and None do not.
+    // Act/Assert: Bound removes both ends; Joined and None do not.
     Assert.True(ObjectLinkRules.Cascades(EnObjectLinkKind.Bound), "Bound does not cascade.");
     Assert.False(ObjectLinkRules.Cascades(EnObjectLinkKind.Joined), "Joined cascades.");
     Assert.False(ObjectLinkRules.Cascades(EnObjectLinkKind.None), "None cascades.");

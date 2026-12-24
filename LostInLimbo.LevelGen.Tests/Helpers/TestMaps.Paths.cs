@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelGen.Tests.Helpers;
 
+/// <summary>The room of the walking path tests.</summary>
 internal static partial class TestMaps
 {
   /// <summary>
@@ -62,7 +63,7 @@ internal static partial class TestMaps
       return editor;
     }
 
-    /// <summary>Spec of a prop standing on the floor of a cell, at its centre.</summary>
+    /// <summary>Spec of a prop standing on the floor of a cell, at its center.</summary>
     public static LilEntitySpec OnFloor(ushort type, LilPoint cell) => new()
     {
       Kind = EnEntityKind.Prop, Type = type, SpaceId = Space, Position = new Vector3(cell.X + 0.5f, cell.Y + 0.5f, cell.Z),

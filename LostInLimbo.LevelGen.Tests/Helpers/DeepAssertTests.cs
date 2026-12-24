@@ -13,7 +13,7 @@ public sealed class DeepAssertTests
 {
   #region Sample types
 
-  /// <summary>Sample mutable leaf object.</summary>
+  /// <summary>Sample mutable object.</summary>
   public sealed record Item
   {
     /// <summary>Name.</summary>
@@ -260,7 +260,7 @@ public sealed class DeepAssertTests
     [Fact]
     public void Equal_DifferentPublicProperty_IsStillReported()
     {
-      // Act/Assert: The special case still compares Id, Removed and Bounds.
+      // Act/Assert: The special case still compares public properties, here Id.
       var exception = Assert.Throws<XunitException>(() => DeepAssert.Equal(new LilSpace { Id = 1 }, new LilSpace { Id = 2 }));
       Assert.Contains("$.Id", exception.Message);
     }

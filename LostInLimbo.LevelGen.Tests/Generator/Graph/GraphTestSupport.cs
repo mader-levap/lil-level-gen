@@ -17,7 +17,7 @@ using LostInLimbo.LevelGen.Internal.Prop;
 namespace LostInLimbo.LevelGen.Tests.Generator.Graph;
 
 /// <summary>
-/// Shared helpers for graph tests: a factory-driven build runner and graph queries over
+/// Shared helpers for graph tests: config and graph pipeline runs, a factory-driven build runner and queries over
 /// <see cref="LilGraph"/> results.
 /// </summary>
 /// <remarks>
@@ -101,7 +101,7 @@ internal static class GraphTestSupport
   }
 
   /// <summary>
-  /// Create default graph builder configuration for given enum.
+  /// Creates the default graph builder configuration for the given builder.
   /// </summary>
   /// <param name="builder">Builder to use.</param>
   /// <returns>Default builder config selecting <paramref name="builder"/>, with that builder's default sub-config.</returns>

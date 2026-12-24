@@ -8,10 +8,10 @@ namespace LostInLimbo.LevelGen.Tests.Pictures.Drawing;
 /// </summary>
 public sealed class BrowserPngTests : IDisposable
 {
-  /// <summary>Folder of this test, removed afterwards.</summary>
+  /// <summary>Folder of this test, removed afterward.</summary>
   private readonly string _folder = Directory.CreateTempSubdirectory("lil-pictures-").FullName;
 
-  /// <summary>The variable's value before the test, restored afterwards.</summary>
+  /// <summary>The variable's value before the test, restored afterward.</summary>
   private readonly string? _browserBefore = Environment.GetEnvironmentVariable(BrowserPng.BrowserVariable);
 
   /// <inheritdoc/>
@@ -24,16 +24,16 @@ public sealed class BrowserPngTests : IDisposable
   [Fact]
   public void TryRender_ChosenBrowserMissing_NamesItAndLeavesNoOldPng()
   {
-    // Arrange: a PNG of an earlier run, and a browser path that leads nowhere.
+    // Arrange: A PNG of an earlier run, and a browser path that leads nowhere.
     var browser = Path.Combine(_folder, "no-browser.exe");
     var (svg, png) = (Path.Combine(_folder, "x.svg"), Path.Combine(_folder, "x.png"));
     File.WriteAllText(png, "old");
     Environment.SetEnvironmentVariable(BrowserPng.BrowserVariable, browser);
 
-    // Act
+    // Act: Try to make the PNG.
     var problem = BrowserPng.TryRender(svg, png, 10, 10);
 
-    // Assert: the message says what is wrong, and the old PNG can't pass for the new one.
+    // Assert: The message says what is wrong, and the old PNG can't pass for the new one.
     Assert.True(problem is not null && problem.Contains(browser) && problem.Contains(BrowserPng.BrowserVariable), $"Problem: {problem ?? "none"}.");
     Assert.False(File.Exists(png), "The old PNG is still there.");
   }

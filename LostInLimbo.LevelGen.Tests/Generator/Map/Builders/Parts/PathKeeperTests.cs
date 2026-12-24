@@ -23,7 +23,7 @@ public sealed class PathKeeperTests
   /// <summary>Type key prefix the tests pass.</summary>
   private const string Prefix = "test.";
 
-  /// <summary>Tolerance of metre comparisons.</summary>
+  /// <summary>Tolerance of meter comparisons.</summary>
   private const float Tolerance = 1e-4f;
 
   /// <summary>A floor cell of the room.</summary>
@@ -92,7 +92,7 @@ public sealed class PathKeeperTests
       var map = editor.Map;
       Join(editor, At(0, 2), At(SizeX - 1, 2));
 
-      // Assert: Its type is a body box inset on every side, its local +Y turned along +X; its pivot is the run's centre.
+      // Assert: Its type is a body box inset on every side, its local +Y turned along +X; its pivot is the run's center.
       var reservation = Assert.Single(Reservations(map));
       var type = map.EntityTypes[reservation.Type];
       var inset = PathKeeper.Inset;
@@ -527,9 +527,9 @@ public sealed class PathKeeperTests
     }
 
     [Fact]
-    public void Join_WhenCancelled_ThrowsOperationCanceledException()
+    public void Join_WhenCanceled_ThrowsOperationCanceledException()
     {
-      // Arrange: A cancelled token.
+      // Arrange: A canceled token.
       var editor = CreateEditor();
       using var source = new CancellationTokenSource();
       source.Cancel();

@@ -9,7 +9,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Graph;
 /// </summary>
 public sealed class GraphTestAssertTests
 {
-  /// <summary><see cref="GraphTestAssert.AssertDeterministic"/>.</summary>
+  /// <summary>Tests <see cref="GraphTestAssert.AssertDeterministic"/>.</summary>
   public sealed class AssertDeterministicTests
   {
     [Fact]
@@ -42,7 +42,7 @@ public sealed class GraphTestAssertTests
     }
   }
 
-  /// <summary><see cref="GraphTestAssert.AssertSeedsVary"/>.</summary>
+  /// <summary>Tests <see cref="GraphTestAssert.AssertSeedsVary"/>.</summary>
   public sealed class AssertSeedsVaryTests
   {
     [Fact]

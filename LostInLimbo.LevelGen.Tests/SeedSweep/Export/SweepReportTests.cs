@@ -252,11 +252,11 @@ public sealed class SweepReportTests
   [Fact]
   public void BuildCsv_OrdinarySeed_IsNotQuoted()
   {
-    // Arrange
+    // Arrange: A run with a plain seed.
     var record = Run(1, 0.2);
     record.Seed = "sweep-1";
 
-    // Act
+    // Act: Build the CSV.
     var csv = SweepReport.BuildCsv([record]);
 
     // Assert: Quotes appear only where they are needed.
@@ -273,7 +273,7 @@ public sealed class SweepReportTests
     var record = Run(1, 0.2);
     record.Error($"exception: out of range{lineBreak}Actual value");
 
-    // Act
+    // Act: Build the main report.
     var report = SweepReport.BuildReports(new SweepResult([record], []), TimeSpan.FromSeconds(1), "").Main;
 
     // Assert: One row holds the whole message.
@@ -294,7 +294,8 @@ public sealed class SweepReportTests
     // Assert: Main has its sections and none of the others.
     foreach (var section in new[] { "## Errors (by kind)", "## Warnings (count of runs)", "## Timing" })
       Assert.True(reports.Main.Contains(section), $"Main report lacks {section}.");
-    foreach (var section in new[] { "## Per difficulty (means)", "## Shortfalls / suspicious", "## By builder", "## Connectivity fulfillment", "## Map (means)", "- Builders:" })
+    foreach (var section in new[] { "## Per difficulty (means)", "## Shortfalls / suspicious", "## By builder", "## Connectivity fulfillment", "## Map (means)",
+      "- Builders:" })
       Assert.False(reports.Main.Contains(section), $"Main report holds {section}.");
   }
 
@@ -367,7 +368,8 @@ public sealed class SweepReportTests
 
     // Assert: The map columns, sizes first.
     Assert.Contains(",Builder,MapBuilder,", header);
-    Assert.Contains("MapSizeX,MapSizeY,MapSizeZ,MapSpaces,MapAreas,MapChunks,MapCellsOwned,MapCellsInUse,MapSurface,MapSurfaceWalkable,MapEntities,MapPieces", header);
+    Assert.Contains("MapSizeX,MapSizeY,MapSizeZ,MapSpaces,MapAreas,MapChunks,MapCellsOwned,MapCellsInUse,MapSurface,MapSurfaceWalkable,MapEntities,MapPieces",
+      header);
   }
 
   /// <summary>Two generated runs at difficulty 0 with a map: 3 areas (suspicious) and 5 areas (exactly the threshold, not suspicious).</summary>

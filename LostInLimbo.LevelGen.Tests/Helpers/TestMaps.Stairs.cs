@@ -6,6 +6,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelGen.Tests.Helpers;
 
+/// <summary>The storey of the staircase tests.</summary>
 internal static partial class TestMaps
 {
   /// <summary>
@@ -21,7 +22,7 @@ internal static partial class TestMaps
     /// <summary>The space and the area.</summary>
     public const int Space = 1, Hall = 1;
 
-    /// <summary>Slab thickness, metres.</summary>
+    /// <summary>Slab thickness, meters.</summary>
     public const float SlabThickness = 0.25f;
 
     /// <summary>Boundary type index of the slab.</summary>

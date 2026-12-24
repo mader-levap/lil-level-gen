@@ -24,7 +24,8 @@ namespace LostInLimbo.LevelGen.Tests.Helpers;
 /// compares its public properties, then its internal chunk grids over the union of chunk keys, with a
 /// missing chunk equal to an all-default one (the internal sorted-keys cache is ignored), then its internal
 /// chunk revisions in key order.
-/// <see cref="NoSharedReferences"/> also checks that a copied space shares no grid, chunk or chunk array.
+/// <see cref="NoSharedReferences"/> also checks that a copied space shares no grid, chunk, chunk array or chunk
+/// revisions.
 /// </para>
 /// </remarks>
 internal static class DeepAssert
@@ -92,7 +93,8 @@ internal static class DeepAssert
   /// <param name="visited">Cycle guard.</param>
   private static void CompareLists(IList expected, IList actual, string path, HashSet<object> visited)
   {
-    if (expected.Count != actual.Count) Fail($"{path}.Count", expected.Count.ToString(CultureInfo.InvariantCulture), actual.Count.ToString(CultureInfo.InvariantCulture));
+    if (expected.Count != actual.Count)
+      Fail($"{path}.Count", expected.Count.ToString(CultureInfo.InvariantCulture), actual.Count.ToString(CultureInfo.InvariantCulture));
     for (var index = 0; index < expected.Count; index++)
       CompareNode(expected[index], actual[index], $"{path}[{index}]", visited);
   }
@@ -153,7 +155,7 @@ internal static class DeepAssert
   /// <param name="expected">Expected grid.</param>
   /// <param name="actual">Actual grid.</param>
   /// <param name="path">Path of the grid.</param>
-  /// <param name="visited">Cycle guard.</param>
+  /// <param name="visited">Cycle guard; not used here, since every chunk key is visited once.</param>
   /// <param name="compareChunks">Compares the contents of two chunks (either may be null).</param>
   private static void CompareGrid<TChunk>(
     LilChunkGrid<TChunk> expected, LilChunkGrid<TChunk> actual, string path, HashSet<object> visited,
@@ -238,7 +240,7 @@ internal static class DeepAssert
     }
   }
 
-  /// <summary>Checks that two spaces share no grid, chunk or chunk array.</summary>
+  /// <summary>Checks that two spaces share no grid, chunk, chunk array or chunk revisions.</summary>
   /// <param name="source">Source space.</param>
   /// <param name="copy">Copied space.</param>
   /// <param name="path">Path of the space.</param>

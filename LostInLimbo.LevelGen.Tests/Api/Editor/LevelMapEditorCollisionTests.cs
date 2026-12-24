@@ -29,7 +29,7 @@ public sealed class LevelMapEditorCollisionTests
 
   /// <summary>
   /// <see cref="TestMaps.HallGarden"/> (Hall owns (0..3, 0..3, 0..1), Garden (4..5, 0..3, 0..1), brick wall on
-  /// plane X = 4) made into a furnished-ready room: a slab floor on plane Z = 0 under both areas, a brick
+  /// plane X = 4) made into a room ready to furnish: a slab floor on plane Z = 0 under both areas, a brick
   /// south wall on plane Y = 0 along the hall, the hall ceiling (plane Z = 1) made mountable, and the
   /// entity types listed in the constants.
   /// </summary>
@@ -38,7 +38,8 @@ public sealed class LevelMapEditorCollisionTests
     var editor = TestMaps.HallGarden.CreateEditor();
     var ceiling = editor.AddBoundaryType(new LilBoundaryTypeSpec
     {
-      Key = "ceiling", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable, Thickness = 0.2f,
+      Key = "ceiling", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable,
+      Thickness = 0.2f,
     });
     editor.FillFaces(Space, new LilFaceRect(EnDimension.Z, 0, 0, 0, 6, 4), new LilFace(TestMaps.HallGarden.Slab, 0, 0, 0));
     editor.FillFaces(Space, new LilFaceRect(EnDimension.Y, 0, 0, 0, 4, 2), new LilFace(TestMaps.HallGarden.Brick, 0, 0, 0));
@@ -58,9 +59,12 @@ public sealed class LevelMapEditorCollisionTests
 
   /// <summary>Spec of a prop in <see cref="Space"/>.</summary>
   private static LilEntitySpec Prop(ushort type, Vector3 position, LilPoint anchor, EnMount mount = EnMount.Floor, Quaternion? rotation = null) =>
-    new() { Kind = EnEntityKind.Prop, Type = type, SpaceId = Space, Position = position, Anchor = anchor, Mount = mount, Rotation = rotation ?? Quaternion.Identity };
+    new()
+    {
+      Kind = EnEntityKind.Prop, Type = type, SpaceId = Space, Position = position, Anchor = anchor, Mount = mount, Rotation = rotation ?? Quaternion.Identity,
+    };
 
-  /// <summary>The 2 × 2 carpet centred on the floor corner (2, 2): floor of cells (1..2, 1..2, 0).</summary>
+  /// <summary>The 2 × 2 carpet centered on the floor corner (2, 2): floor of cells (1..2, 1..2, 0).</summary>
   private static readonly LilEntitySpec CarpetSpec = Prop(Carpet, new Vector3(2, 2, 0), new LilPoint(1, 1, 0));
 
   /// <summary>The lamp standing in the middle of cell (1, 1, 0).</summary>
@@ -142,7 +146,7 @@ public sealed class LevelMapEditorCollisionTests
       // Act: Ask about it.
       var issues = editor.FindEntityConflicts(LampSpec with { Mount = EnMount.None });
 
-      // Assert: Entity 1 first, then entity 2, both in cell (1, 1, 0).
+      // Assert: Entity 1 first, then entity 2.
       Assert.All(issues, issue => Assert.Equal(EnIssueCode.MapEntityOverlap, issue.Code));
       Assert.Equal([LilIssueSubject.Entity(1), LilIssueSubject.Entity(2)], issues.Select(issue => issue.Subjects[0]));
     }
@@ -218,7 +222,10 @@ public sealed class LevelMapEditorCollisionTests
       var editor = NewRoom();
       var top = CoordinateLimits.MaxCoordinate - 1;
       editor.FillOwners(Space, TestMaps.Box(top, 0, 0, top, 0, 0), TestMaps.HallGarden.Garden);
-      editor.AddEntityType(new LilEntityTypeSpec { Key = "beam", BoxMin = new Vector3(0, -0.2f, 0), BoxMax = new Vector3(0.8f, 0.2f, 0.5f), Occupancy = EnOccupancy.Body });
+      editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "beam", BoxMin = new Vector3(0, -0.2f, 0), BoxMax = new Vector3(0.8f, 0.2f, 0.5f), Occupancy = EnOccupancy.Body,
+      });
       var spec = Prop(7, new Vector3(top + 0.5f, 0.5f, 0.2f), new LilPoint(top, 0, 0), EnMount.None);
 
       // Act/Assert: Only the footprint problem; crossing and opening checks are skipped.
@@ -429,8 +436,9 @@ public sealed class LevelMapEditorCollisionTests
       // Act: Build a second editor on the map.
       var fresh = new LevelMapEditor(editor.Map, TestMaps.HallGarden.WorldSeed);
 
-      // Assert: The carpet's slots are held; the overlap's centre is the floor corner (2, 2).
-      AssertSingle(fresh.FindEntityConflicts(CarpetSpec), EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(1), LilIssueSubject.Cell(Space, new LilPoint(2, 2, 0)));
+      // Assert: The carpet's slots are held; the overlap's center is the floor corner (2, 2).
+      AssertSingle(fresh.FindEntityConflicts(CarpetSpec), EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(1),
+        LilIssueSubject.Cell(Space, new LilPoint(2, 2, 0)));
     }
 
     [Fact]
@@ -445,8 +453,9 @@ public sealed class LevelMapEditorCollisionTests
       var fresh = new LevelMapEditor(editor.Map, TestMaps.HallGarden.WorldSeed);
       fresh.RemoveEntity(2);
 
-      // Assert: Carpet 1 still holds its slots; the overlap's centre is the floor corner (2, 2).
-      AssertSingle(fresh.FindEntityConflicts(CarpetSpec), EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(1), LilIssueSubject.Cell(Space, new LilPoint(2, 2, 0)));
+      // Assert: Carpet 1 still holds its slots; the overlap's center is the floor corner (2, 2).
+      AssertSingle(fresh.FindEntityConflicts(CarpetSpec), EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(1),
+        LilIssueSubject.Cell(Space, new LilPoint(2, 2, 0)));
     }
 
     [Fact]

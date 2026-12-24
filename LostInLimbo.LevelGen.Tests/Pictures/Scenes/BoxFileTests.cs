@@ -12,7 +12,7 @@ public sealed class BoxFileTests
   [Fact]
   public void Read_WhatWriteReturned_GivesTheSameBoxes()
   {
-    // Arrange: two scenes, a fraction without a short decimal form, and every kind.
+    // Arrange: Two scenes, a fraction without a short decimal form, and every kind.
     var scenes = new Dictionary<string, IReadOnlyList<SceneBox>>
     {
       ["second"] = [new SceneBox(EnBoxKind.Filler, new Vector3(1 / 3f, -2, 0), new Vector3(1, 2, 3), "x", "y", "z")],
@@ -23,10 +23,10 @@ public sealed class BoxFileTests
       ],
     };
 
-    // Act
+    // Act: Write the scenes and read them back.
     var read = BoxFile.Read(BoxFile.Write(scenes));
 
-    // Assert
+    // Assert: The same scenes with the same boxes.
     Assert.True(read.Count == scenes.Count, $"Expected {scenes.Count} scenes, got {read.Count}.");
     foreach (var (name, boxes) in scenes) Assert.True(boxes.SequenceEqual(read[name]), $"Scene '{name}' changed: {string.Join("; ", read[name])}.");
   }
@@ -41,10 +41,10 @@ public sealed class BoxFileTests
   [InlineData("infinite", "house Panel 0 0 -0.2 1 1 Infinity a b c")]
   public void Read_LineThatIsNoBox_ThrowsWithItsNumber(string what, string line)
   {
-    // Act
+    // Act: Read a good line and then the bad one.
     var exception = Record.Exception(() => BoxFile.Read($"{ValidLine}\n{line}\n"));
 
-    // Assert
+    // Assert: The error names line 2.
     Assert.True(exception is FormatException && exception.Message.StartsWith("Line 2 ", StringComparison.Ordinal),
       $"{what}: {exception?.Message ?? "accepted"}");
   }

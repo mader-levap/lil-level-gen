@@ -38,7 +38,7 @@ public sealed class LevelGenConfigTests
     // Arrange: Property dataset with negative difficulty.
     var propMain = PropMain.Default with { Difficulty = -1 };
 
-    // Act/Assert: Generation rejects the dataset before any drawing happens.
+    // Act/Assert: Generation rejects the dataset, and the error names the property.
     Assert.Throws<ArgumentOutOfRangeException>(nameof(PropMain.Difficulty), () => LevelGenConfig.Execute(propMain));
   }
 

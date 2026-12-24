@@ -32,7 +32,8 @@ public sealed class LevelMapEditorDrawnOverlapTests
     var issue = issues[0];
     Assert.True(issue.Code == code, $"Expected {code}, got {issue.Code}: {issue.Message}.");
     var tail = issue.Subjects.Skip(issue.Subjects.Count - lastSubjects.Length).ToArray();
-    Assert.True(tail.SequenceEqual(lastSubjects), $"Subjects {string.Join(", ", issue.Subjects)}; expected them to end with {string.Join(", ", lastSubjects)}.");
+    Assert.True(tail.SequenceEqual(lastSubjects),
+      $"Subjects {string.Join(", ", issue.Subjects)}; expected them to end with {string.Join(", ", lastSubjects)}.");
   }
 
   /// <summary>Assert that a spec has no conflicts.</summary>
@@ -73,7 +74,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       // Act: A second one 0.13 m to the right, overlapping it by 0.17 m.
       var issues = editor.FindEntityConflicts(OnSouthWall(Picture, 0.6f, 1.5f, 0));
 
-      // Assert: One overlap with the first, at the cell of the overlap's centre.
+      // Assert: One overlap with the first, at the cell of the overlap's center.
       AssertSingle(issues, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(first), LilIssueSubject.Cell(Space, new LilPoint(0, 0, 1)));
     }
 
@@ -81,7 +82,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
     [InlineData(0.0005f, true)]
     [InlineData(0.003f, false)]
     [InlineData(0.009f, false)]
-    public void TwoPictures_OverlappingByAFewMillimetres_AreRefused(float overlap, bool allowed)
+    public void TwoPictures_OverlappingByAFewMillimeters_AreRefused(float overlap, bool allowed)
     {
       // Arrange: A picture on the south face of (0, 0, 1).
       var editor = CreateEditor();
@@ -99,7 +100,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
     [InlineData(0.0005f, true)]
     [InlineData(0.003f, false)]
     [InlineData(0.009f, false)]
-    public void Picture_AFewMillimetresOverAWindowsEdge_IsRefused(float reach, bool allowed)
+    public void Picture_AFewMillimetersOverAWindowsEdge_IsRefused(float reach, bool allowed)
     {
       // Arrange: The window at (2, 0, 1) starts at x = 2.
       var editor = CreateEditor();
@@ -125,7 +126,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
         Key = "test.rug", BoxMin = new Vector3(-0.3f, -0.3f, 0f), BoxMax = new Vector3(0.3f, 0.3f, thickness), Occupancy = EnOccupancy.Surface,
       });
 
-      // Act
+      // Act: Ask about the rug under the lamp.
       var issues = editor.FindEntityConflicts(OnFloor(rug, 1.5f, 1.5f));
 
       // Assert: A thicker one is a solid thing the lamp would stand in.
@@ -147,11 +148,11 @@ public sealed class LevelMapEditorDrawnOverlapTests
       var rug = new LilEntity { Kind = EnEntityKind.Prop, Mount = EnMount.Floor };
       var min = new Vector3(0f, 0f, floor + 0.1f);
 
-      // Act
+      // Act: Look for the plane each one lies flat on.
       var thin = DrawnOverlapRules.FlatPlane(rug, type, min, new Vector3(1f, 1f, floor + 0.01f + 0.1f));
       var thick = DrawnOverlapRules.FlatPlane(rug, type, min, new Vector3(1f, 1f, floor + 0.02f + 0.1f));
 
-      // Assert
+      // Assert: The thin one is flat on its lower side; the thick one isn't flat.
       Assert.True(thin is { Axis: EnDimension.Z } plane && plane.Level == min.Z, $"The 0.01 m rug at {floor}: {thin}.");
       Assert.True(thick is null, $"The 0.02 m rug at {floor}: {thick}.");
     }
@@ -163,13 +164,13 @@ public sealed class LevelMapEditorDrawnOverlapTests
       var editor = CreateEditor();
       var chair = editor.AddEntity(OnFloor(Chair, 1.3f, 1.5f));
 
-      // Act: A lamp in the east half, then one against the chair.
+      // Act: A lamp in the east half, then one overlapping the chair.
       var apart = editor.FindEntityConflicts(OnFloor(Lamp, 1.75f, 1.5f));
-      var touching = editor.FindEntityConflicts(OnFloor(Lamp, 1.5f, 1.5f));
+      var overlapping = editor.FindEntityConflicts(OnFloor(Lamp, 1.5f, 1.5f));
 
       // Assert: Both hold the cell's volume; only the boxes decide.
       AssertFree(apart, "Lamp beside the chair");
-      AssertSingle(touching, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(chair), LilIssueSubject.Cell(Space, new LilPoint(1, 1, 0)));
+      AssertSingle(overlapping, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(chair), LilIssueSubject.Cell(Space, new LilPoint(1, 1, 0)));
     }
 
     [Fact]
@@ -241,7 +242,8 @@ public sealed class LevelMapEditorDrawnOverlapTests
     }
 
     /// <summary>
-    /// The room with another thickness in column x = 2 of a mount's plane (row 1 of a slab, layer 1 of the south wall).
+    /// The room with another thickness on one face of a mount's plane: column x = 2, row 1 of a slab, or column x = 1,
+    /// layer 1 of the south wall.
     /// </summary>
     private static LevelMapEditor CreateSteppedEditor(EnMount mount, float thickness)
     {
@@ -312,7 +314,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
         Key = "test.stain", BoxMin = new Vector3(-0.1f, -0.1f, 0.005f), BoxMax = new Vector3(0.1f, 0.1f, 0.005f), Occupancy = EnOccupancy.Surface,
       });
 
-      // Act
+      // Act: Ask about the stain on the carpet.
       var issues = editor.FindEntityConflicts(OnFloor(stain, 1.5f, 1.5f));
 
       // Assert: A second flat item on the floor, whatever its height.
@@ -322,7 +324,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
     [Theory]
     [InlineData(2, false)]
     [InlineData(1, true)]
-    public void FlatPictures_BackToBack_OrOnNeighbouringWalls_AreAllowed(int plane, bool onEastSide)
+    public void FlatPictures_BackToBack_OrOnNeighboringWalls_AreAllowed(int plane, bool onEastSide)
     {
       // Arrange: Walls on planes X = 1 and X = 2; a flat picture on the east side of the second.
       var editor = CreateEditor();
@@ -363,7 +365,10 @@ public sealed class LevelMapEditorDrawnOverlapTests
       var editor = CreateEditor();
       var north = wall == EnMount.YPlus;
       if (north)
-        editor.AddOpening(new LilOpeningSpec { SpaceId = Space, Rect = new LilFaceRect(EnDimension.Y, 3, 2, 1, 1, 1), Kind = EnOpeningKind.Window, FrameProtrusion = 0.3f });
+        editor.AddOpening(new LilOpeningSpec
+        {
+          SpaceId = Space, Rect = new LilFaceRect(EnDimension.Y, 3, 2, 1, 1, 1), Kind = EnOpeningKind.Window, FrameProtrusion = 0.3f,
+        });
       else editor.Map.Openings[0].FrameProtrusion = 0.3f;
       var (row, turn) = north ? (2, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI)) : (0, Quaternion.Identity);
       var wardrobe = editor.AddEntity(Grid(Wardrobe, new Vector3(1.9f, north ? 2.65f : 0.35f, 0f), new LilPoint(1, row, 0), EnMount.Floor, turn));
@@ -394,7 +399,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
     [Fact]
     public void WardrobeAndBookcase_InTheThickWallCorner_AreRefused_EitherOrder()
     {
-      // Arrange: A 1 m wardrobe in corner cell (0, 0, 0), drawn 0.3 m off the 0.6 m west wall into column x = 1; a
+      // Arrange: A 1 m wardrobe in corner cell (0, 0, 0), pushed 0.3 m by the 0.6 m west wall into column x = 1; a
       // bookcase in cell (1, 0, 0) at x 1.1..1.9. One room each order.
       var wardrobe = Grid(Wardrobe, new Vector3(0.5f, 0f, 0f), new LilPoint(0, 0, 0), EnMount.Floor);
       var bookcase = Grid(LowBookcase, new Vector3(1.5f, 0f, 0f), new LilPoint(1, 0, 0), EnMount.Floor);
@@ -538,7 +543,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
     [Fact]
     public void BigTable_DrawnIntoTheNextColumn_MeetsAChairThere_EitherOrder()
     {
-      // Arrange: A 1.9 × 2.5 m table in columns 0..1, drawn 0.25 m off the west wall to x 0.3..2.2; a chair in column 2
+      // Arrange: A 1.9 × 2.5 m table in columns 0..1, pushed 0.25 m by the west wall to x 0.3..2.2; a chair in column 2
       // at x 2.0..2.4. One room each order.
       var table = Grid(BigTable, new Vector3(1f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor);
       var chair = OnFloor(Chair, 2.2f, 1.5f);
@@ -547,7 +552,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       var chairFirst = CreateEditor();
       var chairId = chairFirst.AddEntity(chair);
 
-      // Act
+      // Act: Ask about the other one in each room.
       var chairAfter = tableFirst.FindEntityConflicts(chair);
       var tableAfter = chairFirst.FindEntityConflicts(table);
 
@@ -570,7 +575,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       lampFirst.AddEntity(OnFloor(Table, 1.6f, 1.5f));
       var lamp = lampFirst.AddEntity(OnFloor(Lamp, 2.15f, 1.5f));
 
-      // Act
+      // Act: Ask about the lamp beside the book, and about the book beside the lamp.
       var lampAfter = bookFirst.FindEntityConflicts(OnFloor(Lamp, 2.15f, 1.5f));
       var bookAfter = lampFirst.FindEntityConflicts(bookSpec);
 
@@ -628,7 +633,8 @@ public sealed class LevelMapEditorDrawnOverlapTests
     private static LilEntitySpec WardrobeByTheWestWall() => OnFloor(Wardrobe, 0.5f, 1.2f);
 
     /// <summary>A reservation filling cell (1, 1, 0) up to 1 m.</summary>
-    private static LilEntitySpec CellReservation() => Grid(CellReserve, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0)) with { Kind = EnEntityKind.Reserve };
+    private static LilEntitySpec CellReservation() => Grid(CellReserve, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0))
+      with { Kind = EnEntityKind.Reserve };
 
     /// <summary>Validate a map with every check on.</summary>
     private static LilResult Validate(LilMap map) => new MapValidator(map, CnfValidMapOpt.Default with { Enabled = true }).Validate();
@@ -652,7 +658,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       return id;
     }
 
-    /// <summary>Add a door clearance type: its cell inset 0.15 m on every side, as the placeholder makes them (1.7 m high).</summary>
+    /// <summary>Add a door clearance type: a two-cell column inset 0.15 m on every side (1.7 m high), as the placeholder makes them.</summary>
     private static ushort AddClearanceType(LevelMapEditor editor) => editor.AddEntityType(new LilEntityTypeSpec
     {
       Key = "test.reserve.clearance.door", BoxMin = new Vector3(-0.35f, -0.35f, 0.15f), BoxMax = new Vector3(0.35f, 0.35f, 1.85f),
@@ -686,7 +692,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       var editor = CreateEditor();
       var firstId = editor.AddEntity(wardrobeFirst ? WardrobeByTheWestWall() : CellReservation());
 
-      // Act
+      // Act: Ask about the other one.
       var issues = editor.FindEntityConflicts(wardrobeFirst ? CellReservation() : WardrobeByTheWestWall());
 
       // Assert: The spill may not enter the reservation's box, whichever comes first.
@@ -719,7 +725,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       var probeId = probe.AddEntity(spec);
       var wardrobe = probe.Map.Entities[probeId - 1];
 
-      // Act
+      // Act: Ask about the wardrobe; take its drawn box from the probe room.
       var issues = editor.FindEntityConflicts(spec);
       var (min, max) = DrawnFit.DrawnBox(probe.Map, wardrobe, probe.Map.EntityTypes[Wardrobe], wardrobe);
 
@@ -737,7 +743,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       var editor = CreateEditor();
       var (door, clearance) = AddDoorWithClearance(editor);
 
-      // Act
+      // Act: Ask about the wardrobe.
       var issues = editor.FindEntityConflicts(OnFloor(Wardrobe, 0.5f, 0f));
 
       // Assert: Its spill stands in front of the doorway, and in the clearance's box.
@@ -763,7 +769,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       editor.FillFaces(Space, new LilFaceRect(EnDimension.X, 0, 0, 0, 3, 3), new LilFace(wall, 0, 0, 0));
       var (_, clearance) = AddDoorWithClearance(editor);
 
-      // Act
+      // Act: Ask about the wardrobe.
       var issues = editor.FindEntityConflicts(OnFloor(Wardrobe, 0.5f, 0.2f));
 
       // Assert: The inset is the tolerance.
@@ -781,7 +787,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       // Act: A carpet on the floor of its cell.
       var issues = editor.FindEntityConflicts(OnFloor(Carpet, 1.5f, 0.5f));
 
-      // Assert: Inside its own cell the slot rule decides, as before.
+      // Assert: Inside its own cell the slot rule decides.
       AssertFree(issues, "Carpet in the clearance cell");
     }
 
@@ -791,7 +797,8 @@ public sealed class LevelMapEditorDrawnOverlapTests
 
     /// <summary>
     /// A corridor: columns 0..2 between walls of a thickness on planes X = 0 and X = 3, a doorway in the middle
-    /// column's south face (rows 0–1) and the door clearance in front of it (x 1.15..1.85). Returns the clearance type.
+    /// column's south face (layers 0–1) and a type for the door clearance in front of it. Returns that type; the
+    /// clearance itself isn't added.
     /// </summary>
     private static ushort Corridor(LevelMapEditor editor, float sideWall)
     {
@@ -849,7 +856,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       var west = AddUnchecked(editor, CorridorWardrobe(0));
       var east = AddUnchecked(editor, CorridorWardrobe(2));
 
-      // Act
+      // Act: Validate, keeping the drawn-box issues.
       var drawn = DrawnIssues(Validate(editor.Map));
 
       // Assert: One overlap per wardrobe, at the wardrobe, against the clearance.
@@ -877,7 +884,8 @@ public sealed class LevelMapEditorDrawnOverlapTests
       // Assert: One overlap per wardrobe, in id order; the validator reports the same pairs once, at the clearance.
       var cell = LilIssueSubject.Cell(Space, new LilPoint(1, 0, 0));
       Assert.True(Codes(issues).SequenceEqual([EnIssueCode.MapEntityOverlap, EnIssueCode.MapEntityOverlap]), Describe(issues));
-      Assert.True(issues[0].Subjects.SequenceEqual([LilIssueSubject.Entity(west), cell]) && issues[1].Subjects.SequenceEqual([LilIssueSubject.Entity(east), cell]),
+      Assert.True(issues[0].Subjects.SequenceEqual([LilIssueSubject.Entity(west), cell])
+        && issues[1].Subjects.SequenceEqual([LilIssueSubject.Entity(east), cell]),
         Describe(issues));
       Assert.True(drawn.Count == 2
         && drawn[0].Subjects.SequenceEqual([LilIssueSubject.Entity(clearance), LilIssueSubject.Entity(west), cell])
@@ -927,7 +935,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       var (_, clearance) = AddDoorWithClearance(editor);
       var (_, book) = TableWithBook(editor);
 
-      // Act
+      // Act: Ask about the book.
       var issues = editor.FindEntityConflicts(book);
 
       // Assert: The table only touches the clearance; the book, moved with it, reaches into it.
@@ -979,15 +987,15 @@ public sealed class LevelMapEditorDrawnOverlapTests
 
     #endregion
 
-    #region Unchanged
+    #region Slot rule
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void WallReservation_OverAPicture_SharesNoSlot_AndIsAllowed_EitherOrder(bool pictureFirst)
     {
-      // Arrange: A 0.7 m deep reservation hung on the south wall over cell (0, 0, 1), 0.15 m clear of the cell's other
-      // faces (it claims only the volume), and a picture on that wall face (a surface 0.02 m deep): their boxes overlap.
+      // Arrange: A 0.7 m deep reservation hung on the south wall over cell (0, 0, 1), at least 0.15 m clear of the cell's
+      // other faces (it claims only the volume), and a picture on that wall face (a surface 0.02 m deep): their boxes overlap.
       var editor = CreateEditor();
       var type = editor.AddEntityType(new LilEntityTypeSpec
       {
@@ -997,7 +1005,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       var picture = OnSouthWall(Picture, 0.5f, 1.5f, 0);
       editor.AddEntity(pictureFirst ? picture : reservation);
 
-      // Act
+      // Act: Ask about the other one, then add it and validate.
       var issues = editor.FindEntityConflicts(pictureFirst ? reservation : picture);
       editor.AddEntity(pictureFirst ? reservation : picture);
       var result = Validate(editor.Map);
@@ -1104,7 +1112,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       // Act: A picture over the window at (2, 0, 1).
       var issues = editor.FindEntityConflicts(OnSouthWall(Picture, 2.5f, 1.5f, 2));
 
-      // Assert: Refused as before, and not again for its contact.
+      // Assert: Refused for the window, and not again for its contact.
       Assert.True(Codes(issues).SequenceEqual([EnIssueCode.MapEntityBlocksOpening]), $"Codes: {string.Join(", ", Codes(issues))}.");
     }
 

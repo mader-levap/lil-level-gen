@@ -4,7 +4,7 @@ using LostInLimbo.LevelGen.Data.Config.Map;
 namespace LostInLimbo.LevelGen.Tests.Helpers;
 
 /// <summary>
-/// Config set-ups shared by tests.
+/// Config setups shared by tests.
 /// </summary>
 internal static class TestConfigs
 {

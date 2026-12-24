@@ -13,7 +13,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Map.Realizers;
 /// </summary>
 internal sealed class HousePlan
 {
-  /// <summary>Thicknesses, metres: walls, thin walls, slabs, thin slabs.</summary>
+  /// <summary>Thicknesses, meters: walls, thin walls, slabs, thin slabs.</summary>
   public const float Wall = 0.5f, ThinWall = 0.2f, Slab = 0.4f, ThinSlab = 0.2f;
 
   /// <summary>The editor; space 1 owns 40×40×24 cells around the house.</summary>

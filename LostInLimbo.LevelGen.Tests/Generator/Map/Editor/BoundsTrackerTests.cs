@@ -124,7 +124,7 @@ public sealed class BoundsTrackerTests
       editor.FillOwners(1, Box(4, 0, 0, 5, 3, 0), 0);
       editor.SetCell(1, new LilPoint(5, 3, 0), LilCell.Empty);
 
-      // Assert: Space 1 shrinks back past the freed column; a double count would keep it.
+      // Assert: Space 1 shrinks back past the freed columns; a double count would keep it.
       Assert.True(Box(-2, 0, 0, 3, 3, 0) == editor.Map.Spaces[0].Bounds, "The filled owned cell was counted once.");
       BoundsHelpers.AssertBoundsTight(editor.Map);
     }

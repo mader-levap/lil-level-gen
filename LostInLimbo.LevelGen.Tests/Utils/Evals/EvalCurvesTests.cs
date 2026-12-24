@@ -36,12 +36,12 @@ public sealed class EvalCurvesTests
     [Fact]
     public void Gaussian_TwoCallsInRow_ProducesDifferentValues()
     {
-      // Act: Evaluate the same range with same generator.
+      // Act: Evaluate the same range twice with the same generator.
       var random = new SeededRandom(42);
       var first = EvalCurves.Gaussian(random, 0, 100);
       var second = EvalCurves.Gaussian(random, 0, 100);
 
-      // Assert: Calling same SeededRandom twice produces different results.
+      // Assert: The second evaluation continues the stream, so the results differ.
       Assert.NotEqual(first, second);
     }
 

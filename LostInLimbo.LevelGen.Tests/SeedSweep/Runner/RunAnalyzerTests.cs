@@ -500,7 +500,10 @@ public sealed class RunAnalyzerTests
       var record = CreateRecord();
       var (world, editor) = MapWorld();
       var type = editor.AddEntityType(new LilEntityTypeSpec { Key = "reserve.nothing" });
-      editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Reserve, Type = type, SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0) });
+      editor.AddEntity(new LilEntitySpec
+      {
+        Kind = EnEntityKind.Reserve, Type = type, SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0),
+      });
       MapRealizerPlaceholder.Realize(editor);
 
       // Act: Analyze the map.
@@ -555,8 +558,14 @@ public sealed class RunAnalyzerTests
       editor.AddSpace();
       var root = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.room"] });
       editor.FillOwners(1, new LilBox(new LilPoint(0, 0, 0), new LilPoint(3, 3, 2)), root);
-      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.1f });
-      var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.1f });
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.1f,
+      });
+      var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "slab", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.1f,
+      });
       foreach (var plane in new[] { 0, 2 }) editor.FillFaces(1, new LilFaceRect(EnDimension.Z, plane, 0, 0, 3, 3), new LilFace(slab, 0, 0, 0));
       foreach (var axis in new[] { EnDimension.X, EnDimension.Y })
         foreach (var plane in new[] { 0, 3 }) editor.FillFaces(1, new LilFaceRect(axis, plane, 0, 0, 3, 2), new LilFace(wall, 0, 0, 0));

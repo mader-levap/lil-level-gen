@@ -31,7 +31,7 @@ internal static partial class TestMaps
   /// plane X = 0 between kitchen and hall with a secret, locked, one-way doorway (<see cref="DoorRect"/>)
   /// realizing Door passage 1 (Kitchen → Hall); the kitchen's south wall (plane Y = −2) with an inset window
   /// and its north wall (plane Y = 2) holding a ladder (mount YPlus); stairs in the hall linked to the planned
-  /// Stairs passage 2; a one-face portal from the hall's east edge to the annex (quarter turn) realizing Portal
+  /// Stairs passage 2; a two-face portal from the hall's east edge to the annex (quarter turn) realizing Portal
   /// passage 3. Entities: a floor-mounted, rotated POI chest in the kitchen and a bed, bound (link 1); a rotated cup on
   /// the bed's top surface (entity 3).
   /// Revisions: areas at 0, geometry at 1, objects and tombstones at 2, pieces at 3, so chunk stamps differ.
@@ -95,7 +95,10 @@ internal static partial class TestMaps
       editor.AddSpace();
       editor.AddSpace();
       editor.AddSpace();
-      editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, Theme = "home", Subtheme = "flat", Builder = "simple", Tags = ["s.storey"], GraphNodeIds = [KitchenNode, HallNode, AnnexNode] });
+      editor.AddArea(new LilAreaSpec
+      {
+        SpaceId = MainSpace, Theme = "home", Subtheme = "flat", Builder = "simple", Tags = ["s.storey"], GraphNodeIds = [KitchenNode, HallNode, AnnexNode],
+      });
       editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, Priority = 2, Zone = "kitchen", GraphNodeIds = [KitchenNode] });
       editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, GraphNodeIds = [HallNode] });
       editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, Role = EnAreaRole.Reserved });
@@ -112,11 +115,17 @@ internal static partial class TestMaps
     /// <summary>Rock, slab and walls of space 1.</summary>
     private static void AddGeometry(LevelMapEditor editor)
     {
-      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall.interior", Kind = EnBoundaryKind.Wall, Flags = SolidMountable, Thickness = 0.2f });
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "wall.interior", Kind = EnBoundaryKind.Wall, Flags = SolidMountable, Thickness = 0.2f,
+      });
       var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab.concrete", Kind = EnBoundaryKind.Slab, Flags = Solid, Thickness = 0.3f });
       var plaster = editor.AddFinish("plaster.white");
       // A flat surface-only entity type with an asymmetric box, so the table carries every field kind.
-      editor.AddEntityType(new LilEntityTypeSpec { Key = "decal.stain", BoxMin = new Vector3(-0.5f, -0.25f, 0f), BoxMax = new Vector3(0.5f, 0.75f, 0f), Occupancy = EnOccupancy.Surface });
+      editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "decal.stain", BoxMin = new Vector3(-0.5f, -0.25f, 0f), BoxMax = new Vector3(0.5f, 0.75f, 0f), Occupancy = EnOccupancy.Surface,
+      });
       editor.FillCells(MainSpace, Box(-18, -2, -3, 3, 1, -1), LilCell.Solid(1));
       editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.Z, 0, -18, -2, 22, 4), new LilFace(slab, 0, plaster, 0));
       // The landing the stairs (x 1..2, rising east) arrive on: one storey up, beyond their far end.
@@ -140,11 +149,18 @@ internal static partial class TestMaps
         Locks = [new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = PoiId }],
       });
       editor.MarkPassageRealized(door);
-      editor.AddOpening(new LilOpeningSpec { SpaceId = MainSpace, Rect = WindowRect, Kind = EnOpeningKind.Window, Inset = new LilInset(0.1f, 0.05f, 0.2f, 0.1f), FrameProtrusion = 0.03f });
+      editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = MainSpace, Rect = WindowRect, Kind = EnOpeningKind.Window, Inset = new LilInset(0.1f, 0.05f, 0.2f, 0.1f), FrameProtrusion = 0.03f,
+      });
 
       var stairs = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Kitchen, Kind = EnPassageKind.Stairs });
-      editor.AddFeature(new LilFeatureSpec { SpaceId = MainSpace, Kind = EnFeatureKind.Stairs, Box = Box(1, 0, 0, 2, 0, 1), Direction = EnDir.E, Shape = EnFeatureShape.Straight, PassageId = stairs,
-        OuterMin = new Vector3(0f, 0.05f, 0f), OuterMax = new Vector3(2f, 0.95f, 2f), InnerMin = new Vector3(0f, 0.1f, 0f), InnerMax = new Vector3(2f, 0.9f, 2f) });
+      editor.AddFeature(new LilFeatureSpec
+      {
+        SpaceId = MainSpace, Kind = EnFeatureKind.Stairs, Box = Box(1, 0, 0, 2, 0, 1), Direction = EnDir.E, Shape = EnFeatureShape.Straight, PassageId = stairs,
+        OuterMin = new Vector3(0f, 0.05f, 0f), OuterMax = new Vector3(2f, 0.95f, 2f),
+        InnerMin = new Vector3(0f, 0.1f, 0f), InnerMax = new Vector3(2f, 0.9f, 2f),
+      });
       editor.AddFeature(new LilFeatureSpec { SpaceId = MainSpace, Kind = EnFeatureKind.Ladder, Box = Box(-10, 1, 0, -10, 1, 1), Mount = EnMount.YPlus });
 
       var portalPassage = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Annex, Kind = EnPassageKind.Portal });
@@ -162,7 +178,10 @@ internal static partial class TestMaps
         Kind = EnEntityKind.Poi, Type = EntityType(editor, "poi.chest"), SpaceId = MainSpace, Anchor = new LilPoint(-5, -1, 0), Mount = EnMount.Floor,
         Position = new Vector3(-4.5f, -0.5f, 0f), Rotation = new Quaternion(0f, 0f, 0.70710677f, 0.70710677f), PoiId = PoiId,
       });
-      var bed = editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = BedType(editor), SpaceId = MainSpace, Anchor = new LilPoint(-3, 0, 0), Position = new Vector3(-2.5f, 0.5f, 0.5f) });
+      var bed = editor.AddEntity(new LilEntitySpec
+      {
+        Kind = EnEntityKind.Prop, Type = BedType(editor), SpaceId = MainSpace, Anchor = new LilPoint(-3, 0, 0), Position = new Vector3(-2.5f, 0.5f, 0.5f),
+      });
       editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(1), B = LilMapObjectRef.Entity(bed) });
       var cup = editor.AddEntityType(new LilEntityTypeSpec
       {
@@ -190,7 +209,10 @@ internal static partial class TestMaps
     {
       editor.RemoveSpace(RemovedSpace);
       editor.RemoveArea(RemovedArea);
-      editor.RemoveOpening(editor.AddOpening(new LilOpeningSpec { SpaceId = MainSpace, Rect = new LilFaceRect(EnDimension.Y, -2, -6, 1, 1, 1), Kind = EnOpeningKind.Window }));
+      editor.RemoveOpening(editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = MainSpace, Rect = new LilFaceRect(EnDimension.Y, -2, -6, 1, 1, 1), Kind = EnOpeningKind.Window,
+      }));
       editor.RemoveFeature(editor.AddFeature(new LilFeatureSpec { SpaceId = MainSpace, Kind = EnFeatureKind.Ladder, Box = Box(0, 1, 0, 0, 1, 1) }));
       editor.RemovePassage(editor.AddPassage(new LilPassageSpec { AreaA = Kitchen, AreaB = Hall, Kind = EnPassageKind.Open }));
       var portal = editor.AddPortal(new LilPortalSpec
@@ -201,9 +223,15 @@ internal static partial class TestMaps
       });
       editor.RemovePortal(portal);
       editor.Map.Portals[portal - 1].Direction = EnPassageDirection.OneWay;
-      var removedEntity = editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = BedType(editor), SpaceId = MainSpace, Anchor = new LilPoint(-2, -1, 0), Position = new Vector3(-1.5f, -0.5f, 0.5f) });
+      var removedEntity = editor.AddEntity(new LilEntitySpec
+      {
+        Kind = EnEntityKind.Prop, Type = BedType(editor), SpaceId = MainSpace, Anchor = new LilPoint(-2, -1, 0), Position = new Vector3(-1.5f, -0.5f, 0.5f),
+      });
       // Unlinked first, so removing the entity does not take the bound chest and bed with it.
-      editor.RemoveLink(editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(removedEntity), B = LilMapObjectRef.Entity(2) }));
+      editor.RemoveLink(editor.AddLink(new LilObjectLinkSpec
+      {
+        Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(removedEntity), B = LilMapObjectRef.Entity(2),
+      }));
       editor.RemoveEntity(removedEntity);
     }
 

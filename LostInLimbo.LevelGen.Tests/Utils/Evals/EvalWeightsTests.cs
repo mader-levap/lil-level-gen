@@ -36,12 +36,12 @@ public sealed class EvalWeightsTests
     [Fact]
     public void Pick_Int_TwoCallsInRow_ProducesDifferentValues()
     {
-      // Act: Pick from the same table with same generator.
+      // Act: Pick from the same table twice with the same generator.
       var random = new SeededRandom(42);
       var first = EvalWeights.Pick(random, [22, 33, 44], [1, 1, 1]);
       var second = EvalWeights.Pick(random, [22, 33, 44], [1, 1, 1]);
 
-      // Assert: Calling same SeededRandom twice produces different results.
+      // Assert: The second pick continues the stream, so the values differ (for this seed).
       Assert.NotEqual(first, second);
     }
 
@@ -137,12 +137,12 @@ public sealed class EvalWeightsTests
     [Fact]
     public void Pick_Float_TwoCallsInRow_ProducesDifferentValues()
     {
-      // Act: Pick from the same table with same generator.
+      // Act: Pick from the same table twice with the same generator.
       var random = new SeededRandom(42);
       var first = EvalWeights.Pick(random, [1.0f, 1.5f, 2.0f], [1, 1, 1]);
       var second = EvalWeights.Pick(random, [1.0f, 1.5f, 2.0f], [1, 1, 1]);
 
-      // Assert: Calling same SeededRandom twice produces different results.
+      // Assert: The second pick continues the stream, so the values differ (for this seed).
       Assert.NotEqual(first, second);
     }
 

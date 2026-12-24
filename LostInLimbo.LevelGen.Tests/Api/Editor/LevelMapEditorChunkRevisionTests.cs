@@ -39,13 +39,19 @@ public sealed class LevelMapEditorChunkRevisionTests
   {
     var editor = new LevelMapEditor(new LilMap(), 7);
     editor.AddSpace();
-    editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.Mountable, Thickness = 0.15f });
+    editor.AddBoundaryType(new LilBoundaryTypeSpec
+    {
+      Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.Mountable, Thickness = 0.15f,
+    });
     editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.2f });
     var area = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.room"] });
     editor.FillOwners(1, new LilBox(new LilPoint(-2, 0, 0), new LilPoint(4, 2, 1)), area);
     editor.FillFaces(1, new LilFaceRect(EnDimension.Z, 0, -2, 0, 4, 2), new LilFace(SlabType, 0, 0, 0));
     editor.FillFaces(1, EastWall, new LilFace(WallType, 0, 0, 0));
-    editor.AddEntityType(new LilEntityTypeSpec { Key = "crate", BoxMin = new Vector3(-0.5f, -0.25f, 0), BoxMax = new Vector3(0.5f, 0.25f, 0.5f), Occupancy = EnOccupancy.Body });
+    editor.AddEntityType(new LilEntityTypeSpec
+    {
+      Key = "crate", BoxMin = new Vector3(-0.5f, -0.25f, 0), BoxMax = new Vector3(0.5f, 0.25f, 0.5f), Occupancy = EnOccupancy.Body,
+    });
     editor.BeginRevision();
     return editor;
   }
@@ -57,7 +63,7 @@ public sealed class LevelMapEditorChunkRevisionTests
   /// <summary>Text of a chunk list, for messages.</summary>
   private static string Text(IEnumerable<LilPoint> chunks) => string.Join(", ", chunks);
 
-  /// <summary>A crate on the floor centred on the plane X = 0, so its footprint spans both chunks.</summary>
+  /// <summary>A crate on the floor centered on the plane X = 0, so its footprint spans both chunks.</summary>
   private static readonly LilEntitySpec Crate = new()
   {
     Kind = EnEntityKind.Prop, Type = 1, SpaceId = 1, Anchor = new LilPoint(0, 0, 0), Position = new Vector3(0, 0.5f, 0), Mount = EnMount.Floor,
@@ -252,7 +258,10 @@ public sealed class LevelMapEditorChunkRevisionTests
       // Arrange: A crate (both chunks) with a piece placed far east, in chunk (1, 0, 0).
       var editor = NewEditor();
       var id = editor.AddEntity(Crate);
-      editor.AddPiece(new LilPieceSpec { Key = "debug.x", SpaceId = 1, Position = new Vector3(20, 0.5f, 0), Source = new LilPieceSource(EnPieceSource.Entity, null, null, id) });
+      editor.AddPiece(new LilPieceSpec
+      {
+        Key = "debug.x", SpaceId = 1, Position = new Vector3(20, 0.5f, 0), Source = new LilPieceSource(EnPieceSource.Entity, null, null, id),
+      });
       editor.BeginRevision();
 
       // Act: Remove the crate (its piece goes with it).
@@ -295,7 +304,10 @@ public sealed class LevelMapEditorChunkRevisionTests
       var space = editor.Map.Spaces[0];
 
       // Act/Assert: A free-standing ladder in the hall stamps chunk (0, 0, 0).
-      var id = editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(1, 1, 0), new LilPoint(1, 1, 1)) });
+      var id = editor.AddFeature(new LilFeatureSpec
+      {
+        SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(1, 1, 0), new LilPoint(1, 1, 1)),
+      });
       Assert.True(space.ChunksChangedSince(0).SequenceEqual([East]), $"Add: {Text(space.ChunksChangedSince(0))}.");
 
       // Act/Assert: Removing it at a new revision stamps it again.
@@ -395,8 +407,14 @@ public sealed class LevelMapEditorChunkRevisionTests
       // Arrange: A loaded map with a crate bound to a ladder whose box lies outside the limits.
       var source = NewEditor();
       var crate = source.AddEntity(Crate);
-      var ladder = source.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(-2, 1, 0), new LilPoint(1, 1, 1)) });
-      var link = source.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(crate), B = LilMapObjectRef.Feature(ladder) });
+      var ladder = source.AddFeature(new LilFeatureSpec
+      {
+        SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(-2, 1, 0), new LilPoint(1, 1, 1)),
+      });
+      var link = source.AddLink(new LilObjectLinkSpec
+      {
+        Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(crate), B = LilMapObjectRef.Feature(ladder),
+      });
       source.Map.Features[ladder - 1].Box = LilBox.FromCell(new LilPoint(Beyond, 0, 0));
       var editor = new LevelMapEditor(SavedAndLoaded(source.Map), 7);
       editor.BeginRevision();

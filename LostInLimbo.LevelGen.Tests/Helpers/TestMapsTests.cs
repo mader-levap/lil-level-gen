@@ -66,7 +66,6 @@ public sealed class TestMapsTests
   {
     // Arrange: Two instances of the map.
     var entry = Find(name);
-
     var first = entry.Create();
     var second = entry.Create();
 
@@ -81,7 +80,7 @@ public sealed class TestMapsTests
   [Fact]
   public void Registry_NamesAreUnique()
   {
-    // Assert: One entry per map.
+    // Act/Assert: One entry per map.
     Assert.Equal(TestMaps.All.Count, TestMaps.All.Select(entry => entry.Name).Distinct().Count());
   }
 
@@ -89,9 +88,10 @@ public sealed class TestMapsTests
   public void Registry_ListsEveryMap()
   {
     // Arrange: The maps are the nested static classes (static: abstract and sealed).
-    var maps = typeof(TestMaps).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic).Where(type => type.IsAbstract && type.IsSealed).Select(type => type.Name);
+    var maps = typeof(TestMaps).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic).Where(type => type.IsAbstract && type.IsSealed)
+      .Select(type => type.Name);
 
-    // Assert: Each is registered, so the tests above validate it.
+    // Act/Assert: Each is registered, so the tests above validate it.
     Assert.Equal(maps.Order(StringComparer.Ordinal), TestMaps.All.Select(entry => entry.Name).Order(StringComparer.Ordinal));
   }
 
@@ -144,7 +144,7 @@ public sealed class TestMapsTests
     // Arrange: The fully populated map.
     var map = TestMaps.FullyPopulated.Create();
 
-    // Assert: Every object list holds a tombstone, and the main space spans several chunks.
+    // Act/Assert: Every object list holds a tombstone, the main space spans several chunks, and two spaces are live.
     Assert.Contains(map.Spaces, item => item.Removed);
     Assert.Contains(map.Areas, item => item.Removed);
     Assert.Contains(map.Openings, item => item.Removed);

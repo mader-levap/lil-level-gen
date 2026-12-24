@@ -7,13 +7,15 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelGen.Tests.Helpers;
 
+/// <summary>The room of the stacking (entities on entities) tests.</summary>
 internal static partial class TestMaps
 {
   /// <summary>
   /// A room for stacking: space 1, root area Room owning (0..3, 0..3, 0..1) (one storey, 2 m high), a slab floor on
   /// plane Z = 0, a mountable slab ceiling on plane Z = 2 and a mountable brick south wall on plane Y = 0. Entity
-  /// types: furniture with surfaces, small items, and items with surfaces that are carried themselves (see the constants). <see cref="Create"/> adds a lamp
-  /// (<see cref="LampId"/>) on a nightstand (<see cref="NightstandId"/>), so the map holds one valid stack.
+  /// types: furniture with surfaces, small items, and items with surfaces that are carried themselves (see the
+  /// constants). <see cref="Create"/> adds a lamp (<see cref="LampId"/>) on a nightstand (<see cref="NightstandId"/>),
+  /// so the map holds one valid stack.
   /// </summary>
   public static class Stacking
   {
@@ -30,16 +32,16 @@ internal static partial class TestMaps
     /// <summary>Ids of the stack <see cref="Create"/> adds.</summary>
     public const int NightstandId = 1, LampId = 2;
 
-    /// <summary>Height of the table's top surface (open), metres.</summary>
+    /// <summary>Height of the table's top surface (open), meters.</summary>
     public const float TableTop = 0.75f;
 
-    /// <summary>Height of the nightstand's top surface (open), metres.</summary>
+    /// <summary>Height of the nightstand's top surface (open), meters.</summary>
     public const float NightstandTop = 0.5f;
 
     /// <summary>The bookcase's compartment: from 0.05 to 0.45 m (0.4 m high); its open top is at 1.3 m, so a vase on it clears the ceiling slab.</summary>
     public const float CompartmentBottom = 0.05f, CompartmentTop = 0.45f, BookcaseTop = 1.3f;
 
-    /// <summary>Height of the dresser's top surface (open), metres.</summary>
+    /// <summary>Height of the dresser's top surface (open), meters.</summary>
     public const float DresserTop = 0.9f;
 
     /// <summary>Half the height of the book when it stands on its edge (its local X is its height).</summary>
@@ -51,7 +53,7 @@ internal static partial class TestMaps
     /// <summary>Thickness of a book lying flat: its cover (<see cref="PileBook"/>) is this high above its bottom.</summary>
     public const float BookThickness = 0.05f;
 
-    /// <summary>Size of <see cref="SideCrate"/>'s cube, metres; its pivot is a bottom corner (box 0..size in X, centred in Y).</summary>
+    /// <summary>Size of <see cref="SideCrate"/>'s cube, meters; its pivot is the middle of a bottom edge (box 0..size in X, centered in Y).</summary>
     public const float SideCrateSize = 0.6f;
 
     /// <summary><see cref="OpenBox"/>: 0.3 m high, its compartment from 0.02 to 0.28 m.</summary>
@@ -111,7 +113,7 @@ internal static partial class TestMaps
       return map;
     }
 
-    /// <summary>Height of the crate's top in <see cref="CreateChain"/>, metres.</summary>
+    /// <summary>Height of the crate's top in <see cref="CreateChain"/>, meters.</summary>
     public const float ChainTop = TableTop + 0.6f;
 
     /// <summary>Create an editor over the room with its types and no entities.</summary>
@@ -138,7 +140,8 @@ internal static partial class TestMaps
         Open(new Vector3(-0.5f, -0.3f, DresserTop), new Vector3(0.5f, 0.3f, DresserTop)));
       AddItem(editor, "stack.lamp", new Vector3(-0.1f, -0.1f, 0f), new Vector3(0.1f, 0.1f, 0.4f), EnRestFaces.Bottom);
       AddItem(editor, "stack.keys", new Vector3(-0.05f, -0.03f, 0f), new Vector3(0.05f, 0.03f, 0.02f), EnRestFaces.Bottom);
-      AddItem(editor, "stack.book", new Vector3(-BookHalfHeight, -0.09f, 0f), new Vector3(BookHalfHeight, 0.09f, 0.05f), EnRestFaces.Bottom | EnRestFaces.XMinus);
+      AddItem(editor, "stack.book", new Vector3(-BookHalfHeight, -0.09f, 0f), new Vector3(BookHalfHeight, 0.09f, 0.05f),
+        EnRestFaces.Bottom | EnRestFaces.XMinus);
       AddItem(editor, "stack.vase", new Vector3(-0.075f, -0.075f, 0f), new Vector3(0.075f, 0.075f, 0.45f), EnRestFaces.Bottom);
       AddItem(editor, "stack.tv", new Vector3(-0.4f, -0.05f, 0f), new Vector3(0.4f, 0.05f, 0.6f), EnRestFaces.Bottom);
       AddItem(editor, "stack.frame", new Vector3(-0.1f, -0.02f, 0f), new Vector3(0.1f, 0.02f, 0.3f), EnRestFaces.Bottom);
@@ -163,7 +166,10 @@ internal static partial class TestMaps
 
     /// <summary>Spec of a prop on the grid, free-standing unless a mount is given.</summary>
     public static LilEntitySpec Grid(ushort type, Vector3 position, LilPoint anchor, EnMount mount = EnMount.None, Quaternion? rotation = null) =>
-      new() { Kind = EnEntityKind.Prop, Type = type, SpaceId = Space, Position = position, Anchor = anchor, Mount = mount, Rotation = rotation ?? Quaternion.Identity };
+      new()
+      {
+        Kind = EnEntityKind.Prop, Type = type, SpaceId = Space, Position = position, Anchor = anchor, Mount = mount, Rotation = rotation ?? Quaternion.Identity,
+      };
 
     /// <summary>Spec of a prop carried by a support.</summary>
     public static LilEntitySpec On(int support, ushort type, Vector3 position, LilPoint anchor, Quaternion? rotation = null) =>
@@ -178,7 +184,10 @@ internal static partial class TestMaps
 
     /// <summary>Add a body type with surfaces that may itself be carried.</summary>
     private static void AddCarrier(LevelMapEditor editor, string key, Vector3 min, Vector3 max, EnRestFaces restFaces, params LilEntitySurface[] surfaces) =>
-      editor.AddEntityType(new LilEntityTypeSpec { Key = key, BoxMin = min, BoxMax = max, Occupancy = EnOccupancy.Body, Surfaces = surfaces, RestFaces = restFaces });
+      editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = key, BoxMin = min, BoxMax = max, Occupancy = EnOccupancy.Body, Surfaces = surfaces, RestFaces = restFaces,
+      });
 
     /// <summary>Add a body type without surfaces.</summary>
     private static void AddItem(LevelMapEditor editor, string key, Vector3 min, Vector3 max, EnRestFaces restFaces) =>

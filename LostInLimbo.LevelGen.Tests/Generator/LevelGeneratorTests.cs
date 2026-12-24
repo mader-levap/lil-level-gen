@@ -92,7 +92,7 @@ public sealed class LevelGeneratorTests
       var generator = new LevelGenerator(EnRunKind.Step, FastConfig(), statusStore);
       generator.Execute();
 
-      // Assert: State is correct.
+      // Assert: The first run paused after its one step, in the map phase.
       Assert.Equal(EnGenResult.Paused, statusStore.Current.Result);
       Assert.Equal(EnPhase.Map, PublishedWorld(statusStore).Phase);
       LilWorld worldBefore = PublishedWorld(statusStore);
@@ -176,7 +176,7 @@ public sealed class LevelGeneratorTests
       Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.Step, FastConfig(), statusStore);
 
-      // Act: Run generation to completion.
+      // Act: Execute the claimed step run.
       generator.Execute();
 
       // Assert: Status reports paused and no error.
@@ -286,7 +286,7 @@ public sealed class LevelGeneratorTests
       var generator = new LevelGenerator(EnRunKind.Step, config, statusStore);
       generator.Execute();
 
-      // Assert: State is correct.
+      // Assert: The first run paused after one map step, with one warning from its graph pass.
       Assert.Single(statusStore.Current.ValidationIssues, issue => issue.Code == EnIssueCode.DebugWarning);
       Assert.Equal(EnGenResult.Paused, statusStore.Current.Result);
       LilWorld partialWorld = PublishedWorld(statusStore);
@@ -396,16 +396,16 @@ public sealed class LevelGeneratorTests
     }
 
     [Fact]
-    public void Execute_WithPreCancelledToken_PublishesCancelledWithoutError()
+    public void Execute_WithPreCanceledToken_PublishesCancelledWithoutError()
     {
-      // Arrange: A claimed run and a token cancelled before Execute is entered.
+      // Arrange: A claimed run and a token canceled before Execute is entered.
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.All, FastConfig(), statusStore);
       using var cancellationTokenSource = new CancellationTokenSource();
       cancellationTokenSource.Cancel();
 
-      // Act: Run generation with the already cancelled token.
+      // Act: Run generation with the already canceled token.
       generator.Execute(cancellationTokenSource.Token);
 
       // Assert: The first checkpoint stops the run before any pass and reports cancellation.
@@ -414,9 +414,9 @@ public sealed class LevelGeneratorTests
     }
 
     [Fact]
-    public void Execute_WithPreCancelledTokenAndFailAtStart_PublishesCancelledNotError()
+    public void Execute_WithPreCanceledTokenAndFailAtStart_PublishesCancelledNotError()
     {
-      // Arrange: Token already cancelled and debug config that would fail at start.
+      // Arrange: Token already canceled and debug config that would fail at start.
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var config = TestConfigs.WithDebug(new CnfDebug { FailAtStart = true, TestBuilderSleep = 0 });
@@ -424,7 +424,7 @@ public sealed class LevelGeneratorTests
       using var cancellationTokenSource = new CancellationTokenSource();
       cancellationTokenSource.Cancel();
 
-      // Act: Run generation with the cancelled token.
+      // Act: Run generation with the canceled token.
       generator.Execute(cancellationTokenSource.Token);
 
       // Assert: The cancellation checkpoint runs before any pass, so cancellation wins.
@@ -466,9 +466,9 @@ public sealed class LevelGeneratorTests
     }
 
     [Fact]
-    public void Execute_WithUncancelledToken_CompletesNormally()
+    public void Execute_WithUncanceledToken_CompletesNormally()
     {
-      // Arrange: Claimed run with a live (never cancelled) token.
+      // Arrange: Claimed run with a live (never canceled) token.
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.All, FastConfig(), statusStore);
@@ -573,9 +573,9 @@ public sealed class LevelGeneratorTests
     }
 
     [Fact]
-    public void TryRequestPause_WithPreCancelledToken_PublishesPausedNotCancelled()
+    public void TryRequestPause_WithPreCanceledToken_PublishesPausedNotCancelled()
     {
-      // Arrange: A pause requested before the run gets going and a token that is also cancelled.
+      // Arrange: A pause requested before the run gets going and a token that is also canceled.
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.All, FastConfig(), statusStore);
@@ -586,7 +586,7 @@ public sealed class LevelGeneratorTests
       // Act: Run generation; both the pause and the cancellation are pending at the first checkpoint.
       generator.Execute(cancellationTokenSource.Token);
 
-      // Assert: Pause has precedence over cancellation, so the run pauses instead of cancelling.
+      // Assert: Pause has precedence over cancellation, so the run pauses instead of canceling.
       Assert.Equal(EnGenResult.Paused, statusStore.Current.Result);
       Assert.Null(statusStore.Current.Error);
       var partialWorld = PublishedWorld(statusStore);
@@ -603,7 +603,7 @@ public sealed class LevelGeneratorTests
       var generator = new LevelGenerator(EnRunKind.All, FastConfig(), statusStore);
       generator.Execute();
 
-      // Assert: Current state is correct.
+      // Assert: The run has finished.
       Assert.Equal(EnGenResult.Finished, statusStore.Current.Result);
       Assert.Equal(EnPhase.Completed, PublishedWorld(statusStore).Phase);
 
@@ -617,7 +617,7 @@ public sealed class LevelGeneratorTests
     }
 
     [Fact]
-    public void TryRequestPause_AfterCancelledRun_ReturnsFalse()
+    public void TryRequestPause_AfterCanceledRun_ReturnsFalse()
     {
       // Arrange: A run that already reported cancellation.
       var statusStore = new GenerationStatusStore();
@@ -627,10 +627,10 @@ public sealed class LevelGeneratorTests
       cancellationTokenSource.Cancel();
       generator.Execute(cancellationTokenSource.Token);
 
-      // Assert: State is correct.
+      // Assert: The run is canceled.
       Assert.Equal(EnGenResult.Cancelled, statusStore.Current.Result);
 
-      // Act: Attempting to pause the cancelled run.
+      // Act: Attempting to pause the canceled run.
       var accepted = generator.TryRequestPause();
 
       // Assert: Cancelled is terminal, so there is nothing left to pause.
@@ -906,7 +906,7 @@ public sealed class LevelGeneratorTests
     }
 
     [Fact]
-    public void Execute_WhenCancelledAfterPause_KeepsLastCompletion()
+    public void Execute_WhenCanceledAfterPause_KeepsLastCompletion()
     {
       // Arrange: Stepwise run paused after one map step.
       var statusStore = new GenerationStatusStore();
@@ -916,13 +916,13 @@ public sealed class LevelGeneratorTests
       var pausedCompletion = statusStore.Current.Completion;
       Assert.True(pausedCompletion > 0.0f, $"Paused completion {pausedCompletion} should be above zero.");
 
-      // Act: Resume with an already cancelled token.
+      // Act: Resume with an already canceled token.
       Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       using var cancellationTokenSource = new CancellationTokenSource();
       cancellationTokenSource.Cancel();
       generator.Execute(cancellationTokenSource.Token);
 
-      // Assert: The cancelled run reports the progress it had reached, not 0 or 1.
+      // Assert: The canceled run reports the progress it had reached, not 0 or 1.
       Assert.Equal(EnGenResult.Cancelled, statusStore.Current.Result);
       Assert.Equal(pausedCompletion, statusStore.Current.Completion);
     }
@@ -995,7 +995,7 @@ public sealed class LevelGeneratorTests
       // Arrange: Fresh store, nothing ran.
       var statusStore = new GenerationStatusStore();
 
-      // Assert: No time reported.
+      // Act/Assert: No time reported.
       Assert.Equal(TimeSpan.Zero, statusStore.Current.Elapsed);
     }
 
@@ -1114,7 +1114,8 @@ public sealed class LevelGeneratorTests
       Assert.True(worlds[0].Map.Pieces.Count == 0 && worlds[1].Map.Pieces.Count == 0,
         $"Pieces before the room: {worlds[0].Map.Pieces.Count}, {worlds[1].Map.Pieces.Count}.");
       Assert.True(Count(worlds[2], EnPieceSource.Faces) > 0 && Count(worlds[2], EnPieceSource.Opening) >= 2 && Count(worlds[2], EnPieceSource.Entity) == 0,
-        $"Run 3 pieces: {Count(worlds[2], EnPieceSource.Faces)} faces, {Count(worlds[2], EnPieceSource.Opening)} openings, {Count(worlds[2], EnPieceSource.Entity)} entities.");
+        $"Run 3 pieces: {Count(worlds[2], EnPieceSource.Faces)} faces, {Count(worlds[2], EnPieceSource.Opening)} openings, " +
+        $"{Count(worlds[2], EnPieceSource.Entity)} entities.");
       Assert.True(Count(worlds[3], EnPieceSource.Entity) == worlds[3].Map.Entities.Count(entity => entity.Kind != EnEntityKind.Reserve),
         $"Run 4: {Count(worlds[3], EnPieceSource.Entity)} entity pieces for {worlds[3].Map.Entities.Count} entities.");
     }
@@ -1221,7 +1222,7 @@ public sealed class LevelGeneratorTests
     /// <param name="checkpoint">1-based step boundary: 1 prepass, 2 graph, 3-6 map steps, 7 finalization.</param>
     /// <param name="requestPause">True to request a pause right after the cancel.</param>
     /// <returns>The generator, its status store and whether the pause was accepted.</returns>
-    private static (LevelGenerator Generator, GenerationStatusStore Store, bool PauseAccepted) RunCancelledAt(int checkpoint, bool requestPause)
+    private static (LevelGenerator Generator, GenerationStatusStore Store, bool PauseAccepted) RunCanceledAt(int checkpoint, bool requestPause)
     {
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
@@ -1257,7 +1258,7 @@ public sealed class LevelGeneratorTests
       new LevelGenerator(EnRunKind.All, DefaultConfig(), fullStore).Execute();
 
       // Act: Cancel at the checkpoint, with a pause requested before the result is published.
-      var (generator, statusStore, accepted) = RunCancelledAt(checkpoint, requestPause: true);
+      var (generator, statusStore, accepted) = RunCanceledAt(checkpoint, requestPause: true);
 
       // Assert: The pause wins, and the published world stopped there with up-to-date pieces.
       Assert.True(accepted, "Pause request was refused.");
@@ -1288,17 +1289,17 @@ public sealed class LevelGeneratorTests
     public void Execute_CancelWithoutPause_PublishesCancelledWithoutWorld(int checkpoint)
     {
       // Act: Cancel at the checkpoint; nobody requests a pause.
-      var (generator, statusStore, _) = RunCancelledAt(checkpoint, requestPause: false);
+      var (generator, statusStore, _) = RunCanceledAt(checkpoint, requestPause: false);
 
-      // Assert: The run is cancelled, hides its world and can no longer be paused.
+      // Assert: The run is canceled, hides its world and can no longer be paused.
       Assert.True(statusStore.Current.Result == EnGenResult.Cancelled, $"Result: {statusStore.Current.Result}.");
-      Assert.True(statusStore.CurrentSnapshot.World is null, "A cancelled run published its world.");
-      Assert.False(generator.TryRequestPause(), "A cancelled run accepted a pause request.");
+      Assert.True(statusStore.CurrentSnapshot.World is null, "A canceled run published its world.");
+      Assert.False(generator.TryRequestPause(), "A canceled run accepted a pause request.");
       Assert.True(statusStore.Current.Result == EnGenResult.Cancelled, $"Result after the pause request: {statusStore.Current.Result}.");
     }
 
     [Fact]
-    public void Execute_CancelledBeforeMapStep_LeavesMapUnchanged()
+    public void Execute_CanceledBeforeMapStep_LeavesMapUnchanged()
     {
       // Arrange: A run stopped right after the graph phase, so the map phase has not started.
       var statusStore = new GenerationStatusStore();
@@ -1308,19 +1309,19 @@ public sealed class LevelGeneratorTests
       var paused = PublishedWorld(statusStore);
       Assert.True(paused.Phase == EnPhase.Map && paused.Map.Spaces.Count == 0, $"Paused at {paused.Phase} with {paused.Map.Spaces.Count} spaces.");
 
-      // Act: Resume with a cancelled token, then run a single step.
+      // Act: Resume with a canceled token, then run a single step.
       Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       using var cancellationTokenSource = new CancellationTokenSource();
       cancellationTokenSource.Cancel();
       generator.Execute(cancellationTokenSource.Token);
-      var cancelledResult = statusStore.Current.Result;
+      var canceledResult = statusStore.Current.Result;
       Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       generator.SetRunKind(EnRunKind.Step);
       generator.Execute();
       var afterStep = PublishedWorld(statusStore);
 
-      // Assert: The cancelled run did no map step: the single step afterwards is the root step.
-      Assert.True(cancelledResult == EnGenResult.Cancelled, $"Cancelled run result: {cancelledResult}.");
+      // Assert: The canceled run did no map step: the single step afterward is the root step.
+      Assert.True(canceledResult == EnGenResult.Cancelled, $"Canceled run result: {canceledResult}.");
       Assert.True(afterStep.Stats.Steps == 1, $"Steps after the single step: {afterStep.Stats.Steps}.");
       Assert.True(afterStep.Map.Areas.Count == 1 && afterStep.Map.Areas[0].State == EnAreaState.Planned,
         $"Areas after the single step: {afterStep.Map.Areas.Count}.");

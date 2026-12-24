@@ -16,7 +16,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Graph.Processors;
 /// <remarks>
 /// The pass works on a finished <see cref="LilGraph"/>, so most tests construct graphs
 /// directly instead of going through a builder - that keeps the eligible-node pool exactly
-/// controlled per test. Secret-node expectations average over many seeds because the exact
+/// controlled per test. Secret-node expectations are checked over many seeds because the exact
 /// host depends on the random stream.
 /// </remarks>
 public sealed class ProcNodeObjectivesTests
@@ -24,7 +24,7 @@ public sealed class ProcNodeObjectivesTests
   /// <summary>Graph sub-seed used by all tests unless a test varies the seed itself.</summary>
   private const long Seed = GraphTestSupport.DefaultSeedGraph;
 
-  /// <summary>Number of seeds the statistical tests average over.</summary>
+  /// <summary>Number of seeds the statistical tests run over.</summary>
   private const int StatisticalSeedCount = 20;
 
   /// <summary>Tests for the hard constraints: nulls and out-of-range values.</summary>
@@ -252,7 +252,7 @@ public sealed class ProcNodeObjectivesTests
     private const int WeightSeedCount = 2000;
 
     /// <summary>
-    /// Minimum ratio between hit counts of neighbouring weight classes. Defaults are 4:2:1,
+    /// Minimum ratio between hit counts of neighboring weight classes. Defaults are 4:2:1,
     /// so the expected ratio is 2; uniform placement would give 1.
     /// </summary>
     private const double MinClassRatio = 1.5;
@@ -352,7 +352,7 @@ public sealed class ProcNodeObjectivesTests
     [Fact]
     public void Execute_WithDifferentSeeds_ProducesDifferentPlacements()
     {
-      // Arrange: A chain graph with several objectives.
+      // Arrange: Options placing several objectives.
       var options = CnfProcNodeObjectivesOpt.Default with { GoalAmount = 3, OptGoalAmount = 2 };
 
       // Act/Assert: The hosting node ids, in node order, depend on the seed.
@@ -394,7 +394,7 @@ public sealed class ProcNodeObjectivesTests
         // Assert: The secret node holds no mandatory goal.
         Assert.DoesNotContain(secret.Pois, poi => poi.Type == EnPoiType.Goal);
       }
-      GraphTestAssert.AssertBeatable(graph, "Finalised graph must stay connected.");
+      GraphTestAssert.AssertBeatable(graph, "Finalized graph must stay connected.");
     }
   }
 }

@@ -17,7 +17,8 @@ namespace LostInLimbo.LevelGen.Tests.Api.Serializers;
 
 /// <summary>
 /// Tests the binary world format of <see cref="LevelGenWorldSerializer"/>: lossless round trips of
-/// generated worlds, deterministic bytes, the stream contract and rejection of invalid data.
+/// generated worlds and of the saved properties and config, deterministic bytes, the stream contract and
+/// rejection of invalid arguments and data.
 /// </summary>
 public sealed class LevelGenWorldSerializerTests
 {
@@ -276,7 +277,7 @@ public sealed class LevelGenWorldSerializerTests
     [InlineData(false, false)]
     public void Read_OfWrittenMeta_PreservesIt(bool withProps, bool withConfig)
     {
-      // Arrange: A world with none, one or both.
+      // Arrange: A world with props, config, both or neither.
       var world = CreateTinyWorld();
       world.Meta.Props = withProps ? Props : null;
       world.Meta.Config = withConfig ? Config() : null;
@@ -307,7 +308,7 @@ public sealed class LevelGenWorldSerializerTests
     [Fact]
     public void Write_Meta_HasNoLineBreaks()
     {
-      // Arrange: A world with both.
+      // Arrange: A world with both props and config.
       var world = CreateTinyWorld();
       world.Meta.Props = Props;
       world.Meta.Config = Config();
@@ -343,7 +344,7 @@ public sealed class LevelGenWorldSerializerTests
     [InlineData("""{"difficulty":-1}""")]
     public void Read_WithInvalidProps_ThrowsInvalidDataException(string json)
     {
-      // Act
+      // Act: Load a world with these props and no config.
       var exception = Assert.Throws<InvalidDataException>(() => Load(DataWithMeta(json, null)));
 
       // Assert: The message says what is wrong.
@@ -360,7 +361,7 @@ public sealed class LevelGenWorldSerializerTests
     [InlineData("""{"graph":null}""")]
     public void Read_WithInvalidConfig_ThrowsInvalidDataException(string json)
     {
-      // Act
+      // Act: Load a world with this config and no props.
       var exception = Assert.Throws<InvalidDataException>(() => Load(DataWithMeta(null, json)));
 
       // Assert: The message says what is wrong.

@@ -83,7 +83,8 @@ public sealed class PlaceholderHiddenSidesTests
     public IEnumerable<LilPiece> Panels => Map.Pieces.Where(piece => piece.Source.Kind == EnPieceSource.Faces);
 
     /// <summary>The notch and strip fillers.</summary>
-    public IEnumerable<LilPiece> Fillers => Map.Pieces.Where(piece => Map.Strings[piece.AssetKey] is MapRealizerPlaceholder.FillerKey or MapRealizerPlaceholder.Filler3Key);
+    public IEnumerable<LilPiece> Fillers =>
+      Map.Pieces.Where(piece => Map.Strings[piece.AssetKey] is MapRealizerPlaceholder.FillerKey or MapRealizerPlaceholder.Filler3Key);
 
     /// <summary>Pieces of a full realization of the same content.</summary>
     public LilMap FullyRealized()
@@ -114,7 +115,7 @@ public sealed class PlaceholderHiddenSidesTests
     [InlineData(EnDimension.Z)]
     public void PanelsInLine_HideTheRimsBetweenThem_AlongLocalAxes(EnDimension axis)
     {
-      // Arrange: 2 × 2 panels on one plane.
+      // Arrange/Act: 2 × 2 panels on one plane, realized.
       var plan = new Plan();
       plan.Fill(axis, 0, 0, 0, 2, 2, axis == EnDimension.Z ? plan.Slab : plan.Wall).Realize();
 
@@ -222,7 +223,7 @@ public sealed class PlaceholderHiddenSidesTests
             (EnPieceSides.MinX, -middle.X), (EnPieceSides.MaxX, middle.X), (EnPieceSides.MinY, -middle.Y), (EnPieceSides.MaxY, middle.Y),
             (EnPieceSides.MinZ, -middle.Z), (EnPieceSides.MaxZ, middle.Z),
           })
-          Assert.True((filler.HiddenSides & side) != 0 || outward > 0, $"Filler at {filler.Position}, size {filler.Scale}, shows {side} towards the inside.");
+          Assert.True((filler.HiddenSides & side) != 0 || outward > 0, $"Filler at {filler.Position}, size {filler.Scale}, shows {side} toward the inside.");
       }
     }
 
@@ -237,7 +238,7 @@ public sealed class PlaceholderHiddenSidesTests
       // Act: Realize.
       plan.Realize();
 
-      // Assert: Each neighbour shows its rim towards the hole and its free outer one.
+      // Assert: Each neighbor shows its rim toward the hole and its free outer one.
       AssertHidden(EnPieceSides.MinZ | EnPieceSides.MaxZ, plan.Panel(EnDimension.Y, 0, 0, 1), "Left");
       AssertHidden(EnPieceSides.MinZ | EnPieceSides.MaxZ, plan.Panel(EnDimension.Y, 0, 2, 1), "Right");
       AssertHidden(EnPieceSides.MinX | EnPieceSides.MaxX, plan.Panel(EnDimension.Y, 0, 1, 0), "Below");
@@ -273,7 +274,7 @@ public sealed class PlaceholderHiddenSidesTests
       // Act: Realize.
       plan.Realize();
 
-      // Assert: Hidden towards jamb and sill; open towards the clear area on the two other sides.
+      // Assert: Hidden toward jamb and sill; open toward the clear area on the two other sides.
       AssertHidden(EnPieceSides.MinZ | EnPieceSides.MaxZ | EnPieceSides.MaxX, plan.Panel(axis, 0, 0, 1), "At the jamb");
       AssertHidden(EnPieceSides.MinX | EnPieceSides.MaxX | EnPieceSides.MaxZ, plan.Panel(axis, 0, 1, 0), "At the sill");
       AssertHidden(EnPieceSides.MinZ | EnPieceSides.MaxZ, plan.Panel(axis, 0, 2, 1), "At the open side");
@@ -299,8 +300,15 @@ public sealed class PlaceholderHiddenSidesTests
       var plan = new Plan();
       plan.Fill(EnDimension.Y, 0, 0, 0, 3, 3, plan.Wall).Fill(EnDimension.Z, 0, 0, 0, 3, 3, plan.Slab);
       plan.Cut(new LilFaceRect(EnDimension.Y, 0, 1, 1, 1, 1), new LilInset(0.1f, 0.1f, 0.1f, 0.1f));
-      var crate = plan.Editor.AddEntityType(new LilEntityTypeSpec { Key = "crate", BoxMin = new(-0.3f, -0.3f, 0), BoxMax = new(0.3f, 0.3f, 0.6f), Occupancy = EnOccupancy.Body });
-      plan.Editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = crate, SpaceId = 1, Position = new(0.5f, 0.5f, 0), Anchor = new(0, 0, 0), Mount = EnMount.Floor, Rotation = Quaternion.Identity });
+      var crate = plan.Editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "crate", BoxMin = new(-0.3f, -0.3f, 0), BoxMax = new(0.3f, 0.3f, 0.6f), Occupancy = EnOccupancy.Body,
+      });
+      plan.Editor.AddEntity(new LilEntitySpec
+      {
+        Kind = EnEntityKind.Prop, Type = crate, SpaceId = 1, Position = new(0.5f, 0.5f, 0), Anchor = new(0, 0, 0), Mount = EnMount.Floor,
+        Rotation = Quaternion.Identity,
+      });
 
       // Act: Realize.
       plan.Realize();
@@ -385,7 +393,8 @@ public sealed class PlaceholderHiddenSidesTests
     /// <summary>The box of a panel, filler, door or window (clear area included); null for other pieces.</summary>
     private static (Vector3 Min, Vector3 Max)? BoxOf(LilMap map, LilPiece piece)
     {
-      if (map.Strings[piece.AssetKey] is MapRealizerPlaceholder.FillerKey or MapRealizerPlaceholder.Filler3Key) return (piece.Position, piece.Position + piece.Scale);
+      if (map.Strings[piece.AssetKey] is MapRealizerPlaceholder.FillerKey or MapRealizerPlaceholder.Filler3Key)
+        return (piece.Position, piece.Position + piece.Scale);
       if ((piece.Source.Rect ?? (piece.Source.Kind == EnPieceSource.Opening ? map.Openings[piece.Source.Id - 1].Rect : null)) is not { } rect) return null;
       var half = map.BoundaryTypes[map.Spaces[0].GetFace(rect.GetFace(rect.MinU, rect.MinV)).BoundaryType].Thickness / 2;
       var a = piece.Position + Vector3.Transform(new Vector3(0, -half, 0), piece.Rotation);
@@ -396,13 +405,15 @@ public sealed class PlaceholderHiddenSidesTests
     /// <summary>Whether a spot lies in the clear area of a door or window.</summary>
     private static bool IsClear(LilMap map, LilPiece piece, Vector3 spot)
     {
-      if (piece.Source.Kind != EnPieceSource.Opening || map.Strings[piece.AssetKey] is MapRealizerPlaceholder.FillerKey or MapRealizerPlaceholder.Filler3Key) return false;
+      if (piece.Source.Kind != EnPieceSource.Opening || map.Strings[piece.AssetKey] is MapRealizerPlaceholder.FillerKey or MapRealizerPlaceholder.Filler3Key)
+        return false;
       var opening = map.Openings[piece.Source.Id - 1];
       var (rect, inset, key) = (opening.Rect, opening.Inset, map.Strings[piece.AssetKey]);
       var (u, v) = rect.Axis switch { EnDimension.X => (spot.Y, spot.Z), EnDimension.Y => (spot.X, spot.Z), _ => (spot.X, spot.Y) };
       var isJoinedMin = key is MapRealizerPlaceholder.WindowMiddleKey or MapRealizerPlaceholder.WindowRightKey;
       var isJoinedMax = key is MapRealizerPlaceholder.WindowMiddleKey or MapRealizerPlaceholder.WindowLeftKey;
-      return (isJoinedMin || u > rect.MinU + inset.MinU) && (isJoinedMax || u < rect.MaxU - inset.MaxU) && v > rect.MinV + inset.MinV && v < rect.MaxV - inset.MaxV;
+      return (isJoinedMin || u > rect.MinU + inset.MinU) && (isJoinedMax || u < rect.MaxU - inset.MaxU) && v > rect.MinV + inset.MinV
+        && v < rect.MaxV - inset.MaxV;
     }
   }
 
@@ -494,7 +505,7 @@ public sealed class PlaceholderHiddenSidesTests
     }
 
     [Fact]
-    public void WallRemovedInTheNextChunk_ChangesOnlyTheNeighboursSides_AndStampsItsChunk()
+    public void WallRemovedInTheNextChunk_ChangesOnlyTheNeighborsSides_AndStampsItsChunk()
     {
       // Arrange: Panels 15 and 16 of a wall lie in different chunks.
       var plan = LongWall();
@@ -513,14 +524,15 @@ public sealed class PlaceholderHiddenSidesTests
     }
 
     [Fact]
-    public void EditThatChangesNoNeighboursSides_StampsNoNeighbourChunk()
+    public void EditThatChangesNoNeighborsSides_StampsNoNeighborChunk()
     {
       // Arrange: The wall again.
       var plan = LongWall();
       var finish = plan.Editor.AddFinish("paint");
 
       // Act: Paint panel 16, right beside the chunk border.
-      var redrawn = RealizeAfter(plan, () => plan.Editor.SetFace(1, new LilFaceRef(new LilPoint(16, 4, 1), EnDimension.Y), new LilFace(plan.Wall, finish, finish, 0)));
+      var redrawn = RealizeAfter(plan,
+        () => plan.Editor.SetFace(1, new LilFaceRef(new LilPoint(16, 4, 1), EnDimension.Y), new LilFace(plan.Wall, finish, finish, 0)));
 
       // Assert: Only its own chunk.
       Assert.True(redrawn.SequenceEqual([new LilPoint(1, 0, 0)]), $"Redrawn: {string.Join(", ", redrawn)}.");
@@ -534,13 +546,14 @@ public sealed class PlaceholderHiddenSidesTests
       var plan = new Plan();
       plan.Fill(EnDimension.X, 16, 4, 1, 1, 1, plan.Wall).Realize();
 
-      // Act: Fill the cell before it, in chunk 0, then empty it again.
+      // Act/Assert: Fill the cell before it, in chunk 0: the wall's side there is hidden.
       RealizeAfter(plan, () => plan.Solid(15, 4, 1));
       AssertHidden(EnPieceSides.MaxY, plan.Panel(EnDimension.X, 16, 4, 1), "Solid");
       AssertLikeFull(plan);
+      // Act: Empty it again.
       RealizeAfter(plan, () => plan.Editor.SetCell(1, new LilPoint(15, 4, 1), default));
 
-      // Assert: Open again.
+      // Assert: The side shows again.
       AssertHidden(EnPieceSides.None, plan.Panel(EnDimension.X, 16, 4, 1), "Emptied");
       AssertLikeFull(plan);
     }
@@ -549,7 +562,7 @@ public sealed class PlaceholderHiddenSidesTests
     public void WideWindow_EditFarFromItsPosition_ReachesItsStrip()
     {
       // Arrange: A 40 m wide window on a floor that lies on one side only: a strip filler as long as the window runs along
-      // its bottom on the other side, over a row of walls that hides it. The strip's position lies in chunk 0.
+      // its bottom on the other side, over a row of walls that hides its bottom. The strip's position lies in chunk 0.
       var plan = new Plan();
       plan.Fill(EnDimension.Y, 4, 0, -1, 42, 4, plan.Wall).Fill(EnDimension.Z, 0, 0, 4, 42, 2, plan.Slab);
       plan.Cut(new LilFaceRect(EnDimension.Y, 4, 1, 0, 40, 2), default);
@@ -620,13 +633,13 @@ public sealed class PlaceholderHiddenSidesTests
       plan.Fill(EnDimension.Y, 4, 16, 1, 3, 1, plan.Wall).Solid(15, 3, 1).Solid(15, 4, 1).Realize();
       AssertHidden(EnPieceSides.MinX | EnPieceSides.MaxX, plan.Panel(EnDimension.Y, 4, 16, 1), "Before");
 
-      // Act, Assert: Redone, it is still covered by them.
+      // Act/Assert: Redone, it is still covered by them.
       var finish = plan.Editor.AddFinish("paint");
       RealizeAfter(plan, () => plan.Editor.SetFace(1, new LilFaceRef(new LilPoint(16, 4, 1), EnDimension.Y), new LilFace(plan.Wall, finish, finish, 0)));
       AssertHidden(EnPieceSides.MinX | EnPieceSides.MaxX, plan.Panel(EnDimension.Y, 4, 16, 1), "Painted");
       AssertLikeFull(plan);
 
-      // Act, Assert: With one of them emptied, it shows its end.
+      // Act/Assert: With one of them emptied, it shows its end.
       RealizeAfter(plan, () => plan.Editor.SetCell(1, new LilPoint(15, 3, 1), default));
       AssertHidden(EnPieceSides.MaxX, plan.Panel(EnDimension.Y, 4, 16, 1), "Emptied");
       AssertLikeFull(plan);

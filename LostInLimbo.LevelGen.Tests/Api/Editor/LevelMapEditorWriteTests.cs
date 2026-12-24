@@ -45,13 +45,15 @@ public sealed class LevelMapEditorWriteTests
         case 2:
         {
           var min = Cell();
-          editor.FillCells(1, new LilBox(min, new LilPoint(random.NextInt(1, 6), random.NextInt(1, 4), random.NextInt(1, 4))), cells[random.NextInt(cells.Length)]);
+          editor.FillCells(1, new LilBox(min, new LilPoint(random.NextInt(1, 6), random.NextInt(1, 4), random.NextInt(1, 4))),
+            cells[random.NextInt(cells.Length)]);
           break;
         }
         case 3:
         {
           var min = Cell();
-          editor.FillOwners(1, new LilBox(min, new LilPoint(random.NextInt(1, 6), random.NextInt(1, 4), random.NextInt(1, 4))), owners[random.NextInt(owners.Length)]);
+          editor.FillOwners(1, new LilBox(min, new LilPoint(random.NextInt(1, 6), random.NextInt(1, 4), random.NextInt(1, 4))),
+            owners[random.NextInt(owners.Length)]);
           break;
         }
         default:

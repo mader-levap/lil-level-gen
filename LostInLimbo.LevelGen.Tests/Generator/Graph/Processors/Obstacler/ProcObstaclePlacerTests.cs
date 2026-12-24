@@ -155,8 +155,8 @@ public sealed class ProcObstaclePlacerTests
   }
 
   /// <summary>
-  /// Asserts that every main pass solution is unavoidable on the way to the exit, using the
-  /// reach metadata. Side pass solutions guard dead ends and are usually not needed.
+  /// Asserts that the way to the exit needs at least as many solutions as the main pass placed
+  /// obstacles, using the reach metadata. Side pass solutions guard dead ends and are usually not needed.
   /// </summary>
   /// <param name="graph">Graph after the run.</param>
   /// <param name="placer">Placer that ran.</param>
@@ -405,9 +405,9 @@ public sealed class ProcObstaclePlacerTests
     }
 
     [Fact]
-    public void Execute_WhenCancelled_ThrowsOperationCanceledException()
+    public void Execute_WhenCanceled_ThrowsOperationCanceledException()
     {
-      // Arrange: A graph with work to do and a token cancelled up front.
+      // Arrange: A graph with work to do and a token canceled up front.
       var graph = CreateLevel(4, 1, 4, Chain(4));
       var placer = new ProcObstaclePlacer(graph, CnfProcObstaclePlacerOpt.Default, 3, 42);
       using var source = new CancellationTokenSource();
@@ -1312,7 +1312,7 @@ public sealed class ProcObstaclePlacerTests
 
   /// <summary>
   /// Tests the stack limit of the main pass (<c>MaxStackLoad</c>, <c>FreeStackedConditions</c>).
-  /// Bypasses are off, so what the limit allowed is exactly what the graph carries afterwards.
+  /// Bypasses are off, so what the limit allowed is exactly what the graph carries afterward.
   /// </summary>
   public sealed class StackLimitTests
   {

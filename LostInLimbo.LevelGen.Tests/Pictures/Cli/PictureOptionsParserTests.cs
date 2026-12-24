@@ -9,10 +9,10 @@ public sealed class PictureOptionsParserTests
   [Fact]
   public void Parse_DrawWithEveryOption_ReadsThem()
   {
-    // Act
+    // Act: Parse a drawing with all of its options.
     var (options, errors) = PictureOptionsParser.Parse(["draw", "filler-direction-effects", "--out", "a", "--before", "b.txt", "--no-png"]);
 
-    // Assert: every value is read.
+    // Assert: Every value is read.
     Assert.Empty(errors);
     var expected = new PictureOptions { Command = EnPictureCommand.Draw, Picture = "filler-direction-effects", Out = "a", Before = "b.txt", WithPng = false };
     Assert.Equal(expected, options);
@@ -25,10 +25,10 @@ public sealed class PictureOptionsParserTests
   [InlineData("draw nothing --help", EnPictureCommand.Help)]
   public void Parse_OtherCommands_AreKnown(string line, object command)
   {
-    // Act
+    // Act: Parse the line.
     var (options, errors) = PictureOptionsParser.Parse(line.Split(' '));
 
-    // Assert: the command, without errors; help wins over a bad picture name.
+    // Assert: The command, without errors; help wins over a bad picture name.
     Assert.Empty(errors);
     Assert.Equal((EnPictureCommand)command, options.Command);
   }
@@ -49,10 +49,10 @@ public sealed class PictureOptionsParserTests
   [InlineData("list small-annex", "Unexpected argument 'small-annex'")]
   public void Parse_BadArguments_AreReported(string line, string expected)
   {
-    // Act
+    // Act: Parse the line.
     var errors = PictureOptionsParser.Parse(line.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Errors;
 
-    // Assert: an error says what is wrong.
+    // Assert: An error says what is wrong.
     Assert.True(errors.Any(error => error.Contains(expected, StringComparison.Ordinal)), $"Expected '{expected}' in: {string.Join(" | ", errors)}");
   }
 
@@ -70,11 +70,12 @@ public sealed class PictureOptionsParserTests
   {
     foreach (var command in new[] { "draw", "boxes", "map" })
     {
-      // Act
+      // Act: Parse the path as the output of each command.
       var errors = PictureOptionsParser.Parse([command, "small-annex", "--out", path]).Errors;
 
-      // Assert: exactly one error, which says what is wrong.
-      Assert.True(errors.Count == 1 && errors[0].Contains(expected, StringComparison.Ordinal), $"{command}: expected '{expected}' in: {string.Join(" | ", errors)}");
+      // Assert: Exactly one error, which says what is wrong.
+      Assert.True(errors.Count == 1 && errors[0].Contains(expected, StringComparison.Ordinal),
+        $"{command}: expected '{expected}' in: {string.Join(" | ", errors)}");
     }
   }
 
@@ -85,14 +86,16 @@ public sealed class PictureOptionsParserTests
   [InlineData("../My Folder v1.0/annex")]
   public void Parse_OutWithGoodFileName_IsKept(string path)
   {
-    // Act
+    // Act: Parse the path as a drawing's output.
     var (options, errors) = PictureOptionsParser.Parse(["draw", "small-annex", "--out", path]);
 
-    // Assert: only the file name is restricted, not its folder.
+    // Assert: Only the file name is restricted, not its folder.
     Assert.True(errors.Count == 0, $"Errors: {string.Join(" | ", errors)}");
     Assert.True(options.Out == path, $"Out: '{options.Out}'.");
   }
 
   [Fact]
-  public void Main_UnknownPicture_EndsWithCodeOne() => Assert.Equal(1, Program.Main(["draw", "nothing"]));
+  public void Main_UnknownPicture_EndsWithCodeOne() =>
+    // Act/Assert: A bad argument ends the program with 1.
+    Assert.Equal(1, Program.Main(["draw", "nothing"]));
 }

@@ -13,7 +13,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Parts;
 /// <summary>Tests of <see cref="FeatureSizing"/> on hand-made walls in <see cref="TestMaps.Stairs"/>.</summary>
 public sealed class FeatureSizingTests
 {
-  /// <summary>Tolerance of comparisons, metres.</summary>
+  /// <summary>Tolerance of comparisons, meters.</summary>
   private const float Tolerance = 1e-5f;
 
   /// <summary>Whether two vectors are equal within <see cref="Tolerance"/>.</summary>
@@ -58,11 +58,11 @@ public sealed class FeatureSizingTests
     {
       foreach (var direction in new[] { EnDir.N, EnDir.E, EnDir.S, EnDir.W })
       {
-        // Arrange
+        // Arrange: The hall for this direction, the axis across it and the size of the stairs' box.
         var (map, box) = Hall(direction, width, low, high);
         var (axis, size) = (Across(direction), DrawnFit.ToVector(box.Size));
 
-        // Act
+        // Act: Size the stairs.
         var outer = FeatureSizing.StairsBetweenWalls(map, TestMaps.Stairs.Space, box, direction);
 
         // Assert: Narrowed across the direction only.
@@ -83,7 +83,7 @@ public sealed class FeatureSizingTests
         OuterMin = min, OuterMax = max, InnerMin = min, InnerMax = max,
       };
 
-      // Act
+      // Act: Fit the stairs.
       var fit = DrawnFit.OfFeature(map, stairs);
 
       // Assert: They fit without clipping, where they are.
@@ -97,14 +97,17 @@ public sealed class FeatureSizingTests
       var editor = TestMaps.Stairs.CreateEditor(2);
       foreach (var (thickness, start, length) in new[] { (0.2f, 0, 3), (0.6f, 3, 1) })
       {
-        var type = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = $"wall.{start}", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = thickness });
+        var type = editor.AddBoundaryType(new LilBoundaryTypeSpec
+        {
+          Key = $"wall.{start}", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = thickness,
+        });
         editor.FillFaces(TestMaps.Stairs.Space, new LilFaceRect(EnDimension.X, 0, start, 0, length, 3), new LilFace(type, 0, 0, 0));
       }
 
-      // Act
+      // Act: Size stairs beside the wall, on its east side.
       var outer = FeatureSizing.StairsBetweenWalls(editor.Map, TestMaps.Stairs.Space, new LilBox(default, new LilPoint(1, 4, 3)), EnDir.N);
 
-      // Assert
+      // Assert: Off the thickest part: half of 0.6 m.
       Assert.True(outer is { } found && Near(found.Min, new Vector3(0.3f, 0f, 0f)), $"{outer}.");
     }
 
@@ -118,10 +121,10 @@ public sealed class FeatureSizingTests
         SpaceId = TestMaps.Stairs.Space, Rect = new LilFaceRect(EnDimension.X, First, 2, 1, 1, 1), Kind = EnOpeningKind.Window, FrameProtrusion = 0.02f,
       });
 
-      // Act
+      // Act: Size the stairs.
       var outer = FeatureSizing.StairsBetweenWalls(map, TestMaps.Stairs.Space, box, EnDir.N);
 
-      // Assert
+      // Assert: Half the wall plus the frame.
       Assert.True(outer is { } found && Near(found.Min, new Vector3(0.27f, 0f, 0f)), $"{outer}.");
     }
 
@@ -131,7 +134,7 @@ public sealed class FeatureSizingTests
       // Arrange: A 0.5 m boundary that blocks only sight.
       var (map, box) = Hall(EnDir.N, 1, 0.5f, 0f, EnBoundaryFlags.BlocksSight);
 
-      // Act
+      // Act: Size the stairs.
       var outer = FeatureSizing.StairsBetweenWalls(map, TestMaps.Stairs.Space, box, EnDir.N);
 
       // Assert: The whole cell.
@@ -145,7 +148,7 @@ public sealed class FeatureSizingTests
       var (map, box) = Hall(EnDir.N, 1, 0.9f, 0.9f);
       map.BoundaryTypes[^1].Thickness = 1.1f;
 
-      // Act
+      // Act: Size the stairs.
       var outer = FeatureSizing.StairsBetweenWalls(map, TestMaps.Stairs.Space, box, EnDir.N);
 
       // Assert: 0.45 + 0.55 m leave nothing.
@@ -164,12 +167,12 @@ public sealed class FeatureSizingTests
     [InlineData(EnMount.XPlus, 0.8f, 0.3f, 1f, 0.7f)]
     [InlineData(EnMount.YMinus, 0.3f, 0f, 0.7f, 0.2f)]
     [InlineData(EnMount.YPlus, 0.3f, 0.8f, 0.7f, 1f)]
-    public void LadderOnWall_IsCentredAlongTheWall_AndStartsAtIt(EnMount mount, float minX, float minY, float maxX, float maxY)
+    public void LadderOnWall_IsCenteredAlongTheWall_AndStartsAtIt(EnMount mount, float minX, float minY, float maxX, float maxY)
     {
       // Act: 0.4 m wide, 0.2 m deep.
       var (min, max) = FeatureSizing.LadderOnWall(Column, mount, 0.4f, 0.2f);
 
-      // Assert
+      // Assert: Centered in the 1 m cell, its back on the wall's plane, as high as the column.
       Assert.True(Near(min, new Vector3(minX, minY, 0f)) && Near(max, new Vector3(maxX, maxY, 3f)), $"{mount}: {min}..{max}.");
     }
 
@@ -183,7 +186,7 @@ public sealed class FeatureSizingTests
     [InlineData(EnMount.XMinus, 0.4f, 1.1f)]
     public void LadderOnWall_BadInput_Throws(EnMount mount, float width, float depth)
     {
-      // Act/Assert
+      // Act/Assert: A mount that is no wall, or a width or depth outside the cell, is refused.
       Assert.Throws<ArgumentOutOfRangeException>(() => FeatureSizing.LadderOnWall(Column, mount, width, depth));
     }
   }

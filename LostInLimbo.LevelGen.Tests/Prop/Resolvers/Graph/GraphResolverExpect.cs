@@ -3,7 +3,7 @@ using LostInLimbo.LevelGen.Data.Prop;
 namespace LostInLimbo.LevelGen.Tests.Prop.Resolvers.Graph;
 
 /// <summary>
-/// Expected inclusive bounds of the graph resolver's connectivity and complexity draws.
+/// Expected inclusive bounds of the graph resolver's connectivity, complexity, secret and goal draws.
 /// Deliberately an independent copy of the documented formula, so a silent change of the
 /// resolver's scaling breaks the tests.
 /// </summary>

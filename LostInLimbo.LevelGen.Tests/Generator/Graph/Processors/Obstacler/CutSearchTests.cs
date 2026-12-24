@@ -46,7 +46,7 @@ public sealed class CutSearchTests
       var candidates = Search(work, 0, 3);
 
       // Assert: Each passage is a width-1 cut; equal costs keep discovery order, which starts
-      // at the target and moves towards the source.
+      // at the target and moves toward the source.
       Assert.Equal([[2], [1], [0]], LockSets(candidates));
       Assert.All(candidates, candidate => Assert.Equal(1, candidate.OrdinaryWidth));
       Assert.Equal([3], candidates[0].FarNodes);
@@ -89,7 +89,7 @@ public sealed class CutSearchTests
       // Arrange: Triangle 1 - 2, 2 - 3, 1 - 3.
       var work = CreateWorkGraph(3, new Passage(1, 2), new Passage(2, 3), new Passage(1, 3));
 
-      // Act: Keep node 2 away from its neighbour node 1.
+      // Act: Keep node 2 away from its neighbor node 1.
       var candidates = Search(work, 0, 1);
 
       // Assert: Every cut contains the direct passage plus one passage of the detour.
@@ -113,7 +113,7 @@ public sealed class CutSearchTests
         new Passage(7, 8),
         new Passage(8, 1));
 
-      // Act: Keep node 8 away from its neighbour node 1.
+      // Act: Keep node 8 away from its neighbor node 1.
       var candidates = Search(work, 0, 7);
 
       // Assert: The balls grow past the adjacent terminal, so dearer positions further along

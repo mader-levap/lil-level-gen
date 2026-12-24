@@ -46,7 +46,7 @@ public sealed class MapChecksTests
     }
 
     [Fact]
-    public void RunChecks_WhenCancelled_ThrowsBeforeTheNextCheck()
+    public void RunChecks_WhenCanceled_ThrowsBeforeTheNextCheck()
     {
       // Arrange: A first check that cancels, and a second that must not run.
       using var source = new CancellationTokenSource();

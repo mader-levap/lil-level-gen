@@ -66,7 +66,7 @@ public sealed class LevelMapEditorOpeningTests
       given.AddOpening(Door with { FrameProtrusion = protrusion });
       plain.AddOpening(Door);
 
-      // Assert
+      // Assert: The given value is stored; without one it is 0.
       Assert.True(given.Map.Openings[0].FrameProtrusion == protrusion, $"Stored {given.Map.Openings[0].FrameProtrusion}.");
       Assert.True(plain.Map.Openings[0].FrameProtrusion == 0f, $"Default {plain.Map.Openings[0].FrameProtrusion}.");
     }
@@ -93,7 +93,10 @@ public sealed class LevelMapEditorOpeningTests
       editor.SetFace(1, new LilFaceRef(new LilPoint(4, 2, 0), EnDimension.X), new LilFace(Glass, 0, 0, 0));
 
       // Act/Assert: A 2-wide arch over brick and glass is rejected.
-      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Arch, Rect = new LilFaceRect(EnDimension.X, 4, 1, 0, 2, 1) }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with
+      {
+        Kind = EnOpeningKind.Arch, Rect = new LilFaceRect(EnDimension.X, 4, 1, 0, 2, 1),
+      }));
     }
 
     [Fact]
@@ -116,7 +119,10 @@ public sealed class LevelMapEditorOpeningTests
       editor.AddOpening(Door);
 
       // Act/Assert: A window overlapping it is rejected.
-      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Window, Rect = new LilFaceRect(EnDimension.X, 4, 0, 1, 2, 1) }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with
+      {
+        Kind = EnOpeningKind.Window, Rect = new LilFaceRect(EnDimension.X, 4, 0, 1, 2, 1),
+      }));
     }
 
     [Fact]
@@ -130,7 +136,10 @@ public sealed class LevelMapEditorOpeningTests
 
       // Act/Assert: A doorway reaching Z = 2, and any opening in the empty space, are rejected.
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Rect = new LilFaceRect(EnDimension.X, 4, 1, 1, 1, 2) }));
-      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { SpaceId = empty, Rect = new LilFaceRect(EnDimension.X, 0, 0, 0, 1, 1) }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with
+      {
+        SpaceId = empty, Rect = new LilFaceRect(EnDimension.X, 0, 0, 0, 1, 1),
+      }));
     }
 
     [Fact]
@@ -197,7 +206,10 @@ public sealed class LevelMapEditorOpeningTests
       var editor = NewEditor();
 
       // Act: A skylight and a trapdoor.
-      editor.AddOpening(Door with { Kind = EnOpeningKind.Window, Rect = new LilFaceRect(EnDimension.Z, 1, 0, 0, 2, 2), Inset = new LilInset(0.1f, 0.1f, 0.1f, 0.1f) });
+      editor.AddOpening(Door with
+      {
+        Kind = EnOpeningKind.Window, Rect = new LilFaceRect(EnDimension.Z, 1, 0, 0, 2, 2), Inset = new LilInset(0.1f, 0.1f, 0.1f, 0.1f),
+      });
       editor.AddOpening(Door with { Kind = EnOpeningKind.Hatch, Rect = new LilFaceRect(EnDimension.Z, 1, 3, 3, 1, 1) });
 
       // Assert: Both added.
@@ -249,15 +261,18 @@ public sealed class LevelMapEditorOpeningTests
 
       // Act/Assert: Both sides or the garden side are rejected; the hall side is accepted.
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { PassageId = passage }));
-      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { PassageId = passage, PassableFrom = EnOpeningPass.FromSideB }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with
+      {
+        PassageId = passage, PassableFrom = EnOpeningPass.FromSideB,
+      }));
       editor.AddOpening(Door with { PassageId = passage, PassableFrom = EnOpeningPass.FromSideA });
       Assert.Equal(EnOpeningPass.FromSideA, Assert.Single(editor.Map.Openings).PassableFrom);
     }
 
     [Fact]
-    public void AddOpening_OneWayDoor_AreaASideUnderChildOfAreaA_IsAccepted()
+    public void AddOpening_OneWayVent_AreaASideUnderChildOfAreaA_IsAccepted()
     {
-      // Arrange: The garden (AreaA) hands its cells to a child; a one-way door from the garden to the hall.
+      // Arrange: The garden (AreaA) hands its cells to a child; a one-way vent from the garden to the hall.
       var editor = NewEditor();
       var shed = editor.AddArea(new LilAreaSpec { SpaceId = 1, ParentId = Garden });
       editor.FillChildren(Garden, [new LilOwnerClaim(shed, Box(4, 0, 0, 5, 3, 1))]);
@@ -275,10 +290,16 @@ public sealed class LevelMapEditorOpeningTests
     {
       // Arrange: A bidirectional door passage.
       var editor = NewEditor();
-      var passage = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Garden, Kind = EnPassageKind.Door, Direction = EnPassageDirection.Bidirectional });
+      var passage = editor.AddPassage(new LilPassageSpec
+      {
+        AreaA = Hall, AreaB = Garden, Kind = EnPassageKind.Door, Direction = EnPassageDirection.Bidirectional,
+      });
 
       // Act/Assert: A one-sided opening is rejected.
-      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Hole, PassageId = passage, PassableFrom = EnOpeningPass.FromSideA }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with
+      {
+        Kind = EnOpeningKind.Hole, PassageId = passage, PassableFrom = EnOpeningPass.FromSideA,
+      }));
     }
 
     [Fact]
@@ -290,7 +311,10 @@ public sealed class LevelMapEditorOpeningTests
 
       // Act/Assert: Both sides or the garden side are rejected; the hall side is accepted.
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Hole, PassageId = passage }));
-      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with { Kind = EnOpeningKind.Hole, PassageId = passage, PassableFrom = EnOpeningPass.FromSideB }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddOpening(Door with
+      {
+        Kind = EnOpeningKind.Hole, PassageId = passage, PassableFrom = EnOpeningPass.FromSideB,
+      }));
       editor.AddOpening(Door with { Kind = EnOpeningKind.Hole, PassageId = passage, PassableFrom = EnOpeningPass.FromSideA });
       Assert.Equal(EnOpeningPass.FromSideA, Assert.Single(editor.Map.Openings).PassableFrom);
     }
@@ -318,7 +342,8 @@ public sealed class LevelMapEditorOpeningTests
       var editor = NewEditor();
       var low = new Guid("00000000-0000-0000-0000-000000000001");
       var high = new Guid("00000000-0000-0000-0000-000000000002");
-      LilCondition[] locks = [new() { Type = EnConditionType.ReqSolution, RequiresPoi = high }, new() { Type = EnConditionType.ReqSolution, RequiresPoi = low }];
+      LilCondition[] locks =
+        [new() { Type = EnConditionType.ReqSolution, RequiresPoi = high }, new() { Type = EnConditionType.ReqSolution, RequiresPoi = low }];
 
       // Act: Cut a locked door.
       editor.AddOpening(Door with { Locks = locks });
@@ -357,11 +382,21 @@ public sealed class LevelMapEditorOpeningTests
     {
       // Arrange: A door passage realized by a doorway; pieces of the doorway and of something else.
       var editor = NewHouseEditor();
-      var passage = editor.AddPassage(new LilPassageSpec { AreaA = TestMaps.TwoSpaceHouse.Hall, AreaB = TestMaps.TwoSpaceHouse.Garden, Kind = EnPassageKind.Door });
-      var door = editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = TestMaps.TwoSpaceHouse.DoorRect, Kind = EnOpeningKind.Doorway, PassageId = passage });
+      var passage = editor.AddPassage(new LilPassageSpec
+      {
+        AreaA = TestMaps.TwoSpaceHouse.Hall, AreaB = TestMaps.TwoSpaceHouse.Garden, Kind = EnPassageKind.Door,
+      });
+      var door = editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = 1, Rect = TestMaps.TwoSpaceHouse.DoorRect, Kind = EnOpeningKind.Doorway, PassageId = passage,
+      });
       editor.MarkPassageRealized(passage);
       var window = editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.X, 4, 3, 0, 1, 1), Kind = EnOpeningKind.Window });
-      var lamp = editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = TestMaps.EntityType(editor, "prop.lamp"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) });
+      var lamp = editor.AddEntity(new LilEntitySpec
+      {
+        Kind = EnEntityKind.Prop, Type = TestMaps.EntityType(editor, "prop.lamp"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0),
+        Position = new Vector3(1.5f, 1.5f, 0.5f),
+      });
       AddPiece(editor, EnPieceSource.Opening, door, "frame");
       AddPiece(editor, EnPieceSource.Entity, lamp, "lamp");
       AddPiece(editor, EnPieceSource.Opening, window, "other.frame");
@@ -426,7 +461,7 @@ public sealed class LevelMapEditorOpeningTests
     [Fact]
     public void RemoveOpening_UnknownZeroOrRemovedId_ThrowsArgumentExceptionAndChangesNothing()
     {
-      // Arrange: One, removed.
+      // Arrange: A doorway, removed.
       var editor = NewHouseEditor();
       editor.RemoveOpening(editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = TestMaps.TwoSpaceHouse.DoorRect, Kind = EnOpeningKind.Doorway }));
 

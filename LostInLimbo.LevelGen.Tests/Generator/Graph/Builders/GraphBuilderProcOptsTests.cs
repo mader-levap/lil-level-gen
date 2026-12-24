@@ -12,8 +12,8 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Graph.Builders;
 /// </summary>
 /// <remarks>
 /// Both finalizing builders run the same processors, so the wiring tests cover
-/// <c>Simple</c> and <c>Linear</c> alike. Count assertions only ever count up to the
-/// requested number, because processor counts are soft when eligible nodes run out.
+/// <c>Simple</c> and <c>Linear</c> alike. Processor counts are soft when eligible nodes
+/// run out, so the count tests use graphs with enough nodes.
 /// </remarks>
 public sealed class GraphBuilderProcOptsTests
 {

@@ -14,7 +14,7 @@ public sealed class CoordinateLimitsTests
   [Fact]
   public void MaxCoordinate_Is8192()
   {
-    // Assert: The documented limit, 2^13.
+    // Act/Assert: The documented limit, 2^13.
     Assert.Equal(8192, M);
     Assert.Equal(-M, CoordinateLimits.MinCell);
     Assert.Equal(M - 1, CoordinateLimits.MaxCell);

@@ -97,7 +97,10 @@ public sealed class LevelMapEditorPassageEntityTests
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPassage(Door with { AreaB = removed }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPassage(Door with { Kind = (EnPassageKind)42 }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPassage(Door with { Direction = (EnPassageDirection)7 }));
-      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPassage(Door with { Region = new LilFaceRect(EnDimension.X, CoordinateLimits.MaxCoordinate + 1, 0, 0, 1, 1) }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPassage(Door with
+      {
+        Region = new LilFaceRect(EnDimension.X, CoordinateLimits.MaxCoordinate + 1, 0, 0, 1, 1),
+      }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPassage(Door with { Region = new LilFaceRect(EnDimension.X, 0, 0, 0, 0, 1) }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPassage(Door with { GraphEdgeId = Guid.Empty }));
     }
@@ -244,12 +247,15 @@ public sealed class LevelMapEditorPassageEntityTests
       var editor = NewEditor();
       editor.SetFace(1, new LilFaceRef(new LilPoint(1, 1, 0), EnDimension.Z), new LilFace(Railing, 0, 0, 0));
 
-      // Act: A crate on the railing face (a grating), then one on thin air.
+      // Act: A crate on the railing face (a grating).
       editor.AddEntity(Prop with { Mount = EnMount.Floor, Position = new Vector3(1.5f, 1.5f, 0) });
 
-      // Assert: The first is supported; the second is rejected.
+      // Assert: It is supported; one on thin air is rejected.
       Assert.Single(editor.Map.Entities);
-      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddEntity(Prop with { Anchor = new LilPoint(2, 2, 0), Mount = EnMount.Floor, Position = new Vector3(2.5f, 2.5f, 0) }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddEntity(Prop with
+      {
+        Anchor = new LilPoint(2, 2, 0), Mount = EnMount.Floor, Position = new Vector3(2.5f, 2.5f, 0),
+      }));
     }
 
     [Theory]
@@ -288,7 +294,7 @@ public sealed class LevelMapEditorPassageEntityTests
       var editor = NewEditor();
       editor.SetFace(1, new LilFaceRef(new LilPoint(2, 1, 0), EnDimension.X), new LilFace(Brick, 0, 0, 0));
 
-      // Act/Assert: A clock 10 cm in front of the wall is rejected.
+      // Act/Assert: A crate 10 cm in front of the wall is rejected.
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Mount = EnMount.XPlus, Position = new Vector3(1.9f, 1.5f, 0.5f) }));
     }
   }
@@ -316,7 +322,10 @@ public sealed class LevelMapEditorPassageEntityTests
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Kind = EnEntityKind.Poi }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { PoiId = GraphTestCreate.Id(1) }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Kind = EnEntityKind.Poi, PoiId = Guid.Empty }));
-      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Anchor = new LilPoint(beyond, 0, 0), Position = new Vector3(beyond, 0, 0) }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with
+      {
+        Anchor = new LilPoint(beyond, 0, 0), Position = new Vector3(beyond, 0, 0),
+      }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Position = new Vector3(float.NaN, 1.5f, 0.5f) }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Position = new Vector3(2.5f, 1.5f, 0.5f) }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Position = new Vector3(1.5f, 1.5f, -0.1f) }));
@@ -334,7 +343,10 @@ public sealed class LevelMapEditorPassageEntityTests
 
       // Act/Assert: Anchored in the solid, or in unowned air.
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddEntity(Prop));
-      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddEntity(Prop with { Anchor = new LilPoint(9, 9, 0), Position = new Vector3(9.5f, 9.5f, 0.5f) }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddEntity(Prop with
+      {
+        Anchor = new LilPoint(9, 9, 0), Position = new Vector3(9.5f, 9.5f, 0.5f),
+      }));
     }
   }
 
@@ -349,9 +361,15 @@ public sealed class LevelMapEditorPassageEntityTests
     {
       // Arrange: A door passage with two openings.
       var editor = NewHouseEditor();
-      var passage = editor.AddPassage(new LilPassageSpec { AreaA = TestMaps.TwoSpaceHouse.Hall, AreaB = TestMaps.TwoSpaceHouse.Garden, Kind = EnPassageKind.Door });
+      var passage = editor.AddPassage(new LilPassageSpec
+      {
+        AreaA = TestMaps.TwoSpaceHouse.Hall, AreaB = TestMaps.TwoSpaceHouse.Garden, Kind = EnPassageKind.Door,
+      });
       editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = TestMaps.TwoSpaceHouse.DoorRect, Kind = EnOpeningKind.Doorway, PassageId = passage });
-      editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.X, 4, 3, 0, 1, 1), Kind = EnOpeningKind.Window, PassageId = passage });
+      editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = 1, Rect = new LilFaceRect(EnDimension.X, 4, 3, 0, 1, 1), Kind = EnOpeningKind.Window, PassageId = passage,
+      });
 
       // Act: Remove the passage.
       editor.RemovePassage(passage);
@@ -369,7 +387,11 @@ public sealed class LevelMapEditorPassageEntityTests
       // Arrange: A POI entity with a piece, and a piece of another entity.
       var editor = NewHouseEditor();
       var poi = GraphTestCreate.Id(1);
-      var spec = new LilEntitySpec { Kind = EnEntityKind.Poi, PoiId = poi, Type = TestMaps.EntityType(editor, "poi.key"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) };
+      var spec = new LilEntitySpec
+      {
+        Kind = EnEntityKind.Poi, PoiId = poi, Type = TestMaps.EntityType(editor, "poi.key"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0),
+        Position = new Vector3(1.5f, 1.5f, 0.5f),
+      };
       var entity = editor.AddEntity(spec);
       var other = editor.AddEntity(spec with { Kind = EnEntityKind.Prop, PoiId = null, Type = TestMaps.PointEntityType(editor, "prop.other") });
       AddPiece(editor, EnPieceSource.Entity, entity, "key.mesh");
@@ -391,7 +413,11 @@ public sealed class LevelMapEditorPassageEntityTests
     {
       // Arrange: A POI entity.
       var editor = NewHouseEditor();
-      var spec = new LilEntitySpec { Kind = EnEntityKind.Poi, PoiId = GraphTestCreate.Id(1), Type = TestMaps.EntityType(editor, "poi.key"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) };
+      var spec = new LilEntitySpec
+      {
+        Kind = EnEntityKind.Poi, PoiId = GraphTestCreate.Id(1), Type = TestMaps.EntityType(editor, "poi.key"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0),
+        Position = new Vector3(1.5f, 1.5f, 0.5f),
+      };
       editor.RemoveEntity(editor.AddEntity(spec));
 
       // Act: Realize the POI again with the same editor.
@@ -404,9 +430,12 @@ public sealed class LevelMapEditorPassageEntityTests
     [Fact]
     public void RemovePassage_UnknownZeroOrRemovedId_ThrowsArgumentExceptionAndChangesNothing()
     {
-      // Arrange: One, removed.
+      // Arrange: A passage, removed.
       var editor = NewHouseEditor();
-      editor.RemovePassage(editor.AddPassage(new LilPassageSpec { AreaA = TestMaps.TwoSpaceHouse.Hall, AreaB = TestMaps.TwoSpaceHouse.Garden, Kind = EnPassageKind.Door }));
+      editor.RemovePassage(editor.AddPassage(new LilPassageSpec
+      {
+        AreaA = TestMaps.TwoSpaceHouse.Hall, AreaB = TestMaps.TwoSpaceHouse.Garden, Kind = EnPassageKind.Door,
+      }));
 
       // Act/Assert: Removed, zero and unknown ids are rejected.
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.RemovePassage(1));
@@ -417,9 +446,13 @@ public sealed class LevelMapEditorPassageEntityTests
     [Fact]
     public void RemoveEntity_UnknownZeroOrRemovedId_ThrowsArgumentExceptionAndChangesNothing()
     {
-      // Arrange: One, removed.
+      // Arrange: A prop, removed.
       var editor = NewHouseEditor();
-      editor.RemoveEntity(editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = TestMaps.EntityType(editor, "prop"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) }));
+      editor.RemoveEntity(editor.AddEntity(new LilEntitySpec
+      {
+        Kind = EnEntityKind.Prop, Type = TestMaps.EntityType(editor, "prop"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0),
+        Position = new Vector3(1.5f, 1.5f, 0.5f),
+      }));
 
       // Act/Assert: Removed, zero and unknown ids are rejected.
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.RemoveEntity(1));

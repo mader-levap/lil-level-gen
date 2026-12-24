@@ -15,7 +15,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Graph;
 
 /// <summary>
 /// Tests that the graph phase observes the cancellation token inside its passes, not only at
-/// phase boundaries, and leaves no partial graph behind when cancelled.
+/// phase boundaries, and leaves no partial graph behind when canceled.
 /// </summary>
 public sealed class GraphCancellationTests
 {
@@ -40,8 +40,8 @@ public sealed class GraphCancellationTests
     };
   }
 
-  /// <summary>Returns a token that is already cancelled.</summary>
-  private static CancellationToken CancelledToken()
+  /// <summary>Returns a token that is already canceled.</summary>
+  private static CancellationToken CanceledToken()
   {
     using var source = new CancellationTokenSource();
     source.Cancel();
@@ -54,20 +54,20 @@ public sealed class GraphCancellationTests
     [Theory]
     [InlineData(EnGraphBuilder.Simple)]
     [InlineData(EnGraphBuilder.Linear)]
-    public void Execute_WithCancelledToken_ThrowsAndLeavesGraphEmpty(EnGraphBuilder builder)
+    public void Execute_WithCanceledToken_ThrowsAndLeavesGraphEmpty(EnGraphBuilder builder)
     {
-      // Arrange: Generator over a fresh world and an already cancelled token.
+      // Arrange: Generator over a fresh world and an already canceled token.
       var world = new LilWorld();
       var generator = new GraphGenerator(Config(builder), new PrepData { SeedGraph = SeedGraph }, world);
 
-      // Act/Assert: The run is cancelled and no graph is left behind.
-      Assert.ThrowsAny<OperationCanceledException>(() => generator.Execute(CancelledToken()));
+      // Act/Assert: The run is canceled and no graph is left behind.
+      Assert.ThrowsAny<OperationCanceledException>(() => generator.Execute(CanceledToken()));
       Assert.Empty(world.Graph.Nodes);
       Assert.Empty(world.Graph.Edges);
     }
 
     [Fact]
-    public void Execute_WhenCancelledAfterBuild_ThrowsAndResetsBuiltGraph()
+    public void Execute_WhenCanceledAfterBuild_ThrowsAndResetsBuiltGraph()
     {
       // Arrange: Generator whose test hook cancels the token once the graph is built.
       using var source = new CancellationTokenSource();
@@ -85,9 +85,9 @@ public sealed class GraphCancellationTests
       // Act/Assert: The metadata pass observes the cancellation.
       Assert.ThrowsAny<OperationCanceledException>(() => generator.Execute(source.Token));
 
-      // Assert: The graph was filled when cancelled, but the partial graph was discarded,
+      // Assert: The graph was filled when canceled, but the partial graph was discarded,
       // so a resumed run starts again from an empty graph.
-      Assert.True(nodesAtHook > 0, "Graph was empty when cancelled.");
+      Assert.True(nodesAtHook > 0, "Graph was empty when canceled.");
       Assert.Empty(world.Graph.Nodes);
       Assert.Empty(world.Graph.Edges);
     }
@@ -106,7 +106,7 @@ public sealed class GraphCancellationTests
       var resultWithToken = new GraphGenerator(Config(builder), new PrepData { SeedGraph = SeedGraph }, withToken).Execute(source.Token);
       var resultWithoutToken = new GraphGenerator(Config(builder), new PrepData { SeedGraph = SeedGraph }, withoutToken).Execute();
 
-      // Assert: An uncancelled token changes nothing about the output.
+      // Assert: An uncanceled token changes nothing about the output.
       Assert.Equal(EnGenerationOutcome.Success, resultWithToken.Outcome);
       Assert.Equal(EnGenerationOutcome.Success, resultWithoutToken.Outcome);
       GraphTestAssert.AssertEqualGraphs(withoutToken.Graph, withToken.Graph);
@@ -119,35 +119,35 @@ public sealed class GraphCancellationTests
     [Theory]
     [InlineData(EnGraphBuilder.Simple)]
     [InlineData(EnGraphBuilder.Linear)]
-    public void Run_WithCancelledToken_ThrowsOperationCanceledException(EnGraphBuilder builder)
+    public void Run_WithCanceledToken_ThrowsOperationCanceledException(EnGraphBuilder builder)
     {
-      // Arrange: Fresh builder, empty graph and an already cancelled token.
+      // Arrange: Fresh builder, empty graph and an already canceled token.
       var config = Config(builder);
       var graphBuilder = GraphBuilderFactory.Create(config.Graph.GraphBuilder);
 
-      // Act/Assert: The build is cancelled.
+      // Act/Assert: The build is canceled.
       Assert.ThrowsAny<OperationCanceledException>(
-        () => graphBuilder.Run(config, new PrepData { SeedGraph = SeedGraph }, new LilGraph(), CancelledToken()));
+        () => graphBuilder.Run(config, new PrepData { SeedGraph = SeedGraph }, new LilGraph(), CanceledToken()));
     }
 
     [Fact]
-    public void Generate_WithCancelledToken_ThrowsOperationCanceledException()
+    public void Generate_WithCanceledToken_ThrowsOperationCanceledException()
     {
       // Arrange: Metadata pass over a graph with a start POI.
       var metadata = new GraphMetadata(CreateStartExitChainGraph(4));
 
-      // Act/Assert: The pass is cancelled.
-      Assert.ThrowsAny<OperationCanceledException>(() => metadata.Generate(CancelledToken()));
+      // Act/Assert: The pass is canceled.
+      Assert.ThrowsAny<OperationCanceledException>(() => metadata.Generate(CanceledToken()));
     }
 
     [Fact]
-    public void Validate_WithCancelledToken_ThrowsOperationCanceledException()
+    public void Validate_WithCanceledToken_ThrowsOperationCanceledException()
     {
       // Arrange: Enabled validator over a valid graph.
       var validator = new GraphValidator(CreateStartExitChainGraph(4), CnfValidGraphOpt.DefEnabled);
 
-      // Act/Assert: Validation is cancelled.
-      Assert.ThrowsAny<OperationCanceledException>(() => validator.Validate(CancelledToken()));
+      // Act/Assert: Validation is canceled.
+      Assert.ThrowsAny<OperationCanceledException>(() => validator.Validate(CanceledToken()));
     }
   }
 }

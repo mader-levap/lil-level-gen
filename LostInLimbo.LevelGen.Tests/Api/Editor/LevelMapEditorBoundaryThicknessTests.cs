@@ -19,7 +19,7 @@ public sealed class LevelMapEditorBoundaryThicknessTests
 {
   #region Helpers
 
-  /// <summary>Tolerance of headroom comparisons, metres.</summary>
+  /// <summary>Tolerance of headroom comparisons, meters.</summary>
   private const float Tolerance = 1e-4f;
 
   /// <summary>The table on the floor over cells (0..1, 1, 0): drawn 0.125..0.875 m high.</summary>
@@ -144,7 +144,8 @@ public sealed class LevelMapEditorBoundaryThicknessTests
       var editor = CreateEditor(1);
 
       // Act/Assert: The dresser can't be added; nothing is added.
-      var error = Assert.Throws<InvalidOperationException>(() => editor.AddEntity(Grid(Dresser, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor)));
+      var error = Assert.Throws<InvalidOperationException>(() =>
+        editor.AddEntity(Grid(Dresser, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor)));
       Assert.Contains("doesn't fit", error.Message, StringComparison.Ordinal);
       Assert.Empty(editor.Map.Entities);
     }
@@ -178,10 +179,10 @@ public sealed class LevelMapEditorBoundaryThicknessTests
       // Arrange: The table in a storey: drawn top at 0.875 m, ceiling underside at height − 0.125 m.
       var editor = WithTable(height, out var table);
 
-      // Act
+      // Act: Measure the headroom over the table's top.
       var headroom = editor.FindSurfaceHeadroom(table, 0);
 
-      // Assert
+      // Assert: As much as is left between the two; none in the 1 m storey.
       Assert.True(MathF.Abs(headroom - expected) <= Tolerance, $"Storey {height}: headroom {headroom}, expected {expected}.");
     }
 
@@ -192,7 +193,7 @@ public sealed class LevelMapEditorBoundaryThicknessTests
       var editor = CreateEditor(3);
       var bookcase = editor.AddEntity(Grid(Bookcase, new Vector3(1.5f, 0.15f, 0f), new LilPoint(1, 0, 0), EnMount.Floor));
 
-      // Act
+      // Act: Measure over both surfaces.
       var compartment = editor.FindSurfaceHeadroom(bookcase, 0);
       var top = editor.FindSurfaceHeadroom(bookcase, 1);
 
@@ -209,7 +210,7 @@ public sealed class LevelMapEditorBoundaryThicknessTests
       var nightstand = editor.AddEntity(Grid(Nightstand, new Vector3(0.5f, 1.5f, 3f), new LilPoint(0, 1, 2), EnMount.Ceiling,
         Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI)));
 
-      // Act
+      // Act: Measure from its top.
       var headroom = editor.FindSurfaceHeadroom(nightstand, 0);
 
       // Assert: Down to the floor slab's top at 0.125 m.
@@ -235,7 +236,7 @@ public sealed class LevelMapEditorBoundaryThicknessTests
       var editor = WithTable(3, out var table);
       editor.SetFace(Space, new LilFaceRef(new LilPoint(1, 1, 2), EnDimension.Z), new LilFace(Slab, 0, 0, 0));
 
-      // Act
+      // Act: Measure over the table.
       var headroom = editor.FindSurfaceHeadroom(table, 0);
 
       // Assert: Up to 1.875 m from 0.875 m.
@@ -250,7 +251,7 @@ public sealed class LevelMapEditorBoundaryThicknessTests
       var table = editor.AddEntity(Grid(Table, new Vector3(0.5f, 1.5f, 0f), new LilPoint(0, 1, 0), EnMount.Floor));
       editor.SetFace(Space, new LilFaceRef(new LilPoint(0, 1, 3), EnDimension.Z), default);
 
-      // Act
+      // Act: Measure over the table.
       var headroom = editor.FindSurfaceHeadroom(table, 0);
 
       // Assert: Up to the unowned cell above, at plane 3.
@@ -265,7 +266,7 @@ public sealed class LevelMapEditorBoundaryThicknessTests
       var removed = editor.AddEntity(Grid(Table, new Vector3(1f, 2.5f, 0f), new LilPoint(1, 2, 0), EnMount.Floor));
       editor.RemoveEntity(removed);
 
-      // Act/Assert
+      // Act/Assert: An unknown and a removed support, then a surface index past and before the list.
       Assert.Throws<ArgumentException>(() => editor.FindSurfaceHeadroom(99, 0));
       Assert.Throws<ArgumentException>(() => editor.FindSurfaceHeadroom(removed, 0));
       Assert.Throws<ArgumentOutOfRangeException>(() => editor.FindSurfaceHeadroom(table, 1));

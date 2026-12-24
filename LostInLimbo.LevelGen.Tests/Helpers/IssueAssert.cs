@@ -121,7 +121,7 @@ internal static class IssueAssert
     Assert.True(result.Issues.All(issue => issue.Code == code), $"Expected only {code}, got:\n" + result.Summary());
   }
 
-  /// <summary>Asserts a single issue.</summary>
+  /// <summary>Asserts the contents of one issue; its subjects are not checked when <paramref name="subjects"/> is empty.</summary>
   private static void AssertIssue(LilIssue issue, EnIssueSeverity severity, EnIssueCode code, string message, LilIssueSubject[] subjects)
   {
     Assert.Equal(severity, issue.Severity);

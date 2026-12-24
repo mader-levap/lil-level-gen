@@ -19,7 +19,7 @@ public sealed class CnfGraphTests
     // Arrange: Graph config using a builder the enum defines.
     var graph = new CnfGraph { GraphBuilder = GraphTestSupport.CreateDefBuilder(builder) };
 
-    // Assert: Validation completes normally for every defined member.
+    // Act/Assert: Validation completes normally for every defined member.
     graph.Validate();
   }
 
@@ -49,7 +49,7 @@ public sealed class CnfGraphTests
     // Arrange: Graph config using the highest allowed size.
     var graph = new CnfGraph { Size = CnfGraph.MaxSize };
 
-    // Assert: The boundary value is inside the allowed range.
+    // Act/Assert: The boundary value is inside the allowed range.
     graph.Validate();
   }
 
@@ -112,7 +112,7 @@ public sealed class CnfGraphTests
       },
     };
 
-    // Assert: Valid custom options pass validation.
+    // Act/Assert: Valid custom options pass validation.
     graph.Validate();
   }
 

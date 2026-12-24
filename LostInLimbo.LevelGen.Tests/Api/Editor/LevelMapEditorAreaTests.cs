@@ -86,7 +86,8 @@ public sealed class LevelMapEditorAreaTests
       var area = editor.Map.Areas[id - 1];
       Assert.Equal(3, area.Priority);
       Assert.Equal(EnAreaRole.Reserved, area.Role);
-      Assert.Equal(["home", "flat", "kitchen", "simple"], new[] { area.Theme, area.Subtheme, area.Zone, area.Builder }.Select(stringId => editor.Map.Strings[stringId]));
+      Assert.Equal(["home", "flat", "kitchen", "simple"],
+        new[] { area.Theme, area.Subtheme, area.Zone, area.Builder }.Select(stringId => editor.Map.Strings[stringId]));
       Assert.Equal(["s.storey", "s.flat", "m.entrance"], area.Tags.Select(stringId => editor.Map.Strings[stringId]));
       Assert.Equal(area.Tags.Order(), area.Tags);
       Assert.Equal([nodeB, nodeA], area.GraphNodeIds);
@@ -614,7 +615,11 @@ public sealed class LevelMapEditorAreaTests
     {
       // Arrange: A prop in the kitchen.
       var editor = NewTreeEditor();
-      editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = TestMaps.EntityType(editor, "prop.table"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) });
+      editor.AddEntity(new LilEntitySpec
+      {
+        Kind = EnEntityKind.Prop, Type = TestMaps.EntityType(editor, "prop.table"), SpaceId = 1, Anchor = new LilPoint(1, 1, 0),
+        Position = new Vector3(1.5f, 1.5f, 0.5f),
+      });
 
       // Act: Remove the kitchen.
       editor.RemoveArea(TestMaps.HouseTree.Kitchen);

@@ -14,13 +14,13 @@ public sealed class OpeningFillersTests
 {
   #region Helpers
 
-  /// <summary>Tolerance of position comparisons, metres.</summary>
+  /// <summary>Tolerance of position comparisons, meters.</summary>
   private const float Tolerance = 1e-5f;
 
-  /// <summary>Thicknesses of the test boundary types, metres.</summary>
+  /// <summary>Thicknesses of the test boundary types, meters.</summary>
   private const float Thin = 0.15f, Thick = 0.5f, FloorSlab = 0.4f, CeilingSlab = 0.6f;
 
-  /// <summary>Half the opening's own wall, metres: the depth of a strip on each side.</summary>
+  /// <summary>Half the opening's own wall, meters: the depth of a strip on each side.</summary>
   private const float Depth = Thin / 2;
 
   /// <summary>
@@ -263,7 +263,7 @@ public sealed class OpeningFillersTests
     scene.Fill(new LilFaceRect(EnDimension.Z, 2, -3, -3, 8, 3), scene.Ceiling);
     var id = scene.Add(Window);
 
-    // Act
+    // Act: The window's strip fillers.
     var fillers = scene.Fillers(id);
 
     // Assert: Outside, the U strip stops under the slab; inside, the V strip starts beside the wall.
@@ -286,7 +286,7 @@ public sealed class OpeningFillersTests
     var id = scene.Add(new LilFaceRect(EnDimension.Y, 0, 0, 0, 1, 2), EnOpeningKind.Doorway);
     var trim = scene.Trims(id);
 
-    // Act
+    // Act: Strip fillers with the bottom trim zeroed, and with the raw trim.
     var zeroed = scene.Fillers(id, trim with { MinV = 0 });
     var raw = scene.Fillers(id, trim);
 
@@ -310,7 +310,7 @@ public sealed class OpeningFillersTests
     var first = scene.Add(Window);
     var second = scene.Add(new LilFaceRect(EnDimension.X, 0, 0, 1, 1, 1));
 
-    // Act
+    // Act: The strip fillers of both windows.
     var fillersFirst = scene.Fillers(first);
     var fillersSecond = scene.Fillers(second);
 

@@ -13,7 +13,7 @@ public sealed class NotchFillersTests
 {
   #region Helpers
 
-  /// <summary>Tolerance of coordinate comparisons, metres.</summary>
+  /// <summary>Tolerance of coordinate comparisons, meters.</summary>
   private const float Tolerance = 1e-4f;
 
   /// <summary>Thicknesses of the test boundary types: the thin wall (on X), the thick wall (on Y), the slab.</summary>
@@ -65,7 +65,8 @@ public sealed class NotchFillersTests
       ThickWall = Type("wall.thick", EnBoundaryKind.Wall, WallY);
       SlabType = Type("slab", EnBoundaryKind.Slab, Slab);
       (OutX, InX, OutY, InY, Top, Bottom) =
-        (Editor.AddFinish("out.x"), Editor.AddFinish("in.x"), Editor.AddFinish("out.y"), Editor.AddFinish("in.y"), Editor.AddFinish("top"), Editor.AddFinish("bottom"));
+        (Editor.AddFinish("out.x"), Editor.AddFinish("in.x"), Editor.AddFinish("out.y"), Editor.AddFinish("in.y"), Editor.AddFinish("top"),
+          Editor.AddFinish("bottom"));
     }
 
     /// <summary>Add a boundary type.</summary>
@@ -132,7 +133,7 @@ public sealed class NotchFillersTests
     [Fact]
     public void ForEdge_LCornerOfWalls_FillsTheOuterQuadrant()
     {
-      // Arrange: Walls on x = 0 (towards +Y, 0.2 thick) and y = 0 (towards +X, 0.3 thick).
+      // Arrange: Walls on x = 0 (toward +Y, 0.2 thick) and y = 0 (toward +X, 0.3 thick).
       var scene = new Scene();
       scene.WallOnX();
       scene.WallOnY();
@@ -175,7 +176,7 @@ public sealed class NotchFillersTests
     [Fact]
     public void ForEdge_WallOnFloor_FillsUnderTheWallInFloorBottomFinish()
     {
-      // Arrange: A wall on x = 0 standing on a floor that reaches only towards +X.
+      // Arrange: A wall on x = 0 standing on a floor that reaches only toward +X.
       var scene = new Scene();
       scene.WallOnX();
       scene.SlabAt(0);
@@ -228,7 +229,7 @@ public sealed class NotchFillersTests
     [Fact]
     public void ForEdge_WallUnderRoof_FillsAboveInRoofTopFinish()
     {
-      // Arrange: A wall on x = 0 (z 0..1) under a roof on plane Z = 1 that reaches towards +X.
+      // Arrange: A wall on x = 0 (z 0..1) under a roof on plane Z = 1 that reaches toward +X.
       var scene = new Scene();
       scene.WallOnX();
       scene.SlabAt(1);
@@ -295,7 +296,7 @@ public sealed class NotchFillersTests
     [Fact]
     public void ForEdge_DoorOverFloorIntoVoid_FillsUnderTheThreshold()
     {
-      // Arrange: A doorway in the x = 0 wall (rows 0–1) over a floor reaching only towards +X (void outside).
+      // Arrange: A doorway in the x = 0 wall (rows 0–1) over a floor reaching only toward +X (void outside).
       var scene = new Scene();
       scene.WallOnX(sizeZ: 2);
       scene.SlabAt(0);
@@ -351,7 +352,7 @@ public sealed class NotchFillersTests
       holed.Hole(new LilFaceRef(Origin, EnDimension.Z));
       missing.Clear(new LilFaceRef(Origin, EnDimension.Z));
 
-      // Act
+      // Act: Fillers of the vertex and its six edges in both scenes.
       var withHole = holed.Around(Origin);
       var withoutFace = missing.Around(Origin);
 
@@ -363,7 +364,7 @@ public sealed class NotchFillersTests
     [Fact]
     public void ForVertex_MiddleOfWallFloorEdge_GivesNothing()
     {
-      // Arrange: A wall on x = 0 over y −1..1 on a floor reaching towards +X.
+      // Arrange: A wall on x = 0 over y −1..1 on a floor reaching toward +X.
       var scene = new Scene();
       scene.WallOnX(-1, 2);
       scene.SlabAt(0, 0, 1, -1, 2);
@@ -392,7 +393,7 @@ public sealed class NotchFillersTests
   public sealed class CoverageTests
   {
     /// <summary>Vertex of the configurations.</summary>
-    private static readonly LilPoint Centre = new(2, 2, 2);
+    private static readonly LilPoint Center = new(2, 2, 2);
 
     /// <summary>
     /// Thickness of each of the twelve faces (by axis, then quadrant: bit 0 the first other axis' sign, bit 1 the
@@ -412,7 +413,7 @@ public sealed class NotchFillersTests
           result[a, quadrant] = thickness[pick];
           if (pick == 0) continue;
           var (b, c) = Others(a);
-          var cell = Centre;
+          var cell = Center;
           if ((quadrant & 1) == 0) cell = cell.Move((EnDimension)b, -1);
           if ((quadrant & 2) == 0) cell = cell.Move((EnDimension)c, -1);
           var face = new LilFaceRef(cell, (EnDimension)a);
@@ -440,11 +441,11 @@ public sealed class NotchFillersTests
       // Arrange: Random faces of three thicknesses (or none) around the vertex; every filler of the vertex and its six edges.
       var scene = new Scene();
       var faces = RandomFaces(scene, seed);
-      var fillers = new List<NotchFiller>(scene.Vertex(Centre));
+      var fillers = new List<NotchFiller>(scene.Vertex(Center));
       foreach (var axis in new[] { EnDimension.X, EnDimension.Y, EnDimension.Z })
       {
-        fillers.AddRange(scene.Edge(Centre, axis));
-        fillers.AddRange(scene.Edge(Centre.Move(axis, -1), axis));
+        fillers.AddRange(scene.Edge(Center, axis));
+        fillers.AddRange(scene.Edge(Center.Move(axis, -1), axis));
       }
       var half = new float[3];
       for (var a = 0; a < 3; a++)
@@ -457,13 +458,14 @@ public sealed class NotchFillersTests
       for (var z = -0.25f; z < 0.25f; z += step)
       {
         float[] point = [x, y, z];
-        var world = new Vector3(Centre.X + x, Centre.Y + y, Centre.Z + z);
+        var world = new Vector3(Center.X + x, Center.Y + y, Center.Z + z);
         var inPanel = Enumerable.Range(0, 3).Any(a => MathF.Abs(point[a]) < FaceHalf(faces, a, point));
         var inFillers = fillers.Count(filler => world.X > filler.Min.X && world.X < filler.Max.X && world.Y > filler.Min.Y
           && world.Y < filler.Max.Y && world.Z > filler.Min.Z && world.Z < filler.Max.Z);
 
         // Assert: Never two fillers, nor a filler inside a panel.
-        Assert.True(inFillers <= 1 && !(inFillers == 1 && inPanel), $"Seed {seed}, offset {world - new Vector3(Centre.X, Centre.Y, Centre.Z)}: {inFillers} fillers, panel {inPanel}.");
+        Assert.True(inFillers <= 1 && !(inFillers == 1 && inPanel),
+          $"Seed {seed}, offset {world - new Vector3(Center.X, Center.Y, Center.Z)}: {inFillers} fillers, panel {inPanel}.");
 
         // Assert: Points of the vertex core, or of the core of an edge through the vertex, are covered.
         var inVertexCore = MathF.Abs(x) < half[0] && MathF.Abs(y) < half[1] && MathF.Abs(z) < half[2];
@@ -718,10 +720,13 @@ public sealed class NotchFillersTests
       // Assert: The raised one depends on every cell the search may read, the second too, where it asked whether a wall is
       // missing above and closed beyond, the third on those around its ends.
       const int reach = GapFaces.MaxLength;
-      Assert.Equal(new LilBox(new LilPoint(2 - reach, -reach, -1 - GapFaces.MaxHeight), new LilPoint(2 + 2 * reach, 3 + 2 * reach, 2 + 2 * GapFaces.MaxHeight)), raised.Cells);
+      Assert.Equal(new LilBox(new LilPoint(2 - reach, -reach, -1 - GapFaces.MaxHeight), new LilPoint(2 + 2 * reach, 3 + 2 * reach, 2 + 2 * GapFaces.MaxHeight)),
+        raised.Cells);
       var search = NotchFillers.EdgeSearchCells(new LilPoint(3, 1, 0), EnDimension.Y);
-      Assert.True(search.Contains(raised.Cells.Min) && search.Contains(new LilPoint(raised.Cells.Max.X - 1, raised.Cells.Max.Y - 1, raised.Cells.Max.Z - 1)), $"{search} doesn't hold {raised.Cells}.");
-      Assert.Equal(new LilBox(new LilPoint(-1 - reach, -reach, -1 - GapFaces.MaxHeight), new LilPoint(2 + 2 * reach, 3 + 2 * reach, 2 + 2 * GapFaces.MaxHeight)), usual.Cells);
+      Assert.True(search.Contains(raised.Cells.Min) && search.Contains(new LilPoint(raised.Cells.Max.X - 1, raised.Cells.Max.Y - 1, raised.Cells.Max.Z - 1)),
+        $"{search} doesn't hold {raised.Cells}.");
+      Assert.Equal(new LilBox(new LilPoint(-1 - reach, -reach, -1 - GapFaces.MaxHeight),
+        new LilPoint(2 + 2 * reach, 3 + 2 * reach, 2 + 2 * GapFaces.MaxHeight)), usual.Cells);
       Assert.Equal(NotchFillers.EdgeCells(new LilPoint(3, 3, -1), EnDimension.Z), corner.Cells);
     }
 
@@ -1098,9 +1103,10 @@ public sealed class NotchFillersTests
       var plan = HousePlan.WallHole(1, 1);
       foreach (var slab in new[] { HousePlan.Z(1, 2, -4), HousePlan.Z(2, 3, -4) }) plan.Set(slab, thin: true);
       var faces = plan.Space.CreateAccessor();
-      Assert.True(HoleSides.TryGetPanel(plan.Map, ref faces, new LilPoint(3, 2, -4), EnDimension.Y, EnDimension.X, out _, out var half) && half == HalfSlab, $"Hole's side: {half}.");
+      Assert.True(HoleSides.TryGetPanel(plan.Map, ref faces, new LilPoint(3, 2, -4), EnDimension.Y, EnDimension.X, out _, out var half) && half == HalfSlab,
+        $"Hole's side: {half}.");
 
-      // Act
+      // Act: Fillers of the hole's lower edge at the joint.
       var fillers = NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(3, 2, -4), EnDimension.Y);
 
       // Assert: As thick as the floor in line with the side, so the hole stays a rectangle.
@@ -1117,7 +1123,8 @@ public sealed class NotchFillersTests
     {
       // Arrange: Two walls cross at (2, 2) under a roof of which one quarter is thicker; the upper blocks round the crossing
       // are missing, and in a second house they are there.
-      var walls = (from i in Enumerable.Range(0, 4) from z in Enumerable.Range(-2, 2) from face in new[] { HousePlan.X(2, i, z), HousePlan.Y(i, 2, z) } select face).ToList();
+      var walls = (from i in Enumerable.Range(0, 4) from z in Enumerable.Range(-2, 2)
+        from face in new[] { HousePlan.X(2, i, z), HousePlan.Y(i, 2, z) } select face).ToList();
       LilFaceRef[] gaps = [HousePlan.X(2, 1, -1), HousePlan.X(2, 2, -1), HousePlan.Y(1, 2, -1), HousePlan.Y(2, 2, -1)];
       List<(Vector3 Min, Vector3 Max)> Build(LilFaceRef[] missing)
       {
@@ -1126,7 +1133,7 @@ public sealed class NotchFillersTests
         return Boxes(plan);
       }
       var (boxes, whole) = (Build(gaps), Build([]));
-      // Towards the thick quarter from the crossing.
+      // Toward the thick quarter from the crossing.
       var (signX, signY) = (2 * quarterX - 1, 2 * quarterY - 1);
 
       // Act/Assert: Within the thick quarter's thickness both are the same, below the thin ones up to the walls' other side.
@@ -1175,7 +1182,8 @@ public sealed class NotchFillersTests
     {
       // Arrange: The largest hole whose sides are filled, at two walls' corner; its fillers.
       LilFaceRef[] walls = [HousePlan.X(2, 0, -1), HousePlan.X(2, 1, -1), HousePlan.Y(0, 2, -1), HousePlan.Y(1, 2, -1)];
-      var plan = new HousePlan(HousePlan.SlabOn(0, 7, 7).Concat(walls), HousePlan.SlabOn(0, 4, 4).Select(face => HousePlan.Z(face.Cell.X + 2, face.Cell.Y + 2, 0)));
+      var plan = new HousePlan(HousePlan.SlabOn(0, 7, 7).Concat(walls),
+        HousePlan.SlabOn(0, 4, 4).Select(face => HousePlan.Z(face.Cell.X + 2, face.Cell.Y + 2, 0)));
       var before = All(plan);
       var far = 0;
       for (var y = 0; y <= 7; y++)
@@ -1319,7 +1327,8 @@ public sealed class NotchFillersTests
             {
               MissingBlocks.TryGetPanel(plan.Map, ref faces, start.Move(present, -1), missing, out _, out var one);
               MissingBlocks.TryGetPanel(plan.Map, ref faces, start, missing, out _, out var other);
-              if (one + other == 0 && minusHalf * plusHalf == 0) GapRuns.TryGetPanel(plan.Map, ref faces, start, axis, present, EnCrossingSides.Both, out _, out one);
+              if (one + other == 0 && minusHalf * plusHalf == 0)
+                GapRuns.TryGetPanel(plan.Map, ref faces, start, axis, present, EnCrossingSides.Both, out _, out one);
               if (halfB == 0) halfB = MathF.Max(one, other);
               else halfC = MathF.Max(one, other);
               if (one + other > 0) steps++;
@@ -1361,7 +1370,10 @@ public sealed class NotchFillersTests
     private static IEnumerable<LilFaceRef> CornerParapet() =>
       Enumerable.Range(0, 3).Select(y => HousePlan.X(3, y, 0)).Concat(Enumerable.Range(0, 2).Select(x => HousePlan.Y(x, 4, 0)));
 
-    /// <summary>A house 4 wide and 4 high with another storey on it, by name, with its gaps.</summary>
+    /// <summary>
+    /// A house by name, with its gaps: 4 cells along Y and 4 high unless the name asks for more length, some with another
+    /// storey or a parapet on it.
+    /// </summary>
     private static HousePlan Plan(string name)
     {
       var house = HousePlan.House(sizeY: 4, height: 4).ToList();
@@ -1409,7 +1421,7 @@ public sealed class NotchFillersTests
     [InlineData("parapet with a short gap under a canopy", 0, 1, "", "wall, top")]
     public void ForEdge_SlabsEdgeInAFacade_TakesTheWallsFinishWhereItIsMissing(string name, int z, int y, string under, string on)
     {
-      // Arrange
+      // Arrange: The named house.
       var plan = Plan(name);
 
       // Act: The fillers on the facade's outer half.
@@ -1429,13 +1441,13 @@ public sealed class NotchFillersTests
     [InlineData("parapet open round the corner under a canopy", true)]
     public void ForVertex_ParapetOpenRoundTheCorner_TakesTheWallsFinish_OnlyWhereClosedAbove(string name, bool isClosed)
     {
-      // Arrange
+      // Arrange: The named house.
       var plan = Plan(name);
 
       // Act: The octant outside the house's corner, above the roof's plane.
       var fillers = NotchFillers.ForVertex(plan.Map, plan.Space, new LilPoint(3, 4, 0)).Where(filler => filler.Min is { X: >= 3, Y: >= 4, Z: >= 0 }).ToList();
 
-      // Assert: A gap in the parapet where the canopy closes it, else the roof's edge, roof-coloured all round.
+      // Assert: A gap in the parapet where the canopy closes it, else the roof's edge, roof-colored all round.
       var expected = isClosed ? new LilPieceFinishes(plan.WallFinish, plan.WallFinish, plan.Top) : LilPieceFinishes.All(plan.Top);
       Assert.NotEmpty(fillers);
       Assert.All(fillers, filler => Assert.True(filler.Finishes == expected, $"{name}: {Name(plan, filler.Finishes)}."));
@@ -1450,7 +1462,7 @@ public sealed class NotchFillersTests
       plan.Editor.SetFace(1, HousePlan.X(3, 2, -1), new LilFace(plan.WallType, plan.WallFinish, onX, 0));
       plan.Editor.SetFace(1, HousePlan.Y(1, 4, -1), new LilFace(plan.WallType, plan.WallFinish, onY, 0));
 
-      // Act
+      // Act: The fillers outside the house's corner, on both sides of the roof's plane.
       var fillers = NotchFillers.ForVertex(plan.Map, plan.Space, new LilPoint(3, 4, 0)).Where(filler => filler.Min is { X: >= 3, Y: >= 4 }).ToList();
 
       // Assert: The corner square under the roof's plane goes on from both walls, the one above it from the roof.
@@ -1462,9 +1474,10 @@ public sealed class NotchFillersTests
     public void ForEdge_RoofHoleWhereTwoWallsMeet_StaysTheRoofs()
     {
       // Arrange: A roof hole whose sides are filled for the post of two walls under it.
-      var plan = new HousePlan(HousePlan.SlabOn(0, 4, 4).Concat([HousePlan.X(2, 0, -1), HousePlan.X(2, 1, -1), HousePlan.Y(0, 2, -1), HousePlan.Y(1, 2, -1)]), [HousePlan.Z(2, 2, 0)]);
+      var plan = new HousePlan(HousePlan.SlabOn(0, 4, 4).Concat([HousePlan.X(2, 0, -1), HousePlan.X(2, 1, -1), HousePlan.Y(0, 2, -1), HousePlan.Y(1, 2, -1)]),
+        [HousePlan.Z(2, 2, 0)]);
 
-      // Act
+      // Act: Fillers of the hole's side on x = 2.
       var fillers = NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(2, 2, 0), EnDimension.Y);
 
       // Assert: No wall is missing there, so nothing but roof shows in the hole.
@@ -1480,7 +1493,7 @@ public sealed class NotchFillersTests
     /// <summary>Size of the panels, in cells.</summary>
     private const int Size = 7;
 
-    /// <summary>Thicknesses of the panels, metres.</summary>
+    /// <summary>Thicknesses of the panels, meters.</summary>
     private const float Thick = 0.4f, Thin = 0.2f;
 
     /// <summary>Faces of a panel on a plane, from 0 along its other axes or from a minimum along the first.</summary>
@@ -1543,7 +1556,8 @@ public sealed class NotchFillersTests
           bool IsSolid(float x, float y)
           {
             var point = map.Point(new Vector3(x, y, z + 0.5f));
-            if (fillers.Any(box => point.X > box.Min.X && point.X < box.Max.X && point.Y > box.Min.Y && point.Y < box.Max.Y && point.Z > box.Min.Z && point.Z < box.Max.Z))
+            if (fillers.Any(box =>
+              point.X > box.Min.X && point.X < box.Max.X && point.Y > box.Min.Y && point.Y < box.Max.Y && point.Z > box.Min.Z && point.Z < box.Max.Z))
               return true;
             float PanelAt(LilFaceRef face) => NotchFillers.PanelHalf(map.Map, map.Space.GetFace(map.Face(face)));
             return MathF.Abs(x) < PanelAt(HousePlan.X(0, y > 0 ? 0 : -1, z)) || MathF.Abs(y) < PanelAt(HousePlan.Y(x > 0 ? 0 : -1, 0, z));
@@ -1587,7 +1601,8 @@ public sealed class NotchFillersTests
       return point =>
       {
         var placed = map.Point(point);
-        return boxes.Any(box => placed.X > box.Min.X && placed.X < box.Max.X && placed.Y > box.Min.Y && placed.Y < box.Max.Y && placed.Z > box.Min.Z && placed.Z < box.Max.Z);
+        return boxes.Any(box =>
+          placed.X > box.Min.X && placed.X < box.Max.X && placed.Y > box.Min.Y && placed.Y < box.Max.Y && placed.Z > box.Min.Z && placed.Z < box.Max.Z);
       };
     }
 
@@ -1599,7 +1614,7 @@ public sealed class NotchFillersTests
       var offsets = new[] { -0.95f, -0.4f, 0.4f, 0.95f };
       for (var orientation = 0; orientation < TurnedMap.Orientations; orientation++)
       {
-        // Act
+        // Act: Panels and fillers of the house.
         var isSolid = Solid(House(orientation, missing));
 
         // Assert: The roof and the floor reach as far as over the walls, each side to its own wall's outer face; the corner
@@ -1621,12 +1636,12 @@ public sealed class NotchFillersTests
     [InlineData(4)]
     public void Fillers_HoleBesideAWall_LeavesItsEndWhole_OnEveryPlane(int depth)
     {
-      // Arrange: A hole 3 long beside the wall on y = 4, a block away from floor and roof, deeper than a small gap.
+      // Arrange: A hole 3 long beside the wall on y = 4, a block away from floor and roof, 2 or 4 deep.
       var missing = (from y in Enumerable.Range(4 - depth, depth) from z in Enumerable.Range(-4, 3) select HousePlan.X(4, y, z)).ToHashSet();
       var offsets = new[] { -0.95f, -0.4f, 0.4f, 0.95f };
       for (var orientation = 0; orientation < TurnedMap.Orientations; orientation++)
       {
-        // Act
+        // Act: Panels and fillers of the house.
         var isSolid = Solid(House(orientation, missing));
 
         // Assert: The wall's end is as whole as beside the wall that is missing.
@@ -1686,7 +1701,7 @@ public sealed class NotchFillersTests
       scene.Fill(new LilFaceRect(EnDimension.Y, 0, -1, 0, 1, 1), scene.ThickWall, scene.OutY, scene.InY);
       scene.SlabAt(0, minX: -1, minY: 0);
 
-      // Act
+      // Act: Fillers of the wall corner above the roof, and of the roof's edge beside it.
       var corner = Assert.Single(scene.Edge(Origin, EnDimension.Z));
       var edge = Assert.Single(scene.Edge(Origin, EnDimension.Y));
 
@@ -1708,13 +1723,14 @@ public sealed class NotchFillersTests
         if (map.Axis(EnDimension.Z) != EnDimension.Z) continue;
         foreach (var (face, thickness) in Annex(HousePlan.Wall, HousePlan.Slab)) map.Set(face, thickness);
 
-        // Act
+        // Act: Fillers of the wall corner and of the slab's edge.
         var corner = NotchFillers.ForEdge(map.Map, map.Space, map.Edge(Origin, EnDimension.Z), map.Axis(EnDimension.Z));
         var edge = NotchFillers.ForEdge(map.Map, map.Space, map.Edge(Origin, EnDimension.Y), map.Axis(EnDimension.Y));
         bool In(IReadOnlyList<NotchFiller> fillers, Vector3 point)
         {
           var placed = map.Point(point);
-          return fillers.Any(box => placed.X > box.Min.X && placed.X < box.Max.X && placed.Y > box.Min.Y && placed.Y < box.Max.Y && placed.Z > box.Min.Z && placed.Z < box.Max.Z);
+          return fillers.Any(box =>
+            placed.X > box.Min.X && placed.X < box.Max.X && placed.Y > box.Min.Y && placed.Y < box.Max.Y && placed.Z > box.Min.Z && placed.Z < box.Max.Z);
         }
 
         // Assert: Where both would lie, the corner does; past it, the slab's edge.
@@ -1790,7 +1806,7 @@ public sealed class NotchFillersTests
     [InlineData("taller part 3 above", 3)]
     public void ForEdge_AnnexsRoofEdge_TakesTheRoofsFinish(string name, int y)
     {
-      // Arrange
+      // Arrange: The named house with its annex.
       var plan = new HousePlan(name switch
       {
         "corner, 4 blocks" => House(5, 5, 2, Corner),
@@ -1800,7 +1816,7 @@ public sealed class NotchFillersTests
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "No such annex."),
       }, []);
 
-      // Act
+      // Act: Finishes of the fillers on the annex's roof edge.
       var names = FinishesAbove(plan, y);
 
       // Assert: A roof band: nothing closes the annex above, so no wall is missing there.
@@ -1818,7 +1834,7 @@ public sealed class NotchFillersTests
       // Arrange: The same corner as the annex, but the walls missing under the roof.
       var plan = new HousePlan(House(5, 5, layers, (_, _) => false), OpenCorner(layers));
 
-      // Act
+      // Act: Finishes of the fillers on the floor's edge under the missing walls.
       var names = FinishesAbove(plan, 3);
 
       // Assert: A gap in the wall where the roof closes it; farther up than a gap may reach, the floor's band.
@@ -1838,7 +1854,7 @@ public sealed class NotchFillersTests
       // Act: The octant outside the corner, above the floor's plane.
       var fillers = NotchFillers.ForVertex(plan.Map, plan.Space, new LilPoint(5, 5, 0)).Where(filler => filler.Min is { X: >= 5, Y: >= 5, Z: >= 0 }).ToList();
 
-      // Assert: The walls go on in a gap the roof closes; farther up than a gap may reach, the floor's colour all round.
+      // Assert: The walls go on in a gap the roof closes; farther up than a gap may reach, the floor's color all round.
       var expected = isClosed ? new LilPieceFinishes(plan.WallFinish, plan.WallFinish, plan.Top) : LilPieceFinishes.All(plan.Top);
       Assert.NotEmpty(fillers);
       Assert.All(fillers, filler => Assert.True(filler.Finishes == expected, $"{layers} layers: {Name(plan, filler.Finishes)}."));
@@ -1850,7 +1866,7 @@ public sealed class NotchFillersTests
       // Arrange: The corner open on layer 0 only, the walls going on above it up to the roof, 4 layers up.
       var plan = new HousePlan(House(5, 5, 4, (_, _) => false), OpenCorner(1));
 
-      // Act
+      // Act: Finishes of the fillers on the floor's edge under the missing walls.
       var names = FinishesAbove(plan, 3);
 
       // Assert: The wall above closes the gap.
@@ -1860,13 +1876,13 @@ public sealed class NotchFillersTests
     [Fact]
     public void ForVertex_AnnexsOuterCorner_TakesTheRoofsFinish()
     {
-      // Arrange
+      // Arrange: The house with its 2 × 2 annex at the corner.
       var plan = new HousePlan(House(5, 5, 2, Corner), []);
 
       // Act: The octant outside the corner, above the roof's plane.
       var fillers = NotchFillers.ForVertex(plan.Map, plan.Space, new LilPoint(5, 5, 0)).Where(filler => filler.Min is { X: >= 5, Y: >= 5, Z: >= 0 }).ToList();
 
-      // Assert
+      // Assert: Roof-colored all round.
       Assert.NotEmpty(fillers);
       Assert.All(fillers, filler => Assert.True(filler.Finishes == LilPieceFinishes.All(plan.Top), $"Finishes {filler.Finishes}."));
     }
@@ -1874,10 +1890,10 @@ public sealed class NotchFillersTests
     [Fact]
     public void Cells_RoofEdgeAskedWhetherAWallIsMissing_ReachAsHighAsAGap()
     {
-      // Arrange
+      // Arrange: The house with its 2 × 2 annex at the corner.
       var plan = new HousePlan(House(5, 5, 2, Corner), []);
 
-      // Act
+      // Act: The filler on the outer half of the annex's roof edge, above the roof's plane.
       var filler = NotchFillers.ForEdge(plan.Map, plan.Space, new LilPoint(5, 3, 0), EnDimension.Y).Single(filler => filler.Min is { X: >= 5, Z: >= 0 });
 
       // Assert: A slab closing it 3 layers up, or a wall 3 layers down, would change its finish.

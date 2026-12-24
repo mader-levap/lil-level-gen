@@ -14,7 +14,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Map.Realizers;
 /// </summary>
 internal sealed class PlatformPlan
 {
-  /// <summary>Thicknesses, metres: walls, slabs, thin slabs.</summary>
+  /// <summary>Thicknesses, meters: walls, slabs, thin slabs.</summary>
   public const float Wall = 0.5f, Slab = 0.4f, ThinSlab = 0.2f;
 
   /// <summary>The editor; space 1 owns 40×40×16 cells around the platform.</summary>
@@ -111,7 +111,7 @@ internal sealed class PlatformPlan
     SpaceId = 1, Rect = LilFaceRect.FromFace(new LilFaceRef(position, EnDimension.Z)), Kind = EnOpeningKind.Hole,
   });
 
-  /// <summary>Add a wall face, one storey high, between two neighbouring placed positions.</summary>
+  /// <summary>Add a wall face, one cell high, between two neighboring placed positions.</summary>
   public void AddWall(LilPoint a, LilPoint b, bool standing, ushort? type = null) =>
     Editor.SetFace(1, new LilFaceRef(new LilPoint(Math.Max(a.X, b.X), Math.Max(a.Y, b.Y), standing ? 0 : -1),
       a.X != b.X ? EnDimension.X : EnDimension.Y), new LilFace(type ?? WallType, WallFinish, WallFinish, 0));

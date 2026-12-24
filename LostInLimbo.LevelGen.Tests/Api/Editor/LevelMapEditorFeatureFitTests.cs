@@ -38,7 +38,7 @@ public sealed class LevelMapEditorFeatureFitTests
     return wall;
   }
 
-  /// <summary>A Straight staircase heading N in a column (box 1 × 4 × <see cref="Height"/> from y 0), with an inner width centred on X.</summary>
+  /// <summary>A Straight staircase heading N in a column (box 1 × 4 × <see cref="Height"/> from y 0), with an inner width centered on X.</summary>
   private static LilFeatureSpec StairsNorth(int column, float innerWidth = 1f)
   {
     var margin = (1f - innerWidth) / 2;
@@ -62,7 +62,7 @@ public sealed class LevelMapEditorFeatureFitTests
     [InlineData(EnDir.N, 0.95f, false)]
     [InlineData(EnDir.E, 0.8f, true)]
     [InlineData(EnDir.E, 0.95f, false)]
-    public void StairsInA1MetreCorridor_FitByTheirInnerWidth(EnDir direction, float innerWidth, bool accepted)
+    public void StairsInA1MeterCorridor_FitByTheirInnerWidth(EnDir direction, float innerWidth, bool accepted)
     {
       // Arrange: 0.1 m walls on both sides of a 1 m corridor (0.9 m between their surfaces): heading N in column x = 0,
       // heading E in row y = 0.
@@ -79,7 +79,7 @@ public sealed class LevelMapEditorFeatureFitTests
           InnerMin = new Vector3(0f, margin, 0f), InnerMax = new Vector3(4f, 1f - margin, Height),
         };
 
-      // Act
+      // Act: Try to add the stairs.
       var error = Record.Exception(() => editor.AddFeature(spec));
 
       // Assert: 0.8 m fits between the surfaces; 0.95 m is refused and nothing is added.
@@ -130,7 +130,7 @@ public sealed class LevelMapEditorFeatureFitTests
       var (first, second) = westFirst ? (StairsNorth(0), StairsNorth(1)) : (StairsNorth(1), StairsNorth(0));
       editor.AddFeature(first);
 
-      // Act
+      // Act: Try to add the second flight.
       var error = Record.Exception(() => editor.AddFeature(second));
 
       // Assert: Refused, naming the first feature.
@@ -144,7 +144,7 @@ public sealed class LevelMapEditorFeatureFitTests
       var editor = TestMaps.Stairs.CreateEditor(Storey);
       editor.AddFeature(StairsNorth(0));
 
-      // Act
+      // Act: Try to add the second flight.
       var error = Record.Exception(() => editor.AddFeature(StairsNorth(1)));
 
       // Assert: Touching is allowed.
@@ -157,18 +157,19 @@ public sealed class LevelMapEditorFeatureFitTests
     public void StairsBesideALadder_ByAThickWall_AreRefused_EitherOrder(bool stairsFirst)
     {
       // Arrange: A 0.5 m wall on plane X = 0 and a mountable wall on plane X = 2; stairs in column x = 0 (drawn into
-      // column x = 1) and a ladder on the X = 2 wall in cell (1, 1, 0) (drawn as its box).
+      // column x = 1) and a ladder on the X = 2 wall in column (1, 1) (drawn as its box).
       var editor = TestMaps.Stairs.CreateEditor(Storey);
       AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 0, 0, 0, 4, Height));
       AddWall(editor, 0.15f, new LilFaceRect(EnDimension.X, 2, 0, 0, 4, Height));
       var ladder = new LilFeatureSpec
       {
-        SpaceId = TestMaps.Stairs.Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(1, 1, 0), new LilPoint(1, 1, Height)), Mount = EnMount.XPlus,
+        SpaceId = TestMaps.Stairs.Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(1, 1, 0), new LilPoint(1, 1, Height)),
+        Mount = EnMount.XPlus,
       };
       if (stairsFirst) editor.AddFeature(StairsNorth(0));
       else editor.AddFeature(ladder);
 
-      // Act
+      // Act: Try to add the other one.
       var error = Record.Exception(() => editor.AddFeature(stairsFirst ? ladder : StairsNorth(0)));
 
       // Assert: Refused, naming the first feature.
@@ -202,13 +203,14 @@ public sealed class LevelMapEditorFeatureFitTests
       var east = editor.AddFeature(StairsNorth(1));
       AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 0, 0, 0, 4, Height));
 
-      // Act
+      // Act: Validate the map.
       var result = Validate(editor.Map);
 
       // Assert: One issue, at the later id.
       var hits = result.Issues.Where(issue => issue.Code == EnIssueCode.MapFeatureHitsFeature).ToList();
       Assert.True(hits.Count == 1, $"Issues: {Describe(result.Issues)}");
-      Assert.True(hits[0].Subjects.SequenceEqual([LilIssueSubject.Feature(east), LilIssueSubject.Feature(west)]), $"Subjects: {string.Join(", ", hits[0].Subjects)}.");
+      Assert.True(hits[0].Subjects.SequenceEqual([LilIssueSubject.Feature(east), LilIssueSubject.Feature(west)]),
+        $"Subjects: {string.Join(", ", hits[0].Subjects)}.");
     }
   }
 
@@ -221,7 +223,7 @@ public sealed class LevelMapEditorFeatureFitTests
       Key = "crate", BoxMin = new Vector3(-0.5f, -0.3f, 0f), BoxMax = new Vector3(0.5f, 0.3f, 0.8f), Occupancy = EnOccupancy.Body,
     });
 
-    /// <summary>A crate on the floor of a cell, centred on X at a Y.</summary>
+    /// <summary>A crate on the floor of a cell, centered on X at a Y.</summary>
     private static LilEntitySpec Crate(ushort type, int column, float y) => new()
     {
       Kind = EnEntityKind.Prop, Type = type, SpaceId = TestMaps.Stairs.Space, Position = new Vector3(column + 0.5f, y, 0f),
@@ -238,7 +240,7 @@ public sealed class LevelMapEditorFeatureFitTests
       var stairs = editor.AddFeature(StairsNorth(0));
       var crate = AddCrate(editor);
 
-      // Act
+      // Act: Ask about the crate.
       var issues = editor.FindEntityConflicts(Crate(crate, 1, 1.5f));
 
       // Assert: Its own spill hits the stairs.
@@ -259,9 +261,10 @@ public sealed class LevelMapEditorFeatureFitTests
       var crate = editor.FindEntityConflicts(Crate(AddCrate(editor), 1, 0.5f));
       var reservation = editor.FindEntityConflicts(Reservation(AddCellReserve(editor)));
       var flight = editor.FindFeatureConflicts(StairsNorth(1));
-      var path = editor.IsDrawnInto(TestMaps.Stairs.Space, new LilBox(new LilPoint(1, 0, 0), new LilPoint(1, 4, 1)), new Vector3(1f, 0f, 0f), new Vector3(2f, 4f, 1f));
+      var path = editor.IsDrawnInto(TestMaps.Stairs.Space, new LilBox(new LilPoint(1, 0, 0), new LilPoint(1, 4, 1)), new Vector3(1f, 0f, 0f),
+        new Vector3(2f, 4f, 1f));
 
-      // Assert: All are free; full-width stairs are drawn into each.
+      // Assert: All are free; full-width stairs would be drawn into each.
       Assert.True(crate.Count == 0, $"Crate: {Describe(crate)}");
       Assert.True(reservation.Count == 0, $"Reservation: {Describe(reservation)}");
       Assert.True(flight.Count == 0, $"Second flight: {Describe(flight)}");
@@ -278,7 +281,8 @@ public sealed class LevelMapEditorFeatureFitTests
       AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 2, 0, 0, 4, Height));
       var ladder = new LilFeatureSpec
       {
-        SpaceId = TestMaps.Stairs.Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(0, 1, 0), new LilPoint(1, 1, Storey)), Mount = EnMount.XMinus,
+        SpaceId = TestMaps.Stairs.Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(0, 1, 0), new LilPoint(1, 1, Storey)),
+        Mount = EnMount.XMinus,
       };
       var crate = Crate(AddCrate(editor), 1, 1.5f);
 
@@ -289,7 +293,7 @@ public sealed class LevelMapEditorFeatureFitTests
       editor.AddFeature(ladder);
       var besideWhole = editor.FindEntityConflicts(crate);
 
-      // Assert
+      // Assert: The sized ladder leaves the crate room; the whole one doesn't.
       Assert.True(besideSized.Count == 0, Describe(besideSized));
       Assert.True(besideWhole.Count == 1 && besideWhole[0].Code == EnIssueCode.MapEntityHitsFeature, Describe(besideWhole));
     }
@@ -344,7 +348,7 @@ public sealed class LevelMapEditorFeatureFitTests
       Assert.True(issue.Code == EnIssueCode.MapEntityHitsFeature && issue.Subjects[^1] == LilIssueSubject.Feature(stairs), Describe(issues));
     }
 
-    /// <summary>A reservation filling a cell of column x = 1 (row y = 1) up to 1 m: the stairs' neighbour.</summary>
+    /// <summary>A reservation filling a cell of column x = 1 (row y = 1) up to 1 m: the stairs' neighbor.</summary>
     private static LilEntitySpec Reservation(ushort type) => new()
     {
       Kind = EnEntityKind.Reserve, Type = type, SpaceId = TestMaps.Stairs.Space, Position = new Vector3(1.5f, 1.5f, 0f),
@@ -367,7 +371,7 @@ public sealed class LevelMapEditorFeatureFitTests
       var type = AddCellReserve(editor);
       var stairs = editor.AddFeature(StairsNorth(0));
 
-      // Act
+      // Act: Ask about the reservation.
       var issues = editor.FindEntityConflicts(Reservation(type));
 
       // Assert: The stairs' spill reaches into its box: one hit, against the stairs.
@@ -378,13 +382,13 @@ public sealed class LevelMapEditorFeatureFitTests
     [Fact]
     public void StairsShiftedOffAThickWall_IntoAReservation_AreRefused()
     {
-      // Arrange: The reservation in cell (1, 1, 0), then the 0.5 m wall.
+      // Arrange: The 0.5 m wall, then the reservation in cell (1, 1, 0).
       var editor = TestMaps.Stairs.CreateEditor(Storey);
       AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 0, 0, 0, 4, Height));
       var type = AddCellReserve(editor);
       var reservation = editor.AddEntity(Reservation(type));
 
-      // Act
+      // Act: Try to add the stairs.
       var added = Record.Exception(() => editor.AddFeature(StairsNorth(0)));
 
       // Assert: AddFeature refuses the stairs, naming the reservation.
@@ -402,7 +406,7 @@ public sealed class LevelMapEditorFeatureFitTests
       var stairs = editor.AddFeature(StairsNorth(0));
       AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 0, 0, 0, 4, Height));
 
-      // Act
+      // Act: Validate the map.
       var result = Validate(editor.Map);
 
       // Assert: One hit, at the reservation, against the stairs.
@@ -432,7 +436,7 @@ public sealed class LevelMapEditorFeatureFitTests
       if (reservationFirst) editor.AddEntity(spec);
       else editor.AddFeature(StairsNorth(0));
 
-      // Act
+      // Act: Try to add the other one, then validate.
       var added = Record.Exception(() =>
       {
         if (reservationFirst) editor.AddFeature(StairsNorth(0));
@@ -481,13 +485,14 @@ public sealed class LevelMapEditorFeatureFitTests
       });
       AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 0, 0, 0, 4, Height));
 
-      // Act
+      // Act: Validate the map.
       var result = Validate(editor.Map);
 
       // Assert: The crate is reported against the stairs, once.
       var hits = result.Issues.Where(issue => issue.Code == EnIssueCode.MapEntityHitsFeature).ToList();
       Assert.True(hits.Count == 1, $"Issues: {Describe(result.Issues)}");
-      Assert.True(hits[0].Subjects.SequenceEqual([LilIssueSubject.Entity(crate), LilIssueSubject.Feature(stairs)]), $"Subjects: {string.Join(", ", hits[0].Subjects)}.");
+      Assert.True(hits[0].Subjects.SequenceEqual([LilIssueSubject.Entity(crate), LilIssueSubject.Feature(stairs)]),
+        $"Subjects: {string.Join(", ", hits[0].Subjects)}.");
     }
   }
 }

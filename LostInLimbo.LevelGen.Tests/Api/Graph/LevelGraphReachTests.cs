@@ -9,7 +9,7 @@ using static LostInLimbo.LevelGen.Tests.Generator.Graph.GraphTestCreate;
 namespace LostInLimbo.LevelGen.Tests.Api.Graph;
 
 /// <summary>
-/// Tests <see cref="LevelGraphReach.GetReachableNodes"/>: which nodes the player can walk to
+/// Tests both overloads of <c>GetReachableNodes</c> in <see cref="LevelGraphReach"/>: which nodes the player can walk to
 /// from a start with exactly the solutions they hold (used to decide which corpses are possessable).
 /// </summary>
 /// <remarks>

@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelGen.Tests.Helpers;
 
+/// <summary>The storey of the boundary thickness tests.</summary>
 internal static partial class TestMaps
 {
   /// <summary>
@@ -23,7 +24,7 @@ internal static partial class TestMaps
     /// <summary>The space and the area.</summary>
     public const int Space = 1, Room = 1;
 
-    /// <summary>Boundary thicknesses, metres.</summary>
+    /// <summary>Boundary thicknesses, meters.</summary>
     public const float SlabThickness = 0.25f, WallThickness = 0.15f, RailingThickness = 0.4f;
 
     /// <summary>Boundary type indices, in the order added.</summary>
@@ -58,7 +59,10 @@ internal static partial class TestMaps
       editor.AddSpace();
       editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = SolidMountable, Thickness = SlabThickness });
       editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = SolidMountable, Thickness = WallThickness });
-      editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "railing", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksSight, Thickness = RailingThickness });
+      editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "railing", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksSight, Thickness = RailingThickness,
+      });
       editor.AddArea(new LilAreaSpec { SpaceId = Space });
       editor.FillOwners(Space, Box(0, 0, 0, 4, 2, height - 1), Room);
       editor.FillFaces(Space, new LilFaceRect(EnDimension.Z, 0, 0, 0, 5, 3), new LilFace(Slab, 0, 0, 0));
@@ -95,7 +99,10 @@ internal static partial class TestMaps
 
     /// <summary>Spec of a prop on the grid, free-standing unless a mount is given.</summary>
     public static LilEntitySpec Grid(ushort type, Vector3 position, LilPoint anchor, EnMount mount = EnMount.None, Quaternion? rotation = null) =>
-      new() { Kind = EnEntityKind.Prop, Type = type, SpaceId = Space, Position = position, Anchor = anchor, Mount = mount, Rotation = rotation ?? Quaternion.Identity };
+      new()
+      {
+        Kind = EnEntityKind.Prop, Type = type, SpaceId = Space, Position = position, Anchor = anchor, Mount = mount, Rotation = rotation ?? Quaternion.Identity,
+      };
 
     /// <summary>Spec of a prop carried by a support.</summary>
     public static LilEntitySpec On(int support, ushort type, Vector3 position, LilPoint anchor) =>

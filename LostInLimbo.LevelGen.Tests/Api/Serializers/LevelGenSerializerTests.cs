@@ -96,8 +96,7 @@ public sealed class LevelGenSerializerTests
       [Fact]
       public void Roundtrip_PreservesConfiguration()
       {
-        // Arrange: Config exercising every section, including a non-default graph and the
-        // debug sleep field.
+        // Arrange: Config with non-default general and graph sections and a debug section.
         var config = CnfLevelGeneration.Default with
         {
           General = new CnfGeneral { Seed = 1234, Degeneration = 0.5f },
@@ -143,7 +142,7 @@ public sealed class LevelGenSerializerTests
       [Fact]
       public void Roundtrip_PreservesProcessorOptions()
       {
-        // Arrange: Config exercising every processor-options field with non-default values.
+        // Arrange: Config with non-default values in every processor section except the obstacle placer.
         var config = CnfLevelGeneration.Default with
         {
           Graph = new CnfGraph
@@ -334,7 +333,8 @@ public sealed class LevelGenSerializerTests
       public void Deserialize_WithEnumName_ParsesEnum()
       {
         // Arrange: Hand-written JSON naming the graph builder.
-        var json = "{ \"graph\": { \"graphBuilder\": { \"builder\": \"Simple\", \"CnfSimple\": { \"ChokepointChance\": 0.5, \"MaxExtraDegree\": 4, \"MaxExtraDegreeStar\": 7 } } } }";
+        var json = "{ \"graph\": { \"graphBuilder\": { \"builder\": \"Simple\", " +
+          "\"CnfSimple\": { \"ChokepointChance\": 0.5, \"MaxExtraDegree\": 4, \"MaxExtraDegreeStar\": 7 } } } }";
 
         // Act: Deserialize.
         var config = LevelGenSerializer.DeserializeConfig(json);
@@ -347,7 +347,8 @@ public sealed class LevelGenSerializerTests
       public void Deserialize_WithEnumNameInDifferentCase_ParsesEnum()
       {
         // Arrange: Hand-written JSON using a different case than the enum member name.
-        var json = "{ \"graph\": { \"graphBuilder\": { \"builder\": \"simple\", \"CnfSimple\": { \"ChokepointChance\": 0.5, \"MaxExtraDegree\": 4, \"MaxExtraDegreeStar\": 7 } } } }";
+        var json = "{ \"graph\": { \"graphBuilder\": { \"builder\": \"simple\", " +
+          "\"CnfSimple\": { \"ChokepointChance\": 0.5, \"MaxExtraDegree\": 4, \"MaxExtraDegreeStar\": 7 } } } }";
 
         // Act: Deserialize.
         var config = LevelGenSerializer.DeserializeConfig(json);
@@ -360,7 +361,8 @@ public sealed class LevelGenSerializerTests
       public void Deserialize_WithoutProcOpts_KeepsDefaultOptions()
       {
         // Arrange: Hand-written JSON omitting the processor options entirely.
-        var json = "{ \"graph\": { \"graphBuilder\": { \"builder\": \"Simple\", \"CnfSimple\": { \"ChokepointChance\": 0.5, \"MaxExtraDegree\": 4, \"MaxExtraDegreeStar\": 7 } } } }";
+        var json = "{ \"graph\": { \"graphBuilder\": { \"builder\": \"Simple\", " +
+          "\"CnfSimple\": { \"ChokepointChance\": 0.5, \"MaxExtraDegree\": 4, \"MaxExtraDegreeStar\": 7 } } } }";
 
         // Act: Deserialize.
         var config = LevelGenSerializer.DeserializeConfig(json);
@@ -448,7 +450,7 @@ public sealed class LevelGenSerializerTests
       [Fact]
       public void Roundtrip_PreservesProperties()
       {
-        // Arrange: Properties exercising every non-default field.
+        // Arrange: Properties with a non-default value in every field except the version.
         var props = PropMain.Default with
         {
           TextSeed = "abc",

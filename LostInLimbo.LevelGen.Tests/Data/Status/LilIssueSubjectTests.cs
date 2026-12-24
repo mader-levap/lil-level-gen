@@ -102,7 +102,7 @@ public sealed class LilIssueSubjectTests
   [Fact]
   public void Subjects_CompareByValue()
   {
-    // Assert: Same fields are equal; a different region is not.
+    // Act/Assert: Same fields are equal; a different region is not.
     Assert.Equal(LilIssueSubject.Cells(1, SomeBox), LilIssueSubject.Cells(1, SomeBox));
     Assert.NotEqual(LilIssueSubject.Cells(1, SomeBox), LilIssueSubject.Cell(1, SomeBox.Min));
     Assert.NotEqual(LilIssueSubject.Area(1), LilIssueSubject.Space(1));

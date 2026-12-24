@@ -99,7 +99,7 @@ public sealed class IssueCollectorTests
     collector.Error(EnIssueCode.BuildFailure, "C1.");
     var result = collector.ToResult();
 
-    // Assert: One kept per code, then summaries in the order the caps were exceeded.
+    // Assert: One kept per code, then a summary with the severity of its code, in the order the caps were exceeded.
     Assert.Equal(["A1.", "B1.", "C1."], result.Issues.Take(3).Select(issue => issue.Message));
     Assert.Equal([EnIssueCode.DebugFailure, EnIssueCode.DebugWarning], result.Issues.Skip(3).Select(issue => issue.Code));
     Assert.Equal(EnIssueSeverity.Warning, result.Issues[4].Severity);

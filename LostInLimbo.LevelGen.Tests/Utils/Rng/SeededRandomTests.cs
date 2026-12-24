@@ -97,7 +97,7 @@ public sealed class SeededRandomTests
     [Fact]
     public void NextInt_WithAnyBound_StaysWithinRange()
     {
-      // Arrange: Generator and observed value set.
+      // Arrange: Generator with a valid seed.
       var random = new SeededRandom(1234);
 
       // Act: Draw many values over a small range.
@@ -111,7 +111,7 @@ public sealed class SeededRandomTests
     [Fact]
     public void NextInt_WithRange_ReturnsValuesInsideRange()
     {
-      // Arrange: Generator with a closed lower bound.
+      // Arrange: Generator with a valid seed.
       var random = new SeededRandom(99);
 
       // Act: Draw many values over [10, 20).
@@ -127,7 +127,7 @@ public sealed class SeededRandomTests
       // Arrange: Generator and a degenerate range.
       var random = new SeededRandom(5);
 
-      // Act/Assert: An empty range yields the bound without drawing.
+      // Act/Assert: An empty range yields the bound.
       Assert.Equal(7, random.NextInt(7, 7));
     }
 
@@ -288,7 +288,7 @@ public sealed class SeededRandomTests
     [Fact]
     public void NextFloat_WithRange_ReturnsValuesInsideRange()
     {
-      // Arrange: Generator with a closed lower bound.
+      // Arrange: Generator with a valid seed.
       var random = new SeededRandom(99);
 
       // Act: Draw many values over [10, 20).
@@ -317,7 +317,7 @@ public sealed class SeededRandomTests
       // Arrange: Generator and a degenerate range.
       var random = new SeededRandom(5);
 
-      // Act/Assert: An empty range yields the bound without drawing.
+      // Act/Assert: An empty range yields the bound.
       Assert.Equal(7.5f, random.NextFloat(7.5f, 7.5f));
     }
 

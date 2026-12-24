@@ -16,7 +16,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Graph.Processors;
 /// The pass works on a finished <see cref="LilGraph"/>, so most tests construct graphs
 /// directly instead of going through a builder - that keeps the host pool exactly
 /// controlled per test. Nesting expectations with intermediate chances are statistical:
-/// they average over many seeds, because the exact outcome depends on the random stream.
+/// they run over many seeds, because the exact outcome depends on the random stream.
 /// The two-passage tests force the layout rolls to 0 or 1 wherever the structure alone is
 /// under test, so only the weight-distribution and conditional-chance tests stay
 /// statistical.
@@ -26,7 +26,7 @@ public sealed class ProcRelSecretsTests
   /// <summary>Graph sub-seed used by all tests unless a test varies the seed itself.</summary>
   private const long Seed = GraphTestSupport.DefaultSeedGraph;
 
-  /// <summary>Number of seeds the statistical tests average over.</summary>
+  /// <summary>Number of seeds the statistical tests run over.</summary>
   private const int StatisticalSeedCount = 20;
 
   /// <summary>Tests for the hard constraints: nulls and out-of-range values.</summary>
@@ -392,7 +392,7 @@ public sealed class ProcRelSecretsTests
     public void Execute_WithForcedNesting_KeepsNestingWhileOrdinaryHostsAreFull()
     {
       // Arrange: Two chain nodes with one free slot each; after the first secret one
-      // ordinary host may already be full, so nesting carries the remaining secrets.
+      // ordinary host is already full, so nesting carries the remaining secrets.
       var graph = CreateCappedChainGraph(
         [
           (maxEdges: 2, start: true, exit: false),
@@ -534,7 +534,7 @@ public sealed class ProcRelSecretsTests
         Assert.Contains(secret.RelSize, stepValues);
         Assert.NotNull(secret.Style.Group);
       }
-      GraphTestAssert.AssertBeatable(graph, "Finalised graph must stay connected.");
+      GraphTestAssert.AssertBeatable(graph, "Finalized graph must stay connected.");
     }
   }
 
@@ -811,7 +811,7 @@ public sealed class ProcRelSecretsTests
     {
       for (var seed = 0; seed < StatisticalSeedCount; seed++)
       {
-        // Arrange: A chain where every later secret nests behind the previous one and
+        // Arrange: A chain where every later secret nests behind an earlier one and
         // every secret must look for an exit among the ordinary nodes.
         var graph = CreateStartExitChainGraph(6);
         var options = CnfProcRelSecretsOpt.Default with
@@ -885,8 +885,8 @@ public sealed class ProcRelSecretsTests
     {
       for (var seed = 0; seed < StatisticalSeedCount; seed++)
       {
-        // Arrange: A tightly capped chain; the layout rolls stay at their defaults, so
-        // each secret independently lands on one of the three layouts.
+        // Arrange: A tightly capped chain; every secret asks for two passages and the return
+        // roll stays at its default, so all three layouts can occur: return, exit and fallback.
         var graph = CreateCappedChainGraph(
         [
           (maxEdges: 2, start: true, exit: false),
@@ -900,7 +900,7 @@ public sealed class ProcRelSecretsTests
           ChanceTwoPassages = 1f,
         };
 
-        // Act: Ask for more secrets than the ends can comfortably host.
+        // Act: Ask for more secrets than the four free slots of the chain can host.
         new ProcRelSecrets(graph, options, seed).Execute();
 
         // Assert: Every layout observes the caps and keeps the level winnable.

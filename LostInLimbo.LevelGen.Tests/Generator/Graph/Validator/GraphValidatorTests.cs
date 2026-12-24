@@ -373,7 +373,7 @@ public sealed class GraphValidatorTests
     public void Validate_ConditionOnNonSolutionPoi_Fails()
     {
       // Arrange: A collectible Goal POI satisfies the passage in traversal terms, but a
-      // RequiresSolution condition may only reference a Solution POI.
+      // ReqSolution condition may only reference a Solution POI.
       var graph = new LilGraph
       {
         Nodes =
@@ -443,7 +443,8 @@ public sealed class GraphValidatorTests
 
       // Assert: The unreachable exit comes first, then the stuck start and the orphan node.
       IssueAssert.Failure(result);
-      IssueAssert.FirstError(result, EnIssueCode.ExitUnreachable, $"Exit POI in node {Id(3)} is not reachable from any start POI.", LilIssueSubject.Node(Id(3)));
+      IssueAssert.FirstError(result, EnIssueCode.ExitUnreachable, $"Exit POI in node {Id(3)} is not reachable from any start POI.",
+        LilIssueSubject.Node(Id(3)));
       IssueAssert.Codes(result, EnIssueCode.ExitUnreachable, EnIssueCode.StartCannotReachExit, EnIssueCode.NodesUnreachable);
     }
 
@@ -500,7 +501,7 @@ public sealed class GraphValidatorTests
     [Fact]
     public void Validate_OnlyOneWayEdgesIntoStart_Fails()
     {
-      // Arrange: Every passage points towards the start, so the player can never leave.
+      // Arrange: Every passage points toward the start, so the player can never leave.
       var graph = new LilGraph
       {
         Nodes =
@@ -544,7 +545,8 @@ public sealed class GraphValidatorTests
 
       // Assert: The player cannot walk 2 -> 1, so the exit is unreachable.
       IssueAssert.Failure(result);
-      IssueAssert.FirstError(result, EnIssueCode.ExitUnreachable, $"Exit POI in node {Id(1)} is not reachable from any start POI.", LilIssueSubject.Node(Id(1)));
+      IssueAssert.FirstError(result, EnIssueCode.ExitUnreachable, $"Exit POI in node {Id(1)} is not reachable from any start POI.",
+        LilIssueSubject.Node(Id(1)));
       IssueAssert.Codes(result, EnIssueCode.ExitUnreachable, EnIssueCode.StartCannotReachExit, EnIssueCode.NodesUnreachable);
     }
   }
@@ -759,7 +761,8 @@ public sealed class GraphValidatorTests
 
       // Assert: The unreachable exit is reported; the gate the player never encounters is not.
       IssueAssert.Failure(result);
-      IssueAssert.FirstError(result, EnIssueCode.ExitUnreachable, $"Exit POI in node {Id(2)} is not reachable from any start POI.", LilIssueSubject.Node(Id(2)));
+      IssueAssert.FirstError(result, EnIssueCode.ExitUnreachable, $"Exit POI in node {Id(2)} is not reachable from any start POI.",
+        LilIssueSubject.Node(Id(2)));
       IssueAssert.Codes(result, EnIssueCode.ExitUnreachable, EnIssueCode.StartCannotReachExit, EnIssueCode.NodesUnreachable);
     }
 
@@ -795,7 +798,7 @@ public sealed class GraphValidatorTests
     [Fact]
     public void Validate_OneWayGateWithUnreachableEntrance_ReportsUnreachableNodes()
     {
-      // Arrange: A one-way passage leaves the orphan node 2 towards the start, yet its
+      // Arrange: A one-way passage leaves the orphan node 2 toward the start, yet its
       // solution sits in node 2 itself - the player can never approach the entrance.
       var graph = new LilGraph
       {
@@ -1045,7 +1048,7 @@ public sealed class GraphValidatorTests
     [Fact]
     public void Validate_MultipleExits_AllExitsMustBeReachableFromSingleStart_Fails()
     {
-      // Arrange: One start, two exits; only exit 1 reachable.
+      // Arrange: One start, two exits; only the exit in node 2 is reachable.
       var graph = new LilGraph
       {
         Nodes =
@@ -1065,7 +1068,8 @@ public sealed class GraphValidatorTests
 
       // Assert: All exits must be reachable.
       IssueAssert.Failure(result);
-      IssueAssert.FirstError(result, EnIssueCode.ExitUnreachable, $"Exit POI in node {Id(3)} is not reachable from any start POI.", LilIssueSubject.Node(Id(3)));
+      IssueAssert.FirstError(result, EnIssueCode.ExitUnreachable, $"Exit POI in node {Id(3)} is not reachable from any start POI.",
+        LilIssueSubject.Node(Id(3)));
       IssueAssert.Codes(result, EnIssueCode.ExitUnreachable, EnIssueCode.NodesUnreachable);
     }
 
@@ -1125,7 +1129,7 @@ public sealed class GraphValidatorTests
     [Fact]
     public void Validate_MultipleStartsAndExits_FailsIfSomeStartCannotReachAnyExit()
     {
-      // Arrange: start2 cannot reach any exit.
+      // Arrange: The start in node 1 reaches both exits, the start in node 2 none.
       var graph = new LilGraph
       {
         Nodes =
@@ -1145,7 +1149,7 @@ public sealed class GraphValidatorTests
       // Act: Validate the graph.
       var result = Validate(graph);
 
-      // Assert: Some start cannot reach any exit.
+      // Assert: Only the start in node 2 is reported.
       IssueAssert.Failure(result);
       IssueAssert.SingleError(result, EnIssueCode.StartCannotReachExit, $"Start POI in node {Id(2)} cannot reach any exit POI.", LilIssueSubject.Node(Id(2)));
     }
@@ -1153,7 +1157,7 @@ public sealed class GraphValidatorTests
     [Fact]
     public void Validate_MultipleStartsAndExits_FailsIfSomeExitNotReachableByAnyStart()
     {
-      // Arrange: exit2 not reachable by any start.
+      // Arrange: Both starts reach the exit in node 3; no start reaches the exit in node 4.
       var graph = new LilGraph
       {
         Nodes =
@@ -1173,9 +1177,10 @@ public sealed class GraphValidatorTests
       // Act: Validate the graph.
       var result = Validate(graph);
 
-      // Assert: Some exit not reachable by any start.
+      // Assert: The exit in node 4 is reported, then its node as unreachable.
       IssueAssert.Failure(result);
-      IssueAssert.FirstError(result, EnIssueCode.ExitUnreachable, $"Exit POI in node {Id(4)} is not reachable from any start POI.", LilIssueSubject.Node(Id(4)));
+      IssueAssert.FirstError(result, EnIssueCode.ExitUnreachable, $"Exit POI in node {Id(4)} is not reachable from any start POI.",
+        LilIssueSubject.Node(Id(4)));
       IssueAssert.Codes(result, EnIssueCode.ExitUnreachable, EnIssueCode.NodesUnreachable);
     }
   }
@@ -1489,8 +1494,8 @@ public sealed class GraphValidatorTests
     [Fact]
     public void Validate_GoalStrandedByFirstOfTwoOneWays_Fails()
     {
-      // Arrange: Two chained one-way passages lead to the exit; the goal lies behind both.
-      // The first one-way in edge-list order strands it and must be the one reported.
+      // Arrange: Two chained one-way passages lead to the exit; the goal lies before both.
+      // Each of them strands it; the first in edge-list order must be reported first.
       var graph = new LilGraph
       {
         Nodes =
@@ -1511,7 +1516,7 @@ public sealed class GraphValidatorTests
       // Act: Validate the graph with the chained one-way passages.
       var result = Validate(graph);
 
-      // Assert: The first offending one-way passage is reported, pinning list-order determinism.
+      // Assert: The first offending one-way passage is reported first, pinning list-order determinism.
       IssueAssert.Failure(result);
       IssueAssert.FirstError(result, EnIssueCode.GoalStranded, $"Goal POI {Id(12)} is stranded behind one-way passage {Id(101)}.");
     }
@@ -1543,7 +1548,8 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure names the trapped goal and the locking one-way passage.
       IssueAssert.Failure(result);
-      IssueAssert.FirstError(result, EnIssueCode.GoalTrapped, $"Goal POI {Id(12)} is trapped behind one-way passage {Id(100)} (far side cannot reach the Exit).");
+      IssueAssert.FirstError(result, EnIssueCode.GoalTrapped,
+        $"Goal POI {Id(12)} is trapped behind one-way passage {Id(100)} (far side cannot reach the Exit).");
     }
 
     [Fact]
@@ -1573,7 +1579,8 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure names the trapped solution and the locking one-way passage.
       IssueAssert.Failure(result);
-      IssueAssert.FirstError(result, EnIssueCode.SolutionTrapped, $"Solution POI {Id(12)} is trapped behind one-way passage {Id(100)} (far side cannot reach the Exit).");
+      IssueAssert.FirstError(result, EnIssueCode.SolutionTrapped,
+        $"Solution POI {Id(12)} is trapped behind one-way passage {Id(100)} (far side cannot reach the Exit).");
     }
 
     [Fact]
@@ -1605,7 +1612,8 @@ public sealed class GraphValidatorTests
 
       // Assert: Failure names the trapped solution and the locking one-way passage.
       IssueAssert.Failure(result);
-      IssueAssert.FirstError(result, EnIssueCode.SolutionTrapped, $"Solution POI {Id(12)} is trapped behind one-way passage {Id(101)} (far side cannot reach the Exit).");
+      IssueAssert.FirstError(result, EnIssueCode.SolutionTrapped,
+        $"Solution POI {Id(12)} is trapped behind one-way passage {Id(101)} (far side cannot reach the Exit).");
     }
 
     [Fact]
@@ -1718,7 +1726,8 @@ public sealed class GraphValidatorTests
 
       // Assert: The guard skips the one-way check; only the exit issues are reported.
       IssueAssert.Failure(result);
-      IssueAssert.FirstError(result, EnIssueCode.ExitUnreachable, $"Exit POI in node {Id(3)} is not reachable from any start POI.", LilIssueSubject.Node(Id(3)));
+      IssueAssert.FirstError(result, EnIssueCode.ExitUnreachable, $"Exit POI in node {Id(3)} is not reachable from any start POI.",
+        LilIssueSubject.Node(Id(3)));
       IssueAssert.Codes(result, EnIssueCode.ExitUnreachable, EnIssueCode.StartCannotReachExit, EnIssueCode.NodesUnreachable);
     }
 
@@ -1799,7 +1808,8 @@ public sealed class GraphValidatorTests
 
       // Assert: The one-way is a point of no return even though the dead end is empty.
       IssueAssert.Failure(result);
-      IssueAssert.FirstError(result, EnIssueCode.OneWayPointOfNoReturn, $"One-way passage {Id(101)} is a point of no return: the far side cannot reach the Exit.");
+      IssueAssert.FirstError(result, EnIssueCode.OneWayPointOfNoReturn,
+        $"One-way passage {Id(101)} is a point of no return: the far side cannot reach the Exit.");
     }
 
     [Fact]
@@ -1831,7 +1841,8 @@ public sealed class GraphValidatorTests
       // Assert: The far side of the one-way holds no exit, so the passage itself is rejected
       // before the conditioned gate is ever considered.
       IssueAssert.Failure(result);
-      IssueAssert.FirstError(result, EnIssueCode.OneWayPointOfNoReturn, $"One-way passage {Id(101)} is a point of no return: the far side cannot reach the Exit.");
+      IssueAssert.FirstError(result, EnIssueCode.OneWayPointOfNoReturn,
+        $"One-way passage {Id(101)} is a point of no return: the far side cannot reach the Exit.");
     }
 
     [Fact]
@@ -1864,11 +1875,11 @@ public sealed class GraphValidatorTests
     }
 
     [Fact]
-    public void Validate_TwoMandatoryGoals_OneStrandedBehindOneWay_ReportsFirstGoal()
+    public void Validate_TwoMandatoryGoals_BothStrandedBehindOneWay_ReportsFirstGoalFirst()
     {
-      // Arrange: Two mandatory goals; the one-way into the exit strands goal 20 on the near
-      // side while goal 21 crosses with the exit. The strand scan runs in node-list order,
-      // so goal 20 (node 2) must be named, not goal 21 (node 3).
+      // Arrange: Two mandatory goals, both stranded on the near side by the one-way into the
+      // exit. The strand scan runs in node-list order, so goal 20 (node 2) must be reported
+      // before goal 21 (node 3).
       var graph = new LilGraph
       {
         Nodes =

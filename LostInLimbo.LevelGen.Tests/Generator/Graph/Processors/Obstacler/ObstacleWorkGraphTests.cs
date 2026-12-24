@@ -7,8 +7,8 @@ using static LostInLimbo.LevelGen.Tests.Generator.Graph.Processors.Obstacler.Obs
 namespace LostInLimbo.LevelGen.Tests.Generator.Graph.Processors.Obstacler;
 
 /// <summary>
-/// Tests <see cref="ObstacleWorkGraph"/>: the index view, cut costs, hop balls and the side
-/// assignment of a cut.
+/// Tests <see cref="ObstacleWorkGraph"/>: the index view, main targets, cut costs, hop balls,
+/// floods and the side assignment of a cut.
 /// </summary>
 public sealed class ObstacleWorkGraphTests
 {
@@ -68,7 +68,7 @@ public sealed class ObstacleWorkGraphTests
       // Arrange: One real passage and one self-loop.
       var work = CreateWorkGraph(2, new Passage(1, 1), new Passage(1, 2));
 
-      // Assert: Only the real passage is part of the view.
+      // Act/Assert: Only the real passage is part of the view.
       Assert.Equal(1, work.EdgeCount);
       Assert.Equal(GraphTestCreate.Id(FirstEdgeId + 1), work.GetEdge(0).Id);
       Assert.Equal([0], work.IncidentEdges(0).ToArray());
@@ -102,7 +102,7 @@ public sealed class ObstacleWorkGraphTests
       // Arrange: Two parallel passages 1 - 2 and one passage 2 - 3.
       var work = CreateWorkGraph(3, new Passage(1, 2), new Passage(2, 1), new Passage(2, 3));
 
-      // Assert: Parallels stay separate edges; the far end is found from either side.
+      // Act/Assert: Parallels stay separate edges; the far end is found from either side.
       Assert.Equal([0, 1], work.IncidentEdges(0).ToArray());
       Assert.Equal([0, 1, 2], work.IncidentEdges(1).ToArray());
       Assert.Equal(1, work.OtherEnd(1, 0));
@@ -137,7 +137,7 @@ public sealed class ObstacleWorkGraphTests
     }
 
     [Fact]
-    public void IsDeadEnd_CountsDistinctOrdinaryNeighbours()
+    public void IsDeadEnd_CountsDistinctOrdinaryNeighbors()
     {
       // Arrange: Node 1 has two parallel passages to node 2; node 2 also leads to node 3;
       // node 3 has a secret passage to node 4; node 5 has no passage at all.
@@ -148,7 +148,7 @@ public sealed class ObstacleWorkGraphTests
         new Passage(2, 3),
         new Passage(3, 4, Secret: true));
 
-      // Assert: Parallel passages to one neighbour still make a dead end; two neighbours do
+      // Act/Assert: Parallel passages to one neighbor still make a dead end; two neighbors do
       // not; secret passages are not counted, so nodes 3, 4 and 5 are dead ends as well.
       Assert.True(work.IsDeadEnd(0), "Node 1 should be a dead end.");
       Assert.False(work.IsDeadEnd(1), "Node 2 should not be a dead end.");
@@ -350,7 +350,7 @@ public sealed class ObstacleWorkGraphTests
       // Arrange: Chain of five nodes.
       var work = CreateWorkGraph(5, Chain(5));
 
-      // Act: Large ball around the middle node, its left neighbour blocked.
+      // Act: Large ball around the middle node, its left neighbor blocked.
       var ball = work.Ball(2, 9, blocked: 1);
 
       // Assert: The blocked node and everything behind it stay outside.
@@ -427,7 +427,7 @@ public sealed class ObstacleWorkGraphTests
     [Fact]
     public void CostConstants_KeepTheDocumentedOrder()
     {
-      // Assert: A chokepoint beats an open passage, one open passage beats two chokepoints,
+      // Act/Assert: A chokepoint beats an open passage, one open passage beats two chokepoints,
       // and no realistic sum of costs reaches the uncuttable mark.
       Assert.True(ObstacleWorkGraph.CostChokepoint < ObstacleWorkGraph.CostOpen, "A chokepoint should cost less than an open passage.");
       Assert.True(ObstacleWorkGraph.CostOpen < 2 * ObstacleWorkGraph.CostChokepoint, "An open passage should cost less than two chokepoints.");
@@ -468,7 +468,7 @@ public sealed class ObstacleWorkGraphTests
     }
   }
 
-  /// <summary>Tests the side assignment that turns cut passages into a candidate.</summary>
+  /// <summary>Tests the side assignment that turns cut passages into a candidate, and the condition load count.</summary>
   public sealed class BuildCandidateTests
   {
     [Fact]

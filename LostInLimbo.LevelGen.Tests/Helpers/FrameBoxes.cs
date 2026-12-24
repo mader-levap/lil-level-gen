@@ -10,7 +10,7 @@ internal static class FrameBoxes
   /// <summary>The box a frame takes: the opening's rect, as deep as its wall and standing out of it on both sides.</summary>
   /// <param name="map">The map.</param>
   /// <param name="opening">A live opening.</param>
-  /// <returns>Minimum and maximum corner, metres.</returns>
+  /// <returns>Minimum and maximum corner, meters.</returns>
   public static (Vector3 Min, Vector3 Max) Of(LilMap map, LilOpening opening)
   {
     var rect = opening.Rect;

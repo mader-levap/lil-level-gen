@@ -155,7 +155,8 @@ public sealed class SweepOptionsParserTests
 
       // Assert: Defaults spelled out, no output root when none is set.
       Assert.Equal(
-        "--runs 10000 --difficulty 0-20 --many-themes both --seed-prefix sweep --start-index 0 --determinism-every 25 --parallel 0 --end-at-phase all --run-kind all --timeout-seconds 20 --warmup 420",
+        "--runs 10000 --difficulty 0-20 --many-themes both --seed-prefix sweep --start-index 0 --determinism-every 25 --parallel 0 " +
+        "--end-at-phase all --run-kind all --timeout-seconds 20 --warmup 420",
         SweepOptionsParser.JoinArguments(args));
     }
 
@@ -275,7 +276,7 @@ public sealed class SweepOptionsParserTests
     [InlineData("it's $5", "'it'\\''s $5'")]
     public void JoinArguments_SpecialCharacters_ChooseTheQuotes(string argument, string expected)
     {
-      // Act
+      // Act: Write one argument.
       var line = SweepOptionsParser.JoinArguments([argument]);
 
       // Assert: No quotes when safe, double ones when those are enough, else single ones.
@@ -291,7 +292,7 @@ public sealed class SweepOptionsParserTests
         .Concat(["", "$'\"", "'", "''", "\\'", "'\\", "\\\"", "a\\\\'b", "$(x)", "Poznań 日本語", "tab\there"])
         .ToList();
 
-      // Act
+      // Act: Write them as one line and read it like bash.
       var read = ReadBash(SweepOptionsParser.JoinArguments(arguments));
 
       // Assert: The shell passes on the same arguments.
@@ -303,13 +304,13 @@ public sealed class SweepOptionsParserTests
     [Fact]
     public void ToArguments_SpecialSeedPrefix_SurvivesTheShell()
     {
-      // Arrange
+      // Arrange: A prefix with characters that bash acts on.
       var options = new SweepOptions { SeedPrefix = "a|b $x" };
 
       // Act: Write the command, read it like bash and parse it.
       var parsed = SweepOptionsParser.Parse(ReadBash(SweepOptionsParser.JoinArguments(SweepOptionsParser.ToArguments(options))));
 
-      // Assert
+      // Assert: It parses, with the same prefix.
       Assert.True(parsed.Success, $"Errors: {string.Join(" | ", parsed.Errors)}");
       Assert.True(parsed.Options.SeedPrefix == options.SeedPrefix, $"Seed prefix: {parsed.Options.SeedPrefix}.");
     }

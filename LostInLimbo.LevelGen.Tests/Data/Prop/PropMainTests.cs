@@ -5,7 +5,7 @@ namespace LostInLimbo.LevelGen.Tests.Data.Prop;
 
 /// <summary>
 /// Tests <see cref="PropMain"/> invariants: defaults pass validation, and out-of-range
-/// values throw with the correct parameter names.
+/// values and a text seed with a broken Unicode character throw with the correct parameter names.
 /// </summary>
 public sealed class PropMainTests
 {

@@ -19,7 +19,11 @@ public sealed class EntityFootprintTests
 
   /// <summary>Entity in <see cref="SpaceId"/>.</summary>
   private static LilEntity Entity(Vector3 position, LilPoint anchor, EnMount mount = EnMount.None, Quaternion? rotation = null) =>
-    new() { Id = 1, Kind = EnEntityKind.Prop, Type = 1, SpaceId = SpaceId, Position = position, Anchor = anchor, Mount = mount, Rotation = rotation ?? Quaternion.Identity };
+    new()
+    {
+      Id = 1, Kind = EnEntityKind.Prop, Type = 1, SpaceId = SpaceId, Position = position, Anchor = anchor, Mount = mount,
+      Rotation = rotation ?? Quaternion.Identity,
+    };
 
   /// <summary>Entity type with a local box.</summary>
   private static LilEntityType Type(Vector3 min, Vector3 max, EnOccupancy occupancy) =>
@@ -38,10 +42,10 @@ public sealed class EntityFootprintTests
     Assert.True(Vector3.Distance(expected, actual) < 1e-5f, $"{what}: expected {expected}, got {actual}.");
   }
 
-  /// <summary>A 2 × 2 m flat carpet, pivot at its centre.</summary>
+  /// <summary>A 2 × 2 m flat carpet, pivot at its center.</summary>
   private static readonly LilEntityType Carpet = Type(new Vector3(-1, -1, 0), new Vector3(1, 1, 0), EnOccupancy.Surface);
 
-  /// <summary>A 0.4 × 0.4 × 1.7 m standing lamp, pivot at the bottom centre.</summary>
+  /// <summary>A 0.4 × 0.4 × 1.7 m standing lamp, pivot at the bottom center.</summary>
   private static readonly LilEntityType Lamp = Type(new Vector3(-0.2f, -0.2f, 0), new Vector3(0.2f, 0.2f, 1.7f), EnOccupancy.Body);
 
   /// <summary>A 0.8 × 0.5 m flat painting, pivot at the bottom of its back; facing +Y.</summary>
@@ -67,9 +71,9 @@ public sealed class EntityFootprintTests
     }
 
     [Fact]
-    public void WorldBox_QuarterTurn_GrowsTowardsMinusX()
+    public void WorldBox_QuarterTurn_GrowsTowardMinusX()
     {
-      // Arrange: A box growing towards +Y from its pivot, turned a quarter about Z.
+      // Arrange: A box growing toward +Y from its pivot, turned a quarter about Z.
       var type = Type(new Vector3(-0.5f, 0, 0), new Vector3(0.5f, 0.1f, 0.5f), EnOccupancy.Body);
       var entity = Entity(new Vector3(2, 1.5f, 0.5f), new LilPoint(1, 1, 0), EnMount.XPlus, QuarterTurn);
 
@@ -104,7 +108,7 @@ public sealed class EntityFootprintTests
     [Fact]
     public void Cells_SmallBoxInsideCell_CoversOneCell()
     {
-      // Arrange: A lamp in the middle of cell (1, 1, 0), lower than a storey.
+      // Arrange: A 0.5 m cube standing in the middle of cell (1, 1, 0).
       var type = Type(new Vector3(-0.25f, -0.25f, 0), new Vector3(0.25f, 0.25f, 0.5f), EnOccupancy.Body);
       var entity = Entity(new Vector3(1.5f, 1.5f, 0), new LilPoint(1, 1, 0), EnMount.Floor);
 
@@ -137,7 +141,7 @@ public sealed class EntityFootprintTests
     [Fact]
     public void Cells_FlatFloorCarpet_CoversAnchorLayer()
     {
-      // Arrange: A 2 × 2 carpet on the floor plane Z = 0, centred on the corner (2, 2).
+      // Arrange: A 2 × 2 carpet on the floor plane Z = 0, centered on the corner (2, 2).
       var entity = Entity(new Vector3(2, 2, 0), new LilPoint(1, 1, 0), EnMount.Floor);
 
       // Act/Assert: Four cells in layer 0, not layer −1.
@@ -179,7 +183,7 @@ public sealed class EntityFootprintTests
     }
 
     [Fact]
-    public void Cells_CollapsedAxisAnchorNotNeighbour_TakesCellAbovePlane()
+    public void Cells_CollapsedAxisAnchorNotNeighbor_TakesCellAbovePlane()
     {
       // Arrange: A point marker on the corner (1, 1, 0) with a far-away anchor.
       var marker = Type(Vector3.Zero, Vector3.Zero, EnOccupancy.None);

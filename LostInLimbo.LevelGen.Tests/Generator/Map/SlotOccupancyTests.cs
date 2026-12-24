@@ -86,7 +86,7 @@ public sealed class SlotOccupancyTests
     occupancy.Hold(EnEntityKind.Reserve, 1, [Volume]);
     occupancy.Hold(EnEntityKind.Prop, 9, [new LilSlotRef(1, new LilPoint(4, 4, 0), EnMount.None)]);
 
-    // Act
+    // Act: List the candidates of the cell in space 1, and in space 2.
     var candidates = occupancy.FindCandidates(1, Cell);
     var otherSpace = occupancy.FindCandidates(2, Cell);
 
@@ -107,7 +107,7 @@ public sealed class SlotOccupancyTests
     occupancy.Hold(EnEntityKind.Prop, 3, [Volume]);
     occupancy.Hold(EnEntityKind.Reserve, 8, [new LilSlotRef(1, new LilPoint(4, 4, 0), EnMount.None)]);
 
-    // Act
+    // Act: List the reservations of the cell in space 1, and in space 2.
     var holders = occupancy.FindReservationHolders(1, Cell);
     var otherSpace = occupancy.FindReservationHolders(2, Cell);
 

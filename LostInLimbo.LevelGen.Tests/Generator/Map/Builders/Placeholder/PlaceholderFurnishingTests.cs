@@ -102,7 +102,8 @@ public sealed class PlaceholderFurnishingTests
   /// <summary>Asserts no live non-reservation entity claiming <see cref="EnOccupancy.Body"/> reaches the cells.</summary>
   private static void AssertNoBodyIn(LilMap map, LilBox cells, string what)
   {
-    foreach (var entity in Entities(map).Where(entity => entity.Kind != EnEntityKind.Reserve && (map.EntityTypes[entity.Type].Occupancy & EnOccupancy.Body) != 0))
+    foreach (var entity in Entities(map)
+      .Where(entity => entity.Kind != EnEntityKind.Reserve && (map.EntityTypes[entity.Type].Occupancy & EnOccupancy.Body) != 0))
       Assert.False(Footprint(map, entity).Cells().Any(cells.Contains),
         $"{what} {cells} is reached by {ItemOf(map, entity).Key} (footprint {Footprint(map, entity)}).");
   }
@@ -162,7 +163,8 @@ public sealed class PlaceholderFurnishingTests
       // Arrange/Act/Assert: The table has its top; the bookcase four 0.4 m compartments and its top; the book its cover,
       // offered while it lies; only surface items may be carried (book lying or on its edge, vase upright).
       Assert.True(Table.Surfaces.Count == 1 && Table.Surfaces[0].IsOpenAbove && Table.Surfaces[0].Min.Z == Table.BoxMax.Z, "Table top.");
-      Assert.True(Bookcase.Surfaces.Count == 5 && Bookcase.Surfaces.Take(4).All(surface => MathF.Abs(surface.Max.Z - surface.Min.Z - CompartmentHeight) <= Tolerance)
+      Assert.True(Bookcase.Surfaces.Count == 5
+        && Bookcase.Surfaces.Take(4).All(surface => MathF.Abs(surface.Max.Z - surface.Min.Z - CompartmentHeight) <= Tolerance)
         && Bookcase.Surfaces[4].IsOpenAbove && Bookcase.Surfaces[4].Min.Z == Bookcase.BoxMax.Z, "Bookcase compartments and top.");
       Assert.True(Book.Surfaces.Count == 1 && Book.Surfaces[0].IsOpenAbove && Book.Surfaces[0].Face == EnRestFaces.Bottom
         && Book.Surfaces[0].Min.Z == Book.BoxMax.Z, "Book cover.");
@@ -175,8 +177,8 @@ public sealed class PlaceholderFurnishingTests
     [Fact]
     public void Boxes_FollowPivotRules()
     {
-      // Arrange/Act/Assert: Floor items pivot at the bottom centre, wall items at the back centre, the ceiling lamp at the
-      // top centre; the clearance fills its two cells inset 0.15 m.
+      // Arrange/Act/Assert: Floor items pivot at the bottom center, wall items at the back center, the ceiling lamp at the
+      // top center; the clearance fills its two cells inset 0.15 m.
       Assert.True((Table.BoxMin, Table.BoxMax) == (new Vector3(-0.8f, -0.4f, 0), new Vector3(0.8f, 0.4f, 0.75f)), "Table box.");
       Assert.True((Painting.BoxMin, Painting.BoxMax) == (new Vector3(-0.4f, 0, -0.3f), new Vector3(0.4f, 0.05f, 0.3f)), "Painting box.");
       Assert.True((LampCeiling.BoxMin, LampCeiling.BoxMax) == (new Vector3(-0.25f, -0.25f, -0.4f), new Vector3(0.25f, 0.25f, 0)), "Ceiling lamp box.");
@@ -190,13 +192,13 @@ public sealed class PlaceholderFurnishingTests
 
   #region Spawn
 
-  /// <summary>The spawn: its cell nearest the centre, its facing, and its fallbacks.</summary>
+  /// <summary>The spawn: its cell nearest the center, its facing, and its fallbacks.</summary>
   public sealed class SpawnTests
   {
     [Fact]
-    public void Spawn_IsOnTheFreeCellNearestTheCentre()
+    public void Spawn_IsOnTheFreeCellNearestTheCenter()
     {
-      var offCentre = 0;
+      var offCenter = 0;
       foreach (var seed in Seeds)
       {
         // Arrange: A completed map.
@@ -207,7 +209,7 @@ public sealed class PlaceholderFurnishingTests
         // Act: The spawn entities.
         var spawns = Entities(map).Where(entity => entity.Kind == EnEntityKind.Spawn).ToList();
 
-        // Assert: One spawn.start on the floor, at the centre of its cell.
+        // Assert: One spawn.start on the floor, at the center of its cell.
         var spawn = Assert.Single(spawns);
         var cell = spawn.Anchor;
         Assert.True(ItemOf(map, spawn) == Spawn, $"Seed {seed}: spawn type {ItemOf(map, spawn).Key}.");
@@ -215,10 +217,10 @@ public sealed class PlaceholderFurnishingTests
         Assert.True(Near(spawn.Position, new Vector3(cell.X + 0.5f, cell.Y + 0.5f, cell.Z)) && spawn.Mount == EnMount.Floor,
           $"Seed {seed}: position {spawn.Position}, mount {spawn.Mount}.");
 
-        // Assert: Every floor cell before it (nearer the centre, then (Y, X)) refuses even the unturned spawn (the
+        // Assert: Every floor cell before it (nearer the center, then (Y, X)) refuses even the unturned spawn (the
         // fallback facing) without the spawn there; whatever blocked it then blocks it still, since the spawn is placed
         // before anything but reservations.
-        var centre = new LilPoint(room.Min.X + (room.Size.X - 1) / 2, room.Min.Y + (room.Size.Y - 1) / 2, room.Min.Z);
+        var center = new LilPoint(room.Min.X + (room.Size.X - 1) / 2, room.Min.Y + (room.Size.Y - 1) / 2, room.Min.Z);
         var copy = WorldCopy.Copy(world)!;
         var editor = new LevelMapEditor(copy.Map, seed);
         editor.RemoveEntity(spawn.Id);
@@ -226,7 +228,7 @@ public sealed class PlaceholderFurnishingTests
           from y in Enumerable.Range(room.Min.Y, room.Size.Y)
           from x in Enumerable.Range(room.Min.X, room.Size.X)
           let other = new LilPoint(x, y, room.Min.Z)
-          orderby Math.Abs(x - centre.X) + Math.Abs(y - centre.Y), y, x
+          orderby Math.Abs(x - center.X) + Math.Abs(y - center.Y), y, x
           select other;
         foreach (var other in before.TakeWhile(other => other != cell))
         {
@@ -235,13 +237,13 @@ public sealed class PlaceholderFurnishingTests
             Kind = spawn.Kind, Type = spawn.Type, SpaceId = spawn.SpaceId, Position = new Vector3(other.X + 0.5f, other.Y + 0.5f, other.Z),
             Rotation = Quaternion.Identity, Anchor = other, Mount = EnMount.Floor,
           };
-          Assert.True(editor.FindEntityConflicts(spec).Count > 0, $"Seed {seed}: spawn at {cell}, but {other} (centre {centre}) is free.");
+          Assert.True(editor.FindEntityConflicts(spec).Count > 0, $"Seed {seed}: spawn at {cell}, but {other} (center {center}) is free.");
         }
-        if (cell != centre) offCentre++;
+        if (cell != center) offCenter++;
       }
 
-      // Assert: The seeds include a room whose path crosses the centre, so the rule is exercised.
-      Assert.True(offCentre > 0, "No seed moved the spawn off the centre cell.");
+      // Assert: The seeds include a room whose path crosses the center, so the rule is exercised.
+      Assert.True(offCenter > 0, "No seed moved the spawn off the center cell.");
     }
 
     [Fact]
@@ -348,25 +350,25 @@ public sealed class PlaceholderFurnishingTests
       TestMaps.Box(0, 0, 0, TestMaps.Paths.SizeX - 1, TestMaps.Paths.SizeY - 1, TestMaps.Paths.SizeZ - 1);
 
     [Fact]
-    public void PlaceSpawn_WithTheCentreFree_KeepsTheDrawnFacing()
+    public void PlaceSpawn_WithTheCenterFree_KeepsTheDrawnFacing()
     {
-      // Arrange: Only the centre cell free.
-      var centre = new LilPoint(3, 2, 0);
-      var (editor, spawn) = SpawnRoom(centre);
+      // Arrange: Only the center cell free.
+      var center = new LilPoint(3, 2, 0);
+      var (editor, spawn) = SpawnRoom(center);
 
       // Act: Place the spawn turned 45°.
       var id = PlaceSpawn(editor, spawn, SpawnRoomBox);
 
-      // Assert: On the centre cell, at its centre, turned as drawn.
+      // Assert: On the center cell, at its center, turned as drawn.
       var placed = editor.Map.Entities[id - 1];
-      Assert.True(placed.Anchor == centre && Near(placed.Position, new Vector3(3.5f, 2.5f, 0f)) && placed.Rotation == spawn.Rotation,
+      Assert.True(placed.Anchor == center && Near(placed.Position, new Vector3(3.5f, 2.5f, 0f)) && placed.Rotation == spawn.Rotation,
         $"Spawn at {placed.Anchor} ({placed.Position}), rotation {placed.Rotation}.");
     }
 
     [Fact]
     public void PlaceSpawn_UnderAWindow_FallsBackToFacingNorth_OnTheSameCell()
     {
-      // Arrange: Only the cell under the window free (2 cells from the centre), and an inner cell farther away (3 cells)
+      // Arrange: Only the cell under the window free (2 cells from the center), and an inner cell farther away (3 cells)
       // where the turned spawn would fit.
       var (window, far) = (new LilPoint(3, 0, 0), new LilPoint(1, 3, 0));
       var (editor, spawn) = SpawnRoom(window, far);
@@ -511,7 +513,8 @@ public sealed class PlaceholderFurnishingTests
         // Assert: One clearance of the climb's kind, footprint exactly those cells, bound to the climb.
         var reserve = Assert.Single(reserves);
         var item = climb.Kind == EnFeatureKind.Stairs ? StairsClearance : LadderClearance;
-        Assert.True(ItemOf(map, reserve) == item && reserve.Kind == EnEntityKind.Reserve, $"Seed {seed}: clearance {ItemOf(map, reserve).Key} for a {climb.Kind}.");
+        Assert.True(ItemOf(map, reserve) == item && reserve.Kind == EnEntityKind.Reserve,
+          $"Seed {seed}: clearance {ItemOf(map, reserve).Key} for a {climb.Kind}.");
         Assert.True(Footprint(map, reserve) == expected, $"Seed {seed}: footprint {Footprint(map, reserve)}, expected {expected}.");
         var links = LevelMapQueries.GetLinks(map, LilMapObjectRef.Entity(reserve.Id));
         Assert.True(links.Count == 1 && links[0].Kind == EnObjectLinkKind.Bound
@@ -550,7 +553,8 @@ public sealed class PlaceholderFurnishingTests
         // Assert: One clearance per item, covering the two cells in front of it (rows 0–1), free of bodies. Two
         // items in an L may share their front cell; each then has its own clearance there.
         Assert.True(clearances.Count == placed.Count, $"Seed {seed}: {placed.Count} {key}s, {clearances.Count} clearances.");
-        Assert.True(clearances.All(entity => entity is { Kind: EnEntityKind.Reserve, Mount: EnMount.None }), $"Seed {seed}: a clearance is no unmounted reservation.");
+        Assert.True(clearances.All(entity => entity is { Kind: EnEntityKind.Reserve, Mount: EnMount.None }),
+          $"Seed {seed}: a clearance is no unmounted reservation.");
         var fronts = placed.Select(wardrobe =>
         {
           var forward = Vector3.Transform(Vector3.UnitY, wardrobe.Rotation);
@@ -589,16 +593,19 @@ public sealed class PlaceholderFurnishingTests
           // Assert: Exactly one Bound link, item first, to its own clearance whose only link it is.
           Assert.True(links.Count == 1, $"Seed {seed}: {key} {owner.Id} has {links.Count} links.");
           var link = links[0];
-          Assert.True(link.Kind == EnObjectLinkKind.Bound && link.A == LilMapObjectRef.Entity(owner.Id) && link.B.Kind == EnMapObjectKind.Entity, $"Seed {seed}: {key} {owner.Id} link {link}.");
+          Assert.True(link.Kind == EnObjectLinkKind.Bound && link.A == LilMapObjectRef.Entity(owner.Id) && link.B.Kind == EnMapObjectKind.Entity,
+            $"Seed {seed}: {key} {owner.Id} link {link}.");
           var clearance = map.Entities[link.B.Id - 1];
           Assert.True(ItemOf(map, clearance) == item.FrontClearance, $"Seed {seed}: {key} {owner.Id} is bound to entity {clearance.Id}, not its clearance.");
-          Assert.True(LevelMapQueries.GetLinks(map, LilMapObjectRef.Entity(clearance.Id)).Count == 1, $"Seed {seed}: clearance {clearance.Id} has more than one link.");
+          Assert.True(LevelMapQueries.GetLinks(map, LilMapObjectRef.Entity(clearance.Id)).Count == 1,
+            $"Seed {seed}: clearance {clearance.Id} has more than one link.");
         }
 
         // Assert: No other bound link between entities than those of items with clearances; the rest bind the climb.
         var bound = MapObjects.Live(map.ObjectLinks).Where(link => link.Kind == EnObjectLinkKind.Bound).ToList();
         var linked = bound.Count(link => link.A.Kind == EnMapObjectKind.Entity && link.B.Kind == EnMapObjectKind.Entity);
-        Assert.True(linked == EntitiesOf(map, withClearance).Count, $"Seed {seed}: {linked} links for {EntitiesOf(map, withClearance).Count} items with clearances.");
+        Assert.True(linked == EntitiesOf(map, withClearance).Count,
+          $"Seed {seed}: {linked} links for {EntitiesOf(map, withClearance).Count} items with clearances.");
         Assert.True(bound.Count - linked == bound.Count(link => link.A.Kind == EnMapObjectKind.Feature || link.B.Kind == EnMapObjectKind.Feature),
           $"Seed {seed}: a bound link joins neither two entities nor the climb.");
       }
@@ -811,7 +818,7 @@ public sealed class PlaceholderFurnishingTests
     {
       foreach (var seed in Enumerable.Range(0, 200))
       {
-        // Arrange: A 4 × 4 room with a test block on every floor cell except the spawn's centre cell, the door
+        // Arrange: A 4 × 4 room with a test block on every floor cell except the spawn's center cell, the door
         // clearance cell and one corner away from both (so only a one-cell item fits, in that corner).
         LilPoint? corner = null;
         var (map, _) = FurnishedRoom(4, 4, seed, (editor, layout) =>
@@ -946,7 +953,7 @@ public sealed class PlaceholderFurnishingTests
   #region Drawn placement
 
   /// <summary>
-  /// Where entities are drawn: small pictures in groups on one face, wall items centred, furniture and surface items
+  /// Where entities are drawn: small pictures in groups on one face, wall items centered, furniture and surface items
   /// drawn clear of walls, slabs and frames, rooms far from the origin, and the carpet's inner box.
   /// </summary>
   public sealed class ExactPlacementTests
@@ -992,7 +999,8 @@ public sealed class PlaceholderFurnishingTests
             // Assert: The middle of the item is the middle of its cell along the wall and in height.
             var (along, cell) = AlongWall(entity);
             var what = $"{sizeX} × {sizeY}, seed {seed}: {ItemOf(map, entity).Key} {entity.Id} on {entity.Mount} at {entity.Position}";
-            Assert.True(MathF.Abs(along - (cell + 0.5f)) <= Tolerance && MathF.Abs(entity.Position.Z - (entity.Anchor.Z + 0.5f)) <= Tolerance, $"{what}, not centred in {entity.Anchor}.");
+            Assert.True(MathF.Abs(along - (cell + 0.5f)) <= Tolerance && MathF.Abs(entity.Position.Z - (entity.Anchor.Z + 0.5f)) <= Tolerance,
+              $"{what}, not centered in {entity.Anchor}.");
             seen.Add((ItemOf(map, entity).Key, entity.Mount));
           }
         }
@@ -1069,7 +1077,8 @@ public sealed class PlaceholderFurnishingTests
           // Arrange/Act: A furnished room, and the surfaces of its walls, floor and ceiling.
           var (map, layout) = FurnishedRoom(sizeX, sizeY, seed);
           var room = layout.Room;
-          float Half(EnDimension axis, bool isPlus) => layout.ThickWall.Axis == axis && layout.ThickWall.IsPlus == isPlus ? ThickWallThickness / 2 : WallThickness / 2;
+          float Half(EnDimension axis, bool isPlus) =>
+            layout.ThickWall.Axis == axis && layout.ThickWall.IsPlus == isPlus ? ThickWallThickness / 2 : WallThickness / 2;
           var low = new Vector3(room.Min.X + Half(EnDimension.X, false), room.Min.Y + Half(EnDimension.Y, false), room.Min.Z + SlabThickness / 2);
           var high = new Vector3(room.Max.X - Half(EnDimension.X, true), room.Max.Y - Half(EnDimension.Y, true), room.Max.Z - SlabThickness / 2);
 
@@ -1262,7 +1271,7 @@ public sealed class PlaceholderFurnishingTests
     private sealed record Standing(LilEntity Support, int Surface, float Height);
 
     /// <summary>
-    /// The surface a carried entity stands on: the one whose bottom its turned bounds rest at, with its centre inside
+    /// The surface a carried entity stands on: the one whose bottom its turned bounds rest at, with its center inside
     /// in plan; −1 as surface when none.
     /// </summary>
     private static Standing StandingOf(LilMap map, LilEntity entity)
@@ -1272,10 +1281,10 @@ public sealed class PlaceholderFurnishingTests
       var inverse = Quaternion.Inverse(support.Rotation);
       var local = Vector3.Transform(entity.Position - support.Position, inverse);
       var (min, max) = StackingRules.TurnedBounds(map.EntityTypes[entity.Type], Quaternion.Concatenate(entity.Rotation, inverse));
-      var centre = local + (min + max) / 2;
+      var center = local + (min + max) / 2;
       var index = Enumerable.Range(0, surfaces.Count).FirstOrDefault(i =>
         MathF.Abs(local.Z + min.Z - surfaces[i].Min.Z) <= Tolerance
-        && centre.X >= surfaces[i].Min.X && centre.X <= surfaces[i].Max.X && centre.Y >= surfaces[i].Min.Y && centre.Y <= surfaces[i].Max.Y, -1);
+        && center.X >= surfaces[i].Min.X && center.X <= surfaces[i].Max.X && center.Y >= surfaces[i].Min.Y && center.Y <= surfaces[i].Max.Y, -1);
       return new Standing(support, index, max.Z - min.Z);
     }
 
@@ -1312,7 +1321,8 @@ public sealed class PlaceholderFurnishingTests
     [Fact]
     public void SurfaceItems_AtMostMaxPerSurface_AndVaried()
     {
-      var (onTables, inCompartments, onBookcaseTops, onBooks, lying, standingBooks, vases, bareSurfaces, fullSurfaces, surfaces) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+      var (onTables, inCompartments, onBookcaseTops, onBooks, lying, standingBooks, vases, bareSurfaces, fullSurfaces, surfaces) =
+        (0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
       foreach (var seed in ManySeeds)
       {
         // Arrange: A completed map.
@@ -1388,7 +1398,7 @@ public sealed class PlaceholderFurnishingTests
         }
       }
 
-      // Assert: Across seeds, piles grow on tables and in compartments, some to more than two items.
+      // Assert: Across seeds, piles grow on tables and in compartments, some to the maximum depth.
       Assert.True(onTableFurniture > 0 && inCompartmentFurniture > 0 && deepest >= MaxPileDepth,
         $"Pile items on tables {onTableFurniture}, in compartments {inCompartmentFurniture}; deepest {deepest}.");
     }
@@ -1441,7 +1451,7 @@ public sealed class PlaceholderFurnishingTests
     [Fact]
     public void FittingFaces_ByHeadroom_BooksLieThenStand_VaseNeedsItsHeight()
     {
-      // Act/Assert: A book lies in 0.1 m and also stands in 0.3 m (on its 0.25 m edge); nothing fits in 0.03 m; the vase
+      // Act/Assert: A book lies in 0.1 m and also stands in 0.3 m (0.25 m high); nothing fits in 0.03 m; the vase
       // needs its 0.45 m; within PositionEpsilon counts as fitting.
       Assert.Equal([EnRestFaces.Bottom], FittingFaces(Book, 0.1f));
       Assert.Equal([EnRestFaces.Bottom, EnRestFaces.XMinus], FittingFaces(Book, 0.3f));
@@ -1489,7 +1499,8 @@ public sealed class PlaceholderFurnishingTests
       editor.RemoveEntity(supportId);
 
       // Assert: Every item it carried is gone too.
-      Assert.True(map.Entities.Where(entity => entity.Support == supportId).All(entity => entity.Removed), $"Seed {seed}: support {supportId} left items behind.");
+      Assert.True(map.Entities.Where(entity => entity.Support == supportId).All(entity => entity.Removed),
+        $"Seed {seed}: support {supportId} left items behind.");
     }
   }
 

@@ -94,7 +94,7 @@ internal static class ObstaclerTestSupport
 
   /// <summary>Puts a goal or optional goal POI into a node, making it a treasure node.</summary>
   /// <param name="graph">Graph to change.</param>
-  /// <param name="node">Small integer identifier of the node.</param>
+  /// <param name="node">Number of the node, counted from 1.</param>
   /// <param name="optional">True for an optional goal.</param>
   public static void AddGoal(LilGraph graph, int node, bool optional = false)
   {

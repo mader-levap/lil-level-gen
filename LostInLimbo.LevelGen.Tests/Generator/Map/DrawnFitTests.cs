@@ -17,7 +17,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Map;
 /// </summary>
 public sealed class DrawnFitTests
 {
-  /// <summary>Tolerance of comparisons, metres.</summary>
+  /// <summary>Tolerance of comparisons, meters.</summary>
   private const float Tolerance = 1e-5f;
 
   /// <summary>Whether two vectors are equal within <see cref="Tolerance"/>.</summary>
@@ -30,7 +30,8 @@ public sealed class DrawnFitTests
   private static readonly LilFaceRef AnyFace = new(new LilPoint(0, 0, 0), EnDimension.X);
 
   /// <summary>Limits of a side: walled with a wall of a thickness, hard at the plane.</summary>
-  private static SideLimits WalledSide(float plane, float thickness, int sign) => new(plane, plane - sign * thickness / 2, plane - sign * thickness / 2, AnyFace, true);
+  private static SideLimits WalledSide(float plane, float thickness, int sign) =>
+    new(plane, plane - sign * thickness / 2, plane - sign * thickness / 2, AnyFace, true);
 
   /// <summary>Limits of a side that is not walled.</summary>
   private static SideLimits OpenSide(float hard, float soft) => new(hard, soft, soft, AnyFace, false);
@@ -39,12 +40,12 @@ public sealed class DrawnFitTests
   public sealed class AxisTests
   {
     [Fact]
-    public void DependencyCells_ReachOneCellTowardsMinusAndTwoTowardsPlus()
+    public void DependencyCells_ReachOneCellTowardMinusAndTwoTowardPlus()
     {
-      // Arrange: A box across the origin, cells (-3..-2, -1..1, 0).
+      // Arrange: A box reaching into negative cells, cells (-3..-2, -1..1, 0).
       var cells = new LilBox(new LilPoint(-3, -1, 0), new LilPoint(2, 3, 1));
 
-      // Act
+      // Act: The cells a fit of the box depends on.
       var result = DependencyCells(cells);
 
       // Assert: Cells (-4..0, -2..3, -1..2).
@@ -57,7 +58,7 @@ public sealed class DrawnFitTests
       // Arrange: A 0.1 m wall on plane 0, nothing to plane 2; a 0.8 m box flush with the plane.
       var limits = new AxisLimits(WalledSide(0f, 0.1f, -1), OpenSide(2f, 2f));
 
-      // Act
+      // Act: Fit the box.
       var fit = FitAxis(0f, 0.8f, 0f, 0.8f, limits);
 
       // Assert: Moved off the wall to its surface, no further.
@@ -71,7 +72,7 @@ public sealed class DrawnFitTests
       // Arrange: A 0.3 m wall on plane 0 (surface at 0.15); a box 0.1 m off the plane.
       var limits = new AxisLimits(WalledSide(0f, 0.3f, -1), OpenSide(2f, 2f));
 
-      // Act
+      // Act: Fit the box.
       var fit = FitAxis(0.1f, 0.9f, 0.1f, 0.9f, limits);
 
       // Assert: Moved to the surface: touching or not, the rule is the same.
@@ -84,7 +85,7 @@ public sealed class DrawnFitTests
       // Arrange: Walls of 0.1 m on planes 0 and 2; a box in the middle.
       var limits = new AxisLimits(WalledSide(0f, 0.1f, -1), WalledSide(2f, 0.1f, 1));
 
-      // Act
+      // Act: Fit the box.
       var fit = FitAxis(0.5f, 1.3f, 0.5f, 1.3f, limits);
 
       // Assert: No shift.
@@ -97,7 +98,7 @@ public sealed class DrawnFitTests
       // Arrange: A 0.15 m wall on plane 0; the next cell beyond plane 1 is free up to plane 2. A 1 m box fills its cell.
       var limits = new AxisLimits(WalledSide(0f, 0.15f, -1), OpenSide(2f, 2f));
 
-      // Act
+      // Act: Fit the box.
       var fit = FitAxis(0f, 1f, 0f, 1f, limits);
 
       // Assert: Shifted by the whole half-wall, 0.075 m into the next cell.
@@ -110,10 +111,10 @@ public sealed class DrawnFitTests
       // Arrange: 0.1 m walls on planes 0 and 1; a 1 m box with a 0.8 m inner box.
       var limits = new AxisLimits(WalledSide(0f, 0.1f, -1), WalledSide(1f, 0.1f, 1));
 
-      // Act
+      // Act: Fit the box.
       var fit = FitAxis(0f, 1f, 0.1f, 0.9f, limits);
 
-      // Assert: Centred, so it clips 0.05 m into each wall.
+      // Assert: Centered, so it clips 0.05 m into each wall.
       Assert.True(fit.Feasible && Near(fit.Shift, 0f), $"Shift {fit.Shift}, feasible {fit.Feasible}.");
     }
 
@@ -123,7 +124,7 @@ public sealed class DrawnFitTests
       // Arrange: 0.1 m walls on planes 0 and 1; a 1 m box with a 0.95 m inner box (soft limits leave 0.9 m).
       var limits = new AxisLimits(WalledSide(0f, 0.1f, -1), WalledSide(1f, 0.1f, 1));
 
-      // Act
+      // Act: Fit the box.
       var fit = FitAxis(0f, 1f, 0.025f, 0.975f, limits);
 
       // Assert: Refused; the fallback stays within the hard limits.
@@ -135,10 +136,10 @@ public sealed class DrawnFitTests
     public void FitAxis_ThickAndThinWall_ClampKeepsTheInnerBoxInside()
     {
       // Arrange: A 0.4 m wall on plane 0 (surface 0.2), a 0.1 m wall on plane 1 (surface 0.95); a 0.9 m box whose inner
-      // box reaches its maximum edge. Centred, it would shift 0.125 m and push the inner box 0.075 m past 0.95.
+      // box reaches its maximum edge. Centered, it would shift 0.125 m and push the inner box 0.075 m past 0.95.
       var limits = new AxisLimits(WalledSide(0f, 0.4f, -1), WalledSide(1f, 0.1f, 1));
 
-      // Act
+      // Act: Fit the box.
       var fit = FitAxis(0f, 0.9f, 0.15f, 0.9f, limits);
 
       // Assert: Clamped back to 0.05 m, the inner box between the surfaces, the outer box clipping the thick wall.
@@ -151,7 +152,7 @@ public sealed class DrawnFitTests
       // Arrange: A 0.1 m wall on plane 0; an unusable cell beyond plane 1 (both limits there). A 1 m box, 0.8 m inside.
       var limits = new AxisLimits(WalledSide(0f, 0.1f, -1), OpenSide(1f, 1f));
 
-      // Act
+      // Act: Fit the box.
       var fit = FitAxis(0f, 1f, 0.1f, 0.9f, limits);
 
       // Assert: Stays at both planes: never past either, and the inner box fits.
@@ -159,15 +160,15 @@ public sealed class DrawnFitTests
     }
 
     [Fact]
-    public void FitAxis_BoxWiderThanTheHardLimits_IsInfeasibleAndCentred()
+    public void FitAxis_BoxWiderThanTheHardLimits_IsInfeasibleAndCentered()
     {
-      // Arrange: Planes 0 and 1 are both hard limits (unusable cells beyond); a 1.2 m box, 0.2 m off centre.
+      // Arrange: Planes 0 and 1 are both hard limits (unusable cells beyond); a 1.2 m box, 0.2 m off center.
       var limits = new AxisLimits(OpenSide(0f, 0f), OpenSide(1f, 1f));
 
-      // Act
+      // Act: Fit the box.
       var fit = FitAxis(0.1f, 1.3f, 0.1f, 1.3f, limits);
 
-      // Assert: Refused; the fallback centres it, since no shift keeps it within both planes.
+      // Assert: Refused; the fallback centers it, since no shift keeps it within both planes.
       Assert.False(fit.Feasible, "A box wider than the hard limits must be infeasible.");
       Assert.True(Near(fit.Shift, -0.2f), $"Fallback shift {fit.Shift}.");
     }
@@ -179,7 +180,7 @@ public sealed class DrawnFitTests
       // (shift 0.125), with an inner box 0.6 m or 0.8 m high.
       var limits = new AxisLimits(WalledSide(0f, 0.25f, -1), WalledSide(1f, 0.25f, 1));
 
-      // Act
+      // Act: Check both inner boxes at the fixed shift.
       var clipping = CheckFixed(0.125f, 0f, 0.8f, 0f, 0.6f, limits);
       var tooTall = CheckFixed(0.125f, 0f, 0.8f, 0f, 0.8f, limits);
 
@@ -194,13 +195,13 @@ public sealed class DrawnFitTests
   public sealed class EntityTests
   {
     [Fact]
-    public void Of_NarrowBodyInTheCorridor_FitsCentred()
+    public void Of_NarrowBodyInTheCorridor_FitsCentered()
     {
       // Arrange: A 0.7 m crate in the corridor between the walls on planes X = 3 and X = 4.
       var editor = CreateEditor(3);
       var crate = Detached(NarrowCrate, new Vector3(3.5f, 1.5f, 0f), new LilPoint(3, 1, 0), EnMount.Floor);
 
-      // Act
+      // Act: Fit the crate.
       var fit = Of(editor.Map, crate);
 
       // Assert: Between the wall surfaces with room to spare; only lifted off the floor.
@@ -215,7 +216,7 @@ public sealed class DrawnFitTests
       var editor = CreateEditor(3);
       var crate = Detached(Crate, new Vector3(3.5f, 1.5f, 0f), new LilPoint(3, 1, 0), EnMount.Floor);
 
-      // Act
+      // Act: Fit the crate.
       var fit = Of(editor.Map, crate);
 
       // Assert: Refused, named by the wall on plane X = 3.
@@ -231,7 +232,7 @@ public sealed class DrawnFitTests
       var turned = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 4);
       var crate = Detached(NarrowCrate, new Vector3(3.5f, 1.5f, 0f), new LilPoint(3, 1, 0), EnMount.Floor, turned);
 
-      // Act
+      // Act: Fit the crate.
       var fit = Of(editor.Map, crate);
 
       // Assert: Too wide for the 0.85 m between the surfaces.
@@ -245,7 +246,7 @@ public sealed class DrawnFitTests
       var editor = CreateEditor(3);
       var dresser = Detached(Dresser, new Vector3(2.5f, 1.5f, 0f), new LilPoint(2, 1, 0), EnMount.Floor);
 
-      // Act
+      // Act: Fit the dresser.
       var fit = Of(editor.Map, dresser);
 
       // Assert: Off the wall by half its thickness, spilling into cell x = 1.
@@ -256,12 +257,12 @@ public sealed class DrawnFitTests
     [Fact]
     public void Of_BodyBetweenAWallAndAnUnownedCell_IsRefusedNotSpilled()
     {
-      // Arrange: A wall on plane X = 1; the 1 m dresser in cell x = 0, whose neighbour x = −1 is unowned.
+      // Arrange: A wall on plane X = 1; the 1 m dresser in cell x = 0, whose neighbor x = −1 is unowned.
       var editor = CreateEditor(3);
       editor.FillFaces(Space, new LilFaceRect(EnDimension.X, 1, 0, 0, 3, 3), new LilFace(Wall, 0, 0, 0));
       var dresser = Detached(Dresser, new Vector3(0.5f, 1.5f, 0f), new LilPoint(0, 1, 0), EnMount.Floor);
 
-      // Act
+      // Act: Fit the dresser.
       var fit = Of(editor.Map, dresser);
 
       // Assert: No room to move away from the wall; named by the wall, the only walled side.
@@ -284,7 +285,7 @@ public sealed class DrawnFitTests
         InnerMin = new Vector3(-0.3f, -0.3f, 0f), InnerMax = new Vector3(0.3f, 0.3f, 0.6f), Occupancy = EnOccupancy.Body,
       });
 
-      // Act
+      // Act: Fit both bodies.
       var refused = Of(editor.Map, Detached(tall, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor));
       var allowed = Of(editor.Map, Detached(clipping, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor));
 
@@ -301,7 +302,7 @@ public sealed class DrawnFitTests
       var editor = CreateEditor(3);
       var painting = Detached(Painting, new Vector3(1.5f, 0f, 1.5f), new LilPoint(1, 0, 1), EnMount.YMinus);
 
-      // Act
+      // Act: Fit the painting.
       var fit = Of(editor.Map, painting);
 
       // Assert: Off the wall by half its thickness, nothing else, though it is fitted on every axis.
@@ -316,7 +317,7 @@ public sealed class DrawnFitTests
       var editor = CreateEditor(3);
       var reserve = Detached(Crate, new Vector3(1.5f, 0.3f, 0f), new LilPoint(1, 0, 0), EnMount.Floor) with { Kind = EnEntityKind.Reserve };
 
-      // Act
+      // Act: Fit the reservation.
       var fit = Of(editor.Map, reserve);
 
       // Assert: Reservations keep their cell meaning.
@@ -335,7 +336,7 @@ public sealed class DrawnFitTests
       });
       var prop = Detached(clipping, new Vector3(1.5f, 0.5f, 0f), new LilPoint(1, 0, 0), EnMount.Floor);
 
-      // Act
+      // Act: Fit the crate as a prop, then as a reservation.
       var propFit = Of(editor.Map, prop);
       var reserveFit = Of(editor.Map, prop with { Kind = EnEntityKind.Reserve });
 
@@ -352,7 +353,7 @@ public sealed class DrawnFitTests
       var map = Create();
       var table = map.Entities[0];
 
-      // Act
+      // Act: The table's drawn box.
       var (min, max) = DrawnBox(map, table, map.EntityTypes[table.Type], table);
 
       // Assert: Lifted by half the slab.
@@ -369,7 +370,7 @@ public sealed class DrawnFitTests
       var keys = editor.AddEntity(On(table, Keys, new Vector3(1.5f, 0.3f, TableTop), new LilPoint(1, 0, 0)));
       var map = editor.Map;
 
-      // Act
+      // Act: The keys' drawn box, with the table as root.
       var (min, max) = DrawnBox(map, map.Entities[keys - 1], map.EntityTypes[Keys], map.Entities[table - 1]);
 
       // Assert: The keys' box moved off the wall and the floor as the table is.
@@ -392,10 +393,10 @@ public sealed class DrawnFitTests
     /// <summary>Boundary and entity type indices of <see cref="Room"/>, in the order added.</summary>
     private const ushort RoomSlab = 1, RoomWall = 2, Picture = 1;
 
-    /// <summary>Slab thickness of <see cref="Room"/>, metres.</summary>
+    /// <summary>Slab thickness of <see cref="Room"/>, meters.</summary>
     private const float RoomSlabThickness = 0.2f;
 
-    /// <summary>Picture half width and half height, metres (0.25 × 0.3, 0.02 deep).</summary>
+    /// <summary>Picture half width and half height, meters (0.25 × 0.3, 0.02 deep).</summary>
     private const float HalfWidth = 0.125f, HalfHeight = 0.15f;
 
     /// <summary>
@@ -443,7 +444,7 @@ public sealed class DrawnFitTests
       _ => Item(Picture, new Vector3(along, 3f, z), mount, MathF.PI),
     };
 
-    /// <summary>Cut an opening whose frame stands out of its wall by a distance, metres.</summary>
+    /// <summary>Cut an opening whose frame stands out of its wall by a distance, meters.</summary>
     private static void AddOpening(LevelMapEditor editor, LilFaceRect rect, float protrusion, EnOpeningKind kind = EnOpeningKind.Window) =>
       editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = rect, Kind = kind, FrameProtrusion = protrusion });
 
@@ -477,11 +478,14 @@ public sealed class DrawnFitTests
           var besideAxis = mount is EnMount.XMinus or EnMount.XPlus ? EnDimension.Y : EnDimension.X;
           var column = mount is EnMount.XPlus or EnMount.YPlus ? 2 : 0;
           if (window)
-            editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(besideAxis, farEnd ? 3 : 0, column, 1, 1, 1), Kind = EnOpeningKind.Window });
+            editor.AddOpening(new LilOpeningSpec
+            {
+              SpaceId = 1, Rect = new LilFaceRect(besideAxis, farEnd ? 3 : 0, column, 1, 1, 1), Kind = EnOpeningKind.Window,
+            });
           var near = 0.011f + HalfWidth;
           var picture = OnWall(mount, farEnd ? 3 - near : near, 1.5f);
 
-          // Act
+          // Act: Fit the picture and take its drawn box.
           var fit = Of(editor.Map, picture);
           var (min, max) = DrawnBox(editor.Map, picture, editor.Map.EntityTypes[Picture], picture);
 
@@ -517,7 +521,7 @@ public sealed class DrawnFitTests
           var near = 0.011f + HalfWidth;
           var picture = OnWall(mount, farEnd ? 3 - near : near, 1.5f);
 
-          // Act
+          // Act: Fit the picture and take its drawn box.
           var fit = Of(editor.Map, picture);
           var (min, max) = DrawnBox(editor.Map, picture, editor.Map.EntityTypes[Picture], picture);
 
@@ -538,10 +542,13 @@ public sealed class DrawnFitTests
       AddOpening(editor, new LilFaceRect(EnDimension.X, 0, 0, 1, 1, 1), 0.02f);
       var picture = OnWall(EnMount.YMinus, 0.011f + HalfWidth, 2f);
       var besideFrame = DrawnBox(editor.Map, picture, editor.Map.EntityTypes[Picture], picture).Min.X;
-      var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall.thick", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.5f });
+      var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "wall.thick", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.5f,
+      });
       editor.SetFace(1, new LilFaceRef(new LilPoint(0, 0, 2), EnDimension.X), new LilFace(thick, 0, 0, 0));
 
-      // Act
+      // Act: The picture's drawn minimum X beside the thick wall.
       var besideThick = DrawnBox(editor.Map, picture, editor.Map.EntityTypes[Picture], picture).Min.X;
 
       // Assert: The frame beats the bare thin wall above it; the thick wall beats the frame.
@@ -585,7 +592,7 @@ public sealed class DrawnFitTests
         Key = "body", BoxMin = new Vector3(-0.3f, -0.3f, 0f), BoxMax = new Vector3(0.3f, 0.3f, 0.6f), Occupancy = EnOccupancy.Body,
       });
 
-      // Act
+      // Act: Fit the carpet and the cube.
       var carpetFit = Of(editor.Map, Item(carpet, new Vector3(1f, 1f, 0f), EnMount.Floor) with { Anchor = new LilPoint(0, 0, 0) });
       var bodyFit = Of(editor.Map, Item(body, new Vector3(0.3f, 0.3f, 0f), EnMount.Floor));
 
@@ -606,10 +613,10 @@ public sealed class DrawnFitTests
       AddOpening(editor, new LilFaceRect(EnDimension.X, 0, 1, 0, 1, 1), 0.02f);
       var carpet = AddCarpet(editor, 1.9f, margin);
 
-      // Act
+      // Act: Fit the carpet.
       var fit = Of(editor.Map, Item(carpet, new Vector3(1f, 2f, 0f), EnMount.Floor) with { Anchor = new LilPoint(0, 1, 0) });
 
-      // Assert: Centred between the frame at 0.27 and the wall's surface at 1.75, up to its margin.
+      // Assert: Centered between the frame at 0.27 and the wall's surface at 1.75, up to its margin.
       Assert.True(fit.Feasible == fits, $"Margin {margin}: feasible {fit.Feasible}.");
       if (fits) Assert.True(Near(fit.Shift.X, 0.01f), $"Margin {margin}: shift {fit.Shift}.");
       else Assert.True(fit.LimitingFace is { Axis: EnDimension.X, Cell.X: 0 }, $"Limiting face {fit.LimitingFace}.");
@@ -643,7 +650,7 @@ public sealed class DrawnFitTests
       AddOpening(editor, new LilFaceRect(EnDimension.X, 0, 1, 1, 1, 1), 0f);
       editor.Map.Openings[0].FrameProtrusion = protrusion;
 
-      // Act
+      // Act: The limits on X of the cell beside the window.
       var limits = Limits(editor.Map, editor.Map.Spaces[0].CreateAccessor(), new LilBox(new LilPoint(0, 1, 1), new LilPoint(1, 1, 1)), EnDimension.X);
 
       // Assert: The wall's surface; the validator reports the value itself.
@@ -659,7 +666,7 @@ public sealed class DrawnFitTests
       var editor = Room(0.15f);
       var picture = OnWall(EnMount.YMinus, 1.5f, z);
 
-      // Act
+      // Act: The picture's drawn box.
       var (min, _) = DrawnBox(editor.Map, picture, editor.Map.EntityTypes[Picture], picture);
 
       // Assert: Its edge lies on the slab's surface; it didn't move along the wall.
@@ -677,7 +684,7 @@ public sealed class DrawnFitTests
         Key = "decal", BoxMin = new Vector3(-0.25f, -0.25f, 0f), BoxMax = new Vector3(0.25f, 0.25f, 0f), Occupancy = EnOccupancy.Surface,
       });
 
-      // Act
+      // Act: Fit the decal.
       var fit = Of(editor.Map, Item(decal, new Vector3(0.25f, 0.25f, 3f), EnMount.Ceiling));
 
       // Assert: Off both walls and the ceiling by half their thickness.
@@ -691,7 +698,7 @@ public sealed class DrawnFitTests
       var editor = Room(0.5f);
       var carpet = AddCarpet(editor, 2f, 0.25f);
 
-      // Act
+      // Act: Fit the carpet.
       var fit = Of(editor.Map, Item(carpet, new Vector3(1f, 1f, 0f), EnMount.Floor) with { Anchor = new LilPoint(0, 0, 0) });
 
       // Assert: Off both walls, not clipped.
@@ -708,7 +715,7 @@ public sealed class DrawnFitTests
       var editor = Room(0.5f, sizeX: 2);
       var carpet = AddCarpet(editor, 2f, margin);
 
-      // Act
+      // Act: Fit the carpet.
       var fit = Of(editor.Map, Item(carpet, new Vector3(1f, 2f, 0f), EnMount.Floor) with { Anchor = new LilPoint(0, 1, 0) });
 
       // Assert: Fits up to its margin, in the middle; past it, refused at the wall on plane X = 0.
@@ -718,7 +725,7 @@ public sealed class DrawnFitTests
     }
 
     [Fact]
-    public void Of_CarpetBetweenAThickAndAThinWall_IsCentredBetweenTheirSurfaces()
+    public void Of_CarpetBetweenAThickAndAThinWall_IsCenteredBetweenTheirSurfaces()
     {
       // Arrange: A 1.8 m carpet in a 2 m wide room: a 0.5 m wall on plane X = 0, a 0.15 m wall on plane X = 2 (1.675 m free).
       var editor = Room(0.5f, sizeX: 2);
@@ -729,7 +736,7 @@ public sealed class DrawnFitTests
       editor.FillFaces(1, new LilFaceRect(EnDimension.X, 2, 0, 0, 3, 3), new LilFace(thin, 0, 0, 0));
       var carpet = AddCarpet(editor, 1.8f, 0.25f);
 
-      // Act
+      // Act: Fit the carpet.
       var fit = Of(editor.Map, Item(carpet, new Vector3(1f, 1.5f, 0f), EnMount.Floor) with { Anchor = new LilPoint(0, 1, 0) });
 
       // Assert: Its middle lies halfway between the surfaces at 0.25 and 1.925.
@@ -747,7 +754,7 @@ public sealed class DrawnFitTests
       });
       var corner = new Vector3(HalfWidth, 0f, 1.5f);
 
-      // Act
+      // Act: Fit both.
       var reserveFit = Of(editor.Map, Item(Picture, corner, EnMount.YMinus, kind: EnEntityKind.Reserve));
       var markerFit = Of(editor.Map, Item(marker, corner, EnMount.YMinus, kind: EnEntityKind.Marker));
 
@@ -765,10 +772,10 @@ public sealed class DrawnFitTests
     [InlineData(EnDir.N, 0.95f, false)]
     [InlineData(EnDir.E, 0.8f, true)]
     [InlineData(EnDir.E, 0.95f, false)]
-    public void OfFeature_StairsInA1MetreCorridor_FitByTheirInnerWidth(EnDir direction, float innerWidth, bool feasible)
+    public void OfFeature_StairsInA1MeterCorridor_FitByTheirInnerWidth(EnDir direction, float innerWidth, bool feasible)
     {
       // Arrange: Heading N, stairs in the corridor x = 3 (walls on X = 3 and X = 4). Heading E, stairs in row y = 0 of
-      // cells x 0..2, between the south wall and a wall added on plane Y = 1. Full width 1 m, the inner box centred.
+      // cells x 0..2, between the south wall and a wall added on plane Y = 1. Full width 1 m, the inner box centered.
       var editor = CreateEditor(3);
       editor.FillFaces(Space, new LilFaceRect(EnDimension.Y, 1, 0, 0, 3, 3), new LilFace(Wall, 0, 0, 0));
       var north = direction == EnDir.N;
@@ -782,13 +789,13 @@ public sealed class DrawnFitTests
         InnerMax = north ? new Vector3(1f - margin, 3f, 2f) : new Vector3(3f, 1f - margin, 2f),
       };
 
-      // Act
+      // Act: Fit the stairs.
       var fit = OfFeature(editor.Map, feature);
 
       // Assert: Fitted across its direction only; 0.85 m between the surfaces takes 0.8 m, not 0.95 m.
       Assert.Equal(feasible, fit.Feasible);
       Assert.Equal(north ? EnDimension.X : EnDimension.Y, FittedAxis(feature));
-      Assert.True(Near(fit.Shift, Vector3.Zero), $"Shift {fit.Shift}: equal walls leave it centred.");
+      Assert.True(Near(fit.Shift, Vector3.Zero), $"Shift {fit.Shift}: equal walls leave it centered.");
     }
 
     [Fact]
@@ -802,7 +809,7 @@ public sealed class DrawnFitTests
         Mount = EnMount.XMinus, OuterMax = new Vector3(1f, 1f, 2f), InnerMax = new Vector3(1f, 1f, 2f),
       };
 
-      // Act
+      // Act: Fit the ladder.
       var fit = OfFeature(editor.Map, ladder);
 
       // Assert: It stays in its box.
@@ -810,7 +817,7 @@ public sealed class DrawnFitTests
       Assert.Null(FittedAxis(ladder));
     }
 
-    /// <summary>Thicknesses of the walls of the hand-made halls, metres.</summary>
+    /// <summary>Thicknesses of the walls of the hand-made halls, meters.</summary>
     private const float ThickWall = 0.5f, ThinWall = 0.1f;
 
     /// <summary>An open hall with movement-blocking walls of given thicknesses on the planes 0 and 1 of an axis; 0 = none.</summary>
@@ -837,7 +844,8 @@ public sealed class DrawnFitTests
     [InlineData(EnDir.N, ThickWall, 0f, 0f, 0.6f, 0.25f, 0.85f)] // moved to the wall's surface
     [InlineData(EnDir.N, 0f, ThickWall, 0.4f, 1f, 0.15f, 0.75f)]
     [InlineData(EnDir.E, ThickWall, ThinWall, 0f, 0.7f, 0.25f, 0.95f)] // exactly between two
-    public void DrawnBox_NarrowedStairs_AreClearOfTheWallsBesideThem(EnDir direction, float atZero, float atOne, float min, float max, float drawnMin, float drawnMax)
+    public void DrawnBox_NarrowedStairs_AreClearOfTheWallsBesideThem(EnDir direction, float atZero, float atOne, float min, float max, float drawnMin,
+      float drawnMax)
     {
       // Arrange: Straight stairs in the row or column at 0, with an outer box min..max across.
       var axis = direction == EnDir.N ? EnDimension.X : EnDimension.Y;
@@ -848,7 +856,7 @@ public sealed class DrawnFitTests
         OuterMin = With(Vector3.Zero, axis, min), OuterMax = With(ToVector(box.Size), axis, max),
       });
 
-      // Act
+      // Act: The stairs' drawn box.
       var (low, high) = DrawnBox(editor.Map, editor.Map.Features[id - 1]);
 
       // Assert: At its own width between the surfaces; full length and height.
@@ -869,7 +877,7 @@ public sealed class DrawnFitTests
       var editor = IsPositive(mount) ? Hall(axis, 0f, thickness) : Hall(axis, thickness, 0f);
       var feature = SizedLadder(mount, 0.3f, 0.7f);
 
-      // Act
+      // Act: Fit the ladder and take its drawn box.
       var fit = OfFeature(editor.Map, feature);
       var (low, high) = DrawnBox(feature, fit);
 
@@ -885,7 +893,10 @@ public sealed class DrawnFitTests
     {
       // Arrange: A ladder on the thin X wall whose outer box starts at the thick wall on plane Y = 0.
       var editor = Hall(EnDimension.X, ThinWall, 0f);
-      var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "thick", Kind = EnBoundaryKind.Wall, Thickness = ThickWall, Flags = EnBoundaryFlags.BlocksMovement });
+      var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "thick", Kind = EnBoundaryKind.Wall, Thickness = ThickWall, Flags = EnBoundaryFlags.BlocksMovement,
+      });
       editor.FillFaces(Helpers.TestMaps.Stairs.Space, new LilFaceRect(EnDimension.Y, 0, 0, 0, 4, 3), new LilFace(thick, 0, 0, 0));
 
       // Act: Beside the plain wall, then beside a window in it with a 0.02 m frame.
@@ -915,7 +926,7 @@ public sealed class DrawnFitTests
         SpaceId = Helpers.TestMaps.Stairs.Space, Rect = new LilFaceRect(EnDimension.X, plane, 0, 1, 1, 1), Kind = EnOpeningKind.Window, FrameProtrusion = 0.02f,
       });
 
-      // Act
+      // Act: Fit the ladder.
       var fit = OfFeature(editor.Map, SizedLadder(mount, 0.3f, 0.7f));
 
       // Assert: The frame lies in the gap behind the ladder, which still stands on the wall's surface.
@@ -931,7 +942,7 @@ public sealed class DrawnFitTests
       var editor = Hall(EnDimension.X, ThickWall, ThickWall);
       var ladder = SizedLadder(mount, 0.3f, 0.7f, 0.6f);
 
-      // Act
+      // Act: Fit the ladder.
       var fit = OfFeature(editor.Map, ladder);
 
       // Assert: Refused at the wall it doesn't hang on.

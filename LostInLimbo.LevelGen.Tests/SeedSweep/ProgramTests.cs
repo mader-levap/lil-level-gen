@@ -5,7 +5,7 @@ namespace LostInLimbo.LevelGen.Tests.SeedSweep;
 /// <summary>Tests of the harness entry point: dumps and output problems. Each test gets its own temporary output root.</summary>
 public sealed class ProgramTests : IDisposable
 {
-  /// <summary>Output root of this test, removed afterwards.</summary>
+  /// <summary>Output root of this test, removed afterward.</summary>
   private readonly string _root = Directory.CreateTempSubdirectory("lil-sweep-").FullName;
 
   /// <inheritdoc/>
@@ -23,7 +23,7 @@ public sealed class ProgramTests : IDisposable
     // Arrange: A seed longer than a file name may be.
     var seed = new string('s', 300);
 
-    // Act
+    // Act: Dump the seed.
     var code = Main("dump", "--text-seed", seed, "--difficulty", "0", "--many-themes", "off", "--end-at-phase", "graph");
 
     // Assert: The dump exists and holds the whole seed.
@@ -37,7 +37,7 @@ public sealed class ProgramTests : IDisposable
     // Arrange: Enough indices to make a joined name too long.
     var indices = Enumerable.Range(1_000_000_000, 30).Select(index => index.ToString()).ToArray();
 
-    // Act
+    // Act: Dump all of them.
     var code = Main(["dump", .. indices, "--difficulty", "0", "--end-at-phase", "graph"]);
 
     // Assert: One dump holds every run.
@@ -49,7 +49,7 @@ public sealed class ProgramTests : IDisposable
   [Fact]
   public void Main_DumpIndexWithBlankTextSeed_EndsWithBadArguments()
   {
-    // Act
+    // Act: Dump an index together with an empty text seed.
     var code = Main("dump", "5", "--text-seed", "");
 
     // Assert: Refused before anything is written.
@@ -77,10 +77,10 @@ public sealed class ProgramTests : IDisposable
   [Fact]
   public void Main_BlankOutputRoot_EndsWithBadArguments()
   {
-    // Act
+    // Act: Sweep into an output root without a name.
     var code = Program.Main(["--runs", "1", "--warmup", "0", "--out", ""]);
 
-    // Assert
+    // Assert: Refused as bad arguments.
     Assert.True(code == Program.ExitBadArguments, $"Exit code: {code}.");
   }
 }

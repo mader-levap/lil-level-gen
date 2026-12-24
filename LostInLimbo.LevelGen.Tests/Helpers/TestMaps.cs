@@ -63,7 +63,7 @@ internal static partial class TestMaps
   public static LilBox Box(int x0, int y0, int z0, int x1, int y1, int z1) =>
     new(new LilPoint(x0, y0, z0), new LilPoint(x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1));
 
-  /// <summary>Local box of the default test entity type: 0.5 × 0.5 × 0.5 m, pivot at the bottom centre.</summary>
+  /// <summary>Local box of the default test entity type: 0.5 × 0.5 × 0.5 m, pivot at the bottom center.</summary>
   public static readonly (Vector3 Min, Vector3 Max) DefaultEntityBox = (new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.5f));
 
   /// <summary>

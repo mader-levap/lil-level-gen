@@ -741,7 +741,7 @@ public sealed class GraphBuilderLinearTests
     [Fact]
     public void Build_WithDifferentComplexity_ProducesDifferentGraphs()
     {
-      // Arrange: Reference build without obstacles and a build with the complexity knob
+      // Act: Build a reference without obstacles and a graph with the complexity knob
       // turned up.
       var reference = GraphTestSupport.Build(EnGraphBuilder.Linear, new CnfGraph { Size = 8, Connectivity = 4 });
       var varied = GraphTestSupport.Build(EnGraphBuilder.Linear, new CnfGraph
@@ -1295,7 +1295,7 @@ public sealed class GraphBuilderLinearTests
       for (var seed = 0; seed < 5; seed++)
       {
         // Act: Request far more extras than the caps allow, without the default secret
-        // node (secret edges are not builder-capped).
+        // node.
         var (result, graph) = GraphTestSupport.Build(EnGraphBuilder.Linear, new CnfGraph
         {
           Size = 10,
@@ -1471,7 +1471,7 @@ public sealed class GraphBuilderLinearTests
       // Arrange: The default instance should be valid.
       var config = CnfGraphBuilderLinear.Default;
 
-      // Assert: No exception is thrown.
+      // Act/Assert: No exception is thrown.
       config.Validate();
     }
 
@@ -1484,7 +1484,7 @@ public sealed class GraphBuilderLinearTests
       // Arrange: Every inner node of the chain needs two passages.
       var config = CnfGraphBuilderLinear.Default with { MaxEdges = maxEdges };
 
-      // Assert: Validation rejects the value.
+      // Act/Assert: Validation rejects the value.
       Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderLinear.MaxEdges), () => config.Validate());
     }
 
@@ -1495,7 +1495,7 @@ public sealed class GraphBuilderLinearTests
       // Arrange: A negative extra-degree cap is invalid.
       var config = CnfGraphBuilderLinear.Default with { MaxExtraDegree = maxExtraDegree };
 
-      // Assert: Validation rejects the value.
+      // Act/Assert: Validation rejects the value.
       Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderLinear.MaxExtraDegree), () => config.Validate());
     }
 
@@ -1507,7 +1507,7 @@ public sealed class GraphBuilderLinearTests
       // Arrange: MaxConditionPerRel must be at least 1.
       var config = CnfGraphBuilderLinear.Default with { MaxConditionPerRel = maxConditionPerRel };
 
-      // Assert: Validation rejects the value.
+      // Act/Assert: Validation rejects the value.
       Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderLinear.MaxConditionPerRel), () => config.Validate());
     }
 
@@ -1518,7 +1518,7 @@ public sealed class GraphBuilderLinearTests
       // Arrange: A negative condition distance is invalid.
       var config = CnfGraphBuilderLinear.Default with { MaxConditionDistance = maxConditionDistance };
 
-      // Assert: Validation rejects the value.
+      // Act/Assert: Validation rejects the value.
       Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderLinear.MaxConditionDistance), () => config.Validate());
     }
 
@@ -1529,7 +1529,7 @@ public sealed class GraphBuilderLinearTests
       // Arrange: A negative skip distance is invalid.
       var config = CnfGraphBuilderLinear.Default with { MaxSkipDistance = maxSkipDistance };
 
-      // Assert: Validation rejects the value.
+      // Act/Assert: Validation rejects the value.
       Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderLinear.MaxSkipDistance), () => config.Validate());
     }
 
@@ -1558,7 +1558,7 @@ public sealed class GraphBuilderLinearTests
       // Arrange: The bypass chance must be a probability.
       var config = CnfGraphBuilderLinear.Default with { ChanceObstacleBypass = chance };
 
-      // Assert: Validation rejects the value.
+      // Act/Assert: Validation rejects the value.
       Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderLinear.ChanceObstacleBypass), () => config.Validate());
     }
 
@@ -1571,14 +1571,14 @@ public sealed class GraphBuilderLinearTests
       // Arrange: The reservation chance must be a probability.
       var config = CnfGraphBuilderLinear.Default with { ChanceReserveSecretSlots = chance };
 
-      // Assert: Validation rejects the value.
+      // Act/Assert: Validation rejects the value.
       Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderLinear.ChanceReserveSecretSlots), () => config.Validate());
     }
 
     [Fact]
     public void Default_ChanceReserveSecretSlots_IsHalf()
     {
-      // Assert: Reservation is a coin flip by default.
+      // Act/Assert: Reservation is a coin flip by default.
       Assert.Equal(0.5f, CnfGraphBuilderLinear.Default.ChanceReserveSecretSlots);
     }
 
@@ -1596,7 +1596,7 @@ public sealed class GraphBuilderLinearTests
         ChanceReserveSecretSlots = 0f,
       };
 
-      // Assert: The boundary values are inside the allowed ranges.
+      // Act/Assert: The boundary values are inside the allowed ranges.
       config.Validate();
     }
   }

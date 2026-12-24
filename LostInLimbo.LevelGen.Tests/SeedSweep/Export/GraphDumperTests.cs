@@ -37,10 +37,10 @@ public sealed class GraphDumperTests
     // Arrange: Record of a run that ended without a world.
     var record = new RunRecord { Status = "Timeout" };
 
-    // Act
+    // Act: Dump the run without a graph.
     var dump = GraphDumper.Dump(Spec, CnfLevelGeneration.Default, null, record);
 
-    // Assert
+    // Assert: A line names the status in place of the graph.
     Assert.True(Lines(dump).Contains("No graph: Timeout."), $"The status is missing: {dump}");
   }
 
@@ -50,7 +50,7 @@ public sealed class GraphDumperTests
     // Arrange: The first and the last node share an id.
     var graph = new LilGraph { Nodes = [Node(1), Node(2), Node(1)], Edges = [Edge(1, 1, 2)] };
 
-    // Act
+    // Act: Dump the graph.
     var dump = GraphDumper.Dump(Spec, CnfLevelGeneration.Default, graph, new RunRecord());
 
     // Assert: Three names for three nodes; the passage uses the first node with the id.
@@ -69,7 +69,7 @@ public sealed class GraphDumperTests
     ];
     var graph = new LilGraph { Nodes = [.. nodes], Edges = [] };
 
-    // Act
+    // Act: Dump the graph.
     var dump = GraphDumper.Dump(Spec, CnfLevelGeneration.Default, graph, new RunRecord());
 
     // Assert: The shared id keeps its first name, and no other key takes it.

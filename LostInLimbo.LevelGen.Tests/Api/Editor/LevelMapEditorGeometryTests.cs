@@ -68,7 +68,7 @@ public sealed class LevelMapEditorGeometryTests
       var editor = NewEditor();
       var cell = new LilPoint(0, 0, 0);
 
-      // Act/Assert: Non-canonical, feature and undefined-fill cells.
+      // Act/Assert: Non-canonical, feature and undefined-fill cells, and a finish index out of range.
       EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.SetCell(1, cell, new LilCell(EnCellFill.Empty, EnCellShape.Full, 1, 0)));
       EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.SetCell(1, cell, new LilCell(EnCellFill.Solid, EnCellShape.Full, 0, 3)));
       EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.SetCell(1, cell, LilCell.OfFeature(1)));
@@ -126,9 +126,10 @@ public sealed class LevelMapEditorGeometryTests
       var beyond = new LilPoint(CoordinateLimits.MaxCoordinate, 0, 0);
       var tooBig = new LilBox(new LilPoint(CoordinateLimits.MaxCoordinate - 1, 0, 0), new LilPoint(2, 1, 1));
 
-      // Act/Assert: Coordinates beyond the limits.
+      // Act/Assert: Coordinates beyond the limits, an undefined axis and an empty box.
       EditorAssert.Rejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetCell(1, beyond, LilCell.Solid()));
-      EditorAssert.Rejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetFace(1, new LilFaceRef(beyond with { X = CoordinateLimits.MaxCoordinate + 1 }, EnDimension.X), new LilFace(1, 0, 0, 0)));
+      EditorAssert.Rejected<ArgumentOutOfRangeException>(editor.Map,
+        () => editor.SetFace(1, new LilFaceRef(beyond with { X = CoordinateLimits.MaxCoordinate + 1 }, EnDimension.X), new LilFace(1, 0, 0, 0)));
       EditorAssert.Rejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetFace(1, new LilFaceRef(default, (EnDimension)7), new LilFace(1, 0, 0, 0)));
       EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.FillCells(1, tooBig, LilCell.Solid()));
       EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.FillCells(1, new LilBox(default, new LilPoint(0, 1, 1)), LilCell.Solid()));

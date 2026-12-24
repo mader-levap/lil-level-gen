@@ -23,18 +23,20 @@ public sealed class BoxPainterTests
   }
 
   /// <summary>Number of elements of a kind, with a text in them.</summary>
-  private static int Count(string[] svg, string element, string with = "") => svg.Count(line => line.StartsWith($"<{element} ", StringComparison.Ordinal) && line.Contains(with, StringComparison.Ordinal));
+  private static int Count(string[] svg, string element, string with = "") =>
+    svg.Count(line => line.StartsWith($"<{element} ", StringComparison.Ordinal) && line.Contains(with, StringComparison.Ordinal));
 
   [Fact]
   public void Draw_Cube_HasThreeOutlinedSidesInTheirShades()
   {
-    // Act
+    // Act: Draw one cube.
     var svg = Draw(EnView.Isometric, Cube(0, 0, 0));
 
-    // Assert
+    // Assert: Three sides, one per shade, with four edges each.
     var shades = Palette.Of(SceneFinish.Wall);
     Assert.True(Count(svg, "polygon") == 3, "Top, left and right side are drawn, nothing else.");
-    foreach (var shade in new[] { shades.Top, shades.Left, shades.Right }) Assert.True(Count(svg, "polygon", $"fill=\"{shade}\"") == 1, $"One side is {shade}.");
+    foreach (var shade in new[] { shades.Top, shades.Left, shades.Right })
+      Assert.True(Count(svg, "polygon", $"fill=\"{shade}\"") == 1, $"One side is {shade}.");
     Assert.True(Count(svg, "line") == 12, "Every side has its four edges.");
   }
 
@@ -44,7 +46,7 @@ public sealed class BoxPainterTests
   [InlineData(0, 0, 1)]
   public void Draw_TwoTouchingCubes_LeavesOutTheSideBetweenThem(int x, int y, int z)
   {
-    // Act
+    // Act: Draw two cubes that share a side.
     var svg = Draw(EnView.Isometric, Cube(0, 0, 0), Cube(x, y, z));
 
     // Assert: 6 sides less the one between; no line where the two go on in one plane (2 planes, seen from both cubes).
@@ -53,9 +55,9 @@ public sealed class BoxPainterTests
   }
 
   [Fact]
-  public void Draw_TwoTouchingCubesOfTwoColours_HasALineBetweenThem()
+  public void Draw_TwoTouchingCubesOfTwoColors_HasALineBetweenThem()
   {
-    // Act
+    // Act: Draw two cubes side by side, each in its own finish.
     var svg = Draw(EnView.Isometric, Cube(0, 0, 0), Cube(1, 0, 0, SceneFinish.Floor));
 
     // Assert: 5 sides, each with all four edges.
@@ -65,23 +67,23 @@ public sealed class BoxPainterTests
   [Fact]
   public void Draw_Step_HasALineWhereTheHigherPartStands()
   {
-    // Act: a cube on another, and one in front of them on the ground, all of one colour.
+    // Act: A cube on another, and one in front of them on the ground, all of one color.
     var svg = Draw(EnView.Isometric, Cube(0, 0, 0), Cube(0, 0, 1), Cube(1, 0, 0));
 
-    // Assert: on the right the three go on in one plane (3 + 2 + 3 lines); the other two tops and two fronts have all four.
+    // Assert: On the right the three go on in one plane (3 + 2 + 3 lines); the other two tops and two fronts have all four.
     Assert.True(Count(svg, "line") == 4 * 4 + 8, $"Expected 24 lines, got {Count(svg, "line")}.");
   }
 
   [Fact]
-  public void Draw_FinishPerAxis_ColoursEachSide()
+  public void Draw_FinishPerAxis_ColorsEachSide()
   {
-    // Arrange
+    // Arrange: A wall cube with the floor's finish on Z and the door's on Y.
     var box = Cube(0, 0, 0) with { FinishZ = SceneFinish.Floor, FinishY = "door" };
 
-    // Act
+    // Act: Draw it.
     var svg = Draw(EnView.Isometric, box);
 
-    // Assert
+    // Assert: Each side has the finish of its axis.
     Assert.True(Count(svg, "polygon", Palette.Of(SceneFinish.Floor).Top) == 1, "The top is the floor's.");
     Assert.True(Count(svg, "polygon", Palette.Of(SceneFinish.Wall).Left) == 1, "The side toward X is the wall's.");
     Assert.True(Count(svg, "polygon", Palette.Of("door").Right) == 1, "The side toward Y is the door's.");
@@ -90,16 +92,16 @@ public sealed class BoxPainterTests
   [Fact]
   public void Draw_CubeInFront_IsPaintedLater()
   {
-    // Arrange: the second cube hides the first from this view, though they don't touch.
+    // Arrange: The second cube hides the first from this view, though they don't touch.
     var (behind, front) = (Cube(0, 0, 0), Cube(2, 2, 2, "door"));
 
-    // Act: in both orders.
+    // Act: In both orders.
     foreach (var svg in new[] { Draw(EnView.Isometric, behind, front), Draw(EnView.Isometric, front, behind) })
     {
       var last = Array.FindLastIndex(svg, line => line.Contains(Palette.Of(SceneFinish.Wall).Top, StringComparison.Ordinal));
       var first = Array.FindIndex(svg, line => line.Contains(Palette.Of("door").Top, StringComparison.Ordinal));
 
-      // Assert
+      // Assert: The order given doesn't matter: the front cube comes last.
       Assert.True(last < first, "The cube in front must be painted over the one behind.");
     }
   }
@@ -107,23 +109,25 @@ public sealed class BoxPainterTests
   [Fact]
   public void Draw_OverlappingBoxes_ShowTheFirst()
   {
-    // Act: two boxes in the same place.
+    // Act: Two boxes in the same place.
     var svg = Draw(EnView.Isometric, Cube(0, 0, 0, "door"), Cube(0, 0, 0));
 
-    // Assert: three sides, in the first one's finish.
+    // Assert: Three sides, in the first one's finish.
     Assert.True(Count(svg, "polygon", Palette.Of("door").Top) == 1 && Count(svg, "polygon") == 3, "Only the first box is seen.");
   }
 
   [Fact]
   public void Draw_FromAbove_HasTopsOnly()
   {
-    // Act: two cubes apart, seen from above.
+    // Act: Two cubes apart, seen from above.
     var svg = Draw(EnView.Top, Cube(0, 0, 0), Cube(3, 0, 0));
 
-    // Assert: nothing but their tops.
+    // Assert: Nothing but their tops.
     Assert.True(Count(svg, "polygon") == 2 && Count(svg, "polygon", Palette.Of(SceneFinish.Wall).Top) == 2, "One top per cube.");
   }
 
   [Fact]
-  public void Draw_UnknownFinish_Throws() => Assert.Contains("velvet", Assert.Throws<ArgumentException>(() => Draw(EnView.Isometric, Cube(0, 0, 0, "velvet"))).Message);
+  public void Draw_UnknownFinish_Throws() =>
+    // Act/Assert: The error names the finish.
+    Assert.Contains("velvet", Assert.Throws<ArgumentException>(() => Draw(EnView.Isometric, Cube(0, 0, 0, "velvet"))).Message);
 }

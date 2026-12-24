@@ -40,7 +40,9 @@ public sealed class HiddenSidesTests
   public sealed class CoveredTests
   {
     [Fact]
-    public void LoneBox_HidesNothing() => AssertHidden([Cube], EnPieceSides.None);
+    public void LoneBox_HidesNothing() =>
+      // Act/Assert: Every side shows.
+      AssertHidden([Cube], EnPieceSides.None);
 
     [Theory]
     [InlineData(-1, 0, 0, EnPieceSides.MinX, EnPieceSides.MaxX)]
@@ -50,15 +52,18 @@ public sealed class HiddenSidesTests
     [InlineData(0, 0, -1, EnPieceSides.MinZ, EnPieceSides.MaxZ)]
     [InlineData(0, 0, 1, EnPieceSides.MaxZ, EnPieceSides.MinZ)]
     public void TouchingCubes_HideTheSidesBetweenThem(int x, int y, int z, EnPieceSides ofCube, EnPieceSides ofOther) =>
+      // Act/Assert: Each cube hides the side where the other one touches it.
       AssertHidden([Cube, Of(x, y, z, x + 1, y + 1, z + 1)], ofCube, ofOther);
 
     [Fact]
     public void SideWithinAThickerBox_IsHidden_TheOthersIsNot() =>
-      // The second box starts inside the cube and is wider, so it buries the cube's +X side but none of its own.
+      // Act/Assert: The second box starts inside the cube and is wider, so it buries the cube's +X side but none of its own.
       AssertHidden([Cube, Of(0.5f, -1, -1, 3, 2, 2)], EnPieceSides.MaxX, EnPieceSides.None);
 
     [Fact]
-    public void BoxInsideAnother_IsHiddenCompletely() => AssertHidden([Cube, Of(-1, -1, -1, 2, 2, 2)], EnPieceSides.All, EnPieceSides.None);
+    public void BoxInsideAnother_IsHiddenCompletely() =>
+      // Act/Assert: All sides of the cube lie inside the larger box.
+      AssertHidden([Cube, Of(-1, -1, -1, 2, 2, 2)], EnPieceSides.All, EnPieceSides.None);
 
     [Fact]
     public void SideCoveredByFourBoxesTogether_IsHidden()
@@ -76,11 +81,13 @@ public sealed class HiddenSidesTests
     }
 
     [Fact]
-    public void SidePartlyCovered_IsNotHidden() => AssertHidden([Cube, Of(1, 0, 0, 2, 1, 0.9f)], EnPieceSides.None, EnPieceSides.MinX);
+    public void SidePartlyCovered_IsNotHidden() =>
+      // Act/Assert: The second box is lower than the cube, so the top 10 cm of the cube's +X side stay open.
+      AssertHidden([Cube, Of(1, 0, 0, 2, 1, 0.9f)], EnPieceSides.None, EnPieceSides.MinX);
 
     [Fact]
     public void BoxesOverlappingEachOther_DontCountTwice() =>
-      // Two boxes cover the same 60 %, so their areas add up to more than the side.
+      // Act/Assert: Two boxes cover the same 60 %, so their areas add up to more than the side.
       Assert.Equal(EnPieceSides.None, Hidden(Cube, Of(1, -1, -1, 2, 0.6f, 2), Of(1, -1, -1, 3, 0.6f, 3))[0]);
 
     [Fact]
@@ -93,7 +100,8 @@ public sealed class HiddenSidesTests
       // Act/Assert: The strip's top is hidden, but not with any one cube missing.
       Assert.True(Hidden([strip, .. cubes])[0] == EnPieceSides.MaxZ, "All cubes: the top should be hidden.");
       foreach (var missing in new[] { 0, 17, 39 })
-        Assert.True(Hidden([strip, .. cubes.Where((_, index) => index != missing)])[0] == EnPieceSides.None, $"Without cube {missing}: the top should be open.");
+        Assert.True(Hidden([strip, .. cubes.Where((_, index) => index != missing)])[0] == EnPieceSides.None,
+          $"Without cube {missing}: the top should be open.");
     }
 
     [Theory]
@@ -110,11 +118,13 @@ public sealed class HiddenSidesTests
 
     [Fact]
     public void ThinGapsAddingUp_AreNotIgnored() =>
-      // Three edges, each within the tolerance of the one before: the open strip is 1.6 mm wide.
+      // Act/Assert: Edges at y 0.5, 0.5008, 0.5009 and 0.5016, each within the tolerance of the one before; above z = 0.5
+      // the open strip is 1.6 mm wide.
       Assert.Equal(EnPieceSides.None, Hidden(Cube, Of(1, 0, 0, 2, 0.5f, 1), Of(1, 0.5008f, 0, 2, 0.5009f, 0.5f), Of(1, 0.5016f, 0, 2, 1, 1))[0]);
 
     [Fact]
     public void SideThinnerThanTheTolerance_IsHidden() =>
+      // Act/Assert: A plate 0.5 mm thick shows only its two large sides.
       Assert.Equal(EnPieceSides.All & ~(EnPieceSides.MinZ | EnPieceSides.MaxZ), Hidden(Of(0, 0, 0, 1, 1, 0.0005f))[0]);
 
     [Theory]
@@ -122,6 +132,7 @@ public sealed class HiddenSidesTests
     [InlineData(CoordinateLimits.MaxCoordinate - 3)]
     [InlineData(-CoordinateLimits.MaxCoordinate)]
     public void AwayFromTheOrigin_WorksTheSame(int at) =>
+      // Act/Assert: Two touching boxes hide the sides between them, at negative and at the largest coordinates too.
       AssertHidden([Of(at, at, at, at + 1, at + 1, at + 1), Of(at + 1, at, at, at + 1.15f, at + 1, at + 1)], EnPieceSides.MaxX, EnPieceSides.MinX);
   }
 
@@ -130,11 +141,12 @@ public sealed class HiddenSidesTests
   {
     [Fact]
     public void SmallSideInALargerOne_IsHidden() =>
-      // Both tops lie at z = 1; the small box lies inside the cube otherwise.
+      // Act/Assert: Both tops lie at z = 1; the small box lies inside the cube otherwise.
       AssertHidden([Cube, Of(0.2f, 0.2f, 0.5f, 0.4f, 0.4f, 1)], EnPieceSides.None, EnPieceSides.All);
 
     [Fact]
     public void SidesWithinTheTolerance_ShareAPlane() =>
+      // Act/Assert: The small box's top lies 0.5 mm above the cube's and counts as on its plane.
       AssertHidden([Cube, Of(0.2f, 0.2f, 0.5f, 0.4f, 0.4f, 1.0005f)], EnPieceSides.None, EnPieceSides.All);
 
     [Fact]
@@ -147,21 +159,23 @@ public sealed class HiddenSidesTests
 
     [Fact]
     public void EqualSidesOfDifferentBoxes_TheLowerCornerStays() =>
-      // The same top; the second box reaches deeper, so its minimum corner is lower.
+      // Act/Assert: The same top; the second box reaches deeper, so its minimum corner is lower.
       AssertHidden([Cube, Of(0, 0, -1, 1, 1, 1)], EnPieceSides.All, EnPieceSides.None);
 
     [Fact]
     public void PartlyOverlappingSides_BothStay() =>
+      // Act/Assert: Each box hides only its end inside the other; the long sides share half their length and stay.
       AssertHidden([Of(0, 0, 0, 2, 1, 1), Of(1, 0, 0, 3, 1, 1)], EnPieceSides.MaxX, EnPieceSides.MinX);
 
     [Fact]
     public void SidesFacingOppositeWays_DontShareASpot() =>
-      // The cubes touch only along the plane z = 1, side by side: nothing is covered.
+      // Act/Assert: The cube's top and the other one's bottom lie side by side on the plane z = 1, so the cubes touch only
+      // along an edge: nothing is covered.
       AssertHidden([Cube, Of(1, 0, 1, 2, 1, 2)], EnPieceSides.None, EnPieceSides.None);
 
     [Fact]
     public void SharedPlane_AndABoxBeyond_CoverTogether() =>
-      // The small box's top: half of it in the larger top, half under a third box.
+      // Act/Assert: The small box's top: half of it in the larger top, half under a third box.
       Assert.Equal(EnPieceSides.MaxZ, Hidden(Of(0.5f, 0.2f, 0.5f, 1.5f, 0.4f, 1), Cube, Of(1, 0, 1, 2, 1, 2))[0] & EnPieceSides.MaxZ);
   }
 
@@ -170,33 +184,36 @@ public sealed class HiddenSidesTests
   {
     [Fact]
     public void SeeThroughBox_CoversNothing_ButCanBeCovered() =>
+      // Act/Assert: The cube's side shows through the box beside it; that box's own side lies against the cube.
       AssertHidden([Cube, Of(1, 0, 0, 2, 1, 1, EnCoverRole.SeeThrough)], EnPieceSides.None, EnPieceSides.MinX);
 
     [Fact]
     public void SeeThroughBox_NeverOwnsASharedPlane() =>
-      // Its top contains the small one's; the sides within it show through too.
+      // Act/Assert: Its top contains the small one's; the sides within it show through too.
       AssertHidden([Of(0, 0, 0, 1, 1, 1, EnCoverRole.SeeThrough), Of(0.2f, 0.2f, 0.5f, 0.4f, 0.4f, 1)], EnPieceSides.None, EnPieceSides.None);
 
     [Fact]
     public void Mass_CoversWhatLiesAgainstOrInsideIt_ButGivesWayOnASharedPlane() =>
-      // A thin box reaching from outside into the mass, their tops on one plane: its end inside is hidden, its top is not.
+      // Act/Assert: A thin box reaching from outside into the mass, their tops on one plane: its end inside is hidden, its
+      // top is not.
       AssertHidden([Of(-0.5f, 0.2f, 0.2f, 0.5f, 0.4f, 1), Of(0, 0, 0, 1, 1, 1, EnCoverRole.Mass)], EnPieceSides.MaxX, EnPieceSides.None);
 
     [Fact]
     public void Frame_ComesBeforeALargerSide() =>
-      // The small frame's top stays; the larger top isn't covered completely, so it stays as well. The frame's other
+      // Act/Assert: The small frame's top stays; the larger top isn't covered completely, so it stays as well. The frame's other
       // sides lie inside the cube.
       AssertHidden([Cube, Of(0.2f, 0.2f, 0.5f, 0.4f, 0.4f, 1, EnCoverRole.Frame)], EnPieceSides.None, EnPieceSides.All & ~EnPieceSides.MaxZ);
 
     [Fact]
     public void FrameWithTheSameSides_HidesTheBox() =>
+      // Act/Assert: The equal tops belong to the frame, so the box's is hidden; the frame's bottom lies inside the box.
       AssertHidden([Of(0, 0, -1, 1, 1, 1), Cube with { Role = EnCoverRole.Frame }], EnPieceSides.MaxZ, EnPieceSides.MinZ);
   }
 
   /// <summary>Random boxes against a check of every small square.</summary>
   public sealed class RandomTests
   {
-    /// <summary>Extent of the random scenes in grid squares, and the size of a square in metres (exact as a float, so equal areas stay equal).</summary>
+    /// <summary>Extent of the random scenes in grid squares, and the size of a square in meters (exact as a float, so equal areas stay equal).</summary>
     private const int Extent = 7;
 
     /// <inheritdoc cref="Extent"/>
@@ -250,7 +267,8 @@ public sealed class HiddenSidesTests
         outside[axis] += atMax ? 1 : -1;
         var isCovered = Enumerable.Range(0, boxes.Length).Any(other => other != box && boxes[other].Role != EnCoverRole.SeeThrough
           && (boxes[other].Holds(outside)
-            || (boxes[other].Holds(inside) && (atMax ? boxes[other].Max : boxes[other].Min)[axis] == (atMax ? max : min)[axis] && ComesFirst(boxes, other, box, axis))));
+            || (boxes[other].Holds(inside) && (atMax ? boxes[other].Max : boxes[other].Min)[axis] == (atMax ? max : min)[axis]
+              && ComesFirst(boxes, other, box, axis))));
         if (!isCovered) return false;
       }
       return true;

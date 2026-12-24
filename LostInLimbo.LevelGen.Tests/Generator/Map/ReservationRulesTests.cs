@@ -36,7 +36,7 @@ public sealed class ReservationRulesTests
       // Arrange: A box spilling 0.1, 0.15 (touching) or 0.2 m into the clearance's cell.
       var (min, max) = ShiftedTo(maxX);
 
-      // Act
+      // Act: Test the box against the clearance.
       var cell = ReservationRules.SpillHit(Clearance, Own, min, max);
 
       // Assert: The inset is the tolerance.
@@ -50,7 +50,7 @@ public sealed class ReservationRulesTests
       // Arrange: A box of cells (0..1, 0, 0) overlapping the clearance inside its own cells.
       var own = new LilBox(new LilPoint(0, 0, 0), new LilPoint(2, 1, 1));
 
-      // Act
+      // Act: Test the box against the clearance.
       var cell = ReservationRules.SpillHit(Clearance, own, new Vector3(0.5f, 0.2f, 0.1f), new Vector3(1.5f, 0.8f, 0.9f));
 
       // Assert: Inside its own cells the slot rule decides.
@@ -74,7 +74,7 @@ public sealed class ReservationRulesTests
       var keep = ReservationRules.Of(new LilBox(new LilPoint(1, 0, 0), new LilPoint(1, 1, 2)), new Vector3(1f, 0f, 0f), new Vector3(2f, 1f, 2f));
       var own = new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 1, 2));
 
-      // Act
+      // Act: Test the box against the keep.
       var cell = ReservationRules.SpillHit(keep, own, new Vector3(0.3f, 0.2f, 0.1f), new Vector3(1.3f, 0.8f, 1.9f));
 
       // Assert: The lower layer first.
@@ -98,7 +98,7 @@ public sealed class ReservationRulesTests
       // Arrange: A box spilling 0.3 m along the wall into the next cell, a distance from its plane.
       var (min, max) = (new Vector3(0.3f, minY, 0.1f), new Vector3(1.3f, minY + 0.6f, 0.9f));
 
-      // Act
+      // Act: Test the box against the bare wall.
       var cell = ReservationRules.SpillHit(BareWall, Own, min, max);
 
       // Assert: As for an opening: within the contact distance it covers the bare wall.
@@ -130,7 +130,7 @@ public sealed class ReservationRulesTests
         Anchor = new LilPoint(0, 1, 0), Rotation = Quaternion.Identity,
       };
 
-      // Act
+      // Act: The box the reservation keeps.
       var keep = ReservationRules.Of(entity, map.EntityTypes[CellReserve]);
 
       // Assert: Its logical box and cell; a volume.
@@ -149,7 +149,7 @@ public sealed class ReservationRulesTests
         Anchor = new LilPoint(1, 0, 1), Mount = EnMount.YMinus, Rotation = Quaternion.Identity,
       };
 
-      // Act
+      // Act: The box the reservation keeps.
       var keep = ReservationRules.Of(entity, map.EntityTypes[FlatPicture]);
 
       // Assert: Flat on plane Y = 0.
@@ -173,7 +173,7 @@ public sealed class ReservationRulesTests
       };
       var far = CoordinateLimits.MaxCell + 10;
 
-      // Act
+      // Act: Ask for the box each of them keeps.
       var prop = ReservationRules.Of(reserve with { Kind = EnEntityKind.Prop }, map.EntityTypes[CellReserve]);
       var claimsNothing = ReservationRules.Of(reserve with { Type = nothing }, map.EntityTypes[nothing]);
       var outside = ReservationRules.Of(reserve with { Position = new Vector3(far + 0.5f, 0.5f, 0f), Anchor = new LilPoint(far, 0, 0) },

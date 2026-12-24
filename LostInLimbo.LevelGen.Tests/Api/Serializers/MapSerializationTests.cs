@@ -93,8 +93,10 @@ public sealed class MapSerializationTests
   /// Hand-made Map payload: empty tables and object lists, one space whose grid block holds the
   /// given chunks and chunk revisions verbatim (no sorting, no default skipping).
   /// </summary>
-  private static byte[] HandMadeMap(IReadOnlyList<RawChunk> geometry, IReadOnlyList<RawChunk> owners, int stringCount = 0, int boundaryCount = 0, byte boundaryFlags = 0,
-    int entityTypeCount = 0, byte occupancy = 0, long revision = 0, long realizedRevision = -1, IReadOnlyList<(LilPoint Key, long Revision)>? chunkRevisions = null)
+  private static byte[] HandMadeMap(IReadOnlyList<RawChunk> geometry, IReadOnlyList<RawChunk> owners, int stringCount = 0, int boundaryCount = 0,
+    byte boundaryFlags = 0,
+    int entityTypeCount = 0, byte occupancy = 0, long revision = 0, long realizedRevision = -1,
+    IReadOnlyList<(LilPoint Key, long Revision)>? chunkRevisions = null)
   {
     using var stream = new MemoryStream();
     using var writer = new BinaryWriter(stream);
@@ -154,7 +156,7 @@ public sealed class MapSerializationTests
     }
   }
 
-  /// <summary>Geometry body whose cell at <paramref name="cellIndex"/> is solid (0 when none).</summary>
+  /// <summary>Geometry body whose cell at <paramref name="cellIndex"/> is solid; <see langword="null"/> leaves every cell empty.</summary>
   private static byte[] GeometryBody(int? cellIndex = 0)
   {
     var body = new byte[GeometryBodySize];
@@ -256,7 +258,7 @@ public sealed class MapSerializationTests
       // Act: Save and load it.
       var loaded = Load(Save(map)).Map;
 
-      // Assert: Identical, the inner boxes included.
+      // Assert: Identical, the inner boxes and the stairs' outer box included.
       DeepAssert.Equal(map, loaded);
       Assert.True(loaded.Features.Any(feature => feature.InnerMin == new Vector3(0f, 0.1f, 0f) && feature.InnerMax == new Vector3(2f, 0.9f, 2f)),
         "The stairs' inner box must survive.");
@@ -287,7 +289,10 @@ public sealed class MapSerializationTests
       // Arrange: A live and a removed link.
       var map = new LilMap();
       map.ObjectLinks.Add(new LilObjectLink { Id = 1, Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(4), B = LilMapObjectRef.Opening(7) });
-      map.ObjectLinks.Add(new LilObjectLink { Id = 2, Removed = true, Kind = EnObjectLinkKind.Joined, A = LilMapObjectRef.Opening(7), B = LilMapObjectRef.Feature(1) });
+      map.ObjectLinks.Add(new LilObjectLink
+      {
+        Id = 2, Removed = true, Kind = EnObjectLinkKind.Joined, A = LilMapObjectRef.Opening(7), B = LilMapObjectRef.Feature(1),
+      });
 
       // Act: Save and load.
       var loaded = Load(Save(map)).Map;
@@ -380,7 +385,10 @@ public sealed class MapSerializationTests
       undefinedKind.Openings.Add(new LilOpening { Id = 1, Kind = (EnOpeningKind)99 });
       Assert.Throws<ArgumentException>(() => Save(undefinedKind));
       var undefinedLinkKind = new LilMap();
-      undefinedLinkKind.ObjectLinks.Add(new LilObjectLink { Id = 1, Kind = (EnObjectLinkKind)99, A = LilMapObjectRef.Entity(1), B = LilMapObjectRef.Entity(2) });
+      undefinedLinkKind.ObjectLinks.Add(new LilObjectLink
+      {
+        Id = 1, Kind = (EnObjectLinkKind)99, A = LilMapObjectRef.Entity(1), B = LilMapObjectRef.Entity(2),
+      });
       Assert.Throws<ArgumentException>(() => Save(undefinedLinkKind));
       var undefinedCell = new LilMap();
       var space = new LilSpace { Id = 1 };
@@ -635,8 +643,10 @@ public sealed class MapSerializationTests
     public void Read_TableOverMaximumOrBadFlagBits_IsRejected()
     {
       // Act/Assert: A table count over the maximum, and an undefined flag bit.
-      Assert.Contains("at most", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], boundaryCount: LilMap.MaxTableCount + 1)))).Message);
-      Assert.Contains("boundary flags", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], boundaryCount: 1, boundaryFlags: 0x80)))).Message);
+      Assert.Contains("at most",
+        Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], boundaryCount: LilMap.MaxTableCount + 1)))).Message);
+      Assert.Contains("boundary flags",
+        Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], boundaryCount: 1, boundaryFlags: 0x80)))).Message);
     }
 
     [Fact]
@@ -682,8 +692,10 @@ public sealed class MapSerializationTests
     public void Read_EntityTypeTableOverMaximumOrBadOccupancyBits_IsRejected()
     {
       // Act/Assert: An entity type count over the maximum, and an undefined occupancy bit.
-      Assert.Contains("at most", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], entityTypeCount: LilMap.MaxTableCount + 1)))).Message);
-      Assert.Contains("entity occupancy", Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], entityTypeCount: 1, occupancy: 0x80)))).Message);
+      Assert.Contains("at most",
+        Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], entityTypeCount: LilMap.MaxTableCount + 1)))).Message);
+      Assert.Contains("entity occupancy",
+        Assert.Throws<InvalidDataException>(() => Load(WithMapPayload(HandMadeMap([], [], entityTypeCount: 1, occupancy: 0x80)))).Message);
     }
 
     [Theory]
@@ -705,7 +717,8 @@ public sealed class MapSerializationTests
       var topFace = new byte[GeometryBodySize];
       BinaryPrimitives.WriteUInt16LittleEndian(topFace.AsSpan(ChunkAddressing.CellsPerChunk * CellSize), 1); // cell 0, axis X: boundary 1
       var data = WithMapPayload(HandMadeMap(
-        [new RawChunk(new LilPoint(0, 0, 0), GeometryBody()), new RawChunk(new LilPoint(1, 0, 0), GeometryBody()), new RawChunk(new LilPoint(ChunkAddressing.MaxKeyXY, 0, 0), topFace)],
+        [new RawChunk(new LilPoint(0, 0, 0), GeometryBody()), new RawChunk(new LilPoint(1, 0, 0), GeometryBody()),
+          new RawChunk(new LilPoint(ChunkAddressing.MaxKeyXY, 0, 0), topFace)],
         [new RawChunk(new LilPoint(-1, -1, -1), OwnerBody())]));
 
       // Act: Load it.

@@ -44,9 +44,9 @@ public sealed class LevelMapValidationTests
   }
 
   [Fact]
-  public void Validate_WhenCancelled_ThrowsOperationCanceledException()
+  public void Validate_WhenCanceled_ThrowsOperationCanceledException()
   {
-    // Arrange: An already cancelled token.
+    // Arrange: An already canceled token.
     using var source = new CancellationTokenSource();
     source.Cancel();
 
@@ -87,7 +87,7 @@ public sealed class LevelMapValidationTests
   [Fact]
   public void Validate_RepeatedCalls_GiveIdenticalResults()
   {
-    // Arrange: One world and a live (never cancelled) token.
+    // Arrange: One world and a live (never canceled) token.
     var world = new LilWorld();
     using var source = new CancellationTokenSource();
 

@@ -40,7 +40,7 @@ public sealed class LilPointTests
   [InlineData(EnDimension.Z)]
   public void Move_WithNegativeAmount_DecrementsOnlyThatAxis(EnDimension dimension)
   {
-    // Arrange: Point at positive coordinates so a decrement stays representable.
+    // Arrange: Point with distinct coordinates per axis.
     var point = new LilPoint(3, 5, 7);
 
     // Act: Move the point against the given dimension.
@@ -81,7 +81,7 @@ public sealed class LilPointTests
     var point1 = new LilPoint(1, 2, 3);
     var point2 = new LilPoint(1, 2, 3);
 
-    // Assert: The record struct compares by value, never by reference.
+    // Act/Assert: The record struct compares by value, never by reference.
     Assert.Equal(point1, point2);
     Assert.True(point1 == point2, $"{point1} should equal {point2}.");
   }
@@ -93,7 +93,7 @@ public sealed class LilPointTests
     var point1 = new LilPoint(1, 2, 3);
     var point2 = new LilPoint(1, 2, 4);
 
-    // Assert: A single differing axis makes the points unequal.
+    // Act/Assert: A single differing axis makes the points unequal.
     Assert.NotEqual(point1, point2);
     Assert.True(point1 != point2, $"{point1} should differ from {point2}.");
   }

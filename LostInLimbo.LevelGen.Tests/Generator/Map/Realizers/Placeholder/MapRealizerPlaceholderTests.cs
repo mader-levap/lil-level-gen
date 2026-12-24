@@ -29,7 +29,7 @@ public sealed class MapRealizerPlaceholderTests
   /// <summary>Tolerance of vector comparisons.</summary>
   private const float Tolerance = 1e-4f;
 
-  /// <summary>Wall and slab thickness of the hand-made room, metres.</summary>
+  /// <summary>Wall and slab thickness of the hand-made room, meters.</summary>
   private const float WallThickness = 0.15f, SlabThickness = 0.2f;
 
   /// <summary>Entity ids of the hand-made room.</summary>
@@ -57,8 +57,14 @@ public sealed class MapRealizerPlaceholderTests
     editor.FillFaces(space, new LilFaceRect(EnDimension.Z, 0, 0, 0, 3, 3), new LilFace(slab, 0, 0, 0));
     editor.FillFaces(space, new LilFaceRect(EnDimension.X, 0, 0, 0, 3, 2), new LilFace(wall, 0, 0, 0));
     editor.FillFaces(space, new LilFaceRect(EnDimension.Y, 0, 0, 0, 3, 2), new LilFace(wall, 0, 0, 0));
-    editor.AddOpening(new LilOpeningSpec { SpaceId = space, Rect = new LilFaceRect(EnDimension.X, 0, 1, 0, 1, 2), Kind = EnOpeningKind.Doorway, PassableFrom = EnOpeningPass.Both });
-    editor.AddOpening(new LilOpeningSpec { SpaceId = space, Rect = new LilFaceRect(EnDimension.Y, 0, 2, 1, 1, 1), Kind = EnOpeningKind.Window, PassableFrom = EnOpeningPass.Both });
+    editor.AddOpening(new LilOpeningSpec
+    {
+      SpaceId = space, Rect = new LilFaceRect(EnDimension.X, 0, 1, 0, 1, 2), Kind = EnOpeningKind.Doorway, PassableFrom = EnOpeningPass.Both,
+    });
+    editor.AddOpening(new LilOpeningSpec
+    {
+      SpaceId = space, Rect = new LilFaceRect(EnDimension.Y, 0, 2, 1, 1, 1), Kind = EnOpeningKind.Window, PassableFrom = EnOpeningPass.Both,
+    });
 
     var chair = AddType(editor, "chair", new(-0.25f, -0.25f, 0), new(0.25f, 0.25f, 0.9f), EnOccupancy.Body);
     var painting = AddType(editor, "painting", new(-0.4f, 0, -0.3f), new(0.4f, 0.05f, 0.3f), EnOccupancy.Surface);
@@ -73,7 +79,7 @@ public sealed class MapRealizerPlaceholderTests
     return editor;
   }
 
-  /// <summary>Adds a movement-blocking wall type of a thickness and puts it on the faces of a rect in the stairs map's space.</summary>
+  /// <summary>Add a movement-blocking wall type of a thickness and put it on the faces of a rect in space 1.</summary>
   private static void AddWall(LevelMapEditor editor, float thickness, LilFaceRect rect)
   {
     var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec
@@ -89,8 +95,12 @@ public sealed class MapRealizerPlaceholderTests
     editor.AddEntityType(new LilEntityTypeSpec { Key = key, BoxMin = min, BoxMax = max, Occupancy = occupancy });
 
   /// <summary>Add an entity in space 1.</summary>
-  private static void Add(LevelMapEditor editor, EnEntityKind kind, ushort type, Vector3 position, LilPoint anchor, EnMount mount, Quaternion? rotation = null) =>
-    editor.AddEntity(new LilEntitySpec { Kind = kind, Type = type, SpaceId = 1, Position = position, Anchor = anchor, Mount = mount, Rotation = rotation ?? Quaternion.Identity });
+  private static void Add(LevelMapEditor editor, EnEntityKind kind, ushort type, Vector3 position, LilPoint anchor, EnMount mount,
+    Quaternion? rotation = null) =>
+    editor.AddEntity(new LilEntitySpec
+    {
+      Kind = kind, Type = type, SpaceId = 1, Position = position, Anchor = anchor, Mount = mount, Rotation = rotation ?? Quaternion.Identity,
+    });
 
   /// <summary>
   /// Add a support type (Body box <paramref name="min"/>..<paramref name="max"/> with its whole top an open surface) and a
@@ -112,7 +122,10 @@ public sealed class MapRealizerPlaceholderTests
 
   /// <summary>Add an item in space 1 carried by a support: unmounted, anchored in the support's cell.</summary>
   private static int AddCarried(LevelMapEditor editor, ushort type, Vector3 position, LilPoint anchor, int support) =>
-    editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = type, SpaceId = 1, Position = position, Anchor = anchor, Mount = EnMount.None, Support = support });
+    editor.AddEntity(new LilEntitySpec
+    {
+      Kind = EnEntityKind.Prop, Type = type, SpaceId = 1, Position = position, Anchor = anchor, Mount = EnMount.None, Support = support,
+    });
 
   /// <summary>The single piece with a source.</summary>
   private static LilPiece PieceOf(LilMap map, EnPieceSource kind, int id) =>
@@ -206,11 +219,13 @@ public sealed class MapRealizerPlaceholderTests
         var key = map.Strings[piece.AssetKey];
         Assert.True(rect.SizeU == 1 && rect.SizeV == 1, $"Rect {rect} is not 1 × 1.");
         Assert.True(key == (rect.Axis == EnDimension.Z ? "slab" : "wall"), $"Rect {rect}: key {key}.");
-        Assert.True(Near(piece.Position, new Vector3(corner.X, corner.Y, corner.Z)) && piece.Scale == Vector3.One, $"Rect {rect}: {piece.Position}, scale {piece.Scale}.");
+        Assert.True(Near(piece.Position, new Vector3(corner.X, corner.Y, corner.Z)) && piece.Scale == Vector3.One,
+          $"Rect {rect}: {piece.Position}, scale {piece.Scale}.");
       }
 
       // Assert: No face piece under the doorway or the window.
-      var cut = new[] { new LilFaceRect(EnDimension.X, 0, 1, 0, 1, 1), new LilFaceRect(EnDimension.X, 0, 1, 1, 1, 1), new LilFaceRect(EnDimension.Y, 0, 2, 1, 1, 1) };
+      var cut = new[] { new LilFaceRect(EnDimension.X, 0, 1, 0, 1, 1), new LilFaceRect(EnDimension.X, 0, 1, 1, 1, 1),
+        new LilFaceRect(EnDimension.Y, 0, 2, 1, 1, 1) };
       Assert.True(!faces.Any(piece => cut.Contains(piece.Source.Rect!.Value)), "A face cut by an opening got a piece.");
     }
 
@@ -225,11 +240,14 @@ public sealed class MapRealizerPlaceholderTests
       // Assert: Door at (0, 1, 0) stretched 1 × 2; window at (2, 0, 1), 1 × 1.
       var door = OpeningPieceOf(map, Door);
       var window = OpeningPieceOf(map, Window);
-      Assert.True(map.Strings[door.AssetKey] == MapRealizerPlaceholder.DoorKey && Near(door.Position, new Vector3(0, 1, 0)) && door.Scale == new Vector3(1, 1, 2),
+      Assert.True(map.Strings[door.AssetKey] == MapRealizerPlaceholder.DoorKey && Near(door.Position, new Vector3(0, 1, 0))
+        && door.Scale == new Vector3(1, 1, 2),
         $"Door: {map.Strings[door.AssetKey]} at {door.Position}, scale {door.Scale}.");
-      Assert.True(map.Strings[window.AssetKey] == MapRealizerPlaceholder.WindowKey && Near(window.Position, new Vector3(2, 0, 1)) && window.Scale == Vector3.One,
+      Assert.True(map.Strings[window.AssetKey] == MapRealizerPlaceholder.WindowKey && Near(window.Position, new Vector3(2, 0, 1))
+        && window.Scale == Vector3.One,
         $"Window: {map.Strings[window.AssetKey]} at {window.Position}, scale {window.Scale}.");
-      Assert.True(door.Rotation == MapRealizerPlaceholder.PanelRotation(EnDimension.X) && window.Rotation == MapRealizerPlaceholder.PanelRotation(EnDimension.Y),
+      Assert.True(door.Rotation == MapRealizerPlaceholder.PanelRotation(EnDimension.X)
+        && window.Rotation == MapRealizerPlaceholder.PanelRotation(EnDimension.Y),
         "Openings use the panel rotation of their plane.");
     }
 
@@ -247,7 +265,8 @@ public sealed class MapRealizerPlaceholderTests
       // Assert: They are the plane's U and V axes, and local Y lies along the normal.
       Assert.True(Near(u, Unit(normal.GetU())), $"{normal}: local X → {u}, U is {normal.GetU()}.");
       Assert.True(Near(v, Unit(normal.GetV())), $"{normal}: local Z → {v}, V is {normal.GetV()}.");
-      Assert.True(MathF.Abs(MathF.Abs(Vector3.Dot(Vector3.Transform(Vector3.UnitY, rotation), Unit(normal))) - 1) <= Tolerance, $"{normal}: local Y off the normal.");
+      Assert.True(MathF.Abs(MathF.Abs(Vector3.Dot(Vector3.Transform(Vector3.UnitY, rotation), Unit(normal))) - 1) <= Tolerance,
+        $"{normal}: local Y off the normal.");
     }
 
     [Theory]
@@ -265,7 +284,7 @@ public sealed class MapRealizerPlaceholderTests
     [Fact]
     public void Realize_WallCornerWithDifferentOutsides_GivesThreeFinishFiller_AndSlabEdgesPlainOnes()
     {
-      // Arrange: Two walls with different outside finishes (side A) meeting at (0, 0) over a floor reaching towards +X, +Y.
+      // Arrange: Two walls with different outside finishes (side A) meeting at (0, 0) over a floor reaching toward +X, +Y.
       var editor = new LevelMapEditor(new LilMap(), 1);
       var space = editor.AddSpace();
       var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["s.room"] });
@@ -285,7 +304,8 @@ public sealed class MapRealizerPlaceholderTests
       // Assert: The vertical corner filler is three-finish (red ⊥X, blue ⊥Y); the slab-side fillers are plain.
       var corner = Assert.Single(fillers, piece => editor.Map.Strings[piece.AssetKey] == MapRealizerPlaceholder.Filler3Key);
       Assert.Equal(new LilPieceFinishes(red, blue, red), corner.Finishes);
-      Assert.True(fillers.Count > 1 && fillers.Where(piece => piece != corner).All(piece => editor.Map.Strings[piece.AssetKey] == MapRealizerPlaceholder.FillerKey),
+      Assert.True(fillers.Count > 1
+        && fillers.Where(piece => piece != corner).All(piece => editor.Map.Strings[piece.AssetKey] == MapRealizerPlaceholder.FillerKey),
         $"{fillers.Count} fillers: {string.Join(", ", fillers.Select(piece => editor.Map.Strings[piece.AssetKey]))}.");
     }
   }
@@ -300,10 +320,10 @@ public sealed class MapRealizerPlaceholderTests
     /// <summary>Storey height of the stairs map, cells.</summary>
     private const int Storey = 3;
 
-    /// <summary>Slab top above its plane in the stairs map, metres.</summary>
+    /// <summary>Slab top above its plane in the stairs map, meters.</summary>
     private const float FloorTop = TestMaps.Stairs.SlabThickness / 2;
 
-    /// <summary>Wall thickness of the ladder's wall, metres.</summary>
+    /// <summary>Wall thickness of the ladder's wall, meters.</summary>
     private const float LadderWallThickness = 0.15f;
 
     /// <summary>A Straight staircase box for the 3 m storey: 5 cells long from the origin, 4 layers high.</summary>
@@ -311,7 +331,7 @@ public sealed class MapRealizerPlaceholderTests
       ? new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 5, 4))
       : new LilBox(new LilPoint(0, 0, 0), new LilPoint(5, 1, 4));
 
-    /// <summary>The stairs map with one Straight staircase, realized; returns its feature id.</summary>
+    /// <summary>The stairs map with one Straight staircase, realized, and the staircase's feature id.</summary>
     private static (LevelMapEditor Editor, int Stairs) StairsMap(EnDir direction)
     {
       var editor = TestMaps.Stairs.CreateEditor(Storey);
@@ -337,7 +357,8 @@ public sealed class MapRealizerPlaceholderTests
       var (dx, dy) = direction.GetOffset();
       Assert.True(map.Strings[piece.AssetKey] == MapRealizerPlaceholder.StairsKeyPrefix + "straight", $"Key {map.Strings[piece.AssetKey]}.");
       Assert.True(Near(piece.Position, new Vector3(x, y, FloorTop)), $"{direction}: pivot {piece.Position}.");
-      Assert.True(Near(Vector3.Transform(Vector3.UnitY, piece.Rotation), new Vector3(dx, dy, 0)), $"{direction}: +Y turned to {Vector3.Transform(Vector3.UnitY, piece.Rotation)}.");
+      Assert.True(Near(Vector3.Transform(Vector3.UnitY, piece.Rotation), new Vector3(dx, dy, 0)),
+        $"{direction}: +Y turned to {Vector3.Transform(Vector3.UnitY, piece.Rotation)}.");
       Assert.True(Near(piece.Scale, new Vector3(1, 5, Storey)), $"{direction}: scale {piece.Scale}.");
     }
 
@@ -386,7 +407,8 @@ public sealed class MapRealizerPlaceholderTests
       // Assert: 0.7 m wide, its pivot in the middle of that width at the near end.
       var piece = PieceOf(editor.Map, EnPieceSource.Feature, id);
       var near = direction is EnDir.N or EnDir.E ? 0f : 5f;
-      Assert.True(Near(piece.Position, northSouth ? new Vector3(0.55f, near, FloorTop) : new Vector3(near, 0.55f, FloorTop)), $"{direction}: pivot {piece.Position}.");
+      Assert.True(Near(piece.Position, northSouth ? new Vector3(0.55f, near, FloorTop) : new Vector3(near, 0.55f, FloorTop)),
+        $"{direction}: pivot {piece.Position}.");
       Assert.True(Near(piece.Scale, new Vector3(0.7f, 5, Storey)), $"{direction}: scale {piece.Scale}.");
     }
 
@@ -408,7 +430,8 @@ public sealed class MapRealizerPlaceholderTests
 
       // Assert: The crate would be drawn into by the shifted steps: refused either way, so nothing clips it.
       var issue = Assert.Single(crateIssues);
-      Assert.True(issue.Code == EnIssueCode.MapEntityHitsFeature && issue.Subjects[^1] == LilIssueSubject.Feature(stairs), $"Crate: {issue.Code}: {issue.Message}");
+      Assert.True(issue.Code == EnIssueCode.MapEntityHitsFeature && issue.Subjects[^1] == LilIssueSubject.Feature(stairs),
+        $"Crate: {issue.Code}: {issue.Message}");
       Assert.True(stairsError.Message.Contains("live entity 1", StringComparison.Ordinal), $"Stairs: {stairsError.Message}");
     }
 
@@ -426,7 +449,7 @@ public sealed class MapRealizerPlaceholderTests
     }
 
     [Fact]
-    public void StairsPiece_BetweenTwoWalls_StaysCentredAndClipsBoth()
+    public void StairsPiece_BetweenTwoWalls_StaysCenteredAndClipsBoth()
     {
       // Arrange: A Straight staircase heading N in column x = 0, 0.8 m wide inside, between 0.15 m walls on planes X = 0
       // and X = 1.
@@ -442,7 +465,7 @@ public sealed class MapRealizerPlaceholderTests
       // Act: Realize.
       MapRealizerPlaceholder.Realize(editor);
 
-      // Assert: Full width, centred in its column: no room to move, so it clips 0.075 m into each wall.
+      // Assert: Full width, centered in its column: no room to move, so it clips 0.075 m into each wall.
       var piece = PieceOf(editor.Map, EnPieceSource.Feature, id);
       Assert.True(Near(piece.Scale, new Vector3(1, 5, Storey)), $"Scale {piece.Scale}.");
       Assert.True(Near(piece.Position, new Vector3(0.5f, 0, FloorTop)), $"Pivot {piece.Position}.");
@@ -486,11 +509,12 @@ public sealed class MapRealizerPlaceholderTests
       // Act: Add a window whose frame stands 0.45 m out of the far wall, realize.
       editor.AddOpening(new LilOpeningSpec
       {
-        SpaceId = 1, Rect = new LilFaceRect(EnDimension.X, 0, 2, 1, 1, 1), Kind = EnOpeningKind.Window, PassableFrom = EnOpeningPass.Both, FrameProtrusion = 0.45f,
+        SpaceId = 1, Rect = new LilFaceRect(EnDimension.X, 0, 2, 1, 1, 1), Kind = EnOpeningKind.Window, PassableFrom = EnOpeningPass.Both,
+        FrameProtrusion = 0.45f,
       });
       MapRealizerPlaceholder.Realize(editor);
 
-      // Assert: The staircase is centred between the near wall and the frame, as in a full realization.
+      // Assert: The staircase is centered between the near wall and the frame, as in a full realization.
       var after = PieceOf(map, EnPieceSource.Feature, id).Position.X;
       Assert.True(MathF.Abs(after - -1.3f) <= Tolerance, $"Stairs piece X {after} after.");
       MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
@@ -508,7 +532,7 @@ public sealed class MapRealizerPlaceholderTests
       // Act: Realize.
       MapRealizerPlaceholder.Realize(editor);
 
-      // Assert: Full width, centred in the column.
+      // Assert: Full width, centered in the column.
       var piece = PieceOf(editor.Map, EnPieceSource.Feature, id);
       Assert.True(Near(piece.Position, new Vector3(0.5f, 0, FloorTop)) && Near(piece.Scale, new Vector3(1, 5, Storey)),
         $"Pivot {piece.Position}, scale {piece.Scale}.");
@@ -536,7 +560,10 @@ public sealed class MapRealizerPlaceholderTests
       // (0, −1, 0), which the box does not touch.
       var (editor, id) = StairsMap(EnDir.S);
       var map = editor.Map;
-      var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab.thick", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.45f });
+      var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "slab.thick", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.45f,
+      });
 
       // Act: Thicken the arrival slab, then realize.
       editor.SetFace(TestMaps.Stairs.Space, new LilFaceRef(new LilPoint(0, -1, Storey), EnDimension.Z), new LilFace(thick, 0, 0, 0));
@@ -554,7 +581,10 @@ public sealed class MapRealizerPlaceholderTests
       // Arrange: A realized Straight staircase heading N; its lower floor is the slab face under (0, 0, 0).
       var (editor, id) = StairsMap(EnDir.N);
       var map = editor.Map;
-      var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab.thick", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.45f });
+      var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "slab.thick", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.45f,
+      });
 
       // Act: Thicken the lower slab, then realize.
       editor.SetFace(TestMaps.Stairs.Space, new LilFaceRef(new LilPoint(0, 0, 0), EnDimension.Z), new LilFace(thick, 0, 0, 0));
@@ -580,7 +610,8 @@ public sealed class MapRealizerPlaceholderTests
       editor.FillFaces(TestMaps.Stairs.Space, new LilFaceRect(EnDimension.X, 0, 0, 0, 1, Storey), new LilFace(wall, 0, 0, 0));
       var id = editor.AddFeature(new LilFeatureSpec
       {
-        SpaceId = TestMaps.Stairs.Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 1, Storey)), Mount = EnMount.XMinus,
+        SpaceId = TestMaps.Stairs.Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 1, Storey)),
+        Mount = EnMount.XMinus,
       });
 
       // Act: Realize.
@@ -651,7 +682,10 @@ public sealed class MapRealizerPlaceholderTests
       // Arrange: A hole in the upper slab over cell (4, 4).
       var editor = TestMaps.Stairs.CreateEditor(Storey);
       var rect = new LilFaceRect(EnDimension.Z, Storey, 4, 4, 1, 1);
-      var hole = editor.AddOpening(new LilOpeningSpec { SpaceId = TestMaps.Stairs.Space, Rect = rect, Kind = EnOpeningKind.Hole, PassableFrom = EnOpeningPass.Both });
+      var hole = editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = TestMaps.Stairs.Space, Rect = rect, Kind = EnOpeningKind.Hole, PassableFrom = EnOpeningPass.Both,
+      });
 
       // Act: Realize.
       MapRealizerPlaceholder.Realize(editor);
@@ -670,7 +704,7 @@ public sealed class MapRealizerPlaceholderTests
       var climbs = 0;
       foreach (var seed in Enumerable.Range(0, 30))
       {
-        // Arrange: A placeholder generator realized after every step.
+        // Arrange/Act: A placeholder map, realized after every step of its generator.
         var world = new LilWorld();
         var generator = new MapGenerator(CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = seed } }, world,
           new MapBuilderPlaceholder(), name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null);
@@ -757,7 +791,10 @@ public sealed class MapRealizerPlaceholderTests
       MapRealizerPlaceholder.Realize(editor);
 
       // Act: Cut a window with a 0.02 m frame into that wall and realize again.
-      editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, 0, 1, 1, 1), Kind = EnOpeningKind.Window, FrameProtrusion = 0.02f });
+      editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, 0, 1, 1, 1), Kind = EnOpeningKind.Window, FrameProtrusion = 0.02f,
+      });
       MapRealizerPlaceholder.Realize(editor);
 
       // Assert: Its edge lies on the frame, and the result equals a full realization.
@@ -778,7 +815,7 @@ public sealed class MapRealizerPlaceholderTests
     {
       // Arrange: The open stairs hall with a 0.5 m wall on plane X = 0 and a 0.15 m wall on plane Y = 0. Against the
       // Y = 0 wall: a 1 m wide wardrobe in corner cell (0, 0, 0), flush with both walls and touching plane X = 1; a
-      // 0.8 m wide bookcase centred in cell (1, 0, 0) (x 1.1..1.9).
+      // 0.8 m wide bookcase centered in cell (1, 0, 0) (x 1.1..1.9).
       var editor = TestMaps.Stairs.CreateEditor(3);
       AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 0, 0, 0, 2, 3));
       AddWall(editor, WallThickness, new LilFaceRect(EnDimension.Y, 0, 0, 0, 3, 3));
@@ -913,7 +950,8 @@ public sealed class MapRealizerPlaceholderTests
         var expected = boundaryFaces - cutFaces + openings + features + entities;
         var fillers = map.Pieces.Count(piece => IsFiller(map, piece));
         Assert.True(map.Pieces.Count - fillers == expected,
-          $"Seed {seed}: {map.Pieces.Count - fillers} pieces besides fillers, expected {boundaryFaces} − {cutFaces} + {openings} + {features} + {entities} = {expected}.");
+          $"Seed {seed}: {map.Pieces.Count - fillers} pieces besides fillers, " +
+          $"expected {boundaryFaces} − {cutFaces} + {openings} + {features} + {entities} = {expected}.");
         Assert.True(fillers > 0, $"Seed {seed}: no fillers.");
       }
     }
@@ -955,10 +993,11 @@ public sealed class MapRealizerPlaceholderTests
       }
 
       // Assert: The sweep had strip fillers and holes.
-      Assert.True(stripFillers > 0 && holes > 0, $"Strip fillers {stripFillers}, holes {holes}: the maps should have both, or the test checks less than meant.");
+      Assert.True(stripFillers > 0 && holes > 0,
+        $"Strip fillers {stripFillers}, holes {holes}: the maps should have both, or the test checks less than meant.");
     }
 
-    /// <summary>The box of a panel: a rect less trims, as deep as its boundary type, centred on its plane.</summary>
+    /// <summary>The box of a panel: a rect less trims, as deep as its boundary type, centered on its plane.</summary>
     private static (int, string, Vector3, Vector3, bool) PanelBox(LilMap map, int spaceId, string name, LilFaceRect rect, OpeningTrim trim)
     {
       var type = map.Spaces[spaceId - 1].GetFace(rect.GetFace(rect.MinU, rect.MinV)).BoundaryType;
@@ -1031,7 +1070,8 @@ public sealed class MapRealizerPlaceholderTests
       var piece = PieceOf(map, EnPieceSource.Entity, spawn.Id);
 
       // Assert: Raised by half the debug slab.
-      Assert.True(Near(piece.Position - spawn.Position, new Vector3(0, 0, PlaceholderRoom.SlabThickness / 2)), $"Spawn piece at {piece.Position}, spawn at {spawn.Position}.");
+      Assert.True(Near(piece.Position - spawn.Position, new Vector3(0, 0, PlaceholderRoom.SlabThickness / 2)),
+        $"Spawn piece at {piece.Position}, spawn at {spawn.Position}.");
     }
   }
 
@@ -1045,7 +1085,7 @@ public sealed class MapRealizerPlaceholderTests
     /// <summary>Boundary type indices of <see cref="TwoChunkMap"/>.</summary>
     private const ushort Wall = 1, ThickWall = 2;
 
-    /// <summary>Thickness of <see cref="ThickWall"/>, metres.</summary>
+    /// <summary>Thickness of <see cref="ThickWall"/>, meters.</summary>
     private const float ThickWallThickness = 0.4f;
 
     /// <summary>Entity id of the crate in <see cref="TwoChunkMap"/>.</summary>
@@ -1062,8 +1102,14 @@ public sealed class MapRealizerPlaceholderTests
       editor.AddSpace();
       var area = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.room"] });
       editor.FillOwners(1, new LilBox(new LilPoint(12, 0, 0), new LilPoint(8, 3, 2)), area);
-      editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = WallThickness });
-      editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall.thick", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = ThickWallThickness });
+      editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = WallThickness,
+      });
+      editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "wall.thick", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = ThickWallThickness,
+      });
       editor.FillFaces(1, new LilFaceRect(EnDimension.Y, 0, 12, 0, 8, 2), new LilFace(Wall, 0, 0, 0));
       editor.FillFaces(1, new LilFaceRect(EnDimension.X, 16, 0, 0, 3, 2), new LilFace(Wall, 0, 0, 0));
       var crate = AddType(editor, "crate", new(-0.25f, -0.25f, 0), new(0.25f, 0.25f, 0.5f), EnOccupancy.Body);
@@ -1078,7 +1124,8 @@ public sealed class MapRealizerPlaceholderTests
       // Arrange: The realized two-chunk map; the face pieces of chunk (0, 0, 0).
       var editor = TwoChunkMap();
       var map = editor.Map;
-      var westFaces = map.Pieces.Where(piece => piece.Source.Kind == EnPieceSource.Faces && piece.Source.Rect!.Value.GetCells(EnFaceSide.B).Min.X < 16).ToList();
+      var westFaces = map.Pieces.Where(piece => piece.Source.Kind == EnPieceSource.Faces && piece.Source.Rect!.Value.GetCells(EnFaceSide.B).Min.X < 16)
+        .ToList();
 
       // Act: Thicken one wall face at X = 18 (chunk (1, 0, 0)), then realize.
       editor.SetFace(1, new LilFaceRef(new LilPoint(18, 0, 0), EnDimension.Y), new LilFace(ThickWall, 0, 0, 0));
@@ -1132,7 +1179,7 @@ public sealed class MapRealizerPlaceholderTests
     }
 
     [Fact]
-    public void WallInNeighbouringPlusChunk_Changed_RedoesEntityOffset()
+    public void WallInNeighboringPlusChunk_Changed_RedoesEntityOffset()
     {
       // Arrange: The realized two-chunk map; the crate is pushed off the wall at X = 16 by half its thickness.
       var editor = TwoChunkMap();
@@ -1176,11 +1223,13 @@ public sealed class MapRealizerPlaceholderTests
     {
       var type = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "cube", BoxMin = new Vector3(-0.5f), BoxMax = new Vector3(0.5f), InnerMin = new Vector3(-0.3f), InnerMax = new Vector3(0.3f), Occupancy = EnOccupancy.Body,
+        Key = "cube", BoxMin = new Vector3(-0.5f), BoxMax = new Vector3(0.5f), InnerMin = new Vector3(-0.3f), InnerMax = new Vector3(0.3f),
+        Occupancy = EnOccupancy.Body,
       });
       return editor.AddEntity(new LilEntitySpec
       {
-        Kind = EnEntityKind.Prop, Type = type, SpaceId = 1, Position = new Vector3(cell.X + 0.5f, cell.Y + 0.5f, cell.Z + 0.5f), Anchor = cell, Mount = EnMount.None,
+        Kind = EnEntityKind.Prop, Type = type, SpaceId = 1, Position = new Vector3(cell.X + 0.5f, cell.Y + 0.5f, cell.Z + 0.5f), Anchor = cell,
+        Mount = EnMount.None,
       });
     }
 
@@ -1204,7 +1253,7 @@ public sealed class MapRealizerPlaceholderTests
     public void CellBeyondMinusSide_InTheNextChunk_Changed_RedoesEntityOffset(EnDimension axis, bool isSolid)
     {
       // Arrange: A cube in a cell that is the first of its chunk along the axis and inside it along the others, pushed
-      // half a 0.5 m boundary on its plus side towards the free cell before it; realized.
+      // half a 0.5 m boundary on its plus side toward the free cell before it; realized.
       var cell = axis switch { EnDimension.X => new LilPoint(16, 5, 1), EnDimension.Y => new LilPoint(5, 16, 1), _ => new LilPoint(5, 5, 4) };
       var editor = AreaAround(cell, (new LilFaceRef(cell.Move(axis, 1), axis), 0.5f));
       var map = editor.Map;
@@ -1240,11 +1289,12 @@ public sealed class MapRealizerPlaceholderTests
       // Act: Add a window whose frame stands 0.45 m out of the far wall, realize.
       editor.AddOpening(new LilOpeningSpec
       {
-        SpaceId = 1, Rect = new LilFaceRect(EnDimension.X, 16, 5, 1, 1, 1), Kind = EnOpeningKind.Window, PassableFrom = EnOpeningPass.Both, FrameProtrusion = 0.45f,
+        SpaceId = 1, Rect = new LilFaceRect(EnDimension.X, 16, 5, 1, 1, 1), Kind = EnOpeningKind.Window, PassableFrom = EnOpeningPass.Both,
+        FrameProtrusion = 0.45f,
       });
       MapRealizerPlaceholder.Realize(editor);
 
-      // Assert: The cube is centred between the near wall and the frame, as in a full realization.
+      // Assert: The cube is centered between the near wall and the frame, as in a full realization.
       var after = ShiftOf(map, cube);
       Assert.True(Near(after, new Vector3(0.2f, 0, 0)), $"Shift {after} after.");
       MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
@@ -1253,8 +1303,8 @@ public sealed class MapRealizerPlaceholderTests
     [Fact]
     public void CellBeyondMinusSideOfTheRoot_Changed_RedoesCarriedItem()
     {
-      // Arrange: A bench over cells (16..18, 5, 1), pushed off a 0.5 m wall on plane X = 19 towards the free cell before
-      // it, and keys on it in cell 18, whose own neighbourhood stays in the bench's chunk; realized.
+      // Arrange: A bench over cells (16..18, 5, 1), pushed off a 0.5 m wall on plane X = 19 toward the free cell before
+      // it, and keys on it in cell 18, whose own neighborhood stays in the bench's chunk; realized.
       var cell = new LilPoint(17, 5, 1);
       var editor = AreaAround(cell, (new LilFaceRef(new LilPoint(19, 5, 1), EnDimension.X), 0.5f));
       var map = editor.Map;
@@ -1287,7 +1337,7 @@ public sealed class MapRealizerPlaceholderTests
     public void WallTouchingOnlyTheSupport_Changed_RedoesCarriedItem()
     {
       // Arrange: The realized two-chunk map with a 1.8 m bench over cells (14..15, 2, 0) touching the wall at X = 16, and
-      // keys on its −X end in cell 14, whose own neighbourhood stays in chunk (0, 0, 0); realized.
+      // keys on its −X end in cell 14, whose own neighborhood stays in chunk (0, 0, 0); realized.
       var editor = TwoChunkMap();
       var map = editor.Map;
       var (benchType, keysType) = AddStackTypes(editor, new(-0.9f, -0.25f, 0), new(0.9f, 0.25f, 0.5f));
@@ -1356,13 +1406,19 @@ public sealed class MapRealizerPlaceholderTests
       var crate = map.Entities[Crate - 1].Type;
       Action[] edits =
       [
-        () => editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, 15, 0, 2, 2), Kind = EnOpeningKind.Doorway, PassableFrom = EnOpeningPass.Both }),
+        () => editor.AddOpening(new LilOpeningSpec
+        {
+          SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, 15, 0, 2, 2), Kind = EnOpeningKind.Doorway, PassableFrom = EnOpeningPass.Both,
+        }),
         () => Add(editor, EnEntityKind.Prop, crate, new(18.5f, 1.5f, 0), new(18, 1, 0), EnMount.None),
         () => editor.FillFaces(1, new LilFaceRect(EnDimension.Y, 0, 12, 0, 3, 2), new LilFace(ThickWall, 0, 0, 0)),
         () => editor.RemoveOpening(1),
         () => editor.RemoveEntity(Crate),
         () => editor.FillFaces(1, new LilFaceRect(EnDimension.X, 16, 0, 0, 3, 2), default),
-        () => editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, 13, 1, 1, 1), Kind = EnOpeningKind.Window, PassableFrom = EnOpeningPass.Both }),
+        () => editor.AddOpening(new LilOpeningSpec
+        {
+          SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, 13, 1, 1, 1), Kind = EnOpeningKind.Window, PassableFrom = EnOpeningPass.Both,
+        }),
       ];
 
       foreach (var (edit, index) in edits.Select((edit, index) => (edit, index)))
@@ -1391,13 +1447,19 @@ public sealed class MapRealizerPlaceholderTests
       [
         // The crate (chunk (0, 0, 0)) is redone through the wall at X = 16, whose faces belong to chunk (1, 0, 0).
         () => editor.FillFaces(1, new LilFaceRect(EnDimension.X, 16, 0, 0, 3, 2), new LilFace(ThickWall, 0, 0, 0)),
-        () => editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, 15, 0, 2, 2), Kind = EnOpeningKind.Doorway, PassableFrom = EnOpeningPass.Both }),
+        () => editor.AddOpening(new LilOpeningSpec
+        {
+          SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, 15, 0, 2, 2), Kind = EnOpeningKind.Doorway, PassableFrom = EnOpeningPass.Both,
+        }),
         () => Add(editor, EnEntityKind.Prop, crate, new(18.5f, 1.5f, 0), new(18, 1, 0), EnMount.None),
         () => editor.FillFaces(1, new LilFaceRect(EnDimension.Y, 0, 12, 0, 3, 2), new LilFace(ThickWall, 0, 0, 0)),
         () => editor.RemoveOpening(1),
         () => editor.RemoveEntity(Crate),
         () => editor.FillFaces(1, new LilFaceRect(EnDimension.X, 16, 0, 0, 3, 2), default),
-        () => editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, 13, 1, 1, 1), Kind = EnOpeningKind.Window, PassableFrom = EnOpeningPass.Both }),
+        () => editor.AddOpening(new LilOpeningSpec
+        {
+          SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, 13, 1, 1, 1), Kind = EnOpeningKind.Window, PassableFrom = EnOpeningPass.Both,
+        }),
         // Only the hidden sides of the wall panel at x = 15 change, in chunk (0, 0, 0); the edit lies in chunk (1, 0, 0).
         () => editor.SetFace(1, new LilFaceRef(new LilPoint(16, 0, 0), EnDimension.Y), default),
       ];
@@ -1507,7 +1569,8 @@ public sealed class MapRealizerPlaceholderTests
       MapRealizerPlaceholder.Realize(editor);
 
       // Assert: The chain is left, middle, right (U ascending); the lone window is small.
-      Assert.Equal([MapRealizerPlaceholder.WindowLeftKey, MapRealizerPlaceholder.WindowMiddleKey, MapRealizerPlaceholder.WindowRightKey, MapRealizerPlaceholder.WindowKey],
+      Assert.Equal([MapRealizerPlaceholder.WindowLeftKey, MapRealizerPlaceholder.WindowMiddleKey, MapRealizerPlaceholder.WindowRightKey,
+        MapRealizerPlaceholder.WindowKey],
         KeysOfWindows(editor.Map));
     }
 
@@ -1522,7 +1585,8 @@ public sealed class MapRealizerPlaceholderTests
       MapRealizerPlaceholder.Realize(editor);
 
       // Assert: Sides come from the rects, not from the end order.
-      Assert.Equal([MapRealizerPlaceholder.WindowLeftKey, MapRealizerPlaceholder.WindowMiddleKey, MapRealizerPlaceholder.WindowRightKey, MapRealizerPlaceholder.WindowKey],
+      Assert.Equal([MapRealizerPlaceholder.WindowLeftKey, MapRealizerPlaceholder.WindowMiddleKey, MapRealizerPlaceholder.WindowRightKey,
+        MapRealizerPlaceholder.WindowKey],
         KeysOfWindows(editor.Map));
     }
 
@@ -1539,13 +1603,14 @@ public sealed class MapRealizerPlaceholderTests
       MapRealizerPlaceholder.Realize(editor);
 
       // Assert: Window 2 is now the right end, window 3 small; the same as realizing the map from scratch.
-      Assert.Equal([MapRealizerPlaceholder.WindowLeftKey, MapRealizerPlaceholder.WindowRightKey, MapRealizerPlaceholder.WindowKey, MapRealizerPlaceholder.WindowKey],
+      Assert.Equal([MapRealizerPlaceholder.WindowLeftKey, MapRealizerPlaceholder.WindowRightKey, MapRealizerPlaceholder.WindowKey,
+        MapRealizerPlaceholder.WindowKey],
         KeysOfWindows(editor.Map));
       Assert.Equal(KeysOfWindows(FullyRealized(editor.Map)), KeysOfWindows(editor.Map));
     }
 
     [Fact]
-    public void Realize_AfterRemovingAJoinedWindow_TheNeighbourBecomesTheEnd()
+    public void Realize_AfterRemovingAJoinedWindow_TheNeighborBecomesTheEnd()
     {
       // Arrange: The wall, realized; a new revision.
       var editor = WallWithWindows();
@@ -1607,7 +1672,7 @@ public sealed class MapRealizerPlaceholderTests
   /// <summary>Opening pieces cut back where perpendicular boundaries reach into their rects.</summary>
   public sealed class OpeningTrimTests
   {
-    /// <summary>Thicknesses of the trim room's boundary types, metres.</summary>
+    /// <summary>Thicknesses of the trim room's boundary types, meters.</summary>
     private const float Thin = 0.15f, Thick = 0.5f, BaseSlab = 0.2f, ThickSlab = 0.4f, CeilingSlab = 0.6f;
 
     /// <summary>
@@ -1656,7 +1721,7 @@ public sealed class MapRealizerPlaceholderTests
       /// <summary>Fill a rect of faces with a boundary type.</summary>
       public void Fill(LilFaceRect rect, ushort type) => Editor.FillFaces(1, rect, new LilFace(type, 0, 0, 0));
 
-      /// <summary>Add an opening in the Y = 0 wall at column x, rows from row, of a height.</summary>
+      /// <summary>Add an opening 1 wide in the Y = 0 wall at column x, from a row up, of a height in rows.</summary>
       public int Add(EnOpeningKind kind, int x, int row, int height = 1) =>
         Editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, x, row, 1, height), Kind = kind });
 
@@ -1874,7 +1939,8 @@ public sealed class MapRealizerPlaceholderTests
       MapRealizerPlaceholder.Realize(room.Editor);
 
       // Assert: The filler is gone; the floor face is drawn again; as before.
-      Assert.True(!map.Pieces.Any(IsFootFiller) && map.Pieces.Count == before, $"Foot fillers {map.Pieces.Count(IsFootFiller)}, pieces {map.Pieces.Count} (before {before}).");
+      Assert.True(!map.Pieces.Any(IsFootFiller) && map.Pieces.Count == before,
+        $"Foot fillers {map.Pieces.Count(IsFootFiller)}, pieces {map.Pieces.Count} (before {before}).");
       MapCompare.EqualIgnoringOrderAndRevisions(FullyRealized(map), map);
     }
   }
@@ -2138,8 +2204,9 @@ public sealed class MapRealizerPlaceholderTests
       var before = plan.Map.Pieces.ToList();
 
       // Act/Assert: Remove and restore what the gaps end at: the facade above and below the hole, the roof and the wall
-      // round the corner, the side wall, and a block within each gap.
-      foreach (var face in new[] { HousePlan.X(4, 4, -1), HousePlan.X(4, 4, -5), HousePlan.Z(3, 1, 0), HousePlan.Y(3, 0, -2), HousePlan.X(4, 0, -1), HousePlan.Y(3, 5, -3) })
+      // round the corner, and the side wall; then fill and reopen a block within each gap.
+      foreach (var face in new[] { HousePlan.X(4, 4, -1), HousePlan.X(4, 4, -5), HousePlan.Z(3, 1, 0), HousePlan.Y(3, 0, -2), HousePlan.X(4, 0, -1),
+        HousePlan.Y(3, 5, -3) })
       {
         plan.Clear(plan.At(face));
         RealizeAndCompare(plan);
@@ -2195,7 +2262,8 @@ public sealed class MapRealizerPlaceholderTests
       var before = plan.Map.Pieces.Count;
 
       // Act/Assert: Remove and restore the wall past each far end, then the floor and the wall at the joint.
-      foreach (var face in new[] { HousePlan.X(3, 1, -1), HousePlan.X(3, 2, -1), HousePlan.X(3, 6, -4), HousePlan.X(3, 6, -5), HousePlan.Z(2, 1, -4), HousePlan.Y(2, 2, -5) })
+      foreach (var face in new[] { HousePlan.X(3, 1, -1), HousePlan.X(3, 2, -1), HousePlan.X(3, 6, -4), HousePlan.X(3, 6, -5), HousePlan.Z(2, 1, -4),
+        HousePlan.Y(2, 2, -5) })
       {
         plan.Clear(plan.At(face));
         RealizeAndCompare(plan);
@@ -2216,7 +2284,7 @@ public sealed class MapRealizerPlaceholderTests
     [InlineData(7)]
     public void RandomWallEdits_AcrossChunkBorders_EqualFullRealizationAfterEach(int seed)
     {
-      // Arrange: A random house with gaps over the corner of eight chunks, realized.
+      // Arrange: A random house with gaps where four chunks meet, at a random height against the chunk borders; realized.
       var random = new Random(seed);
       var height = 1 + seed % 4;
       var plan = HousePlan.Random(random, height, new LilPoint(13, 13, random.Next(0, 4)), thinSlabs: true);
@@ -2284,7 +2352,7 @@ public sealed class MapRealizerPlaceholderTests
     }
 
     [Fact]
-    public void FloorEditInOneChunk_LeavesFillersOfCleanNeighbourChunks()
+    public void FloorEditInOneChunk_LeavesFillersOfCleanNeighborChunks()
     {
       // Arrange: The four-chunk room, realized.
       var editor = FourChunkRoom();

@@ -2,7 +2,7 @@ using LostInLimbo.LevelGen.Data.Status;
 
 namespace LostInLimbo.LevelGen.Tests.Data.Status;
 
-/// <summary>Tests <see cref="LilResult"/>, <see cref="LilIssue"/> and <see cref="LilIssueSubject"/>.</summary>
+/// <summary>Tests <see cref="LilResult"/> and <see cref="LilIssue"/>.</summary>
 public sealed class LilResultTests
 {
   /// <summary>Creates a warning issue.</summary>
@@ -174,7 +174,7 @@ public sealed class LilResultTests
       var node = new LilIssue(EnIssueSeverity.Error, EnIssueCode.DebugFailure, "Broken.", [LilIssueSubject.Node(id)]);
       var edge = new LilIssue(EnIssueSeverity.Error, EnIssueCode.DebugFailure, "Broken.", [LilIssueSubject.Edge(id)]);
 
-      // Assert: Subjects are part of equality.
+      // Act/Assert: Subjects are part of equality.
       Assert.NotEqual(node, edge);
     }
   }

@@ -8,6 +8,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map;
 
 namespace LostInLimbo.LevelGen.Tests.Helpers;
 
+/// <summary>The room of the drawn overlap and mount contact tests.</summary>
 internal static partial class TestMaps
 {
   /// <summary>
@@ -24,7 +25,7 @@ internal static partial class TestMaps
     /// <summary>The space and the area.</summary>
     public const int Space = 1, Room = 1;
 
-    /// <summary>Boundary thicknesses, metres.</summary>
+    /// <summary>Boundary thicknesses, meters.</summary>
     public const float SlabThickness = 0.2f, ThickWallThickness = 0.6f, WallThickness = 0.15f;
 
     /// <summary>Boundary type indices, in the order added.</summary>
@@ -34,17 +35,17 @@ internal static partial class TestMaps
     public const ushort Picture = 1, FlatPicture = 2, Carpet = 3, Wardrobe = 4, LowBookcase = 5, Table = 6, LongTable = 7, Crate = 8,
       CellReserve = 9, Chair = 10, Lamp = 11, WallCabinet = 12, Book = 13, BigTable = 14;
 
-    /// <summary>Height of the tables' open tops, metres.</summary>
+    /// <summary>Height of the tables' open tops, meters.</summary>
     public const float TableTop = 0.75f;
 
-    /// <summary>Picture half width and half height, metres (0.3 × 0.4).</summary>
+    /// <summary>Picture half width and half height, meters (0.3 × 0.4).</summary>
     public const float PictureHalfWidth = 0.15f, PictureHalfHeight = 0.2f;
 
-    /// <summary>Carpet half size, metres (0.4 × 0.4, flat).</summary>
+    /// <summary>Carpet half size, meters (0.4 × 0.4, flat).</summary>
     public const float CarpetHalf = 0.2f;
 
     /// <summary>
-    /// The room with close neighbours: two pictures side by side on the south face of (0, 0, 1), two carpets side by side
+    /// The room with close neighbors: two pictures side by side on the south face of (0, 0, 1), two carpets side by side
     /// in cell (1, 1, 0), and a low bookcase flush with the south wall in column x = 1 with a picture above it.
     /// </summary>
     public static LilMap Create()
@@ -65,7 +66,10 @@ internal static partial class TestMaps
       var editor = new LevelMapEditor(new LilMap(), WorldSeed);
       editor.AddSpace();
       editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = SolidMountable, Thickness = SlabThickness });
-      editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall.thick", Kind = EnBoundaryKind.Wall, Flags = SolidMountable, Thickness = ThickWallThickness });
+      editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "wall.thick", Kind = EnBoundaryKind.Wall, Flags = SolidMountable, Thickness = ThickWallThickness,
+      });
       editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = SolidMountable, Thickness = WallThickness });
       editor.AddArea(new LilAreaSpec { SpaceId = Space });
       editor.FillOwners(Space, Box(0, 0, 0, 3, 2, 2), Room);
@@ -112,12 +116,15 @@ internal static partial class TestMaps
     /// <summary>Add a wall (or slab) of a thickness through the whole room, on an inner plane.</summary>
     public static void AddInnerWall(LevelMapEditor editor, EnDimension axis, int plane, float thickness)
     {
-      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall.inner", Kind = EnBoundaryKind.Wall, Flags = SolidMountable, Thickness = thickness });
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "wall.inner", Kind = EnBoundaryKind.Wall, Flags = SolidMountable, Thickness = thickness,
+      });
       var (sizeU, sizeV) = axis == EnDimension.X ? (3, 3) : (4, 3);
       editor.FillFaces(Space, new LilFaceRect(axis, plane, 0, 0, sizeU, sizeV), new LilFace(wall, 0, 0, 0));
     }
 
-    /// <summary>Add the type of a 0.6 × 0.6 × 0.4 m body, its pivot at its centre.</summary>
+    /// <summary>Add the type of a 0.6 × 0.6 × 0.4 m body, its pivot at its center.</summary>
     public static ushort AddBoxType(LevelMapEditor editor) =>
       editor.AddEntityType(new LilEntityTypeSpec
       {
@@ -175,7 +182,10 @@ internal static partial class TestMaps
 
     /// <summary>Spec of a prop on the grid, free-standing unless a mount is given.</summary>
     public static LilEntitySpec Grid(ushort type, Vector3 position, LilPoint anchor, EnMount mount = EnMount.None, Quaternion? rotation = null) =>
-      new() { Kind = EnEntityKind.Prop, Type = type, SpaceId = Space, Position = position, Anchor = anchor, Mount = mount, Rotation = rotation ?? Quaternion.Identity };
+      new()
+      {
+        Kind = EnEntityKind.Prop, Type = type, SpaceId = Space, Position = position, Anchor = anchor, Mount = mount, Rotation = rotation ?? Quaternion.Identity,
+      };
 
     /// <summary>Spec of a picture-like type hung on the south wall (plane Y = 0) at (x, z), anchored in column x.</summary>
     public static LilEntitySpec OnSouthWall(ushort type, float x, float z, int anchorX) =>

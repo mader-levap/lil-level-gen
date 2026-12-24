@@ -11,17 +11,17 @@ public sealed class TimerResolutionTests
   [Fact]
   public void Dispose_CalledTwice_DoesNotThrow()
   {
-    // Arrange
+    // Arrange: A raised resolution.
     var timer = TimerResolution.Raise();
 
-    // Act
+    // Act: Give it back twice.
     var exception = Record.Exception(() =>
     {
       timer.Dispose();
       timer.Dispose();
     });
 
-    // Assert
+    // Assert: Nothing was thrown.
     Assert.True(exception is null, $"Threw: {exception}");
   }
 
@@ -36,7 +36,7 @@ public sealed class TimerResolutionTests
       first.Dispose();
     });
 
-    // Assert
+    // Assert: Nothing was thrown.
     Assert.True(exception is null, $"Threw: {exception}");
   }
 }

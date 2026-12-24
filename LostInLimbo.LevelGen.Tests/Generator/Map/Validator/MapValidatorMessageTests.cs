@@ -123,7 +123,8 @@ public sealed class MapValidatorMessageTests
       // Arrange: One of piece 0's finishes is past the finish table.
       var map = ValidMap();
       var bad = (ushort)map.Finishes.Count;
-      map.Pieces[0].Finishes = axis switch { "X" => new LilPieceFinishes(bad, 0, 0), "Y" => new LilPieceFinishes(0, bad, 0), _ => new LilPieceFinishes(0, 0, bad) };
+      map.Pieces[0].Finishes =
+        axis switch { "X" => new LilPieceFinishes(bad, 0, 0), "Y" => new LilPieceFinishes(0, bad, 0), _ => new LilPieceFinishes(0, 0, bad) };
 
       // Act: Validate it.
       var result = Validate(map);

@@ -18,7 +18,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Map.Validator;
 /// </summary>
 public sealed class MapGeometryChecksTests
 {
-  /// <summary>The valid map and general behaviour.</summary>
+  /// <summary>The valid map and general behavior.</summary>
   public sealed class GeneralTests
   {
     [Fact]
@@ -65,9 +65,9 @@ public sealed class MapGeometryChecksTests
     }
 
     [Fact]
-    public void Validate_WhenCancelled_ThrowsOperationCanceledException()
+    public void Validate_WhenCanceled_ThrowsOperationCanceledException()
     {
-      // Arrange: A cancelled token.
+      // Arrange: A canceled token.
       using var source = new CancellationTokenSource();
       source.Cancel();
 
@@ -168,9 +168,9 @@ public sealed class MapGeometryChecksTests
       { 1, new Vector3(0.3f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.5f), EnOccupancy.Body },      // inverted on X
       { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0f), EnOccupancy.Body },      // body, flat
       { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, -0.1f), EnOccupancy.Surface }, // inverted on Z
-      { 1, new Vector3(float.NaN, 0f, 0f), new Vector3(0.25f, 0.25f, 0.5f), EnOccupancy.Body },
-      { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(float.PositiveInfinity, 0.25f, 0.5f), EnOccupancy.Body },
-      { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(CoordinateLimits.MaxCoordinate + 1f, 0.25f, 0.5f), EnOccupancy.Body },
+      { 1, new Vector3(float.NaN, 0f, 0f), new Vector3(0.25f, 0.25f, 0.5f), EnOccupancy.Body },      // min not finite
+      { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(float.PositiveInfinity, 0.25f, 0.5f), EnOccupancy.Body }, // max not finite
+      { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(CoordinateLimits.MaxCoordinate + 1f, 0.25f, 0.5f), EnOccupancy.Body }, // beyond the coordinate limit
       { 0, Vector3.Zero, new Vector3(0f, 0f, 0.1f), EnOccupancy.None },                               // entry 0 not zero
     };
 
@@ -232,7 +232,10 @@ public sealed class MapGeometryChecksTests
       // Arrange: A flat decal type and a point marker type added (no entity uses them).
       var map = Annexed.Create();
       map.Strings.Add("decal");
-      map.EntityTypes.Add(new LilEntityType { Id = 2, Key = map.Strings.Count - 1, BoxMin = new Vector3(-0.5f, -0.5f, 0), BoxMax = new Vector3(0.5f, 0.5f, 0), Occupancy = EnOccupancy.Surface });
+      map.EntityTypes.Add(new LilEntityType
+      {
+        Id = 2, Key = map.Strings.Count - 1, BoxMin = new Vector3(-0.5f, -0.5f, 0), BoxMax = new Vector3(0.5f, 0.5f, 0), Occupancy = EnOccupancy.Surface,
+      });
       map.Strings.Add("marker");
       map.EntityTypes.Add(new LilEntityType { Id = 3, Key = map.Strings.Count - 1 });
 
@@ -386,7 +389,8 @@ public sealed class MapGeometryChecksTests
 
       // Assert: One issue per shape.
       Assert.Equal(
-        [LilIssueSubject.Feature(1), LilIssueSubject.Opening(1), LilIssueSubject.Passage(1), LilIssueSubject.Portal(1), LilIssueSubject.Entity(1), LilIssueSubject.Piece(0)],
+        [LilIssueSubject.Feature(1), LilIssueSubject.Opening(1), LilIssueSubject.Passage(1), LilIssueSubject.Portal(1), LilIssueSubject.Entity(1),
+          LilIssueSubject.Piece(0)],
         result.Issues.Where(issue => issue.Code == EnIssueCode.MapGeometryOutOfLimits).Select(issue => issue.Subjects[0]));
     }
 
@@ -592,7 +596,10 @@ public sealed class MapGeometryChecksTests
       // Arrange: A glass wall (blocks movement, not sight) against the pillar.
       var map = Annexed.Create();
       map.Strings.Add("glass");
-      map.BoundaryTypes.Add(new LilBoundaryType { Id = 3, Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.05f, Key = map.Strings.Count - 1 });
+      map.BoundaryTypes.Add(new LilBoundaryType
+      {
+        Id = 3, Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.05f, Key = map.Strings.Count - 1,
+      });
       map.Spaces[0].WriteFace(PillarEastFace, new LilFace(3, 0, 0, 0));
 
       // Act/Assert: The face and the boundary type are the subjects.
@@ -655,7 +662,8 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].Bounds = stale;
 
       // Act/Assert: The space, then the stored and the expected box.
-      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapSpaceBoundsNotTight, LilIssueSubject.Space(1), LilIssueSubject.Cells(1, stale), LilIssueSubject.Cells(1, HouseBounds));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapSpaceBoundsNotTight, LilIssueSubject.Space(1), LilIssueSubject.Cells(1, stale),
+        LilIssueSubject.Cells(1, HouseBounds));
     }
 
     [Fact]
@@ -677,7 +685,8 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].Bounds = Box(0, 0, 0, 9, 9, 9);
 
       // Act/Assert: Reported.
-      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapSpaceBoundsNotTight, LilIssueSubject.Space(1), LilIssueSubject.Cells(1, Box(0, 0, 0, 9, 9, 9)), LilIssueSubject.Cells(1, HouseBounds));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapSpaceBoundsNotTight, LilIssueSubject.Space(1), LilIssueSubject.Cells(1, Box(0, 0, 0, 9, 9, 9)),
+        LilIssueSubject.Cells(1, HouseBounds));
     }
 
     [Fact]
@@ -688,7 +697,8 @@ public sealed class MapGeometryChecksTests
       map.Spaces[0].WriteCell(new LilPoint(10, 1, 0), LilCell.Solid(0));
 
       // Act/Assert: Expected bounds grow to x = 10.
-      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapSpaceBoundsNotTight, LilIssueSubject.Space(1), LilIssueSubject.Cells(1, HouseBounds), LilIssueSubject.Cells(1, Box(0, 0, 0, 10, 3, 1)));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapSpaceBoundsNotTight, LilIssueSubject.Space(1), LilIssueSubject.Cells(1, HouseBounds),
+        LilIssueSubject.Cells(1, Box(0, 0, 0, 10, 3, 1)));
     }
 
     [Fact]

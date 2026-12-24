@@ -51,7 +51,7 @@ public sealed class LevelMapEditorDrawnFitTests
       var before = editor.FindEntityConflicts(spec);
       AddWall(editor, new LilFaceRect(EnDimension.Y, 1, 1, 0, 1, 3));
 
-      // Act
+      // Act: Ask about the same spot, now with the partition.
       var issues = editor.FindEntityConflicts(spec);
 
       // Assert: Allowed without the partition; with it, refused at the partition's face in column x = 1.
@@ -69,7 +69,7 @@ public sealed class LevelMapEditorDrawnFitTests
       var editor = CreateEditor(3);
       AddWall(editor, new LilFaceRect(EnDimension.Y, 2, 1, 0, 1, 3));
 
-      // Act
+      // Act: Ask about the dresser.
       var issues = editor.FindEntityConflicts(Grid(Dresser, new Vector3(2.5f, 1.7f, 0f), new LilPoint(2, 1, 0), EnMount.Floor));
 
       // Assert: Its spill reaches into that wall.
@@ -88,7 +88,7 @@ public sealed class LevelMapEditorDrawnFitTests
       var editor = CreateEditor(3);
       var table = editor.AddEntity(Grid(Table, new Vector3(2.55f, 1.5f, 0f), new LilPoint(2, 1, 0), EnMount.Floor));
 
-      // Act
+      // Act: Ask about the book.
       var issues = editor.FindEntityConflicts(On(table, Book, new Vector3(bookX, 1.5f, TableTop), new LilPoint(2, 1, 0)));
 
       // Assert: The carried book is checked as drawn with the table's shift.
@@ -114,7 +114,7 @@ public sealed class LevelMapEditorDrawnFitTests
         SpaceId = Space, Rect = new LilFaceRect(EnDimension.X, 3, 1, 1, 1, 1), Kind = EnOpeningKind.Window, FrameProtrusion = protrusion,
       });
 
-      // Act
+      // Act: Ask about the standing book.
       var issues = editor.FindEntityConflicts(
         On(table, Book, new Vector3(2.75f, 1.5f, TableTop + BookHalfHeight), new LilPoint(2, 1, 0)) with { Rotation = BookStanding });
 
@@ -136,7 +136,7 @@ public sealed class LevelMapEditorDrawnFitTests
       var before = editor.FindEntityConflicts(spec);
       var window = editor.AddOpening(new LilOpeningSpec { SpaceId = Space, Rect = new LilFaceRect(EnDimension.Y, 0, 1, 0, 1, 1), Kind = EnOpeningKind.Window });
 
-      // Act
+      // Act: Ask about the same spot, now with the window.
       var issues = editor.FindEntityConflicts(spec);
 
       // Assert: Allowed before; with the window, its spill stands against it.
@@ -158,7 +158,7 @@ public sealed class LevelMapEditorDrawnFitTests
       });
       editor.FillFaces(Space, new LilFaceRect(EnDimension.Z, 0, 1, 1, 1, 1), new LilFace(0, 0, 0, 0));
 
-      // Act
+      // Act: Ask about the body.
       var issues = editor.FindEntityConflicts(Grid(wide, new Vector3(2.41f, 1.5f, 0f), new LilPoint(2, 1, 0), EnMount.Floor));
 
       // Assert: Measured as drawn.
@@ -176,7 +176,7 @@ public sealed class LevelMapEditorDrawnFitTests
         Key = "test.post", BoxMin = new Vector3(-0.2f, -0.2f, 0f), BoxMax = new Vector3(0.2f, 0.2f, 1f), Occupancy = EnOccupancy.Surface,
       });
 
-      // Act
+      // Act: Ask about the item in the middle of the storey.
       var issues = editor.FindEntityConflicts(Grid(post, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor));
 
       // Assert: Refused at the ceiling, as a body is.
@@ -196,7 +196,7 @@ public sealed class LevelMapEditorDrawnFitTests
       var before = editor.FindEntityConflicts(spec);
       editor.FillOwners(Space, new LilBox(new LilPoint(1, 1, 0), new LilPoint(1, 1, 1)), 0);
 
-      // Act
+      // Act: Ask about the same spot, now that cell (1, 1, 0) is unowned.
       var issues = editor.FindEntityConflicts(spec);
 
       // Assert: Allowed while all are owned; the fit reads only the sides, so the spill check finds the diagonal cell.
@@ -224,7 +224,7 @@ public sealed class LevelMapEditorDrawnFitTests
       });
       var reserve = editor.AddEntity(Grid(cell, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0)) with { Kind = EnEntityKind.Reserve });
 
-      // Act
+      // Act: Ask about the same spot, now beside the reservation.
       var issues = editor.FindEntityConflicts(spec);
 
       // Assert: Its spill enters the reserved box.
@@ -247,10 +247,10 @@ public sealed class LevelMapEditorDrawnFitTests
         SpaceId = Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(1, 0, 0), new LilPoint(1, 1, 3)), Mount = EnMount.YMinus,
       });
 
-      // Act
+      // Act: Ask about the same spot, now beside the ladder.
       var issues = editor.FindEntityConflicts(spec);
 
-      // Assert
+      // Assert: Allowed before; with the ladder, its spill hits it.
       Assert.True(before.Count == 0, $"Before: {Describe(before)}.");
       var issue = Assert.Single(issues);
       Assert.Equal(EnIssueCode.MapEntityHitsFeature, issue.Code);
@@ -260,7 +260,7 @@ public sealed class LevelMapEditorDrawnFitTests
     [Fact]
     public void CrateOnAMovedRug_IsAllowed_EitherOrder()
     {
-      // Arrange: The rug by the wall on plane X = 3 is drawn 0.075 m off it; the crate stands on its edge.
+      // Arrange: The rug by the wall on plane X = 3 is drawn 0.075 m off it; the crate stands on it.
       var rugFirst = CreateEditor(3);
       var crateFirst = CreateEditor(3);
       var rug = AddRug(rugFirst);
@@ -270,11 +270,11 @@ public sealed class LevelMapEditorDrawnFitTests
       rugFirst.AddEntity(rugSpec);
       crateFirst.AddEntity(crateSpec);
 
-      // Act
+      // Act: Ask about the crate on the rug, and about the rug under the crate.
       var crate = rugFirst.FindEntityConflicts(crateSpec);
       var under = crateFirst.FindEntityConflicts(rugSpec);
 
-      // Assert
+      // Assert: Flat under a body on the same mount plane, whichever comes first.
       Assert.True(crate.Count == 0, $"Crate on the rug: {Describe(crate)}.");
       Assert.True(under.Count == 0, $"Rug under the crate: {Describe(under)}.");
     }

@@ -22,7 +22,7 @@ public sealed class SweepOptionsTests
   [InlineData(16, 8)]
   public void DefaultParallelism_IsHalfOfProcessorsButAtLeastOne(int processorCount, int expected)
   {
-    // Act/Assert
+    // Act/Assert: Half, rounded down, but never 0.
     Assert.Equal(expected, SweepOptions.DefaultParallelism(processorCount));
   }
 

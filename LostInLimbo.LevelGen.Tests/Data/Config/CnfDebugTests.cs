@@ -34,7 +34,7 @@ public sealed class CnfDebugTests
     // Arrange: Debug config at the lowest valid values of both numeric settings.
     var debug = new CnfDebug { TestBuilderSleep = 0, TestBuilderSteps = 1 };
 
-    // Assert: The documented boundaries are inclusive, so validation completes normally.
+    // Act/Assert: The documented boundaries are inclusive, so validation completes normally.
     debug.Validate();
   }
 
@@ -82,7 +82,7 @@ public sealed class CnfDebugTests
     // Arrange: Debug config stopping after a defined phase.
     var debug = new CnfDebug { EndAtPhase = endAtPhase };
 
-    // Assert: Every defined phase is accepted.
+    // Act/Assert: Every defined phase is accepted.
     debug.Validate();
   }
 }

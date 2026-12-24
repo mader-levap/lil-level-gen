@@ -109,7 +109,8 @@ internal static class GraphTestAssert
   //
 
   /// <summary>
-  /// Asserts that two builds produced structurally identical graphs, in order.
+  /// Asserts that two builds produced structurally identical graphs, in order. Reach metadata and
+  /// <see cref="LilNode.BuildOrder"/> are not compared.
   /// </summary>
   /// <param name="expected">Reference graph.</param>
   /// <param name="actual">Graph under test.</param>
@@ -140,7 +141,7 @@ internal static class GraphTestAssert
   /// <param name="actual">Node under test.</param>
   private static void AssertEqualNode(LilNode expected, LilNode actual)
   {
-    // Assert: Same node properties and POI contents in the same order.
+    // Assert: Same node properties, and the same POIs in the same order.
     Assert.Equal(expected.Id, actual.Id);
     Assert.Equal(expected.RelSize, actual.RelSize);
     Assert.Equal(expected.MaxEdges, actual.MaxEdges);

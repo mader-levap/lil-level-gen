@@ -52,7 +52,8 @@ public sealed class SupportFrameTests
       // Arrange: The crate on its side on the floor, and the nightstand on the ceiling.
       var editor = CreateEditor();
       var side = editor.Map.Entities[editor.AddEntity(Grid(SideCrate, new Vector3(2.7f, 1.5f, 0f), new LilPoint(2, 1, 0), EnMount.Floor, OnItsSide)) - 1];
-      var nightstand = editor.Map.Entities[editor.AddEntity(Grid(Nightstand, new Vector3(0.5f, 2.5f, 2f), new LilPoint(0, 2, 1), EnMount.Ceiling, UpsideDown)) - 1];
+      var nightstand = editor.Map.Entities[editor.AddEntity(Grid(Nightstand, new Vector3(0.5f, 2.5f, 2f), new LilPoint(0, 2, 1), EnMount.Ceiling,
+        UpsideDown)) - 1];
 
       // Act: Each frame's +Z, and the up from the face.
       var sideUp = Vector3.Transform(Vector3.UnitZ, SupportFrame.Frame(side, EnRestFaces.XMinus));
@@ -67,7 +68,7 @@ public sealed class SupportFrameTests
     [Fact]
     public void SurfaceBounds_OfASideSurface_StandsFlatAtItsHeight()
     {
-      // Arrange: The side crate's −X surface: the plane x = 0.6 of its local box.
+      // Arrange: The side crate's surface for resting on −X: the plane x = 0.6 of its local box.
       var editor = CreateEditor();
       var surface = editor.Map.EntityTypes[SideCrate].Surfaces[1];
 

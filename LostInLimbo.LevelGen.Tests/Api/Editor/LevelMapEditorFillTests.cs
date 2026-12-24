@@ -21,7 +21,7 @@ public sealed class LevelMapEditorFillTests
   /// <summary>The cells the random sequences work in: across the chunk borders at X = 16, Y = 16 and Z = 4.</summary>
   private static readonly LilBox Region = new(new LilPoint(10, 10, 1), new LilPoint(12, 12, 6));
 
-  /// <summary>A random box inside <see cref="Region"/>, at most 8 cells per side.</summary>
+  /// <summary>A random box inside <see cref="Region"/>, at most 8 × 8 × 4 cells.</summary>
   private static LilBox RandomBox(Random random)
   {
     var size = new LilPoint(random.Next(1, 9), random.Next(1, 9), random.Next(1, 5));
@@ -35,7 +35,8 @@ public sealed class LevelMapEditorFillTests
   /// <summary>Owner and cell of every cell of <see cref="Region"/>, one cell around it included.</summary>
   private static Dictionary<LilPoint, (int Owner, LilCell Cell)> Snapshot(LilSpace space)
   {
-    var around = new LilBox(new LilPoint(Region.Min.X - 1, Region.Min.Y - 1, Region.Min.Z - 1), new LilPoint(Region.Size.X + 2, Region.Size.Y + 2, Region.Size.Z + 2));
+    var around = new LilBox(new LilPoint(Region.Min.X - 1, Region.Min.Y - 1, Region.Min.Z - 1),
+      new LilPoint(Region.Size.X + 2, Region.Size.Y + 2, Region.Size.Z + 2));
     return around.Cells().ToDictionary(cell => cell, cell => (space.GetOwner(cell), space.GetCell(cell)));
   }
 
@@ -169,7 +170,7 @@ public sealed class LevelMapEditorFillTests
     public void FillFaces_OverOpeningsInTwoChunks_NamesTheFirstFace(EnDimension axis)
     {
       // Arrange: A wall on plane 0 of the axis, U 0..23, V 0..1; a window at U = 3, V = 1 (first chunk) and a doorway
-      // at U = 20, V 0..1 (the next chunk along U); rooms on both sides own the cells, so the wall lies inside the space.
+      // at U = 20, V 0..1 (the next chunk along U); one room owns the cells on both sides, so the wall lies inside the space.
       var editor = new LevelMapEditor(new LilMap(), 1);
       editor.AddSpace();
       var room = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.room"] });
@@ -183,8 +184,14 @@ public sealed class LevelMapEditorFillTests
       });
       var rect = new LilFaceRect(axis, 0, 0, 0, 24, 2);
       editor.FillFaces(1, rect, new LilFace(wall, 0, 0, 0));
-      editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(axis, 0, 3, 1, 1, 1), Kind = EnOpeningKind.Window, PassableFrom = EnOpeningPass.Both });
-      editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(axis, 0, 20, 0, 1, 2), Kind = EnOpeningKind.Doorway, PassableFrom = EnOpeningPass.Both });
+      editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = 1, Rect = new LilFaceRect(axis, 0, 3, 1, 1, 1), Kind = EnOpeningKind.Window, PassableFrom = EnOpeningPass.Both,
+      });
+      editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = 1, Rect = new LilFaceRect(axis, 0, 20, 0, 1, 2), Kind = EnOpeningKind.Doorway, PassableFrom = EnOpeningPass.Both,
+      });
       var space = editor.Map.Spaces[0];
       var first = rect.Faces().First(face => space.GetFace(face).Opening != 0);
 

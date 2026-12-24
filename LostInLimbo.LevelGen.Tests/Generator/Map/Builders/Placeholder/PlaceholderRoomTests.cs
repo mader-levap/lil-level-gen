@@ -187,7 +187,8 @@ public sealed class PlaceholderRoomTests
       Assert.True(types.TryGetValue("debug.geo.wall.thick", out var thickWall)
         && thickWall is { Kind: EnBoundaryKind.Wall, Thickness: 0.5f } && thickWall.Flags == flags, "Thick wall type missing or wrong.");
       Assert.True(types.Count == 3, $"Boundary types: {string.Join(", ", types.Keys)}.");
-      string[] expectedFinishes = ["debug.fin.wallpaper", "debug.fin.ceiling", "debug.fin.floor.wood", "debug.fin.roof", "debug.fin.facade", "debug.fin.fundament"];
+      string[] expectedFinishes =
+        ["debug.fin.wallpaper", "debug.fin.ceiling", "debug.fin.floor.wood", "debug.fin.roof", "debug.fin.facade", "debug.fin.fundament"];
       Assert.True(finishes.SetEquals(expectedFinishes), $"Finishes: {string.Join(", ", finishes)}.");
     }
   }
@@ -457,7 +458,7 @@ public sealed class PlaceholderRoomTests
       // Act: Test the column.
       var actual = PlaceholderRoom.IsAtOrBesideDoor(new PlaceholderRoom.WallColumn(otherWall ? sideWall : doorWall, u), door);
 
-      // Assert: Only the door's column and its neighbours on the same wall are excluded.
+      // Assert: Only the door's column and its neighbors on the same wall are excluded.
       Assert.True(actual == expected, $"Other wall {otherWall}, U {u}: {actual}, expected {expected}.");
     }
   }
@@ -590,7 +591,7 @@ public sealed class PlaceholderRoomTests
 
   #region Joined windows
 
-  /// <summary>Which neighbouring windows become one wide window.</summary>
+  /// <summary>Which neighboring windows become one wide window.</summary>
   public sealed class JoinTests
   {
     /// <summary>The −X wall and the −Y wall of a 10-column room.</summary>
@@ -603,7 +604,7 @@ public sealed class PlaceholderRoomTests
       [new(WallX, 2), new(WallX, 3), new(WallX, 4), new(WallX, 7), new(WallY, 8), new(WallY, 9)];
 
     [Fact]
-    public void PickJoins_WithFullChance_JoinsEveryNeighbourPairOnOneWall()
+    public void PickJoins_WithFullChance_JoinsEveryNeighborPairOnOneWall()
     {
       // Act: Join with certainty.
       var joins = PlaceholderRoom.PickJoins(new SeededRandom(1), Columns, 1f);
@@ -634,7 +635,7 @@ public sealed class PlaceholderRoomTests
     }
 
     [Fact]
-    public void CompletedMaps_JoinOnlyNeighbourWindows_AndSometimesLeaveNeighboursApart()
+    public void CompletedMaps_JoinOnlyNeighborWindows_AndSometimesLeaveNeighborsApart()
     {
       var joinedPairs = 0;
       var separatePairs = 0;
@@ -644,23 +645,24 @@ public sealed class PlaceholderRoomTests
         var map = CompletedMap(seed);
         var windows = Openings(map, EnOpeningKind.Window);
 
-        // Act: The live links and the neighbour pairs of windows.
+        // Act: The live links and the neighbor pairs of windows.
         var links = MapObjects.Live(map.ObjectLinks).Where(link => link.Kind == EnObjectLinkKind.Joined).ToList();
-        var neighbourPairs = windows.SelectMany(a => windows.Where(b => a.Id < b.Id && ObjectLinkRules.JoinedProblem(a, b) is null), (a, b) => (a.Id, b.Id)).ToList();
+        var neighborPairs = windows.SelectMany(a => windows.Where(b => a.Id < b.Id && ObjectLinkRules.JoinedProblem(a, b) is null), (a, b) => (a.Id, b.Id))
+          .ToList();
 
-        // Assert: Every joined link joins two neighbouring windows.
+        // Assert: Every joined link joins two neighboring windows.
         foreach (var link in links)
         {
           var pair = (Math.Min(link.A.Id, link.B.Id), Math.Max(link.A.Id, link.B.Id));
-          Assert.True(link.A.Kind == EnMapObjectKind.Opening && link.B.Kind == EnMapObjectKind.Opening && neighbourPairs.Contains(pair),
-            $"Seed {seed}: joined link {link.Id} ({link.A}, {link.B}) is not a pair of neighbouring windows.");
+          Assert.True(link.A.Kind == EnMapObjectKind.Opening && link.B.Kind == EnMapObjectKind.Opening && neighborPairs.Contains(pair),
+            $"Seed {seed}: joined link {link.Id} ({link.A}, {link.B}) is not a pair of neighboring windows.");
         }
         joinedPairs += links.Count;
-        separatePairs += neighbourPairs.Count - links.Count;
+        separatePairs += neighborPairs.Count - links.Count;
       }
 
       // Assert: Over the seeds both outcomes occur.
-      Assert.True(joinedPairs > 0 && separatePairs > 0, $"Joined pairs {joinedPairs}, separate neighbour pairs {separatePairs}.");
+      Assert.True(joinedPairs > 0 && separatePairs > 0, $"Joined pairs {joinedPairs}, separate neighbor pairs {separatePairs}.");
     }
   }
 
@@ -674,7 +676,7 @@ public sealed class PlaceholderRoomTests
     /// <summary>Tolerance of float comparisons.</summary>
     private const float Tolerance = 1e-5f;
 
-    /// <summary>Thicknesses of the thin and thick slab types, metres.</summary>
+    /// <summary>Thicknesses of the thin and thick slab types, meters.</summary>
     private const float Thin = 0.2f, Thick = 0.4f;
 
     /// <summary>A 1×2 door on plane X = 0: cell (−1, 0, 0) is in front (side A), cell (0, 0, 0) behind (side B).</summary>
@@ -782,7 +784,7 @@ public sealed class PlaceholderRoomTests
         var room = Room(map);
         var climbs = map.Features.Where(feature => !feature.Removed).ToList();
 
-        // Assert: At most one climb; stairs need a side of StairsMinRoomLength, a ladder both sides of LadderMinRoomSize.
+        // Act/Assert: At most one climb; stairs need a side of StairsMinRoomLength, a ladder both sides of LadderMinRoomSize.
         Assert.True(climbs.Count <= 1, $"Seed {seed}: {climbs.Count} climbs.");
         if (climbs.Count == 0) continue;
         if (climbs[0].Kind == EnFeatureKind.Stairs)
@@ -814,7 +816,7 @@ public sealed class PlaceholderRoomTests
         var direction = stairs.Direction!.Value;
         var (length, width) = StairRules.Extents(box, direction);
 
-        // Assert: A Straight one cell wide, StairsLength long, from the room's floor to the layer above the roof; inside
+        // Act/Assert: A Straight one cell wide, StairsLength long, from the room's floor to the layer above the roof; inside
         // the room's columns, along one of its walls.
         Assert.True(stairs.Shape == EnFeatureShape.Straight && width == PlaceholderRoom.StairsWidth && length == PlaceholderRoom.StairsLength,
           $"Seed {seed}: {stairs.Shape} {length} × {width}.");
@@ -848,13 +850,14 @@ public sealed class PlaceholderRoomTests
         var space = map.Spaces[ladder.SpaceId - 1];
         var box = ladder.Box;
 
-        // Assert: One room column high, from the floor; mounted on a wall face with a boundary.
+        // Act/Assert: One room column high, from the floor; mounted on a wall face with a boundary.
         Assert.True(box.Size == new LilPoint(1, 1, room.Size.Z) && box.Min.Z == room.Min.Z && room.Contains(box), $"Seed {seed}: box {box} in room {room}.");
         Assert.True(ladder.Mount.IsWall() && ladder.Shape == EnFeatureShape.None, $"Seed {seed}: mount {ladder.Mount}, shape {ladder.Shape}.");
         foreach (var cell in box.Cells())
         {
           var (face, _) = FaceAddressing.FaceOf(cell, ladder.Mount);
-          Assert.True(space.GetFace(face).BoundaryType != 0 && space.GetFace(face).Opening == 0, $"Seed {seed}: the ladder's wall face {face} is missing or open.");
+          Assert.True(space.GetFace(face).BoundaryType != 0 && space.GetFace(face).Opening == 0,
+            $"Seed {seed}: the ladder's wall face {face} is missing or open.");
         }
 
         // Assert: One hole on its column's roof face, passable both ways, bound to the ladder.
@@ -884,7 +887,7 @@ public sealed class PlaceholderRoomTests
               var rect = new LilFaceRect(face.Axis, face.Plane, face.Axis == EnDimension.X ? cell.Y : cell.X, cell.Z, 1, 1);
               if (!OnWallPlane(room, rect)) continue;
 
-              // Assert: No opening there.
+              // Act/Assert: No opening there.
               Assert.True(space.GetFace(face).Opening == 0, $"Seed {seed}: an opening in face {face} beside the {climb.Kind} {climb.Box}.");
             }
       }
@@ -901,7 +904,7 @@ public sealed class PlaceholderRoomTests
 
         foreach (var opening in map.Openings)
         {
-          // Assert: A hole has no frame; no other opening's frame reaches into the climb.
+          // Act/Assert: A hole has no frame; no other opening's frame reaches into the climb.
           if (opening.Kind == EnOpeningKind.Hole)
           {
             ladderHoles++;
@@ -937,7 +940,7 @@ public sealed class PlaceholderRoomTests
         var thickness = map.BoundaryTypes[map.Spaces[0].GetFace(face).BoundaryType].Thickness;
         if (thickness == PlaceholderRoom.ThickWallThickness) thick++;
 
-        // Assert: Within its cells, so nothing spills into the room.
+        // Act/Assert: Within its cells, so nothing spills into the room.
         var (cornerMin, cornerMax) = (DrawnFit.ToVector(box.Min), DrawnFit.ToVector(box.Max));
         var slack = new System.Numerics.Vector3(1e-4f);
         Assert.True(System.Numerics.Vector3.Min(min + slack, cornerMin) == cornerMin && System.Numerics.Vector3.Max(max - slack, cornerMax) == cornerMax,
@@ -1015,7 +1018,7 @@ public sealed class PlaceholderRoomTests
       var (wall, u) = (before[0].Wall, before[0].FirstU);
       editor.SetCell(TestMaps.Stairs.Space, PlaceholderRoom.CellBeside(new PlaceholderRoom.WallColumn(wall, u), Room.Min.Z + 1), LilCell.Solid());
 
-      // Act
+      // Act: List the spots again.
       var after = PlaceholderRoom.StairsSpots(editor, TestMaps.Stairs.Space, Room, []);
 
       // Assert: Exactly the spots whose box covers that column of that wall are gone, in the same order otherwise.
@@ -1034,9 +1037,10 @@ public sealed class PlaceholderRoomTests
         Key = "wall", Kind = EnBoundaryKind.Wall, Thickness = 0.15f,
         Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable,
       });
-      editor.FillFaces(TestMaps.Stairs.Space, new LilFaceRect(EnDimension.X, Room.Min.X, Room.Min.Y, Room.Min.Z, Room.Size.Y, Room.Size.Z), new LilFace(wall, 0, 0, 0));
+      editor.FillFaces(TestMaps.Stairs.Space, new LilFaceRect(EnDimension.X, Room.Min.X, Room.Min.Y, Room.Min.Z, Room.Size.Y, Room.Size.Z),
+        new LilFace(wall, 0, 0, 0));
 
-      // Act
+      // Act: List the ladder spots.
       var spots = PlaceholderRoom.LadderSpots(editor, TestMaps.Stairs.Space, Room, []);
 
       // Assert: Some spots, all on that wall: a ladder elsewhere would have nothing to hang on.

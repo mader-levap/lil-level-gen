@@ -6,7 +6,7 @@ namespace LostInLimbo.LevelGen.Tests.Data.Result.Map;
 
 /// <summary>
 /// Tests <see cref="LilSpace"/> and <see cref="SpaceAccessor"/>: sparse reads and raw writes,
-/// coordinate limits, face ownership at max edges, box helpers and the cached accessor.
+/// coordinate limits, face ownership at max edges, box helpers, the cached accessor and chunk revisions.
 /// </summary>
 public sealed class LilSpaceTests
 {
@@ -24,7 +24,7 @@ public sealed class LilSpaceTests
     // Arrange: Empty space.
     var space = new LilSpace();
 
-    // Assert: Defaults inside and outside the limits; nothing allocated.
+    // Act/Assert: Defaults inside and outside the limits; nothing allocated.
     Assert.Equal(default, space.GetCell(new LilPoint(3, -4, 5)));
     Assert.Equal(default, space.GetFace(new LilFaceRef(new LilPoint(3, -4, 5), EnDimension.Z)));
     Assert.Equal(0, space.GetOwner(new LilPoint(3, -4, 5)));
@@ -41,7 +41,7 @@ public sealed class LilSpaceTests
   }
 
   [Fact]
-  public void WriteCell_AllocatesOneChunk_NeighbourOnlyAcrossBorder()
+  public void WriteCell_AllocatesOneChunk_NeighborOnlyAcrossBorder()
   {
     // Arrange: Empty space.
     var space = new LilSpace();
@@ -65,7 +65,7 @@ public sealed class LilSpaceTests
   [InlineData(0, 0, -1)]
   [InlineData(0, 0, -4)]
   [InlineData(0, 0, -5)]
-  public void Writes_AtNegativeCoordinates_RoundTripWithoutTouchingNeighbours(int x, int y, int z)
+  public void Writes_AtNegativeCoordinates_RoundTripWithoutTouchingNeighbors(int x, int y, int z)
   {
     // Arrange: Empty space and a negative cell.
     var space = new LilSpace();
@@ -76,7 +76,7 @@ public sealed class LilSpaceTests
     space.WriteFace(new LilFaceRef(cell, EnDimension.Y), Wall);
     space.WriteOwner(cell, 9);
 
-    // Assert: Read back exactly; the +1 neighbour on each axis is untouched.
+    // Assert: Read back exactly; the +1 neighbor on each axis is untouched.
     Assert.Equal(LilCell.Solid(4), space.GetCell(cell));
     Assert.Equal(Wall, space.GetFace(new LilFaceRef(cell, EnDimension.Y)));
     Assert.Equal(default, space.GetFace(new LilFaceRef(cell, EnDimension.X)));
@@ -155,6 +155,7 @@ public sealed class LilSpaceTests
     Assert.Throws<ArgumentOutOfRangeException>("cell", () => space.WriteCell(new LilPoint(x, y, z), LilCell.Solid()));
     Assert.Throws<ArgumentOutOfRangeException>("cell", () => space.WriteOwner(new LilPoint(x, y, z), 1));
     Assert.Equal(0, space.Geometry.Count);
+    Assert.Equal(0, space.Owners.Count);
   }
 
   [Fact]
@@ -197,7 +198,7 @@ public sealed class LilSpaceTests
   #region Face ownership and box helpers
 
   [Fact]
-  public void PlusFaceOfEdgeCell_IsStoredInNeighbourChunk()
+  public void PlusFaceOfEdgeCell_IsStoredInNeighborChunk()
   {
     // Arrange: Empty space; cell 15 is the last X cell of chunk 0.
     var space = new LilSpace();

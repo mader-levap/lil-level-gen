@@ -9,14 +9,14 @@ public sealed class LibraryInfoTests
   [Fact]
   public void Name_ReturnsExpectedName()
   {
-    // Assert: Library returns the correct name of the library.
+    // Act/Assert: Library returns the correct name of the library.
     Assert.Equal("LostInLimbo.LevelGen", LibraryInfo.Name);
   }
 
   [Fact]
   public void Version_ReturnsVersionInSemanticFormat()
   {
-    // Assert: Version format is d.d.d.
+    // Act/Assert: Version format is d.d.d.
     Assert.Matches(@"^\d+\.\d+\.\d+$", LibraryInfo.Version);
   }
 
@@ -29,7 +29,7 @@ public sealed class LibraryInfoTests
       .InformationalVersion
       .Split('+')[0];
 
-    // Assert: The version given by the library matches the assembly's informational version.
+    // Act/Assert: The version given by the library matches the assembly's informational version.
     Assert.Equal(expectedVersion, LibraryInfo.Version);
   }
 }

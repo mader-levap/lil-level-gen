@@ -16,7 +16,10 @@ namespace LostInLimbo.LevelGen.Tests.Status;
 /// </remarks>
 public sealed class GenerationStatusStoreTests
 {
-  /// <summary>Tests <see cref="GenerationStatusStore.Current"/>, <see cref="GenerationStatusStore.Publish(GenerationStatus)"/> and world pairing in snapshots.</summary>
+  /// <summary>
+  /// Tests <see cref="GenerationStatusStore.Current"/>, <see cref="GenerationStatusStore.Publish"/> and world pairing in
+  /// snapshots.
+  /// </summary>
   [Collection("GenerationStatusStoreTests")]
   public sealed class PublishTests
   {
@@ -26,7 +29,7 @@ public sealed class GenerationStatusStoreTests
       // Arrange: Fresh store.
       var store = new GenerationStatusStore();
 
-      // Assert: Store starts with result None (never ran).
+      // Act/Assert: Store starts with result None (never ran).
       Assert.Equal(EnGenResult.None, store.Current.Result);
       Assert.Null(store.Current.Error);
     }
@@ -68,7 +71,7 @@ public sealed class GenerationStatusStoreTests
       // Arrange: Fresh store and a status that must not expose a world.
       var store = new GenerationStatusStore();
 
-      // Act: Publish without pairing a world (the single-argument overload).
+      // Act: Publish without pairing a world (the world argument is left out).
       store.Publish(new GenerationStatus { Result = EnGenResult.Cancelled });
 
       // Assert: The snapshot carries no world alongside the status.
@@ -78,7 +81,10 @@ public sealed class GenerationStatusStoreTests
     }
   }
 
-  /// <summary>Tests <see cref="GenerationStatusStore.TryBeginRun"/>, <see cref="GenerationStatusStore.TryBeginResume"/> and claim-id bumping.</summary>
+  /// <summary>
+  /// Tests <see cref="GenerationStatusStore.TryBeginRun"/>, <see cref="GenerationStatusStore.TryBeginResume"/>,
+  /// <see cref="GenerationStatusStore.TryRestorePaused"/> and claim-id bumping.
+  /// </summary>
   [Collection("GenerationStatusStoreTests")]
   public sealed class ClaimTests
   {
@@ -299,7 +305,7 @@ public sealed class GenerationStatusStoreTests
     [Fact]
     public void TryBeginRun_AfterPartialRun_ResetsCompletionToZero()
     {
-      // Arrange: Store has a run that was cancelled halfway through.
+      // Arrange: Store has a run that was canceled halfway through.
       var store = new GenerationStatusStore();
       store.Publish(new GenerationStatus { Result = EnGenResult.Cancelled, Completion = 0.5f });
 
@@ -367,7 +373,7 @@ public sealed class GenerationStatusStoreTests
       var claim = store.ClaimId;
       var paused = new GenerationSnapshot(new GenerationStatus { Result = EnGenResult.Paused, Seed = 5 }, new LilWorld());
 
-      // Act
+      // Act: Restore the paused snapshot.
       var restored = store.TryRestorePaused(paused);
 
       // Assert: That very snapshot is published; a clear meant for the previous run is refused, a resume is not.
@@ -387,7 +393,7 @@ public sealed class GenerationStatusStoreTests
       var running = store.CurrentSnapshot;
       var claim = store.ClaimId;
 
-      // Act
+      // Act: Try to restore a paused snapshot over it.
       var restored = store.TryRestorePaused(new GenerationSnapshot(new GenerationStatus { Result = EnGenResult.Paused }, new LilWorld()));
 
       // Assert: Nothing changed.
@@ -522,7 +528,7 @@ public sealed class GenerationStatusStoreTests
     [Fact]
     public void TryPublishIdle_WithStaleClaimId_ReturnsFalse()
     {
-      // Arrange: The caller observed run 1, but run 2 claimed afterwards and finished on its own.
+      // Arrange: The caller observed run 1, but run 2 claimed afterward and finished on its own.
       var store = new GenerationStatusStore();
       Assert.True(store.TryBeginRun(), "TryBeginRun was refused.");
       var staleClaimId = store.ClaimId;

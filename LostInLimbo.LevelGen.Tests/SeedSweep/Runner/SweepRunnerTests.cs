@@ -23,7 +23,7 @@ public sealed class SweepRunnerTests
     WarmupRuns = 0,
   };
 
-  /// <summary>Per-run timeout used by direct warm-up calls.</summary>
+  /// <summary>Per-run timeout of tests that call the runner directly; also how long they wait for a run to stop.</summary>
   private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(SweepOptions.DefaultTimeoutSeconds);
 
   [Fact]
@@ -139,7 +139,7 @@ public sealed class SweepRunnerTests
     var session = StartSlowSession();
     session.Cancel();
 
-    // Act
+    // Act: Wait for it.
     var stopped = SweepRunner.WaitForStop(session, Timeout);
 
     // Assert: The worker is done, not just asked to stop.
@@ -153,10 +153,10 @@ public sealed class SweepRunnerTests
     // Arrange: A slow run that nobody asked to stop.
     var session = StartSlowSession();
 
-    // Act
+    // Act: Look without waiting.
     var stopped = SweepRunner.WaitForStop(session, TimeSpan.Zero);
 
-    // Assert
+    // Assert: It is still running.
     Assert.False(stopped, "A running session counts as stopped.");
 
     // Cleanup: Nothing keeps running after the test.
@@ -170,7 +170,7 @@ public sealed class SweepRunnerTests
     // Arrange: A run far slower than its timeout.
     var config = SlowConfig(LevelGenConfig.Execute(SlowSpec.ToProps()));
 
-    // Act
+    // Act: Generate with the tiny timeout.
     var outcome = SweepRunner.Generate(config, TinyTimeout);
 
     // Assert: Timed out, with the final status of a stopped run and no world.
@@ -201,10 +201,10 @@ public sealed class SweepRunnerTests
     var record = new RunRecord();
     var outcome = new GenerationOutcome(new GenerationStatus { Result = result }, null, timedOut, 0);
 
-    // Act
+    // Act: Check whether the run stopped.
     SweepRunner.CheckStopped(record, outcome);
 
-    // Assert
+    // Assert: An error only for a timed-out run that is still running.
     Assert.Equal(expectError ? ["timeout: still running 10 s after it was canceled; it may distort later timings"] : [], record.Issues);
   }
 
@@ -325,7 +325,7 @@ public sealed class SweepRunnerTests
     // Act: Compare by content.
     var same = SweepRunner.SameContent(world, stepped);
 
-    // Assert: Same content; neither world was changed by the comparison.
+    // Assert: Same content; the comparison left the revisions as they were.
     Assert.True(world.Map.Pieces.Count > 1, "The world should have pieces to reorder.");
     Assert.True(same, "Piece order and revisions should not count.");
     Assert.Equal(world.Map.Revision + 3, stepped.Map.Revision);
@@ -584,9 +584,9 @@ public sealed class SweepRunnerTests
   }
 
   [Fact]
-  public void RunAll_WhenCancelled_ThrowsOperationCanceledException()
+  public void RunAll_WhenCanceled_ThrowsOperationCanceledException()
   {
-    // Arrange: Already cancelled token; warm-up enabled so it is cancelled as well.
+    // Arrange: Already canceled token; warm-up enabled so it is canceled as well.
     using var cancellation = new CancellationTokenSource();
     cancellation.Cancel();
 

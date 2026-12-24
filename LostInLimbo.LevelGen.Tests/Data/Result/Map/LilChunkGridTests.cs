@@ -66,7 +66,7 @@ public sealed class LilChunkGridTests
   [Fact]
   public void LocalIndex_IsXFastestThenYThenZ()
   {
-    // Assert: x + y*16 + z*256, last cell is 1023.
+    // Act/Assert: x + y*16 + z*256, last cell is 1023.
     Assert.Equal(1 + 2 * 16 + 3 * 256, ChunkAddressing.LocalIndex(1, 2, 3));
     Assert.Equal(ChunkAddressing.CellsPerChunk - 1, ChunkAddressing.LocalIndex(15, 15, 3));
   }

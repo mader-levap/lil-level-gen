@@ -10,7 +10,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Map;
 /// <summary>Tests of <see cref="StairRules"/>: the arithmetic, the shape rule, the ends of a box and the rise.</summary>
 public sealed class StairRulesTests
 {
-  /// <summary>Tolerance of metre comparisons.</summary>
+  /// <summary>Tolerance of meter comparisons.</summary>
   private const float Tolerance = 1e-4f;
 
   /// <summary>The run and the length each shape needs.</summary>

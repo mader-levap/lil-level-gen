@@ -267,7 +267,7 @@ internal static class GraphTestCreate
   }
 
   /// <summary>
-  /// Creates a deterministic POI identifier unique per node and slot.
+  /// Creates a Start POI with a deterministic identifier.
   /// </summary>
   /// <param name="nodeIndex">Index of the owning node.</param>
   /// <param name="slot">POI slot on that node.</param>

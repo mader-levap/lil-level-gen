@@ -105,9 +105,9 @@ public sealed class TightBoundsTests
   }
 
   [Fact]
-  public void OfAreas_WhenCancelled_ThrowsOperationCanceledException()
+  public void OfAreas_WhenCanceled_ThrowsOperationCanceledException()
   {
-    // Arrange: Already cancelled token.
+    // Arrange: Already canceled token.
     var map = Create();
     using var cancellation = new CancellationTokenSource();
     cancellation.Cancel();

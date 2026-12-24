@@ -51,7 +51,7 @@ public sealed class FaceAddressingTests
   [Fact]
   public void Opposite_SwapsSides()
   {
-    // Assert: A and B swap; undefined throws.
+    // Act/Assert: A and B swap; undefined throws.
     Assert.Equal(EnFaceSide.B, FaceAddressing.Opposite(EnFaceSide.A));
     Assert.Equal(EnFaceSide.A, FaceAddressing.Opposite(EnFaceSide.B));
     Assert.Throws<ArgumentOutOfRangeException>(() => FaceAddressing.Opposite((EnFaceSide)2));
@@ -118,7 +118,7 @@ public sealed class FaceAddressingTests
   [InlineData(EnMount.Ceiling, EnMount.Floor, 0, 0, 1)]
   public void PlusFaceOfCell_IsMinusFaceOfNextCell(EnMount plus, EnMount minus, int dx, int dy, int dz)
   {
-    // Arrange: A cell and its plus neighbour.
+    // Arrange: A cell and its plus neighbor.
     var cell = new LilPoint(-1, -1, -1);
     var next = new LilPoint(cell.X + dx, cell.Y + dy, cell.Z + dz);
 

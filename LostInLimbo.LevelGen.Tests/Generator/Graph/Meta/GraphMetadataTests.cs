@@ -681,7 +681,7 @@ public sealed class GraphMetadataTests
   /// </summary>
   public sealed class ScalingTests
   {
-    /// <summary>Time budget for one metadata pass on the ladder graphs below.</summary>
+    /// <summary>Time budget for one metadata pass on the graphs below.</summary>
     private static readonly TimeSpan PassTimeout = TimeSpan.FromSeconds(2);
 
     /// <summary>Number of rungs of the ladder graph; two nodes per rung.</summary>
@@ -696,11 +696,11 @@ public sealed class GraphMetadataTests
     /// <summary>
     /// Builds a 2 x <see cref="LadderRungs"/> ladder: two rails of open passages joined by a
     /// rung at every step, so most nodes are reachable along many different paths. Node 1
-    /// holds the start POI; with <paramref name="withGoals"/> every other node holds an
-    /// optional goal POI that no passage requires. With <paramref name="withConditions"/>
-    /// node 2 holds a solution and the last rung requires it.
+    /// holds the start POI; with <paramref name="withConditions"/> node 2 holds a
+    /// solution and the last rung requires it. With <paramref name="withGoals"/> every node
+    /// left without a POI holds an optional goal POI that no passage requires.
     /// </summary>
-    /// <param name="withGoals">Whether every non-start node gets an unrequired optional goal POI.</param>
+    /// <param name="withGoals">Whether every node without another POI gets an unrequired optional goal POI.</param>
     /// <param name="withConditions">Whether one solution POI and one conditional passage are added.</param>
     /// <returns>The ladder graph with deterministic identifiers.</returns>
     private static LilGraph CreateLadderGraph(bool withGoals, bool withConditions)

@@ -10,7 +10,7 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Map.Realizers;
 /// </summary>
 public sealed class HoleSidesTests
 {
-  /// <summary>Thicknesses, metres.</summary>
+  /// <summary>Thicknesses, meters: the slab with the hole, the panels crossing its plane, and a thin one of those.</summary>
   private const float Holed = 0.4f, Crossing = 0.5f, Thin = 0.2f;
 
   /// <summary>A scene: the slab, its missing faces, the panels crossing its plane, and the sides expected to be found when short enough.</summary>
@@ -48,7 +48,8 @@ public sealed class HoleSidesTests
     ["one wall leads to the corner"] = new(Around(2, 2), Hole(2, 2), Corner()[..2]),
     ["a wall stands on the other side"] = new(Around(2, 2), Hole(2, 2), [.. Corner(), Y(2, 2, -1), Y(3, 2, -1)]),
     ["a wall stands on part of a side"] = new(Around(2, 2), Hole(2, 2), [.. Corner(), Y(3, 2, -1)], OnX(2, 2)),
-    ["posts at two corners"] = new(Around(2, 2), Hole(2, 2), [.. Corner(), X(4, 0, -1), X(4, 1, -1), Y(4, 2, -1), Y(5, 2, -1)], OnX(2, 2), OnY(2, 2), OnX(4, 2)),
+    ["posts at two corners"] =
+    new(Around(2, 2), Hole(2, 2), [.. Corner(), X(4, 0, -1), X(4, 1, -1), Y(4, 2, -1), Y(5, 2, -1)], OnX(2, 2), OnY(2, 2), OnX(4, 2)),
     ["no walls"] = new(Around(2, 2), Hole(2, 2), []),
     ["inner corner of the outline"] = new([.. SlabOn(0, 4, 4)], Hole(2, 2), Corner()),
   };
@@ -77,7 +78,8 @@ public sealed class HoleSidesTests
       map.Build(scene.Slab, scene.Gaps.ToHashSet(), variant % 2 != 0, Holed);
       map.Build(scene.Walls, new HashSet<LilFaceRef>(), false, Crossing);
       // A side up to 4 long, up to 3 where it runs up and down.
-      var expected = scene.Sides.Where(side => side.Length <= (map.Axis(side[0].Axis == EnDimension.X ? EnDimension.Y : EnDimension.X) == EnDimension.Z ? 3 : 4))
+      var expected = scene.Sides.Where(side =>
+        side.Length <= (map.Axis(side[0].Axis == EnDimension.X ? EnDimension.Y : EnDimension.X) == EnDimension.Z ? 3 : 4))
         .SelectMany(side => side).ToHashSet();
 
       for (var y = -1; y <= 11; y++)

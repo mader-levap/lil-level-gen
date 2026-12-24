@@ -13,7 +13,7 @@ public sealed class SceneBoxTests
   [Fact]
   public void Turned_Once_TakesXToYWithItsFinish()
   {
-    // Act
+    // Act: A quarter turn.
     var turned = Box.Turned(1);
 
     // Assert: (x, y) goes to (−y, x).
@@ -24,7 +24,9 @@ public sealed class SceneBoxTests
   [InlineData(4, 0)]
   [InlineData(-1, 3)]
   [InlineData(6, 2)]
-  public void Turned_WholeTurns_DoNotMatter(int turns, int same) => Assert.Equal(Box.Turned(same), Box.Turned(turns));
+  public void Turned_WholeTurns_DoNotMatter(int turns, int same) =>
+    // Act/Assert: Quarter turns that differ by a multiple of four give the same box.
+    Assert.Equal(Box.Turned(same), Box.Turned(turns));
 
   [Theory]
   [InlineData(EnPieceSides.MinX, EnPieceSides.MinY)]
@@ -35,24 +37,24 @@ public sealed class SceneBoxTests
   [InlineData(EnPieceSides.MaxZ, EnPieceSides.MaxZ)]
   public void Turned_Once_TakesHiddenSidesAlong(EnPieceSides side, EnPieceSides expected)
   {
-    // Act
+    // Act: A quarter turn of the box with that side hidden.
     var turned = (Box with { HiddenSides = side }).Turned(1);
 
-    // Assert
+    // Assert: The hidden side turned with the box.
     Assert.True(turned.HiddenSides == expected, $"{side} went to {turned.HiddenSides}.");
   }
 
   [Fact]
   public void BoxFile_ReadsBackWhatItWrote()
   {
-    // Arrange
+    // Arrange: Two scenes, not in alphabetical order.
     var scenes = new Dictionary<string, IReadOnlyList<SceneBox>> { ["b"] = [Box, Box.Turned(1)], ["a"] = [Box.WithFinish("window")] };
 
-    // Act
+    // Act: Write them and read them back.
     var text = BoxFile.Write(scenes);
     var read = BoxFile.Read(text);
 
-    // Assert
+    // Assert: The same boxes, with the scenes written in alphabetical order.
     Assert.True(read.Count == 2, "Both scenes are there.");
     foreach (var (name, boxes) in scenes) Assert.True(boxes.SequenceEqual(read[name]), $"Scene {name} came back changed.");
     Assert.StartsWith("a ", text);
@@ -64,10 +66,10 @@ public sealed class SceneBoxTests
   [InlineData("a Panel 1 2 x 4 5 6 wall wall wall")]
   public void BoxFile_BadLine_ThrowsWithItsNumber(string line)
   {
-    // Arrange: one good line before the bad one.
+    // Arrange: One good line before the bad one.
     var good = BoxFile.Write(new Dictionary<string, IReadOnlyList<SceneBox>> { ["a"] = [Box] });
 
-    // Act/Assert: the error names line 2.
+    // Act/Assert: The error names line 2.
     Assert.Contains("Line 2", Assert.Throws<FormatException>(() => BoxFile.Read(good + line)).Message);
   }
 }

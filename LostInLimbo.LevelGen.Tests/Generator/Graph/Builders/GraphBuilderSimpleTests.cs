@@ -211,7 +211,7 @@ public sealed class GraphBuilderSimpleTests
       // Act: Same caps as above.
       var graph = BuildDenseWithCaps(maxExtraDegree: 5, maxExtraDegreeStar: 4);
 
-      // Assert: The extras threshold is honoured, not silently clamped to the skeleton cap.
+      // Assert: The extras threshold is honored, not silently clamped to the skeleton cap.
       var degrees = GraphTestSupport.GetDegrees(graph);
       Assert.Contains(degrees.Values, degree => degree == 5);
       Assert.All(graph.Nodes, node => Assert.Equal(5, node.MaxEdges));
@@ -781,7 +781,7 @@ public sealed class GraphBuilderSimpleTests
       // Arrange: The default instance should be valid.
       var config = CnfGraphBuilderSimple.Default;
 
-      // Assert: No exception is thrown.
+      // Act/Assert: No exception is thrown.
       config.Validate();
     }
 
@@ -795,7 +795,7 @@ public sealed class GraphBuilderSimpleTests
       // never catch - is invalid.
       var config = CnfGraphBuilderSimple.Default with { ChokepointChance = chance };
 
-      // Assert: Validation rejects the value.
+      // Act/Assert: Validation rejects the value.
       Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderSimple.ChokepointChance), () => config.Validate());
     }
 
@@ -806,7 +806,7 @@ public sealed class GraphBuilderSimpleTests
       // Arrange: A negative extra-degree cap is invalid.
       var config = CnfGraphBuilderSimple.Default with { MaxExtraDegree = maxExtraDegree };
 
-      // Assert: Validation rejects the value.
+      // Act/Assert: Validation rejects the value.
       Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderSimple.MaxExtraDegree), () => config.Validate());
     }
 
@@ -820,7 +820,7 @@ public sealed class GraphBuilderSimpleTests
       // eligibility window (degree >= 1 && degree < cap) is empty at a cap of 1.
       var config = CnfGraphBuilderSimple.Default with { MaxExtraDegreeStar = maxExtraDegreeStar };
 
-      // Assert: Validation rejects the value.
+      // Act/Assert: Validation rejects the value.
       Assert.Throws<ArgumentOutOfRangeException>(nameof(CnfGraphBuilderSimple.MaxExtraDegreeStar), () => config.Validate());
     }
 
@@ -832,7 +832,7 @@ public sealed class GraphBuilderSimpleTests
       // Arrange: The inclusive endpoints of the allowed probability range.
       var config = CnfGraphBuilderSimple.Default with { ChokepointChance = chance };
 
-      // Assert: The boundary value is inside the allowed range.
+      // Act/Assert: The boundary value is inside the allowed range.
       config.Validate();
     }
 
@@ -846,7 +846,7 @@ public sealed class GraphBuilderSimpleTests
         MaxExtraDegreeStar = 2,
       };
 
-      // Assert: The boundary values are inside the allowed ranges.
+      // Act/Assert: The boundary values are inside the allowed ranges.
       config.Validate();
     }
   }

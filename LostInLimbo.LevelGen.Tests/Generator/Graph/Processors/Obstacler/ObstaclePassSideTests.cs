@@ -191,7 +191,7 @@ public sealed class ObstaclePassSideTests
     [Fact]
     public void Scan_WithInvalidPockets_ListsNothing()
     {
-      // Arrange: Goal next to the exit at the chain end - the only pocket around it holds the exit.
+      // Arrange: Goal in the exit node at the chain end - the only pocket around it holds the exit.
       var besideExit = CreateLevel(4, 1, 4, new Passage(1, 2), new Passage(2, 3), new Passage(3, 4), new Passage(3, 4));
       AddGoal(besideExit, 4);
 
@@ -388,12 +388,13 @@ public sealed class ObstaclePassSideTests
     [Fact]
     public void Execute_WhenOnlyPocketsCouldHoldTheSolution_PlacesNothing()
     {
-      // Arrange: Start and exit share the secret node 2; goal leaf 3 is the only pocket.
+      // Arrange: Start and exit share the secret node 2; goal leaf 3 is the only pocket. Node 1 is reachable
+      // only over a secret passage and node 2 is secret, so neither can hold a solution.
       var graph = CreateLevel(3, 2, 2, new Passage(1, 2, Secret: true), new Passage(2, 3));
       MarkSecret(graph, 2);
       AddGoal(graph, 3);
 
-      // Act: Node 1 is reachable only over a secret passage and node 2 is secret, so neither can hold a solution.
+      // Act: Run the pass with a budget of one obstacle.
       var placed = CreatePass(graph).Execute(1);
 
       // Assert: The pocket stays open and the graph is untouched.
@@ -415,9 +416,9 @@ public sealed class ObstaclePassSideTests
     }
 
     [Fact]
-    public void Execute_WhenCancelled_ThrowsOperationCanceledException()
+    public void Execute_WhenCanceled_ThrowsOperationCanceledException()
     {
-      // Arrange: A pocket to lock and a token cancelled up front.
+      // Arrange: A pocket to lock and a token canceled up front.
       var graph = CreateLevel(4, 1, 3, new Passage(1, 2), new Passage(2, 3), new Passage(2, 4));
       AddGoal(graph, 4);
       using var source = new CancellationTokenSource();

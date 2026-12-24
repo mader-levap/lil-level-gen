@@ -178,7 +178,7 @@ public sealed class ProcNodeStyleTests
     [Fact]
     public void Execute_ProducesVariedGroupCountsAcrossSeeds()
     {
-      // Arrange: Same structure, many seeds; the counts are a random split of the run.
+      // Arrange: Same structure, many seeds; the group sizes are a random split of the nodes.
       var distributions = new HashSet<string>();
       for (var seed = 0; seed < 40; seed++)
       {
@@ -195,7 +195,7 @@ public sealed class ProcNodeStyleTests
         distributions.Add(string.Join(",", sizes));
       }
 
-      // Assert: The split is seed-driven rather than always an even three-way split.
+      // Assert: The split is seed-driven rather than the same for every seed.
       Assert.True(distributions.Count > 1, $"Expected varied splits, got: {string.Join(" | ", distributions)}");
     }
   }
@@ -283,7 +283,7 @@ public sealed class ProcNodeStyleTests
       // Act: Style the graph.
       new ProcNodeStyle(graph, CnfProcNodeStyleOpt.Default, Seed).Execute();
 
-      // Assert: Backwards growth being impossible does not leave nodes ungrouped.
+      // Assert: Backward growth being impossible does not leave nodes ungrouped.
       Assert.All(graph.Nodes, node => Assert.NotNull(node.Style.Group));
       Assert.Equal(3, graph.Nodes.Select(node => node.Style.Group).Distinct().Count());
     }
@@ -431,12 +431,12 @@ public sealed class ProcNodeStyleTests
   /// <returns>Contiguity in <c>[0, 1]</c>; 1 means every group is fully connected.</returns>
   private static double MeasureContiguity(LilGraph graph)
   {
-    // Build undirected neighbours; direction does not matter for structural contiguity.
-    var neighbours = new List<int>[graph.Nodes.Count];
+    // Build undirected neighbors; direction does not matter for structural contiguity.
+    var neighbors = new List<int>[graph.Nodes.Count];
     var indexById = new Dictionary<Guid, int>();
     for (var i = 0; i < graph.Nodes.Count; i++)
     {
-      neighbours[i] = new List<int>();
+      neighbors[i] = new List<int>();
       indexById[graph.Nodes[i].Id] = i;
     }
 
@@ -444,8 +444,8 @@ public sealed class ProcNodeStyleTests
     {
       var from = indexById[edge.From];
       var to = indexById[edge.To];
-      neighbours[from].Add(to);
-      neighbours[to].Add(from);
+      neighbors[from].Add(to);
+      neighbors[to].Add(from);
     }
 
     // Find the largest same-group component of every group.
@@ -465,7 +465,7 @@ public sealed class ProcNodeStyleTests
       {
         var current = queue.Dequeue();
         size++;
-        foreach (var next in neighbours[current])
+        foreach (var next in neighbors[current])
         {
           if (visited[next] || groups[next] != groups[start]) continue;
           visited[next] = true;

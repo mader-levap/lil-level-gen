@@ -9,7 +9,7 @@ namespace LostInLimbo.LevelGen.Tests.Prop;
 
 /// <summary>
 /// Soak test for <see cref="ConfigGenerator"/>: sweeps every difficulty step the game
-/// exposes (0 through 9) with a thousand seeded generations each, asserting that every
+/// exposes (0 through 9) with 1024 seeded generations each, asserting that every
 /// generated configuration validates end to end and stays inside the resolver's
 /// difficulty-driven ranges. All runs are deterministic; a failing (difficulty, seed)
 /// pair reproduces the exact configuration. After each sweep the collected samples are
@@ -80,7 +80,7 @@ public sealed class ConfigGeneratorStressTests
     for (int i = 0; i < GenerationsPerDifficulty; i++)
     {
       // Arrange: Unique supporting seed per (difficulty, iteration) so the sweep covers
-      // a thousand distinct draw streams and any failure is exactly reproducible.
+      // 1024 distinct draw streams and any failure is exactly reproducible.
       long seed = (long)difficulty * GenerationsPerDifficulty + i;
       var generator = new ConfigGenerator(
         new PropMain { TextSeed = TextSeed, Difficulty = difficulty, ManyThemes = true },
@@ -210,11 +210,11 @@ public sealed class ConfigGeneratorStressTests
   /// <param name="GoalAmount">Mandatory objective POI count.</param>
   /// <param name="OptGoalAmount">Optional objective POI count.</param>
   /// <param name="SecretsAmount">Secret node count.</param>
-  /// <param name="BuilderVar0">First picked builder's banded Max* variable; -1 when unused.</param>
-  /// <param name="BuilderVar1">Second picked builder's banded Max* variable; -1 when unused.</param>
-  /// <param name="BuilderVar2">Third picked builder's banded Max* variable; -1 when unused.</param>
-  /// <param name="BuilderVar3">Fourth picked builder's banded Max* variable; -1 when unused.</param>
-  /// <param name="BuilderVar4">Fifth picked builder's banded Max* variable; -1 when unused.</param>
+  /// <param name="BuilderVar0">The picked builder's first banded Max* variable; -1 when unused.</param>
+  /// <param name="BuilderVar1">Its second banded Max* variable; -1 when unused.</param>
+  /// <param name="BuilderVar2">Its third banded Max* variable; -1 when unused.</param>
+  /// <param name="BuilderVar3">Its fourth banded Max* variable; -1 when unused.</param>
+  /// <param name="BuilderVar4">Its fifth banded Max* variable; -1 when unused.</param>
   private readonly record struct GraphSignature(
     EnGraphBuilder Builder,
     int Size,
@@ -232,8 +232,8 @@ public sealed class ConfigGeneratorStressTests
   /// <summary>
   /// Builds the diversity signature of a graph from its integer and enum variables.
   /// The picked builder's Max* caps are banded (0=Low, 1=Mid, 2=High); unused slots are
-  /// -1 so they can never collide with a real Low band. Band edges: each default sits
-  /// mid-band, and a plus/minus one wobble around a default stays inside its band.
+  /// -1 so they can never collide with a real Low band. Band edges: every default lies in
+  /// the Mid band.
   /// </summary>
   /// <param name="graph">Graph configuration; its builder sub-config must be populated (validated beforehand).</param>
   /// <returns>Structural signature carrying only the table's non-float variables.</returns>
@@ -304,7 +304,8 @@ public sealed class ConfigGeneratorStressTests
   /// </para>
   /// <para>
   /// <c>(x.xxx normalized)</c>: Measures evenness.
-  ///  1.0 = the unique signatures appeared equally often. A low value would mean a few signatures dominate despite many being seen.
+  /// 1.0 = the unique signatures appeared equally often. A low value would mean a few signatures dominate despite many
+  /// being seen.
   /// </para>
   /// </remarks>
   /// <param name="total">Number of generations in the sweep.</param>

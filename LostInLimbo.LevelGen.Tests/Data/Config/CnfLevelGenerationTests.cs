@@ -45,7 +45,7 @@ public sealed class CnfLevelGenerationTests
     // Arrange: Config without the optional debug section (its default state).
     var config = CnfLevelGeneration.Default;
 
-    // Assert: The debug section is optional, so a missing one is valid.
+    // Act/Assert: The debug section is optional, so a missing one is valid.
     Assert.Null(config.Debug);
     config.Validate();
   }

@@ -9,8 +9,8 @@ using LostInLimbo.LevelGen.Tests.Generator.Graph;
 namespace LostInLimbo.LevelGen.Tests.Prop.Resolvers.Graph;
 
 /// <summary>
-/// Tests relative-size option resolution: pinned draws, validity, the square-root step bound and the diversity of the profile roll.
-/// Determinism is in <see cref="ResolverContractTests"/>.
+/// Tests relative-size option resolution: pinned draws, validity, the square-root step bound, the diversity of the
+/// profile roll and use in graph generation. Determinism is in <see cref="ResolverContractTests"/>.
 /// </summary>
 public sealed class ProcRelSizeResolverTests
 {

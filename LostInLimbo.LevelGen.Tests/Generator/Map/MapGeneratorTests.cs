@@ -55,6 +55,9 @@ public sealed class MapGeneratorTests
     /// <summary>Area id and stage at each call, in call order.</summary>
     public List<(int AreaId, int Stage)> Calls { get; } = [];
 
+    /// <summary>Map revision seen by the last root build; -1 before it.</summary>
+    public long RootRevision { get; private set; } = -1;
+
     /// <summary>Number of root builds.</summary>
     public int RootBuilds { get; private set; }
 
@@ -62,7 +65,11 @@ public sealed class MapGeneratorTests
     public override string Name => ProbeName;
 
     /// <inheritdoc/>
-    public override void BuildRoot(MapBuildContext context) => RootBuilds++;
+    public override void BuildRoot(MapBuildContext context)
+    {
+      RootBuilds++;
+      RootRevision = context.Editor.Map.Revision;
+    }
 
     /// <inheritdoc/>
     public override void ExpandArea(MapBuildContext context, LilMapArea area)
@@ -359,7 +366,7 @@ public sealed class MapGeneratorTests
       // Act: Another step.
       var result = generator.ExecuteStep();
 
-      // Assert: Success; only the step count changed (no pieces: realization is the caller's job).
+      // Assert: Success, and the map is unchanged (no pieces: realization is the caller's job).
       Assert.True(result.Outcome == EnGenerationOutcome.Success, $"Outcome: {result.Outcome}.");
       DeepAssert.Equal(before.Map, world.Map);
       Assert.True(world.Map.Pieces.Count == 0, $"{world.Map.Pieces.Count} pieces.");
@@ -419,14 +426,16 @@ public sealed class MapGeneratorTests
     [Fact]
     public void ExecuteStep_OnEmptyMap_RaisesRevisionBeforeRootBuild()
     {
-      // Arrange: Fresh world with the probe root builder.
+      // Arrange: Fresh world and a probe root builder that notes the revision it sees.
       var world = new LilWorld();
+      var builder = new ProbeBuilder();
 
       // Act: The root step.
-      ProbeGenerator(world, new ProbeBuilder()).ExecuteStep();
+      ProbeGenerator(world, builder).ExecuteStep();
 
-      // Assert: Revision 1.
+      // Assert: Revision 1, already while the root was built.
       Assert.True(world.Map.Revision == 1, $"Revision {world.Map.Revision}.");
+      Assert.True(builder.RootRevision == 1, $"Revision at the root build: {builder.RootRevision}.");
     }
   }
 

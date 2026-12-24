@@ -76,7 +76,8 @@ public sealed class MissingBlocksTests
     var plan = new PlatformPlan(Plans[name]);
     var panels = new List<(LilFaceRef Face, float Thickness)>();
     foreach (var position in plan.Positions)
-    foreach (var face in new[] { new LilFaceRef(position, EnDimension.Z), new LilFaceRef(position.Move(EnDimension.Z, -1), EnDimension.X), new LilFaceRef(position.Move(EnDimension.Z, -1), EnDimension.Y) })
+    foreach (var face in new[] { new LilFaceRef(position, EnDimension.Z), new LilFaceRef(position.Move(EnDimension.Z, -1), EnDimension.X),
+      new LilFaceRef(position.Move(EnDimension.Z, -1), EnDimension.Y) })
     {
       var half = NotchFillers.PanelHalf(plan.Map, plan.Space.GetFace(face));
       if (half > 0) panels.Add((face, 2 * half));

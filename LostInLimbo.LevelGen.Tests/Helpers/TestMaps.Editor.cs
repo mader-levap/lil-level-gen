@@ -130,7 +130,10 @@ internal static partial class TestMaps
       editor.AddSpace();
       editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = Solid, Thickness = 0.2f });
       editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "brick", Kind = EnBoundaryKind.Wall, Flags = SolidMountable, Thickness = 0.2f });
-      editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "railing", Kind = EnBoundaryKind.Railing, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.1f });
+      editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "railing", Kind = EnBoundaryKind.Railing, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.1f,
+      });
       editor.AddArea(new LilAreaSpec { SpaceId = 1 });
       editor.AddArea(new LilAreaSpec { SpaceId = 1 });
       editor.FillOwners(1, Box(0, 0, 0, 3, 3, 1), Hall);

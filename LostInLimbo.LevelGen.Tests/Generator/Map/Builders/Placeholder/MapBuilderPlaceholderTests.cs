@@ -159,7 +159,7 @@ public sealed class MapBuilderPlaceholderTests
     }
 
     [Fact]
-    public void ExpandOutside_InsideIsCentredSizedAndOnBottomLayer()
+    public void ExpandOutside_InsideIsCenteredSizedAndOnBottomLayer()
     {
       // Arrange: Sizes seen over the seed sweep.
       var sizesX = new HashSet<int>();
@@ -170,14 +170,14 @@ public sealed class MapBuilderPlaceholderTests
         // Act: Root step and outside expansion.
         var world = WorldAfter(steps: 2, seed);
 
-        // Assert: Size in range, centred (rounded down), on the bottom layer, at least 1 cell of margin.
+        // Assert: Size in range, centered (rounded down), on the bottom layer, at least 1 cell of margin.
         var bounds = world.Map.Areas[1].Bounds;
         Assert.True(bounds is not null, $"Seed {seed}: inside owns no cells.");
         var box = bounds.Value;
         var outside = ExpectedOutsideBox;
         Assert.True(box.Size.X is >= 4 and <= 8 && box.Size.Y is >= 4 and <= 8 && box.Size.Z == 3, $"Seed {seed}: size {box.Size}.");
         Assert.True(box.Min.X == outside.Min.X + (outside.Size.X - box.Size.X) / 2
-          && box.Min.Y == outside.Min.Y + (outside.Size.Y - box.Size.Y) / 2, $"Seed {seed}: min {box.Min} not centred.");
+          && box.Min.Y == outside.Min.Y + (outside.Size.Y - box.Size.Y) / 2, $"Seed {seed}: min {box.Min} not centered.");
         Assert.True(box.Min.Z == outside.Min.Z, $"Seed {seed}: min Z {box.Min.Z} not on the bottom layer.");
         var (max, outsideMax) = (MaxCell(box), MaxCell(outside));
         Assert.True(box.Min.X > outside.Min.X && box.Min.Y > outside.Min.Y && max.X < outsideMax.X && max.Y < outsideMax.Y,
@@ -200,7 +200,7 @@ public sealed class MapBuilderPlaceholderTests
       foreach (var sizeX in sizes)
         foreach (var sizeY in sizes)
         {
-          // Act: Centre the room in the outside box.
+          // Act: Center the room in the outside box.
           var box = MapBuilderPlaceholder.InsideBox(MapBuilderPlaceholder.OutsideBox, sizeX, sizeY);
           var missing = AxesWithoutChunkCrossing(box);
 
@@ -299,7 +299,8 @@ public sealed class MapBuilderPlaceholderTests
       // progress never drops and ends at 1.
       Assert.True(complete.SequenceEqual([false, false, false, true]), $"Completion: {string.Join(", ", complete)}.");
       Assert.True(world.Map.Areas[1].State == EnAreaState.Finalized, $"Inside state: {world.Map.Areas[1].State}.");
-      Assert.True(world.Map.Pieces.Count == 0 && world.Map.RealizedRevision == -1, $"{world.Map.Pieces.Count} pieces, realized at {world.Map.RealizedRevision}.");
+      Assert.True(world.Map.Pieces.Count == 0 && world.Map.RealizedRevision == -1,
+        $"{world.Map.Pieces.Count} pieces, realized at {world.Map.RealizedRevision}.");
       Assert.True(world.Stats.Steps == 4, $"Steps: {world.Stats.Steps}.");
       Assert.True(progress[^1] == 1f, $"Final progress: {progress[^1]}.");
       Assert.True(progress.Zip(progress.Skip(1), (before, after) => after >= before).All(rises => rises),
@@ -361,7 +362,8 @@ public sealed class MapBuilderPlaceholderTests
         Assert.True(map.Openings.Count >= 2, $"Seed {seed}: {map.Openings.Count} openings.");
         var doors = map.Openings.Count(opening => opening.Kind == EnOpeningKind.Doorway);
         var paths = map.Entities.Count(entity => IsPathKey(map.Strings[map.EntityTypes[entity.Type].Key]));
-        Assert.True((paths >= 1) == (doors + map.Features.Count >= 2) && map.Entities.Count == doors + map.Features.Count + paths && map.Entities.All(entity => entity.Kind == EnEntityKind.Reserve
+        Assert.True((paths >= 1) == (doors + map.Features.Count >= 2) && map.Entities.Count == doors + map.Features.Count + paths
+          && map.Entities.All(entity => entity.Kind == EnEntityKind.Reserve
           && IsStepThreeKey(map.Strings[map.EntityTypes[entity.Type].Key])),
           $"Seed {seed}: entities {string.Join(", ", map.Entities.Select(entity => map.Strings[map.EntityTypes[entity.Type].Key]))}, "
           + $"{doors} doors, {map.Features.Count} climbs, {paths} paths.");
@@ -443,7 +445,8 @@ public sealed class MapBuilderPlaceholderTests
         Assert.True(realized && map.RealizedRevision == 4 && map.Revision == 5, $"Seed {seed}: realized {map.RealizedRevision}, revision {map.Revision}.");
         foreach (var piece in map.Pieces)
         {
-          var key = LilSpace.ChunkKeyOf(new LilPoint((int)MathF.Floor(piece.Position.X), (int)MathF.Floor(piece.Position.Y), (int)MathF.Floor(piece.Position.Z)));
+          var key = LilSpace.ChunkKeyOf(new LilPoint((int)MathF.Floor(piece.Position.X), (int)MathF.Floor(piece.Position.Y),
+            (int)MathF.Floor(piece.Position.Z)));
           Assert.True(space.TryGetChunkRevision(key, out var revision) && revision == 4, $"Seed {seed}: chunk {key} at {revision}.");
         }
         Assert.True(MapCompare.StaleChunks(map).Count == 0, $"Seed {seed}: stale {string.Join(", ", MapCompare.StaleChunks(map))}.");

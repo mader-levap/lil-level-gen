@@ -12,10 +12,10 @@ public sealed class OpeningTrimsTests
 {
   #region Helpers
 
-  /// <summary>Tolerance of trim comparisons, metres.</summary>
+  /// <summary>Tolerance of trim comparisons, meters.</summary>
   private const float Tolerance = 1e-5f;
 
-  /// <summary>Thicknesses of the test boundary types, metres.</summary>
+  /// <summary>Thicknesses of the test boundary types, meters.</summary>
   private const float Thin = 0.15f, Thick = 0.5f, FloorSlab = 0.4f, CeilingSlab = 0.6f;
 
   /// <summary>A map with one space owning cells −8..7 on every axis, boundary types of each test thickness, and an editor.</summary>

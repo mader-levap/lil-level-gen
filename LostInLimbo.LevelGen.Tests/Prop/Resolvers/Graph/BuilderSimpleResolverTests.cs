@@ -22,8 +22,8 @@ public sealed class BuilderSimpleResolverTests
     // Act: Resolve simple builder options from a known stream.
     var config = CreateResolver(42).Execute();
 
-    // Assert: The value matches the pinned draw, so the resolver salt and stream order
-    // cannot silently change, and it stays inside the planned randomization range.
+    // Assert: Values match the pinned draws, so the resolver salt and stream order
+    // cannot silently change, and each stays inside its planned randomization range.
     Assert.Equal(0.635094225f, config.ChokepointChance);
     Assert.InRange(config.ChokepointChance, 0.2f, 0.95f);
     Assert.Equal(3, config.MaxExtraDegree);

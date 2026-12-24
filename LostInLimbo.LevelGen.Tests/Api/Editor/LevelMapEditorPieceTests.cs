@@ -21,8 +21,8 @@ public sealed class LevelMapEditorPieceTests
   private const long Seed = 1;
 
   /// <summary>
-  /// Spaces 1 and 2; area 1 owning cells (0..1, 0..1, 0) of space 1; marker entity 1 (claims nothing) in cell (0, 0, 0);
-  /// a slab boundary type. Not realized.
+  /// Spaces 1 and 2; area 1 owning cells (0..1, 0..1, 0) of space 1; marker entity 1 (claims nothing) in cell (0, 0, 0).
+  /// Not realized.
   /// </summary>
   private static LevelMapEditor NewEditor()
   {
@@ -32,7 +32,10 @@ public sealed class LevelMapEditorPieceTests
     var area = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.room"] });
     editor.FillOwners(1, new LilBox(new LilPoint(0, 0, 0), new LilPoint(2, 2, 1)), area);
     var marker = editor.AddEntityType(new LilEntityTypeSpec { Key = "marker" });
-    editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Marker, Type = marker, SpaceId = 1, Anchor = new LilPoint(0, 0, 0), Position = new Vector3(0.5f, 0.5f, 0.5f) });
+    editor.AddEntity(new LilEntitySpec
+    {
+      Kind = EnEntityKind.Marker, Type = marker, SpaceId = 1, Anchor = new LilPoint(0, 0, 0), Position = new Vector3(0.5f, 0.5f, 0.5f),
+    });
     return editor;
   }
 
@@ -61,21 +64,23 @@ public sealed class LevelMapEditorPieceTests
       var finish = editor.AddFinish("paint");
       var second = editor.AddPiece(ValidPiece with
       {
-        Variant = 3, Scale = new Vector3(1, 1, 2), Source = new LilPieceSource(EnPieceSource.Faces, null, FloorRect, 0), Finishes = new LilPieceFinishes(finish, 0, finish),
+        Variant = 3, Scale = new Vector3(1, 1, 2), Source = new LilPieceSource(EnPieceSource.Faces, null, FloorRect, 0),
+        Finishes = new LilPieceFinishes(finish, 0, finish),
       });
 
       // Assert: Indices 0 and 1, key interned, fields kept.
       Assert.True((first, second) == (0, 1), $"Indices: {first}, {second}.");
       var piece = editor.Map.Pieces[1];
       Assert.True(editor.Map.Strings[piece.AssetKey] == "debug.ent.marker", "The key should be interned.");
-      Assert.True(piece.Variant == 3 && piece.Scale == new Vector3(1, 1, 2) && piece.Source.Rect == FloorRect && piece.Finishes == new LilPieceFinishes(finish, 0, finish), $"Piece: {piece}.");
+      Assert.True(piece.Variant == 3 && piece.Scale == new Vector3(1, 1, 2) && piece.Source.Rect == FloorRect
+        && piece.Finishes == new LilPieceFinishes(finish, 0, finish), $"Piece: {piece}.");
     }
 
     /// <summary>Names of the bad-input cases; <see cref="Bad"/> builds each spec.</summary>
     public static TheoryData<string> BadInputs => new()
     {
       "empty key", "negative variant", "infinite position", "position out of limits", "not unit rotation", "zero scale",
-      "infinite scale", "faces without rect", "cells with rect", "entity with box", "none with id", "bad box", "removed space",
+      "NaN scale", "faces without rect", "cells with rect", "entity with box", "none with id", "bad box", "removed space",
       "missing space", "missing entity", "finish X out of range", "finish Y out of range", "finish Z out of range",
       "undefined hidden side", "hidden side of an entity",
     };
@@ -89,10 +94,12 @@ public sealed class LevelMapEditorPieceTests
       "position out of limits" => ValidPiece with { Position = new Vector3(1e9f, 0, 0) },
       "not unit rotation" => ValidPiece with { Rotation = new Quaternion(0, 0, 0, 2) },
       "zero scale" => ValidPiece with { Scale = new Vector3(1, 0, 1) },
-      "infinite scale" => ValidPiece with { Scale = new Vector3(float.NaN, 1, 1) },
+      "NaN scale" => ValidPiece with { Scale = new Vector3(float.NaN, 1, 1) },
       "faces without rect" => ValidPiece with { Source = new LilPieceSource(EnPieceSource.Faces, null, null, 0) },
-      "cells with rect" => ValidPiece with { Source = new LilPieceSource(EnPieceSource.Cells, new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 1, 1)), FloorRect, 0) },
-      "entity with box" => ValidPiece with { Source = new LilPieceSource(EnPieceSource.Entity, new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 1, 1)), null, 1) },
+      "cells with rect" =>
+      ValidPiece with { Source = new LilPieceSource(EnPieceSource.Cells, new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 1, 1)), FloorRect, 0) },
+      "entity with box" =>
+      ValidPiece with { Source = new LilPieceSource(EnPieceSource.Entity, new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 1, 1)), null, 1) },
       "none with id" => ValidPiece with { Source = new LilPieceSource(EnPieceSource.None, null, null, 1) },
       "bad box" => ValidPiece with { Source = new LilPieceSource(EnPieceSource.Cells, new LilBox(new LilPoint(0, 0, 0), new LilPoint(0, 1, 1)), null, 0) },
       "removed space" => ValidPiece with { SpaceId = 3, Source = new LilPieceSource(EnPieceSource.Faces, null, FloorRect, 0) },
@@ -243,7 +250,7 @@ public sealed class LevelMapEditorPieceTests
     [Fact]
     public void NewMap_IsNeverRealized()
     {
-      // Assert: A fresh map has realized revision −1.
+      // Act/Assert: A fresh map has realized revision −1.
       Assert.True(new LilMap().RealizedRevision == -1, $"Realized revision {new LilMap().RealizedRevision}.");
     }
 
@@ -290,7 +297,7 @@ public sealed class LevelMapEditorPieceTests
       // Act: Remove the middle one.
       var removed = editor.RemovePieces(piece => editor.Map.Strings[piece.AssetKey] == "b");
 
-      // Assert: One removed; "a" then "c" remain; only chunk (1, 0, 0) is stale.
+      // Assert: One removed; "a" then "c" remain; only chunk (1, 0, 0) is stale. A null predicate is refused.
       var keys = editor.Map.Pieces.Select(piece => editor.Map.Strings[piece.AssetKey]);
       Assert.True(removed == 1 && keys.SequenceEqual(["a", "c"]), $"Removed {removed}, left {string.Join(", ", keys)}.");
       Assert.True(Stale(editor).SequenceEqual([new LilPoint(1, 0, 0)]), $"Stale: {string.Join(", ", Stale(editor))}.");
@@ -302,7 +309,10 @@ public sealed class LevelMapEditorPieceTests
     {
       var editor = NewEditor();
       editor.AddPiece(ValidPiece);
-      editor.AddPiece(ValidPiece with { Position = new Vector3(16.5f, 0.5f, 0.5f), Source = new LilPieceSource(EnPieceSource.Faces, null, FloorRect, 0), HiddenSides = hiddenSides });
+      editor.AddPiece(ValidPiece with
+      {
+        Position = new Vector3(16.5f, 0.5f, 0.5f), Source = new LilPieceSource(EnPieceSource.Faces, null, FloorRect, 0), HiddenSides = hiddenSides,
+      });
       editor.MarkRealized();
       return editor;
     }
@@ -324,7 +334,7 @@ public sealed class LevelMapEditorPieceTests
       // Arrange: A realized piece that hides one side.
       var editor = EditorWithFacePiece(EnPieceSides.MinX);
 
-      // Act/Assert: The same sides change and stamp nothing.
+      // Act/Assert: Writing the same sides changes and stamps nothing.
       Assert.False(editor.SetPieceHiddenSides(1, EnPieceSides.MinX), "Nothing should change.");
       Assert.True(Stale(editor).Count == 0, $"Stale: {string.Join(", ", Stale(editor))}.");
 
@@ -357,14 +367,20 @@ public sealed class LevelMapEditorPieceTests
     {
       // Arrange: A realized editor.
       var editor = RealizedEditor();
-      var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.2f });
+      var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "slab", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.2f,
+      });
 
       // Act: The write (no BeginRevision: MarkRealized already began a new revision).
       switch (write)
       {
         case "FillFaces": editor.FillFaces(1, FloorRect, new LilFace(slab, 0, 0, 0)); break;
         case "AddEntity":
-          editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Marker, Type = 1, SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f) });
+          editor.AddEntity(new LilEntitySpec
+          {
+            Kind = EnEntityKind.Marker, Type = 1, SpaceId = 1, Anchor = new LilPoint(1, 1, 0), Position = new Vector3(1.5f, 1.5f, 0.5f),
+          });
           break;
         case "RemoveEntity": editor.RemoveEntity(1); break;
         case "FillOwners": editor.FillOwners(1, new LilBox(new LilPoint(1, 0, 0), new LilPoint(1, 1, 1)), 0); break;

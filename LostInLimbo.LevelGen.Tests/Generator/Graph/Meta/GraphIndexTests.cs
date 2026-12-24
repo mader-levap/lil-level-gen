@@ -10,9 +10,11 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Graph.Meta;
 /// </summary>
 public sealed class GraphIndexTests
 {
-  /// <summary>Identifiers in ascending order: <c>Low &lt; Mid &lt; High</c>.</summary>
+  /// <summary>Lowest of the three node identifiers: <c>Low &lt; Mid &lt; High</c>.</summary>
   private static readonly Guid Low = new("00000000-0000-0000-0000-000000000001");
+  /// <summary>Middle identifier.</summary>
   private static readonly Guid Mid = new("00000000-0000-0000-0000-000000000002");
+  /// <summary>Highest identifier.</summary>
   private static readonly Guid High = new("00000000-0000-0000-0000-000000000003");
 
   /// <summary>Creates a node with the given identifier and neutral required values.</summary>

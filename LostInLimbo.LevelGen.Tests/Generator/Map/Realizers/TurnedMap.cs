@@ -89,7 +89,10 @@ internal sealed class TurnedMap
     var kind = placed.Axis == EnDimension.Z ? EnBoundaryKind.Slab : EnBoundaryKind.Wall;
     if (!_types.TryGetValue((thickness, kind), out var type))
     {
-      type = Editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = $"{kind}.{_types.Count}", Kind = kind, Flags = EnBoundaryFlags.BlocksMovement, Thickness = thickness });
+      type = Editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = $"{kind}.{_types.Count}", Kind = kind, Flags = EnBoundaryFlags.BlocksMovement, Thickness = thickness,
+      });
       _types.Add((thickness, kind), type);
     }
     Editor.SetFace(1, placed, new LilFace(type, 0, 0, 0));

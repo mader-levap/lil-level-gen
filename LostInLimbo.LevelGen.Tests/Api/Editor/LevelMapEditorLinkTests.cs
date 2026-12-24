@@ -89,7 +89,7 @@ public sealed class LevelMapEditorLinkTests
       var first = editor.AddLink(Bound(1, 2));
       var second = editor.AddLink(Bound(2, 3));
 
-      // Assert: Ids 1 and 2, with the given kind and ends in order.
+      // Assert: Ids 1 and 2; the first link has the given kind and ends, in order.
       Assert.True((first, second) == (1, 2), $"Ids {first}, {second}.");
       Assert.Equal(new LilObjectLink { Id = 1, Kind = EnObjectLinkKind.Bound, A = Ent(1), B = Ent(2) }, editor.Map.ObjectLinks[0]);
     }
@@ -173,7 +173,7 @@ public sealed class LevelMapEditorLinkTests
     [Fact]
     public void AddLink_SameEndsOfAnotherKind_Succeeds()
     {
-      // Arrange: Two neighbouring windows, joined.
+      // Arrange: Two neighboring windows, joined.
       var editor = RoomWithLamps(0);
       editor.AddOpening(WallOpening(0));
       editor.AddOpening(WallOpening(1));
@@ -193,7 +193,7 @@ public sealed class LevelMapEditorLinkTests
     [Theory]
     [InlineData(1, 2)]
     [InlineData(2, 1)]
-    public void AddLink_JoinedNeighbourWindowsInEitherOrder_Succeeds(int first, int second)
+    public void AddLink_JoinedNeighborWindowsInEitherOrder_Succeeds(int first, int second)
     {
       // Arrange: Windows in columns 0 and 1 of one wall row.
       var editor = RoomWithLamps(0);
@@ -350,7 +350,10 @@ public sealed class LevelMapEditorLinkTests
       var editor = RoomWithLamps(2);
       editor.AddLink(Bound(1, 2));
       foreach (var id in new[] { 1, 2 })
-        editor.AddPiece(new LilPieceSpec { Key = "debug.lamp", SpaceId = Space, Position = new Vector3(id - 0.5f, 1.5f, 0), Source = new LilPieceSource(EnPieceSource.Entity, null, null, id) });
+        editor.AddPiece(new LilPieceSpec
+        {
+          Key = "debug.lamp", SpaceId = Space, Position = new Vector3(id - 0.5f, 1.5f, 0), Source = new LilPieceSource(EnPieceSource.Entity, null, null, id),
+        });
 
       // Act: Remove lamp 1.
       editor.RemoveEntity(1);
@@ -407,7 +410,7 @@ public sealed class LevelMapEditorLinkTests
     }
   }
 
-  /// <summary>Chunk stamps: realization of a joined window depends on its neighbours.</summary>
+  /// <summary>Chunk stamps: realization of a joined window depends on its neighbors.</summary>
   public sealed class StampTests
   {
     /// <summary>The chunks of space 1 stamped in the current revision, after a fresh revision and <paramref name="act"/>.</summary>
@@ -421,7 +424,7 @@ public sealed class LevelMapEditorLinkTests
     [Fact]
     public void AddAndRemoveLink_StampBothEnds()
     {
-      // Arrange: Two neighbouring windows.
+      // Arrange: Two neighboring windows.
       var editor = RoomWithLamps(0);
       editor.AddOpening(WallOpening(0));
       editor.AddOpening(WallOpening(1));
@@ -438,7 +441,7 @@ public sealed class LevelMapEditorLinkTests
     }
 
     [Fact]
-    public void RemoveOpening_StampsTheJoinedNeighbour()
+    public void RemoveOpening_StampsTheJoinedNeighbor()
     {
       // Arrange: The wall prolonged past a chunk border at y = 16, with joined windows 1 and 2 on either side of it.
       var editor = RoomWithLamps(0);
@@ -453,7 +456,7 @@ public sealed class LevelMapEditorLinkTests
       // Act: Remove window 1.
       var stamped = StampedBy(editor, () => editor.RemoveOpening(1));
 
-      // Assert: Both chunks are stamped: the removed window's, and the neighbour's, which only the link leads to.
+      // Assert: Both chunks are stamped: the removed window's, and the neighbor's, which only the link leads to.
       Assert.Equal([ChunkAddressing.ChunkKeyOf(new LilPoint(4, border - 1, 1)), ChunkAddressing.ChunkKeyOf(new LilPoint(4, border, 1))], stamped);
     }
   }

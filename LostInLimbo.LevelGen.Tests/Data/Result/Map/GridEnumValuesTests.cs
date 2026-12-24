@@ -12,7 +12,7 @@ public sealed class GridEnumValuesTests
   [Fact]
   public void EnCellFill_HasPinnedValues()
   {
-    // Assert: Every member keeps its stored value; Empty is 0.
+    // Act/Assert: Every member keeps its stored value; Empty is 0.
     Assert.Equal(0, (int)EnCellFill.Empty);
     Assert.Equal(1, (int)EnCellFill.Solid);
     Assert.Equal(2, (int)EnCellFill.Feature);
@@ -22,7 +22,7 @@ public sealed class GridEnumValuesTests
   [Fact]
   public void EnCellShape_HasPinnedValues()
   {
-    // Assert: Only Full, at 0.
+    // Act/Assert: Only Full, at 0.
     Assert.Equal(0, (int)EnCellShape.Full);
     Assert.Single(Enum.GetValues<EnCellShape>());
   }

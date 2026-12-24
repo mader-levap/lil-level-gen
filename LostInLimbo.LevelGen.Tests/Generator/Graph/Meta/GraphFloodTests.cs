@@ -109,7 +109,7 @@ public sealed class GraphFloodTests
     }
 
     [Fact]
-    public void Run_WithFilter_StillHonoursConditionsAndBlockedPoi()
+    public void Run_WithFilter_StillHonorsConditionsAndBlockedPoi()
     {
       // Arrange: Chain 1 - 2 - 3 where the passage 2 - 3 needs a solution lying in node 2,
       // plus a secret, unconditioned shortcut 1 - 3 that the filter hides.

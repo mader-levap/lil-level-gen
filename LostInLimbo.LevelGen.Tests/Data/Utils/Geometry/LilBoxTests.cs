@@ -18,7 +18,7 @@ public sealed class LilBoxTests
     // Arrange: Box at negative coordinates.
     var box = new LilBox(new LilPoint(-2, -3, -4), new LilPoint(2, 3, 5));
 
-    // Assert: Exclusive max and cell count.
+    // Act/Assert: Exclusive max and cell count.
     Assert.Equal(new LilPoint(0, 0, 1), box.Max);
     Assert.Equal(30L, box.Volume);
   }
@@ -29,7 +29,7 @@ public sealed class LilBoxTests
     // Arrange: Sizes whose product exceeds int.
     var box = new LilBox(default, new LilPoint(100_000, 100_000, 2));
 
-    // Assert: Computed in long.
+    // Act/Assert: Computed in long.
     Assert.Equal(20_000_000_000L, box.Volume);
   }
 
@@ -68,7 +68,7 @@ public sealed class LilBoxTests
     // Arrange: A 2x2x2 box at the origin.
     var box = new LilBox(default, new LilPoint(2, 2, 2));
 
-    // Assert: Outside on any single axis means outside.
+    // Act/Assert: Outside on any single axis means outside.
     Assert.True(box.Contains(new LilPoint(1, 1, 1)), "Inner cell should be contained.");
     Assert.False(box.Contains(new LilPoint(2, 1, 1)), "Cell at max X should be outside.");
     Assert.False(box.Contains(new LilPoint(1, 2, 1)), "Cell at max Y should be outside.");
@@ -84,7 +84,7 @@ public sealed class LilBoxTests
     var inner = new LilBox(new LilPoint(-4, 0, 0), new LilPoint(8, 4, 4));
     var crossing = new LilBox(new LilPoint(0, 0, 0), new LilPoint(5, 1, 1));
 
-    // Assert: Itself and inner boxes are contained; a box crossing the max edge is not.
+    // Act/Assert: Itself and inner boxes are contained; a box crossing the max edge is not.
     Assert.True(outer.Contains(outer), "A box should contain itself.");
     Assert.True(outer.Contains(inner), $"{outer} should contain {inner}.");
     Assert.False(outer.Contains(crossing), $"{outer} should not contain {crossing}, which crosses its max edge.");
@@ -98,7 +98,7 @@ public sealed class LilBoxTests
     var a = new LilBox(new LilPoint(-3, -3, -3), new LilPoint(3, 3, 3));
     var b = new LilBox(new LilPoint(-1, -1, -1), new LilPoint(3, 3, 3));
 
-    // Assert: Both directions agree.
+    // Act/Assert: Both directions agree.
     Assert.True(a.Intersects(b), $"{a} should intersect {b}.");
     Assert.True(b.Intersects(a), $"{b} should intersect {a}.");
   }
@@ -113,7 +113,7 @@ public sealed class LilBoxTests
     var a = new LilBox(default, new LilPoint(2, 2, 2));
     var b = new LilBox(new LilPoint(x, y, z), new LilPoint(2, 2, 2));
 
-    // Assert: Sharing a boundary is not sharing a cell.
+    // Act/Assert: Sharing a boundary is not sharing a cell.
     Assert.False(a.Intersects(b), $"{a} and {b} only share a boundary.");
     Assert.False(b.Intersects(a), $"{b} and {a} only share a boundary.");
   }
@@ -136,7 +136,7 @@ public sealed class LilBoxTests
   [Fact]
   public void IsValid_Default_IsFalse()
   {
-    // Assert: default(LilBox) has size zero.
+    // Act/Assert: default(LilBox) has size zero.
     Assert.False(default(LilBox).IsValid, "Default box should be invalid.");
     Assert.False(default(LilBox).IsWithinLimits, "Default box should be out of limits.");
   }
@@ -147,7 +147,7 @@ public sealed class LilBoxTests
     // Arrange: Box spanning the whole valid range.
     var box = new LilBox(new LilPoint(-M, -M, -M), new LilPoint(2 * M, 2 * M, 2 * M));
 
-    // Assert: Min = -M and Max = M are allowed.
+    // Act/Assert: Min = -M and Max = M are allowed.
     Assert.True(box.IsWithinLimits, $"{box} spans exactly the valid range.");
   }
 
@@ -169,7 +169,7 @@ public sealed class LilBoxTests
     // Arrange: Values whose int sum would wrap around to a small number.
     var box = new LilBox(new LilPoint(int.MaxValue, 0, 0), new LilPoint(int.MaxValue, 1, 1));
 
-    // Assert: Rejected rather than wrapped into range.
+    // Act/Assert: Rejected rather than wrapped into range.
     Assert.False(box.IsWithinLimits, "Overflowing max should be out of limits, not wrapped.");
   }
 

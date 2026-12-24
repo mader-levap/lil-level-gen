@@ -26,10 +26,10 @@ public sealed class SeparateBoxPainterTests
   [Fact]
   public void Draw_TouchingCubes_KeepsTheSideBetweenThem()
   {
-    // Act
+    // Act: Draw two cubes that share a side.
     var polygons = Draw(Cube(0, 0, 0), Cube(1, 0, 0));
 
-    // Assert: three sides each, none dashed.
+    // Assert: Three sides each, none dashed.
     Assert.True(polygons.Length == 6, $"Expected 6 sides, got {polygons.Length}.");
     Assert.DoesNotContain(polygons, polygon => polygon.Contains("dash", StringComparison.Ordinal));
   }
@@ -40,14 +40,14 @@ public sealed class SeparateBoxPainterTests
   [InlineData(EnPieceSides.MaxZ)]
   public void Draw_HiddenSide_IsADashedOutline(EnPieceSides side)
   {
-    // Arrange: the shade that only this side has.
+    // Arrange: The shade that only this side has.
     var shades = Palette.Of(SceneFinish.Wall);
     var shade = side switch { EnPieceSides.MaxX => shades.Left, EnPieceSides.MaxY => shades.Right, _ => shades.Top };
 
-    // Act
+    // Act: Draw a cube with that side hidden.
     var polygons = Draw(Cube(0, 0, 0) with { HiddenSides = side });
 
-    // Assert
+    // Assert: Three sides, of which the hidden one is dashed and not filled.
     Assert.True(polygons.Length == 3, $"Expected 3 sides, got {polygons.Length}.");
     var hidden = Assert.Single(polygons, polygon => polygon.Contains("dash", StringComparison.Ordinal));
     Assert.Contains("fill=\"none\"", hidden);
@@ -56,7 +56,9 @@ public sealed class SeparateBoxPainterTests
 
   [Fact]
   public void Draw_SidesHiddenOnTheFarEnd_ChangeNothing() =>
-    Assert.True(Draw(Cube(0, 0, 0)).SequenceEqual(Draw(Cube(0, 0, 0) with { HiddenSides = EnPieceSides.MinX | EnPieceSides.MinY | EnPieceSides.MinZ })), "Sides away from the viewer aren't seen anyway.");
+    // Act/Assert: The same drawing with and without the three far sides.
+    Assert.True(Draw(Cube(0, 0, 0)).SequenceEqual(Draw(Cube(0, 0, 0) with { HiddenSides = EnPieceSides.MinX | EnPieceSides.MinY | EnPieceSides.MinZ })),
+      "Sides away from the viewer aren't seen anyway.");
 
   [Theory]
   [InlineData(2, 0, 0)]
@@ -65,15 +67,16 @@ public sealed class SeparateBoxPainterTests
   [InlineData(1, -1, 0)]
   public void Draw_CubeInFront_IsPaintedLater(int x, int y, int z)
   {
-    // Arrange: the door is in front, or beside (last case, where either order is right).
+    // Arrange: The door is in front, or beside (last case, where either order is right).
     var (behind, front) = (Cube(0, 0, 0), Cube(x, y, z, "door"));
 
-    // Act: in both orders.
+    // Act: In both orders.
     foreach (var polygons in new[] { Draw(behind, front), Draw(front, behind) })
     {
-      var isDoor = polygons.Select(polygon => new[] { Palette.Of("door").Top, Palette.Of("door").Left, Palette.Of("door").Right }.Any(shade => polygon.Contains(shade, StringComparison.Ordinal))).ToList();
+      var isDoor = polygons.Select(polygon => new[] { Palette.Of("door").Top, Palette.Of("door").Left, Palette.Of("door").Right }
+        .Any(shade => polygon.Contains(shade, StringComparison.Ordinal))).ToList();
 
-      // Assert
+      // Assert: Three sides per cube, the door's last where it is in front.
       Assert.True(isDoor.Count(value => value) == 3 && isDoor.Count == 6, "Both cubes are drawn.");
       if (y >= 0) Assert.True(isDoor.IndexOf(true) == 3, "The one in front comes last.");
     }
@@ -81,5 +84,6 @@ public sealed class SeparateBoxPainterTests
 
   [Fact]
   public void Draw_OverlappingBoxes_Throws() =>
+    // Act/Assert: Two cubes that share a half by half by half corner can't be put in order.
     Assert.Contains("overlap", Assert.Throws<ArgumentException>(() => Draw(Cube(0, 0, 0), Cube(0.5f, 0.5f, 0.5f))).Message);
 }

@@ -13,7 +13,7 @@ namespace LostInLimbo.LevelGen.Tests.Prop.Resolvers;
 /// </summary>
 public sealed class ResolverContractTests
 {
-  /// <summary>Seeds of the inputs, including both ends of the range.</summary>
+  /// <summary>Seeds of the inputs, including zero, a negative one and the largest.</summary>
   private static readonly long[] Seeds = [0L, 42L, -1L, long.MaxValue];
 
   /// <summary>Difficulties of the inputs.</summary>
@@ -23,7 +23,7 @@ public sealed class ResolverContractTests
   private static readonly int[] Sizes = [2, 30];
 
   /// <summary>
-  /// Every combination of seed, difficulty and size. The text seed stays null so no clock is read;
+  /// Every combination of seed, difficulty and size. The text seed stays null, since resolvers never read it;
   /// the world seed follows the internal seed so the general resolver sees varied input too.
   /// </summary>
   private static readonly (PropMain Main, PropData Data)[] Inputs =
@@ -84,7 +84,7 @@ public sealed class ResolverContractTests
       // Act: Resolve.
       var (_, validate) = Cases[resolver](main, data);
 
-      // Act/Assert: Validation passes without throwing.
+      // Assert: Validation passes without throwing.
       validate();
     }
   }

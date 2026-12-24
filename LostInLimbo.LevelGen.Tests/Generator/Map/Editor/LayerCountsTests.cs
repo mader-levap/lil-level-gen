@@ -18,7 +18,7 @@ public sealed class LayerCountsTests
     // Arrange: Fresh counts.
     var counts = new LayerCounts();
 
-    // Assert: Nothing counted.
+    // Act/Assert: Nothing counted.
     Assert.Equal(0, counts.Count);
     Assert.Null(counts.Box);
   }
@@ -67,7 +67,7 @@ public sealed class LayerCountsTests
     var counts = CountsOf(Block(new LilPoint(-1, -1, -1), 3));
     var before = counts.Box;
 
-    // Act: Remove the centre cell and one cell of the min-X layer (its layer keeps 8 others).
+    // Act: Remove the center cell and one cell of the min-X layer (its layer keeps 8 others).
     counts.Remove(new LilPoint(0, 0, 0));
     counts.Remove(new LilPoint(-1, -1, -1));
 
@@ -171,7 +171,7 @@ public sealed class LayerCountsTests
 
     for (var step = 0; step < 2000; step++)
     {
-      // Act: Add (biased early) or remove a random counted cell; occasionally jump far out.
+      // Act: Add a random cell (55%) or remove a random counted one; an added cell occasionally lies far out.
       if (cells.Count == 0 || random.NextInt(100) < 55)
       {
         var range = random.NextInt(50) == 0 ? 8000 : 40;
@@ -201,7 +201,7 @@ public sealed class LayerCountsTests
   [Fact]
   public void AddAll_EqualsAddingEachCell()
   {
-    // Arrange: Two overlapping blocks with negative coordinates, counted apart and one by one.
+    // Arrange: Two blocks with negative coordinates, sharing layers on X only, counted apart and one by one.
     var first = Block(new LilPoint(-4, -2, -1), 3).ToList();
     var second = Block(new LilPoint(-3, 5, 2), 4).ToList();
     var target = CountsOf(first);
@@ -218,7 +218,7 @@ public sealed class LayerCountsTests
   [Fact]
   public void AddAll_ThenRemoveEachCell_EmptiesCounts()
   {
-    // Arrange: Counts merged from two sets sharing cells.
+    // Arrange: Counts merged from two sets sharing one cell.
     var first = Block(new LilPoint(0, 0, 0), 2).ToList();
     var second = Block(new LilPoint(1, 1, 1), 2).ToList();
     var counts = CountsOf(first);

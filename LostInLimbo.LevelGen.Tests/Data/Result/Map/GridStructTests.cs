@@ -11,7 +11,7 @@ namespace LostInLimbo.LevelGen.Tests.Data.Result.Map;
 /// </summary>
 public sealed class GridStructTests
 {
-  /// <summary>Arrays of this size or more go to the Large Object Heap.</summary>
+  /// <summary>Arrays of this many bytes or more go to the Large Object Heap.</summary>
   private const int LargeObjectHeapThreshold = 85_000;
 
   #region LilCell
@@ -22,7 +22,7 @@ public sealed class GridStructTests
     // Arrange: The zero-filled cell every new chunk holds.
     var cell = default(LilCell);
 
-    // Assert: Empty, full shape, canonical, and equal to LilCell.Empty.
+    // Act/Assert: Empty, full shape, canonical, and equal to LilCell.Empty.
     Assert.Equal(EnCellFill.Empty, cell.Fill);
     Assert.Equal(EnCellShape.Full, cell.Shape);
     Assert.True(cell.IsCanonical, "Empty cell should be canonical.");
@@ -53,7 +53,8 @@ public sealed class GridStructTests
   public void IsCanonical_FieldOfOtherFillOrUnknownValue_IsFalse(EnCellFill fill, byte shape, ushort material, int feature)
   {
     // Act/Assert: A field belonging to another fill, a non-Full shape or an undefined fill breaks the form.
-    Assert.False(new LilCell(fill, (EnCellShape)shape, material, feature).IsCanonical, $"Cell ({fill}, shape {shape}, material {material}, feature {feature}) should not be canonical.");
+    Assert.False(new LilCell(fill, (EnCellShape)shape, material, feature).IsCanonical,
+      $"Cell ({fill}, shape {shape}, material {material}, feature {feature}) should not be canonical.");
   }
 
   #endregion
@@ -63,7 +64,7 @@ public sealed class GridStructTests
   [Fact]
   public void DefaultFace_IsEmpty()
   {
-    // Assert: The zero-filled face is open with nothing on it.
+    // Act/Assert: The zero-filled face is open with nothing on it; content alone makes a face non-empty.
     Assert.True(default(LilFace).IsEmpty, "Default face should be empty.");
     Assert.False(new LilFace(0, 0, 0, 1).IsEmpty, "Face with content should not be empty.");
   }
@@ -74,7 +75,7 @@ public sealed class GridStructTests
     // Arrange: Face with different finishes per side.
     var face = new LilFace(1, 2, 3, 0);
 
-    // Assert: A and B map to their fields; undefined throws.
+    // Act/Assert: A and B map to their fields; undefined throws.
     Assert.Equal(2, face.GetFinish(EnFaceSide.A));
     Assert.Equal(3, face.GetFinish(EnFaceSide.B));
     Assert.Throws<ArgumentOutOfRangeException>(() => face.GetFinish((EnFaceSide)2));
@@ -87,7 +88,7 @@ public sealed class GridStructTests
   [Fact]
   public void StructSizes_MatchBudget()
   {
-    // Assert: Cell 8 bytes, face 12 bytes (three ushorts padded, plus an int).
+    // Act/Assert: Cell 8 bytes, face 12 bytes (three ushorts padded, plus an int).
     Assert.Equal(8, Unsafe.SizeOf<LilCell>());
     Assert.Equal(12, Unsafe.SizeOf<LilFace>());
   }
@@ -100,7 +101,7 @@ public sealed class GridStructTests
     var cells = ChunkAddressing.CellsPerChunk * Unsafe.SizeOf<LilCell>();
     var owners = ChunkAddressing.CellsPerChunk * sizeof(int);
 
-    // Assert: The documented sizes, all below the threshold.
+    // Act/Assert: The documented sizes, all below the threshold.
     Assert.Equal(36_864, faces);
     Assert.Equal(8_192, cells);
     Assert.Equal(4_096, owners);

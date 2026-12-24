@@ -150,10 +150,10 @@ public sealed class MapObjectChecksTests
       var map = Annexed.Create();
       map.Openings[0].FrameProtrusion = protrusion;
 
-      // Act
+      // Act: Validate the map.
       var result = Validate(map);
 
-      // Assert
+      // Assert: Clean within [0, 0.5) m, otherwise one issue naming the opening.
       if (valid) IssueAssert.Clean(result);
       else IssueAssert.SingleIssue(result, EnIssueCode.MapOpeningFrameInvalid, LilIssueSubject.Opening(1));
     }
@@ -172,13 +172,14 @@ public sealed class MapObjectChecksTests
     [Fact]
     public void RemovedOpening_IsNotChecked()
     {
-      // Arrange: A removed opening with an undefined kind, a bad inset and unsorted locks.
+      // Arrange: A removed opening with an undefined kind, a bad inset and a repeated lock.
       var map = Annexed.Create();
       var poi = GraphTestCreate.Id(1);
       map.Openings.Add(new LilOpening
       {
         Id = 2, Removed = true, SpaceId = 1, Rect = DoorRect, Kind = (EnOpeningKind)99, Inset = new LilInset(-1, 0, 0, 0),
-        Locks = [new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = poi }, new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = poi }],
+        Locks = [new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = poi },
+          new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = poi }],
       });
 
       // Act/Assert: No issue.
@@ -256,7 +257,8 @@ public sealed class MapObjectChecksTests
       map.Spaces[0].WriteFace(DoorTop, new LilFace(curtain, 1, 0, 1));
 
       // Act/Assert: One issue naming the first face.
-      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapOpeningFaceNotBlocking, LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, DoorRect), LilIssueSubject.Face(1, DoorBottom));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapOpeningFaceNotBlocking, LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, DoorRect),
+        LilIssueSubject.Face(1, DoorBottom));
     }
 
     [Fact]
@@ -268,7 +270,8 @@ public sealed class MapObjectChecksTests
       map.Spaces[0].WriteFace(DoorTop, new LilFace(brick, 1, 0, 1));
 
       // Act/Assert: The opening, its rect and the differing face are the subjects.
-      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapOpeningMixedBoundaryTypes, LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, DoorRect), LilIssueSubject.Face(1, DoorTop));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapOpeningMixedBoundaryTypes, LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, DoorRect),
+        LilIssueSubject.Face(1, DoorTop));
     }
   }
 
@@ -467,7 +470,8 @@ public sealed class MapObjectChecksTests
       map.Features[0].Mount = EnMount.YMinus;
 
       // Act/Assert: The feature and its bottom cell are the subjects.
-      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureMountUnsupported, LilIssueSubject.Feature(1), LilIssueSubject.Cell(1, new LilPoint(3, 3, 0)));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureMountUnsupported, LilIssueSubject.Feature(1),
+        LilIssueSubject.Cell(1, new LilPoint(3, 3, 0)));
     }
 
     [Fact]
@@ -480,7 +484,8 @@ public sealed class MapObjectChecksTests
       map = Rebound(map);
 
       // Act/Assert: The top cell lacks support.
-      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureMountUnsupported, LilIssueSubject.Feature(1), LilIssueSubject.Cell(1, new LilPoint(3, 3, 1)));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureMountUnsupported, LilIssueSubject.Feature(1),
+        LilIssueSubject.Cell(1, new LilPoint(3, 3, 1)));
     }
 
     [Fact]
@@ -492,7 +497,8 @@ public sealed class MapObjectChecksTests
       map.Features[0].Mount = EnMount.Ceiling;
 
       // Act/Assert: The top cell is named.
-      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureMountUnsupported, LilIssueSubject.Feature(1), LilIssueSubject.Cell(1, new LilPoint(3, 3, 1)));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureMountUnsupported, LilIssueSubject.Feature(1),
+        LilIssueSubject.Cell(1, new LilPoint(3, 3, 1)));
     }
 
     [Fact]
@@ -513,7 +519,7 @@ public sealed class MapObjectChecksTests
   /// <summary>Stairs and ladders: shapes, inner and outer boxes, walking widths and rises.</summary>
   public sealed class StairsTests
   {
-    /// <summary>The 3 m stairs storey with a straight flight 1 × 5 × 4 climbing north from (2, 2, 0) (feature 1).</summary>
+    /// <summary>The 3 m stairs storey with a straight flight 1 wide, 5 long unless given, and 4 high, climbing north from (2, 2, 0) (feature 1).</summary>
     private static LevelMapEditor WithStraight(int length = 5)
     {
       var editor = TestMaps.Stairs.CreateEditor(3);
@@ -600,7 +606,7 @@ public sealed class MapObjectChecksTests
       var map = WithStraight().Map;
       map.Features[0].OuterMax = map.Features[0].OuterMax with { X = 0.8f };
 
-      // Act/Assert
+      // Act/Assert: The inner box reaches past the narrowed outer box: one issue naming the staircase.
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureInnerInvalid, LilIssueSubject.Feature(1));
     }
 
@@ -616,7 +622,7 @@ public sealed class MapObjectChecksTests
       });
       editor.Map.Features[0].Mount = (EnMount)20;
 
-      // Act/Assert
+      // Act/Assert: Only the enum issue.
       IssueAssert.SingleIssue(Validate(editor.Map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Feature(1));
     }
 
@@ -635,7 +641,7 @@ public sealed class MapObjectChecksTests
         OuterMax = new Vector3(width, 5f, 4f),
       });
 
-      // Act
+      // Act: Validate with the given walking width.
       var result = new MapValidator(editor.Map, CnfValidMapOpt.Default with { Enabled = true, MinWalkWidth = minWalkWidth }).Validate();
 
       // Assert: An error naming the stairs, only below the option.
@@ -654,7 +660,10 @@ public sealed class MapObjectChecksTests
       var editor = TestMaps.Stairs.CreateEditor(3);
       foreach (var (plane, thickness) in new[] { (2, west), (3, east) })
       {
-        var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = $"wall.{plane}", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = thickness });
+        var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec
+        {
+          Key = $"wall.{plane}", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = thickness,
+        });
         editor.FillFaces(TestMaps.Stairs.Space, new LilFaceRect(EnDimension.X, plane, 2, 0, 5, 4), new LilFace(wall, 0, 0, 0));
       }
       editor.AddFeature(TestMaps.Stairs.Spec(EnFeatureShape.Straight, new LilBox(new LilPoint(2, 2, 0), new LilPoint(1, 5, 4)), EnDir.N) with
@@ -662,10 +671,10 @@ public sealed class MapObjectChecksTests
         InnerMin = new Vector3(0.25f, 0f, 0f), InnerMax = new Vector3(0.75f, 5f, 4f),
       });
 
-      // Act
+      // Act: The width reports.
       var reports = Validate(editor.Map).Issues.Where(issue => issue.Code == EnIssueCode.MapFeatureWidthTooSmall).ToList();
 
-      // Assert
+      // Assert: Reported only where less than 0.6 m is left between the walls' surfaces.
       Assert.True(reports.Count == (reported ? 1 : 0), $"Walls {west} and {east}: {reports.Count} report(s).");
     }
 
@@ -681,7 +690,7 @@ public sealed class MapObjectChecksTests
         OuterMax = new Vector3(width, 4f, 3f),
       });
 
-      // Act
+      // Act: The width reports.
       var reports = Validate(editor.Map).Issues.Where(issue => issue.Code == EnIssueCode.MapFeatureWidthTooSmall).ToList();
 
       // Assert: 0.6 m per flight passes, 0.55 m doesn't.
@@ -739,7 +748,10 @@ public sealed class MapObjectChecksTests
     {
       // Arrange: A 0.8 m slab under the arrival cell, written after the stairs: the rise grows to 3.275 m, 19 risers need 6 cells.
       var editor = WithStraight();
-      var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "slab.thick", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.8f });
+      var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "slab.thick", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.8f,
+      });
       editor.SetFace(TestMaps.Stairs.Space, new LilFaceRef(new LilPoint(2, 7, 3), EnDimension.Z), new LilFace(thick, 0, 0, 0));
 
       // Act/Assert: Too short now.
@@ -891,7 +903,7 @@ public sealed class MapObjectChecksTests
     [Fact]
     public void PlannedPassageWithWrongElements_IsAccepted()
     {
-      // Arrange: As above, but the passage is only planned.
+      // Arrange: The door passage's doorway turned into a window, but the passage is only planned.
       var map = Passages.Create();
       map.Openings[0].Kind = EnOpeningKind.Window;
       map.Passages[0].State = EnPassageState.Planned;
@@ -952,7 +964,8 @@ public sealed class MapObjectChecksTests
       var result = Validate(map);
 
       // Assert: The face is named (the stale area bounds are a later check).
-      IssueAssert.Contains(result, EnIssueCode.MapPassageOpeningOutsideAreas, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1), LilIssueSubject.Face(1, new LilFaceRef(new LilPoint(2, 0, 0), EnDimension.X)));
+      IssueAssert.Contains(result, EnIssueCode.MapPassageOpeningOutsideAreas, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1),
+        LilIssueSubject.Face(1, new LilFaceRef(new LilPoint(2, 0, 0), EnDimension.X)));
     }
 
     [Fact]
@@ -978,7 +991,8 @@ public sealed class MapObjectChecksTests
       var result = Validate(map);
 
       // Assert: The annex doorway (at the portal's To end) is reported.
-      IssueAssert.Contains(result, EnIssueCode.MapPassageOpeningOutsideAreas, LilIssueSubject.Passage(2), LilIssueSubject.Opening(2), LilIssueSubject.Faces(2, AnnexDoor));
+      IssueAssert.Contains(result, EnIssueCode.MapPassageOpeningOutsideAreas, LilIssueSubject.Passage(2), LilIssueSubject.Opening(2),
+        LilIssueSubject.Faces(2, AnnexDoor));
     }
 
     [Fact]
@@ -989,7 +1003,8 @@ public sealed class MapObjectChecksTests
       map.Passages[0].Region = new LilFaceRect(EnDimension.X, 2, 1, 0, 1, 1);
 
       // Act/Assert: The passage, the opening and its rect are the subjects.
-      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapPassageOpeningOutsideRegion, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, HallDoor));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapPassageOpeningOutsideRegion, LilIssueSubject.Passage(1), LilIssueSubject.Opening(1),
+        LilIssueSubject.Faces(1, HallDoor));
     }
   }
 
@@ -1022,7 +1037,8 @@ public sealed class MapObjectChecksTests
       var result = Validate(map);
 
       // Assert: Reported with both rects (the moved From end also lands on the wall without an opening).
-      IssueAssert.Contains(result, EnIssueCode.MapPortalEndSizeMismatch, LilIssueSubject.Portal(1), LilIssueSubject.Faces(1, from), LilIssueSubject.Faces(2, to));
+      IssueAssert.Contains(result, EnIssueCode.MapPortalEndSizeMismatch, LilIssueSubject.Portal(1), LilIssueSubject.Faces(1, from),
+        LilIssueSubject.Faces(2, to));
     }
 
     [Fact]
@@ -1091,7 +1107,8 @@ public sealed class MapObjectChecksTests
 
       // Assert: Both of portal 2's ends are reported against portal 1.
       Assert.Equal(2, result.Issues.Count(issue => issue.Code == EnIssueCode.MapPortalEndFaceShared));
-      IssueAssert.Contains(result, EnIssueCode.MapPortalEndFaceShared, LilIssueSubject.Portal(1), LilIssueSubject.Portal(2), LilIssueSubject.Face(1, new LilFaceRef(new LilPoint(4, 0, 0), EnDimension.X)));
+      IssueAssert.Contains(result, EnIssueCode.MapPortalEndFaceShared, LilIssueSubject.Portal(1), LilIssueSubject.Portal(2),
+        LilIssueSubject.Face(1, new LilFaceRef(new LilPoint(4, 0, 0), EnDimension.X)));
     }
 
     [Fact]
@@ -1100,7 +1117,10 @@ public sealed class MapObjectChecksTests
       // Arrange: A second portal using the same face of Room's edge from side B (the cell beyond, owned).
       var map = Passages.Create();
       map.Spaces[0].WriteOwner(new LilPoint(4, 0, 0), 2);
-      map.Portals.Add(new LilPortal { Id = 2, From = new LilPortalEnd(1, RoomPortalRect, EnFaceSide.B), To = new LilPortalEnd(1, HallDoor with { Plane = 1 }, EnFaceSide.A) });
+      map.Portals.Add(new LilPortal
+      {
+        Id = 2, From = new LilPortalEnd(1, RoomPortalRect, EnFaceSide.B), To = new LilPortalEnd(1, HallDoor with { Plane = 1 }, EnFaceSide.A),
+      });
       map = Rebound(map);
 
       // Act/Assert: No portal face issue.
@@ -1419,7 +1439,8 @@ public sealed class MapObjectChecksTests
       map.Areas[1].Bounds = stale;
 
       // Act/Assert: The area, then the stored and expected boxes.
-      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaBoundsNotTight, LilIssueSubject.Area(2), LilIssueSubject.Cells(1, stale), LilIssueSubject.Cells(1, Box(0, 0, 0, 1, 1, 0)));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaBoundsNotTight, LilIssueSubject.Area(2), LilIssueSubject.Cells(1, stale),
+        LilIssueSubject.Cells(1, Box(0, 0, 0, 1, 1, 0)));
     }
 
     [Fact]
@@ -2128,7 +2149,8 @@ public sealed class MapObjectChecksTests
     /// <summary>Add raw keys floating free at a position in cell (1, 1, 1).</summary>
     private static void AddKeysIn(LilMap map, Vector3 position) => map.Entities.Add(new LilEntity
     {
-      Id = map.Entities.Count + 1, Kind = EnEntityKind.Prop, Type = Stacking.Keys, SpaceId = Stacking.Space, Position = position, Anchor = new LilPoint(1, 1, 1),
+      Id = map.Entities.Count + 1, Kind = EnEntityKind.Prop, Type = Stacking.Keys, SpaceId = Stacking.Space, Position = position,
+      Anchor = new LilPoint(1, 1, 1),
     });
 
     [Fact]
@@ -2232,7 +2254,8 @@ public sealed class MapObjectChecksTests
       map.Entities[Stacking.NightstandId - 1].Kind = EnEntityKind.Reserve;
 
       // Act/Assert: A reservation carries nothing.
-      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntitySupportInvalid, LilIssueSubject.Entity(Stacking.LampId), LilIssueSubject.Entity(Stacking.NightstandId));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntitySupportInvalid, LilIssueSubject.Entity(Stacking.LampId),
+        LilIssueSubject.Entity(Stacking.NightstandId));
     }
 
     [Fact]
@@ -2243,7 +2266,8 @@ public sealed class MapObjectChecksTests
       map.Entities[Stacking.LampId - 1].Position += new Vector3(0f, 0f, 0.1f);
 
       // Act/Assert: Not on the surface.
-      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityNotOnSurface, LilIssueSubject.Entity(Stacking.LampId), LilIssueSubject.Entity(Stacking.NightstandId));
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityNotOnSurface, LilIssueSubject.Entity(Stacking.LampId),
+        LilIssueSubject.Entity(Stacking.NightstandId));
     }
 
     [Fact]
@@ -2270,7 +2294,8 @@ public sealed class MapObjectChecksTests
       var map = editor.Map;
       map.Entities.Add(new LilEntity
       {
-        Id = 4, Kind = shelfSpec.Kind, Type = shelfSpec.Type, SpaceId = shelfSpec.SpaceId, Position = shelfSpec.Position, Anchor = shelfSpec.Anchor, Mount = shelfSpec.Mount,
+        Id = 4, Kind = shelfSpec.Kind, Type = shelfSpec.Type, SpaceId = shelfSpec.SpaceId, Position = shelfSpec.Position, Anchor = shelfSpec.Anchor,
+        Mount = shelfSpec.Mount,
       });
 
       // Act: Validate.
@@ -2278,9 +2303,12 @@ public sealed class MapObjectChecksTests
 
       // Assert: One overlap per frame, as the editor reports.
       IssueAssert.OnlyCode(result, EnIssueCode.MapEntityOverlap, 2);
-      Assert.True(editorIssues.Count == 2 && editorIssues.All(issue => issue.Code == EnIssueCode.MapEntityOverlap), "The editor reports the same two overlaps.");
-      IssueAssert.Contains(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(4), LilIssueSubject.Entity(2), LilIssueSubject.Cell(Stacking.Space, new LilPoint(1, 0, 1)));
-      IssueAssert.Contains(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(4), LilIssueSubject.Entity(3), LilIssueSubject.Cell(Stacking.Space, new LilPoint(1, 0, 1)));
+      Assert.True(editorIssues.Count == 2 && editorIssues.All(issue => issue.Code == EnIssueCode.MapEntityOverlap),
+        "The editor reports the same two overlaps.");
+      IssueAssert.Contains(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(4), LilIssueSubject.Entity(2),
+        LilIssueSubject.Cell(Stacking.Space, new LilPoint(1, 0, 1)));
+      IssueAssert.Contains(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(4), LilIssueSubject.Entity(3),
+        LilIssueSubject.Cell(Stacking.Space, new LilPoint(1, 0, 1)));
     }
   }
 
@@ -2337,7 +2365,8 @@ public sealed class MapObjectChecksTests
       var result = Validate(editor.Map);
 
       // Assert: One overlap with the first, as the editor reports.
-      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(2), LilIssueSubject.Entity(1), LilIssueSubject.Cell(Drawn.Space, new LilPoint(0, 0, 1)));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(2), LilIssueSubject.Entity(1),
+        LilIssueSubject.Cell(Drawn.Space, new LilPoint(0, 0, 1)));
       Assert.True(editorIssues.Count == 1 && editorIssues[0].Code == EnIssueCode.MapEntityOverlap, "The editor reports the same overlap.");
     }
 
@@ -2361,7 +2390,8 @@ public sealed class MapObjectChecksTests
       var result = Validate(editor.Map);
 
       // Assert: One overlap, although the carpets are drawn 0.025 m apart in height.
-      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(moved), LilIssueSubject.Entity(1), LilIssueSubject.Cell(Drawn.Space, new LilPoint(1, 1, 0)));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(moved), LilIssueSubject.Entity(1),
+        LilIssueSubject.Cell(Drawn.Space, new LilPoint(1, 1, 0)));
     }
 
     [Fact]
@@ -2376,7 +2406,8 @@ public sealed class MapObjectChecksTests
       var result = Validate(editor.Map);
 
       // Assert: The grown wardrobe overlaps it, as the editor reports.
-      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(2), LilIssueSubject.Entity(1), LilIssueSubject.Cell(Drawn.Space, new LilPoint(1, 0, 1)));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(2), LilIssueSubject.Entity(1),
+        LilIssueSubject.Cell(Drawn.Space, new LilPoint(1, 0, 1)));
       Assert.True(editorIssues.Count == 1 && editorIssues[0].Code == EnIssueCode.MapEntityOverlap, "The editor reports the same overlap.");
     }
 
@@ -2408,7 +2439,8 @@ public sealed class MapObjectChecksTests
       var result = Validate(editor.Map);
 
       // Assert: One overlap with the body, as the editor reports.
-      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(2), LilIssueSubject.Entity(1), LilIssueSubject.Cell(Drawn.Space, new LilPoint(0, 1, 1)));
+      IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(2), LilIssueSubject.Entity(1),
+        LilIssueSubject.Cell(Drawn.Space, new LilPoint(0, 1, 1)));
       Assert.True(editorIssues.Count == 1 && editorIssues[0].Code == EnIssueCode.MapEntityOverlap, "The editor reports the same overlap.");
     }
 
@@ -2425,7 +2457,7 @@ public sealed class MapObjectChecksTests
       // Act: Validate.
       var result = Validate(editor.Map);
 
-      // Assert: One overlap, at the later id, in the cell of the overlap's centre, as the editor reports.
+      // Assert: One overlap, at the later id, in the cell of the overlap's center, as the editor reports.
       var cell = LilIssueSubject.Cell(Drawn.Space, new LilPoint(1, 0, 0));
       IssueAssert.SingleIssue(result, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(2), LilIssueSubject.Entity(1), cell);
       Assert.True(editorIssues.Count == 1 && editorIssues[0].Code == EnIssueCode.MapEntityOverlap && editorIssues[0].Subjects[^1] == cell,
@@ -2561,7 +2593,8 @@ public sealed class MapObjectChecksTests
 
       // Assert: Only the moved painting overlaps, for both.
       Assert.True(clearIssues.Count == 0 && clearOverlaps.Count == 0, $"Clear: editor {clearIssues.Count}, validator {clearOverlaps.Count} issues.");
-      Assert.True(movedIssues.Count == 1 && movedIssues[0].Code == EnIssueCode.MapEntityOverlap, $"Editor: {string.Join(" | ", movedIssues.Select(issue => issue.Message))}.");
+      Assert.True(movedIssues.Count == 1 && movedIssues[0].Code == EnIssueCode.MapEntityOverlap,
+        $"Editor: {string.Join(" | ", movedIssues.Select(issue => issue.Message))}.");
       Assert.True(movedOverlaps.Count == 1, $"Validator: {movedOverlaps.Count} overlaps.");
     }
 
@@ -2619,12 +2652,13 @@ public sealed class MapObjectChecksTests
       // Arrange: A window whose side insets leave 0.05 m of glass.
       var editor = Room((North(1), EnOpeningKind.Window, Sides(0.45f, 0.5f)));
 
-      // Act
+      // Act: Validate the map.
       var result = Validate(editor.Map);
 
       // Assert: One error naming the window, its faces and the shortfall.
       var issue = IssueAssert.SingleIssue(result, EnIssueCode.MapOpeningTooSmall, LilIssueSubject.Opening(3), LilIssueSubject.Faces(1, North(1)));
-      Assert.True(issue.Message.Contains("Opening 3 (Window)", StringComparison.Ordinal) && issue.Message.Contains("0.05 × 0.80 m is below 0.10 × 0.10 m", StringComparison.Ordinal),
+      Assert.True(issue.Message.Contains("Opening 3 (Window)", StringComparison.Ordinal)
+        && issue.Message.Contains("0.05 × 0.80 m is below 0.10 × 0.10 m", StringComparison.Ordinal),
         $"Message: {issue.Message}");
     }
 
@@ -2651,7 +2685,7 @@ public sealed class MapObjectChecksTests
     [Fact]
     public void WindowPart_WithAlmostNoGlass_IsCleanWhenJoined()
     {
-      // Arrange: The almost-glassless window joined to a normal neighbour.
+      // Arrange: The almost-glassless window joined to a normal neighbor.
       var editor = Room((North(1), EnOpeningKind.Window, Sides(0.45f, 0.5f)), (North(2), EnOpeningKind.Window, Sides(0.1f, 0.1f)));
       Join(editor, 3, 4);
 

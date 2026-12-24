@@ -84,7 +84,8 @@ public sealed class GapRunsTests
     ["whole side open, a yard wall in line"] = new(House().Concat(Over(-2, 2, X(3, 3, 0), X(3, -1, 0))),
       Over(-2, 2, X(3, 0, 0), X(3, 1, 0), X(3, 2, 0)), []),
     ["balcony at the corner"] = new(House().Append(Z(3, 2, 0)), [], []),
-    ["slabs touching at a corner"] = new([Z(0, 0, 0), Z(0, 1, 0), Z(1, 2, 0), Z(1, 3, 0), X(1, 0, -1), X(1, 1, -1), X(1, 2, -1), X(1, 3, -1)], [X(1, 1, -1)], []),
+    ["slabs touching at a corner"] =
+    new([Z(0, 0, 0), Z(0, 1, 0), Z(1, 2, 0), Z(1, 3, 0), X(1, 0, -1), X(1, 1, -1), X(1, 2, -1), X(1, 3, -1)], [X(1, 1, -1)], []),
     ["roof hole by the outer wall"] = new(House(), [Z(2, 1, 0)], []),
     ["roof hole in the corner"] = new(House(), [Z(2, 2, 0)], []),
     ["roof hole, two walls meet at its corner"] = new(SlabOn(0, 4, 4).Concat(HoleCorner), [Z(2, 2, 0)], [X(2, 2, 0), Y(2, 2, 0)]),
@@ -292,7 +293,8 @@ public sealed class GapRunsTests
 
     // Act/Assert: The whole end takes the thin one.
     foreach (var z in new[] { -2, -1 })
-      Assert.Equal((true, plan.ThinType, ThinWall / 2), (AskEnd(plan, new LilPoint(3, 3, z)).Found, AskEnd(plan, new LilPoint(3, 3, z)).Wall.BoundaryType, AskEnd(plan, new LilPoint(3, 3, z)).Half));
+      Assert.Equal((true, plan.ThinType, ThinWall / 2),
+        (AskEnd(plan, new LilPoint(3, 3, z)).Found, AskEnd(plan, new LilPoint(3, 3, z)).Wall.BoundaryType, AskEnd(plan, new LilPoint(3, 3, z)).Half));
   }
 
   [Theory]
@@ -313,7 +315,7 @@ public sealed class GapRunsTests
     }
   }
 
-  /// <summary>Thicknesses of the panels crossing a followed plane, by their normal in the scene, metres.</summary>
+  /// <summary>Thicknesses of the panels crossing a followed plane, by their normal in the scene, meters.</summary>
   private const float CrossingX = 0.5f, CrossingY = 0.3f;
 
   /// <summary>
@@ -334,7 +336,8 @@ public sealed class GapRunsTests
 
   /// <summary>A gap round both ends of a strip 2 or 3 wide, 1 long on each side.</summary>
   private static Run StripEnd(int width) =>
-    new(8, width, [.. Enumerable.Range(0, 7).SelectMany(x => new[] { Y(x, 0, 0), Y(x, width, 0) })], [Y(7, 0, 0), .. SideX(0, width), Y(7, width, 0)], 2, Turns: true);
+    new(8, width, [.. Enumerable.Range(0, 7).SelectMany(x => new[] { Y(x, 0, 0), Y(x, width, 0) })], [Y(7, 0, 0), .. SideX(0, width), Y(7, width, 0)], 2,
+      Turns: true);
 
   /// <summary>Gaps by name.</summary>
   private static readonly Dictionary<string, Run> Runs = new()
@@ -375,7 +378,8 @@ public sealed class GapRunsTests
       // Two ends in line, or one along a slab's side; at most 4 blocks and 3 layers.
       var isSlab = map.Axis(EnDimension.Z) == EnDimension.Z;
       var layers = run.Edges.Select(edge => (edge, axis: Along(edge)))
-        .SelectMany(edge => new[] { map.Edge(edge.edge.Cell, edge.axis), map.Edge(edge.edge.Cell, edge.axis).Move(map.Axis(edge.axis), 1) }).Select(point => point.Z).ToList();
+        .SelectMany(edge => new[] { map.Edge(edge.edge.Cell, edge.axis), map.Edge(edge.edge.Cell, edge.axis).Move(map.Axis(edge.axis), 1) })
+        .Select(point => point.Z).ToList();
       var isGap = run.Ends >= (isSlab && !run.Turns ? 1 : 2) && run.Edges.Length <= 4 && layers.Max() - layers.Min() <= 3;
 
       for (var y = -1; y <= 9; y++)
@@ -383,10 +387,12 @@ public sealed class GapRunsTests
       foreach (var edge in new[] { X(x, y, 0), Y(x, y, 0) })
       {
         // Act: Ask at every edge of the plane.
-        var found = GapRuns.TryGetPanel(map.Map, ref faces, map.Edge(edge.Cell, Along(edge)), map.Axis(Along(edge)), map.Axis(EnDimension.Z), EnCrossingSides.Both, out _, out var half);
+        var found = GapRuns.TryGetPanel(map.Map, ref faces, map.Edge(edge.Cell, Along(edge)), map.Axis(Along(edge)), map.Axis(EnDimension.Z),
+          EnCrossingSides.Both, out _, out var half);
 
         // Assert: The gap's edges only; each as thick as the panel in line, the thinnest one where none is.
-        var expected = !isGap || !run.Edges.Contains(edge) ? 0 : run.Crossing.Any(panel => panel.Axis == edge.Axis) && edge.Axis == EnDimension.X ? CrossingX / 2 : CrossingY / 2;
+        var expected = !isGap || !run.Edges.Contains(edge) ? 0 : run.Crossing.Any(panel => panel.Axis == edge.Axis) && edge.Axis == EnDimension.X
+          ? CrossingX / 2 : CrossingY / 2;
         Assert.True((expected > 0, expected) == (found, half), $"{name}, variant {variant}, {edge}: {found}, {half}, expected {expected}.");
       }
     }
@@ -396,7 +402,7 @@ public sealed class GapRunsTests
   private static EnDimension Along(LilFaceRef edge) => edge.Axis == EnDimension.X ? EnDimension.Y : EnDimension.X;
 
   [Theory]
-  // Blocks missing above a wall 8 long from y = 2; walls standing on it before and after them; a wall that meets its far end.
+  // Blocks missing from y = 2 on above a wall 8 long; walls standing on it before and after them; a wall that meets its far end.
   [InlineData(1, true, true, false, true)]
   [InlineData(4, true, true, false, true)]
   [InlineData(5, true, true, false, false)]
@@ -404,6 +410,7 @@ public sealed class GapRunsTests
   [InlineData(2, false, true, false, false)]
   public void TryGetWallBeside_BlocksMissingOnAWall_FindsItsParts(int missing, bool isBefore, bool isAfter, bool isMet, bool expected)
   {
+    // Act/Assert: Found with a wall standing on both sides of at most 4 missing blocks.
     AssertWallBeside(missing, 2, isBefore, isAfter, isMet, expected);
   }
 
@@ -412,7 +419,7 @@ public sealed class GapRunsTests
   [InlineData(4)]
   public void TryGetWallBeside_BlocksMissingOpenBeyond_FindsNone(int missing)
   {
-    // Assert: Without a slab closing them beyond the walls standing on the wall, as beside a lower part's roof.
+    // Act/Assert: Without a slab closing them beyond the walls standing on the wall, as beside a lower part's roof.
     AssertWallBeside(missing, 2, true, true, false, false, isClosed: false);
   }
 
@@ -422,6 +429,7 @@ public sealed class GapRunsTests
   [InlineData(3, false, true, false)]
   public void TryGetWallBeside_BlocksMissingUpToTheWallsEnd_NeedAWallThere(int missing, bool isBefore, bool isMet, bool expected)
   {
+    // Act/Assert: Found with a wall standing before the missing blocks and one meeting the end after them.
     AssertWallBeside(missing, 8 - missing, isBefore, false, isMet, expected);
   }
 
@@ -464,7 +472,7 @@ public sealed class GapRunsTests
     var plan = new HousePlan(House(sizeY: 4, height: height), gap);
     var faces = plan.Space.CreateAccessor();
 
-    // Act
+    // Act: Ask at the roof's edge over the gap: counting only panels below the roof, and those on either side.
     var below = GapRuns.TryGetPanel(plan.Map, ref faces, new LilPoint(3, 1, 0), EnDimension.Y, EnDimension.Z, EnCrossingSides.Minus, out _, out _);
     var either = GapRuns.TryGetPanel(plan.Map, ref faces, new LilPoint(3, 1, 0), EnDimension.Y, EnDimension.Z, EnCrossingSides.Both, out _, out _);
 

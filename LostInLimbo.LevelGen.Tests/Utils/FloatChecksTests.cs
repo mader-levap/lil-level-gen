@@ -42,7 +42,8 @@ public sealed class FloatChecksTests
     var components = With(component, value);
 
     // Act/Assert: It fails.
-    Assert.False(FloatChecks.IsFinite(new Vector3(components[0], components[1], components[2])), $"Vector ({string.Join(", ", components)}) should not be finite.");
+    Assert.False(FloatChecks.IsFinite(new Vector3(components[0], components[1], components[2])),
+      $"Vector ({string.Join(", ", components)}) should not be finite.");
   }
 
   [Theory]
@@ -53,7 +54,8 @@ public sealed class FloatChecksTests
     var components = With(component, value);
 
     // Act/Assert: It fails.
-    Assert.False(FloatChecks.IsFinite(new Quaternion(components[0], components[1], components[2], components[3])), $"Quaternion ({string.Join(", ", components)}) should not be finite.");
+    Assert.False(FloatChecks.IsFinite(new Quaternion(components[0], components[1], components[2], components[3])),
+      $"Quaternion ({string.Join(", ", components)}) should not be finite.");
   }
 
   [Theory]
@@ -64,6 +66,7 @@ public sealed class FloatChecksTests
     var components = With(component, value);
 
     // Act/Assert: It fails.
-    Assert.False(FloatChecks.IsFinite(new LilInset(components[0], components[1], components[2], components[3])), $"Inset ({string.Join(", ", components)}) should not be finite.");
+    Assert.False(FloatChecks.IsFinite(new LilInset(components[0], components[1], components[2], components[3])),
+      $"Inset ({string.Join(", ", components)}) should not be finite.");
   }
 }

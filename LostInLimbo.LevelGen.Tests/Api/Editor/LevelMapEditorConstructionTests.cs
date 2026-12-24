@@ -117,7 +117,7 @@ public sealed class LevelMapEditorConstructionTests
     [Fact]
     public void New_ParentCycle_ThrowsArgumentExceptionAndChangesNothing()
     {
-      // Arrange: Two areas that are each other's parent (stage 2 accepts them: both references are live).
+      // Arrange: Two areas that are each other's parent (the reference checks accept them: both references are live).
       var map = new LilMap();
       map.Spaces.Add(new LilSpace { Id = 1, Bounds = LilBox.FromCell(default) });
       map.Areas.Add(new LilMapArea { Id = 1, ParentId = 2, SpaceId = 1, ChildIds = [2] });
@@ -264,7 +264,8 @@ public sealed class LevelMapEditorConstructionTests
       // Assert: Index 1, fields and flags read back, key interned.
       Assert.Equal(1, index);
       var entry = editor.Map.BoundaryTypes[index];
-      Assert.Equal(new LilBoundaryType { Id = 1, Kind = EnBoundaryKind.Wall, Flags = Wall.Flags, Thickness = 0.2f, Key = editor.Intern("wall.interior") }, entry);
+      Assert.Equal(new LilBoundaryType { Id = 1, Kind = EnBoundaryKind.Wall, Flags = Wall.Flags, Thickness = 0.2f, Key = editor.Intern("wall.interior") },
+        entry);
     }
 
     [Fact]

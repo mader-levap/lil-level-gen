@@ -32,7 +32,10 @@ public sealed class LevelMapEditorFeatureTests
   public sealed class FeatureTests
   {
     /// <summary>A staircase in the hall, (1, 1..2, 0..1), rising north, across the slab plane.</summary>
-    private static readonly LilFeatureSpec Stairs = new() { SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(1, 1, 0, 1, 2, 1), Direction = EnDir.N, Shape = EnFeatureShape.Straight };
+    private static readonly LilFeatureSpec Stairs = new()
+    {
+      SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(1, 1, 0, 1, 2, 1), Direction = EnDir.N, Shape = EnFeatureShape.Straight,
+    };
 
     [Fact]
     public void AddFeature_WritesCellsAndClearsInnerFacesOnly()
@@ -72,7 +75,7 @@ public sealed class LevelMapEditorFeatureTests
     [Fact]
     public void AddFeature_OverPartOfOpening_Throws()
     {
-      // Arrange: A 2×1 hatch in the slab whose first face lies inside the staircase box.
+      // Arrange: A 2×1 hatch in the slab whose second face lies inside the staircase box.
       var editor = NewEditor();
       editor.AddOpening(Door with { Kind = EnOpeningKind.Hatch, Rect = new LilFaceRect(EnDimension.Z, 1, 0, 1, 2, 1) });
 
@@ -145,7 +148,10 @@ public sealed class LevelMapEditorFeatureTests
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(ladder with { Kind = EnFeatureKind.Rope, Mount = EnMount.XPlus }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(ladder with { PassageId = 1 }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { InnerMin = new Vector3(float.NaN, 0f, 0f) }));
-      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { InnerMin = new Vector3(0.9f, 0f, 0f), InnerMax = new Vector3(0.1f, 2f, 2f) }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with
+      {
+        InnerMin = new Vector3(0.9f, 0f, 0f), InnerMax = new Vector3(0.1f, 2f, 2f),
+      }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { InnerMin = new Vector3(-0.1f, 0f, 0f) }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(Stairs with { InnerMax = new Vector3(1.1f, 2f, 2f) }));
     }
@@ -160,7 +166,10 @@ public sealed class LevelMapEditorFeatureTests
 
       // Act: The staircase without an inner box, then a ramp with one.
       var whole = editor.AddFeature(Stairs);
-      var given = editor.AddFeature(Stairs with { Kind = EnFeatureKind.Ramp, Box = Box(3, 1, 0, 3, 2, 1), Shape = EnFeatureShape.None, InnerMin = innerMin, InnerMax = innerMax });
+      var given = editor.AddFeature(Stairs with
+      {
+        Kind = EnFeatureKind.Ramp, Box = Box(3, 1, 0, 3, 2, 1), Shape = EnFeatureShape.None, InnerMin = innerMin, InnerMax = innerMax,
+      });
 
       // Assert: Omitted means [0, box size]; given is stored.
       var first = editor.Map.Features[whole - 1];
@@ -174,7 +183,10 @@ public sealed class LevelMapEditorFeatureTests
   public sealed class OuterBoxTests
   {
     /// <summary>A staircase in the hall, (1, 1..2, 0..1), rising north, across the slab plane.</summary>
-    private static readonly LilFeatureSpec Stairs = new() { SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(1, 1, 0, 1, 2, 1), Direction = EnDir.N, Shape = EnFeatureShape.Straight };
+    private static readonly LilFeatureSpec Stairs = new()
+    {
+      SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(1, 1, 0, 1, 2, 1), Direction = EnDir.N, Shape = EnFeatureShape.Straight,
+    };
 
     /// <summary>A free-standing two-cell ladder.</summary>
     private static readonly LilFeatureSpec Ladder = new() { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(2, 2, 0, 2, 2, 1) };
@@ -188,7 +200,10 @@ public sealed class LevelMapEditorFeatureTests
 
       // Act: The staircase without an outer box, then a narrowed ramp without an inner box.
       var whole = editor.AddFeature(Stairs);
-      var given = editor.AddFeature(Stairs with { Kind = EnFeatureKind.Ramp, Box = Box(3, 1, 0, 3, 2, 1), Shape = EnFeatureShape.None, OuterMin = min, OuterMax = max });
+      var given = editor.AddFeature(Stairs with
+      {
+        Kind = EnFeatureKind.Ramp, Box = Box(3, 1, 0, 3, 2, 1), Shape = EnFeatureShape.None, OuterMin = min, OuterMax = max,
+      });
 
       // Assert: Omitted means the whole box; given is stored, and the inner box is the same.
       var (first, second) = (editor.Map.Features[whole - 1], editor.Map.Features[given - 1]);
@@ -213,7 +228,7 @@ public sealed class LevelMapEditorFeatureTests
       var editor = NewEditor();
       var spec = Stairs with { OuterMin = new Vector3(minX, minY, minZ), OuterMax = new Vector3(maxX, maxY, maxZ) };
 
-      // Act/Assert
+      // Act/Assert: Refused, whichever rule its outer box breaks.
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(spec));
     }
 
@@ -227,7 +242,10 @@ public sealed class LevelMapEditorFeatureTests
       var spec = Stairs with { Box = Box(2, 1, 0, 3, 2, 1), Shape = EnFeatureShape.Spiral };
 
       // Act/Assert: Refused; the same spiral filling its box is accepted.
-      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(spec with { OuterMin = new Vector3(minX, 0f, 0f), OuterMax = new Vector3(maxX, 2f, 2f) }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddFeature(spec with
+      {
+        OuterMin = new Vector3(minX, 0f, 0f), OuterMax = new Vector3(maxX, 2f, 2f),
+      }));
       var error = Record.Exception(() => editor.AddFeature(spec));
       Assert.True(error is null, $"Whole spiral refused: {error?.Message}");
     }
@@ -261,10 +279,10 @@ public sealed class LevelMapEditorFeatureTests
       // Arrange: A thin ladder in the middle of its cell.
       var editor = NewEditor();
 
-      // Act
+      // Act: Try to add it.
       var error = Record.Exception(() => editor.AddFeature(Ladder with { OuterMin = new Vector3(0.3f, 0.4f, 0f), OuterMax = new Vector3(0.7f, 0.5f, 2f) }));
 
-      // Assert
+      // Assert: Accepted.
       Assert.True(error is null, $"Refused: {error?.Message}");
     }
 
@@ -418,8 +436,14 @@ public sealed class LevelMapEditorFeatureTests
     {
       // Arrange: A staircase (8, 0, 0..1) outside the owned cells, linked to a realized stairs passage; a piece of it.
       var editor = NewHouseEditor();
-      var passage = editor.AddPassage(new LilPassageSpec { AreaA = TestMaps.TwoSpaceHouse.Hall, AreaB = TestMaps.TwoSpaceHouse.Garden, Kind = EnPassageKind.Stairs });
-      var stairs = editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(8, 0, 0, 8, 0, 1), Direction = EnDir.N, Shape = EnFeatureShape.Straight, PassageId = passage });
+      var passage = editor.AddPassage(new LilPassageSpec
+      {
+        AreaA = TestMaps.TwoSpaceHouse.Hall, AreaB = TestMaps.TwoSpaceHouse.Garden, Kind = EnPassageKind.Stairs,
+      });
+      var stairs = editor.AddFeature(new LilFeatureSpec
+      {
+        SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(8, 0, 0, 8, 0, 1), Direction = EnDir.N, Shape = EnFeatureShape.Straight, PassageId = passage,
+      });
       editor.MarkPassageRealized(passage);
       AddPiece(editor, EnPieceSource.Feature, stairs, "stairs");
       var boundsWithStairs = editor.Map.Spaces[0].Bounds;
@@ -458,7 +482,7 @@ public sealed class LevelMapEditorFeatureTests
     [Fact]
     public void RemoveFeature_UnknownZeroOrRemovedId_ThrowsArgumentExceptionAndChangesNothing()
     {
-      // Arrange: One, removed.
+      // Arrange: A ladder, removed.
       var editor = NewHouseEditor();
       editor.RemoveFeature(editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(1, 1, -1, 1, 1, -1) }));
 

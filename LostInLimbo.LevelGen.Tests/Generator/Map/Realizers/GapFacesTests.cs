@@ -7,9 +7,9 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Map.Realizers;
 public sealed class GapFacesTests
 {
   [Fact]
-  public void Limits_StayWithinANeighbouringChunk()
+  public void Limits_StayWithinANeighboringChunk()
   {
-    // Assert: A realizer looks for fillers one chunk around a change; a search plus the edge's own cell must fit.
+    // Act/Assert: A realizer looks for fillers one chunk around a change; a search plus the edge's own cell must fit.
     Assert.True(GapFaces.MaxLength + 1 < Math.Min(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY), $"Length {GapFaces.MaxLength}.");
     Assert.True(GapFaces.MaxHeight + 1 <= ChunkAddressing.ChunkSizeZ, $"Height {GapFaces.MaxHeight}.");
   }

@@ -14,7 +14,7 @@ public sealed class CnfProcOptsTests
     [Fact]
     public void Validate_WithDefaultInstance_DoesNotThrow()
     {
-      // Arrange/Act: The default instance uses every section's defaults.
+      // Act/Assert: The default instance, with every section's defaults, validates.
       CnfProcOpt.Default.Validate();
     }
 
@@ -65,7 +65,7 @@ public sealed class CnfProcOptsTests
       // Arrange: Config with an allowed amount (0 disables the processor).
       var opts = new CnfProcRelSecretsOpt { Amount = amount };
 
-      // Assert: Zero and positive amounts are both inside the allowed range.
+      // Act/Assert: Zero and positive amounts are both inside the allowed range.
       opts.Validate();
     }
 
@@ -88,7 +88,7 @@ public sealed class CnfProcOptsTests
       // Arrange: Config with a chance inside [0, 1].
       var opts = new CnfProcRelSecretsOpt { ChanceSecretInSecret = chance };
 
-      // Assert: Boundary values and the midpoint are all allowed.
+      // Act/Assert: Boundary values and the midpoint are all allowed.
       opts.Validate();
     }
 
@@ -135,7 +135,7 @@ public sealed class CnfProcOptsTests
         _ => new CnfProcRelSecretsOpt { ChanceIgnoreConditionals = 0.5f },
       };
 
-      // Assert: Boundary values and the midpoint are all allowed.
+      // Act/Assert: Boundary values and the midpoint are all allowed.
       opts.Validate();
     }
 
@@ -171,7 +171,7 @@ public sealed class CnfProcOptsTests
       // Arrange: Config demanding a reachable exit bound.
       var opts = new CnfProcRelSecretsOpt { MaxExitDistance = distance };
 
-      // Assert: Any bound of at least one hop is allowed.
+      // Act/Assert: Any bound of at least one hop is allowed.
       opts.Validate();
     }
 
@@ -202,7 +202,7 @@ public sealed class CnfProcOptsTests
       // Arrange: Config with a cap that allows at least one passage per secret.
       var opts = new CnfProcRelSecretsOpt { MaxEdges = 1 };
 
-      // Assert: Any cap of at least one passage is allowed.
+      // Act/Assert: Any cap of at least one passage is allowed.
       opts.Validate();
     }
 
@@ -295,7 +295,7 @@ public sealed class CnfProcOptsTests
       // Arrange: Config disabling both phases.
       var opts = new CnfProcNodeObjectivesOpt { GoalAmount = 0, OptGoalAmount = 0 };
 
-      // Assert: Zero is allowed and disables the processor.
+      // Act/Assert: Zero is allowed and disables the processor.
       opts.Validate();
     }
 
@@ -513,7 +513,7 @@ public sealed class CnfProcOptsTests
       // Arrange: A single step leaves no variation, so bias is ignored rather than rejected.
       var opts = CnfProcNodeRelSizeOpt.Default with { Steps = 1 };
 
-      // Act/Assert: Validation accepts it; bias simply does nothing with one step.
+      // Act/Assert: Validation accepts the default, non-zero biases with one step.
       opts.Validate();
     }
 

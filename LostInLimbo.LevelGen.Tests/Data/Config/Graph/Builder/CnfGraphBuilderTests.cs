@@ -5,8 +5,8 @@ using LostInLimbo.LevelGen.Tests.Generator.Graph;
 namespace LostInLimbo.LevelGen.Tests.Data.Config.Graph.Builder;
 
 /// <summary>
-/// Tests the invariants of the graph builder wrapper section: builder enum, required
-/// sub-config sections and the cascade into them.
+/// Tests which sub-config section each builder of the graph builder wrapper section requires. The undefined
+/// builder and the cascade into the sections are tested in <see cref="CnfGraphTests"/>.
 /// </summary>
 public sealed class CnfGraphBuilderTests
 {
@@ -16,7 +16,7 @@ public sealed class CnfGraphBuilderTests
     // Arrange: The default instance selects OneNode, which needs no sub-config section.
     var config = CnfGraphBuilder.Default;
 
-    // Assert: No invariant is violated, so validation completes normally.
+    // Act/Assert: No invariant is violated, so validation completes normally.
     config.Validate();
   }
 
@@ -28,7 +28,7 @@ public sealed class CnfGraphBuilderTests
     // Arrange: A defined builder paired with its matching default section.
     var config = GraphTestSupport.CreateDefBuilder(builder);
 
-    // Assert: Validation completes normally for every builder with a section.
+    // Act/Assert: Validation completes normally for every builder with a section.
     config.Validate();
   }
 

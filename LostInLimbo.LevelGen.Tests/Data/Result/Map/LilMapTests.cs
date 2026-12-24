@@ -15,12 +15,13 @@ public sealed class LilMapTests
     // Arrange: A fresh map.
     var map = new LilMap();
 
-    // Assert: Tables hold only their fixed "none" entry; object lists are empty.
+    // Act/Assert: Tables hold only their fixed "none" entry; object lists are empty.
     Assert.Equal([""], map.Strings);
     var boundary = Assert.Single(map.BoundaryTypes);
     Assert.Equal(new LilBoundaryType { Id = 0, Kind = EnBoundaryKind.None, Flags = EnBoundaryFlags.None, Key = 0 }, boundary);
     Assert.Equal(new LilFinish(), Assert.Single(map.Finishes));
-    Assert.Equal(new LilEntityType { Id = 0, Key = 0, BoxMin = Vector3.Zero, BoxMax = Vector3.Zero, Occupancy = EnOccupancy.None }, Assert.Single(map.EntityTypes));
+    Assert.Equal(new LilEntityType { Id = 0, Key = 0, BoxMin = Vector3.Zero, BoxMax = Vector3.Zero, Occupancy = EnOccupancy.None },
+      Assert.Single(map.EntityTypes));
     Assert.Empty(map.Spaces);
     Assert.Empty(map.Areas);
     Assert.Empty(map.Openings);
@@ -49,7 +50,7 @@ public sealed class LilMapTests
   [Fact]
   public void Records_HaveUsableDefaults()
   {
-    // Assert: Identity rotations, unit scale, non-null empty lists.
+    // Act/Assert: Identity rotations, unit scale, non-null empty lists, planned areas and passages.
     Assert.Equal(Quaternion.Identity, new LilEntity().Rotation);
     Assert.Equal(Quaternion.Identity, new LilPiece().Rotation);
     Assert.Equal(Vector3.One, new LilPiece().Scale);

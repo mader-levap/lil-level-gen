@@ -97,7 +97,7 @@ public sealed class GraphPipelineHighDifficultyTests
       }
     }
 
-    // Act: Report timing so slow growth is visible even when nothing fails.
+    // Report timing so slow growth is visible even when nothing fails.
     var culture = CultureInfo.InvariantCulture;
     _output.WriteLine(
       $"Difficulty {difficulty}: {SeedsPerDifficulty} runs, " +
@@ -212,7 +212,7 @@ public sealed class GraphPipelineHighDifficultyTests
   }
 
   /// <summary>
-  /// Compares two graphs by node ids and edge endpoints in list order.
+  /// Compares two graphs by node ids and by edge ids, endpoints and secret flags, in list order.
   /// </summary>
   /// <param name="first">First graph.</param>
   /// <param name="second">Second graph.</param>

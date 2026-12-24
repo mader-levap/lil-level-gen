@@ -14,7 +14,7 @@ public sealed class ResultEnumValuesTests
   [Fact]
   public void EnPhase_HasPinnedValues()
   {
-    // Assert: Every member keeps its stored value.
+    // Act/Assert: Every member keeps its stored value.
     Assert.Equal(0, (int)EnPhase.Prepass);
     Assert.Equal(1, (int)EnPhase.Graph);
     Assert.Equal(2, (int)EnPhase.Map);
@@ -26,7 +26,7 @@ public sealed class ResultEnumValuesTests
   [Fact]
   public void EnPoiType_HasPinnedValues()
   {
-    // Assert: Every member keeps its stored value.
+    // Act/Assert: Every member keeps its stored value.
     Assert.Equal(0, (int)EnPoiType.Start);
     Assert.Equal(1, (int)EnPoiType.Exit);
     Assert.Equal(2, (int)EnPoiType.Goal);
@@ -38,7 +38,7 @@ public sealed class ResultEnumValuesTests
   [Fact]
   public void EnPassageDirection_HasPinnedValues()
   {
-    // Assert: Every member keeps its stored value.
+    // Act/Assert: Every member keeps its stored value.
     Assert.Equal(0, (int)EnPassageDirection.Bidirectional);
     Assert.Equal(1, (int)EnPassageDirection.OneWay);
     Assert.Equal(2, Enum.GetValues<EnPassageDirection>().Length);
@@ -47,7 +47,7 @@ public sealed class ResultEnumValuesTests
   [Fact]
   public void EnConditionType_HasPinnedValues()
   {
-    // Assert: Every member keeps its stored value.
+    // Act/Assert: Every member keeps its stored value.
     Assert.Equal(0, (int)EnConditionType.ReqSolution);
     Assert.Single(Enum.GetValues<EnConditionType>());
   }

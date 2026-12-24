@@ -37,7 +37,7 @@ public sealed class EnumUnderlyingTypeTests
   [Fact]
   public void EnIssueCode_IsUShort()
   {
-    // Assert: Wide enough for the map code ranges (up to 499).
+    // Act/Assert: Wide enough for the map code ranges (up to 499).
     Assert.Equal(typeof(ushort), Enum.GetUnderlyingType(typeof(EnIssueCode)));
   }
 }

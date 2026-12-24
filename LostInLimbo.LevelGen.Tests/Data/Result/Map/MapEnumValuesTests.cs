@@ -13,7 +13,7 @@ public sealed class MapEnumValuesTests
   [Fact]
   public void SequentialEnums_HavePinnedValues()
   {
-    // Assert: Each enum lists exactly these members at values 0, 1, 2...
+    // Act/Assert: Each enum lists exactly these members at values 0, 1, 2...
     AssertSequential<EnBoundaryKind>("None", "Wall", "Slab", "Railing");
     AssertSequential<EnOpeningKind>("Doorway", "Window", "Arch", "Hole", "Vent", "Hatch");
     AssertSequential<EnOpeningPass>("Both", "FromSideA", "FromSideB");
@@ -31,7 +31,7 @@ public sealed class MapEnumValuesTests
   [Fact]
   public void EnBoundaryFlags_HasPinnedBitValues()
   {
-    // Assert: One bit per behaviour, None at 0.
+    // Act/Assert: One bit per behavior, None at 0.
     Assert.Equal(0, (int)EnBoundaryFlags.None);
     Assert.Equal(1, (int)EnBoundaryFlags.BlocksMovement);
     Assert.Equal(2, (int)EnBoundaryFlags.BlocksSight);
@@ -42,7 +42,7 @@ public sealed class MapEnumValuesTests
   [Fact]
   public void EnOccupancy_HasPinnedBitValues()
   {
-    // Assert: One bit per slot kind; None at 0.
+    // Act/Assert: One bit per slot kind; None at 0.
     Assert.Equal(0, (int)EnOccupancy.None);
     Assert.Equal(1, (int)EnOccupancy.Surface);
     Assert.Equal(2, (int)EnOccupancy.Body);
@@ -52,7 +52,7 @@ public sealed class MapEnumValuesTests
   [Fact]
   public void EnRestFaces_HasPinnedBitValues()
   {
-    // Assert: One bit per face of the box, None at 0.
+    // Act/Assert: One bit per face of the box, None at 0.
     Assert.True((int)EnRestFaces.None == 0, "None is 0.");
     Assert.True((int)EnRestFaces.Bottom == 1 && (int)EnRestFaces.Top == 2, "Bottom 1, Top 2.");
     Assert.True((int)EnRestFaces.XMinus == 4 && (int)EnRestFaces.XPlus == 8, "XMinus 4, XPlus 8.");
@@ -63,7 +63,7 @@ public sealed class MapEnumValuesTests
   [Fact]
   public void EnPieceSides_HasPinnedBitValues()
   {
-    // Assert: One bit per side of the box, None at 0, All their union.
+    // Act/Assert: One bit per side of the box, None at 0, All their union.
     Assert.True((int)EnPieceSides.None == 0, "None is 0.");
     Assert.True((int)EnPieceSides.MinX == 1 && (int)EnPieceSides.MaxX == 2, "MinX 1, MaxX 2.");
     Assert.True((int)EnPieceSides.MinY == 4 && (int)EnPieceSides.MaxY == 8, "MinY 4, MaxY 8.");

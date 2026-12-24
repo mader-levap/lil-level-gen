@@ -9,9 +9,9 @@ namespace LostInLimbo.LevelGen.Tests.Prop.Resolvers.Graph;
 
 /// <summary>
 /// Tests graph configuration resolution, grouped into suites by concern:
-/// reproducibility of random draws, difficulty-driven ranges, builder pairing and
-/// validator options, and difficulty boundary behavior at the resolver level. Plain determinism and
-/// validity are in <see cref="ResolverContractTests"/>.
+/// reproducibility of random draws, difficulty-driven ranges, scaling with the size, builder pairing and
+/// validator options, many themes, and difficulty boundary behavior at the resolver level. Plain determinism
+/// and validity are in <see cref="ResolverContractTests"/>.
 /// </summary>
 public sealed class GraphResolverTests
 {
@@ -195,8 +195,8 @@ public sealed class GraphResolverTests
       // Act: Resolve the biggest graph at the highest difficulty.
       var configs = ResolveMany(100, PropMain.MaxDifficulty);
 
-      // Assert: Extras stay below a third of the node count, obstacles below a fifth,
-      // secrets and goals below a sixth, and optional goals at a tenth.
+      // Assert: Extras stay below a third of the node count, obstacles at or below a fifth,
+      // secrets and goals below a sixth, and optional goals at or below a tenth.
       Assert.All(configs, config => Assert.True(config.Connectivity <= 30, $"Connectivity {config.Connectivity}."));
       Assert.All(configs, config => Assert.True(config.Complexity <= 20, $"Complexity {config.Complexity}."));
       Assert.All(configs, config => Assert.True(

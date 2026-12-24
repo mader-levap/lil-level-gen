@@ -41,7 +41,7 @@ public sealed class LevelMapEditorFeatureConflictTests
   private static void WallOnX(LevelMapEditor editor, float thickness, int plane) =>
     AddWall(editor, thickness, new LilFaceRect(EnDimension.X, plane, 0, 0, 4, Height));
 
-  /// <summary>A Straight staircase heading N in a column (box 1 × 4 × <see cref="Height"/> from y 0), with an inner width centred on X.</summary>
+  /// <summary>A Straight staircase heading N in a column (box 1 × 4 × <see cref="Height"/> from y 0), with an inner width centered on X.</summary>
   private static LilFeatureSpec StairsNorth(int column, float innerWidth = 1f)
   {
     var margin = (1f - innerWidth) / 2;
@@ -85,7 +85,10 @@ public sealed class LevelMapEditorFeatureConflictTests
     });
   }
 
-  /// <summary>A roof hole in the slab on plane Z = <see cref="Storey"/> over column (0, <paramref name="row"/>): inside a staircase's box in column 0.</summary>
+  /// <summary>
+  /// A roof hole in the slab on plane Z = <see cref="Storey"/> over column (0, <paramref name="row"/>): inside a
+  /// staircase's box in column 0.
+  /// </summary>
   private static int AddHoleInsideTheBox(LevelMapEditor editor, int row) => editor.AddOpening(new LilOpeningSpec
   {
     SpaceId = Space, Rect = new LilFaceRect(EnDimension.Z, Storey, 0, row, 1, 1), Kind = EnOpeningKind.Hole, PassableFrom = EnOpeningPass.Both,
@@ -98,7 +101,10 @@ public sealed class LevelMapEditorFeatureConflictTests
   {
     var area = editor.AddArea(new LilAreaSpec { SpaceId = Space });
     var passage = editor.AddPassage(new LilPassageSpec { AreaA = TestMaps.Stairs.Hall, AreaB = area, Kind = EnPassageKind.Climb });
-    editor.AddFeature(new LilFeatureSpec { SpaceId = Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(7, 7, 0), new LilPoint(1, 1, 1)), PassageId = passage });
+    editor.AddFeature(new LilFeatureSpec
+    {
+      SpaceId = Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(7, 7, 0), new LilPoint(1, 1, 1)), PassageId = passage,
+    });
     if (realized) editor.MarkPassageRealized(passage);
     return passage;
   }
@@ -194,10 +200,10 @@ public sealed class LevelMapEditorFeatureConflictTests
     [MemberData(nameof(Cases), MemberType = typeof(LevelMapEditorFeatureConflictTests))]
     public void FindFeatureConflicts_EachReason_IsOneIssueWithItsSubjects(string name)
     {
-      // Arrange
+      // Arrange: The case's map and spec.
       var (editor, spec, expected) = Build(name);
 
-      // Act
+      // Act: Ask about the spec.
       var issues = editor.FindFeatureConflicts(spec);
 
       // Assert: The expected codes and subjects; all errors.
@@ -224,14 +230,15 @@ public sealed class LevelMapEditorFeatureConflictTests
       WallOnX(editor, 0.1f, 0);
       WallOnX(editor, 0.1f, 1);
 
-      // Act
+      // Act: Ask about the stairs.
       var issues = editor.FindFeatureConflicts(StairsNorth(0, 0.95f));
 
       // Assert: Not filled, an opening inside, too narrow: in that order.
       AssertIssues(
       [
         (EnIssueCode.MapFeatureBoxNotFilled, [LilIssueSubject.Cell(Space, cell)]),
-        (EnIssueCode.MapFeatureInnerFaceNotEmpty, [LilIssueSubject.Opening(hole), LilIssueSubject.Face(Space, new LilFaceRef(new LilPoint(0, 2, Storey), EnDimension.Z))]),
+        (EnIssueCode.MapFeatureInnerFaceNotEmpty,
+          [LilIssueSubject.Opening(hole), LilIssueSubject.Face(Space, new LilFaceRef(new LilPoint(0, 2, Storey), EnDimension.Z))]),
         (EnIssueCode.MapFeatureTooNarrow, [LilIssueSubject.Face(Space, new LilFaceRef(new LilPoint(0, 0, 0), EnDimension.X))]),
       ], issues);
     }
@@ -245,7 +252,7 @@ public sealed class LevelMapEditorFeatureConflictTests
       var cell = new LilPoint(0, 1, 1);
       editor.SetCell(Space, cell, LilCell.Solid());
 
-      // Act
+      // Act: Ask about stairs for that passage.
       var issues = editor.FindFeatureConflicts(StairsNorth(0) with { PassageId = passage });
 
       // Assert: The passage, then the cell.
@@ -267,7 +274,7 @@ public sealed class LevelMapEditorFeatureConflictTests
       var crate = AddCrate(editor, 2);
       var ladder = editor.AddFeature(Ladder);
 
-      // Act
+      // Act: Ask about the stairs.
       var issues = editor.FindFeatureConflicts(StairsNorth(0));
 
       // Assert: The feature first, then the entity.
@@ -290,7 +297,7 @@ public sealed class LevelMapEditorFeatureConflictTests
       if (reservationFirst) (reservation, crate) = (AddCellReservation(editor, 1), AddCrate(editor, 2));
       else (crate, reservation) = (AddCrate(editor, 2), AddCellReservation(editor, 1));
 
-      // Act
+      // Act: Ask about stairs in column x = 0, drawn 0.25 m into both.
       var issues = editor.FindFeatureConflicts(StairsNorth(0));
 
       // Assert: One hit each, ascending id.
@@ -314,11 +321,11 @@ public sealed class LevelMapEditorFeatureConflictTests
     [MemberData(nameof(Cases), MemberType = typeof(LevelMapEditorFeatureConflictTests))]
     public void FindFeatureConflicts_LeavesTheMapUnchanged_AndGivesTheSameIssuesTwice(string name)
     {
-      // Arrange
+      // Arrange: The case's map and spec, and a copy of the map.
       var (editor, spec, _) = Build(name);
       var before = WorldCopy.Copy(new LilWorld { Map = editor.Map })!.Map;
 
-      // Act
+      // Act: Ask twice.
       var first = editor.FindFeatureConflicts(spec);
       var second = editor.FindFeatureConflicts(spec);
 
@@ -331,20 +338,20 @@ public sealed class LevelMapEditorFeatureConflictTests
     [Fact]
     public void FindFeatureConflicts_WithNullSpec_ThrowsArgumentNullException()
     {
-      // Arrange
+      // Arrange: The stairs storey.
       var editor = TestMaps.Stairs.CreateEditor(Storey);
 
-      // Act/Assert
+      // Act/Assert: A missing spec is rejected.
       Assert.Throws<ArgumentNullException>(() => editor.FindFeatureConflicts(null!));
     }
 
     [Fact]
     public void FindFeatureConflicts_WithUnknownSpace_ThrowsArgumentException()
     {
-      // Arrange
+      // Arrange: The stairs storey.
       var editor = TestMaps.Stairs.CreateEditor(Storey);
 
-      // Act/Assert
+      // Act/Assert: Space 9 doesn't exist.
       Assert.Throws<ArgumentException>(() => editor.FindFeatureConflicts(StairsNorth(0) with { SpaceId = 9 }));
     }
 
@@ -354,7 +361,7 @@ public sealed class LevelMapEditorFeatureConflictTests
       // Arrange: A northward box heading east.
       var editor = TestMaps.Stairs.CreateEditor(Storey);
 
-      // Act/Assert
+      // Act/Assert: The direction doesn't run along the box.
       Assert.Throws<ArgumentException>(() => editor.FindFeatureConflicts(StairsNorth(0) with { Direction = EnDir.E }));
     }
   }
@@ -370,12 +377,12 @@ public sealed class LevelMapEditorFeatureConflictTests
     [MemberData(nameof(Cases), MemberType = typeof(LevelMapEditorFeatureConflictTests))]
     public void AddFeature_ThrowsExactlyWhenTheQueryReports_WithEveryMessage(string name)
     {
-      // Arrange
+      // Arrange: The case's map and spec, and what the query says about it.
       var (editor, spec, _) = Build(name);
       var issues = editor.FindFeatureConflicts(spec);
       var features = editor.Map.Features.Count;
 
-      // Act
+      // Act: Try to add it.
       var error = Record.Exception(() => editor.AddFeature(spec));
 
       // Assert: Refused with every message when the query reports something, nothing added; else added.
@@ -384,7 +391,8 @@ public sealed class LevelMapEditorFeatureConflictTests
       else
       {
         Assert.True(error is InvalidOperationException, $"Error: {error}");
-        Assert.True(issues.All(issue => error!.Message.Contains(issue.Message, StringComparison.Ordinal)), $"Message {error!.Message}; issues {Describe(issues)}.");
+        Assert.True(issues.All(issue => error!.Message.Contains(issue.Message, StringComparison.Ordinal)),
+          $"Message {error!.Message}; issues {Describe(issues)}.");
         Assert.True(editor.Map.Features.Count == features, "Nothing is added.");
       }
     }

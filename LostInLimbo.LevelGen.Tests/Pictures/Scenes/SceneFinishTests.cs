@@ -9,14 +9,14 @@ public sealed class SceneFinishTests
   [InlineData("#c3cad3")]
   [InlineData("#C3CAD3")]
   [InlineData("#000000")]
-  public void Custom_Colour_MakesAKeyThatParsesBack(string colour)
+  public void Custom_Color_MakesAKeyThatParsesBack(string color)
   {
-    // Act
-    var key = SceneFinish.Custom(colour);
+    // Act: Make the key.
+    var key = SceneFinish.Custom(color);
 
-    // Assert: the editor's key form, and the colour read back.
-    Assert.True(key == "debug.fin.custom." + colour, key);
-    Assert.True(SceneFinish.TryParse(key, out var parsed) && parsed == colour, $"Parsed '{parsed}'.");
+    // Assert: The editor's key form, and the color read back.
+    Assert.True(key == "debug.fin.custom." + color, key);
+    Assert.True(SceneFinish.TryParse(key, out var parsed) && parsed == color, $"Parsed '{parsed}'.");
   }
 
   [Theory]
@@ -28,11 +28,11 @@ public sealed class SceneFinishTests
   [InlineData("#g3cad3")]
   [InlineData(" #c3cad3")]
   [InlineData("#+3cad3")]
-  public void Custom_NotAColour_Throws(string colour)
+  public void Custom_NotAColor_Throws(string color)
   {
-    // Act/Assert: the same texts the editor draws magenta.
-    Assert.Throws<ArgumentException>(() => SceneFinish.Custom(colour));
-    Assert.False(SceneFinish.TryParse(SceneFinish.CustomPrefix + colour, out var parsed), $"'{colour}' parsed as '{parsed}'.");
+    // Act/Assert: The same texts the editor draws magenta.
+    Assert.Throws<ArgumentException>(() => SceneFinish.Custom(color));
+    Assert.False(SceneFinish.TryParse(SceneFinish.CustomPrefix + color, out var parsed), $"'{color}' parsed as '{parsed}'.");
   }
 
   [Theory]
@@ -40,5 +40,6 @@ public sealed class SceneFinishTests
   [InlineData("debug.fin.custom#c3cad3")]
   [InlineData("door")]
   public void TryParse_OtherFinish_IsFalse(string finish) =>
+    // Act/Assert: Keys without the exact custom prefix.
     Assert.False(SceneFinish.TryParse(finish, out _), $"'{finish}' isn't a custom finish.");
 }

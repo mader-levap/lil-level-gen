@@ -337,7 +337,7 @@ public sealed class LevelGenSessionMapTests
       var session = new LevelGenSession();
       var config = PlaceholderConfig(7);
 
-      // Act
+      // Act: Restore it and run it to the end.
       Assert.True(session.Restore(new LilWorld { Meta = new LilWorldMeta { Config = config } }), "The restore was refused.");
       var world = Finish(session, EnRunKind.All);
 
@@ -348,7 +348,7 @@ public sealed class LevelGenSessionMapTests
     [Fact]
     public void Start_StoresPropsAndConfigInWorld()
     {
-      // Arrange
+      // Arrange: Properties and the config generated from them.
       var props = new PropMain { TextSeed = "mordor", Difficulty = 4 };
       var config = LevelGenConfig.Execute(props);
 

@@ -10,10 +10,10 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Map.Realizers;
 /// </summary>
 public sealed class PanelOutlineTests
 {
-  /// <summary>Thicknesses, metres.</summary>
+  /// <summary>Thicknesses, meters: the slab whose outline is followed, and the walls.</summary>
   private const float Followed = 0.4f, Crossing = 0.5f;
 
-  /// <summary>A scene: its slab and walls, the edge to step from towards plus, and the edge arrived at with the sign there.</summary>
+  /// <summary>A scene: its slab and walls, the edge to step from toward plus, and the edge arrived at with the sign there.</summary>
   private sealed record Case(LilFaceRef[] Slab, LilFaceRef[] Walls, LilFaceRef From, LilFaceRef? To = null, int Sign = 1);
 
   /// <summary>A slab of 4×4 cells, and the same with a hole at (2, 2).</summary>
@@ -51,7 +51,8 @@ public sealed class PanelOutlineTests
       var what = $"Case {index}, orientation {orientation}";
 
       // Act: Step from the edge.
-      var isFree = PanelOutline.TryGetFree(map.Map, ref faces, map.Edge(scene.From.Cell, Along(scene.From)), map.Axis(Along(scene.From)), map.Axis(EnDimension.Z),
+      var isFree = PanelOutline.TryGetFree(map.Map, ref faces, map.Edge(scene.From.Cell, Along(scene.From)), map.Axis(Along(scene.From)),
+        map.Axis(EnDimension.Z),
         EnCrossingSides.Both, out var from);
       var (edge, direction) = (from, map.Sign(Along(scene.From)));
       var result = PanelOutline.Next(map.Map, ref faces, ref edge, ref direction, EnCrossingSides.Both, out _, out _, out var half);
@@ -64,7 +65,8 @@ public sealed class PanelOutlineTests
         Assert.True((edge, direction) == (from, map.Sign(Along(scene.From))), $"{what}: moved to {edge}.");
         continue;
       }
-      var isEdge = PanelOutline.TryGetFree(map.Map, ref faces, map.Edge(to.Cell, Along(to)), map.Axis(Along(to)), map.Axis(EnDimension.Z), EnCrossingSides.Both, out var expected);
+      var isEdge = PanelOutline.TryGetFree(map.Map, ref faces, map.Edge(to.Cell, Along(to)), map.Axis(Along(to)), map.Axis(EnDimension.Z), EnCrossingSides.Both,
+        out var expected);
       Assert.True(isEdge && edge == expected && direction == scene.Sign * map.Sign(Along(to)), $"{what}: {edge}, {direction}.");
     }
   }
@@ -84,15 +86,18 @@ public sealed class PanelOutlineTests
 
       foreach (var sides in new[] { EnCrossingSides.Both, EnCrossingSides.Minus, EnCrossingSides.Plus })
       {
-        // Act: Step towards it, and ask at it.
-        Assert.True(PanelOutline.TryGetFree(map.Map, ref faces, map.Edge(new LilPoint(4, 1, 0), EnDimension.Y), map.Axis(EnDimension.Y), map.Axis(EnDimension.Z), sides, out var edge), $"Orientation {orientation}, z {z}, {sides}: start edge is not free.");
+        // Act: Step toward it, and ask at it.
+        Assert.True(PanelOutline.TryGetFree(map.Map, ref faces, map.Edge(new LilPoint(4, 1, 0), EnDimension.Y), map.Axis(EnDimension.Y),
+          map.Axis(EnDimension.Z), sides, out var edge), $"Orientation {orientation}, z {z}, {sides}: start edge is not free.");
         var direction = map.Sign(EnDimension.Y);
         var step = PanelOutline.Next(map.Map, ref faces, ref edge, ref direction, sides, out _, out _, out _);
-        var isFree = PanelOutline.TryGetFree(map.Map, ref faces, map.Edge(new LilPoint(4, 2, 0), EnDimension.Y), map.Axis(EnDimension.Y), map.Axis(EnDimension.Z), sides, out _);
+        var isFree = PanelOutline.TryGetFree(map.Map, ref faces, map.Edge(new LilPoint(4, 2, 0), EnDimension.Y), map.Axis(EnDimension.Y),
+          map.Axis(EnDimension.Z), sides, out _);
 
         // Assert: It ends the outline unless only the other side counts.
         var isCounted = sides == EnCrossingSides.Both || sides == EnCrossingSides.Plus == isPlus;
-        Assert.True((step, isFree) == (isCounted ? EnOutlineStep.InLine : EnOutlineStep.Edge, !isCounted), $"Orientation {orientation}, z {z}, {sides}: {step}, free {isFree}.");
+        Assert.True((step, isFree) == (isCounted ? EnOutlineStep.InLine : EnOutlineStep.Edge, !isCounted),
+          $"Orientation {orientation}, z {z}, {sides}: {step}, free {isFree}.");
       }
     }
   }

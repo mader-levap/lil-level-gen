@@ -34,7 +34,7 @@ public sealed class LilFaceRectTests
     // Arrange: Wall rect on plane X = 2, U (Y) in [0, 3), V (Z) in [0, 2).
     var rect = new LilFaceRect(EnDimension.X, 2, 0, 0, 3, 2);
 
-    // Assert: Same plane inside is in; other plane, other axis, or past max U/V is out.
+    // Act/Assert: Same plane inside is in; other plane, other axis, or past max U/V is out.
     Assert.True(rect.Contains(new LilFaceRef(new LilPoint(2, 2, 1), EnDimension.X)), "Face inside the rect should be contained.");
     Assert.False(rect.Contains(new LilFaceRef(new LilPoint(3, 2, 1), EnDimension.X)), "Face on another plane should not be contained.");
     Assert.False(rect.Contains(new LilFaceRef(new LilPoint(2, 2, 1), EnDimension.Y)), "Face on another axis should not be contained.");
@@ -49,7 +49,8 @@ public sealed class LilFaceRectTests
   [Fact]
   public void Contains_And_Intersects_Rect_RequireSamePlane()
   {
-    // Arrange: A floor rect, a rect inside it, an overlapping rect, and the same rect one plane up.
+    // Arrange: A floor rect, a rect inside it, an overlapping one, a touching one, and the same rect one plane up
+    // and on another axis.
     var rect = new LilFaceRect(EnDimension.Z, 0, 0, 0, 4, 4);
     var inner = new LilFaceRect(EnDimension.Z, 0, 1, 1, 2, 2);
     var overlap = new LilFaceRect(EnDimension.Z, 0, 3, 3, 2, 2);
@@ -57,7 +58,7 @@ public sealed class LilFaceRectTests
     var otherPlane = rect with { Plane = 1 };
     var otherAxis = rect with { Axis = EnDimension.X };
 
-    // Assert: Same-plane relations work; other planes and axes never relate.
+    // Act/Assert: Same-plane relations work; other planes and axes never relate.
     Assert.True(rect.Contains(inner), $"{rect} should contain {inner}.");
     Assert.False(rect.Contains(overlap), $"{rect} should not contain the overlapping {overlap}.");
     Assert.True(rect.Intersects(overlap), $"{rect} should intersect {overlap}.");
@@ -114,7 +115,7 @@ public sealed class LilFaceRectTests
   [Fact]
   public void IsWithinLimits_AtExactEdges_IsTrue()
   {
-    // Assert: Plane +-M and the full in-plane cell range are allowed.
+    // Act/Assert: Plane ±M and the full in-plane cell range are allowed.
     Assert.True(new LilFaceRect(EnDimension.X, M, -M, -M, 2 * M, 2 * M).IsWithinLimits, "Rect spanning the full range on plane +M should be within limits.");
     Assert.True(new LilFaceRect(EnDimension.Z, -M, -M, -M, 1, 1).IsWithinLimits, "One-face rect at -M should be within limits.");
   }
@@ -122,7 +123,7 @@ public sealed class LilFaceRectTests
   [Fact]
   public void IsWithinLimits_PastAnEdge_IsFalse()
   {
-    // Assert: Plane past M, in-plane past M, below -M, invalid size, undefined axis, or overflow.
+    // Act/Assert: Plane past M, in-plane past M, below -M, invalid size, undefined axis, or overflow.
     Assert.False(new LilFaceRect(EnDimension.X, M + 1, 0, 0, 1, 1).IsWithinLimits, "Plane past M should be out of limits.");
     Assert.False(new LilFaceRect(EnDimension.X, 0, M - 1, 0, 2, 1).IsWithinLimits, "In-plane range past M should be out of limits.");
     Assert.False(new LilFaceRect(EnDimension.X, 0, 0, -M - 1, 1, 1).IsWithinLimits, "In-plane minimum below -M should be out of limits.");

@@ -3,7 +3,10 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelGen.Tests.Data.Result.Map;
 
-/// <summary>Tests <see cref="LilGeometryChunk.IsDefault"/> and <see cref="LilOwnerChunk.IsDefault"/>.</summary>
+/// <summary>
+/// Tests <see cref="LilGeometryChunk.IsDefault"/>, <see cref="LilOwnerChunk.IsDefault"/> and the face indices of
+/// geometry chunks.
+/// </summary>
 public sealed class LilChunkTests
 {
   /// <summary>Geometry chunks: cells and faces.</summary>

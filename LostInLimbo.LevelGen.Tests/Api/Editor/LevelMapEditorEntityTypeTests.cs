@@ -11,7 +11,7 @@ namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 /// <summary>Tests of the entity type table of <see cref="LevelMapEditor"/>: adding, deduplicating, validating and looking up.</summary>
 public sealed class LevelMapEditorEntityTypeTests
 {
-  /// <summary>A standing lamp: 0.4 × 0.4 × 1.7 m body, pivot at the bottom centre.</summary>
+  /// <summary>A standing lamp: 0.4 × 0.4 × 1.7 m body, pivot at the bottom center.</summary>
   private static readonly LilEntityTypeSpec Lamp = new()
   {
     Key = "ent.lamp.standing",
@@ -134,7 +134,7 @@ public sealed class LevelMapEditorEntityTypeTests
     /// <summary>Just past the coordinate limits.</summary>
     private const float Beyond = CoordinateLimits.MaxCoordinate + 1f;
 
-    /// <summary>Specs refused for their key, occupancy, inner box, box, rest faces or surfaces (reasons beside each line).</summary>
+    /// <summary>Specs refused for their key, occupancy, inner box, box, rest faces or surfaces (reasons beside most lines).</summary>
     public static TheoryData<LilEntityTypeSpec> InvalidSpecs => new()
     {
       Lamp with { Key = "" },
@@ -210,7 +210,10 @@ public sealed class LevelMapEditorEntityTypeTests
     {
       // Arrange: Editor on a new map; a flat decal and a point marker.
       var editor = new LevelMapEditor(new LilMap(), 0);
-      var decal = new LilEntityTypeSpec { Key = "decal", BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 0f), Occupancy = EnOccupancy.Surface };
+      var decal = new LilEntityTypeSpec
+      {
+        Key = "decal", BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 0f), Occupancy = EnOccupancy.Surface,
+      };
       var marker = new LilEntityTypeSpec { Key = "marker", Occupancy = EnOccupancy.None };
 
       // Act: Add both.
@@ -255,7 +258,7 @@ public sealed class LevelMapEditorEntityTypeTests
       var map = new LilMap();
       var lamp = new LevelMapEditor(map, 0).AddEntityType(Lamp);
 
-      // Act: Add the same entry, and a conflicting one, through a second editor.
+      // Act: Add the same entry through a second editor.
       var second = new LevelMapEditor(map, 0);
       var again = second.AddEntityType(Lamp with { });
 

@@ -90,7 +90,8 @@ public sealed class LevelMapQueriesTests
     var other = new LilPortalEnd(1, new LilFaceRect(EnDimension.Z, 5, 0, 0, 1, 1), EnFaceSide.B);
     var map = new LilMap
     {
-      Portals = [new LilPortal { Id = 1, From = end, To = other }, new LilPortal { Id = 2, From = other with { Rect = other.Rect with { Plane = 9 } }, To = end }],
+      Portals = [new LilPortal { Id = 1, From = end, To = other },
+        new LilPortal { Id = 2, From = other with { Rect = other.Rect with { Plane = 9 } }, To = end }],
     };
 
     // Act: Build the index.
@@ -209,7 +210,7 @@ public sealed class LevelMapQueriesTests
   [Fact]
   public void Blocks_BadSpaceOrBrokenReference_Throws()
   {
-    // Arrange: A removed space, and a live space with a face naming missing table entries.
+    // Arrange: A removed space, and a live space with a face naming a missing boundary type.
     var map = new LilMap();
     map.Spaces.Add(new LilSpace { Id = 1, Removed = true });
     var space = new LilSpace { Id = 2 };

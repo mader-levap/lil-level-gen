@@ -103,7 +103,7 @@ public sealed class LevelMapEditorDefaultFillTests
     [Fact]
     public void FillChildren_TakesOtherAreasCellsAndFreeVoid()
     {
-      // Arrange: A neighbour root owning cells next to the parent; a child claiming over both and beyond.
+      // Arrange: A neighbor root owning cells next to the parent; a child claiming over both and beyond.
       var (editor, children) = WithChildren(0);
       var stranger = editor.AddArea(new LilAreaSpec { SpaceId = 1 });
       editor.FillOwners(1, Box(10, 0, 0, 11, 3, 0), stranger);
@@ -197,7 +197,8 @@ public sealed class LevelMapEditorDefaultFillTests
       EditorAssert.Rejected<ArgumentException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(otherRoot, ParentBox)]));
       EditorAssert.Rejected<ArgumentException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(grandchild, ParentBox)]));
       EditorAssert.Rejected<ArgumentException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(elsewhere, ParentBox)]));
-      EditorAssert.Rejected<ArgumentException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(children[0], new LilBox(default, new LilPoint(0, 1, 1)))]));
+      EditorAssert.Rejected<ArgumentException>(map,
+        () => editor.FillChildren(1, [good, new LilOwnerClaim(children[0], new LilBox(default, new LilPoint(0, 1, 1)))]));
       EditorAssert.Rejected<InvalidOperationException>(map, () => editor.FillChildren(1, [good, new LilOwnerClaim(children[1], ParentBox)]));
       EditorAssert.Rejected<ArgumentException>(map, () => editor.FillChildren(99, [good]));
       Assert.Throws<ArgumentNullException>(() => editor.FillChildren(1, null!));

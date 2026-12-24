@@ -1,6 +1,7 @@
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Internal.Generator.Graph.Builders;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Graph.Builders;
 
@@ -83,7 +84,7 @@ public sealed class GraphBuilderOneNodeTests
   [InlineData(100, 10, 50)]
   public void Build_WithAnyGraphConfig_ProducesIdenticalGraph(int size, int connectivity, int complexity)
   {
-    // Arrange: Reference graph from default config and a graph with the given knobs set.
+    // Act: Build a reference graph from the default config and a graph with the given knobs set.
     var reference = GraphTestSupport.Build(EnGraphBuilder.OneNode);
     var varied = GraphTestSupport.Build(EnGraphBuilder.OneNode, new CnfGraph
     {

@@ -54,7 +54,8 @@ public sealed class LevelMapEditorPortalTests
       var portal = Assert.Single(editor.Map.Portals);
       Assert.Equal((1, HallEnd, AnnexEnd, EnQuarterTurn.R180), (portal.Id, portal.From, portal.To, portal.Turn));
       Assert.Equal(LevelMapQueries.GetPortalIndex(editor.Map).OrderBy(pair => pair.Key.ToString()), editor.PortalIndex.OrderBy(pair => pair.Key.ToString()));
-      Assert.Equal(new LilPortalEndRef(id, EnPortalEnd.To), editor.PortalIndex[new LilFaceSideRef(2, new LilFaceRef(new LilPoint(1, 2, 1), EnDimension.Y), EnFaceSide.B)]);
+      Assert.Equal(new LilPortalEndRef(id, EnPortalEnd.To),
+        editor.PortalIndex[new LilFaceSideRef(2, new LilFaceRef(new LilPoint(1, 2, 1), EnDimension.Y), EnFaceSide.B)]);
       Assert.Equal(4, editor.PortalIndex.Count);
     }
 
@@ -82,9 +83,18 @@ public sealed class LevelMapEditorPortalTests
       editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = DoorRect, Kind = EnOpeningKind.Doorway, PassableFrom = EnOpeningPass.FromSideB });
 
       // Act/Assert: Plain wall; an end larger than the hole; a window; the doorway from the wrong side.
-      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { From = new LilPortalEnd(1, new LilFaceRect(EnDimension.X, 4, 3, 0, 1, 2), EnFaceSide.A) }));
-      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { From = new LilPortalEnd(1, new LilFaceRect(EnDimension.X, 4, 0, 0, 1, 2), EnFaceSide.A) }));
-      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { From = new LilPortalEnd(1, new LilFaceRect(EnDimension.X, 4, 2, 0, 1, 2), EnFaceSide.A) }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with
+      {
+        From = new LilPortalEnd(1, new LilFaceRect(EnDimension.X, 4, 3, 0, 1, 2), EnFaceSide.A),
+      }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with
+      {
+        From = new LilPortalEnd(1, new LilFaceRect(EnDimension.X, 4, 0, 0, 1, 2), EnFaceSide.A),
+      }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with
+      {
+        From = new LilPortalEnd(1, new LilFaceRect(EnDimension.X, 4, 2, 0, 1, 2), EnFaceSide.A),
+      }));
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { From = new LilPortalEnd(1, DoorRect, EnFaceSide.A) }));
     }
 
@@ -113,7 +123,10 @@ public sealed class LevelMapEditorPortalTests
 
       // Act/Assert: Solid on the side, and an end standing in unowned cells (X = 8), are rejected.
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal));
-      EditorAssert.Rejected<InvalidOperationException>(solidBehind, () => solidBehind.AddPortal(Portal with { From = HallEnd with { Rect = new LilFaceRect(EnDimension.X, 9, 1, 0, 1, 2) } }));
+      EditorAssert.Rejected<InvalidOperationException>(solidBehind, () => solidBehind.AddPortal(Portal with
+      {
+        From = HallEnd with { Rect = new LilFaceRect(EnDimension.X, 9, 1, 0, 1, 2) },
+      }));
 
       // Act: Solid behind an end.
       solidBehind.AddPortal(Portal);
@@ -163,7 +176,10 @@ public sealed class LevelMapEditorPortalTests
       // Act/Assert: Direction mismatches, and a one-way portal entered from the annex, are rejected.
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { Direction = EnPassageDirection.OneWay, PassageId = both }));
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { PassageId = oneWay }));
-      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(new LilPortalSpec { From = AnnexEnd, To = HallEnd, Direction = EnPassageDirection.OneWay, PassageId = oneWay }));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(new LilPortalSpec
+      {
+        From = AnnexEnd, To = HallEnd, Direction = EnPassageDirection.OneWay, PassageId = oneWay,
+      }));
 
       // Act: A matching one-way portal.
       var id = editor.AddPortal(Portal with { Direction = EnPassageDirection.OneWay, PassageId = oneWay });
@@ -184,7 +200,10 @@ public sealed class LevelMapEditorPortalTests
       EditorAssert.Rejected<ArgumentNullException>(editor, () => editor.AddPortal(null!));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { To = AnnexEnd with { SpaceId = removed } }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { From = HallEnd with { SpaceId = 0 } }));
-      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { From = HallEnd with { Rect = new LilFaceRect(EnDimension.X, 2, 1, 0, 0, 2) } }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPortal(Portal with
+      {
+        From = HallEnd with { Rect = new LilFaceRect(EnDimension.X, 2, 1, 0, 0, 2) },
+      }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { From = HallEnd with { Side = (EnFaceSide)4 } }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { Turn = (EnQuarterTurn)4 }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddPortal(Portal with { Direction = (EnPassageDirection)4 }));
@@ -201,7 +220,7 @@ public sealed class LevelMapEditorPortalTests
     /// <summary>A 1×2 wall end on plane X = 2 (Y 1, Z 0..1), entered from side A (moving +X).</summary>
     private static readonly LilPortalEnd WallFrom = new(1, new LilFaceRect(EnDimension.X, 2, 1, 0, 1, 2), EnFaceSide.A);
 
-    /// <summary>To ends of every orientation, sized for <paramref name="turn"/> against <see cref="WallFrom"/>.</summary>
+    /// <summary>To ends of every orientation, sized for each turn against <see cref="WallFrom"/>.</summary>
     public static TheoryData<EnQuarterTurn, EnDimension, EnFaceSide> Cases()
     {
       var data = new TheoryData<EnQuarterTurn, EnDimension, EnFaceSide>();
@@ -223,7 +242,7 @@ public sealed class LevelMapEditorPortalTests
     /// <summary>Unit vector along an axis.</summary>
     private static Vector3 Unit(EnDimension axis) => axis switch { EnDimension.X => Vector3.UnitX, EnDimension.Y => Vector3.UnitY, _ => Vector3.UnitZ };
 
-    /// <summary>The four corners of a rect, metres.</summary>
+    /// <summary>The four corners of a rect, meters.</summary>
     private static Vector3[] Corners(LilFaceRect rect)
     {
       var u = Unit(rect.Axis.GetU());
@@ -238,7 +257,7 @@ public sealed class LevelMapEditorPortalTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public void Transform_MapsCentreToCentre_AndCornersOntoCorners(EnQuarterTurn turn, EnDimension axis, EnFaceSide side)
+    public void Transform_MapsCenterToCenter_AndCornersOntoCorners(EnQuarterTurn turn, EnDimension axis, EnFaceSide side)
     {
       // Arrange: The portal.
       var portal = MakePortal(turn, axis, side);
@@ -246,7 +265,7 @@ public sealed class LevelMapEditorPortalTests
       // Act: Get the transform.
       var transform = LevelMapQueries.GetPortalTransform(portal);
 
-      // Assert: Centre to centre; every From corner lands on some To corner.
+      // Assert: Center to center; every From corner lands on some To corner.
       var fromCorners = Corners(portal.From.Rect);
       var toCorners = Corners(portal.To.Rect);
       AssertNear(toCorners.Aggregate(Vector3.Add) / 4, transform.TransformPoint(fromCorners.Aggregate(Vector3.Add) / 4));
@@ -261,7 +280,7 @@ public sealed class LevelMapEditorPortalTests
     [MemberData(nameof(Cases))]
     public void Transform_MapsIntoDirectionToOutDirection_AndNeverMirrors(EnQuarterTurn turn, EnDimension axis, EnFaceSide side)
     {
-      // Arrange: The portal; out of To points towards its side.
+      // Arrange: The portal; out of To points toward its side.
       var portal = MakePortal(turn, axis, side);
       var outOfTo = side == EnFaceSide.B ? Unit(axis) : -Unit(axis);
 
@@ -270,7 +289,8 @@ public sealed class LevelMapEditorPortalTests
 
       // Assert: +X (into WallFrom) maps out of To; the image of Z (X × Y) is the image of X × the image of Y.
       AssertNear(outOfTo, transform.TransformDirection(Vector3.UnitX));
-      AssertNear(transform.TransformDirection(Vector3.UnitZ), Vector3.Cross(transform.TransformDirection(Vector3.UnitX), transform.TransformDirection(Vector3.UnitY)));
+      AssertNear(transform.TransformDirection(Vector3.UnitZ),
+        Vector3.Cross(transform.TransformDirection(Vector3.UnitX), transform.TransformDirection(Vector3.UnitY)));
       Assert.True(Math.Abs(transform.Rotation.Length() - 1) < Tolerance, $"Rotation {transform.Rotation} is not a unit quaternion.");
     }
 
@@ -312,7 +332,8 @@ public sealed class LevelMapEditorPortalTests
     {
       // Act/Assert: Null portal, undefined turn.
       Assert.Throws<ArgumentNullException>(() => LevelMapQueries.GetPortalTransform(null!));
-      Assert.Throws<ArgumentOutOfRangeException>(() => LevelMapQueries.GetPortalTransform(MakePortal(EnQuarterTurn.R0, EnDimension.X, EnFaceSide.A) with { Turn = (EnQuarterTurn)9 }));
+      Assert.Throws<ArgumentOutOfRangeException>(() => LevelMapQueries.GetPortalTransform(MakePortal(EnQuarterTurn.R0, EnDimension.X, EnFaceSide.A)
+        with { Turn = (EnQuarterTurn)9 }));
     }
   }
 
@@ -555,7 +576,10 @@ public sealed class LevelMapEditorPortalTests
       // Arrange: A stairs passage with stairs; one with a ladder.
       var editor = NewEditor();
       var good = Passage(editor, EnPassageKind.Stairs, Cellar, Hall);
-      editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(0, 0, -1, 0, 1, 0), Direction = EnDir.N, Shape = EnFeatureShape.Straight, PassageId = good });
+      editor.AddFeature(new LilFeatureSpec
+      {
+        SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(0, 0, -1, 0, 1, 0), Direction = EnDir.N, Shape = EnFeatureShape.Straight, PassageId = good,
+      });
       var bad = Passage(editor, EnPassageKind.Stairs, Cellar, Hall);
       editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(3, 3, -1, 3, 3, 0), PassageId = bad });
 
@@ -576,7 +600,10 @@ public sealed class LevelMapEditorPortalTests
       editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(3, 2, 0, 3, 2, 1), PassageId = doorway });
       Opening(editor, EnOpeningKind.Doorway, DoorRect, doorway);
       var stairs = Passage(editor, EnPassageKind.Climb, Cellar, Hall);
-      editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(3, 0, -1, 3, 0, 0), Direction = EnDir.N, Shape = EnFeatureShape.Straight, PassageId = stairs });
+      editor.AddFeature(new LilFeatureSpec
+      {
+        SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(3, 0, -1, 3, 0, 0), Direction = EnDir.N, Shape = EnFeatureShape.Straight, PassageId = stairs,
+      });
 
       // Act/Assert: Only the ladder with the hatch realizes.
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(doorway));
@@ -593,14 +620,14 @@ public sealed class LevelMapEditorPortalTests
       var editor = NewEditor();
       var good = Passage(editor, EnPassageKind.Drop, Hall, Cellar);
       Opening(editor, EnOpeningKind.Hole, SlabHole, good, EnOpeningPass.FromSideB);
-      var upwards = Passage(editor, EnPassageKind.Drop, Cellar, Hall);
-      Opening(editor, EnOpeningKind.Hatch, new LilFaceRect(EnDimension.Z, 0, 2, 2, 1, 1), upwards, EnOpeningPass.FromSideA);
+      var upward = Passage(editor, EnPassageKind.Drop, Cellar, Hall);
+      Opening(editor, EnOpeningKind.Hatch, new LilFaceRect(EnDimension.Z, 0, 2, 2, 1, 1), upward, EnOpeningPass.FromSideA);
       var ladder = Passage(editor, EnPassageKind.Drop, Hall, Cellar);
       Opening(editor, EnOpeningKind.Hole, new LilFaceRect(EnDimension.Z, 0, 3, 3, 1, 1), ladder, EnOpeningPass.FromSideB);
       editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(3, 3, -1, 3, 3, -1), PassageId = ladder });
 
       // Act/Assert: Only the plain hole from above realizes.
-      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(upwards));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(upward));
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(ladder));
       AssertRealizes(editor, good);
     }
@@ -640,7 +667,9 @@ public sealed class LevelMapEditorPortalTests
         case EnPassageKind.Vent: Opening(editor, EnOpeningKind.Vent, new LilFaceRect(EnDimension.X, 4, 0, 0, 1, 1), passage); break;
         case EnPassageKind.Open: editor.SetFace(1, new LilFaceRef(new LilPoint(4, 0, 0), EnDimension.X), default); break;
         case EnPassageKind.Stairs: editor.AddFeature(StairsAt(0, passage)); break;
-        case EnPassageKind.Climb: editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(1, 1, -1, 1, 1, -1), PassageId = passage }); break;
+        case EnPassageKind.Climb:
+          editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(1, 1, -1, 1, 1, -1), PassageId = passage });
+          break;
         case EnPassageKind.Drop: Opening(editor, EnOpeningKind.Hole, SlabHole, passage, EnOpeningPass.FromSideB); break;
         case EnPassageKind.Portal: editor.AddPortal(Portal with { PassageId = passage }); break;
       }
@@ -812,7 +841,10 @@ public sealed class LevelMapEditorPortalTests
     {
       // Arrange: Two portals, one of them realizing a portal passage.
       var editor = NewHouseEditor();
-      var passage = editor.AddPassage(new LilPassageSpec { AreaA = TestMaps.TwoSpaceHouse.Hall, AreaB = TestMaps.TwoSpaceHouse.Annex, Kind = EnPassageKind.Portal });
+      var passage = editor.AddPassage(new LilPassageSpec
+      {
+        AreaA = TestMaps.TwoSpaceHouse.Hall, AreaB = TestMaps.TwoSpaceHouse.Annex, Kind = EnPassageKind.Portal,
+      });
       var first = editor.AddPortal(Portal with { PassageId = passage });
       editor.AddPortal(Portal with { From = Portal.From with { Side = EnFaceSide.B }, To = Portal.To with { Side = EnFaceSide.A } });
       editor.MarkPassageRealized(passage);
@@ -838,7 +870,7 @@ public sealed class LevelMapEditorPortalTests
     [Fact]
     public void RemovePortal_UnknownZeroOrRemovedId_ThrowsArgumentExceptionAndChangesNothing()
     {
-      // Arrange: One, removed.
+      // Arrange: A portal, removed.
       var editor = NewHouseEditor();
       editor.RemovePortal(editor.AddPortal(Portal));
 

@@ -110,7 +110,8 @@ public sealed class LevelMapEditorStackingTests
 
       // Act: A book lying in the compartment, and one standing on its bottom edge.
       var lying = editor.FindEntityConflicts(On(bookcase, Book, new Vector3(1.3f, 0.15f, CompartmentBottom), new LilPoint(1, 0, 0)));
-      var standing = editor.FindEntityConflicts(On(bookcase, Book, new Vector3(1.7f, 0.15f, CompartmentBottom + BookHalfHeight), new LilPoint(1, 0, 0), BookStanding));
+      var standing = editor.FindEntityConflicts(On(bookcase, Book, new Vector3(1.7f, 0.15f, CompartmentBottom + BookHalfHeight), new LilPoint(1, 0, 0),
+        BookStanding));
 
       // Assert: Both fit.
       Assert.True(lying.Count == 0, $"A lying book fits: {string.Join(" ", lying.Select(issue => issue.Message))}");
@@ -249,7 +250,7 @@ public sealed class LevelMapEditorStackingTests
       // Arrange: The table.
       var editor = WithTable(out var table);
 
-      // Act: Keys on its top, but anchored in the next cell.
+      // Act: Keys beside its top, anchored in the next cell.
       var issues = editor.FindEntityConflicts(On(table, Keys, new Vector3(2f, 1.5f, TableTop), new LilPoint(2, 1, 0)));
 
       // Assert: One issue; the later checks are skipped.
@@ -506,7 +507,7 @@ public sealed class LevelMapEditorStackingTests
       var bookIssues = editor.FindEntityConflicts(bookSpec);
       var book = editor.AddEntity(bookSpec);
 
-      // Act: A vase on the book (top 0.52 m above the box's floor, past its 0.28 m rim).
+      // Act: A vase on the book (top 0.52 m above the table's, past the box's 0.28 m rim).
       var vase = editor.FindEntityConflicts(On(book, Vase, new Vector3(1.5f, 1.5f, TableTop + OpenBoxFloor + BookThickness), new LilPoint(1, 1, 0)));
 
       // Assert: The book lies inside the box without overlapping it; the vase is capped by the box's compartment.
@@ -553,7 +554,7 @@ public sealed class LevelMapEditorStackingTests
   /// <summary>Headroom on carried supports and per resting face.</summary>
   public sealed class ChainHeadroomTests
   {
-    /// <summary>Tolerance of headroom comparisons, metres.</summary>
+    /// <summary>Tolerance of headroom comparisons, meters.</summary>
     private const float Tolerance = 1e-4f;
 
     [Fact]
@@ -563,7 +564,7 @@ public sealed class LevelMapEditorStackingTests
       var editor = WithTable(out var table);
       var book = editor.AddEntity(OnTable(table, PileBook, 1.5f, 1.5f));
 
-      // Act
+      // Act: Measure over the table and over the book.
       var tableRoom = editor.FindSurfaceHeadroom(table, 0);
       var bookRoom = editor.FindSurfaceHeadroom(book, 0);
 
@@ -579,7 +580,7 @@ public sealed class LevelMapEditorStackingTests
       var bookcase = editor.AddEntity(BookcaseSpec);
       var book = editor.AddEntity(On(bookcase, PileBook, new Vector3(1.5f, 0.15f, CompartmentBottom), new LilPoint(1, 0, 0)));
 
-      // Act
+      // Act: Measure over the book.
       var headroom = editor.FindSurfaceHeadroom(book, 0);
 
       // Assert: 0.4 − 0.05 m.
@@ -693,7 +694,7 @@ public sealed class LevelMapEditorStackingTests
     [Fact]
     public void BookPokingOutOfACompartment_IsRefused()
     {
-      // Arrange: An open box on the table; its compartment reaches 0.18 m from its centre.
+      // Arrange: An open box on the table; its compartment reaches 0.18 m from its center.
       var editor = WithTable(out var table);
       var box = editor.AddEntity(OnTable(table, OpenBox, 1.5f, 1.5f));
 

@@ -30,7 +30,7 @@ public sealed class CnfGeneralTests
     // Arrange: General config with a degeneration level inside the valid range.
     var general = new CnfGeneral { Degeneration = degeneration };
 
-    // Assert: Validation completes normally for any finite value >= 0.
+    // Act/Assert: Validation completes normally for any finite value >= 0.
     general.Validate();
   }
 

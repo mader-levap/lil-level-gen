@@ -18,7 +18,7 @@ public sealed class StackingRulesTests
     Surfaces = [new LilEntitySurface(new Vector3(-0.5f, -0.5f, 0.5f), new Vector3(0.5f, 0.5f, 0.5f))], RestFaces = EnRestFaces.Bottom,
   };
 
-  /// <summary>A brick type: 0.2 × 0.1 × 0.05 m, pivot at its bottom centre, resting on any face.</summary>
+  /// <summary>A brick type: 0.2 × 0.1 × 0.05 m, pivot at its bottom center, resting on any face.</summary>
   private static readonly LilEntityType BrickType = new()
   {
     Id = 2, Key = 2, BoxMin = new Vector3(-0.1f, -0.05f, 0f), BoxMax = new Vector3(0.1f, 0.05f, 0.05f), Occupancy = EnOccupancy.Body,
@@ -27,7 +27,10 @@ public sealed class StackingRulesTests
 
   /// <summary>An entity of a type at a position and rotation.</summary>
   private static LilEntity Entity(int id, ushort type, Vector3 position, Quaternion rotation, int support = 0) =>
-    new() { Id = id, Kind = EnEntityKind.Prop, Type = type, SpaceId = 1, Position = position, Rotation = rotation, Anchor = new LilPoint(0, 0, 0), Support = support };
+    new()
+    {
+      Id = id, Kind = EnEntityKind.Prop, Type = type, SpaceId = 1, Position = position, Rotation = rotation, Anchor = new LilPoint(0, 0, 0), Support = support,
+    };
 
   /// <summary>A brick placed on the crate's top in the crate's frame: turned by a rotation, its lowest corner on the top.</summary>
   private static LilEntity BrickOnCrate(LilEntity crate, Quaternion relative, Vector3 offset)
@@ -45,7 +48,7 @@ public sealed class StackingRulesTests
     return Entity(2, 2, crate.Position + Vector3.Transform(inCrate, crate.Rotation), rotation, support: 1);
   }
 
-  /// <summary>Quarter turns that put each face of the brick down: Bottom, Top, XMinus, XPlus, YMinus, YPlus.</summary>
+  /// <summary>Rotations that put each face of the brick down: Bottom, Top, XMinus, XPlus, YMinus, YPlus.</summary>
   public static TheoryData<string, Quaternion> FaceDownRotations => new()
   {
     { "Bottom", Quaternion.Identity },
@@ -80,7 +83,8 @@ public sealed class StackingRulesTests
       {
         // Arrange: The brick with the face down on the crate's top, turned a quarter about the vertical too.
         var crate = Crate(pose);
-        var brick = BrickOnCrate(crate, Quaternion.Concatenate(relative, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2)), new Vector3(0.1f, -0.1f, 0f));
+        var brick = BrickOnCrate(crate, Quaternion.Concatenate(relative, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2)),
+          new Vector3(0.1f, -0.1f, 0f));
 
         // Act: Test the pose.
         var problem = StackingRules.PoseProblem(new LilMap(), brick, BrickType, crate, CrateType);
@@ -225,7 +229,7 @@ public sealed class StackingRulesTests
     [Fact]
     public void ContactFraction_SmallItemTurnedInside_IsOne_EitherWinding()
     {
-      // Arrange: A 4 cm square turned 45° in the cover's middle, in both windings.
+      // Arrange: A square with 4 cm diagonals, turned 45°, in the cover's middle, in both windings.
       var square = new[] { new Vector2(0.02f, 0f), new Vector2(0f, 0.02f), new Vector2(-0.02f, 0f), new Vector2(0f, -0.02f) };
       var reversed = square.Reverse().ToArray();
 
@@ -256,9 +260,9 @@ public sealed class StackingRulesTests
     }
 
     [Fact]
-    public void ContactFraction_DegenerateFace_CountsItsCentre()
+    public void ContactFraction_DegenerateFace_CountsItsCenter()
     {
-      // Arrange: A face with no area (a line), its centre on the cover, then off it.
+      // Arrange: A face with no area (a line), its center on the cover, then off it.
       var inside = new[] { new Vector2(-0.05f, 0f), new Vector2(0.05f, 0f), new Vector2(0.05f, 0f), new Vector2(-0.05f, 0f) };
       var outside = inside.Select(corner => corner + new Vector2(0.2f, 0f)).ToArray();
 
@@ -266,8 +270,8 @@ public sealed class StackingRulesTests
       var on = StackingRules.ContactFraction(inside, Cover.Min, Cover.Max);
       var off = StackingRules.ContactFraction(outside, Cover.Min, Cover.Max);
 
-      // Assert: All or nothing by its centre.
-      Assert.True(on == 1f && off == 0f, $"Centre on: {on}; centre off: {off}.");
+      // Assert: All or nothing by its center.
+      Assert.True(on == 1f && off == 0f, $"Center on: {on}; center off: {off}.");
     }
   }
 
@@ -320,7 +324,8 @@ public sealed class StackingRulesTests
     public void Faces_ListsSingleFlagsInFlagOrder()
     {
       // Act/Assert: Each face once, lowest flag first; none for an empty set.
-      Assert.Equal([EnRestFaces.Bottom, EnRestFaces.XMinus, EnRestFaces.YPlus], StackingRules.Faces(EnRestFaces.YPlus | EnRestFaces.Bottom | EnRestFaces.XMinus));
+      Assert.Equal([EnRestFaces.Bottom, EnRestFaces.XMinus, EnRestFaces.YPlus],
+        StackingRules.Faces(EnRestFaces.YPlus | EnRestFaces.Bottom | EnRestFaces.XMinus));
       Assert.Empty(StackingRules.Faces(EnRestFaces.None));
     }
 
@@ -341,7 +346,7 @@ public sealed class StackingRulesTests
   /// <summary>The exact overlap test.</summary>
   public sealed class OverlapTests
   {
-    /// <summary>A unit cube type centred on its pivot.</summary>
+    /// <summary>A unit cube type centered on its pivot.</summary>
     private static readonly LilEntityType Cube = new()
     {
       Id = 1, Key = 1, BoxMin = new Vector3(-0.5f), BoxMax = new Vector3(0.5f), Occupancy = EnOccupancy.Body,
@@ -393,9 +398,11 @@ public sealed class StackingRulesTests
     public void TypeProblem_EntryZeroWithRestFaces_IsReported()
     {
       // Act/Assert: Entry 0 carries nothing and is never carried; a valid type has no problem.
-      Assert.True(StackingRules.TypeProblem(Vector3.Zero, Vector3.Zero, EnOccupancy.None, [], EnRestFaces.Bottom, isEntryZero: true) is not null, "Entry 0 with rest faces.");
+      Assert.True(StackingRules.TypeProblem(Vector3.Zero, Vector3.Zero, EnOccupancy.None, [], EnRestFaces.Bottom, isEntryZero: true) is not null,
+        "Entry 0 with rest faces.");
       Assert.True(StackingRules.TypeProblem(Vector3.Zero, Vector3.Zero, EnOccupancy.None, [], EnRestFaces.None, isEntryZero: true) is null, "A bare entry 0.");
-      Assert.True(StackingRules.TypeProblem(CrateType.BoxMin, CrateType.BoxMax, CrateType.Occupancy, CrateType.Surfaces, CrateType.RestFaces, isEntryZero: false) is null, "The crate.");
+      Assert.True(StackingRules.TypeProblem(CrateType.BoxMin, CrateType.BoxMax, CrateType.Occupancy, CrateType.Surfaces, CrateType.RestFaces,
+        isEntryZero: false) is null, "The crate.");
     }
 
     /// <summary>A map with the crate (entity 1) and the brick on it (entity 2), as entities and types.</summary>
@@ -419,7 +426,7 @@ public sealed class StackingRulesTests
       // Arrange: The brick on the crate.
       var map = Map();
 
-      // Act/Assert: Fit.
+      // Act/Assert: The crate may carry the brick.
       Assert.True(StackingRules.SupportProblem(map, map.Entities[1], BrickType) is null, "The crate is a fit support.");
     }
 
@@ -497,7 +504,9 @@ public sealed class StackingRulesTests
         case "type out of range": crate.Type = 99; break;
         case "position": crate.Position = new Vector3(float.NaN); break;
         case "rotation": crate.Rotation = new Quaternion(0f, 0f, 0f, float.NaN); break;
-        case "box": map.EntityTypes[crate.Type] = new LilEntityType { Id = 1, Key = 1, BoxMin = Vector3.One, BoxMax = Vector3.Zero, Occupancy = EnOccupancy.Body }; break;
+        case "box":
+          map.EntityTypes[crate.Type] = new LilEntityType { Id = 1, Key = 1, BoxMin = Vector3.One, BoxMax = Vector3.Zero, Occupancy = EnOccupancy.Body };
+          break;
       }
 
       // Act: Find the root.

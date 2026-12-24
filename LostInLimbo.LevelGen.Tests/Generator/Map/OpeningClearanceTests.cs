@@ -12,13 +12,13 @@ public sealed class OpeningClearanceTests
 {
   #region Helpers
 
-  /// <summary>Tolerance of size comparisons, metres.</summary>
+  /// <summary>Tolerance of size comparisons, meters.</summary>
   private const float Tolerance = 1e-5f;
 
-  /// <summary>Thicknesses of the test boundary types, metres.</summary>
+  /// <summary>Thicknesses of the test boundary types, meters.</summary>
   private const float Thin = 0.15f, Thick = 0.5f;
 
-  /// <summary>A margin of most tests, metres.</summary>
+  /// <summary>A margin of most tests, meters.</summary>
   private const float Frame = 0.1f;
 
   /// <summary>
@@ -47,7 +47,8 @@ public sealed class OpeningClearanceTests
     /// <summary>Add a wall type.</summary>
     private ushort Type(string key, float thickness) => Editor.AddBoundaryType(new LilBoundaryTypeSpec
     {
-      Key = key, Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable, Thickness = thickness,
+      Key = key, Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable,
+      Thickness = thickness,
     });
 
     /// <summary>Fill a rect of faces with a boundary type.</summary>
@@ -80,7 +81,8 @@ public sealed class OpeningClearanceTests
   /// <summary>Assert the runs as id lists.</summary>
   private static void AssertRuns(int[][] actual, params int[][] expected) =>
     Assert.True(actual.Length == expected.Length && actual.Zip(expected).All(pair => pair.First.SequenceEqual(pair.Second)),
-      $"Runs [{string.Join("; ", actual.Select(run => string.Join(", ", run)))}], expected [{string.Join("; ", expected.Select(run => string.Join(", ", run)))}].");
+      $"Runs [{string.Join("; ", actual.Select(run => string.Join(", ", run)))}], " +
+      $"expected [{string.Join("; ", expected.Select(run => string.Join(", ", run)))}].");
 
   #endregion
 
