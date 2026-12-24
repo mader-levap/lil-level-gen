@@ -33,7 +33,7 @@ internal static class SweepOptionsParser
       --seed-prefix P          Text seed of run i is "P-i" (default sweep). Not with --text-seed.
       --start-index N          Sweep only: index of the first run (default 0).
       --determinism-every N    Sweep only: generate every Nth run twice and compare; 0 disables (default 25).
-      --parallel N             Degree of parallelism; 0 = processor count (default 0).
+      --parallel N             Degree of parallelism; 0 = half of the logical processors (default 0).
       --end-at-phase P         Stop each generation after phase P: graph, map or all (default all).
       --run-kind K             all, area or step: one Start, or Start and Resume after every pause (default all).
       --timeout-seconds N      Per-run timeout (default 20).

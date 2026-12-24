@@ -55,6 +55,8 @@ internal static class Program
 
     try
     {
+      // Without it, waiting for the runs takes about half of a sweep on Windows.
+      using var timer = TimerResolution.Raise();
       return options.Command == EnSweepCommand.Dump
         ? RunDump(options, outputRoot, commandLine)
         : RunSweep(options, outputRoot, commandLine);

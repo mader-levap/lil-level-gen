@@ -63,7 +63,7 @@ internal sealed record SweepOptions
   /// <summary>Every run whose index is a multiple of this is generated twice and compared; 0 disables it.</summary>
   public int DeterminismEvery { get; init; } = DefaultDeterminismEvery;
 
-  /// <summary>Degree of parallelism; 0 uses the processor count.</summary>
+  /// <summary>Degree of parallelism; 0 uses half of the logical processors (see <see cref="DefaultParallelism"/>).</summary>
   public int Parallelism { get; init; } = 0;
 
   /// <summary>Per-run timeout in seconds; at least 1. A determinism rerun gets the same time again.</summary>
@@ -99,8 +99,16 @@ internal sealed record SweepOptions
   /// <summary>Number of difficulties in the range.</summary>
   public int DifficultySpan => DifficultyMax - DifficultyMin + 1;
 
-  /// <summary>Effective degree of parallelism: <see cref="Parallelism"/>, or the processor count for 0.</summary>
-  public int EffectiveParallelism => Parallelism > 0 ? Parallelism : Environment.ProcessorCount;
+  /// <summary>Effective degree of parallelism: <see cref="Parallelism"/>, or <see cref="DefaultParallelism"/> for 0.</summary>
+  public int EffectiveParallelism => Parallelism > 0 ? Parallelism : DefaultParallelism(Environment.ProcessorCount);
+
+  /// <summary>
+  /// Degree of parallelism when none is given: half of the logical processors, rounded down, but at least 1. With all of
+  /// them the runs mostly compete for the CPU.
+  /// </summary>
+  /// <param name="processorCount">Number of logical processors.</param>
+  /// <returns>Degree of parallelism; at least 1.</returns>
+  internal static int DefaultParallelism(int processorCount) => Math.Max(1, processorCount / 2);
 
   /// <summary>Per-run timeout: <see cref="TimeoutSeconds"/> as a <see cref="TimeSpan"/>.</summary>
   public TimeSpan Timeout => TimeSpan.FromSeconds(TimeoutSeconds);

@@ -31,9 +31,9 @@ internal static class SweepRunner
   private const double BytesPerKb = 1024;
   /// <summary>
   /// How long after a start or resume the status loop spins and yields instead of sleeping. Short executions, such as
-  /// runs that stop after the graph, end within it and are picked up at once; a sleep would last at least
-  /// <see cref="PollIntervalMs"/>, often a whole OS timer tick, and dominate them. A run with a map usually takes
-  /// longer, so its wall time includes such a sleep.
+  /// runs that stop after the graph, end within it and are picked up at once; a sleep would take longer than they do.
+  /// A run with a map usually takes longer, so its wall time includes a sleep: 1-2 ms with the timer the harness sets
+  /// (see <see cref="TimerResolution"/>), up to about 15 ms on Windows without it.
   /// </summary>
   internal static readonly TimeSpan SpinPhase = TimeSpan.FromMilliseconds(2);
   /// <summary>
