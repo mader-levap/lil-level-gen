@@ -1,0 +1,172 @@
+using System.Collections.Generic;
+using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme.En;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+
+namespace LostInLimbo.LevelGen.Data.Theme.Assets;
+
+/// <summary>
+/// One thing that can be placed: a model with what builders and realization need to know about it.
+/// </summary>
+/// <remarks>
+/// Lengths are in meters. The local frame has Z up; +Y is an entity's front, an opening's front side and the visible side of
+/// a half panel. Which fields apply depends on <see cref="Kind"/>; each says so when it isn't for all kinds. A field that is
+/// required but not set is null, never a made-up value.
+/// </remarks>
+public sealed record ThmAsset
+{
+  #region All kinds
+
+  /// <summary>What the asset is used for; never <see cref="EnThmAssetKind.None"/>.</summary>
+  public EnThmAssetKind Kind { get; init; }
+
+  /// <summary>Tags with a namespace, e.g. <c>t.furniture</c>, <c>c.cheap</c>; not null. Never structural ones (<c>s.</c>).</summary>
+  public IReadOnlyList<string> Tags { get; init; } = [];
+
+  /// <summary>
+  /// Minimum corner of the model's box at scale 1, relative to the pivot. Required for <see cref="EnThmAssetKind.Entity"/>
+  /// and <see cref="EnThmAssetKind.Feature"/>; for other kinds only previews use it.
+  /// </summary>
+  public Vector3? BoxMin { get; init; }
+
+  /// <summary>Maximum corner of the model's box (see <see cref="BoxMin"/>).</summary>
+  public Vector3? BoxMax { get; init; }
+
+  /// <summary>
+  /// Local axes the realizer may scale: Y for a two-sided panel and a component standing
+  /// <see cref="EnOpeningPlace.Through"/> the wall, X and Z for a fill panel, all for a filler, X and/or Z for a dressing, and
+  /// for a feature the axes it adapts to. Not used by <see cref="EnThmAssetKind.Opening"/>, whose size is fixed.
+  /// </summary>
+  public EnThmAxes Stretch { get; init; }
+
+  /// <summary>Material slots of the model; not null.</summary>
+  public IReadOnlyList<ThmMaterialSlot> MaterialSlots { get; init; } = [];
+
+  /// <summary>
+  /// Alternative looks besides the base look; not null. They change materials only, never a box, surface or rest face.
+  /// </summary>
+  public IReadOnlyList<ThmVariant> Variants { get; init; } = [];
+
+  /// <summary>Which pieces share a drawn look.</summary>
+  public EnVariantScope VariantScope { get; init; }
+
+  /// <summary>Light the consumer adds; null for none.</summary>
+  public ThmLight? Light { get; init; }
+
+  /// <summary>
+  /// Logical model id, e.g. <c>props/home/tv_crt</c>, which each consumer maps to its own file; not a path. Null for an asset
+  /// the consumer handles by key.
+  /// </summary>
+  public string? Model { get; init; }
+
+  #endregion
+
+  #region Entities
+
+  /// <summary>Slots the entity claims. <see cref="EnThmAssetKind.Entity"/> only.</summary>
+  public EnOccupancy Occupancy { get; init; }
+
+  /// <summary>
+  /// Minimum corner of the inner box: how far the drawn box may clip into walls and slabs. Within the box; null means
+  /// <see cref="BoxMin"/>, so nothing clips. <see cref="EnThmAssetKind.Entity"/> only.
+  /// </summary>
+  public Vector3? InnerMin { get; init; }
+
+  /// <summary>Maximum corner of the inner box (see <see cref="InnerMin"/>); null means <see cref="BoxMax"/>.</summary>
+  public Vector3? InnerMax { get; init; }
+
+  /// <summary>
+  /// Places where carried entities may stand; not null. <see cref="EnThmAssetKind.Entity"/> with
+  /// <see cref="EnOccupancy.Body"/> only.
+  /// </summary>
+  public IReadOnlyList<ThmSurface> Surfaces { get; init; } = [];
+
+  /// <summary>
+  /// Faces the entity may rest on when carried. Null means not set: <see cref="EnRestFaces.Bottom"/> with the tag
+  /// <c>t.tabletop</c>, otherwise none. <see cref="EnThmAssetKind.Entity"/> only.
+  /// </summary>
+  public EnRestFaces? RestFaces { get; init; }
+
+  /// <summary>Natural mount, a hint for builders. <see cref="EnThmAssetKind.Entity"/> only.</summary>
+  public EnThmMount Mount { get; init; }
+
+  /// <summary>Space to keep clear around the entity, e.g. in front of a wardrobe; not null. <see cref="EnThmAssetKind.Entity"/> only.</summary>
+  public IReadOnlyList<ThmClearance> Clearance { get; init; } = [];
+
+  #endregion
+
+  #region Panels, openings, features and dressing
+
+  /// <summary>
+  /// What the asset fits. For <see cref="EnThmAssetKind.Panel"/>, <see cref="EnThmAssetKind.HalfPanel"/>,
+  /// <see cref="EnThmAssetKind.Opening"/>, <see cref="EnThmAssetKind.Feature"/> and <see cref="EnThmAssetKind.Dressing"/>.
+  /// </summary>
+  public ThmFits? Fits { get; init; }
+
+  /// <summary>
+  /// How far the model stands out of the wall's surface, at least 0; 0 is flat. Nothing may reach below the surface. Keep it
+  /// shallow: things on the wall are placed against its surface. <see cref="EnThmAssetKind.HalfPanel"/> only.
+  /// </summary>
+  public float Relief { get; init; }
+
+  /// <summary>
+  /// The clear, passable size. One fixed size: another size is another asset. Required for
+  /// <see cref="EnThmAssetKind.Opening"/>, which alone has it.
+  /// </summary>
+  public ThmClear? Clear { get; init; }
+
+  /// <summary>
+  /// Width of the frame on each side, measured outward from the clear area; both together are the outline the model covers. A
+  /// door usually has none at the bottom. Required for <see cref="EnThmAssetKind.Opening"/>, which alone has it.
+  /// </summary>
+  public LilInset? Frame { get; init; }
+
+  /// <summary>
+  /// How far the frame may stand out of the wall on each side, at least 0 and below 0.5. Things beside the opening are kept
+  /// clear of it by this much. <see cref="EnThmAssetKind.Opening"/> only.
+  /// </summary>
+  public float FrameProtrusion { get; init; }
+
+  /// <summary>
+  /// Fixed depth of the model, the part standing out of the wall included; greater than 0. Decides which walls the opening
+  /// fits. Required for <see cref="EnThmAssetKind.Opening"/> and <see cref="EnThmAssetKind.OpeningPart"/>, except for a
+  /// part used <see cref="EnOpeningPlace.Through"/> the wall.
+  /// </summary>
+  public float? Depth { get; init; }
+
+  /// <summary>
+  /// Where the asset's own model stands in the wall; never <see cref="EnOpeningPlace.Through"/>.
+  /// <see cref="EnThmAssetKind.Opening"/> only.
+  /// </summary>
+  public EnOpeningPlace Place { get; init; }
+
+  /// <summary>
+  /// Further pieces of the opening, such as a back face, a lining or leaves; not null. Not to be confused with
+  /// <see cref="Parts"/>. <see cref="EnThmAssetKind.Opening"/> only.
+  /// </summary>
+  public IReadOnlyList<ThmOpeningComponent> Components { get; init; } = [];
+
+  /// <summary>
+  /// The assets of a row of joined openings; null when it can't be joined. <see cref="EnThmAssetKind.Opening"/> and
+  /// <see cref="EnThmAssetKind.Dressing"/> only.
+  /// </summary>
+  public ThmOpeningParts? Parts { get; init; }
+
+  /// <summary>
+  /// Key of the mirrored twin (hinges on the other side); null when the asset looks the same mirrored.
+  /// <see cref="EnThmAssetKind.Opening"/> and <see cref="EnThmAssetKind.Dressing"/> only.
+  /// </summary>
+  public string? Mirror { get; init; }
+
+  /// <summary>Space to keep clear on both sides of the opening; null for none. <see cref="EnThmAssetKind.Opening"/> only.</summary>
+  public ThmOpeningClearance? OpeningClearance { get; init; }
+
+  /// <summary>
+  /// Where the pivot sits in the opening's clear area, as fractions (0 to 1) of its width and height; null means the center.
+  /// Ignored along stretched axes. <see cref="EnThmAssetKind.Dressing"/> only.
+  /// </summary>
+  public Vector2? Anchor { get; init; }
+
+  #endregion
+}

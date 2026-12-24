@@ -327,6 +327,19 @@ public sealed class LevelGenSerializerTests
       }
 
       [Fact]
+      public void Deserialize_WithRepeatedKey_ThrowsArgumentExceptionWrappingJsonException()
+      {
+        // Arrange: The same key twice; reading only the last one would lose data without a word.
+        const string json = """{ "general": { "degeneration": 1, "degeneration": 2 } }""";
+
+        // Act: Read the config.
+        var exception = Assert.Throws<ArgumentException>("json", () => LevelGenSerializer.DeserializeConfig(json));
+
+        // Assert: The cause is kept.
+        Assert.IsType<JsonException>(exception.InnerException);
+      }
+
+      [Fact]
       public void Deserialize_WithUnknownMember_ThrowsArgumentExceptionWrappingJsonException()
       {
         // Arrange: Well-formed JSON carrying a typo'd key that names no config property.
@@ -601,6 +614,19 @@ public sealed class LevelGenSerializerTests
         // Act/Assert: Validation runs on the deserialized result and names the offending property.
         Assert.Throws<ArgumentOutOfRangeException>(nameof(PropMain.Difficulty),
           () => LevelGenSerializer.DeserializeProperties(json));
+      }
+
+      [Fact]
+      public void Deserialize_WithRepeatedKey_ThrowsArgumentExceptionWrappingJsonException()
+      {
+        // Arrange: The same key twice; reading only the last one would lose data without a word.
+        const string json = """{ "difficulty": 1, "difficulty": 2 }""";
+
+        // Act: Read the properties.
+        var exception = Assert.Throws<ArgumentException>("json", () => LevelGenSerializer.DeserializeProperties(json));
+
+        // Assert: The cause is kept.
+        Assert.IsType<JsonException>(exception.InnerException);
       }
 
       [Fact]
