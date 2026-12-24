@@ -74,7 +74,8 @@ internal static class PanelOutline
   /// <param name="sides">Which crossing panels count.</param>
   /// <param name="edge">The edge; meaningless when false.</param>
   /// <returns>Whether the plane has a panel on exactly one side of the edge and no counted panel crosses it there.</returns>
-  public static bool TryGetFree(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, EnDimension normal, EnCrossingSides sides, out OutlineEdge edge)
+  public static bool TryGetFree(
+    LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension axis, EnDimension normal, EnCrossingSides sides, out OutlineEdge edge)
   {
     var isPanelAfter = GapFaces.IsPanel(map, ref faces, start, normal);
     edge = new OutlineEdge(start, axis, normal, isPanelAfter ? 1 : -1);
@@ -134,7 +135,8 @@ internal static class PanelOutline
   }
 
   /// <summary>The counted panel crossing a plane at an edge, the thicker of two (<see cref="GapFaces.Crossing"/>).</summary>
-  private static float Crossing(LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension normal, EnDimension across, EnCrossingSides sides, out LilFace panel) =>
+  private static float Crossing(
+    LilMap map, ref SpaceAccessor faces, LilPoint start, EnDimension normal, EnDimension across, EnCrossingSides sides, out LilFace panel) =>
     sides switch
     {
       EnCrossingSides.Minus => GapFaces.Half(map, ref faces, start.Move(normal, -1), across, out panel),

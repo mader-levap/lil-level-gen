@@ -446,6 +446,63 @@ public sealed class MapSerializationTests
       Assert.Contains(expected, Assert.Throws<ArgumentException>("world", () => Save(map)).Message);
     }
 
+    /// <summary>Grid content outside the coordinate limits: case name, then the expected message part.</summary>
+    public static TheoryData<string, string> OutOfLimitsChunks => new()
+    {
+      { "geometry key", "geometry chunk" }, { "owner key", "owner chunk" }, { "top cell", "cell" }, { "top face", "face" }, { "top owner", "owner chunk" },
+    };
+
+    [Theory]
+    [MemberData(nameof(OutOfLimitsChunks))]
+    public void Write_ChunkContentOutsideLimits_ThrowsArgumentException(string name, string expected)
+    {
+      // Arrange: A map whose second space got raw content outside the limits (normal writes check them).
+      var map = new LilMap();
+      map.Spaces.Add(new LilSpace { Id = 1 });
+      map.Spaces.Add(new LilSpace { Id = 2 });
+      var space = map.Spaces[1];
+      var beyondKey = new LilPoint(0, 0, -ChunkAddressing.MaxKeyZ - 1);
+      var topKey = new LilPoint(ChunkAddressing.MaxKeyXY, 0, 0);
+      switch (name)
+      {
+        case "geometry key": space.Geometry.GetOrCreate(beyondKey).Cells[0] = LilCell.Solid(); break;
+        case "owner key": space.Owners.GetOrCreate(beyondKey).Owner[0] = 1; break;
+        case "top cell": space.Geometry.GetOrCreate(topKey).Cells[0] = LilCell.Solid(); break;
+        // Only the X face of cell 0 lies on the top plane; its Y face lies beyond it.
+        case "top face": space.Geometry.GetOrCreate(topKey).Faces[LilGeometryChunk.FaceIndex(0, EnDimension.Y)] = new LilFace(1, 0, 0, 0); break;
+        case "top owner": space.Owners.GetOrCreate(topKey).Owner[0] = 1; break;
+        default: throw new ArgumentOutOfRangeException(nameof(name), name, "Unknown case.");
+      }
+
+      // Act: Save it; the reader could not load it back.
+      var message = Assert.Throws<ArgumentException>("world", () => Save(map)).Message;
+
+      // Assert: The space and the problem are named.
+      Assert.Contains("space 2", message);
+      Assert.Contains(expected, message);
+      Assert.Contains("outside the coordinate limits", message);
+    }
+
+    [Fact]
+    public void Write_TopPlaneFacesAndEmptyChunksBeyondLimits_RoundTrip()
+    {
+      // Arrange: Faces on the top plane of every axis, and an all-default chunk beyond the limits, which is never written.
+      var map = new LilMap();
+      map.Spaces.Add(new LilSpace { Id = 1 });
+      const int top = CoordinateLimits.MaxCoordinate;
+      LilFaceRef[] faces =
+        [new(new LilPoint(top, 0, 0), EnDimension.X), new(new LilPoint(0, top, 0), EnDimension.Y), new(new LilPoint(0, 0, top), EnDimension.Z)];
+      foreach (var face in faces) map.Spaces[0].WriteFace(face, new LilFace(1, 0, 0, 0));
+      map.Spaces[0].Geometry.GetOrCreate(new LilPoint(ChunkAddressing.MaxKeyXY + 1, 0, 0));
+
+      // Act: Save and load it.
+      var space = Load(Save(map)).Map.Spaces[0];
+
+      // Assert: The faces survive; the empty chunk is gone.
+      Assert.True(faces.All(face => space.GetFace(face).BoundaryType == 1), "A face on the top plane was lost.");
+      Assert.True(space.Geometry.Count == faces.Length, $"{space.Geometry.Count} geometry chunks.");
+    }
+
     /// <summary>Bad chunk stamps: map revision, chunk key, stamp, expected message part.</summary>
     public static TheoryData<long, LilPoint, long, string> BadChunkStamps => new()
     {

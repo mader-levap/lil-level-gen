@@ -258,13 +258,15 @@ public sealed partial class LevelMapEditor
       throw new ArgumentException($"Occupancy {spec.Occupancy} uses undefined bits.", nameof(spec));
     if (!MapRules.IsValidEntityTypeBox(spec.BoxMin, spec.BoxMax, spec.Occupancy, isEntryZero: false))
       throw new ArgumentException(
-        $"Entity type box {spec.BoxMin}..{spec.BoxMax} is invalid: corners must be finite and within the coordinate limits, min at most max on every axis, and a Body box needs volume.",
+        $"Entity type box {spec.BoxMin}..{spec.BoxMax} is invalid: corners must be finite and within the coordinate limits, min at most max on every axis, " +
+          "and a Body box needs volume.",
         nameof(spec));
     var innerMin = spec.InnerMin ?? spec.BoxMin;
     var innerMax = spec.InnerMax ?? spec.BoxMax;
     if (!MapRules.IsValidInnerBox(spec.BoxMin, spec.BoxMax, innerMin, innerMax, isEntryZero: false))
       throw new ArgumentException(
-        $"Entity type inner box {innerMin}..{innerMax} is invalid: corners must be finite, min at most max on every axis, and within the box {spec.BoxMin}..{spec.BoxMax}.",
+        $"Entity type inner box {innerMin}..{innerMax} is invalid: corners must be finite, min at most max on every axis, and within the box " +
+          $"{spec.BoxMin}..{spec.BoxMax}.",
         nameof(spec));
     if (spec.Surfaces is null) throw new ArgumentException("Surfaces is null; use an empty list for none.", nameof(spec));
     if (StackingRules.TypeProblem(spec.BoxMin, spec.BoxMax, spec.Occupancy, spec.Surfaces, spec.RestFaces, isEntryZero: false) is { } problem)
@@ -278,7 +280,8 @@ public sealed partial class LevelMapEditor
         && entry.RestFaces == spec.RestFaces && entry.Surfaces.SequenceEqual(spec.Surfaces))
         return existing;
       throw new InvalidOperationException(
-        $"Entity type \"{spec.Key}\" already exists with different fields (box {entry.BoxMin}..{entry.BoxMax}, inner {entry.InnerMin}..{entry.InnerMax}, occupancy {entry.Occupancy}, {entry.Surfaces.Count} surface(s), rest faces {entry.RestFaces}).");
+        $"Entity type \"{spec.Key}\" already exists with different fields (box {entry.BoxMin}..{entry.BoxMax}, inner {entry.InnerMin}..{entry.InnerMax}, " +
+          $"occupancy {entry.Occupancy}, {entry.Surfaces.Count} surface(s), rest faces {entry.RestFaces}).");
     }
 
     CheckTableRoom(Map.EntityTypes.Count, "entity type");

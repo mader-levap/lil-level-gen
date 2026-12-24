@@ -74,5 +74,6 @@ public sealed record LilEntityType
     && (ReferenceEquals(Surfaces, other.Surfaces) || (Surfaces is not null && other.Surfaces is not null && Surfaces.SequenceEqual(other.Surfaces)));
 
   /// <inheritdoc/>
-  public override int GetHashCode() => HashCode.Combine(Id, Key, BoxMin, BoxMax, InnerMin, InnerMax, Occupancy, HashCode.Combine(RestFaces, Surfaces?.Count ?? -1));
+  public override int GetHashCode() =>
+    HashCode.Combine(Id, Key, BoxMin, BoxMax, InnerMin, InnerMax, Occupancy, HashCode.Combine(RestFaces, Surfaces?.Count ?? -1));
 }

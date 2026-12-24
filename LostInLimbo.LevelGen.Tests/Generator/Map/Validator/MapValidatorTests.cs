@@ -200,6 +200,38 @@ public sealed class MapValidatorTests
       Assert.Single(result.Issues, issue => issue.Code == EnIssueCode.MapTableTooLarge);
     }
 
+    [Theory]
+    [InlineData(nameof(LilMap.Strings))]
+    [InlineData(nameof(LilMap.BoundaryTypes))]
+    [InlineData(nameof(LilMap.Finishes))]
+    [InlineData(nameof(LilMap.EntityTypes))]
+    public void Validate_EmptyTable_ReportsMapTableEmpty(string table)
+    {
+      // Arrange: An otherwise empty map whose table lost its reserved entry 0.
+      var map = new LilMap();
+      MapEdits.ClearTable(map, table);
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: Reported once, without subjects, before anything indexes the table.
+      IssueAssert.SingleIssue(result, EnIssueCode.MapTableEmpty);
+    }
+
+    [Fact]
+    public void Validate_EveryTableEmpty_ReportsEachAndNothingElse()
+    {
+      // Arrange: No strings, and no table entry or object that would reference one.
+      var map = new LilMap();
+      foreach (var table in MapEdits.Tables) MapEdits.ClearTable(map, table);
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: One issue per table.
+      IssueAssert.OnlyCode(result, EnIssueCode.MapTableEmpty, MapEdits.Tables.Count);
+    }
+
     [Fact]
     public void Validate_ChunkKeyOutOfLimits_ReportsSpaceAndChunkBox()
     {

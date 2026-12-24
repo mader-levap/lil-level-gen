@@ -32,10 +32,9 @@ namespace LostInLimbo.LevelGen.Internal.Serialization;
 /// Deterministic. Rejects (with <see cref="ArgumentException"/>) what the reader could not restore:
 /// nulls, undefined enum values or flag bits, ids that are not dense (objects <c>index + 1</c>, table
 /// entries <c>index</c>), tables over <see cref="LilMap.MaxTableCount"/> entries, revisions out of range (map below 0,
-/// realized outside -1..map, chunk stamps outside 0..map) and stamped chunks outside the coordinate limits.
-/// References and canonical cells are not checked, so broken maps can still be saved for debugging. Not checked
-/// either: grid chunks whose key or content lies outside the coordinate limits, which only raw writes to the grids can
-/// make and which the reader refuses.
+/// realized outside -1..map, chunk stamps outside 0..map), and grid chunks and chunk stamps outside the coordinate
+/// limits (<see cref="ChunkLimitChecks"/>).
+/// References and canonical cells are not checked, so broken maps can still be saved for debugging.
 /// </para>
 /// </remarks>
 internal static class MapBinaryWriter
@@ -306,11 +305,13 @@ internal static class MapBinaryWriter
   /// <param name="space">The space.</param>
   /// <param name="buffer">Scratch buffer of at least <see cref="GeometryBodySize"/> bytes.</param>
   /// <param name="mapRevision">The map's revision; no chunk stamp may exceed it.</param>
-  /// <exception cref="ArgumentException">A chunk stamp or its key is out of range.</exception>
+  /// <exception cref="ArgumentException">A chunk lies outside the coordinate limits, or a chunk stamp or its key is out of range.</exception>
   private static void WriteGrids(BinaryWriter writer, LilSpace space, byte[] buffer, long mapRevision)
   {
-    WriteChunks(writer, space.Geometry, buffer, GeometryBodySize, chunk => chunk.IsDefault(), EncodeGeometry);
-    WriteChunks(writer, space.Owners, buffer, OwnerBodySize, chunk => chunk.IsDefault(), EncodeOwners);
+    WriteChunks(writer, space.Geometry, space.Id, buffer, "geometry", GeometryBodySize,
+      chunk => chunk.IsDefault(), ChunkLimitChecks.GeometryProblem, EncodeGeometry);
+    WriteChunks(writer, space.Owners, space.Id, buffer, "owner", OwnerBodySize,
+      chunk => chunk.IsDefault(), ChunkLimitChecks.OwnerProblem, EncodeOwners);
     var revisions = Require(space.ChunkRevisions, "LilSpace.ChunkRevisions");
     writer.Write(revisions.Count);
     foreach (var (key, revision) in revisions)
@@ -335,17 +336,27 @@ internal static class MapBinaryWriter
   /// <typeparam name="TChunk">Chunk type.</typeparam>
   /// <param name="writer">Payload writer.</param>
   /// <param name="grid">The grid.</param>
+  /// <param name="spaceId">Id of the grid's space, for messages.</param>
   /// <param name="buffer">Scratch buffer of at least <paramref name="bodySize"/> bytes.</param>
+  /// <param name="gridName">Grid name for messages, e.g. "geometry".</param>
   /// <param name="bodySize">Size of one encoded chunk body in bytes.</param>
   /// <param name="isDefault">Whether a chunk holds only defaults (such chunks are skipped).</param>
+  /// <param name="limitProblem">Why a non-default chunk with a key breaks the coordinate limits; null when it doesn't.</param>
   /// <param name="encode">Encodes a chunk's body.</param>
-  private static void WriteChunks<TChunk>(BinaryWriter writer, LilChunkGrid<TChunk> grid, byte[] buffer, int bodySize,
-    Func<TChunk, bool> isDefault, ChunkEncoder<TChunk> encode)
+  /// <exception cref="ArgumentException">A non-default chunk lies outside the coordinate limits.</exception>
+  private static void WriteChunks<TChunk>(BinaryWriter writer, LilChunkGrid<TChunk> grid, int spaceId, byte[] buffer,
+    string gridName, int bodySize, Func<TChunk, bool> isDefault, Func<TChunk, LilPoint, string?> limitProblem,
+    ChunkEncoder<TChunk> encode)
     where TChunk : class
   {
     var chunks = new List<(LilPoint Key, TChunk Chunk)>();
     foreach (var (key, chunk) in grid.SortedChunks())
-      if (!isDefault(chunk)) chunks.Add((key, chunk));
+    {
+      if (isDefault(chunk)) continue;
+      if (limitProblem(chunk, key) is { } problem)
+        throw new ArgumentException($"World holds a {gridName} chunk {key} in space {spaceId} that {problem}.", WorldParam);
+      chunks.Add((key, chunk));
+    }
     writer.Write(chunks.Count);
     foreach (var (key, chunk) in chunks)
     {

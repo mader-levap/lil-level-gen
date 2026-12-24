@@ -606,7 +606,8 @@ internal static class MapRealizerPlaceholder
       EnOpeningKind.Doorway => DoorKey,
       EnOpeningKind.Window => joined.TryGetValue(opening.Id, out var sides) ? WindowPartKey(sides.Min, sides.Max) : WindowKey,
       EnOpeningKind.Hole => null,
-      _ => throw new InvalidOperationException($"Opening {opening.Id} has kind {opening.Kind}; the placeholder realizer handles only doorways, windows and holes."),
+      _ => throw new InvalidOperationException(
+        $"Opening {opening.Id} has kind {opening.Kind}; the placeholder realizer handles only doorways, windows and holes."),
     };
     if (key is null) return; // a hole is the missing face
     var map = editor.Map;

@@ -313,9 +313,9 @@ internal static class MapBinaryReader
   private static void ReadGrids(BinaryReader reader, LilSpace space, byte[] buffer, long mapRevision)
   {
     ReadChunks(reader, space.Geometry, space.Id, buffer, "geometry", GeometryChunkSize, GeometryBodySize,
-      DecodeGeometry, chunk => chunk.IsDefault(), "only defaults", CheckTopGeometry);
+      DecodeGeometry, chunk => chunk.IsDefault(), "only defaults", ChunkLimitChecks.GeometryProblem);
     ReadChunks(reader, space.Owners, space.Id, buffer, "owner", OwnerChunkSize, OwnerBodySize,
-      DecodeOwners, chunk => chunk.IsDefault(), "only zeros", RejectTopOwners);
+      DecodeOwners, chunk => chunk.IsDefault(), "only zeros", ChunkLimitChecks.OwnerProblem);
     ReadChunkRevisions(reader, space, mapRevision);
   }
 
@@ -344,9 +344,9 @@ internal static class MapBinaryReader
 
   /// <summary>
   /// Reads one grid: a chunk count, then each chunk's key (in range, strictly ascending in (Z, Y, X) order)
-  /// and body. A chunk holding only defaults is rejected (writers skip those); a chunk at a top key is
-  /// passed to <paramref name="checkTopKey"/>. The per-chunk delegates run once per chunk; the per-cell
-  /// work stays in <paramref name="decode"/>.
+  /// and body. A chunk holding only defaults is rejected (writers skip those), and so is one for which
+  /// <paramref name="limitProblem"/> finds a problem. The per-chunk delegates run once per chunk; the
+  /// per-cell work stays in <paramref name="decode"/>.
   /// </summary>
   /// <typeparam name="TChunk">Chunk type.</typeparam>
   /// <param name="reader">Payload reader.</param>
@@ -359,11 +359,11 @@ internal static class MapBinaryReader
   /// <param name="decode">Decodes a body into a chunk.</param>
   /// <param name="isDefault">Whether a chunk holds only defaults.</param>
   /// <param name="defaultContent">What an all-default chunk holds, for the message, e.g. "only zeros".</param>
-  /// <param name="checkTopKey">Checks a chunk at a top key (chunk, key, space id); throws when it is invalid.</param>
+  /// <param name="limitProblem">Why a non-default chunk with a key breaks the coordinate limits; null when it doesn't.</param>
   /// <exception cref="InvalidDataException">The grid is malformed.</exception>
   private static void ReadChunks<TChunk>(BinaryReader reader, LilChunkGrid<TChunk> grid, int spaceId, byte[] buffer,
     string gridName, int chunkSize, int bodySize, ChunkDecoder<TChunk> decode, Func<TChunk, bool> isDefault,
-    string defaultContent, Action<TChunk, LilPoint, int> checkTopKey)
+    string defaultContent, Func<TChunk, LilPoint, string?> limitProblem)
     where TChunk : class
   {
     var count = ReadCount(reader, gridName + " chunk", chunkSize);
@@ -376,7 +376,7 @@ internal static class MapBinaryReader
       var chunk = grid.GetOrCreate(key);
       decode(body, chunk);
       if (isDefault(chunk)) throw Fail($"{gridName} chunk {key} of space {spaceId} holds {defaultContent}.");
-      if (IsTopKey(key)) checkTopKey(chunk, key, spaceId);
+      if (limitProblem(chunk, key) is { } problem) throw Fail($"{gridName} chunk {key} of space {spaceId} {problem}.");
     }
   }
 
@@ -387,12 +387,6 @@ internal static class MapBinaryReader
       chunk.Owner[cell] = BinaryPrimitives.ReadInt32LittleEndian(body.Slice(cell * OwnerSize));
   }
 
-  /// <summary>Rejects a non-empty owner chunk at a top key.</summary>
-  private static void RejectTopOwners(LilOwnerChunk chunk, LilPoint key, int spaceId)
-  {
-    // Every cell of a top-key chunk is outside the limits, so a non-empty one is always invalid.
-    throw Fail($"owner chunk {key} of space {spaceId} lies outside the coordinate limits.");
-  }
 
   /// <summary>Reads a chunk key: within range and strictly after the previous key in (Z, Y, X) order.</summary>
   private static LilPoint ReadChunkKey(BinaryReader reader, ref LilPoint? previous, string grid)
@@ -406,24 +400,6 @@ internal static class MapBinaryReader
     return key;
   }
 
-  /// <summary>Whether a key is the top key on some axis (its chunk starts at <c>MaxCoordinate</c>).</summary>
-  private static bool IsTopKey(LilPoint key) => key.X == ChunkAddressing.MaxKeyXY || key.Y == ChunkAddressing.MaxKeyXY || key.Z == ChunkAddressing.MaxKeyZ;
-
-  /// <summary>Checks that a top-key geometry chunk holds only faces within the coordinate limits and no cells.</summary>
-  private static void CheckTopGeometry(LilGeometryChunk chunk, LilPoint key, int spaceId)
-  {
-    for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
-    {
-      var cell = ChunkAddressing.CellAt(chunk.Origin, index);
-      if (chunk.Cells[index] != default && !CoordinateLimits.IsCellInLimits(cell))
-        throw Fail($"geometry chunk {key} of space {spaceId} holds cell {cell} outside the coordinate limits.");
-      for (var axis = EnDimension.X; axis <= EnDimension.Z; axis++)
-      {
-        if (chunk.Faces[LilGeometryChunk.FaceIndex(index, axis)] != default && !new LilFaceRef(cell, axis).IsWithinLimits)
-          throw Fail($"geometry chunk {key} of space {spaceId} holds face ({cell}, {axis}) outside the coordinate limits.");
-      }
-    }
-  }
 
   /// <summary>Decodes a geometry body into a chunk, checking the cells' enum bytes.</summary>
   private static void DecodeGeometry(ReadOnlySpan<byte> body, LilGeometryChunk chunk)

@@ -237,7 +237,8 @@ internal static class GapRuns
     foreach (var direction in GapFaces.Directions)
     {
       var start = GapFaces.EdgeFrom(vertex, end.Normal, direction);
-      if (IsSlab(map, ref faces, GapFaces.Beside(start, end.Across, end.PanelSide)) && TryGetRimWall(map, ref faces, start, end.Normal, out wall, out half)) return true;
+      if (IsSlab(map, ref faces, GapFaces.Beside(start, end.Across, end.PanelSide)) && TryGetRimWall(map, ref faces, start, end.Normal, out wall, out half))
+        return true;
     }
     return false;
   }

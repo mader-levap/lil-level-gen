@@ -95,7 +95,8 @@ public static class EntityFootprint
   {
     CheckInput(entity, type);
     if (entity.Support != 0)
-      throw new ArgumentException($"Entity {entity.Id} is carried by entity {entity.Support}; its slots depend on its root, so pass the root too.", nameof(entity));
+      throw new ArgumentException(
+        $"Entity {entity.Id} is carried by entity {entity.Support}; its slots depend on its root, so pass the root too.", nameof(entity));
     return ComputeSlots(entity, type);
   }
 

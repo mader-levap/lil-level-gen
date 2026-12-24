@@ -153,7 +153,8 @@ public sealed partial class LevelMapEditor
       throw new ArgumentException($"The {spec.Kind} has an invalid {MapText.DescribeOuter(feature)}.", nameof(spec));
     if (!MapRules.IsValidFeatureInner(feature))
       throw new ArgumentException(
-        $"Feature inner box {feature.InnerMin}..{feature.InnerMax} is invalid: corners must be finite, min at most max on every axis, and within the outer box {outerMin}..{outerMax}.",
+        $"Feature inner box {feature.InnerMin}..{feature.InnerMax} is invalid: corners must be finite, min at most max on every axis, and within the outer " +
+          $"box {outerMin}..{outerMax}.",
         nameof(spec));
     return (space, feature, passage);
   }
@@ -243,7 +244,8 @@ public sealed partial class LevelMapEditor
     var fit = DrawnFit.OfFeature(Map, feature);
     if (!fit.Feasible)
     {
-      var message = $"The {feature.Kind} doesn't fit between the walls beside it at face {(fit.LimitingFace is { } limit ? MapText.Describe(limit) : "?")}: its drawn piece would cross a wall's plane, or its inner box reach into a wall.";
+      var message = $"The {feature.Kind} doesn't fit between the walls beside it at face " +
+        $"{(fit.LimitingFace is { } limit ? MapText.Describe(limit) : "?")}: its drawn piece would cross a wall's plane, or its inner box reach into a wall.";
       if (fit.LimitingFace is { } face) issues.Error(EnIssueCode.MapFeatureTooNarrow, message, LilIssueSubject.Face(space.Id, face));
       else issues.Error(EnIssueCode.MapFeatureTooNarrow, message);
       return;

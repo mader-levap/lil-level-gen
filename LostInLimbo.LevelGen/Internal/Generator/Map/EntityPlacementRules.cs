@@ -139,6 +139,12 @@ internal static class EntityPlacementRules
     return new LilBox(first, new LilPoint(end.X - first.X, end.Y - first.Y, end.Z - first.Z));
   }
 
+  /// <summary>A box of cells grown by one cell on every side.</summary>
+  /// <param name="cells">The cells.</param>
+  /// <returns>The grown box; may reach past the coordinate limits.</returns>
+  internal static LilBox GrowByOne(LilBox cells) =>
+    new(new LilPoint(cells.Min.X - 1, cells.Min.Y - 1, cells.Min.Z - 1), new LilPoint(cells.Size.X + 2, cells.Size.Y + 2, cells.Size.Z + 2));
+
   /// <summary>Surface without mount, anchor not covered, first bad cell: one issue, first problem; whether none was found.</summary>
   private static bool CheckFootprint(LilSpace space, LilEntity entity, LilEntityType type, LilBox cells, string name,
     IssueCollector issues, LilIssueSubject[] entitySubjects)
@@ -215,7 +221,8 @@ internal static class EntityPlacementRules
     if (FindDrawnHit(map, space, drawn) is not { } hit) return;
     var message = hit.Crosses
       ? $"{name} would be drawn across the movement-blocking face {Describe(hit.Face)}."
-      : $"{name} would be drawn {hit.Depth:0.###} m into the movement-blocking face {Describe(hit.Face)}, or a frame standing out of it (thickness {hit.Thickness:0.###} m) beyond its inner box.";
+      : $"{name} would be drawn {hit.Depth:0.###} m into the movement-blocking face {Describe(hit.Face)}, or a frame standing out of it (thickness " +
+        $"{hit.Thickness:0.###} m) beyond its inner box.";
     issues.Error(EnIssueCode.MapEntityHitsBoundary, message, With(entitySubjects, LilIssueSubject.Face(space.Id, hit.Face)));
   }
 
@@ -227,9 +234,7 @@ internal static class EntityPlacementRules
   {
     const float epsilon = MapTolerances.PositionEpsilon;
     var faces = space.CreateAccessor();
-    var cells = drawn.Cells;
-    var grown = new LilBox(new LilPoint(cells.Min.X - 1, cells.Min.Y - 1, cells.Min.Z - 1),
-      new LilPoint(cells.Size.X + 2, cells.Size.Y + 2, cells.Size.Z + 2));
+    var grown = GrowByOne(drawn.Cells);
     foreach (var axis in new[] { EnDimension.X, EnDimension.Y, EnDimension.Z })
     {
       // Faces on every plane of the grown box along the axis, the far one included.
@@ -345,7 +350,8 @@ internal static class EntityPlacementRules
     var first = unsupported.FirstOrDefault(entry => StackingRules.ContactFraction(contact, entry.Min, entry.Max) > 0f);
     var faceSubjects = unsupported.Count == 0 ? [] : new[] { LilIssueSubject.Face(space.Id, (first == default ? unsupported[0] : first).Face) };
     issues.Error(EnIssueCode.MapEntityMountContactLow,
-      $"{name} rests on {fraction:P0} of its face toward mount {entity.Mount}; at least {StackingRules.MinContactFraction:P0} must lie on supported faces without an opening.",
+      $"{name} rests on {fraction:P0} of its face toward mount {entity.Mount}; at least {StackingRules.MinContactFraction:P0} must lie on supported faces " +
+        "without an opening.",
       With(entitySubjects, faceSubjects));
   }
 

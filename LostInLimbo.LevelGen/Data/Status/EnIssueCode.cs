@@ -110,6 +110,8 @@ public enum EnIssueCode : ushort
   MapTableTooLarge,
   /// <summary>A grid chunk key lies outside the key range of the coordinate limits.</summary>
   MapChunkKeyOutOfLimits,
+  /// <summary>The string, boundary type, finish or entity type table has no entries, so its reserved entry 0 is missing.</summary>
+  MapTableEmpty,
 
   #endregion
 
@@ -135,7 +137,7 @@ public enum EnIssueCode : ushort
 
   #region Map: geometry
 
-  /// <summary>String 0 is not the empty string, or the string table has no entries.</summary>
+  /// <summary>String 0 is not the empty string.</summary>
   MapStringZeroNotEmpty = 240,
   /// <summary>A string appears twice in the string table.</summary>
   MapStringDuplicate,

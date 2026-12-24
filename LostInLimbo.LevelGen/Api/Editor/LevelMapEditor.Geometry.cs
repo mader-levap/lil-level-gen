@@ -131,7 +131,8 @@ public sealed partial class LevelMapEditor
     if (!value.IsCanonical) throw new ArgumentException($"Cell {value} is not canonical.", paramName);
     if (value.Fill == EnCellFill.Feature) throw new ArgumentException("Feature cells are written only by features.", paramName);
     if (value.Material >= Map.Finishes.Count)
-      throw new ArgumentOutOfRangeException(paramName, value.Material, $"Material {value.Material} is outside the finish table ({Map.Finishes.Count} entries).");
+      throw new ArgumentOutOfRangeException(paramName, value.Material,
+        $"Material {value.Material} is outside the finish table ({Map.Finishes.Count} entries).");
   }
 
   /// <summary>Reject overwriting a feature's cell.</summary>
@@ -212,7 +213,8 @@ public sealed partial class LevelMapEditor
   private void CheckFaceValue(LilFace value, string paramName)
   {
     if (value.BoundaryType >= Map.BoundaryTypes.Count)
-      throw new ArgumentOutOfRangeException(paramName, value.BoundaryType, $"Boundary type {value.BoundaryType} is outside the table ({Map.BoundaryTypes.Count} entries).");
+      throw new ArgumentOutOfRangeException(paramName, value.BoundaryType,
+        $"Boundary type {value.BoundaryType} is outside the table ({Map.BoundaryTypes.Count} entries).");
     if (value.FinishA >= Map.Finishes.Count || value.FinishB >= Map.Finishes.Count)
       throw new ArgumentOutOfRangeException(paramName, value, $"A finish of {value} is outside the finish table ({Map.Finishes.Count} entries).");
   }

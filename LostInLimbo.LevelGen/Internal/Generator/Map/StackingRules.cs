@@ -198,7 +198,8 @@ internal static class StackingRules
     var seat = Seat(entity, type, support, supportType, face, out var atHeight);
     if (seat < 0)
       return atHeight
-        ? $"it rests less than {MinContactFraction:P0} on any surface of its support {support.Id} (resting on {face}) at its height, or pokes out of a compartment"
+        ? $"it rests less than {MinContactFraction:P0} on any surface of its support {support.Id} (resting on {face}) at its height, or pokes out of a " +
+          "compartment"
         : $"its box bottom is at no surface of its support {support.Id} (resting on {face})";
     if (support.Support == 0) return null;
 

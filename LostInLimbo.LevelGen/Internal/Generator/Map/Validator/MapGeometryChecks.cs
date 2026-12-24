@@ -53,13 +53,10 @@ internal static class MapGeometryChecks
 
   #region Tables
 
-  /// <summary>String 0 exists and is empty; no string appears twice.</summary>
+  /// <summary>String 0 is empty; no string appears twice.</summary>
   private static void CheckStrings(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
-    // References alone don't prove string 0 exists: a map without table entries and objects has none.
-    if (map.Strings.Count == 0)
-      issues.Error(EnIssueCode.MapStringZeroNotEmpty, "The string table has no entries; string 0 must be the empty string.", LilIssueSubject.String(0));
-    else if (map.Strings[0].Length != 0)
+    if (map.Strings[0].Length != 0)
       issues.Error(EnIssueCode.MapStringZeroNotEmpty, $"String 0 is \"{map.Strings[0]}\"; it must be empty.", LilIssueSubject.String(0));
 
     var first = new Dictionary<string, int>(map.Strings.Count, StringComparer.Ordinal);
@@ -67,7 +64,8 @@ internal static class MapGeometryChecks
     {
       var value = map.Strings[index];
       if (first.TryGetValue(value, out var earlier))
-        issues.Error(EnIssueCode.MapStringDuplicate, $"String {index} \"{value}\" repeats string {earlier}.", LilIssueSubject.String(earlier), LilIssueSubject.String(index));
+        issues.Error(EnIssueCode.MapStringDuplicate,
+          $"String {index} \"{value}\" repeats string {earlier}.", LilIssueSubject.String(earlier), LilIssueSubject.String(index));
       else
         first.Add(value, index);
     }
@@ -97,7 +95,8 @@ internal static class MapGeometryChecks
       }
       if (index == 0) continue;
       if (first.TryGetValue(key, out var earlier))
-        issues.Error(EnIssueCode.MapTableKeyDuplicate, $"{what} {index} repeats the key of {what.ToLowerInvariant()} {earlier}.", subjectOf(earlier), subjectOf(index));
+        issues.Error(EnIssueCode.MapTableKeyDuplicate,
+          $"{what} {index} repeats the key of {what.ToLowerInvariant()} {earlier}.", subjectOf(earlier), subjectOf(index));
       else
         first.Add(key, index);
     }
@@ -116,7 +115,8 @@ internal static class MapGeometryChecks
           ? $"Boundary type 0 has kind {entry.Kind}; entry 0 is None."
           : $"Boundary type {index} has kind {entry.Kind}; only entry 0 is None, and the kind must be defined.", subject);
       if (!MapRules.IsValidBoundaryFlags(entry.Flags, isNone))
-        issues.Error(EnIssueCode.MapBoundaryTypeFlagsInvalid, $"Boundary type {index} has flags {entry.Flags}; {(isNone ? "entry 0 has none" : "undefined bits are set")}.", subject);
+        issues.Error(EnIssueCode.MapBoundaryTypeFlagsInvalid,
+          $"Boundary type {index} has flags {entry.Flags}; {(isNone ? "entry 0 has none" : "undefined bits are set")}.", subject);
       var thickness = entry.Thickness;
       if (!MapRules.IsValidBoundaryThickness(thickness, isNone))
         issues.Error(EnIssueCode.MapBoundaryTypeThicknessInvalid, isNone
@@ -134,16 +134,19 @@ internal static class MapGeometryChecks
       var subject = LilIssueSubject.EntityType(index);
       var isNone = index == 0;
       if (!MapRules.IsValidOccupancy(entry.Occupancy, isNone))
-        issues.Error(EnIssueCode.MapEntityTypeOccupancyInvalid, $"Entity type {index} has occupancy {entry.Occupancy}; {(isNone ? "entry 0 has none" : "undefined bits are set")}.", subject);
+        issues.Error(EnIssueCode.MapEntityTypeOccupancyInvalid,
+          $"Entity type {index} has occupancy {entry.Occupancy}; {(isNone ? "entry 0 has none" : "undefined bits are set")}.", subject);
       if (!MapRules.IsValidEntityTypeBox(entry.BoxMin, entry.BoxMax, entry.Occupancy, isNone))
         issues.Error(EnIssueCode.MapEntityTypeBoxInvalid, isNone
           ? $"Entity type 0 has box {entry.BoxMin}..{entry.BoxMax}; entry 0 has a zero box."
-          : $"Entity type {index} has box {entry.BoxMin}..{entry.BoxMax}; corners must be finite and within the coordinate limits, min at most max on every axis, and a Body box needs volume.",
+          : $"Entity type {index} has box {entry.BoxMin}..{entry.BoxMax}; corners must be finite and within the coordinate limits, min at most max on every " +
+            "axis, and a Body box needs volume.",
           subject);
       else if (!MapRules.IsValidInnerBox(entry.BoxMin, entry.BoxMax, entry.InnerMin, entry.InnerMax, isNone))
         issues.Error(EnIssueCode.MapEntityTypeBoxInvalid, isNone
           ? $"Entity type 0 has inner box {entry.InnerMin}..{entry.InnerMax}; entry 0 has a zero inner box."
-          : $"Entity type {index} has inner box {entry.InnerMin}..{entry.InnerMax}; corners must be finite, min at most max on every axis, and within the box {entry.BoxMin}..{entry.BoxMax}.",
+          : $"Entity type {index} has inner box {entry.InnerMin}..{entry.InnerMax}; corners must be finite, min at most max on every axis, and within the " +
+            $"box {entry.BoxMin}..{entry.BoxMax}.",
           subject);
       if (StackingRules.TypeProblem(entry.BoxMin, entry.BoxMax, entry.Occupancy, entry.Surfaces, entry.RestFaces, isNone) is { } problem)
         issues.Error(EnIssueCode.MapEntityTypeStackingInvalid, $"Entity type {index} has invalid stacking data: {problem}.", subject);
@@ -176,7 +179,8 @@ internal static class MapGeometryChecks
     foreach (var opening in MapObjects.Live(map.Openings))
     {
       if (!float.IsFinite(opening.FrameProtrusion))
-        issues.Error(EnIssueCode.MapFloatNotFinite, $"Opening {opening.Id} FrameProtrusion {opening.FrameProtrusion} is not finite.", LilIssueSubject.Opening(opening.Id));
+        issues.Error(EnIssueCode.MapFloatNotFinite,
+          $"Opening {opening.Id} FrameProtrusion {opening.FrameProtrusion} is not finite.", LilIssueSubject.Opening(opening.Id));
       var inset = opening.Inset;
       if (!FloatChecks.IsFinite(inset))
         issues.Error(EnIssueCode.MapFloatNotFinite, $"Opening {opening.Id} Inset {inset} is not finite.", LilIssueSubject.Opening(opening.Id));
@@ -274,7 +278,8 @@ internal static class MapGeometryChecks
             continue;
           }
           var point = ChunkAddressing.CellAt(chunk.Origin, index);
-          issues.Error(EnIssueCode.MapCellNotCanonical, $"Cell {Format(point)} of space {space.Id} is not canonical: {cell}.", LilIssueSubject.Cell(space.Id, point));
+          issues.Error(EnIssueCode.MapCellNotCanonical,
+            $"Cell {Format(point)} of space {space.Id} is not canonical: {cell}.", LilIssueSubject.Cell(space.Id, point));
         }
       }
     }
@@ -364,11 +369,15 @@ internal static class MapGeometryChecks
 
     // An undefined kind is reported by CheckBoundaryTypes.
     if (EnumBytes.IsDefined(boundary.Kind) && !boundary.Kind.FitsAxis(faceRef.Axis))
-      issues.Error(EnIssueCode.MapFaceBoundaryAxisMismatch, $"{FaceName(spaceId, faceRef)} has a {boundary.Kind} boundary (type {face.BoundaryType}) on a {faceRef.Axis} face.", LilIssueSubject.Face(spaceId, faceRef));
+      issues.Error(EnIssueCode.MapFaceBoundaryAxisMismatch,
+        $"{FaceName(spaceId, faceRef)} has a {boundary.Kind} boundary (type {face.BoundaryType}) on a {faceRef.Axis} face.",
+        LilIssueSubject.Face(spaceId, faceRef));
 
     if (cellA.Fill == EnCellFill.Feature && cellB.Fill == EnCellFill.Feature && cellA.Feature != 0 && cellA.Feature == cellB.Feature)
     {
-      issues.Error(EnIssueCode.MapFeatureInnerFaceNotEmpty, $"{FaceName(spaceId, faceRef)} lies inside feature {cellA.Feature} but is {face}.", LilIssueSubject.Face(spaceId, faceRef), LilIssueSubject.Feature(cellA.Feature));
+      issues.Error(EnIssueCode.MapFeatureInnerFaceNotEmpty,
+        $"{FaceName(spaceId, faceRef)} lies inside feature {cellA.Feature} but is {face}.",
+        LilIssueSubject.Face(spaceId, faceRef), LilIssueSubject.Feature(cellA.Feature));
       return;
     }
 
@@ -376,7 +385,8 @@ internal static class MapGeometryChecks
     var solidB = cellB.Fill == EnCellFill.Solid;
     if (solidA && solidB)
     {
-      issues.Error(EnIssueCode.MapFaceBetweenSolidsNotEmpty, $"{FaceName(spaceId, faceRef)} lies between two solid cells but is {face}.", LilIssueSubject.Face(spaceId, faceRef));
+      issues.Error(EnIssueCode.MapFaceBetweenSolidsNotEmpty,
+        $"{FaceName(spaceId, faceRef)} lies between two solid cells but is {face}.", LilIssueSubject.Face(spaceId, faceRef));
       return;
     }
 
@@ -385,16 +395,22 @@ internal static class MapGeometryChecks
       var solidSide = solidA ? EnFaceSide.A : EnFaceSide.B;
       var finish = face.GetFinish(solidSide);
       if (finish != 0)
-        issues.Error(EnIssueCode.MapFaceSolidSideFinish, $"{FaceName(spaceId, faceRef)} has finish {finish} on its solid side {solidSide}.", LilIssueSubject.Face(spaceId, faceRef));
+        issues.Error(EnIssueCode.MapFaceSolidSideFinish,
+          $"{FaceName(spaceId, faceRef)} has finish {finish} on its solid side {solidSide}.", LilIssueSubject.Face(spaceId, faceRef));
       if (face.Opening != 0 && !portalFaces.Contains((spaceId, faceRef)))
-        issues.Error(EnIssueCode.MapFaceSolidSideOpening, $"{FaceName(spaceId, faceRef)} against a solid cell carries opening {face.Opening}, and no portal end lies on it.", LilIssueSubject.Face(spaceId, faceRef), LilIssueSubject.Opening(face.Opening));
+        issues.Error(EnIssueCode.MapFaceSolidSideOpening,
+          $"{FaceName(spaceId, faceRef)} against a solid cell carries opening {face.Opening}, and no portal end lies on it.",
+          LilIssueSubject.Face(spaceId, faceRef), LilIssueSubject.Opening(face.Opening));
       if (face.BoundaryType != 0 && (boundary.Flags & EnBoundaryFlags.BlocksSight) == 0)
-        issues.Error(EnIssueCode.MapFaceSolidSideSeeThrough, $"{FaceName(spaceId, faceRef)} against a solid cell has boundary type {face.BoundaryType}, which does not block sight.", LilIssueSubject.Face(spaceId, faceRef), LilIssueSubject.BoundaryType(face.BoundaryType));
+        issues.Error(EnIssueCode.MapFaceSolidSideSeeThrough,
+          $"{FaceName(spaceId, faceRef)} against a solid cell has boundary type {face.BoundaryType}, which does not block sight.",
+          LilIssueSubject.Face(spaceId, faceRef), LilIssueSubject.BoundaryType(face.BoundaryType));
       return;
     }
 
     if (face.BoundaryType == 0 && (face.FinishA != 0 || face.FinishB != 0))
-      issues.Error(EnIssueCode.MapFaceOpenFinishes, $"{FaceName(spaceId, faceRef)} has no boundary but finishes {face.FinishA}/{face.FinishB}.", LilIssueSubject.Face(spaceId, faceRef));
+      issues.Error(EnIssueCode.MapFaceOpenFinishes,
+        $"{FaceName(spaceId, faceRef)} has no boundary but finishes {face.FinishA}/{face.FinishB}.", LilIssueSubject.Face(spaceId, faceRef));
   }
 
   /// <summary>How messages name a face: its cell (B side), axis and space.</summary>
@@ -452,7 +468,8 @@ internal static class MapGeometryChecks
   private static void CheckHasCells(LilBox?[] expectedBounds, int spaceId, string what, LilIssueSubject subject, IssueCollector issues)
   {
     if (expectedBounds[spaceId - 1] != null) return;
-    issues.Error(EnIssueCode.MapSpaceWithoutBoundsReferenced, $"{what} lies in space {spaceId}, which has no cells in use.", subject, LilIssueSubject.Space(spaceId));
+    issues.Error(EnIssueCode.MapSpaceWithoutBoundsReferenced,
+      $"{what} lies in space {spaceId}, which has no cells in use.", subject, LilIssueSubject.Space(spaceId));
   }
 
   /// <summary>A removed space has only default chunks and no <c>Bounds</c>.</summary>

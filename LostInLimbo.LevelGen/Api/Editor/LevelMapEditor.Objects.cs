@@ -304,7 +304,8 @@ public sealed partial class LevelMapEditor
     var issues = new IssueCollector();
     var anchor = LilIssueSubject.Cell(entity.SpaceId, entity.Anchor);
     if (space.GetCell(entity.Anchor).Fill == EnCellFill.Solid)
-      issues.Error(EnIssueCode.MapEntityAnchorInvalid, $"Anchor cell {MapText.Format(entity.Anchor)} is solid; anchor the entity in the cell in front of the solid.", anchor);
+      issues.Error(EnIssueCode.MapEntityAnchorInvalid,
+        $"Anchor cell {MapText.Format(entity.Anchor)} is solid; anchor the entity in the cell in front of the solid.", anchor);
     else if (space.GetOwner(entity.Anchor) == 0)
       issues.Error(EnIssueCode.MapEntityAnchorInvalid, $"Anchor cell {MapText.Format(entity.Anchor)} is not owned by any area.", anchor);
     if (entity.Mount != EnMount.None && !MapRules.HasSupport(Map, space, entity.Anchor, entity.Mount))
@@ -572,7 +573,8 @@ public sealed partial class LevelMapEditor
   private void CheckEntityType(ushort type, string paramName)
   {
     if (type == 0 || type >= Map.EntityTypes.Count)
-      throw new ArgumentException($"Entity type {type} does not exist; add it with AddEntityType (the table has {Map.EntityTypes.Count} entries, entry 0 is reserved).", paramName);
+      throw new ArgumentException(
+        $"Entity type {type} does not exist; add it with AddEntityType (the table has {Map.EntityTypes.Count} entries, entry 0 is reserved).", paramName);
   }
 
   #endregion

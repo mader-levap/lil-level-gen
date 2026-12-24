@@ -425,11 +425,11 @@ internal sealed class LevelGenerator
     MainLoop(cancellationToken);
 
     // A validation failure ends the run with its dedicated result even when a pause request
-    // or an exhausted step budget would otherwise stop the run at this boundary.
+    // or the end of a Step/Area run would otherwise stop the run at this boundary.
     if (_validationFailed) return EnGenResult.ValidationError;
 
-    // Complete generation means the level is done; otherwise the run stopped early (Step/Area
-    // budget exhausted, or an explicit pause request) and can be resumed with remaining steps.
+    // Complete generation means the level is done; otherwise the run stopped early (a Step/Area
+    // run did its work, or an explicit pause request) and can be resumed with remaining steps.
     return IsGenerationComplete() ? EnGenResult.Finished : EnGenResult.Paused;
   }
 
@@ -534,16 +534,17 @@ internal sealed class LevelGenerator
   /// <remarks>
   /// <para>
   /// Loops while generation is not complete yet (see <see cref="IsGenerationComplete"/>) and the
-  /// run kind still allows more work: <c>EnRunKind.All</c> runs until generation completes, <c>Area</c>
-  /// and <c>Step</c> run at most one step per execution.
+  /// run kind still allows more work (see <see cref="MayRunNextStep"/>): <see cref="EnRunKind.All"/> runs until
+  /// generation completes, <see cref="EnRunKind.Area"/> until the area it started on is finished, and
+  /// <see cref="EnRunKind.Step"/> runs at most one step per execution.
   /// </para>
   /// <para>
   /// Each loop first passes the step-boundary checkpoint (<see cref="StopRequested"/>: a pause
   /// request, then the token), and then calls the map generator to execute a single step.
   /// </para>
   /// <para>
-  /// Every stop in the map phase realizes the map (<see cref="MapGenerator.Realize"/>): a pause, a used-up step
-  /// budget or completion (before finalization validates it). A failed step or a cancellation does not; when a
+  /// Every stop in the map phase realizes the map (<see cref="MapGenerator.Realize"/>): a pause, the end of the run
+  /// kind's work or completion (before finalization validates it). A failed step or a cancellation does not; when a
   /// pause overrides the cancellation, <see cref="Execute"/> realizes instead.
   /// </para>
   /// </remarks>
@@ -554,7 +555,7 @@ internal sealed class LevelGenerator
   /// </exception>
   /// <returns>
   /// <see langword="true"/> to continue with the next phase - also when the world is not in
-  /// the map phase, so the run skips this pass, and when the step budget ran out before the map
+  /// the map phase, so the run skips this pass, and when the run kind's work ended before the map
   /// completed (the world stays in <see cref="EnPhase.Map"/>; the next pass then does nothing,
   /// so the run ends as paused); <see langword="false"/> when a pause was
   /// requested before the next step started (the world stays in
@@ -567,14 +568,11 @@ internal sealed class LevelGenerator
     // Are we in the correct phase?
     if (_world.Phase != EnPhase.Map) return true;
 
-    // Maximum number of steps this execution may add; Area and Step both allow one.
-    var maxStepsThisRun = _enRunKind == EnRunKind.All ? int.MaxValue : 1;
-
     // One generator (and so one editor) for the whole call: only its steps change the map until it returns.
     var mapGenerator = NewMapGenerator();
-    var stepsRun = 0;
+    var mayRunStep = true;
     var paused = false;
-    while (stepsRun < maxStepsThisRun && !mapGenerator.IsComplete())
+    while (mayRunStep && !mapGenerator.IsComplete())
     {
       // Pause or cancellation checkpoint before the next step starts.
       if (StopRequested(cancellationToken))
@@ -583,22 +581,39 @@ internal sealed class LevelGenerator
         break;
       }
 
+      var areaId = mapGenerator.PendingAreaId();
       PhaseRunResult result = mapGenerator.ExecuteStep();
       // Map validation runs separately in Finalization, so a step never reports ValidationFailed.
       HandleBuildOutcome(result, EnPhase.Map, validationAllowed: false);
 
-      stepsRun++;
+      mayRunStep = MayRunNextStep(areaId, mapGenerator.PendingAreaId());
       // Never publish a lower map fraction than before.
       _mapFraction = Math.Max(_mapFraction, mapGenerator.EstimateProgress());
       PublishProgress(EnPhase.Map, _mapFraction);
     }
 
-    // Every stop realizes: a pause, a used-up step budget or a complete map.
+    // Every stop realizes: a pause, the end of the run kind's work or a complete map.
     mapGenerator.Realize();
     if (paused) return false;
     if (mapGenerator.IsComplete()) return CompletePhase(EnPhase.Map, EnPhase.Finalization);
     return true;
   }
+
+  /// <summary>
+  /// Whether the run kind allows another map step in this execution, after a step that succeeded.
+  /// </summary>
+  /// <param name="areaBefore">Area pending before the step; null when the step built the root or had no area to work on.</param>
+  /// <param name="areaAfter">Area pending after the step; null when none is.</param>
+  /// <returns>
+  /// Always for <see cref="EnRunKind.All"/>, never for <see cref="EnRunKind.Step"/>; for <see cref="EnRunKind.Area"/>
+  /// while the step's area is still the pending one, so its builder needs more steps.
+  /// </returns>
+  private bool MayRunNextStep(int? areaBefore, int? areaAfter) => _enRunKind switch
+  {
+    EnRunKind.All => true,
+    EnRunKind.Area => areaBefore is not null && areaBefore == areaAfter,
+    _ => false,
+  };
 
   /// <summary>
   /// <para>Finalize generation. This is considered a single step.</para>

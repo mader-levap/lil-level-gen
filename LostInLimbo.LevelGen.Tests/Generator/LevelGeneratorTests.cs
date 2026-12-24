@@ -203,9 +203,9 @@ public sealed class LevelGeneratorTests
     }
 
     [Fact]
-    public void Execute_WithAreaKind_RunsExactlyOneStep()
+    public void Execute_WithAreaKind_WhenNoAreaIsPending_RunsExactlyOneStep()
     {
-      // Arrange: Claimed area run; a map step handles one area, so Area advances like Step.
+      // Arrange: Claimed area run; the test builder makes no areas, so every step is a run of its own.
       var statusStore = new GenerationStatusStore();
       Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
       var generator = new LevelGenerator(EnRunKind.Area, FastConfig(), statusStore);
@@ -1141,6 +1141,78 @@ public sealed class LevelGeneratorTests
       Assert.True(steppedStore.Current.Result == EnGenResult.Finished && fullStore.Current.Result == EnGenResult.Finished,
         $"Results: {steppedStore.Current.Result}, {fullStore.Current.Result}.");
       MapCompare.EqualIgnoringOrderAndRevisions(PublishedWorld(fullStore).Map, PublishedWorld(steppedStore).Map);
+    }
+
+    [Fact]
+    public void Execute_AreaRuns_EachFinishTheirArea()
+    {
+      // Arrange: Area-by-area generator and an uninterrupted one on the default config.
+      var statusStore = new GenerationStatusStore();
+      var generator = new LevelGenerator(EnRunKind.Area, DefaultConfig(), statusStore);
+      var fullStore = new GenerationStatusStore();
+      Assert.True(fullStore.TryBeginRun(), "TryBeginRun was refused.");
+      new LevelGenerator(EnRunKind.All, DefaultConfig(), fullStore).Execute();
+      var worlds = new List<LilWorld>();
+      var results = new List<EnGenResult>();
+
+      // Act: Three Area runs: the root; the outside expansion; the room, built in two stages.
+      for (var run = 0; run < 3; run++)
+      {
+        Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
+        generator.Execute();
+        worlds.Add(PublishedWorld(statusStore));
+        results.Add(statusStore.Current.Result);
+      }
+
+      // Assert: Every run ended with its area finished, the last one with the level.
+      Assert.True(results.SequenceEqual([EnGenResult.Paused, EnGenResult.Paused, EnGenResult.Finished]), $"Results: {string.Join(", ", results)}.");
+      Assert.True(worlds.Select(world => world.Stats.Steps).SequenceEqual([1L, 2L, 4L]),
+        $"Steps: {string.Join(", ", worlds.Select(world => world.Stats.Steps))}.");
+      Assert.True(worlds.All(world => world.Map.Areas.All(area => area.State != EnAreaState.Building)), "A run stopped in the middle of an area.");
+
+      // Assert: The map is the one of the uninterrupted run.
+      MapCompare.EqualIgnoringOrderAndRevisions(PublishedWorld(fullStore).Map, worlds[^1].Map);
+    }
+
+    [Fact]
+    public void Execute_AreaRunPausedInsideAnArea_IsFinishedByTheNextAreaRun()
+    {
+      // Arrange: Two Area runs done, so the next one builds the room; it is asked to pause before the room's second stage.
+      var statusStore = new GenerationStatusStore();
+      var generator = new LevelGenerator(EnRunKind.Area, DefaultConfig(), statusStore);
+      for (var run = 0; run < 2; run++)
+      {
+        Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
+        generator.Execute();
+      }
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
+      var reached = 0;
+      var accepted = false;
+      generator.StopCheckTestHook = () =>
+      {
+        // The hook runs after a boundary's pause check, so a request at the first boundary takes effect at the second.
+        if (++reached == 1) accepted = generator.TryRequestPause();
+      };
+
+      // Act: Run into the pause.
+      generator.Execute();
+      generator.StopCheckTestHook = null;
+
+      // Assert: Stopped at the step boundary, with the room partially built.
+      Assert.True(accepted, "Pause request was refused.");
+      var paused = PublishedWorld(statusStore);
+      Assert.True(statusStore.Current.Result == EnGenResult.Paused && paused.Stats.Steps == 3,
+        $"Result {statusStore.Current.Result} after {paused.Stats.Steps} steps.");
+      Assert.True(paused.Map.Areas.Count(area => area.State == EnAreaState.Building) == 1, "The room is not partially built.");
+
+      // Act: Run once more.
+      Assert.True(statusStore.TryBeginRun(), "TryBeginRun was refused.");
+      generator.Execute();
+
+      // Assert: The room is finished and the level with it.
+      var finished = PublishedWorld(statusStore);
+      Assert.True(statusStore.Current.Result == EnGenResult.Finished && finished.Stats.Steps == 4,
+        $"Result {statusStore.Current.Result} after {finished.Stats.Steps} steps.");
     }
 
     /// <summary>

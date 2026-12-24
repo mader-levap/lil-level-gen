@@ -75,7 +75,8 @@ public static class TagNamespaces
   /// <exception cref="ArgumentException"><paramref name="tag"/> is not a valid tag.</exception>
   public static char NamespaceOf(string tag)
   {
-    if (!IsValid(tag)) throw new ArgumentException($"\"{tag}\" is not a tag: expected a namespace letter, a dot and a lower-case dotted name, e.g. \"f.kitchen\".", nameof(tag));
+    if (!IsValid(tag))
+      throw new ArgumentException($"\"{tag}\" is not a tag: expected a namespace letter, a dot and a lower-case dotted name, e.g. \"f.kitchen\".", nameof(tag));
     return tag[0];
   }
 

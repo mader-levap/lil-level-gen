@@ -8,8 +8,9 @@ public enum EnRunKind : byte
   /// <summary>Generate the entire level. Can be stopped early by an explicit pause request and resumed later.</summary>
   All,
   /// <summary>
-  /// Advance generation by a single area. For now this behaves like <see cref="Step"/> (advances a single map step,
-  /// then pauses): a step builds the root or one stage of one area, so an area built in stages takes several runs.
+  /// Advance generation by a single area: run map steps until the area worked on is finished (or split into child
+  /// areas), then pause. Building the root is a run of its own. An area left partially built by a pause or by
+  /// <see cref="Step"/> runs is finished first. Pending prepass and graph phases complete as for <see cref="Step"/>.
   /// </summary>
   Area,
   /// <summary>

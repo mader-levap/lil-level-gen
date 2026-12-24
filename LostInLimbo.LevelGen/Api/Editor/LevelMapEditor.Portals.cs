@@ -50,7 +50,8 @@ public sealed partial class LevelMapEditor
     CheckDefined(spec.Turn, "Turn", nameof(spec));
     CheckDefined(spec.Direction, "Direction", nameof(spec));
     if (!MapRules.PortalSizesMatch(spec.From.Rect, spec.To.Rect, spec.Turn))
-      throw new ArgumentException($"End sizes {spec.From.Rect.SizeU}×{spec.From.Rect.SizeV} and {spec.To.Rect.SizeU}×{spec.To.Rect.SizeV} don't match under {spec.Turn}.", nameof(spec));
+      throw new ArgumentException(
+        $"End sizes {spec.From.Rect.SizeU}×{spec.From.Rect.SizeV} and {spec.To.Rect.SizeU}×{spec.To.Rect.SizeV} don't match under {spec.Turn}.", nameof(spec));
     var passage = GetLinkedPassage(spec.PassageId, nameof(spec));
 
     CheckPortalEnd(fromSpace, spec.From, "From");

@@ -72,7 +72,9 @@ internal sealed class PlaceholderPieceBoxes
     var isFiller = piece.AssetKey == _filler || piece.AssetKey == _filler3;
     return piece.Source.Kind switch
     {
-      EnPieceSource.Faces => piece.Source.Rect is { } rect && piece.Rotation == MapRealizerPlaceholder.PanelRotation(rect.Axis) ? EnPieceShape.Panel : EnPieceShape.None,
+      EnPieceSource.Faces => piece.Source.Rect is { } rect && piece.Rotation == MapRealizerPlaceholder.PanelRotation(rect.Axis)
+        ? EnPieceShape.Panel
+        : EnPieceShape.None,
       EnPieceSource.Cells or EnPieceSource.Opening when isFiller => piece.Rotation == Quaternion.Identity ? EnPieceShape.Filler : EnPieceShape.None,
       EnPieceSource.Opening => PanelAxis(piece.Rotation) is not null ? EnPieceShape.Opening : EnPieceShape.None,
       _ => EnPieceShape.None,
@@ -103,7 +105,8 @@ internal sealed class PlaceholderPieceBoxes
     if (BoundaryOf(ref faces, rect) is not { } type) return -1;
     var half = type.Thickness / 2;
     var role = (type.Flags & EnBoundaryFlags.BlocksSight) != 0 ? EnCoverRole.Opaque : EnCoverRole.SeeThrough;
-    return boxes.Add(ToWorld(rect.Axis, rect.Plane - half, rect.MinU, rect.MinV), ToWorld(rect.Axis, rect.Plane + half, rect.MaxU, rect.MaxV), role, piece.Finishes);
+    return boxes.Add(
+      ToWorld(rect.Axis, rect.Plane - half, rect.MinU, rect.MinV), ToWorld(rect.Axis, rect.Plane + half, rect.MaxU, rect.MaxV), role, piece.Finishes);
   }
 
   /// <summary>

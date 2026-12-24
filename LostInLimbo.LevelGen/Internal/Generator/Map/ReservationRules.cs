@@ -62,7 +62,7 @@ internal static class ReservationRules
   /// <summary>The cells to look for drawn things spilling into a kept box: its cells grown by one cell (a spill reaches at most one cell).</summary>
   /// <param name="keep">The kept box.</param>
   /// <returns>The cells.</returns>
-  public static LilBox SearchCells(Keep keep) => DrawnOverlapRules.GrowByOne(keep.Cells);
+  public static LilBox SearchCells(Keep keep) => EntityPlacementRules.GrowByOne(keep.Cells);
 
   /// <summary>
   /// The first spill cell, in (Z, Y, X) order, where a drawn box hits a kept box (see the remarks of

@@ -270,7 +270,8 @@ public sealed partial class LevelMapEditor
     {
       if (string.IsNullOrEmpty(tag)) throw new ArgumentException("Tags must not be null or empty.", paramName);
       if (!TagNamespaces.IsAreaTag(tag))
-        throw new ArgumentException($"Tag \"{tag}\" is not an area tag: areas carry function (f.), modifier (m.) and structural (s.) tags, e.g. \"f.kitchen\".", paramName);
+        throw new ArgumentException(
+          $"Tag \"{tag}\" is not an area tag: areas carry function (f.), modifier (m.) and structural (s.) tags, e.g. \"f.kitchen\".", paramName);
       if (!seen.Add(tag)) throw new ArgumentException($"Tag \"{tag}\" is repeated.", paramName);
     }
   }
@@ -317,7 +318,8 @@ public sealed partial class LevelMapEditor
     foreach (var passage in Map.Passages)
     {
       if (!passage.Removed && (subtreeIds.Contains(passage.AreaA) || subtreeIds.Contains(passage.AreaB)))
-        throw new InvalidOperationException($"Passage {passage.Id} connects areas {passage.AreaA} and {passage.AreaB}, inside the subtree of area {id}; remove it first.");
+        throw new InvalidOperationException(
+          $"Passage {passage.Id} connects areas {passage.AreaA} and {passage.AreaB}, inside the subtree of area {id}; remove it first.");
     }
 
     // Everything is checked; from here on the call only writes. Free the cells in (space, cell) order.

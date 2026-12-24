@@ -18,8 +18,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 /// never gate. Stages, in order:
 /// </para>
 /// <list type="number">
-/// <item>Fundamentals: the map and its lists exist, ids are dense, table sizes, chunk keys within
-/// the limits (<see cref="MapIntegrity.CheckFundamentals"/>).</item>
+/// <item>Fundamentals: the map and its lists exist, ids are dense, tables hold their entry 0 and are
+/// not too large, chunk keys lie within the limits (<see cref="MapIntegrity.CheckFundamentals"/>).</item>
 /// <item>References: every id, table index and string id in range and live
 /// (<see cref="MapIntegrity.CheckReferences"/>).</item>
 /// <item>Structure: tables, values, the grid and space bounds (<see cref="MapGeometryChecks"/>), then the

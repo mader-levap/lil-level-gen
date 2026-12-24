@@ -206,7 +206,8 @@ internal static class PlaceholderRoom
   internal readonly record struct StairsSpot(RoomWall Wall, int FirstU, bool ClimbsToPlusU);
 
   /// <summary>Indices of the debug table entries.</summary>
-  private sealed record Tables(ushort Wall, ushort ThickWall, ushort Slab, ushort Wallpaper, ushort Ceiling, ushort Floor, ushort Roof, ushort Facade, ushort Fundament);
+  private sealed record Tables(
+    ushort Wall, ushort ThickWall, ushort Slab, ushort Wallpaper, ushort Ceiling, ushort Floor, ushort Roof, ushort Facade, ushort Fundament);
 
   #endregion
 

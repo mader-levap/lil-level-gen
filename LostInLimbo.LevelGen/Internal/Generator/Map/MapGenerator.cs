@@ -100,7 +100,7 @@ internal sealed class MapGenerator
   public PhaseRunResult ExecuteStep()
   {
     var map = _world.Map;
-    if (!map.Spaces.Any(space => !space.Removed))
+    if (!HasLiveSpace(map))
     {
       map.Revision++;
       var context = NewContext(_config.General.Seed);
@@ -137,6 +137,13 @@ internal sealed class MapGenerator
   public bool Realize() => MapRealizerPlaceholder.Realize(NewContext(_config.General.Seed).Editor);
 
   /// <summary>
+  /// The area the next step works on. A builder that needs several steps leaves its area pending, so an area that was
+  /// pending before a step and still is after it is only partially built.
+  /// </summary>
+  /// <returns>Id of the area; null when the next step builds the root or no area is pending.</returns>
+  public int? PendingAreaId() => HasLiveSpace(_world.Map) ? FirstPending(_world.Map)?.Id : null;
+
+  /// <summary>
   /// Whether map generation is complete, as the root builder decides.
   /// </summary>
   /// <returns>True when complete.</returns>
@@ -152,6 +159,9 @@ internal sealed class MapGenerator
     var fraction = _rootBuilder.EstimateProgress(NewContext(_config.General.Seed));
     return fraction < 0f ? 0f : fraction > 1f ? 1f : fraction;
   }
+
+  /// <summary>Whether the map has a live space; without one the next step builds the root.</summary>
+  private static bool HasLiveSpace(LilMap map) => map.Spaces.Any(space => !space.Removed);
 
   /// <summary>First live planned or building area by depth, then id; null when none.</summary>
   private static LilMapArea? FirstPending(LilMap map) =>

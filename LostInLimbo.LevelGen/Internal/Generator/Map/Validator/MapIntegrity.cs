@@ -31,10 +31,10 @@ internal static class MapIntegrity
   #region Entry points
 
   /// <summary>
-  /// Stage 1: the map exists, no list or entry is <see langword="null"/>, ids are dense, the boundary
-  /// type, finish and entity type tables are within <see cref="LilMap.MaxTableCount"/>, and chunk keys lie within
-  /// the key range of the coordinate limits. Every check runs and guards itself against what the
-  /// others report.
+  /// Stage 1: the map exists, no list or entry is <see langword="null"/>, ids are dense, the string, boundary
+  /// type, finish and entity type tables hold their reserved entry 0 and the last three are within
+  /// <see cref="LilMap.MaxTableCount"/>, and chunk keys lie within the key range of the coordinate limits. Every
+  /// check runs and guards itself against what the others report.
   /// </summary>
   /// <param name="map">Map to check.</param>
   /// <param name="issues">Collector receiving the issues.</param>
@@ -191,9 +191,20 @@ internal static class MapIntegrity
     });
   }
 
-  /// <summary>Reports boundary type, finish and entity type tables over <see cref="LilMap.MaxTableCount"/> entries.</summary>
+  /// <summary>
+  /// Reports string, boundary type, finish and entity type tables without entries (their reserved entry 0 is missing),
+  /// and, except for strings, tables over <see cref="LilMap.MaxTableCount"/> entries.
+  /// </summary>
   private static void CheckTableSizes(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
+    (string Name, int? Count)[] tables =
+    [
+      ("string", map.Strings?.Count), ("boundary type", map.BoundaryTypes?.Count),
+      ("finish", map.Finishes?.Count), ("entity type", map.EntityTypes?.Count),
+    ];
+    foreach (var (name, count) in tables)
+      if (count == 0) issues.Error(EnIssueCode.MapTableEmpty, $"The {name} table has no entries; its reserved entry 0 must exist.");
+
     if (map.BoundaryTypes is { Count: > LilMap.MaxTableCount } boundaryTypes)
       issues.Error(EnIssueCode.MapTableTooLarge, $"Boundary type table holds {boundaryTypes.Count} entries; at most {LilMap.MaxTableCount} are allowed.");
     if (map.Finishes is { Count: > LilMap.MaxTableCount } finishes)
@@ -282,12 +293,14 @@ internal static class MapIntegrity
       if (area.Removed)
       {
         // A tombstone keeps its place in the tree, so its parent must still exist.
-        CheckId(map.Areas, area.ParentId, required: false, allowRemoved: true, issues, subject, new FieldName("Area", area.Id, "ParentId"), LilIssueSubject.Area);
+        CheckId(map.Areas, area.ParentId, required: false, allowRemoved: true, issues, subject,
+          new FieldName("Area", area.Id, "ParentId"), LilIssueSubject.Area);
         continue;
       }
 
       CheckId(map.Spaces, area.SpaceId, required: true, allowRemoved: false, issues, subject, new FieldName("Area", area.Id, "SpaceId"), LilIssueSubject.Space);
-      CheckId(map.Areas, area.ParentId, required: false, allowRemoved: false, issues, subject, new FieldName("Area", area.Id, "ParentId"), LilIssueSubject.Area);
+      CheckId(map.Areas, area.ParentId, required: false, allowRemoved: false, issues, subject,
+        new FieldName("Area", area.Id, "ParentId"), LilIssueSubject.Area);
       foreach (var childId in area.ChildIds)
         CheckId(map.Areas, childId, required: true, allowRemoved: true, issues, subject, new FieldName("Area", area.Id, "ChildIds"), LilIssueSubject.Area);
 
@@ -305,8 +318,10 @@ internal static class MapIntegrity
     foreach (var opening in MapObjects.Live(map.Openings))
     {
       var subject = LilIssueSubject.Opening(opening.Id);
-      CheckId(map.Spaces, opening.SpaceId, required: true, allowRemoved: false, issues, subject, new FieldName("Opening", opening.Id, "SpaceId"), LilIssueSubject.Space);
-      CheckId(map.Passages, opening.PassageId, required: false, allowRemoved: false, issues, subject, new FieldName("Opening", opening.Id, "PassageId"), LilIssueSubject.Passage);
+      CheckId(map.Spaces, opening.SpaceId, required: true, allowRemoved: false, issues, subject,
+        new FieldName("Opening", opening.Id, "SpaceId"), LilIssueSubject.Space);
+      CheckId(map.Passages, opening.PassageId, required: false, allowRemoved: false, issues, subject,
+        new FieldName("Opening", opening.Id, "PassageId"), LilIssueSubject.Passage);
     }
 
     foreach (var feature in MapObjects.Live(map.Features))
@@ -318,30 +333,40 @@ internal static class MapIntegrity
     foreach (var passage in MapObjects.Live(map.Passages))
     {
       var subject = LilIssueSubject.Passage(passage.Id);
-      CheckId(map.Areas, passage.AreaA, required: true, allowRemoved: false, issues, subject, new FieldName("Passage", passage.Id, "AreaA"), LilIssueSubject.Area);
-      CheckId(map.Areas, passage.AreaB, required: true, allowRemoved: false, issues, subject, new FieldName("Passage", passage.Id, "AreaB"), LilIssueSubject.Area);
+      CheckId(map.Areas, passage.AreaA, required: true, allowRemoved: false, issues, subject,
+        new FieldName("Passage", passage.Id, "AreaA"), LilIssueSubject.Area);
+      CheckId(map.Areas, passage.AreaB, required: true, allowRemoved: false, issues, subject,
+        new FieldName("Passage", passage.Id, "AreaB"), LilIssueSubject.Area);
       foreach (var id in passage.OpeningIds)
-        CheckId(map.Openings, id, required: true, allowRemoved: false, issues, subject, new FieldName("Passage", passage.Id, "OpeningIds"), LilIssueSubject.Opening);
+        CheckId(map.Openings, id, required: true, allowRemoved: false, issues, subject,
+          new FieldName("Passage", passage.Id, "OpeningIds"), LilIssueSubject.Opening);
       foreach (var id in passage.FeatureIds)
-        CheckId(map.Features, id, required: true, allowRemoved: false, issues, subject, new FieldName("Passage", passage.Id, "FeatureIds"), LilIssueSubject.Feature);
+        CheckId(map.Features, id, required: true, allowRemoved: false, issues, subject,
+          new FieldName("Passage", passage.Id, "FeatureIds"), LilIssueSubject.Feature);
       foreach (var id in passage.PortalIds)
-        CheckId(map.Portals, id, required: true, allowRemoved: false, issues, subject, new FieldName("Passage", passage.Id, "PortalIds"), LilIssueSubject.Portal);
+        CheckId(map.Portals, id, required: true, allowRemoved: false, issues, subject,
+          new FieldName("Passage", passage.Id, "PortalIds"), LilIssueSubject.Portal);
     }
 
     foreach (var portal in MapObjects.Live(map.Portals))
     {
       var subject = LilIssueSubject.Portal(portal.Id);
-      CheckId(map.Spaces, portal.From.SpaceId, required: true, allowRemoved: false, issues, subject, new FieldName("Portal", portal.Id, "From.SpaceId"), LilIssueSubject.Space);
-      CheckId(map.Spaces, portal.To.SpaceId, required: true, allowRemoved: false, issues, subject, new FieldName("Portal", portal.Id, "To.SpaceId"), LilIssueSubject.Space);
+      CheckId(map.Spaces, portal.From.SpaceId, required: true, allowRemoved: false, issues, subject,
+        new FieldName("Portal", portal.Id, "From.SpaceId"), LilIssueSubject.Space);
+      CheckId(map.Spaces, portal.To.SpaceId, required: true, allowRemoved: false, issues, subject,
+        new FieldName("Portal", portal.Id, "To.SpaceId"), LilIssueSubject.Space);
     }
 
     foreach (var entity in MapObjects.Live(map.Entities))
     {
       var subject = LilIssueSubject.Entity(entity.Id);
-      CheckId(map.Spaces, entity.SpaceId, required: true, allowRemoved: false, issues, subject, new FieldName("Entity", entity.Id, "SpaceId"), LilIssueSubject.Space);
-      CheckId(map.Entities, entity.Support, required: false, allowRemoved: false, issues, subject, new FieldName("Entity", entity.Id, "Support"), LilIssueSubject.Entity);
+      CheckId(map.Spaces, entity.SpaceId, required: true, allowRemoved: false, issues, subject,
+        new FieldName("Entity", entity.Id, "SpaceId"), LilIssueSubject.Space);
+      CheckId(map.Entities, entity.Support, required: false, allowRemoved: false, issues, subject,
+        new FieldName("Entity", entity.Id, "Support"), LilIssueSubject.Entity);
       if (entity.Type >= map.EntityTypes.Count)
-        issues.Error(EnIssueCode.MapTableIndexOutOfRange, $"Entity {entity.Id} has Type {entity.Type}; the entity type table has {map.EntityTypes.Count} entries.", subject);
+        issues.Error(EnIssueCode.MapTableIndexOutOfRange,
+          $"Entity {entity.Id} has Type {entity.Type}; the entity type table has {map.EntityTypes.Count} entries.", subject);
     }
 
     foreach (var link in MapObjects.Live(map.ObjectLinks))
@@ -387,7 +412,8 @@ internal static class MapIntegrity
   {
     var finishCount = map.Finishes.Count;
     if (finish < finishCount) return;
-    issues.Error(EnIssueCode.MapTableIndexOutOfRange, $"Piece at index {index} has Finishes.{axis} {finish}; the finish table has {finishCount} entries.", subject);
+    issues.Error(EnIssueCode.MapTableIndexOutOfRange,
+      $"Piece at index {index} has Finishes.{axis} {finish}; the finish table has {finishCount} entries.", subject);
   }
 
   /// <summary>Checks the table indices and id references of every grid entry, chunk by chunk.</summary>
@@ -423,7 +449,8 @@ internal static class MapIntegrity
       var point = ChunkAddressing.CellAt(chunk.Origin, index);
       var subject = LilIssueSubject.Cell(spaceId, point);
       if (cell.Material >= finishCount)
-        issues.Error(EnIssueCode.MapTableIndexOutOfRange, $"Cell {Format(point)} of space {spaceId} has Material {cell.Material}; the finish table has {finishCount} entries.", subject);
+        issues.Error(EnIssueCode.MapTableIndexOutOfRange,
+          $"Cell {Format(point)} of space {spaceId} has Material {cell.Material}; the finish table has {finishCount} entries.", subject);
       CheckGridId(map.Features, cell.Feature, issues, subject, $"Cell {Format(point)} of space {spaceId} Feature", LilIssueSubject.Feature);
     }
 
@@ -437,7 +464,8 @@ internal static class MapIntegrity
       var subject = LilIssueSubject.Face(spaceId, faceRef);
       var name = $"Face ({Format(faceRef.Cell)}, {faceRef.Axis}) of space {spaceId}";
       if (face.BoundaryType >= boundaryCount)
-        issues.Error(EnIssueCode.MapTableIndexOutOfRange, $"{name} has BoundaryType {face.BoundaryType}; the boundary type table has {boundaryCount} entries.", subject);
+        issues.Error(EnIssueCode.MapTableIndexOutOfRange,
+          $"{name} has BoundaryType {face.BoundaryType}; the boundary type table has {boundaryCount} entries.", subject);
       if (face.FinishA >= finishCount)
         issues.Error(EnIssueCode.MapTableIndexOutOfRange, $"{name} has FinishA {face.FinishA}; the finish table has {finishCount} entries.", subject);
       if (face.FinishB >= finishCount)
@@ -489,9 +517,15 @@ internal static class MapIntegrity
   {
     switch (reference.Kind)
     {
-      case EnMapObjectKind.Opening: CheckId(map.Openings, reference.Id, required: true, allowRemoved: false, issues, holder, field, LilIssueSubject.Opening); break;
-      case EnMapObjectKind.Feature: CheckId(map.Features, reference.Id, required: true, allowRemoved: false, issues, holder, field, LilIssueSubject.Feature); break;
-      case EnMapObjectKind.Entity: CheckId(map.Entities, reference.Id, required: true, allowRemoved: false, issues, holder, field, LilIssueSubject.Entity); break;
+      case EnMapObjectKind.Opening:
+        CheckId(map.Openings, reference.Id, required: true, allowRemoved: false, issues, holder, field, LilIssueSubject.Opening);
+        break;
+      case EnMapObjectKind.Feature:
+        CheckId(map.Features, reference.Id, required: true, allowRemoved: false, issues, holder, field, LilIssueSubject.Feature);
+        break;
+      case EnMapObjectKind.Entity:
+        CheckId(map.Entities, reference.Id, required: true, allowRemoved: false, issues, holder, field, LilIssueSubject.Entity);
+        break;
       default: issues.Error(EnIssueCode.MapReferenceMissing, $"{field} names object kind {reference.Kind}, which cannot be linked.", holder); break;
     }
   }

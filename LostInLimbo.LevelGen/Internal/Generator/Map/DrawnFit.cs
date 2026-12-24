@@ -41,9 +41,6 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// </remarks>
 internal static class DrawnFit
 {
-  /// <summary>The six cell faces, in <see cref="EnMount"/> order.</summary>
-  private static readonly EnMount[] Directions =
-    [EnMount.Floor, EnMount.Ceiling, EnMount.XMinus, EnMount.XPlus, EnMount.YMinus, EnMount.YPlus];
 
   #region Types
 
@@ -129,7 +126,8 @@ internal static class DrawnFit
       feasible = false;
       // On the mount axis the far side limits, or a frame standing out of the mount.
       limiting = !onMount ? LimitingFace(limits[index])
-        : IsPositive(entity.Mount) == ReachesIntoMount(entity.Mount, innerLow + axisFit.Shift, innerHigh + axisFit.Shift, limits[index]) ? limits[index].Max.Face
+        : IsPositive(entity.Mount) == ReachesIntoMount(entity.Mount, innerLow + axisFit.Shift, innerHigh + axisFit.Shift, limits[index])
+          ? limits[index].Max.Face
         : limits[index].Min.Face;
     }
     return new Fit(shift, feasible, limiting, limits[0], limits[1], limits[2]);
@@ -209,7 +207,8 @@ internal static class DrawnFit
       var (outerLow, outerHigh, innerLow, innerHigh) = (Get(outerMin, axis), Get(outerMax, axis), Get(innerMin, axis), Get(innerMax, axis));
       var onMount = isSizedLadder && MountAxis(feature.Mount) == axis;
       var axisFit = onMount
-        ? CheckFixed(Get(MountShift(map, faces, feature.Mount, feature.Box), axis), outerLow, outerHigh, innerLow, innerHigh, WithoutFrames(limits, feature.Mount))
+        ? CheckFixed(Get(MountShift(map, faces, feature.Mount, feature.Box), axis), outerLow, outerHigh, innerLow, innerHigh,
+          WithoutFrames(limits, feature.Mount))
         : FitAxis(outerLow, outerHigh, innerLow, innerHigh, limits);
       shift = With(shift, axis, axisFit.Shift);
       if (axis == EnDimension.X) x = limits;

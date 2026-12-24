@@ -144,7 +144,8 @@ public sealed record CnfProcNodeRelSizeOpt
     for (var i = 1; i < values.Length; i++)
     {
       if (values[i] <= values[i - 1])
-        throw new ArgumentException($"Curve {Curve} with Growth {Growth} does not produce strictly increasing step values; raise Growth or lower Steps.", nameof(Growth));
+        throw new ArgumentException(
+          $"Curve {Curve} with Growth {Growth} does not produce strictly increasing step values; raise Growth or lower Steps.", nameof(Growth));
     }
   }
 

@@ -65,11 +65,8 @@ internal static class FeatureFitRules
   /// <param name="min">Minimum corner of the drawn box, meters.</param>
   /// <param name="max">Maximum corner of the drawn box, meters.</param>
   /// <returns>The cells.</returns>
-  public static LilBox SearchCells(LilBox cells, Vector3 min, Vector3 max)
-  {
-    var drawn = EntityPlacementRules.DrawnCells(cells, min, max);
-    return new LilBox(new LilPoint(drawn.Min.X - 1, drawn.Min.Y - 1, drawn.Min.Z - 1), new LilPoint(drawn.Size.X + 2, drawn.Size.Y + 2, drawn.Size.Z + 2));
-  }
+  public static LilBox SearchCells(LilBox cells, Vector3 min, Vector3 max) =>
+    EntityPlacementRules.GrowByOne(EntityPlacementRules.DrawnCells(cells, min, max));
 
   /// <summary>Whether two axis-aligned drawn boxes overlap by more than the position epsilon on every axis.</summary>
   /// <param name="a">One box.</param>

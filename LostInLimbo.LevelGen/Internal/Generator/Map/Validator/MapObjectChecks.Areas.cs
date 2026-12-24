@@ -64,10 +64,12 @@ internal static partial class MapObjectChecks
       {
         var parentOfChild = map.Areas[childId - 1].ParentId;
         if (parentOfChild != area.Id)
-          issues.Error(EnIssueCode.MapAreaTreeInvalid, $"Area {area.Id} lists child {childId}, whose ParentId is {parentOfChild}.", subject, LilIssueSubject.Area(childId));
+          issues.Error(EnIssueCode.MapAreaTreeInvalid,
+            $"Area {area.Id} lists child {childId}, whose ParentId is {parentOfChild}.", subject, LilIssueSubject.Area(childId));
       }
       if (area.ParentId != 0 && !map.Areas[area.ParentId - 1].ChildIds.Contains(area.Id))
-        issues.Error(EnIssueCode.MapAreaTreeInvalid, $"Area {area.Id} names parent {area.ParentId}, which does not list it.", subject, LilIssueSubject.Area(area.ParentId));
+        issues.Error(EnIssueCode.MapAreaTreeInvalid,
+          $"Area {area.Id} names parent {area.ParentId}, which does not list it.", subject, LilIssueSubject.Area(area.ParentId));
 
       if (depths[area.Id - 1] < 0)
       {
@@ -76,7 +78,8 @@ internal static partial class MapObjectChecks
       }
       else if (area.Depth != depths[area.Id - 1])
       {
-        issues.Error(EnIssueCode.MapAreaDepthMismatch, $"Area {area.Id} has Depth {area.Depth}; it lies {depths[area.Id - 1]} level(s) below its root.", subject);
+        issues.Error(EnIssueCode.MapAreaDepthMismatch,
+          $"Area {area.Id} has Depth {area.Depth}; it lies {depths[area.Id - 1]} level(s) below its root.", subject);
       }
     }
   }
@@ -108,7 +111,8 @@ internal static partial class MapObjectChecks
 
       var stateProblem =
         area.Role == EnAreaRole.Reserved && liveChildren.Count > 0 ? "is Reserved, so it is a leaf, but has live children"
-        : area.State is EnAreaState.Planned or EnAreaState.Finalized or EnAreaState.Building && liveChildren.Count > 0 ? $"is {area.State}, so it has no live children, but has some"
+        : area.State is EnAreaState.Planned or EnAreaState.Finalized or EnAreaState.Building && liveChildren.Count > 0
+          ? $"is {area.State}, so it has no live children, but has some"
         : area.State == EnAreaState.Expanded && liveChildren.Count == 0 ? "is Expanded, so it has live children, but has none"
         : area.State == EnAreaState.Building && area.Stage <= 0 ? $"is Building, so its stage is at least 1, but it is {area.Stage}"
         : area.State != EnAreaState.Building && area.Stage != 0 ? $"is {area.State}, so its stage is 0, but it is {area.Stage}"
@@ -157,7 +161,9 @@ internal static partial class MapObjectChecks
 
     var union = new SortedSet<Guid>();
     foreach (var child in liveChildren) union.UnionWith(child.GraphNodeIds);
-    return union.SequenceEqual(ids) ? null : $"an Expanded area lists the union of its live children's nodes ({union.Count}), but its list differs ({ids.Count}).";
+    return union.SequenceEqual(ids)
+      ? null
+      : $"an Expanded area lists the union of its live children's nodes ({union.Count}), but its list differs ({ids.Count}).";
   }
 
   /// <summary>Every live area's bounds are tight; a live leaf without cells is a warning.</summary>
@@ -267,7 +273,8 @@ internal static partial class MapObjectChecks
       if (entity.PoiId is { } poiId && poiId != Guid.Empty)
       {
         if (poiOwners.TryGetValue(poiId, out var first))
-          issues.Error(EnIssueCode.MapEntityPoiDuplicate, $"Entity {entity.Id} realizes POI {poiId}, as entity {first} does.", LilIssueSubject.Entity(first), subject);
+          issues.Error(EnIssueCode.MapEntityPoiDuplicate,
+            $"Entity {entity.Id} realizes POI {poiId}, as entity {first} does.", LilIssueSubject.Entity(first), subject);
         else
           poiOwners.Add(poiId, entity.Id);
       }
@@ -286,7 +293,8 @@ internal static partial class MapObjectChecks
       CheckEntitySupport(map, entity, subject, issues);
       if (!mountDefined || entity.Mount == EnMount.None) continue;
       if (finite && !MapRules.IsOnMountPlane(entity.Position, entity.Anchor, entity.Mount))
-        issues.Error(EnIssueCode.MapEntityMountOffPlane, $"Entity {entity.Id} Position {entity.Position} is off the plane of mount {entity.Mount} of its anchor cell.", subject);
+        issues.Error(EnIssueCode.MapEntityMountOffPlane,
+          $"Entity {entity.Id} Position {entity.Position} is off the plane of mount {entity.Mount} of its anchor cell.", subject);
       if (!MapRules.HasSupport(map, map.Spaces[entity.SpaceId - 1], entity.Anchor, entity.Mount))
         issues.Error(EnIssueCode.MapEntityMountUnsupported, $"Entity {entity.Id} has no support at mount {entity.Mount} of cell {Format(entity.Anchor)}.",
           subject, LilIssueSubject.Cell(entity.SpaceId, entity.Anchor));
@@ -585,7 +593,8 @@ internal static partial class MapObjectChecks
         : piece.Variant < 0 ? $"has Variant {piece.Variant}; variants are ≥ 0"
         : scaleBad ? $"has Scale {scale}; every component is > 0"
         : !EnumBytes<EnPieceSides>.HasOnlyDefinedBits((byte)piece.HiddenSides) ? $"has HiddenSides {(byte)piece.HiddenSides} with undefined bits"
-        : piece.HiddenSides != EnPieceSides.None && !MapRules.AllowsHiddenSides(source.Kind) ? $"has HiddenSides {piece.HiddenSides}; a {source.Kind} piece has none"
+        : piece.HiddenSides != EnPieceSides.None && !MapRules.AllowsHiddenSides(source.Kind)
+          ? $"has HiddenSides {piece.HiddenSides}; a {source.Kind} piece has none"
         : null;
       if (valueProblem is not null)
         issues.Error(EnIssueCode.MapPieceValueInvalid, $"Piece {index} {valueProblem}.", subject);
@@ -614,7 +623,9 @@ internal static partial class MapObjectChecks
       EnPieceSource.Feature => map.Features[source.Id - 1].SpaceId,
       _ => map.Entities[source.Id - 1].SpaceId,
     };
-    return spaceId == piece.SpaceId ? null : $"{source.Kind.ToString().ToLowerInvariant()} {source.Id} lies in space {spaceId}, the piece in space {piece.SpaceId}.";
+    return spaceId == piece.SpaceId
+      ? null
+      : $"{source.Kind.ToString().ToLowerInvariant()} {source.Id} lies in space {spaceId}, the piece in space {piece.SpaceId}.";
   }
 
   #endregion
@@ -644,7 +655,8 @@ internal static partial class MapObjectChecks
     for (var index = 1; index < list.Count; index++)
     {
       if (list[index - 1] < list[index]) continue;
-      issues.Error(EnIssueCode.MapIdListNotAscending, $"{field}: {list[index]} does not follow {list[index - 1]}; the list is sorted, without repeats.", subject);
+      issues.Error(EnIssueCode.MapIdListNotAscending,
+        $"{field}: {list[index]} does not follow {list[index - 1]}; the list is sorted, without repeats.", subject);
       return;
     }
   }

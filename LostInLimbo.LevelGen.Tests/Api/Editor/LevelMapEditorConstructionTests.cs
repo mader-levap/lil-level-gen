@@ -96,6 +96,24 @@ public sealed class LevelMapEditorConstructionTests
       DeepAssert.Equal(before, map);
     }
 
+    [Theory]
+    [InlineData(nameof(LilMap.Strings), "string")]
+    [InlineData(nameof(LilMap.BoundaryTypes), "boundary type")]
+    [InlineData(nameof(LilMap.Finishes), "finish")]
+    [InlineData(nameof(LilMap.EntityTypes), "entity type")]
+    public void New_MapWithEmptyTable_ThrowsArgumentException(string table, string name)
+    {
+      // Arrange: A map whose table lost its reserved entry 0; the first added entry would take its place.
+      var map = new LilMap();
+      MapEdits.ClearTable(map, table);
+
+      // Act: Build an editor on it.
+      var exception = Assert.Throws<ArgumentException>("map", () => new LevelMapEditor(map, 0));
+
+      // Assert: The message names the table.
+      Assert.True(exception.Message.Contains($"{name} table has no entries", StringComparison.OrdinalIgnoreCase), exception.Message);
+    }
+
     [Fact]
     public void New_ParentCycle_ThrowsArgumentExceptionAndChangesNothing()
     {

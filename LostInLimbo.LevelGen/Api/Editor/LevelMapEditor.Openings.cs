@@ -56,7 +56,8 @@ public sealed partial class LevelMapEditor
     if (!spec.Inset.IsValidFor(spec.Rect))
       throw new ArgumentException($"Inset {spec.Inset} has a negative or non-finite margin, or leaves no clear area in {spec.Rect}.", nameof(spec));
     if (!MapRules.IsValidFrameProtrusion(spec.FrameProtrusion))
-      throw new ArgumentException($"FrameProtrusion {spec.FrameProtrusion} must be finite, at least 0 and below {MapRules.MaxFrameProtrusion} m.", nameof(spec));
+      throw new ArgumentException(
+        $"FrameProtrusion {spec.FrameProtrusion} must be finite, at least 0 and below {MapRules.MaxFrameProtrusion} m.", nameof(spec));
     var locks = SortedLocks(spec.Locks, nameof(spec));
     var passage = GetLinkedPassage(spec.PassageId, nameof(spec));
 

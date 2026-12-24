@@ -79,7 +79,8 @@ internal static partial class MapObjectChecks
       CheckEnum(opening.PassableFrom, new FieldName("Opening", opening.Id, "PassableFrom"), subject, issues);
 
       if (kindDefined && opening.Rect.IsWithinLimits && !opening.Kind.FitsAxis(opening.Rect.Axis))
-        issues.Error(EnIssueCode.MapOpeningKindAxisMismatch, $"Opening {opening.Id} is a {opening.Kind} on {opening.Rect.Axis} faces.", subject, LilIssueSubject.Faces(opening.SpaceId, opening.Rect));
+        issues.Error(EnIssueCode.MapOpeningKindAxisMismatch,
+          $"Opening {opening.Id} is a {opening.Kind} on {opening.Rect.Axis} faces.", subject, LilIssueSubject.Faces(opening.SpaceId, opening.Rect));
 
       CheckLocks(opening, subject, issues);
 
@@ -87,7 +88,8 @@ internal static partial class MapObjectChecks
       var inset = opening.Inset;
       var finite = FloatChecks.IsFinite(inset);
       if (finite && opening.Rect.IsValid && !inset.IsValidFor(opening.Rect))
-        issues.Error(EnIssueCode.MapOpeningInsetInvalid, $"Opening {opening.Id} Inset {inset} has a negative margin or leaves no clear area in {opening.Rect}.", subject);
+        issues.Error(EnIssueCode.MapOpeningInsetInvalid,
+          $"Opening {opening.Id} Inset {inset} has a negative margin or leaves no clear area in {opening.Rect}.", subject);
       if (float.IsFinite(opening.FrameProtrusion) && !MapRules.IsValidFrameProtrusion(opening.FrameProtrusion))
         issues.Error(EnIssueCode.MapOpeningFrameInvalid,
           $"Opening {opening.Id} FrameProtrusion {opening.FrameProtrusion} must be at least 0 and below {MapRules.MaxFrameProtrusion} m.", subject);
@@ -103,7 +105,8 @@ internal static partial class MapObjectChecks
       CheckEnum(locks[index].Type, new FieldName("Opening", opening.Id, $"lock {index} Type"), subject, issues);
       if (index == 0 || MapRules.CompareLocks(locks[index - 1], locks[index]) < 0) continue;
       issues.Error(EnIssueCode.MapOpeningLocksNotSorted,
-        $"Opening {opening.Id} lock {index} ({locks[index].Type} on {locks[index].RequiresPoi}) does not follow lock {index - 1} ({locks[index - 1].Type} on {locks[index - 1].RequiresPoi}); locks are sorted by type, then POI, without repeats.",
+        $"Opening {opening.Id} lock {index} ({locks[index].Type} on {locks[index].RequiresPoi}) does not follow lock {index - 1} ({locks[index - 1].Type} on " +
+          $"{locks[index - 1].RequiresPoi}); locks are sorted by type, then POI, without repeats.",
         subject);
       return; // one issue per opening
     }
@@ -127,7 +130,8 @@ internal static partial class MapObjectChecks
 
       // A space without bounds is reported by the geometry checks.
       if (space.Bounds is { } bounds && !MapRules.IsRectInBounds(rect, bounds))
-        issues.Error(EnIssueCode.MapOpeningOutsideSpaceBounds, $"{name} Rect {rect} lies outside the bounds of space {space.Id} ({bounds}).", subject, rectSubject);
+        issues.Error(EnIssueCode.MapOpeningOutsideSpaceBounds,
+          $"{name} Rect {rect} lies outside the bounds of space {space.Id} ({bounds}).", subject, rectSubject);
 
       var accessor = space.CreateAccessor();
       LilFaceRef? unreferenced = null, notBlocking = null, mixed = null;
@@ -142,13 +146,16 @@ internal static partial class MapObjectChecks
       }
 
       if (unreferenced is { } missing)
-        issues.Error(EnIssueCode.MapOpeningFaceMismatch, $"Face {Describe(missing)} of {name}'s rect references opening {accessor.GetFace(missing).Opening} instead.",
+        issues.Error(EnIssueCode.MapOpeningFaceMismatch,
+          $"Face {Describe(missing)} of {name}'s rect references opening {accessor.GetFace(missing).Opening} instead.",
           subject, rectSubject, LilIssueSubject.Face(space.Id, missing));
       if (notBlocking is { } open)
-        issues.Error(EnIssueCode.MapOpeningFaceNotBlocking, $"Face {Describe(open)} of {name} has boundary type {accessor.GetFace(open).BoundaryType}, which does not block movement.",
+        issues.Error(EnIssueCode.MapOpeningFaceNotBlocking,
+          $"Face {Describe(open)} of {name} has boundary type {accessor.GetFace(open).BoundaryType}, which does not block movement.",
           subject, rectSubject, LilIssueSubject.Face(space.Id, open));
       if (mixed is { } other)
-        issues.Error(EnIssueCode.MapOpeningMixedBoundaryTypes, $"Face {Describe(other)} of {name} has boundary type {accessor.GetFace(other).BoundaryType}; the rect's first face has {firstBoundary}.",
+        issues.Error(EnIssueCode.MapOpeningMixedBoundaryTypes,
+          $"Face {Describe(other)} of {name} has boundary type {accessor.GetFace(other).BoundaryType}; the rect's first face has {firstBoundary}.",
           subject, rectSubject, LilIssueSubject.Face(space.Id, other));
     }
   }
@@ -271,7 +278,8 @@ internal static partial class MapObjectChecks
         issues.Error(EnIssueCode.MapFeatureOuterInvalid, $"Feature {feature.Id} ({feature.Kind}) has an invalid {MapText.DescribeOuter(feature)}.", subject);
       else if (!MapRules.IsValidFeatureInner(feature))
         issues.Error(EnIssueCode.MapFeatureInnerInvalid,
-          $"Feature {feature.Id} has inner box {feature.InnerMin}..{feature.InnerMax}; corners must be finite, min at most max on every axis, and within its outer box {feature.OuterMin}..{feature.OuterMax}.", subject);
+          $"Feature {feature.Id} has inner box {feature.InnerMin}..{feature.InnerMax}; corners must be finite, min at most max on every axis, and within its " +
+            $"outer box {feature.OuterMin}..{feature.OuterMax}.", subject);
 
       var directionValid = false;
       if (directionDefined)
@@ -280,7 +288,8 @@ internal static partial class MapObjectChecks
         directionValid = MapRules.IsValidFeatureDirection(feature.Kind, feature.Direction);
         if (!directionValid)
           issues.Error(EnIssueCode.MapFeatureDirectionInvalid,
-            $"Feature {feature.Id} ({feature.Kind}) has Direction {feature.Direction?.ToString() ?? "null"}; {(needs ? "stairs and ramps need a cardinal direction" : "only stairs and ramps take a direction")}.", subject);
+            $"Feature {feature.Id} ({feature.Kind}) has Direction {feature.Direction?.ToString() ?? "null"}; " +
+              $"{(needs ? "stairs and ramps need a cardinal direction" : "only stairs and ramps take a direction")}.", subject);
       }
       if (shapeDefined) CheckFeatureShape(map, feature, directionValid, subject, issues);
 
@@ -316,7 +325,8 @@ internal static partial class MapObjectChecks
       {
         var faceSubjects = fit.LimitingFace is { } face ? new[] { LilIssueSubject.Face(feature.SpaceId, face) } : [];
         issues.Error(EnIssueCode.MapFeatureTooNarrow,
-          $"Feature {feature.Id} ({feature.Kind}) doesn't fit between the walls beside it: its drawn piece would cross a wall's plane, or its inner box reach into a wall.",
+          $"Feature {feature.Id} ({feature.Kind}) doesn't fit between the walls beside it: its drawn piece would cross a wall's plane, or its inner box " +
+            "reach into a wall.",
           [subject, .. faceSubjects]);
         continue;
       }
@@ -324,7 +334,8 @@ internal static partial class MapObjectChecks
       if (DrawnFit.VisibleFlightWidth(feature, fit) is { } width && width < options.MinWalkWidth - MapTolerances.PositionEpsilon
           && EnumBytes.IsDefined(feature.Shape) && StairRules.ShapeProblem(feature.Kind, feature.Shape, feature.Box, feature.Direction) is null)
         issues.Error(EnIssueCode.MapFeatureWidthTooSmall,
-          $"Feature {feature.Id} ({feature.Shape} stairs) shows {width:0.###} m of width per flight between the walls beside it; at least {options.MinWalkWidth:0.###} m is needed.", subject);
+          $"Feature {feature.Id} ({feature.Shape} stairs) shows {width:0.###} m of width per flight between the walls beside it; at least " +
+            $"{options.MinWalkWidth:0.###} m is needed.", subject);
 
       var drawn = DrawnFit.DrawnBox(feature, fit);
       var space = map.Spaces[feature.SpaceId - 1];
@@ -363,7 +374,8 @@ internal static partial class MapObjectChecks
     foreach (var cell in MapRules.MountedLayer(feature.Box, feature.Mount).Cells())
     {
       if (MapRules.HasSupport(map, space, cell, feature.Mount)) continue;
-      issues.Error(EnIssueCode.MapFeatureMountUnsupported, $"Feature {feature.Id} ({feature.Kind}) has no support at mount {feature.Mount} of cell {Format(cell)}.",
+      issues.Error(EnIssueCode.MapFeatureMountUnsupported,
+        $"Feature {feature.Id} ({feature.Kind}) has no support at mount {feature.Mount} of cell {Format(cell)}.",
         subject, LilIssueSubject.Cell(space.Id, cell));
       return;
     }
@@ -385,14 +397,16 @@ internal static partial class MapObjectChecks
       CheckEnum(passage.State, new FieldName("Passage", passage.Id, "State"), subject, issues);
 
       if (kindDefined && directionDefined && !passage.Kind.AllowsDirection(passage.Direction))
-        issues.Error(EnIssueCode.MapPassageDirectionInvalid, $"Passage {passage.Id} is a {passage.Direction} {passage.Kind}, which that kind doesn't allow.", subject);
+        issues.Error(EnIssueCode.MapPassageDirectionInvalid,
+          $"Passage {passage.Id} is a {passage.Direction} {passage.Kind}, which that kind doesn't allow.", subject);
 
       foreach (var openingId in passage.OpeningIds)
       {
         var opening = map.Openings[openingId - 1];
         var openingSubject = LilIssueSubject.Opening(openingId);
         if (passage.Secret && !opening.Secret)
-          issues.Error(EnIssueCode.MapPassageSecretOpeningVisible, $"Passage {passage.Id} is secret, but its opening {openingId} is not.", subject, openingSubject);
+          issues.Error(EnIssueCode.MapPassageSecretOpeningVisible,
+            $"Passage {passage.Id} is secret, but its opening {openingId} is not.", subject, openingSubject);
         if (kindDefined && directionDefined && opening.Rect.IsWithinLimits && EnumBytes.IsDefined(opening.PassableFrom)
             && MapRules.FindOpeningSideProblem(map, map.Spaces[opening.SpaceId - 1], opening.Rect, opening.PassableFrom, passage) is { } sideProblem)
           issues.Error(EnIssueCode.MapPassageOpeningWrongSide, $"Opening {openingId}: {sideProblem}", subject, openingSubject);
@@ -476,7 +490,8 @@ internal static partial class MapObjectChecks
         {
           if (!AreEndSidesBetween(map, atPortal.End, atPortal.Other, passage))
             issues.Error(EnIssueCode.MapPassageOpeningOutsideAreas,
-              $"Opening {openingId} at an end of portal {atPortal.PortalId}: the cells on the two ends' sides are not under areas {passage.AreaA} and {passage.AreaB}, one each.",
+              $"Opening {openingId} at an end of portal {atPortal.PortalId}: the cells on the two ends' sides are not under areas {passage.AreaA} and " +
+                $"{passage.AreaB}, one each.",
               subject, openingSubject, rectSubject);
         }
         else if (FirstFaceNotBetween(map, opening, passage) is { } face)
@@ -487,7 +502,8 @@ internal static partial class MapObjectChecks
         }
 
         if (passage.Region is { } region && opening.SpaceId == spaceA && !region.Contains(opening.Rect))
-          issues.Error(EnIssueCode.MapPassageOpeningOutsideRegion, $"Opening {openingId} Rect {opening.Rect} lies outside passage {passage.Id}'s Region {region}.",
+          issues.Error(EnIssueCode.MapPassageOpeningOutsideRegion,
+            $"Opening {openingId} Rect {opening.Rect} lies outside passage {passage.Id}'s Region {region}.",
             subject, openingSubject, rectSubject);
       }
     }
@@ -548,9 +564,11 @@ internal static partial class MapObjectChecks
       CheckEnum(portal.From.Side, new FieldName("Portal", portal.Id, "From.Side"), subject, issues);
       CheckEnum(portal.To.Side, new FieldName("Portal", portal.Id, "To.Side"), subject, issues);
 
-      if (turnDefined && portal.From.Rect.IsWithinLimits && portal.To.Rect.IsWithinLimits && !MapRules.PortalSizesMatch(portal.From.Rect, portal.To.Rect, portal.Turn))
+      if (turnDefined && portal.From.Rect.IsWithinLimits && portal.To.Rect.IsWithinLimits
+          && !MapRules.PortalSizesMatch(portal.From.Rect, portal.To.Rect, portal.Turn))
         issues.Error(EnIssueCode.MapPortalEndSizeMismatch,
-          $"Portal {portal.Id} ends {portal.From.Rect.SizeU}×{portal.From.Rect.SizeV} and {portal.To.Rect.SizeU}×{portal.To.Rect.SizeV} don't match under {portal.Turn}.",
+          $"Portal {portal.Id} ends {portal.From.Rect.SizeU}×{portal.From.Rect.SizeV} and {portal.To.Rect.SizeU}×{portal.To.Rect.SizeV} don't match under " +
+            $"{portal.Turn}.",
           subject, LilIssueSubject.Faces(portal.From.SpaceId, portal.From.Rect), LilIssueSubject.Faces(portal.To.SpaceId, portal.To.Rect));
 
       CheckPortalEnd(map, portal, portal.From, "From", claimed, issues);
@@ -603,7 +621,8 @@ internal static partial class MapObjectChecks
         var subjects = new[] { LilIssueSubject.Portal(portalId), LilIssueSubject.Passage(passage.Id) };
         if (portal.Direction != passage.Direction)
         {
-          issues.Error(EnIssueCode.MapPortalDirectionMismatch, $"Portal {portalId} is {portal.Direction} but passage {passage.Id} is {passage.Direction}.", subjects);
+          issues.Error(EnIssueCode.MapPortalDirectionMismatch,
+            $"Portal {portalId} is {portal.Direction} but passage {passage.Id} is {passage.Direction}.", subjects);
           continue;
         }
         if (passage.Direction != EnPassageDirection.OneWay || !IsUsable(portal.From) || !IsUsable(portal.To)) continue;
@@ -611,7 +630,8 @@ internal static partial class MapObjectChecks
         var toUnderB = MapRules.AreAllCellsUnder(map, map.Spaces[portal.To.SpaceId - 1], portal.To.Rect.GetCells(portal.To.Side), passage.AreaB);
         if (!fromUnderA || !toUnderB)
           issues.Error(EnIssueCode.MapPortalDirectionMismatch,
-            $"Portal {portalId} of one-way passage {passage.Id}: {(fromUnderA ? $"To's side is not all under AreaB {passage.AreaB}" : $"From's side is not all under AreaA {passage.AreaA}")}.",
+            $"Portal {portalId} of one-way passage {passage.Id}: " +
+              $"{(fromUnderA ? $"To's side is not all under AreaB {passage.AreaB}" : $"From's side is not all under AreaA {passage.AreaA}")}.",
             subjects);
       }
     }

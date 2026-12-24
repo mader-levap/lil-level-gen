@@ -698,7 +698,8 @@ internal static class NotchFillers
         var along = z - 1 - a;
         foreach (var sign in signs[along] > 0 ? SignsPlusFirst : Signs)
         {
-          search = Wider(search, Edge(Axes[along], sign).TryGetMissingWall(map, ref faces, GapFaces.EdgeFrom(vertex, Axes[along], sign), signs[z], out var wall));
+          search = Wider(search, Edge(Axes[along], sign)
+            .TryGetMissingWall(map, ref faces, GapFaces.EdgeFrom(vertex, Axes[along], sign), signs[z], out var wall));
           if (!wall.IsPresent) continue;
           (finishes[a], isMissing) = (wall.FinishOn(signs[a]), true);
           break;
@@ -841,7 +842,8 @@ internal static class NotchFillers
   }
 
   /// <summary>Whether a point (distances from the vertex per axis index) of an octant lies in a panel or an edge filler.</summary>
-  private static bool IsCovered(Triple<float> point, in VertexFaces around, ReadOnlySpan<Triple<float>> lows, ReadOnlySpan<Triple<float>> highs, Triple<int> signs)
+  private static bool IsCovered(
+    Triple<float> point, in VertexFaces around, ReadOnlySpan<Triple<float>> lows, ReadOnlySpan<Triple<float>> highs, Triple<int> signs)
   {
     for (var a = 0; a < 3; a++)
       if (point[a] <= around.InOctant(a, signs).Half) return true;

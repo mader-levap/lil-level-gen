@@ -697,7 +697,8 @@ internal static class PlaceholderFurnishing
         if (editor.FindEntityConflicts(spec).Count > 0) continue;
         var reserveId = reserve is null ? 0 : editor.AddEntity(reserve);
         var itemId = editor.AddEntity(spec);
-        if (reserveId != 0) editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(itemId), B = LilMapObjectRef.Entity(reserveId) });
+        if (reserveId != 0)
+          editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(itemId), B = LilMapObjectRef.Entity(reserveId) });
         if (item.Surfaces.Count > 0) _supports.Add((itemId, item));
         return itemId;
       }
@@ -923,14 +924,6 @@ internal static class PlaceholderFurnishing
       return Quaternion.CreateFromAxisAngle(Vector3.UnitZ, angle);
     }
 
-    /// <summary>The mount of the room cell's face on a wall.</summary>
-    private static EnMount WallMount(RoomWall wall) => (wall.Axis, wall.IsPlus) switch
-    {
-      (EnDimension.X, false) => EnMount.XMinus,
-      (EnDimension.X, true) => EnMount.XPlus,
-      (_, false) => EnMount.YMinus,
-      _ => EnMount.YPlus,
-    };
 
     /// <summary>A spec for an item in the room's space.</summary>
     private LilEntitySpec Spec(ItemDef item, Vector3 position, LilPoint anchor, EnMount mount, Quaternion rotation) => new()

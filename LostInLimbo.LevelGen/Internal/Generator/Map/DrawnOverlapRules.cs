@@ -112,14 +112,8 @@ internal static class DrawnOverlapRules
   public static LilBox SearchCells(Participant participant)
   {
     var cells = EntityPlacementRules.DrawnCells(participant.Cells, participant.Min, participant.Max);
-    return GrowByOne(cells);
+    return EntityPlacementRules.GrowByOne(cells);
   }
-
-  /// <summary>A box of cells grown by one cell on every side.</summary>
-  /// <param name="cells">The cells.</param>
-  /// <returns>The grown box.</returns>
-  internal static LilBox GrowByOne(LilBox cells) =>
-    new(new LilPoint(cells.Min.X - 1, cells.Min.Y - 1, cells.Min.Z - 1), new LilPoint(cells.Size.X + 2, cells.Size.Y + 2, cells.Size.Z + 2));
 
   /// <summary>The cell holding the center of two participants' axis-aligned boxes' intersection.</summary>
   private static LilPoint OverlapCell(Participant first, Participant second)
