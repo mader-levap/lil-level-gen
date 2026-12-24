@@ -64,6 +64,18 @@ public sealed class LilIssueSubjectTests
     Assert.Equal((0, Guid.Empty), (cells.MapId, cells.GraphId));
   }
 
+  [Fact]
+  public void CatalogFactory_SetsOnlyKindAndKey()
+  {
+    // Act: A subject for a catalog entry.
+    var subject = LilIssueSubject.Catalog("home/zones/bathroom");
+
+    // Assert: Its path and nothing else; other kinds have no path.
+    Assert.Equal((EnIssueSubjectKind.Catalog, "home/zones/bathroom"), (subject.Kind, subject.Key));
+    Assert.Equal((Guid.Empty, 0, 0, (LilBox?)null, (LilFaceRect?)null), (subject.GraphId, subject.MapId, subject.SpaceId, subject.Box, subject.Rect));
+    Assert.Null(LilIssueSubject.Area(1).Key);
+  }
+
   #endregion
 
   #region Shape
@@ -79,6 +91,8 @@ public sealed class LilIssueSubjectTests
     AssertRejected("rect", () => new LilIssueSubject(EnIssueSubjectKind.Cells, spaceId: 1, box: SomeBox, rect: SomeRect));
     AssertRejected("box", () => new LilIssueSubject(EnIssueSubjectKind.Faces, spaceId: 1, box: SomeBox, rect: SomeRect));
     AssertRejected("mapId", () => new LilIssueSubject(EnIssueSubjectKind.Cells, mapId: 1, spaceId: 1, box: SomeBox));
+    AssertRejected("key", () => new LilIssueSubject(EnIssueSubjectKind.Area, mapId: 1, key: "home"));
+    AssertRejected("mapId", () => new LilIssueSubject(EnIssueSubjectKind.Catalog, mapId: 1, key: "home"));
   }
 
   [Fact]
@@ -90,8 +104,17 @@ public sealed class LilIssueSubjectTests
   }
 
   [Theory]
+  [InlineData(null)]
+  [InlineData("")]
+  public void Constructor_CatalogWithoutKey_Throws(string? key)
+  {
+    // Act/Assert: A catalog entry needs its path.
+    AssertRejected("key", () => new LilIssueSubject(EnIssueSubjectKind.Catalog, key: key));
+  }
+
+  [Theory]
   [InlineData(0)]
-  [InlineData(19)]
+  [InlineData(20)]
   [InlineData(255)]
   public void Constructor_UndefinedKind_Throws(byte kind)
   {

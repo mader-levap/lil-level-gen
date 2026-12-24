@@ -10,7 +10,8 @@ namespace LostInLimbo.LevelGen.Data.Status;
 /// Declared <c>ushort</c> (not <c>byte</c> like map-data enums) so map codes fit their ranges:
 /// 1-9 generic, 10-199 graph checks (10-29 fundamentals, 30-49 structure, 50+ reachability), 200-399 structural
 /// map checks (200-219 fundamentals, 220-239 references, 240-269 geometry, 270-369 objects); 400-499 are reserved
-/// for map-graph consistency checks.
+/// for map-graph consistency checks; 500-599 theme catalog checks (500-519 general, 520-549 assets, 550-579 themes, 580-599
+/// degeneration).
 /// </para>
 /// </remarks>
 public enum EnIssueCode : ushort
@@ -412,6 +413,123 @@ public enum EnIssueCode : ushort
   /// order), or breaks its kind's rule (a <c>Joined</c> link whose ends are not two neighboring openings).
   /// </summary>
   MapObjectLinkInvalid,
+
+  #endregion
+
+  #region Catalog: general
+
+  /// <summary>A part of a theme catalog has a format version other than the library's.</summary>
+  CatalogVersionUnsupported = 500,
+  /// <summary>
+  /// A key in a theme catalog is empty, not made of lower-case letters, digits and underscores in dotted segments, or
+  /// (a theme's) reserved for the shared tables.
+  /// </summary>
+  CatalogKeyInvalid,
+  /// <summary>Two themes have the same key.</summary>
+  CatalogThemeKeyDuplicate,
+  /// <summary>A tag in theme data isn't valid, or is a structural one, which only areas carry.</summary>
+  CatalogTagInvalid,
+  /// <summary>Theme data names an asset, material, boundary type, theme, subtheme, zone or knob value that doesn't exist.</summary>
+  CatalogReferenceMissing,
+  /// <summary>Theme data names an asset of another kind than the place needs.</summary>
+  CatalogAssetKindWrong,
+  /// <summary>An enum value or flag in theme data is undefined.</summary>
+  CatalogEnumUndefined,
+  /// <summary>A weight or preference factor isn't a positive finite number (a theme's weight may be 0).</summary>
+  CatalogWeightInvalid,
+
+  #endregion
+
+  #region Catalog: assets
+
+  /// <summary>A boundary type of the catalog has no kind, or a thickness that isn't above 0 and below 1 m.</summary>
+  CatalogBoundaryTypeInvalid = 520,
+  /// <summary>An asset has no kind.</summary>
+  CatalogAssetKindMissing,
+  /// <summary>An asset lacks a field its kind requires.</summary>
+  CatalogAssetFieldMissing,
+  /// <summary>An asset sets a field that its kind doesn't use.</summary>
+  CatalogAssetFieldNotAllowed,
+  /// <summary>An asset's box, inner box or clearance box is invalid.</summary>
+  CatalogAssetBoxInvalid,
+  /// <summary>A length of an asset (clear size, frame, depth, protrusion, relief, opening clearance) is out of range.</summary>
+  CatalogAssetSizeInvalid,
+  /// <summary>An asset stretches along axes its kind can't, or doesn't stretch along those its kind needs.</summary>
+  CatalogAssetStretchInvalid,
+  /// <summary>What an asset fits is empty or names no boundary kind.</summary>
+  CatalogAssetFitsInvalid,
+  /// <summary>
+  /// A material slot has no name or one used twice, a fixed slot has no material, or a slot that reads the piece has a
+  /// material, an index the kind doesn't have, or a kind without piece materials.
+  /// </summary>
+  CatalogMaterialSlotInvalid,
+  /// <summary>A variant replaces the material of a slot that doesn't exist or takes its material from the piece.</summary>
+  CatalogVariantInvalid,
+  /// <summary>A light's color, intensity, range or offset is invalid, or a spot light lacks a direction or a valid angle.</summary>
+  CatalogLightInvalid,
+  /// <summary>A clearance claims nothing, or overlaps the asset's own box.</summary>
+  CatalogClearanceInvalid,
+  /// <summary>A surface for carried entities is invalid, lies outside the asset's box, or belongs to an asset without a body.</summary>
+  CatalogSurfaceInvalid,
+  /// <summary>A surface can never be used: the asset itself never rests in a way that turns it up (a warning).</summary>
+  CatalogSurfaceUnusable,
+  /// <summary>An anchor lies outside the clear area (0 to 1).</summary>
+  CatalogAnchorInvalid,
+  /// <summary>
+  /// An opening's own model stands through the wall, a component through the wall doesn't stretch in depth, or another
+  /// component closes edges.
+  /// </summary>
+  CatalogComponentInvalid,
+  /// <summary>A mirrored twin differs from its asset in size, place or fit.</summary>
+  CatalogMirrorDiffers,
+  /// <summary>A part of a joined opening or dressing doesn't fit the same opening kinds as its asset.</summary>
+  CatalogPartKindsDiffer,
+  /// <summary>The parts of a joined opening differ in place or depth, so the frame jumps at the joint (a warning).</summary>
+  CatalogPartsUneven,
+  /// <summary>
+  /// A component, part or mirrored twin has another number of variants than its asset, though looks match by number (a warning).
+  /// </summary>
+  CatalogVariantCountDiffers,
+  /// <summary>An opening's clear size is below the default minimum for one of its kinds (a warning).</summary>
+  CatalogOpeningTooSmall,
+
+  #endregion
+
+  #region Catalog: themes
+
+  /// <summary>A theme names no builder, or a subtheme an empty one.</summary>
+  CatalogBuilderMissing = 550,
+  /// <summary>No theme has a weight above 0, so none can be drawn for a config (a warning).</summary>
+  CatalogNoThemeDrawable,
+  /// <summary>A graph hint is out of range: node counts, relative sizes, or a suitability outside 0 to 1.</summary>
+  CatalogGraphHintInvalid,
+  /// <summary>An include has neither keys nor tags, or excluded tags without tags.</summary>
+  CatalogIncludeInvalid,
+  /// <summary>An include's tags match nothing (a warning).</summary>
+  CatalogIncludeEmpty,
+  /// <summary>A degeneration range has a negative or non-finite bound, or its minimum above its maximum.</summary>
+  CatalogDegenerationRangeInvalid,
+  /// <summary>A default doesn't fit the place it is listed under.</summary>
+  CatalogDefaultMisfit,
+  /// <summary>A subtheme (or a theme without any) lacks defaults that builders rely on (a warning).</summary>
+  CatalogDefaultMissing,
+  /// <summary>A default half panel stands out further than the frame of a default opening in the same kind of wall (a warning).</summary>
+  CatalogReliefTooDeep,
+  /// <summary>A knob value excludes everything an include admits (a warning).</summary>
+  CatalogKnobEmptiesInclude,
+  /// <summary>A default used with a knob value has a tag that the knob value excludes (a warning).</summary>
+  CatalogKnobExcludesDefault,
+
+  #endregion
+
+  #region Catalog: degeneration
+
+  /// <summary>The start of the degeneration curve is negative or not below its end, or a bound isn't finite.</summary>
+  CatalogDegenerationCurveInvalid = 580,
+  /// <summary>The chance of a mismatched component lies outside 0 to 1.</summary>
+  CatalogComponentMismatchInvalid,
+  /// <summary>An include for every theme applies without degeneration; that content belongs in the themes.</summary>
+  CatalogDegenerationIncludeTooLow,
 
   #endregion
 }

@@ -1,0 +1,78 @@
+using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Tests.Helpers;
+using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.Degeneration;
+using LostInLimbo.LevelGen.Data.Theme.En;
+using LostInLimbo.LevelGen.Data.Theme.Themes;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+
+namespace LostInLimbo.LevelGen.Tests.Theme.Validator;
+
+/// <summary>Tests the checks of openings, components, joined parts, mirrored twins and dressings.</summary>
+public sealed class OpeningChecksTests
+{
+  /// <summary>Names of the broken rules.</summary>
+  public static TheoryData<string> Names => CatalogCaseRunner.NamesOf(CatalogCases.Openings);
+
+  [Theory]
+  [MemberData(nameof(Names))]
+  public void Check_WithOneThingBroken_ReportsOnlyThat(string name) => CatalogCaseRunner.Run(CatalogCases.Openings, name);
+
+  [Fact]
+  public void Check_WithValuesAtTheirLimits_FindsNothing()
+  {
+    // Arrange: Values that are only just allowed.
+    var parts = new TestCatalogs.Valid();
+    parts.Asset("window", asset => asset with { FrameProtrusion = 0.499f, OpeningClearance = new ThmOpeningClearance() });
+    parts.Asset("sign", asset => asset with { Anchor = Vector2.One });
+    // Exactly the size to walk through.
+    parts.Asset("door.secret", asset => asset with { Clear = new ThmClear(0.6f, 1.7f) });
+
+    // Act/Assert: Nothing to report.
+    IssueAssert.Clean(parts.Validate());
+  }
+
+  [Theory]
+  [InlineData(0.9f, true)]
+  [InlineData(0.95f, false)]
+  public void CheckMinimumSize_OfDoorway_TakesCrawlingSizeOnlyWhenOutlineFitsOneRow(float height, bool isCrawlspace)
+  {
+    // Arrange: A low doorway, 0.5 m wide, with a frame of 0.1 m above it: 1 m in all, or just over.
+    var parts = new TestCatalogs.Valid();
+    parts.Asset("door.secret", asset => asset with { Clear = new ThmClear(0.5f, height), Frame = new LilInset(0f, 0f, 0f, 0.1f) });
+
+    // Act: Check it.
+    var result = parts.Validate();
+
+    // Assert: In one row it is crawled through and large enough; over it, it must be walked through.
+    if (isCrawlspace) IssueAssert.Clean(result);
+    else IssueAssert.OnlyCode(result, EnIssueCode.CatalogOpeningTooSmall, 1);
+  }
+
+  [Fact]
+  public void CheckMinimumSize_OfJoinedPart_IsSkipped()
+  {
+    // Arrange: A part too narrow on its own; only the whole row must be large enough.
+    var parts = new TestCatalogs.Valid();
+    parts.Asset("window.middle", asset => asset with { Clear = new ThmClear(0.05f, 0.9f) });
+
+    // Act/Assert: Nothing to report.
+    IssueAssert.Clean(parts.Validate());
+  }
+
+  [Fact]
+  public void CheckDepth_OfComponentUsedOnlyThroughTheWall_IsNotRequired()
+  {
+    // Arrange: The lining has no depth in the sound catalog; use it as a back face as well.
+    var parts = new TestCatalogs.Valid();
+    parts.Asset("door.secret", asset => asset with { Components = [new ThmOpeningComponent { Asset = "door.lining", Place = EnOpeningPlace.Back }] });
+
+    // Act: Check it.
+    var result = parts.Validate();
+
+    // Assert: Now it needs one.
+    IssueAssert.SingleIssue(result, EnIssueCode.CatalogAssetFieldMissing, LilIssueSubject.Catalog("assets/door.lining"));
+  }
+}

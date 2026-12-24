@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using LostInLimbo.LevelGen.Api.Theme;
+using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.Degeneration;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Internal.Theme;
+using LostInLimbo.LevelGen.Internal.Theme.Validator;
 
 namespace LostInLimbo.LevelGen.Data.Theme;
 
@@ -33,9 +37,12 @@ public sealed class ThmCatalog
   /// <summary>Themes by key.</summary>
   public IReadOnlyDictionary<string, ThmTheme> Themes { get; }
 
+  /// <summary>Most errors listed in the message of the exception <see cref="Create"/> throws.</summary>
+  private const int MaxListedErrors = 20;
+
   /// <summary>
-  /// Create a catalog from its parts. Everything is copied, so later changes to the given collections don't reach it. The
-  /// order of the themes doesn't matter. Deterministic.
+  /// Create a catalog from its parts and check it. Everything is copied, so later changes to the given collections don't
+  /// reach it. The order of the themes doesn't matter. Warnings don't stop it. Deterministic.
   /// </summary>
   /// <param name="assets">Boundary types, materials and assets.</param>
   /// <param name="degeneration">Degeneration data.</param>
@@ -43,18 +50,47 @@ public sealed class ThmCatalog
   /// <returns>The catalog.</returns>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
   /// <exception cref="ArgumentException">
-  /// A theme, a collection or an entry of one is null or an enum key is undefined (the message names the path), or two
-  /// themes share a key.
+  /// A theme, a collection or an entry of one is null or an enum key is undefined (the message names the path), or the
+  /// catalog has errors. The message lists the first ones; <see cref="ThemeCatalogValidation"/> gives them all.
   /// </exception>
-  public static ThmCatalog Create(ThmAssets assets, ThmDegeneration degeneration, IEnumerable<ThmTheme> themes)
+  public static ThmCatalog Create(ThmAssets assets, ThmDegeneration degeneration, IEnumerable<ThmTheme> themes) =>
+    Build(assets, degeneration, themes, isChecked: true);
+
+  /// <summary>
+  /// Create a catalog without checking whether its data makes sense, e.g. from a saved world, which must load even when a
+  /// later version of the library finds errors in it.
+  /// </summary>
+  /// <param name="assets">Boundary types, materials and assets.</param>
+  /// <param name="degeneration">Degeneration data.</param>
+  /// <param name="themes">Themes, each with its own key.</param>
+  /// <returns>The catalog.</returns>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  /// <exception cref="ArgumentException">
+  /// A theme, a collection or an entry of one is null, an enum key is undefined, or two themes share a key.
+  /// </exception>
+  internal static ThmCatalog CreateUnchecked(ThmAssets assets, ThmDegeneration degeneration, IEnumerable<ThmTheme> themes) =>
+    Build(assets, degeneration, themes, isChecked: false);
+
+  /// <summary>Copy the parts, check them if asked to, and put them together.</summary>
+  private static ThmCatalog Build(ThmAssets assets, ThmDegeneration degeneration, IEnumerable<ThmTheme> themes, bool isChecked)
   {
     if (assets is null) throw new ArgumentNullException(nameof(assets));
     if (degeneration is null) throw new ArgumentNullException(nameof(degeneration));
     if (themes is null) throw new ArgumentNullException(nameof(themes));
 
-    return new ThmCatalog(
-      ThemeCopy.Of(assets, nameof(assets)),
-      ThemeCopy.Of(degeneration, nameof(degeneration)),
-      ThemeCopy.ByKey(themes, nameof(themes)));
+    var assetsCopy = ThemeCopy.Of(assets, nameof(assets));
+    var degenerationCopy = ThemeCopy.Of(degeneration, nameof(degeneration));
+    var themesCopy = ThemeCopy.All(themes, nameof(themes));
+    if (isChecked) ThrowOnErrors(CatalogValidator.Validate(assetsCopy, degenerationCopy, themesCopy).Errors);
+    return new ThmCatalog(assetsCopy, degenerationCopy, ThemeCopy.ByKey(themesCopy, nameof(themes)));
+  }
+
+  /// <summary>Throw when there are errors, listing the first ones.</summary>
+  private static void ThrowOnErrors(IReadOnlyList<LilIssue> errors)
+  {
+    if (errors.Count == 0) return;
+    var lines = errors.Take(MaxListedErrors).Select(error => error.ToString());
+    if (errors.Count > MaxListedErrors) lines = lines.Append($"… and {errors.Count - MaxListedErrors} more.");
+    throw new ArgumentException($"The theme catalog has {errors.Count} error(s):\n{string.Join("\n", lines)}");
   }
 }

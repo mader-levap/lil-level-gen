@@ -7,7 +7,7 @@ namespace LostInLimbo.LevelGen.Data.Status;
 /// Graph kinds use <see cref="LilIssueSubject.GraphId"/>; map object and table kinds use
 /// <see cref="LilIssueSubject.MapId"/>; <see cref="Cells"/> and <see cref="Faces"/> use
 /// <see cref="LilIssueSubject.SpaceId"/> with <see cref="LilIssueSubject.Box"/> or
-/// <see cref="LilIssueSubject.Rect"/>. There is deliberately no value 0, so a <see langword="default"/>
+/// <see cref="LilIssueSubject.Rect"/>; <see cref="Catalog"/> uses <see cref="LilIssueSubject.Key"/>. There is deliberately no value 0, so a <see langword="default"/>
 /// kind is detectably invalid.
 /// </remarks>
 public enum EnIssueSubjectKind : byte
@@ -48,4 +48,6 @@ public enum EnIssueSubjectKind : byte
   EntityType = 17,
   /// <summary>An object link; <c>MapId</c> is its id.</summary>
   ObjectLink = 18,
+  /// <summary>An entry of a theme catalog; <c>Key</c> is its path, e.g. <c>assets/home.tv.crt</c> or <c>home/zones/bathroom</c>.</summary>
+  Catalog = 19,
 }

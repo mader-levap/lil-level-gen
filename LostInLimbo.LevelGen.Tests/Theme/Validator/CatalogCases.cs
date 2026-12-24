@@ -1,0 +1,412 @@
+using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.Degeneration;
+using LostInLimbo.LevelGen.Data.Theme.En;
+using LostInLimbo.LevelGen.Data.Theme.Themes;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using static LostInLimbo.LevelGen.Data.Status.EnIssueCode;
+using Valid = LostInLimbo.LevelGen.Tests.Helpers.TestCatalogs.Valid;
+
+namespace LostInLimbo.LevelGen.Tests.Theme.Validator;
+
+/// <summary>
+/// One change to a sound catalog and the only problem it causes.
+/// </summary>
+/// <param name="Name">What is wrong.</param>
+/// <param name="Code">Expected code of every issue.</param>
+/// <param name="Path">Expected path of every issue; null for an issue without a subject.</param>
+/// <param name="Change">Breaks the catalog.</param>
+/// <param name="Severity">Expected severity.</param>
+internal sealed record CatalogCase(string Name, EnIssueCode Code, string? Path, Action<Valid> Change, EnIssueSeverity Severity = EnIssueSeverity.Error);
+
+/// <summary>
+/// The rules of a catalog, one broken at a time. The tests of each check class run their group; <see cref="CatalogValidatorTests"/>
+/// makes sure that no code is without a case.
+/// </summary>
+internal static class CatalogCases
+{
+  /// <summary>Severity of cases that only warn.</summary>
+  private const EnIssueSeverity Warning = EnIssueSeverity.Warning;
+
+  /// <summary>Boundary types, materials and what all assets share.</summary>
+  public static readonly CatalogCase[] Assets =
+  [
+    // Keys, tags, enums and version.
+    new("boundary type key with capitals", CatalogKeyInvalid, "boundaryTypes/Wall", parts => parts.BoundaryTypes["Wall"] = parts.BoundaryTypes["wall.inner"]),
+    new("material key with a space", CatalogKeyInvalid, "materials/a b", parts => parts.Materials["a b"] = new ThmMaterial()),
+    new("empty asset key", CatalogKeyInvalid, "assets/", parts => parts.Assets[""] = parts.Assets["vase"]),
+    new("asset key with an empty segment", CatalogKeyInvalid, "assets/a..b", parts => parts.Assets["a..b"] = parts.Assets["vase"]),
+    new("asset tag without a namespace", CatalogTagInvalid, "assets/vase", parts => parts.Asset("vase", asset => asset with { Tags = ["vase"] })),
+    new("structural asset tag", CatalogTagInvalid, "assets/vase", parts => parts.Asset("vase", asset => asset with { Tags = ["s.unit"] })),
+    new("material tag", CatalogTagInvalid, "materials/wood", parts => parts.Materials["wood"] = new ThmMaterial { Tags = ["x.wood"] }),
+    new("variant tag", CatalogTagInvalid, "assets/sofa", parts => parts.Asset("sofa", asset => asset with { Variants = [new ThmVariant { Tags = ["worn"] }] })),
+    new("undefined kind", CatalogEnumUndefined, "assets/vase", parts => parts.Asset("vase", asset => asset with { Kind = (EnThmAssetKind)99 })),
+    new("undefined occupancy bit", CatalogEnumUndefined, "assets/vase", parts => parts.Asset("vase", asset => asset with { Occupancy = EnOccupancy.Body | (EnOccupancy)64 })),
+    new("undefined rest face", CatalogEnumUndefined, "assets/vase", parts => parts.Asset("vase", asset => asset with { RestFaces = (EnRestFaces)128 })),
+    new("undefined feature kind", CatalogEnumUndefined, "assets/ladder", parts => parts.Asset("ladder",
+      asset => asset with { Fits = new ThmFits { FeatureKinds = [EnFeatureKind.Ladder, (EnFeatureKind)99] } })),
+    new("variant weight 0", CatalogWeightInvalid, "assets/sofa", parts => parts.Asset("sofa", asset => asset with { Variants = [new ThmVariant { Weight = 0f }] })),
+
+    // Boundary types.
+    new("boundary type without a kind", CatalogBoundaryTypeInvalid, "boundaryTypes/new",
+      parts => parts.BoundaryTypes["new"] = new ThmBoundaryType { Thickness = 0.1f }),
+    new("boundary type without thickness", CatalogBoundaryTypeInvalid, "boundaryTypes/wall.inner",
+      parts => parts.BoundaryTypes["wall.inner"] = parts.BoundaryTypes["wall.inner"] with { Thickness = 0f }),
+    new("boundary type 1 m thick", CatalogBoundaryTypeInvalid, "boundaryTypes/wall.inner",
+      parts => parts.BoundaryTypes["wall.inner"] = parts.BoundaryTypes["wall.inner"] with { Thickness = 1f }),
+
+    // Fields by kind.
+    new("asset without a kind", CatalogAssetKindMissing, "assets/new", parts => parts.Assets["new"] = new ThmAsset()),
+    new("entity without a box", CatalogAssetFieldMissing, "assets/vase", parts => parts.Asset("vase", asset => asset with { BoxMin = null, BoxMax = null })),
+    new("entity with one corner", CatalogAssetFieldMissing, "assets/vase", parts => parts.Asset("vase", asset => asset with { BoxMax = null })),
+    new("panel with one corner", CatalogAssetFieldMissing, "assets/panel", parts => parts.Asset("panel", asset => asset with { BoxMin = Vector3.Zero })),
+    new("entity with a box but no occupancy", CatalogAssetFieldMissing, "assets/vase", parts => parts.Asset("vase", asset => asset with { Occupancy = EnOccupancy.None })),
+    new("feature without a box", CatalogAssetFieldMissing, "assets/stairs", parts => parts.Asset("stairs", asset => asset with { BoxMin = null, BoxMax = null })),
+    new("clearance on a panel", CatalogAssetFieldNotAllowed, "assets/panel",
+      parts => parts.Asset("panel", asset => asset with { Clearance = [new ThmClearance { BoxMax = Vector3.One }] })),
+    new("anchor on an entity", CatalogAssetFieldNotAllowed, "assets/vase", parts => parts.Asset("vase", asset => asset with { Anchor = Vector2.Zero })),
+    new("depth on an entity", CatalogAssetFieldNotAllowed, "assets/vase", parts => parts.Asset("vase", asset => asset with { Depth = 1f })),
+    new("fits on an entity", CatalogAssetFieldNotAllowed, "assets/vase", parts => parts.Asset("vase", asset => asset with { Fits = new ThmFits() })),
+    new("fits on a filler", CatalogAssetFieldNotAllowed, "assets/filler", parts => parts.Asset("filler", asset => asset with { Fits = new ThmFits() })),
+    new("openings a panel fits", CatalogAssetFieldNotAllowed, "assets/panel",
+      parts => parts.Asset("panel", asset => asset with { Fits = asset.Fits! with { Openings = Valid.Fitting(EnOpeningKind.Window).Openings } })),
+    new("relief on a two-sided panel", CatalogAssetFieldNotAllowed, "assets/panel", parts => parts.Asset("panel", asset => asset with { Relief = 0.01f })),
+    new("frame protrusion on a dressing", CatalogAssetFieldNotAllowed, "assets/sign", parts => parts.Asset("sign", asset => asset with { FrameProtrusion = 0.1f })),
+    new("components on a component", CatalogAssetFieldNotAllowed, "assets/door.back",
+      parts => parts.Asset("door.back", asset => asset with { Components = [new ThmOpeningComponent { Asset = "door.leaf" }] })),
+    new("mirrored twin of a component", CatalogAssetFieldNotAllowed, "assets/door.leaf", parts => parts.Asset("door.leaf", asset => asset with { Mirror = "door.back" })),
+    new("stretching entity", CatalogAssetStretchInvalid, "assets/vase", parts => parts.Asset("vase", asset => asset with { Stretch = EnThmAxes.X })),
+    new("panel that can't get thicker", CatalogAssetStretchInvalid, "assets/panel", parts => parts.Asset("panel", asset => asset with { Stretch = EnThmAxes.None })),
+    new("half panel stretching in depth", CatalogAssetStretchInvalid, "assets/half", parts => parts.Asset("half", asset => asset with { Stretch = EnThmAxes.Y })),
+    new("filler not stretching in height", CatalogAssetStretchInvalid, "assets/filler",
+      parts => parts.Asset("filler", asset => asset with { Stretch = EnThmAxes.X | EnThmAxes.Y })),
+    new("stretching opening", CatalogAssetStretchInvalid, "assets/window", parts => parts.Asset("window", asset => asset with { Stretch = EnThmAxes.X })),
+    new("dressing stretching in depth", CatalogAssetStretchInvalid, "assets/curtain", parts => parts.Asset("curtain", asset => asset with { Stretch = EnThmAxes.Y })),
+    new("component stretching in width", CatalogAssetStretchInvalid, "assets/door.leaf", parts => parts.Asset("door.leaf", asset => asset with { Stretch = EnThmAxes.X })),
+
+    // Sizes and boxes.
+    new("negative relief", CatalogAssetSizeInvalid, "assets/half", parts => parts.Asset("half", asset => asset with { Relief = -0.1f })),
+    new("relief that isn't a number", CatalogAssetSizeInvalid, "assets/half", parts => parts.Asset("half", asset => asset with { Relief = float.NaN })),
+    new("box in the wrong order", CatalogAssetBoxInvalid, "assets/vase", parts => parts.Asset("vase", asset => asset with { BoxMin = asset.BoxMax, BoxMax = asset.BoxMin })),
+    new("flat body", CatalogAssetBoxInvalid, "assets/vase", parts => parts.Asset("vase", asset => asset with { BoxMax = new Vector3(0.5f, 0.4f, 0f) })),
+    new("flat feature", CatalogAssetBoxInvalid, "assets/ladder", parts => parts.Asset("ladder", asset => asset with { BoxMax = new Vector3(0.5f, 0f, 3f) })),
+    new("inner box outside the box", CatalogAssetBoxInvalid, "assets/shelf", parts => parts.Asset("shelf", asset => asset with { InnerMax = new Vector3(2f, 0.4f, 1f) })),
+    new("clearance box in the wrong order", CatalogAssetBoxInvalid, "assets/vase",
+      parts => parts.Asset("vase", asset => asset with { Clearance = [new ThmClearance { BoxMin = Vector3.One, BoxMax = Vector3.Zero }] })),
+    new("clearance that claims nothing", CatalogClearanceInvalid, "assets/sofa",
+      parts => parts.Asset("sofa", asset => asset with { Clearance = [asset.Clearance[0] with { Occupancy = EnOccupancy.None }] })),
+    new("clearance inside the asset", CatalogClearanceInvalid, "assets/sofa",
+      parts => parts.Asset("sofa", asset => asset with { Clearance = [asset.Clearance[0] with { BoxMin = new Vector3(-0.8f, 0.7f, 0.1f) }] })),
+
+    // Stacking.
+    new("surface outside the box", CatalogSurfaceInvalid, "assets/shelf", parts => parts.Asset("shelf",
+      asset => asset with { Surfaces = [asset.Surfaces[0] with { Max = new Vector3(0.6f, 0.4f, 1f) }] })),
+    new("surface with two faces", CatalogSurfaceInvalid, "assets/shelf", parts => parts.Asset("shelf",
+      asset => asset with { Surfaces = [asset.Surfaces[0] with { Face = EnRestFaces.Bottom | EnRestFaces.Top }] })),
+    new("surface without a body", CatalogSurfaceInvalid, "assets/shelf", parts => parts.Asset("shelf", asset => asset with { Occupancy = EnOccupancy.Surface })),
+    new("surface that never faces up", CatalogSurfaceUnusable, "assets/book",
+      parts => parts.Asset("book", asset => asset with { RestFaces = EnRestFaces.Bottom }), Warning),
+
+    // Fits.
+    new("panel for an unknown boundary type", CatalogReferenceMissing, "assets/pane",
+      parts => parts.Asset("pane", asset => asset with { Fits = asset.Fits! with { BoundaryTypes = ["wall.glass", "wall.mesh"] } })),
+    new("panel for no kind of boundary", CatalogAssetFitsInvalid, "assets/panel", parts => parts.Asset("panel",
+      asset => asset with { Fits = new ThmFits { BoundaryKinds = [EnBoundaryKind.Wall, EnBoundaryKind.Slab, EnBoundaryKind.None] } })),
+
+    // Material slots, variants and light.
+    new("slot without a name", CatalogMaterialSlotInvalid, "assets/vase",
+      parts => parts.Asset("vase", asset => asset with { MaterialSlots = [new ThmMaterialSlot { Material = "wood" }] })),
+    new("slot listed twice", CatalogMaterialSlotInvalid, "assets/sofa", parts => parts.Asset("sofa",
+      asset => asset with { MaterialSlots = [asset.MaterialSlots[0], asset.MaterialSlots[0]] })),
+    new("fixed slot without a material", CatalogMaterialSlotInvalid, "assets/vase",
+      parts => parts.Asset("vase", asset => asset with { MaterialSlots = [new ThmMaterialSlot { Slot = "body" }] })),
+    new("fixed slot with an unknown material", CatalogReferenceMissing, "assets/vase",
+      parts => parts.Asset("vase", asset => asset with { MaterialSlots = [new ThmMaterialSlot { Slot = "body", Material = "gold" }] })),
+    new("entity reading the piece", CatalogMaterialSlotInvalid, "assets/vase",
+      parts => parts.Asset("vase", asset => asset with { MaterialSlots = [new ThmMaterialSlot { Slot = "body", From = EnThmMaterialSource.Piece }] })),
+    new("piece slot with a material", CatalogMaterialSlotInvalid, "assets/half",
+      parts => parts.Asset("half", asset => asset with { MaterialSlots = [asset.MaterialSlots[0] with { Material = "wood" }] })),
+    new("second side of a half panel", CatalogMaterialSlotInvalid, "assets/half",
+      parts => parts.Asset("half", asset => asset with { MaterialSlots = [asset.MaterialSlots[0] with { Index = 1 }] })),
+    new("third side of a seam", CatalogMaterialSlotInvalid, "assets/seam",
+      parts => parts.Asset("seam", asset => asset with { MaterialSlots = [asset.MaterialSlots[0] with { Index = 2 }] })),
+    new("negative piece index", CatalogMaterialSlotInvalid, "assets/filler",
+      parts => parts.Asset("filler", asset => asset with { MaterialSlots = [asset.MaterialSlots[0] with { Index = -1 }] })),
+    new("variant of an unknown slot", CatalogVariantInvalid, "assets/vase", parts => parts.Asset("vase",
+      asset => asset with { Variants = [new ThmVariant { Materials = new Dictionary<string, string> { ["body"] = "wood" } }] })),
+    new("variant of a piece slot", CatalogVariantInvalid, "assets/panel", parts => parts.Asset("panel",
+      asset => asset with { Variants = [new ThmVariant { Materials = new Dictionary<string, string> { ["side0"] = "wood" } }] })),
+    new("variant with an unknown material", CatalogReferenceMissing, "assets/sofa", parts => parts.Asset("sofa",
+      asset => asset with { Variants = [new ThmVariant { Materials = new Dictionary<string, string> { ["body"] = "gold" } }] })),
+    new("color name", CatalogLightInvalid, "assets/lamp", parts => parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Color = "yellow!" } })),
+    new("color with letters past F", CatalogLightInvalid, "assets/lamp", parts => parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Color = "#GG0000" } })),
+    new("negative range", CatalogLightInvalid, "assets/lamp", parts => parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Range = -1f } })),
+    new("spot without a direction", CatalogLightInvalid, "assets/lamp", parts => parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Direction = null } })),
+    new("spot without an angle", CatalogLightInvalid, "assets/lamp", parts => parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Angle = null } })),
+    new("spot of 180 degrees", CatalogLightInvalid, "assets/lamp", parts => parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Angle = 180f } })),
+  ];
+
+  /// <summary>Openings, their components, parts and twins, and dressings.</summary>
+  public static readonly CatalogCase[] Openings =
+  [
+    new("opening without a clear size", CatalogAssetFieldMissing, "assets/window", parts => parts.Asset("window", asset => asset with { Clear = null })),
+    new("opening without a frame", CatalogAssetFieldMissing, "assets/window", parts => parts.Asset("window", asset => asset with { Frame = null })),
+    new("opening without a depth", CatalogAssetFieldMissing, "assets/window", parts => parts.Asset("window", asset => asset with { Depth = null })),
+    new("dressing without fits", CatalogAssetFieldMissing, "assets/sign", parts => parts.Asset("sign", asset => asset with { Fits = null })),
+    new("component without a depth", CatalogAssetFieldMissing, "assets/door.leaf", parts => parts.Asset("door.leaf", asset => asset with { Depth = null })),
+    new("clear width 0", CatalogAssetSizeInvalid, "assets/window", parts => parts.Asset("window", asset => asset with { Clear = new ThmClear(0f, 1f) })),
+    new("negative frame", CatalogAssetSizeInvalid, "assets/window", parts => parts.Asset("window", asset => asset with { Frame = new LilInset(0f, 0f, -0.1f, 0f) })),
+    new("frame standing out half a meter", CatalogAssetSizeInvalid, "assets/window", parts => parts.Asset("window", asset => asset with { FrameProtrusion = 0.5f })),
+    new("negative opening clearance", CatalogAssetSizeInvalid, "assets/window",
+      parts => parts.Asset("window", asset => asset with { OpeningClearance = new ThmOpeningClearance { Back = -1f } })),
+    new("depth 0", CatalogAssetSizeInvalid, "assets/window", parts => parts.Asset("window", asset => asset with { Depth = 0f })),
+    new("component of depth 0", CatalogAssetSizeInvalid, "assets/door.back", parts => parts.Asset("door.back", asset => asset with { Depth = 0f })),
+    new("opening without a boundary kind", CatalogAssetFitsInvalid, "assets/door.secret", parts => parts.Asset("door.secret", asset => asset with
+    {
+      Fits = new ThmFits { Openings = Valid.With(asset.Fits!.Openings, EnOpeningKind.Arch, []) },
+    })),
+    new("dressing for nothing", CatalogAssetFitsInvalid, "assets/sign", parts => parts.Asset("sign", asset => asset with { Fits = new ThmFits() })),
+    new("anchor past the clear area", CatalogAnchorInvalid, "assets/sign", parts => parts.Asset("sign", asset => asset with { Anchor = new Vector2(0.5f, 1.1f) })),
+    new("component anchor past the clear area", CatalogAnchorInvalid, "assets/door.secret",
+      parts => Component(parts, 2, component => component with { Anchor = new Vector2(-0.1f, 0f) })),
+    new("opening standing through the wall", CatalogComponentInvalid, "assets/door.secret",
+      parts => parts.Asset("door.secret", asset => asset with { Place = EnOpeningPlace.Through })),
+    new("back face closing an edge", CatalogComponentInvalid, "assets/door.secret",
+      parts => Component(parts, 0, component => component with { Closes = EnOpeningEdges.MinU })),
+    new("lining of fixed depth", CatalogComponentInvalid, "assets/door.secret", parts => Component(parts, 1, component => component with { Asset = "door.back" })),
+    new("unknown component", CatalogReferenceMissing, "assets/door.secret", parts => Component(parts, 0, component => component with { Asset = "door.gone" })),
+    new("door as a component", CatalogAssetKindWrong, "assets/door.secret", parts => Component(parts, 0, component => component with { Asset = "door" })),
+    new("dressing as a part of a window", CatalogAssetKindWrong, "assets/window",
+      parts => parts.Asset("window", asset => asset with { Parts = asset.Parts! with { Left = "curtain" } })),
+    new("window as the twin of a dressing", CatalogAssetKindWrong, "assets/sign", parts => parts.Asset("sign", asset => asset with { Mirror = "window" })),
+    new("part of another opening kind", CatalogPartKindsDiffer, "assets/window", parts => parts.Asset("window.middle",
+      asset => asset with { Fits = Valid.Fitting(EnOpeningKind.Vent) })),
+    new("part of another dressing", CatalogPartKindsDiffer, "assets/curtain", parts => parts.Asset("curtain",
+      asset => asset with { Parts = new ThmOpeningParts { Left = "curtain", Middle = "curtain", Right = "sign" } })),
+    new("parts of different depth", CatalogPartsUneven, "assets/window", parts => parts.Asset("window.middle", asset => asset with { Depth = 0.1f }), Warning),
+    new("parts in different places", CatalogPartsUneven, "assets/window",
+      parts => parts.Asset("window.middle", asset => asset with { Place = EnOpeningPlace.Front }), Warning),
+    new("twin with another frame", CatalogMirrorDiffers, "assets/door", parts =>
+    {
+      parts.Asset("door.mirrored", asset => asset with { Mirror = null });
+      // The same frame, not swapped: the hinge side would be on the wrong end.
+      parts.Asset("door.mirrored", asset => asset with { Frame = parts.Assets["door"].Frame });
+    }),
+    new("twin with another clear size", CatalogMirrorDiffers, "assets/door",
+      parts => parts.Asset("door.mirrored", asset => asset with { Mirror = null, Clear = new ThmClear(0.9f, 2f) })),
+    new("twin for other boundaries", CatalogMirrorDiffers, "assets/door", parts => parts.Asset("door.mirrored",
+      asset => asset with { Mirror = null, Fits = Valid.Fitting(EnOpeningKind.Doorway, EnBoundaryKind.Wall, EnBoundaryKind.Railing) })),
+    new("component with fewer looks", CatalogVariantCountDiffers, "assets/door.secret",
+      parts => parts.Asset("door.secret", asset => asset with { Variants = [asset.Variants[0], asset.Variants[0]] }), Warning),
+    new("doorway too low to walk", CatalogOpeningTooSmall, "assets/door.secret",
+      parts => parts.Asset("door.secret", asset => asset with { Clear = new ThmClear(0.8f, 1.6f) }), Warning),
+    new("doorway too narrow to walk", CatalogOpeningTooSmall, "assets/door.secret",
+      parts => parts.Asset("door.secret", asset => asset with { Clear = new ThmClear(0.55f, 2f) }), Warning),
+    new("doorway a row high, too low to crawl", CatalogOpeningTooSmall, "assets/door.secret",
+      parts => parts.Asset("door.secret", asset => asset with { Clear = new ThmClear(0.8f, 0.4f) }), Warning),
+    new("window without glass", CatalogOpeningTooSmall, "assets/window", parts => parts.Asset("window", asset => asset with { Clear = new ThmClear(0.05f, 0.9f) }), Warning),
+  ];
+
+  /// <summary>Themes without their default looks.</summary>
+  public static readonly CatalogCase[] Themes =
+  [
+    new("other version", CatalogVersionUnsupported, "home", parts => parts.Home = parts.Home with { CatalogVersion = 2 }),
+    new("theme key with capitals", CatalogKeyInvalid, "Attic", parts => parts.Themes.Add(parts.Home with { Key = "Attic" })),
+    new("theme without a key", CatalogKeyInvalid, "(no key)", parts => parts.Themes.Add(parts.Home with { Key = "" })),
+    new("theme with the key of the shared data", CatalogKeyInvalid, "assets", parts => parts.Themes.Add(parts.Home with { Key = "assets" })),
+    new("two themes with one key", CatalogThemeKeyDuplicate, "home", parts => parts.Themes.Add(parts.Home)),
+    new("subtheme key", CatalogKeyInvalid, "home/subthemes/Flat",
+      parts => parts.Home = parts.Home with { Subthemes = Valid.With(parts.Home.Subthemes, "Flat", new ThmSubtheme()) }),
+    new("zone key", CatalogKeyInvalid, "home/zones/Hall", parts => parts.Home = parts.Home with { Zones = Valid.With(parts.Home.Zones, "Hall", new ThmZone()) }),
+    new("knob key", CatalogKeyInvalid, "home/knobs/Era", parts => parts.Home = parts.Home with { Knobs = Valid.With(parts.Home.Knobs, "Era", parts.Home.Knobs["era"]) }),
+    new("theme without a builder", CatalogBuilderMissing, "home", parts => parts.Home = parts.Home with { Builder = "" }),
+    new("subtheme with an empty builder", CatalogBuilderMissing, "home/subthemes/flat", parts => parts.Flat(subtheme => subtheme with { Builder = "" })),
+    new("no theme to draw", CatalogNoThemeDrawable, null, parts => parts.Home = parts.Home with { Weight = 0f }, Warning),
+    new("negative theme weight", CatalogWeightInvalid, "yard", parts => parts.Themes[1] = parts.Themes[1] with { Weight = -1f }),
+    new("subtheme weight 0", CatalogWeightInvalid, "home/subthemes/flat", parts => parts.Flat(subtheme => subtheme with { Weight = 0f })),
+    new("infinite knob weight", CatalogWeightInvalid, "home/knobs/era/old", parts => parts.Old(value => value with { Weight = float.PositiveInfinity })),
+    new("preference 0", CatalogWeightInvalid, "home/zones/bath",
+      parts => parts.Bath(zone => zone with { Context = new ThmContext { Prefer = new Dictionary<string, float> { ["c.old"] = 0f } } })),
+    new("preferred tag without a namespace", CatalogTagInvalid, "home",
+      parts => parts.Home = parts.Home with { Context = new ThmContext { Prefer = new Dictionary<string, float> { ["old"] = 2f } } }),
+    new("structural tag excluded by a knob", CatalogTagInvalid, "home/knobs/era/old", parts => parts.Old(value => value with { Exclude = ["c.modern", "s.unit"] })),
+    new("undefined enclosure", CatalogEnumUndefined, "home/zones/balcony", parts => parts.Home = parts.Home with
+    {
+      Zones = Valid.With(parts.Home.Zones, "balcony", new ThmZone { Enclosure = (EnEnclosure)9 }),
+    }),
+    new("subtheme with an unknown zone", CatalogReferenceMissing, "home/subthemes/flat", parts => parts.Flat(subtheme => subtheme with { Zones = ["bath", "hall"] })),
+    new("knob with an unknown default", CatalogReferenceMissing, "home/knobs/era",
+      parts => parts.Home = parts.Home with { Knobs = Valid.With(parts.Home.Knobs, "era", parts.Home.Knobs["era"] with { Default = "new" }) }),
+    new("no nodes", CatalogGraphHintInvalid, "home/subthemes/flat", parts => parts.Flat(subtheme => subtheme with { Graph = new ThmSubthemeGraph { NodesMin = 0 } })),
+    new("node range in the wrong order", CatalogGraphHintInvalid, "home/subthemes/flat",
+      parts => parts.Flat(subtheme => subtheme with { Graph = new ThmSubthemeGraph { NodesMin = 3, NodesMax = 2 } })),
+    new("size range in the wrong order", CatalogGraphHintInvalid, "home/zones/bath",
+      parts => parts.Bath(zone => zone with { Graph = new ThmZoneGraph { RelSizeMin = 2f, RelSizeMax = 1f } })),
+    new("negative size", CatalogGraphHintInvalid, "home/zones/bath", parts => parts.Bath(zone => zone with { Graph = new ThmZoneGraph { RelSizeMin = -1f } })),
+    new("suitability above 1", CatalogGraphHintInvalid, "home/zones/bath", parts => parts.Bath(zone => zone with { Graph = new ThmZoneGraph { Hub = 1.1f } })),
+    Include("include of nothing", CatalogIncludeInvalid, new ThmInclude()),
+    Include("exclusion without tags", CatalogIncludeInvalid, new ThmInclude { Keys = ["vase"], Exclude = ["c.old"] }),
+    Include("tags that match nothing", CatalogIncludeEmpty, new ThmInclude { Tags = ["t.seat", "t.lamp"] }, Warning),
+    Include("exclusion that leaves nothing", CatalogIncludeEmpty, new ThmInclude { Tags = ["t.rubble"], Exclude = ["t.rubble"] }, Warning),
+    Include("tags that match nothing beside a key", CatalogIncludeEmpty, new ThmInclude { Keys = ["vase"], Tags = ["t.none"] }, Warning),
+    Include("unknown asset", CatalogReferenceMissing, new ThmInclude { Keys = ["bed"] }),
+    Include("unknown subtheme", CatalogReferenceMissing, new ThmInclude { Keys = ["vase"], Subthemes = ["hut"] }),
+    Include("unknown zone", CatalogReferenceMissing, new ThmInclude { Keys = ["vase"], Zones = ["hall"] }),
+    Include("include weight 0", CatalogWeightInvalid, new ThmInclude { Keys = ["vase"], Weight = 0f }),
+    Include("include tag", CatalogTagInvalid, new ThmInclude { Tags = ["vase"] }),
+    Include("degeneration range in the wrong order", CatalogDegenerationRangeInvalid, new ThmInclude { Keys = ["vase"], MinDegeneration = 20f, MaxDegeneration = 10f }),
+    Include("negative degeneration", CatalogDegenerationRangeInvalid, new ThmInclude { Keys = ["vase"], MinDegeneration = -1f }),
+    Include("knob value that excludes all of it", CatalogKnobEmptiesInclude, new ThmInclude { Keys = ["sofa"] }, Warning),
+    new("unknown material in an include", CatalogReferenceMissing, "home/materials/1",
+      parts => parts.Home = parts.Home with { Materials = [.. parts.Home.Materials, new ThmInclude { Keys = ["gold"] }] }),
+  ];
+
+  /// <summary>Degeneration data.</summary>
+  public static readonly CatalogCase[] Degeneration =
+  [
+    new("other version", CatalogVersionUnsupported, "degeneration", parts => parts.Degeneration = parts.Degeneration with { CatalogVersion = 0 }),
+    new("start at the end", CatalogDegenerationCurveInvalid, "degeneration", parts => parts.Degeneration = parts.Degeneration with { StartDegeneration = 200f }),
+    new("negative start", CatalogDegenerationCurveInvalid, "degeneration", parts => parts.Degeneration = parts.Degeneration with { StartDegeneration = -1f }),
+    new("endless curve", CatalogDegenerationCurveInvalid, "degeneration",
+      parts => parts.Degeneration = parts.Degeneration with { FullDegeneration = float.PositiveInfinity }),
+    new("mismatch above 1", CatalogComponentMismatchInvalid, "degeneration", parts => parts.Degeneration = parts.Degeneration with { ComponentMismatch = 1.5f }),
+    new("negative decay factor", CatalogWeightInvalid, "degeneration", parts => parts.Degeneration = parts.Degeneration with
+    {
+      Context = new ThmContext { Prefer = new Dictionary<string, float> { ["w.worn"] = -1f } },
+    }),
+    new("include for normal levels", CatalogDegenerationIncludeTooLow, "degeneration/assets/0", parts => parts.Degeneration = parts.Degeneration with
+    {
+      Assets = [parts.Degeneration.Assets[0] with { MinDegeneration = 0f }],
+    }),
+    new("include for an unknown theme", CatalogReferenceMissing, "degeneration/assets/0", parts => parts.Degeneration = parts.Degeneration with
+    {
+      Assets = [parts.Degeneration.Assets[0] with { Themes = ["home", "attic"] }],
+    }),
+    new("include range in the wrong order", CatalogDegenerationRangeInvalid, "degeneration/materials/0", parts => parts.Degeneration = parts.Degeneration with
+    {
+      Materials = [new ThmDegenerationInclude { Keys = ["wood"], MinDegeneration = 20f, MaxDegeneration = 10f }],
+    }),
+  ];
+
+  /// <summary>Default looks of the themes.</summary>
+  public static readonly CatalogCase[] Defaults =
+  [
+    // Single entries.
+    new("unknown finish", CatalogReferenceMissing, "home/defaults",
+      parts => parts.HomeDefaults = parts.HomeDefaults with { Finishes = Valid.With(parts.HomeDefaults.Finishes, EnSurfaceRole.Roof, "gold") }),
+    new("unknown finish of a zone", CatalogReferenceMissing, "home/zones/bath/defaults", parts => parts.Bath(zone => zone with
+    {
+      Defaults = new ThmDefaults { Finishes = new Dictionary<EnSurfaceRole, string> { [EnSurfaceRole.Floor] = "gold" } },
+    })),
+    new("unknown filler of a knob value", CatalogReferenceMissing, "home/knobs/era/old/defaults",
+      parts => parts.Old(value => value with { Defaults = new ThmDefaults { Filler = "gone" } })),
+    new("panel as a filler", CatalogAssetKindWrong, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with { Filler = "panel" }),
+    new("filler as a seam", CatalogAssetKindWrong, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with { Seams = new ThmSeamDefaults { Wall = "filler" } }),
+    new("slab as a wall", CatalogDefaultMisfit, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with
+    {
+      BoundaryTypes = Valid.With(parts.HomeDefaults.BoundaryTypes, EnBoundaryRole.InteriorWall, "slab.floor"),
+    }),
+    new("mass panel with relief", CatalogDefaultMisfit, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with { Mass = "half" }),
+    new("panel for another kind", CatalogDefaultMisfit, "home/defaults", parts => Panels(parts, EnBoundaryKind.Slab, set => set with { TwoSided = "pane" })),
+    new("panel for another type", CatalogDefaultMisfit, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with
+    {
+      Panels = parts.HomeDefaults.Panels! with { ByType = Valid.With(parts.HomeDefaults.Panels.ByType, "wall.inner", new ThmPanelSet { TwoSided = "pane", Half = "half", Fill = "fill" }) },
+    }),
+    new("fill panel of fixed size", CatalogDefaultMisfit, "home/defaults", parts =>
+    {
+      parts.Assets["flat"] = parts.Assets["half"] with { Relief = 0f };
+      Panels(parts, EnBoundaryKind.Slab, set => set with { Fill = "flat" });
+    }),
+    new("fill panel with relief", CatalogDefaultMisfit, "home/defaults", parts =>
+    {
+      parts.Assets["rough"] = parts.Assets["fill"] with { Relief = 0.01f };
+      Panels(parts, EnBoundaryKind.Slab, set => set with { Fill = "rough" });
+    }),
+    new("glass wall without a two-sided panel", CatalogDefaultMisfit, "home/subthemes/flat/defaults", parts => parts.Flat(subtheme => subtheme with
+    {
+      Defaults = new ThmDefaults { Panels = new ThmPanelDefaults { ByType = new Dictionary<string, ThmPanelSet> { ["wall.glass"] = new() { Half = "half" } } } },
+    })),
+    new("half panel as a two-sided one", CatalogAssetKindWrong, "home/defaults", parts => Panels(parts, EnBoundaryKind.Wall, set => set with { TwoSided = "half" })),
+    new("window as a doorway", CatalogDefaultMisfit, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with
+    {
+      Openings = Valid.Openings((EnOpeningKind.Doorway, "window")),
+    }),
+    new("door in a slab", CatalogDefaultMisfit, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with
+    {
+      Openings = Valid.With(parts.HomeDefaults.Openings, EnOpeningKind.Doorway, new Dictionary<EnBoundaryRole, string> { [EnBoundaryRole.FloorSlab] = "door" }),
+    }),
+    new("secret door without its tag", CatalogDefaultMisfit, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with
+    {
+      SecretOpenings = Valid.Openings((EnOpeningKind.Doorway, "door")),
+    }),
+    new("straight stairs as a spiral", CatalogDefaultMisfit, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with
+    {
+      Features = new ThmFeatureDefaults { ByShape = new Dictionary<EnFeatureShape, string> { [EnFeatureShape.Spiral] = "stairs" } },
+    }),
+    new("ladder as stairs", CatalogDefaultMisfit, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with
+    {
+      Features = new ThmFeatureDefaults { ByShape = new Dictionary<EnFeatureShape, string> { [EnFeatureShape.Straight] = "ladder" } },
+    }),
+    new("stairs as a rope", CatalogDefaultMisfit, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with
+    {
+      Features = new ThmFeatureDefaults { ByKind = new Dictionary<EnFeatureKind, string> { [EnFeatureKind.Rope] = "stairs" } },
+    }),
+
+    // Merged looks.
+    new("no roof finish outdoors", CatalogDefaultMissing, "yard", parts => parts.Themes[1] = parts.Themes[1] with
+    {
+      Defaults = parts.Themes[1].Defaults! with { Finishes = Valid.Without(parts.Themes[1].Defaults!.Finishes, EnSurfaceRole.Roof) },
+    }, Warning),
+    new("no ceiling where a zone is enclosed", CatalogDefaultMissing, "yard", parts => parts.Themes[1] = parts.Themes[1] with
+    {
+      Zones = new Dictionary<string, ThmZone> { ["shed"] = new() { Enclosure = EnEnclosure.Enclosed } },
+    }, Warning),
+    new("see-through railing without a two-sided panel", CatalogDefaultMissing, "yard", parts => parts.Themes[1] = parts.Themes[1] with
+    {
+      Defaults = parts.Themes[1].Defaults! with
+      {
+        Panels = parts.Themes[1].Defaults!.Panels! with { ByKind = Valid.Without(parts.Themes[1].Defaults!.Panels!.ByKind, EnBoundaryKind.Railing) },
+      },
+    }, Warning),
+    new("no filler", CatalogDefaultMissing, "yard", parts => parts.Themes[1] = parts.Themes[1] with { Defaults = parts.Themes[1].Defaults! with { Filler = null } }, Warning),
+    new("relief deeper than the frame", CatalogReliefTooDeep, "yard", parts =>
+    {
+      parts.Assets["stone"] = parts.Assets["half"] with { Relief = 0.05f };
+      var defaults = parts.Themes[1].Defaults!;
+      var wall = defaults.Panels!.ByKind[EnBoundaryKind.Wall] with { Half = "stone" };
+      parts.Themes[1] = parts.Themes[1] with { Defaults = defaults with { Panels = defaults.Panels with { ByKind = Valid.With(defaults.Panels.ByKind, EnBoundaryKind.Wall, wall) } } };
+    }, Warning),
+    new("default finish a knob value excludes", CatalogKnobExcludesDefault, "home/knobs/era/old",
+      parts => parts.HomeDefaults = parts.HomeDefaults with { Finishes = Valid.With(parts.HomeDefaults.Finishes, EnSurfaceRole.Mass, "paint.neon") }, Warning),
+    new("default asset a knob value excludes", CatalogKnobExcludesDefault, "home/knobs/era/old",
+      parts => parts.Asset("ladder", asset => asset with { Tags = ["c.modern"] }), Warning),
+    new("zone default a knob value excludes", CatalogKnobExcludesDefault, "home/knobs/era/old", parts => parts.Bath(zone => zone with
+    {
+      Defaults = new ThmDefaults { Finishes = new Dictionary<EnSurfaceRole, string> { [EnSurfaceRole.WallInterior] = "paint.neon" } },
+    }), Warning),
+  ];
+
+  /// <summary>Every case.</summary>
+  public static IEnumerable<CatalogCase> All => [.. Assets, .. Openings, .. Themes, .. Degeneration, .. Defaults];
+
+  /// <summary>A case that adds an include to the assets of <c>home</c>.</summary>
+  private static CatalogCase Include(string name, EnIssueCode code, ThmInclude include, EnIssueSeverity severity = EnIssueSeverity.Error) =>
+    new(name, code, "home/assets/3", parts => parts.Home = parts.Home with { Assets = [.. parts.Home.Assets, include] }, severity);
+
+  /// <summary>Change one component of the secret door, the only door without a twin.</summary>
+  private static void Component(Valid parts, int index, Func<ThmOpeningComponent, ThmOpeningComponent> change) => parts.Asset("door.secret", asset =>
+  {
+    var components = asset.Components.ToArray();
+    components[index] = change(components[index]);
+    return asset with { Components = components };
+  });
+
+  /// <summary>Change the default panels of a boundary kind in <c>home</c>.</summary>
+  private static void Panels(Valid parts, EnBoundaryKind kind, Func<ThmPanelSet, ThmPanelSet> change)
+  {
+    var panels = parts.HomeDefaults.Panels!;
+    parts.HomeDefaults = parts.HomeDefaults with { Panels = panels with { ByKind = Valid.With(panels.ByKind, kind, change(panels.ByKind[kind])) } };
+  }
+}

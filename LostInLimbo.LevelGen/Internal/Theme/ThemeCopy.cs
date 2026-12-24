@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.Degeneration;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
@@ -66,23 +67,28 @@ internal sealed class ThemeCopy
   /// <exception cref="ArgumentException">Something in it is null that must not be.</exception>
   public static ThmTheme Of(ThmTheme theme, string paramName) => new ThemeCopy(paramName).Theme(theme, "");
 
-  /// <summary>Copy themes into a dictionary by their keys.</summary>
+  /// <summary>Copy themes.</summary>
   /// <param name="themes">Source; not null.</param>
   /// <param name="paramName">Name of the parameter for exceptions.</param>
-  /// <returns>The copies by key, in ordinal key order.</returns>
-  /// <exception cref="ArgumentException">Something in it is null that must not be, or two themes share a key.</exception>
-  public static IReadOnlyDictionary<string, ThmTheme> ByKey(IEnumerable<ThmTheme> themes, string paramName)
+  /// <returns>The copies in ordinal key order; those with the same key keep the order they came in.</returns>
+  /// <exception cref="ArgumentException">Something in it is null that must not be.</exception>
+  public static IReadOnlyList<ThmTheme> All(IEnumerable<ThmTheme> themes, string paramName)
   {
     var copy = new ThemeCopy(paramName);
+    return themes.Select((theme, index) => copy.Theme(copy.Require(theme, $"[{index}]"), $"[{index}]."))
+      .OrderBy(theme => theme.Key, StringComparer.Ordinal).ToArray();
+  }
+
+  /// <summary>Put copied themes into a dictionary by their keys.</summary>
+  /// <param name="themes">Themes copied by <see cref="All"/>.</param>
+  /// <param name="paramName">Name of the parameter for exceptions.</param>
+  /// <returns>The themes by key, in ordinal key order.</returns>
+  /// <exception cref="ArgumentException">Two themes share a key.</exception>
+  public static IReadOnlyDictionary<string, ThmTheme> ByKey(IReadOnlyList<ThmTheme> themes, string paramName)
+  {
     var result = new SortedDictionary<string, ThmTheme>(StringComparer.Ordinal);
-    var index = 0;
     foreach (var theme in themes)
-    {
-      var path = $"[{index++}]";
-      var copied = copy.Theme(copy.Require(theme, path), path + ".");
-      if (!result.TryAdd(copied.Key, copied))
-        throw new ArgumentException($"Two themes have the key '{copied.Key}'.", paramName);
-    }
+      if (!result.TryAdd(theme.Key, theme)) throw new ArgumentException($"Two themes have the key '{theme.Key}'.", paramName);
     return new ReadOnlyDictionary<string, ThmTheme>(result);
   }
 

@@ -217,7 +217,11 @@ internal static partial class MapObjectChecks
   /// The least clear width and height of an opening kind: glass for a window; a walking size for a doorway or arch
   /// two or more rows high; a crawling size for one a row high (a crawlspace), a hatch, a vent or a hole.
   /// </summary>
-  private static (float Width, float Height) MinimumSize(CnfValidMapOpt options, EnOpeningKind kind, int rows) => kind switch
+  /// <param name="options">Options with the minimums.</param>
+  /// <param name="kind">Opening kind.</param>
+  /// <param name="rows">Height of the opening's rect in rows.</param>
+  /// <returns>Width and height, meters.</returns>
+  internal static (float Width, float Height) MinimumSize(CnfValidMapOpt options, EnOpeningKind kind, int rows) => kind switch
   {
     EnOpeningKind.Window => (options.MinWindowGlass, options.MinWindowGlass),
     EnOpeningKind.Doorway or EnOpeningKind.Arch when rows > 1 => (options.MinWalkWidth, options.MinWalkHeight),

@@ -17,7 +17,7 @@ namespace LostInLimbo.LevelGen.Tests.Helpers;
 /// It is not meaningful: an asset has the fields of every kind at once. All its collections are plain mutable ones, so
 /// tests can change them. Every dictionary has two entries or more.
 /// </summary>
-internal static class TestCatalogs
+internal static partial class TestCatalogs
 {
   #region Data
 
@@ -109,14 +109,14 @@ internal static class TestCatalogs
       ("class", new ThmKnob())),
   };
 
-  /// <summary>A catalog of the data above, with the themes <c>test</c> and <c>other</c>.</summary>
+  /// <summary>An unchecked catalog of the data above, with the themes <c>test</c> and <c>other</c>.</summary>
   /// <param name="reversed">Whether dictionaries and themes come in the opposite order; the data is the same.</param>
   /// <returns>New catalog.</returns>
   public static ThmCatalog Catalog(bool reversed = false)
   {
     var themes = List(Theme(reversed), Theme(reversed, "other"));
     if (reversed) themes.Reverse();
-    return ThmCatalog.Create(Assets(reversed), Degeneration(reversed), themes);
+    return ThmCatalog.CreateUnchecked(Assets(reversed), Degeneration(reversed), themes);
   }
 
   /// <summary>An asset with the fields of every kind.</summary>

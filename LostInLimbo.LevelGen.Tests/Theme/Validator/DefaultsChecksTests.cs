@@ -1,0 +1,82 @@
+using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Tests.Helpers;
+using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.Degeneration;
+using LostInLimbo.LevelGen.Data.Theme.En;
+using LostInLimbo.LevelGen.Data.Theme.Themes;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+
+namespace LostInLimbo.LevelGen.Tests.Theme.Validator;
+
+/// <summary>Tests the checks of default looks.</summary>
+public sealed class DefaultsChecksTests
+{
+  /// <summary>Names of the broken rules.</summary>
+  public static TheoryData<string> Names => CatalogCaseRunner.NamesOf(CatalogCases.Defaults);
+
+  [Theory]
+  [MemberData(nameof(Names))]
+  public void Check_WithOneThingBroken_ReportsOnlyThat(string name) => CatalogCaseRunner.Run(CatalogCases.Defaults, name);
+
+  [Fact]
+  public void CheckRelief_InEveryPath_ReportsEachPairOnce()
+  {
+    // Arrange: Deep relief in the theme defaults, seen by every subtheme, zone and knob value.
+    var parts = new TestCatalogs.Valid();
+    parts.Asset("half", asset => asset with { Relief = 0.05f });
+
+    // Act: Check it.
+    var issues = parts.Validate().Issues;
+
+    // Assert: One warning per theme and opening: the door, the window and the secret door.
+    Assert.All(issues, issue => Assert.Equal(EnIssueCode.CatalogReliefTooDeep, issue.Code));
+    Assert.Equal(6, issues.Count);
+  }
+
+  [Fact]
+  public void CheckRelief_AsDeepAsTheFrame_FindsNothing()
+  {
+    // Arrange: The sound catalog has relief and frame protrusion of 0.02 m; a panel used only on slabs may stand out further.
+    var parts = new TestCatalogs.Valid();
+    parts.Assets["beams"] = parts.Assets["half"] with { Relief = 0.1f };
+    var panels = parts.HomeDefaults.Panels!;
+    var slab = panels.ByKind[EnBoundaryKind.Slab] with { Half = "beams" };
+    parts.HomeDefaults = parts.HomeDefaults with { Panels = panels with { ByKind = TestCatalogs.Valid.With(panels.ByKind, EnBoundaryKind.Slab, slab) } };
+
+    // Act/Assert: No opening sits in a slab, so nothing to report.
+    IssueAssert.Clean(parts.Validate());
+  }
+
+  [Fact]
+  public void CheckKnobExclusions_WhenKnobValueReplacesTheDefault_FindsNothing()
+  {
+    // Arrange: A modern wall finish that the value old both excludes and replaces.
+    var parts = new TestCatalogs.Valid();
+    var finishes = TestCatalogs.Valid.With(parts.HomeDefaults.Finishes, EnSurfaceRole.WallInterior, "paint.neon");
+    parts.HomeDefaults = parts.HomeDefaults with { Finishes = finishes };
+
+    // Act/Assert: Nothing to report.
+    IssueAssert.Clean(parts.Validate());
+  }
+
+  [Fact]
+  public void CheckMissing_ListsEverythingMissingInOneWarningPerSubtheme()
+  {
+    // Arrange: A theme without any defaults.
+    var parts = new TestCatalogs.Valid();
+    parts.Home = parts.Home with { Defaults = null };
+
+    // Act: Check it.
+    var issues = parts.Validate().Issues;
+
+    // Assert: One warning for each of the two subthemes, naming finishes, boundary types and panels.
+    Assert.Equal(
+      [LilIssueSubject.Catalog("home/subthemes/flat"), LilIssueSubject.Catalog("home/subthemes/villa")], issues.Select(issue => issue.Subjects.Single()));
+    Assert.All(issues, issue => Assert.Equal(EnIssueCode.CatalogDefaultMissing, issue.Code));
+    foreach (var text in new[] { "finish Roof", "boundary type RoofSlab", "mass panel", "filler" }) Assert.Contains(text, issues[0].Message);
+    // The knob value modern, the default, sets no finish either; old would.
+    Assert.Contains("finish WallInterior", issues[0].Message);
+  }
+}

@@ -11,8 +11,8 @@ namespace LostInLimbo.LevelGen.Data.Status;
 /// The fields used follow <see cref="Kind"/>, enforced by the constructor: graph kinds use only
 /// <see cref="GraphId"/>; map object and table kinds only <see cref="MapId"/>;
 /// <see cref="EnIssueSubjectKind.Cells"/> only <see cref="SpaceId"/> and <see cref="Box"/>;
-/// <see cref="EnIssueSubjectKind.Faces"/> only <see cref="SpaceId"/> and <see cref="Rect"/>. One cell is a
-/// 1×1×1 box and one face a 1×1 rect, so regions use the same fields. Prefer the factories.
+/// <see cref="EnIssueSubjectKind.Faces"/> only <see cref="SpaceId"/> and <see cref="Rect"/>;
+/// <see cref="EnIssueSubjectKind.Catalog"/> only <see cref="Key"/>. One cell is a 1×1×1 box and one face a 1×1 rect, so regions use the same fields. Prefer the factories.
 /// </remarks>
 public readonly record struct LilIssueSubject
 {
@@ -23,9 +23,11 @@ public readonly record struct LilIssueSubject
   /// <param name="spaceId">Space of a grid location (<see cref="EnIssueSubjectKind.Cells"/> and <see cref="EnIssueSubjectKind.Faces"/> only).</param>
   /// <param name="box">Cells (<see cref="EnIssueSubjectKind.Cells"/> only; required there).</param>
   /// <param name="rect">Faces (<see cref="EnIssueSubjectKind.Faces"/> only; required there).</param>
+  /// <param name="key">Path of a catalog entry (<see cref="EnIssueSubjectKind.Catalog"/> only; required there, not empty).</param>
   /// <exception cref="ArgumentException">A field of another kind is set, a required field is missing, or the kind is undefined.</exception>
   public LilIssueSubject(
-    EnIssueSubjectKind kind, Guid graphId = default, int mapId = 0, int spaceId = 0, LilBox? box = null, LilFaceRect? rect = null)
+    EnIssueSubjectKind kind, Guid graphId = default, int mapId = 0, int spaceId = 0, LilBox? box = null, LilFaceRect? rect = null,
+    string? key = null)
   {
     var shape = ShapeOf(kind);
     if (shape == SubjectShape.Undefined)
@@ -40,6 +42,8 @@ public readonly record struct LilIssueSubject
       throw new ArgumentException($"Subject kind {kind} {(box.HasValue ? "does not use" : "requires")} a box.", nameof(box));
     if ((shape == SubjectShape.Faces) != rect.HasValue)
       throw new ArgumentException($"Subject kind {kind} {(rect.HasValue ? "does not use" : "requires")} a rect.", nameof(rect));
+    if (shape == SubjectShape.CatalogEntry ? string.IsNullOrEmpty(key) : key is not null)
+      throw new ArgumentException($"Subject kind {kind} {(shape == SubjectShape.CatalogEntry ? "requires" : "does not use")} a key.", nameof(key));
 
     Kind = kind;
     GraphId = graphId;
@@ -47,6 +51,7 @@ public readonly record struct LilIssueSubject
     SpaceId = spaceId;
     Box = box;
     Rect = rect;
+    Key = key;
   }
 
   /// <summary>What kind of object or location is referenced.</summary>
@@ -66,6 +71,12 @@ public readonly record struct LilIssueSubject
 
   /// <summary>Faces of a <see cref="EnIssueSubjectKind.Faces"/> subject; <see langword="null"/> otherwise.</summary>
   public LilFaceRect? Rect { get; }
+
+  /// <summary>
+  /// Path of a <see cref="EnIssueSubjectKind.Catalog"/> subject, parts separated by slashes: the table or theme, then the
+  /// entry (<c>assets/home.tv.crt</c>, <c>home/zones/bathroom</c>); <see langword="null"/> otherwise.
+  /// </summary>
+  public string? Key { get; }
 
   #region Graph factories
 
@@ -180,6 +191,16 @@ public readonly record struct LilIssueSubject
 
   #endregion
 
+  #region Catalog factories
+
+  /// <summary>Creates a subject pointing at an entry of a theme catalog.</summary>
+  /// <param name="key">Path of the entry (see <see cref="Key"/>); not empty.</param>
+  /// <returns>The subject.</returns>
+  /// <exception cref="ArgumentException"><paramref name="key"/> is null or empty.</exception>
+  public static LilIssueSubject Catalog(string key) => new(EnIssueSubjectKind.Catalog, key: key);
+
+  #endregion
+
   /// <summary>Which fields a kind uses.</summary>
   private enum SubjectShape : byte
   {
@@ -193,6 +214,8 @@ public readonly record struct LilIssueSubject
     Cells,
     /// <summary>Faces: space id and rect.</summary>
     Faces,
+    /// <summary>Catalog entries: key only.</summary>
+    CatalogEntry,
   }
 
   /// <summary>Field shape of a kind; map object and table kinds share <see cref="SubjectShape.MapObject"/>.</summary>
@@ -204,6 +227,7 @@ public readonly record struct LilIssueSubject
       >= EnIssueSubjectKind.Space and <= EnIssueSubjectKind.String or EnIssueSubjectKind.EntityType or EnIssueSubjectKind.ObjectLink => SubjectShape.MapObject,
       EnIssueSubjectKind.Cells => SubjectShape.Cells,
       EnIssueSubjectKind.Faces => SubjectShape.Faces,
+      EnIssueSubjectKind.Catalog => SubjectShape.CatalogEntry,
       _ => SubjectShape.Undefined,
     };
   }

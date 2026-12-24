@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.ObjectModel;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.Degeneration;
@@ -43,7 +44,7 @@ public sealed class ThmCatalogTests
       var assets = TestCatalogs.Assets();
       var degeneration = TestCatalogs.Degeneration();
       var themes = new List<ThmTheme> { TestCatalogs.Theme() };
-      var catalog = ThmCatalog.Create(assets, degeneration, themes);
+      var catalog = ThmCatalog.CreateUnchecked(assets, degeneration, themes);
       var before = TextOf(catalog);
       var sources = new List<object> { themes };
       foreach (var root in new object[] { assets, degeneration, themes })
@@ -159,12 +160,61 @@ public sealed class ThmCatalogTests
     [Fact]
     public void Create_WithTwoThemesOfSameKey_ThrowsNamingTheKey()
     {
-      // Act: Two different themes, one key.
-      var exception = Assert.Throws<ArgumentException>("themes", () =>
-        ThmCatalog.Create(new ThmAssets(), new ThmDegeneration(), [new ThmTheme { Key = "home" }, new ThmTheme { Key = "home", Name = "Other" }]));
+      // Arrange: Two themes, one key.
+      var parts = new TestCatalogs.Valid();
+      parts.Themes.Add(parts.Home with { Name = "Other" });
 
-      // Assert: The key is in the message.
-      Assert.Contains("'home'", exception.Message);
+      // Act: Create the catalog, with and without checks.
+      var isChecked = Assert.Throws<ArgumentException>(() => parts.Create());
+      var isUnchecked = Assert.Throws<ArgumentException>("themes", () => ThmCatalog.CreateUnchecked(parts.Tables, parts.Degeneration, parts.Themes));
+
+      // Assert: The key is in both messages; the checked one has it as an ordinary error.
+      Assert.Contains($"{EnIssueCode.CatalogThemeKeyDuplicate}: home:", isChecked.Message);
+      Assert.Contains("'home'", isUnchecked.Message);
+    }
+
+    [Fact]
+    public void Create_WithErrors_ThrowsNamingEachWithItsCode()
+    {
+      // Arrange: Two errors in different places.
+      var parts = new TestCatalogs.Valid();
+      parts.Asset("sofa", asset => asset with { Tags = ["seat"] });
+      parts.Home = parts.Home with { Builder = "" };
+
+      // Act: Create the catalog.
+      var exception = Assert.Throws<ArgumentException>(() => parts.Create());
+
+      // Assert: Both are listed.
+      Assert.Contains("2 error(s)", exception.Message);
+      Assert.Contains($"{EnIssueCode.CatalogTagInvalid}: assets/sofa:", exception.Message);
+      Assert.Contains($"{EnIssueCode.CatalogBuilderMissing}: home:", exception.Message);
+    }
+
+    [Fact]
+    public void Create_WithManyErrors_ListsTheFirstTwentyAndCountsTheRest()
+    {
+      // Arrange: 23 materials with a bad tag each.
+      var parts = new TestCatalogs.Valid();
+      for (var index = 0; index < 23; index++) parts.Materials[$"bad{index}"] = new ThmMaterial { Tags = ["bad"] };
+
+      // Act: Create the catalog.
+      var exception = Assert.Throws<ArgumentException>(() => parts.Create());
+
+      // Assert: 20 lines and the rest as a number.
+      Assert.Equal(20, exception.Message.Split(nameof(EnIssueCode.CatalogTagInvalid)).Length - 1);
+      Assert.Contains("and 3 more", exception.Message);
+    }
+
+    [Fact]
+    public void Create_WithWarningsOnly_Succeeds()
+    {
+      // Arrange: No theme can be drawn, which is only a warning.
+      var parts = new TestCatalogs.Valid();
+      parts.Home = parts.Home with { Weight = 0f };
+
+      // Act/Assert: Created all the same.
+      Assert.True(parts.Validate().HasWarnings, "Expected a warning.");
+      Assert.Equal(["home", "yard"], parts.Create().Themes.Keys);
     }
 
     [Fact]
