@@ -584,12 +584,20 @@ For P9, all points hold since 2026-12-23:
 
 ## Feedback for 04
 
-B1, B2 and B3 are open questions 22, 23 and 24 in `UNDERTAKING_04.md`.
+B1, B2 and B3 became questions 22, 23 and 24 in `UNDERTAKING_04.md`. All five points are settled there:
+
+- B1 (2026-12-24): as proposed, but the realizer adds the rim strips as pieces, so consumers no longer draw rims from the hidden sides.
+- B2 (2026-12-24): yes. A frame covers only as deep as its model, so consumers no longer close off bands.
+- B3 (2026-12-24): relief covers nothing; it stands on the wall's surface and is never scaled in depth.
+- B4 (2026-12-24): the conventions used here are written down in 04 (Realization, Textures); correcting stretched normal maps is the consumer's job.
+- B5 (2026-12-23, details 2026-12-24): faces and a lining for doors, a frame of fixed depth with a reveal for windows.
+
+The points as they were raised:
 
 - **B1. Panel rims have no rule.** A two-sided panel "covers the whole thickness" and a half panel its side, but nothing says who draws the thickness where it shows: free wall ends, hole edges, roof edges, steps between two thicknesses. A fixed panel mesh can't, because the same panel has a hidden rim in one place and a visible one in another. Proposal: panel meshes are flat, and rims are drawn like wall fill, with the side's fill panel sized to the rim.
 - **B2. The helper can be reused.** `MapRealizerCatalog` can compute hidden sides the same way from its panels, half panels, fillers and fill panels. It has to say what its frames cover: the outline (`Inset` and `Frame`), not the whole band, since 04 fills the rest with wall fill.
 - **B3. Relief panels don't fit their box.** A panel with depth (castle stone) sticks out of its box, so what it covers must be the solid part behind the relief.
-- **B4. Normal maps on stretched panels** (from P7.1, not in 04 yet). Wall fill is made of instanced panels of any width, so it meets the strip trap: Stride multiplies the relief by 1/width. 04 needs our shader or panels that aren't scaled. It also has to fix what its maps mean: green up or down, roughness or glossiness, and that only the colour image is sRGB.
+- **B4. Normal maps on stretched panels** (from P7.1). Wall fill is made of instanced panels of any width, so it meets the strip trap: Stride multiplies the relief by 1/width. 04 needs our shader or panels that aren't scaled. It also has to fix what its maps mean: green up or down, roughness or glossiness, and that only the colour image is sRGB.
 - **B5. Frames in walls of different thickness** (from P9; decided 2026-12-23 as question 21 in 04). A frame scaled to the wall's depth looks wrong in a thick wall. A lining that adapts, with casings of fixed depth on both surfaces, works for doors. For windows, a frame of fixed depth with a reveal in the wall's finish works better.
 
 ## Open questions
@@ -691,3 +699,4 @@ B1, B2 and B3 are open questions 22, 23 and 24 in `UNDERTAKING_04.md`.
 - 2026-12-23: two corrections after the user's review.
   - The threshold reaches into the casings. Before, 1 cm stayed open beside it where both stick out of the wall.
   - Window frames stick out of walls thinner than 7 cm. Before, they were as deep as the wall. The user looked at walls of 5 cm in a copy of the editor and found the flush frame unnatural.
+- 2026-12-24: feedback B1–B4 settled in 04 (its questions 22–24 and Realization, Textures); noted in Feedback for 04.

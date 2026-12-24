@@ -26,6 +26,7 @@ Things that while not supernatural, they are out-of-place. I mean, more than the
 - Items not matching style of setting:
   - Smartphone in soviet flat.
   - Drill in child's room.
+  - Mismatch between style of frame of door and door itself.
 - Unusual damage, like destroyed common toilet seat in luxury mansion.
 - Layouts that no sane architect would make:
   - Toilet annex in place of kitchen annex.
