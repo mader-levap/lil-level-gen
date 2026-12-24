@@ -4,7 +4,7 @@ using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
-using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
+using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 
 namespace LostInLimbo.LevelGen.Pictures.Scenes;
@@ -247,7 +247,7 @@ internal sealed class Scene
   /// <summary>Add a panel type to the map; returns its id.</summary>
   private static ushort AddType(LevelMapEditor editor, PanelType type) => editor.AddBoundaryType(new LilBoundaryTypeSpec
   {
-    Key = type.Key, Kind = type.IsSlab ? EnBoundaryKind.Slab : EnBoundaryKind.Wall, Flags = PlaceholderRoom.ShellFlags, Thickness = type.Thickness,
+    Key = type.Key, Kind = type.IsSlab ? EnBoundaryKind.Slab : EnBoundaryKind.Wall, Flags = DebugStructure.ShellFlags, Thickness = type.Thickness,
   });
 
   /// <summary>The boxes of a piece: one, or a panel's two halves when its sides' finishes differ.</summary>

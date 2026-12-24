@@ -123,15 +123,16 @@ internal static class WorldBinaryFormat
 
   /// <summary>
   /// Smallest serialized area: removed, parent, depth, priority, space, role, bounds presence,
-  /// theme, subtheme, zone, builder, seed, three list counts, state, stage.
+  /// theme, subtheme, zone, builder, seed, three list counts, state, stage, degeneration presence.
   /// </summary>
-  public const int MinAreaSize = FlagSize + IntSize * 4 + EnumSize + FlagSize + IntSize * 4 + LongSize + CountSize * 3 + EnumSize + IntSize;
+  public const int MinAreaSize = FlagSize + IntSize * 4 + EnumSize + FlagSize + IntSize * 4 + LongSize + CountSize * 3 + EnumSize + IntSize + FlagSize;
 
   /// <summary>
   /// Smallest serialized opening: removed, space, rect, kind, inset, frame protrusion, passage, lock count, secret,
-  /// passable-from.
+  /// passable-from, asset, front, mirrored, two dressings.
   /// </summary>
-  public const int MinOpeningSize = FlagSize + IntSize + FaceRectSize + EnumSize + InsetSize + FloatSize + IntSize + CountSize + FlagSize + EnumSize;
+  public const int MinOpeningSize = FlagSize + IntSize + FaceRectSize + EnumSize + InsetSize + FloatSize + IntSize + CountSize + FlagSize + EnumSize
+    + IntSize + EnumSize + FlagSize + IntSize * 2;
 
   /// <summary>
   /// Smallest serialized feature: removed, space, kind, box, direction presence, mount, shape, outer min, outer max,
@@ -148,8 +149,8 @@ internal static class WorldBinaryFormat
   /// <summary>Serialized portal: removed, two ends, turn, direction.</summary>
   public const int PortalSize = FlagSize + PortalEndSize * 2 + EnumSize * 2;
 
-  /// <summary>Smallest serialized entity: removed, kind, type, space, position, rotation, anchor, mount, support, POI presence.</summary>
-  public const int MinEntitySize = FlagSize + EnumSize + UShortSize + IntSize + Vector3Size + QuaternionSize + PointSize + EnumSize + IntSize + FlagSize;
+  /// <summary>Smallest serialized entity: removed, kind, type, space, position, rotation, anchor, mount, support, POI and variant presence.</summary>
+  public const int MinEntitySize = FlagSize + EnumSize + UShortSize + IntSize + Vector3Size + QuaternionSize + PointSize + EnumSize + IntSize + FlagSize * 2;
 
   /// <summary>Serialized object reference: object kind, id.</summary>
   public const int ObjectRefSize = EnumSize + IntSize;
@@ -166,8 +167,17 @@ internal static class WorldBinaryFormat
   /// <summary>Serialized cell: fill, shape, material, feature.</summary>
   public const int CellSize = EnumSize + EnumSize + UShortSize + IntSize;
 
-  /// <summary>Serialized face: boundary type, finish A, finish B, opening (10 bytes; 12 in memory with padding).</summary>
-  public const int FaceSize = UShortSize * 3 + IntSize;
+  /// <summary>Serialized face: boundary type, finish A, finish B, dominant side, opening (11 bytes; 12 in memory with padding).</summary>
+  public const int FaceSize = UShortSize * 3 + EnumSize + IntSize;
+
+  /// <summary>Byte of a face without a dominant side of its own.</summary>
+  public const byte FaceDominantNone = 0;
+
+  /// <summary>Byte of a face whose side A is dominant.</summary>
+  public const byte FaceDominantA = 1;
+
+  /// <summary>Byte of a face whose side B is dominant.</summary>
+  public const byte FaceDominantB = 2;
 
   /// <summary>Serialized owner id.</summary>
   public const int OwnerSize = IntSize;
@@ -221,8 +231,10 @@ internal static class WorldBinaryFormat
     /// <summary>World-level values: <c>LilWorld.Phase</c>.</summary>
     World = 1,
     /// <summary>
-    /// What the world was generated from: <c>LilWorldMeta.Props</c>, then <c>LilWorldMeta.Config</c>. Each is a presence flag
-    /// and, when present, a string with its JSON on one line (see <see cref="Api.Serializers.LevelGenSerializer"/>).
+    /// What the world was generated from: <c>LilWorldMeta.Props</c>, then <c>LilWorldMeta.Config</c>, each a presence flag
+    /// and, when present, a string with its JSON on one line (see <see cref="Api.Serializers.LevelGenSerializer"/>). Last
+    /// <c>LilWorldMeta.Catalog</c>: a presence flag and, when present, such strings for its assets and degeneration, then the
+    /// number of themes and one string per theme, in key order.
     /// </summary>
     Meta = 2,
     /// <summary>Statistics: <c>LilStats.Steps</c>.</summary>

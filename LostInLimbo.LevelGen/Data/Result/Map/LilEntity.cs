@@ -50,4 +50,10 @@ public sealed record LilEntity : IMapObject
 
   /// <summary>Graph POI this entity realizes; set exactly when <see cref="Kind"/> is <see cref="EnEntityKind.Poi"/>.</summary>
   public Guid? PoiId { get; set; }
+
+  /// <summary>
+  /// Look of its asset: 0 = the base look, i = its i-th variant; <see langword="null"/> (the usual case) = drawn when realized.
+  /// Always <see langword="null"/> on a <see cref="EnEntityKind.Reserve"/>, which has no look.
+  /// </summary>
+  public int? Variant { get; set; }
 }

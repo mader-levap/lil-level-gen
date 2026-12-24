@@ -67,6 +67,30 @@ public sealed class GridStructTests
     // Act/Assert: The zero-filled face is open with nothing on it; content alone makes a face non-empty.
     Assert.True(default(LilFace).IsEmpty, "Default face should be empty.");
     Assert.False(new LilFace(0, 0, 0, 1).IsEmpty, "Face with content should not be empty.");
+    Assert.False(new LilFace { Dominant = EnFaceSide.A }.IsEmpty, "Face with a dominant side should not be empty.");
+  }
+
+  [Theory]
+  [InlineData(null)]
+  [InlineData(EnFaceSide.A)]
+  [InlineData(EnFaceSide.B)]
+  public void Dominant_IsKept_AndCounts(EnFaceSide? side)
+  {
+    // Act: A face with that dominant side, and another change to it.
+    var face = new LilFace(1, 2, 3, 4) { Dominant = side };
+    var changed = face with { Opening = 5 };
+
+    // Assert: Kept by both; faces that differ only in it are not equal.
+    Assert.Equal(side, face.Dominant);
+    Assert.Equal((side, 5), (changed.Dominant, changed.Opening));
+    Assert.Equal(side is null, face == new LilFace(1, 2, 3, 4));
+  }
+
+  [Fact]
+  public void Dominant_UndefinedSide_ThrowsArgumentOutOfRangeException()
+  {
+    // Act/Assert: It can't be stored.
+    Assert.Throws<ArgumentOutOfRangeException>(() => new LilFace { Dominant = (EnFaceSide)2 });
   }
 
   [Fact]

@@ -70,6 +70,12 @@ public sealed record LilMap
   public List<LilPiece> Pieces { get; set; } = new();
 
   /// <summary>
+  /// Degeneration of every area that sets none and inherits none, at least 0. Copied from the configuration when the map is
+  /// started and never changed, so a map keeps its value whatever happens to its configuration.
+  /// </summary>
+  public float Degeneration { get; set; }
+
+  /// <summary>
   /// Revision of the last realization, −1 when never realized. Pieces are stale in the chunks stamped after it
   /// (<see cref="LilSpace.ChunksChangedSince"/>); the next realization redoes only those. At most <see cref="Revision"/>.
   /// </summary>

@@ -47,4 +47,19 @@ public sealed record LilOpening : IMapObject
 
   /// <summary>Side(s) from which it can be passed (one-way door or grate).</summary>
   public EnOpeningPass PassableFrom { get; set; }
+
+  /// <summary>Opening asset (string id of its key in the theme catalog); 0 = the theme's default for the kind.</summary>
+  public int Asset { get; set; }
+
+  /// <summary>Side the asset's front looks toward: the street side of a front door, the outer side of a window.</summary>
+  public EnFaceSide Front { get; set; }
+
+  /// <summary>Whether the asset's mirrored twin is used (hinges on the other side), if it has one.</summary>
+  public bool Mirrored { get; set; }
+
+  /// <summary>Dressing asset on the <see cref="Front"/> side, e.g. a number plate (string id of its key); 0 = none. Look only.</summary>
+  public int DressingFront { get; set; }
+
+  /// <summary>Dressing asset on the other side, e.g. a curtain (string id of its key); 0 = none. Look only.</summary>
+  public int DressingBack { get; set; }
 }

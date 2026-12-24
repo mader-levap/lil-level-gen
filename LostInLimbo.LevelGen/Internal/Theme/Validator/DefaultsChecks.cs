@@ -215,7 +215,7 @@ internal static class DefaultsChecks
       if (exclude.Count == 0) continue;
       foreach (var key in look.Defaults.Finishes.Values)
         if (checks.Assets.Materials.TryGetValue(key, out var material)) Report(key, material.Tags, isMaterial: true);
-      foreach (var key in AssetKeysOf(look.Defaults))
+      foreach (var key in DefaultKeys.AssetsOf(look.Defaults))
         if (checks.Assets.Assets.TryGetValue(key, out var asset)) Report(key, asset.Tags, isMaterial: false);
 
       void Report(string key, IReadOnlyList<string> tags, bool isMaterial)
@@ -225,16 +225,6 @@ internal static class DefaultsChecks
           $"the default {(isMaterial ? "material" : "asset")} \"{key}\" has the excluded tag {tags.First(exclude.Contains)}{look.Where}.");
       }
     }
-  }
-
-  /// <summary>Every asset key in a default look.</summary>
-  private static IEnumerable<string> AssetKeysOf(ThmDefaults defaults)
-  {
-    var panels = defaults.Panels is { } sets ? sets.ByType.Values.Concat(sets.ByKind.Values) : [];
-    var single = new[] { defaults.Mass, defaults.Filler, defaults.Seams?.Floor, defaults.Seams?.Wall, defaults.Seams?.Ceiling, defaults.Seams?.Threshold };
-    return panels.SelectMany(set => new[] { set.TwoSided, set.Half, set.Fill }).Concat(single).OfType<string>()
-      .Concat(defaults.Openings.Values.Concat(defaults.SecretOpenings.Values).SelectMany(roles => roles.Values))
-      .Concat(defaults.Features?.ByShape.Values ?? []).Concat(defaults.Features?.ByKind.Values ?? []);
   }
 
   #endregion

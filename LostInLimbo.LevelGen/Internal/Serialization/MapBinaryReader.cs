@@ -93,6 +93,7 @@ internal static class MapBinaryReader
     };
 
     map.Pieces = ReadList(reader, "piece", MinPieceSize, ReadPiece);
+    map.Degeneration = reader.ReadSingle();
     map.Revision = reader.ReadInt64();
     if (map.Revision < 0) throw Fail($"map revision {map.Revision} is negative.");
     map.RealizedRevision = reader.ReadInt64();
@@ -164,6 +165,7 @@ internal static class MapBinaryReader
       ChildIds = ReadIntList(reader, "area child"),
       State = ReadEnum<EnAreaState>(reader, "area state"),
       Stage = reader.ReadInt32(),
+      Degeneration = ReadFlag(reader, "area degeneration presence") ? reader.ReadSingle() : null,
     };
   }
 
@@ -185,6 +187,11 @@ internal static class MapBinaryReader
     opening.Locks = ReadConditionList(reader, "opening lock");
     opening.Secret = ReadFlag(reader, "opening secret");
     opening.PassableFrom = ReadEnum<EnOpeningPass>(reader, "opening passable-from");
+    opening.Asset = reader.ReadInt32();
+    opening.Front = ReadEnum<EnFaceSide>(reader, "opening front");
+    opening.Mirrored = ReadFlag(reader, "opening mirrored");
+    opening.DressingFront = reader.ReadInt32();
+    opening.DressingBack = reader.ReadInt32();
     return opening;
   }
 
@@ -260,6 +267,7 @@ internal static class MapBinaryReader
       Mount = ReadEnum<EnMount>(reader, "entity mount"),
       Support = reader.ReadInt32(),
       PoiId = ReadFlag(reader, "entity POI presence") ? ReadGuid(reader) : null,
+      Variant = ReadFlag(reader, "entity variant presence") ? reader.ReadInt32() : null,
     };
   }
 
@@ -401,7 +409,7 @@ internal static class MapBinaryReader
   }
 
 
-  /// <summary>Decodes a geometry body into a chunk, checking the cells' enum bytes.</summary>
+  /// <summary>Decodes a geometry body into a chunk, checking the enum bytes.</summary>
   private static void DecodeGeometry(ReadOnlySpan<byte> body, LilGeometryChunk chunk)
   {
     for (var index = 0; index < ChunkAddressing.CellsPerChunk; index++)
@@ -422,11 +430,16 @@ internal static class MapBinaryReader
     for (var index = 0; index < ChunkAddressing.FacesPerChunk; index++)
     {
       var faceBytes = faces.Slice(index * FaceSize, FaceSize);
+      var dominant = faceBytes[6];
+      if (dominant > FaceDominantB) throw Fail($"a face's dominant side byte {dominant} is not {FaceDominantNone}, {FaceDominantA} or {FaceDominantB}.");
       chunk.Faces[index] = new LilFace(
         BinaryPrimitives.ReadUInt16LittleEndian(faceBytes),
         BinaryPrimitives.ReadUInt16LittleEndian(faceBytes.Slice(2)),
         BinaryPrimitives.ReadUInt16LittleEndian(faceBytes.Slice(4)),
-        BinaryPrimitives.ReadInt32LittleEndian(faceBytes.Slice(6)));
+        BinaryPrimitives.ReadInt32LittleEndian(faceBytes.Slice(7)))
+      {
+        Dominant = dominant switch { FaceDominantNone => null, FaceDominantA => EnFaceSide.A, _ => EnFaceSide.B },
+      };
     }
   }
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -9,6 +10,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Internal.Generator.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
@@ -40,6 +42,7 @@ internal static class WorldRestoreCheck
     return FindMissingData(world)
       ?? FindConfigProblem(world.Meta.Config)
       ?? FindPhaseProblem(world)
+      ?? FindCatalogProblem(world.Meta.Catalog)
       ?? FindGraphProblem(world, ref graphWarnings)
       ?? FindMapProblem(world);
   }
@@ -77,6 +80,17 @@ internal static class WorldRestoreCheck
     {
       return $"The configuration is invalid: {exception.Message}";
     }
+  }
+
+  /// <summary>
+  /// Reports a missing catalog, or one with errors: a world loads with such a catalog, but builders rely on sound data.
+  /// Warnings are fine.
+  /// </summary>
+  private static string? FindCatalogProblem(ThmCatalog? catalog)
+  {
+    if (catalog is null) return "The world has no theme catalog.";
+    var result = ThemeCatalogValidation.Validate(catalog);
+    return result.Success ? null : $"The theme catalog is invalid: {result.Summary()}";
   }
 
   /// <summary>Reports a phase that has nothing left to run, or that does not exist.</summary>

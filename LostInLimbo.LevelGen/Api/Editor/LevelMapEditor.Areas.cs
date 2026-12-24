@@ -4,6 +4,7 @@ using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
@@ -32,7 +33,7 @@ public sealed partial class LevelMapEditor
   /// The space or a non-zero parent is unknown or removed, the role is undefined, a list is
   /// <see langword="null"/>, a tag is <see langword="null"/>, empty, repeated or not an area tag
   /// (<see cref="TagNamespaces.IsAreaTag"/>), a graph node id is empty or repeated, or the theme, subtheme, zone or
-  /// builder has broken Unicode (an unpaired surrogate or U+FFFE).
+  /// builder has broken Unicode (an unpaired surrogate or U+FFFE), or the degeneration is negative or not finite.
   /// </exception>
   /// <exception cref="InvalidOperationException">
   /// The parent is <see cref="EnAreaState.Finalized"/> or <see cref="EnAreaState.Building"/> (reset it first).
@@ -51,6 +52,8 @@ public sealed partial class LevelMapEditor
     CheckText(spec.Subtheme, "Subtheme", nameof(spec));
     CheckText(spec.Zone, "Zone", nameof(spec));
     CheckText(spec.Builder, "Builder", nameof(spec));
+    if (spec.Degeneration is { } degeneration && !MapRules.IsValidDegeneration(degeneration))
+      throw new ArgumentException($"Degeneration {degeneration} must be finite and at least 0.", nameof(spec));
 
     // Everything is checked; from here on the call only writes.
     var tags = new List<int>(spec.Tags.Count);
@@ -76,6 +79,7 @@ public sealed partial class LevelMapEditor
       Tags = tags,
       GraphNodeIds = nodeIds,
       State = EnAreaState.Planned,
+      Degeneration = spec.Degeneration,
     };
     Map.Areas.Add(area);
 

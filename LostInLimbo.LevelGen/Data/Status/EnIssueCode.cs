@@ -310,7 +310,7 @@ public enum EnIssueCode : ushort
   /// union of its children's.
   /// </summary>
   MapAreaGraphNodeIdsInvalid,
-  /// <summary>An area sets a zone without a subtheme applying, or a subtheme without a theme applying.</summary>
+  /// <summary>An area sets a subtheme or a zone, but no theme applies to it.</summary>
   MapAreaThemePathInvalid,
   /// <summary>An area tag is not a valid area tag: no namespace, an unknown one, or one areas may not carry (see <c>TagNamespaces</c>).</summary>
   MapAreaTagInvalid,
@@ -413,6 +413,12 @@ public enum EnIssueCode : ushort
   /// order), or breaks its kind's rule (a <c>Joined</c> link whose ends are not two neighboring openings).
   /// </summary>
   MapObjectLinkInvalid,
+  /// <summary>The degeneration of the map or of an area is negative or not finite.</summary>
+  MapDegenerationInvalid,
+  /// <summary>An entity's variant is negative, or a <c>Reserve</c> entity has one.</summary>
+  MapEntityVariantInvalid,
+  /// <summary>A secret opening has a dressing.</summary>
+  MapOpeningDressingInvalid,
 
   #endregion
 

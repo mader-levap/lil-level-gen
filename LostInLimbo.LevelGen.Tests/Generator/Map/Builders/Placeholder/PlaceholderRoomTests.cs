@@ -13,6 +13,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
+using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Placeholder;
@@ -29,7 +30,7 @@ public sealed class PlaceholderRoomTests
   /// <summary>A completed placeholder map for a world seed.</summary>
   private static LilMap CompletedMap(long seed)
   {
-    var world = new LilWorld();
+    var world = MapRunHelpers.NewWorld();
     var generator = new MapGenerator(CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = seed } }, world,
       new MapBuilderPlaceholder(), name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null);
     MapRunHelpers.RunToCompletion(generator);
@@ -81,7 +82,7 @@ public sealed class PlaceholderRoomTests
     for (var index = 0; index < walls.Length; index++)
     {
       var face = map.Spaces[0].GetFace(walls[index].Rect.Faces().First());
-      if (BoundaryKey(map, face.BoundaryType) == PlaceholderRoom.ThickWallKey) return index;
+      if (BoundaryKey(map, face.BoundaryType) == DebugKeys.ThickWall) return index;
     }
     return -1;
   }
@@ -126,7 +127,7 @@ public sealed class PlaceholderRoomTests
           foreach (var faceRef in surfaces[index].Rect.Faces().Where(faceRef => !InsideFeature(map, faceRef)))
           {
             var (name, _, wallBoundary, finishA, finishB) = surfaces[index];
-            var boundary = index - 2 == thick ? PlaceholderRoom.ThickWallKey : wallBoundary;
+            var boundary = index - 2 == thick ? DebugKeys.ThickWall : wallBoundary;
             var face = space.GetFace(faceRef);
             var actual = (BoundaryKey(map, face.BoundaryType), FinishKey(map, face.FinishA), FinishKey(map, face.FinishB));
             Assert.True(actual == (boundary, finishA, finishB),
@@ -179,7 +180,7 @@ public sealed class PlaceholderRoomTests
       var types = map.BoundaryTypes.Skip(1).ToDictionary(type => map.Strings[type.Key]);
       var finishes = map.Finishes.Skip(1).Select(finish => map.Strings[finish.Key]).ToHashSet();
 
-      // Assert: The three boundary types as specified, and the six finishes.
+      // Assert: The three boundary types as specified, the finishes picked, and the default ones.
       Assert.True(types.TryGetValue("debug.geo.wall", out var wall)
         && wall is { Kind: EnBoundaryKind.Wall, Thickness: 0.15f } && wall.Flags == flags, "Wall type missing or wrong.");
       Assert.True(types.TryGetValue("debug.geo.slab", out var slab)
@@ -188,7 +189,8 @@ public sealed class PlaceholderRoomTests
         && thickWall is { Kind: EnBoundaryKind.Wall, Thickness: 0.5f } && thickWall.Flags == flags, "Thick wall type missing or wrong.");
       Assert.True(types.Count == 3, $"Boundary types: {string.Join(", ", types.Keys)}.");
       string[] expectedFinishes =
-        ["debug.fin.wallpaper", "debug.fin.ceiling", "debug.fin.floor.wood", "debug.fin.roof", "debug.fin.facade", "debug.fin.fundament"];
+        ["debug.fin.wallpaper", "debug.fin.ceiling", "debug.fin.floor.wood", "debug.fin.roof", "debug.fin.facade", "debug.fin.fundament",
+          "debug.fin.railing", "debug.fin.mass"];
       Assert.True(finishes.SetEquals(expectedFinishes), $"Finishes: {string.Join(", ", finishes)}.");
     }
   }
@@ -276,12 +278,12 @@ public sealed class PlaceholderRoomTests
           Assert.True(door.Rect is { SizeU: 1, SizeV: 2 } && door.Rect.MinV == room.Min.Z, $"Seed {seed}: door rect {door.Rect}.");
           var trim = OpeningTrims.Of(map, map.Spaces[door.SpaceId - 1], door.Rect);
           Assert.True(NearInset(door.Inset with { MinV = 0 },
-              new LilInset(trim.MinU + PlaceholderRoom.DoorInset, 0, trim.MaxU + PlaceholderRoom.DoorInset, trim.MaxV + PlaceholderRoom.DoorInset)),
+              new LilInset(trim.MinU + DebugOpenings.DoorFrameWidth, 0, trim.MaxU + DebugOpenings.DoorFrameWidth, trim.MaxV + DebugOpenings.DoorFrameWidth)),
             $"Seed {seed}: door inset {door.Inset}, trims {trim}.");
-          Assert.True(door.FrameProtrusion == PlaceholderRoom.FrameProtrusion, $"Seed {seed}: door frame {door.FrameProtrusion}.");
+          Assert.True(door.FrameProtrusion == DebugOpenings.FrameProtrusion, $"Seed {seed}: door frame {door.FrameProtrusion}.");
 
           // Assert: The threshold sits just above the inside floor (the outside has none).
-          var threshold = PlaceholderRoom.SlabThickness / 2 + OpeningMargins.ThresholdLift;
+          var threshold = DebugStructure.SlabThickness / 2 + OpeningMargins.ThresholdLift;
           Assert.True(MathF.Abs(door.Inset.MinV - threshold) < 1e-5f, $"Seed {seed}: threshold {door.Inset.MinV}, expected {threshold}.");
           Assert.True(door is { PassableFrom: EnOpeningPass.Both, PassageId: 0, Secret: false }, $"Seed {seed}: door passage data.");
         }
@@ -297,17 +299,21 @@ public sealed class PlaceholderRoomTests
         var map = CompletedMap(seed);
         var room = Room(map);
 
-        // Act/Assert: Every window is 1×1 on the middle row of a wall, with the same frame all round past what the
-        // boundaries around cover.
+        // Act/Assert: Every window is 1×1 on the middle row of a wall, with its asset's clear area in the middle of what the
+        // boundaries around leave; beside a corner it is the narrow one.
         foreach (var window in Openings(map, EnOpeningKind.Window))
         {
           Assert.True(OnWallPlane(room, window.Rect), $"Seed {seed}: window {window.Rect} is not on a wall of {room}.");
           Assert.True(window.Rect is { SizeU: 1, SizeV: 1 } && window.Rect.MinV == room.Min.Z + 1, $"Seed {seed}: window rect {window.Rect}.");
           var trim = OpeningTrims.Of(map, map.Spaces[window.SpaceId - 1], window.Rect);
-          var frame = PlaceholderRoom.WindowInset;
-          Assert.True(NearInset(window.Inset, new LilInset(trim.MinU + frame, trim.MinV + frame, trim.MaxU + frame, trim.MaxV + frame)),
+          var isByCorner = trim.MinU + trim.MaxU > 1e-5f;
+          Assert.True(map.Strings[window.Asset] == (isByCorner ? DebugKeys.NarrowWindow : DebugKeys.Window),
+            $"Seed {seed}: window {window.Rect} is {map.Strings[window.Asset]} with trims {trim}.");
+          var spareU = (1f - trim.MinU - trim.MaxU - (isByCorner ? DebugOpenings.NarrowWindowClearWidth : DebugOpenings.WindowClearSize)) / 2;
+          var frame = DebugOpenings.WindowFrameWidth;
+          Assert.True(NearInset(window.Inset, new LilInset(trim.MinU + spareU, frame, trim.MaxU + spareU, frame)),
             $"Seed {seed}: window inset {window.Inset}, trims {trim}.");
-          Assert.True(window.FrameProtrusion == PlaceholderRoom.FrameProtrusion, $"Seed {seed}: window frame {window.FrameProtrusion}.");
+          Assert.True(window.FrameProtrusion == DebugOpenings.FrameProtrusion, $"Seed {seed}: window frame {window.FrameProtrusion}.");
         }
       }
     }
@@ -325,11 +331,11 @@ public sealed class PlaceholderRoomTests
           var trim = OpeningTrims.Of(map, map.Spaces[window.SpaceId - 1], window.Rect);
           foreach (var (edgeTrim, margin) in new[] { (trim.MinU, window.Inset.MinU), (trim.MaxU, window.Inset.MaxU) })
           {
-            if (MathF.Abs(edgeTrim - PlaceholderRoom.ThickWallThickness / 2) > 1e-5f) continue;
+            if (MathF.Abs(edgeTrim - DebugStructure.ThickWallThickness / 2) > 1e-5f) continue;
             found++;
 
             // Assert: The margin is half the thick wall plus the frame.
-            Assert.True(MathF.Abs(margin - (PlaceholderRoom.ThickWallThickness / 2 + PlaceholderRoom.WindowInset)) < 1e-5f,
+            Assert.True(MathF.Abs(margin - (DebugStructure.ThickWallThickness / 2 + DebugOpenings.WindowFrameWidth)) < 1e-5f,
               $"Seed {seed}: window {window.Rect} margin {margin} by the thick wall.");
           }
         }
@@ -340,15 +346,25 @@ public sealed class PlaceholderRoomTests
     }
 
     [Fact]
-    public void Insets_ThickWallsAtBothEnds_LeaveAClearArea()
+    public void DoorsAndWindows_HaveTheirFrontOutside_AndNoDressing()
     {
-      // Arrange: A 1 m window with the thick wall's trim and the frame at both ends, and the same for a door.
-      var window = PlaceholderRoom.ThickWallThickness / 2 + PlaceholderRoom.WindowInset;
-      var door = PlaceholderRoom.ThickWallThickness / 2 + PlaceholderRoom.DoorInset;
+      foreach (var seed in Seeds)
+      {
+        // Arrange: A completed map.
+        var map = CompletedMap(seed);
+        var room = Room(map);
 
-      // Act/Assert: Both leave a clear area in one cell.
-      Assert.True(new LilInset(window, window, window, window).IsValidFor(new LilFaceRect(EnDimension.Y, 0, 0, 0, 1, 1)), $"Window margins {window}.");
-      Assert.True(new LilInset(door, 0, door, door).IsValidFor(new LilFaceRect(EnDimension.Y, 0, 0, 0, 1, 2)), $"Door margins {door}.");
+        foreach (var opening in map.Openings.Where(opening => opening.Kind != EnOpeningKind.Hole))
+        {
+          // Act: The cells the front looks at.
+          var front = opening.Rect.GetCells(opening.Front);
+
+          // Assert: They lie outside the room; the asset is set, nothing else is.
+          Assert.False(room.Contains(front.Min), $"Seed {seed}: the front of {opening.Kind} {opening.Rect} looks into the room.");
+          Assert.True(opening.Kind != EnOpeningKind.Doorway || map.Strings[opening.Asset] == DebugKeys.Door, $"Seed {seed}: door asset {map.Strings[opening.Asset]}.");
+          Assert.True(opening is { Mirrored: false, DressingFront: 0, DressingBack: 0 }, $"Seed {seed}: {opening.Kind} {opening.Rect} is mirrored or dressed.");
+        }
+      }
     }
 
     [Fact]
@@ -603,21 +619,40 @@ public sealed class PlaceholderRoomTests
     private static readonly PlaceholderRoom.WallColumn[] Columns =
       [new(WallX, 2), new(WallX, 3), new(WallX, 4), new(WallX, 7), new(WallY, 8), new(WallY, 9)];
 
+    /// <summary>Every window of <see cref="Columns"/> can be joined.</summary>
+    private static readonly bool[] AllJoinable = Columns.Select(_ => true).ToArray();
+
     [Fact]
     public void PickJoins_WithFullChance_JoinsEveryNeighborPairOnOneWall()
     {
       // Act: Join with certainty.
-      var joins = PlaceholderRoom.PickJoins(new SeededRandom(1), Columns, 1f);
+      var joins = PlaceholderRoom.PickJoins(new SeededRandom(1), Columns, AllJoinable, 1f);
 
       // Assert: Pairs (2, 3), (3, 4) on −X and (8, 9) on −Y; never across a gap or a wall change.
       Assert.Equal([0, 1, 4], joins);
     }
 
     [Fact]
+    public void PickJoins_WithAWindowThatCantBeJoined_SkipsItsPairs_WithoutARoll()
+    {
+      // Arrange: The middle window of the run can't be joined, so only the pair on the other wall is left.
+      var random = new SeededRandom(1);
+      var expected = new SeededRandom(1);
+      expected.NextBool(1f);
+
+      // Act: Join with certainty.
+      var joins = PlaceholderRoom.PickJoins(random, Columns, [true, false, true, true, true, true], 1f);
+
+      // Assert: That pair alone, after one roll.
+      Assert.Equal([4], joins);
+      Assert.True(random.NextInt(1 << 30) == expected.NextInt(1 << 30), "A pair that can't be joined made a roll.");
+    }
+
+    [Fact]
     public void PickJoins_WithZeroChance_JoinsNothing()
     {
       // Act: Never join.
-      var joins = PlaceholderRoom.PickJoins(new SeededRandom(1), Columns, 0f);
+      var joins = PlaceholderRoom.PickJoins(new SeededRandom(1), Columns, AllJoinable, 0f);
 
       // Assert: No pair.
       Assert.Empty(joins);
@@ -627,8 +662,8 @@ public sealed class PlaceholderRoomTests
     public void PickJoins_WithSameSeed_JoinsSame()
     {
       // Act: Two picks from the same seed.
-      var first = PlaceholderRoom.PickJoins(new SeededRandom(7), Columns, PlaceholderRoom.JoinChance);
-      var second = PlaceholderRoom.PickJoins(new SeededRandom(7), Columns, PlaceholderRoom.JoinChance);
+      var first = PlaceholderRoom.PickJoins(new SeededRandom(7), Columns, AllJoinable, PlaceholderRoom.JoinChance);
+      var second = PlaceholderRoom.PickJoins(new SeededRandom(7), Columns, AllJoinable, PlaceholderRoom.JoinChance);
 
       // Assert: Identical.
       Assert.Equal(first, second);
@@ -656,6 +691,8 @@ public sealed class PlaceholderRoomTests
           var pair = (Math.Min(link.A.Id, link.B.Id), Math.Max(link.A.Id, link.B.Id));
           Assert.True(link.A.Kind == EnMapObjectKind.Opening && link.B.Kind == EnMapObjectKind.Opening && neighborPairs.Contains(pair),
             $"Seed {seed}: joined link {link.Id} ({link.A}, {link.B}) is not a pair of neighboring windows.");
+          Assert.True(new[] { link.A.Id, link.B.Id }.All(id => map.Strings[map.Openings[id - 1].Asset] == DebugKeys.Window),
+            $"Seed {seed}: joined link {link.Id} joins a window without joined parts.");
         }
         joinedPairs += links.Count;
         separatePairs += neighborPairs.Count - links.Count;
@@ -848,7 +885,7 @@ public sealed class PlaceholderRoomTests
         var side = axis == EnDimension.X ? (onMinus ? EnMount.XMinus : EnMount.XPlus) : onMinus ? EnMount.YMinus : EnMount.YPlus;
         var (face, _) = FaceAddressing.FaceOf(onMinus ? box.Min : new LilPoint(box.Max.X - 1, box.Max.Y - 1, box.Min.Z), side);
         var thickness = map.BoundaryTypes[map.Spaces[0].GetFace(face).BoundaryType].Thickness;
-        if (thickness == PlaceholderRoom.ThickWallThickness) thick++;
+        if (thickness == DebugStructure.ThickWallThickness) thick++;
 
         // Act/Assert: Within its cells, so nothing spills into the room.
         var (cornerMin, cornerMax) = (DrawnFit.ToVector(box.Min), DrawnFit.ToVector(box.Max));

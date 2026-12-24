@@ -71,4 +71,11 @@ public sealed record LilMapArea : IMapObject
   /// mean. 0 in every other state.
   /// </summary>
   public int Stage { get; set; }
+
+  /// <summary>
+  /// Degeneration of the area and everything under it, at least 0, replacing the inherited value; <see langword="null"/> =
+  /// inherit. Written only when the area is added. Read effective values through
+  /// <see cref="Api.Map.LevelMapQueries.ResolveDegeneration"/>.
+  /// </summary>
+  public float? Degeneration { get; set; }
 }

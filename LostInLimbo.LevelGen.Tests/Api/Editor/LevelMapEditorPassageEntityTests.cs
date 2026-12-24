@@ -144,7 +144,7 @@ public sealed class LevelMapEditorPassageEntityTests
       var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 1f);
 
       // Act: Add the prop with a rotation.
-      var id = editor.AddEntity(Prop with { Rotation = rotation });
+      var id = editor.AddEntity(Prop with { Rotation = rotation, Variant = 2 });
 
       // Assert: Id 1, fields copied, type stored.
       var entity = Assert.Single(editor.Map.Entities);
@@ -153,6 +153,21 @@ public sealed class LevelMapEditorPassageEntityTests
       Assert.Equal(CrateType, entity.Type);
       Assert.Equal((Prop.Anchor, Prop.Position, rotation, EnMount.None), (entity.Anchor, entity.Position, entity.Rotation, entity.Mount));
       Assert.Null(entity.PoiId);
+      Assert.Equal(2, entity.Variant);
+    }
+
+    [Fact]
+    public void AddEntity_VariantNegativeOrOnAReserve_ThrowsArgumentException()
+    {
+      // Arrange: Editor with owned cells.
+      var editor = NewEditor();
+
+      // Act/Assert: Refused for the variant; a reservation without one and the first variant of a prop are fine.
+      Assert.Contains("Variant", EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(Prop with { Variant = -1 })).Message);
+      var reserve = Prop with { Kind = EnEntityKind.Reserve };
+      Assert.Contains("Variant", EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(reserve with { Variant = 0 })).Message);
+      editor.AddEntity(Prop with { Variant = 0 });
+      Assert.Equal(0, editor.Map.Entities[0].Variant);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Api.Theme;
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result;
@@ -277,6 +278,24 @@ public sealed class WorldCopyTests
     copy.Meta.Config = null;
     Assert.NotNull(source.Meta.Props);
     Assert.NotNull(source.Meta.Config);
+  }
+
+  [Fact]
+  public void Copy_SharesTheCatalog()
+  {
+    // Arrange: A world with a catalog, which never changes.
+    var source = PopulatedWorld();
+    source.Meta.Catalog = DebugThemeCatalog.Create();
+
+    // Act: Copy it, also with the revisions reset.
+    var copy = WorldCopy.Copy(source);
+    var reset = WorldCopy.CopyWithRevisionsReset(source);
+
+    // Assert: All three have the same one; replacing the copy's leaves the source alone.
+    Assert.Same(source.Meta.Catalog, copy!.Meta.Catalog);
+    Assert.Same(source.Meta.Catalog, reset!.Meta.Catalog);
+    copy.Meta.Catalog = null;
+    Assert.NotNull(source.Meta.Catalog);
   }
 
   [Fact]

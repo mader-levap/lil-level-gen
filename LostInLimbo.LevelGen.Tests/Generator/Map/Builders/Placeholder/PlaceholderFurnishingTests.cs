@@ -18,6 +18,11 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using static LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder.PlaceholderFurnishing;
 using static LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder.PlaceholderRoom;
+using static LostInLimbo.LevelGen.Internal.Theme.Debug.DebugItems;
+using static LostInLimbo.LevelGen.Internal.Theme.Debug.DebugOpenings;
+using static LostInLimbo.LevelGen.Internal.Theme.Debug.DebugStructure;
+using LostInLimbo.LevelGen.Api.Theme;
+using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Placeholder;
@@ -38,7 +43,7 @@ public sealed class PlaceholderFurnishingTests
   /// <summary>A completed placeholder world for a world seed.</summary>
   private static LilWorld CompletedWorld(long seed)
   {
-    var world = new LilWorld();
+    var world = MapRunHelpers.NewWorld();
     var generator = new MapGenerator(CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = seed } }, world,
       new MapBuilderPlaceholder(), name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null);
     MapRunHelpers.RunToCompletion(generator);
@@ -57,7 +62,7 @@ public sealed class PlaceholderFurnishingTests
     Action<LevelMapEditor, RoomLayout>? beforeFurnish = null, LilPoint origin = default)
   {
     var map = new LilMap();
-    var context = new MapBuildContext(map, CnfLevelGeneration.Default, new LilStats(), seed);
+    var context = new MapBuildContext(map, CnfLevelGeneration.Default, new LilStats(), seed, DebugThemeCatalog.Shared);
     var editor = context.Editor;
     var spaceId = editor.AddSpace();
     var areaId = editor.AddArea(new LilAreaSpec { SpaceId = spaceId, Tags = [MapBuilderPlaceholder.InsideTag] });
@@ -71,7 +76,7 @@ public sealed class PlaceholderFurnishingTests
   }
 
   /// <summary>Key prefix of the path reservation types.</summary>
-  private static readonly string PathKeyPrefix = PlaceholderFurnishing.KeyPrefix + PathKeeper.KeyPrefix;
+  private static readonly string PathKeyPrefix = DebugKeys.EntityPrefix + PathKeeper.KeyPrefix;
 
   /// <summary>Type key of an entity.</summary>
   private static string KeyOf(LilMap map, LilEntity entity) => map.Strings[map.EntityTypes[entity.Type].Key];
@@ -79,8 +84,32 @@ public sealed class PlaceholderFurnishingTests
   /// <summary>Whether an entity is a path reservation (these have no item definition).</summary>
   private static bool IsPath(LilMap map, LilEntity entity) => KeyOf(map, entity).StartsWith(PathKeyPrefix, StringComparison.Ordinal);
 
-  /// <summary>Live entities of items (path reservations left out).</summary>
-  private static List<LilEntity> Entities(LilMap map) => map.Entities.Where(entity => !entity.Removed && !IsPath(map, entity)).ToList();
+  /// <summary>Live entities other than reservations.</summary>
+  private static List<LilEntity> Entities(LilMap map) => map.Entities.Where(entity => !entity.Removed && entity.Kind != EnEntityKind.Reserve).ToList();
+
+  /// <summary>Live reservations whose type key starts with a text.</summary>
+  private static List<LilEntity> Reservations(LilMap map, string keyStart) =>
+    map.Entities.Where(entity => !entity.Removed && entity.Kind == EnEntityKind.Reserve && KeyOf(map, entity).StartsWith(keyStart, StringComparison.Ordinal)).ToList();
+
+  /// <summary>Start of the type keys of the reservations beside doors.</summary>
+  private const string DoorClearanceStart = "reserve.clearance.cells.";
+
+  /// <summary>Start of the type keys of the reservations beside an item, or beside any.</summary>
+  private static string ItemClearanceStart(string itemKey = DebugKeys.EntityPrefix) => "reserve.clearance." + itemKey;
+
+  /// <summary>Entity types of the items, by their key.</summary>
+  private static readonly Dictionary<string, LilEntityType> Types = ItemTypes();
+
+  /// <summary>Entity type of an item.</summary>
+  private static LilEntityType TypeOf(ItemDef item) => Types[item.Key];
+
+  /// <summary>Add every item's type to an empty map.</summary>
+  private static Dictionary<string, LilEntityType> ItemTypes()
+  {
+    var map = new LilMap();
+    var editor = new LevelMapEditor(map, 0);
+    return Items.ToDictionary(item => item.Key, item => map.EntityTypes[CatalogEntries.AddEntityType(editor, DebugThemeCatalog.Shared, item.Key)]);
+  }
 
   /// <summary>Live path reservations.</summary>
   private static List<LilEntity> Paths(LilMap map) => map.Entities.Where(entity => !entity.Removed && IsPath(map, entity)).ToList();
@@ -89,12 +118,12 @@ public sealed class PlaceholderFurnishingTests
   private static ItemDef ItemOf(LilMap map, LilEntity entity)
   {
     var key = map.Strings[map.EntityTypes[entity.Type].Key];
-    return Items.Single(item => item.FullKey == key);
+    return Items.Single(item => item.Key == key);
   }
 
   /// <summary>Live entities of an item (by type key, so entities of other types are fine).</summary>
   private static List<LilEntity> EntitiesOf(LilMap map, params ItemDef[] items) =>
-    Entities(map).Where(entity => items.Any(item => item.FullKey == map.Strings[map.EntityTypes[entity.Type].Key])).ToList();
+    Entities(map).Where(entity => items.Any(item => item.Key == map.Strings[map.EntityTypes[entity.Type].Key])).ToList();
 
   /// <summary>Footprint of an entity.</summary>
   private static LilBox Footprint(LilMap map, LilEntity entity) => EntityFootprint.Cells(entity, map.EntityTypes[entity.Type]);
@@ -142,18 +171,20 @@ public sealed class PlaceholderFurnishingTests
       // Arrange: A completed map.
       var map = CompletedWorld(0).Map;
 
-      // Act: The debug entity types by key.
-      var types = map.EntityTypes.Skip(1).Where(type => !map.Strings[type.Key].StartsWith(PathKeyPrefix, StringComparison.Ordinal))
+      // Act: The entity types that aren't reservations, by key.
+      var types = map.EntityTypes.Skip(1).Where(type => !map.Strings[type.Key].Contains("reserve.", StringComparison.Ordinal))
         .ToDictionary(type => map.Strings[type.Key]);
 
-      // Assert: Exactly the items, with their boxes, occupancy, surfaces and rest faces.
+      // Assert: Exactly the items, with the boxes, occupancy and surfaces of their assets.
       Assert.True(types.Count == Items.Count, $"Types: {string.Join(", ", types.Keys)}.");
       foreach (var item in Items)
       {
-        Assert.True(types.TryGetValue(item.FullKey, out var type), $"Missing type {item.FullKey}.");
-        Assert.True((type!.BoxMin, type.BoxMax, type.Occupancy, type.RestFaces) == (item.BoxMin, item.BoxMax, item.Occupancy, item.RestFaces),
-          $"{item.FullKey}: {type.BoxMin}..{type.BoxMax} {type.Occupancy} {type.RestFaces}.");
-        Assert.True(type.Surfaces.SequenceEqual(item.Surfaces), $"{item.FullKey}: surfaces {string.Join(", ", type.Surfaces)}.");
+        Assert.True(types.TryGetValue(item.Key, out var type), $"Missing type {item.Key}.");
+        var asset = DebugThemeCatalog.Shared.Assets.Assets[item.Key];
+        Assert.True((type!.BoxMin, type.BoxMax, type.Occupancy) == (asset.BoxMin, asset.BoxMax, asset.Occupancy),
+          $"{item.Key}: {type.BoxMin}..{type.BoxMax} {type.Occupancy}.");
+        Assert.True(type.Surfaces.Select(surface => (surface.Min, surface.Max, surface.Face)).SequenceEqual(asset.Surfaces.Select(surface => (surface.Min, surface.Max, surface.Face))),
+          $"{item.Key}: surfaces {string.Join(", ", type.Surfaces)}.");
       }
     }
 
@@ -162,15 +193,15 @@ public sealed class PlaceholderFurnishingTests
     {
       // Arrange/Act/Assert: The table has its top; the bookcase four 0.4 m compartments and its top; the book its cover,
       // offered while it lies; only surface items may be carried (book lying or on its edge, vase upright).
-      Assert.True(Table.Surfaces.Count == 1 && Table.Surfaces[0].IsOpenAbove && Table.Surfaces[0].Min.Z == Table.BoxMax.Z, "Table top.");
-      Assert.True(Bookcase.Surfaces.Count == 5
-        && Bookcase.Surfaces.Take(4).All(surface => MathF.Abs(surface.Max.Z - surface.Min.Z - CompartmentHeight) <= Tolerance)
-        && Bookcase.Surfaces[4].IsOpenAbove && Bookcase.Surfaces[4].Min.Z == Bookcase.BoxMax.Z, "Bookcase compartments and top.");
-      Assert.True(Book.Surfaces.Count == 1 && Book.Surfaces[0].IsOpenAbove && Book.Surfaces[0].Face == EnRestFaces.Bottom
-        && Book.Surfaces[0].Min.Z == Book.BoxMax.Z, "Book cover.");
-      Assert.True(Items.Except([Table, Bookcase, Book]).All(item => item.Surfaces.Count == 0), "Only the table, the bookcase and the book have surfaces.");
-      Assert.True((Book.RestFaces, Vase.RestFaces) == (EnRestFaces.Bottom | EnRestFaces.XMinus, EnRestFaces.Bottom), "Rest faces of book and vase.");
-      Assert.True(Items.Except(SurfaceItems).All(item => item.RestFaces == EnRestFaces.None), "Only surface items may be carried.");
+      Assert.True(TypeOf(Table).Surfaces.Count == 1 && TypeOf(Table).Surfaces[0].IsOpenAbove && TypeOf(Table).Surfaces[0].Min.Z == TypeOf(Table).BoxMax.Z, "Table top.");
+      Assert.True(TypeOf(Bookcase).Surfaces.Count == 5
+        && TypeOf(Bookcase).Surfaces.Take(4).All(surface => MathF.Abs(surface.Max.Z - surface.Min.Z - CompartmentHeight) <= Tolerance)
+        && TypeOf(Bookcase).Surfaces[4].IsOpenAbove && TypeOf(Bookcase).Surfaces[4].Min.Z == TypeOf(Bookcase).BoxMax.Z, "Bookcase compartments and top.");
+      Assert.True(TypeOf(Book).Surfaces.Count == 1 && TypeOf(Book).Surfaces[0].IsOpenAbove && TypeOf(Book).Surfaces[0].Face == EnRestFaces.Bottom
+        && TypeOf(Book).Surfaces[0].Min.Z == TypeOf(Book).BoxMax.Z, "Book cover.");
+      Assert.True(Items.Except([Table, Bookcase, Book]).All(item => TypeOf(item).Surfaces.Count == 0), "Only the table, the bookcase and the book have surfaces.");
+      Assert.True((TypeOf(Book).RestFaces, TypeOf(Vase).RestFaces) == (EnRestFaces.Bottom | EnRestFaces.XMinus, EnRestFaces.Bottom), "Rest faces of book and vase.");
+      Assert.True(Items.Except(SurfaceItems).All(item => TypeOf(item).RestFaces == EnRestFaces.None), "Only surface items may be carried.");
       Assert.True(SurfaceItems.All(item => item.Placement == EnItemPlacement.OnSurface), "Surface items are placed on surfaces.");
     }
 
@@ -178,13 +209,11 @@ public sealed class PlaceholderFurnishingTests
     public void Boxes_FollowPivotRules()
     {
       // Arrange/Act/Assert: Floor items pivot at the bottom center, wall items at the back center, the ceiling lamp at the
-      // top center; the clearance fills its two cells inset 0.15 m.
-      Assert.True((Table.BoxMin, Table.BoxMax) == (new Vector3(-0.8f, -0.4f, 0), new Vector3(0.8f, 0.4f, 0.75f)), "Table box.");
-      Assert.True((Painting.BoxMin, Painting.BoxMax) == (new Vector3(-0.4f, 0, -0.3f), new Vector3(0.4f, 0.05f, 0.3f)), "Painting box.");
-      Assert.True((LampCeiling.BoxMin, LampCeiling.BoxMax) == (new Vector3(-0.25f, -0.25f, -0.4f), new Vector3(0.25f, 0.25f, 0)), "Ceiling lamp box.");
-      Assert.True(Near(DoorClearance.BoxMin, new Vector3(-0.35f, -0.35f, 0.15f)) && Near(DoorClearance.BoxMax, new Vector3(0.35f, 0.35f, 1.85f)),
-        $"Clearance box {DoorClearance.BoxMin}..{DoorClearance.BoxMax}.");
-      Assert.True(Items.All(item => item.FullKey.StartsWith("debug.ent.", StringComparison.Ordinal)), "Every key has the debug prefix.");
+      // top center.
+      Assert.True((TypeOf(Table).BoxMin, TypeOf(Table).BoxMax) == (new Vector3(-0.8f, -0.4f, 0), new Vector3(0.8f, 0.4f, 0.75f)), "Table box.");
+      Assert.True((TypeOf(Painting).BoxMin, TypeOf(Painting).BoxMax) == (new Vector3(-0.4f, 0, -0.3f), new Vector3(0.4f, 0.05f, 0.3f)), "Painting box.");
+      Assert.True((TypeOf(LampCeiling).BoxMin, TypeOf(LampCeiling).BoxMax) == (new Vector3(-0.25f, -0.25f, -0.4f), new Vector3(0.25f, 0.25f, 0)), "Ceiling lamp box.");
+      Assert.True(Items.All(item => item.Key.StartsWith("debug.ent.", StringComparison.Ordinal)), "Every key has the debug prefix.");
     }
   }
 
@@ -337,7 +366,7 @@ public sealed class PlaceholderFurnishingTests
           Anchor = cell, Rotation = Quaternion.Identity,
         });
       }
-      var type = editor.AddEntityType(new LilEntityTypeSpec { Key = Spawn.FullKey, BoxMin = Spawn.BoxMin, BoxMax = Spawn.BoxMax, Occupancy = Spawn.Occupancy });
+      var type = editor.AddEntityType(new LilEntityTypeSpec { Key = Spawn.Key, BoxMin = TypeOf(Spawn).BoxMin, BoxMax = TypeOf(Spawn).BoxMax, Occupancy = TypeOf(Spawn).Occupancy });
       var spec = new LilEntitySpec
       {
         Kind = EnEntityKind.Spawn, Type = type, SpaceId = TestMaps.Paths.Space, Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 4),
@@ -454,28 +483,40 @@ public sealed class PlaceholderFurnishingTests
     {
       foreach (var seed in Enumerable.Range(0, 50))
       {
-        // Arrange: A completed map, and per door the two room cells in front of it.
+        // Arrange: A completed map, and per door the two cells on each side of it.
         var map = CompletedWorld(seed).Map;
-        var room = Room(map);
-        var expected = map.Openings.Where(opening => !opening.Removed && opening.Kind == EnOpeningKind.Doorway).Select(opening =>
-        {
-          var door = opening.Rect;
-          var isMinus = door.Plane == (door.Axis == EnDimension.X ? room.Min.X : room.Min.Y);
-          var inner = isMinus ? door.Plane : door.Plane - 1;
-          var floorCell = door.Axis == EnDimension.X ? new LilPoint(inner, door.MinU, room.Min.Z) : new LilPoint(door.MinU, inner, room.Min.Z);
-          return new LilBox(floorCell, new LilPoint(1, 1, 2));
-        }).ToList();
+        var doors = map.Openings.Where(opening => !opening.Removed && opening.Kind == EnOpeningKind.Doorway).ToList();
+        var expected = doors.SelectMany(door => new[] { door.Rect.GetCells(EnFaceSide.A), door.Rect.GetCells(EnFaceSide.B) }).ToList();
 
-        // Act: The door clearances.
-        var reserves = EntitiesOf(map, DoorClearance);
+        // Act: The door clearances, and those bound to each door.
+        var reserves = Reservations(map, DoorClearanceStart);
+        var bound = doors.Select(door => LevelMapQueries.GetLinks(map, LilMapObjectRef.Opening(door.Id))
+          .Where(link => link.Kind == EnObjectLinkKind.Bound).Select(link => Footprint(map, map.Entities[link.B.Id - 1])).ToHashSet()).ToList();
 
-        // Assert: One door clearance per door, together covering exactly those cells; no non-reservation body's footprint reaches them.
-        Assert.True(reserves.Count == expected.Count, $"Seed {seed}: {reserves.Count} door clearances for {expected.Count} doors.");
-        Assert.True(reserves.All(reserve => reserve.Kind == EnEntityKind.Reserve), $"Seed {seed}: a door clearance is not a reservation.");
+        // Assert: One per door and side, covering exactly those cells and bound to its door; no other body's footprint reaches them.
+        Assert.True(reserves.Count == expected.Count, $"Seed {seed}: {reserves.Count} door clearances for {doors.Count} doors.");
         var footprints = reserves.Select(reserve => Footprint(map, reserve)).ToHashSet();
         Assert.True(footprints.SetEquals(expected), $"Seed {seed}: footprints {string.Join(", ", footprints)}, expected {string.Join(", ", expected)}.");
+        for (var index = 0; index < doors.Count; index++)
+          Assert.True(bound[index].SetEquals(expected.Skip(2 * index).Take(2)), $"Seed {seed}: door {doors[index].Rect} is bound to {string.Join(", ", bound[index])}.");
         foreach (var box in expected) AssertNoBodyIn(map, box, $"Seed {seed}: the door clearance at {box}");
       }
+    }
+
+    [Fact]
+    public void RemovingDoor_RemovesItsClearances()
+    {
+      // Arrange: A completed map, its door and a fresh editor.
+      var map = CompletedWorld(0).Map;
+      var door = map.Openings.First(opening => opening.Kind == EnOpeningKind.Doorway);
+      var reserves = LevelMapQueries.GetLinks(map, LilMapObjectRef.Opening(door.Id)).Select(link => link.B).ToList();
+
+      // Act: Remove the door.
+      var removed = new LevelMapEditor(map, 0).RemoveOpening(door.Id);
+
+      // Assert: The door and both clearances are gone, nothing else.
+      Assert.True(reserves.Count == 2, $"{reserves.Count} clearances.");
+      Assert.True(removed.ToHashSet().SetEquals(reserves.Append(LilMapObjectRef.Opening(door.Id))), $"Removed: {string.Join(", ", removed)}.");
     }
 
     [Fact]
@@ -488,7 +529,7 @@ public sealed class PlaceholderFurnishingTests
         var map = CompletedWorld(seed).Map;
         var room = Room(map);
         var climb = map.Features.SingleOrDefault(feature => !feature.Removed);
-        var reserves = EntitiesOf(map, StairsClearance, LadderClearance);
+        var reserves = Reservations(map, StairsClearance.Key).Concat(Reservations(map, LadderClearance.Key)).ToList();
         if (climb is null)
         {
           Assert.True(reserves.Count == 0, $"Seed {seed}: a climb clearance without a climb.");
@@ -512,9 +553,8 @@ public sealed class PlaceholderFurnishingTests
 
         // Assert: One clearance of the climb's kind, footprint exactly those cells, bound to the climb.
         var reserve = Assert.Single(reserves);
-        var item = climb.Kind == EnFeatureKind.Stairs ? StairsClearance : LadderClearance;
-        Assert.True(ItemOf(map, reserve) == item && reserve.Kind == EnEntityKind.Reserve,
-          $"Seed {seed}: clearance {ItemOf(map, reserve).Key} for a {climb.Kind}.");
+        var key = climb.Kind == EnFeatureKind.Stairs ? StairsClearance.Key : LadderClearance.Key;
+        Assert.True(KeyOf(map, reserve) == key, $"Seed {seed}: clearance {KeyOf(map, reserve)} for a {climb.Kind}.");
         Assert.True(Footprint(map, reserve) == expected, $"Seed {seed}: footprint {Footprint(map, reserve)}, expected {expected}.");
         var links = LevelMapQueries.GetLinks(map, LilMapObjectRef.Entity(reserve.Id));
         Assert.True(links.Count == 1 && links[0].Kind == EnObjectLinkKind.Bound
@@ -530,15 +570,12 @@ public sealed class PlaceholderFurnishingTests
       Assert.True(climbs.SetEquals([EnFeatureKind.Stairs, EnFeatureKind.Ladder]), $"Climbs seen: {string.Join(", ", climbs)}.");
     }
 
-    /// <summary>An item with a front clearance, by key.</summary>
-    private static ItemDef WithClearance(string key) => Items.Single(item => item.Key == key && item.FrontClearance != null);
-
     [Theory]
-    [InlineData("wardrobe")]
-    [InlineData("bookcase")]
+    [InlineData(DebugKeys.Wardrobe)]
+    [InlineData(DebugKeys.Bookcase)]
     public void ItemWithClearance_HasFrontClearance(string key)
     {
-      var item = WithClearance(key);
+      var item = Items.Single(candidate => candidate.Key == key);
       var found = 0;
       foreach (var seed in Enumerable.Range(0, 100))
       {
@@ -547,7 +584,7 @@ public sealed class PlaceholderFurnishingTests
 
         // Act: Its items (wardrobes or bookcases) and their clearances.
         var placed = EntitiesOf(map, item);
-        var clearances = EntitiesOf(map, item.FrontClearance!);
+        var clearances = Reservations(map, ItemClearanceStart(key));
         found += placed.Count;
 
         // Assert: One clearance per item, covering the two cells in front of it (rows 0–1), free of bodies. Two
@@ -559,7 +596,7 @@ public sealed class PlaceholderFurnishingTests
         {
           var forward = Vector3.Transform(Vector3.UnitY, wardrobe.Rotation);
           var front = new LilPoint(wardrobe.Anchor.X + (int)MathF.Round(forward.X), wardrobe.Anchor.Y + (int)MathF.Round(forward.Y), wardrobe.Anchor.Z);
-          return new LilBox(front, new LilPoint(1, 1, ClearanceHeight));
+          return new LilBox(front, new LilPoint(1, 1, 2));
         }).OrderBy(box => box.ToString(), StringComparer.Ordinal).ToList();
         var footprints = clearances.Select(entity => Footprint(map, entity)).OrderBy(box => box.ToString(), StringComparer.Ordinal).ToList();
         Assert.True(fronts.SequenceEqual(footprints), $"Seed {seed}: fronts {string.Join(", ", fronts)}, clearances {string.Join(", ", footprints)}.");
@@ -571,12 +608,12 @@ public sealed class PlaceholderFurnishingTests
     }
 
     [Theory]
-    [InlineData("wardrobe")]
-    [InlineData("bookcase")]
+    [InlineData(DebugKeys.Wardrobe)]
+    [InlineData(DebugKeys.Bookcase)]
     public void ItemWithClearance_IsBoundToItsOwnClearance(string key)
     {
-      var item = WithClearance(key);
-      var withClearance = Items.Where(other => other.FrontClearance != null).ToArray();
+      var item = Items.Single(candidate => candidate.Key == key);
+      ItemDef[] withClearance = [Wardrobe, Bookcase];
       var found = 0;
       foreach (var seed in Enumerable.Range(0, 100))
       {
@@ -596,18 +633,18 @@ public sealed class PlaceholderFurnishingTests
           Assert.True(link.Kind == EnObjectLinkKind.Bound && link.A == LilMapObjectRef.Entity(owner.Id) && link.B.Kind == EnMapObjectKind.Entity,
             $"Seed {seed}: {key} {owner.Id} link {link}.");
           var clearance = map.Entities[link.B.Id - 1];
-          Assert.True(ItemOf(map, clearance) == item.FrontClearance, $"Seed {seed}: {key} {owner.Id} is bound to entity {clearance.Id}, not its clearance.");
+          Assert.True(KeyOf(map, clearance).StartsWith(ItemClearanceStart(key), StringComparison.Ordinal), $"Seed {seed}: {key} {owner.Id} is bound to entity {clearance.Id}, not its clearance.");
           Assert.True(LevelMapQueries.GetLinks(map, LilMapObjectRef.Entity(clearance.Id)).Count == 1,
             $"Seed {seed}: clearance {clearance.Id} has more than one link.");
         }
 
-        // Assert: No other bound link between entities than those of items with clearances; the rest bind the climb.
+        // Assert: No other bound link between entities than those of items with clearances; the rest bind the climb and the doors.
         var bound = MapObjects.Live(map.ObjectLinks).Where(link => link.Kind == EnObjectLinkKind.Bound).ToList();
         var linked = bound.Count(link => link.A.Kind == EnMapObjectKind.Entity && link.B.Kind == EnMapObjectKind.Entity);
         Assert.True(linked == EntitiesOf(map, withClearance).Count,
           $"Seed {seed}: {linked} links for {EntitiesOf(map, withClearance).Count} items with clearances.");
-        Assert.True(bound.Count - linked == bound.Count(link => link.A.Kind == EnMapObjectKind.Feature || link.B.Kind == EnMapObjectKind.Feature),
-          $"Seed {seed}: a bound link joins neither two entities nor the climb.");
+        Assert.True(bound.Count - linked == bound.Count(link => link.A.Kind is EnMapObjectKind.Feature or EnMapObjectKind.Opening || link.B.Kind == EnMapObjectKind.Feature),
+          $"Seed {seed}: a bound link joins neither two entities nor the climb nor a door.");
       }
 
       // Assert: The seeds placed the item at all.
@@ -711,7 +748,7 @@ public sealed class PlaceholderFurnishingTests
 
           // Assert: A one-cell-wide reservation whose key names its length and height.
           Assert.True(path.Kind == EnEntityKind.Reserve && Math.Min(footprint.Size.X, footprint.Size.Y) == 1
-            && KeyOf(map, path) == PathKeeper.TypeKey(PlaceholderFurnishing.KeyPrefix, length, footprint.Size.Z),
+            && KeyOf(map, path) == PathKeeper.TypeKey(DebugKeys.EntityPrefix, length, footprint.Size.Z),
             $"Seed {seed}: {path.Kind} {KeyOf(map, path)} over {footprint}.");
         }
       }
@@ -766,7 +803,7 @@ public sealed class PlaceholderFurnishingTests
             editor.AddOpening(new LilOpeningSpec
             {
               SpaceId = space.Id, Rect = new LilFaceRect(wall.Axis, wall.Plane, column.U, z, 1, 1), Kind = EnOpeningKind.Window,
-              Inset = new LilInset(WindowInset, WindowInset, WindowInset, WindowInset), PassableFrom = EnOpeningPass.Both,
+              Inset = new LilInset(WindowFrameWidth, WindowFrameWidth, WindowFrameWidth, WindowFrameWidth), PassableFrom = EnOpeningPass.Both,
             });
           }
         });
@@ -794,9 +831,12 @@ public sealed class PlaceholderFurnishingTests
     [Fact]
     public void FloorFurnitureWeights_AreChairTableWardrobeBookcaseFromPropWeights()
     {
-      // Act/Assert: Derived from PropWeights, in its order, with its weights.
-      Assert.True(FloorFurnitureWeights.SequenceEqual([(Chair, 3), (Table, 2), (Wardrobe, 1), (Bookcase, 1)]),
-        $"Weights: {string.Join(", ", FloorFurnitureWeights.Select(entry => $"{entry.Item.Key} {entry.Weight}"))}.");
+      // Act: The furniture, by the types' occupancy.
+      var furniture = FloorFurniture(item => TypeOf(item).Occupancy);
+
+      // Assert: Derived from PropWeights, in its order, with its weights.
+      Assert.True(furniture.SequenceEqual([(Chair, 3), (Table, 2), (Wardrobe, 1), (Bookcase, 1)]),
+        $"Weights: {string.Join(", ", furniture.Select(entry => $"{entry.Item.Key} {entry.Weight}"))}.");
     }
 
     [Fact]
@@ -840,7 +880,7 @@ public sealed class PlaceholderFurnishingTests
         });
 
         // Act: The floor furniture (by type key: the test blocks are no debug item).
-        var keys = Furniture.Select(item => item.FullKey).ToHashSet();
+        var keys = Furniture.Select(item => item.Key).ToHashSet();
         var furniture = Entities(map).Where(entity => keys.Contains(map.Strings[map.EntityTypes[entity.Type].Key])).ToList();
 
         // Assert: Exactly one piece, covering the free corner.
@@ -850,7 +890,7 @@ public sealed class PlaceholderFurnishingTests
         // Assert: Never a wardrobe or bookcase (the blocks fill the cells in front of the corner), and its clearance is not left
         // behind either: the item and its reservation are placed together or not at all.
         Assert.True(EntitiesOf(map, Wardrobe, Bookcase).Count == 0, $"Seed {seed}: a wardrobe or bookcase stands in the corner with its front blocked.");
-        Assert.True(EntitiesOf(map, WardrobeClearance, BookcaseClearance).Count == 0, $"Seed {seed}: a clearance was left without its item.");
+        Assert.True(Reservations(map, ItemClearanceStart()).Count == 0, $"Seed {seed}: a clearance was left without its item.");
       }
     }
   }
@@ -915,7 +955,7 @@ public sealed class PlaceholderFurnishingTests
         // Arrange/Act: A furnished square room.
         var (map, _) = FurnishedRoom(size, size, seed);
         var floorProps = EntitiesOf(map, FloorProps).Select(entity => ItemOf(map, entity)).ToList();
-        var area = floorProps.Sum(FloorArea);
+        var area = floorProps.Sum(item => FloorArea(TypeOf(item)));
         // A group of small pictures on one face counts once.
         var wallEntities = EntitiesOf(map, WallItems);
         var wallItems = wallEntities.Count(entity => ItemOf(map, entity) != Picture)
@@ -942,8 +982,8 @@ public sealed class PlaceholderFurnishingTests
           $"{cells} cells: {MinPropArea(cells)}..{MaxPropArea(cells)}, expected {min}..{max}.");
 
       // Assert: Floor area per item, and the wall item cap of a 4 × 4 room.
-      Assert.True((FloorArea(Chair), FloorArea(Table), FloorArea(Carpet), FloorArea(Wardrobe)) == (1, 2, 4, 1),
-        $"Areas: chair {FloorArea(Chair)}, table {FloorArea(Table)}, carpet {FloorArea(Carpet)}, wardrobe {FloorArea(Wardrobe)}.");
+      Assert.True((FloorArea(TypeOf(Chair)), FloorArea(TypeOf(Table)), FloorArea(TypeOf(Carpet)), FloorArea(TypeOf(Wardrobe))) == (1, 2, 4, 1),
+        $"Areas: chair {FloorArea(TypeOf(Chair))}, table {FloorArea(TypeOf(Table))}, carpet {FloorArea(TypeOf(Carpet))}, wardrobe {FloorArea(TypeOf(Wardrobe))}.");
       Assert.True(WallItemCap(new LilBox(new LilPoint(0, 0, 0), new LilPoint(4, 4, 3))) == 4, "Wall item cap of a 4 × 4 room.");
     }
   }
@@ -1012,7 +1052,7 @@ public sealed class PlaceholderFurnishingTests
     [Fact]
     public void Pictures_StayInTheirCellBesideAnOpening_AndMayReachPastItElsewhere()
     {
-      var half = (Picture.BoxMax.X - Picture.BoxMin.X) / 2;
+      var half = (TypeOf(Picture).BoxMax.X - TypeOf(Picture).BoxMin.X) / 2;
       var kept = new HashSet<(EnMount Mount, int Step)>();
       var reaching = new HashSet<(EnMount Mount, int Step)>();
       foreach (var (sizeX, sizeY) in Sizes)
@@ -1129,7 +1169,7 @@ public sealed class PlaceholderFurnishingTests
         }
 
       // Assert: The sweep had pictures that end exactly at a frame, so the frames were in the way.
-      Assert.True(touching.Contains(Picture.FullKey), $"Touching a frame: {string.Join(", ", touching)}.");
+      Assert.True(touching.Contains(Picture.Key), $"Touching a frame: {string.Join(", ", touching)}.");
     }
 
     [Theory]
@@ -1165,7 +1205,7 @@ public sealed class PlaceholderFurnishingTests
       {
         // Assert: Only the carpet's inner box is smaller than its box, by half the thick wall on X and Y.
         var key = map.Strings[type.Key];
-        var clip = key == Carpet.FullKey ? new Vector3(ThickWallThickness / 2, ThickWallThickness / 2, 0f) : Vector3.Zero;
+        var clip = key == Carpet.Key ? new Vector3(ThickWallThickness / 2, ThickWallThickness / 2, 0f) : Vector3.Zero;
         Assert.True(type.InnerMin == type.BoxMin + clip && type.InnerMax == type.BoxMax - clip, $"{key}: inner {type.InnerMin}..{type.InnerMax}.");
       }
     }
@@ -1241,13 +1281,10 @@ public sealed class PlaceholderFurnishingTests
             case EnItemPlacement.Ceiling:
               Assert.True(entity.Mount == EnMount.Ceiling && entity.Anchor.Z == room.Max.Z - 1, $"{what}: not in the top layer.");
               break;
-            case EnItemPlacement.Reserve:
-              Assert.True(entity.Mount == EnMount.None, $"{what}: a reservation is not mounted.");
-              break;
             case EnItemPlacement.OnSurface:
               Assert.True(entity.Mount == EnMount.None && entity.Support != 0, $"{what}: support {entity.Support}.");
               var support = map.Entities[entity.Support - 1];
-              Assert.True(ItemOf(map, support).Surfaces.Count > 0 && Footprint(map, support).Contains(entity.Anchor),
+              Assert.True(TypeOf(ItemOf(map, support)).Surfaces.Count > 0 && Footprint(map, support).Contains(entity.Anchor),
                 $"{what}: support {ItemOf(map, support).Key} with footprint {Footprint(map, support)}.");
               break;
           }
@@ -1344,13 +1381,13 @@ public sealed class PlaceholderFurnishingTests
           else if (map.EntityTypes[standing.Support.Type].Surfaces[standing.Surface].IsOpenAbove) onBookcaseTops++;
           else inCompartments++;
           if (ItemOf(map, entity) == Vase) vases++;
-          else if (standing.Height > Book.BoxMax.Z + Tolerance) standingBooks++;
+          else if (standing.Height > TypeOf(Book).BoxMax.Z + Tolerance) standingBooks++;
           else lying++;
         }
         var supports = EntitiesOf(map, Table, Bookcase);
-        surfaces += supports.Sum(support => ItemOf(map, support).Surfaces.Count);
+        surfaces += supports.Sum(support => TypeOf(ItemOf(map, support)).Surfaces.Count);
         bareSurfaces += supports.Sum(support =>
-          Enumerable.Range(0, ItemOf(map, support).Surfaces.Count).Count(index => !perSurface.ContainsKey((support.Id, index))));
+          Enumerable.Range(0, TypeOf(ItemOf(map, support)).Surfaces.Count).Count(index => !perSurface.ContainsKey((support.Id, index))));
         fullSurfaces += perSurface.Values.Count(count => count == MaxItemsPerSurface); // a book's cover gets one item at most
       }
 
@@ -1453,11 +1490,11 @@ public sealed class PlaceholderFurnishingTests
     {
       // Act/Assert: A book lies in 0.1 m and also stands in 0.3 m (0.25 m high); nothing fits in 0.03 m; the vase
       // needs its 0.45 m; within PositionEpsilon counts as fitting.
-      Assert.Equal([EnRestFaces.Bottom], FittingFaces(Book, 0.1f));
-      Assert.Equal([EnRestFaces.Bottom, EnRestFaces.XMinus], FittingFaces(Book, 0.3f));
-      Assert.Empty(FittingFaces(Book, 0.03f));
-      Assert.Empty(FittingFaces(Vase, CompartmentHeight));
-      Assert.Equal([EnRestFaces.Bottom], FittingFaces(Vase, 0.45f - MapTolerances.PositionEpsilon / 2));
+      Assert.Equal([EnRestFaces.Bottom], FittingFaces(TypeOf(Book), 0.1f));
+      Assert.Equal([EnRestFaces.Bottom, EnRestFaces.XMinus], FittingFaces(TypeOf(Book), 0.3f));
+      Assert.Empty(FittingFaces(TypeOf(Book), 0.03f));
+      Assert.Empty(FittingFaces(TypeOf(Vase), CompartmentHeight));
+      Assert.Equal([EnRestFaces.Bottom], FittingFaces(TypeOf(Vase), 0.45f - MapTolerances.PositionEpsilon / 2));
     }
 
     [Fact]

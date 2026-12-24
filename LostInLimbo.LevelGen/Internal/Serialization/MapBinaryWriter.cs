@@ -23,7 +23,7 @@ namespace LostInLimbo.LevelGen.Internal.Serialization;
 /// rest faces, key, surfaces). Entry 0 is written like any other.</item>
 /// <item>Space headers (removed, bounds).</item>
 /// <item>Areas, openings, features, passages, portals, entities, object links, pieces: fields in declaration order.</item>
-/// <item>Revision, then realized revision.</item>
+/// <item>Degeneration; revision, then realized revision.</item>
 /// <item>Grids, one block per space in list order: geometry chunks (key, then cells and faces), then
 /// owner chunks (key, then owners), then chunk revisions (key, revision). Chunks go in (Z, Y, X) key order;
 /// all-default chunks are skipped, so equal content gives equal bytes whatever the allocation history.</item>
@@ -105,6 +105,7 @@ internal static class MapBinaryWriter
     var pieces = Require(map.Pieces, "Map.Pieces");
     WriteList(writer, pieces, (itemWriter, piece) => WritePiece(itemWriter, Require(piece, "Map.Pieces item")));
     CheckRevisions(map);
+    writer.Write(map.Degeneration);
     writer.Write(map.Revision);
     writer.Write(map.RealizedRevision);
 
@@ -185,6 +186,8 @@ internal static class MapBinaryWriter
     WriteIntList(writer, Require(area.ChildIds, "LilMapArea.ChildIds"));
     WriteEnum(writer, area.State, "LilMapArea.State");
     writer.Write(area.Stage);
+    WriteFlag(writer, area.Degeneration.HasValue);
+    if (area.Degeneration is { } degeneration) writer.Write(degeneration);
   }
 
   /// <summary>Writes an opening's fields after <c>Removed</c>.</summary>
@@ -199,6 +202,11 @@ internal static class MapBinaryWriter
     WriteConditionList(writer, Require(opening.Locks, "LilOpening.Locks"), "LilOpening.Locks");
     WriteFlag(writer, opening.Secret);
     WriteEnum(writer, opening.PassableFrom, "LilOpening.PassableFrom");
+    writer.Write(opening.Asset);
+    WriteEnum(writer, opening.Front, "LilOpening.Front");
+    WriteFlag(writer, opening.Mirrored);
+    writer.Write(opening.DressingFront);
+    writer.Write(opening.DressingBack);
   }
 
   /// <summary>Writes a feature's fields after <c>Removed</c>.</summary>
@@ -258,6 +266,8 @@ internal static class MapBinaryWriter
     writer.Write(entity.Support);
     WriteFlag(writer, entity.PoiId.HasValue);
     if (entity.PoiId is { } poiId) WriteGuid(writer, poiId);
+    WriteFlag(writer, entity.Variant.HasValue);
+    if (entity.Variant is { } variant) writer.Write(variant);
   }
 
   /// <summary>Writes an object link.</summary>
@@ -398,7 +408,8 @@ internal static class MapBinaryWriter
       BinaryPrimitives.WriteUInt16LittleEndian(faceBytes, face.BoundaryType);
       BinaryPrimitives.WriteUInt16LittleEndian(faceBytes.Slice(2), face.FinishA);
       BinaryPrimitives.WriteUInt16LittleEndian(faceBytes.Slice(4), face.FinishB);
-      BinaryPrimitives.WriteInt32LittleEndian(faceBytes.Slice(6), face.Opening);
+      faceBytes[6] = face.Dominant switch { null => FaceDominantNone, EnFaceSide.A => FaceDominantA, _ => FaceDominantB };
+      BinaryPrimitives.WriteInt32LittleEndian(faceBytes.Slice(7), face.Opening);
     }
   }
 

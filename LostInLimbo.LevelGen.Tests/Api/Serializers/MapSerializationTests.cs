@@ -126,6 +126,7 @@ public sealed class MapSerializationTests
     writer.Write((byte)0);    // removed
     writer.Write((byte)0);    // no bounds
     for (var list = 0; list < 8; list++) writer.Write(0); // areas ... entities, object links, pieces
+    writer.Write(0f);         // degeneration
     writer.Write(revision);   // map revision
     writer.Write(realizedRevision);
     WriteChunks(writer, geometry);
@@ -567,6 +568,22 @@ public sealed class MapSerializationTests
 
     /// <summary>Number of seeded corruption trials.</summary>
     private const int FlipTrials = 500;
+
+    [Theory]
+    [InlineData(FaceDominantA, EnFaceSide.A)]
+    [InlineData(FaceDominantB, EnFaceSide.B)]
+    [InlineData(FaceDominantB + 1, null)]
+    public void Read_FaceDominantByte_IsASideOrRefused(byte value, EnFaceSide? side)
+    {
+      // Arrange: A geometry chunk whose first face has only this byte, right after its three table indexes.
+      var body = GeometryBody(null);
+      body[ChunkAddressing.CellsPerChunk * CellSize + 6] = value;
+      var data = WithMapPayload(HandMadeMap([new RawChunk(default, body)], []));
+
+      // Act/Assert: Read back, or refused when it is no side.
+      if (side is null) Assert.Throws<InvalidDataException>(() => Load(data));
+      else Assert.Equal(side, Load(data).Map.Spaces[0].GetFace(new LilFaceRef(default, EnDimension.X)).Dominant);
+    }
 
     [Fact]
     public void Read_OfTruncatedFixture_ThrowsOnlyInvalidDataException()

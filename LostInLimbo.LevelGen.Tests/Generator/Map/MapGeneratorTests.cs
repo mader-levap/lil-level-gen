@@ -9,8 +9,10 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map;
@@ -109,7 +111,7 @@ public sealed class MapGeneratorTests
     public void ExecuteStep_WithTestBuilder_CountsStepsAndLeavesMapEmpty()
     {
       // Arrange: Fresh world, test builder with three steps.
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var generator = TestBuilderGenerator(world, steps: 3);
 
       // Act: Run two steps.
@@ -117,20 +119,53 @@ public sealed class MapGeneratorTests
       var second = generator.ExecuteStep();
 
       // Assert: Both succeed, both are counted, and the map is untouched except for one revision per step and the
-      // realizer's keys interned at the root step.
+      // realizer's entries added at the root step.
       Assert.True(first.Outcome == EnGenerationOutcome.Success && second.Outcome == EnGenerationOutcome.Success,
         $"Outcomes: {first.Outcome}, {second.Outcome}.");
       Assert.True(world.Stats.Steps == 2, $"Steps: {world.Stats.Steps}.");
       var expected = new LilMap { Revision = 2 };
-      MapRealizerPlaceholder.InternKeys(new LevelMapEditor(expected, WorldSeed));
+      var editor = new LevelMapEditor(expected, WorldSeed);
+      RealizerEntries.AddTo(editor, world.Meta.Catalog!);
+      MapRealizerPlaceholder.InternKeys(editor);
       DeepAssert.Equal(expected, world.Map);
+    }
+
+    [Fact]
+    public void ExecuteStep_OfRoot_CopiesTheDegenerationIntoTheMap_OnlyOnce()
+    {
+      // Arrange: A probe run with a degeneration.
+      var world = MapRunHelpers.NewWorld();
+      var config = CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = WorldSeed, Degeneration = 25f } };
+      var builder = new ProbeBuilder();
+
+      // Act: The root step, then another step of a new generator with an edited config.
+      new MapGenerator(config, world, builder, _ => builder).ExecuteStep();
+      var afterRoot = world.Map.Degeneration;
+      var editor = new LevelMapEditor(world.Map, WorldSeed);
+      editor.AddSpace();
+      editor.AddArea(Area());
+      new MapGenerator(config with { General = config.General with { Degeneration = 99f } }, world, builder, _ => builder).ExecuteStep();
+
+      // Assert: The first value stays.
+      Assert.Equal(25f, afterRoot);
+      Assert.Equal(25f, world.Map.Degeneration);
+    }
+
+    [Fact]
+    public void ExecuteStep_WithoutACatalog_ThrowsInvalidOperationException()
+    {
+      // Arrange: A world without a catalog.
+      var generator = TestBuilderGenerator(new LilWorld(), steps: 3);
+
+      // Act/Assert: Builders can't do without one.
+      Assert.Throws<InvalidOperationException>(() => generator.ExecuteStep());
     }
 
     [Fact]
     public void IsComplete_WithTestBuilder_TurnsTrueExactlyAtConfiguredSteps()
     {
       // Arrange: Fresh world, test builder with three steps.
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var generator = TestBuilderGenerator(world, steps: 3);
       var completeAfter = new List<bool> { generator.IsComplete() };
 
@@ -149,7 +184,7 @@ public sealed class MapGeneratorTests
     public void EstimateProgress_WithTestBuilder_RisesFromZeroToOne()
     {
       // Arrange: Fresh world, test builder with four steps.
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var generator = TestBuilderGenerator(world, steps: 4);
       var progress = new List<float> { generator.EstimateProgress() };
 
@@ -176,7 +211,7 @@ public sealed class MapGeneratorTests
     public void ExecuteStep_OnEmptyMap_BuildsRoot()
     {
       // Arrange: Fresh world and a probe root builder.
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var builder = new ProbeBuilder();
 
       // Act: Run one step.
@@ -193,7 +228,7 @@ public sealed class MapGeneratorTests
     public void ExecuteStep_WithPlannedAreas_ExpandsShallowestFirstSeededByArea()
     {
       // Arrange: Root 1 expanded into planned child 2 (depth 1), and planned root 3 (depth 0).
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var editor = new LevelMapEditor(world.Map, WorldSeed);
       editor.AddSpace();
       editor.AddArea(Area());
@@ -217,7 +252,7 @@ public sealed class MapGeneratorTests
     public void ExecuteStep_AcrossSteps_ReusesOneEditor()
     {
       // Arrange: Two planned roots and a probe that records the editor of every context.
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var editor = new LevelMapEditor(world.Map, WorldSeed);
       editor.AddSpace();
       editor.AddArea(Area());
@@ -242,8 +277,8 @@ public sealed class MapGeneratorTests
       // Arrange: Two contexts over one map, neither given an editor source.
       var map = new LilMap();
       var config = CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = WorldSeed } };
-      var first = new MapBuildContext(map, config, new LilWorld().Stats, seed: 1);
-      var second = new MapBuildContext(map, config, new LilWorld().Stats, seed: 1);
+      var first = new MapBuildContext(map, config, new LilWorld().Stats, seed: 1, DebugThemeCatalog.Shared);
+      var second = new MapBuildContext(map, config, new LilWorld().Stats, seed: 1, DebugThemeCatalog.Shared);
 
       // Act: Ask the first context for its editor (again below), and the second once.
       var firstEditor = first.Editor;
@@ -259,7 +294,7 @@ public sealed class MapGeneratorTests
     public void ExecuteStep_WithAreaNamingUnknownBuilder_FailsBuild()
     {
       // Arrange: A planned area naming a builder that is not registered.
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var editor = new LevelMapEditor(world.Map, WorldSeed);
       editor.AddSpace();
       editor.AddArea(Area(builder: "nope"));
@@ -278,7 +313,7 @@ public sealed class MapGeneratorTests
     public void ExecuteStep_WhenBuilderLeavesAreaPlanned_FailsBuild()
     {
       // Arrange: A planned area whose builder does nothing to it.
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var editor = new LevelMapEditor(world.Map, WorldSeed);
       editor.AddSpace();
       editor.AddArea(Area());
@@ -296,7 +331,7 @@ public sealed class MapGeneratorTests
     public void DefaultCompletionAndProgress_FollowAreaStates()
     {
       // Arrange: Fresh world with a probe root builder (default completion and progress).
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var generator = ProbeGenerator(world, new ProbeBuilder());
       var editor = new LevelMapEditor(world.Map, WorldSeed);
 
@@ -326,7 +361,7 @@ public sealed class MapGeneratorTests
       // Arrange: Two identical worlds with two planned roots.
       LilWorld NewWorld()
       {
-        var world = new LilWorld();
+        var world = MapRunHelpers.NewWorld();
         var editor = new LevelMapEditor(world.Map, WorldSeed);
         editor.AddSpace();
         editor.AddArea(Area());
@@ -352,7 +387,7 @@ public sealed class MapGeneratorTests
     public void ExecuteStep_AfterLastExpansion_IsIdleAndRealizesNothing()
     {
       // Arrange: A world with one planned root and a wall, the root finalized by the first step (now complete).
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var editor = new LevelMapEditor(world.Map, WorldSeed);
       editor.AddSpace();
       var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Thickness = 0.1f });
@@ -376,7 +411,7 @@ public sealed class MapGeneratorTests
     public void Realize_MakesPiecesOfStaleChunks_ThenNothingIsStale()
     {
       // Arrange: A wall written at revision 0, never realized.
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var editor = new LevelMapEditor(world.Map, WorldSeed);
       editor.AddSpace();
       var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Thickness = 0.1f });
@@ -405,7 +440,7 @@ public sealed class MapGeneratorTests
     public void ExecuteStep_EveryWorkingStepRaisesRevision_IdleStepDoesNot()
     {
       // Arrange: Space 1 with one planned root; the probe finalizes it.
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var editor = new LevelMapEditor(world.Map, WorldSeed);
       editor.AddSpace();
       editor.AddArea(Area());
@@ -427,7 +462,7 @@ public sealed class MapGeneratorTests
     public void ExecuteStep_OnEmptyMap_RaisesRevisionBeforeRootBuild()
     {
       // Arrange: Fresh world and a probe root builder that notes the revision it sees.
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var builder = new ProbeBuilder();
 
       // Act: The root step.
@@ -449,7 +484,7 @@ public sealed class MapGeneratorTests
     /// <summary>A world with space 1 and two planned roots naming the probe.</summary>
     private static LilWorld TwoRoots()
     {
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var editor = new LevelMapEditor(world.Map, WorldSeed);
       editor.AddSpace();
       editor.AddArea(Area());
@@ -503,7 +538,7 @@ public sealed class MapGeneratorTests
     public void ExecuteStep_WhenBuilderLeavesBuildingAreaAtSameStage_FailsBuild()
     {
       // Arrange: A root building at stage 1 whose builder does nothing to it.
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var editor = new LevelMapEditor(world.Map, WorldSeed);
       editor.AddSpace();
       editor.AddArea(Area());
@@ -523,7 +558,7 @@ public sealed class MapGeneratorTests
     public void ExecuteStep_AreaReachingMaxAreaSteps_FailsBuild()
     {
       // Arrange: A root building one stage below the cap, and a probe that never finishes it.
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var editor = new LevelMapEditor(world.Map, WorldSeed);
       editor.AddSpace();
       editor.AddArea(Area());
@@ -543,7 +578,7 @@ public sealed class MapGeneratorTests
     public void ExecuteStep_AreaFinishedOnLastAllowedStep_Succeeds()
     {
       // Arrange: A root building one stage below the cap, and a probe that finishes it at that stage.
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var editor = new LevelMapEditor(world.Map, WorldSeed);
       editor.AddSpace();
       editor.AddArea(Area());
@@ -565,7 +600,7 @@ public sealed class MapGeneratorTests
     /// </summary>
     private static (float Progress, bool Complete) ProgressWithBuildingChild(ProbeBuilder builder, int advances, string? childBuilder = ProbeName)
     {
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var generator = ProbeGenerator(world, builder);
       var editor = new LevelMapEditor(world.Map, WorldSeed);
       editor.AddSpace();

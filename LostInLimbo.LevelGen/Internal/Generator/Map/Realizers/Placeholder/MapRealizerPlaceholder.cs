@@ -8,6 +8,7 @@ using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Theme.Debug;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 
@@ -54,26 +55,26 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 internal static class MapRealizerPlaceholder
 {
   /// <summary>Piece key of a doorway.</summary>
-  public const string DoorKey = "debug.geo.door";
+  public const string DoorKey = DebugKeys.Door;
 
   /// <summary>Piece key of a window joined to no neighbor (a small window).</summary>
-  public const string WindowKey = "debug.geo.window";
+  public const string WindowKey = DebugKeys.Window;
 
   /// <summary>Piece key of the minimum-U end (local −X of the panel) of a wide window: joined only toward +U.</summary>
-  public const string WindowLeftKey = "debug.geo.window.left";
+  public const string WindowLeftKey = DebugKeys.WindowLeft;
 
   /// <summary>Piece key of an inner part of a wide window: joined toward both −U and +U.</summary>
-  public const string WindowMiddleKey = "debug.geo.window.middle";
+  public const string WindowMiddleKey = DebugKeys.WindowMiddle;
 
   /// <summary>Piece key of the maximum-U end (local +X of the panel) of a wide window: joined only toward −U.</summary>
-  public const string WindowRightKey = "debug.geo.window.right";
+  public const string WindowRightKey = DebugKeys.WindowRight;
 
   /// <summary>
   /// Piece key of a notch filler whose three finishes are equal (a plain single-material box): a unit box from its pivot
   /// (0, 0, 0)–(1, 1, 1), scaled to the filler's size, no rotation; colored by <see cref="LilPiece.Finishes"/>;
   /// source <see cref="EnPieceSource.Cells"/>, or <see cref="EnPieceSource.Opening"/> for an opening's strip fillers.
   /// </summary>
-  public const string FillerKey = "debug.geo.filler";
+  public const string FillerKey = DebugKeys.Filler;
 
   /// <summary>
   /// Piece key of a notch filler whose finishes differ between axes: as <see cref="FillerKey"/>, but each pair of sides
@@ -88,7 +89,7 @@ internal static class MapRealizerPlaceholder
   /// where that box reaches into the walls beside it, the piece keeps its width and moves off them
   /// (<see cref="DrawnFit"/>). Source <see cref="EnPieceSource.Feature"/>. None without a floor at either end.
   /// </summary>
-  public const string StairsKeyPrefix = "debug.feat.stairs.";
+  public const string StairsKeyPrefix = DebugKeys.StairsPrefix;
 
   /// <summary>
   /// Piece key of a ladder. Pivot at the bottom middle of its outer box's side at the wall, on the wall's surface (of the
@@ -97,7 +98,7 @@ internal static class MapRealizerPlaceholder
   /// (<see cref="LilFeature.OuterMin"/>), so its rails reach through a hole. Source
   /// <see cref="EnPieceSource.Feature"/>. Without a floor below or above, the box's planes stand in.
   /// </summary>
-  public const string LadderKey = "debug.feat.ladder";
+  public const string LadderKey = DebugKeys.Ladder;
 
   /// <summary>Piece key of a staircase of a shape: <see cref="StairsKeyPrefix"/> and the shape in lower case.</summary>
   /// <param name="shape">A staircase shape.</param>

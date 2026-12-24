@@ -1,4 +1,4 @@
-using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
+using LostInLimbo.LevelGen.Internal.Theme.Debug;
 
 namespace LostInLimbo.LevelGen.Pictures.Scenes;
 
@@ -13,11 +13,11 @@ namespace LostInLimbo.LevelGen.Pictures.Scenes;
 internal sealed record PanelType(string Key, float Thickness, bool IsSlab = false)
 {
   /// <summary>An outer wall, 0.5 m.</summary>
-  public static readonly PanelType Wall = new(PlaceholderRoom.ThickWallKey, 0.5f);
+  public static readonly PanelType Wall = new(DebugKeys.ThickWall, 0.5f);
 
   /// <summary>A thin wall, 0.2 m.</summary>
-  public static readonly PanelType ThinWall = new(PlaceholderRoom.WallKey, 0.2f);
+  public static readonly PanelType ThinWall = new(DebugKeys.Wall, 0.2f);
 
   /// <summary>A floor or roof, 0.4 m.</summary>
-  public static readonly PanelType Slab = new(PlaceholderRoom.SlabKey, 0.4f, IsSlab: true);
+  public static readonly PanelType Slab = new(DebugKeys.Slab, 0.4f, IsSlab: true);
 }

@@ -176,6 +176,43 @@ public sealed class LevelMapQueriesTests
 
   #endregion
 
+  #region ResolveDegeneration
+
+  [Fact]
+  public void ResolveDegeneration_ComesFromTheNearestAreaSettingIt_ElseFromTheMap()
+  {
+    // Arrange: A building without one; a wing with its own, a room in it, and a cellar in that room set to exactly 0.
+    var map = Tree(
+      new LilMapArea(),
+      new LilMapArea { ParentId = 1, Degeneration = 40f },
+      new LilMapArea { ParentId = 2 },
+      new LilMapArea { ParentId = 3, Degeneration = 0f },
+      new LilMapArea { ParentId = 1 });
+    map.Degeneration = 15f;
+
+    // Act: Resolve every area.
+    var resolved = Enumerable.Range(1, 5).Select(id => LevelMapQueries.ResolveDegeneration(map, id));
+
+    // Assert: The wing's reaches its room, 0 counts as set, the rest has the map's.
+    Assert.Equal([15f, 40f, 40f, 0f, 15f], resolved);
+  }
+
+  [Fact]
+  public void ResolveDegeneration_BadIdOrTree_Throws()
+  {
+    // Arrange: Two areas that are each other's parent, and one with a parent that doesn't exist.
+    var map = Tree(new LilMapArea { ParentId = 2 }, new LilMapArea { ParentId = 1 }, new LilMapArea { ParentId = 9 });
+
+    // Act/Assert: Bad arguments, then the cycle and the missing parent.
+    Assert.Throws<ArgumentNullException>(() => LevelMapQueries.ResolveDegeneration(null!, 1));
+    Assert.Throws<ArgumentOutOfRangeException>(() => LevelMapQueries.ResolveDegeneration(map, 0));
+    Assert.Throws<ArgumentOutOfRangeException>(() => LevelMapQueries.ResolveDegeneration(map, 4));
+    Assert.Throws<InvalidOperationException>(() => LevelMapQueries.ResolveDegeneration(map, 1));
+    Assert.Throws<InvalidOperationException>(() => LevelMapQueries.ResolveDegeneration(map, 3));
+  }
+
+  #endregion
+
   #region Movement and sight
 
   [Fact]

@@ -1,3 +1,5 @@
+using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 using System.Diagnostics;
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Map;
@@ -11,6 +13,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Api;
@@ -218,6 +221,22 @@ public sealed class LevelGenSessionMapTests
     }
 
     [Fact]
+    public void StepRuns_EndWithTheTablesOfAWholeRun()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange/Act: A stepped run, realized at every stop, and a whole one, realized once.
+        var stepped = RunStepped(PlaceholderConfig(seed))[^1].Map;
+        var whole = RunAll(PlaceholderConfig(seed)).World.Map;
+
+        // Assert: The same strings and finishes in the same order, so realizing added none.
+        Assert.True(whole.Strings.SequenceEqual(stepped.Strings), $"Seed {seed}: the string tables differ.");
+        Assert.True(whole.Finishes.Select(finish => finish.Key).SequenceEqual(stepped.Finishes.Select(finish => finish.Key)),
+          $"Seed {seed}: the finish tables differ.");
+      }
+    }
+
+    [Fact]
     public void SavedBareRoom_LoadsAndValidatesClean()
     {
       foreach (var seed in Seeds)
@@ -331,6 +350,48 @@ public sealed class LevelGenSessionMapTests
     }
 
     [Fact]
+    public void Restore_BuildsFromTheWorldsOwnCatalog()
+    {
+      // Arrange: A world paused before its map, saved with a catalog whose wall is thicker.
+      const float thickness = 0.16f;
+      var world = StepTo(1, PlaceholderConfig(Seeds[0]), null).World()!;
+      var debug = DebugThemeCatalog.Create();
+      var types = new Dictionary<string, ThmBoundaryType>(debug.Assets.BoundaryTypes);
+      types["debug.geo.wall"] = types["debug.geo.wall"] with { Thickness = thickness };
+      world.Meta.Catalog = ThmCatalog.Create(debug.Assets with { BoundaryTypes = types }, debug.Degeneration, debug.Themes.Values);
+      var loaded = LevelGenWorldSerializer.Read(new MemoryStream(Bytes(world)));
+
+      // Act: Continue it.
+      var session = new LevelGenSession();
+      Assert.True(session.Restore(loaded), "The restore was refused.");
+      var finished = Finish(session, EnRunKind.All);
+
+      // Assert: The map has the thicker wall, and the world still the changed catalog.
+      var wall = finished.Map.BoundaryTypes.Skip(1).Single(type => finished.Map.Strings[type.Key] == "debug.geo.wall");
+      Assert.Equal(thickness, wall.Thickness);
+      Assert.Equal(thickness, finished.Meta.Catalog!.Assets.BoundaryTypes["debug.geo.wall"].Thickness);
+    }
+
+    [Fact]
+    public void Restore_AfterTheConfigWasEdited_KeepsTheDegenerationOfTheMap()
+    {
+      // Arrange: A world with a started map and a degeneration; its config is then edited.
+      var config = PlaceholderConfig(Seeds[0]);
+      config = config with { General = config.General with { Degeneration = 30f } };
+      var world = StepTo(1, config, null).World()!;
+      for (var stops = 2; world.Map.Areas.Count == 0; stops++) world = StepTo(stops, config, null).World()!;
+      Assert.True(world.Phase != EnPhase.Completed, "The run finished before the map could be restored.");
+      world.Meta.Config = config with { General = config.General with { Degeneration = 90f } };
+
+      // Act: Continue it.
+      var session = new LevelGenSession();
+      Assert.True(session.Restore(world), "The restore was refused.");
+
+      // Assert: The level keeps the value it was started with.
+      Assert.Equal(30f, Finish(session, EnRunKind.All).Map.Degeneration);
+    }
+
+    [Fact]
     public void Restore_OfUnstartedWorld_RunsWholeGeneration()
     {
       // Arrange: A world with a config and nothing else (a run paused before its first step).
@@ -338,7 +399,7 @@ public sealed class LevelGenSessionMapTests
       var config = PlaceholderConfig(7);
 
       // Act: Restore it and run it to the end.
-      Assert.True(session.Restore(new LilWorld { Meta = new LilWorldMeta { Config = config } }), "The restore was refused.");
+      Assert.True(session.Restore(new LilWorld { Meta = new LilWorldMeta { Config = config, Catalog = DebugThemeCatalog.Create() } }), "The restore was refused.");
       var world = Finish(session, EnRunKind.All);
 
       // Assert: The same level as a run from scratch.

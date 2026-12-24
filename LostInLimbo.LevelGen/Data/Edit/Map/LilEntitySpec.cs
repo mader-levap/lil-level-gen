@@ -44,4 +44,10 @@ public sealed record LilEntitySpec
 
   /// <summary>Graph POI this entity realizes; set exactly when <see cref="Kind"/> is <see cref="EnEntityKind.Poi"/>, unique among live entities.</summary>
   public Guid? PoiId { get; init; }
+
+  /// <summary>
+  /// Look of its asset: 0 = the base look, i = its i-th variant, at least 0; <see langword="null"/> = drawn when realized.
+  /// Not for a <see cref="EnEntityKind.Reserve"/>.
+  /// </summary>
+  public int? Variant { get; init; }
 }

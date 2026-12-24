@@ -211,7 +211,7 @@ public sealed class LevelGenSession
   /// and loading.
   /// </para>
   /// </remarks>
-  /// <param name="world">Partial world with its config; not changed. See <see cref="CanRestore"/> for what is accepted.</param>
+  /// <param name="world">Partial world with its config and catalog; not changed. See <see cref="CanRestore"/> for what is accepted.</param>
   /// <returns>True if the session is now paused with this world; false while a run is in flight (nothing changes).</returns>
   /// <exception cref="ArgumentNullException"><paramref name="world"/> is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">The world can't be continued; the message tells why. Nothing changes.</exception>
@@ -241,7 +241,7 @@ public sealed class LevelGenSession
   /// Checks whether a world can be continued by <see cref="Restore"/>. Changes nothing; safe to call on any thread.
   /// </summary>
   /// <remarks>
-  /// Refused: a world without a valid config, a completed one, one whose graph failed validation (or fails the
+  /// Refused: a world without a valid config or without a theme catalog free of errors, a completed one, one whose graph failed validation (or fails the
   /// validation its config asks for), one whose map is too broken to be edited
   /// (see <see cref="Editor.LevelMapEditor"/>), and one with a pending area whose builder is not registered.
   /// </remarks>

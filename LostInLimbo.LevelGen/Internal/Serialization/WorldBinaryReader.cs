@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Stats;
+using LostInLimbo.LevelGen.Data.Theme;
 using static LostInLimbo.LevelGen.Internal.Serialization.WorldBinaryFormat;
 using static LostInLimbo.LevelGen.Internal.Serialization.BinaryReadPrimitives;
 
@@ -18,7 +19,7 @@ namespace LostInLimbo.LevelGen.Internal.Serialization;
 /// <remarks>
 /// Strict: the signature and the format version must match, every section must appear exactly
 /// once in order and consume exactly its declared length, and every count, flag and enum value
-/// must be valid, as must the properties and the configuration. Any violation is reported as
+/// must be valid, as must the properties and the configuration. The catalog must be well-formed, but its data isn't checked. Any violation is reported as
 /// <see cref="InvalidDataException"/>; graph and map semantics (references, beatability, map validity) are not checked.
 /// </remarks>
 internal static class WorldBinaryReader
@@ -65,6 +66,7 @@ internal static class WorldBinaryReader
     {
       world.Meta.Props = ReadInput(payload, "properties", LevelGenSerializer.DeserializeProperties);
       world.Meta.Config = ReadInput(payload, "configuration", LevelGenSerializer.DeserializeConfig);
+      world.Meta.Catalog = ReadCatalog(payload);
     });
     ReadSection(reader, EnSection.Stats, payload => world.Stats.Steps = payload.ReadInt64());
     ReadSection(reader, EnSection.Graph, payload => world.Graph = ReadGraph(payload));
@@ -135,7 +137,40 @@ internal static class WorldBinaryReader
   /// <returns>The object, or <see langword="null"/> when absent.</returns>
   private static T? ReadInput<T>(BinaryReader reader, string what, Func<string, T> deserialize) where T : class
   {
-    if (ReadNullableString(reader, what) is not { } json) return null;
+    return ReadNullableString(reader, what) is { } json ? Parse(json, what, deserialize) : null;
+  }
+
+  /// <summary>
+  /// Reads the optional theme catalog. Only its form is checked: a catalog that a later version of the library finds errors in
+  /// must still load.
+  /// </summary>
+  /// <param name="reader">Payload reader.</param>
+  /// <returns>The catalog, or <see langword="null"/> when absent.</returns>
+  private static ThmCatalog? ReadCatalog(BinaryReader reader)
+  {
+    if (!ReadFlag(reader, "catalog presence")) return null;
+    var assets = Parse(ReadBoundedString(reader, "catalog assets"), "catalog assets", LevelGenSerializer.DeserializeAssets);
+    var degeneration = Parse(ReadBoundedString(reader, "catalog degeneration"), "catalog degeneration", LevelGenSerializer.DeserializeDegeneration);
+    var themes = ReadList(reader, "catalog theme", MinStringSize, itemReader =>
+      Parse(ReadBoundedString(itemReader, "catalog theme"), "catalog theme", LevelGenSerializer.DeserializeTheme));
+    try
+    {
+      return ThmCatalog.CreateUnchecked(assets, degeneration, themes);
+    }
+    catch (ArgumentException exception)
+    {
+      throw Fail($"the catalog can't be read: {exception.Message}", exception);
+    }
+  }
+
+  /// <summary>Parses the JSON of an object of the meta section.</summary>
+  /// <typeparam name="T">Data class.</typeparam>
+  /// <param name="json">The JSON.</param>
+  /// <param name="what">Name of the object, for error messages.</param>
+  /// <param name="deserialize">Parses the JSON; throws <see cref="ArgumentException"/> when it is bad.</param>
+  /// <returns>The object.</returns>
+  private static T Parse<T>(string json, string what, Func<string, T> deserialize)
+  {
     try
     {
       return deserialize(json);

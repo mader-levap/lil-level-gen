@@ -23,8 +23,8 @@ namespace LostInLimbo.LevelGen.Data.Result;
 /// <see cref="Copy"/> accordingly so the detachment guarantee holds, and extend the binary world
 /// format so the new state is saved too (versioning rule: see <c>WorldBinaryFormat</c>). Leaf records
 /// (<see cref="LilPoi"/>, <see cref="LilCondition"/>, <see cref="LilStyle"/>) are immutable
-/// (init-only), so they are shared and need no copying. The same goes for <see cref="LilWorldMeta.Props"/> and
-/// <see cref="LilWorldMeta.Config"/>.
+/// (init-only), so they are shared and need no copying. The same goes for <see cref="LilWorldMeta.Props"/>,
+/// <see cref="LilWorldMeta.Config"/> and <see cref="LilWorldMeta.Catalog"/>.
 /// Note that <see cref="LilNode.Reach"/> and <see cref="LilNode.OpenReach"/> count as mutable
 /// state even though their leaves are <see cref="Guid"/> values: the dictionary and all lists
 /// must be detached too. Map records are copied with <c>with</c> plus fresh lists; spaces copy
@@ -149,6 +149,7 @@ public static class WorldCopy
       Entities = source.Entities.ConvertAll(entity => entity with { }),
       ObjectLinks = source.ObjectLinks.ConvertAll(link => link with { }),
       Pieces = source.Pieces.ConvertAll(piece => piece with { }),
+      Degeneration = source.Degeneration,
       RealizedRevision = source.RealizedRevision,
       Revision = source.Revision,
     };

@@ -14,7 +14,11 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
+using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using LostInLimbo.LevelGen.Internal.Theme;
+using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.En;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Placeholder;
 
@@ -38,7 +42,7 @@ public sealed class MapBuilderPlaceholderTests
   /// <summary>A fresh world after a given number of map steps.</summary>
   private static LilWorld WorldAfter(int steps, long seed = WorldSeed)
   {
-    var world = new LilWorld();
+    var world = MapRunHelpers.NewWorld();
     var generator = NewGenerator(world, seed);
     for (var step = 0; step < steps; step++) generator.ExecuteStep();
     return world;
@@ -75,7 +79,7 @@ public sealed class MapBuilderPlaceholderTests
     public void ExecuteStep_OnEmptyMap_CreatesOutsideRoot()
     {
       // Arrange: Fresh world.
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
 
       // Act: Run the root step.
       var result = NewGenerator(world).ExecuteStep();
@@ -90,6 +94,7 @@ public sealed class MapBuilderPlaceholderTests
         $"Area: id {area.Id}, parent {area.ParentId}, depth {area.Depth}, space {area.SpaceId}, {area.State}, {area.Role}.");
       Assert.True(map.Strings[area.Builder] == "placeholder", $"Builder: '{map.Strings[area.Builder]}'.");
       Assert.True(TagsOf(map, area).SequenceEqual(["s.outside"]), $"Tags: {string.Join(", ", TagsOf(map, area))}.");
+      Assert.True(map.Strings[area.Theme] == "debug", $"Theme: '{map.Strings[area.Theme]}'.");
       Assert.True(area.Bounds == ExpectedOutsideBox, $"Bounds: {area.Bounds}.");
     }
 
@@ -97,7 +102,7 @@ public sealed class MapBuilderPlaceholderTests
     public void ExecuteStep_OnEmptyMap_OwnsExactlyTheOutsideBox()
     {
       // Arrange: Fresh world.
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var box = ExpectedOutsideBox;
 
       // Act: Run the root step.
@@ -156,6 +161,44 @@ public sealed class MapBuilderPlaceholderTests
       Assert.True(map.Strings[inside.Builder] == "placeholder", $"Inside builder: '{map.Strings[inside.Builder]}'.");
       Assert.True(TagsOf(map, rest).SequenceEqual(["s.outside.rest"]) && rest is { Priority: 0, Depth: 1, State: EnAreaState.Finalized },
         $"Rest: tags {string.Join(", ", TagsOf(map, rest))}, priority {rest.Priority}, depth {rest.Depth}, {rest.State}.");
+      Assert.True(map.Strings[rest.Zone] == "outdoors" && rest is { Theme: 0, Subtheme: 0 } && inside is { Theme: 0, Subtheme: 0, Zone: 0 },
+        $"Rest: zone '{map.Strings[rest.Zone]}'; only it sets a part of the theme path.");
+    }
+
+    /// <summary>Role of a face for the building, by the theme paths of the areas on both sides.</summary>
+    private static EnBoundaryRole RoleOf(LilMap map, ThmCatalog catalog, LilFaceRef face)
+    {
+      var space = map.Spaces[0];
+      var resolver = new ThemeResolver(catalog);
+      return ThemeBorders.RoleOf(map.BoundaryTypes[space.GetFace(face).BoundaryType].Kind, PathOn(EnFaceSide.A), PathOn(EnFaceSide.B));
+
+      ResolvedPath? PathOn(EnFaceSide side)
+      {
+        var owner = space.GetOwner(face.GetCell(side));
+        return owner == 0 ? null : resolver.Resolve(ThmPath.Of(map, LevelMapQueries.ResolveTheme(map, owner)));
+      }
+    }
+
+    [Fact]
+    public void CompletedRoom_FacesOutside_HaveExteriorRoles()
+    {
+      foreach (var seed in Seeds)
+      {
+        // Arrange: A completed map and its room.
+        var world = WorldAfter(steps: 4, seed);
+        var (map, catalog) = (world.Map, world.Meta.Catalog!);
+        var room = map.Areas[1].Bounds!.Value;
+        var above = new LilPoint(room.Min.X, room.Min.Y, room.Max.Z);
+
+        // Act: Boundary roles of a face of every wall, and of the top slab.
+        var roles = new[] { EnMount.XMinus, EnMount.YMinus }.Select(mount => FaceAddressing.FaceOf(room.Min, mount).Face)
+          .Concat([new LilFaceRef(new LilPoint(room.Max.X, room.Min.Y, room.Min.Z), EnDimension.X), new LilFaceRef(new LilPoint(room.Min.X, room.Max.Y, room.Min.Z), EnDimension.Y)])
+          .Append(new LilFaceRef(above, EnDimension.Z)).Select(face => RoleOf(map, catalog, face)).ToList();
+
+        // Assert: Walls are outer walls, and the slab is a roof.
+        Assert.True(roles.Take(4).All(role => role == EnBoundaryRole.ExteriorWall) && roles[4] == EnBoundaryRole.RoofSlab,
+          $"Seed {seed}: roles {string.Join(", ", roles)}.");
+      }
     }
 
     [Fact]
@@ -254,7 +297,7 @@ public sealed class MapBuilderPlaceholderTests
     public void ExecuteStep_WithUnknownPlaceholderArea_Throws()
     {
       // Arrange: A planned area naming the placeholder but carrying neither placeholder tag.
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var editor = new LevelMapEditor(world.Map, WorldSeed);
       editor.AddSpace();
       editor.AddArea(new LilAreaSpec { SpaceId = 1, Builder = "placeholder", Tags = ["s.other"] });
@@ -275,7 +318,7 @@ public sealed class MapBuilderPlaceholderTests
     public void ExecuteStep_FourTimes_FinalizesInsideAndCompletes()
     {
       // Arrange: Fresh world and generator.
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var generator = NewGenerator(world);
       var progress = new List<float> { generator.EstimateProgress() };
       var complete = new List<bool>();
@@ -311,8 +354,8 @@ public sealed class MapBuilderPlaceholderTests
     public void ExecuteStep_WithSameSeed_ProducesIdenticalMaps()
     {
       // Arrange: Two fresh worlds.
-      var first = new LilWorld();
-      var second = new LilWorld();
+      var first = MapRunHelpers.NewWorld();
+      var second = MapRunHelpers.NewWorld();
 
       // Act: Run both to completion.
       foreach (var world in new[] { first, second })
@@ -337,14 +380,16 @@ public sealed class MapBuilderPlaceholderTests
     private static readonly long[] Seeds = Enumerable.Range(0, 20).Select(seed => (long)seed).ToArray();
 
     /// <summary>Whether <paramref name="key"/> is a path reservation.</summary>
-    private static bool IsPathKey(string key) => key.StartsWith(PlaceholderFurnishing.KeyPrefix + PathKeeper.KeyPrefix, StringComparison.Ordinal);
+    private static bool IsPathKey(string key) => key.StartsWith(DebugKeys.EntityPrefix + PathKeeper.KeyPrefix, StringComparison.Ordinal);
 
     /// <summary>
     /// Whether <paramref name="key"/> is a reservation the geometry step places: a door's or the climb's clearance, or a path.
     /// </summary>
     private static bool IsStepThreeKey(string key) =>
-      key == PlaceholderFurnishing.DoorClearance.FullKey || key == PlaceholderFurnishing.StairsClearance.FullKey
-      || key == PlaceholderFurnishing.LadderClearance.FullKey || IsPathKey(key);
+      IsDoorKey(key) || key == PlaceholderFurnishing.StairsClearance.Key || key == PlaceholderFurnishing.LadderClearance.Key || IsPathKey(key);
+
+    /// <summary>Whether <paramref name="key"/> is a reservation beside a door.</summary>
+    private static bool IsDoorKey(string key) => key.StartsWith("reserve.clearance.cells.", StringComparison.Ordinal);
 
     [Fact]
     public void ThirdStep_BuildsGeometryAndReservation_InsideBuildingAtStageOne()
@@ -354,7 +399,7 @@ public sealed class MapBuilderPlaceholderTests
         // Arrange/Act: Three steps.
         var map = WorldAfter(3, seed).Map;
 
-        // Assert: inside is building at the geometry stage, with openings; its only entities are one door clearance per door,
+        // Assert: inside is building at the geometry stage, with openings; its only entities are two door clearances per door,
         // one climb clearance per climb and the path reservations joining them (at least one when there are two targets).
         var inside = map.Areas[1];
         Assert.True(inside.State == EnAreaState.Building && inside.Stage == MapBuilderPlaceholder.GeometryBuiltStage,
@@ -362,7 +407,7 @@ public sealed class MapBuilderPlaceholderTests
         Assert.True(map.Openings.Count >= 2, $"Seed {seed}: {map.Openings.Count} openings.");
         var doors = map.Openings.Count(opening => opening.Kind == EnOpeningKind.Doorway);
         var paths = map.Entities.Count(entity => IsPathKey(map.Strings[map.EntityTypes[entity.Type].Key]));
-        Assert.True((paths >= 1) == (doors + map.Features.Count >= 2) && map.Entities.Count == doors + map.Features.Count + paths
+        Assert.True((paths >= 1) == (doors + map.Features.Count >= 2) && map.Entities.Count == 2 * doors + map.Features.Count + paths
           && map.Entities.All(entity => entity.Kind == EnEntityKind.Reserve
           && IsStepThreeKey(map.Strings[map.EntityTypes[entity.Type].Key])),
           $"Seed {seed}: entities {string.Join(", ", map.Entities.Select(entity => map.Strings[map.EntityTypes[entity.Type].Key]))}, "
@@ -379,13 +424,13 @@ public sealed class MapBuilderPlaceholderTests
         // Arrange/Act: Four steps.
         var map = WorldAfter(4, seed).Map;
 
-        // Assert: inside is finalized at stage 0, with the spawn and one door clearance per door placed; no pieces.
+        // Assert: inside is finalized at stage 0, with the spawn and two door clearances per door placed; no pieces.
         var inside = map.Areas[1];
         Assert.True(inside.State == EnAreaState.Finalized && inside.Stage == 0, $"Seed {seed}: inside {inside.State} at stage {inside.Stage}.");
         Assert.True(map.Entities.Count(entity => entity.Kind == EnEntityKind.Spawn) == 1, $"Seed {seed}: spawn count.");
         Assert.True(map.Entities.Count(entity => entity.Kind == EnEntityKind.Reserve
-          && map.Strings[map.EntityTypes[entity.Type].Key] == PlaceholderFurnishing.DoorClearance.FullKey)
-          == map.Openings.Count(opening => opening.Kind == EnOpeningKind.Doorway), $"Seed {seed}: door clearance count.");
+          && IsDoorKey(map.Strings[map.EntityTypes[entity.Type].Key]))
+          == 2 * map.Openings.Count(opening => opening.Kind == EnOpeningKind.Doorway), $"Seed {seed}: door clearance count.");
         Assert.True(map.Pieces.Count == 0, $"Seed {seed}: a step made pieces.");
       }
     }

@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Internal.Generator.Prepass;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
@@ -104,7 +105,9 @@ internal sealed class MapGenerator
     {
       map.Revision++;
       var context = NewContext(_config.General.Seed);
-      // Realization runs at every stop; its keys go first, so the string table does not depend on where it stops.
+      map.Degeneration = _config.General.Degeneration;
+      // Realization runs at every stop; what it uses goes first, so the tables do not depend on where it stops.
+      RealizerEntries.AddTo(context.Editor, context.Catalog);
       MapRealizerPlaceholder.InternKeys(context.Editor);
       _rootBuilder.BuildRoot(context);
     }
@@ -178,7 +181,10 @@ internal sealed class MapGenerator
     area.Stage == 0 ? area.Seed : SeedDerivation.Derive(area.Seed, SeedChannels.AreaStage, area.Stage);
 
   /// <summary>A context over this world seeded with <paramref name="seed"/>.</summary>
-  private MapBuildContext NewContext(long seed) => new(_world.Map, _config, _world.Stats, seed, _findBuilder, GetEditor);
+  /// <exception cref="InvalidOperationException">The world has no theme catalog.</exception>
+  private MapBuildContext NewContext(long seed) => new(_world.Map, _config, _world.Stats, seed,
+    _world.Meta.Catalog ?? throw new InvalidOperationException("The world has no theme catalog, so its map can't be generated."),
+    _findBuilder, GetEditor);
 
   /// <summary>The shared editor, created on first use with the world seed.</summary>
   private LevelMapEditor GetEditor() => _editor ??= new LevelMapEditor(_world.Map, _config.General.Seed);

@@ -3,6 +3,7 @@ using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Stats;
+using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
@@ -34,6 +35,7 @@ internal sealed class MapBuildContext
   /// <param name="config">Valid generation config.</param>
   /// <param name="stats">Statistics of the world; builders read them, the generator counts the steps.</param>
   /// <param name="seed">Seed of <see cref="Random"/>.</param>
+  /// <param name="catalog">The world's theme catalog.</param>
   /// <param name="findBuilder">Finds the builder an area names (null when unknown); none: <see cref="FindBuilder"/> always returns null.</param>
   /// <param name="editorSource">
   /// Supplies the editor over <paramref name="map"/>, called at most once on first use; none: the context creates its
@@ -41,7 +43,7 @@ internal sealed class MapBuildContext
   /// </param>
   /// <exception cref="ArgumentNullException">A required argument is null.</exception>
   public MapBuildContext(
-    LilMap map, CnfLevelGeneration config, LilStats stats, long seed, Func<string, AMapBuilder?>? findBuilder = null,
+    LilMap map, CnfLevelGeneration config, LilStats stats, long seed, ThmCatalog catalog, Func<string, AMapBuilder?>? findBuilder = null,
     Func<LevelMapEditor>? editorSource = null)
   {
     _findBuilder = findBuilder;
@@ -49,6 +51,7 @@ internal sealed class MapBuildContext
     Map = map ?? throw new ArgumentNullException(nameof(map));
     Config = config ?? throw new ArgumentNullException(nameof(config));
     Stats = stats ?? throw new ArgumentNullException(nameof(stats));
+    Catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
     Random = new SeededRandom(seed);
   }
 
@@ -60,6 +63,9 @@ internal sealed class MapBuildContext
 
   /// <summary>Statistics of the world (read only for builders).</summary>
   public LilStats Stats { get; }
+
+  /// <summary>Theme catalog the world is generated with.</summary>
+  public ThmCatalog Catalog { get; }
 
   /// <summary>Random generator of this step.</summary>
   public SeededRandom Random { get; }

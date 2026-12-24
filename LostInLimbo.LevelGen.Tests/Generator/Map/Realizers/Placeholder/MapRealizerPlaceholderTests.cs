@@ -14,6 +14,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
+using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Realizers.Placeholder;
@@ -152,7 +153,7 @@ public sealed class MapRealizerPlaceholderTests
   /// <summary>A completed placeholder world for a world seed.</summary>
   private static LilWorld CompletedWorld(long seed)
   {
-    var world = new LilWorld();
+    var world = MapRunHelpers.NewWorld();
     var generator = new MapGenerator(CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = seed } }, world,
       new MapBuilderPlaceholder(), name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null);
     MapRunHelpers.RunToCompletion(generator);
@@ -705,7 +706,7 @@ public sealed class MapRealizerPlaceholderTests
       foreach (var seed in Enumerable.Range(0, 30))
       {
         // Arrange/Act: A placeholder map, realized after every step of its generator.
-        var world = new LilWorld();
+        var world = MapRunHelpers.NewWorld();
         var generator = new MapGenerator(CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = seed } }, world,
           new MapBuilderPlaceholder(), name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null);
         while (!generator.IsComplete())
@@ -1070,7 +1071,7 @@ public sealed class MapRealizerPlaceholderTests
       var piece = PieceOf(map, EnPieceSource.Entity, spawn.Id);
 
       // Assert: Raised by half the debug slab.
-      Assert.True(Near(piece.Position - spawn.Position, new Vector3(0, 0, PlaceholderRoom.SlabThickness / 2)),
+      Assert.True(Near(piece.Position - spawn.Position, new Vector3(0, 0, DebugStructure.SlabThickness / 2)),
         $"Spawn piece at {piece.Position}, spawn at {spawn.Position}.");
     }
   }

@@ -5,14 +5,18 @@ using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
+using LostInLimbo.LevelGen.Internal.Theme.Debug;
+using LostInLimbo.LevelGen.Internal.Theme.Selection;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 
 /// <summary>
-/// Geometry of the placeholder room: the debug boundary type and finish tables, the closed shell (floor slab,
+/// Geometry of the placeholder room, from the debug assets of the catalog: the boundary type and finish tables, the closed shell (floor slab,
 /// ceiling slab, four walls, one of them thick), its openings (one or two doorways, at least one window) and at most
 /// one way onto the roof (stairs, or else a ladder with a hole above it).
 /// </summary>
@@ -23,17 +27,19 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// and on the plus walls. Walls are listed in the fixed order −X, +X, −Y, +Y; wall columns ascend along U.
 /// </para>
 /// <para>
-/// Random draws, in order: the thick wall (one draw over <see cref="Walls"/>, <see cref="ThickWallThickness"/> thick; the
-/// other three are <see cref="WallThickness"/>); the doors (<see cref="PickDoors"/>); the way onto the roof
+/// Random draws, in order: the thick wall (one draw over <see cref="Walls"/>, <see cref="DebugKeys.ThickWall"/>; the
+/// other three are <see cref="DebugKeys.Wall"/>); the doors (<see cref="PickDoors"/>); the way onto the roof
 /// (<see cref="AddClimb"/>); one window roll per remaining wall column, then the fallback window if no roll succeeded,
-/// then one join roll per pair of windows in neighboring columns of one wall (a joined pair is part of one wide window:
+/// then one join roll per pair of joinable windows in neighboring columns of one wall (a joined pair is part of one wide window:
 /// <see cref="EnObjectLinkKind.Joined"/>). Deterministic for the same room and random sequence.
 /// </para>
 /// <para>
 /// Doors never take the first or last column of a wall (a corner). A room at least <see cref="SecondDoorMinSize"/>
 /// cells in X and Y may get a second door, on another wall than the first. Openings never overlap: doors use rows 0–1,
 /// windows row 1 only, windows skip each door's column and the columns beside it on its wall, and a column gets at
-/// most one window.
+/// most one window. Beside a corner, where the wall across leaves too little of the column, the window is the narrow one,
+/// which is never joined. The fronts of doors and windows look outside. A door comes with the reservations its asset asks for
+/// on both sides, bound to it.
 /// </para>
 /// <para>
 /// A room with a side of at least <see cref="StairsMinRoomLength"/> rolls <see cref="StairsChance"/> for a straight
@@ -48,45 +54,6 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 internal static class PlaceholderRoom
 {
   #region Constants
-
-  /// <summary>Key of the wall boundary type.</summary>
-  public const string WallKey = "debug.geo.wall";
-
-  /// <summary>Key of the slab boundary type (floor and ceiling).</summary>
-  public const string SlabKey = "debug.geo.slab";
-
-  /// <summary>Wall thickness, in meters.</summary>
-  public const float WallThickness = 0.15f;
-
-  /// <summary>Key of the thick wall boundary type (one outer wall of the room).</summary>
-  public const string ThickWallKey = "debug.geo.wall.thick";
-
-  /// <summary>Thickness of the thick wall, in meters: enough that furniture beside it is drawn into the next cell.</summary>
-  public const float ThickWallThickness = 0.5f;
-
-  /// <summary>Slab thickness, in meters.</summary>
-  public const float SlabThickness = 0.2f;
-
-  /// <summary>Flags of all three boundary types (wall, thick wall, slab).</summary>
-  public const EnBoundaryFlags ShellFlags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable;
-
-  /// <summary>Finish of the walls' room side.</summary>
-  public const string WallpaperKey = "debug.fin.wallpaper";
-
-  /// <summary>Finish of the ceiling's room side.</summary>
-  public const string CeilingKey = "debug.fin.ceiling";
-
-  /// <summary>Finish of the floor's room side.</summary>
-  public const string FloorKey = "debug.fin.floor.wood";
-
-  /// <summary>Finish of the ceiling's top side.</summary>
-  public const string RoofKey = "debug.fin.roof";
-
-  /// <summary>Finish of the walls' outer side.</summary>
-  public const string FacadeKey = "debug.fin.facade";
-
-  /// <summary>Finish of the floor's underside: the foundation, outside below the room.</summary>
-  public const string FundamentKey = "debug.fin.fundament";
 
   /// <summary>Chance of a window on each wall column, except at and beside a door and beside the way onto the roof.</summary>
   public const float WindowChance = 0.35f;
@@ -109,23 +76,8 @@ internal static class PlaceholderRoom
   /// <summary>Chance of a second door in a room that allows one (<see cref="AllowsSecondDoor"/>).</summary>
   public const float SecondDoorChance = 0.2f;
 
-  /// <summary>
-  /// Door frame width at the sides and the top, in meters: the inset there is this plus what perpendicular boundaries
-  /// cover of the rect. The bottom inset is the threshold (<see cref="OpeningMargins"/>).
-  /// </summary>
-  public const float DoorInset = 0.1f;
-
   /// <summary>Row of the windows above the floor (a 1 m sill).</summary>
   public const int WindowRow = 1;
-
-  /// <summary>
-  /// Window frame width on every side, in meters: the inset is this plus what perpendicular boundaries cover of the
-  /// rect there (<see cref="OpeningTrims"/>).
-  /// </summary>
-  public const float WindowInset = 0.05f;
-
-  /// <summary>How far the frames of doors and windows stand out of their wall's surface on each side, in meters.</summary>
-  public const float FrameProtrusion = 0.02f;
 
   /// <summary>Chance that two windows in neighboring columns of one wall are joined into one wide window.</summary>
   public const float JoinChance = 0.7f;
@@ -178,7 +130,7 @@ internal static class PlaceholderRoom
   /// <param name="Room">Room box (cells, inclusive min, exclusive max).</param>
   /// <param name="Doors">The doors' wall columns (rows 0–1): one or two, in placement order, each on its own wall.</param>
   /// <param name="Climb">The way onto the roof, or null.</param>
-  /// <param name="ThickWall">The wall that is <see cref="ThickWallThickness"/> thick.</param>
+  /// <param name="ThickWall">The wall of type <see cref="DebugKeys.ThickWall"/>.</param>
   internal sealed record RoomLayout(LilBox Room, IReadOnlyList<WallColumn> Doors, RoomClimb? Climb, RoomWall ThickWall);
 
   /// <summary>The way onto the roof: stairs or a ladder.</summary>
@@ -216,7 +168,7 @@ internal static class PlaceholderRoom
   {
     if (inside.Bounds is not { } room) throw new InvalidOperationException($"Area {inside.Id} owns no cells.");
     var editor = context.Editor;
-    var tables = AddTables(editor);
+    var tables = AddTables(editor, context.Catalog);
     var walls = Walls(room);
     var thickWall = walls[context.Random.NextInt(walls.Count)];
     BuildShell(editor, inside.SpaceId, room, tables, thickWall);
@@ -227,12 +179,12 @@ internal static class PlaceholderRoom
     var candidates = WallColumns(room)
       .Where(column => !doors.Any(door => IsAtOrBesideDoor(column, door)) && !IsBesideClimb(column, room, climb)).ToList();
     var columns = PickWindowColumns(context.Random, candidates, WindowChance);
-    var windows = columns.Select(column => AddWindow(editor, inside.SpaceId, room, column)).ToList();
-    foreach (var index in PickJoins(context.Random, columns, JoinChance))
+    var windows = columns.Select(column => AddWindow(context, inside.SpaceId, room, column)).ToList();
+    foreach (var index in PickJoins(context.Random, columns, windows.Select(window => window.CanJoin).ToList(), JoinChance))
     {
       editor.AddLink(new LilObjectLinkSpec
       {
-        Kind = EnObjectLinkKind.Joined, A = LilMapObjectRef.Opening(windows[index]), B = LilMapObjectRef.Opening(windows[index + 1]),
+        Kind = EnObjectLinkKind.Joined, A = LilMapObjectRef.Opening(windows[index].Id), B = LilMapObjectRef.Opening(windows[index + 1].Id),
       });
     }
     return new RoomLayout(room, doors, climb, thickWall);
@@ -301,20 +253,22 @@ internal static class PlaceholderRoom
 
   /// <summary>
   /// Pick which neighboring windows are joined: one roll with <paramref name="chance"/> per pair of consecutive
-  /// columns on the same wall whose U differs by 1, in order. A run of three or more windows rolls per pair, so it may
+  /// columns on the same wall whose U differs by 1 and whose windows can both be joined, in order. A run of three or more windows rolls per pair, so it may
   /// become one wide window, several, or a mix. Deterministic for the same random sequence.
   /// </summary>
   /// <param name="random">Random generator.</param>
   /// <param name="columns">Window columns in wall order, U ascending (as <see cref="PickWindowColumns"/> returns them).</param>
+  /// <param name="canJoin">Per column, whether its window can be part of a row; other pairs make no roll.</param>
   /// <param name="chance">Chance of each roll, 0 to 1.</param>
   /// <returns>Indices <c>i</c> such that columns <c>i</c> and <c>i + 1</c> are joined, ascending.</returns>
-  internal static IReadOnlyList<int> PickJoins(SeededRandom random, IReadOnlyList<WallColumn> columns, float chance)
+  internal static IReadOnlyList<int> PickJoins(SeededRandom random, IReadOnlyList<WallColumn> columns, IReadOnlyList<bool> canJoin, float chance)
   {
     var joins = new List<int>();
     for (var index = 0; index + 1 < columns.Count; index++)
     {
       var (current, next) = (columns[index], columns[index + 1]);
-      if (current.Wall == next.Wall && next.U == current.U + 1 && random.NextBool(chance)) joins.Add(index);
+      var isPair = current.Wall == next.Wall && next.U == current.U + 1 && canJoin[index] && canJoin[index + 1];
+      if (isPair && random.NextBool(chance)) joins.Add(index);
     }
     return joins;
   }
@@ -541,17 +495,15 @@ internal static class PlaceholderRoom
   internal static IReadOnlyList<WallColumn> WallColumns(LilBox room) =>
     Walls(room).SelectMany(wall => Enumerable.Range(wall.MinU, wall.SizeU).Select(u => new WallColumn(wall, u))).ToList();
 
-  /// <summary>Add (or find) the debug boundary types and finishes.</summary>
-  private static Tables AddTables(LevelMapEditor editor)
+  /// <summary>Add (or find) the boundary types and finishes of the shell, and the keys of the doors and windows.</summary>
+  private static Tables AddTables(LevelMapEditor editor, ThmCatalog catalog)
   {
-    var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = WallKey, Kind = EnBoundaryKind.Wall, Flags = ShellFlags, Thickness = WallThickness });
-    var thickWall = editor.AddBoundaryType(new LilBoundaryTypeSpec
-    {
-      Key = ThickWallKey, Kind = EnBoundaryKind.Wall, Flags = ShellFlags, Thickness = ThickWallThickness,
-    });
-    var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = SlabKey, Kind = EnBoundaryKind.Slab, Flags = ShellFlags, Thickness = SlabThickness });
-    return new Tables(wall, thickWall, slab, editor.AddFinish(WallpaperKey), editor.AddFinish(CeilingKey), editor.AddFinish(FloorKey),
-      editor.AddFinish(RoofKey), editor.AddFinish(FacadeKey), editor.AddFinish(FundamentKey));
+    foreach (var asset in new[] { DebugKeys.Door, DebugKeys.Window, DebugKeys.NarrowWindow }) CatalogEntries.AddAsset(editor, catalog, asset);
+    return new Tables(BoundaryType(DebugKeys.Wall), BoundaryType(DebugKeys.ThickWall), BoundaryType(DebugKeys.Slab), Finish(DebugKeys.Wallpaper),
+      Finish(DebugKeys.Ceiling), Finish(DebugKeys.WoodFloor), Finish(DebugKeys.Roof), Finish(DebugKeys.Facade), Finish(DebugKeys.Fundament));
+
+    ushort BoundaryType(string key) => CatalogEntries.AddBoundaryType(editor, catalog, key);
+    ushort Finish(string key) => CatalogEntries.AddFinish(editor, catalog, key);
   }
 
   /// <summary>Floor, ceiling and the four walls, one of them thick.</summary>
@@ -574,44 +526,57 @@ internal static class PlaceholderRoom
     }
   }
 
-  /// <summary>
-  /// One doorway on a wall column, rows 0–1: its sides and top inset by <see cref="DoorInset"/> past what the
-  /// boundaries around cover, its bottom by the threshold. No random draws.
-  /// </summary>
-  private static void AddDoor(MapBuildContext context, int spaceId, LilBox room, WallColumn column)
-  {
-    var wall = column.Wall;
-    var rect = new LilFaceRect(wall.Axis, wall.Plane, column.U, room.Min.Z, DoorWidth, DoorHeight);
-    var map = context.Editor.Map;
-    var space = map.Spaces[spaceId - 1];
-    var margins = OpeningMargins.Of(map, space, rect, EnOpeningKind.Doorway);
-    context.Editor.AddOpening(new LilOpeningSpec
-    {
-      SpaceId = spaceId,
-      Rect = rect,
-      Kind = EnOpeningKind.Doorway,
-      Inset = new LilInset(margins.MinU + DoorInset, margins.MinV, margins.MaxU + DoorInset, margins.MaxV + DoorInset),
-      FrameProtrusion = FrameProtrusion,
-      PassableFrom = EnOpeningPass.Both,
-    });
-  }
+  #region Openings
 
   /// <summary>
-  /// One 1×1 window on <see cref="WindowRow"/> of a column, inset by <see cref="WindowInset"/> past what the boundaries
-  /// around cover; returns its id.
+  /// One doorway on a wall column, rows 0–1, with the reservations its asset asks for on both sides, bound to it so that
+  /// removing the door removes them. No random draws.
   /// </summary>
-  private static int AddWindow(LevelMapEditor editor, int spaceId, LilBox room, WallColumn column)
+  /// <exception cref="InvalidOperationException">The door doesn't fit the column (cannot happen away from the corners).</exception>
+  private static void AddDoor(MapBuildContext context, int spaceId, LilBox room, WallColumn column)
+  {
+    var editor = context.Editor;
+    var rect = new LilFaceRect(column.Wall.Axis, column.Wall.Plane, column.U, room.Min.Z, DoorWidth, DoorHeight);
+    var spec = OpeningSpec(context, spaceId, rect, EnOpeningKind.Doorway, DebugKeys.Door, OuterSide(column.Wall))
+      ?? throw new InvalidOperationException($"The door doesn't fit column {column}.");
+    var reservations = Clearances.Of(editor, context.Catalog, spec, DebugKeys.Door, spec.Front);
+    var door = LilMapObjectRef.Opening(editor.AddOpening(spec));
+    foreach (var reservation in reservations)
+      editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = door, B = LilMapObjectRef.Entity(editor.AddEntity(reservation)) });
+  }
+
+  /// <summary>One 1×1 window on <see cref="WindowRow"/> of a column: the usual one, or the narrow one where that doesn't fit.</summary>
+  /// <returns>The window's id and whether it can be joined to a neighbor.</returns>
+  /// <exception cref="InvalidOperationException">Neither fits the column (cannot happen with the walls of this room).</exception>
+  private static (int Id, bool CanJoin) AddWindow(MapBuildContext context, int spaceId, LilBox room, WallColumn column)
   {
     var rect = new LilFaceRect(column.Wall.Axis, column.Wall.Plane, column.U, room.Min.Z + WindowRow, 1, 1);
-    var margins = OpeningMargins.Of(editor.Map, editor.Map.Spaces[spaceId - 1], rect, EnOpeningKind.Window);
-    return editor.AddOpening(new LilOpeningSpec
+    foreach (var key in new[] { DebugKeys.Window, DebugKeys.NarrowWindow })
     {
-      SpaceId = spaceId,
-      Rect = rect,
-      Kind = EnOpeningKind.Window,
-      Inset = new LilInset(margins.MinU + WindowInset, margins.MinV + WindowInset, margins.MaxU + WindowInset, margins.MaxV + WindowInset),
-      FrameProtrusion = FrameProtrusion,
-      PassableFrom = EnOpeningPass.Both,
-    });
+      if (OpeningSpec(context, spaceId, rect, EnOpeningKind.Window, key, OuterSide(column.Wall)) is { } spec)
+        return (context.Editor.AddOpening(spec), context.Catalog.Assets.Assets[key].Parts is not null);
+    }
+    throw new InvalidOperationException($"No window fits column {column}.");
   }
+
+  /// <summary>An opening of an asset in a wall, standing where the asset's size and the boundaries around leave it; null when it doesn't fit.</summary>
+  private static LilOpeningSpec? OpeningSpec(MapBuildContext context, int spaceId, LilFaceRect rect, EnOpeningKind kind, string assetKey, EnFaceSide front)
+  {
+    var map = context.Editor.Map;
+    var space = map.Spaces[spaceId - 1];
+    var asset = CatalogEntries.Find(context.Catalog, assetKey, EnThmAssetKind.Opening);
+    var boundary = map.BoundaryTypes[space.GetFace(rect.GetFace(rect.MinU, rect.MinV)).BoundaryType];
+    var slot = new OpeningSlot(kind, boundary.Kind, boundary.Thickness, rect.SizeU, rect.SizeV, OpeningMargins.Of(map, space, rect, kind));
+    if (OpeningFit.Place(context.Catalog.Assets.Assets, asset, slot) is not { } inset) return null;
+    return new LilOpeningSpec
+    {
+      SpaceId = spaceId, Rect = rect, Kind = kind, Inset = inset, FrameProtrusion = asset.FrameProtrusion, PassableFrom = EnOpeningPass.Both,
+      Asset = assetKey, Front = front,
+    };
+  }
+
+  /// <summary>The side of a wall away from the room.</summary>
+  internal static EnFaceSide OuterSide(RoomWall wall) => wall.IsPlus ? EnFaceSide.B : EnFaceSide.A;
+
+  #endregion
 }

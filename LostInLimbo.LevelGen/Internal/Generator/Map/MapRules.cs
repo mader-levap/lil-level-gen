@@ -311,6 +311,20 @@ internal static class MapRules
   /// <returns><see langword="true"/> when it is valid.</returns>
   public static bool IsValidFrameProtrusion(float protrusion) => protrusion >= 0f && protrusion < MaxFrameProtrusion;
 
+  /// <summary>Whether a degeneration, of a map or an area, is valid: finite and at least 0.</summary>
+  /// <param name="degeneration">The value.</param>
+  /// <returns><see langword="true"/> when it is valid.</returns>
+  public static bool IsValidDegeneration(float degeneration) => float.IsFinite(degeneration) && degeneration >= 0f;
+
+  /// <summary>
+  /// Whether an entity's <see cref="LilEntity.Variant"/> is valid for its kind: null, or at least 0 on anything but a
+  /// <see cref="EnEntityKind.Reserve"/>. Whether its asset has that many looks is not known here.
+  /// </summary>
+  /// <param name="kind">Kind of the entity.</param>
+  /// <param name="variant">The variant.</param>
+  /// <returns><see langword="true"/> when it is valid.</returns>
+  public static bool IsValidVariant(EnEntityKind kind, int? variant) => variant is null || (variant >= 0 && kind != EnEntityKind.Reserve);
+
   /// <summary>
   /// Whether an entity type's occupancy is valid: only defined bits, and none at all on entry 0.
   /// </summary>

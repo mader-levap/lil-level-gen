@@ -4,6 +4,7 @@ using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Theme.Debug;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 
@@ -13,19 +14,20 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Root step: one space and the planned root area <c>outside</c> (tag <see cref="OutsideTag"/>), owning
+/// Root step: one space and the planned root area <c>outside</c> (tag <see cref="OutsideTag"/>, theme <c>debug</c>), owning
 /// <see cref="OutsideBox"/> (cells, inclusive origin, exclusive end).
 /// </para>
 /// <para>
 /// Expanding <c>outside</c>: a planned child <c>inside</c> (tag <see cref="InsideTag"/>), X and Y sizes random in
 /// [<see cref="InsideMinSize"/>, <see cref="InsideMaxSize"/>], height <see cref="InsideHeight"/>, centered in X/Y
 /// (rounded down) on the bottom layer, so the X/Y margin is at least 1 cell; and a child <c>outside.rest</c>
-/// (tag <see cref="RestTag"/>) owning the rest of the box, finalized at once.
+/// (tag <see cref="RestTag"/>, zone <c>outdoors</c>, so the room's walls are outer walls) owning the rest of the box, finalized
+/// at once.
 /// </para>
 /// <para>
-/// <c>inside</c> takes two steps. First its shell, doors, windows and way onto the roof (<see cref="PlaceholderRoom"/>),
-/// then its reservations, while the doors are known (<see cref="PlaceholderFurnishing.Reserve"/>): the door clearances,
-/// the climb's clearance and the walking paths joining them; the area becomes building at
+/// <c>inside</c> takes two steps. First its shell, doors with their clearances, windows and way onto the roof
+/// (<see cref="PlaceholderRoom"/>), then its other reservations, while the doors are known
+/// (<see cref="PlaceholderFurnishing.Reserve"/>): the climb's clearance and the walking paths joining it and the doors; the area becomes building at
 /// <see cref="GeometryBuiltStage"/>. Then the rest of its entities, which need only the room box
 /// (<see cref="PlaceholderFurnishing.Furnish"/>); the area is finalized. Deterministic.
 /// </para>
@@ -82,7 +84,7 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
   {
     var editor = context.Editor;
     var spaceId = editor.AddSpace();
-    var areaId = editor.AddArea(new LilAreaSpec { SpaceId = spaceId, Builder = BuilderName, Tags = [OutsideTag] });
+    var areaId = editor.AddArea(new LilAreaSpec { SpaceId = spaceId, Builder = BuilderName, Theme = DebugKeys.Theme, Tags = [OutsideTag] });
     editor.FillOwners(spaceId, OutsideBox, areaId);
   }
 
@@ -120,7 +122,7 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
     // Finalized at once and never expanded, so it names no builder.
     var restId = editor.AddArea(new LilAreaSpec
     {
-      SpaceId = area.SpaceId, ParentId = area.Id, Priority = RestPriority, Tags = [RestTag],
+      SpaceId = area.SpaceId, ParentId = area.Id, Priority = RestPriority, Zone = DebugKeys.OutdoorsZone, Tags = [RestTag],
     });
     editor.FillChildren(area.Id, [new LilOwnerClaim(restId, box), new LilOwnerClaim(insideId, insideBox)]);
     editor.FinalizeArea(restId);

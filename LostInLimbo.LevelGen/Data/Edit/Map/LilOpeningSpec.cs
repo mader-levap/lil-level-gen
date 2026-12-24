@@ -41,4 +41,22 @@ public sealed record LilOpeningSpec
 
   /// <summary>Id of a live passage the opening realizes; 0 = none.</summary>
   public int PassageId { get; init; }
+
+  /// <summary>
+  /// Key of the opening asset in the theme catalog; <see langword="null"/> or empty = the theme's default for the kind. The
+  /// editor doesn't know the catalog, so whether the asset fits isn't checked.
+  /// </summary>
+  public string? Asset { get; init; }
+
+  /// <summary>Side the asset's front looks toward.</summary>
+  public EnFaceSide Front { get; init; }
+
+  /// <summary>Whether the asset's mirrored twin is used, if it has one.</summary>
+  public bool Mirrored { get; init; }
+
+  /// <summary>Key of the dressing asset on the <see cref="Front"/> side; <see langword="null"/> or empty = none. Not on a secret opening.</summary>
+  public string? DressingFront { get; init; }
+
+  /// <summary>Key of the dressing asset on the other side; <see langword="null"/> or empty = none. Not on a secret opening.</summary>
+  public string? DressingBack { get; init; }
 }

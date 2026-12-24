@@ -39,16 +39,16 @@ public sealed class LevelGenWorldSerializerTests
   private const int MetaSectionOffset = 12;
   /// <summary>Offset of the Meta section payload (presence flag of the props).</summary>
   private const int MetaPayloadOffset = 17;
-  /// <summary>Offset of the Stats section id, when the world has neither props nor config.</summary>
-  private const int StatsSectionOffset = 19;
+  /// <summary>Offset of the Stats section id, when the world has neither props, config nor catalog.</summary>
+  private const int StatsSectionOffset = 20;
   /// <summary>Offset of the Graph section payload length.</summary>
-  private const int GraphLengthOffset = 33;
+  private const int GraphLengthOffset = 34;
   /// <summary>Offset of the node count (first value of the Graph section payload).</summary>
-  private const int NodeCountOffset = 37;
+  private const int NodeCountOffset = 38;
   /// <summary>Offset of the first node's secret flag (after its id, RelSize and MaxEdges).</summary>
-  private const int FirstNodeSecretOffset = 65;
+  private const int FirstNodeSecretOffset = 66;
   /// <summary>Offset of the first node's style-group length prefix (after its presence flag).</summary>
-  private const int FirstGroupLengthOffset = 67;
+  private const int FirstGroupLengthOffset = 68;
 
   #endregion
 
@@ -252,7 +252,7 @@ public sealed class LevelGenWorldSerializerTests
     /// <summary>The tiny world's data with its (empty) Meta payload replaced by the given texts.</summary>
     /// <param name="props">Props text; null for absent.</param>
     /// <param name="config">Config text; null for absent.</param>
-    private static byte[] DataWithMeta(string? props, string? config)
+    private static byte[] DataWithMeta(string? props, string? config, (string Assets, string Degeneration, string[] Themes)? catalog = null)
     {
       using var payload = new MemoryStream();
       using (var writer = new BinaryWriter(payload, new UTF8Encoding(false), leaveOpen: true))
@@ -261,6 +261,14 @@ public sealed class LevelGenWorldSerializerTests
         {
           writer.Write((byte)(text is null ? 0 : 1));
           if (text is not null) writer.Write(text);
+        }
+        writer.Write((byte)(catalog is null ? 0 : 1));
+        if (catalog is { } parts)
+        {
+          writer.Write(parts.Assets);
+          writer.Write(parts.Degeneration);
+          writer.Write(parts.Themes.Length);
+          foreach (var theme in parts.Themes) writer.Write(theme);
         }
       }
 
@@ -334,6 +342,59 @@ public sealed class LevelGenWorldSerializerTests
       Assert.Equal(3, loaded.Meta.Props?.Difficulty);
       Assert.Equal(5, loaded.Meta.Config?.General.Seed);
     }
+
+    [Fact]
+    public void Read_OfWrittenCatalog_PreservesIt_ErrorsAndUnusedThemesIncluded()
+    {
+      // Arrange: A catalog with every field set, which the checks would not accept; the same in another order.
+      var world = CreateTinyWorld();
+      world.Meta.Catalog = TestCatalogs.Catalog();
+      var reversed = CreateTinyWorld();
+      reversed.Meta.Catalog = TestCatalogs.Catalog(reversed: true);
+
+      // Act: Save, load and save again.
+      var data = Save(world);
+      var catalog = Load(data).Meta.Catalog;
+
+      // Assert: The same assets, degeneration data and themes; the order of the source doesn't show in the bytes.
+      Assert.True(catalog is not null, "The catalog was lost.");
+      Assert.Equal(LevelGenSerializer.SerializeAssets(world.Meta.Catalog.Assets), LevelGenSerializer.SerializeAssets(catalog!.Assets));
+      Assert.Equal(LevelGenSerializer.SerializeDegeneration(world.Meta.Catalog.Degeneration), LevelGenSerializer.SerializeDegeneration(catalog.Degeneration));
+      Assert.Equal(world.Meta.Catalog.Themes.Values.Select(LevelGenSerializer.SerializeTheme).Order(),
+        catalog.Themes.Values.Select(LevelGenSerializer.SerializeTheme).Order());
+      Assert.Equal(["other", "test"], catalog.Themes.Keys.Order());
+      Assert.True(Save(Load(data)).SequenceEqual(data), "Saving the loaded world gives other bytes.");
+      Assert.True(Save(reversed).SequenceEqual(data), "The order of the catalog's source shows in the bytes.");
+    }
+
+    [Fact]
+    public void Read_WithCatalogJson_ParsesIt()
+    {
+      // Act: The base case of the refusals below.
+      var catalog = Load(DataWithMeta(null, null, ("{}", "{}", [Home]))).Meta.Catalog;
+
+      // Assert: One theme.
+      Assert.Equal(["home"], catalog?.Themes.Keys);
+    }
+
+    [Theory]
+    [InlineData("null", "{}", new[] { Home })]
+    [InlineData("{ not json }", "{}", new[] { Home })]
+    [InlineData("{}", """{"bogus":1}""", new[] { Home })]
+    [InlineData("{}", "{}", new[] { "" })]
+    [InlineData("{}", "{}", new[] { """{"key":"home","catalogVersion":999}""" })]
+    [InlineData("{}", "{}", new[] { Home, Home })]
+    public void Read_WithInvalidCatalog_ThrowsInvalidDataException(string assets, string degeneration, string[] themes)
+    {
+      // Act: Load a world with such a catalog; the last one has a theme twice.
+      var exception = Assert.Throws<InvalidDataException>(() => Load(DataWithMeta(null, null, (assets, degeneration, themes))));
+
+      // Assert: The message says what is wrong.
+      Assert.Contains("catalog", exception.Message);
+    }
+
+    /// <summary>A theme with nothing but its key.</summary>
+    private const string Home = """{"key":"home"}""";
 
     [Theory]
     [InlineData("")]
@@ -432,16 +493,16 @@ public sealed class LevelGenWorldSerializerTests
 
     /// <summary>Pinned bytes of <see cref="CreateTinyWorld"/> in the current format (version 1).</summary>
     private const string PinnedTinyWorldHex =
-      "4C494C570100010100000001020200000000000308000000030000000000000004030100000200000000000000000000" +
+      "4C494C57010001010000000102030000000000000308000000030000000000000004030100000200000000000000000000" +
       "00000000000000000A02000000FFFFFFFF00010267310100000000000000000000000000000000000001000001000000" +
       "00000000000000000000000000000001010000000000000000000000000000000000000A010000000000000000000000" +
       "000000000000000A000000000000000000000000000000000000000B0100000004000000010001000000000000000000" +
       "000000000000000000020401036B657900000000000000000700000001000000000000000000000000000000000000E1" +
       "0000000000000000000000000000000A0000000000000000000000000000000B01010001000000000000000000000000" +
-      "0000000000000002058D0000000100000000010000000000000000000000000001000000000000000100000000000000" +
+      "000000000000000205910000000100000000010000000000000000000000000001000000000000000100000000000000" +
       "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" +
       "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" +
-      "0000FFFFFFFFFFFFFFFF00";
+      "000000000000FFFFFFFFFFFFFFFF00";
   }
 
   /// <summary>Tests of the stream contract.</summary>

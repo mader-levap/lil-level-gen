@@ -43,7 +43,8 @@ public sealed partial class LevelMapEditor
   /// <exception cref="ArgumentException">
   /// The space or passage is unknown or removed; the rect is invalid or outside the coordinate limits; the
   /// kind or <c>PassableFrom</c> is undefined; the inset is invalid for the rect; the frame protrusion is
-  /// not finite, negative or 0.5 m or more; the lock list is null or holds a null, undefined, empty or repeated condition.
+  /// not finite, negative or 0.5 m or more; the lock list is null or holds a null, undefined, empty or repeated condition;
+  /// the front side is undefined; an asset key has broken Unicode; a secret opening has a dressing.
   /// </exception>
   /// <exception cref="InvalidOperationException">A placement or passage rule above is broken.</exception>
   public int AddOpening(LilOpeningSpec spec)
@@ -59,6 +60,12 @@ public sealed partial class LevelMapEditor
       throw new ArgumentException(
         $"FrameProtrusion {spec.FrameProtrusion} must be finite, at least 0 and below {MapRules.MaxFrameProtrusion} m.", nameof(spec));
     var locks = SortedLocks(spec.Locks, nameof(spec));
+    CheckDefined(spec.Front, "Front", nameof(spec));
+    CheckText(spec.Asset, "Asset", nameof(spec));
+    CheckText(spec.DressingFront, "DressingFront", nameof(spec));
+    CheckText(spec.DressingBack, "DressingBack", nameof(spec));
+    if (spec.Secret && !(string.IsNullOrEmpty(spec.DressingFront) && string.IsNullOrEmpty(spec.DressingBack)))
+      throw new ArgumentException("A secret opening can't have a dressing; its disguise is the opening asset.", nameof(spec));
     var passage = GetLinkedPassage(spec.PassageId, nameof(spec));
 
     CheckOpeningPlacement(space, spec);
@@ -75,10 +82,15 @@ public sealed partial class LevelMapEditor
       Locks = locks,
       Secret = spec.Secret,
       PassableFrom = spec.PassableFrom,
+      Front = spec.Front,
+      Mirrored = spec.Mirrored,
     };
     if (passage is not null) CheckOpeningForPassage(space, opening, passage);
 
     // Everything is checked; from here on the call only writes.
+    opening.Asset = InternOptional(spec.Asset);
+    opening.DressingFront = InternOptional(spec.DressingFront);
+    opening.DressingBack = InternOptional(spec.DressingBack);
     StampOpening(space, spec.Rect, opening.Id);
     TouchFaces(space, spec.Rect);
     Map.Openings.Add(opening);

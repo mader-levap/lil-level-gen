@@ -43,4 +43,10 @@ public sealed record LilAreaSpec
 
   /// <summary>Graph nodes the subtree realizes (for a planned area: the contract); non-empty ids, distinct, any order (stored sorted).</summary>
   public IReadOnlyList<Guid> GraphNodeIds { get; init; } = [];
+
+  /// <summary>
+  /// Degeneration of the area and everything under it, finite and at least 0; <see langword="null"/> = inherit. It can't be
+  /// changed later.
+  /// </summary>
+  public float? Degeneration { get; init; }
 }

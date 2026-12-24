@@ -52,6 +52,32 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
+    public void UndefinedFront_IsReported()
+    {
+      // Arrange: An undefined Front.
+      var map = Annexed.Create();
+      map.Openings[0].Front = (EnFaceSide)2;
+
+      // Act/Assert: Reported.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Opening(1));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DressingOnASecretOpening_IsReported(bool front)
+    {
+      // Arrange: The secret doorway of the full map with a dressing on one side.
+      var map = FullyPopulated.Create();
+      var door = map.Openings.Single(opening => opening is { Secret: true, Removed: false });
+      if (front) door.DressingFront = 1;
+      else door.DressingBack = 1;
+
+      // Act/Assert: Reported; its window has dressings too, but isn't secret.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapOpeningDressingInvalid, LilIssueSubject.Opening(door.Id));
+    }
+
+    [Fact]
     public void UndefinedPassableFrom_IsReported()
     {
       // Arrange: An undefined PassableFrom.
@@ -1392,16 +1418,59 @@ public sealed class MapObjectChecksTests
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaGraphNodeIdsInvalid, LilIssueSubject.Area(1));
     }
 
-    [Fact]
-    public void ZoneWithoutSubtheme_IsReported()
+    [Theory]
+    [InlineData(-0.1f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void BadDegeneration_IsReported(float degeneration)
     {
-      // Arrange: The room sets a zone; nothing above it sets a subtheme.
+      // Arrange: One map with it, and one with an area with it.
+      var (map, area) = (Storey.Create(), Storey.Create());
+      map.Degeneration = degeneration;
+      area.Areas[1].Degeneration = degeneration;
+
+      // Act/Assert: Reported; only the area can be named.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapDegenerationInvalid);
+      IssueAssert.SingleIssue(Validate(area), EnIssueCode.MapDegenerationInvalid, LilIssueSubject.Area(2));
+    }
+
+    [Fact]
+    public void DegenerationOf0_AndOfARemovedArea_IsAccepted()
+    {
+      // Arrange: 0 in an area, a large value in the map, and a bad one in a removed area.
+      var map = FullyPopulated.Create();
+      map.Degeneration = 1000f;
+      map.Areas[0].Degeneration = 0f;
+      map.Areas.First(area => area.Removed).Degeneration = -1f;
+
+      // Act/Assert: Nothing to report.
+      IssueAssert.Clean(Validate(map));
+    }
+
+    [Fact]
+    public void ZoneWithoutTheme_IsReported()
+    {
+      // Arrange: No area has a theme or subtheme; the room sets a zone.
       var map = Storey.Create();
+      foreach (var area in map.Areas) (area.Theme, area.Subtheme) = (0, 0);
       map.Strings.Add("attic");
       map.Areas[2].Zone = map.Strings.Count - 1;
 
       // Act/Assert: Reported.
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaThemePathInvalid, LilIssueSubject.Area(3));
+    }
+
+    [Fact]
+    public void ZoneWithoutSubtheme_IsAccepted()
+    {
+      // Arrange: The room sets a zone right under the storey's theme; a theme may have no subthemes.
+      var map = Storey.Create();
+      foreach (var area in map.Areas) area.Subtheme = 0;
+      map.Strings.Add("attic");
+      map.Areas[2].Zone = map.Strings.Count - 1;
+
+      // Act/Assert: Nothing to report.
+      IssueAssert.Clean(Validate(map));
     }
 
     [Theory]
@@ -1571,6 +1640,20 @@ public sealed class MapObjectChecksTests
 
       // Act/Assert: Reported.
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityTypeMissing, LilIssueSubject.Entity(1));
+    }
+
+    [Fact]
+    public void BadVariant_IsReported()
+    {
+      // Arrange: A negative variant on the chest, and a variant on a reservation made of the torch.
+      var (negative, reserve) = (Storey.Create(), Storey.Create());
+      negative.Entities[0].Variant = -1;
+      reserve.Entities[1].Kind = EnEntityKind.Reserve;
+      reserve.Entities[1].Variant = 0;
+
+      // Act/Assert: Both reported.
+      IssueAssert.SingleIssue(Validate(negative), EnIssueCode.MapEntityVariantInvalid, LilIssueSubject.Entity(1));
+      IssueAssert.Contains(Validate(reserve), EnIssueCode.MapEntityVariantInvalid, LilIssueSubject.Entity(2));
     }
 
     [Theory]

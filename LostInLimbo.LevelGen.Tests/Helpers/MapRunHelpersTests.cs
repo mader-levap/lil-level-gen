@@ -13,7 +13,7 @@ public sealed class MapRunHelpersTests
   private static MapGenerator TestBuilderGenerator(int steps)
   {
     var config = TestConfigs.WithDebug(new CnfDebug { TestBuilderSteps = steps });
-    return new MapGenerator(config, new LilWorld(), MapBuilderRegistry.RootBuilder(config.Map.DebugOpts),
+    return new MapGenerator(config, MapRunHelpers.NewWorld(), MapBuilderRegistry.RootBuilder(config.Map.DebugOpts),
       name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null);
   }
 

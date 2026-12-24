@@ -462,6 +462,25 @@ public sealed class MapValidatorTests
       IssueAssert.SingleIssue(result, EnIssueCode.MapStringIdOutOfRange, LilIssueSubject.Area(1));
     }
 
+    [Theory]
+    [InlineData("Asset")]
+    [InlineData("DressingFront")]
+    [InlineData("DressingBack")]
+    public void Validate_OpeningKeyOutOfRange_ReportsMapStringIdOutOfRange(string field)
+    {
+      // Arrange: A key of the window beyond the string table.
+      var map = TestMaps.FullyPopulated.Create();
+      var window = map.Openings.First(opening => opening is { Kind: EnOpeningKind.Window, Removed: false });
+      typeof(LilOpening).GetProperty(field)!.SetValue(window, map.Strings.Count);
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: The opening is the subject, and the field is named.
+      var issue = IssueAssert.SingleIssue(result, EnIssueCode.MapStringIdOutOfRange, LilIssueSubject.Opening(window.Id));
+      Assert.Contains(field, issue.Message);
+    }
+
     [Fact]
     public void Validate_TableKeyOutOfRange_ReportsMapStringIdOutOfRange()
     {

@@ -27,7 +27,7 @@ internal static class WorldBinaryWriter
   /// <param name="world">World to write.</param>
   /// <param name="stream">Writable target stream.</param>
   /// <exception cref="ArgumentException">
-  /// The world holds a null container or an undefined enum value, its properties or configuration are invalid, or its
+  /// The world holds a null container or an undefined enum value, its properties, configuration or catalog are invalid, or its
   /// map can't be written faithfully (see <see cref="MapBinaryWriter"/>).
   /// </exception>
   public static void Write(LilWorld world, Stream stream)
@@ -67,13 +67,20 @@ internal static class WorldBinaryWriter
     writer.Write(buffer.GetBuffer(), 0, (int)buffer.Length);
   }
 
-  /// <summary>Writes the properties, then the configuration; each may be absent.</summary>
+  /// <summary>Writes the properties, the configuration and the catalog; each may be absent.</summary>
   /// <param name="writer">Payload writer.</param>
   /// <param name="meta">Meta data holding them.</param>
   private static void WriteMeta(BinaryWriter writer, LilWorldMeta meta)
   {
     WriteNullableString(writer, meta.Props is null ? null : LevelGenSerializer.SerializePropertiesCompact(meta.Props));
     WriteNullableString(writer, meta.Config is null ? null : LevelGenSerializer.SerializeConfigCompact(meta.Config));
+    WriteFlag(writer, meta.Catalog is not null);
+    if (meta.Catalog is not { } catalog) return;
+    writer.Write(LevelGenSerializer.SerializeAssetsCompact(catalog.Assets));
+    writer.Write(LevelGenSerializer.SerializeDegenerationCompact(catalog.Degeneration));
+    // Themes enumerate in key order.
+    writer.Write(catalog.Themes.Count);
+    foreach (var theme in catalog.Themes.Values) writer.Write(LevelGenSerializer.SerializeThemeCompact(theme));
   }
 
   #endregion

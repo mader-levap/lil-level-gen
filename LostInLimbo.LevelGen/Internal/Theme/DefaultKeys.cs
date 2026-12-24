@@ -1,0 +1,53 @@
+using System.Collections.Generic;
+using System.Linq;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.Themes;
+
+namespace LostInLimbo.LevelGen.Internal.Theme;
+
+/// <summary>Which assets a default look and an asset name. Deterministic.</summary>
+internal static class DefaultKeys
+{
+  /// <summary>Every asset key in a default look: panels, openings, secret openings, filler, seams and features.</summary>
+  /// <param name="defaults">The look.</param>
+  /// <returns>The keys, in a fixed order; may repeat.</returns>
+  public static IEnumerable<string> AssetsOf(ThmDefaults defaults)
+  {
+    var panels = defaults.Panels is { } sets ? sets.ByType.Values.Concat(sets.ByKind.Values) : [];
+    var single = new[] { defaults.Mass, defaults.Filler, defaults.Seams?.Floor, defaults.Seams?.Wall, defaults.Seams?.Ceiling, defaults.Seams?.Threshold };
+    return panels.SelectMany(set => new[] { set.TwoSided, set.Half, set.Fill }).Concat(single).OfType<string>()
+      .Concat(defaults.Openings.Values.Concat(defaults.SecretOpenings.Values).SelectMany(roles => roles.Values))
+      .Concat(defaults.Features?.ByShape.Values ?? []).Concat(defaults.Features?.ByKind.Values ?? []);
+  }
+
+  /// <summary>
+  /// Keys of the assets realized for some assets: those themselves, then their joined parts, mirrored twins and components, and
+  /// theirs in turn.
+  /// </summary>
+  /// <param name="assets">Assets by key.</param>
+  /// <param name="keys">Keys to start from; one the table lacks stays in the result and names nothing.</param>
+  /// <returns>The keys without repeats, in the order found.</returns>
+  public static IReadOnlyList<string> WithRealized(IReadOnlyDictionary<string, ThmAsset> assets, IEnumerable<string> keys)
+  {
+    var seen = new HashSet<string>();
+    var found = keys.Where(seen.Add).ToList();
+    for (var index = 0; index < found.Count; index++)
+    {
+      if (assets.TryGetValue(found[index], out var asset)) found.AddRange(NamedBy(asset).Where(seen.Add));
+    }
+    return found;
+  }
+
+  /// <summary>Keys of the assets an asset names, in a fixed order; may repeat.</summary>
+  private static IEnumerable<string> NamedBy(ThmAsset asset)
+  {
+    if (asset.Parts is { } parts)
+    {
+      yield return parts.Left;
+      yield return parts.Middle;
+      yield return parts.Right;
+    }
+    if (asset.Mirror is { } mirror) yield return mirror;
+    foreach (var component in asset.Components) yield return component.Asset;
+  }
+}

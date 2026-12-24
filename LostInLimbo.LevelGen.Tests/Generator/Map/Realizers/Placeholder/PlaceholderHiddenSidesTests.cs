@@ -369,7 +369,7 @@ public sealed class PlaceholderHiddenSidesTests
     /// <summary>A completed and realized placeholder map.</summary>
     private static LilMap CompletedMap(long seed)
     {
-      var world = new LilWorld();
+      var world = MapRunHelpers.NewWorld();
       var generator = new LevelGen.Internal.Generator.Map.MapGenerator(
         LevelGen.Data.Config.CnfLevelGeneration.Default with { General = new LevelGen.Data.Config.CnfGeneral { Seed = seed } }, world,
         new LevelGen.Internal.Generator.Map.Builders.Placeholder.MapBuilderPlaceholder(),

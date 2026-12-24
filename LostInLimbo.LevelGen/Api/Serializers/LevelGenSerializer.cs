@@ -50,6 +50,9 @@ public static class LevelGenSerializer
   /// </summary>
   private static readonly JsonSerializerOptions CatalogOptions = CreateCatalogOptions(indented: true);
 
+  /// <summary><see cref="CatalogOptions"/> on one line, for the catalog in a saved world (see <see cref="CompactOptions"/>).</summary>
+  private static readonly JsonSerializerOptions CompactCatalogOptions = CreateCatalogOptions(indented: false);
+
   /// <summary>Creates the options of the canonical format.</summary>
   /// <param name="indented">Whether written JSON is indented; reading accepts both.</param>
   /// <returns>The options.</returns>
@@ -179,7 +182,15 @@ public static class LevelGenSerializer
   /// <see cref="ThmCatalog.CurrentCatalogVersion"/>.
   /// </exception>
   public static string SerializeAssets(ThmAssets assets) =>
-    SerializeCatalogPart(assets, nameof(assets), value => value.CatalogVersion, ThemeCopy.Of);
+    SerializeCatalogPart(assets, nameof(assets), value => value.CatalogVersion, ThemeCopy.Of, CatalogOptions);
+
+  /// <summary>Like <see cref="SerializeAssets"/>, on one line (see <see cref="CompactOptions"/>).</summary>
+  /// <param name="assets">Data to write.</param>
+  /// <returns>JSON text without line breaks.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="assets"/> is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">As for <see cref="SerializeAssets"/>.</exception>
+  internal static string SerializeAssetsCompact(ThmAssets assets) =>
+    SerializeCatalogPart(assets, nameof(assets), value => value.CatalogVersion, ThemeCopy.Of, CompactCatalogOptions);
 
   /// <summary>
   /// Deserializes boundary types, materials and assets from canonical JSON. The result can't be changed afterwards.
@@ -210,7 +221,15 @@ public static class LevelGenSerializer
   /// <see cref="ThmCatalog.CurrentCatalogVersion"/>.
   /// </exception>
   public static string SerializeDegeneration(ThmDegeneration degeneration) =>
-    SerializeCatalogPart(degeneration, nameof(degeneration), value => value.CatalogVersion, ThemeCopy.Of);
+    SerializeCatalogPart(degeneration, nameof(degeneration), value => value.CatalogVersion, ThemeCopy.Of, CatalogOptions);
+
+  /// <summary>Like <see cref="SerializeDegeneration"/>, on one line (see <see cref="CompactOptions"/>).</summary>
+  /// <param name="degeneration">Data to write.</param>
+  /// <returns>JSON text without line breaks.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="degeneration"/> is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">As for <see cref="SerializeDegeneration"/>.</exception>
+  internal static string SerializeDegenerationCompact(ThmDegeneration degeneration) =>
+    SerializeCatalogPart(degeneration, nameof(degeneration), value => value.CatalogVersion, ThemeCopy.Of, CompactCatalogOptions);
 
   /// <summary>
   /// Deserializes degeneration data from canonical JSON. The result can't be changed afterwards.
@@ -241,7 +260,15 @@ public static class LevelGenSerializer
   /// <see cref="ThmCatalog.CurrentCatalogVersion"/>.
   /// </exception>
   public static string SerializeTheme(ThmTheme theme) =>
-    SerializeCatalogPart(theme, nameof(theme), value => value.CatalogVersion, ThemeCopy.Of);
+    SerializeCatalogPart(theme, nameof(theme), value => value.CatalogVersion, ThemeCopy.Of, CatalogOptions);
+
+  /// <summary>Like <see cref="SerializeTheme"/>, on one line (see <see cref="CompactOptions"/>).</summary>
+  /// <param name="theme">Data to write.</param>
+  /// <returns>JSON text without line breaks.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="theme"/> is <see langword="null"/>.</exception>
+  /// <exception cref="ArgumentException">As for <see cref="SerializeTheme"/>.</exception>
+  internal static string SerializeThemeCompact(ThmTheme theme) =>
+    SerializeCatalogPart(theme, nameof(theme), value => value.CatalogVersion, ThemeCopy.Of, CompactCatalogOptions);
 
   /// <summary>
   /// Deserializes a theme from canonical JSON. The result can't be changed afterwards.
@@ -333,8 +360,10 @@ public static class LevelGenSerializer
   /// <param name="paramName">Name of the public parameter, for exceptions.</param>
   /// <param name="versionOf">Reads the value's version.</param>
   /// <param name="copy">Copies the value; gets the parameter's name for exceptions.</param>
+  /// <param name="options">Options to write with.</param>
   /// <returns>JSON text.</returns>
-  private static string SerializeCatalogPart<T>(T? value, string paramName, Func<T, int> versionOf, Func<T, string, T> copy) where T : class
+  private static string SerializeCatalogPart<T>(
+    T? value, string paramName, Func<T, int> versionOf, Func<T, string, T> copy, JsonSerializerOptions options) where T : class
   {
     if (value is null) throw new ArgumentNullException(paramName);
     if (versionOf(value) != ThmCatalog.CurrentCatalogVersion)
@@ -343,7 +372,7 @@ public static class LevelGenSerializer
     var copied = copy(value, paramName);
     try
     {
-      return JsonSerializer.Serialize(copied, CatalogOptions);
+      return JsonSerializer.Serialize(copied, options);
     }
     catch (Exception exception) when (exception is JsonException or ArgumentException)
     {

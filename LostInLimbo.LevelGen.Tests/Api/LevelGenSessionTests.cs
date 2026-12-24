@@ -1,3 +1,7 @@
+using LostInLimbo.LevelGen.Api.Theme;
+using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using System.Diagnostics;
 
 using LostInLimbo.LevelGen.Api;
@@ -152,6 +156,35 @@ public sealed class LevelGenSessionTests
 
       // Act/Assert: The reason names the configuration.
       AssertRefused(world, "configuration is invalid");
+    }
+
+    [Fact]
+    public void Restore_WithoutCatalog_IsRefused()
+    {
+      // Arrange: A paused world that lost its catalog.
+      var world = PausedWorld();
+      world.Meta.Catalog = null;
+
+      // Act/Assert: The reason names the catalog.
+      AssertRefused(world, "no theme catalog");
+    }
+
+    [Fact]
+    public void Restore_WithErrorsInCatalog_IsRefused_ButNotWithWarnings()
+    {
+      // Arrange: Two paused worlds, one with a theme that has no assets, one with a theme that has no material for railings.
+      var (broken, odd) = (PausedWorld(), PausedWorld());
+      var debug = DebugThemeCatalog.Create();
+      broken.Meta.Catalog = ThmCatalog.CreateUnchecked(new ThmAssets(), debug.Degeneration, debug.Themes.Values);
+      var theme = debug.Themes["debug"];
+      var finishes = theme.Defaults!.Finishes.Where(finish => finish.Key != EnSurfaceRole.Railing).ToDictionary(finish => finish.Key, finish => finish.Value);
+      odd.Meta.Catalog = ThmCatalog.CreateUnchecked(debug.Assets, debug.Degeneration, [theme with { Defaults = theme.Defaults with { Finishes = finishes } }]);
+      var warnings = ThemeCatalogValidation.Validate(odd.Meta.Catalog);
+      Assert.True(warnings.Success && warnings.Issues.Count > 0, "The odd catalog has no warnings.");
+
+      // Act/Assert: Only errors are refused, with the reason.
+      AssertRefused(broken, "theme catalog is invalid");
+      Assert.True(LevelGenSession.CanRestore(odd, out var problem), $"Refused: {problem}");
     }
 
     [Fact]

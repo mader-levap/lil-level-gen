@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
@@ -54,20 +53,8 @@ internal static class CatalogEntries
   public static int AddAsset(LevelMapEditor editor, ThmCatalog catalog, string key)
   {
     Find(catalog, key, EnThmAssetKind.Opening, EnThmAssetKind.Dressing);
-    var id = editor.Intern(key);
-    var seen = new HashSet<string> { key };
-    var waiting = new Queue<string>(seen);
-    while (waiting.Count > 0)
-    {
-      var asset = catalog.Assets.Assets[waiting.Dequeue()];
-      foreach (var other in NamedBy(asset))
-      {
-        if (!seen.Add(other)) continue;
-        editor.Intern(other);
-        waiting.Enqueue(other);
-      }
-    }
-    return id;
+    foreach (var realized in DefaultKeys.WithRealized(catalog.Assets.Assets, [key])) editor.Intern(realized);
+    return editor.Intern(key);
   }
 
   /// <summary>Add a boundary type.</summary>
@@ -106,18 +93,5 @@ internal static class CatalogEntries
   {
     if (key is not null && catalog.Assets.Assets.TryGetValue(key, out var asset) && kinds.Contains(asset.Kind)) return asset;
     throw new ArgumentException($"The catalog has no {string.Join(" or ", kinds)} asset \"{key}\".", nameof(key));
-  }
-
-  /// <summary>Keys of the assets an asset names, in a fixed order; may repeat.</summary>
-  private static IEnumerable<string> NamedBy(ThmAsset asset)
-  {
-    if (asset.Parts is { } parts)
-    {
-      yield return parts.Left;
-      yield return parts.Middle;
-      yield return parts.Right;
-    }
-    if (asset.Mirror is { } mirror) yield return mirror;
-    foreach (var component in asset.Components) yield return component.Asset;
   }
 }

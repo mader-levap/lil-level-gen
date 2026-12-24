@@ -99,6 +99,19 @@ internal static partial class MapObjectChecks
       issues.Error(EnIssueCode.MapRemovedAreaInvalid, $"Removed area {area.Id} has Bounds {bounds}; removed areas have none.", subject);
   }
 
+  /// <summary>Degeneration of the map and of every live area that sets its own: finite and at least 0.</summary>
+  private static void CheckDegeneration(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    if (!MapRules.IsValidDegeneration(map.Degeneration))
+      issues.Error(EnIssueCode.MapDegenerationInvalid, $"Map Degeneration {map.Degeneration} must be finite and at least 0.");
+    foreach (var area in MapObjects.Live(map.Areas))
+    {
+      if (area.Degeneration is { } degeneration && !MapRules.IsValidDegeneration(degeneration))
+        issues.Error(EnIssueCode.MapDegenerationInvalid, $"Area {area.Id} Degeneration {degeneration} must be finite and at least 0.",
+          LilIssueSubject.Area(area.Id));
+    }
+  }
+
   /// <summary>Roles and states against live children and stages; graph node ids; theme path; tags.</summary>
   private static void CheckAreaContents(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
@@ -127,10 +140,10 @@ internal static partial class MapObjectChecks
       if (depths[area.Id - 1] >= 0 && (area.Zone != 0 || area.Subtheme != 0))
       {
         var path = LevelMapQueries.ResolveTheme(map, area.Id);
-        if (area.Zone != 0 && path.Subtheme == 0)
-          issues.Error(EnIssueCode.MapAreaThemePathInvalid, $"Area {area.Id} sets a zone, but no subtheme applies to it.", subject);
-        else if (area.Subtheme != 0 && path.Theme == 0)
-          issues.Error(EnIssueCode.MapAreaThemePathInvalid, $"Area {area.Id} sets a subtheme, but no theme applies to it.", subject);
+        // A zone may do without a subtheme: zones belong to the theme, and a theme may have no subthemes.
+        if (path.Theme == 0)
+          issues.Error(EnIssueCode.MapAreaThemePathInvalid,
+            $"Area {area.Id} sets a {(area.Subtheme != 0 ? "subtheme" : "zone")}, but no theme applies to it.", subject);
       }
 
       // Stage 2 has checked the string ids.
@@ -270,6 +283,9 @@ internal static partial class MapObjectChecks
       if (kindDefined && !MapRules.IsValidPoiLink(entity.Kind, entity.PoiId))
         issues.Error(EnIssueCode.MapEntityPoiMismatch,
           $"Entity {entity.Id} is a {entity.Kind} with PoiId {entity.PoiId?.ToString() ?? "null"}; a non-empty PoiId is set exactly on POI entities.", subject);
+      if (kindDefined && !MapRules.IsValidVariant(entity.Kind, entity.Variant))
+        issues.Error(EnIssueCode.MapEntityVariantInvalid,
+          $"Entity {entity.Id} is a {entity.Kind} with Variant {entity.Variant}; a variant is at least 0, and a Reserve has none.", subject);
       if (entity.PoiId is { } poiId && poiId != Guid.Empty)
       {
         if (poiOwners.TryGetValue(poiId, out var first))

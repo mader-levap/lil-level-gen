@@ -322,6 +322,9 @@ internal static class MapIntegrity
         new FieldName("Opening", opening.Id, "SpaceId"), LilIssueSubject.Space);
       CheckId(map.Passages, opening.PassageId, required: false, allowRemoved: false, issues, subject,
         new FieldName("Opening", opening.Id, "PassageId"), LilIssueSubject.Passage);
+      CheckString(map, issues, opening.Asset, new FieldName("Opening", opening.Id, "Asset"), subject);
+      CheckString(map, issues, opening.DressingFront, new FieldName("Opening", opening.Id, "DressingFront"), subject);
+      CheckString(map, issues, opening.DressingBack, new FieldName("Opening", opening.Id, "DressingBack"), subject);
     }
 
     foreach (var feature in MapObjects.Live(map.Features))

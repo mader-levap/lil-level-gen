@@ -4,7 +4,7 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
-using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
+using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Pictures.Scenes;
 using LostInLimbo.LevelGen.Tests.Helpers;
@@ -301,7 +301,7 @@ public sealed class SceneTests
     var map = Scene.BuildMap([scene], 0);
 
     // Assert: The keys of the placeholder room and realizer, and custom finishes, which the editor knows.
-    string[] faceKeys = [PlaceholderRoom.WallKey, PlaceholderRoom.ThickWallKey, PlaceholderRoom.SlabKey];
+    string[] faceKeys = [DebugKeys.Wall, DebugKeys.ThickWall, DebugKeys.Slab];
     string[] finishKeys = [SceneFinish.Wall, SceneFinish.Floor, SceneFinish.Ceiling, SceneFinish.Roof, SceneFinish.Fundament];
     string[] otherKeys =
       [MapRealizerPlaceholder.FillerKey, MapRealizerPlaceholder.Filler3Key, MapRealizerPlaceholder.DoorKey, MapRealizerPlaceholder.WindowKey];

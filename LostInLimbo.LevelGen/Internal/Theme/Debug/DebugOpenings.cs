@@ -1,0 +1,121 @@
+using System.Collections.Generic;
+using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.En;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+
+namespace LostInLimbo.LevelGen.Internal.Theme.Debug;
+
+/// <summary>Doors, windows and their dressings in the debug catalog.</summary>
+internal static class DebugOpenings
+{
+  /// <summary>Width of the door's frame at its sides and top, meters; it has none at the bottom.</summary>
+  public const float DoorFrameWidth = 0.1f;
+
+  /// <summary>
+  /// Clear height of the door, meters: with its frame it fills two cells above a floor
+  /// <see cref="DebugStructure.SlabThickness"/> thick and its threshold. No slab may reach in from above.
+  /// </summary>
+  public const float DoorClearHeight = 1.785f;
+
+  /// <summary>Clear width of the door, meters: with its frame it fills one cell.</summary>
+  public const float DoorClearWidth = 1f - 2 * DoorFrameWidth;
+
+  /// <summary>Width of a window's frame on every side, meters.</summary>
+  public const float WindowFrameWidth = 0.05f;
+
+  /// <summary>Clear size of a window, meters: with its frame it fills one cell.</summary>
+  public const float WindowClearSize = 1f - 2 * WindowFrameWidth;
+
+  /// <summary>
+  /// Clear width of the narrow window, meters: with its frame it fills a cell that half a wall
+  /// <see cref="DebugStructure.ThickWallThickness"/> thick reaches into.
+  /// </summary>
+  public const float NarrowWindowClearWidth = WindowClearSize - DebugStructure.ThickWallThickness / 2;
+
+  /// <summary>How far frames stand out of their wall on each side, meters.</summary>
+  public const float FrameProtrusion = 0.02f;
+
+  /// <summary>Depth of each face of the door, meters: it only lies on the wall.</summary>
+  private const float DoorFaceDepth = FrameProtrusion;
+
+  /// <summary>Depth of the door's leaf, meters.</summary>
+  private const float DoorLeafDepth = 0.04f;
+
+  /// <summary>Depth of a window's frame, meters: thinner than the thinnest wall, so the reveal shows.</summary>
+  private const float WindowDepth = 0.07f;
+
+  /// <summary>How deep the space on each side of a door is kept clear, meters.</summary>
+  private const float DoorClearance = 0.9f;
+
+  /// <summary>Every opening, opening part and dressing.</summary>
+  /// <returns>The assets by key.</returns>
+  public static IEnumerable<KeyValuePair<string, ThmAsset>> Assets()
+  {
+    yield return new(DebugKeys.Door, Door());
+    yield return new(DebugKeys.DoorBack, Part(DoorFaceDepth, EnThmAxes.None));
+    yield return new(DebugKeys.DoorLining, Part(null, EnThmAxes.Y));
+    yield return new(DebugKeys.DoorLeaf, Part(DoorLeafDepth, EnThmAxes.None));
+
+    var window = Window(WindowClearSize);
+    yield return new(DebugKeys.Window, window with
+    {
+      Parts = new ThmOpeningParts { Left = DebugKeys.WindowLeft, Middle = DebugKeys.WindowMiddle, Right = DebugKeys.WindowRight },
+    });
+    foreach (var key in new[] { DebugKeys.WindowLeft, DebugKeys.WindowMiddle, DebugKeys.WindowRight }) yield return new(key, window);
+    yield return new(DebugKeys.NarrowWindow, Window(NarrowWindowClearWidth));
+
+    yield return new(DebugKeys.Curtain, new ThmAsset
+    {
+      Kind = EnThmAssetKind.Dressing, Tags = [DebugKeys.OriginTag], Stretch = EnThmAxes.X | EnThmAxes.Z,
+      Fits = new ThmFits { Dresses = [EnOpeningKind.Window] }, MaterialSlots = DebugMaterials.Fixed(DebugMaterials.Curtain),
+    });
+    yield return new(DebugKeys.Lock, new ThmAsset
+    {
+      Kind = EnThmAssetKind.Dressing, Tags = [DebugKeys.OriginTag], Anchor = new Vector2(0.5f, 0.5f),
+      Fits = new ThmFits { Dresses = [EnOpeningKind.Doorway, EnOpeningKind.Hatch] }, MaterialSlots = DebugMaterials.Fixed(DebugMaterials.Lock),
+    });
+  }
+
+  /// <summary>The door: a face on each side of the wall, a lining between them and a leaf.</summary>
+  private static ThmAsset Door() => new()
+  {
+    Kind = EnThmAssetKind.Opening, Tags = [DebugKeys.OriginTag], Fits = InWalls(EnOpeningKind.Doorway),
+    Clear = new ThmClear(DoorClearWidth, DoorClearHeight), Frame = new LilInset(DoorFrameWidth, 0f, DoorFrameWidth, DoorFrameWidth),
+    FrameProtrusion = FrameProtrusion, Depth = DoorFaceDepth, Place = EnOpeningPlace.Front,
+    OpeningClearance = new ThmOpeningClearance { Front = DoorClearance, Back = DoorClearance },
+    Components =
+    [
+      new ThmOpeningComponent { Asset = DebugKeys.DoorBack, Place = EnOpeningPlace.Back },
+      new ThmOpeningComponent
+      {
+        Asset = DebugKeys.DoorLining, Place = EnOpeningPlace.Through, Closes = EnOpeningEdges.MinU | EnOpeningEdges.MaxU | EnOpeningEdges.MaxV,
+      },
+      new ThmOpeningComponent { Asset = DebugKeys.DoorLeaf, Place = EnOpeningPlace.Front, Anchor = Vector2.Zero, Moves = true },
+    ],
+    MaterialSlots = DebugMaterials.Fixed(DebugMaterials.DoorFrame),
+  };
+
+  /// <summary>A further piece of the door.</summary>
+  private static ThmAsset Part(float? depth, EnThmAxes stretch) => new()
+  {
+    Kind = EnThmAssetKind.OpeningPart, Tags = [DebugKeys.OriginTag], Depth = depth, Stretch = stretch,
+    MaterialSlots = DebugMaterials.Fixed(DebugMaterials.DoorFrame),
+  };
+
+  /// <summary>A window of a clear width.</summary>
+  private static ThmAsset Window(float clearWidth) => new()
+  {
+    Kind = EnThmAssetKind.Opening, Tags = [DebugKeys.OriginTag], Fits = InWalls(EnOpeningKind.Window),
+    Clear = new ThmClear(clearWidth, WindowClearSize), Frame = new LilInset(WindowFrameWidth, WindowFrameWidth, WindowFrameWidth, WindowFrameWidth),
+    FrameProtrusion = FrameProtrusion, Depth = WindowDepth, Place = EnOpeningPlace.Middle,
+    MaterialSlots = [DebugMaterials.FixedSlot("frame", DebugMaterials.WindowFrame), DebugMaterials.FixedSlot("glass", DebugMaterials.Glass)],
+  };
+
+  /// <summary>Fits one kind of opening in walls.</summary>
+  private static ThmFits InWalls(EnOpeningKind kind) => new()
+  {
+    Openings = new Dictionary<EnOpeningKind, IReadOnlyList<EnBoundaryKind>> { [kind] = [EnBoundaryKind.Wall] },
+  };
+}

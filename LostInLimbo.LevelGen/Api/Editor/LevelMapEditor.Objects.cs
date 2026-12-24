@@ -126,7 +126,8 @@ public sealed partial class LevelMapEditor
   /// <see cref="LilMap.EntityTypes"/>; <c>PoiId</c> is set on a kind other than <see cref="EnEntityKind.Poi"/>, missing
   /// on a POI or <see cref="Guid.Empty"/>; the anchor or position is outside the coordinate limits; the position is not
   /// finite, outside the anchor box (for a carried entity: outside its own footprint) or off the mounted face's plane;
-  /// the rotation is not a finite unit quaternion; the support is neither 0 nor a live entity.
+  /// the rotation is not a finite unit quaternion; the support is neither 0 nor a live entity; the variant is negative, or
+  /// set on a <see cref="EnEntityKind.Reserve"/>.
   /// </exception>
   /// <exception cref="InvalidOperationException">
   /// The anchor cell is solid or not owned; the mount has no support, or too little of it touches supported faces;
@@ -290,6 +291,7 @@ public sealed partial class LevelMapEditor
       Mount = spec.Mount,
       Support = spec.Support,
       PoiId = spec.PoiId,
+      Variant = spec.Variant,
     };
     if (entity.Support != 0 && MapRules.IsPositionPlaced(Map, entity) != true)
       throw new ArgumentException($"Position {spec.Position} lies outside the carried entity's own footprint.", nameof(spec));
@@ -557,6 +559,8 @@ public sealed partial class LevelMapEditor
     CheckDefined(spec.Mount, "Mount", param);
     if (!MapRules.IsValidPoiLink(spec.Kind, spec.PoiId))
       throw new ArgumentException("A non-empty PoiId must be set exactly when the kind is Poi.", param);
+    if (!MapRules.IsValidVariant(spec.Kind, spec.Variant))
+      throw new ArgumentException($"Variant {spec.Variant} of a {spec.Kind} is not allowed: it must be at least 0, and a Reserve has none.", param);
     if (!CoordinateLimits.IsCellInLimits(spec.Anchor))
       throw new ArgumentException($"Anchor {spec.Anchor} is outside the coordinate limits.", param);
     if (!CoordinateLimits.IsPositionInLimits(spec.Position))

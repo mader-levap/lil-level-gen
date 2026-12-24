@@ -22,14 +22,14 @@ internal static partial class TestMaps
   /// <remarks>
   /// <para>
   /// Space 1 (a flat): root Flat (1, theme "home", subtheme "flat", builder "simple", tag "s.storey", expanded)
-  /// with children Kitchen (2, zone "kitchen", priority 2, planned) owning (−18..−1, −2..1, 0..1), Hall (3,
+  /// with children Kitchen (2, zone "kitchen", priority 2, own degeneration, planned) owning (−18..−1, −2..1, 0..1), Hall (3,
   /// planned) owning (0..3, −2..1, 0..1), Duct (4, reserved) owning the rock below both, (−18..3, −2..1, −3..−1),
   /// a removed child (5), and Annex (6, building at stage 2) in space 3 owning (100..101, 100..101, 10).
   /// </para>
   /// <para>
   /// Geometry: solid rock (material 1) under the flat, capped by a plastered slab on plane Z = 0; a wall on
   /// plane X = 0 between kitchen and hall with a secret, locked, one-way doorway (<see cref="DoorRect"/>)
-  /// realizing Door passage 1 (Kitchen → Hall); the kitchen's south wall (plane Y = −2) with an inset window
+  /// realizing Door passage 1 (Kitchen → Hall); the kitchen's south wall (plane Y = −2, dominant side B) with an inset, dressed window
   /// and its north wall (plane Y = 2) holding a ladder (mount YPlus); stairs in the hall linked to the planned
   /// Stairs passage 2; a two-face portal from the hall's east edge to the annex (quarter turn) realizing Portal
   /// passage 3. Entities: a floor-mounted, rotated POI chest in the kitchen and a bed, bound (link 1); a rotated cup on
@@ -76,7 +76,7 @@ internal static partial class TestMaps
     /// <summary>Create an editor over a fresh map.</summary>
     public static LevelMapEditor CreateEditor()
     {
-      var editor = new LevelMapEditor(new LilMap(), WorldSeed);
+      var editor = new LevelMapEditor(new LilMap { Degeneration = 0.5f }, WorldSeed);
       AddSpacesAndAreas(editor);
       editor.BeginRevision();
       AddGeometry(editor);
@@ -99,7 +99,7 @@ internal static partial class TestMaps
       {
         SpaceId = MainSpace, Theme = "home", Subtheme = "flat", Builder = "simple", Tags = ["s.storey"], GraphNodeIds = [KitchenNode, HallNode, AnnexNode],
       });
-      editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, Priority = 2, Zone = "kitchen", GraphNodeIds = [KitchenNode] });
+      editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, Priority = 2, Zone = "kitchen", Degeneration = 0.25f, GraphNodeIds = [KitchenNode] });
       editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, GraphNodeIds = [HallNode] });
       editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, Role = EnAreaRole.Reserved });
       editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat });
@@ -131,7 +131,7 @@ internal static partial class TestMaps
       // The landing the stairs (x 1..2, rising east) arrive on: one storey up, beyond their far end.
       editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.Z, 1, 3, 0, 1, 1), new LilFace(slab, 0, plaster, 0));
       editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.X, 0, -2, 0, 4, 2), new LilFace(wall, plaster, plaster, 0));
-      editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.Y, -2, -18, 0, 18, 2), new LilFace(wall, 0, plaster, 0));
+      editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.Y, -2, -18, 0, 18, 2), new LilFace(wall, 0, plaster, 0) { Dominant = EnFaceSide.B });
       editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.Y, 2, -18, 0, 18, 2), new LilFace(wall, plaster, 0, 0));
     }
 
@@ -152,6 +152,7 @@ internal static partial class TestMaps
       editor.AddOpening(new LilOpeningSpec
       {
         SpaceId = MainSpace, Rect = WindowRect, Kind = EnOpeningKind.Window, Inset = new LilInset(0.1f, 0.05f, 0.2f, 0.1f), FrameProtrusion = 0.03f,
+        Asset = "home.window", Front = EnFaceSide.B, Mirrored = true, DressingFront = "home.curtain", DressingBack = "home.shutter",
       });
 
       var stairs = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Kitchen, Kind = EnPassageKind.Stairs });
@@ -181,6 +182,7 @@ internal static partial class TestMaps
       var bed = editor.AddEntity(new LilEntitySpec
       {
         Kind = EnEntityKind.Prop, Type = BedType(editor), SpaceId = MainSpace, Anchor = new LilPoint(-3, 0, 0), Position = new Vector3(-2.5f, 0.5f, 0.5f),
+        Variant = 1,
       });
       editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(1), B = LilMapObjectRef.Entity(bed) });
       var cup = editor.AddEntityType(new LilEntityTypeSpec

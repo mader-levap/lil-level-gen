@@ -14,7 +14,7 @@ namespace LostInLimbo.LevelGen.Api.Map;
 /// </summary>
 /// <remarks>
 /// Helpers that follow references inside the map (<see cref="BlocksMovement"/>, <see cref="BlocksSight"/>,
-/// <see cref="ResolveTheme"/>) expect sound references; on a broken map they throw
+/// <see cref="ResolveTheme"/>, <see cref="ResolveDegeneration"/>) expect sound references; on a broken map they throw
 /// <see cref="InvalidOperationException"/> rather than guess. Run the map validator to find out why.
 /// </remarks>
 public static class LevelMapQueries
@@ -235,6 +235,36 @@ public static class LevelMapQueries
       id = area.ParentId;
     }
     return new LilThemePath(theme, subtheme, zone);
+  }
+
+  /// <summary>
+  /// Resolve an area's effective degeneration: that of the nearest area, itself included, up the tree that sets one, otherwise
+  /// the map's (<see cref="LilMap.Degeneration"/>). It never changes once areas own cells, so it may be cached per area.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <param name="areaId">Id of the area (removed areas resolve too).</param>
+  /// <returns>The degeneration, at least 0 on a valid map.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="map"/> is null.</exception>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="areaId"/> names no area.</exception>
+  /// <exception cref="InvalidOperationException">A parent id is out of range or the parents form a cycle.</exception>
+  public static float ResolveDegeneration(LilMap map, int areaId)
+  {
+    if (map == null) throw new ArgumentNullException(nameof(map));
+    if (areaId < 1 || areaId > map.Areas.Count)
+      throw new ArgumentOutOfRangeException(nameof(areaId), areaId, "No area with this id.");
+
+    var id = areaId;
+    for (var steps = 0; id != 0; steps++)
+    {
+      if (steps >= map.Areas.Count)
+        throw new InvalidOperationException($"Area {areaId} has a parent cycle.");
+      if (id < 1 || id > map.Areas.Count)
+        throw new InvalidOperationException($"Area {areaId} has an ancestor with out-of-range id {id}.");
+      var area = map.Areas[id - 1];
+      if (area.Degeneration is { } degeneration) return degeneration;
+      id = area.ParentId;
+    }
+    return map.Degeneration;
   }
 
   #endregion

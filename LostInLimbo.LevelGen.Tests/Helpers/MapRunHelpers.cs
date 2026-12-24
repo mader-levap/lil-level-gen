@@ -1,3 +1,5 @@
+using LostInLimbo.LevelGen.Api.Theme;
+using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Internal.Generator;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 
@@ -8,6 +10,10 @@ internal static class MapRunHelpers
 {
   /// <summary>Most steps <see cref="RunToCompletion"/> runs by default; far above what the test builders need.</summary>
   public const int DefaultMaxSteps = 100;
+
+  /// <summary>An empty world a map can be generated in: one with the debug theme catalog.</summary>
+  /// <returns>The world.</returns>
+  public static LilWorld NewWorld() => new() { Meta = new LilWorldMeta { Catalog = DebugThemeCatalog.Shared } };
 
   /// <summary>
   /// Runs steps until the generator reports completion. Every step must succeed; a generator still incomplete after

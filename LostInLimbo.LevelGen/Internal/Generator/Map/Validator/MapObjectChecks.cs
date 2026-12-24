@@ -57,6 +57,7 @@ internal static partial class MapObjectChecks
       CheckPortals,
       CheckPortalPassages,
       CheckAreaTree,
+      CheckDegeneration,
       CheckAreaContents,
       CheckAreaBounds,
       CheckOwnership,
@@ -69,7 +70,7 @@ internal static partial class MapObjectChecks
 
   #region Openings
 
-  /// <summary>Enums, kind vs axis, locks, inset and frame of every live opening.</summary>
+  /// <summary>Enums, kind vs axis, locks, inset, frame and dressing of every live opening.</summary>
   private static void CheckOpeningValues(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     foreach (var opening in MapObjects.Live(map.Openings))
@@ -77,6 +78,7 @@ internal static partial class MapObjectChecks
       var subject = LilIssueSubject.Opening(opening.Id);
       var kindDefined = CheckEnum(opening.Kind, new FieldName("Opening", opening.Id, "Kind"), subject, issues);
       CheckEnum(opening.PassableFrom, new FieldName("Opening", opening.Id, "PassableFrom"), subject, issues);
+      CheckEnum(opening.Front, new FieldName("Opening", opening.Id, "Front"), subject, issues);
 
       if (kindDefined && opening.Rect.IsWithinLimits && !opening.Kind.FitsAxis(opening.Rect.Axis))
         issues.Error(EnIssueCode.MapOpeningKindAxisMismatch,
@@ -93,6 +95,9 @@ internal static partial class MapObjectChecks
       if (float.IsFinite(opening.FrameProtrusion) && !MapRules.IsValidFrameProtrusion(opening.FrameProtrusion))
         issues.Error(EnIssueCode.MapOpeningFrameInvalid,
           $"Opening {opening.Id} FrameProtrusion {opening.FrameProtrusion} must be at least 0 and below {MapRules.MaxFrameProtrusion} m.", subject);
+      if (opening.Secret && (opening.DressingFront != 0 || opening.DressingBack != 0))
+        issues.Error(EnIssueCode.MapOpeningDressingInvalid,
+          $"Opening {opening.Id} is secret, but has a dressing; its disguise is the opening asset.", subject);
     }
   }
 

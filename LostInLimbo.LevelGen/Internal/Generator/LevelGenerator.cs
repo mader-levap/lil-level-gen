@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
@@ -115,7 +116,7 @@ internal sealed class LevelGenerator
   #region Lifecycle and run control
 
   /// <summary>
-  /// Prepares the level generator. Assumes the config was already validated by the API layer
+  /// Prepares the level generator, with the debug theme catalog. Assumes the config was already validated by the API layer
   /// (see <see cref="CnfLevelGeneration.Validate"/>) before the run was claimed.
   /// </summary>
   /// <param name="enRunKind">The kind of run.</param>
@@ -128,7 +129,7 @@ internal sealed class LevelGenerator
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="runId"/> is below 1.</exception>
   public LevelGenerator(
     EnRunKind enRunKind, CnfLevelGeneration config, GenerationStatusStore statusStore, long runId = 1, PropMain? props = null)
-    : this(new LilWorld { Meta = new LilWorldMeta { Props = props, Config = config } }, enRunKind, config, statusStore, runId)
+    : this(new LilWorld { Meta = new LilWorldMeta { Props = props, Config = config, Catalog = DebugThemeCatalog.Shared } }, enRunKind, config, statusStore, runId)
   {
   }
 
