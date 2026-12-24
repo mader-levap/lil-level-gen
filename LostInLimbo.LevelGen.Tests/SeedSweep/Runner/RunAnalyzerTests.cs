@@ -1,11 +1,14 @@
 using System.Numerics;
+using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Stats;
+using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
@@ -280,6 +283,9 @@ public sealed class RunAnalyzerTests
   /// <summary>Map metrics, and map errors and warnings.</summary>
   public sealed class MapTests
   {
+    /// <summary>Error of a map without a live space once the map phase is over.</summary>
+    private const string NoSpaceError = "map: no live space";
+
     /// <summary>Boundary type index of the wall in <see cref="MapWorld"/>.</summary>
     private const ushort Wall = 1;
 
@@ -381,19 +387,59 @@ public sealed class RunAnalyzerTests
       Assert.True(record.MapBuilder == expected, $"Map builder: '{record.MapBuilder}'.");
     }
 
-    [Fact]
-    public void AnalyzeMap_NoLiveSpace_IsSkipped()
+    [Theory]
+    [InlineData(EnPhase.Map, false)] // Stopped after the graph: no map yet.
+    [InlineData(EnPhase.Finalization, true)]
+    [InlineData(EnPhase.Completed, true)]
+    public void AnalyzeMap_NoLiveSpace_IsErrorOnlyAfterMapPhase(EnPhase phase, bool expectError)
     {
-      // Arrange: A graph-only world (stopped after the graph).
+      // Arrange: A world with a graph and an empty map, in the given phase.
       var record = CreateRecord();
       var world = World(BaseNodes(), BaseEdges());
-      world.Phase = EnPhase.Map;
+      world.Phase = phase;
 
       // Act: Analyze the map.
       RunAnalyzer.AnalyzeMap(record, ValidatingConfig, world);
 
-      // Assert: Nothing reported or measured.
-      Assert.True(record.Issues.Count == 0 && record.MapAreas == 0 && record.MapSpaces == 0 && record.MapBuilder.Length == 0, $"Issues: {string.Join("; ", record.Issues)}; areas {record.MapAreas}, spaces {record.MapSpaces}.");
+      // Assert: One error once the map phase is over, else none; nothing is measured.
+      Assert.Equal(expectError ? [NoSpaceError] : [], record.Issues);
+      Assert.True((record.MapSpaces, record.MapAreas, record.MapBuilder) == (0, 0, ""),
+        $"Measured: spaces {record.MapSpaces}, areas {record.MapAreas}, builder '{record.MapBuilder}'.");
+    }
+
+    [Fact]
+    public void AnalyzeMap_OnlySpaceRemoved_IsError()
+    {
+      // Arrange: A completed map whose only space was removed again.
+      var record = CreateRecord();
+      var world = World(BaseNodes(), BaseEdges());
+      world.Phase = EnPhase.Completed;
+      var editor = new LevelMapEditor(world.Map, 1);
+      editor.RemoveSpace(editor.AddSpace());
+
+      // Act: Analyze the map.
+      RunAnalyzer.AnalyzeMap(record, ValidatingConfig, world);
+
+      // Assert: A removed space doesn't count.
+      Assert.Equal([NoSpaceError], record.Issues);
+    }
+
+    [Fact]
+    public void Analyze_FinishedRunOfBuilderThatBuildsNothing_ReportsError()
+    {
+      // Arrange: A real run with the library's test builder, which finishes with an empty map.
+      var config = LevelGenConfig.Execute(new RunSpec(0, 5, false, "sweep-0").ToProps());
+      config = config with { Map = config.Map with { DebugOpts = new CnfMapDebug { ForcedBuilder = "test" } } };
+      var outcome = SweepRunner.Generate(config, TimeSpan.FromSeconds(SweepOptions.DefaultTimeoutSeconds));
+      Assert.True(outcome is { Status.Result: EnGenResult.Finished, World: not null }, $"The run ended {outcome.Status.Result}.");
+      var record = new RunRecord();
+      RunAnalyzer.FillConfig(record, config);
+
+      // Act: Analyze the whole world.
+      RunAnalyzer.Analyze(record, config, outcome.World);
+
+      // Assert: The empty map is the only error.
+      Assert.Equal([NoSpaceError], record.Issues);
     }
 
     [Fact]

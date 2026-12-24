@@ -77,18 +77,26 @@ internal static class RunAnalyzer
   #region Map
 
   /// <summary>
-  /// Checks and measures the map of <paramref name="world"/>; skipped when it has no live space (normally a run stopped
-  /// before the map phase). Errors: map validator errors; pieces stale after the realization every stop runs; once
-  /// the map phase is over, a pending (planned or building) area or no piece at all. Map validator warnings are
-  /// warnings.
+  /// Checks and measures the map of <paramref name="world"/>. Errors: map validator errors; pieces stale after the
+  /// realization every stop runs; once the map phase is over, a pending (planned or building) area or no piece at all.
+  /// Map validator warnings are warnings.
   /// </summary>
+  /// <remarks>
+  /// A map without a live space is not measured or checked further. It is an error once the map phase is over; before
+  /// that the run just stopped too early to have a map.
+  /// </remarks>
   /// <param name="record">Record to fill with metrics, errors and warnings.</param>
   /// <param name="config">Resolved config of the run (validator options).</param>
   /// <param name="world">Generated world.</param>
   internal static void AnalyzeMap(RunRecord record, CnfLevelGeneration config, LilWorld world)
   {
     var map = world.Map;
-    if (!map.Spaces.Any(space => !space.Removed)) return;
+    var mapPhaseOver = world.Phase is EnPhase.Finalization or EnPhase.Completed;
+    if (!map.Spaces.Any(space => !space.Removed))
+    {
+      if (mapPhaseOver) record.Error("map: no live space");
+      return;
+    }
 
     var validation = LevelMapValidation.Validate(world, config.Map.ValidatorOpts);
     foreach (var issue in validation.Issues)
@@ -110,7 +118,7 @@ internal static class RunAnalyzer
       if (stale.Count > 0) record.Error($"map: {stale.Count} stale chunks in space {space.Id}");
     }
 
-    if (world.Phase is not (EnPhase.Finalization or EnPhase.Completed)) return;
+    if (!mapPhaseOver) return;
     foreach (var area in map.Areas.Where(area => !area.Removed && area.State is EnAreaState.Planned or EnAreaState.Building))
       record.Error($"map: area {area.Id} still {area.State}");
     if (map.Pieces.Count == 0) record.Error("map: no pieces");
