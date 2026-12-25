@@ -9,6 +9,7 @@ using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using LostInLimbo.LevelGen.Internal.Theme.Selection;
@@ -32,14 +33,16 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// other three are <see cref="DebugKeys.Wall"/>); the doors (<see cref="PickDoors"/>); the way onto the roof
 /// (<see cref="AddClimb"/>); one window roll per remaining wall column, then the fallback window if no roll succeeded,
 /// then one join roll per pair of joinable windows in neighboring columns of one wall (a joined pair is part of one wide window:
-/// <see cref="EnObjectLinkKind.Joined"/>). Deterministic for the same room and random sequence.
+/// <see cref="EnObjectLinkKind.Joined"/>). The windows are added after these rolls, since the clear area of a joined one is that of
+/// its part in the row. Deterministic for the same room and random sequence.
 /// </para>
 /// <para>
 /// Doors never take the first or last column of a wall (a corner). A room at least <see cref="SecondDoorMinSize"/>
 /// cells in X and Y may get a second door, on another wall than the first. Openings never overlap: doors use rows 0–1,
 /// windows row 1 only, windows skip each door's column and the columns beside it on its wall, and a column gets at
 /// most one window. Beside a corner, where the wall across leaves too little of the column, the window is the narrow one,
-/// which is never joined. The fronts of doors and windows look outside. A door comes with the reservations its asset asks for
+/// which is never joined. It stands in the middle of what is left, or beside the window in the next column if there is one, so that
+/// no strip of wall is left between their frames. The fronts of doors and windows look outside. A door comes with the reservations its asset asks for
 /// on both sides, bound to it.
 /// </para>
 /// <para>
@@ -197,14 +200,7 @@ internal static class PlaceholderRoom
     var candidates = WallColumns(room)
       .Where(column => !doors.Any(door => IsAtOrBesideDoor(column, door)) && !IsBesideClimb(column, room, climb)).ToList();
     var columns = PickWindowColumns(context.Random, candidates, WindowChance);
-    var windows = columns.Select(column => AddWindow(context, inside.SpaceId, room, column)).ToList();
-    foreach (var index in PickJoins(context.Random, columns, windows.Select(window => window.CanJoin).ToList(), JoinChance))
-    {
-      editor.AddLink(new LilObjectLinkSpec
-      {
-        Kind = EnObjectLinkKind.Joined, A = LilMapObjectRef.Opening(windows[index].Id), B = LilMapObjectRef.Opening(windows[index + 1].Id),
-      });
-    }
+    AddWindows(context, inside.SpaceId, room, columns);
     return new RoomLayout(room, doors, climb, thickWall);
   }
 
@@ -284,12 +280,14 @@ internal static class PlaceholderRoom
     var joins = new List<int>();
     for (var index = 0; index + 1 < columns.Count; index++)
     {
-      var (current, next) = (columns[index], columns[index + 1]);
-      var isPair = current.Wall == next.Wall && next.U == current.U + 1 && canJoin[index] && canJoin[index + 1];
+      var isPair = AreNeighbors(columns[index], columns[index + 1]) && canJoin[index] && canJoin[index + 1];
       if (isPair && random.NextBool(chance)) joins.Add(index);
     }
     return joins;
   }
+
+  /// <summary>Whether a column directly follows another one along U on the same wall.</summary>
+  private static bool AreNeighbors(WallColumn low, WallColumn high) => low.Wall == high.Wall && high.U == low.U + 1;
 
   /// <summary>
   /// Whether a column is the door's column or within <see cref="DoorWindowGap"/> columns of it on the same wall.
@@ -564,29 +562,50 @@ internal static class PlaceholderRoom
       editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = door, B = LilMapObjectRef.Entity(editor.AddEntity(reservation)) });
   }
 
-  /// <summary>One 1×1 window on <see cref="WindowRow"/> of a column: the usual one, or the narrow one where that doesn't fit.</summary>
-  /// <returns>The window's id and whether it can be joined to a neighbor.</returns>
-  /// <exception cref="InvalidOperationException">Neither fits the column (cannot happen with the walls of this room).</exception>
-  private static (int Id, bool CanJoin) AddWindow(MapBuildContext context, int spaceId, LilBox room, WallColumn column)
+  /// <summary>
+  /// One 1×1 window on <see cref="WindowRow"/> of each column, some joined to their neighbors: one join roll per pair of joinable
+  /// ones (<see cref="PickJoins"/>).
+  /// </summary>
+  /// <exception cref="InvalidOperationException">No window fits a column (cannot happen with the walls of this room).</exception>
+  private static void AddWindows(MapBuildContext context, int spaceId, LilBox room, IReadOnlyList<WallColumn> columns)
   {
-    var rect = new LilFaceRect(column.Wall.Axis, column.Wall.Plane, column.U, room.Min.Z + WindowRow, 1, 1);
-    foreach (var key in WindowAssets)
+    var editor = context.Editor;
+    var keys = columns.Select(column => WindowAssets.FirstOrDefault(key => WindowSpec(column, key, default) is not null) ?? throw NoFit(column)).ToList();
+    var joins = PickJoins(context.Random, columns, keys.Select(key => context.Catalog.Assets.Assets[key].Parts is not null).ToList(), JoinChance);
+
+    // Columns ascend along U, so the next one is at the maximum-U side.
+    var ids = columns.Select((column, index) =>
     {
-      if (OpeningSpec(context, spaceId, rect, EnOpeningKind.Window, key, OuterSide(column.Wall)) is { } spec)
-        return (context.Editor.AddOpening(spec), context.Catalog.Assets.Assets[key].Parts is not null);
-    }
-    throw new InvalidOperationException($"No window fits column {column}.");
+      var joined = new JoinedSides(Min: joins.Contains(index - 1), Max: joins.Contains(index));
+      var beside = new JoinedSides(Min: index > 0 && AreNeighbors(columns[index - 1], column), Max: index + 1 < columns.Count && AreNeighbors(column, columns[index + 1]));
+      return editor.AddOpening(WindowSpec(column, keys[index], joined, AlignToward(joined.Min != joined.Max ? joined : beside)) ?? throw NoFit(column));
+    }).ToList();
+    foreach (var index in joins)
+      editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Joined, A = LilMapObjectRef.Opening(ids[index]), B = LilMapObjectRef.Opening(ids[index + 1]) });
+
+    LilOpeningSpec? WindowSpec(WallColumn column, string key, JoinedSides joined, EnOpeningAlign alignU = EnOpeningAlign.Middle) => OpeningSpec(context, spaceId,
+      new LilFaceRect(column.Wall.Axis, column.Wall.Plane, column.U, room.Min.Z + WindowRow, 1, 1), EnOpeningKind.Window, key, OuterSide(column.Wall), joined, alignU);
+
+    static EnOpeningAlign AlignToward(JoinedSides sides) => sides.Min == sides.Max ? EnOpeningAlign.Middle : sides.Min ? EnOpeningAlign.Min : EnOpeningAlign.Max;
+
+    static InvalidOperationException NoFit(WallColumn column) => new($"No window fits column {column}.");
   }
 
-  /// <summary>An opening of an asset in a wall, standing where the asset's size and the boundaries around leave it; null when it doesn't fit.</summary>
-  private static LilOpeningSpec? OpeningSpec(MapBuildContext context, int spaceId, LilFaceRect rect, EnOpeningKind kind, string assetKey, EnFaceSide front)
+  /// <summary>
+  /// An opening of an asset in a wall, standing where the asset's size and the boundaries around leave it; null when it doesn't fit.
+  /// In a joined row the size is that of the part that stands there.
+  /// </summary>
+  private static LilOpeningSpec? OpeningSpec(MapBuildContext context, int spaceId, LilFaceRect rect, EnOpeningKind kind, string assetKey, EnFaceSide front,
+    JoinedSides joined = default, EnOpeningAlign alignU = EnOpeningAlign.Middle)
   {
     var map = context.Editor.Map;
     var space = map.Spaces[spaceId - 1];
-    var asset = CatalogEntries.Find(context.Catalog, assetKey, EnThmAssetKind.Opening);
+    var isTurned = PanelFrame.IsTurned(rect.Axis, front);
+    var drawnKey = OpeningParts.Standing(context.Catalog.Assets.Assets, assetKey, joined, isTurned, isMirrored: false);
+    var asset = CatalogEntries.Find(context.Catalog, drawnKey, EnThmAssetKind.Opening);
     var boundary = map.BoundaryTypes[space.GetFace(rect.GetFace(rect.MinU, rect.MinV)).BoundaryType];
     var slot = new OpeningSlot(kind, boundary.Kind, boundary.Thickness, rect.SizeU, rect.SizeV, OpeningMargins.Of(map, space, rect, kind));
-    if (OpeningFit.Place(context.Catalog.Assets.Assets, asset, slot) is not { } inset) return null;
+    if (OpeningFit.Place(context.Catalog.Assets.Assets, asset, slot, alignU, turned: isTurned) is not { } inset) return null;
     return new LilOpeningSpec
     {
       SpaceId = spaceId, Rect = rect, Kind = kind, Inset = inset, FrameProtrusion = asset.FrameProtrusion, PassableFrom = EnOpeningPass.Both,

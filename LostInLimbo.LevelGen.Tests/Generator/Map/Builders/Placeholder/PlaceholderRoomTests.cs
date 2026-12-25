@@ -11,6 +11,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
@@ -300,8 +301,11 @@ public sealed class PlaceholderRoomTests
         var room = Room(map);
 
         // Act/Assert: Every window is 1×1 on the middle row of a wall, with its asset's clear area in the middle of what the
-        // boundaries around leave; beside a corner it is the narrow one.
-        foreach (var window in Openings(map, EnOpeningKind.Window))
+        // boundaries around leave, and up to the edge where it is joined to another; beside a corner it is the narrow one, which
+        // leaves no space on the side of a neighbor.
+        var joined = JoinedSides.In(map);
+        var windows = Openings(map, EnOpeningKind.Window);
+        foreach (var window in windows)
         {
           Assert.True(OnWallPlane(room, window.Rect), $"Seed {seed}: window {window.Rect} is not on a wall of {room}.");
           Assert.True(window.Rect is { SizeU: 1, SizeV: 1 } && window.Rect.MinV == room.Min.Z + 1, $"Seed {seed}: window rect {window.Rect}.");
@@ -311,11 +315,42 @@ public sealed class PlaceholderRoomTests
             $"Seed {seed}: window {window.Rect} is {map.Strings[window.Asset]} with trims {trim}.");
           var spareU = (1f - trim.MinU - trim.MaxU - (isByCorner ? DebugOpenings.NarrowWindowClearWidth : DebugOpenings.WindowClearSize)) / 2;
           var frame = DebugOpenings.WindowFrameWidth;
-          Assert.True(NearInset(window.Inset, new LilInset(trim.MinU + spareU, frame, trim.MaxU + spareU, frame)),
+          var (before, after) = (spareU, spareU);
+          if (isByCorner && windows.SingleOrDefault(other => ObjectLinkRules.JoinedProblem(window, other) is null) is { } neighbor) (before, after) = neighbor.Rect.MinU < window.Rect.MinU ? (frame, 2 * spareU - frame) : (2 * spareU - frame, frame);
+          var sides = joined.GetValueOrDefault(window.Id);
+          Assert.True(NearInset(window.Inset, new LilInset(sides.Min ? 0 : trim.MinU + before, frame, sides.Max ? 0 : trim.MaxU + after, frame)),
             $"Seed {seed}: window inset {window.Inset}, trims {trim}.");
           Assert.True(window.FrameProtrusion == DebugOpenings.FrameProtrusion, $"Seed {seed}: window frame {window.FrameProtrusion}.");
         }
       }
+    }
+
+    [Fact]
+    public void NeighborWindows_MeetFrameToFrame_WithoutWallBetweenThem()
+    {
+      // Arrange/Act: Every pair of windows in neighboring columns of one wall.
+      var (alike, unlike) = (0, 0);
+      foreach (var seed in ManySeeds)
+      {
+        var map = CompletedMap(seed);
+        var windows = Openings(map, EnOpeningKind.Window);
+        var joined = JoinedSides.In(map);
+        foreach (var low in windows)
+        {
+          var high = windows.SingleOrDefault(other => ObjectLinkRules.JoinedProblem(low, other) is null && other.Rect.MinU == low.Rect.MaxU);
+          if (high is null) continue;
+          if (low.Asset == high.Asset) alike++;
+          else unlike++;
+
+          // Assert: Up to the edge they share there are only their frames, and nothing where they are joined.
+          var margin = joined.GetValueOrDefault(low.Id).Max ? 0 : DebugOpenings.WindowFrameWidth;
+          Assert.True(MathF.Abs(low.Inset.MaxU - margin) < 1e-5f && MathF.Abs(high.Inset.MinU - margin) < 1e-5f,
+            $"Seed {seed}: windows {low.Rect} and {high.Rect} have margins {low.Inset.MaxU} and {high.Inset.MinU} between them, expected {margin}.");
+        }
+      }
+
+      // Assert: The sweep met pairs of ordinary windows, and ordinary ones beside a narrow one.
+      Assert.True(alike > 0 && unlike > 0, $"{alike} pairs of one asset, {unlike} of two.");
     }
 
     [Fact]

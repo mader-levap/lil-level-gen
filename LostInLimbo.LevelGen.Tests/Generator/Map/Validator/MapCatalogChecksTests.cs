@@ -48,9 +48,10 @@ public sealed class MapCatalogChecksTests
     plan.Fill(EnDimension.Z, 0, -8, -8, 16, 16, plan.Slab).Fill(EnDimension.Y, 0, -8, 0, 16, 4, plan.Wall);
     var doorInset = new LilInset(0.1f, 2 - DebugOpenings.DoorClearHeight - 0.1f, 0.1f, 0.1f);
     plan.Open(new LilFaceRect(EnDimension.Y, 0, 0, 0, 1, 2), change: spec => spec with { Inset = doorInset, FrameProtrusion = DebugOpenings.FrameProtrusion });
-    foreach (var u in new[] { 2, 4, 5 })
+    // A lone window, and two joined ones without a frame where they meet.
+    foreach (var (u, minU, maxU) in new[] { (2, 0.05f, 0.05f), (4, 0.05f, 0f), (5, 0f, 0.05f) })
       plan.Open(new LilFaceRect(EnDimension.Y, 0, u, 1, 1, 1), EnOpeningKind.Window,
-        spec => spec with { Inset = new LilInset(0.05f, 0.05f, 0.05f, 0.05f), FrameProtrusion = DebugOpenings.FrameProtrusion });
+        spec => spec with { Inset = new LilInset(minU, 0.05f, maxU, 0.05f), FrameProtrusion = DebugOpenings.FrameProtrusion });
     plan.Join(RowMin, RowMax);
     plan.Open(new LilFaceRect(EnDimension.Y, 0, 7, 0, 1, 2), change: spec => spec with { Asset = Catalog.WideDoor, Front = EnFaceSide.B, Inset = OwnDoorInset });
 
@@ -492,9 +493,9 @@ public sealed class MapCatalogChecksTests
     [Fact]
     public void JoinedOpenings_AreMeasuredByTheirParts()
     {
-      // Act/Assert: The windows are seen from side A, so turned: the one at minimum U shows the right part, which is wider here.
-      AssertWarning(EnIssueCode.MapOpeningClearDiffers, $"Opening 3: its Inset leaves 0.9 × 0.9 m, but its default asset \"{DebugKeys.WindowRight}\" is 0.95 × 0.9 m.",
-        _ => { }, catalog => catalog.Change(DebugKeys.WindowRight, asset => asset with { Clear = new ThmClear(0.95f, 0.9f) }));
+      // Act/Assert: The windows are seen from side A, so turned: the one at minimum U shows the right part, which is narrower here.
+      AssertWarning(EnIssueCode.MapOpeningClearDiffers, $"Opening 3: its Inset leaves 0.95 × 0.9 m, but its default asset \"{DebugKeys.WindowRight}\" is 0.9 × 0.9 m.",
+        _ => { }, catalog => catalog.Change(DebugKeys.WindowRight, asset => asset with { Clear = new ThmClear(0.9f, 0.9f) }));
       AssertIssues(plan =>
         {
           foreach (var id in new[] { RowMin, RowMax }) OpeningOf(plan, id).Asset = plan.Editor.Intern(DebugKeys.Window);

@@ -99,6 +99,24 @@ public sealed class DebugThemeCatalogTests
   }
 
   [Theory]
+  [InlineData(DebugKeys.WindowLeft, DebugOpenings.WindowFrameWidth, 0f)]
+  [InlineData(DebugKeys.WindowMiddle, 0f, 0f)]
+  [InlineData(DebugKeys.WindowRight, 0f, DebugOpenings.WindowFrameWidth)]
+  public void JoinedWindows_HaveNoFrameAtTheJoint_AndFillTheirCell(string key, float left, float right)
+  {
+    // Arrange: A part of a row of windows.
+    var assets = DebugThemeCatalog.Shared.Assets.Assets;
+    var (window, part) = (assets[DebugKeys.Window], assets[key]);
+
+    // Act/Assert: A frame only on the outer sides of the row, and glass in the whole rest of the cell.
+    Assert.Equal(window.Frame!.Value with { MinU = left, MaxU = right }, part.Frame);
+    Assert.Equal(1f - left - right, part.Clear!.Value.Width, 1e-6f);
+
+    // Assert: Otherwise it is the lone window.
+    Assert.Equal((window.Clear!.Value.Height, window.Depth, window.Place, window.FrameProtrusion), (part.Clear.Value.Height, part.Depth, part.Place, part.FrameProtrusion));
+  }
+
+  [Theory]
   [InlineData(DebugStructure.WallThickness)]
   [InlineData(DebugStructure.ThickWallThickness)]
   public void Windows_FitInTheOpenAndBesideACorner(float thickness)

@@ -25,7 +25,7 @@ internal static class DebugOpenings
   /// <summary>Width of a window's frame on every side, meters.</summary>
   public const float WindowFrameWidth = 0.05f;
 
-  /// <summary>Clear size of a window, meters: with its frame it fills one cell.</summary>
+  /// <summary>Clear size of a window, meters: with its frame it fills one cell. Joined ones are wider, see <see cref="JoinedWindow"/>.</summary>
   public const float WindowClearSize = 1f - 2 * WindowFrameWidth;
 
   /// <summary>
@@ -66,7 +66,9 @@ internal static class DebugOpenings
     {
       Parts = new ThmOpeningParts { Left = DebugKeys.WindowLeft, Middle = DebugKeys.WindowMiddle, Right = DebugKeys.WindowRight },
     });
-    foreach (var key in new[] { DebugKeys.WindowLeft, DebugKeys.WindowMiddle, DebugKeys.WindowRight }) yield return new(key, window);
+    yield return new(DebugKeys.WindowLeft, JoinedWindow(isJoinedLeft: false, isJoinedRight: true));
+    yield return new(DebugKeys.WindowMiddle, JoinedWindow(isJoinedLeft: true, isJoinedRight: true));
+    yield return new(DebugKeys.WindowRight, JoinedWindow(isJoinedLeft: true, isJoinedRight: false));
     yield return new(DebugKeys.NarrowWindow, Window(NarrowWindowClearWidth));
 
     yield return new(DebugKeys.Curtain, new ThmAsset
@@ -128,6 +130,16 @@ internal static class DebugOpenings
     FrameProtrusion = FrameProtrusion, Depth = WindowDepth, Place = EnOpeningPlace.Middle,
     MaterialSlots = [DebugMaterials.FixedSlot("frame", DebugMaterials.WindowFrame), DebugMaterials.FixedSlot("glass", DebugMaterials.Glass)],
   };
+
+  /// <summary>
+  /// A part of a row of joined windows. It has no frame on a joined side, and its glass reaches the joint, so that the row looks like
+  /// one wide window.
+  /// </summary>
+  private static ThmAsset JoinedWindow(bool isJoinedLeft, bool isJoinedRight)
+  {
+    var (left, right) = (isJoinedLeft ? 0f : WindowFrameWidth, isJoinedRight ? 0f : WindowFrameWidth);
+    return Window(1f - left - right) with { Frame = new LilInset(left, WindowFrameWidth, right, WindowFrameWidth) };
+  }
 
   /// <summary>Fits one kind of opening in walls.</summary>
   private static ThmFits InWalls(EnOpeningKind kind) => new()

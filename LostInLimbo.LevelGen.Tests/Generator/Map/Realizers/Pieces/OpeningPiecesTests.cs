@@ -572,6 +572,41 @@ public sealed class OpeningPiecesTests
     }
 
     [Theory]
+    [MemberData(nameof(Walls), MemberType = typeof(OpeningPiecesTests))]
+    public void RowOfDebugWindows_HasNoFrameAndNoWall_WhereTheyMeet(EnDimension axis, EnFaceSide front)
+    {
+      // Arrange: Three joined windows, their clear areas reaching the edges they share.
+      var plan = Wall(axis);
+      for (var u = 0; u < 3; u++)
+      {
+        var inset = new LilInset(u == 0 ? 0.05f : 0, 0.05f, u == 2 ? 0.05f : 0, 0.05f);
+        plan.Open(new LilFaceRect(axis, 0, u, 1, 1, 1), EnOpeningKind.Window, spec => spec with { Inset = inset, Front = front });
+      }
+      plan.Join(1, 2);
+      plan.Join(2, 3);
+
+      // Act: Realize.
+      plan.Realize();
+
+      // Assert: Each part covers its whole cell, with a frame at the row's ends only.
+      for (var u = 0; u < 3; u++)
+      {
+        var model = ModelOf(plan.Map, u + 1);
+        AssertAt(model, axis, 0, new PlaneSpan(u, u + 1, 1, 2), Toward(axis, front));
+        var frame = OpeningParts.FrameInPlane(Catalog.Shared.Assets.Assets[plan.KeyOf(model)].Frame!.Value, PanelFrame.IsTurned(axis, front));
+        Assert.True((frame.MinU > 0, frame.MaxU > 0) == (u == 0, u == 2), $"The part at {u} has the frame {frame}.");
+
+        // Assert: No wall is filled in around it.
+        AssertFill(plan.Map, u + 1);
+      }
+
+      // Assert: Upright sides of the hole show at the row's ends (and at the wall's own ends), not between two parts.
+      var uprights = RimStripsOf(plan.Map).Where(strip => MathF.Abs(Vector3.Dot(FacingOf(strip), Unit(axis.GetU()))) > 0.5f)
+        .Select(strip => MathF.Round(PanelFrame.FromWorld(axis, strip.Position).U, 3)).Distinct().Order();
+      Assert.Equal([-4f, 0f, 3f, 4f], uprights);
+    }
+
+    [Theory]
     [InlineData(EnFaceSide.B, new[] { Catalog.RowRightTwin, Catalog.RowMiddleTwin, Catalog.RowLeftTwin })]
     [InlineData(EnFaceSide.A, new[] { Catalog.RowLeftTwin, Catalog.RowMiddleTwin, Catalog.RowRightTwin })]
     public void MirroredRow_TakesTheTwinsOfTheOppositeParts(EnFaceSide front, string[] expected)
