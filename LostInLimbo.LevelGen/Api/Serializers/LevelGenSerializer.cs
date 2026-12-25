@@ -171,7 +171,7 @@ public static class LevelGenSerializer
   #region ThmAssets
 
   /// <summary>
-  /// Serializes boundary types, materials and assets into canonical JSON (<c>assets.json</c>). Entries are written in
+  /// Serializes boundary types, materials and assets into canonical JSON (<c>_assets.json</c>). Entries are written in
   /// key order; nulls and empty collections are left out.
   /// </summary>
   /// <param name="assets">Data to write. Only its structure is checked, not whether it makes sense.</param>
@@ -210,7 +210,7 @@ public static class LevelGenSerializer
   #region ThmDegeneration
 
   /// <summary>
-  /// Serializes degeneration data into canonical JSON (<c>degeneration.json</c>). Entries are written in key order; nulls and empty
+  /// Serializes degeneration data into canonical JSON (<c>_degeneration.json</c>). Entries are written in key order; nulls and empty
   /// collections are left out.
   /// </summary>
   /// <param name="degeneration">Data to write. Only its structure is checked, not whether it makes sense.</param>

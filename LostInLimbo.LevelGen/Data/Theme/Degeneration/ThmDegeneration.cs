@@ -4,7 +4,7 @@ using LostInLimbo.LevelGen.Data.Theme.Themes;
 namespace LostInLimbo.LevelGen.Data.Theme.Degeneration;
 
 /// <summary>
-/// What degeneration does to every theme (<c>degeneration.json</c>). What it does to one theme is in that theme's includes.
+/// What degeneration does to every theme (<c>_degeneration.json</c>). What it does to one theme is in that theme's includes.
 /// Degeneration is in configuration units: 0 is none, with no upper limit.
 /// </summary>
 public sealed record ThmDegeneration

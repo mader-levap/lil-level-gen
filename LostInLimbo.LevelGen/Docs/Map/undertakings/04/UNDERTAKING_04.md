@@ -34,7 +34,7 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
 
 ## Goals
 
-- **Theme data as plain records** in `Data.Theme` (prefix `Thm`), read from and written to JSON: `assets.json` holds every asset, material and boundary type; one `<theme>.json` per theme.
+- **Theme data as plain records** in `Data.Theme` (prefix `Thm`), read from and written to JSON: `_assets.json` holds every asset, material and boundary type; one `<theme>.json` per theme.
 - **Asset selection by tags.** Builders describe what they need: required tags, a size limit, and the context (theme path, style, degeneration). The catalog returns weighted candidates. No table per combination of theme, subtheme and zone.
 - **Rules for borders between themes** that grow linearly with the number of themes, never with the number of theme pairs.
 - **Realization driven by the catalog:** faces, openings and their dressing, solid surfaces, features, entities, notch fillers, visible rims and seams become asset keys, materials and variants, deterministically and incrementally (the rules of `UNDERTAKING_02.md` Part C, with dependencies widened to both sides of a face; see Realization).
@@ -76,7 +76,7 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
   - It is chosen with the map's other options and never changes during play: the game plays one map, then generates the next with a new seed and new options. So everything degeneration affects is decided at generation and baked into the map and its pieces; the game never selects again.
   - The map holds a map-wide value (`LilMap.Degeneration`), and any area may override it for its subtree with an absolute value (`LilMapArea.Degeneration`, null = inherit), e.g. a single pristine room in a completely degraded flat. The builder creating the area sets it then, and it never changes afterwards (see Map changes).
   - Each choice uses the degeneration of its scope area (see Selection, Scope area).
-  - Its data: what it does to every theme is in `degeneration.json` (`ThmDegeneration`); what it does to one theme is in that theme's includes (degeneration ranges).
+  - Its data: what it does to every theme is in `_degeneration.json` (`ThmDegeneration`); what it does to one theme is in that theme's includes (degeneration ranges).
 - **Enclosure** *(decided 2026-12-13, question 10)*: how closed a space is, `EnEnclosure`:
   - `Open`: land that belongs to no structure (a street, a field, a forest);
   - `Attached`: the outdoor parts of a structure (a balcony, terrace, porch, garden or courtyard);
@@ -125,9 +125,9 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
    - On a visible side, finish 0 still means "theme default". Realization resolves it from the side's theme path and surface role (see Defaults).
    - Builders that care write a real finish, such as bathroom tiles. Builders that don't leave 0.
 3. **Global tables, theme files select** *(boundary types confirmed global 2026-12-13)*.
-   - `assets.json` holds everything the themes share: assets, materials and boundary types. Boundary types are structure (thickness, flags), not look, so they don't depend on the theme, just as entity types don't.
+   - `_assets.json` holds everything the themes share: assets, materials and boundary types. Boundary types are structure (thickness, flags), not look, so they don't depend on the theme, just as entity types don't.
    - Each theme file says which of them the theme uses, with what weight, and in which subthemes and zones.
-   - `degeneration.json` *(decided 2026-12-13)* holds what degeneration does to every theme: decay preferences, intrusions into all themes, the degeneration curve, and later 07's effects. What degeneration does to one theme stays in that theme's file (see Data model, `ThmDegeneration`).
+   - `_degeneration.json` *(decided 2026-12-13)* holds what degeneration does to every theme: decay preferences, intrusions into all themes, the degeneration curve, and later 07's effects. What degeneration does to one theme stays in that theme's file (see Data model, `ThmDegeneration`).
    - In memory, `ThmCatalog` combines one `ThmAssets`, one `ThmDegeneration` and any number of `ThmTheme`s. It is not a file.
 4. **Selection by tags and weights, not by combinations.**
    - A theme lists its assets through includes: explicit keys or tag queries, each with a weight and optional filters for subtheme, zone and degeneration. It lists its materials the same way (`ThmTheme.Materials`), so builders can pick a finish (a wallpaper for one bedroom) by selection as well.
@@ -136,8 +136,8 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
    - Degeneration flattens the theme's preferences and adds its own decay preferences (`w.worn`, `w.broken`). It is fixed per map, and an area may override it for its subtree. Hard rules of a theme, subtheme or zone are its includes, not its context. A knob value's exclusions never soften, and includes with a degeneration range are exempt from them (open question 11).
    - Objects of another theme appear only through includes with a degeneration range:
      - the receiving theme's own, e.g. `{ "tags": ["o.hospital", "t.furniture"], "minDegeneration": 100, "weight": 0.2 }` in `home.json` for a hospital bed in a degenerated home;
-     - or a degeneration include in `degeneration.json` that applies to every theme (or to the themes it names), e.g. rubble anywhere from 150.
-     - The rule: an intrusion that belongs to one theme (it names that theme's subthemes or zones, or is about that theme's character) goes in that theme's file; one that applies to every theme goes in `degeneration.json`.
+     - or a degeneration include in `_degeneration.json` that applies to every theme (or to the themes it names), e.g. rubble anywhere from 150.
+     - The rule: an intrusion that belongs to one theme (it names that theme's subthemes or zones, or is about that theme's character) goes in that theme's file; one that applies to every theme goes in `_degeneration.json`.
    - *Dropped 2026-12-13:* `ThmTheme.Borrow` (a theme pulling in another theme's assets above a degeneration). Assets are global, so it only duplicated includes; the lending theme's subtheme and zone filters had no meaning for the receiving theme's zones; and a list naming other themes grows toward data per pair of themes. Bigger intrusions (whole rooms) are left to morphers (07+).
    - Data grows linearly with themes and tags, and needs no per-role or per-combination tables.
 5. **Theme borders: interior surfaces belong to their own side; structure, openings and exterior surfaces belong to the dominant path.** The dominant path ranks enclosure first, so a facade belongs to its building whatever lies outside. Every rule is either "own side" or "dominant path" (an underside: the space above), so each theme only provides assets for itself (see Theme borders). A builder may override the dominant side of a single face.
@@ -198,17 +198,18 @@ Namespace and directory `LostInLimbo.LevelGen.Data.Theme`: `ThmCatalog` itself, 
 - **Required fields** *(decided 2026-12-24, T1)*: `Clear`, `Frame`, `Depth`, `BoxMin` and `BoxMax` are nullable, so T2's checks can tell a missing value from 0. `EnThmAssetKind` has `None` = 0 for an asset without `Kind`.
 - **Dictionaries** are keyed by string key in JSON (an object per map), or by enum name where the key is a kind, shape or role. Generation never reads dictionary order: `ThmCatalog` builds sorted indexes when it is created.
   - **Key order and spelling** *(2026-12-25)*: keys are compared by their lower-case forms, everywhere: in the catalog's tables, in references between entries, in the style of a config, in a map's tables of boundary types, finishes and entity types, and where a key seeds a draw. So the way a key is written never changes a level. Two keys of one table that differ only in case are refused, also when a saved world is read. The spelling of the entry itself is kept; the catalog gives it to every reference to that entry too, and builders and the realizer write it into the map. Tags, material slots, `Params` and builder names are no keys: they match exactly.
-- **Duplicate keys** in one JSON object are rejected: the shared serializer options get `AllowDuplicateProperties = false`. Without it, System.Text.Json silently keeps the last of two equal keys, so an asset pasted twice in `assets.json` would lose one copy unnoticed. Config and properties files share the options, so they reject duplicates too. Two themes with the same `Key` can't be indexed, so they are an error of the catalog checks: `Validate` reports it, `Create` throws.
+- **Duplicate keys** in one JSON object are rejected: the shared serializer options get `AllowDuplicateProperties = false`. Without it, System.Text.Json silently keeps the last of two equal keys, so an asset pasted twice in `_assets.json` would lose one copy unnoticed. Config and properties files share the options, so they reject duplicates too. Two themes with the same `Key` can't be indexed, so they are an error of the catalog checks: `Validate` reports it, `Create` throws.
 - **What is written** *(decided 2026-12-24, T1)*: catalog JSON leaves out nulls and empty collections, and writes every other value even when it is the default, so changing a default later never changes a saved catalog. Config JSON is unchanged. An undefined enum value can't be written, not even as a dictionary key.
 - **Vectors** are written as arrays, `[x, y, z]` or `[x, y]` (`Anchor`), through converters in the serializer: `System.Numerics` vectors have fields, not properties. Another count or a number that isn't finite is rejected.
 - **Colours** are `"#RRGGBB"` strings (checked in T2).
 - **Versioning:** `CatalogVersion` exists, but it stays 1 until Early Access (AGENTS.md).
 
-### `ThmAssets` (`assets.json`)
+### `ThmAssets` (`_assets.json`)
 
 | Field | Type | Meaning |
 |---|---|---|
 | `CatalogVersion` | int | format version, must match the library's |
+| `Description` | string? | *(2026-12-25)* what holds for all assets and materials, for whoever makes them: style, level of detail, texture sizes. Missing or empty is allowed. Generation never reads it |
 | `BoundaryTypes` | key → `ThmBoundaryType` | structure only; mirrors `LilBoundaryTypeSpec` (`Kind`, `Flags`, `Thickness`) |
 | `Materials` | key → `ThmMaterial` | surface looks; finish keys in maps |
 | `Assets` | key → `ThmAsset` | everything placeable |
@@ -217,6 +218,7 @@ Namespace and directory `LostInLimbo.LevelGen.Data.Theme`: `ThmCatalog` itself, 
 
 | Field | Type | Meaning |
 |---|---|---|
+| `Description` | string? | *(2026-12-25)* for whoever makes the material; may name references (links or paths). Missing or empty is allowed. Generation never reads it |
 | `Tags` | string[] | e.g. `t.wallpaper`, `c.floral`, `c.cheap` |
 | `Params` | string → string | opaque to the generator (shader, texture, tint, tiling); the consumer interprets it |
 
@@ -225,6 +227,7 @@ Namespace and directory `LostInLimbo.LevelGen.Data.Theme`: `ThmCatalog` itself, 
 | Field | Type | Meaning |
 |---|---|---|
 | `Kind` | `EnThmAssetKind` | `Entity`, `Panel`, `HalfPanel`, `Opening`, `Filler`, `Seam`, `Feature`, `Dressing` (*(decided 2026-12-20, 05's feedback F7)*: look-only things that belong to an opening, such as curtains, blinds, shutters and number plates; see Realization), `OpeningPart` (*(decided 2026-12-24, question 21)*: a piece an `Opening` asset is made of besides its own model; see `Components`) |
+| `Description` | string? | *(2026-12-25)* for whoever makes the model; may name references (links or paths). Missing or empty is allowed. Generation never reads it |
 | `Tags` | string[] | namespaced (Glossary, Tags): what it is (`t.`), its character (`c.`), where it belongs (`f.`, `m.`), its condition (`w.`), game conventions (`g.`), its theme (`o.`); never `s.` |
 | `BoxMin`, `BoxMax` | Vector3? | local box in metres, D8 frame (Z up, +Y forward), relative to the pivot. Required for `Entity`, where it becomes the entity type box, and for `Feature`, whose fit reads it (see `Fits`); optional for other kinds (previews and error boxes). Always the model's size at scale 1. Selection reads it for `Entity` only |
 | `Occupancy` | `EnOccupancy` | `Entity` only; copied into the entity type (D10) |
@@ -345,7 +348,7 @@ Namespace and directory `LostInLimbo.LevelGen.Data.Theme`: `ThmCatalog` itself, 
 
 Decided against for now: pools of default finishes. A default is a single finish, so finish 0 resolves without any random draw. Builders who want variety pick finishes explicitly through selection.
 
-### `ThmDegeneration` (`degeneration.json`)
+### `ThmDegeneration` (`_degeneration.json`)
 
 *(Decided 2026-12-13.)* What degeneration does to every theme. What it does to one theme stays in that theme's includes (decision 4 gives the rule).
 
@@ -403,7 +406,7 @@ These change the map and world formats, which is fine: nothing is released (AGEN
 The `//` lines only name the files; real files hold no comments, since the serializer rejects them.
 
 ```json
-// assets.json (excerpt)
+// _assets.json (excerpt)
 {
   "catalogVersion": 1,
   "boundaryTypes": {
@@ -477,7 +480,7 @@ A generated config picks `soviet` a third of the time (weight 0.5 against 1). Wi
   - `MaxBox` (entities only: the size (X, Y, Z) of the largest box that fits, along the asset's own axes; null = any);
   - `Dresses` (dressings only: the kind of the opening to dress; null = any) *(decided 2026-12-24, T3)*;
   - `OpeningSlot` (openings only; null = any: the opening's kind, the rect's size, its boundary kind and thickness, and its four `Margins`, from `OpeningMargins`: what perpendicular boundaries cover of each edge, plus a doorway's floor top and threshold at the bottom).
-- **Candidates:** the theme's includes plus the degeneration includes of `degeneration.json` whose `Themes` admit the theme, each without the assets its `Exclude` tags name, and without those the knob values exclude unless its `MinDegeneration` is above 0 (see Context; every degeneration include is above 0, so they are all exempt). They are then filtered by subtheme and zone (theme includes only; an include limited to some doesn't apply where that level is unset) and by degeneration range (both ends belong to it) *(decided 2026-12-24, T3)*, then by kind, tags and fit. Entities fit when their box fits `MaxBox`. Openings fit when `Fits` accepts the kind and boundary kind, and their smallest clear area plus frame fits in the rect inside the slot's four margins (F9), and they fit the wall's thickness. Nothing may stick out of the wall by more than `FrameProtrusion` on either side *(decided 2026-12-24, question 21)*, so:
+- **Candidates:** the theme's includes plus the degeneration includes of `_degeneration.json` whose `Themes` admit the theme, each without the assets its `Exclude` tags name, and without those the knob values exclude unless its `MinDegeneration` is above 0 (see Context; every degeneration include is above 0, so they are all exempt). They are then filtered by subtheme and zone (theme includes only; an include limited to some doesn't apply where that level is unset) and by degeneration range (both ends belong to it) *(decided 2026-12-24, T3)*, then by kind, tags and fit. Entities fit when their box fits `MaxBox`. Openings fit when `Fits` accepts the kind and boundary kind, and their smallest clear area plus frame fits in the rect inside the slot's four margins (F9), and they fit the wall's thickness. Nothing may stick out of the wall by more than `FrameProtrusion` on either side *(decided 2026-12-24, question 21)*, so:
   - the asset's own model and each component other than `Through` may be at most as deep as the thickness plus twice `FrameProtrusion`;
   - those that stand on the outline (no `Anchor`) may not overlap in depth: a door's front and back face together stay within the same limit. `Front` and `Back` models start `FrameProtrusion` in front of their surface. Leaves don't count here, since they sit inside the clear area.
 
@@ -486,7 +489,7 @@ A generated config picks `soviet` a third of the time (weight 0.5 against 1). Wi
 - **Context** *(decided 2026-12-13, open question 11)*:
   - the path levels (theme → subtheme → zone) give only `Prefer` factors, and they override per tag: the most specific level that names a tag sets its factor, so a servants' room's `c.cheap: 3` means 3 in a mansion that avoids `c.cheap`;
   - knob values then multiply in their `Prefer` factors. Area tags add a `Prefer` factor of `AreaTagFactor` (a named constant, e.g. 2) each; tags don't inherit (D4), so only the leaf's tags count. Area tags share the asset tag vocabulary on purpose: a kitchen leaf's `f.kitchen` favours assets tagged `f.kitchen`, a wine cellar's `m.wine` the wine racks. Only `f.` and `m.` area tags weigh; `s.` tags never do (F11);
-  - the decay context of `degeneration.json` multiplies in last. Unlike the others it grows with degeneration instead of fading (see Weight), and it reaches the same choices as `Prefer` (see the scope table below);
+  - the decay context of `_degeneration.json` multiplies in last. Unlike the others it grows with degeneration instead of fading (see Weight), and it reaches the same choices as `Prefer` (see the scope table below);
   - hard rules are not part of a path's context. What a theme, subtheme or zone may contain is what its includes admit, minus each include's `Exclude` tags. A zone include adds what a broader include leaves out (toys in a pediatric ward), and a degenerated include appears from its `MinDegeneration` with its own weight. So objects of another theme come only through includes (decision 4), never because a rule went soft;
   - knob values may also `Exclude` tags, for anachronisms such as a flat-screen TV with `era = soviet` (decided 2026-12-13, point 3):
     - an exclusion removes the assets that the theme's normal includes (`MinDegeneration` 0) admit, at every degeneration, so it never softens;
@@ -523,8 +526,8 @@ A generated config picks `soviet` a third of the time (weight 0.5 against 1). Wi
   The factors of one tag (path, knob values, area tag) are multiplied first and then faded together. Everything is calculated in `double`, and rounding is half away from zero *(decided 2026-12-24, T3)*.
 
   The product is then scaled by `WeightScale` (100) and rounded to an integer, held between 1 and `MaxWeight` (1 000 000), so stacked factors can't overflow. The weights are summed as a `long`, and the draw is one roll over that sum (`SeededRandom.NextLong`) *(values proposed 2026-12-22)*.
-  - `FullDegeneration` comes from `degeneration.json` (200 by default: the centre of the config's range at the highest difficulty, `PropMain.MaxDifficulty` × 10 per step). It could later be set per theme, if themes should lose their character at different rates.
-  - `StartDegeneration` comes from `degeneration.json` too (0 by default, so the curves start at once). It moves only these two curves: includes with a degeneration range keep their own absolute `MinDegeneration` and `MaxDegeneration`, so degenerated content can still appear below it.
+  - `FullDegeneration` comes from `_degeneration.json` (200 by default: the centre of the config's range at the highest difficulty, `PropMain.MaxDifficulty` × 10 per step). It could later be set per theme, if themes should lose their character at different rates.
+  - `StartDegeneration` comes from `_degeneration.json` too (0 by default, so the curves start at once). It moves only these two curves: includes with a degeneration range keep their own absolute `MinDegeneration` and `MaxDegeneration`, so degenerated content can still appear below it.
   - No `Math.Pow`: its last bits differ between runtimes (CoreCLR, Unity), and the project already avoids it (`GraphResolver`) or rounds weights before the roll (`ObstaclePassMain`).
 - **Pick** `Pick(query, SeededRandom)` draws one weighted candidate with the builder's random; it returns null when there are none (not an error: the builder falls back or skips). With one candidate or none it uses no draw, as `SeededRandom.Pick` does *(decided 2026-12-24, T3)*. `Candidates(query)` returns the whole weighted list for builders that try several spots.
 - **Variants** *(T3 built the weights and the choice for a given number, `VariantLooks`; T5 the seeds, `VariantScope` and `ComponentMismatch`, `PieceVariants`)* are weighted with the context's `Prefer` factors only, without area tags *(decided 2026-12-24, T3)*, so a variant is never filtered out. A look's weight is its `Weight` (1 for the base look, variant 0) times the faded `Prefer` factors and the ramped decay factors of its own `Tags` only. The base look has no tags of its own, so it is neutral. The asset's tags are the same for every look and must not skew the draw: counted in, a mansion's `c.cheap: 0.05` would make a cheap sofa it does pick worn 95% of the time. An entity whose `Variant` is set keeps that look (see Map changes). Every other piece draws its look at realization *(decided 2026-12-13, open question 12)*:
@@ -710,7 +713,7 @@ Built in T5: `MapRealizer` *(named by the user's decision; `MapRealizerCatalog` 
     - a boundary type for every boundary role, and panels for each of those types: a half panel and a fill panel, or a two-sided panel where the type is see-through;
     - not expected where neither the subtheme nor any of its zones is `Enclosed`: the finishes `WallInterior` and `Ceiling`, and the boundary types `InteriorWall` and `RoofSlab`. Openings, seams and features are never expected, except a threshold where a default or secret doorway or arch in a wall has a frame without a lower edge and its asset names no threshold *(2026-12-24, T6)*;
   - an include with neither `Keys` nor `Tags`, or with `Exclude` but no `Tags` (errors), or whose tags match nothing (a warning). `Keys` and `Tags` may be used together: either admits an entry, and `Exclude` limits only the `Tags` part *(decided 2026-12-24, T2)*;
-  - in `degeneration.json`: a degeneration include whose `MinDegeneration` isn't above 0, or whose `Themes` names an unknown theme (errors); a `FullDegeneration` that isn't positive, or a `StartDegeneration` that is negative or not below `FullDegeneration` (errors); decay factors fall under the factor check above;
+  - in `_degeneration.json`: a degeneration include whose `MinDegeneration` isn't above 0, or whose `Themes` names an unknown theme (errors); a `FullDegeneration` that isn't positive, or a `StartDegeneration` that is negative or not below `FullDegeneration` (errors); decay factors fall under the factor check above;
   - a knob value whose `Exclude` empties a normal include, e.g. the include `o.home, t.tv` matching nothing with `era = soviet` (a warning);
   - a default, resolved with a knob value, that carries a tag the knob value excludes. Example: home's default `Door` in `InteriorWall` is tagged `c.modern`, which `era = soviet` excludes, so the knob value should override that default (a warning). It is checked per subtheme, zone and knob value, with the other knobs at their default values. These checks of merged defaults, and the one of `Relief` against `FrameProtrusion`, report each problem once, with the first place it occurs *(decided 2026-12-24, T2)*.
 
@@ -804,7 +807,7 @@ Decisions *(2026-12-24, user's decision)*:
 - **Material of a slot** (`ThmMaterialSlot`): `Fixed` names a material key; `Piece` takes number `Index` of `LilPiece.Materials`, an index into `map.Finishes`, 0 = none. If the piece's `Variant` is i ≥ 1, `Variants[i − 1].Materials` replaces the slot's key when it names that slot.
 - **Slot of a side** *(T8.2)*: the side of a panel, half panel or filler with material number n takes the slot that reads number n from the piece. Without one it takes the first `Fixed` slot, so a panel with one material of its own has it on both sides. An asset without slots gets the colour for "no finish".
 - **Colour:** the material's `Params["color"]`, `#RRGGBB`. The debug catalog has today's colours, so nothing changes by this. A material without it gets the colour for "no finish", one the catalog lacks the error colour, as unknown finishes do today. Hand-made finishes (`debug.fin.custom.#rrggbb`) are materials too: the Pictures tool saves them in the map's catalog, and nobody else parses the key *(2026-12-25)*.
-- **Textures** are the editor's own: `SurfacePatterns` chooses them by the pattern name in the material's `Params["pattern"]`, with an optional repeat size in metres in `Params["patternSize"]` *(2026-12-25)*; a material that names none has the pattern known for its key, as before. The door's, window's and threshold's entries move from asset keys to `debug.mat.door`, `debug.mat.window` and `debug.mat.threshold`. The extra surfaces of stairs and ladders (step edges, rungs) stay. A material with neither gets the plain pattern in its colour.
+- **Textures** are the editor's own: `SurfacePatterns` chooses them by the pattern name in the material's `Params["pattern"]`, with an optional repeat size in metres in `Params["patternSize"]` *(2026-12-25)*; the editor's catalog files name one for each of `debug.fin.*` and `debug.mat.*` that has an image. The extra surfaces of stairs and ladders (step edges, rungs) stay. A material without a name gets the plain pattern in its colour; no key stands for a pattern *(2026-12-25)*.
 
 ### Pieces by kind
 
@@ -1328,3 +1331,5 @@ Questions 9–14 come from the review of 2026-12-13; all are decided. Questions 
 - 2026-12-25: wide windows look like one again (user request): the debug catalog's joined windows have no frame where they meet. The random draws are the same as before; only the `Inset` of joined windows differs.
 - 2026-12-25: no strip of wall between neighbouring windows any more (user report): a narrow window beside a corner moves up to its neighbour.
 - 2026-12-25: no gap between a door's frame and the floor any more (user report): in front of the wall the sides of the frame reach the floor, not the threshold (user's decision; rejected: a threshold as deep as the frame). Models are to be made that way, and the editor draws frames so. The library's output is unchanged.
+- 2026-12-25: the files that all themes share are now `_assets.json` and `_degeneration.json` (user's decision), so that they are told from files of themes at a glance: only they begin with `_`. Text only; the library doesn't read files.
+- 2026-12-25: the editor no longer knows patterns by the keys of the debug catalog's materials (user's decision). They are named in its catalog files only, so a level with the catalog built in code, also one in an older map file, is drawn with plain patterns. Text only here.

@@ -26,11 +26,12 @@ internal static partial class TestCatalogs
   /// <returns>New data.</returns>
   public static ThmAssets Assets(bool reversed = false) => new()
   {
+    Description = "Assets for tests.",
     BoundaryTypes = Map(reversed,
       ("wall.a", new ThmBoundaryType { Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.Mountable, Thickness = 0.12f }),
       ("Wall.b", new ThmBoundaryType { Kind = EnBoundaryKind.Railing, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.05f })),
     Materials = Map(reversed,
-      ("paint.b", new ThmMaterial { Tags = List("t.paint", "c.cheap"), Params = Map(reversed, ("texture", "paint_b"), ("color", "#102030")) }),
+      ("paint.b", new ThmMaterial { Description = "Flat paint.", Tags = List("t.paint", "c.cheap"), Params = Map(reversed, ("texture", "paint_b"), ("color", "#102030")) }),
       ("paint.a", new ThmMaterial())),
     Assets = Map(reversed, ("test.full", FullAsset(reversed)), ("test.empty", new ThmAsset())),
   };
@@ -123,6 +124,7 @@ internal static partial class TestCatalogs
   private static ThmAsset FullAsset(bool reversed) => new()
   {
     Kind = EnThmAssetKind.Opening,
+    Description = "An old door.",
     Tags = List("t.door", "c.old"),
     BoxMin = new Vector3(-0.5f, 0.1f, 0.2f),
     BoxMax = new Vector3(0.5f, 0.4f, 2.1f),

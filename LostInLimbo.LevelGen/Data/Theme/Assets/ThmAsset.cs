@@ -21,6 +21,12 @@ public sealed record ThmAsset
   /// <summary>What the asset is used for; never <see cref="EnThmAssetKind.None"/>.</summary>
   public EnThmAssetKind Kind { get; init; }
 
+  /// <summary>
+  /// What the asset looks like, for whoever makes its model; may name references (links or paths). Null or empty when nobody
+  /// wrote it. Sizes are said by the other fields, which count. Generation never reads it.
+  /// </summary>
+  public string? Description { get; init; }
+
   /// <summary>Tags with a namespace, e.g. <c>t.furniture</c>, <c>c.cheap</c>; not null. Never structural ones (<c>s.</c>).</summary>
   public IReadOnlyList<string> Tags { get; init; } = [];
 

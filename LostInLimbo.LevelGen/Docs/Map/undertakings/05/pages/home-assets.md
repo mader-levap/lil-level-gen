@@ -1,6 +1,6 @@
 # Home assets: inventory and tags
 
-A reference for `UNDERTAKING_05.md`: the assets, materials and boundary types that the home theme needs, in `assets.json` terms (`UNDERTAKING_04.md`, Data model). Rooms and their contents are in `home-program.md`.
+A reference for `UNDERTAKING_05.md`: the assets, materials and boundary types that the home theme needs, in `_assets.json` terms (`UNDERTAKING_04.md`, Data model). Rooms and their contents are in `home-program.md`.
 
 Keys follow the dotted convention (the generator never parses them): `home.<category>.<thing>[.<style>]`. Assets shared with other themes later go under `shared.`.
 

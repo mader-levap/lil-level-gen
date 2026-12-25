@@ -38,8 +38,8 @@ _levelGenSession.Start(EnRunKind.All, config, catalog, props: propMain);
 
 The library reads theme data from JSON text; opening the files is up to you:
 ```csharp
-ThmAssets assets = LevelGenSerializer.DeserializeAssets(File.ReadAllText("assets.json"));
-ThmDegeneration degeneration = LevelGenSerializer.DeserializeDegeneration(File.ReadAllText("degeneration.json"));
+ThmAssets assets = LevelGenSerializer.DeserializeAssets(File.ReadAllText("_assets.json"));
+ThmDegeneration degeneration = LevelGenSerializer.DeserializeDegeneration(File.ReadAllText("_degeneration.json"));
 ThmTheme home = LevelGenSerializer.DeserializeTheme(File.ReadAllText("home.json"));
 ThmCatalog catalog = ThmCatalog.Create(assets, degeneration, new[] { home }); // Throws when the data has errors.
 ```

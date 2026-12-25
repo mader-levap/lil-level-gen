@@ -44,7 +44,7 @@ Resources:
   - conditions become locks, and POIs become entities;
   - secret and one-way edges become openings of their kind.
   A one-node graph is the graph-free case.
-- **The `home` theme as catalog data:** subthemes, zones, knobs, defaults and includes, plus home's share of `assets.json`.
+- **The `home` theme as catalog data:** subthemes, zones, knobs, defaults and includes, plus home's share of `_assets.json`.
 - **Home builders at every level of detail:**
   - buildings (apartment block, house, mansion), storeys, flats and rooms;
   - the sub-builders they share: furniture ensembles, fixtures, structural parts.
@@ -211,7 +211,7 @@ Resources:
     - A placement planner tries spots in a fixed order (wall runs, corners, under windows, the centre), asks the catalog for candidates that fit (`MaxBox`), and tests each with `FindEntityConflicts`.
 12. **No per-area degeneration overrides yet** *(decided 2026-12-13, open question 7)*. Builders leave `LilMapArea.Degeneration` null, so every area inherits the map's value. Overrides, such as a pristine room in a ruined flat, come later.
 13. **Stacking** *(decided 2026-12-13: designed in 05; mechanism decided 2026-12-14, open question 8: a field, `LilEntity.Support`, one level)*. Entities may stand on other entities' top surfaces. The design moved to `UNDERTAKING_03a.md` 2026-12-14, to be built before 04. Chains of any depth and surfaces per rest face were added there as phase S3 (2026-12-14).
-14. **Real catalog files live in `Catalog/` at the repository root** *(decided 2026-12-13, open question 2)*: `assets.json`, `degeneration.json` and one file per theme. The library never reads files; tests and the seed sweep load them.
+14. **Real catalog files live in `Catalog/` at the repository root** *(decided 2026-12-13, open question 2)*: `_assets.json`, `_degeneration.json` and one file per theme. The library never reads files; tests and the seed sweep load them.
 15. **Opening dressing is part of the opening** *(decided 2026-12-14, open question 9)*. Curtains, blinds, shutters and number plates are asset keys on the opening, picked by the builder that cuts it. See Opening dressing.
 
 ## The builders
@@ -645,7 +645,7 @@ Requirements found while designing 05. They are listed here and decided for 04 o
   - `wall.mesh`: blocks movement, not sight, not mountable;
   - `wall.glass`: conservatory.
 
-  This is content only. *(Decided 2026-12-20: content, in H3's `assets.json`. One rule changed in 04: a face whose boundary type lacks `BlocksSight` (mesh, glass, railing) is dressed by the dominant path on both sides as one piece, so a cage wall or a glass pane never splits into two looks. How notch fillers behave next to see-through walls is checked with the Pictures tool when cellars are built, H5.)*
+  This is content only. *(Decided 2026-12-20: content, in H3's `_assets.json`. One rule changed in 04: a face whose boundary type lacks `BlocksSight` (mesh, glass, railing) is dressed by the dominant path on both sides as one piece, so a cage wall or a glass pane never splits into two looks. How notch fillers behave next to see-through walls is checked with the Pictures tool when cellars are built, H5.)*
 - **F9. A top margin for openings.** A 3-row doorway reaches the ceiling slab's plane, so `OpeningSlot` and `FitOpening` need a top margin (half the ceiling slab) as well as the bottom one. 04's 2-row example never reached a slab. *(Decided 2026-12-20, widened to all four edges: perpendicular walls cut into a rect at its sides too. `OpeningSlot.Margins` replaces the bottom margin, computed by a shared `OpeningMargins` helper from 03a's `OpeningTrims` plus a doorway's floor top and threshold; the map check requires trim + frame; wall fill stays inside the margins. 05's cutters use the helper.)*
 - **F10. Clear sizes for home's doors and windows,** as listed in `pages/home-assets.md`. They confirm that 3-row doorways fit. *(Decided 2026-12-20: content only, no 04 change. With F9's margins, height fits everywhere, but most 1-cell doors (clear plus frames 0.96–1.0 m) fit only with no perpendicular wall at their sides. Real sizes are kept; `OpeningCutter` places by fit (Framework), and H3 tests home's openings against typical slots.)*
 - **F11. Function tags.** Area function tags are asset "where it belongs" tags, so `AreaTagFactor` favours fitting assets. Structural tags (`storey`, `unit`) match no asset and do nothing. No change, only stated. *(Decided 2026-12-20, beyond the proposal (user's decision): one tag vocabulary gave double meanings (`storage` was both what a thing is and where it belongs) and left structural tags silent only by luck. So every tag has an obligatory namespace, one letter and a dot: `t.` type, `c.` character, `f.` function, `m.` modifier, `w.` wear, `g.` game conventions, `o.` origin, `s.` structural (04, Glossary, Tags). Areas carry `f.`, `m.`, `s.`; only `f.` and `m.` weigh selection; theme data never carries `s.`, which a catalog check enforces, so H3 needs no guard test. The map layer enforces area tags already.)*
@@ -674,7 +674,7 @@ The prerequisites are 04 T1–T7 and 03a's S1–S2, R1 and W1. Stop after each p
     - `Start` validation.
 - **H2. Stacking:** moved to `UNDERTAKING_03a.md` (phases S1–S2) on 2026-12-14; nothing is left here. The number is kept, so the later phases keep theirs.
 - **H3. Home data:**
-  - `home.json` and home's part of `assets.json`, with logical model ids, in `Catalog/` (decision 14); AGENTS.md's repository layout gains the folder;
+  - `home.json` and home's part of `_assets.json`, with logical model ids, in `Catalog/` (decision 14); AGENTS.md's repository layout gains the folder;
   - the tests and the seed sweep load them.
   - Tests:
     - the catalog validates clean;
@@ -803,3 +803,4 @@ The prerequisites are 04 T1–T7 and 03a's S1–S2, R1 and W1. Stop after each p
 - 2026-12-22: 04's question 16 changed to fixed sizes (user's decision): opening assets no longer stretch. `home.arch` becomes three arches, `home.arch.1x3`, `.2x3` and `.3x3`, each free to have its own shape. All other home openings already had one size. Dressing (curtains, blinds) still stretches to the clear area.
 - 2026-12-24: 04's questions 21–24 decided. Home's openings need `Place`, `Depth` and `Components` before H3 (noted in `pages/home-assets.md`); a wall with relief on both sides needs two half panels.
 - 2026-12-24: H10 gains an open point: the debug catalog's theme names `placeholder`, which can't build a group inside `level`. From 04's T7 on, `Start` and `Restore` refuse a catalog without what the root builder needs (04, Config).
+- 2026-12-25: the shared catalog files are now `_assets.json` and `_degeneration.json` (user's decision; decision 14, see 04's History).

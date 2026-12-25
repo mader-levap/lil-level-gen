@@ -191,6 +191,33 @@ public sealed class CatalogSerializationTests
     }
 
     [Fact]
+    public void DeserializeAssets_WithDescriptions_ReadsThem()
+    {
+      // Arrange: Descriptions of the whole file, a material and an asset: given, empty and missing.
+      const string json = """
+        {
+          "catalogVersion": 1, "description": "Low poly.",
+          "materials": { "a": { "description": "Oak." }, "b": { "description": "" }, "c": {} },
+          "assets": { "a": { "description": "A chair, see https://example.com/chair" }, "b": { "description": "" }, "c": {} }
+        }
+        """;
+
+      // Act: Read it.
+      var assets = LevelGenSerializer.DeserializeAssets(json);
+
+      // Assert: Given and empty ones as they are, missing ones null.
+      Assert.Equal("Low poly.", assets.Description);
+      Assert.Equal(["Oak.", "", null], assets.Materials.Values.Select(material => material.Description));
+      Assert.Equal(["A chair, see https://example.com/chair", "", null], assets.Assets.Values.Select(asset => asset.Description));
+      Assert.Null(LevelGenSerializer.DeserializeAssets("{}").Description);
+
+      // Assert: Missing ones aren't written, and the general one stands right below the version.
+      using var document = JsonDocument.Parse(LevelGenSerializer.SerializeAssets(assets));
+      Assert.Equal(["catalogVersion", "description"], document.RootElement.EnumerateObject().Take(2).Select(property => property.Name));
+      Assert.False(document.RootElement.GetProperty("assets").GetProperty("c").TryGetProperty("description", out _));
+    }
+
+    [Fact]
     public void Deserialize_OfEmptyObject_GivesDefaults()
     {
       // Act/Assert: Same as new data, once copied.

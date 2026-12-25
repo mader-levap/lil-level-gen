@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace LostInLimbo.LevelGen.Data.Theme.Assets;
 
 /// <summary>
-/// Everything themes choose from, shared by all of them (<c>assets.json</c>). Each table has its own keys, so a boundary type
+/// Everything themes choose from, shared by all of them (<c>_assets.json</c>). Each table has its own keys, so a boundary type
 /// and an asset may share one. Keys are dotted, e.g. <c>home.sideTable</c>; upper and lower case make no difference
 /// (<see cref="ThmCatalog"/>), and generation never parses them.
 /// </summary>
@@ -11,6 +11,12 @@ public sealed record ThmAssets
 {
   /// <summary>Format version; see <see cref="ThmCatalog.CurrentCatalogVersion"/>.</summary>
   public int CatalogVersion { get; init; } = ThmCatalog.CurrentCatalogVersion;
+
+  /// <summary>
+  /// What holds for all assets and materials, for whoever makes them: style, level of detail, texture sizes and so on. Null or
+  /// empty when nobody wrote it. Generation never reads it.
+  /// </summary>
+  public string? Description { get; init; }
 
   /// <summary>Structure of walls, slabs and railings, by key; not null.</summary>
   public IReadOnlyDictionary<string, ThmBoundaryType> BoundaryTypes { get; init; } = new Dictionary<string, ThmBoundaryType>();
