@@ -8,7 +8,10 @@ namespace LostInLimbo.LevelGen.Internal.Theme;
 /// <summary>Rules about single assets and boundary types: what they fit and how unset fields resolve. Deterministic.</summary>
 internal static class AssetRules
 {
-  /// <summary>Tag of things that may stand on a table; gives an asset without rest faces <see cref="EnRestFaces.Bottom"/>.</summary>
+  /// <summary>
+  /// Tag of things that may stand on a table or in a shelf; gives an asset without rest faces <see cref="EnRestFaces.Bottom"/>. The
+  /// placeholder builder puts the debug assets that have it on surfaces.
+  /// </summary>
   public const string TabletopTag = "t.tabletop";
 
   /// <summary>Tag of disguised openings.</summary>

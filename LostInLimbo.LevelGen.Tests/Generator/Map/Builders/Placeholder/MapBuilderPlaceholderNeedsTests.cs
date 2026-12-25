@@ -45,6 +45,18 @@ public sealed class MapBuilderPlaceholderNeedsTests
       }));
   }
 
+  /// <summary>
+  /// The debug catalog without the items for surfaces: the builder takes those the catalog has, but needs none
+  /// (<see cref="PlaceholderFurnishing.SurfaceItems"/>).
+  /// </summary>
+  private static ThmCatalog WithoutSurfaceItems()
+  {
+    var shared = DebugThemeCatalog.Shared;
+    var optional = PlaceholderFurnishing.SurfaceItems(shared).Select(item => item.Key).ToHashSet();
+    var assets = shared.Assets.Assets.Where(entry => !optional.Contains(entry.Key)).ToDictionary(entry => entry.Key, entry => entry.Value);
+    return ThmCatalog.Create(shared.Assets with { Assets = assets }, shared.Degeneration, shared.Themes.Values);
+  }
+
   /// <summary>Build a whole map with a catalog.</summary>
   private static LilMap Build(ThmCatalog catalog, long seed)
   {
@@ -57,13 +69,13 @@ public sealed class MapBuilderPlaceholderNeedsTests
   [Fact]
   public void CatalogNeeds_AreEnoughToBuildWith()
   {
-    // Arrange: Nothing in the catalog but what the builder says it needs, and the whole catalog.
-    var reduced = Reduced();
+    // Arrange: Nothing in the catalog but what the builder says it needs, and the whole catalog except for optional items.
+    var (reduced, whole) = (Reduced(), WithoutSurfaceItems());
 
     for (var seed = 0; seed < 200; seed++)
     {
       // Act: Build the room with both.
-      var (map, full) = (Build(reduced, seed), Build(DebugThemeCatalog.Shared, seed));
+      var (map, full) = (Build(reduced, seed), Build(whole, seed));
 
       // Assert: No step failed, and the same was built.
       Assert.Equal(full.Entities.Count, map.Entities.Count);

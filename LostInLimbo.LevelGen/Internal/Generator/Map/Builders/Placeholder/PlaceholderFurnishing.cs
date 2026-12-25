@@ -7,7 +7,10 @@ using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using static LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder.PlaceholderRoom;
@@ -53,7 +56,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// for the same room and random sequence.
 /// </para>
 /// <para>
-/// Small items (<see cref="SurfaceItems"/>) are carried: they stand on a surface of a table or a bookcase, rest on one
+/// Small items (<see cref="SurfaceItems"/>, chosen by a tag in the catalog) are carried: they stand on a surface of a table or a bookcase, rest on one
 /// of their rest faces whose height fits the surface's headroom, take the support's cell as anchor and claim no floor.
 /// A lying book may get a pile on its cover, up to <see cref="MaxPileDepth"/> items above the furniture; a vase or a
 /// standing book ends it, and so does the board above in a compartment (through the headroom). Items get a twist of up
@@ -175,12 +178,6 @@ internal static class PlaceholderFurnishing
   /// <summary>Bookcase, against a wall.</summary>
   public static readonly ItemDef Bookcase = new(DebugKeys.Bookcase, EnItemPlacement.WallFloor);
 
-  /// <summary>Book: lying, or standing on its bottom edge. Books pile on a lying one.</summary>
-  public static readonly ItemDef Book = new(DebugKeys.Book, EnItemPlacement.OnSurface);
-
-  /// <summary>Vase, upright only.</summary>
-  public static readonly ItemDef Vase = new(DebugKeys.Vase, EnItemPlacement.OnSurface);
-
   /// <summary>Carpet.</summary>
   public static readonly ItemDef Carpet = new(DebugKeys.Carpet, EnItemPlacement.Floor);
 
@@ -193,12 +190,20 @@ internal static class PlaceholderFurnishing
   /// <summary>Small picture, hung in groups of up to <see cref="MaxPicturesPerFace"/> on one wall face.</summary>
   public static readonly ItemDef Picture = new(DebugKeys.Picture, EnItemPlacement.Wall) { SlidesAlongWall = true };
 
-  /// <summary>Every item, in the order their types are added.</summary>
+  /// <summary>Every item the catalog must have, in the order their types are added; those of <see cref="SurfaceItems"/> follow.</summary>
   public static readonly IReadOnlyList<ItemDef> Items =
-    [Spawn, LampStanding, LampCeiling, LampWall, Chair, Table, Wardrobe, Carpet, WallClock, Painting, Bookcase, Book, Vase, Picture];
+    [Spawn, LampStanding, LampCeiling, LampWall, Chair, Table, Wardrobe, Carpet, WallClock, Painting, Bookcase, Picture];
 
-  /// <summary>Items placed on surfaces, in pick order.</summary>
-  public static readonly IReadOnlyList<ItemDef> SurfaceItems = [Book, Vase];
+  /// <summary>
+  /// Items placed on surfaces, in pick order: every debug entity of the catalog tagged <see cref="AssetRules.TabletopTag"/>, by key.
+  /// Each is as likely as the others. There may be none.
+  /// </summary>
+  /// <param name="catalog">The catalog.</param>
+  /// <returns>The items.</returns>
+  internal static IReadOnlyList<ItemDef> SurfaceItems(ThmCatalog catalog) =>
+    catalog.Assets.Assets // enumerates in key order
+      .Where(entry => entry.Value.Kind == EnThmAssetKind.Entity && entry.Value.Tags.Contains(DebugKeys.OriginTag) && entry.Value.Tags.Contains(AssetRules.TabletopTag))
+      .Select(entry => new ItemDef(entry.Key, EnItemPlacement.OnSurface)).ToArray();
 
   /// <summary>The lights, in fallback order.</summary>
   public static readonly IReadOnlyList<ItemDef> Lamps = [LampStanding, LampCeiling, LampWall];
@@ -437,6 +442,9 @@ internal static class PlaceholderFurnishing
     /// <summary>Wall columns of the room, in <see cref="WallColumns"/> order.</summary>
     private readonly IReadOnlyList<WallColumn> _columns;
 
+    /// <summary>Items placed on surfaces (<see cref="SurfaceItems"/>).</summary>
+    private readonly IReadOnlyList<ItemDef> _surfaceItems;
+
     /// <summary>Entity type index of each item (lookup only).</summary>
     private readonly Dictionary<ItemDef, ushort> _types = new();
 
@@ -453,6 +461,7 @@ internal static class PlaceholderFurnishing
       _spaceId = spaceId;
       _room = room;
       _columns = WallColumns(room);
+      _surfaceItems = SurfaceItems(context.Catalog);
     }
 
     /// <summary>Room box.</summary>
@@ -467,7 +476,7 @@ internal static class PlaceholderFurnishing
     /// <summary>Run every pass in order: types, spawn, guaranteed furniture, lights, props, surface items.</summary>
     public void Run()
     {
-      foreach (var item in Items) _types.Add(item, CatalogEntries.AddEntityType(_context.Editor, _context.Catalog, item.Key));
+      foreach (var item in Items.Concat(_surfaceItems)) _types.Add(item, CatalogEntries.AddEntityType(_context.Editor, _context.Catalog, item.Key));
       AddSpawn();
       AddGuaranteedFurniture();
       AddLights();
@@ -665,7 +674,7 @@ internal static class PlaceholderFurnishing
     /// <returns>The placed item's id and definition, or null.</returns>
     private (int Id, ItemDef Item)? TryPlaceOnSurface(int supportId, LilEntitySurface surface, float headroom)
     {
-      var fitting = SurfaceItems.Where(item => FittingFaces(TypeOf(item), headroom).Count > 0).ToList();
+      var fitting = _surfaceItems.Where(item => FittingFaces(TypeOf(item), headroom).Count > 0).ToList();
       if (fitting.Count == 0) return null;
       var item = fitting[Random.NextInt(fitting.Count)];
       var type = TypeOf(item);

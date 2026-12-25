@@ -9,6 +9,9 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
@@ -22,6 +25,7 @@ using static LostInLimbo.LevelGen.Internal.Theme.Debug.DebugItems;
 using static LostInLimbo.LevelGen.Internal.Theme.Debug.DebugOpenings;
 using static LostInLimbo.LevelGen.Internal.Theme.Debug.DebugStructure;
 using LostInLimbo.LevelGen.Api.Theme;
+using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
@@ -39,6 +43,28 @@ public sealed class PlaceholderFurnishingTests
 
   /// <summary>Tolerance of vector comparisons.</summary>
   private const float Tolerance = 1e-4f;
+
+  /// <summary>Book of the debug catalog: lying, or standing on its bottom edge. Things pile on a lying one.</summary>
+  private static readonly ItemDef Book = new(DebugKeys.Book, EnItemPlacement.OnSurface);
+
+  /// <summary>Vase of the debug catalog, upright only.</summary>
+  private static readonly ItemDef Vase = new(DebugKeys.Vase, EnItemPlacement.OnSurface);
+
+  /// <summary>Items the debug catalog has for surfaces.</summary>
+  private static readonly IReadOnlyList<ItemDef> SurfaceItems = PlaceholderFurnishing.SurfaceItems(DebugThemeCatalog.Shared);
+
+  /// <summary>Every item a room made from the debug catalog can have.</summary>
+  private static readonly IReadOnlyList<ItemDef> Items = [.. PlaceholderFurnishing.Items, .. SurfaceItems];
+
+  /// <summary>The debug catalog with other assets.</summary>
+  /// <param name="change">Changes the assets, by key.</param>
+  private static ThmCatalog CatalogWith(Action<Dictionary<string, ThmAsset>> change)
+  {
+    var shared = DebugThemeCatalog.Shared;
+    var assets = shared.Assets.Assets.ToDictionary(entry => entry.Key, entry => entry.Value);
+    change(assets);
+    return ThmCatalog.Create(shared.Assets with { Assets = assets }, shared.Degeneration, shared.Themes.Values);
+  }
 
   /// <summary>A completed placeholder world for a world seed.</summary>
   private static LilWorld CompletedWorld(long seed)
@@ -59,10 +85,10 @@ public sealed class PlaceholderFurnishingTests
   /// furnished.
   /// </summary>
   private static (LilMap Map, RoomLayout Layout) FurnishedRoom(int sizeX, int sizeY, long seed,
-    Action<LevelMapEditor, RoomLayout>? beforeFurnish = null, LilPoint origin = default)
+    Action<LevelMapEditor, RoomLayout>? beforeFurnish = null, LilPoint origin = default, ThmCatalog? catalog = null)
   {
     var map = new LilMap();
-    var context = new MapBuildContext(map, CnfLevelGeneration.Default, new LilStats(), seed, DebugThemeCatalog.Shared);
+    var context = new MapBuildContext(map, CnfLevelGeneration.Default, new LilStats(), seed, catalog ?? DebugThemeCatalog.Shared);
     var editor = context.Editor;
     var spaceId = editor.AddSpace();
     var areaId = editor.AddArea(new LilAreaSpec { SpaceId = spaceId, Tags = [MapBuilderPlaceholder.InsideTag] });
@@ -1323,6 +1349,80 @@ public sealed class PlaceholderFurnishingTests
         MathF.Abs(local.Z + min.Z - surfaces[i].Min.Z) <= Tolerance
         && center.X >= surfaces[i].Min.X && center.X <= surfaces[i].Max.X && center.Y >= surfaces[i].Min.Y && center.Y <= surfaces[i].Max.Y, -1);
       return new Standing(support, index, max.Z - min.Z);
+    }
+
+    /// <summary>Key of a book only <see cref="WithSecondBook"/> has.</summary>
+    private const string SecondBook = "debug.ent.book.second";
+
+    /// <summary>The debug catalog with a second, thinner book.</summary>
+    /// <param name="tags">Tags of that book.</param>
+    private static ThmCatalog WithSecondBook(params string[] tags) => CatalogWith(assets => assets[SecondBook] = assets[DebugKeys.Book] with
+    {
+      Tags = tags, BoxMax = new Vector3(0.125f, 0.09f, 0.02f),
+      Surfaces = [new ThmSurface { Min = new Vector3(-0.125f, -0.09f, 0.02f), Max = new Vector3(0.125f, 0.09f, 0.02f) }],
+    });
+
+    [Fact]
+    public void SurfaceItems_AreTheTaggedDebugEntities_InKeyOrder()
+    {
+      // Arrange: The debug catalog, and others with one more book.
+      var tagged = WithSecondBook(DebugKeys.OriginTag, AssetRules.TabletopTag);
+      var untagged = WithSecondBook(DebugKeys.OriginTag);
+      var ofAnotherTheme = WithSecondBook("o.other", AssetRules.TabletopTag);
+
+      // Act
+      static string[] KeysOf(ThmCatalog catalog) => PlaceholderFurnishing.SurfaceItems(catalog).Select(item => item.Key).ToArray();
+
+      // Assert: Only the tagged book of the debug theme joins the two items of the debug catalog.
+      Assert.Equal([DebugKeys.Book, DebugKeys.Vase], KeysOf(DebugThemeCatalog.Shared));
+      Assert.Equal([DebugKeys.Book, SecondBook, DebugKeys.Vase], KeysOf(tagged));
+      Assert.Equal([DebugKeys.Book, DebugKeys.Vase], KeysOf(untagged));
+      Assert.Equal([DebugKeys.Book, DebugKeys.Vase], KeysOf(ofAnotherTheme));
+      Assert.True(PlaceholderFurnishing.SurfaceItems(tagged).All(item => item.Placement == EnItemPlacement.OnSurface), "Surface items are placed on surfaces.");
+    }
+
+    [Fact]
+    public void Furnish_WithMoreTaggedItems_PlacesEveryOne()
+    {
+      // Arrange
+      var catalog = WithSecondBook(DebugKeys.OriginTag, AssetRules.TabletopTag);
+      var placed = new Dictionary<string, int>();
+
+      // Act: Furnish rooms, and count what is carried.
+      foreach (var seed in ManySeeds)
+      {
+        var (map, _) = FurnishedRoom(6, 6, seed, catalog: catalog);
+        foreach (var entity in Entities(map).Where(entity => entity.Support != 0))
+        {
+          var key = KeyOf(map, entity);
+          placed[key] = placed.GetValueOrDefault(key) + 1;
+          Assert.True(StandingOf(map, entity).Surface >= 0, $"Seed {seed}: {key} stands on no surface.");
+        }
+      }
+
+      // Assert: Each of the three is there.
+      Assert.True(placed.Keys.ToHashSet().SetEquals([DebugKeys.Book, SecondBook, DebugKeys.Vase]), $"Placed: {string.Join(", ", placed)}.");
+    }
+
+    [Fact]
+    public void Furnish_WithoutTaggedItems_LeavesSurfacesBare()
+    {
+      // Arrange: A catalog without book and vase.
+      var catalog = CatalogWith(assets =>
+      {
+        assets.Remove(DebugKeys.Book);
+        assets.Remove(DebugKeys.Vase);
+      });
+
+      foreach (var seed in Seeds)
+      {
+        // Act
+        var (map, _) = FurnishedRoom(6, 6, seed, catalog: catalog);
+
+        // Assert: Furnished, but nothing is carried.
+        Assert.True(Entities(map).Count > 1, $"Seed {seed}: the room is empty.");
+        Assert.True(Entities(map).All(entity => entity.Support == 0), $"Seed {seed}: something is carried.");
+      }
     }
 
     [Fact]

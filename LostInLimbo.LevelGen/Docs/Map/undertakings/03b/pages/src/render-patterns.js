@@ -134,6 +134,7 @@ const grooves = (metres, count, from, to) => v => { const inV = mod(v * count, 1
 const groove = grooves(0.25, 20, 0.001, 0.0025);         // three on the edge of a step, 4 cm deep
 const rungGroove = grooves(0.25, 26, 0.0006, 0.0018);    // three on a rung, 3 cm thick
 // Wood of a single board, the grain to the right: bands of rings, bent a little, and short dark fibres along them, 0 to 1.
+// The leaves of doors have the same wood, made by render-door-panel.js in the editor repository's Art folder (not in git).
 const rings = (u, v) => 0.5 + 0.5 * Math.sin(2 * Math.PI * (22 * v + 2.4 * noise(u, v, 2, 5, 81) + 0.8 * noise(u, v, 5, 14, 82)));
 const fibres = drawn((u, v) => ramp(noise(u, v, 18, 256, 83), 0.72, 0.95));
 const doorWood = {
@@ -141,21 +142,6 @@ const doorWood = {
   height: (u, v) => 0.0006 * noise(u, v, 14, 48, 86) + 0.0002 * noise(u, v, 5, 90, 84) - 0.00015 * fibres(u, v),
   roughness: (u, v) => 0.62 + 0.06 * rings(u, v) + 0.1 * fibres(u, v),
 };
-// Panelled door leaf: a sunken panel with a raised middle, framed by upright boards at the sides and boards across between them.
-// The image isn't repeated but fitted to a part of a leaf. Parts lie above one another, so the board across at the top and the one
-// at the bottom make a single wide one there. Widths in metres.
-const PANEL = { metres: 0.85, stile: 0.115, rail: 0.095, drop: 0.018, flat: 0.028, rise: 0.075 };
-const panelAt = (u, v) => {
-  const x = Math.min(u, 1 - u) * PANEL.metres, y = Math.min(v, 1 - v) * PANEL.metres;
-  const inside = Math.min(x - PANEL.stile, y - PANEL.rail); // how far inside the opening for the panel
-  const isRail = inside <= 0 && x >= PANEL.stile;
-  // Each board is another piece of the wood, with the grain along it.
-  const [along, across] = isRail ? [u, v] : inside > 0 ? [v + 0.31, u + 0.13] : [v, u + (u < 0.5 ? 0 : 0.47)];
-  const joint = inside <= 0 && y < PANEL.rail ? Math.abs(x - PANEL.stile) : 1; // distance to the joint between two boards of the frame
-  return { inside, along, across, groove: 1 - ramp(joint, 0.001, 0.005) };
-};
-// 1 at the bottom of the groove around the panel, 0 away from it.
-const panelGroove = inside => ramp(inside, PANEL.drop * 0.4, PANEL.drop) * (1 - ramp(inside, PANEL.flat, PANEL.flat + 0.012));
 
 // --- Patterns. metres = size of one repeat, only for turning widths in metres into repeats.
 // height = relief in metres (more is nearer to the viewer); slopes should span 2 pixels or more, or they flicker.
@@ -229,16 +215,6 @@ const patterns = [
   specular: () => 0.3, metalness: (u, v) => rungPaint.metal(u, v) * (1 - rungGroove(v)) },
   // For the boards of doors and windows, which have any size: grain along them, but no joints.
   { name: 'DoorWood', metres: 1, tint: [90, 60, 35], ...doorWood, specular: () => 0.25 },
-  { name: 'DoorPanel', metres: PANEL.metres, tint: [112, 75, 44], grey: (u, v) => {
-    const { inside, along, across, groove } = panelAt(u, v);
-    return doorWood.grey(along, across) + 5 - 60 * groove - 55 * panelGroove(inside);
-  }, height: (u, v) => {
-    const { inside, along, across, groove } = panelAt(u, v);
-    return doorWood.height(along, across) - 0.0015 * groove - 0.012 * ramp(inside, 0, PANEL.drop) + 0.009 * ramp(inside, PANEL.flat, PANEL.rise);
-  }, roughness: (u, v) => {
-    const { along, across } = panelAt(u, v);
-    return doorWood.roughness(along, across);
-  }, specular: () => 0.25 },
   { name: 'PaintedWood', metres: 0.5, tint: [200, 200, 200], grey: (u, v) =>
     244 + 6 * (noise(u, v, 12, 36, 91) - 0.5) + 5 * (noise(u, v, 5, 110, 92) - 0.5) + 8 * (noise(u, v, 4, 5, 93) - 0.5),
   height: (u, v) => 0.0004 * noise(u, v, 12, 36, 91) + 0.00015 * noise(u, v, 5, 110, 92),

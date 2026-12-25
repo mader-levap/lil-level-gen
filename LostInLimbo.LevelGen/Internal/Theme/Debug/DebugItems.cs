@@ -65,7 +65,8 @@ internal static class DebugItems
     // Its local X is its height. Lying, its cover carries things; standing on its bottom edge, it carries nothing.
     yield return new(DebugKeys.Book, OnFloor(0.25f, 0.18f, 0.05f, EnOccupancy.Body, DebugMaterials.Book) with
     {
-      Mount = EnThmMount.None, RestFaces = EnRestFaces.Bottom | EnRestFaces.XMinus, Surfaces = [Surface(0.25f, 0.18f, 0.05f, 0.05f)],
+      Mount = EnThmMount.None, Tags = [DebugKeys.OriginTag, AssetRules.TabletopTag],
+      RestFaces = EnRestFaces.Bottom | EnRestFaces.XMinus, Surfaces = [Surface(0.25f, 0.18f, 0.05f, 0.05f)],
     });
     // Upright only, by its tag; too tall for a compartment.
     yield return new(DebugKeys.Vase, OnFloor(0.15f, 0.15f, 0.45f, EnOccupancy.Body, DebugMaterials.Vase) with
