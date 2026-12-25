@@ -92,6 +92,7 @@ internal sealed class ThemeCopy
     var copy = new ThemeCopy(paramName, assets);
     return assets with
     {
+      Id = copy.Require(assets.Id, "Id"),
       BoundaryTypes = copy.Map(assets.BoundaryTypes, "BoundaryTypes", (type, _) => type),
       Materials = copy.Map(assets.Materials, "Materials", copy.Material),
       Assets = copy.Map(assets.Assets, "Assets", copy.Asset),

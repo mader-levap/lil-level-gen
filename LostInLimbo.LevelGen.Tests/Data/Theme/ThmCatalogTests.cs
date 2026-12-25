@@ -217,7 +217,7 @@ public sealed class ThmCatalogTests
     public void Create_WithNoThemes_IsEmpty()
     {
       // Act: Create from bare data.
-      var catalog = ThmCatalog.Create(new ThmAssets(), new ThmDegeneration(), []);
+      var catalog = ThmCatalog.Create(new ThmAssets { Id = "bare" }, new ThmDegeneration(), []);
 
       // Assert: Empty, not null.
       Assert.True(catalog.Themes.Count == 0 && catalog.Assets.Assets.Count == 0, "Expected an empty catalog.");
@@ -299,6 +299,7 @@ public sealed class ThmCatalogTests
     /// <summary>Data with a null in one place, the parameter it comes in through and the path to report.</summary>
     public static TheoryData<string, string, Func<ThmCatalog>> NullPlaces => new()
     {
+      { "assets", "Id must", () => With(new ThmAssets { Id = null! }) },
       { "assets", "Assets must", () => With(new ThmAssets { Assets = null! }) },
       { "assets", "Assets[a] must", () => With(AssetOf(null!)) },
       { "assets", "Assets[a].Tags must", () => With(AssetOf(new ThmAsset { Tags = null! })) },

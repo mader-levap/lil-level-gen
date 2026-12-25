@@ -16,6 +16,9 @@ namespace LostInLimbo.LevelGen.Api.Theme;
 /// </remarks>
 public static class DebugThemeCatalog
 {
+  /// <summary>The catalog's <see cref="ThmAssets.Id"/>.</summary>
+  public const string Id = "debug";
+
   /// <summary>The instance behind <see cref="Shared"/>; built at the first use.</summary>
   private static readonly Lazy<ThmCatalog> LazyShared = new(Create);
 
@@ -27,6 +30,7 @@ public static class DebugThemeCatalog
   public static ThmCatalog Create() => ThmCatalog.Create(
     new ThmAssets
     {
+      Id = Id,
       BoundaryTypes = DebugStructure.BoundaryTypes(),
       Materials = DebugMaterials.All(),
       Assets = DebugTheme.Assets(),

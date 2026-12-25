@@ -24,7 +24,7 @@ The generator engine has some concepts related to themes:
 Theme data must be (de)serializable to/from JSON.
 
 - `ThmCatalog`: all theme data of a level, built by `ThmCatalog.Create` from the parts below. It is immutable, so sessions and worlds can share one. `Create` throws when the data has errors; `ThemeCatalogValidation` (`Api/Theme/`) lists them, warnings included. Its keys are ASCII letters, digits, `_` and `#` in segments separated by dots. Capitals are for readability (`home.sideTable`): upper and lower case make no difference when keys are looked up, sorted or drawn from, also in `CnfStyle` and in the lookup tables of a map, so two keys of a table must differ in more than case. The catalog keeps the spelling of an entry and uses it wherever another entry refers to it. Tags are lowercase only and match exactly.
-  - `ThmAssets` (`_assets.json`): what all themes share. Boundary types (thickness, flags), materials, and assets: what an asset is (kind, tags), its size, what it fits, its variants, lights and clearances.
+  - `ThmAssets` (`_assets.json`): what all themes share. The id of the catalog, boundary types (thickness, flags), materials, and assets: what an asset is (kind, tags), its size, what it fits, its variants, lights and clearances.
   - `ThmDegeneration` (`_degeneration.json`): what degeneration does to every theme.
   - `ThmTheme` (one file per theme): its subthemes, zones and knobs, which assets and materials it uses with what weight, and its defaults (what walls, floors, doors, stairs and seams look like when a builder doesn't say).
 - Each part has its own pair of methods in `LevelGenSerializer`. JSON crosses the library boundary only as text; the caller reads the files.

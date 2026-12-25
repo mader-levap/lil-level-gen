@@ -133,6 +133,7 @@ internal static partial class TestCatalogs
     /// <summary>The tables.</summary>
     public ThmAssets Tables => new()
     {
+      Id = "tests.realizer",
       BoundaryTypes = DebugThemeCatalog.Shared.Assets.BoundaryTypes,
       Materials = new Dictionary<string, ThmMaterial>(DebugThemeCatalog.Shared.Assets.Materials.Concat(
         new[] { OtherWallpaper, OtherFacade, OtherFloor, OtherCeiling, OtherUnderside, OtherRoof, OtherMass, Tiles }

@@ -34,6 +34,9 @@ internal static class CatalogCases
   public static readonly CatalogCase[] Assets =
   [
     // Keys, tags, enums and version.
+    new("catalog without an id", CatalogKeyInvalid, "assets", parts => parts.Id = ""),
+    new("catalog id with a space", CatalogKeyInvalid, "assets", parts => parts.Id = "my catalog"),
+    new("catalog id with an empty segment", CatalogKeyInvalid, "assets", parts => parts.Id = "home."),
     new("boundary type key with a space", CatalogKeyInvalid, "boundaryTypes/my wall", parts => parts.BoundaryTypes["my wall"] = parts.BoundaryTypes["wall.inner"]),
     new("material key with a space", CatalogKeyInvalid, "materials/a b", parts => parts.Materials["a b"] = new ThmMaterial()),
     new("empty asset key", CatalogKeyInvalid, "assets/", parts => parts.Assets[""] = parts.Assets["vase"]),

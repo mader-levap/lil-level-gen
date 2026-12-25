@@ -99,6 +99,16 @@ internal sealed class CatalogChecks
       Error(EnIssueCode.CatalogKeyInvalid, path, $"the key \"{key}\" must be letters (a to z in either case), digits, underscores and # in dotted segments.");
   }
 
+  /// <summary>Check the catalog's id: it must be there, and has the form of a key.</summary>
+  /// <param name="path">Path of the part with the id.</param>
+  /// <param name="id">The id.</param>
+  public void CheckId(string path, string id)
+  {
+    if (id.Length == 0) Error(EnIssueCode.CatalogKeyInvalid, path, "the catalog has no id.");
+    else if (!IsKey(id))
+      Error(EnIssueCode.CatalogKeyInvalid, path, $"the catalog's id \"{id}\" must be letters (a to z in either case), digits, underscores and # in dotted segments.");
+  }
+
   /// <summary>Check that tags are valid and not structural.</summary>
   /// <param name="path">Path of the entry with the tags.</param>
   /// <param name="tags">The tags.</param>

@@ -18,12 +18,13 @@ namespace LostInLimbo.LevelGen.Internal.Theme.Validator;
 /// </summary>
 internal static class AssetChecks
 {
-  /// <summary>Check all three tables.</summary>
+  /// <summary>Check the catalog's id and all three tables.</summary>
   /// <param name="checks">The catalog and where issues go.</param>
   public static void Check(CatalogChecks checks)
   {
     var assets = checks.Assets;
     checks.CheckVersion(AssetsPath, assets.CatalogVersion);
+    checks.CheckId(AssetsPath, assets.Id);
     foreach (var (key, type) in assets.BoundaryTypes) CheckBoundaryType(checks, $"{BoundaryTypesPath}/{key}", key, type);
     foreach (var (key, material) in assets.Materials)
     {

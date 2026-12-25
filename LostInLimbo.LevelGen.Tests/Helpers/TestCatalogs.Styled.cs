@@ -52,6 +52,7 @@ internal static partial class TestCatalogs
       return ThmCatalog.Create(
         new ThmAssets
         {
+          Id = "tests.styled",
           BoundaryTypes = new Dictionary<string, ThmBoundaryType>(debug.Assets.BoundaryTypes.Concat(valid.BoundaryTypes)),
           Materials = new Dictionary<string, ThmMaterial>(debug.Assets.Materials.Concat(valid.Materials)),
           Assets = assets,

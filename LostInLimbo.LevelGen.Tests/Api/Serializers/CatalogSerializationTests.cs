@@ -196,7 +196,7 @@ public sealed class CatalogSerializationTests
       // Arrange: Descriptions of the whole file, a material and an asset: given, empty and missing.
       const string json = """
         {
-          "catalogVersion": 1, "description": "Low poly.",
+          "catalogVersion": 1, "id": "test", "description": "Low poly.",
           "materials": { "a": { "description": "Oak." }, "b": { "description": "" }, "c": {} },
           "assets": { "a": { "description": "A chair, see https://example.com/chair" }, "b": { "description": "" }, "c": {} }
         }
@@ -211,10 +211,26 @@ public sealed class CatalogSerializationTests
       Assert.Equal(["A chair, see https://example.com/chair", "", null], assets.Assets.Values.Select(asset => asset.Description));
       Assert.Null(LevelGenSerializer.DeserializeAssets("{}").Description);
 
-      // Assert: Missing ones aren't written, and the general one stands right below the version.
+      // Assert: Missing ones aren't written, and the general one stands near the top.
       using var document = JsonDocument.Parse(LevelGenSerializer.SerializeAssets(assets));
-      Assert.Equal(["catalogVersion", "description"], document.RootElement.EnumerateObject().Take(2).Select(property => property.Name));
+      Assert.Equal(["catalogVersion", "id", "description"], document.RootElement.EnumerateObject().Take(3).Select(property => property.Name));
       Assert.False(document.RootElement.GetProperty("assets").GetProperty("c").TryGetProperty("description", out _));
+    }
+
+    [Fact]
+    public void DeserializeAssets_WithId_ReadsAndWritesItBelowTheVersion()
+    {
+      // Act: Read a file with an id and one without.
+      var assets = LevelGenSerializer.DeserializeAssets("{ \"catalogVersion\": 1, \"id\": \"home.Real\", \"description\": \"Low poly.\" }");
+      var without = LevelGenSerializer.DeserializeAssets("{ \"catalogVersion\": 1 }");
+
+      // Assert: As written; a missing one is empty, which the catalog checks report.
+      Assert.Equal("home.Real", assets.Id);
+      Assert.Equal("", without.Id);
+
+      // Assert: People find it near the top.
+      using var document = JsonDocument.Parse(LevelGenSerializer.SerializeAssets(assets));
+      Assert.Equal(["catalogVersion", "id", "description"], document.RootElement.EnumerateObject().Take(3).Select(property => property.Name));
     }
 
     [Fact]

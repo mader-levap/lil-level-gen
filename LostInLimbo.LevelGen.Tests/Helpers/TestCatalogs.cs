@@ -26,6 +26,7 @@ internal static partial class TestCatalogs
   /// <returns>New data.</returns>
   public static ThmAssets Assets(bool reversed = false) => new()
   {
+    Id = "tests.all",
     Description = "Assets for tests.",
     BoundaryTypes = Map(reversed,
       ("wall.a", new ThmBoundaryType { Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.Mountable, Thickness = 0.12f }),

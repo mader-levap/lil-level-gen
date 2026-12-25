@@ -209,6 +209,7 @@ Namespace and directory `LostInLimbo.LevelGen.Data.Theme`: `ThmCatalog` itself, 
 | Field | Type | Meaning |
 |---|---|---|
 | `CatalogVersion` | int | format version, must match the library's |
+| `Id` | string | *(2026-12-25)* name of the whole catalog, written like a key, e.g. `placeholder`. Required. A saved world keeps it with the catalog, so a consumer with several catalogs knows which one a level was made from (the editor picks what draws it by that). Generation never reads it |
 | `Description` | string? | *(2026-12-25)* what holds for all assets and materials, for whoever makes them: style, level of detail, texture sizes. Missing or empty is allowed. Generation never reads it |
 | `BoundaryTypes` | key → `ThmBoundaryType` | structure only; mirrors `LilBoundaryTypeSpec` (`Kind`, `Flags`, `Thickness`) |
 | `Materials` | key → `ThmMaterial` | surface looks; finish keys in maps |
@@ -409,6 +410,7 @@ The `//` lines only name the files; real files hold no comments, since the seria
 // _assets.json (excerpt)
 {
   "catalogVersion": 1,
+  "id": "home",
   "boundaryTypes": {
     "wall.partition": { "kind": "Wall", "flags": "BlocksMovement, BlocksSight, Mountable", "thickness": 0.12 }
   },
@@ -1333,3 +1335,4 @@ Questions 9–14 come from the review of 2026-12-13; all are decided. Questions 
 - 2026-12-25: no gap between a door's frame and the floor any more (user report): in front of the wall the sides of the frame reach the floor, not the threshold (user's decision; rejected: a threshold as deep as the frame). Models are to be made that way, and the editor draws frames so. The library's output is unchanged.
 - 2026-12-25: the files that all themes share are now `_assets.json` and `_degeneration.json` (user's decision), so that they are told from files of themes at a glance: only they begin with `_`. Text only; the library doesn't read files.
 - 2026-12-25: the editor no longer knows patterns by the keys of the debug catalog's materials (user's decision). They are named in its catalog files only, so a level with the catalog built in code, also one in an older map file, is drawn with plain patterns. Text only here.
+- 2026-12-25: a catalog has an id (user's decision), so that the editor can have several and draw each level in the way made for its catalog. Rejected: naming the way of drawing in the catalog, which the library and the game know nothing about. The debug catalog has the id `debug`. Worlds saved before have none, so they show an error and can't be continued.

@@ -6,7 +6,7 @@ internal static class HandWrittenCatalog
   /// <summary>Shared tables with one entry each.</summary>
   public const string Assets = """
     {
-      "catalogVersion": 1,
+      "catalogVersion": 1, "id": "home",
       "boundaryTypes": {
         "wall.partition": { "kind": "Wall", "flags": "BlocksMovement, BlocksSight, Mountable", "thickness": 0.12 }
       },

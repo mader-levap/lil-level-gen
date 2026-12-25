@@ -13,6 +13,12 @@ public sealed record ThmAssets
   public int CatalogVersion { get; init; } = ThmCatalog.CurrentCatalogVersion;
 
   /// <summary>
+  /// Name of the whole catalog, written like a key, e.g. <c>placeholder</c>; not empty. A saved world keeps it with the catalog, so
+  /// a consumer with several catalogs can tell which one a level was made from. Generation never reads it.
+  /// </summary>
+  public string Id { get; init; } = "";
+
+  /// <summary>
   /// What holds for all assets and materials, for whoever makes them: style, level of detail, texture sizes and so on. Null or
   /// empty when nobody wrote it. Generation never reads it.
   /// </summary>

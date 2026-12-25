@@ -19,6 +19,9 @@ internal static partial class TestCatalogs
   /// </summary>
   internal sealed class Valid
   {
+    /// <summary>Id of the catalog.</summary>
+    public string Id { get; set; } = "tests.valid";
+
     /// <summary>Boundary types.</summary>
     public Dictionary<string, ThmBoundaryType> BoundaryTypes { get; } = new()
     {
@@ -68,7 +71,7 @@ internal static partial class TestCatalogs
     }
 
     /// <summary>The shared tables.</summary>
-    public ThmAssets Tables => new() { BoundaryTypes = BoundaryTypes, Materials = Materials, Assets = Assets };
+    public ThmAssets Tables => new() { Id = Id, BoundaryTypes = BoundaryTypes, Materials = Materials, Assets = Assets };
 
     /// <summary>Change one asset.</summary>
     public void Asset(string key, Func<ThmAsset, ThmAsset> change) => Assets[key] = change(Assets[key]);
