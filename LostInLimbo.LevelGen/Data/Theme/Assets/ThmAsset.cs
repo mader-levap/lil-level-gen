@@ -118,7 +118,9 @@ public sealed record ThmAsset
 
   /// <summary>
   /// Width of the frame on each side, measured outward from the clear area; both together are the outline the model covers. A
-  /// door usually has none at the bottom. Required for <see cref="EnThmAssetKind.Opening"/>, which alone has it.
+  /// door usually has none at the bottom: its clear area starts on the threshold, which only fills the wall itself. In front of
+  /// the wall, its model's sides should therefore reach further down than the outline, to the floor; that part isn't counted here.
+  /// Required for <see cref="EnThmAssetKind.Opening"/>, which alone has it.
   /// </summary>
   public LilInset? Frame { get; init; }
 
