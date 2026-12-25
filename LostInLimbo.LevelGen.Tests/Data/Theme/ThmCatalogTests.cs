@@ -8,6 +8,7 @@ using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.Degeneration;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
+using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Data.Theme;
@@ -79,7 +80,7 @@ public sealed class ThmCatalogTests
       {
         var type = items.GetType();
         var definition = type.IsGenericType ? type.GetGenericTypeDefinition() : null;
-        if (definition != typeof(ReadOnlyCollection<>) && definition != typeof(ReadOnlyDictionary<,>)) mutable.Add($"{name} ({type.Name})");
+        if (definition != typeof(ReadOnlyCollection<>) && definition != typeof(ReadOnlyDictionary<,>) && definition != typeof(KeyTable<>)) mutable.Add($"{name} ({type.Name})");
       });
 
       // Assert: None.
@@ -113,7 +114,7 @@ public sealed class ThmCatalogTests
         var keys = dictionary.Keys.Cast<object>().ToList();
         for (var index = 1; index < keys.Count; index++)
         {
-          var order = keys[index] is string text ? string.CompareOrdinal((string)keys[index - 1], text) : Comparer.Default.Compare(keys[index - 1], keys[index]);
+          var order = keys[index] is string text ? CatalogKeys.Comparer.Compare((string)keys[index - 1], text) : Comparer.Default.Compare(keys[index - 1], keys[index]);
           if (order >= 0) unsorted.Add(name);
         }
       });
@@ -123,15 +124,80 @@ public sealed class ThmCatalogTests
     }
 
     [Fact]
-    public void Create_SortsTextsOrdinallyAndEnumsByValue()
+    public void Create_SortsKeysWhateverTheirCaseAndEnumsByValue()
     {
       // Act: Read the keys of one dictionary of each sort.
       var catalog = TestCatalogs.Catalog();
 
-      // Assert: Upper case before lower case, and enum values ascending.
-      Assert.Equal(["Wall.b", "wall.a"], catalog.Assets.BoundaryTypes.Keys);
+      // Assert: Capitals don't come first but stay, and enum values ascending.
+      Assert.Equal(["wall.a", "Wall.b"], catalog.Assets.BoundaryTypes.Keys);
       Assert.Equal([EnSurfaceRole.WallInterior, EnSurfaceRole.Mass], catalog.Themes["test"].Defaults!.Finishes.Keys);
       Assert.Equal(["other", "test"], catalog.Themes.Keys);
+    }
+  }
+
+  /// <summary>Tests that upper and lower case make no difference in keys.</summary>
+  public sealed class SpellingTests
+  {
+    [Fact]
+    public void Tables_FindEntriesByAnySpelling_AndKeepTheirOwn()
+    {
+      // Arrange: A catalog with a key in mixed case.
+      var parts = new TestCatalogs.Valid();
+      parts.Assets["home.sideTable"] = parts.Assets["sofa.old"];
+
+      // Act: Build it, and write and read its assets.
+      var catalog = parts.Create();
+      var loaded = LevelGenSerializer.DeserializeAssets(LevelGenSerializer.SerializeAssets(catalog.Assets));
+
+      // Assert: Found by other spellings; listed and written as it was given.
+      Assert.True(catalog.Assets.Assets.ContainsKey("home.sidetable") && catalog.Assets.Assets.ContainsKey("HOME.SideTable"), "Another spelling wasn't found.");
+      Assert.True(catalog.Themes.ContainsKey("HOME") && catalog.Themes["home"].Zones.ContainsKey("Bath"), "Another spelling of a theme or zone wasn't found.");
+      Assert.Contains("home.sideTable", catalog.Assets.Assets.Keys);
+      Assert.Contains("home.sideTable", loaded.Assets.Keys);
+    }
+
+    [Fact]
+    public void References_GetTheSpellingOfTheEntryTheyName()
+    {
+      // Arrange: A sound catalog, once as it is and once with every entry's key in capitals but not where others refer to it.
+      var plain = TestCatalogs.Styled.Shared;
+
+      // Act: Build the second one, with its checks.
+      var respelled = TestCatalogs.Respelled(plain, out var keys);
+
+      // Assert: No other spelling is left anywhere, and apart from that it is the same catalog.
+      var text = TextOf(respelled);
+      Assert.True(keys.Count > 40, $"Only {keys.Count} keys were changed.");
+      var left = keys.Where(key => text.Contains($"\"{key}\"", StringComparison.Ordinal)).ToList();
+      Assert.True(left.Count == 0, "Still in the old spelling: " + string.Join(", ", left));
+      Assert.Equal(TextOf(plain).ToLowerInvariant(), text.ToLowerInvariant());
+    }
+
+    [Fact]
+    public void Tags_StillMatchExactly()
+    {
+      // Arrange: A tag in capitals.
+      var parts = new TestCatalogs.Valid();
+      parts.Asset("sofa", asset => asset with { Tags = ["t.Seat"] });
+
+      // Act/Assert: Refused.
+      Assert.Contains($"{EnIssueCode.CatalogTagInvalid}: assets/sofa:", Assert.Throws<ArgumentException>(() => parts.Create()).Message);
+    }
+
+    [Fact]
+    public void Create_WithTwoKeysThatDifferInCase_ThrowsNamingThePlace()
+    {
+      // Arrange: Two assets, and two zones of a theme.
+      var assets = new TestCatalogs.Valid();
+      assets.Assets["Sofa"] = assets.Assets["sofa"];
+      var zones = new TestCatalogs.Valid();
+      zones.Home = zones.Home with { Zones = TestCatalogs.Valid.With(zones.Home.Zones, "Bath", new ThmZone()) };
+
+      // Act/Assert: Refused with and without checks, naming the place.
+      Assert.StartsWith("Assets[Sofa] is there twice", Assert.Throws<ArgumentException>("assets", () => assets.Create()).Message);
+      Assert.StartsWith("[0].Zones[Bath] is there twice", Assert.Throws<ArgumentException>("themes", () => zones.Create()).Message);
+      Assert.Throws<ArgumentException>("assets", () => ThmCatalog.CreateUnchecked(assets.Tables, assets.Degeneration, assets.Themes));
     }
   }
 

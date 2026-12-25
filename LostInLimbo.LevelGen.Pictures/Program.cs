@@ -1,6 +1,5 @@
 using System.Reflection;
 using LostInLimbo.LevelGen.Api.Serializers;
-using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Pictures.Cli;
 using LostInLimbo.LevelGen.Pictures.Drawing;
 using LostInLimbo.LevelGen.Pictures.Images;
@@ -17,7 +16,7 @@ internal static class Program
   /// <summary>Exit code: invalid arguments, or a file that can't be read or written.</summary>
   public const int ExitErrors = 1;
 
-  /// <summary>Empty cells between two scenes in a map file (the gap of <see cref="Scene.BuildMap"/>).</summary>
+  /// <summary>Empty cells between two scenes in a map file (the gap of <see cref="Scene.BuildWorld"/>).</summary>
   public const int MapGap = 10;
 
   /// <summary>Entry point.</summary>
@@ -71,7 +70,7 @@ internal static class Program
       }
       if (options.Command == EnPictureCommand.Map)
       {
-        using (var stream = File.Create(path)) LevelGenWorldSerializer.Write(new LilWorld { Map = Scene.BuildMap(picture.Scenes(), MapGap) }, stream);
+        using (var stream = File.Create(path)) LevelGenWorldSerializer.Write(Scene.BuildWorld(picture.Scenes(), MapGap), stream);
         Console.WriteLine(path);
         return ExitOk;
       }

@@ -1,5 +1,6 @@
 using System.Numerics;
 using LostInLimbo.LevelGen.Api.Serializers;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -367,6 +368,36 @@ public sealed class SceneTests
   }
 
   [Fact]
+  public void BuildWorld_WrittenAndRead_HasEverythingNeededToDrawIt()
+  {
+    // Arrange: A door that only the scenes' catalog has, and a painted floor.
+    const string color = "#7fa7d6";
+    var scene = House().Add([Faces.X(1, 0, 0), Faces.X(1, 0, 1)], PanelType.ThinWall)
+      .Cut(new LilFaceRect(EnDimension.X, 1, 0, 0, 1, 2), EnOpeningKind.Doorway, SceneCatalog.FloorThresholdDoor)
+      .Paint([Faces.Z(0, 0, 0)], EnFaceSide.B, color);
+    using var stream = new MemoryStream();
+
+    // Act: As the map command saves it and the editor reads it.
+    LevelGenWorldSerializer.Write(Scene.BuildWorld([scene], 0), stream);
+    stream.Position = 0;
+    var world = LevelGenWorldSerializer.Read(stream);
+
+    // Assert: The catalog is valid and has every piece's asset.
+    Assert.NotNull(world.Meta.Catalog);
+    var assets = world.Meta.Catalog.Assets;
+    var issues = ThemeCatalogValidation.Validate(world.Meta.Catalog).Issues;
+    Assert.True(issues.Count == 0, $"Catalog: {string.Join("; ", issues)}.");
+    var pieceKeys = world.Map.Pieces.Select(piece => world.Map.Strings[piece.AssetKey]).Distinct().ToList();
+    Assert.Contains(SceneCatalog.FloorThresholdDoor, pieceKeys);
+    Assert.True(pieceKeys.All(assets.Assets.ContainsKey), $"Piece keys: {string.Join(", ", pieceKeys)}.");
+
+    // Assert: Every finish is a material in its color.
+    var finishes = world.Map.Finishes.Skip(1).Select(finish => world.Map.Strings[finish.Key]).ToList();
+    Assert.Contains(SceneFinish.Custom(color), finishes);
+    Assert.All(finishes, finish => Assert.Equal(finish, SceneFinish.Custom(assets.Materials[finish].Params[DebugMaterials.ColorParam])));
+  }
+
+  [Fact]
   public void BuildMap_UsesOnlyKeysTheEditorDraws()
   {
     // Arrange: Every panel type, fillers, a door and a window.
@@ -376,7 +407,7 @@ public sealed class SceneTests
     // Act: Build the map.
     var map = Scene.BuildMap([scene], 0);
 
-    // Assert: The keys of the placeholder room and realizer, and custom finishes, which the editor knows.
+    // Assert: The keys of the placeholder room and realizer, and custom finishes, which get a material each when saved.
     string[] faceKeys = [DebugKeys.Wall, DebugKeys.ThickWall, DebugKeys.Slab];
     string[] finishKeys = [SceneFinish.Wall, SceneFinish.Floor, SceneFinish.Ceiling, SceneFinish.Roof, SceneFinish.Fundament];
     string[] otherKeys =

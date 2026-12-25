@@ -47,17 +47,29 @@ public static class TagNamespaces
   /// <returns><see langword="true"/> for a well-formed tag in one of the namespaces above.</returns>
   public static bool IsValid(string? tag)
   {
-    if (tag is null || tag.Length < 3 || tag[1] != '.' || !IsKnown(tag[0])) return false;
+    return tag is not null && tag.Length >= 3 && tag[1] == '.' && IsKnown(tag[0]) && IsDottedName(tag, 2, isKey: false);
+  }
+
+  /// <summary>
+  /// Whether text is a dotted name: one or more segments of lower-case ASCII letters, digits and underscores, separated by
+  /// single dots. The names of tags and the keys of a catalog have this form, but keys may hold more.
+  /// </summary>
+  /// <param name="text">The text.</param>
+  /// <param name="start">Where the name starts; it goes on to the end.</param>
+  /// <param name="isKey">Whether it is a key, whose segments may also hold capitals and <c>#</c>.</param>
+  /// <returns><see langword="true"/> for a dotted name.</returns>
+  internal static bool IsDottedName(string text, int start, bool isKey)
+  {
     var segmentStart = true;
-    for (var index = 2; index < tag.Length; index++)
+    for (var index = start; index < text.Length; index++)
     {
-      var character = tag[index];
+      var character = text[index];
       if (character == '.')
       {
         if (segmentStart) return false;
         segmentStart = true;
       }
-      else if (character is >= 'a' and <= 'z' or >= '0' and <= '9' or '_')
+      else if (character is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' || (isKey && character is >= 'A' and <= 'Z' or '#'))
       {
         segmentStart = false;
       }

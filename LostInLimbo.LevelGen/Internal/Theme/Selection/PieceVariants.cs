@@ -77,7 +77,7 @@ internal sealed class PieceVariants
   public static int Shared(ThmAsset asset, int look) => look >= 0 && look <= asset.Variants.Count ? look : 0;
 
   /// <summary>Seed of an asset's look in an area.</summary>
-  private static long SeedOf(string key, LookScope scope) => SeedDerivation.Derive(scope.Seed, SeedChannels.Variant, SeedDerivation.FromText(key));
+  private static long SeedOf(string key, LookScope scope) => SeedDerivation.Derive(scope.Seed, SeedChannels.Variant, SeedDerivation.FromText(CatalogKeys.Normalize(key)));
 
   /// <summary>Draw a look with a seed.</summary>
   private int Draw(ThmAsset asset, LookScope scope, long seed) =>

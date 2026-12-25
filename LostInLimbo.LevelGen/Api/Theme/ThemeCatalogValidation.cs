@@ -32,15 +32,15 @@ public static class ThemeCatalogValidation
   /// the same whatever the order of the input.
   /// </returns>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  /// <exception cref="ArgumentException">A theme, a collection or an entry of one is null, or an enum key is undefined.</exception>
+  /// <exception cref="ArgumentException">A theme, a collection or an entry of one is null, an enum key is undefined, or two keys of a table differ only in case.</exception>
   public static LilResult Validate(ThmAssets assets, ThmDegeneration degeneration, IEnumerable<ThmTheme> themes)
   {
     if (assets is null) throw new ArgumentNullException(nameof(assets));
     if (degeneration is null) throw new ArgumentNullException(nameof(degeneration));
     if (themes is null) throw new ArgumentNullException(nameof(themes));
 
-    return CatalogValidator.Validate(
-      ThemeCopy.Of(assets, nameof(assets)), ThemeCopy.Of(degeneration, nameof(degeneration)), ThemeCopy.All(themes, nameof(themes)));
+    var parts = ThemeCopy.Parts(assets, degeneration, themes);
+    return CatalogValidator.Validate(parts.Assets, parts.Degeneration, parts.Themes);
   }
 
   /// <summary>Check a built catalog, e.g. one that came with a loaded world.</summary>

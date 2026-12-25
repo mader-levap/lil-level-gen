@@ -65,7 +65,7 @@ internal static class AssetRules
   /// <param name="kind">Kind of the boundary type.</param>
   /// <returns>True when it fits.</returns>
   public static bool FitsBoundaryType(ThmAsset panel, string typeKey, EnBoundaryKind kind) =>
-    panel.Fits is { } fits && (fits.BoundaryTypes.Contains(typeKey) || fits.BoundaryKinds.Contains(kind));
+    panel.Fits is { } fits && (fits.BoundaryTypes.Contains(typeKey, CatalogKeys.Comparer) || fits.BoundaryKinds.Contains(kind));
 
   /// <summary>Whether a panel or half panel covers every boundary type of a kind.</summary>
   /// <param name="panel">The panel.</param>

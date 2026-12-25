@@ -26,7 +26,7 @@ public sealed class CnfStyleTests
           Theme = "home", Weight = 3f, Subthemes = subthemes.ToDictionary(entry => entry.Item1, entry => entry.Item2),
           Knobs = knobs.ToDictionary(entry => entry.Item1, entry => entry.Item2),
         },
-        new CnfStyleTheme { Theme = "Home" },
+        new CnfStyleTheme { Theme = "Attic" },
       ],
     };
   }
@@ -37,9 +37,19 @@ public sealed class CnfStyleTests
     [Fact]
     public void Validate_OfSoundStyles_Passes()
     {
-      // Act/Assert: No themes at all, and two whose keys differ only in case.
+      // Act/Assert: No themes at all, and two.
       CnfStyle.Default.Validate();
       Style().Validate();
+    }
+
+    [Fact]
+    public void Validate_WithThemeListedInTwoSpellings_Throws()
+    {
+      // Arrange: One theme, spelled in two ways.
+      var style = new CnfStyle { Themes = [new CnfStyleTheme { Theme = "home" }, new CnfStyleTheme { Theme = "Home" }] };
+
+      // Act/Assert: Upper and lower case make no difference.
+      Assert.Contains("'Home' is listed twice", Assert.Throws<ArgumentException>("Themes", style.Validate).Message);
     }
 
     [Fact]
@@ -122,10 +132,44 @@ public sealed class CnfStyleTests
       // Act: A style whose collections are not in key order.
       var style = Style(reversed: true);
 
-      // Assert: Ordinal order (upper case first) within a theme.
-      Assert.Equal(["home", "Home"], style.Themes.Select(theme => theme.Theme));
-      Assert.Equal(["Villa", "flat"], style.Themes[0].Subthemes.Keys);
+      // Assert: Key order within a theme; capitals don't come first.
+      Assert.Equal(["home", "Attic"], style.Themes.Select(theme => theme.Theme));
+      Assert.Equal(["flat", "Villa"], style.Themes[0].Subthemes.Keys);
       Assert.Equal(["class", "era"], style.Themes[0].Knobs.Keys);
+    }
+  }
+
+  /// <summary>Upper and lower case in keys.</summary>
+  public sealed class SpellingTests
+  {
+    [Fact]
+    public void Keys_AreFoundAndComparedInAnySpelling()
+    {
+      // Arrange: One entry in two spellings.
+      var first = new CnfStyleTheme
+      {
+        Theme = "home", Subthemes = new Dictionary<string, float> { ["flat"] = 2f }, Knobs = new Dictionary<string, string> { ["era"] = "old" },
+      };
+      var second = new CnfStyleTheme
+      {
+        Theme = "Home", Subthemes = new Dictionary<string, float> { ["FLAT"] = 2f }, Knobs = new Dictionary<string, string> { ["Era"] = "Old" },
+      };
+
+      // Act/Assert: Equal with equal hashes, and each finds the other's keys.
+      Assert.Equal(first, second);
+      Assert.Equal(first.GetHashCode(), second.GetHashCode());
+      Assert.Equal(2f, second.Subthemes["flat"]);
+      Assert.Equal("Old", second.Knobs["era"]);
+    }
+
+    [Fact]
+    public void TwoKeysThatDifferInCase_AreRefused()
+    {
+      // Act/Assert: By the entry itself, and when a configuration is read.
+      Assert.Contains("'Era'", Assert.Throws<ArgumentException>(() =>
+        new CnfStyleTheme { Knobs = new Dictionary<string, string> { ["era"] = "old", ["Era"] = "new" } }).Message);
+      Assert.ThrowsAny<ArgumentException>(() => LevelGenSerializer.DeserializeConfig(
+        "{ \"style\": { \"themes\": [{ \"theme\": \"home\", \"knobs\": { \"era\": \"old\", \"Era\": \"new\" } }] } }"));
     }
   }
 

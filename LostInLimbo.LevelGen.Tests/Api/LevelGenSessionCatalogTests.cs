@@ -286,6 +286,26 @@ public sealed class LevelGenSessionCatalogTests
       MapCompare.EqualIgnoringOrderAndRevisions(full.Map, stepped.Map);
     }
 
+    [Fact]
+    public void Run_GivesTheSameLevelHoweverKeysAreSpelled()
+    {
+      // Arrange: A catalog and a style, and both again with keys in other spellings.
+      var catalog = TestCatalogs.Respelled(TestCatalogs.Styled.Shared, out _);
+      var style = new CnfStyle { Themes = [new CnfStyleTheme { Theme = "Debug", Knobs = new Dictionary<string, string> { ["Era"] = "oLD" } }] };
+
+      // Act: Run a level with each.
+      var plain = Finished(Config(TestCatalogs.Styled.Style(TestCatalogs.Styled.Old)), TestCatalogs.Styled.Shared);
+      var respelled = Finished(Config(style), catalog);
+
+      // Assert: The spelling of the catalog is in the map, no issue is, and that is the only difference.
+      Assert.Contains(DebugKeys.Door.ToUpperInvariant(), respelled.Map.Strings);
+      Assert.Empty(LevelMapValidation.Validate(respelled, CnfValidMapOpt.Default).Issues.Except(LevelMapValidation.Validate(plain, CnfValidMapOpt.Default).Issues));
+      foreach (var strings in new[] { plain.Map.Strings, respelled.Map.Strings })
+        for (var index = 0; index < strings.Count; index++) strings[index] = strings[index].ToLowerInvariant();
+      Assert.Equal(plain.Map.Strings, respelled.Map.Strings);
+      MapCompare.EqualIgnoringOrderAndRevisions(plain.Map, respelled.Map);
+    }
+
     [Theory]
     [InlineData(TestCatalogs.Styled.New, false)]
     [InlineData(TestCatalogs.Styled.Old, true)]

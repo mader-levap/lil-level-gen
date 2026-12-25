@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Data.Config.Style;
@@ -9,8 +10,9 @@ namespace LostInLimbo.LevelGen.Data.Config.Style;
 /// One theme of a level's style: how often it is used, which of its subthemes, and the values of its knobs.
 /// </summary>
 /// <remarks>
-/// Immutable: collections are copied when they are set and enumerate in ordinal key order, whatever order they were given in.
-/// Two entries with the same content are equal.
+/// Immutable: collections are copied when they are set and enumerate in key order, whatever order they were given in.
+/// Upper and lower case make no difference in keys, as in the catalog they refer to; setting a collection with two keys that
+/// differ only in case throws an <see cref="ArgumentException"/>. Two entries with the same content are equal.
 /// </remarks>
 public sealed record CnfStyleTheme
 {
@@ -77,18 +79,20 @@ public sealed record CnfStyleTheme
   /// <returns>True when equal.</returns>
   public bool Equals(CnfStyleTheme? other) =>
     ReferenceEquals(this, other)
-    || (other is not null && Theme == other.Theme && Weight.Equals(other.Weight)
-      && ValueComparison.AreEqual(_subthemes, other._subthemes) && ValueComparison.AreEqual(_knobs, other._knobs));
+    || (other is not null && CatalogKeys.AreEqual(Theme, other.Theme) && Weight.Equals(other.Weight)
+      && ValueComparison.AreEqual(_subthemes, other._subthemes) && ValueComparison.AreEqual(_knobs, other._knobs, CatalogKeys.Comparer));
 
   /// <inheritdoc/>
   public override int GetHashCode() =>
-    HashCode.Combine(Theme, Weight, ValueComparison.HashOf(_subthemes), ValueComparison.HashOf(_knobs));
+    HashCode.Combine(CatalogKeys.Comparer.GetHashCode(Theme), Weight, ValueComparison.HashOf(_subthemes, CatalogKeys.Comparer),
+      ValueComparison.HashOf(_knobs, CatalogKeys.Comparer, CatalogKeys.Comparer));
 
-  /// <summary>A read-only copy of a dictionary in ordinal key order.</summary>
+  /// <summary>A read-only copy of a dictionary in key order, found by any spelling of a key.</summary>
   private static IReadOnlyDictionary<string, T> Sorted<T>(IReadOnlyDictionary<string, T> source)
   {
-    var copy = new SortedDictionary<string, T>(StringComparer.Ordinal);
-    foreach (var (key, value) in source) copy.Add(key, value);
+    var copy = new SortedDictionary<string, T>(CatalogKeys.Comparer);
+    foreach (var (key, value) in source)
+      if (!copy.TryAdd(key, value)) throw new ArgumentException($"The key '{key}' of a style theme is there twice: upper and lower case make no difference.");
     return new ReadOnlyDictionary<string, T>(copy);
   }
 

@@ -10,6 +10,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Serialization;
+using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
@@ -56,14 +57,14 @@ public sealed partial class LevelMapEditor
   /// <summary>String → id, kept in step with <see cref="LilMap.Strings"/>.</summary>
   private readonly Dictionary<string, int> _stringIds;
 
-  /// <summary>Key (string id) → index in <see cref="LilMap.BoundaryTypes"/>; entry 0 not included.</summary>
-  private readonly Dictionary<int, ushort> _boundaryTypesByKey = [];
+  /// <summary>Key, in any spelling → index in <see cref="LilMap.BoundaryTypes"/>; entry 0 not included.</summary>
+  private readonly Dictionary<string, ushort> _boundaryTypesByKey = new(CatalogKeys.Comparer);
 
-  /// <summary>Key (string id) → index in <see cref="LilMap.Finishes"/>; entry 0 not included.</summary>
-  private readonly Dictionary<int, ushort> _finishesByKey = [];
+  /// <summary>Key, in any spelling → index in <see cref="LilMap.Finishes"/>; entry 0 not included.</summary>
+  private readonly Dictionary<string, ushort> _finishesByKey = new(CatalogKeys.Comparer);
 
-  /// <summary>Key (string id) → index in <see cref="LilMap.EntityTypes"/>; entry 0 not included.</summary>
-  private readonly Dictionary<int, ushort> _entityTypesByKey = [];
+  /// <summary>Key, in any spelling → index in <see cref="LilMap.EntityTypes"/>; entry 0 not included.</summary>
+  private readonly Dictionary<string, ushort> _entityTypesByKey = new(CatalogKeys.Comparer);
 
   /// <summary>Per-layer counts keeping area and space bounds tight.</summary>
   private readonly BoundsTracker _bounds;
@@ -169,7 +170,7 @@ public sealed partial class LevelMapEditor
 
   /// <summary>
   /// Add a boundary type, or find the identical one already in the table. The key identifies an entry:
-  /// the same key with identical fields returns the existing index.
+  /// the same key, in any mix of upper and lower case, with identical fields returns the existing index.
   /// </summary>
   /// <param name="spec">The boundary type.</param>
   /// <returns>Its index in <see cref="LilMap.BoundaryTypes"/> (never 0).</returns>
@@ -194,7 +195,7 @@ public sealed partial class LevelMapEditor
     if (!MapRules.IsValidBoundaryThickness(spec.Thickness, isEntryZero: false))
       throw new ArgumentException($"Boundary thickness {spec.Thickness} must be finite, greater than 0 and less than 1 m.", nameof(spec));
 
-    if (TryGetStringId(spec.Key, out var key) && _boundaryTypesByKey.TryGetValue(key, out var existing))
+    if (_boundaryTypesByKey.TryGetValue(spec.Key, out var existing))
     {
       var entry = Map.BoundaryTypes[existing];
       if (entry.Kind == spec.Kind && entry.Flags == spec.Flags && entry.Thickness.Equals(spec.Thickness)) return existing;
@@ -204,13 +205,13 @@ public sealed partial class LevelMapEditor
 
     CheckTableRoom(Map.BoundaryTypes.Count, "boundary type");
     var index = (ushort)Map.BoundaryTypes.Count;
-    key = Intern(spec.Key);
+    var key = Intern(spec.Key);
     Map.BoundaryTypes.Add(new LilBoundaryType { Id = index, Kind = spec.Kind, Flags = spec.Flags, Thickness = spec.Thickness, Key = key });
-    _boundaryTypesByKey.Add(key, index);
+    _boundaryTypesByKey.Add(spec.Key, index);
     return index;
   }
 
-  /// <summary>Add a finish, or find the one with the same key already in the table.</summary>
+  /// <summary>Add a finish, or find the one with the same key, in any mix of upper and lower case, already in the table.</summary>
   /// <param name="key">Semantic key, e.g. "plaster.white"; non-empty.</param>
   /// <returns>Its index in <see cref="LilMap.Finishes"/> (never 0).</returns>
   /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
@@ -226,13 +227,13 @@ public sealed partial class LevelMapEditor
     var index = (ushort)Map.Finishes.Count;
     var keyId = Intern(key);
     Map.Finishes.Add(new LilFinish { Id = index, Key = keyId });
-    _finishesByKey.Add(keyId, index);
+    _finishesByKey.Add(key, index);
     return index;
   }
 
   /// <summary>
   /// Add an entity type, or find the identical one already in the table. The key identifies an entry:
-  /// the same key with identical fields returns the existing index.
+  /// the same key, in any mix of upper and lower case, with identical fields returns the existing index.
   /// </summary>
   /// <param name="spec">The entity type.</param>
   /// <returns>Its index in <see cref="LilMap.EntityTypes"/> (never 0).</returns>
@@ -272,7 +273,7 @@ public sealed partial class LevelMapEditor
     if (StackingRules.TypeProblem(spec.BoxMin, spec.BoxMax, spec.Occupancy, spec.Surfaces, spec.RestFaces, isEntryZero: false) is { } problem)
       throw new ArgumentException($"Entity type \"{spec.Key}\" has invalid stacking data: {problem}.", nameof(spec));
 
-    if (TryGetStringId(spec.Key, out var key) && _entityTypesByKey.TryGetValue(key, out var existing))
+    if (_entityTypesByKey.TryGetValue(spec.Key, out var existing))
     {
       var entry = Map.EntityTypes[existing];
       if (entry.BoxMin.Equals(spec.BoxMin) && entry.BoxMax.Equals(spec.BoxMax) && entry.InnerMin.Equals(innerMin)
@@ -286,47 +287,47 @@ public sealed partial class LevelMapEditor
 
     CheckTableRoom(Map.EntityTypes.Count, "entity type");
     var index = (ushort)Map.EntityTypes.Count;
-    key = Intern(spec.Key);
+    var key = Intern(spec.Key);
     Map.EntityTypes.Add(new LilEntityType
     {
       Id = index, Key = key, BoxMin = spec.BoxMin, BoxMax = spec.BoxMax, InnerMin = innerMin, InnerMax = innerMax, Occupancy = spec.Occupancy,
       Surfaces = [.. spec.Surfaces], RestFaces = spec.RestFaces,
     });
-    _entityTypesByKey.Add(key, index);
+    _entityTypesByKey.Add(spec.Key, index);
     return index;
   }
 
   /// <summary>Look up a boundary type by key.</summary>
-  /// <param name="key">Semantic key.</param>
+  /// <param name="key">Semantic key; upper and lower case make no difference.</param>
   /// <param name="index">Its index when found; 0 otherwise.</param>
   /// <returns><see langword="true"/> when an entry (other than entry 0) has this key.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
   public bool TryGetBoundaryType(string key, out ushort index)
   {
     index = 0;
-    return TryGetStringId(key, out var keyId) && _boundaryTypesByKey.TryGetValue(keyId, out index);
+    return _boundaryTypesByKey.TryGetValue(key, out index);
   }
 
   /// <summary>Look up a finish by key.</summary>
-  /// <param name="key">Semantic key.</param>
+  /// <param name="key">Semantic key; upper and lower case make no difference.</param>
   /// <param name="index">Its index when found; 0 otherwise.</param>
   /// <returns><see langword="true"/> when an entry (other than entry 0) has this key.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
   public bool TryGetFinish(string key, out ushort index)
   {
     index = 0;
-    return TryGetStringId(key, out var keyId) && _finishesByKey.TryGetValue(keyId, out index);
+    return _finishesByKey.TryGetValue(key, out index);
   }
 
   /// <summary>Look up an entity type by key.</summary>
-  /// <param name="key">Semantic key.</param>
+  /// <param name="key">Semantic key; upper and lower case make no difference.</param>
   /// <param name="index">Its index when found; 0 otherwise.</param>
   /// <returns><see langword="true"/> when an entry (other than entry 0) has this key.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
   public bool TryGetEntityType(string key, out ushort index)
   {
     index = 0;
-    return TryGetStringId(key, out var keyId) && _entityTypesByKey.TryGetValue(keyId, out index);
+    return _entityTypesByKey.TryGetValue(key, out index);
   }
 
   #endregion
@@ -383,12 +384,12 @@ public sealed partial class LevelMapEditor
   private int InternOptional(string? value) => string.IsNullOrEmpty(value) ? 0 : Intern(value!);
 
   /// <summary>Fill a key → index dictionary from a table, skipping entry 0; the lowest index wins on duplicate keys.</summary>
-  private static void IndexTable<T>(List<T> table, Func<T, int> keyOf, Dictionary<int, ushort> index)
+  private void IndexTable<T>(List<T> table, Func<T, int> keyOf, Dictionary<string, ushort> index)
   {
     for (var position = 1; position < table.Count; position++)
     {
       var key = keyOf(table[position]);
-      if (key != 0 && !index.ContainsKey(key)) index.Add(key, (ushort)position);
+      if (key != 0) index.TryAdd(Map.Strings[key], (ushort)position);
     }
   }
 

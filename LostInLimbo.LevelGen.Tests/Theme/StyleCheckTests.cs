@@ -28,11 +28,21 @@ public sealed class StyleCheckTests
   }
 
   [Fact]
+  public void FindProblem_WhenKeysAreSpelledDifferently_IsNull()
+  {
+    // Act/Assert: Upper and lower case make no difference in any of the keys.
+    Assert.Null(Problem(new CnfStyleTheme
+    {
+      Theme = "Home", Subthemes = new Dictionary<string, float> { ["FLAT"] = 1f }, Knobs = new Dictionary<string, string> { ["Era"] = "Old" },
+    }));
+  }
+
+  [Fact]
   public void FindProblem_NamesTheUnknownEntryAndTheKnownOnes()
   {
-    // Act/Assert: Theme, subtheme, knob and value, the second theme's too; keys are case-sensitive.
+    // Act/Assert: Theme, subtheme, knob and value, the second theme's too.
     var home = new CnfStyleTheme { Theme = "home" };
-    Assert.Equal("Style theme 'Home' is not in the theme catalog (known: home, yard).", Problem(home, new CnfStyleTheme { Theme = "Home" }));
+    Assert.Equal("Style theme 'house' is not in the theme catalog (known: home, yard).", Problem(home, new CnfStyleTheme { Theme = "house" }));
     Assert.Equal("Style theme 'home': the theme has no subtheme 'hut' (known: flat, villa).",
       Problem(home with { Subthemes = new Dictionary<string, float> { ["flat"] = 1f, ["hut"] = 1f } }));
     Assert.Equal("Style theme 'home': the theme has no knob 'class' (known: era).", Problem(home with { Knobs = new Dictionary<string, string> { ["class"] = "poor" } }));

@@ -63,6 +63,22 @@ public sealed class ThemeResolverTests
   #region Paths
 
   [Fact]
+  public void Resolve_InAnySpelling_GivesTheSameResult()
+  {
+    // Arrange: A resolver whose knob values are not the defaults.
+    var resolver = Resolver(era: "Old");
+
+    // Act: Resolve one path in two spellings.
+    var plain = Resolve(resolver, "flat", "bath");
+    var other = resolver.Resolve(new ThmPath("HOME", "Flat", "BATH"));
+
+    // Assert: The very same result, spelled as in the catalog, with the chosen knob value.
+    Assert.Same(plain, other);
+    Assert.Equal(new ThmPath("home", "flat", "bath"), plain.Path);
+    Assert.Equal("old", plain.Defaults.Filler);
+  }
+
+  [Fact]
   public void Resolve_WithoutAKnownTheme_IsNull()
   {
     // Act/Assert: No path, a theme the catalog lacks, and the default struct.

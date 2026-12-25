@@ -146,6 +146,18 @@ public sealed class MapGeometryChecksTests
     }
 
     [Fact]
+    public void TableKeyDuplicateInAnotherSpelling_IsReported()
+    {
+      // Arrange: Boundary type 2 takes the key of type 1 in capitals.
+      var map = Annexed.Create();
+      map.Strings.Add(map.Strings[map.BoundaryTypes[Wall].Key].ToUpperInvariant());
+      map.BoundaryTypes[Slab].Key = map.Strings.Count - 1;
+
+      // Act/Assert: Reported with both.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapTableKeyDuplicate, LilIssueSubject.BoundaryType(Wall), LilIssueSubject.BoundaryType(Slab));
+    }
+
+    [Fact]
     public void EntityTypeKeyInvalidOrDuplicate_IsReported()
     {
       // Arrange: Entity type 0 with a key; a second type with the key of the first.

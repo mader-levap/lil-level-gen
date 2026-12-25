@@ -18,7 +18,7 @@ internal sealed class IncludeIndex<T> where T : notnull
 
   /// <summary>Work out what each include admits.</summary>
   /// <param name="themeKey">Key of the theme.</param>
-  /// <param name="table">All entries, in ordinal key order.</param>
+  /// <param name="table">All entries, in key order.</param>
   /// <param name="tagsOf">Gives an entry's tags.</param>
   /// <param name="isOffered">Whether an entry may be offered at all.</param>
   /// <param name="includes">The theme's includes.</param>
@@ -49,7 +49,7 @@ internal sealed class IncludeIndex<T> where T : notnull
     }
   }
 
-  /// <summary>The entries, in ordinal key order.</summary>
+  /// <summary>The entries, in key order.</summary>
   public IReadOnlyList<Item> Entries { get; }
 
   /// <summary>

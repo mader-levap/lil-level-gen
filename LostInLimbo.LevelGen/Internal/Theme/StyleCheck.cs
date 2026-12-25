@@ -39,7 +39,7 @@ internal static class StyleCheck
   /// <summary>The names there are, for a message.</summary>
   private static string Known(IEnumerable<string> keys)
   {
-    var names = string.Join(", ", keys.OrderBy(key => key, StringComparer.Ordinal));
+    var names = string.Join(", ", keys.OrderBy(key => key, CatalogKeys.Comparer));
     return names.Length == 0 ? "it has none" : $"known: {names}";
   }
 }

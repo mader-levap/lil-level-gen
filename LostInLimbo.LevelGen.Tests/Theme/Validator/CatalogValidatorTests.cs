@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Internal.Theme.Validator;
 
 namespace LostInLimbo.LevelGen.Tests.Theme.Validator;
 
@@ -7,6 +8,22 @@ public sealed class CatalogValidatorTests
 {
   /// <summary>Range of the catalog issue codes, both ends included.</summary>
   private const int FirstCode = 500, LastCode = 599;
+
+  [Theory]
+  [InlineData("home", true)]
+  [InlineData("home.sofa_2", true)]
+  [InlineData("paint.#c3cad3", true)]
+  [InlineData("#c3cad3.matt", true)]
+  [InlineData("paint.#C3CAD3", true)]
+  [InlineData("something.longerText.Other", true)]
+  [InlineData("home.\u00C9t\u00E9", false)]
+  [InlineData("paint..#c3cad3", false)]
+  [InlineData("#c3cad3.", false)]
+  [InlineData("paint-#c3cad3", false)]
+  [InlineData("", false)]
+  public void IsKey_AllowsDottedNamesWithCapitalsAndHashes(string key, bool isKey) =>
+    // Act/Assert: Colors and capitals are fine anywhere in a segment, empty segments and letters beyond ASCII aren't.
+    Assert.True(CatalogChecks.IsKey(key) == isKey, $"IsKey('{key}') should be {isKey}.");
 
   [Fact]
   public void Cases_CoverEveryCatalogCode()

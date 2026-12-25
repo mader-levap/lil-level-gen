@@ -47,7 +47,7 @@ internal sealed class ThemeResolver
   /// <exception cref="ArgumentNullException"><paramref name="catalog"/> is null.</exception>
   public static ThemeResolver ForStyle(ThmCatalog catalog, CnfStyle? style)
   {
-    var knobs = new Dictionary<string, IReadOnlyDictionary<string, string>>();
+    var knobs = new Dictionary<string, IReadOnlyDictionary<string, string>>(CatalogKeys.Comparer);
     foreach (var entry in style?.Themes ?? [])
       if (entry is { Theme: not null, Knobs: not null }) knobs.TryAdd(entry.Theme, entry.Knobs);
     return new ThemeResolver(catalog, knobs);
@@ -67,11 +67,10 @@ internal sealed class ThemeResolver
     ResolvedPath? result = null;
     if (Catalog.Themes.TryGetValue(given.Theme, out var theme))
     {
-      var clean = given with
-      {
-        Subtheme = given.Subtheme is { } subtheme && theme.Subthemes.ContainsKey(subtheme) ? subtheme : null,
-        Zone = given.Zone is { } zone && theme.Zones.ContainsKey(zone) ? zone : null,
-      };
+      // As the catalog spells the keys, so that all spellings of a path share one result.
+      var clean = new ThmPath(theme.Key,
+        given.Subtheme is { } subtheme && theme.Subthemes.ContainsKey(subtheme) ? KeyTable.SpellingIn(theme.Subthemes, subtheme) : null,
+        given.Zone is { } zone && theme.Zones.ContainsKey(zone) ? KeyTable.SpellingIn(theme.Zones, zone) : null);
       result = clean == given
         ? new ResolvedPath(theme, clean, _knobs.TryGetValue(theme.Key, out var knobs) ? knobs : NoKnobs)
         : Resolve(clean);

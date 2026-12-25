@@ -8,7 +8,7 @@ namespace LostInLimbo.LevelGen.Internal.Theme;
 
 /// <summary>
 /// Merges the default looks of a theme path. Later levels replace single entries of earlier ones, in the order theme,
-/// subtheme, knob values (by knob key, ordinal), zone. Deterministic.
+/// subtheme, knob values (by knob key), zone. Deterministic.
 /// </summary>
 /// <remarks>
 /// An entry is one role, one opening kind with one role, one seam, one feature shape or kind, or the panels of one boundary
@@ -34,13 +34,13 @@ internal static class DefaultsResolver
     return merged.ToDefaults();
   }
 
-  /// <summary>The values a theme's knobs have, in the order they apply: by knob key, ordinal.</summary>
+  /// <summary>The values a theme's knobs have, in the order they apply: by knob key.</summary>
   /// <param name="theme">The theme.</param>
   /// <param name="knobs">Chosen knob values; a knob not named here, or with an unknown value, takes its default value.</param>
   /// <returns>One value per knob; a knob whose default value is unknown too is left out.</returns>
   public static IEnumerable<ThmKnobValue> KnobValues(ThmTheme theme, IReadOnlyDictionary<string, string> knobs)
   {
-    foreach (var key in new SortedSet<string>(theme.Knobs.Keys, StringComparer.Ordinal))
+    foreach (var key in new SortedSet<string>(theme.Knobs.Keys, CatalogKeys.Comparer))
     {
       var knob = theme.Knobs[key];
       if ((knobs.TryGetValue(key, out var chosen) && knob.Values.TryGetValue(chosen, out var value))
@@ -68,7 +68,7 @@ internal static class DefaultsResolver
     /// <summary>Boundary types by role.</summary>
     private readonly SortedDictionary<EnBoundaryRole, string> _boundaryTypes = [];
     /// <summary>Panels by boundary type key.</summary>
-    private readonly SortedDictionary<string, ThmPanelSet> _panelsByType = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, ThmPanelSet> _panelsByType = new(CatalogKeys.Comparer);
     /// <summary>Panels by boundary kind.</summary>
     private readonly SortedDictionary<EnBoundaryKind, ThmPanelSet> _panelsByKind = [];
     /// <summary>Openings by kind and role.</summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Utils;
 
 namespace LostInLimbo.LevelGen.Data.Config.Style;
@@ -9,7 +10,8 @@ namespace LostInLimbo.LevelGen.Data.Config.Style;
 /// <para>Style configuration data: which themes a level is made of, and which style settings (knobs) they have.</para>
 /// </summary>
 /// <remarks>
-/// Immutable: the list is copied when it is set, so worlds can share it. Two styles with the same content are equal.
+/// Immutable: the list is copied when it is set, so worlds can share it. Two styles with the same content are equal. Upper and
+/// lower case make no difference in keys, as in the catalog they refer to.
 /// </remarks>
 public sealed record CnfStyle
 {
@@ -50,7 +52,7 @@ public sealed record CnfStyle
   {
     ConfigChecks.NotNull(Themes, nameof(Themes));
 
-    var keys = new HashSet<string>(StringComparer.Ordinal);
+    var keys = new HashSet<string>(CatalogKeys.Comparer);
     foreach (var theme in Themes)
     {
       ConfigChecks.NotNull(theme, "Style theme");

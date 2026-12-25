@@ -19,7 +19,7 @@ internal static class ThemeBorders
   /// <item>the higher subtheme rank, then the first subtheme key;</item>
   /// <item>the higher zone rank, then the first zone key.</item>
   /// </list>
-  /// Keys compare ordinally; an unset level has rank 0 and comes before every key.
+  /// Keys compare in key order (<see cref="CatalogKeys"/>); an unset level has rank 0 and comes before every key.
   /// </summary>
   /// <param name="a">Path of side A.</param>
   /// <param name="b">Path of side B.</param>
@@ -134,6 +134,6 @@ internal static class ThemeBorders
   private static int Compare(int rankA, string? keyA, int rankB, string? keyB)
   {
     var order = rankB.CompareTo(rankA);
-    return order != 0 ? order : string.CompareOrdinal(keyA, keyB);
+    return order != 0 ? order : CatalogKeys.Comparer.Compare(keyA, keyB);
   }
 }

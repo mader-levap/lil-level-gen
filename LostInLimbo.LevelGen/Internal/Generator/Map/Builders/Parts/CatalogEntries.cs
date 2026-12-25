@@ -11,7 +11,8 @@ using LostInLimbo.LevelGen.Internal.Theme;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 
 /// <summary>
-/// Copies catalog entries into a map's tables under their own keys. Adding one again gives the same index. Deterministic.
+/// Copies catalog entries into a map's tables under their own keys, spelled as in the catalog. Adding one again gives the same
+/// index. Deterministic.
 /// </summary>
 internal static class CatalogEntries
 {
@@ -28,7 +29,7 @@ internal static class CatalogEntries
     var asset = Find(catalog, key, EnThmAssetKind.Entity);
     return editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = key,
+      Key = KeyTable.SpellingIn(catalog.Assets.Assets, key),
       BoxMin = asset.BoxMin!.Value, // a checked catalog has both corners of every entity's box
       BoxMax = asset.BoxMax!.Value,
       InnerMin = asset.InnerMin,
@@ -53,6 +54,7 @@ internal static class CatalogEntries
   public static int AddAsset(LevelMapEditor editor, ThmCatalog catalog, string key)
   {
     Find(catalog, key, EnThmAssetKind.Opening, EnThmAssetKind.Dressing);
+    key = KeyTable.SpellingIn(catalog.Assets.Assets, key);
     foreach (var realized in DefaultKeys.WithRealized(catalog.Assets.Assets, [key])) editor.Intern(realized);
     return editor.Intern(key);
   }
@@ -67,7 +69,10 @@ internal static class CatalogEntries
   {
     if (key is null || !catalog.Assets.BoundaryTypes.TryGetValue(key, out var type))
       throw new ArgumentException($"The catalog has no boundary type \"{key}\".", nameof(key));
-    return editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = key, Kind = type.Kind, Flags = type.Flags, Thickness = type.Thickness });
+    return editor.AddBoundaryType(new LilBoundaryTypeSpec
+    {
+      Key = KeyTable.SpellingIn(catalog.Assets.BoundaryTypes, key), Kind = type.Kind, Flags = type.Flags, Thickness = type.Thickness,
+    });
   }
 
   /// <summary>Add a material as a finish.</summary>
@@ -80,7 +85,7 @@ internal static class CatalogEntries
   {
     if (key is null || !catalog.Assets.Materials.ContainsKey(key))
       throw new ArgumentException($"The catalog has no material \"{key}\".", nameof(key));
-    return editor.AddFinish(key);
+    return editor.AddFinish(KeyTable.SpellingIn(catalog.Assets.Materials, key));
   }
 
   /// <summary>An asset of one of the given kinds.</summary>

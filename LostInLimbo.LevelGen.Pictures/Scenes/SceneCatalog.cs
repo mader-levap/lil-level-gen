@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Api.Theme;
+using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
@@ -19,6 +20,21 @@ internal static class SceneCatalog
 
   /// <summary>The catalog.</summary>
   public static readonly ThmCatalog Shared = Create();
+
+  /// <summary>The catalog to save with a map: <see cref="Shared"/> and a material for every finish of the scenes, with its color.</summary>
+  /// <param name="map">A map of scenes; finishes that aren't custom colors are left out.</param>
+  /// <returns>A catalog with which other programs draw the map in the picture's colors, without knowing its keys.</returns>
+  public static ThmCatalog WithFinishesOf(LilMap map)
+  {
+    var materials = new Dictionary<string, ThmMaterial>(Shared.Assets.Materials);
+    foreach (var finish in map.Finishes)
+    {
+      var key = map.Strings[finish.Key];
+      if (SceneFinish.TryParse(key, out var color))
+        materials[key] = new ThmMaterial { Tags = [DebugKeys.OriginTag], Params = new Dictionary<string, string> { [DebugMaterials.ColorParam] = color } };
+    }
+    return ThmCatalog.Create(Shared.Assets with { Materials = materials }, Shared.Degeneration, Shared.Themes.Values);
+  }
 
   /// <summary>Add the assets to the debug catalog.</summary>
   private static ThmCatalog Create()

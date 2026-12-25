@@ -82,12 +82,13 @@ internal sealed class CatalogChecks
   #region Keys, tags and references
 
   /// <summary>
-  /// Whether a key has the form all catalog keys have: one or more segments of lower-case ASCII letters, digits and
-  /// underscores, separated by single dots.
+  /// Whether a key has the form all catalog keys have: one or more segments of ASCII letters, digits, underscores
+  /// and <c>#</c> (for colors, e.g. <c>paint.#c3cad3</c>), separated by single dots. Capitals are for readability only
+  /// (<see cref="CatalogKeys"/>).
   /// </summary>
   /// <param name="key">The key.</param>
   /// <returns>True when it is well-formed.</returns>
-  public static bool IsKey(string key) => TagNamespaces.IsValid($"{TagNamespaces.Type}.{key}");
+  public static bool IsKey(string key) => TagNamespaces.IsDottedName(key, 0, isKey: true);
 
   /// <summary>Check the form of an entry's key.</summary>
   /// <param name="path">Path of the entry.</param>
@@ -95,7 +96,7 @@ internal sealed class CatalogChecks
   public void CheckKey(string path, string key)
   {
     if (!IsKey(key))
-      Error(EnIssueCode.CatalogKeyInvalid, path, $"the key \"{key}\" must be lower-case letters, digits and underscores in dotted segments.");
+      Error(EnIssueCode.CatalogKeyInvalid, path, $"the key \"{key}\" must be letters (a to z in either case), digits, underscores and # in dotted segments.");
   }
 
   /// <summary>Check that tags are valid and not structural.</summary>

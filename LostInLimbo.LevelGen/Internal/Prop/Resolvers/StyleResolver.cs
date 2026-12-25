@@ -6,6 +6,7 @@ using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Internal.Prop.Data;
+using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Selection;
 using LostInLimbo.LevelGen.Internal.Utils.Evals;
 
@@ -56,7 +57,7 @@ internal sealed class StyleResolver(PropMain propMain, PropData propData, ThmCat
   /// <summary>Draws different themes by their weights; one of weight 0 is never drawn.</summary>
   private List<ThmTheme> DrawThemes()
   {
-    var candidates = _catalog.Themes.Values.Where(theme => theme.Weight > 0).OrderBy(theme => theme.Key, StringComparer.Ordinal).ToList();
+    var candidates = _catalog.Themes.Values.Where(theme => theme.Weight > 0).OrderBy(theme => theme.Key, CatalogKeys.Comparer).ToList();
     if (candidates.Count == 0)
       throw new ArgumentException("The theme catalog has no theme with a weight above 0, so there is none to pick for a level.", "catalog");
 
@@ -75,9 +76,9 @@ internal sealed class StyleResolver(PropMain propMain, PropData propData, ThmCat
   private Dictionary<string, string> DrawKnobs(ThmTheme theme)
   {
     var chosen = new Dictionary<string, string>();
-    foreach (var (key, knob) in theme.Knobs.OrderBy(knob => knob.Key, StringComparer.Ordinal))
+    foreach (var (key, knob) in theme.Knobs.OrderBy(knob => knob.Key, CatalogKeys.Comparer))
     {
-      var values = knob.Values.OrderBy(value => value.Key, StringComparer.Ordinal).ToArray();
+      var values = knob.Values.OrderBy(value => value.Key, CatalogKeys.Comparer).ToArray();
       var value = EvalWeights.Pick(Random, values, values.Select(entry => SelectionWeights.Scale(entry.Value.Weight)).ToArray());
       chosen.Add(key, value.Key);
     }

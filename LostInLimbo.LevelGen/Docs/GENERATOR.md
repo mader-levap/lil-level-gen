@@ -23,7 +23,7 @@ The generator engine has some concepts related to themes:
 
 Theme data must be (de)serializable to/from JSON.
 
-- `ThmCatalog`: all theme data of a level, built by `ThmCatalog.Create` from the parts below. It is immutable, so sessions and worlds can share one. `Create` throws when the data has errors; `ThemeCatalogValidation` (`Api/Theme/`) lists them, warnings included.
+- `ThmCatalog`: all theme data of a level, built by `ThmCatalog.Create` from the parts below. It is immutable, so sessions and worlds can share one. `Create` throws when the data has errors; `ThemeCatalogValidation` (`Api/Theme/`) lists them, warnings included. Its keys are ASCII letters, digits, `_` and `#` in segments separated by dots. Capitals are for readability (`home.sideTable`): upper and lower case make no difference when keys are looked up, sorted or drawn from, also in `CnfStyle` and in the lookup tables of a map, so two keys of a table must differ in more than case. The catalog keeps the spelling of an entry and uses it wherever another entry refers to it. Tags are lowercase only and match exactly.
   - `ThmAssets` (`assets.json`): what all themes share. Boundary types (thickness, flags), materials, and assets: what an asset is (kind, tags), its size, what it fits, its variants, lights and clearances.
   - `ThmDegeneration` (`degeneration.json`): what degeneration does to every theme.
   - `ThmTheme` (one file per theme): its subthemes, zones and knobs, which assets and materials it uses with what weight, and its defaults (what walls, floors, doors, stairs and seams look like when a builder doesn't say).
@@ -148,7 +148,7 @@ Conventions: cells are 1 m cubes; Z is up; cell `(x, y, z)` covers `[x, x+1) × 
 
 - `LilMap`: the whole map.
   - `Strings`: the string table.
-  - `BoundaryTypes`, `Finishes` and `EntityTypes`: lookup tables, indexed by `ushort` from the grid and the entities; entry 0 means "none". Each entry is identified by its interned `Key`; adding the same key with different fields throws.
+  - `BoundaryTypes`, `Finishes` and `EntityTypes`: lookup tables, indexed by `ushort` from the grid and the entities; entry 0 means "none". Each entry is identified by its interned `Key`, whose upper and lower case make no difference; adding the same key with different fields throws.
   - `Spaces`, `Areas`, `Openings`, `Features`, `Passages`, `Portals`, `Entities`: map objects, by id.
   - `Pieces`: realization entries, by list index.
   - `RealizedRevision`: the revision of the last realization (−1 = never). Pieces are stale in the chunks stamped after it.

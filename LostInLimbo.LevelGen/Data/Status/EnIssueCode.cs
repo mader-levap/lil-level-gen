@@ -144,7 +144,7 @@ public enum EnIssueCode : ushort
   MapStringDuplicate,
   /// <summary>A boundary type, finish or entity type has the wrong key: non-zero on entry 0, or 0 on another entry.</summary>
   MapTableKeyInvalid,
-  /// <summary>Two entries of the boundary type, finish or entity type table share a key.</summary>
+  /// <summary>Two entries of the boundary type, finish or entity type table share a key; upper and lower case make no difference.</summary>
   MapTableKeyDuplicate,
   /// <summary>A boundary type's kind is undefined, <c>None</c> on an entry other than 0, or not <c>None</c> on entry 0.</summary>
   MapBoundaryTypeKindInvalid,
@@ -471,11 +471,11 @@ public enum EnIssueCode : ushort
   /// <summary>A part of a theme catalog has a format version other than the library's.</summary>
   CatalogVersionUnsupported = 500,
   /// <summary>
-  /// A key in a theme catalog is empty, not made of lower-case letters, digits and underscores in dotted segments, or
+  /// A key in a theme catalog is empty, not made of ASCII letters, digits, underscores and # in dotted segments, or
   /// (a theme's) reserved for the shared tables.
   /// </summary>
   CatalogKeyInvalid,
-  /// <summary>Two themes have the same key.</summary>
+  /// <summary>Two themes have the same key; upper and lower case make no difference.</summary>
   CatalogThemeKeyDuplicate,
   /// <summary>A tag in theme data isn't valid, or is a structural one, which only areas carry.</summary>
   CatalogTagInvalid,

@@ -80,7 +80,7 @@ public sealed class ThemeSelectorTests
   [Fact]
   public void Candidates_AreWhatTheIncludesAdmit_InKeyOrder()
   {
-    // Arrange: Keys whose ordinal order differs from their listed one and from a cultural one.
+    // Arrange: Keys whose order differs from their listed one; the capital doesn't come first.
     var scene = new Scene
     {
       Assets = new() { ["b"] = Item("t.seat"), ["a.z"] = Item("t.seat"), ["a"] = Item("t.table"), ["Z"] = Item("t.seat"), ["old"] = Item("t.seat", "c.old") },
@@ -88,7 +88,7 @@ public sealed class ThemeSelectorTests
     };
 
     // Act/Assert: Named and tagged ones, the excluded one left out.
-    Assert.Equal("Z:100 a:200 a.z:100 b:100", Text(scene.Selector().Candidates(Query())));
+    Assert.Equal("a:200 a.z:100 b:100 Z:100", Text(scene.Selector().Candidates(Query())));
   }
 
   [Theory]

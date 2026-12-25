@@ -1,14 +1,14 @@
 namespace LostInLimbo.LevelGen.Pictures.Scenes;
 
 /// <summary>
-/// Finishes of scenes: custom finish keys that carry their color, <c>debug.fin.custom.#rrggbb</c>. The editor app's
-/// placeholder realizer draws such a finish in its color, so a scene's map looks like its picture. A slab's top is a
-/// floor with inside above it, else a roof; its bottom a ceiling with inside below it, else the fundament. Walls have one
-/// finish on both sides.
+/// Finishes of scenes: custom finish keys that carry their color, <c>debug.fin.custom.#rrggbb</c> written in lower case. Only this tool
+/// reads the color from the key. A saved map has a material for each (<see cref="SceneCatalog.WithFinishesOf"/>), so it looks like its
+/// picture. A slab's top is a floor with inside above it, else a roof; its bottom a ceiling with inside below it, else the fundament.
+/// Walls have one finish on both sides.
 /// </summary>
 internal static class SceneFinish
 {
-  /// <summary>Start of a custom finish key. The editor app has a constant of its own with the same value; change both.</summary>
+  /// <summary>Start of a custom finish key.</summary>
   public const string CustomPrefix = "debug.fin.custom.";
 
   /// <summary>Color of walls (the top shade in pictures).</summary>
@@ -49,19 +49,21 @@ internal static class SceneFinish
 
   /// <summary>The custom finish key of a color.</summary>
   /// <param name="color">Exactly <c>#rrggbb</c>, hex digits in either case.</param>
-  /// <returns>The key.</returns>
+  /// <returns>The key, the same for both letter cases.</returns>
   /// <exception cref="ArgumentException">The color isn't <c>#rrggbb</c>.</exception>
   public static string Custom(string color) =>
-    IsColor(color) ? CustomPrefix + color : throw new ArgumentException($"'{color}' isn't a color #rrggbb.", nameof(color));
+    IsColor(color) ? CustomPrefix + color.ToLowerInvariant() : throw new ArgumentException($"'{color}' isn't a color #rrggbb.", nameof(color));
 
   /// <summary>The color of a custom finish key.</summary>
-  /// <param name="finish">A finish key.</param>
-  /// <param name="color">Its color <c>#rrggbb</c>; empty when it isn't a valid custom key.</param>
+  /// <param name="finish">A finish key; upper and lower case make no difference.</param>
+  /// <param name="color">Its color <c>#rrggbb</c>, in lower case; empty when it isn't a valid custom key.</param>
   /// <returns>Whether it is a valid custom key.</returns>
   public static bool TryParse(string finish, out string color)
   {
-    color = finish.StartsWith(CustomPrefix, StringComparison.Ordinal) && IsColor(finish[CustomPrefix.Length..]) ? finish[CustomPrefix.Length..] : "";
-    return color.Length > 0;
+    color = finish.StartsWith(CustomPrefix, StringComparison.OrdinalIgnoreCase) ? finish[CustomPrefix.Length..].ToLowerInvariant() : "";
+    if (IsColor(color)) return true;
+    color = "";
+    return false;
   }
 
   /// <summary>Whether text is exactly <c>#rrggbb</c>.</summary>

@@ -4,7 +4,8 @@ namespace LostInLimbo.LevelGen.Data.Theme.Assets;
 
 /// <summary>
 /// Everything themes choose from, shared by all of them (<c>assets.json</c>). Each table has its own keys, so a boundary type
-/// and an asset may share one. Keys are lowercase and dotted by convention; generation never parses them.
+/// and an asset may share one. Keys are dotted, e.g. <c>home.sideTable</c>; upper and lower case make no difference
+/// (<see cref="ThmCatalog"/>), and generation never parses them.
 /// </summary>
 public sealed record ThmAssets
 {

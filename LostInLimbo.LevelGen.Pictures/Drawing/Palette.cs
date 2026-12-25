@@ -78,7 +78,7 @@ internal static class Palette
   public static Shades Of(string finish)
   {
     if (ByFinish.TryGetValue(finish, out var shades)) return shades;
-    if (SceneFinish.TryParse(finish, out var color)) return new Shades(color.ToLowerInvariant(), Darker(color, LeftBrightness), Darker(color, RightBrightness));
+    if (SceneFinish.TryParse(finish, out var color)) return new Shades(color, Darker(color, LeftBrightness), Darker(color, RightBrightness));
     throw new ArgumentException($"The palette has no color for the finish '{finish}'.", nameof(finish));
   }
 

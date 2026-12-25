@@ -1,6 +1,7 @@
 using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
+using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
@@ -217,6 +218,18 @@ internal sealed class Scene
       editor.AddOpening(new LilOpeningSpec { SpaceId = SpaceId, Rect = rect, Kind = kind, Asset = asset, Inset = InsetOf(editor.Map, rect, kind, asset) });
     MapRealizer.Realize(editor, SceneCatalog.Shared);
     return editor.Map;
+  }
+
+  /// <summary>Build one realized map of several scenes (see <see cref="BuildMap"/>) with the catalog needed to draw it.</summary>
+  /// <param name="scenes">Scenes, in order along +X; none may be empty.</param>
+  /// <param name="gap">Empty cells between two scenes, as for <see cref="BuildMap"/>.</param>
+  /// <returns>A world as the editor app opens it, without a configuration.</returns>
+  /// <exception cref="ArgumentException">No scenes, or the gap is too small.</exception>
+  /// <exception cref="InvalidOperationException">The scenes can't be built, see <see cref="BuildMap"/>.</exception>
+  public static LilWorld BuildWorld(IReadOnlyList<Scene> scenes, int gap)
+  {
+    var map = BuildMap(scenes, gap);
+    return new LilWorld { Map = map, Meta = new LilWorldMeta { Catalog = SceneCatalog.WithFinishesOf(map) } };
   }
 
   #region Helpers

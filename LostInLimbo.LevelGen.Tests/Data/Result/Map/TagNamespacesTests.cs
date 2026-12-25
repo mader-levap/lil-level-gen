@@ -39,6 +39,7 @@ public sealed class TagNamespacesTests
   [InlineData("s.outside..rest", "empty inner segment")]
   [InlineData("f.kit chen", "space")]
   [InlineData("f.kitchen-1", "dash")]
+  [InlineData("t.#c3cad3", "hash, which only keys may hold")]
   [InlineData("f.küche", "non-ASCII letter")]
   public void IsValid_MalformedOrUnknown_IsFalse(string tag, string why)
   {

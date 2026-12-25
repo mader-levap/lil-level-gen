@@ -17,7 +17,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 internal static class RealizerEntries
 {
   /// <summary>
-  /// Add the entries of every theme, subtheme, zone and knob value, keys first, both in ordinal order. Deterministic;
+  /// Add the entries of every theme, subtheme, zone and knob value, keys first, both in key order. Deterministic;
   /// adding them again changes nothing.
   /// </summary>
   /// <param name="editor">Editor of the map.</param>
@@ -36,18 +36,18 @@ internal static class RealizerEntries
   /// (<see cref="DefaultKeys.WithRealized"/>), and <see cref="DebugKeys.Missing"/>.
   /// </summary>
   /// <param name="catalog">The catalog.</param>
-  /// <returns>The keys, in ordinal order.</returns>
+  /// <returns>The keys, in key order.</returns>
   internal static IReadOnlyList<string> Keys(ThmCatalog catalog)
   {
     var defaults = LevelsOf(catalog).SelectMany(DefaultKeys.AssetsOf).Append(DebugKeys.Missing);
-    return DefaultKeys.WithRealized(catalog.Assets.Assets, defaults).OrderBy(key => key, StringComparer.Ordinal).ToList();
+    return DefaultKeys.WithRealized(catalog.Assets.Assets, defaults).OrderBy(key => key, CatalogKeys.Comparer).ToList();
   }
 
   /// <summary>The default materials.</summary>
   /// <param name="catalog">The catalog.</param>
-  /// <returns>Their keys, in ordinal order.</returns>
+  /// <returns>Their keys, in key order.</returns>
   internal static IReadOnlyList<string> Materials(ThmCatalog catalog) =>
-    LevelsOf(catalog).SelectMany(defaults => defaults.Finishes.Values).Distinct().OrderBy(key => key, StringComparer.Ordinal).ToList();
+    LevelsOf(catalog).SelectMany(defaults => defaults.Finishes.Values).Distinct().OrderBy(key => key, CatalogKeys.Comparer).ToList();
 
   /// <summary>
   /// The defaults of every level of every theme. Merging levels only picks among their entries, so together they name all that

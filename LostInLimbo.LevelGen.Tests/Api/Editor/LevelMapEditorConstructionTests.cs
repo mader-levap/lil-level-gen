@@ -364,6 +364,24 @@ public sealed class LevelMapEditorConstructionTests
     }
 
     [Fact]
+    public void Tables_FindKeysInAnySpelling()
+    {
+      // Arrange: Entries added through one editor, looked up through a second one on the same map.
+      var map = new LilMap();
+      var first = new LevelMapEditor(map, 0);
+      var (wall, finish) = (first.AddBoundaryType(Wall), first.AddFinish("tile.bathRoom"));
+      var second = new LevelMapEditor(map, 0);
+      var strings = map.Strings.Count;
+
+      // Act/Assert: Upper and lower case make no difference, and the first spelling stays the only one.
+      Assert.Equal(wall, second.AddBoundaryType(Wall with { Key = Wall.Key.ToUpperInvariant() }));
+      Assert.Equal(finish, second.AddFinish("tile.bathroom"));
+      Assert.True(second.TryGetFinish("TILE.bathroom", out var found) && found == finish, "Another spelling wasn't found.");
+      Assert.Equal(strings, map.Strings.Count);
+      Assert.Throws<InvalidOperationException>(() => second.AddBoundaryType(Wall with { Key = Wall.Key.ToUpperInvariant(), Thickness = 0.5f }));
+    }
+
+    [Fact]
     public void AddFinish_EmptyOrNullKey_Throws()
     {
       // Arrange: Editor on a new map.

@@ -26,14 +26,16 @@ internal static class ValueComparison
   /// <summary>Whether two dictionaries have the same keys with equal values, in any order.</summary>
   /// <typeparam name="T">Value type.</typeparam>
   /// <param name="first">First dictionary; may be null.</param>
-  /// <param name="second">Second dictionary; may be null.</param>
+  /// <param name="second">Second dictionary; may be null. Decides which keys are the same.</param>
+  /// <param name="values">Compares the values; null for their own equality.</param>
   /// <returns>True when equal.</returns>
-  public static bool AreEqual<T>(IReadOnlyDictionary<string, T>? first, IReadOnlyDictionary<string, T>? second)
+  public static bool AreEqual<T>(IReadOnlyDictionary<string, T>? first, IReadOnlyDictionary<string, T>? second, IEqualityComparer<T>? values = null)
   {
     if (ReferenceEquals(first, second)) return true;
     if (first is null || second is null || first.Count != second.Count) return false;
+    values ??= EqualityComparer<T>.Default;
     foreach (var (key, value) in first)
-      if (!second.TryGetValue(key, out var other) || !EqualityComparer<T>.Default.Equals(value, other)) return false;
+      if (!second.TryGetValue(key, out var other) || !values.Equals(value, other)) return false;
     return true;
   }
 
@@ -50,17 +52,21 @@ internal static class ValueComparison
   }
 
   /// <summary>
-  /// Hash of a dictionary that agrees with <see cref="AreEqual{T}(IReadOnlyDictionary{string, T}, IReadOnlyDictionary{string, T})"/>,
+  /// Hash of a dictionary that agrees with <see cref="AreEqual{T}(IReadOnlyDictionary{string, T}, IReadOnlyDictionary{string, T}, IEqualityComparer{T})"/>,
   /// so it doesn't depend on the order.
   /// </summary>
   /// <typeparam name="T">Value type.</typeparam>
   /// <param name="items">Dictionary; may be null.</param>
+  /// <param name="keys">Hashes the keys as the dictionaries compare them; null for exact keys.</param>
+  /// <param name="values">Hashes the values as they are compared; null for their own hash.</param>
   /// <returns>The hash; differs between processes.</returns>
-  public static int HashOf<T>(IReadOnlyDictionary<string, T>? items)
+  public static int HashOf<T>(IReadOnlyDictionary<string, T>? items, IEqualityComparer<string>? keys = null, IEqualityComparer<T>? values = null)
   {
     if (items is null) return 0;
     var hash = items.Count;
-    foreach (var (key, value) in items) hash ^= HashCode.Combine(key, value);
+    keys ??= EqualityComparer<string>.Default;
+    values ??= EqualityComparer<T>.Default;
+    foreach (var (key, value) in items) hash ^= HashCode.Combine(keys.GetHashCode(key), value is null ? 0 : values.GetHashCode(value));
     return hash;
   }
 }

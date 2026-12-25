@@ -123,7 +123,7 @@ internal sealed partial class MapCatalogChecks
   private static bool Contains(IReadOnlyList<string> keys, string key)
   {
     foreach (var known in keys)
-      if (known == key) return true;
+      if (CatalogKeys.AreEqual(known, key)) return true;
     return false;
   }
 
@@ -238,7 +238,7 @@ internal sealed partial class MapCatalogChecks
     {
       var (first, count) = used[id];
       var key = _map.Strings[id];
-      if (key == DebugKeys.Missing)
+      if (CatalogKeys.AreEqual(key, DebugKeys.Missing))
         _issues.Warn(EnIssueCode.MapPieceAssetUnknown, $"{count} piece(s) stand in for something the catalog lacks, first piece {first} ({SourceOf(_map.Pieces[first])}).",
           LilIssueSubject.Piece(first));
       else if (!_catalog.Assets.Assets.ContainsKey(key) && !IsReportedType(_map.Pieces[first], id))

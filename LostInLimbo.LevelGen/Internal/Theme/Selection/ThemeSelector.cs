@@ -50,7 +50,7 @@ internal sealed class ThemeSelector
 
   /// <summary>Every asset that answers a query.</summary>
   /// <param name="query">The query.</param>
-  /// <returns>The candidates, in ordinal key order; empty when there are none or the path has no known theme.</returns>
+  /// <returns>The candidates, in key order; empty when there are none or the path has no known theme.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="query"/> is null.</exception>
   /// <exception cref="ArgumentException">The query asks for no kind that can be picked, or sets a field of another kind.</exception>
   /// <exception cref="ArgumentOutOfRangeException">The degeneration is negative or not finite.</exception>
@@ -124,7 +124,7 @@ internal sealed class ThemeSelector
           if (part != key) standIns.Add(part);
       if (asset.Mirror is not { } mirror || mirror == key) continue;
       // Of two twins naming each other the first stays, or neither would ever be offered.
-      var isFirstOfPair = string.CompareOrdinal(mirror, key) < 0 && assets.TryGetValue(mirror, out var twin) && twin.Mirror == key;
+      var isFirstOfPair = CatalogKeys.Comparer.Compare(mirror, key) < 0 && assets.TryGetValue(mirror, out var twin) && twin.Mirror == key;
       if (!isFirstOfPair) standIns.Add(mirror);
     }
     return standIns;
@@ -136,7 +136,7 @@ internal sealed class ThemeSelector
 
   /// <summary>Every material that answers a query; what the query says about assets is ignored.</summary>
   /// <param name="query">The query.</param>
-  /// <returns>The candidates, in ordinal key order; empty when there are none or the path has no known theme.</returns>
+  /// <returns>The candidates, in key order; empty when there are none or the path has no known theme.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="query"/> is null.</exception>
   /// <exception cref="ArgumentOutOfRangeException">The degeneration is negative or not finite.</exception>
   public IReadOnlyList<ThmCandidate<ThmMaterial>> MaterialCandidates(ThmQuery query)

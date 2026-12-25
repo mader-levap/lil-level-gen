@@ -12,6 +12,7 @@ using LostInLimbo.LevelGen.Internal.Serialization;
 using LostInLimbo.LevelGen.Internal.Utils;
 using static LostInLimbo.LevelGen.Internal.Generator.Map.MapText;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
+using LostInLimbo.LevelGen.Internal.Theme;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
@@ -74,15 +75,15 @@ internal static class MapGeometryChecks
   /// <summary>Entry 0 has key 0, other entries a non-zero key, no key twice; for boundary types, finishes and entity types.</summary>
   private static void CheckTableKeys(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
-    CheckKeys(map.BoundaryTypes, entry => entry.Key, "Boundary type", LilIssueSubject.BoundaryType, issues);
-    CheckKeys(map.Finishes, entry => entry.Key, "Finish", LilIssueSubject.Finish, issues);
-    CheckKeys(map.EntityTypes, entry => entry.Key, "Entity type", LilIssueSubject.EntityType, issues);
+    CheckKeys(map, map.BoundaryTypes, entry => entry.Key, "Boundary type", LilIssueSubject.BoundaryType, issues);
+    CheckKeys(map, map.Finishes, entry => entry.Key, "Finish", LilIssueSubject.Finish, issues);
+    CheckKeys(map, map.EntityTypes, entry => entry.Key, "Entity type", LilIssueSubject.EntityType, issues);
   }
 
   /// <summary>Key rules of one table.</summary>
-  private static void CheckKeys<T>(List<T> table, Func<T, int> keyOf, string what, Func<int, LilIssueSubject> subjectOf, IssueCollector issues)
+  private static void CheckKeys<T>(LilMap map, List<T> table, Func<T, int> keyOf, string what, Func<int, LilIssueSubject> subjectOf, IssueCollector issues)
   {
-    var first = new Dictionary<int, int>();
+    var first = new Dictionary<string, int>(CatalogKeys.Comparer);
     for (var index = 0; index < table.Count; index++)
     {
       var key = keyOf(table[index]);
@@ -94,11 +95,11 @@ internal static class MapGeometryChecks
         continue;
       }
       if (index == 0) continue;
-      if (first.TryGetValue(key, out var earlier))
+      if (first.TryGetValue(map.Strings[key], out var earlier))
         issues.Error(EnIssueCode.MapTableKeyDuplicate,
           $"{what} {index} repeats the key of {what.ToLowerInvariant()} {earlier}.", subjectOf(earlier), subjectOf(index));
       else
-        first.Add(key, index);
+        first.Add(map.Strings[key], index);
     }
   }
 

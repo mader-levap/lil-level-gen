@@ -22,8 +22,8 @@ internal static class ThemeChecks
     for (var index = 0; index < checks.Themes.Count; index++)
     {
       var theme = checks.Themes[index];
-      if (index > 0 && checks.Themes[index - 1].Key == theme.Key)
-        checks.Error(EnIssueCode.CatalogThemeKeyDuplicate, PathOf(theme), $"another theme has the key \"{theme.Key}\" too.");
+      if (index > 0 && CatalogKeys.AreEqual(checks.Themes[index - 1].Key, theme.Key))
+        checks.Error(EnIssueCode.CatalogThemeKeyDuplicate, PathOf(theme), $"another theme has the key \"{checks.Themes[index - 1].Key}\" too.");
       CheckTheme(checks, PathOf(theme), theme);
     }
     if (!checks.Themes.Any(theme => theme.Weight > 0f))
@@ -35,7 +35,7 @@ internal static class ThemeChecks
   {
     checks.CheckVersion(path, theme.CatalogVersion);
     checks.CheckKey(path, theme.Key);
-    if (ReservedKeys.Contains(theme.Key)) checks.Error(EnIssueCode.CatalogKeyInvalid, path, $"the key \"{theme.Key}\" is reserved for the data all themes share.");
+    if (ReservedKeys.Contains(theme.Key, CatalogKeys.Comparer)) checks.Error(EnIssueCode.CatalogKeyInvalid, path, $"the key \"{theme.Key}\" is reserved for the data all themes share.");
     if (!IsNotNegative(theme.Weight))
       checks.Error(EnIssueCode.CatalogWeightInvalid, path, Text($"the weight {theme.Weight} must be finite and at least 0."));
     if (string.IsNullOrWhiteSpace(theme.Builder)) checks.Error(EnIssueCode.CatalogBuilderMissing, path, "Builder is missing.");

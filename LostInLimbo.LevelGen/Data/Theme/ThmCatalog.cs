@@ -13,8 +13,20 @@ namespace LostInLimbo.LevelGen.Data.Theme;
 
 /// <summary>
 /// The complete theme data of a level: assets, degeneration data and themes. Immutable, so worlds and sessions can share one.
-/// Dictionaries enumerate in key order (strings ordinal), never in the order they were given in.
+/// Dictionaries enumerate in key order, never in the order they were given in.
 /// </summary>
+/// <remarks>
+/// <para>
+/// Keys (of assets, materials, boundary types, themes, subthemes, zones, knobs and knob values) are ASCII letters, digits, <c>_</c>
+/// and <c>#</c> in segments separated by dots. Upper and lower case make no difference: <c>home.sideTable</c> and
+/// <c>home.sidetable</c> are the same key, so capitals serve readability only and never change a level. Two keys of one table must
+/// differ in more than case. Tags are not keys: they are lower case only and match exactly.
+/// </para>
+/// <para>
+/// The dictionaries of a catalog find an entry by any spelling and list it as its table writes it. Where one entry refers to
+/// another, the catalog has that spelling too, whatever was given.
+/// </para>
+/// </remarks>
 public sealed class ThmCatalog
 {
   /// <summary>Version of the catalog format, the same for all its files.</summary>
@@ -54,8 +66,8 @@ public sealed class ThmCatalog
   /// <returns>The catalog.</returns>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
   /// <exception cref="ArgumentException">
-  /// A theme, a collection or an entry of one is null or an enum key is undefined (the message names the path), or the
-  /// catalog has errors. The message lists the first ones; <see cref="ThemeCatalogValidation"/> gives them all.
+  /// A theme, a collection or an entry of one is null, an enum key is undefined or two keys of a table differ only in case (the
+  /// message names the path), or the catalog has errors. The message lists the first ones; <see cref="ThemeCatalogValidation"/> gives them all.
   /// </exception>
   public static ThmCatalog Create(ThmAssets assets, ThmDegeneration degeneration, IEnumerable<ThmTheme> themes) =>
     Build(assets, degeneration, themes, isChecked: true);
@@ -70,7 +82,8 @@ public sealed class ThmCatalog
   /// <returns>The catalog.</returns>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
   /// <exception cref="ArgumentException">
-  /// A theme, a collection or an entry of one is null, an enum key is undefined, or two themes share a key.
+  /// A theme, a collection or an entry of one is null, an enum key is undefined, or two themes or two entries of a table share a key
+  /// (upper and lower case make no difference).
   /// </exception>
   internal static ThmCatalog CreateUnchecked(ThmAssets assets, ThmDegeneration degeneration, IEnumerable<ThmTheme> themes) =>
     Build(assets, degeneration, themes, isChecked: false);
@@ -82,9 +95,7 @@ public sealed class ThmCatalog
     if (degeneration is null) throw new ArgumentNullException(nameof(degeneration));
     if (themes is null) throw new ArgumentNullException(nameof(themes));
 
-    var assetsCopy = ThemeCopy.Of(assets, nameof(assets));
-    var degenerationCopy = ThemeCopy.Of(degeneration, nameof(degeneration));
-    var themesCopy = ThemeCopy.All(themes, nameof(themes));
+    var (assetsCopy, degenerationCopy, themesCopy) = ThemeCopy.Parts(assets, degeneration, themes);
     if (isChecked) ThrowOnErrors(CatalogValidator.Validate(assetsCopy, degenerationCopy, themesCopy).Errors);
     return new ThmCatalog(assetsCopy, degenerationCopy, ThemeCopy.ByKey(themesCopy, nameof(themes)), isChecked);
   }

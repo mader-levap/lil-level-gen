@@ -34,7 +34,7 @@ internal static class CatalogCases
   public static readonly CatalogCase[] Assets =
   [
     // Keys, tags, enums and version.
-    new("boundary type key with capitals", CatalogKeyInvalid, "boundaryTypes/Wall", parts => parts.BoundaryTypes["Wall"] = parts.BoundaryTypes["wall.inner"]),
+    new("boundary type key with a space", CatalogKeyInvalid, "boundaryTypes/my wall", parts => parts.BoundaryTypes["my wall"] = parts.BoundaryTypes["wall.inner"]),
     new("material key with a space", CatalogKeyInvalid, "materials/a b", parts => parts.Materials["a b"] = new ThmMaterial()),
     new("empty asset key", CatalogKeyInvalid, "assets/", parts => parts.Assets[""] = parts.Assets["vase"]),
     new("asset key with an empty segment", CatalogKeyInvalid, "assets/a..b", parts => parts.Assets["a..b"] = parts.Assets["vase"]),
@@ -233,14 +233,16 @@ internal static class CatalogCases
   public static readonly CatalogCase[] Themes =
   [
     new("other version", CatalogVersionUnsupported, "home", parts => parts.Home = parts.Home with { CatalogVersion = 2 }),
-    new("theme key with capitals", CatalogKeyInvalid, "Attic", parts => parts.Themes.Add(parts.Home with { Key = "Attic" })),
+    new("theme key with a hyphen", CatalogKeyInvalid, "my-attic", parts => parts.Themes.Add(parts.Home with { Key = "my-attic" })),
     new("theme without a key", CatalogKeyInvalid, "(no key)", parts => parts.Themes.Add(parts.Home with { Key = "" })),
     new("theme with the key of the shared data", CatalogKeyInvalid, "assets", parts => parts.Themes.Add(parts.Home with { Key = "assets" })),
+    new("theme with that key in capitals", CatalogKeyInvalid, "Assets", parts => parts.Themes.Add(parts.Home with { Key = "Assets" })),
     new("two themes with one key", CatalogThemeKeyDuplicate, "home", parts => parts.Themes.Add(parts.Home)),
-    new("subtheme key", CatalogKeyInvalid, "home/subthemes/Flat",
-      parts => parts.Home = parts.Home with { Subthemes = Valid.With(parts.Home.Subthemes, "Flat", new ThmSubtheme()) }),
-    new("zone key", CatalogKeyInvalid, "home/zones/Hall", parts => parts.Home = parts.Home with { Zones = Valid.With(parts.Home.Zones, "Hall", new ThmZone()) }),
-    new("knob key", CatalogKeyInvalid, "home/knobs/Era", parts => parts.Home = parts.Home with { Knobs = Valid.With(parts.Home.Knobs, "Era", parts.Home.Knobs["era"]) }),
+    new("two themes whose keys differ in case", CatalogThemeKeyDuplicate, "home", parts => parts.Themes.Add(parts.Home with { Key = "Home" })),
+    new("subtheme key", CatalogKeyInvalid, "home/subthemes/my flat",
+      parts => parts.Home = parts.Home with { Subthemes = Valid.With(parts.Home.Subthemes, "my flat", new ThmSubtheme()) }),
+    new("zone key", CatalogKeyInvalid, "home/zones/my hall", parts => parts.Home = parts.Home with { Zones = Valid.With(parts.Home.Zones, "my hall", new ThmZone()) }),
+    new("knob key", CatalogKeyInvalid, "home/knobs/my era", parts => parts.Home = parts.Home with { Knobs = Valid.With(parts.Home.Knobs, "my era", parts.Home.Knobs["era"]) }),
     new("theme without a builder", CatalogBuilderMissing, "home", parts => parts.Home = parts.Home with { Builder = "" }),
     new("subtheme with an empty builder", CatalogBuilderMissing, "home/subthemes/flat", parts => parts.Flat(subtheme => subtheme with { Builder = "" })),
     new("no theme to draw", CatalogNoThemeDrawable, null, parts => parts.Home = parts.Home with { Weight = 0f }, Warning),

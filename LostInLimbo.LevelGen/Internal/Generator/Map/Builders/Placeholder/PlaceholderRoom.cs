@@ -9,6 +9,7 @@ using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
+using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using LostInLimbo.LevelGen.Internal.Theme.Selection;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
@@ -589,7 +590,7 @@ internal static class PlaceholderRoom
     return new LilOpeningSpec
     {
       SpaceId = spaceId, Rect = rect, Kind = kind, Inset = inset, FrameProtrusion = asset.FrameProtrusion, PassableFrom = EnOpeningPass.Both,
-      Asset = assetKey, Front = front,
+      Asset = KeyTable.SpellingIn(context.Catalog.Assets.Assets, assetKey), Front = front,
     };
   }
 

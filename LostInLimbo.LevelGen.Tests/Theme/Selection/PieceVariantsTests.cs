@@ -57,6 +57,16 @@ public sealed class PieceVariantsTests
   }
 
   [Fact]
+  public void SpellingOfTheKey_ChangesNoLook()
+  {
+    // Arrange/Act: The looks of one asset under two spellings of its key.
+    int[] LooksOf(string key) => Enumerable.Range(1, Tries).Select(id => new PieceVariants(Decay).Of(key, Sofa, Area(id), 1)).ToArray();
+
+    // Assert: The same.
+    Assert.Equal(LooksOf("home.sidetable"), LooksOf("home.sideTable"));
+  }
+
+  [Fact]
   public void AssetsOfOneArea_DrawIndependently()
   {
     // Arrange/Act: Two assets with the same looks in many areas.
