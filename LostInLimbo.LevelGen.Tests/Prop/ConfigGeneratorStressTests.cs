@@ -1,8 +1,8 @@
 using System.Globalization;
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Internal.Prop;
+using LostInLimbo.LevelGen.Support.DebugCatalog;
 using LostInLimbo.LevelGen.Tests.Prop.Resolvers.Graph;
 using Xunit.Abstractions;
 

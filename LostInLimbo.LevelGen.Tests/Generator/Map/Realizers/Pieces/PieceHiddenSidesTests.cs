@@ -1,6 +1,5 @@
 using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -12,6 +11,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
+using LostInLimbo.LevelGen.Support.DebugCatalog;
 using LostInLimbo.LevelGen.Tests.Helpers;
 using static LostInLimbo.LevelGen.Tests.Generator.Map.Realizers.RealizerMaps;
 

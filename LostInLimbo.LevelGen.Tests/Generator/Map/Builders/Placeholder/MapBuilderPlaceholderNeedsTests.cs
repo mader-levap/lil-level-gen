@@ -1,4 +1,3 @@
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -11,6 +10,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 using LostInLimbo.LevelGen.Internal.Theme;
+using LostInLimbo.LevelGen.Support.DebugCatalog;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Placeholder;

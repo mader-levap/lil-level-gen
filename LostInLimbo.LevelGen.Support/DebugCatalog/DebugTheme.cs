@@ -1,12 +1,11 @@
-using System.Collections.Generic;
-using System.Linq;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
+using LostInLimbo.LevelGen.Internal.Theme.Debug;
 
-namespace LostInLimbo.LevelGen.Internal.Theme.Debug;
+namespace LostInLimbo.LevelGen.Support.DebugCatalog;
 
 /// <summary>The theme of the debug catalog and the table of all its assets.</summary>
 internal static class DebugTheme

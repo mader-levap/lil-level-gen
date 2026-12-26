@@ -1,9 +1,9 @@
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Internal.Prop;
+using LostInLimbo.LevelGen.Support.DebugCatalog;
 using LostInLimbo.LevelGen.Tests.Prop.Resolvers.Graph;
 
 namespace LostInLimbo.LevelGen.Tests.Prop;

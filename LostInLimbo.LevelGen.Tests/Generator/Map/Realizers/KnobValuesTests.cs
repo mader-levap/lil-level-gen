@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
+using LostInLimbo.LevelGen.Support.DebugCatalog;
 using LostInLimbo.LevelGen.Tests.Helpers;
 using Catalog = LostInLimbo.LevelGen.Tests.Helpers.TestCatalogs.Realizer;
 

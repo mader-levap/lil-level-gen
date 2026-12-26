@@ -2,7 +2,10 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 
 namespace LostInLimbo.LevelGen.Internal.Theme.Debug;
 
-/// <summary>Keys of the debug catalog that code outside it uses.</summary>
+/// <summary>
+/// Keys of the entries that the placeholder builder and the realizer ask a catalog for by name, and other keys of the debug catalog
+/// that tests and tools use. The debug catalog itself is in the project <c>LostInLimbo.LevelGen.Support</c>.
+/// </summary>
 internal static class DebugKeys
 {
   /// <summary>The theme.</summary>

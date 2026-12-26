@@ -132,6 +132,20 @@ public sealed class SweepReportTests
   }
 
   [Fact]
+  public void BuildOptions_ListsCatalog()
+  {
+    // Act: Build the options files without and with a catalog folder.
+    var debug = SweepReport.BuildOptions(new SweepOptions(), "", "lib.dll");
+    var own = SweepReport.BuildOptions(new SweepOptions { CatalogFolder = "themes" }, "--catalog themes", "lib.dll");
+
+    // Assert: In the table, and in the reproduce command when there is a folder.
+    Assert.Contains("| Catalog | (debug catalog) |", debug);
+    Assert.DoesNotContain("--catalog", debug);
+    Assert.Contains("| Catalog | `themes` |", own);
+    Assert.Contains("--run-kind all --catalog themes", own);
+  }
+
+  [Fact]
   public void BuildOptions_WithRunKind_ListsRunKind()
   {
     // Arrange: Sweep driven step by step.

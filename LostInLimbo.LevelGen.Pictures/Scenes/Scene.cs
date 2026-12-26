@@ -13,6 +13,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using LostInLimbo.LevelGen.Internal.Theme.Selection;
+using LostInLimbo.LevelGen.Support.DebugCatalog;
 
 namespace LostInLimbo.LevelGen.Pictures.Scenes;
 

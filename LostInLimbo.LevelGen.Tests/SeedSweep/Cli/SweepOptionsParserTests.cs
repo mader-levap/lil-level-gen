@@ -39,7 +39,7 @@ public sealed class SweepOptionsParserTests
       [
         "--runs", "50", "--difficulty", "3-7", "--many-themes", "on", "--seed-prefix", "x",
         "--start-index", "100", "--determinism-every", "0", "--parallel", "2", "--timeout-seconds", "5", "--warmup", "5", "--out", "dir",
-        "--end-at-phase", "graph", "--run-kind", "step",
+        "--end-at-phase", "graph", "--run-kind", "step", "--catalog", "themes",
       ];
 
       // Act: Parse.
@@ -59,6 +59,7 @@ public sealed class SweepOptionsParserTests
       Assert.Equal(5, options.TimeoutSeconds);
       Assert.Equal(5, options.WarmupRuns);
       Assert.Equal("dir", options.OutputRoot);
+      Assert.Equal("themes", options.CatalogFolder);
       Assert.Equal(EnPhase.Graph, options.EndAtPhase);
       Assert.Equal(EnRunKind.Step, options.RunKind);
     }
@@ -168,7 +169,7 @@ public sealed class SweepOptionsParserTests
       {
         Runs = 50, DifficultyMin = 3, DifficultyMax = 7, ManyThemes = EnManyThemesMode.Off, SeedPrefix = "x",
         StartIndex = 100, DeterminismEvery = 0, Parallelism = 2, TimeoutSeconds = 5, WarmupRuns = 7, OutputRoot = "my dir",
-        EndAtPhase = EnPhase.Map, RunKind = EnRunKind.Area,
+        EndAtPhase = EnPhase.Map, RunKind = EnRunKind.Area, CatalogFolder = "my themes",
       };
 
       // Act: Round trip.
@@ -186,7 +187,7 @@ public sealed class SweepOptionsParserTests
       var options = new SweepOptions
       {
         Command = EnSweepCommand.Dump, DumpIndices = [924, 967], DifficultyMin = 5, DifficultyMax = 5, EndAtPhase = EnPhase.Graph,
-        RunKind = EnRunKind.Step,
+        RunKind = EnRunKind.Step, CatalogFolder = "themes",
       };
 
       // Act: Round trip.
@@ -195,12 +196,14 @@ public sealed class SweepOptionsParserTests
 
       // Assert: Dump command first, indices, difficulty, end phase and run kind preserved.
       Assert.Equal(
-        "dump 924 967 --difficulty 5 --many-themes both --seed-prefix sweep --end-at-phase graph --run-kind step --timeout-seconds 20 --warmup 420",
+        "dump 924 967 --difficulty 5 --many-themes both --seed-prefix sweep --end-at-phase graph --run-kind step --catalog themes " +
+        "--timeout-seconds 20 --warmup 420",
         SweepOptionsParser.JoinArguments(args));
       Assert.True(parsed.Success, string.Join("; ", parsed.Errors));
       Assert.Equal([924, 967], parsed.Options.DumpIndices);
       Assert.Equal(EnPhase.Graph, parsed.Options.EndAtPhase);
       Assert.Equal(EnRunKind.Step, parsed.Options.RunKind);
+      Assert.Equal("themes", parsed.Options.CatalogFolder);
     }
 
     [Fact]
@@ -505,15 +508,17 @@ public sealed class SweepOptionsParserTests
     }
 
     [Theory]
-    [InlineData("")]
-    [InlineData(" ")]
-    public void Parse_BlankOutputRoot_ReturnsError(string value)
+    [InlineData("--out", "")]
+    [InlineData("--out", " ")]
+    [InlineData("--catalog", "")]
+    [InlineData("--catalog", " ")]
+    public void Parse_BlankFolder_ReturnsError(string name, string value)
     {
-      // Act: An output root without a name.
-      var result = SweepOptionsParser.Parse(["--out", value]);
+      // Act: A folder without a name.
+      var result = SweepOptionsParser.Parse([name, value]);
 
       // Assert: Refused.
-      Assert.Equal(["--out must not be empty."], result.Errors);
+      Assert.Equal([$"{name} must not be empty."], result.Errors);
     }
 
     [Fact]

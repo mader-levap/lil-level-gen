@@ -65,6 +65,8 @@ lil-level-gen/
  │   ├─ Export/                     - Markdown/CSV output and result folders.
  │   ├─ Runner/                     - Generation and graph analysis.
  │   └─ TestResults/                - Sweep output, gitignored.
+ ├─ LostInLimbo.LevelGen.Support/   - What tests and tools need but the library shouldn't contain (net8.0, not packed).
+ │   └─ DebugCatalog/               - Debug theme catalog, built in code.
  ├─ LostInLimbo.LevelGen.Pictures/  - Picture tool (console app, net8.0).
  │   ├─ Program.cs                  - Entry point only.
  │   ├─ Cli/                        - Command-line parsing.
@@ -78,6 +80,7 @@ lil-level-gen/
 - `LostInLimbo.LevelGen` contains all generator code.
 - `LostInLimbo.LevelGen.Tests` contains unit and integration tests, including tests of the seed sweep harness (`SeedSweep/`) and the picture tool (`Pictures/`).
 - `LostInLimbo.LevelGen.SeedSweep` generates many levels through the public API and reports errors and suspicious results. It may do file and console I/O (it is not generator code) and must use only the public library API.
+- `LostInLimbo.LevelGen.Support` holds what tests and tools need but what doesn't belong in the library, such as the debug theme catalog. It may use internal types. The library must never reference it.
 - `LostInLimbo.LevelGen.Pictures` draws small scenes as SVG from the library's own boxes and colours. Use it whenever walls, floors, openings or fillers are to be visualized. It may do file and console I/O and use internal types.
 - Editor, Godot, Unity, and other engine-specific code must not be added to this library project.
 

@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="$(LibraryDir)\LostInLimbo.LevelGen.csproj" />
+    <ProjectReference Include="..\LostInLimbo.LevelGen.Support\LostInLimbo.LevelGen.Support.csproj" />
   </ItemGroup>
 
   <ItemGroup>

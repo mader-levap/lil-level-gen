@@ -2,7 +2,6 @@ using System.Diagnostics;
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Api.Serializers;
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Config.Style;
@@ -16,6 +15,7 @@ using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
+using LostInLimbo.LevelGen.Support.DebugCatalog;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Api;

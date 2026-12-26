@@ -1,10 +1,10 @@
-using System.Collections.Generic;
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
+using LostInLimbo.LevelGen.Internal.Theme.Debug;
 
-namespace LostInLimbo.LevelGen.Internal.Theme.Debug;
+namespace LostInLimbo.LevelGen.Support.DebugCatalog;
 
 /// <summary>Walls, slabs and what covers them in the debug catalog, and its stairs and ladder.</summary>
 internal static class DebugStructure

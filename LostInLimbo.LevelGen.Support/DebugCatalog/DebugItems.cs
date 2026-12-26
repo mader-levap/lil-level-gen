@@ -1,11 +1,11 @@
-using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
+using LostInLimbo.LevelGen.Internal.Theme;
+using LostInLimbo.LevelGen.Internal.Theme.Debug;
 
-namespace LostInLimbo.LevelGen.Internal.Theme.Debug;
+namespace LostInLimbo.LevelGen.Support.DebugCatalog;
 
 /// <summary>
 /// Entities of the debug catalog. Items on the floor have their pivot at the bottom center, wall items at the back center with

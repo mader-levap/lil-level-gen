@@ -1,4 +1,3 @@
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Config;
@@ -14,6 +13,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Prepass;
 using LostInLimbo.LevelGen.Internal.Prop;
+using LostInLimbo.LevelGen.Support.DebugCatalog;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Graph;
 

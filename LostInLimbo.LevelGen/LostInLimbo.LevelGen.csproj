@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <!-- Version is the single source of truth for the package version (see Api/LibraryInfo, which reads it). -->
-    <Version>0.0.50</Version>
+    <Version>0.0.51</Version>
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
@@ -31,6 +31,8 @@
     <InternalsVisibleTo Include="LostInLimbo.LevelGen.Tests" />
     <!-- Allow the picture tool to realize its small scenes. -->
     <InternalsVisibleTo Include="LostInLimbo.LevelGen.Pictures" />
+    <!-- Allow the debug catalog to use the names and rules of the placeholder builder. -->
+    <InternalsVisibleTo Include="LostInLimbo.LevelGen.Support" />
   </ItemGroup>
 
   <ItemGroup>

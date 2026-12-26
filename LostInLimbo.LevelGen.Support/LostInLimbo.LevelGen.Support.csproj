@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Support: what tests and tools need, but what doesn't belong in the library itself, such as the debug catalog.
+    Not packed; the game and the editor don't get it.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- Another version of the library, when the picture tool is built against one (see its project file). Built apart. -->
+  <PropertyGroup Condition="'$(LibraryDir)' != ''">
+    <OutputPath>bin\OtherLibrary\</OutputPath>
+    <IntermediateOutputPath>obj\OtherLibrary\</IntermediateOutputPath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(LibraryDir)' == ''">
+    <LibraryDir>..\LostInLimbo.LevelGen</LibraryDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(LibraryDir)\LostInLimbo.LevelGen.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LostInLimbo.LevelGen.Tests" />
+    <InternalsVisibleTo Include="LostInLimbo.LevelGen.Pictures" />
+  </ItemGroup>
+
+</Project>

@@ -21,12 +21,12 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using static LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder.PlaceholderFurnishing;
 using static LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder.PlaceholderRoom;
-using static LostInLimbo.LevelGen.Internal.Theme.Debug.DebugItems;
-using static LostInLimbo.LevelGen.Internal.Theme.Debug.DebugOpenings;
-using static LostInLimbo.LevelGen.Internal.Theme.Debug.DebugStructure;
-using LostInLimbo.LevelGen.Api.Theme;
+using static LostInLimbo.LevelGen.Support.DebugCatalog.DebugItems;
+using static LostInLimbo.LevelGen.Support.DebugCatalog.DebugOpenings;
+using static LostInLimbo.LevelGen.Support.DebugCatalog.DebugStructure;
 using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
+using LostInLimbo.LevelGen.Support.DebugCatalog;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Placeholder;

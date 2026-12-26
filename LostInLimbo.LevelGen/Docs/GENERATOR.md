@@ -28,7 +28,7 @@ Theme data must be (de)serializable to/from JSON.
   - `ThmDegeneration` (`_degeneration.json`): what degeneration does to every theme.
   - `ThmTheme` (one file per theme): its subthemes, zones and knobs, which assets and materials it uses with what weight, and its defaults (what walls, floors, doors, stairs and seams look like when a builder doesn't say).
 - Each part has its own pair of methods in `LevelGenSerializer`. JSON crosses the library boundary only as text; the caller reads the files.
-- `DebugThemeCatalog.Create()` (`Api/Theme/`) gives the built-in catalog with the `debug.*` entries the placeholder builder needs.
+- The library contains no catalog. `DebugThemeCatalog` in the project `LostInLimbo.LevelGen.Support` (not packed) is one built in code for tests and tools, with the `debug.*` entries the placeholder builder needs. `DebugKeys` (`Internal/Theme/Debug/`) has their names.
 
 Selection rules, theme borders and defaults: `Docs/Map/undertakings/04/UNDERTAKING_04.md`.
 

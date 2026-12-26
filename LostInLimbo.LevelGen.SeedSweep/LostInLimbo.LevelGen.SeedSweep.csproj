@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\LostInLimbo.LevelGen\LostInLimbo.LevelGen.csproj" />
+    <ProjectReference Include="..\LostInLimbo.LevelGen.Support\LostInLimbo.LevelGen.Support.csproj" />
   </ItemGroup>
 
   <ItemGroup>

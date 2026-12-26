@@ -36,6 +36,7 @@ internal static class SweepOptionsParser
       --parallel N             Degree of parallelism; 0 = half of the logical processors (default 0).
       --end-at-phase P         Stop each generation after phase P: graph, map or all (default all).
       --run-kind K             all, area or step: one Start, or Start and Resume after every pause (default all).
+      --catalog DIR            Folder of the theme catalog, e.g. one of the level editor (default: the debug catalog).
       --timeout-seconds N      Per-run timeout (default 20).
       --warmup N               Untimed warm-up runs before measuring; 0 disables (default 420).
       --out DIR                Output root (default <project>/TestResults).
@@ -43,7 +44,7 @@ internal static class SweepOptionsParser
       --help, -h               Show this text.
 
     Results go to <output root>/<yyyyMMdd-HHmmss>/.
-    Exit codes: 0 = no errors, 1 = at least one run with errors (warm-up included), 2 = invalid arguments,
+    Exit codes: 0 = no errors, 1 = at least one run with errors (warm-up included), 2 = invalid arguments or catalog,
                 3 = the results can't be written.
     """;
 
@@ -109,8 +110,8 @@ internal static class SweepOptionsParser
   /// </summary>
   /// <remarks>
   /// A sweep lists all sweep options. A dump lists its indices or text seed plus the options
-  /// that shape a dumped run (difficulty, themes, seed prefix, end phase, run kind, timeout, warm-up, output root).
-  /// <see cref="SweepOptions.OutputRoot"/> is included only when set.
+  /// that shape a dumped run (difficulty, themes, seed prefix, end phase, run kind, catalog, timeout, warm-up, output root).
+  /// <see cref="SweepOptions.CatalogFolder"/> and <see cref="SweepOptions.OutputRoot"/> are included only when set.
   /// </remarks>
   /// <param name="options">Options to write out.</param>
   /// <returns>Argument list, without the program name.</returns>
@@ -149,6 +150,7 @@ internal static class SweepOptionsParser
       ]);
     }
 
+    if (options.CatalogFolder is not null) args.AddRange(["--catalog", options.CatalogFolder]);
     args.AddRange(["--timeout-seconds", Invariant(options.TimeoutSeconds), "--warmup", Invariant(options.WarmupRuns)]);
     if (options.OutputRoot is not null) args.AddRange(["--out", options.OutputRoot]);
     return args;
@@ -233,6 +235,8 @@ internal static class SweepOptionsParser
         return WithInt(options, name, value, errors, (o, v) => o with { TimeoutSeconds = v });
       case "--seed-prefix":
         return options with { SeedPrefix = value };
+      case "--catalog":
+        return options with { CatalogFolder = value };
       case "--out":
         return options with { OutputRoot = value };
       case "--text-seed":
@@ -334,6 +338,7 @@ internal static class SweepOptionsParser
     if (options.TimeoutSeconds < 1) errors.Add("--timeout-seconds must be at least 1.");
     if (options.WarmupRuns < 0) errors.Add("--warmup must not be negative.");
     if (string.IsNullOrWhiteSpace(options.SeedPrefix)) errors.Add("--seed-prefix must not be empty.");
+    if (options.CatalogFolder is not null && string.IsNullOrWhiteSpace(options.CatalogFolder)) errors.Add("--catalog must not be empty.");
     if (options.OutputRoot is not null && string.IsNullOrWhiteSpace(options.OutputRoot)) errors.Add("--out must not be empty.");
     if (options.DifficultyMin < 0 || options.DifficultyMax > PropMain.MaxDifficulty || options.DifficultyMin > options.DifficultyMax)
       errors.Add($"--difficulty must be within 0-{PropMain.MaxDifficulty}, low end first.");

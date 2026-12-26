@@ -123,7 +123,7 @@ public sealed class LevelGenSession
   /// <param name="catalog">
   /// Theme data to generate from, usually the one <paramref name="config"/> was generated with. The world keeps it
   /// (<see cref="LilWorldMeta.Catalog"/>), so a restored run needs no other. Until there are builders for real themes, every
-  /// level is a placeholder room, which needs the entries of <see cref="Theme.DebugThemeCatalog"/>.
+  /// level is a placeholder room, whose builder asks for certain <c>debug.*</c> entries by name; a catalog without them is refused.
   /// </param>
   /// <param name="cancellationToken">
   /// Optional external token. When canceled, the run stops at its next checkpoint and reports

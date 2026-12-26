@@ -24,14 +24,14 @@ Use `LevelGenSession` instance.
 Very simple example using default props:
 ```csharp
 private readonly LevelGenSession _levelGenSession = new();
-ThmCatalog catalog = DebugThemeCatalog.Create();
+ThmCatalog catalog = LoadCatalog(); // See "Load theme data".
 PropMain propMain = new();
 CnfLevelGeneration config = LevelGenConfig.Execute(propMain, catalog);
 _levelGenSession.Start(EnRunKind.All, config, catalog, props: propMain);
 ```
 
 - `catalog` is the theme data: assets, degeneration data and themes. One catalog can be shared by any number of sessions. `Execute` draws the level's style from it, and `Start` refuses a config whose style names something the catalog lacks.
-- For now every level is a placeholder room, which needs the built-in debug catalog; `Start` refuses a catalog without its entries.
+- For now every level is a placeholder room, whose builder asks for certain `debug.*` entries by name (walls, doors, furniture); `Start` refuses a catalog without them and names what is missing. The library contains no catalog. The level editor has one in files, `LostInLimbo.LevelEditor.Game/Resources/Game/AdvPlaceholder/Catalog/`. Tests and tools of this solution use `DebugThemeCatalog` of the project `LostInLimbo.LevelGen.Support`, which is not packed.
 - `props` is optional: the session only stores the properties in the world, next to the config.
 
 #### Load theme data
@@ -147,7 +147,10 @@ dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release
 dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release -- --runs 2000 --difficulty 5-10
 dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release -- dump 924 967
 dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release -- dump --text-seed 148 --difficulty 5 --many-themes on
+dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release -- --catalog ../lil-level-editor/LostInLimbo.LevelEditor.Game/Resources/Game/AdvPlaceholder/Catalog
 ```
+
+The last one generates the levels that the level editor shows; without `--catalog` the furniture differs a little.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -160,18 +163,19 @@ dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release -- dump --text-se
 | `--parallel N` | 0 | Degree of parallelism; 0 uses half of the logical processors, but at least 1. |
 | `--end-at-phase graph\|map\|all` | all | Stop each generation after this phase, e.g. `graph` to measure only prepass and graph. Successful runs then end `Paused` instead of `Finished`. |
 | `--run-kind all\|area\|step` | all | How each generation is driven. `all`: one `Start`. `area`/`step`: `Start` with that kind, then `World()` and `Resume` after every pause until the run ends, as the editor app does; measures the per-execution overhead. Generation time is cumulative over executions (without the library's publish copies); wall time and allocations include those copies and the intermediate `World()` copies. The determinism rerun is then an `all` run, so it also checks that stepping builds the same world. `runs.csv` column `Executions` counts `Start` plus every `Resume`. |
+| `--catalog DIR` | debug catalog | Folder of the theme catalog to generate from: `_assets.json`, `_degeneration.json` and one file per theme. |
 | `--timeout-seconds N` | 20 | Per-run timeout. A run that exceeds it is canceled and is an error; the next run waits up to 10 s until it has stopped. |
 | `--warmup N` | 420 | Untimed warm-up runs before measuring (run in parallel); 0 disables. |
 | `--out DIR` | `LostInLimbo.LevelGen.SeedSweep/TestResults` | Output root. |
 | `--help`, `-h` | | Usage. |
 
-Run indices are reproducible: `dump <index>` with the same `--difficulty`, `--many-themes` and `--seed-prefix` options regenerates the exact run from a sweep report. `dump` refuses the options marked "Sweep only", because they have no effect on it.
+Run indices are reproducible: `dump <index>` with the same `--difficulty`, `--many-themes`, `--seed-prefix` and `--catalog` options regenerates the exact run from a sweep report. `dump` refuses the options marked "Sweep only", because they have no effect on it.
 
 Each invocation writes a new folder `LostInLimbo.LevelGen.SeedSweep/TestResults/<yyyyMMdd-HHmmss>/` (gitignored):
 - A sweep writes `report_main.md` (header, errors, warnings, timing; also printed to the console), `report_graph.md` (graph means, shortfalls, builders, connectivity), `report_map.md` (map means and shortfalls; only when maps were generated, so not with `--end-at-phase graph`), `runs.csv` (one row per run with all metrics) and `options.md`.
 - A dump writes `dump-*.md` (and `options.md`). A run that validation rejected is dumped with its graph and the errors.
 
-Exit codes: 0 = no errors, 1 = at least one run with errors (warm-up included), 2 = invalid arguments, 3 = the results can't be written (e.g. `--out` names a file).
+Exit codes: 0 = no errors, 1 = at least one run with errors (warm-up included), 2 = invalid arguments or a catalog that can't be used, 3 = the results can't be written (e.g. `--out` names a file).
 
 Timing in the report is generation time measured by the library (`GenerationStatus.Elapsed`): exact, without polling delay. The timing section also has an allocation table and the CSV an `AllocatedKb` column: bytes allocated process-wide while each run generated (`GC.GetTotalAllocatedBytes`, without the consumer copy made by `World()`); exact only with `--parallel 1`. The CSV also has `WallMs`, the harness' wall time including status polling (the harness spins for the first 2 ms, then sleeps, which usually adds 1-2 ms and more when the CPU is busy; on Windows it sets the timer to 1 ms for this, because a sleep would otherwise last up to ~15 ms). Before measuring, the harness generates `--warmup` untimed levels in parallel (own `warmup-i` seeds, both builders, all difficulties) and runs with tiered JIT disabled, so measured runs see fully compiled code. Parallel runs still share the CPU; use `--parallel 1` for the cleanest numbers. The report's slowest-runs table has a Comment column with likely reasons: first run on a harness thread, JIT or garbage collection during the run (process-wide counters, so likely rather than proven), or a comparison with runs of the same builder and Size (heavy level vs. outlier worth a `dump`).
 
@@ -197,6 +201,8 @@ Pictures go to `LostInLimbo.LevelGen.Pictures/Out/` (gitignored) unless `--out` 
 dotnet run --project LostInLimbo.LevelGen.Pictures -p:LibraryDir=<absolute path of its LostInLimbo.LevelGen folder> -- boxes filler-direction-effects --out before
 dotnet run --project LostInLimbo.LevelGen.Pictures -- draw filler-direction-effects --before before.boxes.txt
 ```
+
+The other version must have the project `LostInLimbo.LevelGen.Support` (since 2026-12-26). For an older one, run the picture tool of that version.
 
 Of the current pictures only `filler-direction-effects` shows an older version; the others refuse `--before`.
 

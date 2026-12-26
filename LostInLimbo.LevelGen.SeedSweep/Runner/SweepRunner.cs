@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Runtime;
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Serializers;
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
@@ -12,6 +11,7 @@ using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.SeedSweep.Data;
+using LostInLimbo.LevelGen.Support.DebugCatalog;
 
 namespace LostInLimbo.LevelGen.SeedSweep.Runner;
 
@@ -46,8 +46,8 @@ internal static class SweepRunner
   /// <summary>Text seed prefix of warm-up runs; differs from <see cref="SweepOptions.DefaultSeedPrefix"/>.</summary>
   public const string WarmupSeedPrefix = "warmup";
 
-  /// <summary>Theme catalog of every run; it never changes, so runs on all threads share it.</summary>
-  private static readonly ThmCatalog Catalog = DebugThemeCatalog.Create();
+  /// <summary>Theme catalog of runs that name none; a catalog never changes, so runs on all threads share it.</summary>
+  private static readonly ThmCatalog DebugCatalog = DebugThemeCatalog.Create();
 
   /// <summary><see cref="RunRecord.Status"/> of a run canceled for exceeding its timeout.</summary>
   private const string TimeoutStatus = "Timeout";
@@ -66,15 +66,16 @@ internal static class SweepRunner
   /// Called with the number of finished runs after each measured run; may be null. Called on the worker threads, so
   /// calls may overlap and arrive out of order.
   /// </param>
+  /// <param name="catalog">Theme catalog to generate from; <see langword="null"/> for the debug catalog.</param>
   /// <param name="cancellationToken">Stops scheduling new runs.</param>
   /// <returns>Measured records sorted by run index, plus the warm-up records.</returns>
   /// <exception cref="OperationCanceledException">Canceled.</exception>
   public static SweepResult RunAll(
-    SweepOptions options, Action<int>? progress = null, CancellationToken cancellationToken = default)
+    SweepOptions options, Action<int>? progress = null, ThmCatalog? catalog = null, CancellationToken cancellationToken = default)
   {
     if (options is null) throw new ArgumentNullException(nameof(options));
 
-    var warmup = WarmUp(options.WarmupRuns, options.EffectiveParallelism, options.Timeout, options.EndAtPhase, options.RunKind, cancellationToken);
+    var warmup = WarmUp(options.WarmupRuns, options.EffectiveParallelism, options.Timeout, options.EndAtPhase, options.RunKind, catalog, cancellationToken);
     var records = new RunRecord[options.Runs];
     var finished = 0;
     var parallel = new ParallelOptions
@@ -86,7 +87,7 @@ internal static class SweepRunner
     Parallel.For(0, options.Runs, parallel, i =>
     {
       var spec = RunSpec.ForIndex(options.StartIndex + i, options);
-      records[i] = Run(spec, ShouldCheckDeterminism(spec.Index, options), options.Timeout, options.EndAtPhase, options.RunKind);
+      records[i] = Run(spec, ShouldCheckDeterminism(spec.Index, options), options.Timeout, options.EndAtPhase, options.RunKind, catalog);
       progress?.Invoke(Interlocked.Increment(ref finished));
     });
 
@@ -111,13 +112,14 @@ internal static class SweepRunner
   /// whole pipeline.
   /// </param>
   /// <param name="runKind">Run kind of each run, as in the sweep, so the same code gets compiled.</param>
+  /// <param name="catalog">Theme catalog to generate from; <see langword="null"/> for the debug catalog.</param>
   /// <param name="cancellationToken">Stops scheduling new runs.</param>
   /// <returns>Records of the warm-up runs sorted by index; the report counts them and lists their errors.</returns>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="runs"/> is negative or <paramref name="parallelism"/> is below 1.</exception>
   /// <exception cref="OperationCanceledException">Canceled.</exception>
   public static IReadOnlyList<RunRecord> WarmUp(
     int runs, int parallelism, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All,
-    CancellationToken cancellationToken = default)
+    ThmCatalog? catalog = null, CancellationToken cancellationToken = default)
   {
     if (runs < 0) throw new ArgumentOutOfRangeException(nameof(runs), runs, "Warm-up run count must not be negative.");
     if (parallelism < 1) throw new ArgumentOutOfRangeException(nameof(parallelism), parallelism, "Parallelism must be at least 1.");
@@ -128,7 +130,7 @@ internal static class SweepRunner
     Parallel.For(0, runs, parallel, i =>
     {
       var spec = new RunSpec(i, i % span, i / span % 2 == 1, $"{WarmupSeedPrefix}-{i}");
-      records[i] = Run(spec, checkDeterminism: false, timeout, endAtPhase, runKind);
+      records[i] = Run(spec, checkDeterminism: false, timeout, endAtPhase, runKind, catalog);
     });
 
     return records;
@@ -143,10 +145,12 @@ internal static class SweepRunner
   /// <param name="timeout">Per-generation timeout.</param>
   /// <param name="endAtPhase">Phase after which generation stops; <see langword="null"/> for the whole pipeline.</param>
   /// <param name="runKind">How the session is driven (see <see cref="Generate"/>).</param>
+  /// <param name="catalog">Theme catalog to generate from; <see langword="null"/> for the debug catalog.</param>
   /// <returns>Filled record.</returns>
-  public static RunRecord Run(RunSpec spec, bool checkDeterminism, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All)
+  public static RunRecord Run(
+    RunSpec spec, bool checkDeterminism, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All, ThmCatalog? catalog = null)
   {
-    return RunDetailed(spec, checkDeterminism, timeout, endAtPhase, runKind).Record;
+    return RunDetailed(spec, checkDeterminism, timeout, endAtPhase, runKind, catalog: catalog).Record;
   }
 
   /// <summary>
@@ -161,13 +165,14 @@ internal static class SweepRunner
   /// <param name="endAtPhase">Phase after which generation stops; <see langword="null"/> for the whole pipeline.</param>
   /// <param name="runKind">How the session is driven (see <see cref="Generate"/>).</param>
   /// <param name="adjustConfig">Changes the resolved config before the run, e.g. to force a failure in a test; may be null.</param>
+  /// <param name="catalog">Theme catalog to generate from; <see langword="null"/> for the debug catalog.</param>
   /// <returns>
   /// Record; the config, null when resolving it failed; the world, null when the session has none (error, timeout). A
   /// run rejected by validation returns its world too, not analyzed; <see cref="RunRecord.Generated"/> tells success.
   /// </returns>
   public static (RunRecord Record, CnfLevelGeneration? Config, LilWorld? World) RunDetailed(
     RunSpec spec, bool checkDeterminism, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All,
-    Func<CnfLevelGeneration, CnfLevelGeneration>? adjustConfig = null)
+    Func<CnfLevelGeneration, CnfLevelGeneration>? adjustConfig = null, ThmCatalog? catalog = null)
   {
     if (spec is null) throw new ArgumentNullException(nameof(spec));
 
@@ -184,7 +189,7 @@ internal static class SweepRunner
 
     try
     {
-      config = LevelGenConfig.Execute(spec.ToProps(), Catalog);
+      config = LevelGenConfig.Execute(spec.ToProps(), catalog ?? DebugCatalog);
       if (adjustConfig is not null) config = adjustConfig(config);
       RunAnalyzer.FillConfig(record, config);
 
@@ -192,7 +197,7 @@ internal static class SweepRunner
       var jitBefore = JitInfo.GetCompiledMethodCount();
       var gcBefore = GcCounts();
       var stopwatch = Stopwatch.StartNew();
-      var outcome = Generate(config, timeout, endAtPhase, runKind);
+      var outcome = Generate(config, timeout, endAtPhase, runKind, catalog);
       record.WallMs = stopwatch.Elapsed.TotalMilliseconds;
       record.JitMethods = JitInfo.GetCompiledMethodCount() - jitBefore;
       record.GcGeneration = HighestCollectedGeneration(gcBefore, GcCounts());
@@ -211,7 +216,7 @@ internal static class SweepRunner
 
       record.MarkGenerated();
       RunAnalyzer.Analyze(record, config, world);
-      if (checkDeterminism) CheckDeterminism(record, config, world, timeout, endAtPhase, runKind);
+      if (checkDeterminism) CheckDeterminism(record, config, world, timeout, endAtPhase, runKind, catalog);
     }
     catch (Exception exception)
     {
@@ -242,17 +247,18 @@ internal static class SweepRunner
   /// kept); <see langword="null"/> for the whole pipeline.
   /// </param>
   /// <param name="runKind">Run kind of the start and of every resume.</param>
+  /// <param name="catalog">Theme catalog to generate from; <see langword="null"/> for the debug catalog.</param>
   /// <returns>Final status, world and measurements; see <see cref="GenerationOutcome"/> for a timeout.</returns>
   /// <exception cref="InvalidOperationException">The session refused to start.</exception>
   public static GenerationOutcome Generate(
-    CnfLevelGeneration config, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All)
+    CnfLevelGeneration config, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All, ThmCatalog? catalog = null)
   {
     if (config is null) throw new ArgumentNullException(nameof(config));
 
     if (endAtPhase is not null) config = config with { Debug = (config.Debug ?? new CnfDebug()) with { EndAtPhase = endAtPhase } };
     var session = new LevelGenSession();
     var allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
-    if (!session.Start(runKind, config, Catalog)) throw new InvalidOperationException("Level generation session refused to start.");
+    if (!session.Start(runKind, config, catalog ?? DebugCatalog)) throw new InvalidOperationException("Level generation session refused to start.");
 
     var executions = 1;
     var stopwatch = Stopwatch.StartNew();
@@ -419,9 +425,9 @@ internal static class SweepRunner
   /// (see <see cref="CompareWithRerun"/>).
   /// </summary>
   private static void CheckDeterminism(
-    RunRecord record, CnfLevelGeneration config, LilWorld world, TimeSpan timeout, EnPhase? endAtPhase, EnRunKind runKind)
+    RunRecord record, CnfLevelGeneration config, LilWorld world, TimeSpan timeout, EnPhase? endAtPhase, EnRunKind runKind, ThmCatalog? catalog)
   {
-    var rerun = Generate(config, timeout, endAtPhase);
+    var rerun = Generate(config, timeout, endAtPhase, catalog: catalog);
     if (rerun.Status.Result != ExpectedResult(endAtPhase) || rerun.World is null)
     {
       record.Error("determinism rerun failed");

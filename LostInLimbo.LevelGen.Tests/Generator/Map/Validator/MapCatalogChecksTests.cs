@@ -14,6 +14,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
+using LostInLimbo.LevelGen.Support.DebugCatalog;
 using LostInLimbo.LevelGen.Tests.Generator.Map.Realizers;
 using LostInLimbo.LevelGen.Tests.Helpers;
 using Catalog = LostInLimbo.LevelGen.Tests.Helpers.TestCatalogs.Realizer;
@@ -64,7 +65,7 @@ public sealed class MapCatalogChecksTests
   }
 
   /// <summary>The debug catalog.</summary>
-  private static ThmCatalog DebugThemeCatalogShared => LevelGen.Api.Theme.DebugThemeCatalog.Shared;
+  private static ThmCatalog DebugThemeCatalogShared => DebugThemeCatalog.Shared;
 
   /// <summary>Validate a map against a catalog, without a cap.</summary>
   private static LilResult Validate(LilMap map, ThmCatalog? catalog) => new MapValidator(map, CnfValidMapOpt.Default with { MaxIssuesPerCode = 0 }, catalog).Validate();

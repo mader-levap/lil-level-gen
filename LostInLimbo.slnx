@@ -2,5 +2,6 @@
   <Project Path="LostInLimbo.LevelGen/LostInLimbo.LevelGen.csproj" />
   <Project Path="LostInLimbo.LevelGen.Pictures/LostInLimbo.LevelGen.Pictures.csproj" />
   <Project Path="LostInLimbo.LevelGen.SeedSweep/LostInLimbo.LevelGen.SeedSweep.csproj" />
+  <Project Path="LostInLimbo.LevelGen.Support/LostInLimbo.LevelGen.Support.csproj" />
   <Project Path="LostInLimbo.LevelGen.Tests/LostInLimbo.LevelGen.Tests.csproj" />
 </Solution>

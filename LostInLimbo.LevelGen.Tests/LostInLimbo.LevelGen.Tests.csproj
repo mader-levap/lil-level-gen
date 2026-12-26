@@ -23,6 +23,8 @@
   <ItemGroup>
     <!-- Allows unit tests of the level generator itself. -->
     <ProjectReference Include="..\LostInLimbo.LevelGen\LostInLimbo.LevelGen.csproj" />
+    <!-- The debug catalog, which most tests generate from. -->
+    <ProjectReference Include="..\LostInLimbo.LevelGen.Support\LostInLimbo.LevelGen.Support.csproj" />
     <!-- Allows unit tests of the seed sweep harness (parser, analyzer, runner). -->
     <ProjectReference Include="..\LostInLimbo.LevelGen.SeedSweep\LostInLimbo.LevelGen.SeedSweep.csproj" />
     <!-- Allows unit tests of the picture tool (scenes, drawing, parser). -->

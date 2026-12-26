@@ -7,9 +7,10 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using LostInLimbo.LevelGen.Internal.Theme.Selection;
+using LostInLimbo.LevelGen.Support.DebugCatalog;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
-namespace LostInLimbo.LevelGen.Tests.Api.Theme;
+namespace LostInLimbo.LevelGen.Tests.Support.DebugCatalog;
 
 /// <summary>Tests <see cref="DebugThemeCatalog"/>: it is sound, always the same, and its openings fit where they are meant to.</summary>
 public sealed class DebugThemeCatalogTests

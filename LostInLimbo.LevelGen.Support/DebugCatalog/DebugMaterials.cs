@@ -1,8 +1,8 @@
-using System.Collections.Generic;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
+using LostInLimbo.LevelGen.Internal.Theme.Debug;
 
-namespace LostInLimbo.LevelGen.Internal.Theme.Debug;
+namespace LostInLimbo.LevelGen.Support.DebugCatalog;
 
 /// <summary>Materials of the debug catalog: plain colors, for the finishes of surfaces and for the models of things.</summary>
 internal static class DebugMaterials

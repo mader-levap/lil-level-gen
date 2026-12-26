@@ -131,6 +131,7 @@ internal static partial class SweepReport
     TableRow(text, "Warm-up runs", options.WarmupRuns.ToString(Invariant));
     TableRow(text, "End at phase", options.EndAtPhase?.ToString() ?? "all");
     TableRow(text, "Run kind", options.RunKind.ToString());
+    TableRow(text, "Catalog", options.CatalogFolder is null ? "(debug catalog)" : $"`{options.CatalogFolder}`");
     TableRow(text, "Output root", options.OutputRoot ?? "(default)");
     if (isDump)
     {

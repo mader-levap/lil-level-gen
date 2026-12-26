@@ -1,14 +1,12 @@
-using System;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.Degeneration;
-using LostInLimbo.LevelGen.Internal.Theme.Debug;
 
-namespace LostInLimbo.LevelGen.Api.Theme;
+namespace LostInLimbo.LevelGen.Support.DebugCatalog;
 
 /// <summary>
 /// The debug theme catalog, built in code: one theme, <c>debug</c>, with the plain colored boxes of the placeholder builder.
-/// It needs no files, so it serves generation without game content, tests and tools.
+/// It needs no files, so tests and tools can generate levels without the content of a game or editor.
 /// </summary>
 /// <remarks>
 /// Its assets have no <see cref="ThmAsset.Model"/>: a consumer draws them by key. Its materials have one parameter,
