@@ -117,7 +117,7 @@ internal static class DebugKeys
   /// <summary>Curtain: a dressing that stretches to the window.</summary>
   public const string Curtain = "debug.dress.curtain";
 
-  /// <summary>Lock: a dressing of a fixed size, a sphere over the doorway.</summary>
+  /// <summary>Padlock: a dressing of a fixed size, in the middle of a doorway or hatch.</summary>
   public const string Lock = "debug.dress.lock";
 
   #endregion

@@ -26,7 +26,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 /// at once.
 /// </para>
 /// <para>
-/// <c>inside</c> takes two steps. First its shell, doors with their clearances, windows and way onto the roof
+/// <c>inside</c> takes two steps. First its shell, doors with their clearances, windows, some with a dressing, and way onto the roof
 /// (<see cref="PlaceholderRoom"/>), then its other reservations, while the doors are known
 /// (<see cref="PlaceholderFurnishing.Reserve"/>): the climb's clearance and the walking paths joining it and the doors; the area becomes building at
 /// <see cref="GeometryBuiltStage"/>. Then the rest of its entities, which need only the room box
@@ -85,6 +85,7 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
     BoundaryTypes = PlaceholderRoom.BoundaryTypes,
     Materials = PlaceholderRoom.Finishes,
     Assets = PlaceholderRoom.OpeningAssets.Select(key => (key, EnThmAssetKind.Opening))
+      .Concat(PlaceholderRoom.DressingAssets.Select(key => (key, EnThmAssetKind.Dressing)))
       .Concat(PlaceholderFurnishing.Items.Select(item => (item.Key, EnThmAssetKind.Entity))).ToArray(),
   };
 

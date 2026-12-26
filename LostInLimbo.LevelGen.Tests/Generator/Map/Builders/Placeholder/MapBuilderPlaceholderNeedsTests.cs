@@ -90,9 +90,9 @@ public sealed class MapBuilderPlaceholderNeedsTests
     var used = new HashSet<string>();
     foreach (var map in Enumerable.Range(0, 20).Select(seed => Build(Reduced(), seed))) used.UnionWith(map.Strings);
 
-    // Act/Assert: Nothing is asked for in vain.
+    // Act/Assert: Nothing is asked for in vain, and every kind of asset is asked for.
     string[] needed = [.. Needs.Themes, .. Needs.Zones.Select(need => need.Zone), .. Needs.BoundaryTypes, .. Needs.Materials, .. Needs.Assets.Select(need => need.Key)];
     Assert.True(needed.All(used.Contains), $"Never used: {string.Join(", ", needed.Except(used))}.");
-    Assert.Equal([EnThmAssetKind.Entity, EnThmAssetKind.Opening], Needs.Assets.Select(need => need.Kind).Distinct().Order());
+    Assert.Equal([EnThmAssetKind.Entity, EnThmAssetKind.Opening, EnThmAssetKind.Dressing], Needs.Assets.Select(need => need.Kind).Distinct().Order());
   }
 }

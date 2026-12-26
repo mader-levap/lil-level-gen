@@ -111,8 +111,8 @@ public sealed class MapRealizerTests
         // Arrange: A completed placeholder map.
         var map = CompletedWorld(seed).Map;
 
-        // Act: Count faces with a boundary, those cut by an opening, live doors and windows, live features and live non-reserve
-        // entities.
+        // Act: Count faces with a boundary, those cut by an opening, live doors and windows and their dressings, live features
+        // and live non-reserve entities.
         var (boundaryFaces, cutFaces) = (0, 0);
         foreach (var space in map.Spaces.Where(space => !space.Removed))
           foreach (var (_, chunk) in space.Geometry.SortedChunks())
@@ -123,16 +123,17 @@ public sealed class MapRealizerTests
             }
         var doors = map.Openings.Count(opening => opening is { Removed: false, Kind: EnOpeningKind.Doorway });
         var windows = map.Openings.Count(opening => opening is { Removed: false, Kind: EnOpeningKind.Window });
+        var dressings = map.Openings.Where(opening => !opening.Removed).Sum(opening => (opening.DressingFront != 0 ? 1 : 0) + (opening.DressingBack != 0 ? 1 : 0));
         var features = map.Features.Count(feature => !feature.Removed);
         var entities = map.Entities.Count(entity => !entity.Removed && entity.Kind != EnEntityKind.Reserve);
 
         // Assert: One piece each, five per door with its threshold, and no seams within one look, besides fillers, strips on rims and wall fill (a room always has corners).
         const int doorPieces = 5;
-        var expected = boundaryFaces - cutFaces + doorPieces * doors + windows + features + entities;
+        var expected = boundaryFaces - cutFaces + doorPieces * doors + windows + dressings + features + entities;
         var fillers = map.Pieces.Count(IsNotchFiller);
         var actual = map.Pieces.Count(piece => !IsNotchFiller(piece) && KeyOf(map, piece) != DebugKeys.FillPanel);
         Assert.True(actual == expected, $"Seed {seed}: {actual} pieces besides fillers, expected {expected}: {boundaryFaces} faces, {cutFaces} cut, " +
-          $"{doors} doors, {windows} windows, {features} features, {entities} entities.");
+          $"{doors} doors, {windows} windows, {dressings} dressings, {features} features, {entities} entities.");
         Assert.True(fillers > 0, $"Seed {seed}: no fillers.");
 
         // Assert: Nothing is missing.

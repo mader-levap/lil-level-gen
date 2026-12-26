@@ -20,8 +20,8 @@ using LostInLimbo.LevelGen.Tests.Helpers;
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Placeholder;
 
 /// <summary>
-/// Tests the placeholder room's geometry: debug tables, shell, doors, windows and their joins, door thresholds and the
-/// climb onto the roof.
+/// Tests the placeholder room's geometry: debug tables, shell, doors, windows and their joins, curtains and padlocks, door
+/// thresholds and the climb onto the roof.
 /// </summary>
 public sealed class PlaceholderRoomTests
 {
@@ -381,7 +381,7 @@ public sealed class PlaceholderRoomTests
     }
 
     [Fact]
-    public void DoorsAndWindows_HaveTheirFrontOutside_AndNoDressing()
+    public void DoorsAndWindows_HaveTheirFrontOutside()
     {
       foreach (var seed in Seeds)
       {
@@ -394,10 +394,10 @@ public sealed class PlaceholderRoomTests
           // Act: The cells the front looks at.
           var front = opening.Rect.GetCells(opening.Front);
 
-          // Assert: They lie outside the room; the asset is set, nothing else is.
+          // Assert: They lie outside the room; the asset is set, and it is not mirrored.
           Assert.False(room.Contains(front.Min), $"Seed {seed}: the front of {opening.Kind} {opening.Rect} looks into the room.");
           Assert.True(opening.Kind != EnOpeningKind.Doorway || map.Strings[opening.Asset] == DebugKeys.Door, $"Seed {seed}: door asset {map.Strings[opening.Asset]}.");
-          Assert.True(opening is { Mirrored: false, DressingFront: 0, DressingBack: 0 }, $"Seed {seed}: {opening.Kind} {opening.Rect} is mirrored or dressed.");
+          Assert.False(opening.Mirrored, $"Seed {seed}: {opening.Kind} {opening.Rect} is mirrored.");
         }
       }
     }
@@ -735,6 +735,122 @@ public sealed class PlaceholderRoomTests
 
       // Assert: Over the seeds both outcomes occur.
       Assert.True(joinedPairs > 0 && separatePairs > 0, $"Joined pairs {joinedPairs}, separate neighbor pairs {separatePairs}.");
+    }
+  }
+
+  #endregion
+
+  #region Curtains and padlocks
+
+  /// <summary>Which windows have curtains and which doors a padlock.</summary>
+  public sealed class DressingTests
+  {
+    /// <summary>Seeds swept to compare how often a dressing occurs with its chance.</summary>
+    private const int ChanceSeeds = 400;
+
+    /// <summary>How far such a share may be from its chance: more than 4 standard deviations of the at least 400 rolls.</summary>
+    private const float ShareTolerance = 0.09f;
+
+    [Fact]
+    public void PickCurtains_WithFullAndZeroChance_PicksAllOrNone()
+    {
+      // Act/Assert: Five windows, of which 1 and 2 are joined.
+      Assert.Equal([true, true, true, true, true], PlaceholderRoom.PickCurtains(new SeededRandom(1), 5, [1], 1f));
+      Assert.Equal([false, false, false, false, false], PlaceholderRoom.PickCurtains(new SeededRandom(1), 5, [1], 0f));
+    }
+
+    [Fact]
+    public void PickCurtains_RollsOncePerRow()
+    {
+      for (var seed = 0; seed < 20; seed++)
+      {
+        // Arrange: A row of three windows (0-2), a lone one (3) and a pair (4, 5): three rolls.
+        var expected = new SeededRandom(seed);
+        var (row, lone, pair) = (expected.NextBool(0.5f), expected.NextBool(0.5f), expected.NextBool(0.5f));
+
+        // Act: Pick.
+        var random = new SeededRandom(seed);
+        var curtains = PlaceholderRoom.PickCurtains(random, 6, [0, 1, 4], 0.5f);
+
+        // Assert: Every window of a row has what its row rolled, and nothing else was drawn.
+        Assert.Equal([row, row, row, lone, pair, pair], curtains);
+        Assert.True(random.NextInt(1 << 30) == expected.NextInt(1 << 30), $"Seed {seed}: not one roll per row.");
+      }
+    }
+
+    [Fact]
+    public void PickCurtains_WithoutWindows_PicksNothing()
+    {
+      // Act/Assert: No window, no curtain.
+      Assert.Empty(PlaceholderRoom.PickCurtains(new SeededRandom(1), 0, [], 1f));
+    }
+
+    [Fact]
+    public void Windows_HaveCurtainsInTheRoom_AllOfARowOrNone_AsOftenAsTheirChance()
+    {
+      var (rows, curtained, wideCurtained, wideBare) = (0, 0, 0, 0);
+      for (var seed = 0; seed < ChanceSeeds; seed++)
+      {
+        // Arrange: A completed map, its windows, and to which one each is joined on its lower side.
+        var map = CompletedMap(seed);
+        var windows = Openings(map, EnOpeningKind.Window);
+        var joined = JoinedSides.In(map);
+
+        foreach (var window in windows)
+        {
+          // Assert: Nothing outside (the front); in the room a curtain or nothing.
+          var hasCurtain = window.DressingBack != 0;
+          Assert.True(window.DressingFront == 0, $"Seed {seed}: window {window.Rect} is dressed outside.");
+          Assert.True(!hasCurtain || map.Strings[window.DressingBack] == DebugKeys.Curtain, $"Seed {seed}: window {window.Rect} has {map.Strings[window.DressingBack]}.");
+
+          var sides = joined.GetValueOrDefault(window.Id);
+          if (sides.Min)
+          {
+            // Assert: As the window it is joined to.
+            var low = windows.Single(other => ObjectLinkRules.JoinedProblem(other, window) is null && other.Rect.MaxU == window.Rect.MinU);
+            Assert.True(low.DressingBack == window.DressingBack, $"Seed {seed}: only one of the joined windows {low.Rect} and {window.Rect} has a curtain.");
+            continue;
+          }
+
+          // Act: Count the row that starts here.
+          rows++;
+          if (hasCurtain) curtained++;
+          if (sides.Max && hasCurtain) wideCurtained++;
+          if (sides.Max && !hasCurtain) wideBare++;
+        }
+      }
+
+      // Assert: A quarter of the rows, wide ones among them.
+      var share = (float)curtained / rows;
+      Assert.True(rows >= 400 && MathF.Abs(share - 0.25f) < ShareTolerance, $"{curtained} of {rows} windows have a curtain.");
+      Assert.True(wideCurtained > 0 && wideBare > 0, $"{wideCurtained} wide windows with a curtain, {wideBare} without.");
+    }
+
+    [Fact]
+    public void Doors_HaveAPadlockOutsideOnly_AsOftenAsItsChance()
+    {
+      var (doors, locked) = (0, 0);
+      for (var seed = 0; seed < ChanceSeeds; seed++)
+      {
+        // Arrange: A completed map.
+        var map = CompletedMap(seed);
+
+        foreach (var door in Openings(map, EnOpeningKind.Doorway))
+        {
+          // Assert: Nothing in the room, where the leaf lies deep in the wall; outside (the front) a padlock or nothing.
+          Assert.True(door.DressingBack == 0, $"Seed {seed}: door {door.Rect} is dressed in the room.");
+          Assert.True(door.DressingFront == 0 || map.Strings[door.DressingFront] == DebugKeys.Lock, $"Seed {seed}: door {door.Rect} has {map.Strings[door.DressingFront]}.");
+
+          // Assert: Only a look: no condition that nothing could meet.
+          Assert.True(door.Locks.Count == 0, $"Seed {seed}: door {door.Rect} has {door.Locks.Count} locks.");
+          doors++;
+          if (door.DressingFront != 0) locked++;
+        }
+      }
+
+      // Assert: As often as the chance says.
+      var share = (float)locked / doors;
+      Assert.True(MathF.Abs(share - PlaceholderRoom.LockChance) < ShareTolerance, $"{locked} of {doors} doors have a padlock.");
     }
   }
 
