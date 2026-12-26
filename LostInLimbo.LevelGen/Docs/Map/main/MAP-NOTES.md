@@ -28,7 +28,7 @@ Reference record of design discussions about map generation. Decisions here feed
 - **A feature owns its whole box:** faces inside it are empty, so a stairwell needs no hole object. Railings, walls and openings that need a lid, lock or secret go on the box's boundary faces, e.g. an attic hatch on the top face of the ladder's column.
 - **Climbing aids are features, not openings:** ladders and ropes occupy a column of cells and name what they hang on with the same face mount as entities (wall face for a ladder, ceiling for a rope). An opening lets you *through* a boundary; a feature lets you *climb*. A ladder into an attic is a hatch (opening) plus a ladder (feature).
 - **Drops are one-way:** a floor opening without a climbing aid can only be dropped through. Passages carry a direction (reusing `EnPassageDirection`), which maps naturally to one-way graph edges.
-- **What can be one-way:** doors and vents (the opening's `PassableFrom` names the side that opens it), portals (their own direction) and drops (gravity). Open ground, stairs and climbs are always bidirectional. A realized passage is made of the elements its kind names (doorway, vent, stairs, ladder, floor hole, portal).
+- **What can be one-way:** doors and vents (the opening's `PassableFrom` names the side that opens it), portals (their own direction) and drops (gravity). Open ground, arches, stairs and climbs are always bidirectional; one-way stairs get a door or a gate at their foot (05). An opening can also be passable from neither side (`EnOpeningPass.None`, built in 05's P1): the door of sealed space, which looks like any other. An opening of a passage can't be. A realized passage is made of the elements its kind names (doorway, vent, stairs, ladder, floor hole, portal).
 - **Diagonal / curved walls:** postponed. Cells get a shape value (`Full` only for now) so they can be added later.
 
 ### D3. Spaces and portals are first-class
@@ -63,9 +63,10 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 - Lower-level builders realize them as concrete openings, features or portals and record which.
 - **Openings keep their own copy of locks, secrecy and one-way direction** (`LilCondition`s, reused from the graph; a `Secret` flag, also on the passage as the builders' contract; `PassableFrom`). The game reads them from the door directly, map-only locks are possible, and one edge split into several doors can spread its conditions across them. The validator checks the copies against the graph.
 - **Other edge properties are checks, not fields:** a `Chokepoint` edge has exactly one passage (openings only in series), and a one-way passage runs from the edge's `From` node (`AreaA`) to its `To` node (`AreaB`).
+- **Purpose of nodes** *(2026-12-26)*: the graph is the flow of the level's playthrough: the player going around, fulfilling goals, solving problems, reaching the exit. Nodes don't determine rooms, flats or buildings. Strict is only what is flow: which regions connect and in what order, locks, secrecy and direction, POIs in their node, a node's region connected.
 - **Nodes are interpreted freely.** A node can be part of an area, one area, or several areas at any level. Each area lists the nodes its subtree realizes; a finalized leaf holds at most one (tiny nodes get their own leaf), an expanded area holds the union of its children's. A planned area's list is the contract for its builder and may name several nodes even while it is still a leaf; the one-node limit applies once it is finalized.
 - **Every reachable cell belongs to a node.** Transit space (corridors, stairwells) is part of some node; a node-less corridor would connect nodes the graph doesn't. So an edge is always a crossing between the cells of its two nodes: one passage serves at most one edge, one edge may have several passages. Passages may join areas at any level.
-- Traceability: graph node → areas, graph edge → passages → openings, `LilCondition` → lock on the opening, POI → entity, `RelSize` → owned volume. The map validator checks all of it, plus reachability on the actual cell/face grid.
+- Traceability: graph node → areas, graph edge → passages → openings, `LilCondition` → lock on the opening, POI → entity, `RelSize` → owned floor area, as a rough ratio with a wide range (05, decision 6). The map validator checks all of it, plus reachability on the actual cell/face grid.
 
 ### D6. Three layers
 
@@ -249,8 +250,8 @@ DONE:
    - Between two themes, interior surfaces belong to their own side; structure, openings and exterior surfaces to the dominant path. Seams and thresholds cover the lines where two looks meet. Bigger transitions are left to the morphers (07+).
 
 TODO:
-- **05: builder framework.** `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion with valid output after each step. Also features (like stairs), elevator shafts (sealed or empty; working elevators later), multiple storeys.
-- **06: map validator.** Reachability on the real grid (crossing portals through the portal index); map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Rules that follow from free node interpretation (D5):
+- **05: builder framework and the home theme.** `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion with valid output after each step. The allotment of the graph's nodes to areas. Home as the first real theme: apartment blocks, houses and mansions, their storeys, flats and furnished rooms, and several buildings in one level. Also features (like stairs), elevator shafts (sealed or empty; working elevators later), multiple storeys.
+- **06: map validator.** Reachability on the real grid (crossing portals through the portal index); map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Rules that follow from free node interpretation (D5). A map whose root area has no nodes isn't tied to the graph (05: rooms started alone, an ignored graph), so the rules about nodes, edges and POIs skip it:
    - no live area is still `Planned` or `Building` after the last step;
    - every reachable cell belongs to a node: reachable leaves have exactly one, reserved and void cells none;
    - a node's cells are connected without passing through another node;
@@ -258,7 +259,9 @@ TODO:
    - secret edges are realized through secret openings only, and secret passages match their edges;
    - a chokepoint edge has exactly one passage, its openings in series;
    - a one-way passage runs from the edge's `From` node to its `To` node;
-   - a POI entity exists for each POI that needs one and is anchored in an area realizing its node;
-   - an edge with conditions is realized only by openings carrying the locks; an `Open` passage (no boundary) can't hold a lock;
+   - a POI entity exists for each POI that needs one and stands in the leaf that lists it (`LilMapArea.PoiIds`, 05), which realizes the POI's node;
+   - floor areas outside a node's range are only reported (05, decision 6);
+   - a staircase connects only its foot and its arrival cells, not every cell of its box;
+   - an edge with conditions is realized only by openings carrying the locks; an `Open` passage (no boundary) or an arch (no leaf) can't hold a lock, be secret or one-way;
    - movement and sight across a face come from its boundary type's flags plus openings that pass them (a window passes sight only).
 - **07+: morphers and degeneration.** Natural → subtle unnatural → surreal; theme mixing and transition pieces; portals between spaces. Example of a mild effect: doors and windows to nowhere, built as a 1-cell niche behind the opening with a bare solid surface or wall at its back (openings never sit directly against a solid). Another *(noted 2026-12-24)*: asset swaps in openings, such as a hospital leaf in a home door frame. Leaves and other components are assets of their own (04), so one can be replaced by another with the same clear size; this probably needs a map field that records the swap. 04 itself only mismatches looks of the same asset (`ComponentMismatch`). See `DEGENERATION.md` for full list of proposed effects.

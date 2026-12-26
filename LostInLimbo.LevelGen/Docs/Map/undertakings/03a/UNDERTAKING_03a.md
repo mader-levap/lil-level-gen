@@ -57,7 +57,7 @@ Design background:
 - Closed storage, such as drawers or a fridge: a container holds things, a surface carries them.
 - Non-rectangular surfaces: a round table uses one or more rectangles inside its top.
 - Theme builders that place stacked items (05).
-- Real feature assets and their realization (05's F5): the placeholder draws a debug staircase only. Builders that make stairs (05's H7).
+- Real feature assets and their realization (05's F5): the placeholder draws a debug staircase only. Builders that make stairs (05's P6).
 - Paths across several areas: a path stays in one area.
 
 ---

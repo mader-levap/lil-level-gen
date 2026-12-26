@@ -93,15 +93,16 @@ A world saved while paused can be continued after loading: `LevelGenSession.Rest
 - `LilNode`: Single place in the level.
   - Has unique `Id` (GUID).
   - Contains zero or more `LilPoi`s. The player has access to everything within the given place.
-  - Has `RelSize`. If node A has value 1 and node B 2, the latter node is *roughly* twice as big, volume-wise. It is a soft requirement.
-    For example, if node A is processed by MapGenerator into two 2x2x1 rooms, node B should have around 16 cells, give or take. It does not matter if node B represents one big 4x4x1 room or seven 1x2x1 small rooms or even 1x1x17 chimney (though you would need some serious degeneration rate to get such a deranged result). The volume of taken space matters.
+  - Has `RelSize`. If node A has value 1 and node B 2, the latter node has *roughly* twice the floor area. It is a soft requirement.
+    For example, if node A is processed by MapGenerator into two rooms of 2x2 floor cells, node B should have around 16 floor cells, give or take. It does not matter if node B represents one big 4x4 room or seven small 1x2 rooms or even a 1x1 chimney through 17 storeys (though you would need some serious degeneration rate to get such a deranged result).
+    The height of a room does not matter, but a space over several storeys counts its floor on each of them.
   - Has `MaxEdges`: hard cap on relationships touching the node (both directions, parallel passages count individually). Negative means no limit.
   - Has `Reach`: per-start reachability metadata, filled by the metadata pass after the build. Maps the `Id` of every `Start` POI in the graph to the list of solution `Id`s whose conditioned passages every route from that start to this node must use (keys the player is guaranteed to hold on arrival; a key that some route avoids is not listed) - empty list means no single solution is unavoidable (a solution may still be needed; see `OpenReach`), a missing key means unreachable from that start, never null. Lists are sorted ascending, so the result never depends on edge order.
   - Has `OpenReach`: the `Id`s of the `Start` POIs from which this node can be reached using only passages without conditions, i.e. without any solution. Sorted ascending, empty when every route needs some solution or the node is unreachable, never null. Every start listed here also has an empty `Reach` list, but not the other way round.
   - For runtime decisions based on what the player currently holds, use `LevelGraphReach.GetReachableNodes(graph, startPoiId, heldPois)` instead of precomputed metadata: it returns the nodes reachable from that start crossing only passages whose conditions are all held (solutions lying around are not picked up; secret passages and nodes count). It is exact for any held set, including nodes reachable through alternative key sets, and costs O(nodes + edges) per call. With nothing held it equals `OpenReach`. An overload `GetReachableNodes(graph, startNode, heldPois)` walks from any node instead of a start POI (matched by node `Id`).
 - `LilPoi`: Point of interest inside a node.
   - Has unique `Id` (GUID), unique across entire graph so conditions can reference a specific POI.
-  - Has type: `Start`, `Exit`, `Goal` or `Solution`.
+  - Has type: `Start`, `Exit`, `Goal`, `OptionalGoal` or `Solution`.
   - Example of `Solution`: key/button/lever used to open a door.
 - `LilEdge`: Passage between two places (nodes).
   - Has unique `Id` (GUID).

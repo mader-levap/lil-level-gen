@@ -11,7 +11,7 @@
   <text x="24" y="34" font-size="20" font-weight="600" fill="#222">Stair shapes on the 1 m grid</text>
   <text x="24" y="58" font-size="13" fill="#555">A storey rises 3 m: 17 risers of about 0.18 m and treads of about 0.28 m. Dashed: the feature box. Grey bars: slabs. Faces inside a box are empty.</text>
   <text x="40" y="96" font-size="15" font-weight="600" fill="#222">Straight · section</text>
-  <text x="40" y="114" font-size="12.5" fill="#555">box W × 5 × 4 (W = 1 or 2): open stairs in a hall</text>
+  <text x="40" y="114" font-size="12.5" fill="#555">box W × 5 × 4 (W = 1 to 4): the stairs of a house</text>
   <line x1="40" y1="430" x2="40" y2="150" stroke="#000" stroke-opacity="0.09" stroke-width="1"/>
   <line x1="80" y1="430" x2="80" y2="150" stroke="#000" stroke-opacity="0.09" stroke-width="1"/>
   <line x1="120" y1="430" x2="120" y2="150" stroke="#000" stroke-opacity="0.09" stroke-width="1"/>
@@ -116,11 +116,14 @@
   <rect x="832" y="192" width="76" height="156" fill="none" stroke="#c0392b" stroke-width="1.8" stroke-dasharray="7 4"/>
   <rect x="830" y="190" width="80" height="240" fill="none" stroke="#333" stroke-width="4"/>
   <rect x="850.0" y="426" width="40" height="8" fill="#222"/>
+  <line x1="832" y1="350" x2="870" y2="350" stroke="#3f8f4a" stroke-width="6" stroke-dasharray="4 2"/>
+  <text x="820.0" y="347.0" font-size="11.5" fill="#3f8f4a" text-anchor="end">gate, where an edge</text>
+  <text x="820.0" y="362.0" font-size="11.5" fill="#3f8f4a" text-anchor="end">needs one</text>
   <text x="918.0" y="394.0" font-size="11.5" fill="#333" text-anchor="start">floor landing</text>
   <text x="918.0" y="410.0" font-size="11.5" fill="#333" text-anchor="start">(outside the box)</text>
   <text x="918.0" y="226.0" font-size="11.5" fill="#333" text-anchor="start">half landing</text>
   <text x="918.0" y="306.0" font-size="11.5" fill="#333" text-anchor="start">up, then back</text>
-  <text x="870.0" y="454.0" font-size="11.5" fill="#333" text-anchor="middle">door to the storey (W2)</text>
+  <text x="870.0" y="454.0" font-size="11.5" fill="#333" text-anchor="middle">open side or door to the hallway</text>
   <text x="1050.0" y="96" font-size="15" font-weight="600" fill="#222">Spiral · plan</text>
   <text x="1050.0" y="114" font-size="12.5" fill="#555">box 2 × 2 × 3, stacked</text>
   <line x1="1070" y1="320.0" x2="1070" y2="200.0" stroke="#000" stroke-opacity="0.09" stroke-width="1"/>
@@ -156,5 +159,6 @@
   <text x="24" y="520" font-size="13" fill="#333">Straight: the box crosses the upper slab, so it is the stairwell hole; the arrival cell lies beyond its far end, on the upper floor.</text>
   <text x="24" y="542" font-size="13" fill="#333">UTurn: two flights side by side with the half landing at the far end; the floor landings lie outside the boxes, at the near end.</text>
   <text x="24" y="564" font-size="13" fill="#333">End heights come from the slabs at each end (01). The validator checks each shape's footprint, height, and direction against the long side.</text>
-  <text x="24" y="586" font-size="13" fill="#333">A block's stairwell is a core area spanning its storeys: one landing leaf per storey, each flight a feature linked to the passage between landings.</text>
+  <text x="24" y="586" font-size="13" fill="#333">Stairs are always a core spanning its storeys, in houses too: one landing leaf per storey, each flight a feature linked to the passage between landings.</text>
+  <text x="24" y="608" font-size="13" fill="#333">A gate (a grille of bars with a door) at the foot of a flight closes off everything above, for an edge with a lock or a direction.</text>
 </svg>

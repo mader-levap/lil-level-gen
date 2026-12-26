@@ -14,18 +14,19 @@ Marks in the tables:
 Every tag has its namespace, one letter and a dot (04, Glossary, Tags; feedback F11), so no tag means two things. `storage` used to be both what a thing is and where it belongs; now it is `t.storage` and `f.storage`.
 
 - **`t.` what it is:** `t.furniture`, `t.fixture` (built in, plumbed or wired: sinks, toilets, kitchen units, boilers), `t.appliance`, `t.seat`, `t.table`, `t.bed`, `t.storage`, `t.lamp`, `t.decor`, `t.clutter`, `t.tabletop` (small enough to stand on furniture), `t.door`, `t.window`.
+  - **Roles** *(2026-12-26)*: a sub-builder never names an asset, it asks for a role by tag, and the broad tags above can't tell a sink from a toilet. So every thing that a sub-builder asks for has a tag of its own beside them: `t.toilet`, `t.sink`, `t.tub`, `t.shower`, `t.bidet`, `t.washingmachine`, `t.stove`, `t.fridge`, `t.counter`, `t.wallunit`, `t.hood`, `t.bed`, `t.nightstand`, `t.wardrobe`, `t.dresser`, `t.sofa`, `t.tv`, `t.tvstand`, `t.shelf`, `t.desk`, `t.chair`, `t.mirror`, `t.radiator`, `t.towelrail`, `t.plant`, `t.vase`, `t.picture`, `t.clock`, `t.rug`, `t.doormat`, and for lamps `t.lamp.ceiling`, `t.lamp.wall`, `t.lamp.floor`, `t.lamp.table`. The list grows with the builders; a test checks that each role asked for has an asset.
 - **`c.` character:** `c.cheap`, `c.luxury`, `c.modern`, `c.soviet`, `c.old`, `c.rustic`.
-- **`f.` where it belongs:** the same strings as area function tags: `f.hall`, `f.living`, `f.kitchen`, `f.dining`, `f.bedroom`, `f.study`, `f.bathroom`, `f.toilet`, `f.storage`, `f.utility`, `f.boiler`, `f.cellar`, `f.garage`, `f.attic`, `f.balcony`. An asset may carry several.
-- **`m.` modifier:** the same strings as area modifier tags, for things that suit one variety of a room: `m.child` (toys, a child's bed), `m.public` (a block's corridor and lobby), `m.salon`, `m.library`, `m.wine`, `m.master`, `m.guest`, `m.servants`, `m.shared`.
+- **`f.` where it belongs:** the same strings as area function tags: `f.hall`, `f.living`, `f.kitchen`, `f.dining`, `f.bedroom`, `f.study`, `f.bathroom`, `f.toilet`, `f.storage`, `f.utility`, `f.boiler`, `f.cellar`, `f.garage`, `f.attic`, `f.balcony`, `f.corridor`, `f.lobby`, `f.landing`, `f.conservatory`. An asset may carry several. The area tag `f.shaft` (an empty elevator shaft) has no assets of its own: it only says that the shaft is circulation.
+- **`m.` modifier:** the same strings as area modifier tags, for things that suit one variety of a room: `m.child` (toys, a child's bed), `m.public` (a block's corridor and lobby), `m.salon`, `m.library`, `m.wine`, `m.master`, `m.guest`, `m.servants`, `m.shared`, `m.gallery`, `m.kitchenette`, `m.studio`, `m.wardrobe`, `m.bikes`, `m.rubbish`, `m.meters`, `m.workshop`, `m.washing` (the one room of a unit that gets the washing machine).
 - **`w.` condition:** `w.clean`, `w.worn`, `w.broken` (mostly on variants).
 - **`o.` origin:** `o.home` on every home asset, for the theme's broad include.
 - **`g.` game conventions:**
-  - `g.poi.start`, `g.poi.exit`, `g.poi.goal`, `g.poi.solution`;
+  - `g.poi.start`, `g.poi.exit`, `g.poi.goal`, `g.poi.optional`, `g.poi.solution`;
   - `g.marker.lock` on the lock dressing, the temporary marker of a locked opening (not a lock family, so not `g.lock.*`);
   - deferred with lock families (05 open question 5): `g.solves.<family>` on a solution asset, `g.lock.<family>` on a door that this family opens, `g.lock.multi` on a door with several locks (`multi` is reserved, never a family name);
   - `g.secret` on disguised openings;
   - `g.oneway` on doors that open from one side only;
-  - `g.sealed` on closed-door props (a sealed flat's door, the elevator's landing doors) and on closed dressing.
+  - `g.sealed` on closed dressing. Closed doors need no tag: they are ordinary doors that nobody can pass (`EnOpeningPass.None`).
 
 ## Boundary types
 
@@ -35,7 +36,8 @@ Every tag has its namespace, one letter and a dot (04, Glossary, Tags; feedback 
 | `wall.party` | Wall | movement, sight, mountable | 0.2 | between units, corridor walls, cores |
 | `wall.exterior` | Wall | movement, sight, mountable | 0.3 | facades |
 | `wall.mesh` | Wall | movement | 0.05 | cellar cages |
-| `wall.glass` | Wall | movement | 0.1 | conservatory, shower screens built as walls (later) |
+| `wall.glass` | Wall | movement | 0.1 | outer walls of a conservatory, shower screens built as walls (later) |
+| `wall.bars` | Wall | movement | 0.05 | grilles in stairwells *(2026-12-26)* |
 | `slab.floor` | Slab | movement, sight, mountable | 0.25 | floors between storeys, ground floor |
 | `slab.roof` | Slab | movement, sight, mountable | 0.3 | roofs |
 | `railing.metal` | Railing | movement | 0.05 | balconies, stairs, stairwell holes |
@@ -49,6 +51,7 @@ Every tag has its namespace, one letter and a dot (04, Glossary, Tags; feedback 
 | `home.geo.wall` | Panel | Y | `Panels`, kind `Wall`, two-sided | one model for all three wall thicknesses |
 | `home.geo.slab` | Panel | Y | `Panels`, kind `Slab`, two-sided | |
 | `home.geo.mesh` | Panel | Y | `Panels`, type `wall.mesh`, two-sided | see-through; wire mesh in a frame |
+| `home.geo.bars` | Panel | Y | `Panels`, type `wall.bars`, two-sided | see-through; iron bars up to the ceiling |
 | `home.geo.glass` | Panel | Y | `Panels`, type `wall.glass`, two-sided | see-through |
 | `home.geo.railing` | Panel | Y | `Panels`, kind `Railing`, two-sided | see-through; other looks for a mansion or a house are further assets, by subtheme or knob |
 | `home.geo.half` | HalfPanel | none | `Half` of walls and slabs | where the two sides look different |
@@ -90,51 +93,69 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 - **Underside:** bare concrete (default), painted render.
 - **Mass:** concrete (default), brick, earth.
 - **Railing:** grey metal (default), black wrought iron (mansion), wood (house stairs).
-- **Others:** mesh (cellar cages).
+- **Others:** mesh (cellar cages), iron bars (grilles).
 
 ## Openings
 
 `Clear` gives width × height in metres, one fixed size per asset (04, question 16). `Frame` is on the sides and top of doors and arches, which have no bottom frame, and on all four sides of the rest. How each stands in its wall is in the second table. `OpeningClearance` (front / back) is in metres. Checked against F9's margins (feedback F10, 2026-12-20):
 
 - **Height:** every opening fits its rect. A 1 × 3 doorway between a `slab.floor` and a `slab.roof` keeps 3 − 0.14 − 0.15 = 2.71 m for clear height plus frame (the tallest door needs 2.2 m); a 1 × 2 window in rows 1–2 keeps 1.85 m under the ceiling slab (it needs at most 1.56 m).
-- **Width:** a perpendicular wall at a rect's side takes half its thickness. So in a 1 m rect:
-  - `home.door.bathroom` and `home.door.cage` (0.86 m with frames) fit beside a partition (0.94 m left) or a party wall (0.9 m);
-  - `home.door.interior`, its lock variants and `home.door.glazed` (0.96 m), `home.door.entrance` (0.99 m) and the secret doors (1.0 m) fit only with no wall at either side;
-  - `home.window.1x2` (0.86 m) fits beside a partition or party wall, not beside a 0.3 m exterior wall (0.85 m);
+- **Width:** a perpendicular wall at a rect's side takes half its thickness. Walls on both sides of the opening count. *(Reworked 2026-12-26: doors were 0.86–1.0 m wide and mostly didn't fit beside a wall.)*
+  - **Doors 1 cell wide are 0.84 m with their frame:** 0.74 m clear and a frame of 0.05 m. The narrow window is 0.84 m too. Where they fit in a 1 m cell:
+
+    | Walls beside the opening | Free (m) | 0.84 fits |
+    |---|---|---|
+    | none | 1.00 | yes |
+    | one partition | 0.94 | yes |
+    | one party wall | 0.90 | yes |
+    | two partitions | 0.88 | yes |
+    | one outer wall | 0.85 | yes |
+    | partition and party wall | 0.84 | yes |
+    | two party walls | 0.80 | no |
+    | partition and outer wall | 0.79 | no |
+    | party wall and outer wall | 0.75 | no |
+    | two outer walls | 0.70 | no |
+
+    The last four occur only at the end of a room or corridor 1 cell wide. The layout avoids a door there; otherwise a fallback is counted.
+  - Real entrance doors are wider, about 0.8–0.9 m clear. A wider twin can be added later as catalog data alone, used where there is room.
+  - **Openings centred in more cells than they need** fit between any two walls: the large window (1.7 m in 2 cells, where at least 1.7 m are free) and the elevator doors (1.6 m).
   - `home.arch.1x3` (0.9 m) fits beside a partition or party wall; the two wider arches fit even between two party walls (1.8 m in 2 m, 2.7 m in 3 m);
-  - a 1-cell corridor's end is trimmed on both sides: 0.88 m between partitions, 0.8 m between party walls;
   - `home.vent.grille` (0.56 m) fits anywhere. It was 0.4 × 0.4 until 2026-12-26, but something that is crawled through must be at least 0.5 m wide and high (`CnfValidMapOpt.MinCrawlSize`), which the map check enforces.
 
-  The sizes stay real; `OpeningCutter` places openings by fit (see `UNDERTAKING_05.md`, Framework), and H3 tests these statements.
+  `OpeningCutter` places openings by fit (see `UNDERTAKING_05.md`, Framework), and tests check these statements.
+- **Windows have no clearance:** the rule that bodies stay off openings is enough, so a kettle or a goal may stand on a counter below one.
 
 | Key | Kind | Rect | Clear | Frame | Clearance | Notes |
 |---|---|---|---|---|---|---|
-| `home.door.interior` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | default for `InteriorWall`; mirror twin |
-| `home.door.bathroom` | Doorway | 1 × 3 | 0.7 × 2.0 | 0.08 | 0.9 / 0.9 | vent grille, lock knob |
-| `home.door.entrance` | Doorway | 1 × 3 | 0.85 × 2.05 | 0.07 | 0.9 / 0.9 | default for `ExteriorWall` and flat doors; peephole (the number plate is dressing); tags `g.lock.key`. Clear width plus frame stays within the 1 m rect |
+| `home.door.interior` | Doorway | 1 × 3 | 0.74 × 2.0 | 0.05 | 0.9 / 0.9 | default for `InteriorWall`; mirror twin |
+| `home.door.bathroom` | Doorway | 1 × 3 | 0.74 × 2.0 | 0.05 | 0.9 / 0.9 | vent grille, lock knob |
+| `home.door.entrance` | Doorway | 1 × 3 | 0.74 × 2.05 | 0.05 | 0.9 / 0.9 | default for `ExteriorWall` and flat doors; peephole (the number plate is dressing); tags `g.lock.key` |
 | `home.door.front.block` | Doorway | 2 × 3 | 1.4 × 2.1 | 0.1 | 1.2 / 1.2 | glazed double door of a block |
 | `home.door.double` | Doorway | 2 × 3 | 1.4 × 2.1 | 0.1 | 1.2 / 1.2 | mansion, living to dining |
-| `home.door.glazed` | Doorway | 1 × 3 | 0.8 × 2.1 | 0.08 | 0.9 / 0.6 | balcony doors |
+| `home.door.glazed` | Doorway | 1 × 3 | 0.74 × 2.1 | 0.05 | 0.9 / 0.6 | balcony doors |
 | `home.door.garage` | Doorway | 3 × 3 | 2.4 × 2.1 | 0.1 | 1.0 / 1.0 | sectional door |
-| `home.door.cage` | Doorway | 1 × 3 | 0.8 × 1.9 | 0.03 | 0.9 / 0.9 | mesh door with a padlock, in `wall.mesh`; `g.lock.key` |
-| `home.door.boarded` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | `g.lock.crowbar` |
-| `home.door.keypad` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | `g.lock.code` |
-| `home.door.electric` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | `g.lock.fuse` (dead without power) |
-| `home.door.chained` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | `g.lock.multi`: chains and padlocks |
-| `home.door.bolted` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.08 | 0.9 / 0.9 | `g.oneway`: bolt on one side, no handle on the other |
+| `home.door.cage` | Doorway | 1 × 3 | 0.78 × 1.9 | 0.03 | 0.9 / 0.9 | mesh door with a padlock, in `wall.mesh`; `g.lock.key` |
+| `home.door.gate` | Doorway | 1 × 3 | 0.78 × 2.0 | 0.03 | 0.9 / 0.9 | gate in a grille of `wall.bars`, at the foot of a flight |
+| `home.door.elevator` | Doorway | 2 × 3 | 1.4 × 2.0 | 0.1 | 0.9 / 0 | closed elevator door; nobody can pass it |
+| `home.door.boarded` | Doorway | 1 × 3 | 0.74 × 2.0 | 0.05 | 0.9 / 0.9 | `g.lock.crowbar` |
+| `home.door.keypad` | Doorway | 1 × 3 | 0.74 × 2.0 | 0.05 | 0.9 / 0.9 | `g.lock.code` |
+| `home.door.electric` | Doorway | 1 × 3 | 0.74 × 2.0 | 0.05 | 0.9 / 0.9 | `g.lock.fuse` (dead without power) |
+| `home.door.chained` | Doorway | 1 × 3 | 0.74 × 2.0 | 0.05 | 0.9 / 0.9 | `g.lock.multi`: chains and padlocks |
+| `home.door.bolted` | Doorway | 1 × 3 | 0.74 × 2.0 | 0.05 | 0.9 / 0.9 | `g.oneway`: bolt on one side, no handle on the other; only for one-way edges that aren't secret |
 | `home.arch.1x3` | Arch | 1 × 3 | 0.8 × 2.1 | 0.05 | 0.6 / 0.6 | halls |
 | `home.arch.2x3` | Arch | 2 × 3 | 1.7 × 2.2 | 0.05 | 0.6 / 0.6 | living to dining, halls |
 | `home.arch.3x3` | Arch | 3 × 3 | 2.6 × 2.3 | 0.05 | 0.6 / 0.6 | living to dining |
-| `home.window.1x2` | Window | 1 × 2 | 0.7 × 1.4 | 0.08 | 0 / 0.6 | default for `ExteriorWall`; joinable (parts) |
-| `home.window.2x2` | Window | 2 × 2 | 1.6 × 1.4 | 0.1 | 0 / 0.6 | living rooms |
-| `home.window.small` | Window | 1 × 1 | 0.6 × 0.6 | 0.08 | 0 / 0.3 | bathrooms, cellars |
-| `home.window.stair` | Window | 1 × 2 | 0.7 × 1.2 | 0.08 | 0 / 0.3 | stairwell, at the half landing |
+| `home.window.1x2` | Window | 1 × 2, or 2 × 2 in a 2-cell bay | 0.7 × 1.4 | 0.07 | 0 / 0 | narrow window; default for `ExteriorWall`; joinable (parts) |
+| `home.window.2x2` | Window | 2 × 2 or 3 × 2, by its bay | 1.5 × 1.4 | 0.1 | 0 / 0 | large window: living rooms |
+| `home.window.small` | Window | 1 × 1 | 0.6 × 0.6 | 0.08 | 0 / 0 | bathrooms |
+| `home.window.stair` | Window | 2 × 2 | 0.7 × 1.2 | 0.08 | 0 / 0 | stairwell, at the half landing, across the line between two storeys |
 | `home.hatch.attic` | Hatch | 1 × 1 | 0.7 × 0.7 | 0.05 | 0.6 / 0.6 | in `slab.floor`, with a pull-down ladder |
-| `home.hatch.floor` | Hatch | 1 × 1 | 0.7 × 0.7 | 0.03 | 0.6 / 0.6 | trapdoor; secret under a rug (`g.secret`) |
-| `home.elevator.forced` | Hole | 1 × 3 | 0.8 × 2.0 | 0.1 | 0.9 / 0 | an empty elevator shaft's landing door, jammed half open; no clearance on the shaft side |
-| `home.vent.grille` | Vent | 1 × 1 | 0.5 × 0.5 | 0.03 | 0.3 / 0.3 | kitchens, bathrooms; a secret crawl in degenerated maps |
-| `home.secret.bookcase` | Doorway | 1 × 3 | 0.8 × 2.0 | 0.1 | 0.9 / 0.9 | `g.secret`; default secret door for `InteriorWall` |
-| `home.secret.wardrobe` | Doorway | 1 × 3 | 0.7 × 1.9 | 0.15 | 0.9 / 0.9 | `g.secret`; through the back of a wardrobe |
+| `home.hatch.floor` | Hatch | 1 × 1 | 0.7 × 0.7 | 0.03 | 0.6 / 0.6 | plain trapdoor, not secret: ladders and drops |
+| `home.secret.hatch` | Hatch | 1 × 1 | 0.7 × 0.7 | 0.03 | 0.6 / 0.6 | `g.secret`; under a rug; secret default for `FloorSlab`; used only from above |
+| `home.elevator.forced` | Hole | 2 × 3 | 1.4 × 2.0 | 0.1 | 0.9 / 0 | an empty elevator shaft's landing door, jammed half open; no clearance on the shaft side |
+| `home.vent.grille` | Vent | 1 × 1 | 0.5 × 0.5 | 0.03 | 0.3 / 0.3 | internal kitchens, instead of a window; nobody can pass it |
+| `home.secret.bookcase` | Doorway | 1 × 3 | 0.74 × 2.0 | 0.05 | 0.9 / 0.9 | `g.secret`; default secret door for `InteriorWall` |
+| `home.secret.wardrobe` | Doorway | 1 × 3 | 0.74 × 1.9 | 0.05 | 0.9 / 0.9 | `g.secret`; through the back of a wardrobe |
 | `home.secret.panel` | Doorway | 1 × 3 | 0.8 × 2.0 | 0 | 0.9 / 0.9 | `g.secret`; flush with the wall |
 
 **Standing in the wall** *(added 2026-12-26 for 04's question 21; first values, to be tuned with the models)*. An opening is its own model plus components. Nothing may be deeper than the wall's thickness plus twice the `Protrusion` (`FrameProtrusion`), so the thinnest wall counts. "Picked by": *default* means the theme's default for the kind and role; otherwise a builder asks for it by tag (`UNDERTAKING_05.md`, Cutting openings).
@@ -149,27 +170,31 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 | `home.door.glazed` | Middle, 0.08 | 0.02 | leaf 0.05 | 0.3 | yes | builder: balcony doors |
 | `home.door.garage` | Middle, 0.08 | 0.02 | sectional leaf 0.05 | 0.3 | no | builder: garage |
 | `home.door.cage` | Middle, 0.05 | 0.01 | leaf 0.03 | 0.05 | yes | builder: cellar cages |
+| `home.door.gate` | Middle, 0.05 | 0.01 | leaf 0.03 | 0.05 | yes | builder: a gate at the foot of a flight |
+| `home.door.elevator` | Front, 0.02 | 0.02 | back face, lining, two leaves 0.03 | 0.2 | no | builder: storeys that a shaft doesn't serve |
 | `home.door.boarded`, `.keypad`, `.electric`, `.chained` | Front, 0.02 | 0.02 | back face, lining, leaf of its own 0.04 | 0.12 | yes | nobody yet (lock families) |
-| `home.door.bolted` | Front, 0.02 | 0.02 | back face, lining, leaf of its own 0.04 | 0.12 | yes | builder: one-way edges |
+| `home.door.bolted` | Front, 0.02 | 0.02 | back face, lining, leaf of its own 0.04 | 0.12 | yes | builder: one-way edges that aren't secret |
 | `home.arch.*` | Front, 0.02 | 0.02 | back face, lining | 0.12 | no | builder: by the width of the slot |
 | `home.window.1x2`, its parts | Middle, 0.07 | 0.02 | sill (Back, 0.12) | 0.3 | no | default, `ExteriorWall` |
 | `home.window.2x2` | Middle, 0.07 | 0.02 | sill (Back, 0.12) | 0.3 | no | builder: living rooms |
-| `home.window.small`, `home.window.stair` | Middle, 0.07 | 0.02 | – | 0.3 | no | builder: bathrooms and cellars; landings |
+| `home.window.small`, `home.window.stair` | Middle, 0.07 | 0.02 | – | 0.3 | no | builder: bathrooms; landings |
 | `home.hatch.attic` | Front, 0.02 | 0.02 | back face, lining, leaf 0.03 | 0.25 | no | default, `FloorSlab` |
-| `home.hatch.floor` | Front, 0.04 | 0 | lining, leaf 0.04 | 0.25 | no | builder: secret edges across a slab, and drops |
+| `home.hatch.floor` | Front, 0.02 | 0.02 | back face, lining, leaf 0.04 | 0.25 | no | builder: ladders and drops between storeys |
+| `home.secret.hatch` | Front, 0.04: the floor and rug on the leaf | 0 | back face, lining, leaf 0.04 | 0.25 | no | secret default, `FloorSlab` |
 | `home.elevator.forced` | Front, 0.02 | 0.02 | back face, lining, two leaves 0.03, not moving | 0.2 | no | builder: an empty shaft; a `Hole` has no default |
 | `home.vent.grille` | Front, 0.02 | 0.01 | back face, lining | 0.12 | no | builder: vents |
-| `home.secret.bookcase` | Front, 0.02 | 0.2 | back face (the bare wall), lining, leaf 0.3: the bookcase itself | 0.12 | yes | secret default, `InteriorWall` |
-| `home.secret.wardrobe` | Front, 0.55: the wardrobe | 0.45 | back face (the bare wall), lining, leaf 0.04: its back panel | 0.12 | no | builder: bedrooms |
+| `home.secret.bookcase` | Front, 0.02 | 0.2 | back face with a visible leaf, lining, leaf 0.3: the bookcase itself | 0.12 | yes | secret default, `InteriorWall` |
+| `home.secret.wardrobe` | Front, 0.55: the wardrobe | 0.45 | back face, lining, leaf 0.04: its back panel | 0.12 | no | builder: bedrooms |
 | `home.secret.panel` | Front, 0.02 | 0 | back face, lining, leaf 0.04 | 0.12 | yes | builder: where no furniture suits |
 
 - **Components** are `OpeningPart` assets of their own, named after their opening: `.back` (`Back`, as large as the front, 0.02 deep), `.lining` (`Through`, closing both sides and the top, and for hatches and vents all four edges), `.leaf` (with an `Anchor` at its hinge, `Moves`), `.sill`. The handle is part of the leaf's model.
-- **Sharing:** back face and lining are shared by openings with equal `Clear` and `Frame`, so all doors of 0.8 × 2.0 with a 0.08 frame use those of `home.door.interior`.
+- **Sharing:** back face and lining are shared by openings with equal `Clear` and `Frame`, so all doors of 0.74 × 2.0 with a 0.05 frame use those of `home.door.interior`.
 - **Two leaves** need two parts, `.leaf.left` (anchor 0, 0) and `.leaf.right` (anchor 1, 0), because the pivot of a leaf is at its hinge.
 - **Twins** (`Mirror`) are named with `.mirrored` and have a leaf of their own with its anchor at (1, 0). Openings that look the same mirrored need none.
 - **Middle** without a lining shows the wall in the reveal, as deep outer walls do.
-- **Joined windows** (`Parts` of `home.window.1x2`): no frame where they meet. `.left` and `.right` are 0.78 × 1.4 clear with one side frame, `.middle` is 1.0 × 1.4 without side frames. The end parts touch the joint, so they are 0.86 m wide with their frame, and an end fits beside a wall exactly where the single window does.
+- **Joined windows** (`Parts` of `home.window.1x2`): no frame where they meet. `.left` and `.right` are 0.77 × 1.4 clear with one side frame, `.middle` is 1.0 × 1.4 without side frames. The end parts touch the joint, so they are 0.84 m wide with their frame, and an end fits beside a wall exactly where the single window does.
 - **What moves** must be a component, since the opening's own model never does. So the bookcase is a leaf that swings, and the wardrobe stays while its back panel opens.
+- **Secret openings from behind** *(2026-12-26)*: the disguise is only on the front. From the other side they look like an ordinary door or hatch, with a normal frame and a visible leaf, so nobody is trapped in a room without a visible way out. They never stand in a see-through wall.
 - **Secret furniture** stands out of the wall by its protrusion, and since that counts for both sides, bodies on the back side keep that distance too.
 
 ## Dressing
@@ -178,7 +203,7 @@ Asset kind `Dressing` (`UNDERTAKING_05.md`, Opening dressing). The builder that 
 
 | Key | Dresses | Usual side | Fit | Notes |
 |---|---|---|---|---|
-| `home.dress.curtains` | Window | back | stretched | open curtains; variants: colours, net curtains, torn (degenerated) |
+| `home.dress.curtains` | Window, balcony door | back | stretched | open curtains; variants: colours, net curtains, torn (degenerated) |
 | `home.dress.curtains.drawn` | Window | back | stretched | `g.sealed`; drawn shut |
 | `home.dress.blinds` | Window | back | stretched | venetian blinds: kitchens, studies |
 | `home.dress.rollerblind` | Window | back | stretched | fabric roller blind |
@@ -194,14 +219,18 @@ Assets of kind `Feature` (feedback F5); sizes from `UNDERTAKING_05.md`, Features
 
 | Key | Kind, shape | Box | Picked by | Notes |
 |---|---|---|---|---|
-| `home.stairs.straight.1` | Stairs, Straight | 1 × 5 × 4 | default | house halls; open risers (modern) or closed (old) |
+| `home.stairs.straight.1` | Stairs, Straight | 1 × 5 × 4 | default | houses; open risers (modern) or closed (old) |
 | `home.stairs.straight.2` | Stairs, Straight | 2 × 5 × 4 | builder, by width | as above |
 | `home.stairs.grand` | Stairs, Straight | 3 × 7 × 5 | `core.hall` | mansion grand hall, up the 4 m ground storey to the gallery; stretches to 4 wide |
 | `home.stairs.uturn.3` | Stairs, UTurn | 2 × 4 × 3 | default | block stairwells, service stairs; terrazzo, metal railing |
 | `home.stairs.uturn.4` | Stairs, UTurn | 2 × 5 × 4 | `core.stairs`, by storey height | as above, through a 4 m storey |
+| `home.stairs.uturn.3.long` | Stairs, UTurn | 2 × 5 × 3 | `core.stairs`, in a stairwell with a 4 m storey | as `.3`, with a deeper half landing, so all flights have the same length |
+| `home.stairs.uturn.*.bars` | Stairs, UTurn | as each of the three | `core.stairs`, beside a grille | the gap between the two flights closed by bars up to the ceiling, so nobody climbs around the gate |
 | `home.stairs.spiral` | Stairs, Spiral | 2 × 2 × 3 | default | small houses, towers |
 | `home.ladder.attic` | Ladder | 1 × 1 × 3 | default | pull-down, under the attic hatch |
-| `home.ladder.metal` | Ladder | 1 × 1 × n | `core.elevator` | shafts (an empty elevator shaft's maintenance ladder) |
+| `home.ladder.metal` | Ladder | 1 × 1 × n | the building | an empty elevator shaft's maintenance ladder |
+| `home.stairs.bridge` | Stairs, Straight | 2 × 2, rising 1 m | `level`, by kind and box | short stairs in a skybridge between floors that differ by 1 m, 6 risers |
+| `home.ramp.bridge` | Ramp | 2 × 6, rising 1 m | `level`, by kind and box | as above, in a bridge long enough for it |
 
 ## Entities
 
@@ -239,7 +268,7 @@ Assets of kind `Feature` (feedback F5); sizes from `UNDERTAKING_05.md`, Features
 
 | Key | Size (m) | Marks | Notes |
 |---|---|---|---|
-| `home.kitchen.base` / `.base.corner` | 0.6 × 0.6 × 0.9 | C, S | counter run, one cell per unit |
+| `home.kitchen.base` / `.base.corner` | 0.6 × 0.6 × 0.9 | C, S | counter run; units stand side by side, 0.6 m apart, not one per cell |
 | `home.kitchen.sink` | 0.6 × 0.6 × 0.9 | C, S | prefers a window above |
 | `home.kitchen.stove` | 0.6 × 0.6 × 0.9 | C, S | not at a run's end against a wall |
 | `home.kitchen.fridge` | 0.6 × 0.65 × 1.8 | C | at a run's end |
@@ -277,19 +306,19 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 |---|---|---|---|
 | `home.bath.toilet` | 0.4 × 0.7 × 0.8 | C | against a wall; clearance in front |
 | `home.bath.sink` | 0.6 × 0.45 × 0.85 | C, S | mirror and cabinet above (M: Wall) |
-| `home.bath.handbasin` | 0.4 × 0.3 × 0.8 | C | WC |
+| `home.bath.handbasin` | 0.36 × 0.3 × 0.8 | C | WC; so narrow because toilet and basin must fit side by side into 0.79 m |
 | `home.bath.tub` | 0.75 × 1.7 × 0.55 | C, S (rim) | needs 2 cells of length |
 | `home.bath.tub.freestanding` | 0.8 × 1.7 × 0.6 | C | mansion |
 | `home.bath.shower.tray` + `.screen` / `.curtain` | 0.8 × 0.8 | C | `ShowerSet` |
 | `home.bath.shower.cabin` | 0.9 × 0.9 × 2.0 | C | modern |
-| `home.bath.washingmachine` | 0.6 × 0.6 × 0.85 | C, S | if no utility room |
+| `home.bath.washingmachine` | 0.6 × 0.6 × 0.85 | C, S | in the room with `m.washing` |
 | `home.bath.towelrail` | 0.5 × 0.1 × 0.8 | M: Wall | doubles as a radiator |
-| `home.bath.bidet` | 0.4 × 0.6 × 0.4 | C | mansion |
+| `home.bath.bidet` | 0.4 × 0.6 × 0.4 | C | included only for `mansion` |
 | tabletop: toothbrush cup, soap, bottles, towels | small | tabletop | |
 
 ### Storage, utility, boiler, cellar, garage, attic
 
-- Shelving units (S), boxes and crates (S), jars (tabletop).
+- Shelving units (S), 0.8 m and 0.6 m wide (the narrow one for rooms 1 cell wide beside an outer wall), boxes and crates (S), jars (tabletop).
 - Utility: dryer, drying rack, ironing board, vacuum cleaner.
 - Boiler and furnace (C, fixture), water heater (M: Wall), pipes (M: Wall, decor), gas and water meters (M: Wall), coal pile (soviet, old).
 - Workbench (S, C), tool wall (M: Wall), tyres, bike, lawnmower, a car under a tarp (a box for now).
@@ -304,38 +333,44 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 
 - Mailboxes (M: Wall), notice board (M: Wall), intercom panel (M: Wall), fire extinguisher (M: Wall), rubbish-chute hatch (M: Wall).
 - Doormat (Surface), nameplate beside the door (M: Wall); the number plate is dressing.
-- Elevator landing door, closed (`g.sealed`, M: Wall), on a sealed shaft and on an empty shaft's other storeys. The forced-open door is an opening (`home.elevator.forced`). Sealed flat door (`g.sealed`, M: Wall): the doors of flats the level doesn't use.
+- Bins, bikes and prams for the common rooms.
+- Doors of sealed flats and closed elevator doors are openings, not props *(2026-12-26)*.
 - A pram, a bike, a plant on the landing.
+
+### Conservatory
+
+- Plants in large pots, wicker chairs, a small table (S), a fountain (rare).
 
 ### Decor and clutter (every room)
 
 - **Decor:** pictures and paintings (M: Wall), photos (tabletop), clocks (M: Wall), mirrors (M: Wall), plants (floor and tabletop), vases (tabletop), rugs (Surface), curtains (opening dressing), crucifix or icon (M: Wall, `old`).
 - **Clutter:** books, magazines, newspapers, bottles, cans, cups, shoes, clothes, toys, cardboard boxes, a laundry basket. All small and `t.tabletop`; `VariantScope: Piece`.
-- **Radiators:** panel (modern), ribbed cast iron (soviet, old). Wall-mounted under windows, so they don't claim the window's faces.
+- **Radiators:** panel (modern), ribbed cast iron (soviet, old). Wall-mounted, one under each window, so they don't claim the window's faces.
 
 ## Lights
 
 | Key | Light | Notes |
 |---|---|---|
-| `home.lamp.ceiling.pendant` / `.flush` / `.chandelier` / `.fluorescent` | point, ~1–2 | one per room; chandelier in mansion rooms, fluorescent tube in cellars and garages |
+| `home.lamp.ceiling.pendant` / `.flush` / `.chandelier` / `.fluorescent` | point, ~1–2 | one per started 16 m² of a room, one every 4 cells in corridors; chandelier in mansion rooms, fluorescent tube in cellars and garages |
 | `home.lamp.floor` | point, ~0.8 | living rooms |
 | `home.lamp.table` / `.desk` / `.bedside` | point or spot, ~0.4–0.6 | tabletop |
-| `home.lamp.wall` | point, ~0.6 | sconces in halls, mansion corridors |
+| `home.lamp.wall` | point, ~0.6 | sconces in halls, mansion corridors, and where no ceiling lamp can hang |
 | `home.lamp.stair` | point, ~1 | landings, timer switch (later: light states) |
 
 ## POI assets and lock families
 
 ### For now: debug spheres
 
-Decided 2026-12-14 with 05's open question 5 deferred: every graph element is a debug sphere, easy to tell from boxes and furniture. The editor app draws each as a sphere inscribed in its box (the box's smallest extent as diameter), because its material has the param `shape` = `sphere`; it doesn't know the keys *(2026-12-26)*. All five are assets of home's own `_assets.json`: a world has one catalog, and the debug catalog has no `debug.poi.*`.
+Decided 2026-12-14 with 05's open question 5 deferred: every graph element is a debug sphere, easy to tell from boxes and furniture. The editor app draws each as a sphere inscribed in its box (the box's smallest extent as diameter), because its material has the param `shape` = `sphere`; it doesn't know the keys *(2026-12-26)*. All six are assets of home's own `_assets.json`: a world has one catalog, and the debug catalog has no `debug.poi.*`.
 
 | Key | Kind | Box (m) | Tags | Colour | Notes |
 |---|---|---|---|---|---|
 | `debug.poi.start` | Poi | 0.6 × 0.6 × 1.8 | `g.poi.start` | green | the player's box; the sphere floats at chest height |
 | `debug.poi.exit` | Poi | 0.6 × 0.6 × 0.6 | `g.poi.exit` | white | on the floor |
-| `debug.poi.goal` | Poi | 0.3 × 0.3 × 0.3 | `g.poi.goal`, `t.tabletop` | gold | on a surface when there is one |
+| `debug.poi.goal` | Poi | 0.3 × 0.3 × 0.3 | `g.poi.goal`, `t.tabletop` | gold | on a surface when one can be reached |
+| `debug.poi.optional` | Poi | 0.3 × 0.3 × 0.3 | `g.poi.optional`, `t.tabletop` | violet | an optional goal; otherwise like a goal |
 | `debug.poi.solution` | Poi | 0.3 × 0.3 × 0.3 | `g.poi.solution`, `t.tabletop` | cyan | on a surface or the floor |
-| `home.marker.lock` | Dressing | 0.3 × 0.3 × 0.3 | `g.marker.lock` | red | fits every passable opening kind; at its pivot, over the opening, on the front |
+| `home.marker.lock` | Dressing | 0.3 × 0.3 × 0.3 | `g.marker.lock` | red | fits every passable opening kind; at its pivot, over the opening, on both sides; never on a secret opening |
 
 The lock marker was `debug.dress.lock` until 2026-12-26. In the debug catalog that key is now a small padlock for doors and hatches only, so home's sphere got a key of its own.
 
@@ -357,12 +392,18 @@ Other POI assets:
 - **`g.poi.exit`:** the exit object (05 open question 5), e.g. `home.exit.door`: a door that shouldn't be there, light leaking underneath (M: Wall).
 - **`g.poi.goal`:** a family photo album, a music box, a teddy bear, a locket, a letter (tabletop, so on furniture when possible).
 
-## A first playable set
+## Assets by phase
 
-Enough for H4–H6 (one flat in every subtheme and era). About 160 assets, of which about 40 are structure pieces and parts of openings:
-- **Structure:** every boundary type and structure piece above, about 30 materials.
-- **Openings:** the interior, bathroom and entrance doors, the glazed door, two windows, the attic hatch, the bookcase and panel secret doors, with their components, twins and joined parts; dressing: curtains and blinds.
-- **Rooms:** for each of the six H4 rooms, its fixtures, one or two main pieces and three or four decor and clutter items.
-- **Graph and light:** the five debug graph markers, ceiling and table lamps.
+*(Replaces "A first playable set", 2026-12-26.)* There is no fixed first set: it was a copy by hand of what the builders need, so every change to a builder made it wrong again. Each phase adds the assets that its own builders ask for, and its test finds what is missing (`UNDERTAKING_05.md`, Phases). The table only helps with planning; when it and a builder disagree, the builder is right.
 
-Everything else above follows with H5, H8 and H9.
+| Phase | Adds |
+|---|---|
+| P1 | structure pieces, materials, graph markers, interior and bathroom doors, three windows with curtains and blinds |
+| P2 | radiators, towel rails, lamps, contents of the six rooms |
+| P3 | contents of the other rooms of a block |
+| P4 | entrance, balcony and bolted doors, two arches (`1x3`, `2x3`), three secret doors, vent grille |
+| P5 | cage door with `wall.mesh`, closed dressing, number plates, things of the lobby and public corridors |
+| P6 | a block's stairs, also with a closed gap, ladders, floor hatch and secret hatch, elevator doors, the stairwell's grille, gate and window |
+| P7 | a block's front door |
+| P9 | straight and spiral stairs, attic hatch and ladder, garage door and contents |
+| P10 | double doors, the wide arch, glass walls, the grand staircase, the U-turns for 4 m storeys, short stairs and a ramp for skybridges, contents of the mansion's rooms |
