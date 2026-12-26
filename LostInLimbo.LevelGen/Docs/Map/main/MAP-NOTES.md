@@ -243,12 +243,12 @@ DONE:
 - **02: placeholder builder.** Starts with entity types and collision (D10). One hardcoded room, realized very simply into `debug.*` pieces.
 - **03: editor app.** The Stride editor spawns the placeholder room from its pieces (debug meshes, lights, area overlays) and redraws only changed chunks as generation steps.
 - **03a: map work before 04.** Stacking first: entities standing on other entities' surfaces; then bodies clear of boundary thickness, stair shapes and walking paths. Additionally, various map geometry issues and visualization.
-
-TODO:
 - **04: theme catalog and realization.** *(Done 2026-12-24.)* `Thm*` data, selection by tags and weights, and the pass turning geometry into asset keys.
    - Final-step check: every playable leaf resolves to a non-zero theme, and every resolved (theme, subtheme, zone) exists in the catalog (`MapCatalogChecks`).
    - The catalog provides default finishes per surface role and for solid masses (used where a visible finish is 0).
    - Between two themes, interior surfaces belong to their own side; structure, openings and exterior surfaces to the dominant path. Seams and thresholds cover the lines where two looks meet. Bigger transitions are left to the morphers (07+).
+
+TODO:
 - **05: builder framework.** `AMapBuilder` recursion, builder selection per area, planned passages, step-by-step expansion with valid output after each step. Also features (like stairs), elevator shafts (sealed or empty; working elevators later), multiple storeys.
 - **06: map validator.** Reachability on the real grid (crossing portals through the portal index); map ↔ graph consistency (nodes ↔ areas, edges ↔ passages, conditions ↔ locks, POIs ↔ entities). Rules that follow from free node interpretation (D5):
    - no live area is still `Planned` or `Building` after the last step;
