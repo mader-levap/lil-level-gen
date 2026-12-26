@@ -173,6 +173,23 @@ public sealed class DrawnFitTests
       Assert.True(Near(fit.Shift, -0.2f), $"Fallback shift {fit.Shift}.");
     }
 
+    [Theory]
+    [InlineData(0.8f, 0.1f, 0f, 0.9f, 0.1f)] // centered, it would shift 0.225 m, past plane 1
+    [InlineData(0.1f, 0.8f, 0.1f, 1f, -0.1f)] // centered, it would shift −0.225 m, past plane 0
+    [InlineData(0.8f, 0.1f, 0f, 1f, 0f)] // fills both cells' width: no room to move
+    public void FitAxis_InfeasibleBoxThatFitsBetweenThePlanes_StaysBetweenThem(float thicknessAtZero, float thicknessAtOne, float min, float max, float shift)
+    {
+      // Arrange: Walls of different thickness on planes 0 and 1, too little between their surfaces.
+      var limits = new AxisLimits(WalledSide(0f, thicknessAtZero, -1), WalledSide(1f, thicknessAtOne, 1));
+
+      // Act: Fit the box.
+      var fit = FitAxis(min, max, min, max, limits);
+
+      // Assert: Refused; the fallback is as near to centered as the hard limits allow.
+      Assert.False(fit.Feasible, "A box wider than the soft limits must be infeasible.");
+      Assert.True(Near(fit.Shift, shift), $"Fallback shift {fit.Shift}, expected {shift}.");
+    }
+
     [Fact]
     public void CheckFixed_MountAxis_ChecksOnlyTheFarSide()
     {
@@ -222,6 +239,42 @@ public sealed class DrawnFitTests
       // Assert: Refused, named by the wall on plane X = 3.
       Assert.False(fit.Feasible, "A 1 m body can't fit between two walls 1 m apart without an inner box.");
       Assert.Equal(new LilFaceRef(new LilPoint(3, 1, 0), EnDimension.X), fit.LimitingFace);
+    }
+
+    [Fact]
+    public void Of_FullWidthBodyHungFromTheCeilingInTheCorridor_IsInfeasibleAtTheMinimumWall()
+    {
+      // Arrange: The 1 m crate under the ceiling of the 1 m corridor.
+      var editor = CreateEditor(3);
+      var crate = Detached(Crate, new Vector3(3.5f, 1.5f, 2.5f), new LilPoint(3, 1, 2), EnMount.Ceiling);
+
+      // Act: Fit the crate.
+      var fit = Of(editor.Map, crate);
+
+      // Assert: Its mount doesn't matter beside it: named by the wall on plane X = 3, as on the floor.
+      Assert.False(fit.Feasible, "A 1 m body can't fit between two walls 1 m apart without an inner box.");
+      Assert.Equal(new LilFaceRef(new LilPoint(3, 1, 2), EnDimension.X), fit.LimitingFace);
+    }
+
+    [Theory]
+    [InlineData(EnMount.Floor, 1)]
+    [InlineData(EnMount.Ceiling, 0)]
+    public void Of_BodyTooTallForItsStorey_IsInfeasibleAtTheFarSideOfItsMount(EnMount mount, int limitingPlane)
+    {
+      // Arrange: A 0.9 m high body on the floor or under the ceiling of a storey with 0.75 m between its slabs.
+      var editor = CreateEditor(1);
+      var tall = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.tall", BoxMin = new Vector3(-0.3f, -0.3f, 0f), BoxMax = new Vector3(0.3f, 0.3f, 0.9f), Occupancy = EnOccupancy.Body,
+      });
+      var body = Detached(tall, new Vector3(1.5f, 1.5f, mount == EnMount.Floor ? 0f : 0.1f), new LilPoint(1, 1, 0), mount);
+
+      // Act: Fit the body.
+      var fit = Of(editor.Map, body);
+
+      // Assert: It doesn't move off its mount, so the other slab is in its way.
+      Assert.False(fit.Feasible, "A body higher than the storey's clear height must be refused.");
+      Assert.Equal(new LilFaceRef(new LilPoint(1, 1, limitingPlane), EnDimension.Z), fit.LimitingFace);
     }
 
     [Fact]
@@ -637,6 +690,10 @@ public sealed class DrawnFitTests
       // Assert: Both sides are free and end at the frame, or at the wall's surface.
       Assert.True(Near(framed.Min.Soft, 0.095f) && Near(framed.Max.Soft, 2.905f), $"Framed {framed.Min.Soft}..{framed.Max.Soft}.");
       Assert.True(Near(plain.Min.Soft, 0.075f) && Near(plain.Max.Soft, 2.925f), $"Plain {plain.Min.Soft}..{plain.Max.Soft}.");
+
+      // Assert: The surface is the bare wall's in both.
+      foreach (var limits in new[] { framed, plain })
+        Assert.True(Near(limits.Min.Surface, 0.075f) && Near(limits.Max.Surface, 2.925f), $"Surfaces {limits.Min.Surface}..{limits.Max.Surface}.");
     }
 
     [Theory]
@@ -948,6 +1005,41 @@ public sealed class DrawnFitTests
       // Assert: Refused at the wall it doesn't hang on.
       var far = new LilFaceRef(new LilPoint(mount == EnMount.XMinus ? 1 : 0, 0, 0), EnDimension.X);
       Assert.True(!fit.Feasible && fit.LimitingFace == far, $"Feasible {fit.Feasible}, face {fit.LimitingFace}.");
+    }
+
+    [Theory]
+    [InlineData(EnMount.XMinus)]
+    [InlineData(EnMount.YMinus)]
+    public void DrawnBox_LadderAsWideAsItsCellButShallow_StandsOnItsWallsSurface(EnMount mount)
+    {
+      // Arrange: A 1 m wide, 0.15 m deep ladder on a 0.5 m wall: it fills its box along the wall only.
+      var axis = MountAxis(mount);
+      var editor = Hall(axis, ThickWall, 0f);
+
+      // Act: Its drawn box.
+      var (low, high) = DrawnBox(editor.Map, SizedLadder(mount, 0f, 1f));
+
+      // Assert: Off the wall by half its thickness; one axis it doesn't fill is enough to move it there.
+      Assert.True(Near(Get(low, axis), 0.25f) && Near(Get(high, axis), 0.4f), $"Drawn {low}..{high}.");
+    }
+
+    [Fact]
+    public void OfFeature_SizedLadderFittingOnNeitherAxis_NamesTheFaceAcrossXFirst()
+    {
+      // Arrange: 0.5 m walls on planes 0 and 1 of both axes; a ladder too deep and too wide for the shaft.
+      var editor = Hall(EnDimension.X, ThickWall, ThickWall);
+      var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "thick.y", Kind = EnBoundaryKind.Wall, Thickness = ThickWall, Flags = EnBoundaryFlags.BlocksMovement,
+      });
+      foreach (var plane in new[] { 0, 1 })
+        editor.FillFaces(Helpers.TestMaps.Stairs.Space, new LilFaceRect(EnDimension.Y, plane, 0, 0, 1, 3), new LilFace(thick, 0, 0, 0));
+
+      // Act: Fit the ladder.
+      var fit = OfFeature(editor.Map, SizedLadder(EnMount.XMinus, 0.1f, 0.9f, 0.6f));
+
+      // Assert: The first axis that doesn't fit is named: the wall it doesn't hang on.
+      Assert.True(!fit.Feasible && fit.LimitingFace == new LilFaceRef(new LilPoint(1, 0, 0), EnDimension.X), $"Face {fit.LimitingFace}.");
     }
 
     /// <summary>A two-cell ladder in column (0, 0), from min to max along its wall.</summary>

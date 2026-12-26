@@ -517,6 +517,43 @@ public sealed class CnfProcOptsTests
       opts.Validate();
     }
 
+    [Theory]
+    [InlineData(EnRelSizeCurve.Geometric, 3, 50_000f)]
+    [InlineData(EnRelSizeCurve.Geometric, 3, float.MaxValue)]
+    [InlineData(EnRelSizeCurve.Linear, 2, 3e9f)]
+    public void NodeRelSize_WithGrowthPastInt_ThrowsArgumentOutOfRangeException(EnRelSizeCurve curve, int steps, float growth)
+    {
+      // Arrange: Growth that takes the last step past the int range, or past float.
+      var opts = CnfProcNodeRelSizeOpt.Default with { Curve = curve, Steps = steps, Growth = growth };
+
+      // Act/Assert: Rejected naming the growth, also when the values are prepared without validating first.
+      Assert.Throws<ArgumentOutOfRangeException>("Growth", () => opts.Validate());
+      Assert.Throws<ArgumentOutOfRangeException>("Growth", () => opts.Prepare());
+    }
+
+    [Theory]
+    [InlineData(EnRelSizeCurve.Geometric, 1f)]
+    [InlineData(EnRelSizeCurve.Geometric, 0.5f)]
+    [InlineData(EnRelSizeCurve.Linear, 0f)]
+    public void NodeRelSize_WithGrowthTooSmallForDistinctSteps_ThrowsArgumentException(EnRelSizeCurve curve, float growth)
+    {
+      // Arrange: Growth with which the steps stay the same or shrink.
+      var opts = CnfProcNodeRelSizeOpt.Default with { Curve = curve, Steps = 3, Growth = growth };
+
+      // Act/Assert: Rejected, because every step must be larger than the one before.
+      Assert.Throws<ArgumentException>("Growth", () => opts.Validate());
+    }
+
+    [Fact]
+    public void NodeRelSize_WithOneStep_IgnoresGrowth()
+    {
+      // Arrange: A single step, which has nothing to grow, with a useless growth.
+      var opts = CnfProcNodeRelSizeOpt.Default with { Steps = 1, Growth = float.NaN };
+
+      // Act/Assert: Accepted, with the smallest size as the only one.
+      Assert.Equal([opts.MinSize], opts.Prepare());
+    }
+
     [Fact]
     public void NodeRelSize_WithNegativeGrowth_ThrowsArgumentOutOfRangeException()
     {

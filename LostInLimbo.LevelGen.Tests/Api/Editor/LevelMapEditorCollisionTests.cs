@@ -380,6 +380,51 @@ public sealed class LevelMapEditorCollisionTests
     }
 
     [Fact]
+    public void FindEntityConflicts_SolidAnchor_SaysSo()
+    {
+      // Arrange: The lamp's cell filled.
+      var editor = NewRoom();
+      editor.SetCell(Space, LampSpec.Anchor, LilCell.Solid());
+
+      // Act: Ask about the lamp.
+      var issues = editor.FindEntityConflicts(LampSpec);
+
+      // Assert: The anchor comes first, and only once.
+      var issue = Assert.Single(issues, issue => issue.Code == EnIssueCode.MapEntityAnchorInvalid);
+      Assert.True(ReferenceEquals(issues[0], issue) && issue.Message.Contains("is solid", StringComparison.Ordinal), $"First: {issues[0].Message}");
+    }
+
+    [Fact]
+    public void AddAndRemoveEntity_InASecondSpace_CollideThereOnly_AndStampItsChunk()
+    {
+      // Arrange: A second space, owned and floored like the hall.
+      var editor = NewRoom();
+      var other = editor.AddSpace();
+      editor.FillOwners(other, new LilBox(new LilPoint(0, 0, 0), new LilPoint(4, 4, 1)), editor.AddArea(new LilAreaSpec { SpaceId = other }));
+      editor.FillFaces(other, new LilFaceRect(EnDimension.Z, 0, 0, 0, 4, 4), new LilFace(TestMaps.HallGarden.Slab, 0, 0, 0));
+      var there = LampSpec with { SpaceId = other };
+      editor.AddEntity(LampSpec);
+      var revision = editor.BeginRevision();
+
+      // Act: The same place in the second space, twice.
+      var lamp = editor.AddEntity(there);
+      var second = editor.FindEntityConflicts(there);
+
+      // Assert: Only the lamp of that space is in the way, and only that space is stamped.
+      AssertSingle(second, EnIssueCode.MapEntityOverlap, LilIssueSubject.Entity(lamp), LilIssueSubject.Cell(other, LampSpec.Anchor));
+      Assert.Empty(editor.Map.Spaces[0].ChunksChangedSince(revision - 1));
+      Assert.Equal([new LilPoint(0, 0, 0)], editor.Map.Spaces[other - 1].ChunksChangedSince(revision - 1));
+
+      // Act: Remove it in the next revision.
+      revision = editor.BeginRevision();
+      editor.RemoveEntity(lamp);
+
+      // Assert: The place is free again and its chunk stamped.
+      Assert.Empty(editor.FindEntityConflicts(there));
+      Assert.Equal([new LilPoint(0, 0, 0)], editor.Map.Spaces[other - 1].ChunksChangedSince(revision - 1));
+    }
+
+    [Fact]
     public void FindEntityConflicts_PoiThenOverlap()
     {
       // Arrange: A POI chest (a lamp-sized body) realized; a second entity realizing the same POI at the same spot.

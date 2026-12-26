@@ -1,0 +1,99 @@
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
+
+namespace LostInLimbo.LevelGen.Tests.Generator.Map.Realizers.Pieces;
+
+/// <summary>Tests of <see cref="OpeningParts"/>: which asset stands in for a chosen one in a joined row or a mirrored opening.</summary>
+public sealed class OpeningPartsTests
+{
+  /// <summary>
+  /// A window "w" with parts "l", "m" and "r" and the twin "w2". Each part has a twin of its own, named with a 2, except the
+  /// ones left out.
+  /// </summary>
+  private static Dictionary<string, ThmAsset> Assets(string withoutTwin = "", string missing = "")
+  {
+    var assets = new Dictionary<string, ThmAsset>
+    {
+      ["w"] = new() { Mirror = "w2", Parts = new ThmOpeningParts { Left = "l", Middle = "m", Right = "r" } }, ["plain"] = new(),
+    };
+    foreach (var part in new[] { "l", "m", "r" })
+      if (part != missing) assets.Add(part, new ThmAsset { Mirror = part == withoutTwin ? null : part + "2" });
+    return assets;
+  }
+
+  [Theory]
+  [InlineData(false, true, false, "l")]
+  [InlineData(true, true, false, "m")]
+  [InlineData(true, false, false, "r")]
+  [InlineData(false, true, true, "r")]
+  [InlineData(true, true, true, "m")]
+  [InlineData(true, false, true, "l")]
+  public void Standing_InARow_IsThePartAtThatEnd(bool joinedMin, bool joinedMax, bool isTurned, string expected)
+  {
+    // Act: The asset of an opening joined on the given sides.
+    var key = OpeningParts.Standing(Assets(), "w", new JoinedSides(joinedMin, joinedMax), isTurned, isMirrored: false);
+
+    // Assert: Left at the minimum end; turned round, the ends swap.
+    Assert.True(key == expected, $"Got {key}, expected {expected}.");
+  }
+
+  [Theory]
+  [InlineData(false, true, "r2")]
+  [InlineData(true, true, "m2")]
+  [InlineData(true, false, "l2")]
+  public void Standing_InAMirroredRow_IsTheTwinOfTheOppositePart(bool joinedMin, bool joinedMax, string expected)
+  {
+    // Act: The same row, mirrored.
+    var key = OpeningParts.Standing(Assets(), "w", new JoinedSides(joinedMin, joinedMax), isTurned: false, isMirrored: true);
+
+    // Assert: The mirror image of the whole row.
+    Assert.True(key == expected, $"Got {key}, expected {expected}.");
+  }
+
+  [Theory]
+  [InlineData("l", "")]
+  [InlineData("m", "")]
+  [InlineData("r", "")]
+  [InlineData("", "l")]
+  [InlineData("", "m")]
+  [InlineData("", "r")]
+  public void Standing_InAMirroredRow_WithOnePartThatHasNoTwin_LeavesTheWholeRow(string withoutTwin, string missing)
+  {
+    // Arrange: One part without a twin, or missing from the table.
+    var assets = Assets(withoutTwin, missing);
+
+    // Act: Both ends and the middle.
+    var keys = new[] { new JoinedSides(false, true), new JoinedSides(true, true), new JoinedSides(true, false) }
+      .Select(joined => OpeningParts.Standing(assets, "w", joined, isTurned: false, isMirrored: true));
+
+    // Assert: No part is mirrored on its own.
+    Assert.Equal(["l", "m", "r"], keys);
+  }
+
+  [Theory]
+  [InlineData("w", false, false, "w")]
+  [InlineData("w", false, true, "w2")]
+  [InlineData("plain", false, true, "plain")]
+  [InlineData("plain", true, false, "plain")]
+  [InlineData("unknown", true, true, "unknown")]
+  public void Standing_AloneOrWithoutParts_IsTheAssetOrItsTwin(string chosen, bool isJoined, bool isMirrored, string expected)
+  {
+    // Act: The asset of an opening that is alone, or joined although its asset has no parts.
+    var key = OpeningParts.Standing(Assets(), chosen, new JoinedSides(false, isJoined), isTurned: false, isMirrored);
+
+    // Assert: Mirrored, its twin; without one, or unknown, itself.
+    Assert.True(key == expected, $"{chosen}: got {key}, expected {expected}.");
+  }
+
+  [Fact]
+  public void FrameInPlane_TurnedRound_SwapsOnlyLeftAndRight()
+  {
+    // Arrange: A frame of four widths.
+    var frame = new LilInset(1f, 2f, 3f, 4f);
+
+    // Act/Assert: Bottom and top stay.
+    Assert.Equal(frame, OpeningParts.FrameInPlane(frame, isTurned: false));
+    Assert.Equal(new LilInset(3f, 2f, 1f, 4f), OpeningParts.FrameInPlane(frame, isTurned: true));
+  }
+}

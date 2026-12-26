@@ -9,6 +9,7 @@ using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
@@ -259,6 +260,12 @@ public sealed class LevelGenSessionTests
     [InlineData("Edges")]
     [InlineData("Node")]
     [InlineData("Pois")]
+    [InlineData("Poi")]
+    [InlineData("Reach")]
+    [InlineData("OpenReach")]
+    [InlineData("Reach solutions")]
+    [InlineData("Edge")]
+    [InlineData("Conditions")]
     [InlineData("Condition")]
     [InlineData("Map")]
     [InlineData("Stats")]
@@ -277,8 +284,20 @@ public sealed class LevelGenSessionTests
         case "Edges": world.Graph = new() { Edges = null! }; reason = "Graph"; break;
         case "Node": world.Graph.Nodes.Add(null!); reason = "Graph"; break;
         case "Pois": world.Graph.Nodes[0] = world.Graph.Nodes[0] with { Pois = null! }; reason = "Graph"; break;
+        case "Poi": world.Graph.Nodes[0] = world.Graph.Nodes[0] with { Pois = [new LilPoi { Id = Guid.NewGuid(), Type = default }, null!] }; reason = "Graph"; break;
+        case "Reach": world.Graph.Nodes[0] = world.Graph.Nodes[0] with { Reach = null! }; reason = "Graph"; break;
+        case "OpenReach": world.Graph.Nodes[0] = world.Graph.Nodes[0] with { OpenReach = null! }; reason = "Graph"; break;
+        case "Reach solutions":
+          world.Graph.Nodes[0] = world.Graph.Nodes[0] with { Reach = new() { [Guid.NewGuid()] = [], [Guid.NewGuid()] = null! } };
+          reason = "Graph";
+          break;
+        case "Edge": world.Graph.Edges.Add(null!); reason = "Graph"; break;
+        case "Conditions":
+          world.Graph.Edges.Add(new LilEdge { Id = Guid.NewGuid(), From = Guid.NewGuid(), To = Guid.NewGuid(), Conditions = null! });
+          reason = "Graph";
+          break;
         case "Condition":
-          world.Graph.Edges.Add(new LilEdge { Id = Guid.NewGuid(), From = Guid.NewGuid(), To = Guid.NewGuid(), Conditions = [null!] });
+          world.Graph.Edges.Add(new LilEdge { Id = Guid.NewGuid(), From = Guid.NewGuid(), To = Guid.NewGuid(), Conditions = [new LilCondition { Type = EnConditionType.ReqSolution, RequiresPoi = Guid.NewGuid() }, null!] });
           reason = "Graph";
           break;
         case "Map": world.Map = null!; break;
@@ -1175,6 +1194,25 @@ public sealed class LevelGenSessionTests
       Assert.True(clearedAfterStop, "Clear was refused.");
       Assert.Equal(EnGenResult.None, _session.Status().Result);
       Assert.Null(_session.World());
+    }
+
+    [Fact]
+    public void Clear_WhenTheRunDoesNotStopWithinTheTimeout_ReturnsFalseAndKeepsState()
+    {
+      // Arrange: The clear comes while the run is claimed but its thread isn't started, so it can't stop meanwhile.
+      bool? cleared = null;
+      _session.BeforeThreadStartTestHook = () => cleared = _session.Clear(TimeSpan.FromMilliseconds(50));
+
+      // Act: Start a run.
+      var started = _session.Start(EnRunKind.All, Config(), DebugThemeCatalog.Shared);
+      _session.BeforeThreadStartTestHook = null;
+
+      // Assert: Nothing was cleared, and the run is still this session's.
+      Assert.True(started, "Start was refused.");
+      Assert.True(cleared == false, $"Clear should give up: {cleared}.");
+      WaitForTerminal(_session);
+      Assert.NotEqual(EnGenResult.None, _session.Status().Result);
+      Assert.NotNull(_session.World());
     }
 
     [Fact]

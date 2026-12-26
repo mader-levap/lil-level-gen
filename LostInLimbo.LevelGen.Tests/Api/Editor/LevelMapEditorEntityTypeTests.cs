@@ -78,6 +78,8 @@ public sealed class LevelMapEditorEntityTypeTests
     public static TheoryData<LilEntityTypeSpec> ConflictingSpecs => new()
     {
       Lamp with { BoxMax = new Vector3(0.2f, 0.2f, 1.8f) },
+      Lamp with { BoxMax = new Vector3(0.2f, 0.2f, 1.8f), InnerMax = Lamp.BoxMax },
+      Lamp with { BoxMin = new Vector3(-0.3f, -0.2f, 0f), InnerMin = Lamp.BoxMin },
       Lamp with { BoxMin = new Vector3(-0.3f, -0.2f, 0f) },
       Lamp with { Occupancy = EnOccupancy.Surface | EnOccupancy.Body },
       Lamp with { RestFaces = EnRestFaces.Bottom | EnRestFaces.Top },

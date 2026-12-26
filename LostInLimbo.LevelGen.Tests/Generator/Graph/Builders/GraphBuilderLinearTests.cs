@@ -1220,6 +1220,46 @@ public sealed class GraphBuilderLinearTests
       Assert.Contains(secretCounts, count => count < 2);
     }
 
+    [Fact]
+    public void Build_WithReserveChanceOne_UsesEverySlotSecretsDoNotNeed()
+    {
+      // Arrange/Act: Saturating extras over many seeds, with two secrets to reserve for. An extra takes two of an even number of slots.
+      var freeSlots = Enumerable.Range(0, 60).Select(seed => BuildSaturated(seed, 1f, secretAmount: 2))
+        .Select(graph => graph.Nodes.Count(node => !node.Secret) * 3 - 2 * graph.Edges.Count(edge => !edge.Secret)).ToList();
+
+      // Assert: Two are always left, and never more just to be safe: some runs go down to exactly two.
+      Assert.Equal(2, freeSlots.Min());
+    }
+
+    [Fact]
+    public void Build_WithReserveChanceHalf_RollsOncePerGraph()
+    {
+      // Arrange: Eight secrets, so slots run short with room for several more extras.
+      const int seedCount = 300, moreExtras = 3;
+      var reserved = Enumerable.Range(0, seedCount).Max(seed => CountOrdinary(BuildSaturated(seed, 1f, secretAmount: 8)));
+
+      // Act: Count the graphs that go well past the point of the roll.
+      var pastCount = Enumerable.Range(0, seedCount).Count(seed => CountOrdinary(BuildSaturated(seed, 0.5f, secretAmount: 8)) >= reserved + moreExtras);
+      var freeCount = Enumerable.Range(0, seedCount).Count(seed => CountOrdinary(BuildSaturated(seed, 0f, secretAmount: 8)) >= reserved + moreExtras);
+
+      // Assert: One roll decides for the whole graph, so half of those that can go on do. A roll per extra would leave one in eight.
+      var share = pastCount / (double)freeCount;
+      Assert.True(share is > 0.35 and < 0.65, $"{share:P0} of the graphs went on after the roll, expected about half.");
+
+      static int CountOrdinary(LilGraph graph) => graph.Edges.Count(edge => !edge.Secret);
+    }
+
+    [Fact]
+    public void Build_Always_MakesEveryRelationshipAChokepoint()
+    {
+      // Act: Build a graph with extras and a secret.
+      var graph = BuildSaturated(1, 1f, secretAmount: 1);
+
+      // Assert: One physical opening for each.
+      Assert.True(graph.Edges.Count > 12, "The graph should have extras.");
+      Assert.All(graph.Edges, edge => Assert.True(edge.Chokepoint, $"Passage {edge.Id} should be a chokepoint."));
+    }
+
     /// <summary>Builds a Linear graph whose extras fill the low hard cap of 3.</summary>
     private static LilGraph BuildSaturated(int seed, float reserveChance, int secretAmount)
     {

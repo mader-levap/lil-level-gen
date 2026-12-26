@@ -42,6 +42,24 @@ public sealed class AssetRulesTests
     Assert.False(AssetRules.ContinuesFloors(new ThmAsset()));
   }
 
+  [Theory]
+  [InlineData(new[] { 0, 0, 1, 1 }, true)] // several slots of one floor change nothing
+  [InlineData(new[] { 0, 1, 0, 1 }, true)]
+  [InlineData(new[] { 1, 1 }, false)]
+  [InlineData(new[] { 1 }, false)]
+  [InlineData(new[] { 0 }, false)]
+  public void ContinuesFloors_WithAnyNumberOfSlots_NeedsBothFloors(int[] indices, bool expected)
+  {
+    // Arrange: A threshold whose slots read the materials of these floors.
+    var threshold = new ThmAsset
+    {
+      MaterialSlots = indices.Select((index, slot) => new ThmMaterialSlot { Slot = $"slot{slot}", From = EnThmMaterialSource.Piece, Index = index }).ToArray(),
+    };
+
+    // Act/Assert: Each floor counts, however often it is read.
+    Assert.Equal(expected, AssetRules.ContinuesFloors(threshold));
+  }
+
   [Fact]
   public void KindOf_GivesEveryRoleAKind()
   {

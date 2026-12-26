@@ -107,7 +107,18 @@ public sealed class LevelMapEditorGeometryTests
       EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.SetFace(1, plain, new LilFace(1, 0, 0, 1)));
       EditorAssert.Rejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetFace(1, plain, new LilFace(2, 0, 0, 0)));
       EditorAssert.Rejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetFace(1, plain, new LilFace(1, 0, 2, 0)));
+      EditorAssert.Rejected<ArgumentOutOfRangeException>(editor.Map, () => editor.SetFace(1, plain, new LilFace(1, 2, 0, 0)));
       EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.FillFaces(1, new LilFaceRect(EnDimension.X, 0, -1, 0, 3, 1), new LilFace(1, 0, 0, 0)));
+
+      // Act/Assert: The same for a rect of plain faces, also where there is no chunk yet.
+      foreach (var x in new[] { 5, 5 + 4 * ChunkAddressing.ChunkSizeX })
+      {
+        var rect = new LilFaceRect(EnDimension.X, x, 0, 0, 2, 1);
+        EditorAssert.Rejected<ArgumentException>(editor.Map, () => editor.FillFaces(1, rect, new LilFace(1, 0, 0, 1)));
+        EditorAssert.Rejected<ArgumentOutOfRangeException>(editor.Map, () => editor.FillFaces(1, rect, new LilFace(2, 0, 0, 0)));
+        EditorAssert.Rejected<ArgumentOutOfRangeException>(editor.Map, () => editor.FillFaces(1, rect, new LilFace(1, 2, 0, 0)));
+        EditorAssert.Rejected<ArgumentOutOfRangeException>(editor.Map, () => editor.FillFaces(1, rect, new LilFace(1, 0, 2, 0)));
+      }
 
       // Act: Changing finishes while keeping the opening is allowed.
       editor.SetFace(1, cut, new LilFace(1, 1, 1, 1));

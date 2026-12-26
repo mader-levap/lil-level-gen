@@ -659,6 +659,45 @@ public sealed class GraphMetadataTests
     }
 
     [Fact]
+    public void Generate_AfterAStartIsGone_DropsItsEntries()
+    {
+      // Arrange: The spec graph with metadata; then its first start POI is taken away.
+      var graph = CreateSpecGraph();
+      new GraphMetadata(graph).Generate();
+      graph.Nodes[0].Pois.Clear();
+
+      // Act: Run the pass again.
+      new GraphMetadata(graph).Generate();
+
+      // Assert: Only the other start has entries.
+      Assert.Empty(graph.Nodes[0].Reach);
+      AssertReach(graph.Nodes[1], (12, []));
+      AssertReach(graph.Nodes[3], (12, [13]));
+      AssertOpenReach(graph.Nodes[1], 12);
+    }
+
+    [Fact]
+    public void Generate_WithKeysFoundInDescendingIdOrder_ListsThemAscending()
+    {
+      // Arrange: A corridor where the key with the highest id comes first, before a passage that needs all three.
+      var graph = new LilGraph
+      {
+        Nodes =
+        [
+          Node(1, Poi(11, EnPoiType.Start), Poi(33, EnPoiType.Solution)), Node(2, Poi(32, EnPoiType.Solution)), Node(3, Poi(31, EnPoiType.Solution)),
+          Node(4, Poi(14, EnPoiType.Exit)),
+        ],
+        Edges = [Edge(1, 1, 2), Edge(2, 2, 3), Edge(3, 3, 4, conditions: [Condition(33), Condition(32), Condition(31)])],
+      };
+
+      // Act: Generate the metadata.
+      new GraphMetadata(graph).Generate();
+
+      // Assert: Listed by id, not in the order they are found.
+      AssertReach(graph.Nodes[3], (11, [31, 32, 33]));
+    }
+
+    [Fact]
     public void Generate_WithReversedEdgeOrder_ProducesIdenticalReach()
     {
       // Arrange: The same spec graph with its edge list in reverse order.

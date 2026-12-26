@@ -225,6 +225,24 @@ public sealed class GraphValidatorTests
     }
 
     [Fact]
+    public void Validate_EdgeFromMissingNode_Fails()
+    {
+      // Arrange: Edge whose source node does not exist.
+      var graph = new LilGraph
+      {
+        Nodes = [Node(1, Poi(10, EnPoiType.Start), Poi(11, EnPoiType.Exit))],
+        Edges = [Edge(100, from: 999, to: 1)],
+      };
+
+      // Act: Validate the graph with a dangling start.
+      var result = Validate(graph);
+
+      // Assert: Failure naming the edge and the missing node.
+      IssueAssert.Failure(result);
+      IssueAssert.SingleError(result, EnIssueCode.EdgeMissingNode, $"Edge {Id(100)} references missing node {Id(999)}.");
+    }
+
+    [Fact]
     public void Validate_EdgeConnectingNodeToItself_Fails()
     {
       // Arrange: Self-loop edge on an otherwise valid node.
@@ -1813,6 +1831,34 @@ public sealed class GraphValidatorTests
     }
 
     [Fact]
+    public void Validate_DisallowedDeadEndHoldingUnusedSolution_DoesNotBlameTheSolution()
+    {
+      // Arrange: The dead end holds a solution, but no passage asks for it.
+      var graph = new LilGraph
+      {
+        Nodes =
+        [
+          Node(1, Poi(10, EnPoiType.Start)),
+          Node(2, Poi(11, EnPoiType.Exit)),
+          Node(3, Poi(12, EnPoiType.Solution)),
+        ],
+        Edges =
+        [
+          Edge(100, from: 1, to: 2),
+          Edge(101, from: 1, to: 3, EnPassageDirection.OneWay),
+        ],
+      };
+
+      // Act: Validate with dead ends disallowed.
+      var result = Validate(graph, CnfValidGraphOpt.DefEnabled with { AllowOneWayDeadEnds = false });
+
+      // Assert: The passage is the problem; losing the solution costs nothing.
+      IssueAssert.Failure(result);
+      Assert.Contains(result.Issues, issue => issue.Code == EnIssueCode.OneWayPointOfNoReturn);
+      Assert.DoesNotContain(result.Issues, issue => issue.Code == EnIssueCode.SolutionTrapped);
+    }
+
+    [Fact]
     public void Validate_SolvableGateInsideDisallowedDeadEnd_Fails()
     {
       // Arrange: Start holds the key, a one-way leads into an empty dead end containing a
@@ -1947,11 +1993,14 @@ public sealed class GraphValidatorTests
     private static string StrandedMessage(int poi, int passage) =>
       $"Solution POI {Id(poi)} can be left behind one-way passage {Id(passage)}; the far side needs it to finish.";
 
-    [Fact]
-    public void Validate_KeyLeftBeforeOneWayTowardExit_Fails()
+    [Theory]
+    [InlineData(3, 4)]
+    [InlineData(4, 3)]
+    public void Validate_KeyLeftBeforeOneWayTowardExit_Fails(int doorFrom, int doorTo)
     {
       // Arrange: Start <-> key room; start -> one-way -> hall <-[key]-> exit. A player who
-      // crosses the one-way before visiting the key room can never open the exit.
+      // crosses the one-way before visiting the key room can never open the exit, whichever
+      // end of the two-way door they stand at.
       var graph = new LilGraph
       {
         Nodes =
@@ -1965,7 +2014,7 @@ public sealed class GraphValidatorTests
         [
           Edge(100, from: 1, to: 2),
           Edge(101, from: 1, to: 3, EnPassageDirection.OneWay),
-          Edge(102, from: 3, to: 4, conditions: [Condition(12)]),
+          Edge(102, from: doorFrom, to: doorTo, conditions: [Condition(12)]),
         ],
       };
 
@@ -2007,6 +2056,66 @@ public sealed class GraphValidatorTests
       // Assert: The key of the goal door is stranded.
       IssueAssert.Failure(result);
       IssueAssert.FirstError(result, EnIssueCode.SolutionStranded, StrandedMessage(12, 101));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Validate_KeyOfOptionalFarSideDoorLeftBehind_Succeeds(bool allowDeadEnds)
+    {
+      // Arrange: The exit beyond the one-way is open; the key left on the near side opens only an
+      // optional treasure room.
+      var graph = CreateOptionalFarSideDoor();
+
+      // Act: Validate the graph.
+      var result = Validate(graph, CnfValidGraphOpt.DefEnabled with { AllowOneWayDeadEnds = allowDeadEnds });
+
+      // Assert: The level can be finished without the key.
+      IssueAssert.Success(result);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Validate_GoalAndUnneededKeyLeftBehind_ReportsOnlyTheGoal(bool allowDeadEnds)
+    {
+      // Arrange: Same graph, with a mandatory goal next to the key.
+      var graph = CreateOptionalFarSideDoor();
+      graph.Nodes[1].Pois.Add(Poi(14, EnPoiType.Goal));
+
+      // Act: Validate the graph.
+      var result = Validate(graph, CnfValidGraphOpt.DefEnabled with { AllowOneWayDeadEnds = allowDeadEnds });
+
+      // Assert: The goal is what gets stranded; the far side does not need the key.
+      IssueAssert.Failure(result);
+      IssueAssert.SingleError(result, EnIssueCode.GoalStranded, $"Goal POI {Id(14)} is stranded behind one-way passage {Id(101)}.");
+    }
+
+    /// <summary>
+    /// Start 1 with key room 2; one-way 101 to hall 3 with the open exit 4 and the optional
+    /// treasure room 5, whose door needs the key.
+    /// </summary>
+    /// <returns>The graph.</returns>
+    private static LilGraph CreateOptionalFarSideDoor()
+    {
+      return new LilGraph
+      {
+        Nodes =
+        [
+          Node(1, Poi(10, EnPoiType.Start)),
+          Node(2, Poi(12, EnPoiType.Solution)),
+          Node(3),
+          Node(4, Poi(11, EnPoiType.Exit)),
+          Node(5, Poi(13, EnPoiType.OptionalGoal)),
+        ],
+        Edges =
+        [
+          Edge(100, from: 1, to: 2),
+          Edge(101, from: 1, to: 3, EnPassageDirection.OneWay),
+          Edge(102, from: 3, to: 4),
+          Edge(103, from: 3, to: 5, conditions: [Condition(12)]),
+        ],
+      };
     }
 
     [Fact]

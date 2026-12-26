@@ -181,6 +181,38 @@ public sealed class ObstacleStateTests
     Assert.Throws<InvalidOperationException>(() => state.TryPlaceObstacle([2], null, out _, allowOneWay: true));
   }
 
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void TryPlaceObstacle_UsesNodesBehindObstaclesThatCanBeSolved(bool placedByState)
+  {
+    var solutionNodes = new HashSet<int>();
+    for (var seed = 0; seed < 30; seed++)
+    {
+      // Arrange: Chain 1 - 2 - 3 - 4 already locked at the start, its solution in node 1: by an
+      // obstacle of this state, or by one the graph came with.
+      var graph = CreateLevel(4, 1, 4, Chain(4));
+      if (!placedByState)
+      {
+        graph.Nodes[0].Pois.Add(GraphTestCreate.Poi(900, EnPoiType.Solution));
+        graph.Edges[0].Conditions.Add(GraphTestCreate.Condition(900));
+      }
+
+      var state = new ObstacleState(graph, CnfProcObstaclePlacerOpt.Default, seed);
+      if (placedByState) Assert.True(state.TryPlaceObstacle([0], null, out _), "First obstacle was not placed.");
+
+      // Act: Lock the passage between 3 and 4.
+      Assert.True(state.TryPlaceObstacle([2], null, out var solutionNode), "Obstacle was not placed.");
+
+      // Assert: Still beatable.
+      GraphTestAssert.AssertBeatable(graph);
+      solutionNodes.Add(solutionNode);
+    }
+
+    // Assert: The player gets past the first obstacle, so the nodes behind it are used as well.
+    Assert.Equal([0, 1, 2], solutionNodes.Order());
+  }
+
   [Fact]
   public void ReopenPassage_RemovesOnlyTheConditionOfTheLastObstacle()
   {
@@ -209,7 +241,8 @@ public sealed class ObstacleStateTests
     var state = CreateState(graph);
 
     // Act/Assert: Nothing to reopen before the first obstacle.
-    Assert.Throws<InvalidOperationException>(() => state.ReopenPassage(0));
+    var tooEarly = Assert.Throws<InvalidOperationException>(() => state.ReopenPassage(0));
+    Assert.Contains("No obstacle was placed", tooEarly.Message);
 
     // Act/Assert: A passage the last obstacle does not lock is rejected; nothing changes.
     Assert.True(state.TryPlaceObstacle([2], null, out _), "Obstacle on passage 2 was not placed.");

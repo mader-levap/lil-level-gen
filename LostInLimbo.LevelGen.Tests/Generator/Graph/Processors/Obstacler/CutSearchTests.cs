@@ -213,6 +213,37 @@ public sealed class CutSearchTests
     }
 
     [Fact]
+    public void FindCandidates_OrdersByCostBeforeDiscovery()
+    {
+      // Arrange: Chain 1 - 2 - 3 - 4 cheapest in the middle; the cut at the target is cheaper than
+      // the one at the source, but is discovered after it (by the source series).
+      var work = CreateWorkGraph(4, Chain(4));
+      long[] costs = [5, 2, 4];
+
+      // Act: Keep the last node away from the first.
+      var candidates = new CutSearch(work, DefaultMaxWidth).FindCandidates(0, 3, costs);
+
+      // Assert: Cheapest first.
+      Assert.Equal([2, 4, 5], candidates.Select(candidate => candidate.Cost));
+      Assert.Equal([[1], [2], [0]], LockSets(candidates));
+    }
+
+    [Fact]
+    public void FindCandidates_WithEqualCosts_OffersTheNarrowerCutFirst()
+    {
+      // Arrange: 1 - 2 by one passage, 2 - 3 by two that cost as much together; the pair is discovered first.
+      var work = CreateWorkGraph(3, new Passage(1, 2), new Passage(2, 3), new Passage(2, 3));
+      long[] costs = [6, 3, 3];
+
+      // Act: Keep node 3 away from node 1.
+      var candidates = new CutSearch(work, DefaultMaxWidth).FindCandidates(0, 2, costs);
+
+      // Assert: The single passage leads.
+      Assert.Equal([[0], [1, 2]], LockSets(candidates));
+      Assert.Equal(candidates[0].Cost, candidates[1].Cost);
+    }
+
+    [Fact]
     public void FindCandidates_WithParallelPassages_LocksThemTogetherAndRanksThemWider()
     {
       // Arrange: 1 - 2 by one passage, 2 - 3 by two parallel passages (one a chokepoint).

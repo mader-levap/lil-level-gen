@@ -363,6 +363,37 @@ public sealed class NotchFillersTests
     }
 
     [Fact]
+    public void ForVertex_TwoSlabsAroundACorner_TakesTheFinishOfTheNearerOne()
+    {
+      var (fillers, ties) = (0, 0);
+      for (var walls = 0; walls < 16; walls++)
+      for (var first = 0; first < 4; first++)
+      for (var second = first + 1; second < 4; second++)
+      {
+        // Arrange: One wall on X = 0, one on Y = 0, and slabs of two finishes in two of the four quadrants around the origin.
+        var scene = new Scene();
+        scene.Fill(new LilFaceRect(EnDimension.X, 0, (walls & 1) - 1, (walls >> 1 & 1) - 1, 1, 1), scene.ThinWall, scene.OutX, scene.InX);
+        scene.Fill(new LilFaceRect(EnDimension.Y, 0, (walls >> 2 & 1) - 1, (walls >> 3) - 1, 1, 1), scene.ThickWall, scene.OutY, scene.InY);
+        foreach (var (quadrant, finish) in new[] { (first, scene.Top), (second, scene.Bottom) })
+          scene.Fill(new LilFaceRect(EnDimension.Z, 0, (quadrant & 1) - 1, (quadrant >> 1) - 1, 1, 1), scene.SlabType, finish, finish);
+
+        // Act: Fillers of the vertex.
+        foreach (var filler in scene.Vertex(Origin))
+        {
+          // Assert: The slab with more sides in common with the filler; of two alike, the one at the lower Y, then X.
+          var own = (filler.Max.X > Tolerance ? 1 : 0) | (filler.Max.Y > Tolerance ? 2 : 0);
+          var (toFirst, toSecond) = (BitOperations.PopCount((uint)(own ^ first)), BitOperations.PopCount((uint)(own ^ second)));
+          var expected = toFirst <= toSecond ? scene.Top : scene.Bottom;
+          Assert.True(filler.Finishes == LilPieceMaterials.All(expected),
+            $"Walls {walls}, slabs {first} and {second}, filler {filler.Min}–{filler.Max}: {filler.Finishes}, expected {expected}.");
+          fillers++;
+          if (toFirst == toSecond) ties++;
+        }
+      }
+      Assert.True(fillers > ties && ties > 0, $"Both cases must occur: {fillers} fillers, {ties} between two slabs alike.");
+    }
+
+    [Fact]
     public void ForVertex_MiddleOfWallFloorEdge_GivesNothing()
     {
       // Arrange: A wall on x = 0 over y −1..1 on a floor reaching toward +X.

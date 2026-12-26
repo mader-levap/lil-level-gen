@@ -1,5 +1,6 @@
 using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Processors;
 using static LostInLimbo.LevelGen.Tests.Generator.Graph.GraphTestCreate;
 using static LostInLimbo.LevelGen.Tests.Generator.Graph.GraphTestSupport;
@@ -271,6 +272,47 @@ public sealed class ProcNodeStyleTests
       // Assert: Contiguity far above a random dump proves the fallback growth ran.
       var average = total / StatisticalSeedCount;
       Assert.True(average >= 0.6, $"Average contiguity {average:F3} is below the expected 0.6.");
+    }
+
+    [Theory]
+    [InlineData("secret")]
+    [InlineData("one way")]
+    [InlineData("conditional")]
+    public void Execute_BetweenTwoClusters_CrossesRestrictedRelationshipsLast(string kind)
+    {
+      // Arrange: Two clusters of ten nodes with ordinary passages inside, and a restricted one from every node to every node of the other.
+      const int clusterSize = 10, seedCount = 300;
+      var pureCount = 0;
+      for (var seed = 0; seed < seedCount; seed++)
+      {
+        var graph = CreateChainGraph(2 * clusterSize);
+        graph.Edges.RemoveAt(clusterSize - 1); // the passage between the clusters
+        for (var a = 0; a < clusterSize; a++)
+        {
+          for (var b = clusterSize; b < 2 * clusterSize; b++)
+          {
+            var (from, to) = (a + b) % 2 == 0 ? (a, b) : (b, a);
+            graph.Edges.Add(kind switch
+            {
+              "secret" => CreateEdge(from, to, secret: true),
+              "one way" => CreateEdge(from, to, direction: EnPassageDirection.OneWay),
+              _ => CreateEdge(from, to, conditions: [Condition(1)]),
+            });
+          }
+        }
+
+        // Act: Split it into two groups.
+        new ProcNodeStyle(graph, CnfProcNodeStyleOpt.Default with { GroupCount = 2 }, seed).Execute();
+
+        // Count the runs whose smaller group stays inside one cluster.
+        var smaller = Enumerable.Range(0, 2 * clusterSize).GroupBy(index => graph.Nodes[index].Style.Group).OrderBy(group => group.Count()).First();
+        if (smaller.Select(index => index / clusterSize).Distinct().Count() == 1) pureCount++;
+      }
+
+      // Assert: Groups that start in different clusters, about half of the runs, always keep to them; most others do too. If restricted
+      // passages were taken like the rest, only groups of a few nodes would.
+      var share = pureCount / (double)seedCount;
+      Assert.True(share > 0.6, $"The smaller group kept to one cluster in {share:P0} of the runs only.");
     }
 
     [Fact]

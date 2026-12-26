@@ -86,6 +86,35 @@ public sealed class LevelMapEditorOpeningTests
     }
 
     [Fact]
+    public void AddOpening_StoresTheDressingOfEachSide()
+    {
+      // Arrange: A door with a different dressing on each side.
+      var editor = NewEditor();
+
+      // Act: Add it.
+      var id = editor.AddOpening(Door with { DressingFront = "test.lock", DressingBack = "test.curtain" });
+
+      // Assert: Neither is lost or swapped.
+      var opening = editor.Map.Openings[id - 1];
+      Assert.Equal("test.lock", editor.Map.Strings[opening.DressingFront]);
+      Assert.Equal("test.curtain", editor.Map.Strings[opening.DressingBack]);
+    }
+
+    [Theory]
+    [InlineData("test.lock", null)]
+    [InlineData(null, "test.curtain")]
+    public void AddOpening_SecretWithADressing_Throws(string? front, string? back)
+    {
+      // Arrange: A secret door, which a dressing on either side would give away.
+      var editor = NewEditor();
+      var spec = Door with { Secret = true, DressingFront = front, DressingBack = back };
+
+      // Act/Assert: Rejected; without a dressing the same door is fine.
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(spec));
+      editor.AddOpening(spec with { DressingFront = null, DressingBack = null });
+    }
+
+    [Fact]
     public void AddOpening_AcrossTwoBoundaryTypes_Throws()
     {
       // Arrange: One face of the wall is glass.
@@ -173,6 +202,40 @@ public sealed class LevelMapEditorOpeningTests
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Inset = new LilInset(-0.1f, 0, 0, 0) }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Inset = new LilInset(float.NaN, 0, 0, 0) }));
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { PassageId = 3 }));
+    }
+
+    [Fact]
+    public void AddOpening_UndefinedFront_ThrowsArgumentException()
+    {
+      // Arrange: Editor with the wall.
+      var editor = NewEditor();
+
+      // Act/Assert: Rejected.
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { Front = (EnFaceSide)2 }));
+    }
+
+    [Theory]
+    [InlineData("Asset")]
+    [InlineData("DressingFront")]
+    [InlineData("DressingBack")]
+    public void AddOpening_BrokenAssetKey_ThrowsArgumentExceptionAndChangesNothing(string field)
+    {
+      // Arrange: A door with three keys the map doesn't have yet, one of them with broken Unicode.
+      var editor = NewEditor();
+      var spec = Door with { Asset = "door.new", DressingFront = "curtain.new", DressingBack = "shutter.new" };
+      const string broken = "door.\uD800";
+      spec = field switch
+      {
+        "Asset" => spec with { Asset = broken },
+        "DressingFront" => spec with { DressingFront = broken },
+        _ => spec with { DressingBack = broken },
+      };
+
+      // Act: Try to add it.
+      var error = EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(spec));
+
+      // Assert: The message names the field; the sound keys weren't added either.
+      Assert.True(error.Message.StartsWith(field, StringComparison.Ordinal), $"Message: {error.Message}");
     }
   }
 

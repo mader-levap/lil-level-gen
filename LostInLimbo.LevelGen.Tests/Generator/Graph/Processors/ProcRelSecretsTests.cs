@@ -414,6 +414,23 @@ public sealed class ProcRelSecretsTests
     }
 
     [Fact]
+    public void Execute_WithForcedNestingButFullSecrets_TakesOrdinaryHosts()
+    {
+      // Arrange: Secrets with one passage each, which their own entry takes.
+      var graph = CreateStartExitChainGraph(6);
+      var ordinaryIds = graph.Nodes.Select(node => node.Id).ToHashSet();
+      var options = CnfProcRelSecretsOpt.Default with { Amount = 3, ChanceSecretInSecret = 1f, MaxEdges = 1 };
+
+      // Act: Add three secrets with nesting forced.
+      new ProcRelSecrets(graph, options, Seed).Execute();
+
+      // Assert: No secret has room for another, so all stand behind ordinary nodes.
+      var secretEdges = graph.Edges.Where(edge => edge.Secret).ToList();
+      Assert.Equal(3, secretEdges.Count);
+      Assert.All(secretEdges, edge => Assert.Contains(edge.From, ordinaryIds));
+    }
+
+    [Fact]
     public void Execute_OverManySeeds_NeverExceedsMaxEdges()
     {
       for (var seed = 0; seed < StatisticalSeedCount; seed++)
@@ -703,7 +720,7 @@ public sealed class ProcRelSecretsTests
         Assert.Equal(EnPassageDirection.Bidirectional, exit.Direction);
         Assert.NotEqual(entry.From, exit.To);
         Assert.Contains(exit.To, originalNodeIds);
-        Assert.InRange(UndirectedDistance(graph, entry.From, exit.To), 1, 3);
+        Assert.InRange(UndirectedDistance(graph, entry.From, exit.To, secret), 1, 3);
       }
 
       // Assert: The added passages stay within every cap and the level stays winnable.
@@ -735,7 +752,7 @@ public sealed class ProcRelSecretsTests
       {
         var entry = Assert.Single(secretEdges, edge => edge.To == secret.Id);
         var exit = Assert.Single(secretEdges, edge => edge.From == secret.Id);
-        Assert.Equal(1, UndirectedDistance(graph, entry.From, exit.To));
+        Assert.Equal(1, UndirectedDistance(graph, entry.From, exit.To, secret));
       }
 
       // Assert: The tighter bound still respects every cap.
@@ -868,7 +885,7 @@ public sealed class ProcRelSecretsTests
         var secretEdges = graph.Edges.Where(edge => edge.Secret).ToList();
         var entry = Assert.Single(secretEdges, edge => edge.To == secret.Id);
         var exit = Assert.Single(secretEdges, edge => edge.From == secret.Id);
-        var distance = UndirectedDistance(graph, entry.From, exit.To);
+        var distance = UndirectedDistance(graph, entry.From, exit.To, secret);
         Assert.InRange(distance, 1, 3);
         if (distance == 1) nearCount++;
         else if (distance == 3) farCount++;
@@ -878,6 +895,35 @@ public sealed class ProcRelSecretsTests
       // must clearly outnumber the farthest one.
       Assert.True(nearCount > farCount,
         $"Distance 1 picked {nearCount} times vs distance 3 picked {farCount} times over {seedCount} seeds.");
+    }
+
+    [Fact]
+    public void Execute_WithForcedExit_PicksDistancesByLinearWeights()
+    {
+      // Arrange: A ring, where every host has two nodes at each distance; exits up to 3 passages away.
+      var options = CnfProcRelSecretsOpt.Default with { Amount = 1, ChanceTwoPassages = 1f, ChanceReturnToHost = 0f, MaxExitDistance = 3 };
+      const int seedCount = 1500;
+      var counts = new int[4];
+      for (var seed = 0; seed < seedCount; seed++)
+      {
+        var graph = CreateCycleGraph(10);
+
+        // Act: Add one secret with an exit.
+        new ProcRelSecrets(graph, options, seed).Execute();
+
+        // Measure: Distance between the host and the exit node along the ring.
+        var secretEdges = graph.Edges.Where(edge => edge.Secret).ToList();
+        Assert.True(secretEdges.Count == 2, $"Seed {seed}: the secret should have two passages.");
+        Assert.All(secretEdges, edge => Assert.True(edge.Chokepoint, $"Seed {seed}: passage {edge.Id} should be a chokepoint."));
+        counts[UndirectedDistance(graph, secretEdges[0].From, secretEdges[1].To, graph.Nodes[^1])]++;
+      }
+
+      // Assert: Distances 1, 2 and 3 weigh 3, 2 and 1.
+      for (var distance = 1; distance <= 3; distance++)
+      {
+        var (share, expected) = (counts[distance] / (double)seedCount, (4 - distance) / 6.0);
+        Assert.True(Math.Abs(share - expected) < 0.05, $"Distance {distance} was picked in {share:P1} of the runs, expected {expected:P1}.");
+      }
     }
 
     [Fact]
@@ -1099,14 +1145,17 @@ public sealed class ProcRelSecretsTests
 
   /// <summary>
   /// Measures the undirected hop distance between two nodes, ignoring passage direction -
-  /// the same view the two-passage exit search uses.
+  /// the same view the two-passage exit search uses. A secret's own two passages would always join its host and exit in two
+  /// hops, so neither it nor what was added after it counts.
   /// </summary>
   /// <param name="graph">Graph to measure in.</param>
   /// <param name="from">Source node identifier.</param>
   /// <param name="to">Target node identifier.</param>
+  /// <param name="secret">The secret whose exit is measured.</param>
   /// <returns>Number of hops; -1 when the target is unreachable.</returns>
-  private static int UndirectedDistance(LilGraph graph, Guid from, Guid to)
+  private static int UndirectedDistance(LilGraph graph, Guid from, Guid to, LilNode secret)
   {
+    var added = graph.Nodes.Where(node => node.Secret && node.BuildOrder >= secret.BuildOrder).Select(node => node.Id).ToHashSet();
     var adjacency = new Dictionary<Guid, List<Guid>>();
     foreach (var node in graph.Nodes)
     {
@@ -1114,6 +1163,7 @@ public sealed class ProcRelSecretsTests
     }
     foreach (var edge in graph.Edges)
     {
+      if (added.Contains(edge.From) || added.Contains(edge.To)) continue;
       adjacency[edge.From].Add(edge.To);
       adjacency[edge.To].Add(edge.From);
     }

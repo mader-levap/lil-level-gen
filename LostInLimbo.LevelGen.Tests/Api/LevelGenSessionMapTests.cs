@@ -141,6 +141,25 @@ public sealed class LevelGenSessionMapTests
     }
 
     [Fact]
+    public void Start_WithAMapThatFailsItsValidation_FinishesOnlyWithoutIt()
+    {
+      // Arrange: Doorways would have to be 10 m wide.
+      var config = PlaceholderConfig(Seeds[0]);
+      var strict = config with { Map = config.Map with { ValidatorOpts = config.Map.ValidatorOpts with { MinWalkWidth = 10f } } };
+      var lenient = strict with { Map = strict.Map with { ValidatorOpts = strict.Map.ValidatorOpts with { Enabled = false } } };
+
+      // Act: A run with the validation, and one without.
+      var (failed, failedWorld) = RunAll(strict);
+      var (finished, finishedWorld) = RunAll(lenient);
+
+      // Assert: The first ends in finalization with the errors of the map; the second doesn't look.
+      Assert.True(failed.Result == EnGenResult.ValidationError && failedWorld.Phase == EnPhase.Finalization, $"{failed.Result}, phase {failedWorld.Phase}.");
+      Assert.Contains(failed.ValidationIssues, issue => issue.Code == EnIssueCode.MapOpeningTooSmall);
+      Assert.True(finished.Result == EnGenResult.Finished && finishedWorld.Phase == EnPhase.Completed, $"{finished.Result}, phase {finishedWorld.Phase}.");
+      Assert.Empty(finished.ValidationIssues);
+    }
+
+    [Fact]
     public void Start_SameSeedTwice_GivesIdenticalBytes()
     {
       foreach (var seed in Seeds)

@@ -484,8 +484,6 @@ These are checked by `BuilderInvariants` in 05's tests, and by 06's validator la
 
 ## Stacking
 
-*(Decided 2026-12-13 that stacking is designed in 05, its mechanism 2026-12-14, open question 8. Moved 2026-12-14.)*
-
 Stacking needs no catalog, so its design moved to `UNDERTAKING_03a.md`, to be built before 04:
 - the data (`LilEntity.Support`, `LilEntityType.Surfaces`);
 - the editor and validator rules;
@@ -496,8 +494,6 @@ Stacking needs no catalog, so its design moved to `UNDERTAKING_03a.md`, to be bu
 05's builders use it for tabletop items, POIs on tables, books on shelves, a TV on its stand, and a lamp on a nightstand. The catalog side (`ThmAsset.Surfaces`) is 04's, through feedback F6.
 
 ## Opening dressing
-
-*(Decided 2026-12-14, open question 9.)*
 
 Things that belong to an opening without being the opening asset: curtains, blinds, roller shutters, number plates, tape. D10 forbids entities claiming faces cut by an opening, so they are part of the opening instead.
 

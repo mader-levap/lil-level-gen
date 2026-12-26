@@ -95,6 +95,20 @@ public sealed class LevelMapEditorAreaTests
     }
 
     [Fact]
+    public void AddArea_TagsInternedBeforeInAnotherOrder_AreSorted()
+    {
+      // Arrange: The later tag is already in the string table.
+      var editor = NewEditor();
+      editor.Intern("m.entrance");
+
+      // Act: Add an area naming it last.
+      var id = editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.storey", "m.entrance"] });
+
+      // Assert: Sorted by string id.
+      Assert.Equal(["m.entrance", "s.storey"], editor.Map.Areas[id - 1].Tags.Select(stringId => editor.Map.Strings[stringId]));
+    }
+
+    [Fact]
     public void AddArea_UnsetStrings_AreZero()
     {
       // Arrange: Editor with one space.
@@ -593,12 +607,14 @@ public sealed class LevelMapEditorAreaTests
       AssertBoundsTightAndNoDanglingReferences(editor, TestMaps.HouseTree.WorldSeed);
     }
 
-    [Fact]
-    public void RemoveArea_WhilePassageRefersToSubtree_ThrowsUntilPassageRemoved()
+    [Theory]
+    [InlineData(TestMaps.HouseTree.Yard, TestMaps.HouseTree.Attic)]
+    [InlineData(TestMaps.HouseTree.Attic, TestMaps.HouseTree.Yard)]
+    public void RemoveArea_WhilePassageRefersToSubtree_ThrowsUntilPassageRemoved(int areaA, int areaB)
     {
-      // Arrange: A passage from the yard to the attic, deep in the house's subtree.
+      // Arrange: A passage between the yard and the attic, deep in the house's subtree, listed in either order.
       var editor = NewTreeEditor();
-      var passage = editor.AddPassage(new LilPassageSpec { AreaA = TestMaps.HouseTree.Yard, AreaB = TestMaps.HouseTree.Attic, Kind = EnPassageKind.Portal });
+      var passage = editor.AddPassage(new LilPassageSpec { AreaA = areaA, AreaB = areaB, Kind = EnPassageKind.Portal });
 
       // Act/Assert: Removing the house, the wing or the attic is refused.
       EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.RemoveArea(TestMaps.HouseTree.House));

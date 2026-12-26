@@ -26,7 +26,9 @@ public sealed class OpeningChecksTests
     // Arrange: Values that are only just allowed.
     var parts = new TestCatalogs.Valid();
     parts.Asset("window", asset => asset with { FrameProtrusion = 0.499f, OpeningClearance = new ThmOpeningClearance() });
-    parts.Asset("sign", asset => asset with { Anchor = Vector2.One });
+    parts.Asset("sign", asset => asset with { Anchor = Vector2.One, Mirror = "sign.mirrored" });
+    // A dressing has none of an opening's sizes, so its twin needs only the same kinds.
+    parts.Assets["sign.mirrored"] = parts.Assets["sign"] with { Anchor = Vector2.UnitY, Mirror = "sign" };
     // Exactly the size to walk through.
     parts.Asset("door.secret", asset => asset with { Clear = new ThmClear(0.6f, 1.7f) });
 

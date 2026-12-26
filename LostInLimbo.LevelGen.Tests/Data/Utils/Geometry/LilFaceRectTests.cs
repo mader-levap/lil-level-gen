@@ -70,6 +70,60 @@ public sealed class LilFaceRectTests
   }
 
   [Fact]
+  public void Contains_Rect_SharingAllEdges_IsTrue()
+  {
+    // Arrange: A rect at negative coordinates.
+    var rect = new LilFaceRect(EnDimension.Z, 0, -2, -3, 4, 5);
+
+    // Act/Assert: Edges belong to the rect, so it contains itself.
+    Assert.True(rect.Contains(rect), $"{rect} should contain itself.");
+  }
+
+  [Theory]
+  [InlineData(-1, 0, 4, 4)]
+  [InlineData(0, -1, 4, 4)]
+  [InlineData(0, 0, 5, 4)]
+  [InlineData(0, 0, 4, 5)]
+  public void Contains_Rect_PastOneEdge_IsFalse(int minU, int minV, int sizeU, int sizeV)
+  {
+    // Arrange: A 4x4 rect and one that reaches one face past one of its edges.
+    var rect = new LilFaceRect(EnDimension.Z, 0, 0, 0, 4, 4);
+    var other = new LilFaceRect(EnDimension.Z, 0, minU, minV, sizeU, sizeV);
+
+    // Act/Assert: One face outside is enough.
+    Assert.False(rect.Contains(other), $"{rect} should not contain {other}.");
+  }
+
+  [Theory]
+  [InlineData(4, 0)]
+  [InlineData(-2, 0)]
+  [InlineData(0, 4)]
+  [InlineData(0, -2)]
+  public void Intersects_RectTouchingAnEdge_IsFalse(int minU, int minV)
+  {
+    // Arrange: A 4x4 rect and a 2x2 one that touches one of its edges from outside.
+    var rect = new LilFaceRect(EnDimension.Z, 0, 0, 0, 4, 4);
+    var touching = new LilFaceRect(EnDimension.Z, 0, minU, minV, 2, 2);
+
+    // Act/Assert: They share an edge, but no face.
+    Assert.False(rect.Intersects(touching), $"{rect} should not intersect the touching {touching}.");
+  }
+
+  [Fact]
+  public void Count_WithHugeSizes_DoesNotOverflow()
+  {
+    // Act/Assert: The product is computed in long.
+    Assert.Equal(20_000_000_000L, new LilFaceRect(EnDimension.X, 0, 0, 0, 100_000, 200_000).Count);
+  }
+
+  [Fact]
+  public void GetCells_WithUndefinedSide_Throws()
+  {
+    // Act/Assert: Only sides A and B exist.
+    Assert.Throws<ArgumentOutOfRangeException>("side", () => new LilFaceRect(EnDimension.X, 0, 0, 0, 1, 1).GetCells((EnFaceSide)7));
+  }
+
+  [Fact]
   public void GetCells_ReturnsOneCellThickBoxOnEachSide()
   {
     // Arrange: Wall on plane Y = 0, U (X) in [-1, 2), V (Z) in [0, 2).
@@ -105,6 +159,7 @@ public sealed class LilFaceRectTests
   [Theory]
   [InlineData(1, 1, true)]
   [InlineData(0, 1, false)]
+  [InlineData(1, 0, false)]
   [InlineData(1, -2, false)]
   public void IsValid_RequiresPositiveSizes(int sizeU, int sizeV, bool expected)
   {

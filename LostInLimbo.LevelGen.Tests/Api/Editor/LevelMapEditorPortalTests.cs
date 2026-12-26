@@ -156,6 +156,47 @@ public sealed class LevelMapEditorPortalTests
     }
 
     [Fact]
+    public void AddPortal_ToEndOnASolidBlockedOrUsedPlace_Throws()
+    {
+      // Arrange: A portal from the hall to the annex, and other places in the hall to start from.
+      var editor = NewEditor();
+      editor.AddPortal(Portal);
+      editor.SetCell(2, new LilPoint(3, 2, 1), LilCell.Solid());
+      var spec = Portal with { From = HallEnd with { Rect = new LilFaceRect(EnDimension.X, 2, 3, 0, 1, 2) } };
+
+      // Act/Assert: The annex end used by the first portal, one before a solid cell, one on the wall between hall and garden.
+      foreach (var to in new[]
+        {
+          AnnexEnd, AnnexEnd with { Rect = new LilFaceRect(EnDimension.Y, 2, 3, 0, 1, 2) }, new LilPortalEnd(1, DoorRect, EnFaceSide.B),
+        })
+      {
+        var error = EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(spec with { To = to }));
+        Assert.True(error.Message.StartsWith("To: ", StringComparison.Ordinal), $"{to}: {error.Message}");
+      }
+    }
+
+    [Fact]
+    public void AddPortal_EndsSharingLessThanAFaceSide_IsAccepted()
+    {
+      // Arrange: Ends that share space and side but no face; the same rect and side in both spaces; the same faces from both sides.
+      LilPortalSpec[] specs =
+      [
+        Portal with { To = HallEnd with { Rect = new LilFaceRect(EnDimension.X, 2, 3, 0, 1, 2) } },
+        Portal with { To = HallEnd with { SpaceId = 2 } },
+        Portal with { To = HallEnd with { Side = EnFaceSide.B } },
+      ];
+      foreach (var spec in specs)
+      {
+        // Act: Add it to a fresh map.
+        var editor = NewEditor();
+        editor.AddPortal(spec);
+
+        // Assert: Added.
+        Assert.True(editor.Map.Portals.Count == 1, $"To {spec.To}.");
+      }
+    }
+
+    [Fact]
     public void AddPortal_EndsSharingFaceSide_Throws()
     {
       // Arrange: Editor with the hall.
@@ -173,6 +214,15 @@ public sealed class LevelMapEditorPortalTests
       var both = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Annex, Kind = EnPassageKind.Portal });
       var oneWay = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Annex, Kind = EnPassageKind.Portal, Direction = EnPassageDirection.OneWay });
 
+      // Arrange: A portal that ends where the one-way passage does, but starts in the garden.
+      var fromGarden = Portal with
+      {
+        From = new LilPortalEnd(1, new LilFaceRect(EnDimension.X, 5, 1, 0, 1, 2), EnFaceSide.A), Direction = EnPassageDirection.OneWay, PassageId = oneWay,
+      };
+
+      // Act/Assert: From is to blame.
+      Assert.Contains("From's side", EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(fromGarden)).Message);
+
       // Act/Assert: Direction mismatches, and a one-way portal entered from the annex, are rejected.
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { Direction = EnPassageDirection.OneWay, PassageId = both }));
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { PassageId = oneWay }));
@@ -186,6 +236,21 @@ public sealed class LevelMapEditorPortalTests
 
       // Assert: Listed by the passage.
       Assert.Equal([id], editor.Map.Passages[oneWay - 1].PortalIds);
+    }
+
+    [Fact]
+    public void AddPortal_OneWayPassage_ToEndOutsideAreaB_Throws()
+    {
+      // Arrange: A one-way passage from the hall to the garden, and a portal from the hall that leads to the annex.
+      var editor = NewEditor();
+      var toGarden = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Garden, Kind = EnPassageKind.Portal, Direction = EnPassageDirection.OneWay });
+
+      // Act: Link them.
+      var error = EditorAssert.Rejected<InvalidOperationException>(editor,
+        () => editor.AddPortal(Portal with { Direction = EnPassageDirection.OneWay, PassageId = toGarden }));
+
+      // Assert: From fits the passage; To is to blame.
+      Assert.Contains("To's side", error.Message);
     }
 
     [Fact]
@@ -484,6 +549,58 @@ public sealed class LevelMapEditorPortalTests
       AssertRealizes(editor, passage);
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void Open_WithSeveralOpenSidesOfOneCell_Realizes(int openSides)
+    {
+      // Arrange: Area A is one cell in free air; area B owns some of its neighbors.
+      var editor = new LevelMapEditor(new LilMap(), 1);
+      editor.AddSpace();
+      var inner = editor.AddArea(new LilAreaSpec { SpaceId = 1 });
+      var outer = editor.AddArea(new LilAreaSpec { SpaceId = 1 });
+      editor.SetOwner(1, new LilPoint(1, 1, 1), inner);
+      foreach (var cell in new[] { new LilPoint(0, 1, 1), new LilPoint(1, 0, 1), new LilPoint(1, 1, 0), new LilPoint(2, 1, 1) }.Take(openSides))
+        editor.SetOwner(1, cell, outer);
+
+      // Act/Assert: However many of its faces are open, the passage is.
+      AssertRealizes(editor, Passage(editor, EnPassageKind.Open, inner, outer));
+    }
+
+    [Fact]
+    public void Open_FromAnAreaWithoutCells_IsRefused()
+    {
+      // Arrange: An area that owns nothing yet.
+      var editor = NewEditor();
+      var empty = editor.AddArea(new LilAreaSpec { SpaceId = 1 });
+      var passage = Passage(editor, EnPassageKind.Open, empty, Hall);
+
+      // Act/Assert: No cell, no open face.
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(passage));
+    }
+
+    [Fact]
+    public void Open_AlongTheCoordinateLimits_IsJudgedByItsInnerFaces()
+    {
+      // Arrange: Two single-cell areas in the last corner of the coordinate range, side by side, first without a wall, then with one.
+      const int last = CoordinateLimits.MaxCell;
+      var editor = new LevelMapEditor(new LilMap(), 1);
+      editor.AddSpace();
+      var wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.2f });
+      var inner = editor.AddArea(new LilAreaSpec { SpaceId = 1 });
+      var outer = editor.AddArea(new LilAreaSpec { SpaceId = 1 });
+      editor.SetOwner(1, new LilPoint(last, last, last), inner);
+      editor.SetOwner(1, new LilPoint(last - 1, last, last), outer);
+      var open = Passage(editor, EnPassageKind.Open, inner, outer);
+      var walled = Passage(editor, EnPassageKind.Open, inner, outer);
+
+      // Act/Assert: The shared face decides; the faces at the limits have no cell beyond.
+      AssertRealizes(editor, open);
+      editor.SetFace(1, new LilFaceRef(new LilPoint(last, last, last), EnDimension.X), new LilFace(wall, 0, 0, 0));
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(walled));
+    }
+
     /// <summary>Openings that let movement through the wall, by name, each with and without a region.</summary>
     public static TheoryData<string, bool> PassableOpenings
     {
@@ -630,6 +747,31 @@ public sealed class LevelMapEditorPortalTests
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(upward));
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(ladder));
       AssertRealizes(editor, good);
+    }
+
+    [Fact]
+    public void Drop_HoleInAWall_DoesNotRealize()
+    {
+      // Arrange: A drop from the garden into the hall, with a hole in the wall between them: garden on the wall's side B as above a
+      // floor, hall on its side A as below.
+      var editor = NewEditor();
+      var passage = Passage(editor, EnPassageKind.Drop, Garden, Hall);
+      Opening(editor, EnOpeningKind.Hole, DoorRect, passage, EnOpeningPass.FromSideB);
+
+      // Act/Assert: One drops through a floor only.
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.MarkPassageRealized(passage));
+    }
+
+    [Fact]
+    public void Open_AroundACornerOfOneCell_Realizes()
+    {
+      // Arrange: One hall cell given to the garden, away from the wall: the hall's cells touch it over four faces.
+      var editor = NewEditor();
+      editor.SetOwner(1, new LilPoint(1, 1, 1), Garden);
+      var passage = Passage(editor, EnPassageKind.Open, Hall, Garden);
+
+      // Act/Assert: Any number of open faces will do.
+      AssertRealizes(editor, passage);
     }
 
     [Fact]

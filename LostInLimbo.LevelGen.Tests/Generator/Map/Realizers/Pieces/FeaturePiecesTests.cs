@@ -364,6 +364,8 @@ public sealed class FeaturePiecesTests
       var piece = PieceOf(editor.Map, EnPieceSource.Feature, id);
       Assert.True(Near(piece.Position, new Vector3(x, y, FloorTop)), $"{mount}: pivot {piece.Position}.");
       Assert.True(Near(piece.Scale, new Vector3(0.4f, 0.15f, Storey)), $"{mount}: scale {piece.Scale}.");
+      var away = (plus ? -1 : 1) * Unit(axis);
+      Assert.True(Near(FacingOf(piece), away), $"{mount}: +Y turned to {FacingOf(piece)}, expected {away}, away from the wall.");
     }
 
     [Fact]
@@ -544,6 +546,38 @@ public sealed class FeaturePiecesTests
       {
         Stretch = EnThmAxes.X | EnThmAxes.Z, BoxMin = new Vector3(-0.5f, 0, 0), BoxMax = new Vector3(0.5f, Length, 1),
       }));
+    }
+
+    [Theory]
+    [InlineData(EnDir.N)]
+    [InlineData(EnDir.E)]
+    [InlineData(EnDir.S)]
+    [InlineData(EnDir.W)]
+    public void Model_OfAnySizeWithItsPivotAnywhere_FillsTheSameSpace(EnDir direction)
+    {
+      // Arrange: Stairs in the debug model, whose box is 1 m on every axis, and in one of another size with its pivot outside its box.
+      var catalog = new TestCatalogs.Realizer();
+      var editor = TestMaps.Stairs.CreateEditor(Storey);
+      var id = editor.AddFeature(Stairs(direction));
+      Realize(editor, catalog.Create());
+      var own = PieceOf(editor.Map, EnPieceSource.Feature, id);
+      var (min, max) = (new Vector3(-1.5f, 0.25f, -0.5f), new Vector3(-0.5f, 2.25f, 3.5f));
+      var key = DebugKeys.Stairs(EnFeatureShape.Straight);
+      catalog.Change(key, asset => asset with { BoxMin = min, BoxMax = max });
+
+      // Act: Realize the same map with the other model.
+      var piece = PieceOf(FullyRealized(editor.Map, catalog.Create()), EnPieceSource.Feature, id);
+
+      // Assert: The corners of its box are where those of the debug model's are.
+      Assert.Equal(key, KeyOf(editor.Map, piece));
+      foreach (var share in new[] { Vector3.Zero, Vector3.One, Vector3.UnitX })
+      {
+        var expected = PlaceOf(own, new Vector3(-0.5f, 0f, 0f) + share);
+        var actual = PlaceOf(piece, min + share * (max - min));
+        Assert.True(Near(actual, expected), $"{direction}, corner {share}: {actual}, expected {expected}.");
+      }
+
+      static Vector3 PlaceOf(LilPiece piece, Vector3 point) => piece.Position + Vector3.Transform(point * piece.Scale, piece.Rotation);
     }
 
     [Fact]

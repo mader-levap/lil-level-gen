@@ -53,6 +53,20 @@ public sealed class CatalogSerializationTests
     }
 
     [Fact]
+    public void Serialize_WritesIndentedJson_ForEditingByHand()
+    {
+      // Act: Write each kind of catalog data.
+      string[] texts =
+      [
+        LevelGenSerializer.SerializeAssets(TestCatalogs.Assets()), LevelGenSerializer.SerializeDegeneration(new ThmDegeneration()),
+        LevelGenSerializer.SerializeTheme(new ThmTheme { Key = "a" }),
+      ];
+
+      // Assert: The version, which all have, is on its own indented line.
+      Assert.All(texts, json => Assert.Matches(@"\r?\n +""catalogVersion""", json));
+    }
+
+    [Fact]
     public void Roundtrip_WithZeroWeight_KeepsZero()
     {
       // Arrange: 0 is the type's default, but the field's default is 1.

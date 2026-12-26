@@ -42,10 +42,6 @@ internal static class WorldBinaryReader
     {
       throw Fail("the data ends unexpectedly.", exception);
     }
-    catch (FormatException exception)
-    {
-      throw Fail("a string length is malformed.", exception);
-    }
     catch (DecoderFallbackException exception)
     {
       throw Fail("a string is not valid UTF-8.", exception);

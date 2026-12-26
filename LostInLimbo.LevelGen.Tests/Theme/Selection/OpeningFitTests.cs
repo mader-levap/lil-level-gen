@@ -25,7 +25,7 @@ public sealed class OpeningFitTests
   };
 
   /// <summary>Parts by key: <c>p</c> and a depth in centimeters.</summary>
-  private static readonly Dictionary<string, ThmAsset> Parts = new[] { 2, 4, 10, 15, 17, 20 }
+  private static readonly Dictionary<string, ThmAsset> Parts = new[] { 2, 4, 10, 15, 17, 19, 20 }
     .ToDictionary(depth => $"p{depth}", depth => new ThmAsset { Kind = EnThmAssetKind.OpeningPart, Depth = depth / 100f });
 
   /// <summary>Opening kinds in walls.</summary>
@@ -89,6 +89,7 @@ public sealed class OpeningFitTests
   [InlineData(EnOpeningPlace.Back, 0.04f, "Front:p2 Middle:p10", true)]
   [InlineData(EnOpeningPlace.Back, 0.04f, "Front:p10 Middle:p10", false)] // two components overlap
   [InlineData(EnOpeningPlace.Front, 0.04f, "leaf:p17", true)] // a leaf stands inside the clear area
+  [InlineData(EnOpeningPlace.Front, 0.04f, "leaf:p19", true)] // up to its full depth
   [InlineData(EnOpeningPlace.Front, 0.04f, "leaf:p20", false)] // but must fit the wall on its own
   [InlineData(EnOpeningPlace.Front, 0.04f, "Through:p20", true)] // scaled to the wall
   [InlineData(EnOpeningPlace.Front, 0.04f, "Back:gone", false)]
@@ -105,6 +106,16 @@ public sealed class OpeningFitTests
 
     // Act/Assert: Pieces on the outline share the depth, others need it alone.
     Assert.Equal(fits, OpeningFit.Fits(Parts, door, Slot()));
+  }
+
+  [Fact]
+  public void FitsDepth_WithUnknownDepth_IsFalse()
+  {
+    // Act/Assert: Nothing says whether it fits, so it doesn't: the opening's own depth, and a component's.
+    var lining = new Dictionary<string, ThmAsset>(Parts) { ["lining"] = new() { Kind = EnThmAssetKind.OpeningPart } };
+    var door = Door with { Components = [new ThmOpeningComponent { Asset = "lining", Place = EnOpeningPlace.Back }] };
+    Assert.False(OpeningFit.FitsDepth(Parts, Door with { Depth = null }, 0.15f), "The opening has no depth.");
+    Assert.False(OpeningFit.FitsDepth(lining, door, 0.15f), "Its component has no depth.");
   }
 
   #endregion

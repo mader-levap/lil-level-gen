@@ -229,6 +229,30 @@ public sealed class GraphBuilderSimpleTests
     }
 
     [Fact]
+    public void Build_WithOneExtraRelationship_LinksAnyFreePair()
+    {
+      // Arrange: Graphs of eight nodes with a single passage beyond the skeleton.
+      var positions = new HashSet<int>();
+      for (var seed = 0; seed < 60; seed++)
+      {
+        // Act: Build one; the extra passage is added last.
+        var (_, graph) = GraphTestSupport.Build(EnGraphBuilder.Simple, new CnfGraph { Size = 8, Connectivity = 1, ProcOpts = GraphTestSupport.NoSecrets }, seed);
+        Assert.Equal(8, graph.Edges.Count);
+        var index = graph.Nodes.Select((node, i) => (node.Id, i)).ToDictionary(entry => entry.Id, entry => entry.i);
+        (int, int) PairOf(LilEdge edge) => (Math.Min(index[edge.From], index[edge.To]), Math.Max(index[edge.From], index[edge.To]));
+
+        // Measure: Its place among the pairs the skeleton leaves free.
+        var skeleton = graph.Edges.SkipLast(1).Select(PairOf).ToHashSet();
+        var free = (from a in Enumerable.Range(0, 8) from b in Enumerable.Range(a + 1, 7 - a) where !skeleton.Contains((a, b)) select (a, b)).ToList();
+        positions.Add(free.IndexOf(PairOf(graph.Edges[^1])));
+      }
+
+      // Assert: Always a free pair, and not one from the start of the list only.
+      Assert.DoesNotContain(-1, positions);
+      Assert.True(positions.Count > 10, $"Only {positions.Count} different places were used.");
+    }
+
+    [Fact]
     public void Build_WithExcessiveConnectivityAtLargeSize_SucceedsWithValidStructure()
     {
       // Act: Ask for far more relationships than a twenty-node graph can hold, without

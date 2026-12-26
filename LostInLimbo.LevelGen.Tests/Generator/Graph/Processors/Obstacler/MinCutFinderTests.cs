@@ -225,6 +225,21 @@ public sealed class MinCutFinderTests
       Assert.True(result.Flow >= 50, $"Flow {result.Flow} should reach the limit of 50.");
     }
 
+    [Theory]
+    [InlineData(5, true)]
+    [InlineData(6, false)]
+    public void Find_IsLimitedFromTheLimitOn(long flowLimit, bool expected)
+    {
+      // Arrange: Two nodes joined by one edge.
+      var finder = CreateChain(2);
+
+      // Act: Cut them apart with a limit at, or one above, the capacity.
+      var result = finder.Find([5], Flags(2, 0), Flags(2, 1), flowLimit);
+
+      // Assert: A flow that equals the limit has reached it.
+      Assert.Equal(expected, result.Limited);
+    }
+
     [Fact]
     public void Find_WhenFlowStaysBelowLimit_IsNotLimited()
     {

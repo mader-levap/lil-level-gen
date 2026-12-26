@@ -223,6 +223,43 @@ public sealed class ObstaclePassSideTests
       Assert.Empty(CreatePass(exitOnly).Scan());
     }
 
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    [InlineData(3, true)]
+    public void Scan_ListsPocketsOneObstacleCanLock(int maxEdgesPerObstacle, bool expected)
+    {
+      // Arrange: Goal leaf 4 behind two parallel passages.
+      var graph = CreateLevel(
+        4, 1, 3, new Passage(1, 2), new Passage(2, 3), new Passage(2, 4), new Passage(2, 4));
+      AddGoal(graph, 4);
+      var options = CnfProcObstaclePlacerOpt.Default with { MaxEdgesPerObstacle = maxEdgesPerObstacle };
+
+      // Act: Scan.
+      var pockets = CreatePass(graph, options: options).Scan();
+
+      // Assert: Listed as long as both passages fit one obstacle.
+      Assert.Equal(expected ? 1 : 0, pockets.Count);
+    }
+
+    [Fact]
+    public void Scan_WithConditionInsideABranch_ListsOnlyPocketsWithoutIt()
+    {
+      for (var seed = 0; seed < Seeds; seed++)
+      {
+        // Arrange: Goal in leaf 5; the passage to the other leaf of the branch is locked already.
+        var graph = CreateBranchLevel();
+        AddGoal(graph, 5);
+        graph.Edges[4].Conditions.Add(GraphTestCreate.Condition(9000));
+
+        // Act: Scan.
+        var pocket = Assert.Single(CreatePass(graph, seed).Scan());
+
+        // Assert: Never the whole branch, which holds the locked passage.
+        Assert.Equal([4], pocket.Nodes);
+      }
+    }
+
     [Fact]
     public void Scan_WithStartInDeadEnd_NeverListsMostOfTheGraph()
     {

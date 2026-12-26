@@ -126,6 +126,7 @@ public sealed class LilBoxTests
   [InlineData(1, 1, 1, true)]
   [InlineData(0, 1, 1, false)]
   [InlineData(1, 0, 1, false)]
+  [InlineData(1, 1, 0, false)]
   [InlineData(1, 1, -1, false)]
   public void IsValid_RequiresPositiveSizes(int x, int y, int z, bool expected)
   {

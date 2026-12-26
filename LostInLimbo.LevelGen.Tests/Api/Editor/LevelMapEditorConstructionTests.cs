@@ -290,8 +290,10 @@ public sealed class LevelMapEditorConstructionTests
       var editor = new LevelMapEditor(new LilMap(), 0);
       editor.AddBoundaryType(Wall);
 
-      // Act/Assert: A thicker wall under the same key is a conflict.
+      // Act/Assert: Under the same key, any other field is a conflict: a thicker wall, a slab, a wall that blocks nothing.
       EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.AddBoundaryType(Wall with { Thickness = 0.3f }));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.AddBoundaryType(Wall with { Kind = EnBoundaryKind.Slab }));
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.AddBoundaryType(Wall with { Flags = EnBoundaryFlags.None }));
     }
 
     /// <summary>Specs refused for an empty key, a missing or unknown kind, unknown flags, or a thickness outside (0, 1) m.</summary>
@@ -440,6 +442,20 @@ public sealed class LevelMapEditorConstructionTests
 
       // Act/Assert: The boundary type table does not have it.
       Assert.False(editor.TryGetBoundaryType("shared", out _), "A finish key should not be found as a boundary type.");
+    }
+
+    [Fact]
+    public void AddBoundaryType_PastTableMaximum_Throws()
+    {
+      // Arrange: A boundary type table filled to the maximum through the editor.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      var spec = new LilBoundaryTypeSpec { Key = "first", Kind = EnBoundaryKind.Wall, Thickness = 0.1f };
+      for (var index = 1; index < LilMap.MaxTableCount; index++) editor.AddBoundaryType(spec with { Key = $"b{index}" });
+
+      // Act/Assert: One more is rejected; an existing entry still resolves.
+      Assert.Throws<InvalidOperationException>(() => editor.AddBoundaryType(spec));
+      Assert.Equal(LilMap.MaxTableCount, editor.Map.BoundaryTypes.Count);
+      Assert.Equal(LilMap.MaxTableCount - 1, editor.AddBoundaryType(spec with { Key = $"b{LilMap.MaxTableCount - 1}" }));
     }
 
     [Fact]

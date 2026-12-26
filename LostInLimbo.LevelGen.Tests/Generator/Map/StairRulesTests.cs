@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -26,6 +27,7 @@ public sealed class StairRulesTests
     [Theory]
     [InlineData(EnFeatureShape.Straight, 3f, 1, 5)]
     [InlineData(EnFeatureShape.Straight, 4f, 1, 7)]
+    [InlineData(EnFeatureShape.Straight, 4.6f, 1, 7)] // 25 treads: exactly 7 m
     [InlineData(EnFeatureShape.UTurn, 3f, 2, 4)]
     [InlineData(EnFeatureShape.UTurn, 4f, 2, 5)]
     [InlineData(EnFeatureShape.Spiral, 3f, 2, 2)]
@@ -166,6 +168,52 @@ public sealed class StairRulesTests
 
       // Assert: Too short for its risers.
       Assert.True(problem is not null && problem.Contains($"needs {length + 1} cells"), $"{shape} {width}×{length}×{height}: {problem}");
+    }
+
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(3, false)]
+    [InlineData(2, true)]
+    [InlineData(3, true)]
+    public void Rise_OverAnUnevenFloor_CountsItsHighestTop(int x, bool isArrival)
+    {
+      // Arrange: Stairs two cells wide, climbing north from (2, 2, 0); one of the two cells they start from, or arrive at, has
+      // a slab 0.2 m thicker than the other.
+      const int storey = 3;
+      const float extra = 0.2f;
+      var editor = Stairs.CreateEditor(storey);
+      var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "slab.thick", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = Stairs.SlabThickness + extra,
+      });
+      var cell = isArrival ? new LilPoint(x, 7, storey) : new LilPoint(x, 2, 0);
+      editor.SetFace(Stairs.Space, new LilFaceRef(cell, EnDimension.Z), new LilFace(thick, 0, 0, 0));
+      var feature = Added(editor, EnFeatureShape.Straight, new LilBox(new LilPoint(2, 2, 0), new LilPoint(2, 5, 4)), EnDir.N);
+
+      // Act: The rise.
+      var rise = StairRules.Rise(editor.Map, feature);
+
+      // Assert: Measured from, or to, the higher top (half the extra thickness), whichever cell has it.
+      var expected = isArrival ? storey + extra / 2 : storey - extra / 2;
+      Assert.True(rise is { } value && MathF.Abs(value - expected) < Tolerance, $"Rise {rise}, expected {expected}.");
+    }
+
+    [Fact]
+    public void RiseProblem_ArrivalNotAboveItsStart_IsNamed()
+    {
+      // Arrange: A straight flight one layer high, so it arrives on the floor it starts from.
+      var editor = Stairs.CreateEditor(3);
+      var feature = new LilFeature
+      {
+        Id = 1, SpaceId = Stairs.Space, Kind = EnFeatureKind.Stairs, Shape = EnFeatureShape.Straight, Direction = EnDir.N,
+        Box = new LilBox(new LilPoint(2, 2, 0), new LilPoint(1, 5, 1)),
+      };
+
+      // Act: The problem.
+      var problem = StairRules.RiseProblem(editor.Map, feature);
+
+      // Assert: No rise.
+      Assert.True(problem is not null && problem.Contains("not above its lower floor"), $"Problem: {problem}");
     }
 
     [Fact]

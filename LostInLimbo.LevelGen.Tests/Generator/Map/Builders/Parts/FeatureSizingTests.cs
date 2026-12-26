@@ -176,6 +176,16 @@ public sealed class FeatureSizingTests
       Assert.True(Near(min, new Vector3(minX, minY, 0f)) && Near(max, new Vector3(maxX, maxY, 3f)), $"{mount}: {min}..{max}.");
     }
 
+    [Fact]
+    public void LadderOnWall_AsWideAndDeepAsItsBox_FillsIt()
+    {
+      // Act: 1 m wide, 1 m deep.
+      var (min, max) = FeatureSizing.LadderOnWall(Column, EnMount.XPlus, 1f, 1f);
+
+      // Assert: The largest measures are allowed.
+      Assert.True(Near(min, Vector3.Zero) && Near(max, new Vector3(1f, 1f, 3f)), $"{min}..{max}.");
+    }
+
     [Theory]
     [InlineData(EnMount.Floor, 0.4f, 0.2f)]
     [InlineData(EnMount.Ceiling, 0.4f, 0.2f)]

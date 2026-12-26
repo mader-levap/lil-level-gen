@@ -247,6 +247,56 @@ public sealed class MapRealizerTests
       }
     }
 
+    /// <summary>Pieces of space 1 whose source is gone or was never there, and pieces of spaces that are.</summary>
+    public static TheoryData<string, int, EnPieceSource, int> LostPieces => new()
+    {
+      { "no space", 0, EnPieceSource.None, 0 },
+      { "space past the list", 9, EnPieceSource.None, 0 },
+      { "removed space", 3, EnPieceSource.None, 0 },
+      { "faces without a rect", 1, EnPieceSource.Faces, 0 },
+      { "cells without a box", 1, EnPieceSource.Cells, 0 },
+      { "opening 0", 1, EnPieceSource.Opening, 0 },
+      { "opening past the list", 1, EnPieceSource.Opening, 99 },
+      { "removed opening", 1, EnPieceSource.Opening, 3 },
+      { "feature past the list", 1, EnPieceSource.Feature, 99 },
+      { "removed feature", 1, EnPieceSource.Feature, 1 },
+      { "entity past the list", 1, EnPieceSource.Entity, 99 },
+      { "removed entity", 1, EnPieceSource.Entity, 6 },
+    };
+
+    [Theory]
+    [MemberData(nameof(LostPieces))]
+    public void PieceWhoseSourceIsGone_IsRemoved_AlsoWhereNothingElseChanged(string lost, int space, EnPieceSource kind, int id)
+    {
+      // Arrange: The room in space 1 with a removed opening, feature and entity; an empty space 2 and a removed space 3; realized.
+      var editor = HandMadeRoom();
+      var map = editor.Map;
+      editor.RemoveOpening(editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, 0, 1, 1, 1), Kind = EnOpeningKind.Window, PassableFrom = EnOpeningPass.Both,
+        Inset = new LilInset(0.05f, 0.05f, 0.05f, 0.05f),
+      }));
+      editor.RemoveFeature(editor.AddFeature(new LilFeatureSpec
+      {
+        SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(2, 2, 0), new LilPoint(1, 1, 2)),
+      }));
+      Add(editor, EnEntityKind.Marker, map.Entities[Probe - 1].Type, new(1.5f, 2.5f, 0.3f), new(1, 2, 0), EnMount.None);
+      editor.RemoveEntity(map.Entities.Count);
+      var other = editor.AddSpace();
+      editor.RemoveSpace(editor.AddSpace());
+      Realize(editor);
+      var before = map.Pieces.ToArray();
+
+      // Act: The lost piece appears (as in a map from elsewhere), something changes in space 2 only, and the map is realized again.
+      map.Pieces.Add(new LilPiece { AssetKey = before[0].AssetKey, SpaceId = space, Source = new LilPieceSource(kind, null, null, id) });
+      editor.SetCell(other, new LilPoint(0, 0, 0), LilCell.Solid());
+      var realized = Realize(editor);
+
+      // Assert: It is gone; the room's pieces stay as they were.
+      Assert.True(realized, "Space 2 changed.");
+      Assert.True(before.SequenceEqual(map.Pieces.Where(piece => piece.SpaceId != other)), $"{lost}: {map.Pieces.Count} pieces, {before.Length} before.");
+    }
+
     [Fact]
     public void RemoveEntity_AfterRealization_DropsOnlyItsPieceAndMarksStale()
     {

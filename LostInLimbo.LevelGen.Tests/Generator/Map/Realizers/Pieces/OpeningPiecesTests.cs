@@ -2,6 +2,7 @@ using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -401,6 +402,22 @@ public sealed class OpeningPiecesTests
     }
 
     [Theory]
+    [InlineData(EnOpeningKind.Window, false)]
+    [InlineData(EnOpeningKind.Vent, false)]
+    [InlineData(EnOpeningKind.Doorway, true)]
+    [InlineData(EnOpeningKind.Arch, true)]
+    public void OpeningWithoutAnAsset_HasOne_OnlyWhenOneWalksThroughIt(EnOpeningKind kind, bool hasThreshold)
+    {
+      // Arrange: An opening above the floors whose asset is unknown, so no frame tells whether it is open at the bottom.
+      var plan = WithFloors(Wall());
+      var opening = plan.Open(new LilFaceRect(EnDimension.Y, 0, 0, 0, 1, 2), kind,
+        spec => spec with { Asset = "no.such.asset", Inset = new LilInset(0.1f, 0.4f, 0.1f, 0.1f) });
+
+      // Act/Assert: The gap below it is a step for a door and wall for the rest.
+      Assert.Equal(hasThreshold, ThresholdOf(plan.Realize(), opening) is not null);
+    }
+
+    [Theory]
     [InlineData(EnFaceSide.A, Catalog.OtherFloor, DebugKeys.WoodFloor)]
     [InlineData(EnFaceSide.B, DebugKeys.WoodFloor, Catalog.OtherFloor)]
     public void Materials_AreThoseOfTheFloorsOnItsSides_AlsoTurned(EnFaceSide front, string atBack, string atFront)
@@ -653,6 +670,28 @@ public sealed class OpeningPiecesTests
       Assert.Equal([.. parts.Reverse(), Catalog.RowCurtain], KeysToward(-Vector3.UnitY));
     }
 
+    [Theory]
+    [InlineData(Catalog.RowCurtainLeft, 1)]
+    [InlineData(Catalog.RowCurtain, 3)]
+    public void RowOfDressings_WithAnAssetThatDoesntFit_IsMissingWhereItIsUsed(string unfit, int missing)
+    {
+      // Arrange: A row of windows with a dressing in front; one of its parts, or the asset they belong to, is for doors.
+      var catalog = new Catalog().Change(unfit, asset => asset with { Fits = new ThmFits { Dresses = [EnOpeningKind.Doorway] } });
+      var plan = Wall(catalog: catalog);
+      foreach (var u in new[] { 0, 1, 2 })
+        plan.Open(new LilFaceRect(EnDimension.Y, 0, u, 1, 1, 1), EnOpeningKind.Window,
+          spec => spec with { Inset = WindowInset, Front = EnFaceSide.B, DressingFront = Catalog.RowCurtain });
+      plan.Join(1, 2);
+      plan.Join(2, 3);
+
+      // Act: Realize.
+      plan.Realize();
+
+      // Assert: A stand-in for each window that uses it.
+      var actual = Enumerable.Range(1, 3).Count(id => PiecesOfOpening(plan.Map, id).Any(piece => plan.KeyOf(piece) == DebugKeys.Missing));
+      Assert.True(actual == missing, $"{actual} of 3 windows have a stand-in, expected {missing}.");
+    }
+
     [Fact]
     public void Unjoined_TheWindowsAreRedone()
     {
@@ -725,23 +764,69 @@ public sealed class OpeningPiecesTests
     }
 
     [Theory]
-    [InlineData(EnFaceSide.B, 0.55f)]
-    [InlineData(EnFaceSide.A, 1.05f)]
+    [InlineData(EnFaceSide.B, 0.6f)]
+    [InlineData(EnFaceSide.A, 1.2f)]
     public void StretchedAlongOneAxis_StartsAtTheEdgeThere_AndStandsAtItsAnchorAlongTheOther(EnFaceSide front, float pivot)
     {
-      // Arrange: A bar whose box reaches from −0.5 to 1.5, stretched over a clear area 0.3..1.3 wide and 1.6 high, at a quarter of its height.
+      // Arrange: A bar whose box reaches from −0.5 to 1.5, stretched over a clear area 0.3..1.5 wide and 1.6 high, at a quarter of its height.
       var plan = WithFloors(Wall());
       var door = plan.Open(new LilFaceRect(EnDimension.Y, 0, 0, 0, 2, 2), change: spec => spec with
       {
-        Asset = "no.such.asset", Front = front, Inset = new LilInset(0.3f, 0.1f, 0.7f, 0.3f), DressingFront = Catalog.Bar,
+        Asset = "no.such.asset", Front = front, Inset = new LilInset(0.3f, 0.1f, 0.5f, 0.3f), DressingFront = Catalog.Bar,
       });
 
       // Act: Realize.
       var bar = PartOf(plan.Realize().Map, door, Catalog.Bar);
 
-      // Assert: Half its size along X only; the pivot a quarter from its own −X end, 0.4 m up.
-      Assert.True(Near(bar.Scale, new Vector3(0.5f, 1, 1)), $"Scale {bar.Scale}.");
+      // Assert: 0.6 of its size along X only; the pivot a quarter from its own −X end, 0.4 m up.
+      Assert.True(Near(bar.Scale, new Vector3(0.6f, 1, 1)), $"Scale {bar.Scale}.");
       Assert.True(Near(bar.Position, new Vector3(pivot, PanelFrame.SignOf(front) * ThemePlan.WallThickness / 2, 0.5f)), $"{bar.Position}.");
+    }
+
+    [Theory]
+    [InlineData(EnFaceSide.B, 0.6f)]
+    [InlineData(EnFaceSide.A, 1.2f)]
+    public void StretchedUpward_StartsAtTheLowerEdge_WhereverItsPivotIs(EnFaceSide front, float pivot)
+    {
+      // Arrange: A strip whose box reaches from 0.25 below its pivot to 1.75 above, stretched over a clear area 0.3..1.5 wide and 0.1..1.7 high,
+      // at a quarter of its width.
+      var catalog = new Catalog().Change(Catalog.Bar, bar => bar with
+      {
+        BoxMin = new Vector3(-0.1f, 0f, -0.25f), BoxMax = new Vector3(0.1f, 0.05f, 1.75f), Stretch = EnThmAxes.Z, Anchor = new Vector2(0.25f, 0.9f),
+      });
+      var plan = WithFloors(Wall(catalog: catalog));
+      var door = plan.Open(new LilFaceRect(EnDimension.Y, 0, 0, 0, 2, 2), change: spec => spec with
+      {
+        Asset = "no.such.asset", Front = front, Inset = new LilInset(0.3f, 0.1f, 0.5f, 0.3f), DressingFront = Catalog.Bar,
+      });
+
+      // Act: Realize.
+      var strip = PartOf(plan.Realize().Map, door, Catalog.Bar);
+
+      // Assert: 1.6 m high instead of 2; a quarter of the width from its own −X end.
+      Assert.True(Near(strip.Scale, new Vector3(1, 1, 0.8f)), $"Scale {strip.Scale}.");
+      Assert.True(Near(strip.Position, new Vector3(pivot, PanelFrame.SignOf(front) * ThemePlan.WallThickness / 2, 0.3f)), $"{strip.Position}.");
+    }
+
+    [Fact]
+    public void DressingsOnBothSides_DrawTheirLooksApart()
+    {
+      // Arrange: Windows with the same curtain on both sides, whose looks are drawn per piece.
+      var catalog = new Catalog().Change(Catalog.RowCurtain, curtain => curtain with
+      {
+        Parts = null, VariantScope = EnVariantScope.Piece, Variants = [new ThmVariant(), new ThmVariant(), new ThmVariant(), new ThmVariant()],
+      });
+      var plan = Wall(catalog: catalog);
+      int[] windows = [.. Enumerable.Range(-4, 8).Select(u => plan.Open(new LilFaceRect(EnDimension.Y, 0, u, 1, 1, 1), EnOpeningKind.Window,
+        spec => spec with { Inset = WindowInset, DressingFront = Catalog.RowCurtain, DressingBack = Catalog.RowCurtain }))];
+
+      // Act: Realize.
+      plan.Realize();
+
+      // Assert: Somewhere the two sides differ.
+      var differing = windows.Count(id => PiecesOfOpening(plan.Map, id).Where(piece => plan.KeyOf(piece) == Catalog.RowCurtain)
+        .Select(piece => piece.Variant).Distinct().Count() == 2);
+      Assert.True(differing > 0, "Every window has the same look on both sides.");
     }
 
     [Fact]

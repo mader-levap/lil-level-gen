@@ -1,3 +1,4 @@
+using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
@@ -9,6 +10,7 @@ using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
+using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using LostInLimbo.LevelGen.Tests.Helpers;
 using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.Paths;
 
@@ -291,6 +293,105 @@ public sealed class PathKeeperTests
         $"Cells: {Describe(map)}.");
     }
 
+    [Theory]
+    [InlineData(EnMount.XMinus)]
+    [InlineData(EnMount.XPlus)]
+    [InlineData(EnMount.YMinus)]
+    [InlineData(EnMount.YPlus)]
+    public void Route_PastASpillWithinTheInset_StaysStraight_OnEverySide(EnMount wallSide)
+    {
+      // Arrange: A 1 m deep box against the middle of a wall, drawn 0.1 m into the next cell, away from the wall.
+      var editor = CreateEditor();
+      var map = editor.Map;
+      var isAcrossX = wallSide is EnMount.XMinus or EnMount.XPlus;
+      var box = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "path.box.deep", BoxMin = isAcrossX ? new Vector3(-0.5f, -0.45f, 0f) : new Vector3(-0.45f, -0.5f, 0f),
+        BoxMax = isAcrossX ? new Vector3(0.5f, 0.45f, 0.9f) : new Vector3(0.45f, 0.5f, 0.9f), Occupancy = EnOccupancy.Body,
+      });
+      var (cell, from, to) = wallSide switch
+      {
+        EnMount.XMinus => (At(0, 2), At(1, 0), At(1, SizeY - 1)),
+        EnMount.XPlus => (At(SizeX - 1, 2), At(SizeX - 2, 0), At(SizeX - 2, SizeY - 1)),
+        EnMount.YMinus => (At(3, 0), At(0, 1), At(SizeX - 1, 1)),
+        _ => (At(3, SizeY - 1), At(0, SizeY - 2), At(SizeX - 1, SizeY - 2)),
+      };
+      editor.AddEntity(OnFloor(box, cell));
+
+      // Act: Join both ends of the line of cells beside the box.
+      var result = Join(editor, from, to);
+
+      // Assert: One straight run past it.
+      var reservation = Assert.Single(Reservations(map));
+      Assert.True(result.Unjoined.Count == 0 && FloorCells(map, reservation).Count == (isAcrossX ? SizeY : SizeX), $"{wallSide}: {Describe(map)}.");
+    }
+
+    [Fact]
+    public void Route_AmongRandomSolidCells_IsTheShortest_WithTheFewestTurns()
+    {
+      var joined = 0;
+      for (var seed = 1; seed <= 300; seed++)
+      {
+        // Arrange: The room with about a third of its floor cells solid, but not the two targets in opposite corners.
+        var editor = CreateEditor();
+        var map = editor.Map;
+        var random = new SeededRandom(seed);
+        var (root, target) = (At(0, 0), At(SizeX - 1, SizeY - 1));
+        var free = new HashSet<LilPoint> { root, target };
+        for (var y = 0; y < SizeY; y++)
+        {
+          for (var x = 0; x < SizeX; x++)
+          {
+            if (free.Contains(At(x, y))) continue;
+            if (random.NextBool(0.33f)) editor.SetCell(Space, At(x, y), LilCell.Solid());
+            else free.Add(At(x, y));
+          }
+        }
+
+        // Act: Join the targets.
+        var result = Join(editor, root, target);
+
+        // Assert: As many cells and runs as the best route has, or no route at all.
+        var best = BestRoute(free, root, target);
+        Assert.True(result.Unjoined.Count == (best is null ? 1 : 0), $"Seed {seed}: unjoined {string.Join(", ", result.Unjoined)}, best {best}.");
+        if (best is not var (cells, turns)) continue;
+        joined++;
+        Assert.True(PathCells(map).Count == cells && Reservations(map).Count == turns + 1,
+          $"Seed {seed}: best has {cells} cells and {turns} turns, but reserved are {Describe(map)}.");
+      }
+
+      // Assert: The rooms were not all blocked.
+      Assert.True(joined > 50, $"Only {joined} rooms had a route.");
+    }
+
+    /// <summary>
+    /// Cells and turns of the best route (fewest cells, then fewest turns) between two free cells, found by relaxing every
+    /// step until nothing improves; null when there is none.
+    /// </summary>
+    private static (int Cells, int Turns)? BestRoute(HashSet<LilPoint> free, LilPoint from, LilPoint to)
+    {
+      var steps = new[] { (X: 1, Y: 0), (X: 0, Y: 1), (X: -1, Y: 0), (X: 0, Y: -1) };
+      var best = new Dictionary<(LilPoint Cell, int Heading), (int Cells, int Turns)>();
+      for (var heading = 0; heading < steps.Length; heading++) best[(from, heading)] = (1, 0);
+      for (var isChanged = true; isChanged;)
+      {
+        isChanged = false;
+        foreach (var ((cell, last), cost) in best.ToList())
+        {
+          for (var heading = 0; heading < steps.Length; heading++)
+          {
+            var next = At(cell.X + steps[heading].X, cell.Y + steps[heading].Y);
+            var nextCost = (Cells: cost.Cells + 1, Turns: cost.Turns + (heading == last ? 0 : 1));
+            if (!free.Contains(next) || (best.TryGetValue((next, heading), out var known) && known.CompareTo(nextCost) <= 0)) continue;
+            best[(next, heading)] = nextCost;
+            isChanged = true;
+          }
+        }
+      }
+      var ends = best.Where(entry => entry.Key.Cell == to).Select(entry => entry.Value).ToList();
+      return ends.Count == 0 ? null : ends.Min();
+    }
+
     [Fact]
     public void Route_DoesNotCrossAHoleInTheFloor()
     {
@@ -497,6 +598,23 @@ public sealed class PathKeeperTests
       var keys = Reservations(map).Select(entity => KeyOf(map, entity)).Order(StringComparer.Ordinal).ToList();
       Assert.True(keys.SequenceEqual(["test.reserve.path.len3.z1", "test.reserve.path.len4.z2"]) && PathCells(map).Count == SizeX,
         $"Reservations: {Describe(map)}.");
+    }
+
+    [Fact]
+    public void Run_BreaksOnce_WhereTheCeilingDropsAtACorner()
+    {
+      // Arrange: A ceiling one cell up from column 3 on, and a crate that leaves one route with a single turn, in cell (3, 0).
+      var editor = CreateEditor();
+      var map = editor.Map;
+      Ceiling(editor, 1, 3, 0, 4, SizeY);
+      editor.AddEntity(OnFloor(Crate, At(0, 1)));
+
+      // Act: Join a corner with a cell under the low ceiling.
+      Join(editor, At(3, 3), At(0, 0));
+
+      // Assert: Three high cells, then four low ones from the corner on; the corner gets no run of its own.
+      var keys = Reservations(map).Select(entity => KeyOf(map, entity)).Order(StringComparer.Ordinal).ToList();
+      Assert.True(keys.SequenceEqual(["test.reserve.path.len3.z2", "test.reserve.path.len4.z1"]), $"Reservations: {Describe(map)}.");
     }
   }
 

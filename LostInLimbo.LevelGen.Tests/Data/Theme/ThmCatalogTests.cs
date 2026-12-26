@@ -175,6 +175,23 @@ public sealed class ThmCatalogTests
     }
 
     [Fact]
+    public void References_OfPanelsAndDegeneration_GetTheSpellingOfTheirEntry()
+    {
+      // Arrange: Panels for a boundary type and degeneration content for a theme, both named in capitals.
+      var parts = new TestCatalogs.Valid();
+      var byType = new Dictionary<string, ThmPanelSet> { ["WALL.Glass"] = new() { TwoSided = "pane" } };
+      parts.HomeDefaults = parts.HomeDefaults with { Panels = parts.HomeDefaults.Panels! with { ByType = byType } };
+      parts.Degeneration = parts.Degeneration with { Assets = [parts.Degeneration.Assets[0] with { Themes = ["HOME"] }] };
+
+      // Act: Build the catalog, with its checks.
+      var catalog = parts.Create();
+
+      // Assert: Both are spelled like the entries they name.
+      Assert.Equal(["wall.glass"], catalog.Themes["home"].Defaults!.Panels!.ByType.Keys);
+      Assert.Equal(["home"], catalog.Degeneration.Assets[0].Themes);
+    }
+
+    [Fact]
     public void Tags_StillMatchExactly()
     {
       // Arrange: A tag in capitals.
@@ -268,7 +285,22 @@ public sealed class ThmCatalogTests
 
       // Assert: 20 lines and the rest as a number.
       Assert.Equal(20, exception.Message.Split(nameof(EnIssueCode.CatalogTagInvalid)).Length - 1);
-      Assert.Contains("and 3 more", exception.Message);
+      Assert.EndsWith("and 3 more.", exception.Message);
+    }
+
+    [Fact]
+    public void Create_WithTwentyErrors_ListsAllAndCountsNone()
+    {
+      // Arrange: As many errors as are listed.
+      var parts = new TestCatalogs.Valid();
+      for (var index = 0; index < 20; index++) parts.Materials[$"bad{index}"] = new ThmMaterial { Tags = ["bad"] };
+
+      // Act: Create the catalog.
+      var exception = Assert.Throws<ArgumentException>(() => parts.Create());
+
+      // Assert: 20 lines, and no rest of 0.
+      Assert.Equal(20, exception.Message.Split(nameof(EnIssueCode.CatalogTagInvalid)).Length - 1);
+      Assert.DoesNotContain(" more.", exception.Message);
     }
 
     [Fact]
@@ -301,7 +333,11 @@ public sealed class ThmCatalogTests
     {
       { "assets", "Id must", () => With(new ThmAssets { Id = null! }) },
       { "assets", "Assets must", () => With(new ThmAssets { Assets = null! }) },
+      { "assets", "BoundaryTypes must", () => With(new ThmAssets { BoundaryTypes = null! }) },
+      { "assets", "Materials must", () => With(new ThmAssets { Materials = null! }) },
       { "assets", "Assets[a] must", () => With(AssetOf(null!)) },
+      { "assets", "Assets[a].MaterialSlots[0].Slot must", () => With(AssetOf(new ThmAsset { MaterialSlots = [new ThmMaterialSlot { Slot = null! }] })) },
+      { "assets", "Assets[a].Light.Color must", () => With(AssetOf(new ThmAsset { Light = new ThmLight { Color = null! } })) },
       { "assets", "Assets[a].Tags must", () => With(AssetOf(new ThmAsset { Tags = null! })) },
       { "assets", "Assets[a].Tags[1] must", () => With(AssetOf(new ThmAsset { Tags = ["t.a", null!] })) },
       { "assets", "Assets[a].Components[0].Asset must", () => With(AssetOf(new ThmAsset { Components = [new ThmOpeningComponent { Asset = null! }] })) },
@@ -316,6 +352,12 @@ public sealed class ThmCatalogTests
       { "degeneration", "Assets[0].Themes must", () => With(degeneration: new ThmDegeneration { Assets = [new ThmDegenerationInclude { Themes = null! }] }) },
       { "themes", "[0] must", () => With(theme: () => null!) },
       { "themes", "[0].Key must", () => With(theme: () => new ThmTheme { Key = null! }) },
+      { "themes", "[0].Subthemes must", () => With(theme: () => new ThmTheme { Subthemes = null! }) },
+      { "themes", "[0].Zones must", () => With(theme: () => new ThmTheme { Zones = null! }) },
+      {
+        "themes", "[0].Knobs[era].Values must",
+        () => With(theme: () => new ThmTheme { Knobs = new Dictionary<string, ThmKnob> { ["era"] = new() { Values = null! } } })
+      },
       {
         "themes", "[0].Zones[hall].Graph.PoiKinds must",
         () => With(theme: () => new ThmTheme

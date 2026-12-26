@@ -117,6 +117,21 @@ public sealed class LilChunkGridTests
     Assert.All(parts, p => Assert.Equal(p.Key, ChunkAddressing.ChunkKeyOf(p.Part.Min)));
   }
 
+  [Fact]
+  public void ChunkParts_OfAWholeChunk_IsThatChunkAlone()
+  {
+    // Arrange: A box filling one chunk exactly.
+    var key = new LilPoint(-1, 2, 1);
+    var size = new LilPoint(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY, ChunkAddressing.ChunkSizeZ);
+    var box = new LilBox(ChunkAddressing.OriginOf(key), size);
+
+    // Act: Split it.
+    var parts = ChunkAddressing.ChunkParts(box);
+
+    // Assert: No part in the chunks it only touches.
+    Assert.Equal([(key, box)], parts);
+  }
+
   #endregion
 
   #region Grid

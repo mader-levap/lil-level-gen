@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Text;
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Serializers;
@@ -317,10 +318,11 @@ public sealed class LevelGenWorldSerializerTests
     [Fact]
     public void Write_Meta_HasNoLineBreaks()
     {
-      // Arrange: A world with both props and config.
+      // Arrange: A world with props, config and a catalog.
       var world = CreateTinyWorld();
       world.Meta.Props = Props;
       world.Meta.Config = Config();
+      world.Meta.Catalog = TestCatalogs.Catalog();
 
       // Act: Read both texts back from the bytes.
       using var reader = new BinaryReader(new MemoryStream(Save(world)[MetaPayloadOffset..]), Encoding.UTF8);
@@ -328,9 +330,14 @@ public sealed class LevelGenWorldSerializerTests
       var props = reader.ReadString();
       Assert.Equal(1, reader.ReadByte());
       var config = reader.ReadString();
+      Assert.Equal(1, reader.ReadByte());
+      var (assets, degeneration) = (reader.ReadString(), reader.ReadString());
+      var themes = Enumerable.Range(0, reader.ReadInt32()).Select(_ => reader.ReadString()).ToList();
 
       // Assert: No line breaks, which would differ between platforms; still the canonical JSON.
-      Assert.True((props + config).IndexOfAny(['\r', '\n']) < 0, "The saved JSON has line breaks.");
+      Assert.True(themes.Count > 0, "The catalog should have themes.");
+      Assert.All([props, config, assets, degeneration, .. themes],
+        json => Assert.True(json.IndexOfAny(['\r', '\n']) < 0, $"The saved JSON has line breaks: {json}"));
       Assert.Equal(world.Meta.Props, LevelGenSerializer.DeserializeProperties(props));
       Assert.Equal(world.Meta.Config, LevelGenSerializer.DeserializeConfig(config));
     }
@@ -529,6 +536,45 @@ public sealed class LevelGenWorldSerializerTests
     }
   }
 
+  /// <summary>Tests of streams that can't seek, such as compressed or network ones.</summary>
+  public sealed class NonSeekableStreamTests
+  {
+    /// <summary>Loads a world through a decompressing stream, which knows neither its length nor its position.</summary>
+    private static LilWorld LoadCompressed(byte[] data)
+    {
+      using var compressed = new MemoryStream();
+      using (var zip = new GZipStream(compressed, CompressionLevel.Fastest, leaveOpen: true)) zip.Write(data);
+      compressed.Position = 0;
+      using var stream = new GZipStream(compressed, CompressionMode.Decompress);
+      Assert.False(stream.CanSeek, "The test needs a stream that can't seek.");
+      return LevelGenWorldSerializer.Read(stream);
+    }
+
+    [Fact]
+    public void Read_FromNonSeekableStream_LoadsSameWorld()
+    {
+      // Arrange: Bytes of a world.
+      var data = Save(CreateTinyWorld());
+
+      // Act: Load them from a stream that can't seek.
+      var loaded = LoadCompressed(data);
+
+      // Assert: Saving it again gives the same bytes.
+      Assert.Equal(data, Save(loaded));
+    }
+
+    [Fact]
+    public void Read_SectionLengthBeyondNonSeekableData_ThrowsInvalidDataException()
+    {
+      // Arrange: A Graph section that declares more bytes than follow, which can't be known up front here.
+      var data = Save(CreateTinyWorld());
+      BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(GraphLengthOffset), int.MaxValue);
+
+      // Act/Assert: Still reported as invalid data.
+      Assert.Throws<InvalidDataException>(() => LoadCompressed(data));
+    }
+  }
+
   /// <summary>Tests of argument validation.</summary>
   public sealed class ArgumentTests
   {
@@ -603,12 +649,15 @@ public sealed class LevelGenWorldSerializerTests
   /// <summary>Tests of rejecting data that is not a valid saved world.</summary>
   public sealed class InvalidDataTests
   {
-    /// <summary>Saves the tiny world, lets <paramref name="corrupt"/> change the bytes and asserts the load fails.</summary>
-    private static void AssertCorruptionRejected(Action<byte[]> corrupt)
+    /// <summary>
+    /// Saves the tiny world, lets <paramref name="corrupt"/> change the bytes and asserts the load fails, with a message
+    /// containing <paramref name="expected"/>.
+    /// </summary>
+    private static void AssertCorruptionRejected(Action<byte[]> corrupt, string expected = "")
     {
       var data = Save(CreateTinyWorld());
       corrupt(data);
-      Assert.Throws<InvalidDataException>(() => Load(data));
+      Assert.Contains(expected, Assert.Throws<InvalidDataException>(() => Load(data)).Message);
     }
 
     [Fact]
@@ -629,25 +678,32 @@ public sealed class LevelGenWorldSerializerTests
     public void Read_WithUnknownSectionId_ThrowsInvalidDataException()
     {
       // Act/Assert: An undefined section id is rejected.
-      AssertCorruptionRejected(data => data[WorldSectionOffset] = 9);
+      AssertCorruptionRejected(data => data[WorldSectionOffset] = 9, "unknown section id 9");
     }
 
     [Fact]
     public void Read_WithRepeatedSection_ThrowsInvalidDataException()
     {
       // Act/Assert: A World section where Meta or Stats must follow is rejected.
-      AssertCorruptionRejected(data => data[MetaSectionOffset] = data[WorldSectionOffset]);
+      AssertCorruptionRejected(data => data[MetaSectionOffset] = data[WorldSectionOffset], "expected section Meta, found section World");
       AssertCorruptionRejected(data => data[StatsSectionOffset] = data[WorldSectionOffset]);
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(2)]
-    [InlineData(-1)]
-    public void Read_WithWrongPayloadLength_ThrowsInvalidDataException(int length)
+    [InlineData(0, "shorter than its content")]
+    [InlineData(2, "1 unread bytes")]
+    [InlineData(-1, "negative length")]
+    public void Read_WithWrongPayloadLength_ThrowsInvalidDataException(int length, string expected)
     {
-      // Act/Assert: A payload length that does not match the payload is rejected.
-      AssertCorruptionRejected(data => BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(WorldLengthOffset), length));
+      // Act/Assert: A payload length that does not match the payload is rejected, saying how.
+      AssertCorruptionRejected(data => BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(WorldLengthOffset), length), expected);
+    }
+
+    [Fact]
+    public void Read_WithInvalidUtf8_ThrowsInvalidDataException()
+    {
+      // Act/Assert: A string holding a byte UTF-8 never uses is rejected, not read as a replacement character.
+      AssertCorruptionRejected(data => data[FirstGroupLengthOffset + 1] = 0xFF, "UTF-8");
     }
 
     [Fact]
@@ -736,6 +792,24 @@ public sealed class LevelGenWorldSerializerTests
 
       // Assert: The declared length is checked against the stream before reading the payload.
       Assert.Contains("declares", exception.Message);
+    }
+
+    [Fact]
+    public void Read_WithReachKeyTwiceInOneNode_ThrowsInvalidDataException()
+    {
+      // Arrange: A node with two reach entries, whose second key is then overwritten with the first.
+      var first = new Guid("11111111-2222-3333-4444-555555555501");
+      var second = new Guid("11111111-2222-3333-4444-555555555502");
+      var world = new LilWorld();
+      world.Graph.Nodes.Add(new LilNode { Id = new Guid("00000000-0000-0000-0000-00000000000a"), RelSize = 1, MaxEdges = -1, Reach = { [first] = [], [second] = [] } });
+      var data = Save(world);
+      first.ToByteArray().CopyTo(data, data.AsSpan().IndexOf(second.ToByteArray()));
+
+      // Act: Load it.
+      var exception = Assert.Throws<InvalidDataException>(() => Load(data));
+
+      // Assert: The repeated key is reported, not silently merged.
+      Assert.Contains($"reach key {first} appears twice", exception.Message);
     }
 
     [Fact]

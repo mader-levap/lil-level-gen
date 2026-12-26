@@ -559,6 +559,59 @@ public sealed class PieceHiddenSidesTests
       Assert.Equal(expected, Bands(plan.Realize(), window));
     }
 
+    [Theory]
+    [InlineData(EnOpeningPlace.Middle, 0f, false, false, 4)]
+    [InlineData(EnOpeningPlace.Front, 0f, false, false, 4)]
+    [InlineData(EnOpeningPlace.Back, 0f, false, false, 4)]
+    [InlineData(EnOpeningPlace.Front, 0.03f, false, false, 4)]
+    [InlineData(EnOpeningPlace.Front, 0.06f, false, false, 0)] // stands out of the wall as a whole
+    [InlineData(EnOpeningPlace.Back, 0.06f, false, false, 0)]
+    [InlineData(EnOpeningPlace.Middle, 0f, true, false, 0)] // stands in the clear area
+    [InlineData(EnOpeningPlace.Middle, 0f, false, true, 0)] // may be moved away
+    public void Component_CountsWhenItIsFixedOnTheOutline_InsideTheWall(EnOpeningPlace place, float protrusion, bool hasAnchor, bool moves, int expected)
+    {
+      // Arrange: A window with a frame of 0.1 m whose only depth is that of a component, 0.05 m.
+      var frame = new LilInset(0.1f, 0.1f, 0.1f, 0.1f);
+      var catalog = new TestCatalogs.Realizer();
+      catalog.Assets[SpecialLining] = catalog.Assets[TestCatalogs.Realizer.WideLeaf] with { Depth = 0.05f };
+      catalog.Assets[Special] = catalog.Assets[TestCatalogs.Realizer.RowRightTwin] with
+      {
+        Clear = new ThmClear(0.8f, 0.8f), Frame = frame, Depth = null, FrameProtrusion = protrusion,
+        Components = [new ThmOpeningComponent { Asset = SpecialLining, Place = place, Anchor = hasAnchor ? Vector2.Zero : null, Moves = moves }],
+      };
+      var plan = new Plan(catalog.Create());
+      plan.Fill(EnDimension.Y, 0, 0, 0, 3, 3, plan.Wall);
+      var window = plan.Cut(new LilFaceRect(EnDimension.Y, 0, 1, 1, 1, 1), frame, asset: Special);
+
+      // Act/Assert: One box per side of the frame, or none.
+      Assert.Equal(expected, Bands(plan.Realize(), window));
+    }
+
+    [Theory]
+    [InlineData(EnFaceSide.A, EnOpeningPlace.Middle, 1.98f, 2.02f)]
+    [InlineData(EnFaceSide.B, EnOpeningPlace.Middle, 1.98f, 2.02f)]
+    [InlineData(EnFaceSide.B, EnOpeningPlace.Front, 2.07f, 2.11f)]
+    [InlineData(EnFaceSide.B, EnOpeningPlace.Back, 1.89f, 1.93f)]
+    [InlineData(EnFaceSide.A, EnOpeningPlace.Front, 1.89f, 1.93f)]
+    [InlineData(EnFaceSide.A, EnOpeningPlace.Back, 2.07f, 2.11f)]
+    public void DepthRange_ReachesFromThePlaceIntoTheWall_AndOutByTheProtrusion(EnFaceSide front, EnOpeningPlace place, float min, float max)
+    {
+      // Arrange: A window whose frame stands 0.01 m out of a 0.2 m wall on plane 2.
+      var catalog = new TestCatalogs.Realizer();
+      catalog.Assets[Special] = catalog.Assets[TestCatalogs.Realizer.RowRightTwin] with { FrameProtrusion = 0.01f };
+      var plan = new Plan(catalog.Create());
+      plan.Fill(EnDimension.Y, 2, 0, 0, 3, 3, plan.Wall);
+      var window = plan.Cut(new LilFaceRect(EnDimension.Y, 2, 1, 1, 1, 1), new LilInset(0.05f, 0.05f, 0.05f, 0.05f), asset: Special);
+      plan.Map.Openings[window - 1].Front = front;
+      var context = new PieceContext(plan.Editor, new ThemeResolver(plan.Catalog), new DirtyChunks(plan.Map));
+
+      // Act: The range of something 0.04 m deep.
+      var range = context.LayoutOf(plan.Map.Openings[window - 1]).DepthRange(place, 0.04f);
+
+      // Assert: Lower end first.
+      Assert.True(MathF.Abs(range.Min - min) <= Tolerance && MathF.Abs(range.Max - max) <= Tolerance, $"{range}, expected {min}..{max}.");
+    }
+
     [Fact]
     public void LiningWithoutAFrameWidth_StillClosesTheEdge()
     {

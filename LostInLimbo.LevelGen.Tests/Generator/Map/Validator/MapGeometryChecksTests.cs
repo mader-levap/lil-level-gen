@@ -1,5 +1,6 @@
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
+using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
@@ -311,20 +312,21 @@ public sealed class MapGeometryChecksTests
     [Fact]
     public void FloatNotFinite_InPositionsRotationsScalesAndInsets_IsReported()
     {
-      // Arrange: NaN entity position, infinite entity rotation, infinite piece scale, NaN inset.
+      // Arrange: NaN entity position, infinite entity rotation, infinite piece position and scale, NaN inset.
       var map = Annexed.Create();
       map.Entities[0].Position = new Vector3(float.NaN, 1.5f, 0.5f);
       map.Entities[0].Rotation = new Quaternion(0, 0, float.PositiveInfinity, 1);
+      map.Pieces[0].Position = new Vector3(0, 0, float.PositiveInfinity);
       map.Pieces[0].Scale = new Vector3(1, float.NegativeInfinity, 1);
       map.Openings[0].Inset = new LilInset(float.NaN, 0, 0, 0);
 
       // Act: Validate.
       var result = Validate(map);
 
-      // Assert: Four issues, no follow-up rotation length or limit issue.
-      IssueAssert.OnlyCode(result, EnIssueCode.MapFloatNotFinite, 4);
+      // Assert: Five issues, no follow-up rotation length or limit issue.
+      IssueAssert.OnlyCode(result, EnIssueCode.MapFloatNotFinite, 5);
       Assert.Equal(
-        [LilIssueSubject.Entity(1), LilIssueSubject.Entity(1), LilIssueSubject.Piece(0), LilIssueSubject.Opening(1)],
+        [LilIssueSubject.Entity(1), LilIssueSubject.Entity(1), LilIssueSubject.Piece(0), LilIssueSubject.Piece(0), LilIssueSubject.Opening(1)],
         result.Issues.Select(issue => issue.Subjects[0]));
     }
 
@@ -407,6 +409,25 @@ public sealed class MapGeometryChecksTests
     }
 
     [Fact]
+    public void GeometryOutOfLimits_PortalFromEndAndPieceFaces_AreReported()
+    {
+      // Arrange: The other end of the portal and a piece made from faces, both past the limits.
+      var map = Annexed.Create();
+      var beyond = new LilFaceRect(EnDimension.X, CoordinateLimits.MaxCoordinate + 1, 0, 0, 1, 2);
+      map.Portals[0].From = map.Portals[0].From with { Rect = beyond };
+      map.Pieces[0].Source = new LilPieceSource(EnPieceSource.Faces, null, beyond, 0);
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: Both are reported, naming the field.
+      var issues = result.Issues.Where(issue => issue.Code == EnIssueCode.MapGeometryOutOfLimits).ToList();
+      Assert.Equal([LilIssueSubject.Portal(1), LilIssueSubject.Piece(0)], issues.Select(issue => issue.Subjects[0]));
+      Assert.Contains("From.Rect", issues[0].Message);
+      Assert.Contains("Source.Rect", issues[1].Message);
+    }
+
+    [Fact]
     public void RemovedObjects_AreNotChecked()
     {
       // Arrange: A removed entity with a NaN position and a non-unit rotation.
@@ -467,6 +488,18 @@ public sealed class MapGeometryChecksTests
     }
 
     [Fact]
+    public void FeatureCellInAnotherSpace_IsReported()
+    {
+      // Arrange: A cell inside the box of feature 1, but in space 2.
+      var map = Annexed.Create();
+      var cell = map.Features[0].Box.Min;
+      map.Spaces[1].WriteCell(cell, LilCell.OfFeature(1));
+
+      // Act/Assert: The feature lies in space 1 only.
+      IssueAssert.Contains(Validate(map), EnIssueCode.MapFeatureCellOutsideBox, LilIssueSubject.Cell(2, cell), LilIssueSubject.Feature(1));
+    }
+
+    [Fact]
     public void FeatureBoxNotFilled_NamesFeatureBoxAndFirstBadCell()
     {
       // Arrange: The top cell of the ladder emptied.
@@ -488,6 +521,19 @@ public sealed class MapGeometryChecksTests
 
       // Act/Assert: The face and the feature are the subjects.
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureInnerFaceNotEmpty, LilIssueSubject.Face(1, face), LilIssueSubject.Feature(1));
+    }
+
+    [Fact]
+    public void FaceBetweenTwoFeatures_IsAccepted()
+    {
+      // Arrange: A second ladder beside the first, with a wall between them.
+      var editor = Annexed.CreateEditor();
+      editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(2, 3, 0, 2, 3, 0) });
+      var face = new LilFaceRef(new LilPoint(3, 3, 0), EnDimension.X);
+      editor.Map.Spaces[0].WriteFace(face, new LilFace(Wall, 0, 0, 0));
+
+      // Act/Assert: The wall lies inside neither of them.
+      Assert.DoesNotContain(Validate(editor.Map).Issues, issue => issue.Code == EnIssueCode.MapFeatureInnerFaceNotEmpty);
     }
   }
 
@@ -749,6 +795,37 @@ public sealed class MapGeometryChecksTests
     }
 
     [Fact]
+    public void OpeningAndFeatureInSpaceWithoutCells_AreReported()
+    {
+      // Arrange: An empty third space named by the doorway and the ladder.
+      var map = Annexed.Create();
+      map.Spaces.Add(new LilSpace { Id = 3 });
+      map.Openings[0].SpaceId = 3;
+      map.Features[0].SpaceId = 3;
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: Both are reported with the space; what they left behind in their old space is reported too.
+      IssueAssert.Contains(result, EnIssueCode.MapSpaceWithoutBoundsReferenced, LilIssueSubject.Opening(1), LilIssueSubject.Space(3));
+      IssueAssert.Contains(result, EnIssueCode.MapSpaceWithoutBoundsReferenced, LilIssueSubject.Feature(1), LilIssueSubject.Space(3));
+    }
+
+    [Fact]
+    public void RemovedSpaceWithOnlyAnOwner_IsReported_NamingTheGridDataOnly()
+    {
+      // Arrange: A removed space whose owner grid still names an area.
+      var map = Annexed.Create();
+      var space = new LilSpace { Id = 3, Removed = true };
+      space.WriteOwner(new LilPoint(5, 5, 5), 1);
+      map.Spaces.Add(space);
+
+      // Act/Assert: Reported; it has no bounds.
+      var issue = IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapRemovedSpaceNotEmpty, LilIssueSubject.Space(3));
+      Assert.True(issue.Message == "Removed space 3 still holds grid data.", $"Message: {issue.Message}");
+    }
+
+    [Fact]
     public void RemovedSpaceWithStrayCell_IsReported()
     {
       // Arrange: A removed space whose grid still holds a solid cell.
@@ -768,8 +845,23 @@ public sealed class MapGeometryChecksTests
       var map = Annexed.Create();
       map.Spaces.Add(new LilSpace { Id = 3, Removed = true, Bounds = Box(0, 0, 0, 1, 1, 1) });
 
-      // Act/Assert: Reported.
-      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapRemovedSpaceNotEmpty, LilIssueSubject.Space(3));
+      // Act/Assert: Reported; its grids are empty.
+      var issue = IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapRemovedSpaceNotEmpty, LilIssueSubject.Space(3));
+      Assert.True(issue.Message == "Removed space 3 has Bounds.", $"Message: {issue.Message}");
+    }
+
+    [Fact]
+    public void RemovedSpaceWithCellsAndBounds_IsReportedOnce_NamingBoth()
+    {
+      // Arrange: A removed space that kept a cell and its bounds.
+      var map = Annexed.Create();
+      var space = new LilSpace { Id = 3, Removed = true, Bounds = Box(5, 5, 5, 5, 5, 5) };
+      space.WriteCell(new LilPoint(5, 5, 5), LilCell.Solid(0));
+      map.Spaces.Add(space);
+
+      // Act/Assert: One issue for both.
+      var issue = IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapRemovedSpaceNotEmpty, LilIssueSubject.Space(3));
+      Assert.True(issue.Message.Contains("grid data and has Bounds", StringComparison.Ordinal), $"Message: {issue.Message}");
     }
 
     [Fact]

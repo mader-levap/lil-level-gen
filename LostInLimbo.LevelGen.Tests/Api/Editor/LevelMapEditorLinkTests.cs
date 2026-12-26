@@ -123,6 +123,19 @@ public sealed class LevelMapEditorLinkTests
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddLink(Bound(Ent(1), new LilMapObjectRef(kind, 1))));
     }
 
+    [Theory]
+    [InlineData(EnMapObjectKind.Opening)]
+    [InlineData(EnMapObjectKind.Feature)]
+    public void AddLink_MissingOpeningOrFeature_ThrowsArgumentExceptionAndChangesNothing(EnMapObjectKind kind)
+    {
+      // Arrange: A lamp; no openings or features.
+      var editor = RoomWithLamps(1);
+
+      // Act/Assert: Refused at either end.
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddLink(Bound(Ent(1), new LilMapObjectRef(kind, 1))));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddLink(Bound(new LilMapObjectRef(kind, 1), Ent(1))));
+    }
+
     [Fact]
     public void AddLink_RemovedEntity_ThrowsArgumentException()
     {
@@ -292,6 +305,21 @@ public sealed class LevelMapEditorLinkTests
     }
 
     [Fact]
+    public void RemoveEntity_EndOfChain_RemovesWholeChain()
+    {
+      // Arrange: Chain 1–2–3–4.
+      var editor = RoomWithLamps(4);
+      for (var id = 1; id < 4; id++) editor.AddLink(Bound(id, id + 1));
+
+      // Act: Remove its far end.
+      var refs = editor.RemoveEntity(4);
+
+      // Assert: The links are followed all the way.
+      Assert.Equal([Ent(1), Ent(2), Ent(3), Ent(4)], refs);
+      Assert.Empty(LiveEntities(editor));
+    }
+
+    [Fact]
     public void RemoveEntity_Unlinked_RemovesOnlyItself()
     {
       // Arrange: Two lamps, no links.
@@ -457,6 +485,25 @@ public sealed class LevelMapEditorLinkTests
       // Assert: Both changes stamp the chunks of both windows, and no other.
       Assert.True(onAdd.SequenceEqual(WindowChunks), $"Adding the link stamped: {string.Join(", ", onAdd)}.");
       Assert.True(onRemove.SequenceEqual(WindowChunks), $"Removing the link stamped: {string.Join(", ", onRemove)}.");
+    }
+
+    [Fact]
+    public void AddAndRemoveLink_StampALinkedFeature()
+    {
+      // Arrange: A lamp at the origin, and a ladder two chunks north.
+      var editor = RoomWithLamps(1);
+      var cells = new LilBox(new LilPoint(0, 2 * ChunkAddressing.ChunkSizeY, 0), new LilPoint(1, 1, 1));
+      var ladder = editor.AddFeature(new LilFeatureSpec { SpaceId = Space, Kind = EnFeatureKind.Ladder, Box = cells });
+      var link = 0;
+
+      // Act: Link them in one revision, unlink in the next.
+      var onAdd = StampedBy(editor, () => link = editor.AddLink(Bound(Ent(1), LilMapObjectRef.Feature(ladder))));
+      var onRemove = StampedBy(editor, () => editor.RemoveLink(link));
+
+      // Assert: The chunks of both ends.
+      LilPoint[] expected = [new(0, 0, 0), new(0, 2, 0)];
+      Assert.True(onAdd.SequenceEqual(expected), $"Adding the link stamped: {string.Join(", ", onAdd)}.");
+      Assert.True(onRemove.SequenceEqual(expected), $"Removing the link stamped: {string.Join(", ", onRemove)}.");
     }
 
     [Fact]

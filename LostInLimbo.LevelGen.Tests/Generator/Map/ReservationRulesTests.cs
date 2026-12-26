@@ -105,6 +105,26 @@ public sealed class ReservationRulesTests
       Assert.True((cell is not null) == hits, $"{minY} m off the wall: hit {cell}, expected {(hits ? "a hit" : "none")}.");
     }
 
+    [Theory]
+    [InlineData(true, 0.075f, true)]
+    [InlineData(true, 0.2f, false)]
+    [InlineData(false, 0.075f, true)]
+    [InlineData(false, 0.2f, false)]
+    public void SpillHit_WallAwayFromTheOrigin_HitsWithinTheContactDistance_FromBothSides(bool above, float gap, bool hits)
+    {
+      // Arrange: A bare wall on plane Y = 3, seen from the row above it or below it, and a box spilling along it.
+      const float plane = 3f;
+      var row = above ? 3 : 2;
+      var keep = new ReservationRules.Keep(LilBox.FromCell(new LilPoint(1, row, 0)), new Vector3(1f, plane, 0f), new Vector3(2f, plane, 1f), (EnDimension.Y, plane));
+      var minY = above ? plane + gap : plane - gap - 0.6f;
+
+      // Act: Test the box against the wall.
+      var cell = ReservationRules.SpillHit(keep, LilBox.FromCell(new LilPoint(0, row, 0)), new Vector3(0.3f, minY, 0.1f), new Vector3(1.3f, minY + 0.6f, 0.9f));
+
+      // Assert: The distance from the plane decides, wherever the plane is.
+      Assert.True((cell is not null) == hits, $"Above {above}, {gap} m off the wall: hit {cell}.");
+    }
+
     [Fact]
     public void SpillHit_TouchingInThePlane_IsIgnored()
     {
@@ -183,6 +203,12 @@ public sealed class ReservationRulesTests
       Assert.True(prop is null, "A prop keeps no box.");
       Assert.True(claimsNothing is null, "A type claiming nothing keeps no box.");
       Assert.True(outside is null, "A footprint past the limits keeps no box.");
+
+      // Act/Assert: Neither does a footprint of which only a part lies past them.
+      var last = CoordinateLimits.MaxCell;
+      var partly = ReservationRules.Of(reserve with { Position = new Vector3(last + 1f, 0.5f, 0f), Anchor = new LilPoint(last, 0, 0) },
+        map.EntityTypes[CellReserve]);
+      Assert.True(partly is null, "A footprint partly past the limits keeps no box.");
     }
   }
 }

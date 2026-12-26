@@ -103,6 +103,21 @@ public sealed class LilIssueSubjectTests
     AssertRejected("rect", () => new LilIssueSubject(EnIssueSubjectKind.Faces, spaceId: 1));
   }
 
+  [Fact]
+  public void Constructor_WrongShape_SaysWhetherTheFieldIsMissingOrUnused()
+  {
+    // Act/Assert: The message tells what to do about the field.
+    AssertMessage("requires a box", () => new LilIssueSubject(EnIssueSubjectKind.Cells, spaceId: 1));
+    AssertMessage("does not use a box", () => new LilIssueSubject(EnIssueSubjectKind.Opening, mapId: 1, box: SomeBox));
+    AssertMessage("requires a rect", () => new LilIssueSubject(EnIssueSubjectKind.Faces, spaceId: 1));
+    AssertMessage("does not use a rect", () => new LilIssueSubject(EnIssueSubjectKind.Opening, mapId: 1, rect: SomeRect));
+    AssertMessage("requires a key", () => new LilIssueSubject(EnIssueSubjectKind.Catalog));
+    AssertMessage("does not use a key", () => new LilIssueSubject(EnIssueSubjectKind.Area, mapId: 1, key: "home"));
+
+    static void AssertMessage(string expected, Func<LilIssueSubject> create) =>
+      Assert.Contains(expected, Assert.Throws<ArgumentException>(() => { create(); }).Message);
+  }
+
   [Theory]
   [InlineData(null)]
   [InlineData("")]

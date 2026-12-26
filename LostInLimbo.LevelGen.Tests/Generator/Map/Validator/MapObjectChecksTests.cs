@@ -345,6 +345,23 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
+    public void WindowInTheUpperCorner_IsCheckedAtItsOtherTwoEdges()
+    {
+      // Arrange: A window beside the east wall and under the ceiling, no inset.
+      var editor = OneRoom.CreateEditor();
+      editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = new LilFaceRect(EnDimension.Y, 0, 3, 2, 1, 1), Kind = EnOpeningKind.Window });
+
+      // Act: Validate.
+      var issue = Assert.Single(Validate(editor.Map).Issues);
+
+      // Assert: A warning naming exactly those edges.
+      Assert.Equal(EnIssueCode.MapOpeningInsetCovered, issue.Code);
+      var edges = issue.Message[(issue.Message.LastIndexOf(": ", StringComparison.Ordinal) + 2)..];
+      Assert.True(edges.StartsWith("MaxU", StringComparison.Ordinal) && edges.Contains("MaxV", StringComparison.Ordinal) && !edges.Contains("Min", StringComparison.Ordinal),
+        $"Message: {issue.Message}");
+    }
+
+    [Fact]
     public void WindowOnTheFloorRow_IsCheckedAtItsBottom()
     {
       // Arrange: A window on plane Y = 0, x 2, z 0 (the 0.25 m floor slab under it), no inset.
@@ -613,6 +630,26 @@ public sealed class MapObjectChecksTests
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFeatureOuterInvalid, LilIssueSubject.Feature(1));
     }
 
+    [Theory]
+    [InlineData(EnDimension.X)]
+    [InlineData(EnDimension.Y)]
+    public void Validate_RawFlatOuterBox_ReportsFeatureOuterInvalidOnly(EnDimension axis)
+    {
+      // Arrange: A free-standing sized ladder, made flat on one axis raw (both boxes).
+      var editor = TestMaps.Stairs.CreateEditor(3);
+      editor.AddFeature(new LilFeatureSpec
+      {
+        SpaceId = TestMaps.Stairs.Space, Kind = EnFeatureKind.Ladder, Box = new LilBox(new LilPoint(2, 2, 0), new LilPoint(1, 1, 3)),
+        OuterMin = new Vector3(0.3f, 0.3f, 0f), OuterMax = new Vector3(0.7f, 0.5f, 3f),
+      });
+      var feature = editor.Map.Features[0];
+      feature.OuterMax = axis == EnDimension.X ? feature.OuterMax with { X = feature.OuterMin.X } : feature.OuterMax with { Y = feature.OuterMin.Y };
+      (feature.InnerMin, feature.InnerMax) = (feature.OuterMin, feature.OuterMax);
+
+      // Act/Assert: A feature has a volume.
+      IssueAssert.SingleIssue(Validate(editor.Map), EnIssueCode.MapFeatureOuterInvalid, LilIssueSubject.Feature(1));
+    }
+
     [Fact]
     public void Validate_RawOuterBoxReachingTheNextFlight_IsNotTestedForOverlaps()
     {
@@ -810,6 +847,17 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
+    public void UndefinedPassageState_IsReportedOnce()
+    {
+      // Arrange: An undefined passage state.
+      var map = Passages.Create();
+      map.Passages[0].State = (EnPassageState)50;
+
+      // Act/Assert: Only the enum issue.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Passage(1));
+    }
+
+    [Fact]
     public void DirectionNotAllowedForKind_IsReported()
     {
       // Arrange: A Door passage turned into a bidirectional drop (drops are one-way); planned, so not realized.
@@ -980,6 +1028,23 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
+    public void FeatureListedByTwoPassages_IsReported()
+    {
+      // Arrange: A ladder in Room, listed by both passages.
+      var editor = Passages.CreateEditor();
+      var ladder = editor.AddFeature(new LilFeatureSpec { SpaceId = 1, Kind = EnFeatureKind.Ladder, Box = Box(3, 1, 0, 3, 1, 0) });
+      var map = editor.Map;
+      map.Passages[0].FeatureIds.Add(ladder);
+      map.Passages[1].FeatureIds.Add(ladder);
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: The double listing is reported.
+      IssueAssert.Contains(result, EnIssueCode.MapPassageLinkMismatch, LilIssueSubject.Feature(ladder), LilIssueSubject.Passage(1), LilIssueSubject.Passage(2));
+    }
+
+    [Fact]
     public void OpeningNotBetweenItsAreas_NamesFace()
     {
       // Arrange: Hall's cell at the doorway handed to Room, so both sides lie in Room.
@@ -1022,6 +1087,33 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
+    public void OpeningAtPortalEndWithOnlyItsOwnSideRight_IsReported()
+    {
+      // Arrange: The portal passage runs Annex → Hall: the annex doorway's side is right, the far end lies in Room.
+      var map = Passages.Create();
+      (map.Passages[1].AreaA, map.Passages[1].AreaB) = (3, 1);
+      map.Passages[1].Region = null;
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: One right side isn't enough.
+      IssueAssert.Contains(result, EnIssueCode.MapPassageOpeningOutsideAreas, LilIssueSubject.Passage(2), LilIssueSubject.Opening(2),
+        LilIssueSubject.Faces(2, AnnexDoor));
+    }
+
+    [Fact]
+    public void OpeningAtThePortalsFromEnd_IsAccepted()
+    {
+      // Arrange: The portal turned round, so the annex doorway holds its From end.
+      var map = Passages.Create();
+      (map.Portals[0].From, map.Portals[0].To) = (map.Portals[0].To, map.Portals[0].From);
+
+      // Act/Assert: The doorway is still judged across the portal, not as an opening between two cells of its own space.
+      IssueAssert.Clean(Validate(map));
+    }
+
+    [Fact]
     public void OpeningOutsideRegionInAreaASpace_IsReported()
     {
       // Arrange: The door passage gets a Region elsewhere on the wall.
@@ -1046,6 +1138,38 @@ public sealed class MapObjectChecksTests
 
       // Act/Assert: Only the enum issue (no size follow-up).
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Portal(1));
+    }
+
+    [Fact]
+    public void UndefinedDirection_IsReported()
+    {
+      // Arrange: An undefined direction, the same on the passage, so the two agree.
+      var map = Passages.Create();
+      map.Portals[0].Direction = (EnPassageDirection)9;
+      map.Passages[1].Direction = (EnPassageDirection)9;
+
+      // Act/Assert: The portal is reported for itself, beside its passage.
+      IssueAssert.Contains(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Portal(1));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UndefinedSide_IsReported_AndTheEndsCellsAreNotJudged(bool from)
+    {
+      // Arrange: A one-way portal, right but for an undefined side of one end.
+      var map = Passages.Create();
+      var portal = map.Portals[0];
+      portal.Direction = map.Passages[1].Direction = EnPassageDirection.OneWay;
+      if (from) portal.From = portal.From with { Side = (EnFaceSide)9 };
+      else portal.To = portal.To with { Side = (EnFaceSide)9 };
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: The side is reported; which cells lie on it is unknown, so no rule about them fires.
+      IssueAssert.Contains(result, EnIssueCode.MapEnumUndefined, LilIssueSubject.Portal(1));
+      Assert.DoesNotContain(result.Issues, issue => issue.Code is EnIssueCode.MapPortalDirectionMismatch or EnIssueCode.MapPortalEndCellInvalid);
     }
 
     [Fact]
@@ -1138,6 +1262,21 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
+    public void PortalWithBothEndsOnOneFaceSide_IsReportedOnce_NamingItOnce()
+    {
+      // Arrange: Portal 1 leads back to where it starts.
+      var map = Passages.Create();
+      map.Portals[0].To = map.Portals[0].From;
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: Its second end is reported; the portal isn't listed twice.
+      var issue = Assert.Single(result.Issues, issue => issue.Code == EnIssueCode.MapPortalEndFaceShared);
+      Assert.Equal([LilIssueSubject.Portal(1), LilIssueSubject.Face(1, new LilFaceRef(new LilPoint(4, 0, 0), EnDimension.X))], issue.Subjects);
+    }
+
+    [Fact]
     public void PortalEndsOnOppositeSidesOfOneFace_AreAccepted()
     {
       // Arrange: A second portal using the same face of Room's edge from side B (the cell beyond, owned).
@@ -1176,6 +1315,20 @@ public sealed class MapObjectChecksTests
 
       // Act/Assert: Reported.
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapPortalDirectionMismatch, LilIssueSubject.Portal(1), LilIssueSubject.Passage(2));
+    }
+
+    [Fact]
+    public void OneWayPortalWithOnlyItsToEndOnAWrongArea_IsReported()
+    {
+      // Arrange: Portal and passage one-way from Room, but to the hall instead of the annex.
+      var map = Passages.Create();
+      map.Portals[0].Direction = EnPassageDirection.OneWay;
+      map.Passages[1].Direction = EnPassageDirection.OneWay;
+      map.Passages[1].AreaB = 1;
+
+      // Act/Assert: The message names the end that is wrong.
+      var issue = Assert.Single(Validate(map).Issues, issue => issue.Code == EnIssueCode.MapPortalDirectionMismatch);
+      Assert.True(issue.Message.Contains("To's side is not all under AreaB 1", StringComparison.Ordinal), $"Message: {issue.Message}");
     }
 
     [Fact]
@@ -1225,6 +1378,17 @@ public sealed class MapObjectChecksTests
       // Arrange: An undefined state on the room.
       var map = Storey.Create();
       map.Areas[2].State = (EnAreaState)9;
+
+      // Act/Assert: Only the enum issue.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Area(3));
+    }
+
+    [Fact]
+    public void UndefinedRole_IsReportedOnce()
+    {
+      // Arrange: An undefined role on the room.
+      var map = Storey.Create();
+      map.Areas[2].Role = (EnAreaRole)9;
 
       // Act/Assert: Only the enum issue.
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Area(3));
@@ -1567,6 +1731,19 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
+    public void RemovedAreaListingOnlyRemovedOrMissingChildren_IsAccepted()
+    {
+      // Arrange: A removed area that lists a removed child, id 0 and an id past the list.
+      var map = Storey.Create();
+      var parent = AddRawArea(map, parentId: 0, depth: 0, removed: true);
+      var child = AddRawArea(map, parentId: parent.Id, depth: 1, removed: true);
+      parent.ChildIds.AddRange([0, child.Id, 99]);
+
+      // Act/Assert: What a removed area lists needn't exist.
+      IssueAssert.Clean(Validate(map));
+    }
+
+    [Fact]
     public void RemovedAreaWithBounds_IsReported()
     {
       // Arrange: A removed area that kept its bounds.
@@ -1762,6 +1939,18 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
+    public void UndefinedKind_IsReportedOnce()
+    {
+      // Arrange: An undefined kind on the chest, which has a PoiId, and a negative variant.
+      var map = Storey.Create();
+      map.Entities[0].Kind = (EnEntityKind)77;
+      map.Entities[0].Variant = -1;
+
+      // Act/Assert: Only the enum issue: what an unknown kind may have is unknown.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEnumUndefined, LilIssueSubject.Entity(1));
+    }
+
+    [Fact]
     public void UndefinedMount_IsReportedOnce()
     {
       // Arrange: An undefined mount on the torch.
@@ -1864,6 +2053,30 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
+    public void EntityWithABadRotation_IsNotCheckedForCollision()
+    {
+      // Arrange: The chest copy with a doubled rotation.
+      var map = StoreyWithChestCopy(copy => copy with { Rotation = new Quaternion(0, 0, 0, 2) });
+
+      // Act/Assert: Only the rotation issue, no overlap.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapRotationNotUnit, LilIssueSubject.Entity(3));
+    }
+
+    [Fact]
+    public void MountedEntityOffItsPlane_IsNotCheckedForCollision()
+    {
+      // Arrange: The chest copy standing on the floor, but 0.1 m above it.
+      var map = StoreyWithChestCopy(copy => copy with { Mount = EnMount.Floor, Position = copy.Position with { Z = 0.1f } });
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: Off its plane, no overlap.
+      IssueAssert.Contains(result, EnIssueCode.MapEntityMountOffPlane, LilIssueSubject.Entity(3));
+      Assert.DoesNotContain(result.Issues, issue => issue.Code == EnIssueCode.MapEntityOverlap);
+    }
+
+    [Fact]
     public void EntityWithPositionOutsideAnchor_IsNotCheckedForCollision()
     {
       // Arrange: The chest copy, its position moved out of its anchor cell.
@@ -1891,6 +2104,8 @@ public sealed class MapObjectChecksTests
     [InlineData(1, "noBox")]     // Cells without a box
     [InlineData(2, "box")]       // Faces with a box as well
     [InlineData(0, "rect")]      // Entity with a rect
+    [InlineData(1, "rect")]      // Cells with a rect as well
+    [InlineData(2, "noRect")]    // Faces without a rect
     [InlineData(1, "id")]        // Cells with an id
     public void SourceShapeNotFittingKind_IsReported(int index, string change)
     {
@@ -1902,6 +2117,7 @@ public sealed class MapObjectChecksTests
         "noBox" => source with { Box = null },
         "box" => source with { Box = Box(0, 0, 0, 0, 0, 0) },
         "rect" => source with { Rect = WallRect },
+        "noRect" => source with { Rect = null },
         _ => source with { Id = 1 },
       };
 
@@ -1947,7 +2163,9 @@ public sealed class MapObjectChecksTests
     [Theory]
     [InlineData("asset")]
     [InlineData("variant")]
-    [InlineData("scale")]
+    [InlineData("scale x")]
+    [InlineData("scale y")]
+    [InlineData("scale z")]
     [InlineData("undefined hidden side")]
     [InlineData("hidden side of an entity")]
     public void InvalidValues_AreReported(string change)
@@ -1961,6 +2179,8 @@ public sealed class MapObjectChecksTests
         case "variant": piece.Variant = -1; break;
         case "undefined hidden side": piece.HiddenSides = (EnPieceSides)64; break;
         case "hidden side of an entity": piece.HiddenSides = EnPieceSides.MinX; break;
+        case "scale x": piece.Scale = new Vector3(0, 1, 1); break;
+        case "scale z": piece.Scale = new Vector3(1, 1, 0); break;
         default: piece.Scale = new Vector3(1, 0, 1); break;
       }
 
@@ -1992,6 +2212,23 @@ public sealed class MapObjectChecksTests
 
       // Act/Assert: Reported.
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapIdListNotAscending, LilIssueSubject.Area(1));
+    }
+
+    [Theory]
+    [InlineData("FeatureIds", 2)]
+    [InlineData("PortalIds", 3)]
+    public void RepeatedFeatureOrPortalOfAPassage_IsReported(string list, int passageId)
+    {
+      // Arrange: A planned passage listing its feature or portal twice.
+      var map = FullyPopulated.Create();
+      var passage = map.Passages[passageId - 1];
+      passage.State = EnPassageState.Planned;
+      var ids = list == "FeatureIds" ? passage.FeatureIds : passage.PortalIds;
+      ids.Add(Assert.Single(ids));
+
+      // Act/Assert: Reported, naming the list.
+      var issue = IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapIdListNotAscending, LilIssueSubject.Passage(passageId));
+      Assert.True(issue.Message.StartsWith($"Passage {passageId} {list}:", StringComparison.Ordinal), $"Message: {issue.Message}");
     }
 
     [Fact]
@@ -2779,6 +3016,21 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
+    public void JoinedWindows_WithAlmostNoGlassTogether_AreOneError()
+    {
+      // Arrange: Two joined windows whose glass is 2 − 0.97 − 0.96 m wide.
+      var editor = Room((North(1), EnOpeningKind.Window, Sides(0.97f, 0.01f)), (North(2), EnOpeningKind.Window, Sides(0.01f, 0.96f)));
+      Join(editor, 3, 4);
+
+      // Act: Validate the map.
+      var issue = Assert.Single(TooSmall(Validate(editor.Map)));
+
+      // Assert: One error for the row, naming both windows first and then their faces.
+      Assert.True(issue.Message.Contains("Openings 3, 4 (Window, joined): clear 0.07 × 0.80 m", StringComparison.Ordinal), $"Message: {issue.Message}");
+      Assert.Equal([LilIssueSubject.Opening(3), LilIssueSubject.Opening(4), LilIssueSubject.Faces(1, North(1)), LilIssueSubject.Faces(1, North(2))], issue.Subjects);
+    }
+
+    [Fact]
     public void WindowPart_WithAlmostNoGlass_IsAnErrorWhenNotJoined()
     {
       // Arrange: The same two windows, not joined.
@@ -2952,6 +3204,22 @@ public sealed class MapObjectChecksTests
 
       // Act/Assert: No issue.
       IssueAssert.Clean(new MapValidator(editor.Map, options).Validate());
+    }
+
+    [Theory]
+    [InlineData(0f, 1.7f, true)]
+    [InlineData(0.6f, 0f, false)]
+    public void OneMinimumAtZero_LeavesTheOther(float minWidth, float minHeight, bool error)
+    {
+      // Arrange: A doorway wide enough but too low.
+      var editor = Room((NorthDoor(1), EnOpeningKind.Doorway, new LilInset(0.1f, 0.125f, 0.1f, 0.4f)));
+      var options = CnfValidMapOpt.Default with { MinWalkWidth = minWidth, MinWalkHeight = minHeight };
+
+      // Act: Validate it.
+      var result = new MapValidator(editor.Map, options).Validate();
+
+      // Assert: Only the height can fail it.
+      Assert.True(TooSmall(result).Length == (error ? 1 : 0), $"At least {minWidth} × {minHeight} m: {result.Summary()}");
     }
 
     [Fact]

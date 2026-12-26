@@ -1,7 +1,9 @@
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Tests.Helpers;
 using System.Numerics;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.Degeneration;
 using LostInLimbo.LevelGen.Data.Theme.En;
@@ -31,8 +33,38 @@ public sealed class AssetChecksTests
     // Features may fit anything, and a half panel nothing but solid cells.
     parts.Asset("ladder", asset => asset with { Fits = null });
     parts.Materials["1_a.b2"] = new ThmMaterial();
+    // A color with the first and last digits and letters, in both cases.
+    parts.Asset("vase", asset => asset with { Light = new ThmLight { Color = "#09afAF" } });
 
     // Act/Assert: Nothing to report.
     IssueAssert.Clean(parts.Validate());
+  }
+
+  [Fact]
+  public void Check_OfOtherVersion_IsReportedAtTheSharedTables()
+  {
+    // Arrange: Sound tables in a format of another version.
+    var parts = new TestCatalogs.Valid();
+    var tables = parts.Tables with { CatalogVersion = ThmCatalog.CurrentCatalogVersion + 1 };
+
+    // Act: Check them.
+    var result = ThemeCatalogValidation.Validate(tables, parts.Degeneration, parts.Themes);
+
+    // Assert: Only the version is wrong.
+    IssueAssert.SingleIssue(result, EnIssueCode.CatalogVersionUnsupported, LilIssueSubject.Catalog("assets"));
+  }
+
+  [Theory]
+  [InlineData("vase")]
+  [InlineData("ladder")]
+  [InlineData("panel")]
+  public void CheckBox_WithOneCorner_IsReportedOnce(string key)
+  {
+    // Arrange: An asset with only the lower corner of its box: of two kinds that need a box, and of one that doesn't.
+    var parts = new TestCatalogs.Valid();
+    parts.Asset(key, asset => asset with { BoxMin = Vector3.Zero, BoxMax = null });
+
+    // Act/Assert: One issue, not one as a missing field and one as half a box.
+    IssueAssert.SingleIssue(parts.Validate(), EnIssueCode.CatalogAssetFieldMissing, LilIssueSubject.Catalog($"assets/{key}"));
   }
 }

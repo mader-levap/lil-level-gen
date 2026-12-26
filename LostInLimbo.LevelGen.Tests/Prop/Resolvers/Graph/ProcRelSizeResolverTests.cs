@@ -180,6 +180,11 @@ public sealed class ProcRelSizeResolverTests
       Assert.Contains(configs, config => config.Curve == EnRelSizeCurve.Geometric);
       Assert.Contains(configs, config => config.Skew < 0.1f);
       Assert.Contains(configs, config => config.Skew > 0.9f);
+
+      // Assert: Growth fits its curve: linear steps may grow slower than by 2 and faster than by 3, geometric ones not.
+      Assert.Contains(configs, config => config is { Curve: EnRelSizeCurve.Linear, Growth: < 1.5f });
+      Assert.Contains(configs, config => config is { Curve: EnRelSizeCurve.Linear, Growth: > 3.5f });
+      Assert.All(configs.Where(config => config is { Curve: EnRelSizeCurve.Geometric, Steps: > 3 }), config => Assert.InRange(config.Growth, 2f, 3f));
     }
   }
 

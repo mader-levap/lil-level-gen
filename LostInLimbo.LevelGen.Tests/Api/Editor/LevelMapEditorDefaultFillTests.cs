@@ -56,6 +56,42 @@ public sealed class LevelMapEditorDefaultFillTests
     }
 
     [Fact]
+    public void FillChildren_ClaimReachingChunksWithoutOwners_FillsThem()
+    {
+      // Arrange: One child; nobody owns anything beyond the first chunk.
+      var (editor, children) = WithChildren(0);
+      var far = 2 * ChunkAddressing.ChunkSizeX;
+
+      // Act: Claim a strip across three chunks.
+      editor.FillChildren(1, [new LilOwnerClaim(children[0], Box(0, 0, 0, far, 0, 0))]);
+
+      // Assert: The whole strip is the child's, nothing beside it.
+      for (var x = 0; x <= far; x++) Assert.True(OwnerAt(editor, x, 0) == children[0], $"Cell {x}: owner {OwnerAt(editor, x, 0)}.");
+      Assert.Equal(0, OwnerAt(editor, far + 1, 0));
+      Assert.Equal(0, OwnerAt(editor, far, 1));
+    }
+
+    [Fact]
+    public void FillChildren_AcrossNegativeCoordinates_FillsEveryCell()
+    {
+      // Arrange: One child claiming a box far below the origin on every axis.
+      var (editor, children) = WithChildren(0);
+      var claim = Box(-20, -19, -18, -3, -2, -1);
+
+      // Act: Fill.
+      editor.FillChildren(1, [new LilOwnerClaim(children[0], claim)]);
+
+      // Assert: The child owns the box and nothing else; the parent's own cells are free.
+      var owned = 0;
+      editor.Map.Spaces[0].ForEachOwner(Box(-24, -24, -24, 12, 12, 2), (cell, owner) =>
+      {
+        Assert.True(owner == (claim.Contains(cell) ? children[0] : 0), $"Cell {cell}: owner {owner}.");
+        if (owner != 0) owned++;
+      });
+      Assert.True(owned == claim.Size.X * claim.Size.Y * claim.Size.Z, $"{owned} cells owned.");
+    }
+
+    [Fact]
     public void FillChildren_HigherPriorityWins()
     {
       // Arrange: A low-priority child over everything, a high-priority one in the middle.

@@ -77,6 +77,54 @@ public sealed class LevelMapEditorSpaceTests
       EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.RemoveSpace(space));
     }
 
+    [Theory]
+    [InlineData("Opening")]
+    [InlineData("Feature")]
+    [InlineData("Entity")]
+    [InlineData("Portal", true)]
+    [InlineData("Portal", false)]
+    public void RemoveSpace_OfALoadedMapWithALiveObjectLeftInIt_Throws_UntilItIsRemoved(string what, bool isFrom = false)
+    {
+      // Arrange: A space without cells or faces that an object of a loaded map still names.
+      var editor = NewEditor();
+      var map = editor.Map;
+      var space = editor.AddSpace();
+      var rect = new LilFaceRect(EnDimension.X, 0, 0, 0, 1, 1);
+      var (here, there) = (new LilPortalEnd(space, rect, EnFaceSide.A), new LilPortalEnd(1, rect, EnFaceSide.A));
+      Action remove;
+      switch (what)
+      {
+        case "Opening":
+          var opening = new LilOpening { Id = map.Openings.Count + 1, SpaceId = space };
+          map.Openings.Add(opening);
+          remove = () => opening.Removed = true;
+          break;
+        case "Feature":
+          var feature = new LilFeature { Id = map.Features.Count + 1, SpaceId = space };
+          map.Features.Add(feature);
+          remove = () => feature.Removed = true;
+          break;
+        case "Entity":
+          var entity = new LilEntity { Id = map.Entities.Count + 1, SpaceId = space };
+          map.Entities.Add(entity);
+          remove = () => entity.Removed = true;
+          break;
+        default:
+          var portal = new LilPortal { Id = map.Portals.Count + 1, From = isFrom ? here : there, To = isFrom ? there : here };
+          map.Portals.Add(portal);
+          remove = () => portal.Removed = true;
+          break;
+      }
+
+      // Act/Assert: Refused, naming the object; a tombstone doesn't count.
+      var error = Assert.Throws<InvalidOperationException>(() => editor.RemoveSpace(space));
+      Assert.Contains(what, error.Message);
+      Assert.False(map.Spaces[space - 1].Removed, "The refused space should stay.");
+      remove();
+      editor.RemoveSpace(space);
+      Assert.True(map.Spaces[space - 1].Removed, "The empty space should be removed.");
+    }
+
     [Fact]
     public void RemoveSpace_OnceCleared_RemovesItAndItsPieces()
     {

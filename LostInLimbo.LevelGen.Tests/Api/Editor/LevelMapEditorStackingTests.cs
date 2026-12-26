@@ -397,6 +397,44 @@ public sealed class LevelMapEditorStackingTests
     }
 
     [Fact]
+    public void RemoveEntity_UnderAPile_RemovesTheWholePile()
+    {
+      // Arrange: A pile of three books on the table.
+      var editor = WithTable(out var table);
+      var bottom = editor.AddEntity(OnTable(table, PileBook, 1.5f, 1.5f));
+      var middle = editor.AddEntity(On(bottom, PileBook, new Vector3(1.5f, 1.5f, OnPile(1)), new LilPoint(1, 1, 0)));
+      var top = editor.AddEntity(On(middle, PileBook, new Vector3(1.5f, 1.5f, OnPile(2)), new LilPoint(1, 1, 0)));
+
+      // Act: Remove the table.
+      var removed = editor.RemoveEntity(table);
+
+      // Assert: However many levels are above it, all go.
+      Assert.Equal(new[] { table, bottom, middle, top }.Select(LilMapObjectRef.Entity), removed);
+      Assert.True(editor.Map.Entities.All(entity => entity.Removed), "Nothing should be left.");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ItemWithoutABody_MayOverlapAnotherOnTheTable_InEitherOrder(bool bodyFirst)
+    {
+      // Arrange: A marker that rests on surfaces but has no body, and a vase at the same spot.
+      var editor = WithTable(out var table);
+      var marker = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "stack.marker", BoxMin = new Vector3(-0.1f, -0.1f, 0f), BoxMax = new Vector3(0.1f, 0.1f, 0.2f), Occupancy = EnOccupancy.None,
+        RestFaces = EnRestFaces.Bottom,
+      });
+      editor.AddEntity(OnTable(table, bodyFirst ? Vase : marker, 1.5f, 1.5f));
+
+      // Act: The other one on top of it.
+      var issues = editor.FindEntityConflicts(OnTable(table, bodyFirst ? marker : Vase, 1.5f, 1.5f));
+
+      // Assert: Only two bodies can be in each other's way.
+      Assert.Empty(issues);
+    }
+
+    [Fact]
     public void VaseOnAStandingBook_IsRefused()
     {
       // Arrange: A book standing on its edge on the table (0.25 m high).
@@ -460,6 +498,149 @@ public sealed class LevelMapEditorStackingTests
       // Assert: Only the top holds them.
       Assert.Empty(onTop);
       AssertSingle(onSide, EnIssueCode.MapEntityNotOnSurface, LilIssueSubject.Entity(crate));
+    }
+
+    [Theory]
+    [InlineData(EnRestFaces.XMinus)]
+    [InlineData(EnRestFaces.XPlus)]
+    [InlineData(EnRestFaces.YMinus)]
+    [InlineData(EnRestFaces.YPlus)]
+    public void CrateOnItsSide_OffersTheOpenSurfaceOfThatSide(EnRestFaces side)
+    {
+      // Arrange: A 0.6 m cube with its pivot in the middle of the given side, whose only surface is the open side opposite.
+      const float Half = 0.3f;
+      var editor = CreateEditor();
+      var up = side switch { EnRestFaces.XMinus => Vector3.UnitX, EnRestFaces.XPlus => -Vector3.UnitX, EnRestFaces.YMinus => Vector3.UnitY, _ => -Vector3.UnitY };
+      var across = Half * (Vector3.One - Vector3.Abs(up));
+      var cube = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.cube", BoxMin = Half * up - new Vector3(Half), BoxMax = Half * up + new Vector3(Half), Occupancy = EnOccupancy.Body, RestFaces = side,
+        Surfaces = [new LilEntitySurface(2 * Half * up - across, 2 * Half * up + across, side)],
+      });
+      var rotation = Quaternion.CreateFromAxisAngle(Vector3.Cross(up, Vector3.UnitZ), MathF.PI / 2);
+      var crate = editor.AddEntity(Grid(cube, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor, rotation));
+
+      // Act: Room above the surface, and keys on it.
+      var headroom = editor.FindSurfaceHeadroom(crate, 0);
+      var issues = editor.FindEntityConflicts(On(crate, Keys, new Vector3(1.5f, 1.5f, 2 * Half), new LilPoint(1, 1, 0)));
+
+      // Assert: Nothing closes it but the ceiling: its slab ends at 1.9 m, and the floor slab lifts the 0.6 m cube by 0.1 m.
+      Assert.Equal(1.2f, headroom, 3);
+      Assert.True(issues.Count == 0, string.Join("; ", issues.Select(issue => issue.Message)));
+    }
+
+    [Theory]
+    [InlineData(EnMount.YMinus)]
+    [InlineData(EnMount.XMinus)]
+    public void CrateFixedToAWallByItsBottom_HasTheRoomAcrossTheRoom(EnMount mount)
+    {
+      // Arrange: A 0.2 m thick wall on the west side like the one in the south, and the 0.6 m crate with its bottom against one of them.
+      var editor = CreateEditor();
+      editor.FillFaces(Space, new LilFaceRect(EnDimension.X, 0, 0, 0, 4, 2), new LilFace(1, 0, 0, 0));
+      var spec = mount == EnMount.YMinus
+        ? Grid(SideCrate, new Vector3(1.2f, 0f, 1.2f), new LilPoint(1, 0, 1), mount, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2))
+        : Grid(SideCrate, new Vector3(0f, 1.2f, 1.2f), new LilPoint(0, 1, 1), mount, Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2));
+
+      // Act: Room over its top, which faces into the room.
+      var headroom = editor.FindSurfaceHeadroom(editor.AddEntity(spec), 0);
+
+      // Assert: From 0.1 m of wall and 0.6 m of crate to the far end of the 4 m room.
+      Assert.Equal(4f - 0.1f - SideCrateSize, headroom, 3);
+    }
+
+    [Theory]
+    [InlineData(CoordinateLimits.MaxCell, EnMount.Floor)]
+    [InlineData(CoordinateLimits.MinCell, EnMount.Ceiling)]
+    public void FindSurfaceHeadroom_AtTheCoordinateLimits_EndsThere(int cellZ, EnMount mount)
+    {
+      // Arrange: One owned cell at the very top or bottom of the world, with a 0.2 m thick slab on its inner side only
+      // and a nightstand standing on it, or hanging from it.
+      var editor = CreateEditor();
+      var cell = new LilPoint(1, 1, cellZ);
+      var slab = mount == EnMount.Floor ? cellZ : cellZ + 1;
+      editor.FillOwners(Space, new LilBox(cell, new LilPoint(1, 1, 1)), 1);
+      editor.FillFaces(Space, new LilFaceRect(EnDimension.Z, slab, 1, 1, 1, 1), new LilFace(1, 0, 0, 0));
+      var nightstand = editor.AddEntity(Grid(Nightstand, new Vector3(1.5f, 1.5f, slab), cell, mount, mount == EnMount.Floor ? null : UpsideDown));
+
+      // Act: Room over its top, with no boundary before the limit.
+      var headroom = editor.FindSurfaceHeadroom(nightstand, 0);
+
+      // Assert: The rest of the cell, up or down to the limit.
+      Assert.Equal(1f - 0.1f - NightstandTop, headroom, 2);
+    }
+
+    [Fact]
+    public void CarriedEntity_PivotOutsideItsOwnFootprint_Throws()
+    {
+      // Arrange: A type drawn 2 m away from its pivot, and a table to put it on.
+      var editor = CreateEditor();
+      var table = editor.AddEntity(Grid(Table, new Vector3(2.5f, 1.5f, 0f), new LilPoint(2, 1, 0)));
+      var far = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.far", BoxMin = new Vector3(1.9f, -0.1f, 0f), BoxMax = new Vector3(2.1f, 0.1f, 0.2f), Occupancy = EnOccupancy.Body, RestFaces = EnRestFaces.Bottom,
+      });
+
+      // Act/Assert: It would lie on the table, but its position is in a cell it doesn't fill.
+      var error = EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddEntity(On(table, far, new Vector3(0.5f, 1.5f, TableTop), new LilPoint(2, 1, 0))));
+      Assert.Contains("own footprint", error.Message);
+    }
+
+    [Theory]
+    [InlineData("higher")]
+    [InlineData("self")]
+    [InlineData("position")]
+    [InlineData("rotation")]
+    [InlineData("box")]
+    [InlineData("own position")]
+    public void FindSurfaceHeadroom_OnALoadedChainThatCannotBeComputed_Throws(string fault)
+    {
+      // Arrange: A crate on a table, broken behind the editor's back: its support, its root, or itself.
+      var map = CreateChain(fault == "own position" ? null : fault);
+      if (fault == "own position") map.Entities[ChainMiddleId - 1].Position = new Vector3(float.NaN);
+      var editor = new LevelMapEditor(map, WorldSeed);
+
+      // Act/Assert: Refused as a bad entity id, instead of a measure of nothing.
+      Assert.Throws<ArgumentException>("supportId", () => editor.FindSurfaceHeadroom(ChainMiddleId, 0));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public void FindSurfaceHeadroom_SurfaceTheTypeLacks_Throws(int surface)
+    {
+      // Arrange: A nightstand, which has one surface.
+      var editor = CreateEditor();
+      var nightstand = editor.AddEntity(Grid(Nightstand, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0)));
+
+      // Act/Assert: Refused as a bad index.
+      Assert.Throws<ArgumentOutOfRangeException>("surfaceIndex", () => editor.FindSurfaceHeadroom(nightstand, surface));
+    }
+
+    [Fact]
+    public void TopOfAHighPile_IsInTheWayOfAShelfFarAboveItsRoot()
+    {
+      // Arrange: A tall room without a storey slab over the pile: a table with four crates on it, 3.15 m high.
+      var editor = CreateEditor();
+      editor.FillOwners(Space, new LilBox(new LilPoint(0, 0, 2), new LilPoint(4, 4, 4)), Room);
+      editor.FillFaces(Space, new LilFaceRect(EnDimension.Z, 2, 0, 0, 4, 4), default);
+      editor.FillFaces(Space, new LilFaceRect(EnDimension.Y, 0, 0, 2, 4, 4), editor.Map.Spaces[Space - 1].GetFace(new LilFaceRef(new LilPoint(0, 0, 0), EnDimension.Y)));
+      var support = editor.AddEntity(Grid(Table, new Vector3(1.5f, 0.5f, 0f), new LilPoint(1, 0, 0)));
+      for (var index = 0; index < 4; index++)
+      {
+        // Anchored in the cell its support stands in.
+        var anchor = new LilPoint(1, 0, (int)editor.Map.Entities[support - 1].Position.Z);
+        support = editor.AddEntity(On(support, Crate, new Vector3(1.5f, 0.5f, TableTop + index * 0.6f), anchor));
+      }
+
+      // Act: Hang a shelf on the wall in the topmost crate, and beside the pile.
+      var shelf = Grid(WallShelf, new Vector3(1.5f, 0f, 3.05f), new LilPoint(1, 0, 3), EnMount.YMinus);
+      var into = editor.FindEntityConflicts(shelf);
+      var beside = editor.FindEntityConflicts(shelf with { Position = new Vector3(3.5f, 0f, 3.05f), Anchor = new LilPoint(3, 0, 3) });
+
+      // Assert: The crate is found though its root stands three cells below.
+      var issue = Assert.Single(into);
+      Assert.True(issue.Code == EnIssueCode.MapEntityOverlap && issue.Subjects.Contains(LilIssueSubject.Entity(support)), issue.Message);
+      Assert.Empty(beside);
     }
 
     [Fact]

@@ -399,6 +399,46 @@ public sealed class OpeningFillersTests
       (new Vector3(0.5f, 0, 1.9f), new Vector3(1.5f, Depth, 2), scene.In));
   }
 
+  [Theory]
+  [InlineData(0.2f, 0f, 0f, 0f)]
+  [InlineData(0f, 0.2f, 0f, 0f)]
+  [InlineData(0f, 0f, 0.2f, 0f)]
+  [InlineData(0f, 0f, 0f, 0.2f)]
+  public void For_FrameLeavingOneEdgeOpen_FillsThatEdge_AlsoAtNegativeCoordinates(float minU, float maxU, float minV, float maxV)
+  {
+    // Arrange: A wall and a window in it at x −5..−4, z −4..−3, whose frame leaves 0.2 m open at one edge.
+    var scene = new Scene(withWall: false);
+    scene.Fill(new LilFaceRect(EnDimension.Y, 0, -6, -6, 4, 4), scene.ThinWall, scene.Out, scene.In);
+    var id = scene.Add(new LilFaceRect(EnDimension.Y, 0, -5, -4, 1, 1));
+
+    // Act: Its wall fill.
+    var fillers = scene.FillersAround(id, new PlaneSpan(-5 + minU, -4 - maxU, -4 + minV, -3 - maxV));
+
+    // Assert: One strip along that edge on each side of the wall.
+    var (min, max) = (new Vector3(maxU > 0 ? -4 - maxU : -5, 0, maxV > 0 ? -3 - maxV : -4), new Vector3(minU > 0 ? -5 + minU : -4, 0, minV > 0 ? -4 + minV : -3));
+    AssertBoxes(fillers, (min with { Y = -Depth }, max, scene.Out), (min, max with { Y = Depth }, scene.In));
+  }
+
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void For_FrameNarrowerThanAThickWallBesideItLeaves_FillsUpToThatWall(bool atMaxU)
+  {
+    // Arrange: A 0.5 m wall inside at one end of the window, and a frame 0.5 m away from that end.
+    var scene = new Scene();
+    scene.Fill(new LilFaceRect(EnDimension.X, atMaxU ? 1 : 0, 0, 0, 3, 4), scene.ThickWall);
+    var id = scene.Add(Window);
+
+    // Act: Its wall fill.
+    var fillers = scene.FillersAround(id, atMaxU ? new PlaneSpan(0f, 0.5f, 1f, 2f) : new PlaneSpan(0.5f, 1f, 1f, 2f));
+
+    // Assert: Outside all that is open, inside only what the thick wall doesn't cover.
+    var (outside, inside) = atMaxU ? ((0.5f, 1f), (0.5f, 0.75f)) : ((0f, 0.5f), (0.25f, 0.5f));
+    AssertBoxes(fillers,
+      (new Vector3(outside.Item1, -Depth, 1), new Vector3(outside.Item2, 0, 2), scene.Out),
+      (new Vector3(inside.Item1, 0, 1), new Vector3(inside.Item2, Depth, 2), scene.In));
+  }
+
   [Fact]
   public void For_FrameReachingBeyondTheRect_GivesNothing()
   {

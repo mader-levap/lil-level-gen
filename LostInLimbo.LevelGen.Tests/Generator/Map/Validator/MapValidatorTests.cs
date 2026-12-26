@@ -142,6 +142,67 @@ public sealed class MapValidatorTests
       IssueAssert.SingleIssue(result, EnIssueCode.MapIdNotDense, LilIssueSubject.Finish(1));
     }
 
+    /// <summary>One way to break a map, and the issue it gives.</summary>
+    private sealed record Fault(EnIssueCode Code, LilIssueSubject? Subject, Action<LilMap> Break);
+
+    /// <summary>
+    /// Faults of every list, entry and id the fundamentals cover, by name. The tests around this one cover areas, finishes, entity types,
+    /// strings, locks and object links.
+    /// </summary>
+    private static readonly Dictionary<string, Fault> Faults = new()
+    {
+      ["no strings"] = new(EnIssueCode.MapListNull, null, map => map.Strings = null!),
+      ["no spaces"] = new(EnIssueCode.MapListNull, null, map => map.Spaces = null!),
+      ["no areas"] = new(EnIssueCode.MapListNull, null, map => map.Areas = null!),
+      ["no boundary types"] = new(EnIssueCode.MapListNull, null, map => map.BoundaryTypes = null!),
+      ["no finishes"] = new(EnIssueCode.MapListNull, null, map => map.Finishes = null!),
+      ["no openings"] = new(EnIssueCode.MapListNull, null, map => map.Openings = null!),
+      ["no features"] = new(EnIssueCode.MapListNull, null, map => map.Features = null!),
+      ["no passages"] = new(EnIssueCode.MapListNull, null, map => map.Passages = null!),
+      ["no portals"] = new(EnIssueCode.MapListNull, null, map => map.Portals = null!),
+      ["no pieces"] = new(EnIssueCode.MapListNull, null, map => map.Pieces = null!),
+      ["area without graph nodes"] = new(EnIssueCode.MapListNull, LilIssueSubject.Area(2), map => map.Areas[1].GraphNodeIds = null!),
+      ["area without children"] = new(EnIssueCode.MapListNull, LilIssueSubject.Area(2), map => map.Areas[1].ChildIds = null!),
+      ["opening without locks"] = new(EnIssueCode.MapListNull, LilIssueSubject.Opening(1), map => map.Openings[0].Locks = null!),
+      ["passage without openings"] = new(EnIssueCode.MapListNull, LilIssueSubject.Passage(1), map => map.Passages[0].OpeningIds = null!),
+      ["passage without features"] = new(EnIssueCode.MapListNull, LilIssueSubject.Passage(1), map => map.Passages[0].FeatureIds = null!),
+      ["passage without portals"] = new(EnIssueCode.MapListNull, LilIssueSubject.Passage(1), map => map.Passages[0].PortalIds = null!),
+      ["null space"] = new(EnIssueCode.MapEntryNull, LilIssueSubject.Space(1), map => map.Spaces[0] = null!),
+      ["null boundary type"] = new(EnIssueCode.MapEntryNull, LilIssueSubject.BoundaryType(1), map => map.BoundaryTypes[1] = null!),
+      ["null finish"] = new(EnIssueCode.MapEntryNull, LilIssueSubject.Finish(1), map => map.Finishes[1] = null!),
+      ["null opening"] = new(EnIssueCode.MapEntryNull, LilIssueSubject.Opening(1), map => map.Openings[0] = null!),
+      ["null feature"] = new(EnIssueCode.MapEntryNull, LilIssueSubject.Feature(1), map => map.Features[0] = null!),
+      ["null passage"] = new(EnIssueCode.MapEntryNull, LilIssueSubject.Passage(1), map => map.Passages[0] = null!),
+      ["null portal"] = new(EnIssueCode.MapEntryNull, LilIssueSubject.Portal(1), map => map.Portals[0] = null!),
+      ["null entity"] = new(EnIssueCode.MapEntryNull, LilIssueSubject.Entity(1), map => map.Entities[0] = null!),
+      ["null piece"] = new(EnIssueCode.MapEntryNull, LilIssueSubject.Piece(0), map => map.Pieces[0] = null!),
+      ["space id"] = new(EnIssueCode.MapIdNotDense, LilIssueSubject.Space(1), map => map.Spaces[0].Id = 99),
+      ["boundary type id"] = new(EnIssueCode.MapIdNotDense, LilIssueSubject.BoundaryType(1), map => map.BoundaryTypes[1].Id = 99),
+      ["opening id"] = new(EnIssueCode.MapIdNotDense, LilIssueSubject.Opening(1), map => map.Openings[0].Id = 99),
+      ["passage id"] = new(EnIssueCode.MapIdNotDense, LilIssueSubject.Passage(1), map => map.Passages[0].Id = 99),
+      ["portal id"] = new(EnIssueCode.MapIdNotDense, LilIssueSubject.Portal(1), map => map.Portals[0].Id = 99),
+      ["entity id"] = new(EnIssueCode.MapIdNotDense, LilIssueSubject.Entity(1), map => map.Entities[0].Id = 99),
+    };
+
+    /// <summary>Names of <see cref="Faults"/>.</summary>
+    public static TheoryData<string> FaultNames => new(Faults.Keys);
+
+    [Theory]
+    [MemberData(nameof(FaultNames))]
+    public void Validate_OneFault_ReportsExactlyThatFault(string name)
+    {
+      // Arrange: The valid map, broken once.
+      var fault = Faults[name];
+      var map = ValidMap();
+      fault.Break(map);
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: One issue, on the object that is broken; a missing list of the map itself has none.
+      IssueAssert.SingleIssue(result, fault.Code, fault.Subject is { } subject ? [subject] : []);
+    }
+
     [Fact]
     public void Validate_NullEntityType_ReportsMapEntryNull()
     {
@@ -185,19 +246,28 @@ public sealed class MapValidatorTests
       IssueAssert.Failure(result);
     }
 
-    [Fact]
-    public void Validate_TableOverMaximum_ReportsMapTableTooLarge()
+    [Theory]
+    [InlineData(nameof(LilMap.BoundaryTypes), "Boundary type")]
+    [InlineData(nameof(LilMap.Finishes), "Finish")]
+    [InlineData(nameof(LilMap.EntityTypes), "Entity type")]
+    public void Validate_TableOverMaximum_ReportsMapTableTooLarge(string table, string name)
     {
-      // Arrange: One finish more than the table may hold, each with a valid id and key.
+      // Arrange: A map whose table is full: entry 0 and as many as still fit, each with its index as id.
       var map = new LilMap();
-      for (var index = 1; index <= LilMap.MaxTableCount; index++) map.Finishes.Add(new LilFinish { Id = (ushort)index });
-      Assert.Equal(LilMap.MaxTableCount + 1, map.Finishes.Count);
+      void Add(int index)
+      {
+        if (table == nameof(LilMap.BoundaryTypes)) map.BoundaryTypes.Add(new LilBoundaryType { Id = (ushort)index });
+        else if (table == nameof(LilMap.Finishes)) map.Finishes.Add(new LilFinish { Id = (ushort)index });
+        else map.EntityTypes.Add(new LilEntityType { Id = (ushort)index });
+      }
+      for (var index = 1; index < LilMap.MaxTableCount; index++) Add(index);
 
-      // Act: Validate it.
-      var result = Validate(map);
+      // Act/Assert: Its size is fine.
+      Assert.DoesNotContain(Validate(map).Issues, issue => issue.Code == EnIssueCode.MapTableTooLarge);
 
-      // Assert: Reported once, without subjects (the ushort ids wrap, so dense-id issues are expected too).
-      Assert.Single(result.Issues, issue => issue.Code == EnIssueCode.MapTableTooLarge);
+      // Act/Assert: One entry more is reported once, naming the table (its ushort id wraps, so a dense-id issue is expected too).
+      Add(LilMap.MaxTableCount);
+      Assert.StartsWith(name, Assert.Single(Validate(map).Issues, issue => issue.Code == EnIssueCode.MapTableTooLarge).Message);
     }
 
     [Theory]
@@ -249,6 +319,22 @@ public sealed class MapValidatorTests
     }
 
     [Fact]
+    public void Validate_GeometryChunkKeyOutOfLimits_ReportsSpaceAndChunkBox()
+    {
+      // Arrange: A geometry chunk just beyond the top key on Y (only reachable through the internal grid).
+      var map = ValidMap();
+      var key = new LilPoint(0, ChunkAddressing.MaxKeyXY + 1, 0);
+      map.Spaces[0].Geometry.GetOrCreate(key);
+
+      // Act: Validate it.
+      var issue = IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapChunkKeyOutOfLimits, LilIssueSubject.Space(1), LilIssueSubject.Cells(1,
+        new LilBox(ChunkAddressing.OriginOf(key), new LilPoint(ChunkAddressing.ChunkSizeX, ChunkAddressing.ChunkSizeY, ChunkAddressing.ChunkSizeZ))));
+
+      // Assert: The message says which grid.
+      Assert.True(issue.Message.Contains("geometry chunk", StringComparison.Ordinal), $"Message: {issue.Message}");
+    }
+
+    [Fact]
     public void Validate_ChunkAtTopKey_IsNotAFundamentalIssue()
     {
       // Arrange: A face on the top plane allocates a chunk at the top key on Z.
@@ -266,6 +352,151 @@ public sealed class MapValidatorTests
   /// <summary>Stage 2: references.</summary>
   public sealed class ReferenceTests
   {
+    /// <summary>One field that names an object, and how to set it.</summary>
+    /// <param name="Holder">The object with the field.</param>
+    /// <param name="Name">The field as messages name it.</param>
+    /// <param name="Target">Issue subject of the object the field names.</param>
+    /// <param name="Removed">Id of a removed object of the kind the field names.</param>
+    /// <param name="Set">Sets the field, leaving the rest of the map alone.</param>
+    /// <param name="Optional">Whether 0 means "none".</param>
+    private sealed record ReferenceField(LilIssueSubject Holder, string Name, Func<int, LilIssueSubject> Target, int Removed, Action<LilMap, int> Set, bool Optional = false);
+
+    /// <summary>Every field of a live object that must name a live one, by name.</summary>
+    private static readonly Dictionary<string, ReferenceField> References = new ReferenceField[]
+    {
+      new(LilIssueSubject.Area(3), "Area 3 SpaceId", LilIssueSubject.Space, 2, (map, id) => map.Areas[2].SpaceId = id),
+      new(LilIssueSubject.Area(3), "Area 3 ParentId", LilIssueSubject.Area, 5, (map, id) => map.Areas[2].ParentId = id, Optional: true),
+      new(LilIssueSubject.Opening(2), "Opening 2 SpaceId", LilIssueSubject.Space, 2, (map, id) => map.Openings[1].SpaceId = id),
+      new(LilIssueSubject.Opening(2), "Opening 2 PassageId", LilIssueSubject.Passage, 4, (map, id) => map.Openings[1].PassageId = id, Optional: true),
+      new(LilIssueSubject.Feature(2), "Feature 2 SpaceId", LilIssueSubject.Space, 2, (map, id) => map.Features[1].SpaceId = id),
+      new(LilIssueSubject.Passage(2), "Passage 2 AreaA", LilIssueSubject.Area, 5, (map, id) => map.Passages[1].AreaA = id),
+      new(LilIssueSubject.Passage(2), "Passage 2 AreaB", LilIssueSubject.Area, 5, (map, id) => map.Passages[1].AreaB = id),
+      new(LilIssueSubject.Passage(2), "Passage 2 OpeningIds", LilIssueSubject.Opening, 3, (map, id) => map.Passages[1].OpeningIds = [id]),
+      new(LilIssueSubject.Passage(2), "Passage 2 FeatureIds", LilIssueSubject.Feature, 3, (map, id) => map.Passages[1].FeatureIds = [id]),
+      new(LilIssueSubject.Passage(2), "Passage 2 PortalIds", LilIssueSubject.Portal, 2, (map, id) => map.Passages[1].PortalIds = [id]),
+      new(LilIssueSubject.Portal(1), "Portal 1 From.SpaceId", LilIssueSubject.Space, 2, (map, id) => map.Portals[0].From = map.Portals[0].From with { SpaceId = id }),
+      new(LilIssueSubject.Portal(1), "Portal 1 To.SpaceId", LilIssueSubject.Space, 2, (map, id) => map.Portals[0].To = map.Portals[0].To with { SpaceId = id }),
+      new(LilIssueSubject.Entity(1), "Entity 1 SpaceId", LilIssueSubject.Space, 2, (map, id) => map.Entities[0].SpaceId = id),
+      new(LilIssueSubject.Entity(3), "Entity 3 Support", LilIssueSubject.Entity, 4, (map, id) => map.Entities[2].Support = id, Optional: true),
+      new(LilIssueSubject.ObjectLink(1), "Object link 1 A", LilIssueSubject.Opening, 3, (map, id) => map.ObjectLinks[0].A = LilMapObjectRef.Opening(id)),
+      new(LilIssueSubject.ObjectLink(1), "Object link 1 B", LilIssueSubject.Feature, 3, (map, id) => map.ObjectLinks[0].B = LilMapObjectRef.Feature(id)),
+      new(LilIssueSubject.Piece(1), "Piece at index 1 SpaceId", LilIssueSubject.Space, 2, (map, id) => map.Pieces[1].SpaceId = id),
+      new(LilIssueSubject.Piece(2), "Piece at index 2 Source.Id", LilIssueSubject.Opening, 3, (map, id) => SetSource(map, EnPieceSource.Opening, id)),
+      new(LilIssueSubject.Piece(2), "Piece at index 2 Source.Id", LilIssueSubject.Feature, 3, (map, id) => SetSource(map, EnPieceSource.Feature, id)),
+      new(LilIssueSubject.Piece(2), "Piece at index 2 Source.Id", LilIssueSubject.Entity, 4, (map, id) => SetSource(map, EnPieceSource.Entity, id)),
+    }.ToDictionary(field => $"{field.Name} to {field.Target(field.Removed)}");
+
+    /// <summary>Names of <see cref="References"/>.</summary>
+    public static TheoryData<string> ReferenceNames => new(References.Keys);
+
+    /// <summary>Make the third piece come from an object.</summary>
+    private static void SetSource(LilMap map, EnPieceSource kind, int id) => map.Pieces[2].Source = new LilPieceSource(kind, null, null, id);
+
+    [Theory]
+    [MemberData(nameof(ReferenceNames))]
+    public void Validate_FieldNamingNoLiveObject_IsReportedOnItsHolder(string name)
+    {
+      // Arrange: Ids that name nothing: negative, beyond every list, and 0 where the field must name something.
+      var field = References[name];
+      foreach (var id in field.Optional ? new[] { -1, 99 } : [-1, 99, 0])
+      {
+        var map = ValidMap();
+        field.Set(map, id);
+
+        // Act: Validate it.
+        var issue = IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapReferenceMissing, field.Holder);
+
+        // Assert: The message names field and id.
+        Assert.True(issue.Message == $"{field.Name} {id} does not exist.", $"Id {id}: {issue.Message}");
+      }
+
+      // Arrange: A removed object.
+      var withRemoved = ValidMap();
+      field.Set(withRemoved, field.Removed);
+
+      // Act: Validate it.
+      var removedIssue = IssueAssert.SingleIssue(Validate(withRemoved), EnIssueCode.MapReferenceRemoved, field.Holder, field.Target(field.Removed));
+
+      // Assert: The message names field and id.
+      Assert.True(removedIssue.Message == $"{field.Name} {field.Removed} names a removed object.", $"Message: {removedIssue.Message}");
+    }
+
+    [Theory]
+    [MemberData(nameof(ReferenceNames))]
+    public void Validate_OptionalFieldAt0_NamesNothing(string name)
+    {
+      // Arrange: A field that may be empty.
+      var field = References[name];
+      if (!field.Optional) return;
+      var map = ValidMap();
+      field.Set(map, 0);
+
+      // Act/Assert: No missing reference; an object taken out of its tree or off its support may break later rules.
+      AssertNoIntegrityIssues(Validate(map));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(99)]
+    public void Validate_ChildThatDoesNotExist_ReportsMapReferenceMissing(int id)
+    {
+      // Arrange: The kitchen lists a child that isn't there.
+      var map = ValidMap();
+      map.Areas[1].ChildIds = [id];
+
+      // Act/Assert: Reported on the kitchen, naming the field.
+      var issue = IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapReferenceMissing, LilIssueSubject.Area(2));
+      Assert.True(issue.Message == $"Area 2 ChildIds {id} does not exist.", $"Message: {issue.Message}");
+    }
+
+    [Fact]
+    public void Validate_RemovedAreaUnderARemovedParent_IsAllowed()
+    {
+      // Arrange: A second removed area, under the first.
+      var map = ValidMap();
+      map.Areas.Add(new LilMapArea { Id = 7, SpaceId = 1, ParentId = TestMaps.FullyPopulated.RemovedArea, Removed = true });
+
+      // Act/Assert: A removed area keeps its place in the tree.
+      IssueAssert.Clean(Validate(map));
+    }
+
+    /// <summary>Every string id the tests around this one leave out, by the field as messages name it.</summary>
+    private static readonly Dictionary<string, (LilIssueSubject Holder, Action<LilMap, int> Set)> StringFields = new()
+    {
+      ["Boundary type 1 Key"] = (LilIssueSubject.BoundaryType(1), (map, id) => map.BoundaryTypes[1].Key = id),
+      ["Finish 1 Key"] = (LilIssueSubject.Finish(1), (map, id) => map.Finishes[1].Key = id),
+      ["Entity type 1 Key"] = (LilIssueSubject.EntityType(1), (map, id) => map.EntityTypes[1].Key = id),
+      ["Area 2 Theme"] = (LilIssueSubject.Area(2), (map, id) => map.Areas[1].Theme = id),
+      ["Area 2 Subtheme"] = (LilIssueSubject.Area(2), (map, id) => map.Areas[1].Subtheme = id),
+      ["Area 2 Zone"] = (LilIssueSubject.Area(2), (map, id) => map.Areas[1].Zone = id),
+      ["Area 2 Builder"] = (LilIssueSubject.Area(2), (map, id) => map.Areas[1].Builder = id),
+      ["Piece at index 1 AssetKey"] = (LilIssueSubject.Piece(1), (map, id) => map.Pieces[1].AssetKey = id),
+    };
+
+    /// <summary>Names of <see cref="StringFields"/>.</summary>
+    public static TheoryData<string> StringFieldNames => new(StringFields.Keys);
+
+    [Theory]
+    [MemberData(nameof(StringFieldNames))]
+    public void Validate_StringIdOutsideTheTable_IsReportedOnItsHolder(string name)
+    {
+      // Arrange: The first id past either end of the string table.
+      var (holder, set) = StringFields[name];
+      var count = ValidMap().Strings.Count;
+      foreach (var id in new[] { -1, count })
+      {
+        var map = ValidMap();
+        set(map, id);
+
+        // Act: Validate it.
+        var issue = IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapStringIdOutOfRange, holder);
+
+        // Assert: The message names field and id.
+        Assert.True(issue.Message == $"{name} {id} lies outside the string table ({count} entries).", $"Message: {issue.Message}");
+      }
+    }
+
     [Fact]
     public void Validate_MissingRequiredSpace_ReportsMapReferenceMissing()
     {
@@ -571,6 +802,22 @@ public sealed class MapValidatorTests
 
       // Assert: The cell is the subject.
       IssueAssert.SingleIssue(result, EnIssueCode.MapGridReferenceMissing, LilIssueSubject.Cell(1, cell));
+    }
+
+    [Fact]
+    public void Validate_CellWithBadMaterialAndFeature_ReportsBothOnTheCell()
+    {
+      // Arrange: A cell with a finish past the table and a negative feature id.
+      var map = ValidMap();
+      var cell = new LilPoint(0, 0, 0);
+      map.Spaces[0].WriteCell(cell, new LilCell(EnCellFill.Feature, EnCellShape.Full, 9, -1));
+
+      // Act: Validate it.
+      var result = Validate(map);
+
+      // Assert: One issue for each, both on the cell.
+      Assert.Equal([EnIssueCode.MapTableIndexOutOfRange, EnIssueCode.MapGridReferenceMissing], result.Issues.Select(issue => issue.Code));
+      Assert.All(result.Issues, issue => Assert.Equal([LilIssueSubject.Cell(1, cell)], issue.Subjects));
     }
 
     [Fact]

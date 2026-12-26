@@ -502,6 +502,37 @@ public sealed class FillerPiecesTests
     }
 
     [Fact]
+    public void Fillers_AreThoseOfEveryVertexAndEdge_NoneMissed()
+    {
+      // All around a house of 5 × 5 cells and up to 4 layers below its roof on Z = 0.
+      var around = new LilBox(new LilPoint(-2, -2, -5), new LilPoint(10, 10, 7));
+      for (var seed = 0; seed < 40; seed++)
+      {
+        // Arrange: A random house with gaps, across chunk borders on every axis.
+        var random = new Random(seed);
+        var origin = new LilPoint(ChunkAddressing.ChunkSizeX - 1, ChunkAddressing.ChunkSizeY - 2, ChunkAddressing.ChunkSizeZ + 1);
+        var plan = HousePlan.Random(random, random.Next(1, 5), origin, thinSlabs: seed % 2 == 0);
+
+        // Act: Realize.
+        Realize(plan.Editor);
+
+        // Assert: A piece for every filler found by asking everywhere, whichever faces are around it.
+        var expected = new List<(Vector3 Min, Vector3 Size)>();
+        foreach (var offset in around.Cells())
+        {
+          var vertex = new LilPoint(origin.X + offset.X, origin.Y + offset.Y, origin.Z + offset.Z);
+          var fillers = NotchFillers.ForVertex(plan.Map, plan.Space, vertex)
+            .Concat(NotchFillers.Axes.SelectMany(axis => NotchFillers.ForEdge(plan.Map, plan.Space, vertex, axis)));
+          expected.AddRange(fillers.Select(filler => (filler.Min, filler.Max - filler.Min)));
+        }
+        var actual = plan.Map.Pieces.Where(IsNotchFiller).Select(piece => (piece.Position, piece.Scale)).ToList();
+        var missed = expected.Except(actual).ToList();
+        Assert.True(expected.Count > 0 && missed.Count == 0 && actual.Count == expected.Count,
+          $"Seed {seed}: {actual.Count} pieces for {expected.Count} fillers; without one: {string.Join(", ", missed)}.");
+      }
+    }
+
+    [Fact]
     public void FloorEditInOneChunk_LeavesFillersOfCleanNeighborChunks()
     {
       // Arrange: The four-chunk room, realized.

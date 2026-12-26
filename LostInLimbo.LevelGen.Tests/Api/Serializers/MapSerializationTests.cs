@@ -418,15 +418,36 @@ public sealed class MapSerializationTests
     [Fact]
     public void Write_MapWithNonDenseIds_ThrowsArgumentException()
     {
-      // Arrange: An object id that is not index + 1, and a table id that is not its index.
+      // Arrange: An object id that is not index + 1, and table ids that are not their index.
       var badObject = new LilMap();
       badObject.Areas.Add(new LilMapArea { Id = 5 });
       var badTable = new LilMap();
       badTable.Finishes.Add(new LilFinish { Id = 7, Key = 1 });
+      var badBoundary = new LilMap();
+      badBoundary.BoundaryTypes.Add(new LilBoundaryType { Id = 7, Key = 1 });
+      var badEntityType = new LilMap();
+      badEntityType.EntityTypes.Add(new LilEntityType { Id = 7, Key = 1 });
 
       // Act/Assert: Ids are not stored, so they must already be what the reader assigns.
       Assert.Contains("Map.Areas[0]", Assert.Throws<ArgumentException>(() => Save(badObject)).Message);
       Assert.Contains("Map.Finishes[1]", Assert.Throws<ArgumentException>(() => Save(badTable)).Message);
+      Assert.Contains("Map.BoundaryTypes[1]", Assert.Throws<ArgumentException>(() => Save(badBoundary)).Message);
+      Assert.Contains("Map.EntityTypes[1]", Assert.Throws<ArgumentException>(() => Save(badEntityType)).Message);
+    }
+
+    [Fact]
+    public void Write_TableAtMaximum_RoundTrips()
+    {
+      // Arrange: A finish table as long as an index can address.
+      var map = new LilMap();
+      for (var index = 1; index < LilMap.MaxTableCount; index++) map.Finishes.Add(new LilFinish { Id = (ushort)index, Key = index });
+
+      // Act: Save and load it.
+      var loaded = Load(Save(map)).Map;
+
+      // Assert: Every entry is back.
+      Assert.Equal(LilMap.MaxTableCount, loaded.Finishes.Count);
+      Assert.Equal(LilMap.MaxTableCount - 1, loaded.Finishes[^1].Key);
     }
 
     [Fact]
@@ -458,7 +479,8 @@ public sealed class MapSerializationTests
     /// <summary>Grid content outside the coordinate limits: case name, then the expected message part.</summary>
     public static TheoryData<string, string> OutOfLimitsChunks => new()
     {
-      { "geometry key", "geometry chunk" }, { "owner key", "owner chunk" }, { "top cell", "cell" }, { "top face", "face" }, { "top owner", "owner chunk" },
+      { "geometry key", "geometry chunk" }, { "owner key", "owner chunk" }, { "top cell", "cell" }, { "top face", "face" },
+      { "top floor", "face" }, { "top owner", "owner chunk" },
     };
 
     [Theory]
@@ -479,6 +501,7 @@ public sealed class MapSerializationTests
         case "top cell": space.Geometry.GetOrCreate(topKey).Cells[0] = LilCell.Solid(); break;
         // Only the X face of cell 0 lies on the top plane; its Y face lies beyond it.
         case "top face": space.Geometry.GetOrCreate(topKey).Faces[LilGeometryChunk.FaceIndex(0, EnDimension.Y)] = new LilFace(1, 0, 0, 0); break;
+        case "top floor": space.Geometry.GetOrCreate(topKey).Faces[LilGeometryChunk.FaceIndex(0, EnDimension.Z)] = new LilFace(1, 0, 0, 0); break;
         case "top owner": space.Owners.GetOrCreate(topKey).Owner[0] = 1; break;
         default: throw new ArgumentOutOfRangeException(nameof(name), name, "Unknown case.");
       }
@@ -583,6 +606,20 @@ public sealed class MapSerializationTests
       // Act/Assert: Read back, or refused when it is no side.
       if (side is null) Assert.Throws<InvalidDataException>(() => Load(data));
       else Assert.Equal(side, Load(data).Map.Spaces[0].GetFace(new LilFaceRef(default, EnDimension.X)).Dominant);
+    }
+
+    [Theory]
+    [InlineData(0, nameof(EnCellFill))]
+    [InlineData(1, nameof(EnCellShape))]
+    public void Read_UndefinedCellByte_IsRejected(int offset, string expected)
+    {
+      // Arrange: A geometry chunk whose second cell has an undefined fill or shape.
+      var body = GeometryBody();
+      body[CellSize + offset] = byte.MaxValue;
+      var data = WithMapPayload(HandMadeMap([new RawChunk(default, body)], []));
+
+      // Act/Assert: Refused, naming the enum.
+      Assert.Contains(expected, Assert.Throws<InvalidDataException>(() => Load(data)).Message);
     }
 
     [Fact]

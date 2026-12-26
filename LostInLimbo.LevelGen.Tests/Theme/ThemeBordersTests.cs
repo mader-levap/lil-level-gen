@@ -158,6 +158,8 @@ public sealed class ThemeBordersTests
   [InlineData(EnSurfaceRole.Underside, EnFaceSide.A, "home/-/balcony", "home/-/yard", false, null, EnFaceSide.B)] // of the floor above, dominant or not
   [InlineData(EnSurfaceRole.Underside, EnFaceSide.A, "home/-/balcony", "home/-/yard", false, EnFaceSide.A, EnFaceSide.A)] // unless one is chosen
   [InlineData(EnSurfaceRole.Underside, EnFaceSide.A, "home/-/balcony", "", false, null, EnFaceSide.A)] // or nothing is above
+  [InlineData(EnSurfaceRole.Underside, EnFaceSide.A, "home/-/balcony", "home/-/yard", true, null, EnFaceSide.A)] // or it is glass: the dominant side
+  [InlineData(EnSurfaceRole.WallExterior, EnFaceSide.A, "home/-/balcony", "home/-/yard", false, null, EnFaceSide.A)] // only slabs have a floor above
   public void DressingSide_IsTheSideASurfaceBelongsTo(EnSurfaceRole role, EnFaceSide side, string sideA, string sideB, bool isSeeThrough, EnFaceSide? chosen,
     EnFaceSide expected)
   {

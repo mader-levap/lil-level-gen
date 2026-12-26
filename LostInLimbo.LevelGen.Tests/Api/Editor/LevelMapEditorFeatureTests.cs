@@ -3,6 +3,7 @@ using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Tests.Helpers;
@@ -70,6 +71,21 @@ public sealed class LevelMapEditorFeatureTests
       // Act/Assert: Over the solid, and over the other feature.
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddFeature(Stairs));
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddFeature(Stairs with { Box = Box(2, 0, 0, 3, 0, 1), Direction = EnDir.E }));
+    }
+
+    [Fact]
+    public void FindFeatureConflicts_OverSeveralSolidCells_NamesTheFirstOnly()
+    {
+      // Arrange: Two solid cells in the box.
+      var editor = NewEditor();
+      editor.SetCell(1, new LilPoint(1, 1, 1), LilCell.Solid());
+      editor.SetCell(1, new LilPoint(1, 2, 1), LilCell.Solid());
+
+      // Act: Ask about the stairs.
+      var issues = editor.FindFeatureConflicts(Stairs).Where(issue => issue.Code == EnIssueCode.MapFeatureBoxNotFilled).ToList();
+
+      // Assert: One issue, at the first cell.
+      Assert.Equal([LilIssueSubject.Cell(1, new LilPoint(1, 1, 1))], Assert.Single(issues).Subjects);
     }
 
     [Fact]
@@ -430,6 +446,28 @@ public sealed class LevelMapEditorFeatureTests
   {
     /// <summary>Editor over a fresh <see cref="TestMaps.TwoSpaceHouse"/> map (layout: see there).</summary>
     private static LevelMapEditor NewHouseEditor() => TestMaps.TwoSpaceHouse.CreateEditor();
+
+    [Fact]
+    public void RemoveFeature_DropsItFromThePassageListingIt_NotFromTheFirstOne()
+    {
+      // Arrange: Two stairs passages; only the second has a staircase and is realized.
+      var editor = NewHouseEditor();
+      var spec = new LilPassageSpec { AreaA = TestMaps.TwoSpaceHouse.Hall, AreaB = TestMaps.TwoSpaceHouse.Garden, Kind = EnPassageKind.Stairs };
+      editor.AddPassage(spec);
+      var second = editor.AddPassage(spec);
+      var stairs = editor.AddFeature(new LilFeatureSpec
+      {
+        SpaceId = 1, Kind = EnFeatureKind.Stairs, Box = Box(8, 0, 0, 8, 0, 1), Direction = EnDir.N, Shape = EnFeatureShape.Straight, PassageId = second,
+      });
+      editor.MarkPassageRealized(second);
+
+      // Act: Remove the staircase.
+      editor.RemoveFeature(stairs);
+
+      // Assert: The second passage lost it and is planned again.
+      Assert.Empty(editor.Map.Passages[second - 1].FeatureIds);
+      Assert.Equal(EnPassageState.Planned, editor.Map.Passages[second - 1].State);
+    }
 
     [Fact]
     public void RemoveFeature_LeavesEmptyCellsAndEmptyInnerFaces_ShrinksBounds()

@@ -107,6 +107,26 @@ public sealed class EvalCurvesTests
       Assert.True(edgeCount > 0, "No values clamped to the range edges.");
     }
 
+    [Fact]
+    public void Gaussian_WithRangeAwayFromZero_KeepsItsShape_AndClampsToBothBounds()
+    {
+      // Arrange: Range 100..200 gives mean=150, sigma=25, whatever the distance of the range from zero.
+      var random = new SeededRandom(42);
+
+      // Act: Draw many samples.
+      var samples = Enumerable.Range(0, 2000).Select(_ => EvalCurves.Gaussian(random, 100f, 200f)).ToArray();
+      var mean = samples.Average();
+      var stdDev = Math.Sqrt(samples.Average(value => (value - mean) * (value - mean)));
+
+      // Assert: Nothing leaves the range, and both tails end exactly at its bounds.
+      Assert.Equal(100f, samples.Min());
+      Assert.Equal(200f, samples.Max());
+
+      // Assert: Centered on the midpoint, with the spread of a clamped normal (0.96 sigma = 24).
+      Assert.InRange(mean, 147.5, 152.5);
+      Assert.InRange(stdDev, 22.0, 26.0);
+    }
+
     #region Exceptions
 
     [Fact]

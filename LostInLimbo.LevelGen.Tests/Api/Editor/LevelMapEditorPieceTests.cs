@@ -79,10 +79,10 @@ public sealed class LevelMapEditorPieceTests
     /// <summary>Names of the bad-input cases; <see cref="Bad"/> builds each spec.</summary>
     public static TheoryData<string> BadInputs => new()
     {
-      "empty key", "negative variant", "infinite position", "position out of limits", "not unit rotation", "zero scale",
+      "empty key", "negative variant", "infinite position", "position out of limits", "not unit rotation", "zero X scale", "zero Y scale", "zero Z scale",
       "NaN scale", "faces without rect", "cells with rect", "entity with box", "none with id", "bad box", "removed space",
       "missing space", "missing entity", "finish X out of range", "finish Y out of range", "finish Z out of range",
-      "undefined hidden side", "hidden side of an entity",
+      "undefined hidden side", "hidden side of an entity", "undefined source kind", "bad rect", "finish one past the table",
     };
 
     /// <summary>The spec for a bad-input case.</summary>
@@ -93,7 +93,12 @@ public sealed class LevelMapEditorPieceTests
       "infinite position" => ValidPiece with { Position = new Vector3(float.PositiveInfinity, 0, 0) },
       "position out of limits" => ValidPiece with { Position = new Vector3(1e9f, 0, 0) },
       "not unit rotation" => ValidPiece with { Rotation = new Quaternion(0, 0, 0, 2) },
-      "zero scale" => ValidPiece with { Scale = new Vector3(1, 0, 1) },
+      "zero X scale" => ValidPiece with { Scale = new Vector3(0, 1, 1) },
+      "zero Y scale" => ValidPiece with { Scale = new Vector3(1, 0, 1) },
+      "zero Z scale" => ValidPiece with { Scale = new Vector3(1, 1, 0) },
+      "undefined source kind" => ValidPiece with { Source = new LilPieceSource((EnPieceSource)50, null, null, 0) },
+      "bad rect" => ValidPiece with { Source = new LilPieceSource(EnPieceSource.Faces, null, FloorRect with { SizeU = 0 }, 0) },
+      "finish one past the table" => ValidPiece with { Materials = new LilPieceMaterials(1, 0, 0) },
       "NaN scale" => ValidPiece with { Scale = new Vector3(float.NaN, 1, 1) },
       "faces without rect" => ValidPiece with { Source = new LilPieceSource(EnPieceSource.Faces, null, null, 0) },
       "cells with rect" =>
@@ -190,6 +195,18 @@ public sealed class LevelMapEditorPieceTests
     }
 
     [Fact]
+    public void AddPieceById_OnePastTheStrings_IsRejected()
+    {
+      // Arrange: An editor with no pieces.
+      var editor = NewEditor();
+      var key = editor.Map.Strings.Count;
+
+      // Act/Assert: Refused as an argument, before anything is looked up.
+      Assert.Throws<ArgumentOutOfRangeException>("keyId", () =>
+        editor.AddPiece(key, 0, 1, ValidPiece.Position, Quaternion.Identity, Vector3.One, ValidPiece.Source, default));
+    }
+
+    [Fact]
     public void AddPieceById_NegativeVariant_IsRejected()
     {
       // Arrange: An editor with no pieces; the key interned.
@@ -218,6 +235,23 @@ public sealed class LevelMapEditorPieceTests
     }
 
     [Fact]
+    public void AddPiece_SameChunkOfEachSpace_StampsBoth()
+    {
+      // Arrange: A realized editor.
+      var editor = NewEditor();
+      editor.MarkRealized();
+      var start = editor.Map.Revision;
+
+      // Act: The same place in both spaces.
+      foreach (var space in new[] { 1, 2 })
+        editor.AddPiece(ValidPiece with { SpaceId = space, Source = new LilPieceSource(EnPieceSource.Faces, null, FloorRect, 0) });
+
+      // Assert: Each space has its chunk stamped.
+      foreach (var space in editor.Map.Spaces)
+        Assert.True(space.ChunksChangedSince(start - 1).SequenceEqual([new LilPoint(0, 0, 0)]), $"Space {space.Id}: {string.Join(", ", space.ChunksChangedSince(start - 1))}.");
+    }
+
+    [Fact]
     public void AddPiece_RepeatedChunk_StampsEveryChunkAndEveryRevision()
     {
       // Arrange: A realized editor.
@@ -232,10 +266,12 @@ public sealed class LevelMapEditorPieceTests
       var none = new LilPieceSource(EnPieceSource.None, null, null, 0);
       foreach (var x in new[] { 0.5f, 16.5f, 1.5f, 17.5f })
         editor.AddPiece(key, 0, 1, new Vector3(x, 0.5f, 0.5f), Quaternion.Identity, Vector3.One, none, default);
+      var both = space.ChunksChangedSince(start - 1);
       editor.BeginRevision();
       editor.AddPiece(key, 0, 1, new Vector3(18.5f, 0.5f, 0.5f), Quaternion.Identity, Vector3.One, none, default);
 
-      // Assert: Both chunks are stamped; chunk (1, 0, 0) at the newer revision.
+      // Assert: Both chunks are stamped at once; chunk (1, 0, 0) again at the newer revision.
+      Assert.True(both.SequenceEqual([new LilPoint(0, 0, 0), new LilPoint(1, 0, 0)]), $"Changed at {start}: {string.Join(", ", both)}.");
       Assert.True(space.ChunksChangedSince(start - 1).Contains(new LilPoint(0, 0, 0)), "Chunk (0, 0, 0) should be stamped.");
       Assert.True(space.ChunksChangedSince(start).SequenceEqual([new LilPoint(1, 0, 0)]),
         $"Changed after {start}: {string.Join(", ", space.ChunksChangedSince(start))}.");

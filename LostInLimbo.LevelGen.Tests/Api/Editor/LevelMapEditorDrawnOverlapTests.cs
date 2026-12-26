@@ -334,6 +334,32 @@ public sealed class LevelMapEditorDrawnOverlapTests
     }
 
     [Theory]
+    [InlineData(0.2f, 0f, false)]
+    [InlineData(0f, 0.3f, false)]
+    [InlineData(0.4f, 0f, true)]
+    [InlineData(0f, 0.45f, true)]
+    public void FlatPictures_OnOneWallAlongY_OverlapOnlyWhenTheirRectanglesDo(float along, float up, bool allowed)
+    {
+      // Arrange: A wall on plane X = 2 with a flat picture (0.3 × 0.4 m) on its east side.
+      var editor = CreateEditor();
+      AddInnerWall(editor, EnDimension.X, 2, 0.15f);
+      var spec = OnXWall(FlatPicture, 2, onEastSide: true);
+      var first = editor.AddEntity(spec);
+
+      // Act: Another one moved along the wall or up it, inside the same cell or into the next one.
+      var position = spec.Position + new Vector3(0f, along, up);
+      var issues = editor.FindEntityConflicts(spec with
+      {
+        Position = position, Anchor = new LilPoint(spec.Anchor.X, (int)MathF.Floor(position.Y), (int)MathF.Floor(position.Z)),
+      });
+
+      // Assert: Refused while the rectangles overlap on both axes of the wall.
+      if (allowed) AssertFree(issues, $"Moved by ({along}, {up})");
+      else Assert.True(issues.Count == 1 && issues[0].Code == EnIssueCode.MapEntityOverlap && issues[0].Subjects.Contains(LilIssueSubject.Entity(first)),
+        $"Moved by ({along}, {up}): {string.Join(" | ", issues.Select(issue => issue.Message))}");
+    }
+
+    [Theory]
     [InlineData(2, false)]
     [InlineData(1, true)]
     public void FlatPictures_BackToBack_OrOnNeighboringWalls_AreAllowed(int plane, bool onEastSide)

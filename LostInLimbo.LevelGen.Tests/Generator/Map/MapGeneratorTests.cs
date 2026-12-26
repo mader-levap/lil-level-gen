@@ -35,7 +35,7 @@ public sealed class MapGeneratorTests
   /// it really takes). With <paramref name="recordEditors"/> it records the context's editor at each expansion and
   /// completion query.
   /// </summary>
-  private sealed class ProbeBuilder(bool finalize = true, int stages = 0, int? areaSteps = null, bool recordEditors = false) : AMapBuilder
+  private sealed class ProbeBuilder(bool finalize = true, int stages = 0, int? areaSteps = null, bool recordEditors = false, float? progress = null) : AMapBuilder
   {
     /// <summary>The context's editor at each expansion and completion query, in call order (with recordEditors).</summary>
     public List<LevelMapEditor> Editors { get; } = [];
@@ -46,6 +46,9 @@ public sealed class MapGeneratorTests
       if (recordEditors) Editors.Add(context.Editor);
       return base.IsComplete(context);
     }
+
+    /// <inheritdoc/>
+    public override float EstimateProgress(MapBuildContext context) => progress ?? base.EstimateProgress(context);
 
     /// <inheritdoc/>
     public override int AreaSteps(MapBuildContext context, LilMapArea area) => areaSteps ?? stages + 1;
@@ -606,6 +609,19 @@ public sealed class MapGeneratorTests
       editor.AddArea(Area(parentId: 1, builder: childBuilder));
       for (var advance = 0; advance < advances; advance++) editor.AdvanceArea(2);
       return (generator.EstimateProgress(), generator.IsComplete());
+    }
+
+    [Theory]
+    [InlineData(-0.5f, 0f)]
+    [InlineData(0.25f, 0.25f)]
+    [InlineData(1.5f, 1f)]
+    public void EstimateProgress_OfABuilderPastTheRange_IsClamped(float estimated, float expected)
+    {
+      // Act: Ask a generator whose builder estimates freely.
+      var progress = ProbeGenerator(MapRunHelpers.NewWorld(), new ProbeBuilder(progress: estimated)).EstimateProgress();
+
+      // Assert: Always a fraction.
+      Assert.True(progress == expected, $"Estimated {estimated}: {progress}, expected {expected}.");
     }
 
     [Fact]

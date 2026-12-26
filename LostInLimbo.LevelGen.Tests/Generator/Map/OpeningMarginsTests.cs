@@ -118,15 +118,15 @@ public sealed class OpeningMarginsTests
       return OpeningMargins.Threshold(editor.Map, editor.Map.Spaces[space - 1], DoorRect);
     }
 
-    /// <summary>A slab floor of a thickness under cell (x, 0, 0); nothing when the thickness is null.</summary>
-    private static void AddFloor(LevelMapEditor editor, int space, int x, float? thickness)
+    /// <summary>A slab floor of a thickness under cell (x, y, 0); nothing when the thickness is null.</summary>
+    private static void AddFloor(LevelMapEditor editor, int space, int x, float? thickness, int y = 0)
     {
       if (thickness is not { } value) return;
       var slab = editor.AddBoundaryType(new LilBoundaryTypeSpec
       {
         Key = $"slab.{value}", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = value,
       });
-      editor.FillFaces(space, new LilFaceRect(EnDimension.Z, 0, x, 0, 1, 1), new LilFace(slab, 0, 0, 0));
+      editor.FillFaces(space, new LilFaceRect(EnDimension.Z, 0, x, y, 1, 1), new LilFace(slab, 0, 0, 0));
     }
 
     [Fact]
@@ -137,6 +137,22 @@ public sealed class OpeningMarginsTests
 
       // Assert: Floor top plus the lift.
       var expected = Thin / 2 + OpeningMargins.ThresholdLift;
+      Assert.True(MathF.Abs(threshold - expected) < Tolerance, $"Threshold {threshold}, expected {expected}.");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Threshold_FloorsWithinTheTolerance_IsJustAboveTheHigher(bool higherInFront)
+    {
+      // Arrange: Two floors whose tops differ by three quarters of the tolerance.
+      const float higher = Thin + 1.5f * OpeningMargins.FloorMatchTolerance;
+
+      // Act: The threshold between them.
+      var threshold = higherInFront ? Threshold(higher, Thin) : Threshold(Thin, higher);
+
+      // Assert: Counted as the same floor, and never below either.
+      const float expected = higher / 2 + OpeningMargins.ThresholdLift;
       Assert.True(MathF.Abs(threshold - expected) < Tolerance, $"Threshold {threshold}, expected {expected}.");
     }
 
@@ -164,6 +180,27 @@ public sealed class OpeningMarginsTests
       // Assert: The present floor's top plus the lift.
       var expected = Thick / 2 + OpeningMargins.ThresholdLift;
       Assert.True(MathF.Abs(threshold - expected) < Tolerance, $"Front {front}, back {back}: threshold {threshold}, expected {expected}.");
+    }
+
+    [Theory]
+    [InlineData(Thin, Thick)]
+    [InlineData(Thick, Thin)]
+    public void Threshold_WideDoorOverUnevenFloor_UsesItsHighestTop(float first, float second)
+    {
+      // Arrange: A 2x2 door with two floors of different thickness in front of it, and none behind.
+      var editor = new LevelMapEditor(new LilMap(), 1);
+      var space = editor.AddSpace();
+      var area = editor.AddArea(new LilAreaSpec { SpaceId = space, Tags = ["s.room"] });
+      editor.FillOwners(space, new LilBox(new LilPoint(-1, 0, 0), new LilPoint(2, 2, 2)), area);
+      AddFloor(editor, space, -1, first);
+      AddFloor(editor, space, -1, second, y: 1);
+
+      // Act: The threshold over both.
+      var threshold = OpeningMargins.Threshold(editor.Map, editor.Map.Spaces[space - 1], DoorRect with { SizeU = 2 });
+
+      // Assert: The thick floor's top plus the lift, whichever cell it is in.
+      var expected = Thick / 2 + OpeningMargins.ThresholdLift;
+      Assert.True(MathF.Abs(threshold - expected) < Tolerance, $"Floors {first}, {second}: threshold {threshold}, expected {expected}.");
     }
 
     [Fact]

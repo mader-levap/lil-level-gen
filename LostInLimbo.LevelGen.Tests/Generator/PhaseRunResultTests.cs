@@ -45,6 +45,7 @@ public sealed class PhaseRunResultTests
     // Act/Assert: A failure needs at least one error; warnings are not enough.
     Assert.Throws<ArgumentException>(() => PhaseRunResult.FailBuild(Warning));
     Assert.Throws<ArgumentException>(() => PhaseRunResult.FailValidation(LilResult.Succeed()));
+    Assert.Throws<ArgumentException>(() => PhaseRunResult.FailBuild(null!));
   }
 
   [Fact]

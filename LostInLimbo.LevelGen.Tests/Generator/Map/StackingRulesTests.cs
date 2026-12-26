@@ -379,6 +379,46 @@ public sealed class StackingRulesTests
       Assert.False(StackingRules.BoxesOverlap(first, Cube, second, Cube), "Turned cubes side by side don't overlap.");
     }
 
+    [Theory]
+    [InlineData(1.36f, true)]
+    [InlineData(1.37f, false)]
+    public void BoxesOverlap_CornerPointingAtAFace_DecidedByTheFace(float distance, bool expected)
+    {
+      // Arrange: Unit cubes side by side along X, one turned so that its space diagonal lies along X. Its corner
+      // reaches sqrt(3)/2 toward the other's face, 0.5 off its center.
+      var diagonal = Vector3.Normalize(Vector3.One);
+      var turn = Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(diagonal, Vector3.UnitX)), MathF.Acos(diagonal.X));
+      var still = OrientedBox.AxisAligned(new Vector3(-0.5f), new Vector3(0.5f));
+      var turned = Turned(new Vector3(distance, 0f, 0f), new Vector3(0.5f), turn);
+
+      // Act/Assert: Only the still cube's face tells them apart, whichever box comes first.
+      Assert.True(StackingRules.BoxesOverlap(still, turned) == expected, $"Distance {distance}: overlap should be {expected}.");
+      Assert.True(StackingRules.BoxesOverlap(turned, still) == expected, $"Distance {distance}, swapped: overlap should be {expected}.");
+    }
+
+    [Theory]
+    [InlineData(0.28f, true)]
+    [InlineData(0.285f, false)]
+    public void BoxesOverlap_CrossedBars_DecidedByTheirEdges(float distance, bool expected)
+    {
+      // Arrange: Two long bars 0.2 m thick, one along X and one along Y above it, each turned 45 degrees about its length,
+      // so an edge of one points at an edge of the other, 0.1 * sqrt(2) off each center.
+      var lower = Turned(Vector3.Zero, new Vector3(2f, 0.1f, 0.1f), Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 4));
+      var upper = Turned(new Vector3(0f, 0f, distance), new Vector3(0.1f, 2f, 0.1f), Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 4));
+
+      // Act/Assert: No face of either tells them apart, only the direction across both edges.
+      Assert.True(StackingRules.BoxesOverlap(lower, upper) == expected, $"Distance {distance}: overlap should be {expected}.");
+      Assert.True(StackingRules.BoxesOverlap(upper, lower) == expected, $"Distance {distance}, swapped: overlap should be {expected}.");
+    }
+
+    /// <summary>A box turned about its center.</summary>
+    /// <param name="center">Center, meters.</param>
+    /// <param name="half">Half extents along its own axes, meters.</param>
+    /// <param name="rotation">Rotation.</param>
+    /// <returns>The box.</returns>
+    private static OrientedBox Turned(Vector3 center, Vector3 half, Quaternion rotation) => new(center,
+      [Vector3.Transform(Vector3.UnitX, rotation), Vector3.Transform(Vector3.UnitY, rotation), Vector3.Transform(Vector3.UnitZ, rotation)], half);
+
     [Fact]
     public void BoxesOverlap_CornerIntoFace_Overlaps()
     {
@@ -394,6 +434,30 @@ public sealed class StackingRulesTests
   /// <summary>Type data and support rules.</summary>
   public sealed class TypeAndSupportTests
   {
+    [Theory]
+    [InlineData(EnRestFaces.Bottom, 2)]
+    [InlineData(EnRestFaces.Top, 2)]
+    [InlineData(EnRestFaces.XMinus, 0)]
+    [InlineData(EnRestFaces.XPlus, 0)]
+    [InlineData(EnRestFaces.YMinus, 1)]
+    [InlineData(EnRestFaces.YPlus, 1)]
+    public void TypeProblem_SurfaceMayBeFlatOnlyAlongItsFacesNormal(EnRestFaces face, int normal)
+    {
+      // Arrange: A unit cube centered on its pivot, and a surface through its middle, flat along each axis in turn.
+      var half = new Vector3(0.5f);
+      Vector3[] flat = [new(0f, 1f, 1f), new(1f, 0f, 1f), new(1f, 1f, 0f)];
+      for (var axis = 0; axis < flat.Length; axis++)
+      {
+        // Act: The type's problem.
+        var surface = new LilEntitySurface(-half * flat[axis], half * flat[axis], face);
+        var problem = StackingRules.TypeProblem(-half, half, EnOccupancy.Body, [surface], EnRestFaces.Bottom, isEntryZero: false);
+
+        // Assert: Flat along the normal is an open surface; flat across it leaves nothing to stand on.
+        if (axis == normal) Assert.True(problem is null, $"{face}, flat along axis {axis}: {problem}");
+        else Assert.True(problem is not null && problem.Contains("empty standing area"), $"{face}, flat along axis {axis}: {problem}");
+      }
+    }
+
     [Fact]
     public void TypeProblem_EntryZeroWithRestFaces_IsReported()
     {

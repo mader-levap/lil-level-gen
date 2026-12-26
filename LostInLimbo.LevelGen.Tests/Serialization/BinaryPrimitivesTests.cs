@@ -50,6 +50,36 @@ public sealed class BinaryPrimitivesTests
       Assert.Equal(IntSize + values.Length * IntSize, data.Length);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(127)]
+    [InlineData(128)]
+    [InlineData(16_384)]
+    [InlineData(int.MaxValue)]
+    public void Read7BitEncodedLength_ReadsWhatBinaryWriterWrites(int value)
+    {
+      // Arrange: The value as the framework encodes it.
+      var data = Written(writer => writer.Write7BitEncodedInt(value));
+
+      // Act/Assert: Read back unchanged, up to the largest int.
+      Assert.Equal(value, ReadBack(data, reader => BinaryReadPrimitives.Read7BitEncodedLength(reader, "text")));
+    }
+
+    [Theory]
+    [InlineData(StringChunkSize)]
+    [InlineData(StringChunkSize + 1)]
+    [InlineData(2 * StringChunkSize)]
+    [InlineData(2 * StringChunkSize + 7)]
+    public void BoundedString_AroundChunkSize_RoundTrips(int length)
+    {
+      // Arrange: A text without a repeating chunk, one byte per character.
+      var text = string.Concat(Enumerable.Range(0, length).Select(index => (char)('a' + (index + index / StringChunkSize) % 26)));
+      var data = Written(writer => writer.Write(text));
+
+      // Act/Assert: Texts read in one piece or several come back whole.
+      Assert.Equal(text, ReadBack(data, reader => BinaryReadPrimitives.ReadBoundedString(reader, "text")));
+    }
+
     [Fact]
     public void ConditionList_RoundTrips()
     {
@@ -93,6 +123,30 @@ public sealed class BinaryPrimitivesTests
       // Act/Assert: It is rejected.
       var error = Assert.Throws<InvalidDataException>(() => ReadBack(data, ReadInts));
       Assert.Contains("negative", error.Message);
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0x08 }, "too large")]
+    [InlineData(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0x7F }, "too large")]
+    [InlineData(new byte[] { 0x80, 0x80, 0x80, 0x80, 0x80, 0x00 }, "malformed")]
+    public void Read7BitEncodedLength_PastIntOrFiveBytes_ThrowsInvalidDataException(byte[] data, string reason)
+    {
+      // Act: Read a length over int.MaxValue, or one that doesn't end within 5 bytes.
+      var error = Assert.Throws<InvalidDataException>(() => ReadBack(data, reader => BinaryReadPrimitives.Read7BitEncodedLength(reader, "text")));
+
+      // Assert: The message names the value and the problem.
+      Assert.Contains("text length", error.Message);
+      Assert.Contains(reason, error.Message);
+    }
+
+    [Fact]
+    public void ReadCount_FromUnboundedReader_ThrowsInvalidOperationException()
+    {
+      // Arrange: A reader over a plain stream, so the bytes left in the section are unknown.
+      using var reader = new BinaryReader(new MemoryStream(Written(writer => writer.Write(1))));
+
+      // Act/Assert: A bug in the caller, not bad data.
+      Assert.Throws<InvalidOperationException>(() => BinaryReadPrimitives.ReadCount(reader, "value", IntSize));
     }
 
     [Fact]

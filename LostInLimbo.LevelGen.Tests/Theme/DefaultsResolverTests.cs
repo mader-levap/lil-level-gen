@@ -126,6 +126,44 @@ public sealed class DefaultsResolverTests
     Assert.Equal("o1", theme.Defaults.Openings[EnOpeningKind.Doorway][EnBoundaryRole.InteriorWall]);
   }
 
+  [Theory]
+  [InlineData("floor")]
+  [InlineData("wall")]
+  [InlineData("ceiling")]
+  [InlineData("threshold")]
+  public void Resolve_ReplacesTheSeamALevelSets_AndKeepsTheOthers(string seam)
+  {
+    // Arrange: A theme with all seams and a zone that sets one of them.
+    var theme = new ThmTheme
+    {
+      Defaults = new ThmDefaults { Seams = Seams(_ => "old") },
+      Zones = new Dictionary<string, ThmZone> { ["zone"] = new() { Defaults = new ThmDefaults { Seams = Seams(name => name == seam ? "new" : null) } } },
+    };
+
+    // Act: Merge with the zone.
+    var defaults = DefaultsResolver.Resolve(theme, null, "zone", NoKnobs);
+
+    // Assert: Only that one is new.
+    Assert.Equal(Seams(name => name == seam ? "new" : "old"), defaults.Seams);
+
+    static ThmSeamDefaults Seams(Func<string, string?> key) => new() { Floor = key("floor"), Wall = key("wall"), Ceiling = key("ceiling"), Threshold = key("threshold") };
+  }
+
+  [Fact]
+  public void Resolve_TakesTheMassPanelOfTheLatestLevel()
+  {
+    // Arrange: A theme and a subtheme with different panels for solid cells.
+    var theme = new ThmTheme
+    {
+      Defaults = new ThmDefaults { Mass = "theme" },
+      Subthemes = new Dictionary<string, ThmSubtheme> { ["sub"] = new() { Defaults = new ThmDefaults { Mass = "sub" } } },
+    };
+
+    // Act/Assert: The subtheme's wins where it applies.
+    Assert.Equal("sub", DefaultsResolver.Resolve(theme, "sub", null, NoKnobs).Mass);
+    Assert.Equal("theme", DefaultsResolver.Resolve(theme, null, null, NoKnobs).Mass);
+  }
+
   [Fact]
   public void Resolve_ReplacesPanelsOfAnEntryTogether()
   {

@@ -286,6 +286,17 @@ public sealed class MapCatalogChecksTests
       AssertError(EnIssueCode.MapEntityTypeDiffers, $"Entity type 1 \"{DebugKeys.Chair}\" has occupancy Surface, its asset Body.",
         plan => TypeOf(plan).Occupancy = EnOccupancy.Surface);
       AssertIssues(plan => TypeOf(plan).BoxMax = max with { Z = max.Z + 0.0005f }, null);
+
+      // Act/Assert: Either corner, on every axis; a lower bottom would reach through the floor, which is another error.
+      foreach (var step in new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ })
+      {
+        var (low, high) = (min - 0.1f * step, max + 0.1f * step);
+        AssertError(EnIssueCode.MapEntityTypeDiffers, $"Entity type 1 \"{DebugKeys.Chair}\" has the box {min}..{high}, its asset {min}..{max}.",
+          plan => TypeOf(plan).BoxMax = high);
+        if (step == Vector3.UnitZ) continue;
+        AssertError(EnIssueCode.MapEntityTypeDiffers, $"Entity type 1 \"{DebugKeys.Chair}\" has the box {low}..{max}, its asset {min}..{max}.",
+          plan => TypeOf(plan).BoxMin = low);
+      }
     }
 
     [Theory]
@@ -315,6 +326,11 @@ public sealed class MapCatalogChecksTests
       AssertError(EnIssueCode.MapPieceAssetUnknown, "3 piece(s) show \"gone\", which is no asset of the catalog, first piece 4.", plan => Show(plan, "gone"));
       AssertWarning(EnIssueCode.MapPieceAssetUnknown,
         "3 piece(s) stand in for something the catalog lacks, first piece 4 (on faces Z 0 at (-4, -8)).", plan => Show(plan, DebugKeys.Missing));
+
+      // Act/Assert: A piece that comes from nothing is named by its place.
+      var position = new Vector3(-1.5f, -2.5f, 0.5f);
+      AssertWarning(EnIssueCode.MapPieceAssetUnknown, $"1 piece(s) stand in for something the catalog lacks, first piece 4 (at {position}).",
+        plan => plan.Map.Pieces[4] = new LilPiece { AssetKey = plan.Editor.Intern(DebugKeys.Missing), SpaceId = 1, Position = position });
     }
 
     [Fact]
@@ -364,13 +380,27 @@ public sealed class MapCatalogChecksTests
       $"Opening 5: its asset \"{Catalog.WideDoor}\" is too deep for a thickness of 0.2 m.", _ => { }, catalog => catalog.Change(Catalog.WideDoor, asset => asset with { Depth = 0.25f }));
 
     [Fact]
-    public void ClearAreaOfAnotherSize_IsAnError() => AssertError(EnIssueCode.MapOpeningClearDiffers,
-      $"Opening 5: its Inset leaves 0.7 × 1.7 m, but its asset \"{Catalog.WideDoor}\" is 0.8 × 1.7 m.", Asset(Catalog.WideDoor, OwnDoorInset with { MinU = 0.2f }));
+    public void ClearAreaOfAnotherSize_IsAnError()
+    {
+      // Act/Assert: Narrower, and higher.
+      AssertError(EnIssueCode.MapOpeningClearDiffers, $"Opening 5: its Inset leaves 0.7 × 1.7 m, but its asset \"{Catalog.WideDoor}\" is 0.8 × 1.7 m.",
+        Asset(Catalog.WideDoor, OwnDoorInset with { MinU = 0.2f }));
+      AssertError(EnIssueCode.MapOpeningClearDiffers, $"Opening 5: its Inset leaves 0.8 × 1.8 m, but its asset \"{Catalog.WideDoor}\" is 0.8 × 1.7 m.",
+        Asset(Catalog.WideDoor, OwnDoorInset with { MinV = 0.1f }));
+    }
 
     [Fact]
-    public void FrameWithoutRoom_IsAnError() => AssertError(EnIssueCode.MapOpeningFrameUnfit,
-      $"Opening 5: its Inset has no room for the frame of its asset \"{Catalog.WideDoor}\" beside what the walls and slabs around cover: MinU 0.05 < 0 + 0.1.",
-      Asset(Catalog.WideDoor, OwnDoorInset with { MinU = 0.05f, MaxU = 0.15f }));
+    public void FrameWithoutRoom_IsAnError()
+    {
+      // Act/Assert: On either side, and at the top.
+      Expect("MinU", OwnDoorInset with { MinU = 0.05f, MaxU = 0.15f });
+      Expect("MaxU", OwnDoorInset with { MinU = 0.15f, MaxU = 0.05f });
+      Expect("MaxV", OwnDoorInset with { MinV = 0.25f, MaxV = 0.05f });
+
+      static void Expect(string edge, LilInset inset) => AssertError(EnIssueCode.MapOpeningFrameUnfit,
+        $"Opening 5: its Inset has no room for the frame of its asset \"{Catalog.WideDoor}\" beside what the walls and slabs around cover: {edge} 0.05 < 0 + 0.1.",
+        Asset(Catalog.WideDoor, inset));
+    }
 
     [Fact]
     public void FrameBesideAWall_NeedsRoomForBoth() => AssertError(EnIssueCode.MapOpeningFrameUnfit,

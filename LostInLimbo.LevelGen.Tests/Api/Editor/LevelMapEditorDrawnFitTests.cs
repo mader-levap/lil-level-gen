@@ -79,6 +79,69 @@ public sealed class LevelMapEditorDrawnFitTests
     }
 
     [Theory]
+    [InlineData(EnDimension.X)]
+    [InlineData(EnDimension.Y)]
+    [InlineData(EnDimension.Z)]
+    public void BoundaryThatEndsBesideABody_OnAPlaneTheBodyReachesAcross_IsAllowed(EnDimension axis)
+    {
+      // Arrange: A 0.8 m wide body in the middle of cell (1, 1), except along the axis, where it reaches across plane 1
+      // (z 0..1.8, or 0.5..1.5); a wall or slab on that plane, only in the cells beside it, 0.1 m from the body.
+      var editor = CreateEditor(3);
+      var half = new Vector3(axis == EnDimension.X ? 0.5f : 0.4f, axis == EnDimension.Y ? 0.5f : 0.4f, 0f);
+      var body = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.across", BoxMin = -half, BoxMax = half with { Z = axis == EnDimension.Z ? 1.8f : 0.5f }, Occupancy = EnOccupancy.Body,
+      });
+      AddWall(editor, new LilFaceRect(axis, 1, 0, 0, 1, 1));
+      AddWall(editor, new LilFaceRect(axis, 1, 2, 0, 1, 1));
+      if (axis == EnDimension.Z) AddWall(editor, new LilFaceRect(axis, 1, 1, 0, 1, 1));
+      var position = new Vector3(axis == EnDimension.X ? 1f : 1.5f, axis == EnDimension.Y ? 1f : 1.5f, 0f);
+
+      // Act: Ask about the body.
+      var issues = editor.FindEntityConflicts(Grid(body, position, new LilPoint(1, 1, 0), EnMount.Floor));
+
+      // Assert: What ends beside it isn't in its way.
+      Assert.True(issues.Count == 0, $"{axis}: {Describe(issues)}.");
+    }
+
+    [Theory]
+    [InlineData(EnDimension.X, false)]
+    [InlineData(EnDimension.X, true)]
+    [InlineData(EnDimension.Y, false)]
+    [InlineData(EnDimension.Y, true)]
+    [InlineData(EnDimension.Z, false)]
+    [InlineData(EnDimension.Z, true)]
+    public void BoundaryOnAPlaneASpilledBodyReachesAcross_HitsOnlyInTheCellsTheBodyIsDrawnIn(EnDimension axis, bool isInTheSpill)
+    {
+      // Arrange: A body 1 m deep against a wall, drawn 0.075 m into the next row, that reaches across plane 1 of the axis;
+      // a boundary on that plane, only in the row it spills into or only in the row after that one.
+      var editor = CreateEditor(3);
+      var half = axis switch
+      {
+        EnDimension.X => new Vector3(0.45f, 0.5f, 0f),
+        EnDimension.Y => new Vector3(0.5f, 0.45f, 0f),
+        _ => new Vector3(0.5f, 0.4f, 0f),
+      };
+      var body = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.across", BoxMin = -half, BoxMax = half with { Z = axis == EnDimension.Z ? 1.5f : 0.5f }, Occupancy = EnOccupancy.Body,
+      });
+      var (spec, spill, after) = axis switch
+      {
+        EnDimension.X => (Grid(body, new Vector3(1f, 0.5f, 0f), new LilPoint(1, 0, 0), EnMount.Floor), 1, 2), // off the wall Y = 0
+        EnDimension.Y => (Grid(body, new Vector3(2.5f, 1f, 0f), new LilPoint(2, 1, 0), EnMount.Floor), 1, 0), // off the wall X = 3
+        _ => (Grid(body, new Vector3(2.5f, 1.5f, 0f), new LilPoint(2, 1, 0), EnMount.Floor), 1, 0),
+      };
+      AddWall(editor, new LilFaceRect(axis, 1, isInTheSpill ? spill : after, 0, 1, 3));
+
+      // Act: Ask about the body.
+      var issues = editor.FindEntityConflicts(spec);
+
+      // Assert: Refused only when the boundary cuts through the spill.
+      Assert.True(Codes(issues).SequenceEqual(isInTheSpill ? [EnIssueCode.MapEntityHitsBoundary] : Array.Empty<EnIssueCode>()), $"{axis}: {Describe(issues)}.");
+    }
+
+    [Theory]
     [InlineData(2.865f, true)]
     [InlineData(2.8f, false)]
     public void BookOverhangingAShiftedTablesWallSideEdge_HitsBoundaryOnlyWhenItReachesTheWall(float bookX, bool hits)
@@ -282,6 +345,57 @@ public sealed class LevelMapEditorDrawnFitTests
       // Assert: Measured as drawn.
       var issue = Assert.Single(issues);
       Assert.Equal(EnIssueCode.MapEntityMountContactLow, issue.Code);
+    }
+
+    [Fact]
+    public void PlankAcrossTheRoomOverMissingFloors_MountContactLow_NamesTheFirstFaceItCovers()
+    {
+      // Arrange: A 0.2 m wide plank from corner to corner over cells (0..2, 0..2), along x + y = 3; only the middle cell
+      // has a floor.
+      var editor = CreateEditor(3);
+      var plank = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.plank", BoxMin = new Vector3(-1.7f, -0.1f, 0f), BoxMax = new Vector3(1.7f, 0.1f, 0.3f), Occupancy = EnOccupancy.Body,
+      });
+      editor.FillFaces(Space, new LilFaceRect(EnDimension.Z, 0, 0, 0, 3, 3), new LilFace(0, 0, 0, 0));
+      editor.FillFaces(Space, new LilFaceRect(EnDimension.Z, 0, 1, 1, 1, 1), new LilFace(Slab, 0, 0, 0));
+
+      // Act: Ask about the plank.
+      var issues = editor.FindEntityConflicts(Grid(plank, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor,
+        Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathF.PI / 4)));
+
+      // Assert: Not the floor of (0, 0), which only its axis-aligned box covers, but that of (1, 0), whose corner it cuts.
+      var issue = Assert.Single(issues);
+      Assert.Equal(EnIssueCode.MapEntityMountContactLow, issue.Code);
+      Assert.True(IsFace(FaceOf(issue), EnDimension.Z, 0, 1, 0), $"Face {FaceOf(issue)}.");
+    }
+
+    [Theory]
+    [InlineData(EnDimension.X, false)]
+    [InlineData(EnDimension.X, true)]
+    [InlineData(EnDimension.Y, false)]
+    [InlineData(EnDimension.Y, true)]
+    public void BodyHungOnAWallByAnySide_MeasuresTheSideTowardTheWall(EnDimension axis, bool isWallMissingBelow)
+    {
+      // Arrange: A cupboard 0.1 m deep, 0.4 m wide and 1.6 m tall, unturned, on a wall on plane 0 of the axis; half of its
+      // back lies in the row of cells above, half below.
+      var editor = CreateEditor(3);
+      AddWall(editor, new LilFaceRect(axis, 0, 1, 0, 1, 3));
+      if (isWallMissingBelow) editor.FillFaces(Space, new LilFaceRect(axis, 0, 1, 0, 1, 1), new LilFace(0, 0, 0, 0));
+      var isAcrossX = axis == EnDimension.X;
+      var cupboard = editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.cupboard", BoxMin = isAcrossX ? new Vector3(0f, -0.2f, -0.8f) : new Vector3(-0.2f, 0f, -0.8f),
+        BoxMax = isAcrossX ? new Vector3(0.1f, 0.2f, 0.8f) : new Vector3(0.2f, 0.1f, 0.8f), Occupancy = EnOccupancy.Body,
+      });
+
+      // Act: Ask about the cupboard.
+      var issues = editor.FindEntityConflicts(Grid(cupboard, isAcrossX ? new Vector3(0f, 1.5f, 1f) : new Vector3(1.5f, 0f, 1f),
+        isAcrossX ? new LilPoint(0, 1, 1) : new LilPoint(1, 0, 1), isAcrossX ? EnMount.XMinus : EnMount.YMinus));
+
+      // Assert: Its back needs the whole wall, whichever local side it is.
+      Assert.True(Codes(issues).SequenceEqual(isWallMissingBelow ? [EnIssueCode.MapEntityMountContactLow] : Array.Empty<EnIssueCode>()),
+        $"{axis}: {Describe(issues)}.");
     }
 
     [Fact]

@@ -1,5 +1,16 @@
 # TODO
 
+- Before undertaking 05, analyze it.
+
+Review `UNDERTAKING_05.md`:
+- Compare what was done in 04 (we did more than originally planned) and how it impacts 05.
+- Verify it in general: gaps, mistakes, errors, contradictions in specification.
+
+
+- Before undertaking 05, change order.
+  Analyze undertaking 05 and order of its phases. Why in this order? Investigate how to change order so:
+  - We can do things bottom-up. Meaning we start from single rooms, then flats, then storeys, and only then entire buildings.
+  - We do `home` theme, `block` subtheme first fully as described above. Then we just need to add missing things for `house` and then `mansion`.
 
 ## Possible issues
 

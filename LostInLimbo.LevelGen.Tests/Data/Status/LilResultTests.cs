@@ -167,6 +167,47 @@ public sealed class LilResultTests
     }
 
     [Fact]
+    public void Issues_DifferingInOneField_AreNotEqual()
+    {
+      // Arrange: An issue and variants that differ in one field each.
+      var issue = new LilIssue(EnIssueSeverity.Error, EnIssueCode.DebugFailure, "Broken.");
+      LilIssue[] others =
+      [
+        new(EnIssueSeverity.Warning, EnIssueCode.DebugFailure, "Broken."),
+        new(EnIssueSeverity.Error, EnIssueCode.NodesUnreachable, "Broken."),
+        new(EnIssueSeverity.Error, EnIssueCode.DebugFailure, "Other."),
+      ];
+
+      // Act/Assert: Every field is part of equality and of the hash; so are the issues of a result.
+      foreach (var other in others)
+      {
+        Assert.False(issue.Equals(other), $"Should differ from: {other}");
+        Assert.NotEqual(issue.GetHashCode(), other.GetHashCode());
+        Assert.NotEqual(LilResult.FromIssues([issue]), LilResult.FromIssues([other]));
+        Assert.NotEqual(LilResult.FromIssues([issue]).GetHashCode(), LilResult.FromIssues([other]).GetHashCode());
+      }
+    }
+
+    [Fact]
+    public void IssuesAndResults_ComparedWithNull_AreNotEqual()
+    {
+      // Arrange: An issue and a result.
+      var issue = new LilIssue(EnIssueSeverity.Error, EnIssueCode.DebugFailure, "Broken.");
+      var result = LilResult.FromIssues([issue]);
+
+      // Act/Assert: Nothing equals null.
+      Assert.False(issue.Equals(null), "An issue should not equal null.");
+      Assert.False(result.Equals(null), "A result should not equal null.");
+    }
+
+    [Fact]
+    public void FromIssues_WithNull_ThrowsArgumentNullException()
+    {
+      // Act/Assert: No issues is an empty collection, not null.
+      Assert.Throws<ArgumentNullException>("issues", () => LilResult.FromIssues(null!));
+    }
+
+    [Fact]
     public void Issues_WithDifferentSubjects_AreNotEqual()
     {
       // Arrange: Same issue pointing at a node vs. an edge with the same id.

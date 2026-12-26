@@ -43,4 +43,21 @@ public sealed class ThemeChecksTests
     // Act/Assert: Exclusions of a knob value do not apply to it, so nothing is lost.
     IssueAssert.Clean(parts.Validate());
   }
+
+  [Theory]
+  [InlineData(false, "no asset has the tags t.seat, t.none.")]
+  [InlineData(true, "no asset has the tags t.seat, t.none without c.old, c.modern.")]
+  public void CheckIncludes_ThatMatchNothing_NamesTheTagsAndExclusions(bool hasExclusions, string expected)
+  {
+    // Arrange: An include whose two tags no asset has together.
+    var parts = new TestCatalogs.Valid();
+    var include = new ThmInclude { Tags = ["t.seat", "t.none"], Exclude = hasExclusions ? ["c.old", "c.modern"] : [] };
+    parts.Home = parts.Home with { Assets = [.. parts.Home.Assets, include] };
+
+    // Act: Check it.
+    var issue = Assert.Single(parts.Validate().Issues);
+
+    // Assert: The message tells what was looked for.
+    Assert.Equal("home/assets/3: " + expected, issue.Message);
+  }
 }

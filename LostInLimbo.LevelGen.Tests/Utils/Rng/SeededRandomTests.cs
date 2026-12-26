@@ -162,6 +162,23 @@ public sealed class SeededRandomTests
     }
 
     [Fact]
+    public void NextInt_WithBoundThatDoesNotDivideTheDraws_IsUnbiased()
+    {
+      // Arrange: 2^32 draws hold 1.5 billion twice and a tail of Tail values, which would come up three times out of
+      // the 2^32 if it wasn't rejected.
+      const int Bound = 1_500_000_000;
+      const long Tail = (1L << 32) - 2L * Bound;
+      const int DrawCount = 20_000;
+      var random = new SeededRandom(42);
+
+      // Act: Share of the values below the tail's size.
+      var share = Enumerable.Range(0, DrawCount).Count(_ => random.NextInt(Bound) < Tail) / (double)DrawCount;
+
+      // Assert: Uniform gives 0.863; a kept tail would give 0.904.
+      Assert.InRange(share, 0.853, 0.873);
+    }
+
+    [Fact]
     public void NextIntInclusive_OverManyDraws_HitsBothBoundsAndNothingOutside()
     {
       // Arrange: A small inclusive range.

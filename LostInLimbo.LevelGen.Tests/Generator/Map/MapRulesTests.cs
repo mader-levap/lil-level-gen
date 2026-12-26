@@ -1,4 +1,6 @@
 using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -25,6 +27,57 @@ public sealed class MapRulesTests
     {
       // Act/Assert: The distance itself counts, also when rounding makes it a little more.
       Assert.Equal(expected, MapRules.IsInWallContact(gap));
+    }
+  }
+
+  /// <summary>Sizes of the two ends of a portal.</summary>
+  public sealed class PortalSizeTests
+  {
+    [Theory]
+    [InlineData(1, 2, EnQuarterTurn.R0, true)]
+    [InlineData(1, 2, EnQuarterTurn.R180, true)]
+    [InlineData(1, 2, EnQuarterTurn.R90, false)]
+    [InlineData(2, 1, EnQuarterTurn.R90, true)]
+    [InlineData(2, 1, EnQuarterTurn.R270, true)]
+    [InlineData(2, 1, EnQuarterTurn.R0, false)]
+    [InlineData(1, 1, EnQuarterTurn.R0, false)] // one side alike
+    [InlineData(2, 2, EnQuarterTurn.R0, false)]
+    [InlineData(1, 1, EnQuarterTurn.R90, false)]
+    [InlineData(2, 2, EnQuarterTurn.R90, false)]
+    public void PortalSizesMatch_AgainstA1By2End_NeedsBothSidesAlikeUnderTheTurn(int toU, int toV, EnQuarterTurn turn, bool expected)
+    {
+      // Arrange: A 1 × 2 end and one of the given size.
+      var from = new LilFaceRect(EnDimension.X, 0, 0, 0, 1, 2);
+      var to = new LilFaceRect(EnDimension.Y, 5, 3, 0, toU, toV);
+
+      // Act: Compare them.
+      var matches = MapRules.PortalSizesMatch(from, to, turn);
+
+      // Assert: As expected.
+      Assert.True(matches == expected, $"1 × 2 against {toU} × {toV} under {turn}: {matches}.");
+    }
+  }
+
+  /// <summary>The order locks are kept in.</summary>
+  public sealed class LockOrderTests
+  {
+    [Theory]
+    [InlineData(0, 1, 0, 1, 0)]
+    [InlineData(0, 1, 0, 2, -1)]
+    [InlineData(0, 2, 0, 1, 1)]
+    [InlineData(0, 2, 1, 1, -1)] // the type counts before the POI
+    [InlineData(1, 1, 0, 2, 1)]
+    public void CompareLocks_OrdersByTypeThenPoi(byte leftType, int leftPoi, byte rightType, int rightPoi, int expected)
+    {
+      // Arrange: Two locks.
+      var left = new LilCondition { Type = (EnConditionType)leftType, RequiresPoi = new Guid(leftPoi, 0, 0, new byte[8]) };
+      var right = new LilCondition { Type = (EnConditionType)rightType, RequiresPoi = new Guid(rightPoi, 0, 0, new byte[8]) };
+
+      // Act: Compare them.
+      var order = Math.Sign(MapRules.CompareLocks(left, right));
+
+      // Assert: As expected.
+      Assert.True(order == expected, $"Type {leftType}, POI {leftPoi} against type {rightType}, POI {rightPoi}: {order}.");
     }
   }
 
@@ -177,6 +230,100 @@ public sealed class MapRulesTests
     {
       // Act/Assert: Guid.Empty is never a valid link.
       Assert.False(MapRules.IsValidPoiLink(kind, Guid.Empty), $"Empty link should be invalid for {kind}.");
+    }
+  }
+
+  /// <summary>Where an entity's position may lie.</summary>
+  public sealed class PositionTests
+  {
+    /// <summary>Cells x 1..2, y 3..3, z 5..7.</summary>
+    private static readonly LilBox Cells = new(new LilPoint(1, 3, 5), new LilPoint(2, 1, 3));
+
+    [Theory]
+    [InlineData(1f, 3f, 5f, true)]
+    [InlineData(3f, 4f, 8f, true)]
+    [InlineData(0.99f, 3.5f, 6f, false)]
+    [InlineData(3.01f, 3.5f, 6f, false)]
+    [InlineData(2f, 2.99f, 6f, false)]
+    [InlineData(2f, 4.01f, 6f, false)]
+    [InlineData(2f, 3.5f, 4.99f, false)]
+    [InlineData(2f, 3.5f, 8.01f, false)]
+    public void IsInCellsBox_IsTheClosedBox_OnEveryAxis(float x, float y, float z, bool expected)
+    {
+      // Act/Assert: Both corners belong to the box; a centimeter past any side doesn't.
+      Assert.True(expected == MapRules.IsInCellsBox(new Vector3(x, y, z), Cells), $"({x}, {y}, {z}) in {Cells} should be {expected}.");
+    }
+
+    [Theory]
+    [InlineData((ushort)0)]
+    [InlineData((ushort)2)]
+    public void IsPositionPlaced_CarriedWithoutAUsableType_IsUnknown_OnTheGridItNeedsNoType(ushort type)
+    {
+      // Arrange: A map with one usable type (index 1), and an entity of the "none" type or one past the table, inside its anchor cell.
+      var map = new LilMap();
+      map.EntityTypes.Add(new LilEntityType { Id = 1, Key = 1, BoxMax = Vector3.One, Occupancy = EnOccupancy.Body });
+      var entity = new LilEntity { Id = 2, Type = type, SpaceId = 1, Position = new Vector3(0.5f), Rotation = Quaternion.Identity };
+
+      // Act: Placed on the grid, and carried by entity 1.
+      var onGrid = MapRules.IsPositionPlaced(map, entity);
+      entity.Support = 1;
+      var carried = MapRules.IsPositionPlaced(map, entity);
+
+      // Assert: The anchor cell is known; a carried entity's own footprint is not.
+      Assert.True(onGrid == true, $"On the grid: {onGrid}.");
+      Assert.True(carried is null, $"Carried: {carried}.");
+    }
+  }
+
+  /// <summary>Entity type boxes.</summary>
+  public sealed class EntityTypeBoxTests
+  {
+    [Theory]
+    [InlineData(1f, 1f, 1f, true, true)]
+    [InlineData(0f, 1f, 1f, false, true)]
+    [InlineData(1f, 0f, 1f, false, true)]
+    [InlineData(1f, 1f, 0f, false, true)]
+    [InlineData(0f, 0f, 0f, false, true)]
+    [InlineData(-1f, 1f, 1f, false, false)]
+    [InlineData(1f, -1f, 1f, false, false)]
+    [InlineData(1f, 1f, -1f, false, false)]
+    public void IsValidEntityTypeBox_BodyNeedsVolume_OthersMayBeFlat(float x, float y, float z, bool asBody, bool asSurface)
+    {
+      // Arrange: A box from the pivot to (x, y, z).
+      var max = new Vector3(x, y, z);
+
+      // Act/Assert: No axis of a body may be flat; no axis of anything may be turned around.
+      Assert.True(asBody == MapRules.IsValidEntityTypeBox(Vector3.Zero, max, EnOccupancy.Body, false), $"Body to {max} should be {asBody}.");
+      Assert.True(asSurface == MapRules.IsValidEntityTypeBox(Vector3.Zero, max, EnOccupancy.Surface, false), $"Surface item to {max} should be {asSurface}.");
+    }
+  }
+
+  /// <summary>The turn that makes something face a direction.</summary>
+  public sealed class YawTests
+  {
+    [Theory]
+    [InlineData(EnDir.N, 0f, 1f)]
+    [InlineData(EnDir.E, 1f, 0f)]
+    [InlineData(EnDir.S, 0f, -1f)]
+    [InlineData(EnDir.W, -1f, 0f)]
+    public void YawToward_PointsForwardInTheDirection_AndKeepsUp(EnDir direction, float x, float y)
+    {
+      // Act: Forward (+Y) and up, turned.
+      var yaw = MapRules.YawToward(direction);
+      var (forward, up) = (Vector3.Transform(Vector3.UnitY, yaw), Vector3.Transform(Vector3.UnitZ, yaw));
+
+      // Assert: Forward points in the direction, up stays.
+      Assert.True(Vector3.Distance(forward, new Vector3(x, y, 0f)) < 1e-5f, $"{direction}: forward {forward}.");
+      Assert.True(Vector3.Distance(up, Vector3.UnitZ) < 1e-5f, $"{direction}: up {up}.");
+    }
+
+    [Theory]
+    [InlineData(EnDir.NE)]
+    [InlineData(EnDir.SW)]
+    public void YawToward_Diagonal_Throws(EnDir direction)
+    {
+      // Act/Assert: Only the four cardinal directions are allowed.
+      Assert.Throws<ArgumentOutOfRangeException>(() => MapRules.YawToward(direction));
     }
   }
 

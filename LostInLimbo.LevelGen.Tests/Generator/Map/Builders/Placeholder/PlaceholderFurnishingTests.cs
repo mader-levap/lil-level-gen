@@ -1398,6 +1398,47 @@ public sealed class PlaceholderFurnishingTests
         }
       }
     }
+
+    [Fact]
+    public void FreeStandingItems_AreCenteredInTheirCells_TurnedEveryWay_AndReachEveryWall()
+    {
+      // Arrange: What is seen over many rooms of 6 × 5 cells.
+      const int sizeX = 6, sizeY = 5;
+      var directions = new HashSet<(int X, int Y)>();
+      var (columns, rows) = (new HashSet<int>(), new HashSet<int>());
+
+      for (long seed = 0; seed < 40; seed++)
+      {
+        // Act: Furnish a room.
+        var (map, _) = FurnishedRoom(sizeX, sizeY, seed);
+
+        foreach (var entity in Entities(map))
+        {
+          var item = ItemOf(map, entity);
+          if (item.Placement != EnItemPlacement.Floor || item == Spawn) continue;
+
+          // Assert: The turned box has the same distance from both ends of the cells it spans, on both axes.
+          var (cells, (min, max)) = (Footprint(map, entity), EntityFootprint.WorldBox(entity, map.EntityTypes[entity.Type]));
+          Assert.True(MathF.Abs(min.X - cells.Min.X - (cells.Max.X - max.X)) <= Tolerance && MathF.Abs(min.Y - cells.Min.Y - (cells.Max.Y - max.Y)) <= Tolerance,
+            $"Seed {seed}, {item.Key}: box {min}..{max} in cells {cells}.");
+          Assert.True(cells.Size.X == (int)MathF.Ceiling(max.X - min.X - Tolerance) && cells.Size.Y == (int)MathF.Ceiling(max.Y - min.Y - Tolerance),
+            $"Seed {seed}, {item.Key}: box {min}..{max} spans more cells than it needs: {cells}.");
+
+          var forward = Vector3.Transform(Vector3.UnitY, entity.Rotation);
+          directions.Add(((int)MathF.Round(forward.X), (int)MathF.Round(forward.Y)));
+          foreach (var cell in cells.Cells())
+          {
+            columns.Add(cell.X);
+            rows.Add(cell.Y);
+          }
+        }
+      }
+
+      // Assert: All four quarter turns, and every column and row of the room.
+      Assert.True(directions.SetEquals([(0, 1), (0, -1), (1, 0), (-1, 0)]), $"Directions: {string.Join(", ", directions)}.");
+      Assert.True(columns.SetEquals(Enumerable.Range(0, sizeX)) && rows.SetEquals(Enumerable.Range(0, sizeY)),
+        $"Columns {string.Join(", ", columns.Order())}; rows {string.Join(", ", rows.Order())}.");
+    }
   }
 
   #endregion

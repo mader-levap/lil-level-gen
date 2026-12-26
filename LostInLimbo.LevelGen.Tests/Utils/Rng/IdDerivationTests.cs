@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
 namespace LostInLimbo.LevelGen.Tests.Utils.Rng;
@@ -52,6 +53,21 @@ public sealed class IdDerivationTests
 
     // Assert: The identifier is always usable.
     Assert.NotEqual(Guid.Empty, derived);
+  }
+
+  [Fact]
+  public void Derive_FillsBytesFromBothMixes_InLittleEndianOrder()
+  {
+    // Arrange: The two mixes the identifier is made of.
+    var first = SeedDerivation.Derive(42, 0x6E6F6465);
+    var second = SeedDerivation.Mix(first);
+
+    // Act: Derive the identifier.
+    var bytes = IdDerivation.Derive(42, 0x6E6F6465).ToByteArray();
+
+    // Assert: All 128 bits are used, lowest byte first on every platform.
+    Assert.Equal(first, BinaryPrimitives.ReadInt64LittleEndian(bytes));
+    Assert.Equal(second, BinaryPrimitives.ReadInt64LittleEndian(bytes.AsSpan(8)));
   }
 
   /// <summary>The nested overload with a sub-channel.</summary>

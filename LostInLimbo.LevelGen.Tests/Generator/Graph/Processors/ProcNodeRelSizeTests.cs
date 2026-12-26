@@ -480,6 +480,46 @@ public sealed class ProcNodeRelSizeTests
       Assert.True(doubleAverage > singleAverage, $"Two-POI average {doubleAverage} is not above single-POI average {singleAverage}.");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Execute_WithBias_PullsByThePlaceBetweenSmallestAndLargestCount(bool isOfRelationships)
+    {
+      // Arrange: Two sizes without skew. The first node's count lies in the middle, so neither end of the range is where the search
+      // for it starts, and the smallest count is above 0. Nodes 0, 1 and 2 have 2, 1 and 3 relationships, or as many POIs.
+      var options = CnfProcNodeRelSizeOpt.Default with
+      {
+        Steps = 2, Skew = 0f, BiasRelationships = isOfRelationships ? 1f : 0f, BiasPois = isOfRelationships ? 0f : 1f,
+      };
+      var largest = options.Prepare()[1];
+      const int seedCount = 4000;
+      var largeCounts = new int[3];
+
+      // Act: Count how often each node gets the larger size.
+      for (var seed = 0; seed < seedCount; seed++)
+      {
+        var graph = new LilGraph { Nodes = [Node(0), Node(1), Node(2), Node(3), Node(4)] };
+        if (isOfRelationships) graph.Edges.AddRange([CreateEdge(2, 0), CreateEdge(2, 1), CreateEdge(2, 3), CreateEdge(0, 4)]);
+        else
+        {
+          int[] poiCounts = [2, 1, 3, 1, 1];
+          for (var node = 0; node < poiCounts.Length; node++)
+            for (var slot = 0; slot < poiCounts[node]; slot++) graph.Nodes[node].Pois.Add(CreatePoi(node, slot));
+        }
+        new ProcNodeRelSize(graph, options, seed).Execute();
+        for (var node = 0; node < largeCounts.Length; node++)
+          if (graph.Nodes[node].RelSize == largest) largeCounts[node]++;
+      }
+
+      // Assert: Each size weighs 0.5, and the larger one gains the bias times the place in the range: 0.5, 0 and 1.
+      double[] expected = [1.0 / 1.5, 0.5, 1.5 / 2.0];
+      for (var node = 0; node < expected.Length; node++)
+      {
+        var share = largeCounts[node] / (double)seedCount;
+        Assert.True(Math.Abs(share - expected[node]) < 0.03, $"Node {node} was large in {share:P1} of the runs, expected {expected[node]:P1}.");
+      }
+    }
+
     [Fact]
     public void Execute_WithBias_StillAllowsAnyNodeAnySize()
     {

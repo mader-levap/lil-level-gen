@@ -93,6 +93,12 @@ public sealed class ClearancesTests
           new ThmClearance { BoxMin = new Vector3(-0.3f, 0.2f, -0.3f), BoxMax = new Vector3(0.3f, 0.8f, 0.3f) },
         ],
       },
+      // Pivot on the wall, front +X; keeps the wall in the next cell at its +Y side bare.
+      ["plaque"] = new()
+      {
+        Kind = EnThmAssetKind.Entity, Occupancy = EnOccupancy.Surface, BoxMin = new Vector3(0f, -0.3f, -0.3f), BoxMax = new Vector3(0.05f, 0.3f, 0.3f),
+        Clearance = [new ThmClearance { BoxMin = new Vector3(0f, 0.7f, -0.2f), BoxMax = new Vector3(0.02f, 1.3f, 0.2f), Occupancy = EnOccupancy.Surface }],
+      },
       ["door"] = new() { Kind = EnThmAssetKind.Opening, OpeningClearance = clearance },
     },
   }, new ThmDegeneration(), []);
@@ -149,17 +155,22 @@ public sealed class ClearancesTests
     Assert.True(Vector3.Distance(min, new Vector3(4.15f, 3.15f, 0.15f)) < 1e-4f && Vector3.Distance(max, new Vector3(4.85f, 3.85f, 1.85f)) < 1e-4f, $"Box {min} to {max}.");
   }
 
-  [Fact]
-  public void Of_AnItemFacingAWall_IsNull()
+  [Theory]
+  [InlineData(EnDir.N, 0, 1, EnDimension.Y, 4)]
+  [InlineData(EnDir.E, 1, 0, EnDimension.X, 4)]
+  [InlineData(EnDir.S, 0, -1, EnDimension.Y, 3)]
+  [InlineData(EnDir.W, -1, 0, EnDimension.X, 3)]
+  public void Of_AnItemFacingAWall_IsNull(EnDir direction, int x, int y, EnDimension axis, int plane)
   {
     // Arrange: A wall right before the wardrobe's front, with an owned cell behind it that could be reserved.
     var (scene, catalog) = (new Scene(), Catalog());
-    scene.Wall(new LilFaceRect(EnDimension.Y, 4, 3, 0, 1, 2));
-    var item = scene.Item(catalog, "wardrobe", new Vector3(3.5f, 3.3f, 0f), new LilPoint(3, 3, 0), EnMount.Floor, Quaternion.Identity);
+    var wall = new LilFaceRect(axis, plane, 3, 0, 1, 2);
+    scene.Wall(wall);
+    var item = scene.Item(catalog, "wardrobe", new Vector3(3.5f - 0.2f * x, 3.5f - 0.2f * y, 0f), new LilPoint(3, 3, 0), EnMount.Floor, MapRules.YawToward(direction));
 
     // Act/Assert: The space behind the wall isn't in front of the wardrobe; a boundary one can walk through is no wall.
     Assert.Null(Clearances.Of(scene.Editor, catalog, item, "wardrobe"));
-    scene.Wall(new LilFaceRect(EnDimension.Y, 4, 3, 0, 1, 2), blocks: false);
+    scene.Wall(wall, blocks: false);
     Assert.NotNull(Clearances.Of(scene.Editor, catalog, item, "wardrobe"));
   }
 
@@ -221,6 +232,23 @@ public sealed class ClearancesTests
     // Assert: Standing upright on the floor, the axis is Z, so the type must be another one.
     var upright = item with { Rotation = Quaternion.Identity };
     Assert.Equal("reserve.clearance.painting.0.z", scene.Key(Clearances.Of(scene.Editor, catalog, upright, "painting")![0]));
+  }
+
+  [Fact]
+  public void Of_AMountedItemWhoseFrontIsLocalX_NamesThatAxis()
+  {
+    // Arrange: A plaque in cell (3, 3, 1), unturned, on the wall on plane X = 3.
+    var (scene, catalog) = (new Scene(), Catalog());
+    scene.Wall(new LilFaceRect(EnDimension.X, 3, 2, 0, 3, 3));
+    var item = scene.Item(catalog, "plaque", new Vector3(3f, 3.5f, 1.5f), new LilPoint(3, 3, 1), EnMount.XMinus, Quaternion.Identity);
+
+    // Act: Get its reservation.
+    var reservation = Assert.Single(Clearances.Of(scene.Editor, catalog, item, "plaque")!);
+
+    // Assert: The reservation hangs on the same wall in the next cell north.
+    Assert.Equal("reserve.clearance.plaque.0.x", scene.Key(reservation));
+    Assert.Equal((EnMount.XMinus, 3f, new LilPoint(3, 4, 1)), (reservation.Mount, reservation.Position.X, reservation.Anchor));
+    Assert.Empty(scene.Editor.FindEntityConflicts(reservation));
   }
 
   [Fact]
@@ -325,6 +353,16 @@ public sealed class ClearancesTests
 
     // Act/Assert: A corridor exactly as large as the clearance holds it.
     Assert.Equal("4,3,0 2x1x2", Kept(scene, Opening(DoorRect), new ThmOpeningClearance { Back = 2f }));
+  }
+
+  [Fact]
+  public void Of_AnOpeningAboveTheFloor_CoversTheRowsOfItsClearArea()
+  {
+    // Arrange: An opening 3 × 2 on plane X = 2 that starts one row up, its clear area another row higher.
+    var opening = Opening(new LilFaceRect(EnDimension.X, 2, 2, 1, 3, 2), new LilInset(0f, 1f, 0f, 0f));
+
+    // Act/Assert: Only the top row.
+    Assert.Equal("1,2,2 1x3x1", Kept(new Scene(), opening, new ThmOpeningClearance { Front = 0.5f }));
   }
 
   [Fact]

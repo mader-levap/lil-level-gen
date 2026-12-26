@@ -2,6 +2,7 @@ using LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Processors.Obstacler;
+using LostInLimbo.LevelGen.Internal.Utils.Evals;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using static LostInLimbo.LevelGen.Tests.Generator.Graph.Processors.Obstacler.ObstaclerTestSupport;
 
@@ -143,6 +144,70 @@ public sealed class SolutionPickerTests
 
       // Act/Assert: Still pickable.
       Assert.Equal(1, picker.ComputeWeight(1, 0));
+    }
+
+    /// <summary>
+    /// Asserts that picks follow the weights of the given hop distances: a reference that rolls the
+    /// expected weights on an equal random stream picks the same nodes.
+    /// </summary>
+    /// <param name="work">Graph to pick in.</param>
+    /// <param name="reachable">Reachable flags given to the picker.</param>
+    /// <param name="lockEdges">Locked passages given to the picker.</param>
+    /// <param name="expectedHops">Expected hop distance per node; negative for nodes that are not reachable.</param>
+    private static void AssertPicksFollowHops(ObstacleWorkGraph work, bool[] reachable, int[] lockEdges, int[] expectedHops)
+    {
+      const int seed = 11;
+      var picker = new SolutionPicker(work, new SeededRandom(seed));
+      var nodes = new List<int>();
+      var weights = new List<int>();
+      for (var node = 0; node < expectedHops.Length; node++)
+      {
+        if (expectedHops[node] < 0) continue;
+        nodes.Add(node);
+        weights.Add(picker.ComputeWeight(node, expectedHops[node]));
+      }
+
+      var reference = new SeededRandom(seed);
+      for (var pick = 0; pick < Picks; pick++)
+      {
+        var expected = EvalWeights.Pick(reference, nodes, weights);
+        Assert.True(expected == picker.Pick(reachable, lockEdges, null), $"Pick {pick} ignores the expected hop distances.");
+      }
+    }
+
+    [Theory]
+    [InlineData(5, 6)]
+    [InlineData(6, 5)]
+    public void Pick_WeighsNodesByHopsFromTheLockedPassage(int lockFrom, int lockTo)
+    {
+      // Arrange: Chain 1 - ... - 6, start in node 3, locked between 5 and 6 (stored either way round).
+      var work = Index(CreateLevel(
+        6, 3, 6, new Passage(1, 2), new Passage(2, 3), new Passage(3, 4), new Passage(4, 5), new Passage(lockFrom, lockTo)));
+
+      // Act/Assert: Node 5 stands at the lock; every passage walked from there is one hop.
+      AssertPicksFollowHops(work, [true, true, true, true, true, false], [4], [4, 3, 2, 1, 0, -1]);
+    }
+
+    [Fact]
+    public void Pick_WithSeveralLockedPassages_MeasuresFromTheNearest()
+    {
+      // Arrange: Chain 1 - ... - 6, start in node 3, locked at both ends.
+      var work = Index(CreateLevel(6, 3, 6, Chain(6)));
+
+      // Act/Assert: Nodes 2 and 5 stand at a lock, the two between them are one hop away.
+      AssertPicksFollowHops(work, [false, true, true, true, true, false], [0, 4], [-1, 0, 1, 1, 0, -1]);
+    }
+
+    [Fact]
+    public void Pick_MeasuresHopsOnlyThroughReachableNodes()
+    {
+      // Arrange: Ring 1 - ... - 6 - 1, start in node 3, locked between 5 and 6; node 6 is out of reach.
+      var work = Index(CreateLevel(
+        6, 3, 6,
+        new Passage(1, 2), new Passage(2, 3), new Passage(3, 4), new Passage(4, 5), new Passage(5, 6), new Passage(6, 1)));
+
+      // Act/Assert: Node 2 is three hops from the lock; the shorter way over node 6 does not count.
+      AssertPicksFollowHops(work, [true, true, true, true, true, false], [4], [4, 3, 2, 1, 0, -1]);
     }
 
     [Fact]

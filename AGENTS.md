@@ -53,6 +53,7 @@ lil-level-gen/
  │   ├─ Api/                        - Contains public API.
  │   ├─ Data/                       - Contains public data contracts.
  │   ├─ Docs/                       - Additional documentation (GENERATOR.md, OBSTACLES.md).
+ │   │   ├─ Maintenance/            - Maintenance notes: regular tasks and open issues.
  │   │   └─ Map/                    - Map generation docs.
  │   │       ├─ main/               - Overview and design notes (MAP*.md).
  │   │       ├─ undertakings/NN/    - One undertaking: UNDERTAKING_NN.md and its resources (img/, pages/).

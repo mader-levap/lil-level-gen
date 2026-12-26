@@ -69,16 +69,19 @@ public sealed class ObjectLinkRulesTests
   [Fact]
   public void KindProblem_BoundAcceptsAnyEnds_JoinedNeedsOpenings()
   {
-    // Arrange: A map with two touching windows and an entity.
+    // Arrange: A map with two touching windows and two entities.
     var map = new LilMap();
     map.Openings.Add(Window(1, 5));
     map.Openings.Add(Window(2, 6));
     map.Entities.Add(new LilEntity { Id = 1, SpaceId = 1 });
+    map.Entities.Add(new LilEntity { Id = 2, SpaceId = 1 });
 
     // Act/Assert: Bound joins an opening and an entity; Joined only the two windows.
     Assert.Null(ObjectLinkRules.KindProblem(map, EnObjectLinkKind.Bound, LilMapObjectRef.Opening(1), LilMapObjectRef.Entity(1)));
     Assert.Null(ObjectLinkRules.KindProblem(map, EnObjectLinkKind.Joined, LilMapObjectRef.Opening(1), LilMapObjectRef.Opening(2)));
-    Assert.NotNull(ObjectLinkRules.KindProblem(map, EnObjectLinkKind.Joined, LilMapObjectRef.Opening(1), LilMapObjectRef.Entity(1)));
+    // The entity's id is that of a window that could be joined: the kinds decide, not the ids.
+    Assert.NotNull(ObjectLinkRules.KindProblem(map, EnObjectLinkKind.Joined, LilMapObjectRef.Opening(1), LilMapObjectRef.Entity(2)));
+    Assert.NotNull(ObjectLinkRules.KindProblem(map, EnObjectLinkKind.Joined, LilMapObjectRef.Entity(1), LilMapObjectRef.Opening(2)));
   }
 
   [Fact]

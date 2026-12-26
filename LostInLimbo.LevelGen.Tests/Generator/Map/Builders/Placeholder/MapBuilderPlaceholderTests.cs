@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
@@ -15,6 +16,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
+using LostInLimbo.LevelGen.Support.DebugCatalog;
 using LostInLimbo.LevelGen.Tests.Helpers;
 using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Data.Theme;
@@ -390,6 +392,21 @@ public sealed class MapBuilderPlaceholderTests
 
     /// <summary>Whether <paramref name="key"/> is a reservation beside a door.</summary>
     private static bool IsDoorKey(string key) => key.StartsWith("reserve.clearance.cells.", StringComparison.Ordinal);
+
+    [Fact]
+    public void AreaSteps_TwoForTheRoom_OneForTheRest()
+    {
+      // Arrange: The map with outside and inside made.
+      var world = WorldAfter(2);
+      var context = new MapBuildContext(world.Map, CnfLevelGeneration.Default, new LilStats(), 1, DebugThemeCatalog.Shared);
+      var builder = new MapBuilderPlaceholder();
+
+      // Act: Ask for the steps of both.
+      var (outside, inside) = (builder.AreaSteps(context, world.Map.Areas[0]), builder.AreaSteps(context, world.Map.Areas[1]));
+
+      // Assert: Geometry and entities for the room, a single step otherwise.
+      Assert.True((outside, inside) == (1, 2), $"Outside {outside}, inside {inside}.");
+    }
 
     [Fact]
     public void ThirdStep_BuildsGeometryAndReservation_InsideBuildingAtStageOne()

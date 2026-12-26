@@ -103,4 +103,60 @@ public sealed class DefaultsChecksTests
     // The knob value modern, the default, sets no finish either; old would.
     Assert.Contains("finish WallInterior", issues[0].Message);
   }
+
+  [Theory]
+  [InlineData("grass", false)]
+  [InlineData("shed", true)]
+  public void CheckMissing_ExpectsACeiling_OnlyWithAnEnclosedZoneTheSubthemeAllows(string allowedZone, bool isExpected)
+  {
+    // Arrange: An open theme without a ceiling, with an open and an enclosed zone, whose subtheme allows one of them.
+    var parts = new TestCatalogs.Valid();
+    parts.Themes[1] = parts.Themes[1] with
+    {
+      Zones = new Dictionary<string, ThmZone> { ["grass"] = new(), ["shed"] = new() { Enclosure = EnEnclosure.Enclosed } },
+      Subthemes = new Dictionary<string, ThmSubtheme> { ["lawn"] = new() { Zones = [allowedZone] } },
+    };
+
+    // Act: Check it.
+    var issues = parts.Validate().Issues;
+
+    // Assert: A zone that never occurs in the subtheme asks for nothing.
+    Assert.Equal(isExpected ? [EnIssueCode.CatalogDefaultMissing] : [], issues.Select(issue => issue.Code));
+  }
+
+  [Theory]
+  [InlineData(false, "(subtheme flat, era = old)")]
+  [InlineData(true, "(subtheme flat, zone bath, era = old)")]
+  public void CheckKnobExclusions_NameTheFirstPlaceWithTheProblem(bool isOfZone, string expected)
+  {
+    // Arrange: A modern finish, which the knob value old excludes: a default of the whole theme, or of one zone.
+    var parts = new TestCatalogs.Valid();
+    if (isOfZone)
+      parts.Bath(zone => zone with { Defaults = new ThmDefaults { Finishes = new Dictionary<EnSurfaceRole, string> { [EnSurfaceRole.Mass] = "paint.neon" } } });
+    else parts.HomeDefaults = parts.HomeDefaults with { Finishes = TestCatalogs.Valid.With(parts.HomeDefaults.Finishes, EnSurfaceRole.Mass, "paint.neon") };
+
+    // Act: Check it.
+    var issue = Assert.Single(parts.Validate().Issues);
+
+    // Assert: The message ends with the place: the levels that are set, and nothing for those that aren't.
+    Assert.EndsWith(expected + ".", issue.Message);
+  }
+
+  [Fact]
+  public void CheckRelief_InAThemeWithoutLevels_NamesNoPlace()
+  {
+    // Arrange: A theme without subthemes, zones and knobs, whose panel stands out further than its door.
+    var parts = new TestCatalogs.Valid();
+    parts.Assets["stone"] = parts.Assets["half"] with { Relief = 0.05f };
+    var defaults = parts.Themes[1].Defaults!;
+    var kinds = TestCatalogs.Valid.With(defaults.Panels!.ByKind, EnBoundaryKind.Wall, defaults.Panels.ByKind[EnBoundaryKind.Wall] with { Half = "stone" });
+    parts.Themes[1] = parts.Themes[1] with { Defaults = defaults with { Panels = defaults.Panels with { ByKind = kinds } } };
+
+    // Act: Check it.
+    var issues = parts.Validate().Issues;
+
+    // Assert: The message ends after the sizes, without empty brackets.
+    Assert.NotEmpty(issues);
+    Assert.All(issues, issue => Assert.EndsWith("(0.02 m).", issue.Message));
+  }
 }

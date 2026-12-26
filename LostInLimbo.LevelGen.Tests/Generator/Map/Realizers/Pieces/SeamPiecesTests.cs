@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using static LostInLimbo.LevelGen.Tests.Generator.Map.Realizers.RealizerMaps;
+using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps;
 using Catalog = LostInLimbo.LevelGen.Tests.Helpers.TestCatalogs.Realizer;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Realizers.Pieces;
@@ -152,6 +153,23 @@ public sealed class SeamPiecesTests
 
       // Assert: Four seams around it, on that side.
       AssertSides(plan, EnDimension.Y, EnFaceSide.A, EnFaceSide.A, EnFaceSide.A, EnFaceSide.A);
+    }
+
+    [Theory]
+    [InlineData(Catalog.OtherSlab, null, null)]
+    [InlineData(null, Catalog.OtherHalf, null)]
+    [InlineData(null, null, Catalog.OtherFill)]
+    public void PanelLooks_AreTheSame_OnlyWhenAllThreePanelsAre(string? twoSided, string? half, string? fill)
+    {
+      // Arrange: A look, and one that differs in a single panel.
+      static PieceAsset Panel(string key) => new(1, key, null);
+      PieceAsset a = Panel("a"), b = Panel("b"), c = Panel("c");
+      var look = new PanelLook(a, b, c);
+      var other = new PanelLook(twoSided is null ? a : Panel(twoSided), half is null ? b : Panel(half), fill is null ? c : Panel(fill));
+
+      // Act/Assert: Equal to one of the same panels, not to the other.
+      Assert.True(look.IsSameAs(new PanelLook(a, b, c)), "The same three panels.");
+      Assert.False(look.IsSameAs(other), $"Differs in {twoSided ?? half ?? fill}.");
     }
 
     [Fact]
@@ -393,6 +411,53 @@ public sealed class SeamPiecesTests
       Assert.Empty(SeamsOf(plan.Realize().Map));
     }
 
+    /// <summary>Borders along either direction in a wall, away from the origin on both sides of it, with a window before or after each.</summary>
+    public static TheoryData<EnDimension, int, bool> Borders => new()
+    {
+      { EnDimension.X, 3, false }, { EnDimension.X, 3, true }, { EnDimension.X, -3, false }, { EnDimension.X, -3, true },
+      { EnDimension.Z, 3, false }, { EnDimension.Z, 3, true }, { EnDimension.Z, -3, false }, { EnDimension.Z, -3, true },
+    };
+
+    [Theory]
+    [MemberData(nameof(Borders))]
+    public void WindowBesideABorderAnywhere_LeavesTheSeam_WhenThereIsWallBetween(EnDimension across, int border, bool isAfter)
+    {
+      foreach (var gap in new[] { 0.2f, 0f })
+      {
+        // Arrange: Two themes that meet at the border, a wall over it, and a window on one side: 0.2 m from it, or right at it.
+        var isAlongX = across == EnDimension.X;
+        var plan = new ThemePlan();
+        plan.Area(isAlongX ? Box(border - 4, -2, -8, border - 1, 1, 7) : Box(-8, -2, border - 4, 7, 1, border - 1));
+        plan.Area(isAlongX ? Box(border, -2, -8, border + 3, 1, 7) : Box(-8, -2, border, 7, 1, border + 3), Catalog.Other);
+        var before = isAlongX ? new LilPoint(border - 1, 0, 1) : new LilPoint(1, 0, border - 1);
+        plan.Fill(EnDimension.Y, 0, before.X, before.Z, isAlongX ? 2 : 1, isAlongX ? 1 : 2, plan.Wall);
+        var cell = isAfter ? before.Move(across, 1) : before;
+        var inset = isAfter
+          ? new LilInset(isAlongX ? gap : 0.3f, isAlongX ? 0.3f : gap, 0.3f, 0.3f)
+          : new LilInset(0.3f, 0.3f, isAlongX ? gap : 0.3f, isAlongX ? 0.3f : gap);
+        plan.Open(new LilFaceRect(EnDimension.Y, 0, cell.X, cell.Z, 1, 1), EnOpeningKind.Window,
+          spec => spec with { Asset = "no.such.asset", Inset = inset });
+
+        // Act: Realize.
+        var seams = SeamsOf(plan.Realize().Map).Count(seam => SurfaceOf(seam).Normal == EnDimension.Y);
+
+        // Assert: One per side of the wall where wall fill reaches the border, none where the frame does.
+        Assert.True(seams == (gap > 0 ? 2 : 0), $"Border {across} = {border}, window {(isAfter ? "after" : "before")} it, {gap} m away: {seams} seams.");
+      }
+    }
+
+    [Fact]
+    public void WallWithADoorStandingOnAWallsBorder_HidesTheSeamOnItsSide()
+    {
+      // Arrange: A wall over the border of two themes, and on the border another wall across it, on one side, with a door from its bottom up.
+      var plan = Wall();
+      plan.Fill(EnDimension.X, 0, 0, 0, 2, 3, plan.Wall);
+      plan.Open(new LilFaceRect(EnDimension.X, 0, 0, 0, 1, 2), change: spec => spec with { Asset = Catalog.WideDoor, Inset = new LilInset(0.1f, 0f, 0.1f, 0.1f) });
+
+      // Act/Assert: Only the seam on the other side; a door's clear area leaves a floor open, not the wall beside it.
+      AssertSides(plan.Realize(), EnDimension.Y, EnFaceSide.A);
+    }
+
     [Fact]
     public void WindowsOnBothSidesOfTheEdge_HaveOneSeamPerSide()
     {
@@ -486,17 +551,17 @@ public sealed class SeamPiecesTests
 
     /// <summary>
     /// Rooms of two themes at both sides of plane 0 of an axis, with a wall between them and a door of two cells in it whose frame lies
-    /// over 0.5..1.5. The floors are slabs of the types given, 0 for none.
+    /// over 0.5..1.5. The floors are slabs of the types given, 0 for none, on the plane of a level.
     /// </summary>
     private static ThemePlan Doorway(EnDimension axis, Catalog catalog, EnFaceSide front = EnFaceSide.B, string? after = Catalog.Other, bool isThickBefore = false,
-      bool hasFloorAfter = true, float shift = 0f)
+      bool hasFloorAfter = true, float shift = 0f, int level = 0)
     {
       var plan = new ThemePlan(catalog.Create()).Split(axis, Catalog.Main, after);
       var isAlongU = axis == EnDimension.X;
-      plan.Fill(EnDimension.Z, 0, isAlongU ? -2 : 0, isAlongU ? 0 : -2, 2, 2, isThickBefore ? plan.ThickSlab : plan.Slab);
-      if (hasFloorAfter) plan.Fill(EnDimension.Z, 0, 0, 0, 2, 2, plan.Slab);
-      plan.Fill(axis, 0, 0, 0, 2, 3, plan.Wall);
-      plan.Open(new LilFaceRect(axis, 0, 0, 0, 2, 2),
+      plan.Fill(EnDimension.Z, level, isAlongU ? -2 : 0, isAlongU ? 0 : -2, 2, 2, isThickBefore ? plan.ThickSlab : plan.Slab);
+      if (hasFloorAfter) plan.Fill(EnDimension.Z, level, 0, 0, 2, 2, plan.Slab);
+      plan.Fill(axis, 0, 0, level, 2, 3, plan.Wall);
+      plan.Open(new LilFaceRect(axis, 0, 0, level, 2, 2),
         change: spec => spec with { Asset = Catalog.WideDoor, Front = front, Inset = new LilInset(0.6f + shift, Top, 0.6f - shift, 0.05f) });
       return plan;
     }
@@ -532,6 +597,19 @@ public sealed class SeamPiecesTests
         if (Vector3.Dot(Vector3.Transform(Vector3.UnitZ, seams[column].Rotation), Unit(axis)) < 0) Array.Reverse(materials);
         Assert.Equal(materials, new[] { FinishKey(plan.Map, seams[column].Materials.M0), FinishKey(plan.Map, seams[column].Materials.M1) });
       }
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(-3)]
+    public void SeamOnAThreshold_LiesOnItsTop_OnAnyStorey(int level)
+    {
+      // Act: The same door on another storey.
+      var seams = TopSeams(Doorway(EnDimension.Y, Continuing(), level: level).Realize());
+
+      // Assert: At the height of the threshold's top there.
+      Assert.Equal(2, seams.Length);
+      Assert.All(seams, seam => Assert.True(MathF.Abs(seam.Position.Z - (level + Top)) <= Tolerance, $"At {seam.Position}, expected {level + Top} up."));
     }
 
     [Fact]

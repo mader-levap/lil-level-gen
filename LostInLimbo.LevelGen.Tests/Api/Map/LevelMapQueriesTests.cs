@@ -153,6 +153,32 @@ public sealed class LevelMapQueriesTests
   }
 
   [Fact]
+  public void ResolveTheme_AllLevelsSet_AreTheAreasOwn()
+  {
+    // Arrange: Parent and child each set all three levels.
+    var map = Tree(new LilMapArea { Theme = 1, Subtheme = 2, Zone = 3 }, new LilMapArea { ParentId = 1, Theme = 4, Subtheme = 5, Zone = 6 });
+
+    // Act/Assert: Nothing comes from the parent.
+    Assert.Equal(new LilThemePath(4, 5, 6), LevelMapQueries.ResolveTheme(map, 2));
+  }
+
+  [Fact]
+  public void ResolveTheme_ZonesOnSeveralLevels_TheNearestCounts_AndNoneFromAboveASubtheme()
+  {
+    // Arrange: A building with a theme, a wing with a zone, a flat with a subtheme, a room and a closet with a zone each.
+    var map = Tree(
+      new LilMapArea { Theme = 1 },
+      new LilMapArea { ParentId = 1, Zone = 7 },
+      new LilMapArea { ParentId = 2, Subtheme = 2 },
+      new LilMapArea { ParentId = 3, Zone = 8 },
+      new LilMapArea { ParentId = 4, Zone = 9 });
+
+    // Act/Assert: The closet's own zone; the flat has none, since the wing's belongs to another subtheme.
+    Assert.Equal(new LilThemePath(1, 2, 9), LevelMapQueries.ResolveTheme(map, 5));
+    Assert.Equal(new LilThemePath(1, 2, 0), LevelMapQueries.ResolveTheme(map, 3));
+  }
+
+  [Fact]
   public void ResolveTheme_NoThemeSettingAncestor_ResolvesToNothing()
   {
     // Arrange: No area sets anything; the parent has non-theme fields set.
@@ -165,13 +191,14 @@ public sealed class LevelMapQueriesTests
   [Fact]
   public void ResolveTheme_BadIdOrCycle_Throws()
   {
-    // Arrange: Two areas that are each other's parent (an invalid map).
-    var map = Tree(new LilMapArea { ParentId = 2 }, new LilMapArea { ParentId = 1 });
+    // Arrange: Two areas that are each other's parent, and two with a parent that can't exist (an invalid map).
+    var map = Tree(new LilMapArea { ParentId = 2 }, new LilMapArea { ParentId = 1 }, new LilMapArea { ParentId = 9 }, new LilMapArea { ParentId = -1 });
 
-    // Act/Assert: Unknown id and cycle are reported, never looped over forever.
+    // Act/Assert: Bad arguments, cycle and missing parents are reported, never looped over forever.
+    Assert.Throws<ArgumentNullException>(() => LevelMapQueries.ResolveTheme(null!, 1));
     Assert.Throws<ArgumentOutOfRangeException>(() => LevelMapQueries.ResolveTheme(map, 0));
-    Assert.Throws<ArgumentOutOfRangeException>(() => LevelMapQueries.ResolveTheme(map, 3));
-    Assert.Throws<InvalidOperationException>(() => LevelMapQueries.ResolveTheme(map, 1));
+    Assert.Throws<ArgumentOutOfRangeException>(() => LevelMapQueries.ResolveTheme(map, 5));
+    foreach (var area in new[] { 1, 3, 4 }) Assert.Throws<InvalidOperationException>(() => LevelMapQueries.ResolveTheme(map, area));
   }
 
   #endregion
@@ -247,17 +274,21 @@ public sealed class LevelMapQueriesTests
   [Fact]
   public void Blocks_BadSpaceOrBrokenReference_Throws()
   {
-    // Arrange: A removed space, and a live space with a face naming a missing boundary type.
+    // Arrange: A removed space, and a live space with a face naming a missing boundary type and two naming missing openings.
     var map = new LilMap();
     map.Spaces.Add(new LilSpace { Id = 1, Removed = true });
     var space = new LilSpace { Id = 2 };
     map.Spaces.Add(space);
+    map.BoundaryTypes.Add(new LilBoundaryType { Id = 1, Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement });
     space.WriteFace(Face(0), new LilFace(5, 0, 0, 0));
+    space.WriteFace(Face(1), new LilFace(1, 0, 0, 1));
+    space.WriteFace(Face(2), new LilFace(1, 0, 0, -1));
 
     // Act/Assert: Unknown or removed space is an argument error; broken references an invalid operation.
     Assert.Throws<ArgumentOutOfRangeException>(() => LevelMapQueries.BlocksMovement(map, 1, Face(0)));
     Assert.Throws<ArgumentOutOfRangeException>(() => LevelMapQueries.BlocksSight(map, 3, Face(0)));
-    Assert.Throws<InvalidOperationException>(() => LevelMapQueries.BlocksMovement(map, 2, Face(0)));
+    Assert.Throws<ArgumentNullException>(() => LevelMapQueries.BlocksMovement(null!, 1, Face(0)));
+    foreach (var face in new[] { 0, 1, 2 }) Assert.Throws<InvalidOperationException>(() => LevelMapQueries.BlocksMovement(map, 2, Face(face)));
   }
 
   #endregion
