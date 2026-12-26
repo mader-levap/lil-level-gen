@@ -26,7 +26,9 @@ public static class MapTolerances
 
   /// <summary>
   /// Contact distance, in meters, of entity collision: an entity with a body claims the surface of a face
-  /// of its footprint when its world box comes this close to the face's plane (floors and ceilings included).
+  /// of its footprint when its world box comes this close to the face's plane (floors and ceilings included), and it
+  /// covers an opening when it is drawn this close to it. Compare with <see cref="PositionEpsilon"/> as slack, since
+  /// things often stand exactly at this distance (0.8 m wide in the middle of a cell).
   /// </summary>
   public const float WallContactDistance = 0.1f;
 }

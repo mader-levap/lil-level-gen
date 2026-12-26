@@ -1833,15 +1833,17 @@ public sealed class MapObjectChecksTests
         LilIssueSubject.Entity(1), LilIssueSubject.Face(1, new LilFaceRef(new LilPoint(2, 0, 0), EnDimension.X)));
     }
 
-    [Fact]
-    public void CoveringWindow_IsReported()
+    [Theory]
+    [InlineData(0.25f)] // touches the wall's plane
+    [InlineData(0.4f)]  // 0.15 m from the plane, but 0.05 m from the 0.2 m wall's surface
+    public void CoveringWindow_IsReported(float y)
     {
-      // Arrange: In the one-room map, a chair-type entity touching the south wall at the window (opening 2).
+      // Arrange: In the one-room map, a chair-type entity by the south wall at the window (opening 2).
       var map = TestMaps.OneRoom.Create();
       map.Entities.Add(new LilEntity
       {
         Id = map.Entities.Count + 1, Kind = EnEntityKind.Prop, Type = map.Entities[1].Type, SpaceId = 1,
-        Anchor = new LilPoint(1, 0, 1), Position = new Vector3(1.5f, 0.25f, 1.25f),
+        Anchor = new LilPoint(1, 0, 1), Position = new Vector3(1.5f, y, 1.25f),
       });
 
       // Act/Assert: The window face is named.

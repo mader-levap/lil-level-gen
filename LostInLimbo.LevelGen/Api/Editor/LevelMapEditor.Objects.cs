@@ -182,8 +182,9 @@ public sealed partial class LevelMapEditor
   /// <item><see cref="EnIssueCode.MapEntityFootprintInvalid"/> also when the drawn box spills into a cell outside the
   /// limits, solid or unowned (the cell);</item>
   /// <item><see cref="EnIssueCode.MapEntityBlocksOpening"/>: a claimed face surface is cut by an opening, or the drawn
-  /// box comes within <see cref="MapTolerances.WallContactDistance"/> of an opening in a face of a cell it spills
-  /// into (the opening, the face);</item>
+  /// box comes within <see cref="MapTolerances.WallContactDistance"/> of an opening (its frame included) in a face of a
+  /// cell it spills into or, for a <see cref="EnOccupancy.Body"/> entity (not a Reserve), beside its footprint (the
+  /// opening, the face);</item>
   /// <item><see cref="EnIssueCode.MapEntityMountContactLow"/>, for a mounted grid entity, only after none of the
   /// footprint, spill and opening problems, with a fit and with support at the anchor: the drawn box face turned most
   /// toward the mount, projected onto its plane, has less than <see cref="StackingRules.MinContactFraction"/> over

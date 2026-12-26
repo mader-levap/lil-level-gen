@@ -334,6 +334,30 @@ public sealed class EntityFootprintTests
     }
 
     [Fact]
+    public void Slots_ExactlyAtTheContactDistance_ClaimsBothWalls_InEveryCell()
+    {
+      // Arrange: A 0.8 m wide shelf in the middle of a 1 m cell, so 0.1 m from the planes beside it, but for float rounding.
+      var type = Type(new Vector3(-0.4f, -0.15f, 0), new Vector3(0.4f, 0.15f, 1.8f), EnOccupancy.Body);
+      foreach (var cell in Enumerable.Range(-6, 13).Concat([-8000, 8000]))
+        foreach (var along in new[] { EnDimension.X, EnDimension.Y })
+          foreach (var turns in new[] { 0, 2 })
+          {
+            // Act: Get its slots, its width along X or Y, facing either way.
+            var isAlongX = along == EnDimension.X;
+            var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (turns + (isAlongX ? 0 : 1)) * MathF.PI / 2);
+            var (anchor, position) = isAlongX
+              ? (new LilPoint(cell, 0, 0), new Vector3(cell + 0.5f, 0.5f, 0))
+              : (new LilPoint(0, cell, 0), new Vector3(0.5f, cell + 0.5f, 0));
+            var faces = EntityFootprint.Slots(Entity(position, anchor, EnMount.Floor, rotation), type)
+              .Select(slot => slot.Slot).Where(slot => slot != EnMount.None).Distinct().ToList();
+
+            // Assert: Both walls it is that near to, whatever the cell; not the ones 0.35 m away.
+            EnMount[] expected = isAlongX ? [EnMount.XMinus, EnMount.XPlus] : [EnMount.YMinus, EnMount.YPlus];
+            Assert.True(faces.SequenceEqual(expected), $"Cell {cell} along {along}, {turns} quarter turns: claims {string.Join(", ", faces)}.");
+          }
+    }
+
+    [Fact]
     public void Slots_QuarterTurnedWardrobe_ClaimsRotatedWall()
     {
       // Arrange: A wardrobe growing +Y from its back, turned to stand with its back 0.05 m from the +X wall.

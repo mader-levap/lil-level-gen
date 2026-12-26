@@ -40,6 +40,18 @@ public sealed class LevelMapEditorDrawnOverlapTests
   private static void AssertFree(IReadOnlyList<LilIssue> issues, string what) =>
     Assert.True(issues.Count == 0, $"{what}: expected no conflicts, got: {string.Join(" | ", issues.Select(issue => $"{issue.Code}: {issue.Message}"))}.");
 
+  /// <summary>Add a spec to the map directly (no checks), as a later live entity; returns its id. Only a new editor knows it.</summary>
+  private static int AddUnchecked(LevelMapEditor editor, LilEntitySpec spec)
+  {
+    var id = editor.Map.Entities.Count + 1;
+    editor.Map.Entities.Add(new LilEntity
+    {
+      Id = id, Kind = spec.Kind, Type = spec.Type, SpaceId = spec.SpaceId, Position = spec.Position, Anchor = spec.Anchor,
+      Mount = spec.Mount, Rotation = spec.Rotation, Support = spec.Support,
+    });
+    return id;
+  }
+
   /// <summary>The south face of a cell (the face on plane Y = 0 for row y = 0).</summary>
   private static LilIssueSubject SouthFace(int x, int z) => LilIssueSubject.Face(Space, new LilFaceRef(new LilPoint(x, 0, z), EnDimension.Y));
 
@@ -361,7 +373,8 @@ public sealed class LevelMapEditorDrawnOverlapTests
     public void Picture_BehindAWardrobeKeptOffByADeepFrame_IsRefused(EnMount wall)
     {
       // Arrange: A window in column 2 of the south or the north wall, with a 0.3 m frame; a wardrobe over columns 1 and 2
-      // is drawn against it, 0.3 m off the wall's surface.
+      // is drawn against it, 0.3 m off the wall's surface. Only a map made by
+      // hand has it: the editor refuses it for covering the window.
       var editor = CreateEditor();
       var north = wall == EnMount.YPlus;
       if (north)
@@ -371,7 +384,8 @@ public sealed class LevelMapEditorDrawnOverlapTests
         });
       else editor.Map.Openings[0].FrameProtrusion = 0.3f;
       var (row, turn) = north ? (2, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI)) : (0, Quaternion.Identity);
-      var wardrobe = editor.AddEntity(Grid(Wardrobe, new Vector3(1.9f, north ? 2.65f : 0.35f, 0f), new LilPoint(1, row, 0), EnMount.Floor, turn));
+      var wardrobe = AddUnchecked(editor, Grid(Wardrobe, new Vector3(1.9f, north ? 2.65f : 0.35f, 0f), new LilPoint(1, row, 0), EnMount.Floor, turn));
+      editor = new LevelMapEditor(editor.Map, 1);
 
       // Act: A picture on the plain wall of column 1, behind the wardrobe.
       var issues = editor.FindEntityConflicts(Grid(Picture, new Vector3(1.6f, north ? 3f : 0f, 1.5f), new LilPoint(1, row, 1), wall, turn));
@@ -645,18 +659,6 @@ public sealed class LevelMapEditorDrawnOverlapTests
 
     /// <summary>The issues as text, for assertion messages.</summary>
     private static string Describe(IEnumerable<LilIssue> issues) => string.Join(" | ", issues.Select(issue => $"{issue.Code}: {issue.Message}"));
-
-    /// <summary>Add a spec to the map directly (no checks), as a later live entity; returns its id.</summary>
-    private static int AddUnchecked(LevelMapEditor editor, LilEntitySpec spec)
-    {
-      var id = editor.Map.Entities.Count + 1;
-      editor.Map.Entities.Add(new LilEntity
-      {
-        Id = id, Kind = spec.Kind, Type = spec.Type, SpaceId = spec.SpaceId, Position = spec.Position, Anchor = spec.Anchor,
-        Mount = spec.Mount, Rotation = spec.Rotation, Support = spec.Support,
-      });
-      return id;
-    }
 
     /// <summary>Add a door clearance type: a two-cell column inset 0.15 m on every side (1.7 m high), as the placeholder makes them.</summary>
     private static ushort AddClearanceType(LevelMapEditor editor) => editor.AddEntityType(new LilEntityTypeSpec

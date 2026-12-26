@@ -20,8 +20,8 @@ public enum EnOccupancy : byte
   Surface = 1,
   /// <summary>
   /// Claims the volume of every footprint cell, plus the surface of every outer face of the footprint its box comes
-  /// within <see cref="MapTolerances.WallContactDistance"/> of, except the face it is mounted on. For anything with
-  /// real depth: furniture, lamps, a player spawn.
+  /// within <see cref="MapTolerances.WallContactDistance"/> of, except the face it is mounted on. It covers every
+  /// opening beside it that it is drawn this close to. For anything with real depth: furniture, lamps, a player spawn.
   /// </summary>
   Body = 2,
 }

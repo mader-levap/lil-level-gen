@@ -7,11 +7,27 @@ using LostInLimbo.LevelGen.Internal.Generator.Map;
 namespace LostInLimbo.LevelGen.Tests.Generator.Map;
 
 /// <summary>
-/// Tests the value rules of <see cref="MapRules"/> shared by the map editor and the map validator: boundary
-/// types, rotations, feature directions, entity POI links and passage owners.
+/// Tests the value rules of <see cref="MapRules"/> shared by the map editor and the map validator: wall
+/// contact, boundary types, rotations, feature directions, entity POI links and passage owners.
 /// </summary>
 public sealed class MapRulesTests
 {
+  /// <summary>When something counts as touching a wall or opening.</summary>
+  public sealed class WallContactTests
+  {
+    [Theory]
+    [InlineData(-0.5f, true)]
+    [InlineData(0.1f, true)]
+    [InlineData(0.1005f, true)]
+    [InlineData(0.102f, false)]
+    [InlineData(1f, false)]
+    public void IsInWallContact_UpToTheContactDistance_WithRoundingSlack(float gap, bool expected)
+    {
+      // Act/Assert: The distance itself counts, also when rounding makes it a little more.
+      Assert.Equal(expected, MapRules.IsInWallContact(gap));
+    }
+  }
+
   /// <summary>Kind, flags and thickness of boundary types; entry 0 is the reserved None entry.</summary>
   public sealed class BoundaryTypeTests
   {

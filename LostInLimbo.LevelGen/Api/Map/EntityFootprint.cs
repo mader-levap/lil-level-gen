@@ -27,7 +27,8 @@ namespace LostInLimbo.LevelGen.Api.Map;
 /// <para>
 /// <b>Slots.</b> <see cref="EnOccupancy.Body"/> claims the volume of every footprint cell, plus the surface
 /// of each outer face of the footprint that the world box comes within
-/// <see cref="MapTolerances.WallContactDistance"/> of, except faces in the mount's direction.
+/// <see cref="MapTolerances.WallContactDistance"/> of (with <see cref="MapTolerances.PositionEpsilon"/> as slack), except
+/// faces in the mount's direction.
 /// <see cref="EnOccupancy.Surface"/> claims the mounted face's surface in every footprint cell on the
 /// mount's side; without a mount it claims nothing (the editor and the validator reject that). Faces
 /// between two footprint cells are never claimed.
@@ -271,7 +272,7 @@ public static class EntityFootprint
     for (var face = FirstFace; face <= LastFace; face++)
     {
       var isMount = face == mount;
-      claimed[(int)face] = isMount ? surface : body && Gap(face, world, cells) <= MapTolerances.WallContactDistance;
+      claimed[(int)face] = isMount ? surface : body && MapRules.IsInWallContact(Gap(face, world, cells));
     }
     return claimed;
   }

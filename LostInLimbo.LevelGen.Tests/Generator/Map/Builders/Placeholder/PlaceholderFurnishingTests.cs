@@ -311,12 +311,14 @@ public sealed class PlaceholderFurnishingTests
         {
           foreach (var seed in Enumerable.Range(0, 40))
           {
-            // Arrange/Act: A furnished hand-made room; before furnishing, count the floor cells no reservation covers.
+            // Arrange/Act: A furnished hand-made room; before furnishing, count the floor cells no reservation covers and no
+            // window in the thick wall is above.
             var free = 0;
             var (map, layout) = FurnishedRoom(sizeX, sizeY, seed, (editor, layout) =>
             {
               var reserved = editor.Map.Entities.Where(entity => !entity.Removed && entity.Kind == EnEntityKind.Reserve)
                 .SelectMany(entity => Footprint(editor.Map, entity).Cells()).Where(cell => cell.Z == layout.Room.Min.Z).ToHashSet();
+              reserved.UnionWith(CellsUnderThickWindows(editor.Map, layout));
               free = sizeX * sizeY - reserved.Count;
             });
             var what = $"{sizeX} × {sizeY}, seed {seed}";
@@ -329,12 +331,18 @@ public sealed class PlaceholderFurnishingTests
         }
       }
 
-      // Assert: Even the most crowded room leaves a good part of its floor free of reservations, so the spawn has room.
+      // Assert: Even the most crowded room leaves a good part of its floor to the spawn.
       Assert.True(leastFree >= MinFreeFloorCells, $"Only {leastFree} floor cells free ({worst}).");
     }
 
+    /// <summary>The floor cells under windows in the thick wall, which pushes the spawn to the window's frame.</summary>
+    private static IEnumerable<LilPoint> CellsUnderThickWindows(LilMap map, RoomLayout layout) =>
+      map.Openings.Where(opening => !opening.Removed && opening.Kind == EnOpeningKind.Window
+          && opening.Rect.Axis == layout.ThickWall.Axis && opening.Rect.Plane == layout.ThickWall.Plane)
+        .Select(opening => CellBeside(new WallColumn(layout.ThickWall, opening.Rect.MinU), layout.Room.Min.Z));
+
     [Fact]
-    public void Spawn_Unturned_FitsEveryFloorCellFreeOfReservations()
+    public void Spawn_Unturned_FitsEveryFloorCellFreeOfReservations_ExceptUnderWindowsInTheThickWall()
     {
       foreach (var (sizeX, sizeY) in new[] { (4, 4), (4, 7), (5, 5), (7, 7), (8, 8) })
       {
@@ -350,6 +358,8 @@ public sealed class PlaceholderFurnishingTests
           var reserved = map.Entities.Where(entity => !entity.Removed).SelectMany(entity => Footprint(map, entity).Cells()).ToHashSet();
           var floor = new LilBox(layout.Room.Min, new LilPoint(layout.Room.Size.X, layout.Room.Size.Y, 1));
 
+          var underWindows = CellsUnderThickWindows(map, layout).ToHashSet();
+
           foreach (var cell in floor.Cells().Where(cell => !reserved.Contains(cell)))
           {
             // Act: Ask about the unturned spawn (the fallback facing) on the cell, as when the spawn is placed.
@@ -359,6 +369,14 @@ public sealed class PlaceholderFurnishingTests
               Anchor = cell, Mount = EnMount.Floor, Rotation = Quaternion.Identity,
             };
             var conflicts = editor.FindEntityConflicts(spec);
+
+            if (underWindows.Contains(cell))
+            {
+              // Assert: Refused for the window alone.
+              Assert.True(conflicts.Count == 1 && conflicts[0].Code == EnIssueCode.MapEntityBlocksOpening,
+                $"{sizeX} × {sizeY}, seed {seed}, {cell} under a window: {string.Join("; ", conflicts.Select(issue => issue.Message))}");
+              continue;
+            }
 
             // Assert: It fits, so with the free cells of the sweep test the spawn is always placed. (Turned 45°, it often
             // doesn't: beside a wall it claims the wall's face, refused under a window.)
@@ -371,11 +389,13 @@ public sealed class PlaceholderFurnishingTests
 
     /// <summary>
     /// <see cref="TestMaps.Paths"/> with a spawn type, a window in the south wall over cell (3, 0, 0), and every floor
-    /// cell reserved except <paramref name="free"/>.
+    /// cell reserved except <paramref name="free"/>. Its walls are as thick as the placeholder's ordinary ones, not 0.2 m,
+    /// which would bring the window within contact distance of a spawn facing north.
     /// </summary>
     private static (LevelMapEditor Editor, LilEntitySpec Spawn) SpawnRoom(params LilPoint[] free)
     {
       var editor = TestMaps.Paths.CreateEditor();
+      SetWallThickness(editor, DebugStructure.WallThickness);
       editor.AddOpening(new LilOpeningSpec
       {
         SpaceId = TestMaps.Paths.Space, Rect = new LilFaceRect(EnDimension.Y, 0, 3, 0, 1, 1), Kind = EnOpeningKind.Window,
@@ -398,6 +418,12 @@ public sealed class PlaceholderFurnishingTests
         Kind = EnEntityKind.Spawn, Type = type, SpaceId = TestMaps.Paths.Space, Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 4),
       };
       return (editor, spec);
+    }
+
+    /// <summary>Make all walls of the map this thick, meters.</summary>
+    private static void SetWallThickness(LevelMapEditor editor, float thickness)
+    {
+      foreach (var type in editor.Map.BoundaryTypes.Where(type => type.Kind == EnBoundaryKind.Wall)) type.Thickness = thickness;
     }
 
     /// <summary>The room box of <see cref="TestMaps.Paths"/>.</summary>
@@ -436,6 +462,22 @@ public sealed class PlaceholderFurnishingTests
       // Assert: It stays on the nearest free cell, facing north, rather than moving away to keep its facing.
       var placed = editor.Map.Entities[id - 1];
       Assert.True(placed.Anchor == window && placed.Rotation == Quaternion.Identity, $"Spawn at {placed.Anchor}, rotation {placed.Rotation}.");
+    }
+
+    [Fact]
+    public void PlaceSpawn_UnderAWindowInAThickWall_TakesTheNextCell()
+    {
+      // Arrange: Only the cell under the window free, and an inner cell farther away; the wall pushes the spawn to the window.
+      var (window, far) = (new LilPoint(3, 0, 0), new LilPoint(1, 3, 0));
+      var (editor, spawn) = SpawnRoom(window, far);
+      SetWallThickness(editor, DebugStructure.ThickWallThickness);
+
+      // Act: Place the spawn turned 45°.
+      var id = PlaceSpawn(editor, spawn, SpawnRoomBox);
+
+      // Assert: No facing fits under the window, so it stands on the other cell, turned as drawn.
+      var placed = editor.Map.Entities[id - 1];
+      Assert.True(placed.Anchor == far && placed.Rotation == spawn.Rotation, $"Spawn at {placed.Anchor}, rotation {placed.Rotation}.");
     }
 
     [Fact]
@@ -1048,6 +1090,44 @@ public sealed class PlaceholderFurnishingTests
 
       // Assert: Some face holds more than one.
       Assert.True(most >= 2, $"At most {most} pictures on one face over the sweep.");
+    }
+
+    [Fact]
+    public void Bodies_KeepTheContactDistanceFromEveryWindowBesideThem()
+    {
+      var beside = 0;
+      foreach (var (sizeX, sizeY) in Sizes)
+        foreach (var seed in ManySeeds)
+        {
+          // Arrange: A furnished room, its windows and everything with a body.
+          var (map, _) = FurnishedRoom(sizeX, sizeY, seed);
+          var windows = map.Openings.Where(opening => !opening.Removed && opening.Kind == EnOpeningKind.Window).ToList();
+          foreach (var entity in Entities(map))
+          {
+            var type = map.EntityTypes[entity.Type];
+            if ((type.Occupancy & EnOccupancy.Body) == 0) continue;
+            var root = entity;
+            while (root.Support != 0) root = map.Entities[root.Support - 1];
+            var (min, max) = DrawnFit.DrawnBox(map, entity, type, root);
+            foreach (var rect in windows.Select(window => window.Rect))
+            {
+              // Act: Its drawn distance from the window's frame, when it is beside the window's face.
+              var isX = rect.Axis == EnDimension.X;
+              var (low, high) = isX ? (min.Y, max.Y) : (min.X, max.X);
+              if (MathF.Min(high, rect.MaxU) - MathF.Max(low, rect.MinU) <= Tolerance || MathF.Min(max.Z, rect.MaxV) - MathF.Max(min.Z, rect.MinV) <= Tolerance) continue;
+              var half = DrawnFit.HalfDepth(map, map.Spaces[entity.SpaceId - 1].GetFace(rect.GetFace(rect.MinU, rect.MinV)));
+              var gap = MathF.Max(rect.Plane - half - (isX ? max.X : max.Y), (isX ? min.X : min.Y) - rect.Plane - half);
+
+              // Assert: More than the contact distance.
+              Assert.True(gap > MapTolerances.WallContactDistance,
+                $"{sizeX} × {sizeY}, seed {seed}: {KeyOf(map, entity)} {entity.Id} is {gap} m from window {rect}.");
+              if (gap < 1f) beside++;
+            }
+          }
+        }
+
+      // Assert: The sweep had bodies before windows.
+      Assert.True(beside > 0, "Nothing stood before a window.");
     }
 
     [Fact]

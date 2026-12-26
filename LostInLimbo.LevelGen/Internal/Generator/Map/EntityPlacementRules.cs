@@ -53,9 +53,11 @@ internal static class EntityPlacementRules
   /// side of the plane: half its thickness and an opening's frame; openings don't remove volume) the drawn inner box
   /// overlaps, by more than <see cref="MapTolerances.PositionEpsilon"/> on every axis. Spill cells: the first in
   /// (Z, Y, X) order outside the limits, solid or unowned. Opening: the first claimed face slot whose face has an
-  /// opening, then (with a feasible fit) the first face of a spill cell (cell in (Z, Y, X) order, then faces in
+  /// opening, then (with a feasible fit) the first face of a drawn cell (cell in (Z, Y, X) order, then faces in
   /// <see cref="EnMount"/> order) with an opening whose surface (the wall's, or the frame's where it stands out) the
-  /// drawn box comes within <see cref="MapTolerances.WallContactDistance"/> of. Mount contact, for an entity on the grid
+  /// drawn box comes within <see cref="MapTolerances.WallContactDistance"/> of. In the footprint this counts only for a
+  /// <see cref="EnOccupancy.Body"/> that is no reservation, on the footprint's outer faces, and not in the mount's
+  /// direction. Mount contact, for an entity on the grid
   /// with a mount whose anchor face has support (<see cref="MapRules.HasSupport"/>; otherwise
   /// <see cref="EnIssueCode.MapEntityMountUnsupported"/> is the cause): the face of its drawn box turned most toward the
   /// mount, projected onto the mount plane, must lie at least <see cref="StackingRules.MinContactFraction"/> over the
@@ -97,7 +99,7 @@ internal static class EntityPlacementRules
     // An infeasible fit's position is only a fallback: its spill is not judged.
     if (footprintFits && fit.Feasible) footprintFits = CheckSpillCells(space, entity, cells, drawn, name, issues, entitySubjects);
     var blocksOpening = CheckOpenings(space, slots, name, issues, entitySubjects)
-      || (footprintFits && fit.Feasible && CheckSpillOpenings(map, space, cells, drawn, name, issues, entitySubjects));
+      || (footprintFits && fit.Feasible && CheckDrawnOpenings(map, space, entity, type, cells, drawn, name, issues, entitySubjects));
     if (footprintFits && !blocksOpening && fit.Feasible) CheckMountContact(map, space, entity, type, drawn, name, issues, entitySubjects);
   }
 
@@ -297,17 +299,22 @@ internal static class EntityPlacementRules
   }
 
   /// <summary>
-  /// First face of a spill cell with an opening whose surface (frame included) the drawn box comes within
-  /// <see cref="MapTolerances.WallContactDistance"/> of; whether one was reported. Spill cells are known to be in limits.
+  /// First face of a drawn cell with an opening whose surface (frame included) the drawn box comes within
+  /// <see cref="MapTolerances.WallContactDistance"/> of; whether one was reported. In the footprint only what a body has
+  /// beside it counts (<see cref="CoversBeside"/>). Drawn cells are known to be in limits.
   /// </summary>
-  private static bool CheckSpillOpenings(LilMap map, LilSpace space, LilBox footprint, Drawn drawn, string name,
-    IssueCollector issues, LilIssueSubject[] entitySubjects)
+  private static bool CheckDrawnOpenings(LilMap map, LilSpace space, LilEntity entity, LilEntityType type, LilBox footprint,
+    Drawn drawn, string name, IssueCollector issues, LilIssueSubject[] entitySubjects)
   {
+    // A reservation keeps the space before an opening clear, and what is flat covers only what it hangs on.
+    var isBody = (type.Occupancy & EnOccupancy.Body) != 0 && entity.Kind != EnEntityKind.Reserve;
     foreach (var cell in drawn.Cells.Cells())
     {
-      if (footprint.Contains(cell)) continue;
+      var isOwn = footprint.Contains(cell);
+      if (isOwn && !isBody) continue;
       foreach (var direction in Directions)
       {
+        if (isOwn && !CoversBeside(entity.Mount, footprint, cell, direction)) continue;
         var (face, _) = FaceAddressing.FaceOf(cell, direction);
         var state = space.GetFace(face);
         if (state.Opening == 0) continue;
@@ -315,13 +322,20 @@ internal static class EntityPlacementRules
         if (InPlaneOverlap(drawn.Min, drawn.Max, volumeMin, volumeMax, face.Axis) <= MapTolerances.PositionEpsilon) continue;
         var gap = MathF.Max(DrawnFit.Get(volumeMin, face.Axis) - DrawnFit.Get(drawn.Max, face.Axis),
           DrawnFit.Get(drawn.Min, face.Axis) - DrawnFit.Get(volumeMax, face.Axis));
-        if (gap > MapTolerances.WallContactDistance) continue;
+        if (!MapRules.IsInWallContact(gap)) continue;
         ReportOpening(space, state.Opening, face, name, issues, entitySubjects);
         return true;
       }
     }
     return false;
   }
+
+  /// <summary>
+  /// Whether a face of a footprint cell counts for what a body covers beside it: an outer face of the footprint (a wall
+  /// inside it is a crossing), and not in the mount's direction (what it stands on is judged by its contact).
+  /// </summary>
+  private static bool CoversBeside(EnMount mount, LilBox footprint, LilPoint cell, EnMount direction) =>
+    direction != mount && !footprint.Contains(cell.Move(DrawnFit.MountAxis(direction), DrawnFit.IsPositive(direction) ? 1 : -1));
 
   /// <summary>Report <see cref="EnIssueCode.MapEntityBlocksOpening"/>.</summary>
   private static void ReportOpening(LilSpace space, int opening, LilFaceRef face, string name, IssueCollector issues,

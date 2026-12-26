@@ -134,14 +134,14 @@ internal static class DrawnOverlapRules
       if (fit.Along(axis) is not { } limits) continue;
       var onMount = mount != EnMount.None && DrawnFit.MountAxis(mount) == axis;
       var (growMin, growMax) = (!onMount || DrawnFit.IsPositive(mount), !onMount || !DrawnFit.IsPositive(mount));
-      if (growMin && limits.Min.Walled && DrawnFit.Get(min, axis) - limits.Min.Soft <= MapTolerances.WallContactDistance)
+      if (growMin && limits.Min.Walled && MapRules.IsInWallContact(DrawnFit.Get(min, axis) - limits.Min.Soft))
       {
         // The hard limit is the wall's plane; a box that clips into the wall may already be drawn deeper.
         var into = MathF.Max(limits.Min.Surface - MapTolerances.WallContactDistance, limits.Min.Hard);
         min = DrawnFit.With(min, axis, MathF.Min(DrawnFit.Get(min, axis), into));
         grown = true;
       }
-      if (growMax && limits.Max.Walled && limits.Max.Soft - DrawnFit.Get(max, axis) <= MapTolerances.WallContactDistance)
+      if (growMax && limits.Max.Walled && MapRules.IsInWallContact(limits.Max.Soft - DrawnFit.Get(max, axis)))
       {
         var into = MathF.Min(limits.Max.Surface + MapTolerances.WallContactDistance, limits.Max.Hard);
         max = DrawnFit.With(max, axis, MathF.Max(DrawnFit.Get(max, axis), into));

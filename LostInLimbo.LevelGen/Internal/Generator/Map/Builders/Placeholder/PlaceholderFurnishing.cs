@@ -339,8 +339,10 @@ internal static class PlaceholderFurnishing
   /// along X plus along Y; further ties go by (Y, X). Free means no conflict, so the spawn stays off the walking paths.
   /// Turned 45°, its box stays inside its cell but comes close enough to a wall to claim its face (refused under a
   /// window); so a cell that refuses the drawn facing is tried facing north, where the box stays 0.2 m off the walls
-  /// and fits any cell no reservation covers; drawn off a thick wall (<see cref="DrawnFit"/>), the 0.6 m spawn still
-  /// stays in its cell. The reservations always leave such cells, so the spawn is always placed.
+  /// and fits any cell no reservation covers, except under a window whose wall is so thick that the window comes within the
+  /// wall contact distance (here the thick wall, which also pushes the spawn off itself, see <see cref="DrawnFit"/>);
+  /// elsewhere by that wall the 0.6 m spawn still stays in its cell. The reservations and those windows always leave
+  /// such cells, so the spawn is always placed.
   /// </summary>
   /// <param name="editor">Editor of the map.</param>
   /// <param name="spawn">The spawn's spec with its drawn rotation; position, anchor and mount are set here.</param>

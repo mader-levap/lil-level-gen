@@ -12,7 +12,7 @@ namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 /// <summary>
 /// Tests of the placement rules on the drawn box (<see cref="LevelMapEditor.FindEntityConflicts"/>), on
 /// <see cref="Helpers.TestMaps.Thickness"/> (0.15 m walls on planes Y = 0, X = 3 and X = 4; 0.25 m slabs): the final
-/// check past the footprint, spill cells, openings beside a spill, and mount contact as drawn.
+/// check past the footprint, spill cells, openings beside the drawn box, and mount contact as drawn.
 /// </summary>
 public sealed class LevelMapEditorDrawnFitTests
 {
@@ -120,6 +120,124 @@ public sealed class LevelMapEditorDrawnFitTests
 
       // Assert: Clear of the wall; within the contact distance of a 0.1 m frame; inside a 0.3 m one.
       Assert.True(Codes(issues).SequenceEqual(expected), $"Frame {protrusion}: {Describe(issues)}.");
+    }
+  }
+
+  /// <summary>Openings beside the footprint itself: the distance counts as drawn, from the wall's surface or the frame.</summary>
+  public sealed class OpeningDistanceTests
+  {
+    /// <summary>Thickness of the thick wall, meters.</summary>
+    private const float ThickWallThickness = 0.5f;
+
+    /// <summary>
+    /// The 3 m storey with a window in the wall on plane X = 3, beside cell (2, <paramref name="column"/>, 1), whose frame
+    /// stands out 0.02 m; the wall is 0.15 m or 0.5 m thick.
+    /// </summary>
+    private static LevelMapEditor WithWindow(bool isThick = false, int column = 1)
+    {
+      var editor = CreateEditor(3);
+      if (isThick)
+      {
+        var thick = editor.AddBoundaryType(new LilBoundaryTypeSpec
+        {
+          Key = "test.wall.thick", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.Mountable, Thickness = ThickWallThickness,
+        });
+        editor.FillFaces(Space, new LilFaceRect(EnDimension.X, 3, 0, 0, 3, 3), new LilFace(thick, 0, 0, 0));
+      }
+      editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = Space, Rect = new LilFaceRect(EnDimension.X, 3, column, 1, 1, 1), Kind = EnOpeningKind.Window, FrameProtrusion = 0.02f,
+      });
+      return editor;
+    }
+
+    /// <summary>Add a body type standing on its pivot.</summary>
+    private static ushort AddBox(LevelMapEditor editor, float width, float height) => editor.AddEntityType(new LilEntityTypeSpec
+    {
+      Key = "test.box", BoxMin = new Vector3(-width / 2, -width / 2, 0f), BoxMax = new Vector3(width / 2, width / 2, height), Occupancy = EnOccupancy.Body,
+      RestFaces = EnRestFaces.Bottom,
+    });
+
+    /// <summary>Whether the only issue is a covered opening, named with the window's face.</summary>
+    private static bool IsCoveredWindow(IReadOnlyList<LilIssue> issues) =>
+      issues.Count == 1 && issues[0].Code == EnIssueCode.MapEntityBlocksOpening && IsFace(FaceOf(issues[0]), EnDimension.X, 3, 1, 1);
+
+    [Theory]
+    [InlineData(1.8f, false, false)]
+    [InlineData(1.8f, true, true)]
+    [InlineData(0.5f, true, false)]
+    public void BodyInTheMiddleOfItsCell_BlocksTheWindow_WhenTheWallPushesItToTheFrame(float height, bool isThick, bool blocks)
+    {
+      // Arrange: A 0.5 m post, 0.25 m from the wall's plane: 0.155 m from the frame in the thin wall. The thick wall's frame
+      // reaches past it, so it is drawn touching the frame. One 0.5 m high stays below the window.
+      var editor = WithWindow(isThick);
+      var post = AddBox(editor, 0.5f, height);
+
+      // Act: Ask about the post.
+      var issues = editor.FindEntityConflicts(Grid(post, new Vector3(2.5f, 1.5f, 0f), new LilPoint(2, 1, 0), EnMount.Floor));
+
+      // Assert: Refused only when drawn against the window.
+      Assert.True(blocks ? IsCoveredWindow(issues) : issues.Count == 0, $"Height {height}, thick {isThick}: {Describe(issues)}.");
+    }
+
+    [Theory]
+    [InlineData(2.8f, true)]
+    [InlineData(2.7f, false)]
+    public void TallItemOnATable_BlocksTheWindow_WhenItStandsNearIt(float x, bool blocks)
+    {
+      // Arrange: A table below the window, and on it a 0.1 m wide, 0.6 m high vase that reaches up beside the window: 0.055 m or
+      // 0.155 m from its frame, and more than the contact distance from the wall's plane.
+      var editor = WithWindow();
+      var vase = AddBox(editor, 0.1f, 0.6f);
+      var table = editor.AddEntity(Grid(Table, new Vector3(2.5f, 1.5f, 0f), new LilPoint(2, 1, 0), EnMount.Floor));
+
+      // Act: Ask about the vase.
+      var issues = editor.FindEntityConflicts(On(table, vase, new Vector3(x, 1.5f, TableTop), new LilPoint(2, 1, 0)));
+
+      // Assert: Refused only near the window.
+      Assert.True(blocks ? IsCoveredWindow(issues) : issues.Count == 0, $"Vase at {x}: {Describe(issues)}.");
+    }
+
+    [Fact]
+    public void ReservationNearAnOpening_IsAllowed()
+    {
+      // Arrange: A reservation 0.15 m from the wall's plane, so 0.055 m from the frame.
+      var editor = WithWindow();
+      var keep = AddBox(editor, 0.7f, 1.8f);
+
+      // Act: Ask about it.
+      var issues = editor.FindEntityConflicts(
+        Grid(keep, new Vector3(2.5f, 1.5f, 0f), new LilPoint(2, 1, 0), EnMount.Floor) with { Kind = EnEntityKind.Reserve });
+
+      // Assert: Keeping the space before an opening clear doesn't cover it.
+      Assert.True(issues.Count == 0, Describe(issues));
+    }
+
+    [Fact]
+    public void PaintingOnTheWallBesideAWindow_IsAllowed()
+    {
+      // Arrange: The window in the thick wall at the corner; a painting on the south wall in the same cell, drawn up to the frame.
+      var editor = WithWindow(isThick: true, column: 0);
+
+      // Act: Ask about the painting.
+      var issues = editor.FindEntityConflicts(Grid(Painting, new Vector3(2.5f, 0f, 1.5f), new LilPoint(2, 0, 1), EnMount.YMinus));
+
+      // Assert: Only bodies cover what is beside them.
+      Assert.True(issues.Count == 0, Describe(issues));
+    }
+
+    [Fact]
+    public void BodyThroughAWindow_OnlyCrossesTheWall()
+    {
+      // Arrange: A 1 m wide body whose middle is on the wall's plane.
+      var editor = WithWindow();
+      var wide = AddBox(editor, 1f, 1.8f);
+
+      // Act: Ask about it.
+      var issues = editor.FindEntityConflicts(Grid(wide, new Vector3(3f, 1.5f, 0f), new LilPoint(3, 1, 0), EnMount.Floor));
+
+      // Assert: The window lies inside its footprint, not beside it: one cause, one issue.
+      Assert.True(Codes(issues).SequenceEqual([EnIssueCode.MapEntityCrossesBoundary]), Describe(issues));
     }
   }
 

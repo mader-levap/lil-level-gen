@@ -97,6 +97,6 @@ internal static class ReservationRules
     foreach (var axis in new[] { EnDimension.X, EnDimension.Y, EnDimension.Z })
       if (axis != flat.Axis && DrawnFit.Get(overlap, axis) <= epsilon) return false;
     var gap = MathF.Max(flat.Level - DrawnFit.Get(max, flat.Axis), DrawnFit.Get(min, flat.Axis) - flat.Level);
-    return gap <= MapTolerances.WallContactDistance;
+    return MapRules.IsInWallContact(gap);
   }
 }

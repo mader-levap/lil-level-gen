@@ -351,8 +351,9 @@ public enum EnIssueCode : ushort
   /// <summary>A face whose boundary type blocks movement lies between two cells of an entity's footprint (openings do not help).</summary>
   MapEntityCrossesBoundary,
   /// <summary>
-  /// A face surface an entity claims is cut by an opening, or its drawn box spills into the next cell in front of an
-  /// opening (within the wall contact distance of the wall's surface, or of the opening's frame where it stands out).
+  /// A face surface an entity claims is cut by an opening, or the entity is drawn in front of an opening, in its own cells
+  /// (only something with a body) or in the next one (within the wall contact distance of the wall's surface, or of the
+  /// opening's frame where it stands out).
   /// </summary>
   MapEntityBlocksOpening,
   /// <summary>

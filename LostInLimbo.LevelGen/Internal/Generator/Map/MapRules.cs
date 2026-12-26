@@ -298,6 +298,15 @@ internal static class MapRules
   public static bool AllowsHiddenSides(EnPieceSource source) => source is not (EnPieceSource.Feature or EnPieceSource.Entity);
 
   /// <summary>
+  /// Whether something is near enough to a wall, slab or opening to count as touching it: at most
+  /// <see cref="MapTolerances.WallContactDistance"/> away, with <see cref="MapTolerances.PositionEpsilon"/> as slack, so
+  /// that a thing exactly at that distance counts wherever it stands, whatever float rounding makes of it.
+  /// </summary>
+  /// <param name="gap">The distance in meters; below 0 when it reaches in.</param>
+  /// <returns><see langword="true"/> when it counts as touching.</returns>
+  public static bool IsInWallContact(float gap) => gap <= MapTolerances.WallContactDistance + MapTolerances.PositionEpsilon;
+
+  /// <summary>
   /// How far an opening's frame may stand out of its wall's surface, meters (exclusive). Half a wall is thinner than half
   /// a cell, so a frame below this never reaches past the cell beside it.
   /// </summary>
