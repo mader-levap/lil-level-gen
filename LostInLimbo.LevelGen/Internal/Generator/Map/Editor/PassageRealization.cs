@@ -6,6 +6,7 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 
@@ -53,7 +54,7 @@ internal static class PassageRealization
     };
     problem ??= First(openings, opening => FindOpeningProblem(map, passage, opening)) ?? First(features, feature => FindFeatureProblem(passage, feature));
     if (problem is null && passage.Kind == EnPassageKind.Open && !HasOpenFace(map, passage))
-      problem = $"No face without an opening between areas {passage.AreaA} and {passage.AreaB} lets movement through.";
+      problem = Invariant($"No face without an opening between areas {passage.AreaA} and {passage.AreaB} lets movement through.");
     return problem;
   }
 
@@ -74,7 +75,7 @@ internal static class PassageRealization
       EnPassageKind.Drop => (IsDropOpening(map, passage, opening), "is not a hole or hatch in a floor with AreaA above and AreaB below"),
       _ => (true, ""),
     };
-    return fits ? null : $"Opening {opening.Id} {failure}.";
+    return fits ? null : Invariant($"Opening {opening.Id} {failure}.");
   }
 
   /// <summary>Find why a feature, linked or about to be linked, doesn't fit a passage's kind.</summary>
@@ -90,7 +91,7 @@ internal static class PassageRealization
       EnPassageKind.Drop => (feature.Kind is not (EnFeatureKind.Ladder or EnFeatureKind.Rope), "is a climbing feature, which a drop can't have"),
       _ => (true, ""),
     };
-    return fits ? null : $"Feature {feature.Id} {failure}.";
+    return fits ? null : Invariant($"Feature {feature.Id} {failure}.");
   }
 
   /// <summary>Message when a list is empty.</summary>

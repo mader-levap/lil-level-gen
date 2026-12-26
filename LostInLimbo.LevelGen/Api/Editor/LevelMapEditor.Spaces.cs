@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -37,12 +38,12 @@ public sealed partial class LevelMapEditor
     foreach (var (key, chunk) in space.Geometry.SortedChunks())
     {
       if (!chunk.IsDefault())
-        throw new InvalidOperationException($"Space {id} still holds cells or faces in chunk {key}; clear them first.");
+        throw new InvalidOperationException(Invariant($"Space {id} still holds cells or faces in chunk {key}; clear them first."));
     }
     foreach (var (key, chunk) in space.Owners.SortedChunks())
     {
       if (!chunk.IsDefault())
-        throw new InvalidOperationException($"Space {id} still has owned cells in chunk {key}; free them first.");
+        throw new InvalidOperationException(Invariant($"Space {id} still has owned cells in chunk {key}; free them first."));
     }
     ThrowIfLiveIn(Map.Areas, area => area.SpaceId == id, "Area", id);
     ThrowIfLiveIn(Map.Openings, opening => opening.SpaceId == id, "Opening", id);
@@ -62,7 +63,7 @@ public sealed partial class LevelMapEditor
     foreach (var item in objects)
     {
       if (!item.Removed && liesInSpace(item))
-        throw new InvalidOperationException($"{what} {item.Id} lies in space {spaceId}; remove it first.");
+        throw new InvalidOperationException(Invariant($"{what} {item.Id} lies in space {spaceId}; remove it first."));
     }
   }
 

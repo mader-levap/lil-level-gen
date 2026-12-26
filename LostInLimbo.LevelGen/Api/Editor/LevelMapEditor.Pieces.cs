@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Serialization;
 using LostInLimbo.LevelGen.Internal.Utils;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -38,7 +39,7 @@ public sealed partial class LevelMapEditor
     const string param = nameof(spec);
     CheckKey(spec.Key, param);
     CheckText(spec.Key, "Key", param);
-    if (spec.Variant < 0) throw new ArgumentException($"Variant {spec.Variant} is negative.", param);
+    if (spec.Variant < 0) throw new ArgumentException(Invariant($"Variant {spec.Variant} is negative."), param);
     CheckPiece(spec.SpaceId, spec.Position, spec.Rotation, spec.Scale, spec.Source, spec.Materials, param);
     CheckHiddenSides(spec.HiddenSides, spec.Source.Kind, param);
     return AppendPiece(Intern(spec.Key), spec.Variant, spec.SpaceId, spec.Position, spec.Rotation, spec.Scale, spec.Source, spec.Materials,
@@ -68,7 +69,7 @@ public sealed partial class LevelMapEditor
     LilPieceMaterials materials)
   {
     if (keyId < 0 || keyId >= Map.Strings.Count)
-      throw new ArgumentOutOfRangeException(nameof(keyId), keyId, $"Not a string id ({Map.Strings.Count} strings).");
+      throw new ArgumentOutOfRangeException(nameof(keyId), keyId, Invariant($"Not a string id ({Map.Strings.Count} strings)."));
     if (variant < 0) throw new ArgumentOutOfRangeException(nameof(variant), variant, "The variant must be at least 0.");
     CheckKey(Map.Strings[keyId], nameof(keyId));
     CheckPiece(spaceId, position, rotation, scale, source, materials, nameof(source));
@@ -80,11 +81,11 @@ public sealed partial class LevelMapEditor
     string param)
   {
     if (!CoordinateLimits.IsPositionInLimits(position))
-      throw new ArgumentException($"Position {position} is not finite or outside the coordinate limits.", param);
+      throw new ArgumentException(Invariant($"Position {position} is not finite or outside the coordinate limits."), param);
     if (!MapRules.IsUnitRotation(rotation))
-      throw new ArgumentException($"Rotation {rotation} is not a finite unit quaternion.", param);
+      throw new ArgumentException(Invariant($"Rotation {MapText.Format(rotation)} is not a finite unit quaternion."), param);
     if (!FloatChecks.IsFinite(scale) || scale.X <= 0 || scale.Y <= 0 || scale.Z <= 0)
-      throw new ArgumentException($"Scale {scale} must be finite and above 0 on every axis.", param);
+      throw new ArgumentException(Invariant($"Scale {scale} must be finite and above 0 on every axis."), param);
     CheckPieceFinish(materials.M0, param);
     CheckPieceFinish(materials.M1, param);
     CheckPieceFinish(materials.M2, param);
@@ -96,7 +97,7 @@ public sealed partial class LevelMapEditor
   private void CheckPieceFinish(ushort finish, string param)
   {
     if (finish >= Map.Finishes.Count)
-      throw new ArgumentException($"Finish {finish} is not in the finish table ({Map.Finishes.Count} entries).", param);
+      throw new ArgumentException(Invariant($"Finish {finish} is not in the finish table ({Map.Finishes.Count} entries)."), param);
   }
 
   /// <summary>Reject hidden sides with undefined bits, and any for a feature or entity, whose shape isn't its piece's box.</summary>
@@ -136,7 +137,7 @@ public sealed partial class LevelMapEditor
   public bool SetPieceHiddenSides(int index, EnPieceSides sides)
   {
     if (index < 0 || index >= Map.Pieces.Count)
-      throw new ArgumentOutOfRangeException(nameof(index), index, $"Not a piece index ({Map.Pieces.Count} pieces).");
+      throw new ArgumentOutOfRangeException(nameof(index), index, Invariant($"Not a piece index ({Map.Pieces.Count} pieces)."));
     var piece = Map.Pieces[index];
     CheckHiddenSides(sides, piece.Source.Kind, nameof(sides));
     if (piece.HiddenSides == sides) return false;
@@ -193,7 +194,7 @@ public sealed partial class LevelMapEditor
     if (source.Rect is { } rect) CheckRect(rect, paramName, "Source rect");
     if (!needsId)
     {
-      if (source.Id != 0) throw new ArgumentException($"A {source.Kind} source takes no id, got {source.Id}.", paramName);
+      if (source.Id != 0) throw new ArgumentException(Invariant($"A {source.Kind} source takes no id, got {source.Id}."), paramName);
       return;
     }
 
@@ -204,7 +205,7 @@ public sealed partial class LevelMapEditor
       _ => GetLive(Map.Entities, source.Id, "Entity", paramName).SpaceId,
     };
     if (objectSpace != spaceId)
-      throw new InvalidOperationException($"{source.Kind} {source.Id} lies in space {objectSpace}, the piece in space {spaceId}.");
+      throw new InvalidOperationException(Invariant($"{source.Kind} {source.Id} lies in space {objectSpace}, the piece in space {spaceId}."));
   }
 
   #endregion

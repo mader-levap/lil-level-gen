@@ -8,6 +8,7 @@ using LostInLimbo.LevelGen.Data.Theme.Degeneration;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Validator;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Data.Theme;
 
@@ -105,7 +106,7 @@ public sealed class ThmCatalog
   {
     if (errors.Count == 0) return;
     var lines = errors.Take(MaxListedErrors).Select(error => error.ToString());
-    if (errors.Count > MaxListedErrors) lines = lines.Append($"… and {errors.Count - MaxListedErrors} more.");
-    throw new ArgumentException($"The theme catalog has {errors.Count} error(s):\n{string.Join("\n", lines)}");
+    if (errors.Count > MaxListedErrors) lines = lines.Append(Invariant($"… and {errors.Count - MaxListedErrors} more."));
+    throw new ArgumentException(Invariant($"The theme catalog has {errors.Count} error(s):\n{string.Join("\n", lines)}"));
   }
 }

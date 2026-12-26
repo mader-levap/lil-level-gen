@@ -2,6 +2,7 @@ using System;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 
@@ -98,14 +99,14 @@ internal static class StairRules
       return kind == EnFeatureKind.Stairs ? "stairs need a shape" : $"a {kind} has no shape, but it has {shape}";
     if (kind != EnFeatureKind.Stairs || direction is not { } set || !set.IsCardinal()) return null;
     var (length, width) = Extents(box, set);
-    if (length < width) return $"its direction {set} runs across the box's long side ({length} along, {width} across)";
+    if (length < width) return Invariant($"its direction {set} runs across the box's long side ({length} along, {width} across)");
     return shape switch
     {
-      EnFeatureShape.UTurn when width % 2 != 0 => $"a UTurn's two flights need an even width, but it is {width}",
+      EnFeatureShape.UTurn when width % 2 != 0 => Invariant($"a UTurn's two flights need an even width, but it is {width}"),
       EnFeatureShape.Spiral when length != SpiralSide || width != SpiralSide =>
-        $"a Spiral's footprint is {SpiralSide} × {SpiralSide}, but it is {length} × {width}",
+        Invariant($"a Spiral's footprint is {SpiralSide} × {SpiralSide}, but it is {length} × {width}"),
       EnFeatureShape.Straight when box.Size.Z < MinStraightHeight =>
-        $"a Straight needs at least {MinStraightHeight} layers (a layer above its upper floor), but it has {box.Size.Z}",
+        Invariant($"a Straight needs at least {MinStraightHeight} layers (a layer above its upper floor), but it has {box.Size.Z}"),
       _ => null,
     };
   }
@@ -208,15 +209,15 @@ internal static class StairRules
     if (RowFloor(map, space, arrival) is not { } top) return $"a cell where it arrives ({Describe(arrival)}) has no floor";
     var rise = top - bottom;
     if (!float.IsFinite(rise)) return null; // a boundary's thickness is not finite, which is reported on its own
-    if (rise <= 0) return $"its arrival floor is not above its lower floor (rise {rise:0.###} m)";
+    if (rise <= 0) return Invariant($"its arrival floor is not above its lower floor (rise {rise:0.###} m)");
     var (length, width) = Extents(feature.Box, direction);
     var needed = RequiredLength(feature.Shape, rise, width);
     return length >= needed ? null
-      : $"a {feature.Shape} rising {rise:0.###} m ({MapMetrics.Risers(rise)} risers) needs {needed} cells along its direction, but it has {length}";
+      : Invariant($"a {feature.Shape} rising {rise:0.###} m ({MapMetrics.Risers(rise)} risers) needs {needed} cells along its direction, but it has {length}");
   }
 
   /// <summary>A row of cells for a message.</summary>
-  private static string Describe(LilBox row) => $"{row.Min}..{row.Max}";
+  private static string Describe(LilBox row) => Invariant($"{row.Min}..{row.Max}");
 
   #endregion
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using LostInLimbo.LevelGen.Data.Status;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Validation;
 
@@ -76,7 +77,7 @@ internal sealed class IssueCollector
     foreach (var key in _capped)
     {
       var omitted = _reportedCounts[key] - _maxIssuesPerCode;
-      issues.Add(new LilIssue(key.Severity, key.Code, $"… and {omitted} more {key.Code} issue(s) not listed (cap {_maxIssuesPerCode} per code)."));
+      issues.Add(new LilIssue(key.Severity, key.Code, Invariant($"… and {omitted} more {key.Code} issue(s) not listed (cap {_maxIssuesPerCode} per code).")));
     }
 
     return LilResult.FromIssues(issues);

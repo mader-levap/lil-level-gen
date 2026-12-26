@@ -4,6 +4,7 @@ using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Selection;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 
@@ -75,6 +76,7 @@ internal sealed class AreaLooks
     var id = areaId;
     while (_map.Areas[id - 1] is { Theme: 0, Subtheme: 0 } area) id = area.ParentId;
     // Going up only drops the zone, so this path always resolves too.
-    return ScopeOf(id, id == areaId ? path : ResolvePath(id) ?? throw new InvalidOperationException($"Area {id} has no theme, but area {areaId} below it has."));
+    return ScopeOf(id, id == areaId ? path : ResolvePath(id) ??
+      throw new InvalidOperationException(Invariant($"Area {id} has no theme, but area {areaId} below it has.")));
   }
 }

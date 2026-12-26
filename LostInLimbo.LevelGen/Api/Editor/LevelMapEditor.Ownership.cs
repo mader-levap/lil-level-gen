@@ -2,6 +2,7 @@ using System;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -125,7 +126,7 @@ public sealed partial class LevelMapEditor
     if (areaId == 0) return;
     var area = GetLiveArea(areaId, nameof(areaId));
     if (area.SpaceId != spaceId)
-      throw new ArgumentException($"Area {areaId} lies in space {area.SpaceId}, not {spaceId}.", nameof(areaId));
+      throw new ArgumentException(Invariant($"Area {areaId} lies in space {area.SpaceId}, not {spaceId}."), nameof(areaId));
     CheckLeaf(area);
   }
 

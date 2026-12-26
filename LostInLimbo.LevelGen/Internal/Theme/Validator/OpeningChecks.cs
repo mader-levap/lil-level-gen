@@ -12,6 +12,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Serialization;
 using static LostInLimbo.LevelGen.Internal.Theme.Validator.CatalogChecks;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Theme.Validator;
 
@@ -129,9 +130,9 @@ internal static class OpeningChecks
     for (var index = 0; index < asset.Components.Count; index++)
     {
       var component = asset.Components[index];
-      var name = $"component {index}";
-      checks.CheckDefined(path, $"Components[{index}].Place", component.Place);
-      checks.CheckFlags(path, $"Components[{index}].Closes", component.Closes);
+      var name = Invariant($"component {index}");
+      checks.CheckDefined(path, Invariant($"Components[{index}].Place"), component.Place);
+      checks.CheckFlags(path, Invariant($"Components[{index}].Closes"), component.Closes);
       if (component.Anchor is { } anchor && !IsFraction(anchor)) ReportAnchor(checks, path, $"the anchor of {name}", anchor);
       if (component.Closes != EnOpeningEdges.None && component.Place != EnOpeningPlace.Through)
         checks.Error(EnIssueCode.CatalogComponentInvalid, path, $"{name} closes edges, which only one standing through the wall can.");
@@ -153,9 +154,9 @@ internal static class OpeningChecks
     for (var index = 0; index < asset.Components.Count; index++)
     {
       var component = asset.Components[index];
-      if (component.Anchor != null || component.Place == EnOpeningPlace.Through || taken.TryAdd(component.Place, $"component {index}")) continue;
+      if (component.Anchor != null || component.Place == EnOpeningPlace.Through || taken.TryAdd(component.Place, Invariant($"component {index}"))) continue;
       checks.Error(EnIssueCode.CatalogComponentInvalid, path,
-        $"component {index} stands at the same place ({component.Place}) as {taken[component.Place]}, so they always overlap.");
+        Invariant($"component {index} stands at the same place ({component.Place}) as {taken[component.Place]}, so they always overlap."));
     }
   }
 
@@ -213,7 +214,7 @@ internal static class OpeningChecks
   {
     if (other.Variants.Count > 0 && other.Variants.Count != asset.Variants.Count)
       checks.Warn(EnIssueCode.CatalogVariantCountDiffers, path,
-        $"\"{otherKey}\" has {other.Variants.Count} variant(s) and the asset itself {asset.Variants.Count}, but looks are matched by number.");
+        Invariant($"\"{otherKey}\" has {other.Variants.Count} variant(s) and the asset itself {asset.Variants.Count}, but looks are matched by number."));
   }
 
   /// <summary>The opening kinds an opening can be or a dressing dresses.</summary>

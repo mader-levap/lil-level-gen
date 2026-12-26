@@ -4,6 +4,7 @@ using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 
@@ -54,8 +55,8 @@ internal static class FeatureSizing
     var across = DrawnFit.MountAxis(mount);
     var along = across == EnDimension.X ? EnDimension.Y : EnDimension.X;
     var (boxWidth, boxDepth) = (DrawnFit.Get(size, along), DrawnFit.Get(size, across));
-    if (!(width > 0f && width <= boxWidth)) throw new ArgumentOutOfRangeException(nameof(width), width, $"Must be above 0 and at most {boxWidth}.");
-    if (!(depth > 0f && depth <= boxDepth)) throw new ArgumentOutOfRangeException(nameof(depth), depth, $"Must be above 0 and at most {boxDepth}.");
+    if (!(width > 0f && width <= boxWidth)) throw new ArgumentOutOfRangeException(nameof(width), width, Invariant($"Must be above 0 and at most {boxWidth}."));
+    if (!(depth > 0f && depth <= boxDepth)) throw new ArgumentOutOfRangeException(nameof(depth), depth, Invariant($"Must be above 0 and at most {boxDepth}."));
     var min = DrawnFit.With(Vector3.Zero, along, (boxWidth - width) / 2);
     var max = DrawnFit.With(size, along, (boxWidth + width) / 2);
     return DrawnFit.IsPositive(mount)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 
@@ -276,7 +277,8 @@ internal sealed class BoundsTracker
     foreach (var area in map.Areas)
     {
       if (!AreaTree.TryGetDepth(map, area.Id, out _))
-        throw new ArgumentException($"The map is broken: the parents of area {area.Id} form a cycle. Run LevelMapValidation to list every issue.", paramName);
+        throw new ArgumentException(
+          Invariant($"The map is broken: the parents of area {area.Id} form a cycle. Run LevelMapValidation to list every issue."), paramName);
     }
   }
 

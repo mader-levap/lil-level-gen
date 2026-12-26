@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Api.Map;
 
@@ -209,9 +210,9 @@ public static class LevelMapQueries
     for (var steps = 0; open > 0 && id != 0; steps++)
     {
       if (steps >= map.Areas.Count)
-        throw new InvalidOperationException($"Area {areaId} has a parent cycle.");
+        throw new InvalidOperationException(Invariant($"Area {areaId} has a parent cycle."));
       if (id < 1 || id > map.Areas.Count)
-        throw new InvalidOperationException($"Area {areaId} has an ancestor with out-of-range id {id}.");
+        throw new InvalidOperationException(Invariant($"Area {areaId} has an ancestor with out-of-range id {id}."));
 
       var area = map.Areas[id - 1];
       if (area.Theme != 0)
@@ -257,9 +258,9 @@ public static class LevelMapQueries
     for (var steps = 0; id != 0; steps++)
     {
       if (steps >= map.Areas.Count)
-        throw new InvalidOperationException($"Area {areaId} has a parent cycle.");
+        throw new InvalidOperationException(Invariant($"Area {areaId} has a parent cycle."));
       if (id < 1 || id > map.Areas.Count)
-        throw new InvalidOperationException($"Area {areaId} has an ancestor with out-of-range id {id}.");
+        throw new InvalidOperationException(Invariant($"Area {areaId} has an ancestor with out-of-range id {id}."));
       var area = map.Areas[id - 1];
       if (area.Degeneration is { } degeneration) return degeneration;
       id = area.ParentId;
@@ -313,11 +314,11 @@ public static class LevelMapQueries
 
     var value = map.Spaces[spaceId - 1].GetFace(face);
     if (value.BoundaryType >= map.BoundaryTypes.Count)
-      throw new InvalidOperationException($"Face {face} refers to missing boundary type {value.BoundaryType}.");
+      throw new InvalidOperationException(Invariant($"Face {face} refers to missing boundary type {value.BoundaryType}."));
     if ((map.BoundaryTypes[value.BoundaryType].Flags & flag) == 0) return false;
     if (value.Opening == 0) return true;
     if (value.Opening < 0 || value.Opening > map.Openings.Count)
-      throw new InvalidOperationException($"Face {face} refers to missing opening {value.Opening}.");
+      throw new InvalidOperationException(Invariant($"Face {face} refers to missing opening {value.Opening}."));
     return !passes(map.Openings[value.Opening - 1].Kind.GetPasses());
   }
 

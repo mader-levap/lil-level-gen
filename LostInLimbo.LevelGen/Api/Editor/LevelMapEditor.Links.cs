@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -41,7 +42,7 @@ public sealed partial class LevelMapEditor
     if (ObjectLinkRules.KindProblem(Map, spec.Kind, spec.A, spec.B) is { } problem)
       throw new ArgumentException($"Cannot link {spec.A} and {spec.B} ({spec.Kind}): {problem}.", nameof(spec));
     if (FindLink(spec.Kind, spec.A, spec.B) is { } existing)
-      throw new InvalidOperationException($"Link {existing} ({spec.Kind}) already joins {spec.A} and {spec.B}.");
+      throw new InvalidOperationException(Invariant($"Link {existing} ({spec.Kind}) already joins {spec.A} and {spec.B}."));
 
     var link = new LilObjectLink { Id = Map.ObjectLinks.Count + 1, Kind = spec.Kind, A = spec.A, B = spec.B };
     Map.ObjectLinks.Add(link);

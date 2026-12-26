@@ -11,6 +11,7 @@ using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Internal.Generator.Validation;
 using LostInLimbo.LevelGen.Internal.Serialization;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Theme.Validator;
 
@@ -214,7 +215,8 @@ internal sealed class CatalogChecks
   public void CheckVersion(string path, int version)
   {
     if (version != ThmCatalog.CurrentCatalogVersion)
-      Error(EnIssueCode.CatalogVersionUnsupported, path, $"the catalog version is {version}; this library supports {ThmCatalog.CurrentCatalogVersion}.");
+      Error(EnIssueCode.CatalogVersionUnsupported, path,
+        Invariant($"the catalog version is {version}; this library supports {ThmCatalog.CurrentCatalogVersion}."));
   }
 
   /// <summary>
@@ -267,7 +269,7 @@ internal sealed class CatalogChecks
   public static bool IsSameLength(float first, float second) => Math.Abs(first - second) <= MapTolerances.PositionEpsilon;
 
   /// <summary>Text with numbers in the invariant culture.</summary>
-  public static string Text(FormattableString text) => FormattableString.Invariant(text);
+  public static string Text(FormattableString text) => Invariant(text);
 
   #endregion
 }

@@ -9,6 +9,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Serialization;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 
@@ -136,13 +137,14 @@ internal static class MapRules
     if (oneWay && passage.Kind == EnPassageKind.Portal) return null;
     if (!oneWay || passage.Kind is not (EnPassageKind.Door or EnPassageKind.Vent or EnPassageKind.Drop))
       return passableFrom == EnOpeningPass.Both ? null
-        : $"Openings of passage {passage.Id} ({passage.Direction} {passage.Kind}) are passable from both sides.";
+        : Invariant($"Openings of passage {passage.Id} ({passage.Direction} {passage.Kind}) are passable from both sides.");
 
     if (passableFrom == EnOpeningPass.Both)
-      return $"Passage {passage.Id} is one-way, so its opening is passable from the AreaA side only.";
+      return Invariant($"Passage {passage.Id} is one-way, so its opening is passable from the AreaA side only.");
     var side = passableFrom == EnOpeningPass.FromSideA ? EnFaceSide.A : EnFaceSide.B;
     return AreAllCellsUnder(map, space, rect.GetCells(side), passage.AreaA) ? null
-      : $"PassableFrom {passableFrom}: the cells on that side of {rect} are not all under area {passage.AreaA} (AreaA of one-way passage {passage.Id}).";
+      : Invariant($"PassableFrom {passableFrom}: the cells on that side of {rect} are not all under area {passage.AreaA} ") +
+        Invariant($"(AreaA of one-way passage {passage.Id}).");
   }
 
   /// <summary>Whether two portal end rects have matching sizes under a turn (U and V swapped for <c>R90</c> and <c>R270</c>).</summary>
@@ -174,19 +176,19 @@ internal static class MapRules
     {
       var value = space.GetFace(face);
       if (value.Opening != openingId)
-        return $"the faces of {end.Rect} are not covered by one opening (face {face}).";
+        return Invariant($"the faces of {end.Rect} are not covered by one opening (face {face}).");
       if (openingId == 0 && (map.BoundaryTypes[value.BoundaryType].Flags & EnBoundaryFlags.BlocksMovement) != 0)
-        return $"face {face} blocks movement and carries no opening.";
+        return Invariant($"face {face} blocks movement and carries no opening.");
     }
     if (openingId == 0) return null;
 
     var opening = map.Openings[openingId - 1];
     if (!EnumBytes.IsDefined(opening.Kind) || !EnumBytes.IsDefined(opening.PassableFrom)) return null;
     if (opening.Rect != end.Rect)
-      return $"opening {openingId} has rect {opening.Rect}, not the end's rect {end.Rect}.";
+      return Invariant($"opening {openingId} has rect {opening.Rect}, not the end's rect {end.Rect}.");
     if (!opening.Kind.GetPasses().Movement)
-      return $"opening {openingId} is a {opening.Kind}, which doesn't pass movement.";
-    return IsPassableFrom(opening.PassableFrom, end.Side) ? null : $"opening {openingId} is not passable from side {end.Side}.";
+      return Invariant($"opening {openingId} is a {opening.Kind}, which doesn't pass movement.");
+    return IsPassableFrom(opening.PassableFrom, end.Side) ? null : Invariant($"opening {openingId} is not passable from side {end.Side}.");
   }
 
   /// <summary>The first cell on a portal end's side that is solid or unowned, with the reason.</summary>
@@ -199,8 +201,8 @@ internal static class MapRules
     space.ForEachCell(end.Rect.GetCells(end.Side), (cell, value) =>
     {
       if (problem is not null) return;
-      if (value.Fill == EnCellFill.Solid) problem = (cell, $"cell {cell} on the end's side is solid.");
-      else if (space.GetOwner(cell) == 0) problem = (cell, $"cell {cell} on the end's side is not owned.");
+      if (value.Fill == EnCellFill.Solid) problem = (cell, Invariant($"cell {cell} on the end's side is solid."));
+      else if (space.GetOwner(cell) == 0) problem = (cell, Invariant($"cell {cell} on the end's side is not owned."));
     });
     return problem;
   }

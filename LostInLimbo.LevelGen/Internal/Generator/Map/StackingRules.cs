@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Serialization;
 using static LostInLimbo.LevelGen.Internal.Generator.Map.MapText;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 
@@ -48,7 +49,7 @@ internal static class StackingRules
     for (var index = 0; index < surfaces.Count; index++)
     {
       var (min, max, face) = (surfaces[index].Min, surfaces[index].Max, surfaces[index].Face);
-      var name = $"surface {index} ({min}..{max}, face {face})";
+      var name = Invariant($"surface {index} ({min}..{max}, face {face})");
       if (!IsSingleFace(face)) return $"{name} has a face that is not exactly one face";
       if (!CoordinateLimits.IsPositionInLimits(min) || !CoordinateLimits.IsPositionInLimits(max))
         return $"{name} has a corner not finite or outside the coordinate limits";
@@ -57,7 +58,7 @@ internal static class StackingRules
       if (Component(min, across1) == Component(max, across1) || Component(min, across2) == Component(max, across2))
         return $"{name} has an empty standing area";
       if (min.X < boxMin.X || min.Y < boxMin.Y || min.Z < boxMin.Z || max.X > boxMax.X || max.Y > boxMax.Y || max.Z > boxMax.Z)
-        return $"{name} lies outside the type's box {boxMin}..{boxMax}";
+        return Invariant($"{name} lies outside the type's box {boxMin}..{boxMax}");
     }
     return null;
   }
@@ -97,17 +98,17 @@ internal static class StackingRules
   public static string? SupportProblem(LilMap map, LilEntity entity, LilEntityType type)
   {
     var support = map.Entities[entity.Support - 1];
-    if (entity.Support >= entity.Id) return $"its support {entity.Support} has an id not lower than its own";
-    if (support.SpaceId != entity.SpaceId) return $"its support {support.Id} lies in space {support.SpaceId}, not {entity.SpaceId}";
+    if (entity.Support >= entity.Id) return Invariant($"its support {entity.Support} has an id not lower than its own");
+    if (support.SpaceId != entity.SpaceId) return Invariant($"its support {support.Id} lies in space {support.SpaceId}, not {entity.SpaceId}");
     var supportType = support.Type < map.EntityTypes.Count ? map.EntityTypes[support.Type] : null;
     if (supportType is null || (supportType.Occupancy & EnOccupancy.Body) == 0 || supportType.Surfaces is not { Count: > 0 })
-      return $"its support {support.Id} has no Body or no surfaces";
+      return Invariant($"its support {support.Id} has no Body or no surfaces");
     if (entity.Kind == EnEntityKind.Reserve || support.Kind == EnEntityKind.Reserve) return "a Reserve entity neither carries nor is carried";
     if (entity.Mount != EnMount.None) return $"a carried entity has no mount, but it has {entity.Mount}";
     if (type.RestFaces == EnRestFaces.None) return $"its type {type.Id} has no rest faces, so it is never carried";
     if (!EntityFootprint.CanCompute(support, supportType)) return null; // the support's own problems are reported elsewhere
     var supportCells = EntityFootprint.Cells(support, supportType);
-    if (!supportCells.Contains(entity.Anchor)) return $"its anchor {Format(entity.Anchor)} lies outside the footprint of its support {support.Id}";
+    if (!supportCells.Contains(entity.Anchor)) return Invariant($"its anchor {Format(entity.Anchor)} lies outside the footprint of its support {support.Id}");
     return null;
   }
 
@@ -190,17 +191,18 @@ internal static class StackingRules
   public static string? PoseProblem(LilMap map, LilEntity entity, LilEntityType type, LilEntity support, LilEntityType supportType)
   {
     var face = SupportFrame.RestingFace(map, support);
-    if (face == EnRestFaces.None) return $"its support {support.Id} rests on no face (tilted on its mount, or not resting itself), so it carries nothing";
+    if (face == EnRestFaces.None)
+      return Invariant($"its support {support.Id} rests on no face (tilted on its mount, or not resting itself), so it carries nothing");
     var frame = SupportFrame.Frame(support, face);
     if (!HasRestFaceDown(type.RestFaces, entity.Rotation, Quaternion.Inverse(frame)))
-      return $"no rest face ({type.RestFaces}) is turned down onto its support {support.Id}";
+      return Invariant($"no rest face ({type.RestFaces}) is turned down onto its support {support.Id}");
 
     var seat = Seat(entity, type, support, supportType, face, out var atHeight);
     if (seat < 0)
       return atHeight
-        ? $"it rests less than {MinContactFraction:P0} on any surface of its support {support.Id} (resting on {face}) at its height, or pokes out of a " +
-          "compartment"
-        : $"its box bottom is at no surface of its support {support.Id} (resting on {face})";
+        ? Invariant($"it rests less than {MinContactFraction:P0} on any surface of its support {support.Id} (resting on {face}) at its height, or pokes ") +
+          "out of a compartment"
+        : Invariant($"its box bottom is at no surface of its support {support.Id} (resting on {face})");
     if (support.Support == 0) return null;
 
     var up = Vector3.Transform(Vector3.UnitZ, frame);
@@ -210,7 +212,7 @@ internal static class StackingRules
     foreach (var corner in Corners(type.BoxMin, type.BoxMax))
       top = MathF.Max(top, Vector3.Dot(Vector3.Transform(corner, entity.Rotation) + entity.Position, up));
     return top <= cap + MapTolerances.PositionEpsilon ? null
-      : $"its top rises {top - cap:0.###} m above a compartment a support below it stands in";
+      : Invariant($"its top rises {top - cap:0.###} m above a compartment a support below it stands in");
   }
 
   /// <summary>

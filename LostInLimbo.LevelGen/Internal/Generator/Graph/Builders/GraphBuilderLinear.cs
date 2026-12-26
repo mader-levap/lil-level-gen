@@ -8,6 +8,7 @@ using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using LostInLimbo.LevelGen.Internal.Utils.Evals;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Builders;
 
@@ -395,7 +396,7 @@ internal sealed class GraphBuilderLinear(CnfGraphBuilder cnfGraphBuilder) : AGra
     var high = Math.Max(fromIndex, toIndex);
     if (high > MaxPackedEdgeComponent || passage > MaxPackedEdgeComponent)
       throw new InvalidOperationException(
-        $"Edge ({low}, {high}) passage {passage} exceeds the {MaxPackedEdgeComponent} limit of edge-id packing.");
+        Invariant($"Edge ({low}, {high}) passage {passage} exceeds the {MaxPackedEdgeComponent} limit of edge-id packing."));
 
     // Pack pair and passage into one sub-channel, 8 bits each.
     var pairAndPassage = (uint)low | ((long)(uint)high << 8) | ((long)(uint)passage << 16);

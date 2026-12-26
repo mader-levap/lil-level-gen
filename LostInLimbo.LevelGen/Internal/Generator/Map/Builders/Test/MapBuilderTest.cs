@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Test;
 
@@ -31,7 +32,7 @@ internal sealed class MapBuilderTest : AMapBuilder
   /// <inheritdoc/>
   /// <exception cref="InvalidOperationException">Always: this builder creates no areas.</exception>
   public override void ExpandArea(MapBuildContext context, LilMapArea area) =>
-    throw new InvalidOperationException($"The '{BuilderName}' builder creates no areas and cannot expand area {area.Id}.");
+    throw new InvalidOperationException(Invariant($"The '{BuilderName}' builder creates no areas and cannot expand area {area.Id}."));
 
   /// <inheritdoc/>
   public override bool IsComplete(MapBuildContext context) => context.Stats.Steps >= Steps(context);

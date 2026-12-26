@@ -6,6 +6,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -44,7 +45,7 @@ public sealed partial class LevelMapEditor
     GetLiveSpace(spec.SpaceId, nameof(spec));
     var parent = spec.ParentId == 0 ? null : GetLiveArea(spec.ParentId, nameof(spec));
     if (parent is { State: EnAreaState.Finalized or EnAreaState.Building })
-      throw new InvalidOperationException($"Area {parent.Id} is {parent.State}; reset it before adding children.");
+      throw new InvalidOperationException(Invariant($"Area {parent.Id} is {parent.State}; reset it before adding children."));
     CheckDefined(spec.Role, "Area role", nameof(spec));
     CheckTags(spec.Tags, nameof(spec));
     var nodeIds = SortedNodeIds(spec.GraphNodeIds, nameof(spec));
@@ -53,7 +54,7 @@ public sealed partial class LevelMapEditor
     CheckText(spec.Zone, "Zone", nameof(spec));
     CheckText(spec.Builder, "Builder", nameof(spec));
     if (spec.Degeneration is { } degeneration && !MapRules.IsValidDegeneration(degeneration))
-      throw new ArgumentException($"Degeneration {degeneration} must be finite and at least 0.", nameof(spec));
+      throw new ArgumentException(Invariant($"Degeneration {degeneration} must be finite and at least 0."), nameof(spec));
 
     // Everything is checked; from here on the call only writes.
     var tags = new List<int>(spec.Tags.Count);
@@ -107,9 +108,9 @@ public sealed partial class LevelMapEditor
   {
     var area = GetLiveArea(id, nameof(id));
     if (area.State is not (EnAreaState.Planned or EnAreaState.Building))
-      throw new InvalidOperationException($"Area {id} is {area.State}; only a planned or building area can advance.");
+      throw new InvalidOperationException(Invariant($"Area {id} is {area.State}; only a planned or building area can advance."));
     if (HasLiveChildren(area))
-      throw new InvalidOperationException($"Area {id} has live children; only a leaf can advance.");
+      throw new InvalidOperationException(Invariant($"Area {id} has live children; only a leaf can advance."));
     area.State = EnAreaState.Building;
     area.Stage++;
     return area.Stage;
@@ -128,9 +129,9 @@ public sealed partial class LevelMapEditor
   {
     var area = GetLiveArea(id, nameof(id));
     if (area.State is not (EnAreaState.Planned or EnAreaState.Building))
-      throw new InvalidOperationException($"Area {id} is {area.State}; only a planned or building area can be finalized.");
+      throw new InvalidOperationException(Invariant($"Area {id} is {area.State}; only a planned or building area can be finalized."));
     if (HasLiveChildren(area))
-      throw new InvalidOperationException($"Area {id} has live children; only a leaf can be finalized.");
+      throw new InvalidOperationException(Invariant($"Area {id} has live children; only a leaf can be finalized."));
     area.State = EnAreaState.Finalized;
     area.Stage = 0;
   }
@@ -146,7 +147,7 @@ public sealed partial class LevelMapEditor
   {
     var area = GetLiveArea(id, nameof(id));
     if (HasLiveChildren(area))
-      throw new InvalidOperationException($"Area {id} has live children; remove them before resetting it.");
+      throw new InvalidOperationException(Invariant($"Area {id} has live children; remove them before resetting it."));
     area.State = EnAreaState.Planned;
     area.Stage = 0;
   }
@@ -185,9 +186,9 @@ public sealed partial class LevelMapEditor
     {
       var child = GetLiveArea(claim.AreaId, nameof(claims));
       if (child.ParentId != parentId)
-        throw new ArgumentException($"Area {child.Id} is not a child of area {parentId}.", nameof(claims));
+        throw new ArgumentException(Invariant($"Area {child.Id} is not a child of area {parentId}."), nameof(claims));
       if (child.SpaceId != parent.SpaceId)
-        throw new ArgumentException($"Area {child.Id} lies in space {child.SpaceId}, not in its parent's space {parent.SpaceId}.", nameof(claims));
+        throw new ArgumentException(Invariant($"Area {child.Id} lies in space {child.SpaceId}, not in its parent's space {parent.SpaceId}."), nameof(claims));
       CheckLeaf(child);
       CheckBox(claim.Box, nameof(claims));
     }
@@ -323,7 +324,7 @@ public sealed partial class LevelMapEditor
     {
       if (!passage.Removed && (subtreeIds.Contains(passage.AreaA) || subtreeIds.Contains(passage.AreaB)))
         throw new InvalidOperationException(
-          $"Passage {passage.Id} connects areas {passage.AreaA} and {passage.AreaB}, inside the subtree of area {id}; remove it first.");
+          Invariant($"Passage {passage.Id} connects areas {passage.AreaA} and {passage.AreaB}, inside the subtree of area {id}; remove it first."));
     }
 
     // Everything is checked; from here on the call only writes. Free the cells in (space, cell) order.

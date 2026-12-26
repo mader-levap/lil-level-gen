@@ -11,6 +11,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Selection;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
@@ -38,7 +39,7 @@ internal sealed partial class MapCatalogChecks
 
       if (opening.Asset != 0) CheckAsset(opening, space, _map.Strings[opening.Asset], EnIssueSeverity.Error, joined, subjects);
       else if (DefaultOf(opening, ref faces, out var problem) is { } key) CheckAsset(opening, space, key, EnIssueSeverity.Warning, joined, subjects);
-      else _issues.Warn(EnIssueCode.MapOpeningAssetMisfit, $"Opening {opening.Id} ({opening.Kind}) has no Asset, and {problem}.", subjects);
+      else _issues.Warn(EnIssueCode.MapOpeningAssetMisfit, Invariant($"Opening {opening.Id} ({opening.Kind}) has no Asset, and {problem}."), subjects);
     }
   }
 
@@ -83,7 +84,7 @@ internal sealed partial class MapCatalogChecks
     if (!AssetRules.FitsOpening(assets[key], opening.Kind, type.Kind) || !AssetRules.FitsOpening(drawn, opening.Kind, type.Kind))
       Report(EnIssueCode.MapOpeningAssetMisfit, $"its {what} \"{key}\" can't be a {opening.Kind} in a {type.Kind}");
     if (!OpeningFit.FitsDepth(assets, drawn, type.Thickness))
-      Report(EnIssueCode.MapOpeningAssetMisfit, FormattableString.Invariant($"its {what} \"{drawnKey}\" is too deep for a thickness of {type.Thickness} m"));
+      Report(EnIssueCode.MapOpeningAssetMisfit, Invariant($"its {what} \"{drawnKey}\" is too deep for a thickness of {type.Thickness} m"));
 
     if (drawn.Clear is { } clear)
     {
@@ -91,18 +92,20 @@ internal sealed partial class MapCatalogChecks
       var (width, height) = (rect.SizeU - inset.MinU - inset.MaxU, rect.SizeV - inset.MinV - inset.MaxV);
       if (!IsNear(clear.Width, width) || !IsNear(clear.Height, height))
         Report(EnIssueCode.MapOpeningClearDiffers,
-          FormattableString.Invariant($"its Inset leaves {width:0.###} × {height:0.###} m, but its {what} \"{drawnKey}\" is {clear.Width:0.###} × {clear.Height:0.###} m"));
+          Invariant($"its Inset leaves {width:0.###} × {height:0.###} m, but its {what} \"{drawnKey}\" is {clear.Width:0.###} × {clear.Height:0.###} m"));
     }
     if (drawn.Frame is { } frame) CheckFrame(opening, space, OpeningParts.FrameInPlane(frame, isTurned), $"{what} \"{drawnKey}\"", Report);
     if (!IsNear(drawn.FrameProtrusion, opening.FrameProtrusion))
       _issues.Warn(EnIssueCode.MapOpeningProtrusionDiffers,
-        FormattableString.Invariant($"Opening {opening.Id}: its FrameProtrusion is {opening.FrameProtrusion} m, but that of its {what} \"{drawnKey}\" is {drawn.FrameProtrusion} m."), subjects);
+        Invariant($"Opening {opening.Id}: its FrameProtrusion is {opening.FrameProtrusion} m, but that of its {what} \"{drawnKey}\" is {drawn.FrameProtrusion} m."),
+        subjects);
     if (opening.Secret && !Contains(assets[key].Tags, AssetRules.SecretTag))
-      _issues.Warn(EnIssueCode.MapOpeningSecretUntagged, $"Opening {opening.Id}: it is secret, but its {what} \"{key}\" lacks the tag {AssetRules.SecretTag}.", subjects);
+      _issues.Warn(EnIssueCode.MapOpeningSecretUntagged,
+        Invariant($"Opening {opening.Id}: it is secret, but its {what} \"{key}\" lacks the tag {AssetRules.SecretTag}."), subjects);
 
     void Report(EnIssueCode code, string text)
     {
-      var message = $"Opening {opening.Id}: {text}.";
+      var message = Invariant($"Opening {opening.Id}: {text}.");
       if (severity == EnIssueSeverity.Error) _issues.Error(code, message, subjects);
       else _issues.Warn(code, message, subjects);
     }
@@ -126,7 +129,7 @@ internal sealed partial class MapCatalogChecks
     void Add(string edge, float margin, float covered, float width)
     {
       if (margin < covered + width - MapTolerances.PositionEpsilon)
-        narrow.Add(FormattableString.Invariant($"{edge} {margin:0.###} < {covered:0.###} + {width:0.###}"));
+        narrow.Add(Invariant($"{edge} {margin:0.###} < {covered:0.###} + {width:0.###}"));
     }
   }
 
@@ -136,9 +139,10 @@ internal sealed partial class MapCatalogChecks
     if (keyId == 0) return;
     var key = _map.Strings[keyId];
     if (AssetOf(key, EnThmAssetKind.Dressing) is not { } dressing)
-      _issues.Error(EnIssueCode.MapOpeningDressingUnfit, $"Opening {opening.Id}: its {field} \"{key}\" is no dressing asset of the catalog.", subjects);
+      _issues.Error(EnIssueCode.MapOpeningDressingUnfit,
+        Invariant($"Opening {opening.Id}: its {field} \"{key}\" is no dressing asset of the catalog."), subjects);
     else if (!AssetRules.FitsDressing(dressing, opening.Kind))
-      _issues.Error(EnIssueCode.MapOpeningDressingUnfit, $"Opening {opening.Id}: its {field} \"{key}\" can't dress a {opening.Kind}.", subjects);
+      _issues.Error(EnIssueCode.MapOpeningDressingUnfit, Invariant($"Opening {opening.Id}: its {field} \"{key}\" can't dress a {opening.Kind}."), subjects);
   }
 
   /// <summary>The faces of an opening name one dominant side: only that of the first one counts for its asset.</summary>
@@ -149,7 +153,7 @@ internal sealed partial class MapCatalogChecks
     foreach (var at in rect.Faces())
     {
       if (faces.GetFace(at).Dominant == first) continue;
-      _issues.Warn(EnIssueCode.MapOpeningDominantMixed, $"Opening {opening.Id}: its faces name different dominant sides.", subjects);
+      _issues.Warn(EnIssueCode.MapOpeningDominantMixed, Invariant($"Opening {opening.Id}: its faces name different dominant sides."), subjects);
       return;
     }
   }
@@ -164,7 +168,7 @@ internal sealed partial class MapCatalogChecks
       var different = new[] { (a.Asset != b.Asset, "Asset"), (a.Front != b.Front, "Front"), (a.Mirrored != b.Mirrored, "Mirrored") }
         .Where(field => field.Item1).Select(field => field.Item2).ToList();
       if (different.Count > 0)
-        _issues.Warn(EnIssueCode.MapOpeningRowMixed, $"Openings {a.Id} and {b.Id} are joined but differ in {string.Join(", ", different)}.",
+        _issues.Warn(EnIssueCode.MapOpeningRowMixed, Invariant($"Openings {a.Id} and {b.Id} are joined but differ in {string.Join(", ", different)}."),
           LilIssueSubject.Opening(a.Id), LilIssueSubject.Opening(b.Id), LilIssueSubject.ObjectLink(link.Id));
     }
   }

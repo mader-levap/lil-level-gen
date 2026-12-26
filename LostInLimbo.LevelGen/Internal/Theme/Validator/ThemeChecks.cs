@@ -4,6 +4,7 @@ using System.Linq;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
 using static LostInLimbo.LevelGen.Internal.Theme.Validator.CatalogChecks;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Theme.Validator;
 
@@ -62,7 +63,8 @@ internal static class ThemeChecks
     checks.CheckContext(path, subtheme.Context);
     foreach (var zone in subtheme.Zones) checks.Find(path, theme.Zones, zone, "zone");
     if (subtheme.Graph is { } graph && (graph.NodesMin < 1 || graph.NodesMax < graph.NodesMin))
-      checks.Error(EnIssueCode.CatalogGraphHintInvalid, path, $"the node count {graph.NodesMin} to {graph.NodesMax} must start at 1 or more and not end below its start.");
+      checks.Error(EnIssueCode.CatalogGraphHintInvalid, path,
+        Invariant($"the node count {graph.NodesMin} to {graph.NodesMax} must start at 1 or more and not end below its start."));
   }
 
   /// <summary>Check a zone.</summary>
@@ -108,7 +110,7 @@ internal static class ThemeChecks
     for (var index = 0; index < includes.Count; index++)
     {
       var include = includes[index];
-      var path = $"{themePath}/{listName}/{index}";
+      var path = Invariant($"{themePath}/{listName}/{index}");
       var admitted = checks.CheckInclude(path, table, tagsOf, what, include.Keys, include.Tags, include.Exclude, include.Weight);
       checks.CheckDegenerationRange(path, include.MinDegeneration, include.MaxDegeneration);
       foreach (var key in include.Subthemes) checks.Find(path, theme.Subthemes, key, "subtheme");

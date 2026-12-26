@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 
@@ -54,7 +55,7 @@ internal static class ObjectLinkRules
   /// <returns>The reason, or null.</returns>
   public static string? JoinedProblem(LilOpening a, LilOpening b)
   {
-    var name = $"openings {a.Id} and {b.Id}";
+    var name = Invariant($"openings {a.Id} and {b.Id}");
     if (a.SpaceId != b.SpaceId) return $"{name} lie in different spaces";
     if (a.Kind != b.Kind) return $"{name} are of different kinds ({a.Kind}, {b.Kind})";
     if (a.Rect.Axis != b.Rect.Axis || a.Rect.Plane != b.Rect.Plane) return $"{name} lie on different planes";

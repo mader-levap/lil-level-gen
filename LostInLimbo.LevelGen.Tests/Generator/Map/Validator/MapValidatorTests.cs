@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Tests.Helpers;
 using static LostInLimbo.LevelGen.Tests.Generator.Map.Validator.MapValidatorFixtures;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Validator;
 
@@ -407,7 +408,7 @@ public sealed class MapValidatorTests
         var issue = IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapReferenceMissing, field.Holder);
 
         // Assert: The message names field and id.
-        Assert.True(issue.Message == $"{field.Name} {id} does not exist.", $"Id {id}: {issue.Message}");
+        Assert.True(issue.Message == Invariant($"{field.Name} {id} does not exist."), $"Id {id}: {issue.Message}");
       }
 
       // Arrange: A removed object.
@@ -447,7 +448,7 @@ public sealed class MapValidatorTests
 
       // Act/Assert: Reported on the kitchen, naming the field.
       var issue = IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapReferenceMissing, LilIssueSubject.Area(2));
-      Assert.True(issue.Message == $"Area 2 ChildIds {id} does not exist.", $"Message: {issue.Message}");
+      Assert.True(issue.Message == Invariant($"Area 2 ChildIds {id} does not exist."), $"Message: {issue.Message}");
     }
 
     [Fact]
@@ -493,7 +494,7 @@ public sealed class MapValidatorTests
         var issue = IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapStringIdOutOfRange, holder);
 
         // Assert: The message names field and id.
-        Assert.True(issue.Message == $"{name} {id} lies outside the string table ({count} entries).", $"Message: {issue.Message}");
+        Assert.True(issue.Message == Invariant($"{name} {id} lies outside the string table ({count} entries)."), $"Message: {issue.Message}");
       }
     }
 

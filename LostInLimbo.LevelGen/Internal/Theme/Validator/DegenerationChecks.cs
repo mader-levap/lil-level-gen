@@ -4,6 +4,7 @@ using System.Linq;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Theme.Degeneration;
 using static LostInLimbo.LevelGen.Internal.Theme.Validator.CatalogChecks;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Theme.Validator;
 
@@ -33,7 +34,7 @@ internal static class DegenerationChecks
     for (var index = 0; index < includes.Count; index++)
     {
       var include = includes[index];
-      var path = $"{DegenerationPath}/{listName}/{index}";
+      var path = Invariant($"{DegenerationPath}/{listName}/{index}");
       checks.CheckInclude(path, table, tagsOf, what, include.Keys, include.Tags, include.Exclude, include.Weight);
       checks.CheckDegenerationRange(path, include.MinDegeneration, include.MaxDegeneration);
       if (include.MinDegeneration == 0f)

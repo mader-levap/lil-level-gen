@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Internal.Generator.Graph.Meta;
 using LostInLimbo.LevelGen.Internal.Generator.Validation;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Validator;
 
@@ -299,7 +300,7 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
     {
       if (!node.HasEdgeCapacity(degrees[node.Id]))
         _issues.Error(EnIssueCode.NodeOverMaxEdges,
-          $"Node {node.Id} has {degrees[node.Id]} relationships, over its MaxEdges cap of {node.MaxEdges}.",
+          Invariant($"Node {node.Id} has {degrees[node.Id]} relationships, over its MaxEdges cap of {node.MaxEdges}."),
           LilIssueSubject.Node(node.Id));
     }
   }
@@ -548,7 +549,7 @@ internal sealed class GraphValidator(LilGraph? graph, CnfValidGraphOpt options)
     }
 
     if (unreachable.Count > 0)
-      _issues.Error(EnIssueCode.NodesUnreachable, $"{unreachable.Count} node(s) unreachable from start POI.",
+      _issues.Error(EnIssueCode.NodesUnreachable, Invariant($"{unreachable.Count} node(s) unreachable from start POI."),
         unreachable.ToArray());
   }
 

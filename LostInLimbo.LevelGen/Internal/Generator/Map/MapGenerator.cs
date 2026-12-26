@@ -10,6 +10,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 using LostInLimbo.LevelGen.Internal.Generator.Prepass;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 
@@ -116,17 +117,17 @@ internal sealed class MapGenerator
     {
       var name = map.Strings[area.Builder];
       if (_findBuilder(name) is not { } builder)
-        return Fail($"Area {area.Id} names builder '{name}', which is not registered.", area.Id);
+        return Fail(Invariant($"Area {area.Id} names builder '{name}', which is not registered."), area.Id);
 
       var stage = area.Stage;
       map.Revision++;
       builder.ExpandArea(NewContext(StepSeed(area)), area);
       if (!area.Removed && area.State == EnAreaState.Planned)
-        return Fail($"Builder '{name}' left area {area.Id} planned.", area.Id);
+        return Fail(Invariant($"Builder '{name}' left area {area.Id} planned."), area.Id);
       if (!area.Removed && area.State == EnAreaState.Building && area.Stage <= stage)
-        return Fail($"Builder '{name}' made no progress on area {area.Id} (still at stage {area.Stage}).", area.Id);
+        return Fail(Invariant($"Builder '{name}' made no progress on area {area.Id} (still at stage {area.Stage})."), area.Id);
       if (!area.Removed && area.State == EnAreaState.Building && area.Stage >= AMapBuilder.MaxAreaSteps)
-        return Fail($"Builder '{name}' did not finish area {area.Id} within {AMapBuilder.MaxAreaSteps} steps.", area.Id);
+        return Fail(Invariant($"Builder '{name}' did not finish area {area.Id} within {AMapBuilder.MaxAreaSteps} steps."), area.Id);
     }
 
     _world.Stats.Steps++;

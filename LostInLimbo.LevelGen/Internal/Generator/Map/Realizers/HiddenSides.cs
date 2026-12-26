@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 
@@ -158,7 +159,7 @@ internal sealed class HiddenSides
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="box"/> is not the index of a box.</exception>
   public EnPieceSides Of(int box)
   {
-    if (box < 0 || box >= Count) throw new ArgumentOutOfRangeException(nameof(box), box, $"Not a box index ({Count} boxes).");
+    if (box < 0 || box >= Count) throw new ArgumentOutOfRangeException(nameof(box), box, Invariant($"Not a box index ({Count} boxes)."));
     var near = CollectNear(box);
     var sides = 0;
     for (var axis = 0; axis < Axes; axis++)

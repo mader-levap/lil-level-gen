@@ -9,6 +9,7 @@ using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Validation;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -35,7 +36,7 @@ public sealed partial class LevelMapEditor
     GetLiveArea(spec.AreaA, nameof(spec));
     GetLiveArea(spec.AreaB, nameof(spec));
     if (spec.AreaA == spec.AreaB)
-      throw new ArgumentException($"A passage needs two different areas; both are {spec.AreaA}.", nameof(spec));
+      throw new ArgumentException(Invariant($"A passage needs two different areas; both are {spec.AreaA}."), nameof(spec));
     CheckDefined(spec.Kind, "Passage kind", nameof(spec));
     CheckDefined(spec.Direction, "Passage direction", nameof(spec));
     if (!spec.Kind.AllowsDirection(spec.Direction))
@@ -263,12 +264,12 @@ public sealed partial class LevelMapEditor
     var support = GetLive(Map.Entities, supportId, "Entity", nameof(supportId));
     var type = Map.EntityTypes[support.Type];
     if (surfaceIndex < 0 || surfaceIndex >= type.Surfaces.Count)
-      throw new ArgumentOutOfRangeException(nameof(surfaceIndex), surfaceIndex, $"Entity {supportId}'s type has {type.Surfaces.Count} surfaces.");
+      throw new ArgumentOutOfRangeException(nameof(surfaceIndex), surfaceIndex, Invariant($"Entity {supportId}'s type has {type.Surfaces.Count} surfaces."));
     if (!EntityFootprint.CanCompute(support, type))
-      throw new ArgumentException($"Entity {supportId}'s footprint can't be computed.", nameof(supportId));
+      throw new ArgumentException(Invariant($"Entity {supportId}'s footprint can't be computed."), nameof(supportId));
     var root = StackingRules.RootOf(Map, support);
     if (root is null || root.Type >= Map.EntityTypes.Count || !EntityFootprint.CanCompute(root, Map.EntityTypes[root.Type]))
-      throw new ArgumentException($"Entity {supportId}'s root can't be found or its footprint can't be computed.", nameof(supportId));
+      throw new ArgumentException(Invariant($"Entity {supportId}'s root can't be found or its footprint can't be computed."), nameof(supportId));
     return SurfaceHeadroom.Measure(Map, support, root, surfaceIndex);
   }
 
@@ -295,7 +296,7 @@ public sealed partial class LevelMapEditor
       Variant = spec.Variant,
     };
     if (entity.Support != 0 && MapRules.IsPositionPlaced(Map, entity) != true)
-      throw new ArgumentException($"Position {spec.Position} lies outside the carried entity's own footprint.", nameof(spec));
+      throw new ArgumentException(Invariant($"Position {spec.Position} lies outside the carried entity's own footprint."), nameof(spec));
     return entity;
   }
 
@@ -314,7 +315,7 @@ public sealed partial class LevelMapEditor
     if (entity.Mount != EnMount.None && !MapRules.HasSupport(Map, space, entity.Anchor, entity.Mount))
       issues.Error(EnIssueCode.MapEntityMountUnsupported, $"Mount {entity.Mount} of cell {MapText.Format(entity.Anchor)} has no support.", anchor);
     if (entity.PoiId is { } poiId && _poiIds.TryGetValue(poiId, out var poiHolder))
-      issues.Error(EnIssueCode.MapEntityPoiDuplicate, $"POI {poiId} is already realized by live entity {poiHolder}.",
+      issues.Error(EnIssueCode.MapEntityPoiDuplicate, Invariant($"POI {poiId} is already realized by live entity {poiHolder}."),
         LilIssueSubject.Entity(poiHolder), LilIssueSubject.Poi(poiId));
 
     LilEntity? root = null;
@@ -331,7 +332,7 @@ public sealed partial class LevelMapEditor
       if (root is null || !EntityFootprint.CanCompute(support, Map.EntityTypes[support.Type]))
       {
         issues.Error(EnIssueCode.MapEntitySupportInvalid,
-          $"The entity can't be carried: its support {support.Id} is broken, or the chain of supports below it is.", supportSubject);
+          Invariant($"The entity can't be carried: its support {support.Id} is broken, or the chain of supports below it is."), supportSubject);
         return issues.ToResult().Issues;
       }
       if (StackingRules.PoseProblem(Map, entity, type, support, Map.EntityTypes[support.Type]) is { } poseProblem)
@@ -388,7 +389,7 @@ public sealed partial class LevelMapEditor
       }
     }
     foreach (var (holder, cell) in overlaps)
-      issues.Error(EnIssueCode.MapEntityOverlap, $"The entity overlaps live entity {holder} in cell {MapText.Format(cell)}.",
+      issues.Error(EnIssueCode.MapEntityOverlap, Invariant($"The entity overlaps live entity {holder} in cell {MapText.Format(cell)}."),
         LilIssueSubject.Entity(holder), LilIssueSubject.Cell(entity.SpaceId, cell));
   }
 
@@ -402,7 +403,7 @@ public sealed partial class LevelMapEditor
     if (ReservationRules.Of(entity, type) is { } keep)
     {
       foreach (var (id, kind) in FeaturesSpillingInto(space, keep))
-        issues.Error(EnIssueCode.MapEntityHitsFeature, $"Feature {id} ({kind}) would be drawn into the reservation.", LilIssueSubject.Feature(id));
+        issues.Error(EnIssueCode.MapEntityHitsFeature, Invariant($"Feature {id} ({kind}) would be drawn into the reservation."), LilIssueSubject.Feature(id));
       return;
     }
     if (DrawnOverlapRules.Of(Map, entity, type, root) is not { } participant) return;
@@ -410,7 +411,7 @@ public sealed partial class LevelMapEditor
     {
       var feature = Map.Features[id - 1];
       if (FeatureFitRules.DrawnBoxOf(Map, feature) is not { } drawn || !FeatureFitRules.EntityHits(participant, feature, drawn)) continue;
-      issues.Error(EnIssueCode.MapEntityHitsFeature, $"The entity would be drawn into feature {id} ({feature.Kind}).", LilIssueSubject.Feature(id));
+      issues.Error(EnIssueCode.MapEntityHitsFeature, Invariant($"The entity would be drawn into feature {id} ({feature.Kind})."), LilIssueSubject.Feature(id));
     }
   }
 
@@ -430,7 +431,7 @@ public sealed partial class LevelMapEditor
       var otherType = Map.EntityTypes[other.Type];
       if ((otherType.Occupancy & EnOccupancy.Body) == 0 || !EntityFootprint.CanCompute(other, otherType)) continue;
       if (!StackingRules.BoxesOverlap(entity, type, other, otherType)) continue;
-      issues.Error(EnIssueCode.MapEntityStackOverlap, $"The entity overlaps live entity {otherId}, carried by the same root {root.Id}.",
+      issues.Error(EnIssueCode.MapEntityStackOverlap, Invariant($"The entity overlaps live entity {otherId}, carried by the same root {root.Id}."),
         LilIssueSubject.Entity(otherId));
     }
   }
@@ -561,17 +562,17 @@ public sealed partial class LevelMapEditor
     if (!MapRules.IsValidPoiLink(spec.Kind, spec.PoiId))
       throw new ArgumentException("A non-empty PoiId must be set exactly when the kind is Poi.", param);
     if (!MapRules.IsValidVariant(spec.Kind, spec.Variant))
-      throw new ArgumentException($"Variant {spec.Variant} of a {spec.Kind} is not allowed: it must be at least 0, and a Reserve has none.", param);
+      throw new ArgumentException(Invariant($"Variant {spec.Variant} of a {spec.Kind} is not allowed: it must be at least 0, and a Reserve has none."), param);
     if (!CoordinateLimits.IsCellInLimits(spec.Anchor))
-      throw new ArgumentException($"Anchor {spec.Anchor} is outside the coordinate limits.", param);
+      throw new ArgumentException(Invariant($"Anchor {spec.Anchor} is outside the coordinate limits."), param);
     if (!CoordinateLimits.IsPositionInLimits(spec.Position))
-      throw new ArgumentException($"Position {spec.Position} is not finite or outside the coordinate limits.", param);
+      throw new ArgumentException(Invariant($"Position {spec.Position} is not finite or outside the coordinate limits."), param);
     if (!MapRules.IsUnitRotation(spec.Rotation))
-      throw new ArgumentException($"Rotation {spec.Rotation} is not a finite unit quaternion.", param);
+      throw new ArgumentException(Invariant($"Rotation {MapText.Format(spec.Rotation)} is not a finite unit quaternion."), param);
     if (spec.Support == 0 && !MapRules.IsInAnchorBox(spec.Position, spec.Anchor))
-      throw new ArgumentException($"Position {spec.Position} lies outside anchor cell {spec.Anchor}.", param);
+      throw new ArgumentException(Invariant($"Position {spec.Position} lies outside anchor cell {spec.Anchor}."), param);
     if (spec.Mount != EnMount.None && !MapRules.IsOnMountPlane(spec.Position, spec.Anchor, spec.Mount))
-      throw new ArgumentException($"Position {spec.Position} is off the plane of mount {spec.Mount} of cell {spec.Anchor}.", param);
+      throw new ArgumentException(Invariant($"Position {spec.Position} is off the plane of mount {spec.Mount} of cell {spec.Anchor}."), param);
   }
 
   /// <summary>Reject entity type 0 (the "none" entry) or an index outside <see cref="LilMap.EntityTypes"/>.</summary>
@@ -579,7 +580,8 @@ public sealed partial class LevelMapEditor
   {
     if (type == 0 || type >= Map.EntityTypes.Count)
       throw new ArgumentException(
-        $"Entity type {type} does not exist; add it with AddEntityType (the table has {Map.EntityTypes.Count} entries, entry 0 is reserved).", paramName);
+        Invariant($"Entity type {type} does not exist; add it with AddEntityType (the table has {Map.EntityTypes.Count} entries, entry 0 is reserved)."),
+        paramName);
   }
 
   #endregion

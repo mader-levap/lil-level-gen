@@ -11,6 +11,10 @@ indent_size = 2
 max_line_length = 160
 
 [*.cs]
+# Interpolated strings must not depend on the system's culture: wrap them in FormattableString.Invariant
+# (Meziantou.Analyzer, library project only)
+dotnet_diagnostic.MA0076.severity = warning
+
 # DOTNET RULES
 
 # Private instance fields: _camelCase, e.g. _userName

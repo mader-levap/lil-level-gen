@@ -1,3 +1,5 @@
+using static System.FormattableString;
+
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
 /// <summary>
@@ -12,5 +14,5 @@ internal readonly record struct FieldName(string Head, int Id, string Tail)
 {
   /// <summary>The name as messages show it: head, id and tail, separated by spaces.</summary>
   /// <returns>For example "Area 3 SpaceId".</returns>
-  public override string ToString() => $"{Head} {Id} {Tail}";
+  public override string ToString() => Invariant($"{Head} {Id} {Tail}");
 }

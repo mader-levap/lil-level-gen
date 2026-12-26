@@ -8,6 +8,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -55,10 +56,10 @@ public sealed partial class LevelMapEditor
     CheckDefined(spec.Kind, "Opening kind", nameof(spec));
     CheckDefined(spec.PassableFrom, "PassableFrom", nameof(spec));
     if (!spec.Inset.IsValidFor(spec.Rect))
-      throw new ArgumentException($"Inset {spec.Inset} has a negative or non-finite margin, or leaves no clear area in {spec.Rect}.", nameof(spec));
+      throw new ArgumentException(Invariant($"Inset {spec.Inset} has a negative or non-finite margin, or leaves no clear area in {spec.Rect}."), nameof(spec));
     if (!MapRules.IsValidFrameProtrusion(spec.FrameProtrusion))
       throw new ArgumentException(
-        $"FrameProtrusion {spec.FrameProtrusion} must be finite, at least 0 and below {MapRules.MaxFrameProtrusion} m.", nameof(spec));
+        Invariant($"FrameProtrusion {spec.FrameProtrusion} must be finite, at least 0 and below {MapRules.MaxFrameProtrusion} m."), nameof(spec));
     var locks = SortedLocks(spec.Locks, nameof(spec));
     CheckDefined(spec.Front, "Front", nameof(spec));
     CheckText(spec.Asset, "Asset", nameof(spec));
@@ -105,18 +106,18 @@ public sealed partial class LevelMapEditor
     if (!spec.Kind.FitsAxis(rect.Axis))
       throw new InvalidOperationException($"A {spec.Kind} can't lie on {rect.Axis} faces.");
     if (space.Bounds is not { } bounds || !MapRules.IsRectInBounds(rect, bounds))
-      throw new InvalidOperationException($"Rect {rect} lies outside the bounds of space {space.Id} ({space.Bounds?.ToString() ?? "none"}).");
+      throw new InvalidOperationException(Invariant($"Rect {rect} lies outside the bounds of space {space.Id} ({space.Bounds?.ToString() ?? "none"})."));
 
     ushort? boundaryType = null;
     foreach (var face in rect.Faces())
     {
       var value = space.GetFace(face);
       if (value.Opening != 0)
-        throw new InvalidOperationException($"Face {face} is already cut by opening {value.Opening}.");
+        throw new InvalidOperationException(Invariant($"Face {face} is already cut by opening {value.Opening}."));
       if ((Map.BoundaryTypes[value.BoundaryType].Flags & EnBoundaryFlags.BlocksMovement) == 0)
-        throw new InvalidOperationException($"Face {face} has no movement-blocking boundary to cut.");
+        throw new InvalidOperationException(Invariant($"Face {face} has no movement-blocking boundary to cut."));
       if (boundaryType is { } first && first != value.BoundaryType)
-        throw new InvalidOperationException($"The faces of {rect} mix boundary types {first} and {value.BoundaryType}.");
+        throw new InvalidOperationException(Invariant($"The faces of {rect} mix boundary types {first} and {value.BoundaryType}."));
       boundaryType = value.BoundaryType;
     }
   }
@@ -125,7 +126,7 @@ public sealed partial class LevelMapEditor
   private void CheckOpeningForPassage(LilSpace space, LilOpening opening, LilPassage passage)
   {
     if (passage.Secret && !opening.Secret)
-      throw new InvalidOperationException($"Passage {passage.Id} is secret, so its openings must be secret.");
+      throw new InvalidOperationException(Invariant($"Passage {passage.Id} is secret, so its openings must be secret."));
 
     if (MapRules.FindOpeningSideProblem(Map, space, opening.Rect, opening.PassableFrom, passage) is { } problem)
       throw new InvalidOperationException(problem);
@@ -194,7 +195,7 @@ public sealed partial class LevelMapEditor
       foreach (var side in new[] { EnFaceSide.A, EnFaceSide.B })
       {
         if (PortalIndex.TryGetValue(new LilFaceSideRef(opening.SpaceId, face, side), out var end))
-          throw new InvalidOperationException($"Portal {end.PortalId} ({end.End}) lies in opening {opening.Id}; remove the portal first.");
+          throw new InvalidOperationException(Invariant($"Portal {end.PortalId} ({end.End}) lies in opening {opening.Id}; remove the portal first."));
       }
     }
   }

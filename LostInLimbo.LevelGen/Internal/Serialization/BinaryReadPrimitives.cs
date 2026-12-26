@@ -4,6 +4,7 @@ using System.IO;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using static LostInLimbo.LevelGen.Internal.Serialization.WorldBinaryFormat;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Serialization;
 
@@ -60,10 +61,10 @@ internal static class BinaryReadPrimitives
   internal static int ReadCount(BinaryReader reader, string what, int minElementSize)
   {
     var count = reader.ReadInt32();
-    if (count < 0) throw Fail($"the {what} count {count} is negative.");
+    if (count < 0) throw Fail(Invariant($"the {what} count {count} is negative."));
     var remaining = SectionRemaining(reader);
     if (count > remaining / minElementSize)
-      throw Fail($"the {what} count {count} needs at least {(long)count * minElementSize} bytes, but the section has {remaining} left.");
+      throw Fail(Invariant($"the {what} count {count} needs at least {(long)count * minElementSize} bytes, but the section has {remaining} left."));
     return count;
   }
 
@@ -131,7 +132,7 @@ internal static class BinaryReadPrimitives
     var length = Read7BitEncodedLength(reader, what);
     var remaining = SectionRemaining(reader);
     if (length > remaining)
-      throw Fail($"the {what} length {length} exceeds the {remaining} bytes left in the section.");
+      throw Fail(Invariant($"the {what} length {length} exceeds the {remaining} bytes left in the section."));
 
     if (length <= StringChunkSize)
     {
@@ -171,7 +172,7 @@ internal static class BinaryReadPrimitives
       value |= (long)(part & valueMask) << (bitsPerByte * index);
       if ((part & continueFlag) == 0)
       {
-        if (value > int.MaxValue) throw Fail($"the {what} length {value} is too large.");
+        if (value > int.MaxValue) throw Fail(Invariant($"the {what} length {value} is too large."));
         return (int)value;
       }
     }

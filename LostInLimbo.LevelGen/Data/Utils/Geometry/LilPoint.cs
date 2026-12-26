@@ -1,4 +1,5 @@
 using System;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Data.Utils.Geometry;
 
@@ -44,4 +45,9 @@ public readonly record struct LilPoint(int X, int Y, int Z)
       _ => throw new ArgumentOutOfRangeException(nameof(dimension), dimension, "Unknown EnDimension value."),
     };
   }
+
+  /// <summary>Every property by name, with numbers written the same in every culture (this text goes into messages).</summary>
+  /// <returns>The text.</returns>
+  public override string ToString() =>
+    Invariant($"LilPoint {{ X = {X}, Y = {Y}, Z = {Z} }}");
 }

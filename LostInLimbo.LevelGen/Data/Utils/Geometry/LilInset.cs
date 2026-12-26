@@ -1,3 +1,5 @@
+using static System.FormattableString;
+
 namespace LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 /// <summary>
@@ -30,4 +32,9 @@ public readonly record struct LilInset(float MinU, float MinV, float MaxU, float
   {
     return value >= 0f && value < float.PositiveInfinity;
   }
+
+  /// <summary>Every property by name, with numbers written the same in every culture (this text goes into messages).</summary>
+  /// <returns>The text.</returns>
+  public override string ToString() =>
+    Invariant($"LilInset {{ MinU = {MinU}, MinV = {MinV}, MaxU = {MaxU}, MaxV = {MaxV} }}");
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Text.Json;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Serialization;
 
@@ -33,5 +34,5 @@ internal static class VectorJson
   }
 
   /// <summary>The error for a value that isn't such an array.</summary>
-  private static JsonException Bad(int count) => new($"A vector must be an array of {count} finite numbers.");
+  private static JsonException Bad(int count) => new(Invariant($"A vector must be an array of {count} finite numbers."));
 }

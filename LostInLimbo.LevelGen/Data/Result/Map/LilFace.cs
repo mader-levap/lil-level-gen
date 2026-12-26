@@ -1,5 +1,6 @@
 using System;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Data.Result.Map;
 
@@ -57,4 +58,10 @@ public readonly record struct LilFace(ushort BoundaryType, ushort FinishA, ushor
       _ => throw new ArgumentOutOfRangeException(nameof(side), side, "Unknown EnFaceSide value."),
     };
   }
+
+  /// <summary>Every property by name, with numbers written the same in every culture (this text goes into messages).</summary>
+  /// <returns>The text.</returns>
+  public override string ToString() =>
+    Invariant($"LilFace {{ BoundaryType = {BoundaryType}, FinishA = {FinishA}, FinishB = {FinishB}, Opening = {Opening}, ")
+    + Invariant($"Dominant = {Dominant}, IsEmpty = {IsEmpty} }}");
 }

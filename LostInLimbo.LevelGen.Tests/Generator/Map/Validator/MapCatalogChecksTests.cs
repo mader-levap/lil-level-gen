@@ -17,6 +17,7 @@ using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using LostInLimbo.LevelGen.Support.DebugCatalog;
 using LostInLimbo.LevelGen.Tests.Generator.Map.Realizers;
 using LostInLimbo.LevelGen.Tests.Helpers;
+using static System.FormattableString;
 using Catalog = LostInLimbo.LevelGen.Tests.Helpers.TestCatalogs.Realizer;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Validator;
@@ -281,7 +282,8 @@ public sealed class MapCatalogChecksTests
       var higher = max with { Z = max.Z + 0.1f };
 
       // Act/Assert: Another box; another occupancy; a difference within rounding.
-      AssertError(EnIssueCode.MapEntityTypeDiffers, $"Entity type 1 \"{DebugKeys.Chair}\" has the box {min}..{higher}, its asset {min}..{max}.",
+      AssertError(EnIssueCode.MapEntityTypeDiffers,
+        Invariant($"Entity type 1 \"{DebugKeys.Chair}\" has the box {min}..{higher}, its asset {min}..{max}."),
         plan => TypeOf(plan).BoxMax = higher);
       AssertError(EnIssueCode.MapEntityTypeDiffers, $"Entity type 1 \"{DebugKeys.Chair}\" has occupancy Surface, its asset Body.",
         plan => TypeOf(plan).Occupancy = EnOccupancy.Surface);
@@ -291,10 +293,12 @@ public sealed class MapCatalogChecksTests
       foreach (var step in new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ })
       {
         var (low, high) = (min - 0.1f * step, max + 0.1f * step);
-        AssertError(EnIssueCode.MapEntityTypeDiffers, $"Entity type 1 \"{DebugKeys.Chair}\" has the box {min}..{high}, its asset {min}..{max}.",
+        AssertError(EnIssueCode.MapEntityTypeDiffers,
+          Invariant($"Entity type 1 \"{DebugKeys.Chair}\" has the box {min}..{high}, its asset {min}..{max}."),
           plan => TypeOf(plan).BoxMax = high);
         if (step == Vector3.UnitZ) continue;
-        AssertError(EnIssueCode.MapEntityTypeDiffers, $"Entity type 1 \"{DebugKeys.Chair}\" has the box {low}..{max}, its asset {min}..{max}.",
+        AssertError(EnIssueCode.MapEntityTypeDiffers,
+          Invariant($"Entity type 1 \"{DebugKeys.Chair}\" has the box {low}..{max}, its asset {min}..{max}."),
           plan => TypeOf(plan).BoxMin = low);
       }
     }
@@ -329,7 +333,7 @@ public sealed class MapCatalogChecksTests
 
       // Act/Assert: A piece that comes from nothing is named by its place.
       var position = new Vector3(-1.5f, -2.5f, 0.5f);
-      AssertWarning(EnIssueCode.MapPieceAssetUnknown, $"1 piece(s) stand in for something the catalog lacks, first piece 4 (at {position}).",
+      AssertWarning(EnIssueCode.MapPieceAssetUnknown, Invariant($"1 piece(s) stand in for something the catalog lacks, first piece 4 (at {position})."),
         plan => plan.Map.Pieces[4] = new LilPiece { AssetKey = plan.Editor.Intern(DebugKeys.Missing), SpaceId = 1, Position = position });
     }
 

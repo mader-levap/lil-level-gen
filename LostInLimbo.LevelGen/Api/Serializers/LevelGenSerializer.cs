@@ -11,6 +11,7 @@ using LostInLimbo.LevelGen.Data.Theme.Degeneration;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Internal.Serialization;
 using LostInLimbo.LevelGen.Internal.Theme;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Api.Serializers;
 
@@ -351,7 +352,7 @@ public static class LevelGenSerializer
   /// <param name="supportedVersion">The version this library reads and writes.</param>
   /// <returns>The message.</returns>
   private static string VersionProblem(string format, int version, int supportedVersion) =>
-    $"{format} version {version} is different than the supported version {supportedVersion}. " +
+    Invariant($"{format} version {version} is different than the supported version {supportedVersion}. ") +
     $"Update the library or the {format.ToLowerInvariant()} file.";
 
   /// <summary>Copies a part of a theme catalog, which checks its structure and sorts it, then writes it as canonical JSON.</summary>

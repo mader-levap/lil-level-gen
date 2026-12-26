@@ -9,6 +9,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using static LostInLimbo.LevelGen.Internal.Serialization.BinaryWritePrimitives;
 using static LostInLimbo.LevelGen.Internal.Serialization.WorldBinaryFormat;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Serialization;
 
@@ -127,7 +128,7 @@ internal static class MapBinaryWriter
     {
       var item = Require(objects[index], path + " item");
       if (item.Id != index + 1)
-        throw new ArgumentException($"World holds {path}[{index}] with id {item.Id}; ids must be index + 1 ({index + 1}).", WorldParam);
+        throw new ArgumentException(Invariant($"World holds {path}[{index}] with id {item.Id}; ids must be index + 1 ({index + 1})."), WorldParam);
       WriteFlag(writer, item.Removed);
       writeObject(writer, item);
     }
@@ -137,7 +138,7 @@ internal static class MapBinaryWriter
   private static List<T> CheckTable<T>(List<T> table, string path)
   {
     if (table.Count > LilMap.MaxTableCount)
-      throw new ArgumentException($"World holds {path} with {table.Count} entries; at most {LilMap.MaxTableCount} are allowed.", WorldParam);
+      throw new ArgumentException(Invariant($"World holds {path} with {table.Count} entries; at most {LilMap.MaxTableCount} are allowed."), WorldParam);
     return table;
   }
 
@@ -145,16 +146,16 @@ internal static class MapBinaryWriter
   private static void CheckRevisions(LilMap map)
   {
     if (map.Revision < 0)
-      throw new ArgumentException($"World holds map revision {map.Revision}; it must be at least 0.", WorldParam);
+      throw new ArgumentException(Invariant($"World holds map revision {map.Revision}; it must be at least 0."), WorldParam);
     if (map.RealizedRevision < -1 || map.RealizedRevision > map.Revision)
-      throw new ArgumentException($"World holds realized revision {map.RealizedRevision} outside -1..{map.Revision}.", WorldParam);
+      throw new ArgumentException(Invariant($"World holds realized revision {map.RealizedRevision} outside -1..{map.Revision}."), WorldParam);
   }
 
   /// <summary>Checks a table entry's id is its index.</summary>
   private static void CheckTableId(ushort id, int index, string path)
   {
     if (id != index)
-      throw new ArgumentException($"World holds {path}[{index}] with id {id}; table ids must equal the index.", WorldParam);
+      throw new ArgumentException(Invariant($"World holds {path}[{index}] with id {id}; table ids must equal the index."), WorldParam);
   }
 
   #endregion
@@ -327,9 +328,9 @@ internal static class MapBinaryWriter
     foreach (var (key, revision) in revisions)
     {
       if (!ChunkAddressing.IsKeyInLimits(key))
-        throw new ArgumentException($"World holds a revision of chunk {key} in space {space.Id} outside the coordinate limits.", WorldParam);
+        throw new ArgumentException(Invariant($"World holds a revision of chunk {key} in space {space.Id} outside the coordinate limits."), WorldParam);
       if (revision < 0 || revision > mapRevision)
-        throw new ArgumentException($"World holds revision {revision} of chunk {key} in space {space.Id} outside 0..{mapRevision}.", WorldParam);
+        throw new ArgumentException(Invariant($"World holds revision {revision} of chunk {key} in space {space.Id} outside 0..{mapRevision}."), WorldParam);
       WritePoint(writer, key);
       writer.Write(revision);
     }
@@ -364,7 +365,7 @@ internal static class MapBinaryWriter
     {
       if (isDefault(chunk)) continue;
       if (limitProblem(chunk, key) is { } problem)
-        throw new ArgumentException($"World holds a {gridName} chunk {key} in space {spaceId} that {problem}.", WorldParam);
+        throw new ArgumentException(Invariant($"World holds a {gridName} chunk {key} in space {spaceId} that {problem}."), WorldParam);
       chunks.Add((key, chunk));
     }
     writer.Write(chunks.Count);
@@ -392,7 +393,7 @@ internal static class MapBinaryWriter
       var fill = (byte)cell.Fill;
       var shape = (byte)cell.Shape;
       if (!EnumBytes<EnCellFill>.IsDefined(fill) || !EnumBytes<EnCellShape>.IsDefined(shape))
-        throw new ArgumentException($"World holds a cell with undefined fill {fill} or shape {shape} near {chunk.Origin}.", WorldParam);
+        throw new ArgumentException(Invariant($"World holds a cell with undefined fill {fill} or shape {shape} near {chunk.Origin}."), WorldParam);
       var cellBytes = span.Slice(index * CellSize, CellSize);
       cellBytes[0] = fill;
       cellBytes[1] = shape;

@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -51,7 +52,8 @@ public sealed partial class LevelMapEditor
     CheckDefined(spec.Direction, "Direction", nameof(spec));
     if (!MapRules.PortalSizesMatch(spec.From.Rect, spec.To.Rect, spec.Turn))
       throw new ArgumentException(
-        $"End sizes {spec.From.Rect.SizeU}×{spec.From.Rect.SizeV} and {spec.To.Rect.SizeU}×{spec.To.Rect.SizeV} don't match under {spec.Turn}.", nameof(spec));
+        Invariant($"End sizes {spec.From.Rect.SizeU}×{spec.From.Rect.SizeV} and {spec.To.Rect.SizeU}×{spec.To.Rect.SizeV} don't match under {spec.Turn}."),
+        nameof(spec));
     var passage = GetLinkedPassage(spec.PassageId, nameof(spec));
 
     CheckPortalEnd(fromSpace, spec.From, "From");
@@ -88,7 +90,7 @@ public sealed partial class LevelMapEditor
     foreach (var key in end.FaceSides())
     {
       if (PortalIndex.TryGetValue(key, out var used))
-        throw new InvalidOperationException($"{name}: face {key.Face} side {end.Side} is already used by portal {used.PortalId} ({used.End}).");
+        throw new InvalidOperationException(Invariant($"{name}: face {key.Face} side {end.Side} is already used by portal {used.PortalId} ({used.End})."));
     }
     if (MapRules.FindPortalEndCellProblem(space, end) is { } cellProblem)
       throw new InvalidOperationException($"{name}: {cellProblem.Problem}");
@@ -98,12 +100,12 @@ public sealed partial class LevelMapEditor
   private void CheckPortalForPassage(LilPortalSpec spec, LilPassage passage, LilSpace fromSpace, LilSpace toSpace)
   {
     if (spec.Direction != passage.Direction)
-      throw new InvalidOperationException($"The portal is {spec.Direction} but passage {passage.Id} is {passage.Direction}.");
+      throw new InvalidOperationException(Invariant($"The portal is {spec.Direction} but passage {passage.Id} is {passage.Direction}."));
     if (passage.Direction != EnPassageDirection.OneWay) return;
     if (!MapRules.AreAllCellsUnder(Map, fromSpace, spec.From.Rect.GetCells(spec.From.Side), passage.AreaA))
-      throw new InvalidOperationException($"From's side is not all under area {passage.AreaA} (AreaA of one-way passage {passage.Id}).");
+      throw new InvalidOperationException(Invariant($"From's side is not all under area {passage.AreaA} (AreaA of one-way passage {passage.Id})."));
     if (!MapRules.AreAllCellsUnder(Map, toSpace, spec.To.Rect.GetCells(spec.To.Side), passage.AreaB))
-      throw new InvalidOperationException($"To's side is not all under area {passage.AreaB} (AreaB of one-way passage {passage.Id}).");
+      throw new InvalidOperationException(Invariant($"To's side is not all under area {passage.AreaB} (AreaB of one-way passage {passage.Id})."));
   }
 
   /// <summary>Add every face side of an end to the portal index.</summary>
@@ -161,13 +163,13 @@ public sealed partial class LevelMapEditor
     var passage = GetLive(Map.Passages, id, "Passage", nameof(id));
     var problem = PassageRealization.FindProblem(Map, passage);
     if (problem is not null)
-      throw new InvalidOperationException($"Passage {id} ({passage.Kind}) is not realized: {problem}");
+      throw new InvalidOperationException(Invariant($"Passage {id} ({passage.Kind}) is not realized: {problem}"));
     passage.State = EnPassageState.Realized;
   }
 
   /// <summary>Message refusing an element that doesn't fit the kind of a realized passage.</summary>
   private static string DescribeMisfit(LilPassage passage, string problem) =>
-    $"Passage {passage.Id} ({passage.Kind}) is Realized and the new element doesn't fit it: {problem}";
+    Invariant($"Passage {passage.Id} ({passage.Kind}) is Realized and the new element doesn't fit it: {problem}");
 
   #endregion
 }

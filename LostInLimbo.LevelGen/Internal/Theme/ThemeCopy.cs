@@ -6,6 +6,7 @@ using System.Linq;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.Degeneration;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Theme;
 
@@ -122,7 +123,7 @@ internal sealed class ThemeCopy
   public static IReadOnlyList<ThmTheme> All(IEnumerable<ThmTheme> themes, string paramName, ThmAssets? assets = null)
   {
     var copy = new ThemeCopy(paramName, assets);
-    return themes.Select((theme, index) => copy.Theme(copy.Require(theme, $"[{index}]"), $"[{index}]."))
+    return themes.Select((theme, index) => copy.Theme(copy.Require(theme, Invariant($"[{index}]")), Invariant($"[{index}].")))
       .OrderBy(theme => theme.Key, CatalogKeys.Comparer).ThenBy(theme => theme.Key, StringComparer.Ordinal).ToArray();
   }
 
@@ -364,7 +365,7 @@ internal sealed class ThemeCopy
     var result = new T[source.Count];
     for (var index = 0; index < result.Length; index++)
     {
-      var itemPath = $"{path}[{index}]";
+      var itemPath = Invariant($"{path}[{index}]");
       result[index] = copy(Require(source[index], itemPath), itemPath);
     }
     return Array.AsReadOnly(result);

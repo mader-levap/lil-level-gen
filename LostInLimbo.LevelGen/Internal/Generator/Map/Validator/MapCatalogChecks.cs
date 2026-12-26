@@ -15,6 +15,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Validation;
 using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using static LostInLimbo.LevelGen.Internal.Generator.Map.MapText;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
@@ -95,7 +96,7 @@ internal sealed partial class MapCatalogChecks
       if (ThmPath.Of(_map, ids) is not { } path)
       {
         if (area.Role != EnAreaRole.Reserved && !parents.Contains(area.Id))
-          _issues.Error(EnIssueCode.MapAreaThemeMissing, $"Area {area.Id} has no theme, and neither has any area above it.", subject);
+          _issues.Error(EnIssueCode.MapAreaThemeMissing, Invariant($"Area {area.Id} has no theme, and neither has any area above it."), subject);
         continue;
       }
       if (!_catalog.Themes.TryGetValue(path.Theme, out var theme))
@@ -109,13 +110,13 @@ internal sealed partial class MapCatalogChecks
       if (path.Zone is not { } zone || !theme.Zones.ContainsKey(zone)) Unknown("zone", _map.Strings[area.Zone], $"theme \"{path.Theme}\" has none of that key");
       else if (path.Subtheme is null && theme.Subthemes.Count > 0)
         _issues.Error(EnIssueCode.MapAreaZoneNotAllowed,
-          $"Area {area.Id} has zone \"{zone}\" without a subtheme, but theme \"{path.Theme}\" has subthemes.", subject);
+          Invariant($"Area {area.Id} has zone \"{zone}\" without a subtheme, but theme \"{path.Theme}\" has subthemes."), subject);
       else if (path.Subtheme is not null && hasSubtheme && theme.Subthemes[path.Subtheme].Zones is { Count: > 0 } allowed && !Contains(allowed, zone))
         _issues.Error(EnIssueCode.MapAreaZoneNotAllowed,
-          $"Area {area.Id} has zone \"{zone}\", which subtheme \"{path.Subtheme}\" of theme \"{path.Theme}\" doesn't allow.", subject);
+          Invariant($"Area {area.Id} has zone \"{zone}\", which subtheme \"{path.Subtheme}\" of theme \"{path.Theme}\" doesn't allow."), subject);
 
       void Unknown(string what, string key, string why) =>
-        _issues.Error(EnIssueCode.MapAreaThemeUnknown, $"Area {area.Id} has {what} \"{key}\", but {why}.", subject);
+        _issues.Error(EnIssueCode.MapAreaThemeUnknown, Invariant($"Area {area.Id} has {what} \"{key}\", but {why}."), subject);
     }
   }
 
@@ -149,7 +150,7 @@ internal sealed partial class MapCatalogChecks
     {
       var key = _map.Strings[_map.Finishes[index].Key];
       if (!_catalog.Assets.Materials.ContainsKey(key))
-        _issues.Error(EnIssueCode.MapFinishUnknown, $"Finish {index} \"{key}\" is no material of the catalog.", LilIssueSubject.Finish(index));
+        _issues.Error(EnIssueCode.MapFinishUnknown, Invariant($"Finish {index} \"{key}\" is no material of the catalog."), LilIssueSubject.Finish(index));
     }
   }
 
@@ -169,7 +170,7 @@ internal sealed partial class MapCatalogChecks
           var at = chunk.FaceRefAt(index);
           if (PathAt(ref cells, at.GetCell(side)) is null)
             _issues.Warn(EnIssueCode.MapFaceDominantWithoutTheme,
-              $"Face {Describe(at)} of space {space.Id} names side {side} as dominant, but no theme is there.", LilIssueSubject.Face(space.Id, at));
+              Invariant($"Face {Describe(at)} of space {space.Id} names side {side} as dominant, but no theme is there."), LilIssueSubject.Face(space.Id, at));
         }
       }
     }
@@ -195,7 +196,8 @@ internal sealed partial class MapCatalogChecks
       if (seen.Add(entity.Type)) CheckEntityType(entity, type, key, asset);
       if (asset is not null && entity.Variant is { } variant && variant > asset.Variants.Count)
         _issues.Error(EnIssueCode.MapEntityVariantUnknown,
-          $"Entity {entity.Id} has Variant {variant}, but \"{key}\" has {asset.Variants.Count} besides its base look 0.", LilIssueSubject.Entity(entity.Id));
+          Invariant($"Entity {entity.Id} has Variant {variant}, but \"{key}\" has {asset.Variants.Count} besides its base look 0."),
+          LilIssueSubject.Entity(entity.Id));
     }
   }
 
@@ -205,13 +207,14 @@ internal sealed partial class MapCatalogChecks
     LilIssueSubject[] subjects = [LilIssueSubject.EntityType(entity.Type), LilIssueSubject.Entity(entity.Id)];
     if (asset is null)
     {
-      _issues.Error(EnIssueCode.MapEntityTypeNotInCatalog, $"Entity type {entity.Type} \"{key}\" (first used by entity {entity.Id}) is no entity asset of the catalog.",
+      _issues.Error(EnIssueCode.MapEntityTypeNotInCatalog,
+        Invariant($"Entity type {entity.Type} \"{key}\" (first used by entity {entity.Id}) is no entity asset of the catalog."),
         subjects);
       return;
     }
     if (asset.BoxMin is not { } min || asset.BoxMax is not { } max || !IsNear(type.BoxMin, min) || !IsNear(type.BoxMax, max))
       _issues.Error(EnIssueCode.MapEntityTypeDiffers,
-        $"Entity type {entity.Type} \"{key}\" has the box {type.BoxMin}..{type.BoxMax}, its asset {asset.BoxMin}..{asset.BoxMax}.", subjects);
+        Invariant($"Entity type {entity.Type} \"{key}\" has the box {type.BoxMin}..{type.BoxMax}, its asset {asset.BoxMin}..{asset.BoxMax}."), subjects);
     if (asset.Occupancy != type.Occupancy)
       _issues.Error(EnIssueCode.MapEntityTypeDiffers, $"Entity type {entity.Type} \"{key}\" has occupancy {type.Occupancy}, its asset {asset.Occupancy}.", subjects);
   }
@@ -239,10 +242,11 @@ internal sealed partial class MapCatalogChecks
       var (first, count) = used[id];
       var key = _map.Strings[id];
       if (CatalogKeys.AreEqual(key, DebugKeys.Missing))
-        _issues.Warn(EnIssueCode.MapPieceAssetUnknown, $"{count} piece(s) stand in for something the catalog lacks, first piece {first} ({SourceOf(_map.Pieces[first])}).",
+        _issues.Warn(EnIssueCode.MapPieceAssetUnknown,
+          Invariant($"{count} piece(s) stand in for something the catalog lacks, first piece {first} ({SourceOf(_map.Pieces[first])})."),
           LilIssueSubject.Piece(first));
       else if (!_catalog.Assets.Assets.ContainsKey(key) && !IsReportedType(_map.Pieces[first], id))
-        _issues.Error(EnIssueCode.MapPieceAssetUnknown, $"{count} piece(s) show \"{key}\", which is no asset of the catalog, first piece {first}.",
+        _issues.Error(EnIssueCode.MapPieceAssetUnknown, Invariant($"{count} piece(s) show \"{key}\", which is no asset of the catalog, first piece {first}."),
           LilIssueSubject.Piece(first));
     }
   }
@@ -250,9 +254,9 @@ internal sealed partial class MapCatalogChecks
   /// <summary>What a piece comes from, for messages.</summary>
   private static string SourceOf(LilPiece piece) => piece.Source switch
   {
-    { Kind: EnPieceSource.Faces, Rect: { } rect } => $"on faces {rect.Axis} {rect.Plane} at ({rect.MinU}, {rect.MinV})",
-    { Id: not 0 } source => $"of {source.Kind} {source.Id}",
-    _ => $"at {piece.Position}",
+    { Kind: EnPieceSource.Faces, Rect: { } rect } => Invariant($"on faces {rect.Axis} {rect.Plane} at ({rect.MinU}, {rect.MinV})"),
+    { Id: not 0 } source => Invariant($"of {source.Kind} {source.Id}"),
+    _ => Invariant($"at {piece.Position}"),
   };
 
   /// <summary>Whether a piece shows the type of its entity.</summary>

@@ -10,6 +10,7 @@ using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Theme;
 using static LostInLimbo.LevelGen.Internal.Serialization.WorldBinaryFormat;
 using static LostInLimbo.LevelGen.Internal.Serialization.BinaryReadPrimitives;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Serialization;
 
@@ -104,10 +105,10 @@ internal static class WorldBinaryReader
     }
 
     var length = reader.ReadInt32();
-    if (length < 0) throw Fail($"section {expected} has a negative length {length}.");
+    if (length < 0) throw Fail(Invariant($"section {expected} has a negative length {length}."));
     var stream = reader.BaseStream;
     if (stream.CanSeek && length > stream.Length - stream.Position)
-      throw Fail($"section {expected} declares {length} bytes, but only {stream.Length - stream.Position} remain.");
+      throw Fail(Invariant($"section {expected} declares {length} bytes, but only {stream.Length - stream.Position} remain."));
 
     using var bounded = new BoundedReadStream(reader.BaseStream, length);
     using var payload = new BinaryReader(bounded, Utf8, leaveOpen: true);
@@ -122,7 +123,7 @@ internal static class WorldBinaryReader
     }
 
     if (bounded.Remaining != 0)
-      throw Fail($"section {expected} has {bounded.Remaining} unread bytes; its length does not match its content.");
+      throw Fail(Invariant($"section {expected} has {bounded.Remaining} unread bytes; its length does not match its content."));
   }
 
   /// <summary>Reads one optional JSON object of the meta section.</summary>

@@ -1,3 +1,5 @@
+using static System.FormattableString;
+
 namespace LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 /// <summary>
@@ -109,4 +111,10 @@ public readonly record struct LilFaceRect(EnDimension Axis, int Plane, int MinU,
   {
     return min >= CoordinateLimits.MinCell && (long)min + size <= CoordinateLimits.MaxCoordinate;
   }
+
+  /// <summary>Every property by name, with numbers written the same in every culture (this text goes into messages).</summary>
+  /// <returns>The text.</returns>
+  public override string ToString() =>
+    Invariant($"LilFaceRect {{ Axis = {Axis}, Plane = {Plane}, MinU = {MinU}, MinV = {MinV}, SizeU = {SizeU}, SizeV = {SizeV}, MaxU = {MaxU}, ")
+    + Invariant($"MaxV = {MaxV}, Count = {Count}, IsValid = {IsValid}, IsWithinLimits = {IsWithinLimits} }}");
 }

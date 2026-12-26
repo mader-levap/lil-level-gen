@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Data.Utils.Geometry;
 
@@ -91,4 +92,9 @@ public readonly record struct LilBox(LilPoint Min, LilPoint Size)
   {
     return min >= -CoordinateLimits.MaxCoordinate && (long)min + size <= CoordinateLimits.MaxCoordinate;
   }
+
+  /// <summary>Every property by name, with numbers written the same in every culture (this text goes into messages).</summary>
+  /// <returns>The text.</returns>
+  public override string ToString() =>
+    Invariant($"LilBox {{ Min = {Min}, Size = {Size}, Max = {Max}, Volume = {Volume}, IsValid = {IsValid}, IsWithinLimits = {IsWithinLimits} }}");
 }

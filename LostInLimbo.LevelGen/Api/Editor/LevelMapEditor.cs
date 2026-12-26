@@ -12,6 +12,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Serialization;
 using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Utils;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -193,14 +194,14 @@ public sealed partial class LevelMapEditor
     if (!MapRules.IsValidBoundaryFlags(spec.Flags, isEntryZero: false))
       throw new ArgumentException($"Boundary flags {spec.Flags} use undefined bits.", nameof(spec));
     if (!MapRules.IsValidBoundaryThickness(spec.Thickness, isEntryZero: false))
-      throw new ArgumentException($"Boundary thickness {spec.Thickness} must be finite, greater than 0 and less than 1 m.", nameof(spec));
+      throw new ArgumentException(Invariant($"Boundary thickness {spec.Thickness} must be finite, greater than 0 and less than 1 m."), nameof(spec));
 
     if (_boundaryTypesByKey.TryGetValue(spec.Key, out var existing))
     {
       var entry = Map.BoundaryTypes[existing];
       if (entry.Kind == spec.Kind && entry.Flags == spec.Flags && entry.Thickness.Equals(spec.Thickness)) return existing;
       throw new InvalidOperationException(
-        $"Boundary type \"{spec.Key}\" already exists with different fields (kind {entry.Kind}, flags {entry.Flags}, thickness {entry.Thickness}).");
+        Invariant($"Boundary type \"{spec.Key}\" already exists with different fields (kind {entry.Kind}, flags {entry.Flags}, thickness {entry.Thickness})."));
     }
 
     CheckTableRoom(Map.BoundaryTypes.Count, "boundary type");
@@ -259,15 +260,15 @@ public sealed partial class LevelMapEditor
       throw new ArgumentException($"Occupancy {spec.Occupancy} uses undefined bits.", nameof(spec));
     if (!MapRules.IsValidEntityTypeBox(spec.BoxMin, spec.BoxMax, spec.Occupancy, isEntryZero: false))
       throw new ArgumentException(
-        $"Entity type box {spec.BoxMin}..{spec.BoxMax} is invalid: corners must be finite and within the coordinate limits, min at most max on every axis, " +
-          "and a Body box needs volume.",
+        Invariant($"Entity type box {spec.BoxMin}..{spec.BoxMax} is invalid: corners must be finite and within the coordinate limits, min at most max ") +
+          "on every axis, and a Body box needs volume.",
         nameof(spec));
     var innerMin = spec.InnerMin ?? spec.BoxMin;
     var innerMax = spec.InnerMax ?? spec.BoxMax;
     if (!MapRules.IsValidInnerBox(spec.BoxMin, spec.BoxMax, innerMin, innerMax, isEntryZero: false))
       throw new ArgumentException(
-        $"Entity type inner box {innerMin}..{innerMax} is invalid: corners must be finite, min at most max on every axis, and within the box " +
-          $"{spec.BoxMin}..{spec.BoxMax}.",
+        Invariant($"Entity type inner box {innerMin}..{innerMax} is invalid: corners must be finite, min at most max on every axis, and within the box ") +
+          Invariant($"{spec.BoxMin}..{spec.BoxMax}."),
         nameof(spec));
     if (spec.Surfaces is null) throw new ArgumentException("Surfaces is null; use an empty list for none.", nameof(spec));
     if (StackingRules.TypeProblem(spec.BoxMin, spec.BoxMax, spec.Occupancy, spec.Surfaces, spec.RestFaces, isEntryZero: false) is { } problem)
@@ -281,8 +282,8 @@ public sealed partial class LevelMapEditor
         && entry.RestFaces == spec.RestFaces && entry.Surfaces.SequenceEqual(spec.Surfaces))
         return existing;
       throw new InvalidOperationException(
-        $"Entity type \"{spec.Key}\" already exists with different fields (box {entry.BoxMin}..{entry.BoxMax}, inner {entry.InnerMin}..{entry.InnerMax}, " +
-          $"occupancy {entry.Occupancy}, {entry.Surfaces.Count} surface(s), rest faces {entry.RestFaces}).");
+        Invariant($"Entity type \"{spec.Key}\" already exists with different fields (box {entry.BoxMin}..{entry.BoxMax}, ") +
+          Invariant($"inner {entry.InnerMin}..{entry.InnerMax}, occupancy {entry.Occupancy}, {entry.Surfaces.Count} surface(s), rest faces {entry.RestFaces})."));
     }
 
     CheckTableRoom(Map.EntityTypes.Count, "entity type");
@@ -343,22 +344,22 @@ public sealed partial class LevelMapEditor
   /// <summary>Reject an invalid box or one outside the coordinate limits; <paramref name="what"/> names it in the message.</summary>
   private static void CheckBox(LilBox box, string paramName, string what = "Box")
   {
-    if (!box.IsWithinLimits) throw new ArgumentException($"{what} {box} is invalid or outside the coordinate limits.", paramName);
+    if (!box.IsWithinLimits) throw new ArgumentException(Invariant($"{what} {box} is invalid or outside the coordinate limits."), paramName);
   }
 
   /// <summary>Reject an invalid face rect or one outside the coordinate limits; <paramref name="what"/> names it in the message.</summary>
   private static void CheckRect(LilFaceRect rect, string paramName, string what = "Rect")
   {
-    if (!rect.IsWithinLimits) throw new ArgumentException($"{what} {rect} is invalid or outside the coordinate limits.", paramName);
+    if (!rect.IsWithinLimits) throw new ArgumentException(Invariant($"{what} {rect} is invalid or outside the coordinate limits."), paramName);
   }
 
   /// <summary>Get a live object of a list by id.</summary>
   /// <exception cref="ArgumentException">No such object, or it is removed.</exception>
   private static T GetLive<T>(List<T> objects, int id, string what, string paramName) where T : IMapObject
   {
-    if (id <= 0 || id > objects.Count) throw new ArgumentException($"{what} {id} does not exist.", paramName);
+    if (id <= 0 || id > objects.Count) throw new ArgumentException(Invariant($"{what} {id} does not exist."), paramName);
     var item = objects[id - 1];
-    if (item.Removed) throw new ArgumentException($"{what} {id} is removed.", paramName);
+    if (item.Removed) throw new ArgumentException(Invariant($"{what} {id} is removed."), paramName);
     return item;
   }
 
@@ -377,7 +378,7 @@ public sealed partial class LevelMapEditor
   private void CheckLeaf(LilMapArea area)
   {
     if (HasLiveChildren(area))
-      throw new InvalidOperationException($"Area {area.Id} has live children; only leaves own cells.");
+      throw new InvalidOperationException(Invariant($"Area {area.Id} has live children; only leaves own cells."));
   }
 
   /// <summary>Intern an optional string; <see langword="null"/> or empty gives 0.</summary>
@@ -421,7 +422,7 @@ public sealed partial class LevelMapEditor
   private static void CheckTableRoom(int count, string what)
   {
     if (count >= LilMap.MaxTableCount)
-      throw new InvalidOperationException($"The {what} table is full ({LilMap.MaxTableCount} entries).");
+      throw new InvalidOperationException(Invariant($"The {what} table is full ({LilMap.MaxTableCount} entries)."));
   }
 
   /// <summary>The live passage whose list (picked by <paramref name="listOf"/>) holds an id; the lowest id wins.</summary>

@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Api.Map;
 
@@ -97,7 +98,7 @@ public static class EntityFootprint
     CheckInput(entity, type);
     if (entity.Support != 0)
       throw new ArgumentException(
-        $"Entity {entity.Id} is carried by entity {entity.Support}; its slots depend on its root, so pass the root too.", nameof(entity));
+        Invariant($"Entity {entity.Id} is carried by entity {entity.Support}; its slots depend on its root, so pass the root too."), nameof(entity));
     return ComputeSlots(entity, type);
   }
 
@@ -122,10 +123,11 @@ public static class EntityFootprint
     if (root == null) throw new ArgumentNullException(nameof(root));
     if (rootType == null) throw new ArgumentNullException(nameof(rootType));
     if (FindInputProblem(root, rootType) is { } problem) throw new ArgumentException(problem.Message, nameof(root));
-    if (entity.Support == 0) throw new ArgumentException($"Entity {entity.Id} is not carried; use the overload without a root.", nameof(entity));
-    if (root.Support != 0) throw new ArgumentException($"Root entity {root.Id} is itself carried; the root stands on the grid.", nameof(root));
+    if (entity.Support == 0) throw new ArgumentException(Invariant($"Entity {entity.Id} is not carried; use the overload without a root."), nameof(entity));
+    if (root.Support != 0) throw new ArgumentException(Invariant($"Root entity {root.Id} is itself carried; the root stands on the grid."), nameof(root));
     if (root.SpaceId != entity.SpaceId)
-      throw new ArgumentException($"Root entity {root.Id} lies in space {root.SpaceId}, entity {entity.Id} in space {entity.SpaceId}.", nameof(root));
+      throw new ArgumentException(
+        Invariant($"Root entity {root.Id} lies in space {root.SpaceId}, entity {entity.Id} in space {entity.SpaceId}."), nameof(root));
 
     var rootCells = ComputeCells(root, ComputeWorldBox(root, rootType));
     var slots = ComputeSlots(entity, type);
@@ -203,14 +205,14 @@ public static class EntityFootprint
   {
     var position = entity.Position;
     if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z))
-      return ($"Entity {entity.Id} has a non-finite position {position}.", nameof(entity));
+      return (Invariant($"Entity {entity.Id} has a non-finite position {position}."), nameof(entity));
     var rotation = entity.Rotation;
     if (!float.IsFinite(rotation.X) || !float.IsFinite(rotation.Y) || !float.IsFinite(rotation.Z) || !float.IsFinite(rotation.W))
-      return ($"Entity {entity.Id} has a non-finite rotation {rotation}.", nameof(entity));
+      return (Invariant($"Entity {entity.Id} has a non-finite rotation {MapText.Format(rotation)}."), nameof(entity));
     if (!MapRules.IsValidOccupancy(type.Occupancy, isEntryZero: false))
       return ($"Entity type {type.Id} has invalid occupancy {type.Occupancy}.", nameof(type));
     if (!MapRules.IsValidEntityTypeBox(type.BoxMin, type.BoxMax, type.Occupancy, isEntryZero: false))
-      return ($"Entity type {type.Id} has an invalid box {type.BoxMin}..{type.BoxMax}.", nameof(type));
+      return (Invariant($"Entity type {type.Id} has an invalid box {type.BoxMin}..{type.BoxMax}."), nameof(type));
     return null;
   }
 

@@ -11,6 +11,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
 using LostInLimbo.LevelGen.Internal.Generator.Validation;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -153,8 +154,8 @@ public sealed partial class LevelMapEditor
       throw new ArgumentException($"The {spec.Kind} has an invalid {MapText.DescribeOuter(feature)}.", nameof(spec));
     if (!MapRules.IsValidFeatureInner(feature))
       throw new ArgumentException(
-        $"Feature inner box {feature.InnerMin}..{feature.InnerMax} is invalid: corners must be finite, min at most max on every axis, and within the outer " +
-          $"box {outerMin}..{outerMax}.",
+        Invariant($"Feature inner box {feature.InnerMin}..{feature.InnerMax} is invalid: corners must be finite, min at most max on every axis, and ") +
+          Invariant($"within the outer box {outerMin}..{outerMax}."),
         nameof(spec));
     return (space, feature, passage);
   }
@@ -206,7 +207,7 @@ public sealed partial class LevelMapEditor
       break;
     }
     if (FirstOpeningInside(space, feature.Box) is var (opening, face))
-      issues.Error(EnIssueCode.MapFeatureInnerFaceNotEmpty, $"Opening {opening} has face {MapText.Describe(face)} inside the feature's box.",
+      issues.Error(EnIssueCode.MapFeatureInnerFaceNotEmpty, Invariant($"Opening {opening} has face {MapText.Describe(face)} inside the feature's box."),
         LilIssueSubject.Opening(opening), LilIssueSubject.Face(space.Id, face));
 
     if (feature.Mount == EnMount.None) return;
@@ -256,7 +257,8 @@ public sealed partial class LevelMapEditor
     {
       var other = Map.Features[id - 1];
       if (FeatureFitRules.DrawnBoxOf(Map, other) is { } otherDrawn && FeatureFitRules.BoxesOverlap(drawn, otherDrawn))
-        issues.Error(EnIssueCode.MapFeatureHitsFeature, $"The {feature.Kind} would be drawn into feature {id} ({other.Kind}).", LilIssueSubject.Feature(id));
+        issues.Error(EnIssueCode.MapFeatureHitsFeature,
+          Invariant($"The {feature.Kind} would be drawn into feature {id} ({other.Kind})."), LilIssueSubject.Feature(id));
     }
 
     // Entities and reservations in one ascending list: (id, whether a reservation).
@@ -278,7 +280,9 @@ public sealed partial class LevelMapEditor
     }
     foreach (var (id, isReservation) in hits)
       issues.Error(EnIssueCode.MapEntityHitsFeature,
-        isReservation ? $"The {feature.Kind} would be drawn into reservation {id}." : $"The {feature.Kind} would be drawn into live entity {id}.",
+        isReservation
+          ? Invariant($"The {feature.Kind} would be drawn into reservation {id}.")
+          : Invariant($"The {feature.Kind} would be drawn into live entity {id}."),
         LilIssueSubject.Entity(id));
   }
 

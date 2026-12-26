@@ -10,6 +10,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using static LostInLimbo.LevelGen.Internal.Serialization.BinaryReadPrimitives;
 using static LostInLimbo.LevelGen.Internal.Serialization.WorldBinaryFormat;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Serialization;
 
@@ -95,10 +96,10 @@ internal static class MapBinaryReader
     map.Pieces = ReadList(reader, "piece", MinPieceSize, ReadPiece);
     map.Degeneration = reader.ReadSingle();
     map.Revision = reader.ReadInt64();
-    if (map.Revision < 0) throw Fail($"map revision {map.Revision} is negative.");
+    if (map.Revision < 0) throw Fail(Invariant($"map revision {map.Revision} is negative."));
     map.RealizedRevision = reader.ReadInt64();
     if (map.RealizedRevision < -1 || map.RealizedRevision > map.Revision)
-      throw Fail($"realized revision {map.RealizedRevision} is outside -1..{map.Revision}.");
+      throw Fail(Invariant($"realized revision {map.RealizedRevision} is outside -1..{map.Revision}."));
 
     var buffer = new byte[GeometryBodySize];
     foreach (var space in map.Spaces) ReadGrids(reader, space, buffer, map.Revision);
@@ -128,7 +129,7 @@ internal static class MapBinaryReader
   private static int ReadTableCount(BinaryReader reader, string what, int entrySize)
   {
     var count = ReadCount(reader, what, entrySize);
-    if (count > LilMap.MaxTableCount) throw Fail($"the {what} table has {count} entries; at most {LilMap.MaxTableCount} are allowed.");
+    if (count > LilMap.MaxTableCount) throw Fail(Invariant($"the {what} table has {count} entries; at most {LilMap.MaxTableCount} are allowed."));
     return count;
   }
 
@@ -341,7 +342,7 @@ internal static class MapBinaryReader
       var key = ReadChunkKey(reader, ref previous, "chunk revision");
       var revision = reader.ReadInt64();
       if (revision < 0 || revision > mapRevision)
-        throw Fail($"chunk revision {revision} of chunk {key} in space {space.Id} is outside 0..{mapRevision}.");
+        throw Fail(Invariant($"chunk revision {revision} of chunk {key} in space {space.Id} is outside 0..{mapRevision}."));
       space.ChunkRevisions.Add(key, revision);
     }
   }
@@ -383,8 +384,8 @@ internal static class MapBinaryReader
       ReadExactly(reader, body);
       var chunk = grid.GetOrCreate(key);
       decode(body, chunk);
-      if (isDefault(chunk)) throw Fail($"{gridName} chunk {key} of space {spaceId} holds {defaultContent}.");
-      if (limitProblem(chunk, key) is { } problem) throw Fail($"{gridName} chunk {key} of space {spaceId} {problem}.");
+      if (isDefault(chunk)) throw Fail(Invariant($"{gridName} chunk {key} of space {spaceId} holds {defaultContent}."));
+      if (limitProblem(chunk, key) is { } problem) throw Fail(Invariant($"{gridName} chunk {key} of space {spaceId} {problem}."));
     }
   }
 
@@ -401,9 +402,9 @@ internal static class MapBinaryReader
   {
     var key = ReadPoint(reader);
     if (!ChunkAddressing.IsKeyInLimits(key))
-      throw Fail($"{grid} chunk key {key} lies outside the coordinate limits.");
+      throw Fail(Invariant($"{grid} chunk key {key} lies outside the coordinate limits."));
     if (previous is { } last && ChunkAddressing.KeyComparer.Compare(last, key) >= 0)
-      throw Fail($"{grid} chunk key {key} does not follow {last} in (Z, Y, X) order.");
+      throw Fail(Invariant($"{grid} chunk key {key} does not follow {last} in (Z, Y, X) order."));
     previous = key;
     return key;
   }

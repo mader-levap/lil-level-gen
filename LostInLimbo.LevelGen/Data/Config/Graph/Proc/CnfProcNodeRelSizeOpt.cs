@@ -1,5 +1,6 @@
 using System;
 using LostInLimbo.LevelGen.Internal.Utils;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Data.Config.Graph.Proc;
 
@@ -145,7 +146,7 @@ public sealed record CnfProcNodeRelSizeOpt
     {
       if (values[i] <= values[i - 1])
         throw new ArgumentException(
-          $"Curve {Curve} with Growth {Growth} does not produce strictly increasing step values; raise Growth or lower Steps.", nameof(Growth));
+          Invariant($"Curve {Curve} with Growth {Growth} does not produce strictly increasing step values; raise Growth or lower Steps."), nameof(Growth));
     }
   }
 

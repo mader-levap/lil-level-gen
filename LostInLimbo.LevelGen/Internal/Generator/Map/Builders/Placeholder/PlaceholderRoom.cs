@@ -14,6 +14,7 @@ using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using LostInLimbo.LevelGen.Internal.Theme.Selection;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 
@@ -202,7 +203,7 @@ internal static class PlaceholderRoom
   /// <exception cref="InvalidOperationException">The area owns no cells.</exception>
   public static RoomLayout Build(MapBuildContext context, LilMapArea inside)
   {
-    if (inside.Bounds is not { } room) throw new InvalidOperationException($"Area {inside.Id} owns no cells.");
+    if (inside.Bounds is not { } room) throw new InvalidOperationException(Invariant($"Area {inside.Id} owns no cells."));
     var editor = context.Editor;
     var tables = AddTables(editor, context.Catalog);
     var walls = Walls(room);
@@ -261,7 +262,7 @@ internal static class PlaceholderRoom
   private static WallColumn PickDoorColumn(SeededRandom random, RoomWall wall)
   {
     var columns = DoorColumns(wall);
-    if (columns.Count == 0) throw new InvalidOperationException($"Wall {wall} has no column for a door away from the corners.");
+    if (columns.Count == 0) throw new InvalidOperationException(Invariant($"Wall {wall} has no column for a door away from the corners."));
     return columns[random.NextInt(columns.Count)];
   }
 
@@ -587,7 +588,7 @@ internal static class PlaceholderRoom
     var editor = context.Editor;
     var rect = new LilFaceRect(column.Wall.Axis, column.Wall.Plane, column.U, room.Min.Z, DoorWidth, DoorHeight);
     var spec = OpeningSpec(context, spaceId, rect, EnOpeningKind.Doorway, DebugKeys.Door, OuterSide(column.Wall))
-      ?? throw new InvalidOperationException($"The door doesn't fit column {column}.");
+      ?? throw new InvalidOperationException(Invariant($"The door doesn't fit column {column}."));
     if (hasLock) spec = spec with { DressingFront = DressingKey(context, DebugKeys.Lock) };
     var reservations = Clearances.Of(editor, context.Catalog, spec, DebugKeys.Door, spec.Front);
     var door = LilMapObjectRef.Opening(editor.AddOpening(spec));
@@ -623,7 +624,7 @@ internal static class PlaceholderRoom
 
     static EnOpeningAlign AlignToward(JoinedSides sides) => sides.Min == sides.Max ? EnOpeningAlign.Middle : sides.Min ? EnOpeningAlign.Min : EnOpeningAlign.Max;
 
-    static InvalidOperationException NoFit(WallColumn column) => new($"No window fits column {column}.");
+    static InvalidOperationException NoFit(WallColumn column) => new(Invariant($"No window fits column {column}."));
   }
 
   /// <summary>

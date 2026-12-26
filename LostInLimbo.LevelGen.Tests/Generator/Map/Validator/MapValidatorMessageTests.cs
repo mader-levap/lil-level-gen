@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Tests.Helpers;
 using static LostInLimbo.LevelGen.Tests.Generator.Map.Validator.MapValidatorFixtures;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Validator;
 
@@ -262,8 +263,9 @@ public sealed class MapValidatorMessageTests
       var result = Validate(map);
 
       // Assert: Exact messages.
-      AssertMessages(result, EnIssueCode.MapFloatNotFinite, $"Entity 1 Position {position} is not finite.", $"Piece 0 Scale {scale} is not finite.");
-      AssertMessages(result, EnIssueCode.MapRotationNotUnit, $"Piece 0 Rotation {rotation} has length {rotation.Length()}; rotations are unit quaternions.");
+      AssertMessages(result, EnIssueCode.MapFloatNotFinite,
+        Invariant($"Entity 1 Position {position} is not finite."), Invariant($"Piece 0 Scale {scale} is not finite."));
+      AssertMessages(result, EnIssueCode.MapRotationNotUnit, "Piece 0 Rotation {X:0 Y:0 Z:0 W:2} has length 2; rotations are unit quaternions.");
     }
 
     [Fact]

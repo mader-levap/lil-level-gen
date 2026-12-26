@@ -1,5 +1,6 @@
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Serialization;
 
@@ -29,11 +30,11 @@ internal static class ChunkLimitChecks
     {
       var cell = ChunkAddressing.CellAt(chunk.Origin, index);
       if (chunk.Cells[index] != default && !CoordinateLimits.IsCellInLimits(cell))
-        return $"holds cell {cell} outside the coordinate limits";
+        return Invariant($"holds cell {cell} outside the coordinate limits");
       for (var axis = EnDimension.X; axis <= EnDimension.Z; axis++)
       {
         if (chunk.Faces[LilGeometryChunk.FaceIndex(index, axis)] != default && !new LilFaceRef(cell, axis).IsWithinLimits)
-          return $"holds face ({cell}, {axis}) outside the coordinate limits";
+          return Invariant($"holds face ({cell}, {axis}) outside the coordinate limits");
       }
     }
     return null;

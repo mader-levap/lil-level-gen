@@ -1,5 +1,6 @@
 using System;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 
@@ -80,7 +81,7 @@ internal sealed class LayerCounts
   public void Remove(LilPoint cell)
   {
     if (!_x.Has(cell.X) || !_y.Has(cell.Y) || !_z.Has(cell.Z))
-      throw new InvalidOperationException($"Cell {cell} is not counted.");
+      throw new InvalidOperationException(Invariant($"Cell {cell} is not counted."));
 
     Count--;
     var last = Count == 0;

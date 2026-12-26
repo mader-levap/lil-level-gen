@@ -14,6 +14,7 @@ using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using static LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder.PlaceholderRoom;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 
@@ -397,7 +398,7 @@ internal static class PlaceholderFurnishing
     if (layout.Climb is { } way) targets.Add(way.Approach);
     var paths = PathKeeper.Join(editor, inside.Id, targets, DebugKeys.EntityPrefix);
     if (paths.Unjoined.Count > 0)
-      throw new InvalidOperationException($"Room {inside.Id}: no path to {string.Join(", ", paths.Unjoined)}.");
+      throw new InvalidOperationException(Invariant($"Room {inside.Id}: no path to {string.Join(", ", paths.Unjoined)}."));
   }
 
   /// <summary>The clearance of a way onto the roof, bound to its feature.</summary>
@@ -425,7 +426,7 @@ internal static class PlaceholderFurnishing
   /// </exception>
   public static void Furnish(MapBuildContext context, LilMapArea inside)
   {
-    if (inside.Bounds is not { } room) throw new InvalidOperationException($"Area {inside.Id} owns no cells.");
+    if (inside.Bounds is not { } room) throw new InvalidOperationException(Invariant($"Area {inside.Id} owns no cells."));
     new Furnisher(context, inside.SpaceId, room).Run();
   }
 

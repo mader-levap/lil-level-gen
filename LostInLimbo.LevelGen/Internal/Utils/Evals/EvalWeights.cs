@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Utils.Evals;
 
@@ -38,7 +39,7 @@ internal static class EvalWeights
     if (values.Count == 0) throw new ArgumentException("Values must have at least one element.", nameof(values));
     if (values.Count != weights.Count)
       throw new ArgumentException(
-        $"Weights must have the same size as values ({weights.Count} weights for {values.Count} values).",
+        Invariant($"Weights must have the same size as values ({weights.Count} weights for {values.Count} values)."),
         nameof(weights));
     if (values.Count == 1) return values[0]; // short-circuit, skips RNG draw
 
@@ -46,7 +47,7 @@ internal static class EvalWeights
     for (int i = 0; i < weights.Count; i++) total += weights[i];
 
     if (total < 1 || total > int.MaxValue)
-      throw new ArgumentOutOfRangeException(nameof(weights), total, $"Weight total {total} must be within [1, {int.MaxValue}].");
+      throw new ArgumentOutOfRangeException(nameof(weights), total, Invariant($"Weight total {total} must be within [1, {int.MaxValue}]."));
 
     int roll = random.NextInt((int)total);
     int accumulator = 0;

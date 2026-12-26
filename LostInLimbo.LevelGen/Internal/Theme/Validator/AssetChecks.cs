@@ -9,6 +9,7 @@ using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Serialization;
 using static LostInLimbo.LevelGen.Internal.Theme.Validator.CatalogChecks;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Theme.Validator;
 
@@ -119,7 +120,8 @@ internal static class AssetChecks
         if (!EnumBytes.IsDefined(asset.Kind) || asset.Kind == EnThmAssetKind.None) continue;
         if (maxIndex < 0) checks.Error(EnIssueCode.CatalogMaterialSlotInvalid, path, $"pieces of the kind {asset.Kind} have no materials for the {name}.");
         else if (slot.Index < 0 || slot.Index > maxIndex)
-          checks.Error(EnIssueCode.CatalogMaterialSlotInvalid, path, $"the index {slot.Index} of the {name} must be 0 to {maxIndex} for the kind {asset.Kind}.");
+          checks.Error(EnIssueCode.CatalogMaterialSlotInvalid, path,
+            Invariant($"the index {slot.Index} of the {name} must be 0 to {maxIndex} for the kind {asset.Kind}."));
       }
     }
   }
@@ -130,15 +132,17 @@ internal static class AssetChecks
     for (var index = 0; index < asset.Variants.Count; index++)
     {
       var variant = asset.Variants[index];
-      checks.CheckWeight(path, $"the weight of variant {index}", variant.Weight);
-      checks.CheckTags(path, variant.Tags, $"tag of variant {index}");
+      checks.CheckWeight(path, Invariant($"the weight of variant {index}"), variant.Weight);
+      checks.CheckTags(path, variant.Tags, Invariant($"tag of variant {index}"));
       foreach (var (name, material) in variant.Materials)
       {
         checks.Find(path, checks.Assets.Materials, material, "material");
         var slot = asset.MaterialSlots.FirstOrDefault(candidate => candidate.Slot == name);
-        if (slot is null) checks.Error(EnIssueCode.CatalogVariantInvalid, path, $"variant {index} names the material slot \"{name}\", which doesn't exist.");
+        if (slot is null) checks.Error(EnIssueCode.CatalogVariantInvalid, path,
+          Invariant($"variant {index} names the material slot \"{name}\", which doesn't exist."));
         else if (slot.From == EnThmMaterialSource.Piece)
-          checks.Error(EnIssueCode.CatalogVariantInvalid, path, $"variant {index} can't replace the material slot \"{name}\", which reads the piece.");
+          checks.Error(EnIssueCode.CatalogVariantInvalid, path,
+            Invariant($"variant {index} can't replace the material slot \"{name}\", which reads the piece."));
       }
     }
   }
@@ -214,7 +218,7 @@ internal static class AssetChecks
     {
       var face = surfaces[index].Face;
       if (face != EnRestFaces.Bottom && (restFaces & face) == 0)
-        checks.Warn(EnIssueCode.CatalogSurfaceUnusable, path, $"surface {index} faces up only when the asset rests on {face}, which it never does.");
+        checks.Warn(EnIssueCode.CatalogSurfaceUnusable, path, Invariant($"surface {index} faces up only when the asset rests on {face}, which it never does."));
     }
   }
 
@@ -224,12 +228,12 @@ internal static class AssetChecks
     for (var index = 0; index < asset.Clearance.Count; index++)
     {
       var clearance = asset.Clearance[index];
-      checks.CheckFlags(path, $"Clearance[{index}].Occupancy", clearance.Occupancy);
-      if (clearance.Occupancy == EnOccupancy.None) checks.Error(EnIssueCode.CatalogClearanceInvalid, path, $"clearance {index} claims nothing.");
+      checks.CheckFlags(path, Invariant($"Clearance[{index}].Occupancy"), clearance.Occupancy);
+      if (clearance.Occupancy == EnOccupancy.None) checks.Error(EnIssueCode.CatalogClearanceInvalid, path, Invariant($"clearance {index} claims nothing."));
       if (!MapRules.IsValidEntityTypeBox(clearance.BoxMin, clearance.BoxMax, clearance.Occupancy, isEntryZero: false))
         checks.Error(EnIssueCode.CatalogAssetBoxInvalid, path, Text($"the box {clearance.BoxMin}..{clearance.BoxMax} of clearance {index} is invalid."));
       else if (FeatureFitRules.BoxesOverlap((min, max), (clearance.BoxMin, clearance.BoxMax)))
-        checks.Error(EnIssueCode.CatalogClearanceInvalid, path, $"clearance {index} overlaps the asset's own box.");
+        checks.Error(EnIssueCode.CatalogClearanceInvalid, path, Invariant($"clearance {index} overlaps the asset's own box."));
     }
   }
 

@@ -9,6 +9,7 @@ using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Validation;
 using static LostInLimbo.LevelGen.Internal.Generator.Map.MapText;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 
@@ -223,8 +224,8 @@ internal static class EntityPlacementRules
     if (FindDrawnHit(map, space, drawn) is not { } hit) return;
     var message = hit.Crosses
       ? $"{name} would be drawn across the movement-blocking face {Describe(hit.Face)}."
-      : $"{name} would be drawn {hit.Depth:0.###} m into the movement-blocking face {Describe(hit.Face)}, or a frame standing out of it (thickness " +
-        $"{hit.Thickness:0.###} m) beyond its inner box.";
+      : Invariant($"{name} would be drawn {hit.Depth:0.###} m into the movement-blocking face {Describe(hit.Face)}, or a frame standing out of it ") +
+        Invariant($"(thickness {hit.Thickness:0.###} m) beyond its inner box.");
     issues.Error(EnIssueCode.MapEntityHitsBoundary, message, With(entitySubjects, LilIssueSubject.Face(space.Id, hit.Face)));
   }
 
@@ -340,7 +341,7 @@ internal static class EntityPlacementRules
   /// <summary>Report <see cref="EnIssueCode.MapEntityBlocksOpening"/>.</summary>
   private static void ReportOpening(LilSpace space, int opening, LilFaceRef face, string name, IssueCollector issues,
     LilIssueSubject[] entitySubjects) =>
-    issues.Error(EnIssueCode.MapEntityBlocksOpening, $"{name} covers opening {opening} at face {Describe(face)}.",
+    issues.Error(EnIssueCode.MapEntityBlocksOpening, Invariant($"{name} covers opening {opening} at face {Describe(face)}."),
       With(entitySubjects, LilIssueSubject.Opening(opening), LilIssueSubject.Face(space.Id, face)));
 
   /// <summary>Report a mounted entity on the grid that rests on too little of its mount, as drawn (see <see cref="CheckPlacement"/>).</summary>
@@ -364,8 +365,8 @@ internal static class EntityPlacementRules
     var first = unsupported.FirstOrDefault(entry => StackingRules.ContactFraction(contact, entry.Min, entry.Max) > 0f);
     var faceSubjects = unsupported.Count == 0 ? [] : new[] { LilIssueSubject.Face(space.Id, (first == default ? unsupported[0] : first).Face) };
     issues.Error(EnIssueCode.MapEntityMountContactLow,
-      $"{name} rests on {fraction:P0} of its face toward mount {entity.Mount}; at least {StackingRules.MinContactFraction:P0} must lie on supported faces " +
-        "without an opening.",
+      Invariant($"{name} rests on {fraction:P0} of its face toward mount {entity.Mount}; at least {StackingRules.MinContactFraction:P0} must lie on supported ") +
+        "faces without an opening.",
       With(entitySubjects, faceSubjects));
   }
 

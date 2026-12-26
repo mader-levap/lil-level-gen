@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Data.Result.Map;
 
@@ -42,4 +43,9 @@ public readonly record struct LilCell(EnCellFill Fill, EnCellShape Shape, ushort
   /// <param name="featureId">Id of the feature.</param>
   /// <returns>A canonical feature cell.</returns>
   public static LilCell OfFeature(int featureId) => new(EnCellFill.Feature, EnCellShape.Full, 0, featureId);
+
+  /// <summary>Every property by name, with numbers written the same in every culture (this text goes into messages).</summary>
+  /// <returns>The text.</returns>
+  public override string ToString() =>
+    Invariant($"LilCell {{ Fill = {Fill}, Shape = {Shape}, Material = {Material}, Feature = {Feature}, IsCanonical = {IsCanonical} }}");
 }

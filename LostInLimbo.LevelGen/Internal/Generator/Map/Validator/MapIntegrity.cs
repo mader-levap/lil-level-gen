@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Validation;
 using static LostInLimbo.LevelGen.Internal.Generator.Map.MapText;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
@@ -112,20 +113,20 @@ internal static class MapIntegrity
     ForEachEntry(map.Areas, (area, index) =>
     {
       var subject = LilIssueSubject.Area(index + 1);
-      if (area.Tags is null) issues.Error(EnIssueCode.MapListNull, $"Area {index + 1} Tags is null.", subject);
-      if (area.GraphNodeIds is null) issues.Error(EnIssueCode.MapListNull, $"Area {index + 1} GraphNodeIds is null.", subject);
-      if (area.ChildIds is null) issues.Error(EnIssueCode.MapListNull, $"Area {index + 1} ChildIds is null.", subject);
+      if (area.Tags is null) issues.Error(EnIssueCode.MapListNull, Invariant($"Area {index + 1} Tags is null."), subject);
+      if (area.GraphNodeIds is null) issues.Error(EnIssueCode.MapListNull, Invariant($"Area {index + 1} GraphNodeIds is null."), subject);
+      if (area.ChildIds is null) issues.Error(EnIssueCode.MapListNull, Invariant($"Area {index + 1} ChildIds is null."), subject);
     });
     ForEachEntry(map.Openings, (opening, index) =>
     {
-      if (opening.Locks is null) issues.Error(EnIssueCode.MapListNull, $"Opening {index + 1} Locks is null.", LilIssueSubject.Opening(index + 1));
+      if (opening.Locks is null) issues.Error(EnIssueCode.MapListNull, Invariant($"Opening {index + 1} Locks is null."), LilIssueSubject.Opening(index + 1));
     });
     ForEachEntry(map.Passages, (passage, index) =>
     {
       var subject = LilIssueSubject.Passage(index + 1);
-      if (passage.OpeningIds is null) issues.Error(EnIssueCode.MapListNull, $"Passage {index + 1} OpeningIds is null.", subject);
-      if (passage.FeatureIds is null) issues.Error(EnIssueCode.MapListNull, $"Passage {index + 1} FeatureIds is null.", subject);
-      if (passage.PortalIds is null) issues.Error(EnIssueCode.MapListNull, $"Passage {index + 1} PortalIds is null.", subject);
+      if (passage.OpeningIds is null) issues.Error(EnIssueCode.MapListNull, Invariant($"Passage {index + 1} OpeningIds is null."), subject);
+      if (passage.FeatureIds is null) issues.Error(EnIssueCode.MapListNull, Invariant($"Passage {index + 1} FeatureIds is null."), subject);
+      if (passage.PortalIds is null) issues.Error(EnIssueCode.MapListNull, Invariant($"Passage {index + 1} PortalIds is null."), subject);
     });
   }
 
@@ -152,7 +153,7 @@ internal static class MapIntegrity
       for (var lockIndex = 0; lockIndex < opening.Locks.Count; lockIndex++)
       {
         if (opening.Locks[lockIndex] is null)
-          issues.Error(EnIssueCode.MapEntryNull, $"Opening {index + 1} lock {lockIndex} is null.", LilIssueSubject.Opening(index + 1));
+          issues.Error(EnIssueCode.MapEntryNull, Invariant($"Opening {index + 1} lock {lockIndex} is null."), LilIssueSubject.Opening(index + 1));
       }
     });
   }
@@ -175,19 +176,19 @@ internal static class MapIntegrity
     ForEachEntry(map.BoundaryTypes, (entry, index) =>
     {
       if (entry.Id != index)
-        issues.Error(EnIssueCode.MapIdNotDense, $"Boundary type at index {index} has id {entry.Id}.", LilIssueSubject.BoundaryType(index));
+        issues.Error(EnIssueCode.MapIdNotDense, Invariant($"Boundary type at index {index} has id {entry.Id}."), LilIssueSubject.BoundaryType(index));
     });
     ForEachEntry(map.Finishes, (entry, index) =>
     {
       if (entry.Id != index)
-        issues.Error(EnIssueCode.MapIdNotDense, $"Finish at index {index} has id {entry.Id}.", LilIssueSubject.Finish(index));
+        issues.Error(EnIssueCode.MapIdNotDense, Invariant($"Finish at index {index} has id {entry.Id}."), LilIssueSubject.Finish(index));
     });
     ForEachEntry(map.EntityTypes, (entry, index) =>
     {
       if (entry.Id != index)
-        issues.Error(EnIssueCode.MapIdNotDense, $"Entity type at index {index} has id {entry.Id}.", LilIssueSubject.EntityType(index));
+        issues.Error(EnIssueCode.MapIdNotDense, Invariant($"Entity type at index {index} has id {entry.Id}."), LilIssueSubject.EntityType(index));
       if (entry.Surfaces is null)
-        issues.Error(EnIssueCode.MapListNull, $"Entity type {index} Surfaces is null.", LilIssueSubject.EntityType(index));
+        issues.Error(EnIssueCode.MapListNull, Invariant($"Entity type {index} Surfaces is null."), LilIssueSubject.EntityType(index));
     });
   }
 
@@ -206,11 +207,13 @@ internal static class MapIntegrity
       if (count == 0) issues.Error(EnIssueCode.MapTableEmpty, $"The {name} table has no entries; its reserved entry 0 must exist.");
 
     if (map.BoundaryTypes is { Count: > LilMap.MaxTableCount } boundaryTypes)
-      issues.Error(EnIssueCode.MapTableTooLarge, $"Boundary type table holds {boundaryTypes.Count} entries; at most {LilMap.MaxTableCount} are allowed.");
+      issues.Error(EnIssueCode.MapTableTooLarge,
+        Invariant($"Boundary type table holds {boundaryTypes.Count} entries; at most {LilMap.MaxTableCount} are allowed."));
     if (map.Finishes is { Count: > LilMap.MaxTableCount } finishes)
-      issues.Error(EnIssueCode.MapTableTooLarge, $"Finish table holds {finishes.Count} entries; at most {LilMap.MaxTableCount} are allowed.");
+      issues.Error(EnIssueCode.MapTableTooLarge, Invariant($"Finish table holds {finishes.Count} entries; at most {LilMap.MaxTableCount} are allowed."));
     if (map.EntityTypes is { Count: > LilMap.MaxTableCount } entityTypes)
-      issues.Error(EnIssueCode.MapTableTooLarge, $"Entity type table holds {entityTypes.Count} entries; at most {LilMap.MaxTableCount} are allowed.");
+      issues.Error(EnIssueCode.MapTableTooLarge,
+        Invariant($"Entity type table holds {entityTypes.Count} entries; at most {LilMap.MaxTableCount} are allowed."));
   }
 
   /// <summary>Reports chunk keys outside the key range, in both grids of every space (removed ones included).</summary>
@@ -232,7 +235,7 @@ internal static class MapIntegrity
     foreach (var key in keys)
     {
       if (ChunkAddressing.IsKeyInLimits(key)) continue;
-      issues.Error(EnIssueCode.MapChunkKeyOutOfLimits, $"Space {spaceId} {grid} chunk {Format(key)} lies outside the coordinate limits.",
+      issues.Error(EnIssueCode.MapChunkKeyOutOfLimits, Invariant($"Space {spaceId} {grid} chunk {Format(key)} lies outside the coordinate limits."),
         LilIssueSubject.Space(spaceId), LilIssueSubject.Cells(spaceId, new LilBox(ChunkAddressing.OriginOf(key), chunkSize)));
     }
   }
@@ -244,7 +247,7 @@ internal static class MapIntegrity
     if (list is null) return;
     for (var index = 0; index < list.Count; index++)
     {
-      if (list[index] is null) issues.Error(EnIssueCode.MapEntryNull, $"The {what} at index {index} is null.", subjectAt(index));
+      if (list[index] is null) issues.Error(EnIssueCode.MapEntryNull, Invariant($"The {what} at index {index} is null."), subjectAt(index));
     }
   }
 
@@ -255,7 +258,7 @@ internal static class MapIntegrity
     ForEachEntry(list, (item, index) =>
     {
       if (item.Id != index + 1)
-        issues.Error(EnIssueCode.MapIdNotDense, $"{what} at index {index} has id {item.Id}; expected {index + 1}.", subjectOf(index + 1));
+        issues.Error(EnIssueCode.MapIdNotDense, Invariant($"{what} at index {index} has id {item.Id}; expected {index + 1}."), subjectOf(index + 1));
     });
   }
 
@@ -369,7 +372,7 @@ internal static class MapIntegrity
         new FieldName("Entity", entity.Id, "Support"), LilIssueSubject.Entity);
       if (entity.Type >= map.EntityTypes.Count)
         issues.Error(EnIssueCode.MapTableIndexOutOfRange,
-          $"Entity {entity.Id} has Type {entity.Type}; the entity type table has {map.EntityTypes.Count} entries.", subject);
+          Invariant($"Entity {entity.Id} has Type {entity.Type}; the entity type table has {map.EntityTypes.Count} entries."), subject);
     }
 
     foreach (var link in MapObjects.Live(map.ObjectLinks))
@@ -416,7 +419,7 @@ internal static class MapIntegrity
     var finishCount = map.Finishes.Count;
     if (finish < finishCount) return;
     issues.Error(EnIssueCode.MapTableIndexOutOfRange,
-      $"Piece at index {index} has Materials.M{number} {finish}; the finish table has {finishCount} entries.", subject);
+      Invariant($"Piece at index {index} has Materials.M{number} {finish}; the finish table has {finishCount} entries."), subject);
   }
 
   /// <summary>Checks the table indices and id references of every grid entry, chunk by chunk.</summary>
@@ -453,8 +456,8 @@ internal static class MapIntegrity
       var subject = LilIssueSubject.Cell(spaceId, point);
       if (cell.Material >= finishCount)
         issues.Error(EnIssueCode.MapTableIndexOutOfRange,
-          $"Cell {Format(point)} of space {spaceId} has Material {cell.Material}; the finish table has {finishCount} entries.", subject);
-      CheckGridId(map.Features, cell.Feature, issues, subject, $"Cell {Format(point)} of space {spaceId} Feature", LilIssueSubject.Feature);
+          Invariant($"Cell {Format(point)} of space {spaceId} has Material {cell.Material}; the finish table has {finishCount} entries."), subject);
+      CheckGridId(map.Features, cell.Feature, issues, subject, Invariant($"Cell {Format(point)} of space {spaceId} Feature"), LilIssueSubject.Feature);
     }
 
     for (var faceIndex = 0; faceIndex < ChunkAddressing.FacesPerChunk; faceIndex++)
@@ -465,14 +468,16 @@ internal static class MapIntegrity
 
       var faceRef = chunk.FaceRefAt(faceIndex);
       var subject = LilIssueSubject.Face(spaceId, faceRef);
-      var name = $"Face ({Format(faceRef.Cell)}, {faceRef.Axis}) of space {spaceId}";
+      var name = Invariant($"Face ({Format(faceRef.Cell)}, {faceRef.Axis}) of space {spaceId}");
       if (face.BoundaryType >= boundaryCount)
         issues.Error(EnIssueCode.MapTableIndexOutOfRange,
-          $"{name} has BoundaryType {face.BoundaryType}; the boundary type table has {boundaryCount} entries.", subject);
+          Invariant($"{name} has BoundaryType {face.BoundaryType}; the boundary type table has {boundaryCount} entries."), subject);
       if (face.FinishA >= finishCount)
-        issues.Error(EnIssueCode.MapTableIndexOutOfRange, $"{name} has FinishA {face.FinishA}; the finish table has {finishCount} entries.", subject);
+        issues.Error(EnIssueCode.MapTableIndexOutOfRange,
+          Invariant($"{name} has FinishA {face.FinishA}; the finish table has {finishCount} entries."), subject);
       if (face.FinishB >= finishCount)
-        issues.Error(EnIssueCode.MapTableIndexOutOfRange, $"{name} has FinishB {face.FinishB}; the finish table has {finishCount} entries.", subject);
+        issues.Error(EnIssueCode.MapTableIndexOutOfRange,
+          Invariant($"{name} has FinishB {face.FinishB}; the finish table has {finishCount} entries."), subject);
       CheckGridId(map.Openings, face.Opening, issues, subject, $"{name} Opening", LilIssueSubject.Opening);
     }
   }
@@ -486,7 +491,8 @@ internal static class MapIntegrity
       if (!IsBadGridId(map.Areas, owner)) continue;
 
       var point = ChunkAddressing.CellAt(chunk.Origin, index);
-      CheckGridId(map.Areas, owner, issues, LilIssueSubject.Cell(spaceId, point), $"Owner of cell {Format(point)} of space {spaceId}", LilIssueSubject.Area);
+      CheckGridId(map.Areas, owner, issues, LilIssueSubject.Cell(spaceId, point),
+        Invariant($"Owner of cell {Format(point)} of space {spaceId}"), LilIssueSubject.Area);
     }
   }
 
@@ -494,7 +500,7 @@ internal static class MapIntegrity
   private static void CheckString(LilMap map, IssueCollector issues, int stringId, FieldName field, LilIssueSubject holder)
   {
     if (stringId >= 0 && stringId < map.Strings.Count) return;
-    issues.Error(EnIssueCode.MapStringIdOutOfRange, $"{field} {stringId} lies outside the string table ({map.Strings.Count} entries).", holder);
+    issues.Error(EnIssueCode.MapStringIdOutOfRange, Invariant($"{field} {stringId} lies outside the string table ({map.Strings.Count} entries)."), holder);
   }
 
   /// <summary>
@@ -507,12 +513,12 @@ internal static class MapIntegrity
     if (id == 0 && !required) return;
     if (id <= 0 || id > list.Count)
     {
-      issues.Error(EnIssueCode.MapReferenceMissing, $"{field} {id} does not exist.", holder);
+      issues.Error(EnIssueCode.MapReferenceMissing, Invariant($"{field} {id} does not exist."), holder);
       return;
     }
 
     if (!allowRemoved && list[id - 1].Removed)
-      issues.Error(EnIssueCode.MapReferenceRemoved, $"{field} {id} names a removed object.", holder, subjectOf(id));
+      issues.Error(EnIssueCode.MapReferenceRemoved, Invariant($"{field} {id} names a removed object."), holder, subjectOf(id));
   }
 
   /// <summary>Reports a link end whose kind names no linkable list, or whose id names no live object of its list.</summary>
@@ -539,9 +545,9 @@ internal static class MapIntegrity
   {
     if (id == 0) return;
     if (id < 0 || id > list.Count)
-      issues.Error(EnIssueCode.MapGridReferenceMissing, $"{field} {id} does not exist.", location);
+      issues.Error(EnIssueCode.MapGridReferenceMissing, Invariant($"{field} {id} does not exist."), location);
     else if (list[id - 1].Removed)
-      issues.Error(EnIssueCode.MapGridReferenceRemoved, $"{field} {id} names a removed object.", location, subjectOf(id));
+      issues.Error(EnIssueCode.MapGridReferenceRemoved, Invariant($"{field} {id} names a removed object."), location, subjectOf(id));
   }
 
   /// <summary>Whether <see cref="CheckGridId"/> would report a grid entry's id: non-zero and naming no object or a removed one.</summary>

@@ -9,6 +9,7 @@ using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 
@@ -84,7 +85,7 @@ internal static class PathKeeper
     if (typeKeyPrefix is null) throw new ArgumentNullException(nameof(typeKeyPrefix));
     var map = editor.Map;
     if (areaId < 1 || areaId > map.Areas.Count || map.Areas[areaId - 1].Removed)
-      throw new ArgumentException($"No live area {areaId}.", nameof(areaId));
+      throw new ArgumentException(Invariant($"No live area {areaId}."), nameof(areaId));
 
     var walker = new Walker(editor, map.Areas[areaId - 1]);
     var network = new HashSet<LilPoint>();

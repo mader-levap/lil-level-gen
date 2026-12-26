@@ -1,3 +1,5 @@
+using static System.FormattableString;
+
 namespace LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 /// <summary>
@@ -42,4 +44,9 @@ public readonly record struct LilFaceRef(LilPoint Cell, EnDimension Axis)
       _ => throw new System.ArgumentOutOfRangeException(nameof(side), side, "Unknown EnFaceSide value."),
     };
   }
+
+  /// <summary>Every property by name, with numbers written the same in every culture (this text goes into messages).</summary>
+  /// <returns>The text.</returns>
+  public override string ToString() =>
+    Invariant($"LilFaceRef {{ Cell = {Cell}, Axis = {Axis}, Plane = {Plane}, IsWithinLimits = {IsWithinLimits} }}");
 }

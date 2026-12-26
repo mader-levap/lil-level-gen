@@ -1,5 +1,6 @@
 using System;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Data.Result.Map;
 
@@ -34,5 +35,5 @@ public readonly record struct LilMapObjectRef(EnMapObjectKind Kind, int Id) : IC
   }
 
   /// <inheritdoc/>
-  public override string ToString() => $"{Kind} {Id}";
+  public override string ToString() => Invariant($"{Kind} {Id}");
 }

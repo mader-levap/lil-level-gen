@@ -15,6 +15,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Editor;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Theme;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator;
 
@@ -150,7 +151,7 @@ internal static class WorldRestoreCheck
       if (area.Removed || area.State is not (EnAreaState.Planned or EnAreaState.Building)) continue;
 
       var name = map.Strings[area.Builder];
-      if (!MapBuilderRegistry.IsRegistered(name)) return $"Area {area.Id} needs builder '{name}', which is not registered.";
+      if (!MapBuilderRegistry.IsRegistered(name)) return Invariant($"Area {area.Id} needs builder '{name}', which is not registered.");
     }
     return null;
   }

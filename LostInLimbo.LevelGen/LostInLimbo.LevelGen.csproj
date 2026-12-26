@@ -8,6 +8,8 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <TieredCompilation>false</TieredCompilation>
+    <!-- Every rule of Meziantou.Analyzer is off; .editorconfig turns on the wanted ones. -->
+    <MeziantouAnalysisMode>None</MeziantouAnalysisMode>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -24,6 +26,8 @@
 
   <ItemGroup>
     <PackageReference Include="System.Text.Json" Version="10.0.16" />
+    <!-- Checks the code during build only; consumers of the library do not get it. -->
+    <PackageReference Include="Meziantou.Analyzer" Version="3.0.363" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>

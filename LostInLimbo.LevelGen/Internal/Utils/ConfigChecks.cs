@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Utils;
 
@@ -18,7 +19,7 @@ internal static class ConfigChecks
   /// <exception cref="ArgumentOutOfRangeException">The value is below <paramref name="min"/>.</exception>
   public static void AtLeast(int value, int min, string name)
   {
-    if (value < min) throw new ArgumentOutOfRangeException(name, value, $"{name} must be at least {min}.");
+    if (value < min) throw new ArgumentOutOfRangeException(name, value, Invariant($"{name} must be at least {min}."));
   }
 
   /// <summary>Requires an integer to be at most a maximum.</summary>
@@ -28,7 +29,7 @@ internal static class ConfigChecks
   /// <exception cref="ArgumentOutOfRangeException">The value is above <paramref name="max"/>.</exception>
   public static void AtMost(int value, int max, string name)
   {
-    if (value > max) throw new ArgumentOutOfRangeException(name, value, $"{name} must not exceed {max}.");
+    if (value > max) throw new ArgumentOutOfRangeException(name, value, Invariant($"{name} must not exceed {max}."));
   }
 
   /// <summary>Requires a float to be finite and at least a minimum.</summary>

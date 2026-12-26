@@ -6,6 +6,7 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
 
@@ -116,14 +117,14 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
   {
     if (HasTag(context, area, OutsideTag)) ExpandOutside(context, area);
     else if (HasTag(context, area, InsideTag)) ExpandInside(context, area);
-    else throw new InvalidOperationException($"Area {area.Id} is not a placeholder area (no '{OutsideTag}' or '{InsideTag}' tag).");
+    else throw new InvalidOperationException(Invariant($"Area {area.Id} is not a placeholder area (no '{OutsideTag}' or '{InsideTag}' tag)."));
   }
 
   /// <summary>Split <c>outside</c> into the room and the finalized rest.</summary>
   /// <exception cref="InvalidOperationException">The area owns no cells.</exception>
   private static void ExpandOutside(MapBuildContext context, LilMapArea area)
   {
-    if (area.Bounds is not { } box) throw new InvalidOperationException($"Area {area.Id} owns no cells.");
+    if (area.Bounds is not { } box) throw new InvalidOperationException(Invariant($"Area {area.Id} owns no cells."));
 
     // Size first (X, then Y), so the random sequence is fixed.
     var sizeX = context.Random.NextIntInclusive(InsideMinSize, InsideMaxSize);
@@ -175,7 +176,7 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
     }
     else
     {
-      throw new InvalidOperationException($"Room area {area.Id} is {area.State} at stage {area.Stage}; the placeholder builder cannot continue it.");
+      throw new InvalidOperationException(Invariant($"Room area {area.Id} is {area.State} at stage {area.Stage}; the placeholder builder cannot continue it."));
     }
   }
 

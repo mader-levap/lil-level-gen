@@ -1,5 +1,7 @@
+using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 
@@ -12,7 +14,13 @@ internal static class MapText
   /// <summary>Formats a point as <c>(x, y, z)</c>.</summary>
   /// <param name="point">The point (cell coordinates).</param>
   /// <returns>The text.</returns>
-  public static string Format(LilPoint point) => $"({point.X}, {point.Y}, {point.Z})";
+  public static string Format(LilPoint point) => Invariant($"({point.X}, {point.Y}, {point.Z})");
+
+  /// <summary>Formats a rotation as <c>{X:x Y:y Z:z W:w}</c>. Its own text always follows the system's culture, even in an invariant string.</summary>
+  /// <param name="rotation">The rotation; may be not finite.</param>
+  /// <returns>The text.</returns>
+  public static string Format(Quaternion rotation) =>
+    Invariant($"{{X:{rotation.X} Y:{rotation.Y} Z:{rotation.Z} W:{rotation.W}}}");
 
   /// <summary>Describes a face as <c>((x, y, z), Axis)</c>: its owning cell and axis.</summary>
   /// <param name="face">The face.</param>
@@ -23,8 +31,9 @@ internal static class MapText
   /// <param name="feature">The feature.</param>
   /// <returns>The text.</returns>
   public static string DescribeOuter(LilFeature feature) =>
-    $"outer box {feature.OuterMin}..{feature.OuterMax}: corners must be finite, min below max on every axis, within [0, {Format(feature.Box.Size)}], "
-    + "filling the box in height, along the direction of stairs and ramps and wholly for a Spiral, and touching a wall-mounted ladder's wall side";
+    Invariant($"outer box {feature.OuterMin}..{feature.OuterMax}: corners must be finite, min below max on every axis, ") +
+    Invariant($"within [0, {Format(feature.Box.Size)}], ") +
+    "filling the box in height, along the direction of stairs and ramps and wholly for a Spiral, and touching a wall-mounted ladder's wall side";
 
   /// <summary>Describes optional bounds as <c>(x, y, z) size (x, y, z)</c>, or <c>null</c>.</summary>
   /// <param name="box">The box (min inclusive, size in cells), or <see langword="null"/>.</param>

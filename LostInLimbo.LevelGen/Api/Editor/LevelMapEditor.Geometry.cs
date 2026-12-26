@@ -4,6 +4,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Meta;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Api.Editor;
 
@@ -128,18 +129,18 @@ public sealed partial class LevelMapEditor
   /// <summary>Reject a cell value the editor can't write.</summary>
   private void CheckCellValue(LilCell value, string paramName)
   {
-    if (!value.IsCanonical) throw new ArgumentException($"Cell {value} is not canonical.", paramName);
+    if (!value.IsCanonical) throw new ArgumentException(Invariant($"Cell {value} is not canonical."), paramName);
     if (value.Fill == EnCellFill.Feature) throw new ArgumentException("Feature cells are written only by features.", paramName);
     if (value.Material >= Map.Finishes.Count)
       throw new ArgumentOutOfRangeException(paramName, value.Material,
-        $"Material {value.Material} is outside the finish table ({Map.Finishes.Count} entries).");
+        Invariant($"Material {value.Material} is outside the finish table ({Map.Finishes.Count} entries)."));
   }
 
   /// <summary>Reject overwriting a feature's cell.</summary>
   private static void CheckNotFeature(LilCell current, LilPoint cell)
   {
     if (current.Fill == EnCellFill.Feature)
-      throw new InvalidOperationException($"Cell {MapText.Format(cell)} belongs to feature {current.Feature}; remove the feature first.");
+      throw new InvalidOperationException(Invariant($"Cell {MapText.Format(cell)} belongs to feature {current.Feature}; remove the feature first."));
   }
 
   #endregion
@@ -214,9 +215,9 @@ public sealed partial class LevelMapEditor
   {
     if (value.BoundaryType >= Map.BoundaryTypes.Count)
       throw new ArgumentOutOfRangeException(paramName, value.BoundaryType,
-        $"Boundary type {value.BoundaryType} is outside the table ({Map.BoundaryTypes.Count} entries).");
+        Invariant($"Boundary type {value.BoundaryType} is outside the table ({Map.BoundaryTypes.Count} entries)."));
     if (value.FinishA >= Map.Finishes.Count || value.FinishB >= Map.Finishes.Count)
-      throw new ArgumentOutOfRangeException(paramName, value, $"A finish of {value} is outside the finish table ({Map.Finishes.Count} entries).");
+      throw new ArgumentOutOfRangeException(paramName, value, Invariant($"A finish of {value} is outside the finish table ({Map.Finishes.Count} entries)."));
   }
 
   /// <summary>Reject a face write that would stamp or clear an opening.</summary>
@@ -224,7 +225,7 @@ public sealed partial class LevelMapEditor
   {
     if (current.Opening != value.Opening)
       throw new ArgumentException(
-        $"Face {MapText.Describe(face)} has opening {current.Opening}; face writes keep it (got {value.Opening}).", "value");
+        Invariant($"Face {MapText.Describe(face)} has opening {current.Opening}; face writes keep it (got {value.Opening})."), "value");
   }
 
   #endregion

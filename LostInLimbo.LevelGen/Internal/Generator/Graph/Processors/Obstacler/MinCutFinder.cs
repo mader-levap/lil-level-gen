@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Graph.Processors.Obstacler;
 
@@ -102,9 +103,9 @@ internal sealed class MinCutFinder
       var from = edgeFrom[edge];
       var to = edgeTo[edge];
       if (from < 0 || from >= nodeCount)
-        throw new ArgumentOutOfRangeException(nameof(edgeFrom), from, $"Edge {edge} starts at an unknown node.");
+        throw new ArgumentOutOfRangeException(nameof(edgeFrom), from, Invariant($"Edge {edge} starts at an unknown node."));
       if (to < 0 || to >= nodeCount)
-        throw new ArgumentOutOfRangeException(nameof(edgeTo), to, $"Edge {edge} ends at an unknown node.");
+        throw new ArgumentOutOfRangeException(nameof(edgeTo), to, Invariant($"Edge {edge} ends at an unknown node."));
       if (from == to) continue; // A self-loop never carries flow between two sides.
 
       _incident[from].Add(edge);
@@ -203,7 +204,7 @@ internal sealed class MinCutFinder
     for (var node = 0; node < _nodeCount; node++)
     {
       if (sources[node] && sinks[node])
-        throw new ArgumentException($"Node {node} is both source and sink.", nameof(sinks));
+        throw new ArgumentException(Invariant($"Node {node} is both source and sink."), nameof(sinks));
       hasSource |= sources[node];
       hasSink |= sinks[node];
     }

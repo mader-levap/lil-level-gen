@@ -12,6 +12,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Validation;
 using LostInLimbo.LevelGen.Internal.Serialization;
 using LostInLimbo.LevelGen.Internal.Utils;
 using static LostInLimbo.LevelGen.Internal.Generator.Map.MapText;
+using static System.FormattableString;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
@@ -65,21 +66,21 @@ internal static partial class MapObjectChecks
         var parentOfChild = map.Areas[childId - 1].ParentId;
         if (parentOfChild != area.Id)
           issues.Error(EnIssueCode.MapAreaTreeInvalid,
-            $"Area {area.Id} lists child {childId}, whose ParentId is {parentOfChild}.", subject, LilIssueSubject.Area(childId));
+            Invariant($"Area {area.Id} lists child {childId}, whose ParentId is {parentOfChild}."), subject, LilIssueSubject.Area(childId));
       }
       if (area.ParentId != 0 && !map.Areas[area.ParentId - 1].ChildIds.Contains(area.Id))
         issues.Error(EnIssueCode.MapAreaTreeInvalid,
-          $"Area {area.Id} names parent {area.ParentId}, which does not list it.", subject, LilIssueSubject.Area(area.ParentId));
+          Invariant($"Area {area.Id} names parent {area.ParentId}, which does not list it."), subject, LilIssueSubject.Area(area.ParentId));
 
       if (depths[area.Id - 1] < 0)
       {
         if (IsOnCycle(map, area.Id))
-          issues.Error(EnIssueCode.MapAreaTreeInvalid, $"Area {area.Id} lies on a cycle of parents.", subject);
+          issues.Error(EnIssueCode.MapAreaTreeInvalid, Invariant($"Area {area.Id} lies on a cycle of parents."), subject);
       }
       else if (area.Depth != depths[area.Id - 1])
       {
         issues.Error(EnIssueCode.MapAreaDepthMismatch,
-          $"Area {area.Id} has Depth {area.Depth}; it lies {depths[area.Id - 1]} level(s) below its root.", subject);
+          Invariant($"Area {area.Id} has Depth {area.Depth}; it lies {depths[area.Id - 1]} level(s) below its root."), subject);
       }
     }
   }
@@ -91,23 +92,24 @@ internal static partial class MapObjectChecks
     {
       // Ids of removed areas are not checked by stage 2, so guard the index.
       if (childId < 1 || childId > map.Areas.Count || map.Areas[childId - 1].Removed) continue;
-      issues.Error(EnIssueCode.MapRemovedAreaInvalid, $"Removed area {area.Id} lists live child {childId}; a removed area's whole subtree is removed.",
+      issues.Error(EnIssueCode.MapRemovedAreaInvalid,
+        Invariant($"Removed area {area.Id} lists live child {childId}; a removed area's whole subtree is removed."),
         subject, LilIssueSubject.Area(childId));
       return;
     }
     if (area.Bounds is { } bounds)
-      issues.Error(EnIssueCode.MapRemovedAreaInvalid, $"Removed area {area.Id} has Bounds {bounds}; removed areas have none.", subject);
+      issues.Error(EnIssueCode.MapRemovedAreaInvalid, Invariant($"Removed area {area.Id} has Bounds {bounds}; removed areas have none."), subject);
   }
 
   /// <summary>Degeneration of the map and of every live area that sets its own: finite and at least 0.</summary>
   private static void CheckDegeneration(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     if (!MapRules.IsValidDegeneration(map.Degeneration))
-      issues.Error(EnIssueCode.MapDegenerationInvalid, $"Map Degeneration {map.Degeneration} must be finite and at least 0.");
+      issues.Error(EnIssueCode.MapDegenerationInvalid, Invariant($"Map Degeneration {map.Degeneration} must be finite and at least 0."));
     foreach (var area in MapObjects.Live(map.Areas))
     {
       if (area.Degeneration is { } degeneration && !MapRules.IsValidDegeneration(degeneration))
-        issues.Error(EnIssueCode.MapDegenerationInvalid, $"Area {area.Id} Degeneration {degeneration} must be finite and at least 0.",
+        issues.Error(EnIssueCode.MapDegenerationInvalid, Invariant($"Area {area.Id} Degeneration {degeneration} must be finite and at least 0."),
           LilIssueSubject.Area(area.Id));
     }
   }
@@ -127,14 +129,14 @@ internal static partial class MapObjectChecks
         : area.State is EnAreaState.Planned or EnAreaState.Finalized or EnAreaState.Building && liveChildren.Count > 0
           ? $"is {area.State}, so it has no live children, but has some"
         : area.State == EnAreaState.Expanded && liveChildren.Count == 0 ? "is Expanded, so it has live children, but has none"
-        : area.State == EnAreaState.Building && area.Stage <= 0 ? $"is Building, so its stage is at least 1, but it is {area.Stage}"
-        : area.State != EnAreaState.Building && area.Stage != 0 ? $"is {area.State}, so its stage is 0, but it is {area.Stage}"
+        : area.State == EnAreaState.Building && area.Stage <= 0 ? Invariant($"is Building, so its stage is at least 1, but it is {area.Stage}")
+        : area.State != EnAreaState.Building && area.Stage != 0 ? Invariant($"is {area.State}, so its stage is 0, but it is {area.Stage}")
         : null;
       if (stateProblem is not null)
-        issues.Error(EnIssueCode.MapAreaStateInvalid, $"Area {area.Id} {stateProblem}.", subject);
+        issues.Error(EnIssueCode.MapAreaStateInvalid, Invariant($"Area {area.Id} {stateProblem}."), subject);
 
       if (FindGraphNodeProblem(map, area, liveChildren) is { } nodeProblem)
-        issues.Error(EnIssueCode.MapAreaGraphNodeIdsInvalid, $"Area {area.Id} GraphNodeIds: {nodeProblem}", subject);
+        issues.Error(EnIssueCode.MapAreaGraphNodeIdsInvalid, Invariant($"Area {area.Id} GraphNodeIds: {nodeProblem}"), subject);
 
       // ResolveTheme walks the parents and throws on a cycle (reported by CheckAreaTree).
       if (depths[area.Id - 1] >= 0 && (area.Zone != 0 || area.Subtheme != 0))
@@ -143,7 +145,7 @@ internal static partial class MapObjectChecks
         // A zone may do without a subtheme: zones belong to the theme, and a theme may have no subthemes.
         if (path.Theme == 0)
           issues.Error(EnIssueCode.MapAreaThemePathInvalid,
-            $"Area {area.Id} sets a {(area.Subtheme != 0 ? "subtheme" : "zone")}, but no theme applies to it.", subject);
+            Invariant($"Area {area.Id} sets a {(area.Subtheme != 0 ? "subtheme" : "zone")}, but no theme applies to it."), subject);
       }
 
       // Stage 2 has checked the string ids.
@@ -151,7 +153,8 @@ internal static partial class MapObjectChecks
       {
         if (!TagNamespaces.IsAreaTag(map.Strings[tag]))
           issues.Error(EnIssueCode.MapAreaTagInvalid,
-            $"Area {area.Id} tag \"{map.Strings[tag]}\" is not an area tag: areas carry function (f.), modifier (m.) and structural (s.) tags.", subject);
+            Invariant($"Area {area.Id} tag \"{map.Strings[tag]}\" is not an area tag: areas carry function (f.), modifier (m.) and structural (s.) tags."),
+            subject);
       }
     }
   }
@@ -168,15 +171,15 @@ internal static partial class MapObjectChecks
       if (ids[index] == Guid.Empty) return "an id is empty.";
       if (index > 0 && ids[index - 1].CompareTo(ids[index]) >= 0) return $"{ids[index]} does not follow {ids[index - 1]}; the list is sorted, without repeats.";
     }
-    if (area.Role == EnAreaRole.Reserved && ids.Count > 0) return $"a Reserved area lists no nodes, but it lists {ids.Count}.";
-    if (area.State == EnAreaState.Finalized && ids.Count > 1) return $"a Finalized area lists at most one node, but it lists {ids.Count}.";
+    if (area.Role == EnAreaRole.Reserved && ids.Count > 0) return Invariant($"a Reserved area lists no nodes, but it lists {ids.Count}.");
+    if (area.State == EnAreaState.Finalized && ids.Count > 1) return Invariant($"a Finalized area lists at most one node, but it lists {ids.Count}.");
     if (area.State != EnAreaState.Expanded) return null;
 
     var union = new SortedSet<Guid>();
     foreach (var child in liveChildren) union.UnionWith(child.GraphNodeIds);
     return union.SequenceEqual(ids)
       ? null
-      : $"an Expanded area lists the union of its live children's nodes ({union.Count}), but its list differs ({ids.Count}).";
+      : Invariant($"an Expanded area lists the union of its live children's nodes ({union.Count}), but its list differs ({ids.Count}).");
   }
 
   /// <summary>Every live area's bounds are tight; a live leaf without cells is a warning.</summary>
@@ -189,12 +192,12 @@ internal static partial class MapObjectChecks
       var expected = expectedBounds[area.Id - 1];
       if (area.Bounds != expected)
       {
-        MapChecks.ReportBoundsNotTight(issues, EnIssueCode.MapAreaBoundsNotTight, subject, $"Area {area.Id}",
+        MapChecks.ReportBoundsNotTight(issues, EnIssueCode.MapAreaBoundsNotTight, subject, Invariant($"Area {area.Id}"),
           "the cells it and its same-space descendants own", area.SpaceId, area.Bounds, expected);
       }
 
       if (expected is null && !map.Areas.AnyLive(area.ChildIds))
-        issues.Warn(EnIssueCode.MapLeafWithoutCells, $"Leaf area {area.Id} owns no cells.", subject);
+        issues.Warn(EnIssueCode.MapLeafWithoutCells, Invariant($"Leaf area {area.Id} owns no cells."), subject);
     }
   }
 
@@ -221,7 +224,7 @@ internal static partial class MapObjectChecks
           var owner = chunk.Owner[index];
           if (owner == 0 || owner == lastSoundOwner || reported.Contains(owner)) continue;
           var area = map.Areas[owner - 1];
-          var problem = area.SpaceId != space.Id ? $"which lies in space {area.SpaceId}"
+          var problem = area.SpaceId != space.Id ? Invariant($"which lies in space {area.SpaceId}")
             : map.Areas.AnyLive(area.ChildIds) ? "which is not a leaf" : null;
           if (problem is null)
           {
@@ -230,7 +233,7 @@ internal static partial class MapObjectChecks
           }
           reported.Add(owner);
           var cell = ChunkAddressing.CellAt(chunk.Origin, index);
-          issues.Error(EnIssueCode.MapOwnerNotLiveLeaf, $"Cell {Format(cell)} of space {space.Id} is owned by area {owner}, {problem}.",
+          issues.Error(EnIssueCode.MapOwnerNotLiveLeaf, Invariant($"Cell {Format(cell)} of space {space.Id} is owned by area {owner}, {problem}."),
             LilIssueSubject.Area(owner), LilIssueSubject.Cell(space.Id, cell));
         }
       }
@@ -244,7 +247,8 @@ internal static partial class MapObjectChecks
           if (chunk.Faces[faceIndex].BoundaryType == 0) continue;
           var face = chunk.FaceRefAt(faceIndex);
           if (IsOwned(ref accessor, face.GetCell(EnFaceSide.A)) || IsOwned(ref accessor, face.Cell)) continue;
-          issues.Error(EnIssueCode.MapBoundaryWithoutOwnedCell, $"Face {Describe(face)} of space {space.Id} has a boundary but no owned cell on either side.",
+          issues.Error(EnIssueCode.MapBoundaryWithoutOwnedCell,
+            Invariant($"Face {Describe(face)} of space {space.Id} has a boundary but no owned cell on either side."),
             LilIssueSubject.Face(space.Id, face));
         }
       }
@@ -274,23 +278,24 @@ internal static partial class MapObjectChecks
       var mountDefined = CheckEnum(entity.Mount, new FieldName("Entity", entity.Id, "Mount"), subject, issues);
 
       if (entity.Type == 0)
-        issues.Error(EnIssueCode.MapEntityTypeMissing, $"Entity {entity.Id} has type 0; entry 0 of the entity type table is reserved.", subject);
+        issues.Error(EnIssueCode.MapEntityTypeMissing, Invariant($"Entity {entity.Id} has type 0; entry 0 of the entity type table is reserved."), subject);
       else if (kindDefined && entity.Kind == EnEntityKind.Reserve && entity.Type < map.EntityTypes.Count
         && map.EntityTypes[entity.Type].Occupancy == EnOccupancy.None)
         issues.Warn(EnIssueCode.MapEntityReserveClaimsNothing,
-          $"Entity {entity.Id} is a Reserve entity but its type {entity.Type} claims no slots, so it reserves nothing.", subject);
+          Invariant($"Entity {entity.Id} is a Reserve entity but its type {entity.Type} claims no slots, so it reserves nothing."), subject);
 
       if (kindDefined && !MapRules.IsValidPoiLink(entity.Kind, entity.PoiId))
         issues.Error(EnIssueCode.MapEntityPoiMismatch,
-          $"Entity {entity.Id} is a {entity.Kind} with PoiId {entity.PoiId?.ToString() ?? "null"}; a non-empty PoiId is set exactly on POI entities.", subject);
+          Invariant($"Entity {entity.Id} is a {entity.Kind} with PoiId {entity.PoiId?.ToString() ?? "null"}; a non-empty PoiId is set exactly on POI entities."),
+          subject);
       if (kindDefined && !MapRules.IsValidVariant(entity.Kind, entity.Variant))
         issues.Error(EnIssueCode.MapEntityVariantInvalid,
-          $"Entity {entity.Id} is a {entity.Kind} with Variant {entity.Variant}; a variant is at least 0, and a Reserve has none.", subject);
+          Invariant($"Entity {entity.Id} is a {entity.Kind} with Variant {entity.Variant}; a variant is at least 0, and a Reserve has none."), subject);
       if (entity.PoiId is { } poiId && poiId != Guid.Empty)
       {
         if (poiOwners.TryGetValue(poiId, out var first))
           issues.Error(EnIssueCode.MapEntityPoiDuplicate,
-            $"Entity {entity.Id} realizes POI {poiId}, as entity {first} does.", LilIssueSubject.Entity(first), subject);
+            Invariant($"Entity {entity.Id} realizes POI {poiId}, as entity {first} does."), LilIssueSubject.Entity(first), subject);
         else
           poiOwners.Add(poiId, entity.Id);
       }
@@ -302,17 +307,18 @@ internal static partial class MapObjectChecks
       var finite = CoordinateLimits.IsPositionInLimits(entity.Position);
       if (finite && MapRules.IsPositionPlaced(map, entity) == false)
         issues.Error(EnIssueCode.MapEntityPositionOutsideAnchor, entity.Support == 0
-          ? $"Entity {entity.Id} Position {entity.Position} lies outside anchor cell {Format(entity.Anchor)}."
-          : $"Entity {entity.Id} Position {entity.Position} lies outside its own footprint (it is carried).", subject);
+          ? Invariant($"Entity {entity.Id} Position {entity.Position} lies outside anchor cell {Format(entity.Anchor)}.")
+          : Invariant($"Entity {entity.Id} Position {entity.Position} lies outside its own footprint (it is carried)."), subject);
 
       CheckEntityAnchor(map, entity, subject, issues);
       CheckEntitySupport(map, entity, subject, issues);
       if (!mountDefined || entity.Mount == EnMount.None) continue;
       if (finite && !MapRules.IsOnMountPlane(entity.Position, entity.Anchor, entity.Mount))
         issues.Error(EnIssueCode.MapEntityMountOffPlane,
-          $"Entity {entity.Id} Position {entity.Position} is off the plane of mount {entity.Mount} of its anchor cell.", subject);
+          Invariant($"Entity {entity.Id} Position {entity.Position} is off the plane of mount {entity.Mount} of its anchor cell."), subject);
       if (!MapRules.HasSupport(map, map.Spaces[entity.SpaceId - 1], entity.Anchor, entity.Mount))
-        issues.Error(EnIssueCode.MapEntityMountUnsupported, $"Entity {entity.Id} has no support at mount {entity.Mount} of cell {Format(entity.Anchor)}.",
+        issues.Error(EnIssueCode.MapEntityMountUnsupported,
+          Invariant($"Entity {entity.Id} has no support at mount {entity.Mount} of cell {Format(entity.Anchor)}."),
           subject, LilIssueSubject.Cell(entity.SpaceId, entity.Anchor));
     }
   }
@@ -344,7 +350,7 @@ internal static partial class MapObjectChecks
       var space = map.Spaces[entity.SpaceId - 1];
       var type = map.EntityTypes[entity.Type];
       var subject = LilIssueSubject.Entity(entity.Id);
-      var name = $"Entity {entity.Id}";
+      var name = Invariant($"Entity {entity.Id}");
       LilEntity? root = null;
       if (entity.Support != 0)
       {
@@ -390,7 +396,7 @@ internal static partial class MapObjectChecks
         }
       }
       foreach (var (holder, cell) in overlaps)
-        issues.Error(EnIssueCode.MapEntityOverlap, $"{name} overlaps entity {holder} in cell {Format(cell)}.",
+        issues.Error(EnIssueCode.MapEntityOverlap, Invariant($"{name} overlaps entity {holder} in cell {Format(cell)}."),
           subject, LilIssueSubject.Entity(holder), LilIssueSubject.Cell(entity.SpaceId, cell));
       if (keep is { } reservationKeep) CheckFeatureSpills(map, space, reservationKeep, name, subject, issues);
       else if (claimant is not null) CheckFeatureHits(map, space, claimant, name, subject, issues);
@@ -407,7 +413,7 @@ internal static partial class MapObjectChecks
       {
         if (below.Contains(other.Id)) continue;
         if (StackingRules.BoxesOverlap(entity, type, other, map.EntityTypes[other.Type]))
-          issues.Error(EnIssueCode.MapEntityStackOverlap, $"{name} overlaps entity {other.Id}, carried by the same root {rootId}.",
+          issues.Error(EnIssueCode.MapEntityStackOverlap, Invariant($"{name} overlaps entity {other.Id}, carried by the same root {rootId}."),
             subject, LilIssueSubject.Entity(other.Id));
       }
       bodies.Add(entity);
@@ -427,7 +433,8 @@ internal static partial class MapObjectChecks
       if (id > map.Features.Count) continue;
       var feature = map.Features[id - 1];
       if (FeatureFitRules.DrawnBoxOf(map, feature) is not { } drawn || !FeatureFitRules.EntityHits(entity, feature, drawn)) continue;
-      issues.Error(EnIssueCode.MapEntityHitsFeature, $"{name} would be drawn into feature {id} ({feature.Kind}).", subject, LilIssueSubject.Feature(id));
+      issues.Error(EnIssueCode.MapEntityHitsFeature,
+        Invariant($"{name} would be drawn into feature {id} ({feature.Kind})."), subject, LilIssueSubject.Feature(id));
     }
   }
 
@@ -461,7 +468,8 @@ internal static partial class MapObjectChecks
       if (id > map.Features.Count) continue;
       var feature = map.Features[id - 1];
       if (FeatureFitRules.DrawnBoxOf(map, feature) is not { } drawn || ReservationRules.SpillHit(keep, feature.Box, drawn.Min, drawn.Max) is null) continue;
-      issues.Error(EnIssueCode.MapEntityHitsFeature, $"Feature {id} ({feature.Kind}) would be drawn into {name}.", subject, LilIssueSubject.Feature(id));
+      issues.Error(EnIssueCode.MapEntityHitsFeature,
+        Invariant($"Feature {id} ({feature.Kind}) would be drawn into {name}."), subject, LilIssueSubject.Feature(id));
     }
   }
 
@@ -484,7 +492,7 @@ internal static partial class MapObjectChecks
     var supportSubject = LilIssueSubject.Entity(entity.Support);
     if (StackingRules.SupportProblem(map, entity, type) is { } supportProblem)
     {
-      issues.Error(EnIssueCode.MapEntitySupportInvalid, $"Entity {entity.Id} can't be carried: {supportProblem}.", subject, supportSubject);
+      issues.Error(EnIssueCode.MapEntitySupportInvalid, Invariant($"Entity {entity.Id} can't be carried: {supportProblem}."), subject, supportSubject);
       return;
     }
     var support = map.Entities[entity.Support - 1];
@@ -492,7 +500,7 @@ internal static partial class MapObjectChecks
     if (!IsPlacementCheckable(map, entity) || !IsPlacementCheckable(map, support)) return;
     if (HasStackingProblem(type) || HasStackingProblem(supportType)) return; // reported by the table checks
     if (StackingRules.PoseProblem(map, entity, type, support, supportType) is { } poseProblem)
-      issues.Error(EnIssueCode.MapEntityNotOnSurface, $"Entity {entity.Id} doesn't rest on its support: {poseProblem}.", subject, supportSubject);
+      issues.Error(EnIssueCode.MapEntityNotOnSurface, Invariant($"Entity {entity.Id} doesn't rest on its support: {poseProblem}."), subject, supportSubject);
   }
 
   /// <summary>Whether an entity type's stacking data (surfaces, rest faces) is invalid.</summary>
@@ -526,22 +534,24 @@ internal static partial class MapObjectChecks
       if (!CheckEnum(link.Kind, new FieldName("Object link", link.Id, "Kind"), subject, issues)) continue;
       if (link.Kind == EnObjectLinkKind.None)
       {
-        issues.Error(EnIssueCode.MapEnumUndefined, $"Object link {link.Id} Kind is None.", subject);
+        issues.Error(EnIssueCode.MapEnumUndefined, Invariant($"Object link {link.Id} Kind is None."), subject);
         continue;
       }
 
       if (link.A == link.B)
       {
-        issues.Error(EnIssueCode.MapObjectLinkInvalid, $"Object link {link.Id} joins {link.A} to itself.", subject, SubjectOf(link.A));
+        issues.Error(EnIssueCode.MapObjectLinkInvalid, Invariant($"Object link {link.Id} joins {link.A} to itself."), subject, SubjectOf(link.A));
         continue;
       }
 
       if (ObjectLinkRules.KindProblem(map, link.Kind, link.A, link.B) is { } problem)
-        issues.Error(EnIssueCode.MapObjectLinkInvalid, $"Object link {link.Id} ({link.Kind}): {problem}.", subject, SubjectOf(link.A), SubjectOf(link.B));
+        issues.Error(EnIssueCode.MapObjectLinkInvalid,
+          Invariant($"Object link {link.Id} ({link.Kind}): {problem}."), subject, SubjectOf(link.A), SubjectOf(link.B));
 
       var key = link.A.CompareTo(link.B) <= 0 ? (link.Kind, link.A, link.B) : (link.Kind, link.B, link.A);
       if (seen.TryGetValue(key, out var earlier))
-        issues.Error(EnIssueCode.MapObjectLinkInvalid, $"Object link {link.Id} repeats object link {earlier} ({link.Kind}, {key.Item2} and {key.Item3}).",
+        issues.Error(EnIssueCode.MapObjectLinkInvalid,
+          Invariant($"Object link {link.Id} repeats object link {earlier} ({link.Kind}, {key.Item2} and {key.Item3})."),
           subject, LilIssueSubject.ObjectLink(earlier));
       else seen.Add(key, link.Id);
     }
@@ -578,12 +588,12 @@ internal static partial class MapObjectChecks
   {
     var space = map.Spaces[entity.SpaceId - 1];
     if (space.Bounds is not { } bounds) return; // a space without cells is reported by the geometry checks
-    var problem = !bounds.Contains(entity.Anchor) ? $"lies outside the bounds of space {space.Id}"
+    var problem = !bounds.Contains(entity.Anchor) ? Invariant($"lies outside the bounds of space {space.Id}")
       : space.GetCell(entity.Anchor).Fill == EnCellFill.Solid ? "is solid"
       : space.GetOwner(entity.Anchor) == 0 ? "is not owned"
       : null;
     if (problem is not null)
-      issues.Error(EnIssueCode.MapEntityAnchorInvalid, $"Anchor cell {Format(entity.Anchor)} of entity {entity.Id} {problem}.",
+      issues.Error(EnIssueCode.MapEntityAnchorInvalid, Invariant($"Anchor cell {Format(entity.Anchor)} of entity {entity.Id} {problem}."),
         subject, LilIssueSubject.Cell(entity.SpaceId, entity.Anchor));
   }
 
@@ -601,19 +611,19 @@ internal static partial class MapObjectChecks
       var source = piece.Source;
       if (CheckEnum(source.Kind, new FieldName("Piece", index, "Source.Kind"), subject, issues)
           && FindSourceProblem(map, piece) is { } problem)
-        issues.Error(EnIssueCode.MapPieceSourceInvalid, $"Piece {index} Source ({source.Kind}): {problem}", subject);
+        issues.Error(EnIssueCode.MapPieceSourceInvalid, Invariant($"Piece {index} Source ({source.Kind}): {problem}"), subject);
 
       var scale = piece.Scale;
       var scaleBad = FloatChecks.IsFinite(scale) && (scale.X <= 0 || scale.Y <= 0 || scale.Z <= 0);
       var valueProblem = piece.AssetKey == 0 ? "has no asset key"
-        : piece.Variant < 0 ? $"has Variant {piece.Variant}; variants are ≥ 0"
-        : scaleBad ? $"has Scale {scale}; every component is > 0"
+        : piece.Variant < 0 ? Invariant($"has Variant {piece.Variant}; variants are ≥ 0")
+        : scaleBad ? Invariant($"has Scale {scale}; every component is > 0")
         : !EnumBytes<EnPieceSides>.HasOnlyDefinedBits((byte)piece.HiddenSides) ? $"has HiddenSides {(byte)piece.HiddenSides} with undefined bits"
         : piece.HiddenSides != EnPieceSides.None && !MapRules.AllowsHiddenSides(source.Kind)
           ? $"has HiddenSides {piece.HiddenSides}; a {source.Kind} piece has none"
         : null;
       if (valueProblem is not null)
-        issues.Error(EnIssueCode.MapPieceValueInvalid, $"Piece {index} {valueProblem}.", subject);
+        issues.Error(EnIssueCode.MapPieceValueInvalid, Invariant($"Piece {index} {valueProblem}."), subject);
     }
   }
 
@@ -630,7 +640,7 @@ internal static partial class MapObjectChecks
     };
     if (source.Box.HasValue != needsBox) return needsBox ? "Box is missing." : "Box is set, but this kind takes none.";
     if (source.Rect.HasValue != needsRect) return needsRect ? "Rect is missing." : "Rect is set, but this kind takes none.";
-    if (!needsId) return source.Id == 0 ? null : $"Id is {source.Id}, but this kind takes none.";
+    if (!needsId) return source.Id == 0 ? null : Invariant($"Id is {source.Id}, but this kind takes none.");
 
     // Stage 2 made the object live.
     var spaceId = source.Kind switch
@@ -641,7 +651,7 @@ internal static partial class MapObjectChecks
     };
     return spaceId == piece.SpaceId
       ? null
-      : $"{source.Kind.ToString().ToLowerInvariant()} {source.Id} lies in space {spaceId}, the piece in space {piece.SpaceId}.";
+      : Invariant($"{source.Kind.ToString().ToLowerInvariant()} {source.Id} lies in space {spaceId}, the piece in space {piece.SpaceId}.");
   }
 
   #endregion
@@ -672,7 +682,7 @@ internal static partial class MapObjectChecks
     {
       if (list[index - 1] < list[index]) continue;
       issues.Error(EnIssueCode.MapIdListNotAscending,
-        $"{field}: {list[index]} does not follow {list[index - 1]}; the list is sorted, without repeats.", subject);
+        Invariant($"{field}: {list[index]} does not follow {list[index - 1]}; the list is sorted, without repeats."), subject);
       return;
     }
   }
