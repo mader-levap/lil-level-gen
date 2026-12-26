@@ -1,16 +1,13 @@
 # TODO
 
-- Before undertaking 05, analyze it.
-
-Review `UNDERTAKING_05.md`. Verify it in general: gaps, mistakes, errors, contradictions in specification.
-Due to size, do it in slices.
-Plan it.
-
 Found while comparing 05 with 04 (done 2026-12-26):
 - `CnfMapStart` has `Subtheme` and `Tags`, but no zone. A theme-neutral `room.*` builder started alone can't know its zone, so its room would get only the theme's look.
 
 
+- Solve the issues found in the general review of undertaking 05 (done 2026-12-26): fill in the Solutions in `LostInLimbo.LevelGen/Docs/Map/undertakings/ISSUES.md`, then work them into 05.
+
 - Before undertaking 05, change order.
+  Settled 2026-12-26 by the solution of 37 in `ISSUES.md` (phases P1 to P11); done when that is worked into 05.
   Analyze undertaking 05 and order of its phases. Why in this order? Investigate how to change order so:
   - We can do things bottom-up. Meaning we start from single rooms, then flats, then storeys, and only then entire buildings.
   - We do `home` theme, `block` subtheme first fully as described above. Then we just need to add missing things for `house` and then `mansion`.
