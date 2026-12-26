@@ -1,7 +1,5 @@
 # TODO
 
-- Decide issue 41 in `LostInLimbo.LevelGen/Docs/Map/undertakings/ISSUES.md` (found while the review of undertaking 05 was worked in), before phase P2 of 05.
-
 ## Possible issues
 
 - placement rules don't know how deep an opening's dressing is.

@@ -321,7 +321,7 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
 - **Rooms of a home:**
   - `room.hall`: entrance hall, foyer; a mansion's grand hall by size;
   - `room.corridor`: an internal corridor; with `m.public` a public corridor, a hallway or a skybridge; with `m.gallery` a grand hall's gallery;
-  - `room.living`: living room; a salon with the tag `m.salon`;
+  - `room.living`: living room; a salon with the tag `m.salon`; the main room of a studio with `m.studio`, which also gets a bed (`BedSet`); a bedsit with `m.bedsit` beside it, which gets a sink and hotplate too (`KitchenRun`);
   - `room.kitchen`: also a kitchenette (`m.kitchenette`), a leaf open to the living room, and a mansion's service kitchen (`m.servants`);
   - `room.dining`;
   - `room.bedroom`: tags `m.master`, `m.child`, `m.guest`, `m.servants`;
@@ -818,7 +818,7 @@ The catalog data for home (`home.json`), sketched here. It grows with the phases
     - `Features` by shape and kind: the narrow straight stairs, the U-turn for 3 m storeys, the spiral, the attic ladder. Builders name the others.
 - **Includes** (sketch). They decide what exists, since they can be limited to subthemes and zones (Framework, Differences between subthemes):
   - one broad `{ "tags": ["o.home"], "exclude": ["t.fixture", …] }`, which also excludes everything that only some subthemes or rooms have, such as `t.bidet`;
-  - zone includes for fixtures: kitchen units only in kitchens, sanitary ware only in bathrooms and toilets, boilers in boiler rooms and utility rooms;
+  - zone includes for fixtures: kitchen units only in kitchens (but the one-piece kitchenette, `t.kitchenette`, in living rooms, where only a bedsit asks for it), sanitary ware only in bathrooms and toilets, boilers in boiler rooms and utility rooms;
   - subtheme includes: bidets, pianos and freestanding tubs for `mansion`;
   - degenerated intrusions with ranges, as in 04's example.
 
@@ -968,13 +968,14 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 
 - `PlacementPlanner`, `PoiPlacer` (the kept spots, the debug spheres), `Lighting`, `Radiators`, `Decor`, `Clutter`; rooms keep their paths with `PathKeeper` (03a's W1), which learns to accept existing paths.
 - The ensembles, all of which these six rooms use: `BathroomFixtures`, `ShowerSet`, `KitchenRun`, `DiningSet` (a kitchen's table), `BedSet`, `WardrobeWall`, `DeskSet` (a child's desk), `SofaSet`, `ShelfWall`; and `DoorDressing` for the doormat in the hall.
-- The rooms `room.bathroom`, `room.toilet`, `room.kitchen`, `room.bedroom`, `room.living`, `room.hall`, each standalone.
+- The rooms `room.bathroom`, `room.toilet`, `room.kitchen`, `room.bedroom`, `room.living`, `room.hall`, each standalone; `room.living` also as a studio's main room and as a bedsit.
 - Tests:
   - a room started alone with a large graph builds a normal room, without POIs;
   - every value of `EnPoiType` is placed and reachable, in each room's smallest size too; a room with three POIs; start and exit in one room;
   - a goal on furniture, one on the floor when no surface can be reached, one on a nightstand without its lamp; no kept spot is left at the end;
   - paths to all doors and POIs are kept clear;
   - every room of every size from its smallest normal one up, with the door at every place, has its required fixtures when it holds no POI; a kitchen also with two doors. In a room too small for a required fixture, the fixture is left out and counted;
+  - the main room of a studio has its bed, and a bedsit its bed, sink and hotplate, from the smallest size up. Where the door's place leaves no room, the fixture is left out and counted;
   - no gap between kitchen units, and wall units above their base units;
   - at most one TV per room, one mirror per sink, a lamp in every room, nothing in front of a radiator;
   - stage 1 leaves a valid map;
@@ -1010,6 +1011,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
   - a locked door has the marker on both sides, a locked secret door on neither; a secret loop whose two doors both look like doors from inside; no secret door in a see-through wall;
   - no way leads through a kitchen's vent;
   - a balcony's cells and slab keep an owner after each step, and the wall behind it is written once;
+  - a studio as a whole flat;
   - exactly one room of a flat gets `m.washing`.
 
 ### P5. Block storeys
@@ -1020,6 +1022,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 - Tests:
   - standalone storeys with chain, hub and branching graphs; a storey with point access and four flats; a node larger than a flat;
   - a sealed flat's door uses the same asset as a playable flat's, and no way leads through it; a sealed flat's balcony; closed dressing on its windows;
+  - bedsits, with their shared bathroom and WC on the public corridor;
   - a secret node never gets a cage;
   - the invariants.
 
@@ -1194,3 +1197,4 @@ Entries before 2026-12-27 use the old phase numbers H1–H10; the table in Phase
   - **Allotment:** the fallback "a link wherever slots touch" is gone, since step 3 already considers every allowed pair.
   - **Phases:** new order P1–P11, bottom-up, `block` first. There is no fixed first asset set; each phase adds what its builders ask for, and a test finds what is missing.
 - 2026-12-27: issue 40 decided with the user: a space over several storeys counts its floor on each of them, and an empty shaft (tag `f.shaft`) counts as circulation. `GENERATOR.md` now compares nodes by floor area too. Rejected: counting such a space once (shafts would always be too small, and mansions with a grand hall too) and volume (higher storeys would make their rooms count more).
+- 2026-12-27: issue 41 decided with the user: the main room of a studio has a bed, and a bedsit is one room whose sink and hotplate are one piece of furniture. The smallest studio has 22 m². A sofa bed may come later. Rejected: a kitchenette leaf for bedsits (at least 4 m² more), and `room.bedroom` as the main room.

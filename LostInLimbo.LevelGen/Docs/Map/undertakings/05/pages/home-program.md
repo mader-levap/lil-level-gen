@@ -89,15 +89,15 @@ A unit is one household's home inside a block. A house is one unit, so it has no
 
 | Unit | Floor area | Rooms (beyond hall and bathroom) | Nodes it usually holds |
 |---|---|---|---|
-| Bedsit | 12–20 | one room with a sink and a hotplate; no bathroom of its own | 1 |
-| Studio | 20–30 | one room with a kitchenette; shower room | 1–2 |
+| Bedsit | 12–20 | one room with a sink and a hotplate; no hall and no bathroom of its own | 1 |
+| Studio | 22–30 | one room with a kitchenette; shower room | 1–2 |
 | One-bedroom flat | 35–50 | living room, bedroom, kitchen | 2–3 |
 | Two-bedroom flat | 50–65 | living room, 2 bedrooms, kitchen, WC | 3–4 |
 | Three-bedroom flat | 65–85 | living room, 3 bedrooms, kitchen, WC, storage | 4–6 |
 
 A balcony comes with about half the flats of two rooms or more.
 
-Bedsits appear in `old` and `soviet` blocks with corridor access. Their storey gets a shared bathroom and WC off the public corridor: common rooms built by `room.bathroom` and `room.toilet` with the tag `m.shared` (no personal items, a bolt on the inside).
+Bedsits appear in `old` and `soviet` blocks with corridor access. Their storey gets a shared bathroom and WC off the public corridor: common rooms built by `room.bathroom` and `room.toilet` with the tag `m.shared` (no personal items, a bolt on the inside). A bedsit is a single leaf: its sink and hotplate are one piece of furniture, not a kitchenette, which would cost at least 4 m² more.
 
 **Programs** grow by floor area, in this order: hall and bathroom → main room with kitchenette → separate kitchen → bedroom → second bedroom → WC separate from the bathroom → storage → third bedroom → dining area. A mansion adds its zones on top. A program has at least as many rooms as the unit has nodes.
 
@@ -107,7 +107,7 @@ The washing machine stands in exactly one room, which gets the tag `m.washing`: 
 
 These are normal rules (`UNDERTAKING_05.md`, decision 16): they describe a sane flat and only score a layout, inside a node as well as between nodes. The graph decides which nodes are joined by doors. Nodes without an edge get a wall between them, even where these rules would want a door.
 
-- The entrance opens into a hall (a studio's hall may be 1 × 2). The hall reaches the living room, the bathroom or WC, and either every bedroom or an internal corridor that does.
+- The entrance opens into a hall (a studio's hall may be 1 × 2; a bedsit has none, so its entrance opens straight into the room). The hall reaches the living room, the bathroom or WC, and either every bedroom or an internal corridor that does.
 - **Pass-through rooms:** a room that must be crossed to reach another one is a hall, corridor, living room, dining room or kitchen. Bedrooms, bathrooms, WCs and storage are dead ends. An en-suite bathroom behind its bedroom is fine.
 - **Bathroom:** the flat's bathroom or WC is reached from the hall without crossing a bedroom, a lock or a secret door.
 - The kitchen opens from the hall or the living room, and lies next to the dining area when there is one.
@@ -148,7 +148,8 @@ One row per kind of room *(2026-12-27)*. In code this table belongs to the tunin
 | Skybridge | `room.corridor` | `f.corridor` | `m.public` | `hallway` for a node in a block, otherwise `corridor` |
 | Gallery of a grand hall | `room.corridor` | `f.corridor` | `m.gallery` | `grand_hall` |
 | Living room | `room.living` | `f.living` | – | `living` |
-| Main room of a studio or bedsit | `room.living` | `f.living` | `m.studio` | `living` |
+| Main room of a studio | `room.living` | `f.living` | `m.studio` | `living` |
+| Bedsit | `room.living` | `f.living` | `m.studio`, `m.bedsit` | `living` |
 | Salon (mansion) | `room.living` | `f.living` | `m.salon` | `salon` |
 | Kitchen | `room.kitchen` | `f.kitchen` | `m.washing` | `kitchen` |
 | Kitchenette | `room.kitchen` | `f.kitchen` | `m.kitchenette` | `kitchen` |
@@ -192,6 +193,8 @@ The smallest size is that of a normal room, with one door at any place and no PO
 | Hall | 1 × 2 / 2 × 3 | coat rack or hooks, shoe cabinet, mirror, bench (house), umbrella stand, fuse box (flats: often here), intercom handset, doormat inside the entrance |
 | Internal corridor | width 1 | pictures, runner rug, a cabinet where wide enough |
 | Living room | 3 × 4 / 4 × 5 | sofa, armchairs, coffee table, TV on a stand or a wall unit with one, bookshelves, rug, floor lamp, plants, pictures, radiator under the window; fireplace (house, mansion); piano (mansion) |
+| Main room of a studio | 3 × 4 / 4 × 4 | **bed** (single; a double one from about 4 × 5), wardrobe, small table with chairs, sofa, TV, then as a living room |
+| Bedsit | 3 × 4 / 4 × 4 | **bed** (single), **sink and hotplate** (one piece, at least 1.2 m wide), wardrobe (from about 4 × 4), small table with chairs, then as a living room |
 | Kitchen | 2 × 3 / 3 × 3 | counter run (base units, **sink**, under the window when possible, **stove**, wall units, hood), fridge at a run's end, dishwasher, microwave, kettle and toaster on the counter, small table with 2–4 chairs, bin, calendar, clock; washing machine with `m.washing` |
 | Kitchenette (kitchen annex) | 2 × 2 / 2 × 3 | a counter run one cell deep: sink, two-ring stove, small fridge under the counter, wall cupboard. A leaf of its own, open to the living room: no wall or door between them, and the kitchen's tiles end at a seam |
 | Dining room | 3 × 3 / 4 × 5 | table with chairs, sideboard, display cabinet, chandelier |
