@@ -39,6 +39,9 @@ internal sealed class LayoutPlace
   /// <summary>The floor cells it keeps clear.</summary>
   public IReadOnlyList<LilPoint> Front { get; }
 
+  /// <summary>The boxes it keeps clear, seen from above, meters. They stay where they are when the wall moves the item.</summary>
+  private readonly List<(Vector2 Min, Vector2 Max)> _kept = [];
+
   /// <summary>Where it is drawn, seen from above, meters.</summary>
   public (Vector2 Min, Vector2 Max) Drawn { get; }
 
@@ -66,6 +69,7 @@ internal sealed class LayoutPlace
     foreach (var clearance in item.Clearances)
     {
       var (clearMin, clearMax) = World(clearance.Min, clearance.Max);
+      _kept.Add((clearMin, clearMax));
       foreach (var cell in CellsOf(clearMin, clearMax, floor))
         if (!front.Contains(cell)) front.Add(cell);
     }
@@ -85,15 +89,16 @@ internal sealed class LayoutPlace
   /// <returns>True when both fit.</returns>
   public bool FitsBeside(LayoutPlace other) => !Overlaps(Drawn, other.Drawn) && !StandsInFrontOf(other) && !other.StandsInFrontOf(this);
 
-  /// <summary>Whether it stands or is drawn in a cell another one keeps clear.</summary>
+  /// <summary>
+  /// Whether it stands in a cell another one keeps clear, or is drawn into the box kept clear there. The map judges what is drawn
+  /// outside its own cells by the box too.
+  /// </summary>
   private bool StandsInFrontOf(LayoutPlace other)
   {
     foreach (var cell in other.Front)
-    {
-      var corner = new Vector2(cell.X, cell.Y);
-      var inset = new Vector2(PathKeeper.Inset);
-      if (LayoutRoom.Contains(Cells, cell) || Overlaps(Drawn, (corner + inset, corner + Vector2.One - inset))) return true;
-    }
+      if (LayoutRoom.Contains(Cells, cell)) return true;
+    foreach (var kept in other._kept)
+      if (Overlaps(Drawn, kept)) return true;
     return false;
   }
 

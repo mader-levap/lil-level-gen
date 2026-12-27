@@ -51,6 +51,25 @@ public sealed class LayoutPlaceTests
     Assert.False(bench.FitsBeside(At(EnMount.XMinus, 2, 1.1f)), "Its front from the side.");
   }
 
+  [Theory]
+  [InlineData(1f, false)]
+  [InlineData(1.05f, true)]
+  [InlineData(0.9f, false)]
+  public void FitsBeside_JudgesWhatTheWallPushesAside_ByTheBoxKeptClear(float from, bool fits)
+  {
+    // Arrange: A stool 0.6 m wide that keeps a box as wide as itself clear, at the start of a cell or 0.05 m further; and a cabinet 0.9 m
+    // deep in the next cell, whose wall pushes it 0.15 m further, to 1.05 m. Its own cells aren't those kept clear.
+    var stool = new LayoutItem("stool", new Vector3(-0.3f, 0, 0), new Vector3(0.3f, 0.4f, 0.5f),
+      [(new Vector3(-0.3f, 1.1f, 0.15f), new Vector3(0.3f, 1.8f, 0.85f))]);
+    var cabinet = new LayoutItem("cabinet", new Vector3(-0.4f, 0, 0), new Vector3(0.4f, 0.9f, 1.9f), []);
+    var sitting = new LayoutPlace(stool, EnMount.YMinus, 0, 0, from, 0.1f, false);
+    var pushed = new LayoutPlace(cabinet, EnMount.XMinus, 0, 0, 1.1f, 0.15f, false);
+
+    // Act/Assert: They fit when the box begins where the cabinet ends; asked from either side.
+    Assert.True(sitting.FitsBeside(pushed) == fits, $"From {from}: {pushed.Drawn}.");
+    Assert.True(pushed.FitsBeside(sitting) == fits, $"From {from}, the other way round.");
+  }
+
   [Fact]
   public void WallFrame_TurnsAsItsRotation()
   {

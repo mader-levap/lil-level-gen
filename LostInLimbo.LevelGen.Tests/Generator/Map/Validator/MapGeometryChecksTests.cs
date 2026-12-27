@@ -346,6 +346,19 @@ public sealed class MapGeometryChecksTests
     [Theory]
     [InlineData(float.NaN)]
     [InlineData(float.PositiveInfinity)]
+    public void FloatNotFinite_InAFrame_IsReportedOnce(float width)
+    {
+      // Arrange: The opening's frame.
+      var map = Annexed.Create();
+      map.Openings[0].Frame = new LilInset(0f, 0f, width, 0f);
+
+      // Act/Assert: Only that.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFloatNotFinite, LilIssueSubject.Opening(1));
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
     public void FloatNotFinite_InTheDepthOfADressing_IsReportedOnce(float depth)
     {
       foreach (var isBack in new[] { false, true })

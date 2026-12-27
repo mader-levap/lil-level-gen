@@ -155,7 +155,8 @@ internal static partial class TestMaps
       editor.MarkPassageRealized(door);
       editor.AddOpening(new LilOpeningSpec
       {
-        SpaceId = MainSpace, Rect = WindowRect, Kind = EnOpeningKind.Window, Inset = new LilInset(0.1f, 0.05f, 0.2f, 0.1f), FrameProtrusion = 0.03f,
+        SpaceId = MainSpace, Rect = WindowRect, Kind = EnOpeningKind.Window, Inset = new LilInset(0.1f, 0.05f, 0.2f, 0.1f),
+        Frame = new LilInset(0.05f, 0.03f, 0.06f, 0.04f), FrameProtrusion = 0.03f,
         Asset = "home.window", Front = EnFaceSide.B, Mirrored = true, DressingFront = "home.curtain", DressingBack = "home.shutter",
         DressingFrontDepth = 0.04f, DressingBackDepth = 0.05f,
       });

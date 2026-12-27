@@ -64,7 +64,8 @@ public sealed class KnobValuesTests
     plan.Fill(EnDimension.Z, 0, -8, -8, 16, 16, plan.Slab).Fill(EnDimension.Y, 0, -8, 0, 16, 4, plan.Wall);
     plan.Open(new LilFaceRect(EnDimension.Y, 0, 0, 0, 1, 2), change: spec => spec with
     {
-      Inset = new LilInset(0.1f, 2 - DebugOpenings.DoorClearHeight - 0.1f, 0.1f, 0.1f), FrameProtrusion = DebugOpenings.FrameProtrusion,
+      Inset = new LilInset(0.1f, 2 - DebugOpenings.DoorClearHeight - 0.1f, 0.1f, 0.1f), Frame = new LilInset(0.1f, 0f, 0.1f, 0.1f),
+      FrameProtrusion = DebugOpenings.FrameProtrusion,
     });
     return plan;
   }

@@ -95,10 +95,15 @@ internal sealed partial class MapCatalogChecks
         Report(EnIssueCode.MapOpeningClearDiffers,
           Invariant($"its Inset leaves {width:0.###} × {height:0.###} m, but its {what} \"{drawnKey}\" is {clear.Width:0.###} × {clear.Height:0.###} m"));
     }
-    if (drawn.Frame is { } frame) CheckFrame(opening, space, OpeningParts.FrameInPlane(frame, isTurned), $"{what} \"{drawnKey}\"", Report);
+    var hasRoom = drawn.Frame is not { } frame || CheckFrame(opening, space, OpeningParts.FrameInPlane(frame, isTurned), $"{what} \"{drawnKey}\"", Report);
     if (!IsNear(drawn.FrameProtrusion, opening.FrameProtrusion))
       _issues.Warn(EnIssueCode.MapOpeningProtrusionDiffers,
         Invariant($"Opening {opening.Id}: its FrameProtrusion is {opening.FrameProtrusion} m, but that of its {what} \"{drawnKey}\" is {drawn.FrameProtrusion} m."),
+        subjects);
+    if (OpeningParts.FrameInPlane(drawn.Frame ?? default, isTurned) is var widths && hasRoom && !IsSameFrame(widths, opening.Frame))
+      _issues.Warn(EnIssueCode.MapOpeningFrameDiffers,
+        Invariant($"Opening {opening.Id}: its Frame is {TextOf(opening.Frame)} m, but that of its {what} \"{drawnKey}\" ") +
+          Invariant($"is {TextOf(widths)} m (MinU, MinV, MaxU, MaxV)."),
         subjects);
     if (opening.Secret && !Contains(assets[key].Tags, AssetRules.SecretTag))
       _issues.Warn(EnIssueCode.MapOpeningSecretUntagged,
@@ -116,7 +121,8 @@ internal sealed partial class MapCatalogChecks
   /// Check that the frame has room between the clear area and what stands on the rect's edges. A frame without a lower edge needs
   /// none below: a threshold is there.
   /// </summary>
-  private void CheckFrame(LilOpening opening, LilSpace space, LilInset frame, string what, Action<EnIssueCode, string> report)
+  /// <returns>Whether it has.</returns>
+  private bool CheckFrame(LilOpening opening, LilSpace space, LilInset frame, string what, Action<EnIssueCode, string> report)
   {
     var (inset, trim) = (opening.Inset, OpeningTrims.Of(_map, space, opening.Rect));
     var narrow = new List<string>(4);
@@ -126,6 +132,7 @@ internal sealed partial class MapCatalogChecks
     Add("MaxV", inset.MaxV, trim.MaxV, frame.MaxV);
     if (narrow.Count > 0)
       report(EnIssueCode.MapOpeningFrameUnfit, $"its Inset has no room for the frame of its {what} beside what the walls and slabs around cover: {string.Join(", ", narrow)}");
+    return narrow.Count == 0;
 
     void Add(string edge, float margin, float covered, float width)
     {
@@ -133,6 +140,13 @@ internal sealed partial class MapCatalogChecks
         narrow.Add(Invariant($"{edge} {margin:0.###} < {covered:0.###} + {width:0.###}"));
     }
   }
+
+  /// <summary>Whether two frames have the same width on every side.</summary>
+  private static bool IsSameFrame(LilInset a, LilInset b) =>
+    IsNear(a.MinU, b.MinU) && IsNear(a.MinV, b.MinV) && IsNear(a.MaxU, b.MaxU) && IsNear(a.MaxV, b.MaxV);
+
+  /// <summary>The widths of a frame for a message.</summary>
+  private static string TextOf(LilInset frame) => Invariant($"({frame.MinU:0.###}, {frame.MinV:0.###}, {frame.MaxU:0.###}, {frame.MaxV:0.###})");
 
   /// <summary>Check the dressing on one side.</summary>
   private void CheckDressing(LilOpening opening, bool isBack, JoinedSides joined, LilIssueSubject[] subjects)

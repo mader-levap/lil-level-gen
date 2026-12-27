@@ -184,6 +184,28 @@ public sealed class MapObjectChecksTests
       else IssueAssert.SingleIssue(result, EnIssueCode.MapOpeningFrameInvalid, LilIssueSubject.Opening(1));
     }
 
+    [Theory]
+    [InlineData(0.1f, 0.05f, 0.1f, 0.05f, true)] // as wide as the inset
+    [InlineData(0f, 0f, 0f, 0f, true)]
+    [InlineData(0.11f, 0f, 0f, 0f, false)]
+    [InlineData(0f, 0.06f, 0f, 0f, false)]
+    [InlineData(0f, 0f, 0.11f, 0f, false)]
+    [InlineData(0f, 0f, 0f, 0.06f, false)]
+    [InlineData(-0.01f, 0f, 0f, 0f, false)]
+    public void FrameWiderThanItsInset_IsReported(float minU, float minV, float maxU, float maxV, bool valid)
+    {
+      // Arrange: The doorway with an inset and a frame.
+      var map = Annexed.Create();
+      (map.Openings[0].Inset, map.Openings[0].Frame) = (new LilInset(0.1f, 0.05f, 0.1f, 0.05f), new LilInset(minU, minV, maxU, maxV));
+
+      // Act: Validate the map.
+      var result = Validate(map);
+
+      // Assert: Clean when every side fits, otherwise one issue naming the opening.
+      if (valid) IssueAssert.Clean(result);
+      else IssueAssert.SingleIssue(result, EnIssueCode.MapOpeningFrameInvalid, LilIssueSubject.Opening(1));
+    }
+
     [Fact]
     public void InsetLeavingSmallClearArea_IsAValidInsetButTooSmallADoorway()
     {

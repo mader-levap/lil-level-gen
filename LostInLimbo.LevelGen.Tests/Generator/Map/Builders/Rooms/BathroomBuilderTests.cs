@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
@@ -11,6 +12,9 @@ public sealed class BathroomBuilderTests
 {
   /// <summary>Seeds of tests that draw.</summary>
   private const int Seeds = 40;
+
+  /// <summary>How far from a wall's plane something still counts as standing at it, meters.</summary>
+  private const float WallReach = 0.3f;
 
   /// <summary>The bathroom.</summary>
   private static readonly BathroomBuilder Bathroom = new(RoomTuning.Default);
@@ -91,6 +95,11 @@ public sealed class BathroomBuilderTests
         Assert.Equal("home.window.high", run.Map.Strings[window.Asset]);
         Assert.True(run.World.Stats.FixturesLeftOut == 0, $"{what}: {run.World.Stats.FixturesLeftOut} left out.");
         Assert.True(run.With("t.mirror").Count == 1, $"{what}: {run.Describe()}");
+
+        // Assert: Bath or shower in a corner, also under the window: it ends below the frame.
+        var bath = Assert.Single(run.With("t.tub").Concat(run.With("t.shower")));
+        var (min, max) = EntityFootprint.WorldBox(bath, run.Map.EntityTypes[bath.Type]);
+        Assert.True((min.X < WallReach || max.X > size.X - WallReach) && (min.Y < WallReach || max.Y > size.Y - WallReach), $"{what}: {min}..{max}.");
       }
   }
 

@@ -188,6 +188,9 @@ internal static class MapGeometryChecks
       var inset = opening.Inset;
       if (!FloatChecks.IsFinite(inset))
         issues.Error(EnIssueCode.MapFloatNotFinite, Invariant($"Opening {opening.Id} Inset {inset} is not finite."), LilIssueSubject.Opening(opening.Id));
+      if (!FloatChecks.IsFinite(opening.Frame))
+        issues.Error(EnIssueCode.MapFloatNotFinite,
+          Invariant($"Opening {opening.Id} Frame {opening.Frame} is not finite."), LilIssueSubject.Opening(opening.Id));
     }
 
     void CheckDepth(LilOpening opening, float depth, string field)

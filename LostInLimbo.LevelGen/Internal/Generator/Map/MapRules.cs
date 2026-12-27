@@ -379,6 +379,20 @@ internal static class MapRules
   public static bool IsInWallContact(float gap) => gap <= MapTolerances.WallContactDistance + MapTolerances.PositionEpsilon;
 
   /// <summary>
+  /// Whether an opening's <see cref="LilOpening.Frame"/> is valid: finite, at least 0, and at most the inset on every side, within
+  /// <see cref="MapTolerances.PositionEpsilon"/>.
+  /// </summary>
+  /// <param name="frame">Widths of the frame.</param>
+  /// <param name="inset">The opening's inset.</param>
+  /// <returns><see langword="true"/> when it is valid.</returns>
+  public static bool IsValidFrame(LilInset frame, LilInset inset)
+  {
+    return Fits(frame.MinU, inset.MinU) && Fits(frame.MinV, inset.MinV) && Fits(frame.MaxU, inset.MaxU) && Fits(frame.MaxV, inset.MaxV);
+
+    static bool Fits(float width, float margin) => width >= 0f && width <= margin + MapTolerances.PositionEpsilon;
+  }
+
+  /// <summary>
   /// How far an opening's frame may stand out of its wall's surface, meters (exclusive). Half a wall is thinner than half
   /// a cell, so a frame below this never reaches past the cell beside it.
   /// </summary>

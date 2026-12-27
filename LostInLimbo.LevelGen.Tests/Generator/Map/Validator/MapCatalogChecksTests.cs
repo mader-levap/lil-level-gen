@@ -43,19 +43,31 @@ public sealed class MapCatalogChecksTests
   /// <summary>Clear height left by the insets of a door with <see cref="Catalog.WideDoor"/>, which start 0.2 m up.</summary>
   private static readonly LilInset OwnDoorInset = new(0.1f, 0.2f, 0.1f, 0.1f);
 
+  /// <summary>The frame of that door: none at the bottom.</summary>
+  private static readonly LilInset OwnDoorFrame = OwnDoorInset with { MinV = 0f };
+
   /// <summary>A realized map of two rooms with floors, whose wall on plane Y = 0 holds the openings.</summary>
   private static ThemePlan House(ThmCatalog catalog)
   {
     var plan = new ThemePlan(catalog).Split(EnDimension.Y, Catalog.Main, Catalog.Other);
     plan.Fill(EnDimension.Z, 0, -8, -8, 16, 16, plan.Slab).Fill(EnDimension.Y, 0, -8, 0, 16, 4, plan.Wall);
     var doorInset = new LilInset(0.1f, 2 - DebugOpenings.DoorClearHeight - 0.1f, 0.1f, 0.1f);
-    plan.Open(new LilFaceRect(EnDimension.Y, 0, 0, 0, 1, 2), change: spec => spec with { Inset = doorInset, FrameProtrusion = DebugOpenings.FrameProtrusion });
+    plan.Open(new LilFaceRect(EnDimension.Y, 0, 0, 0, 1, 2), change: spec => spec with
+    {
+      Inset = doorInset, Frame = doorInset with { MinV = 0f }, FrameProtrusion = DebugOpenings.FrameProtrusion,
+    });
     // A lone window, and two joined ones without a frame where they meet.
     foreach (var (u, minU, maxU) in new[] { (2, 0.05f, 0.05f), (4, 0.05f, 0f), (5, 0f, 0.05f) })
       plan.Open(new LilFaceRect(EnDimension.Y, 0, u, 1, 1, 1), EnOpeningKind.Window,
-        spec => spec with { Inset = new LilInset(minU, 0.05f, maxU, 0.05f), FrameProtrusion = DebugOpenings.FrameProtrusion });
+        spec => spec with
+        {
+          Inset = new LilInset(minU, 0.05f, maxU, 0.05f), Frame = new LilInset(minU, 0.05f, maxU, 0.05f), FrameProtrusion = DebugOpenings.FrameProtrusion,
+        });
     plan.Join(RowMin, RowMax);
-    plan.Open(new LilFaceRect(EnDimension.Y, 0, 7, 0, 1, 2), change: spec => spec with { Asset = Catalog.WideDoor, Front = EnFaceSide.B, Inset = OwnDoorInset });
+    plan.Open(new LilFaceRect(EnDimension.Y, 0, 7, 0, 1, 2), change: spec => spec with
+    {
+      Asset = Catalog.WideDoor, Front = EnFaceSide.B, Inset = OwnDoorInset, Frame = OwnDoorFrame,
+    });
 
     // The chair's type comes from the debug catalog, which has it whatever a test changes; a reservation isn't in any.
     var chair = CatalogEntries.AddEntityType(plan.Editor, DebugThemeCatalogShared, DebugKeys.Chair);
@@ -356,10 +368,10 @@ public sealed class MapCatalogChecksTests
   public sealed class OpeningTests
   {
     /// <summary>Give the last door another asset.</summary>
-    private static Action<ThemePlan> Asset(string key, LilInset? inset = null, EnFaceSide front = EnFaceSide.B) => plan =>
+    private static Action<ThemePlan> Asset(string key, LilInset? inset = null, EnFaceSide front = EnFaceSide.B, LilInset? frame = null) => plan =>
     {
       var opening = OpeningOf(plan, OwnDoor);
-      (opening.Asset, opening.Inset, opening.Front) = (plan.Editor.Intern(key), inset ?? OwnDoorInset, front);
+      (opening.Asset, opening.Inset, opening.Frame, opening.Front) = (plan.Editor.Intern(key), inset ?? OwnDoorInset, frame ?? OwnDoorFrame, front);
     };
 
     [Theory]
@@ -403,7 +415,7 @@ public sealed class MapCatalogChecksTests
 
       static void Expect(string edge, LilInset inset) => AssertError(EnIssueCode.MapOpeningFrameUnfit,
         $"Opening 5: its Inset has no room for the frame of its asset \"{Catalog.WideDoor}\" beside what the walls and slabs around cover: {edge} 0.05 < 0 + 0.1.",
-        Asset(Catalog.WideDoor, inset));
+        Asset(Catalog.WideDoor, inset, frame: default(LilInset))); // that the map has no frame isn't said as well
     }
 
     [Fact]
@@ -416,10 +428,10 @@ public sealed class MapCatalogChecksTests
     {
       // Act/Assert: A door with a narrow jamb of 0.05 m and a wide one of 0.2 m, with 0.1 m and 0.2 m beside its clear area.
       var inset = new LilInset(0.1f, 0.1f, 0.2f, 0.1f);
-      AssertIssues(Asset(Catalog.LeftDoor, inset), null);
+      AssertIssues(Asset(Catalog.LeftDoor, inset, frame: new LilInset(0.05f, 0f, 0.2f, 0.1f)), null);
       AssertError(EnIssueCode.MapOpeningFrameUnfit,
         $"Opening 5: its Inset has no room for the frame of its asset \"{Catalog.LeftDoor}\" beside what the walls and slabs around cover: MinU 0.1 < 0 + 0.2.",
-        Asset(Catalog.LeftDoor, inset, EnFaceSide.A));
+        Asset(Catalog.LeftDoor, inset, EnFaceSide.A, new LilInset(0.05f, 0f, 0.2f, 0.1f)));
     }
 
     [Fact]
@@ -433,7 +445,7 @@ public sealed class MapCatalogChecksTests
         $"Opening 2: its Inset has no room for the frame of its default asset \"{DebugKeys.Window}\" beside what the walls and slabs around cover: MinV 0.1 < 0.1 + 0.05.",
         plan =>
         {
-          OpeningOf(plan, Window).Inset = new LilInset(0.05f, 0.1f, 0.05f, 0f);
+          (OpeningOf(plan, Window).Inset, OpeningOf(plan, Window).Frame) = (new LilInset(0.05f, 0.1f, 0.05f, 0f), new LilInset(0.05f, 0.05f, 0.05f, 0f));
           plan.Fill(EnDimension.Z, 1, 2, 0, 1, 1, plan.Slab);
         }, catalog => catalog.Change(DebugKeys.Window, asset => asset with { Frame = asset.Frame!.Value with { MaxV = 0f } }));
     }
@@ -505,6 +517,16 @@ public sealed class MapCatalogChecksTests
     [Fact]
     public void FrameProtrusionUnlikeTheAssets_IsAWarning() => AssertWarning(EnIssueCode.MapOpeningProtrusionDiffers,
       $"Opening 5: its FrameProtrusion is 0.03 m, but that of its asset \"{Catalog.WideDoor}\" is 0 m.", plan => OpeningOf(plan, OwnDoor).FrameProtrusion = 0.03f);
+
+    [Theory]
+    [InlineData(0.09f, 0f, 0.1f, 0.1f, "0.09, 0, 0.1, 0.1")]
+    [InlineData(0.1f, 0.05f, 0.1f, 0.1f, "0.1, 0.05, 0.1, 0.1")]
+    [InlineData(0.1f, 0f, 0.09f, 0.1f, "0.1, 0, 0.09, 0.1")]
+    [InlineData(0.1f, 0f, 0.1f, 0f, "0.1, 0, 0.1, 0")]
+    public void FrameUnlikeTheAssets_IsAWarning(float minU, float minV, float maxU, float maxV, string text) => AssertWarning(
+      EnIssueCode.MapOpeningFrameDiffers,
+      $"Opening 5: its Frame is ({text}) m, but that of its asset \"{Catalog.WideDoor}\" is (0.1, 0, 0.1, 0.1) m (MinU, MinV, MaxU, MaxV).",
+      plan => OpeningOf(plan, OwnDoor).Frame = new LilInset(minU, minV, maxU, maxV));
 
     [Fact]
     public void SecretOpeningWithAnOrdinaryAsset_IsAWarning()

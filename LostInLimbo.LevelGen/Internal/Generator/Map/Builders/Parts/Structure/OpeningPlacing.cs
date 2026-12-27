@@ -47,7 +47,8 @@ internal static class OpeningPlacing
     if (OpeningFit.Place(assets, asset, slot, alignU, alignV, isTurned) is not { } inset) return null;
     return new LilOpeningSpec
     {
-      SpaceId = spaceId, Rect = rect, Kind = kind, Inset = inset, FrameProtrusion = asset.FrameProtrusion, PassableFrom = EnOpeningPass.Both,
+      SpaceId = spaceId, Rect = rect, Kind = kind, Inset = inset, PassableFrom = EnOpeningPass.Both,
+      Frame = OpeningParts.FrameInPlane(asset.Frame ?? default, isTurned), FrameProtrusion = asset.FrameProtrusion,
       Asset = KeyTable.SpellingIn(assets, assetKey), Front = front, Mirrored = isMirrored,
     };
   }

@@ -44,8 +44,9 @@ public sealed partial class LevelMapEditor
   /// <exception cref="ArgumentNullException"><paramref name="spec"/> is <see langword="null"/>.</exception>
   /// <exception cref="ArgumentException">
   /// The space or passage is unknown or removed; the rect is invalid or outside the coordinate limits; the
-  /// kind or <c>PassableFrom</c> is undefined; the inset is invalid for the rect; the frame protrusion is
-  /// not finite, negative or 0.5 m or more; the lock list is null or holds a null, undefined, empty or repeated condition;
+  /// kind or <c>PassableFrom</c> is undefined; the inset is invalid for the rect; the frame is not
+  /// finite, negative or wider than the inset; the frame protrusion is not finite, negative or 0.5 m or more; the lock
+  /// list is null or holds a null, undefined, empty or repeated condition;
   /// the front side is undefined; an asset key has broken Unicode; a secret opening has a dressing; a dressing's depth is not
   /// finite, negative or 0.5 m or more, or set without a dressing; an arch is locked, secret or not passable from both sides; an
   /// opening nobody can pass has locks.
@@ -60,6 +61,8 @@ public sealed partial class LevelMapEditor
     CheckDefined(spec.PassableFrom, "PassableFrom", nameof(spec));
     if (!spec.Inset.IsValidFor(spec.Rect))
       throw new ArgumentException(Invariant($"Inset {spec.Inset} has a negative or non-finite margin, or leaves no clear area in {spec.Rect}."), nameof(spec));
+    if (!MapRules.IsValidFrame(spec.Frame, spec.Inset))
+      throw new ArgumentException(Invariant($"Frame {spec.Frame} must be finite, at least 0 and at most the inset {spec.Inset} on every side."), nameof(spec));
     if (!MapRules.IsValidFrameProtrusion(spec.FrameProtrusion))
       throw new ArgumentException(
         Invariant($"FrameProtrusion {spec.FrameProtrusion} must be finite, at least 0 and below {MapRules.MaxFrameProtrusion} m."), nameof(spec));
@@ -85,6 +88,7 @@ public sealed partial class LevelMapEditor
       Rect = spec.Rect,
       Kind = spec.Kind,
       Inset = spec.Inset,
+      Frame = spec.Frame,
       FrameProtrusion = spec.FrameProtrusion,
       PassageId = spec.PassageId,
       Locks = locks,

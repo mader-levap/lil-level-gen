@@ -182,7 +182,8 @@ public sealed partial class LevelMapEditor
   /// reaches more than <see cref="MapTolerances.PositionEpsilon"/> into a movement-blocking boundary (the face);</item>
   /// <item><see cref="EnIssueCode.MapEntityFootprintInvalid"/> also when the drawn box spills into a cell outside the
   /// limits, solid or unowned (the cell);</item>
-  /// <item><see cref="EnIssueCode.MapEntityBlocksOpening"/>: a claimed face surface is cut by an opening, or the drawn
+  /// <item><see cref="EnIssueCode.MapEntityBlocksOpening"/>: a claimed face surface is cut by an opening whose clear
+  /// area or frame the entity covers (any opening, in its mount's face), or the drawn
   /// box comes within <see cref="MapTolerances.WallContactDistance"/> of an opening (its frame included) in a face of a
   /// cell it spills into or, for a <see cref="EnOccupancy.Body"/> entity (not a Reserve), beside its footprint (the
   /// opening, the face);</item>

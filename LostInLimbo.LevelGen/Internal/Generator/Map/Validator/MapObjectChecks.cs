@@ -91,12 +91,15 @@ internal static partial class MapObjectChecks
           && MapRules.FindPassProblem(opening.Kind, opening.PassableFrom, opening.Locks.Count > 0, opening.Secret) is { } passProblem)
         issues.Error(EnIssueCode.MapOpeningPassInvalid, Invariant($"Opening {opening.Id}: {passProblem}"), subject);
 
-      // A non-finite inset, frame protrusion or dressing depth is reported as MapFloatNotFinite; a rect outside the limits as MapGeometryOutOfLimits.
+      // A non-finite inset, frame, frame protrusion or dressing depth is reported as MapFloatNotFinite; a rect outside the limits as MapGeometryOutOfLimits.
       var inset = opening.Inset;
       var finite = FloatChecks.IsFinite(inset);
       if (finite && opening.Rect.IsValid && !inset.IsValidFor(opening.Rect))
         issues.Error(EnIssueCode.MapOpeningInsetInvalid,
           Invariant($"Opening {opening.Id} Inset {inset} has a negative margin or leaves no clear area in {opening.Rect}."), subject);
+      else if (finite && FloatChecks.IsFinite(opening.Frame) && !MapRules.IsValidFrame(opening.Frame, inset)) // against a sound inset only
+        issues.Error(EnIssueCode.MapOpeningFrameInvalid,
+          Invariant($"Opening {opening.Id} Frame {opening.Frame} must be at least 0 and at most its Inset {inset} on every side."), subject);
       if (float.IsFinite(opening.FrameProtrusion) && !MapRules.IsValidFrameProtrusion(opening.FrameProtrusion))
         issues.Error(EnIssueCode.MapOpeningFrameInvalid,
           Invariant($"Opening {opening.Id} FrameProtrusion {opening.FrameProtrusion} must be at least 0 and below {MapRules.MaxFrameProtrusion} m."), subject);

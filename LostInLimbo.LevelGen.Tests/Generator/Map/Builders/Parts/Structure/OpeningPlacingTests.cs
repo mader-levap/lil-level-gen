@@ -32,6 +32,29 @@ public sealed class OpeningPlacingTests
     Assert.Equal(0.74f, 1 - door.Inset.MinU - door.Inset.MaxU, 4);
     Assert.Equal(2f, 3 - door.Inset.MinV - door.Inset.MaxV, 4);
     Assert.Equal((0.02f, EnFaceSide.A, EnOpeningPass.Both, 0), (door.FrameProtrusion, door.Front, door.PassableFrom, door.PassageId));
+    Assert.Equal(new LilInset(0.05f, 0f, 0.05f, 0.05f), door.Frame);
+  }
+
+  [Fact]
+  public void Fit_OfJoinedWindows_HasNoFrameAtTheJoint()
+  {
+    // Arrange: A wall, and a window of a row.
+    var scene = new WallScene("living", null, wall: "wall.exterior");
+    LilOpeningSpec Window(JoinedSides joined, EnFaceSide front) => OpeningPlacing.Fit(scene.Context.Map, scene.Catalog, WallScene.SpaceId,
+      scene.Wall with { MinU = 1, SizeU = 1, MinV = 1, SizeV = 2 }, EnOpeningKind.Window, "home.window.1x2", front, joined, OpeningPlacing.AlignToward(joined))
+      ?? throw new InvalidOperationException("The window doesn't fit.");
+
+    foreach (var front in new[] { EnFaceSide.A, EnFaceSide.B })
+    {
+      // Act: Place it alone, and with a neighbor at either side.
+      var alone = Window(default, front).Frame;
+      var (atMin, atMax) = (Window(new JoinedSides(true, false), front).Frame, Window(new JoinedSides(false, true), front).Frame);
+
+      // Assert: The frame is missing on the neighbor's side, whichever way the window looks.
+      Assert.True(alone.MinU > 0 && alone.MaxU > 0, $"{front}, alone: {alone}");
+      Assert.True(atMin.MinU == 0 && atMin.MaxU > 0, $"{front}, neighbor at the low end: {atMin}");
+      Assert.True(atMax.MinU > 0 && atMax.MaxU == 0, $"{front}, neighbor at the high end: {atMax}");
+    }
   }
 
   [Fact]

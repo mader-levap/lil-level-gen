@@ -223,7 +223,7 @@ public enum EnIssueCode : ushort
   MapOpeningLocksNotSorted,
   /// <summary>An opening's inset has a negative margin or leaves no clear area in its rect.</summary>
   MapOpeningInsetInvalid,
-  /// <summary>An opening's frame stands out of its wall by a negative distance, or by 0.5 m or more.</summary>
+  /// <summary>An opening's frame stands out of its wall by a negative distance, or by 0.5 m or more, or is wider than its inset or negative.</summary>
   MapOpeningFrameInvalid,
   /// <summary>
   /// Warning: an opening's inset margin is smaller than the part of its rect a perpendicular boundary covers at that
@@ -365,7 +365,8 @@ public enum EnIssueCode : ushort
   /// <summary>A face whose boundary type blocks movement lies between two cells of an entity's footprint (openings do not help).</summary>
   MapEntityCrossesBoundary,
   /// <summary>
-  /// A face surface an entity claims is cut by an opening, or the entity is drawn in front of an opening, in its own cells
+  /// An entity covers a part of an opening (its clear area and frame; the whole faces where it is dressed) in a face surface it
+  /// claims, any part of the face it is mounted on; or the entity is drawn in front of an opening, in its own cells
   /// (only something with a body) or in the next one (within the wall contact distance of the wall's surface, or of the
   /// opening's frame where it stands out).
   /// </summary>
@@ -472,6 +473,8 @@ public enum EnIssueCode : ushort
   MapOpeningClearDiffers,
   /// <summary>An opening's frame stands out of the wall by another length than its asset's (a warning).</summary>
   MapOpeningProtrusionDiffers,
+  /// <summary>An opening's frame has another width than its asset's (a warning).</summary>
+  MapOpeningFrameDiffers,
   /// <summary>Joined openings differ in their asset, front or mirroring (a warning).</summary>
   MapOpeningRowMixed,
   /// <summary>A secret opening's asset isn't tagged as a disguised one (a warning).</summary>

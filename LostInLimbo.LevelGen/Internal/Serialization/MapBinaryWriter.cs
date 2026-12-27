@@ -208,6 +208,7 @@ internal static class MapBinaryWriter
     WriteFaceRect(writer, opening.Rect);
     WriteEnum(writer, opening.Kind, "LilOpening.Kind");
     WriteInset(writer, opening.Inset);
+    WriteInset(writer, opening.Frame);
     writer.Write(opening.FrameProtrusion);
     writer.Write(opening.PassageId);
     WriteConditionList(writer, Require(opening.Locks, "LilOpening.Locks"), "LilOpening.Locks");

@@ -50,13 +50,16 @@ internal static class EntityPlacementRules
   /// the grid whose fit is infeasible is reported at the face of the limiting side
   /// (<see cref="DrawnFit.Fit.LimitingFace"/>); otherwise the first movement-blocking face of the drawn cells grown by
   /// one cell (axis X, Y, Z, then plane, then cell in (Z, Y, X) order; faces whose cell lies outside the limits skipped)
-  /// whose plane the drawn box crosses, or whose volume (its unit rectangle, <see cref="DrawnFit.HalfDepth"/> on each
-  /// side of the plane: half its thickness and an opening's frame; openings don't remove volume) the drawn inner box
-  /// overlaps, by more than <see cref="MapTolerances.PositionEpsilon"/> on every axis. Spill cells: the first in
+  /// whose plane the drawn box crosses, or whose volume (its unit rectangle with half its thickness on each side of the
+  /// plane, and <see cref="DrawnFit.HalfDepth"/> where an opening's frame stands out of it, <see cref="OpeningOutline"/>;
+  /// openings don't remove volume) the drawn inner box overlaps, by more than <see
+  /// cref="MapTolerances.PositionEpsilon"/> on every axis. Spill cells: the first in
   /// (Z, Y, X) order outside the limits, solid or unowned. Opening: the first claimed face slot whose face has an
-  /// opening, then (with a feasible fit) the first face of a drawn cell (cell in (Z, Y, X) order, then faces in
+  /// opening it covers a part of (any part of the face in the mount's direction), then (with a feasible fit) the first
+  /// face of a drawn cell (cell in (Z, Y, X) order, then faces in
   /// <see cref="EnMount"/> order) with an opening whose surface (the wall's, or that of the frame or of the dressing on the
-  /// entity's side, whichever stands out most) the drawn box comes within <see cref="MapTolerances.WallContactDistance"/> of. In the footprint this counts only for a
+  /// entity's side, whichever stands out most) the drawn box comes within <see cref="MapTolerances.WallContactDistance"/> of,
+  /// over the part of the face the opening takes. In the footprint this counts only for a
   /// <see cref="EnOccupancy.Body"/> that is no reservation, on the footprint's outer faces, and not in the mount's
   /// direction. Mount contact, for an entity on the grid
   /// with a mount whose anchor face has support (<see cref="MapRules.HasSupport"/>; otherwise
@@ -90,7 +93,7 @@ internal static class EntityPlacementRules
     var crosses = CheckCrossing(map, space, cells, name, issues, entitySubjects);
     if (entity.Support != 0 && !EntityFootprint.Cells(root, map.EntityTypes[root.Type]).Cells().All(CoordinateLimits.IsCellInLimits))
     {
-      CheckOpenings(space, slots, name, issues, entitySubjects);
+      CheckOpenings(map, space, slots, entity.Mount, drawn: null, name, issues, entitySubjects);
       return;
     }
 
@@ -99,7 +102,7 @@ internal static class EntityPlacementRules
     if (!crosses) CheckBoundary(map, space, entity, type, cells, fit, drawn, name, issues, entitySubjects);
     // An infeasible fit's position is only a fallback: its spill is not judged.
     if (footprintFits && fit.Feasible) footprintFits = CheckSpillCells(space, entity, cells, drawn, name, issues, entitySubjects);
-    var blocksOpening = CheckOpenings(space, slots, name, issues, entitySubjects)
+    var blocksOpening = CheckOpenings(map, space, slots, entity.Mount, drawn, name, issues, entitySubjects)
       || (footprintFits && fit.Feasible && CheckDrawnOpenings(map, space, entity, type, cells, drawn, name, issues, entitySubjects));
     if (footprintFits && !blocksOpening && fit.Feasible) CheckMountContact(map, space, entity, type, drawn, name, issues, entitySubjects);
   }
@@ -256,8 +259,14 @@ internal static class EntityPlacementRules
         if (spans && InPlaneOverlap(drawn.Min, drawn.Max, faceMin, faceMax, axis) > epsilon)
           return (face, boundary.Thickness, true, 0f);
 
-        var (volumeMin, volumeMax) = Volume(cell, axis, DrawnFit.HalfDepth(map, value));
+        // The wall over the whole face, and an opening's frame where it stands.
+        var (volumeMin, volumeMax) = Volume(cell, axis, boundary.Thickness / 2);
         var depth = Depth(drawn.InnerMin, drawn.InnerMax, volumeMin, volumeMax);
+        if (value.Opening != 0 && OpeningOutline.InFace(map, face, value.Opening, side: null) is { } frame)
+        {
+          var (frameMin, frameMax) = OpeningOutline.Box(face, frame, DrawnFit.HalfDepth(map, value));
+          depth = MathF.Max(depth, Depth(drawn.InnerMin, drawn.InnerMax, frameMin, frameMax));
+        }
         if (depth > epsilon) return (face, boundary.Thickness, false, depth);
       }
     }
@@ -283,20 +292,31 @@ internal static class EntityPlacementRules
     return true;
   }
 
-  /// <summary>First claimed face slot cut by an opening; whether one was reported.</summary>
-  private static bool CheckOpenings(LilSpace space, IReadOnlyList<LilSlotRef> slots, string name, IssueCollector issues,
-    LilIssueSubject[] entitySubjects)
+  /// <summary>
+  /// First claimed face slot with an opening the entity covers a part of; whether one was reported. In its mount's direction, and
+  /// when it isn't known where it is drawn, any opening in the face counts.
+  /// </summary>
+  private static bool CheckOpenings(LilMap map, LilSpace space, IReadOnlyList<LilSlotRef> slots, EnMount mount, Drawn? drawn, string name,
+    IssueCollector issues, LilIssueSubject[] entitySubjects)
   {
     foreach (var slot in slots)
     {
       if (slot.Slot == EnMount.None) continue;
-      var (face, _) = FaceAddressing.FaceOf(slot.Cell, slot.Slot);
+      var (face, side) = FaceAddressing.FaceOf(slot.Cell, slot.Slot);
       var opening = space.GetFace(face).Opening;
-      if (opening == 0) continue;
+      if (opening == 0 || (slot.Slot != mount && drawn is { } box && !IsOver(map, face, opening, side, box))) continue;
       ReportOpening(space, opening, face, name, issues, entitySubjects);
       return true;
     }
     return false;
+  }
+
+  /// <summary>Whether a drawn box lies over the part of a face an opening takes, whatever its distance from the wall.</summary>
+  private static bool IsOver(LilMap map, LilFaceRef face, int opening, EnFaceSide side, Drawn drawn)
+  {
+    if (OpeningOutline.InFace(map, face, opening, side) is not { } taken) return false;
+    var (min, max) = OpeningOutline.Box(face, taken, 0f);
+    return InPlaneOverlap(drawn.Min, drawn.Max, min, max, face.Axis) > MapTolerances.PositionEpsilon;
   }
 
   /// <summary>
@@ -317,8 +337,9 @@ internal static class EntityPlacementRules
   }
 
   /// <summary>
-  /// First face of a drawn cell with an opening whose surface (frame and dressing included) the drawn box comes within
-  /// <see cref="MapTolerances.WallContactDistance"/> of; whether one was reported. In the footprint only what a body has
+  /// First face of a drawn cell with an opening that the drawn box covers a part of (<see cref="OpeningOutline"/>), within
+  /// <see cref="MapTolerances.WallContactDistance"/> of its surface (frame and dressing included); whether one was
+  /// reported. In the footprint only what a body has
   /// beside it counts (<see cref="CoversBeside"/>). Drawn cells are known to be in limits.
   /// </summary>
   private static bool CheckDrawnOpenings(LilMap map, LilSpace space, LilEntity entity, LilEntityType type, LilBox footprint,
@@ -336,7 +357,8 @@ internal static class EntityPlacementRules
         var (face, side) = FaceAddressing.FaceOf(cell, direction);
         var state = space.GetFace(face);
         if (state.Opening == 0) continue;
-        var (volumeMin, volumeMax) = Volume(face.Cell, face.Axis, OpeningDepth(map, state, side));
+        if (OpeningOutline.InFace(map, face, state.Opening, side) is not { } taken) continue;
+        var (volumeMin, volumeMax) = OpeningOutline.Box(face, taken, OpeningDepth(map, state, side));
         if (InPlaneOverlap(drawn.Min, drawn.Max, volumeMin, volumeMax, face.Axis) <= MapTolerances.PositionEpsilon) continue;
         var gap = MathF.Max(DrawnFit.Get(volumeMin, face.Axis) - DrawnFit.Get(drawn.Max, face.Axis),
           DrawnFit.Get(drawn.Min, face.Axis) - DrawnFit.Get(volumeMax, face.Axis));

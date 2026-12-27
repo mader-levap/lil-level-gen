@@ -131,10 +131,10 @@ internal static class WorldBinaryFormat
   public const int MinFacadeSize = FaceRectSize + EnumSize + CountSize;
 
   /// <summary>
-  /// Smallest serialized opening: removed, space, rect, kind, inset, frame protrusion, passage, lock count, secret,
+  /// Smallest serialized opening: removed, space, rect, kind, inset, frame, frame protrusion, passage, lock count, secret,
   /// passable-from, asset, front, mirrored, two dressings and their depths.
   /// </summary>
-  public const int MinOpeningSize = FlagSize + IntSize + FaceRectSize + EnumSize + InsetSize + FloatSize + IntSize + CountSize + FlagSize + EnumSize
+  public const int MinOpeningSize = FlagSize + IntSize + FaceRectSize + EnumSize + InsetSize * 2 + FloatSize + IntSize + CountSize + FlagSize + EnumSize
     + IntSize + EnumSize + FlagSize + IntSize * 2 + FloatSize * 2;
 
   /// <summary>

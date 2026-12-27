@@ -86,6 +86,36 @@ public sealed class LevelMapEditorOpeningTests
     }
 
     [Fact]
+    public void AddOpening_StoresItsFrame()
+    {
+      // Arrange: Editor with the wall; a frame narrower than the inset.
+      var editor = NewEditor();
+      var frame = new LilInset(0.05f, 0f, 0.1f, 0.04f);
+
+      // Act: A doorway with it.
+      editor.AddOpening(Door with { Inset = new LilInset(0.1f, 0f, 0.1f, 0.1f), Frame = frame });
+
+      // Assert: Stored.
+      Assert.Equal(frame, editor.Map.Openings[0].Frame);
+    }
+
+    [Theory]
+    [InlineData(0.11f)]
+    [InlineData(-0.01f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void AddOpening_WithAnInvalidFrame_Throws(float width)
+    {
+      // Arrange: Editor with the wall.
+      var editor = NewEditor();
+      var spec = Door with { Inset = new LilInset(0.1f, 0.1f, 0.1f, 0.1f) };
+
+      // Act/Assert: Rejected on every side, nothing changed.
+      foreach (var frame in new LilInset[] { new(width, 0f, 0f, 0f), new(0f, width, 0f, 0f), new(0f, 0f, width, 0f), new(0f, 0f, 0f, width) })
+        EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(spec with { Frame = frame }));
+    }
+
+    [Fact]
     public void AddOpening_StoresTheDressingOfEachSide()
     {
       // Arrange: A door with a different dressing on each side.

@@ -31,6 +31,12 @@ public sealed record LilOpening : IMapObject
   public LilInset Inset { get; set; }
 
   /// <summary>
+  /// Width of the frame on each side of the clear area, in the plane of the faces, meters: finite, at least 0 and at most
+  /// <see cref="Inset"/> on that side. 0 = no frame there. Clear area and frame are what the opening takes of its faces.
+  /// </summary>
+  public LilInset Frame { get; set; }
+
+  /// <summary>
   /// How far the frame stands out of the wall's surface, the same on both sides, meters: finite, at least 0 and below
   /// 0.5. 0 = flush, or no frame. Things beside the opening are drawn clear of it.
   /// </summary>
