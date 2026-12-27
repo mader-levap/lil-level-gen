@@ -15,7 +15,7 @@ Every tag has its namespace, one letter and a dot (04, Glossary, Tags; feedback 
 
 - **`t.` what it is:** `t.furniture`, `t.fixture` (built in, plumbed or wired: sinks, toilets, kitchen units, boilers), `t.appliance`, `t.seat`, `t.table`, `t.bed`, `t.storage`, `t.lamp`, `t.decor`, `t.clutter`, `t.tabletop` (small enough to stand on furniture), `t.door`, `t.window`.
   - **Roles** *(2026-12-26)*: a sub-builder never names an asset, it asks for a role by tag, and the broad tags above can't tell a sink from a toilet. So every thing that a sub-builder asks for has a tag of its own beside them: `t.toilet`, `t.sink`, `t.tub`, `t.shower`, `t.bidet`, `t.washingmachine`, `t.stove`, `t.fridge`, `t.counter`, `t.wallunit`, `t.hood`, `t.kitchenette` (sink and hotplate in one piece), `t.bed`, `t.nightstand`, `t.wardrobe`, `t.dresser`, `t.sofa`, `t.tv`, `t.tvstand`, `t.shelf`, `t.desk`, `t.chair`, `t.mirror`, `t.radiator`, `t.towelrail`, `t.plant`, `t.vase`, `t.picture`, `t.clock`, `t.rug`, `t.doormat`, and for lamps `t.lamp.ceiling`, `t.lamp.wall`, `t.lamp.floor`, `t.lamp.table`. The list grows with the builders; a test checks that each role asked for has an asset.
-  - **Openings and dressing** *(P1.2)*: `t.door.interior`, `t.door.bathroom`, `t.window.narrow`, `t.window.large`, `t.window.small`, `t.curtains`, `t.blinds` (also the roller blind).
+  - **Openings and dressing** *(P1.2)*: `t.door.interior`, `t.door.bathroom`, `t.window.narrow`, `t.window.large`, `t.window.small`, `t.curtains`, `t.blinds` (also the roller blind); `t.door.low` for the doors of low walls *(P4.1)*.
   - **Materials** *(P1.2)*: which surface a finish is for: `t.wall`, `t.floor`, `t.ceiling`, `t.facade`, `t.roof`, `t.underside`, `t.mass`, `t.railing`. Without them, a builder that asks for a wall finish could get a floor. Beside it what it is: `t.paint`, `t.wallpaper`, `t.tile`, `t.dado`, `t.wood`, `t.panelling`, `t.brick`, `t.concrete`, `t.lino`, `t.carpet`, `t.terrazzo`, `t.planks`, `t.plaster`, `t.render`, `t.earth`, `t.metal`. Materials that only models use have none of these.
 - **`c.` character:** `c.cheap`, `c.luxury`, `c.modern`, `c.soviet`, `c.old`, `c.rustic`, `c.unfinished` (left bare where others lay a floor covering; only `era = soviet` admits it).
 - **`f.` where it belongs:** the same strings as area function tags: `f.hall`, `f.living`, `f.kitchen`, `f.dining`, `f.bedroom`, `f.study`, `f.bathroom`, `f.toilet`, `f.storage`, `f.utility`, `f.boiler`, `f.cellar`, `f.garage`, `f.attic`, `f.balcony`, `f.corridor`, `f.lobby`, `f.landing`, `f.conservatory`. An asset may carry several. The area tag `f.shaft` (an empty elevator shaft) has no assets of its own: it only says that the shaft is circulation.
@@ -107,6 +107,7 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 `Clear` gives width × height in metres, one fixed size per asset (04, question 16). `Frame` is on the sides and top of doors and arches, which have no bottom frame, and on all four sides of the rest. How each stands in its wall is in the second table. `OpeningClearance` (front / back) is in metres. Checked against F9's margins (feedback F10, 2026-12-20):
 
 - **Height:** every opening fits its rect. A 1 × 3 doorway between a `slab.floor` and a `slab.roof` keeps 3 − 0.14 − 0.15 = 2.71 m for clear height plus frame (the tallest door needs 2.2 m); a 1 × 2 window in rows 1–2 keeps 1.85 m under the ceiling slab (it needs at most 1.56 m).
+  - **Low doors** *(2026-12-27, issue A42)* are only for walls 1 or 2 cells high. Between floor and ceiling, 1.71 m are left in a room 2 cells high, and the map check wants at least 1.7 m for a door one walks through (`CnfValidMapOpt.MinWalkHeight`). So the 1 × 2 door is 1.7 m clear and has frame boards only at the sides. In a room 1 cell high 0.71 m are left, and the crawl door needs 0.65 m with its frame.
 - **Width:** a perpendicular wall at a rect's side takes half its thickness. Walls on both sides of the opening count. *(Reworked 2026-12-26: doors were 0.86–1.0 m wide and mostly didn't fit beside a wall.)*
   - **Doors 1 cell wide are 0.84 m with their frame:** 0.74 m clear and a frame of 0.05 m. The narrow window is 0.84 m too. Where they fit in a 1 m cell:
 
@@ -123,7 +124,7 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
     | party wall and outer wall | 0.75 | no |
     | two outer walls | 0.70 | no |
 
-    The last four occur only at the end of a room or corridor 1 cell wide. The layout avoids a door there; otherwise a fallback is counted.
+    The last four occur only at the end of a room or corridor 1 cell wide. The layout avoids a door there; otherwise the wall gets a hole, counted as a fallback (`UNDERTAKING_05.md`, Cutting openings).
   - Real entrance doors are wider, about 0.8–0.9 m clear. A wider twin can be added later as catalog data alone, used where there is room.
   - **Openings centred in more cells than they need** fit between any two walls: the large window (1.7 m in 2 cells, where at least 1.7 m are free) and the elevator doors (1.6 m).
   - `home.arch.1x3` (0.9 m) fits beside a partition or party wall; the two wider arches fit even between two party walls (1.8 m in 2 m, 2.7 m in 3 m);
@@ -136,6 +137,8 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 |---|---|---|---|---|---|---|
 | `home.door.interior` | Doorway | 1 × 3 | 0.74 × 2.0 | 0.05 | 0.9 / 0.9 | default for `InteriorWall`; mirror twin |
 | `home.door.bathroom` | Doorway | 1 × 3 | 0.74 × 2.0 | 0.05 | 0.9 / 0.9 | vent grille, lock knob |
+| `home.door.low` | Doorway | 1 × 2 | 0.74 × 1.7 | 0.05 at the sides, 0 on top | 0.9 / 0.9 | `t.door.low`; walls 2 cells high only |
+| `home.door.crawl` | Doorway | 1 × 1 | 0.6 × 0.6 | 0.05 | 0.6 / 0.6 | `t.door.low`; walls 1 cell high only |
 | `home.door.entrance` | Doorway | 1 × 3 | 0.74 × 2.05 | 0.05 | 0.9 / 0.9 | default for `ExteriorWall` and flat doors; peephole (the number plate is dressing); tags `g.lock.key` |
 | `home.door.front.block` | Doorway | 2 × 3 | 1.4 × 2.1 | 0.1 | 1.2 / 1.2 | glazed double door of a block |
 | `home.door.double` | Doorway | 2 × 3 | 1.4 × 2.1 | 0.1 | 1.2 / 1.2 | mansion, living to dining |
@@ -164,6 +167,8 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 | `home.secret.bookcase` | Doorway | 1 × 3 | 0.74 × 2.0 | 0.05 | 0.9 / 0.9 | `g.secret`; default secret door for `InteriorWall` |
 | `home.secret.wardrobe` | Doorway | 1 × 3 | 0.74 × 1.9 | 0.05 | 0.9 / 0.9 | `g.secret`; through the back of a wardrobe |
 | `home.secret.panel` | Doorway | 1 × 3 | 0.8 × 2.0 | 0 | 0.9 / 0.9 | `g.secret`; flush with the wall |
+| `home.secret.panel.low` | Doorway | 1 × 2 | 0.8 × 1.7 | 0 | 0.9 / 0.9 | `g.secret`, `t.door.low`; the same for walls 2 cells high |
+| `home.secret.panel.crawl` | Doorway | 1 × 1 | 0.6 × 0.6 | 0 | 0.6 / 0.6 | `g.secret`, `t.door.low`; the same for walls 1 cell high |
 
 **Standing in the wall** *(added 2026-12-26 for 04's question 21; first values, to be tuned with the models)*. An opening is its own model plus components. Nothing may be deeper than the wall's thickness plus twice the `Protrusion` (`FrameProtrusion`), so the thinnest wall counts. "Picked by": *default* means the theme's default for the kind and role; otherwise a builder asks for it by tag (`UNDERTAKING_05.md`, Cutting openings).
 
@@ -171,6 +176,7 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 |---|---|---|---|---|---|---|
 | `home.door.interior` | Front, 0.02 | 0.02 | back face, lining, leaf 0.04 | 0.12 | yes | default, `InteriorWall` |
 | `home.door.bathroom` | Front, 0.02 | 0.02 | back face, lining, leaf 0.04 | 0.12 | yes | zones `bathroom` and `toilet` as their default (rank 2, so they win), otherwise the builder |
+| `home.door.low`, `home.door.crawl` | Front, 0.02 | 0.02 | back face, lining, leaf 0.04 | 0.12 | yes | `OpeningCutter`, by the height of the wall |
 | `home.door.entrance` | Front, 0.02 | 0.02 | back face, lining, leaf 0.05 | 0.2 | yes | default, `ExteriorWall`; the builder for a flat's entrance |
 | `home.door.front.block` | Middle, 0.08 | 0.02 | two leaves 0.05 | 0.3 | no | builder: a block's front door |
 | `home.door.double` | Front, 0.02 | 0.02 | back face, lining, two leaves 0.04 | 0.12 | no | builder: salon, dining |
@@ -192,7 +198,7 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 | `home.vent.grille` | Front, 0.02 | 0.01 | back face, lining | 0.12 | no | builder: vents |
 | `home.secret.bookcase` | Front, 0.02 | 0.2 | back face with a visible leaf, lining, leaf 0.3: the bookcase itself | 0.12 | yes | secret default, `InteriorWall` |
 | `home.secret.wardrobe` | Front, 0.55: the wardrobe | 0.45 | back face, lining, leaf 0.04: its back panel | 0.12 | no | builder: bedrooms |
-| `home.secret.panel` | Front, 0.02 | 0 | back face, lining, leaf 0.04 | 0.12 | yes | builder: where no furniture suits |
+| `home.secret.panel`, `.low`, `.crawl` | Front, 0.02 | 0 | back face, lining, leaf 0.04 | 0.12 | yes | builder: where no furniture suits |
 
 - **Components** are `OpeningPart` assets of their own, named after their opening: `.back` (`Back`, as large as the front, 0.02 deep), `.lining` (`Through`, closing both sides and the top, and for hatches and vents all four edges), `.leaf` (with an `Anchor` at its hinge, `Moves`), `.sill`. A sill can't stretch along the wall, so each width is an asset: 0.84, 1.0 (middle of a joined row) and 1.7 m.
 - **Handles** *(changed in P1.2)*: `.handle`, a component with the same anchor as the leaf, `Moves`. In the leaf's model it would make the leaf's box 0.15 m deep, and previews draw that box.
@@ -414,8 +420,8 @@ Other POI assets:
 | P2.3 | contents of kitchen and bedroom, decor and clutter |
 | P2.4 | contents of living room and hall, doormats, the one-piece kitchenette of a bedsit |
 | P3 | contents of the other rooms of a block, also of the lobby and public corridors |
-| P4.1 | entrance and balcony doors with the stone threshold, two arches (`1x3`, `2x3`), vent grille, contents of the balcony |
-| P4.3 | bolted doors, three secret doors |
+| P4.1 | entrance and balcony doors with the stone threshold, the two low doors, two arches (`1x3`, `2x3`), vent grille, contents of the balcony |
+| P4.3 | bolted doors, three secret doors, low disguises 1 × 2 and 1 × 1 |
 | P5.1 | closed dressing, number plates |
 | P5.2 | cage door with `wall.mesh`, cage contents |
 | P6.1 | a block's stairs, also with a closed gap, the stairwell's grille, gate and window, things of the landing |

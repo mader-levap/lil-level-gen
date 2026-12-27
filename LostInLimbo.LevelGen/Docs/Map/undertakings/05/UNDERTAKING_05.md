@@ -393,10 +393,16 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
   | `Clutter` | `SurfaceHeadroom`, and from `PlaceholderFurnishing` how things are put on surfaces and piled |
   | paths between doors | `PathKeeper` |
 - **Cutting openings** *(2026-12-26, interior and bathroom doors and windows built 2026-12-27)*. `OpeningCutter` cuts an opening so that it passes 04's catalog checks:
-  - **Where** (fitting rule decided 2026-12-20, F10): it tries the columns whose `OpeningMargins` leave room for the opening first (real flats put doors a little off corners anyway); it uses a default asset only when it fits the slot, otherwise selects a fitting asset by slot. When nothing fits, it is a counted fallback. Common forced slots: a door in a room's corner, at the end of a 1-cell corridor (trimmed on both sides), a flat's door beside a party wall. Home's 1-cell doors are 0.84 m wide with their frame, so they fit in nearly all of them (`pages/home-assets.md`, Openings).
+  - **Where** (fitting rule decided 2026-12-20, F10): it tries the columns whose `OpeningMargins` leave room for the opening first (real flats put doors a little off corners anyway); it uses a default asset only when it fits the slot, otherwise selects a fitting asset by slot. When nothing fits, see "When no door fits" below. Common forced slots: a door in a room's corner, at the end of a 1-cell corridor (trimmed on both sides), a flat's door beside a party wall. Home's 1-cell doors are 0.84 m wide with their frame, so they fit in nearly all of them (`pages/home-assets.md`, Openings).
     - *(Built 2026-12-27)* Order for a door: the columns one cell from a corner, then the others, the corners last, by seed within each group. The first column where the default asset fits wins, then the first where any suitable asset fits.
     - A column counts only when it is one whole uncut wall, nothing stands in the door's clearance, and, for a passage, it lies between the passage's two areas and within its `Region`.
-    - A door is 1 × 3 faces, so a room 1 or 2 cells high takes none. For now the cutter then returns nothing and its caller decides; what is built when a passage needs the door is open (`ISSUES.md`, 42).
+    - A door is 1 × 3 faces, so a room 1 or 2 cells high takes none. Until P4.1 the cutter then returns nothing.
+  - **When no door fits** *(decided 2026-12-27, built in P4.1)*. A low room must not fail a level (decision 17), so the cutter tries, in this order:
+    1. a door 1 × 3, in any wall its caller offers. For an edge the parent offers every wall between rooms that may carry it, not only one;
+    2. a low door where the wall is lower: 1 × 2 in a wall 2 cells high, 1 × 1 in a wall 1 cell high, to crawl through (tag `t.door.low`). They are never used in higher walls. Locks and direction work as on any door;
+    3. a `Hole` without an asset, as large as the wall allows, counted as a fallback. It keeps the lock, secrecy and direction of its edge in the data, so the playthrough stays right even if it looks odd. The map rules allow that for holes, but not for arches.
+
+    Only when there is no free piece of wall between the two sides at all, the run fails with a reason (`MapBuildContext.Fail`). The entrance of a room started alone gets a low door too, but never a hole: nobody could pass it anyway.
   - **Which asset.** It always names one. The default of the kind and boundary role is right for ordinary doors and windows only, because the role says nothing about what is behind the wall:
     - a flat's entrance lies between two enclosed areas, so its role is `InteriorWall`, and the default would be an interior door;
     - a balcony door lies in an `ExteriorWall`, so the default would be an entrance door;
@@ -463,7 +469,7 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
     - a function tag in `CnfMap.Start.Tags` replaces the builder's own, and the default zone follows it: `room.utility` with `f.boiler` is a boiler room;
     - size: `Start.Size`, otherwise the preferred box, otherwise the smallest, otherwise 4 × 4 × 3. The room starts at cell (0, 0, 0);
     - the facade's side is drawn among those at least 2 cells long, if there are any. The ceiling is a roof slab, since nothing is above;
-    - where no door fits, the entrance is left out. Nobody could pass it anyway.
+    - where no door fits, not even a low one (P4.1), the entrance is left out. Nobody could pass it anyway.
 - **Failing a run** *(built 2026-12-27)*. `MapBuildContext.Fail(message)` ends the run with `BuildFailed` and the reason, for cases that are no mistake in the code: a room that uses a graph of several nodes, a style without a theme, a theme without a boundary type for a wall it needs.
 - **Hand-down of POIs** *(2026-12-26)*. `LilMapArea.PoiIds`, sorted, stands next to `GraphNodeIds`. Whoever hands nodes to children hands down their POIs in the same step (Graph contract, Allotment, POIs). A room places exactly the POIs in its list.
   - Rules *(built 2026-12-27)*: a POI goes to one child only, unlike a node, which may be split. A `Reserved` area lists none. The entity of a listed POI must stand in the leaf that lists it. A POI that no area lists may stand anywhere, so maps made by hand stay valid. That every listed POI has an entity is an invariant (6), not a rule of the map.
@@ -1100,6 +1106,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 - `home.flat`: doors, arches, windows, the kitchenette's open side, a kitchen's vent. Dressing is only picked here; everything else about it is built. Windows side by side in one room are joined where their asset allows.
 - `BalconyWriter`, `room.balcony`, the balcony door. The writer draws the balcony's floor from the catalog (`t.floor`) and doesn't leave it to the default: a zone's default is the same in every era, and only a drawn floor can be bare concrete with `era = soviet`.
 - `StandaloneStart` for flats, with their entrance and by seed a balcony.
+- `OpeningCutter`: low doors, and a hole when no door fits (Framework, Cutting openings).
 - Tests:
   - a flat with an empty graph, and one with `UseGraph` false, has all its rooms and doors, and nothing is sealed; in a flat of normal size the circulation rules hold (`pages/home-program.md`);
   - a flat's entrance and a balcony door get their own assets, with the front to the hallway and outside;
@@ -1107,6 +1114,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
   - a balcony's cells and slab keep an owner after each step of generation, and the wall behind it is written once;
   - `room.balcony` alone: the tests of every room, but no lamp is expected;
   - a studio as a whole flat;
+  - doors in walls 1, 2 and 3 cells high, each with its own asset and valid for the map check; a low door never in a higher wall; a passage whose door is too wide everywhere gets a hole, also with a lock or one-way, and without any free wall the run fails with a reason;
   - exactly one room of a flat gets `m.washing`.
 
 #### P4.2. Allotment
@@ -1121,12 +1129,13 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 #### P4.3. Flats with a graph
 
 - `PassagePlanner`; allotment in `home.flat`, over several layouts; sealed leftovers.
-- `OpeningCutter` copies locks, secrecy and direction, and gets the secret and the bolted doors with the lock marker.
+- `OpeningCutter` copies locks, secrecy and direction, and gets the secret and the bolted doors with the lock marker, and the low disguises for low walls.
 - Measured: time per flat, realization time.
 - Tests:
   - every graph of `GraphFixtures` that fits a flat: the invariants hold; a node larger than one room;
   - one node, a hub, and a chain of four, each in a flat with enough suitable rooms: the circulation rules hold. A flat where no sane layout is possible is still built. No test expects sane circulation from every graph;
   - the side of the disguise for every pair of nodes and for edges in both directions; every opening in an outer wall has its front outside, except secret and one-way ones;
+  - a secret edge between low rooms gets a low disguise; where none fits, a hole that is secret in the data;
   - a secret one-way door has a `g.secret` asset and the right `PassableFrom`; a one-way door that isn't secret is bolted;
   - a locked door has the marker on both sides, a locked secret door on neither; a secret loop whose two doors both look like doors from inside.
 
@@ -1396,4 +1405,5 @@ Entries before 2026-12-27 use the old phase numbers H1–H10; the table in Phase
   - where doors stand, how windows are chosen, and how a room alone gets its look, size and sides;
   - builders can fail a run (`MapBuildContext.Fail`);
   - facades are inherited only within a space, since their planes mean nothing in another one;
-  - left open: a passage whose door fits nowhere (`ISSUES.md`, 42).
+  - left open: a passage whose door fits nowhere (issue A42, below).
+- 2026-12-27: issue A42 decided with the user: low doors for low walls, and a hole in the wall when no door fits at all (Framework, Cutting openings). Normal doors stay 1 × 3: a 2 m door with its frame ends about 2.19 m above the cell border, since half the floor slab lies in the lowest cell. Rejected: failing the run when the edge has a lock, is secret or goes one way.

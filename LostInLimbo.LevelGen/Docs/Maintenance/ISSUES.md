@@ -1,10 +1,11 @@
 Bigger issues found during maintenance (see `MAINTENANCE.md`) that need a decision or a wider change.
-Number issues in `twodigitnumber` format, for example `01`. New issues always at end, do not reuse numbers or gaps in numbering. If no issues present, start from `01`.
+Issue identifier has `capitalletter`+`twodigitnumber` format, for example `A01`. New issues always at end, do not reuse numbers or gaps in numbering if any issues are present.
+If no issues present, start from `A01`, unless other identifier is specified. If numbers overflow, change letter, for example `A99` -> `B01`.
 Remove an entry when it is fixed.
 
 Issue template:
 
-## X-99: One-sentence summary of issue
+## X99: One-sentence summary of issue
 - **Where:** Where it is.
 - **What:** What it is.
 - **Effect:** Result of bug.

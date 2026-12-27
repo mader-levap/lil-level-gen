@@ -16,7 +16,7 @@ Builders turn this into tuning records (`UNDERTAKING_05.md`, Framework, Tuning).
 | Exterior wall | 0.3 m | |
 | Party wall (between units) | 0.2 m | |
 | Partition | 0.12 m | a 1-cell corridor is about 0.88 m clear |
-| Doorway | 1 × 3 faces | door 0.74 m clear, 0.84 m with its frame, so it fits beside a wall; wall fill above |
+| Doorway | 1 × 3 faces | door 0.74 m clear, 0.84 m with its frame, so it fits beside a wall; wall fill above. Walls 1 or 2 cells high get low doors, 1 × 1 and 1 × 2 |
 | Double door, arch | 2 × 3 faces | |
 | Bay | 2 or 3 cells of a facade | holds one window or a balcony, or stays plain wall |
 | Narrow window | rows 1–2 | 0.84 m wide with its frame, centred in its bay; sill about 0.9–1.0 m |
