@@ -392,18 +392,25 @@ Other POI assets:
 - **`g.poi.exit`:** the exit object (05 open question 5), e.g. `home.exit.door`: a door that shouldn't be there, light leaking underneath (M: Wall).
 - **`g.poi.goal`:** a family photo album, a music box, a teddy bear, a locket, a letter (tabletop, so on furniture when possible).
 
-## Assets by phase
+## Assets by step
 
-*(Replaces "A first playable set", 2026-12-26.)* There is no fixed first set: it was a copy by hand of what the builders need, so every change to a builder made it wrong again. Each phase adds the assets that its own builders ask for, and its test finds what is missing (`UNDERTAKING_05.md`, Phases). The table only helps with planning; when it and a builder disagree, the builder is right.
+*(Replaces "A first playable set", 2026-12-26.)* There is no fixed first set: it was a copy by hand of what the builders need, so every change to a builder made it wrong again. Each step adds the assets that its own builders ask for, and its test finds what is missing (`UNDERTAKING_05.md`, Phases). The table only helps with planning; when it and a builder disagree, the builder is right.
 
-| Phase | Adds |
+| Step | Adds |
 |---|---|
-| P1 | structure pieces, materials, graph markers, interior and bathroom doors, three windows with curtains and blinds |
-| P2 | radiators, towel rails, lamps, contents of the six rooms |
-| P3 | contents of the other rooms of a block |
-| P4 | entrance, balcony and bolted doors, two arches (`1x3`, `2x3`), three secret doors, vent grille |
-| P5 | cage door with `wall.mesh`, closed dressing, number plates, things of the lobby and public corridors |
-| P6 | a block's stairs, also with a closed gap, ladders, floor hatch and secret hatch, elevator doors, the stairwell's grille, gate and window |
-| P7 | a block's front door |
+| P1.2 | structure pieces, materials, graph markers, interior and bathroom doors, three windows with curtains and blinds |
+| P2.1 | towel rails, radiators, lamps, contents of bathroom and WC |
+| P2.3 | contents of kitchen and bedroom, decor and clutter |
+| P2.4 | contents of living room and hall, doormats, the one-piece kitchenette of a bedsit |
+| P3 | contents of the other rooms of a block, also of the lobby and public corridors |
+| P4.1 | entrance and balcony doors, two arches (`1x3`, `2x3`), vent grille, contents of the balcony |
+| P4.3 | bolted doors, three secret doors |
+| P5.1 | closed dressing, number plates |
+| P5.2 | cage door with `wall.mesh`, cage contents |
+| P6.1 | a block's stairs, also with a closed gap, the stairwell's grille, gate and window, things of the landing |
+| P6.2 | ladder, floor hatch and secret hatch, elevator doors |
+| P7.1 | a block's front door |
 | P9 | straight and spiral stairs, attic hatch and ladder, garage door and contents |
-| P10 | double doors, the wide arch, glass walls, the grand staircase, the U-turns for 4 m storeys, short stairs and a ramp for skybridges, contents of the mansion's rooms |
+| P10.1 | contents of the mansion's rooms |
+| P10.2 | the grand staircase, the U-turns for 4 m storeys |
+| P10.3 | double doors, the wide arch, glass walls, short stairs and a ramp for skybridges |

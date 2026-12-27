@@ -31,7 +31,7 @@ Resources:
 - The prerequisites are done: 04 (finished 2026-12-24, with additions on 2026-12-25 and 26) and 03a's stacking (S1–S2), stair shapes (R1) and walking paths (W1).
 - Reviewed 2026-12-26 against what 04 really built, which is more than planned (see History).
 - Reviewed 2026-12-26 in general: 39 issues, all decided with the user and worked in 2026-12-27, with a new order of phases (P1–P11, was H1–H10; see Phases and History).
-- Stop after every phase.
+- Bigger phases are split into steps since 2026-12-27 (P1.1, P1.2, …). Stop after every step.
 
 ## Goals
 
@@ -73,7 +73,7 @@ Resources:
 - **Conservatories that stick out of the building.** In 05 one lies inside the building's shape, with glass outer walls (decision 4, W3).
 - Multi-cell panels (as in 04).
 - **The look of graph elements** *(deferred 2026-12-14, open question 5)*: real start, exit, goal and solution assets, lock families and their doors. For now graph elements are debug spheres (see Edges, locks, secrets, POIs).
-- **Changes to the editor app beyond P2a** *(decided 2026-12-26)*. P2a brings what working on home needs: choosing where generation starts, and the markers. A form for editing the style (`CnfStyle`: themes, subthemes, knobs), which 04 left to 05's real theme, waits longer; until then a style comes from a config.
+- **Changes to the editor app beyond P2.2** *(decided 2026-12-26)*. P2.2 brings what working on home needs: choosing where generation starts, and the markers. A form for editing the style (`CnfStyle`: themes, subthemes, knobs), which 04 left to 05's real theme, waits longer; until then a style comes from a config.
 
 ## Glossary
 
@@ -897,194 +897,327 @@ Requirements found while designing 05. They were decided for 04 one by one, as q
 
 ## Phases
 
-The prerequisites, 04 and 03a's S1–S2, R1 and W1, are done. Stop after each phase. Tests mirror the source folders (without `Internal/`) and use hand-made graphs; there are no full-pipeline regression tests (AGENTS.md).
+The prerequisites, 04 and 03a's S1–S2, R1 and W1, are done. Tests mirror the source folders (without `Internal/`) and use hand-made graphs; there are no full-pipeline regression tests (AGENTS.md).
 
-New order *(2026-12-26)*: `block` is built completely first, bottom-up from single rooms to the whole level, then `house`, then `mansion`. Each part is built with its first user, and home's data grows with each phase.
+- **Order** *(2026-12-26)*: `block` is built completely first, bottom-up from single rooms to the whole level, then `house`, then `mansion`. Each part is built with its first user, and home's data grows with each step.
+- **Steps** *(2026-12-27)*: phases that are too big for one review are split into steps (P1.1, P1.2, …), as 04's T8 was. **Stop after each step.** Each ends with a build and all tests. A step has about 1,000–4,000 new lines, tests and data included (estimated from 04's phases).
+- **First without a graph, then with one:** flats (P4) and blocks (P7) are first built without nodes. So a bad layout and a bad allotment can't be confused.
 
-| Phase | Builds | Was |
+| Step | Builds | Was |
 |---|---|---|
-| P1 Start | framework, standalone start, cutting openings, the first home data | H1, H3 |
-| P2 First rooms | furnishing, POIs, six rooms | H4 |
-| P2a Editor app | start form, markers | H4a |
-| P3 Other block rooms | dining, study, storage, utility, cellar, attic, balcony, corridor, lobby | H5 |
-| P4 Flats | allotment, layout, `home.flat` | H1, H6 |
-| P5 Block storeys | `home.storey.block`, `home.cellars` | H8 |
-| P6 Cores | stairs, landings, shafts, ladders | H7 |
-| P7 Blocks | `home.block`, nodes to storeys | H8 |
-| P8 Level | `level`: several buildings, skybridges, portals | H10 |
-| P9 House | `home.house`, its storeys and rooms | H5, H9 |
-| P10 Mansion | `home.mansion`, `core.hall`, its rooms | H5, H9 |
-| P11 Wrap-up | documents, the full seed sweep | H10 |
+| **P1 Start** | | H1, H3 |
+| P1.1 Map and config data | new fields and checks of the map, the catalog and the config | |
+| P1.2 First home data | `Catalog/Home/` with structure, materials, the first doors and windows | |
+| P1.3 Framework | context, brief, demand, tuning, catalog needs, progress, test hooks | |
+| P1.4 Openings and standalone start | walls, bays, cutting openings, starting a room alone | |
+| **P2 First rooms** | | H4, H4a |
+| P2.1 Furnishing, bathroom and WC | placement, POIs, lamps; `room.bathroom`, `room.toilet` | |
+| P2.2 Editor app | start form, markers | |
+| P2.3 Kitchen and bedroom | decor and clutter; `room.kitchen`, `room.bedroom` | |
+| P2.4 Living room and hall | `room.living`, also as studio and bedsit; `room.hall` | |
+| **P3 Other block rooms** | dining, study, storage, utility, cellar, attic, corridor, lobby | H5 |
+| **P4 Flats** | | H1, H6 |
+| P4.1 Flats without a graph | layout, `home.flat`, balconies | |
+| P4.2 Allotment | nodes and POIs to slots, on abstract slots | |
+| P4.3 Flats with a graph | allotment in flats; locked, secret and one-way doors | |
+| **P5 Block storeys** | | H8 |
+| P5.1 Typical storey | `home.storey.block`, sealed flats | |
+| P5.2 Basement, ground and top storey | `home.cellars`, common rooms, bedsits | |
+| **P6 Cores** | | H7 |
+| P6.1 Stairwell | `core.stairs`, `room.landing`, gates | |
+| P6.2 Ladders and shafts | hatches, ladders, elevator shafts | |
+| **P7 Blocks** | | H8 |
+| P7.1 Block without a graph | `home.block`, stacked balconies | |
+| P7.2 Block with a graph | nodes to storeys, ways between them, limits, measuring | |
+| **P8 Level** | | H10 |
+| P8.1 One row of buildings | `level`, party-wall doors, portals, the seed sweep with home | |
+| P8.2 Skybridges and two rows | bridges, the order of buildings | |
+| **P9 House** | `home.house`, its storeys and rooms | H5, H9 |
+| **P10 Mansion** | | H5, H9 |
+| P10.1 Mansion rooms | the varieties of rooms, `room.conservatory` | |
+| P10.2 Grand hall | `core.hall`, stairs for 4 m storeys | |
+| P10.3 Mansion | `home.mansion`, wings, uneven skybridges | |
+| **P11 Wrap-up** | documents, the full seed sweep | H10 |
 
 Entries of the History before 2026-12-27 use the old numbers; "Was" translates them. H2 (stacking) moved to `UNDERTAKING_03a.md`.
 
-**In every phase that adds builders or data:**
-- **Data:** the phase adds the assets, tags, zones and includes that its own builders ask for (`pages/home-assets.md`, Assets by phase).
+**In every step that adds builders or data:**
+- **Data:** the step adds the assets, tags, zones and includes that its own builders ask for (`pages/home-assets.md`, Assets by step).
 - **Tests of the data:**
   - the catalog validates clean;
-  - every builder, tag and zone that a row of the room table names exists, and every zone is used by at least one row; a row whose builder comes in a later phase is checked from that phase on. Every knob value a tuning record names exists;
+  - every builder, tag and zone that a row of the room table names exists, and every zone is used by at least one row; a row whose builder comes in a later step is checked from that step on. Every knob value a tuning record names exists;
   - every role that a sub-builder asks for has at least one asset;
   - every default is there, so nothing is drawn as `debug.missing`;
   - home's openings so far against a table of typical slots (`pages/home-assets.md`, Openings: walls beside the opening), each in every boundary type it is meant for: each fits where the page says it does. So a data change that breaks a common slot fails here, not as fallbacks in the sweep (F10).
-- **What is missing shows itself:** a test builds the phase's rooms, flats or buildings in each era and each subtheme that exists so far, and records every request to the catalog that finds nothing. Each must be on a short list of intended gaps in the test, such as no bidet in a block.
+- **What is missing shows itself:** a test builds the step's rooms, flats or buildings in each era and each subtheme that exists so far, and records every request to the catalog that finds nothing. Each must be on a short list of intended gaps in the test, such as no bidet in a block.
+- **Openings:** a step that brings new openings adds their cases to the tests of `OpeningCutter`: the asset, `Front` and `Mirrored` as Cutting openings says, and that they pass the catalog stage.
 - **Any size** (decision 17): every new builder with sizes far below and far above its normal ones (a room of 1 × 1, 1 × 10 and 40 × 40 cells, one cell high, very tall) gives a valid map or, only when the flow can't be kept, `BuildFailed`, and never an exception.
+- **Many seeds:** from P2.1 on, the seed sweep starts each new builder alone (`--start`, P1.4): no errors and no `debug.missing`; it reports fixtures left out and fallbacks.
 - **Determinism:** the same seed and inputs give the same output.
-- After every step each planned area names a registered builder (W6).
+- After every step of generation each planned area names a registered builder (W6).
 
 ### P1. Start
 
-- **Context and brief:** `MapBuildContext.Graph` (the read-only graph index, empty for maps without a graph) and `MapBuildContext.Themes`, `AreaBrief`, `Demand`, `LilMapArea.PoiIds`.
-- **Structure sub-builders:** `ShellWriter`, `FacadeBays`, `OpeningCutter`, built on what exists (Framework). What the placeholder shares with them moves to `Parts/`; its output doesn't change.
-- **Facades** on `LilMapArea`, bay patterns, windows.
+#### P1.1. Map and config data
+
+- **Areas:** `LilMapArea.PoiIds` and the list of facades with their bay patterns, with editor, validator and serialization.
 - **Openings:** `EnOpeningPass.None`; arches that are locked, secret or one-way refused.
 - **Required passages:** the map validator reports a `Required` passage that is still `Planned` in a finished map (a new `EnIssueCode`); during the build, and for optional passages, `Planned` is fine. Until then nothing reads `LilPassage.Required`, so a door that was never built goes unreported.
-- **Start:** `CnfMap.Start` and `CnfMap.Scale` (`ForcedBuilder` removed), `StandaloneStart` for rooms, the registry and folders. Builder names in the catalog are checked by `level`, in P8.
-- **Catalog needs:** `FindCatalogProblem` virtual, with the style, and the needs of the builders a builder hands areas to (Framework).
-- **Tuning:** `MapBuilderTuning`, and the pattern of tuning records passed in at registration.
-- **Counters** in `LilStats`, and progress by steps (Framework, Progress).
-- **Test hooks:** `GraphFixtures`, `BuilderInvariants`, the standalone runner, the recorder of catalog requests.
-- **The first home data:**
-  - the files in `Catalog/Home/` (decision 14); AGENTS.md's repository layout gains the folder:
-    - `home.json`, with the subtheme `block` only;
-    - `_assets.json`: the catalog id `home`, boundary types, materials and assets, with logical model ids; `Description`s, from which the models are made; and the material params the editor reads (`color`, `pattern`, `patternSize`, and `shape` for the markers);
-    - `_degeneration.json`, which the loader requires: `StartDegeneration`, `FullDegeneration`, the decay context (more `w.worn` and `w.broken`), `ComponentMismatch`;
-  - `ThmZoneGraph` without sizes, hub and dead end;
-  - the loader, `CatalogFolder`, moves from the seed sweep to `LostInLimbo.LevelGen.Support`, since tests need it as well; the seed sweep loads home with its option `--catalog`;
-  - the depth of dressings (Opening dressing), before the first rooms are furnished.
+- **The depth of dressings** (Opening dressing), with its placement rule.
+- **Config:** `CnfMap.Start` and `CnfMap.Scale` (`ForcedBuilder` removed).
+- **Counters** in `LilStats`.
+- **Catalog:** `ThmZoneGraph` without sizes, hub and dead end.
 - Tests:
-  - the opening cutter: clearances on both sides but none on a void one, passage realized, locks, secrecy and direction copied; the asset, `Front` and `Mirrored` for each case of Cutting openings, among them the side of the disguise for every pair of nodes and for edges in both directions; every opening in an outer wall has its front outside, except secret and one-way ones; a joined row; every cut opening passes the catalog stage;
-  - a secret one-way door has a `g.secret` asset and the right `PassableFrom`; a one-way door that isn't secret is bolted;
   - a passage with a `None` opening is refused; so are a locked, a secret and a one-way arch;
-  - bay patterns add up to any length from 2 cells on; windows are centred and fit between every pair of wall types; facades survive saving and loading;
-  - a standalone start with a theme, a zone, neither, and an unknown one; `UseGraph` null, true and false; its entrance is a door nobody can pass;
-  - catalog needs: a missing entry of a builder that areas are handed to is refused, and an unregistered builder name isn't, for a root other than `level`;
-  - the shell writer at a theme border;
-  - the graph markers (`debug.poi.*`, `home.marker.lock`) are included through home's `g.poi.*` and `g.marker.lock` tags;
+  - POI lists and facades survive saving and loading;
+  - a required passage that was never built is reported in a finished map only;
   - a body in front of a deep dressing is refused, one beside it isn't, and a depth that differs from the catalog's is reported;
+  - `Start` validation: an unknown builder, theme, subtheme or zone.
+
+#### P1.2. First home data
+
+- The files in `Catalog/Home/` (decision 14); AGENTS.md's repository layout gains the folder:
+  - `home.json`, with the subtheme `block` only;
+  - `_assets.json`: the catalog id `home`, boundary types, materials and assets, with logical model ids; `Description`s, from which the models are made; and the material params the editor reads (`color`, `pattern`, `patternSize`, and `shape` for the markers);
+  - `_degeneration.json`, which the loader requires: `StartDegeneration`, `FullDegeneration`, the decay context (more `w.worn` and `w.broken`), `ComponentMismatch`.
+- The loader, `CatalogFolder`, moves from the seed sweep to `LostInLimbo.LevelGen.Support`, since tests need it as well; the seed sweep loads home with its option `--catalog`.
+- Tests:
+  - the tests of the data above, with the slot table, which later steps extend;
+  - the graph markers (`debug.poi.*`, `home.marker.lock`) are included through home's `g.poi.*` and `g.marker.lock` tags.
+
+#### P1.3. Framework
+
+- **Context and brief:** `MapBuildContext.Graph` (the read-only graph index, empty for maps without a graph) and `MapBuildContext.Themes`, `AreaBrief`, `Demand`.
+- **Tuning:** `MapBuilderTuning`, and the pattern of tuning records passed in at registration; the registry and folders.
+- **Catalog needs:** `FindCatalogProblem` virtual, with the style, and the needs of the builders a builder hands areas to (Framework). Builder names in the catalog are checked by `level`, in P8.1.
+- **Progress** by steps (Framework, Progress).
+- **Test hooks:** `GraphFixtures`, `BuilderInvariants`, the standalone runner, the recorder of catalog requests.
+- Tests, with small builders of their own:
+  - catalog needs: a missing entry of a builder that areas are handed to is refused, and an unregistered builder name isn't, for a root other than `level`;
   - progress on a hand-made tree of areas never falls, doesn't stand still for long, and is the same after saving and loading;
-  - `Start` validation.
+  - a brief on a hand-made map: nodes, edges inside and outside, pinned passages, envelope, facades.
+
+#### P1.4. Openings and standalone start
+
+- **Structure sub-builders:** `ShellWriter`, `FacadeBays` (bay patterns, windows), `OpeningCutter`, built on what exists (Framework). What the placeholder shares with them moves to `Parts/`; its output doesn't change.
+- `OpeningCutter` gets the cases for the openings that exist so far: interior and bathroom doors, windows. Each later opening comes with its first user.
+- `StandaloneStart` for rooms. At the end of the step a test builder without furniture gives an empty room in home's look.
+- The seed sweep gets an option `--start <builder>`, so that every later builder can run alone with many seeds.
+- Tests:
+  - the opening cutter: clearances on both sides but none on a void one, passage realized; the asset, `Front` and `Mirrored`; a window has its front outside; a joined row; every cut opening passes the catalog stage;
+  - bay patterns add up to any length from 2 cells on; windows are centred and fit between every pair of wall types;
+  - a standalone start with a theme, a zone, neither, and an unknown one; `UseGraph` null, true and false; its entrance is a door nobody can pass;
+  - the shell writer at a theme border.
 
 ### P2. First rooms
 
-- `PlacementPlanner`, `PoiPlacer` (the kept spots, the debug spheres), `Lighting`, `Radiators`, `Decor`, `Clutter`; rooms keep their paths with `PathKeeper` (03a's W1), which learns to accept existing paths.
-- The ensembles, all of which these six rooms use: `BathroomFixtures`, `ShowerSet`, `KitchenRun`, `DiningSet` (a kitchen's table), `BedSet`, `WardrobeWall`, `DeskSet` (a child's desk), `SofaSet`, `ShelfWall`; and `DoorDressing` for the doormat in the hall.
-- The rooms `room.bathroom`, `room.toilet`, `room.kitchen`, `room.bedroom`, `room.living`, `room.hall`, each standalone; `room.living` also as a studio's main room and as a bedsit.
-- Tests:
+#### P2.1. Furnishing, bathroom and WC
+
+- `PlacementPlanner`, `PoiPlacer` (the kept spots, the debug spheres), `Lighting`, `Radiators` (with towel rails); rooms keep their paths with `PathKeeper` (03a's W1), which learns to accept existing paths.
+- `BathroomFixtures`, `ShowerSet`; the rooms `room.bathroom` and `room.toilet`, each standalone.
+- Tests of every room, repeated for each room of the later steps:
   - a room started alone with a large graph builds a normal room, without POIs;
   - every value of `EnPoiType` is placed and reachable, in each room's smallest size too; a room with three POIs; start and exit in one room;
-  - a goal on furniture, one on the floor when no surface can be reached, one on a nightstand without its lamp; no kept spot is left at the end;
+  - a goal on furniture, one on the floor when no surface can be reached; no kept spot is left at the end;
   - paths to all doors and POIs are kept clear;
-  - every room of every size from its smallest normal one up, with the door at every place, has its required fixtures when it holds no POI; a kitchen also with two doors. In a room too small for a required fixture, the fixture is left out and counted;
-  - the main room of a studio has its bed, and a bedsit its bed, sink and hotplate, from the smallest size up. Where the door's place leaves no room, the fixture is left out and counted;
-  - no gap between kitchen units, and wall units above their base units;
-  - at most one TV per room, one mirror per sink, a lamp in every room, nothing in front of a radiator;
+  - every room of every size from its smallest normal one up, with the door at every place, has its required fixtures when it holds no POI. In a room too small for a required fixture, the fixture is left out and counted;
+  - a lamp in every room, nothing in front of a radiator;
   - stage 1 leaves a valid map;
   - selection follows subtheme and era; no builder's code names a subtheme.
+- Tests of these two: one mirror per sink.
 
-### P2a. Editor app
+#### P2.2. Editor app
 
-*(Added 2026-12-26; sibling repository `lil-level-editor`.)* So that rooms can be looked at as soon as they exist:
+*(Added 2026-12-26 as P2a; sibling repository `lil-level-editor`.)* So that rooms can be looked at as soon as they exist:
 - a copy of home's catalog among the editor's catalogs; choosing one exists already;
 - a form for `CnfMap.Start`: builder, size, theme, subtheme, zone, tags, whether to use the graph;
 - materials with the param `shape` = `sphere` are drawn as spheres (the graph markers);
 - its README and catalog test follow.
 
+#### P2.3. Kitchen and bedroom
+
+- `Decor`, `Clutter`; the ensembles `KitchenRun`, `DiningSet` (a kitchen's table), `BedSet`, `WardrobeWall`, `DeskSet` (a child's desk).
+- The rooms `room.kitchen` and `room.bedroom`, each standalone.
+- Tests: those of every room, and
+  - a kitchen also with two doors; no gap between kitchen units, and wall units above their base units;
+  - a goal on a nightstand without its lamp.
+
+#### P2.4. Living room and hall
+
+- `SofaSet`, `ShelfWall`; `DoorDressing` for the doormat in the hall.
+- The rooms `room.living`, also as a studio's main room and as a bedsit, and `room.hall`, each standalone.
+- Tests: those of every room, and
+  - at most one TV per room;
+  - the main room of a studio has its bed, and a bedsit its bed, sink and hotplate, from the smallest size up. Where the door's place leaves no room, the fixture is left out and counted.
+
 ### P3. Other block rooms
 
-- `room.dining`, `room.study`, `room.storage`, `room.utility`, `room.cellar`, `room.attic`, `room.balcony`, `room.corridor` (also public), `room.lobby`, with their modifiers in a block.
-- Same tests as P2. No lamp is expected on a balcony.
+- `room.dining`, `room.study`, `room.storage`, `room.utility`, `room.cellar`, `room.attic`, `room.corridor` (also public), `room.lobby`, with their modifiers in a block. `room.balcony` comes with `BalconyWriter`, in P4.1.
+- Tests: those of every room (P2.1).
 
 ### P4. Flats
 
-- `RectSplitter`, `PartitionWriter`, `PassagePlanner`, `NodeAllotment` with POIs and its score, `BalconyWriter`.
-- `UnitLayout` (program by floor area, constrained growth, partitions on bay boundaries) and `home.flat` (doors, windows, balcony door, allotment, locks, secrets, one-way). Dressing is only picked here; everything else about it is built. Windows side by side in one room are joined where their asset allows.
-- `StandaloneStart` for flats, with a balcony by seed.
-- Measured: time per flat, realization time.
+#### P4.1. Flats without a graph
+
+- `RectSplitter`, `PartitionWriter`, `UnitLayout` (program by floor area, constrained growth, partitions on bay boundaries, the circulation rules as a score).
+- `home.flat`: doors, arches, windows, the kitchenette's open side, a kitchen's vent. Dressing is only picked here; everything else about it is built. Windows side by side in one room are joined where their asset allows.
+- `BalconyWriter`, `room.balcony`, the balcony door.
+- `StandaloneStart` for flats, with their entrance and by seed a balcony.
 - Tests:
-  - allotment on abstract slot graphs: connected nodes, pinned passages, chokepoints, sealed leftovers, parts that don't hang together, each fallback, determinism;
-  - every graph of `GraphFixtures` that fits a flat: the invariants hold; a node larger than one room;
-  - a flat with an empty graph, and one with `UseGraph` false, has all its rooms and doors, and nothing is sealed;
-  - POIs: a node with three POIs over three rooms and in a single room; start and exit in one node; a node that is only a corridor, with a solution;
-  - one node, a hub, and a chain of four, each in a flat with enough suitable rooms: the circulation rules hold (`pages/home-program.md`). A flat where no sane layout is possible is still built. No test expects sane circulation from every graph;
-  - nodes without an edge, or with a locked, secret or one-way one, never meet at an `Open` passage or an arch;
-  - an edge gets its door even when only a badly suited pair of rooms touches, and no fallback is counted;
-  - a locked door has the marker on both sides, a locked secret door on neither; a secret loop whose two doors both look like doors from inside; no secret door in a see-through wall;
+  - a flat with an empty graph, and one with `UseGraph` false, has all its rooms and doors, and nothing is sealed; in a flat of normal size the circulation rules hold (`pages/home-program.md`);
+  - a flat's entrance and a balcony door get their own assets, with the front to the hallway and outside;
   - no way leads through a kitchen's vent;
-  - a balcony's cells and slab keep an owner after each step, and the wall behind it is written once;
+  - a balcony's cells and slab keep an owner after each step of generation, and the wall behind it is written once;
+  - `room.balcony` alone: the tests of every room, but no lamp is expected;
   - a studio as a whole flat;
   - exactly one room of a flat gets `m.washing`.
 
+#### P4.2. Allotment
+
+- `NodeAllotment`: growth from pinned passages, slot pairs for the edges, hard rules, POIs, score, tries, fallbacks. It works on abstract slots, so nothing is written to a map yet.
+- Tests:
+  - allotment on abstract slot graphs: connected nodes, pinned passages, chokepoints, sealed leftovers, parts that don't hang together, each fallback, determinism;
+  - POIs: a node with three POIs over three rooms and in a single room; start and exit in one node; a node that is only a corridor, with a solution;
+  - nodes without an edge, or with a locked, secret or one-way one, never meet at an `Open` passage or an arch; no secret door in a see-through wall;
+  - an edge gets its door even when only a badly suited pair of rooms touches, and no fallback is counted.
+
+#### P4.3. Flats with a graph
+
+- `PassagePlanner`; allotment in `home.flat`, over several layouts; sealed leftovers.
+- `OpeningCutter` copies locks, secrecy and direction, and gets the secret and the bolted doors with the lock marker.
+- Measured: time per flat, realization time.
+- Tests:
+  - every graph of `GraphFixtures` that fits a flat: the invariants hold; a node larger than one room;
+  - one node, a hub, and a chain of four, each in a flat with enough suitable rooms: the circulation rules hold. A flat where no sane layout is possible is still built. No test expects sane circulation from every graph;
+  - the side of the disguise for every pair of nodes and for edges in both directions; every opening in an outer wall has its front outside, except secret and one-way ones;
+  - a secret one-way door has a `g.secret` asset and the right `PassableFrom`; a one-way door that isn't secret is bolted;
+  - a locked door has the marker on both sides, a locked secret door on neither; a secret loop whose two doors both look like doors from inside.
+
 ### P5. Block storeys
 
-- `CorridorSpine`, `home.storey.block` (point access with a hallway, and corridor access; basement, ground, typical and top storeys; common rooms; sealed flats with closed doors and windows), `home.cellars`.
+#### P5.1. Typical storey
+
+- `CorridorSpine`, `home.storey.block` for typical storeys: point access with a hallway, and corridor access; sealed flats with closed doors and windows, and their balconies.
+- `StandaloneStart` for storeys.
 - **Before the cores exist,** a storey started alone gets a plain door where the core would be. Its area can have a notch for the core, which is tested with hand-made areas.
+- Tests:
+  - standalone storeys without a graph, and with chain, hub and branching graphs; a storey with point access and four flats; a node larger than a flat;
+  - a sealed flat's door uses the same asset as a playable flat's, and no way leads through it; a sealed flat's balcony; closed dressing on its windows;
+  - the invariants.
+
+#### P5.2. Basement, ground and top storey
+
+- `home.storey.block` for the other storeys: the lobby on the ground storey, common rooms, the drying attic; bedsits with their shared bathroom and WC. `home.cellars` with its cages.
 - How notch fillers behave next to mesh walls (F8) is checked with the Pictures tool.
 - Tests:
-  - standalone storeys with chain, hub and branching graphs; a storey with point access and four flats; a node larger than a flat;
-  - a sealed flat's door uses the same asset as a playable flat's, and no way leads through it; a sealed flat's balcony; closed dressing on its windows;
+  - each kind of storey alone, without a graph and with one: the invariants;
   - bedsits, with their shared bathroom and WC on the public corridor;
-  - a secret node never gets a cage;
-  - the invariants.
+  - a secret node never gets a cage.
 
 ### P6. Cores
 
-- `StairFlight` (sizing boxes with 03a's `StairRules`; `EnFeatureShape` and its checks are 03a's R1), `core.stairs`, `room.landing`, grilles and gates, ladders, hatches, elevator shafts.
+#### P6.1. Stairwell
+
 - `LilFeature.Asset`: data, editor, serialization, realizer, catalog check (Features).
+- `StairFlight` (sizing boxes with 03a's `StairRules`; `EnFeatureShape` and its checks are 03a's R1), `core.stairs`, `room.landing`, half-landing windows, grilles and gates.
+- `StandaloneStart` for cores.
 - Tests:
-  - every stair shape so far and the ladder has a default; a named feature asset is drawn instead of it, and one that doesn't fit is reported;
-  - every core at its smallest size;
-  - stacked U-turns with an open well; the stairwell window at every half landing; a straight flight crossing a slab;
-  - a locked gate, whose upper storeys can't be reached without the solution; a one-way gate upwards; a locked storey door with open stairs beside it; a secret storey door; a sealed flight can't be passed;
+  - every stair shape so far has a default; a named feature asset is drawn instead of it, and one that doesn't fit is reported;
+  - every core so far at its smallest size;
+  - stacked U-turns with an open well; the stairwell window at every half landing;
+  - a locked gate, whose upper storeys can't be reached without the solution; a one-way gate upwards; a sealed flight can't be passed;
   - a node that owns the whole stairwell;
+  - `room.landing`: the tests of every room.
+
+#### P6.2. Ladders and shafts
+
+- Hatches, ladders, and elevator shafts with their doors (`LadderShaft`), tested with hand-made areas. The building uses them from P7 on.
+- Tests:
+  - the ladder has a default;
   - a ladder with its hatch, and no partition through either; an ordinary drop never uses a `g.secret` asset; a secret edge down through a slab uses the secret hatch;
   - an empty shaft: one with doors on three storeys, a drop without a ladder and one with a gap, both one-way; its doors between every pair of wall types.
 
 ### P7. Blocks
 
-- `home.block`: outline and facades, storeys, cores, balconies, front door, roof slab; `VerticalAllotment`.
+#### P7.1. Block without a graph
+
+- `home.block`: outline and facades, storeys, cores, the opening from each landing to its storey, sealed elevator shaft, stacked balconies, front door, roof slab.
+- Tests:
+  - standalone blocks without nodes, of several sizes: every room can be reached;
+  - every core in the smallest building that may have it;
+  - facades stay the same after balconies are added and after every step of generation below; balconies of different flats are stacked; an L-shaped building.
+
+#### P7.2. Block with a graph
+
+- `VerticalAllotment`; every way between storeys (Across storeys): stairwell, doors between landing and hallway, empty shafts, hatches, rooms with ladders, portals; entrance nodes; a size from the nodes, with sealed space.
 - **Measured on a big block:** time per level, realization time (so far known only for the placeholder's one room), and the size of a saved world, which carries its whole catalog. The targets are agreed with the user afterwards and written into Done when. If realization takes long, it gets a share of its own in the progress (`GenerationProgress`).
 - Tests:
   - standalone blocks with chain, hub and branching graphs, a group in two parts, several entrance nodes, a node larger than a storey, and a graph with one node;
   - every edge between storeys has a way the player can walk or climb, and no portals in the graphs of `GraphFixtures`; an edge that skips a storey through the stairwell, a shaft, and rooms with ladders;
+  - a locked storey door with open stairs beside it; a secret storey door;
   - a node made of a room and a shaft has its POIs in the room;
   - sizes: a shaft counts on every storey it passes, and as circulation, so it never makes a node too large: as a way, as part of a node, and as a node of its own;
-  - every core in the smallest building that may have it;
-  - facades stay the same after balconies are added and after every step below; balconies of different flats are stacked; an L-shaped building;
   - the sealed share is within the cap, except in the smallest building;
   - the limits of `CnfMapScale`: a group too large for them is built with smaller rooms, and fewer rooms than nodes gives `BuildFailed`;
   - the invariants.
 
 ### P8. Level
 
-- `level`: group paths (04, decision 9; subthemes by node count and size, F2), each group built by its path's builder (F3), one or two rows of buildings, party-wall doors, skybridges, portals.
+#### P8.1. One row of buildings
+
+- `level`: group paths (04, decision 9; subthemes by node count and size, F2), each group built by its path's builder (F3), one row of touching buildings in the best order, party-wall doors. An edge without a direct way gets a portal for now, so many portals are expected until P8.2.
 - The default root becomes `level`.
 - `level`'s catalog check (Framework, What the builders need from the catalog), in `Start` and, until the map phase is over, in `Restore`:
   - unknown builder names, a style without a drawable theme, and the needs of the groups' builders;
   - the debug catalog *(open since 2026-12-24, decided 2026-12-26)*: its theme names `placeholder`, which builds only a whole level. So `Start` refuses it under `level`, saying that `Start.Builder` must be set. A placeholder that fills a given area was rejected: it would be a second one to keep up, only for this case. Tests, the seed sweep's debug runs and the editor app set `Start.Builder` to `placeholder`.
 - The seed sweep runs home levels at every difficulty, with and without `ManyThemes` (`--catalog`), and reports fallbacks, nodes outside their size range, fixtures left out, unrealized passages, stand-ins (`debug.missing`), issues of the catalog stage, time per level and size of a saved world.
 - Tests:
-  - hand-made graphs with 2 to 5 groups; five groups that all have edges to each other; two edges between the same two buildings;
-  - a door on an upper storey; a skybridge with a locked door; crossing bridges on different storeys; every pair of neighbours overlaps enough for its bridges; a portal when nothing else fits;
+  - two edges between the same two buildings; a door on an upper storey; a portal when nothing else fits;
   - two touching buildings of different height and depth;
-  - a building started alone and in a level has the same outer walls for the same box and seed.
+  - a building started alone and in a level has the same outer walls for the same box and seed;
+  - each problem of the catalog check is refused.
+
+#### P8.2. Skybridges and two rows
+
+- Gaps and skybridges, one or two rows of buildings with their order and shifts, bridges that run along the gap.
+- The seed sweep's target for portals (Done when) counts from here.
+- Tests:
+  - hand-made graphs with 2 to 5 groups; five groups that all have edges to each other;
+  - a skybridge with a locked door; crossing bridges on different storeys; every pair of neighbours overlaps enough for its bridges.
 
 ### P9. House
 
-- The subtheme `house`; `home.storey.house`, `home.house` (garage, attic, basement, stairs in a core that looks like part of the hall), `room.garage`; the attic hatch with its ladder.
+- The subtheme `house`; `home.storey.house`, `home.house` (garage, attic, basement, stairs in a core that looks like part of the hall), `room.garage`; straight and spiral stairs; the attic hatch with its ladder.
 - Tests: as for blocks, and
+  - a straight flight crossing a slab, and a spiral, each in a core of its smallest size;
   - a house storey planned around a core and around a ladder, with no partition through either; stairs still reachable when no hall fits at the open side;
   - which stairs a house of each size gets.
 
 ### P10. Mansion
 
-- The subtheme `mansion`; `home.mansion` (service stairs, wings), `core.hall`, `room.conservatory` with its glass walls, the mansion's varieties of rooms.
+#### P10.1. Mansion rooms
+
+- The mansion's varieties of rooms and `room.conservatory`, each standalone (its glass walls come in P10.3).
+- The subtheme `mansion`, which these rooms need. Until P10.3 it names no builder and has a `NodesMin` that no group reaches. So `level` never picks it, and its catalog check still passes.
+- Tests: those of every room, and
+  - a large bathroom in a mansion can have a bidet, one in a block never has;
+  - `level` never picks a mansion yet.
+
+#### P10.2. Grand hall
+
+- `core.hall` with the grand staircase and its gallery; U-turn stairs for 4 m storeys, for the service stairs.
+- Tests:
+  - the gallery is reached by the grand staircase; the grand hall at its smallest size;
+  - a stairwell through a 4 m and two 3 m storeys without a gap.
+
+#### P10.3. Mansion
+
+- `home.mansion` (service stairs, wings, the doors of the grand hall), the conservatory's glass walls. The subtheme gets its builder and its real group size.
 - Skybridges between floors of different height, with stairs or a ramp.
 - Tests: as for houses, and
-  - the grand hall: its gallery reached by the grand staircase, doors on both storeys, each leading into a room; its size counts on both storeys;
-  - a stairwell through a 4 m and two 3 m storeys without a gap;
+  - the grand hall has doors on both storeys, each leading into a room; its size counts on both storeys;
   - a building with wings; a mansion beside a block; a bridge between floors that differ by 1 m, with stairs and with a ramp;
-  - a conservatory's outer walls are glass, and its neighbours' windows still fit;
-  - a large bathroom in a mansion can have a bidet, one in a block never has.
+  - a conservatory's outer walls are glass, and its neighbours' windows still fit.
 
 ### P11. Wrap-up
 
@@ -1198,3 +1331,11 @@ Entries before 2026-12-27 use the old phase numbers H1–H10; the table in Phase
   - **Phases:** new order P1–P11, bottom-up, `block` first. There is no fixed first asset set; each phase adds what its builders ask for, and a test finds what is missing.
 - 2026-12-27: issue 40 decided with the user: a space over several storeys counts its floor on each of them, and an empty shaft (tag `f.shaft`) counts as circulation. `GENERATOR.md` now compares nodes by floor area too. Rejected: counting such a space once (shafts would always be too small, and mansions with a grand hall too) and volume (higher storeys would make their rooms count more).
 - 2026-12-27: issue 41 decided with the user: the main room of a studio has a bed, and a bedsit is one room whose sink and hotplate are one piece of furniture. The smallest studio has 22 m². A sofa bed may come later. Rejected: a kitchenette leaf for bedsits (at least 4 m² more), and `room.bedroom` as the main room.
+- 2026-12-27: phases reviewed for their size with the user: eight of them are split into steps, 25 in all, with a stop after each. P2a became P2.2. Mistakes found and fixed with it:
+  - P1 tested secret, bolted and flat entrance doors, whose assets come only with flats. Each opening's cases now come with its first user (P4.1, P4.3 and later).
+  - `room.balcony` moved from P3 to P4.1, since only `BalconyWriter` can write its slab and railing.
+  - The locked and the secret storey door moved from P6 to P7.2, since the building makes the opening between landing and storey; the straight flight's test moved from P6 to P9, where its asset comes.
+  - The things of the lobby and public corridors come in P3, with their rooms, not in P5.
+  - `StandaloneStart` for storeys and cores was in no phase (now P5.1 and P6.1).
+  - `mansion` joins the catalog in P10.1, for its rooms, but no group can get it before its building exists (P10.3).
+  - New: the seed sweep can start any builder alone (`--start`, P1.4), so that each step is tested with many seeds.
