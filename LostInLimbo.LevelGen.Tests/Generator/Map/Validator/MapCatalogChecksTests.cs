@@ -311,6 +311,16 @@ public sealed class MapCatalogChecksTests
       AssertError(EnIssueCode.MapEntityTypeDiffers,
         Invariant($"Entity type 1 \"{DebugKeys.Chair}\" has the map collision boxes [{min}..{higher}], its asset []."),
         plan => TypeOf(plan).MapCollisions = [new(min, higher)]);
+      AssertError(EnIssueCode.MapEntityTypeDiffers,
+        Invariant($"Entity type 1 \"{DebugKeys.Chair}\" has the map collision boxes [{min}..{max}, {min}..{higher} clear], its asset []."),
+        plan => TypeOf(plan).MapCollisions = [new(min, max), new(min, higher, true)]);
+
+      // Act/Assert: The right corners, but solid in the map and clear in the catalog.
+      AssertError(EnIssueCode.MapEntityTypeDiffers,
+        Invariant($"Entity type 1 \"{DebugKeys.Chair}\" has the map collision boxes [{min}..{higher}], its asset [{min}..{higher} clear]."),
+        plan => TypeOf(plan).MapCollisions = [new(min, higher)],
+        catalog => catalog.Assets[DebugKeys.Chair] = asset with { MapCollisions = [new(min, higher, true)] });
+
       // Act/Assert: Either corner, on every axis; a lower bottom would reach through the floor, which is another error.
       foreach (var step in new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ })
       {

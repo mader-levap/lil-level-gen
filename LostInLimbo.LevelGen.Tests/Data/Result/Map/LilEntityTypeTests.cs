@@ -29,6 +29,7 @@ public sealed class LilEntityTypeTests
     ("max of the inner box", Crate() with { InnerBox = Crate().InnerBox with { Max = Vector3.Zero } }),
     ("min of a map collision box", Crate() with { MapCollisions = [new(-1.5f * Vector3.One, 1.5f * Vector3.One)] }),
     ("max of a map collision box", Crate() with { MapCollisions = [new(-Vector3.One, Vector3.One)] }),
+    ("clear map collision box", Crate() with { MapCollisions = [Crate().MapCollisions[0] with { Clear = true }] }),
     ("no map collision box", Crate() with { MapCollisions = [] }),
     ("one more map collision box", Crate() with { MapCollisions = [.. Crate().MapCollisions, .. Crate().MapCollisions] }),
     ("no map collision list", Crate() with { MapCollisions = null! }), // deliberately invalid input

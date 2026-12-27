@@ -1,4 +1,5 @@
 using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
@@ -54,7 +55,7 @@ public sealed class LayoutPlaceTests
   }
 
   [Fact]
-  public void Item_TakesItsMapCollisionBoxFromItsAsset()
+  public void Item_TakesItsMapCollisionBoxesFromItsAsset()
   {
     // Act: Items of an asset with one, and without.
     var asset = new ThmAsset { Kind = EnThmAssetKind.Entity, Box = new(Vector3.Zero, Vector3.One) };
@@ -62,8 +63,8 @@ public sealed class LayoutPlaceTests
     var wide = LayoutItem.Of("box", asset with { MapCollisions = [new(-Vector3.One / 2, 1.5f * Vector3.One)] });
 
     // Assert: Without one, it is the box.
-    Assert.Equal(asset.Box, plain.MapCollision);
-    Assert.Equal(new LilLocalBox(-Vector3.One / 2, 1.5f * Vector3.One), wide.MapCollision);
+    Assert.Equal([new(Vector3.Zero, Vector3.One)], plain.MapCollisions);
+    Assert.Equal([new(-Vector3.One / 2, 1.5f * Vector3.One)], wide.MapCollisions);
   }
 
   [Theory]
@@ -72,7 +73,7 @@ public sealed class LayoutPlaceTests
   public void FitsBeside_KeepsMapCollisionBoxesApart(float from, bool fits)
   {
     // Arrange: A bench from 2 to 3.6 m that needs 0.4 m more at its end, and a plain one further along the wall.
-    var wide = Bench with { MapCollision = Bench.Box with { Max = Bench.Box.Max + new Vector3(0.4f, 0, 0) } };
+    var wide = Bench with { MapCollisions = [new(Bench.Box.Min, Bench.Box.Max + new Vector3(0.4f, 0, 0))] };
     var first = new LayoutPlace(wide, EnMount.YMinus, 0, 0, 2, 0.1f, false);
     var second = new LayoutPlace(Bench, EnMount.YMinus, 0, 0, from, 0.1f, false);
 
@@ -80,6 +81,26 @@ public sealed class LayoutPlaceTests
     Assert.True(first.FitsBeside(second) == fits, $"From {from}.");
     Assert.True(second.FitsBeside(first) == fits, $"From {from}, the other way round.");
     Assert.False(wide.TakesSameSpace(Bench), "One needs more space.");
+  }
+
+  [Theory]
+  [InlineData(0f, false, false, false)]
+  [InlineData(0f, true, false, false)]
+  [InlineData(0f, true, true, true)]
+  [InlineData(0.45f, false, false, false)]
+  [InlineData(0.5f, false, false, true)]
+  public void FitsBeside_ComparesHeights_AndLetsClearSpaceOverlap(float bottom, bool isClear, bool isOtherClear, bool fits)
+  {
+    // Arrange: A bench from 2 to 3.6 m, 0.5 m high, with 0.4 m more at its end from some height on; and another bench, 0.5 m
+    // high too, that begins in that space.
+    LilMapCollision body = new(Bench.Box.Min, Bench.Box.Max);
+    var first = new LayoutPlace(Bench with { MapCollisions = [body, new(new Vector3(0.8f, 0, bottom), new Vector3(1.2f, 0.4f, 1.4f), isClear)] },
+      EnMount.YMinus, 0, 0, 2, 0.1f, false);
+    var second = new LayoutPlace(Bench with { MapCollisions = [new(body.Min, body.Max, isOtherClear)] }, EnMount.YMinus, 0, 0, 3.7f, 0.1f, false);
+
+    // Act/Assert: Asked from either side.
+    Assert.True(first.FitsBeside(second) == fits, "One way round.");
+    Assert.True(second.FitsBeside(first) == fits, "The other way round.");
   }
 
   [Theory]

@@ -31,8 +31,8 @@ public sealed record LilEntityTypeSpec
   public LilLocalBox? InnerBox { get; init; }
 
   /// <summary>
-  /// The space other things leave free, meters, relative to the pivot; not null. Empty means <see cref="Box"/>. At most one entry,
-  /// with finite corners, holding the box and reaching at most 1 m past it on each side. Only for placing things in the map, not the
+  /// The space other things leave free, meters, relative to the pivot; not null. Empty means <see cref="Box"/>. Otherwise
+  /// only these boxes count: corners finite, min below max on every axis, reaching at most 1 m past the box on each side. Only for placing things in the map, not the
   /// collision of the model.
   /// </summary>
   public IReadOnlyList<LilMapCollision> MapCollisions { get; init; } = [];

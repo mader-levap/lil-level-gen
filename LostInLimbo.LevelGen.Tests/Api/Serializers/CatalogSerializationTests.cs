@@ -404,6 +404,18 @@ public sealed class CatalogSerializationTests
       Assert.Contains($"'{name}'", cause.Message);
     }
 
+    [Fact]
+    public void DeserializeAssets_MapCollisions_AreSolidUnlessSaidOtherwise()
+    {
+      // Act: Read an asset with a box that doesn't say, and a clear one.
+      var assets = LevelGenSerializer.DeserializeAssets("""
+        { "assets": { "a": { "mapCollisions": [{ "min": [0, 0, 0], "max": [1, 1, 1] }, { "min": [0, 1, 0], "max": [1, 2, 1], "clear": true }] } } }
+        """);
+
+      // Assert: In the order of the file.
+      Assert.Equal([false, true], assets.Assets["a"].MapCollisions.Select(box => box.Clear));
+    }
+
     [Theory]
     [InlineData("""{ "clearance": [{ "box": null }] }""", "Clearance[0].Box")]
     [InlineData("""{ "mapCollisions": [null] }""", "MapCollisions[0]")]

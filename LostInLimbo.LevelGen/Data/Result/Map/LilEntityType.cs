@@ -43,8 +43,8 @@ public sealed record LilEntityType
 
   /// <summary>
   /// The space other entities and features leave free, in the same frame as <see cref="Box"/>; empty when that is the box itself
-  /// (the default, and entry 0). At most one entry, which holds the box. Only for editing and checking the map: a game must not
-  /// use it as the collision of the model. Part of the identity.
+  /// (the default, and entry 0). Otherwise only these boxes count, so the list names the body too if that is to collide. Only for
+  /// editing and checking the map: a game must not use it as the collision of the model. Part of the identity.
   /// </summary>
   public List<LilMapCollision> MapCollisions { get; set; } = new();
 

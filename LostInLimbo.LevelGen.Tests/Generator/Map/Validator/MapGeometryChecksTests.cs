@@ -227,7 +227,7 @@ public sealed class MapGeometryChecksTests
     public static TheoryData<int, Vector3, Vector3> InvalidEntityTypeMapCollisionBoxes => new()
     {
       { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, float.NaN) },              // not finite
-      { 1, new Vector3(-0.2f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.5f) },                    // smaller than the box on X
+      { 1, new Vector3(0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.5f) },                    // no width
       { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 1.6f) },                   // more than 1 m above it
       { 0, Vector3.Zero, Vector3.Zero },                                                         // entry 0 has none
     };

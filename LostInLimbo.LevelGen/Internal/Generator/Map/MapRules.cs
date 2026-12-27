@@ -493,9 +493,9 @@ internal static class MapRules
   public const float MaxMapCollisionReach = 1f;
 
   /// <summary>
-  /// What is wrong with an entity type's map collision boxes, or null. Entry 0 has none; another entry has at most one, with finite
-  /// corners, holding the type's box and reaching at most <see cref="MaxMapCollisionReach"/> past it on each side (within
-  /// <see cref="MapTolerances.PositionEpsilon"/>).
+  /// What is wrong with an entity type's map collision boxes, or null. Entry 0 has none; those of another entry have finite
+  /// corners, min below max on every axis, and reach at most <see cref="MaxMapCollisionReach"/> past the type's box on each side (within
+  /// <see cref="MapTolerances.PositionEpsilon"/>). They may leave parts of that box out.
   /// </summary>
   /// <param name="box">The type's box.</param>
   /// <param name="collisions">The map collision boxes; none is null.</param>
@@ -505,23 +505,28 @@ internal static class MapRules
   {
     if (collisions.Count == 0) return null;
     if (isEntryZero) return "entry 0 has none";
-    if (collisions.Count > 1) return Invariant($"there are {collisions.Count} of them, but at most one is allowed");
     var reach = new Vector3(MaxMapCollisionReach);
-    var (min, max) = (collisions[0].Min, collisions[0].Max);
-    return IsFinite(min) && IsFinite(max) && IsWithin(min, box.Min - reach, box.Min) && IsWithin(max, box.Max, box.Max + reach) ? null
-      : Invariant($"{collisions[0]} must have finite corners, hold the box {box} and reach at most {MaxMapCollisionReach} m past it");
+    var (low, high) = (box.Min - reach, box.Max + reach);
+    foreach (var collision in collisions)
+    {
+      var (min, max) = (collision.Min, collision.Max);
+      if (!IsFinite(min) || !IsFinite(max) || min.X >= max.X || min.Y >= max.Y || min.Z >= max.Z || !IsWithin(min, low, high) || !IsWithin(max, low, high))
+        return Invariant($"{collision} must have finite corners, min below max on every axis, and reach at most {MaxMapCollisionReach} m past the box {box}");
+    }
+    return null;
   }
 
-  /// <summary>An entity type's map collision box; its box when it needs no more, or when the map collision box is invalid (a broken map).</summary>
+  /// <summary>Whether an entity type collides by its own box: it lists no map collision boxes, or invalid ones (a broken map).</summary>
   /// <param name="type">The entity type.</param>
-  /// <returns>The corners in the local frame, meters, and whether the box is larger than the type's own.</returns>
-  public static (Vector3 Min, Vector3 Max, bool IsLarger) MapCollisionBoxOf(LilEntityType type)
-  {
-    var box = type.Box;
-    if (type.MapCollisions.Count == 0 || MapCollisionProblem(box, type.MapCollisions, isEntryZero: false) is not null) return (box.Min, box.Max, false);
-    var (min, max) = (type.MapCollisions[0].Min, type.MapCollisions[0].Max);
-    return min != box.Min || max != box.Max ? (Vector3.Min(min, box.Min), Vector3.Max(max, box.Max), true) : (box.Min, box.Max, false);
-  }
+  /// <returns>True when its box counts, false when only its list does.</returns>
+  public static bool CollidesByItsBox(LilEntityType type) =>
+    type.MapCollisions.Count == 0 || MapCollisionProblem(type.Box, type.MapCollisions, isEntryZero: false) is not null;
+
+  /// <summary>The boxes an entity type collides by: its map collision boxes, or its own box as a solid one (<see cref="CollidesByItsBox"/>).</summary>
+  /// <param name="type">The entity type.</param>
+  /// <returns>The boxes in the local frame, meters; at least one.</returns>
+  public static IReadOnlyList<LilMapCollision> MapCollisionsOf(LilEntityType type) =>
+    CollidesByItsBox(type) ? [new LilMapCollision(type.Box.Min, type.Box.Max)] : type.MapCollisions;
 
   /// <summary>
   /// Whether a feature's outer box is valid: finite corners, a positive extent on every axis, within

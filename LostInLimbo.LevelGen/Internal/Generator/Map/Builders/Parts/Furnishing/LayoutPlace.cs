@@ -46,10 +46,10 @@ internal sealed class LayoutPlace
   public (Vector2 Min, Vector2 Max) Drawn { get; }
 
   /// <summary>
-  /// The space it takes from other items, seen from above, meters: its map collision box where it is drawn. Their heights don't count
-  /// here, so two items may be kept apart that the map would take.
+  /// The space it takes from other items, meters: its map collision boxes where it is drawn, seen from above, with their heights over
+  /// the floor and whether they are clear.
   /// </summary>
-  private readonly (Vector2 Min, Vector2 Max) _taken;
+  private readonly List<(Vector2 Min, Vector2 Max, float Bottom, float Top, bool Clear)> _taken = [];
 
   /// <summary>Put an item against a wall.</summary>
   /// <param name="item">The item.</param>
@@ -71,8 +71,11 @@ internal sealed class LayoutPlace
     Anchor = new LilPoint((int)MathF.Floor(middle.X), (int)MathF.Floor(middle.Y), floor);
     Drawn = (min + ToPlane(inward) * wallDepth, max + ToPlane(inward) * wallDepth);
 
-    var (takenMin, takenMax) = World(item.MapCollision);
-    _taken = (takenMin + ToPlane(inward) * wallDepth, takenMax + ToPlane(inward) * wallDepth);
+    foreach (var collision in item.MapCollisions)
+    {
+      var (takenMin, takenMax) = World(new LilLocalBox(collision.Min, collision.Max));
+      _taken.Add((takenMin + ToPlane(inward) * wallDepth, takenMax + ToPlane(inward) * wallDepth, collision.Min.Z, collision.Max.Z, collision.Clear));
+    }
 
     var front = new List<LilPoint>();
     foreach (var clearance in item.Clearances)
@@ -92,11 +95,21 @@ internal sealed class LayoutPlace
   }
 
   /// <summary>
-  /// Whether two items can stand beside each other: the spaces they take don't overlap, and neither stands in what the other keeps clear.
+  /// Whether two items can stand beside each other: the spaces they take don't overlap, except clear ones, and neither stands in what the other keeps clear.
   /// </summary>
   /// <param name="other">The other place.</param>
   /// <returns>True when both fit.</returns>
-  public bool FitsBeside(LayoutPlace other) => !Overlaps(_taken, other._taken) && !StandsInFrontOf(other) && !other.StandsInFrontOf(this);
+  public bool FitsBeside(LayoutPlace other) => !Collides(other) && !StandsInFrontOf(other) && !other.StandsInFrontOf(this);
+
+  /// <summary>Whether some space it takes overlaps some that another one takes, as the map will judge it: also in height, and not both clear.</summary>
+  private bool Collides(LayoutPlace other)
+  {
+    const float epsilon = MapTolerances.PositionEpsilon;
+    foreach (var a in _taken)
+      foreach (var b in other._taken)
+        if (!(a.Clear && b.Clear) && a.Bottom < b.Top - epsilon && b.Bottom < a.Top - epsilon && Overlaps((a.Min, a.Max), (b.Min, b.Max))) return true;
+    return false;
+  }
 
   /// <summary>
   /// Whether it stands in a cell another one keeps clear, or is drawn into the box kept clear there. The map judges what is drawn

@@ -58,6 +58,18 @@ public sealed class LevelMapEditorEntityTypeTests
     }
 
     [Fact]
+    public void AddEntityType_SameMapCollisionBox_ButClear_IsAnotherType()
+    {
+      // Arrange: A lamp with space above it.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      var room = new LilMapCollision(Lamp.Box.Min, Lamp.Box.Max + new Vector3(0f, 0f, 0.4f));
+      editor.AddEntityType(Lamp with { MapCollisions = [room] });
+
+      // Act/Assert: Solid and clear space differ.
+      EditorAssert.Rejected<InvalidOperationException>(editor.Map, () => editor.AddEntityType(Lamp with { MapCollisions = [room with { Clear = true }] }));
+    }
+
+    [Fact]
     public void AddEntityType_WithAMapCollisionBox_StoresACopyOfTheList()
     {
       // Act: Add the lamp with room above it.
@@ -99,6 +111,7 @@ public sealed class LevelMapEditorEntityTypeTests
       Lamp with { InnerBox = Lamp.Box with { Min = new Vector3(-0.1f, -0.2f, 0f) } },
       Lamp with { MapCollisions = [new(new Vector3(-0.3f, -0.2f, 0f), Lamp.Box.Max)] },
       Lamp with { MapCollisions = [new(Lamp.Box.Min, new Vector3(0.2f, 0.2f, 1.9f))] },
+      Lamp with { MapCollisions = [new(Lamp.Box.Min, Lamp.Box.Max)] },
       Lamp with { Surfaces = [new LilEntitySurface(new Vector3(-0.2f, -0.2f, 1.7f), new Vector3(0.2f, 0.2f, 1.7f))] },
     };
 
@@ -159,8 +172,10 @@ public sealed class LevelMapEditorEntityTypeTests
       Lamp with { Occupancy = EnOccupancy.Exact },
       Lamp with { Occupancy = EnOccupancy.Exact | EnOccupancy.Body | EnOccupancy.Surface },
       Lamp with { MapCollisions = [new(new Vector3(float.NaN, -0.2f, 0f), Lamp.Box.Max)] },                     // map collision not finite
-      Lamp with { MapCollisions = [new(new Vector3(-0.1f, -0.2f, 0f), Lamp.Box.Max)] },                         // map collision smaller than the box on X
-      Lamp with { MapCollisions = [new(Lamp.Box.Min, new Vector3(0.2f, 0.1f, 1.7f))] },                         // map collision smaller than the box on Y
+      Lamp with { MapCollisions = [new(new Vector3(0.2f, -0.2f, 0f), Lamp.Box.Max)] },                          // map collision without width
+      Lamp with { MapCollisions = [new(Lamp.Box.Min, new Vector3(0.2f, -0.3f, 1.7f))] },                        // map collision inverted on Y
+      Lamp with { MapCollisions = [new(Lamp.Box.Min, new Vector3(0.2f, 0.2f, 0f))] },                           // map collision without height
+      Lamp with { MapCollisions = [new(new Vector3(1.3f, -0.2f, 0f), new Vector3(1.4f, 0.2f, 1f))] },           // map collision wholly out of reach
       Lamp with { MapCollisions = [new(new Vector3(-0.2f, -1.3f, 0f), Lamp.Box.Max)] },                         // map collision more than 1 m past the box
       Lamp with { MapCollisions = [new(Lamp.Box.Min, new Vector3(0.2f, 0.2f, 2.8f))] },                         // map collision more than 1 m above the box
       Lamp with { InnerBox = Lamp.Box with { Min = new Vector3(float.NaN, -0.2f, 0f) } },                            // inner not finite
@@ -177,7 +192,7 @@ public sealed class LevelMapEditorEntityTypeTests
       Lamp with { Box = null! },                                             // no box (deliberately invalid input)
       Lamp with { MapCollisions = null! },                                   // null list (deliberately invalid input)
       Lamp with { MapCollisions = [null!] },                                 // null entry (deliberately invalid input)
-      Lamp with { MapCollisions = [new(Lamp.Box.Min, Lamp.Box.Max), new(Lamp.Box.Min, Lamp.Box.Max)] }, // more than one
+      Lamp with { MapCollisions = [new(Lamp.Box.Min, Lamp.Box.Max), new(Lamp.Box.Min, new Vector3(0.2f, 0.2f, 2.8f), true)] }, // the second is bad
       Lamp with { Surfaces = null! },                                        // null list (deliberately invalid input)
       Lamp with { RestFaces = (EnRestFaces)0x40 },                           // undefined rest-face bit
       Lamp with { Surfaces = [Surface(new Vector3(float.NaN, -0.2f, 1f), new Vector3(0.2f, 0.2f, 1f))] },          // non-finite

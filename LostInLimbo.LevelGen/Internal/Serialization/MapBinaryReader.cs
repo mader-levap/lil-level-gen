@@ -68,7 +68,7 @@ internal static class MapBinaryReader
         Box = new(ReadVector3(reader), ReadVector3(reader)),
         InnerBox = new(ReadVector3(reader), ReadVector3(reader)),
         MapCollisions = ReadList(reader, "entity map collision box", MapCollisionSize, itemReader =>
-          new LilMapCollision(ReadVector3(itemReader), ReadVector3(itemReader))),
+          new LilMapCollision(ReadVector3(itemReader), ReadVector3(itemReader), ReadFlag(itemReader, "entity map collision clear"))),
         Occupancy = ReadFlags<EnOccupancy>(reader, "entity occupancy"),
         RestFaces = ReadFlags<EnRestFaces>(reader, "entity rest faces"),
         Key = reader.ReadInt32(),

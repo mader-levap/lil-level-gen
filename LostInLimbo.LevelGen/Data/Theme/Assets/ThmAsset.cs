@@ -91,8 +91,8 @@ public sealed record ThmAsset
   public LilLocalBox? InnerBox { get; init; }
 
   /// <summary>
-  /// The space other things leave free, e.g. room to open a lid; not null. Empty means <see cref="Box"/>. At most one entry, which
-  /// holds the box and reaches at most 1 m past it on each side. Only for placing things while a map is generated and checked: it is
+  /// The space other things leave free, e.g. room to open a lid; not null. Empty means <see cref="Box"/>. Otherwise only
+  /// these boxes count: they may leave parts of the box out, and reach at most 1 m past it on each side. Only for placing things while a map is generated and checked: it is
   /// not the collision of the asset itself, and walls, openings and kept space go by the real box.
   /// <see cref="EnThmAssetKind.Entity"/> only.
   /// </summary>

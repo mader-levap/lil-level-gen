@@ -16,8 +16,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// A feature takes part when it is live, of a defined kind, with a box within the coordinate limits, sound outer and
 /// inner boxes and a feasible fit; one that doesn't fit is reported on its own (<see cref="Data.Status.EnIssueCode.MapFeatureTooNarrow"/>)
 /// and left out of the rest. Two features collide when their drawn boxes overlap by more than
-/// <see cref="MapTolerances.PositionEpsilon"/> on every axis. An entity collides with a feature when the space it takes
-/// (<see cref="DrawnOverlapRules.Participant.Taken"/>) overlaps the feature's, unless its root's footprint meets the
+/// <see cref="MapTolerances.PositionEpsilon"/> on every axis. An entity collides with a feature when any space it takes, solid or clear
+/// (<see cref="DrawnOverlapRules.CollisionBox.Taken"/>), overlaps the feature's, unless its root's footprint meets the
 /// feature's box (the chain may stand in a feature cell; an item carried there goes with it). Each search looks in the
 /// searcher's drawn cells grown by one cell: a drawn box reaches at most one cell past its own cells.
 /// </remarks>
@@ -86,6 +86,9 @@ internal static class FeatureFitRules
   public static bool EntityHits(DrawnOverlapRules.Participant entity, LilFeature feature, (Vector3 Min, Vector3 Max) drawn)
   {
     if (entity.RootCells.Intersects(feature.Box)) return false;
-    return StackingRules.BoxesOverlap(entity.Taken, OrientedBox.AxisAligned(drawn.Min, drawn.Max));
+    var solid = OrientedBox.AxisAligned(drawn.Min, drawn.Max);
+    foreach (var box in entity.Boxes)
+      if (StackingRules.BoxesOverlap(box.Taken, solid)) return true;
+    return false;
   }
 }

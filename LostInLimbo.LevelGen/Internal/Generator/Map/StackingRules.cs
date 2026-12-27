@@ -517,8 +517,8 @@ internal static class StackingRules
   #region Overlap
 
   /// <summary>
-  /// Whether the map collision boxes of two entities (<see cref="OrientedBox.OfMapCollision"/>) overlap: an exact
-  /// separating-axis test of the two oriented boxes
+  /// Whether two entities collide: some map collision box of one (<see cref="MapRules.MapCollisionsOf"/>) overlaps some of the
+  /// other, and not both are clear. An exact separating-axis test of each two oriented boxes
   /// (their face normals and the cross products of their edges). Boxes overlapping by at most
   /// <see cref="MapTolerances.PositionEpsilon"/> on some axis are apart, so touching is allowed.
   /// </summary>
@@ -526,9 +526,18 @@ internal static class StackingRules
   /// <param name="firstType">Its entity type.</param>
   /// <param name="second">The other entity, in the same space.</param>
   /// <param name="secondType">Its entity type.</param>
-  /// <returns><see langword="true"/> when the boxes overlap.</returns>
-  public static bool BoxesOverlap(LilEntity first, LilEntityType firstType, LilEntity second, LilEntityType secondType) =>
-    BoxesOverlap(OrientedBox.OfMapCollision(first, firstType), OrientedBox.OfMapCollision(second, secondType));
+  /// <returns><see langword="true"/> when they collide.</returns>
+  public static bool BoxesOverlap(LilEntity first, LilEntityType firstType, LilEntity second, LilEntityType secondType)
+  {
+    var others = MapRules.MapCollisionsOf(secondType);
+    foreach (var collision in MapRules.MapCollisionsOf(firstType))
+    {
+      var box = OrientedBox.Of(first, collision.Min, collision.Max);
+      foreach (var other in others)
+        if (!(collision.Clear && other.Clear) && BoxesOverlap(box, OrientedBox.Of(second, other.Min, other.Max))) return true;
+    }
+    return false;
+  }
 
   /// <summary>
   /// Whether two oriented boxes overlap: the exact separating-axis test of <see cref="BoxesOverlap(LilEntity, LilEntityType, LilEntity, LilEntityType)"/>.

@@ -88,6 +88,7 @@ internal static class MapBinaryWriter
         Require(collision, "LilEntityType.MapCollisions item");
         WriteVector3(itemWriter, collision.Min);
         WriteVector3(itemWriter, collision.Max);
+        itemWriter.Write(collision.Clear);
       });
       WriteFlags(writer, entry.Occupancy, "LilEntityType.Occupancy");
       WriteFlags(writer, entry.RestFaces, "LilEntityType.RestFaces");

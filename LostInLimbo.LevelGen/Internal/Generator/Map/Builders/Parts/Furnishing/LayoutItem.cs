@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -19,8 +20,8 @@ internal sealed record LayoutItem(string Key, LilLocalBox Box, IReadOnlyList<Lil
   /// <summary>Size away from the wall, meters.</summary>
   public float Depth => Box.Max.Y - Box.Min.Y;
 
-  /// <summary>Its map collision box, the space other items leave free; its box unless its asset says otherwise.</summary>
-  public LilLocalBox MapCollision { get; init; } = Box;
+  /// <summary>Its map collision boxes, the space other items leave free; only its box, solid, unless its asset says otherwise.</summary>
+  public IReadOnlyList<LilMapCollision> MapCollisions { get; init; } = [new(Box.Min, Box.Max)];
 
   /// <summary>Whether it looks best at the end of a wall, like a bath or a shower.</summary>
   public bool PrefersCorner { get; init; }
@@ -37,12 +38,12 @@ internal sealed record LayoutItem(string Key, LilLocalBox Box, IReadOnlyList<Lil
   public static LayoutItem Of(string key, ThmAsset asset) => new(key, asset.Box!,
     asset.Clearance.Where(clearance => (clearance.Occupancy & EnOccupancy.Body) != 0).Select(clearance => clearance.Box).ToArray())
   {
-    MapCollision = asset.MapCollisions.Count == 0 ? asset.Box! : new LilLocalBox(asset.MapCollisions[0].Min, asset.MapCollisions[0].Max),
+    MapCollisions = asset.MapCollisions.Count == 0 ? [new(asset.Box!.Min, asset.Box.Max)] : asset.MapCollisions,
   };
 
   /// <summary>Whether another item takes the same space, so that one fits exactly where the other does.</summary>
   /// <param name="other">The other item.</param>
   /// <returns>True when boxes, map collision boxes and clearances are equal.</returns>
   public bool TakesSameSpace(LayoutItem other) =>
-    Box == other.Box && MapCollision == other.MapCollision && Clearances.SequenceEqual(other.Clearances);
+    Box == other.Box && MapCollisions.SequenceEqual(other.MapCollisions) && Clearances.SequenceEqual(other.Clearances);
 }

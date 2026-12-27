@@ -34,6 +34,15 @@ public sealed class LevelMapEditorMapCollisionTests
     });
   }
 
+  /// <summary>Add a body 0.4 × 0.4 × 0.4 m, its pivot in the middle of its bottom, with a list of map collision boxes.</summary>
+  private static ushort AddListed(LevelMapEditor editor, string key, params LilMapCollision[] collisions) => editor.AddEntityType(new LilEntityTypeSpec
+  {
+    Key = key, Box = new(new Vector3(-0.2f, -0.2f, 0f), new Vector3(0.2f, 0.2f, 0.4f)), MapCollisions = collisions, Occupancy = EnOccupancy.Body,
+  });
+
+  /// <summary>The own box of <see cref="AddListed"/>, solid.</summary>
+  private static readonly LilMapCollision Body = new(new Vector3(-0.2f, -0.2f, 0f), new Vector3(0.2f, 0.2f, 0.4f));
+
   /// <summary>Add a small thing for a wall, 0.14 × 0.12 × 0.14 m, its pivot in the middle of its back.</summary>
   private static ushort AddHolder(LevelMapEditor editor) => editor.AddEntityType(new LilEntityTypeSpec
   {
@@ -135,9 +144,10 @@ public sealed class LevelMapEditorMapCollisionTests
   }
 
   [Theory]
-  [InlineData(0f, true)]
-  [InlineData(0.3f, false)]
-  public void CabinetOverAFlatPicture_IsRefusedWhenThePictureNeedsRoomInFront(float room, bool allowed)
+  [InlineData(0f, false, true)]
+  [InlineData(0.3f, false, false)]
+  [InlineData(0.3f, true, false)]
+  public void CabinetOverAFlatPicture_IsRefusedWhenThePictureNeedsRoomInFront(float room, bool isClear, bool allowed)
   {
     foreach (var pictureFirst in new[] { true, false })
     {
@@ -146,13 +156,16 @@ public sealed class LevelMapEditorMapCollisionTests
       var type = editor.AddEntityType(new LilEntityTypeSpec
       {
         Key = "test.mirror", Box = new(new Vector3(-0.2f, 0f, -0.3f), new Vector3(0.2f, 0.01f, 0.3f)),
-        MapCollisions = [new(new Vector3(-0.2f, 0f, -0.3f), new Vector3(0.2f, 0.01f + room, 0.3f))], Occupancy = EnOccupancy.Surface,
+        MapCollisions = isClear
+          ? [new(new Vector3(-0.2f, 0f, -0.3f), new Vector3(0.2f, 0.01f, 0.3f)), new(new Vector3(-0.2f, 0.01f, -0.3f), new Vector3(0.2f, 0.01f + room, 0.3f), true)]
+          : [new(new Vector3(-0.2f, 0f, -0.3f), new Vector3(0.2f, 0.01f + room, 0.3f))],
+        Occupancy = EnOccupancy.Surface,
       });
       var (picture, cabinet) = (OnSouthWall(type, 1.5f, 1.5f, 1), OnSouthWall(WallCabinet, 1.5f, 1.5f, 1));
 
       // Act/Assert: Without that room a flat thing may be hidden, as before.
       AssertPair(editor, pictureFirst ? picture : cabinet, pictureFirst ? cabinet : picture, allowed ? null : EnIssueCode.MapEntityOverlap,
-        $"Room {room}, picture first {pictureFirst}");
+        $"Room {room}, clear {isClear}, picture first {pictureFirst}");
     }
   }
 
@@ -218,6 +231,141 @@ public sealed class LevelMapEditorMapCollisionTests
       // Assert: The room counts for ramps and stairs too.
       Assert.True(found.Select(issue => issue.Code).SequenceEqual(allowed ? [] : [EnIssueCode.MapEntityHitsFeature]),
         $"Room {room}, ramp first {rampFirst}: {Describe(found)}");
+    }
+  }
+
+  [Theory]
+  [InlineData(false, false, false)]
+  [InlineData(false, true, false)]
+  [InlineData(true, false, false)]
+  [InlineData(true, true, true)]
+  public void SpacesOfTwoThings_MayOverlapOnlyWhenBothAreClear(bool isFirstClear, bool isSecondClear, bool allowed)
+  {
+    // Arrange: Two bodies 0.6 m apart that each take 0.4 m toward the other, so only these spaces meet.
+    var editor = CreateEditor();
+    var left = AddListed(editor, "test.left", Body, new(new Vector3(0.2f, -0.2f, 0f), new Vector3(0.6f, 0.2f, 0.4f), isFirstClear));
+    var right = AddListed(editor, "test.right", Body, new(new Vector3(-0.6f, -0.2f, 0f), new Vector3(-0.2f, 0.2f, 0.4f), isSecondClear));
+
+    // Act/Assert: Space for people may be shared, solid things may not stand in it.
+    AssertPair(editor, OnFloor(left, 1.5f, 1.5f), OnFloor(right, 2.5f, 1.5f), allowed ? null : EnIssueCode.MapEntityOverlap,
+      $"First clear {isFirstClear}, second clear {isSecondClear}");
+  }
+
+  [Theory]
+  [InlineData(1.6f, true)]
+  [InlineData(1.3f, false)]
+  [InlineData(0.9f, true)]
+  [InlineData(0.72f, false)]
+  [InlineData(0.55f, false)]
+  public void SomethingBetweenTwoBoxes_Fits_ButNotInEither(float height, bool allowed)
+  {
+    foreach (var listedFirst in new[] { true, false })
+    {
+      // Arrange: A body at the south wall, drawn 0.1 m higher: solid up to 0.5 m, clear space up to 0.7 m and again from 1.1 to 1.5 m; a
+      // holder 0.14 m high at the wall over it.
+      var editor = CreateEditor();
+      var listed = OnFloor(AddListed(editor, "test.listed", Body, new(new Vector3(-0.2f, -0.2f, 0.4f), new Vector3(0.2f, 0.2f, 0.6f), true),
+        new(new Vector3(-0.2f, -0.2f, 1f), new Vector3(0.2f, 0.2f, 1.4f), true)), 1.5f, 0.3f);
+      var holder = OnSouthWall(AddHolder(editor), 1.5f, height, 1);
+
+      // Act/Assert: Only the boxes count, not what lies between them.
+      AssertPair(editor, listedFirst ? listed : holder, listedFirst ? holder : listed, allowed ? null : EnIssueCode.MapEntityOverlap,
+        $"Height {height}, listed first {listedFirst}");
+    }
+  }
+
+  [Theory]
+  [InlineData(1.2f, false)]
+  [InlineData(1.75f, true)]
+  public void ListThatLeavesOutPartOfTheBody_LetsThingsInThere(float x, bool allowed)
+  {
+    foreach (var listedFirst in new[] { true, false })
+    {
+      // Arrange: A body from 1.3 to 1.7 m whose list names only its left half; a chair 0.4 m wide that reaches into one half.
+      var editor = CreateEditor();
+      var half = OnFloor(AddListed(editor, "test.half", Body with { Max = new Vector3(0f, 0.2f, 0.4f) }), 1.5f, 1.5f);
+      var chair = OnFloor(Chair, x, 1.5f);
+
+      // Act/Assert: Only the list counts, not the box.
+      AssertPair(editor, listedFirst ? half : chair, listedFirst ? chair : half, allowed ? null : EnIssueCode.MapEntityOverlap,
+        $"Chair at {x}, listed first {listedFirst}");
+    }
+  }
+
+  [Theory]
+  [InlineData(false, false)]
+  [InlineData(true, true)]
+  public void ThingsOnOneTable_MayShareClearSpace(bool clear, bool allowed)
+  {
+    // Arrange: Two cups on a table, 0.1 m apart, that each take 0.08 m more on both sides.
+    var editor = CreateEditor();
+    var (min, max) = (new Vector3(-0.05f, -0.05f, 0f), new Vector3(0.05f, 0.05f, 0.1f));
+    var cup = editor.AddEntityType(new LilEntityTypeSpec
+    {
+      Key = "test.cup", Box = new(min, max), Occupancy = EnOccupancy.Body,
+      MapCollisions = [new(min, max), new(min - 0.08f * Vector3.UnitX, max + 0.08f * Vector3.UnitX, clear)],
+    });
+    var table = editor.AddEntity(OnFloor(Table, 1.5f, 1.5f));
+    LilEntitySpec Cup(float x) => On(table, cup, new Vector3(x, 1.5f, TableTop), new LilPoint(1, 1, 0));
+
+    // Act/Assert: As on the floor.
+    AssertPair(editor, Cup(1.4f), Cup(1.6f), allowed ? null : EnIssueCode.MapEntityStackOverlap, $"Clear {clear}");
+  }
+
+  [Fact]
+  public void Ramp_MayNotStandInClearSpace()
+  {
+    // Arrange: A body that keeps 0.8 m clear toward the next cell.
+    var editor = CreateEditor();
+    editor.AddEntity(OnFloor(AddListed(editor, "test.listed", Body, new(new Vector3(0.2f, -0.2f, 0f), new Vector3(1f, 0.2f, 0.4f), true)), 1.5f, 1.5f));
+
+    // Act: Ask about a ramp there.
+    var found = editor.FindFeatureConflicts(new LilFeatureSpec
+    {
+      SpaceId = Space, Kind = EnFeatureKind.Ramp, Shape = EnFeatureShape.None, Box = new LilBox(new LilPoint(2, 1, 0), new LilPoint(1, 1, 1)),
+      Direction = EnDir.E,
+    });
+
+    // Assert: Features are solid.
+    Assert.True(found.Select(issue => issue.Code).SequenceEqual([EnIssueCode.MapEntityHitsFeature]), Describe(found));
+  }
+
+  [Theory]
+  [InlineData(false, false)]
+  [InlineData(true, true)]
+  public void BoxWhollyBehindAWall_CountsForNothing(bool hasWall, bool allowed)
+  {
+    // Arrange: A body whose clear space begins 0.5 m beside it, where there may be a wall between; a chair in that space.
+    var editor = CreateEditor();
+    if (hasWall) AddInnerWall(editor, EnDimension.X, 2, 0.1f);
+    var listed = AddListed(editor, "test.listed", Body, new(new Vector3(0.5f, -0.2f, 0f), new Vector3(1.1f, 0.2f, 0.4f), true));
+
+    // Act/Assert: Only in the same room.
+    AssertPair(editor, OnFloor(listed, 1.6f, 1.5f), OnFloor(Chair, 2.4f, 1.5f), allowed ? null : EnIssueCode.MapEntityOverlap, $"Wall {hasWall}");
+  }
+
+  [Theory]
+  [InlineData(false, true, false)]
+  [InlineData(true, true, true)]
+  [InlineData(false, false, true)]
+  public void FlatThingBehindABody_IsHiddenOnlyByASolidBoxNearTheWall(bool isClear, bool isBackListed, bool allowed)
+  {
+    foreach (var bodyFirst in new[] { true, false })
+    {
+      // Arrange: A body 0.03 m off the south wall. Its front half is solid; its back half is solid, clear or in no box. A plate 0.01 m thick
+      // on the wall behind it, which touches none of the boxes.
+      var editor = CreateEditor();
+      var front = Body with { Min = new Vector3(-0.2f, 0f, 0f) };
+      var back = Body with { Max = new Vector3(0.2f, 0f, 0.4f), Clear = isClear };
+      var body = OnFloor(AddListed(editor, "test.listed", isBackListed ? [front, back] : [front]), 1.5f, WallThickness / 2 + 0.23f);
+      var plate = OnSouthWall(editor.AddEntityType(new LilEntityTypeSpec
+      {
+        Key = "test.plate", Box = new(new Vector3(-0.05f, 0f, -0.05f), new Vector3(0.05f, 0.01f, 0.05f)), Occupancy = EnOccupancy.Surface,
+      }), 1.5f, 0.3f, 1);
+
+      // Act/Assert: Clear space doesn't reach on to the wall, and neither does a body that isn't listed there.
+      AssertPair(editor, bodyFirst ? body : plate, bodyFirst ? plate : body, allowed ? null : EnIssueCode.MapEntityOverlap,
+        $"Clear {isClear}, back listed {isBackListed}, body first {bodyFirst}");
     }
   }
 

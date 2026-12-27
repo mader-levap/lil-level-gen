@@ -268,8 +268,8 @@ public sealed class MapSerializationTests
         "The stairs' outer box must survive.");
       Assert.True(loaded.EntityTypes.Any(type => type.InnerBox.Max == new Vector3(0.04f, 0.04f, 0.1f)), "The cup's inner box must survive.");
       Assert.True(loaded.EntityTypes.Any(type => type.MapCollisions.SequenceEqual(
-        [new(new Vector3(-0.05f, -0.06f, 0f), new Vector3(0.07f, 0.05f, 0.15f))])),
-        "The cup's map collision box must survive.");
+        [new(new Vector3(-0.05f, -0.06f, 0f), new Vector3(0.07f, 0.05f, 0.15f)), new(new Vector3(0f, 0f, 0.2f), new Vector3(0.05f, 0.05f, 0.3f), true)])),
+        "The cup's map collision boxes must survive, one solid and one clear.");
     }
 
     [Fact]

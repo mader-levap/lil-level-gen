@@ -1172,6 +1172,7 @@
       "topDown": "rect -0.19 -0.35 0.19 -0.17 r0.04; rect -0.18 -0.17 0.18 0.35 r0.03/0.18",
       "tags": ["o.home", "t.toilet", "t.sanitary", "t.cistern"],
       "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 0.8] },
+      "mapCollisions": [{ "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 0.8] }, { "min": [-0.25, -0.15, 1], "max": [0.25, 0.35, 1.8], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "seat", "from": "Fixed", "material": "home.mat.plastic.white" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
@@ -1204,6 +1205,7 @@
       "topDown": "rect -0.2 -0.35 0.2 -0.2; rect -0.18 -0.2 0.18 0.35 r0.03/0.18",
       "tags": ["o.home", "t.toilet", "t.sanitary", "c.modern"],
       "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1] },
+      "mapCollisions": [{ "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1] }, { "min": [-0.25, -0.15, 1], "max": [0.25, 0.35, 1.8], "clear": true }],
       "materialSlots": [
         { "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" },
         { "slot": "seat", "from": "Fixed", "material": "home.mat.plastic.white" },
@@ -1226,6 +1228,7 @@
       "topDown": "rect -0.3 -0.225 0.3 0.225 r0.02/0.12; ellipse -0.21 -0.11 0.21 0.18; rect -0.02 -0.19 0.02 -0.05",
       "tags": ["o.home", "t.sink", "t.sanitary", "f.bathroom"],
       "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] },
+      "mapCollisions": [{ "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] }, { "min": [-0.3, 0.225, 1], "max": [0.3, 0.625, 1.8], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "tap", "from": "Fixed", "material": "home.mat.chrome" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
@@ -1243,6 +1246,7 @@
       "topDown": "rect -0.3 -0.225 0.3 0.225; rect -0.2 -0.11 0.2 0.17 r0.06; rect -0.02 -0.19 0.02 -0.05",
       "tags": ["o.home", "t.sink", "t.sanitary", "f.bathroom", "c.modern"],
       "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] },
+      "mapCollisions": [{ "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] }, { "min": [-0.3, 0.225, 1], "max": [0.3, 0.625, 1.8], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "cabinet", "from": "Fixed", "material": "home.mat.furniture.white" }, { "slot": "tap", "from": "Fixed", "material": "home.mat.chrome" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
@@ -1260,6 +1264,7 @@
       "topDown": "rect -0.18 -0.15 0.18 0.15 r0.02/0.12; ellipse -0.12 -0.07 0.12 0.12; rect -0.02 -0.13 0.02 -0.03",
       "tags": ["o.home", "t.sink", "t.sanitary", "f.toilet"],
       "box": { "min": [-0.18, -0.15, 0], "max": [0.18, 0.15, 0.8] },
+      "mapCollisions": [{ "min": [-0.18, -0.15, 0], "max": [0.18, 0.15, 0.8] }, { "min": [-0.18, 0.15, 1], "max": [0.18, 0.55, 1.8], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "tap", "from": "Fixed", "material": "home.mat.chrome" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
@@ -1276,7 +1281,7 @@
       "topDown": "rect -0.85 -0.375 0.85 0.375; rect -0.77 -0.3 0.77 0.3 r0.2; rect -0.82 -0.03 -0.68 0.03; ellipse -0.6 -0.04 -0.52 0.04",
       "tags": ["o.home", "t.tub", "t.sanitary", "f.bathroom"],
       "box": { "min": [-0.85, -0.375, 0], "max": [0.85, 0.375, 0.55] },
-      "mapCollisions": [{ "min": [-0.85, -0.375, 0], "max": [0.85, 0.375, 0.9] }],
+      "mapCollisions": [{ "min": [-0.85, -0.375, 0], "max": [0.85, 0.375, 0.55] }, { "min": [-0.85, -0.375, 0.55], "max": [0.85, 0.375, 0.9], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.enamel.white" }, { "slot": "tap", "from": "Fixed", "material": "home.mat.chrome" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.enamel.white.worn" } },
@@ -1373,7 +1378,7 @@
       "topDown": "rect -0.2 -0.15 0.2 0.15 r0.08; rect -0.16 -0.11 0.16 0.11 r0.06; rect -0.05 -0.02 0.05 0.02 r0.02",
       "tags": ["o.home", "t.laundrybasket"],
       "box": { "min": [-0.2, -0.15, 0], "max": [0.2, 0.15, 0.55] },
-      "mapCollisions": [{ "min": [-0.2, -0.15, 0], "max": [0.2, 0.15, 0.9] }],
+      "mapCollisions": [{ "min": [-0.2, -0.15, 0], "max": [0.2, 0.15, 0.55] }, { "min": [-0.2, -0.15, 0.55], "max": [0.2, 0.15, 0.9], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.wicker" }],
       "variants": [
         { "tags": ["c.modern"], "materials": { "body": "home.mat.plastic.white" } },
@@ -1406,7 +1411,7 @@
       "topDown": "rect -0.18 0 -0.14 0.05; rect 0.14 0 0.18 0.05; rect -0.225 0.03 0.225 0.08 r0.02",
       "tags": ["o.home", "t.radiator.bath", "c.modern"],
       "box": { "min": [-0.225, 0, -0.75], "max": [0.225, 0.08, 0.75] },
-      "mapCollisions": [{ "min": [-0.225, 0, -0.75], "max": [0.225, 0.3, 0.75] }],
+      "mapCollisions": [{ "min": [-0.225, 0, -0.75], "max": [0.225, 0.08, 0.75] }, { "min": [-0.225, 0.08, -0.75], "max": [0.225, 0.3, 0.75], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.radiator.paint" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.radiator.paint.worn" } },
@@ -1421,7 +1426,7 @@
       "description": "Plain rectangular mirror without a frame, on small clips.",
       "tags": ["o.home", "t.mirror"],
       "box": { "min": [-0.2, 0, -0.3], "max": [0.2, 0.01, 0.3] },
-      "mapCollisions": [{ "min": [-0.2, 0, -0.3], "max": [0.2, 0.3, 0.3] }],
+      "mapCollisions": [{ "min": [-0.2, 0, -0.3], "max": [0.2, 0.01, 0.3] }, { "min": [-0.2, 0.01, -0.3], "max": [0.2, 0.3, 0.3], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.mirror" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.mirror.worn" } },
@@ -1436,7 +1441,7 @@
       "description": "Small upright mirror without a frame, for the space over a hand basin.",
       "tags": ["o.home", "t.mirror"],
       "box": { "min": [-0.15, 0, -0.25], "max": [0.15, 0.01, 0.25] },
-      "mapCollisions": [{ "min": [-0.15, 0, -0.25], "max": [0.15, 0.3, 0.25] }],
+      "mapCollisions": [{ "min": [-0.15, 0, -0.25], "max": [0.15, 0.01, 0.25] }, { "min": [-0.15, 0.01, -0.25], "max": [0.15, 0.3, 0.25], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.mirror" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.mirror.worn" } },

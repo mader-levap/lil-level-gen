@@ -145,7 +145,7 @@ internal static partial class TestCatalogs
     Model = "props/test",
     Occupancy = EnOccupancy.Body | EnOccupancy.Surface,
     InnerBox = new(new Vector3(-0.4f, 0.15f, 0.3f), new Vector3(0.4f, 0.35f, 2f)),
-    MapCollisions = List(new LilMapCollision(new Vector3(-0.7f, 0f, 0f), new Vector3(0.7f, 0.6f, 2.4f))),
+    MapCollisions = List(new LilMapCollision(new Vector3(-0.7f, 0f, 0f), new Vector3(0.7f, 0.6f, 2.4f), true)),
     Surfaces = List(new ThmSurface { Min = new Vector3(-0.3f, 0.2f, 1f), Max = new Vector3(0.3f, 0.3f, 1.1f), Face = EnRestFaces.Top }),
     RestFaces = EnRestFaces.Bottom | EnRestFaces.YPlus,
     Mount = EnThmMount.Wall,

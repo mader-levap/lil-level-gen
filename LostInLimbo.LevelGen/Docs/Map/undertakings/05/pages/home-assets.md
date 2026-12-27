@@ -322,27 +322,27 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 
 | Key | Size (m) | Marks | Notes |
 |---|---|---|---|
-| `home.bath.toilet` | 0.4 × 0.7 × 0.8 | C | against a wall; clearance in front; `t.cistern` |
+| `home.bath.toilet` | 0.4 × 0.7 × 0.8 | C | against a wall; clearance in front; `t.cistern`; keeps the space of a sitting person clear *(2026-12-27)* |
 | `home.bath.toilet.highcistern` | 0.4 × 0.7 × 1.9 | C | `old`, `t.cistern` |
-| `home.bath.toilet.enclosed` | 0.4 × 0.7 × 1.0 | C, S | `modern`; the cistern is hidden in a box 0.15 m deep, with a ledge on top *(2026-12-27)* |
-| `home.bath.sink` | 0.6 × 0.45 × 0.85 | C, S | mirror above (M: Wall) |
+| `home.bath.toilet.enclosed` | 0.4 × 0.7 × 1.0 | C, S | `modern`; the cistern is hidden in a box 0.15 m deep, with a ledge on top; space for a person as above *(2026-12-27)* |
+| `home.bath.sink` | 0.6 × 0.45 × 0.85 | C, S | mirror above (M: Wall); keeps 0.4 m in front clear for a person, 1 to 1.8 m high, as all sinks *(2026-12-27)* |
 | `home.bath.sink.cabinet` | 0.6 × 0.45 × 0.85 | C, S | `modern`; the same with a cabinet below |
 | `home.bath.handbasin` | 0.36 × 0.3 × 0.8 | C | WC; so narrow because toilet and basin must fit side by side into 0.79 m |
-| `home.bath.tub` | 0.75 × 1.7 × 0.55 | C | map collision 0.35 m higher; needs 2 cells of length; its rim is too narrow for a surface |
+| `home.bath.tub` | 0.75 × 1.7 × 0.55 | C | 0.35 m above kept clear; needs 2 cells of length; its rim is too narrow for a surface |
 | `home.bath.tub.freestanding` | 0.8 × 1.7 × 0.6 | C | mansion (P10.1) |
 | `home.bath.shower.tray` + `.screen` / `.curtain` | 0.8 × 0.8 | C | `ShowerSet` |
 | `home.bath.shower.cabin` | 0.9 × 0.9 × 2.0 | C | modern |
 | `home.bath.washingmachine` | 0.6 × 0.6 × 0.85 | C, S | in the room with `m.washing` |
 | `home.bath.towelrail` | 0.5 × 0.1 × 0.8 | M: Wall, Surface | doubles as a radiator |
-| `home.bath.radiator` | 0.45 × 0.08 × 1.5 | M: Wall, Surface | `t.radiator.bath`, modern; sometimes, mostly instead of the towel rail; map collision 0.3 m deep, so nothing stands right before it *(2026-12-27)* |
-| `home.bath.mirror` | 0.4 × 0.01 × 0.6 | M: Wall, Surface | over a sink; map collision 0.3 m deep, so nothing hangs over it |
-| `home.bath.mirror.narrow` | 0.3 × 0.01 × 0.5 | M: Wall, Surface | where the other one doesn't fit; map collision as above |
+| `home.bath.radiator` | 0.45 × 0.08 × 1.5 | M: Wall, Surface | `t.radiator.bath`, modern; sometimes, mostly instead of the towel rail; 0.3 m from the wall kept clear, so nothing stands right before it *(2026-12-27)* |
+| `home.bath.mirror` | 0.4 × 0.01 × 0.6 | M: Wall, Surface | over a sink; 0.3 m from the wall kept clear, so nothing hangs over it |
+| `home.bath.mirror.narrow` | 0.3 × 0.01 × 0.5 | M: Wall, Surface | where the other one doesn't fit; kept clear as above |
 | `home.bath.mirror.large` | 1.8 × 0.04 × 1.8 | M: Wall, Surface | `t.mirror.large`, `c.luxury`; on a free wall, never over a sink *(2026-12-27)* |
 | `home.bath.wallcabinet` | 0.4 × 0.15 × 0.5 | M: Wall | |
 | `home.bath.wallshelf` | 0.5 × 0.18 × 0.2 | M: Wall | |
 | `home.bath.wallshelf.narrow` | 0.4 × 0.18 × 0.2 | M: Wall | also fits over a toilet next to the mirror of a hand basin *(2026-12-27)* |
 | `home.bath.paperholder` | 0.14 × 0.12 × 0.14 | M: Wall, Surface | near the toilet |
-| `home.bath.laundrybasket` | 0.4 × 0.3 × 0.55 | | map collision 0.35 m higher, to open the lid |
+| `home.bath.laundrybasket` | 0.4 × 0.3 × 0.55 | | 0.35 m above kept clear, to open the lid |
 | `home.bath.mat`, `.mat.round` | 0.7 × 0.44, 0.5 × 0.5 × 0.01 | Surface | `t.mat.bath`: in front of a bath or shower *(2026-12-27)* |
 | `home.bath.mat.toilet`, `.mat.toilet.narrow` | 0.5 × 0.5, 0.4 × 0.5 × 0.01 | Surface | `t.mat.toilet`: around the foot of a toilet; its pivot lies under the toilet's front edge *(2026-12-27)* |
 | `home.bath.bidet` | 0.4 × 0.6 × 0.4 | C | included only for `mansion` (P10.1) |

@@ -219,6 +219,52 @@ public sealed class BathroomBuilderTests
     Assert.True(baskets > 40 && mirrors > 100 && hung > 400, $"{baskets} baskets, {mirrors} mirrors, {hung} hung things.");
   }
 
+  [Theory]
+  [InlineData("modern")]
+  [InlineData("soviet")]
+  [InlineData("old")]
+  public void NothingIsWhereOneSitsOrWashes(string era)
+  {
+    var (people, hung, overToilet) = (0, 0, 0);
+    foreach (var (builder, size) in new (RoomBuilder, LilPoint)[]
+      { (new ToiletBuilder(RoomTuning.Default), new(1, 2, 3)), (new ToiletBuilder(RoomTuning.Default), new(2, 2, 3)), (Bathroom, new(2, 2, 3)), (Bathroom, new(2, 3, 3)) })
+      for (var seed = 0; seed < Seeds; seed++)
+      {
+        // Act: A furnished room.
+        var what = $"{builder.Name} {size}, {era}, seed {seed}";
+        var run = RoomRun.Of(builder, size, seed, era).AssertSound(what);
+        var props = run.Entities.Where(entity => entity.Kind == EnEntityKind.Prop).ToList();
+
+        // Assert: Head and shoulders of who sits on the toilet or stands at the sink are free. A high cistern hangs behind, in its own box.
+        foreach (var fixture in run.With("t.toilet").Concat(run.With("t.sink")))
+        {
+          var isToilet = run.AssetOf(fixture)!.Tags.Contains("t.toilet");
+          var box = run.Map.EntityTypes[fixture.Type].Box;
+          var back = isToilet ? box.Min.Y + 0.2f : box.Max.Y;
+          var (a, b) = (new Vector3(-0.17f, back, 1f), new Vector3(0.17f, isToilet ? box.Max.Y : back + 0.35f, 1.75f));
+          (a, b) = (Vector3.Transform(a, fixture.Rotation), Vector3.Transform(b, fixture.Rotation));
+          var drawn = DrawnFit.DrawnBox(run.Map, fixture, run.Map.EntityTypes[fixture.Type], fixture).Min
+            - EntityFootprint.WorldBox(fixture, run.Map.EntityTypes[fixture.Type]).Min + fixture.Position;
+          people++;
+          foreach (var other in props.Where(other => other.Id != fixture.Id))
+          {
+            var (min, max) = DrawnFit.DrawnBox(run.Map, other, run.Map.EntityTypes[other.Type], other);
+            Assert.False(Overlaps(min, max, Vector3.Min(a, b) + drawn, Vector3.Max(a, b) + drawn), $"{what}: {run.KeyOf(other)} before {run.KeyOf(fixture)}.");
+          }
+        }
+
+        // Assert: Nothing needed is missing for it.
+        Assert.True(run.World.Stats.FixturesLeftOut == 0, $"{what}: {run.World.Stats.FixturesLeftOut} left out.");
+        Assert.True(run.With("t.mirror").Count >= run.With("t.sink").Count, $"{what}: a sink without a mirror.");
+        var pieces = run.With("t.wallcabinet").Concat(run.With("t.wallshelf")).ToList();
+        hung += pieces.Count;
+        overToilet += pieces.Count(piece => piece.Rotation == run.With("t.toilet")[0].Rotation);
+      }
+
+    // Assert: Things still hang there, also on the wall behind the toilet.
+    Assert.True(people > 4 * Seeds && hung > Seeds && overToilet > Seeds / 4, $"{people} fixtures, {hung} hung things, {overToilet} behind the toilet.");
+  }
+
   /// <summary>Home with a much more frequent subtheme that likes luxury by a factor.</summary>
   private static ThmCatalog WithLuxury(float factor)
   {
@@ -311,10 +357,10 @@ public sealed class BathroomBuilderTests
   }
 
   [Theory]
-  [InlineData("modern", 100)]
-  [InlineData("soviet", 65)] // a high cistern takes the wall over the toilet, and with the mirror often those beside it
-  [InlineData("old", 45)]
-  public void Toilet_OfTheUsualSize_HasRoomForACabinetOrShelf(string era, int leastPercent)
+  [InlineData("modern", 50)] // sometimes the mirror is in the way
+  [InlineData("soviet", 25)] // a high cistern takes the wall over the toilet
+  [InlineData("old", 5)]
+  public void Toilet_OfTheUsualSize_HasRoomForACabinetOrShelf_OnlyOverTheToilet(string era, int leastPercent)
   {
     const int rooms = 100;
     var builder = new ToiletBuilder(RoomTuning.Default with { ToiletExtraChance = ChanceRange.Always(1f) });
@@ -336,10 +382,10 @@ public sealed class BathroomBuilderTests
       }
     }
 
-    // Assert: Most have one, not only cabinets; most of the modern ones hang over the toilet, the first choice.
+    // Assert: Some have one, not only cabinets, and never on a side wall, where one sits or washes.
     Assert.True(any * 100 >= rooms * leastPercent, $"{era}: {any} of {rooms}.");
     Assert.True(shelves > any / 10 && shelves < any * 7 / 10, $"{era}: {shelves} shelves of {any}.");
-    if (era == "modern") Assert.True(overToilet > any / 2 && overToilet < any, $"{overToilet} of {any} over the toilet.");
+    Assert.True(overToilet == any, $"{era}: {overToilet} of {any} over the toilet.");
   }
 
   [Fact]

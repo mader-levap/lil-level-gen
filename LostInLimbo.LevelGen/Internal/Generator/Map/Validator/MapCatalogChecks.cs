@@ -277,12 +277,12 @@ internal sealed partial class MapCatalogChecks
   /// <summary>Whether two corners are the same within the tolerance.</summary>
   private static bool IsNear(Vector3 a, Vector3 b) => IsNear(a.X, b.X) && IsNear(a.Y, b.Y) && IsNear(a.Z, b.Z);
 
-  /// <summary>Whether two lists of map collision boxes are the same, box by box, within the tolerance.</summary>
+  /// <summary>Whether two lists of map collision boxes are the same, box by box in their order, within the tolerance.</summary>
   private static bool AreNear(IReadOnlyList<LilMapCollision> a, IReadOnlyList<LilMapCollision> b)
   {
     if (a.Count != b.Count) return false;
     for (var index = 0; index < a.Count; index++)
-      if (!IsNear(a[index].Min, b[index].Min) || !IsNear(a[index].Max, b[index].Max)) return false;
+      if (a[index].Clear != b[index].Clear || !IsNear(a[index].Min, b[index].Min) || !IsNear(a[index].Max, b[index].Max)) return false;
     return true;
   }
 

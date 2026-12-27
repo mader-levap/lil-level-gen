@@ -199,7 +199,7 @@ internal static partial class TestMaps
       {
         Key = "prop.cup", Box = new(new Vector3(-0.05f, -0.05f, 0f), new Vector3(0.05f, 0.05f, 0.1f)), Occupancy = EnOccupancy.Body,
         InnerBox = new(new Vector3(-0.04f, -0.04f, 0f), new Vector3(0.04f, 0.04f, 0.1f)),
-        MapCollisions = [new(new Vector3(-0.05f, -0.06f, 0f), new Vector3(0.07f, 0.05f, 0.15f))],
+        MapCollisions = [new(new Vector3(-0.05f, -0.06f, 0f), new Vector3(0.07f, 0.05f, 0.15f)), new(new Vector3(0f, 0f, 0.2f), new Vector3(0.05f, 0.05f, 0.3f), true)],
         RestFaces = EnRestFaces.Bottom | EnRestFaces.Top,
       });
       editor.AddEntity(new LilEntitySpec
