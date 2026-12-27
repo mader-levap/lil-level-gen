@@ -97,6 +97,12 @@ internal static class SheetRenderer
   /// <summary>Opacity of a mark's sides, so that the scene shows through; 0 to 1.</summary>
   private const float MarkOpacity = 0.28f;
 
+  /// <summary>Width of the lines of a grid.</summary>
+  private const float GridLineWidth = 1f;
+
+  /// <summary>Opacity of the lines of a grid, so that they stay in the background; 0 to 1.</summary>
+  private const float GridOpacity = 0.3f;
+
   /// <summary>Lengths of the dashes and gaps of a mark's outlines, pixels.</summary>
   private const string MarkDashes = "5 3";
 
@@ -186,6 +192,7 @@ internal static class SheetRenderer
       var boxes = figure.Boxes.Select(box => box.Turned(figure.Turns)).ToList();
       if (figure.HasSeparateBoxes) SeparateBoxPainter.Draw(canvas, boxes, view);
       else BoxPainter.Draw(canvas, boxes, view);
+      if (figure.HasGrid) DrawGrid(canvas, boxes, view);
       foreach (var mark in figure.Marks) DrawMark(canvas, mark, figure.Turns, view);
     });
     if (figure.CloseUp is { } closeUp)
@@ -198,6 +205,17 @@ internal static class SheetRenderer
       canvas.Magnified(id, center, closeUp.Zoom, frame, CloseUpSize);
     }
     foreach (var label in figure.Labels) DrawLabel(canvas, label, view.Project(Turned((label.Tip, label.Tip), figure.Turns).Min));
+  }
+
+  /// <summary>Draw a line at every whole meter between the outer ones of some boxes, both ways.</summary>
+  private static void DrawGrid(SvgCanvas canvas, IReadOnlyList<SceneBox> boxes, BoxView view)
+  {
+    var (minX, maxX) = ((int)MathF.Ceiling(boxes.Min(box => box.Min.X)), (int)MathF.Floor(boxes.Max(box => box.Max.X)));
+    var (minY, maxY) = ((int)MathF.Ceiling(boxes.Min(box => box.Min.Y)), (int)MathF.Floor(boxes.Max(box => box.Max.Y)));
+    for (var x = minX + 1; x < maxX; x++) DrawLine(new Vector3(x, minY, 0), new Vector3(x, maxY, 0));
+    for (var y = minY + 1; y < maxY; y++) DrawLine(new Vector3(minX, y, 0), new Vector3(maxX, y, 0));
+
+    void DrawLine(Vector3 from, Vector3 to) => canvas.Line(view.Project(from), view.Project(to), Palette.Gray, GridLineWidth, GridOpacity);
   }
 
   /// <summary>Draw a mark's visible sides.</summary>

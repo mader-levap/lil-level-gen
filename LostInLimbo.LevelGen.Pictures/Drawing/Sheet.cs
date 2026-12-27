@@ -45,6 +45,9 @@ internal sealed record Figure(string Heading, IReadOnlyList<SceneBox> Boxes)
   /// <summary>Quarter turns of the scene before it is drawn (+X to +Y). Marks, labels and the close-up turn with it.</summary>
   public int Turns { get; init; }
 
+  /// <summary>Whether faint lines one meter apart are drawn over the scene, along the ground (Z 0). They stop at the scene's outer whole meters.</summary>
+  public bool HasGrid { get; init; }
+
   /// <summary>Regions pointed out by translucent dashed boxes, drawn over the scene.</summary>
   public IReadOnlyList<Mark> Marks { get; init; } = [];
 

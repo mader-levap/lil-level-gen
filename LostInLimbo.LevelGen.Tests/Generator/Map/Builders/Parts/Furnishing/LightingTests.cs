@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -110,6 +111,54 @@ public sealed class LightingTests
 
     // Act/Assert: The middle of an even box is where four cells meet.
     Assert.Equal(new(2f, 2f), Assert.Single(Lighting.Spread(new LilBox(default, new LilPoint(4, 4, 1)).Cells().ToList(), 1)).Middle);
+  }
+
+  [Theory]
+  [InlineData(4, 0)]
+  [InlineData(5, 4)]
+  [InlineData(12, 4)]
+  public void Place_InATallRoom_HangsLampsOnTheWallsToo(int height, int onWalls)
+  {
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: Light a room of 64 square meters.
+      var run = Light(new(8, 8, height), seed);
+
+      // Assert: As many as at the ceiling, low enough for the floor, and well apart.
+      Assert.Equal(4, run.With(Lighting.CeilingLamp).Count);
+      var lamps = run.With(Lighting.WallLamp);
+      Assert.Equal(onWalls, lamps.Count);
+      Assert.All(lamps, lamp => Assert.Equal(1.7f, lamp.Position.Z, 1e-3f));
+      foreach (var lamp in lamps)
+        Assert.All(lamps.Where(other => other != lamp), other => Assert.True((other.Position - lamp.Position).Length() >= 3, $"Seed {seed}: too close."));
+    }
+  }
+
+  [Fact]
+  public void Place_InATallNarrowRoom_LeavesOutLampsTooCloseTogether()
+  {
+    // Act/Assert: Four are wanted in 50 square meters, but one cell is enough for one.
+    var tuning = RoomTuning.Default with { SquareMetersPerLamp = 0.5f };
+    Assert.Single(Light(new(2, 2, 8), tuning: tuning).With(Lighting.WallLamp));
+  }
+
+  [Fact]
+  public void Place_WhereAWallIsInTheWay_HangsItBeside()
+  {
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: Light a room with a wall through its middle, up to the ceiling.
+      var run = RoomRun.Of(new PlannedRoomBuilder("living", EnWindowWish.None, planner =>
+      {
+        var type = planner.Context.Map.Spaces[0].GetFace(new LilFaceRef(default, EnDimension.X)).BoundaryType;
+        planner.Editor.FillFaces(1, new LilFaceRect(EnDimension.X, 2, 1, 0, 2, 3), new LilFace(type, 0, 0, 0));
+        Lighting.Place(planner);
+      }), new(4, 4, 3), seed).AssertSound($"seed {seed}");
+
+      // Assert: Still one at the ceiling, within a cell of the middle.
+      var lamp = Assert.Single(run.With(Lighting.CeilingLamp));
+      Assert.True(MathF.Abs(lamp.Position.X - 2) is > 0.1f and < 1 && MathF.Abs(lamp.Position.Y - 2) < 1, $"Seed {seed}: {lamp.Position}.");
+    }
   }
 
   [Fact]

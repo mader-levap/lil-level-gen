@@ -9,7 +9,7 @@ internal static class PictureCatalog
   /// <summary>The pictures, in the order listed.</summary>
   public static readonly IReadOnlyList<IPicture> All =
   [
-    new SmallAnnex(), new FillerDirectionEffects(), new RoofBandCases(), new HiddenSidesOfACorner(), new Seams(), new FurnishedRooms(),
+    new SmallAnnex(), new FillerDirectionEffects(), new RoofBandCases(), new HiddenSidesOfACorner(), new Seams(), new FurnishedRooms(), new LargeRooms(),
   ];
 
   /// <summary>The picture with a name; null when there is none.</summary>

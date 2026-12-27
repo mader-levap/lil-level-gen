@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
@@ -15,6 +17,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Rooms;
 /// <para>
 /// First step: paths between the doors, cells kept for the POIs, what the room can't do without, the rest of the furniture, and at last
 /// the POIs, so that they can stand on furniture. Second step: lamps, and what belongs to the furniture.
+/// </para>
+/// <para>
+/// A room far larger than usual is planned as a whole first (<see cref="LargeRoomPlan"/>): it may get dividing walls, and its furniture is
+/// repeated all over it, or stands together somewhere, or spread out.
 /// </para>
 /// <para>What a room looks like follows from its theme path; no builder asks which theme or subtheme that is.</para>
 /// </remarks>
@@ -34,12 +40,27 @@ internal abstract class RoomBuilder : AMapBuilder
   /// <summary>Tags of such a room when it is generated alone.</summary>
   protected abstract IReadOnlyList<string> Tags { get; }
 
-  /// <summary>Place what the room can't do without, then its other furniture.</summary>
-  /// <param name="planner">Planner of the room.</param>
+  /// <summary>
+  /// Usual size of such a room in cells. One many times larger gets several sets of furniture or is left empty on purpose. Null for rooms that
+  /// may be of any size, such as corridors.
+  /// </summary>
+  protected abstract LilPoint? UsualFloor { get; }
+
+  /// <summary>How many kinds of things the room can't do without.</summary>
+  protected abstract int NeededKinds { get; }
+
+  /// <summary>Place one set of what the room can't do without. In a large room this is asked for every patch.</summary>
+  /// <param name="planner">Planner of the room or of a patch of it.</param>
+  /// <param name="kind">Index of the only kind to place, below <see cref="NeededKinds"/>; null for one of each.</param>
+  /// <returns>Whether each of them has a place, by kind; one entry when only one was asked for.</returns>
+  protected abstract IReadOnlyList<bool> PlaceNeeded(PlacementPlanner planner, int? kind);
+
+  /// <summary>Place the other furniture that goes with one set.</summary>
+  /// <param name="planner">Planner of the room or of a patch of it.</param>
   protected abstract void Furnish(PlacementPlanner planner);
 
-  /// <summary>Add what belongs to the furniture, and small things.</summary>
-  /// <param name="planner">Planner of the room, as the first step left it.</param>
+  /// <summary>Add what belongs to the furniture, and small things that go with one set.</summary>
+  /// <param name="planner">Planner of the room or of a patch of it, as the first step left it.</param>
   protected abstract void Complete(PlacementPlanner planner);
 
   /// <inheritdoc/>
@@ -54,18 +75,24 @@ internal abstract class RoomBuilder : AMapBuilder
     if (context is null) throw new ArgumentNullException(nameof(context));
     if (area is null) throw new ArgumentNullException(nameof(area));
     var planner = new PlacementPlanner(context, AreaBriefs.Read(context, area), Tuning);
+    var large = LargeRoomPlan.Of(planner.Room.Floor.Count, UsualFloor, area.Seed, Tuning.Large) is { } plan
+      ? new LargeRoomFurnishing(plan, PlaceNeeded, NeededKinds) : null;
     if (area.Stage > 0)
     {
       Lighting.Place(planner);
-      Complete(planner);
+      if (large is null) Complete(planner);
+      else large.Complete(planner, Complete);
       context.Editor.FinalizeArea(area.Id);
       return;
     }
 
+    if (large is not null) planner = large.Prepare(planner);
     PathKeeper.Join(context.Editor, area.Id, planner.Room.Entries, "", extendsExisting: true);
     var pois = new PoiPlacer(planner);
     if (!pois.Keep()) return; // the run has failed
-    Furnish(planner);
+    var isPlaced = large?.Place(planner, Furnish) ?? PlaceNeeded(planner, null);
+    context.Stats.FixturesLeftOut += isPlaced.Count(isThere => !isThere);
+    if (large is null) Furnish(planner);
     pois.Place();
     context.Editor.AdvanceArea(area.Id);
   }

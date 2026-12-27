@@ -32,7 +32,7 @@ Resources:
 - Reviewed 2026-12-26 against what 04 really built, which is more than planned (see History).
 - Reviewed 2026-12-26 in general: 39 issues, all decided with the user and worked in 2026-12-27, with a new order of phases (P1–P11, was H1–H10; see Phases and History).
 - Bigger phases are split into steps since 2026-12-27 (P1.1, P1.2, …). Stop after every step.
-- P1.1 to P1.4 are built (2026-12-27).
+- P1.1 to P1.4, P2.1 and P2.1a are built (2026-12-27).
 
 ## Goals
 
@@ -278,9 +278,9 @@ Resources:
          - *(Built 2026-12-27)* A surface counts as reachable up to 1.5 m high (`RoomTuning.ReachHeight`), with enough headroom. Several goals stand side by side on one surface if they fit.
          - Kept spots avoid the clearance of the doors and never cut the room in two. When a room has too few free cells, they are shared: first the exit with the goals, then more.
     - Stage 2: ceiling lamps, what belongs to the furniture (lamps, mirrors), decor, clutter.
-    - A placement planner tries spots in a fixed order (wall runs, corners, under windows; the centre comes with the first room that needs it, P2.3), asks the catalog for candidates that fit (`MaxBox`), and tests each with `FindEntityConflicts`. It refuses furniture whose clearance covers a kept spot itself: the map wouldn't notice, since reservations never conflict with each other.
+    - A placement planner tries spots in a fixed order (wall runs, corners, under windows), asks the catalog for candidates that fit (`MaxBox`), and tests each with `FindEntityConflicts`. It refuses furniture whose clearance covers a kept spot itself: the map wouldn't notice, since reservations never conflict with each other.
     - **Fixtures stand side by side along the wall, in real metres**, not one per cell. Clearances still take whole cells (D11).
-    - **Required fixtures are laid out together** *(built 2026-12-27)*, by a small search with a fixed limit (`FixtureLayout`): the first free place is often the wrong one in a small room. When not everything fits, it tries smaller assets, then leaves out as few as possible. In bathrooms and WCs the toilet is the last to go, then the sink, then the bath or shower.
+    - **Required fixtures are laid out together** *(built 2026-12-27)*, by a small search with a fixed limit (`FixtureLayout`): the first free place is often the wrong one in a small room. When not everything fits, it tries smaller assets, then puts things back to back on a line through the middle of the room *(built 2026-12-27, P2.1a)*, then leaves out as few as possible. In bathrooms and WCs the toilet is the last to go, then the sink, then the bath or shower.
     - **Everything with a clearance stays usable** *(built 2026-12-27)*: the cell in front of it stays joined to the doors by free cells.
     - **The smallest size comes from the same search** *(built 2026-12-27)*, run for growing boxes with the door at every place. So `Demand` and the real room can't disagree. It assumes outer walls on at most two sides that meet in a corner.
     - **What hangs on a wall claims the wall, not the floor** *(built 2026-12-27)*: radiators, towel rails, wall lamps, mirrors, paper holders. The player can walk past, and nothing can stand against them, so they need no clearance of their own. The planner hangs nothing over a kept spot, since the map wouldn't notice.
@@ -301,6 +301,19 @@ Resources:
 17. **Builders cope with any size** *(decided 2026-12-27)*. Smallest sizes and limits describe normal results. Degeneration can make rooms and buildings abnormally small or large, and no builder refuses an area because of its size, whether a parent, `CnfMap.Start.Size` or degeneration made it so.
     - **Smaller:** what doesn't fit is replaced by something smaller or left out, required fixtures too. The room still has its floor, walls, doors and the paths between them. A 1 × 1 bathroom may hold a toilet or nothing. A building too small for its usual stairs takes smaller ones or a ladder.
     - **Larger:** the builder goes on by the same rules, with more of the same or more empty space, and the work grows no faster than the area.
+    - **Unnaturally large rooms** *(decided and built 2026-12-27, P2.1a)*: from 5 times the usual area on, and at least 26 m². Each draws what it becomes:
+
+      | Outcome | Chance | What it looks like |
+      |---|---|---|
+      | Filled | 60% | sets of furniture all over the room: copies of one set, sets laid out anew, or rows of one kind each (equally often) |
+      | Spread out | 20% | one set, each thing anywhere, much empty space |
+      | Bunched up | 20% | one to three sets close together in one place, the rest is empty |
+
+      - Dividing walls stand in 60% of the filled rooms and 25% of the others, about one per 30 m². Three of four start at a main wall, and 60% reach the ceiling. They never cut off a part of the floor and never start at a door or window.
+      - Where a set has no wall, its things stand back to back along a line. Mirrors, paper and towel rails need a wall and are missing there.
+      - Every room says what one set is and what size is usual, or that it may be of any size (corridors, lobbies).
+      - The draw uses its own random sequence, so rooms of ordinary size don't change.
+      - All numbers are first values (`LargeRoomTuning`).
     - **Height too:** a storey may be one cell high, or very tall.
     - `BuildFailed` remains only when the flow can't be kept: fewer rooms than nodes, or a passage or POI without any place.
     - In 05 nothing makes such sizes yet, but the builders are written and tested for them from the start.
@@ -355,6 +368,7 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
   - `OpeningCutter`: chooses the column, the asset and everything else about an opening (Framework, Cutting openings);
   - `PassagePlanner`: a passage from an edge;
   - `FacadeBays`: bay patterns, and which cells a window takes;
+  - `DividerWriter`: dividing walls inside an unnaturally large room *(built 2026-12-27)*;
   - `StairFlight`;
   - `LadderShaft`;
   - `BalconyWriter`.
@@ -368,7 +382,8 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
   - `PlacementPlanner`;
   - `PathKeeper`: walking paths between doors, as `reserve.path` chains (D11); built in `UNDERTAKING_03a.md` (Walking paths, W1). It accepts paths that already exist as part of its network;
   - `PoiPlacer`: the kept spots, and the POIs at the end of stage 1;
-  - `Lighting`: ceiling and wall lamps. One ceiling lamp per started 16 m², and one every 4 cells in corridors (first values, `RoomTuning`). Where none can hang, a wall lamp takes its place. *(Built 2026-12-27, without the rule for corridors, which comes with them in P3.)* All ceiling lamps of a room are alike. Flat ones hang in any room, hanging ones only where 2.1 m stay free below. A room where no lamp fits has none; this isn't counted;
+  - `Lighting`: ceiling and wall lamps. One ceiling lamp per started 16 m², and one every 4 cells in corridors (first values, `RoomTuning`). Where none can hang, a wall lamp takes its place. *(Built 2026-12-27, without the rule for corridors, which comes with them in P3.)* All ceiling lamps of a room are alike. Flat ones hang in any room, hanging ones only where 2.1 m stay free below. A room where no lamp fits has none; this isn't counted. *(Built 2026-12-27, P2.1a)* Rooms higher than 4 m get wall lamps too, up to one per 16 m² and at least 3 m apart, since the light from the ceiling doesn't reach the floor. The middle of a huge, tall room may stay dark. A ceiling lamp that would hit a dividing wall moves to a cell beside it;
+  - `LargeRoomPlan`, `RoomPatches`, `LargeRoomFurnishing`: what an unnaturally large room becomes (decision 17). The floor is cut into patches of about the usual size with free lanes between them, and each patch is furnished as a small room *(built 2026-12-27)*;
   - `Radiators`: radiators and towel rails. One radiator under each window; when it can't go there, for example behind a kitchen counter, it goes on another wall or is left out. A bathroom gets a towel rail instead. None in cellars, garages, attics, storage and on balconies. *(Built 2026-12-27)* Windows joined side by side count as one. The first room with radiators comes in P2.3;
   - `BedSet` (with bedside lamps), `SofaSet` (with a floor lamp, and a TV on a stand), `DiningSet`, `DeskSet` (with a desk lamp);
   - `KitchenRun`: straight, L, U or galley. Units stand side by side, 0.6 m apart, from a corner on, without a filler panel at the other end; wall units and the hood line up with the units below them;
@@ -957,6 +972,7 @@ The prerequisites, 04 and 03a's S1–S2, R1 and W1, are done. Tests mirror the s
 | P1.4 Openings and standalone start *(built 2026-12-27)* | walls, bays, cutting openings, starting a room alone | |
 | **P2 First rooms** | | H4, H4a |
 | P2.1 Furnishing, bathroom and WC *(built 2026-12-27)* | placement, POIs, lamps; `room.bathroom`, `room.toilet` | |
+| P2.1a Unnaturally large rooms *(built 2026-12-27)* | filled, spread out or bunched up; dividing walls | |
 | P2.2 Editor app | start form, markers | |
 | P2.3 Kitchen and bedroom | decor and clutter; `room.kitchen`, `room.bedroom` | |
 | P2.4 Living room and hall | `room.living`, also as studio and bedsit; `room.hall` | |
@@ -1079,6 +1095,19 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 - A room 1 or 2 cells high has no entrance until P4.1. It is furnished as if one were on the entrance side. In one 1 cell high, toilet and sink don't fit; they are left out and counted.
 - The seed sweep counts fixtures left out, graph fallbacks and portal fallbacks. The picture `furnished-rooms` shows both rooms in several sizes.
 
+#### P2.1a. Unnaturally large rooms *(built 2026-12-27)*
+
+*(Added 2026-12-27 by the user.)* Decision 17 has the rules. Every later room builds on it.
+- New parts: `LargeRoomPlan`, `RoomPatches`, `LargeRoomFurnishing`, `DividerWriter`; settings in `LargeRoomTuning`.
+- `RoomBuilder` asks each room for one set of what it needs (all of it, or one kind), for the furniture that goes with a set, and for its small things. An ordinary room has one set.
+- Fixtures left out are counted per kind for the whole room, not per set.
+- Extras come about once per set. Mirrors, towel rails and shelves need a wall; baskets and washing machines may stand in the middle of a patch.
+- In a filled room, patches at a dividing wall are always used.
+- When a POI has no place outside the lanes, the lanes are given up and the room is furnished as spread out.
+- A room one cell wide is always spread out: it has no space for lanes.
+- Tests: every outcome by itself; every room at 6 × 6, 5 × 20, 12 × 16, 9 × 7 with 8 cells height, and 40 × 40. A 40 × 40 bathroom takes about 0.15 s.
+- The picture `large-rooms` shows the outcomes with and without dividing walls.
+
 #### P2.2. Editor app
 
 *(Added 2026-12-26 as P2a; sibling repository `lil-level-editor`.)* So that rooms can be looked at as soon as they exist:
@@ -1090,7 +1119,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 #### P2.3. Kitchen and bedroom
 
 - `Decor`, `Clutter`; the ensembles `KitchenRun`, `DiningSet` (a kitchen's table), `BedSet`, `WardrobeWall`, `DeskSet` (a child's desk).
-- The rooms `room.kitchen` and `room.bedroom`, each standalone.
+- The rooms `room.kitchen` and `room.bedroom`, each standalone. Each names its set and its usual size for unnaturally large rooms (P2.1a).
 - Tests: those of every room, and
   - a kitchen also with two doors; no gap between kitchen units, and wall units above their base units;
   - a goal on a nightstand without its lamp.
@@ -1098,7 +1127,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 #### P2.4. Living room and hall
 
 - `SofaSet`, `ShelfWall`; `DoorDressing` for the doormat in the hall.
-- The rooms `room.living`, also as a studio's main room and as a bedsit, and `room.hall`, each standalone.
+- The rooms `room.living`, also as a studio's main room and as a bedsit, and `room.hall`, each standalone. Each names its set and its usual size (P2.1a).
 - Tests: those of every room, and
   - at most one TV per room;
   - the main room of a studio has its bed, and a bedsit its bed, sink and hotplate, from the smallest size up. Where the door's place leaves no room, the fixture is left out and counted.
@@ -1106,6 +1135,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 ### P3. Other block rooms
 
 - `room.dining`, `room.study`, `room.storage`, `room.utility`, `room.cellar`, `room.attic`, `room.corridor` (also public), `room.lobby`, with their modifiers in a block. `room.balcony` comes with `BalconyWriter`, in P4.1.
+- Each names its set and its usual size (P2.1a). Corridors and lobbies have no usual size, so they are never unnaturally large.
 - Tests: those of every room (P2.1).
 
 ### P4. Flats
@@ -1424,3 +1454,8 @@ Entries before 2026-12-27 use the old phase numbers H1–H10; the table in Phase
   - kept spots are shared in tiny rooms, and the space above them stays free too;
   - hanging lamps only in living rooms, bedrooms, kitchens, dining rooms and studies (an include in `home.json`);
   - a narrow mirror for the space over a hand basin.
+- 2026-12-27: P2.1a added by the user and built: until then a huge bathroom got one set of furniture and stayed nearly empty. Decided with the user:
+  - that stays as one outcome of several (decision 17);
+  - repeating furniture comes in three ways, drawn per room;
+  - dividing walls mostly in filled rooms;
+  - large means 5 times the usual area, and at least 26 m².

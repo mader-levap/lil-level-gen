@@ -46,6 +46,28 @@ public sealed class SheetRendererTests
     Assert.True(turned.Contains(shades.Left) && !turned.Contains(shades.Right), "Turned, it is on the left.");
   }
 
+  [Fact]
+  public void Render_WithAGrid_HasATranslucentLinePerMeterInside()
+  {
+    // Arrange: A floor of 3 x 2 m with walls that reach 0.1 m beyond it, seen from above.
+    var floor = new SceneBox(EnBoxKind.Panel, new Vector3(-0.1f, -0.1f, 0), new Vector3(3.1f, 2.1f, 1), SceneFinish.Wall, SceneFinish.Wall, SceneFinish.Wall);
+    var figure = new Figure("f", [floor]) { View = EnView.Top };
+
+    // Act: Draw it with and without a grid.
+    List<XElement> Lines(Figure drawn) => XDocument.Parse(SheetRenderer.Render(SheetOf(drawn)).Svg).Descendants()
+      .Where(element => element.Name.LocalName == "line" && element.Attribute("stroke-opacity") is not null).ToList();
+    var (lines, none) = (Lines(figure with { HasGrid = true }), Lines(figure));
+
+    // Assert: Two lines across X and one across Y, evenly apart; none unless asked for.
+    float Number(XElement line, string name) => float.Parse(line.Attribute(name)!.Value, System.Globalization.CultureInfo.InvariantCulture);
+    Assert.Empty(none);
+    Assert.Equal(3, lines.Count);
+    var acrossX = lines.Where(line => Number(line, "y1") == Number(line, "y2")).ToList();
+    Assert.Equal(2, acrossX.Count);
+    var meter = Number(acrossX[1], "y1") - Number(acrossX[0], "y1");
+    Assert.True(MathF.Abs(Number(acrossX[0], "x2") - Number(acrossX[0], "x1") - 2 * meter) < 0.1f, "The lines cross the whole floor, 2 m.");
+  }
+
   [Theory]
   [InlineData(1)]
   [InlineData(3)]

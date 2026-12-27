@@ -99,14 +99,18 @@ public sealed class BathroomFixturesTests
   }
 
   [Fact]
-  public void Place_CountsWhatIsLeftOut()
+  public void Place_TellsWhatIsLeftOut()
   {
-    // Act: One free cell for toilet, sink and bath; the same without a bath.
-    var with = Furnish(planner => BathroomFixtures.Place(planner, true), new(1, 2, 3), 1);
-    var without = Furnish(planner => BathroomFixtures.Place(planner, false), new(1, 2, 3), 1);
+    // Act: One free cell for toilet, sink and bath; the same without a bath, and only one kind.
+    IReadOnlyList<bool> all = [], small = [], bath = [];
+    var with = Furnish(planner => all = BathroomFixtures.Place(planner, true), new(1, 2, 3), 1);
+    Furnish(planner => small = BathroomFixtures.Place(planner, false), new(1, 2, 3), 1);
+    Furnish(planner => bath = BathroomFixtures.Place(planner, true, 2), new(1, 2, 3), 1);
 
-    // Assert: The bath goes first.
-    Assert.Equal((1L, 0L), (with.World.Stats.FixturesLeftOut, without.World.Stats.FixturesLeftOut));
+    // Assert: The bath goes first, though it fits alone.
+    Assert.Equal([true, true, false], all);
+    Assert.Equal([true, true], small);
+    Assert.Equal([true], bath);
     Assert.Single(with.With("t.toilet"));
     Assert.Single(with.With("t.sink"));
   }

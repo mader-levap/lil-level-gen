@@ -114,6 +114,9 @@ public sealed class PlacementPlannerTests
         // Act: Fill the room with washing machines and baskets until neither fits.
         while (planner.PlaceAtWall(Items(planner, placed % 3 == 2 ? "t.laundrybasket" : "t.washingmachine")) is not null && placed < 100) placed++;
 
+        // Assert: All of them at walls; an ordinary room has nothing extra in its middle.
+        Assert.All(planner.Find("t.washingmachine"), machine => Assert.NotNull(planner.WallBehind(machine.Entity)));
+
         // Assert: Doors and whatever is kept clear can be reached, also as another planner reads it.
         foreach (var room in new[] { planner.Room, new PlacementPlanner(planner.Context, planner.Brief, planner.Tuning).Room })
         {
@@ -229,6 +232,50 @@ public sealed class PlacementPlannerTests
         if (planner.PlaceAtWall(Items(planner, "t.toilet")) is { } id)
           Assert.All(planner.UseCells(planner.Context.Map.Entities[id - 1]), cell => Assert.Equal(0, cell.Y));
       }, new(4, 3, 3), seed);
+  }
+
+  [Fact]
+  public void ForPatch_SeesOnlyThePatch_AndTellsTheWhole()
+  {
+    Furnish(planner =>
+    {
+      // Arrange: A room of several patches; something stands in the first.
+      var grid = new RoomPatches(planner.Room, new LilPoint(2, 3, 3), false);
+      var first = planner.ForPatch(grid.Patches[0], new(1));
+      Assert.NotNull(first.PlaceAtWall(Items(first, "t.toilet")));
+
+      // Act: Look at it from the whole room, the same patch again and another.
+      var (again, other) = (planner.ForPatch(grid.Patches[0], new(2)), planner.ForPatch(grid.Patches[^1], new(3)));
+
+      // Assert: Known everywhere but in the other patch, where nothing stands in a lane or is out of reach.
+      Assert.Single(planner.Find("t.toilet"));
+      Assert.Single(first.Find("t.toilet"));
+      Assert.Single(again.Find("t.toilet"));
+      Assert.Empty(other.Find("t.toilet"));
+      Assert.NotEmpty(planner.Room.Held);
+      Assert.Equal(planner.Room.Held, again.Room.Held);
+      Assert.NotEmpty(planner.Room.Reachable);
+      Assert.NotEmpty(again.Room.Reachable);
+      Assert.DoesNotContain(planner.Room.Held, grid.Lanes.Contains);
+      Assert.Throws<InvalidOperationException>(() => first.ForPatch(grid.Patches[1], new(4)));
+    }, new(10, 9, 3));
+  }
+
+  [Fact]
+  public void ForPatch_WithSharedLooks_ChoosesTheSame()
+  {
+    Furnish(planner =>
+    {
+      // Act: Choose sinks many times, with and without shared looks.
+      var patch = new RoomPatches(planner.Room, new LilPoint(2, 3, 3), false).Patches[0];
+      var looks = new Dictionary<string, IReadOnlyList<LevelGen.Internal.Theme.Selection.ThmCandidate<LevelGen.Data.Theme.Assets.ThmAsset>>>();
+      var shared = Enumerable.Range(0, Seeds).Select(seed => planner.ForPatch(patch, new(seed), looks).Choose(["t.sink"])[0].Key).Distinct();
+      var drawn = Enumerable.Range(0, Seeds).Select(seed => planner.ForPatch(patch, new(seed)).Choose(["t.sink"])[0].Key).Distinct();
+
+      // Assert: One, and several.
+      Assert.Single(shared);
+      Assert.True(drawn.Count() > 1, "Each patch should draw for itself.");
+    }, new(10, 9, 3));
   }
 
   #endregion

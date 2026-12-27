@@ -7,8 +7,8 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 
 /// <summary>
-/// One place for an item against a wall. Its logical box has its back on the wall's plane; its drawn box stands off the wall by
-/// half the wall's thickness, as the map will draw it.
+/// One place for an item against a wall, or on a line in the room as if one were there. Its logical box has its back on the wall's plane;
+/// its drawn box stands off the wall by half the wall's thickness, as the map will draw it.
 /// </summary>
 internal sealed class LayoutPlace
 {
@@ -29,6 +29,9 @@ internal sealed class LayoutPlace
 
   /// <summary>Whether it stands at an end of its wall.</summary>
   public bool IsInCorner { get; }
+
+  /// <summary>Whether there is no wall behind it.</summary>
+  public bool IsFree { get; init; }
 
   /// <summary>The floor cells its logical box covers.</summary>
   public IReadOnlyList<LilPoint> Cells { get; }

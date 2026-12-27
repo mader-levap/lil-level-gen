@@ -10,6 +10,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Rooms;
 using LostInLimbo.LevelGen.Support.DebugCatalog;
 using LostInLimbo.LevelGen.Tests.Catalogs.Home;
@@ -128,25 +129,26 @@ public sealed class RoomBuilderTests
   [MemberData(nameof(Rooms))]
   public void Room_WithTwoDoors_KeepsAPathBetweenThem(string room)
   {
-    var (checkedRooms, size) = (0, new LilPoint(5, 5, 3));
-    for (var seed = 0; seed < Seeds; seed++)
-    {
-      // Act: A room somebody gave a second door.
-      var run = RoomRun.Of(new WithSecondDoor(BuilderOf(room), size.X), size, seed);
-      if (run.DoorCells.Count < 2) continue;
-      checkedRooms++;
+    var checkedRooms = 0;
+    foreach (var size in new LilPoint[] { new(5, 5, 3), new(12, 9, 3) })
+      for (var seed = 0; seed < Seeds; seed++)
+      {
+        // Act: A room somebody gave a second door.
+        var run = RoomRun.Of(new WithSecondDoor(BuilderOf(room), size.X), size, seed);
+        if (run.DoorCells.Count < 2) continue;
+        checkedRooms++;
 
-      // Assert: Reserved cells lead from one to the other, and nothing stands in them.
-      var paths = run.Entities.Where(entity => run.KeyOf(entity).StartsWith(PathKeeper.KeyPrefix, StringComparison.Ordinal))
-        .SelectMany(entity => EntityFootprint.Cells(entity, run.Map.EntityTypes[entity.Type]).Cells()).Concat(run.DoorCells).ToHashSet();
-      var reached = new HashSet<LilPoint> { run.DoorCells[0] };
-      var open = new Queue<LilPoint>(reached);
-      while (open.TryDequeue(out var cell))
-        foreach (var next in new LilPoint[] { new(cell.X - 1, cell.Y, 0), new(cell.X + 1, cell.Y, 0), new(cell.X, cell.Y - 1, 0), new(cell.X, cell.Y + 1, 0) })
-          if (paths.Contains(next) && reached.Add(next)) open.Enqueue(next);
-      Assert.True(reached.Contains(run.DoorCells[1]), $"Seed {seed}: no path from {run.DoorCells[0]} to {run.DoorCells[1]}.");
-      AssertAccess(run, $"{room}, seed {seed}");
-    }
+        // Assert: Reserved cells lead from one to the other, and nothing stands in them.
+        var paths = run.Entities.Where(entity => run.KeyOf(entity).StartsWith(PathKeeper.KeyPrefix, StringComparison.Ordinal))
+          .SelectMany(entity => EntityFootprint.Cells(entity, run.Map.EntityTypes[entity.Type]).Cells()).Concat(run.DoorCells).ToHashSet();
+        var reached = new HashSet<LilPoint> { run.DoorCells[0] };
+        var open = new Queue<LilPoint>(reached);
+        while (open.TryDequeue(out var cell))
+          foreach (var next in WallFrame.Walls.Select(side => LayoutRoom.Beside(cell, side)))
+            if (paths.Contains(next) && reached.Add(next)) open.Enqueue(next);
+        Assert.True(reached.Contains(run.DoorCells[1]), $"Seed {seed}: no path from {run.DoorCells[0]} to {run.DoorCells[1]}.");
+        AssertAccess(run, $"{room}, seed {seed}");
+      }
     Assert.True(checkedRooms > 0, "No room had two doors.");
   }
 
@@ -201,13 +203,53 @@ public sealed class RoomBuilderTests
         var what = $"{room} {size}, seed {seed}";
         var run = RoomRun.Of(BuilderOf(room), size, seed);
 
-        // Assert: Sound; what is missing is counted.
+        // Assert: Sound; each kind that is missing is counted.
         run.AssertSound(what);
         AssertAccess(run, what);
-        var required = Known[room].Required;
-        var found = required.Sum(roles => roles.Sum(role => run.With(role).Count(entity => entity.Support == 0)));
-        Assert.True(found + run.World.Stats.FixturesLeftOut == required.Length, $"{what}: {found} found, {run.World.Stats.FixturesLeftOut} left out.");
+        var missing = Known[room].Required.Count(roles => roles.All(role => run.With(role).Count == 0));
+        Assert.True(missing == run.World.Stats.FixturesLeftOut, $"{what}: {missing} missing, {run.World.Stats.FixturesLeftOut} counted.");
       }
+  }
+
+  [Theory]
+  [MemberData(nameof(Rooms))]
+  public void Room_FarTooLarge_IsSoundAndHasEveryKind(string room)
+  {
+    EnPoiType[] types = [EnPoiType.Start, EnPoiType.Exit, EnPoiType.Goal, EnPoiType.Solution];
+    var cases = new (LilPoint, int)[] { (new(6, 6, 3), 30), (new(5, 20, 3), 30), (new(12, 16, 4), 24), (new(9, 7, 8), 12), (new(40, 40, 3), 6) };
+    foreach (var (size, seeds) in cases)
+      for (var seed = 0; seed < seeds; seed++)
+      {
+        // Act: Build it, with POIs every other time, in all eras.
+        var what = $"{room} {size}, seed {seed}";
+        var hasPois = seed % 2 == 1;
+        var run = RoomRun.Of(BuilderOf(room), size, seed, era: HomeLooks.Eras[seed % HomeLooks.Eras.Count], graph: GraphWith(types), usesGraph: hasPois);
+
+        // Assert: Sound, everything in reach, no kind missing, all POIs there, no asset missing.
+        run.AssertSound(what);
+        AssertAccess(run, what);
+        Assert.True(run.World.Stats.FixturesLeftOut == 0, $"{what}: {run.World.Stats.FixturesLeftOut} kinds left out.");
+        Assert.All(Known[room].Required, roles => Assert.True(roles.Any(role => run.With(role).Count > 0), $"{what}: none of {string.Join("/", roles)}."));
+        Assert.Equal(hasPois ? types.Length : 0, run.Entities.Count(entity => entity.Kind == EnEntityKind.Poi));
+        run.Requests.AssertOnly();
+      }
+  }
+
+  [Theory]
+  [MemberData(nameof(Rooms))]
+  public void Room_FarTooLarge_ComesInManyWays_TheSameForASeed(string room)
+  {
+    // Act: Many rooms of one size, one of them twice.
+    var runs = Enumerable.Range(0, 40).Select(seed => RoomRun.Of(BuilderOf(room), new(12, 10, 3), seed)).ToList();
+    DeepAssert.Equal(runs[3].Map, RoomRun.Of(BuilderOf(room), new(12, 10, 3), 3).Map);
+
+    // Assert: Some nearly empty, more of them full, and dividing walls in some.
+    var toilets = runs.Select(run => run.With("t.toilet").Count).ToList();
+    Assert.InRange(toilets.Count(count => count <= 3), 6, 24);
+    Assert.InRange(toilets.Count(count => count >= 5), 14, 34);
+    bool HasInnerWall(RoomRun run) => new LilBox(new LilPoint(1, 1, 0), new LilPoint(11, 9, 1)).Cells()
+      .Any(cell => new[] { EnDimension.X, EnDimension.Y }.Any(axis => run.Map.Spaces[0].GetFace(new LilFaceRef(cell, axis)).BoundaryType != 0));
+    Assert.InRange(runs.Count(HasInnerWall), 8, 32);
   }
 
   #endregion

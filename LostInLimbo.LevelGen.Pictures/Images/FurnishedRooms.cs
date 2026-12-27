@@ -11,7 +11,7 @@ internal sealed class FurnishedRooms : IPicture
   private const int Seeds = 5;
 
   /// <summary>What is drawn, by tag of its asset: name in the legend and color. The first tag an asset has counts.</summary>
-  private static readonly (string Tag, string Text, string Color)[] Things =
+  internal static readonly (string Tag, string Text, string Color)[] Things =
   [
     ("t.toilet", "toilet", "#4f8fd0"), ("t.sink", "sink", "#3aa6a0"), ("t.tub", "bath", "#7d6fd1"), ("t.shower", "shower", "#b06fd1"),
     ("t.wallcabinet", "wall cabinet", "#e07b39"), ("t.wallshelf", "wall shelf", "#c9a227"),
@@ -31,9 +31,9 @@ internal sealed class FurnishedRooms : IPicture
   public Sheet Layout(PictureBoxes boxes)
   {
     SheetRow Row(string title, string builder, LilPoint size) => new(title, Enumerable.Range(1, Seeds)
-      .Select(seed => new Figure($"Seed {seed}", FurnishedRoom.Boxes(builder, size, seed, ColorOf)) { View = EnView.Top }).ToList());
+      .Select(seed => new Figure($"Seed {seed}", FurnishedRoom.Boxes(builder, size, seed, ColorOf)) { View = EnView.Top, HasGrid = true }).ToList());
     return new Sheet("Bathrooms and toilets of home, seen from above",
-      "Every cell is 1 m. Walls, door and window as the library cuts them, furniture where it draws it; lamps, and mirrors over the sinks, are left out.",
+      "The grid is 1 m. Walls, door and window as the library cuts them, furniture where it draws it; lamps, and mirrors over the sinks, are left out.",
       [
         Row("1. Bathroom, 2 × 2 m: the smallest", "room.bathroom", new LilPoint(2, 2, 3)),
         Row("2. Bathroom, 2 × 3 m: the usual one", "room.bathroom", new LilPoint(2, 3, 3)),
@@ -51,6 +51,6 @@ internal sealed class FurnishedRooms : IPicture
   }
 
   /// <summary>Color of an asset with some tags; null for what isn't drawn.</summary>
-  private static string? ColorOf(IReadOnlyList<string> tags) =>
+  internal static string? ColorOf(IReadOnlyList<string> tags) =>
     Things.Where(thing => tags.Contains(thing.Tag)).Select(thing => thing.Color).FirstOrDefault();
 }

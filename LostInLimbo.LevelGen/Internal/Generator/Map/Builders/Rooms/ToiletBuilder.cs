@@ -27,11 +27,16 @@ internal sealed class ToiletBuilder(RoomTuning tuning) : RoomBuilder(tuning)
   };
 
   /// <inheritdoc/>
-  protected override void Furnish(PlacementPlanner planner)
-  {
-    BathroomFixtures.Place(planner, false);
-    BathroomFixtures.HangMirrors(planner);
-  }
+  protected override LilPoint? UsualFloor => UsualSize;
+
+  /// <inheritdoc/>
+  protected override int NeededKinds => 2;
+
+  /// <inheritdoc/>
+  protected override IReadOnlyList<bool> PlaceNeeded(PlacementPlanner planner, int? kind) => BathroomFixtures.Place(planner, false, kind);
+
+  /// <inheritdoc/>
+  protected override void Furnish(PlacementPlanner planner) => BathroomFixtures.HangMirrors(planner);
 
   /// <inheritdoc/>
   protected override void Complete(PlacementPlanner planner) => BathroomFixtures.HangPaper(planner);

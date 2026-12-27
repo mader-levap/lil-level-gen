@@ -94,6 +94,24 @@ public sealed class PoiPlacerTests
     Assert.True(large.Max() > 5, string.Join(", ", large));
   }
 
+  [Fact]
+  public void Keep_StaysOffTheLanes_UnlessThereIsNothingElse()
+  {
+    for (var seed = 0; seed < Seeds; seed++)
+      foreach (var free in new[] { 1, 0 })
+        Build(new(6, 6, 3), seed, (planner, pois) =>
+        {
+          // Act: Keep a cell in a room that is all lanes but for one cell, or none.
+          var spot = new LilPoint(3, 3, 0);
+          planner.Room.Lanes.UnionWith(planner.Room.Floor.Where(cell => free == 0 || cell != spot));
+          Assert.True(pois.Keep());
+
+          // Assert: That cell, or any and the lanes are given up.
+          if (free == 1) Assert.Equal(spot, Assert.Single(Kept(planner)).Anchor);
+          Assert.Equal(free == 0, planner.Room.Lanes.Count == 0);
+        }, [EnPoiType.Goal]);
+  }
+
   [Theory]
   [InlineData(1, 2, new[] { EnPoiType.Exit, EnPoiType.Goal })]
   [InlineData(1, 3, new[] { EnPoiType.Start, EnPoiType.Exit, EnPoiType.Goal })]

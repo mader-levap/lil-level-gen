@@ -17,6 +17,9 @@ internal sealed class LayoutRoom
   /// <summary>The floor cells, for lookup.</summary>
   private readonly HashSet<LilPoint> _floor;
 
+  /// <summary>Where the player comes from: all of these at once; null for the first free entry.</summary>
+  private readonly IReadOnlyList<LilPoint>? _sources;
+
   /// <summary>The entries that have to stay in reach.</summary>
   private IReadOnlyList<LilPoint> _joined;
 
@@ -24,8 +27,11 @@ internal sealed class LayoutRoom
   /// <param name="floor">Its floor cells, in a fixed order.</param>
   /// <param name="wallDepth">How far the wall at a side of a cell reaches into the room, meters; null where there is none.</param>
   /// <param name="entries">The floor cells inside its doors; nothing may stand there. The first is where the player comes from.</param>
-  public LayoutRoom(IReadOnlyList<LilPoint> floor, Func<LilPoint, EnMount, float?> wallDepth, IReadOnlyList<LilPoint> entries)
+  /// <param name="sources">Entries that are joined outside the room, so the player may come from any of them; null when that isn't known.</param>
+  public LayoutRoom(IReadOnlyList<LilPoint> floor, Func<LilPoint, EnMount, float?> wallDepth, IReadOnlyList<LilPoint> entries,
+    IReadOnlyList<LilPoint>? sources = null)
   {
+    _sources = sources;
     (Floor, Entries, _joined, _floor) = (floor, entries, entries, [.. floor]);
     foreach (var cell in floor)
       foreach (var side in WallFrame.Walls)
@@ -44,6 +50,9 @@ internal sealed class LayoutRoom
   /// <summary>Cells kept for something else: nothing may stand there or ask for them to be clear.</summary>
   public HashSet<LilPoint> Kept { get; } = [];
 
+  /// <summary>Cells that lead through a large room: nothing at all may be kept or put there. Empty in an ordinary room.</summary>
+  public HashSet<LilPoint> Lanes { get; } = [];
+
   /// <summary>Groups of cells of which one each has to stay in reach of the entries, such as those around a thing to be used.</summary>
   public List<IReadOnlyList<LilPoint>> Reachable { get; } = [];
 
@@ -59,17 +68,16 @@ internal sealed class LayoutRoom
   public float? WallDepth(LilPoint cell, EnMount side) => _walls.TryGetValue((cell, side), out var depth) ? depth : null;
 
   /// <summary>
-  /// The cells that can be reached from the first entry, or from the first free cell without entries, over floor nobody holds.
+  /// The cells that can be reached from where the player comes from, or from the first free cell without entries, over floor nobody holds.
   /// </summary>
   /// <param name="alsoHeld">Further cells that are held; none when null.</param>
   /// <returns>Steps to each reached cell, 0 for the first.</returns>
   public Dictionary<LilPoint, int> Reach(Func<LilPoint, bool>? alsoHeld = null)
   {
     var steps = new Dictionary<LilPoint, int>();
-    if (FirstFree() is not { } first) return steps;
     var open = new Queue<LilPoint>();
-    steps.Add(first, 0);
-    open.Enqueue(first);
+    foreach (var first in Firsts())
+      if (steps.TryAdd(first, 0)) open.Enqueue(first);
     while (open.Count > 0)
     {
       var cell = open.Dequeue();
@@ -85,12 +93,7 @@ internal sealed class LayoutRoom
 
     bool IsFree(LilPoint cell) => _floor.Contains(cell) && !Held.Contains(cell) && alsoHeld?.Invoke(cell) != true;
 
-    LilPoint? FirstFree()
-    {
-      foreach (var cell in Entries.Count > 0 ? Entries : Floor)
-        if (IsFree(cell)) return cell;
-      return null;
-    }
+    IEnumerable<LilPoint> Firsts() => _sources is not null ? _sources.Where(IsFree) : (Entries.Count > 0 ? Entries : Floor).Where(IsFree).Take(1);
   }
 
   /// <summary>

@@ -70,13 +70,26 @@ internal sealed class PoiPlacer
     }
     if (markers.Count == 0) return true;
 
+    if (TryKeepAll(markers)) return true;
+    if (_planner.Room.Lanes.Count > 0)
+    {
+      // POIs matter more than the lanes of a large room.
+      _planner.Room.Lanes.Clear();
+      if (TryKeepAll(markers)) return true;
+    }
+    _planner.Context.Fail(Invariant($"Area {_planner.Brief.Area.Id} has no room for its {markers.Count} POIs."));
+    return false;
+  }
+
+  /// <summary>Keep cells in the best way there is, and a path to each; false when there is none.</summary>
+  private bool TryKeepAll(List<Marker> markers)
+  {
     foreach (var groups in Arrangements(markers))
     {
       if (!TryKeep(groups)) continue;
       KeepPaths();
       return true;
     }
-    _planner.Context.Fail(Invariant($"Area {_planner.Brief.Area.Id} has no room for its {markers.Count} POIs."));
     return false;
   }
 
@@ -131,7 +144,7 @@ internal sealed class PoiPlacer
   {
     var room = _planner.Room;
     var steps = room.Reach();
-    var cells = room.Floor.Where(cell => steps.ContainsKey(cell) && !room.Entries.Contains(cell)).ToList();
+    var cells = room.Floor.Where(cell => steps.ContainsKey(cell) && !room.Entries.Contains(cell) && !room.Lanes.Contains(cell)).ToList();
     _planner.Context.Random.Shuffle(cells);
     if (room.Floor.Count <= _planner.Tuning.SmallRoomCells) cells = cells.OrderBy(cell => steps[cell]).ToList();
 

@@ -43,9 +43,17 @@ internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
   };
 
   /// <inheritdoc/>
+  protected override LilPoint? UsualFloor => UsualSize;
+
+  /// <inheritdoc/>
+  protected override int NeededKinds => 3;
+
+  /// <inheritdoc/>
+  protected override IReadOnlyList<bool> PlaceNeeded(PlacementPlanner planner, int? kind) => BathroomFixtures.Place(planner, true, kind);
+
+  /// <inheritdoc/>
   protected override void Furnish(PlacementPlanner planner)
   {
-    BathroomFixtures.Place(planner, true);
     BathroomFixtures.HangMirrors(planner); // before anything else takes the wall over a sink
     Radiators.PlaceTowelRail(planner);
     if (planner.Brief.Tags.Contains(WashingTag)) PlaceAtWall(planner, BathroomFixtures.WashingMachine);
@@ -55,7 +63,7 @@ internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
   protected override void Complete(PlacementPlanner planner)
   {
     BathroomFixtures.HangPaper(planner);
-    var random = planner.Context.Random;
+    var random = planner.Random;
     if (random.NextBool(Tuning.ExtraChance)) BathroomFixtures.HangCabinet(planner);
     if (random.NextBool(Tuning.ExtraChance)) PlaceAtWall(planner, LaundryBasket);
     if (random.NextBool(Tuning.ExtraChance)) planner.HangAtFirst(planner.Choose([WallShelf]), planner.ShuffledWallSpots(), ShelfHeight);

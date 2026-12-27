@@ -38,6 +38,15 @@ internal sealed record RoomTuning
   /// <summary>Chance, from 0 to 1, of each piece a room can do without, such as a wall shelf.</summary>
   public float ExtraChance { get; init; } = 0.6f;
 
+  /// <summary>Free height from which ceiling lamps are too far up to light the floor, so lamps hang on the walls too, meters.</summary>
+  public float TallHeight { get; init; } = 4f;
+
+  /// <summary>Distance between two of the lamps on the walls of a tall room, meters; closer ones are left out.</summary>
+  public float WallLampDistance { get; init; } = 3f;
+
+  /// <summary>Settings of unnaturally large rooms.</summary>
+  public LargeRoomTuning Large { get; init; } = new();
+
   /// <summary>Largest box, in cells along X and Y, tried when the smallest size of a normal room is worked out.</summary>
   public LilPoint LargestSmallest { get; init; } = new(4, 4, 3);
 }

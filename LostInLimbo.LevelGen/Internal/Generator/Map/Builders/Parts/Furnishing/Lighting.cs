@@ -11,8 +11,8 @@ using LostInLimbo.LevelGen.Internal.Theme.Selection;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 
 /// <summary>
-/// Hangs the lamps of an area: ceiling lamps spread over its floor, all alike, or one on a wall where no ceiling takes any. Deterministic
-/// for the same map and random sequence.
+/// Hangs the lamps of an area: ceiling lamps spread over its floor, all alike, or one on a wall where no ceiling takes any. In a tall room
+/// lamps hang on the walls as well, since those at the ceiling are too far from the floor. Deterministic for the same map and random sequence.
 /// </summary>
 internal static class Lighting
 {
@@ -45,14 +45,56 @@ internal static class Lighting
         if (placed.Count == 0) lamps = [.. lamps.Where(candidate => candidate.Key == lamp.Key)];
         placed.Add(lamp.Id);
       }
+    if (planner.FreeHeight > planner.Tuning.TallHeight) return [.. placed, .. PlaceOnWalls(planner, count)];
     if (placed.Count > 0) return placed;
 
     var height = MathF.Min(planner.Tuning.WallLampHeight, planner.FreeHeight * 0.75f);
     return planner.HangAtFirst(planner.Choose([WallLamp]), planner.ShuffledWallSpots(), height) is { } id ? [id] : [];
   }
 
-  /// <summary>Hang the first lamp that fits at a point of the ceiling.</summary>
+  /// <summary>Hang lamps on the walls of a tall room, each as far from the others as possible.</summary>
+  private static IReadOnlyList<int> PlaceOnWalls(PlacementPlanner planner, int count)
+  {
+    var lamps = planner.Choose([WallLamp]).Take(1).ToList();
+    var left = planner.ShuffledWallSpots().Select(spot => (Spot: spot, Distance: float.MaxValue)).ToList();
+    var placed = new List<int>();
+    while (lamps.Count > 0 && left.Count > 0 && placed.Count < count)
+    {
+      var best = 0;
+      for (var index = 1; index < left.Count; index++)
+        if (left[index].Distance > left[best].Distance) best = index;
+      var (spot, distance) = left[best];
+      if (distance < planner.Tuning.WallLampDistance) break;
+      left.RemoveAt(best);
+      if (planner.HangAtFirst(lamps, [spot], planner.Tuning.WallLampHeight) is not { } id) continue;
+      placed.Add(id);
+      for (var index = 0; index < left.Count; index++)
+        left[index] = (left[index].Spot, MathF.Min(left[index].Distance, Vector2.Distance(MiddleOf(left[index].Spot), MiddleOf(spot))));
+    }
+    return placed;
+
+    static Vector2 MiddleOf(WallSpot spot)
+    {
+      var point = WallFrame.Point(spot.Wall, WallFrame.Plane(spot.Cell, spot.Wall), spot.Along, 0f);
+      return new Vector2(point.X, point.Y);
+    }
+  }
+
+  /// <summary>
+  /// Hang the first lamp that fits at a point of the ceiling, or as close to it as possible where something is in the way, such as a wall.
+  /// </summary>
   private static (int Id, string Key)? HangFirst(PlacementPlanner planner, IReadOnlyList<ThmCandidate<ThmAsset>> lamps, (Vector2 Middle, LilPoint Cell) point)
+  {
+    if (HangAt(planner, lamps, point) is { } there) return there;
+    var close = new LilBox(point.Cell.Move(EnDimension.X, -1).Move(EnDimension.Y, -1), new LilPoint(3, 3, 1)).Cells().Where(planner.Room.IsFloor)
+      .Select(cell => (Middle: new Vector2(cell.X + 0.5f, cell.Y + 0.5f), Cell: cell)).OrderBy(other => Vector2.DistanceSquared(other.Middle, point.Middle));
+    foreach (var other in close)
+      if (HangAt(planner, lamps, other) is { } lamp) return lamp;
+    return null;
+  }
+
+  /// <summary>Hang the first lamp that fits exactly at a point of the ceiling.</summary>
+  private static (int Id, string Key)? HangAt(PlacementPlanner planner, IReadOnlyList<ThmCandidate<ThmAsset>> lamps, (Vector2 Middle, LilPoint Cell) point)
   {
     var top = planner.TopCell(point.Cell);
     foreach (var lamp in lamps)
@@ -86,10 +128,22 @@ internal static class Lighting
       for (var column = 0; column < columns; column++)
       {
         var middle = new Vector2(minX + sizeX * (column + 0.5f) / columns, minY + sizeY * (row + 0.5f) / rows);
-        var cell = floor.OrderBy(candidate => Vector2.DistanceSquared(new Vector2(candidate.X + 0.5f, candidate.Y + 0.5f), middle)).First();
+        var cell = NearestCell(floor, middle);
         var isInside = middle.X >= cell.X && middle.X <= cell.X + 1 && middle.Y >= cell.Y && middle.Y <= cell.Y + 1;
         points.Add((isInside ? middle : new Vector2(cell.X + 0.5f, cell.Y + 0.5f), cell));
       }
     return points.Distinct().ToList();
+  }
+
+  /// <summary>The floor cell whose middle is the nearest to a point; the first of several.</summary>
+  private static LilPoint NearestCell(IReadOnlyList<LilPoint> floor, Vector2 point)
+  {
+    var (nearest, least) = (floor[0], float.MaxValue);
+    foreach (var cell in floor)
+    {
+      var distance = Vector2.DistanceSquared(new Vector2(cell.X + 0.5f, cell.Y + 0.5f), point);
+      if (distance < least) (nearest, least) = (cell, distance);
+    }
+    return nearest;
   }
 }

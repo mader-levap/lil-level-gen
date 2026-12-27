@@ -38,10 +38,10 @@ internal sealed class SvgCanvas
     Line($"<polygon points=\"{string.Join(' ', points.Select(point => $"{Number(point.X)},{Number(point.Y)}"))}\" " +
       $"fill=\"{fill}\"{Opacity(opacity)} stroke=\"{stroke}\" stroke-width=\"{Number(strokeWidth)}\"{Dashes(dashes)}/>");
 
-  /// <summary>A line with round ends.</summary>
-  public void Line(Vector2 from, Vector2 to, string stroke, float width) =>
+  /// <summary>A line with round ends; its opacity is from 0 to 1.</summary>
+  public void Line(Vector2 from, Vector2 to, string stroke, float width, float opacity = 1) =>
     Line($"<line x1=\"{Number(from.X)}\" y1=\"{Number(from.Y)}\" x2=\"{Number(to.X)}\" y2=\"{Number(to.Y)}\" " +
-      $"stroke=\"{stroke}\" stroke-width=\"{Number(width)}\" stroke-linecap=\"round\"/>");
+      $"stroke=\"{stroke}\" stroke-width=\"{Number(width)}\"{(opacity < 1 ? $" stroke-opacity=\"{Number(opacity)}\"" : "")} stroke-linecap=\"round\"/>");
 
   /// <summary>A rectangle from its top left corner; without an outline unless a stroke is given.</summary>
   public void Rectangle(Vector2 position, Vector2 size, string fill, string stroke = "none", float strokeWidth = 1) =>

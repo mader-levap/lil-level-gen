@@ -12,6 +12,7 @@ using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
 using LostInLimbo.LevelGen.Internal.Theme.Selection;
+using LostInLimbo.LevelGen.Internal.Utils.Rng;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 
@@ -20,6 +21,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 /// Everything a room's parts place goes through it, so all of them respect doors, paths, kept spots and each other. Deterministic
 /// for the same map and random sequence.
 /// </summary>
+/// <remarks>
+/// A planner may work on one patch of a large room only (<see cref="ForPatch"/>). It then sees that patch as a small room of its own, so
+/// its work doesn't grow with the whole room, and the planner of the whole room learns what it places.
+/// </remarks>
 internal sealed class PlacementPlanner
 {
   /// <summary>Beginning of the type keys of what an item keeps clear.</summary>
@@ -34,6 +39,21 @@ internal sealed class PlacementPlanner
   /// <summary>Context of the step.</summary>
   private readonly MapBuildContext _context;
 
+  /// <summary>The planner of the whole area; null for that one itself.</summary>
+  private readonly PlacementPlanner? _whole;
+
+  /// <summary>Whether things that can't be done without stand in even rows.</summary>
+  private readonly bool _isRegular;
+
+  /// <summary>Lines in the area where things may stand without a wall.</summary>
+  private readonly IReadOnlyList<FreeLine> _lines;
+
+  /// <summary>Orders drawn before, by the keys drawn from, so the same models come again; null to draw anew each time.</summary>
+  private readonly Dictionary<string, IReadOnlyList<ThmCandidate<ThmAsset>>>? _looks;
+
+  /// <summary>Ids of the entities by the column of their anchor, kept by the planner of the whole area; null until a patch needs it.</summary>
+  private Dictionary<(int X, int Y), List<int>>? _byColumn;
+
   /// <summary>Read the area as it is now.</summary>
   /// <param name="context">Context of the step.</param>
   /// <param name="brief">The area.</param>
@@ -44,6 +64,7 @@ internal sealed class PlacementPlanner
     _context = context ?? throw new ArgumentNullException(nameof(context));
     Brief = brief ?? throw new ArgumentNullException(nameof(brief));
     Tuning = tuning ?? throw new ArgumentNullException(nameof(tuning));
+    Random = context.Random;
 
     var floor = brief.Cells.Cells().Where(IsFloorCell).ToArray();
     Room = new LayoutRoom(floor, WallDepth, EntriesOf(brief, floor));
@@ -55,6 +76,46 @@ internal sealed class PlacementPlanner
       if (entity.Kind == EnEntityKind.Reserve && IsItemClearance(TypeOf(entity))) KeepInReach(FloorCellsOf(entity));
     }
     Room.ForgetUnreachable();
+    _lines = MiddleLines(floor);
+  }
+
+  /// <summary>Plan one patch of a large room.</summary>
+  private PlacementPlanner(PlacementPlanner whole, RoomPatch patch, SeededRandom random,
+    Dictionary<string, IReadOnlyList<ThmCandidate<ThmAsset>>>? looks, bool isRegular)
+  {
+    _isRegular = isRegular;
+    (_context, _whole, Brief, Tuning, Random, _looks, _lines) = (whole._context, whole, whole.Brief, whole.Tuning, random, looks, [patch.Middle]);
+    var room = whole.Room;
+    var floor = patch.Block.Concat(patch.Lanes).ToArray();
+    // The lanes are joined outside the patch, so the player may come from any of them.
+    Room = new LayoutRoom(floor, room.WallDepth, [.. patch.Lanes, .. room.Entries.Where(patch.Block.Contains)], patch.Lanes);
+    foreach (var cell in floor)
+    {
+      if (room.Held.Contains(cell)) Room.Held.Add(cell);
+      if (room.Kept.Contains(cell)) Room.Kept.Add(cell);
+    }
+    foreach (var group in room.Reachable)
+      if (group.Any(patch.Block.Contains)) Room.Reachable.Add(group);
+    Room.ForgetUnreachable();
+  }
+
+  /// <summary>Plan one patch of the area as a small room of its own. Things placed there are known here at once, but not the other way round.</summary>
+  /// <param name="patch">A patch of this planner's room.</param>
+  /// <param name="random">Draws for the patch.</param>
+  /// <param name="looks">Shared by patches that get the same models; null when each draws its own.</param>
+  /// <param name="isRegular">Whether its fixtures (<see cref="Lay"/>) stand in even rows.</param>
+  /// <returns>The planner.</returns>
+  /// <exception cref="InvalidOperationException">This planner works on a patch itself.</exception>
+  public PlacementPlanner ForPatch(RoomPatch patch, SeededRandom random, Dictionary<string, IReadOnlyList<ThmCandidate<ThmAsset>>>? looks = null,
+    bool isRegular = false)
+  {
+    if (_whole is not null) throw new InvalidOperationException("A patch has no patches.");
+    if (_byColumn is null)
+    {
+      _byColumn = [];
+      foreach (var entity in LiveEntities()) AddToColumn(entity);
+    }
+    return new PlacementPlanner(this, patch, random, looks, isRegular);
   }
 
   /// <summary>The area.</summary>
@@ -68,6 +129,9 @@ internal sealed class PlacementPlanner
 
   /// <summary>Context of the step.</summary>
   public MapBuildContext Context => _context;
+
+  /// <summary>Draws for everything planned here.</summary>
+  public SeededRandom Random { get; }
 
   /// <summary>Editor of the map.</summary>
   public LevelMapEditor Editor => _context.Editor;
@@ -103,13 +167,17 @@ internal sealed class PlacementPlanner
   /// <returns>All of them in the new order.</returns>
   public IReadOnlyList<ThmCandidate<ThmAsset>> FirstDrawn(IReadOnlyList<ThmCandidate<ThmAsset>> candidates)
   {
-    if (ThemeSelector.Pick(candidates, _context.Random) is not { } drawn) return [];
-    return
+    var known = _looks is null ? "" : string.Join("|", candidates.Select(candidate => candidate.Key));
+    if (_looks is not null && _looks.TryGetValue(known, out var before)) return before;
+    if (ThemeSelector.Pick(candidates, Random) is not { } drawn) return [];
+    IReadOnlyList<ThmCandidate<ThmAsset>> order =
     [
       drawn,
       .. candidates.Where(candidate => candidate.Key != drawn.Key)
         .OrderByDescending(candidate => FloorArea(candidate.Entry)).ThenBy(candidate => candidate.Key, StringComparer.Ordinal),
     ];
+    _looks?.Add(known, order);
+    return order;
   }
 
   /// <summary>The height between floor and ceiling where the room is highest, meters.</summary>
@@ -151,12 +219,24 @@ internal sealed class PlacementPlanner
   /// <returns>True when nothing forbids it.</returns>
   public bool Accepts(LayoutPlace place) => Reserve(place.Item.Key, SpecOf(place)) is not null;
 
-  /// <summary>Find a place for a single piece of furniture and put it there.</summary>
+  /// <summary>
+  /// Find places for things the area can't do without, together: at walls, and back to back in the middle where the walls don't suffice.
+  /// </summary>
+  /// <param name="fixtures">The things, the most important first; for each what it may be, the first choice first.</param>
+  /// <param name="accepts">Refuses places the map doesn't take, at least those <see cref="Accepts"/> does.</param>
+  /// <returns>One entry per thing: its place, or null when there is none.</returns>
+  public IReadOnlyList<LayoutPlace?> Lay(IReadOnlyList<IReadOnlyList<LayoutItem>> fixtures, Func<LayoutPlace, bool> accepts) =>
+    new FixtureLayout(Room, Tuning.LayoutTries, _isRegular ? null : Random, accepts, _lines, _isRegular).Find(fixtures);
+
+  /// <summary>
+  /// Find a place at a wall for a single piece of furniture and put it there. In a patch of a large room, where there may be no wall, the
+  /// middle of the patch will do as well.
+  /// </summary>
   /// <param name="choice">What it may be, the first choice first.</param>
   /// <returns>Id of the entity; null when nothing fits.</returns>
   public int? PlaceAtWall(IReadOnlyList<LayoutItem> choice)
   {
-    var place = new FixtureLayout(Room, Tuning.LayoutTries, _context.Random, Accepts).Find([choice])[0];
+    var place = new FixtureLayout(Room, Tuning.LayoutTries, Random, Accepts, _whole is null ? null : _lines).Find([choice])[0];
     return place is null ? null : Add(place);
   }
 
@@ -185,8 +265,14 @@ internal sealed class PlacementPlanner
       {
         Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(id), B = LilMapObjectRef.Entity(Editor.AddEntity(reservation)),
       });
-    foreach (var cell in FloorCellsOf(Editor.Map.Entities[id - 1]))
-      if (Editor.IsVolumeHeld(SpaceId, cell)) Room.Held.Add(cell);
+    var entity = Editor.Map.Entities[id - 1];
+    foreach (var cell in FloorCellsOf(entity))
+      if (Editor.IsVolumeHeld(SpaceId, cell))
+      {
+        Room.Held.Add(cell);
+        _whole?.Room.Held.Add(cell);
+      }
+    (_whole ?? this).AddToColumn(entity);
     return id;
   }
 
@@ -227,15 +313,16 @@ internal sealed class PlacementPlanner
     foreach (var cell in Room.Floor)
       foreach (var wall in WallFrame.Walls)
         if (Room.WallDepth(cell, wall) is not null) spots.Add(new WallSpot(wall, cell, DrawnFit.Get(cell, WallFrame.Along(wall)) + 0.5f));
-    _context.Random.Shuffle(spots);
+    Random.Shuffle(spots);
     return spots;
   }
 
   /// <summary>Whether something can hang on the wall over an item: a wall without an opening, one cell above the floor's.</summary>
   /// <param name="place">Where the item stands.</param>
-  /// <returns>True when the wall is free of openings over its whole width.</returns>
+  /// <returns>True when there is a wall, free of openings over its whole width.</returns>
   public bool HasWallAbove(LayoutPlace place)
   {
+    if (place.IsFree) return false;
     foreach (var cell in place.Cells)
     {
       var above = cell.Move(EnDimension.Z, 1);
@@ -323,8 +410,23 @@ internal sealed class PlacementPlanner
 
   /// <summary>The live entities of the area, by id.</summary>
   /// <returns>The entities.</returns>
-  public IEnumerable<LilEntity> LiveEntities() =>
-    _context.Map.Entities.Where(entity => !entity.Removed && entity.SpaceId == SpaceId && Brief.Cells.Contains(entity.Anchor)).ToList();
+  public IEnumerable<LilEntity> LiveEntities()
+  {
+    var entities = _whole?._byColumn is { } columns
+      ? Room.Floor.SelectMany(cell => columns.TryGetValue((cell.X, cell.Y), out var ids) ? ids : []).OrderBy(id => id)
+        .Select(id => _context.Map.Entities[id - 1])
+      : _context.Map.Entities;
+    return entities.Where(entity => !entity.Removed && entity.SpaceId == SpaceId && Brief.Cells.Contains(entity.Anchor)).ToList();
+  }
+
+  /// <summary>Note an entity for the patches.</summary>
+  private void AddToColumn(LilEntity entity)
+  {
+    if (_byColumn is null) return;
+    var column = (entity.Anchor.X, entity.Anchor.Y);
+    if (!_byColumn.TryGetValue(column, out var ids)) _byColumn.Add(column, ids = []);
+    ids.Add(entity.Id);
+  }
 
   /// <summary>The floor cells an entity covers.</summary>
   /// <param name="entity">The entity.</param>
@@ -357,7 +459,11 @@ internal sealed class PlacementPlanner
   /// <summary>Every one of these cells has to stay in reach.</summary>
   private void KeepInReach(IReadOnlyList<LilPoint> cells)
   {
-    foreach (var cell in cells) Room.Reachable.Add([cell]);
+    foreach (var cell in cells)
+    {
+      Room.Reachable.Add([cell]);
+      _whole?.Room.Reachable.Add([cell]);
+    }
   }
 
   /// <summary>The floor cells beside a box of cells, on its lowest layer.</summary>
@@ -383,6 +489,13 @@ internal sealed class PlacementPlanner
     return LevelMapQueries.BlocksMovement(_context.Map, SpaceId, new LilFaceRef(cell, EnDimension.Z))
       || (CoordinateLimits.IsCellInLimits(below) && Space.GetCell(below).Fill == EnCellFill.Solid);
   }
+
+  /// <summary>The lines through the middle of the box around some cells.</summary>
+  private static IReadOnlyList<FreeLine> MiddleLines(IReadOnlyList<LilPoint> floor) => floor.Count == 0 ? [] :
+  [
+    new FreeLine(EnDimension.X, (floor.Min(cell => cell.X) + floor.Max(cell => cell.X) + 1) / 2),
+    new FreeLine(EnDimension.Y, (floor.Min(cell => cell.Y) + floor.Max(cell => cell.Y) + 1) / 2),
+  ];
 
   /// <summary>How far the wall at a side of a cell reaches into it, its opening's frame included; null without a wall.</summary>
   private float? WallDepth(LilPoint cell, EnMount side) => Blocks(cell, side) ? HalfDepth(cell, side) : null;

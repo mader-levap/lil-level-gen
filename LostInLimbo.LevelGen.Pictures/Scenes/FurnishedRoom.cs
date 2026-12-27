@@ -23,6 +23,9 @@ internal static class FurnishedRoom
   /// <summary>Id of the map's only space.</summary>
   private const int SpaceId = 1;
 
+  /// <summary>Color of walls that don't reach the ceiling.</summary>
+  public const string LowWallColor = "#e88fa8";
+
   /// <summary>Thickness of the drawn floor, meters.</summary>
   private const float FloorThickness = 0.1f;
 
@@ -34,7 +37,18 @@ internal static class FurnishedRoom
   /// <returns>The boxes; they may overlap.</returns>
   /// <exception cref="ArgumentException">No builder has that name.</exception>
   /// <exception cref="InvalidOperationException">The room can't be built.</exception>
-  public static IReadOnlyList<SceneBox> Boxes(string builder, LilPoint size, long seed, Func<IReadOnlyList<string>, string?> colorOf)
+  public static IReadOnlyList<SceneBox> Boxes(string builder, LilPoint size, long seed, Func<IReadOnlyList<string>, string?> colorOf) =>
+    MapBuilderRegistry.TryGet(builder, out var found) ? Boxes(found!, size, seed, colorOf)
+      : throw new ArgumentException($"No builder is called '{builder}'.", nameof(builder));
+
+  /// <summary>Generate a room and collect its boxes.</summary>
+  /// <param name="builder">Its builder, perhaps with tuning of its own.</param>
+  /// <param name="size">Its size in cells.</param>
+  /// <param name="seed">Seed of the world.</param>
+  /// <param name="colorOf">Color <c>#rrggbb</c> of a thing by the tags of its asset; null leaves it out.</param>
+  /// <returns>The boxes; they may overlap. Walls inside the room that don't reach its ceiling have a color of their own.</returns>
+  /// <exception cref="InvalidOperationException">The room can't be built.</exception>
+  public static IReadOnlyList<SceneBox> Boxes(AMapBuilder builder, LilPoint size, long seed, Func<IReadOnlyList<string>, string?> colorOf)
   {
     var map = Generate(builder, size, seed);
     var boxes = new List<SceneBox> { Box(new Vector3(0, 0, -FloorThickness), new Vector3(size.X, size.Y, 0), SceneFinish.Floor) };
@@ -51,21 +65,20 @@ internal static class FurnishedRoom
   }
 
   /// <summary>Run the map generator with one room as its root.</summary>
-  private static LilMap Generate(string name, LilPoint size, long seed)
+  private static LilMap Generate(AMapBuilder builder, LilPoint size, long seed)
   {
-    if (!MapBuilderRegistry.TryGet(name, out var builder)) throw new ArgumentException($"No builder is called '{name}'.", nameof(name));
     var defaults = CnfLevelGeneration.Default;
     var config = defaults with
     {
-      General = defaults.General with { Seed = seed }, Map = defaults.Map with { Start = new CnfMapStart { Builder = name, Size = size } },
+      General = defaults.General with { Seed = seed }, Map = defaults.Map with { Start = new CnfMapStart { Builder = builder.Name, Size = size } },
     };
     var world = new LilWorld { Meta = new LilWorldMeta { Catalog = HomeCatalog.Shared }, Graph = new LilGraph() };
-    var generator = new MapGenerator(config, world, builder!, other => MapBuilderRegistry.TryGet(other, out var found) ? found : null);
+    var generator = new MapGenerator(config, world, builder, name => name == builder.Name ? builder : null);
     while (!generator.IsComplete())
     {
       var step = generator.ExecuteStep();
       if (step.Outcome != EnGenerationOutcome.Success)
-        throw new InvalidOperationException($"The room {name} {size}, seed {seed}, failed: {step.Result.Summary()}");
+        throw new InvalidOperationException($"The room {builder.Name} {size}, seed {seed}, failed: {step.Result.Summary()}");
     }
     return world.Map;
   }
@@ -86,7 +99,9 @@ internal static class FurnishedRoom
         var max = min + new Vector3(isX ? 0 : 1, isX ? 1 : 0, 1);
         var across = isX ? new Vector3(half, 0, 0) : new Vector3(0, half, 0);
         // Seen from above, an opening shows through the wall over it.
-        var finish = face.Opening == 0 ? SceneFinish.Wall : map.Openings[face.Opening - 1].Kind == EnOpeningKind.Window ? "window" : "door";
+        var isLow = cell.Z + 1 < size.Z && space.GetFace(FaceAddressing.FaceOf(cell with { Z = size.Z - 1 }, side).Face).BoundaryType == 0;
+        var finish = face.Opening == 0 ? isLow ? SceneFinish.Custom(LowWallColor) : SceneFinish.Wall
+          : map.Openings[face.Opening - 1].Kind == EnOpeningKind.Window ? "window" : "door";
         boxes.Add(Box(min - across, max + across + (face.Opening == 0 ? Vector3.Zero : new Vector3(0, 0, size.Z)), finish));
       }
   }

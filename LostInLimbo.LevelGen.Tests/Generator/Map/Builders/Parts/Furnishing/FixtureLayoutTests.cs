@@ -167,6 +167,58 @@ public sealed class FixtureLayoutTests
     }
   }
 
+  [Fact]
+  public void Find_WhereTheWallsDoNotSuffice_UsesLines()
+  {
+    // Arrange: A room without any walls, and one where the walls have room for all; a line through the middle of each.
+    var floor = Box(4, 4);
+    var open = new LayoutRoom(floor, (_, _) => null, [new LilPoint(0, 0, 0)]);
+    FreeLine[] lines = [new(EnDimension.Y, 2)];
+    for (var seed = 0; seed < 20; seed++)
+    {
+      // Act: Lay out a WC in both.
+      var free = new FixtureLayout(open, Tries, new SeededRandom(seed), lines: lines).Find([[Toilet], [Basin]]);
+      var walled = new FixtureLayout(Room(floor, new LilPoint(0, 0, 0)), Tries, new SeededRandom(seed), lines: lines).Find([[Toilet], [Basin]]);
+
+      // Assert: Backs on the line, or on the walls.
+      Assert.All(free, place => Assert.True(place is { IsFree: true, Wall: EnMount.YMinus or EnMount.YPlus }
+        && place.Cells.All(cell => cell.Y == (place.Wall == EnMount.YMinus ? 2 : 1)), $"Seed {seed}."));
+      Assert.All(walled, place => Assert.True(place is { IsFree: false }, $"Seed {seed}."));
+    }
+
+    // Assert: Without a line there is no place at all.
+    Assert.Equal("- -", Keys(new FixtureLayout(open, Tries).Find([[Toilet], [Basin]])));
+  }
+
+  [Fact]
+  public void Find_WithLines_StillUsesTheWallsFirst()
+  {
+    // Arrange: A room with a wall behind one cell only, which has space for one thing.
+    var room = new LayoutRoom(Box(4, 4), (cell, side) => cell == new LilPoint(3, 0, 0) && side == EnMount.YMinus ? 0.1f : null, [new LilPoint(0, 0, 0)]);
+    for (var seed = 0; seed < 20; seed++)
+    {
+      // Act/Assert: Two things; one of them stands there.
+      var places = new FixtureLayout(room, Tries, new SeededRandom(seed), lines: [new(EnDimension.Y, 2)]).Find([[Shower], [Sink]]);
+      Assert.Equal(1, places.Count(place => place is { IsFree: false }));
+    }
+  }
+
+  [Fact]
+  public void Find_InEvenRows_UsesTheMiddleOfCells()
+  {
+    // Act: Things narrower than a cell, and one that is wider.
+    var room = Room(Box(4, 4), new LilPoint(0, 0, 0));
+    var places = new FixtureLayout(room, Tries, isRegular: true).Find([[Toilet], [Basin], [Tub]]);
+
+    // Assert: The narrow ones in the middle, the wide one has a place all the same.
+    Assert.DoesNotContain(null, places);
+    foreach (var place in places.Take(2))
+    {
+      var middle = WallFrame.Along(place!.Wall) == EnDimension.X ? place.Position.X : place.Position.Y;
+      Assert.Equal(0.5f, middle - MathF.Floor(middle), 1e-4f);
+    }
+  }
+
   #endregion
 
   #region Limits and wishes

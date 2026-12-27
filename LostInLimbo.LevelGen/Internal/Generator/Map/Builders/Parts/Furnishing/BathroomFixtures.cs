@@ -52,23 +52,22 @@ internal static class BathroomFixtures
 
   #region Fixtures
 
-  /// <summary>
-  /// Place the fixtures an area needs, as many as fit; each one left out is counted
-  /// (<see cref="Data.Result.Stats.LilStats.FixturesLeftOut"/>).
-  /// </summary>
+  /// <summary>Place the fixtures an area needs, as many as fit: toilet, sink, and bath or shower.</summary>
   /// <param name="planner">Planner of the area.</param>
   /// <param name="hasBath">Whether a bath or a shower belongs to it.</param>
+  /// <param name="kind">Index of the only one to place; null for all of them.</param>
+  /// <returns>Whether each has a place, in that order; one entry when only one was asked for.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
-  public static void Place(PlacementPlanner planner, bool hasBath)
+  public static IReadOnlyList<bool> Place(PlacementPlanner planner, bool hasBath, int? kind = null)
   {
     if (planner is null) throw new ArgumentNullException(nameof(planner));
     var showers = new ShowerSet(planner);
     var fixtures = Items(role => planner.Candidates([role]), planner.FirstDrawn, hasBath);
     // A sink wants a mirror, so not under a window if there is another place.
     fixtures[1] = fixtures[1].Select(item => item with { Rank = place => planner.HasWallAbove(place) ? 0 : 1 }).ToList();
-    var places = new FixtureLayout(planner.Room, planner.Tuning.LayoutTries, planner.Context.Random, showers.Accepts).Find(fixtures);
-    foreach (var place in places)
-      if (place is null || showers.Add(place) is null) planner.Context.Stats.FixturesLeftOut++;
+    if (kind is { } only) fixtures = [fixtures[only]];
+    var places = planner.Lay(fixtures, showers.Accepts);
+    return places.Select(place => place is not null && showers.Add(place) is not null).ToArray();
   }
 
   /// <summary>Size in cells of the smallest room that holds the fixtures wherever its door is.</summary>
