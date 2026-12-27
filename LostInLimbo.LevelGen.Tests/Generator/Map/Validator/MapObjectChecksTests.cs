@@ -2218,7 +2218,7 @@ public sealed class MapObjectChecksTests
     {
       // Arrange: The chest box reaches 0.1 m into unowned cell (−1, 0, 0).
       var map = Storey.Create();
-      ChestType(map).BoxMin = new Vector3(-0.6f, -0.25f, 0);
+      ChestType(map).BoxMin = ChestType(map).MapCollisionMin = new Vector3(-0.6f, -0.25f, 0);
 
       // Act/Assert: Reported with that cell.
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityFootprintInvalid, LilIssueSubject.Entity(1), LilIssueSubject.Cell(1, new LilPoint(-1, 0, 0)));
@@ -2240,7 +2240,7 @@ public sealed class MapObjectChecksTests
     {
       // Arrange: The chest box widened to x 0.25..2.1, through the wall on plane X = 2.
       var map = Storey.Create();
-      ChestType(map).BoxMax = new Vector3(1.6f, 0.25f, 0.5f);
+      ChestType(map).BoxMax = ChestType(map).MapCollisionMax = new Vector3(1.6f, 0.25f, 0.5f);
 
       // Act/Assert: The wall face is named.
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityCrossesBoundary,
@@ -2517,7 +2517,8 @@ public sealed class MapObjectChecksTests
       var index = (ushort)map.EntityTypes.Count;
       map.EntityTypes.Add(new LilEntityType
       {
-        Id = index, Key = map.Strings.Count - 1, BoxMin = chest.BoxMin, BoxMax = chest.BoxMax, Occupancy = occupancy,
+        Id = index, Key = map.Strings.Count - 1, BoxMin = chest.BoxMin, BoxMax = chest.BoxMax,
+        MapCollisionMin = chest.BoxMin, MapCollisionMax = chest.BoxMax, Occupancy = occupancy,
       });
       return index;
     }

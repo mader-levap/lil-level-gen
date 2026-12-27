@@ -1,5 +1,7 @@
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 
@@ -49,6 +51,35 @@ public sealed class LayoutPlaceTests
     Assert.False(bench.FitsBeside(At(EnMount.YPlus, 2, 2)), "In its front.");
     Assert.True(bench.FitsBeside(At(EnMount.YPlus, 3, 2)), "Both share one front.");
     Assert.False(bench.FitsBeside(At(EnMount.XMinus, 2, 1.1f)), "Its front from the side.");
+  }
+
+  [Fact]
+  public void Item_TakesItsMapCollisionBoxFromItsAsset()
+  {
+    // Act: Items of an asset with one corner of it, and with none.
+    var asset = new ThmAsset { Kind = EnThmAssetKind.Entity, BoxMin = Vector3.Zero, BoxMax = Vector3.One };
+    var plain = LayoutItem.Of("box", asset);
+    var wide = LayoutItem.Of("box", asset with { MapCollisionMax = 1.5f * Vector3.One });
+
+    // Assert: What isn't given is that of the box.
+    Assert.Equal((Vector3.Zero, Vector3.One), (plain.MapCollisionMin, plain.MapCollisionMax));
+    Assert.Equal((Vector3.Zero, 1.5f * Vector3.One), (wide.MapCollisionMin, wide.MapCollisionMax));
+  }
+
+  [Theory]
+  [InlineData(3.8f, false)]
+  [InlineData(4f, true)]
+  public void FitsBeside_KeepsMapCollisionBoxesApart(float from, bool fits)
+  {
+    // Arrange: A bench from 2 to 3.6 m that needs 0.4 m more at its end, and a plain one further along the wall.
+    var wide = Bench with { MapCollisionMax = Bench.BoxMax + new Vector3(0.4f, 0, 0) };
+    var first = new LayoutPlace(wide, EnMount.YMinus, 0, 0, 2, 0.1f, false);
+    var second = new LayoutPlace(Bench, EnMount.YMinus, 0, 0, from, 0.1f, false);
+
+    // Act/Assert: Asked from either side. The two items aren't interchangeable.
+    Assert.True(first.FitsBeside(second) == fits, $"From {from}.");
+    Assert.True(second.FitsBeside(first) == fits, $"From {from}, the other way round.");
+    Assert.False(wide.TakesSameSpace(Bench), "One needs more space.");
   }
 
   [Theory]

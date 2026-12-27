@@ -12,7 +12,7 @@ internal static class RoomFurniture
     ("t.wallcabinet", "wall cabinet", "#e07b39"), ("t.wallshelf", "wall shelf", "#c9a227"),
     ("t.paperholder", "paper holder", "#d62728"), ("t.towelrail", "towel rail", "#2f8f4e"), ("t.laundrybasket", "laundry basket", "#8c5a3c"),
     ("t.mat", "mat", "#b9e4d0"), ("t.washingmachine", "washing machine", "#f4f4f4"),
-    ("t.mirror.large", "large mirror", "#00b8d9"),
+    ("t.mirror.large", "large mirror", "#00b8d9"), ("t.radiator.bath", "radiator", "#e377c2"),
   ];
 
   /// <summary>Color of an asset with some tags; null for what isn't drawn.</summary>

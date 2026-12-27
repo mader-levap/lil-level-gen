@@ -19,6 +19,9 @@ internal static class Radiators
   /// <summary>Role of a towel rail.</summary>
   public const string TowelRail = "t.towelrail";
 
+  /// <summary>Role of a radiator for bathrooms: tall and narrow, so it finds room between the fixtures.</summary>
+  public const string BathRadiator = "t.radiator.bath";
+
   /// <summary>Space between the floor's plane and a radiator, meters; most of it is the slab.</summary>
   private const float RadiatorGap = 0.25f;
 
@@ -61,12 +64,21 @@ internal static class Radiators
   /// <param name="planner">Planner of the area.</param>
   /// <returns>Id of the rail; null when there is no place, or no such asset.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
-  public static int? PlaceTowelRail(PlacementPlanner planner)
+  public static int? PlaceTowelRail(PlacementPlanner planner) => HangOne(planner, TowelRail, TowelRailBottom);
+
+  /// <summary>Hang one bathroom radiator on any free wall, low above the floor. Not every look has one.</summary>
+  /// <param name="planner">Planner of the area.</param>
+  /// <returns>Id of the radiator; null when there is no place, or no such asset.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
+  public static int? PlaceBathRadiator(PlacementPlanner planner) => HangOne(planner, BathRadiator, RadiatorGap);
+
+  /// <summary>Hang one asset of a role on any free wall, its lower end at a height above the floor's plane.</summary>
+  private static int? HangOne(PlacementPlanner planner, string role, float bottom)
   {
     if (planner is null) throw new ArgumentNullException(nameof(planner));
     var spots = planner.ShuffledWallSpots();
-    foreach (var rail in planner.Choose([TowelRail]))
-      if (planner.HangAtFirst([rail], spots, TowelRailBottom + (rail.Entry.BoxMax!.Value.Z - rail.Entry.BoxMin!.Value.Z) / 2) is { } id) return id;
+    foreach (var asset in planner.Choose([role]))
+      if (planner.HangAtFirst([asset], spots, bottom + (asset.Entry.BoxMax!.Value.Z - asset.Entry.BoxMin!.Value.Z) / 2) is { } id) return id;
     return null;
   }
 

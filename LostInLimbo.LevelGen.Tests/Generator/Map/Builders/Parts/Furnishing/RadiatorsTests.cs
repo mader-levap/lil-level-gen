@@ -84,15 +84,53 @@ public sealed class RadiatorsTests
     }
   }
 
+  [Fact]
+  public void PlaceBathRadiator_HangsItLow_OnlyInAModernLook()
+  {
+    var walls = new HashSet<EnMount>();
+    foreach (var era in new[] { "modern", "soviet", "old" })
+      for (var seed = 0; seed < Seeds; seed++)
+      {
+        // Act: Hang one in an empty room.
+        var run = RoomRun.Of(new PlannedRoomBuilder("bathroom", EnWindowWish.None, planner => Radiators.PlaceBathRadiator(planner)), new(3, 3, 3), seed, era)
+          .AssertSound($"{era}, seed {seed}");
+
+        // Assert: One just above the floor, on different walls; none where the look has no such asset, and never an ordinary one.
+        Assert.Empty(run.With(Radiators.Radiator));
+        var radiators = run.With(Radiators.BathRadiator);
+        Assert.True(radiators.Count == (era == "modern" ? 1 : 0), $"{era}, seed {seed}: {radiators.Count}.");
+        foreach (var radiator in radiators)
+        {
+          walls.Add(radiator.Mount);
+          Assert.Equal(0.25f, radiator.Position.Z + run.AssetOf(radiator)!.BoxMin!.Value.Z, 3);
+        }
+      }
+    Assert.True(walls.Count > 2, string.Join(", ", walls));
+  }
+
+  [Fact]
+  public void Place_InAModernLook_NeverTakesTheOneForBathrooms()
+  {
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: Heat an ordinary room.
+      var run = RoomRun.Of(new PlannedRoomBuilder("bathroom", EnWindowWish.None, planner => Radiators.Place(planner)), new(3, 3, 3), seed, "modern");
+
+      // Assert: With an ordinary radiator.
+      Assert.True(run.With(Radiators.Radiator).Count == 1 && run.With(Radiators.BathRadiator).Count == 0, $"Seed {seed}: {run.Describe()}");
+    }
+  }
+
   [Theory]
-  [InlineData(false)]
-  [InlineData(true)]
-  public void NothingStandsAgainstARadiator(bool isTowelRail)
+  [InlineData(Radiators.Radiator)]
+  [InlineData(Radiators.TowelRail)]
+  [InlineData(Radiators.BathRadiator)]
+  public void NothingStandsAgainstARadiator(string role)
   {
     for (var seed = 0; seed < Seeds; seed++)
     {
       var refused = 0;
-      var run = Furnish(planner =>
+      var run = RoomRun.Of(new PlannedRoomBuilder("bathroom", EnWindowWish.None, planner =>
       {
         // Arrange: Every place of a shower cabin at the walls that the empty room takes, then the radiator.
         var cabin = LayoutItem.Of("home.bath.shower.cabin", planner.Context.Catalog.Assets.Assets["home.bath.shower.cabin"]);
@@ -103,7 +141,12 @@ public sealed class RadiatorsTests
           return false;
         }).Find([[cabin]]);
         Assert.NotEmpty(places);
-        var id = isTowelRail ? Radiators.PlaceTowelRail(planner) : Radiators.Place(planner).Single();
+        var id = role switch
+        {
+          Radiators.TowelRail => Radiators.PlaceTowelRail(planner),
+          Radiators.BathRadiator => Radiators.PlaceBathRadiator(planner),
+          _ => Radiators.Place(planner).Single(),
+        };
         var radiator = planner.Context.Map.Entities[id!.Value - 1];
 
         // Act/Assert: Places whose back covers the radiator are refused, those at other walls aren't, and the floor before it stays free.
@@ -115,8 +158,8 @@ public sealed class RadiatorsTests
           if (isAtItsWall) refused++;
         }
         Assert.DoesNotContain(planner.Room.Floor, cell => planner.Editor.IsVolumeHeld(1, cell));
-      }, new(3, 3, 3), seed, EnWindowWish.None);
-      Assert.True(refused > 0 || run.With(Radiators.TowelRail).Concat(run.With(Radiators.Radiator)).Any(), $"Seed {seed}: nothing was checked.");
+      }), new(3, 3, 3), seed, "modern").AssertSound($"Seed {seed}");
+      Assert.True(refused > 0 || run.With(role).Any(), $"Seed {seed}: nothing was checked.");
     }
 
     static float Along(EnMount wall, Vector3 position) => WallFrame.Along(wall) == EnDimension.X ? position.X : position.Y;
@@ -128,5 +171,6 @@ public sealed class RadiatorsTests
     // Act/Assert: No planner.
     Assert.Throws<ArgumentNullException>(() => Radiators.Place(null!));
     Assert.Throws<ArgumentNullException>(() => Radiators.PlaceTowelRail(null!));
+    Assert.Throws<ArgumentNullException>(() => Radiators.PlaceBathRadiator(null!));
   }
 }

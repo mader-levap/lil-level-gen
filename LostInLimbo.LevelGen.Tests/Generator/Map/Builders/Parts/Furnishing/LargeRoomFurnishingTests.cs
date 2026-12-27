@@ -54,7 +54,8 @@ public sealed class LargeRoomFurnishingTests
         Assert.True(count >= 4, $"{style}, seed {seed}: {run.Describe()}");
       var quarters = NeededIn(run).Select(entity => (entity.Anchor.X < 8, entity.Anchor.Y < 6)).Distinct().Count();
       Assert.True(quarters == 4, $"{style}, seed {seed}: furniture in {quarters} quarters only.");
-      Assert.True(run.With("t.towelrail").Count >= 4, $"{style}, seed {seed}: {run.With("t.towelrail").Count} towel rails.");
+      var heaters = run.With(Radiators.TowelRail).Count + run.With(Radiators.BathRadiator).Count;
+      Assert.True(heaters >= 4, $"{style}, seed {seed}: {heaters} towel rails and radiators.");
       Assert.True(run.With("t.paperholder").Count >= 2, $"{style}, seed {seed}: {run.With("t.paperholder").Count} paper holders.");
       mirrors += run.With("t.mirror").Count;
     }
@@ -176,7 +177,7 @@ public sealed class LargeRoomFurnishingTests
     {
       // Act: A very large room.
       var run = Build(Only(EnLargeRoomStyle.Bunched), new(24, 20, 3), seed);
-      var things = Needed.Concat(["t.towelrail", "t.mirror", "t.laundrybasket"]).SelectMany(run.With).ToList();
+      var things = Needed.Concat([Radiators.TowelRail, Radiators.BathRadiator, "t.mirror", "t.laundrybasket"]).SelectMany(run.With).ToList();
       counts.Add(run.With("t.toilet").Count);
       isFree |= things.All(entity => entity.Anchor.X is > 1 and < 22 && entity.Anchor.Y is > 1 and < 18);
 

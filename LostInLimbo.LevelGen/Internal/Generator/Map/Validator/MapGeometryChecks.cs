@@ -127,7 +127,7 @@ internal static class MapGeometryChecks
     }
   }
 
-  /// <summary>Occupancy, box, inner box and stacking data (surfaces, rest faces) of every entity type.</summary>
+  /// <summary>Occupancy, box, inner box, map collision box and stacking data (surfaces, rest faces) of every entity type.</summary>
   private static void CheckEntityTypes(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     for (var index = 0; index < map.EntityTypes.Count; index++)
@@ -150,6 +150,12 @@ internal static class MapGeometryChecks
           ? Invariant($"Entity type 0 has inner box {entry.InnerMin}..{entry.InnerMax}; entry 0 has a zero inner box.")
           : Invariant($"Entity type {index} has inner box {entry.InnerMin}..{entry.InnerMax}; corners must be finite, min at most max on every axis, and ") +
             Invariant($"within the box {entry.BoxMin}..{entry.BoxMax}."),
+          subject);
+      else if (!MapRules.IsValidMapCollisionBox(entry.BoxMin, entry.BoxMax, entry.MapCollisionMin, entry.MapCollisionMax, isNone))
+        issues.Error(EnIssueCode.MapEntityTypeBoxInvalid, isNone
+          ? Invariant($"Entity type 0 has map collision box {entry.MapCollisionMin}..{entry.MapCollisionMax}; entry 0 has a zero one.")
+          : Invariant($"Entity type {index} has map collision box {entry.MapCollisionMin}..{entry.MapCollisionMax}; corners must be finite, hold the ") +
+            Invariant($"box {entry.BoxMin}..{entry.BoxMax} and reach at most {MapRules.MaxMapCollisionReach} m past it."),
           subject);
       if (StackingRules.TypeProblem(entry.BoxMin, entry.BoxMax, entry.Occupancy, entry.Surfaces, entry.RestFaces, isNone) is { } problem)
         issues.Error(EnIssueCode.MapEntityTypeStackingInvalid, Invariant($"Entity type {index} has invalid stacking data: {problem}."), subject);

@@ -110,7 +110,7 @@ internal static class WorldBinaryFormat
   public const int FinishSize = IntSize;
 
   /// <summary>Smallest serialized entity type: box min, box max, inner min, inner max, occupancy, rest faces, key, surface count.</summary>
-  public const int MinEntityTypeSize = Vector3Size * 4 + EnumSize * 2 + IntSize + CountSize;
+  public const int MinEntityTypeSize = Vector3Size * 6 + EnumSize * 2 + IntSize + CountSize;
 
   /// <summary>Serialized entity surface: min and max corner, face.</summary>
   public const int EntitySurfaceSize = Vector3Size * 2 + EnumSize;

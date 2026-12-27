@@ -1,9 +1,13 @@
+using System.Numerics;
 using LostInLimbo.LevelGen.Api.Map;
+using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Rooms;
 using LostInLimbo.LevelGen.Support.Catalogs;
 using LostInLimbo.LevelGen.Tests.Helpers;
@@ -66,14 +70,14 @@ public sealed class BathroomBuilderTests
   }
 
   [Fact]
-  public void Bathroom_HasATowelRail_AndSometimesMore()
+  public void Bathroom_IsHeated_AndSometimesHasMore()
   {
     var extras = new Dictionary<string, int> { ["t.laundrybasket"] = 0, ["t.wallcabinet"] = 0, ["t.wallshelf"] = 0 };
     for (var seed = 0; seed < Seeds; seed++)
     {
       // Act: A usual bathroom.
       var run = RoomRun.Of(Bathroom, new(3, 3, 3), seed);
-      Assert.Single(run.With("t.towelrail"));
+      Assert.True(run.With(Radiators.TowelRail).Count + run.With(Radiators.BathRadiator).Count > 0, $"Seed {seed}: not heated.");
       foreach (var role in extras.Keys.ToList()) extras[role] += run.With(role).Count;
     }
 
@@ -109,6 +113,45 @@ public sealed class BathroomBuilderTests
     Assert.True(larger.Any is > rooms / 2 and < rooms * 9 / 10 && larger.Both > 0, $"Larger: {larger}.");
   }
 
+  [Fact]
+  public void NothingHangsRightOverABasketOrABath_OrBeforeAMirror()
+  {
+    var (baskets, mirrors, hung) = (0, 0, 0);
+    foreach (var size in new LilPoint[] { new(2, 2, 3), new(2, 3, 3), new(3, 3, 3) })
+      for (var seed = 0; seed < 60; seed++)
+      {
+        // Act: A furnished bathroom.
+        var run = RoomRun.Of(new BathroomBuilder(RoomTuning.Default), size, seed).AssertSound($"{size}, seed {seed}");
+        baskets += run.With("t.laundrybasket").Count;
+        mirrors += run.With("t.mirror").Count;
+        (Vector3 Min, Vector3 Max) BoxOf(LilEntity entity) => DrawnFit.DrawnBox(run.Map, entity, run.Map.EntityTypes[entity.Type], entity);
+
+        foreach (var other in run.Entities.Where(entity => entity.Kind == EnEntityKind.Prop && entity.Mount.IsWall()))
+        {
+          hung++;
+          var (min, max) = BoxOf(other);
+
+          // Assert: The 0.35 m above a basket and a bath, and the 0.3 m before a mirror, are free of what hangs on a wall.
+          foreach (var low in run.With("t.laundrybasket").Concat(run.With("t.tub")))
+          {
+            var (lowMin, lowMax) = BoxOf(low);
+            Assert.False(Overlaps(min, max, lowMin, lowMax + new Vector3(0, 0, 0.35f)), $"{size}, seed {seed}: {run.KeyOf(other)} over {run.KeyOf(low)}.");
+          }
+          foreach (var mirror in run.With("t.mirror").Where(mirror => mirror.Id != other.Id))
+          {
+            var (mirrorMin, mirrorMax) = BoxOf(mirror);
+            var front = Vector3.Transform(new Vector3(0, 0.29f, 0), mirror.Rotation);
+            Assert.False(Overlaps(min, max, Vector3.Min(mirrorMin, mirrorMin + front), Vector3.Max(mirrorMax, mirrorMax + front)),
+              $"{size}, seed {seed}: {run.KeyOf(other)} before a mirror.");
+          }
+        }
+
+        // Assert: Every sink still has its mirror.
+        Assert.True(run.With("t.mirror").Count >= run.With("t.sink").Count, $"{size}, seed {seed}: a sink without a mirror. {run.Describe()}");
+      }
+    Assert.True(baskets > 40 && mirrors > 100 && hung > 400, $"{baskets} baskets, {mirrors} mirrors, {hung} hung things.");
+  }
+
   /// <summary>Home with a much more frequent subtheme that likes luxury by a factor.</summary>
   private static ThmCatalog WithLuxury(float factor)
   {
@@ -117,6 +160,67 @@ public sealed class BathroomBuilderTests
     var subtheme = new ThmSubtheme { Weight = 100_000f, Context = new ThmContext { Prefer = new Dictionary<string, float> { ["c.luxury"] = factor } } };
     var subthemes = new Dictionary<string, ThmSubtheme>(theme.Subthemes) { ["villa"] = subtheme };
     return ThmCatalog.Create(home.Assets, home.Degeneration, [theme with { Subthemes = subthemes }]);
+  }
+
+  /// <summary>Whether two boxes share space.</summary>
+  private static bool Overlaps(Vector3 min, Vector3 max, Vector3 otherMin, Vector3 otherMax)
+  {
+    var overlap = Vector3.Min(max, otherMax) - Vector3.Max(min, otherMin);
+    return overlap.X > 0.002f && overlap.Y > 0.002f && overlap.Z > 0.002f;
+  }
+
+  [Fact]
+  public void Bathroom_SometimesHasARadiator_OnlyInAModernLook()
+  {
+    const int rooms = 150;
+    int Count(RoomBuilder builder, string era, float chance)
+    {
+      var count = 0;
+      for (var seed = 0; seed < rooms; seed++)
+      {
+        var run = RoomRun.Of(builder is ToiletBuilder ? builder : new BathroomBuilder(RoomTuning.Default with { BathRadiatorChance = chance }),
+          new(3, 3, 3), seed, era).AssertSound($"{era}, seed {seed}");
+        var radiators = run.With(Radiators.BathRadiator);
+        count += radiators.Count;
+
+        // Assert: Nothing stands or hangs right in front of one, and without one there is a towel rail.
+        Assert.True(builder is ToiletBuilder || radiators.Count == 1 || run.With(Radiators.TowelRail).Count == 1, $"{era}, seed {seed}: not heated.");
+        foreach (var radiator in radiators)
+        {
+          var (min, max) = DrawnFit.DrawnBox(run.Map, radiator, run.Map.EntityTypes[radiator.Type], radiator);
+          var front = Vector3.Transform(new Vector3(0, 0.21f, 0), radiator.Rotation);
+          (min, max) = (Vector3.Min(min, min + front), Vector3.Max(max, max + front));
+          foreach (var other in run.Entities.Where(entity => entity.Kind == EnEntityKind.Prop && entity.Id != radiator.Id))
+          {
+            var (otherMin, otherMax) = DrawnFit.DrawnBox(run.Map, other, run.Map.EntityTypes[other.Type], other);
+            Assert.False(Overlaps(min, max, otherMin, otherMax), $"{era}, seed {seed}: {run.KeyOf(other)} before the radiator.");
+          }
+        }
+      }
+      return count;
+    }
+
+    // Act: Bathrooms of each era, those that always want a radiator, and toilets.
+    var (modern, always) = (Count(Bathroom, "modern", RoomTuning.Default.BathRadiatorChance), Count(Bathroom, "modern", 1f));
+    var others = Count(Bathroom, "soviet", 1f) + Count(Bathroom, "old", 1f) + Count(new ToiletBuilder(RoomTuning.Default), "modern", 1f);
+
+    // Assert: Some modern ones have it, and nearly always there is a wall for one. Others never do.
+    Assert.True(modern is > rooms / 5 and < rooms / 2, $"Modern: {modern} of {rooms}.");
+    Assert.True(always > rooms * 8 / 10, $"Fits: {always} of {rooms}.");
+    Assert.Equal(0, others);
+  }
+
+  [Fact]
+  public void Bathroom_WithARadiator_SeldomHasATowelRailToo()
+  {
+    // Act: Modern bathrooms that want a radiator.
+    var builder = new BathroomBuilder(RoomTuning.Default with { BathRadiatorChance = 1f });
+    var runs = Enumerable.Range(0, 200).Select(seed => RoomRun.Of(builder, new(3, 3, 3), seed, "modern").AssertSound($"Seed {seed}"))
+      .Where(run => run.With(Radiators.BathRadiator).Count == 1).ToList();
+    var both = runs.Count(run => run.With(Radiators.TowelRail).Count == 1);
+
+    // Assert: Some have both, most don't.
+    Assert.True(runs.Count > 150 && both > runs.Count / 10 && both < runs.Count * 4 / 10, $"{both} of {runs.Count} have both.");
   }
 
   [Fact]

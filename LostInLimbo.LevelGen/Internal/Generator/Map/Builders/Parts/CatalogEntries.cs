@@ -34,6 +34,8 @@ internal static class CatalogEntries
       BoxMax = asset.BoxMax!.Value,
       InnerMin = asset.InnerMin,
       InnerMax = asset.InnerMax,
+      MapCollisionMin = asset.MapCollisionMin,
+      MapCollisionMax = asset.MapCollisionMax,
       Occupancy = asset.Occupancy,
       Surfaces = asset.Surfaces.Select(surface => new LilEntitySurface(surface.Min, surface.Max, surface.Face)).ToArray(),
       RestFaces = AssetRules.RestFacesOf(asset),

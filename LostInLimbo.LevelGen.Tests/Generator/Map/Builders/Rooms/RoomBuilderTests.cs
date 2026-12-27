@@ -211,6 +211,10 @@ public sealed class RoomBuilderTests
       }
   }
 
+  /// <summary>What an era has no asset for on purpose: only modern bathrooms have a radiator of their own.</summary>
+  private static string[] GapsOf(string room, string era) =>
+    room == BathroomBuilder.BuilderName && era != "modern" ? [$"Entity {Radiators.BathRadiator}"] : [];
+
   [Theory]
   [MemberData(nameof(Rooms))]
   public void Room_FarTooLarge_IsSoundAndHasEveryKind(string room)
@@ -231,7 +235,7 @@ public sealed class RoomBuilderTests
         Assert.True(run.World.Stats.FixturesLeftOut == 0, $"{what}: {run.World.Stats.FixturesLeftOut} kinds left out.");
         Assert.All(Known[room].Required, roles => Assert.True(roles.Any(role => run.With(role).Count > 0), $"{what}: none of {string.Join("/", roles)}."));
         Assert.Equal(hasPois ? types.Length : 0, run.Entities.Count(entity => entity.Kind == EnEntityKind.Poi));
-        run.Requests.AssertOnly();
+        run.Requests.AssertOnly(GapsOf(room, HomeLooks.Eras[seed % HomeLooks.Eras.Count]));
       }
   }
 
@@ -271,7 +275,7 @@ public sealed class RoomBuilderTests
         run.AssertSound(what);
         AssertFurnished(room, run, what);
         Assert.True(run.With("t.lamp").Count == 1, $"{what}: {run.With("t.lamp").Count} lamps.");
-        run.Requests.AssertOnly();
+        run.Requests.AssertOnly(GapsOf(room, era));
       }
   }
 

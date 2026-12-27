@@ -1301,6 +1301,7 @@
       "tags": ["o.home", "t.tub", "t.sanitary", "f.bathroom"],
       "boxMin": [-0.85, -0.375, 0],
       "boxMax": [0.85, 0.375, 0.55],
+      "mapCollisionMax": [0.85, 0.375, 0.9],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.enamel.white" }, { "slot": "tap", "from": "Fixed", "material": "home.mat.chrome" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.enamel.white.worn" } },
@@ -1403,6 +1404,7 @@
       "tags": ["o.home", "t.laundrybasket"],
       "boxMin": [-0.2, -0.15, 0],
       "boxMax": [0.2, 0.15, 0.55],
+      "mapCollisionMax": [0.2, 0.15, 0.9],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.wicker" }],
       "variants": [
         { "tags": ["c.modern"], "materials": { "body": "home.mat.plastic.white" } },
@@ -1430,12 +1432,30 @@
       "occupancy": "Surface",
       "mount": "Wall"
     },
+    "home.bath.radiator": {
+      "kind": "Entity",
+      "description": "Tall, narrow design radiator for bathrooms: six flat upright bars on two cross tubes, with a valve at the bottom.",
+      "topDown": "rect -0.18 0 -0.14 0.05; rect 0.14 0 0.18 0.05; rect -0.225 0.03 0.225 0.08 r0.02",
+      "tags": ["o.home", "t.radiator.bath", "c.modern"],
+      "boxMin": [-0.225, 0, -0.75],
+      "boxMax": [0.225, 0.08, 0.75],
+      "mapCollisionMax": [0.225, 0.3, 0.75],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.radiator.paint" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.radiator.paint.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.radiator.paint.worn" } }
+      ],
+      "model": "props/home/radiator_bath",
+      "occupancy": "Surface",
+      "mount": "Wall"
+    },
     "home.bath.mirror": {
       "kind": "Entity",
       "description": "Plain rectangular mirror without a frame, on small clips.",
       "tags": ["o.home", "t.mirror"],
       "boxMin": [-0.2, 0, -0.3],
       "boxMax": [0.2, 0.01, 0.3],
+      "mapCollisionMax": [0.2, 0.3, 0.3],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.mirror" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.mirror.worn" } },
@@ -1451,6 +1471,7 @@
       "tags": ["o.home", "t.mirror"],
       "boxMin": [-0.15, 0, -0.25],
       "boxMax": [0.15, 0.01, 0.25],
+      "mapCollisionMax": [0.15, 0.3, 0.25],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.mirror" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.mirror.worn" } },

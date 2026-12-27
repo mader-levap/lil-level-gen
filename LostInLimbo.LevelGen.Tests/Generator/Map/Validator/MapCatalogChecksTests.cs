@@ -272,6 +272,13 @@ public sealed class MapCatalogChecksTests
     /// <summary>The chair's type.</summary>
     private static LilEntityType TypeOf(ThemePlan plan) => plan.Map.EntityTypes[plan.Map.Entities[Chair - 1].Type];
 
+    /// <summary>Give the chair's type another box, with a map collision box as large.</summary>
+    private static void SetBox(ThemePlan plan, Vector3 min, Vector3 max)
+    {
+      var type = TypeOf(plan);
+      (type.BoxMin, type.BoxMax, type.MapCollisionMin, type.MapCollisionMax) = (min, max, min, max);
+    }
+
     [Theory]
     [InlineData("gone")]
     [InlineData(DebugKeys.Lock)]
@@ -296,10 +303,18 @@ public sealed class MapCatalogChecksTests
       // Act/Assert: Another box; another occupancy; a difference within rounding.
       AssertError(EnIssueCode.MapEntityTypeDiffers,
         Invariant($"Entity type 1 \"{DebugKeys.Chair}\" has the box {min}..{higher}, its asset {min}..{max}."),
-        plan => TypeOf(plan).BoxMax = higher);
+        plan => SetBox(plan, min, higher));
       AssertError(EnIssueCode.MapEntityTypeDiffers, $"Entity type 1 \"{DebugKeys.Chair}\" has occupancy Surface, its asset Body.",
         plan => TypeOf(plan).Occupancy = EnOccupancy.Surface);
       AssertIssues(plan => TypeOf(plan).BoxMax = max with { Z = max.Z + 0.0005f }, null);
+
+      // Act/Assert: The right box, but another map collision box, at either corner.
+      AssertError(EnIssueCode.MapEntityTypeDiffers,
+        Invariant($"Entity type 1 \"{DebugKeys.Chair}\" has the map collision box {min}..{higher}, its asset {min}..{max}."),
+        plan => TypeOf(plan).MapCollisionMax = higher);
+      AssertError(EnIssueCode.MapEntityTypeDiffers,
+        Invariant($"Entity type 1 \"{DebugKeys.Chair}\" has the map collision box {min - Vector3.UnitZ}..{max}, its asset {min}..{max}."),
+        plan => TypeOf(plan).MapCollisionMin = min - Vector3.UnitZ);
 
       // Act/Assert: Either corner, on every axis; a lower bottom would reach through the floor, which is another error.
       foreach (var step in new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ })
@@ -307,11 +322,11 @@ public sealed class MapCatalogChecksTests
         var (low, high) = (min - 0.1f * step, max + 0.1f * step);
         AssertError(EnIssueCode.MapEntityTypeDiffers,
           Invariant($"Entity type 1 \"{DebugKeys.Chair}\" has the box {min}..{high}, its asset {min}..{max}."),
-          plan => TypeOf(plan).BoxMax = high);
+          plan => SetBox(plan, min, high));
         if (step == Vector3.UnitZ) continue;
         AssertError(EnIssueCode.MapEntityTypeDiffers,
           Invariant($"Entity type 1 \"{DebugKeys.Chair}\" has the box {low}..{max}, its asset {min}..{max}."),
-          plan => TypeOf(plan).BoxMin = low);
+          plan => SetBox(plan, low, max));
       }
     }
 

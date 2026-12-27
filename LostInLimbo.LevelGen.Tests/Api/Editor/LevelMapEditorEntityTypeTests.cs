@@ -38,6 +38,7 @@ public sealed class LevelMapEditorEntityTypeTests
       var expected = new LilEntityType
       {
         Id = 1, Key = editor.Intern(Lamp.Key), BoxMin = Lamp.BoxMin, BoxMax = Lamp.BoxMax, InnerMin = Lamp.BoxMin, InnerMax = Lamp.BoxMax,
+        MapCollisionMin = Lamp.BoxMin, MapCollisionMax = Lamp.BoxMax,
         Occupancy = EnOccupancy.Body, RestFaces = EnRestFaces.Bottom,
       };
       Assert.Equal(expected, editor.Map.EntityTypes[index]);
@@ -57,6 +58,19 @@ public sealed class LevelMapEditorEntityTypeTests
       // Assert: The inner box is stored as given.
       var entry = editor.Map.EntityTypes[index];
       Assert.True(entry.InnerMin == innerMin && entry.InnerMax == innerMax, $"Inner box {entry.InnerMin}..{entry.InnerMax}.");
+    }
+
+    [Fact]
+    public void AddEntityType_WithOneCornerOfAMapCollisionBox_TakesTheOtherFromTheBox()
+    {
+      // Act: Add the lamp with room above it.
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      var above = Lamp.BoxMax + new Vector3(0f, 0f, 0.4f);
+      var index = editor.AddEntityType(Lamp with { MapCollisionMax = above });
+
+      // Assert: The given corner, and that of the box.
+      var entry = editor.Map.EntityTypes[index];
+      Assert.True(entry.MapCollisionMin == Lamp.BoxMin && entry.MapCollisionMax == above, $"{entry.MapCollisionMin}..{entry.MapCollisionMax}.");
     }
 
     [Fact]
@@ -84,6 +98,8 @@ public sealed class LevelMapEditorEntityTypeTests
       Lamp with { Occupancy = EnOccupancy.Surface | EnOccupancy.Body },
       Lamp with { RestFaces = EnRestFaces.Bottom | EnRestFaces.Top },
       Lamp with { InnerMin = new Vector3(-0.1f, -0.2f, 0f) },
+      Lamp with { MapCollisionMin = new Vector3(-0.3f, -0.2f, 0f) },
+      Lamp with { MapCollisionMax = new Vector3(0.2f, 0.2f, 1.9f) },
       Lamp with { Surfaces = [new LilEntitySurface(new Vector3(-0.2f, -0.2f, 1.7f), new Vector3(0.2f, 0.2f, 1.7f))] },
     };
 
@@ -143,6 +159,11 @@ public sealed class LevelMapEditorEntityTypeTests
       Lamp with { Occupancy = (EnOccupancy)0x80 },
       Lamp with { Occupancy = EnOccupancy.Exact },
       Lamp with { Occupancy = EnOccupancy.Exact | EnOccupancy.Body | EnOccupancy.Surface },
+      Lamp with { MapCollisionMin = new Vector3(float.NaN, -0.2f, 0f) },                     // map collision not finite
+      Lamp with { MapCollisionMin = new Vector3(-0.1f, -0.2f, 0f) },                         // map collision smaller than the box on X
+      Lamp with { MapCollisionMax = new Vector3(0.2f, 0.1f, 1.7f) },                         // map collision smaller than the box on Y
+      Lamp with { MapCollisionMin = new Vector3(-0.2f, -1.3f, 0f) },                         // map collision more than 1 m past the box
+      Lamp with { MapCollisionMax = new Vector3(0.2f, 0.2f, 2.8f) },                         // map collision more than 1 m above the box
       Lamp with { InnerMin = new Vector3(float.NaN, -0.2f, 0f) },                            // inner not finite
       Lamp with { InnerMin = new Vector3(0.1f, -0.2f, 0f), InnerMax = new Vector3(-0.1f, 0.2f, 1.7f) }, // inner inverted on X
       Lamp with { InnerMin = new Vector3(-0.3f, -0.2f, 0f) },                                 // inner outside the box on X

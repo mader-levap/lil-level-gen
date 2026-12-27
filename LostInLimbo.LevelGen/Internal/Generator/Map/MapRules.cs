@@ -489,6 +489,38 @@ internal static class MapRules
       && IsWithin(innerMin, boxMin, boxMax) && IsWithin(innerMax, boxMin, boxMax);
   }
 
+  /// <summary>How far a map collision box may reach past the box on each side, meters: a cell, as far as overlaps are searched.</summary>
+  public const float MaxMapCollisionReach = 1f;
+
+  /// <summary>
+  /// Whether an entity type's map collision box is valid: zero on entry 0; otherwise finite corners, holding the type's box and
+  /// reaching at most <see cref="MaxMapCollisionReach"/> past it on each side (within <see cref="MapTolerances.PositionEpsilon"/>).
+  /// </summary>
+  /// <param name="boxMin">Minimum corner of the type's box.</param>
+  /// <param name="boxMax">Maximum corner of the type's box.</param>
+  /// <param name="collisionMin">Minimum corner of the map collision box.</param>
+  /// <param name="collisionMax">Maximum corner of the map collision box.</param>
+  /// <param name="isEntryZero">Whether the entity type is entry 0.</param>
+  /// <returns><see langword="true"/> when the map collision box is valid.</returns>
+  public static bool IsValidMapCollisionBox(Vector3 boxMin, Vector3 boxMax, Vector3 collisionMin, Vector3 collisionMax, bool isEntryZero)
+  {
+    if (isEntryZero) return collisionMin == Vector3.Zero && collisionMax == Vector3.Zero;
+    var reach = new Vector3(MaxMapCollisionReach);
+    return IsFinite(collisionMin) && IsFinite(collisionMax)
+      && IsWithin(collisionMin, boxMin - reach, boxMin) && IsWithin(collisionMax, boxMax, boxMax + reach);
+  }
+
+  /// <summary>An entity type's map collision box; its box when it needs no more, or when the map collision box is invalid (a broken map).</summary>
+  /// <param name="type">The entity type.</param>
+  /// <returns>The corners in the local frame, meters, and whether the box is larger than the type's own.</returns>
+  public static (Vector3 Min, Vector3 Max, bool IsLarger) MapCollisionBoxOf(LilEntityType type)
+  {
+    var (min, max) = (type.MapCollisionMin, type.MapCollisionMax);
+    return (min != type.BoxMin || max != type.BoxMax) && IsValidMapCollisionBox(type.BoxMin, type.BoxMax, min, max, isEntryZero: false)
+      ? (Vector3.Min(min, type.BoxMin), Vector3.Max(max, type.BoxMax), true)
+      : (type.BoxMin, type.BoxMax, false);
+  }
+
   /// <summary>
   /// Whether a feature's outer box is valid: finite corners, a positive extent on every axis, within
   /// <c>[0, box size]</c>, and filling the box where the kind needs it: every kind in height (its floors decide it),

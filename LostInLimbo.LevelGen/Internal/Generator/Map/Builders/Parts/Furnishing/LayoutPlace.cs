@@ -45,6 +45,12 @@ internal sealed class LayoutPlace
   /// <summary>Where it is drawn, seen from above, meters.</summary>
   public (Vector2 Min, Vector2 Max) Drawn { get; }
 
+  /// <summary>
+  /// The space it takes from other items, seen from above, meters: its map collision box where it is drawn. Their heights don't count
+  /// here, so two items may be kept apart that the map would take.
+  /// </summary>
+  private readonly (Vector2 Min, Vector2 Max) _taken;
+
   /// <summary>Put an item against a wall.</summary>
   /// <param name="item">The item.</param>
   /// <param name="wall">Side of the cells the wall is on.</param>
@@ -65,6 +71,9 @@ internal sealed class LayoutPlace
     Anchor = new LilPoint((int)MathF.Floor(middle.X), (int)MathF.Floor(middle.Y), floor);
     Drawn = (min + ToPlane(inward) * wallDepth, max + ToPlane(inward) * wallDepth);
 
+    var (takenMin, takenMax) = World(item.MapCollisionMin, item.MapCollisionMax);
+    _taken = (takenMin + ToPlane(inward) * wallDepth, takenMax + ToPlane(inward) * wallDepth);
+
     var front = new List<LilPoint>();
     foreach (var clearance in item.Clearances)
     {
@@ -83,11 +92,11 @@ internal sealed class LayoutPlace
   }
 
   /// <summary>
-  /// Whether two items can stand beside each other: their drawn boxes don't overlap, and neither stands in what the other keeps clear.
+  /// Whether two items can stand beside each other: the spaces they take don't overlap, and neither stands in what the other keeps clear.
   /// </summary>
   /// <param name="other">The other place.</param>
   /// <returns>True when both fit.</returns>
-  public bool FitsBeside(LayoutPlace other) => !Overlaps(Drawn, other.Drawn) && !StandsInFrontOf(other) && !other.StandsInFrontOf(this);
+  public bool FitsBeside(LayoutPlace other) => !Overlaps(_taken, other._taken) && !StandsInFrontOf(other) && !other.StandsInFrontOf(this);
 
   /// <summary>
   /// Whether it stands in a cell another one keeps clear, or is drawn into the box kept clear there. The map judges what is drawn

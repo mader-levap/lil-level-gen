@@ -16,6 +16,8 @@ public sealed class AssetFieldsTests
   private static readonly Dictionary<string, (Func<ThmAsset, ThmAsset> Set, EnThmAssetKind[] Kinds)> Fields = new()
   {
     ["Occupancy"] = (asset => asset with { Occupancy = EnOccupancy.Body }, [Entity]),
+    ["MapCollisionMin"] = (asset => asset with { MapCollisionMin = Vector3.Zero }, [Entity]),
+    ["MapCollisionMax"] = (asset => asset with { MapCollisionMax = Vector3.Zero }, [Entity]),
     ["InnerMin"] = (asset => asset with { InnerMin = Vector3.Zero }, [Entity]),
     ["InnerMax"] = (asset => asset with { InnerMax = Vector3.One }, [Entity]),
     ["Surfaces"] = (asset => asset with { Surfaces = [new ThmSurface { Max = Vector3.One }] }, [Entity]),

@@ -37,6 +37,18 @@ public sealed record LilEntityTypeSpec
   /// <summary>Maximum corner of the inner box (see <see cref="InnerMin"/>); null means <see cref="BoxMax"/>.</summary>
   public Vector3? InnerMax { get; init; }
 
+  /// <summary>
+  /// Minimum corner of the map collision box (the space other things leave free), meters, relative to the pivot; finite, at most
+  /// <see cref="BoxMin"/> and at most 1 m below it on every axis. Null means <see cref="BoxMin"/>. Only for placing things in the
+  /// map, not the collision of the model.
+  /// </summary>
+  public Vector3? MapCollisionMin { get; init; }
+
+  /// <summary>
+  /// Maximum corner of the map collision box (see <see cref="MapCollisionMin"/>); at least <see cref="BoxMax"/>, which null means.
+  /// </summary>
+  public Vector3? MapCollisionMax { get; init; }
+
   /// <summary>Slots the entity claims; only defined flags.</summary>
   public EnOccupancy Occupancy { get; init; }
 

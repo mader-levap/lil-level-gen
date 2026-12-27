@@ -116,7 +116,7 @@ public sealed class MapSerializationTests
     var writtenTypes = Math.Min(entityTypeCount, LilMap.MaxTableCount + 1);
     for (var index = 0; index < writtenTypes; index++)
     {
-      for (var component = 0; component < 12; component++) writer.Write(0f); // box min, box max, inner min, inner max
+      for (var component = 0; component < 18; component++) writer.Write(0f); // box, inner box, map collision box: min, max
       writer.Write(occupancy);
       writer.Write((byte)0); // rest faces
       writer.Write(index + 1);
@@ -266,6 +266,9 @@ public sealed class MapSerializationTests
       Assert.True(loaded.Features.Any(feature => feature.OuterMin == new Vector3(0f, 0.05f, 0f) && feature.OuterMax == new Vector3(2f, 0.95f, 2f)),
         "The stairs' outer box must survive.");
       Assert.True(loaded.EntityTypes.Any(type => type.InnerMax == new Vector3(0.04f, 0.04f, 0.1f)), "The cup's inner box must survive.");
+      Assert.True(loaded.EntityTypes.Any(type => type.MapCollisionMin == new Vector3(-0.05f, -0.06f, 0f)
+        && type.MapCollisionMax == new Vector3(0.07f, 0.05f, 0.15f)),
+        "The cup's map collision box must survive.");
     }
 
     [Fact]

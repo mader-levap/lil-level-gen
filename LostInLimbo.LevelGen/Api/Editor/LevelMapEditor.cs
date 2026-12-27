@@ -243,12 +243,13 @@ public sealed partial class LevelMapEditor
   /// The key is empty or has broken Unicode (an unpaired surrogate or U+FFFE), an occupancy bit is undefined, or the
   /// box is invalid: a corner not finite or outside the coordinate limits, <c>BoxMin</c> above <c>BoxMax</c> on an
   /// axis, or a <see cref="EnOccupancy.Body"/> box without a positive extent on every axis; the inner box (when given)
-  /// has a corner not finite, min above max on an axis, or a corner outside the box; the surfaces are null or invalid
+  /// has a corner not finite, min above max on an axis, or a corner outside the box; the map collision box (when given) has a corner
+  /// not finite, doesn't hold the box, or reaches more than 1 m past it; the surfaces are null or invalid
   /// (a corner not finite or outside the coordinate limits, min above max on an axis, an empty standing area, outside
   /// the box, or on a type without <see cref="EnOccupancy.Body"/>); a rest-face bit is undefined.
   /// </exception>
   /// <exception cref="InvalidOperationException">
-  /// The key exists with different fields (box, inner box, occupancy, surfaces or rest faces), or the table already
+  /// The key exists with different fields (box, inner box, map collision box, occupancy, surfaces or rest faces), or the table already
   /// holds <see cref="LilMap.MaxTableCount"/> entries.
   /// </exception>
   public ushort AddEntityType(LilEntityTypeSpec spec)
@@ -270,6 +271,13 @@ public sealed partial class LevelMapEditor
         Invariant($"Entity type inner box {innerMin}..{innerMax} is invalid: corners must be finite, min at most max on every axis, and within the box ") +
           Invariant($"{spec.BoxMin}..{spec.BoxMax}."),
         nameof(spec));
+    var collisionMin = spec.MapCollisionMin ?? spec.BoxMin;
+    var collisionMax = spec.MapCollisionMax ?? spec.BoxMax;
+    if (!MapRules.IsValidMapCollisionBox(spec.BoxMin, spec.BoxMax, collisionMin, collisionMax, isEntryZero: false))
+      throw new ArgumentException(
+        Invariant($"Entity type map collision box {collisionMin}..{collisionMax} is invalid: corners must be finite, hold the box ") +
+          Invariant($"{spec.BoxMin}..{spec.BoxMax} and reach at most {MapRules.MaxMapCollisionReach} m past it."),
+        nameof(spec));
     if (spec.Surfaces is null) throw new ArgumentException("Surfaces is null; use an empty list for none.", nameof(spec));
     if (StackingRules.TypeProblem(spec.BoxMin, spec.BoxMax, spec.Occupancy, spec.Surfaces, spec.RestFaces, isEntryZero: false) is { } problem)
       throw new ArgumentException($"Entity type \"{spec.Key}\" has invalid stacking data: {problem}.", nameof(spec));
@@ -278,12 +286,14 @@ public sealed partial class LevelMapEditor
     {
       var entry = Map.EntityTypes[existing];
       if (entry.BoxMin.Equals(spec.BoxMin) && entry.BoxMax.Equals(spec.BoxMax) && entry.InnerMin.Equals(innerMin)
-        && entry.InnerMax.Equals(innerMax) && entry.Occupancy == spec.Occupancy
+        && entry.InnerMax.Equals(innerMax) && entry.MapCollisionMin.Equals(collisionMin) && entry.MapCollisionMax.Equals(collisionMax)
+        && entry.Occupancy == spec.Occupancy
         && entry.RestFaces == spec.RestFaces && entry.Surfaces.SequenceEqual(spec.Surfaces))
         return existing;
       throw new InvalidOperationException(
         Invariant($"Entity type \"{spec.Key}\" already exists with different fields (box {entry.BoxMin}..{entry.BoxMax}, ") +
-          Invariant($"inner {entry.InnerMin}..{entry.InnerMax}, occupancy {entry.Occupancy}, {entry.Surfaces.Count} surface(s), rest faces {entry.RestFaces})."));
+          Invariant($"inner {entry.InnerMin}..{entry.InnerMax}, map collision {entry.MapCollisionMin}..{entry.MapCollisionMax}, ") +
+          Invariant($"occupancy {entry.Occupancy}, {entry.Surfaces.Count} surface(s), rest faces {entry.RestFaces})."));
     }
 
     CheckTableRoom(Map.EntityTypes.Count, "entity type");
@@ -291,7 +301,8 @@ public sealed partial class LevelMapEditor
     var key = Intern(spec.Key);
     Map.EntityTypes.Add(new LilEntityType
     {
-      Id = index, Key = key, BoxMin = spec.BoxMin, BoxMax = spec.BoxMax, InnerMin = innerMin, InnerMax = innerMax, Occupancy = spec.Occupancy,
+      Id = index, Key = key, BoxMin = spec.BoxMin, BoxMax = spec.BoxMax, InnerMin = innerMin, InnerMax = innerMax,
+      MapCollisionMin = collisionMin, MapCollisionMax = collisionMax, Occupancy = spec.Occupancy,
       Surfaces = [.. spec.Surfaces], RestFaces = spec.RestFaces,
     });
     _entityTypesByKey.Add(spec.Key, index);

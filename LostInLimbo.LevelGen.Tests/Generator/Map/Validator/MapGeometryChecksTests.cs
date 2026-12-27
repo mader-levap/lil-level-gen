@@ -225,6 +225,33 @@ public sealed class MapGeometryChecksTests
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityTypeBoxInvalid, LilIssueSubject.EntityType(index));
     }
 
+    /// <summary>Bad map collision boxes: the entry's index and the corners.</summary>
+    public static TheoryData<int, Vector3, Vector3> InvalidEntityTypeMapCollisionBoxes => new()
+    {
+      { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, float.NaN) },              // not finite
+      { 1, new Vector3(-0.2f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.5f) },                    // smaller than the box on X
+      { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 1.6f) },                   // more than 1 m above it
+      { 0, new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, 0.1f) },                                 // entry 0 not zero
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidEntityTypeMapCollisionBoxes))]
+    public void EntityTypeMapCollisionBoxInvalid_IsReported(int index, Vector3 collisionMin, Vector3 collisionMax)
+    {
+      // Arrange: A valid 0.5 × 0.5 × 0.5 m body box (entry 0: its zero box) with a bad map collision box.
+      var map = Annexed.Create();
+      var entry = map.EntityTypes[index];
+      if (index != 0)
+      {
+        (entry.BoxMin, entry.BoxMax, entry.Occupancy) = (new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.5f), EnOccupancy.Body);
+        (entry.InnerMin, entry.InnerMax) = (entry.BoxMin, entry.BoxMax);
+      }
+      (entry.MapCollisionMin, entry.MapCollisionMax) = (collisionMin, collisionMax);
+
+      // Act/Assert: Reported as a bad box.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityTypeBoxInvalid, LilIssueSubject.EntityType(index));
+    }
+
     [Theory]
     [InlineData(1, (EnOccupancy)0x80)]
     [InlineData(0, EnOccupancy.Surface)]
@@ -250,7 +277,8 @@ public sealed class MapGeometryChecksTests
       map.Strings.Add("decal");
       map.EntityTypes.Add(new LilEntityType
       {
-        Id = 2, Key = map.Strings.Count - 1, BoxMin = new Vector3(-0.5f, -0.5f, 0), BoxMax = new Vector3(0.5f, 0.5f, 0), Occupancy = EnOccupancy.Surface,
+        Id = 2, Key = map.Strings.Count - 1, BoxMin = new Vector3(-0.5f, -0.5f, 0), BoxMax = new Vector3(0.5f, 0.5f, 0),
+        MapCollisionMin = new Vector3(-0.5f, -0.5f, 0), MapCollisionMax = new Vector3(0.5f, 0.5f, 0), Occupancy = EnOccupancy.Surface,
       });
       map.Strings.Add("marker");
       map.EntityTypes.Add(new LilEntityType { Id = 3, Key = map.Strings.Count - 1 });

@@ -14,7 +14,7 @@ Marks in the tables:
 Every tag has its namespace, one letter and a dot (04, Glossary, Tags; feedback F11), so no tag means two things. `storage` used to be both what a thing is and where it belongs; now it is `t.storage` and `f.storage`.
 
 - **`t.` what it is:** `t.furniture`, `t.fixture` (built in, plumbed or wired: sinks, toilets, kitchen units, boilers), `t.appliance`, `t.seat`, `t.table`, `t.bed`, `t.storage`, `t.lamp`, `t.decor`, `t.clutter`, `t.tabletop` (small enough to stand on furniture), `t.door`, `t.window`.
-  - **Roles** *(2026-12-26)*: a sub-builder never names an asset, it asks for a role by tag, and the broad tags above can't tell a sink from a toilet. So every thing that a sub-builder asks for has a tag of its own beside them: `t.toilet`, `t.sink`, `t.tub`, `t.shower`, `t.bidet`, `t.washingmachine`, `t.stove`, `t.fridge`, `t.counter`, `t.wallunit`, `t.hood`, `t.kitchenette` (sink and hotplate in one piece), `t.bed`, `t.nightstand`, `t.wardrobe`, `t.dresser`, `t.sofa`, `t.tv`, `t.tvstand`, `t.shelf`, `t.desk`, `t.chair`, `t.mirror`, `t.radiator`, `t.towelrail`, `t.plant`, `t.vase`, `t.picture`, `t.clock`, `t.rug`, `t.doormat`, and for lamps `t.lamp.ceiling`, `t.lamp.wall`, `t.lamp.floor`, `t.lamp.table`. The list grows with the builders; a test checks that each role asked for has an asset.
+  - **Roles** *(2026-12-26)*: a sub-builder never names an asset, it asks for a role by tag, and the broad tags above can't tell a sink from a toilet. So every thing that a sub-builder asks for has a tag of its own beside them: `t.toilet`, `t.sink`, `t.tub`, `t.shower`, `t.bidet`, `t.washingmachine`, `t.stove`, `t.fridge`, `t.counter`, `t.wallunit`, `t.hood`, `t.kitchenette` (sink and hotplate in one piece), `t.bed`, `t.nightstand`, `t.wardrobe`, `t.dresser`, `t.sofa`, `t.tv`, `t.tvstand`, `t.shelf`, `t.desk`, `t.chair`, `t.mirror`, `t.radiator`, `t.radiator.bath`, `t.towelrail`, `t.plant`, `t.vase`, `t.picture`, `t.clock`, `t.rug`, `t.doormat`, and for lamps `t.lamp.ceiling`, `t.lamp.wall`, `t.lamp.floor`, `t.lamp.table`. The list grows with the builders; a test checks that each role asked for has an asset.
   - **Openings and dressing** *(P1.2)*: `t.door.interior`, `t.door.bathroom`, `t.window.narrow`, `t.window.large`, `t.window.small`, `t.window.high` *(2026-12-27)*, `t.curtains`, `t.blinds` (also the roller blind); `t.door.low` for the doors of low walls *(P4.1)*.
   - **Materials** *(P1.2)*: which surface a finish is for: `t.wall`, `t.floor`, `t.ceiling`, `t.facade`, `t.roof`, `t.underside`, `t.mass`, `t.railing`. Without them, a builder that asks for a wall finish could get a floor. Beside it what it is: `t.paint`, `t.wallpaper`, `t.tile`, `t.dado`, `t.wood`, `t.panelling`, `t.brick`, `t.concrete`, `t.lino`, `t.carpet`, `t.terrazzo`, `t.planks`, `t.plaster`, `t.render`, `t.earth`, `t.metal`. Materials that only models use have none of these.
 - **`c.` character:** `c.cheap`, `c.luxury`, `c.modern`, `c.soviet`, `c.old`, `c.rustic`, `c.unfinished` (left bare where others lay a floor covering; only `era = soviet` admits it).
@@ -328,19 +328,20 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 | `home.bath.sink` | 0.6 × 0.45 × 0.85 | C, S | mirror above (M: Wall) |
 | `home.bath.sink.cabinet` | 0.6 × 0.45 × 0.85 | C, S | `modern`; the same with a cabinet below |
 | `home.bath.handbasin` | 0.36 × 0.3 × 0.8 | C | WC; so narrow because toilet and basin must fit side by side into 0.79 m |
-| `home.bath.tub` | 0.75 × 1.7 × 0.55 | C | needs 2 cells of length; its rim is too narrow for a surface |
+| `home.bath.tub` | 0.75 × 1.7 × 0.55 | C | map collision 0.35 m higher; needs 2 cells of length; its rim is too narrow for a surface |
 | `home.bath.tub.freestanding` | 0.8 × 1.7 × 0.6 | C | mansion (P10.1) |
 | `home.bath.shower.tray` + `.screen` / `.curtain` | 0.8 × 0.8 | C | `ShowerSet` |
 | `home.bath.shower.cabin` | 0.9 × 0.9 × 2.0 | C | modern |
 | `home.bath.washingmachine` | 0.6 × 0.6 × 0.85 | C, S | in the room with `m.washing` |
 | `home.bath.towelrail` | 0.5 × 0.1 × 0.8 | M: Wall, Surface | doubles as a radiator |
-| `home.bath.mirror` | 0.4 × 0.01 × 0.6 | M: Wall, Surface | over a sink |
-| `home.bath.mirror.narrow` | 0.3 × 0.01 × 0.5 | M: Wall, Surface | where the other one doesn't fit |
+| `home.bath.radiator` | 0.45 × 0.08 × 1.5 | M: Wall, Surface | `t.radiator.bath`, modern; sometimes, mostly instead of the towel rail; map collision 0.3 m deep, so nothing stands right before it *(2026-12-27)* |
+| `home.bath.mirror` | 0.4 × 0.01 × 0.6 | M: Wall, Surface | over a sink; map collision 0.3 m deep, so nothing hangs over it |
+| `home.bath.mirror.narrow` | 0.3 × 0.01 × 0.5 | M: Wall, Surface | where the other one doesn't fit; map collision as above |
 | `home.bath.mirror.large` | 1.8 × 0.04 × 1.8 | M: Wall, Surface | `t.mirror.large`, `c.luxury`; on a free wall, never over a sink *(2026-12-27)* |
 | `home.bath.wallcabinet` | 0.4 × 0.15 × 0.5 | M: Wall | |
 | `home.bath.wallshelf` | 0.5 × 0.18 × 0.2 | M: Wall | |
 | `home.bath.paperholder` | 0.14 × 0.12 × 0.14 | M: Wall, Surface | near the toilet |
-| `home.bath.laundrybasket` | 0.4 × 0.3 × 0.55 | | |
+| `home.bath.laundrybasket` | 0.4 × 0.3 × 0.55 | | map collision 0.35 m higher, to open the lid |
 | `home.bath.mat`, `.mat.round` | 0.7 × 0.44, 0.5 × 0.5 × 0.01 | Surface | `t.mat.bath`: in front of a bath or shower *(2026-12-27)* |
 | `home.bath.mat.toilet`, `.mat.toilet.narrow` | 0.5 × 0.5, 0.4 × 0.5 × 0.01 | Surface | `t.mat.toilet`: around the foot of a toilet; its pivot lies under the toilet's front edge *(2026-12-27)* |
 | `home.bath.bidet` | 0.4 × 0.6 × 0.4 | C | included only for `mansion` (P10.1) |
@@ -431,7 +432,7 @@ Other POI assets:
 | Step | Adds |
 |---|---|
 | P1.2 *(built)* | structure pieces, materials, graph markers, interior and bathroom doors, three windows with curtains and blinds |
-| P2.1 *(built)* | towel rails, radiators, lamps, contents of bathroom and WC, the bathroom's window under the ceiling |
+| P2.1 *(built)* | towel rails, radiators (also the one for bathrooms), lamps, contents of bathroom and WC, the bathroom's window under the ceiling |
 | P2.3 | contents of kitchen and bedroom, decor and clutter |
 | P2.4 | contents of living room and hall, doormats, the one-piece kitchenette of a bedsit |
 | P3 | contents of the other rooms of a block, also of the lobby and public corridors |

@@ -53,7 +53,6 @@ internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
   protected override void Furnish(PlacementPlanner planner)
   {
     BathroomFixtures.HangMirrors(planner); // before anything else takes the wall over a sink
-    Radiators.PlaceTowelRail(planner);
     if (planner.Brief.Tags.Contains(WashingTag)) PlaceAtWall(planner, BathroomFixtures.WashingMachine);
   }
 
@@ -61,13 +60,21 @@ internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
   protected override void Complete(PlacementPlanner planner)
   {
     BathroomFixtures.HangPaper(planner);
-    BathroomFixtures.HangLargeMirror(planner); // before small things take the walls
     var random = planner.Random;
+    Heat(planner);
+    BathroomFixtures.HangLargeMirror(planner); // before small things take the walls
     if (random.NextBool(Tuning.ExtraChance)) BathroomFixtures.HangCabinet(planner);
     if (random.NextBool(Tuning.ExtraChance)) PlaceAtWall(planner, LaundryBasket);
     if (random.NextBool(Tuning.ExtraChance)) BathroomFixtures.HangAnywhere(planner, isShelf: true);
     if (random.NextBool(Tuning.MatChance)) BathroomMats.LayAtToilets(planner);
     if (random.NextBool(Tuning.MatChance)) BathroomMats.LayAtBath(planner);
+  }
+
+  /// <summary>Hang a radiator or a towel rail, seldom both. Without a radiator there is always a rail, if a wall has room for it.</summary>
+  private void Heat(PlacementPlanner planner)
+  {
+    var hasRadiator = planner.Random.NextBool(Tuning.BathRadiatorChance) && Radiators.PlaceBathRadiator(planner) is not null;
+    if (!hasRadiator || planner.Random.NextBool(Tuning.TowelRailBesideRadiatorChance)) Radiators.PlaceTowelRail(planner);
   }
 
   /// <summary>Place one piece of furniture of a role, if it fits.</summary>

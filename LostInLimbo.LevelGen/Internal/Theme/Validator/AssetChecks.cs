@@ -202,6 +202,9 @@ internal static class AssetChecks
       checks.Error(EnIssueCode.CatalogAssetFieldNotAllowed, path, "Occupancy Exact is only for reservations.");
     if (!MapRules.IsValidInnerBox(min, max, asset.InnerMin ?? min, asset.InnerMax ?? max, isEntryZero: false))
       checks.Error(EnIssueCode.CatalogAssetBoxInvalid, path, "the inner box needs finite corners in ascending order, within the box.");
+    if (!MapRules.IsValidMapCollisionBox(min, max, asset.MapCollisionMin ?? min, asset.MapCollisionMax ?? max, isEntryZero: false))
+      checks.Error(EnIssueCode.CatalogAssetBoxInvalid, path,
+        Text($"the map collision box needs finite corners, must hold the box and may reach at most {MapRules.MaxMapCollisionReach} m past it."));
     CheckSurfaces(checks, path, asset, min, max);
     CheckClearances(checks, path, asset, min, max);
   }

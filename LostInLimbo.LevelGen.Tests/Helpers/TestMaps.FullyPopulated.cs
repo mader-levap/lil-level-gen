@@ -199,6 +199,7 @@ internal static partial class TestMaps
       {
         Key = "prop.cup", BoxMin = new Vector3(-0.05f, -0.05f, 0f), BoxMax = new Vector3(0.05f, 0.05f, 0.1f), Occupancy = EnOccupancy.Body,
         InnerMin = new Vector3(-0.04f, -0.04f, 0f), InnerMax = new Vector3(0.04f, 0.04f, 0.1f),
+        MapCollisionMin = new Vector3(-0.05f, -0.06f, 0f), MapCollisionMax = new Vector3(0.07f, 0.05f, 0.15f),
         RestFaces = EnRestFaces.Bottom | EnRestFaces.Top,
       });
       editor.AddEntity(new LilEntitySpec

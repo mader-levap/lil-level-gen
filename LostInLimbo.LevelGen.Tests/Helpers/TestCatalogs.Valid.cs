@@ -119,6 +119,7 @@ internal static partial class TestCatalogs
       ["shelf"] = Box("t.storage") with
       {
         InnerMin = new Vector3(-0.4f, 0f, 0f), InnerMax = new Vector3(0.4f, 0.4f, 1f),
+        MapCollisionMin = new Vector3(-0.6f, 0f, 0f), MapCollisionMax = new Vector3(0.6f, 0.7f, 1.3f),
         Surfaces = [new ThmSurface { Min = new Vector3(-0.4f, 0f, 1f), Max = new Vector3(0.4f, 0.4f, 1f) }],
       },
       ["book"] = Box("t.book") with

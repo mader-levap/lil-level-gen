@@ -11,6 +11,7 @@ public sealed class LilEntityTypeTests
   private static LilEntityType Crate() => new()
   {
     Id = 1, Key = 2, BoxMin = -Vector3.One, BoxMax = Vector3.One, InnerMin = -Vector3.One / 2, InnerMax = Vector3.One / 2,
+    MapCollisionMin = -Vector3.One, MapCollisionMax = 1.5f * Vector3.One,
     Occupancy = EnOccupancy.Body, RestFaces = EnRestFaces.Bottom, Surfaces = [Top(1f)],
   };
 
@@ -26,6 +27,8 @@ public sealed class LilEntityTypeTests
     (nameof(LilEntityType.BoxMax), Crate() with { BoxMax = 2 * Vector3.One }),
     (nameof(LilEntityType.InnerMin), Crate() with { InnerMin = Vector3.Zero }),
     (nameof(LilEntityType.InnerMax), Crate() with { InnerMax = Vector3.Zero }),
+    (nameof(LilEntityType.MapCollisionMin), Crate() with { MapCollisionMin = -1.5f * Vector3.One }),
+    (nameof(LilEntityType.MapCollisionMax), Crate() with { MapCollisionMax = Vector3.One }),
     (nameof(LilEntityType.Occupancy), Crate() with { Occupancy = EnOccupancy.Body | EnOccupancy.Surface }),
     (nameof(LilEntityType.RestFaces), Crate() with { RestFaces = EnRestFaces.Top }),
     ("another surface", Crate() with { Surfaces = [Top(0.5f)] }),

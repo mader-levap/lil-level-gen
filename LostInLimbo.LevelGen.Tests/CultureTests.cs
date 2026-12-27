@@ -56,6 +56,7 @@ public sealed class CultureTests
     ["boundary thickness"] = map => map.BoundaryTypes[1].Thickness = 1.5f,
     ["entity type box"] = map => map.EntityTypes[1].BoxMin = new Vector3(5.5f, 0f, 0f),
     ["entity type inner box"] = map => map.EntityTypes[1].InnerMin = new Vector3(-5.5f, 0f, 0f),
+    ["entity type map collision box"] = map => map.EntityTypes[1].MapCollisionMin = new Vector3(-5.5f, 0f, 0f),
     ["inset"] = map => map.Openings.First(opening => !opening.Removed).Inset = new LilInset(-0.5f, 0f, 0f, 0f),
     ["frame protrusion"] = map => map.Openings.First(opening => !opening.Removed).FrameProtrusion = 5.5f,
     ["dressing depth"] = map => map.Openings.First(opening => !opening.Removed && opening.DressingFront != 0).DressingFrontDepth = 5.5f,

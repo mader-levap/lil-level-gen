@@ -34,12 +34,25 @@ internal readonly struct OrientedBox
   /// <param name="entity">The entity; finite position and unit rotation.</param>
   /// <param name="type">Its entity type.</param>
   /// <returns>The box.</returns>
-  public static OrientedBox Of(LilEntity entity, LilEntityType type)
+  public static OrientedBox Of(LilEntity entity, LilEntityType type) => Of(entity, type.BoxMin, type.BoxMax);
+
+  /// <summary>The map collision box of an entity (<see cref="MapRules.MapCollisionBoxOf"/>): the space other things leave free.</summary>
+  /// <param name="entity">The entity; finite position and unit rotation.</param>
+  /// <param name="type">Its entity type.</param>
+  /// <returns>The box; the entity's own when its type needs no more.</returns>
+  public static OrientedBox OfMapCollision(LilEntity entity, LilEntityType type)
+  {
+    var (min, max, _) = MapRules.MapCollisionBoxOf(type);
+    return Of(entity, min, max);
+  }
+
+  /// <summary>A local box, turned by an entity's rotation and moved to its position.</summary>
+  private static OrientedBox Of(LilEntity entity, Vector3 min, Vector3 max)
   {
     var rotation = entity.Rotation;
     var axes = new[] { Vector3.Transform(Vector3.UnitX, rotation), Vector3.Transform(Vector3.UnitY, rotation), Vector3.Transform(Vector3.UnitZ, rotation) };
-    var center = entity.Position + Vector3.Transform((type.BoxMin + type.BoxMax) / 2, rotation);
-    return new OrientedBox(center, axes, (type.BoxMax - type.BoxMin) / 2);
+    var center = entity.Position + Vector3.Transform((min + max) / 2, rotation);
+    return new OrientedBox(center, axes, (max - min) / 2);
   }
 
   /// <summary>An axis-aligned box between two corners.</summary>

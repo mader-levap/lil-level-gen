@@ -96,6 +96,17 @@ public sealed record ThmAsset
   public Vector3? InnerMax { get; init; }
 
   /// <summary>
+  /// Minimum corner of the map collision box: the space other things leave free, e.g. room to open a lid. Null means
+  /// <see cref="BoxMin"/>. Holds the box and reaches at most 1 m past it on each side. Only for placing things while a map is
+  /// generated and checked: it is not the collision of the asset itself, and walls, openings and kept space go by the real box.
+  /// <see cref="EnThmAssetKind.Entity"/> only.
+  /// </summary>
+  public Vector3? MapCollisionMin { get; init; }
+
+  /// <summary>Maximum corner of the map collision box (see <see cref="MapCollisionMin"/>); null means <see cref="BoxMax"/>.</summary>
+  public Vector3? MapCollisionMax { get; init; }
+
+  /// <summary>
   /// Places where carried entities may stand; not null. <see cref="EnThmAssetKind.Entity"/> with
   /// <see cref="EnOccupancy.Body"/> only.
   /// </summary>

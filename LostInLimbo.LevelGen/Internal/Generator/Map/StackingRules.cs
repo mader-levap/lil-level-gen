@@ -517,7 +517,8 @@ internal static class StackingRules
   #region Overlap
 
   /// <summary>
-  /// Whether the world boxes of two entities overlap: an exact separating-axis test of the two oriented boxes
+  /// Whether the map collision boxes of two entities (<see cref="OrientedBox.OfMapCollision"/>) overlap: an exact
+  /// separating-axis test of the two oriented boxes
   /// (their face normals and the cross products of their edges). Boxes overlapping by at most
   /// <see cref="MapTolerances.PositionEpsilon"/> on some axis are apart, so touching is allowed.
   /// </summary>
@@ -527,7 +528,7 @@ internal static class StackingRules
   /// <param name="secondType">Its entity type.</param>
   /// <returns><see langword="true"/> when the boxes overlap.</returns>
   public static bool BoxesOverlap(LilEntity first, LilEntityType firstType, LilEntity second, LilEntityType secondType) =>
-    BoxesOverlap(OrientedBox.Of(first, firstType), OrientedBox.Of(second, secondType));
+    BoxesOverlap(OrientedBox.OfMapCollision(first, firstType), OrientedBox.OfMapCollision(second, secondType));
 
   /// <summary>
   /// Whether two oriented boxes overlap: the exact separating-axis test of <see cref="BoxesOverlap(LilEntity, LilEntityType, LilEntity, LilEntityType)"/>.

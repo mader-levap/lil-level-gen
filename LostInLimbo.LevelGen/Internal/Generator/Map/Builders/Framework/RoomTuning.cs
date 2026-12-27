@@ -50,6 +50,12 @@ internal sealed record RoomTuning
   /// <summary>Highest chance, from 0 to 1, of a large mirror, however well it suits.</summary>
   public float MostLargeMirrorChance { get; init; } = 0.8f;
 
+  /// <summary>Chance, from 0 to 1, that a bathroom has a radiator, where the look has one for bathrooms.</summary>
+  public float BathRadiatorChance { get; init; } = 0.35f;
+
+  /// <summary>Chance, from 0 to 1, that a bathroom with a radiator has a towel rail too; one without a radiator always wants a rail.</summary>
+  public float TowelRailBesideRadiatorChance { get; init; } = 0.25f;
+
   /// <summary>Chance, from 0 to 1, of a mat around the toilet, and of one at the bath or shower, each drawn for itself.</summary>
   public float MatChance { get; init; } = 0.35f;
 

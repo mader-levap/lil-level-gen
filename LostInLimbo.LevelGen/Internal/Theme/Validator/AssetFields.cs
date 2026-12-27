@@ -27,6 +27,8 @@ internal static class AssetFields
     new("Occupancy", asset => asset.Occupancy != EnOccupancy.None, Entity),
     new("InnerMin", asset => asset.InnerMin != null, Entity),
     new("InnerMax", asset => asset.InnerMax != null, Entity),
+    new("MapCollisionMin", asset => asset.MapCollisionMin != null, Entity),
+    new("MapCollisionMax", asset => asset.MapCollisionMax != null, Entity),
     new("Surfaces", asset => asset.Surfaces.Count > 0, Entity),
     new("RestFaces", asset => asset.RestFaces != null, Entity),
     new("Mount", asset => asset.Mount != EnThmMount.None, Entity),

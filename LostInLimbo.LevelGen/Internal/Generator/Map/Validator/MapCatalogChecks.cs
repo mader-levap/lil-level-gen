@@ -181,7 +181,7 @@ internal sealed partial class MapCatalogChecks
   #region Entities and pieces
 
   /// <summary>
-  /// Every type that entities use, reservations aside, is an entity asset with the same box and occupancy, and every entity has a look its
+  /// Every type that entities use, reservations aside, is an entity asset with the same box, map collision box and occupancy, and every entity has a look its
   /// asset has. A type is reported once, with its first entity.
   /// </summary>
   private void CheckEntities()
@@ -215,6 +215,10 @@ internal sealed partial class MapCatalogChecks
     if (asset.BoxMin is not { } min || asset.BoxMax is not { } max || !IsNear(type.BoxMin, min) || !IsNear(type.BoxMax, max))
       _issues.Error(EnIssueCode.MapEntityTypeDiffers,
         Invariant($"Entity type {entity.Type} \"{key}\" has the box {type.BoxMin}..{type.BoxMax}, its asset {asset.BoxMin}..{asset.BoxMax}."), subjects);
+    else if (!IsNear(type.MapCollisionMin, asset.MapCollisionMin ?? min) || !IsNear(type.MapCollisionMax, asset.MapCollisionMax ?? max))
+      _issues.Error(EnIssueCode.MapEntityTypeDiffers,
+        Invariant($"Entity type {entity.Type} \"{key}\" has the map collision box {type.MapCollisionMin}..{type.MapCollisionMax}, ") +
+          Invariant($"its asset {asset.MapCollisionMin ?? min}..{asset.MapCollisionMax ?? max}."), subjects);
     if (asset.Occupancy != type.Occupancy)
       _issues.Error(EnIssueCode.MapEntityTypeDiffers, $"Entity type {entity.Type} \"{key}\" has occupancy {type.Occupancy}, its asset {asset.Occupancy}.", subjects);
   }

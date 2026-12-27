@@ -20,6 +20,12 @@ internal sealed record LayoutItem(string Key, Vector3 BoxMin, Vector3 BoxMax, IR
   /// <summary>Size away from the wall, meters.</summary>
   public float Depth => BoxMax.Y - BoxMin.Y;
 
+  /// <summary>Minimum corner of its map collision box, the space other items leave free; its box unless its asset says otherwise.</summary>
+  public Vector3 MapCollisionMin { get; init; } = BoxMin;
+
+  /// <summary>Maximum corner of its map collision box.</summary>
+  public Vector3 MapCollisionMax { get; init; } = BoxMax;
+
   /// <summary>Whether it looks best at the end of a wall, like a bath or a shower.</summary>
   public bool PrefersCorner { get; init; }
 
@@ -33,11 +39,15 @@ internal sealed record LayoutItem(string Key, Vector3 BoxMin, Vector3 BoxMax, IR
   /// <param name="asset">The asset; it has a box, as every checked entity asset.</param>
   /// <returns>The item.</returns>
   public static LayoutItem Of(string key, ThmAsset asset) => new(key, asset.BoxMin!.Value, asset.BoxMax!.Value,
-    asset.Clearance.Where(clearance => (clearance.Occupancy & EnOccupancy.Body) != 0).Select(clearance => (clearance.BoxMin, clearance.BoxMax)).ToArray());
+    asset.Clearance.Where(clearance => (clearance.Occupancy & EnOccupancy.Body) != 0).Select(clearance => (clearance.BoxMin, clearance.BoxMax)).ToArray())
+  {
+    MapCollisionMin = asset.MapCollisionMin ?? asset.BoxMin!.Value, MapCollisionMax = asset.MapCollisionMax ?? asset.BoxMax!.Value,
+  };
 
   /// <summary>Whether another item takes the same space, so that one fits exactly where the other does.</summary>
   /// <param name="other">The other item.</param>
-  /// <returns>True when boxes and clearances are equal.</returns>
+  /// <returns>True when boxes, map collision boxes and clearances are equal.</returns>
   public bool TakesSameSpace(LayoutItem other) =>
-    BoxMin == other.BoxMin && BoxMax == other.BoxMax && Clearances.SequenceEqual(other.Clearances);
+    BoxMin == other.BoxMin && BoxMax == other.BoxMax && MapCollisionMin == other.MapCollisionMin && MapCollisionMax == other.MapCollisionMax
+    && Clearances.SequenceEqual(other.Clearances);
 }

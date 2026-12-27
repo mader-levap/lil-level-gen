@@ -20,7 +20,7 @@ namespace LostInLimbo.LevelGen.Internal.Serialization;
 /// <para>Layout (lists are an <c>int</c> count followed by the items; a nullable value is a presence
 /// flag followed by the value; ids are never written, the reader assigns them):</para>
 /// <list type="number">
-/// <item>Strings; boundary types (kind, flags, thickness, key); finishes (key); entity types (box, inner box, occupancy,
+/// <item>Strings; boundary types (kind, flags, thickness, key); finishes (key); entity types (box, inner box, map collision box, occupancy,
 /// rest faces, key, surfaces). Entry 0 is written like any other.</item>
 /// <item>Space headers (removed, bounds).</item>
 /// <item>Areas, openings, features, passages, portals, entities, object links, pieces: fields in declaration order.</item>
@@ -82,6 +82,8 @@ internal static class MapBinaryWriter
       WriteVector3(writer, entry.BoxMax);
       WriteVector3(writer, entry.InnerMin);
       WriteVector3(writer, entry.InnerMax);
+      WriteVector3(writer, entry.MapCollisionMin);
+      WriteVector3(writer, entry.MapCollisionMax);
       WriteFlags(writer, entry.Occupancy, "LilEntityType.Occupancy");
       WriteFlags(writer, entry.RestFaces, "LilEntityType.RestFaces");
       writer.Write(entry.Key);

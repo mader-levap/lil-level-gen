@@ -69,6 +69,8 @@ internal static class MapBinaryReader
         BoxMax = ReadVector3(reader),
         InnerMin = ReadVector3(reader),
         InnerMax = ReadVector3(reader),
+        MapCollisionMin = ReadVector3(reader),
+        MapCollisionMax = ReadVector3(reader),
         Occupancy = ReadFlags<EnOccupancy>(reader, "entity occupancy"),
         RestFaces = ReadFlags<EnRestFaces>(reader, "entity rest faces"),
         Key = reader.ReadInt32(),

@@ -22,12 +22,20 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// <b>Flat pair:</b> two <see cref="EnOccupancy.Surface"/> entities without a body, both flat along the axis of their
 /// mount (drawn extent at most <see cref="MapTolerances.FlatThickness"/>), are tested as rectangles in the plane when they
 /// have the same mount on the same plane (the anchor faces' plane), since in 3D they would only touch; else they never
-/// overlap. Their drawn heights don't count: boundaries of different thickness under them lift them differently. A carpet,
+/// overlap. A type with a larger map collision box is flat only when that box is: a mirror that needs room in front of it
+/// isn't. Their drawn heights don't count: boundaries of different thickness under them lift them differently. A carpet,
 /// a flat picture.
 /// </para>
 /// <para>
 /// <b>Flat under a body:</b> such a flat entity and a body with the same mount on the same plane (the anchor faces'
 /// plane) never overlap: a carpet under a table, a flat picture behind a wall cabinet.
+/// </para>
+/// <para>
+/// <b>Map collision box:</b> a type may need more space than it is drawn with (<see cref="LilEntityType.MapCollisionMin"/>), such
+/// as room to open a lid. That larger box, shifted as the entity is drawn, stands for its drawn box here and against features;
+/// reservations and boundaries go by the drawn box alone. It ends at the hard limits of the entity's own cells
+/// (<see cref="DrawnFit.SideLimits.Hard"/>), so it neither reaches through a wall nor further than a cell past its footprint; one
+/// cut there is an axis-aligned box.
 /// </para>
 /// <para>
 /// <b>Otherwise</b> their drawn boxes are tested exactly (<see cref="StackingRules.BoxesOverlap(OrientedBox, OrientedBox)"/>),
@@ -46,16 +54,16 @@ internal static class DrawnOverlapRules
   /// <summary>An entity as the overlap test sees it.</summary>
   /// <param name="Entity">The entity.</param>
   /// <param name="Type">Its entity type.</param>
-  /// <param name="Drawn">Its drawn box: its box moved by its shift.</param>
-  /// <param name="Box">The box it is tested with against entities: <see cref="Drawn"/>, grown when a body on the grid nears a wall.</param>
+  /// <param name="Taken">The space it takes from others: its drawn box, or its larger map collision box, moved by its shift.</param>
+  /// <param name="Box">The box it is tested with against entities: <see cref="Taken"/>, grown when a body on the grid nears a wall.</param>
   /// <param name="Min">Minimum corner of <see cref="Box"/>'s axis-aligned box, meters.</param>
   /// <param name="Max">Maximum corner of <see cref="Box"/>'s axis-aligned box, meters.</param>
   /// <param name="Flat">The plane it lies flat in (see the remarks of <see cref="DrawnOverlapRules"/>), or null.</param>
   /// <param name="RootCells">The footprint of its root (itself when it isn't carried): the cells its chain uses.</param>
   /// <param name="Cells">Its own footprint.</param>
-  /// <param name="DrawnMin">Minimum corner of <see cref="Drawn"/>'s axis-aligned box (never grown), meters.</param>
-  /// <param name="DrawnMax">Maximum corner of <see cref="Drawn"/>'s axis-aligned box (never grown), meters.</param>
-  internal sealed record Participant(LilEntity Entity, LilEntityType Type, OrientedBox Drawn, OrientedBox Box, Vector3 Min, Vector3 Max,
+  /// <param name="DrawnMin">Minimum corner of the axis-aligned box it is drawn in (never grown), meters.</param>
+  /// <param name="DrawnMax">Maximum corner of the axis-aligned box it is drawn in (never grown), meters.</param>
+  internal sealed record Participant(LilEntity Entity, LilEntityType Type, OrientedBox Taken, OrientedBox Box, Vector3 Min, Vector3 Max,
     (EnDimension Axis, float Level)? Flat, LilBox RootCells, LilBox Cells, Vector3 DrawnMin, Vector3 DrawnMax);
 
   /// <summary>
@@ -79,12 +87,37 @@ internal static class DrawnOverlapRules
     var (worldMin, worldMax) = EntityFootprint.WorldBox(entity, type);
     var (min, max) = (worldMin + fit.Shift, worldMax + fit.Shift);
     var drawn = OrientedBox.Of(entity, type);
-    var shifted = new OrientedBox(drawn.Center + fit.Shift, drawn.Axes, drawn.Half);
-    var box = shifted;
+    var taken = new OrientedBox(drawn.Center + fit.Shift, drawn.Axes, drawn.Half);
+    var cells = EntityFootprint.Cells(entity, type);
     var (drawnMin, drawnMax) = (min, max);
-    if (entity.Support == 0 && (type.Occupancy & EnOccupancy.Body) != 0 && Grow(fit, entity.Mount, ref min, ref max)) box = OrientedBox.AxisAligned(min, max);
-    return new Participant(entity, type, shifted, box, min, max, FlatPlane(entity, type, min, max), rootCells,
-      EntityFootprint.Cells(entity, type), drawnMin, drawnMax);
+    if (MapRules.MapCollisionBoxOf(type) is { IsLarger: true } collision) taken = Widen(map, entity, collision, cells, fit.Shift, ref min, ref max);
+    var box = taken;
+    if (entity.Support == 0 && (type.Occupancy & EnOccupancy.Body) != 0 && Grow(fit, entity.Mount, drawnMin, drawnMax, ref min, ref max))
+      box = OrientedBox.AxisAligned(min, max);
+    return new Participant(entity, type, taken, box, min, max, FlatPlane(entity, type, min, max), rootCells, cells, drawnMin, drawnMax);
+  }
+
+  /// <summary>
+  /// An entity's map collision box where it is drawn, cut at the hard limits around its own cells but never to less than it is drawn.
+  /// Sets the corners of its axis-aligned box, which are those of the drawn box before.
+  /// </summary>
+  private static OrientedBox Widen(LilMap map, LilEntity entity, (Vector3 Min, Vector3 Max, bool IsLarger) collision, LilBox cells, Vector3 shift,
+    ref Vector3 min, ref Vector3 max)
+  {
+    var local = StackingRules.TurnedBounds(collision.Min, collision.Max, entity.Rotation);
+    var (wideMin, wideMax) = (local.Min + entity.Position + shift, local.Max + entity.Position + shift);
+    var (cutMin, cutMax) = (wideMin, wideMax);
+    var faces = map.Spaces[entity.SpaceId - 1].CreateAccessor();
+    foreach (var axis in new[] { EnDimension.X, EnDimension.Y, EnDimension.Z })
+    {
+      var limits = DrawnFit.Limits(map, faces, cells, axis);
+      cutMin = DrawnFit.With(cutMin, axis, MathF.Min(DrawnFit.Get(min, axis), MathF.Max(DrawnFit.Get(cutMin, axis), limits.Min.Hard)));
+      cutMax = DrawnFit.With(cutMax, axis, MathF.Max(DrawnFit.Get(max, axis), MathF.Min(DrawnFit.Get(cutMax, axis), limits.Max.Hard)));
+    }
+    (min, max) = (cutMin, cutMax);
+    if (cutMin != wideMin || cutMax != wideMax) return OrientedBox.AxisAligned(cutMin, cutMax);
+    var box = OrientedBox.OfMapCollision(entity, map.EntityTypes[entity.Type]);
+    return new OrientedBox(box.Center + shift, box.Axes, box.Half);
   }
 
   /// <summary>
@@ -124,9 +157,10 @@ internal static class DrawnOverlapRules
 
   /// <summary>
   /// Grow a body's drawn box toward every walled side, except its mount's, whose soft limit it comes within the contact
-  /// distance of, into the bare wall by that distance but not past its plane; whether it grew.
+  /// distance of, into the bare wall by that distance but not past its plane; whether it grew. The tested box, perhaps larger
+  /// than the drawn one, grows with it.
   /// </summary>
-  private static bool Grow(DrawnFit.Fit fit, EnMount mount, ref Vector3 min, ref Vector3 max)
+  private static bool Grow(DrawnFit.Fit fit, EnMount mount, Vector3 drawnMin, Vector3 drawnMax, ref Vector3 min, ref Vector3 max)
   {
     var grown = false;
     foreach (var axis in new[] { EnDimension.X, EnDimension.Y, EnDimension.Z })
@@ -134,14 +168,14 @@ internal static class DrawnOverlapRules
       if (fit.Along(axis) is not { } limits) continue;
       var onMount = mount != EnMount.None && DrawnFit.MountAxis(mount) == axis;
       var (growMin, growMax) = (!onMount || DrawnFit.IsPositive(mount), !onMount || !DrawnFit.IsPositive(mount));
-      if (growMin && limits.Min.Walled && MapRules.IsInWallContact(DrawnFit.Get(min, axis) - limits.Min.Soft))
+      if (growMin && limits.Min.Walled && MapRules.IsInWallContact(DrawnFit.Get(drawnMin, axis) - limits.Min.Soft))
       {
         // The hard limit is the wall's plane; a box that clips into the wall may already be drawn deeper.
         var into = MathF.Max(limits.Min.Surface - MapTolerances.WallContactDistance, limits.Min.Hard);
         min = DrawnFit.With(min, axis, MathF.Min(DrawnFit.Get(min, axis), into));
         grown = true;
       }
-      if (growMax && limits.Max.Walled && MapRules.IsInWallContact(limits.Max.Soft - DrawnFit.Get(max, axis)))
+      if (growMax && limits.Max.Walled && MapRules.IsInWallContact(limits.Max.Soft - DrawnFit.Get(drawnMax, axis)))
       {
         var into = MathF.Min(limits.Max.Surface + MapTolerances.WallContactDistance, limits.Max.Hard);
         max = DrawnFit.With(max, axis, MathF.Max(DrawnFit.Get(max, axis), into));

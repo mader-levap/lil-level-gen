@@ -49,6 +49,16 @@ public sealed record LilEntityType
   /// <summary>Maximum corner of the inner box, meters (see <see cref="InnerMin"/>); equal to <see cref="BoxMax"/> when the type may not clip.</summary>
   public Vector3 InnerMax { get; set; }
 
+  /// <summary>
+  /// Minimum corner of the map collision box, meters, in the same frame as <see cref="BoxMin"/>: the space other entities and
+  /// features leave free. Holds the box; equal to <see cref="BoxMin"/> when the type needs no more than itself (the default).
+  /// Entry 0 has zero. Only for editing and checking the map: a game must not use it as the collision of the model.
+  /// </summary>
+  public Vector3 MapCollisionMin { get; set; }
+
+  /// <summary>Maximum corner of the map collision box, meters (see <see cref="MapCollisionMin"/>).</summary>
+  public Vector3 MapCollisionMax { get; set; }
+
   /// <summary>Slots the entity claims.</summary>
   public EnOccupancy Occupancy { get; set; }
 
@@ -70,10 +80,12 @@ public sealed record LilEntityType
   /// <returns>Whether every field is equal.</returns>
   public bool Equals(LilEntityType? other) =>
     other is not null && Id == other.Id && Key == other.Key && BoxMin == other.BoxMin && BoxMax == other.BoxMax
-    && InnerMin == other.InnerMin && InnerMax == other.InnerMax && Occupancy == other.Occupancy && RestFaces == other.RestFaces
+    && InnerMin == other.InnerMin && InnerMax == other.InnerMax
+    && MapCollisionMin == other.MapCollisionMin && MapCollisionMax == other.MapCollisionMax && Occupancy == other.Occupancy && RestFaces == other.RestFaces
     && (ReferenceEquals(Surfaces, other.Surfaces) || (Surfaces is not null && other.Surfaces is not null && Surfaces.SequenceEqual(other.Surfaces)));
 
   /// <inheritdoc/>
   public override int GetHashCode() =>
-    HashCode.Combine(Id, Key, BoxMin, BoxMax, InnerMin, InnerMax, Occupancy, HashCode.Combine(RestFaces, Surfaces?.Count ?? -1));
+    HashCode.Combine(Id, Key, BoxMin, BoxMax, InnerMin, InnerMax, Occupancy,
+      HashCode.Combine(MapCollisionMin, MapCollisionMax, RestFaces, Surfaces?.Count ?? -1));
 }
