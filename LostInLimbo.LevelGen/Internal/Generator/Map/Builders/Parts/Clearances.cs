@@ -11,6 +11,7 @@ using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 
@@ -23,6 +24,12 @@ internal static class Clearances
 {
   /// <summary>Start of every type key.</summary>
   private const string KeyPrefix = "reserve.clearance.";
+
+  /// <summary>Start of the type keys of reservations beside openings; their size along X, Y and Z in millimeters follows.</summary>
+  public const string OpeningKeyPrefix = KeyPrefix + "opening.";
+
+  /// <summary>Millimeters in a meter.</summary>
+  private const float MillimetersPerMeter = 1000f;
 
   /// <summary>
   /// The reservations of an entity asset's <see cref="ThmAsset.Clearance"/>, one per box, turned with the item. All or nothing:
@@ -65,30 +72,33 @@ internal static class Clearances
   }
 
   /// <summary>
-  /// The reservations of an opening asset's <see cref="ThmAsset.OpeningClearance"/>: on each side of the opening, a box over the
-  /// cells in front of its clear area, as many layers deep as the depth reaches. It ends before the first layer that can't be
-  /// held: a cell outside the limits, unowned or solid, or a movement-blocking face between its cells or before it.
+  /// The reservations of an opening asset's <see cref="ThmAsset.OpeningClearance"/>: on each side of the opening, a box as wide and high
+  /// as the opening with its frame (<see cref="OpeningOutline"/>) and as deep as the asset says, measured from the wall's plane. It keeps
+  /// <see cref="PathKeeper.Inset"/> off the faces around its cells, so it claims no surface. It ends before the first layer of cells that
+  /// can't be held: a cell outside the limits, unowned or solid, or a movement-blocking face between its cells or before it.
   /// </summary>
   /// <param name="editor">Editor of the map, with the geometry around the opening in place.</param>
   /// <param name="catalog">The catalog.</param>
-  /// <param name="opening">The opening to be added; its inset must be valid for its rect.</param>
+  /// <param name="opening">The opening to be added; its inset and frame must be valid for its rect.</param>
   /// <param name="assetKey">Key of its asset.</param>
   /// <param name="front">Side the asset's front looks toward.</param>
-  /// <returns>At most one reservation per side, the front one first; equal boxes share a type.</returns>
+  /// <returns>At most one reservation per side, the front one first; none where no box is left. Equal boxes share a type.</returns>
   /// <exception cref="ArgumentException">
-  /// The catalog has no <see cref="EnThmAssetKind.Opening"/> asset of that key, or the inset leaves no clear area.
+  /// The catalog has no <see cref="EnThmAssetKind.Opening"/> asset of that key, or the inset leaves no clear area or no room for the frame.
   /// </exception>
   public static IReadOnlyList<LilEntitySpec> Of(LevelMapEditor editor, ThmCatalog catalog, LilOpeningSpec opening, string assetKey,
     EnFaceSide front = EnFaceSide.A)
   {
     var asset = CatalogEntries.Find(catalog, assetKey, EnThmAssetKind.Opening);
     if (asset.OpeningClearance is not { } clearance) return [];
-    if (!opening.Inset.IsValidFor(opening.Rect)) throw new ArgumentException("The opening's inset leaves no clear area.", nameof(opening));
+    if (OpeningOutline.Of(opening.Kind, opening.Rect, opening.Inset, opening.Frame) is not { } outline)
+      throw new ArgumentException("The opening's inset leaves no clear area, or no room for its frame.", nameof(opening));
 
-    var clear = ClearCells(opening.Rect, opening.Inset);
+    var taken = TakenFaces(opening.Rect, outline);
     var result = new List<LilEntitySpec>(2);
     foreach (var (side, depth) in new[] { (front, clearance.Front), (front.Opposite(), clearance.Back) })
-      if (HeldCells(editor.Map, opening.SpaceId, clear, side, depth) is { } cells) result.Add(CellReservation(editor, opening.SpaceId, cells));
+      if (HeldCells(editor.Map, opening.SpaceId, taken, side, depth) is { } cells
+        && BoxReservation(editor, opening.SpaceId, cells, outline, taken, side, depth) is { } reservation) result.Add(reservation);
     return result;
   }
 
@@ -158,11 +168,11 @@ internal static class Clearances
 
   #region Openings
 
-  /// <summary>The part of an opening's rect whose columns and rows its clear area overlaps.</summary>
-  private static LilFaceRect ClearCells(LilFaceRect rect, LilInset inset)
+  /// <summary>The part of an opening's rect whose columns and rows its outline overlaps.</summary>
+  private static LilFaceRect TakenFaces(LilFaceRect rect, PlaneSpan outline)
   {
-    var (minU, maxU) = Range(inset.MinU, rect.SizeU - inset.MaxU, rect.SizeU);
-    var (minV, maxV) = Range(inset.MinV, rect.SizeV - inset.MaxV, rect.SizeV);
+    var (minU, maxU) = Range(outline.MinU - rect.MinU, outline.MaxU - rect.MinU, rect.SizeU);
+    var (minV, maxV) = Range(outline.MinV - rect.MinV, outline.MaxV - rect.MinV, rect.SizeV);
     return rect with { MinU = rect.MinU + minU, SizeU = maxU - minU, MinV = rect.MinV + minV, SizeV = maxV - minV };
 
     static (int Min, int Max) Range(float from, float to, int size)
@@ -173,19 +183,19 @@ internal static class Clearances
   }
 
   /// <summary>The cells kept clear on one side of an opening; null when the depth is 0 or the first layer can't be held.</summary>
-  private static LilBox? HeldCells(LilMap map, int spaceId, LilFaceRect clear, EnFaceSide side, float depth)
+  private static LilBox? HeldCells(LilMap map, int spaceId, LilFaceRect taken, EnFaceSide side, float depth)
   {
     var space = map.Spaces[spaceId - 1];
-    var first = clear.GetCells(side);
+    var first = taken.GetCells(side);
     var step = side == EnFaceSide.A ? -1 : 1;
     var layers = 0;
-    while (layers < depth - MapTolerances.PositionEpsilon && CanHold(map, space, MoveLayer(first, layers), clear.Axis, side, layers > 0)) layers++;
+    while (layers < depth - MapTolerances.PositionEpsilon && CanHold(map, space, MoveLayer(first, layers), taken.Axis, side, layers > 0)) layers++;
     if (layers == 0) return null;
 
     var last = MoveLayer(first, layers - 1);
-    return new LilBox(side == EnFaceSide.A ? last.Min : first.Min, first.Size.Move(clear.Axis, layers - 1));
+    return new LilBox(side == EnFaceSide.A ? last.Min : first.Min, first.Size.Move(taken.Axis, layers - 1));
 
-    LilBox MoveLayer(LilBox cells, int count) => new(cells.Min.Move(clear.Axis, step * count), cells.Size);
+    LilBox MoveLayer(LilBox cells, int count) => new(cells.Min.Move(taken.Axis, step * count), cells.Size);
   }
 
   /// <summary>Whether a layer of cells, one deep along an axis, can belong to a reservation.</summary>
@@ -207,21 +217,39 @@ internal static class Clearances
     return true;
   }
 
-  /// <summary>The reservation of a box of whole cells, kept off the faces around it so it claims no surface.</summary>
-  private static LilEntitySpec CellReservation(LevelMapEditor editor, int spaceId, LilBox cells)
+  /// <summary>The reservation in front of an opening on one side, or null when nothing of its box is left.</summary>
+  /// <param name="editor">The editor.</param>
+  /// <param name="spaceId">The space.</param>
+  /// <param name="cells">The cells it may use.</param>
+  /// <param name="outline">What the opening takes of its plane.</param>
+  /// <param name="taken">The faces it takes a part of.</param>
+  /// <param name="side">Side of the opening.</param>
+  /// <param name="depth">How far it reaches from the opening's plane, meters.</param>
+  private static LilEntitySpec? BoxReservation(LevelMapEditor editor, int spaceId, LilBox cells, PlaneSpan outline, LilFaceRect taken, EnFaceSide side,
+    float depth)
   {
+    var (near, far) = side == EnFaceSide.A ? (taken.Plane - depth, (float)taken.Plane) : (taken.Plane, taken.Plane + depth);
     var inset = new Vector3(PathKeeper.Inset);
-    var size = cells.Size;
+    var min = Vector3.Max(PanelFrame.ToWorld(taken.Axis, near, outline.MinU, outline.MinV), ToVector(cells.Min) + inset);
+    var max = Vector3.Min(PanelFrame.ToWorld(taken.Axis, far, outline.MaxU, outline.MaxV), ToVector(cells.Max) - inset);
+
+    // In whole millimeters, so openings of one asset share a type wherever they are.
+    var (x, y, z) = (Millimeters(max.X - min.X), Millimeters(max.Y - min.Y), Millimeters(max.Z - min.Z));
+    if (x <= 0 || y <= 0 || z <= 0) return null;
     return new LilEntitySpec
     {
       Kind = EnEntityKind.Reserve,
       Type = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = string.Format(CultureInfo.InvariantCulture, "{0}cells.{1}x{2}x{3}", KeyPrefix, size.X, size.Y, size.Z),
-        BoxMin = inset, BoxMax = new Vector3(size.X, size.Y, size.Z) - inset, Occupancy = EnOccupancy.Body,
+        Key = string.Format(CultureInfo.InvariantCulture, "{0}{1}x{2}x{3}", OpeningKeyPrefix, x, y, z), BoxMin = Vector3.Zero,
+        BoxMax = new Vector3(x, y, z) / MillimetersPerMeter, Occupancy = EnOccupancy.Body | EnOccupancy.Exact,
       }),
-      SpaceId = spaceId, Position = new Vector3(cells.Min.X, cells.Min.Y, cells.Min.Z), Anchor = cells.Min, Mount = EnMount.None,
+      SpaceId = spaceId, Position = min, Mount = EnMount.None,
+      Anchor = new LilPoint((int)MathF.Floor(min.X), (int)MathF.Floor(min.Y), (int)MathF.Floor(min.Z)),
     };
+
+    static int Millimeters(float meters) => (int)MathF.Round(meters * MillimetersPerMeter);
+    static Vector3 ToVector(LilPoint point) => new(point.X, point.Y, point.Z);
   }
 
   #endregion

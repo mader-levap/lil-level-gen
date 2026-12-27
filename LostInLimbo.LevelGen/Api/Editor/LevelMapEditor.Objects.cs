@@ -281,6 +281,8 @@ public sealed partial class LevelMapEditor
     GetLiveSpace(spec.SpaceId, nameof(spec));
     CheckEntityInput(spec);
     CheckEntityType(spec.Type, nameof(spec));
+    if (!MapRules.IsOccupancyFor(spec.Kind, Map.EntityTypes[spec.Type].Occupancy))
+      throw new ArgumentException(Invariant($"Entity type {spec.Type} is Exact, which only a Reserve entity may be, not a {spec.Kind}."), nameof(spec));
     if (spec.Support != 0) GetLive(Map.Entities, spec.Support, "Support entity", nameof(spec));
     var entity = new LilEntity
     {
@@ -350,15 +352,15 @@ public sealed partial class LevelMapEditor
 
   /// <summary>
   /// One overlap error per live entity it overlaps, ascending id: a reservation against the other sort by slot
-  /// (<see cref="SlotOccupancy.FindReservationConflicts"/>, the first shared cell), else by a spill of the other's drawn
-  /// box into the reservation's box (<see cref="ReservationRules"/>, the spill cell); anything else also by drawn box
+  /// (<see cref="SlotOccupancy.FindReservationConflicts"/>, the first shared cell), else by the other's drawn box reaching
+  /// into the reservation's box (<see cref="ReservationRules"/>, the cell where it does); anything else also by drawn box
   /// (<see cref="DrawnOverlapRules"/>, the overlap cell) against the entities that take part, found over its drawn cells
   /// grown by one cell (<see cref="DrawnOverlapRules.SearchCells"/>) with everything carried on the grid entities found
   /// there. Entities on its own root are left to <see cref="CollectStackOverlaps"/>.
   /// </summary>
   private void CollectOverlaps(LilEntity entity, LilEntityType type, LilEntity? root, IReadOnlyList<LilSlotRef> slots, IssueCollector issues)
   {
-    var overlaps = _occupancy.FindReservationConflicts(entity.Kind, slots);
+    var overlaps = _occupancy.FindReservationConflicts(entity.Kind, type.Occupancy, slots);
     var ownRoot = root ?? entity;
     if (ReservationRules.Of(entity, type) is { } keep)
     {
@@ -368,16 +370,13 @@ public sealed partial class LevelMapEditor
     else if (DrawnOverlapRules.Of(Map, entity, type, ownRoot) is { } claimant)
     {
       var spillCells = EntityPlacementRules.DrawnCells(claimant.Cells, claimant.DrawnMin, claimant.DrawnMax);
-      if (spillCells != claimant.Cells) // a drawn box in its own cells spills nowhere
+      // A drawn box in its own cells spills nowhere, so only the exact ones matter.
+      foreach (var id in _occupancy.FindReservationHolders(entity.SpaceId, spillCells, onlyExact: spillCells == claimant.Cells))
       {
-        foreach (var id in _occupancy.FindReservationHolders(entity.SpaceId, spillCells))
-        {
-          if (overlaps.ContainsKey(id)) continue;
-          var reservation = Map.Entities[id - 1];
-          if (ReservationRules.Of(reservation, Map.EntityTypes[reservation.Type]) is { } kept
-              && ReservationRules.SpillHit(kept, claimant.Cells, claimant.DrawnMin, claimant.DrawnMax) is { } cell)
-            overlaps.Add(id, cell);
-        }
+        if (overlaps.ContainsKey(id)) continue;
+        var reservation = Map.Entities[id - 1];
+        if (ReservationRules.Of(reservation, Map.EntityTypes[reservation.Type]) is { } kept && ReservationRules.Hit(kept, claimant) is { } cell)
+          overlaps.Add(id, cell);
       }
       var candidates = _occupancy.FindCandidates(entity.SpaceId, DrawnOverlapRules.SearchCells(claimant));
       foreach (var id in candidates.ToArray())
@@ -438,8 +437,8 @@ public sealed partial class LevelMapEditor
   }
 
   /// <summary>
-  /// The live non-reservation entities whose drawn boxes spill into a kept box (<see cref="ReservationRules"/>), with the
-  /// spill cell, ascending id: found over the kept cells grown by one cell, with everything carried on the grid entities
+  /// The live non-reservation entities whose drawn boxes reach into a kept box (<see cref="ReservationRules"/>), with the
+  /// cell where they do, ascending id: found over the kept cells grown by one cell, with everything carried on the grid entities
   /// found there.
   /// </summary>
   private SortedDictionary<int, LilPoint> FindSpillsInto(int spaceId, ReservationRules.Keep keep)
@@ -451,7 +450,7 @@ public sealed partial class LevelMapEditor
     foreach (var id in candidates)
     {
       if (ParticipantOf(id) is not { } participant) continue;
-      if (ReservationRules.SpillHit(keep, participant.Cells, participant.DrawnMin, participant.DrawnMax) is { } cell) result.Add(id, cell);
+      if (ReservationRules.Hit(keep, participant) is { } cell) result.Add(id, cell);
     }
     return result;
   }
@@ -521,13 +520,13 @@ public sealed partial class LevelMapEditor
   /// </summary>
   private void HoldSlots(LilEntity entity)
   {
-    if (TryGetSlots(entity, out var slots)) _occupancy.Hold(entity.Kind, entity.Id, slots);
+    if (TryGetSlots(entity, out var slots)) _occupancy.Hold(entity.Kind, Map.EntityTypes[entity.Type].Occupancy, entity.Id, slots);
   }
 
   /// <summary>Remove an entity's slots from the occupancy index, only where it is a holder.</summary>
   private void ReleaseSlots(LilEntity entity)
   {
-    if (TryGetSlots(entity, out var slots)) _occupancy.Release(entity.Kind, entity.Id, slots);
+    if (TryGetSlots(entity, out var slots)) _occupancy.Release(entity.Kind, Map.EntityTypes[entity.Type].Occupancy, entity.Id, slots);
   }
 
   /// <summary>

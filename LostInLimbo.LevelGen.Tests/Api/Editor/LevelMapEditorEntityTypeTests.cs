@@ -141,6 +141,8 @@ public sealed class LevelMapEditorEntityTypeTests
     {
       Lamp with { Key = "" },
       Lamp with { Occupancy = (EnOccupancy)0x80 },
+      Lamp with { Occupancy = EnOccupancy.Exact },
+      Lamp with { Occupancy = EnOccupancy.Exact | EnOccupancy.Body | EnOccupancy.Surface },
       Lamp with { InnerMin = new Vector3(float.NaN, -0.2f, 0f) },                            // inner not finite
       Lamp with { InnerMin = new Vector3(0.1f, -0.2f, 0f), InnerMax = new Vector3(-0.1f, 0.2f, 1.7f) }, // inner inverted on X
       Lamp with { InnerMin = new Vector3(-0.3f, -0.2f, 0f) },                                 // inner outside the box on X

@@ -1,8 +1,8 @@
 namespace LostInLimbo.LevelGen.Data.Theme.Assets;
 
 /// <summary>
-/// How deep the space on both sides of an opening is kept clear, in meters, over the cells of its clear area and rounded up to
-/// whole cells. It shrinks where there is no room.
+/// How deep the space on both sides of an opening is kept clear, in meters, measured from the wall's middle, as wide and high as
+/// the opening with its frame. It stays 15 cm off the walls and slabs around it and shrinks where there is no room.
 /// </summary>
 public sealed record ThmOpeningClearance
 {

@@ -27,8 +27,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// outer box that fits between the soft limits moves the minimal distance into them; one that doesn't is centered
 /// between them, then clamped so the outer box stays within the hard limits and the inner box within the soft limits;
 /// when no position does both, the fit is infeasible. On a mounted entity's mount axis the shift is fixed, flush on its
-/// mount (half the thickest boundary of the mount layer, without frames), and only checked; so an entity reaching over an
-/// opening in its own mount whose frame stands out is refused. A ladder isn't: the gap behind it is part of its depth.
+/// mount (half the thickest boundary of the mount layer, without frames), and only checked on its far side: whether it
+/// reaches over an opening in its own mount depends on where that is in the face (<see cref="EntityPlacementRules"/>).
 /// Comparisons allow <see cref="MapTolerances.PositionEpsilon"/>, so a box exactly at a limit fits.
 /// </para>
 /// <para>
@@ -62,7 +62,7 @@ internal static class DrawnFit
   /// <param name="Feasible">Whether every axis fits; when not, <see cref="Shift"/> is a fallback (centered, clamped).</param>
   /// <param name="LimitingFace">
   /// The face of the limiting side when infeasible (the first axis that fails, in X, Y, Z order): on a mount axis the
-  /// side away from the mount, or the mount's own side where a frame stands out of it; otherwise a walled side, the minimum side first; null when feasible.
+  /// side away from the mount; otherwise a walled side, the minimum side first; null when feasible.
   /// </param>
   /// <param name="X">Limits along X; null when the axis was not fitted.</param>
   /// <param name="Y">Limits along Y; null when the axis was not fitted.</param>
@@ -119,16 +119,13 @@ internal static class DrawnFit
       var (outerLow, outerHigh, innerLow, innerHigh) = (Get(outerMin, axis), Get(outerMax, axis), Get(innerMin, axis), Get(innerMax, axis));
       var onMount = entity.Mount != EnMount.None && MountAxis(entity.Mount) == axis;
       var axisFit = onMount
-        ? CheckFixed(Get(mountShift, axis), outerLow, outerHigh, innerLow, innerHigh, limits[index])
+        ? CheckFixed(Get(mountShift, axis), outerLow, outerHigh, innerLow, innerHigh, WithoutFrames(limits[index], entity.Mount))
         : FitAxis(outerLow, outerHigh, innerLow, innerHigh, limits[index]);
       shift = With(shift, axis, axisFit.Shift);
       if (axisFit.Feasible || !feasible) continue;
       feasible = false;
-      // On the mount axis the far side limits, or a frame standing out of the mount.
-      limiting = !onMount ? LimitingFace(limits[index])
-        : IsPositive(entity.Mount) == ReachesIntoMount(entity.Mount, innerLow + axisFit.Shift, innerHigh + axisFit.Shift, limits[index])
-          ? limits[index].Max.Face
-        : limits[index].Min.Face;
+      // On the mount axis the far side limits.
+      limiting = !onMount ? LimitingFace(limits[index]) : IsPositive(entity.Mount) ? limits[index].Min.Face : limits[index].Max.Face;
     }
     return new Fit(shift, feasible, limiting, limits[0], limits[1], limits[2]);
   }
@@ -401,11 +398,6 @@ internal static class DrawnFit
   private static AxisLimits WithoutFrames(AxisLimits limits, EnMount mount) => IsPositive(mount)
     ? limits with { Max = limits.Max with { Soft = limits.Max.Surface } }
     : limits with { Min = limits.Min with { Soft = limits.Min.Surface } };
-
-  /// <summary>Whether a box as drawn reaches past its mount's surface, into a frame standing out of it.</summary>
-  private static bool ReachesIntoMount(EnMount mount, float low, float high, AxisLimits limits) => IsPositive(mount)
-    ? high > limits.Max.Soft + MapTolerances.PositionEpsilon
-    : low < limits.Min.Soft - MapTolerances.PositionEpsilon;
 
   /// <summary>The face an infeasible axis names: a walled side's face, the minimum side first.</summary>
   private static LilFaceRef LimitingFace(AxisLimits limits) =>

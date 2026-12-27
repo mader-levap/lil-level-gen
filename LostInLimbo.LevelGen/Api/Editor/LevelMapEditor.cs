@@ -257,7 +257,7 @@ public sealed partial class LevelMapEditor
     CheckKey(spec.Key, nameof(spec));
     CheckText(spec.Key, "Key", nameof(spec));
     if (!MapRules.IsValidOccupancy(spec.Occupancy, isEntryZero: false))
-      throw new ArgumentException($"Occupancy {spec.Occupancy} uses undefined bits.", nameof(spec));
+      throw new ArgumentException($"Occupancy {spec.Occupancy} uses undefined bits, or Exact not with Body alone.", nameof(spec));
     if (!MapRules.IsValidEntityTypeBox(spec.BoxMin, spec.BoxMax, spec.Occupancy, isEntryZero: false))
       throw new ArgumentException(
         Invariant($"Entity type box {spec.BoxMin}..{spec.BoxMax} is invalid: corners must be finite and within the coordinate limits, min at most max ") +

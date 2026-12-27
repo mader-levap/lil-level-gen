@@ -743,6 +743,17 @@ public sealed class MapSerializationTests
     }
 
     [Fact]
+    public void ExactOccupancy_IsSavedAndLoaded()
+    {
+      // Arrange: A map with a type for an exact reservation.
+      var map = new LilMap();
+      map.EntityTypes.Add(new LilEntityType { Id = (ushort)map.EntityTypes.Count, BoxMax = Vector3.One, Occupancy = EnOccupancy.Body | EnOccupancy.Exact });
+
+      // Act/Assert: Every bit arrives.
+      Assert.Equal(EnOccupancy.Body | EnOccupancy.Exact, Load(Save(map)).Map.EntityTypes[^1].Occupancy);
+    }
+
+    [Fact]
     public void Read_EntityTypeTableOverMaximumOrBadOccupancyBits_IsRejected()
     {
       // Act/Assert: An entity type count over the maximum, and an undefined occupancy bit.

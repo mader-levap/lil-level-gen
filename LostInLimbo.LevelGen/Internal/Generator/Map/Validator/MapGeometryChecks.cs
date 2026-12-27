@@ -137,7 +137,8 @@ internal static class MapGeometryChecks
       var isNone = index == 0;
       if (!MapRules.IsValidOccupancy(entry.Occupancy, isNone))
         issues.Error(EnIssueCode.MapEntityTypeOccupancyInvalid,
-          Invariant($"Entity type {index} has occupancy {entry.Occupancy}; {(isNone ? "entry 0 has none" : "undefined bits are set")}."), subject);
+          Invariant($"Entity type {index} has occupancy {entry.Occupancy}; ") +
+            (isNone ? "entry 0 has none." : "undefined bits are set, or Exact is not with Body alone."), subject);
       if (!MapRules.IsValidEntityTypeBox(entry.BoxMin, entry.BoxMax, entry.Occupancy, isNone))
         issues.Error(EnIssueCode.MapEntityTypeBoxInvalid, isNone
           ? Invariant($"Entity type 0 has box {entry.BoxMin}..{entry.BoxMax}; entry 0 has a zero box.")

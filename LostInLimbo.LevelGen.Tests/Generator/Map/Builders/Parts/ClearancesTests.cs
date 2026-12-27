@@ -305,10 +305,10 @@ public sealed class ClearancesTests
   [InlineData(0f, 0f, 0f, 0f, "1,2,0 1x3x3")]
   [InlineData(1f, 0f, 0f, 1.2f, "1,3,0 1x2x2")] // the clear area starts at the second column and ends in the second row
   [InlineData(0.9f, 0.5f, 1.1f, 0f, "1,2,0 1x2x3")]
-  public void Of_AnOpening_CoversTheCellsOfItsClearArea(float minU, float minV, float maxU, float maxV, string expected)
+  public void Of_AnOpening_CoversTheCellsOfItsOutline(float minU, float minV, float maxU, float maxV, string expected)
   {
-    // Arrange: An opening 3 × 3 on plane X = 2 with a clear area somewhere in it.
-    var opening = Opening(new LilFaceRect(EnDimension.X, 2, 2, 0, 3, 3), new LilInset(minU, minV, maxU, maxV));
+    // Arrange: A hole 3 × 3 on plane X = 2 with a clear area somewhere in it.
+    var opening = Opening(new LilFaceRect(EnDimension.X, 2, 2, 0, 3, 3), new LilInset(minU, minV, maxU, maxV)) with { Kind = EnOpeningKind.Hole };
 
     // Act/Assert: Only columns and rows the clear area overlaps.
     Assert.Equal(expected, Kept(new Scene(), opening, new ThmOpeningClearance { Front = 0.5f }));
@@ -356,13 +356,14 @@ public sealed class ClearancesTests
   }
 
   [Fact]
-  public void Of_AnOpeningAboveTheFloor_CoversTheRowsOfItsClearArea()
+  public void Of_AnOpeningAboveTheFloor_CoversTheRowsOfItsOutline()
   {
     // Arrange: An opening 3 × 2 on plane X = 2 that starts one row up, its clear area another row higher.
     var opening = Opening(new LilFaceRect(EnDimension.X, 2, 2, 1, 3, 2), new LilInset(0f, 1f, 0f, 0f));
 
-    // Act/Assert: Only the top row.
-    Assert.Equal("1,2,2 1x3x1", Kept(new Scene(), opening, new ThmOpeningClearance { Front = 0.5f }));
+    // Act/Assert: Only the top row for a hole; a doorway takes everything below it too.
+    Assert.Equal("1,2,2 1x3x1", Kept(new Scene(), opening with { Kind = EnOpeningKind.Hole }, new ThmOpeningClearance { Front = 0.5f }));
+    Assert.Equal("1,2,1 1x3x2", Kept(new Scene(), opening, new ThmOpeningClearance { Front = 0.5f }));
   }
 
   [Fact]
@@ -389,7 +390,7 @@ public sealed class ClearancesTests
 
     // Assert: One type for both, named by its size; the editor adds them, and they claim no surface.
     Assert.Equal(2, reservations.Count);
-    Assert.All(reservations, reservation => Assert.Equal("reserve.clearance.cells.1x1x2", scene.Key(reservation)));
+    Assert.All(reservations, reservation => Assert.Equal("reserve.clearance.opening.700x700x1700", scene.Key(reservation)));
     foreach (var reservation in reservations)
     {
       Assert.Empty(scene.Editor.FindEntityConflicts(reservation));
@@ -398,10 +399,64 @@ public sealed class ClearancesTests
     }
   }
 
+  /// <summary>World box of a reservation, rounded to centimeters.</summary>
+  private static string BoxText(Scene scene, LilEntitySpec spec)
+  {
+    var type = scene.Editor.Map.EntityTypes[spec.Type];
+    return FormattableString.Invariant($"{Text(spec.Position + type.BoxMin)} to {Text(spec.Position + type.BoxMax)}");
+
+    static string Text(Vector3 point) => FormattableString.Invariant($"{point.X:0.00},{point.Y:0.00},{point.Z:0.00}");
+  }
+
+  [Theory]
+  [InlineData(EnDimension.X, 0.1f, "3.20,3.15,0.15 to 3.85,3.85,2.18", "4.15,3.15,0.15 to 4.60,3.85,2.18")] // all sides cut at 15 cm
+  [InlineData(EnDimension.X, 0.3f, "3.20,3.25,0.15 to 3.85,3.75,2.18", "4.15,3.25,0.15 to 4.60,3.75,2.18")]
+  [InlineData(EnDimension.Y, 0.3f, "3.25,3.20,0.15 to 3.75,3.85,2.18", "3.25,4.15,0.15 to 3.75,4.60,2.18")]
+  public void Of_ADoor_KeepsItsOutlineClear_AsDeepAsTheAssetSays(EnDimension axis, float side, string front, string back)
+  {
+    // Arrange: A doorway in a rect 1 × 3 with a frame 5 cm wide.
+    var scene = new Scene();
+    var opening = Opening(new LilFaceRect(axis, 4, 3, 0, 1, 3), new LilInset(side, 0f, side, 0.87f)) with { Frame = new LilInset(0.05f, 0f, 0.05f, 0.05f) };
+
+    // Act: Get the reservations.
+    var reservations = Clearances.Of(scene.Editor, Catalog(new ThmOpeningClearance { Front = 0.8f, Back = 0.6f }), opening, "door");
+
+    // Assert: 15 cm off the wall's plane, the floor and the sides of the cells.
+    Assert.Equal([front, back], reservations.Select(reservation => BoxText(scene, reservation)));
+    Assert.All(reservations, reservation => Assert.Equal(EnOccupancy.Body | EnOccupancy.Exact, scene.Editor.Map.EntityTypes[reservation.Type].Occupancy));
+  }
+
+  [Fact]
+  public void Of_AnOpeningOffItsMiddle_KeepsOnlyWhereItIs()
+  {
+    // Arrange: A hatch near one corner of its 2 × 2 cells.
+    var scene = new Scene();
+    var opening = Opening(new LilFaceRect(EnDimension.Z, 2, 3, 3, 2, 2), new LilInset(1.2f, 0.3f, 0.2f, 1.3f)) with { Kind = EnOpeningKind.Hatch };
+
+    // Act/Assert: The box above it, in one cell.
+    var reservation = Assert.Single(Clearances.Of(scene.Editor, Catalog(new ThmOpeningClearance { Back = 0.7f }), opening, "door"));
+    Assert.Equal("4.20,3.30,2.15 to 4.80,3.70,2.70", BoxText(scene, reservation));
+    Assert.Equal(LilBox.FromCell(new LilPoint(4, 3, 2)), scene.Cells(reservation));
+  }
+
+  [Fact]
+  public void Of_AnOpeningWhereNothingIsLeft_KeepsNothing()
+  {
+    // Arrange: No deeper than the 15 cm kept off the wall, or a gap within 15 cm of its cell's side.
+    var deep = new ThmOpeningClearance { Front = 0.9f };
+    var gap = Opening(DoorRect, new LilInset(0.02f, 0f, 0.88f, 0f));
+
+    // Act/Assert: No reservation.
+    Assert.Equal("", Kept(new Scene(), Opening(DoorRect), new ThmOpeningClearance { Front = 0.15f }));
+    Assert.Equal("", Kept(new Scene(), gap, deep));
+  }
+
   [Fact]
   public void Of_AnOpeningWithoutAClearArea_Throws()
   {
-    // Act/Assert: Insets that meet.
+    // Act/Assert: A frame wider than its margin, and insets that meet.
+    Assert.Throws<ArgumentException>("opening",
+      () => Kept(new Scene(), Opening(DoorRect) with { Frame = new LilInset(0.1f, 0f, 0f, 0f) }, new ThmOpeningClearance { Front = 1f }));
     Assert.Throws<ArgumentException>("opening", () => Kept(new Scene(), Opening(DoorRect, new LilInset(0.5f, 0f, 0.5f, 0f)), new ThmOpeningClearance { Front = 1f }));
   }
 

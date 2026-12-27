@@ -9,7 +9,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 
 /// <summary>
-/// The test of a reservation (<see cref="EnEntityKind.Reserve"/>) against a drawn box that spills out of its own cells,
+/// The test of a reservation (<see cref="EnEntityKind.Reserve"/>) against a drawn box,
 /// shared by the map editor, the validator and <c>PathKeeper</c>. Pure and deterministic.
 /// </summary>
 /// <remarks>
@@ -20,6 +20,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// axis-aligned box clipped to the cell may not overlap the reservation's box by more than
 /// <see cref="MapTolerances.PositionEpsilon"/> on every axis. Reservations are never shifted, so their box is their
 /// logical box, and an inset box tolerates spills up to its inset.
+/// </para>
+/// <para>
+/// An exact reservation (<see cref="EnOccupancy.Exact"/>) keeps only its box, so an entity's body is tested against it in the entity's own
+/// cells too, and the slot rule doesn't apply. What claims only a surface, such as a rug before a door, is free of it in its own cells.
 /// </para>
 /// <para>
 /// A flat reservation (<see cref="EnOccupancy.Surface"/> only, flat along its mount's axis: a bare wall) has no volume:
@@ -34,7 +38,8 @@ internal static class ReservationRules
   /// <param name="Min">Minimum corner of its world box, meters.</param>
   /// <param name="Max">Maximum corner of its world box, meters.</param>
   /// <param name="Flat">The plane it lies flat in, or null for a volume.</param>
-  internal readonly record struct Keep(LilBox Cells, Vector3 Min, Vector3 Max, (EnDimension Axis, float Level)? Flat);
+  /// <param name="IsExact">Whether it keeps only its box clear, also in a body's own cells.</param>
+  internal readonly record struct Keep(LilBox Cells, Vector3 Min, Vector3 Max, (EnDimension Axis, float Level)? Flat, bool IsExact = false);
 
   /// <summary>
   /// A reservation as a kept box, or null when the entity isn't a reservation, its type claims nothing, or its footprint
@@ -49,7 +54,7 @@ internal static class ReservationRules
     var cells = EntityFootprint.Cells(entity, type);
     if (!cells.Cells().All(CoordinateLimits.IsCellInLimits)) return null;
     var (min, max) = EntityFootprint.WorldBox(entity, type);
-    return new Keep(cells, min, max, DrawnOverlapRules.FlatPlane(entity, type, min, max));
+    return new Keep(cells, min, max, DrawnOverlapRules.FlatPlane(entity, type, min, max), (type.Occupancy & EnOccupancy.Exact) != 0);
   }
 
   /// <summary>A volume kept clear that belongs to no entity (a probe, e.g. a path box not added yet).</summary>
@@ -73,13 +78,27 @@ internal static class ReservationRules
   /// <param name="drawnMin">Minimum corner of its drawn axis-aligned box, meters.</param>
   /// <param name="drawnMax">Maximum corner of its drawn axis-aligned box, meters.</param>
   /// <returns>The cell, or null.</returns>
-  public static LilPoint? SpillHit(Keep keep, LilBox ownCells, Vector3 drawnMin, Vector3 drawnMax)
+  public static LilPoint? SpillHit(Keep keep, LilBox ownCells, Vector3 drawnMin, Vector3 drawnMax) =>
+    FindHit(keep, ownCells, drawnMin, drawnMax, withOwn: false);
+
+  /// <summary>
+  /// The first cell, in (Z, Y, X) order, where an entity's drawn box hits a kept box: a spill cell, or for a body and an exact
+  /// reservation any cell; null when none.
+  /// </summary>
+  /// <param name="keep">The kept box.</param>
+  /// <param name="entity">The entity.</param>
+  /// <returns>The cell, or null.</returns>
+  public static LilPoint? Hit(Keep keep, DrawnOverlapRules.Participant entity) => FindHit(keep, entity.Cells, entity.DrawnMin, entity.DrawnMax,
+    withOwn: keep.IsExact && (entity.Type.Occupancy & EnOccupancy.Body) != 0);
+
+  /// <summary>The first cell where a drawn box hits a kept box, its own cells included or not; null when none.</summary>
+  private static LilPoint? FindHit(Keep keep, LilBox ownCells, Vector3 drawnMin, Vector3 drawnMax, bool withOwn)
   {
     var drawnCells = EntityPlacementRules.DrawnCells(ownCells, drawnMin, drawnMax);
     if (!drawnCells.Intersects(keep.Cells)) return null;
     foreach (var cell in keep.Cells.Cells())
     {
-      if (!drawnCells.Contains(cell) || ownCells.Contains(cell)) continue;
+      if (!drawnCells.Contains(cell) || (!withOwn && ownCells.Contains(cell))) continue;
       var corner = new Vector3(cell.X, cell.Y, cell.Z);
       var (clipMin, clipMax) = (Vector3.Max(drawnMin, corner), Vector3.Min(drawnMax, corner + Vector3.One));
       if (Hits(keep, clipMin, clipMax)) return cell;

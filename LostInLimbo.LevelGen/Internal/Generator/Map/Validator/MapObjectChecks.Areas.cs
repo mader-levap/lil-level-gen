@@ -322,6 +322,10 @@ internal static partial class MapObjectChecks
         issues.Warn(EnIssueCode.MapEntityReserveClaimsNothing,
           Invariant($"Entity {entity.Id} is a Reserve entity but its type {entity.Type} claims no slots, so it reserves nothing."), subject);
 
+      if (kindDefined && entity.Type < map.EntityTypes.Count && map.EntityTypes[entity.Type].Occupancy is var occupancy
+        && MapRules.IsValidOccupancy(occupancy, entity.Type == 0) && !MapRules.IsOccupancyFor(entity.Kind, occupancy))
+        issues.Error(EnIssueCode.MapEntityTypeOccupancyInvalid,
+          Invariant($"Entity {entity.Id} is a {entity.Kind}, but its type {entity.Type} is Exact, which only a Reserve entity may be."), subject);
       if (kindDefined && !MapRules.IsValidPoiLink(entity.Kind, entity.PoiId))
         issues.Error(EnIssueCode.MapEntityPoiMismatch,
           Invariant($"Entity {entity.Id} is a {entity.Kind} with PoiId {entity.PoiId?.ToString() ?? "null"}; a non-empty PoiId is set exactly on POI entities."),
@@ -392,8 +396,8 @@ internal static partial class MapObjectChecks
   /// reported by <see cref="CheckEntities"/> or the geometry checks): placement against geometry
   /// (<see cref="EntityPlacementRules.CheckPlacement"/>) and overlap with an earlier entity, as the editor finds it
   /// (subjects: the entity, the earlier one, the cell; one issue per earlier entity, ascending): a reservation and an
-  /// entity that isn't one by a shared slot (<see cref="SlotOccupancy.FindReservationConflicts"/>), else by a spill of
-  /// the other's drawn box into the reservation's box (<see cref="ReservationRules"/>); two entities that aren't
+  /// entity that isn't one by a shared slot (<see cref="SlotOccupancy.FindReservationConflicts"/>), else by the
+  /// other's drawn box reaching into the reservation's box (<see cref="ReservationRules"/>); two entities that aren't
   /// reservations by drawn box (<see cref="DrawnOverlapRules"/>); two reservations never. Then an entity drawn into a
   /// feature (<see cref="CheckFeatureHits"/>), or a feature spilling into a reservation
   /// (<see cref="CheckFeatureSpills"/>). In id order, so each pair is reported once, at the later id. A carried entity
@@ -426,7 +430,7 @@ internal static partial class MapObjectChecks
       EntityPlacementRules.CheckPlacement(map, space, entity, type, root ?? entity, slots, name, issues, subject);
 
       var ownRoot = root ?? entity;
-      var overlaps = occupancy.FindReservationConflicts(entity.Kind, slots);
+      var overlaps = occupancy.FindReservationConflicts(entity.Kind, type.Occupancy, slots);
       var claimant = DrawnOverlapRules.Of(map, entity, type, ownRoot);
       participants.Add(entity.Id, claimant);
       var keep = ReservationRules.Of(entity, type);
@@ -435,16 +439,14 @@ internal static partial class MapObjectChecks
       else if (claimant is not null)
       {
         var spillCells = EntityPlacementRules.DrawnCells(claimant.Cells, claimant.DrawnMin, claimant.DrawnMax);
-        if (spillCells != claimant.Cells) // a drawn box in its own cells spills nowhere
+        // A drawn box in its own cells spills nowhere, so only the exact ones matter.
+        foreach (var id in occupancy.FindReservationHolders(entity.SpaceId, spillCells, onlyExact: spillCells == claimant.Cells))
         {
-          foreach (var id in occupancy.FindReservationHolders(entity.SpaceId, spillCells))
-          {
-            if (overlaps.ContainsKey(id)) continue;
-            var reservation = map.Entities[id - 1];
-            if (ReservationRules.Of(reservation, map.EntityTypes[reservation.Type]) is { } reserved
-                && ReservationRules.SpillHit(reserved, claimant.Cells, claimant.DrawnMin, claimant.DrawnMax) is { } spill)
-              overlaps.Add(id, spill);
-          }
+          if (overlaps.ContainsKey(id)) continue;
+          var reservation = map.Entities[id - 1];
+          if (ReservationRules.Of(reservation, map.EntityTypes[reservation.Type]) is { } reserved
+              && ReservationRules.Hit(reserved, claimant) is { } spill)
+            overlaps.Add(id, spill);
         }
       }
       if (claimant is not null)
@@ -464,7 +466,7 @@ internal static partial class MapObjectChecks
           subject, LilIssueSubject.Entity(holder), LilIssueSubject.Cell(entity.SpaceId, cell));
       if (keep is { } reservationKeep) CheckFeatureSpills(map, space, reservationKeep, name, subject, issues);
       else if (claimant is not null) CheckFeatureHits(map, space, claimant, name, subject, issues);
-      occupancy.Hold(entity.Kind, entity.Id, slots);
+      occupancy.Hold(entity.Kind, type.Occupancy, entity.Id, slots);
       if (root is null) continue;
       var rootId = root.Id;
       if (!carriedByRoot.TryGetValue(rootId, out var onRoot)) carriedByRoot.Add(rootId, onRoot = []);
@@ -503,7 +505,7 @@ internal static partial class MapObjectChecks
   }
 
   /// <summary>
-  /// Adds to <paramref name="overlaps"/> each earlier entity whose drawn box spills into a reservation's box
+  /// Adds to <paramref name="overlaps"/> each earlier entity whose drawn box reaches into a reservation's box
   /// (<see cref="ReservationRules"/>), with the spill cell, unless already there: found over the kept cells grown by one
   /// cell, with everything carried on the entities found there.
   /// </summary>
@@ -516,7 +518,7 @@ internal static partial class MapObjectChecks
     foreach (var id in candidates)
     {
       if (overlaps.ContainsKey(id) || participants[id] is not { } participant) continue;
-      if (ReservationRules.SpillHit(keep, participant.Cells, participant.DrawnMin, participant.DrawnMax) is { } cell) overlaps.Add(id, cell);
+      if (ReservationRules.Hit(keep, participant) is { } cell) overlaps.Add(id, cell);
     }
   }
 

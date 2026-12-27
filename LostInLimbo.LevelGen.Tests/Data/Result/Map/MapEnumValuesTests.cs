@@ -46,7 +46,8 @@ public sealed class MapEnumValuesTests
     Assert.Equal(0, (int)EnOccupancy.None);
     Assert.Equal(1, (int)EnOccupancy.Surface);
     Assert.Equal(2, (int)EnOccupancy.Body);
-    Assert.Equal(3, Enum.GetValues<EnOccupancy>().Length);
+    Assert.Equal(4, (int)EnOccupancy.Exact);
+    Assert.Equal(4, Enum.GetValues<EnOccupancy>().Length);
   }
 
   [Fact]

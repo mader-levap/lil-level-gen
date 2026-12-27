@@ -32,7 +32,7 @@ Resources:
 - Reviewed 2026-12-26 against what 04 really built, which is more than planned (see History).
 - Reviewed 2026-12-26 in general: 39 issues, all decided with the user and worked in 2026-12-27, with a new order of phases (P1–P11, was H1–H10; see Phases and History).
 - Bigger phases are split into steps since 2026-12-27 (P1.1, P1.2, …). Stop after every step.
-- P1.1 to P1.4, P2.1, P2.1a and the first step of P2.1b are built (2026-12-27).
+- P1.1 to P1.4, P2.1, P2.1a and P2.1b are built (2026-12-27).
 
 ## Goals
 
@@ -976,7 +976,7 @@ The prerequisites, 04 and 03a's S1–S2, R1 and W1, are done. Tests mirror the s
 | **P2 First rooms** | | H4, H4a |
 | P2.1 Furnishing, bathroom and WC *(built 2026-12-27)* | placement, POIs, lamps; `room.bathroom`, `room.toilet` | |
 | P2.1a Unnaturally large rooms *(built 2026-12-27)* | filled, spread out or bunched up; dividing walls | |
-| P2.1b Real outline of openings, two steps *(P2.1b-1 built 2026-12-27)* | things beside, under and over windows and doors; free space of openings | |
+| P2.1b Real outline of openings, two steps *(built 2026-12-27)* | things beside, under and over windows and doors; free space of openings | |
 | P2.2 Editor app | start form, markers | |
 | P2.3 Kitchen and bedroom | decor and clutter; `room.kitchen`, `room.bedroom` | |
 | P2.4 Living room and hall | `room.living`, also as studio and bedsit; `room.hall` | |
@@ -1114,7 +1114,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 
 #### P2.1b. Real outline of openings
 
-*(Added 2026-12-27 by the user.)* The map took every face with an opening as covered completely. So a shower didn't fit under a high window, and a shelf doesn't fit above a door. Now the hole and its frame count. The rules are in the map editor and the validator, so they hold for every builder. Stop after each step.
+*(Added 2026-12-27 by the user.)* The map took every face with an opening as covered completely. So a shower didn't fit under a high window, and a shelf not above a door. Now the hole and its frame count. The rules are in the map editor and the validator, so they hold for every builder. Stop after each step.
 
 **P2.1b-1. Things that stand** *(built 2026-12-27)*
 - The map stores the width of the frame (`LilOpening.Frame`), copied from the asset. It is checked against the inset, and against the catalog (a warning).
@@ -1123,9 +1123,11 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 - `LayoutPlace` compares with the real box a fixture keeps clear, as the map does. Before, it assumed one 15 cm inside the cells, and a shower pushed off an outer wall could end up refused.
 - Result: bath or shower stands in a corner in all of 1,200 bathrooms from 2 × 2 to 3 × 4 m, with and without a window. In 2 × 2 m with a window none did before.
 
-**P2.1b-2. Things that hang, and free space of openings**
+**P2.1b-2. Things that hang, and free space of openings** *(built 2026-12-27)*
 - What hangs on a wall may share a face with an opening, if it doesn't cover the outline and 80% of its back lies on real wall. The same for floors and ceilings.
-- Free space in front of openings gets its real size: as wide and high as the outline, as deep as the catalog says (`EnOccupancy.Exact`, a reservation judged by its box). So a shelf fits above a door in a corridor 3 m high.
+- What stands on a floor may still reach up to 20% over the edge of a hole, unless a frame stands out there.
+- Found while building: the fit of a hung thing (`DrawnFit`) refused every thing whose cells had a framed opening in the same wall. Now the outline decides that too.
+- Free space in front of openings gets its real size: as wide and high as the outline, as deep as the catalog says, at least 15 cm off floor, walls and the sides of its cells (`EnOccupancy.Exact`, a reservation judged by its box). So a shelf fits above a door in a corridor 3 m high.
 - Paths, places for POIs and free space of furniture stay whole cells. So does the cell a door opens into, for furniture.
 - `PlacementPlanner.HasWallAbove` asks for real wall at the size of the mirror.
 - Not in this step: the shelf's asset and the builder that hangs it. They come with the corridors (P3).
@@ -1489,3 +1491,4 @@ Entries before 2026-12-27 use the old phase numbers H1–H10; the table in Phase
 - 2026-12-27: P2.1b added by the user, after asking why a shower wasn't in a corner: openings count with their real outline. Decided with the user:
   - hung things and the free space of openings too, so that a shelf fits above a door;
   - two steps, with a stop after each. P2.1b-1 built.
+- 2026-12-27: P2.1b-2 built. Free space of furniture stays whole cells: its boxes in the catalog claim cells and aren't to scale.

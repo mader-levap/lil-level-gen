@@ -5,7 +5,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Map.En;
 /// <summary>
 /// Which slots an entity claims. A cell has seven slots: its volume, and the surface of each of its six faces on the
 /// cell's side. Slots are relative to the entity's mount, never to fixed faces. Reservations conflict with other
-/// entities by slot; other entities are tested against each other by their drawn boxes, and the slots only find the
+/// entities by slot, or by their box (<see cref="Exact"/>); other entities are tested against each other by their drawn boxes, and the slots only find the
 /// candidates. Stored in map data as one byte.
 /// </summary>
 [Flags]
@@ -24,4 +24,9 @@ public enum EnOccupancy : byte
   /// opening beside it that it is drawn this close to. For anything with real depth: furniture, lamps, a player spawn.
   /// </summary>
   Body = 2,
+  /// <summary>
+  /// Keeps only its box clear, not the whole cells its box covers: a body may stand in the rest of them. Only for a reservation
+  /// (<see cref="EnEntityKind.Reserve"/>), and only together with <see cref="Body"/> and without <see cref="Surface"/>.
+  /// </summary>
+  Exact = 4,
 }

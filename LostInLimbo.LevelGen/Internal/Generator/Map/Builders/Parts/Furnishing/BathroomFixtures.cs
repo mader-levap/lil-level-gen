@@ -39,7 +39,7 @@ internal static class BathroomFixtures
   public const string PaperHolder = "t.paperholder";
 
   /// <summary>Height of the middle of a mirror or cabinet above the floor's plane, meters.</summary>
-  private const float EyeHeight = 1.6f;
+  public const float EyeHeight = 1.6f;
 
   /// <summary>Height of the middle of a paper holder above the floor's plane, meters.</summary>
   private const float PaperHeight = 0.75f;
@@ -63,8 +63,9 @@ internal static class BathroomFixtures
     if (planner is null) throw new ArgumentNullException(nameof(planner));
     var showers = new ShowerSet(planner);
     var fixtures = Items(role => planner.Candidates([role]), planner.FirstDrawn, hasBath);
-    // A sink wants a mirror, so not under a window if there is another place.
-    fixtures[1] = fixtures[1].Select(item => item with { Rank = place => planner.HasWallAbove(place) ? 0 : 1 }).ToList();
+    // A sink wants a mirror, so not where a window is in its way if there is another place.
+    var mirrors = planner.Candidates([Mirror]);
+    fixtures[1] = fixtures[1].Select(item => item with { Rank = place => planner.HasWallAbove(place, mirrors, EyeHeight) ? 0 : 1 }).ToList();
     if (kind is { } only) fixtures = [fixtures[only]];
     var places = planner.Lay(fixtures, showers.Accepts);
     return places.Select(place => place is not null && showers.Add(place) is not null).ToArray();

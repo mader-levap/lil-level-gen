@@ -158,7 +158,10 @@ public enum EnIssueCode : ushort
   /// inner corner outside the box.
   /// </summary>
   MapEntityTypeBoxInvalid,
-  /// <summary>An entity type has undefined occupancy bits, or entry 0 has occupancy.</summary>
+  /// <summary>
+  /// An entity type has undefined occupancy bits, entry 0 has occupancy, <c>Exact</c> isn't together with <c>Body</c> alone, or an
+  /// entity that isn't a <c>Reserve</c> has a type with <c>Exact</c>.
+  /// </summary>
   MapEntityTypeOccupancyInvalid,
   /// <summary>
   /// An entity type's stacking data is invalid: entry 0 has surfaces or rest faces; a surface has a face that is not
@@ -366,13 +369,14 @@ public enum EnIssueCode : ushort
   MapEntityCrossesBoundary,
   /// <summary>
   /// An entity covers a part of an opening (its clear area and frame; the whole faces where it is dressed) in a face surface it
-  /// claims, any part of the face it is mounted on; or the entity is drawn in front of an opening, in its own cells
+  /// claims; or the entity is drawn in front of an opening, in its own cells
   /// (only something with a body) or in the next one (within the wall contact distance of the wall's surface, or of the
   /// opening's frame where it stands out).
   /// </summary>
   MapEntityBlocksOpening,
   /// <summary>
-  /// An entity overlaps another live entity: a reservation and another entity claim the same collision slot, or two
+  /// An entity overlaps another live entity: a reservation and another entity claim the same collision slot (an <c>Exact</c>
+  /// one: another entity's body is drawn into its box), or two
   /// other entities' drawn boxes overlap (touching allowed; a body near a wall counts as reaching it; a flat surface item
   /// under a body mounted on the same plane is allowed). Entities on one root are tested by
   /// <see cref="MapEntityStackOverlap"/> instead.
@@ -405,7 +409,8 @@ public enum EnIssueCode : ushort
   MapEntityHitsBoundary,
   /// <summary>
   /// A mounted entity on the grid rests on too little of its mount: less than 80% of its face turned toward the mount,
-  /// projected onto the mount plane, lies over faces of its drawn cells that support the mount and have no opening.
+  /// projected onto the mount plane, lies over faces of its drawn cells that support the mount, less what openings take
+  /// of them.
   /// Not reported when the anchor's mounted face has no support (<see cref="MapEntityMountUnsupported"/>), the entity
   /// covers an opening (<see cref="MapEntityBlocksOpening"/>), its footprint or spill is invalid
   /// (<see cref="MapEntityFootprintInvalid"/>), or it can't be fitted between boundaries
@@ -522,7 +527,7 @@ public enum EnIssueCode : ushort
   CatalogAssetKindMissing,
   /// <summary>An asset lacks a field its kind requires.</summary>
   CatalogAssetFieldMissing,
-  /// <summary>An asset sets a field that its kind doesn't use.</summary>
+  /// <summary>An asset sets a field that its kind doesn't use, or an occupancy that only reservations have.</summary>
   CatalogAssetFieldNotAllowed,
   /// <summary>An asset's box, inner box or clearance box is invalid.</summary>
   CatalogAssetBoxInvalid,
@@ -541,7 +546,7 @@ public enum EnIssueCode : ushort
   CatalogVariantInvalid,
   /// <summary>A light's color, intensity, range or offset is invalid, or a spot light lacks a direction or a valid angle.</summary>
   CatalogLightInvalid,
-  /// <summary>A clearance claims nothing, or overlaps the asset's own box.</summary>
+  /// <summary>A clearance claims nothing, isn't kept in whole cells, or overlaps the asset's own box.</summary>
   CatalogClearanceInvalid,
   /// <summary>A surface for carried entities is invalid, lies outside the asset's box, or belongs to an asset without a body.</summary>
   CatalogSurfaceInvalid,

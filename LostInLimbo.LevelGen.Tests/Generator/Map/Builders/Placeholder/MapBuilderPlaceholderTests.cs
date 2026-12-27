@@ -390,7 +390,7 @@ public sealed class MapBuilderPlaceholderTests
       IsDoorKey(key) || key == PlaceholderFurnishing.StairsClearance.Key || key == PlaceholderFurnishing.LadderClearance.Key || IsPathKey(key);
 
     /// <summary>Whether <paramref name="key"/> is a reservation beside a door.</summary>
-    private static bool IsDoorKey(string key) => key.StartsWith("reserve.clearance.cells.", StringComparison.Ordinal);
+    private static bool IsDoorKey(string key) => key.StartsWith("reserve.clearance.opening.", StringComparison.Ordinal);
 
     [Fact]
     public void AreaSteps_TwoForTheRoom_OneForTheRest()

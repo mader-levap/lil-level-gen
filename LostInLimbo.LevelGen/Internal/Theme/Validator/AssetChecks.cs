@@ -198,6 +198,8 @@ internal static class AssetChecks
     // Only a marker, whose box is a point, claims nothing.
     if (asset.Occupancy == EnOccupancy.None && min != max)
       checks.Error(EnIssueCode.CatalogAssetFieldMissing, path, "Occupancy is missing; only a marker, whose box is a point, claims nothing.");
+    if ((asset.Occupancy & EnOccupancy.Exact) != 0)
+      checks.Error(EnIssueCode.CatalogAssetFieldNotAllowed, path, "Occupancy Exact is only for reservations.");
     if (!MapRules.IsValidInnerBox(min, max, asset.InnerMin ?? min, asset.InnerMax ?? max, isEntryZero: false))
       checks.Error(EnIssueCode.CatalogAssetBoxInvalid, path, "the inner box needs finite corners in ascending order, within the box.");
     CheckSurfaces(checks, path, asset, min, max);
@@ -230,6 +232,8 @@ internal static class AssetChecks
       var clearance = asset.Clearance[index];
       checks.CheckFlags(path, Invariant($"Clearance[{index}].Occupancy"), clearance.Occupancy);
       if (clearance.Occupancy == EnOccupancy.None) checks.Error(EnIssueCode.CatalogClearanceInvalid, path, Invariant($"clearance {index} claims nothing."));
+      if ((clearance.Occupancy & EnOccupancy.Exact) != 0)
+        checks.Error(EnIssueCode.CatalogClearanceInvalid, path, Invariant($"clearance {index} is Exact; what an item keeps clear is whole cells."));
       if (!MapRules.IsValidEntityTypeBox(clearance.BoxMin, clearance.BoxMax, clearance.Occupancy, isEntryZero: false))
         checks.Error(EnIssueCode.CatalogAssetBoxInvalid, path, Text($"the box {clearance.BoxMin}..{clearance.BoxMax} of clearance {index} is invalid."));
       else if (FeatureFitRules.BoxesOverlap((min, max), (clearance.BoxMin, clearance.BoxMax)))

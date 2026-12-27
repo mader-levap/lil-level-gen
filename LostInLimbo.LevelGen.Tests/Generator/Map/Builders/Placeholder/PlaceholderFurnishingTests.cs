@@ -118,7 +118,7 @@ public sealed class PlaceholderFurnishingTests
     map.Entities.Where(entity => !entity.Removed && entity.Kind == EnEntityKind.Reserve && KeyOf(map, entity).StartsWith(keyStart, StringComparison.Ordinal)).ToList();
 
   /// <summary>Start of the type keys of the reservations beside doors.</summary>
-  private const string DoorClearanceStart = "reserve.clearance.cells.";
+  private const string DoorClearanceStart = "reserve.clearance.opening.";
 
   /// <summary>Start of the type keys of the reservations beside an item, or beside any.</summary>
   private static string ItemClearanceStart(string itemKey = DebugKeys.EntityPrefix) => "reserve.clearance." + itemKey;
@@ -1159,7 +1159,7 @@ public sealed class PlaceholderFurnishingTests
     }
 
     [Fact]
-    public void Pictures_StayInTheirCellBesideAnOpening_AndMayReachPastItElsewhere()
+    public void Pictures_StayClearOfTheOpeningBesideThem_AndMayReachPastTheirCell()
     {
       var half = (TypeOf(Picture).BoxMax.X - TypeOf(Picture).BoxMin.X) / 2;
       var kept = new HashSet<(EnMount Mount, int Step)>();
@@ -1178,11 +1178,14 @@ public sealed class PlaceholderFurnishingTests
               // The distance from the picture's end to the cell's edge on this side; negative when it reaches past.
               var gap = step < 0 ? along - half - cell : cell + 1 - (along + half);
               var next = entity.Mount is EnMount.XMinus or EnMount.XPlus ? entity.Anchor with { Y = cell + step } : entity.Anchor with { X = cell + step };
-              var opening = map.Spaces[0].GetFace(FaceAddressing.FaceOf(next, entity.Mount).Face).Opening;
+              var (face, side) = FaceAddressing.FaceOf(next, entity.Mount);
+              var opening = map.Spaces[0].GetFace(face).Opening;
+              var room = opening != 0 && OpeningOutline.InFace(map, face, opening, side) is { } taken
+                ? step < 0 ? cell - taken.MaxU : taken.MinU - (cell + 1) : 0f;
 
-              // Assert: It ends at or before the edge of a cell with a door or window.
+              // Assert: It ends at or before the frame of a door or window in the next cell.
               var what = $"{sizeX} × {sizeY}, seed {seed}: picture {entity.Id} on {entity.Mount} at {entity.Position}, opening {opening} at {next}";
-              Assert.True(opening == 0 || gap >= -MapTolerances.PositionEpsilon, $"{what}: reaches {-gap} m over it.");
+              Assert.True(opening == 0 || gap + room >= -MapTolerances.PositionEpsilon, $"{what}: reaches {-gap - room} m over it.");
               if (opening != 0) kept.Add((entity.Mount, step));
               else if (gap < -MapTolerances.PositionEpsilon && layout.Room.Contains(next)) reaching.Add((entity.Mount, step));
             }

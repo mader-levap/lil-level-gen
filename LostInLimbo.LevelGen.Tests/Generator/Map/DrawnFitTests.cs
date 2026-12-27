@@ -612,7 +612,7 @@ public sealed class DrawnFitTests
     [Theory]
     [InlineData(EnMount.YMinus)]
     [InlineData(EnMount.YPlus)]
-    public void Of_PictureReachingOverAFramedWindowInItsOwnWall_IsRefusedAtThatWall(EnMount mount)
+    public void Of_PictureOnTheWallOfAFramedWindow_StaysFlushWithTheWall(EnMount mount)
     {
       // Arrange: A picture across columns 1 and 2 of its wall; column 2 has a window.
       var editor = Room(0.15f);
@@ -625,11 +625,10 @@ public sealed class DrawnFitTests
       editor.Map.Openings[0].FrameProtrusion = 0.02f;
       var framed = Of(editor.Map, picture);
 
-      // Assert: It never moves off its own wall, so a frame there is in its way.
+      // Assert: It never moves off its own wall; whether it hangs over the window is not a matter of its fit.
       var off = new Vector3(0f, mount == EnMount.YPlus ? -0.075f : 0.075f, 0f);
       Assert.True(flush.Feasible && Near(flush.Shift, off), $"Flush: shift {flush.Shift}, feasible {flush.Feasible}.");
-      Assert.True(!framed.Feasible && Near(framed.Shift, off), $"Framed: shift {framed.Shift}, feasible {framed.Feasible}.");
-      Assert.True(framed.LimitingFace is { Axis: EnDimension.Y } face && face.Cell.Y == plane, $"Limiting face {framed.LimitingFace}.");
+      Assert.True(framed.Feasible && Near(framed.Shift, off), $"Framed: shift {framed.Shift}, feasible {framed.Feasible}.");
     }
 
     [Fact]

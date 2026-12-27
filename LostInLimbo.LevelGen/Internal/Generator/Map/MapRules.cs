@@ -435,13 +435,21 @@ internal static class MapRules
   public static bool IsValidVariant(EnEntityKind kind, int? variant) => variant is null || (variant >= 0 && kind != EnEntityKind.Reserve);
 
   /// <summary>
-  /// Whether an entity type's occupancy is valid: only defined bits, and none at all on entry 0.
+  /// Whether an entity type's occupancy is valid: only defined bits, none at all on entry 0, and <see cref="EnOccupancy.Exact"/> only
+  /// together with <see cref="EnOccupancy.Body"/> and without <see cref="EnOccupancy.Surface"/>.
   /// </summary>
   /// <param name="occupancy">The occupancy flags.</param>
   /// <param name="isEntryZero">Whether the entity type is entry 0.</param>
   /// <returns><see langword="true"/> when the occupancy is valid.</returns>
   public static bool IsValidOccupancy(EnOccupancy occupancy, bool isEntryZero) =>
-    EnumBytes.HasOnlyDefinedBits(occupancy) && (!isEntryZero || occupancy == EnOccupancy.None);
+    EnumBytes.HasOnlyDefinedBits(occupancy) && (!isEntryZero || occupancy == EnOccupancy.None)
+    && ((occupancy & EnOccupancy.Exact) == 0 || occupancy == (EnOccupancy.Exact | EnOccupancy.Body));
+
+  /// <summary>Whether an entity of a kind may have a type's occupancy: only a reservation is <see cref="EnOccupancy.Exact"/>.</summary>
+  /// <param name="kind">Kind of the entity.</param>
+  /// <param name="occupancy">Occupancy of its type.</param>
+  /// <returns><see langword="true"/> when it may.</returns>
+  public static bool IsOccupancyFor(EnEntityKind kind, EnOccupancy occupancy) => kind == EnEntityKind.Reserve || (occupancy & EnOccupancy.Exact) == 0;
 
   /// <summary>
   /// Whether an entity type's local box is valid. Entry 0 has a zero box. Other entries have finite corners

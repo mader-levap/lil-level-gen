@@ -1,10 +1,13 @@
 using System.Numerics;
+using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
@@ -38,9 +41,10 @@ public sealed class BathroomFixturesTests
       List<int> free = [];
       var run = Furnish(planner =>
       {
+        var mirrors = planner.Candidates(["t.mirror"]);
         var items = planner.Choose(["t.sink"]).Select(candidate => LayoutItem.Of(candidate.Key, candidate.Entry)).ToList();
         foreach (var place in new FixtureLayout(planner.Room, 1000, planner.Context.Random, planner.Accepts).Find([items, items]))
-          if (planner.HasWallAbove(place!)) free.Add(planner.Add(place!)!.Value);
+          if (planner.HasWallAbove(place!, mirrors, BathroomFixtures.EyeHeight)) free.Add(planner.Add(place!)!.Value);
           else planner.Add(place!);
         BathroomFixtures.HangMirrors(planner);
       }, new(4, 4, 3), seed, EnWindowWish.Large);
@@ -185,11 +189,58 @@ public sealed class BathroomFixturesTests
           return false;
         }).Find([[tray]]);
 
-        // Act/Assert: Those with an opening above are refused, the others aren't.
-        Assert.Contains(places, place => !planner.HasWallAbove(place));
-        Assert.All(places.Where(place => !planner.HasWallAbove(place)), place => Assert.False(showers.Accepts(place), $"Seed {seed}: {place.Position}."));
+        // Act/Assert: Those with the window right above are refused, the others aren't.
+        var enclosure = planner.Candidates(["t.shower.enclosure"]);
+        var blocked = places.Where(place => !planner.HasWallAbove(place, enclosure, 0.3f)).ToList();
+        Assert.NotEmpty(blocked);
+        Assert.All(blocked, place => Assert.False(showers.Accepts(place), $"Seed {seed}: {place.Position}."));
         Assert.Contains(places, showers.Accepts);
       }, new(4, 4, 3), seed, EnWindowWish.Large);
+  }
+
+  [Fact]
+  public void HasWallAbove_AgreesWithTheMap()
+  {
+    var beside = 0;
+    foreach (var windows in new[] { EnWindowWish.High, EnWindowWish.Large })
+      for (var seed = 0; seed < Seeds / 2; seed++)
+        Furnish(planner =>
+        {
+          // Arrange: Every place of a sink in a room with a window, and one mirror.
+          var sink = planner.Choose(["t.sink"])[0];
+          var mirror = planner.Candidates(["t.mirror"]).Take(1).ToList();
+          var type = CatalogEntries.AddEntityType(planner.Editor, planner.Context.Catalog, mirror[0].Key);
+          var places = new List<LayoutPlace>();
+          new FixtureLayout(planner.Room, 1000, null, place =>
+          {
+            places.Add(place);
+            return false;
+          }).Find([[LayoutItem.Of(sink.Key, sink.Entry)]]);
+
+          // Act/Assert: Nothing hangs through the ceiling.
+          Assert.All(places, place => Assert.False(planner.HasWallAbove(place, mirror, 2.9f), $"Seed {seed}: {place.Position}."));
+
+          foreach (var place in places)
+            foreach (var height in new[] { BathroomFixtures.EyeHeight, 2.05f, 2.15f })
+            {
+              // Act: Ask the planner and the map.
+              var position = WallFrame.Point(place.Wall, WallFrame.Plane(place.Anchor, place.Wall), Along(place.Wall, place.Position), height);
+              var anchor = place.Anchor with { Z = (int)height };
+              var conflicts = planner.Editor.FindEntityConflicts(new LilEntitySpec
+              {
+                Kind = EnEntityKind.Prop, Type = type, SpaceId = planner.SpaceId, Position = position, Rotation = place.Rotation,
+                Anchor = anchor, Mount = place.Wall,
+              });
+              var hasWall = planner.HasWallAbove(place, mirror, height);
+
+              // Assert: They agree about openings.
+              Assert.True(hasWall != conflicts.Any(issue => issue.Code is EnIssueCode.MapEntityBlocksOpening or EnIssueCode.MapEntityMountContactLow),
+                $"Seed {seed}, {position}: {hasWall}, but {string.Join("; ", conflicts.Select(issue => issue.Message))}");
+              var (face, _) = FaceAddressing.FaceOf(anchor, place.Wall);
+              if (hasWall && planner.Context.Map.Spaces[planner.SpaceId - 1].GetFace(face).Opening != 0) beside++;
+            }
+        }, new(4, 4, 3), seed, windows);
+    Assert.True(beside > 0, "No mirror fitted into a face with an opening.");
   }
 
   [Fact]

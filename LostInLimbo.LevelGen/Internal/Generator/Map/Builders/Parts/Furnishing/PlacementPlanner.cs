@@ -31,7 +31,7 @@ internal sealed class PlacementPlanner
   private const string ClearancePrefix = "reserve.clearance.";
 
   /// <summary>Beginning of the type keys of what an opening keeps clear.</summary>
-  private const string OpeningClearancePrefix = ClearancePrefix + "cells.";
+  private const string OpeningClearancePrefix = Clearances.OpeningKeyPrefix;
 
   /// <summary>Size along X and Y no asset reaches, for queries that only limit the height, meters.</summary>
   private const float AnyWidth = 1000f;
@@ -317,19 +317,45 @@ internal sealed class PlacementPlanner
     return spots;
   }
 
-  /// <summary>Whether something can hang on the wall over an item: a wall without an opening, one cell above the floor's.</summary>
+  /// <summary>Whether the wall over the middle of an item has room for something: wall all behind it, and no opening there.</summary>
   /// <param name="place">Where the item stands.</param>
-  /// <returns>True when there is a wall, free of openings over its whole width.</returns>
-  public bool HasWallAbove(LayoutPlace place)
+  /// <param name="choice">What is to hang there; one that fits is enough.</param>
+  /// <param name="height">Middle of what hangs there above the floor's plane, meters.</param>
+  /// <returns>True when one of them has wall behind it.</returns>
+  public bool HasWallAbove(LayoutPlace place, IReadOnlyList<ThmCandidate<ThmAsset>> choice, float height)
   {
     if (place.IsFree) return false;
+    var pivot = WallFrame.Point(place.Wall, WallFrame.Plane(place.Anchor, place.Wall), DrawnFit.Get(place.Position, WallFrame.Along(place.Wall)),
+      place.Anchor.Z + height);
     foreach (var cell in place.Cells)
-    {
-      var above = cell.Move(EnDimension.Z, 1);
-      if (Room.WallDepth(cell, place.Wall) is null) continue; // only the cells at the wall
-      if (!Brief.Cells.Contains(above) || !MapRules.HasSupport(_context.Map, Space, above, place.Wall)
-        || Space.GetFace(FaceAddressing.FaceOf(above, place.Wall).Face).Opening != 0) return false;
-    }
+      if (Room.WallDepth(cell, place.Wall) is not null)
+        return choice.Any(candidate => HasWallBehind(cell, place.Wall, pivot, candidate.Entry));
+    return false;
+  }
+
+  /// <summary>Whether something hung on a wall has wall behind all of it, outside every opening.</summary>
+  /// <param name="floorCell">A floor cell at the wall.</param>
+  /// <param name="wall">Side of the room the wall is on.</param>
+  /// <param name="pivot">Pivot of the thing; only its place along the wall and its height count.</param>
+  /// <param name="asset">The thing.</param>
+  private bool HasWallBehind(LilPoint floorCell, EnMount wall, Vector3 pivot, ThmAsset asset)
+  {
+    const float epsilon = MapTolerances.PositionEpsilon;
+    var along = WallFrame.Along(wall);
+    var (a, b) = (pivot + WallFrame.Turn(wall, asset.BoxMin!.Value), pivot + WallFrame.Turn(wall, asset.BoxMax!.Value));
+    var (min, max) = (Vector3.Min(a, b), Vector3.Max(a, b));
+    for (var z = (int)MathF.Floor(min.Z + epsilon); z < max.Z - epsilon; z++)
+      for (var u = (int)MathF.Floor(DrawnFit.Get(min, along) + epsilon); u < DrawnFit.Get(max, along) - epsilon; u++)
+      {
+        var cell = new LilPoint(floorCell.X, floorCell.Y, z).Move(along, u - DrawnFit.Get(floorCell, along));
+        if (!Brief.Cells.Contains(cell) || !MapRules.HasSupport(_context.Map, Space, cell, wall)) return false;
+        var (face, side) = FaceAddressing.FaceOf(cell, wall);
+        var opening = Space.GetFace(face).Opening;
+        if (opening == 0 || OpeningOutline.InFace(_context.Map, face, opening, side) is not { } taken) continue;
+        var isBeside = DrawnFit.Get(max, along) <= taken.MinU + epsilon || DrawnFit.Get(min, along) >= taken.MaxU - epsilon
+          || max.Z <= taken.MinV + epsilon || min.Z >= taken.MaxV - epsilon;
+        if (!isBeside) return false;
+      }
     return true;
   }
 

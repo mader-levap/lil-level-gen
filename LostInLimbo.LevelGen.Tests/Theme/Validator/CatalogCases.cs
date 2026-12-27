@@ -48,6 +48,8 @@ internal static class CatalogCases
     new("variant tag", CatalogTagInvalid, "assets/sofa", parts => parts.Asset("sofa", asset => asset with { Variants = [new ThmVariant { Tags = ["worn"] }] })),
     new("undefined kind", CatalogEnumUndefined, "assets/vase", parts => parts.Asset("vase", asset => asset with { Kind = (EnThmAssetKind)99 })),
     new("undefined occupancy bit", CatalogEnumUndefined, "assets/vase", parts => parts.Asset("vase", asset => asset with { Occupancy = EnOccupancy.Body | (EnOccupancy)64 })),
+    new("occupancy of a reservation", CatalogAssetFieldNotAllowed, "assets/vase",
+      parts => parts.Asset("vase", asset => asset with { Occupancy = EnOccupancy.Body | EnOccupancy.Exact })),
     new("undefined stretch axis", CatalogEnumUndefined, "assets/ladder", parts => parts.Asset("ladder", asset => asset with { Stretch = asset.Stretch | (EnThmAxes)64 })),
     new("undefined rest face", CatalogEnumUndefined, "assets/vase", parts => parts.Asset("vase", asset => asset with { RestFaces = (EnRestFaces)128 })),
     new("undefined feature kind", CatalogEnumUndefined, "assets/ladder", parts => parts.Asset("ladder",
@@ -135,6 +137,8 @@ internal static class CatalogCases
       parts => parts.Asset("vase", asset => asset with { Clearance = [new ThmClearance { BoxMin = Vector3.One, BoxMax = Vector3.Zero }] })),
     new("clearance that claims nothing", CatalogClearanceInvalid, "assets/sofa",
       parts => parts.Asset("sofa", asset => asset with { Clearance = [asset.Clearance[0] with { Occupancy = EnOccupancy.None }] })),
+    new("clearance kept only in its box", CatalogClearanceInvalid, "assets/sofa",
+      parts => parts.Asset("sofa", asset => asset with { Clearance = [asset.Clearance[0] with { Occupancy = EnOccupancy.Body | EnOccupancy.Exact }] })),
     new("clearance inside the asset", CatalogClearanceInvalid, "assets/sofa",
       parts => parts.Asset("sofa", asset => asset with { Clearance = [asset.Clearance[0] with { BoxMin = new Vector3(-0.8f, 0.7f, 0.1f) }] })),
 
