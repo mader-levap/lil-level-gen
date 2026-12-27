@@ -1,13 +1,13 @@
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Theme;
 
-namespace LostInLimbo.LevelGen.SeedSweep.Data;
+namespace LostInLimbo.LevelGen.Support.Catalogs;
 
 /// <summary>
 /// Reads a theme catalog from a folder, as the level editor does: <c>_assets.json</c>, <c>_degeneration.json</c> and one file per
 /// theme, named like its key. Other files and subfolders are ignored.
 /// </summary>
-internal static class CatalogFolder
+public static class CatalogFolder
 {
   /// <summary>File with the boundary types, materials and assets.</summary>
   public const string AssetsFile = "_assets.json";

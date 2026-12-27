@@ -83,7 +83,7 @@ internal sealed record SweepOptions
   /// </summary>
   public EnRunKind RunKind { get; init; } = EnRunKind.All;
 
-  /// <summary>Folder of the theme catalog to generate from (see <see cref="Data.CatalogFolder"/>); <see langword="null"/> uses the debug catalog.</summary>
+  /// <summary>Folder of the theme catalog to generate from (see <see cref="Support.Catalogs.CatalogFolder"/>); <see langword="null"/> uses the debug catalog.</summary>
   public string? CatalogFolder { get; init; } = null;
 
   /// <summary>Output root; <see langword="null"/> uses <see cref="ResultPaths.DefaultRoot"/>.</summary>

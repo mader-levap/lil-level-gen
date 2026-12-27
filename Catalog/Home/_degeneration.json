@@ -1,0 +1,9 @@
+{
+  "catalogVersion": 1,
+  "startDegeneration": 20,
+  "fullDegeneration": 200,
+  "context": {
+    "prefer": { "w.worn": 3, "w.broken": 4 }
+  },
+  "componentMismatch": 0.3
+}

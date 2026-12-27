@@ -1,8 +1,8 @@
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Theme;
-using LostInLimbo.LevelGen.SeedSweep.Data;
+using LostInLimbo.LevelGen.Support.Catalogs;
 
-namespace LostInLimbo.LevelGen.Tests.SeedSweep;
+namespace LostInLimbo.LevelGen.Tests.Support.Catalogs;
 
 /// <summary>Writes catalogs to folders, for tests that read them.</summary>
 internal static class CatalogFiles

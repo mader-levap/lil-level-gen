@@ -2,7 +2,9 @@ using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using LostInLimbo.LevelGen.SeedSweep;
 using LostInLimbo.LevelGen.SeedSweep.Data;
+using LostInLimbo.LevelGen.Support.Catalogs;
 using LostInLimbo.LevelGen.Support.DebugCatalog;
+using LostInLimbo.LevelGen.Tests.Support.Catalogs;
 
 namespace LostInLimbo.LevelGen.Tests.SeedSweep;
 

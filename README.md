@@ -31,7 +31,7 @@ _levelGenSession.Start(EnRunKind.All, config, catalog, props: propMain);
 ```
 
 - `catalog` is the theme data: assets, degeneration data and themes. One catalog can be shared by any number of sessions. `Execute` draws the level's style from it, and `Start` refuses a config whose style names something the catalog lacks.
-- For now every level is a placeholder room, whose builder asks for certain `debug.*` entries by name (walls, doors, furniture); `Start` refuses a catalog without them and names what is missing. The library contains no catalog. The level editor has one in files, `LostInLimbo.LevelEditor.Game/Resources/Game/AdvPlaceholder/Catalog/`. Tests and tools of this solution use `DebugThemeCatalog` of the project `LostInLimbo.LevelGen.Support`, which is not packed.
+- For now every level is a placeholder room, whose builder asks for certain `debug.*` entries by name (walls, doors, furniture); `Start` refuses a catalog without them and names what is missing. The library contains no catalog. Home's real one is in `Catalog/Home/` of this repository; it is being built up together with its builders, so no level can be generated from it yet. The level editor has one in files, `LostInLimbo.LevelEditor.Game/Resources/Game/AdvPlaceholder/Catalog/`. Tests and tools of this solution use `DebugThemeCatalog` (built in code) and `HomeCatalog` (reads `Catalog/Home/`) of the project `LostInLimbo.LevelGen.Support`, which is not packed.
 - `props` is optional: the session only stores the properties in the world, next to the config.
 
 #### Load theme data
@@ -150,7 +150,7 @@ dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release -- dump --text-se
 dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release -- --catalog ../lil-level-editor/LostInLimbo.LevelEditor.Game/Resources/Game/AdvPlaceholder/Catalog
 ```
 
-The last one generates the levels that the level editor shows; without `--catalog` the furniture differs a little.
+The last one generates the levels that the level editor shows; without `--catalog` the furniture differs a little. `--catalog Catalog/Home` is loaded and checked too, but its runs are refused until there is a builder for it: the placeholder room needs the debug theme.
 
 | Option | Default | Meaning |
 |---|---|---|

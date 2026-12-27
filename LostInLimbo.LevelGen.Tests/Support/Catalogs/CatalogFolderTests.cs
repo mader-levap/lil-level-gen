@@ -1,8 +1,8 @@
 using LostInLimbo.LevelGen.Api.Serializers;
-using LostInLimbo.LevelGen.SeedSweep.Data;
+using LostInLimbo.LevelGen.Support.Catalogs;
 using LostInLimbo.LevelGen.Support.DebugCatalog;
 
-namespace LostInLimbo.LevelGen.Tests.SeedSweep.Data;
+namespace LostInLimbo.LevelGen.Tests.Support.Catalogs;
 
 /// <summary>Tests <see cref="CatalogFolder"/>. Each test gets its own temporary folder with the files of the debug catalog.</summary>
 public sealed class CatalogFolderTests : IDisposable

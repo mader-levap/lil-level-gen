@@ -1,0 +1,1073 @@
+{
+  "catalogVersion": 1,
+  "id": "home",
+  "description": "Ordinary homes in blocks of flats: believable, lived-in and a little shabby, never clean showrooms and never caricatures. Low poly with a clear outline: at most 300 triangles for small things, 1000 for furniture, doors and windows, 3000 for stairs. Low-res textures, 128 x 128 pixels per meter, without baked light or shadow in the colour. No brands and no readable text. The other fields say size, pivot, front and material slots; where a description contradicts them, they are right. Everything stays inside the box. Z is up and the front of a model faces +Y, so to somebody looking at the front, +X is on the left. Colours are in the parameters of the materials.",
+  "boundaryTypes": {
+    "wall.partition": { "kind": "Wall", "flags": "BlocksMovement, BlocksSight, Mountable", "thickness": 0.12 },
+    "wall.party": { "kind": "Wall", "flags": "BlocksMovement, BlocksSight, Mountable", "thickness": 0.2 },
+    "wall.exterior": { "kind": "Wall", "flags": "BlocksMovement, BlocksSight, Mountable", "thickness": 0.3 },
+    "slab.floor": { "kind": "Slab", "flags": "BlocksMovement, BlocksSight, Mountable", "thickness": 0.25 },
+    "slab.roof": { "kind": "Slab", "flags": "BlocksMovement, BlocksSight, Mountable", "thickness": 0.3 },
+    "railing.metal": { "kind": "Railing", "flags": "BlocksMovement", "thickness": 0.05 }
+  },
+  "materials": {
+    "home.fin.wall.paint.white": {
+      "description": "Interior wall painted warm white: matte emulsion with a very faint roller grain.",
+      "tags": ["o.home", "t.wall", "t.paint"],
+      "params": { "color": "#EDEBE4", "pattern": "ceiling" }
+    },
+    "home.fin.wall.paint.cream": {
+      "description": "Interior wall painted cream, matte, with a very faint roller grain.",
+      "tags": ["o.home", "t.wall", "t.paint"],
+      "params": { "color": "#EADFC0", "pattern": "ceiling" }
+    },
+    "home.fin.wall.paint.green": {
+      "description": "Interior wall painted pale green, matte, with a very faint roller grain.",
+      "tags": ["o.home", "t.wall", "t.paint"],
+      "params": { "color": "#BFD0B4", "pattern": "ceiling" }
+    },
+    "home.fin.wall.paint.blue": {
+      "description": "Interior wall painted pale blue, matte, with a very faint roller grain.",
+      "tags": ["o.home", "t.wall", "t.paint"],
+      "params": { "color": "#BCCBD9", "pattern": "ceiling" }
+    },
+    "home.fin.wall.paint.white.worn": {
+      "description": "The warm white wall after years without care: yellowed, with grey smudges and hairline cracks in the plaster. No holes.",
+      "tags": ["o.home", "t.wall", "t.paint", "w.worn"],
+      "params": { "color": "#D9D3C2", "pattern": "ceiling" }
+    },
+    "home.fin.wall.wallpaper.floral": {
+      "description": "Wallpaper with small, faded flowers on a cream ground, in regular rows. Matte paper.",
+      "tags": ["o.home", "t.wall", "t.wallpaper", "c.old"],
+      "params": { "color": "#D9C7B0", "pattern": "wallpaper" }
+    },
+    "home.fin.wall.wallpaper.striped": {
+      "description": "Wallpaper with narrow vertical stripes in two close shades of sand. Matte paper.",
+      "tags": ["o.home", "t.wall", "t.wallpaper"],
+      "params": { "color": "#CFC6A8", "pattern": "wallpaper" }
+    },
+    "home.fin.wall.wallpaper.geometric": {
+      "description": "Wallpaper with a large, calm geometric pattern of thin light lines on pale grey.",
+      "tags": ["o.home", "t.wall", "t.wallpaper", "c.modern"],
+      "params": { "color": "#C4C9CC", "pattern": "wallpaper" }
+    },
+    "home.fin.wall.wallpaper.soviet": {
+      "description": "Wallpaper of a prefab flat of the seventies: a dense brown and ochre ornament, slightly glossy.",
+      "tags": ["o.home", "t.wall", "t.wallpaper", "c.soviet", "c.cheap"],
+      "params": { "color": "#A98A63", "pattern": "wallpaper" }
+    },
+    "home.fin.wall.wallpaper.damask": {
+      "description": "Wallpaper with a large damask ornament, dark red on a slightly lighter red, with a faint sheen.",
+      "tags": ["o.home", "t.wall", "t.wallpaper", "c.old"],
+      "params": { "color": "#7E3B3F", "pattern": "wallpaper" }
+    },
+    "home.fin.wall.wallpaper.child": {
+      "description": "Wallpaper of a child's room: small stars and simple animals, widely spaced on light blue.",
+      "tags": ["o.home", "t.wall", "t.wallpaper", "m.child"],
+      "params": { "color": "#BFE0EC", "pattern": "wallpaper" }
+    },
+    "home.fin.wall.wallpaper.peeling": {
+      "description": "Striped wallpaper that comes off the wall: loose seams, torn strips and bare grey plaster behind them, damp stains.",
+      "tags": ["o.home", "t.wall", "t.wallpaper", "w.broken"],
+      "params": { "color": "#A79D84", "pattern": "wallpaper" }
+    },
+    "home.fin.wall.tile.white.small": {
+      "description": "Small square wall tiles, 10 cm, glossy white, with thin light grey joints.",
+      "tags": ["o.home", "t.wall", "t.tile"],
+      "params": { "color": "#E8ECEC" }
+    },
+    "home.fin.wall.tile.white.large": {
+      "description": "Large rectangular wall tiles, 30 x 60 cm, satin white, with hardly visible joints.",
+      "tags": ["o.home", "t.wall", "t.tile", "c.modern"],
+      "params": { "color": "#EEF1F1" }
+    },
+    "home.fin.wall.tile.mosaic.blue": {
+      "description": "Glass mosaic of 2.5 cm squares in several close shades of blue, glossy, with light joints.",
+      "tags": ["o.home", "t.wall", "t.tile"],
+      "params": { "color": "#5E8FB0" }
+    },
+    "home.fin.wall.tile.soviet": {
+      "description": "Square ceramic wall tiles, 15 cm, glossy beige and slightly uneven in colour, with grey cement joints.",
+      "tags": ["o.home", "t.wall", "t.tile", "c.soviet"],
+      "params": { "color": "#CDBB93" }
+    },
+    "home.fin.wall.tile.white.broken": {
+      "description": "The small white wall tiles, neglected: several cracked, some missing down to the grey mortar, dark joints.",
+      "tags": ["o.home", "t.wall", "t.tile", "w.broken"],
+      "params": { "color": "#C3C6C0" }
+    },
+    "home.fin.wall.dado.green": {
+      "description": "Wall of a public stairwell: glossy green oil paint up to 1.5 m above the floor, a thin dark line, matte whitewash above.",
+      "tags": ["o.home", "t.wall", "t.dado"],
+      "params": { "color": "#9DB094" }
+    },
+    "home.fin.wall.dado.brown": {
+      "description": "Wall of a public stairwell: glossy brown oil paint up to 1.5 m above the floor, a thin dark line, matte whitewash above.",
+      "tags": ["o.home", "t.wall", "t.dado"],
+      "params": { "color": "#B39C7C" }
+    },
+    "home.fin.wall.panelling.oak": {
+      "description": "Oak wall panelling: upright boards in flat frames, dark and slightly satin. Flat, without relief.",
+      "tags": ["o.home", "t.wall", "t.wood", "t.panelling", "c.old"],
+      "params": { "color": "#7A5230", "pattern": "wood" }
+    },
+    "home.fin.wall.brick.whitewashed": {
+      "description": "Brick wall of a cellar under several coats of whitewash; the joints still show. Matte and chalky.",
+      "tags": ["o.home", "t.wall", "t.brick"],
+      "params": { "color": "#DAD6CC" }
+    },
+    "home.fin.wall.concrete": {
+      "description": "Bare concrete wall with faint seams of the formwork and few small pores. Matte.",
+      "tags": ["o.home", "t.wall", "t.concrete"],
+      "params": { "color": "#9A9A96", "pattern": "concrete" }
+    },
+    "home.fin.floor.laminate.oak": {
+      "description": "Laminate floor: light oak boards, 19 cm wide, with hardly visible joints. Slightly satin.",
+      "tags": ["o.home", "t.floor", "t.wood", "c.modern"],
+      "params": { "color": "#B98F5E", "pattern": "wood.floor" }
+    },
+    "home.fin.floor.parquet.oak": {
+      "description": "Oak parquet of short straight staves, varnished, slightly satin.",
+      "tags": ["o.home", "t.floor", "t.wood"],
+      "params": { "color": "#A9773F", "pattern": "wood.floor" }
+    },
+    "home.fin.floor.parquet.herringbone": {
+      "description": "Oak parquet laid in herringbone, older and darker, waxed.",
+      "tags": ["o.home", "t.floor", "t.wood", "c.old"],
+      "params": { "color": "#8F6135", "pattern": "wood.floor" }
+    },
+    "home.fin.floor.parquet.worn": {
+      "description": "Oak parquet with the varnish worn off along the paths, dull and scratched, with a few open joints.",
+      "tags": ["o.home", "t.floor", "t.wood", "w.worn"],
+      "params": { "color": "#8A6B45", "pattern": "wood.floor" }
+    },
+    "home.fin.floor.lino.brown": {
+      "description": "Linoleum in marbled brown, slightly glossy, without joints.",
+      "tags": ["o.home", "t.floor", "t.lino", "c.soviet", "c.cheap"],
+      "params": { "color": "#8A5F3C" }
+    },
+    "home.fin.floor.lino.grey": {
+      "description": "Linoleum in plain grey with fine speckles, satin.",
+      "tags": ["o.home", "t.floor", "t.lino", "c.cheap"],
+      "params": { "color": "#9B9D99" }
+    },
+    "home.fin.floor.lino.patterned": {
+      "description": "Linoleum printed with a small pattern that imitates parquet squares, ochre and brown, slightly glossy.",
+      "tags": ["o.home", "t.floor", "t.lino", "c.soviet", "c.cheap"],
+      "params": { "color": "#B09A6B" }
+    },
+    "home.fin.floor.carpet.beige": {
+      "description": "Fitted carpet, short beige pile, completely matte.",
+      "tags": ["o.home", "t.floor", "t.carpet"],
+      "params": { "color": "#CDB994" }
+    },
+    "home.fin.floor.carpet.red": {
+      "description": "Fitted carpet, dense dark red pile, completely matte.",
+      "tags": ["o.home", "t.floor", "t.carpet", "c.old"],
+      "params": { "color": "#8E2F2F" }
+    },
+    "home.fin.floor.tile.grey": {
+      "description": "Floor tiles, 30 cm, matte mid grey, with darker joints.",
+      "tags": ["o.home", "t.floor", "t.tile"],
+      "params": { "color": "#A3A6A6" }
+    },
+    "home.fin.floor.tile.checker": {
+      "description": "Black and white floor tiles, 20 cm, laid like a chessboard, slightly glossy.",
+      "tags": ["o.home", "t.floor", "t.tile", "c.old"],
+      "params": { "color": "#8E8E8E" }
+    },
+    "home.fin.floor.terrazzo": {
+      "description": "Terrazzo: small chips of grey, white and brown stone in light cement, ground smooth and slightly satin.",
+      "tags": ["o.home", "t.floor", "t.terrazzo"],
+      "params": { "color": "#B7B0A4" }
+    },
+    "home.fin.floor.concrete": {
+      "description": "Bare screed: grey, matte, dusty, with faint trowel marks.",
+      "tags": ["o.home", "t.floor", "t.concrete"],
+      "params": { "color": "#8F8F8B", "pattern": "concrete" }
+    },
+    "home.fin.floor.concrete.balcony": {
+      "description": "Bare concrete floor of a balcony: light grey, matte and slightly rough, weathered, with faint darker rain stains.",
+      "tags": ["o.home", "t.floor", "t.concrete", "c.soviet", "c.unfinished"],
+      "params": { "color": "#9C9B95", "pattern": "concrete" }
+    },
+    "home.fin.floor.planks": {
+      "description": "Rough wooden planks, about 15 cm wide, untreated, with open joints and nail heads.",
+      "tags": ["o.home", "t.floor", "t.planks"],
+      "params": { "color": "#A88658", "pattern": "wood.floor" }
+    },
+    "home.fin.ceiling.paint.white": {
+      "description": "Ceiling painted plain white, matte, with a very faint plaster grain.",
+      "tags": ["o.home", "t.ceiling", "t.paint"],
+      "params": { "color": "#F1F0EB", "pattern": "ceiling" }
+    },
+    "home.fin.ceiling.plaster.textured": {
+      "description": "Ceiling of textured plaster: small, regular bumps under white paint. Matte.",
+      "tags": ["o.home", "t.ceiling", "t.plaster"],
+      "params": { "color": "#E9E5D9", "pattern": "ceiling" }
+    },
+    "home.fin.ceiling.paint.stained": {
+      "description": "White ceiling with yellow rings of old water damage and a few hairline cracks.",
+      "tags": ["o.home", "t.ceiling", "t.paint", "w.worn"],
+      "params": { "color": "#D8CFB6", "pattern": "ceiling" }
+    },
+    "home.fin.ceiling.concrete": {
+      "description": "Bare underside of a concrete slab seen from a cellar: grey, matte, with seams of the formwork.",
+      "tags": ["o.home", "t.ceiling", "t.concrete"],
+      "params": { "color": "#8D8D89", "pattern": "concrete" }
+    },
+    "home.fin.facade.render.grey": {
+      "description": "Rendered facade in warm grey: matte, with a coarse even grain and faint streaks of rain.",
+      "tags": ["o.home", "t.facade", "t.render"],
+      "params": { "color": "#B3AEA4", "pattern": "facade" }
+    },
+    "home.fin.facade.render.cream": {
+      "description": "Rendered facade in cream, matte, with a coarse even grain.",
+      "tags": ["o.home", "t.facade", "t.render"],
+      "params": { "color": "#DDCFAE", "pattern": "facade" }
+    },
+    "home.fin.facade.render.pastel": {
+      "description": "Rendered facade in a pale pastel green, matte, with a coarse even grain.",
+      "tags": ["o.home", "t.facade", "t.render"],
+      "params": { "color": "#C9D3C0", "pattern": "facade" }
+    },
+    "home.fin.facade.brick.red": {
+      "description": "Facade of red bricks in running bond, matte, with light grey joints.",
+      "tags": ["o.home", "t.facade", "t.brick", "c.old"],
+      "params": { "color": "#9A4B3A" }
+    },
+    "home.fin.facade.brick.yellow": {
+      "description": "Facade of yellow bricks in running bond, matte, with grey joints.",
+      "tags": ["o.home", "t.facade", "t.brick"],
+      "params": { "color": "#C9A866" }
+    },
+    "home.fin.facade.panel.soviet": {
+      "description": "Facade of prefabricated concrete panels with exposed gravel; wide, dark sealed joints between the panels.",
+      "tags": ["o.home", "t.facade", "t.concrete", "c.soviet"],
+      "params": { "color": "#B9B5AA", "pattern": "concrete" }
+    },
+    "home.fin.roof.felt": {
+      "description": "Flat roof of dark grey bitumen felt in overlapping strips 1 m wide, rough and matte.",
+      "tags": ["o.home", "t.roof"],
+      "params": { "color": "#4A4B4D" }
+    },
+    "home.fin.roof.gravel": {
+      "description": "Flat roof under a layer of light grey gravel.",
+      "tags": ["o.home", "t.roof"],
+      "params": { "color": "#8D8A83" }
+    },
+    "home.fin.underside.concrete": {
+      "description": "Underside of a slab seen from outside: bare grey concrete, matte.",
+      "tags": ["o.home", "t.underside", "t.concrete"],
+      "params": { "color": "#8A8A86", "pattern": "concrete" }
+    },
+    "home.fin.underside.render": {
+      "description": "Underside of a slab seen from outside: light painted render, matte.",
+      "tags": ["o.home", "t.underside", "t.render"],
+      "params": { "color": "#BDB8AE", "pattern": "facade" }
+    },
+    "home.fin.mass.concrete": {
+      "description": "Cut surface of solid concrete: grey, coarse, matte.",
+      "tags": ["o.home", "t.mass", "t.concrete"],
+      "params": { "color": "#7E7E7C", "pattern": "concrete" }
+    },
+    "home.fin.mass.brick": {
+      "description": "Cut surface of solid masonry: red bricks and grey mortar, coarse, matte.",
+      "tags": ["o.home", "t.mass", "t.brick"],
+      "params": { "color": "#8C5142" }
+    },
+    "home.fin.mass.earth": {
+      "description": "Packed earth, dark brown with small stones, matte.",
+      "tags": ["o.home", "t.mass", "t.earth"],
+      "params": { "color": "#5C4A38" }
+    },
+    "home.fin.railing.metal.grey": {
+      "description": "Railing of painted steel, mid grey, slightly satin.",
+      "tags": ["o.home", "t.railing", "t.metal"],
+      "params": { "color": "#6E7276", "pattern": "metal.smooth" }
+    },
+    "home.mat.door.white": {
+      "description": "Smooth white paint on doors and their frames, satin.",
+      "tags": ["o.home"],
+      "params": { "color": "#E6E4DD", "pattern": "wood.painted" }
+    },
+    "home.mat.door.oak": {
+      "description": "Oak veneer on doors and their frames: straight grain along the boards, satin varnish.",
+      "tags": ["o.home"],
+      "params": { "color": "#B0834D", "pattern": "wood" }
+    },
+    "home.mat.door.brown": {
+      "description": "Thick brown oil paint on doors and their frames, glossy, with faint brush marks.",
+      "tags": ["o.home"],
+      "params": { "color": "#6B4429", "pattern": "wood.painted" }
+    },
+    "home.mat.door.white.worn": {
+      "description": "The white door paint after many years: yellowed, greasy around the handle, chipped at the edges.",
+      "tags": ["o.home"],
+      "params": { "color": "#CFC7B2", "pattern": "wood.painted" }
+    },
+    "home.mat.door.white.broken": {
+      "description": "The white door paint coming off in large flakes, with bare grey wood, scratches and dents below.",
+      "tags": ["o.home"],
+      "params": { "color": "#A59C8A", "pattern": "wood.painted" }
+    },
+    "home.mat.door.grille": {
+      "description": "Small plastic ventilation grille: white slats with dark gaps.",
+      "tags": ["o.home"],
+      "params": { "color": "#C9C9C4" }
+    },
+    "home.mat.handle.metal": {
+      "description": "Brushed metal of door handles, light grey, slightly shiny.",
+      "tags": ["o.home"],
+      "params": { "color": "#A9A9A6", "pattern": "metal.smooth" }
+    },
+    "home.mat.threshold.wood": {
+      "description": "Hardwood threshold under a door: plain, varnished, darker along the middle where people step.",
+      "tags": ["o.home"],
+      "params": { "color": "#7D5A3A", "pattern": "wood" }
+    },
+    "home.mat.window.white": {
+      "description": "White plastic or painted wood of window frames, satin.",
+      "tags": ["o.home"],
+      "params": { "color": "#E9E9E6", "pattern": "wood.painted" }
+    },
+    "home.mat.window.brown": {
+      "description": "Brown varnished wood of window frames, satin, with a faint grain.",
+      "tags": ["o.home"],
+      "params": { "color": "#6A472C", "pattern": "wood" }
+    },
+    "home.mat.window.white.worn": {
+      "description": "White paint of old window frames: yellowed, cracked along the grain, dirt in the corners.",
+      "tags": ["o.home"],
+      "params": { "color": "#CBC4B0", "pattern": "wood.painted" }
+    },
+    "home.mat.glass": {
+      "description": "Clear window glass with a light tint, mostly transparent, clean.",
+      "tags": ["o.home"],
+      "params": { "color": "#A0C8EB" }
+    },
+    "home.mat.glass.dirty": {
+      "description": "Window glass with dust, dried drops and grey corners; still transparent.",
+      "tags": ["o.home"],
+      "params": { "color": "#93A9B5" }
+    },
+    "home.mat.glass.broken": {
+      "description": "Window glass with long cracks that run from one point; no piece is missing.",
+      "tags": ["o.home"],
+      "params": { "color": "#86A2B4" }
+    },
+    "home.mat.sill.white": {
+      "description": "Inner window sill of white laminate, satin.",
+      "tags": ["o.home"],
+      "params": { "color": "#E4E2DB" }
+    },
+    "home.mat.sill.wood": {
+      "description": "Inner window sill of brown varnished wood, satin.",
+      "tags": ["o.home"],
+      "params": { "color": "#73502F", "pattern": "wood" }
+    },
+    "home.mat.sill.worn": {
+      "description": "White window sill with rings of flower pots, scratches and yellowed edges.",
+      "tags": ["o.home"],
+      "params": { "color": "#C8BFA9" }
+    },
+    "home.mat.cloth.beige": {
+      "description": "Heavy, plain beige curtain cloth, matte. The folds are part of the model.",
+      "tags": ["o.home"],
+      "params": { "color": "#CDBB9A" }
+    },
+    "home.mat.cloth.green": {
+      "description": "Heavy, plain dull green curtain cloth, matte.",
+      "tags": ["o.home"],
+      "params": { "color": "#7D8F6E" }
+    },
+    "home.mat.cloth.grey": {
+      "description": "Plain mid grey curtain cloth with a fine weave, matte.",
+      "tags": ["o.home"],
+      "params": { "color": "#9A9DA1" }
+    },
+    "home.mat.cloth.patterned": {
+      "description": "Curtain cloth with large orange and brown flowers of the seventies, matte.",
+      "tags": ["o.home"],
+      "params": { "color": "#B5723C" }
+    },
+    "home.mat.cloth.net": {
+      "description": "White net curtain: thin, half transparent, with a fine woven pattern.",
+      "tags": ["o.home"],
+      "params": { "color": "#F0F0EC" }
+    },
+    "home.mat.cloth.worn": {
+      "description": "Beige curtain cloth, faded in stripes by the sun and grey with dust.",
+      "tags": ["o.home"],
+      "params": { "color": "#B3A68C" }
+    },
+    "home.mat.cloth.torn": {
+      "description": "Beige curtain cloth with long tears, frayed edges and dark stains.",
+      "tags": ["o.home"],
+      "params": { "color": "#8F8369" }
+    },
+    "home.mat.blind.white": {
+      "description": "Lacquered metal slats of a venetian blind, white, satin.",
+      "tags": ["o.home"],
+      "params": { "color": "#E3E3DE" }
+    },
+    "home.mat.blind.wood": {
+      "description": "Wooden slats of a venetian blind, light brown, satin.",
+      "tags": ["o.home"],
+      "params": { "color": "#A97F50", "pattern": "wood" }
+    },
+    "home.mat.blind.worn": {
+      "description": "White metal slats of a venetian blind, dusty, yellowed and slightly bent.",
+      "tags": ["o.home"],
+      "params": { "color": "#C2BCA9" }
+    },
+    "home.mat.roller.beige": {
+      "description": "Coated fabric of a roller blind, plain beige, matte.",
+      "tags": ["o.home"],
+      "params": { "color": "#D6C8AA" }
+    },
+    "home.mat.roller.blue": {
+      "description": "Coated fabric of a roller blind, plain grey blue, matte.",
+      "tags": ["o.home"],
+      "params": { "color": "#7F97AD" }
+    },
+    "home.mat.roller.worn": {
+      "description": "Beige fabric of a roller blind with creases, stains and a frayed lower edge.",
+      "tags": ["o.home"],
+      "params": { "color": "#B7AA8C" }
+    },
+    "home.mat.marker.start": {
+      "description": "Plain, evenly bright colour of the marker of the start. Not a real material.",
+      "tags": [],
+      "params": { "color": "#3CDC3C", "shape": "sphere" }
+    },
+    "home.mat.marker.exit": {
+      "description": "Plain, evenly bright colour of the marker of the exit. Not a real material.",
+      "tags": [],
+      "params": { "color": "#FFFFFF", "shape": "sphere" }
+    },
+    "home.mat.marker.goal": {
+      "description": "Plain, evenly bright colour of the marker of a goal. Not a real material.",
+      "tags": [],
+      "params": { "color": "#FFC800", "shape": "sphere" }
+    },
+    "home.mat.marker.optional": {
+      "description": "Plain, evenly bright colour of the marker of an optional goal. Not a real material.",
+      "tags": [],
+      "params": { "color": "#A050F0", "shape": "sphere" }
+    },
+    "home.mat.marker.solution": {
+      "description": "Plain, evenly bright colour of the marker of a solution. Not a real material.",
+      "tags": [],
+      "params": { "color": "#00D2DC", "shape": "sphere" }
+    },
+    "home.mat.marker.lock": {
+      "description": "Plain, evenly bright colour of the marker of a lock. Not a real material.",
+      "tags": [],
+      "params": { "color": "#E62828", "shape": "sphere" }
+    }
+  },
+  "assets": {
+    "home.geo.wall": {
+      "kind": "Panel",
+      "description": "Wall of any thickness: plain and flat, one cell large. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "stretch": "Y",
+      "materialSlots": [{ "slot": "back", "from": "Piece", "index": 0 }, { "slot": "front", "from": "Piece", "index": 1 }],
+      "fits": { "boundaryKinds": ["Wall"] }
+    },
+    "home.geo.slab": {
+      "kind": "Panel",
+      "description": "Floor or roof slab of any thickness: plain and flat, one cell large. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "stretch": "Y",
+      "materialSlots": [{ "slot": "back", "from": "Piece", "index": 0 }, { "slot": "front", "from": "Piece", "index": 1 }],
+      "fits": { "boundaryKinds": ["Slab"] }
+    },
+    "home.geo.railing": {
+      "kind": "Panel",
+      "description": "Metal railing along an edge, one cell long: upright bars between a handrail and a lower rail. For now a plain panel. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "stretch": "Y",
+      "materialSlots": [{ "slot": "back", "from": "Piece", "index": 0 }, { "slot": "front", "from": "Piece", "index": 1 }],
+      "fits": { "boundaryKinds": ["Railing"] }
+    },
+    "home.geo.half": {
+      "kind": "HalfPanel",
+      "description": "One flat face of a wall or slab, one cell large. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "materialSlots": [{ "slot": "front", "from": "Piece", "index": 0 }],
+      "fits": { "boundaryKinds": ["Wall", "Slab"] }
+    },
+    "home.geo.fill": {
+      "kind": "HalfPanel",
+      "description": "Flat piece of wall or slab that closes what is left around an opening, and the visible edges of walls, slabs and railings. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "stretch": "X, Z",
+      "materialSlots": [{ "slot": "front", "from": "Piece", "index": 0 }],
+      "fits": { "boundaryKinds": ["Wall", "Slab", "Railing"] }
+    },
+    "home.geo.mass": {
+      "kind": "HalfPanel",
+      "description": "One flat face of a solid cell that belongs to no room. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "materialSlots": [{ "slot": "front", "from": "Piece", "index": 0 }]
+    },
+    "home.geo.filler": {
+      "kind": "Filler",
+      "description": "Plain box that closes the notches where walls and slabs meet. Should not be noticed. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "stretch": "X, Y, Z",
+      "materialSlots": [{ "slot": "x", "from": "Piece", "index": 0 }, { "slot": "y", "from": "Piece", "index": 1 }, { "slot": "z", "from": "Piece", "index": 2 }]
+    },
+    "home.geo.seam.floor": {
+      "kind": "Seam",
+      "description": "Flat, narrow strip on the floor that hides the joint between two finishes. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "boxMin": [0, 0, -0.03],
+      "boxMax": [1, 0.01, 0.03],
+      "materialSlots": [{ "slot": "first", "from": "Piece", "index": 0 }, { "slot": "second", "from": "Piece", "index": 1 }]
+    },
+    "home.geo.seam.wall": {
+      "kind": "Seam",
+      "description": "Flat, narrow strip on a wall that hides the joint between two finishes. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "boxMin": [0, 0, -0.03],
+      "boxMax": [1, 0.01, 0.03],
+      "materialSlots": [{ "slot": "first", "from": "Piece", "index": 0 }, { "slot": "second", "from": "Piece", "index": 1 }]
+    },
+    "home.geo.seam.ceiling": {
+      "kind": "Seam",
+      "description": "Flat, narrow strip on the ceiling that hides the joint between two finishes. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "boxMin": [0, 0, -0.03],
+      "boxMax": [1, 0.01, 0.03],
+      "materialSlots": [{ "slot": "first", "from": "Piece", "index": 0 }, { "slot": "second", "from": "Piece", "index": 1 }]
+    },
+    "home.geo.seam.threshold": {
+      "kind": "Seam",
+      "description": "Wooden threshold of an inner door: a flat, plain board that fills the gap between the floors under the door. Stretched to width, depth and height. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "boxMin": [0, -0.5, 0],
+      "boxMax": [1, 0.5, 1],
+      "stretch": "X, Y, Z",
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.threshold.wood" }]
+    },
+    "home.door.interior": {
+      "kind": "Opening",
+      "description": "Door frame on the front side of the wall: one flat board on each side and one across the top, none at the bottom. The boards at the sides reach below the outline, down to the floor. The other side, the lining, the leaf and the handle are assets of their own.",
+      "tags": ["o.home", "t.door", "t.door.interior"],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+      ],
+      "model": "doors/home/frame",
+      "fits": { "openings": { "Doorway": ["Wall"] } },
+      "clear": { "width": 0.74, "height": 2.0 },
+      "frame": { "minU": 0.05, "minV": 0, "maxU": 0.05, "maxV": 0.05 },
+      "frameProtrusion": 0.02,
+      "depth": 0.02,
+      "place": "Front",
+      "components": [
+        { "asset": "home.door.interior.back", "place": "Back" },
+        { "asset": "home.door.interior.lining", "place": "Through", "closes": "MinU, MaxU, MaxV" },
+        { "asset": "home.door.interior.leaf", "place": "Front", "anchor": [0, 0], "moves": true },
+        { "asset": "home.door.interior.handle", "place": "Front", "anchor": [0, 0], "moves": true }
+      ],
+      "mirror": "home.door.interior.mirrored",
+      "openingClearance": { "front": 0.9, "back": 0.9 }
+    },
+    "home.door.interior.mirrored": {
+      "kind": "Opening",
+      "description": "Door frame on the front side of the wall: one flat board on each side and one across the top, none at the bottom. The boards at the sides reach below the outline, down to the floor. The other side, the lining, the leaf and the handle are assets of their own. Same model as the unmirrored door; only leaf and handle differ.",
+      "tags": ["o.home", "t.door", "t.door.interior"],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+      ],
+      "model": "doors/home/frame",
+      "fits": { "openings": { "Doorway": ["Wall"] } },
+      "clear": { "width": 0.74, "height": 2.0 },
+      "frame": { "minU": 0.05, "minV": 0, "maxU": 0.05, "maxV": 0.05 },
+      "frameProtrusion": 0.02,
+      "depth": 0.02,
+      "place": "Front",
+      "components": [
+        { "asset": "home.door.interior.back", "place": "Back" },
+        { "asset": "home.door.interior.lining", "place": "Through", "closes": "MinU, MaxU, MaxV" },
+        { "asset": "home.door.interior.leaf.mirrored", "place": "Front", "anchor": [1, 0], "moves": true },
+        { "asset": "home.door.interior.handle.mirrored", "place": "Front", "anchor": [1, 0], "moves": true }
+      ],
+      "mirror": "home.door.interior",
+      "openingClearance": { "front": 0.9, "back": 0.9 }
+    },
+    "home.door.interior.back": {
+      "kind": "OpeningPart",
+      "description": "Door frame on the back side of the wall. The same model as on the front side.",
+      "tags": ["o.home"],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+      ],
+      "model": "doors/home/frame",
+      "depth": 0.02
+    },
+    "home.door.interior.lining": {
+      "kind": "OpeningPart",
+      "description": "Inside of the doorway between both sides of the frame: three thin flat boards, left, right and top. Stretched to the thickness of the wall, so completely plain. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "stretch": "Y",
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+      ]
+    },
+    "home.door.interior.leaf": {
+      "kind": "OpeningPart",
+      "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, on both faces. The hinges are at X = 0, on its right edge as seen from the front, and not visible. The handle is an asset of its own.",
+      "tags": ["o.home"],
+      "boxMin": [0, -0.035, 0],
+      "boxMax": [0.74, 0.005, 2.0],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+      ],
+      "model": "doors/home/leaf",
+      "depth": 0.04
+    },
+    "home.door.interior.leaf.mirrored": {
+      "kind": "OpeningPart",
+      "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, on both faces. The hinges are at X = 0, on its left edge as seen from the front, and not visible. The handle is an asset of its own.",
+      "tags": ["o.home"],
+      "boxMin": [-0.74, -0.035, 0],
+      "boxMax": [0, 0.005, 2.0],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+      ],
+      "model": "doors/home/leaf_mirrored",
+      "depth": 0.04
+    },
+    "home.door.bathroom.leaf": {
+      "kind": "OpeningPart",
+      "description": "Leaf of a bathroom door: a flat, plain board with a small ventilation grille near its lower edge, 40 cm wide and 10 cm high, through the whole leaf. The hinges are at X = 0, on its right edge as seen from the front, and not visible. The handle is an asset of its own.",
+      "tags": ["o.home"],
+      "boxMin": [0, -0.035, 0],
+      "boxMax": [0.74, 0.005, 2.0],
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.door.white" },
+        { "slot": "grille", "from": "Fixed", "material": "home.mat.door.grille" }
+      ],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+      ],
+      "model": "doors/home/leaf_bathroom",
+      "depth": 0.04
+    },
+    "home.door.bathroom.leaf.mirrored": {
+      "kind": "OpeningPart",
+      "description": "Leaf of a bathroom door: a flat, plain board with a small ventilation grille near its lower edge, 40 cm wide and 10 cm high, through the whole leaf. The hinges are at X = 0, on its left edge as seen from the front, and not visible. The handle is an asset of its own.",
+      "tags": ["o.home"],
+      "boxMin": [-0.74, -0.035, 0],
+      "boxMax": [0, 0.005, 2.0],
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.door.white" },
+        { "slot": "grille", "from": "Fixed", "material": "home.mat.door.grille" }
+      ],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+      ],
+      "model": "doors/home/leaf_bathroom_mirrored",
+      "depth": 0.04
+    },
+    "home.door.interior.handle": {
+      "kind": "OpeningPart",
+      "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, with a straight lever at each end that points to the hinges. The origin is at the hinges, as for the leaf, so that both swing together.",
+      "tags": ["o.home"],
+      "boxMin": [0.565, -0.09, 0.985],
+      "boxMax": [0.685, 0.06, 1.015],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
+      "model": "doors/home/handle",
+      "depth": 0.15
+    },
+    "home.door.interior.handle.mirrored": {
+      "kind": "OpeningPart",
+      "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, with a straight lever at each end that points to the hinges. The origin is at the hinges, as for the leaf, so that both swing together.",
+      "tags": ["o.home"],
+      "boxMin": [-0.685, -0.09, 0.985],
+      "boxMax": [-0.565, 0.06, 1.015],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
+      "model": "doors/home/handle_mirrored",
+      "depth": 0.15
+    },
+    "home.door.bathroom.handle": {
+      "kind": "OpeningPart",
+      "description": "Door handle for both sides of a bathroom door, in one model: as that of an inner door, with a small knob for the lock below the lever inside and a slotted disc outside. The origin is at the hinges, as for the leaf, so that both swing together.",
+      "tags": ["o.home"],
+      "boxMin": [0.565, -0.09, 0.905],
+      "boxMax": [0.685, 0.06, 1.015],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
+      "model": "doors/home/handle_bathroom",
+      "depth": 0.15
+    },
+    "home.door.bathroom.handle.mirrored": {
+      "kind": "OpeningPart",
+      "description": "Door handle for both sides of a bathroom door, in one model: as that of an inner door, with a small knob for the lock below the lever inside and a slotted disc outside. The origin is at the hinges, as for the leaf, so that both swing together.",
+      "tags": ["o.home"],
+      "boxMin": [-0.685, -0.09, 0.905],
+      "boxMax": [-0.565, 0.06, 1.015],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
+      "model": "doors/home/handle_bathroom_mirrored",
+      "depth": 0.15
+    },
+    "home.door.bathroom": {
+      "kind": "Opening",
+      "description": "Door frame on the front side of the wall: one flat board on each side and one across the top, none at the bottom. The boards at the sides reach below the outline, down to the floor. The other side, the lining, the leaf and the handle are assets of their own.",
+      "tags": ["o.home", "t.door", "t.door.bathroom", "f.bathroom", "f.toilet"],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+      ],
+      "model": "doors/home/frame",
+      "fits": { "openings": { "Doorway": ["Wall"] } },
+      "clear": { "width": 0.74, "height": 2.0 },
+      "frame": { "minU": 0.05, "minV": 0, "maxU": 0.05, "maxV": 0.05 },
+      "frameProtrusion": 0.02,
+      "depth": 0.02,
+      "place": "Front",
+      "components": [
+        { "asset": "home.door.interior.back", "place": "Back" },
+        { "asset": "home.door.interior.lining", "place": "Through", "closes": "MinU, MaxU, MaxV" },
+        { "asset": "home.door.bathroom.leaf", "place": "Front", "anchor": [0, 0], "moves": true },
+        { "asset": "home.door.bathroom.handle", "place": "Front", "anchor": [0, 0], "moves": true }
+      ],
+      "mirror": "home.door.bathroom.mirrored",
+      "openingClearance": { "front": 0.9, "back": 0.9 }
+    },
+    "home.door.bathroom.mirrored": {
+      "kind": "Opening",
+      "description": "Door frame on the front side of the wall: one flat board on each side and one across the top, none at the bottom. The boards at the sides reach below the outline, down to the floor. The other side, the lining, the leaf and the handle are assets of their own. Same model as the unmirrored door; only leaf and handle differ.",
+      "tags": ["o.home", "t.door", "t.door.bathroom", "f.bathroom", "f.toilet"],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+      ],
+      "model": "doors/home/frame",
+      "fits": { "openings": { "Doorway": ["Wall"] } },
+      "clear": { "width": 0.74, "height": 2.0 },
+      "frame": { "minU": 0.05, "minV": 0, "maxU": 0.05, "maxV": 0.05 },
+      "frameProtrusion": 0.02,
+      "depth": 0.02,
+      "place": "Front",
+      "components": [
+        { "asset": "home.door.interior.back", "place": "Back" },
+        { "asset": "home.door.interior.lining", "place": "Through", "closes": "MinU, MaxU, MaxV" },
+        { "asset": "home.door.bathroom.leaf.mirrored", "place": "Front", "anchor": [1, 0], "moves": true },
+        { "asset": "home.door.bathroom.handle.mirrored", "place": "Front", "anchor": [1, 0], "moves": true }
+      ],
+      "mirror": "home.door.bathroom",
+      "openingClearance": { "front": 0.9, "back": 0.9 }
+    },
+    "home.window.1x2": {
+      "kind": "Opening",
+      "description": "Narrow window with one casement: a frame around a single high pane, with a small handle on the inside.",
+      "tags": ["o.home", "t.window", "t.window.narrow"],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
+        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
+        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+      ],
+      "model": "windows/home/narrow",
+      "fits": { "openings": { "Window": ["Wall"] } },
+      "clear": { "width": 0.7, "height": 1.4 },
+      "frame": { "minU": 0.07, "minV": 0.07, "maxU": 0.07, "maxV": 0.07 },
+      "frameProtrusion": 0.02,
+      "depth": 0.07,
+      "place": "Middle",
+      "components": [{ "asset": "home.window.1x2.sill", "place": "Back" }],
+      "parts": { "left": "home.window.1x2.left", "middle": "home.window.1x2.middle", "right": "home.window.1x2.right" }
+    },
+    "home.window.1x2.left": {
+      "kind": "Opening",
+      "description": "End of a row of joined windows, at its -X side: like the narrow window, but without a frame at its +X side, where the pane reaches the edge.",
+      "tags": ["o.home", "t.window", "t.window.narrow"],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
+        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
+        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+      ],
+      "model": "windows/home/narrow_left",
+      "fits": { "openings": { "Window": ["Wall"] } },
+      "clear": { "width": 0.77, "height": 1.4 },
+      "frame": { "minU": 0.07, "minV": 0.07, "maxU": 0, "maxV": 0.07 },
+      "frameProtrusion": 0.02,
+      "depth": 0.07,
+      "place": "Middle",
+      "components": [{ "asset": "home.window.1x2.sill", "place": "Back" }]
+    },
+    "home.window.1x2.middle": {
+      "kind": "Opening",
+      "description": "Middle of a row of joined windows: only the upper and lower part of the frame, so that the row looks like one wide window.",
+      "tags": ["o.home", "t.window", "t.window.narrow"],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
+        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
+        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+      ],
+      "model": "windows/home/narrow_middle",
+      "fits": { "openings": { "Window": ["Wall"] } },
+      "clear": { "width": 1.0, "height": 1.4 },
+      "frame": { "minU": 0, "minV": 0.07, "maxU": 0, "maxV": 0.07 },
+      "frameProtrusion": 0.02,
+      "depth": 0.07,
+      "place": "Middle",
+      "components": [{ "asset": "home.window.1x2.middle.sill", "place": "Back" }]
+    },
+    "home.window.1x2.right": {
+      "kind": "Opening",
+      "description": "End of a row of joined windows, at its +X side: the mirror image of the other end, so without a frame at its -X side.",
+      "tags": ["o.home", "t.window", "t.window.narrow"],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
+        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
+        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+      ],
+      "model": "windows/home/narrow_right",
+      "fits": { "openings": { "Window": ["Wall"] } },
+      "clear": { "width": 0.77, "height": 1.4 },
+      "frame": { "minU": 0, "minV": 0.07, "maxU": 0.07, "maxV": 0.07 },
+      "frameProtrusion": 0.02,
+      "depth": 0.07,
+      "place": "Middle",
+      "components": [{ "asset": "home.window.1x2.sill", "place": "Back" }]
+    },
+    "home.window.1x2.sill": {
+      "kind": "OpeningPart",
+      "description": "Inner window sill of the narrow window and of the ends of a joined row: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge.",
+      "tags": ["o.home"],
+      "boxMin": [0, -0.1, 0],
+      "boxMax": [0.84, 0.02, 0.03],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.sill.white" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "body": "home.mat.sill.wood" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.sill.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.sill.worn" } }
+      ],
+      "model": "windows/home/sill_narrow",
+      "depth": 0.12
+    },
+    "home.window.1x2.middle.sill": {
+      "kind": "OpeningPart",
+      "description": "Inner window sill of the middle of a joined row; its ends are cut flat, so that sills side by side look like one: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge.",
+      "tags": ["o.home"],
+      "boxMin": [0, -0.1, 0],
+      "boxMax": [1.0, 0.02, 0.03],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.sill.white" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "body": "home.mat.sill.wood" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.sill.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.sill.worn" } }
+      ],
+      "model": "windows/home/sill_middle",
+      "depth": 0.12
+    },
+    "home.window.2x2": {
+      "kind": "Opening",
+      "description": "Large window of a living room with two casements side by side and an upright post between them.",
+      "tags": ["o.home", "t.window", "t.window.large", "f.living", "f.dining"],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
+        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
+        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+      ],
+      "model": "windows/home/large",
+      "fits": { "openings": { "Window": ["Wall"] } },
+      "clear": { "width": 1.5, "height": 1.4 },
+      "frame": { "minU": 0.1, "minV": 0.1, "maxU": 0.1, "maxV": 0.1 },
+      "frameProtrusion": 0.02,
+      "depth": 0.07,
+      "place": "Middle",
+      "components": [{ "asset": "home.window.2x2.sill", "place": "Back" }]
+    },
+    "home.window.2x2.sill": {
+      "kind": "OpeningPart",
+      "description": "Inner window sill of the large window: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge.",
+      "tags": ["o.home"],
+      "boxMin": [0, -0.1, 0],
+      "boxMax": [1.7, 0.02, 0.03],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.sill.white" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "body": "home.mat.sill.wood" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.sill.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.sill.worn" } }
+      ],
+      "model": "windows/home/sill_large",
+      "depth": 0.12
+    },
+    "home.window.small": {
+      "kind": "Opening",
+      "description": "Small square window of a bathroom, high in the wall: one pane of frosted glass that tilts.",
+      "tags": ["o.home", "t.window", "t.window.small", "f.bathroom", "f.toilet"],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
+        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
+        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+      ],
+      "model": "windows/home/small",
+      "fits": { "openings": { "Window": ["Wall"] } },
+      "clear": { "width": 0.6, "height": 0.6 },
+      "frame": { "minU": 0.08, "minV": 0.08, "maxU": 0.08, "maxV": 0.08 },
+      "frameProtrusion": 0.02,
+      "depth": 0.07,
+      "place": "Middle"
+    },
+    "home.dress.curtains": {
+      "kind": "Dressing",
+      "description": "Open curtains: a gathered length of cloth at each side of the window, straight folds from top to bottom, the middle free. It is stretched in width and height, so nothing on it may look wrong when stretched.",
+      "tags": ["o.home", "t.curtains", "f.living", "f.bedroom", "f.dining", "f.study"],
+      "boxMin": [0, 0, 0],
+      "boxMax": [1, 0.1, 1],
+      "stretch": "X, Z",
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.cloth.beige" }],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.cloth.green" } },
+        { "tags": ["c.modern"], "materials": { "body": "home.mat.cloth.grey" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.cloth.patterned" } },
+        { "tags": ["c.old"], "materials": { "body": "home.mat.cloth.net" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.cloth.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.cloth.torn" } }
+      ],
+      "model": "props/home/curtains",
+      "fits": { "dresses": ["Window"] }
+    },
+    "home.dress.blinds": {
+      "kind": "Dressing",
+      "description": "Venetian blinds, lowered, with the slats half open: a narrow box at the top, level slats and a rail at the bottom. It is stretched in width and height, so nothing on it may look wrong when stretched.",
+      "tags": ["o.home", "t.blinds", "f.kitchen", "f.study"],
+      "boxMin": [0, 0, 0],
+      "boxMax": [1, 0.05, 1],
+      "stretch": "X, Z",
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.blind.white" }],
+      "variants": [
+        { "tags": ["c.modern"], "materials": { "body": "home.mat.blind.wood" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.blind.worn" } }
+      ],
+      "model": "props/home/blinds",
+      "fits": { "dresses": ["Window"] }
+    },
+    "home.dress.rollerblind": {
+      "kind": "Dressing",
+      "description": "Roller blind of fabric, rolled up to a third of the window: a round roll at the top and a flat length of cloth with a thin rail. It is stretched in width and height, so nothing on it may look wrong when stretched.",
+      "tags": ["o.home", "t.blinds", "f.kitchen", "f.bedroom"],
+      "boxMin": [0, 0, 0],
+      "boxMax": [1, 0.05, 1],
+      "stretch": "X, Z",
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.roller.beige" }],
+      "variants": [
+        { "tags": ["c.modern"], "materials": { "body": "home.mat.roller.blue" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.roller.worn" } }
+      ],
+      "model": "props/home/rollerblind",
+      "fits": { "dresses": ["Window"] }
+    },
+    "debug.poi.start": {
+      "kind": "Entity",
+      "description": "Where the player starts; the box has the player's size. A marker for now, not a thing in the level: a sphere inside its box. Drawn in code, needs no model.",
+      "tags": ["g.poi.start"],
+      "boxMin": [-0.3, -0.3, 0],
+      "boxMax": [0.3, 0.3, 1.8],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.marker.start" }],
+      "occupancy": "Body",
+      "mount": "Floor"
+    },
+    "debug.poi.exit": {
+      "kind": "Entity",
+      "description": "Where the player leaves the level. A marker for now, not a thing in the level: a sphere inside its box. Drawn in code, needs no model.",
+      "tags": ["g.poi.exit"],
+      "boxMin": [-0.3, -0.3, 0],
+      "boxMax": [0.3, 0.3, 0.6],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.marker.exit" }],
+      "occupancy": "Body",
+      "mount": "Floor"
+    },
+    "debug.poi.goal": {
+      "kind": "Entity",
+      "description": "Something the player has to reach. A marker for now, not a thing in the level: a sphere inside its box. Drawn in code, needs no model.",
+      "tags": ["g.poi.goal"],
+      "boxMin": [-0.15, -0.15, 0],
+      "boxMax": [0.15, 0.15, 0.3],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.marker.goal" }],
+      "occupancy": "Body",
+      "mount": "Floor",
+      "restFaces": "Bottom"
+    },
+    "debug.poi.optional": {
+      "kind": "Entity",
+      "description": "Something the player may reach. A marker for now, not a thing in the level: a sphere inside its box. Drawn in code, needs no model.",
+      "tags": ["g.poi.optional"],
+      "boxMin": [-0.15, -0.15, 0],
+      "boxMax": [0.15, 0.15, 0.3],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.marker.optional" }],
+      "occupancy": "Body",
+      "mount": "Floor",
+      "restFaces": "Bottom"
+    },
+    "debug.poi.solution": {
+      "kind": "Entity",
+      "description": "What opens a lock. A marker for now, not a thing in the level: a sphere inside its box. Drawn in code, needs no model.",
+      "tags": ["g.poi.solution"],
+      "boxMin": [-0.15, -0.15, 0],
+      "boxMax": [0.15, 0.15, 0.3],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.marker.solution" }],
+      "occupancy": "Body",
+      "mount": "Floor",
+      "restFaces": "Bottom"
+    },
+    "home.marker.lock": {
+      "kind": "Dressing",
+      "description": "Marks a locked opening. A marker for now, not a thing in the level: a sphere in front of the wall, in the middle of the opening. Drawn in code, needs no model.",
+      "tags": ["g.marker.lock"],
+      "boxMin": [-0.15, 0, -0.15],
+      "boxMax": [0.15, 0.3, 0.15],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.marker.lock" }],
+      "fits": { "dresses": ["Doorway", "Hole", "Vent", "Hatch"] },
+      "anchor": [0.5, 0.5]
+    }
+  }
+}

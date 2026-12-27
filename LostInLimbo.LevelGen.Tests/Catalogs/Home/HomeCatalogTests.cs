@@ -1,0 +1,254 @@
+using System.Text.RegularExpressions;
+using LostInLimbo.LevelGen.Api.Theme;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme.En;
+using LostInLimbo.LevelGen.Data.Theme.Themes;
+using LostInLimbo.LevelGen.Internal.Theme;
+using LostInLimbo.LevelGen.Internal.Theme.Selection;
+using LostInLimbo.LevelGen.Support.Catalogs;
+using LostInLimbo.LevelGen.Tests.Helpers;
+
+namespace LostInLimbo.LevelGen.Tests.Catalogs.Home;
+
+/// <summary>Tests the content of home's catalog: it is sound, every place has a complete look, and builders find what they ask for.</summary>
+public sealed class HomeCatalogTests
+{
+  /// <summary>Degenerations to ask at: none, about half of what a level may have, and more than any has.</summary>
+  private static readonly float[] Degenerations = [0f, 110f, 250f];
+
+  [Fact]
+  public void Catalog_HasNoIssues()
+  {
+    // Act: Read and check the files.
+    var result = ThemeCatalogValidation.Validate(HomeCatalog.Shared);
+
+    // Assert: Neither errors nor warnings.
+    IssueAssert.Clean(result);
+  }
+
+  [Fact]
+  public void Block_ListsEveryZone()
+  {
+    // Act: What a block of flats may use.
+    var zones = HomeLooks.Theme.Subthemes[HomeCatalog.Block].Zones;
+
+    // Assert: So far all zones are for it.
+    Assert.Equal(HomeLooks.Zones, zones.Order(StringComparer.Ordinal));
+  }
+
+  #region Looks
+
+  [Fact]
+  public void EveryPlace_HasACompleteLook()
+  {
+    foreach (var knobs in HomeLooks.AllKnobs)
+      foreach (var path in HomeLooks.AllPaths)
+      {
+        // Act: Its default look.
+        var look = DefaultsResolver.Resolve(HomeLooks.Theme, path.Subtheme, path.Zone, knobs);
+
+        // Assert: Nothing that realization asks for is missing.
+        var missing = MissingIn(look).ToList();
+        Assert.True(missing.Count == 0, $"{path} ({HomeLooks.Text(knobs)}) has no {string.Join(", ", missing)}.");
+      }
+  }
+
+  /// <summary>What a look lacks.</summary>
+  private static IEnumerable<string> MissingIn(ThmDefaults look)
+  {
+    foreach (var role in Enum.GetValues<EnSurfaceRole>())
+      if (!look.Finishes.ContainsKey(role)) yield return $"finish {role}";
+    foreach (var role in Enum.GetValues<EnBoundaryRole>())
+      if (!look.BoundaryTypes.ContainsKey(role)) yield return $"boundary type {role}";
+    foreach (var (key, type) in HomeCatalog.Shared.Assets.BoundaryTypes)
+    {
+      var panels = DefaultsResolver.PanelsFor(look, key, type.Kind);
+      if (panels?.TwoSided is null) yield return $"two-sided panel for {key}";
+      if (panels?.Fill is null) yield return $"fill for {key}";
+      // Both sides of a railing look the same, so it needs no halves.
+      if (type.Kind != EnBoundaryKind.Railing && panels?.Half is null) yield return $"half panel for {key}";
+    }
+    if (look.Mass is null) yield return "mass";
+    if (look.Filler is null) yield return "filler";
+    if (look.Seams?.Floor is null) yield return "floor seam";
+    if (look.Seams?.Wall is null) yield return "wall seam";
+    if (look.Seams?.Ceiling is null) yield return "ceiling seam";
+    if (look.Seams?.Threshold is null) yield return "threshold";
+    foreach (var (kind, role) in new[] { (EnOpeningKind.Doorway, EnBoundaryRole.InteriorWall), (EnOpeningKind.Window, EnBoundaryRole.ExteriorWall) })
+      if (!look.Openings.TryGetValue(kind, out var roles) || !roles.ContainsKey(role)) yield return $"{kind} in {role}";
+  }
+
+  #endregion
+
+  #region Models and materials
+
+  [Fact]
+  public void EverythingToBeMade_IsDescribed()
+  {
+    // Act: What needs a model or a texture, but whose maker is told nothing.
+    var assets = HomeCatalog.Shared.Assets;
+    var silent = assets.Assets.Where(pair => pair.Value.Model is not null && string.IsNullOrWhiteSpace(pair.Value.Description)).Select(pair => pair.Key)
+      .Concat(assets.Materials.Where(pair => string.IsNullOrWhiteSpace(pair.Value.Description)).Select(pair => pair.Key));
+
+    // Assert: Nothing.
+    Assert.Empty(silent);
+    Assert.False(string.IsNullOrWhiteSpace(assets.Description), "The style isn't described.");
+  }
+
+  [Fact]
+  public void EveryMaterial_HasAColor()
+  {
+    // Act: Materials without a color that can be read.
+    var wrong = HomeCatalog.Shared.Assets.Materials
+      .Where(pair => !pair.Value.Params.TryGetValue("color", out var color) || !Regex.IsMatch(color, "^#([0-9A-F]{6}|[0-9A-F]{8})$")).Select(pair => pair.Key);
+
+    // Assert: None.
+    Assert.Empty(wrong);
+  }
+
+  #endregion
+
+  #region Selection
+
+  [Theory]
+  [InlineData("g.poi.start", "debug.poi.start")]
+  [InlineData("g.poi.exit", "debug.poi.exit")]
+  [InlineData("g.poi.goal", "debug.poi.goal")]
+  [InlineData("g.poi.optional", "debug.poi.optional")]
+  [InlineData("g.poi.solution", "debug.poi.solution")]
+  public void GraphMarker_IsFoundEverywhereByItsTag(string tag, string key) =>
+    AssertOnlyCandidate(new ThmQuery { Kind = EnThmAssetKind.Entity, Require = [tag] }, key);
+
+  [Theory]
+  [InlineData(EnOpeningKind.Doorway)]
+  [InlineData(EnOpeningKind.Hatch)]
+  public void LockMarker_IsFoundEverywhereByItsTag(EnOpeningKind kind) =>
+    AssertOnlyCandidate(new ThmQuery { Kind = EnThmAssetKind.Dressing, Require = ["g.marker.lock"], Dresses = kind }, "home.marker.lock");
+
+  /// <summary>Assert that a query finds exactly one asset at every place, whatever the look and degeneration.</summary>
+  private static void AssertOnlyCandidate(ThmQuery query, string key)
+  {
+    foreach (var knobs in HomeLooks.AllKnobs)
+    {
+      var selector = new ThemeSelector(HomeLooks.ResolverOf(knobs));
+      foreach (var path in HomeLooks.AllPaths)
+        foreach (var degeneration in Degenerations)
+        {
+          // Act: Ask for it.
+          var found = selector.Candidates(query with { Path = path, Degeneration = degeneration }).Select(candidate => candidate.Key);
+
+          // Assert: That and nothing else.
+          Assert.True(found.SequenceEqual([key]), $"At {path} ({HomeLooks.Text(knobs)}, {degeneration}) found [{string.Join(", ", found)}].");
+        }
+    }
+  }
+
+  [Fact]
+  public void Markers_AreNoClutter()
+  {
+    // Arrange: The markers of the graph.
+    var selector = new ThemeSelector(HomeLooks.ResolverOf(HomeLooks.AllKnobs.First()));
+    var markers = HomeCatalog.Shared.Assets.Assets.Where(pair => pair.Value.Tags.Any(tag => tag.StartsWith("g.poi.", StringComparison.Ordinal))).ToList();
+    Assert.Equal(5, markers.Count);
+
+    // Act/Assert: No tag of ordinary things, so a search for those never gives a marker; still the small ones can stand on furniture.
+    Assert.All(markers, marker => Assert.True(marker.Value.Tags.Count == 1, $"{marker.Key} has other tags."));
+    foreach (var small in new[] { "goal", "optional", "solution" })
+      Assert.Equal(EnRestFaces.Bottom, AssetRules.RestFacesOf(HomeCatalog.Shared.Assets.Assets[$"debug.poi.{small}"]));
+    Assert.Empty(selector.Candidates(new ThmQuery { Path = HomeLooks.InBlock("living"), Kind = EnThmAssetKind.Entity, Require = ["t.tabletop"] }));
+  }
+
+  /// <summary>Surfaces of a room, the tag of their materials and the fewest a builder should be able to choose from.</summary>
+  public static TheoryData<EnSurfaceRole, string, int> RoomSurfaces => new()
+  {
+    { EnSurfaceRole.WallInterior, "t.wall", 3 }, { EnSurfaceRole.Floor, "t.floor", 2 }, { EnSurfaceRole.Ceiling, "t.ceiling", 1 },
+    { EnSurfaceRole.WallExterior, "t.facade", 3 },
+  };
+
+  [Theory]
+  [MemberData(nameof(RoomSurfaces))]
+  public void EveryZone_HasFinishesToChooseFrom(EnSurfaceRole role, string tag, int fewest)
+  {
+    foreach (var knobs in HomeLooks.AllKnobs)
+    {
+      var selector = new ThemeSelector(HomeLooks.ResolverOf(knobs));
+      foreach (var zone in HomeLooks.Zones)
+      {
+        // A place in the open has no walls and ceiling of its own.
+        if (HomeLooks.Theme.Zones[zone].Enclosure == EnEnclosure.Attached && role is EnSurfaceRole.WallInterior or EnSurfaceRole.Ceiling) continue;
+
+        // Arrange: What the zone looks like by default.
+        var usual = DefaultsResolver.Resolve(HomeLooks.Theme, HomeCatalog.Block, zone, knobs).Finishes[role];
+
+        // Act: Ask for the finishes of a sound place.
+        var found = selector.MaterialCandidates(new ThmQuery { Path = HomeLooks.InBlock(zone), Require = [tag], Exclude = ["w.worn", "w.broken"] });
+
+        // Assert: Enough, and the usual one among them.
+        var place = $"{role} in {zone} ({HomeLooks.Text(knobs)}): [{string.Join(", ", found.Select(candidate => candidate.Key))}]";
+        Assert.True(found.Count >= fewest, $"Too few: {place}.");
+        Assert.True(found.Any(candidate => candidate.Key == usual), $"{usual} is missing: {place}.");
+      }
+    }
+  }
+
+  [Theory]
+  [InlineData("living", "t.tile", false)]
+  [InlineData("living", "t.dado", false)]
+  [InlineData("living", "t.wallpaper", true)]
+  [InlineData("bathroom", "t.tile", true)]
+  [InlineData("bathroom", "t.wallpaper", false)]
+  [InlineData("bathroom", "t.carpet", false)]
+  [InlineData("stairwell", "t.dado", true)]
+  [InlineData("stairwell", "t.wallpaper", false)]
+  [InlineData("cellar", "t.brick", true)]
+  [InlineData("cellar", "t.carpet", false)]
+  public void Finishes_StayWhereTheyBelong(string zone, string tag, bool isThere)
+  {
+    foreach (var knobs in HomeLooks.AllKnobs)
+      foreach (var degeneration in Degenerations)
+      {
+        // Act: Ask for a finish that is typical of some rooms.
+        var query = new ThmQuery { Path = HomeLooks.InBlock(zone), Require = [tag], Degeneration = degeneration };
+        var found = new ThemeSelector(HomeLooks.ResolverOf(knobs)).MaterialCandidates(query);
+
+        // Assert: Only those rooms have it.
+        Assert.True(found.Count > 0 == isThere, $"{tag} in {zone} ({HomeLooks.Text(knobs)}, {degeneration}): {found.Count} finishes.");
+      }
+  }
+
+  [Theory]
+  [InlineData("modern", false)]
+  [InlineData("old", false)]
+  [InlineData("soviet", true)]
+  public void BalconyFloor_IsTiled_OrBareInTheSovietEra(string era, bool mayBeBare)
+  {
+    foreach (var knobs in HomeLooks.AllKnobs.Where(knobs => knobs[HomeLooks.Era] == era))
+    {
+      // Act: The usual floor of a balcony, and what a builder may choose from.
+      var assets = HomeCatalog.Shared.Assets;
+      var usual = DefaultsResolver.Resolve(HomeLooks.Theme, HomeCatalog.Block, "balcony", knobs).Finishes[EnSurfaceRole.Floor];
+      var found = new ThemeSelector(HomeLooks.ResolverOf(knobs)).MaterialCandidates(new ThmQuery { Path = HomeLooks.InBlock("balcony"), Require = ["t.floor"] });
+
+      // Assert: Tiles by default; otherwise only tiles, and in one era also concrete, which then is the most likely.
+      Assert.Contains("t.tile", assets.Materials[usual].Tags);
+      Assert.All(found, candidate => Assert.True(candidate.Entry.Tags.Contains("t.tile") || (mayBeBare && candidate.Entry.Tags.Contains("t.concrete")),
+        $"{candidate.Key} ({HomeLooks.Text(knobs)})."));
+      if (mayBeBare) Assert.Contains("t.concrete", found.MaxBy(candidate => candidate.Weight)!.Entry.Tags);
+    }
+  }
+
+  [Fact]
+  public void ModelMaterials_AreNoFinishes()
+  {
+    // Arrange: What the default look uses for surfaces, and the tags to ask for them.
+    var finishes = HomeCatalog.Shared.Assets.Materials.Where(pair => pair.Key.StartsWith("home.fin.", StringComparison.Ordinal)).ToList();
+    var others = HomeCatalog.Shared.Assets.Materials.Where(pair => !pair.Key.StartsWith("home.fin.", StringComparison.Ordinal)).ToList();
+    string[] surfaces = ["t.wall", "t.floor", "t.ceiling", "t.facade", "t.roof", "t.underside", "t.mass", "t.railing"];
+
+    // Act/Assert: Every finish says which surface it is for; the materials of models never do.
+    Assert.All(finishes, pair => Assert.True(pair.Value.Tags.Intersect(surfaces).Any(), $"{pair.Key} is for no surface."));
+    Assert.All(others, pair => Assert.False(pair.Value.Tags.Intersect(surfaces).Any(), $"{pair.Key} is offered as a finish."));
+  }
+
+  #endregion
+}

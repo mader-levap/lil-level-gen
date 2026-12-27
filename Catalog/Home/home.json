@@ -1,0 +1,219 @@
+{
+  "catalogVersion": 1,
+  "key": "home",
+  "name": "Home",
+  "description": "Flats and houses where people live or lived.",
+  "weight": 1,
+  "enclosure": "Enclosed",
+  "structuralRank": 10,
+  "builder": "home.block",
+  "context": {
+    "prefer": { "w.worn": 0.2, "w.broken": 0.02 }
+  },
+  "defaults": {
+    "finishes": {
+      "WallInterior": "home.fin.wall.paint.white",
+      "WallExterior": "home.fin.facade.render.grey",
+      "Floor": "home.fin.floor.laminate.oak",
+      "Ceiling": "home.fin.ceiling.paint.white",
+      "Roof": "home.fin.roof.felt",
+      "Underside": "home.fin.underside.concrete",
+      "Railing": "home.fin.railing.metal.grey",
+      "Mass": "home.fin.mass.concrete"
+    },
+    "boundaryTypes": {
+      "InteriorWall": "wall.partition",
+      "ExteriorWall": "wall.exterior",
+      "FloorSlab": "slab.floor",
+      "RoofSlab": "slab.roof",
+      "Railing": "railing.metal"
+    },
+    "panels": {
+      "byKind": {
+        "Wall": { "twoSided": "home.geo.wall", "half": "home.geo.half", "fill": "home.geo.fill" },
+        "Slab": { "twoSided": "home.geo.slab", "half": "home.geo.half", "fill": "home.geo.fill" },
+        "Railing": { "twoSided": "home.geo.railing", "fill": "home.geo.fill" }
+      }
+    },
+    "mass": "home.geo.mass",
+    "openings": { "Doorway": { "InteriorWall": "home.door.interior" }, "Window": { "ExteriorWall": "home.window.1x2" } },
+    "filler": "home.geo.filler",
+    "seams": { "floor": "home.geo.seam.floor", "wall": "home.geo.seam.wall", "ceiling": "home.geo.seam.ceiling", "threshold": "home.geo.seam.threshold" }
+  },
+  "assets": [
+    { "tags": ["o.home"] },
+    { "tags": ["g.poi.start"] },
+    { "tags": ["g.poi.exit"] },
+    { "tags": ["g.poi.goal"] },
+    { "tags": ["g.poi.optional"] },
+    { "tags": ["g.poi.solution"] },
+    { "tags": ["g.marker.lock"] }
+  ],
+  "materials": [
+    { "tags": ["o.home"], "exclude": ["t.wallpaper", "t.wood", "t.carpet", "t.tile", "t.dado", "t.terrazzo", "t.brick", "t.concrete", "t.planks", "t.lino"] },
+    { "tags": ["t.facade"] },
+    { "tags": ["t.underside"] },
+    { "tags": ["t.mass"] },
+    {
+      "tags": ["t.wallpaper"],
+      "exclude": ["m.child"],
+      "zones": ["hall", "corridor", "living", "dining", "bedroom", "study", "kitchen", "storage", "utility"]
+    },
+    { "tags": ["t.wallpaper", "m.child"], "weight": 0.3, "zones": ["bedroom"] },
+    { "tags": ["t.floor", "t.wood"], "zones": ["hall", "corridor", "living", "dining", "bedroom", "study", "kitchen", "storage", "utility"] },
+    { "tags": ["t.panelling"], "zones": ["hall", "corridor", "living", "dining", "bedroom", "study"] },
+    { "tags": ["t.carpet"], "zones": ["hall", "corridor", "living", "dining", "bedroom", "study"] },
+    { "tags": ["t.tile"], "zones": ["bathroom", "toilet", "kitchen", "utility", "laundry"] },
+    { "keys": ["home.fin.floor.concrete.balcony"], "tags": ["t.floor", "t.tile"], "zones": ["balcony"] },
+    {
+      "tags": ["t.lino"],
+      "zones": [
+        "hall", "corridor", "living", "dining", "bedroom", "study", "kitchen", "bathroom", "toilet", "storage", "utility", "laundry", "boiler", "cellar", "attic", "stairwell",
+        "hallway", "lobby"
+      ]
+    },
+    { "tags": ["t.dado"], "zones": ["stairwell", "hallway", "lobby"] },
+    { "tags": ["t.terrazzo"], "zones": ["stairwell", "hallway", "lobby"] },
+    { "tags": ["t.concrete"], "exclude": ["t.facade", "c.unfinished"], "zones": ["cellar", "boiler", "attic", "storage", "utility", "laundry"] },
+    { "tags": ["t.wall", "t.brick"], "zones": ["cellar", "boiler", "attic"] },
+    { "tags": ["t.planks"], "zones": ["attic", "storage"] }
+  ],
+  "subthemes": {
+    "block": {
+      "name": "Block of flats",
+      "rank": 0,
+      "weight": 3,
+      "context": { "prefer": { "c.cheap": 2, "c.luxury": 0.3 } },
+      "zones": [
+        "hall",
+        "corridor",
+        "living",
+        "kitchen",
+        "dining",
+        "bedroom",
+        "study",
+        "bathroom",
+        "toilet",
+        "storage",
+        "utility",
+        "boiler",
+        "cellar",
+        "attic",
+        "balcony",
+        "stairwell",
+        "lobby",
+        "hallway",
+        "laundry"
+      ],
+      "builder": "home.block"
+    }
+  },
+  "zones": {
+    "hall": { "name": "Hall", "rank": 0, "graph": { "poiKinds": ["Start", "Exit"], "secret": false } },
+    "corridor": { "name": "Corridor", "rank": 0, "graph": { "poiKinds": [], "secret": false } },
+    "living": { "name": "Living room", "rank": 1, "graph": { "poiKinds": ["Start", "Exit", "Goal", "OptionalGoal", "Solution"], "secret": false } },
+    "kitchen": { "name": "Kitchen", "rank": 1, "graph": { "poiKinds": ["Goal", "OptionalGoal", "Solution"], "secret": false } },
+    "dining": { "name": "Dining room", "rank": 1, "graph": { "poiKinds": ["Goal", "OptionalGoal", "Solution"], "secret": false } },
+    "bedroom": { "name": "Bedroom", "rank": 1, "graph": { "poiKinds": ["Start", "Goal", "OptionalGoal", "Solution"], "secret": false } },
+    "study": { "name": "Study", "rank": 1, "graph": { "poiKinds": ["Goal", "OptionalGoal", "Solution"], "secret": true } },
+    "bathroom": {
+      "name": "Bathroom",
+      "rank": 2,
+      "defaults": {
+        "finishes": { "WallInterior": "home.fin.wall.tile.white.small", "Floor": "home.fin.floor.tile.grey" },
+        "openings": { "Doorway": { "InteriorWall": "home.door.bathroom" } }
+      },
+      "graph": { "poiKinds": ["Solution"], "secret": false }
+    },
+    "toilet": {
+      "name": "WC",
+      "rank": 2,
+      "defaults": {
+        "finishes": { "WallInterior": "home.fin.wall.tile.white.small", "Floor": "home.fin.floor.tile.grey" },
+        "openings": { "Doorway": { "InteriorWall": "home.door.bathroom" } }
+      },
+      "graph": { "poiKinds": ["Solution"], "secret": false }
+    },
+    "storage": { "name": "Storage", "rank": 1, "graph": { "poiKinds": ["Goal", "OptionalGoal", "Solution"], "secret": true } },
+    "utility": { "name": "Utility room", "rank": 1, "graph": { "poiKinds": ["Solution"], "secret": false } },
+    "boiler": {
+      "name": "Boiler room",
+      "rank": 1,
+      "defaults": { "finishes": { "WallInterior": "home.fin.wall.concrete", "Floor": "home.fin.floor.concrete", "Ceiling": "home.fin.ceiling.concrete" } },
+      "graph": { "poiKinds": ["OptionalGoal", "Solution"], "secret": true }
+    },
+    "cellar": {
+      "name": "Cellar",
+      "rank": 1,
+      "defaults": {
+        "finishes": { "WallInterior": "home.fin.wall.brick.whitewashed", "Floor": "home.fin.floor.concrete", "Ceiling": "home.fin.ceiling.concrete" }
+      },
+      "graph": { "poiKinds": ["Goal", "OptionalGoal", "Solution"], "secret": true }
+    },
+    "attic": {
+      "name": "Attic",
+      "rank": 1,
+      "defaults": { "finishes": { "WallInterior": "home.fin.wall.brick.whitewashed", "Floor": "home.fin.floor.planks" } },
+      "graph": { "poiKinds": ["Goal", "OptionalGoal"], "secret": true }
+    },
+    "balcony": {
+      "name": "Balcony",
+      "enclosure": "Attached",
+      "rank": 1,
+      "defaults": { "finishes": { "Floor": "home.fin.floor.tile.grey" } },
+      "graph": { "poiKinds": ["Goal", "OptionalGoal"], "secret": false }
+    },
+    "stairwell": {
+      "name": "Stairwell",
+      "rank": 0,
+      "defaults": { "finishes": { "WallInterior": "home.fin.wall.dado.green", "Floor": "home.fin.floor.terrazzo" } },
+      "graph": { "poiKinds": ["Start", "Exit"], "secret": false }
+    },
+    "lobby": {
+      "name": "Lobby",
+      "rank": 0,
+      "defaults": { "finishes": { "WallInterior": "home.fin.wall.dado.green", "Floor": "home.fin.floor.terrazzo" } },
+      "graph": { "poiKinds": ["Start", "Exit"], "secret": false }
+    },
+    "hallway": {
+      "name": "Public corridor",
+      "rank": 0,
+      "defaults": { "finishes": { "WallInterior": "home.fin.wall.dado.green", "Floor": "home.fin.floor.terrazzo" } },
+      "graph": { "poiKinds": [], "secret": false }
+    },
+    "laundry": {
+      "name": "Common laundry",
+      "rank": 1,
+      "defaults": { "finishes": { "WallInterior": "home.fin.wall.tile.white.small", "Floor": "home.fin.floor.tile.grey" } },
+      "graph": { "poiKinds": ["Goal", "OptionalGoal", "Solution"], "secret": false }
+    }
+  },
+  "knobs": {
+    "era": {
+      "default": "modern",
+      "values": {
+        "modern": { "weight": 3, "context": { "prefer": { "c.modern": 3, "c.soviet": 0.3, "c.old": 0.3 } }, "exclude": ["c.unfinished"] },
+        "soviet": {
+          "weight": 2,
+          "context": { "prefer": { "c.soviet": 3, "c.old": 0.7 } },
+          "defaults": { "finishes": { "WallInterior": "home.fin.wall.wallpaper.soviet", "Floor": "home.fin.floor.lino.brown" } },
+          "exclude": ["c.modern"]
+        },
+        "old": {
+          "weight": 1,
+          "context": { "prefer": { "c.old": 3, "c.soviet": 0.5 } },
+          "defaults": { "finishes": { "WallInterior": "home.fin.wall.wallpaper.damask", "Floor": "home.fin.floor.parquet.herringbone" } },
+          "exclude": ["c.modern", "c.unfinished"]
+        }
+      }
+    },
+    "wealth": {
+      "default": "middle",
+      "values": {
+        "poor": { "weight": 1, "context": { "prefer": { "c.cheap": 2, "c.luxury": 0.2, "w.worn": 3, "w.broken": 3 } } },
+        "middle": { "weight": 2 },
+        "rich": { "weight": 1, "context": { "prefer": { "c.cheap": 0.3, "c.luxury": 3, "w.worn": 0.3 } } }
+      }
+    }
+  }
+}

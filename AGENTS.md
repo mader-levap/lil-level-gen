@@ -49,6 +49,8 @@ lil-level-gen/
  ├─ AGENTS.md                       - This file.
  ├─ README.md                       - Project notes.
  ├─ TODO.md                         - Current tasks.
+ ├─ Catalog/                        - Real theme catalogs, one folder each (JSON, edited by hand).
+ │   └─ Home/                       - Home: _assets.json, _degeneration.json, home.json.
  ├─ LostInLimbo.LevelGen/
  │   ├─ Api/                        - Contains public API.
  │   ├─ Data/                       - Contains public data contracts.
@@ -67,6 +69,7 @@ lil-level-gen/
  │   ├─ Runner/                     - Generation and graph analysis.
  │   └─ TestResults/                - Sweep output, gitignored.
  ├─ LostInLimbo.LevelGen.Support/   - What tests and tools need but the library shouldn't contain (net8.0, not packed).
+ │   ├─ Catalogs/                   - Loader of catalog folders, access to Catalog/Home.
  │   └─ DebugCatalog/               - Debug theme catalog, built in code.
  ├─ LostInLimbo.LevelGen.Pictures/  - Picture tool (console app, net8.0).
  │   ├─ Program.cs                  - Entry point only.
@@ -78,10 +81,11 @@ lil-level-gen/
  └─ LostInLimbo.LevelGen.Tests/     - Tests for LevelGen, SeedSweep and Pictures.
 ```
 
+- `Catalog/` is the source of truth of the real theme data. The library never reads it; tests and tools load it through `LostInLimbo.LevelGen.Support`. The editor app works on a copy that is refreshed by hand.
 - `LostInLimbo.LevelGen` contains all generator code.
 - `LostInLimbo.LevelGen.Tests` contains unit and integration tests, including tests of the seed sweep harness (`SeedSweep/`) and the picture tool (`Pictures/`).
 - `LostInLimbo.LevelGen.SeedSweep` generates many levels through the public API and reports errors and suspicious results. It may do file and console I/O (it is not generator code) and must use only the public library API.
-- `LostInLimbo.LevelGen.Support` holds what tests and tools need but what doesn't belong in the library, such as the debug theme catalog. It may use internal types. The library must never reference it.
+- `LostInLimbo.LevelGen.Support` holds what tests and tools need but what doesn't belong in the library, such as the debug theme catalog and the loader of catalog files. It may use internal types and do file I/O. The library must never reference it.
 - `LostInLimbo.LevelGen.Pictures` draws small scenes as SVG from the library's own boxes and colours. Use it whenever walls, floors, openings or fillers are to be visualized. It may do file and console I/O and use internal types.
 - Editor, Godot, Unity, and other engine-specific code must not be added to this library project.
 

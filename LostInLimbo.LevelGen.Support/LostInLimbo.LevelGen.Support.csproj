@@ -27,6 +27,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Lets HomeCatalog find the repository's catalogs, whatever the working directory. -->
+    <AssemblyMetadata Include="CatalogDirectory" Value="$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '..', 'Catalog'))" />
     <InternalsVisibleTo Include="LostInLimbo.LevelGen.Tests" />
     <InternalsVisibleTo Include="LostInLimbo.LevelGen.Pictures" />
   </ItemGroup>

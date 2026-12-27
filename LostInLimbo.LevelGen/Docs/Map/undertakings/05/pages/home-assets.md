@@ -15,7 +15,9 @@ Every tag has its namespace, one letter and a dot (04, Glossary, Tags; feedback 
 
 - **`t.` what it is:** `t.furniture`, `t.fixture` (built in, plumbed or wired: sinks, toilets, kitchen units, boilers), `t.appliance`, `t.seat`, `t.table`, `t.bed`, `t.storage`, `t.lamp`, `t.decor`, `t.clutter`, `t.tabletop` (small enough to stand on furniture), `t.door`, `t.window`.
   - **Roles** *(2026-12-26)*: a sub-builder never names an asset, it asks for a role by tag, and the broad tags above can't tell a sink from a toilet. So every thing that a sub-builder asks for has a tag of its own beside them: `t.toilet`, `t.sink`, `t.tub`, `t.shower`, `t.bidet`, `t.washingmachine`, `t.stove`, `t.fridge`, `t.counter`, `t.wallunit`, `t.hood`, `t.kitchenette` (sink and hotplate in one piece), `t.bed`, `t.nightstand`, `t.wardrobe`, `t.dresser`, `t.sofa`, `t.tv`, `t.tvstand`, `t.shelf`, `t.desk`, `t.chair`, `t.mirror`, `t.radiator`, `t.towelrail`, `t.plant`, `t.vase`, `t.picture`, `t.clock`, `t.rug`, `t.doormat`, and for lamps `t.lamp.ceiling`, `t.lamp.wall`, `t.lamp.floor`, `t.lamp.table`. The list grows with the builders; a test checks that each role asked for has an asset.
-- **`c.` character:** `c.cheap`, `c.luxury`, `c.modern`, `c.soviet`, `c.old`, `c.rustic`.
+  - **Openings and dressing** *(P1.2)*: `t.door.interior`, `t.door.bathroom`, `t.window.narrow`, `t.window.large`, `t.window.small`, `t.curtains`, `t.blinds` (also the roller blind).
+  - **Materials** *(P1.2)*: which surface a finish is for: `t.wall`, `t.floor`, `t.ceiling`, `t.facade`, `t.roof`, `t.underside`, `t.mass`, `t.railing`. Without them, a builder that asks for a wall finish could get a floor. Beside it what it is: `t.paint`, `t.wallpaper`, `t.tile`, `t.dado`, `t.wood`, `t.panelling`, `t.brick`, `t.concrete`, `t.lino`, `t.carpet`, `t.terrazzo`, `t.planks`, `t.plaster`, `t.render`, `t.earth`, `t.metal`. Materials that only models use have none of these.
+- **`c.` character:** `c.cheap`, `c.luxury`, `c.modern`, `c.soviet`, `c.old`, `c.rustic`, `c.unfinished` (left bare where others lay a floor covering; only `era = soviet` admits it).
 - **`f.` where it belongs:** the same strings as area function tags: `f.hall`, `f.living`, `f.kitchen`, `f.dining`, `f.bedroom`, `f.study`, `f.bathroom`, `f.toilet`, `f.storage`, `f.utility`, `f.boiler`, `f.cellar`, `f.garage`, `f.attic`, `f.balcony`, `f.corridor`, `f.lobby`, `f.landing`, `f.conservatory`. An asset may carry several. The area tag `f.shaft` (an empty elevator shaft) has no assets of its own: it only says that the shaft is circulation.
 - **`m.` modifier:** the same strings as area modifier tags, for things that suit one variety of a room: `m.child` (toys, a child's bed), `m.public` (a block's corridor and lobby), `m.salon`, `m.library`, `m.wine`, `m.master`, `m.guest`, `m.servants`, `m.shared`, `m.gallery`, `m.kitchenette`, `m.studio` (a living room that is also the bedroom), `m.bedsit` (beside `m.studio`: with sink and hotplate too), `m.wardrobe`, `m.bikes`, `m.rubbish`, `m.meters`, `m.workshop`, `m.washing` (the one room of a unit that gets the washing machine).
 - **`w.` condition:** `w.clean`, `w.worn`, `w.broken` (mostly on variants).
@@ -68,6 +70,10 @@ Walls with relief (panelling, stucco) are half panels of their own and come late
 
 ## Materials
 
+*(P1.2)* Surface finishes are named `home.fin.<surface>.<thing>`, e.g. `home.fin.wall.paint.white`, and materials of models `home.mat.<thing>`. Which rooms may have a finish is said by the theme's includes: tiles only in wet rooms and kitchens, wallpaper, wood and carpet in the rooms of a flat, dado and terrazzo in public rooms, concrete and brick in cellars, boiler rooms and attics. Not in the catalog yet, because a block can't use them: silk, marble, stucco, stone cladding, wrought iron, wooden railings and wooden beams.
+
+`pattern` can only be what the editor app knows. It has nothing for tiles, brick, lino, carpet and terrazzo, so they are drawn plain in their colour for now.
+
 Material `Params` that the editor app reads: `color`, `pattern`, `patternSize`, and `shape` = `sphere` for the graph markers.
 
 By surface role, with home's default first (`Defaults.Finishes`). Variants of each come from tints and wear.
@@ -86,7 +92,8 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
   - carpet (beige, red);
   - tiles (grey, black and white checker);
   - terrazzo (stairwells, lobbies);
-  - concrete, wooden planks (attics), marble (mansion halls).
+  - concrete, wooden planks (attics), marble (mansion halls);
+  - balconies: tiles; with `era = soviet` mostly bare concrete (`home.fin.floor.concrete.balcony`).
 - **Ceiling:** white paint (default), textured plaster, wooden beams (old), stucco (mansion).
 - **Wall, exterior:** render (grey, default; cream, pastel), brick (red, yellow), prefab panels (soviet), stone cladding (mansion).
 - **Roof:** roofing felt (default), gravel.
@@ -187,7 +194,9 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 | `home.secret.wardrobe` | Front, 0.55: the wardrobe | 0.45 | back face, lining, leaf 0.04: its back panel | 0.12 | no | builder: bedrooms |
 | `home.secret.panel` | Front, 0.02 | 0 | back face, lining, leaf 0.04 | 0.12 | yes | builder: where no furniture suits |
 
-- **Components** are `OpeningPart` assets of their own, named after their opening: `.back` (`Back`, as large as the front, 0.02 deep), `.lining` (`Through`, closing both sides and the top, and for hatches and vents all four edges), `.leaf` (with an `Anchor` at its hinge, `Moves`), `.sill`. The handle is part of the leaf's model.
+- **Components** are `OpeningPart` assets of their own, named after their opening: `.back` (`Back`, as large as the front, 0.02 deep), `.lining` (`Through`, closing both sides and the top, and for hatches and vents all four edges), `.leaf` (with an `Anchor` at its hinge, `Moves`), `.sill`. A sill can't stretch along the wall, so each width is an asset: 0.84, 1.0 (middle of a joined row) and 1.7 m.
+- **Handles** *(changed in P1.2)*: `.handle`, a component with the same anchor as the leaf, `Moves`. In the leaf's model it would make the leaf's box 0.15 m deep, and previews draw that box.
+- **Sides:** a model's front faces +Y, so to somebody looking at the front, −X is on the right. A leaf with its hinge at X = 0 has it on the right as seen from the front, and `.left` of a joined row, at −X, is on the left only as seen from the room.
 - **Sharing:** back face and lining are shared by openings with equal `Clear` and `Frame`, so all doors of 0.74 × 2.0 with a 0.05 frame use those of `home.door.interior`.
 - **Two leaves** need two parts, `.leaf.left` (anchor 0, 0) and `.leaf.right` (anchor 1, 0), because the pivot of a leaf is at its hinge.
 - **Twins** (`Mirror`) are named with `.mirrored` and have a leaf of their own with its anchor at (1, 0). Openings that look the same mirrored need none.
@@ -367,10 +376,12 @@ Decided 2026-12-14 with 05's open question 5 deferred: every graph element is a 
 |---|---|---|---|---|---|
 | `debug.poi.start` | Poi | 0.6 × 0.6 × 1.8 | `g.poi.start` | green | the player's box; the sphere floats at chest height |
 | `debug.poi.exit` | Poi | 0.6 × 0.6 × 0.6 | `g.poi.exit` | white | on the floor |
-| `debug.poi.goal` | Poi | 0.3 × 0.3 × 0.3 | `g.poi.goal`, `t.tabletop` | gold | on a surface when one can be reached |
-| `debug.poi.optional` | Poi | 0.3 × 0.3 × 0.3 | `g.poi.optional`, `t.tabletop` | violet | an optional goal; otherwise like a goal |
-| `debug.poi.solution` | Poi | 0.3 × 0.3 × 0.3 | `g.poi.solution`, `t.tabletop` | cyan | on a surface or the floor |
-| `home.marker.lock` | Dressing | 0.3 × 0.3 × 0.3 | `g.marker.lock` | red | fits every passable opening kind; at its pivot, over the opening, on both sides; never on a secret opening |
+| `debug.poi.goal` | Poi | 0.3 × 0.3 × 0.3 | `g.poi.goal` | gold | on a surface when one can be reached |
+| `debug.poi.optional` | Poi | 0.3 × 0.3 × 0.3 | `g.poi.optional` | violet | an optional goal; otherwise like a goal |
+| `debug.poi.solution` | Poi | 0.3 × 0.3 × 0.3 | `g.poi.solution` | cyan | on a surface or the floor |
+| `home.marker.lock` | Dressing | 0.3 × 0.3 × 0.3 | `g.marker.lock` | red | fits doorways, hatches, holes and vents (an arch can't be locked); at its pivot, over the opening, on both sides, completely in front of the wall; never on a secret opening |
+
+*(P1.2)* The small markers don't have `t.tabletop`, or a builder looking for clutter could put a goal on every table. They set `RestFaces` = `Bottom` themselves, so they can stand on furniture all the same. None of the six has `o.home`: only the includes of their own tags admit them.
 
 The lock marker was `debug.dress.lock` until 2026-12-26. In the debug catalog that key is now a small padlock for doors and hatches only, so home's sphere got a key of its own.
 
@@ -398,12 +409,12 @@ Other POI assets:
 
 | Step | Adds |
 |---|---|
-| P1.2 | structure pieces, materials, graph markers, interior and bathroom doors, three windows with curtains and blinds |
+| P1.2 *(built)* | structure pieces, materials, graph markers, interior and bathroom doors, three windows with curtains and blinds |
 | P2.1 | towel rails, radiators, lamps, contents of bathroom and WC |
 | P2.3 | contents of kitchen and bedroom, decor and clutter |
 | P2.4 | contents of living room and hall, doormats, the one-piece kitchenette of a bedsit |
 | P3 | contents of the other rooms of a block, also of the lobby and public corridors |
-| P4.1 | entrance and balcony doors, two arches (`1x3`, `2x3`), vent grille, contents of the balcony |
+| P4.1 | entrance and balcony doors with the stone threshold, two arches (`1x3`, `2x3`), vent grille, contents of the balcony |
 | P4.3 | bolted doors, three secret doors |
 | P5.1 | closed dressing, number plates |
 | P5.2 | cage door with `wall.mesh`, cage contents |

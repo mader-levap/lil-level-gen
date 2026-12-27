@@ -6,6 +6,7 @@ using LostInLimbo.LevelGen.SeedSweep.Cli;
 using LostInLimbo.LevelGen.SeedSweep.Data;
 using LostInLimbo.LevelGen.SeedSweep.Export;
 using LostInLimbo.LevelGen.SeedSweep.Runner;
+using LostInLimbo.LevelGen.Support.Catalogs;
 
 namespace LostInLimbo.LevelGen.SeedSweep;
 

@@ -36,7 +36,7 @@ internal static class SweepOptionsParser
       --parallel N             Degree of parallelism; 0 = half of the logical processors (default 0).
       --end-at-phase P         Stop each generation after phase P: graph, map or all (default all).
       --run-kind K             all, area or step: one Start, or Start and Resume after every pause (default all).
-      --catalog DIR            Folder of the theme catalog, e.g. one of the level editor (default: the debug catalog).
+      --catalog DIR            Folder of the theme catalog, e.g. Catalog/Home (default: the debug catalog).
       --timeout-seconds N      Per-run timeout (default 20).
       --warmup N               Untimed warm-up runs before measuring; 0 disables (default 420).
       --out DIR                Output root (default <project>/TestResults).

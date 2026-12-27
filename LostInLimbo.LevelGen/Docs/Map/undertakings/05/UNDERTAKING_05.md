@@ -813,7 +813,7 @@ The catalog data for home (`home.json`), sketched here. It grows with the phases
     Builders pick `wall.party` (0.2) between units, `wall.mesh` for cellar cages, `wall.bars` for grilles and `wall.glass` for conservatories.
   - **Finishes by role:**
     - home: white paint, laminate floor, rendered facade, roofing felt, raw concrete undersides;
-    - zones override them: tiles in bathrooms and toilets, oil-painted dado walls and terrazzo floors in a block's stairwell, concrete in cellars and garages;
+    - zones override them: tiles in bathrooms and toilets, oil-painted dado walls and terrazzo floors in a block's stairwell, concrete in cellars and garages, tiles on balconies;
     - `era = soviet` brings brown wallpaper and lino; `old` brings damask and herringbone parquet; a mansion brings oak parquet and silk wallpaper.
   - **Openings by kind and role:** interior door, entrance door, narrow window, attic hatch. Secret openings: the bookcase for `InteriorWall`, the hatch under a rug for `FloorSlab`. Outer walls have no secret default: the only thing to walk onto behind them is a balcony, which can't be hidden. The builder names every other opening (Framework, Cutting openings).
   - **Structure pieces** *(2026-12-26, needed since 04 realizes from the catalog; keys in `pages/home-assets.md`)*. Whatever has no entry is drawn as `debug.missing`:
@@ -826,6 +826,10 @@ The catalog data for home (`home.json`), sketched here. It grows with the phases
   - zone includes for fixtures: kitchen units only in kitchens (but the one-piece kitchenette, `t.kitchenette`, in living rooms, where only a bedsit asks for it), sanitary ware only in bathrooms and toilets, boilers in boiler rooms and utility rooms;
   - subtheme includes: bidets, pianos and freestanding tubs for `mansion`;
   - degenerated intrusions with ranges, as in 04's example.
+- **First values** *(P1.2, to be tuned)*:
+  - `modern` prefers `c.modern` and makes `c.soviet` and `c.old` rare; `soviet` and `old` exclude `c.modern`; `wealth` only shifts the weights of `c.cheap`, `c.luxury` and `w.*`;
+  - the theme makes `w.worn` (0.2) and `w.broken` (0.02) rare. Degeneration, from 20 up to 200, raises them by 3 and 4;
+  - `ComponentMismatch` 0.3.
 
 ## Config
 
@@ -912,7 +916,7 @@ The prerequisites, 04 and 03a's S1–S2, R1 and W1, are done. Tests mirror the s
 |---|---|---|
 | **P1 Start** | | H1, H3 |
 | P1.1 Map and config data *(built 2026-12-27)* | new fields and checks of the map, the catalog and the config | |
-| P1.2 First home data | `Catalog/Home/` with structure, materials, the first doors and windows | |
+| P1.2 First home data *(built 2026-12-27)* | `Catalog/Home/` with structure, materials, the first doors and windows | |
 | P1.3 Framework | context, brief, demand, tuning, catalog needs, progress, test hooks | |
 | P1.4 Openings and standalone start | walls, bays, cutting openings, starting a room alone | |
 | **P2 First rooms** | | H4, H4a |
@@ -979,7 +983,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
   - a body in front of a deep dressing is refused, one beside it isn't, and a depth that differs from the catalog's is reported;
   - `Start` validation: an unknown builder, theme, subtheme or zone.
 
-#### P1.2. First home data
+#### P1.2. First home data *(built 2026-12-27)*
 
 - The files in `Catalog/Home/` (decision 14); AGENTS.md's repository layout gains the folder:
   - `home.json`, with the subtheme `block` only;
@@ -988,7 +992,11 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 - The loader, `CatalogFolder`, moves from the seed sweep to `LostInLimbo.LevelGen.Support`, since tests need it as well; the seed sweep loads home with its option `--catalog`.
 - Tests:
   - the tests of the data above, with the slot table, which later steps extend;
-  - the graph markers (`debug.poi.*`, `home.marker.lock`) are included through home's `g.poi.*` and `g.marker.lock` tags.
+  - the graph markers (`debug.poi.*`, `home.marker.lock`) are included through home's `g.poi.*` and `g.marker.lock` tags;
+  - every zone, era and wealth has a complete default look, and finishes to choose from that suit the room;
+  - a small flat made by hand is realized in every era without `debug.missing` and passes the map validator with its catalog stage.
+- **What comes later:** a default comes with its asset, since a default without one is an error. So far only the interior door, the narrow window and the bathroom door (as default of `bathroom` and `toilet`) are there. The entrance door joins in P4.1, the secret openings in P4.3 and P6.2, stairs and ladders in P6 and P9, the attic hatch in P9. The same goes for `wall.mesh` (P5.2), `wall.bars` (P6.1), `wall.glass` (P10.3), and the zones `garage`, `salon`, `library`, `grand_hall`, `servants`, `wine_cellar` and `conservatory` (P9, P10).
+- **The room table** exists in code only from P4.1 on. Until then a test checks that `block` lists exactly the zones the theme has.
 
 #### P1.3. Framework
 
@@ -1066,7 +1074,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 
 - `RectSplitter`, `PartitionWriter`, `UnitLayout` (program by floor area, constrained growth, partitions on bay boundaries, the circulation rules as a score).
 - `home.flat`: doors, arches, windows, the kitchenette's open side, a kitchen's vent. Dressing is only picked here; everything else about it is built. Windows side by side in one room are joined where their asset allows.
-- `BalconyWriter`, `room.balcony`, the balcony door.
+- `BalconyWriter`, `room.balcony`, the balcony door. The writer draws the balcony's floor from the catalog (`t.floor`) and doesn't leave it to the default: a zone's default is the same in every era, and only a drawn floor can be bare concrete with `era = soviet`.
 - `StandaloneStart` for flats, with their entrance and by seed a balcony.
 - Tests:
   - a flat with an empty graph, and one with `UseGraph` false, has all its rooms and doors, and nothing is sealed; in a flat of normal size the circulation rules hold (`pages/home-program.md`);
@@ -1348,3 +1356,10 @@ Entries before 2026-12-27 use the old phase numbers H1–H10; the table in Phase
   - facades are set once (`SetFacades`) and kept by `ResetArea`; a door nobody can pass has no locks either; a POI goes to one child only; a start subtheme or zone needs a start theme; the footprint limit is two settings, length and width;
   - `CnfMapDebug` stays though it is empty (the user's decision);
   - the placeholder room stores the depth of its curtains and padlocks. So its spawn, which stands 0.2 m from the wall's plane, no longer fits under a curtained window. The room always has other free cells for it.
+- 2026-12-27: P1.2 built. Decided on the way, and written where it belongs above and in `pages/home-assets.md`:
+  - defaults, see-through walls, zones and materials come with their first user;
+  - finishes have tags for their surface, and includes by zone, so a living room can't get bathroom tiles;
+  - graph markers have neither `t.tabletop` nor `o.home`;
+  - door handles are components of their own;
+  - balconies are tiled, or of bare concrete with `era = soviet` (the user's decision);
+  - the editor app isn't changed: its copy of the catalog comes in P2.2.
