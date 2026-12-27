@@ -32,7 +32,7 @@ Resources:
 - Reviewed 2026-12-26 against what 04 really built, which is more than planned (see History).
 - Reviewed 2026-12-26 in general: 39 issues, all decided with the user and worked in 2026-12-27, with a new order of phases (P1–P11, was H1–H10; see Phases and History).
 - Bigger phases are split into steps since 2026-12-27 (P1.1, P1.2, …). Stop after every step.
-- P1.1 is built (2026-12-27).
+- P1.1 to P1.4 are built (2026-12-27).
 
 ## Goals
 
@@ -392,8 +392,11 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
   | `StairFlight`, `LadderShaft` | `FeatureSizing`, `StairRules` |
   | `Clutter` | `SurfaceHeadroom`, and from `PlaceholderFurnishing` how things are put on surfaces and piled |
   | paths between doors | `PathKeeper` |
-- **Cutting openings** *(2026-12-26)*. `OpeningCutter` cuts an opening so that it passes 04's catalog checks:
+- **Cutting openings** *(2026-12-26, interior and bathroom doors and windows built 2026-12-27)*. `OpeningCutter` cuts an opening so that it passes 04's catalog checks:
   - **Where** (fitting rule decided 2026-12-20, F10): it tries the columns whose `OpeningMargins` leave room for the opening first (real flats put doors a little off corners anyway); it uses a default asset only when it fits the slot, otherwise selects a fitting asset by slot. When nothing fits, it is a counted fallback. Common forced slots: a door in a room's corner, at the end of a 1-cell corridor (trimmed on both sides), a flat's door beside a party wall. Home's 1-cell doors are 0.84 m wide with their frame, so they fit in nearly all of them (`pages/home-assets.md`, Openings).
+    - *(Built 2026-12-27)* Order for a door: the columns one cell from a corner, then the others, the corners last, by seed within each group. The first column where the default asset fits wins, then the first where any suitable asset fits.
+    - A column counts only when it is one whole uncut wall, nothing stands in the door's clearance, and, for a passage, it lies between the passage's two areas and within its `Region`.
+    - A door is 1 × 3 faces, so a room 1 or 2 cells high takes none. For now the cutter then returns nothing and its caller decides; what is built when a passage needs the door is open (`ISSUES.md`, 42).
   - **Which asset.** It always names one. The default of the kind and boundary role is right for ordinary doors and windows only, because the role says nothing about what is behind the wall:
     - a flat's entrance lies between two enclosed areas, so its role is `InteriorWall`, and the default would be an interior door;
     - a balcony door lies in an `ExteriorWall`, so the default would be an entrance door;
@@ -409,9 +412,17 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
     4. *a flat's door:* into the hallway or public corridor;
     5. *an attic hatch:* down; *a floor hatch:* up;
     6. *any other door:* into the room with the higher zone rank, and on a tie to side A.
-  - **`Mirrored`:** picks the side of the hinges, so that the leaf opens against the nearer perpendicular wall; with none near, the asset as it is.
+  - **`Mirrored`:** picks the side of the hinges, so that the leaf opens against the nearer perpendicular wall; with none near, the asset as it is. *(Built 2026-12-27)* Near means within 2 cells (`MapBuilderTuning.HingeWallDistance`), and with a wall as near on both sides the asset stays as it is too. The side of the hinges is read from the anchor of the asset's moving part.
   - **Joined windows:** the cutter first decides which neighbours join, since a joined window is another part, with another clear size and inset. A row shares its asset, `Front`, `Mirrored` and dressings, and is linked with `Joined`.
   - **Clearances** are linked to the opening with `Bound`, so they go when it goes. There is none on a side that is void.
+  - **Windows** *(built 2026-12-27)*. `FacadeBays` says which faces a window takes in a bay, the cutter which asset:
+    - every bay with the room behind it gets a window; a room that wants a small one gets only one, in a bay drawn by seed;
+    - large windows or rows of joined narrow ones: drawn once per room, so its windows match (chance of a row: `MapBuilderTuning.WindowRowChance`, first value 0.3). Their asset and dressing are the same in the whole room too;
+    - what doesn't fit becomes smaller: large, joined row, narrow, small, none. So low rooms and bays cut off by a partition work too;
+    - a window starts 1 row above the room's own floor, a small one 2 rows; less in low rooms;
+    - a wall with something solid or an enclosed area in front of it gets no window;
+    - a catalog without a window of the wanted tag gives the default window of the place.
+  - *(Built 2026-12-27)* A **secret passage** is refused until its doors come (P4.3).
 - **Brief.** `AreaBriefs.Read(context, area)` returns the area's:
   - cells (a mask over its bounds);
   - resolved path, degeneration and tags;
@@ -428,7 +439,7 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
   - Besides passages, a feature that already stands in the area pins its cells. They come in two lists, each of which lies in exactly one slot *(2026-12-27)*: the foot (the feature's box and the cells it is climbed from, for a ladder the one in front of it) and the arrival cells. An area over two storeys may give them to two slots.
 - **Demand** *(built 2026-12-27)*. `AMapBuilder.Demand(context, request)` is a sizing query:
   - input: nodes, a path and tags;
-  - output: the smallest and the preferred box of a normal result, and which windows a room wants (none, small, narrow or large).
+  - output: the smallest and the preferred box of a normal result, and which windows a room wants (none, small, narrow or large), with tags of what may hang on them (`t.curtains`, `t.blinds`; *2026-12-27*). One of them is drawn per room; without tags the windows stay bare.
 
   Parents size their slots with it and cut the windows it asks for, and `BuildRoot` sizes a standalone start with it. The smallest box is no limit: decision 17. The default is "any box, no windows".
 - **Standalone start.** `StandaloneStart` is the shared part of every `BuildRoot`:
@@ -446,6 +457,14 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
   - bay patterns for its facades, and the windows the builder wants; for a flat, by seed, a balcony;
   - an entrance: a real door cut by `OpeningCutter`, passable from neither side. So the area sees it like any other door, with its clearance and as a start for paths;
   - `GraphNodeIds` = every node of the graph, and `PoiIds` = every POI, or both empty when the graph is ignored (decision 5).
+  - **Rooms** *(built 2026-12-27)*:
+    - the theme is drawn by weight within the style (`StylePicker`). The subtheme too, but only among those that allow the room's zone, and without looking at their node ranges: a room alone could otherwise never be a mansion's. When none allows it, the room has no subtheme;
+    - a subtheme that `CnfMap.Start` names stays, and a default zone it doesn't allow is left out;
+    - a function tag in `CnfMap.Start.Tags` replaces the builder's own, and the default zone follows it: `room.utility` with `f.boiler` is a boiler room;
+    - size: `Start.Size`, otherwise the preferred box, otherwise the smallest, otherwise 4 × 4 × 3. The room starts at cell (0, 0, 0);
+    - the facade's side is drawn among those at least 2 cells long, if there are any. The ceiling is a roof slab, since nothing is above;
+    - where no door fits, the entrance is left out. Nobody could pass it anyway.
+- **Failing a run** *(built 2026-12-27)*. `MapBuildContext.Fail(message)` ends the run with `BuildFailed` and the reason, for cases that are no mistake in the code: a room that uses a graph of several nodes, a style without a theme, a theme without a boundary type for a wall it needs.
 - **Hand-down of POIs** *(2026-12-26)*. `LilMapArea.PoiIds`, sorted, stands next to `GraphNodeIds`. Whoever hands nodes to children hands down their POIs in the same step (Graph contract, Allotment, POIs). A room places exactly the POIs in its list.
   - Rules *(built 2026-12-27)*: a POI goes to one child only, unlike a node, which may be split. A `Reserved` area lists none. The entity of a listed POI must stand in the leaf that lists it. A POI that no area lists may stand anywhere, so maps made by hand stay valid. That every listed POI has an entity is an invariant (6), not a rule of the map.
 - **Progress** *(2026-12-26, built 2026-12-27)* = steps done ÷ (steps done + steps expected).
@@ -923,7 +942,7 @@ The prerequisites, 04 and 03a's S1–S2, R1 and W1, are done. Tests mirror the s
 | P1.1 Map and config data *(built 2026-12-27)* | new fields and checks of the map, the catalog and the config | |
 | P1.2 First home data *(built 2026-12-27)* | `Catalog/Home/` with structure, materials, the first doors and windows | |
 | P1.3 Framework *(built 2026-12-27)* | context, brief, demand, tuning, catalog needs, progress, test hooks | |
-| P1.4 Openings and standalone start | walls, bays, cutting openings, starting a room alone | |
+| P1.4 Openings and standalone start *(built 2026-12-27)* | walls, bays, cutting openings, starting a room alone | |
 | **P2 First rooms** | | H4, H4a |
 | P2.1 Furnishing, bathroom and WC | placement, POIs, lamps; `room.bathroom`, `room.toilet` | |
 | P2.2 Editor app | start form, markers | |
@@ -1015,7 +1034,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
   - progress on a hand-made tree of areas never falls, doesn't stand still for long, and is the same after saving and loading;
   - a brief on a hand-made map: nodes, edges inside and outside, pinned passages, envelope, facades.
 
-#### P1.4. Openings and standalone start
+#### P1.4. Openings and standalone start *(built 2026-12-27)*
 
 - **Structure sub-builders:** `ShellWriter`, `FacadeBays` (bay patterns, windows), `OpeningCutter`, built on what exists (Framework). What the placeholder shares with them moves to `Parts/`; its output doesn't change.
 - `OpeningCutter` gets the cases for the openings that exist so far: interior and bathroom doors, windows. Each later opening comes with its first user.
@@ -1373,3 +1392,8 @@ Entries before 2026-12-27 use the old phase numbers H1–H10; the table in Phase
   - pinned passages name candidate nodes; an open border needs only one of its cells in the right slot;
   - a feature's foot and its arrival cells are pinned separately;
   - tuning holds only what is used, so `AllotmentTries` and `VerticalTries` come with their users.
+- 2026-12-27: P1.4 built. Decided on the way, and written where it belongs above (Framework):
+  - where doors stand, how windows are chosen, and how a room alone gets its look, size and sides;
+  - builders can fail a run (`MapBuildContext.Fail`);
+  - facades are inherited only within a space, since their planes mean nothing in another one;
+  - left open: a passage whose door fits nowhere (`ISSUES.md`, 42).

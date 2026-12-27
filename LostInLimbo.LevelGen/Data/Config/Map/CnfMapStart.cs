@@ -14,7 +14,7 @@ namespace LostInLimbo.LevelGen.Data.Config.Map;
 /// <see langword="null"/> is up to the builder.
 /// </summary>
 /// <remarks>
-/// <para>Only <see cref="Builder"/> has an effect so far. The other settings are checked, but no builder reads them yet.</para>
+/// <para>The placeholder and the test builder read only <see cref="Builder"/>; they check the other settings, but don't use them.</para>
 /// <para>
 /// Immutable: the tags are copied when they are set. Two starts with the same content are equal. Upper and lower case make no
 /// difference in <see cref="Theme"/>, <see cref="Subtheme"/> and <see cref="Zone"/>, as in the catalog they refer to.
@@ -50,7 +50,7 @@ public sealed record CnfMapStart
   /// <summary>Key of the subtheme, one of <see cref="Theme"/> the style can draw; <see langword="null"/> = picked by the style.</summary>
   public string? Subtheme { get; init; }
 
-  /// <summary>Key of the zone, one of <see cref="Theme"/>; <see langword="null"/> = the zone named like the builder's function.</summary>
+  /// <summary>Key of the zone, one of <see cref="Theme"/>; <see langword="null"/> = the zone named like the start area's function tag.</summary>
   public string? Zone { get; init; }
 
   /// <summary>Private copy behind <see cref="Tags"/>.</summary>
@@ -58,7 +58,8 @@ public sealed record CnfMapStart
 
   /// <summary>
   /// Tags of the start area, saying what it is, e.g. "f.bathroom" or "m.studio": area tags
-  /// (<see cref="TagNamespaces.IsAreaTag"/>), each at most once; the order is kept.
+  /// (<see cref="TagNamespaces.IsAreaTag"/>), each at most once; the order is kept. They join those of the builder; function tags take
+  /// the place of the builder's own.
   /// </summary>
   public IReadOnlyList<string> Tags
   {

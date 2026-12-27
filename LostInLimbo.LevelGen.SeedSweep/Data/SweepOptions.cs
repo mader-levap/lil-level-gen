@@ -66,6 +66,12 @@ internal sealed record SweepOptions
   /// <summary>Degree of parallelism; 0 uses half of the logical processors (see <see cref="DefaultParallelism"/>).</summary>
   public int Parallelism { get; init; } = 0;
 
+  /// <summary>
+  /// Name of the map builder every run starts with (<c>CnfMapStart.Builder</c>), warm-up included; <see langword="null"/> for the
+  /// one of the generated config.
+  /// </summary>
+  public string? StartBuilder { get; init; }
+
   /// <summary>Per-run timeout in seconds; at least 1. A determinism rerun gets the same time again.</summary>
   public int TimeoutSeconds { get; init; } = DefaultTimeoutSeconds;
 

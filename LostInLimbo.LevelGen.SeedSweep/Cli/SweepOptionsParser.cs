@@ -1,4 +1,5 @@
 using System.Globalization;
+using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
@@ -36,6 +37,7 @@ internal static class SweepOptionsParser
       --parallel N             Degree of parallelism; 0 = half of the logical processors (default 0).
       --end-at-phase P         Stop each generation after phase P: graph, map or all (default all).
       --run-kind K             all, area or step: one Start, or Start and Resume after every pause (default all).
+      --start BUILDER          Map builder that builds the root, e.g. one room alone (default: the library's default builder).
       --catalog DIR            Folder of the theme catalog, e.g. Catalog/Home (default: the debug catalog).
       --timeout-seconds N      Per-run timeout (default 20).
       --warmup N               Untimed warm-up runs before measuring; 0 disables (default 420).
@@ -110,8 +112,8 @@ internal static class SweepOptionsParser
   /// </summary>
   /// <remarks>
   /// A sweep lists all sweep options. A dump lists its indices or text seed plus the options
-  /// that shape a dumped run (difficulty, themes, seed prefix, end phase, run kind, catalog, timeout, warm-up, output root).
-  /// <see cref="SweepOptions.CatalogFolder"/> and <see cref="SweepOptions.OutputRoot"/> are included only when set.
+  /// that shape a dumped run (difficulty, themes, seed prefix, end phase, run kind, start, catalog, timeout, warm-up, output root).
+  /// <see cref="SweepOptions.StartBuilder"/>, <see cref="SweepOptions.CatalogFolder"/> and <see cref="SweepOptions.OutputRoot"/> are included only when set.
   /// </remarks>
   /// <param name="options">Options to write out.</param>
   /// <returns>Argument list, without the program name.</returns>
@@ -150,6 +152,7 @@ internal static class SweepOptionsParser
       ]);
     }
 
+    if (options.StartBuilder is not null) args.AddRange(["--start", options.StartBuilder]);
     if (options.CatalogFolder is not null) args.AddRange(["--catalog", options.CatalogFolder]);
     args.AddRange(["--timeout-seconds", Invariant(options.TimeoutSeconds), "--warmup", Invariant(options.WarmupRuns)]);
     if (options.OutputRoot is not null) args.AddRange(["--out", options.OutputRoot]);
@@ -235,6 +238,8 @@ internal static class SweepOptionsParser
         return WithInt(options, name, value, errors, (o, v) => o with { TimeoutSeconds = v });
       case "--seed-prefix":
         return options with { SeedPrefix = value };
+      case "--start":
+        return options with { StartBuilder = value };
       case "--catalog":
         return options with { CatalogFolder = value };
       case "--out":
@@ -338,6 +343,7 @@ internal static class SweepOptionsParser
     if (options.TimeoutSeconds < 1) errors.Add("--timeout-seconds must be at least 1.");
     if (options.WarmupRuns < 0) errors.Add("--warmup must not be negative.");
     if (string.IsNullOrWhiteSpace(options.SeedPrefix)) errors.Add("--seed-prefix must not be empty.");
+    if (FindStartProblem(options.StartBuilder) is { } startProblem) errors.Add($"--start: {startProblem}");
     if (options.CatalogFolder is not null && string.IsNullOrWhiteSpace(options.CatalogFolder)) errors.Add("--catalog must not be empty.");
     if (options.OutputRoot is not null && string.IsNullOrWhiteSpace(options.OutputRoot)) errors.Add("--out must not be empty.");
     if (options.DifficultyMin < 0 || options.DifficultyMax > PropMain.MaxDifficulty || options.DifficultyMin > options.DifficultyMax)
@@ -366,6 +372,20 @@ internal static class SweepOptionsParser
       if (typed.Contains("--seed-prefix")) errors.Add("--seed-prefix has no effect with dump --text-seed.");
       if (options.DifficultyMin != options.DifficultyMax) errors.Add("dump --text-seed needs a single --difficulty.");
       if (options.ManyThemes == EnManyThemesMode.Both) errors.Add("dump --text-seed needs --many-themes on or off.");
+    }
+  }
+
+  /// <summary>Why a start builder can't be used, in the library's own words; null when it can.</summary>
+  private static string? FindStartProblem(string? builder)
+  {
+    try
+    {
+      new CnfMapStart { Builder = builder }.Validate();
+      return null;
+    }
+    catch (ArgumentException exception)
+    {
+      return exception.Message;
     }
   }
 

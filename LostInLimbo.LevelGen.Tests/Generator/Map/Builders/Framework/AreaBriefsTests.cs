@@ -1,5 +1,6 @@
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -211,6 +212,18 @@ public sealed class AreaBriefsTests
     Assert.Equal(building, Read(world, Flat.Kitchen).Facades);
     Assert.Equal(building, Read(world, Flat.Building).Facades);
     Assert.Equal([own], Read(world, Flat.Hall).Facades);
+  }
+
+  [Fact]
+  public void Facades_OfAnotherSpace_DontCount()
+  {
+    // Arrange: A cellar of the building in a space of its own, where the building's planes mean nothing.
+    var world = Flat.CreateWorld();
+    var editor = new LevelMapEditor(world.Map, 1);
+    var cellar = editor.AddArea(new LilAreaSpec { SpaceId = editor.AddSpace(), ParentId = Flat.Building });
+
+    // Act/Assert: It has none.
+    Assert.Empty(Read(world, cellar).Facades);
   }
 
   #endregion

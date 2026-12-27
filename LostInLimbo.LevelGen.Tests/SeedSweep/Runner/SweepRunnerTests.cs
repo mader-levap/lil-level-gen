@@ -555,6 +555,32 @@ public sealed class SweepRunnerTests
   }
 
   [Fact]
+  public void RunAll_WithTheDefaultStart_EqualsARunWithoutOne()
+  {
+    // Act: Sweep without a start builder and with the one the library takes by itself.
+    var (usual, named) = (SweepRunner.RunAll(TinySweep).Records, SweepRunner.RunAll(TinySweep with { StartBuilder = "placeholder" }).Records);
+
+    // Assert: The same maps.
+    Assert.All(named, r => Assert.Empty(r.Issues));
+    Assert.Equal(usual.Select(r => (r.MapAreas, r.MapCellsOwned, r.MapEntities, r.MapPieces)),
+      named.Select(r => (r.MapAreas, r.MapCellsOwned, r.MapEntities, r.MapPieces)));
+    Assert.All(named, r => Assert.True(r.MapPieces > 0, $"Run {r.Label} is empty."));
+  }
+
+  [Theory]
+  [InlineData(EnRunKind.All)]
+  [InlineData(EnRunKind.Step)]
+  public void RunAll_WithAStart_UsesItEverywhere(EnRunKind runKind)
+  {
+    // Act: Sweep with the test builder, which builds nothing, warm-up and determinism reruns included.
+    var result = SweepRunner.RunAll(TinySweep with { StartBuilder = "test", RunKind = runKind, WarmupRuns = 2 });
+
+    // Assert: No run has any geometry, and that is all that is wrong with them.
+    Assert.All(result.Records.Concat(result.WarmupRecords), r => Assert.Equal(["map: no live space"], r.Issues));
+    Assert.All(result.Records.Concat(result.WarmupRecords), r => Assert.Equal((0, 0), (r.MapAreas, r.MapPieces)));
+  }
+
+  [Fact]
   public void WarmUp_Zero_DoesNothing()
   {
     // Act: No warm-up.

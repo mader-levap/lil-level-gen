@@ -9,6 +9,7 @@ using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Structure;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
@@ -587,14 +588,10 @@ internal static class PlaceholderRoom
   {
     var editor = context.Editor;
     var rect = new LilFaceRect(column.Wall.Axis, column.Wall.Plane, column.U, room.Min.Z, DoorWidth, DoorHeight);
-    var spec = OpeningSpec(context, spaceId, rect, EnOpeningKind.Doorway, DebugKeys.Door, OuterSide(column.Wall))
+    var spec = OpeningPlacing.Fit(editor.Map, context.Catalog, spaceId, rect, EnOpeningKind.Doorway, DebugKeys.Door, OuterSide(column.Wall))
       ?? throw new InvalidOperationException(Invariant($"The door doesn't fit column {column}."));
-    if (hasLock)
-      spec = spec with { DressingFront = DressingKey(context, DebugKeys.Lock), DressingFrontDepth = DressingDepth(context, DebugKeys.Lock, spec, default, isBack: false) };
-    var reservations = Clearances.Of(editor, context.Catalog, spec, DebugKeys.Door, spec.Front);
-    var door = LilMapObjectRef.Opening(editor.AddOpening(spec));
-    foreach (var reservation in reservations)
-      editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = door, B = LilMapObjectRef.Entity(editor.AddEntity(reservation)) });
+    if (hasLock) spec = OpeningPlacing.Dress(context.Catalog, spec, DebugKeys.Lock, isBack: false);
+    OpeningPlacing.Add(editor, context.Catalog, spec);
   }
 
   /// <summary>
@@ -614,51 +611,18 @@ internal static class PlaceholderRoom
     {
       var joined = new JoinedSides(Min: joins.Contains(index - 1), Max: joins.Contains(index));
       var beside = new JoinedSides(Min: index > 0 && AreNeighbors(columns[index - 1], column), Max: index + 1 < columns.Count && AreNeighbors(column, columns[index + 1]));
-      var spec = WindowSpec(column, keys[index], joined, AlignToward(joined.Min != joined.Max ? joined : beside)) ?? throw NoFit(column);
-      return editor.AddOpening(!curtains[index] ? spec : spec with
-      {
-        DressingBack = DressingKey(context, DebugKeys.Curtain), DressingBackDepth = DressingDepth(context, DebugKeys.Curtain, spec, joined, isBack: true),
-      });
+      var spec = WindowSpec(column, keys[index], joined, OpeningPlacing.AlignToward(joined.Min != joined.Max ? joined : beside)) ?? throw NoFit(column);
+      return OpeningPlacing.Add(editor, context.Catalog, !curtains[index] ? spec
+        : OpeningPlacing.Dress(context.Catalog, spec, DebugKeys.Curtain, isBack: true, joined));
     }).ToList();
-    foreach (var index in joins)
-      editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Joined, A = LilMapObjectRef.Opening(ids[index]), B = LilMapObjectRef.Opening(ids[index + 1]) });
+    foreach (var index in joins) OpeningPlacing.Join(editor, ids[index], ids[index + 1]);
 
-    LilOpeningSpec? WindowSpec(WallColumn column, string key, JoinedSides joined, EnOpeningAlign alignU = EnOpeningAlign.Middle) => OpeningSpec(context, spaceId,
-      new LilFaceRect(column.Wall.Axis, column.Wall.Plane, column.U, room.Min.Z + WindowRow, 1, 1), EnOpeningKind.Window, key, OuterSide(column.Wall), joined, alignU);
-
-    static EnOpeningAlign AlignToward(JoinedSides sides) => sides.Min == sides.Max ? EnOpeningAlign.Middle : sides.Min ? EnOpeningAlign.Min : EnOpeningAlign.Max;
+    LilOpeningSpec? WindowSpec(WallColumn column, string key, JoinedSides joined, EnOpeningAlign alignU = EnOpeningAlign.Middle) =>
+      OpeningPlacing.Fit(editor.Map, context.Catalog, spaceId, new LilFaceRect(column.Wall.Axis, column.Wall.Plane, column.U, room.Min.Z + WindowRow, 1, 1),
+        EnOpeningKind.Window, key, OuterSide(column.Wall), joined, alignU);
 
     static InvalidOperationException NoFit(WallColumn column) => new(Invariant($"No window fits column {column}."));
   }
-
-  /// <summary>
-  /// An opening of an asset in a wall, standing where the asset's size and the boundaries around leave it; null when it doesn't fit.
-  /// In a joined row the size is that of the part that stands there.
-  /// </summary>
-  private static LilOpeningSpec? OpeningSpec(MapBuildContext context, int spaceId, LilFaceRect rect, EnOpeningKind kind, string assetKey, EnFaceSide front,
-    JoinedSides joined = default, EnOpeningAlign alignU = EnOpeningAlign.Middle)
-  {
-    var map = context.Editor.Map;
-    var space = map.Spaces[spaceId - 1];
-    var isTurned = PanelFrame.IsTurned(rect.Axis, front);
-    var drawnKey = OpeningParts.Standing(context.Catalog.Assets.Assets, assetKey, joined, isTurned, isMirrored: false);
-    var asset = CatalogEntries.Find(context.Catalog, drawnKey, EnThmAssetKind.Opening);
-    var boundary = map.BoundaryTypes[space.GetFace(rect.GetFace(rect.MinU, rect.MinV)).BoundaryType];
-    var slot = new OpeningSlot(kind, boundary.Kind, boundary.Thickness, rect.SizeU, rect.SizeV, OpeningMargins.Of(map, space, rect, kind));
-    if (OpeningFit.Place(context.Catalog.Assets.Assets, asset, slot, alignU, turned: isTurned) is not { } inset) return null;
-    return new LilOpeningSpec
-    {
-      SpaceId = spaceId, Rect = rect, Kind = kind, Inset = inset, FrameProtrusion = asset.FrameProtrusion, PassableFrom = EnOpeningPass.Both,
-      Asset = KeyTable.SpellingIn(context.Catalog.Assets.Assets, assetKey), Front = front,
-    };
-  }
-
-  /// <summary>Key of a dressing (<see cref="DressingAssets"/>), spelled as in the catalog.</summary>
-  private static string DressingKey(MapBuildContext context, string key) => KeyTable.SpellingIn(context.Catalog.Assets.Assets, key);
-
-  /// <summary>How far a dressing stands out of the wall on one side of an opening, in a joined row the part that stands there.</summary>
-  private static float DressingDepth(MapBuildContext context, string key, LilOpeningSpec opening, JoinedSides joined, bool isBack) =>
-    OpeningParts.DressingDepth(context.Catalog.Assets.Assets, key, joined, PanelFrame.IsTurned(opening.Rect.Axis, opening.Front), isBack, opening.Mirrored);
 
   /// <summary>The side of a wall away from the room.</summary>
   internal static EnFaceSide OuterSide(RoomWall wall) => wall.IsPlus ? EnFaceSide.B : EnFaceSide.A;

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
@@ -19,4 +20,10 @@ internal sealed record RoomDemand
 
   /// <summary>Windows it wants.</summary>
   public EnWindowWish Windows { get; init; }
+
+  /// <summary>
+  /// Tags of what may hang on the room's side of its windows, such as curtains or blinds; one is drawn for all of them. Empty: they
+  /// stay bare.
+  /// </summary>
+  public IReadOnlyList<string> WindowDressing { get; init; } = [];
 }

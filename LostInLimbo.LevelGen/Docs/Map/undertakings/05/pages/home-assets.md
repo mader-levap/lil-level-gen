@@ -154,7 +154,7 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 | `home.arch.3x3` | Arch | 3 × 3 | 2.6 × 2.3 | 0.05 | 0.6 / 0.6 | living to dining |
 | `home.window.1x2` | Window | 1 × 2, or 2 × 2 in a 2-cell bay | 0.7 × 1.4 | 0.07 | 0 / 0 | narrow window; default for `ExteriorWall`; joinable (parts) |
 | `home.window.2x2` | Window | 2 × 2 or 3 × 2, by its bay | 1.5 × 1.4 | 0.1 | 0 / 0 | large window: living rooms |
-| `home.window.small` | Window | 1 × 1 | 0.6 × 0.6 | 0.08 | 0 / 0 | bathrooms |
+| `home.window.small` | Window | 1 × 1, or 2 × 1 in a 2-cell bay | 0.6 × 0.6 | 0.08 | 0 / 0 | bathrooms |
 | `home.window.stair` | Window | 2 × 2 | 0.7 × 1.2 | 0.08 | 0 / 0 | stairwell, at the half landing, across the line between two storeys |
 | `home.hatch.attic` | Hatch | 1 × 1 | 0.7 × 0.7 | 0.05 | 0.6 / 0.6 | in `slab.floor`, with a pull-down ladder |
 | `home.hatch.floor` | Hatch | 1 × 1 | 0.7 × 0.7 | 0.03 | 0.6 / 0.6 | plain trapdoor, not secret: ladders and drops |

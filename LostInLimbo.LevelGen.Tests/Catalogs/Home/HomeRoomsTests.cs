@@ -8,6 +8,7 @@ using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Structure;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
@@ -61,7 +62,7 @@ public sealed class HomeRoomsTests
     // Windows look outside, so on the plane Y = 0 their front is side A and they are turned round: a model's −X end is at +U.
     AddWindow(editor, 1, 1, 2, "home.window.1x2", new JoinedSides(Min: false, Max: true), "home.dress.curtains");
     AddWindow(editor, 2, 1, 2, "home.window.1x2", new JoinedSides(Min: true, Max: false), "home.dress.curtains");
-    editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Joined, A = LilMapObjectRef.Opening(RowMin), B = LilMapObjectRef.Opening(RowMax) });
+    OpeningPlacing.Join(editor, RowMin, RowMax);
     AddWindow(editor, 4, 1, 2, "home.window.2x2", default, "home.dress.blinds", sizeU: 2);
     AddWindow(editor, 7, 2, 1, "home.window.small", default, null);
 
@@ -76,8 +77,8 @@ public sealed class HomeRoomsTests
   /// <summary>Cut a door with the space it needs on both sides, bound to it. It opens toward +X and is locked from its front.</summary>
   private static void AddDoor(LevelMapEditor editor, LilFaceRect rect, string key, string? marker = null)
   {
-    var spec = Placed(editor, rect, EnOpeningKind.Doorway, key, EnFaceSide.A, default, EnOpeningAlign.Middle);
-    if (marker is not null) spec = spec with { DressingFront = marker, DressingFrontDepth = DressingDepth(spec, marker, default, isBack: false) };
+    var spec = Placed(editor, rect, EnOpeningKind.Doorway, key, default);
+    if (marker is not null) spec = OpeningPlacing.Dress(HomeCatalog.Shared, spec, marker, isBack: false);
     var reservations = Clearances.Of(editor, HomeCatalog.Shared, spec, key, spec.Front);
     Assert.Equal(2, reservations.Count);
     var door = LilMapObjectRef.Opening(editor.AddOpening(spec));
@@ -88,33 +89,17 @@ public sealed class HomeRoomsTests
   /// <summary>Cut a window in the outer wall on the plane Y = 0.</summary>
   private static void AddWindow(LevelMapEditor editor, int u, int z, int sizeV, string key, JoinedSides joined, string? dressing, int sizeU = 1)
   {
-    var align = joined.Min == joined.Max ? EnOpeningAlign.Middle : joined.Min ? EnOpeningAlign.Min : EnOpeningAlign.Max;
-    var spec = Placed(editor, new LilFaceRect(EnDimension.Y, 0, u, z, sizeU, sizeV), EnOpeningKind.Window, key, EnFaceSide.A, joined, align);
-    editor.AddOpening(dressing is null ? spec : spec with { DressingBack = dressing, DressingBackDepth = DressingDepth(spec, dressing, joined, isBack: true) });
+    var spec = Placed(editor, new LilFaceRect(EnDimension.Y, 0, u, z, sizeU, sizeV), EnOpeningKind.Window, key, joined);
+    editor.AddOpening(dressing is null ? spec : OpeningPlacing.Dress(HomeCatalog.Shared, spec, dressing, isBack: true, joined));
   }
 
-  /// <summary>How far a dressing stands out of the wall.</summary>
-  private static float DressingDepth(LilOpeningSpec spec, string key, JoinedSides joined, bool isBack) =>
-    OpeningParts.DressingDepth(HomeCatalog.Shared.Assets.Assets, key, joined, PanelFrame.IsTurned(spec.Rect.Axis, spec.Front), isBack, spec.Mirrored);
-
-  /// <summary>An opening standing where its size and the walls around leave it; the first four openings name no asset.</summary>
-  private static LilOpeningSpec Placed(LevelMapEditor editor, LilFaceRect rect, EnOpeningKind kind, string key, EnFaceSide front,
-    JoinedSides joined, EnOpeningAlign align)
+  /// <summary>An opening with its front toward side A, standing where its size and the walls around leave it; the first four name no asset.</summary>
+  private static LilOpeningSpec Placed(LevelMapEditor editor, LilFaceRect rect, EnOpeningKind kind, string key, JoinedSides joined)
   {
-    var (map, assets) = (editor.Map, HomeCatalog.Shared.Assets.Assets);
-    var space = map.Spaces[0];
-    var isTurned = PanelFrame.IsTurned(rect.Axis, front);
-    var asset = assets[OpeningParts.Standing(assets, key, joined, isTurned, isMirrored: false)];
-    var wall = map.BoundaryTypes[space.GetFace(rect.GetFace(rect.MinU, rect.MinV)).BoundaryType];
-    var slot = new OpeningSlot(kind, wall.Kind, wall.Thickness, rect.SizeU, rect.SizeV, OpeningMargins.Of(map, space, rect, kind));
-    var inset = OpeningFit.Place(assets, asset, slot, align, turned: isTurned);
-    Assert.True(inset is not null, $"{key} doesn't fit {rect}.");
-    return new LilOpeningSpec
-    {
-      SpaceId = space.Id, Rect = rect, Kind = kind, Inset = inset.Value, FrameProtrusion = asset.FrameProtrusion,
-      PassableFrom = EnOpeningPass.Both, Front = front,
-      Asset = map.Openings.Count < RowMax ? null : key,
-    };
+    var map = editor.Map;
+    var spec = OpeningPlacing.Fit(map, HomeCatalog.Shared, map.Spaces[0].Id, rect, kind, key, EnFaceSide.A, joined, OpeningPlacing.AlignToward(joined));
+    Assert.True(spec is not null, $"{key} doesn't fit {rect}.");
+    return map.Openings.Count < RowMax ? spec with { Asset = null } : spec;
   }
 
   #endregion

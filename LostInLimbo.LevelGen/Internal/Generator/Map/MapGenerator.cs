@@ -104,9 +104,9 @@ internal sealed class MapGenerator
   /// propagates (the map may be partially mutated).
   /// </remarks>
   /// <returns>
-  /// <see cref="EnGenerationOutcome.Success"/>, or <see cref="EnGenerationOutcome.BuildFailed"/> when the pending area
-  /// names no registered builder, or its builder left it planned, building at the same stage, or building at stage
-  /// <see cref="AMapBuilder.MaxAreaSteps"/> (map may be partially mutated).
+  /// <see cref="EnGenerationOutcome.Success"/>, or <see cref="EnGenerationOutcome.BuildFailed"/> when a builder gave up
+  /// (<see cref="MapBuildContext.Fail"/>), the pending area names no registered builder, or its builder left it planned, building
+  /// at the same stage, or building at stage <see cref="AMapBuilder.MaxAreaSteps"/> (map may be partially mutated).
   /// </returns>
   public PhaseRunResult ExecuteStep()
   {
@@ -119,6 +119,7 @@ internal sealed class MapGenerator
       // Realization runs at every stop; what it uses goes first, so the tables do not depend on where it stops.
       RealizerEntries.AddTo(context.Editor, context.Catalog);
       _rootBuilder.BuildRoot(context);
+      if (context.Failure is { } failure) return Fail(failure);
     }
     else if (FirstPending(map) is { } area)
     {
@@ -128,7 +129,9 @@ internal sealed class MapGenerator
 
       var stage = area.Stage;
       map.Revision++;
-      builder.ExpandArea(NewContext(StepSeed(area)), area);
+      var context = NewContext(StepSeed(area));
+      builder.ExpandArea(context, area);
+      if (context.Failure is { } failure) return Fail(failure, area.Id);
       if (!area.Removed && area.State == EnAreaState.Planned)
         return Fail(Invariant($"Builder '{name}' left area {area.Id} planned."), area.Id);
       if (!area.Removed && area.State == EnAreaState.Building && area.Stage <= stage)
@@ -206,7 +209,7 @@ internal sealed class MapGenerator
   /// <summary>What every context shares, created on first use.</summary>
   private MapBuildShared Shared(ThmCatalog catalog) => _shared ??= new MapBuildShared(_world.Map, _config, catalog, _world.Graph, _foundNothing);
 
-  /// <summary>A build failure naming the area.</summary>
-  private static PhaseRunResult Fail(string message, int areaId) =>
-    PhaseRunResult.FailBuild(LilResult.Fail(EnIssueCode.BuildFailure, message, LilIssueSubject.Area(areaId)));
+  /// <summary>A build failure, naming the area when there is one.</summary>
+  private static PhaseRunResult Fail(string message, int? areaId = null) => PhaseRunResult.FailBuild(
+    areaId is { } id ? LilResult.Fail(EnIssueCode.BuildFailure, message, LilIssueSubject.Area(id)) : LilResult.Fail(EnIssueCode.BuildFailure, message));
 }

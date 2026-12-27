@@ -68,6 +68,21 @@ internal sealed class MapBuildContext
   /// <summary>Random generator of this step.</summary>
   public SeededRandom Random { get; }
 
+  /// <summary>Why the run can't go on; null while it can. See <see cref="Fail"/>.</summary>
+  public string? Failure { get; private set; }
+
+  /// <summary>
+  /// Report that the map can't be built as asked, for reasons that are nobody's mistake in the code, such as a graph that doesn't
+  /// fit the start. The run ends after this step as failed, with this message; the builder should return soon.
+  /// </summary>
+  /// <param name="message">What is wrong, as a sentence; only the first one counts.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="message"/> is null.</exception>
+  public void Fail(string message)
+  {
+    if (message is null) throw new ArgumentNullException(nameof(message));
+    Failure ??= message;
+  }
+
   /// <summary>The registered builder of a name, or null when unknown (or the context was made without a lookup).</summary>
   /// <param name="name">Builder name, as an area names it.</param>
   /// <returns>The builder, or null.</returns>

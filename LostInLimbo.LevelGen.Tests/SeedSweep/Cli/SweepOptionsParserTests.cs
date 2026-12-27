@@ -29,6 +29,7 @@ public sealed class SweepOptionsParserTests
       Assert.Equal(420, result.Options.WarmupRuns);
       Assert.Null(result.Options.EndAtPhase);
       Assert.Equal(EnRunKind.All, result.Options.RunKind);
+      Assert.Null(result.Options.StartBuilder);
     }
 
     [Fact]
@@ -39,7 +40,7 @@ public sealed class SweepOptionsParserTests
       [
         "--runs", "50", "--difficulty", "3-7", "--many-themes", "on", "--seed-prefix", "x",
         "--start-index", "100", "--determinism-every", "0", "--parallel", "2", "--timeout-seconds", "5", "--warmup", "5", "--out", "dir",
-        "--end-at-phase", "graph", "--run-kind", "step", "--catalog", "themes",
+        "--end-at-phase", "graph", "--run-kind", "step", "--start", "placeholder", "--catalog", "themes",
       ];
 
       // Act: Parse.
@@ -59,6 +60,7 @@ public sealed class SweepOptionsParserTests
       Assert.Equal(5, options.TimeoutSeconds);
       Assert.Equal(5, options.WarmupRuns);
       Assert.Equal("dir", options.OutputRoot);
+      Assert.Equal("placeholder", options.StartBuilder);
       Assert.Equal("themes", options.CatalogFolder);
       Assert.Equal(EnPhase.Graph, options.EndAtPhase);
       Assert.Equal(EnRunKind.Step, options.RunKind);
@@ -169,7 +171,7 @@ public sealed class SweepOptionsParserTests
       {
         Runs = 50, DifficultyMin = 3, DifficultyMax = 7, ManyThemes = EnManyThemesMode.Off, SeedPrefix = "x",
         StartIndex = 100, DeterminismEvery = 0, Parallelism = 2, TimeoutSeconds = 5, WarmupRuns = 7, OutputRoot = "my dir",
-        EndAtPhase = EnPhase.Map, RunKind = EnRunKind.Area, CatalogFolder = "my themes",
+        EndAtPhase = EnPhase.Map, RunKind = EnRunKind.Area, StartBuilder = "test", CatalogFolder = "my themes",
       };
 
       // Act: Round trip.
@@ -187,7 +189,7 @@ public sealed class SweepOptionsParserTests
       var options = new SweepOptions
       {
         Command = EnSweepCommand.Dump, DumpIndices = [924, 967], DifficultyMin = 5, DifficultyMax = 5, EndAtPhase = EnPhase.Graph,
-        RunKind = EnRunKind.Step, CatalogFolder = "themes",
+        RunKind = EnRunKind.Step, StartBuilder = "test", CatalogFolder = "themes",
       };
 
       // Act: Round trip.
@@ -196,13 +198,14 @@ public sealed class SweepOptionsParserTests
 
       // Assert: Dump command first, indices, difficulty, end phase and run kind preserved.
       Assert.Equal(
-        "dump 924 967 --difficulty 5 --many-themes both --seed-prefix sweep --end-at-phase graph --run-kind step --catalog themes " +
+        "dump 924 967 --difficulty 5 --many-themes both --seed-prefix sweep --end-at-phase graph --run-kind step --start test --catalog themes " +
         "--timeout-seconds 20 --warmup 420",
         SweepOptionsParser.JoinArguments(args));
       Assert.True(parsed.Success, string.Join("; ", parsed.Errors));
       Assert.Equal([924, 967], parsed.Options.DumpIndices);
       Assert.Equal(EnPhase.Graph, parsed.Options.EndAtPhase);
       Assert.Equal(EnRunKind.Step, parsed.Options.RunKind);
+      Assert.Equal("test", parsed.Options.StartBuilder);
       Assert.Equal("themes", parsed.Options.CatalogFolder);
     }
 
@@ -519,6 +522,20 @@ public sealed class SweepOptionsParserTests
 
       // Assert: Refused.
       Assert.Equal([$"{name} must not be empty."], result.Errors);
+    }
+
+    [Theory]
+    [InlineData("nope")]
+    [InlineData("")]
+    public void Parse_UnknownStart_ReturnsErrorWithKnownBuilders(string value)
+    {
+      // Act: Start with a builder nobody has.
+      var result = SweepOptionsParser.Parse(["--start", value]);
+
+      // Assert: The only error names the option, and the builders to choose from.
+      var error = Assert.Single(result.Errors);
+      Assert.StartsWith("--start: ", error);
+      Assert.Contains("placeholder", error);
     }
 
     [Fact]

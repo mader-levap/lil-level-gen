@@ -75,7 +75,8 @@ internal static class SweepRunner
   {
     if (options is null) throw new ArgumentNullException(nameof(options));
 
-    var warmup = WarmUp(options.WarmupRuns, options.EffectiveParallelism, options.Timeout, options.EndAtPhase, options.RunKind, catalog, cancellationToken);
+    var warmup = WarmUp(options.WarmupRuns, options.EffectiveParallelism, options.Timeout, options.EndAtPhase, options.RunKind, catalog,
+      options.StartBuilder, cancellationToken);
     var records = new RunRecord[options.Runs];
     var finished = 0;
     var parallel = new ParallelOptions
@@ -87,7 +88,8 @@ internal static class SweepRunner
     Parallel.For(0, options.Runs, parallel, i =>
     {
       var spec = RunSpec.ForIndex(options.StartIndex + i, options);
-      records[i] = Run(spec, ShouldCheckDeterminism(spec.Index, options), options.Timeout, options.EndAtPhase, options.RunKind, catalog);
+      records[i] = Run(spec, ShouldCheckDeterminism(spec.Index, options), options.Timeout, options.EndAtPhase, options.RunKind, catalog,
+        options.StartBuilder);
       progress?.Invoke(Interlocked.Increment(ref finished));
     });
 
@@ -113,13 +115,14 @@ internal static class SweepRunner
   /// </param>
   /// <param name="runKind">Run kind of each run, as in the sweep, so the same code gets compiled.</param>
   /// <param name="catalog">Theme catalog to generate from; <see langword="null"/> for the debug catalog.</param>
+  /// <param name="startBuilder">Name of the map builder to start with; <see langword="null"/> for the one of the generated config.</param>
   /// <param name="cancellationToken">Stops scheduling new runs.</param>
   /// <returns>Records of the warm-up runs sorted by index; the report counts them and lists their errors.</returns>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="runs"/> is negative or <paramref name="parallelism"/> is below 1.</exception>
   /// <exception cref="OperationCanceledException">Canceled.</exception>
   public static IReadOnlyList<RunRecord> WarmUp(
     int runs, int parallelism, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All,
-    ThmCatalog? catalog = null, CancellationToken cancellationToken = default)
+    ThmCatalog? catalog = null, string? startBuilder = null, CancellationToken cancellationToken = default)
   {
     if (runs < 0) throw new ArgumentOutOfRangeException(nameof(runs), runs, "Warm-up run count must not be negative.");
     if (parallelism < 1) throw new ArgumentOutOfRangeException(nameof(parallelism), parallelism, "Parallelism must be at least 1.");
@@ -130,7 +133,7 @@ internal static class SweepRunner
     Parallel.For(0, runs, parallel, i =>
     {
       var spec = new RunSpec(i, i % span, i / span % 2 == 1, $"{WarmupSeedPrefix}-{i}");
-      records[i] = Run(spec, checkDeterminism: false, timeout, endAtPhase, runKind, catalog);
+      records[i] = Run(spec, checkDeterminism: false, timeout, endAtPhase, runKind, catalog, startBuilder);
     });
 
     return records;
@@ -146,11 +149,13 @@ internal static class SweepRunner
   /// <param name="endAtPhase">Phase after which generation stops; <see langword="null"/> for the whole pipeline.</param>
   /// <param name="runKind">How the session is driven (see <see cref="Generate"/>).</param>
   /// <param name="catalog">Theme catalog to generate from; <see langword="null"/> for the debug catalog.</param>
+  /// <param name="startBuilder">Name of the map builder to start with; <see langword="null"/> for the one of the generated config.</param>
   /// <returns>Filled record.</returns>
   public static RunRecord Run(
-    RunSpec spec, bool checkDeterminism, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All, ThmCatalog? catalog = null)
+    RunSpec spec, bool checkDeterminism, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All, ThmCatalog? catalog = null,
+    string? startBuilder = null)
   {
-    return RunDetailed(spec, checkDeterminism, timeout, endAtPhase, runKind, catalog: catalog).Record;
+    return RunDetailed(spec, checkDeterminism, timeout, endAtPhase, runKind, catalog: catalog, startBuilder: startBuilder).Record;
   }
 
   /// <summary>
@@ -166,13 +171,14 @@ internal static class SweepRunner
   /// <param name="runKind">How the session is driven (see <see cref="Generate"/>).</param>
   /// <param name="adjustConfig">Changes the resolved config before the run, e.g. to force a failure in a test; may be null.</param>
   /// <param name="catalog">Theme catalog to generate from; <see langword="null"/> for the debug catalog.</param>
+  /// <param name="startBuilder">Name of the map builder to start with; <see langword="null"/> for the one of the generated config.</param>
   /// <returns>
   /// Record; the config, null when resolving it failed; the world, null when the session has none (error, timeout). A
   /// run rejected by validation returns its world too, not analyzed; <see cref="RunRecord.Generated"/> tells success.
   /// </returns>
   public static (RunRecord Record, CnfLevelGeneration? Config, LilWorld? World) RunDetailed(
     RunSpec spec, bool checkDeterminism, TimeSpan timeout, EnPhase? endAtPhase = null, EnRunKind runKind = EnRunKind.All,
-    Func<CnfLevelGeneration, CnfLevelGeneration>? adjustConfig = null, ThmCatalog? catalog = null)
+    Func<CnfLevelGeneration, CnfLevelGeneration>? adjustConfig = null, ThmCatalog? catalog = null, string? startBuilder = null)
   {
     if (spec is null) throw new ArgumentNullException(nameof(spec));
 
@@ -190,6 +196,7 @@ internal static class SweepRunner
     try
     {
       config = LevelGenConfig.Execute(spec.ToProps(), catalog ?? DebugCatalog);
+      if (startBuilder is not null) config = config with { Map = config.Map with { Start = config.Map.Start with { Builder = startBuilder } } };
       if (adjustConfig is not null) config = adjustConfig(config);
       RunAnalyzer.FillConfig(record, config);
 

@@ -6,12 +6,12 @@ internal enum EnWindowWish : byte
   /// <summary>No windows.</summary>
   None = 0,
 
-  /// <summary>Small ones high in the wall, as in a bathroom.</summary>
+  /// <summary>One small one high in the wall, as in a bathroom.</summary>
   Small = 1,
 
-  /// <summary>Narrow ones, alone or joined.</summary>
+  /// <summary>Narrow ones, one in each bay.</summary>
   Narrow = 2,
 
-  /// <summary>Large ones that fill a bay.</summary>
+  /// <summary>Large ones that fill a bay each, or rows of joined narrow ones instead.</summary>
   Large = 3,
 }

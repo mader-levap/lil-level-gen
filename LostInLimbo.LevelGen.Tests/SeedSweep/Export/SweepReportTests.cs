@@ -146,6 +146,20 @@ public sealed class SweepReportTests
   }
 
   [Fact]
+  public void BuildOptions_ListsStartBuilder()
+  {
+    // Act: Build the options files without and with a start builder.
+    var usual = SweepReport.BuildOptions(new SweepOptions(), "", "lib.dll");
+    var own = SweepReport.BuildOptions(new SweepOptions { StartBuilder = "test" }, "--start test", "lib.dll");
+
+    // Assert: In the table, and in the reproduce command when one is named.
+    Assert.Contains("| Start builder | (default) |", usual);
+    Assert.DoesNotContain("--start ", usual);
+    Assert.Contains("| Start builder | `test` |", own);
+    Assert.Contains("--run-kind all --start test", own);
+  }
+
+  [Fact]
   public void BuildOptions_WithRunKind_ListsRunKind()
   {
     // Arrange: Sweep driven step by step.

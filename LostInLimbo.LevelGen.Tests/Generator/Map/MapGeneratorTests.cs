@@ -30,12 +30,13 @@ public sealed class MapGeneratorTests
 
   /// <summary>
   /// Test-only builder: records each expansion, advances the area until it has finished <paramref name="stages"/>
-  /// stages, then finalizes it (or, without <paramref name="finalize"/>, touches nothing); keeps the default completion
-  /// and progress. Expects <paramref name="areaSteps"/> steps per area (default: <paramref name="stages"/> + 1, what
-  /// it really takes). With <paramref name="recordEditors"/> it records the context's editor at each expansion and
-  /// completion query.
+  /// stages, then finalizes it (or, without <paramref name="finalize"/>, touches nothing); keeps the default
+  /// completion and progress. Expects <paramref name="areaSteps"/> steps per area (default: <paramref name="stages"/>
+  /// + 1, what it really takes). With <paramref name="failure"/> it does all that, but gives up in every step. With
+  /// <paramref name="recordEditors"/> it records the context's editor at each expansion and completion query.
   /// </summary>
-  private sealed class ProbeBuilder(bool finalize = true, int stages = 0, int? areaSteps = null, bool recordEditors = false, float? progress = null) : AMapBuilder
+  private sealed class ProbeBuilder(bool finalize = true, int stages = 0, int? areaSteps = null, bool recordEditors = false,
+    float? progress = null, string? failure = null) : AMapBuilder
   {
     /// <summary>The context's editor at each expansion and completion query, in call order (with recordEditors).</summary>
     public List<LevelMapEditor> Editors { get; } = [];
@@ -72,6 +73,7 @@ public sealed class MapGeneratorTests
     public override void BuildRoot(MapBuildContext context)
     {
       RootBuilds++;
+      if (failure is not null) context.Fail(failure);
       RootRevision = context.Editor.Map.Revision;
     }
 
@@ -81,6 +83,7 @@ public sealed class MapGeneratorTests
       if (recordEditors) Editors.Add(context.Editor);
       Expanded.Add((area.Id, context.Random.NextULong()));
       Calls.Add((area.Id, area.Stage));
+      if (failure is not null) context.Fail(failure);
       if (!finalize) return;
       if (area.Stage < stages) context.Editor.AdvanceArea(area.Id);
       else context.Editor.FinalizeArea(area.Id);
@@ -326,6 +329,50 @@ public sealed class MapGeneratorTests
       Assert.True(result.Outcome == EnGenerationOutcome.BuildFailed, $"Outcome: {result.Outcome}.");
       Assert.Contains(result.Result.Issues, issue => issue.Code == EnIssueCode.BuildFailure
         && issue.Subjects.Contains(LilIssueSubject.Area(1)));
+    }
+
+    [Fact]
+    public void ExecuteStep_WhenBuilderGivesUp_FailsBuildWithItsReason()
+    {
+      // Arrange: A root builder that gives up, and one that does so for an area it finishes all the same.
+      var (rootWorld, areaWorld) = (MapRunHelpers.NewWorld(), MapRunHelpers.NewWorld());
+      var editor = new LevelMapEditor(areaWorld.Map, WorldSeed);
+      editor.AddSpace();
+      editor.AddArea(Area());
+
+      // Act: Run one step of each.
+      var ofRoot = ProbeGenerator(rootWorld, new ProbeBuilder(failure: "No room.")).ExecuteStep();
+      var ofArea = ProbeGenerator(areaWorld, new ProbeBuilder(failure: "No door.")).ExecuteStep();
+
+      // Assert: Both failed with one issue that says why; only the second has an area to name. Neither step counts.
+      foreach (var (result, world, message, subjects) in new[]
+      {
+        (ofRoot, rootWorld, "No room.", Array.Empty<LilIssueSubject>()), (ofArea, areaWorld, "No door.", [LilIssueSubject.Area(1)]),
+      })
+      {
+        Assert.Equal(EnGenerationOutcome.BuildFailed, result.Outcome);
+        var issue = Assert.Single(result.Result.Issues);
+        Assert.Equal((EnIssueCode.BuildFailure, message), (issue.Code, issue.Message));
+        Assert.Equal(subjects, issue.Subjects);
+        Assert.Equal(0, world.Stats.Steps);
+      }
+    }
+
+    [Fact]
+    public void MapBuildContext_Fail_KeepsTheFirstReason()
+    {
+      // Arrange: A context.
+      var world = MapRunHelpers.NewWorld();
+      var context = new MapBuildContext(world.Map, CnfLevelGeneration.Default, world.Stats, WorldSeed, world.Meta.Catalog!);
+      Assert.Null(context.Failure);
+
+      // Act: Give up twice.
+      context.Fail("first");
+      context.Fail("second");
+
+      // Assert: What happened first is what matters; a reason is needed.
+      Assert.Equal("first", context.Failure);
+      Assert.Throws<ArgumentNullException>("message", () => context.Fail(null!));
     }
 
     [Fact]

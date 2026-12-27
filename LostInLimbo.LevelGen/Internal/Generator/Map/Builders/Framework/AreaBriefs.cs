@@ -61,9 +61,12 @@ internal static class AreaBriefs
 
   #region Look and place
 
-  /// <summary>The resolved theme path of an area; null without a theme the catalog knows.</summary>
-  private static ResolvedPath? PathOf(MapBuildContext context, int areaId) =>
-    context.Themes.Resolver.Resolve(ThmPath.Of(context.Map, LevelMapQueries.ResolveTheme(context.Map, areaId)));
+  /// <summary>The resolved theme path of an area.</summary>
+  /// <param name="context">Context of the step.</param>
+  /// <param name="areaId">Id of the area; 0 for none.</param>
+  /// <returns>The path; null without an area, or without a theme the catalog knows.</returns>
+  public static ResolvedPath? PathOf(MapBuildContext context, int areaId) => areaId == 0 ? null
+    : context.Themes.Resolver.Resolve(ThmPath.Of(context.Map, LevelMapQueries.ResolveTheme(context.Map, areaId)));
 
   /// <summary>The cells an area owns, by itself or through its descendants.</summary>
   private static CellMask CellsOf(LilMap map, LilMapArea area)
@@ -111,12 +114,12 @@ internal static class AreaBriefs
     return result;
   }
 
-  /// <summary>The facades of the nearest area, itself included, up the tree that has any.</summary>
+  /// <summary>The facades of the nearest area, itself included, up the tree that has any and lies in the same space.</summary>
   private static IReadOnlyList<LilFacade> FacadesOf(LilMap map, LilMapArea area)
   {
     if (area.Facades.Count > 0) return area.Facades;
     foreach (var id in AreaTree.Ancestors(map, area.Id))
-      if (map.Areas[id - 1].Facades.Count > 0) return map.Areas[id - 1].Facades;
+      if (map.Areas[id - 1] is { Facades.Count: > 0 } ancestor && ancestor.SpaceId == area.SpaceId) return ancestor.Facades;
     return [];
   }
 

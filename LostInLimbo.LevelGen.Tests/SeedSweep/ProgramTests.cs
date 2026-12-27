@@ -114,6 +114,25 @@ public sealed class ProgramTests : IDisposable
   [Theory]
   [InlineData("--runs", "2")]
   [InlineData("dump", "0", "1")]
+  public void Main_Start_IsUsed(params string[] args)
+  {
+    // Arrange: What the harness says about a map without geometry, which only the test builder leaves behind.
+    const string emptyMap = "map: no live space";
+    bool IsReported() => Directory.GetFiles(_root, "*.md", SearchOption.AllDirectories).Any(file => File.ReadAllText(file).Contains(emptyMap));
+
+    // Act: Generate with each builder.
+    int Start(string builder) => Main([.. args, "--difficulty", "0", "--start", builder]);
+    var (placeholder, isReportedBefore) = (Start("placeholder"), IsReported());
+    var test = Start("test");
+
+    // Assert: Only the test builder's maps are empty.
+    Assert.Equal((Program.ExitOk, false), (placeholder, isReportedBefore));
+    Assert.Equal((Program.ExitErrors, true), (test, IsReported()));
+  }
+
+  [Theory]
+  [InlineData("--runs", "2")]
+  [InlineData("dump", "0", "1")]
   public void Main_CatalogTheBuilderCantUse_EndsWithErrors(params string[] args)
   {
     // Arrange: A sound catalog without the chair, which the placeholder builder asks for. Were it not used, no run would fail.

@@ -163,13 +163,14 @@ The last one generates the levels that the level editor shows; without `--catalo
 | `--parallel N` | 0 | Degree of parallelism; 0 uses half of the logical processors, but at least 1. |
 | `--end-at-phase graph\|map\|all` | all | Stop each generation after this phase, e.g. `graph` to measure only prepass and graph. Successful runs then end `Paused` instead of `Finished`. |
 | `--run-kind all\|area\|step` | all | How each generation is driven. `all`: one `Start`. `area`/`step`: `Start` with that kind, then `World()` and `Resume` after every pause until the run ends, as the editor app does; measures the per-execution overhead. Generation time is cumulative over executions (without the library's publish copies); wall time and allocations include those copies and the intermediate `World()` copies. The determinism rerun is then an `all` run, so it also checks that stepping builds the same world. `runs.csv` column `Executions` counts `Start` plus every `Resume`. |
+| `--start BUILDER` | the library's default | Map builder every run starts with (`CnfMap.Start.Builder`), warm-up included. An unknown name is refused with the list of known ones. |
 | `--catalog DIR` | debug catalog | Folder of the theme catalog to generate from: `_assets.json`, `_degeneration.json` and one file per theme. |
 | `--timeout-seconds N` | 20 | Per-run timeout. A run that exceeds it is canceled and is an error; the next run waits up to 10 s until it has stopped. |
 | `--warmup N` | 420 | Untimed warm-up runs before measuring (run in parallel); 0 disables. |
 | `--out DIR` | `LostInLimbo.LevelGen.SeedSweep/TestResults` | Output root. |
 | `--help`, `-h` | | Usage. |
 
-Run indices are reproducible: `dump <index>` with the same `--difficulty`, `--many-themes`, `--seed-prefix` and `--catalog` options regenerates the exact run from a sweep report. `dump` refuses the options marked "Sweep only", because they have no effect on it.
+Run indices are reproducible: `dump <index>` with the same `--difficulty`, `--many-themes`, `--seed-prefix`, `--start` and `--catalog` options regenerates the exact run from a sweep report. `dump` refuses the options marked "Sweep only", because they have no effect on it.
 
 Each invocation writes a new folder `LostInLimbo.LevelGen.SeedSweep/TestResults/<yyyyMMdd-HHmmss>/` (gitignored):
 - A sweep writes `report_main.md` (header, errors, warnings, timing; also printed to the console), `report_graph.md` (graph means, shortfalls, builders, connectivity), `report_map.md` (map means and shortfalls; only when maps were generated, so not with `--end-at-phase graph`), `runs.csv` (one row per run with all metrics) and `options.md`.
