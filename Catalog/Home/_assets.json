@@ -1447,7 +1447,7 @@
         { "tags": ["w.worn"], "materials": { "body": "home.mat.mirror.worn" } },
         { "tags": ["w.broken"], "materials": { "body": "home.mat.mirror.broken" } }
       ],
-      "model": "props/home/mirror-narrow",
+      "model": "props/home/mirror_narrow",
       "occupancy": "Surface",
       "mount": "Wall"
     },
@@ -1493,7 +1493,7 @@
         { "tags": ["c.soviet"], "materials": { "body": "home.mat.furniture.brown" } },
         { "tags": ["w.worn"], "materials": { "body": "home.mat.furniture.white.worn" } }
       ],
-      "model": "props/home/wallshelf-narrow",
+      "model": "props/home/wallshelf_narrow",
       "occupancy": "Body",
       "surfaces": [{ "min": [-0.2, 0, 0.1], "max": [0.2, 0.18, 0.1] }],
       "mount": "Wall"

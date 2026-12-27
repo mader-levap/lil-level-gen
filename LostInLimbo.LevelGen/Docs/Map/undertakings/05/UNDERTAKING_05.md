@@ -32,7 +32,7 @@ Resources:
 - Reviewed 2026-12-26 against what 04 really built, which is more than planned (see History).
 - Reviewed 2026-12-26 in general: 39 issues, all decided with the user and worked in 2026-12-27, with a new order of phases (P1–P11, was H1–H10; see Phases and History).
 - Bigger phases are split into steps since 2026-12-27 (P1.1, P1.2, …). Stop after every step.
-- P1.1 to P1.4, P2.1, P2.1a and P2.1b are built (2026-12-27).
+- P1.1 to P1.4, P2.1, P2.1a and P2.1b are built (2026-12-27), and P2.2 (2026-12-28).
 
 ## Goals
 
@@ -74,7 +74,7 @@ Resources:
 - **Conservatories that stick out of the building.** In 05 one lies inside the building's shape, with glass outer walls (decision 4, W3).
 - Multi-cell panels (as in 04).
 - **The look of graph elements** *(deferred 2026-12-14, open question 5)*: real start, exit, goal and solution assets, lock families and their doors. For now graph elements are debug spheres (see Edges, locks, secrets, POIs).
-- **Changes to the editor app beyond P2.2** *(decided 2026-12-26)*. P2.2 brings what working on home needs: choosing where generation starts, and the markers. A form for editing the style (`CnfStyle`: themes, subthemes, knobs), which 04 left to 05's real theme, waits longer; until then a style comes from a config.
+- **Changes to the editor app beyond P2.2** *(decided 2026-12-26)*. P2.2 brings what working on home needs: choosing where generation starts, and the markers. It has no choice of era or wealth: they come from the seed *(confirmed by the user 2026-12-28)*. A form for editing the style (`CnfStyle`: themes, subthemes, knobs), which 04 left to 05's real theme, waits longer; until then a style comes from a config.
 
 ## Glossary
 
@@ -982,7 +982,7 @@ The prerequisites, 04 and 03a's S1–S2, R1 and W1, are done. Tests mirror the s
 | P2.1 Furnishing, bathroom and WC *(built 2026-12-27)* | placement, POIs, lamps; `room.bathroom`, `room.toilet` | |
 | P2.1a Unnaturally large rooms *(built 2026-12-27)* | filled, spread out or bunched up; dividing walls | |
 | P2.1b Real outline of openings, two steps *(built 2026-12-27)* | things beside, under and over windows and doors; free space of openings | |
-| P2.2 Editor app | start form, markers | |
+| P2.2 Editor app, two steps *(built 2026-12-28)* | collision boxes; home's catalog, start form, markers | |
 | P2.3 Kitchen and bedroom | decor and clutter; `room.kitchen`, `room.bedroom` | |
 | P2.4 Living room and hall | `room.living`, also as studio and bedsit; `room.hall` | |
 | **P3 Other block rooms** | dining, study, storage, utility, cellar, attic, corridor, lobby | H5 |
@@ -1165,13 +1165,23 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 
 **Left as it is:** beside a window, furniture still stands off the wall by the depth of the frame (2 cm in home). Dividing walls, stairs and ladders keep the rule of whole faces.
 
-#### P2.2. Editor app
+#### P2.2. Editor app *(built 2026-12-28)*
 
-*(Added 2026-12-26 as P2a; sibling repository `lil-level-editor`.)* So that rooms can be looked at as soon as they exist:
-- a copy of home's catalog among the editor's catalogs; choosing one exists already;
-- a form for `CnfMap.Start`: builder, size, theme, subtheme, zone, tags, whether to use the graph;
-- materials with the param `shape` = `sphere` are drawn as spheres (the graph markers);
-- its README and catalog test follow.
+*(Added 2026-12-26 as P2a; sibling repository `lil-level-editor`.)* So that rooms can be looked at as soon as they exist. Stop after each step.
+
+**P2.2-1. New version of the library** *(built 2026-12-27)*
+- The editor works with the library as of P2.1b.
+- The debug overlay shows the collision boxes of assets.
+
+**P2.2-2. Home and the start form** *(built 2026-12-28)*
+- A copy of home's catalog among the editor's catalogs, refreshed by hand.
+- The editor lists the builders of each catalog itself, since the library doesn't tell them. **So every new builder needs its entry in the editor's `ThemeCatalogs`**, along with a new copy of the catalog and a new version of the library.
+- A form for `CnfMap.Start`: builder, size, theme, subtheme, zone, tags, whether to use the graph. Its lists follow the catalog; the library checks the values. Importing a map fills it, and the tools of the inspection know it.
+- Home is drawn by "Advanced placeholder". Models that don't exist yet are boxes.
+- Materials with the param `shape` = `sphere` are drawn as spheres (the graph markers).
+- The catalog test generates rooms from every catalog with each of its builders.
+- Seen there: halogens leave the top of the walls dark and light the rest evenly. A bathroom of 8 × 8 m has 49 of them, all with shadows, and ran at 70 to 74 frames per second in 1920 × 1080 on an RTX 2060 SUPER. So there is no limit on their shadows for now.
+- Not seen yet: the sphere of a lock on a door, only tested. It comes with P4.3.
 
 #### P2.3. Kitchen and bedroom
 
@@ -1540,3 +1550,9 @@ Entries before 2026-12-27 use the old phase numbers H1–H10; the table in Phase
 - 2026-12-27: rooms are unnaturally large from more than 2 times their usual size on (user), since those between 2 and 5 times were almost empty. Decided with the user:
   - they are always filled, with dividing walls allowed; empty on purpose are only huge rooms;
   - the usual size follows from the tags, with the new tag `m.grand` for bathrooms that are large on purpose.
+- 2026-12-28: P2.2 built, in two steps with a stop after each. Decided with the user:
+  - no choice of era and wealth in the editor; they come from the seed;
+  - home is drawn by "Advanced placeholder", with boxes for models that don't exist yet;
+  - the collision boxes of assets are shown in the debug overlay;
+  - the list of builders lives in the editor, not in the library.
+- 2026-12-28: two model ids of home written with `_` like all others (`mirror_narrow`, `wallshelf_narrow`): the editor's asset tool doesn't take `-`.
