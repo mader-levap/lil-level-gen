@@ -4,7 +4,7 @@ using LostInLimbo.LevelGen.Pictures.Scenes;
 
 namespace LostInLimbo.LevelGen.Tests.Pictures.Scenes;
 
-/// <summary>Tests of <see cref="SceneBox"/> and <see cref="BoxFile"/>.</summary>
+/// <summary>Tests of <see cref="SceneBox"/>.</summary>
 public sealed class SceneBoxTests
 {
   /// <summary>A box with a finish of its own per axis and sides of different length.</summary>
@@ -42,34 +42,5 @@ public sealed class SceneBoxTests
 
     // Assert: The hidden side turned with the box.
     Assert.True(turned.HiddenSides == expected, $"{side} went to {turned.HiddenSides}.");
-  }
-
-  [Fact]
-  public void BoxFile_ReadsBackWhatItWrote()
-  {
-    // Arrange: Two scenes, not in alphabetical order.
-    var scenes = new Dictionary<string, IReadOnlyList<SceneBox>> { ["b"] = [Box, Box.Turned(1)], ["a"] = [Box.WithFinish("window")] };
-
-    // Act: Write them and read them back.
-    var text = BoxFile.Write(scenes);
-    var read = BoxFile.Read(text);
-
-    // Assert: The same boxes, with the scenes written in alphabetical order.
-    Assert.True(read.Count == 2, "Both scenes are there.");
-    foreach (var (name, boxes) in scenes) Assert.True(boxes.SequenceEqual(read[name]), $"Scene {name} came back changed.");
-    Assert.StartsWith("a ", text);
-  }
-
-  [Theory]
-  [InlineData("a Panel 1 2 3")]
-  [InlineData("a Nothing 1 2 3 4 5 6 wall wall wall")]
-  [InlineData("a Panel 1 2 x 4 5 6 wall wall wall")]
-  public void BoxFile_BadLine_ThrowsWithItsNumber(string line)
-  {
-    // Arrange: One good line before the bad one.
-    var good = BoxFile.Write(new Dictionary<string, IReadOnlyList<SceneBox>> { ["a"] = [Box] });
-
-    // Act/Assert: The error names line 2.
-    Assert.Contains("Line 2", Assert.Throws<FormatException>(() => BoxFile.Read(good + line)).Message);
   }
 }

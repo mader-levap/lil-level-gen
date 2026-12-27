@@ -2,7 +2,7 @@ namespace LostInLimbo.LevelGen.Pictures.Scenes;
 
 /// <summary>
 /// Finishes of scenes: custom finish keys that carry their color, <c>debug.fin.custom.#rrggbb</c> written in lower case. Only this tool
-/// reads the color from the key. A saved map has a material for each (<see cref="SceneCatalog.WithFinishesOf"/>), so it looks like its
+/// reads the color from the key. A saved map has a material for each, so it looks like its
 /// picture. A slab's top is a floor with inside above it, else a roof; its bottom a ceiling with inside below it, else the fundament.
 /// Walls have one finish on both sides.
 /// </summary>

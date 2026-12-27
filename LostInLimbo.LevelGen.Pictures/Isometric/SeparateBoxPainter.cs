@@ -1,8 +1,9 @@
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Pictures.Drawing;
 using LostInLimbo.LevelGen.Pictures.Scenes;
 
-namespace LostInLimbo.LevelGen.Pictures.Drawing;
+namespace LostInLimbo.LevelGen.Pictures.Isometric;
 
 /// <summary>
 /// Draws every box by itself, from back to front: the sides that aren't hidden (<see cref="SceneBox.HiddenSides"/>) filled,

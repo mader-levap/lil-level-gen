@@ -1,15 +1,14 @@
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Pictures.Drawing;
-using LostInLimbo.LevelGen.Pictures.Scenes;
 
-namespace LostInLimbo.LevelGen.Pictures.Images;
+namespace LostInLimbo.LevelGen.Pictures.Isometric.Images;
 
 /// <summary>
 /// The color of a roof's edge on a lower part of a house: the roof's, however short the free edge is, since nothing closes
 /// it above. Where walls are missing under a roof instead, the same corner takes the wall's color.
 /// </summary>
-internal sealed class SmallAnnex : IPicture
+internal sealed class SmallAnnex : IScenePicture
 {
   /// <inheritdoc/>
   public string Name => "small-annex";
@@ -34,12 +33,12 @@ internal sealed class SmallAnnex : IPicture
   /// <inheritdoc/>
   public Sheet Layout(PictureBoxes boxes)
   {
-    Figure Annex(string scene, string heading, Vector3 center) => new(heading, boxes.Now(scene))
+    IsometricFigure Annex(string scene, string heading, Vector3 center) => new(heading, boxes.Now(scene))
     {
       Caption = "Edge roof-colored: open to the sky above", CloseUp = new CloseUp(center, 3),
     };
     var (corner, side) = (new Vector3(5.25f, 4.3f, 0), new Vector3(7.25f, 5.1f, 0));
-    var open = new Figure("The same 2 × 2 m corner, walls missing under the roof", boxes.Now("open-corner"))
+    var open = new IsometricFigure("The same 2 × 2 m corner, walls missing under the roof", boxes.Now("open-corner"))
     {
       Caption = "Edge wall-colored: the roof closes the gap", CaptionColor = Palette.Red, CloseUp = new CloseUp(corner, 3),
     };

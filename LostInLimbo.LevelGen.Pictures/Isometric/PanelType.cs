@@ -1,6 +1,6 @@
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
 
-namespace LostInLimbo.LevelGen.Pictures.Scenes;
+namespace LostInLimbo.LevelGen.Pictures.Isometric;
 
 /// <summary>
 /// A kind of wall or slab in a scene. Keys are the placeholder room's, so the editor app draws a scene's map like a

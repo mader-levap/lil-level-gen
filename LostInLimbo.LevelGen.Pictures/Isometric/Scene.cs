@@ -13,9 +13,10 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
 using LostInLimbo.LevelGen.Internal.Theme.Selection;
+using LostInLimbo.LevelGen.Pictures.Scenes;
 using LostInLimbo.LevelGen.Support.DebugCatalog;
 
-namespace LostInLimbo.LevelGen.Pictures.Scenes;
+namespace LostInLimbo.LevelGen.Pictures.Isometric;
 
 /// <summary>
 /// A small arrangement of walls, slabs and openings, and the boxes the library makes of it. The boxes come from the

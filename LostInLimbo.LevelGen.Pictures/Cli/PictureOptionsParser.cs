@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Pictures.Images;
+using LostInLimbo.LevelGen.Pictures.Isometric;
 
 namespace LostInLimbo.LevelGen.Pictures.Cli;
 
@@ -8,7 +9,7 @@ internal static class PictureOptionsParser
   /// <summary>Usage text printed by <c>--help</c> and after invalid arguments.</summary>
   public const string Usage =
     """
-    Pictures of small Lost in Limbo scenes, drawn from the library's own boxes and colors.
+    Pictures of small Lost in Limbo scenes and of rooms, drawn from the library's own boxes and colors.
 
     Usage:
       dotnet run --project LostInLimbo.LevelGen.Pictures -- list
@@ -19,9 +20,9 @@ internal static class PictureOptionsParser
     Commands:
       list             Names and descriptions of the pictures.
       draw             Write the picture as SVG, and as PNG beside it when Chrome or Edge is found.
-      boxes            Write the boxes of the picture's scenes, to compare library versions.
+      boxes            Write the boxes of the picture's scenes, to compare library versions. Not for room plans.
       map              Write the picture's scenes as one realized map (.lilmap) to open in the editor,
-                       in a row along +X with 10 empty cells between them.
+                       in a row along +X with 10 empty cells between them. Not for room plans.
 
     Options:
       --out PATH       File to write, without extension (default <project>/Out/<picture>). The file name may contain
@@ -87,7 +88,7 @@ internal static class PictureOptionsParser
     return new PictureParseResult(options, errors);
   }
 
-  /// <summary>Report a missing or unknown picture, and <c>--before</c> for one that shows only one library version.</summary>
+  /// <summary>Report a missing or unknown picture, and what a picture can't do: only some have scenes, and fewer show an older version.</summary>
   /// <param name="options">Options of a command that needs a picture.</param>
   /// <param name="errors">Receives the problem, if any.</param>
   private static void CheckPicture(PictureOptions options, List<string> errors)
@@ -95,7 +96,12 @@ internal static class PictureOptionsParser
     if (options.Picture.Length == 0) errors.Add("The name of a picture is missing.");
     else if (PictureCatalog.Find(options.Picture) is not { } picture)
       errors.Add($"Unknown picture '{options.Picture}'. Known: {string.Join(", ", PictureCatalog.All.Select(known => known.Name))}.");
-    else if (options.Before is not null && !picture.ShowsBefore)
+    else if (picture is not IScenePicture scenes)
+    {
+      if (options.Command != EnPictureCommand.Draw) errors.Add($"Picture '{picture.Name}' shows whole rooms and has no scenes, so only draw is for it.");
+      else if (options.Before is not null) errors.Add($"Picture '{picture.Name}' shows whole rooms and has no scenes, so --before isn't for it.");
+    }
+    else if (options.Before is not null && !scenes.ShowsBefore)
       errors.Add($"Picture '{picture.Name}' shows only one library version, so --before isn't for it.");
   }
 

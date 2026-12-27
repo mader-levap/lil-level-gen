@@ -74,9 +74,11 @@ lil-level-gen/
  ├─ LostInLimbo.LevelGen.Pictures/  - Picture tool (console app, net8.0).
  │   ├─ Program.cs                  - Entry point only.
  │   ├─ Cli/                        - Command-line parsing.
- │   ├─ Scenes/                     - Small maps and the boxes the library makes of them.
- │   ├─ Drawing/                    - Isometric and top view, sheet layout, SVG, PNG.
- │   ├─ Images/                     - One class per picture.
+ │   ├─ Images/                     - What a picture is, and the list of all.
+ │   ├─ Drawing/                    - Shared: sheet layout, box painter, colors, SVG, PNG.
+ │   ├─ Scenes/                     - Shared: the boxes to draw and their finishes.
+ │   ├─ Isometric/                  - Small hand-made scenes, seen at an angle. Images/: one class per picture.
+ │   ├─ TopDown/                    - Rooms as their builders make them, seen from above. Images/: one class per picture.
  │   └─ Out/                        - Drawn pictures, gitignored.
  └─ LostInLimbo.LevelGen.Tests/     - Tests for LevelGen, SeedSweep and Pictures.
 ```
@@ -86,7 +88,7 @@ lil-level-gen/
 - `LostInLimbo.LevelGen.Tests` contains unit and integration tests, including tests of the seed sweep harness (`SeedSweep/`) and the picture tool (`Pictures/`).
 - `LostInLimbo.LevelGen.SeedSweep` generates many levels through the public API and reports errors and suspicious results. It may do file and console I/O (it is not generator code) and must use only the public library API.
 - `LostInLimbo.LevelGen.Support` holds what tests and tools need but what doesn't belong in the library, such as the debug theme catalog and the loader of catalog files. It may use internal types and do file I/O. The library must never reference it.
-- `LostInLimbo.LevelGen.Pictures` draws small scenes as SVG from the library's own boxes and colours. Use it whenever walls, floors, openings or fillers are to be visualized. It may do file and console I/O and use internal types.
+- `LostInLimbo.LevelGen.Pictures` draws small scenes and furnished rooms as SVG from the library's own boxes and colours. Use it whenever walls, floors, openings, fillers or rooms are to be visualized. Its shared code knows neither `Isometric` nor `TopDown`, and these two don't know each other. It may do file and console I/O and use internal types.
 - Editor, Godot, Unity, and other engine-specific code must not be added to this library project.
 
 ## Basic commands

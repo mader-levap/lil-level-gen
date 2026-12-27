@@ -22,10 +22,10 @@ internal sealed record Sheet(string Title, string Subtitle, IReadOnlyList<SheetR
 /// <param name="Figures">The figures, from the left.</param>
 internal sealed record SheetRow(string Title, IReadOnlyList<Figure> Figures);
 
-/// <summary>One view of a scene.</summary>
+/// <summary>One view of a scene. Its kind says from where it is seen and how its boxes are drawn.</summary>
 /// <param name="Heading">Its case.</param>
 /// <param name="Boxes">What to draw; at least one box.</param>
-internal sealed record Figure(string Heading, IReadOnlyList<SceneBox> Boxes)
+internal abstract record Figure(string Heading, IReadOnlyList<SceneBox> Boxes)
 {
   /// <summary>What to see in it, a short line under the heading; empty for none. Must fit the figure's cell, as it isn't broken.</summary>
   public string Caption { get; init; } = "";
@@ -33,20 +33,8 @@ internal sealed record Figure(string Heading, IReadOnlyList<SceneBox> Boxes)
   /// <summary>Color of the caption.</summary>
   public string CaptionColor { get; init; } = Palette.Ink;
 
-  /// <summary>From where it is seen.</summary>
-  public EnView View { get; init; } = EnView.Isometric;
-
-  /// <summary>
-  /// Whether every box is drawn by itself, without its hidden sides (<see cref="SeparateBoxPainter"/>), instead of all as one
-  /// solid shape. Boxes must not overlap then.
-  /// </summary>
-  public bool HasSeparateBoxes { get; init; }
-
   /// <summary>Quarter turns of the scene before it is drawn (+X to +Y). Marks, labels and the close-up turn with it.</summary>
   public int Turns { get; init; }
-
-  /// <summary>Whether faint lines one meter apart are drawn over the scene, along the ground (Z 0). They stop at the scene's outer whole meters.</summary>
-  public bool HasGrid { get; init; }
 
   /// <summary>Regions pointed out by translucent dashed boxes, drawn over the scene.</summary>
   public IReadOnlyList<Mark> Marks { get; init; } = [];
@@ -56,6 +44,19 @@ internal sealed record Figure(string Heading, IReadOnlyList<SceneBox> Boxes)
 
   /// <summary>An enlarged part beside the figure; null for none.</summary>
   public CloseUp? CloseUp { get; init; }
+
+  /// <summary>The view it is seen with.</summary>
+  /// <param name="scale">Pixels per meter.</param>
+  /// <param name="origin">Where the scene's origin lies on the page.</param>
+  /// <returns>The view.</returns>
+  public abstract BoxView ViewAt(float scale, Vector2 origin);
+
+  /// <summary>Draw its boxes, without marks and texts.</summary>
+  /// <param name="canvas">Where to.</param>
+  /// <param name="boxes">The boxes, after its quarter turns.</param>
+  /// <param name="view">A view from <see cref="ViewAt"/>.</param>
+  /// <exception cref="ArgumentException">A finish has no color, or the boxes can't be drawn in this way.</exception>
+  public abstract void DrawBoxes(SvgCanvas canvas, IReadOnlyList<SceneBox> boxes, BoxView view);
 }
 
 /// <summary>A region pointed out in a figure.</summary>

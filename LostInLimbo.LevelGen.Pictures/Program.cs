@@ -3,7 +3,7 @@ using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Pictures.Cli;
 using LostInLimbo.LevelGen.Pictures.Drawing;
 using LostInLimbo.LevelGen.Pictures.Images;
-using LostInLimbo.LevelGen.Pictures.Scenes;
+using LostInLimbo.LevelGen.Pictures.Isometric;
 
 namespace LostInLimbo.LevelGen.Pictures;
 
@@ -51,7 +51,7 @@ internal static class Program
   /// <returns>Exit code; file problems are printed, not thrown.</returns>
   private static int Write(PictureOptions options)
   {
-    var picture = PictureCatalog.Find(options.Picture)!; // the parser accepts known names only
+    var picture = PictureCatalog.Find(options.Picture)!; // the parser accepts known names only, and only scene pictures where scenes are needed
     var extension = options.Command switch
     {
       EnPictureCommand.Draw => ".svg",
@@ -64,18 +64,18 @@ internal static class Program
       Directory.CreateDirectory(Path.GetDirectoryName(path)!); // a file's full path always has a folder
       if (options.Command == EnPictureCommand.Boxes)
       {
-        File.WriteAllText(path, BoxFile.Write(PictureCatalog.BoxesOf(picture)));
+        File.WriteAllText(path, BoxFile.Write(PictureBoxes.Of((IScenePicture)picture)));
         Console.WriteLine(path);
         return ExitOk;
       }
       if (options.Command == EnPictureCommand.Map)
       {
-        using (var stream = File.Create(path)) LevelGenWorldSerializer.Write(Scene.BuildWorld(picture.Scenes(), MapGap), stream);
+        using (var stream = File.Create(path)) LevelGenWorldSerializer.Write(Scene.BuildWorld(((IScenePicture)picture).Scenes(), MapGap), stream);
         Console.WriteLine(path);
         return ExitOk;
       }
-      var before = options.Before is null ? null : BoxFile.Read(File.ReadAllText(options.Before));
-      var sheet = PictureCatalog.Draw(picture, before);
+      var sheet = options.Before is null ? PictureCatalog.Draw(picture)
+        : PictureCatalog.Draw((IScenePicture)picture, BoxFile.Read(File.ReadAllText(options.Before)));
       var png = Path.ChangeExtension(path, ".png");
       // An old PNG must not pass for the new picture. First, so that when this fails the old SVG still matches it.
       if (!options.WithPng) File.Delete(png);

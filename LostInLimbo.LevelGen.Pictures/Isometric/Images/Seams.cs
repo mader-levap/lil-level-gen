@@ -4,13 +4,13 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Pictures.Drawing;
 using LostInLimbo.LevelGen.Pictures.Scenes;
 
-namespace LostInLimbo.LevelGen.Pictures.Images;
+namespace LostInLimbo.LevelGen.Pictures.Isometric.Images;
 
 /// <summary>
 /// Where two looks meet: seams on a floor and on a wall, one piece per block of the border, and the two kinds of threshold that
 /// fill the gap under a door.
 /// </summary>
-internal sealed class Seams : IPicture
+internal sealed class Seams : IScenePicture
 {
   /// <summary>Colors: two floors, two walls and the ground before a facade.</summary>
   private const string Wood = SceneFinish.FloorColor, Tiles = "#7fa7d6", Plaster = SceneFinish.WallColor, Brick = "#c98a6b", Ground = "#d5d0c4";
@@ -65,7 +65,7 @@ internal sealed class Seams : IPicture
     // Seams stand out in one color; a threshold keeps its materials, which are the point.
     IReadOnlyList<SceneBox> Marked(string scene) =>
       boxes.Now(scene).Select(box => box.Kind == EnBoxKind.Seam ? box.WithFinish(Palette.MarkFinish) : box).ToList();
-    Figure Threshold(string heading, string scene, string caption) =>
+    IsometricFigure Threshold(string heading, string scene, string caption) =>
       new(heading, Marked(scene).Where(box => box.Kind != EnBoxKind.Opening).ToList()) { Caption = caption, CloseUp = new CloseUp(AtDoor, 4) };
     return new Sheet("Seams and thresholds where two looks meet",
       "Slabs 0.4 m, facade 0.5 m, inner walls 0.2 m thick. Seams are one piece per block of the border, drawn with the debug theme’s flat strip; " +
@@ -73,8 +73,14 @@ internal sealed class Seams : IPicture
       [
         new SheetRow("1. Seams",
           [
-            new Figure("Two floors", Marked("floor")) { Caption = "None under the wall, which hides the border there", CloseUp = new CloseUp(new Vector3(1.2f, 2f, 0.2f), 3) },
-            new Figure("Two facades", Marked("wall")) { Caption = "Also beside a window, on the wall around it", CloseUp = new CloseUp(new Vector3(0.25f, 3f, 1.5f), 3) },
+            new IsometricFigure("Two floors", Marked("floor"))
+            {
+              Caption = "None under the wall, which hides the border there", CloseUp = new CloseUp(new Vector3(1.2f, 2f, 0.2f), 3),
+            },
+            new IsometricFigure("Two facades", Marked("wall"))
+            {
+              Caption = "Also beside a window, on the wall around it", CloseUp = new CloseUp(new Vector3(0.25f, 3f, 1.5f), 3),
+            },
           ]),
         new SheetRow("2. A threshold fills the 1.5 cm between floor and door (doors hidden to show it)",
           [

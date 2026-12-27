@@ -15,7 +15,7 @@ internal enum EnBoxKind
   /// <summary>A filler the library adds where panels meet.</summary>
   Filler,
 
-  /// <summary>A strip where two looks meet. Only in scenes that show them (<see cref="Scene.ShowsSeams"/>).</summary>
+  /// <summary>A strip where two looks meet. Only in scenes that show them.</summary>
   Seam,
 
   /// <summary>A door's threshold. Only in scenes that show seams.</summary>
@@ -34,12 +34,12 @@ internal sealed record SceneBox(EnBoxKind Kind, Vector3 Min, Vector3 Max, string
   /// <summary>Slack when comparing positions, meters.</summary>
   public const float Tolerance = 1e-4f;
 
-  /// <summary>Index of the library's piece it belongs to: a panel can have two boxes. Not kept in a <see cref="BoxFile"/>.</summary>
+  /// <summary>Index of the library's piece it belongs to: a panel can have two boxes. Lost when boxes are saved.</summary>
   public int Piece { get; init; }
 
   /// <summary>
   /// Its sides, along the scene's axes, that nobody can see: those the library calls hidden, and the one between a panel's two
-  /// boxes. None for a door or window. Not kept in a <see cref="BoxFile"/>.
+  /// boxes. None for a door or window. Lost when boxes are saved.
   /// </summary>
   public EnPieceSides HiddenSides { get; init; }
 

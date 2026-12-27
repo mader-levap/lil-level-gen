@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Xml.Linq;
 using LostInLimbo.LevelGen.Pictures.Drawing;
+using LostInLimbo.LevelGen.Pictures.Isometric;
 using LostInLimbo.LevelGen.Pictures.Scenes;
 
 namespace LostInLimbo.LevelGen.Tests.Pictures.Drawing;
@@ -26,7 +27,7 @@ public sealed class SheetRendererTests
   public void Render_SpecialCharacters_AreEscaped()
   {
     // Act: Parsing fails when they aren't.
-    var svg = XDocument.Parse(SheetRenderer.Render(SheetOf(new Figure("a < b & \"c\"", [Box]))).Svg);
+    var svg = XDocument.Parse(SheetRenderer.Render(SheetOf(new IsometricFigure("a < b & \"c\"", [Box]))).Svg);
 
     // Assert: The figure's title is read back as it was given.
     Assert.Contains(svg.Descendants(), element => element.Name.LocalName == "text" && element.Value == "a < b & \"c\"");
@@ -39,33 +40,12 @@ public sealed class SheetRendererTests
     var shades = Palette.Of("door");
 
     // Act: Draw the box unturned and after a quarter turn.
-    var (plain, turned) = (SheetRenderer.Render(SheetOf(new Figure("f", [Box]))).Svg, SheetRenderer.Render(SheetOf(new Figure("f", [Box]) { Turns = 1 })).Svg);
+    var (plain, turned) = (SheetRenderer.Render(SheetOf(new IsometricFigure("f", [Box]))).Svg,
+      SheetRenderer.Render(SheetOf(new IsometricFigure("f", [Box]) { Turns = 1 })).Svg);
 
     // Assert: The door's side changes from the right to the left.
     Assert.True(plain.Contains(shades.Right) && !plain.Contains(shades.Left), "Unturned, the side is on the right.");
     Assert.True(turned.Contains(shades.Left) && !turned.Contains(shades.Right), "Turned, it is on the left.");
-  }
-
-  [Fact]
-  public void Render_WithAGrid_HasATranslucentLinePerMeterInside()
-  {
-    // Arrange: A floor of 3 x 2 m with walls that reach 0.1 m beyond it, seen from above.
-    var floor = new SceneBox(EnBoxKind.Panel, new Vector3(-0.1f, -0.1f, 0), new Vector3(3.1f, 2.1f, 1), SceneFinish.Wall, SceneFinish.Wall, SceneFinish.Wall);
-    var figure = new Figure("f", [floor]) { View = EnView.Top };
-
-    // Act: Draw it with and without a grid.
-    List<XElement> Lines(Figure drawn) => XDocument.Parse(SheetRenderer.Render(SheetOf(drawn)).Svg).Descendants()
-      .Where(element => element.Name.LocalName == "line" && element.Attribute("stroke-opacity") is not null).ToList();
-    var (lines, none) = (Lines(figure with { HasGrid = true }), Lines(figure));
-
-    // Assert: Two lines across X and one across Y, evenly apart; none unless asked for.
-    float Number(XElement line, string name) => float.Parse(line.Attribute(name)!.Value, System.Globalization.CultureInfo.InvariantCulture);
-    Assert.Empty(none);
-    Assert.Equal(3, lines.Count);
-    var acrossX = lines.Where(line => Number(line, "y1") == Number(line, "y2")).ToList();
-    Assert.Equal(2, acrossX.Count);
-    var meter = Number(acrossX[1], "y1") - Number(acrossX[0], "y1");
-    Assert.True(MathF.Abs(Number(acrossX[0], "x2") - Number(acrossX[0], "x1") - 2 * meter) < 0.1f, "The lines cross the whole floor, 2 m.");
   }
 
   [Theory]
@@ -75,7 +55,8 @@ public sealed class SheetRendererTests
   {
     // Arrange: A mark reaches beyond the box; a close-up takes its own space.
     var mark = new Mark(new Vector3(-1), new Vector3(5), Palette.Red);
-    var figures = Enumerable.Range(0, count).Select(_ => new Figure("f", [Box]) { Marks = [mark], CloseUp = new CloseUp(new Vector3(3, 1, 0), 2) }).ToArray();
+    var figures = Enumerable.Range(0, count)
+      .Select(_ => new IsometricFigure("f", [Box]) { Marks = [mark], CloseUp = new CloseUp(new Vector3(3, 1, 0), 2) }).ToArray();
     var sheet = SheetOf(figures) with { FigureHeight = 300 };
 
     // Act: Draw the sheet.
@@ -101,7 +82,7 @@ public sealed class SheetRendererTests
   {
     // Arrange: A subtitle of 80 words on a narrow sheet.
     var subtitle = string.Join(' ', Enumerable.Range(0, 80).Select(index => $"word{index}"));
-    var sheet = SheetOf(new Figure("f", [Box])) with { Subtitle = subtitle, Width = 800 };
+    var sheet = SheetOf(new IsometricFigure("f", [Box])) with { Subtitle = subtitle, Width = 800 };
 
     // Act: Draw it, and the same sheet with a short subtitle.
     var (picture, plain) = (SheetRenderer.Render(sheet), SheetRenderer.Render(sheet with { Subtitle = "short" }));
@@ -118,7 +99,7 @@ public sealed class SheetRendererTests
   public void Render_LabelsAndLegend_AreDrawn()
   {
     // Arrange: A label to the left and one to the right of a corner, and a legend entry.
-    var sheet = SheetOf(new Figure("f", [Box])
+    var sheet = SheetOf(new IsometricFigure("f", [Box])
     {
       Labels = [new Label(Vector3.Zero, new Vector2(-40, 10), "left"), new Label(Vector3.Zero, new Vector2(40, 10), "right")],
     }) with { Legend = [new LegendEntry("walls", "#123456")] };
@@ -137,7 +118,7 @@ public sealed class SheetRendererTests
   {
     // Arrange: Eight entries, far wider together than a 400 px sheet; the same with one entry.
     var entries = Enumerable.Range(0, 8).Select(i => new LegendEntry($"color number {i}", $"#12345{i}")).ToList();
-    var wide = SheetOf(new Figure("f", [Box])) with { Legend = entries, Width = 400 };
+    var wide = SheetOf(new IsometricFigure("f", [Box])) with { Legend = entries, Width = 400 };
     var single = wide with { Legend = [entries[0]] };
 
     // Act: Draw the sheet with eight entries.

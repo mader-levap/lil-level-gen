@@ -1,9 +1,10 @@
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Pictures.Drawing;
+using LostInLimbo.LevelGen.Pictures.Isometric;
 using LostInLimbo.LevelGen.Pictures.Scenes;
 
-namespace LostInLimbo.LevelGen.Tests.Pictures.Drawing;
+namespace LostInLimbo.LevelGen.Tests.Pictures.Isometric;
 
 /// <summary>Tests of <see cref="SeparateBoxPainter"/>: which sides are drawn, and in which order.</summary>
 public sealed class SeparateBoxPainterTests
@@ -19,7 +20,7 @@ public sealed class SeparateBoxPainterTests
   private static string[] Draw(params SceneBox[] boxes)
   {
     var canvas = new SvgCanvas();
-    SeparateBoxPainter.Draw(canvas, boxes, new BoxView(EnView.Isometric, 10, Vector2.Zero));
+    SeparateBoxPainter.Draw(canvas, boxes, new IsometricView(10, Vector2.Zero));
     return canvas.ToSvg(100, 100).Split('\n').Where(line => line.StartsWith("<polygon ", StringComparison.Ordinal)).ToArray();
   }
 

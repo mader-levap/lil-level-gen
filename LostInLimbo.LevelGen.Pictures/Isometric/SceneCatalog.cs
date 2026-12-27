@@ -2,9 +2,10 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
+using LostInLimbo.LevelGen.Pictures.Scenes;
 using LostInLimbo.LevelGen.Support.DebugCatalog;
 
-namespace LostInLimbo.LevelGen.Pictures.Scenes;
+namespace LostInLimbo.LevelGen.Pictures.Isometric;
 
 /// <summary>
 /// The catalog scenes are realized with: the debug catalog and a few assets that no theme uses by default, so a scene shows them

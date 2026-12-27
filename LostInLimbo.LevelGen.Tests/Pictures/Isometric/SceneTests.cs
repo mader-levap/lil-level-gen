@@ -6,11 +6,12 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
+using LostInLimbo.LevelGen.Pictures.Isometric;
 using LostInLimbo.LevelGen.Pictures.Scenes;
 using LostInLimbo.LevelGen.Support.DebugCatalog;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
-namespace LostInLimbo.LevelGen.Tests.Pictures.Scenes;
+namespace LostInLimbo.LevelGen.Tests.Pictures.Isometric;
 
 /// <summary>Tests of <see cref="Scene"/> and <see cref="Faces"/>: the boxes the library makes of a scene.</summary>
 public sealed class SceneTests

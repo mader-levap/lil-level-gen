@@ -10,9 +10,10 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
+using LostInLimbo.LevelGen.Pictures.Scenes;
 using LostInLimbo.LevelGen.Support.Catalogs;
 
-namespace LostInLimbo.LevelGen.Pictures.Scenes;
+namespace LostInLimbo.LevelGen.Pictures.TopDown;
 
 /// <summary>
 /// A room of home, generated alone by its builder, as boxes to be seen from above: floor, walls, door, windows, and everything in it where

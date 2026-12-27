@@ -1,6 +1,6 @@
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
-namespace LostInLimbo.LevelGen.Pictures.Scenes;
+namespace LostInLimbo.LevelGen.Pictures.Isometric;
 
 /// <summary>
 /// Shorthands for faces and lists of them. Cells are 1 m and Z is up; a house has its roof on Z = 0 unless said otherwise.

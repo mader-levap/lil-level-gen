@@ -183,7 +183,12 @@ Timing in the report is generation time measured by the library (`GenerationStat
 
 ### Pictures
 
-`LostInLimbo.LevelGen.Pictures` draws small scenes (walls, floors, roofs, holes, doors, windows) as SVG, for docs and questions. It builds a real map of each scene, lets the library realize it, and draws the resulting boxes in their finishes, so a picture shows what the editor app would draw. Stairs, entities and generated levels are not supported.
+`LostInLimbo.LevelGen.Pictures` draws pictures as SVG, for docs and questions. There are two kinds:
+
+- **Isometric** (`Isometric/`): small scenes put together by hand (walls, floors, roofs, holes, doors, windows), seen at an angle. The tool builds a real map of each scene, lets the library realize it, and draws the resulting boxes in their finishes, so a picture shows what the editor app would draw.
+- **Top-down** (`TopDown/`): rooms as their builders generate and furnish them, seen from above, with a grid of 1 m.
+
+Page layout, colours, SVG and PNG are shared (`Drawing/`, `Scenes/`). Stairs and whole levels are not supported.
 
 ```bash
 dotnet run --project LostInLimbo.LevelGen.Pictures -- list
@@ -193,11 +198,13 @@ dotnet run --project LostInLimbo.LevelGen.Pictures -- draw small-annex --out som
 
 Pictures go to `LostInLimbo.LevelGen.Pictures/Out/` (gitignored) unless `--out` names a file; copy those worth keeping to the `img/` folder of their document. Give `--out` without an extension: the tool adds `.svg` and `.png` (`.boxes.txt` for `boxes`, `.lilmap` for `map`). The file name may contain only `a-z`, `0-9`, `_` and `-`; its folder may be anything. The PNG beside the SVG needs Chrome or Edge; without either, or with `--no-png`, only the SVG is written, and a PNG that an earlier run left beside it is deleted. `LIL_PICTURES_BROWSER` may hold the path of another Chromium-based browser.
 
-**Map for the editor:** `map <picture>` saves the picture's scenes as one realized map, `Out/<picture>.lilmap` unless `--out` names a file, to open in the editor. The scenes stand in a row along +X in the order of `Scenes()`, with 10 empty cells between them. Each scene has its own area. Scenes use custom finishes `debug.fin.custom.#rrggbb` in the picture's colours (walls `#c3cad3`; a slab's top: floors `#f0cf8e` with inside above, roofs `#a33b2b` with outside above; its bottom: ceilings `#f3eee2` with inside below, fundament `#3f8f7f` with outside below). The file has its own theme catalog, with a material in its colour for every finish, so the editor needs to know nothing about these keys.
+**Map for the editor** (isometric only): `map <picture>` saves the picture's scenes as one realized map, `Out/<picture>.lilmap` unless `--out` names a file, to open in the editor. The scenes stand in a row along +X in the order of `Scenes()`, with 10 empty cells between them. Each scene has its own area. Scenes use custom finishes `debug.fin.custom.#rrggbb` in the picture's colours (walls `#c3cad3`; a slab's top: floors `#f0cf8e` with inside above, roofs `#a33b2b` with outside above; its bottom: ceilings `#f3eee2` with inside below, fundament `#3f8f7f` with outside below). The file has its own theme catalog, with a material in its colour for every finish, so the editor needs to know nothing about these keys.
 
-**New picture:** add a class to `Images/` that implements `IPicture` and list it in `PictureCatalog`. `SmallAnnex` is a short example. `Scenes()` builds the scenes from `Faces` helpers with `Add`, `Remove`, `Cut` (with an asset from `SceneCatalog` when the debug theme's default won't do) and `Paint` (a color for one side of some faces); with `ShowsSeams` its boxes include seams and thresholds; `Layout()` gives rows of figures with captions and, as needed, marks, labels, close-ups, quarter turns or a view from above. The renderer picks the scale and places everything. A picture that also shows the boxes of an older library version returns true from `ShowsBefore`.
+**New isometric picture:** add a class to `Isometric/Images/` that implements `IScenePicture` and list it in `PictureCatalog`. `SmallAnnex` is a short example. `Scenes()` builds the scenes from `Faces` helpers with `Add`, `Remove`, `Cut` (with an asset from `SceneCatalog` when the debug theme's default won't do) and `Paint` (a color for one side of some faces); with `ShowsSeams` its boxes include seams and thresholds; `Layout()` gives rows of figures with captions and, as needed, marks, labels, close-ups or quarter turns. The renderer picks the scale and places everything. A picture that also shows the boxes of an older library version returns true from `ShowsBefore`.
 
-**Before and after:** the tool can be built against another version of the library, for example in a git worktree, to save its boxes:
+**New top-down picture:** add a class to `TopDown/Images/` that implements `IPicture` and list it in `PictureCatalog`. `FurnishedRooms` is a short example. `FurnishedRoom.Boxes` generates a room from a builder, a size and a seed; each room is a `TopDownFigure`. New kinds of furniture need a name and a colour in `RoomFurniture`; what isn't listed there isn't drawn.
+
+**Before and after** (isometric only): the tool can be built against another version of the library, for example in a git worktree, to save its boxes:
 
 ```bash
 dotnet run --project LostInLimbo.LevelGen.Pictures -p:LibraryDir=<absolute path of its LostInLimbo.LevelGen folder> -- boxes filler-direction-effects --out before

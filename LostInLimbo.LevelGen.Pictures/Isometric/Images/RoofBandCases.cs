@@ -1,15 +1,14 @@
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Pictures.Drawing;
-using LostInLimbo.LevelGen.Pictures.Scenes;
 
-namespace LostInLimbo.LevelGen.Pictures.Images;
+namespace LostInLimbo.LevelGen.Pictures.Isometric.Images;
 
 /// <summary>
 /// Gaps in walls on a roof or floor that show the slab's band, as a small annex does (<see cref="SmallAnnex"/>): nothing
 /// closes them within 3 layers. Each stands beside the same gap closed by a slab, where the band takes the wall's color.
 /// </summary>
-internal sealed class RoofBandCases : IPicture
+internal sealed class RoofBandCases : IScenePicture
 {
   /// <inheritdoc/>
   public string Name => "roof-band-cases";
@@ -43,11 +42,11 @@ internal sealed class RoofBandCases : IPicture
   /// <inheritdoc/>
   public Sheet Layout(PictureBoxes boxes)
   {
-    Figure Band(string scene, string heading, Vector3 center, string why, string band = "Roof") => new(heading, boxes.Now(scene))
+    IsometricFigure Band(string scene, string heading, Vector3 center, string why, string band = "Roof") => new(heading, boxes.Now(scene))
     {
       Caption = $"{band} band: {why}", CaptionColor = Palette.Purple, CloseUp = new CloseUp(center, 3),
     };
-    Figure Wall(string scene, string heading, Vector3 center, string why) => new(heading, boxes.Now(scene))
+    IsometricFigure Wall(string scene, string heading, Vector3 center, string why) => new(heading, boxes.Now(scene))
     {
       Caption = $"Wall color: {why}", CloseUp = new CloseUp(center, 3),
     };

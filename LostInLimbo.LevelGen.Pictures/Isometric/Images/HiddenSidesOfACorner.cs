@@ -4,13 +4,13 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Pictures.Drawing;
 using LostInLimbo.LevelGen.Pictures.Scenes;
 
-namespace LostInLimbo.LevelGen.Pictures.Images;
+namespace LostInLimbo.LevelGen.Pictures.Isometric.Images;
 
 /// <summary>
 /// The boxes of a room's corner pulled apart, with all sides and with only those the library doesn't call hidden. Put
 /// together, both look the same.
 /// </summary>
-internal sealed class HiddenSidesOfACorner : IPicture
+internal sealed class HiddenSidesOfACorner : IScenePicture
 {
   /// <summary>Name of the only scene.</summary>
   private const string Corner = "corner";
@@ -45,8 +45,8 @@ internal sealed class HiddenSidesOfACorner : IPicture
     var all = needed.Select(box => box with { HiddenSides = EnPieceSides.None }).ToList();
     SheetRow Row(string title, int turns) => new(title,
     [
-      new Figure("All sides", all) { HasSeparateBoxes = true, Turns = turns, Caption = "What whole cubes draw" },
-      new Figure("Only sides that aren’t hidden", needed) { HasSeparateBoxes = true, Turns = turns, Caption = "Dashed: hidden, not drawn" },
+      new IsometricFigure("All sides", all) { HasSeparateBoxes = true, Turns = turns, Caption = "What whole cubes draw" },
+      new IsometricFigure("Only sides that aren’t hidden", needed) { HasSeparateBoxes = true, Turns = turns, Caption = "Dashed: hidden, not drawn" },
     ]);
     return new Sheet("Hidden sides of a room’s corner",
       "Two walls and a floor of 2 × 2 blocks and the fillers between them, pulled apart. Put together, left and right look the same.",

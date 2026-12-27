@@ -2,13 +2,13 @@ using System.Numerics;
 using LostInLimbo.LevelGen.Pictures.Drawing;
 using LostInLimbo.LevelGen.Pictures.Scenes;
 
-namespace LostInLimbo.LevelGen.Pictures.Images;
+namespace LostInLimbo.LevelGen.Pictures.Isometric.Images;
 
 /// <summary>
 /// Three places where the library once filled and colored walls otherwise than floors and roofs. Given boxes of such an
 /// older version, it shows both, with the notches marked in the older one.
 /// </summary>
-internal sealed class FillerDirectionEffects : IPicture
+internal sealed class FillerDirectionEffects : IScenePicture
 {
   /// <inheritdoc/>
   public string Name => "filler-direction-effects";
@@ -67,11 +67,11 @@ internal sealed class FillerDirectionEffects : IPicture
       var now = boxes.Now(scene)
         .Select(box => filled is not null && box.Kind == EnBoxKind.Filler && box.IsWithin(filled.Min, filled.Max) ? box.WithFinish(Palette.MarkFinish) : box)
         .ToList();
-      var nowFigure = new Figure("Now", now) { Caption = nowCaption, CaptionColor = filled?.Color ?? Palette.Ink, CloseUp = closeUp };
+      var nowFigure = new IsometricFigure("Now", now) { Caption = nowCaption, CaptionColor = filled?.Color ?? Palette.Ink, CloseUp = closeUp };
       if (!boxes.HasBefore) return new SheetRow(title, [nowFigure]);
       return new SheetRow(title,
       [
-        new Figure("Before", boxes.Before(scene)) { Caption = beforeCaption, CaptionColor = Palette.Red, Marks = notches, CloseUp = closeUp },
+        new IsometricFigure("Before", boxes.Before(scene)) { Caption = beforeCaption, CaptionColor = Palette.Red, Marks = notches, CloseUp = closeUp },
         nowFigure,
       ]);
     }

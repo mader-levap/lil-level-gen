@@ -1,7 +1,8 @@
 using System.Numerics;
+using LostInLimbo.LevelGen.Pictures.Isometric;
 using LostInLimbo.LevelGen.Pictures.Scenes;
 
-namespace LostInLimbo.LevelGen.Tests.Pictures.Scenes;
+namespace LostInLimbo.LevelGen.Tests.Pictures.Isometric;
 
 /// <summary>Tests of <see cref="BoxFile"/>: boxes written as text and read back.</summary>
 public sealed class BoxFileTests
@@ -24,9 +25,11 @@ public sealed class BoxFileTests
     };
 
     // Act: Write the scenes and read them back.
-    var read = BoxFile.Read(BoxFile.Write(scenes));
+    var text = BoxFile.Write(scenes);
+    var read = BoxFile.Read(text);
 
-    // Assert: The same scenes with the same boxes.
+    // Assert: The same scenes with the same boxes, written in alphabetical order.
+    Assert.StartsWith("first ", text);
     Assert.True(read.Count == scenes.Count, $"Expected {scenes.Count} scenes, got {read.Count}.");
     foreach (var (name, boxes) in scenes) Assert.True(boxes.SequenceEqual(read[name]), $"Scene '{name}' changed: {string.Join("; ", read[name])}.");
   }

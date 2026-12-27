@@ -1,8 +1,9 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text;
+using LostInLimbo.LevelGen.Pictures.Scenes;
 
-namespace LostInLimbo.LevelGen.Pictures.Scenes;
+namespace LostInLimbo.LevelGen.Pictures.Isometric;
 
 /// <summary>
 /// Text form of scenes' boxes, to keep those of one library version for a picture drawn with another: one box per line,

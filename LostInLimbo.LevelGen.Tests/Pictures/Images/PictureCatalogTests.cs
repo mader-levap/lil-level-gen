@@ -1,5 +1,7 @@
 using LostInLimbo.LevelGen.Pictures.Cli;
 using LostInLimbo.LevelGen.Pictures.Images;
+using LostInLimbo.LevelGen.Pictures.Isometric;
+using LostInLimbo.LevelGen.Pictures.Isometric.Images;
 
 namespace LostInLimbo.LevelGen.Tests.Pictures.Images;
 
@@ -8,6 +10,9 @@ public sealed class PictureCatalogTests
 {
   /// <summary>Names of all pictures.</summary>
   public static TheoryData<string> Names => new(PictureCatalog.All.Select(picture => picture.Name));
+
+  /// <summary>Names of the pictures that have scenes.</summary>
+  public static TheoryData<string> SceneNames => new(PictureCatalog.All.OfType<IScenePicture>().Select(picture => ((IPicture)picture).Name));
 
   [Theory]
   [MemberData(nameof(Names))]
@@ -32,14 +37,14 @@ public sealed class PictureCatalogTests
   }
 
   [Theory]
-  [MemberData(nameof(Names))]
+  [MemberData(nameof(SceneNames))]
   public void ShowsBefore_TellsWhetherOlderBoxesChangeThePicture(string name)
   {
     // Arrange: The picture.
-    var picture = PictureCatalog.Find(name)!; // the name comes from the catalog
+    var picture = (IScenePicture)PictureCatalog.Find(name)!; // the name comes from the catalog
 
     // Act: This version's boxes stand in for the older ones.
-    var isChanged = PictureCatalog.Draw(picture, PictureCatalog.BoxesOf(picture)) != PictureCatalog.Draw(picture);
+    var isChanged = PictureCatalog.Draw(picture, PictureBoxes.Of(picture)) != PictureCatalog.Draw(picture);
 
     // Assert: The picture changes only if it says that it shows older boxes.
     Assert.True(isChanged == picture.ShowsBefore, $"{name}: older boxes change it: {isChanged}, ShowsBefore: {picture.ShowsBefore}.");
@@ -52,7 +57,7 @@ public sealed class PictureCatalogTests
     var picture = new FillerDirectionEffects();
 
     // Act: This version's boxes stand in for the older ones.
-    var both = PictureCatalog.Draw(picture, PictureCatalog.BoxesOf(picture)).Svg;
+    var both = PictureCatalog.Draw(picture, PictureBoxes.Of(picture)).Svg;
 
     // Assert: The half is there only when older boxes are given.
     Assert.Contains(">Before<", both);
@@ -63,7 +68,7 @@ public sealed class PictureCatalogTests
   public void Draw_OlderBoxesOfAnotherPicture_ThrowsWithTheScene() =>
     // Act/Assert: The error names the scene that the older boxes lack.
     Assert.Contains("'edge'",
-      Assert.Throws<ArgumentException>(() => PictureCatalog.Draw(new FillerDirectionEffects(), PictureCatalog.BoxesOf(new SmallAnnex()))).Message);
+      Assert.Throws<ArgumentException>(() => PictureCatalog.Draw(new FillerDirectionEffects(), PictureBoxes.Of(new SmallAnnex()))).Message);
 
   [Fact]
   public void Names_AreUniqueAndFitForFiles()
